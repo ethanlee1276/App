@@ -27,14 +27,49 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "tests"))
 os.environ.setdefault("QB_MODELS_DIR", tempfile.mkdtemp())
 
 from engine import gameparlays as GP, sgpx as S                   # noqa: E402
-import test_sgpx_joins_the_best_picks_across_games as T          # noqa: E402
 
 UTC = dt.timezone.utc
-SAT = T.SAT
+#: A Saturday still to come (fixture players and lines, not real ones).
+SAT = "2030-11-23"
+
+
+class T:
+    """The helpers tests/test_sgpx_joins_the_best_picks_across_games.py builds its slates with, the college ones."""
+
+    @staticmethod
+    def _cfb_leg(player, team, home, away, market, p, odds=-150, line=0.5, side="Over", pos="WR"):
+        return {"player": player, "team": team, "home": home, "away": away, "market": market, "side": side,
+                "line": line, "odds": odds, "book": "DraftKings", "p": p, "position": pos, "game_date": SAT,
+                "why": [f"{player}'s case"]}
+
+    @staticmethod
+    def _cfb_game(away, home, kickoff, props, tds, **kw):
+        """A game's posted entry, as engine/gameparlays leaves it: its tickets' legs are what SGPX reads."""
+        return dict({"away": away, "home": home, "kickoff": kickoff, "date": SAT,
+                     "threes": [{"legs": props[:3]}], "twos": [{"legs": props[3:5]}] if len(props) > 3 else [],
+                     "scorers": [{"legs": tds}]}, **kw)
+
+    @staticmethod
+    def _stub_pairs():
+        """Two legs of one game counted as 0.9 of their product, so the arithmetic is the test's own."""
+        was = GP.ticket
+
+        def pair(sport, legs, game, memo=None):
+            j = 0.9
+            for leg in legs:
+                j *= float(leg["p"])
+            return {"joint": round(j, 4), "links": [f"{legs[0]['player']} and {legs[1]['player']}: one game"]}
+        GP.ticket = pair
+        return was
+
+    @staticmethod
+    def _public(root):
+        out = Path(root) / "web" / "data" / "recommendations.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        return out
 
 
 def _slate(waiting=True):
