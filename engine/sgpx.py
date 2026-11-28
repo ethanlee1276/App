@@ -53,6 +53,16 @@ a day ticket are the ones it would post as built at that moment: picked before t
 such ticket and leg says so in those words (EARLY_WORDS). The tickets, their journal kinds, the Record, the Live
 tab and Report Picks are the NFL's, unchanged.
 
+A WINDOW POSTS BEFORE ITS FIRST KICKOFF (step AIU, 28 November 2026). A college window takes every game kicking off
+within SLOT_SPAN_MIN of its first, and a game between two schools that file waits for their game-day availability
+reports, at the latest until engine/gameparlays.POST_DEADLINE_MIN before its own kickoff. On rivalry Saturday the
+noon window held LSU at Arkansas, kicking off 45 minutes after it, which could wait until five minutes before the noon
+games started: a build after noon would have left the window, and the day's tickets that post with it, never posted.
+It posted at 11:30 ET only because the SEC's reports came in early. So from LAST_CALL_MIN before its first kickoff a
+window posts from the games that have posted, MIN_GAMES of them or more, and names the ones not in it
+(``left_out``); their own picks post as usual. The day's tickets post then too, a first-window game still waiting
+read as a later game is: its legs as built, and said so.
+
 Off without a deploy: ``sudo ./deploy/setenv.sh QB_SGPX off``.
 """
 
@@ -68,6 +78,8 @@ SPORTS = ("nfl", "cfb")
 KEY = "sgpx"
 ENV = "QB_SGPX"
 SLOT_SPAN_MIN = 45
+#: Minutes before a window's first kickoff from which it posts from the games that have posted (step AIU).
+LAST_CALL_MIN = 20
 SIZE = 3
 PER_KIND = 3
 MAX_PER_GAME = 2
@@ -353,7 +365,8 @@ def build_day(sport: str, d: dict, result: dict, memo: dict | None = None, books
             game = _label(x)
             src = x if _posted(x) else (held.get(game) or {})
             for leg in legs_of(src, POOLS[kind], sport, game=game):
-                if window.get(game, 0) > 0:
+                # A game still to post: a later window's, or at the last call one of the first window's (step AIU).
+                if window.get(game, 0) > 0 or not _posted(x):
                     leg["sgpx_early"] = not _posted(x)
                     if leg["sgpx_early"]:
                         leg["sgpx_early_words"] = early_words(sport)
@@ -387,6 +400,11 @@ def _posted(x: dict) -> bool:
 
 def _started(s: dict, now) -> bool:
     return now >= s["start"] or any(x.get("kept") for x in s["games"])
+
+
+def _last_call(s: dict, now) -> bool:
+    """Within LAST_CALL_MIN of the window's first kickoff (step AIU): it posts from the games that have posted."""
+    return now >= s["start"] - dt.timedelta(minutes=LAST_CALL_MIN)
 
 
 def read_kept(path) -> dict:
@@ -444,7 +462,7 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
             first = d["slots"][0]
             if _started(first, now):
                 continue
-            if not all(_posted(x) for x in first["games"]):
+            if not all(_posted(x) for x in first["games"]) and not _last_call(first, now):
                 entries.append({"key": d["key"], "label": d["label"], "games": [_label(x) for x in d["games"]],
                                 "day": True,
                                 "post_note": (f"{d['label']}'s SGPX day parlays post once the games kicking off at "
@@ -463,7 +481,18 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
                 continue
             if len(s["games"]) < MIN_GAMES or _started(s, now):
                 continue
-            if not all(_posted(x) for x in s["games"]):
+            ready = [x for x in s["games"] if _posted(x)]
+            left = [_label(x) for x in s["games"] if not _posted(x)]
+            if left and _last_call(s, now) and len(ready) >= MIN_GAMES:
+                e = build_slot(sp, dict(s, games=ready), result.get("games") or [], memo, books)
+                e["left_out"] = left
+                if any(e.get(k) for k in KINDS):
+                    e["posted_at"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+                    kept[s["key"]] = e
+                    made += 1
+                entries.append(dict(e, posted=True))
+                continue
+            if left:
                 entries.append({"key": s["key"], "label": s["label"], "games": [_label(x) for x in s["games"]],
                                 "post_note": (f"These SGPX parlays post once all {len(s['games'])} games kicking "
                                               f"off at {s['label']} have posted their own picks, "
@@ -554,6 +583,13 @@ def _entry_blocks(entry: dict) -> list:
                else "picked before that game posted its own.")
             if day else f"Our strongest picks from the games kicking off at {entry.get('label')} ({others}), "
                         f"combined across games.")
+    # A game still waiting on its reports at the last call is not in the window's tickets (step AIU).
+    out = list(entry.get("left_out") or [])
+    if out and not day:
+        named = ", ".join(_said(g) for g in out)
+        lead += (f" {named} had not posted {'its' if len(out) == 1 else 'their'} own picks by "
+                 f"{LAST_CALL_MIN} minutes before the first kickoff, so {'it is' if len(out) == 1 else 'they are'} "
+                 f"not in these.")
     return [{"type": "p", "text": lead}] + blocks
 
 

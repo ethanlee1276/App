@@ -4,6 +4,12 @@
     {
       "date": "2026-11-28",
       "kind": "fix",
+      "title": "An SGPX window posts before its first kickoff",
+      "body": "A kickoff window's SGPX tickets post once every game in it has posted, and never after the window's first kickoff. A window takes every game kicking off within 45 minutes of its first, and a college game can wait for its schools' game-day availability reports until 50 minutes before its own kickoff, so a game 45 minutes into a window could hold the whole window past its first kickoff, and with it the day's SGPX tickets. Now, from 20 minutes before its first kickoff, a window posts from the games that have posted and leaves out any still waiting, and the game report says which game is not in them. The day's tickets post then too, with a waiting game's legs marked as picked before that game posted."
+    },
+    {
+      "date": "2026-11-28",
+      "kind": "fix",
       "title": "Finished picks and parlays show the players' faces",
       "body": "On the Record and Report Picks, a finished game's parlays showed drawn helmets with initials and no face on any pick or leg: those pages read a game's picks and parlays back from our bet record, which keeps each leg's player, team, market and line but not a photo. Each pick and leg now gets the photo its game report carried, or the player's stored photo, and each leg's box shows it beside the bet, as the parlay's card does before the game. A moneyline or spread shows its team's logo, and a total shows neither."
     },

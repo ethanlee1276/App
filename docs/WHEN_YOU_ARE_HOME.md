@@ -9883,6 +9883,24 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AIU. An SGPX window posts before its first kickoff, even if a later game in it is still waiting** (step 1039; 28
+November; nothing to run). Rivalry Saturday's check found the two-leg SGPX tickets working: the noon window posted 3
+three-leg and 3 two-leg player-prop tickets and the same for touchdowns, and the day's tickets posted 3, 3, 3 and 3.
+It also found a weak spot. A window takes every game kicking off within 45 minutes of its first, so the noon window
+held LSU at Arkansas at 12:45. A college game between two schools that file availability reports waits for their
+game-day reports, at the latest until 50 minutes before its own kickoff, which for that game was five minutes before
+the noon games started. A window posts only once every game in it has posted, and never after its first kickoff, so
+if Arkansas's and LSU's reports had come late, the noon window and the day's tickets would never have posted. They
+posted at 11:30 ET because the SEC's reports came in early. Now, from 20 minutes before a window's first kickoff, it
+posts from the games that have posted (two or more) and leaves out any game still waiting; the game report's SGPX
+section names the game left out. The day's tickets post then too, with the waiting game's legs read as a later
+game's are: picked as built, and each ticket says so. Today the only other windows with a later game are 30 minutes
+or less apart, which left 20 minutes to spare. The rest of the check: "Who steps up" is on 5 college teams, which is
+right for today: 8 teams have a receiver ruled out, and 3 of those players last played in September or October, so
+their teams' recent games already show it. College's bold picks are tested (928 graded) and read 60% said, 56% hit,
+under the 10-point bar for a hold; the ones 15 or more points over the price were already on paper. The college
+board built cleanly, 53 game reports.
+
 **AIT. The Record's finished picks and parlays show the players' faces** (step 1038; 28 November; nothing to run).
 You sent the Record's Cardinals at Chiefs entry: each three-leg parlay wore three drawn helmets with initials, and
 no pick or leg had a face. The cause: the Record and Report Picks read a finished game's picks and parlays back from
