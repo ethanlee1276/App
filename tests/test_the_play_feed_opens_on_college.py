@@ -52,7 +52,7 @@ def test_college_reads_its_halves_everywhere_a_play_is_timed():
     out = subprocess.run(["node", "-e", js], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     assert json.loads(out.stdout) == ["", "H1", "H2", "OT", "2OT", "3OT"]
-    assert 'd.league === "cbb" ? (p) => halfPeriod(p.period)' in _fn(APP, "pbpGroups")
+    assert 'd.league === "cbb" ? (p) => halfPeriod(p.period)' in _fn(DETAIL, "pbpGroups"), "the game page's own file"
     plays = _fn(APP, "playsHTML")
     assert 'const halves = g.league === "cbb" || String(g.room || "").startsWith("cbb_");' in plays
     assert "halves ? halfPeriod(p.period)" in plays

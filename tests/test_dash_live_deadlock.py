@@ -151,12 +151,14 @@ def test_no_reader_asks_the_45_MINUTE_BOARD_whether_a_game_is_live():
 
     So this is enumerated rather than remembered: any expression that
     decides a game is live may not source it from the board."""
-    live = [(n, ln) for n, ln in enumerate(APP.splitlines(), 1)
-            if 'state === "live"' in ln]
+    # app.js and the game page's own file, where code only it draws has moved (pbpGroups since step AIW).
+    detail = (Path(__file__).resolve().parents[1] / "web" / "js" / "detail.js").read_text(encoding="utf-8")
+    live = [(f, n, ln) for f, src in (("app.js", APP), ("detail.js", detail))
+            for n, ln in enumerate(src.splitlines(), 1) if 'state === "live"' in ln]
     assert len(live) > 10, f"only {len(live)} live checks found — did the spelling change?"
-    for n, ln in live:
-        assert "state.data" not in ln, f"app.js:{n} asks the raw board: {ln.strip()!r}"
-        assert "d.games" not in ln, f"app.js:{n} asks the raw board: {ln.strip()!r}"
+    for f, n, ln in live:
+        assert "state.data" not in ln, f"{f}:{n} asks the raw board: {ln.strip()!r}"
+        assert "d.games" not in ln, f"{f}:{n} asks the raw board: {ln.strip()!r}"
 
 
 def test_the_door_and_the_poll_read_the_merged_view():
