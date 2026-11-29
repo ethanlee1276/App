@@ -9883,6 +9883,29 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJN. Round five of my own ideas: the rest of what I measured** (step 1057; 29 November; nothing to run).
+Next to the three new steps (AJK, AJL, AJM), this round tested these, and none changes a number.
+
+- **Classic game-line angles, against the closing line, 2017-2026.** Sunday- and Monday-night games went under
+  196-151 (56.5%) over ten seasons, but 2024 to 2026 show nothing (about 50%, 51% and 42%), so the market caught
+  up. Thursday totals, rest gaps, west-coast teams in early road games, teams off a bye, division-game totals and
+  home underdogs all landed near 50%. On the moneyline every price band loses at the close, long underdogs (+300
+  or longer) the most, about 10%.
+- **Our own moneylines and Most Likely lists.** NFL favorites between -150 and -249 went 54-24 while college
+  favorites at the same prices went 78-52 (-7.8%): too few and too mixed. Each day's Most Likely list, cut into
+  quarters by our chance, did worst at the bottom in the NFL (-8.4%) and best at the bottom in the NBA (+5.6%), so
+  no one list length helps. Every NBA Most Likely market sits near its price (rebounds overs, 756 picks, -0.4%).
+- **More player-prop ideas, against the average game.** A receiver's target share or air-yards share moving last
+  game added nothing to the snap share. Touchdowns after a snap move ran lower, but the cut sized nothing in three
+  of four test seasons, and the first-game-back touchdown note (AJK) stays a note. Short weeks, games off a bye and
+  home games landed within a few percent of the average game, and the rule sized nothing.
+- **Defense and tackles.** A defender's tackles rise a little with the run volume the opponent brings, but on our
+  own picks the read would have taken out winners (17-2 with it), so it is not built. Safeties' and corners'
+  tackle picks have lost on both sides (40-50); I am watching those.
+- **Already handled.** Yardage stats land under a player's own average more often than not (receiving yards in 58%
+  of games), which the yardage markets' existing rules already answer. The NFL touchdown board's early-season
+  misses were corrected in October.
+
 **AJM. A back whose snaps just jumped is priced for more carries** (step 1056; 29 November; nothing to run,
 one thing you can switch off). The same snap-share move, for backs: the Most Likely list already held carries
 picks against it (step AJD), but our number never moved, so the other lists kept making them.
