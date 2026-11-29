@@ -164,6 +164,9 @@ FITS = (
     ("defoutfit", "failed", (), "a defense missing its starters — worse in a held-out season in every market, 2026-10-12"),
     ("oloutfit", "failed", (), "an offense missing its starting linemen — worse in a held-out season in every "
      "market, and sacks went down, 2026-10-22"),
+    ("olhealthfit", "card", ("engine.olhealth",), "a team short two or more of its five starting linemen, against "
+     "the close: a lean (98-121, 4-7 in 2026) one game short of its bar — said on every card and report; held off "
+     "the picks only with QB_SHORT_LINE_HOLD on, 2026-11-29"),
 )
 
 #: Things the map found that a person decides — not changed here.
