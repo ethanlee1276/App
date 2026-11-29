@@ -1976,9 +1976,13 @@ function wxNum(v) { return v != null && v !== "" && Number.isFinite(Number(v)); 
      * for football, a wind of 13 mph or more at kickoff, the top of the forecast ranges the wind was measured in
        (engine/wxfit.FORECAST_RANGES).
    Each says what it has done to the numbers, measured on 2016-2025 games (engine/weather: WIND_FORECAST's "13+"
-   row, RAIN, SNOW; tests/test_bad_weather_is_said_first.py holds these to them). Cold on its own measured nothing
-   clear, so it raises no warning. No forecast (a dome, a roof read as closed, a game the pull never reached): no
-   warning. */
+   row, RAIN, SNOW; tests/test_bad_weather_is_said_first.py holds these to them). No forecast (a dome, a roof read
+   as closed, a game the pull never reached): no warning.
+   A FREEZING GAME IS SAID TOO (step AIY; Ethan, 29 November 2026: "we need to do a cold weather warning for freezing
+   games"): a football game at or below freezing (FREEZING_F) without snow, which has its own line. Measured first,
+   as the wind and the rain were: cold on its own has not clearly moved players' numbers (engine/weather: FREEZE is
+   empty) or the game's total against the closing line (52 games at 21-32°F ran 0.5 points under it, ±1.8), so the
+   line says so and that our numbers are not changed for it. */
 const WX_ALERT = {
   precipLikely: 0.6, freezingF: 32, windMph: 13,
   wind: { pass_td: 0.870, rec_yds: 0.926 },
@@ -2001,10 +2005,13 @@ function wxAlert(g, sport) {
   const snow = !!w.snow || (likely && temp <= WX_ALERT.freezingF);
   const rain = !snow && (!!w.rain || (likely && temp > WX_ALERT.freezingF));
   const windy = football && wind >= WX_ALERT.windMph;
-  if (!snow && !rain && !windy) return null;
+  const freezing = football && !snow && temp <= WX_ALERT.freezingF;
+  if (!snow && !rain && !windy && !freezing) return null;
   const at = sport === "mlb" ? "first pitch" : "kickoff";
-  const wet = snow ? "snowy" : rain ? "rainy" : "";
-  const head = `${windy ? "Windy" : ""}${windy && wet ? " and " : ""}${windy ? wet : wet.replace(/^./, (c) => c.toUpperCase())} game`;
+  // "Windy game", "Windy and rainy game", "Freezing game", "Windy and freezing game".
+  const words = [windy && "windy", snow ? "snowy" : rain ? "rainy" : "", freezing && "freezing"].filter(Boolean);
+  const head = `${(words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : words[0])
+    .replace(/^./, (c) => c.toUpperCase())} game`;
   const said = [];
   if (windy) said.push(`${Math.round(wind)} mph${w.wind_dir ? ` ${w.wind_dir}` : ""} wind`);
   const pct = chance != null ? Math.round(chance * 100) : null;
@@ -2012,7 +2019,7 @@ function wxAlert(g, sport) {
   const art = pct != null && (pct === 8 || pct === 11 || pct === 18 || (pct >= 80 && pct <= 89)) ? "an" : "a";
   if (snow || rain) said.push(pct != null ? `${art} ${pct}% chance of ${snow ? "snow" : "rain"}`
     : `${snow ? "snow" : "rain"} likely`);
-  const sentence = `${said.join(" and ")} at ${at}, ${Math.round(temp)}°F`;
+  const sentence = said.length ? `${said.join(" and ")} at ${at}, ${Math.round(temp)}°F` : `${Math.round(temp)}°F at ${at}`;
   const does = [];
   if (football && windy) {
     does.push(`Wind this strong has cut passing touchdowns about ${wxCut(WX_ALERT.wind.pass_td)}% and receiving yards about ${
@@ -2025,9 +2032,11 @@ function wxAlert(g, sport) {
     does.push(`rain has cut receivers’ yards about ${wxCut(WX_ALERT.rain.rec_yds)}% and passing yards about ${
       wxCut(WX_ALERT.rain.pass_yds)}%`);
   }
-  const doesSaid = !does.length ? "" : `${does.join("; ").replace(/^./, (c) => c.toUpperCase())
-    } (NFL games, 2016–2025). Our player numbers for this game already include it.`;
-  return { kinds: [windy && "wind", rain && "rain", snow && "snow"].filter(Boolean), head,
+  const cold = !freezing ? "" : `${does.length ? "Cold" : "Below freezing, cold"} on its own has not clearly changed players’ ${
+    ""}numbers or the game’s total against the closing line (NFL games, 2016–2025), so our numbers are not changed for it.`;
+  const doesSaid = [!does.length ? "" : `${does.join("; ").replace(/^./, (c) => c.toUpperCase())
+    } (NFL games, 2016–2025). Our player numbers for this game already include it.`, cold].filter(Boolean).join(" ");
+  return { kinds: [windy && "wind", rain && "rain", snow && "snow", freezing && "cold"].filter(Boolean), head,
            said: sentence.replace(/^./, (c) => c.toUpperCase()), does: doesSaid };
 }
 function wxAlertHTML(g, sport) {

@@ -10,6 +10,9 @@ the top so people know instantly that this game is going to be a rainy game or a
   * a football line says what that weather has done to the numbers, in the engine's own measured figures, which
     this test holds the page's to;
   * a dome, a roof read as closed, an indoor league, a game with no forecast, and a finished game get none.
+  * since step AIY (Ethan, 29 November 2026: "we need to do a cold weather warning for freezing games"), a football
+    game at or below freezing without snow is said too ("Freezing game", "Windy and freezing game"), with what cold
+    has measured: nothing clear on its own, so our numbers are not changed for it.
 
 The games below are this test's own.
 
@@ -103,6 +106,37 @@ def test_a_bad_forecast_is_named_and_said_with_what_it_does():
     assert 'class="wx-alert" role="alert"' in got["html"] and '<b class="wx-alert-head">Windy game</b>' in got["html"]
 
 
+def test_a_freezing_game_is_said_with_what_cold_has_measured():
+    got = _node("""
+      const g = (w, extra) => Object.assign({home: "GB", away: "CHI", roof: "outdoors", weather: w}, extra || {});
+      return {
+        cold: wxAlert(g({temp_f: 28, wind_mph: 6, precip_chance: 0.1, measured: true}), "nfl"),
+        windCold: wxAlert(g({temp_f: 30.4, wind_mph: 16, wind_dir: "N", precip_chance: 0.2, measured: true}), "nfl"),
+        edge: wxAlert(g({temp_f: 32, wind_mph: 3, measured: true}), "cfb"),
+        mild: wxAlert(g({temp_f: 33, wind_mph: 3, measured: true}), "nfl"),
+        snow: wxAlert(g({temp_f: 25, wind_mph: 5, precip_chance: 0.75, measured: true}), "nfl"),
+        dome: wxAlert(g({temp_f: 12, wind_mph: 3, measured: true}, {roof: "dome"}), "nfl"),
+        mlb: wxAlert(g({temp_f: 30, wind_mph: 3, measured: true}), "mlb"),
+      };""")
+    if got is None:
+        print("  SKIP node not installed"); return
+    c = got["cold"]
+    assert (c["head"], c["said"], c["kinds"]) == ("Freezing game", "28°F at kickoff", ["cold"]), c
+    assert c["does"] == ("Below freezing, cold on its own has not clearly changed players’ numbers or the game’s "
+                         "total against the closing line (NFL games, 2016–2025), so our numbers are not changed for "
+                         "it."), c
+    wc = got["windCold"]
+    assert (wc["head"], wc["said"], wc["kinds"]) == ("Windy and freezing game", "16 mph N wind at kickoff, 30°F",
+                                                     ["wind", "cold"]), wc
+    assert wc["does"].endswith("Our player numbers for this game already include it. Cold on its own has not clearly "
+                               "changed players’ numbers or the game’s total against the closing line (NFL games, "
+                               "2016–2025), so our numbers are not changed for it."), wc
+    assert got["edge"]["head"] == "Freezing game", "32°F is freezing, and college reads the same line"
+    assert got["mild"] is None
+    assert got["snow"]["head"] == "Snowy game", "snow says the cold already"
+    assert got["dome"] is None and got["mlb"] is None, "a roof, and a league the cold line is not for"
+
+
 def test_no_forecast_or_no_bad_weather_says_nothing():
     got = _node("""
       const g = (w, extra) => Object.assign({home: "X", away: "Y", weather: w}, extra || {});
@@ -141,7 +175,7 @@ def test_the_figures_are_the_engines_own():
     assert f"pass_yds: {weather.RAIN[('pass_yds', 'QB')]:.3f}" in rain
     assert f"rec_yds: {weather.SNOW[('rec_yds', 'WRTE')]:.3f}" in snow
     assert f"receptions: {weather.SNOW[('receptions', 'WRTE')]:.3f}" in snow
-    assert not weather.FREEZE, "cold on its own measured nothing, so it raises no warning"
+    assert not weather.FREEZE, "cold on its own measured nothing, so the freezing line changes no number"
 
 
 def test_it_sits_at_the_top_of_the_game_and_its_report():
