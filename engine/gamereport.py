@@ -28,6 +28,8 @@ what the board already holds, in the outside reports' order:
               a starting line down, a quarterback change, a traded player
   matchups    Who's guarding who: a verdict on every key player, the soft
               corner, and where each defense leaks and where it holds
+  angles      The angles: where each defense has leaked to the players this
+              offense has (context, measured not to predict a game: step AIK)
   trenches    Pass rush against protection; the run game against the front
   redzone     Touchdown rates both ways, trips, and who gets the chances
   context     Coaching and the schedule: rest, travel, body clock, prime
@@ -5118,7 +5120,8 @@ def sec_angles(c: Ctx) -> dict | None:
     defence leaks to the players this offence has — the top receiver, the
     tight end, the quarterback's legs against the blitz, the red-zone
     scorer — each with its number, its rank and the market it points at,
-    first after the short version."""
+    after Who's guarding who (step AIV; first after the short version until
+    then)."""
     from .angles import for_game
     rows = for_game(c, c.angle_tables)
     if not rows:
@@ -5294,8 +5297,12 @@ def parlay_sentence(c: Ctx) -> str:
     return _sentence(". ".join(bits)) if bits else ""
 
 
-SECTIONS = (sec_swing, sec_angles, sec_facts, sec_meetings, sec_market, sec_rankings, sec_identity, sec_passrun,
-            sec_injuries, sec_matchups, sec_trenches, sec_redzone, sec_context, sec_scripts, sec_watch,
+#: THE ANGLES SIT AFTER WHO'S GUARDING WHO (step AIV; Ethan's answer, 29 November 2026: "1, B"). They opened every
+#: NFL report from his Commanders at Giants research (2026-11-14); measured over 2022-2025 they don't predict a
+#: player's game (step AIK: "where to look" right 39.9% of 2,431 against 42.8% for every player in the role), so the
+#: matchup reads, which do carry a signal, come first and the angles follow them as context.
+SECTIONS = (sec_swing, sec_facts, sec_meetings, sec_market, sec_rankings, sec_identity, sec_passrun,
+            sec_injuries, sec_matchups, sec_angles, sec_trenches, sec_redzone, sec_context, sec_scripts, sec_watch,
             sec_parlays, sec_weather, sec_before)
 
 

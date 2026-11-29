@@ -109,10 +109,15 @@ def test_the_game_reads_his_four_angles():
     assert "runs on 60% of its red-zone plays" in sk and "(4 inside the 5)" in sk, sk
 
 
-def test_the_report_puts_them_first():
+def test_the_report_puts_them_after_who_is_guarding_who():
     src = (ROOT / "engine" / "gamereport.py").read_text(encoding="utf-8")
-    # First of the built sections, after only the if-he-sits versions when a starter is questionable (step ABS).
-    assert "SECTIONS = (sec_swing, sec_angles, sec_facts," in src
+    # First of the built sections until 29 November; then after the matchup reads (step AIV, Ethan's "1, B"):
+    # measured, the angles don't predict a player's game (step AIK) and the matchup reads do carry a signal.
+    assert "SECTIONS = (sec_swing, sec_facts," in src
+    assert "sec_injuries, sec_matchups, sec_angles, sec_trenches," in src
+    from engine import gamereport as GR
+    names = [f.__name__ for f in GR.SECTIONS]
+    assert names.index("sec_angles") == names.index("sec_matchups") + 1, names
     assert "angle_tables = _angles.nfl_tables(conn, season, before_week=_week_of(result))" in src
     ftn = (ROOT / "engine" / "sources" / "ftn.py").read_text(encoding="utf-8")
     assert '"yards_gained")' in ftn and 'out["scrambles"]' in ftn and 'out["defense_weeks"]' in ftn
