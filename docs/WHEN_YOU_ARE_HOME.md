@@ -9883,6 +9883,34 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJD. My own idea: a back's role, moving, and the carries picks that bet against it come off** (step 1047; 29
+November; nothing to run). You asked me to come up with ideas of my own, not only test yours. I picked five places
+our base number is blind, built one data set of every NFL player-game since 2017 with each idea's features, and held
+every one to the bar.
+
+- **The one that works: a back's snap share, moving.** A back's role jumps: a new starter, a committee that tilts, a
+  veteran phased out. The book moves the carries line that week; our base is the back's recent form and takes weeks
+  to believe it. Backs whose share of the snaps rose more than ten points in their last game got more carries than
+  our base in all ten seasons since 2017 (4% to 18% more), and backs whose share fell that much got fewer in all ten
+  (1% to 15% fewer). Then I checked our own picks this season, split at the same ten points before looking: carries
+  picks against the move (an over on a back whose share fell, an under on one whose share rose) went 12-33 (27%,
+  where we said 54%) for -10.6 units; counting rushing yards too, 29-48 for -11.5. The bigger the move, the worse
+  they did (5-22 past twenty points).
+- **What it does now.** On the NFL's Most Likely board, a carries pick against a move like that comes off as a
+  held-back pick: journaled and graded, so the record keeps judging the hold, and never on a report card or a
+  parlay. A posted pick keeps its seat. Rushing yards (17-15 this season) and receivers (nothing there) are left
+  alone. It is on now; `sudo ./deploy/setenv.sh QB_ROLE_TREND_HOLD off` turns it off with no deploy. Anyone can
+  re-run the history: `python3 roletrendfit.py`.
+- **Tested and not built.** The team's implied points against what it has been scoring (real but tiny), the
+  step-down when a top receiver returns (gone once sized honestly), rookies growing through a season (uneven by
+  season) and snap trends for receivers (too small to matter). Expected touchdowns needed no test: the touchdown
+  model already reads red-zone chances, not past scores. For game lines: no favorite-longshot bias in NFL
+  moneylines, and the classic angles (home underdogs, division underdogs, big road favorites, double-digit
+  underdogs, wind and totals) all sit at the market.
+- **The NBA's chances.** Most Likely's NBA picks hit 65.2% where we said 61.6% (3,697 graded). The correction you
+  approved for exactly that (decision 19) is one step from switching itself on: it beat today's numbers on games it
+  never saw, by a margin whose low end is still just under zero. Nothing to add; it refits every few hours.
+
 **AJC. Team health and chemistry, measured: a short offensive line is the one lean that holds** (step 1046; 29
 November; one question for you). You asked for deeper human factors: whether teammates like each other and their
 coach, team health, chemistry. Nobody publishes who likes whom, so I measured what those things leave on the record:

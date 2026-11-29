@@ -211,6 +211,9 @@ def held_reason(r: dict, checks: dict) -> str | None:
         return r["paper_hold"]
     if r.get("idea_hold"):
         return r["idea_hold"]
+    # A BACK'S ROLE, MOVING (engine/roletrend, step AJD): a carries pick against a snap share that just jumped.
+    if r.get("trend_hold"):
+        return r["trend_hold"]
     # A RAISE IS NOT AN OVER-CLAIM (decision 19, 23 November). In the NBA and
     # hockey the record may raise a chance (likelycal: toward its price, or
     # above both numbers where the two agree), and that note says picks like
@@ -1252,7 +1255,7 @@ def _game_of(r: dict, games: list) -> str:
 
 def build(result: dict, record: dict | None = None, sport: str = "nfl",
           tiers_seen: dict | None = None, calibration: dict | None = None,
-          band_verdict: dict | None | str = "saved") -> dict:
+          band_verdict: dict | None | str = "saved", trends: dict | None = None) -> dict:
     """{"rows": [...], "tiers": {tier: n}, "lanes": {lane: n},
     "matchup_source": ...} — the pool, checked and tiered, ranked Top
     first, then by how hard the matchup backs it (`matchup_strength`),
@@ -1460,6 +1463,16 @@ def build(result: dict, record: dict | None = None, sport: str = "nfl",
         paper_held = _paper.stamp([pool[k] for k in order], sport, result)
     except Exception as exc:                                 # noqa: BLE001
         paper_error = f"{type(exc).__name__}: {exc}"
+    # A BACK'S ROLE, MOVING (engine/roletrend, step AJD; Ethan, 29 November: "create new ideas that could help select
+    # better picks"): a carries pick against a snap share that just jumped comes off as a held-back pick does, so
+    # the record keeps grading it. Only where the build hands the backs' moves over (the NFL's).
+    trend_held = 0
+    if trends:
+        try:
+            from . import roletrend as _trend
+            trend_held = _trend.stamp([pool[k] for k in order], trends)
+        except Exception as exc:                             # noqa: BLE001
+            paper_error = (paper_error + "; " if paper_error else "") + f"roletrend {type(exc).__name__}: {exc}"
     # A PROP'S OWN PRICE IS ITS CEILING (PRICE_CEILING, college). After the
     # paper holds, which judge our own claim and keep the picks they hold as
     # they are; every row left reads the number the page will show.
@@ -1584,7 +1597,8 @@ def build(result: dict, record: dict | None = None, sport: str = "nfl",
     rank = {t: i for i, (t, _) in enumerate(TIERS)}
     rows.sort(key=lambda r: (rank[r["tier"]], -r["matchup_strength"], -float(r["model_prob"])))
     out = {"rows": rows, "tiers": tiers, "lanes": lanes, "matchup_source": source,
-           "capped": capped, "held": held, "price_trust": trust_stats, "paper_held": paper_held}
+           "capped": capped, "held": held, "price_trust": trust_stats, "paper_held": paper_held,
+           "trend_held": trend_held}
     if ceiling_stats.get("on") or ceiling_stats.get("error") or ceiling_stats.get("nfl_cap"):
         out["price_ceiling"] = ceiling_stats
     if paper_error:

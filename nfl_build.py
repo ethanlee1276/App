@@ -771,13 +771,23 @@ def main() -> None:
     # A STARTING LINE SHORT TWO OR MORE OF ITS FIVE (engine/olhealth, step AJC): every card of that game and its
     # report say so, with what the record says; the picks stop backing it only once QB_SHORT_LINE_HOLD is on.
     short_lines: dict = {}
+    # …AND EACH BACK'S SNAP SHARE, MOVING (engine/roletrend, step AJD), off the same snap counts: the Most Likely
+    # board holds a carries pick against a share that just jumped (handed to likelyboard.build below).
+    snap_trends: dict = {}
     try:
         from engine import olhealth as _olh
+        from engine import roletrend as _rtrend
         from engine.sources.nflverse import load_snap_counts as _lsc, reserve_index as _rsv
         try:
-            _five = _olh.starting_five(_lsc(args.season), before_week=args.week)
+            _snaps = _lsc(args.season)
         except Exception:                                     # noqa: BLE001
-            _five = {}
+            _snaps = []
+        _five = _olh.starting_five(_snaps, before_week=args.week)
+        try:
+            snap_trends = _rtrend.moves(_snaps, before_week=args.week)
+        except Exception as _rtx:                             # noqa: BLE001
+            print(f"  ⚠️ the backs' snap moves not read: {_rtx}")
+        del _snaps
         try:
             _reserve = _rsv(args.season)
         except Exception:                                     # noqa: BLE001
@@ -1412,7 +1422,10 @@ def main() -> None:
             _rec = _lb.record_table(_lb_ledger.connect(), "nfl")
         except Exception:                                    # noqa: BLE001
             _rec = {}
-        result["likely_board"] = _lb.build(result, record=_rec)
+        result["likely_board"] = _lb.build(result, record=_rec, trends=snap_trends)
+        if result["likely_board"].get("trend_held"):
+            print(f"  Most Likely: {result['likely_board']['trend_held']} carries pick(s) held against a back's "
+                  "snap share that just jumped (engine/roletrend).")
         _lb.harmonize(result)
         _t = result["likely_board"]["tiers"]
         print(f"  Most Likely board: {len(result['likely_board']['rows'])} pick(s) — "
