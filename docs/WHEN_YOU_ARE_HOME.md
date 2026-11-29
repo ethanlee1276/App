@@ -9883,6 +9883,23 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJF. Round three of my own ideas: measured, and nothing else changes picks** (step 1049; 29 November; nothing to
+run). What I tested after the playing-hurt step, and why none of it ships.
+
+- **Touchdowns.** Our touchdown model turns a team's expected points into touchdowns at one league rate. I tested
+  whether teams that finish drives (or defenses that hold teams to field goals) beat that rate: it did not carry
+  from week to week (better in the held-out seasons, worse in three of the five older ones). Weighting a player's
+  recent red-zone work more than the last six games helped a little for backs and tight ends, but red-zone share
+  is only a small nudge inside our touchdown chance and backs missed 2025, so it stays as it is.
+- **Defense and travel.** A defense's last four games said nothing its whole season did not. West Coast teams in
+  1 PM Eastern road games covered more often, not less (69-53 since 2016), and went 3-4 this season; their
+  quarterbacks' passing dipped about 3% over 147 games, unevenly by season, and nothing else moved.
+- **Big edges, every league.** On our own record, picks whose chance sat 6 or more points above the price hit
+  about what the price said in the NFL, college and the NBA (the NBA's Edge picks there went 62-89), but better
+  than the price in hockey (53-24), and those NBA picks still beat the closing line on average. So no ceiling
+  is added. One pattern held in all five leagues: Most Likely picks 3 to 6 points above their price hit a little
+  under the price (491-357 together). It is too small in any one league to act on yet; I will keep reading it.
+
 **AJE. My own ideas, round two: a player who plays hurt is priced under form** (step 1048; 29 November; nothing
 to run). I kept going on ideas of my own, this time looking for things the board already knows and does nothing
 with, and things the books might know better than our number.
