@@ -177,6 +177,9 @@ FITS = (
      "club's games hurt, against an ordinary game: catches, a back's carries and a quarterback's attempts, "
      "completions and passing yards cut in the projection's lineup step; receiving yards failed 2024, touchdowns "
      "too noisy (said on the row, not priced), 2026-11-29"),
+    ("snapfallfit", "number", ("engine.snapfall",), "a receiver's or tight end's snap share, fallen 15 points or more "
+     "last game, against an ordinary game: catches and receiving yards under form the next game in every held-out "
+     "season — cut in the projection's lineup step; a rise sized no lift, 2026-11-29"),
 )
 
 #: Things the map found that a person decides — not changed here.

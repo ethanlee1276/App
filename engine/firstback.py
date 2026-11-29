@@ -143,22 +143,32 @@ def stamp(slate, rows, before_week: int) -> dict:
     return {t: sorted(v) for t, v in out.items()}
 
 
+def _played_and_gone(prop, game) -> tuple:
+    """(the weeks the player played this season, the club's weeks after the last of them): the prop's own logs and
+    every other prop's of the player's, as the build stamped them."""
+    info = (getattr(game, "first_back", None) or {}).get(getattr(prop, "team", "")) or {}
+    weeks = info.get("weeks") or []
+    played = sorted({int(g.week) for g in (getattr(prop, "logs", None) or []) if not getattr(g, "prior", False)}
+                    | set((info.get("played") or {}).get(_name(getattr(prop, "player", ""))) or ()))
+    return played, ([w for w in weeks if w > played[-1]] if played and weeks else [])
+
+
+def games_missed(prop, game) -> list:
+    """The club's games before tonight after the player's last game this season, listed or not (engine/snapfall
+    leaves a game back after MIN_MISSED of them to this module). [] on a game the NFL build never stamped."""
+    return _played_and_gone(prop, game)[1]
+
+
 def missed(prop, game) -> list:
     """The club's games the player missed before tonight (every week the club played after the player's last game
     this season, the prop's own logs and every other prop's of the player's, as the build stamped them) when
     tonight is a first game back: MIN_MISSED or more of them, the player on the club's injury report in one at
     least, MIN_GAMES played before. [] otherwise, and on a game the NFL build never stamped."""
+    played, gone = _played_and_gone(prop, game)
+    if len(played) < MIN_GAMES or len(gone) < MIN_MISSED:
+        return []
     info = (getattr(game, "first_back", None) or {}).get(getattr(prop, "team", "")) or {}
-    weeks = info.get("weeks") or []
-    me = _name(getattr(prop, "player", ""))
-    played = sorted({int(g.week) for g in (getattr(prop, "logs", None) or []) if not getattr(g, "prior", False)}
-                    | set((info.get("played") or {}).get(me) or ()))
-    if len(played) < MIN_GAMES or not weeks:
-        return []
-    gone = [w for w in weeks if w > played[-1]]
-    if len(gone) < MIN_MISSED:
-        return []
-    listed = set((info.get("listed") or {}).get(me) or ())
+    listed = set((info.get("listed") or {}).get(_name(getattr(prop, "player", ""))) or ())
     return gone if listed & set(gone) else []
 
 

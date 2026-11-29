@@ -9883,6 +9883,20 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJL. A receiver whose snaps just fell is priced under form** (step 1055; 29 November; nothing to run, one
+thing you can switch off). The next idea after first games back: backs already had a rule for a snap share that
+jumps, so I measured the same move for receivers and tight ends.
+
+- **What history says.** Every NFL receiver's and tight end's game 2017-2026: when the share of the offense's
+  snaps in the last game fell 15 points or more below the three games before, the next game came in under an
+  ordinary game, catches about 8% and receiving yards about 10%. A rise showed nothing the cut could use.
+- **What it does now.** The NFL board takes 4% off such a player's catches and 3% off the receiving yards, and the
+  card says why ("Snap share fell: ... played 55% of the offense's snaps last game, down from 83% over the three
+  before"). Each cut was sized on three seasons and checked on a fourth it had not seen.
+- **Our own picks agreed.** This season's overs on a receiver's catches or yards after a fall that size went 18-15
+  (we said 64%, they hit 55%), and the unders went 16-10.
+- `sudo ./deploy/setenv.sh QB_SNAP_FALL off` turns it off with no deploy.
+
 **AJK. A starter's first game back from an injury is priced under form** (step 1054; 29 November; nothing to
 run, one thing you can switch off). You said work harder and find more ideas for better picks, so I tested one of
 my own: the first game a player is back after missing games hurt.
