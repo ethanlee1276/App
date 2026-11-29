@@ -126,8 +126,8 @@ def test_an_edge_pick_past_the_price_cap_is_tracked_and_left_out_of_the_evidence
 
 def test_books_outside_the_headline_are_left_alone():
     flags, state = SP.replay([_row("2026-09-01", "mlb", "stale", "won", 300)])
-    assert flags == [False] and {k: v for k, v in state.items() if k[0] != "bench"} == {}, \
-        "no league's book (the benched markets ride beside them, MKTBENCH1)"
+    assert flags == [False] and {k: v for k, v in state.items() if k[0] not in ("bench", "shared")} == {}, \
+        "no league's book (the benched markets and the shared-side bench ride beside them, MKTBENCH1, AJG)"
 
 
 # --- the journal --------------------------------------------------------------
