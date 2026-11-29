@@ -9883,6 +9883,36 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJH. Round four of my own ideas: what the market knows that our number does not** (step 1051; 29 November;
+nothing to run). You asked me to keep inventing. This round I looked at what the books' prices and line moves know,
+and at the defense a player faces.
+
+- **The price picks Most Likely winners better than our number.** On our graded Most Likely picks in all five
+  leagues, the price's own chance sorted the picks that hit from the ones that missed better than our chance did,
+  in nine of the ten half-season tests; once the price is known, our number added almost nothing in the NFL, the
+  NBA, hockey and baseball (college is the exception). Ranked with the price leaning in, each day's top half would
+  have hit 1 to 2 points more in the NBA (67.4% to 69.0%), college, hockey and baseball, and the NFL's barely
+  moved (66.2% to 66.5%). The board already has the tool for this: the record correction pulls a group's chance
+  toward the price as far as its record says, and in the NBA and hockey your decision 19 lets it raise a pick
+  toward its price. That NBA correction is the one still waiting on its held-out bar; this is more evidence it
+  will pay once it clears. Elsewhere your rule stands (a chance is only lowered, never raised), so I changed
+  nothing and built no second copy of it.
+- **A line that moves against a pick usually beats it.** NFL Edge picks whose line moved against them before
+  kickoff went 28-56 (-14.8 units) while the rest made 28.9 units; NFL Most Likely picks the same (51-78). But NFL
+  picks post after the inactives, so the move comes after the pick is up, and nothing at posting time says which
+  ones will move. No rule. If you see the line move against one of ours before you bet it, that is worth heeding.
+- **The defense a player faces missing starters.** Measured from snap counts since 2017: receivers facing two
+  missing starting corners came in anywhere from 17% below to 39% above receivers facing a full set of corners,
+  season to season; a quarterback's completions rose about 1.6% when any defensive starter was out (nine seasons
+  of ten), too small to change a pick. Nothing ships.
+- **Watching, not acting.** Edge picks priced at Novig went 70-90 (-8.6 units), and their line moved against them
+  more often than at any other book (19%); DraftKings' went 250-289 (-8.0) with ordinary line moves. With eleven
+  books, one or two look bad by chance. When Edge and Most Likely took opposite sides of one prop, Edge went 63-45
+  (21-9 in the NBA): too few to act on. And a player whose earlier picks beat our number by a lot hit less on the
+  next one, in all five leagues, but only baseball's is clearly more than chance.
+- **Housekeeping.** Two tests were pinned to the old layout of the code the shared-side bench touched; both now
+  follow it, and nothing the board does changed.
+
 **AJG. A new kind of signal: when Edge and Most Likely take the same side, the Edge pick has had no edge** (step
 1050; 29 November; nothing to run, one thing you can switch off). You asked me to keep inventing. This one came
 from comparing our own two lists with each other instead of looking for new data.
