@@ -177,10 +177,9 @@ FITS = (
      "club's games hurt, against the average game: a back's carries and a quarterback's attempts, "
      "completions and passing yards cut in the projection's lineup step; catches are the questionable tag's, "
      "receiving yards failed 2024, touchdowns too noisy (said on the row, not priced), 2026-11-29"),
-    ("snapfallfit", "number", ("engine.snapfall",), "a receiver's or tight end's snap share, fallen 15 points or more "
-     "last game, against the average game: catches and receiving yards under form the next game in every held-out "
-     "season — cut in the projection's lineup step, a rise sized no lift; and a back's carries after a rise past 15 "
-     "points (×1.04; a fall failed 2025 and stays the Most Likely hold), 2026-11-29"),
+    ("snapfallfit", "failed", (), "a player's snap share moving last game: under form after a receiver's fall and "
+     "over after a back's rise with every game in, but the teammate step already prices most of it — with its games "
+     "left out, nothing the rule sizes; the backs' Most Likely hold (roletrend) stays, 2026-11-29"),
 )
 
 #: Things the map found that a person decides — not changed here.

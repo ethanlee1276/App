@@ -5,19 +5,13 @@
       "date": "2026-11-29",
       "kind": "refuse",
       "title": "Round five, measured: game-line angles, rest and more, nothing else changes",
-      "body": "Against the closing line since 2017, the classic game-line angles have stopped paying: Sunday- and Monday-night unders won 56.5% over ten seasons but about half the time from 2024 on, and Thursday totals, rest edges, west-coast travel, byes, division games and home underdogs landed near 50%. Every moneyline price band loses at the close, long underdogs the most. For player props, a receiver's target share moving added nothing beyond the snap share; touchdowns after a snap move, short weeks, byes and home games moved too little to size; and defenders' tackles followed the opponent's run volume too slightly to use. None changes a number."
+      "body": "Against the closing line since 2017, the classic game-line angles have stopped paying: Sunday- and Monday-night unders won 56.5% over ten seasons but about half the time from 2024 on, and Thursday totals, rest edges, west-coast travel, byes, division games and home underdogs landed near 50%. Every moneyline price band loses at the close, long underdogs the most. For player props, a receiver's target share or air-yards share moving added nothing; touchdowns after a snap move, short weeks, byes and home games moved too little to size; and defenders' tackles followed the opponent's run volume too slightly to use. None changes a number."
     },
     {
       "date": "2026-11-29",
-      "kind": "model",
-      "title": "A back whose snaps just jumped is priced for more carries",
-      "body": "Since 2017, an NFL back whose share of the offense's snaps rose 15 points or more in the last game, against the three games before, got more carries the next week than the average game in every season, about 13% more. The NFL board now adds 4% to such a back's carries, and the card says why; the size was set on three seasons and checked on one it had not seen. Our own picks agreed: this season's carries unders after a jump that size went 5-16. A fall in snaps cost carries too (carries overs after a fall of 10 points went 3-15), but it came out worse in one test season, so it stays as it was: the Most Likely list holds those picks back, and the number does not move."
-    },
-    {
-      "date": "2026-11-29",
-      "kind": "model",
-      "title": "A receiver whose snaps just fell is priced under form",
-      "body": "Since 2017, an NFL receiver or tight end whose share of the offense's snaps fell 15 points or more in the last game, against the three games before, came in under the average game the next week: catches about 7% lower and receiving yards about 8% lower. The NFL board now takes 3% off such a player's catches and 2% off the receiving yards, and the card says why; each cut was sized on three seasons and checked on one it had not seen. Our own picks agreed: this season's overs on a receiver after a fall that size went 18-15 where we said 64%, and the unders 16-10. A rise in snaps showed nothing the cut could use, and a first game back from injury is priced by its own step."
+      "kind": "refuse",
+      "title": "A player's snap share moving, measured: the teammate step already has it",
+      "body": "Read with every game in, an NFL receiver whose share of the snaps fell 15 points or more in the last game came in about 7% under the average game the next week, and a back whose share rose that much got about 13% more carries. But most of those games had a teammate at the position out, or one just back, and the board's teammate step already moves those numbers. With those games left out, the gaps shrank (catches 2%, receiving yards 6%, carries 9%) and no test season sized a change, so nothing moves. The Most Likely list still holds carries picks against a back's jump, as it has since 29 November."
     },
     {
       "date": "2026-11-29",

@@ -1,18 +1,27 @@
 #!/usr/bin/env python3
-"""A receiver's snap share fallen, and a back's moved, against the board's base — measured (steps AJL, AJM).
+"""A player's snap share moving, against the board's base — measured, and left to the teammate step (step AJL).
 
     python3 snapfallfit.py --dir /some/folder     # older seasons' player_stats_YYYY.csv and snap_counts_YYYY.csv
 
 Ethan, 29 November 2026: "ok keep going and work harder and do more ideas like i was saying". A receiver's role
-moves the way a back's does (roletrendfit.py, step AJD), and a game on fewer snaps says more about the next one than
-the form believes.
+moves the way a back's does (roletrendfit.py, step AJD), and a game on fewer snaps might say more about the next one
+than the form believes.
 
-THE MOVE, engine/roletrend's (engine/snapfall.stamp reads it the same way): the share of the offense's snaps in the
-last game played, less the mean over the three games played before it (nflverse snap counts), knowable the week of
-the game. Three rules are read (RULES): a receiver's or tight end's fall of engine/snapfall.FALL or more against
-catches and receiving yards (step AJL), and a back's rise past engine/snapfall.CARRIES and fall past
-CARRIES_FALL_READ against carries (step AJM: the rise is priced; the fall failed 2025 and is not). A game after two or more of the club's games missed (engine/firstback.MIN_MISSED, off the box scores and
-the schedule's played weeks) is engine/firstback's, and is left out.
+THE MOVE, engine/roletrend's: the share of the offense's snaps in the last game played, less the mean over the
+three games played before it (nflverse snap counts), knowable the week of the game. Three rules are read (RULES): a
+receiver's or tight end's fall of FALL or more against catches and receiving yards, and a back's fall past
+CARRIES_READ["fall"] and rise past CARRIES_READ["rise"] against carries. A game after two or more of the club's games
+missed (engine/firstback.MIN_MISSED, off the box scores and the schedule's played weeks) is engine/firstback's, and
+is left out. So is a game the teammate step (engine/teammates) already moves: another player at the position who
+mattered (MATE_SHARE of the snaps or more in one of the last four games) listed out or doubtful that week (the
+weekly report), or, for a receiver, a teammate at receiver or tight end on half the snaps or more in the last game
+who had missed one of the three before (the step's "teammate back").
+
+WHAT IT FOUND (29 November 2026), and why nothing is priced: read first with every game in, the fall ran 0.93 of
+the average game in catches and 0.92 in receiving yards, a back's rise 1.13 in carries, and each passed the held-out
+rule. With the teammate step's games left out, as this script reads them now (the board already moves those), they
+ran 0.98, 0.94 and 1.09 and the rule sized no cut in any season: most of what the move showed is a teammate out or back, which engine/teammates prices. A
+back's fall failed 2025 either way. engine/roletrend's Most Likely hold (step AJD) stays as it is.
 
 THE BASE is hurtfit.py's: form (engine/form) from the fourth game, pulled toward last season where engine/carry
 pulls it, times the defence step (engine/defensevs) for the position, times the questionable-tag cut
@@ -43,22 +52,83 @@ from engine import defensevs as D                                # noqa: E402
 from engine import firstback as FB                               # noqa: E402
 from engine import playinghurt as H                              # noqa: E402
 from engine import roletrend as T                                # noqa: E402
-from engine import snapfall as SF                                # noqa: E402
 from engine.form import compute_form                             # noqa: E402
 from engine.models import GameLog                                # noqa: E402
 from engine.sources.nflverse import stat_value                   # noqa: E402
 
 HELD = HF.HELD
+#: The positions and sizes read (none of them priced).
+POSITIONS = frozenset({"WR", "TE"})
+FALL = 0.15
+BACKS = frozenset({"RB", "HB", "FB"})
+CARRIES_READ = {"fall": 0.10, "rise": 0.15}
+#: A teammate who mattered: this share of the offense's snaps or more in one of the player's last four games.
+MATE_SHARE = 0.40
 #: (title, positions, markets, the flag on a move, the sign of the cut).
 RULES = (
-    ("A RECEIVER'S OR TIGHT END'S FALL", SF.POSITIONS, ("receptions", "rec_yds"), lambda m: m < -SF.FALL, -1),
-    ("A BACK'S FALL", SF.BACKS, ("rush_att",), lambda m: m < -SF.CARRIES_FALL_READ, -1),
-    ("A BACK'S RISE", SF.BACKS, ("rush_att",), lambda m: m > SF.CARRIES["rise"][0], +1),
+    ("A RECEIVER'S OR TIGHT END'S FALL", POSITIONS, ("receptions", "rec_yds"), lambda m: m < -FALL, -1),
+    ("A BACK'S FALL", BACKS, ("rush_att",), lambda m: m < -CARRIES_READ["fall"], -1),
+    ("A BACK'S RISE", BACKS, ("rush_att",), lambda m: m > CARRIES_READ["rise"], +1),
 )
 
 
-def points(season: int, dirs: list, weeks_of: dict, positions=SF.POSITIONS, markets=("receptions", "rec_yds"),
-           flag=lambda m: m < -SF.FALL) -> list[dict]:
+def moves_at(snap_rows, before_week: int, positions) -> dict:
+    """engine/roletrend.moves (the backs' move, step AJD) read for any positions: ``{(team, folded name): {"last",
+    "before", "move"}}``, the share in the last game before ``before_week`` less the mean of the BEFORE before it."""
+    seen: dict = defaultdict(dict)
+    for r in snap_rows or []:
+        if str(r.get("game_type") or "REG") != "REG" or str(r.get("position") or "").upper() not in positions:
+            continue
+        try:
+            wk = int(float(r.get("week") or 0))
+            pct = float(r.get("offense_pct") or 0)
+        except (TypeError, ValueError):
+            continue
+        if wk < before_week:
+            seen[(T._team(r.get("team")), T._name(r.get("player")))][wk] = pct
+    out = {}
+    for key, by_week in seen.items():
+        weeks = sorted(by_week)
+        if len(weeks) < T.BEFORE + 1 or not key[1]:
+            continue
+        last = by_week[weeks[-1]]
+        before = sum(by_week[w] for w in weeks[-(T.BEFORE + 1):-1]) / T.BEFORE
+        out[key] = {"last": round(last, 3), "before": round(before, 3), "move": round(last - before, 3)}
+    return out
+
+
+def listed_out(season: int, dirs: list, positions) -> dict:
+    """``{(week, club): {folded names}}``: the players at ``positions`` each club's weekly report listed out or
+    doubtful."""
+    out: dict = {}
+    for r in HF._read(f"injuries_{season}.csv", dirs):
+        if str(r.get("game_type") or "REG") != "REG" or str(r.get("position") or "").upper() not in positions:
+            continue
+        if str(r.get("report_status") or "").strip().upper() not in ("OUT", "DOUBTFUL"):
+            continue
+        try:
+            wk = int(float(r.get("week") or 0))
+        except (TypeError, ValueError):
+            continue
+        out.setdefault((wk, H._team(r.get("team"))), set()).add(H._name(r.get("full_name")))
+    return out
+
+
+def teammate_back(shares: dict, team: str, me: str, rows: list, i: int) -> bool:
+    """A teammate at receiver or tight end on half the snaps or more in the player's last game who missed one of the
+    three games the player played before it."""
+    weeks = [int(float(x["week"])) for x in rows[max(0, i - 4):i]]
+    if len(weeks) < 4:
+        return False
+    last, before = weeks[-1], weeks[:-1]
+    for mate, pct in (shares.get((team, last)) or {}).items():
+        if mate != me and pct >= 0.5 and any(mate not in (shares.get((team, w)) or {}) for w in before):
+            return True
+    return False
+
+
+def points(season: int, dirs: list, weeks_of: dict, positions=POSITIONS, markets=("receptions", "rec_yds"),
+           flag=lambda m: m < -FALL) -> list[dict]:
     """[{s, m, pos, base, y, move, q}] — every game at ``positions`` from the fourth game on with a move going in;
     ``q`` where ``flag`` says. A game after MIN_MISSED or more of the club's games missed is left out."""
     now = [r for r in HF._read(f"player_stats_{season}.csv", dirs) if str(r.get("season_type") or "REG") == "REG"]
@@ -66,11 +136,21 @@ def points(season: int, dirs: list, weeks_of: dict, positions=SF.POSITIONS, mark
               if str(r.get("season_type") or "REG") == "REG"]
     snaps = HF._read(f"snap_counts_{season}.csv", dirs)
     filed = HF.tags(season, dirs)
+    mates_out = listed_out(season, dirs, positions)
+    # Who played each club's snaps at the position each week, and on what share (the "teammate back" read).
+    shares: dict = defaultdict(dict)
+    for x in snaps:
+        if str(x.get("game_type") or "REG") == "REG" and str(x.get("position") or "").upper() in positions:
+            try:
+                shares[(H._team(x.get("team")), int(float(x.get("week") or 0)))][H._name(x.get("player"))] = \
+                    float(x.get("offense_pct") or 0)
+            except (TypeError, ValueError):
+                pass
     if not now or not snaps:
         return []
     prior = D.ratings(before, 99)
     rated = {w: D.ratings(now, w, prior=prior, week_one_prior=True) for w in range(4, 23)}
-    moved = {w: T.moves(snaps, before_week=w, positions=positions) for w in range(4, 23)}
+    moved = {w: moves_at(snaps, w, positions) for w in range(4, 23)}
     prev, mine = defaultdict(list), defaultdict(list)
     for r in before:
         prev[r["player_display_name"]].append(r)
@@ -89,6 +169,12 @@ def points(season: int, dirs: list, weeks_of: dict, positions=SF.POSITIONS, mark
                 team = H._team(r.get("team"))
                 w0 = int(float(rows[i - 1]["week"]))
                 if len([w for w in weeks_of.get((season, team), ()) if w0 < w < wk]) >= FB.MIN_MISSED:
+                    continue
+                recent = [int(float(x["week"])) for x in rows[max(0, i - 4):i]]
+                mattered = {m for w in recent for m, pct in (shares.get((team, w)) or {}).items() if pct >= MATE_SHARE}
+                if ((mates_out.get((wk, team)) or set()) & mattered) - {H._name(name)}:
+                    continue
+                if positions == POSITIONS and teammate_back(shares, team, H._name(name), rows, i):
                     continue
                 vals = [stat_value(x, market) for x in rows[:i]]
                 logs = [GameLog(week=int(float(x["week"])), opponent="", value=v) for x, v in zip(rows[:i], vals)][::-1]
@@ -133,7 +219,7 @@ def one_se(pts, sign: int) -> float:
 
 def report(every: dict, title: str = RULES[0][0], sign: int = -1, shipped: dict | None = None) -> None:
     """Print each market's seasons, the pooled gap and the held-out cut (the module docstring)."""
-    shipped = SF.MULT if shipped is None else shipped
+    shipped = {} if shipped is None else shipped
     markets = sorted({p["m"] for v in every.values() for p in v})
     for market in markets:
         by = {s: [p for p in v if p["m"] == market] for s, v in every.items()}
@@ -161,7 +247,7 @@ def report(every: dict, title: str = RULES[0][0], sign: int = -1, shipped: dict 
         four = [p for t in held for p in by[t]]
         r = FBF._ratio(four)
         c = one_se(FBF._scaled(four, r), sign)
-        print(f"      on all four: {c:+.2f} (engine/snapfall: {shipped.get(market)}); the other seasons: "
+        print(f"      on all four: {c:+.2f} (not priced); the other seasons: "
               + "  ".join(f"{s} {FBF._gain(FBF._scaled(by[s], r), c):+.3f}%" for s in sorted(by)
                           if s not in held and by[s]))
 
@@ -170,17 +256,20 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--dir", action="append", default=[], help="a folder holding older seasons' files")
     ap.add_argument("--seasons", default="2017-2026")
+    ap.add_argument("--backs", action="store_true", help="the backs' two rules only")
+    ap.add_argument("--receivers", action="store_true", help="the receivers' rule only")
     a = ap.parse_args(argv)
     lo, hi = (int(x) for x in a.seasons.split("-"))
     weeks_of = FBF.club_weeks()
     for title, positions, markets, flag, sign in RULES:
+        if (a.backs and positions != BACKS) or (a.receivers and positions != POSITIONS):
+            continue
         every = {s: points(s, a.dir, weeks_of, positions, markets, flag) for s in range(lo, hi + 1)}
         every = {s: v for s, v in every.items() if v}
         if not every:
             print("no seasons: hand --dir a folder with snap_counts_YYYY.csv")
             return 1
-        shipped = SF.MULT if positions == SF.POSITIONS else {"rush_att": SF.CARRIES.get("fall" if sign < 0 else "rise",
-                                                                                     "not priced")}
+        shipped = {}
         report(every, title, sign, shipped)
     return 0
 

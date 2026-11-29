@@ -787,16 +787,6 @@ def main() -> None:
             snap_trends = _rtrend.moves(_snaps, before_week=args.week)
         except Exception as _rtx:                             # noqa: BLE001
             print(f"  ⚠️ the backs' snap moves not read: {_rtx}")
-        # …AND EACH RECEIVER'S AND TIGHT END'S (engine/snapfall, step AJL): a share that just fell 15 points or more
-        # is priced under form, in the projection's lineup step.
-        try:
-            from engine import snapfall as _sfall
-            _falls = _sfall.stamp(slate.games, _snaps, args.week)
-            if _falls:
-                print(f"\nSnap falls: {_falls} receiver(s) and tight end(s) whose share of the snaps fell 15 points "
-                      f"or more last game.")
-        except Exception as _sfx:                             # noqa: BLE001
-            print(f"  ⚠️ the receivers' snap moves not read: {_sfx}")
         del _snaps
         try:
             _reserve = _rsv(args.season)

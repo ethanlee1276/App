@@ -9883,8 +9883,9 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
-**AJN. Round five of my own ideas: the rest of what I measured** (step 1057; 29 November; nothing to run).
-Next to the three new steps (AJK, AJL, AJM), this round tested these, and none changes a number.
+**AJM. Round five of my own ideas: the rest of what I measured** (step 1056; 29 November; nothing to run).
+Next to the first-game-back step (AJK) and the snap-share read (AJL), this round tested these, and none changes a
+number.
 
 - **Classic game-line angles, against the closing line, 2017-2026.** Sunday- and Monday-night games went under
   196-151 (56.5%) over ten seasons, but 2024 to 2026 show nothing (about 50%, 51% and 42%), so the market caught
@@ -9896,7 +9897,7 @@ Next to the three new steps (AJK, AJL, AJM), this round tested these, and none c
   quarters by our chance, did worst at the bottom in the NFL (-8.4%) and best at the bottom in the NBA (+5.6%), so
   no one list length helps. Every NBA Most Likely market sits near its price (rebounds overs, 756 picks, -0.4%).
 - **More player-prop ideas, against the average game.** A receiver's target share or air-yards share moving last
-  game added nothing to the snap share. Touchdowns after a snap move ran lower, but the cut sized nothing in three
+  game added nothing either. Touchdowns after a snap move ran lower, but the cut sized nothing in three
   of four test seasons, and the first-game-back touchdown note (AJK) stays a note. Short weeks, games off a bye and
   home games landed within a few percent of the average game, and the rule sized nothing.
 - **Defense and tackles.** A defender's tackles rise a little with the run volume the opponent brings, but on our
@@ -9906,36 +9907,20 @@ Next to the three new steps (AJK, AJL, AJM), this round tested these, and none c
   of games), which the yardage markets' existing rules already answer. The NFL touchdown board's early-season
   misses were corrected in October.
 
-**AJM. A back whose snaps just jumped is priced for more carries** (step 1056; 29 November; nothing to run,
-one thing you can switch off). The same snap-share move, for backs: the Most Likely list already held carries
-picks against it (step AJD), but our number never moved, so the other lists kept making them.
+**AJL. A player's snap share moving: measured, and the teammate step already has it** (step 1055; 29 November;
+nothing to run). The next idea after first games back: backs already had a hold for a snap share that jumps (step
+AJD), so I measured the same move for receivers and for backs' carries.
 
-- **What history says.** Every NFL back's game 2017-2026: when the share of the offense's snaps rose 15 points or
-  more over the three games before, the next game brought about 13% more carries than the average game, more in
-  all ten seasons. A fall of 10 points or more brought fewer in all ten, but the cut came out worse in one test
-  season, so a fall moves no number.
-- **What it does now.** The NFL board adds 4% to such a back's carries, and the card says why ("Snap share rose:
-  ..."). Rushing yards and a back's catches showed nothing the cut could use and are unchanged.
-- **Our own picks agreed.** This season's carries unders after a jump that size went 5-16 (we said 56%, they hit
-  24%). Carries overs after a fall went 3-15, and the Most Likely list already holds those back.
-- **How it was measured.** This step, AJL and AJK are each measured against the average game (all games together,
-  the level our calibration works from), with the questionable-tag cut (AJE) already in, so a cut only carries what
-  the flagged games add and nothing is cut twice.
-- `sudo ./deploy/setenv.sh QB_SNAP_FALL off` turns this and AJL off with no deploy.
-
-**AJL. A receiver whose snaps just fell is priced under form** (step 1055; 29 November; nothing to run, one
-thing you can switch off). The next idea after first games back: backs already had a rule for a snap share that
-jumps, so I measured the same move for receivers and tight ends.
-
-- **What history says.** Every NFL receiver's and tight end's game 2017-2026: when the share of the offense's
-  snaps in the last game fell 15 points or more below the three games before, the next game came in under the
-  average game, catches about 7% and receiving yards about 8%. A rise showed nothing the cut could use.
-- **What it does now.** The NFL board takes 3% off such a player's catches and 2% off the receiving yards, and the
-  card says why ("Snap share fell: ... played 55% of the offense's snaps last game, down from 83% over the three
-  before"). Each cut was sized on three seasons and checked on a fourth it had not seen.
-- **Our own picks agreed.** This season's overs on a receiver's catches or yards after a fall that size went 18-15
-  (we said 64%, they hit 55%), and the unders went 16-10.
-- `sudo ./deploy/setenv.sh QB_SNAP_FALL off` turns it off with no deploy.
+- **What it first looked like.** Read with every game in, a receiver or tight end whose share of the offense's snaps
+  fell 15 points or more in the last game came in about 7% under the average game in catches and 8% in receiving
+  yards, and a back whose share rose 15 points or more got about 13% more carries. Each passed the held-out test,
+  and our own picks agreed (receiver overs after a fall went 18-15 where we said 64%; carries unders after a back's
+  jump 5-16).
+- **Why nothing changes.** Most of those games had a teammate at the position out that week, or one just back, and
+  the board's teammate step already moves those numbers. With those games left out, the gaps shrank to about 2% in
+  catches, 6% in receiving yards and 9% in carries, and no test season sized a change. Pricing the move would have
+  counted the same thing twice.
+- **What stays.** The Most Likely list keeps holding carries picks against a back's jumping snap share (step AJD).
 
 **AJK. A starter's first game back from an injury is priced under form** (step 1054; 29 November; nothing to
 run, one thing you can switch off). You said work harder and find more ideas for better picks, so I tested one of
@@ -9952,6 +9937,8 @@ my own: the first game a player is back after missing games hurt.
   usually carries, which the board already cuts (step AJE), so catches are not cut twice. Receiving yards came out
   worse in one test season and a back's rushing yards showed nothing, so both are unchanged. Touchdowns ran about
   22% under an ordinary game, too unevenly to price, so the touchdown row says it in a note and keeps its chance.
+- **How it was measured.** Against the average game (the level our calibration works from), with the
+  questionable-tag cut (AJE) already in the base, so nothing is cut twice.
 - **Our own picks.** Only 22 of this season's graded NFL picks were on a player back from missing two or more
   games (Most Likely overs 10-5), too few to judge.
 - `sudo ./deploy/setenv.sh QB_FIRST_BACK off` turns it off with no deploy.

@@ -153,15 +153,11 @@ def build_projection(prop: Prop, game: Game, opponent_team: Team, model=None,
     from .playinghurt import effect as _hurt_effect
     _hurt_mult, _hurt_why = _hurt_effect(prop, game, sport)
     # A STARTER'S FIRST GAME BACK after missing two or more of the club's games hurt, measured (engine/firstback,
-    # step AJK): under form in catches, receiving yards, carries and a quarterback's passing, 2017-2026.
+    # step AJK): under form in a back's carries and a quarterback's passing, 2017-2026.
     from .firstback import effect as _back_effect
     _back_mult, _back_why = _back_effect(prop, game, sport, form=form.mean)
-    # A RECEIVER'S SNAP SHARE, FALLEN 15 points or more last game, measured (engine/snapfall, step AJL): under form in
-    # catches and receiving yards the next game, 2017-2026.
-    from .snapfall import effect as _fall_effect
-    _fall_mult, _fall_why = _fall_effect(prop, game, sport)
-    lineup_mult = _qb_mult * _mate_mult * _hurt_mult * _back_mult * _fall_mult
-    lineup_why = [w for w in (_qb_why, _mate_why, _hurt_why, _back_why, _fall_why) if w]
+    lineup_mult = _qb_mult * _mate_mult * _hurt_mult * _back_mult
+    lineup_why = [w for w in (_qb_why, _mate_why, _hurt_why, _back_why) if w]
 
     weather_mult = weather.multipliers.get(prop.market, 1.0)
 

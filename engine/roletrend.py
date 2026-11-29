@@ -62,14 +62,12 @@ def _name(n) -> str:
     return normalize_name(str(n or ""))
 
 
-def moves(snap_rows, before_week: int | None = None, positions=None) -> dict:
-    """``{(team, folded name): {"last", "before", "move"}}`` for every back (or every player at ``positions``,
-    engine/snapfall's receivers and tight ends) with BEFORE + 1 games before ``before_week`` (every week when None):
-    the share in the last of them, and the mean of the BEFORE before it."""
-    keep = POSITIONS if positions is None else frozenset(str(x).upper() for x in positions)
+def moves(snap_rows, before_week: int | None = None) -> dict:
+    """``{(team, folded name): {"last", "before", "move"}}`` for every back with BEFORE + 1 games before
+    ``before_week`` (every week when None): his share in the last of them, and the mean of the BEFORE before it."""
     seen: dict = defaultdict(dict)
     for r in snap_rows or []:
-        if str(r.get("game_type") or "REG") != "REG" or str(r.get("position") or "").upper() not in keep:
+        if str(r.get("game_type") or "REG") != "REG" or str(r.get("position") or "").upper() not in POSITIONS:
             continue
         try:
             wk = int(float(r.get("week") or 0))

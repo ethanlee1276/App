@@ -157,8 +157,8 @@ def _played_and_gone(prop, game) -> tuple:
 
 
 def games_missed(prop, game) -> list:
-    """The club's games before tonight after the player's last game this season, listed or not (engine/snapfall
-    leaves a game back after MIN_MISSED of them to this module). [] on a game the NFL build never stamped."""
+    """The club's games before tonight after the player's last game this season, listed or not. [] on a game the NFL
+    build never stamped."""
     return _played_and_gone(prop, game)[1]
 
 
