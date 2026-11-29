@@ -9883,6 +9883,66 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJA. Game script, dug into again: what the spread already does, and where our picks really lose** (29 November;
+nothing to run). You asked me to work deeper on today's lopsided games: "knowing it's going to be a blowout, knowing
+which teams are probably going to win. We can guess the script a little more." I tested it on our own graded picks
+and on 2017-2025 games, before changing anything.
+
+- **What our picks say.** I placed every graded NFL pick on the public Record (3,540 of them) on its game and its
+  team's closing spread. Most Likely's Overs on quarterbacks' attempts and completions for teams favored by 6.5 or
+  more went 9-17 this month (about 7 wins and 12 losses counted once per quarterback-game), against about 62%
+  claimed.
+- **What 2017-2025 says.** Against the board's own base (the player's form, last season, what this defense allows),
+  quarterbacks on teams favored by 6.5 or more threw 0.999 times their base attempts and 1.004 times their
+  completions (about 4,000 quarterback-games); the share clearing a line 10% under the base was 63%, the same as
+  every other bucket (61-66%). Backs on favorites got about 3% more carries than the base in both eras, but adding
+  that, fitted on three seasons and scored on the fourth, made the numbers worse in 2022 and 2025 (carries) and 2024
+  and 2025 (yards). That is the fifth test of the spread on player volume that has failed, after the four in
+  engine/matchup.py's notes. The books price the script, and so does our number, through what each defense allows.
+  So nothing is added, and the month's 9-17 reads as a bad run on a small sample, not a missing effect.
+- **Where Most Likely really loses.** NFL Most Likely is 1,422-877 (61.9%) and down 18.4 units while saying 62.4%:
+  the chances are honest, the prices ask more (64.5% on average). The volume markets are the exception, too high by
+  about 5 points in every spread bucket: carries said 56.3% and hit 50.4%, attempts 59.5% and 53.7%, completions
+  60.1% and 55.6%. Edge's volume picks were already taken off stakes and parlays on 24 November (step AEX).
+- **What wins.** Edge's NFL receptions Unders are 175-137, +22.0 units (16.6% return), its best NFL market and side
+  by far; its receptions Overs are 137-104, -6.5. The Record now shows each side apart (step AIX).
+
+**AIZ. Best Parlays opens on one list of every kind** (step 1044; 29 November; nothing to run). You asked for one
+combined list ranking every type together. The page's first tab now ranks the reports' player-prop parlays, their
+touchdown (or goal-scorer) pairs and the SGPX tickets on one list, with a two-leg and a three-leg switch, since a
+shorter ticket's chance is higher just for being shorter. One rule fits every kind: a ticket one book has whole
+first, then our chance of the whole ticket (the tiers are the report tickets' own same-game checks, which an SGPX
+ticket across games does not have, so each card keeps its kind and its tier chip). The other tabs are unchanged.
+
+**AIY. A freezing game is said in red, with what cold has measured** (step 1043; 29 November; nothing to run). You
+asked for a cold-weather warning, measured first like the wind and the rain. Measured: below freezing, with wind,
+rain and snow counted apart, players' numbers moved nothing clear (receivers about 5% lower, but the seasons split),
+and the game's total against the closing line ran 0.5 points under it in 52 games at 21-32°F (±1.8) and 5.2 under in
+17 games at 20°F or colder (±3.1, too few to call, the seasons split 4 of 8). A windy game (12 mph or more) ran 1.5
+under (±0.7). So a football game at or below freezing without snow now wears a red "Freezing game" (or "Windy and
+freezing game") at the top of its page and report, saying cold on its own has not clearly changed the numbers or the
+total, so ours are not changed for it. Snow keeps its own line. None of today's games is below freezing (the coldest
+is Raiders at Browns, 47°F and rain).
+
+**AIX. The Record splits every market by side, and the pull-toward-the-line test** (step 1042; 29 November; one
+question for you). You said yes to both halves of decision 2.
+
+- **On the Record.** The Edge record's split chips gain "Market and side" ("Receptions · Under", "Anytime TD · no
+  TD"; a moneyline and a spread stay one row, being said by team), and the Most Likely table draws a row per side
+  for every market, not only the touchdown-type ones.
+- **The test, on every graded pick the public Record lists** (staked picks; our chance moved partway toward the
+  line, 25% means a quarter of the way): NFL yardage Unders (Edge, 223 picks) said 57.4% and hit 52.5%; moving our
+  chance 20-30% toward the line fits better and would have dropped about 130-150 picks that lost about 4 units
+  together, the rest about even. College passing yards (Edge, 206 picks) said 59.2% and hit 54.9%; a 30-40% move
+  fits better and would have dropped picks that lost about 1.7-2.5 units. NBA points Overs (Edge, 151 picks) said
+  56.7% and hit 56.3%: honest already, and moving them made it worse. NFL yardage Overs (Edge, 588) said 64.6% and
+  hit 62.2%, and moving them did not clearly help the units. Most Likely's yardage Overs (447) said 65.3% and hit
+  65.5%: leave them.
+- **Your call.** Nothing live changed. My suggestion: move our chance 25% toward the line for NFL yardage Unders and
+  college passing yards only, the two groups where it fits better and the dropped picks lost money. They are about
+  200 picks each, so it is a small change on a small sample, and the Record's new side rows will say whether it
+  holds. Say yes or no.
+
 **AIW. Most Likely marks a pick priced above our number** (step 1041; 29 November; nothing to run). You chose C:
 keep every Most Likely pick, and mark the ones whose price needs a bigger chance to break even than ours. The week
 of 20 to 26 November is why: Most Likely went 430-251 (63.1%) and lost 2.57 units: its prices needed 64.2% on
