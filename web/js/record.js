@@ -566,6 +566,7 @@ function recSplitsSection(o, booksDrawn) {
   // for number, one screen later. The chip goes; side, grade and book
   // are the splits that section does not have.
   const SPLITS = [["market", "Market", booksDrawn ? null : o.by_market],
+                  ["market_side", "Market and side", o.by_market_side],
                   ["side", "Side", o.by_side],
                   ["grade", "Grade", o.by_grade],
                   ["book", "Book", o.by_book]];
@@ -575,7 +576,18 @@ function recSplitsSection(o, booksDrawn) {
   const pretty = cur[0] === "market"
     ? Object.fromEntries(Object.entries(cur[2]).map(([k, v]) =>
         [marketWord(k), v]))
+    : cur[0] === "market_side" ? Object.fromEntries(Object.entries(cur[2]).map(([k, v]) => [sided(k), v]))
     : cur[2];
+  // "receptions|UNDER" reads "Receptions · Under" (ledger.performance `by_market_side`, step AIX; Ethan's answer,
+  // 29 November 2026: "2, yes"); a scorer market says yes or no, as the Most Likely table does.
+  function sided(k) {
+    const [m, sd] = String(k).split("|");
+    if (!sd) return marketWord(m);
+    const no = sd === "UNDER";
+    const yn = { anytime_td: ["scores", "no TD"], home_runs: ["homers", "no home run"], first_td: ["yes", "no"],
+                 first_basket: ["yes", "no"], anytime_goal: ["scores", "no goal"], goals: ["scores", "no goal"] }[m];
+    return `${marketWord(m)} · ${yn ? yn[no ? 1 : 0] : no ? "Under" : "Over"}`;
+  }
   const chips = avail.length > 1 ? `<span class="ra-ranges">${avail.map(([k, label]) =>
     `<button class="ra-range ${k === cur[0] ? "active" : ""}"
        data-act="recSetSplit" data-arg="${k}">${label}</button>`).join("")}</span>` : "";
@@ -1563,10 +1575,12 @@ function recLikelySection(lk, scope) {
      — opposite bets at opposite prices — so it read as touchdowns. And a
      return on fewer settled than the shelf's own bar is drawn uncoloured:
      too few to read either way, whichever way it points. */
+  // A side as the Record says it: a scorer market's yes or no, every other market's over or under (step AIX).
   const sideWord = (m, sd) => {
     const no = String(sd || "").toUpperCase() === "UNDER";
-    return m === "anytime_td" ? (no ? "no TD" : "scores")
-      : m === "home_runs" ? (no ? "no home run" : "homers") : (no ? "no" : "yes");
+    const yn = { anytime_td: ["scores", "no TD"], home_runs: ["homers", "no home run"], first_td: ["yes", "no"],
+                 first_basket: ["yes", "no"], anytime_goal: ["scores", "no goal"], goals: ["scores", "no goal"] }[m];
+    return yn ? yn[no ? 1 : 0] : no ? "Under" : "Over";
   };
   const mkRow = (label, d) => `
     <div class="rl-row rl-cal ${d.actual >= d.claimed ? "won" : "lost"}">
@@ -1577,7 +1591,8 @@ function recLikelySection(lk, scope) {
         ? ` title="${d.n} settled — too few to read either way"` : ""}>${d.roi >= 0 ? "+" : ""}${(d.roi * 100).toFixed(1)}%</span>
     </div>`;
   const markets = Object.entries(lk.by_market || {}).map(([m, d]) => {
-    const sides = Object.entries(d.sides || {});
+    // Every market by side since step AIX; a game's winner and its spread are said by team, so they keep one row.
+    const sides = m === "moneyline" || m === "spread" ? [] : Object.entries(d.sides || {});
     return sides.length
       ? sides.map(([sd, x]) => mkRow(`${escapeHtml(marketWord(m))} · ${sideWord(m, sd)}`, x)).join("")
       : mkRow(escapeHtml(marketWord(m)), d);

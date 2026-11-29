@@ -159,7 +159,8 @@ def test_a_scorer_market_is_split_by_side_and_a_thin_shelf_says_so():
     assert td["sides"]["OVER"]["w"] == 0 and td["sides"]["OVER"]["n"] == 1
     assert td["enough"] is False, "13 settled is under the shelf's own bar, whatever the book's count"
     assert lk["by_market"]["rec_yds"]["enough"] is True
-    assert "sides" not in lk["by_market"]["rec_yds"], "an over/under market is not split"
+    # Split too since step AIX (Ethan's answer, 29 November 2026: "2, yes"): every market's sides apart.
+    assert lk["by_market"]["rec_yds"]["sides"]["OVER"]["n"] == lk["by_market"]["rec_yds"]["n"], "one side here"
     assert lk["paper_settled"] == 73 and lk["money_settled"] == 0
 
 

@@ -8461,7 +8461,7 @@ def performance(conn, sport: str | None = None,
         out: dict[str, dict] = {}
         clv_lists: dict[str, list] = {}
         for b in bets:
-            k = b[field] or "?"
+            k = (field(b) if callable(field) else b[field]) or "?"
             d = out.setdefault(k, {"w": 0, "l": 0, "net_u": 0.0})
             if b["status"] == "won": d["w"] += 1
             elif b["status"] == "lost": d["l"] += 1
@@ -8542,6 +8542,11 @@ def performance(conn, sport: str | None = None,
         "process": process,
         "by_grade": bucket("grade"), "by_market": bucket("market"),
         "by_side": bucket("side"), "by_book": bucket("book"),
+        # EACH MARKET BY SIDE (step AIX; Ethan's answer, 29 November 2026: "2, yes"): "receptions|UNDER". An over
+        # and an under on one market are opposite bets, and the Record's market split pooled them. A game's
+        # winner and its spread are said by team, not over and under, so those keep one row each.
+        "by_market_side": bucket(lambda b: (b["market"] or "?") if b["market"] in ("moneyline", "spread")
+                                 else f"{b['market'] or '?'}|{str(b['side'] or '?').upper()}"),
     }
 
 
@@ -11098,15 +11103,19 @@ def likely_report(conn, since: str | None = None,
     # either "he scores" (OVER 0.5) or "he does not" (UNDER 0.5): opposite
     # bets at opposite prices, and one line for both read as twelve
     # touchdowns out of thirteen. Each side is its own row on the page.
-    _yes_no = tuple(sorted(LONGSHOT_MARKETS))
+    #
+    # EVERY MARKET, BY SIDE, SINCE STEP AIX (Ethan's answer, 29 November
+    # 2026: "2, yes"): an over and an under on one market are opposite bets
+    # too, and the record of one side was hidden in the other's. The pooled
+    # row stays for every reader of it; the page draws a row per side.
     for r in conn.execute(
             "SELECT market, UPPER(COALESCE(side,'')) side, COUNT(*) n, "
             "SUM(status='won') w, AVG(hit_prob) claimed, "
             "AVG(CASE WHEN status='won' THEN 1.0 ELSE 0.0 END) actual, "
             "COALESCE(SUM(pnl_units),0) u, COALESCE(SUM(stake_units),0) s "
-            f"FROM bets WHERE market IN ({','.join('?' * len(_yes_no))}) "
+            "FROM bets WHERE 1=1 "
             + graded + win + sw + " GROUP BY market, UPPER(COALESCE(side,''))",
-            _yes_no + wargs + sargs):
+            wargs + sargs):
         shelf = p["by_market"].get(r["market"])
         if shelf is None:
             continue
