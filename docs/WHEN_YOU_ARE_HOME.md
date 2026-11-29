@@ -9883,23 +9883,23 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
-**AJE. My own ideas, round two: a player who plays hurt is priced under his form** (step 1048; 29 November;
-nothing to run). I kept going on ideas of my own, this time looking for things the board already knows and does
-nothing with, and things the books might know better than our number.
+**AJE. My own ideas, round two: a player who plays hurt is priced under form** (step 1048; 29 November; nothing
+to run). I kept going on ideas of my own, this time looking for things the board already knows and does nothing
+with, and things the books might know better than our number.
 
 - **The one that works: a player who plays through a questionable tag.** Since step ACA the board builds a
-  questionable player's props once his club's inactives are posted and he is not on them, and from then on it
-  priced him as if he were healthy. Since 2017, receivers, tight ends and backs who played through a questionable
-  tag came in under our base where players on no report did not: catches about 9% lower and receiving yards about
-  12% lower, in every one of the ten seasons; a back's rushing yards about 11% lower in all ten and his carries
-  about 7% lower in eight. Quarterbacks showed nothing.
-- **What it does now.** Once the inactives clear such a player, the NFL board takes 8% off his catches, 9% off his
-  receiving yards, 5% off his carries and 3% off his rushing yards (sized by the one-standard-error rule, so less
-  than the gap), and the card says why. Only 33 of our 3,673 graded NFL picks this season were on such a player
-  (books take most of those props down), so our record cannot judge it yet; it will see more of them now. It is
-  on; `sudo ./deploy/setenv.sh QB_PLAYING_HURT off` turns it off with no deploy. Anyone can re-run the history:
+  questionable player's props once the club's inactives are posted without that player, and from then on it priced
+  the player as if healthy. Since 2017, receivers, tight ends and backs who played through a questionable tag came
+  in under our base where players on no report did not: catches about 9% lower and receiving yards about 12% lower,
+  in every one of the ten seasons; a back's rushing yards about 11% lower in all ten and carries about 7% lower in
+  eight. Quarterbacks showed nothing.
+- **What it does now.** Once the inactives clear such a player, the NFL board takes 8% off the player's catches, 9%
+  off receiving yards, 5% off carries and 3% off rushing yards (sized by the one-standard-error rule, so less than
+  the gap), and the card says why. Only 33 of our 3,673 graded NFL picks this season were on such a player (books
+  take most of those props down), so our record cannot judge it yet; it will see more of them now. It is on;
+  `sudo ./deploy/setenv.sh QB_PLAYING_HURT off` turns it off with no deploy. Anyone can re-run the history:
   `python3 hurtfit.py --dir <a folder with the injury reports>`.
-- **Real, but the books already have it.** A kicker's points follow his team's implied points from the betting
+- **Real, but the books already have it.** A kicker's points follow the team's implied points from the betting
   lines against what the team has scored, in every season since 2017 and by a lot, but our kicking picks against
   that move went 23-12 this season: the books' lines already carry it, and changing our number would only drop
   winners. A receiver's yards per target pull back toward the usual rate (every season, small), and the board
