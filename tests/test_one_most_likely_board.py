@@ -142,7 +142,8 @@ def test_the_tier_rule():
 
 def test_it_is_built_journaled_and_paywalled():
     build = open(os.path.join(ROOT, "nfl_build.py"), encoding="utf-8").read()
-    assert 'result["likely_board"] = _lb.build(result, record=_rec)' in build
+    # Step AJD hands the board the backs' snap-share moves too (engine/roletrend).
+    assert 'result["likely_board"] = _lb.build(result, record=_rec, trends=snap_trends)' in build
     assert 'category="board", grade_label=_label' in build
     from engine import gate
     assert "likely_board" in gate.PAID_KEYS

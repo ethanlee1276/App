@@ -205,7 +205,7 @@ def test_attach_never_raises_and_the_builds_journal_and_pay_for_it():
     cfb = open(os.path.join(ROOT, "cfb_build.py"), encoding="utf-8").read()
     for src in (nfl, cfb):
         assert "_gplan.attach(" in src and 'category="plan_gap"' in src and "_gap_rows(" in src
-    assert nfl.index("_lb.build(result, record=_rec)") < nfl.index("_gplan.attach(result, 'nfl')"), \
+    assert nfl.index("_lb.build(result, record=_rec") < nfl.index("_gplan.attach(result, 'nfl')"), \
         "built after the board, so a fit can say its tier"
 
 
