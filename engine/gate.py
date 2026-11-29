@@ -1097,6 +1097,8 @@ def publish(payload: dict, public_path, name: str = "") -> tuple[str, str]:
         if sport:
             # …and the side a pick takes sizes its stake (stakeplan.SIDE_TILT, step AJI), before the stamp reads it.
             stakeplan.tilt_stakes(payload, sport)
+            # …and an NBA Most Likely pick on an alternate line says it rides on paper (stakeplan.ALT_PAPER, step AJJ).
+            stakeplan.stamp_alt_paper(payload, sport)
             stakeplan.stamp_tracked(payload, sport)
     except Exception:                                        # noqa: BLE001
         pass

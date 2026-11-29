@@ -78,6 +78,10 @@ college Edge player prop is staked at its ladder size times 1.25 for an under
 and 0.75 for an over (SIDE_TILT has the record behind it); game lines are not
 touched.
 
+AN ALTERNATE LINE IN THE NBA (step AJJ, for games from 2026-12-01): an NBA Most
+Likely pick on an alternate line rides on paper; the main line is where that
+book has paid (ALT_PAPER).
+
 THE RECORD AT THESE STAKES is `staked_reports`: every graded pick of the
 headline record, at the stake it carried if this rule had it staked on the
 day it was made, and at nothing if not — each day's decision read only from
@@ -189,6 +193,15 @@ def _shared(half, row: dict, day: str, likely: set, shares: dict) -> dict | None
     return b if k is not None and (sp,) + k in likely else None
 
 
+def _paper_likely(half, row: dict, day: str) -> bool:
+    """A Most Likely row the journal put on paper (category "likely", not "likely_live") in a league whose book is
+    staked, from ALT_PAPER's day (step AJJ): the journal decided it carries no stake, so the staked record agrees.
+    Before the day the record reads as it always has."""
+    if half != "likely" or str(row.get("category") or "") != "likely":
+        return False
+    return str(row.get("sport") or "").lower() in ALT_PAPER["sports"] and day >= ALT_PAPER["since"]
+
+
 def shared_benched(sport, _plan: dict | None = None, today=None) -> dict | None:
     """Is this league's shared-side bench in force now (SHARED_BENCH)? The bench, or None. The stored plan says
     when it has been lifted; before it says anything, a bench whose day has come is in force."""
@@ -289,6 +302,52 @@ def tilt_stakes(payload, sport, today=None) -> int:
         basis = str(r.get("stake_basis") or "").strip()
         r["stake_basis"] = f"{basis}, {words}" if basis else f"{r['stake_units']:g}u, {words}"
         n += 1
+    return n
+
+
+#: AN ALTERNATE LINE CARRIES NO STAKE ON THE NBA'S MOST LIKELY BOOK (step AJJ, 29 November 2026; decision 19, "do
+#: whatever you think. All I want is picks that win the most on there"). The NBA's staked Most Likely book makes its
+#: money on the book's main line: its picks at the main line made +3.4% on 505 units staked (+17.2 units) where its
+#: picks at a safer alternate line made -0.1% on 407 (-0.4), the main line ahead in each of the three half-months it
+#: has been staked, because an alternate ladder carries a bigger hold than the main line. Staked on the main line
+#: only, the book would have made the same money (+20.7 units against +20.2) on 44% less, +4.0% against +2.2%. For
+#: games from 1 December an NBA Most Likely pick on an alternate line still posts and is graded, on paper, and its
+#: card says so; the list itself does not change. Off without a deploy: ``sudo ./deploy/setenv.sh QB_ALT_LINE_PAPER
+#: off``.
+ALT_PAPER = {"sports": ("nba",), "since": "2026-12-01"}
+ALT_PAPER_ENV = "QB_ALT_LINE_PAPER"
+
+
+def alt_paper_on() -> bool:
+    """The alternate-line rule is on unless QB_ALT_LINE_PAPER says off."""
+    import os
+    return os.environ.get(ALT_PAPER_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def alt_papered(sport, row, today=None) -> bool:
+    """Does ALT_PAPER keep this Most Likely row off stakes? An alternate-line pick (``rung`` "alt") in a league the
+    rule names, for a game on or after its day; never a main-line pick, a game row, another league, a row with no
+    day, or with QB_ALT_LINE_PAPER off."""
+    if not isinstance(row, dict) or not alt_paper_on():
+        return False
+    if str(sport or "").lower() not in ALT_PAPER["sports"] or str(row.get("rung") or "") != "alt":
+        return False
+    day = _row_day(row, today)
+    return bool(day) and day >= ALT_PAPER["since"]
+
+
+def stamp_alt_paper(payload, sport, today=None) -> int:
+    """Mark ``alt_unstaked`` on each Most Likely row ALT_PAPER keeps off stakes, so its card says so whichever ran
+    first, the journal or the publish. Returns how many were marked."""
+    if not isinstance(payload, dict):
+        return 0
+    if today is None:
+        today = payload.get("date")
+    n = 0
+    for r in payload.get("most_likely") or []:
+        if isinstance(r, dict) and not r.get("alt_unstaked") and alt_papered(sport, r, today):
+            r["alt_unstaked"] = True
+            n += 1
     return n
 
 #: How many of the record's newest staked picks ride with the report, and
@@ -512,7 +571,8 @@ def replay(rows: list) -> tuple[list, dict]:
             if key not in staked or staked[key] is None:
                 staked[key] = decide(h, None, books.setdefault(key, Book()))
             flags[k] = (bool(staked[key]) and not priced_out(h, r.get("odds"))
-                        and _bench(h, r, d, benches) is None and _shared(h, r, d, likely, shares) is None)
+                        and _bench(h, r, d, benches) is None and _shared(h, r, d, likely, shares) is None
+                        and not _paper_likely(h, r, d))
         for k in day:
             r = rows[k]
             h = half_of(r.get("category"))

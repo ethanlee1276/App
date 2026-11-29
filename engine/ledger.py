@@ -1916,6 +1916,7 @@ def log_most_likely(conn, result: dict, flat_stake: float = 0.1,
     # /tdscenarios) journal through here under their own ``category`` on
     # paper only, so their record never mixes with the Most Likely book.
     staked = likely_is_staked(sport, conn) if category == "likely" else False
+    from .stakeplan import alt_papered as _alt_papered
     brk = live_verdict(conn, sport) if staked else None
     unit_dollars = (float(get_cfg(conn, "unit_pct")) / 100.0 * bankroll(conn)
                     if staked else 0.0)
@@ -2081,6 +2082,11 @@ def log_most_likely(conn, result: dict, flat_stake: float = 0.1,
             r["price_short"] = short
             if short:
                 stake_units = 0.0
+        # …AND AN ALTERNATE LINE, IN THE NBA (stakeplan.ALT_PAPER, step AJJ): its ladder's bigger hold ate the edge
+        # the main line keeps, so it rides on paper and its card says so.
+        if staked and stake_units and _alt_papered(sport, r, row_date):
+            r["alt_unstaked"] = True
+            stake_units = 0.0
         row_category = (LIKELY_LIVE_CATEGORY if stake_units and staked
                         else category)
         grade = LIKELY_LIVE_GRADE if row_category == LIKELY_LIVE_CATEGORY \

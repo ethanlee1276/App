@@ -9883,6 +9883,20 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJJ. The NBA's Most Likely stakes stay on the main line** (step 1053; 29 November; nothing to run, one thing
+you can switch off). The next idea after the unders tilt: where on a book's ladder the NBA's staked Most Likely
+picks make their money.
+
+- **What the record says.** The NBA's Most Likely book (the one we stake), split by where each pick sat: picks at
+  the book's main line made 3.4% on 505 units staked (+17.2 units); picks at a safer alternate line made -0.1% on
+  407 (-0.4). The main line came out ahead in each of the three half-months the book has been staked. Alternate
+  lines carry a bigger book hold than the main line, so the same read pays less there.
+- **What it does now.** For games from 1 December, an NBA Most Likely pick on an alternate line still posts, is
+  graded and counts in the list's hit rate, but rides on paper, and its card says "Alternate line, not staked".
+  Staked that way, the book would have made the same money (+20.7 units against +20.2) on 44% less staked, a 4.0%
+  return instead of 2.2%. The list itself does not change.
+- `sudo ./deploy/setenv.sh QB_ALT_LINE_PAPER off` turns it off with no deploy.
+
 **AJI. Edge unders carry a bigger stake than overs** (step 1052; 29 November; nothing to run, one thing you can
 switch off). You said keep going, so I tested the one thing I said was next: whether Edge stakes should lean toward
 unders.

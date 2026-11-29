@@ -146,6 +146,13 @@ Per league:
   tilt would have done better in 16 of the 18 half-months since August,
   across those three and baseball. Game lines are not touched; nothing
   before the day is restated. `QB_SIDE_TILT=off` undoes it.
+- **An NBA Most Likely pick on an alternate line rides on paper** (step AJJ,
+  for games from 2026-12-01; `stakeplan.ALT_PAPER`). The NBA's staked Most
+  Likely book made +3.4% on 505 units at the book's main line and -0.1% on
+  407 at safer alternate lines, the main line ahead in every half-month it
+  has been staked: alternate ladders carry a bigger hold. Staked on the main
+  line only, the book makes the same money on 44% less. The list does not
+  change. `QB_ALT_LINE_PAPER=off` undoes it.
 - **Most Likely picks are tracked, not staked.** Every pick still posts, is
   graded and counts toward the board's hit rate. A league's Most Likely book
   is staked once it beats the price (200 graded at z +2.0 or better, the bar

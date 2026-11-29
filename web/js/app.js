@@ -11384,6 +11384,13 @@ function likelyTagsHTML(r) {
                "Our chance is below what this price needs to break even, so this pick is graded on paper, "
                + "not staked. A better price at another book could change that."]);
   }
+  /* AN ALTERNATE LINE RIDES ON PAPER (engine/stakeplan.ALT_PAPER, step AJJ, the NBA from 1 December 2026): the
+     book's alternate ladder carries a bigger hold, and the NBA's Most Likely picks have paid on the main line. */
+  if (r.alt_unstaked && !r.price_short) {
+    tags.push(["Alternate line, not staked", "",
+               "Alternate lines carry a bigger book hold. Our NBA Most Likely picks have made their money at the "
+               + "main line, so this one is graded on paper, not staked."]);
+  }
   const thin = ((state.data || {}).thin || {})[r.player];
   if (thin && thin.games) {
     tags.push([`${thin.games} game${thin.games === 1 ? "" : "s"} in`, "",
