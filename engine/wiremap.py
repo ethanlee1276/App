@@ -173,6 +173,10 @@ FITS = (
     ("hurtfit", "number", ("engine.playinghurt",), "a receiver or back who plays through a questionable tag: under "
      "the base in every season 2017-2026 — his catches, receiving yards, carries and rushing yards cut in the "
      "projection's lineup step, 2026-11-29"),
+    ("firstbackfit", "number", ("engine.firstback",), "a starter's first game back after missing two or more of the "
+     "club's games hurt, against an ordinary game: catches, a back's carries and a quarterback's attempts, "
+     "completions and passing yards cut in the projection's lineup step; receiving yards failed 2024, touchdowns "
+     "too noisy (said on the row, not priced), 2026-11-29"),
 )
 
 #: Things the map found that a person decides — not changed here.

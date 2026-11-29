@@ -811,6 +811,24 @@ def main() -> None:
                   f"{len(_mates_out)} team(s) — the players behind them are re-projected.")
     except Exception as exc:                                  # noqa: BLE001
         print(f"\n⚠️  Teammate check skipped: {exc}")
+    # A STARTER'S FIRST GAME BACK FROM AN INJURY ABSENCE (engine/firstback, step AJK): each club's weeks and the
+    # weekly report's listed weeks go on each game, which the projection and the touchdown model read.
+    try:
+        from engine import firstback as _fback
+        from engine.sources.injuries import load_injuries as _load_reports
+        try:
+            _reports = _load_reports(args.season)
+        except Exception:                                     # noqa: BLE001
+            _reports = []
+        _backs = _fback.stamp(slate, _reports, args.week)
+        del _reports
+        if _backs:
+            print(f"\nFirst games back: {sum(len(v) for v in _backs.values())} player(s) back from missing two or "
+                  f"more games hurt.")
+            for t, names in sorted(_backs.items()):
+                print(f"  · {t}: {', '.join(names)}")
+    except Exception as exc:                                  # noqa: BLE001
+        print(f"\n⚠️  First-game-back check skipped: {exc}")
     # The "odds" stage ran 148 s on cached odds (box run, 2026-10-17); these
     # marks say which of its parts spends it.
     _mem("qb change + teammates", args.memtrace)

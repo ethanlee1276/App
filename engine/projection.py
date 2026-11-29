@@ -152,8 +152,12 @@ def build_projection(prop: Prop, game: Game, opponent_team: Team, model=None,
     # came in under his form in every season 2017-2026. Here, beside the other measured lineup steps.
     from .playinghurt import effect as _hurt_effect
     _hurt_mult, _hurt_why = _hurt_effect(prop, game, sport)
-    lineup_mult = _qb_mult * _mate_mult * _hurt_mult
-    lineup_why = [w for w in (_qb_why, _mate_why, _hurt_why) if w]
+    # A STARTER'S FIRST GAME BACK after missing two or more of the club's games hurt, measured (engine/firstback,
+    # step AJK): under form in catches, receiving yards, carries and a quarterback's passing, 2017-2026.
+    from .firstback import effect as _back_effect
+    _back_mult, _back_why = _back_effect(prop, game, sport, form=form.mean)
+    lineup_mult = _qb_mult * _mate_mult * _hurt_mult * _back_mult
+    lineup_why = [w for w in (_qb_why, _mate_why, _hurt_why, _back_why) if w]
 
     weather_mult = weather.multipliers.get(prop.market, 1.0)
 

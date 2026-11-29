@@ -626,6 +626,12 @@ def td_probability(prop: Prop, game: Game, opponent: Team,
                        "(play-by-play not ingested) — the biggest source of error here")
     if samples < TD_THIN_GAMES:
         caveats.append(f"Thin touchdown history ({samples} games) — position baseline used")
+    # A STARTER'S FIRST GAME BACK after missing two or more of the club's games hurt (engine/firstback, step AJK):
+    # about a fifth fewer touchdowns than an ordinary game, 2017-2026, too noisy to price, so said and not priced.
+    from .firstback import td_note as _back_note
+    back_note = _back_note(prop, game)
+    if back_note:
+        caveats.append(back_note)
 
     card = None
     if opponent.defense.ratings:

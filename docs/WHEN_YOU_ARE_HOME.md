@@ -9883,6 +9883,25 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJK. A starter's first game back from an injury is priced under form** (step 1054; 29 November; nothing to
+run, one thing you can switch off). You said work harder and find more ideas for better picks, so I tested one of
+my own: the first game a player is back after missing games hurt.
+
+- **What history says.** Every NFL starter's game 2017-2026: in the first game back after missing two or more of
+  the team's games while on its injury report, starters came in under an ordinary game. Catches about 13% under, a
+  back's carries about 17%, a quarterback's pass attempts about 17%, completions about 20% and passing yards about
+  23%. The second game back looked normal.
+- **What it does now.** The NFL board takes 5% off a returning starter's catches, 7% off a back's carries, and 3%
+  off a quarterback's attempts, 6% off completions and 11% off passing yards, and the card says why. The cuts are
+  smaller than the gaps because one game swings much more than the gap; each was sized on three seasons and checked
+  on a fourth it had not seen.
+- **What it leaves alone.** Receiving yards fell short too but came out worse in one test season, so they are
+  unchanged, and so are a back's rushing yards. Touchdowns ran about 22% under an ordinary game, too unevenly to
+  price, so the touchdown row says it in a note and keeps its chance.
+- **Our own picks.** Only 22 of this season's graded NFL picks were on a player back from missing two or more
+  games (Most Likely overs 10-5), too few to judge.
+- `sudo ./deploy/setenv.sh QB_FIRST_BACK off` turns it off with no deploy.
+
 **AJJ. The NBA's Most Likely stakes stay on the main line** (step 1053; 29 November; nothing to run, one thing
 you can switch off). The next idea after the unders tilt: where on a book's ladder the NBA's staked Most Likely
 picks make their money.
