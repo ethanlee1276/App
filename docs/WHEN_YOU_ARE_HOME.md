@@ -9888,10 +9888,10 @@ nothing to run). You asked me to work deeper on today's lopsided games: "knowing
 which teams are probably going to win. We can guess the script a little more." I tested it on our own graded picks
 and on 2017-2025 games, before changing anything.
 
-- **What our picks say.** I placed every graded NFL pick on the public Record (3,540 of them) on its game and its
-  team's closing spread. Most Likely's Overs on quarterbacks' attempts and completions for teams favored by 6.5 or
-  more went 9-17 this month (about 7 wins and 12 losses counted once per quarterback-game), against about 62%
-  claimed.
+- **What our picks say.** I placed 3,540 of the 3,551 graded NFL player picks on the public Record on their games
+  and their teams' closing spreads (the other 11 matched no game; game lines were left out). Most Likely's Overs on
+  quarterbacks' attempts and completions for teams favored by 6.5 or more went 9-17 this month (about 7 wins and 12
+  losses counted once per quarterback-game), against about 62% claimed.
 - **What 2017-2025 says.** Against the board's own base (the player's form, last season, what this defense allows),
   quarterbacks on teams favored by 6.5 or more threw 0.999 times their base attempts and 1.004 times their
   completions (about 4,000 quarterback-games); the share clearing a line 10% under the base was 63%, the same as
