@@ -6955,7 +6955,7 @@ function gpCardHTML(title, sub, body, cls, style) {
       <div class="gp-card-head"><b>${escapeHtml(title)}</b>${sub ? `<span>${escapeHtml(sub)}</span>` : ""}</div>${body}</div>`;
 }
 const gpNoteHTML = (text) => (text ? `<span class="gp-sb-note">${escapeHtml(text)}</span>` : "");
-const gpChipHTML = (text, colour) => (text ? `<span class="gp-sb-chip"${colour ? ` style="--pc:${escapeAttr(colour)}"` : ""}>${escapeHtml(text)}</span>` : "");
+const gpChipHTML = (text, colour) => (text ? `<span class="gp-sb-chip"${colour ? ` style="--gp-chip-c:${escapeAttr(colour)}"` : ""}>${escapeHtml(text)}</span>` : "");
 /* WHAT A REDRAW MUST NOT REPAINT OR MOVE (the arenas' rule since 2026-10-15,
    the page's now). A new <picture> paints black until it decodes, a blink
    every few seconds on a live game, so the one on the screen is put back in

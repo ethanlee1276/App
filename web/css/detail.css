@@ -1211,7 +1211,7 @@ svg text.gp3-num.far, .gp3-arrow.far { fill-opacity: .45; }
 .gp-sb-note { font: 600 var(--fs-xs) / 1.3 var(--font-mono); color: var(--text-dim); white-space: nowrap; }
 .gp-sb-chip { display: inline-block; margin-top: 2px; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
   font: 800 var(--fs-2xs) / 1.4 var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: #fff;
-  background: color-mix(in oklab, var(--pc, var(--text-mute)) 70%, #111); }
+  background: color-mix(in oklab, var(--gp-chip-c, var(--text-mute)) 70%, #111); }
 
 /* ---------------- the line score ---------------- */
 .gp-line { box-sizing: border-box; width: 100%; max-width: 720px; margin: 0 auto var(--sp-3); padding: var(--sp-2) var(--sp-3); }

@@ -757,7 +757,7 @@
     const v = (d.rink || {}).venue || {};
     const where = v.name ? `<div class="rc-venue"><b>${esc(v.name)}</b>${v.city ? `<span>${esc(v.city)}</span>` : ""}</div>` : "";
     const pp = k.pp && (d.live || {}).state === "live" && view === "live"
-      ? `<div class="rc-ppbadge" style="--pc:${k.pp.side === "home" ? "var(--ch)" : "var(--ca)"}">${esc(d[k.pp.side])} power play${k.pp.left != null && k.pp.left > 0 ? ` · ${mmss(k.pp.left)}` : ""}</div>` : "";
+      ? `<div class="rc-ppbadge" style="--rc-pp-c:${k.pp.side === "home" ? "var(--ch)" : "var(--ca)"}">${esc(d[k.pp.side])} power play${k.pp.left != null && k.pp.left > 0 ? ` · ${mmss(k.pp.left)}` : ""}</div>` : "";
     const tabs = [["live", "Live", "Live", "hockey"], ["shots", "Shot Chart", "Shots", "target"], ["ice", "Ice Tracker", "Ice", "stadium"],
                   ["tracker", "Player Tracker", "Players", "people"], ["flow", "Game Flow", "Flow", "chart"]]
       .filter(([key]) => key !== "live" || (d.live || {}).state !== "final").map(([key, label, short, ic]) =>

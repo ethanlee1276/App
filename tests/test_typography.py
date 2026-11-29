@@ -197,6 +197,22 @@ def _css_everywhere():
                 continue
             for m in re.finditer(r"<style[^>]*>(.*?)</style>", txt, re.S):
                 blocks.append((rel, m.group(1), txt[:m.start(1)].count("\n")))
+    # And a fourth time, found by the nightly sweep on 2026-11-29: not every
+    # page we serve lives under web/. server.py renders the unsubscribe page
+    # itself — plain HTML with its own <style>, the one page that has to work
+    # inside a mail client's browser — and the walk above could not see it.
+    # Same rule as before: enumerate (every .py we ship at the top level),
+    # never name.
+    for name in sorted(os.listdir(ROOT)):
+        if not name.endswith(".py"):
+            continue
+        path = os.path.join(ROOT, name)
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8") as fh:
+            txt = fh.read()
+        for m in re.finditer(r"<style[^>]*>(.*?)</style>", txt, re.S):
+            blocks.append((name, m.group(1), txt[:m.start(1)].count("\n")))
     return blocks
 
 
@@ -222,7 +238,7 @@ def test_the_balance_check_reads_the_inline_style_blocks_too():
     the stylesheet again — the balance test still passes, green and blind.
     Pin the pages that carry their own CSS."""
     found = {label for label, _css, _line0 in _css_everywhere()}
-    for page in ("web/og-card.html", "web/preview-nightform.html"):
+    for page in ("web/og-card.html", "web/preview-nightform.html", "server.py"):
         assert page in found, f"{page} carries a <style> block nothing checks"
 
 

@@ -563,7 +563,7 @@ def test_the_parts_are_the_arena_the_newest_event_the_power_play_and_the_stats_c
     assert still.count('class="rc-flight') == 2 and still.count('class="rc-trail"') == 1, "a faceoff is the drop: nothing to join it to"
     # Under the clock on the page's score: the power play in the side's colour and the shots (gpChipHTML, gpNoteHTML);
     # the bar that stays says the power play too; and the clock is the league's own.
-    assert P["mid"] == '<span class="gp-sb-chip" style="--pc:#fdb927">PP BOS 1:40</span><span class="gp-sb-note">SOG 0 – 4</span>'
+    assert P["mid"] == '<span class="gp-sb-chip" style="--gp-chip-c:#fdb927">PP BOS 1:40</span><span class="gp-sb-note">SOG 0 – 4</span>'
     assert P["down"] == "PP BOS 1:40" and P["live"] == {"period": "P3", "clock": "16:00"}
     assert (P["ball"], P["ballIcon"], P["ballTitle"]) == ("away", "hockey", "Puck — from the last play")
     # The newest event on the card every sport's is drawn on (gamecast.js playNowHTML), said in a sentence.
