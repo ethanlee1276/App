@@ -768,6 +768,27 @@ def main() -> None:
             qb_notes = {t: n for t, n in qb_notes.items() if t not in qb_changes}
     except Exception as exc:                                  # noqa: BLE001
         print(f"\n⚠️  QB change check skipped: {exc}")
+    # A STARTING LINE SHORT TWO OR MORE OF ITS FIVE (engine/olhealth, step AJC): every card of that game and its
+    # report say so, with what the record says; the picks stop backing it only once QB_SHORT_LINE_HOLD is on.
+    short_lines: dict = {}
+    try:
+        from engine import olhealth as _olh
+        from engine.sources.nflverse import load_snap_counts as _lsc, reserve_index as _rsv
+        try:
+            _five = _olh.starting_five(_lsc(args.season), before_week=args.week)
+        except Exception:                                     # noqa: BLE001
+            _five = {}
+        try:
+            _reserve = _rsv(args.season)
+        except Exception:                                     # noqa: BLE001
+            _reserve = {}
+        short_lines = _olh.stamp(slate.games, _five, _reserve)
+        if short_lines:
+            print(f"\nShort lines: {len(short_lines)} team(s) without two or more of their five starting linemen.")
+            for t, names in sorted(short_lines.items()):
+                print(f"  · {t}: {', '.join(names)}")
+    except Exception as exc:                                  # noqa: BLE001
+        print(f"\n⚠️  Short-line check skipped: {exc}")
     # A TEAMMATE AT HIS POSITION RULED OUT (engine/teammates): the measured
     # change reaches the projection, not only the card.
     try:
@@ -1685,6 +1706,8 @@ def main() -> None:
         # and for Ask (engine/qbchange.card).
         result["qb_changes"] = [_qbc.card(ch) for _t, ch in sorted(qb_changes.items())] \
             if qb_changes else []
+        # Every team short two or more of its five starting linemen (engine/olhealth), for the reports.
+        result["short_lines"] = dict(short_lines)
         # The measured market haircut, on the BOARD and not only on the
         # cards it produced — see `engine.gamecal.board_notes`. The NFL
         # spread and moneyline are both measured at no edge, so this is

@@ -1122,6 +1122,7 @@ def _game_bets(games, config: RuleConfig) -> list[dict]:
     # close prices a QB change fully); our own rating is built from games
     # the starter played, and the card must not let that pass unsaid.
     from .qbchange import game_note as _qb_note, card as _qb_card
+    from . import olhealth as _olh
     by_pair = {frozenset((g.home, g.away)): g for g in games}
     for d in out:
         g = by_pair.get(frozenset((d.get("home"), d.get("away"))))
@@ -1129,6 +1130,10 @@ def _game_bets(games, config: RuleConfig) -> list[dict]:
         if chs:
             d["warnings"] = list(d.get("warnings") or []) + [_qb_note(ch) for ch in chs.values()]
             d["qb_cards"] = [_qb_card(ch) for ch in chs.values()]
+    # A STARTING LINE SHORT TWO OR MORE OF ITS FIVE (engine/olhealth, step AJC): every card of the game says so,
+    # and the Most Likely board reads it off the card; with the hold on, a game line backing the short team is
+    # information, never a pick.
+    _olh.mark_cards(out, games, _info_only)
     return out
 
 

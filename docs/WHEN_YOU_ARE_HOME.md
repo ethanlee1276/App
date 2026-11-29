@@ -9883,6 +9883,40 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJC. Team health and chemistry, measured: a short offensive line is the one lean that holds** (step 1046; 29
+November; one question for you). You asked for deeper human factors: whether teammates like each other and their
+coach, team health, chemistry. Nobody publishes who likes whom, so I measured what those things leave on the record:
+every NFL game from 2016 to 2025 against the closing line, the books' sharpest number, with 2026 kept apart as the
+test season.
+
+- **Already built, and still short of the bar.** Since October the cards have said revenge games, contract years, a
+  new head coach, primetime, rest, travel and body clock, division rematches, late-season motivation and milestone
+  chases, and the board already prices QB-receiver chemistry, a backup quarterback and who steps up when a teammate
+  is out. Referee crews were measured too. None of those flags has beaten the market by enough to move a number.
+- **New today, and nothing there.** A coach fired mid-season (the new coach's first three games covered 57%, on only
+  47 games); emotional spots (after an upset win, a blowout, a streak, a primetime game or a first meeting: 46% to
+  53%); a lost season (52%); trap and look-ahead games, an overtime hangover, short weeks and the most-bet public
+  teams; totals after a shootout or in division and primetime games; a defense missing starters (the team facing it
+  covered 54.7% through 2025, then went 6-8 in 2026); personal fouls and taunting as a team's temper (50.9%); and
+  pre-snap penalties, a team's communication, which leaned through 2025 (45.6%) and then went 43-37 the other way in
+  2026. None of them moves anything.
+- **The one that leans: two or more of a team's five starting offensive linemen out.** The line is the one unit that
+  plays as five; one backup is absorbed (619-617 against the spread), two are not. Counting what the board knows
+  once the inactives are in, such a team covered 98 times in 219 (45%) when the other team's line was not also
+  short: under half in nine seasons of ten (2016 went 9-8), and 4 times in 11 this season, which none of the fitting
+  saw. As favorites they won 56% where the moneyline said 68% (62 games). Counted from who actually played, it was
+  stronger (43.9% in 387 games, under half in every season), and it held with the team's own quarterback playing.
+  Its players' numbers do not change: passing came in about 5% under form, short of the bar, as October's test
+  found. Anyone can re-run it: `python3 olhealthfit.py`.
+- **What it does now.** Every card of that game and its report say it, with that record. No pick changes: it fell
+  one game short of the bar I wrote for it (no fitted season above half), so it is a lean, not proven.
+- **Your call: hold our picks off that team?** With the hold on, Most Likely, the report cards and the parlays stop
+  backing a team whose line is short two or more when the other team's is not (moneylines and spreads), and the Edge
+  book's game line on it becomes information. It is one command and no deploy: `sudo ./deploy/setenv.sh
+  QB_SHORT_LINE_HOLD on` (`sudo ./deploy/setenv.sh --unset QB_SHORT_LINE_HOLD` turns it off). My lean is yes: it can
+  only take picks away, never add one; teams in that spot did worse than their prices said in nine seasons of ten;
+  and it touches one or two teams a week. The other choice is to wait for more of 2026.
+
 **AJB. Your two yeses: our chance pulled where it runs high, and no stake where the price asks more** (step 1045; 29
 November; nothing to run). You answered "1 and 2 yes".
 

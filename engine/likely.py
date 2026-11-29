@@ -2251,6 +2251,12 @@ def from_game_bet(row: dict, sport: str = "nfl",
         # numbers about different teams.
         if raw_claim is not None:
             raw_claim = 1.0 - raw_claim
+    # A STARTING LINE SHORT TWO OR MORE OF ITS FIVE (engine/olhealth, step AJC), read AFTER the flip: the short team
+    # is often the favorite this board would show. Held only with QB_SHORT_LINE_HOLD on; the card says it always.
+    if market in ("moneyline", "spread"):
+        from . import olhealth as _olh
+        if _olh.hold_on() and _olh.backs_short(team, home, away, row.get("short_lines")):
+            return _refuse(census, "its offensive line is short two or more of its five starters")
     if prob < _floor(floor):
         return _refuse(census, "under the likelihood floor")
     # The card's edge and EV are the MODEL's, as on every card: the

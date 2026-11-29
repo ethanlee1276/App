@@ -4318,15 +4318,25 @@ def line_sentence(c: Ctx) -> str:
     say started lately). The unit ranks above are season-long and cannot
     see a line that lost two starters this week, and that was the matchup
     all four of Ethan's Patriots–Bears research docs led with, 2026-10-22.
-    Nothing is said about what it will do: measured over 2022-2025
-    (oloutfit.py), a line missing starters held no effect in every season,
-    and its quarterbacks were sacked less, not more."""
+    Nothing is said here about what it does to the players: measured over
+    2022-2025 (oloutfit.py), a line missing starters held no effect on their
+    numbers in every season, and its quarterbacks were sacked less, not more.
+
+    WHAT THE RECORD SAYS OF THE TEAM (step AJC, 29 November 2026): where
+    the board counts two or more of a team's five starting linemen out and
+    the other team's line is not short (engine/olhealth, the board's
+    ``short_lines``), the sentence goes on to the closing lines' record for
+    teams in that spot, and whether our picks act on it."""
+    from . import olhealth as _olh
     lines = c.scan.get("line_out") or {}
+    short = c.result.get("short_lines") or {}
     status = {str(r.get("player") or ""): str(r.get("status") or "").upper()
               for r in c.scan.get("injuries") or [] if isinstance(r, dict)}
     said = []
     for t in c.teams:
         names = [str(x).rsplit(" (", 1)[0] for x in lines.get(t) or [] if x]
+        if len(names) < 2 and len(short.get(t) or []) >= 2:
+            names = [str(x) for x in short[t]]
         if len(names) < 2:
             continue
         maybe = any(status.get(n) == "DOUBTFUL" for n in names)
@@ -4337,6 +4347,8 @@ def line_sentence(c: Ctx) -> str:
             s += (f", and {'they face' if _many(c, t) else 'it faces'} {team_owner(c, c.opp[t])} pass rush, "
                   f"which ranks {_ord(rush)}")
         said.append(_sentence(s))
+        if _olh.backs_short(t, c.teams[1], c.teams[0], short):
+            said.append(_olh.record_words())
     return " ".join(said)
 
 
