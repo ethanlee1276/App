@@ -148,8 +148,12 @@ def build_projection(prop: Prop, game: Game, opponent_team: Team, model=None,
                             prior=prop.form_prior, prior_n=prop.form_prior_n,
                             prior_games=prop.form_prior_games).mean
     _mate_mult, _mate_why, injury.mate_card = _mate_effect(prop, game, form_mean=_form_mean)
-    lineup_mult = _qb_mult * _mate_mult
-    lineup_why = [w for w in (_qb_why, _mate_why) if w]
+    # HIS OWN QUESTIONABLE TAG, measured (engine/playinghurt, step AJE): a receiver or back who plays through one
+    # came in under his form in every season 2017-2026. Here, beside the other measured lineup steps.
+    from .playinghurt import effect as _hurt_effect
+    _hurt_mult, _hurt_why = _hurt_effect(prop, game, sport)
+    lineup_mult = _qb_mult * _mate_mult * _hurt_mult
+    lineup_why = [w for w in (_qb_why, _mate_why, _hurt_why) if w]
 
     weather_mult = weather.multipliers.get(prop.market, 1.0)
 

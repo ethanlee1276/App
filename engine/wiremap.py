@@ -170,6 +170,9 @@ FITS = (
     ("olhealthfit", "card", ("engine.olhealth",), "a team short two or more of its five starting linemen, against "
      "the close: a lean (98-121, 4-7 in 2026) one game short of its bar — said on every card and report; held off "
      "the picks only with QB_SHORT_LINE_HOLD on, 2026-11-29"),
+    ("hurtfit", "number", ("engine.playinghurt",), "a receiver or back who plays through a questionable tag: under "
+     "the base in every season 2017-2026 — his catches, receiving yards, carries and rushing yards cut in the "
+     "projection's lineup step, 2026-11-29"),
 )
 
 #: Things the map found that a person decides — not changed here.

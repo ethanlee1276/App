@@ -9883,6 +9883,33 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJE. My own ideas, round two: a player who plays hurt is priced under his form** (step 1048; 29 November;
+nothing to run). I kept going on ideas of my own, this time looking for things the board already knows and does
+nothing with, and things the books might know better than our number.
+
+- **The one that works: a player who plays through a questionable tag.** Since step ACA the board builds a
+  questionable player's props once his club's inactives are posted and he is not on them, and from then on it
+  priced him as if he were healthy. Since 2017, receivers, tight ends and backs who played through a questionable
+  tag came in under our base where players on no report did not: catches about 9% lower and receiving yards about
+  12% lower, in every one of the ten seasons; a back's rushing yards about 11% lower in all ten and his carries
+  about 7% lower in eight. Quarterbacks showed nothing.
+- **What it does now.** Once the inactives clear such a player, the NFL board takes 8% off his catches, 9% off his
+  receiving yards, 5% off his carries and 3% off his rushing yards (sized by the one-standard-error rule, so less
+  than the gap), and the card says why. Only 33 of our 3,673 graded NFL picks this season were on such a player
+  (books take most of those props down), so our record cannot judge it yet; it will see more of them now. It is
+  on; `sudo ./deploy/setenv.sh QB_PLAYING_HURT off` turns it off with no deploy. Anyone can re-run the history:
+  `python3 hurtfit.py --dir <a folder with the injury reports>`.
+- **Real, but the books already have it.** A kicker's points follow his team's implied points from the betting
+  lines against what the team has scored, in every season since 2017 and by a lot, but our kicking picks against
+  that move went 23-12 this season: the books' lines already carry it, and changing our number would only drop
+  winners. A receiver's yards per target pull back toward the usual rate (every season, small), and the board
+  already pulls toward last season; our receiving-yards picks against that pull hit 61% and those with it 65%, too
+  close to call over 319 picks.
+- **Not built.** Touchdowns for a player playing hurt lean the same way (about a tenth fewer) but swing too much
+  season to season. Scaling touchdown chances by implied points helped 2022-2025 and hurt 2026. A quarterback's
+  passing moved by less than chance against the defenses that pressure most. The NBA already prices blowouts, rest,
+  a player's return and shooting luck, each measured, so I found nothing new to add there today.
+
 **AJD. My own idea: a back's role, moving, and the carries picks that bet against it come off** (step 1047; 29
 November; nothing to run). You asked me to come up with ideas of my own, not only test yours. I picked five places
 our base number is blind, built one data set of every NFL player-game since 2017 with each idea's features, and held
