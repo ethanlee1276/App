@@ -3,6 +3,18 @@
   "entries": [
     {
       "date": "2026-11-29",
+      "kind": "model",
+      "title": "An Edge pick on a side Most Likely also took is tracked, not staked",
+      "body": "When our number leans so far one way that a player's side makes both the Edge picks and the Most Likely list on the same day, the Edge pick has had no edge: in the NFL those went 48-55 at the stakes we use (47% where the prices said 53%, -6.6 units) while the NFL's other Edge picks went 192-132 (+40.5 units), the same in both halves of the season; in the NBA they broke even (47-49) while the rest made 27.7 units. From 30 November, in the NFL and the NBA, such a pick still posts and is graded but carries no stake, and its card says so. It is staked again on its own once 60 graded picks since have made money. College and baseball keep theirs."
+    },
+    {
+      "date": "2026-11-29",
+      "kind": "refuse",
+      "title": "Player spots measured: nothing changes",
+      "body": "Against our own number from 2017 to 2026: a player facing a former team, primetime games, a second game against a division rival, home and away, and short or long rest. Receivers came in a little under our number in primetime and after a bye, but the primetime dip disappears indoors (it is the weather, which our number already reads) and the bye's is too small once chance is counted. None changes a number."
+    },
+    {
+      "date": "2026-11-29",
       "kind": "refuse",
       "title": "Touchdown finishing, recent defense, travel and big edges: measured, nothing changed",
       "body": "Measured against our own number from 2017 to 2026: how a team splits its points into touchdowns and field goals (red-zone finishing does not carry from week to week), a defense's last four games against its whole season (no better), West Coast teams playing early in the East (they covered more often, not less, and not every season), and weighting a player's recent red-zone work more (a little better for backs and tight ends, but only a small part of our touchdown chance). On our own record in every league, picks far above their price hit about what the price said in the NFL, college and the NBA, and better than it in hockey, so no ceiling was added. None changes a number."

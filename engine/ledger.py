@@ -1496,6 +1496,9 @@ def log_recommendations(conn, result: dict, only_recommended: bool = True) -> in
     benched = is_benched(sport)
     category = book_for(sport, paper)
     category = _edge_book(conn, sport, category)
+    # The sides this build's Most Likely list took, for the shared-side bench (`shared_book`).
+    from .stakeplan import likely_sides as _likely_sides
+    likely = _likely_sides(result.get("most_likely"))
     now = datetime.datetime.utcnow().isoformat(timespec="seconds")
     kick = _kickoff_map(result)
     n = 0
@@ -1523,6 +1526,8 @@ def log_recommendations(conn, result: dict, only_recommended: bool = True) -> in
         row_book = EDGE_HELD_CATEGORY if held else market_book(
             conn, edge_price_book(prop_book(category, sport, r.get("side", "OVER")), r.get("odds", -110)),
             sport, r.get("market"))
+        # …and an Edge pick on a side the same build's Most Likely list took (stakeplan.SHARED_BENCH, step AJG).
+        row_book = shared_book(conn, row_book, sport, r, likely)
         cur = _insert_bet(conn,
             "INSERT OR IGNORE INTO bets (game_day, ts, sport, date, player, "
             "market, side, line, "
@@ -8301,6 +8306,19 @@ def market_book(conn, category: str, sport, market) -> str:
     if category == "main":
         from . import stakeplan as _stakeplan
         if _stakeplan.market_benched(sport, market, _plan=stake_plan(conn)):
+            return "paper"
+    return category
+
+
+def shared_book(conn, category: str, sport, r: dict, likely: set) -> str:
+    """AN EDGE PICK ON A SIDE MOST LIKELY ALSO TOOK JOURNALS ON PAPER (engine/stakeplan SHARED_BENCH, step AJG):
+    the same player, market and side as one of the build's Most Likely picks, in a league the bench names. Posted,
+    graded and tracked, no dollars, until its record since the bench lifts it; stake_units stays as sized, like
+    every paper row. The staked record reads the bench itself (stakeplan.replay)."""
+    if category == "main" and likely:
+        from . import stakeplan as _stakeplan
+        k = _stakeplan.pick_key(r)
+        if k is not None and k in likely and _stakeplan.shared_benched(sport, _plan=stake_plan(conn)):
             return "paper"
     return category
 

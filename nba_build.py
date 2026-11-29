@@ -2329,9 +2329,10 @@ def main() -> None:
                                  if _dr else ""))
                 except Exception:
                     pass
+                # The Most Likely list rides along, for the shared-side bench (engine/stakeplan SHARED_BENCH).
                 n = ledger.log_recommendations(
                     lconn, {"sport": args.league, "date": args.date,
-                            "recommendations": recs})
+                            "recommendations": recs, "most_likely": out.get("most_likely") or []})
             st = ledger.log_stale_flags(
                 lconn, {"sport": args.league, "date": args.date,
                         "market_scan": out.get("market_scan") or {}})

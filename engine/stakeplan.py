@@ -68,6 +68,11 @@ market is staked again by itself once MARKET_RELEASE_N of its picks graded
 since then have made money at flat stakes. The board says "Tracked · no
 stake" on each (`stamp_tracked`).
 
+THE SIDE BOTH LISTS TOOK (step AJG, from 2026-11-30): an NFL or NBA Edge pick on
+the player, market and side one of that day's Most Likely picks also took is
+benched the same way (SHARED_BENCH has the record behind it), and lifts itself
+the same way.
+
 THE RECORD AT THESE STAKES is `staked_reports`: every graded pick of the
 headline record, at the stake it carried if this rule had it staked on the
 day it was made, and at nothing if not — each day's decision read only from
@@ -125,6 +130,71 @@ MARKET_BENCH = ({"sport": "nfl", "market": "pass_cmp", "since": "2026-11-18", "w
 #: A benched market is staked again once this many of its picks graded since
 #: the bench have made money at flat stakes.
 MARKET_RELEASE_N = 60
+
+#: THE SIDE BOTH LISTS TOOK (step AJG, 29 November 2026; under decision 19, "do whatever you think. All I want is
+#: picks that win the most on there"). An Edge pick on the player, market and side one of that day's Most Likely picks
+#: also took carries no stake: our number leaned so far the same way that the side made both lists, and in the record
+#: those Edge picks had no edge. The NFL's, at the stakes this rule gives (no benched market, nothing past +130): 48-55
+#: (47% where the prices said 53%), -6.6 units, where its other Edge picks went 192-132, +40.5 units — both halves of
+#: the season the same way. The NBA's: 47-49, +0.1 units, where the rest went 120-104, +27.7. College's (22-17, +2.7)
+#: and baseball's (8-5) were too few to call and keep their stakes. Like a benched market: still posted, journaled on
+#: paper and graded; its own record since kept apart, and staked again once MARKET_RELEASE_N graded since make money
+#: at flat stakes. Off without a deploy: ``sudo ./deploy/setenv.sh QB_SHARED_BENCH off``.
+SHARED_BENCH = {"sports": ("nfl", "nba"), "since": "2026-11-30", "words": "Edge picks on a side Most Likely also took",
+                "was": {"nfl": "48-55, -6.6 units, where its other Edge picks went 192-132, +40.5",
+                        "nba": "47-49, +0.1 units, where its other Edge picks went 120-104, +27.7"}}
+#: The books a shared side is read from: the Most Likely list itself (not the one board's tiers).
+SHARED_CATS = ("likely", "likely_live")
+SHARED_ENV = "QB_SHARED_BENCH"
+
+
+def shared_on() -> bool:
+    """The shared-side bench is on unless QB_SHARED_BENCH says off."""
+    import os
+    return os.environ.get(SHARED_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def pick_key(row) -> tuple | None:
+    """``(player, market, side)`` folded, the side a pick took; None without a player or a market."""
+    if not isinstance(row, dict):
+        return None
+    player = " ".join(str(row.get("player") or "").lower().split())
+    market = str(row.get("market") or "").strip().lower()
+    if not player or not market:
+        return None
+    return (player, market, str(row.get("side") or "OVER").strip().upper())
+
+
+def likely_sides(rows) -> set:
+    """The sides a list of Most Likely rows took (`pick_key`)."""
+    return {k for k in (pick_key(r) for r in rows or []) if k is not None}
+
+
+def _shared(half, row: dict, day: str, likely: set, shares: dict) -> dict | None:
+    """The shared-side bench in force for this Edge row on ``day`` (`replay`'s ``shares``), or None: an Edge pick in
+    a league SHARED_BENCH names, on or after its day and no later than the night it was lifted, on a side one of that
+    day's Most Likely picks in the same league took (``likely`` holds ``(sport,) + pick_key``)."""
+    if half != "edge" or not shared_on():
+        return None
+    sp = str(row.get("sport") or "").lower()
+    b = shares.get(sp)
+    if b is None or day < b["since"] or (b["released"] and day > b["released"]):
+        return None
+    k = pick_key(row)
+    return b if k is not None and (sp,) + k in likely else None
+
+
+def shared_benched(sport, _plan: dict | None = None, today=None) -> dict | None:
+    """Is this league's shared-side bench in force now (SHARED_BENCH)? The bench, or None. The stored plan says
+    when it has been lifted; before it says anything, a bench whose day has come is in force."""
+    sp = str(sport or "").lower()
+    if sp not in SHARED_BENCH["sports"] or not shared_on():
+        return None
+    day = today if isinstance(today, str) else (today or _dt.date.today()).isoformat()
+    if day < SHARED_BENCH["since"]:
+        return None
+    got = ((_plan or {}).get(sp) or {}).get("shared_bench") or {}
+    return None if got.get("released") else SHARED_BENCH
 
 
 #: How many of the record's newest staked picks ride with the report, and
@@ -184,9 +254,10 @@ def market_benched(sport, market, _plan: dict | None = None, today=None) -> dict
 
 def stamp_tracked(payload: dict, sport, _plan: dict | None = None, today=None) -> int:
     """Mark ``tracked`` on each Edge pick of a board that carries no stake —
-    past the price cap (EDGE_MAX_ODDS) or in a benched market — so its card
-    says "Tracked · no stake" instead of a stake nobody places. Returns how
-    many were marked."""
+    past the price cap (EDGE_MAX_ODDS), in a benched market, or on a side the
+    board's own Most Likely list also took (SHARED_BENCH) — so its card says
+    "Tracked · no stake" instead of a stake nobody places. Returns how many
+    were marked."""
     if not isinstance(payload, dict):
         return 0
     if _plan is None:
@@ -195,13 +266,16 @@ def stamp_tracked(payload: dict, sport, _plan: dict | None = None, today=None) -
             _plan = L.stake_plan()
         except Exception:                                    # noqa: BLE001
             _plan = {}
+    likely = likely_sides(payload.get("most_likely"))
+    shared = shared_benched(sport, _plan, today) if likely else None
     n = 0
     for key in ("recommendations", "game_bets"):
         for r in payload.get(key) or []:
             if not isinstance(r, dict):
                 continue
             if priced_out("edge", r.get("odds")) or (
-                    key == "recommendations" and market_benched(sport, r.get("market"), _plan, today)):
+                    key == "recommendations" and market_benched(sport, r.get("market"), _plan, today)) or (
+                    key == "recommendations" and shared and pick_key(r) in likely):
                 r["tracked"] = True
                 n += 1
     return n
@@ -322,6 +396,7 @@ def replay(rows: list) -> tuple[list, dict]:
     flags = [False] * len(rows)
     staked: dict = {}
     books: dict = {}
+    shares = {sp: {"since": SHARED_BENCH["since"], "released": None, "book": Book()} for sp in SHARED_BENCH["sports"]}
     benches = {(b["sport"], b["market"]): {"since": b["since"], "released": None, "book": Book()}
                for b in MARKET_BENCH}
     i = 0
@@ -331,6 +406,9 @@ def replay(rows: list) -> tuple[list, dict]:
         while j < len(order) and sort_day(rows[order[j]].get("day")) == d:
             j += 1
         day = order[i:j]
+        # The sides that day's Most Likely picks took, per league (SHARED_BENCH).
+        likely = {(str(rows[k].get("sport") or "").lower(),) + pk for k in day
+                  if str(rows[k].get("category") or "") in SHARED_CATS for pk in (pick_key(rows[k]),) if pk}
         for k in day:
             r = rows[k]
             h = half_of(r.get("category"))
@@ -340,7 +418,7 @@ def replay(rows: list) -> tuple[list, dict]:
             if key not in staked or staked[key] is None:
                 staked[key] = decide(h, None, books.setdefault(key, Book()))
             flags[k] = (bool(staked[key]) and not priced_out(h, r.get("odds"))
-                        and _bench(h, r, d, benches) is None)
+                        and _bench(h, r, d, benches) is None and _shared(h, r, d, likely, shares) is None)
         for k in day:
             r = rows[k]
             h = half_of(r.get("category"))
@@ -353,16 +431,22 @@ def replay(rows: list) -> tuple[list, dict]:
             if b is not None:
                 b["book"].add(x)                 # the benched market's own record, apart
                 continue
+            sh = _shared(h, r, d, likely, shares)
+            if sh is not None:
+                sh["book"].add(x)                # the shared sides' own record, apart
+                continue
             books.setdefault((h, str(r.get("sport") or "").lower()), Book()).add(x)
         # The next day's answer, from everything graded up to tonight.
         for key, book in books.items():
             staked[key] = decide(key[0], staked.get(key), book)
-        for b in benches.values():
+        for b in list(benches.values()) + list(shares.values()):
             if not b["released"] and b["book"].n >= MARKET_RELEASE_N and b["book"].roi() > 0:
                 b["released"] = d
         i = j
     state = {key: {"staked": bool(staked.get(key, key[0] == "edge")), "book": book}
              for key, book in books.items()}
+    for sp, b in shares.items():
+        state[("shared", sp)] = b
     for (sp, mk), b in benches.items():
         state.setdefault(("bench", sp), {})[mk] = b
     return flags, state
@@ -474,6 +558,10 @@ def plan_from(state: dict, sport: str | None = None) -> dict:
     for (h, s), v in sorted(state.items()):
         if sp and s != sp:
             continue
+        if h == "shared":
+            # The shared-side bench (SHARED_BENCH): its record since, and whether it has been lifted.
+            out.setdefault(s, {})["shared_bench"] = shared_words(s, v)
+            continue
         if h == "bench":
             # The benched markets (MARKET_BENCH): each one's record since its
             # bench, and whether it has been lifted.
@@ -485,6 +573,22 @@ def plan_from(state: dict, sport: str | None = None) -> dict:
                                     "roi": round(b.roi(), 4), "z": round(b.z(), 2),
                                     "why": why(h, v["staked"], b)}
     return out
+
+
+def shared_words(sport: str, b: dict) -> dict:
+    """The shared-side bench as the plan stores it and the page says it."""
+    book = b.get("book") or Book()
+    day = _dt.date.fromisoformat(b["since"])
+    since = f"{day.day} {day.strftime('%B')}"
+    rec = (f"{book.n} graded since, {book.roi():+.1%} at flat stakes" if book.n else "nothing graded since yet")
+    was = (SHARED_BENCH.get("was") or {}).get(sport, "no edge")
+    if b.get("released"):
+        why_ = f"{sport.upper()} {SHARED_BENCH['words']}: staked again after {b['released']} — {rec}"
+    else:
+        why_ = (f"{sport.upper()} {SHARED_BENCH['words']}: tracked, not staked, since {since} (they went {was}) — "
+                f"{rec}; staked again once {MARKET_RELEASE_N} graded since make money at flat stakes")
+    return {"since": b["since"], "released": b.get("released"), "n": book.n, "roi": round(book.roi(), 4),
+            "words": SHARED_BENCH["words"], "why": why_}
 
 
 def bench_words(sport: str, market: str, b: dict) -> dict:

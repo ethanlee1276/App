@@ -9883,6 +9883,28 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJG. A new kind of signal: when Edge and Most Likely take the same side, the Edge pick has had no edge** (step
+1050; 29 November; nothing to run, one thing you can switch off). You asked me to keep inventing. This one came
+from comparing our own two lists with each other instead of looking for new data.
+
+- **What I found.** Some days a player's side lands on both lists: Edge at the main line and Most Likely at a safer
+  line. That means our number leans hard one way, and the record says that is when it is most often wrong. NFL Edge
+  picks like that went 48-55 at the stakes we use now (47% where the prices said 53%, -6.6 units), while every other
+  NFL Edge pick went 192-132 (+40.5 units), before and after 1 November alike. In the NBA they broke even (47-49)
+  while the rest made 27.7 units. College (22-17) and baseball (8-5) had too few to call and keep their stakes.
+- **What it does now.** From 30 November, in the NFL and the NBA, an Edge pick on a side that day's Most Likely list
+  took still posts and is graded, but carries no stake ("Tracked · no stake" on its card), like a benched market.
+  Its own record is kept apart, and it is staked again by itself once 60 graded picks since have made money. The
+  Record page names it beside the benched markets. `sudo ./deploy/setenv.sh QB_SHARED_BENCH off` turns it off with
+  no deploy.
+- **One caution.** I cut the record many ways today, so a gap this size could be partly luck. That is why it is a
+  bench that can earn its way back, not a ban. If you would rather keep these staked, say so and I will switch it
+  off.
+- **Player spots, measured.** A player facing a former team, primetime, a second game against a division rival,
+  home or away, short or long rest: nothing changes. Receivers came in a little under in primetime and after a bye,
+  but the primetime dip vanishes indoors (it is the weather, which our number already reads), and the bye's is too
+  small once chance is counted.
+
 **AJF. Round three of my own ideas: measured, and nothing else changes picks** (step 1049; 29 November; nothing to
 run). What I tested after the playing-hurt step, and why none of it ships.
 

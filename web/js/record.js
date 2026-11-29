@@ -536,9 +536,11 @@ function recStaleLadder(sv, scope) {
    graded, on paper, and each is staked again by itself once its record since
    the bench makes money; the plan the record ships says where each stands. */
 function recBenchNote(st, scope) {
+  // …and the Edge picks on a side Most Likely also took (stakeplan SHARED_BENCH, step AJG), each league's one line.
   const rows = Object.entries(((st || {}).plan) || {})
     .filter(([sp]) => !scope || scope === "all" || sp === scope)
-    .flatMap(([, p]) => Object.values((p || {}).benched_markets || {}));
+    .flatMap(([, p]) => Object.values((p || {}).benched_markets || {})
+      .concat((p || {}).shared_bench ? [p.shared_bench] : []));
   if (!rows.length) return "";
   return `<div class="card rec-report"><div class="rr-head">Markets on the bench</div>${rows.map((b) =>
     `<p class="rec-gp-close">${escapeHtml(b.why || "")}</p>`).join("")}</div>`;
