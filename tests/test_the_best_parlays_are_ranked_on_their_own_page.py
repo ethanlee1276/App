@@ -340,11 +340,23 @@ def test_in_a_browser_the_page_ranks_both_sections():
                   shown: [...document.querySelectorAll('#bestparlays-body [data-subgroup="props"] .bp-card')].length,
                   ranks: [...document.querySelectorAll('#bestparlays-body [data-subgroup="props"] .bp-rank')].map((b) => +b.textContent),
                   pairs: [...document.querySelectorAll('#bestparlays-body [data-subgroup="scorers"] .bp-card')].length,
+                  all: [...document.querySelectorAll('#bestparlays-body [data-subgroup="all"] .bp-card')].map((c) => [
+                    c.querySelector('.bp-book.has') ? 0 : 1, parseInt(c.querySelector('.bp-p b').textContent, 10),
+                    +c.querySelector('.bp-rank').textContent]),
+                  allOpen: !(document.querySelector('#bestparlays-body [data-subgroup="all"]') || {}).hidden,
                   wide: document.documentElement.scrollWidth })""")
                 assert got["hash"] == "#bestparlays" and got["active"] == "view-bestparlays", got
-                assert got["tabs"] == ["props", "scorers"] and got["sizes"] == ["twos", "threes"], got
+                # Every kind on one list first (step AIZ): the two-leg tickets and the pairs together, one book
+                # whole first, then our chance, numbered down the list.
+                assert got["tabs"] == ["all", "props", "scorers"] and got["sizes"] == ["twos", "threes"], got
+                assert got["allOpen"] and len(got["all"]) == want["twos"] + want["scorers"], (got, want)
+                assert [r for _w, _p, r in got["all"]] == list(range(1, len(got["all"]) + 1))
+                keys = [(w, -p) for w, p, _r in got["all"]]
+                assert keys == sorted(keys), keys
                 assert got["shown"] == want["twos"] and got["ranks"] == list(range(1, want["twos"] + 1)), (got, want)
                 assert got["pairs"] == want["scorers"] and got["wide"] <= 390, got
+                page.click('#bestparlays-body [data-subtab="props"]')
+                page.wait_for_timeout(200)
                 page.click('#bestparlays-body [data-bp-size="threes"]')
                 page.wait_for_timeout(300)
                 n3 = page.evaluate("document.querySelectorAll('#bestparlays-body [data-subgroup=\"props\"] .bp-card').length")
@@ -390,6 +402,8 @@ def test_in_a_browser_a_cards_bet_it_puts_the_whole_ticket_on_one_slip():
                 page.wait_for_function("document.querySelectorAll('#bestparlays-body .bp-card .gr-betit .betit').length >= 2",
                                        timeout=20000)
                 # The three-leg ticket's card (no two-leg tickets here, so the page opens on three), then its sheet.
+                page.click('#bestparlays-body [data-subtab="props"]')
+                page.wait_for_timeout(200)
                 page.click('#bestparlays-body [data-subgroup="props"] .bp-card .gr-betit .betit')
                 page.wait_for_function("document.body.classList.contains('betit-open')", timeout=5000)
                 tiles = page.evaluate("""[...document.querySelectorAll('#betit-sheet .bk-tile')].map((a) => ({

@@ -196,6 +196,22 @@ function bpSgpxCardHTML(row, n) {
   </article>`;
 }
 
+/* ONE LIST, EVERY KIND RANKED TOGETHER (step AIZ; Ethan, 29 November 2026: "1 combined best parlays list ranked every
+   type together"). The first tab: the report's player-prop parlays, its scorer pairs and the SGPX tickets on one
+   list, the two-leg and the three-leg tickets each ranked on their own (a two-leg ticket's chance is higher for being
+   shorter, so one list of both would only sort them by size). One rule fits every kind, the SGPX list's: a ticket one
+   book has whole first, then our chance of the whole ticket. The tiers are the report tickets' own (an SGPX ticket
+   spans games, and the same-game checks do not apply to it), so each card keeps its kind and its tier chip. */
+let _bpAllSize = "twos";
+function bpAllRows(d, size) {
+  const rows = [];
+  const add = (type, r) => rows.push({ type, r, joint: Number(r.t.joint) || 0, whole: (r.t.one_book || {}).book ? 0 : 1 });
+  bpRows(d, size).forEach((r) => add(size, r));
+  bpRows(d, "scorers").forEach((r) => { if (((r.t.legs || []).length === 2) === (size === "twos")) add("scorers", r); });
+  bpSgpxRows(d, size).forEach((r) => add("sgpx", r));
+  return rows.sort((a, b) => a.whole - b.whole || b.joint - a.joint);
+}
+
 /* One section: its tier chips, then each tier's tickets best to worst, numbered down the whole list. */
 function bpSectionHTML(rows, kind, sport, section) {
   if (!rows.length) return "";
@@ -284,7 +300,27 @@ async function renderBestParlays() {
        <p class="bp-lead">Our strongest picks from different games, combined, the two-leg and the three-leg tickets each ranked on their own: a kickoff window’s tickets post once its games have posted their picks, the day’s with its first games. One book that has every leg first, then our chance of the whole ticket.</p>
        ${sg.map((r, i) => bpSgpxCardHTML(r, i + 1)).join("")}`
     : "";
+  const al2 = bpAllRows(d, "twos"), al3 = bpAllRows(d, "threes");
+  const alSize = _bpAllSize === "threes" || !al2.length ? (al3.length ? "threes" : "twos") : "twos";
+  const al = alSize === "twos" ? al2 : al3;
+  const alKey = `all:${alSize}`;
+  const alShown = _bpAll.has(alKey) ? al : al.slice(0, BP_PAGE);
+  const alChips = [["twos", "Two-leg", al2.length], ["threes", "Three-leg", al3.length]].filter(([, , n]) => n)
+    .map(([k, label, n]) => `<button type="button" class="bp-size${k === alSize ? " on" : ""}" data-bp-all-size="${k}" aria-pressed="${
+      k === alSize}">${escapeHtml(label)} <span>${n}</span></button>`).join("");
+  // The kinds this board has, named as their tabs are: "the reports’ player-prop parlays, touchdown parlays and SGPX".
+  const kinds = [[["twos", "threes"], "the reports’ player-prop parlays"], [["scorers"], pairTitle.toLowerCase()],
+                 [["sgpx"], "the SGPX tickets"]].filter(([ts]) => al2.concat(al3).some((x) => ts.includes(x.type))).map(([, w]) => w);
+  const kindWords = kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")} and ${kinds[kinds.length - 1]}` : kinds[0] || "";
+  const all = al.length
+    ? `<div class="bp-size-row" role="group" aria-label="Parlay size, every kind">${alChips}</div>
+       <p class="bp-lead">Every kind on one list: ${escapeHtml(kindWords)}, the two-leg and the three-leg tickets each ranked on their own. A ticket one book has whole first, then our chance of the whole ticket; each card says its kind, and a report ticket its tier.</p>
+       ${alShown.map((x, i) => x.type === "sgpx" ? bpSgpxCardHTML(x.r, i + 1) : bpCardHTML(x.r, i + 1, x.type, sport)).join("")}
+       ${alShown.length < al.length ? `<button type="button" class="btn ghost bp-more" data-bp-all="${escapeAttr(alKey)}">Show all ${
+         al.length}</button>` : ""}`
+    : "";
   const body = subtabbedHTML("bestparlays", [
+    ["all", "All parlays", "Every kind, ranked together", all],
     ["props", "Player prop parlays", "Two-leg and three-leg tickets", props],
     ["scorers", pairTitle, pairHint, scorers],
     ["sgpx", "SGPX parlays", "Our strongest picks from different games, combined", sgpx]]);
@@ -314,6 +350,10 @@ async function renderBestParlays() {
   }));
   host.querySelectorAll("[data-bp-sgpx-size]").forEach((b) => b.addEventListener("click", () => {
     _bpSgpxSize = b.dataset.bpSgpxSize;
+    renderBestParlays();
+  }));
+  host.querySelectorAll("[data-bp-all-size]").forEach((b) => b.addEventListener("click", () => {
+    _bpAllSize = b.dataset.bpAllSize;
     renderBestParlays();
   }));
   host.querySelectorAll("[data-bp-tier]").forEach((b) => b.addEventListener("click", () => {
