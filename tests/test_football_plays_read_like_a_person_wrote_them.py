@@ -32,9 +32,11 @@ STYLES = (ROOT / "web" / "css" / "styles.css").read_text(encoding="utf-8")
 
 
 def _piece(head):
-    i = APP.index(head)
-    ends = [APP.find(m, i + 10) for m in ("\nfunction ", "\nasync function ", "\nconst ", "\nlet ", "\n/* ", "\n//")]
-    return APP[i:min(e for e in ends if e != -1)]
+    # app.js, or the game page's own file for what only it draws (pbpGroups since step AIW).
+    src = APP if head in APP else DETAIL
+    i = src.index(head)
+    ends = [src.find(m, i + 10) for m in ("\nfunction ", "\nasync function ", "\nconst ", "\nlet ", "\n/* ", "\n//")]
+    return src[i:min(e for e in ends if e != -1)]
 
 
 def _node(js):

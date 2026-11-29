@@ -4196,6 +4196,55 @@ function pbpSituationHTML(d, league, faces) {
 }
 
 /* --- the rail --- */
+/* The groups a sport is read in, newest first. Rows inside a football
+   drive stay in order — a drive is read forwards; rows inside a period or
+   a half-inning are newest first, like a feed.
+   In js/detail.js since 29 November 2026 (step AIW): only the game page's
+   rail draws it, and the first visit's budget needed the room. */
+function pbpGroups(d) {
+  const plays = d.plays || [];
+  const live = d.live || {};
+  if (d.league === "nfl" || d.league === "cfb") {
+    // How the drive ended, in the summary's own word when it has one
+    // ("Touchdown", "Punt" — espnplays._drive_result) and derived
+    // otherwise: a drive head that said SCORE could not tell a touchdown
+    // from a field goal.
+    /* THE NEWEST PLAY ON TOP (Ethan, 2026-11-15, on the live NE @ DET rail:
+       "I feel like the live right here is moving the wrong way. The most
+       recent play should be at the top"). The drives were newest first but
+       each drive's plays read forwards, so the play just run sat at the
+       bottom of the top drive, under the ones before it. Every other
+       sport's list already read newest first, inside its groups too. */
+    return (d.drives || []).slice().reverse().map((dr, i) => {
+      const rows = (dr.plays || []).slice().reverse();
+      const n = dr.offensive_plays || rows.length;
+      const tag = (i === 0 && live.state === "live" && !dr.result) ? "IN PROGRESS"
+        : driveResultWord(dr) || (dr.scoring ? "SCORE" : rows.some((p) => p.turnover) ? "TURNOVER" : "");
+      return {
+        head: `${dr.team || "—"} drive`,
+        sub: `${n} play${n === 1 ? "" : "s"}, ${dr.yards || 0} yd${dr.yards === 1 ? "" : "s"}${
+          dr.elapsed && dr.elapsed !== "0:00" ? `, ${dr.elapsed}` : ""}`,
+        tag: tag.toUpperCase(), rows,
+      };
+    });
+  }
+  // Baseball and basketball: group by the label the card already prints
+  // (T6 / Q3), in the order the plays arrived, then show newest first.
+  const label = d.league === "mlb"
+    ? (p) => `${p.half || ""}${p.inning || ""}`
+    : d.league === "nhl" ? (p) => hockeyPeriod(p.period)
+    : d.league === "cbb" ? (p) => halfPeriod(p.period)
+    : (p) => (p.period ? (p.period <= 4 ? `Q${p.period}` : `OT${p.period - 4}`) : "");
+  const groups = [];
+  const byKey = {};
+  plays.forEach((p) => {
+    const k = label(p);
+    if (!byKey[k]) { byKey[k] = { head: k || "—", sub: "", tag: "", rows: [] }; groups.push(byKey[k]); }
+    byKey[k].rows.push(p);
+  });
+  groups.forEach((g) => g.rows.reverse());
+  return groups.reverse();
+}
 const PBP_CALL_KIND = (code) => {
   const c = String(code || "");
   if (["B", "*B", "V", "I", "P"].includes(c)) return "ball";

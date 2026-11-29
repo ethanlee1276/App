@@ -627,6 +627,11 @@ def record_seen(table: dict | None, market: str, side: str, prob: float) -> dict
 #: (engine/ledger.likely_report ``by_price``). Compared as the card says them, whole points, so a pick is never
 #: marked "needs 60%, we give it 60%".
 PRICE_KEY = "priced_above"
+#: The tag the list draws, and its tip with both numbers. The words travel with the row (the first visit's script
+#: carries none of them: tests/test_the_first_paint_has_a_budget.py), and the Record says the same tag.
+PRICE_TAG = "Priced above our number"
+PRICE_TIP = ("This price needs a {needs}% chance to break even, and we give it {ours}%: likely to hit, but at this "
+             "price it loses money over time.")
 
 
 def price_needs(odds) -> float | None:
@@ -640,8 +645,8 @@ def price_needs(odds) -> float | None:
 
 
 def mark_price(r: dict) -> bool:
-    """``r[PRICE_KEY] = {"needs", "ours"}`` where the price needs more than our chance, whole points as the card
-    shows them; the key off otherwise. True when marked."""
+    """``r[PRICE_KEY] = {"needs", "ours", "tag", "tip"}`` where the price needs more than our chance, whole points
+    as the card shows them; the key off otherwise. True when marked."""
     r.pop(PRICE_KEY, None)
     needs, ours = price_needs(r.get("odds")), r.get("model_prob")
     try:
@@ -650,7 +655,8 @@ def mark_price(r: dict) -> bool:
         return False
     if needs is None or round(needs * 100) <= round(ours * 100):
         return False
-    r[PRICE_KEY] = {"needs": round(needs, 4), "ours": round(ours, 4)}
+    r[PRICE_KEY] = {"needs": round(needs, 4), "ours": round(ours, 4), "tag": PRICE_TAG,
+                     "tip": PRICE_TIP.format(needs=round(needs * 100), ours=round(ours * 100))}
     return True
 
 

@@ -90,7 +90,8 @@ def test_a_summary_without_plays_says_so():
 
 
 def _js(names):
-    app = open(os.path.join(ROOT, "web", "js", "app.js"), encoding="utf-8").read()
+    # app.js and the game page's own file (pbpGroups lives there since step AIW).
+    app = "\n".join(open(os.path.join(ROOT, "web", "js", f), encoding="utf-8").read() for f in ("app.js", "detail.js"))
     out = []
     i = app.index("const PLAYS_EMPTY = {")
     out.append(app[i:app.index("};", i) + 2])

@@ -412,6 +412,9 @@ APP_JS_BUDGET_KB = 290
 #: 384 kept on 2026-11-25, TRIMMED UNDER IT again (steps AFK and AFN put a player page's waits and its charts'
 #: hold on the boot path, 158 B over once compacted): teamLeadersHTML moved to js/more.js, the only file that
 #: draws it. The first visit went 393,374 -> 393,189 B.
+#: 384 kept on 2026-11-29, TRIMMED UNDER IT again (step AIW's "Priced above our number" tag on the Most Likely
+#: list, 75 B over with 17 B left): the tag's words now travel with the row from engine/likelyboard, and pbpGroups
+#: moved to js/detail.js, the only file that draws it. The first visit went 393,291 -> 392,787 B.
 BOOT_BUDGET_KB = 384
 
 

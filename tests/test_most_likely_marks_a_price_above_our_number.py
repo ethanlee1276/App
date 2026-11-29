@@ -10,7 +10,8 @@ these hold:
   * the mark is made last, on the chance each row ends up showing (likelyboard.harmonize writes the board's number
     onto the list first), on the list and on the board alike, and the board counts them;
   * the Record keeps how marked and unmarked picks did, apart (ledger.likely_report ``by_price``);
-  * the list wears "Priced above our number" with both numbers, and the Record draws the two rows.
+  * the list wears "Priced above our number" with both numbers, and the Record draws the two rows. The words
+    travel with the row, written by the engine, so the first visit's script carries none of them.
 
     python3 tests/test_most_likely_marks_a_price_above_our_number.py
 """
@@ -38,7 +39,9 @@ RECORD = (ROOT / "web" / "js" / "record.js").read_text(encoding="utf-8")
 def test_a_price_that_needs_more_than_our_chance_is_marked():
     r = {"player": "A", "odds": -180, "model_prob": 0.61}          # needs 64.3%
     assert LB.mark_price(r) is True
-    assert r[LB.PRICE_KEY] == {"needs": 0.6429, "ours": 0.61}
+    assert r[LB.PRICE_KEY] == {"needs": 0.6429, "ours": 0.61, "tag": "Priced above our number",
+                               "tip": "This price needs a 64% chance to break even, and we give it 61%: likely to "
+                                      "hit, but at this price it loses money over time."}
     r = {"player": "B", "odds": -150, "model_prob": 0.66}          # needs 60%: within
     assert LB.mark_price(r) is False and LB.PRICE_KEY not in r
     r = {"player": "C", "odds": -151, "model_prob": 0.6}           # needs 60.2%, both read 60%: not marked
@@ -113,11 +116,13 @@ def _node(script: str):
 
 
 def test_the_list_and_the_record_say_it():
+    row = {"odds": -180, "model_prob": 0.61}
+    LB.mark_price(row)
+    pa = json.dumps(row[LB.PRICE_KEY])
     got = _node("process.stdout.write(JSON.stringify(["
-                "vm.runInContext('likelyTagsHTML', ctx)({ player: 'A', priced_above: { needs: 0.6429, ours: 0.61 } }),"
-                "vm.runInContext('likelyTagsHTML', ctx)({ kind: 'game', priced_above: { needs: 0.7, ours: 0.6 } }),"
-                "vm.runInContext('likelyTagsHTML', ctx)({ player: 'C', price_short: true,"
-                " priced_above: { needs: 0.7, ours: 0.6 } }),"
+                f"vm.runInContext('likelyTagsHTML', ctx)({{ player: 'A', priced_above: {pa} }}),"
+                f"vm.runInContext('likelyTagsHTML', ctx)({{ kind: 'game', priced_above: {pa} }}),"
+                f"vm.runInContext('likelyTagsHTML', ctx)({{ player: 'C', price_short: true, priced_above: {pa} }}),"
                 "vm.runInContext('likelyTagsHTML', ctx)({ player: 'D' })]));")
     if got is not None:
         prop, game, college, plain = got
@@ -127,6 +132,7 @@ def test_the_list_and_the_record_say_it():
         assert "Priced above our number" not in college and "Price too high to stake" in college, "said once"
         assert plain == ""
     assert '[["within", "Priced within our number"], ["above", "Priced above our number"]]' in RECORD
+    assert "Priced above our number" not in APP and "break even, and we give it" not in APP, "the engine's words"
     assert ".filter(([k]) => bp[k] && bp[k].n).map(([k, w]) => mkRow(w, bp[k])).join(\"\");" in RECORD
 
 
