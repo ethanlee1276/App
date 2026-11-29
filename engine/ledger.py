@@ -11117,6 +11117,29 @@ def likely_report(conn, since: str | None = None,
             "roi": round(r["u"] / r["s"], 4) if r["s"] else 0.0,
             "enough": bool(r["n"] >= LIKELY_MARKET_MIN_N)}
 
+    # PRICED ABOVE OUR NUMBER (step AIW; Ethan's answer, 29 November 2026: "3, C"). The list keeps every pick and
+    # marks the ones whose price needs a bigger chance to break even than ours (engine/likelyboard.mark_price); this
+    # keeps how each kind does, so whether those picks are the losing ones is read off the record, not guessed. The
+    # price's own break-even (its American odds, the margin in them) against the chance journaled, whole points as
+    # the card says them.
+    _needs = ("(CASE WHEN odds < 0 THEN (-odds) * 1.0 / (100.0 - odds) WHEN odds > 0 THEN 100.0 / (odds + 100.0) END)")
+    p["by_price"] = {}
+    for r in conn.execute(
+            f"SELECT CASE WHEN ROUND({_needs} * 100) > ROUND(hit_prob * 100) THEN 'above' ELSE 'within' END k, "
+            "COUNT(*) n, SUM(status='won') w, AVG(hit_prob) claimed, "
+            f"AVG({_needs}) needs, "
+            "AVG(CASE WHEN status='won' THEN 1.0 ELSE 0.0 END) actual, "
+            "COALESCE(SUM(pnl_units),0) u, COALESCE(SUM(stake_units),0) s "
+            "FROM bets WHERE odds IS NOT NULL AND odds != 0 AND hit_prob IS NOT NULL "
+            + graded + win + sw + " GROUP BY k", wargs + sargs):
+        p["by_price"][r["k"]] = {
+            "n": r["n"], "w": r["w"],
+            "claimed": round(r["claimed"], 4) if r["claimed"] is not None else None,
+            "needs": round(r["needs"], 4) if r["needs"] is not None else None,
+            "actual": round(r["actual"], 4) if r["actual"] is not None else None,
+            "units": round(r["u"], 2), "roi": round(r["u"] / r["s"], 4) if r["s"] else 0.0,
+            "enough": bool(r["n"] >= LIKELY_MARKET_MIN_N)}
+
     # Per sport, with the same two tests the headline gets — Ethan,
     # 2026-09-01: "make sure you dont stop testing each sport until the
     # most likley for eavh sport is making money and positive roi."

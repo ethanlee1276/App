@@ -1583,6 +1583,12 @@ function recLikelySection(lk, scope) {
       : mkRow(escapeHtml(marketWord(m)), d);
   }).join("");
   const shelfBar = (Object.values(lk.by_market || {})[0] || {}).needed || 40;
+  /* BY PRICE (ledger likely_report `by_price`, step AIW; Ethan's answer, 29 November 2026: "3, C"): the list marks
+     a pick whose price needs a bigger chance to break even than ours, "Priced above our number"; here, how those
+     picks did beside the rest. */
+  const bp = lk.by_price || {};
+  const priceRows = [["within", "Priced within our number"], ["above", "Priced above our number"]]
+    .filter(([k]) => bp[k] && bp[k].n).map(([k, w]) => mkRow(w, bp[k])).join("");
   /* WHETHER THERE IS MONEY ON THIS BOOK, ASKED BEFORE A WORD OF IT IS
      WRITTEN. Every sentence below used to be the paper version, hard
      coded — "ZERO dollars behind it", "nothing here is a position",
@@ -1678,6 +1684,10 @@ function recLikelySection(lk, scope) {
       too few to read either way. If one market holds up and another does not, that is a
       shelf-level decision.</div>
       <div class="card" style="padding:0;margin-top:6px">${markets}</div>` : ""}
+    ${priceRows ? `<div style="opacity:.7;font-size:.9em;margin-top:14px">By price: a pick whose price needs a bigger
+      chance to break even than ours is marked “Priced above our number” on the list. Likely to hit is not the same
+      as likely to pay, and this is where the two part.</div>
+      <div class="card" style="padding:0;margin-top:6px">${priceRows}</div>` : ""}
     ${moreHTML}`;
 }
 

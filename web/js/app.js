@@ -11339,6 +11339,15 @@ function likelyTagsHTML(r) {
   /* LOCKED IN (engine/likely.hard_exit): up as posted, whatever has moved
      since; the note says what did. */
   if (r.locked) tags.push(["Locked in", "", r.lock_note || "Stays up as posted until its game"]);
+  /* PRICED ABOVE OUR NUMBER (engine/likelyboard.mark_price, step AIW; Ethan's answer, 29 November 2026: "3, C"). The
+     pick stays on the list; its price needs a bigger chance to break even than ours, so it is likely to hit and not
+     likely to pay at that price. College's own "Price too high to stake" says the same, so only one of them shows. */
+  const pa = r.priced_above;
+  if (pa && !r.price_short) {
+    tags.push(["Priced above our number", "down",
+               `This price needs a ${Math.round(Number(pa.needs) * 100)}% chance to break even, and we give it `
+               + `${Math.round(Number(pa.ours) * 100)}%: likely to hit, but at this price it loses money over time.`]);
+  }
   if (r.kind === "game") return tagsOut(tags);
   /* THE MATCHUP READ THIS PICK AGREES WITH (engine/likely.READ_SEATS). */
   const sr = cardScanRead(r);

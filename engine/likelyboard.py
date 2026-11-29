@@ -619,6 +619,41 @@ def record_seen(table: dict | None, market: str, side: str, prob: float) -> dict
     return out
 
 
+#: PRICED ABOVE OUR NUMBER (step AIW; Ethan's answer, 29 November 2026: "3, C"). The Record's week of 20 to 26
+#: November: Most Likely went 430-251 (63.1%) and lost 2.57 units, its prices implying 64.2% where our own chances
+#: averaged 61.6%: a likeliest list sits where the book is surer than we are. Every pick stays on the list; one whose
+#: price needs a bigger chance to break even than ours (its American odds, the book's margin in it) wears the words,
+#: so a member betting for money can pass on it, and the Record keeps how those picks do apart
+#: (engine/ledger.likely_report ``by_price``). Compared as the card says them, whole points, so a pick is never
+#: marked "needs 60%, we give it 60%".
+PRICE_KEY = "priced_above"
+
+
+def price_needs(odds) -> float | None:
+    """The chance a price needs to break even (its American odds, the margin in them), or None."""
+    from .odds import american_to_prob
+    try:
+        o = int(odds)
+    except (TypeError, ValueError):
+        return None
+    return american_to_prob(o) if o else None
+
+
+def mark_price(r: dict) -> bool:
+    """``r[PRICE_KEY] = {"needs", "ours"}`` where the price needs more than our chance, whole points as the card
+    shows them; the key off otherwise. True when marked."""
+    r.pop(PRICE_KEY, None)
+    needs, ours = price_needs(r.get("odds")), r.get("model_prob")
+    try:
+        ours = float(ours)
+    except (TypeError, ValueError):
+        return False
+    if needs is None or round(needs * 100) <= round(ours * 100):
+        return False
+    r[PRICE_KEY] = {"needs": round(needs, 4), "ours": round(ours, 4)}
+    return True
+
+
 def market_check(r: dict):
     from .odds import american_to_prob
     p = r.get("model_prob")
@@ -1824,6 +1859,9 @@ def harmonize(result: dict) -> int:
     dropped = _matchup_picks_follow_the_board(result, by)
     board["matchup_picks_off"] = len(dropped)
     board["read_picks_carded"] = _read_picks_follow_the_board(result, by, dropped)
+    # PRICED ABOVE OUR NUMBER (step AIW), on the chance each row ends up showing: after every write above.
+    board["priced_above"] = sum(mark_price(r) for r in (result.get("most_likely") or []) + list(board.get("rows") or [])
+                                if isinstance(r, dict))
     return n
 
 

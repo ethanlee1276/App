@@ -2,6 +2,18 @@
   "_note": "The public what's-new feed, rendered at the bottom of the Methodology page. Committed rather than built: web/data/ is generated and gitignored, and this is a written record, not an output. NEWEST FIRST. `kind` is one of ship (a feature), model (the numbers changed), fix (something was wrong), or refuse (something was measured and deliberately not built) — the last one matters as much as the first three, because a decision nobody wrote down gets re-made by somebody who has not seen the reasoning. A `model` entry must name what moved on the board; see engine/ledger.MODEL_ERAS, which the same page renders beside these with the results each era actually produced.",
   "entries": [
     {
+      "date": "2026-11-29",
+      "kind": "ship",
+      "title": "Most Likely marks a pick priced above our number",
+      "body": "Most Likely ranks picks by how likely they are to hit, and a likely pick can still cost money when its price asks for more. From 20 to 26 November Most Likely went 430-251 (63.1%) and lost 2.57 units: its prices needed 64.2% on average to break even, and our own chances averaged 61.6%. Every pick is kept, and a pick whose price needs a bigger chance to break even than ours now wears \"Priced above our number\", its tip saying both numbers. Both are compared as the card shows them, in whole points. The Record's Most Likely section splits its graded picks into those priced within our number and those priced above it, each with its record, units and return."
+    },
+    {
+      "date": "2026-11-29",
+      "kind": "ship",
+      "title": "An NFL report's angles come after Who's guarding who",
+      "body": "The angles (where each defense has leaked to the players this offense has) opened every NFL report. Measured over 2022 to 2025 they don't predict a player's game: the player a \"where to look\" angle points at beat their own recent average 39.9% of 2,431 times, against 42.8% for every player in the same role. They now follow Who's guarding who as context, and the matchup reads come first."
+    },
+    {
       "date": "2026-11-28",
       "kind": "fix",
       "title": "An SGPX window posts before its first kickoff",

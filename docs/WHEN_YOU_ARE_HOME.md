@@ -9883,6 +9883,26 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AIW. Most Likely marks a pick priced above our number** (step 1041; 29 November; nothing to run). You chose C:
+keep every Most Likely pick, and mark the ones whose price needs a bigger chance to break even than ours. The week
+of 20 to 26 November is why: Most Likely went 430-251 (63.1%) and lost 2.57 units: its prices needed 64.2% on
+average to break even, and our own chances, 61.6% on average, already said they were short. Now each pick on the
+list whose price needs more than our chance wears a red "Priced above our number" tag, and its tip says both
+numbers, for example "This price needs a 64% chance to break even, and we give it 61%: likely to hit, but at this
+price it loses money over time." Both are compared as the card shows them, in whole points, so a pick never reads
+"needs 60%, we give it 60%". The mark is made last, on the chance each pick ends up showing, on the list and the
+board alike, and a college pick already tagged "Price too high to stake" is not tagged twice. The Record's Most
+Likely section now splits its graded picks into "Priced within our number" and "Priced above our number", with each
+one's record, units and return, so we can see whether the marked ones lose money as the week said they do. It reads
+the same graded picks as the rest of that section, so the picks from before today count too.
+
+**AIV. The angles sit after "Who's guarding who"** (step 1040; 29 November; nothing to run). You chose B. The angles
+(where each defense has leaked to the players this offense has) opened every NFL report, right after the short
+version, since your Commanders at Giants research on 14 November. Measured over 2022 to 2025 they don't predict a
+player's game (step AIK: the player a "where to look" angle points at beat their own recent average 39.9% of 2,431
+times, against 42.8% for every player in the same role), so they now come after "Who's guarding who", as context,
+and the matchup reads come first. Nothing else in the report moved.
+
 **AIU. An SGPX window posts before its first kickoff, even if a later game in it is still waiting** (step 1039; 28
 November; nothing to run). Rivalry Saturday's check found the two-leg SGPX tickets working: the noon window posted 3
 three-leg and 3 two-leg player-prop tickets and the same for touchdowns, and the day's tickets posted 3, 3, 3 and 3.
