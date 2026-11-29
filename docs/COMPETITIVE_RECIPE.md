@@ -233,7 +233,10 @@ In the study's own staging, and roughly in the order the study argues for:
 3. ~~**Calibration by market and by horizon**~~ — built 2026-08-03.
 4. ~~**Immutable hashed forecast log**~~ — built 2026-08-03.
 5. ~~**Kalshi as a pricing source**~~ — built 2026-08-03; the
-   exchange-vs-book leg of the cross-market edge remains.
+   exchange-vs-book leg of the cross-market edge shipped later as a read
+   (`engine/sources/kalshi.py` `board` sets `book_p` / `book_gap_pts`,
+   flagged at `KALSHI_BOOK_DIVERGENCE_PTS`; see the Pillar 2 ledger row,
+   which is current).
 6. **NFL and NBA officiating-crew tendencies** (data). The study's biggest
    claimed data edge, and the one whose effect sizes are the least
    independently verified. *(Status 2026-11-08: the NFL half is PARTIAL —
@@ -245,8 +248,11 @@ In the study's own staging, and roughly in the order the study argues for:
    tickets, not for the site's own staking; see the ledger row.)*
 8. **Loss-chasing detection and behavior-tied reality checks** (Stage 3).
 
-Promo tracking, travel/rest and tax reporting are real gaps with
-no pillar attached; they are commodity features and they can wait.
+Promo tracking and tax reporting are real gaps with no pillar attached;
+they are commodity features and they can wait. Travel/rest is no longer
+one of them — rest and travel are built (`engine/fatigue.py`, wired into
+`engine/pipeline.py`); only a fatigue-specific altitude adjustment is
+missing, per the Data differentiators ledger row.
 
 ## Added 2026-08-03 — game-script simulation, and where AI does not go
 
