@@ -116,7 +116,7 @@ def test_the_build_stamps_each_game_and_the_board():
     at = src.index("short_lines = _olh.stamp(slate.games, _five, _reserve)")
     assert src.index("QB change check skipped") < at < src.index("A TEAMMATE AT HIS POSITION RULED OUT"), \
         "after the quarterback changes, before the slate is priced"
-    assert "_olh.starting_five(_lsc(args.season), before_week=args.week)" in src
+    assert "_snaps = _lsc(args.season)" in src and "_five = _olh.starting_five(_snaps, before_week=args.week)" in src
     assert 'result["short_lines"] = dict(short_lines)' in src, "the reports read it off the board"
     pipe = (ROOT / "engine" / "pipeline.py").read_text(encoding="utf-8")
     body = pipe[pipe.index("def _game_bets("):pipe.index("\ndef price_props(")]
