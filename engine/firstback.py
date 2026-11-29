@@ -1,4 +1,4 @@
-"""A player's first game back after missing two or more of the club's games hurt: catches, carries and a
+"""A player's first game back after missing two or more of the club's games hurt: a back's carries and a
 quarterback's passing come in under form (step AJK, 29 November 2026).
 
 Ethan, 29 November 2026: "create new ideas that could help select better picks, better touchdown picks, better
@@ -6,22 +6,24 @@ player prop picks". The board priced a player's first game back from an injury a
 happened: the form reads the games played, and those were played healthy.
 
 WHAT WAS MEASURED, before anything was built (firstbackfit.py, every NFL starter's game 2017-2026 from the fourth
-game of the season, on the board's base: form, last season where engine/carry pulls it, the defence step):
+game of the season, on the board's base: form, last season where engine/carry pulls it, the defence step, and the
+questionable-tag cut engine/playinghurt takes, so a returning player still listed is not cut twice for one thing):
 
   * A starter's first game back after missing two or more of the club's games, on the club's weekly injury report
     in at least one of them, came in under the base by more than ordinary games did (pooled, MEASURED: first game
-    back against ordinary games). Catches 0.836 of the base against 0.958; a back's carries 0.821 against 0.993; a
-    quarterback's pass attempts 0.821 against 0.985, completions 0.784 against 0.981 and passing yards 0.756
-    against 0.978.
+    back against ordinary games). A back's carries 0.834 of the base against 0.996; a quarterback's pass attempts
+    0.821 against 0.985, completions 0.784 against 0.981 and passing yards 0.756 against 0.978.
   * The cut each market takes (MULT) is what a first game back adds to the average game: sized by the house's
     one-standard-error rule on three of 2022-2025 against what all the games made of the base there (the level the
     board's calibration answers), and scored on the fourth. No held-out season got worse in a market it reaches
-    (catches', carries' and completions' 2022 folds and attempts' 2024 chose no cut), and the unseen seasons
-    (2017-2021, 2026) went the other way no more than twice (the bar allows two). It is smaller than the gap because
-    a single game swings far more than the gap.
-  * Left alone: receiving yards (0.845 against 0.953, but the 2024 fold came out worse), a back's rushing yards
-    (0.819 against 0.984, nothing the rule would size), the second game back (nothing in any market) and players
-    under a starter's workload (FLOOR, the population measured). Touchdowns ran about a fifth under an ordinary
+    (carries' and completions' 2022 folds and attempts' 2024 chose no cut), and the unseen seasons (2017-2021, 2026)
+    went the other way no more than twice (the bar allows two). It is smaller than the gap because a single game
+    swings far more than the gap.
+  * Left alone: catches (0.865 against 0.963; most of the gap is the questionable tag a returning player usually
+    carries, which engine/playinghurt already takes, and what is left sized ×0.99 with three of four folds choosing
+    no cut), receiving yards (0.878 against 0.959, the 2024 fold worse), a back's rushing yards (0.826 against
+    0.986, nothing the rule would size), the second game back (nothing in any market) and players under a starter's
+    workload (FLOOR, the population measured). Touchdowns ran about a fifth under an ordinary
     game (0.572 of the form against 0.729) and the rule sized no cut in any season, so the touchdown model says it
     on the row (``td_note``) and keeps its chance.
   * OUR OWN PICKS, 2026: 22 graded NFL picks were on a player back from missing two or more games (Most Likely
@@ -38,10 +40,10 @@ Standard library only.
 from __future__ import annotations
 
 #: The multiplier each measured market takes (firstbackfit.py: 1 + the cut fitted on 2022-2025, against the average game).
-MULT = {"receptions": 0.95, "rush_att": 0.93, "pass_att": 0.96, "pass_cmp": 0.94, "pass_yds": 0.90}
+MULT = {"rush_att": 0.95, "pass_att": 0.96, "pass_cmp": 0.94, "pass_yds": 0.90}
 #: What the fit found, said on the card: actual over the base, pooled 2017-2026, first game back against ordinary.
-MEASURED = {"receptions": (0.836, 0.958), "rush_att": (0.821, 0.993), "pass_att": (0.821, 0.985),
-            "pass_cmp": (0.784, 0.981), "pass_yds": (0.756, 0.978), "anytime_td": (0.572, 0.729)}
+MEASURED = {"rush_att": (0.834, 0.996), "pass_att": (0.821, 0.985), "pass_cmp": (0.784, 0.981),
+            "pass_yds": (0.756, 0.978), "anytime_td": (0.572, 0.729)}
 _BACKS = frozenset({"RB", "HB", "FB"})
 _CATCHERS = frozenset({"WR", "TE"}) | _BACKS
 #: The positions each market reaches, as the fit read them.

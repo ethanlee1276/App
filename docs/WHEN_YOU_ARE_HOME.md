@@ -9919,7 +9919,8 @@ picks against it (step AJD), but our number never moved, so the other lists kept
 - **Our own picks agreed.** This season's carries unders after a jump that size went 5-16 (we said 56%, they hit
   24%). Carries overs after a fall went 3-15, and the Most Likely list already holds those back.
 - **How it was measured.** This step, AJL and AJK are each measured against the average game (all games together,
-  the level our calibration works from), so a cut only carries what the flagged games add.
+  the level our calibration works from), with the questionable-tag cut (AJE) already in, so a cut only carries what
+  the flagged games add and nothing is cut twice.
 - `sudo ./deploy/setenv.sh QB_SNAP_FALL off` turns this and AJL off with no deploy.
 
 **AJL. A receiver whose snaps just fell is priced under form** (step 1055; 29 November; nothing to run, one
@@ -9928,7 +9929,7 @@ jumps, so I measured the same move for receivers and tight ends.
 
 - **What history says.** Every NFL receiver's and tight end's game 2017-2026: when the share of the offense's
   snaps in the last game fell 15 points or more below the three games before, the next game came in under the
-  average game, catches about 7% and receiving yards about 9%. A rise showed nothing the cut could use.
+  average game, catches about 7% and receiving yards about 8%. A rise showed nothing the cut could use.
 - **What it does now.** The NFL board takes 3% off such a player's catches and 2% off the receiving yards, and the
   card says why ("Snap share fell: ... played 55% of the offense's snaps last game, down from 83% over the three
   before"). Each cut was sized on three seasons and checked on a fourth it had not seen.
@@ -9941,16 +9942,16 @@ run, one thing you can switch off). You said work harder and find more ideas for
 my own: the first game a player is back after missing games hurt.
 
 - **What history says.** Every NFL starter's game 2017-2026: in the first game back after missing two or more of
-  the team's games while on its injury report, starters came in under an ordinary game. Catches about 13% under, a
-  back's carries about 17%, a quarterback's pass attempts about 17%, completions about 20% and passing yards about
-  23%. The second game back looked normal.
-- **What it does now.** The NFL board takes 5% off a returning starter's catches, 7% off a back's carries, and 4%
-  off a quarterback's attempts, 6% off completions and 10% off passing yards, and the card says why. The cuts are
-  smaller than the gaps because one game swings much more than the gap; each was sized on three seasons and checked
-  on a fourth it had not seen.
-- **What it leaves alone.** Receiving yards fell short too but came out worse in one test season, so they are
-  unchanged, and so are a back's rushing yards. Touchdowns ran about 22% under an ordinary game, too unevenly to
-  price, so the touchdown row says it in a note and keeps its chance.
+  the team's games while on its injury report, starters came in under an ordinary game. A back's carries about 16%
+  under, a quarterback's pass attempts about 17%, completions about 20% and passing yards about 23%. The second game
+  back looked normal.
+- **What it does now.** The NFL board takes 5% off a returning back's carries, and 4% off a quarterback's attempts,
+  6% off completions and 10% off passing yards, and the card says why. The cuts are smaller than the gaps because
+  one game swings much more than the gap; each was sized on three seasons and checked on a fourth it had not seen.
+- **What it leaves alone.** Catches fell short too, but most of that is the questionable tag a returning player
+  usually carries, which the board already cuts (step AJE), so catches are not cut twice. Receiving yards came out
+  worse in one test season and a back's rushing yards showed nothing, so both are unchanged. Touchdowns ran about
+  22% under an ordinary game, too unevenly to price, so the touchdown row says it in a note and keeps its chance.
 - **Our own picks.** Only 22 of this season's graded NFL picks were on a player back from missing two or more
   games (Most Likely overs 10-5), too few to judge.
 - `sudo ./deploy/setenv.sh QB_FIRST_BACK off` turns it off with no deploy.

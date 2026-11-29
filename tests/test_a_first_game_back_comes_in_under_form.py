@@ -4,8 +4,8 @@ Ethan, 29 November: "create new ideas that could help select better picks, bette
 prop picks". The board priced a player's first game back after missing games hurt as if those games had never
 happened. Measured (firstbackfit.py, 2017-2026, against the average game on the board's base): a starter's first
 game back after missing two or more of the club's games, on its injury report in one of them, came in under form
-in catches, a back's carries and a quarterback's passing; touchdowns ran under too, too noisy to price. What these
-hold:
+in a back's carries and a quarterback's passing (catches too, but most of that is the questionable tag the board
+already cuts); touchdowns ran under too, too noisy to price. What these hold:
 
   * a first game back is two or more of the club's played weeks after the player's last game this season (a bye is
     not a game), with the player listed on the club's weekly report in one of them and three games played before;
@@ -13,7 +13,7 @@ hold:
     NFL build never stamped count for nothing;
   * the build stamps each game from the season's weekly reports and the board's own logs, keeping a club's weeks to
     the weeks its snap counts say it played;
-  * the cut is MULT on the markets that passed only (never receiving yards, rushing yards or touchdowns), for the
+  * the cut is MULT on the markets that passed only (never catches, receiving yards, rushing yards or touchdowns), for the
     positions measured, a starter's workload only (FLOOR), never another league, never with QB_FIRST_BACK off; the
     projection prices it in the lineup step and the card says why in words that name no one's pronoun;
   * the touchdown row says it as a caveat and keeps its chance;
@@ -116,25 +116,28 @@ def test_the_build_stamps_each_game_from_the_reports_and_the_logs():
         "after the lineup, before the slate is priced"
 
 
+def _back(played=(1, 2, 3, 4, 5, 6), market="rush_att", value=15.0):
+    return _prop(player="Joe Mixon", pos="RB", market=market, played=played, value=value)
+
+
 def test_the_cut_reaches_the_measured_markets_and_starters_only():
-    me = FB._name("Nico Collins")
-    g = _game({me: [6], FB._name("Joe Mixon"): [7], FB._name("C.J. Stroud"): [6]})
-    m, why = FB.effect(_prop(), g, form=6.0)
-    assert m == 0.95 and why == ("First game back: Nico Collins missed the club's last 4 games on its injury report, "
-                                 "and since 2017 starters in a first game back came in about 13% under their usual "
-                                 "catches (measured) (×0.95)"), why
+    mixon = FB._name("Joe Mixon")
+    g = _game({mixon: [7], FB._name("Nico Collins"): [6], FB._name("C.J. Stroud"): [6]})
+    m, why = FB.effect(_back(), g, form=15.0)
+    assert m == 0.95 and why == ("First game back: Joe Mixon missed the club's last 3 games on its injury report, and "
+                                 "since 2017 starters in a first game back came in about 16% under their usual carries "
+                                 "(measured) (×0.95)"), why
     for word in (" his ", " her ", " he ", " she ", " him "):
         assert word not in f" {why} ", word
-    two = FB.effect(_prop(played=(1, 2, 3, 4, 5, 6, 7)), _game({me: [8]}), form=6.0)[1]
+    two = FB.effect(_back(played=(1, 2, 3, 4, 5, 6, 7)), _game({mixon: [8]}), form=15.0)[1]
     assert "missed the club's last two games on its injury report" in two, two
-    assert FB.effect(_prop(), g, form=2.5) == (1.0, ""), "under a starter's workload: not measured"
-    assert FB.effect(_prop(), g) == (1.0, ""), "no form, no read"
-    assert FB.effect(_prop(), g, sport="cfb", form=6.0) == (1.0, ""), "measured on the NFL only"
+    assert FB.effect(_back(), g, form=8.0) == (1.0, ""), "under a starter's workload: not measured"
+    assert FB.effect(_back(), g) == (1.0, ""), "no form, no read"
+    assert FB.effect(_back(), g, sport="cfb", form=15.0) == (1.0, ""), "measured on the NFL only"
+    assert FB.effect(_prop(), g, form=6.0) == (1.0, ""), "catches: most of it is the questionable tag, already cut"
     assert FB.effect(_prop(market=REC_YDS, value=60.0), g, form=60.0) == (1.0, ""), "receiving yards failed 2024"
-    back = _prop(player="Joe Mixon", pos="RB", market="rush_att", played=(1, 2, 3, 4, 5, 6), value=15.0)
-    assert FB.effect(back, g, form=15.0)[0] == 0.93
-    assert FB.effect(_prop(player="Joe Mixon", pos="RB", market=RUSH_YDS, played=(1, 2, 3, 4, 5, 6), value=70.0),
-                     g, form=70.0) == (1.0, ""), "a back's rushing yards showed nothing the rule would size"
+    assert FB.effect(_back(market=RUSH_YDS, value=70.0), g, form=70.0) == (1.0, ""), \
+        "a back's rushing yards showed nothing the rule would size"
     assert FB.effect(_prop(market="rush_att", value=12.0), g, form=12.0) == (1.0, ""), "carries were read for backs"
     qb = _prop(player="C.J. Stroud", pos="QB", market=PASS_YDS, value=240.0)
     assert FB.effect(qb, g, form=240.0)[0] == 0.90
@@ -144,10 +147,10 @@ def test_the_cut_reaches_the_measured_markets_and_starters_only():
     assert FB.effect(_prop(market="anytime_td", value=1.0), g, form=1.0) == (1.0, ""), "touchdowns are not priced"
     was = _switch("off")
     try:
-        assert FB.effect(_prop(), g, form=6.0) == (1.0, ""), "switched off"
+        assert FB.effect(_back(), g, form=15.0) == (1.0, ""), "switched off"
     finally:
         _switch(was)
-    assert FB.MULT == {"receptions": 0.95, "rush_att": 0.93, "pass_att": 0.96, "pass_cmp": 0.94, "pass_yds": 0.90}
+    assert FB.MULT == {"rush_att": 0.95, "pass_att": 0.96, "pass_cmp": 0.94, "pass_yds": 0.90}
     for market in FB.MULT:
         assert market in FB.MEASURED and market in FB.FLOOR and market in FB.WORDS and market in FB.POSITIONS, market
 
@@ -155,14 +158,14 @@ def test_the_cut_reaches_the_measured_markets_and_starters_only():
 def test_the_projection_prices_it_in_the_lineup_step():
     from engine.projection import build_projection
     opp = Team(abbr="TEN", name="TEN", defense=DefenseProfile(team="TEN"))
-    me = FB._name("Nico Collins")
-    base = build_projection(_prop(), _game({}), opp)
-    now = build_projection(_prop(), _game({me: [6]}), opp)
-    assert abs(now.mean / base.mean - FB.MULT["receptions"]) < 1e-6, (now.mean, base.mean)
+    mixon = FB._name("Joe Mixon")
+    base = build_projection(_back(), _game({}), opp)
+    now = build_projection(_back(), _game({mixon: [7]}), opp)
+    assert abs(now.mean / base.mean - 0.95) < 1e-6, (now.mean, base.mean)
     steps = {s["key"]: s for s in now.chain["steps"]}
-    assert steps["lineup"]["mult"] == FB.MULT["receptions"] and "First game back" in steps["lineup"]["why"]
-    assert any(r.startswith("First game back: Nico Collins") for r in now.reasons)
-    college = build_projection(_prop(), _game({me: [6]}), opp, sport="cfb")
+    assert steps["lineup"]["mult"] == 0.95 and "First game back" in steps["lineup"]["why"]
+    assert any(r.startswith("First game back: Joe Mixon") for r in now.reasons)
+    college = build_projection(_back(), _game({mixon: [7]}), opp, sport="cfb")
     assert "First game back" not in " ".join(college.reasons)
     proj = (ROOT / "engine" / "projection.py").read_text(encoding="utf-8")
     assert "lineup_mult = _qb_mult * _mate_mult * _hurt_mult * _back_mult" in proj
@@ -201,6 +204,7 @@ def test_the_fit_reads_the_same_rule_and_the_map_says_where_it_lands():
     src = (ROOT / "firstbackfit.py").read_text(encoding="utf-8")
     assert "from engine import firstback as FB" in src and "len(missed) >= FB.MIN_MISSED" in src
     assert "form < FB.FLOOR.get(market" in src and "HF.one_se(_scaled(" in src and "r = _ratio(train)" in src
+    assert "base *= hurt_mult(filed, wk, team, name, pos, market)" in src, "the questionable tag's cut is in the base"
     from engine import wiremap
     row = [r for r in wiremap.FITS if r[0] == "firstbackfit"]
     assert row and row[0][1] == "number" and row[0][2] == ("engine.firstback",)

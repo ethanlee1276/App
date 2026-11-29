@@ -13,7 +13,9 @@ weekly injury report (nflverse, any game status: out, doubtful, questionable) in
 The board knows it the same way (engine/firstback.stamp): this season's logs, the club's weeks, the weekly report.
 
 THE BASE is hurtfit.py's: form (engine/form) from the player's fourth game, pulled toward last season where
-engine/carry pulls it, times the defence step (engine/defensevs) for the position. A STARTER is a player whose form,
+engine/carry pulls it, times the defence step (engine/defensevs) for the position, times the questionable-tag cut
+(engine/playinghurt, step AJE) where the board takes it, so a returning player still listed that week is not cut
+twice for one thing. A STARTER is a player whose form,
 before the defence step, is at least engine/firstback.FLOOR for the market, the board's test too. Touchdowns
 (rushing plus receiving, for receivers, tight ends and backs) are read on the form alone: the touchdown model has
 its own defence step.
@@ -84,6 +86,14 @@ def club_weeks() -> dict:
     return out
 
 
+def hurt_mult(filed: dict, wk: int, team: str, name: str, pos: str, market: str) -> float:
+    """engine/playinghurt's cut (step AJE) for a player who played through a questionable tag that week, as the
+    board takes it; 1.0 otherwise."""
+    if filed.get((wk, team, H._name(name)), "") not in H.TAGS or market not in H.MULT:
+        return 1.0
+    return H.MULT[market] if pos in H.POSITIONS[market] else 1.0
+
+
 def points(season: int, dirs: list, weeks_of: dict) -> list[dict]:
     """[{s, m, pos, base, y, q}] — every starter's measured game from the fourth game on; ``q`` on a first game back
     the report listed. A game back the report never listed, and the game after a game back, are left out."""
@@ -138,6 +148,7 @@ def points(season: int, dirs: list, weeks_of: dict) -> list[dict]:
                 if market != "anytime_td":
                     opp = r.get("opponent_team") or ""
                     base *= D.effect(opp, (rated.get(wk) or {}).get(opp) or {}, pos, market)[0]
+                base *= hurt_mult(filed, wk, team, name, pos, market)
                 if base <= 0:
                     continue
                 out.append({"s": season, "m": market, "pos": pos, "base": base, "y": stat_value(r, market),

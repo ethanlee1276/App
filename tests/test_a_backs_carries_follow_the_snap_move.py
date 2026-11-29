@@ -3,8 +3,8 @@
 Ethan, 29 November: "ok keep going and work harder and do more ideas like i was saying". engine/roletrend (step AJD)
 held Most Likely carries picks against a back's snap move, but the number never moved, so every other list kept
 making them: this season's carries unders after a rise of 15 points went 5-16. Measured (snapfallfit.py, 2017-2026,
-against the average game): a rise of 15 points or more 1.127 of the average game's carries, more in all ten seasons.
-A fall of 10 or more ran 0.923 and fewer in all ten, but its 2025 fold came out worse, so it moves no number (the
+against the average game): a rise of 15 points or more 1.126 of the average game's carries, more in all ten seasons.
+A fall of 10 or more ran 0.924 and fewer in all ten, but its 2025 fold came out worse, so it moves no number (the
 Most Likely board's hold, engine/roletrend, answers it). What these hold:
 
   * the build stamps backs' moves beside receivers', and counts both;
@@ -60,7 +60,7 @@ def _switch(value):
 
 def test_the_size_is_the_one_that_passed():
     assert SF.CARRIES == {"rise": (0.15, 1.04)} and SF.CARRIES_FALL_READ == 0.10
-    assert SF.CARRIES_MEASURED == {"rise": 1.127, "fall": 0.923} and SF.BACKS == frozenset({"RB", "HB", "FB"})
+    assert SF.CARRIES_MEASURED == {"rise": 1.126, "fall": 0.924} and SF.BACKS == frozenset({"RB", "HB", "FB"})
 
 
 def test_the_build_stamps_backs_beside_receivers():

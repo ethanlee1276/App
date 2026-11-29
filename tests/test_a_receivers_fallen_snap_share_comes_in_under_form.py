@@ -2,8 +2,8 @@
 
 Ethan, 29 November: "ok keep going and work harder and do more ideas like i was saying". Measured (snapfallfit.py,
 2017-2026, against an ordinary game on the board's base): a receiver or tight end whose share of the snaps in the
-last game fell 15 points or more under the three games before came in under form the next game, catches 0.929 of the
-average game and receiving yards 0.911; our 2026 overs after a fall that size went 18-15 where we said 64%. What
+last game fell 15 points or more under the three games before came in under form the next game, catches 0.933 of the
+average game and receiving yards 0.916; our 2026 overs after a fall that size went 18-15 where we said 64%. What
 these hold:
 
   * the move is engine/roletrend's (the last game's share less the mean of the three before), read for receivers and
@@ -95,7 +95,7 @@ def test_the_cut_reaches_receivers_after_a_fall_only():
     for word in (" his ", " her ", " he ", " she ", " him "):
         assert word not in f" {why} ", word
     assert SF.effect(_prop(market=REC_YDS, value=60.0), g)[1].endswith(
-        "about 9% under their usual receiving yards (measured) (×0.98)")
+        "about 8% under their usual receiving yards (measured) (×0.98)")
     level = _game(((1, 0.80), (2, 0.80), (3, 0.80), (4, 0.80), (5, 0.66)))
     assert SF.effect(_prop(), level) == (1.0, ""), "a fall of 14 points is level"
     rise = _game(((1, 0.50), (2, 0.50), (3, 0.50), (4, 0.50), (5, 0.90)))
@@ -141,6 +141,7 @@ def test_the_fit_reads_the_live_rule_and_the_map_says_where_it_lands():
             'lambda m: m < -SF.FALL, -1)') in src
     assert ">= FB.MIN_MISSED:" in src and "one_se(FBF._scaled(train, r), sign)" in src
     assert "r = FBF._ratio(train)" in src, "against the average game: every game's level, the one calibration answers"
+    assert "base *= FBF.hurt_mult(filed, wk, team, name, pos, market)" in src, "the questionable tag's cut is in the base"
     from engine import wiremap
     row = [r for r in wiremap.FITS if r[0] == "snapfallfit"]
     assert row and row[0][1] == "number" and row[0][2] == ("engine.snapfall",)

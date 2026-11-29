@@ -15,7 +15,9 @@ CARRIES_FALL_READ against carries (step AJM: the rise is priced; the fall failed
 the schedule's played weeks) is engine/firstback's, and is left out.
 
 THE BASE is hurtfit.py's: form (engine/form) from the fourth game, pulled toward last season where engine/carry
-pulls it, times the defence step (engine/defensevs) for the position.
+pulls it, times the defence step (engine/defensevs) for the position, times the questionable-tag cut
+(engine/playinghurt, step AJE) where the board takes it (firstbackfit.hurt_mult), so a player who left the last game
+hurt and is listed this week is not cut twice for one thing.
 
 WHAT THIS PRINTS, per rule, market and season: actual over the base in the flagged games and in every other game;
 then the cut (base × (1 + c)) against the average game, as firstbackfit.py sizes it: each point's base scaled by what
@@ -63,6 +65,7 @@ def points(season: int, dirs: list, weeks_of: dict, positions=SF.POSITIONS, mark
     before = [r for r in HF._read(f"player_stats_{season - 1}.csv", dirs)
               if str(r.get("season_type") or "REG") == "REG"]
     snaps = HF._read(f"snap_counts_{season}.csv", dirs)
+    filed = HF.tags(season, dirs)
     if not now or not snaps:
         return []
     prior = D.ratings(before, 99)
@@ -100,6 +103,7 @@ def points(season: int, dirs: list, weeks_of: dict, positions=SF.POSITIONS, mark
                 pos = str(r.get("position") or "").upper()
                 opp = r.get("opponent_team") or ""
                 base *= D.effect(opp, (rated.get(wk) or {}).get(opp) or {}, pos, market)[0]
+                base *= FBF.hurt_mult(filed, wk, team, name, pos, market)
                 mv = T.move_of(moved.get(wk) or {}, r.get("team"), name)
                 if mv is None or base <= 0:
                     continue

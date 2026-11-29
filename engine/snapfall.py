@@ -7,11 +7,13 @@ part, a game the player left early) says more about the next game than the form 
 it as one game among several.
 
 WHAT WAS MEASURED, before anything was built (snapfallfit.py, every receiver's and tight end's game 2017-2026 from
-the fourth game, on the board's base: form, last season where engine/carry pulls it, the defence step):
+the fourth game, on the board's base: form, last season where engine/carry pulls it, the defence step, and the
+questionable-tag cut engine/playinghurt takes, so a player who left the last game hurt and is listed this week is not
+cut twice for one thing):
 
   * A receiver or tight end whose share of the offense's snaps in the last game fell FALL (15 points) or more below
     the mean of the three games before came in under the base by more than the average game did (MEASURED, of the
-    average game): catches 0.929, receiving yards 0.911, over 1,601 and 1,702 games. A first read found it further
+    average game): catches 0.933, receiving yards 0.916, over 1,601 and 1,702 games. A first read found it further
     under after a game the player left early (under half the snaps) than after a full game on fewer snaps.
   * The cut each market takes (MULT) is what a fall adds to the average game: sized by the house's one-standard-error
     rule on three of 2022-2025 against what all the games made of the base there (the level the board's calibration
@@ -28,9 +30,9 @@ the fourth game, on the board's base: form, last season where engine/carry pulls
 A BACK'S CARRIES AFTER A RISE (step AJM, snapfallfit.py's second and third rules, the same base, the same games
 left out). engine/roletrend (step AJD) found carries follow a back's snap move in all ten seasons and held Most Likely
 picks against it; the number did not move, so every other list kept making those picks. Measured against the average
-game, a rise of 15 points or more ran 1.127 of one (885 games), more carries than the base in all ten seasons; the
+game, a rise of 15 points or more ran 1.126 of one (885 games), more carries than the base in all ten seasons; the
 one-standard-error rule sized ×1.04 (CARRIES), every held-out season better and every unseen one too. A fall of 10
-points or more ran 0.923 (1,141 games), fewer in all ten seasons, but the 2025 fold came out worse, so a fall stays
+points or more ran 0.924 (1,141 games), fewer in all ten seasons, but the 2025 fold came out worse, so a fall stays
 with engine/roletrend's Most Likely hold and moves no number (CARRIES_FALL_READ is the size read). A back's rushing
 yards and catches showed nothing the rule would size and are left alone.
   * OUR OWN PICKS, 2026: carries unders after a rise of 15 points or more went 5-16 (24% where we said 56%), Edge and
@@ -49,7 +51,7 @@ from __future__ import annotations
 #: The multiplier each measured market takes (snapfallfit.py: 1 + the cut fitted on 2022-2025, against the average game).
 MULT = {"receptions": 0.97, "rec_yds": 0.98}
 #: What the fit found, said on the card: actual over the base after a fall, as a share of the average game, 2017-2026.
-MEASURED = {"receptions": 0.929, "rec_yds": 0.911}
+MEASURED = {"receptions": 0.933, "rec_yds": 0.916}
 #: A fall: the last game's share of the snaps at least this far under the mean of the three before.
 FALL = 0.15
 #: The positions read.
@@ -60,7 +62,7 @@ CARRIES = {"rise": (0.15, 1.04)}
 #: The fall read and not priced (it failed 2025): engine/roletrend's Most Likely hold answers it.
 CARRIES_FALL_READ = 0.10
 #: What the fit found, said on the card: carries after the move, as a share of the average game, 2017-2026.
-CARRIES_MEASURED = {"rise": 1.127, "fall": 0.923}
+CARRIES_MEASURED = {"rise": 1.126, "fall": 0.924}
 #: Off without a deploy: ``sudo ./deploy/setenv.sh QB_SNAP_FALL off``.
 HOLD_ENV = "QB_SNAP_FALL"
 #: The words a market takes on the card.
