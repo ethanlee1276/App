@@ -719,6 +719,12 @@ def evaluate_prop(prop: Prop, proj: Projection,
                                           allow_synthetic_line,
                                           shrink=tier_shrink(prop.market))
         hit, edge = apply_selection(hit, edge, sport)      # see apply_selection
+        # THE SIDE'S OWN PULL TOWARD EVEN (engine/sidepull, step AJB), on the side just chosen, as the selection
+        # haircut is: NFL yardage unders and college passing yards, where the record says our number runs high.
+        # The edge moves with the hit, the fair is untouched.
+        from .sidepull import pulled as _side_pulled
+        _cut = _side_pulled(sport, prop.market, side, hit)
+        hit, edge = _cut, edge + (_cut - hit)
         raw_out = hit_raw
     # A price no book could have posted is not a market, the same way a
     # proxy is not. `is_quotable` also answers False for 0, which is the

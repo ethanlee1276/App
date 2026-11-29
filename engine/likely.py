@@ -78,6 +78,7 @@ from __future__ import annotations
 from .refusals import reasons_only as _reasons_only
 
 from .yardagefit import display_prob
+from .sidepull import in_league as _in_league
 
 #: Markets this board will rank, and whether the model has been shown to
 #: rank them. Measured 2026-08-30 at synthetic lines over 2021-25 NFL
@@ -489,7 +490,8 @@ def _prob_at(row: dict | None, market: str, side, line, fits=None, main_as_shown
             anchored = _anchored_mean(row, sd)
             p_over = prob_over(line, anchored if anchored is not None else mu, sd)
     p = 1.0 - float(p_over) if _side(side) == "under" else float(p_over)
-    return round(p, 4)
+    from .sidepull import pulled_here
+    return round(pulled_here(market, side, p), 4)              # the side's pull (engine/sidepull, step AJB)
 
 
 def _locked(h: dict, why: str, stamp: str, now_prob=None) -> dict:
@@ -1647,6 +1649,15 @@ def rungs(row: dict, market: str, fits=None, floor=None,
         if not _credible(p, fair):
             _tally(ladder, "disagrees with the rung’s own price")
             continue
+        # THE SIDE'S PULL (engine/sidepull, step AJB) on a rung our own curve priced, AFTER the credibility bar has
+        # judged our own number: a correction may shrink a pick out of existence, never make one (the selection
+        # haircut's rule, engine/betting.apply_selection). A sharp book's fair is not ours to move.
+        if source != "sharp":
+            from .sidepull import pulled_here
+            p = pulled_here(market, side, p)
+            if p < _floor(floor):
+                _tally(ladder, "under the floor")
+                continue
         _tally(ladder, "priced")
         out.append({"line": line, "side": side, "book": book, "odds": odds,
                     "prob": p, "fair": fair, "source": source})
@@ -1730,15 +1741,22 @@ def _main_shown(row: dict, market: str, fits=None) -> float | None:
     """The chance `from_prop` shows for the main line's own side: the
     display mixture where the market has one, else the engine's number
     (the model's own read on a sharp-anchored card)."""
-    prob = row.get("raw_prob") if row.get("sharp_anchored") and row.get("raw_prob") is not None \
-        else row.get("hit_prob")
+    raw = row.get("sharp_anchored") and row.get("raw_prob") is not None
+    prob = row.get("raw_prob") if raw else row.get("hit_prob")
     fitted = display_prob(market, row.get("projection"), row.get("line"),
                           row.get("recent_values"), fits=fits)
+    # THE SIDE'S PULL (engine/sidepull, step AJB) on a number this board priced itself: the fit's, or an anchored
+    # card's raw read. The Edge card's own `hit_prob` carries it already (engine/betting.evaluate_prop).
+    from .sidepull import pulled_here
     if fitted is not None:
-        return 1.0 - float(fitted) if _side(row.get("side")) == "under" else float(fitted)
-    return None if prob is None else float(prob)
+        p = 1.0 - float(fitted) if _side(row.get("side")) == "under" else float(fitted)
+        return pulled_here(market, row.get("side"), p)
+    if prob is None:
+        return None
+    return pulled_here(market, row.get("side"), float(prob)) if raw else float(prob)
 
 
+@_in_league
 def from_prop(row: dict, bettable, fits=None, sport: str = "nfl",
               census: dict | None = None, floor=None,
               ladder: dict | None = None, prefer=None, lean=None) -> dict | None:
@@ -1831,6 +1849,13 @@ def from_prop(row: dict, bettable, fits=None, sport: str = "nfl",
         under = str(row.get("side") or "").lower() == "under"
         shown = 1.0 - float(fitted) if under else float(fitted)
         source = "mixture"
+    # THE SIDE'S PULL (engine/sidepull, step AJB) on a number this board priced itself, as `_main_shown` does. The
+    # credibility bar below judges our own number (`own`): the pull may shrink a pick out of existence, never make
+    # one. The floor and the row read the pulled number.
+    own = shown
+    if source == "mixture" or (row.get("sharp_anchored") and row.get("raw_prob") is not None):
+        from .sidepull import pulled_here
+        shown = pulled_here(market, row.get("side"), shown)
     # COUNTED, LIKE EVERY OTHER REFUSAL. These two were bare `return
     # None`s, and they are the two the mixture creates: a row that
     # cleared the floor on its raw claim and fell under it once
@@ -1884,7 +1909,7 @@ def from_prop(row: dict, bettable, fits=None, sport: str = "nfl",
     #
     # REFUSED, NOT SHRUNK: a likelihood board that quietly moves its
     # number toward the market has stopped saying what it believes.
-    if not _credible(shown, row.get("fair_prob")) and not found:
+    if not _credible(own, row.get("fair_prob")) and not found:
         return _refuse(census, "the shown probability disagrees with the market by more than we credit")
     return _row_from(row, market, sport, bettable, prob, shown=shown, source=source, bold=bold)
 
@@ -2809,6 +2834,7 @@ def past_cap_note(row: dict) -> str:
             f"never staked or journaled.")
 
 
+@_in_league
 def past_cap_rows(props: list, sport: str = "nfl", fits=None, seated=(),
                   limit: int = PAST_CAP_LIMIT) -> list:
     """THE LIKELY LEGS THE CAP KEEPS OFF (see PAST_CAP_HEAVIEST), likeliest
@@ -2961,6 +2987,7 @@ def bigger_lines(prop: dict, pick: dict, fits=None) -> list:
     return sorted(out, key=lambda c: c["line"], reverse=side == "under")
 
 
+@_in_league
 def build(props: list, td_picks=None, td_watch=None, sport: str = "nfl",
           limit: int = LIMIT, fits=None, census: dict | None = None,
           game_bets=None, census_by_kind: dict | None = None,

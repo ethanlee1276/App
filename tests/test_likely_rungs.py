@@ -24,6 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 from engine import likely as K                               # noqa: E402
 from engine.odds import devig_two_way                        # noqa: E402
+from engine.sidepull import pulled                             # noqa: E402
 from engine.yardagefit import display_prob                   # noqa: E402
 
 #: The real fitted mixtures from 2026-08-30 (see tests/test_likely.py).
@@ -107,7 +108,7 @@ def test_the_main_line_wins_when_it_is_the_likelier_number():
     row = K.from_prop(base, _always, fits=FITS)
     assert row is not None
     assert (row["rung"], row["line"], row["side"]) == ("main", 80.5, "under")
-    assert row["model_prob"] == round(1.0 - _p(80.5, base), 4)
+    assert row["model_prob"] == round(pulled("nfl", "rush_yds", "UNDER", 1.0 - _p(80.5, base)), 4), "pulled (AJB)"
     assert row["implied_prob"] == 0.68 and row["ev_per_unit"] == 0.01
 
 
@@ -129,7 +130,8 @@ def test_an_under_rung_is_priced_on_its_own_side():
     row = K.from_prop(base, _always, fits=FITS)
     assert row is not None and row["rung"] == "alt", row
     assert (row["line"], row["side"], row["odds"]) == (75.5, "under", -220)
-    assert row["model_prob"] == round(1.0 - _p(75.5), 4)
+    # NFL rushing yards under: our curve's number, pulled a quarter of the way toward even (engine/sidepull, AJB).
+    assert row["model_prob"] == round(pulled("nfl", "rush_yds", "UNDER", 1.0 - _p(75.5)), 4)
     _, fair_under = devig_two_way(175, -220)
     assert row["implied_prob"] == round(fair_under, 4)
 
@@ -294,9 +296,22 @@ def test_the_funnel_counts_the_ladder_and_where_its_rungs_went():
     kinds2: dict = {}
     anchored = dict(bullish, sharp_anchored=True,
                     alt_lines=bullish["alt_lines"] + [_ln("DK", 249.5, 115, -150)])
-    K.build([anchored], sport="nfl", fits=FITS, census_by_kind=kinds2)
+    # The funnel's count, not the side's pull: this rung is an NFL passing-yards under a point over the floor, which
+    # the pull (engine/sidepull, step AJB) takes under it, so the count is read with the pull off, then with it on.
+    from engine import sidepull
+    was = dict(sidepull.PULL)
+    sidepull.PULL.pop(("nfl", "pass_yds", "UNDER"), None)
+    try:
+        K.build([anchored], sport="nfl", fits=FITS, census_by_kind=kinds2)
+    finally:
+        sidepull.PULL.clear()
+        sidepull.PULL.update(was)
     lad2 = kinds2["prop"]["markets"]["pass_yds"]["ladder"]
     assert lad2.get("priced") == 1 and kinds2["prop"]["markets"]["pass_yds"]["shown"] == 1, lad2
+    kinds3: dict = {}
+    K.build([anchored], sport="nfl", fits=FITS, census_by_kind=kinds3)
+    lad3 = kinds3["prop"]["markets"]["pass_yds"]["ladder"]
+    assert not lad3.get("priced") and lad3.get("under the floor") == lad2.get("under the floor", 0) + 1, lad3
 
 
 def test_a_rung_the_maker_priced_itself_is_read_before_any_fit():

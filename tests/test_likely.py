@@ -31,6 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ["QB_NFL_TIGHT"] = "off"
 from engine import likely as K                               # noqa: E402
 from engine.yardagefit import display_prob            # noqa: E402
+from engine.sidepull import pulled                    # noqa: E402
 from _app import app_js  # noqa: E402  (app.js and the rooms it loads on first use)
 
 
@@ -475,7 +476,8 @@ def test_an_under_shows_its_own_probability_through_the_mixture():
     # which is the whole claim: the complement, not the over's number
     # wearing an under label.
     p_at_under = display_prob("rec_yds", 38.0, 45.5, [40, 60, 55], fits=FITS)
-    assert abs(under["model_prob"] - (1.0 - p_at_under)) < 1e-3, \
+    # (an NFL receiving-yards under, pulled a quarter of the way toward even: engine/sidepull, step AJB)
+    assert abs(under["model_prob"] - pulled("nfl", "rec_yds", "UNDER", 1.0 - p_at_under)) < 1e-3, \
         (under["model_prob"], p_at_under)
     assert under["model_prob"] > 0.5 > p_at_under, "the under is the likely side here"
     assert under["raw_prob"] == 0.70

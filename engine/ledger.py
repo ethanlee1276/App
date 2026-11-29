@@ -1840,19 +1840,31 @@ def repair_inverted_likely_sides(conn) -> dict:
 #: pick is staked only when the chance the board shows is at least what its
 #: price needs to break even; below that it is journaled on paper — still
 #: published, still graded — and its card says "price too high to stake".
-#: The NFL is not in it: its staked book is winning and was not asked.
-PRICE_COVER_SPORTS = ("cfb",)
+#: The NFL was not in it then: its staked book was winning and was not asked.
+#:
+#: EVERY LEAGUE BUT THE NBA SINCE 29 NOVEMBER 2026 (step AJB; Ethan, asked whether Most Likely should stop staking
+#: the picks marked "Priced above our number" and keep showing them marked: "1 and 2 yes"). The Record that day,
+#: every graded Most Likely pick priced above our number: the NFL's 1,707 hit 61.8% where their prices needed 65.0%
+#: (-16.6 units), college's 1,036 hit 60.6% for 64.7% (-8.1), baseball's 1,236 65.6% for 66.2% (-4.3), hockey's
+#: 1,918 65.6% for 66.5% (-2.3). THE NBA IS LEFT OUT BECAUSE ITS RECORD SAYS THE OPPOSITE: its 2,505 hit 66.9% where
+#: they needed 65.4% (+15.0 units), our NBA chance running low on them, and the NBA is the one league staking Most
+#: Likely today; papering them would cut the part of its book that pays. Judged as the card says the two numbers,
+#: whole points (`covers_price`, the tag's own rule in engine/likelyboard.mark_price), so a pick is never papered for
+#: "needs 60%, we give it 60%".
+PRICE_COVER_SPORTS = ("cfb", "nfl", "wnba", "nhl", "mlb", "cbb", "ufc")
 
 
 def covers_price(prob, odds) -> bool | None:
     """Does this chance reach what the price needs to break even? None
-    when either is missing."""
+    when either is missing. In whole points, as the card says them and as
+    the "Priced above our number" tag judges it (engine/likelyboard
+    .mark_price), so the stake and the tag never disagree."""
     be = implied_breakeven(odds)
     try:
         p = float(prob)
     except (TypeError, ValueError):
         return None
-    return None if be is None else p >= be
+    return None if be is None else round(p * 100) >= round(be * 100)
 
 
 def log_most_likely(conn, result: dict, flat_stake: float = 0.1,

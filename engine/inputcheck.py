@@ -209,7 +209,10 @@ def report(boards: dict) -> list[str]:
         # site audit, 2026-09-24 (L-7) — so it lands where the operator
         # already looks: the list below.
         flagged += [f"{sport} bar: {x}" for x in board.get("bar_status") or []]
-        w = wiring(board)
+        # Priced in this league, as the board was (engine/sidepull: a side's pull is per league).
+        from .sidepull import league as _league
+        with _league(sport):
+            w = wiring(board)
         if w["checked"]:
             lines.append(f"    wiring: {w['checked']} rows checked — every step and card reaches the number"
                          if not w["bad"] else f"    wiring: {len(w['bad'])} of {w['checked']} rows do not add up")

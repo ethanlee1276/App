@@ -9883,6 +9883,29 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJB. Your two yeses: our chance pulled where it runs high, and no stake where the price asks more** (step 1045; 29
+November; nothing to run). You answered "1 and 2 yes".
+
+- **1, the pull.** Our chance for NFL yardage Unders (receiving, rushing, passing, rushing plus receiving) and for
+  college passing yards, both sides, is moved a quarter of the way toward even, on every board that says it: the
+  Edge card after it picks its side (it never turns an Under into an Over), and Most Likely wherever it prices the
+  number itself, its main line, its alternate lines and a posted pick's chance today. A 60% Under now reads 57.5%.
+  The pull can shrink a pick off the board but never put one on: Most Likely's check against the market judges our
+  own number first. Nothing else moves: NBA points, NFL yardage Overs and every other market keep their numbers. The
+  Record's new over/under rows will say whether it holds.
+- **2, the stakes, with one change from what I asked you.** Before switching it on I read each league's price split,
+  and the NBA, the one league staking Most Likely today, says the opposite of the NFL: its 2,505 picks priced above
+  our number hit 66.9% where their prices needed 65.4%, +15.0 units, because our NBA chance runs low on them.
+  Papering them would have cut the part of its book that pays, so the NBA is left out. Every other league gets the
+  rule college has had since October: a Most Likely pick whose price needs more than our chance goes on paper, still
+  shown and graded, its card saying "Price too high to stake". Their records: NFL -16.6 units on 1,707 such picks,
+  college -8.1 on 1,036, baseball -4.3 on 1,236, hockey -2.3 on 1,918. Today only the NBA stakes Most Likely, so
+  this changes no money now; it holds whenever another league's book is staked again. The stake and the tag now
+  judge in whole points, as the card shows them.
+- **The tag's words.** Its tip now says "if our number is right, this price loses money over time", since in the NBA
+  our number runs low on these picks. That NBA reading (said 61.4%, hit 66.9%) is worth its own look next: it may
+  mean the NBA's Most Likely chances should run higher.
+
 **AJA. Game script, dug into again: what the spread already does, and where our picks really lose** (29 November;
 nothing to run). You asked me to work deeper on today's lopsided games: "knowing it's going to be a blowout, knowing
 which teams are probably going to win. We can guess the script a little more." I tested it on our own graded picks

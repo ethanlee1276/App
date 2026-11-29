@@ -41,7 +41,7 @@ def test_a_price_that_needs_more_than_our_chance_is_marked():
     assert LB.mark_price(r) is True
     assert r[LB.PRICE_KEY] == {"needs": 0.6429, "ours": 0.61, "tag": "Priced above our number",
                                "tip": "This price needs a 64% chance to break even, and we give it 61%: likely to "
-                                      "hit, but at this price it loses money over time."}
+                                      "hit, but if our number is right, this price loses money over time."}
     r = {"player": "B", "odds": -150, "model_prob": 0.66}          # needs 60%: within
     assert LB.mark_price(r) is False and LB.PRICE_KEY not in r
     r = {"player": "C", "odds": -151, "model_prob": 0.6}           # needs 60.2%, both read 60%: not marked
@@ -127,7 +127,8 @@ def test_the_list_and_the_record_say_it():
     if got is not None:
         prop, game, college, plain = got
         assert ('<span class="ml-tag down" title="This price needs a 64% chance to break even, and we give it 61%: '
-                'likely to hit, but at this price it loses money over time.">Priced above our number</span>') in prop
+                'likely to hit, but if our number is right, this price loses money over time.">Priced above our number'
+                '</span>') in prop
         assert "Priced above our number" in game, "a game line's price is judged the same way"
         assert "Priced above our number" not in college and "Price too high to stake" in college, "said once"
         assert plain == ""

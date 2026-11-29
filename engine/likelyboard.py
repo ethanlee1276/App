@@ -630,8 +630,8 @@ PRICE_KEY = "priced_above"
 #: The tag the list draws, and its tip with both numbers. The words travel with the row (the first visit's script
 #: carries none of them: tests/test_the_first_paint_has_a_budget.py), and the Record says the same tag.
 PRICE_TAG = "Priced above our number"
-PRICE_TIP = ("This price needs a {needs}% chance to break even, and we give it {ours}%: likely to hit, but at this "
-             "price it loses money over time.")
+PRICE_TIP = ("This price needs a {needs}% chance to break even, and we give it {ours}%: likely to hit, but if our "
+             "number is right, this price loses money over time.")
 
 
 def price_needs(odds) -> float | None:

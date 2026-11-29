@@ -30,7 +30,7 @@ def _conn():
     ledger.configure_bankroll(conn, starting=1000, unit_pct=1.0)
     # Both books promoted by the stake rule (engine/stakeplan): this file is
     # about what a STAKED book does with a pick below its price.
-    stakeplan.store(conn, stakeplan.promoted("cfb", "nfl"))
+    stakeplan.store(conn, stakeplan.promoted("cfb", "nfl", "nba"))
     return conn
 
 
@@ -67,13 +67,22 @@ def test_exactly_break_even_counts_as_covering():
     assert ledger.covers_price(None, -200) is None and ledger.covers_price(0.6, None) is None
 
 
-def test_the_nfl_is_untouched():
-    assert "nfl" not in ledger.PRICE_COVER_SPORTS
+def test_every_league_but_the_nba_since_29_november():
+    # Ethan, 29 November 2026: "1 and 2 yes" (stop staking the picks priced above our number). Every league whose
+    # record says those picks lose; the NBA's says they win (+15.0 units on 2,505), so it stakes as it always has.
+    for sp in ("cfb", "nfl", "nhl", "mlb", "cbb", "wnba", "ufc"):
+        assert sp in ledger.PRICE_COVER_SPORTS, sp
+    assert "nba" not in ledger.PRICE_COVER_SPORTS
     c = _conn()
-    short = _row(0.63, -200, "NFL")
-    got = _journal(c, "nfl", [short])
-    assert got[short["player"]][0] == ledger.LIKELY_LIVE_CATEGORY, "the NFL stakes as it always has"
+    short = _row(0.63, -200, "NBA")
+    got = _journal(c, "nba", [short])
+    assert got[short["player"]][0] == ledger.LIKELY_LIVE_CATEGORY, "the NBA stakes as it always has"
     assert "price_short" not in short
+
+
+def test_the_tag_and_the_stake_judge_in_whole_points():
+    assert ledger.covers_price(0.600, -151) is True, "needs 60.2%, we give it 60.0%: both read 60%, covered"
+    assert ledger.covers_price(0.594, -151) is False, "59% against 60%: short"
 
 
 def test_the_card_says_why():
