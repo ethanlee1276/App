@@ -2,8 +2,8 @@
 
 Ethan, 29 November: "ok keep going and work harder and do more ideas like i was saying". Measured (snapfallfit.py,
 2017-2026, against an ordinary game on the board's base): a receiver or tight end whose share of the snaps in the
-last game fell 15 points or more under the three games before came in under form the next game, catches 0.921 of an
-ordinary game and receiving yards 0.901; our 2026 overs after a fall that size went 18-15 where we said 64%. What
+last game fell 15 points or more under the three games before came in under form the next game, catches 0.929 of the
+average game and receiving yards 0.911; our 2026 overs after a fall that size went 18-15 where we said 64%. What
 these hold:
 
   * the move is engine/roletrend's (the last game's share less the mean of the three before), read for receivers and
@@ -89,19 +89,19 @@ def test_the_build_stamps_each_game_with_each_clubs_moves():
 def test_the_cut_reaches_receivers_after_a_fall_only():
     g = _game()
     m, why = SF.effect(_prop(), g)
-    assert m == 0.96 and why == ("Snap share fell: Nico Collins played 55% of the offense's snaps last game, down from "
+    assert m == 0.97 and why == ("Snap share fell: Nico Collins played 55% of the offense's snaps last game, down from "
                                  "83% over the three before, and since 2017 receivers and tight ends after a fall that "
-                                 "size came in about 8% under their usual catches (measured) (×0.96)"), why
+                                 "size came in about 7% under their usual catches (measured) (×0.97)"), why
     for word in (" his ", " her ", " he ", " she ", " him "):
         assert word not in f" {why} ", word
     assert SF.effect(_prop(market=REC_YDS, value=60.0), g)[1].endswith(
-        "about 10% under their usual receiving yards (measured) (×0.97)")
+        "about 9% under their usual receiving yards (measured) (×0.98)")
     level = _game(((1, 0.80), (2, 0.80), (3, 0.80), (4, 0.80), (5, 0.66)))
     assert SF.effect(_prop(), level) == (1.0, ""), "a fall of 14 points is level"
     rise = _game(((1, 0.50), (2, 0.50), (3, 0.50), (4, 0.50), (5, 0.90)))
     assert SF.effect(_prop(), rise) == (1.0, ""), "a rise sized no lift"
-    assert SF.effect(_prop(pos="TE"), _game(pos="TE"))[0] == 0.96
-    assert SF.effect(_prop(pos="RB"), _game(pos="RB")) == (1.0, ""), "a back's snaps are engine/roletrend's"
+    assert SF.effect(_prop(pos="TE"), _game(pos="TE"))[0] == 0.97
+    assert SF.effect(_prop(pos="RB"), _game(pos="RB")) == (1.0, ""), "a back's catches showed nothing"
     assert SF.effect(_prop(market=RUSH_YDS, value=20.0), g) == (1.0, "")
     assert SF.effect(_prop(), g, sport="cfb") == (1.0, ""), "measured on the NFL only"
     assert SF.effect(_prop(player="Someone Else"), g) == (1.0, "")
@@ -112,13 +112,13 @@ def test_the_cut_reaches_receivers_after_a_fall_only():
     assert SF.effect(_prop(), back) == (1.0, ""), "a first game back after two missed games is engine/firstback's"
     one = _game()
     one.first_back = {"HOU": {"weeks": [1, 2, 3, 4, 5, 6], "listed": {}, "played": {}}}
-    assert SF.effect(_prop(), one)[0] == 0.96, "one game missed is still a fall"
+    assert SF.effect(_prop(), one)[0] == 0.97, "one game missed is still a fall"
     was = _switch("off")
     try:
         assert SF.effect(_prop(), g) == (1.0, ""), "switched off"
     finally:
         _switch(was)
-    assert SF.MULT == {"receptions": 0.96, "rec_yds": 0.97}
+    assert SF.MULT == {"receptions": 0.97, "rec_yds": 0.98}
 
 
 def test_the_projection_prices_it_in_the_lineup_step():
@@ -126,9 +126,9 @@ def test_the_projection_prices_it_in_the_lineup_step():
     opp = Team(abbr="TEN", name="TEN", defense=DefenseProfile(team="TEN"))
     base = build_projection(_prop(), Game(home="HOU", away="TEN", weather=Weather()), opp)
     now = build_projection(_prop(), _game(), opp)
-    assert abs(now.mean / base.mean - 0.96) < 1e-6, (now.mean, base.mean)
+    assert abs(now.mean / base.mean - 0.97) < 1e-6, (now.mean, base.mean)
     steps = {s["key"]: s for s in now.chain["steps"]}
-    assert steps["lineup"]["mult"] == 0.96 and "Snap share fell" in steps["lineup"]["why"]
+    assert steps["lineup"]["mult"] == 0.97 and "Snap share fell" in steps["lineup"]["why"]
     assert any(r.startswith("Snap share fell: Nico Collins") for r in now.reasons)
     proj = (ROOT / "engine" / "projection.py").read_text(encoding="utf-8")
     assert "lineup_mult = _qb_mult * _mate_mult * _hurt_mult * _back_mult * _fall_mult" in proj
@@ -136,8 +136,11 @@ def test_the_projection_prices_it_in_the_lineup_step():
 
 def test_the_fit_reads_the_live_rule_and_the_map_says_where_it_lands():
     src = (ROOT / "snapfallfit.py").read_text(encoding="utf-8")
-    assert "T.moves(snaps, before_week=w, positions=SF.POSITIONS)" in src and '"q": mv < -SF.FALL' in src
-    assert ">= FB.MIN_MISSED:" in src and "HF.one_se(FBF._scaled(" in src
+    assert "T.moves(snaps, before_week=w, positions=positions)" in src and '"q": bool(flag(mv))' in src
+    assert ('("A RECEIVER\'S OR TIGHT END\'S FALL", SF.POSITIONS, ("receptions", "rec_yds"), '
+            'lambda m: m < -SF.FALL, -1)') in src
+    assert ">= FB.MIN_MISSED:" in src and "one_se(FBF._scaled(train, r), sign)" in src
+    assert "r = FBF._ratio(train)" in src, "against the average game: every game's level, the one calibration answers"
     from engine import wiremap
     row = [r for r in wiremap.FITS if r[0] == "snapfallfit"]
     assert row and row[0][1] == "number" and row[0][2] == ("engine.snapfall",)

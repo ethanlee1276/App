@@ -9883,14 +9883,30 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJM. A back whose snaps just jumped is priced for more carries** (step 1056; 29 November; nothing to run,
+one thing you can switch off). The same snap-share move, for backs: the Most Likely list already held carries
+picks against it (step AJD), but our number never moved, so the other lists kept making them.
+
+- **What history says.** Every NFL back's game 2017-2026: when the share of the offense's snaps rose 15 points or
+  more over the three games before, the next game brought about 13% more carries than the average game, more in
+  all ten seasons. A fall of 10 points or more brought fewer in all ten, but the cut came out worse in one test
+  season, so a fall moves no number.
+- **What it does now.** The NFL board adds 4% to such a back's carries, and the card says why ("Snap share rose:
+  ..."). Rushing yards and a back's catches showed nothing the cut could use and are unchanged.
+- **Our own picks agreed.** This season's carries unders after a jump that size went 5-16 (we said 56%, they hit
+  24%). Carries overs after a fall went 3-15, and the Most Likely list already holds those back.
+- **How it was measured.** This step, AJL and AJK are each measured against the average game (all games together,
+  the level our calibration works from), so a cut only carries what the flagged games add.
+- `sudo ./deploy/setenv.sh QB_SNAP_FALL off` turns this and AJL off with no deploy.
+
 **AJL. A receiver whose snaps just fell is priced under form** (step 1055; 29 November; nothing to run, one
 thing you can switch off). The next idea after first games back: backs already had a rule for a snap share that
 jumps, so I measured the same move for receivers and tight ends.
 
 - **What history says.** Every NFL receiver's and tight end's game 2017-2026: when the share of the offense's
-  snaps in the last game fell 15 points or more below the three games before, the next game came in under an
-  ordinary game, catches about 8% and receiving yards about 10%. A rise showed nothing the cut could use.
-- **What it does now.** The NFL board takes 4% off such a player's catches and 3% off the receiving yards, and the
+  snaps in the last game fell 15 points or more below the three games before, the next game came in under the
+  average game, catches about 7% and receiving yards about 9%. A rise showed nothing the cut could use.
+- **What it does now.** The NFL board takes 3% off such a player's catches and 2% off the receiving yards, and the
   card says why ("Snap share fell: ... played 55% of the offense's snaps last game, down from 83% over the three
   before"). Each cut was sized on three seasons and checked on a fourth it had not seen.
 - **Our own picks agreed.** This season's overs on a receiver's catches or yards after a fall that size went 18-15
@@ -9905,8 +9921,8 @@ my own: the first game a player is back after missing games hurt.
   the team's games while on its injury report, starters came in under an ordinary game. Catches about 13% under, a
   back's carries about 17%, a quarterback's pass attempts about 17%, completions about 20% and passing yards about
   23%. The second game back looked normal.
-- **What it does now.** The NFL board takes 5% off a returning starter's catches, 7% off a back's carries, and 3%
-  off a quarterback's attempts, 6% off completions and 11% off passing yards, and the card says why. The cuts are
+- **What it does now.** The NFL board takes 5% off a returning starter's catches, 7% off a back's carries, and 4%
+  off a quarterback's attempts, 6% off completions and 10% off passing yards, and the card says why. The cuts are
   smaller than the gaps because one game swings much more than the gap; each was sized on three seasons and checked
   on a fourth it had not seen.
 - **What it leaves alone.** Receiving yards fell short too but came out worse in one test season, so they are

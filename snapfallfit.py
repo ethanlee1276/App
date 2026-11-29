@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A receiver's or tight end's snap share, fallen, against the board's base — measured (step AJL).
+"""A receiver's snap share fallen, and a back's moved, against the board's base — measured (steps AJL, AJM).
 
     python3 snapfallfit.py --dir /some/folder     # older seasons' player_stats_YYYY.csv and snap_counts_YYYY.csv
 
@@ -7,20 +7,22 @@ Ethan, 29 November 2026: "ok keep going and work harder and do more ideas like i
 moves the way a back's does (roletrendfit.py, step AJD), and a game on fewer snaps says more about the next one than
 the form believes.
 
-THE FALL, engine/roletrend's move for receivers and tight ends (engine/snapfall.stamp reads it the same way): the
-share of the offense's snaps in the last game played, less the mean over the three games played before it (nflverse
-snap counts), knowable the week of the game. A fall is engine/snapfall.FALL or more. A game after two or more of the
-club's games missed (engine/firstback.MIN_MISSED, off the box scores and the schedule's played weeks) is
-engine/firstback's, and is left out.
+THE MOVE, engine/roletrend's (engine/snapfall.stamp reads it the same way): the share of the offense's snaps in the
+last game played, less the mean over the three games played before it (nflverse snap counts), knowable the week of
+the game. Three rules are read (RULES): a receiver's or tight end's fall of engine/snapfall.FALL or more against
+catches and receiving yards (step AJL), and a back's rise past engine/snapfall.CARRIES and fall past
+CARRIES_FALL_READ against carries (step AJM: the rise is priced; the fall failed 2025 and is not). A game after two or more of the club's games missed (engine/firstback.MIN_MISSED, off the box scores and
+the schedule's played weeks) is engine/firstback's, and is left out.
 
 THE BASE is hurtfit.py's: form (engine/form) from the fourth game, pulled toward last season where engine/carry
 pulls it, times the defence step (engine/defensevs) for the position.
 
-WHAT THIS PRINTS, per market and season: actual over the base after a fall and in every other game; then the cut
-(base × (1 + c)) against an ordinary game, as firstbackfit.py sizes it: each point's base scaled by what the other
-games made of it in the seasons the cut is sized on, the house's one-standard-error rule on three of 2022-2025, scored
-on the fourth, and on every other season at the size fitted on all four. engine/snapfall.MULT is 1 + c. Reads
-data/cache and --dir; writes nothing.
+WHAT THIS PRINTS, per rule, market and season: actual over the base in the flagged games and in every other game;
+then the cut (base × (1 + c)) against the average game, as firstbackfit.py sizes it: each point's base scaled by what
+all the games made of it in the seasons the cut is sized on (the board's calibration answers that level; a third of
+a back's games move one way or the other, so the games left after one way are not ordinary), the house's
+one-standard-error rule on three of 2022-2025, scored on the fourth, and on every other season at the size fitted on
+all four. engine/snapfall.MULT and CARRIES are 1 + c. Reads data/cache and --dir; writes nothing.
 """
 from __future__ import annotations
 
@@ -45,12 +47,18 @@ from engine.models import GameLog                                # noqa: E402
 from engine.sources.nflverse import stat_value                   # noqa: E402
 
 HELD = HF.HELD
-MARKETS = ("receptions", "rec_yds")
+#: (title, positions, markets, the flag on a move, the sign of the cut).
+RULES = (
+    ("A RECEIVER'S OR TIGHT END'S FALL", SF.POSITIONS, ("receptions", "rec_yds"), lambda m: m < -SF.FALL, -1),
+    ("A BACK'S FALL", SF.BACKS, ("rush_att",), lambda m: m < -SF.CARRIES_FALL_READ, -1),
+    ("A BACK'S RISE", SF.BACKS, ("rush_att",), lambda m: m > SF.CARRIES["rise"][0], +1),
+)
 
 
-def points(season: int, dirs: list, weeks_of: dict) -> list[dict]:
-    """[{s, m, pos, base, y, move, q}] — every receiver's and tight end's game from the fourth game on with a move
-    going in; ``q`` on a fall. A game after MIN_MISSED or more of the club's games missed is left out."""
+def points(season: int, dirs: list, weeks_of: dict, positions=SF.POSITIONS, markets=("receptions", "rec_yds"),
+           flag=lambda m: m < -SF.FALL) -> list[dict]:
+    """[{s, m, pos, base, y, move, q}] — every game at ``positions`` from the fourth game on with a move going in;
+    ``q`` where ``flag`` says. A game after MIN_MISSED or more of the club's games missed is left out."""
     now = [r for r in HF._read(f"player_stats_{season}.csv", dirs) if str(r.get("season_type") or "REG") == "REG"]
     before = [r for r in HF._read(f"player_stats_{season - 1}.csv", dirs)
               if str(r.get("season_type") or "REG") == "REG"]
@@ -59,17 +67,17 @@ def points(season: int, dirs: list, weeks_of: dict) -> list[dict]:
         return []
     prior = D.ratings(before, 99)
     rated = {w: D.ratings(now, w, prior=prior, week_one_prior=True) for w in range(4, 23)}
-    moved = {w: T.moves(snaps, before_week=w, positions=SF.POSITIONS) for w in range(4, 23)}
+    moved = {w: T.moves(snaps, before_week=w, positions=positions) for w in range(4, 23)}
     prev, mine = defaultdict(list), defaultdict(list)
     for r in before:
         prev[r["player_display_name"]].append(r)
     for r in now:
-        if str(r.get("position") or "").upper() in SF.POSITIONS:
+        if str(r.get("position") or "").upper() in positions:
             mine[r["player_display_name"]].append(r)
     out = []
     for name, rows in mine.items():
         rows.sort(key=lambda r: int(float(r["week"])))
-        for market in MARKETS:
+        for market in markets:
             last = [stat_value(r, market) for r in prev.get(name, ())]
             for i, r in enumerate(rows):
                 wk = int(float(r["week"]))
@@ -96,40 +104,60 @@ def points(season: int, dirs: list, weeks_of: dict) -> list[dict]:
                 if mv is None or base <= 0:
                     continue
                 out.append({"s": season, "m": market, "pos": pos, "base": base, "y": stat_value(r, market),
-                            "move": mv, "q": mv < -SF.FALL})
+                            "move": mv, "q": bool(flag(mv))})
     return out
 
 
-def report(every: dict) -> None:
+def one_se(pts, sign: int) -> float:
+    """hurtfit.one_se's rule (the smallest cut within one standard error of the best), either way: ``sign`` -1 cuts
+    down to -0.30, +1 lifts up to +0.30."""
+    import math
+    grid = [round(sign * i * 0.01, 2) for i in range(0, 31)]
+    tot = {c: sum(HF._errs(pts, c)) for c in grid}
+    best = min(grid, key=lambda c: tot[c])
+    eb = HF._errs(pts, best)
+    for c in grid:
+        if abs(c) > abs(best):
+            break
+        d = [a - b for a, b in zip(HF._errs(pts, c), eb)]
+        m = sum(d) / len(d)
+        se = math.sqrt(sum((v - m) ** 2 for v in d) / len(d)) * math.sqrt(len(d))
+        if tot[c] - tot[best] <= se:
+            return c
+    return best
+
+
+def report(every: dict, title: str = RULES[0][0], sign: int = -1, shipped: dict | None = None) -> None:
     """Print each market's seasons, the pooled gap and the held-out cut (the module docstring)."""
-    for market in MARKETS:
+    shipped = SF.MULT if shipped is None else shipped
+    markets = sorted({p["m"] for v in every.values() for p in v})
+    for market in markets:
         by = {s: [p for p in v if p["m"] == market] for s, v in every.items()}
-        print(f"\n{market.upper()} (WR, TE; a fall is {SF.FALL:.2f} or more of the snaps): actual / base")
+        print(f"\n{title}, {market.upper()}: actual / base")
         for s, pts in sorted(by.items()):
             q = [p for p in pts if p["q"]]
             n = [p for p in pts if not p["q"]]
             if q and n:
-                print(f"   {s}: after a fall {FBF._ratio(q):.3f} ({len(q)})   other games {FBF._ratio(n):.3f} ({len(n)})")
+                print(f"   {s}: flagged {FBF._ratio(q):.3f} ({len(q)})   other games {FBF._ratio(n):.3f} ({len(n)})")
         q = [p for pts in by.values() for p in pts if p["q"]]
         n = [p for pts in by.values() for p in pts if not p["q"]]
         if q and n:
             print(f"   pooled: {FBF._ratio(q):.3f} ({len(q)}) against {FBF._ratio(n):.3f} ({len(n)}), "
-                  f"{FBF._ratio(q) / FBF._ratio(n):.3f} of an ordinary game; engine/snapfall.MEASURED "
-                  f"{SF.MEASURED.get(market)}")
+                  f"{FBF._ratio(q) / FBF._ratio(q + n):.3f} of the average game")
         held = [s for s in HELD if by.get(s)]
         if len(held) != len(HELD):
             continue
-        print("   the cut against an ordinary game, sized by the one-standard-error rule on three seasons and scored "
+        print("   the cut against the average game, sized by the one-standard-error rule on three seasons and scored "
               "on the fourth:")
         for s in held:
             train = [p for t in held if t != s for p in by[t]]
-            r = FBF._ratio([p for p in train if not p["q"]])
-            c = HF.one_se(FBF._scaled(train, r))
+            r = FBF._ratio(train)
+            c = one_se(FBF._scaled(train, r), sign)
             print(f"      held out {s}: {c:+.2f}, squared error {FBF._gain(FBF._scaled(by[s], r), c):+.3f}%")
         four = [p for t in held for p in by[t]]
-        r = FBF._ratio([p for p in four if not p["q"]])
-        c = HF.one_se(FBF._scaled(four, r))
-        print(f"      on all four: {c:+.2f} (engine/snapfall.MULT {SF.MULT.get(market, 1.0):.2f}); the other seasons: "
+        r = FBF._ratio(four)
+        c = one_se(FBF._scaled(four, r), sign)
+        print(f"      on all four: {c:+.2f} (engine/snapfall: {shipped.get(market)}); the other seasons: "
               + "  ".join(f"{s} {FBF._gain(FBF._scaled(by[s], r), c):+.3f}%" for s in sorted(by)
                           if s not in held and by[s]))
 
@@ -141,12 +169,15 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     lo, hi = (int(x) for x in a.seasons.split("-"))
     weeks_of = FBF.club_weeks()
-    every = {s: points(s, a.dir, weeks_of) for s in range(lo, hi + 1)}
-    every = {s: v for s, v in every.items() if v}
-    if not every:
-        print("no seasons: hand --dir a folder with snap_counts_YYYY.csv")
-        return 1
-    report(every)
+    for title, positions, markets, flag, sign in RULES:
+        every = {s: points(s, a.dir, weeks_of, positions, markets, flag) for s in range(lo, hi + 1)}
+        every = {s: v for s, v in every.items() if v}
+        if not every:
+            print("no seasons: hand --dir a folder with snap_counts_YYYY.csv")
+            return 1
+        shipped = SF.MULT if positions == SF.POSITIONS else {"rush_att": SF.CARRIES.get("fall" if sign < 0 else "rise",
+                                                                                     "not priced")}
+        report(every, title, sign, shipped)
     return 0
 
 

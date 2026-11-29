@@ -2,7 +2,7 @@
 
 Ethan, 29 November: "create new ideas that could help select better picks, better touchdown picks, better player
 prop picks". The board priced a player's first game back after missing games hurt as if those games had never
-happened. Measured (firstbackfit.py, 2017-2026, against an ordinary game on the board's base): a starter's first
+happened. Measured (firstbackfit.py, 2017-2026, against the average game on the board's base): a starter's first
 game back after missing two or more of the club's games, on its injury report in one of them, came in under form
 in catches, a back's carries and a quarterback's passing; touchdowns ran under too, too noisy to price. What these
 hold:
@@ -137,17 +137,17 @@ def test_the_cut_reaches_the_measured_markets_and_starters_only():
                      g, form=70.0) == (1.0, ""), "a back's rushing yards showed nothing the rule would size"
     assert FB.effect(_prop(market="rush_att", value=12.0), g, form=12.0) == (1.0, ""), "carries were read for backs"
     qb = _prop(player="C.J. Stroud", pos="QB", market=PASS_YDS, value=240.0)
-    assert FB.effect(qb, g, form=240.0)[0] == 0.89
+    assert FB.effect(qb, g, form=240.0)[0] == 0.90
     assert FB.effect(qb, g, form=150.0) == (1.0, "")
     assert FB.effect(_prop(player="C.J. Stroud", pos="QB", market="pass_cmp", value=22.0), g, form=22.0)[0] == 0.94
-    assert FB.effect(_prop(player="C.J. Stroud", pos="QB", market="pass_att", value=34.0), g, form=34.0)[0] == 0.97
+    assert FB.effect(_prop(player="C.J. Stroud", pos="QB", market="pass_att", value=34.0), g, form=34.0)[0] == 0.96
     assert FB.effect(_prop(market="anytime_td", value=1.0), g, form=1.0) == (1.0, ""), "touchdowns are not priced"
     was = _switch("off")
     try:
         assert FB.effect(_prop(), g, form=6.0) == (1.0, ""), "switched off"
     finally:
         _switch(was)
-    assert FB.MULT == {"receptions": 0.95, "rush_att": 0.93, "pass_att": 0.97, "pass_cmp": 0.94, "pass_yds": 0.89}
+    assert FB.MULT == {"receptions": 0.95, "rush_att": 0.93, "pass_att": 0.96, "pass_cmp": 0.94, "pass_yds": 0.90}
     for market in FB.MULT:
         assert market in FB.MEASURED and market in FB.FLOOR and market in FB.WORDS and market in FB.POSITIONS, market
 
@@ -200,7 +200,7 @@ def test_the_touchdown_row_says_it_and_keeps_its_chance():
 def test_the_fit_reads_the_same_rule_and_the_map_says_where_it_lands():
     src = (ROOT / "firstbackfit.py").read_text(encoding="utf-8")
     assert "from engine import firstback as FB" in src and "len(missed) >= FB.MIN_MISSED" in src
-    assert "form < FB.FLOOR.get(market" in src and "HF.one_se(_scaled(" in src
+    assert "form < FB.FLOOR.get(market" in src and "HF.one_se(_scaled(" in src and "r = _ratio(train)" in src
     from engine import wiremap
     row = [r for r in wiremap.FITS if r[0] == "firstbackfit"]
     assert row and row[0][1] == "number" and row[0][2] == ("engine.firstback",)

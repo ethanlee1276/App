@@ -13,11 +13,12 @@ game of the season, on the board's base: form, last season where engine/carry pu
     back against ordinary games). Catches 0.836 of the base against 0.958; a back's carries 0.821 against 0.993; a
     quarterback's pass attempts 0.821 against 0.985, completions 0.784 against 0.981 and passing yards 0.756
     against 0.978.
-  * The cut each market takes (MULT) is what a first game back adds to an ordinary game: sized by the house's
-    one-standard-error rule on three of 2022-2025 against what ordinary games made of the base there, and scored
-    on the fourth. No held-out season got worse in a market it reaches (catches' 2022 fold, attempts' 2024 and
-    completions' 2022 chose no cut), and the unseen seasons (2017-2021, 2026) went the other way no more than
-    twice (the bar allows two). It is smaller than the gap because a single game swings far more than the gap.
+  * The cut each market takes (MULT) is what a first game back adds to the average game: sized by the house's
+    one-standard-error rule on three of 2022-2025 against what all the games made of the base there (the level the
+    board's calibration answers), and scored on the fourth. No held-out season got worse in a market it reaches
+    (catches', carries' and completions' 2022 folds and attempts' 2024 chose no cut), and the unseen seasons
+    (2017-2021, 2026) went the other way no more than twice (the bar allows two). It is smaller than the gap because
+    a single game swings far more than the gap.
   * Left alone: receiving yards (0.845 against 0.953, but the 2024 fold came out worse), a back's rushing yards
     (0.819 against 0.984, nothing the rule would size), the second game back (nothing in any market) and players
     under a starter's workload (FLOOR, the population measured). Touchdowns ran about a fifth under an ordinary
@@ -36,8 +37,8 @@ Standard library only.
 """
 from __future__ import annotations
 
-#: The multiplier each measured market takes (firstbackfit.py: 1 + the cut fitted on 2022-2025, against an ordinary game).
-MULT = {"receptions": 0.95, "rush_att": 0.93, "pass_att": 0.97, "pass_cmp": 0.94, "pass_yds": 0.89}
+#: The multiplier each measured market takes (firstbackfit.py: 1 + the cut fitted on 2022-2025, against the average game).
+MULT = {"receptions": 0.95, "rush_att": 0.93, "pass_att": 0.96, "pass_cmp": 0.94, "pass_yds": 0.90}
 #: What the fit found, said on the card: actual over the base, pooled 2017-2026, first game back against ordinary.
 MEASURED = {"receptions": (0.836, 0.958), "rush_att": (0.821, 0.993), "pass_att": (0.821, 0.985),
             "pass_cmp": (0.784, 0.981), "pass_yds": (0.756, 0.978), "anytime_td": (0.572, 0.729)}

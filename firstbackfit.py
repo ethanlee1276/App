@@ -23,10 +23,11 @@ games (a game back the report never listed, and the game after a game back, are 
 (base × (1 + c)) sized by the house's one-standard-error rule on three of 2022-2025 and scored on the fourth, and on
 every other season at the size fitted on all four. engine/firstback.MULT is 1 + c.
 
-AGAINST AN ORDINARY GAME, not against the form itself: every point's base is first scaled by what ordinary games
+AGAINST THE AVERAGE GAME, not against the form itself: every point's base is first scaled by what all the games
 made of it in the seasons the cut is sized on (the form runs high on touchdowns in every game, 0.73 of it scored;
-the board's calibration and the touchdown model's own fit already answer that). So the cut is what a first game back
-adds, and nothing an ordinary game already has. Reads data/cache and --dir; writes nothing.
+the board's calibration, fitted on every game, and the touchdown model's own fit already answer that). So the cut is
+what a first game back adds, and nothing every game already has. "Ordinary" below means the games that are not a
+first game back. Reads data/cache and --dir; writes nothing.
 """
 from __future__ import annotations
 
@@ -150,7 +151,7 @@ def _ratio(pts) -> float:
 
 
 def _scaled(pts, r: float) -> list[dict]:
-    """The points with each base scaled by ``r``, what ordinary games made of the base."""
+    """The points with each base scaled by ``r``, what all the games made of the base."""
     return [{**p, "base": p["base"] * r} for p in pts]
 
 
@@ -179,15 +180,15 @@ def report(every: dict) -> None:
         held = [s for s in HELD if by.get(s)]
         if len(held) != len(HELD):
             continue
-        print("   the cut against an ordinary game, sized by the one-standard-error rule on three seasons and scored "
+        print("   the cut against the average game, sized by the one-standard-error rule on three seasons and scored "
               "on the fourth:")
         for s in held:
             train = [p for t in held if t != s for p in by[t]]
-            r = _ratio([p for p in train if not p["q"]])
+            r = _ratio(train)
             c = HF.one_se(_scaled(train, r))
             print(f"      held out {s}: {c:+.2f}, squared error {_gain(_scaled(by[s], r), c):+.3f}%")
         four = [p for t in held for p in by[t]]
-        r = _ratio([p for p in four if not p["q"]])
+        r = _ratio(four)
         c = HF.one_se(_scaled(four, r))
         print(f"      on all four: {c:+.2f} (engine/firstback.MULT {FB.MULT.get(market, 1.0):.2f}); the other seasons: "
               + "  ".join(f"{s} {_gain(_scaled(by[s], r), c):+.3f}%" for s in sorted(by) if s not in held and by[s]))

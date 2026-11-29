@@ -174,12 +174,13 @@ FITS = (
      "the base in every season 2017-2026 — his catches, receiving yards, carries and rushing yards cut in the "
      "projection's lineup step, 2026-11-29"),
     ("firstbackfit", "number", ("engine.firstback",), "a starter's first game back after missing two or more of the "
-     "club's games hurt, against an ordinary game: catches, a back's carries and a quarterback's attempts, "
+     "club's games hurt, against the average game: catches, a back's carries and a quarterback's attempts, "
      "completions and passing yards cut in the projection's lineup step; receiving yards failed 2024, touchdowns "
      "too noisy (said on the row, not priced), 2026-11-29"),
     ("snapfallfit", "number", ("engine.snapfall",), "a receiver's or tight end's snap share, fallen 15 points or more "
-     "last game, against an ordinary game: catches and receiving yards under form the next game in every held-out "
-     "season — cut in the projection's lineup step; a rise sized no lift, 2026-11-29"),
+     "last game, against the average game: catches and receiving yards under form the next game in every held-out "
+     "season — cut in the projection's lineup step, a rise sized no lift; and a back's carries after a rise past 15 "
+     "points (×1.04; a fall failed 2025 and stays the Most Likely hold), 2026-11-29"),
 )
 
 #: Things the map found that a person decides — not changed here.
