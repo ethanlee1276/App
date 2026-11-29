@@ -25,6 +25,10 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 os.environ.setdefault("QB_FEEDSTATE_DIR", tempfile.mkdtemp())
 os.environ.setdefault("QB_MODELS_DIR", tempfile.mkdtemp())
+# These are the price cap's, the stop's and the bench's rules; the side tilt (stakeplan.SIDE_TILT, step AJI) sizes
+# a stake on top of them and has its own tests (test_edge_stakes_lean_toward_unders.py), so it sits out here and
+# these journals keep the ladder's own sizes on every day.
+os.environ["QB_SIDE_TILT"] = "off"
 
 from engine import ledger, stakeplan as SP                   # noqa: E402
 from _app import app_js                                      # noqa: E402

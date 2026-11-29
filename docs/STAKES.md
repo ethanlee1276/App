@@ -137,6 +137,15 @@ Per league:
 - **No Edge pick longer than +130 is staked** (section 4). It journals on
   paper and is left out of its league's evidence, which judges the picks
   the rule would stake.
+- **An Edge under carries more than an over** (step AJI, for games from
+  2026-12-01; `stakeplan.SIDE_TILT`). An NFL, NBA or college Edge player
+  prop is staked at the ladder's size times 1.25 for an under and 0.75 for
+  an over. Books shade the over because most bettors take it; on the picks
+  this rule stakes, overs made +11.7% at flat stakes in the NFL, -1.2% in
+  the NBA and -10.0% in college, and unders +23.1%, +16.5% and +18.8%. The
+  tilt would have done better in 16 of the 18 half-months since August,
+  across those three and baseball. Game lines are not touched; nothing
+  before the day is restated. `QB_SIDE_TILT=off` undoes it.
 - **Most Likely picks are tracked, not staked.** Every pick still posts, is
   graded and counts toward the board's hit rate. A league's Most Likely book
   is staked once it beats the price (200 graded at z +2.0 or better, the bar

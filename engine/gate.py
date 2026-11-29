@@ -1095,6 +1095,8 @@ def publish(payload: dict, public_path, name: str = "") -> tuple[str, str]:
         from . import stakeplan
         sport = betlinks.FILE_SPORT.get(public.name) or (payload.get("sport") if isinstance(payload, dict) else "")
         if sport:
+            # …and the side a pick takes sizes its stake (stakeplan.SIDE_TILT, step AJI), before the stamp reads it.
+            stakeplan.tilt_stakes(payload, sport)
             stakeplan.stamp_tracked(payload, sport)
     except Exception:                                        # noqa: BLE001
         pass

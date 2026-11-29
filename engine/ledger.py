@@ -1499,6 +1499,9 @@ def log_recommendations(conn, result: dict, only_recommended: bool = True) -> in
     # The sides this build's Most Likely list took, for the shared-side bench (`shared_book`).
     from .stakeplan import likely_sides as _likely_sides
     likely = _likely_sides(result.get("most_likely"))
+    # The side a pick takes sizes its stake (stakeplan.SIDE_TILT, step AJI): once, wherever it is asked first.
+    from .stakeplan import tilt_stakes as _tilt_stakes
+    _tilt_stakes(result.get("recommendations"), sport, today=result.get("date"))
     now = datetime.datetime.utcnow().isoformat(timespec="seconds")
     kick = _kickoff_map(result)
     n = 0

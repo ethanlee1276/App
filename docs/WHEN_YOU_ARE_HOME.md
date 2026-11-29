@@ -9883,6 +9883,23 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJI. Edge unders carry a bigger stake than overs** (step 1052; 29 November; nothing to run, one thing you can
+switch off). You said keep going, so I tested the one thing I said was next: whether Edge stakes should lean toward
+unders.
+
+- **What the record says.** Books shade the over, because most bettors take it, so at the same price and the same
+  edge from our number the under has been the better bet. On the Edge picks we stake (no benched market, no shared
+  side, nothing past +130): the NFL's overs made 11.7% at flat stakes and its unders 23.1%; the NBA's overs -1.2%
+  and unders 16.5%; college's -10.0% and 18.8%. Baseball's two sides were close.
+- **Why I trust it.** Staked at 1.25 times the ladder for an under and 0.75 for an over, the record would have done
+  better in 16 of the 18 half-months since August across all four leagues, before November and after it, and every
+  league's return goes up (NFL 21.1% to 21.9%, NBA 16.1% to 17.5%, college 6.7% to 9.8%).
+- **What it does now.** For games from 1 December, an NFL, NBA or college Edge player prop is staked at the price
+  ladder's size times 1.25 for an under and 0.75 for an over, and its card says why. Game lines, baseball and
+  hockey are not touched, and nothing before that day is restated. The NFL's overs still make money, which is why
+  overs keep a smaller stake rather than going on paper.
+- `sudo ./deploy/setenv.sh QB_SIDE_TILT off` turns it off with no deploy.
+
 **AJH. Round four of my own ideas: what the market knows that our number does not** (step 1051; 29 November;
 nothing to run). You asked me to keep inventing. This round I looked at what the books' prices and line moves know,
 and at the defense a player faces.

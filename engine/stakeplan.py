@@ -73,6 +73,11 @@ the player, market and side one of that day's Most Likely picks also took is
 benched the same way (SHARED_BENCH has the record behind it), and lifts itself
 the same way.
 
+THE SIDE A PICK TAKES (step AJI, for games from 2026-12-01): an NFL, NBA or
+college Edge player prop is staked at its ladder size times 1.25 for an under
+and 0.75 for an over (SIDE_TILT has the record behind it); game lines are not
+touched.
+
 THE RECORD AT THESE STAKES is `staked_reports`: every graded pick of the
 headline record, at the stake it carried if this rule had it staked on the
 day it was made, and at nothing if not — each day's decision read only from
@@ -196,6 +201,95 @@ def shared_benched(sport, _plan: dict | None = None, today=None) -> dict | None:
     got = ((_plan or {}).get(sp) or {}).get("shared_bench") or {}
     return None if got.get("released") else SHARED_BENCH
 
+
+
+#: THE SIDE A PICK TAKES SIZES ITS STAKE (step AJI, 29 November 2026; the stake rule's own brief, Ethan on 31
+#: October: "find what bets and what unit bets ... works best for our ROI ... and then we need to implement that").
+#: Books shade their overs, because the public bets overs, so at the same price and the same edge from our number an
+#: under is the better bet. On the Edge picks this rule stakes (no benched market, no shared side, nothing past
+#: +130) the NFL's overs made +11.7% at flat stakes and its unders +23.1%; the NBA's -1.2% and +16.5%; college's
+#: -10.0% and +18.8%. Staking unders at 1.25 times the ladder and overs at 0.75 would have done better in 16 of the 18
+#: half-months since August across four leagues, baseball's included (left out here: its season is over and its two
+#: sides were close). For a game from 1 December, in the leagues it names, an Edge player prop's stake is the
+#: ladder's times its side's factor; game lines are never touched, and nothing before the day is restated. Off
+#: without a deploy: ``sudo ./deploy/setenv.sh QB_SIDE_TILT off``.
+SIDE_TILT = {"sports": ("nfl", "nba", "cfb"), "since": "2026-12-01", "factor": {"UNDER": 1.25, "OVER": 0.75}}
+SIDE_TILT_ENV = "QB_SIDE_TILT"
+#: The rows a tilt never touches: game lines, whose sides are teams or a game's total.
+SIDE_TILT_SKIP = ("moneyline", "spread", "total", "team_total", "game_total", "puck_line", "run_line")
+#: The words a tilted stake carries on its card (`stake_basis`), plain and with no one's pronoun.
+SIDE_TILT_WORDS = {"UNDER": "×1.25 for an under: our Edge unders have paid more than our overs this season",
+                   "OVER": "×0.75 for an over: our Edge overs have paid less than our unders this season"}
+
+
+def side_tilt_on() -> bool:
+    """The side tilt is on unless QB_SIDE_TILT says off."""
+    import os
+    return os.environ.get(SIDE_TILT_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def _as_day(v) -> str:
+    """``YYYY-MM-DD`` from a date, a datetime or an ISO string; "" for anything else (a week key, nothing)."""
+    if isinstance(v, (_dt.date, _dt.datetime)):
+        return v.isoformat()[:10]
+    v = str(v or "")[:10]
+    return v if len(v) == 10 and v[4] == "-" and v[7] == "-" and v[:4].isdigit() else ""
+
+
+def _row_day(row: dict, today=None) -> str:
+    """The game's own day for a row (its ``game_date``, else a calendar ``date``), else the board's own day
+    (``today``); "" when nothing says one, and a row with no day keeps the ladder's stake."""
+    for k in ("game_date", "date"):
+        got = _as_day(row.get(k))
+        if got:
+            return got
+    return _as_day(today)
+
+
+def side_factor(sport, row, today=None) -> float:
+    """The stake multiplier SIDE_TILT gives this Edge row: its side's factor, on a player prop in a league the tilt
+    names, for a game on or after its day; 1.0 for another league, a game line, an earlier game, or switched off."""
+    if not isinstance(row, dict) or not side_tilt_on():
+        return 1.0
+    if str(sport or "").lower() not in SIDE_TILT["sports"]:
+        return 1.0
+    if str(row.get("market") or "").lower() in SIDE_TILT_SKIP or str(row.get("bet_type") or "").lower() in SIDE_TILT_SKIP:
+        return 1.0
+    day = _row_day(row, today)
+    if not day or day < SIDE_TILT["since"]:
+        return 1.0
+    return float(SIDE_TILT["factor"].get(str(row.get("side") or "").strip().upper(), 1.0))
+
+
+def tilt_stakes(payload, sport, today=None) -> int:
+    """Scale each Edge player prop's stake by its side's factor (`side_factor`), ONCE: a row carries ``side_tilt``
+    after, and a row that has it is left alone, so the journal and the publish can both ask, in either order, and a
+    board read back from disk is never tilted twice. ``payload`` is a board (its "recommendations") or a list of
+    rows; a board's own ``date`` is the day for a row that carries none. The card says why (`stake_basis`).
+    Returns how many rows changed."""
+    rows = payload.get("recommendations") if isinstance(payload, dict) else payload
+    if today is None and isinstance(payload, dict):
+        today = payload.get("date")
+    n = 0
+    for r in rows or []:
+        if not isinstance(r, dict) or "side_tilt" in r:
+            continue
+        f = side_factor(sport, r, today)
+        if f == 1.0:
+            continue
+        try:
+            stake = float(r.get("stake_units") or 0)
+        except (TypeError, ValueError):
+            continue
+        if stake <= 0:
+            continue
+        r["side_tilt"] = f
+        r["stake_units"] = round(stake * f, 2)
+        words = SIDE_TILT_WORDS.get(str(r.get("side") or "").strip().upper(), "")
+        basis = str(r.get("stake_basis") or "").strip()
+        r["stake_basis"] = f"{basis}, {words}" if basis else f"{r['stake_units']:g}u, {words}"
+        n += 1
+    return n
 
 #: How many of the record's newest staked picks ride with the report, and
 #: with each league's (the first screen downloads them all).
