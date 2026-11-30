@@ -9883,6 +9883,17 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJY. A sitting regular's points go to the rest** (step 1068; 30 November; nothing to run, one thing you can switch
+off). When a regular is ruled out, the board already hands his minutes to the rotation, but the shots he takes went
+nowhere. On five seasons of box scores, each held out, counting each man's minutes as he played them (so only the
+per-minute part is read): his teammates' points ran higher by about a quarter of the share of the club's points he
+leaves (a regular with 28% of them out: about +6.6% a minute for each man who plays). Closer in every season in the
+NBA (0.08% to 0.91% of the error over every game, up to 1.8% in the games with a regular out) and in college, and
+the combos that hold points with them. Assists, rebounds and threes did not move; the WNBA's points were worse one
+season, so it reads as before. A regular is 20+ minutes in three of the club's last five; a man out for weeks
+already shows in his teammates' recent numbers and counts for nothing.
+`sudo ./deploy/setenv.sh HOOPS_SITTING_REGULAR off` turns it off.
+
 **AJX. A goalie faces fewer shots at home** (step 1067; 30 November; nothing to run, the same switch as AJW). A
 goalie's saves come from his team's shots allowed times the opponent's shots taken, both read over home and road
 games alike, but a side at home faces about 4% fewer. On five NHL seasons of box scores, each held out, reading

@@ -164,6 +164,84 @@ def home_factor(league: str, stat: str, tonight, homes, minutes, mix: dict | Non
                   f"{(mult - 1) * 100:+.0f}% on the projection (measured: players' numbers run higher at home)")
 
 
+#: A SITTING REGULAR'S POINTS (step AJY, 30 November 2026). When a regular is ruled out, the board already gives his
+#: minutes to the rest of the rotation (engine/nba/vacancy); the shots he takes went nowhere. On five seasons of box
+#: scores (2022-2026), each held out, with each man's minutes as he played them (so only the per-minute part is
+#: read): a teammate's points ran ``1 + lift * vacated`` past his recent rate, ``vacated`` the ruled-out regulars'
+#: share of the club's points over its last ten games (a regular: 20+ minutes in three of its last five, and still on
+#: the roster). Closer in every season in the NBA (0.08% to 0.91% of the squared error over every game, 0.17% to
+#: 1.76% in the games with a regular out) and in college (0.02% to 0.13%; 0.12% to 0.89%), and the combos that hold
+#: points with them, the points part by his mix. Assists, rebounds and threes did not move; the WNBA's points were
+#: worse one season. Off without a deploy: ``sudo ./deploy/setenv.sh HOOPS_SITTING_REGULAR off``.
+USAGE_LIFT = {"nba": 0.235, "cbb": 0.26}
+USAGE_ENV = "HOOPS_SITTING_REGULAR"
+#: A regular: this many minutes in at least USAGE_REGULAR_OF of the club's last USAGE_REGULAR_GAMES games.
+USAGE_REGULAR_MIN = 20.0
+USAGE_REGULAR_OF = 3
+USAGE_REGULAR_GAMES = 5
+#: His share is of the club's points over its last this many games.
+USAGE_SHARE_GAMES = 10
+#: The markets that hold points: points alone, and the combos by their points part.
+_POINTS_COMBOS = {"pra": ("pts", "reb", "ast"), "pts_reb": ("pts", "reb"), "pts_ast": ("pts", "ast")}
+
+
+def usage_on() -> bool:
+    """A sitting regular's points read into his teammates' (step AJY) unless the switch says off."""
+    import os
+    return os.environ.get(USAGE_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def vacated_share(team: str, out: list, hist: dict, days: list) -> tuple[float, list]:
+    """``(share, names)``: the ruled-out regulars' share of the club's points over its last `USAGE_SHARE_GAMES` games.
+    ``out`` the club's ruled-out names (nba_build.absences), ``hist`` the board's histories (``by_week`` per man),
+    ``days`` the club's game dates newest first (nba_build.club_days)."""
+    if not out or not days:
+        return 0.0, []
+    last5, last10 = list(days[:USAGE_REGULAR_GAMES]), list(days[:USAGE_SHARE_GAMES])
+    team_pts = 0.0
+    for h in hist.values():
+        if h.get("team") != team:
+            continue
+        weeks = h.get("by_week") or {}
+        team_pts += sum(float((weeks.get(d) or {}).get("pts") or 0.0) for d in last10)
+    if team_pts <= 0:
+        return 0.0, []
+    share, names = 0.0, []
+    for name in out:
+        weeks = (hist.get(name) or {}).get("by_week") or {}
+        big = sum(1 for d in last5 if float((weeks.get(d) or {}).get("min") or 0.0) >= USAGE_REGULAR_MIN)
+        if big < USAGE_REGULAR_OF:
+            continue
+        mine = sum(float((weeks.get(d) or {}).get("pts") or 0.0) for d in last10)
+        if mine > 0:
+            share += mine / team_pts
+            names.append(name)
+    return min(share, 0.6), names
+
+
+def usage_factor(league: str, stat: str, vacated: float, names: list | None = None,
+                 mix: dict | None = None) -> tuple[float, str | None]:
+    """``(multiplier, note or None)``: points ``1 + lift * vacated``; a combo holding points moves by its points part
+    (his mix); every other market 1.0."""
+    lift = USAGE_LIFT.get(str(league or "").lower())
+    if not lift or not vacated or vacated <= 0 or not usage_on():
+        return 1.0, None
+    if stat == "pts":
+        part = 1.0
+    elif stat in _POINTS_COMBOS and mix:
+        total = sum(max(0.0, float(mix.get(p) or 0.0)) for p in _POINTS_COMBOS[stat])
+        part = max(0.0, float(mix.get("pts") or 0.0)) / total if total > 0 else 0.0
+    else:
+        return 1.0, None
+    mult = round(1.0 + lift * vacated * part, 4)
+    if abs(mult - 1.0) < 0.005:
+        return 1.0, None
+    who = ", ".join((names or [])[:3]) or "A regular"
+    return mult, (f"{who} out tonight ({vacated:.0%} of the team's points over its last {USAGE_SHARE_GAMES}) — "
+                  f"{(mult - 1) * 100:+.0f}% on the projection (measured: the rest score more a minute when a regular "
+                  f"sits)")
+
+
 def layoff_days(dates, game_date: str) -> int | None:
     """Days between the team's most recent logged game and tonight."""
     import datetime as _dt

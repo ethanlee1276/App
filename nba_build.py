@@ -1808,6 +1808,7 @@ def main() -> None:
         # (24+ minutes a game) whose minutes come back from the rest.
         from engine.nba.minutes import rotation_on as _rotation_on
         _days = club_days(hist, args.date)
+        _vac_share: dict = {}
         _back = returning(hist, _days, args.date, listed, {pp.player for pp in slate.props})
         _ret_cache: dict = {}
         if any(_back.values()):
@@ -1868,6 +1869,15 @@ def main() -> None:
             _floor = (None if _g is None else 0.5 if _g.get("neutral") else 1.0 if _g["home"] == h["team"] else 0.0)
             from engine.nba.context import home_factor as _home_factor
             _hm, _hn = _home_factor(args.league, prop.market, _floor, h.get("homes"), h.get("minutes"), mix=_mix)
+            # A SITTING REGULAR'S POINTS (step AJY): the share of the club's points its ruled-out regulars leave.
+            from engine.nba.context import vacated_share as _vacated_share, usage_factor as _usage_factor
+            if h["team"] not in _vac_share:
+                _vac_share[h["team"]] = _vacated_share(
+                    h["team"], [n for n, _m in (gone or {}).get(h["team"], [])], hist, _days.get(h["team"]) or [])
+            _vs, _vnames = _vac_share[h["team"]]
+            _vnames = [n for n in _vnames if n != prop.player]
+            _um, _un = (_usage_factor(args.league, prop.market, _vs, _vnames, mix=_mix)
+                        if _vnames else (1.0, None))
             _inj = listed.get(prop.player) or {}
             _status = str(_inj.get("status") or "").strip()
             _vac_min = vacancy_for(prop.player, h["team"], gone, hist, listed, _vac_k, tune, _vac_cache)
@@ -1884,6 +1894,7 @@ def main() -> None:
             props.append({
                 "dvp_mult": _dm, "dvp_note": _dn,
                 "home_mult": _hm, "home_note": _hn or "",
+                "usage_mult": _um, "usage_note": _un or "",
                 "vacancy_minutes": _vac_min,
                 # His own return and a regular's (engine/nba/minutes).
                 "missed_games": _missed or 0, "second_game_back": bool(_second),
