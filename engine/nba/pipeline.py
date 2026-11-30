@@ -69,7 +69,11 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
     # the build only when the day's measurement chose them. The per-minute
     # rate keeps all his games; only the minutes base is read from these.
     n_base = int(prop.get("base_games") or 0)
-    base_list = minutes[:n_base] if 3 <= n_base < len(minutes) else minutes
+    # OVERTIME COUNTED AT REGULATION (nba_build.regulation_share, step AJS): the minutes base, the role jump and
+    # the recent high read each overtime game at regulation length; the per-minute rate keeps every minute played.
+    _reg = prop.get("minutes_regulation")
+    mbase = [float(m) for m in _reg] if isinstance(_reg, list) and len(_reg) == len(minutes) else minutes
+    base_list = mbase[:n_base] if 3 <= n_base < len(mbase) else mbase
     role, left_out = role_minutes(base_list)
     base = base_minutes(role, tune)
     rate = _rate_per_min(minutes, values)
@@ -79,7 +83,7 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
     # 2026-11-04): newest three games well above the seven before move the
     # base toward them. Read from every game he played, as measured.
     jumped_from = base
-    base = role_jump(base, minutes, tune)
+    base = role_jump(base, mbase, tune)
 
     # §5 — a volatile role is unbettable at any modeled edge. This comes
     # before the pricing on purpose: the whole projection is minutes × a
@@ -122,7 +126,7 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
                                prop.get("is_favorite", False),
                                prop.get("rest", "1day"),
                                vacancy_minutes=vacancy,
-                               recent_high=max(minutes) if minutes else None,
+                               recent_high=max(mbase) if mbase else None,
                                tune=tune, blowout_norm=b_norm, rest_norm=r_norm,
                                missed_games=prop.get("missed_games"),
                                second_back=bool(prop.get("second_game_back")))
@@ -201,7 +205,7 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
     # 2026-11-04, `hoops.NBA`).
     if base != jumped_from:
         context_notes.append(
-            f"Minutes just jumped ({sum(minutes[:3]) / 3:.0f} a game over the last three) — "
+            f"Minutes just jumped ({sum(mbase[:3]) / 3:.0f} a game over the last three) — "
             f"the base reads {base:.1f}, not {jumped_from:.1f} (measured: a jump like that mostly holds)")
     _back = back_multiplier(prop.get("missed_games"), bool(prop.get("second_game_back")), tune)
     if _back != 1.0:

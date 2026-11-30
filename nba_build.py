@@ -71,6 +71,34 @@ class _Slate:
         self.games, self.props = games, props
 
 
+#: OVERTIME COUNTED AT REGULATION (step AJS, 30 November 2026). An overtime game hands its starters five more
+#: minutes a period, and the minutes base read them as his role: a man off a double-overtime night projected ten
+#: minutes he does not get. Measured on four NBA seasons of ESPN's box scores (2022-2026; 620 of 12,326 team-games
+#: went to overtime, and one player-game in five has one in its last five), each season held out: the recency base
+#: with each overtime game's minutes scaled to 48/(48 + 5 per overtime) predicted the next game's minutes better in
+#: every season (0.14% to 0.34% of the squared error; 0.62% to 1.18% after an overtime game), and points, rebounds
+#: and assists with it. The per-minute rate keeps every minute he played.
+REGULATION_MINUTES = 240.0
+OVERTIME_MINUTES = 25.0
+#: Off without a deploy: ``sudo ./deploy/setenv.sh NBA_OVERTIME_AT_REGULATION off``.
+OVERTIME_ENV = "NBA_OVERTIME_AT_REGULATION"
+
+
+def overtime_on() -> bool:
+    """Overtime counted at regulation in the minutes base (step AJS) unless the switch says off."""
+    import os
+    return os.environ.get(OVERTIME_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def regulation_share(club_minutes: float | None) -> float:
+    """48 / the game's length, from its club's total minutes: 1.0 for a regulation game, 48/53 for one overtime,
+    48/58 for two. 1.0 when the club's minutes are unknown or short (a missing box row never scales a game up)."""
+    if not club_minutes or club_minutes < REGULATION_MINUTES + OVERTIME_MINUTES * 0.6:
+        return 1.0
+    ots = min(4, round((club_minutes - REGULATION_MINUTES) / OVERTIME_MINUTES))
+    return 48.0 / (48.0 + 5.0 * ots) if ots > 0 else 1.0
+
+
 def player_history(conn, teams: set[str], sport: str = "nba",
                    seasons: list[int] | None = None,
                    roster: dict | None = None,
@@ -117,6 +145,13 @@ def player_history(conn, teams: set[str], sport: str = "nba",
         args += list(seasons)
     rows = conn.execute(q + " ORDER BY period DESC", args).fetchall()
     now_at: dict = {}
+    # EACH GAME'S LENGTH, from its club's minutes (step AJS): five men a minute, 240 for a regulation NBA game and
+    # 25 more for each overtime. Counted from every row, before a moved man's games are set aside.
+    club_minutes: dict = {}
+    for r in rows:
+        if r["market"] == "min" and r["value"] is not None:
+            k = (canon(r["team"]), r["period"])
+            club_minutes[k] = club_minutes.get(k, 0.0) + float(r["value"])
     for r in rows:
         if roster:
             if r["player"] not in now_at:
@@ -127,9 +162,10 @@ def player_history(conn, teams: set[str], sport: str = "nba",
                     moved.add(r["player"])
                 continue
         p = hist.setdefault(r["player"], {"team": canon(r["team"]), "starter": None,
-                                          "by_week": {}, "faced": {}})
+                                          "by_week": {}, "faced": {}, "club": {}})
         wk = p["by_week"].setdefault(r["period"], {})
         wk[r["market"]] = float(r["value"])
+        p["club"].setdefault(r["period"], canon(r["team"]))
         # WHO HE PLAYED, AND WHERE: the pick page labels each past game
         # "vs BOS" as every other league's does, and reads his games
         # against tonight's opponent.
@@ -144,6 +180,11 @@ def player_history(conn, teams: set[str], sport: str = "nba",
     for p in hist.values():
         weeks = sorted(p["by_week"], reverse=True)[:20]
         p["minutes"] = [p["by_week"][w].get("min", 0.0) for w in weeks]
+        # The same minutes with each overtime game counted at regulation length: what the minutes base reads
+        # (engine/nba/pipeline, step AJS). The NBA only, the league it was measured in.
+        if sport == "nba" and overtime_on():
+            p["minutes_regulation"] = [round(m * regulation_share(club_minutes.get((p["club"].get(w), w))), 2)
+                                       for m, w in zip(p["minutes"], weeks)]
         p["dates"] = weeks                      # ISO dates, newest first
         p["starts"] = [bool((p.get("started") or {}).get(w)) for w in weeks]
         # Each of those games as stored, shot columns and all: the shooting
@@ -1855,6 +1896,8 @@ def main() -> None:
                 "fair_consensus": round(_field[0], 4) if _field else None,
                 "consensus_books": _field[1] if _field else 0,
                 "book": book, "minutes": h["minutes"],
+                # The same games with overtime counted at regulation, for the minutes base (step AJS).
+                "minutes_regulation": h.get("minutes_regulation"),
                 "values": h[prop.market], "is_starter": bool(h["starter"]),
                 # His season's mean for the Season tile (step AFI): every game
                 # of this season, not the twenty the model reads.

@@ -9883,6 +9883,16 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJS. An NBA overtime game counts at regulation length in a player's minutes** (step 1062; 30 November; nothing
+to run, one thing you can switch off). An overtime game hands the starters five more minutes a period, and the
+minutes base read them as his role, so a man coming off a double-overtime night was projected for minutes he
+won't get. On four NBA seasons of box scores (620 of 12,326 team-games went to overtime, and one player-game in
+five has one in its last five), counting each overtime game at 48/53 of its minutes (48/58 for two) predicted the
+next game's minutes better in every season held out: 0.14% to 0.34% of the error overall, 0.62% to 1.18% right after
+an overtime game. Points, rebounds and assists improved with it. The board now spots an overtime game from its
+team's total minutes and reads it at regulation for the minutes base. His per-minute rate still counts every
+minute he played. `sudo ./deploy/setenv.sh NBA_OVERTIME_AT_REGULATION off` turns it off with no deploy.
+
 **AJR. Round eight: the NBA reads a defense's threes from the tries it allows, and what else I measured**
 (step 1061; 30 November; nothing to run, one thing you can switch off).
 
