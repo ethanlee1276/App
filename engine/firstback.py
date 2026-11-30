@@ -156,12 +156,6 @@ def _played_and_gone(prop, game) -> tuple:
     return played, ([w for w in weeks if w > played[-1]] if played and weeks else [])
 
 
-def games_missed(prop, game) -> list:
-    """The club's games before tonight after the player's last game this season, listed or not. [] on a game the NFL
-    build never stamped."""
-    return _played_and_gone(prop, game)[1]
-
-
 def missed(prop, game) -> list:
     """The club's games the player missed before tonight (every week the club played after the player's last game
     this season, the prop's own logs and every other prop's of the player's, as the build stamped them) when
