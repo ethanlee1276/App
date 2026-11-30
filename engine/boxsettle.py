@@ -215,10 +215,22 @@ def has_official_rows(hconn, league: str, g: dict) -> bool:
         # days instead, under any id that is not a provisional one.
         terms, targs = _season_terms(league, g)
         gt, gargs = _college_game_terms(g)
-        return hconn.execute(
-            f"SELECT 1 FROM player_game_logs WHERE sport=?{terms}{gt} "
-            f"AND game_id NOT LIKE '%{BOX_SUFFIX}' LIMIT 1",
-            (league, *targs, *gargs)).fetchone() is not None
+        if hconn.execute(
+                f"SELECT 1 FROM player_game_logs WHERE sport=?{terms}{gt} "
+                f"AND game_id NOT LIKE '%{BOX_SUFFIX}' LIMIT 1",
+                (league, *targs, *gargs)).fetchone() is not None:
+            return True
+        # …AND BY THE GAME'S ESPN NUMBER, WHATEVER CODE EACH WRITER GAVE A SCHOOL (step AJP, 30 November 2026).
+        # Air Force at New Mexico on 27 November: the play file filed Air Force as "AF", the schedule and its box
+        # copy as "AFA", so the two teams never met here, nothing was purged, and the heartbeat's college census
+        # counted the game twice ("his school under another code", 107 rows). Both writers key the game by the
+        # same number: "401864546" and "401864546-box". One school must still be in common (New Mexico there), so
+        # a schedule row carrying another game's number never settles this one.
+        nt, nargs = _number_terms(league, g)
+        pair = [str(g["home"]), str(g["away"])]
+        return bool(nt) and hconn.execute(
+            f"SELECT 1 FROM player_game_logs WHERE sport=?{terms}{nt} AND (team IN (?,?) OR opponent IN (?,?)) "
+            f"LIMIT 1", (league, *targs, *nargs, *pair, *pair)).fetchone() is not None
     ids = _official_ids(league, g)
     marks = ",".join("?" * len(ids))
     terms, targs = _season_terms(league, g)
@@ -239,7 +251,13 @@ def purge_provisional(hconn, league: str, g: dict) -> int:
         cur = hconn.execute(
             f"DELETE FROM player_game_logs WHERE sport=?{terms}{gt} "
             f"AND game_id LIKE '%{BOX_SUFFIX}'", (league, *targs, *gargs))
-        return cur.rowcount or 0
+        n = cur.rowcount or 0
+        # …and every copy under the game's ESPN number, whatever codes it carries (step AJP).
+        nt, nargs = _number_terms(league, g, BOX_SUFFIX)
+        if nt:
+            cur = hconn.execute(f"DELETE FROM player_game_logs WHERE sport=?{terms}{nt}", (league, *targs, *nargs))
+            n += cur.rowcount or 0
+        return n
     ids = [i + BOX_SUFFIX for i in _official_ids(league, g)]
     marks = ",".join("?" * len(ids))
     cur = hconn.execute(
@@ -364,17 +382,45 @@ def provisional_games(hconn, league: str, today: _dt.date | None = None) -> list
     floor = (today - _dt.timedelta(days=LOOKBACK_DAYS)).isoformat()
     seasons = sorted({today.year - 1, today.year, today.year + 1})
     marks = ",".join("?" * len(seasons))
-    seen, out = set(), []
+    seen: dict = {}
+    out = []
     for r in hconn.execute(
-            f"SELECT DISTINCT season, period, team, opponent, home FROM player_game_logs "
+            f"SELECT DISTINCT season, period, team, opponent, home, game_id FROM player_game_logs "
             f"WHERE sport=? AND season IN ({marks}) AND period >= ? AND game_id LIKE '%{BOX_SUFFIX}'",
             (league, *seasons, floor)).fetchall():
         home, away = (r[2], r[3]) if r[4] else (r[3], r[2])
         k = (str(r[1]), str(home), str(away))
-        if k in seen or not home or not away:
+        if not home or not away:
             continue
-        seen.add(k)
-        out.append({"season": r[0], "period": str(r[1]), "home": str(home), "away": str(away)})
+        if k in seen:
+            # Its provisional ids too, so the game is found by its ESPN number as well as its teams (step AJP).
+            if str(r[5]) not in seen[k]["box_ids"]:
+                seen[k]["box_ids"].append(str(r[5]))
+            continue
+        seen[k] = {"season": r[0], "period": str(r[1]), "home": str(home), "away": str(away),
+                   "box_ids": [str(r[5])]}
+        out.append(seen[k])
+    return out
+
+
+def settle_box_copies(hconn, league: str, today: _dt.date | None = None) -> dict:
+    """Every recent game of a box-graded league (BOX_GRADES) whose official rows are on file, settled
+    (`settle_provisional`): its box numbers kept and placed on the official rows, its provisional rows gone.
+    Fetches nothing and does not commit. ``{"purged", "kept", "applied", "unmatched"}``.
+
+    THE NIGHT THE PLAY FILE LANDS, OPEN PROPS OR NOT (step AJP, 30 November 2026). The settle pass runs this only
+    while the league has an open prop on a recent day (maintenance's box-score pull), and a college game's props
+    settle the night it ends, off its box score: in a week with no college game, a game's box copy stayed beside the
+    play file's rows until the next college prop opened. The nightly chores now run it too, right after the play
+    file is pulled (maintenance.run_cfb_box_copies)."""
+    out = {"purged": 0, "kept": 0, "applied": 0, "unmatched": 0}
+    if league not in BOX_GRADES:
+        return out
+    for g in provisional_games(hconn, league, today=today):
+        if has_official_rows(hconn, league, g):
+            got = settle_provisional(hconn, league, g)
+            for k in out:
+                out[k] += got[k]
     return out
 
 
@@ -383,8 +429,64 @@ def settle_provisional(hconn, league: str, g: dict) -> dict:
     box score's numbers and the official rows take them; then its provisional
     rows go. ``{"purged", "kept", "applied", "unmatched"}``."""
     kept = keep_box_values(hconn, league, g)
-    got = apply_box_values(hconn, league, g) if kept else {"applied": 0, "unmatched": 0}
+    got = apply_box_values(hconn, league, _official_codes(hconn, league, g)) if kept \
+        else {"applied": 0, "unmatched": 0}
     return {"purged": purge_provisional(hconn, league, g), "kept": kept, **got}
+
+
+def _espn_ids(league: str, g: dict) -> list:
+    """The ESPN numbers a college game's rows can sit under: its provisional rows' ids without their mark
+    (`provisional_games`), and the schedule row's own (`_event_id`). The play file keys a game by that number and
+    the box copy by the number and the mark, whatever code either gave a school (step AJP). [] for the NFL, whose
+    ids are a team and its week."""
+    if league == "nfl":
+        return []
+    ids = {str(x)[:-len(BOX_SUFFIX)] for x in g.get("box_ids") or () if str(x).endswith(BOX_SUFFIX)}
+    eid = _event_id(league, g, {})
+    if eid:
+        ids.add(eid)
+    return sorted(i for i in ids if i.isdigit())
+
+
+def _number_terms(league: str, g: dict, suffix: str = "") -> tuple:
+    """``(sql, args)`` for a college game's rows under its ESPN number over its days (step AJP): the play file's
+    with ``suffix`` "", its box copy's with BOX_SUFFIX. By the primary key (sport, season, period, game_id), as
+    every lookup here is (`_season_terms`). ``("", [])`` when the game has no number."""
+    ids = [i + suffix for i in _espn_ids(league, g)]
+    if not ids:
+        return "", []
+    days = _days_around(g["period"])
+    return (f" AND period IN ({','.join('?' * len(days))}) AND game_id IN ({','.join('?' * len(ids))})",
+            [*days, *ids])
+
+
+def _official_codes(hconn, league: str, g: dict) -> dict:
+    """``g`` in its official rows' codes, with the game's kept box numbers moved onto them (step AJP).
+
+    A box number reaches the play file's row of the same player only where the two agree on his school's code, so
+    a game whose play file and schedule spell one school two ways ("AF" and "AFA") kept its box numbers and applied
+    none. Read off the official rows under the game's ESPN number: where exactly one code differs on each side,
+    that school's kept numbers take the official code (box_values) and ``g`` comes back in it. Anything else, or no
+    official rows by the number, returns ``g`` as it is."""
+    nt, nargs = _number_terms(league, g)
+    if not nt or not _by_teams(league, g):
+        return g
+    terms, targs = _season_terms(league, g)
+    codes = {str(c) for row in hconn.execute(
+        f"SELECT DISTINCT team, opponent FROM player_game_logs WHERE sport=?{terms}{nt}",
+        (league, *targs, *nargs)).fetchall() for c in row if c}
+    box = {str(g["home"]), str(g["away"])}
+    only_box, only_official = box - codes, codes - box
+    if len(only_box) != 1 or len(only_official) != 1:
+        return g
+    old, new = next(iter(only_box)), next(iter(only_official))
+    to = lambda t: new if str(t) == old else str(t)                       # noqa: E731
+    days = _days_around(g["period"])
+    hconn.execute(
+        f"UPDATE OR REPLACE box_values SET home=?, away=?, team=CASE WHEN team=? THEN ? ELSE team END "
+        f"WHERE sport=? AND home=? AND away=? AND period IN ({','.join('?' * len(days))})",
+        (to(g["home"]), to(g["away"]), old, new, league, str(g["home"]), str(g["away"]), *days))
+    return {**g, "home": to(g["home"]), "away": to(g["away"])}
 
 
 #: THE MARKETS THE SHARED PARSER DOES NOT WRITE (2026-10-13). The box
@@ -642,12 +744,10 @@ def ingest_for_open(lconn, hconn, league: str, log=print,
     # And the box score's numbers are the ones college grades on (BOX_GRADES).
     box = {"kept": 0, "applied": 0, "unmatched": 0}
     if league in BOX_GRADES:
-        for g in provisional_games(hconn, league, today=today):
-            if has_official_rows(hconn, league, g):
-                got = settle_provisional(hconn, league, g)
-                res["purged"] += got["purged"]
-                for k in box:
-                    box[k] += got[k]
+        got = settle_box_copies(hconn, league, today=today)
+        res["purged"] += got["purged"]
+        for k in box:
+            box[k] += got[k]
         # EVERY KEPT BOX NUMBER AGAIN, ONCE A DAY (2026-11-16). Until now only a
         # play-file backfill re-applied them, weekly in season, so a box line
         # lost between two backfills (Jeremiah Smith's 14 November, step TT)

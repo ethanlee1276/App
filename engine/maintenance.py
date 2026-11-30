@@ -3088,7 +3088,7 @@ def run_cfb_census(log=print, today: _dt.date | None = None, path=None, state_pa
     try:
         conn = db.connect(str(db_path))
         try:
-            got = cfbdedupe.census(conn, season)
+            got = cfbdedupe.census(conn, season, today=today)
         finally:
             conn.close()
     except Exception as exc:                                  # noqa: BLE001
@@ -3100,6 +3100,34 @@ def run_cfb_census(log=print, today: _dt.date | None = None, path=None, state_pa
         f"{got['copies']:,} extra row(s), {got['since']['copies']:,} of them in games since "
         f"{got['since']['day']} (steps AFG, AHV)")
     return doc
+
+
+def run_cfb_box_copies(log=print, today: _dt.date | None = None, path=None) -> dict:
+    """The recent college games whose play-file rows are on file lose their same-night box copies, the box
+    score's numbers placed on the play file's rows first (engine/boxsettle.settle_box_copies, step AJP). Fetches
+    nothing; never raises. {} without the file, in the suite's sandbox, or when it failed."""
+    from . import boxsettle, db, modelstate
+    if path is None and os.environ.get(modelstate.ENV_VAR):
+        return {}
+    db_path = Path(path or db.DEFAULT_DB)
+    if not db_path.exists():
+        return {}
+    try:
+        conn = db.connect(str(db_path))
+        try:
+            got = boxsettle.settle_box_copies(conn, "cfb", today=today)
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception as exc:                                  # noqa: BLE001
+        log(f"  ⚠️  the college box copies not settled ({type(exc).__name__}: {exc})")
+        return {}
+    if got["purged"] or got["applied"]:
+        from . import logcache
+        logcache.forget("cfb")
+        log(f"  cfb box copies: {got['purged']:,} provisional row(s) gone, {got['applied']:,} play-file row(s) took "
+            f"the box score's number (step AJP)")
+    return got
 
 
 def _run_cfb_census(log, today) -> None:
@@ -3885,6 +3913,8 @@ def _run_chores(state: dict, state_path: Path, today: _dt.date, harvest: bool, l
                         log(f"  ⚠️  cfb rank fit skipped: {_rexc}")
         except Exception as exc:  # noqa: BLE001
             log(f"  ⚠️  cfb player backfill failed: {exc}")
+        # THE BOX COPIES OF THE GAMES IT HAS FILED GO NOW, open props or not (step AJP).
+        run_cfb_box_copies(log, today)
         # THE COLLEGE COPIES, COUNTED, once the night's rows are in (step AFG).
         _run_cfb_census(log, today)
 

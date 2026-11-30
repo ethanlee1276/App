@@ -9883,6 +9883,27 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJP. A college game whose two feeds spell a school two ways is filed once** (step 1059; 30 November; nothing
+to run). Your cleanup (RUN_NEXT 00t) worked. The heartbeat's college copy count went from 34,326 on 27 November to
+3,507 this morning, and "a day apart" and "same day" are gone. One game of this weekend still sat twice: Air Force
+at New Mexico on the 27th. The play file calls Air Force "AF"; the schedule, and the box copy taken off it, call it
+"AFA". The settle looked for the game's play-file rows by its two teams, so it never found them. The box copy was
+never removed (212 rows), and the box score's numbers, which a college bet grades on, never reached the play file.
+
+- **The game is now also found by its ESPN number.** Both feeds key it by the same number ("401864546" and
+  "401864546-box"), so the settle asks by that number too and removes the copy whatever code it carries. When one
+  school is spelled two ways, the box numbers kept for grading move to the play file's spelling first.
+- **Every night, open props or not.** The settle pass reads college box scores only while a college prop is still
+  open, and a college game's props settle the night it ends. So in a week with no college game, a copy waited for
+  the next college prop. The nightly run now settles the copies right after it pulls the play file, before the
+  count. The Air Force copy goes on tonight's nightly run.
+- **What is left is mostly two players of one name.** "Other" (1,674 rows) is mostly that: its newest example is AJ
+  Johnson of UAB and AJ Johnson of FAU on 28 November, two players. "The other side" (1,621) has nothing newer than
+  21 November, so this weekend's games added none.
+- **The nightly count says more.** It lists the last week's games apart, with up to four examples a kind, so a real
+  copy can no longer hide behind a namesake in the one example it showed. It also counts the copies whose two rows
+  carry one game's number, which two players of one name never do. I read it after tonight's run.
+
 **AJO. Round six of my own ideas: what I measured, and none of it changes a number** (step 1058; 30 November;
 nothing to run).
 
@@ -10929,6 +10950,11 @@ UTSA at Texas on 19 and 20 September. The writer:
   the new day-after rows too. What it leaves, by design, is "the other side" (1,594 rows, 827 of them zeros): the
   same ESPN game a day apart with the two schools swapped, an old wrong-side line from before AHV. It keeps those
   because the two rows share neither school, which is how it tells two players of one name apart.
+- **Read after rivalry weekend (30 November, the count at 07:05 UTC).** Your cleanup ran: 34,326 copies down to
+  3,507 ("the other side" 1,621, "other" 1,674, "another code" 212), and "a day apart" and "same day" are gone. The
+  new writers filed this weekend's games once with one exception: Air Force at New Mexico on 27 November, under
+  "AF" in the play file and "AFA" in its box copy, which the settle could not match. Fixed in step AJP. "Other"'s
+  newest is two players of one name (AJ Johnson, UAB and FAU, 28 November); "the other side"'s is 21 November.
 
 **AHU. College's bold picks are matched; whether they hold up is now on the heartbeat** (step 1013; 26 November;
 nothing to run). Step AFR asked why the NFL's "bolder than the books" picks were a kind on paper (said 72%, hit 51%

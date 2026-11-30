@@ -191,7 +191,7 @@ def test_the_nightly_count_says_the_copies_since_the_cleanup():
     assert got["markets"]["the other side"] == {"pass_yds": 1} and got["markets"]["other"] == {"rush_yds": 1}
     assert got["zeros"] == {}, "every fixture row carries a number"
     launch = (ROOT / "launch.py").read_text(encoding="utf-8")
-    assert '"since", "latest", "markets", "zeros") if k in doc}' in launch
+    assert '"since", "latest", "markets", "zeros", "one_number", "week") if k in doc}' in launch
 
 
 def test_a_box_copy_is_one_copy_across_the_nightly_rekey():

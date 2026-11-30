@@ -3,6 +3,12 @@
   "entries": [
     {
       "date": "2026-11-30",
+      "kind": "fix",
+      "title": "A college game whose two feeds spell a school two ways is filed once",
+      "body": "Air Force at New Mexico on 27 November sat in the stat history twice. The play-by-play file calls Air Force \"AF\", the schedule and the same-night box score call it \"AFA\", and the step that replaces the box score's copy once the play file lands looked for the game by its two teams, so it never found it. The box copy stayed, and the box score's numbers, which college props grade on, never reached the play file's rows. Both feeds key the game by the same ESPN number, so the game is now also found by that number, the box numbers move onto the play file's spelling, and the copy goes, every night right after the play file is pulled rather than only while a college prop is still open. The nightly copy count now lists the last week's games separately and says which copies sit under one game's number, which two players of one name never do."
+    },
+    {
+      "date": "2026-11-30",
       "kind": "refuse",
       "title": "Round six, measured: offensive lines, team totals and more, nothing else changes",
       "body": "Two or more starting offensive linemen out did not move a quarterback's passing, a back's carries or yards, or the receivers' catches or yards by enough to size in any test season since 2017; touchdowns ran about 13% lower, but too unevenly to price, so the short line stays a warning on the card. When the books expect a team to score more than usual, its passing and receiving yards rose a little, but the fit was worse in a season it had not seen. Alternate-line Most Likely picks outside the NBA did about as well as the main line. NBA Edge overs, outside the shared side and points, went 26-29 while its unders went 99-77, which the bigger under stake already reflects. The shared-side rule held on Sunday's games. Stale-line touchdown and home-run flags show big returns, but those flags include clearly wrong quotes, so they are not promoted. How far a receiver gets from the nearest defender, from the league's tracking numbers, said nothing about his next game beyond his form. None changes a number."

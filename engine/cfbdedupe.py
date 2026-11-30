@@ -244,6 +244,19 @@ CENSUS_EXAMPLES = 2
 #: only have been filed since, so `census` counts those apart ("since"): a writer still filing copies shows
 #: there the next night, whatever the old rows do (step AHV, 26 November 2026).
 CLEANED = "2026-11-14"
+#: THE LAST WEEK'S GAMES, COUNTED APART (step AJP, 30 November 2026). `latest` keeps one example a kind, the first
+#: of the newest day in name order, so a real copy that day can sit behind two players of one name: rivalry
+#: weekend's "other" read AJ Johnson of UAB and AJ Johnson of FAU, two players. `week` counts the copies of the
+#: games played in the WEEK_DAYS days before the count's day, by kind and ids, with up to WEEK_EXAMPLES examples a
+#: kind, so what the writers filed that week reads whatever is older.
+WEEK_DAYS = 7
+WEEK_EXAMPLES = 4
+
+
+def _number(gid) -> str:
+    """A game id without the provisional mark: ESPN's number or an away@home key."""
+    g = str(gid or "")
+    return g[:-len(BOX)] if g.endswith(BOX) else g
 
 
 def _id_shape(gid) -> str:
@@ -269,18 +282,23 @@ def copy_kind(head, row) -> str:
     return KINDS[5]
 
 
-def census(conn, season: int) -> dict:
+def census(conn, season: int, today: _dt.date | None = None) -> dict:
     """A season's stored copies, counted: {"rows": rows read, "games": player-games filed more than once,
     "copies": rows beyond the first of their game, "kinds": {kind: rows}, "ids": {kind: {"espn+box": rows}},
     "examples": {kind: ["player, market, day: ids"]}, "since": {"day": CLEANED, "copies", "kinds"} for games
     played on or after the cleanup, "latest": {kind: the newest game's example}, "markets": {kind: its four
-    commonest markets}, "zeros": {kind: copies where both rows read 0}}. Writes nothing. Copies are
+    commonest markets}, "zeros": {kind: copies where both rows read 0}, "one_number": {kind: copies whose two ids
+    name one game, the box mark aside, so never two players of one name}, "week": {"from", "copies", "kinds",
+    "ids", "one_number", "examples"} for the games of the WEEK_DAYS days before ``today``}. Writes nothing. Copies are
     found as `plan_logs` finds them, a day or less apart, but within one player's market whatever the teams
     (`copy_kind`): "the other side" and "other" can be two players of one name, and the cleanup leaves them."""
     q = ("SELECT period, game_id, player, team, opponent, market, value FROM player_game_logs "
          "WHERE sport='cfb' AND season=? ORDER BY market, player, period")
+    week_from = ((today or _dt.date.today()) - _dt.timedelta(days=WEEK_DAYS)).isoformat()
     out = {"rows": 0, "games": 0, "copies": 0, "kinds": {}, "ids": {}, "examples": {},
-           "since": {"day": CLEANED, "copies": 0, "kinds": {}}, "latest": {}, "markets": {}, "zeros": {}}
+           "since": {"day": CLEANED, "copies": 0, "kinds": {}}, "latest": {}, "markets": {}, "zeros": {},
+           "one_number": {},
+           "week": {"from": week_from, "copies": 0, "kinds": {}, "ids": {}, "one_number": {}, "examples": {}}}
     newest: dict = {}
     games: set = set()
     key, buf = None, []
@@ -315,6 +333,20 @@ def census(conn, season: int) -> dict:
                 if day > newest.get(kind, ""):
                     newest[kind] = day
                     out["latest"][kind] = said
+                one = _number(head["game_id"]) == _number(r["game_id"])
+                if one:
+                    out["one_number"][kind] = out["one_number"].get(kind, 0) + 1
+                if day >= week_from:
+                    wk = out["week"]
+                    wk["copies"] += 1
+                    wk["kinds"][kind] = wk["kinds"].get(kind, 0) + 1
+                    wids = wk["ids"].setdefault(kind, {})
+                    wids[shape] = wids.get(shape, 0) + 1
+                    if one:
+                        wk["one_number"][kind] = wk["one_number"].get(kind, 0) + 1
+                    wex = wk["examples"].setdefault(kind, [])
+                    if len(wex) < WEEK_EXAMPLES:
+                        wex.append(said)
 
     for r in conn.execute(q, (int(season),)):
         out["rows"] += 1
