@@ -9894,6 +9894,14 @@ season, so it reads as before. A regular is 20+ minutes in three of the club's l
 already shows in his teammates' recent numbers and counts for nothing.
 `sudo ./deploy/setenv.sh HOOPS_SITTING_REGULAR off` turns it off.
 
+- **Tried beside it and left out.** Reading tonight's absences against the absences already behind each player's
+  recent games (so a returning star takes his share back) was better in four NBA seasons but worse in one, and worse
+  than tonight-only in four college seasons. A defense read by position (what it gives up to guards, forwards and
+  centers apart) was worse than today's single read in every market and season. In hockey, the skaters who play when
+  a regular sits score a little less, not more, and it was mixed.
+- **One to watch.** Hockey's "no goal" picks (the anytime-goal under) won 17 of 35 against the 66% we said, while
+  the same bet as "goals under 0.5" won 71% of 331 against 67%. Too few to act on; I'll look again at 100.
+
 **AJX. A goalie faces fewer shots at home** (step 1067; 30 November; nothing to run, the same switch as AJW). A
 goalie's saves come from his team's shots allowed times the opponent's shots taken, both read over home and road
 games alike, but a side at home faces about 4% fewer. On five NHL seasons of box scores, each held out, reading
