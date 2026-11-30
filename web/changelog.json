@@ -4,6 +4,12 @@
     {
       "date": "2026-11-30",
       "kind": "model",
+      "title": "A basketball player's rate leans to his newest games",
+      "body": "A player's rate a minute summed his last twenty games flat, so a game three weeks back counted as much as last night's. Weighted toward the newest games and measured against the board's own rates on five seasons of box scores, each held out, it was closer in every season for the NBA's points, assists, rebounds, threes, blocks and steals, and for college's points, rebounds and assists. Turnovers, college threes and the WNBA read as before."
+    },
+    {
+      "date": "2026-11-30",
+      "kind": "model",
       "title": "When an NBA regular sits, his teammates steal and block less",
       "body": "With the same share of the club's points a ruled-out regular leaves, his teammates' steals and blocks a minute run the other way from their points: about a quarter and a third of that share lower. On five NBA seasons of box scores, each held out, both were closer in every season. Turnovers moved too little to read."
     },

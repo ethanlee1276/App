@@ -96,24 +96,27 @@ def game_shots(g: dict) -> dict | None:
     return out
 
 
-def sums(games: list) -> dict:
+def sums(games: list, wts: list | None = None) -> dict:
     """Totals over games that carry their shot columns, with the minutes
-    and points of exactly those games."""
+    and points of exactly those games; each game times its weight in
+    ``wts`` when given (engine/nba/recency.weights, step AKD)."""
     tot = dict.fromkeys(SHOT_KEYS + ("min", "pts"), 0.0)
     tot["games"] = 0
-    for g in games or []:
+    for i, g in enumerate(games or []):
         s = game_shots(g)
         if s is None:
             continue
+        w = 1.0 if wts is None else (wts[i] if i < len(wts) else 0.0)
         for k, v in s.items():
-            tot[k] += v
-        tot["min"] += float(_num(g.get("min")) or 0.0)
-        tot["pts"] += float(_num(g.get("pts")) or 0.0)
+            tot[k] += w * v
+        tot["min"] += w * float(_num(g.get("min")) or 0.0)
+        tot["pts"] += w * float(_num(g.get("pts")) or 0.0)
         tot["games"] += 1
     return tot
 
 
-def bundle(recent: list, longrun: list, league: dict | None = None, league_key: str = "nba") -> dict | None:
+def bundle(recent: list, longrun: list, league: dict | None = None, league_key: str = "nba",
+           market: str | None = None) -> dict | None:
     """What a prop carries for the read: ``{"recent": sums, "long": sums,
     "league": pcts}`` — ``recent`` the games his rate is read from (his
     newest first, each a stored game ``{market: value}``), ``longrun`` his
@@ -126,6 +129,12 @@ def bundle(recent: list, longrun: list, league: dict | None = None, league_key: 
         return None
     lg = dict(LEAGUE_FALLBACK_BY.get(league_key, LEAGUE_FALLBACK))
     lg.update({k: v for k, v in (league or {}).items() if k in lg and v})
+    # His shot volume leans to his newest games as his rate does (engine/nba/recency, step AKD): the rebuilt and the
+    # raw rate both read the weighted twenty, so the multiplier swaps like for like. The long-run percentages do not.
+    from . import recency as _recency
+    hl = _recency.half_life(league_key, market or "pts")
+    if hl:
+        r = sums(recent, _recency.weights([(g or {}).get("min") for g in recent], hl))
     return {"recent": r, "long": sums(longrun or recent), "league": lg}
 
 

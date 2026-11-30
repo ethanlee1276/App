@@ -133,7 +133,24 @@ def bundle(recent, recent_dates, longrun, starter, league: str = "nba") -> dict 
         return None
     seen = {str(d) for d in (recent_dates or [])}
     older = [g for d, g in (longrun or []) if str(d) not in seen]
-    return {"recent": sums(recent), "older": sums(older), "starter": bool(starter),
+    rec = sums(recent)
+    # The twenty lean to his newest games as his rate does (engine/nba/recency, step AKD): each stat's rate over them
+    # is the weighted one, and their minutes keep their flat weight beside the older games.
+    from . import recency as _recency
+    for k in KEYS:
+        hl = _recency.half_life(league, k)
+        if hl and rec[k][1] > 0:
+            wts = _recency.weights([(g or {}).get("min") for g in recent], hl)
+            v_w = m_w = 0.0
+            for w, g in zip(wts, recent):
+                v, m = _num((g or {}).get(k)), _num((g or {}).get("min"))
+                if v is None or m is None or m <= 0:
+                    continue
+                v_w += w * v
+                m_w += w * m
+            if m_w > 0:
+                rec[k] = (v_w / m_w * rec[k][1], rec[k][1])
+    return {"recent": rec, "older": sums(older), "starter": bool(starter),
             "league": league if league in LEAGUE_BY else "nba"}
 
 

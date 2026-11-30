@@ -38,10 +38,16 @@ MARKET_LABELS = {"pts": "Points", "reb": "Rebounds", "ast": "Assists",
 HIGH_HOLD_MARKETS = ("fg3m", "stl", "blk", "tov")
 
 
-def _rate_per_min(minutes: list[float], values: list[float]) -> float | None:
+def _rate_per_min(minutes: list[float], values: list[float], half_life: float | None = None) -> float | None:
+    """His rate a minute over the games he played (newest first). With ``half_life`` (engine/nba/recency, step AKD)
+    each game weighs ``0.5 ** (i / half_life)``, ``i`` games back among the games he played."""
     pairs = [(m, v) for m, v in zip(minutes, values) if m > 0]
     if len(pairs) < 3:
         return None
+    if half_life:
+        ws = [0.5 ** (i / half_life) for i in range(len(pairs))]
+        tm = sum(w * m for w, (m, _) in zip(ws, pairs))
+        return (sum(w * v for w, (_, v) in zip(ws, pairs)) / tm) if tm > 0 else None
     tm = sum(m for m, _ in pairs)
     return (sum(v for _, v in pairs) / tm) if tm > 0 else None
 
@@ -84,7 +90,10 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
                    if _grow != 1.0 and isinstance(_older, list) and len(_older) == len(values) else values)
     grow_note = (f"His games from last season read {(_grow - 1) * 100:.0f}% up in his rate "
                  f"(measured: a college player grows a year)") if rate_values is not values and any(_older) else ""
-    rate = _rate_per_min(minutes, rate_values)
+    # HIS NEWEST GAMES LEAN IN (engine/nba/recency, step AKD): the twenty weighted toward last night, as the shooting
+    # and rates reads below weigh the same games.
+    from . import recency as _recency
+    rate = _rate_per_min(minutes, rate_values, _recency.half_life(tune.key, stat))
     if base is None or rate is None:
         return {"skip": "thin sample — under 3 usable games"}
     # A ROLE THAT JUST JUMPED (engine/nba/minutes.role_jump, measured

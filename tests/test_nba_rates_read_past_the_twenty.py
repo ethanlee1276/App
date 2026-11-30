@@ -218,12 +218,26 @@ def test_the_build_the_replay_and_the_fitters_hand_it_the_same_read():
     games = [_game(reb=5.0 + (i % 3)) for i in range(70)]
     dates = sorted(_days(70))
     e = {"name": "A", "games": games, "dates": dates, "starters": [True] * 70}
-    read = HR._rates(e, 65, "nba")
+    # Which games: read with the twenty flat (the weights of step AKD are engine/nba/recency's own test).
+    import os
+    old_env = os.environ.get("HOOPS_RATE_RECENCY")
+    os.environ["HOOPS_RATE_RECENCY"] = "off"
+    try:
+        read = HR._rates(e, 65, "nba")
+    finally:
+        if old_env is None:
+            os.environ.pop("HOOPS_RATE_RECENCY", None)
+        else:
+            os.environ["HOOPS_RATE_RECENCY"] = old_env
     assert read and read["starter"] is True
     want_recent = RT.sums(games[45:65])
     want_older = RT.sums(games[5:45])
     assert read["recent"] == want_recent and read["older"] == want_older, \
         "the twenty before it, then the forty past them that make his last sixty"
+    lean = HR._rates(e, 65, "nba")
+    assert lean["older"] == want_older and lean["recent"]["reb"][1] == want_recent["reb"][1], \
+        "the twenty's minutes keep their weight beside the older games"
+    assert lean["recent"]["tov"] == want_recent["tov"], "turnovers read the twenty flat"
     assert HR._rates(e, 65, "wnba") is None
     src = (ROOT / "engine" / "hoopsreplay.py").read_text(encoding="utf-8")
     assert src.count('"rates": _rates(entries[n], i, sport)') == 2, "the replay and the walk"

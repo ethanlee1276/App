@@ -150,7 +150,10 @@ def test_his_rate_reads_only_the_games_that_carry_the_count():
     # Ten games of minutes, steals stored for the newest three: the rate is
     # those three games' steals over those three games' minutes.
     pj = pipeline.project(_prop("stl", [2.0, 1.0, 3.0], minutes=[30.0, 30.0, 30.0] + [36.0] * 7))
-    assert pj["chain"]["base"]["rate_per_min"] == round(6.0 / 90.0, 4)
+    # (Each of the three weighs 0.5 ** (i / 20), newest first: the rate leans to his newest games, step AKD.)
+    ws = [0.5 ** (i / 20.0) for i in range(3)]
+    want = sum(w * v for w, v in zip(ws, (2.0, 1.0, 3.0))) / sum(w * 30.0 for w in ws)
+    assert pj["chain"]["base"]["rate_per_min"] == round(want, 4)
     # ...and a count on fewer stored games than the thin-sample bar is
     # clamped as thin, however many games of minutes he has.
     thin = pipeline.evaluate_prop(_prop("stl", [2.0] * 5, minutes=[32.0] * 15))

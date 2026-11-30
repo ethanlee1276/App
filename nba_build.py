@@ -1996,7 +1996,7 @@ def main() -> None:
                 # 60: the read `pipeline.project` rebuilds points and threes
                 # from (None when the logs carry too few shot columns).
                 "shooting": (_shooting.bundle(h.get("games") or [], _shoot_long.get(prop.player),
-                                              _shoot_lg, args.league)
+                                              _shoot_lg, args.league, market=prop.market)
                              if _shoot_long or _shoot_lg else None),
                 # His older games past those twenty and his role (engine/nba/rates).
                 "rates": (_rates.bundle(h.get("games") or [], h.get("dates") or [],

@@ -191,7 +191,7 @@ def _shooting(e: dict, i: int, sport: str, market: str):
     recent = games[max(0, i - WINDOW):i][::-1]
     longrun = [g for g in games[max(0, i - SH.LONG_GAMES * 2):i][::-1]
                if SH.game_shots(g) is not None][:SH.LONG_GAMES]
-    return SH.bundle(recent, longrun, None, sport)
+    return SH.bundle(recent, longrun, None, sport, market=market)
 
 
 def _rates(e: dict, i: int, sport: str):

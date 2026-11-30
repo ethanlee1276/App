@@ -9883,6 +9883,18 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKD. A basketball player's rate leans to his newest games** (step 1073; 30 November; nothing to run, one thing you
+can switch off). Round ten, fourth find, and the biggest. A player's rate a minute summed his last twenty games
+flat, so a game three weeks back counted as much as last night's. I weighted them toward the newest (each game back
+counts a little less: half as much ten games back) and measured it against the board's own rates, the points rebuilt
+from shot volume and the rebounds and assists read past the twenty, on five seasons of box scores, each held out.
+NBA: closer in every season for points (0.23% to 0.55% of the error), assists (0.41% to 0.81%), rebounds (0.09% to
+0.36%), threes (0.13% to 0.22%), and with a slower lean (half as much twenty games back) blocks (0.04% to 0.10%) and
+steals (0.00% to 0.03%). College: points (0.14% to 1.07%), rebounds (0.19% to 0.53%) and assists (0.26% to 0.57%).
+Turnovers, college threes (worse in 2022) and the WNBA (worse in 2022) read as before. The shooting and rates reads
+weigh the same games, so each swaps like for like.
+`sudo ./deploy/setenv.sh HOOPS_RATE_RECENCY off` turns it off.
+
 **AKC. A sitting regular's teammates steal and block less, in the NBA** (step 1072; 30 November; nothing to run, one
 thing you can switch off). Round ten, third find, and it runs the other way from points. With the same share AJY
 reads (the ruled-out regulars' share of the club's points over its last ten games), on five NBA seasons of box
