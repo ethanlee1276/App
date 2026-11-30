@@ -1334,6 +1334,8 @@ def main() -> None:
 
     _clock.mark("schedule")
     picks_result = None
+    # The slate's gate misses, for the looser-gates book (step AJN); empty on a night with no slate.
+    near_rows: list = []
     # The slate's game lines for the Pick of the Day (`potd.game_lines`),
     # filled once the odds are on the slate; empty on a night with none.
     potd_lines: list = []
@@ -1921,6 +1923,9 @@ def main() -> None:
             "games": len(games), "odds": odds_note,
             "teams_on_b2b": sorted(played_yday & teams),
         })
+        # The gate misses, for the looser-gates book (step AJN): journaled below, never published (each row is a
+        # priced prop with our chance, as paid as a pick), so they leave the result before it joins the board.
+        near_rows = picks_result.pop("near_miss_rows", None) or []
         out.update(status="slate", **picks_result)
         # WHAT THE BOOKS POSTED for each game the league's prop pulls bought
         # (engine/propmenu, 2026-11-14): books, standard player markets,
@@ -2336,6 +2341,11 @@ def main() -> None:
             st = ledger.log_stale_flags(
                 lconn, {"sport": args.league, "date": args.date,
                         "market_scan": out.get("market_scan") or {}})
+            # The props this board priced and did not post, on paper (ledger.log_prop_near_misses, step AJN).
+            _nm_n = ledger.log_prop_near_misses(lconn, {"sport": args.league, "date": args.date,
+                                                        "recommendations": near_rows})
+            if _nm_n:
+                print(f"  Looser-gates book: {_nm_n} near-miss prop(s) journaled on paper.")
             # The first-basket picks (Long Shots), on paper at 0.1u like the
             # football boards' first-touchdown picks; graded off the box's
             # shots (engine/firstbasket.settle).

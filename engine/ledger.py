@@ -3021,6 +3021,139 @@ def log_near_misses(conn, result: dict, flat_stake: float = 0.1) -> int:
     return n
 
 
+#: EVERY LEAGUE'S NEAR-MISSES, ON PAPER (step AJN, 30 November 2026; Ethan, 29 November: "create new ideas that
+#: could help select better picks ... edge bets ... for all sports"). Baseball's sampler above has journaled the
+#: props that just missed its bar since August, and it answered its question: 3,577 graded at a flat 0.1u made +2.7%,
+#: its unders 1,111-605 (+9.6 units) where its overs broke even. No other league had one, so whether the football,
+#: basketball and hockey Edge bars sit in the right place could not be read anywhere: the record grades only what a
+#: board posted. This journals, each build, the props a board priced at a real book and did NOT post whose value per
+#: unit at our own chance is no worse than NEAR_EV_FLOOR — the best NEAR_PER_BUILD of them, best first — flat 0.1u,
+#: no dollars, in the same looser-gates book (category 'loose'): never staked, never in the headline record, graded
+#: by the settle pass like every other row. `near_miss_book` reads it back per league and side. It promotes nothing:
+#: a league's bar moves only by a later step made with that record in hand.
+#:
+#: The markets each league's settle pass already grades (the Edge and Most Likely books journal all of them):
+#: football's volume and yardage markets, basketball's box-score counts, hockey's skater and goalie counts.
+#: Touchdowns and the other long shots keep their own book (LONGSHOT_MARKETS).
+NEAR_PROP_MARKETS = frozenset({
+    "receptions", "rec_yds", "rush_yds", "rush_att", "pass_yds", "pass_att", "pass_cmp", "pass_td", "pass_int",
+    "rush_rec_yds", "tackles_ast", "kick_pts",
+    "pts", "reb", "ast", "fg3m", "stl", "blk", "reb_ast", "pra", "pts_reb", "pts_ast",
+    "sog", "points", "assists", "goals", "saves", "blocks"})
+#: How far below break-even a prop's value per unit may sit and still count as a near-miss: three cents a unit, about
+#: a point and a half of chance at an even price.
+NEAR_EV_FLOOR = -0.03
+#: The most near-misses one build journals. A board rebuilds every few minutes and a re-quoted prop keeps its first
+#: row (the pick key), so this bounds each build, not the day.
+NEAR_PER_BUILD = 40
+#: The grade a near-miss row carries, so the record can tell it from baseball's.
+NEAR_GRADE = "Near miss"
+
+
+def near_ev(p: float, odds: int) -> float:
+    """Value per unit staked at chance ``p`` and American ``odds``."""
+    dec = 1.0 + (odds / 100.0 if odds > 0 else 100.0 / -odds)
+    return p * (dec - 1.0) - (1.0 - p)
+
+
+def log_prop_near_misses(conn, result: dict, flat_stake: float = 0.1, limit: int = NEAR_PER_BUILD) -> int:
+    """Journal a board's near-miss props — category 'loose', on paper (NEAR_PROP_MARKETS above).
+
+    ``result`` is the board's own payload (or the part of it a build hands the journal): its ``recommendations`` are
+    read, and a row counts when the board did not post it (not ``recommended``, not a pick the record alone held, which
+    `log_recommendations` already papers), it carries a real book's price (``has_market`` not False, a named book that
+    is not a proxy), our chance and the price are numbers, its market is in NEAR_PROP_MARKETS, its game has not
+    started (`in_play_reason`), and its value per unit at our chance is at least NEAR_EV_FLOOR. Best value first, at
+    most ``limit``. Returns how many rows were written. The sport is named or nothing is written (`log_stale_flags`
+    says why a default here would file one league's rows under another's)."""
+    sport = str(result.get("sport") or "").strip().lower()
+    if not sport:
+        raise ValueError("log_prop_near_misses needs the sport in the payload")
+    date = result.get("date", "")
+    kick = _kickoff_map(result)
+    now = datetime.datetime.utcnow().isoformat(timespec="seconds")
+    cands = []
+    for r in result.get("recommendations") or []:
+        if not isinstance(r, dict) or r.get("recommended") or record_held(r):
+            continue
+        if r.get("market") not in NEAR_PROP_MARKETS or r.get("has_market") is False or not r.get("player"):
+            continue
+        if str(r.get("book") or "").strip().lower() in ("", "proxy"):
+            continue
+        try:
+            odds = int(r.get("odds"))
+            p = float(r.get("hit_prob"))
+            line = float(r.get("line"))
+        except (TypeError, ValueError):
+            continue
+        if not odds or not 0.0 < p < 1.0:
+            continue
+        ev = near_ev(p, odds)
+        if ev < NEAR_EV_FLOOR or in_play_reason(r, kick):
+            continue
+        cands.append((ev, r, odds, p, line))
+    cands.sort(key=lambda c: -c[0])
+    n = 0
+    for ev, r, odds, p, line in cands[:max(0, int(limit))]:
+        cur = _insert_bet(conn,
+            "INSERT OR IGNORE INTO bets (game_day, ts, sport, date, player, market, side, "
+            "line, book, odds, projection, hit_prob, edge, confidence, grade, "
+            "stake_units, stake_dollars, move_delta, move_steam, status, category) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'open', 'loose')",
+            (game_day_for(r, date), now, sport, date, r["player"], r["market"],
+             str(r.get("side") or "OVER").upper(), line, r.get("book", ""), odds, r.get("projection"),
+             round(p, 4), round(ev, 4), None, NEAR_GRADE, flat_stake, 0.0,
+             r.get("move_delta"), r.get("move_steam")),
+            one_side=True)
+        _stamp_team(conn, cur, r)
+        n += cur.rowcount
+    conn.commit()
+    return n
+
+
+def near_miss_book(conn, since: str | None = None) -> dict:
+    """``{sport: {"n", "w", "l", "net_u", "staked", "roi", "sides": {side: {...}}, "markets": {market: {side:
+    {...}}}}}`` — the looser-gates book (category 'loose') per league, split by the side each near-miss took, the
+    record step AJN's question is read on (does a league's bar leave money behind, and on which side?). Settled rows
+    only; a push risked nothing and stays out of the stake, as everywhere on the record."""
+    _bench, _bargs = off_record_sql()
+    win = (" AND date >= ?" if since else "") + _bench
+    args: tuple = ((since,) if since else ()) + _bargs
+
+    def cell() -> dict:
+        return {"n": 0, "w": 0, "l": 0, "net_u": 0.0, "staked": 0.0}
+
+    def add(c: dict, r) -> None:
+        c["n"] += r["n"]; c["w"] += r["w"] or 0; c["l"] += r["l"] or 0
+        c["net_u"] += r["u"]; c["staked"] += r["s"]
+
+    def done(c: dict) -> dict:
+        c["roi"] = round(c["net_u"] / c["staked"], 4) if c["staked"] else 0.0
+        c["net_u"], c["staked"] = round(c["net_u"], 2), round(c["staked"], 2)
+        return c
+    out: dict = {}
+    for r in conn.execute(
+            "SELECT sport, market, UPPER(COALESCE(side, 'OVER')) side, COUNT(*) n, SUM(status='won') w, "
+            "SUM(status='lost') l, COALESCE(SUM(pnl_units),0) u, "
+            "COALESCE(SUM(CASE WHEN status='push' THEN 0 ELSE stake_units END),0) s "
+            "FROM bets WHERE category='loose' AND status IN ('won','lost','push')" + win
+            + " GROUP BY sport, market, UPPER(COALESCE(side, 'OVER'))", args):
+        if not r["sport"]:
+            continue
+        sp = out.setdefault(r["sport"], {**cell(), "sides": {}, "markets": {}})
+        add(sp, r)
+        add(sp["sides"].setdefault(r["side"], cell()), r)
+        add(sp["markets"].setdefault(r["market"], {}).setdefault(r["side"], cell()), r)
+    for sp in out.values():
+        done(sp)
+        for c in sp["sides"].values():
+            done(c)
+        for m in sp["markets"].values():
+            for c in m.values():
+                done(c)
+    return out
+
+
 def loose_report(conn, since: str | None = None) -> dict:
     """The looser-gates scoreboard: flat-stake record for the near-miss
     bucket, plus the decision framing the Record page renders."""
@@ -12649,6 +12782,8 @@ def export_json(conn, path) -> None:
         "stale_verdicts": stale_verdict(conn, since=since),
         "form_sampler": form_report(conn, since=since),
         "loose_sampler": loose_report(conn, since=since),
+        # …and every league's near-misses in it, by side (`log_prop_near_misses`, step AJN).
+        "near_miss_book": near_miss_book(conn, since=since),
         # THE PREDICTION DESK — Kalshi paper book (sports cross-model +
         # weather-vs-forecast), earning its stakes on the same terms as
         # every other unproven bucket. See docs/PREDICTION_DESK.md.

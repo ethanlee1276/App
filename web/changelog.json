@@ -2,6 +2,18 @@
   "_note": "The public what's-new feed, rendered at the bottom of the Methodology page. Committed rather than built: web/data/ is generated and gitignored, and this is a written record, not an output. NEWEST FIRST. `kind` is one of ship (a feature), model (the numbers changed), fix (something was wrong), or refuse (something was measured and deliberately not built) — the last one matters as much as the first three, because a decision nobody wrote down gets re-made by somebody who has not seen the reasoning. A `model` entry must name what moved on the board; see engine/ledger.MODEL_ERAS, which the same page renders beside these with the results each era actually produced.",
   "entries": [
     {
+      "date": "2026-11-30",
+      "kind": "refuse",
+      "title": "Round six, measured: offensive lines, team totals and more, nothing else changes",
+      "body": "Two or more starting offensive linemen out did not move a quarterback's passing, a back's carries or yards, or the receivers' catches or yards by enough to size in any test season since 2017; touchdowns ran about 13% lower, but too unevenly to price, so the short line stays a warning on the card. When the books expect a team to score more than usual, its passing and receiving yards rose a little, but the fit was worse in a season it had not seen. Alternate-line Most Likely picks outside the NBA did about as well as the main line. NBA Edge overs, outside the shared side and points, went 26-29 while its unders went 99-77, which the bigger under stake already reflects. The shared-side rule held on Sunday's games. Stale-line touchdown and home-run flags show big returns, but those flags include clearly wrong quotes, so they are not promoted. None changes a number."
+    },
+    {
+      "date": "2026-11-30",
+      "kind": "ship",
+      "title": "Every league's near-miss props are graded on paper",
+      "body": "The record grades only what a board posted, so whether each league's Edge bar sits in the right place could not be read. Baseball has journaled its near-misses since August, and there they made +2.7% at flat stakes, the unders 1,111-605 and the overs even. Now every football, college, basketball and hockey build does the same: the props it priced at a real book and did not post, no more than three cents a unit short of break-even at our chance, the best 40 a build, at 0.1 unit with no money on them, in the looser-gates book. They are never staked and never in the headline record. The Record page shows each league's unders and overs as they grade. Today's picks do not change."
+    },
+    {
       "date": "2026-11-29",
       "kind": "refuse",
       "title": "Round five, measured: game-line angles, rest and more, nothing else changes",

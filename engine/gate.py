@@ -238,6 +238,9 @@ PAID_KEYS = (
     # `recommendations`, so its rows ARE recommendation rows.
     "near_miss",
     "priced_out",
+    # …and the basketball slate's every gate miss (engine/nba/pipeline, step AJN), which the build journals and takes
+    # out of the board before it is written; named here too so a future merge cannot publish it.
+    "near_miss_rows",
     # TONIGHT'S OPEN POSITIONS. Every row carries player, market, side,
     # line, the price we took and the stake — which is tonight's card
     # with "already placed" written on it, and worth exactly as much to

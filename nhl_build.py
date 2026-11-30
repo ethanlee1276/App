@@ -1210,11 +1210,14 @@ def journal(out: dict, date: str) -> None:
                                            "recommendations": picks}) if picks else 0
     ml = ledger.log_most_likely(lconn, {"sport": SPORT, "date": date, "games": out.get("games"),
                                         "most_likely": out.get("most_likely") or []})
+    # The props this board priced and did not post, on paper (ledger.log_prop_near_misses, step AJN).
+    nm = ledger.log_prop_near_misses(lconn, {"sport": SPORT, "date": date, "games": out.get("games"),
+                                             "recommendations": out.get("recommendations") or []})
     lb = likelyboard.journal(lconn, out, SPORT, date)
     potd = ledger.log_pick_of_the_day(lconn, out.get("pick_of_the_day") or {})
     settled = ledger.settle_and_export(lconn, connect(), sport=SPORT, logged=n)
     print(f"Journal: {n} NHL Edge pick(s) on paper, {ml} Most Likely, {lb} board row(s)"
-          f"{', Pick of the Day' if potd else ''}; {settled} settled.")
+          f"{', Pick of the Day' if potd else ''}, {nm} near-miss prop(s) on paper; {settled} settled.")
 
 
 def main() -> None:

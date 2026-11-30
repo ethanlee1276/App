@@ -1957,6 +1957,12 @@ def main() -> None:
                         "long_shots": result.get("long_shots") or []})
             if ls_logged:
                 print(f"Long shots: {ls_logged} first-touchdown pick(s) journaled.")
+            # The props this board priced and did not post, on paper (ledger.log_prop_near_misses, step AJN).
+            _nm_n = ledger.log_prop_near_misses(
+                lconn, {"sport": "nfl", "date": result.get("date", ""), "games": result.get("games") or [],
+                        "recommendations": result.get("recommendations") or []})
+            if _nm_n:
+                print(f"Looser-gates book: {_nm_n} near-miss prop(s) journaled on paper.")
             # THE LIKELIHOOD BOARD, to its own bucket. Ethan, 2026-08-30:
             # "which bets do we trust more as now its confusing. also
             # which ones are we recording?" The answer was that we

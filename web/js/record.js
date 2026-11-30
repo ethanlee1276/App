@@ -546,6 +546,32 @@ function recBenchNote(st, scope) {
     `<p class="rec-gp-close">${escapeHtml(b.why || "")}</p>`).join("")}</div>`;
 }
 
+/* THE PROPS EACH BOARD PRICED AND DID NOT POST, BY SIDE (ledger.near_miss_book, step AJN). Every league's builds
+   journal their near-misses on paper in the looser-gates book, the props closest to the Edge bar that did not
+   clear it; this says, per league, how its unders and its overs have done, which is the question the bar answers:
+   if a side's near-misses make money, the bar is leaving winners behind on that side. Nothing here moves a bar. */
+function recNearMissSides(nb, scope) {
+  const rows = Object.entries(nb || {})
+    .filter(([sp, v]) => (!scope || scope === "all" || sp === scope) && v && (v.w || 0) + (v.l || 0) > 0)
+    .sort((a, b) => (b[1].n || 0) - (a[1].n || 0));
+  if (!rows.length) return "";
+  const side = (nm, c) => c && (c.w || 0) + (c.l || 0)
+    ? `${nm} ${c.w}-${c.l}, ${(c.net_u || 0) >= 0 ? "+" : ""}${(c.net_u || 0).toFixed(2)}u (${fmtRoi(c.roi)})`
+    : `${nm}: none graded yet`;
+  return `
+    <div class="section-title minor">Just missed the bar, by side
+      <span class="sub">— the props each board priced at a real book and did not post, closest to its bar first,
+      graded on paper at 0.1u. If one side's near-misses make money, the bar is leaving winners behind there; this
+      only reports it.</span></div>
+    <div class="card" style="padding:0">${rows.map(([sp, v]) => `<div class="rl-row">
+      <span class="rl-icon">${icon("dash")}</span>
+      <span class="rl-date">${escapeHtml(recLg(sp))}</span>
+      <span class="rl-main">${escapeHtml(side("Unders", (v.sides || {}).UNDER))} · ${
+        escapeHtml(side("Overs", (v.sides || {}).OVER))}</span>
+      <span class="rl-proc">${(v.w || 0) + (v.l || 0)} graded</span>
+    </div>`).join("")}</div>`;
+}
+
 function recShadowBooks(sb, scope, order) {
   const all = !scope || scope === "all";
   return recBookSections(sb, scope, {
@@ -4102,6 +4128,7 @@ function _recordRooms(d, src, pmv, scope, scoped, receipts) {
      // book never prints two W-Ls on one screen.
      + recShadowBooks(d.shadow_books, scope)
      + recStaleLadder(d.stale_verdicts, scope)
+     + recNearMissSides(d.near_miss_book, scope)
      // Polymarket's flags are not wagers in this ledger — they are graded
      // by their own report card. Folding a flag rate into a betting P&L
      // would make both numbers mean nothing.

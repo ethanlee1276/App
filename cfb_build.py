@@ -3055,6 +3055,12 @@ def main() -> None:
         ls_n = ledger.log_longshots(
             lconn, {"sport": "cfb", "date": args.date,
                     "long_shots": out.get("long_shots") or []})
+        # The props this board priced and did not post, on paper (ledger.log_prop_near_misses, step AJN).
+        _nm_n = ledger.log_prop_near_misses(
+            lconn, {"sport": "cfb", "date": args.date, "games": out.get("games") or [],
+                    "recommendations": out.get("recommendations") or []})
+        if _nm_n:
+            print(f"  Looser-gates book: {_nm_n} near-miss prop(s) journaled on paper.")
         # The likelihood board to its own bucket, same as the NFL's — see
         # `ledger.log_most_likely`. College ranks at 0.675 AUC on who
         # scores against the NFL's 0.721, so it needs the settled record

@@ -9883,6 +9883,46 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJO. Round six of my own ideas: what I measured, and none of it changes a number** (step 1058; 30 November;
+nothing to run).
+
+- **A short offensive line and the team's own players.** Two or more starting linemen out did not move a
+  quarterback's passing, a back's carries or rushing yards, or the receivers' catches or yards by enough to size, in
+  any test season from 2017 to 2026. Touchdowns came in about 13% under, but the sizing rule found nothing in two of
+  the four test seasons. The short line stays a warning on the card; your decision on the team hold is unchanged.
+- **The market's expected team score.** When the books expect a team to score more than it usually does, its
+  quarterback threw for a little more and its receivers gained a little more, but each fit was worse in one test
+  season, and passing was worse in three of the six older seasons too. Touchdowns already read the expected score.
+- **Alternate lines outside the NBA.** The NBA's alternate-line Most Likely picks lost to its main line (AJJ).
+  Elsewhere they did about as well as the main line (NFL -1.6% against -3.4%, college -5.7% against -8.1%, hockey
+  -1.1% against -0.3%), so nothing changes there.
+- **The NBA's Most Likely chance.** Since 24 November its overs have hit 70% where the cards said 63% and the price
+  67%. The board's own learning tries the correction that would fix this after every graded slate, and it has not
+  cleared its bar yet, so I left it to that.
+- **Basketball Edge overs.** Outside the shared side and points, the NBA's Edge overs went 26-29 (-1.3% at flat
+  stakes) and its unders 99-77 (+18.2%). The bigger stake on unders (AJI) already leans that way.
+- **The shared-side rule, rechecked with Sunday's games.** NFL Edge picks on a side Most Likely also took went 51-55
+  (-10% at flat stakes) outside the benched markets; the NBA's went 50-50 (+3%) against +14% for the rest. It holds.
+- **Stale lines.** The scanner's football touchdown flags show +18.6% over 802 at flat stakes and baseball's home
+  runs +39% over 1,207, but the flags include clearly wrong quotes (an anytime touchdown at +9000), and a few freak
+  wins at prices nobody could get can carry a total like that. Not promoted.
+
+**AJN. Every league's near-misses now ride on paper, so the Edge bar can be measured** (step 1057; 30 November;
+nothing to run). You asked for new ways to find better picks. Here is one question none of our records could
+answer: is each league's Edge bar in the right place? The record grades only what a board posted, so a prop that
+just missed the bar was never graded.
+
+- **Baseball has answered it once.** Since August its board has journaled the props that just missed its bar, at a
+  flat 0.1 unit with no money on them. 3,577 have been graded: +2.7% at flat stakes, the unders 1,111-605 (+9.6
+  units) and the overs even. That is what a bar that is too strict on one side looks like.
+- **Now every league does it.** Each football, college, basketball and hockey build journals the props it priced at
+  a real book and did not post, where our chance leaves them no more than three cents a unit short of break-even:
+  the best 40 a build, at 0.1 unit, no dollars, in the same looser-gates book. They are never staked and never in
+  the headline record. A player listed on the injury report, a game already started and the long shots stay out.
+- **What you will see.** The Record page's "Just missed the bar, by side" line gives each league's unders and overs
+  as they grade. If one side's near-misses make money over a few hundred graded, the bar is leaving winners behind
+  on that side, and I will bring you a change with the numbers. Nothing about today's picks changes.
+
 **AJM. Round five of my own ideas: the rest of what I measured** (step 1056; 29 November; nothing to run).
 Next to the first-game-back step (AJK) and the snap-share read (AJL), this round tested these, and none changes a
 number.

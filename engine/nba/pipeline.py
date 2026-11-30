@@ -522,6 +522,17 @@ def run_nba_slate(props: list[dict], meta: dict | None = None,
     for m in misses[:3]:
         near.append({**m, "what_would_change":
                      "; ".join(m["fails"][:2]) or "—"})
+    # …and EVERY gate miss, compact, for the looser-gates book (ledger.log_prop_near_misses, step AJN): the props this
+    # board priced and did not post, in the shape the journal reads. Not a player listed on the injury report (the
+    # lineup, not the bar, decides those), not a price in play, not one the record alone held (paper already).
+    _not_bar = ("listed ", "in-play", "not expected to play")
+    near_rows = [{"player": m.get("player"), "team": m.get("team", ""), "opponent": m.get("opponent", ""),
+                  "market": m.get("market"), "side": m.get("side"), "line": m.get("line"),
+                  "book": m.get("book", ""), "odds": m.get("odds"), "projection": m.get("projection"),
+                  "hit_prob": m.get("p_final"), "edge": m.get("edge"), "recommended": False}
+                 for m in misses
+                 if not m.get("record_hold")
+                 and not any(t in str(f) for f in (m.get("fails") or []) for t in _not_bar)]
 
     return {
         "sport": tune.key,
@@ -535,6 +546,7 @@ def run_nba_slate(props: list[dict], meta: dict | None = None,
         "picks": chosen,
         "no_qualifying": not chosen,
         "near_misses": near,
+        "near_miss_rows": near_rows,
         "counts": {"props_analyzed": len(props), "picks": len(chosen),
                    "near_misses": len(misses), "skipped": len(skips)},
         # WHY each prop died, tallied. The counts above say how many were
