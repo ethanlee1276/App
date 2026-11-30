@@ -9883,6 +9883,30 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKJ. Round ten's last measurements: nothing more ships** (step 1079; 1 December; nothing to run). Three more reads
+of the board's own projection, walked through its own code from five seasons of box scores; none read closer in
+every season where it counts.
+
+- **The starter and bench minutes correction, re-fitted on the new base.** Every league reads a bench player's
+  minutes at 0.98 of his base and a starter's at 1.00, measured on the NBA's old blocks. On the smooth decay (AKG),
+  the NBA's re-fit (starters 0.99, bench 0.955) read 2022 worse (minutes 0.04% of the error, points 0.08%, assists
+  0.09%), and the bench alone read 2022 worse too; the WNBA's re-fits were mixed; college's landed on the board's
+  own numbers (1.007 and 0.975). All keep 1.00 and 0.98.
+- **A pull toward the middle.** The board's own projection runs a little high for its biggest numbers and a little
+  low for its smallest, in every season: the NBA's top tenth of points projections came in 1.5% to 3.5% under, and
+  players projected past 32 minutes came in under in every stat and season (points 1% to 3%, rebounds 1.5% to 4.5%),
+  college the same. A straight-line pull toward the middle, fitted on the other seasons, read points closer in every
+  season (0.04% to 0.34% of the error, on players with props) and threes too, but the chance at the main line read
+  worse in every season (points 0.24% to 0.49% of its Brier score, threes 0.09% to 0.17%), and pulling only the
+  minutes was worse at the main line as well. A pick is a side of a line, so neither ships.
+- **Season ends, seen in the walk.** The walk reads a club's first ten NBA games high in every stat and season
+  (points 6% to 10%, assists 5% to 11%, rebounds and threes 3% to 6%; his history then is mostly last season's end)
+  and April low (points 5% to 14%). The live board already picks this season's games for the minutes at a season's
+  start, measured each morning (engine/nba/window), which the walk leaves out; the rates' share is a measurement for
+  next October, and April's for March. College's early and late games lean the other way in the walk, most likely
+  the opponents (mismatches early, conference play late), which the live matchup read prices and the walk leaves
+  out.
+
 **AKI. Round ten's later measurements: nothing more ships** (step 1078; 30 November; nothing to run). Six more ideas
 measured the same held-out way after AKH; none read closer in every season, so the board is as AKH left it.
 
