@@ -3,6 +3,12 @@
   "entries": [
     {
       "date": "2026-11-30",
+      "kind": "refuse",
+      "title": "Round nine, measured: what else did not change a number",
+      "body": "Beside the basketball and hockey steps that shipped today, these were measured on five seasons of box scores, each held out, and left out: a defense read by position, points rebuilt from the shots a defense allows, rebounds read from the misses a team hands its opponents, the opponent's own absences, a returning star taking his share back (better in four NBA seasons, worse in one), the NBA's base read back to its schedule (a tie on points and rebounds), hockey's game script, a hockey skater's goals at home, the skaters who play when a hockey regular sits, the WNBA's home court, overtime and threes from the tries, and NFL tackles at home. The NFL's rushing + receiving yards read through their parts tied the last season after three better ones and wait for this season to finish."
+    },
+    {
+      "date": "2026-11-30",
       "kind": "model",
       "title": "When a regular sits, his teammates' points rise with the shots he leaves",
       "body": "When a regular is ruled out, the board already handed his minutes to the rotation, but the shots he takes went nowhere. On five seasons of box scores, each held out, his teammates' points a minute ran higher by about a quarter of the share of the club's points he leaves, in the NBA and in college, every season, and the combos that hold points with them. Assists, rebounds and threes did not move, and the WNBA reads as before."
