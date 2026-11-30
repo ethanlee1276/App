@@ -9883,6 +9883,29 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJQ. Round seven of my own ideas: how high a line sits, and three NFL matchups** (step 1060; 30 November;
+nothing to run). None of it changes a number.
+
+- **How high the line sits.** On every graded pick in all five leagues, I sorted each market's lines into thirds,
+  from a role player's small number to a star's big one, to see whether our chance runs high at one end. I fitted
+  a correction on one half of the season and checked it on the other. It held in one place only: NFL Edge overs on
+  the smallest lines (a fringe player's 1.5 catches or fewer, 17.5 receiving yards or 21.5 rushing yards or fewer),
+  where we said about 75% and they hit 35% to 47%, mostly in weeks 3 and 9 to 11. Those were the "bolder than the
+  books" picks, which went on paper on 24 November; week 12's small-line overs said 52% and went 6-4. Nowhere else
+  did the line's size correct our chance on the half it was not fitted on.
+- **A deep threat against a defense that gives up deep balls.** From every pass since 2017: a receiver's share of
+  targets thrown 20 or more yards, times how much more a defense allowed per deep throw than per short one. It did
+  not help. Receivers at both extremes came in 3% to 5% under the average game, and the fit was worse in 2022 and in
+  four of the six other seasons.
+- **The kind of touchdown a defense allows.** Backs against defenses that gave up more rushing touchdowns, and
+  receivers against more passing touchdowns. This came closest: players facing the stingiest defenses of their kind
+  scored about 11% less than the average game (764 games). But the fit lost in 2024 and in three of the six other
+  seasons (2018, 2021 and this one), and our touchdown chance already reads each team's expected points, which carry
+  most of what a defense allows. Not built.
+- **Facing a former team.** Players against a club they played four or more games for in an earlier season:
+  quarterbacks and backs came in 4% to 13% under the average game, receivers 2% to 4% over, and touchdowns 23%
+  under. But that is over only 31 to 97 games a market, within chance. A "revenge game" is not a pick.
+
 **AJP. A college game whose two feeds spell a school two ways is filed once** (step 1059; 30 November; nothing
 to run). Your cleanup (RUN_NEXT 00t) worked. The heartbeat's college copy count went from 34,326 on 27 November to
 3,507 this morning, and "a day apart" and "same day" are gone. One game of this weekend still sat twice: Air Force
