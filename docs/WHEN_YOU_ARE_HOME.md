@@ -9897,8 +9897,11 @@ already shows in his teammates' recent numbers and counts for nothing.
 - **Tried beside it and left out.** Reading tonight's absences against the absences already behind each player's
   recent games (so a returning star takes his share back) was better in four NBA seasons but worse in one, and worse
   than tonight-only in four college seasons. A defense read by position (what it gives up to guards, forwards and
-  centers apart) was worse than today's single read in every market and season. In hockey, the skaters who play when
-  a regular sits score a little less, not more, and it was mixed.
+  centers apart) was worse than today's single read in every market and season. A defense's points rebuilt from the
+  shots it allows at league rates were worse than the points it allows (a defense's shooting percentage allowed is
+  real skill, unlike the threes' luck), and rebounds read from the misses a team hands its opponents were worse than
+  rebounds allowed. In hockey, the skaters who play when a regular sits score a little less, not more, and it was
+  mixed.
 - **One to watch.** Hockey's "no goal" picks (the anytime-goal under) won 17 of 35 against the 66% we said, while
   the same bet as "goals under 0.5" won 71% of 331 against 67%. Too few to act on; I'll look again at 100.
 
