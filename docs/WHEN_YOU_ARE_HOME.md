@@ -9883,6 +9883,21 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKA. A college player's games from last season read a year on** (step 1070; 30 November; nothing to run, one
+thing you can switch off). Round ten, first find. College teams are about eight games in, so most of a player's
+per-minute rate (his last twenty games) is still last season, when he was a year younger. On five college seasons,
+each held out, in the board's form, reading last season's games 5% up was closer in every season for points (0.08%
+to 0.34% of the error), rebounds, assists and threes. 3% held too; 8% was too much for threes one season. The NBA's
+went the other way and not every season, so the NBA reads as before (its players who changed clubs already have
+their old club's games set aside). `sudo ./deploy/setenv.sh CBB_YEAR_OF_GROWTH off` turns it off.
+
+**AJZ. A goalie's own team's shots allowed are pulled toward the league, as the opponent's are** (step 1069; 30
+November; nothing to run, one thing you can switch off). A goalie's saves come from his team's shots allowed times
+the opponent's shots taken. The opponent's number was always pulled toward the league average by how many games it
+rests on; his own team's was read raw. Pulling it the same way read the shots a team faced closer in every season of
+five (3.7% of the error in 2022, 0.4% in 2023, 0.9% in 2024, 0.5% in 2025, 1.6% this season), the second hockey
+saves step today after home ice (AJX). `sudo ./deploy/setenv.sh NHL_OWN_SHOTS_SHRUNK off` turns it off.
+
 **AJY. A sitting regular's points go to the rest** (step 1068; 30 November; nothing to run, one thing you can switch
 off). When a regular is ruled out, the board already hands his minutes to the rotation, but the shots he takes went
 nowhere. On five seasons of box scores, each held out, counting each man's minutes as he played them (so only the

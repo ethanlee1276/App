@@ -748,6 +748,34 @@ B2B_SAVES_OPP = 0.974
 #: ``sudo ./deploy/setenv.sh NHL_HOME_ICE off`` (the skaters' switch, step AJW).
 HOME_SHOTS_FACED = -0.044
 
+#: HIS OWN TEAM'S SHOTS ALLOWED, SHRUNK AS THE OPPONENT'S ARE (step AJZ, 30 November 2026). The shots a goalie faces
+#: are his team's shots allowed a game times the opponent's shots taken; the opponent's number was always shrunk
+#: toward the league by OPP_PRIOR_GAMES (n/(n+20)), his own team's was read raw. On five NHL seasons of box scores,
+#: each held out, shrinking his team's the same way read the shots a team faced closer in every season (3.69% of the
+#: squared error in 2022, 0.40% in 2023, 0.86% in 2024, 0.50% in 2025, 1.61% this season); 10 and 40 games did too,
+#: 80 lost one season. Off without a deploy: ``sudo ./deploy/setenv.sh NHL_OWN_SHOTS_SHRUNK off``.
+OWN_SHOTS_ENV = "NHL_OWN_SHOTS_SHRUNK"
+
+
+def own_shots_shrunk_on() -> bool:
+    """His team's shots allowed are shrunk toward the league (step AJZ) unless the switch says off."""
+    import os
+    return os.environ.get(OWN_SHOTS_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def own_shots_allowed(teams: dict, team: str) -> float | None:
+    """His team's shots allowed a game for the saves read: the profile's number shrunk toward the league's by
+    n/(n + OPP_PRIOR_GAMES), as the opponent's shots taken are (`opp_factor`); raw with the switch off."""
+    t = teams.get(team) or {}
+    own = t.get("sog_against")
+    if own is None:
+        return None
+    avg = _league_avg(teams, "sog_against")
+    if not avg or not own_shots_shrunk_on():
+        return own
+    n = float(t.get("n") or 0)
+    return avg + (own - avg) * n / (n + OPP_PRIOR_GAMES)
+
 
 def goalie_projection(p: dict, league: dict, teams: dict, team: str, opponent: str,
                       rest: str | None = None, home=None) -> dict | None:
@@ -763,7 +791,7 @@ def goalie_projection(p: dict, league: dict, teams: dict, team: str, opponent: s
     sv_shots = sum(g.get("shots_against", 0) for g in games)
     lsv = league.get("sv", LEAGUE_SV)
     sv = (sv_saves + lsv * PRIOR_SHOTS) / (sv_shots + PRIOR_SHOTS)
-    own = (teams.get(team) or {}).get("sog_against")
+    own = own_shots_allowed(teams, team)
     avg = _league_avg(teams, "sog_against") or 30.0
     shots = (own if own is not None else avg) * opp_factor(teams, opponent, "sog_for")
     hf = 1.0 + HOME_SHOTS_FACED * (float(home) - 0.5) if home is not None and home_on() else 1.0

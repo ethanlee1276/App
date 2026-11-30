@@ -76,7 +76,15 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
     base_list = mbase[:n_base] if 3 <= n_base < len(mbase) else mbase
     role, left_out = role_minutes(base_list)
     base = base_minutes(role, tune)
-    rate = _rate_per_min(minutes, values)
+    # A YEAR OF GROWTH (nba_build.GROWTH, step AKA): a college player's games from last season read up in the
+    # per-minute rate; the lists the page shows stay as played.
+    _older = prop.get("older_games")
+    _grow = float(prop.get("growth") or 1.0)
+    rate_values = ([float(v) * _grow if o else v for v, o in zip(values, _older)]
+                   if _grow != 1.0 and isinstance(_older, list) and len(_older) == len(values) else values)
+    grow_note = (f"His games from last season read {(_grow - 1) * 100:.0f}% up in his rate "
+                 f"(measured: a college player grows a year)") if rate_values is not values and any(_older) else ""
+    rate = _rate_per_min(minutes, rate_values)
     if base is None or rate is None:
         return {"skip": "thin sample — under 3 usable games"}
     # A ROLE THAT JUST JUMPED (engine/nba/minutes.role_jump, measured
@@ -207,7 +215,8 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
         _chain.step("rates", rates_m, rates_note) if rates_m != 1.0 else None,
     ], proj, rate_per_min=round(rate, 4), minutes=proj_min)
     context_notes = [n for n in (env_note, lay_note, prop.get("dvp_note"), prop.get("home_note"),
-                                 prop.get("usage_note"), shoot_note, rates_note, prop.get("lineup_note")) if n]
+                                 prop.get("usage_note"), grow_note, shoot_note, rates_note,
+                                 prop.get("lineup_note")) if n]
     if base_list is not minutes:
         context_notes.append(f"Minutes read from the {len(base_list)} games this season, "
                              f"not last season's end (measured: they read closer)")

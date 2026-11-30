@@ -3,6 +3,18 @@
   "entries": [
     {
       "date": "2026-11-30",
+      "kind": "model",
+      "title": "A college player's games from last season read a year on",
+      "body": "Early in a season a college player's per-minute rate still holds last season's games, when he was a year younger. On five college seasons, each held out, reading those games 5% up predicted his points, rebounds, assists and threes closer in every season. The NBA's went the other way and not in every season, so it reads as before."
+    },
+    {
+      "date": "2026-11-30",
+      "kind": "model",
+      "title": "A goalie's own team's shots allowed are pulled toward the league, as the opponent's are",
+      "body": "A goalie's saves come from his team's shots allowed times the opponent's shots taken. The opponent's number was always pulled toward the league average by how many games it rests on, his own team's was read raw. Pulling it the same way predicted the shots a team faced closer in every season of five."
+    },
+    {
+      "date": "2026-11-30",
       "kind": "refuse",
       "title": "Round nine, measured: what else did not change a number",
       "body": "Beside the basketball and hockey steps that shipped today, these were measured on five seasons of box scores, each held out, and left out: a defense read by position, points rebuilt from the shots a defense allows, rebounds read from the misses a team hands its opponents, the opponent's own absences, a returning star taking his share back (better in four NBA seasons, worse in one), the NBA's base read back to its schedule (a tie on points and rebounds), hockey's game script, a hockey skater's goals at home, the skaters who play when a hockey regular sits, the WNBA's home court, overtime and threes from the tries, and NFL tackles at home. The NFL's rushing + receiving yards read through their parts tied the last season after three better ones and wait for this season to finish."

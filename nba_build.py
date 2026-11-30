@@ -93,6 +93,26 @@ REGULATION = {"nba": (240.0, 48.0), "cbb": (200.0, 40.0)}
 OVERTIME_ENV = "NBA_OVERTIME_AT_REGULATION"
 
 
+#: A YEAR OF GROWTH (step AKA, 30 November 2026). Early in a season a player's per-minute rate (his last twenty
+#: games) still holds last season's games, and a college player is a year further on. On five college seasons of box
+#: scores (2022-2026), each held out, in the board's form (the minutes base from this season's games, the rate from
+#: his last twenty, his games for another club set aside as the roster read does), last season's games read 5% up
+#: were closer in every season for points (0.08% to 0.34% of the squared error), rebounds (0.05% to 0.19%), assists
+#: (0.07% to 0.20%) and threes (0.003% to 0.17%); 3% did too, 8% lost threes one season. The NBA's were mixed (its
+#: players read down, not up, and not in every season): college only. Off without a deploy:
+#: ``sudo ./deploy/setenv.sh CBB_YEAR_OF_GROWTH off``.
+GROWTH = {"cbb": 1.05}
+GROWTH_ENV = "CBB_YEAR_OF_GROWTH"
+
+
+def growth_for(sport: str) -> float:
+    """The measured growth for this league's last-season games in the rate, 1.0 off or unmeasured."""
+    import os
+    if os.environ.get(GROWTH_ENV, "on").strip().lower() in ("off", "0", "no", "false"):
+        return 1.0
+    return GROWTH.get(str(sport or "").lower(), 1.0)
+
+
 def overtime_on() -> bool:
     """Overtime counted at regulation in the minutes base (step AJS) unless the switch says off."""
     import os
@@ -200,6 +220,11 @@ def player_history(conn, teams: set[str], sport: str = "nba",
             p["minutes_regulation"] = [round(m * regulation_share(club_minutes.get((p["club"].get(w), w)), sport), 2)
                                        for m, w in zip(p["minutes"], weeks)]
         p["dates"] = weeks                      # ISO dates, newest first
+        # Which of those games are last season's, for the year of growth (step AKA). College only.
+        if sport in GROWTH and seasons:
+            from engine.seasons import season_of as _season_of
+            _cur = max(seasons)
+            p["older"] = [_season_of(sport, w) < _cur for w in weeks]
         p["starts"] = [bool((p.get("started") or {}).get(w)) for w in weeks]
         # Each of those games as stored, shot columns and all: the shooting
         # read rebuilds his points and threes from them (engine/nba/shooting).
@@ -1895,6 +1920,8 @@ def main() -> None:
                 "dvp_mult": _dm, "dvp_note": _dn,
                 "home_mult": _hm, "home_note": _hn or "",
                 "usage_mult": _um, "usage_note": _un or "",
+                # A year of growth: which games are last season's, and the league's measured lift (step AKA).
+                "older_games": h.get("older"), "growth": growth_for(args.league),
                 "vacancy_minutes": _vac_min,
                 # His own return and a regular's (engine/nba/minutes).
                 "missed_games": _missed or 0, "second_game_back": bool(_second),
