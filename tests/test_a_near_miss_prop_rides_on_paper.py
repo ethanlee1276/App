@@ -81,6 +81,23 @@ def test_a_rebuild_does_not_journal_the_same_prop_twice():
     assert len(_rows(conn, "nhl")) == 1
 
 
+def test_a_game_already_kicked_off_this_week_is_never_a_near_miss():
+    """A board rebuilt after a game can still carry its props, at prices taken in play: refused from kickoff
+    through the week, as the Most Likely books refuse them."""
+    import datetime as dt
+    conn = _journal()
+    now = dt.datetime.now(dt.timezone.utc)
+    def at(hours):
+        return (now + dt.timedelta(hours=hours)).isoformat()
+    recs = [_row("Tonight", 0.56, team="BUF"), _row("Sunday", 0.56, team="KC"), _row("Lastweek", 0.56, team="DEN")]
+    games = [{"home": "BUF", "away": "MIA", "kickoff": at(5)},
+             {"home": "KC", "away": "LV", "kickoff": at(-30)},
+             {"home": "DEN", "away": "LAC", "kickoff": at(-24 * 9)}]
+    ledger.log_prop_near_misses(conn, {"sport": "nfl", "date": "2026-W13", "games": games, "recommendations": recs})
+    got = [r["player"] for r in _rows(conn)]
+    assert "Tonight" in got and "Sunday" not in got, got
+
+
 def test_the_league_is_named_or_nothing_is_written():
     try:
         ledger.log_prop_near_misses(_journal(), {"date": "2026-W13", "recommendations": [_row("A", 0.6)]})

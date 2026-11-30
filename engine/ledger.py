@@ -3063,7 +3063,8 @@ def log_prop_near_misses(conn, result: dict, flat_stake: float = 0.1, limit: int
     read, and a row counts when the board did not post it (not ``recommended``, not a pick the record alone held, which
     `log_recommendations` already papers), it carries a real book's price (``has_market`` not False, a named book that
     is not a proxy), our chance and the price are numbers, its market is in NEAR_PROP_MARKETS, its game has not
-    started (`in_play_reason`), and its value per unit at our chance is at least NEAR_EV_FLOOR. Best value first, at
+    started (`in_play_reason`, strict: from kickoff through the week), and its value per unit at our chance is at
+    least NEAR_EV_FLOOR. Best value first, at
     most ``limit``. Returns how many rows were written. The sport is named or nothing is written (`log_stale_flags`
     says why a default here would file one league's rows under another's)."""
     sport = str(result.get("sport") or "").strip().lower()
@@ -3089,7 +3090,9 @@ def log_prop_near_misses(conn, result: dict, flat_stake: float = 0.1, limit: int
         if not odds or not 0.0 < p < 1.0:
             continue
         ev = near_ev(p, odds)
-        if ev < NEAR_EV_FLOOR or in_play_reason(r, kick):
+        # STRICT, as the Most Likely books are (STRICT_START_CATEGORIES): a board rebuilt after a game's start can
+        # still carry its props, at prices taken in play, and a near-miss is a pre-game claim or nothing.
+        if ev < NEAR_EV_FLOOR or in_play_reason(r, kick, strict=True):
             continue
         cands.append((ev, r, odds, p, line))
     cands.sort(key=lambda c: -c[0])
