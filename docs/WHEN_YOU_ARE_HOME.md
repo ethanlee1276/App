@@ -9896,7 +9896,9 @@ already shows in his teammates' recent numbers and counts for nothing.
 
 - **Tried beside it and left out.** Reading tonight's absences against the absences already behind each player's
   recent games (so a returning star takes his share back) was better in four NBA seasons but worse in one, and worse
-  than tonight-only in four college seasons. A defense read by position (what it gives up to guards, forwards and
+  than tonight-only in four college seasons. The other side's absences did nothing: a player's rebounds when the
+  opponent's rebounders sit, and his points when its rotation is thin, were flat or mixed. A defense read by
+  position (what it gives up to guards, forwards and
   centers apart) was worse than today's single read in every market and season. A defense's points rebuilt from the
   shots it allows at league rates were worse than the points it allows (a defense's shooting percentage allowed is
   real skill, unlike the threes' luck), and rebounds read from the misses a team hands its opponents were worse than
