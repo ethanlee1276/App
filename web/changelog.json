@@ -3,6 +3,12 @@
   "entries": [
     {
       "date": "2026-11-30",
+      "kind": "refuse",
+      "title": "Measured and left out: a tired opponent, re-fitted rest tables, and a player's own spread",
+      "body": "NBA players do score a little more against a club that played the night before, but laid on the board's numbers that lift read most seasons worse. The minutes cuts for rest, re-fitted for college, the WNBA and the NBA, each read some stat worse in some season, so the table stays. Giving each player his own spread around his projection helped rebounds on the whole but moved the main line's chance either way, and the other stats were mixed. Shooting percentages read with a memory were mixed too."
+    },
+    {
+      "date": "2026-11-30",
       "kind": "fix",
       "title": "A long break no longer takes points off",
       "body": "A player's first game after his team's 10-day break took 2% off his points, a rule from the WNBA's spec that was never measured. On five college seasons and the WNBA's two seasons with a long break, his points ran a little higher after one, not lower, and the cut read worse in every season. Points keep their number now; the threes cut was mixed and stays for now."

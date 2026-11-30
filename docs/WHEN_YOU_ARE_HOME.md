@@ -9883,6 +9883,34 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKI. Round ten's later measurements: nothing more ships** (step 1078; 30 November; nothing to run). Six more ideas
+measured the same held-out way after AKH; none read closer in every season, so the board is as AKH left it.
+
+- **A tired opponent.** Against a club that played the night before, NBA players' points ran 1% to 2% higher in
+  every season, and their rebounds, assists and threes too. Laid on the board's own numbers, with its own rest read
+  beside it, the lift read points and assists worse in four seasons of five (points 0.03% to 0.05% of the error) and
+  rebounds and threes worse in all five. In college the lift sat on opponents coming off six days or more without a
+  game, and it read every season worse. The WNBA's were mixed.
+- **The rest table, re-fitted.** College and the WNBA read the NBA's minutes cuts for rest (4% off after six days or
+  more without a game). Re-fitted on the other seasons, college's minutes, points and rebounds read closer every
+  season but its assists a hair worse in 2023 (0.002%); dropping the table read every college stat closer but its
+  minutes worse in three seasons. The WNBA's re-fit read 2026 worse on every stat, and the NBA's own re-fit read
+  rebounds worse in three seasons. All three keep the table.
+- **A player's own spread.** The chance at a number reads one curve per stat, the same for every player at the same
+  projection. Widening or narrowing it by how much his own last 40 games swung against that curve scored what
+  rebounders did better in every season on the board's own projection, but at the main line it moved between 0.06%
+  worse and 0.11% better with how far his games were pulled to the league's, and at the pull the other seasons
+  chose, one alternate line read worse in 2022. Assists were mixed; points, threes, the combos, steals, blocks,
+  turnovers and the WNBA's were mixed or worse. Not shipped.
+- **The lab's other spread.** The spread that grows with the projection (off on the board: no verdict from the box's
+  own check is on file) scored what players did better, but the main line's chance read worse in every season for
+  rebounds and assists, so it stays off.
+- **Shooting percentages with a memory.** His last 60 games' makes and tries weighed toward the newest before the
+  shrink read points closer in four seasons and 2024 a hair worse (0.005%); threes were mixed.
+- **Not measurable here: the game total.** A projection moves by half the total's gap to the league's norm, capped
+  at 6%; neither number was ever measured, and the box scores here carry no closing totals. Once the box's stored
+  closes cover a season, the damping can be fitted the same held-out way.
+
 **AKH. A long break no longer takes points off** (step 1077; 30 November; nothing to run, one thing you can switch).
 Since the WNBA's spec, a player's first game after his team's 10-day break took 2% off his points (1.5% off the
 combos holding them) and 5% off his threes. It was never measured. On five college seasons (about 2% of player-games
