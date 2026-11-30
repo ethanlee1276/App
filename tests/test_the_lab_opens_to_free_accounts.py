@@ -137,7 +137,11 @@ def _visit() -> dict:
                 page.route("**/data/backtest.json*", ful(sealed))
                 page.add_init_script("try{localStorage.setItem('qb_intro_v1','1');localStorage.setItem('qb.tour','done');}catch(e){}")
                 page.goto(f"http://127.0.0.1:{port}/index.html?sport=nfl#lab", wait_until="load")
-                page.wait_for_function("() => !!document.querySelector('#lab-body .member-lock')", timeout=15000)
+                # The lock and the table land in the page before the view shows them: under a loaded gate the
+                # first read caught them still hidden (rows in place, the visible text empty), so wait for both.
+                page.wait_for_function("() => { const b = document.getElementById('lab-body'); return !!(b && "
+                                       "b.querySelector('.member-lock') && (b.innerText || '').includes('18,420')); }",
+                                       timeout=15000)
                 got = page.evaluate("""() => ({ view: state.view,
                   walled: document.body.classList.contains('walled'),
                   wall: document.body.classList.contains('on-wall'),

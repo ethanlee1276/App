@@ -47,7 +47,7 @@ def test_points_move_combos_by_their_points_part_and_nothing_else():
     assert C.usage_factor("nba", "pra", 0.30, ["Star"], mix=mix)[0] == round(1 + 0.235 * 0.30 * 20 / 30, 4)
     assert C.usage_factor("nba", "pts_reb", 0.30, ["Star"], mix=mix)[0] == round(1 + 0.235 * 0.30 * 20 / 25, 4)
     assert C.usage_factor("cbb", "pts", 0.30, ["Star"])[0] == round(1 + 0.26 * 0.30, 4)
-    for stat in ("reb", "ast", "fg3m", "reb_ast", "stl"):
+    for stat in ("reb", "ast", "fg3m", "reb_ast", "tov"):
         assert C.usage_factor("nba", stat, 0.30, ["Star"], mix=mix) == (1.0, None), stat
     assert C.usage_factor("wnba", "pts", 0.30, ["Star"]) == (1.0, None), "the WNBA's points were worse one season"
     assert C.usage_factor("nba", "pts", 0.0, []) == (1.0, None)

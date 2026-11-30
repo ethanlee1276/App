@@ -24,8 +24,8 @@ DAYS = [f"2026-11-{29 - i:02d}" for i in range(12)]          # newest first
 def _hist():
     def man(team, mins, pts, ast, games=DAYS):
         return {"team": team, "by_week": {d: {"min": mins, "pts": pts, "ast": ast} for d in games}}
-    return {"Point": man("BOS", 34.0, 18.0, 9.0), "Wing": man("BOS", 32.0, 22.0, 3.0), "Big": man("BOS", 30.0, 16.0, 2.0),
-            "Guard": man("BOS", 30.0, 14.0, 4.0), "Bench": man("BOS", 12.0, 6.0, 2.0),
+    return {"Point": man("BOS", 34.0, 18.0, 9.0), "Wing": man("BOS", 32.0, 22.0, 3.0),
+            "Big": man("BOS", 30.0, 16.0, 2.0), "Guard": man("BOS", 30.0, 14.0, 4.0), "Bench": man("BOS", 12.0, 6.0, 2.0),
             "Other": man("NYK", 36.0, 40.0, 12.0)}
 
 

@@ -185,10 +185,28 @@ USAGE_SHARE_GAMES = 10
 _POINTS_COMBOS = {"pra": ("pts", "reb", "ast"), "pts_reb": ("pts", "reb"), "pts_ast": ("pts", "ast")}
 
 
+#: A SITTING REGULAR, AND THE REST'S STEALS AND BLOCKS (step AKC, 30 November 2026). The same share AJY reads (the
+#: ruled-out regulars' share of the club's points over its last ten games) moves steals and blocks the other way: on
+#: five NBA seasons of box scores, each held out, with minutes as played, a teammate's steals a minute ran
+#: ``1 - 0.25 * vacated`` of his recent rate and his blocks ``1 - 0.32 * vacated`` (fitted -0.24 to -0.26 and -0.31 to
+#: -0.34 in every fold). Closer in every season: steals 0.04% to 0.19% of the error over every game (0.10% to 0.38% in
+#: the games with a regular out), blocks 0.04% to 0.31% (0.09% to 0.62%). Likely because the men who play carry more
+#: of the offense and a side missing a regular trails more. Turnovers moved too little to read, and only the NBA
+#: board prices these counts. Off without a deploy: ``sudo ./deploy/setenv.sh NBA_SITTING_STEALS_BLOCKS off``.
+DEFENCE_LIFT = {"nba": {"stl": -0.25, "blk": -0.32}}
+DEFENCE_ENV = "NBA_SITTING_STEALS_BLOCKS"
+
+
 def usage_on() -> bool:
     """A sitting regular's points read into his teammates' (step AJY) unless the switch says off."""
     import os
     return os.environ.get(USAGE_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def defence_on() -> bool:
+    """A sitting regular's steals-and-blocks read into his teammates' (step AKC) unless the switch says off."""
+    import os
+    return os.environ.get(DEFENCE_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
 
 
 def vacated_share(team: str, out: list, hist: dict, days: list, stat: str = "pts") -> tuple[float, list]:
@@ -222,9 +240,24 @@ def vacated_share(team: str, out: list, hist: dict, days: list, stat: str = "pts
 def usage_factor(league: str, stat: str, vacated: float, names: list | None = None,
                  mix: dict | None = None) -> tuple[float, str | None]:
     """``(multiplier, note or None)``: points ``1 + lift * vacated``; a combo holding points moves by its points part
-    (his mix); every other market 1.0."""
-    lift = USAGE_LIFT.get(str(league or "").lower())
-    if not lift or not vacated or vacated <= 0 or not usage_on():
+    (his mix); the NBA's steals and blocks ``1 + DEFENCE_LIFT * vacated`` (a drop, step AKC); every other market 1.0."""
+    lg = str(league or "").lower()
+    if not vacated or vacated <= 0:
+        return 1.0, None
+    d_lift = (DEFENCE_LIFT.get(lg) or {}).get(stat)
+    if d_lift is not None:
+        if not defence_on():
+            return 1.0, None
+        mult = round(1.0 + d_lift * vacated, 4)
+        if abs(mult - 1.0) < 0.005:
+            return 1.0, None
+        who = ", ".join((names or [])[:3]) or "A regular"
+        what = {"stl": "steal", "blk": "block"}.get(stat, "record")
+        return mult, (f"{who} out tonight ({vacated:.0%} of the team's points over its last {USAGE_SHARE_GAMES}) — "
+                      f"{(mult - 1) * 100:+.0f}% on the projection (measured: the rest {what} less a minute when a "
+                      f"regular sits)")
+    lift = USAGE_LIFT.get(lg)
+    if not lift or not usage_on():
         return 1.0, None
     if stat == "pts":
         part = 1.0
@@ -240,7 +273,6 @@ def usage_factor(league: str, stat: str, vacated: float, names: list | None = No
     return mult, (f"{who} out tonight ({vacated:.0%} of the team's points over its last {USAGE_SHARE_GAMES}) — "
                   f"{(mult - 1) * 100:+.0f}% on the projection (measured: the rest score more a minute when a regular "
                   f"sits)")
-
 
 
 #: A SITTING REGULAR'S ASSISTS (step AKB, 30 November 2026). The points step (AJY) hands a ruled-out regular's share of

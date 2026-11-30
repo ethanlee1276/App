@@ -9883,6 +9883,17 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKC. A sitting regular's teammates steal and block less, in the NBA** (step 1072; 30 November; nothing to run, one
+thing you can switch off). Round ten, third find, and it runs the other way from points. With the same share AJY
+reads (the ruled-out regulars' share of the club's points over its last ten games), on five NBA seasons of box
+scores, each held out, with minutes as played: the men who play steal less a minute (about a quarter of that share:
+a regular with 30% of the club's points out, -7.5%) and block less (about a third of it, -9.6%). Closer in every
+season, steals by 0.04% to 0.19% of the error (up to 0.38% in the games with a regular out) and blocks by 0.04% to
+0.31% (up to 0.62%). Likely because they carry more of the offense, and a side missing a regular trails more.
+Turnovers moved too little to read, and read with each stat's own share instead (a ball hawk's steals, a shot
+blocker's blocks), blocks were worse in one season. Only the NBA board prices these counts.
+`sudo ./deploy/setenv.sh NBA_SITTING_STEALS_BLOCKS off` turns it off.
+
 **AKB. A sitting regular's assists go to the rest, in the NBA** (step 1071; 30 November; nothing to run, one thing
 you can switch off). Round ten, second find. The points step (AJY) reads the share of the club's points a ruled-out
 regular leaves; the passes he makes went nowhere. Read with his share of the club's assists instead, on five NBA
