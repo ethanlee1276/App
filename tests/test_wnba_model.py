@@ -163,7 +163,9 @@ def test_the_recency_windows_do_not_double_count_the_last_five_games():
     Weighted literally, the five most recent games would carry 70%."""
     recent, older, oldest = 40.0, 20.0, 10.0
     mins = [recent] * 5 + [older] * 5 + [oldest] * 10
-    got = M.base_minutes(mins, hoops.WNBA)
+    # The nested windows, where a league reads them (since step AKG the leagues read a smooth decay instead).
+    from dataclasses import replace
+    got = M.base_minutes(mins, replace(hoops.WNBA, base_half_life=0.0))
     w5, w10, w20 = hoops.WNBA.recency_weights
     expected = round((w5 * recent + w10 * older + w20 * oldest)
                      / (w5 + w10 + w20), 2)
@@ -180,9 +182,11 @@ def test_both_leagues_read_the_weights_their_own_seasons_chose():
     assert hoops.WNBA.recency_weights == (0.60, 0.25, 0.15)     # measured 2026-11-05
     from dataclasses import replace
     mins = [40.0] * 5 + [20.0] * 5 + [10.0] * 10
-    spec = replace(hoops.WNBA, recency_weights=(0.40, 0.30, 0.20))
+    spec = replace(hoops.WNBA, recency_weights=(0.40, 0.30, 0.20), base_half_life=0.0)
     assert M.base_minutes(mins, hoops.WNBA) > M.base_minutes(mins, spec), \
         "a man whose newest five ran high reads higher than the spec's weights read him"
+    # Since step AKG each league's base is a smooth decay at the half-life its own seasons chose.
+    assert (hoops.NBA.base_half_life, hoops.WNBA.base_half_life, hoops.CBB.base_half_life) == (4.0, 3.0, 3.0)
 
 
 # --- §8 the grade -----------------------------------------------------------

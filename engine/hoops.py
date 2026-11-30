@@ -96,6 +96,9 @@ class LeagueTuning:
     # 10 at 30%" reads as overlapping windows, and implementing it that way
     # would count the last five games twice at 70%.
     recency_weights: tuple = (0.50, 0.30, 0.20)
+    # THE MINUTES BASE AS A SMOOTH DECAY (step AKG): each of his twenty games weighs 0.5 ** (i / half-life),
+    # i games back, in place of the nested windows above. 0.0 keeps the windows (engine/nba/minutes._recency).
+    base_half_life: float = 0.0
     # His projected minutes by his role (his newest game's: started or came
     # off the bench), after every haircut: 1.0 = the base as read. See the
     # NBA's measured values below.
@@ -268,6 +271,7 @@ NBA = LeagueTuning(
     blowout_bench=((4.5, 1.00), (7.5, 1.00), (10.5, 1.00), (13.5, 1.00),
                    (float("inf"), 0.99)),
     recency_weights=(0.60, 0.25, 0.15),
+    base_half_life=4.0,
     role_minutes_mult={"starter": 1.00, "bench": 0.98},
     # THE ROTATION'S NEWS, MEASURED (2026-11-04, docs/NBA_LAB.md, "The
     # scout"). Each rule's bar was written before its run: fitted on one
@@ -374,6 +378,7 @@ WNBA = replace(
     # regular's return went both ways season to season. The switches are
     # the NBA's (engine/nba/switches: "rotation", "starters").
     recency_weights=(0.60, 0.25, 0.15),
+    base_half_life=3.0,
     role_jump_ratio=0.0, role_jump_weight=0.0, back_mult=NBA.back_mult, second_back_mult=1.0,
     return_share=0.0,
     starter_news=STARTER_NEWS_NBA,

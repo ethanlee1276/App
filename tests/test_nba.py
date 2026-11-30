@@ -57,7 +57,20 @@ def test_base_minutes_weights_recent_role():
     # Last 5 at 34, games 6-10 at 30, 11-20 at 24 → the NBA's measured
     # 0.60/0.25/0.15 blend (2026-11-04; 0.50/0.30/0.20 was the spec's).
     mins = [34.0] * 5 + [30.0] * 5 + [24.0] * 10
-    assert abs(base_minutes(mins) - (0.60 * 34 + 0.25 * 30 + 0.15 * 24)) < 1e-9
+    # Since step AKG each game weighs 0.5 ** (i / 4), i games back (the NBA's half-life, measured on five seasons);
+    # the switch off reads the nested windows as before.
+    ws = [0.5 ** (i / 4.0) for i in range(20)]
+    assert abs(base_minutes(mins) - sum(w * m for w, m in zip(ws, mins)) / sum(ws)) < 1e-2
+    import os
+    old = os.environ.get("HOOPS_MINUTES_DECAY")
+    try:
+        os.environ["HOOPS_MINUTES_DECAY"] = "off"
+        assert abs(base_minutes(mins) - (0.60 * 34 + 0.25 * 30 + 0.15 * 24)) < 1e-9
+    finally:
+        if old is None:
+            os.environ.pop("HOOPS_MINUTES_DECAY", None)
+        else:
+            os.environ["HOOPS_MINUTES_DECAY"] = old
     assert base_minutes([30.0, 31.0]) is None       # thin sample
 
 

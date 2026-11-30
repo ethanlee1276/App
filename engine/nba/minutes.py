@@ -57,10 +57,39 @@ GRADE_STAKE = {"A": 1.0, "B": 0.75, "C": 0.5, "D": 0.0}
 SPREAD_SD = 6.0
 
 
+#: THE MINUTES BASE AS A SMOOTH DECAY (step AKG, 30 November 2026). The base read his twenty games in three nested
+#: windows (the last five's mean x0.60, games 6-10's x0.25, 11-20's x0.15): last night counted no more than the game
+#: five back. On five seasons of box scores in each league, each held out, through the board's own base (an old early
+#: exit left out, the NBA's role-jump rule after it), each game weighing ``0.5 ** (i / half-life)`` read tonight's
+#: minutes closer in every season, and every stat through them: NBA (half-life 4) minutes 1.28% to 1.40% of the
+#: squared error, points 0.20% to 0.40%, rebounds 0.20% to 0.28%, assists 0.13% to 0.29%, threes 0.07% to 0.14%; WNBA
+#: (3) minutes 3.1% to 5.5%; college (3) minutes 2.7% to 5.3%, points 0.19% to 1.18%. Each league reads the
+#: half-life its own seasons chose with every stat better (3 left the NBA's threes a hair worse in two seasons). The
+#: blowout and rest norms read his games on the same weights.
+#: Off without a deploy: ``sudo ./deploy/setenv.sh HOOPS_MINUTES_DECAY off``.
+DECAY_ENV = "HOOPS_MINUTES_DECAY"
+
+
+def base_half_life(tune: LeagueTuning = NBA) -> float:
+    """The league's minutes-base half-life in games (step AKG), or 0.0 for the nested windows (unmeasured, or the
+    switch off)."""
+    import os
+    hl = float(getattr(tune, "base_half_life", 0.0) or 0.0)
+    if hl <= 0 or os.environ.get(DECAY_ENV, "on").strip().lower() in ("off", "0", "no", "false"):
+        return 0.0
+    return hl
+
+
 def _recency(values: list, tune: LeagueTuning = NBA) -> float | None:
-    """The nested-window weighted mean of a series aligned with his games,
-    newest first: last 5, games 6-10, games 11-20, at `recency_weights`."""
+    """The weighted mean of a series aligned with his games, newest first: each game ``0.5 ** (i / half-life)``
+    where the league has one (step AKG), else the nested windows, last 5, games 6-10, games 11-20, at
+    `recency_weights`."""
     vals = list(values)[:20]
+    hl = base_half_life(tune)
+    if hl:
+        ws = [0.5 ** (i / hl) for i in range(len(vals))]
+        den = sum(ws)
+        return (sum(w * float(v) for w, v in zip(ws, vals)) / den) if den else None
     w5, w10, w20 = (tune.recency_weights + (0.0, 0.0, 0.0))[:3]
     num = den = 0.0
     for chunk, w in ((vals[:5], w5), (vals[5:10], w10), (vals[10:20], w20)):

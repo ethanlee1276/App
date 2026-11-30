@@ -4,6 +4,18 @@
     {
       "date": "2026-11-30",
       "kind": "model",
+      "title": "A basketball player's minutes read his newest games most",
+      "body": "The minutes base read a player's last twenty games in three blocks, so last night counted no more than the game five back. Each game now counts a little less than the one after it. On five seasons of box scores in the NBA, college and the WNBA, each held out, tonight's minutes read closer in every season, and so did points, rebounds, assists and threes through them."
+    },
+    {
+      "date": "2026-11-30",
+      "kind": "refuse",
+      "title": "Measured and left out: freshmen, rebounds by kind, and the NBA's older-game amounts",
+      "body": "A college freshman comes in a little under his first-season numbers, but against the board's own rates the gain was too small to carry. Rebounds read by kind (a defense's offensive and defensive glass apart) were mixed against today's single read. The NBA's amounts for a player's older steals, blocks and turnovers, re-fitted, were mixed and stay as they were."
+    },
+    {
+      "date": "2026-11-30",
+      "kind": "model",
       "title": "A college player's schedule is weighed as his rate is",
       "body": "The schedule a college player's base was earned against averaged the defenses behind his last twenty games by his minutes, while his rate now leans to his newest games. Weighing those defenses the same way was closer in every college season for points, rebounds and assists."
     },

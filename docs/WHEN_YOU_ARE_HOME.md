@@ -9883,6 +9883,25 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKG. A basketball player's minutes read his newest games most** (step 1076; 30 November; nothing to run, one thing
+you can switch off). Round ten, sixth find, and the biggest of the day. The minutes base read his last twenty games
+in three blocks (the last five's average counted 60%, games six to ten 25%, the rest 15%), so last night counted no
+more than the game five back. Each game now counts a little less than the one after it: half as much four games back
+in the NBA, three in college and the WNBA. On five seasons of box scores in each league, each held out, through the
+board's own base (an old early exit left out, the NBA's role-jump rule after it), tonight's minutes read closer in
+every season (NBA 1.28% to 1.40% of the error, college 2.7% to 5.3%, WNBA 3.1% to 5.5%) and so did every stat
+through them: NBA points 0.20% to 0.40%, rebounds 0.20% to 0.28%, assists 0.13% to 0.29%, threes 0.07% to 0.14%;
+college points 0.19% to 1.18% and rebounds 0.36% to 1.12%. A faster decay in the NBA (half as much three games back)
+read minutes better still but left threes a hair worse in two seasons, so the NBA reads four.
+`sudo ./deploy/setenv.sh HOOPS_MINUTES_DECAY off` turns it off.
+
+- **Measured after it, and left out.** The NBA's own amounts for a player's older steals, blocks and turnovers,
+  re-fitted with the twenty leaning newer, were mixed, so they stay. A college freshman does come in a little under
+  his first-season numbers (points about 2%, assists 4%), but against the board's own rates that is worth 0.01% to
+  0.08% of the error, and rebounds were worse one season: too little to carry. Rebounds read through their two kinds
+  (what a defense gives up on the offensive glass and on the defensive glass apart) were mixed against today's
+  single read of rebounds allowed.
+
 **AKF. A college base's schedule is weighed as his rate is** (step 1075; 30 November; nothing to run, AKD's switch).
 The schedule a college player's base was earned against (AJU) averaged the defenses behind his last twenty games by
 his minutes, while his rate now leans to his newest games (AKD). Weighing those defenses the same way was closer in
