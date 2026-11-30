@@ -9883,6 +9883,37 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJR. Round eight: the NBA reads a defense's threes from the tries it allows, and what else I measured**
+(step 1061; 30 November; nothing to run, one thing you can switch off).
+
+- **The NBA's threes matchup reads the tries.** The threes a defense gives up are the threes its opponents tried and
+  the ones that happened to fall, and the falling is mostly the shooters' luck. It's the same reason the board has
+  rebuilt a player's own threes from his attempts since 4 November. I downloaded four NBA seasons of ESPN's box
+  scores and held each season out in turn. A defense's three-point tries allowed a game, against the league's,
+  predicted a player's threes better than its threes made allowed in four seasons and tied the fifth (2022 0.35%
+  against 0.19% of the error removed, 2023 0.16% against 0.05%, 2024 0.32% both, 2025 0.31% against 0.23%, this
+  season 0.29% against 0.18%). The board's threes factor now reads the tries, and the card shows the tries with the
+  threes made under them. Other leagues, and points, read as before. `sudo ./deploy/setenv.sh
+  NBA_THREES_FROM_TRIES off` turns it off with no deploy.
+- **Only threes.** I tried the same idea on the other reads: points rebuilt from the shots a defense allows at the
+  league's rates, assists from the assist rate it allows, rebounds from the share of a game's rebounds its opponents
+  take. Today's reads won in almost every season for all three. A defense really does keep twos from falling, and
+  really does give up the boards; whether threes fall against it is mostly chance.
+- **NBA ideas that did nothing.** The opponent on a back-to-back, his own team on one, a road game at altitude
+  (Denver, Utah), facing a former team, an opponent that fouls a lot: none moved points, rebounds, assists or threes
+  past a player's recent form when fitted on three seasons and checked on another. A hot three-point week does
+  cool off, strongly and every season, but the board already does that (step of 4 November).
+- **NFL from the plays.** A receiver's air yards that didn't turn into yards, a defense that can't get off the field
+  (more plays for the offense), and quarterback runs against defenses that leak them (too few games) added nothing.
+  Long plays came closest: receivers whose recent yards came on catches of 30+ came in about 6% under the average
+  game and those with none about 5% over, and backs with long runs had the same shape. But the fit was worse in one
+  test season and in this one, and against real book lines it runs the other way: this season's Most Likely
+  receiving-yards overs on receivers leaning on long catches went 91-39 (+3.4%), those with none 112-71 (-9.1%). The
+  books already discount it.
+- **NFL sides and luck.** Betting against a team whose record outruns its turnovers, its point differential or its
+  close games lost against the closing spread (about 48-49%): the market had priced it. Backing the team that turns
+  the ball over less went 308-260 (54.2%), but only at one of three cuts and barely past the vig since 2022.
+
 **AJQ. Round seven of my own ideas: how high a line sits, and three NFL matchups** (step 1060; 30 November;
 nothing to run). None of it changes a number.
 

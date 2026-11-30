@@ -61,6 +61,30 @@ MIN_GAMES = 3
 #: Fewer games than this this season and the card reads last season's.
 SEASON_MIN_GAMES = 5
 
+#: THE THREES A DEFENCE ALLOWS, READ FROM THE TRIES (step AJR, 30 November 2026). The threes a defence concedes are
+#: the threes its opponents tried and the ones that happened to fall, and the falling is mostly the shooters' luck:
+#: the same reason a player's own threes are rebuilt from his attempts (engine/nba/shooting). Measured on four NBA
+#: seasons of ESPN's box scores (sportsdataverse, 2022-2026), against a player's recency base, each season held out,
+#: at the board's full transfer: the defence's three-point TRIES allowed a game against the league's beat its
+#: threes MADE allowed in four seasons and tied the fifth (squared error removed 0.35% against 0.19% in 2022, 0.16%
+#: against 0.05% in 2023, 0.32% both in 2024, 0.31% against 0.23% in 2025, 0.29% against 0.18% this season). The
+#: NBA's threes factor reads the tries; the card says both. Other leagues, and a season whose logs do not carry the
+#: tries, read the makes as before. Off without a deploy: ``sudo ./deploy/setenv.sh NBA_THREES_FROM_TRIES off``.
+TRIES_LEAGUES = ("nba",)
+TRIES_ENV = "NBA_THREES_FROM_TRIES"
+#: The share of the defence-games with threes made that must carry the tries before the read takes them.
+TRIES_MIN_SHARE = 0.8
+#: Columns summed beside the rated markets, read by one market's rating (the threes' tries).
+ALSO = ("fg3a",)
+
+
+def tries_on(sport: str) -> bool:
+    """Does this league's threes factor read the tries a defence allows (`TRIES_LEAGUES`, the switch)?"""
+    import os
+    if str(sport or "").lower() not in TRIES_LEAGUES:
+        return False
+    return os.environ.get(TRIES_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
 #: How much of a defence's factor reaches one player's projection, per
 #: league and market — MEASURED on the box, 2026-09-27 (hoopsdvpfit.py,
 #: walk-forward, the slope of a player's result over his own baseline on
@@ -107,6 +131,10 @@ def projection_mult(sport: str, rating: dict, opponent: str, market: str) -> tup
     mult = round(1.0 + t * (float(r["factor"]) - 1.0), 4)
     if abs(mult - 1.0) < 0.005:
         return 1.0, ""
+    if r.get("tries_pg") is not None:
+        return mult, (f"Matchup: {opponent} let teams try {r['tries_pg']:.1f} threes a game "
+                      f"({_ord(r['tries_rank'])}-most of {r['of']}) — {(mult - 1) * 100:+.0f}% on the projection "
+                      f"(measured: the threes a defense lets teams try say more than the ones that fell)")
     return mult, (f"Matchup: {opponent} {said(market, r['pg'])} a game "
                   f"({_ord(r['rank'])}-most of {r['of']}) — {(mult - 1) * 100:+.0f}% on the projection "
                   f"(measured: {'the whole' if t >= 1 else f'{t:.0%} of the'} defense's lean reaches one player)")
@@ -118,19 +146,21 @@ def allowed_by_game(rows) -> dict:
     OPPONENT is the defence the player's stat was scored against."""
     per: dict = {}
     for period, _team, opp, market, value in rows:
-        if market not in MARKETS or not opp or value is None:
+        if (market not in MARKETS and market not in ALSO) or not opp or value is None:
             continue
         slot = per.setdefault((str(opp), str(period)[:10]), {})
         slot[market] = slot.get(market, 0.0) + float(value)
     return per
 
 
-def ratings(rows, before: str | None = None, shrink: float = SHRINK_GAMES) -> dict:
+def ratings(rows, before: str | None = None, shrink: float = SHRINK_GAMES, threes_from_tries: bool = False) -> dict:
     """``{defence: {market: {pg, league, rank, of, games, factor}}}``.
 
     ``rank`` 1 is the defence that allows the MOST (the softest spot for
     an over), ``of`` how many defences were ranked. Walk-forward: with
-    ``before`` set, only games strictly before that date count."""
+    ``before`` set, only games strictly before that date count. With
+    ``threes_from_tries`` the threes' factor reads the tries a defence
+    allows (`_threes_from_tries`, step AJR)."""
     use = [r for r in rows if before is None or str(r[0])[:10] < before]
     per = allowed_by_game(use)
     by_def: dict = {}
@@ -153,7 +183,43 @@ def ratings(rows, before: str | None = None, shrink: float = SHRINK_GAMES) -> di
                 "pg": round(pg, 1), "league": round(league, 1), "rank": i + 1,
                 "of": len(ranked), "games": n,
                 "factor": round(1.0 + (raw - 1.0) * n / (n + shrink), 4)}
+    if threes_from_tries:
+        _threes_from_tries(per, out, shrink)
     return out
+
+
+def _threes_from_tries(per: dict, out: dict, shrink: float) -> None:
+    """Each defence's threes factor from the three-point tries it allows a game against the league's, shrunk as
+    every factor is; the threes it allowed to fall stay beside them (``pg``, ``rank``) for the card. Untouched
+    where fewer than `TRIES_MIN_SHARE` of the defence-games carry the tries (step AJR)."""
+    pairs: dict = {}
+    made_games = 0
+    for (d, _day), got in per.items():
+        if "fg3m" not in got:
+            continue
+        made_games += 1
+        if "fg3a" in got:
+            pairs.setdefault(d, []).append((got["fg3m"], got["fg3a"]))
+    if not made_games or sum(len(v) for v in pairs.values()) < TRIES_MIN_SHARE * made_games:
+        return
+    pool = [p for v in pairs.values() for p in v]
+    league_made = sum(m for m, _ in pool) / len(pool)
+    league_tries = sum(a for _, a in pool) / len(pool)
+    if league_tries <= 0:
+        return
+    teams = {d: v for d, v in pairs.items() if len(v) >= MIN_GAMES}
+    by_tries = sorted(teams, key=lambda d: (-sum(a for _, a in teams[d]) / len(teams[d]), d))
+    by_made = sorted(teams, key=lambda d: (-sum(m for m, _ in teams[d]) / len(teams[d]), d))
+    made_rank = {d: i + 1 for i, d in enumerate(by_made)}
+    for i, d in enumerate(by_tries):
+        v = teams[d]
+        n = len(v)
+        made, tries = sum(m for m, _ in v) / n, sum(a for _, a in v) / n
+        raw = tries / league_tries
+        out.setdefault(d, {})["fg3m"] = {
+            "pg": round(made, 1), "league": round(league_made, 1), "rank": made_rank[d], "of": len(teams),
+            "games": n, "factor": round(1.0 + (raw - 1.0) * n / (n + shrink), 4),
+            "tries_pg": round(tries, 1), "league_tries": round(league_tries, 1), "tries_rank": i + 1}
 
 
 def load(conn, sport: str, season: int) -> list:
@@ -177,11 +243,12 @@ def board_ratings(conn, sport: str, date: str) -> tuple[dict, bool]:
     few games yet (opening night, the preseason)."""
     from .seasons import season_of
     season = season_of(sport, date)
-    now = ratings(load(conn, sport, season), before=date)
+    tries = tries_on(sport)
+    now = ratings(load(conn, sport, season), before=date, threes_from_tries=tries)
     games = max((c["games"] for d in now.values() for c in d.values()), default=0)
     if games >= SEASON_MIN_GAMES:
         return now, False
-    return ratings(load(conn, sport, season - 1)), True
+    return ratings(load(conn, sport, season - 1), threes_from_tries=tries), True
 
 
 def matchup_card(team: str, rating: dict, market: str, last_season: bool = False,
@@ -195,6 +262,21 @@ def matchup_card(team: str, rating: dict, market: str, last_season: bool = False
     words = (SAID.get(market) or ("", f"{MARKETS[market]} allowed"))[1]
     when = "last season" if last_season else f"over {r['games']} game{'s' if r['games'] != 1 else ''}"
     read = bool((TRANSFER.get(str(sport or "").lower()) or {}).get(market))
+    if market == "fg3m" and r.get("tries_pg") is not None:
+        # The tries the model reads first, the threes that fell beside them (step AJR).
+        card = {"opponent": team, "stat": "three-point tries allowed", "per_game": r["tries_pg"],
+                "league": r["league_tries"], "rank": r["tries_rank"], "of": r["of"], "games": r["games"],
+                "also": {"stat": "threes made allowed", "per_game": r["pg"], "rank": r["rank"], "of": r["of"]},
+                "text": (f"{team} let teams try {r['tries_pg']:.1f} threes a game ({r['pg']:.1f} made), the "
+                         f"{_ord(r['tries_rank'])}-most of {r['of']} (league {r['league_tries']:.1f} tries), {when}"),
+                "note": ("Read into the projection from the tries: the threes a defense lets teams try say more "
+                         "about tonight than the ones that happened to fall (measured on four NBA seasons). Per "
+                         "game, not per possession." if read else
+                         "Shown for you. How much of this reaches one player is not measured yet "
+                         "(hoopsdvpfit.py), so the model leaves it out. Per game, not per possession.")}
+        if last_season:
+            card["last_season"] = True
+        return card
     card = {"opponent": team, "stat": words, "per_game": r["pg"], "league": r["league"],
             "rank": r["rank"], "of": r["of"], "games": r["games"],
             "text": (f"{team} {said(market, r['pg'])} a game, the "
