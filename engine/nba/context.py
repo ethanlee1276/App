@@ -54,12 +54,18 @@ ENV_CLAMP = 0.06
 #: A team gap this long makes the next game a "first game back".
 LAYOFF_DAYS = 10
 #: The first-game-back haircut: threes are the noisiest shooting stat
-#: and dip hardest; points dip mildly; rebounds/assists ride minutes
-#: and legs, not stroke, and keep their number.
-LAYOFF_EFF = {"fg3m": 0.95, "pts": 0.98, "pra": 0.985,
-              # Points carry most of either combo, as of PRA; rebounds +
-              # assists has no shooting in it and keeps its number.
-              "pts_reb": 0.985, "pts_ast": 0.985}
+#: and dip hardest; rebounds/assists ride minutes and legs, not stroke,
+#: and keep their number.
+#: POINTS KEEP THEIRS TOO (step AKH, 30 November 2026). The spec took 2% off points (1.5% off the combos holding
+#: them) after a 10-day break; measured on five college seasons of box scores (about 2% of player-games follow one,
+#: most of them December's exams) and the WNBA's two seasons with a long break (2024, 2026), his points a minute ran
+#: no lower after one (0.4% to 1.1% higher), and the cut read worse in every one of those seasons. The NBA's schedule
+#: never has a gap this long. Threes were mixed (the cut helped two college seasons and one WNBA season, and hurt
+#: the rest), so their cut stays until a measure settles it. Off without a deploy: ``sudo ./deploy/setenv.sh
+#: LAYOFF_POINTS_CUT on`` puts the points cut back.
+LAYOFF_EFF = {"fg3m": 0.95}
+LAYOFF_EFF_SPEC_POINTS = {"pts": 0.98, "pra": 0.985, "pts_reb": 0.985, "pts_ast": 0.985}
+LAYOFF_POINTS_ENV = "LAYOFF_POINTS_CUT"
 
 #: §7 — the marquee gauge and the extra point of required edge.
 MARQUEE_PROJ_PTS = 20.0
@@ -339,7 +345,14 @@ def layoff_adjustment(days: int | None, stat: str) -> tuple[float, str | None]:
     """``(efficiency multiplier, caveat or None)`` for a first game back."""
     if not days or days < LAYOFF_DAYS:
         return 1.0, None
-    mult = LAYOFF_EFF.get(stat, 1.0)
+    import os
+    table = dict(LAYOFF_EFF)
+    if os.environ.get(LAYOFF_POINTS_ENV, "off").strip().lower() in ("on", "1", "yes", "true"):
+        table.update(LAYOFF_EFF_SPEC_POINTS)
+    mult = table.get(stat, 1.0)
+    if mult == 1.0:
+        return 1.0, (f"First game after a {days}-day layoff — measured: points, rebounds and assists read no "
+                     f"lower after a long break")
     return mult, (f"First game after a {days}-day layoff — shooting "
                   f"efficiency dips before legs return, for the rested "
                   f"and the tournament-worn alike")

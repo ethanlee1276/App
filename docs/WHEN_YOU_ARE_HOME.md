@@ -9883,6 +9883,15 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKH. A long break no longer takes points off** (step 1077; 30 November; nothing to run, one thing you can switch).
+Since the WNBA's spec, a player's first game after his team's 10-day break took 2% off his points (1.5% off the
+combos holding them) and 5% off his threes. It was never measured. On five college seasons (about 2% of player-games
+follow such a break, most of them December's exams) and the WNBA's two seasons with one (2024, 2026), his points a
+minute ran a little higher after the break, not lower, and the cut read worse in every one of those seasons; the
+NBA's schedule never has a gap that long. Points and the combos now keep their number. The threes cut was mixed (it
+helped in three seasons and hurt in four), so it stays for now.
+`sudo ./deploy/setenv.sh LAYOFF_POINTS_CUT on` puts the points cut back.
+
 **AKG. A basketball player's minutes read his newest games most** (step 1076; 30 November; nothing to run, one thing
 you can switch off). Round ten, sixth find, and the biggest of the day. The minutes base read his last twenty games
 in three blocks (the last five's average counted 60%, games six to ten 25%, the rest 15%), so last night counted no

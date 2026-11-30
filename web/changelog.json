@@ -3,6 +3,12 @@
   "entries": [
     {
       "date": "2026-11-30",
+      "kind": "fix",
+      "title": "A long break no longer takes points off",
+      "body": "A player's first game after his team's 10-day break took 2% off his points, a rule from the WNBA's spec that was never measured. On five college seasons and the WNBA's two seasons with a long break, his points ran a little higher after one, not lower, and the cut read worse in every season. Points keep their number now; the threes cut was mixed and stays for now."
+    },
+    {
+      "date": "2026-11-30",
       "kind": "model",
       "title": "A basketball player's minutes read his newest games most",
       "body": "The minutes base read a player's last twenty games in three blocks, so last night counted no more than the game five back. Each game now counts a little less than the one after it. On five seasons of box scores in the NBA, college and the WNBA, each held out, tonight's minutes read closer in every season, and so did points, rebounds, assists and threes through them."

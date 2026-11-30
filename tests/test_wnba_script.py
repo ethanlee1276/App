@@ -77,7 +77,18 @@ def test_the_gap_is_measured_from_the_teams_own_logs():
 def test_first_game_back_shades_shooting_not_legs():
     mult, note = layoff_adjustment(18, "fg3m")
     assert mult == LAYOFF_EFF["fg3m"] and "18-day layoff" in note
-    assert layoff_adjustment(18, "pts")[0] == LAYOFF_EFF["pts"]
+    pts_mult, pts_note = layoff_adjustment(18, "pts")
+    assert pts_mult == 1.0 and "read no lower" in pts_note, "points measured no lower after a long break (step AKH)"
+    import os
+    old = os.environ.get("LAYOFF_POINTS_CUT")
+    try:
+        os.environ["LAYOFF_POINTS_CUT"] = "on"
+        assert layoff_adjustment(18, "pts")[0] == 0.98 and layoff_adjustment(18, "pra")[0] == 0.985
+    finally:
+        if old is None:
+            os.environ.pop("LAYOFF_POINTS_CUT", None)
+        else:
+            os.environ["LAYOFF_POINTS_CUT"] = old
     reb_mult, reb_note = layoff_adjustment(18, "reb")
     assert reb_mult == 1.0, "rebounds ride minutes and legs, not stroke"
     assert reb_note, "the caveat still appears — the context is real"
