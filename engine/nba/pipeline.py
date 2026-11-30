@@ -154,6 +154,10 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
     # box 2026-09-27: what it allows in this stat, at the share of its lean
     # that reaches one player. 1.0 when no rating reached this prop.
     dvp_m = float(prop.get("dvp_mult") or 1.0)
+    # HOME COURT (engine/nba/context.home_factor, step AJV): tonight's floor
+    # against the home share of the games his rate reads. 1.0 where the
+    # league or stat was not measured to carry it.
+    home_m = float(prop.get("home_mult") or 1.0)
     # SHOOTING, LUCK TAKEN OUT (engine/nba/shooting, 2026-11-04): points and
     # threes rebuilt from his shot volume at his long-run percentages, not
     # his last twenty games' makes. Measured on two full seasons of the
@@ -178,7 +182,7 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
     _lifted, _lift_note = _rates.lift_zero(stat, _rread, tune.key) if rate <= 0 else (None, "")
     if _lifted:
         rate, rates_m, rates_note = _lifted, 1.0, _lift_note
-    proj = round(rate * proj_min * pmult * env_m * lay_m * dvp_m * shoot_m * rates_m, 2)
+    proj = round(rate * proj_min * pmult * env_m * lay_m * dvp_m * shoot_m * rates_m * home_m, 2)
     # THE WALK FROM BASE TO FINAL (engine/chain), as the NFL's and MLB's
     # projections publish it: the pick page draws it, and the one board's
     # matchup check reads its measured Matchup step (engine/likelyboard).
@@ -194,10 +198,11 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
         _chain.step("environment", env_m, env_note or ""),
         _chain.step("rest", lay_m, lay_note or ""),
         _chain.step("matchup", dvp_m, prop.get("dvp_note") or "") if read_matchup else None,
+        _chain.step("home", home_m, prop.get("home_note") or "") if home_m != 1.0 else None,
         _chain.step("shooting", shoot_m, shoot_note) if shoot_m != 1.0 else None,
         _chain.step("rates", rates_m, rates_note) if rates_m != 1.0 else None,
     ], proj, rate_per_min=round(rate, 4), minutes=proj_min)
-    context_notes = [n for n in (env_note, lay_note, prop.get("dvp_note"),
+    context_notes = [n for n in (env_note, lay_note, prop.get("dvp_note"), prop.get("home_note"),
                                  shoot_note, rates_note, prop.get("lineup_note")) if n]
     if base_list is not minutes:
         context_notes.append(f"Minutes read from the {len(base_list)} games this season, "

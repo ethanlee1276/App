@@ -184,6 +184,68 @@ def reads(sport: str, market: str) -> bool:
     return bool(parts) and combo_on() and all(lg.get(p) for p in parts)
 
 
+#: THE DEFENCES BEHIND HIS BASE (step AJU, 30 November 2026). Tonight's defence is read against the league, but a
+#: player's recent numbers were earned against defences too, and a college schedule is lopsided: a November base is
+#: full of soft ones. His base is read back to an average schedule: tonight's multiplier over the minutes-weighted
+#: mean of the multipliers his last twenty games' defences carry today (games this season; last season's and an
+#: unrated opponent's read 1). Five college seasons of box scores (2022-2026), each held out, in the board's own form
+#: (his per-minute rate times the minutes base): closer in every season in points (0.04% to 0.11% of the squared
+#: error), rebounds (0.08% to 0.12%), assists (0.13% to 0.30%) and threes (0.08% to 0.24%). The NBA's balanced
+#: schedule left its points and rebounds a hair worse in one season each, so college only. Off without a deploy:
+#: ``sudo ./deploy/setenv.sh CBB_BASE_SCHEDULE off``.
+SCHEDULE_LEAGUES = ("cbb",)
+SCHEDULE_ENV = "CBB_BASE_SCHEDULE"
+SCHEDULE_GAMES = 20
+
+
+def schedule_on(sport: str) -> bool:
+    """Does this league read its players' bases back to an average schedule (`SCHEDULE_LEAGUES`, the switch)?"""
+    import os
+    if str(sport or "").lower() not in SCHEDULE_LEAGUES:
+        return False
+    return os.environ.get(SCHEDULE_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def rated(rating: dict, opponent: str, market: str) -> bool:
+    """Does tonight's defence carry a rating in this market (every part of a combo)?"""
+    got = (rating or {}).get(opponent) or {}
+    parts = COMBO_PARTS.get(str(market or ""), (market,))
+    return all((got.get(p) or {}).get("factor") is not None for p in parts)
+
+
+def base_schedule(sport: str, rating: dict, market: str, opps, minutes, dates, season: int,
+                  mix: dict | None = None) -> float | None:
+    """The minutes-weighted mean multiplier (`projection_mult` at today's ratings) of the defences behind his newest
+    `SCHEDULE_GAMES` games: the schedule his base was earned against. A game from another season, or against an
+    unrated defence, reads 1. None when the league does not read it or there is nothing to read.
+    ``opps``/``minutes``/``dates``: the history's lists, newest first (`nba_build.player_history`)."""
+    if not schedule_on(sport) or not opps or not minutes or not dates:
+        return None
+    from .seasons import season_of
+    num = den = 0.0
+    for opp, mins, day in list(zip(opps, minutes, dates))[:SCHEDULE_GAMES]:
+        try:
+            mins = float(mins or 0.0)
+        except (TypeError, ValueError):
+            continue
+        if mins <= 0:
+            continue
+        mult = 1.0
+        if opp and day and season_of(sport, str(day)[:10]) == season:
+            mult, _ = projection_mult(sport, rating, opp, market, mix=mix)
+        num += mins * mult
+        den += mins
+    return num / den if den > 0 else None
+
+
+def schedule_note(sched: float, games: int) -> str:
+    """How the card says the base's schedule: "His last 12 games came against defenses 6% softer than average ..."."""
+    word = "softer" if sched > 1 else "tougher"
+    return (f"His last {games} games came against defenses {abs(sched - 1) * 100:.0f}% {word} than average in this "
+            f"stat — {(1 / sched - 1) * 100:+.0f}% on the projection (measured: a college base read back to an "
+            f"average schedule)")
+
+
 def _combo_mult(sport: str, rating: dict, opponent: str, market: str, mix: dict | None) -> tuple[float, str]:
     """A combo's multiplier: each part's ``1 + TRANSFER * (factor - 1)`` weighted by his own mix of the parts."""
     parts = COMBO_PARTS[market]

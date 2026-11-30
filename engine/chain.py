@@ -62,6 +62,9 @@ STEP_LABELS = {
     # Basketball's rates read past his last twenty games: his older games and
     # his role's league rate in them (engine/nba/rates, 2026-11-04).
     "rates": "Rate, read past the last twenty",
+    # Basketball's home court: tonight's floor against the home share of his
+    # recent games (engine/nba/context.home_factor, step AJV).
+    "home": "Home court",
 }
 
 #: Where the multiplying starts.

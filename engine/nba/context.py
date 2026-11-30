@@ -95,6 +95,75 @@ def env_factor(game_total, league: str = "wnba", norm=None) -> tuple[float, str 
                   f"{word} environment ({(mult - 1) * 100:+.0f}% volume)")
 
 
+#: HOME COURT (step AJV, 30 November 2026). The projection read a player's recent games as if they were all played on
+#: neutral floors. On five seasons of ESPN's box scores (2022-2026), each held out, in the board's own form (his
+#: per-minute rate times the minutes base) times ``1 + lift * (home tonight - his rate's home share)``: college
+#: players' points, rebounds, assists and threes all run higher at home, closer in every season (points 0.14% to
+#: 0.23% of the squared error, rebounds 0.13% to 0.19%, threes 0.02% to 0.11%, and assists 0.72% to 0.89%: home
+#: scorers credit them freely, about 13% more at home than away), and points + rebounds + assists by 0.33% to
+#: 0.44%; in the NBA only the assists held in every season (0.02% to 0.10%, about 2.6% more at home). The NBA's
+#: points, rebounds and threes, and the WNBA's every stat, were mixed. A college game at a neutral site reads as
+#: neither. A combo reads its parts' lifts by his own mix, where every part carries one. Off without a deploy:
+#: ``sudo ./deploy/setenv.sh HOOPS_HOME_COURT off``.
+HOME_LIFT = {"cbb": {"pts": 0.047, "reb": 0.049, "ast": 0.129, "fg3m": 0.043},
+             "nba": {"ast": 0.026}}
+HOME_ENV = "HOOPS_HOME_COURT"
+#: His rate's games: the newest twenty, weighted by the minutes he played in each.
+HOME_GAMES = 20
+#: The parts a combo is read from (engine/hoopsdvp.COMBO_PARTS, the same four).
+_COMBO_PARTS = {"pra": ("pts", "reb", "ast"), "pts_reb": ("pts", "reb"), "pts_ast": ("pts", "ast"),
+                "reb_ast": ("reb", "ast")}
+
+
+def home_on() -> bool:
+    """Home court read into the projection (step AJV) unless the switch says off."""
+    import os
+    return os.environ.get(HOME_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def home_lift(league: str, stat: str, mix: dict | None = None) -> float:
+    """The measured lift for this league and stat; a combo's is its parts' by his mix (0 unless every part has one)."""
+    lifts = HOME_LIFT.get(str(league or "").lower()) or {}
+    if stat in lifts:
+        return lifts[stat]
+    parts = _COMBO_PARTS.get(str(stat or ""))
+    if not parts or not mix or any(p not in lifts for p in parts):
+        return 0.0
+    total = sum(max(0.0, float(mix.get(p) or 0.0)) for p in parts)
+    if total <= 0:
+        return 0.0
+    return sum(max(0.0, float(mix.get(p) or 0.0)) * lifts[p] for p in parts) / total
+
+
+def home_factor(league: str, stat: str, tonight, homes, minutes, mix: dict | None = None) -> tuple[float, str | None]:
+    """``(multiplier, note or None)``: ``1 + lift * (tonight - share)``. ``tonight`` is 1 at home, 0 away and 0.5 at
+    a neutral site (None: unknown, no read); ``share`` his rate's home share, minutes-weighted over his newest
+    `HOME_GAMES` games (``homes``/``minutes`` newest first, `nba_build.player_history`)."""
+    if tonight is None or not home_on():
+        return 1.0, None
+    lift = home_lift(league, stat, mix)
+    if not lift:
+        return 1.0, None
+    num = den = 0.0
+    for h, m in list(zip(homes or [], minutes or []))[:HOME_GAMES]:
+        try:
+            m = float(m or 0.0)
+        except (TypeError, ValueError):
+            continue
+        if m > 0:
+            num += m * (1.0 if h in (1, True, "1") else 0.0)
+            den += m
+    if den <= 0:
+        return 1.0, None
+    share = num / den
+    mult = round(1.0 + lift * (float(tonight) - share), 4)
+    if abs(mult - 1.0) < 0.005:
+        return 1.0, None
+    where = "at home" if tonight == 1 else ("on the road" if tonight == 0 else "at a neutral site")
+    return mult, (f"Playing {where} tonight, against a recent run {share:.0%} at home — "
+                  f"{(mult - 1) * 100:+.0f}% on the projection (measured: players' numbers run higher at home)")
+
+
 def layoff_days(dates, game_date: str) -> int | None:
     """Days between the team's most recent logged game and tonight."""
     import datetime as _dt

@@ -1762,10 +1762,12 @@ def main() -> None:
         # measured 2026-09-27), not only shown under the pick.
         try:
             from engine import hoopsdvp as _dvp0
-            _dvp_rating, _ = _dvp0.board_ratings(conn, args.league, args.date)
+            _dvp_rating, _dvp_last = _dvp0.board_ratings(conn, args.league, args.date)
+            from engine.seasons import season_of as _season_of
+            _dvp_season = _season_of(args.league, args.date)
         except Exception as exc:                            # noqa: BLE001
             print(f"⚠️  matchup ratings skipped: {exc}")
-            _dvp0, _dvp_rating = None, {}
+            _dvp0, _dvp_rating, _dvp_last, _dvp_season = None, {}, True, None
         _ct = _clock.lap("context reads", "matchup ratings", _ct)
         # SHOOTING, LUCK TAKEN OUT (engine/nba/shooting): every priced
         # player's last 60 games with shot columns, any club, and the
@@ -1849,9 +1851,23 @@ def main() -> None:
             _opp = next((g["away"] if g["home"] == h["team"] else g["home"]
                          for g in games if h["team"] in (g["home"], g["away"])), "")
             # A combo reads each part's defence, weighted by his own mix of the parts (step AJT).
-            _dm, _dn = (_dvp0.projection_mult(args.league, _dvp_rating, _opp, prop.market,
-                                              mix=_dvp0.part_mix(h, prop.market))
+            _mix = _dvp0.part_mix(h, prop.market) if _dvp0 else None
+            _dm, _dn = (_dvp0.projection_mult(args.league, _dvp_rating, _opp, prop.market, mix=_mix)
                         if _dvp0 else (1.0, ""))
+            # THE DEFENCES BEHIND HIS BASE (step AJU): college reads his base back to an average schedule, when
+            # tonight's defence is rated and the ratings are this season's.
+            if _dvp0 and not _dvp_last and _dvp0.rated(_dvp_rating, _opp, prop.market):
+                _ds = _dvp0.base_schedule(args.league, _dvp_rating, prop.market, h.get("opps"), h.get("minutes"),
+                                          h.get("dates"), _dvp_season, mix=_mix)
+                if _ds and abs(_ds - 1.0) >= 0.005:
+                    _dm = round(_dm / _ds, 4)
+                    _dn = " ".join(x for x in (_dn, _dvp0.schedule_note(
+                        _ds, min(len(h.get("minutes") or []), _dvp0.SCHEDULE_GAMES))) if x)
+            # HOME COURT (step AJV): 1 at home, 0 away, 0.5 at a neutral site.
+            _g = next((g for g in games if h["team"] in (g["home"], g["away"])), None)
+            _floor = (None if _g is None else 0.5 if _g.get("neutral") else 1.0 if _g["home"] == h["team"] else 0.0)
+            from engine.nba.context import home_factor as _home_factor
+            _hm, _hn = _home_factor(args.league, prop.market, _floor, h.get("homes"), h.get("minutes"), mix=_mix)
             _inj = listed.get(prop.player) or {}
             _status = str(_inj.get("status") or "").strip()
             _vac_min = vacancy_for(prop.player, h["team"], gone, hist, listed, _vac_k, tune, _vac_cache)
@@ -1867,6 +1883,7 @@ def main() -> None:
                     f"nbavacancy.py)")
             props.append({
                 "dvp_mult": _dm, "dvp_note": _dn,
+                "home_mult": _hm, "home_note": _hn or "",
                 "vacancy_minutes": _vac_min,
                 # His own return and a regular's (engine/nba/minutes).
                 "missed_games": _missed or 0, "second_game_back": bool(_second),

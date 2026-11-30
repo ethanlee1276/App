@@ -9883,6 +9883,30 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJV. Basketball reads home court** (step 1065; 30 November; nothing to run, one thing you can switch off). The
+projection read a player's recent games as if every one were played on a neutral floor. On five seasons of box
+scores, each held out, a home-court lift (tonight's floor against the home share of the games his rate reads) was
+closer in every season for college players: points +4.7% at home against away, rebounds +4.9%, threes +4.3%, and
+assists +12.9% (home scorers credit them freely), with the combos by their parts. Assists are the biggest single
+gain this round: 0.72% to 0.89% of the error. In the NBA only assists held in every season (+2.6% at home); its
+points, rebounds and threes, and every WNBA stat, were mixed, so they stay as they were. A college game at a neutral
+site reads as neither. `sudo ./deploy/setenv.sh HOOPS_HOME_COURT off` turns it off.
+
+- **What else I measured this round, and left out.** Hockey: the opponent's shots-allowed number is already pulled
+  toward average about right (fitting it moved nothing in every season), and correcting a skater's base for the
+  defenses he faced was mixed. The NBA: correcting the base for its defenses tied on points and rebounds (the
+  schedule is balanced). The WNBA: home court, threes from the tries and overtime were each worse in at least one
+  season.
+
+**AJU. A college player's base is read back to an average schedule** (step 1064; 30 November; nothing to run, one
+thing you can switch off). Tonight's defense was read against the league, but a player's recent numbers were earned
+against defenses too, and a college schedule is lopsided: a November base is full of soft ones. His base is now
+divided by the average pull of the defenses behind his last twenty games (each read as it stands today; last
+season's games count as average). Five college seasons, each held out, in the board's own form: closer in every
+season in points (0.04% to 0.11% of the error), rebounds (0.08% to 0.12%), assists (0.13% to 0.30%), threes (0.08%
+to 0.24%) and every combo. The card says it: "His last 12 games came against defenses 6% softer than average".
+`sudo ./deploy/setenv.sh CBB_BASE_SCHEDULE off` turns it off.
+
 **AJT. Round nine: basketball's combos read tonight's defense, and college basketball walks its own numbers**
 (step 1063; 30 November; nothing to run, three things you can switch off). I took the two NBA wins from round
 eight to college basketball and the WNBA, on five seasons of each league's box scores (2022-2026), every season

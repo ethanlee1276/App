@@ -4,6 +4,18 @@
     {
       "date": "2026-11-30",
       "kind": "model",
+      "title": "Basketball reads home court",
+      "body": "A player's recent games were read as if every one were played on a neutral floor. On five seasons of box scores, each held out, college players' points, rebounds, threes and above all assists ran higher at home than on the road in every season, and their combos with them, so a college projection now reads tonight's floor against the home share of his recent games (a neutral site reads as neither). In the NBA only assists held every season, about 2.6% more at home; the rest, and the WNBA's, were mixed and stay as they were."
+    },
+    {
+      "date": "2026-11-30",
+      "kind": "model",
+      "title": "A college player's recent numbers are read back to an average schedule",
+      "body": "A college schedule is lopsided, and a November average is full of soft defenses. Each college projection now reads the defenses behind a player's last twenty games as they stand today and takes their pull back out, beside tonight's defense. On five college seasons, each held out, it predicted points, rebounds, assists, threes and every combo closer in every season. The NBA's balanced schedule left it a tie there, so the NBA reads as before."
+    },
+    {
+      "date": "2026-11-30",
+      "kind": "model",
       "title": "Basketball's combos read tonight's defense, and college basketball uses its own defense numbers",
       "body": "Points + rebounds + assists and the two-stat combos had no matchup read: each part's defense was measured to reach a player, the sum's never was. A combo now reads each part's defense, weighted by the player's own mix of the parts, and on five seasons of box scores it predicted closer in every season, every combo and every league (NBA, college, WNBA). College basketball had borrowed the WNBA's damped share of a defense's lean; on its own five seasons its points now take 0.93 of it and its rebounds the whole lean, its threes read the three-point tries a defense allows, and an overtime game counts at regulation length in the minutes a player is projected from, each better in every season held out. The WNBA's points take the whole lean."
     },

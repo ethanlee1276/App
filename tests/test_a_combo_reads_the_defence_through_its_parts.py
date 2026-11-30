@@ -91,7 +91,8 @@ def test_the_projection_multiplies_it_in_and_the_chain_shows_the_step():
     keys0 = [st.get("key") for st in (flat["chain"].get("steps") or [])]
     assert "matchup" in keys0, "a combo the defence reads shows its step even when tonight's is even"
     build = (ROOT / "nba_build.py").read_text(encoding="utf-8")
-    assert "mix=_dvp0.part_mix(h, prop.market)" in build
+    assert "_mix = _dvp0.part_mix(h, prop.market)" in build
+    assert "_dvp0.projection_mult(args.league, _dvp_rating, _opp, prop.market, mix=_mix)" in build
 
 
 def test_college_walks_its_own_and_reads_the_tries_at_the_whole_lean():
