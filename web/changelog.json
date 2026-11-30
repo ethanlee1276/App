@@ -4,6 +4,18 @@
     {
       "date": "2026-11-30",
       "kind": "model",
+      "title": "College basketball reads its own older games",
+      "body": "A player's rebounds and assists are read past his last twenty games, with his older games and his role's league rate mixed in. College borrowed the NBA's amounts. On five college seasons of box scores, each held out, college's own were closer in every season: its older games count for less, and the league rate for more."
+    },
+    {
+      "date": "2026-11-30",
+      "kind": "refuse",
+      "title": "Round ten, measured again: what else did not change a number",
+      "body": "Left out after measuring on five seasons of box scores, each held out: a player's rate a minute in his first games back (it did not move), a defense's newer games weighed more (mixed) or read from last season's lean (too small), a player's rate in tonight's role (worse for points and threes in a season), college's own blowout minutes (worse, on a spread rebuilt from results; to be measured again on stored closing lines), college's own shooting shrink (no closer), and turnovers with a regular out (too small)."
+    },
+    {
+      "date": "2026-11-30",
+      "kind": "model",
       "title": "A basketball player's rate leans to his newest games",
       "body": "A player's rate a minute summed his last twenty games flat, so a game three weeks back counted as much as last night's. Weighted toward the newest games and measured against the board's own rates on five seasons of box scores, each held out, it was closer in every season for the NBA's points, assists, rebounds, threes, blocks and steals, and for college's points, rebounds and assists. Turnovers, college threes and the WNBA read as before."
     },

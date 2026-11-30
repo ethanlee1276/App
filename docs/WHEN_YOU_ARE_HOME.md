@@ -9883,6 +9883,25 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKE. College basketball reads its own older games** (step 1074; 30 November; nothing to run, one thing you can
+switch off). Round ten, fifth find. A player's rebounds and assists are read past his last twenty games: his older
+games count a little, and his role's league rate is mixed in. College borrowed the NBA's amounts. On five college
+seasons of box scores, each held out, with the twenty leaning to the newest games (AKD), college's own were closer
+in every season: rebounds by 0.07% to 0.24% of the error and assists by 0.11% to 0.61%. A college player's older
+games count for less than an NBA player's, and his role's league rate for more. College's own shrink for shooting
+percentages was measured the same way and was no closer, so it stays the NBA's.
+`sudo ./deploy/setenv.sh CBB_OWN_RATES off` turns it off.
+
+- **What else I measured this round, and left out.** A player's first games back from missing two or more of his
+  club's games: his rate a minute did not move (the board already trims his minutes), in the NBA or the WNBA.
+  Tonight's defense with its newer games weighed more was mixed; read from last season's lean instead of the
+  league's average, it helped by under 0.07% of the error, too little to carry. A player's rate in tonight's role
+  (starting or coming off the bench) helped assists a little even with the box's own starting lineups, which the
+  board can only guess before tip, and made points and threes worse in a season. College's own blowout minutes,
+  fitted on a spread rebuilt from results because the books' college spreads are not on file for past seasons, read
+  minutes worse in every season; I'll measure it again on the college closing lines the board now keeps. Turnovers
+  with a regular out moved too little to read.
+
 **AKD. A basketball player's rate leans to his newest games** (step 1073; 30 November; nothing to run, one thing you
 can switch off). Round ten, fourth find, and the biggest. A player's rate a minute summed his last twenty games
 flat, so a game three weeks back counted as much as last night's. I weighted them toward the newest (each game back

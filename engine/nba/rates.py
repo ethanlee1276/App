@@ -67,6 +67,25 @@ WINDOW = 20
 #: of an older game carries, and the minutes of the league's rate added.
 PARAMS = {"reb": (0.5, 25.0), "ast": (0.3, 25.0), "stl": (0.75, 400.0),
           "blk": (0.5, 100.0), "tov": (0.3, 100.0)}
+#: COLLEGE'S OWN (step AKE, 30 November 2026). College borrowed the NBA's pair. On five college seasons of ESPN's box
+#: scores (2022-2026), each held out, with the twenty leaning to the newest games (step AKD), its own were closer in
+#: every season: rebounds at (0.3, 50) by 0.07% to 0.24% of the error, assists at (0.15, 50) by 0.11% to 0.61%
+#: (fitted on the four finished seasons; the grid's other folds chose 0.15 to 0.3 a minute and 50 every time). A
+#: college player's older games count for less beside his twenty, and his role's league rate for more. Its shooting
+#: read's shrink was measured the same way and kept: college's own was no closer. Off without a deploy:
+#: ``sudo ./deploy/setenv.sh CBB_OWN_RATES off``.
+PARAMS_BY = {"cbb": {"reb": (0.3, 50.0), "ast": (0.15, 50.0)}}
+PARAMS_ENV = "CBB_OWN_RATES"
+
+
+def params(stat: str, league: str | None = None) -> tuple:
+    """``(w, kappa)`` for this league's ``stat``: its own pair where measured (step AKE) unless the switch says off,
+    else the NBA's."""
+    import os
+    own = (PARAMS_BY.get(str(league or "").lower()) or {}).get(stat)
+    if own and os.environ.get(PARAMS_ENV, "on").strip().lower() not in ("off", "0", "no", "false"):
+        return own
+    return PARAMS[stat]
 #: The league's rate a minute for a starter and for a bench player, both lab
 #: seasons (the starters' own five at the opening tip).
 LEAGUE = {True: {"reb": 0.18576, "ast": 0.12008, "stl": 0.03411, "blk": 0.02068, "tov": 0.06080},
@@ -163,7 +182,7 @@ def blended(stat: str, read: dict | None):
     if m_r <= 0:
         return None
     v_o, m_o = (read.get("older") or {}).get(stat) or (0.0, 0.0)
-    w, kappa = PARAMS[stat]
+    w, kappa = params(stat, read.get("league"))
     prior = LEAGUE_BY.get(read.get("league") or "nba", LEAGUE)[bool(read.get("starter"))][stat]
     den = m_r + w * m_o + kappa
     return v_r / m_r, (v_r + w * v_o + kappa * prior) / den
