@@ -9912,7 +9912,13 @@ minute he played. `sudo ./deploy/setenv.sh NBA_OVERTIME_AT_REGULATION off` turns
 - **NBA ideas that did nothing.** The opponent on a back-to-back, his own team on one, a road game at altitude
   (Denver, Utah), facing a former team, an opponent that fouls a lot: none moved points, rebounds, assists or threes
   past a player's recent form when fitted on three seasons and checked on another. A hot three-point week does
-  cool off, strongly and every season, but the board already does that (step of 4 November).
+  cool off, strongly and every season, but the board already does that (step of 4 November). So do a player's
+  assists after his teammates shot hot (4% under his recent form, every season), but against the board's own
+  assist rate, which already reads his older games, almost nothing is left (under 0.05% of the error). Guards'
+  rebounds against teams that shoot many threes, and bigs' blocks against teams that shoot many twos, were mixed.
+- **Hockey's overtime.** About one NHL game in five goes past regulation. Counting those games' ice time at
+  regulation length predicts the next game's ice time a little better every season (0.2% to 0.3%), but shots on
+  goal, the number the props price, barely moved (-0.01% to +0.04%), so hockey is unchanged.
 - **NFL from the plays.** A receiver's air yards that didn't turn into yards, a defense that can't get off the field
   (more plays for the offense), and quarterback runs against defenses that leak them (too few games) added nothing.
   Long plays came closest: receivers whose recent yards came on catches of 30+ came in about 6% under the average
