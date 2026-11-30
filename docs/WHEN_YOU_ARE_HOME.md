@@ -9901,7 +9901,12 @@ already shows in his teammates' recent numbers and counts for nothing.
   shots it allows at league rates were worse than the points it allows (a defense's shooting percentage allowed is
   real skill, unlike the threes' luck), and rebounds read from the misses a team hands its opponents were worse than
   rebounds allowed. In hockey, the skaters who play when a regular sits score a little less, not more, and it was
-  mixed.
+  mixed; and the team shots a goalie faces read a little better with this season weighed in faster (0.1% to 0.3%
+  in each of four seasons), too small to retune the team profile the game lines were fitted on.
+- **The NFL's combos.** Like basketball's, a back's rushing + receiving yards and a quarterback's passing + rushing
+  yards have no defense read of their own. Read through their parts, the quarterback's was closer in every season
+  2022-2025 (0.4% to 1.8%), but the board posts no pass + rush picks; the back's tied in 2025 (-0.04%) after three
+  better seasons, so it stays as it is. I'll re-read it when 2026 is complete.
 - **One to watch.** Hockey's "no goal" picks (the anytime-goal under) won 17 of 35 against the 66% we said, while
   the same bet as "goals under 0.5" won 71% of 331 against 67%. Too few to act on; I'll look again at 100.
 
