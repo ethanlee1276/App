@@ -1903,6 +1903,19 @@ def main() -> None:
             _vnames = [n for n in _vnames if n != prop.player]
             _um, _un = (_usage_factor(args.league, prop.market, _vs, _vnames, mix=_mix)
                         if _vnames else (1.0, None))
+            # A SITTING REGULAR'S ASSISTS (step AKB): assists, and rebounds + assists by its assists part, read the
+            # share of the club's assists its ruled-out regulars leave. Neither market reads the points step.
+            from engine.nba.context import assist_reads as _assist_reads, assist_factor as _assist_factor
+            if _assist_reads(args.league, prop.market):
+                _ak = (h["team"], "ast")
+                if _ak not in _vac_share:
+                    _vac_share[_ak] = _vacated_share(
+                        h["team"], [n for n, _m in (gone or {}).get(h["team"], [])], hist,
+                        _days.get(h["team"]) or [], stat="ast")
+                _as, _anames = _vac_share[_ak]
+                _anames = [n for n in _anames if n != prop.player]
+                _um, _un = (_assist_factor(args.league, prop.market, _as, _anames, mix=_mix)
+                            if _anames else (1.0, None))
             _inj = listed.get(prop.player) or {}
             _status = str(_inj.get("status") or "").strip()
             _vac_min = vacancy_for(prop.player, h["team"], gone, hist, listed, _vac_k, tune, _vac_cache)

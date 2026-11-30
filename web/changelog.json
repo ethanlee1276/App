@@ -4,6 +4,18 @@
     {
       "date": "2026-11-30",
       "kind": "model",
+      "title": "When an NBA regular sits, his teammates' assists rise with the passes he leaves",
+      "body": "The board already read the share of the club's points a ruled-out regular leaves; the passes he makes went nowhere. Read with his share of the club's assists instead, on five NBA seasons of box scores, each held out, his teammates' assists a minute ran higher by about a fifth of that share, closer in every season, and rebounds + assists with them. Points + assists, the three-stat combo, college and the WNBA were worse in at least one season with it, so they read as before."
+    },
+    {
+      "date": "2026-11-30",
+      "kind": "refuse",
+      "title": "Round ten, measured: what else did not change a number",
+      "body": "Measured on five seasons of box scores, each held out, and left out: a basketball player's own record against tonight's opponent (a hair either way), a foul-prone player against a team that draws many free throws (worse in two to four seasons), the share of a sitting regular's rebounds or threes, a hockey skater's assists and points after his team shot hot (closer in four seasons, not this one), the opponent's shots allowed to defensemen and forwards apart (mixed), and blocked shots read from the opponent's tries that get blocked (a hair worse in 2023)."
+    },
+    {
+      "date": "2026-11-30",
+      "kind": "model",
       "title": "A college player's games from last season read a year on",
       "body": "Early in a season a college player's per-minute rate still holds last season's games, when he was a year younger. On five college seasons, each held out, reading those games 5% up predicted his points, rebounds, assists and threes closer in every season. The NBA's went the other way and not in every season, so it reads as before."
     },

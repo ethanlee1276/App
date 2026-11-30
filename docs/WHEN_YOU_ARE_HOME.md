@@ -9883,6 +9883,26 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKB. A sitting regular's assists go to the rest, in the NBA** (step 1071; 30 November; nothing to run, one thing
+you can switch off). Round ten, second find. The points step (AJY) reads the share of the club's points a ruled-out
+regular leaves; the passes he makes went nowhere. Read with his share of the club's assists instead, on five NBA
+seasons of box scores, each held out: his teammates' assists a minute ran higher by about a fifth of that share (a
+point guard with 45% of the club's assists out: about +9% for each man who plays). Closer in every season (0.06% to
+0.48% of the error over every game, up to 0.96% in the games with a regular out), and rebounds + assists by its
+assists part (0.03% to 0.15%). Points + assists and the three-stat combo were a hair worse in 2024 with it, so they
+read as before. The WNBA's assists were worse, and college's in one season of five, so both read as before.
+`sudo ./deploy/setenv.sh NBA_SITTING_ASSISTS off` turns it off.
+
+- **What else I measured this round, and left out.** Basketball: a player's own record against tonight's opponent
+  (pulled toward his average by how many games it rests on) moved rebounds and assists by 0.03% of the error at most
+  and made points and threes worse in some seasons. A foul-prone player against a team that draws many free throws
+  did not play fewer minutes or score less (worse in two to four seasons of five). Rebounds and threes did not move
+  with the share of the club's rebounds or threes a sitting regular leaves. Hockey: a skater's assists and points
+  after his team has shot hot do come in lower (a quarter to two fifths of the hot streak), closer in the four full
+  seasons but not this one, so they read as before. The opponent's shots allowed to defensemen and to forwards apart
+  was mixed at every amount of pulling toward average, and blocked shots read from the opponent's tries that get
+  blocked, instead of its shots on goal, were closer in four seasons and a hair worse in 2023.
+
 **AKA. A college player's games from last season read a year on** (step 1070; 30 November; nothing to run, one
 thing you can switch off). Round ten, first find. College teams are about eight games in, so most of a player's
 per-minute rate (his last twenty games) is still last season, when he was a year younger. On five college seasons,

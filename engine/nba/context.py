@@ -191,20 +191,20 @@ def usage_on() -> bool:
     return os.environ.get(USAGE_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
 
 
-def vacated_share(team: str, out: list, hist: dict, days: list) -> tuple[float, list]:
-    """``(share, names)``: the ruled-out regulars' share of the club's points over its last `USAGE_SHARE_GAMES` games.
-    ``out`` the club's ruled-out names (nba_build.absences), ``hist`` the board's histories (``by_week`` per man),
-    ``days`` the club's game dates newest first (nba_build.club_days)."""
+def vacated_share(team: str, out: list, hist: dict, days: list, stat: str = "pts") -> tuple[float, list]:
+    """``(share, names)``: the ruled-out regulars' share of the club's ``stat`` (points, or assists for step AKB) over
+    its last `USAGE_SHARE_GAMES` games. ``out`` the club's ruled-out names (nba_build.absences), ``hist`` the board's
+    histories (``by_week`` per man), ``days`` the club's game dates newest first (nba_build.club_days)."""
     if not out or not days:
         return 0.0, []
     last5, last10 = list(days[:USAGE_REGULAR_GAMES]), list(days[:USAGE_SHARE_GAMES])
-    team_pts = 0.0
+    team_total = 0.0
     for h in hist.values():
         if h.get("team") != team:
             continue
         weeks = h.get("by_week") or {}
-        team_pts += sum(float((weeks.get(d) or {}).get("pts") or 0.0) for d in last10)
-    if team_pts <= 0:
+        team_total += sum(float((weeks.get(d) or {}).get(stat) or 0.0) for d in last10)
+    if team_total <= 0:
         return 0.0, []
     share, names = 0.0, []
     for name in out:
@@ -212,9 +212,9 @@ def vacated_share(team: str, out: list, hist: dict, days: list) -> tuple[float, 
         big = sum(1 for d in last5 if float((weeks.get(d) or {}).get("min") or 0.0) >= USAGE_REGULAR_MIN)
         if big < USAGE_REGULAR_OF:
             continue
-        mine = sum(float((weeks.get(d) or {}).get("pts") or 0.0) for d in last10)
+        mine = sum(float((weeks.get(d) or {}).get(stat) or 0.0) for d in last10)
         if mine > 0:
-            share += mine / team_pts
+            share += mine / team_total
             names.append(name)
     return min(share, 0.6), names
 
@@ -241,6 +241,55 @@ def usage_factor(league: str, stat: str, vacated: float, names: list | None = No
                   f"{(mult - 1) * 100:+.0f}% on the projection (measured: the rest score more a minute when a regular "
                   f"sits)")
 
+
+
+#: A SITTING REGULAR'S ASSISTS (step AKB, 30 November 2026). The points step (AJY) hands a ruled-out regular's share of
+#: the club's points to the men who play; the passes he makes went nowhere. On five NBA seasons of box scores
+#: (2022-2026), each held out, with minutes as played: a teammate's assists ran ``1 + lift * vacated`` past his recent
+#: rate, ``vacated`` the ruled-out regulars' share of the club's ASSISTS over its last ten games (lift 0.18 to 0.20 in
+#: every fold). Closer in every season for assists (0.06% to 0.48% of the error over every game, 0.13% to 0.96% in the
+#: games with a regular out) and for rebounds + assists by its assists part (0.03% to 0.15%). Points + assists and the
+#: three-stat combo were a hair worse in 2024 with it, the WNBA's assists were worse, and college's in 2022, so those
+#: read as before. Rebounds and threes did not move with the share of rebounds or threes left.
+#: Off without a deploy: ``sudo ./deploy/setenv.sh NBA_SITTING_ASSISTS off``.
+ASSIST_LIFT = {"nba": 0.19}
+ASSIST_ENV = "NBA_SITTING_ASSISTS"
+#: The markets that read it: assists alone, and rebounds + assists by its assists part.
+ASSIST_MARKETS = {"ast": ("ast",), "reb_ast": ("reb", "ast")}
+
+
+def assist_on() -> bool:
+    """A sitting regular's assists read into his teammates' (step AKB) unless the switch says off."""
+    import os
+    return os.environ.get(ASSIST_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def assist_reads(league: str, stat: str) -> bool:
+    """True where step AKB reads this league's market (the build reads the club's assists only then)."""
+    return str(league or "").lower() in ASSIST_LIFT and stat in ASSIST_MARKETS and assist_on()
+
+
+def assist_factor(league: str, stat: str, vacated: float, names: list | None = None,
+                  mix: dict | None = None) -> tuple[float, str | None]:
+    """``(multiplier, note or None)``: assists ``1 + lift * vacated`` (``vacated`` from ``vacated_share(...,
+    stat="ast")``); rebounds + assists by its assists part (his mix); every other market 1.0."""
+    lift = ASSIST_LIFT.get(str(league or "").lower())
+    if not lift or not vacated or vacated <= 0 or stat not in ASSIST_MARKETS or not assist_on():
+        return 1.0, None
+    if stat == "ast":
+        part = 1.0
+    elif mix:
+        total = sum(max(0.0, float(mix.get(p) or 0.0)) for p in ASSIST_MARKETS[stat])
+        part = max(0.0, float(mix.get("ast") or 0.0)) / total if total > 0 else 0.0
+    else:
+        return 1.0, None
+    mult = round(1.0 + lift * vacated * part, 4)
+    if abs(mult - 1.0) < 0.005:
+        return 1.0, None
+    who = ", ".join((names or [])[:3]) or "A regular"
+    return mult, (f"{who} out tonight ({vacated:.0%} of the team's assists over its last {USAGE_SHARE_GAMES}) — "
+                  f"{(mult - 1) * 100:+.0f}% on the projection (measured: the rest pass for more a minute when a "
+                  f"regular sits)")
 
 def layoff_days(dates, game_date: str) -> int | None:
     """Days between the team's most recent logged game and tonight."""
