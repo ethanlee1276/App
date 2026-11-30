@@ -3010,12 +3010,14 @@ function recLooseSection(lo) {
     <div class="section-title minor">Looser-gates sampler — measurement in progress
       <span class="sub">— the props that JUST missed the bar, paper-tracked nightly.
       This bucket IS the answer to "should we loosen the filters?"</span></div>
-    ${recDisclosure("How this decides anything", `Every build journals the
-      near-misses — real-priced Tier 1/2 props within reach of the edge bar or a
-      quality grade in the 60s — at a flat 0.1u with zero bankroll impact. If this
-      bucket is PROFITABLE after 100+ graded, the real gates loosen and those props
-      become picks. If it burns, the gates were right and the argument is over.
-      Same promotion bar as every other probation signal on this page.`)}
+    ${recDisclosure("How this decides anything", `Every build journals its
+      near-misses at a flat 0.1u with zero bankroll impact: baseball's, the
+      real-priced Tier 1/2 props within reach of the edge bar or a quality grade in
+      the 60s; every other league's (since 30 November), the props it priced at a
+      real book and did not post, no more than three cents a unit short of
+      break-even at our chance, the best 40 a build. If a league's near-misses make
+      money over a few hundred graded, its bar is looked at again with that record in
+      hand; nothing loosens by itself. If they burn, the bar was right.`)}
     <div class="stats rec-kpis">
       ${recTile("Flat-stake ROI", graded ? fmtRoi(lo.roi) : "—",
                 `${(lo.net_units || 0) >= 0 ? "+" : ""}${(lo.net_units || 0).toFixed(2)}u on ${(lo.units_staked || 0).toFixed(1)}u`,

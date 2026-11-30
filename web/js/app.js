@@ -5817,8 +5817,8 @@ async function renderBestBets() {
       label: `${nm.player} ${nm.side} ${nm.line} ${nm.market_label} ${american(nm.odds)} (${nm.book})`,
       metric: signedPct(nm.edge),
       why: `missed the bar by a hair (${nm.missed_by}) — paper-tracked in the`
-        + ` looser-gates sampler${looseRec}; if that bucket profits over 100+ graded,`
-        + ` the real gates loosen` });
+        + ` looser-gates sampler${looseRec}; if that bucket keeps making money, the`
+        + ` bar is looked at again with its record` });
   }
   const st = rec.stale_flags || {};
   const staleRec = (st.wins || 0) + (st.losses || 0) > 0
