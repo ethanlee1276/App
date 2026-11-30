@@ -9905,6 +9905,16 @@ nothing to run). None of it changes a number.
 - **Facing a former team.** Players against a club they played four or more games for in an earlier season:
   quarterbacks and backs came in 4% to 13% under the average game, receivers 2% to 4% over, and touchdowns 23%
   under. But that is over only 31 to 97 games a market, within chance. A "revenge game" is not a pick.
+- **Touchdowns by price: one lead to watch.** The touchdown board's picks priced +150 to +249 made money in both
+  football leagues and in both halves of the season: NFL 50-70 (+16% at flat stakes), college 52-78 (+13%),
+  hitting about 41% where the price said 36%. Shorter prices lost in both (favorites -6.5% and -8.9%). But our own
+  chance did not sort the winners inside that band, and 250 picks together is under two standard errors, so I am
+  not staking it; I read it again once this week's games grade. The board's touchdown chance also runs about 5
+  points low in both leagues (said 38%, hit 43%), but the price sits above what they hit (44% and 46%), so raising
+  our chance would only make more losing touchdown picks look like value.
+- **Big slates and small.** Whether our picks do better on a big night, when the books' attention is spread over
+  many games: no two leagues agree. NFL Edge did best on its one-game nights (Thursdays +16%), the NBA's Most Likely
+  on its smallest slates (+6.6%), hockey's Edge on its biggest (+13%), so none of it is a rule.
 
 **AJP. A college game whose two feeds spell a school two ways is filed once** (step 1059; 30 November; nothing
 to run). Your cleanup (RUN_NEXT 00t) worked. The heartbeat's college copy count went from 34,326 on 27 November to
