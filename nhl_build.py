@@ -741,9 +741,10 @@ def price_slate(slate: _Slate, games: list[dict], players: dict, league: dict, t
     ctx = ctx if ctx is not None else scalpy_context(games, players, league, teams, date, xs=xs)
     xplayers = (xs or {}).get("players") or {}
     pp_teams = (xs or {}).get("pp") or {}
-    opp_of = {}
+    opp_of, home_of = {}, {}
     for g in games:
         opp_of[g["home"]], opp_of[g["away"]] = g["away"], g["home"]
+        home_of[g["home"]], home_of[g["away"]] = 1, 0
     census = {"no_real_price": 0, "no_history": 0, "starter_unconfirmed": 0}
     recs = []
     for prop in slate.props:
@@ -769,7 +770,8 @@ def price_slate(slate: _Slate, games: list[dict], players: dict, league: dict, t
             proj = M.skater_projection(p, prop.market, league, teams, opp, opp_sv=opp_sv,
                                        xp=xplayers.get(prop.player),
                                        opp_skill=them.get("gskill") if sure else None, pp=pp,
-                                       rest=M.rest_of(me.get("b2b"), them.get("b2b"))) if p else None
+                                       rest=M.rest_of(me.get("b2b"), them.get("b2b")),
+                                       home=home_of.get(prop.team)) if p else None
             if proj is not None and prop.player in xplayers:
                 proj["xg_player"] = xplayers[prop.player]
             if proj is not None and pp:

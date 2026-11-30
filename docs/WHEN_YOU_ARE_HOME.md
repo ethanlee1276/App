@@ -9883,6 +9883,13 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJW. A hockey skater's number reads home ice** (step 1066; 30 November; nothing to run, one thing you can switch
+off). The team model has had home ice since the start, but a skater's own number read his recent games as if every
+one were on neutral ice. On five NHL seasons of box scores, each held out, reading tonight's rink against the home
+share of his recent games was closer in every season for shots on goal (+4.6% at home against away), points (+8.3%),
+assists (+8.2%) and blocked shots (-3.1%: home skaters block fewer, because the visitors shoot less). Goals tied in
+one season, so goals and the anytime goal read as before. `sudo ./deploy/setenv.sh NHL_HOME_ICE off` turns it off.
+
 **AJV. Basketball reads home court** (step 1065; 30 November; nothing to run, one thing you can switch off). The
 projection read a player's recent games as if every one were played on a neutral floor. On five seasons of box
 scores, each held out, a home-court lift (tonight's floor against the home share of the games his rate reads) was

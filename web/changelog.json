@@ -4,6 +4,12 @@
     {
       "date": "2026-11-30",
       "kind": "model",
+      "title": "A hockey skater's shots, points, assists and blocks read home ice",
+      "body": "The team model has had home ice since the start, but a skater's own number read his recent games as if every one were on neutral ice. On five NHL seasons of box scores, each held out, reading tonight's rink against the home share of his recent games was closer in every season for shots on goal, points, assists and blocked shots (home skaters block fewer, because the visitors shoot less). Goals tied in one season and read as before."
+    },
+    {
+      "date": "2026-11-30",
+      "kind": "model",
       "title": "Basketball reads home court",
       "body": "A player's recent games were read as if every one were played on a neutral floor. On five seasons of box scores, each held out, college players' points, rebounds, threes and above all assists ran higher at home than on the road in every season, and their combos with them, so a college projection now reads tonight's floor against the home share of his recent games (a neutral site reads as neither). In the NBA only assists held every season, about 2.6% more at home; the rest, and the WNBA's, were mixed and stay as they were."
     },

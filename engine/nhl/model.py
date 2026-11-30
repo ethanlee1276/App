@@ -523,10 +523,48 @@ def rest_of(me_b2b, them_b2b) -> str | None:
     return None
 
 
+#: HOME ICE FOR A SKATER (step AJW, 30 November 2026). The team model has had home ice (HOME_EDGE) since the start;
+#: a skater's own number read his recent games as if every one were on neutral ice. On five NHL seasons of box
+#: scores (sportsdataverse, 2022-2026), each held out, his rate times his ice time times
+#: ``1 + lift * (home tonight - his rate's home share)`` (the share weighted as the rate is: recency and ice time)
+#: was closer in every season for shots on goal (+4.6% at home against away; 0.05% to 0.13% of the squared error),
+#: points (+8.3%; 0.01% to 0.19%), assists (+8.2%; 0.02% to 0.11%) and blocked shots (-3.1%: the visitors' shots
+#: come to a home side less; 0.01% to 0.04%). Goals tied one season, so goals and the anytime goal read as before.
+#: Off without a deploy: ``sudo ./deploy/setenv.sh NHL_HOME_ICE off``.
+HOME_SKATER = {"sog": 0.046, "points": 0.083, "assists": 0.082, "blocks": -0.031}
+HOME_ENV = "NHL_HOME_ICE"
+
+
+def home_on() -> bool:
+    """A skater's number reads home ice (step AJW) unless the switch says off."""
+    import os
+    return os.environ.get(HOME_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def home_factor(market: str, home, games: list) -> float:
+    """``1 + lift * (home - share)``: ``home`` is 1 tonight at home, 0 on the road (None: unknown, 1.0); ``share`` the
+    home share of his rate's games, weighted as the rate is (recency, half-life RATE_HALF_LIFE, times ice time).
+    ``games`` newest first, as `skater_projection` reads them."""
+    lift = HOME_SKATER.get(market)
+    if lift is None or home is None or not home_on():
+        return 1.0
+    num = den = 0.0
+    for i, g in enumerate(games or []):
+        h = g.get("home")
+        if h is None:
+            continue
+        w = _w(i, RATE_HALF_LIFE) * float(g.get("toi") or 0.0)
+        num += w * (1.0 if h in (1, True, "1") else 0.0)
+        den += w
+    if den <= 0:
+        return 1.0
+    return 1.0 + lift * (float(home) - num / den)
+
+
 def skater_projection(p: dict, market: str, league: dict, teams: dict, opponent: str,
                       opp_sv: float | None = None, xp: dict | None = None,
                       opp_skill: float | None = None, pp: dict | None = None,
-                      rest: str | None = None) -> dict | None:
+                      rest: str | None = None, home=None) -> dict | None:
     """{"mean", "disp", "toi", "rate60", "opp", "n", ...} for one skater and
     market. ``opp_sv`` is the opposing probable starter's regressed save%:
     when given, a goal-driven market reads shots allowed × that goalie in
@@ -593,6 +631,9 @@ def skater_projection(p: dict, market: str, league: dict, teams: dict, opponent:
         rate60 = sog60 * sh
     rf = rest_factor(market, rest)
     mean *= rf
+    # HOME ICE (step AJW): tonight's rink against the home share of his rate's games.
+    hf = home_factor(market, home, games)
+    mean *= hf
     vals = [g.get(stat, 0.0) for g in games]
     disp = 1.0
     if market in ("sog", "blocks") and len(vals) >= 5:
@@ -612,7 +653,8 @@ def skater_projection(p: dict, market: str, league: dict, teams: dict, opponent:
             "shot_model": "xg" if goal_market and opp_skill is not None
             and (teams.get(opponent) or {}).get("xga_ev") is not None else "shots",
             "pp_unit": (pp or {}).get("unit"), "pp_factor": round(ppf, 3),
-            "rest": rest if rf != 1.0 else None, "rest_factor": round(rf, 3)}
+            "rest": rest if rf != 1.0 else None, "rest_factor": round(rf, 3),
+            "home_factor": round(hf, 3)}
 
 
 def skater_prob(proj: dict, market: str, line: float, side: str) -> float:
