@@ -32,16 +32,33 @@ def test_the_base_reads_the_defences_he_faced_weighted_by_his_minutes():
     mins = [30.0, 30.0, 20.0, 20.0]
     dates = ["2026-11-25", "2026-11-22", "2026-11-18", "2026-11-14"]
     got = H.base_schedule("cbb", RATING, "reb", opps, mins, dates, 2026)
-    want = (30 * 1.10 + 30 * 1.10 + 20 * 0.90 + 20 * 1.0) / 100.0      # an unrated defence reads 1
+    # Weighed as his rate is (step AKF): each game also 0.5 ** (i / 10), newest first.
+    w = [0.5 ** (i / 10.0) for i in range(4)]
+    f = [1.10, 1.10, 0.90, 1.0]                                          # an unrated defence reads 1
+    want = sum(wi * m * fi for wi, m, fi in zip(w, mins, f)) / sum(wi * m for wi, m in zip(w, mins))
     assert abs(got - want) < 1e-9, (got, want)
     pts = H.base_schedule("cbb", RATING, "pts", opps, mins, dates, 2026)
-    assert abs(pts - (60 * (1 + 0.93 * 0.10) + 20 * (1 - 0.93 * 0.10) + 20) / 100.0) < 1e-9, "at college's 0.93"
+    fp = [1 + 0.93 * 0.10, 1 + 0.93 * 0.10, 1 - 0.93 * 0.10, 1.0]
+    assert abs(pts - sum(wi * m * fi for wi, m, fi in zip(w, mins, fp)) / sum(wi * m for wi, m in zip(w, mins))) \
+        < 1e-9, "at college's 0.93"
+    old = os.environ.get("HOOPS_RATE_RECENCY")
+    try:
+        os.environ["HOOPS_RATE_RECENCY"] = "off"
+        flat = H.base_schedule("cbb", RATING, "reb", opps, mins, dates, 2026)
+    finally:
+        if old is None:
+            os.environ.pop("HOOPS_RATE_RECENCY", None)
+        else:
+            os.environ["HOOPS_RATE_RECENCY"] = old
+    assert abs(flat - (30 * 1.10 + 30 * 1.10 + 20 * 0.90 + 20 * 1.0) / 100.0) < 1e-9, "flat with the rate's switch off"
 
 
 def test_last_seasons_games_and_a_game_he_sat_read_nothing():
     got = H.base_schedule("cbb", RATING, "reb", ["SOFT", "SOFT", "HARD"], [30.0, 0.0, 30.0],
                           ["2026-11-25", "2026-11-22", "2026-03-01"], 2026)
-    assert abs(got - (30 * 1.10 + 30 * 1.0) / 60.0) < 1e-9, "March belongs to last season; a zero-minute game is out"
+    w1 = 0.5 ** 0.1                                     # the second game he played
+    assert abs(got - (30 * 1.10 + w1 * 30 * 1.0) / (30 + w1 * 30)) < 1e-9, \
+        "March belongs to last season; a zero-minute game is out"
     assert H.base_schedule("cbb", RATING, "reb", [], [], [], 2026) is None
     assert H.base_schedule("cbb", RATING, "reb", ["SOFT"], [0.0], ["2026-11-25"], 2026) is None
 

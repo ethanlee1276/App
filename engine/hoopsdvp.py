@@ -222,8 +222,13 @@ def base_schedule(sport: str, rating: dict, market: str, opps, minutes, dates, s
     if not schedule_on(sport) or not opps or not minutes or not dates:
         return None
     from .seasons import season_of
+    # WEIGHED AS HIS RATE IS (step AKF): where the rate leans to his newest games (engine/nba/recency, step AKD), the
+    # schedule behind it leans the same way: closer in every college season for points, rebounds and assists.
+    from .nba import recency as _recency
+    rows = list(zip(opps, minutes, dates))[:SCHEDULE_GAMES]
+    wts = _recency.weights([m for _o, m, _d in rows], _recency.half_life(sport, market))
     num = den = 0.0
-    for opp, mins, day in list(zip(opps, minutes, dates))[:SCHEDULE_GAMES]:
+    for (opp, mins, day), w in zip(rows, wts):
         try:
             mins = float(mins or 0.0)
         except (TypeError, ValueError):
@@ -233,8 +238,8 @@ def base_schedule(sport: str, rating: dict, market: str, opps, minutes, dates, s
         mult = 1.0
         if opp and day and season_of(sport, str(day)[:10]) == season:
             mult, _ = projection_mult(sport, rating, opp, market, mix=mix)
-        num += mins * mult
-        den += mins
+        num += w * mins * mult
+        den += w * mins
     return num / den if den > 0 else None
 
 

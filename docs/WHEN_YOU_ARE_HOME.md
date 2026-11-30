@@ -9883,6 +9883,13 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKF. A college base's schedule is weighed as his rate is** (step 1075; 30 November; nothing to run, AKD's switch).
+The schedule a college player's base was earned against (AJU) averaged the defenses behind his last twenty games by
+his minutes, while his rate now leans to his newest games (AKD). Weighing those defenses the same way was closer in
+every college season for points, rebounds and assists (0.01% to 0.07% of the error); threes read both flat. The
+NBA's own amounts for a player's older games (the rates read), re-fitted with the twenty leaning newer, stayed where
+they were.
+
 **AKE. College basketball reads its own older games** (step 1074; 30 November; nothing to run, one thing you can
 switch off). Round ten, fifth find. A player's rebounds and assists are read past his last twenty games: his older
 games count a little, and his role's league rate is mixed in. College borrowed the NBA's amounts. On five college
