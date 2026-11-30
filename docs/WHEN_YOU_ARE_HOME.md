@@ -9895,6 +9895,19 @@ college points 0.19% to 1.18% and rebounds 0.36% to 1.12%. A faster decay in the
 read minutes better still but left threes a hair worse in two seasons, so the NBA reads four.
 `sudo ./deploy/setenv.sh HOOPS_MINUTES_DECAY off` turns it off.
 
+- **Measured with it, and left out.** The NBA's role-jump rule (a base moving toward his newest three games after a
+  jump) laid on the decay helped college in four seasons by up to 2% of the minutes error but was worse in 2022, and
+  the WNBA's points were worse in 2026, so both read the decay alone.
+- **Both together.** With his rate leaning to his newest games (AKD) beside it, on the NBA's own rates (points
+  rebuilt from shot volume, rebounds and assists read past the twenty), the two together read closer than either one
+  alone in every season: points 0.49% to 0.70% of the error, rebounds 0.27% to 0.54%, assists 0.50% to 0.86%, threes
+  0.23% to 0.31%. They add up rather than count the same thing twice.
+- **Hockey's memory, re-fitted.** A skater's rate read with a slower memory (half as much 60 games back, not 30)
+  read shots on goal a little closer every season (0.01% to 0.07%), but points and assists were worse in 2022, and
+  the shots alone are too small to split the rate by market. His ice time's memory (three games) stood. A skater's
+  first game back from missing time barely moved his ice time (a percent or two) and read his shots and points no
+  closer.
+
 - **Measured after it, and left out.** The NBA's own amounts for a player's older steals, blocks and turnovers,
   re-fitted with the twenty leaning newer, were mixed, so they stay. A college freshman does come in a little under
   his first-season numbers (points about 2%, assists 4%), but against the board's own rates that is worth 0.01% to
