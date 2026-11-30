@@ -9907,9 +9907,11 @@ site reads as neither. `sudo ./deploy/setenv.sh HOOPS_HOME_COURT off` turns it o
 
 - **What else I measured this round, and left out.** Hockey: the opponent's shots-allowed number is already pulled
   toward average about right (fitting it moved nothing in every season), and correcting a skater's base for the
-  defenses he faced was mixed. The NBA: correcting the base for its defenses tied on points and rebounds (the
-  schedule is balanced). The WNBA: home court, threes from the tries and overtime were each worse in at least one
-  season.
+  defenses he faced was mixed. A team's strength against tonight's opponent (goal difference) did not move shots or
+  points past what the model reads (one season tied each), and a skater's goals at home tied one season. The NBA:
+  correcting the base for its defenses tied on points and rebounds (the schedule is balanced). The WNBA: home court,
+  threes from the tries and overtime were each worse in at least one season. The NFL: home stat crews are said to
+  credit more tackles, but nine seasons of tackles + assists showed nothing (under 0.1% either way).
 
 **AJU. A college player's base is read back to an average schedule** (step 1064; 30 November; nothing to run, one
 thing you can switch off). Tonight's defense was read against the league, but a player's recent numbers were earned
