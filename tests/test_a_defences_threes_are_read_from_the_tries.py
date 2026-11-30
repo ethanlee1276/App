@@ -84,7 +84,9 @@ def test_the_board_reads_the_tries_for_the_nba_alone_and_the_switch_turns_it_off
     rating, last = H.board_ratings(_conn(_rows()), "nba", "2026-11-20")
     assert last is False and rating["TRY"]["fg3m"]["tries_pg"] == 45.0
     other, _ = H.board_ratings(_conn(_rows(), sport="wnba"), "wnba", "2026-11-20")
-    assert "tries_pg" not in (other.get("TRY") or {}).get("fg3m", {}), "other leagues read the makes"
+    assert "tries_pg" not in (other.get("TRY") or {}).get("fg3m", {}), "the WNBA reads the makes"
+    college, _ = H.board_ratings(_conn(_rows(), sport="cbb"), "cbb", "2026-11-20")
+    assert college["TRY"]["fg3m"]["tries_pg"] == 45.0, "college reads the tries (step AJT)"
     old = os.environ.get(H.TRIES_ENV)
     try:
         os.environ[H.TRIES_ENV] = "off"
@@ -95,7 +97,7 @@ def test_the_board_reads_the_tries_for_the_nba_alone_and_the_switch_turns_it_off
             os.environ.pop(H.TRIES_ENV, None)
         else:
             os.environ[H.TRIES_ENV] = old
-    assert H.tries_on("nba") and not H.tries_on("cbb")
+    assert H.tries_on("nba") and H.tries_on("cbb") and not H.tries_on("wnba"), "college since step AJT"
 
 
 def test_the_page_draws_the_second_line():

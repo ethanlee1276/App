@@ -4,6 +4,12 @@
     {
       "date": "2026-11-30",
       "kind": "model",
+      "title": "Basketball's combos read tonight's defense, and college basketball uses its own defense numbers",
+      "body": "Points + rebounds + assists and the two-stat combos had no matchup read: each part's defense was measured to reach a player, the sum's never was. A combo now reads each part's defense, weighted by the player's own mix of the parts, and on five seasons of box scores it predicted closer in every season, every combo and every league (NBA, college, WNBA). College basketball had borrowed the WNBA's damped share of a defense's lean; on its own five seasons its points now take 0.93 of it and its rebounds the whole lean, its threes read the three-point tries a defense allows, and an overtime game counts at regulation length in the minutes a player is projected from, each better in every season held out. The WNBA's points take the whole lean."
+    },
+    {
+      "date": "2026-11-30",
+      "kind": "model",
       "title": "An NBA overtime game counts at regulation length in a player's minutes",
       "body": "An overtime game gives the starters five more minutes a period, and the minutes a player is projected from read them as his role, so a man coming off a double-overtime night was projected for minutes he would not get. On four NBA seasons of box scores, counting each overtime game at regulation length predicted the next game's minutes better in every season held out, most of all right after one, and points, rebounds and assists with them. His per-minute rate still counts every minute he played."
     },

@@ -68,13 +68,16 @@ def test_the_measured_transfer_moves_the_projection():
     # read in on Ethan's yes (pin widened that night and told to them).
     assert H.TRANSFER["nba"] == {"pts": 1.0, "reb": 1.0, "ast": 1.0, "fg3m": 1.0,
                                  "stl": 1.0, "blk": 0.96, "tov": 1.0}
-    assert H.TRANSFER["wnba"] == {"pts": 0.79, "reb": 0.78, "ast": 1.0, "fg3m": 0.89}
+    # The WNBA's points at the whole lean and college's own walk (step AJT, 30 November 2026: five seasons of box
+    # scores each, every season held out).
+    assert H.TRANSFER["wnba"] == {"pts": 1.0, "reb": 0.78, "ast": 1.0, "fg3m": 0.89}
+    assert H.TRANSFER["cbb"] == {"pts": 0.93, "reb": 1.0, "ast": 1.0, "fg3m": 0.89}
     assert all(0.0 < v <= 1.0 for lg in H.TRANSFER.values() for v in lg.values())
     rating = {"PHX": {"pts": {"pg": 90.0, "league": 80.0, "rank": 1, "of": 13, "games": 20, "factor": 1.10}}}
     m, note = H.projection_mult("nba", rating, "PHX", "pts")
     assert m == 1.10 and "+10% on the projection" in note and "the whole" in note
-    m, note = H.projection_mult("wnba", rating, "PHX", "pts")
-    assert m == 1.079 and "79% of the" in note
+    m, note = H.projection_mult("cbb", rating, "PHX", "pts")
+    assert m == 1.093 and "93% of the" in note
     assert H.projection_mult("nba", rating, "LVA", "pts") == (1.0, "")
     assert H.projection_mult("nba", rating, "PHX", "min") == (1.0, "")
     assert H.projection_mult("mlb", rating, "PHX", "pts") == (1.0, "")

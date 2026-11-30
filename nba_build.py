@@ -78,9 +78,18 @@ class _Slate:
 #: with each overtime game's minutes scaled to 48/(48 + 5 per overtime) predicted the next game's minutes better in
 #: every season (0.14% to 0.34% of the squared error; 0.62% to 1.18% after an overtime game), and points, rebounds
 #: and assists with it. The per-minute rate keeps every minute he played.
+#:
+#: COLLEGE BASKETBALL TOO (step AJT, 30 November 2026): two 20-minute halves, so 200 club minutes a regulation game
+#: and 25 more for each five-minute overtime. Five college seasons (2022-2026; 3,281 of 60,850 club-games went to
+#: overtime), each held out, in the board's own form (his per-minute rate times the minutes base): the minutes base
+#: read closer in every season (0.17% to 0.26% of the squared error), points, rebounds and threes with it, and for
+#: the men whose last five held an overtime game every stat in every season. Assists over every game moved by a
+#: hair either way (+0.02% to -0.02%). The WNBA's 92 overtime games in five seasons read one season worse: left out.
 REGULATION_MINUTES = 240.0
 OVERTIME_MINUTES = 25.0
-#: Off without a deploy: ``sudo ./deploy/setenv.sh NBA_OVERTIME_AT_REGULATION off``.
+#: Per league: (club minutes in a regulation game, a regulation game's length in minutes).
+REGULATION = {"nba": (240.0, 48.0), "cbb": (200.0, 40.0)}
+#: Off without a deploy: ``sudo ./deploy/setenv.sh NBA_OVERTIME_AT_REGULATION off`` (both leagues).
 OVERTIME_ENV = "NBA_OVERTIME_AT_REGULATION"
 
 
@@ -90,13 +99,18 @@ def overtime_on() -> bool:
     return os.environ.get(OVERTIME_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
 
 
-def regulation_share(club_minutes: float | None) -> float:
-    """48 / the game's length, from its club's total minutes: 1.0 for a regulation game, 48/53 for one overtime,
-    48/58 for two. 1.0 when the club's minutes are unknown or short (a missing box row never scales a game up)."""
-    if not club_minutes or club_minutes < REGULATION_MINUTES + OVERTIME_MINUTES * 0.6:
+def regulation_share(club_minutes: float | None, sport: str = "nba") -> float:
+    """A regulation game's length / this game's, from its club's total minutes: 1.0 for a regulation game, 48/53 for
+    one NBA overtime, 48/58 for two (college's 40/45, 40/50). 1.0 when the club's minutes are unknown or short (a
+    missing box row never scales a game up), and when they run past four overtimes (two clubs' rows under one code
+    on one day, not one game)."""
+    club, length = REGULATION.get(str(sport or "").lower(), REGULATION["nba"])
+    if not club_minutes or club_minutes < club + OVERTIME_MINUTES * 0.6:
         return 1.0
-    ots = min(4, round((club_minutes - REGULATION_MINUTES) / OVERTIME_MINUTES))
-    return 48.0 / (48.0 + 5.0 * ots) if ots > 0 else 1.0
+    if club_minutes > club + OVERTIME_MINUTES * 4.6:
+        return 1.0
+    ots = min(4, round((club_minutes - club) / OVERTIME_MINUTES))
+    return length / (length + 5.0 * ots) if ots > 0 else 1.0
 
 
 def player_history(conn, teams: set[str], sport: str = "nba",
@@ -145,8 +159,8 @@ def player_history(conn, teams: set[str], sport: str = "nba",
         args += list(seasons)
     rows = conn.execute(q + " ORDER BY period DESC", args).fetchall()
     now_at: dict = {}
-    # EACH GAME'S LENGTH, from its club's minutes (step AJS): five men a minute, 240 for a regulation NBA game and
-    # 25 more for each overtime. Counted from every row, before a moved man's games are set aside.
+    # EACH GAME'S LENGTH, from its club's minutes (step AJS): five men a minute, 240 for a regulation NBA game (200 in
+    # college) and 25 more for each overtime. Counted from every row, before a moved man's games are set aside.
     club_minutes: dict = {}
     for r in rows:
         if r["market"] == "min" and r["value"] is not None:
@@ -181,9 +195,9 @@ def player_history(conn, teams: set[str], sport: str = "nba",
         weeks = sorted(p["by_week"], reverse=True)[:20]
         p["minutes"] = [p["by_week"][w].get("min", 0.0) for w in weeks]
         # The same minutes with each overtime game counted at regulation length: what the minutes base reads
-        # (engine/nba/pipeline, step AJS). The NBA only, the league it was measured in.
-        if sport == "nba" and overtime_on():
-            p["minutes_regulation"] = [round(m * regulation_share(club_minutes.get((p["club"].get(w), w))), 2)
+        # (engine/nba/pipeline, step AJS). The NBA and college (step AJT), the leagues it was measured in.
+        if sport in REGULATION and overtime_on():
+            p["minutes_regulation"] = [round(m * regulation_share(club_minutes.get((p["club"].get(w), w)), sport), 2)
                                        for m, w in zip(p["minutes"], weeks)]
         p["dates"] = weeks                      # ISO dates, newest first
         p["starts"] = [bool((p.get("started") or {}).get(w)) for w in weeks]
@@ -1834,7 +1848,9 @@ def main() -> None:
             spread, fav = spread_by_team.get(h["team"], (0.0, False))
             _opp = next((g["away"] if g["home"] == h["team"] else g["home"]
                          for g in games if h["team"] in (g["home"], g["away"])), "")
-            _dm, _dn = (_dvp0.projection_mult(args.league, _dvp_rating, _opp, prop.market)
+            # A combo reads each part's defence, weighted by his own mix of the parts (step AJT).
+            _dm, _dn = (_dvp0.projection_mult(args.league, _dvp_rating, _opp, prop.market,
+                                              mix=_dvp0.part_mix(h, prop.market))
                         if _dvp0 else (1.0, ""))
             _inj = listed.get(prop.player) or {}
             _status = str(_inj.get("status") or "").strip()

@@ -182,12 +182,13 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
     # THE WALK FROM BASE TO FINAL (engine/chain), as the NFL's and MLB's
     # projections publish it: the pick page draws it, and the one board's
     # matchup check reads its measured Matchup step (engine/likelyboard).
-    # A market the defences' lean was never measured to reach (the combos;
-    # the WNBA's steals, blocks, turnovers) has no Matchup step at all, so the board
-    # says the model has none rather than "moved our number +0%".
+    # A market the defences' lean was never measured to reach (the WNBA's
+    # and college's steals, blocks, turnovers) has no Matchup step at all, so
+    # the board says the model has none rather than "moved our number +0%".
+    # The combos read their parts' since step AJT (engine/hoopsdvp.reads).
     from .. import chain as _chain
-    from ..hoopsdvp import TRANSFER as _TRANSFER
-    read_matchup = bool((_TRANSFER.get(tune.key) or {}).get(stat)) or dvp_m != 1.0
+    from ..hoopsdvp import reads as _dvp_reads
+    read_matchup = _dvp_reads(tune.key, stat) or dvp_m != 1.0
     chain = _chain.build(rate * proj_min, "rate", [
         _chain.step("player", pmult, "the record's earned correction for this player" if pmult != 1.0 else ""),
         _chain.step("environment", env_m, env_note or ""),

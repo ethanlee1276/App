@@ -70,8 +70,16 @@ SEASON_MIN_GAMES = 5
 #: against 0.05% in 2023, 0.32% both in 2024, 0.31% against 0.23% in 2025, 0.29% against 0.18% this season). The
 #: NBA's threes factor reads the tries; the card says both. Other leagues, and a season whose logs do not carry the
 #: tries, read the makes as before. Off without a deploy: ``sudo ./deploy/setenv.sh NBA_THREES_FROM_TRIES off``.
-TRIES_LEAGUES = ("nba",)
+#:
+#: COLLEGE BASKETBALL TOO (step AJT, 30 November 2026). Five seasons of college box scores (2022-2026), the same
+#: walk-forward read, each season held out: the tries at the whole lean beat today's makes at 0.89 in every season
+#: (0.82% to 1.07% of the squared error against 0.76% to 1.01%). The WNBA's were mixed (better in three seasons,
+#: worse in two), so its threes read the makes. One switch for both leagues.
+TRIES_LEAGUES = ("nba", "cbb")
 TRIES_ENV = "NBA_THREES_FROM_TRIES"
+#: How much of the tries' factor reaches one player: the whole lean in both leagues (college's fit runs past 1.0 and
+#: is capped, as every transfer is). A threes factor read from the makes keeps the league's TRANSFER.
+TRIES_TRANSFER = {"nba": 1.0, "cbb": 1.0}
 #: The share of the defence-games with threes made that must carry the tries before the read takes them.
 TRIES_MIN_SHARE = 0.8
 #: Columns summed beside the rated markets, read by one market's rating (the threes' tries).
@@ -110,24 +118,107 @@ def tries_on(sport: str) -> bool:
 TRANSFER = {
     "nba": {"pts": 1.0, "reb": 1.0, "ast": 1.0, "fg3m": 1.0,
             "stl": 1.0, "blk": 0.96, "tov": 1.0},
-    "wnba": {"pts": 0.79, "reb": 0.78, "ast": 1.0, "fg3m": 0.89},
-    # Men's college basketball (2026-11-13): the WNBA's damped transfer,
-    # inherited like the rest of its tuning until college's own seasons are
-    # walked (`hoopsdvpfit.py cbb`) — a schedule of 365 teams runs much
-    # further from average than a pro league's, so the defence a man meets
-    # tonight is worth reading, and worth not over-reading on a first fit.
-    "cbb": {"pts": 0.79, "reb": 0.78, "ast": 1.0, "fg3m": 0.89},
+    # The WNBA's points at the whole lean (step AJT, 30 November 2026):
+    # five seasons of its box scores (2022-2026), walked a date at a time as
+    # `ratings` reads and each season held out, fit the points' share past
+    # 1.0 (capped), and the whole lean beat 0.79 in every season (0.24% to
+    # 1.65% of the squared error against 0.23% to 1.41%). Its rebounds,
+    # assists and threes fit where they stand.
+    "wnba": {"pts": 1.0, "reb": 0.78, "ast": 1.0, "fg3m": 0.89},
+    # Men's college basketball (2026-11-13) inherited the WNBA's damped
+    # transfer until its own seasons were walked. Walked (step AJT, 30
+    # November 2026): five seasons of college box scores (2022-2026), each
+    # held out, fit points at 0.92-0.95 and rebounds at 0.98-1.02, and both
+    # beat the inherited 0.79 and 0.78 in every season (points 0.60% to
+    # 0.83% of the squared error against 0.60% to 0.81%; rebounds 0.79% to
+    # 1.03% against 0.75% to 0.98%). Assists fit 1.0, as they stood; the
+    # threes read the tries (TRIES_TRANSFER) and keep 0.89 on the makes.
+    "cbb": {"pts": 0.93, "reb": 1.0, "ast": 1.0, "fg3m": 0.89},
 }
 
+#: THE COMBOS READ TONIGHT'S DEFENCE THROUGH THEIR PARTS (step AJT, 30 November 2026). Points + rebounds + assists
+#: and the two-stat combos had no Matchup step at all: each part's defence was measured to reach a player, the sum's
+#: never was. Read here as each part's own multiplier (its factor at its league's TRANSFER), weighted by the
+#: player's own recent mix of the parts, so a rebounder's combo leans on the rebounds a defence allows. Measured on
+#: five seasons of ESPN's box scores (sportsdataverse, 2022-2026), walked a date at a time as `ratings` reads, each
+#: season held out, against a player's recency base: closer in every season, every combo and every league — the
+#: NBA's points + rebounds + assists by 0.31% to 0.85% of the squared error and its two-stat combos by 0.23% to
+#: 0.90%, college's points + rebounds + assists by 0.95% to 1.41%, the WNBA's by 0.22% to 1.36%. Off without a
+#: deploy: ``sudo ./deploy/setenv.sh HOOPS_COMBO_DEFENCE off``.
+COMBO_PARTS = {"pra": ("pts", "reb", "ast"), "pts_reb": ("pts", "reb"), "pts_ast": ("pts", "ast"),
+               "reb_ast": ("reb", "ast")}
+COMBO_ENV = "HOOPS_COMBO_DEFENCE"
+#: His mix of the parts: his newest twenty games at the recency weights the measurement read.
+MIX_WEIGHTS = (0.60,) * 5 + (0.25,) * 5 + (0.15,) * 10
 
-def projection_mult(sport: str, rating: dict, opponent: str, market: str) -> tuple[float, str]:
+
+def combo_on() -> bool:
+    """The combos read tonight's defence through their parts (step AJT) unless the switch says off."""
+    import os
+    return os.environ.get(COMBO_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def part_mix(hist: dict | None, market: str) -> dict | None:
+    """``{part: his recency-weighted mean}`` over his newest twenty games for a combo market, from the history's
+    per-stat lists (newest first, `nba_build.player_history`). None for a single stat, or a history without them."""
+    parts = COMBO_PARTS.get(str(market or ""))
+    if not parts or not isinstance(hist, dict):
+        return None
+    out = {}
+    for part in parts:
+        vals = [float(v) for v in (hist.get(part) or [])[:len(MIX_WEIGHTS)]]
+        if not vals:
+            return None
+        w = MIX_WEIGHTS[:len(vals)]
+        out[part] = sum(a * b for a, b in zip(w, vals)) / sum(w)
+    return out
+
+
+def reads(sport: str, market: str) -> bool:
+    """Does tonight's defence reach this league's projection in this market: a measured transfer, or a combo whose
+    parts all carry one (with the combo switch on)? The projection's chain shows a Matchup step only then."""
+    lg = TRANSFER.get(str(sport or "").lower()) or {}
+    if lg.get(market):
+        return True
+    parts = COMBO_PARTS.get(str(market or ""))
+    return bool(parts) and combo_on() and all(lg.get(p) for p in parts)
+
+
+def _combo_mult(sport: str, rating: dict, opponent: str, market: str, mix: dict | None) -> tuple[float, str]:
+    """A combo's multiplier: each part's ``1 + TRANSFER * (factor - 1)`` weighted by his own mix of the parts."""
+    parts = COMBO_PARTS[market]
+    lg = TRANSFER.get(str(sport or "").lower()) or {}
+    rated = (rating or {}).get(opponent) or {}
+    if (not combo_on() or not mix
+            or any(not lg.get(p) or (rated.get(p) or {}).get("factor") is None for p in parts)):
+        return 1.0, ""
+    weight = {p: max(0.0, float(mix.get(p) or 0.0)) for p in parts}
+    total = sum(weight.values())
+    if total <= 0:
+        return 1.0, ""
+    each = {p: 1.0 + lg[p] * (float(rated[p]["factor"]) - 1.0) for p in parts}
+    mult = round(sum(weight[p] * each[p] for p in parts) / total, 4)
+    if abs(mult - 1.0) < 0.005:
+        return 1.0, ""
+    said_parts = ", ".join(f"{MARKETS[p]} {(each[p] - 1) * 100:+.0f}%" for p in parts)
+    return mult, (f"Matchup: {opponent} — {said_parts}, weighted by this player's own mix — "
+                  f"{(mult - 1) * 100:+.0f}% on the projection (measured: a combo reads each part's defense)")
+
+
+def projection_mult(sport: str, rating: dict, opponent: str, market: str,
+                    mix: dict | None = None) -> tuple[float, str]:
     """``(multiplier, note)`` for one player's projection against tonight's
     defence: ``1 + TRANSFER * (factor - 1)``. (1.0, "") with no rating,
-    no measured transfer, or a market the defences are not rated in."""
+    no measured transfer, or a market the defences are not rated in. A
+    combo reads its parts, weighted by ``mix`` (`part_mix`, step AJT)."""
+    if market in COMBO_PARTS:
+        return _combo_mult(sport, rating, opponent, market, mix)
     t = (TRANSFER.get(str(sport or "").lower()) or {}).get(market) or 0.0
     r = ((rating or {}).get(opponent) or {}).get(market)
     if not t or not r or r.get("factor") is None:
         return 1.0, ""
+    if r.get("tries_pg") is not None:
+        t = TRIES_TRANSFER.get(str(sport or "").lower(), t)
     mult = round(1.0 + t * (float(r["factor"]) - 1.0), 4)
     if abs(mult - 1.0) < 0.005:
         return 1.0, ""

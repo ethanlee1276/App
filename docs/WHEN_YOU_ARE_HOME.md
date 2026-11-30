@@ -9883,6 +9883,31 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJT. Round nine: basketball's combos read tonight's defense, and college basketball walks its own numbers**
+(step 1063; 30 November; nothing to run, three things you can switch off). I took the two NBA wins from round
+eight to college basketball and the WNBA, on five seasons of each league's box scores (2022-2026), every season
+held out, and found a bigger gap on the way.
+
+- **Combos read the defense now.** Points + rebounds + assists and the two-stat combos had no matchup read at all:
+  each part's defense was measured to reach a player, the sum's never was. A combo now reads each part's defense,
+  weighted by the player's own mix (a rebounder's combo leans on the rebounds a defense gives up). Closer in every
+  season, every combo and every league: the NBA's points + rebounds + assists 0.31% to 0.85% of the error, its
+  two-stat combos 0.23% to 0.90%, college's 0.95% to 1.41%, the WNBA's 0.22% to 1.36%. Combos also get a Matchup
+  step on the chain, so the one board can count it like any other market's.
+  `sudo ./deploy/setenv.sh HOOPS_COMBO_DEFENCE off` turns it off.
+- **College basketball's own defense numbers.** College had borrowed the WNBA's damped share of a defense's lean.
+  Walked on its own five seasons: points reach at 0.93 (was 0.79) and rebounds at the whole lean (was 0.78), each
+  better in every season. Assists stand at the whole lean.
+- **College threes read the tries, and college overtime counts at regulation.** The tries a college defense allows
+  beat the threes it allowed in every season (0.82% to 1.07% of the error against 0.76% to 1.01%). An overtime game
+  now counts at 40/45 of its minutes (40/50 for two): the minutes base read closer in every season (0.17% to 0.26%),
+  and every stat improved for the players coming off one. Assists over every game moved by a hair either way. The
+  two NBA switches cover college too (`NBA_THREES_FROM_TRIES`, `NBA_OVERTIME_AT_REGULATION`).
+- **The WNBA's points take the whole lean** (was 0.79): better in all five seasons. Its threes from the tries were
+  mixed (better in three seasons, worse in two) and its overtime games are too few (92 in five seasons, one season
+  worse), so both stay as they were. Its steals, blocks and turnovers would read the defense well, but no book
+  prices them for the WNBA, so nothing changes. Nothing plays until May.
+
 **AJS. An NBA overtime game counts at regulation length in a player's minutes** (step 1062; 30 November; nothing
 to run, one thing you can switch off). An overtime game hands the starters five more minutes a period, and the
 minutes base read them as his role, so a man coming off a double-overtime night was projected for minutes he
