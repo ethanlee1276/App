@@ -9883,6 +9883,12 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AJX. A goalie faces fewer shots at home** (step 1067; 30 November; nothing to run, the same switch as AJW). A
+goalie's saves come from his team's shots allowed times the opponent's shots taken, both read over home and road
+games alike, but a side at home faces about 4% fewer. On five NHL seasons of box scores, each held out, reading
+that in was closer in every season, by 0.6% to 1.5% of the error, the biggest single gain in hockey this round. A
+goalie at home is projected about 2% fewer saves than before, on the road about 2% more.
+
 **AJW. A hockey skater's number reads home ice** (step 1066; 30 November; nothing to run, one thing you can switch
 off). The team model has had home ice since the start, but a skater's own number read his recent games as if every
 one were on neutral ice. On five NHL seasons of box scores, each held out, reading tonight's rink against the home

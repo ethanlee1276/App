@@ -4,6 +4,12 @@
     {
       "date": "2026-11-30",
       "kind": "model",
+      "title": "A goalie's saves read the fewer shots a side faces at home",
+      "body": "A goalie's saves come from his team's shots allowed times the opponent's shots taken, both read over home and road games alike, but a side at home faces about 4% fewer shots. On five NHL seasons of box scores, each held out, reading that in predicted the shots a team faced closer in every season. A goalie at home is now projected about 2% fewer saves than before, on the road about 2% more."
+    },
+    {
+      "date": "2026-11-30",
+      "kind": "model",
       "title": "A hockey skater's shots, points, assists and blocks read home ice",
       "body": "The team model has had home ice since the start, but a skater's own number read his recent games as if every one were on neutral ice. On five NHL seasons of box scores, each held out, reading tonight's rink against the home share of his recent games was closer in every season for shots on goal, points, assists and blocked shots (home skaters block fewer, because the visitors shoot less). Goals tied in one season and read as before."
     },

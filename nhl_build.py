@@ -760,7 +760,8 @@ def price_slate(slate: _Slate, games: list[dict], players: dict, league: dict, t
                 census["starter_unconfirmed"] += 1
                 continue
             proj = M.goalie_projection(p, league, teams, prop.team, opp,
-                                       rest=M.rest_of(me.get("b2b"), them.get("b2b"))) if p else None
+                                       rest=M.rest_of(me.get("b2b"), them.get("b2b")),
+                                       home=home_of.get(prop.team)) if p else None
         else:
             sure = them.get("starter_sure")
             opp_sv = them.get("sv") if sure else None

@@ -740,12 +740,22 @@ B2B_SAVES = 1.036
 B2B_SAVES_OPP = 0.974
 
 
+#: THE SHOTS A GOALIE FACES AT HOME (step AJX, 30 November 2026). His team's shots allowed a game and the opponent's
+#: shots taken are both read over home and road games alike, but a side at home faces fewer: on five NHL seasons of
+#: box scores (2022-2026), each held out, a team's shots faced read ``1 + lift * (home - 0.5)`` past its recent shots
+#: allowed times the opponent's shots taken, with the lift fitted at -0.041 to -0.046 in every fold, and was closer
+#: in every season by 0.61% to 1.51% of the squared error. Off without a deploy:
+#: ``sudo ./deploy/setenv.sh NHL_HOME_ICE off`` (the skaters' switch, step AJW).
+HOME_SHOTS_FACED = -0.044
+
+
 def goalie_projection(p: dict, league: dict, teams: dict, team: str, opponent: str,
-                      rest: str | None = None) -> dict | None:
+                      rest: str | None = None, home=None) -> dict | None:
     """His saves tonight: shots against × his regressed save rate, scaled
     to what a starter faces (SAVES_LEVEL) with the measured spread
     (SAVES_SD_SCALE). ``rest`` (rest_of) is tonight's back-to-back: "tired"
-    is his own team on its second night (more shots against him)."""
+    is his own team on its second night (more shots against him). ``home``
+    (1 at home, 0 on the road) moves the shots he faces (step AJX)."""
     games = [g for g in p["games"] if g.get("shots_against", 0) > 0]
     if len(games) < 3:
         return None
@@ -756,6 +766,8 @@ def goalie_projection(p: dict, league: dict, teams: dict, team: str, opponent: s
     own = (teams.get(team) or {}).get("sog_against")
     avg = _league_avg(teams, "sog_against") or 30.0
     shots = (own if own is not None else avg) * opp_factor(teams, opponent, "sog_for")
+    hf = 1.0 + HOME_SHOTS_FACED * (float(home) - 0.5) if home is not None and home_on() else 1.0
+    shots *= hf
     var = shots * SOG_DISPERSION * sv * sv + shots * sv * (1 - sv)
     rf = B2B_SAVES if rest == "tired" else B2B_SAVES_OPP if rest == "opp_tired" else 1.0
     shots_faced = shots * SAVES_LEVEL * rf
@@ -763,7 +775,7 @@ def goalie_projection(p: dict, league: dict, teams: dict, team: str, opponent: s
     sd = math.sqrt(var) * SAVES_SD_SCALE * math.sqrt(rf)
     return {"mean": round(mean, 3), "sd": round(sd, 3), "shots": round(shots_faced, 2), "sv": round(sv, 4),
             "n": len(games), "recent": [g.get("saves", 0.0) for g in games[:12]],
-            "rest": rest if rf != 1.0 else None, "rest_factor": round(rf, 3)}
+            "rest": rest if rf != 1.0 else None, "rest_factor": round(rf, 3), "home_factor": round(hf, 3)}
 
 
 def goalie_prob(proj: dict, line: float, side: str) -> float:
