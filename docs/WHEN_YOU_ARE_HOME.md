@@ -9906,6 +9906,9 @@ nothing to run).
 - **Stale lines.** The scanner's football touchdown flags show +18.6% over 802 at flat stakes and baseball's home
   runs +39% over 1,207, but the flags include clearly wrong quotes (an anytime touchdown at +9000), and a few freak
   wins at prices nobody could get can carry a total like that. Not promoted.
+- **How open a receiver gets.** The league's tracking numbers say how many yards from the nearest defender each
+  catch is made. A receiver's separation so far this season said nothing about his next game's catches or yards
+  beyond his form (catches worse in all four test seasons), so it stays a line in the report's grades.
 
 **AJN. Every league's near-misses now ride on paper, so the Edge bar can be measured** (step 1057; 30 November;
 nothing to run). You asked for new ways to find better picks. Here is one question none of our records could
