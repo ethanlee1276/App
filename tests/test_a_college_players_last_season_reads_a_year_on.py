@@ -61,7 +61,9 @@ def test_the_rate_reads_last_seasons_games_up_and_the_page_keeps_them_as_played(
     flat = project(_prop())
     older = [False, False, False, True, True, True, True, True]
     grown = project(_prop(older_games=older, growth=1.05))
-    want = (3 * 12.0 + 5 * 12.0 * 1.05) / (8 * 30.0)
+    # (The eight weigh 0.5 ** (i / 10), newest first: the rate leans to his newest games, step AKD.)
+    ws = [0.5 ** (i / 10.0) for i in range(8)]
+    want = sum(w * 12.0 * (1.05 if o else 1.0) for w, o in zip(ws, older)) / sum(w * 30.0 for w in ws)
     assert abs(grown["chain"]["base"]["rate_per_min"] - round(want, 4)) < 1e-4
     assert grown["projection"] > flat["projection"]
     assert any("read 5% up in his rate" in n for n in grown.get("context") or [])
