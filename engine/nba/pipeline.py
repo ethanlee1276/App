@@ -13,7 +13,7 @@ from __future__ import annotations
 from ..hoops import NBA, LeagueTuning
 from .minutes import (base_minutes, project_minutes, minutes_grade,
                       blowout_prob, role_minutes, context_norms, role_jump,
-                      back_multiplier, GRADE_STAKE)
+                      back_multiplier, blowout_skip, GRADE_STAKE)
 from .starters import minutes as starter_minutes, note as starter_note
 from .prob import (p_over, sd_for, devig, market_hold, humility_clamp,
                    approval_gate, required_edge, break_even, ev_per_unit,
@@ -147,6 +147,23 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
                                tune=tune, blowout_norm=b_norm, rest_norm=r_norm,
                                missed_games=prop.get("missed_games"),
                                second_back=bool(prop.get("second_game_back")))
+    # A BIG FAVOURITE'S ASSISTS AND THREES (engine/nba/minutes.blowout_skip, step ALA): college's assists and threes
+    # read his minutes without tonight's blowout cut and the norm his base's games carried; the minutes keep both.
+    blow_m, blow_note = 1.0, ""
+    if blowout_skip(tune.key, stat) and proj_min > 0:
+        _no_cut = project_minutes(base, 0.0, prop.get("is_starter", False), prop.get("is_favorite", False),
+                                  prop.get("rest", "1day"), vacancy_minutes=vacancy,
+                                  recent_high=max(mbase) if mbase else None, tune=tune, blowout_norm=1.0,
+                                  rest_norm=r_norm, missed_games=prop.get("missed_games"),
+                                  second_back=bool(prop.get("second_game_back")))
+        blow_m = round(_no_cut / proj_min, 4) if _no_cut > 0 else 1.0
+        if abs(blow_m - 1.0) < 0.005:
+            blow_m = 1.0
+        else:
+            _what = {"ast": "assists", "fg3m": "threes"}.get(stat, stat)
+            blow_note = (f"Blowout read left off his {_what}: his minutes read {proj_min:.1f} with the "
+                         f"{abs(spread):.1f}-point spread, but a college player's {_what} don't move with a blowout's "
+                         f"minutes — {(blow_m - 1) * 100:+.0f}% on the projection (measured)")
     # Player memory (engine/playerfit.py): the record's earned correction
     # for players this model persistently misreads — same store, same
     # restraints (shrinkage, ±15% clamp, causal adoption) as every sport.
@@ -205,7 +222,8 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
     _lifted, _lift_note = _rates.lift_zero(stat, _rread, tune.key) if rate <= 0 else (None, "")
     if _lifted:
         rate, rates_m, rates_note = _lifted, 1.0, _lift_note
-    proj = round(rate * proj_min * pmult * env_m * lay_m * dvp_m * shoot_m * rates_m * home_m * arena_m * usage_m, 2)
+    proj = round(rate * proj_min * pmult * env_m * lay_m * dvp_m * shoot_m * rates_m * home_m * arena_m * usage_m
+                 * blow_m, 2)
     # THE WALK FROM BASE TO FINAL (engine/chain), as the NFL's and MLB's
     # projections publish it: the pick page draws it, and the one board's
     # matchup check reads its measured Matchup step (engine/likelyboard).
@@ -226,10 +244,11 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
         _chain.step("usage", usage_m, prop.get("usage_note") or "") if usage_m != 1.0 else None,
         _chain.step("shooting", shoot_m, shoot_note) if shoot_m != 1.0 else None,
         _chain.step("rates", rates_m, rates_note) if rates_m != 1.0 else None,
+        _chain.step("blowout", blow_m, blow_note) if blow_m != 1.0 else None,
     ], proj, rate_per_min=round(rate, 4), minutes=proj_min)
     context_notes = [n for n in (env_note, lay_note, prop.get("dvp_note"), prop.get("home_note"),
                                  prop.get("arena_note"), prop.get("usage_note"), grow_note, shoot_note, rates_note,
-                                 prop.get("lineup_note")) if n]
+                                 blow_note, prop.get("lineup_note")) if n]
     if base_list is not minutes:
         context_notes.append(f"Minutes read from the {len(base_list)} games this season, "
                              f"not last season's end (measured: they read closer)")

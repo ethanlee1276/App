@@ -163,6 +163,31 @@ def blowout_prob(spread: float, sd: float | None = None,
     return round(1.0 - 0.5 * (1.0 + math.erf(z / math.sqrt(2))), 4)
 
 
+#: A BIG FAVOURITE'S ASSISTS AND THREES (step ALA, 1 December 2026). College borrows the WNBA's blowout curves: a
+#: favourite's starters lose up to 5% of their minutes when the spread is big, the underdog 0.6 of that, each against
+#: what his base's own games carried (`context_norms`). College minutes do fall that way, and further: on five seasons
+#: of box scores (2022-2026), with each club's expected margin walked forward from its own results as the spread, a
+#: favourite's starters kept 0.99 of their minutes at 7.5 points, 0.96 at 17.5, 0.88 at 26.5 and 0.80 past that. But
+#: their assists and threes did not fall with the minutes. With every live read on both sides and each season held
+#: out, both read closer without the cut in every season: at the practice line and a book-like line, for all players
+#: and for 20+ minute ones, on today's curve and the count curve, and in the squared error (assists 0.04% to 0.14%,
+#: threes 0.005% to 0.09%). Any size from a quarter of the cut the other way to three quarters of it held too.
+#: Points and rebounds keep the cut (without it their squared error read worse every season), and the NBA's own
+#: curve held against every change. Likely because a big favourite's starters pile up assists and threes before the
+#: bench comes in. The minutes keep the cut; these two markets read his minutes without it (and without the norm his
+#: base's games carried). Off without a deploy: ``sudo ./deploy/setenv.sh CBB_BLOWOUT_SKIP off``.
+BLOWOUT_SKIP = {"cbb": ("ast", "fg3m")}
+BLOWOUT_SKIP_ENV = "CBB_BLOWOUT_SKIP"
+
+
+def blowout_skip(league: str, stat: str) -> bool:
+    """Does this league's ``stat`` read his minutes without tonight's blowout cut (step ALA), the switch on?"""
+    import os
+    if stat not in (BLOWOUT_SKIP.get(str(league or "").lower()) or ()):
+        return False
+    return os.environ.get(BLOWOUT_SKIP_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
 def expected_blowout(margin_mean: float, is_starter: bool,
                      tune: LeagueTuning = NBA) -> float:
     """The blowout multiplier his club's games carried on average: their

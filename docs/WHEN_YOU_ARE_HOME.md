@@ -9883,6 +9883,33 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**ALA. College assists and threes keep their number when a big favourite's minutes fall** (step 1096; 1 December;
+nothing to run; off without a deploy: `sudo ./deploy/setenv.sh CBB_BLOWOUT_SKIP off`). College borrows the WNBA's
+blowout curves: a favourite's starters lose up to 5% of their minutes when the spread is big (the underdog 0.6 of
+that), against what his recent games carried. The walk has no lines, so the test read each club's expected margin,
+walked forward from its own results (it misses the final by about 11 points from January on, 14 over a season). On
+five college seasons (2022-2026), each held out, with every live read on both sides:
+
+- **Minutes do fall, further than the borrowed curve says.** College's own, fitted on the other seasons and steady
+  in every fold, keeps a favourite's starters at 0.995 of their minutes at 7.5 points, 0.96 at 17.5, 0.88 at 26.5
+  and 0.80 past it (the bench about 0.94 past 21.5; the underdog a quarter of the cut). It reads minutes 0.4% to
+  1.6% closer, and starters' minutes at 15+ point spreads 3% to 8% closer.
+- **The stats do not follow.** With college's own curve every market read worse in every season. Without any cut,
+  assists and threes read closer in every season at the practice line and a book-like line, all players and 20+
+  minute ones, on today's curve and the count curve, and in the squared error (assists: Brier 0.04% to 0.10%,
+  squared error 0.06% to 0.14%; threes 0.005% to 0.04% and 0.03% to 0.09%), and at every size from a quarter of the
+  cut the other way to three quarters of it. Points read most line cells better without it but the squared error
+  worse in every season; rebounds read worse. Both keep the cut.
+- **One cell against it.** The squared error in the games with a 15+ point stand-in spread read worse in 2022 (0.53%
+  assists, 0.15% threes) and better in 2023-2026 (0.15% to 0.41%). 2022's ratings started from nothing, so its early
+  spreads are the roughest. Worth watching on the record: college assists and threes on big favourites.
+- **So** the minutes keep the cut (the page shows them); college assists and threes read his minutes without it, and
+  without the norm his recent games carried. A starter on a 20-point favourite: +5% on his assists and threes.
+- **The NBA's own curve held.** On the NBA walk no change (dropping the cut, a refit, half of one) beat it in every
+  season; big NBA spreads are rare (1.5% to 6% of games past 15 points).
+- **College football blowouts refused.** With CFBD's pregame Elo as the spread (it misses the final by 16.5 points),
+  each market's own curve read worse or mixed; no market held all three seasons.
+
 **Round nineteen: nothing ships** (1 December; nothing to run). Who plays more, and better, when a teammate sits,
 measured on five seasons each held out, with every live read on both sides:
 

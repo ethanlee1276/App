@@ -4,6 +4,18 @@
     {
       "date": "2026-12-01",
       "kind": "refuse",
+      "title": "College football blowouts and the NBA's blowout trim stay as they are",
+      "body": "We also checked whether college football players' yards and catches should drop when their team is a big favorite, using each team's pregame rating as the spread. No market read better in every season, so the college football board keeps reading players' own games as they are. The NBA's own blowout trim was checked the same way and held up against every change."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "model",
+      "title": "College assists and threes hold up when a big favorite pulls its starters",
+      "body": "In a college blowout, the favorite's starters sit early, so the board trims their minutes when the spread is big. Their minutes do fall, even more than the trim says, but on five seasons of games their assists and threes don't fall with them: they pile them up before the bench comes in. College assists and threes now keep the number their minutes would carry without the trim, about 5% higher for a starter on a 20-point favorite; points and rebounds still take it. Measured on every season it wasn't fitted on: closer in every one."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "refuse",
       "title": "When a teammate sits: the NBA's read holds, hockey and college stay as they are",
       "body": "When a regular sits, his teammates play more. The NBA board already hands his minutes to the rest of the rotation, and walked again on five seasons it held up: the minutes of the players who played read 7% to 12% closer in every season, at about the size the board already uses. The same rule did not help college basketball, whose minutes read best with no share at all. In hockey, forwards and defensemen do play about 2% to 3% more ice time when a regular of their position sits, and blocked shots read a little better with that in every season, but the size of the misses grew slightly in 2021-22, so it stays out for now; shots on goal did not follow the ice time. A goalie facing a team missing a regular forward does see 1% to 3% fewer shots, but his saves read no better for it. None of them moves a number."
     },

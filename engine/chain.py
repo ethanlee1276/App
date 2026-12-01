@@ -71,6 +71,9 @@ STEP_LABELS = {
     # Football's passing and receiving yards at home and on the road (engine/projection.HOME_STEP, step AKT), and
     # college's rushing yards and pass attempts (HOME_STEP_CFB, step AKU).
     "venue": "Home field",
+    # College's assists and threes read his minutes without tonight's blowout cut (engine/nba/minutes.blowout_skip,
+    # step ALA): a big favourite's starters keep their assists and threes when their minutes fall.
+    "blowout": "Blowout minutes left off",
 }
 
 #: Where the multiplying starts.
