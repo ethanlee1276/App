@@ -414,13 +414,14 @@ def test_the_build_plays_a_board_into_the_members_folder(tmp=None):
         bp = Path(d) / "board.json"
         bp.write_text(json.dumps(board))
         out = Path(d) / "built"
+        state = Path(d) / "state.json"
         code = ("import sys, json; sys.path.insert(0, %r)\n"
                 "import engine.db as D\n"
                 "o = D.connect\n"
                 "D.connect = lambda path=None: o(%r)\n"
                 "import simgame_build\n"
-                "sys.exit(simgame_build.main(['--board', %r, '--out', %r, '--trials', '400']))\n") % (
-            str(ROOT), str(dbp), str(bp), str(out))
+                "sys.exit(simgame_build.main(['--board', %r, '--out', %r, '--trials', '400', '--state', %r]))\n") % (
+            str(ROOT), str(dbp), str(bp), str(out), str(state))
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
         assert r.returncode == 0, r.stdout + r.stderr
         assert "1 game(s) played" in r.stdout, r.stdout
@@ -428,9 +429,36 @@ def test_the_build_plays_a_board_into_the_members_folder(tmp=None):
         doc = json.loads(f.read_text())
         assert doc["replays"]["typical"]["plays"] and doc["key"] and doc["trials"] == 400
         assert (out / (f.name + ".served")).read_text() == f.read_text()
+        # the pass is noted for the heartbeat, counts only
+        noted = json.loads(state.read_text())
+        assert noted["result"] == "played" and noted["played"] == 1 and noted["files"] == 1 and noted["parlays"] == 0
+        assert set(noted) <= set(SB.STATE_KEYS), noted
         # played again only when something moves
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
         assert "0 game(s) played" in r.stdout and "1 kept" in r.stdout, r.stdout
+        assert json.loads(state.read_text())["kept"] == 1
+        # the game's parlays post: played once more, to count them, and then kept
+        legs = [{"player": "HOM Receiver 1", "team": "HOM", "market": "receptions", "side": "over", "line": 4.5},
+                {"player": "HOM Quarterback", "team": "HOM", "market": "pass_yds", "side": "over", "line": 200.5}]
+        board["game_parlays"] = {"games": [{"home": "HOM", "away": "AWY", "date": "2099-01-01",
+                                            "twos": [{"joint": 0.4, "legs": legs}]}]}
+        bp.write_text(json.dumps(board))
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
+        assert "1 game(s) played" in r.stdout, r.stdout
+        doc = json.loads(f.read_text())
+        assert [(t["kind"], t["n"]) for t in doc["parlays"]] == [("twos", 1)] and 0 < doc["parlays"][0]["hit"] < 1
+        assert json.loads(state.read_text())["parlays"] == 1
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
+        assert "0 game(s) played" in r.stdout and "1 kept" in r.stdout, r.stdout
+
+
+def test_the_heartbeat_says_what_the_last_pass_did():
+    launch = (ROOT / "launch.py").read_text(encoding="utf-8")
+    assert '"simgame": _simgame_public(),' in launch
+    body = launch[launch.index("def _simgame_public("):launch.index("def _cfb_copies_public(")]
+    assert "STATE_KEYS" in body and "except Exception" in body
+    build = (ROOT / "simgame_build.py").read_text(encoding="utf-8")
+    assert "state = args.state or (None if args.out else SB.STATE)" in build
 
 
 def test_the_nfl_game_page_opens_on_it():

@@ -277,6 +277,13 @@ def game_props(board: dict, game: dict) -> list:
     return out
 
 
+#: The build's last pass, counted (no picks, no names): the heartbeat publishes it as "simgame"
+#: (launch._simgame_public), so whether the box is playing the week's games reads off the public beat.
+STATE = Path(__file__).resolve().parent.parent / "data" / "cache" / "simgame.json"
+STATE_KEYS = ("at", "result", "played", "kept", "under_way", "left", "missing", "removed", "seconds", "files",
+              "parlays")
+
+
 #: A game's posted tickets as the board keeps them (engine/gameparlays LOCK_KINDS): its three-leg and
 #: two-leg parlays and its touchdown pairs.
 PARLAY_KINDS = ("threes", "twos", "scorers")

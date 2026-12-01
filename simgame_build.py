@@ -88,6 +88,20 @@ def sweep(full_dir: Path, today: dt.date) -> int:
     return n
 
 
+def note_pass(path, **counts) -> None:
+    """The pass's counts for the heartbeat (simgameboard.STATE), atomically. Never raises."""
+    if not path:
+        return
+    try:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(json.dumps(dict(counts, at=dt.datetime.now().isoformat(timespec="seconds"))))
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--board", default="web/data/recommendations.json")
@@ -96,14 +110,17 @@ def main(argv=None) -> int:
     ap.add_argument("--game", default="", help="AWAY@HOME: play this game only")
     ap.add_argument("--force", action="store_true", help="play again even when kept")
     ap.add_argument("--out", default=None, help="the folder to write to (default: the members' folder)")
+    ap.add_argument("--state", default=None, help="where the pass is noted (default: the heartbeat's, with no --out)")
     args = ap.parse_args(argv)
 
     from engine import db as _db, gate, simgame as S, simgameboard as SB
     t0 = time.monotonic()
     full_dir = Path(args.out) if args.out else gate.FULL_DIR
+    state = args.state or (None if args.out else SB.STATE)
     board = board_doc(ROOT / args.board)
     if not board:
         print("  Sim Game: no NFL board with games — nothing to play")
+        note_pass(state, result="no board")
         return 0
     games = SB.board_games(board)
     if args.game:
@@ -112,6 +129,7 @@ def main(argv=None) -> int:
     removed = sweep(full_dir, dt.date.today())
     if not games:
         print(f"  Sim Game: no priced games on the board (removed {removed} old file(s))")
+        note_pass(state, result="no games", removed=removed)
         return 0
     trials = args.trials or S.TRIALS
     conn = _db.connect()
@@ -119,6 +137,7 @@ def main(argv=None) -> int:
         latest = conn.execute("SELECT MAX(season) FROM player_game_logs WHERE sport='nfl'").fetchone()[0]
         if latest is None:
             print("  Sim Game: no NFL logs — nothing to play")
+            note_pass(state, result="no logs")
             return 0
         seasons = (int(latest) - 1, int(latest))
         teams = sorted({g["home"] for g in games} | {g["away"] for g in games})
@@ -131,7 +150,7 @@ def main(argv=None) -> int:
     kept = {p.name: p for p in SB.kept_files(full_dir)}
     unplayed = sum(1 for g in games if SB.file_name(g) not in kept)
     budget = args.budget if args.budget is not None else (FIRST_BUDGET if unplayed > len(games) / 2 else BUDGET)
-    played, same, left, under_way, missing = [], 0, 0, 0, 0
+    played, same, left, under_way, missing, counted = [], 0, 0, 0, 0, 0
     for g in games:
         name = SB.file_name(g)
         inputs = SB.game_inputs(g, logs, proj, tds, out, board)
@@ -158,10 +177,13 @@ def main(argv=None) -> int:
                     "faces": {str(i): faces[r[0]] for i, r in enumerate(doc["roster"]) if r[0] in faces}})
         write(full_dir, name, doc)
         played.append(f"{g['away']}@{g['home']} {time.monotonic() - t1:.1f}s")
+        counted += 1 if doc.get("parlays") else 0
     secs = time.monotonic() - t0
     print(f"  Sim Game: {len(played)} game(s) played ({', '.join(played) or 'none'}), {same} kept, "
           f"{under_way} under way or over, {left} left for the next pass, {missing} without a profile, "
           f"{removed} old file(s) removed — {secs:.1f}s")
+    note_pass(state, result="played", played=len(played), kept=same, under_way=under_way, left=left, missing=missing,
+              removed=removed, seconds=round(secs, 1), files=len(SB.kept_files(full_dir)), parlays=counted)
     return 0
 
 

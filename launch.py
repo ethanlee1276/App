@@ -6440,6 +6440,18 @@ def _team_index_public() -> dict:
         return {}
 
 
+def _simgame_public() -> dict:
+    """THE SIM GAME'S LAST PASS (simgame_build.note_pass, simgameboard.STATE): when it ran, what came of it, and
+    how many games it played, kept, left for the next pass and counted posted parlays in; counts only, no picks
+    and no names. {} before the first pass. Never fails."""
+    try:
+        from engine.simgameboard import STATE, STATE_KEYS
+        doc = json.loads(STATE.read_text())
+        return {k: doc[k] for k in STATE_KEYS if k in doc}
+    except Exception:  # noqa: BLE001 — the heartbeat never fails for a side read
+        return {}
+
+
 def _cfb_copies_public() -> dict:
     """THE COLLEGE COPIES, COUNTED (engine/maintenance.run_cfb_census, step AFG): this season's player-games filed
     more than once, by kind and by the two ids' shapes, with two examples a kind, the copies of games played since
@@ -6542,6 +6554,8 @@ def _write_heartbeat(interval: int, swept: str = "ran") -> None:
             # THE COLLEGE COPIES, COUNTED (step AFG, 2026-11-25): what each stored
             # copy of a college game is, and the ids it sits under, once a day.
             "cfb_copies": _cfb_copies_public(),
+            # THE SIM GAME'S LAST PASS (2026-12-01): whether the box is playing the week's NFL games, counted.
+            "simgame": _simgame_public(),
         }))
         os.replace(tmp, p)
     except OSError:
