@@ -9883,6 +9883,21 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**Round twenty-nine: who plays and who grows, refused** (1 December; nothing to run).
+
+- **College's own starter news.** College reads the NBA's fitted terms for a man moving into the starting five or
+  back to the bench (inherited through the WNBA). On the college total walk, both kinds of men played more than
+  the board said: a new starter about 1.8 minutes more for each share of bench games in his last ten, a man back
+  on the bench about 0.9 more, the same in every fold. Added to his minutes, the squared error and the book-like
+  line read closer in every season for points and rebounds, but the practice line lost 2022 (by up to 0.02%), and
+  assists and threes lost the practice line in most seasons. It stays the NBA's.
+- **NBA rookies growing through a season.** Against the league's other players, a first-season man beat his
+  projection in most seasons, more in rebounds (3% to 5% from his tenth game) and assists (1% to 5%). A lift fitted
+  by how far into his season he is, on the other seasons, read closer at the book-like line and in the squared
+  error in most seasons, but the practice line was mixed in every market. College runs the other way: freshmen
+  came in 1% to 3% under the board's number, sophomores 4% to 6% over in their first ten games (AKA reads last
+  season's games a year on for that).
+
 **ALF. College threes read each defence's tries against the offenses it faced** (step 1101; 1 December; nothing
 to run; off without a deploy, college points' faced read staying: `sudo ./deploy/setenv.sh CBB_THREES_FACED off`).
 College offenses differ far more in how often they shoot threes than in how well. Since AJR/AJT a defence's threes

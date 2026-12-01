@@ -3,6 +3,12 @@
   "entries": [
     {
       "date": "2026-12-01",
+      "kind": "refuse",
+      "title": "Starters' minutes in college and NBA rookies: these stay as they are",
+      "body": "College basketball borrows the NBA's numbers for a player moving into or out of the starting lineup. College players in those spots did play more minutes than we said, but adding that made some of our picks less accurate at the lines in some seasons, so the NBA's numbers stay. NBA rookies also beat their numbers as a season goes on; a lift for them helped at some lines and hurt at others, so they read as before."
+    },
+    {
+      "date": "2026-12-01",
       "kind": "model",
       "title": "College threes read each defense's three-point attempts against the offenses it faced",
       "body": "College teams differ a lot in how many threes they shoot. A defense that has played three high-volume shooting teams looks like it gives up a lot of three-point attempts, when its schedule did that. College three-pointer picks now rate each defense's attempts allowed against the offenses it has faced, the way college points already do. Checked on five seasons of college games, each held out, the threes read closer in every season at the book's lines and in the average miss. The NBA was checked too and stays as it is."
