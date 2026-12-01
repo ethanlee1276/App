@@ -384,6 +384,10 @@ def price_prop(prop, proj: dict, p: dict, opponent: str, assets: dict, date: str
         reasons.append(f"Team finishing: his team scored on {proj['team_sh_window']:.1%} of its shots over his recent "
                        f"games against {proj['team_sh_long']:.1%} over its own long run — {tf - 1:+.1%} on the "
                        f"number (a team's shooting runs back to its own level; measured)")
+    sf = proj.get("rink_sog_factor") or 1.0
+    if abs(sf - 1.0) >= 0.005:
+        reasons.append(f"Rink: tonight's scorer against the scorers behind both teams' shot numbers — {sf - 1:+.1%} "
+                       f"on the shots he faces (rinks count shots differently; measured)")
     kf = proj.get("rink_factor") or 1.0
     if abs(kf - 1.0) >= 0.005 and proj.get("rink_tonight") and proj.get("rink_window"):
         reasons.append(f"Rink: tonight's scorer logs {proj['rink_tonight'] - 1:+.1%} blocked shots against the league "
@@ -989,6 +993,14 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
         M.attach_rinks(teams, M.rink_factors(M.rink_blocks(conn, seasons=M.rink_seasons(seasons))))
     except Exception as exc:                                # noqa: BLE001
         print(f"  ⚠️  rink scorekeeping skipped: {exc}")
+    # THE RINK'S SHOT COUNT (step AKZ): every rink's shots on goal at home against its team's on the road, and the
+    # rinks behind each team's shot reads, for the goalies' saves.
+    try:
+        if M.rink_sog_on():
+            M.attach_sog_rinks(teams, *M.sog_rink_reads(M.rink_totals(conn, "sog", seasons=M.rink_seasons(seasons)),
+                                                        M.profile_games(conn, seasons=seasons)))
+    except Exception as exc:                                # noqa: BLE001
+        print(f"  ⚠️  rink shot count skipped: {exc}")
     league = M.league_rates(players)
     _pt = _clock.lap("board", "team profiles + league rates", _pt)
     from engine.sources import nhldata

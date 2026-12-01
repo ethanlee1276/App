@@ -4,6 +4,18 @@
     {
       "date": "2026-12-01",
       "kind": "model",
+      "title": "Hockey goalie saves read the rink's shot count",
+      "body": "A shot on goal is the home rink scorer's call, and a goalie's saves are the shots he faces minus the goals, so a rink that counts more shots hands him more saves. The shots a goalie faces come from his team's shots allowed and the opponent's shots taken, and those numbers were counted in their own rinks, half of them each team's own. Now tonight's rink is read against the rinks behind both numbers. Florida's scorer counts the most shots and Chicago's and Carolina's the fewest. Measured on five seasons of box scores, every start run through the board's own saves number and each judged on a season it was not fitted on: saves read closer in every season at both lines, for every start and for established starters, and the misses got smaller. Rinks change scorers, so this read forgets old seasons faster than the blocked-shot read does. The step is small: nine starts in ten move 0.3% or less either way."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "refuse",
+      "title": "A player's own home and road split stays out",
+      "body": "The board lifts every player at home by his league's measured home edge. Some players look like they carry their own: much better at home, or no different. Reading each player's own home and road split instead, pulled toward the league's edge by how many games stand behind it, was measured on five NBA and five college seasons, each judged on a season it was not fitted on, with the opponent, arena and schedule reads in place. It read worse in every market, at every strength, in both leagues: a player's own split is mostly noise, and the league's edge stays. It moves no number."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "model",
       "title": "College points read the arena and each defense's schedule",
       "body": "Two small reads for college points props. The arena: a point is no stat crew's call, but college buildings still differ. Some clubs score more at home than the league's usual home edge, and some programs hold visitors down season after season (Houston and Saint Mary's lowest), which this season's opponent read only learns as its games come in. Each arena is now read for how its own side scores there and how visitors score there, against the arenas of the player's recent games, pulled well back toward the league. The opponent: a defense's points allowed carry its schedule, so each game it played is also read against how well that offense usually scores, and the board meets the plain read and that one halfway. Measured on five college seasons, each judged on a season it was not fitted on, with home court and the opponent read in place: points read closer in every season at both lines, for every player and for the regulars, and the misses got smaller, each read with the other in place. Both steps are small, usually within 2% either way."
     },

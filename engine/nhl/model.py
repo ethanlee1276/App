@@ -797,10 +797,15 @@ def rink_seasons(seasons) -> list:
 def rink_blocks(conn, seasons=None) -> dict:
     """``{(home team, date): (away team, blocked shots by both sides)}``: every game whose two sides' skaters are both
     logged, summed off player_game_logs. Kept until its rows change (engine/logcache)."""
+    return rink_totals(conn, "blocks", seasons)
+
+
+def rink_totals(conn, market: str, seasons=None) -> dict:
+    """``{(home team, date): (away team, both sides' total of ``market``)}`` (`rink_blocks` for any skater count)."""
     def _read():
         q = ("SELECT team, opponent, home, period, SUM(value) FROM player_game_logs WHERE sport='nhl' "
-             "AND market='blocks'")
-        args: list = []
+             "AND market=?")
+        args: list = [market]
         if seasons:
             q += f" AND season IN ({','.join('?' * len(seasons))})"
             args += list(seasons)
@@ -815,14 +820,15 @@ def rink_blocks(conn, seasons=None) -> dict:
         return {k: (s["away"], s["h"] + s["a"]) for k, s in sides.items() if "h" in s and "a" in s}
     if seasons:
         from .. import logcache
-        return logcache.memo(conn, "rink_blocks", "nhl", seasons, _read, code=__file__)
+        return logcache.memo(conn, "rink_blocks" if market == "blocks" else f"rink_{market}", "nhl", seasons, _read,
+                             code=__file__)
     return _read()
 
 
-def rink_factors(games: dict | None) -> dict:
-    """``{rink: factor}``: each rink's blocked shots a game at home over its team's a game on the road (both sides,
-    newest first, half-life RINK_HALF_LIFE games a side), against the league's mean of that ratio, shrunk by
-    ``n / (n + RINK_K)``. A rink without RINK_MIN_GAMES weighed games on both sides is left out (it reads 1.0)."""
+def rink_factors(games: dict | None, half_life: float = RINK_HALF_LIFE, k: float = RINK_K) -> dict:
+    """``{rink: factor}``: each rink's blocked shots (or ``games``' other count) a game at home over its team's a game
+    on the road (both sides, newest first, ``half_life`` games a side), against the league's mean of that ratio, shrunk
+    by ``n / (n + k)``. A rink without RINK_MIN_GAMES weighed games on both sides is left out (it reads 1.0)."""
     home_by: dict = {}
     road_by: dict = {}
     for (home, day), (away, total) in (games or {}).items():
@@ -832,7 +838,7 @@ def rink_factors(games: dict | None) -> dict:
     def _side(rows):
         num = n = 0.0
         for i, (_day, total) in enumerate(sorted(rows, reverse=True)):
-            w = 0.5 ** (i / RINK_HALF_LIFE)
+            w = 0.5 ** (i / half_life)
             num += w * total
             n += w
         return num, n
@@ -845,7 +851,7 @@ def rink_factors(games: dict | None) -> dict:
     if not ratios:
         return {}
     mean = sum(r for r, _n in ratios.values()) / len(ratios)
-    return {rink: 1.0 + (r / mean - 1.0) * n / (n + RINK_K) for rink, (r, n) in ratios.items()}
+    return {rink: 1.0 + (r / mean - 1.0) * n / (n + k) for rink, (r, n) in ratios.items()}
 
 
 def attach_rinks(teams: dict, factors: dict | None) -> dict:
@@ -882,6 +888,101 @@ def rink_read(market: str, games: list, teams: dict, team, opponent, home) -> tu
     window = num / den
     lo, hi = RINK_CLAMP
     return max(lo, min(hi, tonight / window)), tonight, window
+
+
+#: THE RINK'S SHOT COUNT ON A GOALIE'S SAVES (step AKZ, 1 December 2026). A shot on goal is the home rink's scorer's
+#: call too, and a goalie's saves are the shots he faces less the goals: a rink that counts more shots hands him more
+#: saves. The shots he faces are read off two team profiles (his team's shots allowed, the opponent's shots taken),
+#: and each profile's games were counted in their own rinks (half of them its team's own). So his shots move by
+#: tonight's rink's shot count (both sides' shots at its home games over its team's road games', against the league,
+#: newest first at half-life RINK_SOG_HALF_LIFE games a side, shrunk by n / (n + RINK_SOG_K)) over the rinks behind
+#: the two profiles, each weighed as `team_profiles` weighs its games. On five NHL seasons of box scores (2022-2026),
+#: every start walked through the live saves number (his save rate, both profiles, home ice, the back-to-back, the
+#: starter's share and the spread), each season held out, on the board's own curve: at half-life 41 and k = 492 the
+#: saves read closer in every season at the practice line and a book-like line, every start and the established
+#: starters (30+ games in net), and the squared error (Brier 0.011% to 0.052%, squared error 0.007% to 0.056%); k = 246
+#: held too, 82 and 164 lost 2024's squared error. At half-life 82 (the blocks' read) every size lost 2024: a rink's
+#: shot counting moves within a season or two (a new scorer), so this read forgets faster (a skater's own shots at
+#: half-life 41 still lost 2024 at every size and read as before). The step is small: 90% of starts move 0.3% or less
+#: either way. Off without a deploy: ``sudo ./deploy/setenv.sh NHL_RINK_SAVES off``.
+RINK_SOG_ENV = "NHL_RINK_SAVES"
+RINK_SOG_HALF_LIFE = 41.0
+RINK_SOG_K = 492.0
+#: A bound on the step, far outside what the walk saw.
+RINK_SOG_CLAMP = (0.9, 1.1)
+
+
+def rink_sog_on() -> bool:
+    """A goalie's saves read the rink's shot count (step AKZ) unless the switch says off."""
+    import os
+    return os.environ.get(RINK_SOG_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def profile_games(conn, seasons=None) -> list:
+    """``[(season, date, home, away)]``: every final game `team_profiles` reads, off the games table."""
+    q = "SELECT home, away, period, season FROM games WHERE sport='nhl' AND home_score IS NOT NULL"
+    args: list = []
+    if seasons:
+        q += f" AND season IN ({','.join('?' * len(seasons))})"
+        args += list(seasons)
+    return [(int(season or 0), str(day)[:10], home, away) for home, away, day, season in conn.execute(q, args)
+            if home and away]
+
+
+def sog_rink_reads(rink_games: dict | None, profile_rows: list | None) -> tuple[dict, dict]:
+    """``(factors, behind)``: each rink's shot count (`rink_factors` over ``rink_games``, `rink_totals` of the
+    skaters' shots, at RINK_SOG_HALF_LIFE and RINK_SOG_K), and for each team the factors of its profile's games' rinks
+    (``profile_rows``, `profile_games`) weighed as `team_profiles` weighs those games: the newest season's and the
+    rest, each newest first at TEAM_HALF_LIFE, blended by `season_weight`."""
+    factors = rink_factors(rink_games, half_life=RINK_SOG_HALF_LIFE, k=RINK_SOG_K)
+    by: dict = {}
+    for season, day, home, away in profile_rows or []:
+        for team in (home, away):
+            by.setdefault(team, {}).setdefault(season, []).append((day, home))
+    newest = max((x for t in by.values() for x in t), default=0)
+
+    def _avg(gs):
+        num = den = 0.0
+        for i, (_day, rink) in enumerate(sorted(gs, reverse=True)):
+            w = _w(i, TEAM_HALF_LIFE)
+            num += w * factors.get(rink, 1.0)
+            den += w
+        return num / den if den else None
+    behind: dict = {}
+    for team, per in by.items():
+        cur = per.get(newest, [])
+        prior = [g for x in sorted(per, reverse=True) if x != newest for g in per[x]]
+        a, b = _avg(cur), _avg(prior)
+        if a is not None and b is not None:
+            w = season_weight(len(cur))
+            behind[team] = w * a + (1 - w) * b
+        elif a is not None or b is not None:
+            behind[team] = a if a is not None else b
+    return factors, behind
+
+
+def attach_sog_rinks(teams: dict, factors: dict | None, behind: dict | None) -> dict:
+    """Each team's rink shot count (``rink_sog``) and the read behind its profile (``rink_sog_behind``); in place."""
+    for team, t in (teams or {}).items():
+        if team in (factors or {}):
+            t["rink_sog"] = factors[team]
+        if team in (behind or {}):
+            t["rink_sog_behind"] = behind[team]
+    return teams
+
+
+def rink_sog_mult(teams: dict, team: str, opponent: str, home) -> float:
+    """The shots a goalie faces: tonight's rink's shot count over the rinks behind his team's and the opponent's
+    profiles (`attach_sog_rinks`), bounded. 1.0 with the switch off or tonight's venue unknown."""
+    if home is None or not rink_sog_on() or not teams:
+        return 1.0
+    t, o = teams.get(team) or {}, teams.get(opponent) or {}
+    rink = t if home in (1, True, "1") else o
+    now, bt, bo = rink.get("rink_sog"), t.get("rink_sog_behind"), o.get("rink_sog_behind")
+    if now is None and bt is None and bo is None:
+        return 1.0
+    lo, hi = RINK_SOG_CLAMP
+    return round(max(lo, min(hi, float(now or 1.0) / (float(bt or 1.0) * float(bo or 1.0)))), 4)
 
 
 def skater_projection(p: dict, market: str, league: dict, teams: dict, opponent: str,
@@ -1132,6 +1233,9 @@ def goalie_projection(p: dict, league: dict, teams: dict, team: str, opponent: s
     shots = (own if own is not None else avg) * opp_factor(teams, opponent, "sog_for")
     hf = 1.0 + HOME_SHOTS_FACED * (float(home) - 0.5) if home is not None and home_on() else 1.0
     shots *= hf
+    # THE RINK'S SHOT COUNT (step AKZ): tonight's scorer against the scorers behind both teams' shot reads.
+    kf = rink_sog_mult(teams, team, opponent, home)
+    shots *= kf
     var = shots * SOG_DISPERSION * sv * sv + shots * sv * (1 - sv)
     rf = B2B_SAVES if rest == "tired" else B2B_SAVES_OPP if rest == "opp_tired" else 1.0
     shots_faced = shots * SAVES_LEVEL * rf
@@ -1139,7 +1243,8 @@ def goalie_projection(p: dict, league: dict, teams: dict, team: str, opponent: s
     sd = math.sqrt(var) * SAVES_SD_SCALE * math.sqrt(rf)
     return {"mean": round(mean, 3), "sd": round(sd, 3), "shots": round(shots_faced, 2), "sv": round(sv, 4),
             "n": len(games), "recent": [g.get("saves", 0.0) for g in games[:12]],
-            "rest": rest if rf != 1.0 else None, "rest_factor": round(rf, 3), "home_factor": round(hf, 3)}
+            "rest": rest if rf != 1.0 else None, "rest_factor": round(rf, 3), "home_factor": round(hf, 3),
+            "rink_sog_factor": kf}
 
 
 def goalie_prob(proj: dict, line: float, side: str) -> float:

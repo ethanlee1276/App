@@ -9883,6 +9883,31 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKZ. Hockey goalie saves read the rink's shot count** (step 1095; 1 December; nothing to run; off without a
+deploy: `sudo ./deploy/setenv.sh NHL_RINK_SAVES off`). A shot on goal is the home rink scorer's call, and a goalie's
+saves are the shots he faces less the goals. The shots he faces are read off his team's shots allowed and the
+opponent's shots taken, both counted in their own rinks (half of them each team's own), so they now move by
+tonight's rink's shot count (both sides' shots at its home games over its team's road games', against the league,
+newest first at half-life 41 games a side, shrunk by n/(n+492)) over the rinks behind the two profiles, each weighed
+as the team profile weighs its games. The live code on the last four seasons: Florida counts the most (+0.7% after
+the shrink), Chicago and Carolina the fewest (-0.5%); 90% of starts move 0.3% or less either way. On five NHL
+seasons of box scores (2022-2026), every start (12,729) walked through the live saves number (save rate, both
+profiles, home ice, the back-to-back, the starter's share and the spread), each season held out, on the board's own
+curve:
+
+- **k = 492 at half-life 41**: closer in every season at the practice line and a book-like line, every start and the
+  established starters (30+ games in net), and the squared error (Brier 0.011% to 0.052%, squared error 0.007% to
+  0.056%). 246 held too; 82 and 164 lost 2024's squared error.
+- **At half-life 82** (the blocked-shot read's) every size lost 2024 on the book-like line or the squared error, as
+  skaters' shots did in AKW: a rink's shot counting moves within a season or two (a new scorer), so this read
+  forgets faster. Tried once, for that reason; nothing else was tuned. Skaters' own shots at half-life 41 still lost
+  2024 (and 2026's book-like line) at every size, so they read as before.
+
+**Refused, round seventeen.** A player's own home/road split in place of the league's home lift (his per-minute rate
+at home over his road rate, every season on file, shrunk toward the league's lift at k = 5 to 80): the NBA and
+college both lost every market (points, rebounds, assists, threes) at every size, with the live matchup, arena and
+defense reads on both sides. Home court stays the league's.
+
 **AKY. College points read the arena and each defense's schedule** (step 1094; 1 December; nothing to run; off
 without a deploy: `sudo ./deploy/setenv.sh CBB_ARENA off` takes the arena read off, assists and rebounds with it;
 `CBB_DEFENSE_FACED off` the defense read). Two small reads for college points props, each measured with the other
