@@ -28,12 +28,14 @@ def _switch(value):
 
 
 def test_each_league_and_stat_reads_its_measured_half_life():
+    # Judged at the main line, each league and stat on its own (step AKL): the NBA's points, rebounds and assists and
+    # college's rebounds and assists read their twenty flat again.
     assert [R.half_life("nba", s) for s in ("pts", "fg3m", "reb", "ast", "stl", "blk", "tov")] == \
-        [10.0, 10.0, 10.0, 10.0, 20.0, 20.0, None]
+        [None, 10.0, None, None, None, 20.0, None]
     assert [R.half_life("cbb", s) for s in ("pts", "reb", "ast", "fg3m", "stl", "tov")] == \
-        [10.0, 10.0, 10.0, None, None, None], "college threes were worse in 2022"
+        [10.0, None, None, None, None, None], "college threes were worse in 2022; rebounds and assists at the line (AKL)"
     for combo in ("pra", "pts_reb", "pts_ast", "reb_ast"):
-        assert R.half_life("nba", combo) == 10.0 and R.half_life("cbb", combo) == 10.0, combo
+        assert R.half_life("nba", combo) is None and R.half_life("cbb", combo) is None, combo
     assert R.half_life("wnba", "pts") is None, "the WNBA was worse in 2022"
     assert R.half_life(None, "pts") is None and R.half_life("nba", None) is None
 
@@ -64,17 +66,19 @@ def _prop(league_vals, **kw):
 
 
 def test_the_projection_reads_it_and_the_switch_turns_it_off():
-    from engine.hoops import NBA, WNBA
+    from engine.hoops import CBB, NBA, WNBA
     vals = [30.0, 28.0, 26.0, 24.0, 22.0, 20.0, 18.0, 16.0, 14.0, 12.0]
     old = _switch(None)
     try:
-        lean = project(_prop(vals), NBA)["chain"]["base"]["rate_per_min"]
+        lean = project(_prop(vals), CBB)["chain"]["base"]["rate_per_min"]
+        nba = project(_prop(vals), NBA)["chain"]["base"]["rate_per_min"]
         w = project(_prop(vals), WNBA)["chain"]["base"]["rate_per_min"]
         os.environ[R.ENV] = "off"
-        flat = project(_prop(vals), NBA)["chain"]["base"]["rate_per_min"]
+        flat = project(_prop(vals), CBB)["chain"]["base"]["rate_per_min"]
     finally:
         _switch(old)
-    assert flat == round(sum(vals) / 320.0, 4) and lean > flat
+    assert flat == round(sum(vals) / 320.0, 4) and lean > flat, "college's points lean"
+    assert nba == flat, "the NBA's points read their twenty flat (AKL)"
     assert w == flat, "the WNBA reads its twenty flat"
 
 
@@ -87,10 +91,11 @@ def test_the_shooting_read_weighs_the_same_twenty():
     recent = [_game(30.0, fga=20.0), _game(20.0), _game(10.0, fga=10.0)]
     old = _switch(None)
     try:
-        nba = SH.bundle(recent, recent, None, "nba", market="pts")
+        nba = SH.bundle(recent, recent, None, "cbb", market="pts")          # college's points lean
         cbb3 = SH.bundle(recent, recent, None, "cbb", market="fg3m")
+        nba_pts = SH.bundle(recent, recent, None, "nba", market="pts")      # the NBA's read flat (AKL)
         os.environ[R.ENV] = "off"
-        flat = SH.bundle(recent, recent, None, "nba", market="pts")
+        flat = SH.bundle(recent, recent, None, "cbb", market="pts")
     finally:
         _switch(old)
     ws = R.weights([g["min"] for g in recent], 10.0)
@@ -99,11 +104,14 @@ def test_the_shooting_read_weighs_the_same_twenty():
         "the raw rate the multiplier divides by is the projection's own rate"
     assert abs(nba["recent"]["fga"] - sum(w * g["fga"] for w, g in zip(ws, recent))) < 1e-12
     assert flat["recent"] == SH.sums(recent) and cbb3["recent"] == SH.sums(recent)
+    assert nba_pts["recent"] == SH.sums(recent)
     assert nba["long"] == SH.sums(recent), "the long-run percentages read flat"
 
 
 def test_the_rates_read_weighs_the_twenty_and_keeps_their_minutes():
     recent = [_game(20.0, reb=10.0, tov=4.0), _game(20.0, reb=6.0), _game(20.0, reb=2.0, tov=0.0)]
+    for g, blk in zip(recent, (3.0, 1.0, 0.0)):
+        g["blk"] = blk
     dates = ["2026-11-29", "2026-11-27", "2026-11-25"]
     old = _switch(None)
     try:
@@ -111,11 +119,12 @@ def test_the_rates_read_weighs_the_twenty_and_keeps_their_minutes():
     finally:
         _switch(old)
     flat = RT.sums(recent)
-    ws = R.weights([g["min"] for g in recent], 10.0)
-    v, m = read["recent"]["reb"]
-    assert m == flat["reb"][1] == 90.0, "the twenty's minutes keep their weight beside the older games"
-    assert abs(v / m - sum(w * g["reb"] for w, g in zip(ws, recent)) / sum(w * 30.0 for w in ws)) < 1e-12
-    assert read["recent"]["tov"] == flat["tov"], "turnovers read flat"
+    ws = R.weights([g["min"] for g in recent], 20.0)
+    v, m = read["recent"]["blk"]
+    assert m == flat["blk"][1] == 90.0, "the twenty's minutes keep their weight beside the older games"
+    assert abs(v / m - sum(w * g["blk"] for w, g in zip(ws, recent)) / sum(w * 30.0 for w in ws)) < 1e-12
+    assert read["recent"]["tov"] == flat["tov"] and read["recent"]["stl"] == flat["stl"], "turnovers and steals flat"
+    assert read["recent"]["reb"] == flat["reb"], "the NBA's rebounds read flat again (AKL)"
     assert RT.bundle(recent, dates, [], True, "wnba")["recent"] == flat
 
 

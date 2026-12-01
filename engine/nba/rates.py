@@ -74,16 +74,23 @@ PARAMS = {"reb": (0.5, 25.0), "ast": (0.3, 25.0), "stl": (0.75, 400.0),
 #: college player's older games count for less beside his twenty, and his role's league rate for more. Its shooting
 #: read's shrink was measured the same way and kept: college's own was no closer. Off without a deploy:
 #: ``sudo ./deploy/setenv.sh CBB_OWN_RATES off``.
+#:
+#: HELD (step AKL, 1 December 2026). Closer on the squared error, but judged at the main line (the chance of clearing
+#: a half point under his recent average, each version with its own calibration fitted on the other seasons, every
+#: college player-game of five seasons walked through the board's own projection), college's own pair read rebounds
+#: worse in every season (0.09% to 0.15% of the Brier score) and assists worse in every season (0.16% to 0.23%). A
+#: pick is a side of a line, so college reads the NBA's pair again. ``sudo ./deploy/setenv.sh CBB_OWN_RATES on``
+#: puts college's own back.
 PARAMS_BY = {"cbb": {"reb": (0.3, 50.0), "ast": (0.15, 50.0)}}
 PARAMS_ENV = "CBB_OWN_RATES"
 
 
 def params(stat: str, league: str | None = None) -> tuple:
-    """``(w, kappa)`` for this league's ``stat``: its own pair where measured (step AKE) unless the switch says off,
-    else the NBA's."""
+    """``(w, kappa)`` for this league's ``stat``: the NBA's, or its own pair where measured (step AKE) when the switch
+    says on (held by default since step AKL)."""
     import os
     own = (PARAMS_BY.get(str(league or "").lower()) or {}).get(stat)
-    if own and os.environ.get(PARAMS_ENV, "on").strip().lower() not in ("off", "0", "no", "false"):
+    if own and os.environ.get(PARAMS_ENV, "off").strip().lower() in ("on", "1", "yes", "true"):
         return own
     return PARAMS[stat]
 #: The league's rate a minute for a starter and for a bench player, both lab

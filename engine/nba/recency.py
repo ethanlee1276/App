@@ -22,8 +22,17 @@ from __future__ import annotations
 import os
 
 #: Each league's half-life in games, per stat; a stat not named reads its twenty flat.
-HALF_LIFE = {"nba": {"pts": 10.0, "fg3m": 10.0, "reb": 10.0, "ast": 10.0, "stl": 20.0, "blk": 20.0},
-             "cbb": {"pts": 10.0, "reb": 10.0, "ast": 10.0}}
+#: JUDGED AT THE MAIN LINE, EACH LEAGUE AND STAT ON ITS OWN (step AKL, 1 December 2026). The half-lives were first
+#: chosen on the squared error. Judged where a pick lives -- the chance of clearing a half point under his recent
+#: average, each version with its own calibration fitted on the other seasons, every player-game of five seasons
+#: walked through the board's own projection, the minutes decay (AKG) on beside it -- the lean read the NBA's points
+#: worse in every season (0.05% to 0.09% of the Brier score), its rebounds a hair worse in 2022 and its assists a hair
+#: worse in 2024, and college's rebounds and assists a hair worse in 2022; it read the NBA's threes closer in every
+#: season (0.09% to 0.18%), its blocks (0.02% to 0.07%) and college's points (0.05% to 0.19%); its steals were a hair
+#: worse in 2022. So the lean stays only where it helps the line: the NBA's threes and blocks, and college's points.
+#: Everything else reads its twenty flat again, and a combo whose parts no longer share a half-life reads flat.
+HALF_LIFE = {"nba": {"fg3m": 10.0, "blk": 20.0},
+             "cbb": {"pts": 10.0}}
 ENV = "HOOPS_RATE_RECENCY"
 #: A combo reads its parts' half-life when they share one (they do: 10).
 PARTS = {"pra": ("pts", "reb", "ast"), "pts_reb": ("pts", "reb"), "pts_ast": ("pts", "ast"),

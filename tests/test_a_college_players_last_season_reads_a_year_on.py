@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import nba_build as B                                             # noqa: E402
+from engine.hoops import CBB                                     # noqa: E402
 from engine.nba.pipeline import project                         # noqa: E402
 
 
@@ -58,18 +59,18 @@ def _prop(**kw):
 
 
 def test_the_rate_reads_last_seasons_games_up_and_the_page_keeps_them_as_played():
-    flat = project(_prop())
+    flat = project(_prop(), CBB)
     older = [False, False, False, True, True, True, True, True]
-    grown = project(_prop(older_games=older, growth=1.05))
-    # (The eight weigh 0.5 ** (i / 10), newest first: the rate leans to his newest games, step AKD.)
+    grown = project(_prop(older_games=older, growth=1.05), CBB)
+    # (The eight weigh 0.5 ** (i / 10), newest first: college's points lean to his newest games, steps AKD/AKL.)
     ws = [0.5 ** (i / 10.0) for i in range(8)]
     want = sum(w * 12.0 * (1.05 if o else 1.0) for w, o in zip(ws, older)) / sum(w * 30.0 for w in ws)
     assert abs(grown["chain"]["base"]["rate_per_min"] - round(want, 4)) < 1e-4
     assert grown["projection"] > flat["projection"]
     assert any("read 5% up in his rate" in n for n in grown.get("context") or [])
-    assert project(_prop(older_games=[False] * 8, growth=1.05))["projection"] == flat["projection"]
-    assert project(_prop(older_games=older, growth=1.0))["projection"] == flat["projection"]
-    assert project(_prop(older_games=[True], growth=1.05))["projection"] == flat["projection"], \
+    assert project(_prop(older_games=[False] * 8, growth=1.05), CBB)["projection"] == flat["projection"]
+    assert project(_prop(older_games=older, growth=1.0), CBB)["projection"] == flat["projection"]
+    assert project(_prop(older_games=[True], growth=1.05), CBB)["projection"] == flat["projection"], \
         "a list of another length is not read"
     build = (ROOT / "nba_build.py").read_text(encoding="utf-8")
     assert '"older_games": h.get("older"), "growth": growth_for(args.league),' in build
