@@ -1,4 +1,4 @@
-"""The count curves tighten around our number, once a refit has fitted on them (step AKN, 1 December 2026).
+"""The count curves tighten around our number, once a refit has fitted on them (steps AKN, AKO, 1 December 2026).
 
 Rebounds, assists, threes, steals, blocks and turnovers ride a negative binomial whose spread is the league's fitted
 CV: each player's game-to-game spread over his average. Around the board's own number the night is far tighter, and
@@ -60,21 +60,28 @@ def _wide(stat, mu, line, tune):
     return round(P.p_over_negbin(mu, line, tune.sd_cv[stat]), 4)
 
 
-def test_measured_for_the_nba_and_college_counts_only():
+def test_measured_for_the_nba_and_college_only():
     assert set(P.COUNT_SPREAD) == {"nba", "cbb"} and P.COUNT_SWITCH == {"nba": "count", "cbb": "count_cbb"}
     for league, table in P.COUNT_SPREAD.items():
         assert table, league
         for stat, k in table.items():
-            assert stat in P.DISCRETE and 0.0 < k < 1.0, (league, stat, k)
-    assert "pts" not in P.COUNT_SPREAD["nba"] and "pra" not in P.COUNT_SPREAD["nba"]
+            assert 0.0 < k < 1.0, (league, stat, k)
+    # The NBA's counts (AKN) and its points and combos (AKO); college's assists, threes and points.
+    assert set(P.COUNT_SPREAD["nba"]) == {"reb", "ast", "fg3m", "stl", "blk", "tov",
+                                          "pts", "pra", "pts_reb", "pts_ast", "reb_ast"}
+    assert set(P.COUNT_SPREAD["cbb"]) == {"ast", "fg3m", "pts"}, "college's rebounds keep the fitted spread"
 
 
-def test_until_a_refit_throws_the_switch_the_board_prices_the_wide_curve():
+def test_until_a_refit_throws_the_switch_the_board_prices_as_before():
     _fresh()
     for league, tune in (("nba", NBA), ("cbb", CBB)):
         for stat in P.COUNT_SPREAD[league]:
             assert P.count_share(stat, tune) is None, (league, stat)
-            assert P.p_over(stat, 6.0, 5.5, tune) == _wide(stat, 6.0, 5.5, tune), (league, stat)
+            if stat in P.DISCRETE:
+                assert P.p_over(stat, 6.0, 5.5, tune) == _wide(stat, 6.0, 5.5, tune), (league, stat)
+            else:
+                want = round(P.p_over_normal(20.0, 19.5, P.sd_for(stat, 20.0, tune)), 4)
+                assert P.p_over(stat, 20.0, 19.5, tune) == want, (league, stat)
     assert not W.is_on("count") and not W.is_on("count_cbb")
     assert W.target("count") is True and W.target("count_cbb") is True, "measured: the refit fits on the narrow curve"
 
@@ -89,8 +96,12 @@ def test_the_refits_setting_prices_the_narrow_curve():
             assert P.p_over(stat, 6.0, 5.5, NBA) == want, stat
         stat = next(iter(P.COUNT_SPREAD["cbb"]))
         assert P.count_share(stat, CBB) is None, "college reads its own switch"
-        assert P.p_over("pts", 20.0, 19.5, NBA) == round(
-            P.p_over_normal(20.0, 19.5, P.sd_for("pts", 20.0, NBA)), 4), "points keep their bell curve"
+        # Points and the combos ride the count curve too (AKO), above any line.
+        for stat, mu, line in (("pts", 20.0, 19.5), ("pts", 31.0, 33.5), ("pra", 36.0, 34.5)):
+            want = round(P.p_over_negbin(mu, line, NBA.sd_cv[stat] * P.COUNT_SPREAD["nba"][stat]), 4)
+            assert P.p_over(stat, mu, line, NBA) == want, stat
+        assert P.p_over("pts", 20.0, 19.5, CBB) == round(
+            P.p_over_normal(20.0, 19.5, P.sd_for("pts", 20.0, CBB)), 4), "college's points wait for college's refit"
         assert W.target("count") is None, "a setting on the box decides, and nothing fits against it"
     finally:
         os.environ.pop("QB_NBA_COUNT_SPREAD", None)
@@ -200,7 +211,9 @@ def test_calibrate_stamps_the_count_curve_its_walk_priced():
     os.environ["QB_NBA_COUNT_SPREAD"] = "1"
     try:
         assert script._count_share("nba", "reb") == P.COUNT_SPREAD["nba"]["reb"]
-        assert script._count_share("nba", "pts") == 0.0 and script._count_share("cbb", "ast") == 0.0
+        assert script._count_share("nba", "pts") == P.COUNT_SPREAD["nba"]["pts"], "points too (AKO)"
+        assert script._count_share("cbb", "ast") == 0.0, "college reads its own switch"
+        assert script._count_share("wnba", "reb") == 0.0
     finally:
         os.environ.pop("QB_NBA_COUNT_SPREAD", None)
     c = cal.Calibration(temperature=1.1, market="reb", sport="nba")

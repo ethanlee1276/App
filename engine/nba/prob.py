@@ -13,7 +13,9 @@ P(cross the line), computed from the right shape for the stat:
 * steals, blocks, turnovers — the same exact count, never tighter than
   Poisson (`hoops.COUNTS`, 2026-10-14);
 * every count curve at the narrower spread measured around our number
-  (`COUNT_SPREAD`, step AKN), once a league's refit has fitted on it.
+  (`COUNT_SPREAD`, step AKN), and the NBA's points and combos and college's
+  points on that count curve too (step AKO), once a league's refit has
+  fitted on it.
 
 Then the two pieces of discipline that keep the model honest:
 
@@ -83,10 +85,19 @@ def skewed(stat: str, tune: LeagueTuning = NBA) -> bool:
 #: score), assists at 0.3, their Poisson floor for nearly every projection (0.90% to 1.36%), threes (0.85% to 1.31%),
 #: steals (0.34% to 0.54%), blocks (0.32% to 0.55%) and turnovers (0.92% to 1.24%) at 0.5; college's assists at 0.5
 #: (0.52% to 0.69%) and threes at 0.6 (0.64% to 0.82%), and the alternate rungs closer too. College's rebounds moved
-#: a hair and read the regulars' line worse in two seasons, so they keep the fitted spread; points and the combos keep
-#: their bell curve. ``QB_NBA_COUNT_SPREAD`` / ``QB_CBB_COUNT_SPREAD`` (0 or 1) decide outright on the box.
-COUNT_SPREAD = {"nba": {"reb": 0.4, "ast": 0.3, "fg3m": 0.5, "stl": 0.5, "blk": 0.5, "tov": 0.5},
-                "cbb": {"ast": 0.5, "fg3m": 0.6}}
+#: a hair and read the regulars' line worse in two seasons, so they keep the fitted spread.
+#:
+#: POINTS AND THE COMBOS RIDE IT TOO (step AKO, 1 December 2026). AKK's count curve for points lost at the fitted
+#: spread (far too lopsided there) but the bell curve is not the answer either: the same walk, at a share of the fitted
+#: spread, read the main line closer than the board's bell curve in every season, on every priced player-game and on
+#: the regulars alike -- the NBA's points at 0.2 (0.58% to 1.03% of the Brier score; regulars 0.59% to 0.84%), PRA,
+#: points-rebounds and rebounds-assists at 0.25 and points-assists at 0.2 (0.32% to 0.81%; 0.32% to 0.77%), college's
+#: points at 0.25 (0.16% to 0.29%; 0.10% to 0.22%), the rungs by 0.3% to 4.6%. That is the count curve's Poisson floor
+#: for nearly every projection (any share at or below it read the same), and the gain is its shape: a bell curve that
+#: narrow read far worse. ``QB_NBA_COUNT_SPREAD`` / ``QB_CBB_COUNT_SPREAD`` (0 or 1) decide outright on the box.
+COUNT_SPREAD = {"nba": {"reb": 0.4, "ast": 0.3, "fg3m": 0.5, "stl": 0.5, "blk": 0.5, "tov": 0.5,
+                        "pts": 0.2, "pra": 0.25, "pts_reb": 0.25, "pts_ast": 0.2, "reb_ast": 0.25},
+                "cbb": {"ast": 0.5, "fg3m": 0.6, "pts": 0.25}}
 #: Each league's switch (engine/nba/switches): on only after that league's weekly refit has fitted its calibration on
 #: the narrower curve -- the narrow curve through a calibration fitted on the wide one read worse than today's board.
 COUNT_SWITCH = {"nba": "count", "cbb": "count_cbb"}
@@ -209,10 +220,12 @@ def p_over(stat: str, proj: float, line: float,
     normal approximation there is off by the 2-4 points that ARE the edge."""
     psd = _power_sd(stat, proj, tune)
     cv = psd / proj if psd is not None else tune.sd_cv.get(stat, 0.35)
-    if stat in DISCRETE and line < 25:
-        share = count_share(stat, tune) if psd is None else None
-        return round(p_over_negbin(proj, line, cv * share if share else cv), 4)
-    if skewed(stat, tune):
+    share = count_share(stat, tune) if psd is None else None
+    if share:
+        # The count curve at its measured share of the fitted spread (steps AKN, AKO): the counts, and the NBA's
+        # points and combos too, whatever the line.
+        return round(p_over_negbin(proj, line, cv * share), 4)
+    if (stat in DISCRETE and line < 25) or skewed(stat, tune):
         return round(p_over_negbin(proj, line, cv), 4)
     return round(p_over_normal(proj, line, sd_for(stat, proj, tune)), 4)
 

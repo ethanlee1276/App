@@ -9883,6 +9883,26 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKO. Points and the combos ride the count curve too, near its narrowest, from the same refit** (step 1084; 1
+December; nothing to run, the same two switches). AKK priced the NBA's points on the count curve at the fitted
+spread and it lost there (far too lopsided). The board's bell curve is not the answer either: on the same five
+seasons, each curve with its own calibration fitted on the other seasons, the count curve at a share of the fitted
+spread read the main line closer than the bell curve in every season, on every priced game and on the regulars
+alike:
+
+- **The NBA.** Points at 0.2 of the fitted spread (0.58% to 1.03% of the Brier score; regulars 0.59% to 0.84%),
+  points-assists at 0.2 (0.43% to 0.79%; 0.47% to 0.77%), and at 0.25 PRA (0.32% to 0.68%; 0.42% to 0.66%),
+  points-rebounds (0.37% to 0.70%; 0.47% to 0.74%) and rebounds-assists (0.55% to 0.81%; 0.32% to 0.68%). The
+  alternate rungs read closer by 0.5% to 4.6%.
+- **College's points** at 0.25 (0.16% to 0.29%; regulars 0.10% to 0.22%). Its combos were not walked and keep the
+  bell curve.
+- **Why that width.** It is the count curve's Poisson floor for nearly every projection, and any share at or below
+  it read the same. The gain is the curve's shape, not its width: a bell curve that narrow read far worse, and at
+  0.4 of the fitted spread still a little worse than today's.
+- **Same handshake as AKN.** It rides the `count` and `count_cbb` switches: the weekly refit fits these markets'
+  calibration on the count curve too, calibrate.py stamps them, and the board moves only once every count market,
+  points included, carries today's stamp. Until then points price on the bell curve exactly as before.
+
 **AKN. Rebounds, assists, threes, steals, blocks and turnovers priced tighter around our number, from the next
 weekly refit** (step 1083; 1 December; nothing to run, two switches the box throws itself). The board prices each
 count on a count curve whose spread is the one it fits from the league's logs: each player's game-to-game spread

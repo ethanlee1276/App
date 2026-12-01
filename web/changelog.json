@@ -4,6 +4,12 @@
     {
       "date": "2026-12-01",
       "kind": "model",
+      "title": "Points and the combos holding them priced on the count curve, after the next weekly refit",
+      "body": "An NBA player's points, and his points-rebounds-assists and the two-stat combos, were priced on a bell curve. On the count curve at its narrowest, the chance at the main line read closer in every one of five seasons, by 0.3% to 1.0% of the Brier score, regular players alike, and college's points the same; a narrower bell curve read worse, so it is the curve's shape that helps. It goes on with the tighter count curves, once each league's next weekly refit has fitted its calibration on it."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "model",
       "title": "Rebounds, assists, threes, steals, blocks and turnovers priced tighter around our number",
       "body": "The board read each of these counts with the spread of a player's games around his average, which is much wider than the spread of his night around our number (our number already knows his minutes and role). Priced at the tighter spread, the chance at the main line read closer in every one of five NBA seasons for every one of these stats, by 0.3% to 1.4% of the Brier score, regular players alike, and college's assists and threes the same; college's rebounds keep the old spread. It switches on by itself once each league's next weekly refit has fitted its calibration on the tighter curve."
     },
