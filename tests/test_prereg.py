@@ -23,6 +23,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from engine import prereg                                   # noqa: E402
+
+#: The day after the run, for fixture bets: a test registered without a fixed date is stamped today by a fresh
+#: registry and counts only bets after it (`prereg.verdict`, ``date > reg``). Literal dates here were clocks: on
+#: 1 December 2026 "2026-12-01" stopped being after today.
+_AFTER = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
 from _app import app_js  # noqa: E402  (app.js and the rooms it loads on first use)
 
 
@@ -511,8 +516,13 @@ def _td_test(tmp):
 def _td_rows(n, wins=0, grade="Lean", market="anytime_td",
              category="longshot"):
     """Scorer-board rows as the journal really writes them: the long-shot
-    bucket, not the headline record."""
-    return [{"date": "2026-12-01", "grade": grade, "sport": "nfl",
+    bucket, not the headline record.
+
+    Dated the day after the run: the live touchdown test carries no fixed
+    registration date, so a fresh registry stamps it today and counts only
+    bets after that (`prereg.verdict`, ``date > reg``). A fixed date here
+    was a clock: on 1 December 2026 it stopped being after "today"."""
+    return [{"date": _AFTER, "grade": grade, "sport": "nfl",
              "odds": 300, "market": market, "category": category,
              "status": "won" if i < wins else "lost"} for i in range(n)]
 
@@ -626,7 +636,7 @@ def test_the_older_tests_still_read_the_headline_record_only():
     r = {t["id"]: t for t in
          json.loads(open(tmp).read())["tests"]}["a-receptions-nfl-2026-08"]
     assert "categories" not in prereg.RECEPTIONS_A_NFL
-    main = [{"date": "2026-12-01", "grade": "A", "sport": "nfl", "odds": -110,
+    main = [{"date": _AFTER, "grade": "A", "sport": "nfl", "odds": -110,
              "status": "lost", "market": "receptions", "category": "main"}
             for _ in range(90)]
     assert prereg.verdict(r, main)["n"] == 90
@@ -643,7 +653,7 @@ def test_a_row_with_no_category_is_treated_as_the_headline_record():
     prereg.ensure_registered(tmp)
     r = {t["id"]: t for t in
          json.loads(open(tmp).read())["tests"]}["a-receptions-nfl-2026-08"]
-    rows = [{"date": "2026-12-01", "grade": "A", "sport": "nfl", "odds": -110,
+    rows = [{"date": _AFTER, "grade": "A", "sport": "nfl", "odds": -110,
              "status": "lost", "market": "receptions"} for _ in range(90)]
     assert prereg.verdict(r, rows)["n"] == 90
 
