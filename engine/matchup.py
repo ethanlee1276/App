@@ -179,10 +179,10 @@ def evaluate_matchup(prop: Prop, defense: DefenseProfile, game: Game,
         from . import defensevs as DV
         factor, reason, card = DV.effect(defense.team, defense.ratings, prop.position, prop.market,
                                          sport=sport, label=getattr(defense, "label", ""))
-        # THE DEFENCES BEHIND HIS NUMBERS (engine/defensevs.schedule, step ALC): a passer's form already played
+        # THE DEFENCES BEHIND HIS NUMBERS (engine/defensevs.schedule, steps ALC and ALD): his form already played
         # against his games' defences, so the matchup reads tonight's against theirs, not the league's. Only where
         # tonight's defence is rated, as measured.
-        sched = ((getattr(prop, "aux", None) or {}).get("schedule") or {}) if sport == "nfl" else {}
+        sched = ((getattr(prop, "aux", None) or {}).get("schedule") or {}) if sport in ("nfl", "cfb") else {}
         stat = DV.model_stat(prop.position, prop.market, sport) if sched else None
         sched_note = ""
         if stat and (defense.ratings or {}).get(stat) and float(sched.get("mult") or 1.0) != 1.0:
@@ -194,10 +194,10 @@ def evaluate_matchup(prop: Prop, defense: DefenseProfile, game: Game,
                 card["model"]["schedule"] = dict(sched)
             if abs(factor / before - 1.0) >= 0.005:
                 rating = float(sched["rating"])
-                sched_note = (f"His {sched['games']} games this season faced pass defences "
-                              f"{abs(rating - 1) * 100:.0f}% {'softer' if rating > 1 else 'stingier'} than average, "
-                              f"so tonight's matchup reads against them ({(factor / before - 1) * 100:+.0f}% on it; "
-                              f"measured)")
+                sched_note = (f"His {sched['games']} games this season came against defences that allow "
+                              f"{abs(rating - 1) * 100:.0f}% {'more' if rating > 1 else 'fewer'} "
+                              f"{DV.STATS[stat][2]} than average, so tonight's matchup reads against them "
+                              f"({(factor / before - 1) * 100:+.0f}% on it; measured)")
         mult *= factor
         if reason:
             reasons.append(reason)

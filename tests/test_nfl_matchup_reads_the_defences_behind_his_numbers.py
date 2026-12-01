@@ -46,7 +46,8 @@ def test_the_mean_of_his_games_on_tonights_table():
     out = DV.schedule("QB", "pass_yds", ["A", "B", "C"], t)
     mean = (1.10 + 1.05 + 0.90) / 3
     assert B == 0.73 and DV.SCHEDULE_W[("QB", "pass_yds")] == 0.25
-    assert out == {"mult": round(1 + 0.25 * B * (mean - 1), 4), "games": 3, "rating": round(mean, 4)}
+    assert out == {"mult": round(1 + 0.25 * B * (mean - 1), 4), "games": 3, "rating": round(mean, 4),
+                   "stat": "qb_pass_yds"}
     assert DV.schedule("QB", "pass_yds", ["D", "D", "D", "A"], t)["rating"] == round((1.2 * 3 + 1.1) / 4, 4)
 
 
@@ -62,7 +63,7 @@ def test_other_positions_markets_and_leagues_read_nothing():
     for pos, market in (("WR", "rec_yds"), ("WR", "receptions"), ("TE", "rec_yds"), ("RB", "rush_yds"),
                         ("QB", "pass_td"), ("QB", "rush_yds"), ("QB", "pass_att")):
         assert DV.schedule(pos, market, ["A", "B", "C"], t) is None, (pos, market)
-    assert DV.schedule("QB", "pass_yds", ["A", "B", "C"], t, sport="cfb") is None
+    assert DV.schedule("QB", "pass_yds", ["A", "B", "C"], t, sport="cfb") is None, "college passing lost 2023"
 
 
 def test_the_matchup_divides_it_out():
@@ -75,8 +76,8 @@ def test_the_matchup_divides_it_out():
     assert abs(read.multiplier - plain.multiplier / sched["mult"]) < 1e-9
     assert read.card["model"]["applied"] == round(read.multiplier, 3)
     assert read.card["model"]["schedule"] == sched
-    note = [r for r in read.reasons if r.startswith("His 3 games this season faced pass defences")]
-    assert len(note) == 1 and "15% softer than average" in note[0] and "(-3% on it; measured)" in note[0]
+    note = [r for r in read.reasons if r.startswith("His 3 games this season came against defences that allow")]
+    assert len(note) == 1 and "15% more passing yards than average" in note[0] and "(-3% on it; measured)" in note[0]
     assert read.reasons.index(note[0]) == len(read.reasons) - 1, "after tonight's own read"
 
 
@@ -85,7 +86,7 @@ def test_stingy_games_lift_it_and_the_bounds_hold():
     d = DefenseProfile(team="BBB", ratings=_rating(1.00))
     read = evaluate_matchup(_prop(sched), d, _game(), measured_context=True)
     assert read.multiplier == 1 / sched["mult"] > 1, "an average defence after stingy ones reads up"
-    assert any("15% stingier than average" in r for r in read.reasons)
+    assert any("15% fewer passing yards than average" in r for r in read.reasons)
     top = evaluate_matchup(_prop(sched), DefenseProfile(team="BBB", ratings=_rating(1.60)), _game(),
                            measured_context=True)
     assert top.multiplier == 1.25, "the matchup's own bounds"
@@ -101,8 +102,8 @@ def test_an_unrated_defence_and_no_schedule_read_as_before():
     small = evaluate_matchup(_prop({"mult": 1.002, "games": 4, "rating": 1.01}), d, _game(), measured_context=True)
     assert small.multiplier != evaluate_matchup(_prop(), d, _game(), measured_context=True).multiplier
     assert not any(r.startswith("His ") for r in small.reasons), "a sliver moves, unsaid"
-    cfb = evaluate_matchup(_prop(sched), d, _game(), measured_context=True, sport="cfb")
-    assert not any(r.startswith("His ") for r in cfb.reasons), "college reads its own way"
+    mlb = evaluate_matchup(_prop(sched), d, _game(), measured_context=True, sport="mlb")
+    assert not any(r.startswith("His ") for r in mlb.reasons), "only football reads it"
 
 
 def test_the_switch_turns_it_off():

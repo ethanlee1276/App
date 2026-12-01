@@ -433,22 +433,51 @@ SCHEDULE_W = {("QB", "pass_yds"): 0.25}
 SCHEDULE_ENV = "NFL_MATCHUP_SCHEDULE"
 SCHEDULE_MIN_GAMES = 3
 
+#: COLLEGE FOOTBALL TOO (step ALD, 1 December 2026), where schedules run far more lopsided than the NFL's. On the
+#: college board's own walk (2023-2025, each season held out; regular season and bowls; the live matchup, from FBS
+#: games before the night, and AKU's home step on both sides; games against an unrated FCS side left out), dividing
+#: the matchup by the same 1 + w x b x (the mean rating of the rated defences his games this season faced - 1) read
+#: closer in every season at the practice line and a book-like line, priced and regular players, and in the squared
+#: error: rushing yards and receiving yards at every w from 0.125 to the whole step, catches from 0.125 to 0.75 (the
+#: whole step lost a season's squared error on regulars). Each ships at the middle of its range: yards at 0.5
+#: (rushing Brier 0.07% to 0.23% closer, squared error 0.23% to 0.54%; receiving 0.01% to 0.08% and 0.08% to
+#: 0.12%), catches at 0.375 (0.003% to 0.05% and 0.01% to 0.08%). Passing yards lost 2023's regular passers at every
+#: size (by 0.01% to 0.4%) and read tonight's defence alone. The weights are by market, every position in it. Off
+#: without a deploy: ``sudo ./deploy/setenv.sh CFB_MATCHUP_SCHEDULE off``.
+SCHEDULE_W_CFB = {"rush_yds": 0.5, "rec_yds": 0.5, "receptions": 0.375}
+SCHEDULE_ENV_CFB = "CFB_MATCHUP_SCHEDULE"
+_SCHEDULE_ENVS = {"nfl": SCHEDULE_ENV, "cfb": SCHEDULE_ENV_CFB}
 
-def schedule_on() -> bool:
-    """The matchup reads the defences behind his numbers (step ALC) unless the switch says off."""
+
+def schedule_on(sport: str = "nfl") -> bool:
+    """The matchup reads the defences behind his numbers (steps ALC, ALD) unless the league's switch says off."""
     import os
-    return os.environ.get(SCHEDULE_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+    env = _SCHEDULE_ENVS.get(str(sport or "").lower())
+    if not env:
+        return False
+    return os.environ.get(env, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def schedule_weight(position: str, market: str, sport: str = "nfl") -> float:
+    """How much of his schedule the matchup reads back out (SCHEDULE_W, SCHEDULE_W_CFB); 0 where it reads none."""
+    sport = str(sport or "").lower()
+    if sport == "cfb":
+        return float(SCHEDULE_W_CFB.get(market) or 0.0)
+    if sport == "nfl":
+        return float(SCHEDULE_W.get((GROUP_OF.get(str(position or "").upper()), market)) or 0.0)
+    return 0.0
 
 
 def schedule(position: str, market: str, opponents, profiles: dict, sport: str = "nfl") -> dict | None:
     """``{"mult", "games", "rating"}``: 1 + w x b x (the mean rating of ``opponents``, the defences his games this
-    season faced, on tonight's table ``profiles`` ({team: DefenseProfile}) - 1); None where nothing applies (another
-    league, position or market, the switch off, fewer than SCHEDULE_MIN_GAMES rated games)."""
-    if sport != "nfl" or not schedule_on():
+    season faced, on tonight's table - 1); None where nothing applies (another league, position or market, the switch
+    off, fewer than SCHEDULE_MIN_GAMES rated games). ``profiles`` is tonight's table, ``{team: DefenseProfile}`` (the
+    NFL's slate) or ``{team: {stat: rating}}`` (engine/cfb/defense.ratings)."""
+    if not schedule_on(sport):
         return None
     g = GROUP_OF.get(str(position or "").upper())
-    w = SCHEDULE_W.get((g, market))
-    if not w:
+    w = schedule_weight(position, market, sport)
+    if not w or not g:
         return None
     stat, b = model_stat(g, market, sport), transfer(g, market, sport)
     if not stat or not b:
@@ -456,13 +485,15 @@ def schedule(position: str, market: str, opponents, profiles: dict, sport: str =
     vals = []
     for o in opponents or []:
         prof = (profiles or {}).get(o)
-        r = (getattr(prof, "ratings", None) or {}).get(stat) if prof is not None else None
+        table = prof if isinstance(prof, dict) else getattr(prof, "ratings", None)
+        r = (table or {}).get(stat)
         if r and r.get("factor") is not None:
             vals.append(float(r["factor"]))
     if len(vals) < SCHEDULE_MIN_GAMES:
         return None
     mean = sum(vals) / len(vals)
-    return {"mult": round(1.0 + w * b * (mean - 1.0), 4), "games": len(vals), "rating": round(mean, 4)}
+    return {"mult": round(1.0 + w * b * (mean - 1.0), 4), "games": len(vals), "rating": round(mean, 4),
+            "stat": stat}
 
 
 #: Bounds on one defence's factor. College's is the projection's college cap

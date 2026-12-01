@@ -9883,6 +9883,34 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**ALD. College football's rushing and receiving read tonight's defence against the ones his games faced** (step
+1099; 1 December; nothing to run; off without a deploy: `sudo ./deploy/setenv.sh CFB_MATCHUP_SCHEDULE off`). ALC's
+read, taken to college, where schedules run far more lopsided than the NFL's: a back whose September was three soft
+run defences carries their yards into his form, and the matchup then read a soft defence tonight as a lift on top.
+On the college board's own walk (2023-2025, each season held out; regular season and bowls; the live matchup, rated
+from FBS games before the night, and the home step on both sides; games against an unrated FCS side left out), the
+matchup was divided by 1 + w x its strength x (the mean rating of the rated defences his games this season faced,
+minus 1):
+
+- **Rushing yards** read closer in every season at the practice line and a book-like line, priced and regular
+  players, and in the squared error, at every w from 0.125 to the whole step. 0.5 ships: Brier 0.07% to 0.23%
+  closer, squared error 0.23% to 0.54%.
+- **Receiving yards** the same at every w; 0.5 ships: Brier 0.01% to 0.08%, squared error 0.08% to 0.12%.
+- **Catches** held from 0.125 to 0.75 (the whole step lost a season's squared error on regulars); 0.375 ships:
+  Brier 0.003% to 0.05%, squared error 0.01% to 0.08%.
+- **Passing yards** lost 2023's regular passers at every size (by 0.01% to 0.4%), though priced passers and the
+  squared error read closer: they read tonight's defence alone.
+- Taking the matchup out altogether read worse in every market: the step belongs, read against his schedule.
+- Only where tonight's defence is rated. A player with fewer than three rated games this season reads none, and last
+  season's games never count. The weights are by market, each position at its own matchup strength.
+
+**Round twenty-three, the rest: the NBA's base schedule stays off.** College basketball reads a player's base
+back to an average schedule (AJU); the NBA lost a hair with the whole step. At a quarter, a half and three quarters
+of it, on five NBA seasons with every live read on both sides, every market still lost a cell: threes at a quarter
+by 0.001% on 2025's 20+ minute players, points read closer at the lines but their squared error lost three seasons
+by a hair, rebounds lost 2024 and 2025, assists 2023. The NBA's schedule is balanced enough that the base already
+reads it.
+
 **ALC. A quarterback's passing yards read tonight's defence against the ones his games faced** (step 1098;
 1 December; nothing to run; off without a deploy: `sudo ./deploy/setenv.sh NFL_MATCHUP_SCHEDULE off`). The matchup
 step reads tonight's pass defence against the league's average (0.73 of its rating, for passing yards). But a

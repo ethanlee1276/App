@@ -456,7 +456,8 @@ def _candidates(games: list[dict], filed: dict, current: dict,
 
 def build_props(conn, games: list[dict], season: int,
                 census: dict | None = None,
-                current: dict | None = None) -> list[Prop]:
+                current: dict | None = None,
+                ratings: dict | None = None) -> list[Prop]:
     """Every college prop tonight's logs can support.
 
     ``census`` is filled in place with why players were dropped — the
@@ -469,6 +470,10 @@ def build_props(conn, games: list[dict], season: int,
     default builds it from this season's logs plus the published
     rosters, which is a network read — injected here so the suite can
     exercise the join offline.
+
+    ``ratings`` is tonight's defence table (engine/cfb/defense.ratings):
+    a prop carries the defences his games this season faced, read on
+    it, for the matchup to divide out (step ALD).
     """
     from .tds import merged_usage, role_of, rosters_for, teams_by_name
 
@@ -599,12 +604,21 @@ def build_props(conn, games: list[dict], season: int,
             if sum(values) / len(values) < _MIN_MEAN[market]:
                 census["below_volume"] += 1
                 continue
+            # A passing prop is a quarterback's whatever the usage mix
+            # says — `role_of` never guesses QB, deliberately, so the
+            # market itself is the better evidence here.
+            position = "QB" if market in (PASS_YDS, PASS_ATT, PASS_CMP, PASS_INT) else (role or _POSITION[market])
+            # THE DEFENCES BEHIND HIS NUMBERS (engine/defensevs.schedule, step ALD): his games this season in the
+            # window, rated on tonight's table, for the matchup to divide out. Last season's games read none.
+            if ratings:
+                from .. import defensevs as _DV
+                _sched = _DV.schedule(position, market, [o for _p, o, _h, _v, pr in rows if not pr], ratings,
+                                      sport="cfb")
+                if _sched:
+                    aux = {**aux, "schedule": _sched}
             props.append(Prop(
                 player=slot["player"], team=side, opponent=opponent,
-                # A passing prop is a quarterback's whatever the usage
-                # mix says — `role_of` never guesses QB, deliberately, so
-                # the market itself is the better evidence here.
-                position="QB" if market in (PASS_YDS, PASS_ATT, PASS_CMP, PASS_INT) else (role or _POSITION[market]),
+                position=position,
                 market=market,
                 logs=[GameLog(week=len(rows) - i, opponent=o, value=v,
                               home=h, prior=pr)
@@ -656,7 +670,7 @@ def build_slate(conn, games: list[dict], date: str, season: int,
         census["defenses_rated"] = len(ratings)
     _clock.lap("college slate", "defense ratings", _t)
     teams, game_objs = _game_objects(games, ratings)
-    props = build_props(conn, games, season, census=census, current=current)
+    props = build_props(conn, games, season, census=census, current=current, ratings=ratings)
     # A prop whose game is not on the slate would raise out of
     # `Slate.game_for` mid-loop and take the whole board with it.
     pairs = {frozenset((g.home, g.away)) for g in game_objs}

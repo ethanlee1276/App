@@ -278,10 +278,12 @@ class Prop:
     #: another stat of his (engine/passint, 2026-10-05): interceptions
     #: ride on ``{"pass_att": [GameLog…] paired game for game with
     #: ``logs``, "league_int_rate": the league's picks per attempt}``.
-    #: A passer's yards carry ``"schedule"``: the pass defences his games
-    #: this season faced, rated on tonight's table, which the matchup
-    #: divides out (engine/defensevs.schedule, step ALC). Empty for every
-    #: other market, and then build_projection prices exactly as before.
+    #: A football prop whose matchup reads his schedule carries
+    #: ``"schedule"``: the defences his games this season faced, rated on
+    #: tonight's table, which the matchup divides out (engine/defensevs
+    #: .schedule: an NFL passer's yards, step ALC; college rushing and
+    #: receiving, step ALD). Empty for every other market, and then
+    #: build_projection prices exactly as before.
     aux: dict = field(default_factory=dict)
 
 
