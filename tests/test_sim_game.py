@@ -488,6 +488,12 @@ def test_the_build_plays_a_board_into_the_members_folder(tmp=None):
         noted = json.loads(state.read_text())
         assert noted["result"] == "played" and noted["played"] == 1 and noted["files"] == 1 and noted["parlays"] == 0
         assert set(noted) <= set(SB.STATE_KEYS), noted
+        # the record keeps the pregame game (its numbers and the inputs it was played from) until its final grades it
+        import gzip
+        kept = json.loads(gzip.open(out / "sim_record" / "nfl" / "2099-01-01_AWY_HOM.json.gz", "rt").read())
+        assert kept["sim"]["players"] and "replays" not in kept["sim"] and kept["inputs"]["home"] == "HOM"
+        assert kept["graded"] is None and noted["graded"] == 0 and noted["record"] == 0
+        assert json.loads((out / "nfl_simrecord.json").read_text())["summary"]["games"] == 0
         # played again only when something moves
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
         assert "0 game(s) played" in r.stdout and "1 kept" in r.stdout, r.stdout

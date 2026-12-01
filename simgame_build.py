@@ -16,6 +16,13 @@ profile, a projection, who is out: simgameboard.inputs_key). The rest are kept, 
 changes nothing costs the reads and no games. A game under way or over keeps the simulation it had
 before kickoff: the pregame game is the one worth comparing to what happened. Files for games more
 than KEEP_DAYS gone are removed.
+
+THE RECORD (engine/simrecord; Ethan, 2026-12-01: "we need to add in a record for the simulated games ... too see what
+we get right and wrong and make sure our sims are learning"). Each time a game is played before its kickoff, its
+numbers and the inputs it was played from are kept for good (`sim_record/`); once its final is in, the record grades
+it (the winner, the margin and total against the sim's spread of them, every player's line against his simulated
+range, each touchdown chance, each pick and parlay the file counted) and the page's roll-up is written
+(`nfl_simrecord.json`).
 """
 
 from __future__ import annotations
@@ -120,6 +127,24 @@ def note_pass(path, **counts) -> None:
         pass
 
 
+def record_pass(full_dir: Path) -> dict:
+    """Grade every kept pregame simulation whose final is in, and write the page's record. Never raises."""
+    from engine import db as _db, simrecord as SR
+    try:
+        conn = _db.connect()
+        try:
+            counts = SR.grade_pass(conn, full_dir)
+        finally:
+            conn.close()
+        doc = SR.record_doc(full_dir)
+        write(full_dir, SR.RECORD_NAME, doc)
+        counts["record"] = doc["summary"].get("games", 0)
+        return counts
+    except Exception as exc:                                  # noqa: BLE001
+        print(f"  Sim Game: the record pass failed ({type(exc).__name__}: {exc})")
+        return {}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--board", default="web/data/recommendations.json")
@@ -131,7 +156,7 @@ def main(argv=None) -> int:
     ap.add_argument("--state", default=None, help="where the pass is noted (default: the heartbeat's, with no --out)")
     args = ap.parse_args(argv)
 
-    from engine import db as _db, gate, simgame as S, simgameboard as SB
+    from engine import db as _db, gate, simgame as S, simgameboard as SB, simrecord as SR
     t0 = time.monotonic()
     full_dir = Path(args.out) if args.out else gate.FULL_DIR
     state = args.state or (None if args.out else SB.STATE)
@@ -147,8 +172,9 @@ def main(argv=None) -> int:
     removed = sweep(full_dir, dt.date.today())
     if not games:
         write(full_dir, INDEX_NAME, index_doc(full_dir))
+        rec = record_pass(full_dir)
         print(f"  Sim Game: no priced games on the board (removed {removed} old file(s))")
-        note_pass(state, result="no games", removed=removed)
+        note_pass(state, result="no games", removed=removed, graded=rec.get("graded", 0), record=rec.get("record", 0))
         return 0
     trials = args.trials or S.TRIALS
     conn = _db.connect()
@@ -183,8 +209,13 @@ def main(argv=None) -> int:
         if g["state"] not in ("pre", "") and have:
             under_way += 1
             continue
+        pregame = g["state"] in ("pre", "")
         if have and have.get("key") == key and not args.force:
             same += 1
+            # a game played before the record was kept goes into it as it stands (the same inputs played it)
+            rp = SR.path_for(full_dir, str(have.get("date") or ""), have.get("away"), have.get("home"))
+            if pregame and rp is not None and not rp.exists():
+                SR.save_pregame(full_dir, have, inputs)
             continue
         if time.monotonic() - t0 > budget:
             left += 1
@@ -195,15 +226,20 @@ def main(argv=None) -> int:
                     "built_at": dt.datetime.now().isoformat(timespec="seconds"),
                     "faces": {str(i): faces[r[0]] for i, r in enumerate(doc["roster"]) if r[0] in faces}})
         write(full_dir, name, doc)
+        if pregame:
+            SR.save_pregame(full_dir, doc, inputs)
         played.append(f"{g['away']}@{g['home']} {time.monotonic() - t1:.1f}s")
         counted += 1 if doc.get("parlays") else 0
     write(full_dir, INDEX_NAME, index_doc(full_dir))
+    rec = record_pass(full_dir)
     secs = time.monotonic() - t0
     print(f"  Sim Game: {len(played)} game(s) played ({', '.join(played) or 'none'}), {same} kept, "
           f"{under_way} under way or over, {left} left for the next pass, {missing} without a profile, "
-          f"{removed} old file(s) removed — {secs:.1f}s")
+          f"{removed} old file(s) removed, {rec.get('graded', 0)} graded ({rec.get('record', 0)} in the record)"
+          f" — {secs:.1f}s")
     note_pass(state, result="played", played=len(played), kept=same, under_way=under_way, left=left, missing=missing,
-              removed=removed, seconds=round(secs, 1), files=len(SB.kept_files(full_dir)), parlays=counted)
+              removed=removed, seconds=round(secs, 1), files=len(SB.kept_files(full_dir)), parlays=counted,
+              graded=rec.get("graded", 0), record=rec.get("record", 0))
     return 0
 
 

@@ -1,0 +1,478 @@
+"""The Sim Game's record: each game's last pregame simulation, graded against what happened.
+
+Ethan, 2026-12-01: "we need to add in a record for the simulated games and record all that data too too see
+what we get right and wrong and make sure our sims are learning too get better and more accurate".
+
+A game's simulation file is kept as it stood at kickoff (simgame_build: a game under way or over is never
+played again), so the record grades the pregame game, never one fitted to the result. One row a game:
+
+  * the game: who the sim made the favourite and how sure it was (a Brier score on the winner, the cover
+    and the total), how far its average margin and total were from the final, and where the final fell in
+    the sim's own spread of margins and totals (``pit``: the share of simulated games below it; over many
+    games these spread evenly from 0 to 1 when the sim's spread of outcomes is the right width);
+  * each player's simulated range beside his real line: inside the 10th-90th band or not (eight in ten
+    should be), and how far the median and the average were;
+  * each touchdown chance, each of our picks and each posted parlay the file counted, graded: the share
+    of simulated games that came in beside what really happened, so the sim's counts can be measured
+    against our own chances.
+
+``summary`` rolls the rows up for the page and for `engine/simfit`, which fits the engine's shapes to them.
+Pure functions here; simrecord_build.py reads the files, the finals and the box scores.
+"""
+
+from __future__ import annotations
+
+import re
+
+from . import simgame as S
+
+#: A player's lines the record grades (engine/simgame STAT_NAMES), named as the game logs name them.
+GRADED = ("pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int", "rush_att", "rush_yds", "rush_td",
+          "targets", "receptions", "rec_yds", "rec_td")
+#: The volumes and yards the summary reads a player's band on (the touchdowns and turnovers are counts of
+#: a few, whose 10th-90th band is mostly a single number and says little about its width).
+BAND_STATS = ("pass_att", "pass_cmp", "pass_yds", "rush_att", "rush_yds", "targets", "receptions", "rec_yds")
+#: A board market's stats, summed (engine/simgame PROP_STATS), by the names the logs carry.
+MARKET_STATS = {"pass_yds": ("pass_yds",), "pass_att": ("pass_att",), "pass_cmp": ("pass_cmp",),
+                "pass_td": ("pass_td",), "pass_int": ("pass_int",), "receptions": ("receptions",),
+                "rec_yds": ("rec_yds",), "rush_att": ("rush_att",), "rush_yds": ("rush_yds",),
+                "rush_rec_yds": ("rush_yds", "rec_yds"), "pass_rush_yds": ("pass_yds", "rush_yds"),
+                "anytime_td": ("rush_td", "rec_td")}
+
+
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _result(x: float) -> float:
+    return 1.0 if x > 0 else 0.0 if x < 0 else 0.5
+
+
+def _r(x, n: int = 4):
+    return None if x is None else round(float(x), n)
+
+
+def margin_pit(sim: dict, margin: int) -> float | None:
+    """The share of the simulated games whose home margin fell below the real one, half of those level
+    with it (``margin_hist``: margins of -30 to 30, the ends holding everything past them)."""
+    hist = sim.get("margin_hist") or []
+    n = sum(hist)
+    if len(hist) != 61 or not n:
+        return None
+    m = max(-30, min(30, int(margin)))
+    return round((sum(hist[:m + 30]) + 0.5 * hist[m + 30]) / n, 4)
+
+
+def total_pit(sim: dict, total: int) -> float | None:
+    """The same for the total, off its three-point buckets (a bucket's games spread evenly across it)."""
+    rows = sim.get("total_hist") or []
+    n = sum(c for _b, c in rows)
+    if not n:
+        return None
+    below = 0.0
+    for b, c in rows:
+        if total >= b + 3:
+            below += c
+        elif total >= b:
+            below += c * ((total - b) + 0.5) / 3.0
+    return round(below / n, 4)
+
+
+def name_key(name) -> str:
+    return S.name_key(name)
+
+
+def _actual(lines: dict, stats, name):
+    got = lines.get(name_key(name))
+    if got is None:
+        return None
+    return sum(float(got.get(s) or 0.0) for s in stats)
+
+
+def grade_leg(leg: dict, lines: dict):
+    """1 when a pick or a parlay's leg came in, 0 when it missed, 0.5 on a push; None when its player has no
+    line in the box score (he did not play) or the market is not one the logs carry."""
+    stats = MARKET_STATS.get(str(leg.get("market") or ""))
+    if not stats:
+        return None
+    v = _actual(lines, stats, leg.get("player"))
+    if v is None:
+        return None
+    try:
+        line = float(leg.get("line")) if leg.get("line") is not None else 0.5
+    except (TypeError, ValueError):
+        return None
+    if leg.get("market") == "anytime_td":
+        v = 1.0 if v > 0 else 0.0
+    if v == line:
+        return 0.5
+    under = str(leg.get("side") or "over").lower() in ("under", "no")
+    return 1.0 if (v < line if under else v > line) else 0.0
+
+
+def grade_players(sim: dict, lines: dict) -> tuple[list, list]:
+    """Each played player's simulated lines beside his real ones, and each touchdown chance beside whether he
+    scored. A player with no line in the box score did not play and is left out."""
+    rows, tds = [], []
+    for p in sim.get("players") or []:
+        got = lines.get(name_key(p.get("name")))
+        if got is None:
+            continue
+        for st, q in (p.get("lines") or {}).items():
+            if st not in GRADED or not isinstance(q, dict):
+                continue
+            rows.append({"name": p["name"], "side": p.get("side"), "pos": p.get("pos"), "stat": st,
+                         "p10": q.get("p10"), "p50": q.get("p50"), "p90": q.get("p90"), "mean": q.get("mean"),
+                         "actual": float(got.get(st) or 0.0)})
+        if p.get("td") is not None and p.get("pos") != "QB":
+            scored = float(got.get("rush_td") or 0.0) + float(got.get("rec_td") or 0.0)
+            tds.append({"name": p["name"], "side": p.get("side"), "p": p["td"], "hit": 1.0 if scored > 0 else 0.0})
+    return rows, tds
+
+
+def grade_defense(sim: dict, lines: dict) -> list:
+    """Each defender's expected tackles (his share of his side's, times the plays the other side's runs and
+    catches make: as the page draws them) beside his real tackles."""
+    out = []
+    ro = sim.get("roster") or []
+    for side, defs in enumerate(sim.get("defense") or []):
+        tot = sum(float(d[1]) for d in defs) or 0.0
+        if not tot:
+            continue
+        opp = [p for p in sim.get("players") or [] if p.get("side") != side]
+        plays = sum(float(((p.get("lines") or {}).get(s) or {}).get("mean") or 0.0)
+                    for p in opp for s in ("rush_att", "receptions"))
+        for d in defs:
+            if not (0 <= int(d[0]) < len(ro)):
+                continue
+            got = lines.get(name_key(ro[int(d[0])][0]))
+            if got is None:
+                continue
+            out.append({"name": ro[int(d[0])][0], "side": side,
+                        "expect": round(float(d[1]) / tot * plays * (1.0 + S.SHARED_TACKLE), 2),
+                        "actual": float(got.get("tackles_ast") or 0.0)})
+    return out
+
+
+def grade_game(sim: dict, final: dict, lines: dict | None = None, key: str = "") -> dict:
+    """A finished game's row. ``final``: {"away": points, "home": points}; ``lines``: {name_key(player):
+    {market: value}} off the game's box score, both clubs (None while it has not landed: the game's own
+    numbers are graded first, the players when their lines arrive)."""
+    a, h = int(final["away"]), int(final["home"])
+    margin, total = h - a, a + h
+    sp, tl = float(sim.get("spread") or 0.0), float(sim.get("total") or 0.0)
+    pw = float(sim.get("p_home_win") or 0.5)
+    pc, po = float(sim.get("p_home_cover") or 0.5), float(sim.get("p_over") or 0.5)
+    won, cov, over = _result(margin), _result(margin + sp), _result(total - tl)
+    pts = sim.get("points") or {}
+    med = sim.get("median") or {}
+    sim_margin = float(pts.get("home") or 0.0) - float(pts.get("away") or 0.0)
+    row = {
+        "key": key, "date": sim.get("date"), "away": sim.get("away"), "home": sim.get("home"), "spread": sp,
+        "total": tl, "version": sim.get("version"), "trials": sim.get("trials"), "built_at": sim.get("built_at"),
+        "final": {"away": a, "home": h},
+        "sim": {"p_home_win": _r(pw), "p_home_cover": _r(pc), "p_over": _r(po),
+                "points": {"away": _r(pts.get("away"), 2), "home": _r(pts.get("home"), 2)},
+                "median": {k: med.get(k) for k in ("away", "home", "margin", "total")},
+                "margin_sd": sim.get("margin_sd")},
+        # the winner the sim made the favourite came in (None on a tie), and the Brier scores
+        "winner": None if margin == 0 else (pw >= 0.5) == (margin > 0),
+        "brier": {"win": _r((pw - won) ** 2), "cover": None if cov == 0.5 else _r((pc - cov) ** 2),
+                  "over": None if over == 0.5 else _r((po - over) ** 2)},
+        "err": {"margin": _r(sim_margin - margin, 2),
+                "total": _r(float(pts.get("home") or 0.0) + float(pts.get("away") or 0.0) - total, 2),
+                "typical_margin": None if med.get("margin") is None else int(med["margin"]) - margin,
+                "typical_total": None if med.get("total") is None else int(med["total"]) - total},
+        "pit": {"margin": margin_pit(sim, margin), "total": total_pit(sim, total)},
+    }
+    if lines:
+        players, tds = grade_players(sim, lines)
+        row["players"], row["tds"] = players, tds
+        row["defense"] = grade_defense(sim, lines)
+        props = []
+        for pr in sim.get("props") or []:
+            g = grade_leg(pr, lines)
+            if g is not None:
+                props.append({k: pr.get(k) for k in ("player", "market", "side", "line", "hit_prob", "hit", "push")}
+                             | {"result": g})
+        row["props"] = props
+        parlays = []
+        for t in sim.get("parlays") or []:
+            res = [grade_leg(l, lines) for l in t.get("legs") or []]
+            if not res or any(r is None for r in res):
+                continue
+            # a pushed leg drops out, as a book settles it; every leg pushed is no result
+            live = [r for r in res if r != 0.5]
+            won = None if not live else float(all(r == 1.0 for r in live))
+            parlays.append({"kind": t.get("kind"), "n": t.get("n"), "joint": t.get("joint"), "hit": t.get("hit"),
+                            "apart": t.get("apart"), "result": won})
+        row["parlays"] = parlays
+    return row
+
+
+def _mean(xs):
+    xs = [x for x in xs if x is not None]
+    return round(sum(xs) / len(xs), 4) if xs else None
+
+
+def summary(rows: list) -> dict:
+    """The record rolled up: the games (winner, Brier scores, misses, where finals fell in the sim's spread),
+    the players' bands, the touchdown chances, the picks and the parlays, and the defenders' tackles."""
+    games = [r for r in rows if r.get("final")]
+    decided = [r for r in games if r.get("winner") is not None]
+    out = {"games": len(games),
+           "winner": {"right": sum(1 for r in decided if r["winner"]), "of": len(decided)},
+           "brier": {k: _mean([r["brier"].get(k) for r in games]) for k in ("win", "cover", "over")},
+           "abs_err": {k: _mean([abs(r["err"][k]) for r in games if r["err"].get(k) is not None])
+                       for k in ("margin", "total", "typical_margin", "typical_total")},
+           "bias": {k: _mean([r["err"][k] for r in games if r["err"].get(k) is not None]) for k in ("margin", "total")}}
+    # where the finals fell in the sim's own spread: a tenth of games in each tenth when its width is right
+    for k in ("margin", "total"):
+        pits = [r["pit"][k] for r in games if r.get("pit", {}).get(k) is not None]
+        if pits:
+            deciles = [0] * 10
+            for p in pits:
+                deciles[min(9, int(p * 10))] += 1
+            out.setdefault("pit", {})[k] = {"n": len(pits), "deciles": deciles,
+                                           "inside_80": round(sum(1 for p in pits if 0.1 <= p <= 0.9) / len(pits), 4)}
+    players = [p for r in games for p in r.get("players") or []]
+    if players:
+        by: dict = {}
+        for p in players:
+            if p["stat"] not in BAND_STATS or p.get("p10") is None:
+                continue
+            b = by.setdefault(p["stat"], {"n": 0, "inside": 0, "below": 0, "above": 0, "err50": 0.0, "bias": 0.0})
+            b["n"] += 1
+            v = p["actual"]
+            if v < p["p10"]:
+                b["below"] += 1
+            elif v > p["p90"]:
+                b["above"] += 1
+            else:
+                b["inside"] += 1
+            b["err50"] += abs(v - p["p50"])
+            b["bias"] += float(p["mean"]) - v
+        out["players"] = {s: {"n": b["n"], "inside": round(b["inside"] / b["n"], 4),
+                              "below": round(b["below"] / b["n"], 4), "above": round(b["above"] / b["n"], 4),
+                              "median_miss": round(b["err50"] / b["n"], 2), "bias": round(b["bias"] / b["n"], 2)}
+                          for s, b in sorted(by.items()) if b["n"]}
+    tds = [t for r in games for t in r.get("tds") or []]
+    if tds:
+        out["tds"] = {"n": len(tds), "brier": _mean([(t["p"] - t["hit"]) ** 2 for t in tds]),
+                      "said": _mean([t["p"] for t in tds]), "scored": _mean([t["hit"] for t in tds])}
+    props = [p for r in games for p in r.get("props") or [] if p.get("result") in (0.0, 1.0)]
+    if props:
+        out["props"] = {"n": len(props), "won": _mean([p["result"] for p in props]),
+                        "sim": _mean([p.get("hit") for p in props]), "ours": _mean([p.get("hit_prob") for p in props]),
+                        "brier_sim": _mean([(float(p["hit"]) - p["result"]) ** 2 for p in props
+                                            if p.get("hit") is not None]),
+                        "brier_ours": _mean([(float(p["hit_prob"]) - p["result"]) ** 2 for p in props
+                                             if p.get("hit_prob") is not None])}
+    tickets = [t for r in games for t in r.get("parlays") or [] if t.get("result") is not None]
+    if tickets:
+        out["parlays"] = {"n": len(tickets), "won": _mean([t["result"] for t in tickets]),
+                          "sim": _mean([t.get("hit") for t in tickets]),
+                          "apart": _mean([t.get("apart") for t in tickets]),
+                          "ours": _mean([t.get("joint") for t in tickets])}
+    dfs = [d for r in games for d in r.get("defense") or []]
+    if dfs:
+        out["defense"] = {"n": len(dfs), "expect": _mean([d["expect"] for d in dfs]),
+                          "actual": _mean([d["actual"] for d in dfs]),
+                          "abs_err": _mean([abs(d["expect"] - d["actual"]) for d in dfs])}
+    return out
+
+
+def public_row(row: dict) -> dict:
+    """A graded game as the public record shows it: the teams, the sim's favourite and its chance, its typical
+    final, the real final, and whether it named the winner. The players' lines stay in the members' copy."""
+    s = row.get("sim") or {}
+    return {"date": row.get("date") if _DAY.match(str(row.get("date") or "")) else None,
+            "away": row.get("away"), "home": row.get("home"), "spread": row.get("spread"), "total": row.get("total"),
+            "p_home_win": s.get("p_home_win"), "typical": {k: (s.get("median") or {}).get(k) for k in ("away", "home")},
+            "final": row.get("final"), "winner": row.get("winner")}
+
+
+# --- the store: each game's last pregame simulation, then its grade ------------------------------------------------
+#: Beside the private boards (gate.FULL_DIR), paid as the simulations are:
+#: `sim_record/<league>/<day>_<AWAY>_<HOME>.json.gz`.
+DIR = "sim_record"
+#: The roll-up the Sim Games page reads (members'), beside the games' own files. Not under their prefix.
+RECORD_NAME = "nfl_simrecord.json"
+#: How long a graded game may wait for its players' box score before it is graded on the score alone for good.
+LOOKBACK_DAYS = 10
+#: What the record keeps of a game's file: its numbers, not the three replays the page draws.
+KEEP_KEYS = ("version", "trials", "away", "home", "spread", "total", "implied", "points", "median", "p_home_win",
+             "p_tie", "p_ot", "p_home_cover", "p_push", "p_over", "p_first", "margin_mean", "margin_sd", "margin_hist",
+             "total_hist", "finals", "players", "roster", "defense", "eff", "props", "parlays", "key", "date",
+             "kickoff", "built_at")
+_CLUB = re.compile(r"^[A-Z0-9]{2,6}$")
+#: The box score's markets the record reads (a player's lines, and the defenders' tackles).
+LINE_MARKETS = GRADED + ("tackles_ast",)
+
+
+def path_for(where, day: str, away: str, home: str, league: str = "nfl"):
+    from pathlib import Path
+    if not (_DAY.match(str(day or "")) and _CLUB.match(str(away or "")) and _CLUB.match(str(home or ""))):
+        return None
+    return Path(where) / DIR / league / f"{day}_{away}_{home}.json.gz"
+
+
+def _read(path):
+    import gzip
+    import json
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as fh:
+            doc = json.load(fh)
+        return doc if isinstance(doc, dict) else None
+    except (OSError, ValueError, EOFError):
+        return None
+
+
+def _write(path, doc: dict) -> bool:
+    import gzip
+    import json
+    import os
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        with gzip.open(tmp, "wt", encoding="utf-8") as fh:
+            json.dump(doc, fh, separators=(",", ":"))
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        return False
+
+
+def save_pregame(where, doc: dict, inputs: dict | None = None) -> bool:
+    """A game's simulation as it stands before kickoff, kept for its grade (simgame_build, each time the game is
+    played again before it starts: the last one before kickoff is the one graded). Its inputs are kept beside it,
+    so a later engine can play the same game from the same numbers (engine/simfit). Never raises."""
+    try:
+        p = path_for(where, str(doc.get("date") or ""), doc.get("away"), doc.get("home"))
+        if p is None:
+            return False
+        return _write(p, {"sim": {k: doc.get(k) for k in KEEP_KEYS if k in doc}, "inputs": inputs, "graded": None})
+    except Exception:                                         # noqa: BLE001
+        return False
+
+
+def final_for(conn, sim: dict) -> dict | None:
+    """The game's final score off the games table: {"away", "home", "season", "period"}, or None while it is not in.
+    A row is matched by its clubs and, when it carries one, a date within a day of the simulation's (a football row
+    may carry none: then its season must be the simulation's)."""
+    import datetime as _dt
+    try:
+        day = _dt.date.fromisoformat(str(sim.get("date"))[:10])
+    except ValueError:
+        return None
+    season = day.year if day.month > 2 else day.year - 1
+    rows = conn.execute("SELECT season, period, date, home_score, away_score FROM games WHERE sport='nfl' AND home=? "
+                        "AND away=? AND home_score IS NOT NULL AND away_score IS NOT NULL AND season=?",
+                        (sim.get("home"), sim.get("away"), season)).fetchall()
+    best = None
+    for season_, period, date, hs, as_ in rows:
+        if date:
+            try:
+                if abs((_dt.date.fromisoformat(str(date)[:10]) - day).days) > 1:
+                    continue
+            except ValueError:
+                continue
+        elif best is not None:
+            continue
+        best = {"away": int(as_), "home": int(hs), "season": int(season_), "period": str(period)}
+        if date:
+            break
+    return best
+
+
+def lines_for(conn, final: dict, home: str, away: str) -> dict | None:
+    """Every player's real line in the game, both clubs: {name_key: {market: value}}. The official rows when the
+    game has them, else the provisional box score's (engine/boxsettle: never both on disk for a game). None while
+    neither has landed."""
+    marks = ",".join("?" * len(LINE_MARKETS))
+    rows = conn.execute(f"SELECT player, market, value, game_id FROM player_game_logs WHERE sport='nfl' AND season=? "
+                        f"AND period=? AND team IN (?,?) AND opponent IN (?,?) AND market IN ({marks})",
+                        (final["season"], final["period"], home, away, home, away, *LINE_MARKETS)).fetchall()
+    if not rows:
+        return None
+    official = any(not str(g or "").endswith("-box") for _p, _m, _v, g in rows)
+    out: dict = {}
+    for player, market, value, gid in rows:
+        if official and str(gid or "").endswith("-box"):
+            continue
+        out.setdefault(name_key(player), {})[market] = float(value or 0.0)
+    return out or None
+
+
+def grade_pass(conn, where, today=None) -> dict:
+    """Every kept game whose final is in, graded (and graded again when its players' box score lands, within
+    LOOKBACK_DAYS of the game). Returns the counts for the build's line. Never raises on one game."""
+    import datetime as _dt
+    from pathlib import Path
+    today = today or _dt.date.today()
+    counts = {"graded": 0, "players": 0, "waiting": 0}
+    base = Path(where) / DIR / "nfl"
+    for p in sorted(base.glob("*.json.gz")) if base.is_dir() else []:
+        try:
+            day = _dt.date.fromisoformat(p.name[:10])
+        except ValueError:
+            continue
+        if day > today:
+            continue
+        doc = _read(p)
+        if not doc or not isinstance(doc.get("sim"), dict):
+            continue
+        g = doc.get("graded")
+        if g and (g.get("players") is not None or (today - day).days > LOOKBACK_DAYS):
+            continue
+        sim = doc["sim"]
+        try:
+            final = final_for(conn, sim)
+            if final is None:
+                counts["waiting"] += 1
+                continue
+            lines = lines_for(conn, final, sim.get("home"), sim.get("away"))
+            if g and lines is None:
+                continue
+            doc["graded"] = grade_game(sim, final, lines, key=p.name[:-8])
+            doc["graded_at"] = _dt.datetime.now().isoformat(timespec="seconds")
+        except Exception:                                     # noqa: BLE001
+            continue
+        if _write(p, doc):
+            counts["graded"] += 1
+            counts["players"] += 1 if lines else 0
+    return counts
+
+
+def rows(where) -> list:
+    """Every graded game's row, newest first."""
+    from pathlib import Path
+    base = Path(where) / DIR / "nfl"
+    out = []
+    for p in sorted(base.glob("*.json.gz"), reverse=True) if base.is_dir() else []:
+        doc = _read(p)
+        if doc and isinstance(doc.get("graded"), dict):
+            out.append(doc["graded"])
+    return out
+
+
+#: The games the page lists under the record, newest first.
+PAGE_GAMES = 40
+
+
+def record_doc(where) -> dict:
+    """The record the Sim Games page reads: the roll-up, and the newest games one line each."""
+    import datetime as _dt
+    got = rows(where)
+    games = []
+    for r in got[:PAGE_GAMES]:
+        line = public_row(r)
+        line.update({"brier": r.get("brier"), "err": r.get("err"), "pit": r.get("pit")})
+        bands = [p for p in r.get("players") or [] if p["stat"] in BAND_STATS and p.get("p10") is not None]
+        if bands:
+            line["inside"] = [sum(1 for p in bands if p["p10"] <= p["actual"] <= p["p90"]), len(bands)]
+        tds = r.get("tds") or []
+        if tds:
+            line["tds"] = {"said": round(sum(t["p"] for t in tds), 2), "scored": int(sum(t["hit"] for t in tds))}
+        games.append(line)
+    return {"league": "nfl", "built_at": _dt.datetime.now().isoformat(timespec="seconds"),
+            "summary": summary(got), "games": games}

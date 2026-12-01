@@ -333,7 +333,7 @@ def game_props(board: dict, game: dict) -> list:
 #: (launch._simgame_public), so whether the box is playing the week's games reads off the public beat.
 STATE = Path(__file__).resolve().parent.parent / "data" / "cache" / "simgame.json"
 STATE_KEYS = ("at", "result", "played", "kept", "under_way", "left", "missing", "removed", "seconds", "files",
-              "parlays")
+              "parlays", "graded", "record")
 
 
 #: A game's posted tickets as the board keeps them (engine/gameparlays LOCK_KINDS): its three-leg and

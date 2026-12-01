@@ -1324,12 +1324,12 @@
     el.dataset.mode = mode;
     const box = mode === "game" ? boxThrough(st.game.plays, upto) : null;
     const card = (side) => gpBoxCardHTML("nfl", [sim.away, sim.home][side], mode === "game" ? gameGroups(sim, box, side) : allGroups(sim, side), true)
-      || `<div class="card gp-card"><p class="sg-quiet">No plays for ${esc([sim.away, sim.home][side])} yet.</p></div>`;
+      || `<div class="card sg-bxs-none"><p class="sg-quiet">No plays for ${esc([sim.away, sim.home][side])} yet.</p></div>`;
     const n = Number(sim.trials || 10000).toLocaleString();
     el.innerHTML = `<div class="sg-bxs-head"><h4>Box score</h4><div class="sg-bxs-tabs" role="tablist" aria-label="Which box score">
         <button type="button" role="tab" data-sg-bxs="game" aria-selected="${mode === "game"}" class="${mode === "game" ? "on" : ""}">This game</button>
         <button type="button" role="tab" data-sg-bxs="all" aria-selected="${mode === "all"}" class="${mode === "all" ? "on" : ""}">Across all ${n}</button></div></div>
-      <div class="gp-row sg-bxs-cards">${card(0)}${card(1)}</div>
+      <div class="sg-bxs-cards">${card(0)}${card(1)}</div>
       <p class="sg-quiet">${mode === "game" ? "The game on the field, play by play: it fills in as the game is played."
         : `Each player's typical line across the ${n} games: the median, the 10th to 90th percentile of his yards, and his
           average touchdowns and interceptions. A defender's line is his own over his last eight games, his tackles scaled to
@@ -1548,20 +1548,23 @@
      can simulate." The list is the league's board: every game, when it starts and its line, and for a member what the
      10,000 games said (simgame_build's index). Each game opens a page of its own with the viewer on it. */
   const INDEX_NAME = { nfl: "nfl_simindex.json" };
-  const INDEX = { at: 0, doc: null, league: "" };
-  async function loadIndex(league) {
-    const name = INDEX_NAME[league];
+  // The record (engine/simrecord): each game's last pregame sim, graded once its final and box score are in.
+  const RECORD_NAME = { nfl: "nfl_simrecord.json" };
+  const INDEX = { at: 0, doc: null, league: "" }, RECORD = { at: 0, doc: null, league: "" };
+  async function loadKept(cache, name, league, ok) {
     if (!name) return null;
-    if (INDEX.doc && INDEX.league === league && Date.now() - INDEX.at < 5 * 60 * 1000) return INDEX.doc;
+    if (cache.doc && cache.league === league && Date.now() - cache.at < 5 * 60 * 1000) return cache.doc;
     try {
       const res = typeof paidFetch === "function" ? await paidFetch(name) : await fetch(`/api/board/${name}`);
       if (!res || !res.ok) return null;
       const doc = await res.json();
-      if (!doc || !Array.isArray(doc.games)) return null;
-      Object.assign(INDEX, { at: Date.now(), doc, league });
+      if (!doc || !ok(doc)) return null;
+      Object.assign(cache, { at: Date.now(), doc, league });
       return doc;
     } catch (e) { return null; }
   }
+  const loadIndex = (league) => loadKept(INDEX, INDEX_NAME[league], league, (d) => Array.isArray(d.games));
+  const loadRecord = (league) => loadKept(RECORD, RECORD_NAME[league], league, (d) => !!d.summary);
   const appState = () => (typeof state !== "undefined" && state ? state : {});
   const boardGames = () => ((appState().data || {}).games || []).filter((g) => g && g.home && g.away && g.date);
   const slugOf = (g) => (typeof gameSlug === "function" ? gameSlug(g)
@@ -1587,8 +1590,9 @@
     const lede = `<p class="sgl-lede">Every game on the board is played 10,000 times, snap by snap, from its line and our
       board's projections. Open one to watch the typical game on the field, with its box score as it builds, the win
       chance after every play and each of our picks counted across all 10,000 games.</p>`;
+    const rec = `<section class="sgr" id="sg-record" hidden></section>`;
     if (!games.length) {
-      return `${lede}<p class="empty">No games are on the board right now. The list fills as the week's lines post.</p>`;
+      return `${lede}${rec}<p class="empty">No games are on the board right now. The list fills as the week's lines post.</p>`;
     }
     let day = "", out = "";
     games.forEach((g) => {
@@ -1605,7 +1609,47 @@
         <span class="sgl-sim"></span>
         <span class="sgl-go"><span aria-hidden="true">▶</span>${started ? "Watch the pregame sim" : "Watch the sim"}</span></a>`;
     });
-    return `${lede}${out}${day ? "</div>" : ""}`;
+    return `${lede}${rec}${out}${day ? "</div>" : ""}`;
+  }
+  // How the sims have done (members): the record's roll-up, and its newest games one line each.
+  const n1 = (x) => (x == null ? "—" : Number(x).toFixed(1));
+  function gradedLine(r) {
+    const t = r.typical || {}, f = r.final || {}, pH = Number(r.p_home_win) || 0;
+    const fav = pH >= 0.5 ? r.home : r.away, mark = r.winner == null ? "" : r.winner ? "✓" : "✗";
+    const inside = r.inside ? ` · ${r.inside[0]} of ${r.inside[1]} player lines inside their range` : "";
+    return `<li class="sgr-game"><b>${esc(r.away)} at ${esc(r.home)}</b>
+      <span>Sim: ${esc(r.away)} ${esc(t.away)}, ${esc(r.home)} ${esc(t.home)} (${esc(fav)} ${pct(pH >= 0.5 ? pH : 1 - pH)})</span>
+      <span>Final: ${esc(r.away)} ${esc(f.away)}, ${esc(r.home)} ${esc(f.home)}
+        <em class="${r.winner ? "sgr-hit" : "sgr-miss"}">${mark}</em>${esc(inside)}</span></li>`;
+  }
+  function recordHTML(rec) {
+    const s = rec.summary || {};
+    const head = `<h3 class="sgl-day">How the sims have done</h3>`;
+    if (!s.games) {
+      return `${head}<p class="sgl-lede">The record starts with this week's games. Each game's last sim before kickoff is kept,
+        then graded once the final and the box score are in: who it picked, how far off its score was, and whether
+        each player's real line landed inside the range the 10,000 games gave him.</p>`;
+    }
+    const w = s.winner || {}, e = s.abs_err || {}, recTiles = [];
+    recTiles.push([`${w.right} of ${w.of}`, "winners called"]);
+    recTiles.push([`${n1(e.margin)} pts`, "average miss on the margin"]);
+    recTiles.push([`${n1(e.total)} pts`, "average miss on the total"]);
+    const pl = Object.values(s.players || {});
+    const nIn = pl.reduce((a, b) => a + b.inside * b.n, 0), nAll = pl.reduce((a, b) => a + b.n, 0);
+    if (nAll) recTiles.push([pct(nIn / nAll), "of player lines inside their range (8 in 10 is right)"]);
+    if (s.tds) {
+      const said = n1(s.tds.said * s.tds.n);
+      recTiles.push([`${Math.round(s.tds.scored * s.tds.n)} scored`, `touchdown scorers (the sims expected ${said})`]);
+    }
+    if (s.props) recTiles.push([pct(s.props.won), `of our picks won (the sims said ${pct(s.props.sim)})`]);
+    return `${head}<div class="sgr-tiles">${recTiles.map(([b, l]) => `<div class="sgr-tile"><b>${esc(b)}</b><span>${esc(l)}</span></div>`)
+      .join("")}</div><ul class="sgr-games">${(rec.games || []).slice(0, 8).map(gradedLine).join("")}</ul>`;
+  }
+  function showRecord(host, rec) {
+    const el = host.querySelector("#sg-record");
+    if (!el || !rec) return;
+    el.innerHTML = recordHTML(rec);
+    el.hidden = false;
   }
   // What the 10,000 games said, on each card (members): the typical final and who wins how often.
   function decorate(host, ix) {
@@ -1629,7 +1673,15 @@
       <div class="sgp-head"><span class="sgl-team">${markOf(league, g.away, 34)}<b>${esc(nameOf(league, g.away))}</b></span>
         <span class="sgl-at">at</span><span class="sgl-team">${markOf(league, g.home, 34)}<b>${esc(nameOf(league, g.home))}</b></span>
         <small>${esc(whenOf(g))}${line ? ` · ${esc(line)}` : ""}</small></div>
+      <div id="sgp-graded"></div>
       <div id="sgp-viewer" class="sg-slot"></div></div>`;
+  }
+  function showGraded(host, g, rec) {
+    const el = host.querySelector("#sgp-graded");
+    const r = ((rec || {}).games || []).find((x) => x.away === g.away && x.home === g.home
+      && String(x.date || "") === String(g.date || "").slice(0, 10));
+    if (!el || !r) return;
+    el.innerHTML = `<ul class="sgr-games sgr-one"><li class="sgr-head">How this sim did</li>${gradedLine(r)}</ul>`;
   }
   // The tab itself always opens the list, whichever game was open last.
   if (typeof document !== "undefined" && document.addEventListener) {
@@ -1654,6 +1706,7 @@
       if (sub) sub.textContent = "— every game played 10,000 times, snap by snap";
       host.innerHTML = listHTML(league);
       loadIndex(league).then((ix) => { if (!appState().simGame) decorate(host, ix); });
+      loadRecord(league).then((rec) => { if (!appState().simGame) showRecord(host, rec); });
       return;
     }
     const g = boardGames().find((x) => slugOf(x) === slug);
@@ -1666,6 +1719,7 @@
     const have = host.querySelector(".sgp");
     if (have && have.dataset.game === slug) return;          // the board's refresh: the game keeps playing
     host.innerHTML = gameHTML(league, g, slug);
+    if (startedOf(g)) loadRecord(league).then((rec) => showGraded(host, g, rec));
     const d = st.data || {};
     mount(host.querySelector("#sgp-viewer"), { game: g, slug, bare: true, locked: !!(d.locked && d.locked.game_reports) });
   }

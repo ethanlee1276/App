@@ -1,0 +1,230 @@
+"""The Sim Game's record (engine/simrecord): each game's last pregame simulation, graded against what happened.
+
+Ethan, 2026-12-01: "we need to add in a record for the simulated games and record all that data too too see what we
+get right and wrong and make sure our sims are learning too get better and more accurate".
+
+Run directly: `python3 tests/test_sim_record.py`
+"""
+import gzip
+import json
+import sqlite3
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from engine import simrecord as R  # noqa: E402
+
+
+def _sim(**kw):
+    """A small pregame file: AWY at HOM, HOM by 3, total 44."""
+    hist = [0] * 61
+    hist[30 + 3] = 60      # home by 3 in 60 of 100 games
+    hist[30 - 7] = 40      # away by 7 in 40
+    doc = {
+        "version": 2, "trials": 100, "away": "AWY", "home": "HOM", "spread": -3.0, "total": 44.0, "date": "2026-11-29",
+        "points": {"away": 20.5, "home": 23.5}, "median": {"away": 20, "home": 23, "margin": 3, "total": 43},
+        "p_home_win": 0.6, "p_home_cover": 0.5, "p_over": 0.45, "margin_sd": 13.0, "margin_hist": hist,
+        "total_hist": [[39, 50], [42, 30], [45, 20]],
+        "players": [
+            {"i": 0, "name": "Hom Passer", "side": 1, "pos": "QB", "td": None,
+             "lines": {"pass_yds": {"mean": 240.0, "p10": 180, "p50": 238, "p90": 300},
+                       "pass_att": {"mean": 34.0, "p10": 27, "p50": 34, "p90": 41}}},
+            {"i": 1, "name": "Hom Catcher Jr.", "side": 1, "pos": "WR", "td": 0.4,
+             "lines": {"rec_yds": {"mean": 70.0, "p10": 30, "p50": 66, "p90": 115},
+                       "receptions": {"mean": 5.5, "p10": 3, "p50": 5, "p90": 8}}},
+            {"i": 2, "name": "Awy Runner", "side": 0, "pos": "RB", "td": 0.35,
+             "lines": {"rush_yds": {"mean": 60.0, "p10": 25, "p50": 57, "p90": 98},
+                       "rush_att": {"mean": 14.0, "p10": 9, "p50": 14, "p90": 19}}},
+            {"i": 3, "name": "Awy Scratched", "side": 0, "pos": "WR", "td": 0.2,
+             "lines": {"rec_yds": {"mean": 40.0, "p10": 10, "p50": 37, "p90": 75}}},
+        ],
+        "roster": [["Hom Passer", 1, "QB"], ["Hom Catcher Jr.", 1, "WR"], ["Awy Runner", 0, "RB"],
+                   ["Awy Scratched", 0, "WR"], ["Awy Linebacker", 0, "LB"], ["Hom Safety", 1, "S"]],
+        # [roster index, tackles, sacks, ints, passes defended]: each side's own defenders
+        "defense": [[[4, 6.0, 0.2, 0.05, 0.3]], [[5, 5.0, 0.0, 0.1, 0.6]]],
+        "props": [{"player": "Hom Catcher Jr", "market": "rec_yds", "side": "over", "line": 64.5, "hit_prob": 0.56,
+                   "hit": 0.52, "push": 0.0},
+                  {"player": "Awy Runner", "market": "rush_yds", "side": "under", "line": 59.5, "hit_prob": 0.55,
+                   "hit": 0.51, "push": 0.0},
+                  {"player": "Awy Scratched", "market": "anytime_td", "side": "over", "line": 0.5, "hit_prob": 0.2,
+                   "hit": 0.2, "push": 0.0}],
+        "parlays": [{"kind": "twos", "n": 1, "joint": 0.3, "hit": 0.28, "apart": 0.27,
+                     "legs": [{"player": "Hom Catcher Jr.", "market": "receptions", "side": "over", "line": 5.5},
+                              {"player": "Hom Passer", "market": "pass_yds", "side": "over", "line": 250.5}]},
+                    {"kind": "twos", "n": 2, "joint": 0.3, "hit": 0.28, "apart": 0.27,
+                     "legs": [{"player": "Hom Catcher Jr.", "market": "receptions", "side": "over", "line": 6.0},
+                              {"player": "Awy Runner", "market": "rush_yds", "side": "over", "line": 50.5}]}],
+        "replays": {"typical": {"plays": [[1] * 17] * 3}},
+        "key": "k1", "kickoff": "13:00", "built_at": "2026-11-29T11:00:00",
+    }
+    doc.update(kw)
+    return doc
+
+
+#: What happened: HOM 27, AWY 20; each player's real line (the scratched receiver did not play).
+LINES = {R.name_key("Hom Passer"): {"pass_yds": 262.0, "pass_att": 36.0, "pass_td": 2.0},
+         R.name_key("Hom Catcher"): {"rec_yds": 81.0, "receptions": 6.0, "targets": 9.0, "rec_td": 1.0},
+         R.name_key("Awy Runner"): {"rush_yds": 44.0, "rush_att": 15.0, "rush_td": 0.0},
+         R.name_key("Awy Linebacker"): {"tackles_ast": 8.0},
+         R.name_key("Hom Safety"): {"tackles_ast": 4.0}}
+
+
+def test_where_the_final_fell_in_the_sim_s_own_spread():
+    sim = _sim()
+    # home by 7: past every simulated margin (home by 3 at most) -> 1.0; away by 7: half of those level, none below
+    assert R.margin_pit(sim, 7) == 1.0
+    assert R.margin_pit(sim, -7) == 0.2
+    assert R.margin_pit(sim, 3) == round(0.4 + 0.3, 4)
+    assert R.margin_pit({"margin_hist": []}, 3) is None
+    # totals: three-point buckets, a bucket's games spread across it
+    assert R.total_pit(sim, 38) == 0.0
+    assert R.total_pit(sim, 48) == 1.0
+    assert R.total_pit(sim, 42) == round(0.5 + 0.3 * 0.5 / 3, 4)
+
+
+def test_a_pick_or_a_leg_is_graded_on_its_own_line_and_side():
+    leg = {"player": "Hom Catcher Jr.", "market": "rec_yds", "side": "over", "line": 64.5}
+    assert R.grade_leg(leg, LINES) == 1.0
+    assert R.grade_leg(dict(leg, side="under"), LINES) == 0.0
+    assert R.grade_leg(dict(leg, line=81.0), LINES) == 0.5
+    # summed markets, touchdowns, a player who did not play, a market the logs do not carry
+    assert R.grade_leg({"player": "Hom Catcher", "market": "anytime_td", "side": "over", "line": 0.5}, LINES) == 1.0
+    assert R.grade_leg({"player": "Awy Runner", "market": "anytime_td", "side": "over"}, LINES) == 0.0
+    assert R.grade_leg({"player": "Awy Runner", "market": "rush_rec_yds", "side": "over", "line": 40.5}, LINES) == 1.0
+    assert R.grade_leg({"player": "Awy Scratched", "market": "rec_yds", "side": "over", "line": 9.5}, LINES) is None
+    assert R.grade_leg({"player": "Hom Passer", "market": "longest_pass", "side": "over", "line": 9.5}, LINES) is None
+
+
+def test_a_finished_game_is_graded_on_the_score_and_every_line():
+    row = R.grade_game(_sim(), {"away": 20, "home": 27}, LINES, key="2026-11-29_AWY_HOM")
+    assert row["final"] == {"away": 20, "home": 27} and row["winner"] is True
+    assert row["brier"]["win"] == round(0.4 ** 2, 4)          # 60% on the home side, and the home side won
+    assert row["brier"]["cover"] == 0.25                      # won by 7 on a 3-point spread: covered at 50%
+    assert row["brier"]["over"] == round(0.55 ** 2, 4)        # 47 points: over, at 45%
+    assert row["err"]["margin"] == -4.0 and row["err"]["total"] == -3.0
+    assert row["err"]["typical_margin"] == -4 and row["err"]["typical_total"] == -4
+    assert row["pit"]["margin"] == 1.0
+    # every played player's lines, the scratched receiver left out
+    got = {(p["name"], p["stat"]): p["actual"] for p in row["players"]}
+    assert got == {("Hom Passer", "pass_yds"): 262.0, ("Hom Passer", "pass_att"): 36.0,
+                   ("Hom Catcher Jr.", "rec_yds"): 81.0, ("Hom Catcher Jr.", "receptions"): 6.0,
+                   ("Awy Runner", "rush_yds"): 44.0, ("Awy Runner", "rush_att"): 15.0}
+    # the touchdown chances beside who scored (never the passer's own)
+    assert sorted((t["name"], t["hit"]) for t in row["tds"]) == [("Awy Runner", 0.0), ("Hom Catcher Jr.", 1.0)]
+    # the picks the file counted, graded; the scratched receiver's pick has no result
+    assert [(p["player"], p["result"]) for p in row["props"]] == [("Hom Catcher Jr", 1.0), ("Awy Runner", 1.0)]
+    # a parlay: both legs in -> won; a pushed leg drops out and the other decides it
+    assert [t["result"] for t in row["parlays"]] == [1.0, 0.0]
+    # each defender's expected tackles beside his real ones
+    d = {x["name"]: x for x in row["defense"]}
+    assert d["Awy Linebacker"]["actual"] == 8.0 and d["Hom Safety"]["actual"] == 4.0
+    assert d["Hom Safety"]["expect"] > 0
+
+
+def test_the_score_is_graded_before_the_box_score_lands():
+    row = R.grade_game(_sim(), {"away": 20, "home": 20}, None)
+    assert row["winner"] is None and row["brier"]["win"] == round(0.1 ** 2, 4)
+    assert "players" not in row and "props" not in row
+
+
+def test_the_roll_up_counts_what_the_sim_got_right():
+    rows = [R.grade_game(_sim(), {"away": 20, "home": 27}, LINES),
+            R.grade_game(_sim(), {"away": 24, "home": 17}, LINES)]
+    s = R.summary(rows)
+    assert s["games"] == 2 and s["winner"] == {"right": 1, "of": 2}
+    assert s["brier"]["win"] == round((0.16 + 0.36) / 2, 4)
+    assert s["pit"]["margin"]["n"] == 2 and sum(s["pit"]["margin"]["deciles"]) == 2
+    # the players' 10th-90th bands: the passer's yards inside, the receiver's yards inside, the runner's inside
+    assert s["players"]["pass_yds"]["inside"] == 1.0 and s["players"]["rush_yds"]["n"] == 2
+    assert s["tds"]["n"] == 4 and s["props"]["n"] == 4 and s["parlays"]["n"] == 4
+    assert s["defense"]["n"] == 4
+
+
+def _db():
+    c = sqlite3.connect(":memory:")
+    c.execute("CREATE TABLE games (sport TEXT, season INTEGER, period TEXT, game_id TEXT, home TEXT, away TEXT, "
+              "home_score REAL, away_score REAL, spread REAL, total REAL, roof TEXT, surface TEXT, temp REAL, "
+              "wind REAL, extra TEXT, date TEXT)")
+    c.execute("CREATE TABLE player_game_logs (sport TEXT, season INTEGER, period TEXT, game_id TEXT, player TEXT, "
+              "team TEXT, opponent TEXT, position TEXT, home INTEGER, market TEXT, value REAL)")
+    return c
+
+
+def test_the_store_keeps_the_pregame_game_and_grades_it_once_the_final_is_in():
+    import datetime as dt
+    with tempfile.TemporaryDirectory() as d:
+        sim = _sim()
+        assert R.save_pregame(d, sim, {"home": "HOM"})
+        p = R.path_for(d, "2026-11-29", "AWY", "HOM")
+        doc = json.loads(gzip.open(p, "rt").read())
+        assert "replays" not in doc["sim"] and doc["sim"]["players"] and doc["inputs"] == {"home": "HOM"}
+        assert doc["graded"] is None
+        # a name that could be anything but a game is never a path
+        assert R.path_for(d, "../x", "AWY", "HOM") is None and R.path_for(d, "2026-11-29", "A/B", "HOM") is None
+        today = dt.date(2026, 11, 30)
+        c = _db()
+        # no final yet
+        assert R.grade_pass(c, d, today) == {"graded": 0, "players": 0, "waiting": 1}
+        # the final lands (a football row may carry no date): graded on the score
+        c.execute("INSERT INTO games (sport, season, period, game_id, home, away, home_score, away_score) "
+                  "VALUES ('nfl', 2026, '13', 'HOM-13', 'HOM', 'AWY', 27, 20)")
+        assert R.grade_pass(c, d, today)["graded"] == 1
+        g = json.loads(gzip.open(p, "rt").read())["graded"]
+        assert g["final"] == {"away": 20, "home": 27} and "players" not in g
+        # nothing new: not graded again
+        assert R.grade_pass(c, d, today)["graded"] == 0
+        # the box score lands (provisional first): graded again with the players
+        rows = [("nfl", 2026, "13", "HOM-13-box", "Hom Passer", "HOM", "AWY", "QB", 1, "pass_yds", 250.0),
+                ("nfl", 2026, "13", "AWY-13-box", "Awy Runner", "AWY", "HOM", "RB", 0, "rush_yds", 44.0)]
+        c.executemany("INSERT INTO player_game_logs VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows)
+        assert R.grade_pass(c, d, today) == {"graded": 1, "players": 1, "waiting": 0}
+        g = json.loads(gzip.open(p, "rt").read())["graded"]
+        # a played player's stat the box score files no row for is a zero (no carries, no attempts)
+        assert {(x["name"], x["stat"]): x["actual"] for x in g["players"]} == {
+            ("Hom Passer", "pass_yds"): 250.0, ("Hom Passer", "pass_att"): 0.0, ("Awy Runner", "rush_yds"): 44.0,
+            ("Awy Runner", "rush_att"): 0.0}
+        assert R.grade_pass(c, d, today)["graded"] == 0
+        # the official rows win over the provisional ones when both are read
+        c.execute("INSERT INTO player_game_logs VALUES ('nfl', 2026, '13', 'HOM-13', 'Hom Passer', 'HOM', 'AWY', 'QB', "
+                  "1, 'pass_yds', 262.0)")
+        assert R.lines_for(c, {"season": 2026, "period": "13"}, "HOM", "AWY") == {R.name_key("Hom Passer"):
+                                                                                   {"pass_yds": 262.0}}
+        # the page's record
+        rec = R.record_doc(d)
+        assert rec["summary"]["games"] == 1 and rec["games"][0]["final"] == {"away": 20, "home": 27}
+        assert rec["games"][0]["inside"] == [2, 4]       # the passer's 250 and the runner's 44 inside their bands
+        assert "players" not in rec["games"][0]
+
+
+def test_a_final_is_matched_on_its_clubs_and_its_day():
+    c = _db()
+    c.execute("INSERT INTO games (sport, season, period, game_id, home, away, home_score, away_score, date) "
+              "VALUES ('nfl', 2026, '5', 'x', 'HOM', 'AWY', 10, 13, '2026-10-04')")
+    assert R.final_for(c, {"home": "HOM", "away": "AWY", "date": "2026-11-29"}) is None
+    c.execute("INSERT INTO games (sport, season, period, game_id, home, away, home_score, away_score, date) "
+              "VALUES ('nfl', 2026, '13', 'y', 'HOM', 'AWY', 27, 20, '2026-11-30')")
+    assert R.final_for(c, {"home": "HOM", "away": "AWY", "date": "2026-11-29"})["period"] == "13"
+    # a January game is last season's
+    c.execute("INSERT INTO games (sport, season, period, game_id, home, away, home_score, away_score, date) "
+              "VALUES ('nfl', 2026, '18', 'z', 'HOM', 'AWY', 3, 6, '2027-01-03')")
+    assert R.final_for(c, {"home": "HOM", "away": "AWY", "date": "2027-01-03"})["home"] == 3
+
+
+def test_the_build_keeps_each_pregame_game_and_writes_the_record():
+    build = (ROOT / "simgame_build.py").read_text(encoding="utf-8")
+    assert build.count("SR.save_pregame(full_dir,") == 2 and build.count("rec = record_pass(full_dir)") == 2
+    assert 'pregame = g["state"] in ("pre", "")' in build
+    from engine import simgameboard as SB
+    assert {"graded", "record"} <= set(SB.STATE_KEYS)
+    assert not R.RECORD_NAME.startswith(SB.PREFIX)
+
+
+if __name__ == "__main__":
+    fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
+    for fn in fns:
+        fn()
+        print(f"  ok  {fn.__name__}")
+    print(f"\n{len(fns)} tests passed.")

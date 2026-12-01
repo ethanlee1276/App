@@ -4,6 +4,12 @@
     {
       "date": "2026-12-01",
       "kind": "ship",
+      "title": "Sim Games: a record of what the sims got right and wrong",
+      "body": "Every simulated game now has a record. Each game's last sim before kickoff is kept, along with everything it was played from. Once the final and the box score are in, it is graded: did it pick the winner, how far off were its score and total, and did each player's real line land inside the range the 10,000 games gave him? (Eight in ten should.) Each touchdown chance is set beside who actually scored, and each of our picks and posted parlays that the sims counted is set beside its result. The Sim Games page opens with the record so far, and each finished game's sim page says how that sim did. The record starts with this week's games, and it is what the sims will be tuned on as it grows."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "ship",
       "title": "Sim Games: a full box score, defense included",
       "body": "Under the field, each team now has a full box score drawn exactly like the live page's: passing (with sacks and passer rating), rushing and receiving with each player's longest play, defense, and kicking. It fills in play by play as the simulated game runs. The defense is real: every tackle, sack, interception and pass broken up is credited to a defender in proportion to his own share of his team's tackles, sacks, interceptions and passes defended over its last eight games. A second tab shows every player's typical line across all 10,000 games: the median, the range of his yards and his average touchdowns, plus each defender's expected tackles for this game's plays."
     },

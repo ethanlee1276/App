@@ -210,6 +210,21 @@
 .sgl-bar i { display: block; min-width: 2px; }
 .sgl-go { justify-self: start; display: inline-flex; gap: 6px; align-items: center; font-weight: 800; font-size: 13px;
   color: var(--good); }
+/* The record (engine/simrecord): how the sims have done, on the list, and how one game's sim did, on its page */
+.sgr { margin: 4px 0 6px; }
+.sgr-tiles { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
+.sgr-tile { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius); background: var(--panel); }
+.sgr-tile b { font-size: 17px; line-height: var(--lh-tight); }
+.sgr-tile span { color: var(--text-mute); font-size: var(--fs-xs); line-height: var(--lh-snug); }
+.sgr-games { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.sgr-game { display: grid; gap: 2px; padding: 8px 12px; border-radius: var(--radius); background: var(--panel);
+  font-size: var(--fs-sm); line-height: var(--lh-snug); }
+.sgr-game span { color: var(--text-mute); }
+.sgr-head { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-mute); }
+.sgr-one { margin: 0 0 12px; }
+.sgr-hit, .sgr-miss { font-style: normal; font-weight: 800; margin-left: 4px; }
+.sgr-hit { color: var(--good); }
+.sgr-miss { color: var(--bad); }
 .sgp-nav { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
 .sgp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .sgp-head b { font-size: 18px; }
@@ -227,4 +242,6 @@
   padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .sg-bxs-tabs button.on { background: var(--sg-good); color: #06110a; }
 .sg-bxs-tabs button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.sg-bxs-cards { gap: 10px; }
+.sg-bxs-cards { display: grid; grid-template-columns: 1fr; gap: 10px; margin: 14px 0; }
+@media (min-width: 900px) { .sg-bxs-cards { grid-template-columns: 1fr 1fr; } }
+.sg-bxs-none { padding: var(--sp-3) var(--sp-4); }
