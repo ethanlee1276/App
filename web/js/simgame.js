@@ -84,10 +84,15 @@
   }
   const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  /* Each club in a colour the other is not, and that reads on the grass: the
-     away side steps to its second (or third) colour when the two firsts are
-     near each other, and a colour too dark for the field is lifted. */
-  function sideColours(away, home) {
+  /* THE CLUBS' COLOURS, two ways. `brandColours`: each club as its own badge — the scoreboard, the
+     banner, the box score and the end zones — the away side stepping to its second (or third) colour when
+     the two firsts are near each other, and a colour too dark for the field lifted. `sideColours`: the
+     jerseys the players wear on the field, where the two sides must never look alike. Of each club's three
+     colours (its first preferred, the home side's most), and a white road jersey for the away side, the
+     pair furthest apart whose colours both stand off the turf; a colour near black is lifted a little
+     first, so the choice is made on what is drawn. Two navy clubs (the Cowboys at the Seahawks) used to
+     take the field in silver and a lifted slate, grey beside grey. */
+  function brandColours(away, home) {
     let a = away.primary, h = home.primary;
     if (dist3(rgb(a), rgb(h)) < 110) {
       const alt = [away.secondary, away.tertiary].find((c) => dist3(rgb(c), rgb(h)) >= 110 && luma(rgb(c)) > 40);
@@ -96,6 +101,33 @@
     const lift = (c) => (luma(rgb(c)) < 38 ? mix(c, "#ffffff", 0.35) : c);
     return [lift(a), lift(h)];
   }
+  const GRASS = [[52, 135, 61], [43, 113, 51], [45, 120, 53]];
+  const ROAD_WHITE = "#f2f4f3";
+  function sideColours(away, home) {
+    const options = (t, road) => {
+      const out = [];
+      [t.primary, t.secondary, t.tertiary].forEach((c, rank) => {
+        if (!/^#?[0-9a-f]{6}$/i.test(String(c || ""))) return;
+        const v = luma(rgb(c)) < 30 ? mix(c, "#ffffff", 0.22) : c;
+        if (!out.some((o) => dist3(rgbOf(o.c), rgbOf(v)) < 20)) out.push({ c: v, rank });
+      });
+      if (!out.length) out.push({ c: "#5a6b7d", rank: 0 });
+      if (road) out.push({ c: ROAD_WHITE, rank: 3 });
+      return out;
+    };
+    const reads = (c) => Math.min(...GRASS.map((g) => dist3(rgbOf(c), g)));
+    let best = null;
+    for (const x of options(away, true)) {
+      for (const y of options(home, false)) {
+        const s = Math.min(dist3(rgbOf(x.c), rgbOf(y.c)), 220) + 0.4 * Math.min(reads(x.c), 140)
+          + 0.4 * Math.min(reads(y.c), 140) - 25 * x.rank - 40 * y.rank;
+        if (!best || s > best.s) best = { s, a: x.c, h: y.c };
+      }
+    }
+    return [best.a, best.h];
+  }
+  //: A jersey light enough that its number is written dark (the white road jersey, a silver one).
+  const lightKit = (c) => luma(rgbOf(c)) > 170;
   //: A colour as [r, g, b], from "#rrggbb" or from what mix() writes.
   function rgbOf(c) {
     const m = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(String(c || ""));
@@ -559,7 +591,7 @@
      change only when the ends change at a quarter's turn. Two layers, the grass and then the paint,
      so the drive's ribbon can lie between them as it does on the live field. */
   function fieldLayer(st, g, leftTeam) {
-    const { w, h, dpr } = st.cv, sim = st.sim, col = st.colours;
+    const { w, h, dpr } = st.cv, sim = st.sim, col = st.brand;           // the end zones in the clubs' own colours
     const names = [sim.away, sim.home].map((c) => String(teamInfo(c).nick || c).toUpperCase().slice(0, 12));
     if (st._logo === undefined) {                          // the home club's mark at midfield, as the live field has
       st._logo = null;
@@ -750,12 +782,15 @@
       ctx.beginPath(); ctx.ellipse(sx, sy, r * 1.1, r * 1.1 * flat, 0, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fill();
       const [bx, by] = g.p(X, Y, r / u);
+      const light = lightKit(col[side]);                 // a white or silver jersey: dark trim, gold for the ball
       ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2);
       ctx.fillStyle = col[side]; ctx.fill();
       ctx.lineWidth = tag === "*" ? Math.max(2, r * 0.45) : Math.max(1, r * 0.22);
-      ctx.strokeStyle = tag === "*" ? "#ffffff" : "rgba(255,255,255,.75)"; ctx.stroke();
+      ctx.strokeStyle = tag === "*" ? (light ? "#ffd60a" : "#ffffff")
+        : light ? "rgba(12,18,14,.6)" : "rgba(255,255,255,.75)";
+      ctx.stroke();
       if (tag && tag !== "*" && w > 520) {
-        ctx.fillStyle = "#fff"; ctx.font = `800 ${Math.round(r * 0.95)}px ${FONT}`;
+        ctx.fillStyle = light ? "#0c120e" : "#fff"; ctx.font = `800 ${Math.round(r * 0.95)}px ${FONT}`;
         ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(tag, bx, by);
       }
     };
@@ -878,13 +913,14 @@
     st.el = el;
     const away = teamInfo(sim.away), home = teamInfo(sim.home);
     st.colours = sideColours(away, home);
+    st.brand = brandColours(away, home);
     ACTIVE = st;
     const kinds = KINDS.filter(([k]) => sim.replays[k]);
     const fav = sim.p_home_win >= 0.5 ? sim.home : sim.away, dog = fav === sim.home ? sim.away : sim.home;
     const kindSub = { typical: "the median of all 10,000", upset: `${dog} wins`, thriller: "by 3 or fewer, or overtime",
       shootout: "the top tenth of scoring", defense: "the bottom tenth of scoring", blowout: `${fav} by 17 or more` };
     el.innerHTML = `${head}
-      <div class="sg" style="--sg-a:${esc(st.colours[0])};--sg-h:${esc(st.colours[1])}">
+      <div class="sg" style="--sg-a:${esc(st.brand[0])};--sg-h:${esc(st.brand[1])}">
         <div class="sg-top">
           <div class="sg-brand"><span class="sg-dot"></span><b>${st.kind === "typical" ? "THE TYPICAL GAME" : esc((KINDS.find(([k]) => k === st.kind) || [, ""])[1]).toUpperCase()}</b>
             <small>${st.kind === "typical" ? "MEDIAN GAME OF" : "ONE OF"} ${Number(sim.trials || 10000).toLocaleString()} SIMS</small></div>
@@ -1093,7 +1129,7 @@
     const side = bn.side;
     const faceURL = bn.face != null && bn.face >= 0 ? (sim.faces || {})[String(bn.face)] : "";
     const face = faceURL ? `<span class="sg-face"><img src="${esc(typeof facePreview === "function" ? facePreview(faceURL, 96) : faceURL)}" alt="" loading="eager" decoding="async"></span>` : "";
-    el.style.setProperty("--sg-c", side >= 0 ? st.colours[side] : "#888");
+    el.style.setProperty("--sg-c", side >= 0 ? st.brand[side] : "#888");
     el.className = `sg-banner on${bn.big ? " big" : ""}${bn.small ? " small" : ""}${bn.bad ? " bad" : ""}${bn.good === false ? " miss" : ""}`;
     el.innerHTML = `<div class="sg-ban-in">${side >= 0 ? `<span class="sg-ban-team">${mark(codes[side], 22)}<b>${esc(codes[side])}</b></span>` : ""}
       ${face}<div class="sg-ban-words"><strong>${esc(bn.title)}</strong><small>${esc(bn.sub || "")}</small></div></div>`;
@@ -1128,10 +1164,10 @@
       : k === TOUT ? "TIMEOUT" : r[DN] ? `${ord(r[DN])} & ${r[YL] + r[DIST] >= 100 ? "GOAL" : r[DIST]}` : "";
     const ball = (side) => (k !== MARK && r[POS] === side ? `<i class="sg-ball" title="Ball">●</i>` : "");
     if (board) {
-      board.innerHTML = `<div class="sg-team a" style="--c:${esc(st.colours[0])}">${mark(sim.away, 26)}<span><b>${esc(sim.away)}</b><small>AWAY</small></span><em>${sa}</em>${ball(0)}</div>
+      board.innerHTML = `<div class="sg-team a" style="--c:${esc(st.brand[0])}">${mark(sim.away, 26)}<span><b>${esc(sim.away)}</b><small>AWAY</small></span><em>${sa}</em>${ball(0)}</div>
         <div class="sg-clockbox">${k === MARK && r[YDS] === M_FINAL ? `<b>FINAL${r[Q] >= 5 ? "/OT" : ""}</b><small></small>`
           : `<b>${qText(r[Q])} <span id="sg-clock">${clockText(st.p >= 1 ? r[CA] : r[CLK])}</span></b><small>${esc(dd)}</small>`}</div>
-        <div class="sg-team h" style="--c:${esc(st.colours[1])}">${ball(1)}<em>${sh}</em><span><b>${esc(sim.home)}</b><small>HOME</small></span>${mark(sim.home, 26)}</div>`;
+        <div class="sg-team h" style="--c:${esc(st.brand[1])}">${ball(1)}<em>${sh}</em><span><b>${esc(sim.home)}</b><small>HOME</small></span>${mark(sim.home, 26)}</div>`;
     }
     // the ticker
     const tk = st.el.querySelector("#sg-ticker");
@@ -1189,8 +1225,8 @@
       return rows.join("");
     };
     el.innerHTML = `<div class="sg-bx-title">LIVE BOX SCORE</div>
-      <div class="sg-bx-team" style="--c:${esc(st.colours[0])}">${mark(sim.away, 18)}<b>${esc(sim.away)}</b></div>${side(0)}
-      <div class="sg-bx-team" style="--c:${esc(st.colours[1])}">${mark(sim.home, 18)}<b>${esc(sim.home)}</b></div>${side(1)}`;
+      <div class="sg-bx-team" style="--c:${esc(st.brand[0])}">${mark(sim.away, 18)}<b>${esc(sim.away)}</b></div>${side(0)}
+      <div class="sg-bx-team" style="--c:${esc(st.brand[1])}">${mark(sim.home, 18)}<b>${esc(sim.home)}</b></div>${side(1)}`;
   }
 
   /* Under the field: the scoring so far, the drives, the key moments once the
@@ -1208,7 +1244,7 @@
       if (r[SH] + r[SA] > before && r[KIND] !== XP && r[KIND] !== TWO) {
         const w = words(sim, r, plays[j + 1]);
         const side = r[FL] & F.DEF || r[FL] & F.SAFETY ? 1 - r[POS] : r[POS];
-        scores.push(`<li><span class="sg-sc-q">${qText(r[Q])} ${clockText(r[CA])}</span><span class="sg-sc-t" style="--c:${esc(st.colours[side])}">${esc([sim.away, sim.home][side])}</span>
+        scores.push(`<li><span class="sg-sc-q">${qText(r[Q])} ${clockText(r[CA])}</span><span class="sg-sc-t" style="--c:${esc(st.brand[side])}">${esc([sim.away, sim.home][side])}</span>
           <span class="sg-sc-w">${esc(w.text)}</span><span class="sg-sc-s">${r[SA]}–${r[SH]}</span></li>`);
       }
     }
@@ -1231,7 +1267,7 @@
     if (cur) drives.push(cur);
     const driveRows = drives.slice(-8).reverse().map((d) => {
       const secs = Math.max(0, (d.q === d.last[Q] ? d.clk - d.last[CA] : d.clk + (900 - d.last[CA])));
-      return `<li><span class="sg-sc-t" style="--c:${esc(st.colours[d.pos])}">${esc([sim.away, sim.home][d.pos])}</span>
+      return `<li><span class="sg-sc-t" style="--c:${esc(st.brand[d.pos])}">${esc([sim.away, sim.home][d.pos])}</span>
         <span>${d.plays} play${d.plays === 1 ? "" : "s"} · ${d.yds} yds · ${clockText(secs)}</span><b class="${/Touchdown|Field goal/.test(d.end) ? "up" : /Interception|Fumble|Downs|Missed|Safety/.test(d.end) ? "down" : ""}">${esc(d.end || "…")}</b></li>`;
     }).join("");
     // key moments, once it is over: the five biggest swings
@@ -1268,7 +1304,7 @@
     if (st._stats) return st._stats;
     const sim = st.sim;
     const codes = [sim.away, sim.home];
-    const [ca, ch] = st.colours;
+    const [ca, ch] = st.brand;
     const hw = sim.p_home_win, aw = 1 - hw;
     const spread = Number(sim.spread), total = Number(sim.total);
     const favHome = spread <= 0;
@@ -1356,5 +1392,5 @@
   function renderStatic() { /* the tabs and controls are drawn by build; kept for symmetry */ }
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
-    _test: { banner, stateFor, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)) } };
+    _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)) } };
 })();

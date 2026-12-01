@@ -4,6 +4,12 @@
     {
       "date": "2026-12-01",
       "kind": "fix",
+      "title": "Sim Game: the two teams never look alike on the field",
+      "body": "Two clubs whose colours are close, like the Cowboys and the Seahawks (both navy), used to take the Sim Game's field in grey beside grey. Each side's jersey on the field is now picked so the two are far apart and both stand out from the grass: from each club's own colours first, and a white road jersey for the away side only where its own colours will not do (about one game in ten). The end zones, scoreboard and box score keep each club's own colours. On a white or silver jersey the ball carrier is ringed in gold."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "fix",
       "title": "Sim Game: a pick is counted however its player's name is written",
       "body": "The Sim Game counts each of our picks and posted parlays across its 10,000 games by finding the pick's player in the simulated game. A name written differently on the board and in the game logs, such as a Jr. or III, or A.J. against AJ, used to leave that pick, or the whole ticket, out of the count. Such names now match the same player."
     },

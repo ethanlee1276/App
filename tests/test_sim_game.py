@@ -253,6 +253,39 @@ def test_a_pick_finds_its_player_however_the_board_writes_his_name():
         assert S.name_key(name) == SB._norm(name), name
 
 
+def test_the_two_sides_never_take_the_field_alike():
+    """Every pairing of NFL clubs plays in jerseys far apart on the field (two navy clubs, the Cowboys at the
+    Seahawks, used to come out grey beside grey), the away side in white only where its own colours will not
+    do, and the end zones and badges keep each club's own colours."""
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simgame.js").read_text()
+    teams = (ROOT / "web" / "js" / "teams.js").read_text().replace("const TEAMS", "global.TEAMS", 1)
+    prog = ("global.window = {}; global.document = {};\n" + teams + "\n" + js + "\n"
+            "const t = window.QBSim._test;\n"
+            "const rgb = (c) => { let m = /^rgb\\((\\d+),\\s*(\\d+),\\s*(\\d+)\\)$/.exec(c);\n"
+            "  if (m) return [+m[1], +m[2], +m[3]]; const v = parseInt(String(c).slice(1), 16);\n"
+            "  return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };\n"
+            "const codes = ['ARI','ATL','BAL','BUF','CAR','CHI','CIN','CLE','DAL','DEN','DET','GB','HOU','IND','JAX',\n"
+            "  'KC','LA','LAC','LV','MIA','MIN','NE','NO','NYG','NYJ','PHI','PIT','SEA','SF','TB','TEN','WAS'];\n"
+            "let worst = 1e9, white = 0, n = 0;\n"
+            "for (const a of codes) for (const h of codes) { if (a === h) continue; n++;\n"
+            "  const [x, y] = t.sideColours(TEAMS[a], TEAMS[h]);\n"
+            "  worst = Math.min(worst, Math.hypot(...rgb(x).map((v, i) => v - rgb(y)[i])));\n"
+            "  if (x === '#f2f4f3') white++; }\n"
+            "process.stdout.write(JSON.stringify({n, worst, white, dalsea: t.sideColours(TEAMS.DAL, TEAMS.SEA),\n"
+            "  kcla: t.sideColours(TEAMS.KC, TEAMS.LA)}));")
+    r = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    assert got["n"] == 992 and got["worst"] >= 130, got
+    assert got["white"] < got["n"] * 0.2, got                 # the road white is the exception
+    assert got["kcla"] == ["#e31837", "#003594"], got          # the clubs' own first colours where they differ
+    assert "brandColours(away, home)" in js and "col = st.brand;" in js
+
+
 def test_the_posted_parlays_are_read_off_the_board_once_they_post():
     def leg(who, m, line):
         return {"player": who, "team": "DET", "market": m, "side": "over", "line": line, "p": 0.6,
