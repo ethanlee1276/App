@@ -1793,6 +1793,13 @@ def main() -> None:
         except Exception as exc:                            # noqa: BLE001
             print(f"⚠️  matchup ratings skipped: {exc}")
             _dvp0, _dvp_rating, _dvp_last, _dvp_season = None, {}, True, None
+        # THE POINTS A DEFENCE ALLOWED AGAINST THE OFFENSES IT FACED (step AKY): college points read it beside the raw
+        # read, met halfway (engine/hoopsdvp.blend_faced).
+        try:
+            _dvp_faced = _dvp0.board_faced(conn, args.league, args.date, _dvp_last) if _dvp0 else {}
+        except Exception as exc:                            # noqa: BLE001
+            print(f"⚠️  faced read skipped: {exc}")
+            _dvp_faced = {}
         # THE ARENA'S STAT CREW (step AKX): each college arena read twice (its own side, its visitors), over the
         # board's seasons and the three before them.
         _arena_rd = None
@@ -1902,6 +1909,14 @@ def main() -> None:
                     _dm = round(_dm / _ds, 4)
                     _dn = " ".join(x for x in (_dn, _dvp0.schedule_note(
                         _ds, min(len(h.get("minutes") or []), _dvp0.SCHEDULE_GAMES))) if x)
+            if _dvp0 and _dvp_faced:
+                _fm = _dvp0.faced_mult(args.league, _dvp_faced, _opp, prop.market, h, _dvp_season, _dvp_last)
+                _dm2 = _dvp0.blend_faced(_dm, _fm)
+                if _dm2 != _dm and abs(_dm2 / _dm - 1.0) >= 0.005:
+                    _said = f"{(_dm2 / _dm - 1) * 100:+.0f}%"
+                    _dn = " ".join(x for x in (_dn, f"Read against the offenses {_opp} faced: {_said} on the "
+                                                     f"projection (halfway; measured).") if x)
+                _dm = _dm2
             # HOME COURT (step AJV): 1 at home, 0 away, 0.5 at a neutral site.
             _g = next((g for g in games if h["team"] in (g["home"], g["away"])), None)
             _floor = (None if _g is None else 0.5 if _g.get("neutral") else 1.0 if _g["home"] == h["team"] else 0.0)

@@ -409,6 +409,129 @@ def board_ratings(conn, sport: str, date: str) -> tuple[dict, bool]:
     return ratings(load(conn, sport, season - 1), threes_from_tries=tries), True
 
 
+#: THE POINTS A DEFENCE ALLOWED, READ AGAINST THE OFFENSES IT FACED (step AKY, 1 December 2026). A college defence's
+#: points allowed a game carry its schedule: one that met three low-major offenses in November reads stingier than it
+#: is. Each game's points allowed is read over that offense's own scoring level a game so far this season (shrunk
+#: toward the league's by OFFENSE_SHRINK games), and a defence's faced read is the mean of those against the league's,
+#: shrunk as every factor is. Tonight's matchup multiplier for a college points prop is then the geometric middle
+#: (FACED_WEIGHT) of the raw read's (its base's schedule read back as before) and the faced read's. Five college
+#: seasons of box scores (2022-2026), each held out, with home court (step AJV) and the points arena read (engine/nba/
+#: arena, step AKY, k = 164) on both sides: closer in every season at the practice line and a book-like line, every
+#: priced player-game and the 20+ minute regulars alike, on the board's curve today and after the count switch (Brier
+#: 0.005% to 0.014%), the squared error 0.004% to 0.037% closer; a quarter and three quarters of it held too, the
+#: whole of it lost 2022's regulars' squared error by 0.001%, and with the arena read at k = 82 or without it half
+#: held as well. Rebounds, assists and PRA lost a season each, so they read as before. Off without a deploy:
+#: ``sudo ./deploy/setenv.sh CBB_DEFENSE_FACED off``.
+FACED_MARKETS = {"cbb": ("pts",)}
+FACED_ENV = "CBB_DEFENSE_FACED"
+#: How much of the faced read reaches tonight's multiplier (a geometric weight: 0.5 is the middle of the two).
+FACED_WEIGHT = 0.5
+#: An offense's own level a game so far this season, shrunk toward the league's by this many games.
+OFFENSE_SHRINK = 8.0
+
+
+def faced_on(sport: str, market: str | None = None) -> bool:
+    """Does this league read the defences' points against the offenses they faced (`FACED_MARKETS`, the switch);
+    with ``market``, in that market?"""
+    import os
+    markets = FACED_MARKETS.get(str(sport or "").lower()) or ()
+    if not markets or (market is not None and market not in markets):
+        return False
+    return os.environ.get(FACED_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def ratings_faced(rows, markets=("pts",), before: str | None = None, shrink: float = SHRINK_GAMES) -> dict:
+    """``{defence: {market: {pg, league, rank, of, games, factor}}}`` read against the offenses faced: walked a date
+    at a time, each game's total allowed over that offense's own level a game before the date (shrunk toward the
+    league's by OFFENSE_SHRINK games); a defence's read is the mean of those (``pg``) over the league's mean of them,
+    shrunk by ``games / (games + shrink)``. ``rows`` are ``(period, team, opponent, market, value)`` log rows of one
+    season; the TEAM is the offense, the OPPONENT the defence."""
+    games: dict = {}
+    for period, team, opp, market, value in rows:
+        day = str(period)[:10]
+        if market not in markets or not team or not opp or value is None or (before is not None and day >= before):
+            continue
+        slot = games.setdefault((day, str(team), str(opp)), {})
+        slot[market] = slot.get(market, 0.0) + float(value)
+    by_day: dict = {}
+    for (day, off, dfn), got in games.items():
+        by_day.setdefault(day, []).append((off, dfn, got))
+    off_tot: dict = {}
+    lg = {m: [0.0, 0] for m in markets}
+    acc: dict = {}
+    for day in sorted(by_day):
+        todays = sorted(by_day[day], key=lambda x: (x[0], x[1]))
+        for off, dfn, got in todays:
+            for m, v in got.items():
+                if not lg[m][1]:
+                    continue
+                league = lg[m][0] / lg[m][1]
+                t, n = off_tot.get(off, {}).get(m, (0.0, 0))
+                level = (t + OFFENSE_SHRINK * league) / (n + OFFENSE_SHRINK)
+                if level > 0:
+                    a = acc.setdefault(dfn, {}).setdefault(m, [0.0, 0])
+                    a[0] += v / level
+                    a[1] += 1
+        for off, _dfn, got in todays:
+            for m, v in got.items():
+                o = off_tot.setdefault(off, {}).setdefault(m, [0.0, 0])
+                o[0] += v
+                o[1] += 1
+                lg[m][0] += v
+                lg[m][1] += 1
+    out: dict = {}
+    for m in markets:
+        tot = sum(a[m][0] for a in acc.values() if m in a)
+        cnt = sum(a[m][1] for a in acc.values() if m in a)
+        if not cnt or tot <= 0:
+            continue
+        league = tot / cnt
+        teams = {d: a[m] for d, a in acc.items() if m in a and a[m][1] >= MIN_GAMES}
+        ranked = sorted(teams, key=lambda d: (-teams[d][0] / teams[d][1], d))
+        for i, d in enumerate(ranked):
+            t, n = teams[d]
+            raw = (t / n) / league
+            out.setdefault(d, {})[m] = {"pg": round(t / n, 4), "league": round(league, 4), "rank": i + 1,
+                                        "of": len(ranked), "games": n,
+                                        "factor": round(1.0 + (raw - 1.0) * n / (n + shrink), 4)}
+    return out
+
+
+def board_faced(conn, sport: str, date: str, last_season: bool) -> dict:
+    """The faced read for a board built on ``date``: this season's before the date, or last season's whole when the
+    raw read is last season's (`board_ratings`). Empty where the league does not read it."""
+    from .seasons import season_of
+    markets = FACED_MARKETS.get(str(sport or "").lower()) or ()
+    if not markets or not faced_on(sport):
+        return {}
+    season = season_of(sport, date) - (1 if last_season else 0)
+    rows = [tuple(r) for r in conn.execute(
+        "SELECT period, team, opponent, market, value FROM player_game_logs WHERE sport=? AND season=? "
+        f"AND market IN ({','.join('?' * len(markets))})", (sport, season, *markets)).fetchall()]
+    return ratings_faced(rows, markets, before=None if last_season else date)
+
+
+def faced_mult(sport: str, rating: dict, opponent: str, market: str, hist: dict | None, season,
+               last_season: bool) -> float | None:
+    """Tonight's matchup multiplier off the faced read (`ratings_faced`), the base's schedule read back off it as the
+    raw read's is: None where the faced read does not rate tonight's defence (the raw read stands alone)."""
+    if not faced_on(sport, market) or not rated(rating, opponent, market):
+        return None
+    mult, _ = projection_mult(sport, rating, opponent, market)
+    if not last_season and isinstance(hist, dict):
+        sched = base_schedule(sport, rating, market, hist.get("opps"), hist.get("minutes"), hist.get("dates"), season)
+        if sched and abs(sched - 1.0) >= 0.005:
+            mult = mult / sched
+    return mult
+
+
+def blend_faced(raw_mult: float, faced: float | None) -> float:
+    """The raw read's multiplier and the faced read's, met at FACED_WEIGHT (geometrically)."""
+    if faced is None or raw_mult <= 0 or faced <= 0:
+        return raw_mult
+    return round(raw_mult ** (1.0 - FACED_WEIGHT) * faced ** FACED_WEIGHT, 4)
+
+
 def matchup_card(team: str, rating: dict, market: str, last_season: bool = False,
                  sport: str = "nba") -> dict | None:
     """What goes under a basketball pick: the defence, what it allows in

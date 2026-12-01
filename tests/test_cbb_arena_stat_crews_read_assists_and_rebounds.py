@@ -4,7 +4,8 @@ Each college arena is read twice: its own side's assists (rebounds) at home over
 visitors' over theirs, each against the league's mean of that read and shrunk by n / (n + k) (assists 82, rebounds
 164). A player's number moves by tonight's read over the reads of his twenty games, weighed by his minutes; PRA moves
 through its parts by his mix. Measured on five college seasons, each held out, with home court and the matchup read on
-both sides: closer in every season on every check. The NBA, points and threes read as before; CBB_ARENA=off undoes it.
+both sides: closer in every season on every check. Points joined (step AKY, k 164) on their own market; PRA's points
+part, the NBA and threes read as before; CBB_ARENA=off undoes it.
 
     python3 tests/test_cbb_arena_stat_crews_read_assists_and_rebounds.py
 """
@@ -44,8 +45,8 @@ def test_a_club_games_assists_and_rebounds_sum_its_players():
                          "value": value})
     db.upsert_player_logs(conn, rows)
     got = A.team_games(conn, "cbb")
-    assert got[("2025-12-01", "DUKE")] == {"home": 1, "opp": "UNC", "ast": 7.0, "reb": 8.0}
-    assert got[("2025-12-01", "UNC")] == {"home": 0, "opp": "DUKE", "ast": 5.0, "reb": 9.0}
+    assert got[("2025-12-01", "DUKE")] == {"home": 1, "opp": "UNC", "ast": 7.0, "reb": 8.0, "pts": 40.0}
+    assert got[("2025-12-01", "UNC")] == {"home": 0, "opp": "DUKE", "ast": 5.0, "reb": 9.0, "pts": 20.0}
     assert A.arena_seasons([2026, 2025]) == [2022, 2023, 2024, 2025, 2026] and A.arena_seasons([]) == []
 
 
@@ -124,12 +125,51 @@ def test_pra_moves_through_its_parts_by_his_mix():
     assert none == (1.0, None)
 
 
+RDP = {"own": {"AAA": {"ast": 1.10, "reb": 1.00, "pts": 1.04}},
+       "visitors": {"BBB": {"ast": 0.95, "reb": 1.02, "pts": 0.98}}}
+
+
+def test_points_read_the_arena_on_their_own_market_not_through_pra():
+    # Step AKY: points read the arena (k 164); through PRA they lost 2022's book-like line, so PRA moves by its
+    # assists and rebounds only, exactly as before.
+    assert A.ARENA_K["pts"] == 164.0 and A.COMBO_READS == ("ast", "reb") and "pts" in A.STATS
+    mix = {"pts": 10.0, "reb": 5.0, "ast": 5.0}
+    old = _switch(None)
+    try:
+        home = A.arena_factor("cbb", "pts", RDP, "AAA", 1, _hist())
+        road = A.arena_factor("cbb", "pts", RDP, "BBB", 0, _hist())
+        pra_with = A.arena_factor("cbb", "pra", RDP, "AAA", 1, _hist(), mix=mix)
+        pra_without = A.arena_factor("cbb", "pra", RD, "AAA", 1, _hist(), mix=mix)
+    finally:
+        _switch(old)
+    window = (1.04 + 0.98) / 2
+    assert home[0] == round(1.04 / window, 4) and "points" in home[1] and "his own arena" in home[1]
+    assert "crew" not in home[1], "a point is no crew's call"
+    assert road[0] == round(0.98 / window, 4) and road[0] < 1.0 and "this arena" in road[1]
+    assert pra_with == pra_without, "PRA's points part reads 1"
+    assert "points" not in (pra_with[1] or "")
+
+
+def test_points_sum_into_the_arena_reads():
+    games = _league()
+    for g in games.values():
+        g["pts"] = 70.0
+    for (d, club), g in list(games.items()):
+        if club == "AAA" and g["home"] == 1:
+            g["pts"] = 77.0
+    rd = A.reads(games)
+    n = _weighed(12)
+    mean = (1.1 + 1.0 + 1.0) / 3.0
+    assert abs(rd["own"]["AAA"]["pts"] - (1.0 + (1.1 / mean - 1.0) * n / (n + A.ARENA_K["pts"]))) < 1e-12
+
+
 def test_what_reads_nothing():
     old = _switch(None)
     try:
         assert A.arena_factor("nba", "ast", RD, "AAA", 1, _hist()) == (1.0, None), "the NBA's crews did not hold"
-        for market in ("pts", "fg3m", "stl"):
-            assert A.arena_factor("cbb", market, RD, "AAA", 1, _hist()) == (1.0, None), market
+        for market in ("fg3m", "stl", "pts_reb"):
+            assert A.arena_factor("cbb", market, RDP, "AAA", 1, _hist(), mix={"pts": 1.0, "reb": 1.0}) == (1.0, None), \
+                market
         assert A.arena_factor("cbb", "ast", RD, None, 1, _hist()) == (1.0, None), "a neutral site has no home crew"
         assert A.arena_factor("cbb", "ast", {}, "AAA", 1, _hist()) == (1.0, None)
         assert A.arena_factor("cbb", "ast", RD, "AAA", None, _hist()) == (1.0, None)

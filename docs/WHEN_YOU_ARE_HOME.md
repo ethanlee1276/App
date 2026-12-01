@@ -9883,6 +9883,30 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKY. College points read the arena and each defense's schedule** (step 1094; 1 December; nothing to run; off
+without a deploy: `sudo ./deploy/setenv.sh CBB_ARENA off` takes the arena read off, assists and rebounds with it;
+`CBB_DEFENSE_FACED off` the defense read). Two small reads for college points props, each measured with the other
+in place, with home court and the matchup read on both sides, on five college seasons of box scores (2022-2026),
+each held out:
+
+- **Points by arena** (engine/nba/arena, k = 164). A point is no crew's call; what the read carries is the building
+  and its club: a club's own edge at home past the league's home court, and how visitors score there across
+  seasons. On the last four seasons the live code reads visitors lowest at Houston (0.94) and Saint Mary's (0.96),
+  highest at North Florida (1.03); a player's step is 1.3% or less either way for 90% of player-games. Closer in
+  every season at the practice line and a book-like line, every priced player-game and the regulars, on today's
+  curve and after the count switch (Brier 0.003% to 0.054%, squared error 0.006% to 0.088%). k = 82 held too; 41
+  lost 2022's regulars at the book-like line by a hair once the defense read below was in (without it 41 to 164
+  held), so 164, the middle of what held. PRA still moves by assists and rebounds only: through PRA, points lost
+  2022's book-like line at every size.
+- **The defense read against the offenses faced** (engine/hoopsdvp, points only). Each game a defense played is
+  read as its points allowed over that offense's own level so far (shrunk by eight games), and tonight's matchup
+  multiplier is the geometric middle of the raw read's and this one's, each with the base's schedule read back.
+  Every check in every season (Brier 0.005% to 0.014%, squared error 0.004% to 0.037%); a quarter and three
+  quarters held too, the whole of it lost one cell in 2022 by 0.001%. Rebounds, assists and PRA lost a season each.
+
+**Refused, round sixteen, more.** College threes by arena (the tries read on both sides): every size lost one to
+five seasons on its checks. NBA points and threes by arena: mixed at every size. Both read as before.
+
 **AKX. College assists and rebounds read the arena's stat crew** (step 1093; 1 December; nothing to run; off without
 a deploy: `sudo ./deploy/setenv.sh CBB_ARENA off`). An assist and a rebound are calls the home arena's stat crew
 makes, and college crews make them very differently; home court (AJV) lifted every college player at home by the

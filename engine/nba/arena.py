@@ -25,13 +25,25 @@ rebounds at k = 164 likewise (Brier 0.002% to 0.06%, squared error 0.005% to 0.0
 with no arena history behind it, moved least. The NBA's crews did not hold once its
 matchup read was on both sides (an arena's visitor read is mostly the home club's defense, which that read already
 carries): the NBA reads as before. Off without a deploy: ``sudo ./deploy/setenv.sh CBB_ARENA off``.
+
+POINTS READ THE ARENA TOO (step AKY, 1 December 2026). A point is no crew's call; what a college arena's points read
+carries is the building and its club: each club's own edge at home past the league's home court, and how visitors
+score there across seasons (a pack-line program holds visitors down year after year, which this season's matchup
+read only learns as its games come in). The same two reads on the same walk, with home court and the matchup read
+(the defences' points read halfway against the offenses they faced: engine/hoopsdvp, step AKY) on both sides: at
+k = 164 closer in every season at the practice line and the book-like line, every priced player-game and the regulars
+alike, on the board's curve today and after the count switch (Brier 0.003% to 0.054%), the squared error 0.006% to
+0.088% closer; k = 82 held too, 41 lost 2022's regulars at the book-like line by a hair and 20 lost more (with the
+raw matchup read alone 41 to 164 held). Through PRA, points lost 2022's book-like line at every size (by 0.001% to
+0.010%), so PRA still moves by its assists and rebounds only. Threes did not read the arena: at every size each
+check lost one to five of the five seasons, with the matchup read's tries on both sides; they read as before.
 """
 from __future__ import annotations
 
 ARENA_LEAGUES = ("cbb",)
 ARENA_ENV = "CBB_ARENA"
 #: Each stat's shrink toward the league: ``n / (n + k)``, n the arena's home games weighed.
-ARENA_K = {"ast": 82.0, "reb": 164.0}
+ARENA_K = {"ast": 82.0, "reb": 164.0, "pts": 164.0}
 STATS = tuple(ARENA_K)
 #: A side's games (a club's road games, an arena's home games) are weighed by this half-life, newest first.
 HALF_LIFE = 82.0
@@ -44,9 +56,11 @@ CLAMP = (0.75, 1.33)
 #: The seasons an arena reads: the board's and up to this many before the oldest of them (the walks read up to four
 #: seasons behind each night; fewer seasons on file only shrink the reads harder).
 EXTRA_SEASONS = 3
-#: The combos read through their parts.
+#: The combos read through their parts, weighed by his mix of all of them; only these parts move (points through PRA
+#: did not hold every season: step AKY).
 _COMBO = {"pra": ("pts", "reb", "ast")}
-_WORDS = {"ast": "assists", "reb": "rebounds"}
+COMBO_READS = ("ast", "reb")
+_WORDS = {"ast": "assists", "reb": "rebounds", "pts": "points"}
 
 
 def arena_on() -> bool:
@@ -62,12 +76,12 @@ def arena_seasons(seasons) -> list:
 
 
 def team_games(conn, sport: str, seasons=None) -> dict:
-    """``{(day, club): {"home": 1 or 0, "opp": opponent, "ast": assists, "reb": rebounds}}``: every club-game's assists
-    and rebounds (its players' logged numbers summed), off player_game_logs. Kept until its rows change
-    (engine/logcache)."""
+    """``{(day, club): {"home": 1 or 0, "opp": opponent, "ast": assists, "reb": rebounds, "pts": points}}``: every
+    club-game's assists, rebounds and points (its players' logged numbers summed), off player_game_logs. Kept until
+    its rows change (engine/logcache)."""
     def _read():
         q = ("SELECT period, team, opponent, home, market, SUM(value) FROM player_game_logs WHERE sport=? "
-             "AND market IN ('ast', 'reb')")
+             "AND market IN ('ast', 'reb', 'pts')")
         args: list = [sport]
         if seasons:
             q += f" AND season IN ({','.join('?' * len(seasons))})"
@@ -77,8 +91,8 @@ def team_games(conn, sport: str, seasons=None) -> dict:
                 q + " GROUP BY period, team, opponent, home, market", args):
             if not team or not opp or home is None:
                 continue
-            g = out.setdefault((str(day)[:10], team),
-                               {"home": 1 if home in (1, True, "1") else 0, "opp": opp, "ast": 0.0, "reb": 0.0})
+            g = out.setdefault((str(day)[:10], team), {"home": 1 if home in (1, True, "1") else 0, "opp": opp,
+                                                       "ast": 0.0, "reb": 0.0, "pts": 0.0})
             g[market] = g.get(market, 0.0) + float(total or 0.0)
         return out
     if seasons:
@@ -135,16 +149,17 @@ def _read(rd: dict, arena, home, stat: str) -> float:
 def arena_factor(league: str, market: str, rd: dict | None, tonight_arena, tonight_home, hist: dict | None,
                  mix: dict | None = None) -> tuple[float, str | None]:
     """``(multiplier, note or None)``: tonight's read over the minutes-weighted reads of his newest WINDOW games, for
-    assists and rebounds, and PRA through those parts by his ``mix``. ``tonight_arena`` is the home club tonight
+    assists, rebounds and points, and PRA through its assists and rebounds by his ``mix`` (`COMBO_READS`; its points
+    part reads 1). ``tonight_arena`` is the home club tonight
     (None at a neutral site or unknown: no read), ``tonight_home`` 1 at home and 0 on the road; ``hist`` his history
     (`nba_build.player_history`: dates, homes, opps, minutes newest first, and his club by date)."""
     if (str(league or "").lower() not in ARENA_LEAGUES or not arena_on() or not rd or not tonight_arena
             or tonight_home is None or not isinstance(hist, dict)):
         return 1.0, None
     if market in ARENA_K:
-        weights = {market: 1.0}
+        weights, read = {market: 1.0}, (market,)
     elif market in _COMBO and mix:
-        weights = {p: max(0.0, float(mix.get(p) or 0.0)) for p in _COMBO[market]}
+        weights, read = {p: max(0.0, float(mix.get(p) or 0.0)) for p in _COMBO[market]}, COMBO_READS
     else:
         return 1.0, None
     total = sum(weights.values())
@@ -154,7 +169,7 @@ def arena_factor(league: str, market: str, rd: dict | None, tonight_arena, tonig
                     hist.get("minutes") or []))[:WINDOW]
     clubs = hist.get("club") or {}
     per: dict = {}
-    for s in STATS:
+    for s in read:
         if not weights.get(s):
             continue
         num = den = 0.0
@@ -179,6 +194,12 @@ def arena_factor(league: str, market: str, rd: dict | None, tonight_arena, tonig
     if abs(mult - 1.0) < 0.005:
         return 1.0, None
     said = ", ".join(f"{_WORDS[s]} {(v - 1) * 100:+.0f}%" for s, v in per.items())
-    where = "this arena's crew" if tonight_home in (1, True, "1") else "the home crew here"
+    home = tonight_home in (1, True, "1")
+    if "pts" in per:
+        where = "his own arena" if home else "this arena"
+        return mult, (f"Arena: {where} against the arenas of his recent games — {said} — "
+                      f"{(mult - 1) * 100:+.0f}% on the projection (measured: college arenas differ in points past "
+                      f"home court and the matchup)")
+    where = "this arena's crew" if home else "the home crew here"
     return mult, (f"Arena: {where} against the crews of his recent games — {said} — {(mult - 1) * 100:+.0f}% on the "
                   f"projection (measured: college stat crews count assists and rebounds differently)")

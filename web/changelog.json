@@ -4,6 +4,18 @@
     {
       "date": "2026-12-01",
       "kind": "model",
+      "title": "College points read the arena and each defense's schedule",
+      "body": "Two small reads for college points props. The arena: a point is no stat crew's call, but college buildings still differ. Some clubs score more at home than the league's usual home edge, and some programs hold visitors down season after season (Houston and Saint Mary's lowest), which this season's opponent read only learns as its games come in. Each arena is now read for how its own side scores there and how visitors score there, against the arenas of the player's recent games, pulled well back toward the league. The opponent: a defense's points allowed carry its schedule, so each game it played is also read against how well that offense usually scores, and the board meets the plain read and that one halfway. Measured on five college seasons, each judged on a season it was not fitted on, with home court and the opponent read in place: points read closer in every season at both lines, for every player and for the regulars, and the misses got smaller, each read with the other in place. Both steps are small, usually within 2% either way."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "refuse",
+      "title": "Threes by arena, points-rebounds-assists through points, and NBA points by arena stay as they are",
+      "body": "The same arena reads were measured for more markets, each judged on seasons it was not fitted on, with the opponent's defense read in place. College threes by arena read worse in one to five of the five seasons at every strength: a building's sightlines do not show once the threes a defense lets teams try are read. Moving points-rebounds-assists by the points arena too lost one season at the book-like line, so that combo still moves by its assists and rebounds only. NBA points and threes by arena were mixed at every strength. The defense read against the offenses faced helped only points; for rebounds, assists and points-rebounds-assists it lost a season each. None of them moves a number."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "model",
       "title": "College assists and rebounds read the arena's stat crew",
       "body": "An assist or a rebound is a judgment call by the home arena's stat crew, and college crews make those calls very differently: some credit their own players far more assists than the same players get on the road, some are generous or stingy to visitors. The board already lifted every college player at home by the league's average; now each arena is read on its own, twice (how it treats its own side and how it treats visitors), against the crews of the player's recent games. Measured on five college seasons, each judged on a season it was not fitted on, with the home-court and opponent reads in place on both sides: assists, rebounds and points-rebounds-assists read closer in every season at both lines, for every player and for the regulars, and the misses got smaller. The NBA's crews did not hold up once the opponent's defense was read, so the NBA reads as before."
     },
