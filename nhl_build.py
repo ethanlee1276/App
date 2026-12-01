@@ -379,6 +379,11 @@ def price_prop(prop, proj: dict, p: dict, opponent: str, assets: dict, date: str
         who = prop.team if proj.get("rest") == "tired" else opponent
         reasons.append(f"Rest: {who} on the second night moves the {'saves' if goalie else 'number'} "
                        f"{rf - 1:+.1%} (measured over two seasons of back-to-backs)")
+    tf = proj.get("team_sh_factor") or 1.0
+    if abs(tf - 1.0) >= 0.005 and proj.get("team_sh_window") is not None and proj.get("team_sh_long"):
+        reasons.append(f"Team finishing: his team scored on {proj['team_sh_window']:.1%} of its shots over his recent "
+                       f"games against {proj['team_sh_long']:.1%} over its own long run — {tf - 1:+.1%} on the "
+                       f"number (a team's shooting runs back to its own level; measured)")
     if flags or passes:
         reasons.append("Risk factors: " + "; ".join(flags + passes))
     eh = EH.assess_prop(prop.market, side, line, win, fair, edge, odds, book, credible, proj, p,
@@ -969,6 +974,11 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
     players = {n: p for n, p in players.items() if n not in ruled_out}
     _pt = _clock.lap("board", "injuries", _pt)
     teams = M.team_profiles(conn, seasons=seasons)
+    # HIS TEAM'S SHOOTING LUCK (step AKV): each team's goals and shots by game, and its own long run.
+    try:
+        M.attach_team_shooting(teams, M.team_shooting(conn, seasons=M.team_sh_seasons(seasons)))
+    except Exception as exc:                                # noqa: BLE001
+        print(f"  ⚠️  team shooting skipped: {exc}")
     league = M.league_rates(players)
     _pt = _clock.lap("board", "team profiles + league rates", _pt)
     from engine.sources import nhldata

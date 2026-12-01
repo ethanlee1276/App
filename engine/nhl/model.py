@@ -632,6 +632,131 @@ def home_factor(market: str, home, games: list) -> float:
     return 1.0 + lift * (float(home) - num / den)
 
 
+#: HIS TEAM'S SHOOTING LUCK (step AKV, 1 December 2026). A skater's assists and points ride on his team's goals, and
+#: a team's shooting percentage over a few dozen games is mostly luck: over a skater's rate window it ran 7.9% above or
+#: below the team's own long run (one standard deviation). The number read it as his. ``x`` is his team's goals over
+#: its shots in the games his rate reads (weighed as the rate is) against the team's own long run (half-life 200
+#: games), read against the league's drift that night (every team's last 60 games against its own long run, averaged:
+#: league shooting has climbed every season since 2022, so without it the step pulled every number down). On five NHL
+#: seasons of box scores (2022-2026), each held out, with the live rate (AKR's ice-time band), his number times
+#: ``1 + lift * x`` read the 0.5 line closer in every season for points at every lift from -0.10 to -0.40 and at the
+#: lift fitted on the other seasons (about -0.30), all skaters and 15+ minutes, the squared error closer too; for
+#: assists at -0.10 to -0.20 (the fitted -0.35 lost 2026). Shipped at -0.30 for points and -0.15 for assists. Shots,
+#: goals and blocks read as before (a skater's own finishing already regresses). Off without a deploy:
+#: ``sudo ./deploy/setenv.sh NHL_TEAM_SHOOTING off``.
+TEAM_SH_LIFT = {"points": -0.30, "assists": -0.15}
+TEAM_SH_ENV = "NHL_TEAM_SHOOTING"
+#: How long a team's own run is, in its games.
+TEAM_SH_LONG_HALF_LIFE = 200.0
+#: A team's recent run for the league's drift: its last games, weighed as a skater's rate is.
+TEAM_SH_RECENT_GAMES = 60
+#: The teams the drift reads: those with this many games behind them.
+TEAM_SH_DRIFT_MIN_GAMES = 20
+#: The fewest shots (weighed) behind either read before it says anything.
+TEAM_SH_MIN_SHOTS = 150.0
+#: The bound on the step, as the walks bounded it.
+TEAM_SH_CLAMP = (0.5, 1.5)
+
+
+def team_sh_on() -> bool:
+    """Assists and points read his team's shooting luck (step AKV) unless the switch says off."""
+    import os
+    return os.environ.get(TEAM_SH_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def team_sh_seasons(seasons) -> list:
+    """The seasons a team's own long run reads: the board's, and the one before the oldest of them (the walks read
+    two to four seasons behind each night)."""
+    s = sorted({int(x) for x in (seasons or [])})
+    return [s[0] - 1] + s if s else []
+
+
+def team_shooting(conn, seasons=None) -> dict:
+    """``{(team, date): (goals, shots on goal)}``: every team-game's skater goals and shots, summed off
+    player_game_logs (the walks' team totals: no shootout goals). Kept until its rows change (engine/logcache)."""
+    def _read():
+        q = ("SELECT team, period, market, SUM(value) FROM player_game_logs WHERE sport='nhl' "
+             "AND market IN ('goals', 'sog')")
+        args: list = []
+        if seasons:
+            q += f" AND season IN ({','.join('?' * len(seasons))})"
+            args += list(seasons)
+        out: dict = {}
+        for team, day, market, total in conn.execute(q + " GROUP BY team, period, market", args):
+            g, s = out.get((team, day), (0.0, 0.0))
+            out[(team, day)] = (g + float(total or 0.0), s) if market == "goals" else (g, s + float(total or 0.0))
+        return out
+    if seasons:
+        from .. import logcache
+        return logcache.memo(conn, "team_shooting", "nhl", seasons, _read, code=__file__)
+    return _read()
+
+
+def attach_team_shooting(teams: dict, tsh: dict | None) -> dict:
+    """Each team's goals and shots by game day (``sh_games``), its own long-run shooting percentage (``sh_long``: its
+    games newest first, half-life TEAM_SH_LONG_HALF_LIFE), and the league's drift (``sh_drift``, the same on every
+    team: each team's last TEAM_SH_RECENT_GAMES games, weighed as a skater's rate is, against its own long run,
+    averaged over the teams with TEAM_SH_DRIFT_MIN_GAMES games), beside its profile. In place; a team with no profile
+    is left out of the reads but counts in the drift."""
+    by: dict = {}
+    for (team, day), gs in (tsh or {}).items():
+        by.setdefault(team, {})[str(day)] = gs
+    longs: dict = {}
+    drifts = []
+    for team, days in by.items():
+        order = sorted(days, reverse=True)
+        num = den = rn = rd = 0.0
+        for i, day in enumerate(order):
+            w = 0.5 ** (i / TEAM_SH_LONG_HALF_LIFE)
+            num += w * days[day][0]
+            den += w * days[day][1]
+            if i < TEAM_SH_RECENT_GAMES:
+                r = _w(i, RATE_HALF_LIFE)
+                rn += r * days[day][0]
+                rd += r * days[day][1]
+        long_ = (num / den) if den >= TEAM_SH_MIN_SHOTS else None
+        longs[team] = long_
+        if long_ and rd and len(order) >= TEAM_SH_DRIFT_MIN_GAMES:
+            drifts.append((rn / rd) / long_ - 1.0)
+    drift = sum(drifts) / len(drifts) if drifts else 0.0
+    for team, days in by.items():
+        t = teams.get(team)
+        if t is None:
+            continue
+        t["sh_games"] = days
+        t["sh_long"] = longs.get(team)
+        t["sh_drift"] = drift
+    return teams
+
+
+def team_sh_read(market: str, games: list, teams: dict, team) -> tuple[float, float | None, float | None]:
+    """``(multiplier, window, long)``: ``1 + lift * x``, bounded, with ``x = (window / long) / (1 + drift) - 1``:
+    ``window`` the shooting percentage of the team he played for in each of his rate's games (``games`` newest first,
+    weighed as the rate is), ``long`` tonight's team's own long run and ``drift`` the league's that night
+    (attach_team_shooting). (1.0, None, None) for another market, with the switch off, or without both reads."""
+    lift = TEAM_SH_LIFT.get(market)
+    if not lift or not team_sh_on() or not teams:
+        return 1.0, None, None
+    long_ = (teams.get(team) or {}).get("sh_long")
+    if not long_:
+        return 1.0, None, None
+    num = den = 0.0
+    for i, g in enumerate(games or []):
+        day = (teams.get(g.get("team")) or {}).get("sh_games", {}).get(str(g.get("date")))
+        if not day:
+            continue
+        w = _w(i, RATE_HALF_LIFE)
+        num += w * day[0]
+        den += w * day[1]
+    if den < TEAM_SH_MIN_SHOTS:
+        return 1.0, None, long_
+    window = num / den
+    drift = float((teams.get(team) or {}).get("sh_drift") or 0.0)
+    x = (window / long_) / (1.0 + drift) - 1.0
+    lo, hi = TEAM_SH_CLAMP
+    return max(lo, min(hi, 1.0 + lift * x)), window, long_
+
+
 def skater_projection(p: dict, market: str, league: dict, teams: dict, opponent: str,
                       opp_sv: float | None = None, xp: dict | None = None,
                       opp_skill: float | None = None, pp: dict | None = None,
@@ -706,6 +831,9 @@ def skater_projection(p: dict, market: str, league: dict, teams: dict, opponent:
     # HOME ICE (step AJW): tonight's rink against the home share of his rate's games.
     hf = home_factor(market, home, games)
     mean *= hf
+    # HIS TEAM'S SHOOTING LUCK (step AKV): assists and points against his team's finishing over his rate's games.
+    tf, t_win, t_long = team_sh_read(market, games, teams, p.get("team"))
+    mean *= tf
     vals = [g.get(stat, 0.0) for g in games]
     disp = 1.0
     if market in ("sog", "blocks") and len(vals) >= 5:
@@ -726,7 +854,10 @@ def skater_projection(p: dict, market: str, league: dict, teams: dict, opponent:
             and (teams.get(opponent) or {}).get("xga_ev") is not None else "shots",
             "pp_unit": (pp or {}).get("unit"), "pp_factor": round(ppf, 3),
             "rest": rest if rf != 1.0 else None, "rest_factor": round(rf, 3),
-            "home_factor": round(hf, 3)}
+            "home_factor": round(hf, 3),
+            "team_sh_factor": round(tf, 4),
+            "team_sh_window": round(t_win, 4) if t_win is not None else None,
+            "team_sh_long": round(t_long, 4) if t_long is not None else None}
 
 
 def skater_prob(proj: dict, market: str, line: float, side: str) -> float:

@@ -9883,6 +9883,44 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKV. Hockey assists and points read his team's shooting luck** (step 1091; 1 December; nothing to run; off
+without a deploy: `sudo ./deploy/setenv.sh NHL_TEAM_SHOOTING off`). A skater's assists and points ride on his team's
+goals, and a team's shooting percentage over a few dozen games is mostly luck: over the games a skater's rate reads,
+his team ran 7.9% above or below its own long run (one standard deviation). The number read it all as his. Now his
+number is times 1 + lift x (his team's shooting over his rate's games / its own long run / the league's drift - 1).
+The league's drift is that night's average of every team's last 60 games against its own long run: league shooting
+has climbed every season since 2022 (the drift grew from +0.8% to +5.5%), and read without it the step pulled every
+number down and lost 2026. On five NHL seasons of box scores (2022-2026), each held out, with the live rate (AKR's
+ice-time band):
+
+- **Points** at the 0.5 line: closer in every season at every lift from -0.10 to -0.40 and at the lift fitted on
+  the other seasons, all skaters and the 15+ minute skaters alike, with the squared error closer too. It ships at
+  -0.30 (a team shooting 10% over its run, against the league, takes his points down 3%): closer by 0.01% to 0.04%
+  of the Brier score. Small and steady; on last season's box scores the step runs from x0.94 to x1.09.
+- **Assists** at -0.15: closer in every season on every check (from -0.10 to -0.20 all held; the fitted -0.35 lost
+  2026).
+- **Not moved.** Shots, goals and blocks read as before (his own finishing already regresses). A card says the step
+  when it moves the number half a percent or more ("Team finishing: ...").
+
+**Round sixteen, the rest: nothing else ships** (bowl games and players who changed teams are under AKU).
+
+- **College title games** (2023-2024; 2025's late weeks are missing from the play file): receiving and rushing yards
+  ran 4% to 15% under our number and passing volume over, like the playoff games. Two small seasons, and the defense
+  ratings price part of it: nothing sized. A watch item for Saturday.
+- **College form windows.** Dropping games against lower-division (FCS) opponents from a player's twenty read worse
+  in every market and season; counting them at three quarters helped passing yards at both lines but its squared
+  error lost every season. Dropping last season's games once he has four or six of this season's made the misses 2%
+  to 7% bigger in every season. The board's two-season window stays.
+- **The NFL season anchor's strength, re-checked** inside the full board at the board's own line (half, three
+  quarters, one and a half and twice its weight): none held every check. Lighter read priced receiving and rushing
+  yards closer in most seasons but made the misses bigger; heavier lost the board's line. It stays.
+- **The bridge's memory, re-checked** the same way (targets 8 games, carries 2, halved or doubled): mixed in every
+  market. It stays.
+- **Basketball assists and teammates' shooting.** Taking the teammates' hot or cold shooting out of a player's
+  assist rate (as the board already does for his own points) read worse in every season for assists and every combo
+  with them, the harder the worse: the window's assists carry the teammates' real form. Hockey, where a team's
+  shooting swings five times as much, is the step above.
+
 **AKU. College rushing yards and pass attempts read home and road** (step 1090; 1 December; nothing to run; off
 without a deploy: `sudo ./deploy/setenv.sh CFB_HOME_STEP off`). College props read no venue at all: the NFL-fitted
 game-script and total rules were switched off for college in October, and nothing else reads home or road. On three

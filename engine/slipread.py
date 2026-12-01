@@ -1019,7 +1019,10 @@ def _nhl_tables(conn, seasons: list[int]):
     def build():
         from .nhl import model as M
         players = M.player_games(conn, seasons=seasons)
-        return players, M.league_rates(players), M.team_profiles(conn, seasons=seasons)
+        teams = M.team_profiles(conn, seasons=seasons)
+        # His team's shooting luck, as the board reads it (step AKV).
+        M.attach_team_shooting(teams, M.team_shooting(conn, seasons=M.team_sh_seasons(seasons)))
+        return players, M.league_rates(players), teams
     return _cached(("nhl", tuple(seasons), _stamp(conn)), build)
 
 
