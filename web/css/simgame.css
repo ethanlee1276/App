@@ -157,12 +157,13 @@
   .sg-kind { padding: 4px 8px; font-size: 11px; flex: none; }
   .sg-kinds { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; width: 100%; padding-bottom: 2px; scrollbar-width: none; }
   .sg-kinds::-webkit-scrollbar { display: none; }
-  .sg-ban-words strong { font-size: 20px; }
+  .sg-banner { left: 2%; right: 2%; bottom: 3%; }
+  .sg-ban-words strong { font-size: 17px; }
   .sg-ban-team b { display: none; }
   .sg-text { font-size: 12px; }
   .sg-btn.sg-wide { padding: 0 8px; font-size: 12px; }
-  .sg-face { width: 40px; height: 40px; }
-  .sg-ban-in { gap: 8px; padding: 8px 10px; }
+  .sg-face { width: 32px; height: 32px; }
+  .sg-ban-in { gap: 8px; padding: 6px 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sg-banner { transition: none; }

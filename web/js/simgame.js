@@ -24,8 +24,8 @@
    LOADED ON FIRST USE (detail.js mountSimGame through app.js loadRoom), like
    js/report.js: a page without an NFL game never fetches it. It runs in the
    page's global scope and uses app.js helpers by name where they exist
-   (escapeHtml, teamMarkIn, teamsForSport, paidFetch, facePreview), each with a
-   plain fallback. */
+   (escapeHtml, teamMarkIn, teamsForSport, paidFetch, facePreview, logoUrl), each
+   with a plain fallback. */
 (function () {
   "use strict";
 
@@ -238,21 +238,48 @@
   }
 
   // ---- the field ------------------------------------------------------------------------------
+  /* Drawn as the live play-by-play field is drawn (detail.js gpField3dSVG): a pinhole camera
+     behind the near sideline, and every bit of paint laid on the grass through the camera's slope
+     at its spot, so the clubs' names sit inside their end zones and the posts stand at their real
+     size. This camera sits higher than the live field's, so the whole field fills a taller box. A
+     play's Y runs from the far sideline (0) to the near one; the camera's y runs from the near. */
   const FIELD_W = 53.33;
   const homeRight = (q) => q === 1 || q === 3 || q >= 5;
   const attackRight = (q, pos) => (pos === 1) === homeRight(q);
   const absX = (q, pos, yl) => (attackRight(q, pos) ? yl : 100 - yl);
+  //: The posts (the live field's GP3_POST): the base two yards behind the end line, the crossbar
+  //: ten feet up over it, 18½ feet wide, the uprights 35 feet above the bar.
+  const POST = { back: 2, bar: 10 / 3, half: 18.5 / 6, up: 35 / 3, pad: 2.2 };
+  //: Yards behind the near sideline and up: for a wide box (a desktop) and a tall one (a phone).
+  const CAMS = { wide: { back: 130, up: 160 }, tall: { back: 100, up: 200 } };
+  const camFor = (w) => (w < 600 ? CAMS.tall : CAMS.wide);
+
+  /* The camera's own units and the box the field fills: the apron's corners and the posts' tops. */
+  function camBox(cam) {
+    const raw = (x, y, z) => { const d = y + cam.back; return [(1000 * (x - 50)) / d, (1000 * (cam.up - z)) / d]; };
+    const pts = [[-14, -4, -2.5], [114, -4, -2.5], [-14, FIELD_W + 4, 0], [114, FIELD_W + 4, 0],
+      [-10 - POST.back, FIELD_W / 2 - POST.half, POST.bar + POST.up],
+      [110 + POST.back, FIELD_W / 2 + POST.half, POST.bar + POST.up]].map(([x, y, z]) => raw(x, y, z));
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    return { raw, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+  }
 
   function Geo(w, h) {
-    const top = h * 0.12, bot = h * 0.95, k = 0.32;
-    const nearHalf = w * 0.485, farHalf = w * 0.39;
-    const f = (t) => (t * (1 + k * t)) / (1 + k);
+    const cam = camFor(w), box = camBox(cam), pad = 6;
+    const s = Math.min((w - 2 * pad) / (box.x1 - box.x0), (h - 2 * pad) / (box.y1 - box.y0));
+    const ox = (w - s * (box.x1 - box.x0)) / 2 - s * box.x0, oy = (h - s * (box.y1 - box.y0)) / 2 - s * box.y0;
+    const at = (x, y, z = 0) => { const [a, b] = box.raw(x, y, z); return [ox + s * a, oy + s * b]; };
     return {
-      w, h,
-      p(X, Y) {
-        const t = clamp(Y / FIELD_W, -0.2, 1.2), ft = f(t);
-        const half = lerp(farHalf, nearHalf, ft);
-        return [w / 2 + ((X - 50) / 61) * half, lerp(top, bot, ft), lerp(0.78, 1.0, ft)];
+      w, h, at,
+      // The camera's slope at a spot: pixels per yard along x, then along y, and the spot itself.
+      J(x, y, z = 0) {
+        const d = y + cam.back, k = (s * 1000) / d, [e, f] = at(x, y, z);
+        return [k, 0, (-k * (x - 50)) / d, (-k * (cam.up - z)) / d, e, f];
+      },
+      // A play's place (Y from the far sideline, Z yards up): where it is and pixels per yard there.
+      p(X, Y, Z = 0) {
+        const y = FIELD_W - Y, [sx, sy] = at(X, y, Z);
+        return [sx, sy, (s * 1000) / (y + cam.back)];
       },
     };
   }
@@ -335,10 +362,14 @@
       const pl = formation(X0, dir, false).map(([x, yy], n) => [n >= 11 ? lerp(x, X0 + dir * 0.5, ease(seg(p, 0.2, 0.5))) : x, yy, n < 11 ? off : def, ""]);
       pl[6] = [hold, 26.65, off, "H"];
       pl[7] = [hold - dir * 2, 25.4, off, "K"];
-      const t = seg(p, 0.25, 0.78);
+      const t = seg(p, 0.25, 0.78), t2 = seg(p, 0.78, 0.95);
       const missY = (rnd() < 0.5 ? -1 : 1) * (4.2 + rnd() * 3);
+      // in yards: up to 12 high and 8 high as it crosses the end line, so a good kick goes between
+      // the uprights (the crossbar 3⅓ up, their tops 15), then drops into the net behind them
       const ball = p < 0.25 ? [lerp(X0, hold, seg(p, 0.12, 0.25)), 26.65, 0.5]
-        : [lerp(hold, goalX, t), 26.65 + (good ? 0 : missY * t), Math.sin(Math.PI * t * 0.6) * 16 + t * 4];
+        : t < 1 ? [lerp(hold, goalX, t), 26.65 + (good ? 0 : missY * t),
+          Math.sin(Math.PI * t * 0.77) * 12 + 0.5 * (1 - t)]
+          : [goalX + dir * 2.5 * t2, 26.65 + (good ? 0 : missY * (1 + 0.1 * t2)), 7.95 - 5 * t2];
       return { pl, ball, label: { at: [hold - dir * 2, 25.4], text: last((sim.roster[r[A]] || [""])[0]) || "K" } };
     }
     // ---- a play from scrimmage (run, pass, sack, kneel, spike, penalty, two-point try)
@@ -480,126 +511,245 @@
     return { pl, ball, label: labelText ? { at, text: labelText } : null };
   }
 
-  function drawField(st, g, play, fr, conf) {
-    const { ctx, w, h } = st.cv;
-    const sim = st.sim;
-    const q = play ? play[Q] : 1;
-    ctx.clearRect(0, 0, w, h);
-    // the stadium
+  const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+  /* Paint on the grass (the live field's paint()): ``k`` yards to the font's em, turned ``turn``
+     quarter-turns from reading along +x with its top toward the far sideline. The caller sets the
+     font at 100px, centred on its baseline. */
+  function paintOn(ctx, g, x, y, k, turn, txt) {
+    const [a, b, c, d, e, f] = g.J(x, y);
+    const R = [[1, 0, 0, -1], [0, 1, 1, 0], [-1, 0, 0, 1], [0, -1, -1, 0]][turn];
+    const ux = R[0] * k, uy = R[1] * k, vx = R[2] * k, vy = R[3] * k;   // the text's right and down, in yards
+    ctx.save();
+    ctx.transform((a * ux + c * uy) / 100, (b * ux + d * uy) / 100,
+      (a * vx + c * vy) / 100, (b * vx + d * vy) / 100, e, f);
+    ctx.fillText(txt, 0, 0);
+    ctx.restore();
+  }
+  //: Patches of grass, [x0, x1, y0, y1] in the camera's yards, filled as one.
+  function fillQuads(ctx, g, quads, style, alpha = 1) {
+    ctx.beginPath();
+    quads.forEach(([x0, x1, y0, y1]) => {
+      [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].forEach(([x, y], n) => {
+        const [a, b] = g.at(x, y);
+        n ? ctx.lineTo(a, b) : ctx.moveTo(a, b);
+      });
+      ctx.closePath();
+    });
+    ctx.globalAlpha = alpha; ctx.fillStyle = style; ctx.fill(); ctx.globalAlpha = 1;
+  }
+  function shape(ctx, g, pts) {
+    ctx.beginPath();
+    pts.forEach(([x, y, z], n) => { const [a, b] = g.at(x, y, z || 0); n ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
+    ctx.closePath();
+  }
+  function pill(ctx, x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  /* The grass and its paint for one size and one pair of end zones, drawn once and kept: it
+     changes only when the ends change at a quarter's turn. */
+  function fieldLayer(st, g, leftTeam) {
+    const { w, h, dpr } = st.cv, sim = st.sim, col = st.colours;
+    const names = [sim.away, sim.home].map((c) => String(teamInfo(c).nick || c).toUpperCase().slice(0, 12));
+    if (st._logo === undefined) {                          // the home club's mark at midfield, as the live field has
+      st._logo = null;
+      const url = typeof logoUrl === "function" ? logoUrl(sim.home, "nfl", 64) : "";
+      if (url) {
+        const img = new Image();
+        img.onload = () => { st._logo = img; st._field = null; if (!st.playing) draw(st); };
+        img.src = url;
+      }
+    }
+    const key = [w, h, dpr, leftTeam, col.join(), names.join(), st._logo ? 1 : 0].join("|");
+    if (st._field && st._field.key === key) return st._field.cv;
+    const cv = document.createElement("canvas");
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = FIELD_W, mid = W / 2;
+    // the stadium, the field's shadow on it and the field's near edge
     const sky = ctx.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, "#07130d"); sky.addColorStop(1, "#0b1f14");
     ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
-    const poly = (pts, fill, stroke) => {
-      ctx.beginPath();
-      pts.forEach(([X, Y], n) => { const [sx, sy] = g.p(X, Y); n ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
-      ctx.closePath();
-      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-      if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
-    };
-    // grass, striped every five yards
-    for (let x = 0; x < 100; x += 5) poly([[x, 0], [x + 5, 0], [x + 5, FIELD_W], [x, FIELD_W]], (x / 5) % 2 ? "#1f5a32" : "#236437");
-    // the end zones in the colours of the clubs defending them this quarter
-    const leftTeam = homeRight(q) ? 1 : 0;                 // the home side attacks right, so defends the left
-    const codes = [sim.away, sim.home];
-    const col = st.colours;
-    [[-10, 0, leftTeam], [100, 110, 1 - leftTeam]].forEach(([a, b, side]) => {
-      poly([[a, 0], [b, 0], [b, FIELD_W], [a, FIELD_W]], col[side]);
-      const [cx, cy, s] = g.p((a + b) / 2, FIELD_W / 2);
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(a < 0 ? -Math.PI / 2 : Math.PI / 2);
-      ctx.fillStyle = "rgba(255,255,255,.92)";
-      ctx.font = `900 ${Math.round(Math.min(w * 0.042, h * 0.12) * s)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(teamInfo(codes[side]).nick.toUpperCase().slice(0, 12), 0, 0);
-      ctx.restore();
-    });
-    // lines and numbers
-    ctx.lineWidth = Math.max(1, w / 900);
-    for (let x = 0; x <= 100; x += 5) {
-      ctx.beginPath();
-      const [x1, y1] = g.p(x, 0), [x2, y2] = g.p(x, FIELD_W);
-      ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
-      ctx.strokeStyle = x === 0 || x === 100 ? "rgba(255,255,255,.95)" : "rgba(255,255,255,.55)";
-      ctx.stroke();
-    }
-    poly([[-10, 0], [110, 0], [110, FIELD_W], [-10, FIELD_W]], null, "rgba(255,255,255,.85)");
-    ctx.fillStyle = "rgba(255,255,255,.55)";
-    for (let x = 10; x <= 90; x += 10) {
-      const n = x <= 50 ? x : 100 - x;
-      [[x, 7], [x, FIELD_W - 7]].forEach(([X, Y]) => {
-        const [sx, sy, s] = g.p(X, Y);
-        ctx.font = `800 ${Math.round(w * 0.022 * s)}px system-ui, sans-serif`;
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText(String(n), sx, sy);
+    const [ex0, ey] = g.at(-14, -4, -2.5), [ex1] = g.at(114, -4, -2.5);
+    ctx.save(); ctx.translate((ex0 + ex1) / 2, ey + 3); ctx.scale((ex1 - ex0) * 0.5, Math.max(8, h * 0.05));
+    const under = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    under.addColorStop(0, "rgba(0,0,0,.55)"); under.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = under; ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    shape(ctx, g, [[-14, -4, 0], [114, -4, 0], [114, -4, -2.5], [-14, -4, -2.5]]);
+    ctx.fillStyle = "#0b0f14"; ctx.fill();
+    // the apron, the turf, mown light and dark every five yards
+    fillQuads(ctx, g, [[-14, 114, -4, W + 4]], "#1b4824");
+    fillQuads(ctx, g, [[-10, 110, 0, W]], "#2d7835");
+    const light = [], dark = [];
+    for (let x = 0; x < 100; x += 5) ((x / 5) % 2 ? dark : light).push([x, x + 5, 0, W]);
+    fillQuads(ctx, g, light, "#34873d"); fillQuads(ctx, g, dark, "#2b7133");
+    // the end zones in the colours of the clubs defending them this quarter, each name painted along
+    // its zone, tops toward the end line, sized to fit (the live field's zone())
+    ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    [[-10, leftTeam, 1], [100, 1 - leftTeam, 3]].forEach(([x0, side, turn]) => {
+      fillQuads(ctx, g, [[x0, x0 + 10, 0, W]], col[side]);
+      const name = names[side], n = name.length, cx = x0 + 5;
+      const step = Math.min(3.9, (W - 8) / Math.max(1, n)), k = Math.min(5.2, step * 1.25);
+      ctx.font = `900 100px ${FONT}`; ctx.fillStyle = "rgba(255,255,255,.92)";
+      [...name].forEach((ch, i) => {
+        const t = (i - (n - 1) / 2) * step;
+        if (turn === 1) paintOn(ctx, g, cx + k * 0.36, mid + t, k, 1, ch);
+        else paintOn(ctx, g, cx - k * 0.36, mid - t, k, 3, ch);
       });
+    });
+    // the light falling off toward the far side
+    const farY = g.at(50, W + 4)[1], nearY = g.at(50, -4)[1];
+    const depth = ctx.createLinearGradient(0, farY, 0, nearY);
+    depth.addColorStop(0, "rgba(0,0,0,.34)"); depth.addColorStop(0.55, "rgba(0,0,0,.08)");
+    depth.addColorStop(1, "rgba(255,255,255,.05)");
+    fillQuads(ctx, g, [[-14, 114, -4, W + 4]], depth);
+    if (st._logo) {
+      const [a, b, c, d, e, f] = g.J(50, mid), s = 9;
+      ctx.save(); ctx.globalAlpha = 0.3; ctx.transform(a * s, b * s, -c * s, -d * s, e, f);
+      ctx.drawImage(st._logo, -0.5, -0.5, 1, 1); ctx.restore();
     }
-    // hash marks
-    ctx.strokeStyle = "rgba(255,255,255,.35)";
+    // the white paint: yard lines, the goal lines wider, the border; then the ticks. A line keeps at
+    // least half a pixel either side, so it shows on a phone.
+    const u = g.J(50, mid)[0];
+    const lw = Math.max(0.13, 0.55 / u), gw = Math.max(0.22, 0.8 / u), tw = Math.max(0.07, 0.4 / u);
+    const paint = [[-gw, gw, 0, W], [100 - gw, 100 + gw, 0, W],
+      [-10, 110, -0.3, 0], [-10, 110, W, W + 0.3], [-10.3, -10, -0.3, W + 0.3], [110, 110.3, -0.3, W + 0.3]];
+    for (let x = 5; x < 100; x += 5) paint.push([x - lw, x + lw, 0, W]);
+    fillQuads(ctx, g, paint, "#f4f6f1", 0.9);
+    const ticks = [];
     for (let x = 1; x < 100; x++) {
       if (x % 5 === 0) continue;
-      [23.6, 29.7].forEach((Y) => { const [a1, b1] = g.p(x, Y - 0.4), [a2, b2] = g.p(x, Y + 0.4); ctx.beginPath(); ctx.moveTo(a1, b1); ctx.lineTo(a2, b2); ctx.stroke(); });
+      for (const [y0, y1] of [[0.4, 1.1], [23.25, 23.92], [29.41, 30.08], [W - 1.1, W - 0.4]]) {
+        ticks.push([x - tw, x + tw, y0, y1]);
+      }
     }
-    // goal posts
-    [-10, 110].forEach((X) => {
-      const [bx, by, s] = g.p(X, FIELD_W / 2);
-      const hgt = h * 0.2 * s, half = (g.p(X, FIELD_W / 2 + 3.1)[0] - g.p(X, FIELD_W / 2 - 3.1)[0]) / 2 || w * 0.012;
-      ctx.strokeStyle = "#ffd23f"; ctx.lineWidth = Math.max(2, w / 360);
-      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, by - hgt * 0.55);
-      ctx.moveTo(bx - Math.max(half, w * 0.012), by - hgt * 0.55); ctx.lineTo(bx + Math.max(half, w * 0.012), by - hgt * 0.55);
-      ctx.moveTo(bx - Math.max(half, w * 0.012), by - hgt * 0.55); ctx.lineTo(bx - Math.max(half, w * 0.012), by - hgt * 1.15);
-      ctx.moveTo(bx + Math.max(half, w * 0.012), by - hgt * 0.55); ctx.lineTo(bx + Math.max(half, w * 0.012), by - hgt * 1.15);
-      ctx.stroke();
-    });
-    // the line of scrimmage and the line to gain
+    fillQuads(ctx, g, ticks, "#f4f6f1", 0.55);
+    // the numbers, two yards tall, their tops nine yards in from each sideline, the arrows pointing
+    // to the nearer goal; the far side's read from the far sideline
+    ctx.font = `800 100px ${FONT}`;
+    for (let x = 10; x <= 90; x += 10) {
+      const v = String(x > 50 ? 100 - x : x);
+      for (const [y, turn] of [[8, 0], [W - 8, 2]]) {
+        const sg = turn ? -1 : 1;
+        ctx.fillStyle = turn ? "rgba(244,246,241,.45)" : "rgba(244,246,241,.84)";
+        paintOn(ctx, g, x - 1.05 * sg, y - 0.85 * sg, 2.7, turn, v[0]);
+        paintOn(ctx, g, x + 1.05 * sg, y - 0.85 * sg, 2.7, turn, v[1]);
+        if (x !== 50) {
+          const ax = x < 50 ? x - 2.35 : x + 2.35, dir = x < 50 ? -1 : 1;
+          shape(ctx, g, [[ax + dir * 0.75, y], [ax - dir * 0.15, y - 0.45], [ax - dir * 0.15, y + 0.45]]);
+          ctx.fillStyle = turn ? "rgba(244,246,241,.45)" : "rgba(244,246,241,.72)"; ctx.fill();
+        }
+      }
+    }
+    // a rim of light along the near edge
+    const [r0x, r0y] = g.at(-14, -4), [r1x, r1y] = g.at(114, -4);
+    ctx.beginPath(); ctx.moveTo(r0x, r0y); ctx.lineTo(r1x, r1y);
+    ctx.strokeStyle = "rgba(255,255,255,.16)"; ctx.lineWidth = 1.5; ctx.stroke();
+    st._field = { key, cv };
+    return cv;
+  }
+
+  /* A goal post as the live field stands it: the padded base behind the end line, the gooseneck
+     forward to it, the crossbar over it and the uprights. */
+  function drawPost(ctx, g, xEnd, out) {
+    const mid = FIELD_W / 2, xb = xEnd + out * POST.back, zb = POST.bar, zt = zb + POST.up, hw = POST.half;
+    const u = g.J(xb, mid)[0], [px, py] = g.at(xb, mid, 0), pw = u * 1.1;
+    ctx.beginPath(); ctx.ellipse(px, py, pw * 1.6, pw * 0.5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0,0,0,.4)"; ctx.fill();
+    const trace = () => {
+      ctx.beginPath();
+      let [x, y] = g.at(xb, mid, 0); ctx.moveTo(x, y);
+      [x, y] = g.at(xb, mid, zb - 0.7); ctx.lineTo(x, y);
+      const [cx, cy] = g.at(xb, mid, zb), [nx, ny] = g.at(xEnd + out * 1.2, mid, zb);
+      ctx.quadraticCurveTo(cx, cy, nx, ny);
+      [x, y] = g.at(xEnd, mid, zb); ctx.lineTo(x, y);
+      [x, y] = g.at(xEnd, mid - hw, zt); ctx.moveTo(x, y);
+      [x, y] = g.at(xEnd, mid - hw, zb); ctx.lineTo(x, y);
+      [x, y] = g.at(xEnd, mid + hw, zb); ctx.lineTo(x, y);
+      [x, y] = g.at(xEnd, mid + hw, zt); ctx.lineTo(x, y);
+    };
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    trace(); ctx.strokeStyle = "#6f540d"; ctx.lineWidth = Math.max(2.4, u * 0.9); ctx.stroke();
+    trace(); ctx.strokeStyle = "#f7cf4f"; ctx.lineWidth = Math.max(1.3, u * 0.52); ctx.stroke();
+    const ty = g.at(xb, mid, POST.pad)[1];
+    const fill = ctx.createLinearGradient(px - pw / 2, 0, px + pw / 2, 0);
+    fill.addColorStop(0, "#1c2a44"); fill.addColorStop(0.45, "#3f5a8c"); fill.addColorStop(1, "#16213a");
+    pill(ctx, px - pw / 2, ty, pw, py - ty, pw / 2); ctx.fillStyle = fill; ctx.fill();
+  }
+
+  function drawField(st, g, play, fr, conf) {
+    const { ctx, w, h } = st.cv;
+    const q = play ? play[Q] : 1;
+    const col = st.colours, W = FIELD_W, mid = W / 2;
+    const leftTeam = homeRight(q) ? 1 : 0;                 // the home side attacks right, so defends the left
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(fieldLayer(st, g, leftTeam), 0, 0, w, h);
+    // the line of scrimmage and the line to gain, glowing as the live field's do
     if (play && [RUN, PASS, INC, SACK, INT, KNEEL, SPIKE, PEN].includes(play[KIND])) {
       const los = absX(play[Q], play[POS], play[YL]);
       const dir = attackRight(play[Q], play[POS]) ? 1 : -1;
-      const line = (X, c, wd) => { const [a1, b1] = g.p(X, 0), [a2, b2] = g.p(X, FIELD_W); ctx.strokeStyle = c; ctx.lineWidth = wd; ctx.beginPath(); ctx.moveTo(a1, b1); ctx.lineTo(a2, b2); ctx.stroke(); };
-      line(los, "rgba(80,160,255,.9)", Math.max(2, w / 420));
-      if (play[DN] && play[YL] + play[DIST] < 100) line(los + dir * play[DIST], "rgba(255,214,10,.95)", Math.max(2, w / 420));
+      const bar = (x, c) => {
+        fillQuads(ctx, g, [[x - 0.9, x + 0.9, 0, W]], c, 0.3);
+        fillQuads(ctx, g, [[x - 0.3, x + 0.3, 0, W]], c);
+      };
+      bar(los, "#7cc0ff");
+      if (play[DN] && play[YL] + play[DIST] < 100) bar(los + dir * play[DIST], "#ffd84d");
     }
-    if (!fr) return;
-    // the players, far side first
-    const dots = fr.pl.slice().sort((a, b) => a[1] - b[1]);
-    const rad = Math.max(3.2, w / 140);
-    dots.forEach(([X, Y, side, tag]) => {
-      const [sx, sy, s] = g.p(X, Y);
-      const r = rad * s;
-      ctx.beginPath(); ctx.ellipse(sx, sy + r * 0.9, r * 1.1, r * 0.45, 0, 0, Math.PI * 2);
+    // the players, far side first; a man behind a post is hidden by it, a man in front hides it
+    const man = ([X, Y, side, tag]) => {
+      const [sx, sy, u] = g.p(X, Y);
+      const r = Math.max(2.6, u * 0.95), J = g.J(X, W - Y);
+      const flat = clamp(Math.abs(J[3]) / J[0], 0.3, 1) * 0.5;   // the grass's own squash, then half again
+      ctx.beginPath(); ctx.ellipse(sx, sy, r * 1.1, r * 1.1 * flat, 0, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fill();
-      ctx.beginPath(); ctx.arc(sx, sy - r * 0.2, r, 0, Math.PI * 2);
+      const [bx, by] = g.p(X, Y, r / u);
+      ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2);
       ctx.fillStyle = col[side]; ctx.fill();
       ctx.lineWidth = tag === "*" ? Math.max(2, r * 0.45) : Math.max(1, r * 0.22);
       ctx.strokeStyle = tag === "*" ? "#ffffff" : "rgba(255,255,255,.75)"; ctx.stroke();
       if (tag && tag !== "*" && w > 520) {
-        ctx.fillStyle = "#fff"; ctx.font = `800 ${Math.round(r * 0.95)}px system-ui, sans-serif`;
-        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(tag, sx, sy - r * 0.2);
+        ctx.fillStyle = "#fff"; ctx.font = `800 ${Math.round(r * 0.95)}px ${FONT}`;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(tag, bx, by);
       }
-    });
+    };
+    const dots = fr ? fr.pl.slice().sort((a, b) => a[1] - b[1]) : [];
+    dots.filter((d) => W - d[1] > mid).forEach(man);
+    drawPost(ctx, g, -10, -1); drawPost(ctx, g, 110, 1);
+    dots.filter((d) => W - d[1] <= mid).forEach(man);
+    if (!fr) return;
     // the flag
     if (fr.flag) {
-      const [fx, fy, s] = g.p(fr.flag[0], fr.flag[1]);
-      ctx.fillStyle = "#ffd60a"; ctx.fillRect(fx - 4 * s, fy - 8 * s, 8 * s, 6 * s);
+      const [fx, fy, u] = g.p(fr.flag[0], fr.flag[1]), s = Math.max(6, u * 1.2);
+      ctx.fillStyle = "#ffd60a"; ctx.fillRect(fx - s / 2, fy - s * 0.9, s, s * 0.7);
     }
-    // the ball
-    const [bx, by, bs] = g.p(fr.ball[0], fr.ball[1]);
-    const lift = fr.ball[2] * (h / 70) * bs;
-    if (lift > 2) { ctx.beginPath(); ctx.ellipse(bx, by, 4 * bs, 1.8 * bs, 0, 0, Math.PI * 2); ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fill(); }
-    ctx.save(); ctx.translate(bx, by - lift - rad * 0.4);
-    ctx.rotate(-0.5);
-    ctx.beginPath(); ctx.ellipse(0, 0, Math.max(3.5, rad * 0.95) * bs, Math.max(2.2, rad * 0.58) * bs, 0, 0, Math.PI * 2);
+    // the ball, its height in yards, over its shadow when it is in the air
+    const [X, Y, Z] = fr.ball, [gx, gy, bu] = g.p(X, Y);
+    const rx = Math.max(3.5, bu * 0.95), ry = Math.max(2.2, bu * 0.58);
+    if (Z > 0.3) {
+      ctx.beginPath(); ctx.ellipse(gx, gy, rx * 1.1, ry * 0.7, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fill();
+    }
+    const [bx, by] = g.p(X, Y, Math.max(0, Z) + ry / bu);
+    ctx.save(); ctx.translate(bx, by); ctx.rotate(-0.5);
+    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
     ctx.fillStyle = "#8a4b22"; ctx.fill(); ctx.strokeStyle = "#f3e6d8"; ctx.lineWidth = 1; ctx.stroke();
+    if (rx >= 5) { ctx.beginPath(); ctx.moveTo(-rx * 0.38, 0); ctx.lineTo(rx * 0.38, 0); ctx.stroke(); }
     ctx.restore();
-    // the name on the man with the ball
+    // the name over the man with the ball
     if (fr.label && fr.label.text) {
-      const [lx, ly, ls] = g.p(fr.label.at[0], fr.label.at[1]);
+      const [lx, ly, lu] = g.p(fr.label.at[0], fr.label.at[1]);
       const txt = fr.label.text;
-      ctx.font = `800 ${Math.max(9, Math.round(w * 0.016 * ls))}px system-ui, sans-serif`;
+      ctx.font = `800 ${Math.max(9, Math.round(w * 0.016))}px ${FONT}`;
       const tw = ctx.measureText(txt).width + 8;
-      const ty = ly - rad * 2.6 * ls - 10;
-      ctx.fillStyle = "rgba(8,12,10,.82)"; ctx.fillRect(lx - tw / 2, ty - 8, tw, 15);
-      ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(txt, lx, ty);
+      const ty = Math.max(9, ly - Math.max(2.6, lu * 0.95) * 2.4 - 10);
+      const tx = clamp(lx, tw / 2 + 2, w - tw / 2 - 2);
+      ctx.fillStyle = "rgba(8,12,10,.82)"; ctx.fillRect(tx - tw / 2, ty - 8, tw, 15);
+      ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(txt, tx, ty);
     }
     // confetti
     if (conf && conf.length) {
@@ -777,14 +927,17 @@
     if (!cv) return;
     const wrap = cv.parentElement;
     const w = Math.max(280, wrap.clientWidth || 600);
-    const h = Math.round(clamp(w * (w < 600 ? 0.62 : 0.43), 200, 420));
+    // as tall as the camera's box needs at this width
+    const box = camBox(camFor(w));
+    const h = Math.round(clamp(((w - 12) * (box.y1 - box.y0)) / (box.x1 - box.x0) + 12, 200, 460));
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     cv.style.height = `${h}px`;
     const ctx = cv.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    st.cv = { el: cv, ctx, w, h };
+    st.cv = { el: cv, ctx, w, h, dpr };
     st.geo = Geo(w, h);
+    st._field = null;
   }
 
   function play(st) {
