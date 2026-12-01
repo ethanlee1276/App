@@ -3,6 +3,12 @@
   "entries": [
     {
       "date": "2026-12-01",
+      "kind": "refuse",
+      "title": "College rest and return minutes, goalie score effects and other settings stay as they are",
+      "body": "More of the board's own settings were measured on seasons they were not fitted on. College basketball still borrows two minutes tables from the pros. After missing games, college players really do play far fewer minutes than the pro table assumes (about 11%, 18% and 32% fewer after one, two to four, and five or more missed games), and college's own table read points better in every season, but assists and threes lost a season or two by a hair, so the table stays until another season settles it. College's rest table was mixed the same way. Dropping the cut a bench player's minutes take read worse in both leagues. In hockey, a goalie's saves read no better with score effects, a longer or shorter memory for team shots, or his save rate pulled harder or softer toward the league, and a skater back from missed games plays his old minutes. None of them moves a number."
+    },
+    {
+      "date": "2026-12-01",
       "kind": "model",
       "title": "Hockey goalie saves read the rink's shot count",
       "body": "A shot on goal is the home rink scorer's call, and a goalie's saves are the shots he faces minus the goals, so a rink that counts more shots hands him more saves. The shots a goalie faces come from his team's shots allowed and the opponent's shots taken, and those numbers were counted in their own rinks, half of them each team's own. Now tonight's rink is read against the rinks behind both numbers. Florida's scorer counts the most shots and Chicago's and Carolina's the fewest. Measured on five seasons of box scores, every start run through the board's own saves number and each judged on a season it was not fitted on: saves read closer in every season at both lines, for every start and for established starters, and the misses got smaller. Rinks change scorers, so this read forgets old seasons faster than the blocked-shot read does. The step is small: nine starts in ten move 0.3% or less either way."

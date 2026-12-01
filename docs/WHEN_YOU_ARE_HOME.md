@@ -9883,6 +9883,29 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**Round eighteen: nothing ships** (1 December; nothing to run). The board's own settings, measured on five seasons
+each held out, with every live read on both sides:
+
+- **College return minutes (the strongest near-miss).** College borrows the NBA's first-game-back minutes (0.96
+  after one missed game, 0.92 after two to four, 0.84 after five or more). College's own, fitted on the other
+  seasons and steady in every fold, is far deeper: 0.89, 0.82, 0.68. Points read closer in every season and check at
+  college's table and at half of it; rebounds at half; but assists lost 2022 and 2025's squared error at the full
+  table and tied at half, and threes lost 2023-2024's squared error at both. Minutes feed every market, so it stays
+  until 2026-27 can settle it (1.9% of college player-games are returners).
+- **College rest table** (the WNBA's: a week off 0.96, back-to-back 0.99, three in four 1.01). College's own is
+  steady (0.977, 1.011, 1.020): no rest step, college's table or half of it all beat the WNBA's in most cells,
+  rebounds in every one, but points and threes lost a few 2025-26 cells by 0.001% to 0.009%.
+- **The bench minutes cut** (x0.98): bench players do play 2% more than projected against starters in both leagues,
+  but dropping or halving the cut read worse in nearly every cell; their rates run the other way.
+- **Hockey.** Goalie score effects (his side's expected goal edge): worse. Team shot memory for saves at 20 or 80
+  games against 40: worse. His save rate pulled toward the league by 300, 1,200 or 2,400 shots against 600: mixed
+  (more shrink read the lines better 2022-2025, worse in 2026 and in 2022's squared error). A skater back from
+  missed games plays his old ice time (0.98 to 1.03, no steady lean): no read needed.
+- **NBA rest and production.** A player's output a minute by rest class: no steady lean in any season.
+- **Not measurable yet.** The game total's step (half the total's excess credited, from the WNBA script, never
+  fitted) and a hockey game-total read both need closing totals the walks do not have; the box keeps them since this
+  season.
+
 **AKZ. Hockey goalie saves read the rink's shot count** (step 1095; 1 December; nothing to run; off without a
 deploy: `sudo ./deploy/setenv.sh NHL_RINK_SAVES off`). A shot on goal is the home rink scorer's call, and a goalie's
 saves are the shots he faces less the goals. The shots he faces are read off his team's shots allowed and the
