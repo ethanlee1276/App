@@ -101,7 +101,8 @@ def test_college_points_only_and_the_switch():
     old = _switch(None)
     try:
         assert H.faced_on("cbb", "pts") and H.faced_on("cbb")
-        for sport, market in (("cbb", "reb"), ("cbb", "ast"), ("cbb", "pra"), ("cbb", "fg3m"), ("nba", "pts"),
+        # college threes read their tries the same way since step ALF (tests/test_cbb_threes_read_against_offenses_faced)
+        for sport, market in (("cbb", "reb"), ("cbb", "ast"), ("cbb", "pra"), ("nba", "pts"), ("nba", "fg3m"),
                               ("wnba", "pts")):
             assert not H.faced_on(sport, market), (sport, market)
         _switch("off")
@@ -160,7 +161,7 @@ def test_the_build_meets_the_two_reads_after_the_base_schedule():
     build = (ROOT / "nba_build.py").read_text(encoding="utf-8")
     assert "_dvp0.board_faced(conn, args.league, args.date, _dvp_last)" in build
     i_sched = build.index("_dm = round(_dm / _ds, 4)")
-    i_faced = build.index("_dvp0.blend_faced(_dm, _fm)")
+    i_faced = build.index("_dvp0.blend_faced(_dm, _fm, prop.market)")
     i_home = build.index("# HOME COURT (step AJV)")
     assert i_sched < i_faced < i_home
     assert '"dvp_mult": _dm, "dvp_note": _dn,' in build

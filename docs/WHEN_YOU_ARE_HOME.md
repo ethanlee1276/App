@@ -9883,6 +9883,28 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**ALF. College threes read each defence's tries against the offenses it faced** (step 1101; 1 December; nothing
+to run; off without a deploy, college points' faced read staying: `sudo ./deploy/setenv.sh CBB_THREES_FACED off`).
+College offenses differ far more in how often they shoot threes than in how well. Since AJR/AJT a defence's threes
+read the tries it allows, so one that met three volume-shooting offenses read as if it hands out threes. Its tries
+are now read the way college points are (AKY): each game's tries allowed over that offense's own tries a game so
+far (shrunk toward the league's by 8 games), the defence's read their mean over the league's, shrunk as every
+factor is. Tonight's threes multiplier meets the raw read three quarters of the way to it, each with his base's
+schedule read back. On five college seasons of box scores (2022-2026, each held out, home court on both sides),
+threes read closer in every season at the practice line and a book-like line, every priced player-game and the
+20+ minute regulars, on the board's curve today and after the count switch, and in the squared error, at a
+quarter, a half, three quarters and all of it, more with each: three quarters ships (Brier 0.010% to 0.028%
+closer, squared error 0.027% to 0.056%). The card's note says how far it went ("three quarters of the way").
+
+- **The NBA's tries, read the same way:** at an eighth to all of it, closer in 49 of 50 checks, but 2023's
+  regulars at the book-like line after the count switch read worse by 0.0001% at the smallest size, and the gain
+  was under 0.003%. It reads as before.
+- **Basketball defences per possession** (a defence's per-game numbers carry its pace, and tonight's total carries
+  it again): on the NBA's total walk, points read worse in every season, rebounds and assists were mixed. On
+  college's (ALB's own-games total on both sides), the squared error read closer in every season for points,
+  rebounds and assists, but points read worse at the lines in nearly every season and rebounds and assists were
+  mixed there. The lines are what the picks are made at, so both leagues keep their per-game read.
+
 **Round twenty-seven: five more defence reads, refused** (1 December; nothing to run). ALE worked for college run
 defences, so I tried the same family of reads on the other boards. None of them changes a number.
 

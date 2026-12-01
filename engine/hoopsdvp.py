@@ -422,22 +422,55 @@ def board_ratings(conn, sport: str, date: str) -> tuple[dict, bool]:
 #: whole of it lost 2022's regulars' squared error by 0.001%, and with the arena read at k = 82 or without it half
 #: held as well. Rebounds, assists and PRA lost a season each, so they read as before. Off without a deploy:
 #: ``sudo ./deploy/setenv.sh CBB_DEFENSE_FACED off``.
-FACED_MARKETS = {"cbb": ("pts",)}
+#:
+#: THE THREE-POINT TRIES A DEFENCE ALLOWED, READ AGAINST THE OFFENSES IT FACED (step ALF, 1 December 2026). College
+#: offenses differ far more in how often they shoot threes than in how well, so a defence's tries allowed (the threes
+#: read since AJR/AJT) carry its schedule too: one that met three volume-shooting offenses reads as if it hands out
+#: threes. Each game's tries allowed is read over that offense's own tries a game so far (FACED_SOURCE: the log rows
+#: read are the tries), the same walk and shrink as the points. Five college seasons of box scores (2022-2026), each
+#: held out, with home court on both sides: closer in every season at the practice line and a book-like line, every
+#: priced player-game and the 20+ minute regulars, on the board's curve today and after the count switch, and in the
+#: squared error, at a quarter, a half, three quarters and all of the faced read, more with each. Three quarters
+#: ships (Brier 0.010% to 0.028% closer, squared error 0.027% to 0.056%). The NBA's tries read the same way lost one
+#: check of fifty by 0.0001% and gained under 0.003%, so it reads as before. Off without a deploy, the points staying:
+#: ``sudo ./deploy/setenv.sh CBB_THREES_FACED off``.
+FACED_MARKETS = {"cbb": ("pts", "fg3m")}
 FACED_ENV = "CBB_DEFENSE_FACED"
+#: A market's own switch beside FACED_ENV (both must be on).
+FACED_MARKET_ENVS = {"fg3m": "CBB_THREES_FACED"}
+#: The log market a faced read walks, where it is not the market itself: the threes read from the tries allowed.
+FACED_SOURCE = {"fg3m": "fg3a"}
 #: How much of the faced read reaches tonight's multiplier (a geometric weight: 0.5 is the middle of the two).
 FACED_WEIGHT = 0.5
+#: A market's own weight, where it is not FACED_WEIGHT.
+FACED_WEIGHTS = {"fg3m": 0.75}
 #: An offense's own level a game so far this season, shrunk toward the league's by this many games.
 OFFENSE_SHRINK = 8.0
 
 
 def faced_on(sport: str, market: str | None = None) -> bool:
-    """Does this league read the defences' points against the offenses they faced (`FACED_MARKETS`, the switch);
-    with ``market``, in that market?"""
+    """Does this league read the defences against the offenses they faced (`FACED_MARKETS`, the switch); with
+    ``market``, in that market (and its own switch, `FACED_MARKET_ENVS`)?"""
     import os
     markets = FACED_MARKETS.get(str(sport or "").lower()) or ()
     if not markets or (market is not None and market not in markets):
         return False
-    return os.environ.get(FACED_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+    off = ("off", "0", "no", "false")
+    if os.environ.get(FACED_ENV, "on").strip().lower() in off:
+        return False
+    own = FACED_MARKET_ENVS.get(market) if market is not None else None
+    return not own or os.environ.get(own, "on").strip().lower() not in off
+
+
+def faced_weight(market: str | None) -> float:
+    """How much of the faced read reaches this market's multiplier (`FACED_WEIGHTS`, else `FACED_WEIGHT`)."""
+    return float(FACED_WEIGHTS.get(str(market or ""), FACED_WEIGHT))
+
+
+def faced_words(market: str | None) -> str:
+    """The faced weight said in words, for the card's note."""
+    w = faced_weight(market)
+    return {0.5: "halfway", 0.75: "three quarters of the way", 1.0: "all the way"}.get(w, f"{w:.0%} of the way")
 
 
 def ratings_faced(rows, markets=("pts",), before: str | None = None, shrink: float = SHRINK_GAMES) -> dict:
@@ -505,10 +538,29 @@ def board_faced(conn, sport: str, date: str, last_season: bool) -> dict:
     if not markets or not faced_on(sport):
         return {}
     season = season_of(sport, date) - (1 if last_season else 0)
+    source = tuple(dict.fromkeys(FACED_SOURCE.get(m, m) for m in markets))
     rows = [tuple(r) for r in conn.execute(
         "SELECT period, team, opponent, market, value FROM player_game_logs WHERE sport=? AND season=? "
-        f"AND market IN ({','.join('?' * len(markets))})", (sport, season, *markets)).fetchall()]
-    return ratings_faced(rows, markets, before=None if last_season else date)
+        f"AND market IN ({','.join('?' * len(source))})", (sport, season, *source)).fetchall()]
+    out = ratings_faced(rows, source, before=None if last_season else date)
+    return _faced_keyed(out, markets)
+
+
+def _faced_keyed(out: dict, markets) -> dict:
+    """The faced read keyed by the market it prices: a read walked on another log market (`FACED_SOURCE`) moves to
+    its market, the threes carrying the tries' fields so `projection_mult` reads them at the tries' transfer."""
+    for m in markets:
+        src = FACED_SOURCE.get(m, m)
+        if src == m:
+            continue
+        for d in out.values():
+            got = d.pop(src, None)
+            if got is None:
+                continue
+            if m == "fg3m":
+                got = dict(got, tries_pg=got["pg"], league_tries=got["league"], tries_rank=got["rank"])
+            d[m] = got
+    return out
 
 
 def faced_mult(sport: str, rating: dict, opponent: str, market: str, hist: dict | None, season,
@@ -525,11 +577,12 @@ def faced_mult(sport: str, rating: dict, opponent: str, market: str, hist: dict 
     return mult
 
 
-def blend_faced(raw_mult: float, faced: float | None) -> float:
-    """The raw read's multiplier and the faced read's, met at FACED_WEIGHT (geometrically)."""
+def blend_faced(raw_mult: float, faced: float | None, market: str | None = None) -> float:
+    """The raw read's multiplier and the faced read's, met at the market's faced weight (geometrically)."""
     if faced is None or raw_mult <= 0 or faced <= 0:
         return raw_mult
-    return round(raw_mult ** (1.0 - FACED_WEIGHT) * faced ** FACED_WEIGHT, 4)
+    w = faced_weight(market)
+    return round(raw_mult ** (1.0 - w) * faced ** w, 4)
 
 
 def matchup_card(team: str, rating: dict, market: str, last_season: bool = False,

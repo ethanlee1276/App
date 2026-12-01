@@ -3,6 +3,12 @@
   "entries": [
     {
       "date": "2026-12-01",
+      "kind": "model",
+      "title": "College threes read each defense's three-point attempts against the offenses it faced",
+      "body": "College teams differ a lot in how many threes they shoot. A defense that has played three high-volume shooting teams looks like it gives up a lot of three-point attempts, when its schedule did that. College three-pointer picks now rate each defense's attempts allowed against the offenses it has faced, the way college points already do. Checked on five seasons of college games, each held out, the threes read closer in every season at the book's lines and in the average miss. The NBA was checked too and stays as it is."
+    },
+    {
+      "date": "2026-12-01",
       "kind": "refuse",
       "title": "Five more ways of reading a defense: these stay as they are",
       "body": "Rating college run defenses against the offenses they faced helped, so we tried the same family of ideas on the other boards. NFL defenses weighted toward their newest games came closest: rushing yards read closer at the lines in every season, but the typical miss grew in 2022, so it stays off. Reading a quarterback's rushing yards against tonight's defense, rating NFL and NBA defenses against the offenses they faced, and rating hockey teams' shots allowed and taken against the teams they played all helped in some seasons and hurt in others. None of them changes a pick."
