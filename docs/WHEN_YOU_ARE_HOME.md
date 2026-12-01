@@ -9883,6 +9883,28 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**Round twenty-seven: five more defence reads, refused** (1 December; nothing to run). ALE worked for college run
+defences, so I tried the same family of reads on the other boards. None of them changes a number.
+
+- **NFL defences that lean to their newer games.** A defence's rating weighs every earlier game this season the
+  same. Weighting the newer ones more (each game back counting less, half as much 3 to 32 games back, shrunk by the
+  count of games or by the weights) lost a season somewhere in every market. Backs' rushing yards came closest:
+  closer at both lines in every season from a half-life of 8 games on, but the squared error was worse in 2022 at
+  every half-life (by 0.007% to 0.07%).
+- **A quarterback's rushing yards against tonight's defence.** The NFL board reads no defence for them. Reading what
+  the defence gives up to quarterbacks on the ground, or to backs, at an eighth to three quarters of its strength,
+  was mixed season by season, as the box's own fit found in October.
+- **NFL defences read against the offenses they faced** (ALE's read, every rated stat): mixed in every market at
+  every weight from a tenth to all of it. The NFL's schedules are close to even; college's are not.
+- **NBA defences read against the offenses they faced** (college points' AKY): points, rebounds and assists were
+  mixed at half and full strength.
+- **Hockey's opponent reads against the teams they faced.** Shots allowed read over each shooting team's own level,
+  for shots on goal, held four seasons of five, but 2024 read worse for the 15-minute regulars at every weight.
+  Shots for read over the defences faced, for blocked shots, was mixed.
+- **Hockey's shots from every attempt** (misses and blocked tries steadying a skater's shot rate) waits: our box
+  files carry shots on goal only, and the play-by-play files that carry the misses need a source I could not
+  confirm from here. The box's own play-by-play table (nhl_shots) has them, so a weekly fit there is the way in.
+
 **ALE. College rushing defences read against the offenses they faced** (step 1100; 1 December; nothing to run;
 off without a deploy: `sudo ./deploy/setenv.sh CFB_DEFENSE_FACED off`). ALD read a player's form against the
 defences his games faced; this reads the defence's side the same way, as college basketball's points do (AKY). A

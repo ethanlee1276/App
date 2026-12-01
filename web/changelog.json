@@ -3,6 +3,12 @@
   "entries": [
     {
       "date": "2026-12-01",
+      "kind": "refuse",
+      "title": "Five more ways of reading a defense: these stay as they are",
+      "body": "Rating college run defenses against the offenses they faced helped, so we tried the same family of ideas on the other boards. NFL defenses weighted toward their newest games came closest: rushing yards read closer at the lines in every season, but the typical miss grew in 2022, so it stays off. Reading a quarterback's rushing yards against tonight's defense, rating NFL and NBA defenses against the offenses they faced, and rating hockey teams' shots allowed and taken against the teams they played all helped in some seasons and hurt in others. None of them changes a pick."
+    },
+    {
+      "date": "2026-12-01",
       "kind": "model",
       "title": "College run defenses are rated against the offenses they faced",
       "body": "A college defense that has played three weak running teams looks stingier than it is, and one that has faced three strong ones looks softer. The board now rates each college run defense partly against the running games it has actually faced, and uses that rating for running backs' and quarterbacks' rushing yards. Measured on three seasons, each on games it wasn't fitted on: closer in every one. Passing and receiving read better with the plain rating and keep it."
