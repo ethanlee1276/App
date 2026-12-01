@@ -181,7 +181,7 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
     # shades shooting efficiency (§6 — the World Cup resumption is the
     # season's premier mispriced window, and the rule keys on the GAP so
     # it prices every future break too).
-    from .context import env_factor, env_own_factor, layoff_adjustment, star_tax
+    from .context import early_factor, env_factor, env_own_factor, layoff_adjustment, star_tax
     env_m, env_note = env_factor(prop.get("game_total"), tune.key, prop.get("total_norm"))
     # THE TOTAL AGAINST HIS OWN GAMES (engine/nba/context.env_own_factor, step ALB): college points and assists read
     # tonight's total against the games his rate reads, not the league's average.
@@ -227,8 +227,13 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
     _lifted, _lift_note = _rates.lift_zero(stat, _rread, tune.key) if rate <= 0 else (None, "")
     if _lifted:
         rate, rates_m, rates_note = _lifted, 1.0, _lift_note
+    # A SEASON'S FIRST GAMES (engine/nba/context.early_factor, step ALG): the NBA's points and assists in a man's first
+    # ten games of a season, where his minutes base still reads his twenty. Not where the base reads this season's
+    # games alone (engine/nba/window): measured, those already run low.
+    early_m, early_note = (early_factor(tune.key, stat, prop.get("season_games")) if base_list is mbase
+                           else (1.0, None))
     proj = round(rate * proj_min * pmult * env_m * lay_m * dvp_m * shoot_m * rates_m * home_m * arena_m * usage_m
-                 * blow_m, 2)
+                 * blow_m * early_m, 2)
     # THE WALK FROM BASE TO FINAL (engine/chain), as the NFL's and MLB's
     # projections publish it: the pick page draws it, and the one board's
     # matchup check reads its measured Matchup step (engine/likelyboard).
@@ -250,11 +255,14 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
         _chain.step("shooting", shoot_m, shoot_note) if shoot_m != 1.0 else None,
         _chain.step("rates", rates_m, rates_note) if rates_m != 1.0 else None,
         _chain.step("blowout", blow_m, blow_note) if blow_m != 1.0 else None,
+        _chain.step("early", early_m, early_note or "") if early_m != 1.0 else None,
     ], proj, rate_per_min=round(rate, 4), minutes=proj_min)
     context_notes = [n for n in (env_note, lay_note, prop.get("dvp_note"), prop.get("home_note"),
                                  prop.get("arena_note"), prop.get("usage_note"), grow_note, shoot_note, rates_note,
-                                 blow_note, prop.get("lineup_note")) if n]
-    if base_list is not minutes:
+                                 blow_note, early_note, prop.get("lineup_note")) if n]
+    # Said only where the base read this season's games alone: the overtime-adjusted list (step AJS) is a new list
+    # every time, so asking after `minutes` itself said it of every prop that carried one.
+    if base_list is not mbase:
         context_notes.append(f"Minutes read from the {len(base_list)} games this season, "
                              f"not last season's end (measured: they read closer)")
     # THE ROTATION'S NEWS, said where it moved his minutes (measured

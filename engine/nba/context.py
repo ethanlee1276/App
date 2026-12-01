@@ -423,6 +423,73 @@ def layoff_adjustment(days: int | None, stat: str) -> tuple[float, str | None]:
                   f"and the tournament-worn alike")
 
 
+#: A SEASON'S FIRST GAMES (step ALG, 1 December 2026). In a man's first ten games of a season his twenty lean on last
+#: season's, and the board's number ran high. On the NBA's walk (five seasons of ESPN's box scores, every live read on
+#: both sides; the files' first season, with no season behind it, left out) his points came in about 9% under it in
+#: his first five games of a season and 2% under in the next five, his assists 10% and 1%, against level from his
+#: tenth game on. Points and assists times the factor for how many of this season's games he has played before tonight,
+#: fitted on the other seasons and taken three quarters of the way: closer in every held-out season (2023-2026) at the
+#: practice line and a book-like line, all and 20+ minute players, on today's curve and the count curve, and in the
+#: squared error, at every size from an eighth to all of it (points at three quarters: Brier 0.07% to 0.17%, squared
+#: error 0.06% to 0.22%, the early games' own 1.2% to 1.9%; assists 0.03% to 0.18%, 0.11% to 0.36%, 1.0% to 2.2%).
+#: On days the board reads a man's minutes base from this season's games alone (engine/nba/window, its other mode),
+#: his games 3 to 9 already come down with it, so the factor stays off them (pipeline.project). Scored that way in
+#: that mode, points and assists read closer in every season at every size too (at three quarters, points: Brier
+#: 0.07% to 0.16%, squared error 0.10% to 0.26%; assists 0.06% to 0.18%, 0.17% to 0.39%); left on there, the full
+#: points factor lost a season's squared error among 20+ minute players. Rebounds lost a season at every size and
+#: threes passed only at an eighth, so they keep their number; so do the combos (not measured), college and the
+#: WNBA. His games are every club's he played minutes in, counted from the stored box. Off without a deploy:
+#: ``sudo ./deploy/setenv.sh NBA_EARLY_SEASON off``.
+#: Fitted on every scored season (2023-2026), each band shrunk n/(n+1500) toward the rest of the season.
+EARLY_SEASON = {"nba": {"pts": (0.911, 0.981), "ast": (0.904, 0.990)}}
+EARLY_WEIGHT = 0.75
+EARLY_ENV = "NBA_EARLY_SEASON"
+#: His games this season before tonight: under five, then under ten.
+EARLY_BANDS = (5, 10)
+
+
+def early_on() -> bool:
+    """A season's first games read their measured factor (step ALG) unless the switch says off."""
+    import os
+    return os.environ.get(EARLY_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def season_games(conn, league: str, date: str) -> dict | None:
+    """``{player: games he played minutes in this season before date}``, every club's, from the stored box (step
+    ALG); None where the league reads no early-season factor, the switch is off, or the box cannot be read."""
+    if str(league or "").lower() not in EARLY_SEASON or not early_on():
+        return None
+    from ..seasons import season_of
+    try:
+        rows = conn.execute("SELECT player, COUNT(DISTINCT period) FROM player_game_logs WHERE sport=? "
+                            "AND market='min' AND season=? AND period < ? AND value > 0 GROUP BY player",
+                            (str(league).lower(), season_of(str(league).lower(), str(date)[:10]),
+                             str(date)[:10])).fetchall()
+    except Exception:                                     # noqa: BLE001 — no box, no factor
+        return None
+    return {r[0]: int(r[1]) for r in rows}
+
+
+def early_factor(league: str, stat: str, games) -> tuple[float, str | None]:
+    """``(multiplier, note or None)`` for a man ``games`` games into his season (step ALG): his band's measured
+    factor, three quarters of the way. 1.0 where the league or market was not measured, from his tenth game on, with
+    no count, or with the switch off."""
+    tab = (EARLY_SEASON.get(str(league or "").lower()) or {}).get(stat)
+    if not tab or games is None or not early_on():
+        return 1.0, None
+    try:
+        n = int(games)
+    except (TypeError, ValueError):
+        return 1.0, None
+    for band, upto in enumerate(EARLY_BANDS):
+        if 0 <= n < upto:
+            mult = round(tab[band] ** EARLY_WEIGHT, 4)
+            game = "His first game of the season" if n == 0 else f"Game {n + 1} of his season"
+            return mult, (f"{game} — a man's first games of a season run under a number that still leans on last "
+                          f"season's ({(mult - 1) * 100:+.0f}% on the projection; measured)")
+    return 1.0, None
+
+
 def star_tax(stat: str, side: str, proj: float,
              tune_key: str = "wnba") -> tuple[float, str | None]:
     """``(extra required edge, reason or None)`` — §7's rule set."""

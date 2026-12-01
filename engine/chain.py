@@ -74,6 +74,8 @@ STEP_LABELS = {
     # College's assists and threes read his minutes without tonight's blowout cut (engine/nba/minutes.blowout_skip,
     # step ALA): a big favourite's starters keep their assists and threes when their minutes fall.
     "blowout": "Blowout minutes left off",
+    # The NBA's points and assists in a man's first ten games of a season (engine/nba/context.early_factor, step ALG).
+    "early": "Early season",
 }
 
 #: Where the multiplying starts.

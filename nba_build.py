@@ -1496,6 +1496,10 @@ def main() -> None:
         # only once they have read closer, the twenty-game window otherwise.
         from engine.nba import window as _window
         minutes_window = _window.window_for(conn, args.league, args.date)
+        # HIS GAMES THIS SEASON before tonight, every club's (engine/nba/context.season_games, step ALG): a man's
+        # first ten read the early-season factor. None where the league reads none.
+        from engine.nba.context import season_games as _season_games
+        early_games = _season_games(conn, args.league, args.date)
         _clock.lap("history + rosters + injuries", "total norm + minutes window", _ht)
         print(f"  Minutes window      {minutes_window.get('window')} "
               f"({minutes_window.get('n', 0)} games of this season measured)")
@@ -2048,6 +2052,8 @@ def main() -> None:
                 "base_games": (_window.this_season(h.get("dates"), args.league,
                                                    minutes_window.get("season") or 0)
                                if minutes_window.get("window") == "season" else 0),
+                # Step ALG: none on file this season is his first game of it.
+                "season_games": (early_games.get(prop.player, 0) if early_games is not None else None),
                 # The context layer's inputs (engine/nba/context.py):
                 # tonight's total prices the scoring environment, and the
                 # gap since the team's last logged game prices the
