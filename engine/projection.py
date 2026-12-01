@@ -111,23 +111,45 @@ CAP_BOUNDS = {"nfl": (0.85, 1.18), "cfb": (0.70, 1.40)}
 HOME_STEP = {"pass_yds": 1.011, "rec_yds": 1.004}
 HOME_STEP_ENV = "NFL_HOME_STEP"
 
+#: COLLEGE'S VENUE (step AKU, 1 December 2026). College props read no venue either: the NFL-fitted script and total
+#: rules were switched off for college (engine/matchup), and nothing else reads home or road. On 2023-2025 walked the
+#: way the college board builds a prop (engine/cfb/props, its last twenty games, neutral sites and bowls left out), a
+#: back at home ran for 10% more against our number than on the road (7% to 19% each season), and a quarterback at
+#: home threw 6% FEWER passes (4% to 10%): the home side leads and runs, the road side trails and throws. With f fitted
+#: on the other seasons, rushing yards at half the step (x1.026) and pass attempts at the whole step (x0.967 at home,
+#: so x1.034 on the road) read closer in every season at the board's line and a book-like line, on priced games and
+#: regulars, with the squared error closer. Receiving, catches, passing yards, completions and carries missed in a
+#: season and read none. CFB_HOME_STEP=off undoes it.
+HOME_STEP_CFB = {"rush_yds": 1.026, "pass_att": 0.967}
+HOME_STEP_CFB_ENV = "CFB_HOME_STEP"
+
+#: Each league's table and its switch.
+_HOME_TABLES = {"nfl": (HOME_STEP, HOME_STEP_ENV), "cfb": (HOME_STEP_CFB, HOME_STEP_CFB_ENV)}
+
+#: How the reason names a market (the NFL's two kept as they were written).
+_HOME_WORDS = {"pass_att": "pass attempts"}
+
 
 def home_step(market: str, game, team, sport: str = "nfl") -> tuple[float, str]:
-    """``(multiplier, why)`` for tonight's venue (HOME_STEP): home x f, road / f, 1.0 at a neutral site, for a market
-    not in the table, outside the NFL, with NFL_HOME_STEP off, or for the walks' stand-in game ("HOME" against
-    "AWAY", engine/logwalk), which has no venue."""
+    """``(multiplier, why)`` for tonight's venue (HOME_STEP, HOME_STEP_CFB): home x f, road / f, 1.0 at a neutral
+    site, for a market not in the league's table, in a league with none, with the league's switch off, or for the
+    walks' stand-in game ("HOME" against "AWAY", engine/logwalk), which has no venue."""
     import os
-    f = HOME_STEP.get(market)
-    if (sport != "nfl" or not f or game is None or not team
-            or os.environ.get(HOME_STEP_ENV, "on").strip().lower() in ("off", "0", "no", "false")):
+    table, env = _HOME_TABLES.get(str(sport or "").lower(), ({}, ""))
+    f = table.get(market)
+    if (not f or game is None or not team
+            or os.environ.get(env, "on").strip().lower() in ("off", "0", "no", "false")):
         return 1.0, ""
     home, away = getattr(game, "home", None), getattr(game, "away", None)
     if getattr(game, "neutral_site", False) or home == "HOME":
         return 1.0, ""
+    words = _HOME_WORDS.get(market, market.replace("_", " "))
     if team == home:
-        return f, f"At home: {market.replace('_', ' ')} run higher at home than on the road (measured) — ×{f:.3f}"
+        return f, (f"At home: {words} run {'higher' if f > 1.0 else 'lower'} at home than on the road (measured) "
+                   f"— ×{f:.3f}")
     if team == away:
-        return 1.0 / f, f"On the road: {market.replace('_', ' ')} run lower away than at home (measured) — ×{1.0 / f:.3f}"
+        side = "lower away than at home" if f > 1.0 else "higher on the road than at home"
+        return 1.0 / f, f"On the road: {words} run {side} (measured) — ×{1.0 / f:.3f}"
     return 1.0, ""
 
 

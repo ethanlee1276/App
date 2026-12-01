@@ -4,6 +4,18 @@
     {
       "date": "2026-12-01",
       "kind": "refuse",
+      "title": "Bowl games and players who changed teams stay as they are",
+      "body": "Two more reads were measured against the board's own number, each fitted on other seasons and judged on one it was not fitted on. College bowl games: receivers who play in them catch a few percent more than our number says, with teammates opting out around them, and backs run a little less, but a bowl step lost a season at a book-like line and another on the size of its misses, and the playoff games are too few to size. Football players who changed teams: the lean on their own last season read no worse for them than for anyone, and dropping it or doubling it did not hold. Neither moves a number."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "model",
+      "title": "College rushing yards and pass attempts read home and road",
+      "body": "A college player's number read no venue: a road game was projected the same as a home game. Over three seasons, backs ran for about 10% more at home than on the road against our number, and quarterbacks threw about 6% fewer passes at home, because the home side leads and runs while the road side trails and throws. Rushing yards now read about 2.6% higher at home and lower on the road, and pass attempts about 3.3% lower at home and higher on the road; on seasons it was not fitted on, the chance at the main line read closer in every season, regular players alike. Neutral sites, bowls included, read no venue, and the other college markets read none: the same step did not hold for them."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "refuse",
       "title": "Football rest days and touchdowns at home stay as they are",
       "body": "Three more football reads were measured against the board's own number, each fitted on other seasons and judged on one it was not fitted on. A team coming off a bye or playing on a short week: receivers drifted a few percent either way, but the step lost a season for catches and another for receiving yards. A quarterback's touchdowns and completions at home: real, but the home edge for touchdowns has shrunk to a few percent since 2025 and the step lost both newest seasons, and completions lost two seasons at a book-like line. None of them moves a number."
     },

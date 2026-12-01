@@ -65,7 +65,8 @@ STEP_LABELS = {
     # Basketball's home court: tonight's floor against the home share of his
     # recent games (engine/nba/context.home_factor, step AJV).
     "home": "Home court",
-    # Football's passing and receiving yards at home and on the road (engine/projection.HOME_STEP, step AKT).
+    # Football's passing and receiving yards at home and on the road (engine/projection.HOME_STEP, step AKT), and
+    # college's rushing yards and pass attempts (HOME_STEP_CFB, step AKU).
     "venue": "Home field",
 }
 

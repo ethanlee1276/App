@@ -9883,6 +9883,33 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKU. College rushing yards and pass attempts read home and road** (step 1090; 1 December; nothing to run; off
+without a deploy: `sudo ./deploy/setenv.sh CFB_HOME_STEP off`). College props read no venue at all: the NFL-fitted
+game-script and total rules were switched off for college in October, and nothing else reads home or road. On three
+college seasons (2023-2025) walked the way the college board builds a prop (his last twenty games at the school,
+the proxy line off their mean), neutral sites and bowls left out, a back at home ran for 10% more against our number
+than on the road (7% to 19% each season), and a quarterback at home threw 6% fewer passes (4% to 10%): the home side
+leads and runs, the road side trails and throws. A step of home x f and road / f, f fitted on the other seasons,
+each version with its own calibration:
+
+- **Rushing yards** at half the fitted step (home x1.026, road /1.026): closer in every season at the board's line
+  (by 0.09% to 0.37% of the Brier score), on priced games and regulars, at a book-like line too, and the squared
+  error closer by 0.17% to 0.59%. The whole step lost 2024 on four checks.
+- **Pass attempts** at the whole step (home x0.967, road x1.034): closer in every season on every check, at the
+  board's line by 0.02% to 0.91% of the Brier score, at a book-like line by 0.51% to 0.91%, and the squared error
+  closer by 0.14% to 1.73%.
+- **Not moved.** Receiving yards and catches missed a season by a hair; passing yards, completions and carries read
+  worse in a season. A neutral site reads no venue, so bowls and most title games get none; the playoff's campus
+  games do. Our graded college picks carry no team, so there is no check at the books' own lines.
+- **Bowl games, measured and refused.** Receivers who play in bowls catch 3% to 8% more than our number says (the
+  opt-outs around them) and backs run a little less; playoff games run 20% under for rushing. A bowl step fitted on
+  the other seasons read the board's line closer for catches in every season, but lost the book-like line in 2023
+  and the squared error in 2025; rushing lost 2024; the playoff samples are 6 to 22 quarterbacks a season. Nothing
+  moves. Worth knowing for bowl season: a receiver's under in a bowl is weaker than it looks.
+- **Players who changed teams, measured and refused.** From week 4 an NFL number leans on the player's own last
+  season. For a player who moved since, dropping that lean or doubling it read no better (rushing yards closer on
+  regulars in every season but the squared error worse in four of five), so movers keep it.
+
 **AKT. Football's passing and receiving yards read home and road** (step 1089; 1 December; nothing to run; off
 without a deploy: `sudo ./deploy/setenv.sh NFL_HOME_STEP off`). The NFL number read no venue: a quarterback's yards
 were projected the same at home as on the road. On five NFL seasons (2022-2026) walked the way the live slate builds
