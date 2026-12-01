@@ -757,6 +757,133 @@ def team_sh_read(market: str, games: list, teams: dict, team) -> tuple[float, fl
     return max(lo, min(hi, 1.0 + lift * x)), window, long_
 
 
+#: THE RINK'S SCOREKEEPING FOR BLOCKED SHOTS (step AKW, 1 December 2026). A blocked shot is a call the home rink's
+#: scorer makes, and rinks call them differently: a rink's home games (both sides' blocks) against its own team's road
+#: games, read against the league's mean of that ratio, ran from about 8% under (Minnesota) to 9% over (Utah) by the
+#: end of 2025-26, Montreal high and Boston and Tampa Bay low season after season. A skater's rate already
+#: carries the rinks of his recent games (half of them his own), so the number moves by tonight's rink over the rinks
+#: of his rate's games, weighed as the rate is. Each rink's ratio reads its home games and its team's road games newest
+#: first (half-life RINK_HALF_LIFE games a side) and is shrunk by n / (n + RINK_K), n its home games weighed. On five
+#: NHL seasons of box scores (2022-2026), each held out, with the live number (opponent read and home ice included)
+#: priced on the board's own curve (his spread), every season read closer at the practice line and a book-like line,
+#: all skaters and 15+ minutes, and the squared error, at k = 164 and 246 (82 and 120 lost one cell of 2024 by a hair);
+#: it ships at 246, about a quarter of the rink's own read. Shots on goal lost 2024 at every k (and 2026 at most) and
+#: read as before. Off without a deploy: ``sudo ./deploy/setenv.sh NHL_RINK_BLOCKS off``.
+RINK_MARKETS = ("blocks",)
+RINK_ENV = "NHL_RINK_BLOCKS"
+#: A side's games (a rink's home games, its team's road games) are weighed by this half-life, newest first.
+RINK_HALF_LIFE = 82.0
+#: The shrink toward the league: n / (n + RINK_K), n the rink's home games weighed.
+RINK_K = 246.0
+#: The fewest weighed games on either side before a rink reads.
+RINK_MIN_GAMES = 5.0
+#: A bound on the step, far outside what the walks saw (0.974 to 1.029 held 98% of their skater-games).
+RINK_CLAMP = (0.8, 1.25)
+
+
+def rink_on() -> bool:
+    """Blocked shots read the rink's scorekeeping (step AKW) unless the switch says off."""
+    import os
+    return os.environ.get(RINK_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def rink_seasons(seasons) -> list:
+    """The seasons a rink reads: the board's and the two before the oldest of them (the walks read up to four seasons
+    behind each night)."""
+    s = sorted({int(x) for x in (seasons or [])})
+    return [s[0] - 2, s[0] - 1] + s if s else []
+
+
+def rink_blocks(conn, seasons=None) -> dict:
+    """``{(home team, date): (away team, blocked shots by both sides)}``: every game whose two sides' skaters are both
+    logged, summed off player_game_logs. Kept until its rows change (engine/logcache)."""
+    def _read():
+        q = ("SELECT team, opponent, home, period, SUM(value) FROM player_game_logs WHERE sport='nhl' "
+             "AND market='blocks'")
+        args: list = []
+        if seasons:
+            q += f" AND season IN ({','.join('?' * len(seasons))})"
+            args += list(seasons)
+        sides: dict = {}
+        for team, opp, home, day, total in conn.execute(q + " GROUP BY team, opponent, home, period", args):
+            if not team or not opp or home is None:
+                continue
+            at_home = home in (1, True, "1")
+            key = (team if at_home else opp, str(day))
+            s = sides.setdefault(key, {"away": opp if at_home else team})
+            s["h" if at_home else "a"] = s.get("h" if at_home else "a", 0.0) + float(total or 0.0)
+        return {k: (s["away"], s["h"] + s["a"]) for k, s in sides.items() if "h" in s and "a" in s}
+    if seasons:
+        from .. import logcache
+        return logcache.memo(conn, "rink_blocks", "nhl", seasons, _read, code=__file__)
+    return _read()
+
+
+def rink_factors(games: dict | None) -> dict:
+    """``{rink: factor}``: each rink's blocked shots a game at home over its team's a game on the road (both sides,
+    newest first, half-life RINK_HALF_LIFE games a side), against the league's mean of that ratio, shrunk by
+    ``n / (n + RINK_K)``. A rink without RINK_MIN_GAMES weighed games on both sides is left out (it reads 1.0)."""
+    home_by: dict = {}
+    road_by: dict = {}
+    for (home, day), (away, total) in (games or {}).items():
+        home_by.setdefault(home, []).append((day, total))
+        road_by.setdefault(away, []).append((day, total))
+
+    def _side(rows):
+        num = n = 0.0
+        for i, (_day, total) in enumerate(sorted(rows, reverse=True)):
+            w = 0.5 ** (i / RINK_HALF_LIFE)
+            num += w * total
+            n += w
+        return num, n
+    ratios: dict = {}
+    for rink, rows in home_by.items():
+        hs, hn = _side(rows)
+        rs, rn = _side(road_by.get(rink, []))
+        if hn >= RINK_MIN_GAMES and rn >= RINK_MIN_GAMES and rs > 0:
+            ratios[rink] = ((hs / hn) / (rs / rn), hn)
+    if not ratios:
+        return {}
+    mean = sum(r for r, _n in ratios.values()) / len(ratios)
+    return {rink: 1.0 + (r / mean - 1.0) * n / (n + RINK_K) for rink, (r, n) in ratios.items()}
+
+
+def attach_rinks(teams: dict, factors: dict | None) -> dict:
+    """Each rink's factor (``rink_blocks``) beside its team's profile; in place. A rink without a profile is not
+    read."""
+    for rink, f in (factors or {}).items():
+        t = teams.get(rink)
+        if t is not None:
+            t["rink_blocks"] = f
+    return teams
+
+
+def rink_read(market: str, games: list, teams: dict, team, opponent, home) -> tuple[float, float | None,
+                                                                                     float | None]:
+    """``(multiplier, tonight, window)``: tonight's rink's factor over the rinks of his rate's games (``games`` newest
+    first, weighed as the rate is: recency times ice time), bounded. Tonight's rink is his team's at home, the
+    opponent's on the road; a rink without a factor reads 1.0. (1.0, None, None) for another market, with the switch
+    off, or with tonight's venue unknown."""
+    if market not in RINK_MARKETS or home is None or not rink_on() or not teams:
+        return 1.0, None, None
+
+    def _f(rink):
+        return float((teams.get(rink) or {}).get("rink_blocks") or 1.0)
+    num = den = 0.0
+    for i, g in enumerate(games or []):
+        h = g.get("home")
+        rink = None if h is None else (g.get("team") if h in (1, True, "1") else g.get("opponent"))
+        w = _w(i, RATE_HALF_LIFE) * float(g.get("toi") or 0.0)
+        num += w * (_f(rink) if rink else 1.0)
+        den += w
+    if den <= 0:
+        return 1.0, None, None
+    tonight = _f(team if home in (1, True, "1") else opponent)
+    window = num / den
+    lo, hi = RINK_CLAMP
+    return max(lo, min(hi, tonight / window)), tonight, window
+
+
 def skater_projection(p: dict, market: str, league: dict, teams: dict, opponent: str,
                       opp_sv: float | None = None, xp: dict | None = None,
                       opp_skill: float | None = None, pp: dict | None = None,
@@ -834,6 +961,9 @@ def skater_projection(p: dict, market: str, league: dict, teams: dict, opponent:
     # HIS TEAM'S SHOOTING LUCK (step AKV): assists and points against his team's finishing over his rate's games.
     tf, t_win, t_long = team_sh_read(market, games, teams, p.get("team"))
     mean *= tf
+    # THE RINK'S SCOREKEEPING (step AKW): blocked shots read tonight's rink against the rinks of his rate's games.
+    kf, k_now, k_win = rink_read(market, games, teams, p.get("team"), opponent, home)
+    mean *= kf
     vals = [g.get(stat, 0.0) for g in games]
     disp = 1.0
     if market in ("sog", "blocks") and len(vals) >= 5:
@@ -857,7 +987,10 @@ def skater_projection(p: dict, market: str, league: dict, teams: dict, opponent:
             "home_factor": round(hf, 3),
             "team_sh_factor": round(tf, 4),
             "team_sh_window": round(t_win, 4) if t_win is not None else None,
-            "team_sh_long": round(t_long, 4) if t_long is not None else None}
+            "team_sh_long": round(t_long, 4) if t_long is not None else None,
+            "rink_factor": round(kf, 4),
+            "rink_tonight": round(k_now, 4) if k_now is not None else None,
+            "rink_window": round(k_win, 4) if k_win is not None else None}
 
 
 def skater_prob(proj: dict, market: str, line: float, side: str) -> float:

@@ -9883,6 +9883,24 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKW. Hockey blocked shots read the rink's scorekeeping** (step 1092; 1 December; nothing to run; off without a
+deploy: `sudo ./deploy/setenv.sh NHL_RINK_BLOCKS off`). A blocked shot is a call the home rink's scorer makes, and
+rinks call them differently: a rink's home games (both sides' blocks) against its own team's road games, read
+against the league, ran from 8% under (Minnesota) to 9% over (Utah) by the end of 2025-26, Montreal high and Boston
+and Tampa Bay low season after season. A skater's rate already carries the rinks of his recent games (half of them
+his own), so his number now moves by tonight's rink over the rinks of his rate's games, weighed as the rate is, each
+rink's read shrunk toward the league by n/(n+246) (n its home games, the newest weighed most). On five NHL seasons
+of box scores (2022-2026), each held out, with the live number priced on the board's own curve (his own spread):
+
+- **Blocked shots** at 246: closer in every season at the practice line and a book-like line, all skaters and the
+  15+ minute skaters alike, by 0.01% to 0.07% of the Brier score, and the squared error closer by 0.01% to 0.10%.
+  164 held every check too; 82 and 120 lost one 2024 cell by a hair. In the walks the step ran from x0.974 to x1.029
+  for 98% of skater-games; on the last four seasons' box scores the live code reads Minnesota's rink at x0.977 and
+  Pittsburgh's and Utah's at x1.018.
+- **Shots on goal** at the same rinks: worse in 2024 at every shrink (and in 2026 at most of them). Not built.
+- A card says the step when it moves the number half a percent or more ("Rink: ..."). The slip reader knows no
+  venue, so it reads neither this nor home ice.
+
 **AKV. Hockey assists and points read his team's shooting luck** (step 1091; 1 December; nothing to run; off
 without a deploy: `sudo ./deploy/setenv.sh NHL_TEAM_SHOOTING off`). A skater's assists and points ride on his team's
 goals, and a team's shooting percentage over a few dozen games is mostly luck: over the games a skater's rate reads,

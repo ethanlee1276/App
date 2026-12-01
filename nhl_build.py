@@ -384,6 +384,11 @@ def price_prop(prop, proj: dict, p: dict, opponent: str, assets: dict, date: str
         reasons.append(f"Team finishing: his team scored on {proj['team_sh_window']:.1%} of its shots over his recent "
                        f"games against {proj['team_sh_long']:.1%} over its own long run — {tf - 1:+.1%} on the "
                        f"number (a team's shooting runs back to its own level; measured)")
+    kf = proj.get("rink_factor") or 1.0
+    if abs(kf - 1.0) >= 0.005 and proj.get("rink_tonight") and proj.get("rink_window"):
+        reasons.append(f"Rink: tonight's scorer logs {proj['rink_tonight'] - 1:+.1%} blocked shots against the league "
+                       f"and his recent games' rinks {proj['rink_window'] - 1:+.1%} — {kf - 1:+.1%} on the number "
+                       f"(rinks count blocks differently; measured)")
     if flags or passes:
         reasons.append("Risk factors: " + "; ".join(flags + passes))
     eh = EH.assess_prop(prop.market, side, line, win, fair, edge, odds, book, credible, proj, p,
@@ -979,6 +984,11 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
         M.attach_team_shooting(teams, M.team_shooting(conn, seasons=M.team_sh_seasons(seasons)))
     except Exception as exc:                                # noqa: BLE001
         print(f"  ⚠️  team shooting skipped: {exc}")
+    # THE RINK'S SCOREKEEPING (step AKW): every rink's blocked shots at home against its team's on the road.
+    try:
+        M.attach_rinks(teams, M.rink_factors(M.rink_blocks(conn, seasons=M.rink_seasons(seasons))))
+    except Exception as exc:                                # noqa: BLE001
+        print(f"  ⚠️  rink scorekeeping skipped: {exc}")
     league = M.league_rates(players)
     _pt = _clock.lap("board", "team profiles + league rates", _pt)
     from engine.sources import nhldata

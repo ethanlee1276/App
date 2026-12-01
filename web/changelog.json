@@ -3,6 +3,12 @@
   "entries": [
     {
       "date": "2026-12-01",
+      "kind": "model",
+      "title": "Hockey blocked shots read the rink's scorekeeping",
+      "body": "A blocked shot is a judgment call by the home rink's scorer, and rinks call them differently: over the last few seasons some rinks logged about 8% fewer blocks than the league in their games and others about 9% more, the same rinks high or low season after season. A skater's recent blocks already carry the rinks he played in, half of them his own, so his number now moves by tonight's rink against the rinks of his recent games, with each rink's read pulled most of the way back to the league. Measured on five seasons of box scores, each judged on a season it was not fitted on, on the board's own curve: blocked shots read closer in every season at both lines, for every skater and for the regulars, and the misses got smaller. The step is small, usually within 3% either way. Shots on goal at the same rinks read worse in two seasons and are not built."
+    },
+    {
+      "date": "2026-12-01",
       "kind": "refuse",
       "title": "College form windows, the NFL anchor and bridge, and basketball assists stay as they are",
       "body": "More reads were measured against the board's own number, each judged on seasons it was not fitted on. College: dropping games against lower-division opponents from a player's recent games, or last season's games once he has enough of this season's, read worse. Football: the lean on a player's own last season and the bridge's memory of his targets and carries were re-checked inside the full board at other strengths, and none held every season. Basketball: taking teammates' hot or cold shooting out of a player's assists read worse in every season. College title games ran under our number for yards, like the playoff games, but two small seasons are too few to size. None of them moves a number."
