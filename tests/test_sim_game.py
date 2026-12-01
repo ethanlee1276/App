@@ -415,6 +415,45 @@ def test_the_page_counts_the_box_and_names_the_file_as_the_engine_does():
     assert any("TOUCHDOWN" in w or "TD" in w for w in got["words"])
 
 
+def test_the_drive_ribbon_starts_at_the_drive_s_first_snap():
+    """The field's ribbon runs from where the drive began: its first snap is the same side's, every row
+    between is that side's snap, a timeout or the turn of a quarter, and the row before it is not."""
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    out = _run()
+    js = (ROOT / "web" / "js" / "simgame.js").read_text()
+    prog = ("global.window = {}; global.document = {};\n" + js + "\n"
+            "const sim = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const res = {};\n"
+            "for (const [k, g] of Object.entries(sim.replays))\n"
+            "  res[k] = g.plays.map((r, i) => window.QBSim._test.driveStart(g.plays, i));\n"
+            "process.stdout.write(JSON.stringify(res));")
+    r = subprocess.run([node, "-e", prog], input=json.dumps(out), capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    snaps = (S.RUN, S.PASS, S.INC, S.SACKED, S.KNEEL, S.SPIKE, S.PENALTY)
+    passing = lambda row: row[7] == S.TIMEOUT or (row[7] == S.MARK and row[8] in (S.M_TWO_MIN, S.M_QUARTER))
+    same_drive = lambda row, pos: row[7] in snaps and row[3] == pos and not row[11] & S.F_TURN
+    checked = 0
+    for kind, g in out["replays"].items():
+        plays = g["plays"]
+        for i, row in enumerate(plays):
+            if row[7] not in snaps + (S.INTERCEPTED,):
+                continue
+            j, pos = got[kind][i], row[3]
+            assert 0 <= j <= i and plays[j][3] == pos, (kind, i, j)
+            assert j == i or plays[j][7] in snaps, (kind, i, j)
+            assert all(passing(plays[m]) or same_drive(plays[m], pos) for m in range(j + 1, i)), (kind, i, j)
+            b = j - 1
+            while b >= 0 and passing(plays[b]):
+                b -= 1
+            assert b < 0 or not same_drive(plays[b], pos), (kind, i, j, b)
+            checked += 1
+    assert checked > 300
+
+
 def test_in_a_browser_the_viewer_plays_the_game():
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("      (skipped: set QB_BROWSER_TESTS=1)")

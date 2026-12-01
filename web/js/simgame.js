@@ -96,6 +96,11 @@
     const lift = (c) => (luma(rgb(c)) < 38 ? mix(c, "#ffffff", 0.35) : c);
     return [lift(a), lift(h)];
   }
+  //: A colour as [r, g, b], from "#rrggbb" or from what mix() writes.
+  function rgbOf(c) {
+    const m = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(String(c || ""));
+    return m ? [+m[1], +m[2], +m[3]] : rgb(c);
+  }
   function mix(c1, c2, t) {
     const a = rgb(c1), b = rgb(c2);
     return `rgb(${Math.round(lerp(a[0], b[0], t))},${Math.round(lerp(a[1], b[1], t))},${Math.round(lerp(a[2], b[2], t))})`;
@@ -550,8 +555,9 @@
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
 
-  /* The grass and its paint for one size and one pair of end zones, drawn once and kept: it
-     changes only when the ends change at a quarter's turn. */
+  /* The grass and its paint for one size and one pair of end zones, drawn once and kept: they
+     change only when the ends change at a quarter's turn. Two layers, the grass and then the paint,
+     so the drive's ribbon can lie between them as it does on the live field. */
   function fieldLayer(st, g, leftTeam) {
     const { w, h, dpr } = st.cv, sim = st.sim, col = st.colours;
     const names = [sim.away, sim.home].map((c) => String(teamInfo(c).nick || c).toUpperCase().slice(0, 12));
@@ -565,11 +571,16 @@
       }
     }
     const key = [w, h, dpr, leftTeam, col.join(), names.join(), st._logo ? 1 : 0].join("|");
-    if (st._field && st._field.key === key) return st._field.cv;
-    const cv = document.createElement("canvas");
-    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    const ctx = cv.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (st._field && st._field.key === key) return st._field;
+    const layer = () => {
+      const cv = document.createElement("canvas");
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      const c = cv.getContext("2d");
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return [cv, c];
+    };
+    const [grass, ctx0] = layer(), [paintCv, ctx1] = layer();
+    let ctx = ctx0;
     const W = FIELD_W, mid = W / 2;
     // the stadium, the field's shadow on it and the field's near edge
     const sky = ctx.createLinearGradient(0, 0, 0, h);
@@ -613,6 +624,7 @@
       ctx.save(); ctx.globalAlpha = 0.3; ctx.transform(a * s, b * s, -c * s, -d * s, e, f);
       ctx.drawImage(st._logo, -0.5, -0.5, 1, 1); ctx.restore();
     }
+    ctx = ctx1;
     // the white paint: yard lines, the goal lines wider, the border; then the ticks. A line keeps at
     // least half a pixel either side, so it shows on a phone.
     const u = g.J(50, mid)[0];
@@ -650,8 +662,22 @@
     const [r0x, r0y] = g.at(-14, -4), [r1x, r1y] = g.at(114, -4);
     ctx.beginPath(); ctx.moveTo(r0x, r0y); ctx.lineTo(r1x, r1y);
     ctx.strokeStyle = "rgba(255,255,255,.16)"; ctx.lineWidth = 1.5; ctx.stroke();
-    st._field = { key, cv };
-    return cv;
+    st._field = { key, grass, paint: paintCv };
+    return st._field;
+  }
+
+  /* The first snap of the drive that play ``i`` is in: back through its own side's snaps, over
+     timeouts and the turn of a quarter, to a kick, a change of hands or the half. */
+  function driveStart(plays, i) {
+    const r = plays[i];
+    let first = r;
+    for (let j = i - 1; j >= 0; j--) {
+      const s = plays[j], k = s[KIND];
+      if (k === TOUT || (k === MARK && (s[YDS] === M_TWO_MIN || s[YDS] === M_QUARTER))) continue;
+      if (![RUN, PASS, INC, SACK, KNEEL, SPIKE, PEN].includes(k) || s[POS] !== r[POS] || s[FL] & F.TURN) break;
+      first = s;
+    }
+    return first;
   }
 
   /* A goal post as the live field stands it: the padded base behind the end line, the gooseneck
@@ -682,15 +708,31 @@
     pill(ctx, px - pw / 2, ty, pw, py - ty, pw / 2); ctx.fillStyle = fill; ctx.fill();
   }
 
-  function drawField(st, g, play, fr, conf) {
+  function drawField(st, g, play, at, fr, conf) {
     const { ctx, w, h } = st.cv;
     const q = play ? play[Q] : 1;
     const col = st.colours, W = FIELD_W, mid = W / 2;
     const leftTeam = homeRight(q) ? 1 : 0;                 // the home side attacks right, so defends the left
+    const layers = fieldLayer(st, g, leftTeam);
+    const snap = play && [RUN, PASS, INC, SACK, INT, KNEEL, SPIKE, PEN].includes(play[KIND]);
     ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(fieldLayer(st, g, leftTeam), 0, 0, w, h);
+    ctx.drawImage(layers.grass, 0, 0, w, h);
+    // the drive so far, as the live field shows it: a ribbon in the offence's colour from where it
+    // began, fading in toward the ball, its first spot marked in white
+    if (snap) {
+      const pos = play[POS], los = absX(q, pos, play[YL]);
+      const start = absX(q, pos, driveStart(st.game.plays, at)[YL]);
+      if (Math.abs(start - los) >= 1) {
+        const c = rgbOf(col[pos]).map((v) => Math.round(lerp(v, 255, 0.22))).join(",");
+        const fade = ctx.createLinearGradient(g.at(start, mid)[0], 0, g.at(los, mid)[0], 0);
+        fade.addColorStop(0, `rgba(${c},.18)`); fade.addColorStop(1, `rgba(${c},.9)`);
+        fillQuads(ctx, g, [[Math.min(start, los), Math.max(start, los), mid - 2.6, mid + 2.6]], fade);
+        fillQuads(ctx, g, [[start - 0.3, start + 0.3, mid - 2.6, mid + 2.6]], "#ffffff", 0.85);
+      }
+    }
+    ctx.drawImage(layers.paint, 0, 0, w, h);
     // the line of scrimmage and the line to gain, glowing as the live field's do
-    if (play && [RUN, PASS, INC, SACK, INT, KNEEL, SPIKE, PEN].includes(play[KIND])) {
+    if (snap) {
       const los = absX(play[Q], play[POS], play[YL]);
       const dir = attackRight(play[Q], play[POS]) ? 1 : -1;
       const bar = (x, c) => {
@@ -1030,13 +1072,13 @@
     const plays = st.game.plays;
     const r = plays[st.i];
     const fr = frame(st, st.i, reduced() ? 1 : st.p);
-    let shown = r;
+    let shown = r, at = st.i;
     if (r[KIND] === TOUT || r[KIND] === MARK) {
       let j = st.i + 1;
       while (j < plays.length && (plays[j][KIND] === TOUT || plays[j][KIND] === MARK)) j++;
-      shown = plays[j] || r;
+      if (plays[j]) { shown = plays[j]; at = j; }
     }
-    drawField(st, st.geo, shown, fr, st.conf);
+    drawField(st, st.geo, shown, at, fr, st.conf);
     // the scoreboard's clock runs with the play
     const clk = st.el.querySelector("#sg-clock");
     if (clk && r) clk.textContent = clockText(lerp(r[CLK], r[CA], clamp(st.p, 0, 1)));
@@ -1300,5 +1342,6 @@
 
   function renderStatic() { /* the tabs and controls are drawn by build; kept for symmetry */ }
 
-  window.QBSim = { mount, fileFor, boxThrough, words, frame, _test: { banner, stateFor } };
+  window.QBSim = { mount, fileFor, boxThrough, words, frame,
+    _test: { banner, stateFor, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)) } };
 })();
