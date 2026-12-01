@@ -91,9 +91,10 @@ def test_the_pipeline_multiplies_it_in():
     # past the twenty (engine/nba/rates, the same day) multiply in beside it,
     # and college's arena stat crew (engine/nba/arena, step AKX) beside home
     # court, and college's assists and threes skipping the blowout cut (engine/nba/minutes.blowout_skip, step ALA)
-    # last; the defence's factor is still one of the product's terms.
+    # and the NBA's first games of a season (engine/nba/context.early_factor, step ALG) after it; the defence's factor
+    # is still one of the product's terms.
     assert ("proj = round(rate * proj_min * pmult * env_m * lay_m * dvp_m * shoot_m * rates_m * home_m * arena_m "
-            "* usage_m\n                 * blow_m, 2)" in src)
+            "* usage_m\n                 * blow_m * early_m, 2)" in src)
     build = open(_os.path.join(root, "nba_build.py"), encoding="utf-8").read()
     assert '"dvp_mult": _dm, "dvp_note": _dn,' in build
 
