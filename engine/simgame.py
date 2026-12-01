@@ -41,6 +41,7 @@ import hashlib
 import json
 import math
 import random
+import re
 import time
 from array import array
 
@@ -1340,6 +1341,34 @@ PROP_STATS = {"pass_yds": (PY,), "pass_att": (PA,), "pass_cmp": (PC,), "pass_td"
               "rush_rec_yds": (RY, RECY), "pass_rush_yds": (PY, RY), "anytime_td": (RTD, RECTD)}
 
 
+_SUFFIX = {"jr", "sr", "ii", "iii", "iv", "v"}
+
+
+def name_key(name) -> str:
+    """A pick's player matched to the game's own (simgameboard._norm's rule): lower case, letters and
+    digits, a trailing Jr./III dropped, so the board's "Kenneth Walker III" finds the logs' "Kenneth
+    Walker" and "A.J. Brown" finds "AJ Brown"."""
+    words = re.sub(r"[^a-z0-9 ]", "", str(name or "").lower().replace(".", " ")).split()
+    while len(words) > 1 and words[-1] in _SUFFIX:
+        words.pop()
+    return "".join(words)
+
+
+def _player(match: Match, name, sides):
+    """The game's own index for a pick's player: his name as given, else as `name_key` reads it."""
+    p = next((match.index[(o, name)] for o in sides if (o, name) in match.index), None)
+    if p is not None:
+        return p
+    keyed = getattr(match, "_by_key", None)
+    if keyed is None:
+        keyed = {}
+        for (o, n), i in match.index.items():
+            keyed.setdefault((o, name_key(n)), i)
+        match._by_key = keyed
+    k = name_key(name)
+    return next((keyed[(o, k)] for o in sides if (o, k) in keyed), None)
+
+
 def leg_outcomes(match: Match, runs: Runs, leg: dict):
     """Each game played, its verdict on one pick or parlay leg (``{player, team, market, side, line}``):
     1 where it came in, 0 where it missed, 2 where it pushed. None where the game does not play the
@@ -1347,9 +1376,8 @@ def leg_outcomes(match: Match, runs: Runs, leg: dict):
     stats = PROP_STATS.get(str(leg.get("market") or ""))
     if not stats:
         return None
-    name = leg.get("player")
     sides = [0, 1] if leg.get("team") not in match.codes else [match.codes.index(leg.get("team"))]
-    p = next((match.index[(o, name)] for o in sides if (o, name) in match.index), None)
+    p = _player(match, leg.get("player"), sides)
     if p is None:
         return None
     arrs = [a for a in (runs.lines.get((p, s)) for s in stats) if a is not None]

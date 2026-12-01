@@ -242,6 +242,17 @@ def test_each_posted_parlay_is_counted_across_the_games_played():
     assert runs_n == 1500
 
 
+def test_a_pick_finds_its_player_however_the_board_writes_his_name():
+    """The board and the logs disagree on a suffix or the dots in a name: the pick is counted all the same,
+    as the same man (simgame.name_key, simgameboard._norm's rule)."""
+    plain = {"player": "HOM Receiver 1", "team": "HOM", "market": "rec_yds", "side": "over", "line": 60.5}
+    out = _run(props=[plain, dict(plain, player="H.O.M. Receiver 1 Jr."), dict(plain, player="hom receiver 1 III")])
+    got = out["props"]
+    assert len(got) == 3 and len({r["hit"] for r in got}) == 1, got
+    for name in ("Kenneth Walker III", "A.J. Brown", "Marvin Harrison Jr.", "Amon-Ra St. Brown", "D.J. Moore", "V"):
+        assert S.name_key(name) == SB._norm(name), name
+
+
 def test_the_posted_parlays_are_read_off_the_board_once_they_post():
     def leg(who, m, line):
         return {"player": who, "team": "DET", "market": m, "side": "over", "line": line, "p": 0.6,
