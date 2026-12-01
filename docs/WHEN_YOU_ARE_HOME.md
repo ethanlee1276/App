@@ -9883,6 +9883,31 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKQ. Football's curves, and the Record split by side and line, measured: nothing changes** (step 1086; 1 December;
+nothing to run). The NFL board's own projection, walked over 2022 to 2026 (21,411 receiving games, 8,914 rushing,
+2,608 passing), each curve with its own calibration fitted on the other seasons:
+
+- **Yards on a skewed curve.** At a line just under his recent median, where books hang yards, the bell curve the
+  board bets with read closer than a gamma at the same mean and spread in every season for receiving yards (0.3% to
+  0.7% of the Brier score, regulars alike), for rushing yards (four seasons of five on the regulars) and for catches
+  against a count curve (0.6% to 5.8%); passing yards was mixed by season, and at his recent average the curves were
+  close. A lognormal lost everywhere. Betting keeps the bell curve; Most Likely keeps its zero-inflated curve for
+  yards (engine/yardagefit).
+- **Where the correction is fitted.** Fitted at the walk's practice line (his recent average), it says about 39% for
+  the over at a line under his recent median where 45% came in (receiving yards; rushing 41% against 45%). That is
+  the trap engine/propcal found in August: the NFL's catches, yards, attempts, completions and carries are fitted
+  against real closing lines instead, and receiving and rushing yards stay shut on Edge (calibrate.SHUT_MARKETS). A
+  correction fitted on a spread of lines read closer at every line in every season for receiving yards, so it would
+  be the better fallback, but nothing on the board reads the walk's fit for those markets now. College football has
+  no closing-line fit and may carry the same lean; not measured here (no college logs on this machine).
+- **The Record, split.** 3,888 graded NFL picks. Catches unders at plus money hit 56.1% against a 45.1% price (+26.5
+  units; catches unders made money in both halves of the season). Edge picks whose line moved against them by the
+  close hit 36.8% (said 50.1%; -12.9 units) while those at or better than the close won +30.8 units. Most Likely's
+  catches overs said at 70% or more (mostly a rung under the main line at -200 to -250) hit 50.9% (53 picks), and
+  the one board's top tier ran backwards (Top pick hit 26.3%; engine/bandcap already caps a band that does). None is
+  a number to change tonight: the close is not known when a pick posts, and the catches rungs are priced by Most
+  Likely's own curve, not by this correction.
+
 **AKP. Tonight's other reads judged again on the new curves: nothing more ships** (step 1085; 1 December; nothing to
 run). With every count and points market on the count curve (AKN, AKO), the walks were read again where tonight's
 choices could turn:
