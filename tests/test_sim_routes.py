@@ -25,7 +25,14 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from engine import simgame as S  # noqa: E402
 from engine import simroutes as R  # noqa: E402
-import test_sim_game as T  # noqa: E402
+
+
+def _sim_tests():
+    """The Sim Game's own test helpers (tests/test_sim_game.py), read when a test asks: a test file imports no
+    module beside the app's own at the top (tests/test_doctor)."""
+    import importlib
+    return importlib.import_module("test_sim_game")
+
 
 #: The league's routes, roughly as 2025 charted them: (targets, air yards, its spread, caught, after the catch, picked)
 NUMS = {"QUICK OUT": (3475, 5.5, 3.0, 0.75, 3.0, 0.01), "HITCH/CURL": (3363, 8.5, 3.5, 0.72, 2.5, 0.015),
@@ -152,7 +159,7 @@ def test_a_passer_and_a_defense_set_the_sacks_and_the_picks():
 
 
 def _inputs_with_routes(**kw):
-    inp = T._inputs(**kw)
+    inp = _sim_tests()._inputs(**kw)
     inp["routes"] = _routes(defense={"AWY": {"deep": [200.0, 100.0, 4400.0]}})
     return inp
 
@@ -172,7 +179,7 @@ def test_every_throw_says_its_route_and_how_far_the_ball_went():
             elif r[7] not in (S.PASS, S.INC, S.INTERCEPTED):
                 assert r[S.RT] == -1, (kind, r)
         # the plays still add up to the engine's own box score
-        assert T._box_from_plays(g["plays"]) == {int(p): v for p, v in g["box"].items()}, kind
+        assert _sim_tests()._box_from_plays(g["plays"]) == {int(p): v for p, v in g["box"].items()}, kind
     assert len(seen) >= 6, seen
 
 
