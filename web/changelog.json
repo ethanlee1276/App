@@ -4,6 +4,18 @@
     {
       "date": "2026-12-01",
       "kind": "model",
+      "title": "College assists and rebounds read the arena's stat crew",
+      "body": "An assist or a rebound is a judgment call by the home arena's stat crew, and college crews make those calls very differently: some credit their own players far more assists than the same players get on the road, some are generous or stingy to visitors. The board already lifted every college player at home by the league's average; now each arena is read on its own, twice (how it treats its own side and how it treats visitors), against the crews of the player's recent games. Measured on five college seasons, each judged on a season it was not fitted on, with the home-court and opponent reads in place on both sides: assists, rebounds and points-rebounds-assists read closer in every season at both lines, for every player and for the regulars, and the misses got smaller. The NBA's crews did not hold up once the opponent's defense was read, so the NBA reads as before."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "refuse",
+      "title": "NFL tackle crews, NBA arenas, college blowout minutes and hockey's other rink reads stay as they are",
+      "body": "More scorekeeping and venue reads were measured against the board's own number, each judged on seasons it was not fitted on. NFL stadium stat crews really do differ in how many tackles they credit, and they hold from season to season, but reading them made a defender's number worse or mixed. NBA arena reads looked strong until the opponent's defense was read beside them: what they caught was the home team's defense, which the board already reads. College starters on huge favorites do play fewer minutes than the board assumes, but cutting their points by that read worse in every season, because they score faster against weak teams. Hockey assists by rink, and rinks read separately for each side for shots and blocks, were mixed; the blocked-shot rink read already live stays as it is."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "model",
       "title": "Hockey blocked shots read the rink's scorekeeping",
       "body": "A blocked shot is a judgment call by the home rink's scorer, and rinks call them differently: over the last few seasons some rinks logged about 8% fewer blocks than the league in their games and others about 9% more, the same rinks high or low season after season. A skater's recent blocks already carry the rinks he played in, half of them his own, so his number now moves by tonight's rink against the rinks of his recent games, with each rink's read pulled most of the way back to the league. Measured on five seasons of box scores, each judged on a season it was not fitted on, on the board's own curve: blocked shots read closer in every season at both lines, for every skater and for the regulars, and the misses got smaller. The step is small, usually within 3% either way. Shots on goal at the same rinks read worse in two seasons and are not built."
     },

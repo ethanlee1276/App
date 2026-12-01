@@ -9883,6 +9883,44 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKX. College assists and rebounds read the arena's stat crew** (step 1093; 1 December; nothing to run; off without
+a deploy: `sudo ./deploy/setenv.sh CBB_ARENA off`). An assist and a rebound are calls the home arena's stat crew
+makes, and college crews make them very differently; home court (AJV) lifted every college player at home by the
+league's average, not each arena's. Each arena is now read twice: its own side's assists (rebounds) at home over
+that club's road level, and its visitors' over theirs, newest first (half-life 82 games a side), against the
+league's mean of that read, shrunk by n/(n+k) (assists 82, rebounds 164). A player's number moves by tonight's read
+over the reads of his twenty games, by his minutes; PRA moves through its parts by his mix. On the last four college
+seasons the live code reads own-side assists from 0.94 to 1.06 (5% to 95%; Utah Valley's crew 1.15, Louisiana's
+0.90) and visitors' from 0.93 to 1.07 (UConn 0.88). On five college seasons of box scores (2022-2026), each held
+out, with home court and the matchup read (the schedule-weighted base included) on both sides:
+
+- **Assists** at 82: closer in every season at the practice line and a book-like line, every priced player-game and
+  the 20+ minute regulars, on today's curve and after the count switch (0.011% to 0.23% of the Brier score), and the
+  squared error closer by 0.07% to 0.38%. 41 and 164 held too; each read alone held at 82, and the two together read
+  closer than either.
+- **Rebounds** at 164: every check (Brier 0.002% to 0.06%, squared error 0.005% to 0.085%); 82 held too, 20 and 41
+  lost 2022 (no arena history yet) by a hair. **PRA**, moved by his mix at those sizes: every check (0.003% to
+  0.045%).
+- **Not moved.** Points and threes, and the NBA (below). A card says the step when it moves the number half a
+  percent or more ("Arena: ..."). A neutral site reads no crew.
+
+**Round sixteen, more: nothing else ships.**
+
+- **NBA arenas.** The same two reads, scored without the matchup read, passed nearly every market; with the matchup
+  read on both sides they lost every market at every size (the squared error worse every season). An NBA arena's
+  visitor read is the home club's defense (it holds season to season for points, which no crew scores: +0.55), and
+  the matchup read already carries it; its own-side read barely holds from one season to the next (+0.03 to +0.19).
+- **NFL stadium stat crews on tackles.** Crews are real and steady (a stadium's tackles + assists against the
+  league holds +0.42 season to season, assisted tackles +0.62), but a defender's number read worse with them in
+  every season, and still mixed read twice (home defense, visitors): a generous total is a crew favouring the home
+  defense.
+- **College blowout minutes.** Starters on 22+ point favorites play 0.835 of their projected minutes, not the 0.95
+  the board's table (the NBA's) gives them; but cutting their points by it read worse every season, and half of it
+  was mixed: they score faster against weak teams, so the table stays.
+- **Hockey's other rink reads.** Assists per goal by rink (each rink's own skaters and visitors) mixed; shots and
+  blocks read separately for each side lost 2024-2026 for shots and one 2024 cell for blocks, where AKW's total read
+  holds every cell. AKW stays as it is.
+
 **AKW. Hockey blocked shots read the rink's scorekeeping** (step 1092; 1 December; nothing to run; off without a
 deploy: `sudo ./deploy/setenv.sh NHL_RINK_BLOCKS off`). A blocked shot is a call the home rink's scorer makes, and
 rinks call them differently: a rink's home games (both sides' blocks) against its own team's road games, read

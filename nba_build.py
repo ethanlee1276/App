@@ -1793,6 +1793,19 @@ def main() -> None:
         except Exception as exc:                            # noqa: BLE001
             print(f"⚠️  matchup ratings skipped: {exc}")
             _dvp0, _dvp_rating, _dvp_last, _dvp_season = None, {}, True, None
+        # THE ARENA'S STAT CREW (step AKX): each college arena read twice (its own side, its visitors), over the
+        # board's seasons and the three before them.
+        _arena_rd = None
+        try:
+            from engine.nba import arena as _arena
+            from engine.hoopsdvp import part_mix as _arena_mix
+            from engine.seasons import recent_seasons as _arena_recent
+            if args.league in _arena.ARENA_LEAGUES and _arena.arena_on():
+                _arena_rd = _arena.reads(_arena.team_games(
+                    conn, args.league, seasons=_arena.arena_seasons(_arena_recent(args.league, args.date))))
+        except Exception as exc:                            # noqa: BLE001
+            print(f"⚠️  arena reads skipped: {exc}")
+            _arena_rd = None
         _ct = _clock.lap("context reads", "matchup ratings", _ct)
         # SHOOTING, LUCK TAKEN OUT (engine/nba/shooting): every priced
         # player's last 60 games with shot columns, any club, and the
@@ -1894,6 +1907,12 @@ def main() -> None:
             _floor = (None if _g is None else 0.5 if _g.get("neutral") else 1.0 if _g["home"] == h["team"] else 0.0)
             from engine.nba.context import home_factor as _home_factor
             _hm, _hn = _home_factor(args.league, prop.market, _floor, h.get("homes"), h.get("minutes"), mix=_mix)
+            # THE ARENA'S STAT CREW (step AKX): college assists and rebounds read tonight's crew against his games'.
+            _am, _an = (_arena.arena_factor(args.league, prop.market, _arena_rd,
+                                            None if _g is None or _g.get("neutral") else _g["home"],
+                                            None if _g is None else (1 if _g["home"] == h["team"] else 0), h,
+                                            mix=_mix if _mix is not None else _arena_mix(h, prop.market))
+                        if _arena_rd else (1.0, None))
             # A SITTING REGULAR'S POINTS (step AJY): the share of the club's points its ruled-out regulars leave.
             from engine.nba.context import vacated_share as _vacated_share, usage_factor as _usage_factor
             if h["team"] not in _vac_share:
@@ -1932,6 +1951,7 @@ def main() -> None:
             props.append({
                 "dvp_mult": _dm, "dvp_note": _dn,
                 "home_mult": _hm, "home_note": _hn or "",
+                "arena_mult": _am, "arena_note": _an or "",
                 "usage_mult": _um, "usage_note": _un or "",
                 # A year of growth: which games are last season's, and the league's measured lift (step AKA).
                 "older_games": h.get("older"), "growth": growth_for(args.league),
