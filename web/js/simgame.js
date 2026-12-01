@@ -31,7 +31,28 @@
 
   // ---- what a recorded play holds (engine/simgame FIELDS) ----------------------------------
   const Q = 0, CLK = 1, CA = 2, POS = 3, DN = 4, DIST = 5, YL = 6, KIND = 7, YDS = 8, A = 9, B = 10, FL = 11,
-    SH = 12, SA = 13, WP = 14, T1 = 15, T2 = 16;
+    SH = 12, SA = 13, WP = 14, T1 = 15, T2 = 16, RT = 17, AIR = 18;
+  // A throw's route (engine/simroutes.ROUTES, in its order) as the play's words say it, and its shape: (yards
+  // downfield, yards toward the middle) from where the receiver lines up, the last point where the ball meets him.
+  const ROUTE_WORDS = ["QUICK OUT", "HITCH", "GO ROUTE", "SCREEN", "DIG", "DEEP OUT", "DRAG", "SLANT", "POST",
+    "SWING", "CORNER", "WHEEL", "ANGLE"];
+  const ROUTE_PATH = [
+    (a) => [[0, 0], [Math.max(a, 3), 0], [Math.max(a, 3), -5]],
+    (a) => [[0, 0], [a + 2, 0], [a, 1]],
+    (a) => [[0, 0], [a, -1.5]],
+    (a) => [[0, 0], [Math.min(a, 0) - 1, 2]],
+    (a) => [[0, 0], [a, 0], [a, 9]],
+    (a) => [[0, 0], [a, 0], [a, -7]],
+    (a) => [[0, 0], [2, 3], [Math.max(a, 3), 15]],
+    (a) => [[0, 0], [2, 0], [Math.max(a, 4), 6]],
+    (a) => [[0, 0], [Math.min(a * 0.5, 12), 0], [a, 9]],
+    (a) => [[0, 0], [0, -4], [Math.max(a, 0), -9]],
+    (a) => [[0, 0], [Math.min(a * 0.5, 12), 0], [a, -9]],
+    (a) => [[0, 0], [2, -6], [a, -9]],
+    (a) => [[0, 0], [3, -3], [Math.max(a, 2), 3]],
+  ];
+  const routeOf = (r) => (r.length > AIR && r[RT] >= 0 && r[RT] < ROUTE_WORDS.length ? r[RT] : -1);
+  const onRoute = (r) => (routeOf(r) >= 0 && !(r[FL] & F.HAIL) ? ` ON A ${ROUTE_WORDS[routeOf(r)]}` : "");
   const RUN = 0, PASS = 1, INC = 2, SACK = 3, INT = 4, PUNT = 5, FG = 6, KO = 7, XP = 8, TWO = 9, KNEEL = 10,
     SPIKE = 11, PEN = 12, TOUT = 13, MARK = 14;
   const F = { TD: 1, FIRST: 2, TURN: 4, FUM: 8, SAFETY: 16, OOB: 32, TB: 64, GOOD: 128, DEF: 256, DOWNS: 512,
@@ -53,6 +74,19 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const ease = (t) => { t = clamp(t, 0, 1); return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; };
   const seg = (p, a, b) => clamp((p - a) / (b - a), 0, 1);
+  // The point a fraction ``t`` of the way along a path of [x, y] points, by its length.
+  const along = (pts, t) => {
+    const len = [0];
+    for (let n = 1; n < pts.length; n++) len.push(len[n - 1] + Math.hypot(pts[n][0] - pts[n - 1][0], pts[n][1] - pts[n - 1][1]));
+    const want = clamp(t, 0, 1) * len[len.length - 1];
+    for (let n = 1; n < pts.length; n++) {
+      if (want <= len[n] || n === pts.length - 1) {
+        const u = len[n] > len[n - 1] ? (want - len[n - 1]) / (len[n] - len[n - 1]) : 1;
+        return [lerp(pts[n - 1][0], pts[n][0], clamp(u, 0, 1)), lerp(pts[n - 1][1], pts[n][1], clamp(u, 0, 1))];
+      }
+    }
+    return pts[0];
+  };
   const pct = (x, d = 0) => `${(100 * (Number(x) || 0)).toFixed(d)}%`;
   const ord = (n) => ["", "1ST", "2ND", "3RD", "4TH"][n] || `${n}TH`;
   const clockText = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
@@ -186,13 +220,13 @@
         text: tail(fl & F.TD ? `${who} ${y}-YD TD RUN` : `${who} RUSH FOR ${yards(y)}`) };
     }
     if (k === PASS) {
-      if (fl & F.TD) return { tag: "SCORE", tone: "score", text: `${nm(r[A])} ${y}-YD TD PASS TO ${nm(r[B])}${fl & F.HAIL ? " — HAIL MARY!" : ""}` };
-      return { tag: "PASS", tone: "pass", text: tail(`${nm(r[A])} PASS TO ${nm(r[B])} FOR ${yards(y)}`) };
+      if (fl & F.TD) return { tag: "SCORE", tone: "score", text: `${nm(r[A])} ${y}-YD TD PASS TO ${nm(r[B])}${onRoute(r)}${fl & F.HAIL ? " — HAIL MARY!" : ""}` };
+      return { tag: "PASS", tone: "pass", text: tail(`${nm(r[A])} PASS TO ${nm(r[B])}${onRoute(r)} FOR ${yards(y)}`) };
     }
-    if (k === INC) return { tag: "INCOMPLETE", tone: "dim", text: tail(`${nm(r[A])} PASS INCOMPLETE${r[B] >= 0 ? ` TO ${nm(r[B])}` : ""}${fl & F.HAIL ? " (HAIL MARY)" : ""}`) };
+    if (k === INC) return { tag: "INCOMPLETE", tone: "dim", text: tail(`${nm(r[A])} PASS INCOMPLETE${r[B] >= 0 ? ` TO ${nm(r[B])}${onRoute(r)}` : ""}${fl & F.HAIL ? " (HAIL MARY)" : ""}`) };
     if (k === SACK) return { tag: fl & F.SAFETY ? "SCORE" : "SACK", tone: fl & F.SAFETY ? "score" : "bad", text: tail(`${nm(r[A])} SACKED FOR ${y}`) };
     if (k === INT) {
-      return { tag: "TURNOVER", tone: "bad", text: `${nm(r[A])} PASS INTERCEPTED${r[B] >= 0 ? ` (INTENDED FOR ${nm(r[B])})` : ""}`
+      return { tag: "TURNOVER", tone: "bad", text: `${nm(r[A])} PASS INTERCEPTED${r[B] >= 0 ? ` (INTENDED FOR ${nm(r[B])}${onRoute(r)})` : ""}`
         + (fl & F.TD ? ` — RETURNED FOR A ${other} TOUCHDOWN` : `, ${other} BALL`) };
     }
     if (k === PUNT) {
@@ -263,11 +297,13 @@
     const has = (r, f) => r.length > f && r[f] >= 0;
     for (let j = 0; j <= upto && j < plays.length; j++) {
       const r = plays[j], k = r[KIND], fl = r[FL], y = r[YDS];
-      if (k === RUN) { const s = row(r[A]); s.ra++; s.ry += y; s.rl = s.rl == null ? y : Math.max(s.rl, y); if (fl & F.TD) s.rtd++; }
+      // a touchdown the offense scored: never one the defense ran back after a fumble (F.DEF)
+      const own = fl & F.TD && !(fl & F.DEF);
+      if (k === RUN) { const s = row(r[A]); s.ra++; s.ry += y; s.rl = s.rl == null ? y : Math.max(s.rl, y); if (own) s.rtd++; }
       else if (k === PASS) {
-        const q = row(r[A]); q.pa++; q.pc++; q.py += y; if (fl & F.TD) q.ptd++;
+        const q = row(r[A]); q.pa++; q.pc++; q.py += y; if (own) q.ptd++;
         const t = row(r[B]); t.tg++; t.rec++; t.recy += y; t.recl = t.recl == null ? y : Math.max(t.recl, y);
-        if (fl & F.TD) t.rectd++;
+        if (own) t.rectd++;
       } else if (k === INC) { row(r[A]).pa++; if (r[B] >= 0) row(r[B]).tg++; }
       else if (k === INT) { const q = row(r[A]); q.pa++; q.pint++; if (r[B] >= 0) row(r[B]).tg++; }
       else if (k === SACK) { const q = row(r[A]); q.sk++; q.sky -= y; }
@@ -281,6 +317,9 @@
         if (has(r, T2)) { row(r[T1]).ast++; row(r[T2]).ast++; } else row(r[T1]).solo++;
         if (k === RUN && y < 0) row(r[T1]).tfl++;
         if (fl & F.FUM) row(r[T1]).ff++;
+      } else if ((k === KO || k === PUNT) && has(r, T1)) {
+        // the kick cover's stop on a return
+        if (has(r, T2)) { row(r[T1]).ast++; row(r[T2]).ast++; } else row(r[T1]).solo++;
       } else if (k === SACK && has(r, T1)) {
         const d = row(r[T1]); d.dsk++; d.solo++; d.tfl++; d.qbh++; if (fl & F.FUM) d.ff++;
       } else if (k === INT && has(r, T1)) { const d = row(r[T1]); d.dint++; if (fl & F.DEF) d.dtd++; }
@@ -449,6 +488,7 @@
     const go = ease(seg(p, 0.18, 0.95));
     let ball = [X0, 26.65, 0.3];
     let carrier = -1;
+    let route = null;
     let labelText = "";
     const snap = seg(p, 0.12, 0.2);
     // the lines engage, receivers run their routes
@@ -486,12 +526,25 @@
         labelText = last((ro[r[A]] || [""])[0]);
       } else {
         const td = recDot(r[B]);
-        const air = k === INT ? y : k === PASS ? (fl & F.HAIL ? y : clamp(Math.round(y * (0.45 + rnd() * 0.4)), 1, Math.max(1, y))) : 8 + Math.round(rnd() * 10);
+        const rk = routeOf(r);
+        const air = rk >= 0 ? r[AIR] : k === INT ? y : k === PASS ? (fl & F.HAIL ? y : clamp(Math.round(y * (0.45 + rnd() * 0.4)), 1, Math.max(1, y))) : 8 + Math.round(rnd() * 10);
         const catchX = clamp(X(r[YL] + air), -9, 109);
-        const catchY = clamp(base[td][1] + (base[td][1] < 26.65 ? 4 : -4) + (rnd() - 0.5) * 6, 3, 50);
-        // the target runs to where the ball is going
-        pl[td][0] = lerp(base[td][0], catchX, ease(seg(p, 0.18, 0.62)));
-        pl[td][1] = lerp(base[td][1], catchY, ease(seg(p, 0.18, 0.62)));
+        let catchY = clamp(base[td][1] + (base[td][1] < 26.65 ? 4 : -4) + (rnd() - 0.5) * 6, 3, 50);
+        if (rk >= 0) {
+          // the route he runs (engine/simroutes), from where he lines up to where the ball meets him
+          const inward = base[td][1] < 26.65 ? 1 : -1;
+          route = ROUTE_PATH[rk](air).map(([d, s], n) => (n === 0 ? [base[td][0], base[td][1]]
+            : [clamp(X(r[YL] + d), -9, 109), clamp(base[td][1] + inward * s, 1.5, 51.8)]));
+          catchY = route[route.length - 1][1];
+          route[route.length - 1][0] = catchX;
+          const onPath = along(route, ease(seg(p, 0.18, 0.62)));
+          pl[td][0] = onPath[0];
+          pl[td][1] = onPath[1];
+        } else {
+          // the target runs to where the ball is going
+          pl[td][0] = lerp(base[td][0], catchX, ease(seg(p, 0.18, 0.62)));
+          pl[td][1] = lerp(base[td][1], catchY, ease(seg(p, 0.18, 0.62)));
+        }
         const throwT = seg(p, 0.4, 0.62);
         if (p < 0.4) { ball = [pl[6][0], 26.65, 1.4]; carrier = 6; }
         else if (p < 0.62) ball = [lerp(dropX, catchX, throwT), lerp(26.65, catchY, throwT), 1.6 + Math.sin(Math.PI * throwT) * Math.min(12, 3 + Math.abs(catchX - dropX) * 0.25)];
@@ -564,7 +617,7 @@
     }
     if (carrier >= 0 && pl[carrier]) pl[carrier][3] = "*";
     const at = carrier >= 0 ? [pl[carrier][0], pl[carrier][1]] : [ball[0], ball[1]];
-    return { pl, ball, label: labelText ? { at, text: labelText } : null };
+    return { pl, ball, label: labelText ? { at, text: labelText } : null, route };
   }
 
   const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -833,6 +886,17 @@
         ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(tag, bx, by);
       }
     };
+    // the route the target runs, on the grass under the players, as the route chart draws it
+    if (fr && fr.route && fr.route.length > 1) {
+      ctx.save();
+      ctx.beginPath();
+      fr.route.forEach(([x, y], n) => { const [sx, sy] = g.p(x, y); n ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
+      ctx.setLineDash([6, 5]);
+      ctx.lineWidth = Math.max(1.5, w * 0.0025);
+      ctx.strokeStyle = "rgba(255,255,255,.75)";
+      ctx.stroke();
+      ctx.restore();
+    }
     const dots = fr ? fr.pl.slice().sort((a, b) => a[1] - b[1]) : [];
     dots.filter((d) => W - d[1] > mid).forEach(man);
     drawPost(ctx, g, -10, -1); drawPost(ctx, g, 110, 1);
@@ -1289,6 +1353,9 @@
     const events = opp.reduce((a, p) => a + (Number(L(p, "rush_att", "mean")) || 0) + (Number(L(p, "receptions", "mean")) || 0), 0);
     const dfs = ((sim.defense || [])[side] || []).slice();
     const tkAll = dfs.reduce((a, d) => a + d[1], 0) || 1;
+    // the combined tackles a run or catch brings to the men the sim seats (engine/simgame: TACKLES_PER_PLAY times
+    // LISTED_TACKLES); a sim from before it, the same
+    const tkRate = Number(sim.tackle_rate) || 1.29;
     const ro = sim.roster || [];
     return [
       grp("pass", "Passing", ["C/ATT", "YDS", "RANGE", "TD", "INT"], mine.filter((p) => p.lines.pass_att).sort((a, b) => L(b, "pass_att", "mean") - L(a, "pass_att", "mean"))
@@ -1302,7 +1369,7 @@
         .map((p) => ({ name: p.name, pos: p.pos, cells: [L(p, "receptions", "p50"), L(p, "rec_yds", "p50"), `${L(p, "rec_yds", "p10")}–${L(p, "rec_yds", "p90")}`,
           L(p, "targets", "p50"), tdc(p)] }))),
       grp("def", "Defense", ["TOT", "SACKS", "INT", "PD"], dfs.filter((d) => ro[d[0]]).slice(0, 12)
-        .map((d) => ({ name: ro[d[0]][0], pos: "", cells: [((d[1] / tkAll) * events * 1.25).toFixed(1), d[2].toFixed(2), d[3].toFixed(2), d[4].toFixed(2)] }))),
+        .map((d) => ({ name: ro[d[0]][0], pos: "", cells: [((d[1] / tkAll) * events * tkRate).toFixed(1), d[2].toFixed(2), d[3].toFixed(2), d[4].toFixed(2)] }))),
       grp("kick", "Kicking", ["FG", "XP"], mine.filter((p) => p.pos === "K")
         .map((p) => ({ name: p.name, pos: p.pos, cells: [m1(p, "fg_made"), m1(p, "xp_made")] }))),
     ].filter(Boolean);

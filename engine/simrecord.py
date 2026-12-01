@@ -131,9 +131,11 @@ def grade_players(sim: dict, lines: dict) -> tuple[list, list]:
 
 def grade_defense(sim: dict, lines: dict) -> list:
     """Each defender's expected tackles (his share of his side's, times the plays the other side's runs and
-    catches make: as the page draws them) beside his real tackles."""
+    catches make, times the combined tackles a run or catch brings: as the page draws them) beside his real
+    tackles. A sim from before it carried its rate reads today's."""
     out = []
     ro = sim.get("roster") or []
+    rate = float(sim.get("tackle_rate") or S.TACKLES_PER_PLAY * S.LISTED_TACKLES)
     for side, defs in enumerate(sim.get("defense") or []):
         tot = sum(float(d[1]) for d in defs) or 0.0
         if not tot:
@@ -148,7 +150,7 @@ def grade_defense(sim: dict, lines: dict) -> list:
             if got is None:
                 continue
             out.append({"name": ro[int(d[0])][0], "side": side,
-                        "expect": round(float(d[1]) / tot * plays * (1.0 + S.SHARED_TACKLE), 2),
+                        "expect": round(float(d[1]) / tot * plays * rate, 2),
                         "actual": float(got.get("tackles_ast") or 0.0)})
     return out
 
@@ -302,8 +304,8 @@ LOOKBACK_DAYS = 10
 #: What the record keeps of a game's file: its numbers, not the three replays the page draws.
 KEEP_KEYS = ("version", "trials", "away", "home", "spread", "total", "implied", "points", "median", "p_home_win",
              "p_tie", "p_ot", "p_home_cover", "p_push", "p_over", "p_first", "margin_mean", "margin_sd", "margin_hist",
-             "total_hist", "finals", "players", "roster", "defense", "eff", "props", "parlays", "key", "date",
-             "kickoff", "built_at")
+             "total_hist", "finals", "players", "roster", "defense", "tackle_rate", "eff", "props", "parlays", "key",
+             "date", "kickoff", "built_at")
 _CLUB = re.compile(r"^[A-Z0-9]{2,6}$")
 #: The box score's markets the record reads (a player's lines, and the defenders' tackles).
 LINE_MARKETS = GRADED + ("tackles_ast",)
@@ -389,9 +391,11 @@ def lines_for(conn, final: dict, home: str, away: str) -> dict | None:
     game has them, else the provisional box score's (engine/boxsettle: never both on disk for a game). None while
     neither has landed."""
     marks = ",".join("?" * len(LINE_MARKETS))
-    rows = conn.execute(f"SELECT player, market, value, game_id FROM player_game_logs WHERE sport='nfl' AND season=? "
-                        f"AND period=? AND team IN (?,?) AND opponent IN (?,?) AND market IN ({marks})",
-                        (final["season"], final["period"], home, away, home, away, *LINE_MARKETS)).fetchall()
+    # the week as a number: the box writes it "013", a schedule file "13"
+    rows = conn.execute(f"SELECT player, market, value, game_id FROM player_game_logs WHERE sport='nfl' "
+                        f"AND season=? AND CAST(period AS INTEGER)=? AND team IN (?,?) AND opponent IN (?,?) "
+                        f"AND market IN ({marks})",
+                        (final["season"], int(final["period"]), home, away, home, away, *LINE_MARKETS)).fetchall()
     if not rows:
         return None
     official = any(not str(g or "").endswith("-box") for _p, _m, _v, g in rows)

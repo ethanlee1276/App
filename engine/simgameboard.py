@@ -157,6 +157,9 @@ DEF_MARKETS = {"tackles_ast": "tk", "tackles_solo": "solo", "def_sacks": "sk", "
                "def_tfl": "tfl", "def_qb_hits": "qbh", "def_ff": "ff"}
 #: A defender's rates read over his team's newest games (a game he missed counts as a game with nothing).
 DEF_GAMES = 8
+#: A receiver's catch rate and yards a catch by position, his own shrunk toward them (the 2025-26 charted
+#: targets: wide receivers 0.619 and 12.8, tight ends 0.714 and 10.2, backs 0.779 and 7.4).
+POS_RATES = {"WR": (0.619, 12.8), "TE": (0.714, 10.2), "RB": (0.779, 7.4), "FB": (0.779, 7.4)}
 #: The most defenders a team takes the field with in the Sim Game's box score.
 DEF_MAX = 24
 
@@ -275,10 +278,48 @@ def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | 
             others = [p for p, st in (games[-1][2] if games else {}).items() if st.get("pass_att") and p != qb]
             if others:
                 qb = others[0]
-    receivers = {p: v for p, v in prof["receivers"].items() if playing(p)}
-    rushers = {p: v for p, v in prof["rushers"].items() if playing(p) or p == qb}
+    # A RECEIVER'S RATES AGAINST HIS OWN POSITION'S. The profile shrinks every man's catch rate and yards a catch
+    # toward one league-wide prior (0.64, 11.0), which lifted a back's (the league's backs: 0.78 and 7.4 a catch)
+    # by near two yards a catch: the record's backtest had backs 5.8 receiving yards a game over. Each is shrunk
+    # toward his own position's instead (the 2025-26 charted targets), with the profile's weights.
+    pos_of = logs.get("positions") or {}
+    raw: dict = {}
+    for _s, _w, g in games[-playsim.LOOKBACK:]:
+        for p, st in g.items():
+            if st.get("targets"):
+                r = raw.setdefault(p, [0.0, 0.0, 0.0])
+                r[0] += st["targets"]
+                r[1] += st.get("receptions", 0.0)
+                r[2] += st.get("rec_yds", 0.0)
+    receivers = {}
+    for p, v in prof["receivers"].items():
+        if not playing(p):
+            continue
+        v = dict(v)
+        if p in raw:
+            t, c, y = raw[p]
+            cp, yp = POS_RATES.get(pos_of.get(p) or "WR", POS_RATES["WR"])
+            v["catch"] = (c + cp * playsim.CATCH_PRIOR[1]) / (t + playsim.CATCH_PRIOR[1])
+            v["ypc"] = (y + yp * playsim.YPC_PRIOR[1]) / (c + playsim.YPC_PRIOR[1])
+        receivers[p] = v
+    rushers = {p: dict(v) for p, v in prof["rushers"].items() if playing(p) or p == qb}
     if qb not in rushers and qb in prof["rushers"]:
-        rushers[qb] = prof["rushers"][qb]
+        rushers[qb] = dict(prof["rushers"][qb])
+    # THE PASSER'S OWN CARRIES A GAME. The profile's shares are each man's in the games he played, scaled down
+    # together when they sum past one (a backfield that changed hands), which took the passer's down with his
+    # backs': Mahomes read 1.5 carries a game where he had 2.8, Allen 5.4 where he had 7.3. His share is his
+    # carries over his team's in the games he threw in, and the others share what is left.
+    mine = [(sum(st.get("rush_att", 0.0) for st in g.values()), g[qb].get("rush_att", 0.0))
+            for _s, _w, g in games[-playsim.LOOKBACK:] if g.get(qb, {}).get("pass_att")]
+    team_c = sum(t for t, _m in mine)
+    if team_c and qb in rushers:
+        share = min(0.6, sum(m for _t, m in mine) / team_c)
+        rest = sum(v["share"] for p, v in rushers.items() if p != qb)
+        if rest > 1.0 - share:
+            for p, v in rushers.items():
+                if p != qb:
+                    v["share"] *= (1.0 - share) / rest
+        rushers[qb]["share"] = share
     # the defence: who played lately and is not out, its busiest tacklers first
     dfs = sorted(((p, v) for p, v in (logs.get("defenders") or {}).items() if v.get("recent") and _norm(p) not in out),
                  key=lambda pv: -pv[1].get("tk", 0.0))[:DEF_MAX]
@@ -288,8 +329,10 @@ def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | 
             "defenders": {p: {m: v[m] for m in DEF_MARKETS.values()} for p, v in dfs}}
 
 
-def game_inputs(game: dict, logs: dict, proj: dict, tds: dict, out: set, board: dict | None = None) -> dict | None:
-    """The inputs engine/simgame.run plays one game from, or None when a team has no profile."""
+def game_inputs(game: dict, logs: dict, proj: dict, tds: dict, out: set, board: dict | None = None,
+                routes: dict | None = None) -> dict | None:
+    """The inputs engine/simgame.run plays one game from, or None when a team has no profile. ``routes``: the
+    slate's route chart data (engine/simroutes.read), the game's part of it kept beside the teams."""
     teams = {}
     for code in (game["home"], game["away"]):
         t = team_inputs(code, logs.get(code) or {}, proj.get(code) or {}, out, (board or {}).get("qb_changes"))
@@ -298,8 +341,16 @@ def game_inputs(game: dict, logs: dict, proj: dict, tds: dict, out: set, board: 
         teams[code] = t
     keep_proj = {c: {p: v for p, v in (proj.get(c) or {}).items() if _norm(p) not in out} for c in teams}
     keep_td = {c: {p: v for p, v in (tds.get(c) or {}).items() if _norm(p) not in out} for c in teams}
-    return {"home": game["home"], "away": game["away"], "spread": game["spread"], "total": game["total"],
-            "teams": teams, "proj": keep_proj, "td": keep_td}
+    doc = {"home": game["home"], "away": game["away"], "spread": game["spread"], "total": game["total"],
+           "teams": teams, "proj": keep_proj, "td": keep_td}
+    if routes:
+        from . import simroutes
+        names = {c: set(teams[c].get("receivers") or {}) | set(keep_proj.get(c) or {}) | {teams[c].get("qb")}
+                 for c in teams}
+        part = simroutes.for_game(routes, game["home"], game["away"], names)
+        if part:
+            doc["routes"] = part
+    return doc
 
 
 #: The most picks a game's file counts.

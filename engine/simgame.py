@@ -46,11 +46,35 @@ import time
 from array import array
 
 #: Games a match is played, and the calibration rounds' games before them.
+#:
+#: HOW MANY IS ENOUGH (measured 2026-12-01; Ethan: "make sure 10000k simulated games is the right median. We don't
+#: want too over saturate ... and don't want too be too far off with not enough"). Six of week 12's games, each played
+#: again from six seeds at every size, and the numbers the page shows compared run to run (the spread across seeds,
+#: averaged over the games; the calibration rounds' sizes beside the games'):
+#:
+#:     games   calibration   seconds   win %   cover %   a player's typical yards   touchdown %
+#:     1,000      1,500        3.2      1.44     1.56          1.71                    1.09
+#:     2,500      1,500        3.7      1.02     1.10          1.13                    0.70
+#:    10,000      1,500        6.8      0.71     0.84          0.83                    0.39
+#:    10,000      3,000        9.6      0.58     0.56          0.70                    0.38
+#:    10,000   1,500, late     6.7      0.62     0.62          0.65                    0.37
+#:    20,000      3,000       13.7      0.49     0.54          0.59                    0.32
+#:    40,000      1,500       18.6      0.63     0.66          0.66                    0.26
+#:
+#: Ten thousand is right: below it every number wobbles by a point or more; past it the games stop being what
+#: wobbles. Forty thousand cost nearly three times the time to move the win chance from 0.71 to 0.63 points,
+#: because what is left is the calibration's own noise (the team strengths it sets from its last round's games),
+#: not the games'. Doubling the calibration cut it (cover 0.84 -> 0.56) for half again the time, a minute a game on
+#: the box; putting its games into its last round ("late": 375, 750, 1,500 and 4,500 games, the same 7,125 as before)
+#: cut it nearly as far for no time at all, which is what is kept.
 TRIALS = 10_000
 CAL_TRIALS = 1_500
 CAL_ROUNDS = 4
+#: Each calibration round's games, as parts of CAL_TRIALS: the first rounds only need to land near (each moves the
+#: team strengths most of the way), the last measures them closely, and it is the last whose noise the game keeps.
+CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: Bumped when a game plays differently, so every kept game is played again.
-VERSION = 2
+VERSION = 3
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -70,20 +94,33 @@ PENALTY_RATE = 0.05
 #: A field goal's chance by its length: logistic in yards (p(30) 0.97, p(50) 0.78, p(60) 0.55).
 FG_A, FG_B = 6.6, 0.1066
 FG_LEAGUE = 0.845
-#: Kickoffs: the 2025 touchback at the 35, and the share that is one.
-KO_TOUCHBACK = 0.45
+#: Kickoffs: the touchback at the 35 since 2025, and the share that is one (the 2025-26 play-by-play: 0.21 and
+#: 0.16 of kickoffs, onside kicks aside); a return is stopped about the 29 (p10 23, p90 37): KO_RETURN_FROM plus
+#: ten times a carry's unit gamma.
+KO_TOUCHBACK = 0.19
 KO_SPOT = 35
+KO_RETURN_FROM = 20
 KO_RETURN_TD = 0.004
 #: Punts: net yards (mean, spread), returned for a score.
 PUNT_NET = 42.5
 PUNT_RETURN_TD = 0.003
+#: Who gets the ball inside the 12, against his share elsewhere (the 2025-26 charted targets and play-by-play): a
+#: tight end is thrown to 1.23 times as often, a fullback 1.86, a wide receiver 0.95, a back 0.80; a passer keeps
+#: twice his share of the designed runs (the sneaks; 3.3 times it inside the 2). The board's touchdown chances
+#: move each man from here (_pull_td).
+ZONE_REC = {"TE": 1.23, "FB": 1.86, "WR": 0.95, "RB": 0.80}
+ZONE_QB_RUN = 2.0
 #: The pseudo-receiver's catch rate (a throw to nobody in the profile).
 CATCH_PRIOR = 0.64
-#: A quarterback's scrambles: the share of his carries that were dropbacks he ran out of (the rest are
-#: called runs), the scramble a dropback that makes, held to a range, and its yards (SCRAMBLE_FROM
-#: plus an exponential of mean SCRAMBLE_MEAN: about seven).
-SCRAMBLE_PART, SCRAMBLE_MIN, SCRAMBLE_MAX = 0.4, 0.015, 0.08
-SCRAMBLE_FROM, SCRAMBLE_MEAN = 1.5, 5.5
+#: A quarterback's box-score carries hold his kneel-downs (QB_KNEELS a game, about a fifth of a starter's
+#: carries) and his scrambles, dropbacks he ran out of: SCRAMBLE_PART of the rest (the 2025-26 play-by-play:
+#: 0.70 kneels, 1.99 scrambles and 1.28 designed runs a team-game, the designed ones about three yards with the
+#: sneaks). The sim kneels on its own and scrambles out of his dropbacks, so he is left his designed runs. A
+#: scramble is a dropback's chance, held to a range, and its yards SCRAMBLE_FROM plus an exponential of mean
+#: SCRAMBLE_MEAN (about seven; the league's 7.5).
+QB_KNEELS = 0.7
+SCRAMBLE_PART, SCRAMBLE_MIN, SCRAMBLE_MAX = 0.6, 0.015, 0.11
+SCRAMBLE_FROM, SCRAMBLE_MEAN = 1.5, 6.2
 #: A carry's yards, two kinds of run: most are ordinary (a gamma of shape RUN_K, shifted down by
 #: RUN_SHIFT so a carry can lose yards) and BREAK_SHARE break into the open (BREAK_FROM yards plus an
 #: exponential of mean BREAK_MEAN). The ordinary run's mean is solved from the back's yards a carry,
@@ -119,15 +156,64 @@ M_TWO_MIN, M_QUARTER, M_HALF, M_OVERTIME, M_FINAL = 1, 2, 3, 4, 5
 PEN_NAMES = ("False start", "Offensive holding", "Defensive offside", "Pass interference", "Defensive holding")
 #: The fields of a recorded play, in order.
 FIELDS = ("q", "clock", "clock_after", "pos", "down", "dist", "yl", "kind", "yds", "a", "b", "flags",
-          "home", "away", "wp", "t1", "t2")
+          "home", "away", "wp", "t1", "t2", "rt", "air")
 #: The defenders a replayed play credits (credit_defense), by its kind: a run or a catch, its tackler (``t2`` beside
 #: him when the tackle was shared, an assist each); a sack, its sacker; an interception, its taker; an incompletion,
 #: the man who broke it up (``t1``) and a hit on the passer (``t2``). -1 for none.
 T1, T2 = 15, 16
-#: A tackle shared by two (an assist each) one time in four, so solo tackles are about three in five of the
-#: combined, as the league's are; a throw that falls incomplete broken up by a defender about one time in four;
-#: the passer hit, beyond his sacks, on about one incompletion in seven.
-SHARED_TACKLE, PD_SHARE, HIT_SHARE = 0.25, 0.27, 0.14
+#: A throw's route (an index into engine/simroutes.ROUTES, -1 for none or a play that is no throw) and how far the
+#: ball travelled past the line (air yards), for the field to draw the receiver running it (replay).
+RT, AIR = 17, 18
+#: A Hail Mary is a go route (engine/simroutes.ROUTES).
+ROUTE_GO = 2
+#: The share of a team's throws aimed at a receiver: the rest are thrown away, spiked or batted down. Measured in
+#: the record's backtest (2026-12-01): a receiver out of the profile used to take his share with him, to nobody, so a
+#: team's receivers saw 78% of its throws and its passer completed 48% where real ones complete 64%.
+RECV_SHARE = 0.955
+#: Seconds off a running clock between snaps (the huddle and the play clock), RUNOFF to RUNOFF + RUNOFF_SPREAD, times
+#: the game's own tempo (a spread of PACE_SD, the same for both teams).
+#:
+#: LEARNED FROM THE RECORD'S BACKTEST (2026-12-01: 279 games of 2025 and 2026, each played from the logs before it at
+#: its closing line, engine/simrecord grading it). At 25 seconds the games ran 67.7 runs and passes a team where the
+#: league ran 59-60, a starter threw 37.8 times where he threw 31.9, and with the points held to the line the extra
+#: drives spread the margin too wide (13.4 a game about the line; 13.2 over 28 seasons, 12.2 over the last five) and
+#: the total too narrow (12.3; 13.4 and 13.1), the two teams' points pulling apart (-0.09; the league's -0.04 to 0).
+#: At 34 seconds: 59.5 a team, 32.7 throws. A game's own tempo, the same for both teams, then puts the two scores
+#: together: at a spread of 0.2 the margin 12.9, the total 13.2, the two scores +0.02. 0.3 is too wide (14.2).
+#:
+#: THE SECOND PASS (the same day, held against the 2025-26 play-by-play a team-game, weeks 6 on): with the throws
+#: reaching receivers (RECV_SHARE) completions ran the clock and the games fell to 56.6 snaps a team (the league
+#: 60.6-61.4); the sim knelt 1.7 times a team-game (0.8), took a fifth of its quarterback's carries twice (as his
+#: box line's kneels and its own) and scrambled half as often as he does. With the kneels and scrambles read out of
+#: his carries (QB_KNEELS, SCRAMBLE_PART), kneels where the league kneels (HALF_KNEEL, the two-minute warning) and 30
+#: seconds: 60.7 snaps, 36.7 dropbacks (36.2-36.6), a 0.605 dropback share (0.597), 12.9 third downs converted 0.385
+#: (12.5, 0.397), 2.1 field goals tried (2.0-2.2).
+RUNOFF, RUNOFF_SPREAD = 30, 11
+PACE_SD = 0.2
+#: A play call's lean to the pass, against the team's own dropback share: the game's situations (third and long,
+#: trailing late) lean it back up, and the calibration steers each team's to its own box-score share.
+DROP_LEAN = 0.35
+#: With the half all but gone and the ball on its own side, a team kneels this often (else it runs a play): the
+#: league kneels out 0.3 halves a game.
+HALF_KNEEL = 0.35
+#: Who makes the stop (the 2025-26 play-by-play): two bring a run down (an assist each) 38 times in 100, a catch
+#: 18; a returned kick or punt is stopped by the kicking side's cover, two of them 31 times in 100, and COVER_TACKLE
+#: of those stops land on the box lines the logs keep (a team's logged tackles read 0.97 of its play-by-play
+#: tackles on scrimmage plays and 0.70 of its cover's). The sim's defenses then carry 1.35 combined tackles a run
+#: or catch, solo about 55 in 100 of them (the logs: 1.35-1.36, 54 in 100). A throw that falls incomplete is
+#: broken up by a defender about one time in four; the passer is hit, beyond his sacks, on about one incompletion
+#: in seven.
+SHARED_RUN, SHARED_CATCH, SHARED_KICK = 0.38, 0.18, 0.31
+COVER_TACKLE = 0.7
+PD_SHARE, HIT_SHARE = 0.27, 0.14
+#: The combined tackles (solo and assists) a defense's box lines carry for each run or catch the other side
+#: makes: the league's own count, sacks and kick cover in it (2025: 1.346, 2026: 1.364). A defender's expected
+#: tackles are his share of his side's, times this, times the runs and catches the sims expect, times
+#: LISTED_TACKLES, the part of a side's tackles the men the sim seats make (the record's backtest, 279 games: 0.955;
+#: the rest go to men it seats none for, new arrivals and cover men). The page's Defense table and the record's
+#: grade read the product off the sim (``tackle_rate``).
+TACKLES_PER_PLAY = 1.35
+LISTED_TACKLES = 0.955
 #: A defender's box line (credit_defense): solo tackles, assists, sacks, tackles for loss, passes defended, hits
 #: on the passer, interceptions, forced fumbles, touchdowns.
 DEF_STATS = ("solo", "ast", "sacks", "tfl", "pd", "qb_hits", "int", "ff", "td")
@@ -218,10 +304,13 @@ class Match:
         self.sack_rate = [SACK_RATE, SACK_RATE]
         self.scramble = [SCRAMBLE_MIN, SCRAMBLE_MIN]
         self.drop_target = [0.6, 0.6]
+        self.box_target = [0.57, 0.57]
         self.proj = [{}, {}]
         self.td = [{}, {}]
         # each side's defenders (engine/simgameboard.defenders), seated on the roster once the games are played
         self.def_src = [dict(((inputs.get("teams") or {}).get(c) or {}).get("defenders") or {}) for c in self.codes]
+        # each throw's route (engine/simroutes): the league's routes, each receiver's own and each defense's
+        self.routes = inputs.get("routes") or None
         self.defense: list = [[], []]
         for o, code in enumerate(self.codes):
             t = (inputs.get("teams") or {}).get(code) or {}
@@ -232,25 +321,42 @@ class Match:
                 if name != qb_name and not _plays_skill(pos.get(name)):
                     continue
                 i = self._player(name, o, "QB" if name == qb_name else (pos.get(name) or "RB"))
-                self.rush[o].append([i, float(v["share"]), float(v["ypr"]), 1.0])
+                self.rush[o].append([i, float(v["share"]), float(v["ypr"]), ZONE_QB_RUN if name == qb_name else 1.0])
             for name, v in sorted((t.get("receivers") or {}).items(), key=lambda kv: -kv[1]["share"]):
                 if name == qb_name or not _plays_skill(pos.get(name)):
                     continue
                 i = self._player(name, o, pos.get(name) or "WR")
-                self.rec[o].append([i, float(v["share"]), float(v["catch"]), float(v["ypc"]), 1.0])
+                self.rec[o].append([i, float(v["share"]), float(v["catch"]), float(v["ypc"]),
+                                    ZONE_REC.get(pos.get(name) or "WR", 1.0)])
             self.kicker[o] = self._player(t.get("kicker") or f"{code} kicker", o, "K")
             kr = t.get("kick_rate")
             if kr:
                 self.kick_shift[o] = _logit(float(kr)) - _logit(FG_LEAGUE)
             pa, ra = float(t.get("pass_att") or 34.0), float(t.get("rush_att") or 26.0)
-            drops = pa * (1.0 + SACK_RATE)
-            # his scrambles come out of his carries and into his dropbacks
-            for u in self.rush[o]:
-                if u[0] == self.qb[o]:
-                    self.scramble[o] = _clamp(SCRAMBLE_PART * u[1] * ra / max(drops, 1.0), SCRAMBLE_MIN, SCRAMBLE_MAX)
-                    u[1] *= 1.0 - SCRAMBLE_PART
-            self.drop_target[o] = drops / (drops + ra)
-            self.lean[o] = _logit(self.drop_target[o]) - 0.35
+            # his carries less his kneel-downs: his scrambles go into his dropbacks, the rest are designed runs
+            qrow = next((u for u in self.rush[o] if u[0] == self.qb[o]), None)
+            qcar = qrow[1] * ra if qrow else 0.0
+            kneels = min(QB_KNEELS, 0.5 * qcar)
+            scr = SCRAMBLE_PART * (qcar - kneels)
+            drops = pa * (1.0 + SACK_RATE) + scr
+            runs = max(1.0, ra - kneels - scr)
+            if qrow:
+                self.scramble[o] = _clamp(scr / max(drops, 1.0), SCRAMBLE_MIN, SCRAMBLE_MAX)
+                designed = qcar - kneels - scr
+                # a designed run's yards: his carries' less the scrambles' (about seven each) and the kneels' (-1)
+                if designed > 0.05:
+                    qrow[2] = max(1.0, (qrow[2] * qcar - scr * (SCRAMBLE_FROM + SCRAMBLE_MEAN) + kneels) / designed)
+                qrow[1] = designed / runs
+            self.drop_target[o] = drops / (drops + runs)
+            self.lean[o] = _logit(self.drop_target[o]) - DROP_LEAN
+            # what the box score reads: his throws and sacks against every carry, scrambles and kneels in them
+            self.box_target[o] = pa * (1.0 + SACK_RATE) / (pa * (1.0 + SACK_RATE) + ra)
+            # this passer's sacks and picks against this defense's (engine/simroutes.rates, the passing table)
+            press = (self.routes or {}).get("pressure")
+            if press:
+                from . import simroutes
+                self.sack_rate[o], self.int_rate[o] = simroutes.rates(press, code, self.codes[1 - o], qb_name,
+                                                                      SACK_RATE, INT_RATE)
             self.proj[o] = {k: dict(v) for k, v in ((inputs.get("proj") or {}).get(code) or {}).items()}
             self.td[o] = dict(((inputs.get("td") or {}).get(code) or {}))
             for name, mk in self.proj[o].items():
@@ -272,7 +378,7 @@ class Match:
                 self.rush[o].append([self._player(f"{code} RB", o, "RB"), 1.0, 4.2, 1.0])
             if not self.rec[o]:
                 self.rec[o].append([self._player(f"{code} WR", o, "WR"), 0.9, CATCH_PRIOR, 11.0, 1.0])
-            self._normalise(o)
+            self._normalise(o, grow=True)
         # A first guess at each team's efficiency: points move about with its square.
         for o in (0, 1):
             self.eff[o] = min(1.5, max(0.65, (self.target[o] / 22.5) ** 0.5))
@@ -297,17 +403,27 @@ class Match:
                                         float(v.get("int") or 0.0), float(v.get("pd") or 0.0),
                                         float(v.get("qbh") or 0.0)))
 
-    def _normalise(self, o: int) -> None:
-        """Receivers' shares sum to at most 0.97 of the throws (the rest are thrown away); the
-        carriers' to one."""
+    def _normalise(self, o: int, grow: bool = False) -> None:
+        """Receivers' shares sum to at most RECV_SHARE of the throws (the rest are thrown away or spiked); the
+        carriers' to one. ``grow`` (the team as first read): a room short of it, because a man in the profile is
+        out, takes his throws between them (up to twice their own), as a team's receivers do."""
         s = sum(r[1] for r in self.rec[o])
-        if s > 0.97:
+        if s > RECV_SHARE:
             for r in self.rec[o]:
-                r[1] *= 0.97 / s
-        s = sum(r[1] for r in self.rush[o])
-        if s > 0:
-            for r in self.rush[o]:
-                r[1] /= s
+                r[1] *= RECV_SHARE / s
+        elif grow and 0 < s < RECV_SHARE:
+            f = min(RECV_SHARE / s, 2.0)
+            for r in self.rec[o]:
+                r[1] *= f
+        # the passer keeps his own share of the designed runs; a back who is out leaves his to the other backs
+        qb = self.qb[o]
+        mine = min(0.9, sum(r[1] for r in self.rush[o] if r[0] == qb))
+        s = sum(r[1] for r in self.rush[o] if r[0] != qb)
+        for r in self.rush[o]:
+            if r[0] == qb:
+                r[1] = mine if s > 0 else 1.0
+            elif s > 0:
+                r[1] *= (1.0 - mine) / s
 
     def pack(self) -> tuple:
         """The numbers one game reads, laid out for the game loop."""
@@ -353,23 +469,49 @@ class Match:
             kidx.append(self.kicker[o])
             ksh.append(self.kick_shift[o])
         return (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, kidx, ksh,
-                self.k[0], self.k[1], scr)
+                self.k[0], self.k[1], scr, self.route_tables())
+
+    def route_tables(self):
+        """Each receiver's routes as the game draws them (engine/simroutes.table), the team's day in them: (route,
+        cumulative chance, air yards mean, its spread, odds against the catch, yards after the catch mean,
+        interception factor). None for a match played without the route chart's data."""
+        if not self.routes:
+            return None
+        from . import simroutes
+        out = []
+        for o in (0, 1):
+            e = self.eff[o]
+            side = []
+            for r in self.rec[o]:
+                name, _s, pos = self.players[r[0]]
+                tab = simroutes.table(self.routes, self.codes[o], self.codes[1 - o], name, pos, r[2], r[3])
+                if tab is None:
+                    side.append(None)
+                    continue
+                # the team's day moves a catch's yards as it moves them without routes: both its parts alike
+                side.append(tuple((k, cum, air * e, sd, (1.0 / min(max(c, 0.05), 0.97) - 1.0) / e ** 1.2,
+                                   yac * e, f) for k, cum, air, sd, c, yac, f in tab))
+            out.append(tuple(side) + (None,))
+        return tuple(out)
 
 
 # ---- one game ----------------------------------------------------------------------------------
 
-def play(rand, M, st, rec=None):
+def play(rand, M, st, rec=None, rx=None):
     """One game. ``rand`` is a generator's ``random``; ``M`` a packed match; ``st`` a zeroed list of
     NS numbers a player, filled with every player's line. ``rec``, when a list, gets every play
     (FIELDS, with "wp" left None for `replay` to fill). Returns (away points, home points, overtime,
     first team to score or -1)."""
-    (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, kidx, ksh, gr, gu, scr) = M
+    (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, kidx, ksh, gr, gu, scr,
+     rtab) = M
     ng = len(gr)
     exp, log = math.exp, math.log
     bis = bisect.bisect_right
     score = [0, 0]
     to = [3, 3]
     q, clock = 1, 900
+    # the game's own tempo: some games are quick and some drag, for both teams at once
+    pace = exp(PACE_SD * (rand() + rand() + rand() - 1.5) * 2.0) if PACE_SD else 1.0
     recv1 = 1 if rand() < 0.5 else 0
     kick, safety_kick = 1 - recv1, False
     pos, yl, down, dist = recv1, 25, 1, 10
@@ -430,7 +572,7 @@ def play(rand, M, st, rec=None):
                 else:
                     flags = F_RET
                     clock -= 5 + int(3 * rand())
-                    newpos, newyl = r, min(99, 18 + int(10.0 * gu[int(rand() * ng)]))
+                    newpos, newyl = r, min(99, KO_RETURN_FROM + int(10.0 * gu[int(rand() * ng)]))
                     if rand() < KO_RETURN_TD:
                         newyl = 100
             if clock < 1:
@@ -479,7 +621,7 @@ def play(rand, M, st, rec=None):
             elif milk:
                 ro = 33 + int(6 * rand())
             else:
-                ro = 25 + int(11 * rand())
+                ro = int((RUNOFF + RUNOFF_SPREAD * rand()) * pace)
             if (q == 2 or q == 4) and not warned and clock > 120 >= clock - ro:
                 clock, warned, running = 120, True, False
                 if rec is not None:
@@ -496,10 +638,12 @@ def play(rand, M, st, rec=None):
         qb = qbi[o]
         # ---- what is called ---------------------------------------------------------------------
         call = 0           # 0 play, 1 kneel, 2 field goal, 3 punt, 4 hail mary, 5 spike
-        if diff > 0 and q == 4 and down <= 3 and clock <= (4 - down) * 42 - to[d] * 40:
+        # Victory formation when the kneels can run the clock out: the two-minute warning, still to come, stops it
+        # as a timeout would. Before the half, one kneel with the clock all but gone (the league: 0.3 a game).
+        if diff > 0 and q == 4 and down <= 3 and clock <= (4 - down) * 42 - (to[d] + (clock > 120)) * 40:
             call = 1
-        elif (q == 2 and ((clock <= 30 and ytg >= 55) or (clock <= 75 and ytg >= 80 and to[o] <= 1))) \
-                or (q == 4 and diff == 0 and clock <= 30 and ytg >= 60):
+        elif (q == 2 and ((clock <= 20 and ytg >= 50) or (clock <= 45 and ytg >= 75 and to[o] == 0))
+              and rand() < HALF_KNEEL) or (q == 4 and diff == 0 and clock <= 30 and ytg >= 60):
             call = 1
         elif clock <= 12 and fgd <= 58 and (q == 2 or (late and -3 <= diff <= 0)):
             call = 2
@@ -523,15 +667,16 @@ def play(rand, M, st, rec=None):
                     go = dist <= 4 and ytg <= 60
             elif q == 5 and diff == 0 and ot_had[d] and not ot_had[o]:
                 go = not in_range
+            # the league goes for it about 1.7 times a game (2025, weeks 6 on), more than it did
             if not go and not conservative:
-                if dist <= 1 and ytg <= 72:
-                    go = rand() < (0.85 if ytg <= 40 else 0.6)
-                elif dist <= 2 and 30 <= ytg <= 60:
+                if dist <= 1 and ytg <= 75:
+                    go = rand() < (0.9 if ytg <= 50 else 0.65)
+                elif dist <= 2 and 25 <= ytg <= 60:
+                    go = rand() < 0.6
+                elif dist <= 4 and 30 <= ytg <= 42:
                     go = rand() < 0.45
-                elif dist <= 4 and 33 <= ytg <= 40:
-                    go = rand() < 0.35
-                elif ytg <= 4 and dist <= 3:
-                    go = rand() < 0.45
+                elif ytg <= 5 and dist <= 3:
+                    go = rand() < 0.5
                 elif q >= 3 and diff <= -17 and dist <= 5 and ytg <= 60:
                     go = rand() < 0.5
             if not go:
@@ -747,9 +892,26 @@ def play(rand, M, st, rec=None):
                 b = ridx[o][ix]
                 if b >= 0:
                     st[b * NS + TG] += 1
+                # the route he runs (engine/simroutes): its depth, its catch and the yards after it
+                tab = rtab[o][ix] if rtab is not None and b >= 0 and not hail else None
+                rt, air = -1, 0
+                if tab is not None:
+                    u, j = rand(), 0
+                    while j < len(tab) - 1 and tab[j][1] < u:
+                        j += 1
+                    rte = tab[j]
+                    rt = rte[0]
+                    air = int(rte[2] + rte[3] * (rand() + rand() + rand() - 1.5) * 2.0 + 0.5)
+                    if air < rte[2] - 1.5 * rte[3]:
+                        air = int(rte[2] - 1.5 * rte[3])     # a deep route is not thrown at the line
+                    if air < -6:
+                        air = -6
+                    elif air > ytg + 9:
+                        air = ytg + 9                          # no deeper than the back of the end zone
                 if hail:
                     flags |= F_HAIL
                     clock -= 8
+                    rt, air = ROUTE_GO, ytg
                     r1 = rand()
                     if r1 < 0.065 and b >= 0:
                         kind, gained, td = PASS, ytg, True
@@ -758,13 +920,14 @@ def play(rand, M, st, rec=None):
                     else:
                         kind, gained = INC, 0
                         stop = True
-                elif rand() < intr[o]:
+                elif rand() < intr[o] * (rte[6] if tab is not None else 1.0):
                     kind = INTERCEPTED
-                    gained = min(ytg - 1, 4 + int(14 * rand()))
+                    gained = (min(ytg - 1, max(1, air)) if tab is not None else min(ytg - 1, 4 + int(14 * rand())))
+                    air = gained
                     turnover = True
                     clock -= 6
                 else:
-                    odd = rodd[o][ix]
+                    odd = rodd[o][ix] if tab is None else rte[4]
                     if ytg <= 10:
                         odd *= ODDS_GOAL
                     elif ytg <= 20:
@@ -775,9 +938,17 @@ def play(rand, M, st, rec=None):
                         odd *= ODDS_LONG
                     if b >= 0 and rand() * (1.0 + odd) < 1.0:
                         kind = PASS
-                        gained = int(rypc[o][ix] * gr[int(rand() * ng)] + 0.5)
+                        if tab is None:
+                            gained = int(rypc[o][ix] * gr[int(rand() * ng)] + 0.5)
+                        elif air >= ytg:
+                            gained = ytg
+                        else:
+                            gained = int(air - rte[5] * log(1.0 - rand()) + 0.5)
                         if gained >= ytg:
                             gained, td = ytg, True
+                        elif yl + gained <= 0:
+                            safety = True                      # a screen caught and stopped in his own end zone
+                            gained = -yl
                         clock -= 5 + int(4 * rand())
                         oob = rand() < (0.33 if hurry else 0.18)
                         if not td and rand() < FUMBLE_CATCH:
@@ -787,6 +958,8 @@ def play(rand, M, st, rec=None):
                         kind = INC
                         stop = True
                         clock -= 5 + int(3 * rand())
+                if rx is not None:
+                    rx.append((rt, air))
         else:
             zone = ucumz[o] if ytg <= 12 else ucum[o]
             ix = bis(zone, rand())
@@ -1096,8 +1269,9 @@ def _pull_players(match: Match, o: int, runs: Runs, damp: float = 0.9) -> None:
     if qp.get("pass_att") and sim_att:
         match.lean[o] += _clamp(math.log(float(qp["pass_att"]) / sim_att), -0.25, 0.25) * 1.6 * damp
     elif plays:
+        # box against box: the games' throws and sacks against every carry they logged (scrambles, kneels)
         got = (sim_att * (1 + SACK_RATE)) / (sim_att * (1 + SACK_RATE) + plays - sim_att)
-        match.lean[o] += _clamp(_logit(match.drop_target[o]) - _logit(got), -0.4, 0.4) * damp
+        match.lean[o] += _clamp(_logit(match.box_target[o]) - _logit(got), -0.4, 0.4) * damp
     if qp.get("pass_int") and qp.get("pass_att"):
         match.int_rate[o] = _clamp(float(qp["pass_int"]) / float(qp["pass_att"]), 0.008, 0.045)
     # ---- receivers: the throws a share point buys, then each projected man's share
@@ -1120,7 +1294,7 @@ def _pull_players(match: Match, o: int, runs: Runs, damp: float = 0.9) -> None:
             r[3] *= f
             fixed.add(r[0])
         _pull_td(match, o, r, 4)
-    _fill(match.rec[o], fixed, 0.97)
+    _fill(match.rec[o], fixed, RECV_SHARE, grow=2.0)
     # ---- backs: the runs a share point buys, then each projected man's share
     ra = sum(_avg(runs, u[0], RA) or 0.0 for u in match.rush[o] if u[0] != qb)
     sh = sum(u[1] for u in match.rush[o] if u[0] != qb)
@@ -1150,9 +1324,11 @@ def _pull_players(match: Match, o: int, runs: Runs, damp: float = 0.9) -> None:
     match._normalise(o)
 
 
-def _fill(rows: list, fixed: set, total: float) -> None:
+def _fill(rows: list, fixed: set, total: float, grow: float = 1.0) -> None:
     """The shares of the men the board prices stay as solved; the rest are scaled to fill what is
-    left of ``total`` (never past their own sum: a room the board covers does not grow its depth)."""
+    left of ``total``: down when they overfill it, and up to ``grow`` times their own sum when they leave it short
+    (a receiving room the board prices only part of: the throws the priced men are not projected to catch go to
+    the men beside them, never to nobody)."""
     have = sum(r[1] for r in rows if r[0] in fixed)
     rest = sum(r[1] for r in rows if r[0] not in fixed)
     if have >= total * 0.95:
@@ -1162,8 +1338,10 @@ def _fill(rows: list, fixed: set, total: float) -> None:
                 r[1] *= f
         have = total * 0.95
     room = total - have
-    if rest > 0 and (rest > room or total == 1.0):
+    if rest > 0 and (rest > room or total == 1.0 or grow > 1.0):
         f = room / rest
+        if total != 1.0 and f > grow:
+            f = grow
         for r in rows:
             if r[0] not in fixed:
                 r[1] *= f
@@ -1337,10 +1515,10 @@ def _pick(rand, cands: list, *slots: int, skip: int = -1) -> int:
 
 
 def credit_defense(match: Match, plays: list, rand) -> dict:
-    """Who made each stop, sack, interception and breakup in a replayed game: two fields on each play (T1, T2) and
-    the defenders' box lines, ``{player index: DEF_STATS}``. Drawn after the game is played, from each defender's
-    own share of his team's tackles, sacks, interceptions and passes defended (engine/simgameboard.defenders), so
-    the game itself is the same with or without them."""
+    """Who made each stop, sack, interception and breakup in a replayed game, the kick cover's stops too: two
+    fields on each play (T1, T2) and the defenders' box lines, ``{player index: DEF_STATS}``. Drawn after the game
+    is played, from each defender's own share of his team's tackles, sacks, interceptions and passes defended
+    (engine/simgameboard.defenders), so the game itself is the same with or without them."""
     TK, SK, IN, PD, QH = 1, 2, 3, 4, 5
     box: dict = {}
 
@@ -1353,10 +1531,21 @@ def credit_defense(match: Match, plays: list, rand) -> dict:
         t1 = t2 = -1
         kind, fl, o = r[7], r[11], r[3]
         cands = match.defense[1 - o] if o in (0, 1) else []
-        if cands:
+        cover = match.defense[o] if o in (0, 1) else []
+        if kind in (KICKOFF, PUNT) and fl & F_RET and not fl & F_TD:
+            # the kicking side's cover stops the return (o kicked)
+            if cover and rand() < COVER_TACKLE:
+                t1 = _pick(rand, cover, TK)
+                if rand() < SHARED_KICK and len(cover) > 1:
+                    t2 = _pick(rand, cover, TK, skip=t1)
+                    add(t1, "ast")
+                    add(t2, "ast")
+                else:
+                    add(t1, "solo")
+        elif cands:
             if kind in (RUN, PASS) and not fl & F_TD and r[9] >= 0:
                 t1 = _pick(rand, cands, TK)
-                if rand() < SHARED_TACKLE and len(cands) > 1:
+                if rand() < (SHARED_RUN if kind == RUN else SHARED_CATCH) and len(cands) > 1:
                     t2 = _pick(rand, cands, TK, skip=t1)
                     add(t1, "ast")
                     add(t2, "ast")
@@ -1392,9 +1581,14 @@ def replay(match: Match, base: int, i: int, mu: float, sd: float) -> dict:
     M = match.pack()
     st = [0] * (len(match.players) * NS)
     rec: list = []
-    a, h, ot, first = play(_rng_for(base, i).random, M, st, rec)
+    rx: list = []
+    a, h, ot, first = play(_rng_for(base, i).random, M, st, rec, rx)
     plays = [r for r in rec]
     dbox = credit_defense(match, plays, random.Random(base * 7919 + i).random)
+    # each throw's route and air yards, in the order the throws were made (one a pass, incompletion or pick)
+    throws = iter(rx)
+    for r in plays:
+        r.extend(next(throws, (-1, 0)) if r[7] in (PASS, INC, INTERCEPTED) else (-1, 0))
     # A TIMEOUT OR A MARK IS NOT A STATE OF THE GAME: its row holds the caller and no spot. A play's
     # chance reads the next real snap past them, and the row itself keeps the chance before it.
     real = [j for j, r in enumerate(plays) if r[7] not in (TIMEOUT, MARK)]
@@ -1563,7 +1757,8 @@ def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float = 1.6, 
     notes = []
     # each round more games than the last: the first rounds move far, the last measures closely
     for rnd in range(cal_rounds):
-        notes += calibrate(match, base, rounds=1, trials=int(cal_trials * (0.6 + 0.4 * rnd)), first=rnd)
+        part = CAL_SHAPE[rnd] if rnd < len(CAL_SHAPE) else CAL_SHAPE[-1]
+        notes += calibrate(match, base, rounds=1, trials=max(100, int(cal_trials * part)), first=rnd)
     t1 = time.monotonic()
     runs = simulate(match, trials, base)
     t2 = time.monotonic()
@@ -1658,6 +1853,8 @@ def payload(match: Match, runs: Runs, base: int) -> dict:
         "roster": [[name, side, position] for name, side, position in match.players],
         # each side's defenders and a game's tackles, sacks, interceptions, passes defended and hits from his logs
         "defense": [[[d[0]] + [round(x, 3) for x in d[1:]] for d in match.defense[o]] for o in (0, 1)],
+        # the combined tackles a defense's box lines carry for each run or catch (his share of it is his line)
+        "tackle_rate": round(TACKLES_PER_PLAY * LISTED_TACKLES, 4),
         "eff": [round(e, 4) for e in match.eff],
         "replays": replays,
     }

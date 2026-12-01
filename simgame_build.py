@@ -187,6 +187,9 @@ def main(argv=None) -> int:
         seasons = (int(latest) - 1, int(latest))
         teams = sorted({g["home"] for g in games} | {g["away"] for g in games})
         logs = SB.team_logs(conn, teams, seasons)
+        # each throw's route: the route chart's targets (engine/simroutes), read once for the slate
+        from engine import simroutes
+        routes = simroutes.read(conn, teams, int(latest))
     finally:
         conn.close()
     injuries = _load(ROOT / "web" / "data" / "injuries.json") or {}
@@ -198,7 +201,7 @@ def main(argv=None) -> int:
     played, same, left, under_way, missing, counted = [], 0, 0, 0, 0, 0
     for g in games:
         name = SB.file_name(g)
-        inputs = SB.game_inputs(g, logs, proj, tds, out, board)
+        inputs = SB.game_inputs(g, logs, proj, tds, out, board, routes)
         if inputs is None:
             missing += 1
             continue

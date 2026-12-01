@@ -77,11 +77,13 @@ def _box_from_plays(plays) -> dict:
         return box.setdefault(i, [0] * S.NS)
     for r in plays:
         k, fl, y = r[7], r[11], r[8]
+        # the offense's touchdown, never one the defense ran back after a fumble
+        own = 1 if fl & S.F_TD and not fl & S.F_DEF else 0
         if k == S.RUN:
-            s = row(r[9]); s[S.RA] += 1; s[S.RY] += y; s[S.RTD] += 1 if fl & S.F_TD else 0
+            s = row(r[9]); s[S.RA] += 1; s[S.RY] += y; s[S.RTD] += own
         elif k == S.PASS:
-            q = row(r[9]); q[S.PA] += 1; q[S.PC] += 1; q[S.PY] += y; q[S.PTD] += 1 if fl & S.F_TD else 0
-            t = row(r[10]); t[S.TG] += 1; t[S.REC] += 1; t[S.RECY] += y; t[S.RECTD] += 1 if fl & S.F_TD else 0
+            q = row(r[9]); q[S.PA] += 1; q[S.PC] += 1; q[S.PY] += y; q[S.PTD] += own
+            t = row(r[10]); t[S.TG] += 1; t[S.REC] += 1; t[S.RECY] += y; t[S.RECTD] += own
         elif k == S.INC:
             row(r[9])[S.PA] += 1
             if r[10] >= 0:
@@ -611,7 +613,7 @@ def test_the_defence_is_credited_by_its_own_shares():
     ro = out["roster"]
     defs = {i: r for i, r in enumerate(ro) if r[2] == "DEF"}
     assert len(defs) == 10 and out["defense"][0] and out["defense"][1]
-    tackles, picks, sacks = {}, 0, 0
+    tackles, picks, sacks, covers = {}, 0, 0, 0
     for g in out["replays"].values():
         for r in g["plays"]:
             k, fl, t1, t2 = r[7], r[11], r[S.T1], r[S.T2]
@@ -625,11 +627,17 @@ def test_the_defence_is_credited_by_its_own_shares():
             elif k == S.INTERCEPTED:
                 assert t1 in defs and ro[t1][1] == d
                 picks += 1
+            elif k in (S.KICKOFF, S.PUNT):
+                # a return is stopped by the kicking side's cover (r[3] kicked), never a kick that was not run back
+                if t1 != -1:
+                    assert fl & S.F_RET and not fl & S.F_TD and t1 in defs and ro[t1][1] == r[3], r
+                    covers += 1
+                assert t2 == -1 or (t1 != -1 and t2 in defs and t2 != t1 and ro[t2][1] == r[3]), r
             else:
                 assert t1 == -1 or k == S.INC, r
         for p, line in g["dbox"].items():
             tackles[ro[int(p)][0]] = tackles.get(ro[int(p)][0], 0) + line[0] + line[1]
-    assert sacks and picks is not None
+    assert sacks and picks is not None and covers
     # the busiest tackler by his rate is the busiest in the games, the one with the fewest the least
     for code in ("AWY", "HOM"):
         assert tackles[f"{code} Linebacker"] > tackles[f"{code} Tackle"], tackles

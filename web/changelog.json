@@ -3,6 +3,30 @@
   "entries": [
     {
       "date": "2026-12-01",
+      "kind": "model",
+      "title": "Sim Game: what the record taught it",
+      "body": "Before trusting the new record to teach the sims, we replayed every game from week 6 of 2025 to now (279 of them, each played only from what was known before it, at its closing line), graded each one the way the record will, and held the simulated games against the league's own play-by-play. Here is what was wrong and what changed. The clock: simulated games first ran about eight snaps a team too many, then, once more passes were caught, four too few. Now they run 60.7 snaps a team (the league's 60.6 to 61.4), 36.7 dropbacks (36.2 to 36.6) and 12.9 third downs converted 38.5% of the time (12.5 and 39.7%). Each game also has its own tempo, quick or slow for both teams at once, so the finals spread as real ones do: 11.8 points either way of the line, against 11.9 in these games. Throws to nobody: when a receiver was out, his share of the throws went with him, so quarterbacks completed 48% of their passes. The rest of the room takes them now, as real teams do: 64%, the league's 64%. Quarterback carries: a passer's carries in the box score hold his kneel-downs and his scrambles. The sim counted the kneels twice, knelt twice as often as the league and scrambled half as often as real passers. Now it kneels where the league kneels, scrambles about as often (1.5 a game, the league's 1.7 to 1.9), and each passer keeps his own carries (Patrick Mahomes had read 1.5 a game where he ran 2.8). Tackles: two defenders bring a run down 38 times in 100 and a catch 18, and kick coverage makes tackles too. The sim shared one stop in four and covered no kicks, so a defender's expected tackles ran 3.25 a game where defenders made 3.51. Now 3.52. Kickoffs: under the 2025 rule only 19% of kickoffs are touchbacks (the sim had 45%), and a return is stopped near the 29. Catches: each receiver's catch rate and yards a catch are now measured against his own position's, not one league-wide number, which had given running backs about two yards a catch they do not get. Near the goal line, tight ends are thrown to more often (1.23 times their usual share), backs less (0.8), and quarterbacks keep twice their share of the runs (the sneaks). With all of it, the simulated win chances still score better than the betting line alone (Brier 0.2044 against 0.2058)."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "ship",
+      "title": "Sim Game: every pass runs a real route",
+      "body": "Each throw in the Sim Game now runs a route: a slant, a dig, a go route, a post, a screen, one of the thirteen the league charts. It is picked from that receiver's own route chart (the routes he has been thrown on, and how deep his targets have gone this season), leaning a little toward the depth this defense gives up the most at. The route decides how far the ball goes, how often it is caught and the yards after the catch, while each receiver's catches and yards still add up to his projection. On the field you can watch him run it: the route is drawn on the grass, the ball meets him at the break, and the play-by-play names it (\"PASS TO SMITH-NJIGBA ON A DIG FOR 21\"). Sacks and interceptions now come from this quarterback and this defense too, from how often each has been sacked, sacked others and thrown or made picks, instead of one league-wide rate for every game."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "model",
+      "title": "Sim Game: 10,000 games is the right number, measured",
+      "body": "We checked whether 10,000 simulated games is too many or too few. We played the same games again and again from fresh starting points at every size from 1,000 to 40,000, and measured how much the numbers on the page moved between runs. Below 10,000 the win chance wobbles by more than a point. Above it, 40,000 games took nearly three times as long and only steadied the win chance from 0.71 to 0.63 of a point, because what was left was the noise in setting each team's strength before the games are played, not the games themselves. So we kept 10,000 and moved that setup's games into its final, deciding round. At the same cost, the cover chance now wobbles 0.62 points instead of 0.84 and a player's typical yards 0.65 instead of 0.83."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "fix",
+      "title": "Sim Game box score: a fumble returned for a touchdown is the defense's",
+      "body": "When a simulated catch or run was fumbled and returned for a touchdown, the box score under the field gave the touchdown to the quarterback and the man who fumbled. It now counts only touchdowns the offense scored."
+    },
+    {
+      "date": "2026-12-01",
       "kind": "ship",
       "title": "Sim Games: a record of what the sims got right and wrong",
       "body": "Every simulated game now has a record. Each game's last sim before kickoff is kept, along with everything it was played from. Once the final and the box score are in, it is graded: did it pick the winner, how far off were its score and total, and did each player's real line land inside the range the 10,000 games gave him? (Eight in ten should.) Each touchdown chance is set beside who actually scored, and each of our picks and posted parlays that the sims counted is set beside its result. The Sim Games page opens with the record so far, and each finished game's sim page says how that sim did. The record starts with this week's games, and it is what the sims will be tuned on as it grows."
