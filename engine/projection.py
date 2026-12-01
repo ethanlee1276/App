@@ -98,6 +98,36 @@ class Projection:
 #: The bound on matchup × weather × injuries, per sport (see build_projection).
 CAP_BOUNDS = {"nfl": (0.85, 1.18), "cfb": (0.70, 1.40)}
 
+#: A HOME GAME'S PASSING AND RECEIVING YARDS (step AKT, 1 December 2026). The NFL number read no venue at all. On five
+#: seasons (2022-2026) walked the way the live slate builds a prop, a quarterback at home passed for 7% more against
+#: our number than on the road (every season, 4% to 11%), a receiver gained 4% more (four seasons of five), catches 3%
+#: and rushing nothing steady. A step of home x f and road / f, f fitted on the other seasons, read closer in every
+#: season at the board's line and a book-like line, on priced games and regulars, with the squared error closer,
+#: at half its fitted size for passing yards (x1.017) and a quarter for receiving yards (x1.005); catches missed at
+#: the book-like line by a hair and rushing read worse, so they read no venue. A neutral site reads none either.
+#: NFL_HOME_STEP=off undoes it.
+HOME_STEP = {"pass_yds": 1.017, "rec_yds": 1.005}
+HOME_STEP_ENV = "NFL_HOME_STEP"
+
+
+def home_step(market: str, game, team, sport: str = "nfl") -> tuple[float, str]:
+    """``(multiplier, why)`` for tonight's venue (HOME_STEP): home x f, road / f, 1.0 at a neutral site, for a market
+    not in the table, outside the NFL, with NFL_HOME_STEP off, or for the walks' stand-in game ("HOME" against
+    "AWAY", engine/logwalk), which has no venue."""
+    import os
+    f = HOME_STEP.get(market)
+    if (sport != "nfl" or not f or game is None or not team
+            or os.environ.get(HOME_STEP_ENV, "on").strip().lower() in ("off", "0", "no", "false")):
+        return 1.0, ""
+    home, away = getattr(game, "home", None), getattr(game, "away", None)
+    if getattr(game, "neutral_site", False) or home == "HOME":
+        return 1.0, ""
+    if team == home:
+        return f, f"At home: {market.replace('_', ' ')} run higher at home than on the road (measured) — ×{f:.3f}"
+    if team == away:
+        return 1.0 / f, f"On the road: {market.replace('_', ' ')} run lower away than at home (measured) — ×{1.0 / f:.3f}"
+    return 1.0, ""
+
 
 def build_projection(prop: Prop, game: Game, opponent_team: Team, model=None,
                      context: dict | None = None, sport: str = "nfl",
@@ -363,7 +393,9 @@ def build_projection(prop: Prop, game: Game, opponent_team: Team, model=None,
     # so outside the cap like the lineup step; 1.0 (and no step) otherwise.
     from .ideagate import kick_factor as _kick_factor
     air_mult, air_why = _kick_factor(prop.market, game, sport, getattr(prop, "team", None))
-    mean = mean_base * total_mult * ctx_mult * player_mult * lineup_mult * air_mult
+    # TONIGHT'S VENUE (HOME_STEP, step AKT): measured, so outside the cap like the steps beside it.
+    venue_mult, venue_why = home_step(prop.market, game, getattr(prop, "team", None), sport)
+    mean = mean_base * total_mult * ctx_mult * player_mult * lineup_mult * air_mult * venue_mult
 
     # Uncertainty: never below the market-typical variance floor, and it grows
     # as we push further from the player's own baseline.
@@ -402,6 +434,8 @@ def build_projection(prop: Prop, game: Game, opponent_team: Team, model=None,
     reasons += lineup_why
     if air_why:
         reasons.append(f"Air: {air_why}")
+    if venue_why:
+        reasons.append(venue_why)
 
     # Recent-form narrative. Both directions read the same way now: a
     # note about the player, not a claim about the number. The cool-off
@@ -458,6 +492,8 @@ def build_projection(prop: Prop, game: Game, opponent_team: Team, model=None,
     ]
     if air_mult != 1.0:
         steps.append(chain.step("air", air_mult, air_why))
+    if venue_mult != 1.0:
+        steps.append(chain.step("venue", venue_mult, venue_why))
     return Projection(
         mean=mean,
         std=adj_std,

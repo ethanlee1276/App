@@ -4,6 +4,12 @@
     {
       "date": "2026-12-01",
       "kind": "model",
+      "title": "Football passing and receiving yards read home and road",
+      "body": "A quarterback's and a receiver's numbers read no venue: a road game was projected the same as a home game. Over five seasons, quarterbacks passed for about 7% more at home than on the road against our number, and receivers gained about 4% more. Passing yards now read about 1.7% higher at home and 1.7% lower on the road, receiving yards about half a percent each way; on games it was not fitted on, the chance at the main line read closer in every season, regular players alike. Catches and rushing yards read no venue: the same step did not hold for them."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "model",
       "title": "Football receiving and rushing yards read a player's yards a target and a carry against his position",
       "body": "Part of a football player's number is his recent targets or carries times his yards on each this season. That rate was his own alone, so one long catch early in a season could make a receiver look like an 11-yards-a-target player. It is now steadied toward his position's rate by about 20 targets or carries. On five seasons, each judged on games it was not fitted on, the chance at the main line read closer in every season for receiving and rushing yards, regular players alike, and the projection's misses were smaller. Catches and passing yards keep the player's own rate: the same pull did not hold for them."
     },

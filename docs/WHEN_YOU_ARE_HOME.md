@@ -9883,6 +9883,21 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKT. Football's passing and receiving yards read home and road** (step 1089; 1 December; nothing to run; off
+without a deploy: `sudo ./deploy/setenv.sh NFL_HOME_STEP off`). The NFL number read no venue: a quarterback's yards
+were projected the same at home as on the road. On five NFL seasons (2022-2026) walked the way the live slate builds
+a prop (with AKS on), a quarterback at home passed for 7% more against our number than on the road (4% to 11%, every
+season), a receiver gained 4% more (four seasons of five; 2025 level), catches 3%, and rushing nothing steady. A step
+of home x f and road / f, f fitted on the other seasons, each version with its own calibration:
+
+- **Passing yards** at half the fitted step (home x1.017, road /1.017): closer at the board's line in every season,
+  on priced games and regulars (by 0.02% to 1.4% of the Brier score), at a book-like line too, and the squared error
+  closer by 0.18% to 1.33%. Every size from a quarter to three quarters of the step held as well.
+- **Receiving yards** at a quarter of the step (x1.005): closer in every season at both lines and on the squared
+  error, by a little (up to 0.04% of the Brier score); half the step read the squared error worse in 2025.
+- **Not moved.** Catches missed at the book-like line by a hair (2026); rushing read worse. A neutral site reads no
+  venue, and college is not measured yet. The card's chain shows the Home field step.
+
 **AKS. Football's yards a target and a carry read against his position** (step 1088; 1 December; nothing to run;
 off without a deploy: `sudo ./deploy/setenv.sh NFL_BRIDGE_EFF_PRIOR off`). Part of an NFL projection's base is the
 usage bridge: his recent targets (carries) times his yards a target (a carry) this season, weighed against his own
@@ -9904,6 +9919,9 @@ version with its own calibration fitted on the other seasons:
   passer's yards an attempt worse in 2024 to 2026, so both stay his own. Pulling toward receivers who see targets as
   deep as his did no better than his position. A card's usage line now says the pull ("his own 12.00, pulled toward
   the WRs' 7.92").
+- **Seen before.** Round two (AJE, 29 November) saw the same pull in yards a target and left it, because our own
+  picks could not judge it (61% against the pull, 65% with it, over 319 picks); measured at the board's own line on
+  five seasons, it holds.
 
 **Rounds fourteen and fifteen, the rest: nothing else ships.**
 
@@ -9921,6 +9939,10 @@ version with its own calibration fitted on the other seasons:
   on a hot run down a little. Nothing odd.
 - **Hockey's "no goal" picks.** Still 35 graded (17 won against the 66% we said), while the same bet as goals under
   0.5 won 71% of 340. Too few to act on; I'll look again at 100.
+- **The bridge's weight against his own games.** The bridge weighs as much as four of his games (USAGE_PRIOR_GAMES),
+  never measured. From 2 to 20: catches, receiving and rushing yards were mixed, 2024 worse at every heavier weight;
+  passing yards read closer with less bridge at a book-like line and on the squared error in every season, but worse
+  at the board's line in 2024 at every lighter weight. It stays at four.
 
 **AKR. Hockey's assists and points shrink toward skaters at his ice time** (step 1087; 1 December; nothing to run;
 off without a deploy: `sudo ./deploy/setenv.sh NHL_TOI_BAND_PRIOR off`). A skater's assists and points a minute were
