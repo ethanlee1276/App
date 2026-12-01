@@ -4,6 +4,12 @@
     {
       "date": "2026-12-01",
       "kind": "refuse",
+      "title": "When a teammate sits: the NBA's read holds, hockey and college stay as they are",
+      "body": "When a regular sits, his teammates play more. The NBA board already hands his minutes to the rest of the rotation, and walked again on five seasons it held up: the minutes of the players who played read 7% to 12% closer in every season, at about the size the board already uses. The same rule did not help college basketball, whose minutes read best with no share at all. In hockey, forwards and defensemen do play about 2% to 3% more ice time when a regular of their position sits, and blocked shots read a little better with that in every season, but the size of the misses grew slightly in 2021-22, so it stays out for now; shots on goal did not follow the ice time. A goalie facing a team missing a regular forward does see 1% to 3% fewer shots, but his saves read no better for it. None of them moves a number."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "refuse",
       "title": "College rest and return minutes, goalie score effects and other settings stay as they are",
       "body": "More of the board's own settings were measured on seasons they were not fitted on. College basketball still borrows two minutes tables from the pros. After missing games, college players really do play far fewer minutes than the pro table assumes (about 11%, 18% and 32% fewer after one, two to four, and five or more missed games), and college's own table read points better in every season, but assists and threes lost a season or two by a hair, so the table stays until another season settles it. College's rest table was mixed the same way. Dropping the cut a bench player's minutes take read worse in both leagues. In hockey, a goalie's saves read no better with score effects, a longer or shorter memory for team shots, or his save rate pulled harder or softer toward the league, and a skater back from missed games plays his old minutes. None of them moves a number."
     },

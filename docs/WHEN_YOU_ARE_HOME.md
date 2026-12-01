@@ -9883,6 +9883,31 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**Round nineteen: nothing ships** (1 December; nothing to run). Who plays more, and better, when a teammate sits,
+measured on five seasons each held out, with every live read on both sides:
+
+- **The NBA's vacancy read holds up.** When a regular sits, the board hands his minutes to the rotation (k x his
+  usual minutes, shared by base x (34 - base)) at the k the box's verdict filed (about 0.40). Walked again on the
+  board's own projection: k fitted on the other seasons came out 0.35 in every fold, the minutes of the men who
+  played read 7% to 12% closer in every season, and points read closer in every cell. Rebounds held at 0.2; assists
+  and threes read closer everywhere but one cell (the practice line, 20+ minute players, on today's curve). It
+  stays.
+- **College's vacancy slot stays empty.** The same rule fitted to college minutes chose k = 0 in four folds of five
+  (0.05 in the fifth, which read 2026 worse). At k = 0.2 the lines read better, but the squared error lost three
+  seasons of five (0.3% to 0.8%), and the games with a regular out read 1.7% to 3% worse in three of them.
+- **Hockey ice time.** When a regular forward or defenseman sits (15+ minutes a game, in one of the club's last
+  three), the men of his position play 1.5% (defense) to 2.7% (forwards) more ice time than the board's read, every
+  season; the other position does not move. Blocked shots read closer at both lines in every season with that lift
+  (the ice time's own, fitted, or a flat 2%), but the squared error lost 2022 (0.005% to 0.02%), and bigger sizes
+  lost more. Shots on goal: forwards' rose with a forward out in four seasons of five, defensemen's never did, and
+  every version lost 2023.
+- **Hockey per-minute shares** (basketball's step AJY: the rest score more a minute when a regular sits). Points,
+  assists, shots and blocks a minute did not move steadily with the sitting regular's share. Defensemen scored fewer
+  goals a minute when a regular sat, in every season: a small market, noted and not built.
+- **Goalie saves against a short-handed opponent.** A club missing a regular forward took 1% to 3% fewer shots in
+  every season (a defenseman, 0.5% to 3%); its own absences did not change the shots it allowed. On the saves walk
+  with the live goalie read (AKZ included), every size lost 2022 or 2024.
+
 **Round eighteen: nothing ships** (1 December; nothing to run). The board's own settings, measured on five seasons
 each held out, with every live read on both sides:
 
