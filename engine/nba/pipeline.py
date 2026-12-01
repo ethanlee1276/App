@@ -181,8 +181,13 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
     # shades shooting efficiency (§6 — the World Cup resumption is the
     # season's premier mispriced window, and the rule keys on the GAP so
     # it prices every future break too).
-    from .context import env_factor, layoff_adjustment, star_tax
+    from .context import env_factor, env_own_factor, layoff_adjustment, star_tax
     env_m, env_note = env_factor(prop.get("game_total"), tune.key, prop.get("total_norm"))
+    # THE TOTAL AGAINST HIS OWN GAMES (engine/nba/context.env_own_factor, step ALB): college points and assists read
+    # tonight's total against the games his rate reads, not the league's average.
+    _own_env = env_own_factor(prop.get("game_total"), prop.get("totals"), minutes, tune.key, stat)
+    if _own_env is not None:
+        env_m, env_note = _own_env
     lay_m, lay_note = layoff_adjustment(prop.get("days_off"), stat)
     # TONIGHT'S DEFENCE (engine/hoopsdvp.projection_mult), measured on the
     # box 2026-09-27: what it allows in this stat, at the share of its lean

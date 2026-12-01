@@ -101,6 +101,71 @@ def env_factor(game_total, league: str = "wnba", norm=None) -> tuple[float, str 
                   f"{word} environment ({(mult - 1) * 100:+.0f}% volume)")
 
 
+#: THE GAME TOTAL AGAINST HIS OWN GAMES (step ALB, 1 December 2026). The step above reads tonight's total against
+#: the LEAGUE's average. But a player's rate and minutes are read off his own recent games, which already played at
+#: his club's pace: a fast club's man took the lift every night and a slow club's the cut. College totals run from
+#: about 120 to 170, so it mattered there. On five college seasons (2022-2026), each held out with every live read on
+#: both sides (tonight's total stood in by each club's points scored and allowed, walked forward a day at a time),
+#: reading tonight's total against the minutes-weighted totals of the games his rate reads instead: points read
+#: closer in every season at the practice line and a book-like line, all and 20+ minute players, on today's curve
+#: and the count curve, and in the squared error (Brier 0.03% to 0.12%, squared error 0.16% to 0.42%), at any
+#: strength from 0.25 to 0.5 of the total's excess (0.375 here); assists the same from 0.375 to 0.75 (0.5 here;
+#: Brier 0.01% to 0.11%, squared error 0.12% to 0.38%); points + rebounds + assists at every strength tried, 0.25 to
+#: 0.625 (0.375 here, as its points; Brier 0.06% to 0.19%, squared error 0.33% to 0.60%). Rebounds (their practice
+#: line lost a season or three at every strength) and threes keep the league's step, as do the combos not measured;
+#: so does the NBA, whose clubs' paces differ less (its step held against every change). Capped at 10%. A player with
+#: fewer than three of his recent games' totals on file reads no total step in these markets. Off without a deploy:
+#: ``sudo ./deploy/setenv.sh CBB_TOTAL_OWN_GAMES off``.
+ENV_OWN = {"cbb": {"pts": 0.375, "ast": 0.5, "pra": 0.375}}
+ENV_OWN_CAP = 0.10
+ENV_OWN_ENV = "CBB_TOTAL_OWN_GAMES"
+#: His rate reads his twenty; so does the total they played at.
+ENV_OWN_GAMES = 20
+
+
+def env_own_on() -> bool:
+    """Tonight's total read against his own games' (step ALB) unless the switch says off."""
+    import os
+    return os.environ.get(ENV_OWN_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def own_total(totals, minutes) -> float | None:
+    """The minutes-weighted total of the games his rate reads: ``totals`` aligned with ``minutes``, newest first,
+    his twenty; None with fewer than three on file."""
+    pairs = []
+    for t, m in list(zip(totals or [], minutes or []))[:ENV_OWN_GAMES]:
+        try:
+            t, m = float(t), float(m)
+        except (TypeError, ValueError):
+            continue
+        if t > 0 and m > 0:
+            pairs.append((t, m))
+    if len(pairs) < 3:
+        return None
+    return sum(t * m for t, m in pairs) / sum(m for _t, m in pairs)
+
+
+def env_own_factor(game_total, totals, minutes, league: str, stat: str):
+    """``(multiplier, note or None)`` for a market that reads tonight's total against his own games' (step ALB), or
+    None where the league's step (`env_factor`) applies: another league or market, or the switch off."""
+    damp = (ENV_OWN.get(str(league or "").lower()) or {}).get(stat)
+    if damp is None or not env_own_on():
+        return None
+    try:
+        total = float(game_total or 0.0)
+    except (TypeError, ValueError):
+        total = 0.0
+    base = own_total(totals, minutes)
+    if total <= 0 or not base:
+        return 1.0, None
+    mult = round(1.0 + max(-ENV_OWN_CAP, min(ENV_OWN_CAP, (total / base - 1.0) * damp)), 4)
+    if abs(mult - 1.0) < 0.005:
+        return mult, None
+    word = "faster" if mult > 1 else "slower"
+    return mult, (f"Total of {total:g} against {base:.0f} in the games his numbers come from — a {word} game "
+                  f"than his usual ({(mult - 1) * 100:+.0f}% on the projection; measured)")
+
+
 #: HOME COURT (step AJV, 30 November 2026). The projection read a player's recent games as if they were all played on
 #: neutral floors. On five seasons of ESPN's box scores (2022-2026), each held out, in the board's own form (his
 #: per-minute rate times the minutes base) times ``1 + lift * (home tonight - his rate's home share)``: college

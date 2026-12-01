@@ -3,6 +3,12 @@
   "entries": [
     {
       "date": "2026-12-01",
+      "kind": "model",
+      "title": "College points and assists read the game's pace against the player's own games",
+      "body": "The board raises a college player's number when tonight's game total is high and lowers it when it is low. It compared the total with the average college game, so a player on a fast team got the raise every night, even though his own numbers already came from fast games, and a slow team's players took the cut every night. College points, assists and points + rebounds + assists now compare tonight's total with the totals of the games their numbers come from. Measured on five seasons, each on games it wasn't fitted on: closer in every one. Rebounds, threes and the NBA read better the old way and keep it."
+    },
+    {
+      "date": "2026-12-01",
       "kind": "refuse",
       "title": "College football blowouts and the NBA's blowout trim stay as they are",
       "body": "We also checked whether college football players' yards and catches should drop when their team is a big favorite, using each team's pregame rating as the spread. No market read better in every season, so the college football board keeps reading players' own games as they are. The NBA's own blowout trim was checked the same way and held up against every change."

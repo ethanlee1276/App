@@ -9883,6 +9883,31 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**ALB. College points and assists read tonight's total against his own games** (step 1097; 1 December; nothing to
+run; off without a deploy: `sudo ./deploy/setenv.sh CBB_TOTAL_OWN_GAMES off`). The total step (from the WNBA script,
+never fitted) moves a projection by half of tonight's total over the league's average, capped at 6%. But a player's
+numbers come from his own recent games, which already played at his club's pace: a fast club's man took the lift
+every night, a slow club's the cut. College totals run from about 120 to 170 (a typical game sits 4.7% off the
+league's average; 8% of games hit the cap). The walks have no totals, so the test stood each in by both clubs'
+points scored and allowed, walked forward a day at a time (it misses the final by 17 points). On five college
+seasons, each held out, with every live read on both sides (ALA's blowout cut included):
+
+- **Points** read against the minutes-weighted totals of the games his rate reads: closer in every season at the
+  practice and book-like lines, all and 20+ minute players, on today's curve and the count curve, and in the squared
+  error, at 0.25 to 0.5 of the excess (0.125 and 0.625 lost). 0.375 ships: Brier 0.03% to 0.12%, squared error
+  0.16% to 0.42%.
+- **Assists** the same at 0.375 to 0.75 (0.25 and 0.875 lost). 0.5 ships: Brier 0.01% to 0.11%, squared error
+  0.12% to 0.38%.
+- **Points + rebounds + assists** held at every strength tried (0.25 to 0.625). 0.375 ships with its points: Brier
+  0.06% to 0.19%, squared error 0.33% to 0.60% (that walk lacks the combo's home and arena reads, on both sides).
+- **Rebounds and threes keep the league's step.** Against his own games rebounds' squared error read closer at every
+  strength (0.15% to 0.30%), but their practice line lost a season or three; threes lost most cells at every
+  strength. The other combos were not measured and keep it too.
+- **No step at all** read points' squared error closer but lost line cells: the step belongs, read the right way.
+- **The NBA keeps its step**: no change held there (a typical NBA total sits 2.6% off the league's).
+- A player with fewer than three totals on file in his twenty reads no total step in these markets; the build now
+  carries each game's total beside its margin.
+
 **ALA. College assists and threes keep their number when a big favourite's minutes fall** (step 1096; 1 December;
 nothing to run; off without a deploy: `sudo ./deploy/setenv.sh CBB_BLOWOUT_SKIP off`). College borrows the WNBA's
 blowout curves: a favourite's starters lose up to 5% of their minutes when the spread is big (the underdog 0.6 of

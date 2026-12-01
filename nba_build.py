@@ -751,8 +751,9 @@ def total_norm(conn, sport: str, date: str):
 def history_context(conn, sport: str, hist: dict) -> None:
     """Each game in a man's history, as the minutes model needs to read it
     back (engine/nba/minutes.context_norms): his club's final margin in it
-    (positive when it won) and its rest category, onto ``hist`` as
-    ``margins`` and ``rests``, aligned with his minutes, newest first, None
+    (positive when it won), its rest category and its total (step ALB),
+    onto ``hist`` as ``margins``, ``rests`` and ``totals``, aligned with
+    his minutes, newest first, None
     where the games table holds no such game. The game is found by its date
     and his opponent, so a man who changed clubs inside the window is read
     against the club he played for. One read of the league's finals."""
@@ -768,27 +769,29 @@ def history_context(conn, sport: str, hist: dict) -> None:
     except Exception:                                       # noqa: BLE001 — no games table, no context
         return
     canon = (lambda t: divisions.canonical(sport, t or "")) if sport == "nba" else (lambda t: t or "")
-    game: dict = {}                      # (club, date) -> (the other club, the club's margin or None)
+    game: dict = {}                      # (club, date) -> (the other club, the club's margin or None, the total)
     played: dict = {}                    # club -> its game dates
     for r in rows:
         day, home, away = str(r[0])[:10], canon(r[1]), canon(r[2])
-        margin = None
+        margin = total = None
         if r[3] is not None and r[4] is not None:
             margin = float(r[3]) - float(r[4])
-        game[(home, day)] = (away, margin)
-        game[(away, day)] = (home, None if margin is None else -margin)
+            total = float(r[3]) + float(r[4])
+        game[(home, day)] = (away, margin, total)
+        game[(away, day)] = (home, None if margin is None else -margin, total)
         played.setdefault(home, set()).add(day)
         played.setdefault(away, set()).add(day)
     for h in hist.values():
-        margins, rests = [], []
+        margins, rests, totals = [], [], []
         for i, d in enumerate(h.get("dates") or []):
             day = str(d)[:10]
             opps = h.get("opps") or []
-            club, margin = None, None
+            club, margin, total = None, None, None
             if i < len(opps) and (canon(opps[i]), day) in game:
-                club, opp_margin = game[(canon(opps[i]), day)]
+                club, opp_margin, total = game[(canon(opps[i]), day)]
                 margin = None if opp_margin is None else -opp_margin
             margins.append(margin)
+            totals.append(total)
             if club is None:
                 rests.append(None)
                 continue
@@ -796,7 +799,8 @@ def history_context(conn, sport: str, hist: dict) -> None:
             seen = played.get(club, set())
             rests.append(rest_from({o for o in range(1, 7)
                                     if (d0 - _d.timedelta(days=o)).isoformat() in seen}))
-        h["margins"], h["rests"] = margins, rests
+        # THE TOTALS HIS GAMES PLAYED AT (step ALB): college points and assists read tonight's total against them.
+        h["margins"], h["rests"], h["totals"] = margins, rests, totals
 
 
 def schedule_fit(density: dict) -> float:
@@ -2039,7 +2043,7 @@ def main() -> None:
                           if _rate_long else None),
                 "spread": spread, "is_favorite": fav,
                 # What his history's games carried (`history_context`).
-                "margins": h.get("margins"), "rests": h.get("rests"),
+                "margins": h.get("margins"), "rests": h.get("rests"), "totals": h.get("totals"),
                 "base_games": (_window.this_season(h.get("dates"), args.league,
                                                    minutes_window.get("season") or 0)
                                if minutes_window.get("window") == "season" else 0),
