@@ -287,10 +287,67 @@ def _player_games(conn, seasons=None) -> dict:
     return out
 
 
+#: THE SHRINK'S TARGET FOR ASSISTS AND POINTS (step AKR, 1 December 2026). A skater's assists and points a minute
+#: were shrunk toward his position's league rate by PRIOR_MINUTES (120), which pulls a top-line forward toward the
+#: average forward and lets a fourth-liner's short run stand. On five NHL seasons of box scores (2022-2026), each
+#: held out, shrinking instead toward the rate of his position's skaters at his ice time (under 12, 12-15, 15-18,
+#: 18-21 and 21+ minutes a game) by 300 minutes read the 0.5 line closer in every season, raw as the board prices it:
+#: assists by 0.21% to 0.45% of the Brier score and points by 0.11% to 0.25%, the 15+ minute skaters closer too
+#: (points tied in 2023), and the squared error closer (assists 0.26% to 0.45%, points 0.13% to 0.21%). Toward his
+#: position at 300 or 600 minutes the line read better but the squared error worse (it pulls the stars down). Shots,
+#: blocks and goals keep their read. Off without a deploy: ``sudo ./deploy/setenv.sh NHL_TOI_BAND_PRIOR off``.
+TOI_BAND_EDGES = (12.0, 15.0, 18.0, 21.0)
+BAND_PRIOR_MINUTES = {"assists": 300.0, "points": 300.0}
+#: The stats a band's rate is kept for.
+BAND_STATS = ("assists", "points")
+#: A band's rate is read only past this many minutes of its skaters' ice time; under it his position's rate at
+#: PRIOR_MINUTES, as before.
+BAND_MIN_MINUTES = 600.0
+TOI_BAND_ENV = "NHL_TOI_BAND_PRIOR"
+
+
+def toi_band(toi) -> int:
+    """Which ice-time band ``toi`` minutes a game falls in: 0 under 12, 1 for 12-15, ... 4 for 21 or more."""
+    try:
+        t = float(toi or 0.0)
+    except (TypeError, ValueError):
+        t = 0.0
+    return sum(1 for edge in TOI_BAND_EDGES if t >= edge)
+
+
+def toi_band_on() -> bool:
+    """Assists and points are shrunk toward skaters at his ice time (step AKR) unless the switch says off."""
+    import os
+    return os.environ.get(TOI_BAND_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def add_to_bands(acc: dict, grp: str, g: dict) -> None:
+    """Add one skater-game to ``acc`` (``{(grp, band): sums}``), in the band of that game's own ice time."""
+    t = g.get("toi", 0.0) or 0.0
+    if grp == "G" or t <= 0:
+        return
+    b = acc.setdefault((grp, toi_band(t)), {"toi": 0.0})
+    b["toi"] += t
+    for s in BAND_STATS:
+        b[s] = b.get(s, 0.0) + g.get(s, 0.0)
+
+
+def band_rates(acc: dict) -> dict:
+    """``{grp: {band: {"toi": minutes, stat: per 60}}}`` from `add_to_bands`'s sums."""
+    out: dict = {}
+    for (grp, band), t in acc.items():
+        mins = max(t.get("toi", 0.0), 1.0)
+        out.setdefault(grp, {})[band] = {"toi": t.get("toi", 0.0),
+                                         **{s: t.get(s, 0.0) / mins * 60.0 for s in BAND_STATS}}
+    return out
+
+
 def league_rates(players: dict) -> dict:
     """Per-60 rates by position group (F, D) for each skater stat, and the
-    league save rate — the priors every player is shrunk toward."""
+    league save rate — the priors every player is shrunk toward. ``bands``
+    holds assists and points a minute by position and ice-time band (AKR)."""
     tot: dict = {}
+    bands: dict = {}
     for p in players.values():
         grp = "G" if p["position"] == "G" else ("D" if p["position"] == "D" else "F")
         for g in p["games"]:
@@ -298,6 +355,7 @@ def league_rates(players: dict) -> dict:
             t["toi"] += g.get("toi", 0.0)
             for s in ("sog", "points", "goals", "assists", "blocks", "saves", "shots_against"):
                 t[s] = t.get(s, 0.0) + g.get(s, 0.0)
+            add_to_bands(bands, grp, g)
     out = {}
     for grp, t in tot.items():
         mins = max(t["toi"], 1.0)
@@ -305,7 +363,20 @@ def league_rates(players: dict) -> dict:
         out[grp]["sh"] = (t.get("goals", 0.0) / t["sog"]) if t.get("sog") else 0.09
     g = tot.get("G") or {}
     out["sv"] = (g.get("saves", 0) / g["shots_against"]) if g.get("shots_against") else LEAGUE_SV
+    out["bands"] = band_rates(bands)
     return out
+
+
+def rate_prior(league: dict, grp: str, stat: str, market: str, toi: float) -> tuple[float, float]:
+    """``(prior rate per 60, its weight in minutes)`` a skater's rate is shrunk toward: his position's league rate
+    by PRIOR_MINUTES, or for assists and points the rate of his position's skaters at his ice time by
+    BAND_PRIOR_MINUTES (step AKR) when that band has BAND_MIN_MINUTES of ice time behind it."""
+    prior = (league.get(grp) or {}).get(stat, 0.0)
+    if market in BAND_PRIOR_MINUTES and toi_band_on():
+        band = (((league.get("bands") or {}).get(grp)) or {}).get(toi_band(toi))
+        if band and band.get("toi", 0.0) >= BAND_MIN_MINUTES and stat in band:
+            return band[stat], BAND_PRIOR_MINUTES[market]
+    return prior, PRIOR_MINUTES
 
 
 def season_weight(gp: int) -> float:
@@ -587,19 +658,20 @@ def skater_projection(p: dict, market: str, league: dict, teams: dict, opponent:
         return None
     stat = _STAT[market]
     grp = "D" if p["position"] == "D" else "F"
-    prior = (league.get(grp) or {}).get(stat, 0.0)
     num = den = 0.0
     for i, g in enumerate(games):
         w = _w(i, RATE_HALF_LIFE)
         num += w * g.get(stat, 0.0)
         den += w * g["toi"]
-    rate60 = (num + prior * PRIOR_MINUTES / 60.0) / (den + PRIOR_MINUTES) * 60.0
     tn = td = 0.0
     for i, g in enumerate(games[:15]):
         w = _w(i, TOI_HALF_LIFE)
         tn += w * g["toi"]
         td += w
     toi = tn / td
+    # The rate's prior: his position's, or for assists and points skaters at his ice time (rate_prior, step AKR).
+    prior, prior_minutes = rate_prior(league, grp, stat, market, toi)
+    rate60 = (num + prior * prior_minutes / 60.0) / (den + prior_minutes) * 60.0
     goal_market = market in ("goals", "anytime_goal", "points", "assists")
     if goal_market and opp_skill is not None and (teams.get(opponent) or {}).get("xga_ev") is not None:
         opp = opp_factor(teams, opponent, "xga") * max(1 - GOALIE_CAP, min(1 + GOALIE_CAP, opp_skill))

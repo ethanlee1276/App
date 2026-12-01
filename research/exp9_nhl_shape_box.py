@@ -163,23 +163,27 @@ def skaters(conn) -> dict:
 
 
 def league_by_date(players: dict) -> dict:
-    """``{date: {"F"|"D": {stat: per 60}}}`` from every skater-game strictly
-    before the date: engine/nhl/backtest._league_by_date for these three
-    stats."""
+    """``{date: {"F"|"D": {stat: per 60}, "bands": ...}}`` from every skater-game
+    strictly before the date: engine/nhl/backtest._league_by_date for these
+    three stats, and its points by ice-time band (step AKR)."""
     by_day: dict = defaultdict(list)
     for p in players.values():
         grp = "D" if p["position"] == "D" else "F"
         for g in p["games"]:
             by_day[g.date].append((grp, g))
     tot: dict = {}
+    bands: dict = {}
     out: dict = {}
     for day in sorted(by_day):
         out[day] = {grp: {s: t[s] / max(t["toi"], 1.0) * 60.0 for s in STATS} for grp, t in tot.items()}
+        # Points a minute by ice-time band, which the board's points prior reads (model.rate_prior, step AKR).
+        out[day]["bands"] = M.band_rates(bands)
         for grp, g in by_day[day]:
             t = tot.setdefault(grp, {"toi": 0.0, "sog": 0.0, "points": 0.0, "blocks": 0.0})
             t["toi"] += g.toi
             for s in STATS:
                 t[s] += getattr(g, s)
+            M.add_to_bands(bands, grp, g)
     return out
 
 

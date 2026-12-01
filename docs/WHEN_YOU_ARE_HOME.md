@@ -9883,6 +9883,38 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKR. Hockey's assists and points shrink toward skaters at his ice time** (step 1087; 1 December; nothing to run;
+off without a deploy: `sudo ./deploy/setenv.sh NHL_TOI_BAND_PRIOR off`). A skater's assists and points a minute were
+shrunk toward his position's league rate by 120 minutes of ice time, which pulls a top-line forward toward the
+average forward and lets a fourth-liner's short run stand. The Record showed where that bites: Most Likely's assists
+unders at 0.5 said 71.5% and hit 63.6% (184 picks, both halves). On five NHL seasons of box scores (2022-2026), each
+held out, shrinking instead toward his position's skaters at his ice time (under 12, 12-15, 15-18, 18-21 and 21+
+minutes a game) by 300 minutes:
+
+- **Assists** at 0.5, raw as the board prices them: closer in every season by 0.21% to 0.45% of the Brier score, the
+  15+ minute skaters closer too, and the squared error closer by 0.26% to 0.45%.
+- **Points** at 0.5: closer in every season by 0.11% to 0.25% (the 15+ minute skaters tied in 2023, closer
+  otherwise), the squared error closer by 0.13% to 0.21%.
+- **What lost.** Toward his position at 300 or 600 minutes the line read better but the squared error worse (it
+  pulls the stars down); toward his band at 600 or more, points lost seasons. Shots, blocks and goals keep their
+  read. Hockey's chances carry no fitted calibration, so this goes on with the next build.
+
+**Round thirteen, the rest: nothing else ships.**
+
+- **The NBA's opponent missing regulars.** Raw, our players beat our number by 2% to 8% when the opponent sat 50+
+  minutes of regulars, but that was mostly April's resting and the player's own team's absences, which the board
+  already prices (vacancy). With his own team whole, October to March: rebounds no lift, points, assists and threes
+  up in four seasons of five; fitted on the other seasons it read the line closer in four of five but worse in 2023,
+  and the squared error worse in every season. Refused.
+- **The NBA and NHL Records, split by side, line, price and band.** NBA Edge unders +34.1 units (both halves), Edge
+  overs flat, Most Likely +20.2 units with its chances 2-5 points low; hockey has no Edge picks and its Most Likely
+  runs honest. Every gap found is one the board already acts on (the under tilt, the NBA raise, likelycal's groups).
+- **When a pick posts.** The Record's own lead-time table: Edge picks posted two days out beat the close by 1.79
+  points, under two hours by 0.81. Posting earlier is getting the better number; nothing to change.
+- **Game parlays.** At a flat unit, graded but not staked: the NBA's two-leg +43.9 units (234 graded), its three-leg
+  +29.6, college football's three-leg +24.2, hockey's three-leg +19.5; same-game three-leg tickets +73.4 units
+  overall (z 1.62), short of the z 2 the stake rule asks. Whether they carry stakes is your call.
+
 **AKQ. Football's curves, and the Record split by side and line, measured: nothing changes** (step 1086; 1 December;
 nothing to run). The NFL board's own projection, walked over 2022 to 2026 (21,411 receiving games, 8,914 rushing,
 2,608 passing), each curve with its own calibration fitted on the other seasons:

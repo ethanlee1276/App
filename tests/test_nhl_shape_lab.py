@@ -132,6 +132,13 @@ def test_the_centre_the_dispersion_and_the_priors_are_the_walks_own():
     walk_league = NB._league_by_date(walk)
     for day, by in league.items():
         for grp, rates in by.items():
+            if grp == "bands":
+                # The points prior's ice-time bands (model.rate_prior, step AKR) are the walk's own too.
+                for g2, per in rates.items():
+                    for band, r in per.items():
+                        w = walk_league[day]["bands"][g2][band]
+                        assert abs(r["toi"] - w["toi"]) < 1e-9 and abs(r["points"] - w["points"]) < 1e-9, (day, g2, band)
+                continue
             for s in E9.STATS:
                 assert abs(rates[s] - walk_league[day][grp][s]) < 1e-9, (day, grp, s)
     rows = E9.rows_from(players, league, [2023, 2024])

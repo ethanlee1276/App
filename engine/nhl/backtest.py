@@ -67,6 +67,7 @@ def _league_by_date(players: dict) -> dict:
         for g in p["games"]:
             by_day.setdefault(g["date"], []).append((grp, g))
     tot: dict = {}
+    bands: dict = {}
     out: dict = {}
     for day in sorted(by_day):
         snap = {grp: {**{s: t.get(s, 0.0) / max(t["toi"], 1.0) * 60.0 for s in _RATE_STATS},
@@ -74,12 +75,15 @@ def _league_by_date(players: dict) -> dict:
                 for grp, t in tot.items() if grp != "G"}
         gk = tot.get("G") or {}
         snap["sv"] = (gk["saves"] / gk["shots_against"]) if gk.get("shots_against") else M.LEAGUE_SV
+        # Assists and points a minute by position and ice-time band, as the live rates carry them (step AKR).
+        snap["bands"] = M.band_rates(bands)
         out[day] = snap
         for grp, g in by_day[day]:
             t = tot.setdefault(grp, {"toi": 0.0})
             t["toi"] += g.get("toi", 0.0)
             for s in _RATE_STATS + ("saves", "shots_against"):
                 t[s] = t.get(s, 0.0) + g.get(s, 0.0)
+            M.add_to_bands(bands, grp, g)
     return out
 
 
