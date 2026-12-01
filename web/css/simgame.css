@@ -41,6 +41,12 @@
   font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; backdrop-filter: blur(4px); }
 .sg-start span { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--sg-good); color: #06110a; font-size: 13px; }
 .sg-start[hidden] { display: none; }
+/* the camera switch: whole field, or larger and following the ball (on a phone it starts on the ball) */
+.sg-zoom { position: absolute; top: 8px; right: 8px; z-index: 2; background: rgba(6, 12, 9, .78); color: #fff;
+  border: 0; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+  backdrop-filter: blur(4px); }
+.sg-zoom:hover { background: rgba(6, 12, 9, .92); }
+.sg-zoom:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .sg-banner { position: absolute; left: 4%; right: 4%; bottom: 10%; pointer-events: none; opacity: 0; transform: translateY(10px) skewX(-8deg); transition: opacity .25s, transform .25s; }
 .sg-banner.on { opacity: 1; transform: translateY(0) skewX(-8deg); }
 .sg-ban-in { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 8px; box-shadow: 0 10px 40px rgba(0, 0, 0, .5);

@@ -3,6 +3,12 @@
   "entries": [
     {
       "date": "2026-12-01",
+      "kind": "ship",
+      "title": "Sim Game: follow the ball",
+      "body": "On a phone the whole field is small, so the players are hard to see. On a phone the Sim Game now starts zoomed in and follows the ball like a TV camera: it moves smoothly behind each play and rises with a kick, so the ball and its shadow both stay in view. A button in the field's corner switches between following the ball and the whole field, on a phone or a desktop. Players' names and the confetti stay their usual size."
+    },
+    {
+      "date": "2026-12-01",
       "kind": "fix",
       "title": "Sim Game: the two teams never look alike on the field",
       "body": "Two clubs whose colours are close, like the Cowboys and the Seahawks (both navy), used to take the Sim Game's field in grey beside grey. Each side's jersey on the field is now picked so the two are far apart and both stand out from the grass: from each club's own colours first, and a white road jersey for the away side only where its own colours will not do (about one game in ten). The end zones, scoreboard and box score keep each club's own colours. On a white or silver jersey the ball carrier is ringed in gold."

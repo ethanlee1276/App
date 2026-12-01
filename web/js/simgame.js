@@ -289,6 +289,10 @@
   const POST = { back: 2, bar: 10 / 3, half: 18.5 / 6, up: 35 / 3, pad: 2.2 };
   //: Yards behind the near sideline and up: for a wide box (a desktop) and a tall one (a phone).
   const CAMS = { wide: { back: 130, up: 160 }, tall: { back: 100, up: 200 } };
+  /* FOLLOW THE BALL. On a phone the whole field is about three pixels a yard and the players are specks, so
+     there the picture is drawn larger and follows the ball (a gliding camera over the same field); a button on
+     the field switches between it and the whole field, on any screen. */
+  const zoomFor = (w) => (w < 600 ? 2.2 : 1.7);
   const camFor = (w) => (w < 600 ? CAMS.tall : CAMS.wide);
 
   /* The camera's own units and the box the field fills: the apron's corners and the posts' tops. */
@@ -602,13 +606,15 @@
         img.src = url;
       }
     }
-    const key = [w, h, dpr, leftTeam, col.join(), names.join(), st._logo ? 1 : 0].join("|");
+    // drawn as sharp as the camera will look at it, up to a canvas 4,096 pixels wide
+    const zr = st.zoom ? Math.max(1, Math.min(zoomFor(w), 4096 / (w * dpr))) : 1;
+    const key = [w, h, dpr, zr, leftTeam, col.join(), names.join(), st._logo ? 1 : 0].join("|");
     if (st._field && st._field.key === key) return st._field;
     const layer = () => {
       const cv = document.createElement("canvas");
-      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      cv.width = Math.round(w * dpr * zr); cv.height = Math.round(h * dpr * zr);
       const c = cv.getContext("2d");
-      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.setTransform(dpr * zr, 0, 0, dpr * zr, 0, 0);
       return [cv, c];
     };
     const [grass, ctx0] = layer(), [paintCv, ctx1] = layer();
@@ -747,7 +753,25 @@
     const leftTeam = homeRight(q) ? 1 : 0;                 // the home side attacks right, so defends the left
     const layers = fieldLayer(st, g, leftTeam);
     const snap = play && [RUN, PASS, INC, SACK, INT, KNEEL, SPIKE, PEN].includes(play[KIND]);
+    const dpr = st.cv.dpr || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
+    // the camera: the whole field, or larger and gliding after the ball
+    const zm = st.zoom ? zoomFor(w) : 1;
+    let cx = w / 2, cy = h / 2;
+    if (zm > 1) {
+      // aimed half way up a kick, so the ball and its shadow both stay in the picture
+      const b = fr && fr.ball;
+      const [tx, ty] = b ? g.p(b[0], b[1], Math.max(0, b[2] || 0) / 2) : st.cam ? [st.cam.x, st.cam.y] : [w / 2, h / 2];
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+      const cam = st.cam || (st.cam = { x: tx, y: ty, t: now });
+      // it glides a quarter second behind the ball (less at a faster speed), and sits on it when paused
+      const k = !st.playing || reduced() ? 1 : 1 - Math.exp(-Math.max(0, now - cam.t) * (st.speed || 1) / 240);
+      cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.t = now;
+      cx = clamp(cam.x, w / (2 * zm), w - w / (2 * zm)); cy = clamp(cam.y, h / (2 * zm), h - h / (2 * zm));
+      ctx.setTransform(dpr * zm, 0, 0, dpr * zm, dpr * (w / 2 - zm * cx), dpr * (h / 2 - zm * cy));
+    }
+    const view = (x, y) => [w / 2 + zm * (x - cx), h / 2 + zm * (y - cy)];
     ctx.drawImage(layers.grass, 0, 0, w, h);
     // the drive so far, as the live field shows it: a ribbon in the offence's colour from where it
     // began, fading in toward the ball, its first spot marked in white
@@ -789,7 +813,7 @@
       ctx.strokeStyle = tag === "*" ? (light ? "#ffd60a" : "#ffffff")
         : light ? "rgba(12,18,14,.6)" : "rgba(255,255,255,.75)";
       ctx.stroke();
-      if (tag && tag !== "*" && w > 520) {
+      if (tag && tag !== "*" && w * zm > 520) {
         ctx.fillStyle = light ? "#0c120e" : "#fff"; ctx.font = `800 ${Math.round(r * 0.95)}px ${FONT}`;
         ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(tag, bx, by);
       }
@@ -817,13 +841,15 @@
     ctx.fillStyle = "#8a4b22"; ctx.fill(); ctx.strokeStyle = "#f3e6d8"; ctx.lineWidth = 1; ctx.stroke();
     if (rx >= 5) { ctx.beginPath(); ctx.moveTo(-rx * 0.38, 0); ctx.lineTo(rx * 0.38, 0); ctx.stroke(); }
     ctx.restore();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);               // the words and the confetti are drawn on the glass
     // the name over the man with the ball
     if (fr.label && fr.label.text) {
-      const [lx, ly, lu] = g.p(fr.label.at[0], fr.label.at[1]);
+      const [ax, ay, lu] = g.p(fr.label.at[0], fr.label.at[1]);
+      const [lx, ly] = view(ax, ay);
       const txt = fr.label.text;
       ctx.font = `800 ${Math.max(9, Math.round(w * 0.016))}px ${FONT}`;
       const tw = ctx.measureText(txt).width + 8;
-      const ty = Math.max(9, ly - Math.max(2.6, lu * 0.95) * 2.4 - 10);
+      const ty = Math.max(9, ly - zm * Math.max(2.6, lu * 0.95) * 2.4 - 10);
       const tx = clamp(lx, tw / 2 + 2, w - tw / 2 - 2);
       ctx.fillStyle = "rgba(8,12,10,.82)"; ctx.fillRect(tx - tw / 2, ty - 8, tw, 15);
       ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(txt, tx, ty);
@@ -932,6 +958,7 @@
         <div class="sg-main">
           <div class="sg-left">
             <div class="sg-field" id="sg-field"><canvas id="sg-canvas" aria-label="The simulated game on the field"></canvas>
+              <button type="button" class="sg-zoom" data-sg="zoom" aria-pressed="false">Follow the ball</button>
               <div class="sg-banner" id="sg-banner" aria-live="polite"></div>
               <button type="button" class="sg-start" id="sg-start"><span>▶</span>Watch the ${st.kind === "typical" ? "typical" : esc((KINDS.find(([k]) => k === st.kind) || [, ""])[1]).toLowerCase()} game</button>
             </div>
@@ -986,6 +1013,7 @@
       else if (a === "drive") { const pos = st.game.plays[st.i][POS]; jumpTo(st, (r) => [RUN, PASS, INC, SACK, INT, KNEEL].includes(r[KIND]) && r[POS] !== pos); }
       else if (a === "final") { pause(st); st.i = st.game.plays.length - 1; st.p = 1; st.hold = 0; renderAll(st, true); }
       else if (a === "speed") { st.speed = SPEEDS[(SPEEDS.indexOf(st.speed) + 1) % SPEEDS.length]; b.textContent = `${st.speed}×`; }
+      else if (a === "zoom") { st.zoom = !st.zoom; st.cam = null; zoomLabel(st); draw(st); }
     }));
     const scrub = el.querySelector("#sg-scrub");
     if (scrub) scrub.addEventListener("input", () => { pause(st); st.i = Number(scrub.value) || 0; st.p = 1; st.hold = 0; renderAll(st, true); });
@@ -998,6 +1026,13 @@
       const io = new IntersectionObserver((es) => { st.visible = es.some((e) => e.isIntersecting); });
       io.observe(el);
     }
+  }
+
+  function zoomLabel(st) {
+    const b = st.el && st.el.querySelector('[data-sg="zoom"]');
+    if (!b) return;
+    b.textContent = st.zoom ? "Whole field" : "Follow the ball";
+    b.setAttribute("aria-pressed", st.zoom ? "true" : "false");
   }
 
   function sizeCanvas(st) {
@@ -1016,6 +1051,9 @@
     st.cv = { el: cv, ctx, w, h, dpr };
     st.geo = Geo(w, h);
     st._field = null;
+    st.cam = null;
+    if (st.zoom === undefined) st.zoom = w < 600;          // a phone follows the ball from the start
+    zoomLabel(st);
   }
 
   function play(st) {

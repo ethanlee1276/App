@@ -645,6 +645,16 @@ def test_in_a_browser_the_viewer_plays_the_game():
                     assert "PASS" in page.inner_text("#sim-under-test #sg-box")
                     said = page.inner_text("#sim-under-test .sg-said")
                     assert "Three-leg parlay 1" in said and "Two-leg parlay 1" in said, said
+                    # a phone starts on the ball, a wide screen on the whole field, and the button switches them
+                    zoom = "document.querySelector('#sim-under-test [data-sg=\"zoom\"]')"
+                    label = page.evaluate(f"{zoom}.textContent")
+                    assert label == ("Whole field" if width < 600 else "Follow the ball"), (width, label)
+                    shot = "document.querySelector('#sim-under-test #sg-canvas').toDataURL()"
+                    before = page.evaluate(shot)
+                    page.evaluate(f"{zoom}.click()")
+                    pressed = page.evaluate(f"{zoom}.getAttribute('aria-pressed')")
+                    assert pressed == ("false" if width < 600 else "true"), (width, pressed)
+                    assert page.evaluate(shot) != before, "the camera changes the picture"
                     # no sideways scroll on a phone
                     wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
                     assert wide <= 1, (width, wide)
