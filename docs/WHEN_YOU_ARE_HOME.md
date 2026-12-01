@@ -9883,6 +9883,38 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKL. Each new step judged at the main line, and kept only where it helps there** (step 1081; 1 December; nothing
+to run, two switches changed). Every step tonight was measured on the squared error. A pick is a side of a line, so
+I walked every player-game of five seasons through the board's own projection and judged each step on its own at the
+main line too (the chance of clearing a half point under his recent average, each version with its own calibration
+fitted on the other seasons). Two did not hold there in every season, and pulling them is what moves the board:
+
+- **College's own older-games pair (AKE), held.** Closer on the squared error, but college's rebounds read the main
+  line worse in every season (0.09% to 0.15% of the Brier score) and its assists too (0.16% to 0.23%). College reads
+  the NBA's pair again; `sudo ./deploy/setenv.sh CBB_OWN_RATES on` puts its own back.
+- **The rate leaning to the newest games (AKD), kept only where it helps.** It read the NBA's points worse at the
+  main line in every season (0.05% to 0.09%), its rebounds a hair worse in 2022, its assists in 2024 and its steals
+  in 2022, and college's rebounds and assists a hair worse in 2022. It read the NBA's threes (0.09% to 0.18%) and
+  blocks (0.02% to 0.07%) and college's points (0.05% to 0.19%) closer in every season, so it stays on those; the
+  rest read their twenty flat again, and so do the combos. `HOOPS_RATE_RECENCY off` still turns it all off.
+- **The minutes decay (AKG) held everywhere.** It read the main line closer in every season for the NBA's points,
+  rebounds, assists and threes (0.09% to 0.23%) and college's rebounds and assists (0.07% to 0.20%).
+- **What ships, against the board before tonight.** The NBA's main line reads closer in every season: points 0.16%
+  to 0.19%, rebounds 0.14% to 0.21%, assists 0.10% to 0.16%, threes 0.20% to 0.30%; college's points 0.12% to 0.38%,
+  rebounds 0.08% to 0.18%, assists 0.07% to 0.13%, threes 0.05% to 0.15%. The lesson is kept: a step that lowers the
+  squared error can still read the line worse, so the main line is now part of the bar.
+
+**AKK. A night's points ride a skewed curve, in the NBA** (step 1080; 1 December; nothing to run, one thing you can
+switch off). Points and the combos holding them were priced on a symmetric bell curve around our number, which gives
+a scorer's quiet nights and his big ones the same reach; a night's points run right-skewed. Priced on the count
+curve rebounds and assists already ride (the same mean and the same spread), every NBA player-game of five seasons
+walked through the board's own projection, each curve with its own calibration fitted on the other seasons: the
+chance at the main line read closer in every season (points 0.24% to 0.42% of the Brier score, the combos 0.11% to
+0.50%), and at the alternate rungs by 0.7% to 5.0%, every rung in every season. On players with props (projected 20
+minutes or more) it held at every line too but one: rebounds-and-assists' main line in 2025, a hair (0.02%).
+College's points read the main line a hair worse on it in every season and the WNBA's were mixed, so both keep the
+bell curve. `sudo ./deploy/setenv.sh NBA_SKEWED_POINTS off` puts the bell curve back.
+
 **AKJ. Round ten's last measurements: nothing more ships** (step 1079; 1 December; nothing to run). Three more reads
 of the board's own projection, walked through its own code from five seasons of box scores; none read closer in
 every season where it counts.

@@ -63,9 +63,11 @@ def implied_projection(line, over_odds, under_odds, stat: str = "pts",
                        tune: LeagueTuning = NBA) -> float | None:
     """The projection a two-way price is really stating.
 
-    Devig the pair, then invert the same normal the model prices with:
-    a -130/+100 pair on 18.5 is not saying 18.5, it is saying ~19.3,
-    and the juice is where the statement lives.
+    Devig the pair, then invert the normal curve: a -130/+100 pair on
+    18.5 is not saying 18.5, it is saying ~19.3, and the juice is where
+    the statement lives. (The NBA's own chances on points ride a skewed
+    curve since step AKK, engine/nba/prob.SKEWED; this audit of the
+    books' menu reads the normal it was built and tested on.)
     """
     try:
         line = float(line)

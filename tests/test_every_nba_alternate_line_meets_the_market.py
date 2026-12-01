@@ -42,7 +42,10 @@ def _ln(line, over, under=0, book="DraftKings"):
 
 
 def test_the_main_price_reads_back_as_a_mean_on_our_own_curve():
-    assert abs(implied_mean("pts", 22.5, 0.5) - 22.5) < 0.01, "an even price is the line itself"
+    # On the NBA's skewed points curve (step AKK) a night's median sits under its mean, so an even price on 22.5 reads
+    # a mean a little above it; on the normal curve (college's) an even price is the line itself.
+    assert 22.5 < implied_mean("pts", 22.5, 0.5) < 23.5, "an even price reads a mean just above the line"
+    assert abs(implied_mean("pts", 22.5, 0.5, hoops.CBB) - 22.5) < 0.01, "an even price is the line itself"
     for stat, line, q in (("pts", 22.5, 0.60), ("pts", 22.5, 0.40), ("reb", 7.5, 0.55),
                           ("ast", 4.5, 0.45), ("fg3m", 2.5, 0.52), ("pra", 35.5, 0.58)):
         mean = implied_mean(stat, line, q)
@@ -53,7 +56,7 @@ def test_the_main_price_reads_back_as_a_mean_on_our_own_curve():
 
 
 def test_a_one_way_rung_is_pulled_toward_the_market_at_the_main_lines_weight():
-    proj, w = 20.0, 0.45
+    proj, w = 20.5, 0.45                    # 20.0 until step AKK: the skewed curve reads the market's mean higher
     mean = implied_mean("pts", 22.5, 0.5)
     got = P.rung_probs("pts", proj, [_ln(17.5, -250)], w, TUNE, main_line=22.5, main_over=0.5)
     p_model = p_over("pts", proj, 17.5, TUNE)

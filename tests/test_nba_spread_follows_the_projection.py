@@ -55,7 +55,10 @@ def test_off_by_default_the_board_prices_as_before():
     os.environ.pop("QB_NBA_SPREAD", None)
     assert not P.spread_on()
     assert P.sd_for("pts", 20, NBA) == max(0.1, NBA.sd_cv["pts"] * 20)
-    assert P.p_over("pts", 20, 14.5, NBA) == round(P.p_over_normal(20, 14.5, NBA.sd_cv["pts"] * 20), 4)
+    # One CV per stat: the NBA's points ride it on the skewed count curve since step AKK, college's on the normal.
+    assert P.p_over("pts", 20, 14.5, NBA) == round(P.p_over_negbin(20, 14.5, NBA.sd_cv["pts"]), 4)
+    from engine.hoops import CBB
+    assert P.p_over("pts", 20, 14.5, CBB) == round(P.p_over_normal(20, 14.5, CBB.sd_cv["pts"] * 20), 4)
 
 
 def test_on_the_seven_markets_follow_the_projection_and_nothing_else_moves():

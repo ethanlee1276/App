@@ -3,6 +3,18 @@
   "entries": [
     {
       "date": "2026-12-01",
+      "kind": "model",
+      "title": "Each new basketball step is now judged at the line, and two came back out",
+      "body": "Tonight's steps were measured on the average error. Judged where a pick lives, at the main line, two did not hold in every season: college's own weighting of a player's older games, and the lean to his newest games for the NBA's points, rebounds, assists and steals and college's rebounds and assists. Those read as before; the lean stays on the NBA's threes and blocks and college's points, and the minutes decay stays everywhere. Against last week's board the main line reads closer in every season for every NBA and college stat."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "model",
+      "title": "An NBA player's points are priced on a skewed curve",
+      "body": "A night's points run right-skewed: a scorer's big nights reach further above his average than his quiet ones fall below it. The NBA's points and the combos holding them were priced on a symmetric bell curve; on the count curve rebounds and assists already ride, the chance at the main line read closer in every one of five seasons, and the alternate lines by more. College and the WNBA keep the bell curve."
+    },
+    {
+      "date": "2026-12-01",
       "kind": "refuse",
       "title": "Measured and left out: the starter and bench minutes correction re-fitted, and a pull toward the middle",
       "body": "The bench's 0.98 on minutes, re-fitted on the new minutes base, read a season worse in the NBA and the WNBA and landed on the same numbers in college, so it stays. Pulling the projection a little toward the middle read the numbers closer on average, but the chance at the main line read worse in every season, so it was left out."

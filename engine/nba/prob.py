@@ -4,7 +4,8 @@ A point projection is worthless without a distribution. Every prop gets
 P(cross the line), computed from the right shape for the stat:
 
 * points / PRA — normal, CV from the spec's table (a 25-ppg scorer has an
-  SD near 7.5; combos are tighter, which is why they're safer);
+  SD near 7.5; combos are tighter, which is why they're safer); the NBA's
+  on the skewed count curve below since step AKK (`SKEWED`), measured;
 * rebounds / assists — NEGATIVE BINOMIAL, exact CDF. NBA counting stats
   are overdispersed (variance > mean); Poisson systematically understates
   the tails, and on a .5 line the difference IS the edge;
@@ -39,6 +40,26 @@ SD_CV = {"pts": 0.30, "reb": 0.40, "ast": 0.43, "pra": 0.24,
          "pts_reb": 0.26, "pts_ast": 0.27, "reb_ast": 0.32,    # hoops.COMBOS
          "fg3m": 0.50, "stl": 0.90, "blk": 0.90, "tov": 0.60}
 DISCRETE = {"reb", "ast", "fg3m", "stl", "blk", "tov"}
+
+#: A NIGHT'S POINTS ARE SKEWED (step AKK, 1 December 2026). Points and the combos holding them were priced on a
+#: normal curve (sd = CV x mean), which is symmetric: it gives a 12-point scorer's 5-point night and his 19-point night
+#: the same chance. A night's points run right-skewed (a scorer's big nights reach further above his mean than his
+#: quiet ones fall below it). Priced instead on the count curve rebounds and assists already read (a negative binomial
+#: with the same mean and the same spread, never tighter than Poisson), every NBA player-game of five seasons walked
+#: through the board's own projection (engine/hoopsreplay), each curve with its own calibration fitted on the other
+#: seasons: the chance at the main line read closer in every season (points 0.26% to 0.49% of the Brier score, the
+#: combos 0.15% to 0.57%), and at the ladder's rungs by 0.8% to 5.2%, every rung in every season. College's points
+#: read the main line a hair worse in every season on the skewed curve and the WNBA's were mixed, so both keep the
+#: normal. Off without a deploy: ``sudo ./deploy/setenv.sh NBA_SKEWED_POINTS off``.
+SKEWED = {"nba": ("pts", "pra", "pts_reb", "pts_ast", "reb_ast")}
+SKEWED_ENV = "NBA_SKEWED_POINTS"
+
+
+def skewed(stat: str, tune: LeagueTuning = NBA) -> bool:
+    """Does this league price this stat on the skewed count curve (`SKEWED`, its switch)?"""
+    if os.environ.get(SKEWED_ENV, "on").strip().lower() in ("off", "0", "no", "false"):
+        return False
+    return stat in SKEWED.get(str(getattr(tune, "key", "") or "").lower(), ())
 
 # RE-TUNED 2026-07-29 (same audit as the NFL/MLB tier re-tune): the old
 # pairing (w=0.28, gate 3.0pts over break-even) was mathematically closed —
@@ -138,7 +159,7 @@ def p_over(stat: str, proj: float, line: float,
     normal approximation there is off by the 2-4 points that ARE the edge."""
     psd = _power_sd(stat, proj, tune)
     cv = psd / proj if psd is not None else tune.sd_cv.get(stat, 0.35)
-    if stat in DISCRETE and line < 25:
+    if (stat in DISCRETE and line < 25) or skewed(stat, tune):
         return round(p_over_negbin(proj, line, cv), 4)
     return round(p_over_normal(proj, line, sd_for(stat, proj, tune)), 4)
 

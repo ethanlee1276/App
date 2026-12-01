@@ -121,7 +121,20 @@ def test_negative_binomial_beats_poisson_in_the_tail():
 
 def test_p_over_uses_exact_for_discrete():
     assert 0.0 < p_over("fg3m", 2.8, 3.5) < 0.5
-    assert p_over("pts", 25.0, 24.5) > 0.5          # normal path
+    # The NBA's points ride the skewed count curve since step AKK: a night's median sits under its mean, so the half
+    # point under the mean is a little less than an even over; the normal path (the switch off, or college) more.
+    assert p_over("pts", 25.0, 24.5) < 0.5
+    from engine.hoops import CBB
+    assert p_over("pts", 25.0, 24.5, CBB) > 0.5
+    old = os.environ.get("NBA_SKEWED_POINTS")
+    try:
+        os.environ["NBA_SKEWED_POINTS"] = "off"
+        assert p_over("pts", 25.0, 24.5) > 0.5          # normal path
+    finally:
+        if old is None:
+            os.environ.pop("NBA_SKEWED_POINTS", None)
+        else:
+            os.environ["NBA_SKEWED_POINTS"] = old
 
 
 def test_power_devig_reprices_longshots():
@@ -388,11 +401,13 @@ def test_gate_is_not_mathematically_closed():
 
 
 def test_a_real_value_spot_produces_a_visible_pick():
-    """Model 23.2 on a 22.5 line at +115 is genuine, in-bounds value — the
+    """Model 24.0 on a 22.5 line at +115 is genuine, in-bounds value — the
     gate must approve it, and its confidence must clear the site's default
-    min-confidence slider (6.0), or the page built to show picks hides them."""
+    min-confidence slider (6.0), or the page built to show picks hides them.
+    (23.2 until step AKK: on the skewed curve a night's points now ride, 24.0
+    is the spot 23.2 was on the normal one — about a 54% over.)"""
     from engine.nba.pipeline import shared_recommendations
-    p = _prop(player="Pick Guy", line=22.5, over=115, under=-135, rate_val=23.2)
+    p = _prop(player="Pick Guy", line=22.5, over=115, under=-135, rate_val=24.0)
     r = shared_recommendations([p], {}, {})[0]
     assert r["recommended"] is True and r["grade"] == "Play"
     assert r["confidence"] >= 7.0
