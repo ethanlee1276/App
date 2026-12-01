@@ -927,6 +927,11 @@ NOT_A_BOARD_WRITER = {
                           "independently rather than taking this sentence "
                           "on trust",
     "server.py": "its only write is a user profile",
+    "simgame_build.py": "reads the NFL board (recommendations.json, the private copy through "
+                        "gate.full_board_file) for the games it simulates; its only writes are "
+                        "its own members-only files in data/built (nfl_sim_<date>_<away>_<home>.json "
+                        "and their served sidecars), which no public path serves "
+                        "(tests/test_sim_game.py holds them members-only)",
     "engine/betlinks.py": "is called BY gate.publish to stamp bet-slip "
                           "links onto a board before the gate writes it; "
                           "names the six sports boards only to know which "

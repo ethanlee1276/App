@@ -47,7 +47,7 @@ import launch                                                # noqa: E402
 BOARDS = ("nfl", "cfb", "mlb", "nba", "cbb", "wnba", "nhl", "ufc",
           "predmarkets", "memes", "fantasy")
 TAIL = ("refresh_sport_rosters", "refresh_injuries", "refresh_news",
-        "refresh_standings", "_arbitrate_parlays", "_journal_parlays",
+        "refresh_standings", "refresh_simgame", "_arbitrate_parlays", "_journal_parlays",
         "_seal_forecasts", "_run_futures", "_publish_feed")
 #: Stubbed too, never asserted to run: the Kalshi trader is a step, not a
 #: board, and is off unless the box sets QB_KALSHI_MODE.
@@ -166,7 +166,7 @@ def test_every_step_is_isolated():
     block = _refresh_all_block()
     for b in BOARDS:
         assert f'_isolated("{b}")' in block, f"{b} is not isolated"
-    for t in ("rosters", "injuries", "news", "standings", "parlays",
+    for t in ("rosters", "injuries", "news", "standings", "simgame", "parlays",
               "parlay-journal", "forecast-seal", "futures", "feed"):
         assert f'_isolated("{t}"' in block, f"{t} is not isolated"
 

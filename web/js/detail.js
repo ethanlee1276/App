@@ -2831,8 +2831,8 @@ function renderGamePage() {
      — whose data never reached this page for them (engine/gate) — give way
      to one card that says what is behind it. */
   if (isWalled()) {
-    host.querySelectorAll(".gp-jump, #gp-sec-sim, #gp-sec-results, #gp-sec-report, #gp-sec-plan, #gp-sec-scan, #gp-sec-replay, #gp-sec-matchup, "
-      + "#gp-sec-likely, #gp-sec-scripts, #gp-sec-bets, #gp-sec-props, #gp-sec-shots, #gp-lab").forEach((el) => el.remove());
+    host.querySelectorAll(".gp-jump, #gp-sec-results, #gp-sec-report, #gp-sec-plan, #gp-sec-scan, #gp-sec-replay, #gp-sec-matchup, "
+      + "#gp-sec-likely, #gp-sec-scripts, #gp-sec-bets, #gp-sec-props, #gp-sec-shots, #gp-lab, #gp-sec-sim").forEach((el) => el.remove());
     host.querySelectorAll(".list-note").forEach((el) => el.remove());
     const hero = host.querySelector(".gp-hero");
     if (hero) hero.insertAdjacentHTML("afterend", memberLockHTML("The analysis and every pick on this game",

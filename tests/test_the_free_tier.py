@@ -171,7 +171,7 @@ def test_a_games_page_keeps_its_facts_and_drops_every_paid_section():
     i = DETAIL.index("if (isWalled()) {\n    host.querySelectorAll(")
     block = DETAIL[i:DETAIL.index("const back = ", i)]
     for sec in ("results", "report", "plan", "scan", "replay", "matchup", "likely", "scripts",
-                "bets", "props", "shots"):
+                "bets", "props", "shots", "sim"):
         assert f"#gp-sec-{sec}" in block, f"the {sec} section stays on a free game page"
     assert "#gp-lab" in block, "the member-only ideas panel is asked for and refused on a free page"
     assert ".gp-jump" in block, "the jump chips count the picks"
@@ -181,8 +181,9 @@ def test_a_games_page_keeps_its_facts_and_drops_every_paid_section():
     # Every section the page can draw is either removed above or named as a
     # fact here, so a new section has to choose.
     drawn = set(re.findall(r'id="(gp-sec-[a-z]+)"', DETAIL))
+    # The Sim Game (js/simgame.js, 2026-12-01) is the members' simulation of the game: paid, removed above.
     known = {f"gp-sec-{s}" for s in ("results", "report", "plan", "scan", "replay", "matchup", "likely",
-                                     "scripts", "bets", "props", "shots", "lines", "shapes")}
+                                     "scripts", "bets", "props", "shots", "lines", "shapes", "sim")}
     assert drawn <= known, f"a new game-page section is unclassified: {sorted(drawn - known)}"
 
 

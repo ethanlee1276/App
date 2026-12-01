@@ -511,9 +511,7 @@ def play(rand, M, st, rec=None):
                 call = 2 if in_range else 3
         flags = 0
         a = b = -1
-        yds = 0
         if call == 1:                                          # ---- kneel
-            yds, a = -1, qb
             st[qb * NS + RA] += 1
             st[qb * NS + RY] -= 1
             clock -= 2
@@ -1326,7 +1324,7 @@ def replay(match: Match, base: int, i: int, mu: float, sd: float) -> dict:
         if r[14] is None:
             r[14] = prev_w if prev_w is not None else 500
     box = {}
-    for p, (name, side, position) in enumerate(match.players):
+    for p in range(len(match.players)):
         line = st[p * NS:(p + 1) * NS]
         if any(line):
             box[p] = line
