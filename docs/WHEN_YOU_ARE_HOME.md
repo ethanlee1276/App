@@ -9883,6 +9883,45 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKS. Football's yards a target and a carry read against his position** (step 1088; 1 December; nothing to run;
+off without a deploy: `sudo ./deploy/setenv.sh NFL_BRIDGE_EFF_PRIOR off`). Part of an NFL projection's base is the
+usage bridge: his recent targets (carries) times his yards a target (a carry) this season, weighed against his own
+games by how many he has played. That rate was his own, raw, so three games in, one long catch made a receiver an
+11-yards-a-target man. I walked five NFL seasons (2022-2026) the way the live slate builds a prop, every game from
+week 4 (his games this season, last season's anchor, the bridge as of that week), and pulled his yards a target and
+a carry toward his position's rate (last season and this season's earlier weeks) by 20 targets or carries, each
+version with its own calibration fitted on the other seasons:
+
+- **Receiving yards:** closer at the board's line in every season, on every priced game (by 0.03% to 0.37% of the
+  Brier score) and on regulars, closer at a book-like line too, and the squared error closer by 0.35% to 1.35%.
+- **Rushing yards:** closer at the board's line in every season (by 0.004% in 2023, a hair, up to 0.34%) and on
+  regulars, closer at a book-like line, and the squared error closer by 0.40% to 0.69%.
+- **How much.** Pulling harder read the board's line closer still but lost a season at the book-like line
+  (receiving yards in 2024) or at the board's line (rushing yards in 2026); 20 is the most that held everywhere.
+- **At the books' own lines.** On this season's graded picks it is within noise: receiving yards a hair worse (360
+  picks, about one standard error), rushing yards a hair better (207 picks).
+- **What did not hold.** His catches a target pulled the same way read regulars worse in 2023 and 2025, and a
+  passer's yards an attempt worse in 2024 to 2026, so both stay his own. Pulling toward receivers who see targets as
+  deep as his did no better than his position. A card's usage line now says the pull ("his own 12.00, pulled toward
+  the WRs' 7.92").
+
+**Rounds fourteen and fifteen, the rest: nothing else ships.**
+
+- **A basketball player's rate a minute, pulled toward players at his minutes.** The NBA's per-minute rate has no
+  prior: his own twenty games. Pulling it toward the league's rate for players at his minutes (walked forward), by
+  60 to 480 minutes, read the main line worse in every season for points, rebounds, assists and threes at every
+  amount (threes 0.6% to 1.0% worse at the lightest), the squared error worse too. College at the lightest pull read
+  worse in every season for every stat. His own twenty carry real information (a center's threes); refused.
+  Hockey's assists differed because they are rare and noisy a game.
+- **Hockey's shots and blocks toward skaters at his ice time.** Shots at a stronger pull read worse every season; at
+  the position's 120 minutes the ice-time band read all skaters better in four seasons but the 15+ minute skaters
+  worse in four, and blocks the same. Both keep the position's rate.
+- **Hockey's new assists and points, on the box scores.** Checked after the deploy with the live code on last
+  season's games: a skater at 18+ minutes moves up about 1.4% at the median, a fourth-liner down about 16%, a star
+  on a hot run down a little. Nothing odd.
+- **Hockey's "no goal" picks.** Still 35 graded (17 won against the 66% we said), while the same bet as goals under
+  0.5 won 71% of 340. Too few to act on; I'll look again at 100.
+
 **AKR. Hockey's assists and points shrink toward skaters at his ice time** (step 1087; 1 December; nothing to run;
 off without a deploy: `sudo ./deploy/setenv.sh NHL_TOI_BAND_PRIOR off`). A skater's assists and points a minute were
 shrunk toward his position's league rate by 120 minutes of ice time, which pulls a top-line forward toward the

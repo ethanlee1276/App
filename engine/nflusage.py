@@ -24,6 +24,8 @@ Standard library only; reads the history DB the ingests already fill.
 
 from __future__ import annotations
 
+import os
+
 from .fantasy import _short_key
 from .touchdowns import RedZoneUsage
 
@@ -67,6 +69,70 @@ ROLE_HALF_LIFE = {"targets": 8.0, "carries": 2.0}
 # opportunity rate is one screen pass wearing a trend costume, and the
 # player simply has no volume role rather than a junk one.
 MIN_EFF_OPPS = {"targets": 12, "carries": 20, "pass_att": 60}
+
+#: HIS YARDS A TARGET AND A CARRY, PULLED TOWARD HIS POSITION'S (step AKS, 1 December 2026). The bridge's efficiency
+#: was his own yards this season over his targets or carries, raw: three games in, one long catch makes a receiver
+#: an 11-yards-a-target man in the part of the base the bridge supplies. On five NFL seasons (2022-2026), every
+#: player-game from week 4 walked the way the live slate builds it (his games this season, last season's anchor,
+#: the bridge as of that week), pulling his yards a target and a carry toward his position's rate (last season and
+#: this season's earlier weeks) by 20 targets or carries read the board's line closer in every season, on every
+#: priced game and on regulars, and at a book-like line too, with the squared error closer in every season
+#: (receiving yards 0.35% to 1.35%, rushing yards 0.40% to 0.69%). His catches a target and a passer's yards an
+#: attempt did not hold (regulars' catches and the passers' yards read worse in some seasons) and stay his own.
+#: NFL_BRIDGE_EFF_PRIOR=off reads every efficiency raw again.
+EFF_PRIOR_OPPS = {"rec_yds": 20.0, "rush_yds": 20.0}
+#: A position's rate is read only once its players had this many targets (carries) in the weeks it reads.
+EFF_PRIOR_MIN = 300.0
+EFF_PRIOR_ENV = "NFL_BRIDGE_EFF_PRIOR"
+
+
+def eff_prior_on() -> bool:
+    """Is the bridge's yards a target (a carry) pulled toward his position's? On unless NFL_BRIDGE_EFF_PRIOR is off."""
+    return os.environ.get(EFF_PRIOR_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def _has_position(conn) -> bool:
+    """Does this history's log table carry a position? The schema's always has; a table a caller made by hand
+    may not, and its players then read their own rate as before."""
+    try:
+        return any(r[1] == "position" for r in conn.execute("PRAGMA table_info(player_game_logs)"))
+    except Exception:                                         # noqa: BLE001
+        return False
+
+
+def peer_rates(conn, season: int, upto_week: int | None = None) -> dict:
+    """``{(market, position): (rate, opportunities)}`` for the markets in EFF_PRIOR_OPPS: every player's yards over
+    his targets (carries) at his position, last season whole and this season's weeks before ``upto_week`` (all of
+    them when None), counting the weeks a player had both -- the rate a player's own is pulled toward."""
+    if not _has_position(conn):
+        return {}
+    mk = tuple(EFF_PRIOR_OPPS)
+    markets = mk + tuple(sorted({OPP_BY_MARKET[m] for m in mk}))
+    sql = ("SELECT season, player, team, period, market, value, position FROM player_game_logs "
+           "WHERE sport='nfl' AND season IN (?, ?) AND market IN (%s)" % ",".join("?" * len(markets)))
+    per: dict = {}
+    pos_of: dict = {}
+    for r in conn.execute(sql, [int(season) - 1, int(season), *markets]):
+        try:
+            week = int(r["period"])
+        except (TypeError, ValueError):
+            continue
+        if int(r["season"]) == int(season) and upto_week is not None and week >= int(upto_week):
+            continue
+        key = (int(r["season"]), r["player"], r["team"], week)
+        per.setdefault(key, {})[r["market"]] = float(r["value"] or 0)
+        if r["market"] in EFF_PRIOR_OPPS and r["position"]:
+            pos_of[(key, r["market"])] = str(r["position"]).upper()
+    tot: dict = {}
+    for key, vals in per.items():
+        for m in mk:
+            o = OPP_BY_MARKET[m]
+            pos = pos_of.get((key, m))
+            if pos and m in vals and vals.get(o, 0.0) > 0:
+                t = tot.setdefault((m, pos), [0.0, 0.0])
+                t[0] += vals[m]
+                t[1] += vals[o]
+    return {k: (v[0] / v[1], v[1]) for k, v in tot.items() if v[1] > 0}
 
 
 def latest_season(conn, market: str) -> int | None:
@@ -355,9 +421,10 @@ def volume_roles(conn, season: int | None = None,
     if season is None:
         return {}
     markets = tuple(OPP_BY_MARKET) + tuple(sorted(set(OPP_BY_MARKET.values())))
-    sql = ("SELECT player, team, period, market, value FROM player_game_logs "
+    pulls = eff_prior_on() and _has_position(conn)
+    sql = ("SELECT player, team, period, market, value%s FROM player_game_logs "
            "WHERE sport='nfl' AND season=? AND market IN (%s)"
-           % ",".join("?" * len(markets)))
+           % (", position" if pulls else "", ",".join("?" * len(markets))))
     args: list = [season, *markets]
     if upto_week is not None:
         # CAST, because `period` is a zero-padded string ('001'..'022') and
@@ -366,9 +433,16 @@ def volume_roles(conn, season: int | None = None,
         sql += " AND CAST(period AS INTEGER) < ?"
         args.append(int(upto_week))
     per: dict = {}
+    # His position, off the newest row of a market whose rate is pulled toward his position's (step AKS).
+    position: dict = {}
     for r in conn.execute(sql, args):
         per.setdefault((r["player"], r["team"]), {}) \
            .setdefault(r["period"], {})[r["market"]] = float(r["value"] or 0)
+        if pulls and r["market"] in EFF_PRIOR_OPPS and r["position"]:
+            mine = position.get((r["player"], r["team"]))
+            if mine is None or str(r["period"]) >= mine[0]:
+                position[(r["player"], r["team"])] = (str(r["period"]), str(r["position"]).upper())
+    peers = peer_rates(conn, season, upto_week) if pulls else {}
 
     # HIS TEAM'S TOTALS each week, for the share series the role detector
     # reads (engine/rolechange.series_from: his targets or carries over his
@@ -409,11 +483,23 @@ def volume_roles(conn, season: int | None = None,
             tot_opp = sum(weeks[w][opp] for w in paired)
             if tot_opp < MIN_EFF_OPPS[opp]:
                 continue
-            eff = sum(weeks[w][market] for w in paired) / tot_opp
+            tot_val = sum(weeks[w][market] for w in paired)
+            eff = tot_val / tot_opp
+            pulled = None
+            k = EFF_PRIOR_OPPS.get(market)
+            pos = (position.get((player, team)) or ("", ""))[1]
+            peer = peers.get((market, pos)) if k else None
+            if peer and peer[1] >= EFF_PRIOR_MIN:
+                # HIS POSITION'S RATE BY k OPPORTUNITIES (EFF_PRIOR_OPPS, step AKS).
+                pulled = {"eff_raw": round(eff, 3), "eff_prior": round(peer[0], 3), "eff_pos": pos,
+                          "eff_prior_opps": k}
+                eff = (tot_val + k * peer[0]) / (tot_opp + k)
             roles[market] = {"opp_per_game": round(opp_pg, 2),
                             "eff": round(eff, 3),
                             "opp_market": opp,
                             "n_weeks": len(with_opp)}
+            if pulled:
+                roles[market].update(pulled)
             if ratio != 1.0:
                 roles[market]["role_ratio"] = round(ratio, 3)
         if roles:
@@ -659,7 +745,9 @@ def _kept_inputs(conn) -> dict | None:
         role = [st.st_size, st.st_mtime_ns]
     except OSError:
         role = None
-    return {"lines": digest.hexdigest(), "role": role}
+    # The bridge's pull toward a position's rate is a switch (step AKS): a kept copy made on one side of it is not
+    # the other's.
+    return {"lines": digest.hexdigest(), "role": role, "eff_prior": eff_prior_on()}
 
 
 def _usage_maps(conn, season: int | None, upto_week: int | None) -> dict:

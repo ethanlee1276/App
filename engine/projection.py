@@ -262,9 +262,13 @@ def build_projection(prop: Prop, game: Game, opponent_team: Team, model=None,
                     "carries": ("carries/gm", "per carry"),
                     "pass_att": ("att/gm", "per attempt"),
                 }.get(usage.get("opp_market"), ("touches/gm", "per touch"))
+                # His own rate pulled toward his position's (engine/nflusage.EFF_PRIOR_OPPS, step AKS), said.
+                own = (f" (his own {float(usage['eff_raw']):.2f}, pulled toward the {usage.get('eff_pos') or 'position'}"
+                       f"s' {float(usage['eff_prior']):.2f})"
+                       if usage.get("eff_raw") is not None and usage.get("eff_prior") is not None else "")
                 usage_why = (
                     f"{float(usage['opp_per_game']):.1f} {per} "
-                    f"× {float(usage['eff']):.2f} {unit} — measured role says {role:.1f}"
+                    f"× {float(usage['eff']):.2f} {unit}{own} — measured role says {role:.1f}"
                     + (f", pulled {1.0 - s:.0%} toward the player's {float(form.shrunk_to):.1f} last season "
                        f"to {est:.1f}" if pulled else "")
                     + f", weighted {1.0 - w:.0%} against form")
