@@ -74,7 +74,7 @@ CAL_ROUNDS = 4
 #: team strengths most of the way), the last measures them closely, and it is the last whose noise the game keeps.
 CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: Bumped when a game plays differently, so every kept game is played again.
-VERSION = 3
+VERSION = 4
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -110,6 +110,19 @@ PUNT_RETURN_TD = 0.003
 #: move each man from here (_pull_td).
 ZONE_REC = {"TE": 1.23, "FB": 1.86, "WR": 0.95, "RB": 0.80}
 ZONE_QB_RUN = 2.0
+#: WHO'S GUARDING WHO. A wide receiver meets the corners on the thirds of the field he is thrown to (the route
+#: chart's: the offense's left is the defense's right corner, its right the left corner, the middle the nickel), each
+#: corner with what he has allowed this season (the game report's corners, engine/gamescan.coverage_room) shrunk
+#: toward the slate's corners by CB_K targets. His catch rate and yards a target move by CB_LEAN of the difference:
+#: half, as the report's matchup reads measured short of the plain number (round AIK). The board's projections
+#: still set a priced man's own numbers (_pull_players); the corner on him makes the stop, breakup or pick this often
+#: when one is made (CB_*), the rest from the defense's own shares.
+CB_K, CB_LEAN = 40.0, 0.5
+CB_CMP, CB_YPT = 0.64, 7.3
+SIDE_SPOT = {"L": "RCB", "R": "LCB", "M": "NB"}
+#: A wide receiver's thirds before his own (the league's: 0.39 left, 0.22 middle, 0.39 right), as pseudo-targets.
+SIDE_PRIOR, SIDE_K = {"L": 0.39, "M": 0.22, "R": 0.39}, 10.0
+CB_TACKLE, CB_PD, CB_INT = 0.3, 0.6, 0.45
 #: The pseudo-receiver's catch rate (a throw to nobody in the profile).
 CATCH_PRIOR = 0.64
 #: A quarterback's box-score carries hold his kneel-downs (QB_KNEELS a game, about a fifth of a starter's
@@ -311,6 +324,9 @@ class Match:
         self.def_src = [dict(((inputs.get("teams") or {}).get(c) or {}).get("defenders") or {}) for c in self.codes]
         # each throw's route (engine/simroutes): the league's routes, each receiver's own and each defense's
         self.routes = inputs.get("routes") or None
+        # who's guarding who (_seat_coverage): {receiver: [(corner, spot, share)]} and the page's rows, a side each
+        self.cover: list = [{}, {}]
+        self.cover_rows: list = [[], []]
         self.defense: list = [[], []]
         for o, code in enumerate(self.codes):
             t = (inputs.get("teams") or {}).get(code) or {}
@@ -379,10 +395,67 @@ class Match:
             if not self.rec[o]:
                 self.rec[o].append([self._player(f"{code} WR", o, "WR"), 0.9, CATCH_PRIOR, 11.0, 1.0])
             self._normalise(o, grow=True)
+        self._seat_coverage(inputs)
         # A first guess at each team's efficiency: points move about with its square.
         for o in (0, 1):
             self.eff[o] = min(1.5, max(0.65, (self.target[o] / 22.5) ** 0.5))
         self.k = tables(k_rec, k_rush)
+
+    def _seat_coverage(self, inputs: dict) -> None:
+        """Each wide receiver's corners, by the thirds of the field he is thrown to, and his catch rate and yards a
+        target moved by theirs (CB_LEAN of the shrunk difference). Nothing without the board's corners."""
+        cov = inputs.get("coverage") or {}
+        if not cov:
+            return
+        base = inputs.get("cb_base") or None
+        if base and float(base[0] or 0) >= 50:
+            b_cmp, b_ypt = float(base[1]) / float(base[0]), float(base[2]) / float(base[0])
+        else:
+            b_cmp, b_ypt = CB_CMP, CB_YPT
+        b_cmp = _clamp(b_cmp, 0.4, 0.85)
+        b_ypt = max(3.0, b_ypt)
+        players = (self.routes or {}).get("players") or {}
+        for o in (0, 1):
+            corners = {}
+            for c in cov.get(self.codes[1 - o]) or []:
+                try:
+                    name, spot, tg, cm, yd = str(c[0]), str(c[1]), float(c[2] or 0), float(c[3] or 0), float(c[4] or 0)
+                except (IndexError, TypeError, ValueError):
+                    continue
+                if spot in ("LCB", "RCB", "NB") and spot not in corners:
+                    corners[spot] = (name, (cm + CB_K * b_cmp) / (tg + CB_K), (yd + CB_K * b_ypt) / (tg + CB_K), tg,
+                                     cm / tg if tg else None, yd / tg if tg else None)
+            if not corners:
+                continue
+            outside = [x for x in ("LCB", "RCB") if x in corners] or list(corners)
+            mine = players.get(self.codes[o]) or {}
+            for r in self.rec[o]:
+                name, _side, pos = self.players[r[0]]
+                if (pos or "WR") != "WR":
+                    continue
+                sides = (mine.get(name) or {}).get("sides") or {}
+                tot = float(sum(sides.values()))
+                by: dict = {}
+                for third, prior in SIDE_PRIOR.items():
+                    w = (float(sides.get(third, 0)) + SIDE_K * prior) / (tot + SIDE_K)
+                    spot = SIDE_SPOT[third]
+                    # a defense with no nickel listed: the middle goes to its outside men
+                    for sp in ([spot] if spot in corners else outside):
+                        by[sp] = by.get(sp, 0.0) + w / (1 if spot in corners else len(outside))
+                total = sum(by.values()) or 1.0
+                picks = [(corners[sp][0], sp, wt / total) for sp, wt in sorted(by.items(), key=lambda kv: -kv[1])]
+                shift = CB_LEAN * sum(wt * (_logit(corners[sp][1]) - _logit(b_cmp)) for _n, sp, wt in picks)
+                lift = math.exp(CB_LEAN * sum(wt * math.log(corners[sp][2] / b_ypt) for _n, sp, wt in picks))
+                c0 = min(max(r[2], 0.05), 0.95)
+                c1 = 1.0 / (1.0 + math.exp(-(_logit(c0) + shift)))
+                r[2] = c1
+                r[3] = r[3] * lift * c0 / c1          # his yards a target move by the lift
+                self.cover[o][r[0]] = picks
+                top = corners[picks[0][1]]
+                self.cover_rows[o].append({"r": r[0], "cb": top[0], "spot": picks[0][1], "share": round(picks[0][2], 2),
+                                           "tg": int(top[3]), "cmp": None if top[4] is None else round(top[4], 3),
+                                           "ypt": None if top[5] is None else round(top[5], 1),
+                                           "lift": round(lift - 1.0, 3)})
 
     def _player(self, name: str, side: int, position: str) -> int:
         key = (side, name)
@@ -1514,6 +1587,15 @@ def _pick(rand, cands: list, *slots: int, skip: int = -1) -> int:
     return -1
 
 
+_NAME_SUFFIX = re.compile(r"\b(jr|sr|ii|iii|iv|v)\b")
+
+
+def _name_key(name: str) -> str:
+    """A player's name for matching across sources: lower case, letters only, no Jr. or III."""
+    s = re.sub(r"[^a-z ]", "", str(name or "").lower().replace("-", " "))
+    return " ".join(_NAME_SUFFIX.sub("", s).split())
+
+
 def credit_defense(match: Match, plays: list, rand) -> dict:
     """Who made each stop, sack, interception and breakup in a replayed game, the kick cover's stops too: two
     fields on each play (T1, T2) and the defenders' box lines, ``{player index: DEF_STATS}``. Drawn after the game
@@ -1526,6 +1608,30 @@ def credit_defense(match: Match, plays: list, rand) -> dict:
         line = box.setdefault(i, [0] * len(DEF_STATS))
         for st_ in stats:
             line[DEF_STATS.index(st_)] += 1
+
+    # WHO'S GUARDING WHO: the corner on a throw, drawn from the thirds its receiver is thrown to (match.cover)
+    keys: list = [{}, {}]
+    for side in (0, 1):
+        for c in match.defense[side]:
+            keys[side][_name_key(match.players[c[0]][0])] = c[0]
+
+    def corner(o: int, b: int) -> int:
+        picks = match.cover[o].get(b) if o in (0, 1) else None
+        if not picks:
+            return -1
+        x, name = rand(), picks[-1][0]
+        for nm, _sp, wt in picks:
+            x -= wt
+            if x <= 0:
+                name = nm
+                break
+        k = _name_key(name)
+        i = keys[1 - o].get(k)
+        if i is None:
+            # the depth chart and the logs spell him differently: his last name, when one defender has it
+            hits = [v for kk, v in keys[1 - o].items() if k and kk.split(" ")[-1] == k.split(" ")[-1]]
+            i = hits[0] if len(hits) == 1 else -1
+        return i
 
     for r in plays:
         t1 = t2 = -1
@@ -1544,7 +1650,8 @@ def credit_defense(match: Match, plays: list, rand) -> dict:
                     add(t1, "solo")
         elif cands:
             if kind in (RUN, PASS) and not fl & F_TD and r[9] >= 0:
-                t1 = _pick(rand, cands, TK)
+                cb = corner(o, r[10]) if kind == PASS else -1
+                t1 = cb if cb >= 0 and rand() < CB_TACKLE else _pick(rand, cands, TK)
                 if rand() < (SHARED_RUN if kind == RUN else SHARED_CATCH) and len(cands) > 1:
                     t2 = _pick(rand, cands, TK, skip=t1)
                     add(t1, "ast")
@@ -1561,13 +1668,15 @@ def credit_defense(match: Match, plays: list, rand) -> dict:
                 if fl & F_FUM:
                     add(t1, "ff")
             elif kind == INTERCEPTED:
-                t1 = _pick(rand, cands, IN, PD, TK)
+                cb = corner(o, r[10])
+                t1 = cb if cb >= 0 and rand() < CB_INT else _pick(rand, cands, IN, PD, TK)
                 add(t1, "int")
                 if fl & F_DEF:
                     add(t1, "td")
             elif kind == INC:
                 if rand() < PD_SHARE:
-                    t1 = _pick(rand, cands, PD, IN, TK)
+                    cb = corner(o, r[10])
+                    t1 = cb if cb >= 0 and rand() < CB_PD else _pick(rand, cands, PD, IN, TK)
                     add(t1, "pd")
                 if rand() < HIT_SHARE:
                     t2 = _pick(rand, cands, QH, SK, TK)
@@ -1853,6 +1962,8 @@ def payload(match: Match, runs: Runs, base: int) -> dict:
         "roster": [[name, side, position] for name, side, position in match.players],
         # each side's defenders and a game's tackles, sacks, interceptions, passes defended and hits from his logs
         "defense": [[[d[0]] + [round(x, 3) for x in d[1:]] for d in match.defense[o]] for o in (0, 1)],
+        # who's guarding who: each side's wide receivers and the corner they meet most (_seat_coverage)
+        "coverage": match.cover_rows if (match.cover_rows[0] or match.cover_rows[1]) else None,
         # the combined tackles a defense's box lines carry for each run or catch (his share of it is his line)
         "tackle_rate": round(TACKLES_PER_PLAY * LISTED_TACKLES, 4),
         "eff": [round(e, 4) for e in match.eff],

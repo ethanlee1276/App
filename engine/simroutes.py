@@ -59,9 +59,9 @@ def group(position) -> str:
 
 
 def read(conn, teams, season: int) -> dict:
-    """Everything the routes need for a slate, read once: {"league", "players": {team: {player: {"routes", "bands"}}},
-    "defense": {team: {band: [targets, caught, yards]}}, "base": {band: [targets, caught, yards]}}. {} without the
-    table (a database the route chart was never built on)."""
+    """Everything the routes need for a slate, read once: {"league", "players": {team: {player: {"routes", "bands",
+    "sides"}}}, "defense": {team: {band: [targets, caught, yards]}}, "base": {band: [targets, caught, yards]}}. {}
+    without the table (a database the route chart was never built on)."""
     teams = sorted({str(t) for t in teams if t})
     try:
         conn.execute("SELECT 1 FROM targets LIMIT 1")
@@ -99,6 +99,18 @@ def read(conn, teams, season: int) -> dict:
             # this season's depth and last season's, the newer counting double
             if band in BANDS and int(s) >= season - 1:
                 p["bands"][band] = p["bands"].get(band, 0) + int(n) * (2 if int(s) == season else 1)
+        # the third of the field each is thrown to (the offense's left, middle, right), weighted the same way: the
+        # side of the defense whose corner meets him (engine/simgame, who's guarding who)
+        q = (f"SELECT team, player, side, season, COUNT(*) FROM targets WHERE sport='nfl' AND season IN (?,?) "
+             f"AND team IN ({marks}) AND side IN ('L','M','R') GROUP BY team, player, side, season")
+        try:
+            sides = conn.execute(q, (season - 1, season, *teams)).fetchall()
+        except Exception:                                     # noqa: BLE001 (a table built before the column)
+            sides = []
+        for team, player, side, s, n in sides:
+            p = players.setdefault(team, {}).setdefault(player, {"routes": {}, "bands": {}})
+            sd = p.setdefault("sides", {})
+            sd[side] = sd.get(side, 0) + int(n) * (2 if int(s) == season else 1)
     defense: dict = {}
     base: dict = {}
     q = (f"SELECT opponent, {_BAND_SQL}, season, COUNT(*), SUM(complete), SUM(yards) FROM targets WHERE sport='nfl' "

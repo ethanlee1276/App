@@ -208,6 +208,9 @@
     const fl = r[FL];
     const k = r[KIND], y = r[YDS];
     const yards = (v) => (v === 0 ? "NO GAIN" : `${v}`);
+    // who made the stop, as a box score writes it: "(GARDNER)", "(GARDNER, WILLIAMS)" when two shared it
+    const has = (f) => r.length > f && r[f] >= 0;
+    const by = () => (has(T1) ? ` (${nm(r[T1])}${has(T2) ? `, ${nm(r[T2])}` : ""})` : "");
     const tail = (s) => s + (fl & F.TD && !(fl & F.DEF) ? " — TOUCHDOWN" : "")
       + (fl & F.SAFETY ? " — SAFETY" : "")
       + (fl & F.FUM && fl & F.TURN ? ` — FUMBLE, ${other} BALL` : "")
@@ -215,22 +218,28 @@
       + (fl & F.FIRST && !(fl & F.TD) && k !== PEN ? " — FIRST DOWN" : "");
     if (k === RUN) {
       const who = nm(r[A]);
-      if (fl & F.SCR) return { tag: "RUN", tone: "run", text: tail(`${who} SCRAMBLES FOR ${yards(y)}`) };
+      if (fl & F.SCR) return { tag: "RUN", tone: "run", text: tail(`${who} SCRAMBLES FOR ${yards(y)}${by()}`) };
       return { tag: fl & F.TD ? "SCORE" : "RUN", tone: fl & F.TD ? "score" : "run",
-        text: tail(fl & F.TD ? `${who} ${y}-YD TD RUN` : `${who} RUSH FOR ${yards(y)}`) };
+        text: tail(fl & F.TD ? `${who} ${y}-YD TD RUN` : `${who} RUSH FOR ${yards(y)}${by()}`) };
     }
     if (k === PASS) {
       if (fl & F.TD) return { tag: "SCORE", tone: "score", text: `${nm(r[A])} ${y}-YD TD PASS TO ${nm(r[B])}${onRoute(r)}${fl & F.HAIL ? " — HAIL MARY!" : ""}` };
-      return { tag: "PASS", tone: "pass", text: tail(`${nm(r[A])} PASS TO ${nm(r[B])}${onRoute(r)} FOR ${yards(y)}`) };
+      return { tag: "PASS", tone: "pass", text: tail(`${nm(r[A])} PASS TO ${nm(r[B])}${onRoute(r)} FOR ${yards(y)}${by()}`) };
     }
-    if (k === INC) return { tag: "INCOMPLETE", tone: "dim", text: tail(`${nm(r[A])} PASS INCOMPLETE${r[B] >= 0 ? ` TO ${nm(r[B])}${onRoute(r)}` : ""}${fl & F.HAIL ? " (HAIL MARY)" : ""}`) };
-    if (k === SACK) return { tag: fl & F.SAFETY ? "SCORE" : "SACK", tone: fl & F.SAFETY ? "score" : "bad", text: tail(`${nm(r[A])} SACKED FOR ${y}`) };
+    if (k === INC) {
+      const pd = has(T1) ? ` — BROKEN UP BY ${nm(r[T1])}` : "";
+      return { tag: "INCOMPLETE", tone: "dim", text: tail(`${nm(r[A])} PASS INCOMPLETE${r[B] >= 0 ? ` TO ${nm(r[B])}${onRoute(r)}` : ""}${pd}${fl & F.HAIL ? " (HAIL MARY)" : ""}`) };
+    }
+    if (k === SACK) {
+      return { tag: fl & F.SAFETY ? "SCORE" : "SACK", tone: fl & F.SAFETY ? "score" : "bad",
+        text: tail(`${nm(r[A])} SACKED${has(T1) ? ` BY ${nm(r[T1])}` : ""} FOR ${y}`) };
+    }
     if (k === INT) {
-      return { tag: "TURNOVER", tone: "bad", text: `${nm(r[A])} PASS INTERCEPTED${r[B] >= 0 ? ` (INTENDED FOR ${nm(r[B])}${onRoute(r)})` : ""}`
+      return { tag: "TURNOVER", tone: "bad", text: `${nm(r[A])} PASS INTERCEPTED${has(T1) ? ` BY ${nm(r[T1])}` : ""}${r[B] >= 0 ? ` (INTENDED FOR ${nm(r[B])}${onRoute(r)})` : ""}`
         + (fl & F.TD ? ` — RETURNED FOR A ${other} TOUCHDOWN` : `, ${other} BALL`) };
     }
     if (k === PUNT) {
-      const how = fl & F.TD ? ` — RETURNED FOR A ${other} TOUCHDOWN` : fl & F.TB ? " — TOUCHBACK" : fl & F.FAIR ? " — FAIR CATCH" : " — RETURNED";
+      const how = fl & F.TD ? ` — RETURNED FOR A ${other} TOUCHDOWN` : fl & F.TB ? " — TOUCHBACK" : fl & F.FAIR ? " — FAIR CATCH" : ` — RETURNED${by()}`;
       return { tag: fl & F.TD ? "SCORE" : "PUNT", tone: fl & F.TD ? "score" : "kick", text: `${team} PUNTS ${y} YDS${how}` };
     }
     if (k === FG) return { tag: fl & F.GOOD ? "SCORE" : "KICK", tone: fl & F.GOOD ? "score" : "bad",
@@ -243,7 +252,7 @@
       if (fl & F.TD) return { tag: "SCORE", tone: "score", text: `KICKOFF RETURNED FOR A ${other} TOUCHDOWN!` };
       if (fl & F.TB) return { tag: "KICK", tone: "kick", text: `${nm(r[A]) || team} KICKS OFF — TOUCHBACK` };
       const spot = nxt ? nxt[YL] : 25;
-      return { tag: "KICK", tone: "kick", text: `${nm(r[A]) || team} KICKS OFF — RETURNED TO THE ${other} ${spot}` };
+      return { tag: "KICK", tone: "kick", text: `${nm(r[A]) || team} KICKS OFF — RETURNED TO THE ${other} ${spot}${by()}` };
     }
     if (k === XP) return { tag: "SCORE", tone: fl & F.GOOD ? "score" : "bad", text: `${nm(r[A])} EXTRA POINT ${fl & F.GOOD ? "IS GOOD" : "IS NO GOOD"}` };
     if (k === TWO) return { tag: "SCORE", tone: fl & F.GOOD ? "score" : "bad", text: `${team} TWO-POINT TRY ${fl & F.GOOD ? "IS GOOD" : "FAILS"}` };
@@ -1579,6 +1588,29 @@
         <small class="sg-legs">${(t.legs || []).map((l) => esc(legWords(l))).join(" · ")}</small></td>
         <td class="num">${t.joint != null ? pct(t.joint) : "—"}</td><td class="num"><b>${pct(t.hit)}</b></td>
         <td class="num">${pct(t.apart)}</td></tr>`).join("");
+    // who's guarding who: each side's wide receivers and the corner they meet most (engine/simgame._seat_coverage)
+    const SPOT = { LCB: "left corner", RCB: "right corner", NB: "slot corner" };
+    const byIdx = new Map((sim.players || []).map((p) => [p.i, p]));
+    const guardRows = (o) => ((sim.coverage || [])[o] || []).map((g) => ({ g, p: byIdx.get(g.r) }))
+      .filter((x) => x.p).sort((a, b) => ((b.p.lines.rec_yds || {}).mean || 0) - ((a.p.lines.rec_yds || {}).mean || 0))
+      .slice(0, 4).map(({ g, p }) => {
+        const allowed = g.tg ? `has allowed ${pct(g.cmp)} caught, ${Number(g.ypt).toFixed(1)} yds a target (${g.tg} targets)`
+          : "no targets on him yet";
+        const tone = g.lift >= 0.03 ? "up" : g.lift <= -0.03 ? "down" : "";
+        return `<tr><td><b>${esc(short(p.name))}</b> <small>${esc(p.pos)}</small></td>
+          <td><b>${esc(short(g.cb))}</b> <small>${esc(SPOT[g.spot] || g.spot)}, ${pct(g.share)} of his throws</small>
+            <br><small>${allowed}</small></td><td class="num ${tone}">${range(p.lines.rec_yds)}</td></tr>`;
+      }).join("");
+    const guardTable = (o) => {
+      const body = guardRows(o);
+      return body ? `<section class="sg-panel"><h4>${esc(teamInfo(codes[o]).nick)} receivers, ${esc(teamInfo(codes[1 - o]).nick)} corners</h4>
+        <table class="sg-table"><thead><tr><th>Receiver</th><th>Corner on him most</th>
+        <th class="num">Rec yds in the sim</th></tr></thead><tbody>${body}</tbody></table></section>` : "";
+    };
+    const guard = (sim.coverage || []).length ? `<h4>Who's guarding who <small>each wide receiver against
+      the corners on the side he is thrown to; a corner who has allowed more lifts his catches and yards in the sim, one
+      who has allowed less holds them down (half the difference, the board's own number still setting a priced
+      man's)</small></h4><div class="sg-grid">${guardTable(0)}${guardTable(1)}</div>` : "";
     st._stats = `<div class="sg-said">
       <h4>What the ${Number(sim.trials || 10000).toLocaleString()} games said</h4>
       <div class="sg-tiles">${tileCells}</div>
@@ -1595,6 +1627,7 @@
         <section class="sg-panel"><h4>${esc(teamInfo(sim.away).nick)} in the sim <small>median (10th–90th), touchdown chance</small></h4><table class="sg-table"><tbody>${rows(0)}</tbody></table></section>
         <section class="sg-panel"><h4>${esc(teamInfo(sim.home).nick)} in the sim <small>median (10th–90th), touchdown chance</small></h4><table class="sg-table"><tbody>${rows(1)}</tbody></table></section>
       </div>
+      ${guard}
       ${propRows ? `<section class="sg-panel sg-props"><h4>Our picks on this game, across the ${Number(sim.trials || 10000).toLocaleString()} games
         <small>our chance beside the share of simulated games the pick came in</small></h4>
         <table class="sg-table"><thead><tr><th>Player</th><th>Pick</th><th class="num">Our chance</th><th class="num">In the sim</th></tr></thead><tbody>${propRows}</tbody></table></section>` : ""}

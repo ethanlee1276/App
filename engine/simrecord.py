@@ -301,11 +301,13 @@ DIR = "sim_record"
 RECORD_NAME = "nfl_simrecord.json"
 #: How long a graded game may wait for its players' box score before it is graded on the score alone for good.
 LOOKBACK_DAYS = 10
-#: What the record keeps of a game's file: its numbers, not the three replays the page draws.
+#: What the record keeps of a game's file: its numbers, not the three replays the page draws. The matchups
+#: (``coverage``: each receiver's corner and the lift it gave him) are kept so the record can say, once enough
+#: games are graded, whether a soft corner's receivers beat their sims more than a stingy one's.
 KEEP_KEYS = ("version", "trials", "away", "home", "spread", "total", "implied", "points", "median", "p_home_win",
              "p_tie", "p_ot", "p_home_cover", "p_push", "p_over", "p_first", "margin_mean", "margin_sd", "margin_hist",
-             "total_hist", "finals", "players", "roster", "defense", "tackle_rate", "eff", "props", "parlays", "key",
-             "date", "kickoff", "built_at")
+             "total_hist", "finals", "players", "roster", "defense", "tackle_rate", "coverage", "eff", "props",
+             "parlays", "key", "date", "kickoff", "built_at")
 _CLUB = re.compile(r"^[A-Z0-9]{2,6}$")
 #: The box score's markets the record reads (a player's lines, and the defenders' tackles).
 LINE_MARKETS = GRADED + ("tackles_ast",)

@@ -101,9 +101,49 @@ def board_games(board: dict) -> list:
         if total <= 0:
             continue
         state = str(((g.get("live") or {}).get("state")) or "pre")
-        out.append({"home": g["home"], "away": g["away"], "spread": spread, "total": total,
-                    "date": str(g.get("date") or ""), "kickoff": str(g.get("kickoff") or ""), "state": state})
+        item = {"home": g["home"], "away": g["away"], "spread": spread, "total": total,
+                "date": str(g.get("date") or ""), "kickoff": str(g.get("kickoff") or ""), "state": state}
+        rooms = coverage_rooms(g)
+        if rooms:
+            item["coverage"] = rooms
+        out.append(item)
+    # the slate's corners together: what a corner allows when he has allowed little yet
+    seen, base = set(), [0.0, 0.0, 0.0]
+    for g in out:
+        for team, cs in (g.get("coverage") or {}).items():
+            for c in cs:
+                if (team, c[0]) not in seen:
+                    seen.add((team, c[0]))
+                    base = [base[0] + c[2], base[1] + c[3], base[2] + c[4]]
+    for g in out:
+        if g.get("coverage"):
+            g["cb_base"] = base
     out.sort(key=lambda g: (g["date"], g["kickoff"]))
+    return out
+
+
+#: The corners the game report's "Who's guarding who" lines up (engine/gamescan.coverage_room).
+CORNER_SPOTS = ("LCB", "RCB", "NB")
+
+
+def coverage_rooms(game: dict) -> dict:
+    """``{defense: [[name, spot, targets, completions, yards]]}``: each side's corners as the game's scan lines them
+    up off the published depth chart, the left and right corners and the nickel, each with what he has allowed this
+    season (engine/gamescan.coverage_room). {} for a game the board has not scanned."""
+    rooms = ((game.get("scan") or {}).get("coverage") or {}) if isinstance(game, dict) else {}
+    out = {}
+    for team, room in rooms.items() if isinstance(rooms, dict) else ():
+        cs = []
+        for c in (room or {}).get("corners") or [] if isinstance(room, dict) else []:
+            if not isinstance(c, dict) or not c.get("name") or c.get("spot") not in CORNER_SPOTS:
+                continue
+            try:
+                cs.append([str(c["name"]), c["spot"], int(c.get("targets") or 0), int(c.get("cmp") or 0),
+                           int(c.get("yds") or 0)])
+            except (TypeError, ValueError):
+                continue
+        if cs:
+            out[team] = cs
     return out
 
 
@@ -350,6 +390,11 @@ def game_inputs(game: dict, logs: dict, proj: dict, tds: dict, out: set, board: 
         part = simroutes.for_game(routes, game["home"], game["away"], names)
         if part:
             doc["routes"] = part
+    # who's guarding who: each defense's corners (the game report's), the slate's corners beside them
+    cov = {t: v for t, v in (game.get("coverage") or {}).items() if t in teams and v}
+    if cov:
+        doc["coverage"] = cov
+        doc["cb_base"] = game.get("cb_base")
     return doc
 
 
