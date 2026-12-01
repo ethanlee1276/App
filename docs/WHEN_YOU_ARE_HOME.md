@@ -9885,26 +9885,29 @@ better. C, like u said not a problem."
 
 **ALG. The NBA's first games of a season** (step 1102; 1 December; nothing to run; off without a deploy:
 `sudo ./deploy/setenv.sh NBA_EARLY_SEASON off`). In a man's first ten games of a season his twenty lean on last
-season's games, and the board's number ran high: on the NBA's walk (five seasons of ESPN's box scores, every live
-read on both sides; the files' first season, with no season behind it, left out) his points came in about 9% under
-it in his first five games and 2% under in the next five, his assists 10% and 1%. Points and assists now read a
-factor for how many of this season's games he has played before tonight (every club's he played minutes in,
-counted from the stored box), the fitted factor taken three quarters of the way: points x0.93 under five games and
-x0.986 from five to nine, assists x0.927 and x0.993. Each season held out (2023-2026): closer in every season at
-the practice line and a book-like line, all and 20+ minute players, on today's curve and the count curve, and in
-the squared error, at every size from an eighth to all of it (points at three quarters: Brier 0.07% to 0.17%
-closer, squared error 0.06% to 0.22%, the early games' own 1.2% to 1.9%; assists 0.03% to 0.18%, 0.11% to 0.36%,
-1.0% to 2.2%). The card says it ("Game 3 of his season — ...").
+season's games, and the board's number ran high: on the NBA's walk, priced through the board as it stands (five
+seasons of ESPN's box scores, the minutes decay and every other live read on both sides; the files' first season,
+with no season behind it, left out), his points came in about 9% under it in his first five games and 2% under in
+the next five, his assists 9% and 1%. Points and assists now read a factor for how many of this season's games he
+has played before tonight (every club's he played minutes in, counted from the stored box). Each season held out
+(2023-2026), closer in every season at the practice line and a book-like line, all and 20+ minute players, on
+today's curve and the count curve, and in the squared error: assists at every size from an eighth to all of it,
+points from an eighth to three quarters (all of it lost 2026's squared error among the regulars). Each reads a size
+inside its passing range: points half of the way (x0.956 under five games, x0.9905 from five to nine; Brier 0.05%
+to 0.12% closer, squared error 0.07% to 0.17%, the early games' own 0.9% to 1.4%), assists three quarters (x0.930
+and x0.9925; 0.03% to 0.17%, 0.10% to 0.34%, 0.9% to 2.1%). The card says it ("Game 3 of his season — ...").
 
+- **Measured twice.** The first walk was priced by the board as it stood at 01:21 this morning, before the minutes
+  decay (AKG) went live. Priced again through today's code, the fitted factors barely moved, but the full points
+  factor lost one cell, so points went from three quarters to half.
 - **The board's other minutes mode.** On days its measurement chooses (engine/nba/window), the board reads a man's
   minutes base from this season's games alone once he has three. Re-priced through the board's own projection,
-  his games 3 to 9 come down by about 9% on average that way, so the factor stays off them. Scored like that in
-  that mode, points and assists read closer in every season at every size too (at three quarters, points: Brier
-  0.07% to 0.16%, squared error 0.10% to 0.26%; assists 0.06% to 0.18%, 0.17% to 0.39%). Left on there, it still
-  passed for assists and for points up to three quarters, by less, and the full points factor lost 2026's squared
-  error among the regulars.
-- **Rebounds and threes keep their number:** rebounds lost a season at every size (2024's regulars' squared
-  error), threes passed only at an eighth. The combos, college and the WNBA were not measured.
+  his games 3 to 9 come down by about 8% on average that way, so the factor stays off them. Scored like that in
+  that mode, points and assists read closer in every season at every size too (points at half: Brier 0.05% to
+  0.11%, squared error 0.08% to 0.18%; assists at three quarters: 0.05% to 0.16%, 0.16% to 0.36%).
+- **Rebounds and threes keep their number:** rebounds lost a season at every size (2024's regulars), threes passed
+  only at an eighth and a quarter, too narrow a range to place a size inside. The combos, college and the WNBA were
+  not measured.
 - **A note that said the wrong thing.** Since the overtime step (AJS, 30 November) handed the projection a minutes
   list of its own, "Minutes read from the N games this season, not last season's end" was put on every NBA and
   college projection's notes. It is now said only where the base read this season's games alone.

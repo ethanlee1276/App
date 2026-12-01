@@ -3,8 +3,8 @@
 In a man's first ten games of a season his twenty lean on last season's, and the board's number ran high: on the
 NBA's walk his points came in about 8% under it in his first five games and 2% under in the next five, his assists 9%
 and 1%. Points and assists read the factor for how many of this season's games he has played before tonight (every
-club's, the minutes he played over nothing), three quarters of the way. Rebounds, threes, the combos, college and the
-WNBA keep their number. NBA_EARLY_SEASON=off undoes it.
+club's, the minutes he played over nothing): points half of the way, assists three quarters, each inside the range
+that passed. Rebounds, threes, the combos, college and the WNBA keep their number. NBA_EARLY_SEASON=off undoes it.
 
     python3 tests/test_nba_early_season_games.py
 """
@@ -31,23 +31,24 @@ def _env(name, value):
 
 
 def test_the_table_and_its_weight():
-    assert C.EARLY_SEASON == {"nba": {"pts": (0.911, 0.981), "ast": (0.904, 0.990)}}
-    assert C.EARLY_WEIGHT == 0.75 and C.EARLY_BANDS == (5, 10) and C.EARLY_ENV == "NBA_EARLY_SEASON"
+    assert C.EARLY_SEASON == {"nba": {"pts": (0.914, 0.981), "ast": (0.908, 0.990)}}
+    assert C.EARLY_WEIGHT == {"pts": 0.5, "ast": 0.75}
+    assert C.EARLY_BANDS == (5, 10) and C.EARLY_ENV == "NBA_EARLY_SEASON"
 
 
-def test_each_band_reads_its_factor_three_quarters_of_the_way():
+def test_each_band_reads_its_factor_as_far_as_its_market_goes():
     old = _env(C.EARLY_ENV, None)
     try:
         m, note = C.early_factor("nba", "pts", 0)
-        assert m == round(0.911 ** 0.75, 4) == 0.9325
-        assert note.startswith("His first game of the season") and "-7% on the projection; measured" in note
-        assert C.early_factor("nba", "pts", 4)[0] == 0.9325
+        assert m == round(0.914 ** 0.5, 4) == 0.956, "points: half of the way"
+        assert note.startswith("His first game of the season") and "-4% on the projection; measured" in note
+        assert C.early_factor("nba", "pts", 4)[0] == 0.956
         m, note = C.early_factor("nba", "pts", 5)
-        assert m == round(0.981 ** 0.75, 4) and note.startswith("Game 6 of his season")
-        assert C.early_factor("nba", "pts", 9)[0] == round(0.981 ** 0.75, 4)
+        assert m == round(0.981 ** 0.5, 4) == 0.9905 and note.startswith("Game 6 of his season")
+        assert C.early_factor("nba", "pts", 9)[0] == 0.9905
         assert C.early_factor("nba", "pts", 10) == (1.0, None), "from his tenth game on, the board's own number"
-        assert C.early_factor("nba", "ast", 0)[0] == round(0.904 ** 0.75, 4)
-        assert C.early_factor("nba", "ast", 7)[0] == round(0.990 ** 0.75, 4)
+        assert C.early_factor("nba", "ast", 0)[0] == round(0.908 ** 0.75, 4) == 0.9302, "assists: three quarters"
+        assert C.early_factor("nba", "ast", 7)[0] == round(0.990 ** 0.75, 4) == 0.9925
     finally:
         _env(C.EARLY_ENV, old)
 
@@ -113,9 +114,9 @@ def test_the_projection_multiplies_it_in_and_the_chain_says_it():
     try:
         flat = project(_prop())
         early = project(_prop(season_games=2))
-        assert abs(early["projection"] - round(flat["projection"] * 0.9325, 2)) <= 0.011
+        assert abs(early["projection"] - round(flat["projection"] * 0.956, 2)) <= 0.011
         steps = {s["key"]: s for s in early["chain"]["steps"]}
-        assert steps["early"]["mult"] == 0.9325 and steps["early"]["label"] == "Early season"
+        assert steps["early"]["mult"] == 0.956 and steps["early"]["label"] == "Early season"
         assert "early" not in {s["key"] for s in flat["chain"]["steps"]}
         assert any(n.startswith("Game 3 of his season") for n in early["context"])
         assert project(_prop(season_games=10))["projection"] == flat["projection"]
@@ -142,7 +143,7 @@ def test_the_factor_stays_off_where_the_base_reads_this_seasons_games_alone():
         assert "early" not in {s["key"] for s in season["chain"]["steps"]}, "measured: those games already read low"
         assert season["projection"] == project(_prop(base_games=5, **reg))["projection"]
         twenty = project(_prop(base_games=2, season_games=2, **reg))
-        assert {s["key"]: s["mult"] for s in twenty["chain"]["steps"]}["early"] == 0.9325, (
+        assert {s["key"]: s["mult"] for s in twenty["chain"]["steps"]}["early"] == 0.956, (
             "under three of this season's games the base still reads his twenty: the factor applies")
     finally:
         _env(C.EARLY_ENV, old)

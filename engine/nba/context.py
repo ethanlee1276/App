@@ -424,25 +424,27 @@ def layoff_adjustment(days: int | None, stat: str) -> tuple[float, str | None]:
 
 
 #: A SEASON'S FIRST GAMES (step ALG, 1 December 2026). In a man's first ten games of a season his twenty lean on last
-#: season's, and the board's number ran high. On the NBA's walk (five seasons of ESPN's box scores, every live read on
-#: both sides; the files' first season, with no season behind it, left out) his points came in about 9% under it in
-#: his first five games of a season and 2% under in the next five, his assists 10% and 1%, against level from his
-#: tenth game on. Points and assists times the factor for how many of this season's games he has played before tonight,
-#: fitted on the other seasons and taken three quarters of the way: closer in every held-out season (2023-2026) at the
-#: practice line and a book-like line, all and 20+ minute players, on today's curve and the count curve, and in the
-#: squared error, at every size from an eighth to all of it (points at three quarters: Brier 0.07% to 0.17%, squared
-#: error 0.06% to 0.22%, the early games' own 1.2% to 1.9%; assists 0.03% to 0.18%, 0.11% to 0.36%, 1.0% to 2.2%).
+#: season's, and the board's number ran high. On the NBA's walk, priced through the board as it stands (five seasons
+#: of ESPN's box scores, the minutes decay and every other live read on both sides; the files' first season, with no
+#: season behind it, left out), his points came in about 9% under it in his first five games of a season and 2% under
+#: in the next five, his assists 9% and 1%, against level from his tenth game on. Points and assists times the factor
+#: for how many of this season's games he has played before tonight, fitted on the other seasons, closer in every
+#: held-out season (2023-2026) at the practice line and a book-like line, all and 20+ minute players, on today's
+#: curve and the count curve, and in the squared error: assists at every size from an eighth to all of it, points
+#: from an eighth to three quarters (all of it lost 2026's squared error among 20+ minute players). Each market reads
+#: a size inside its passing range: points half of it (Brier 0.05% to 0.12% closer, squared error 0.07% to 0.17%,
+#: the early games' own 0.9% to 1.4%), assists three quarters (0.03% to 0.17%, 0.10% to 0.34%, 0.9% to 2.1%).
 #: On days the board reads a man's minutes base from this season's games alone (engine/nba/window, its other mode),
 #: his games 3 to 9 already come down with it, so the factor stays off them (pipeline.project). Scored that way in
-#: that mode, points and assists read closer in every season at every size too (at three quarters, points: Brier
-#: 0.07% to 0.16%, squared error 0.10% to 0.26%; assists 0.06% to 0.18%, 0.17% to 0.39%); left on there, the full
-#: points factor lost a season's squared error among 20+ minute players. Rebounds lost a season at every size and
-#: threes passed only at an eighth, so they keep their number; so do the combos (not measured), college and the
-#: WNBA. His games are every club's he played minutes in, counted from the stored box. Off without a deploy:
-#: ``sudo ./deploy/setenv.sh NBA_EARLY_SEASON off``.
+#: that mode, points and assists read closer in every season at every size (points at half: Brier 0.05% to 0.11%,
+#: squared error 0.08% to 0.18%; assists at three quarters: 0.05% to 0.16%, 0.16% to 0.36%). Rebounds lost a season
+#: at every size and threes passed only at an eighth and a quarter, so they keep their number; so do the combos (not
+#: measured), college and the WNBA. His games are every club's he played minutes in, counted from the stored box.
+#: Off without a deploy: ``sudo ./deploy/setenv.sh NBA_EARLY_SEASON off``.
 #: Fitted on every scored season (2023-2026), each band shrunk n/(n+1500) toward the rest of the season.
-EARLY_SEASON = {"nba": {"pts": (0.911, 0.981), "ast": (0.904, 0.990)}}
-EARLY_WEIGHT = 0.75
+EARLY_SEASON = {"nba": {"pts": (0.914, 0.981), "ast": (0.908, 0.990)}}
+#: How far each market goes toward its fitted factor.
+EARLY_WEIGHT = {"pts": 0.5, "ast": 0.75}
 EARLY_ENV = "NBA_EARLY_SEASON"
 #: His games this season before tonight: under five, then under ten.
 EARLY_BANDS = (5, 10)
@@ -472,8 +474,8 @@ def season_games(conn, league: str, date: str) -> dict | None:
 
 def early_factor(league: str, stat: str, games) -> tuple[float, str | None]:
     """``(multiplier, note or None)`` for a man ``games`` games into his season (step ALG): his band's measured
-    factor, three quarters of the way. 1.0 where the league or market was not measured, from his tenth game on, with
-    no count, or with the switch off."""
+    factor, as far as the market's EARLY_WEIGHT. 1.0 where the league or market was not measured, from his tenth game
+    on, with no count, or with the switch off."""
     tab = (EARLY_SEASON.get(str(league or "").lower()) or {}).get(stat)
     if not tab or games is None or not early_on():
         return 1.0, None
@@ -483,7 +485,7 @@ def early_factor(league: str, stat: str, games) -> tuple[float, str | None]:
         return 1.0, None
     for band, upto in enumerate(EARLY_BANDS):
         if 0 <= n < upto:
-            mult = round(tab[band] ** EARLY_WEIGHT, 4)
+            mult = round(tab[band] ** EARLY_WEIGHT[stat], 4)
             game = "His first game of the season" if n == 0 else f"Game {n + 1} of his season"
             return mult, (f"{game} — a man's first games of a season run under a number that still leans on last "
                           f"season's ({(mult - 1) * 100:+.0f}% on the projection; measured)")
