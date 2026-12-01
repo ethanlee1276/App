@@ -3,6 +3,12 @@
   "entries": [
     {
       "date": "2026-12-01",
+      "kind": "model",
+      "title": "College run defenses are rated against the offenses they faced",
+      "body": "A college defense that has played three weak running teams looks stingier than it is, and one that has faced three strong ones looks softer. The board now rates each college run defense partly against the running games it has actually faced, and uses that rating for running backs' and quarterbacks' rushing yards. Measured on three seasons, each on games it wasn't fitted on: closer in every one. Passing and receiving read better with the plain rating and keep it."
+    },
+    {
+      "date": "2026-12-01",
       "kind": "refuse",
       "title": "More checks on reading a player against his own games: these stay as they are",
       "body": "After the passing-yards and college football changes, we tried the same idea in more places. Reading NFL receivers' and running backs' matchups against the defenses they had faced, by position, and a quarterback's pass attempts and completions the same way, did not hold in every season. Neither did counting a college player's games against lower-division teams as soft defenses, reading college football players' numbers against the pace of their own games, or reading an NFL scorer's touchdown record against his own team's scoring. None of them moves a number."

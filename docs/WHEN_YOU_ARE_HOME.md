@@ -9883,6 +9883,22 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**ALE. College rushing defences read against the offenses they faced** (step 1100; 1 December; nothing to run;
+off without a deploy: `sudo ./deploy/setenv.sh CFB_DEFENSE_FACED off`). ALD read a player's form against the
+defences his games faced; this reads the defence's side the same way, as college basketball's points do (AKY). A
+college defence's rushing yards allowed carry its schedule: one that met three weak running games reads stingier
+than it is. Each game's rushing yards allowed to backs are read over that offense's own level a game before the date
+(shrunk toward the league's by 8 games), and the defence's faced read is their mean over the league's, shrunk by
+n/(n + 12) toward 1. Tonight's rating is the raw one to the 0.9 times the faced one to the 0.1, in the matchup and
+in ALD's schedule alike; the card's per-game numbers and ranks stay raw. On the college board's walk (2023-2025,
+each season held out, ALD's matchup and the home step on both sides):
+
+- **Rushing yards** read closer in every season at the practice line and a book-like line, priced and regular backs,
+  and in the squared error, at 0.0625, 0.1 and 0.125 of the faced read (0.1875 lost 2023's priced squared error by
+  0.001%, a quarter by 0.011%). 0.1 ships: Brier 0.009% to 0.055% closer, squared error 0.004% to 0.062%.
+- **Passing yards, receiving yards and catches** lost seasons at every weight from a quarter to the whole, and read
+  the raw rating.
+
 **Rounds twenty-five and twenty-six: two more "against his own games" reads, refused.**
 
 - **College football's total, against his own games' totals** (ALB, taken to football; the college board reads no

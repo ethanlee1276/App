@@ -116,10 +116,82 @@ def ratings(conn, season: int, before: str | None = None) -> dict:
 
 
 def _ratings(conn, season: int, before, fbs: set) -> dict:
-    """`ratings`, read from the table."""
+    """`ratings`, read from the table, each rating in `defensevs.FACED_W_CFB` carrying its ``faced`` read beside its
+    ``factor`` (`faced_from_rows`, step ALE)."""
     now = wide_rows(conn, season, before, fbs)
     if not now:
         return {}
     last = wide_rows(conn, season - 1, None, fbs)
     prior = D.ratings(last, 99) if last else None
-    return D.ratings(now, 99, prior=prior)
+    out = D.ratings(now, 99, prior=prior)
+    for team, got in faced_from_rows(now, tuple(D.FACED_W_CFB)).items():
+        for stat, v in got.items():
+            r = (out.get(team) or {}).get(stat)
+            if r is not None:
+                r["faced"] = round(v, 4)
+    return out
+
+
+#: THE OFFENSES A DEFENCE FACED (step ALE). An offense's own level a game so far this season is shrunk toward the
+#: league's by this many games (college basketball's AKY used the same).
+OFFENSE_SHRINK = 8.0
+#: Games of faced evidence before a defence carries a faced read at all.
+FACED_MIN_GAMES = 3
+
+
+def faced_from_rows(rows: list[dict], stats=("rb_rush_yds",), shrink: float = D.SHRINK_GAMES) -> dict:
+    """``{defence: {stat: faced factor}}`` from `wide_rows`' rows of one season: walked a date at a time, each game's
+    total allowed to the stat's position over that offense's own level a game BEFORE the date (shrunk toward the
+    league's by OFFENSE_SHRINK games); a defence's read is the mean of those over the league's mean of them, shrunk
+    toward 1 by ``games / (games + shrink)``, from FACED_MIN_GAMES games. A college defence's yards allowed carry its
+    schedule; this reads them against the offenses that gained them."""
+    games: dict = {}
+    for r in rows or []:
+        g = D.GROUP_OF.get(str(r.get("position") or "").upper())
+        if not g:
+            continue
+        slot = games.setdefault((str(r.get("period") or "")[:10], str(r.get("team") or ""),
+                                 str(r.get("opponent_team") or "")), {})
+        for stat in stats:
+            group, cols, _words = D.STATS[stat]
+            if group == g:
+                slot[stat] = slot.get(stat, 0.0) + sum(D._f(r, c) for c in cols)
+    by_day: dict = {}
+    for (day, off, dfn), got in games.items():
+        if off and dfn and got:
+            by_day.setdefault(day, []).append((off, dfn, got))
+    off_tot: dict = {}
+    lg = {st: [0.0, 0] for st in stats}
+    acc: dict = {}
+    for day in sorted(by_day):
+        todays = by_day[day]
+        for off, dfn, got in todays:
+            for st, v in got.items():
+                if not lg[st][1]:
+                    continue
+                league = lg[st][0] / lg[st][1]
+                t, n = off_tot.get(off, {}).get(st, (0.0, 0))
+                level = (t + OFFENSE_SHRINK * league) / (n + OFFENSE_SHRINK)
+                if level > 0:
+                    a = acc.setdefault(dfn, {}).setdefault(st, [0.0, 0])
+                    a[0] += v / level
+                    a[1] += 1
+        for off, _dfn, got in todays:
+            for st, v in got.items():
+                o = off_tot.setdefault(off, {}).setdefault(st, [0.0, 0])
+                o[0] += v
+                o[1] += 1
+                lg[st][0] += v
+                lg[st][1] += 1
+    out: dict = {}
+    for st in stats:
+        tot = sum(a[st][0] for a in acc.values() if st in a)
+        cnt = sum(a[st][1] for a in acc.values() if st in a)
+        if not cnt or tot <= 0:
+            continue
+        league = tot / cnt
+        for dfn, a in acc.items():
+            if st in a and a[st][1] >= FACED_MIN_GAMES:
+                t, n = a[st]
+                out.setdefault(dfn, {})[st] = 1.0 + ((t / n) / league - 1.0) * n / (n + shrink)
+    return out

@@ -449,6 +449,39 @@ SCHEDULE_ENV_CFB = "CFB_MATCHUP_SCHEDULE"
 _SCHEDULE_ENVS = {"nfl": SCHEDULE_ENV, "cfb": SCHEDULE_ENV_CFB}
 
 
+#: COLLEGE RUSHING DEFENCES READ AGAINST THE OFFENSES THEY FACED (step ALE, 1 December 2026). A college defence's
+#: rushing yards allowed carry its schedule: one that met three weak running games reads stingier than it is. Each
+#: game's rushing yards allowed to backs are read over that offense's own level a game before the date (shrunk toward
+#: the league's by 8 games); the defence's faced read is their mean over the league's, shrunk by n/(n + 12) toward 1
+#: (engine/cfb/defense.faced_from_rows; college basketball's points do the same, step AKY). Tonight's rating is
+#: raw^(1 - w) x faced^w, in the matchup and in the schedule behind his numbers (ALD) alike; the card's per-game
+#: numbers and ranks stay raw. On the college board's walk (2023-2025, each season held out, ALD's matchup and the
+#: home step on both sides), rushing yards read closer in every season at the practice line and a book-like line,
+#: priced and regular backs, and in the squared error, at w 0.0625, 0.1 and 0.125 (0.1875 lost 2023's priced squared
+#: error by 0.001%, a quarter by 0.011%); 0.1 ships: Brier 0.009% to 0.055% closer, squared error 0.004% to 0.062%.
+#: Passing yards, receiving yards and catches lost seasons at every weight and read the raw rating. Off without a
+#: deploy: ``sudo ./deploy/setenv.sh CFB_DEFENSE_FACED off``.
+FACED_W_CFB = {"rb_rush_yds": 0.1}
+FACED_ENV_CFB = "CFB_DEFENSE_FACED"
+
+
+def faced_on_cfb() -> bool:
+    """College's rushing ratings read the offenses faced (step ALE) unless the switch says off."""
+    import os
+    return os.environ.get(FACED_ENV_CFB, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def rating_factor(r: dict, stat: str, sport: str = "nfl") -> float:
+    """The factor a matchup reads off one rating: its ``factor``, or for college's FACED_W_CFB stats, where the
+    rating carries a ``faced`` read, ``factor^(1 - w) x faced^w`` (step ALE)."""
+    f = float(r["factor"])
+    w = FACED_W_CFB.get(stat) if str(sport or "").lower() == "cfb" else None
+    faced = r.get("faced")
+    if w and faced is not None and f > 0 and float(faced) > 0 and faced_on_cfb():
+        f = f ** (1.0 - w) * float(faced) ** w
+    return f
+
+
 def schedule_on(sport: str = "nfl") -> bool:
     """The matchup reads the defences behind his numbers (steps ALC, ALD) unless the league's switch says off."""
     import os
@@ -488,7 +521,7 @@ def schedule(position: str, market: str, opponents, profiles: dict, sport: str =
         table = prof if isinstance(prof, dict) else getattr(prof, "ratings", None)
         r = (table or {}).get(stat)
         if r and r.get("factor") is not None:
-            vals.append(float(r["factor"]))
+            vals.append(rating_factor(r, stat, sport))
     if len(vals) < SCHEDULE_MIN_GAMES:
         return None
     mean = sum(vals) / len(vals)
@@ -539,7 +572,7 @@ def effect(team: str, rating: dict, position: str, market: str, sport: str = "nf
                              "note": "shown for you; it has not predicted this bet, so the model leaves it out"}
         return 1.0, "", card
     lo, hi = FACTOR_BOUNDS.get(sport, FACTOR_BOUNDS["nfl"])
-    factor = _clamp(1.0 + b * (float(r["factor"]) - 1.0), lo, hi)
+    factor = _clamp(1.0 + b * (rating_factor(r, stat, sport) - 1.0), lo, hi)
     words = STATS[stat][2]
     if card:
         # …and how much of that is THIS season: n/(n+SHRINK_GAMES) of the
