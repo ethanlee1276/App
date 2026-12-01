@@ -9883,6 +9883,22 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKP. Tonight's other reads judged again on the new curves: nothing more ships** (step 1085; 1 December; nothing to
+run). With every count and points market on the count curve (AKN, AKO), the walks were read again where tonight's
+choices could turn:
+
+- **The lean to the newest games.** The NBA's threes (0.09% to 0.18% of the Brier score at the main line), blocks
+  (0.02% to 0.07%, the regulars now closer every season too) and college's points (0.14% to 0.42%) still read closer
+  in every season and keep leaning. The NBA's points are still a hair worse in 2022 (0.02%; regulars 0.04%), its
+  rebounds on the regulars in 2022 (0.01%) and its assists a dead tie in 2024; college's assists a hair worse on the
+  regulars in 2022 (0.01%) and its threes, though closer at the line in every season (0.07% to 0.36%), a hair worse
+  on the squared error in 2022 (0.03%). All of those stay flat. Steals did not move at all: their rate leans on his
+  older games and the league's, so the twenty's weighting rounds away.
+- **The pull toward the middle (AKJ).** Still worse at the main line in every season on the new curves: the NBA's
+  points 0.18% to 0.37%, college's points 0.14% to 0.26% and rebounds 0.14% to 0.19%. Left out.
+- **Speed.** The count curve prices a point line as fast as the bell curve did (32 prices and market reads in 20 ms
+  against 24 ms), so the NBA board's build time does not move.
+
 **AKO. Points and the combos ride the count curve too, near its narrowest, from the same refit** (step 1084; 1
 December; nothing to run, the same two switches). AKK priced the NBA's points on the count curve at the fitted
 spread and it lost there (far too lopsided). The board's bell curve is not the answer either: on the same five
@@ -9894,8 +9910,8 @@ alike:
   points-assists at 0.2 (0.43% to 0.79%; 0.47% to 0.77%), and at 0.25 PRA (0.32% to 0.68%; 0.42% to 0.66%),
   points-rebounds (0.37% to 0.70%; 0.47% to 0.74%) and rebounds-assists (0.55% to 0.81%; 0.32% to 0.68%). The
   alternate rungs read closer by 0.5% to 4.6%.
-- **College's points** at 0.25 (0.16% to 0.29%; regulars 0.10% to 0.22%). Its combos were not walked and keep the
-  bell curve.
+- **College's points and PRA** at 0.25 (points 0.16% to 0.29%, regulars 0.10% to 0.22%; PRA 0.09% to 0.17%, regulars
+  0.05% to 0.15%; measured after the first write-up). Its other combos are not on its board.
 - **Why that width.** It is the count curve's Poisson floor for nearly every projection, and any share at or below
   it read the same. The gain is the curve's shape, not its width: a bell curve that narrow read far worse, and at
   0.4 of the fitted spread still a little worse than today's.

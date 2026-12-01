@@ -69,7 +69,7 @@ def test_measured_for_the_nba_and_college_only():
     # The NBA's counts (AKN) and its points and combos (AKO); college's assists, threes and points.
     assert set(P.COUNT_SPREAD["nba"]) == {"reb", "ast", "fg3m", "stl", "blk", "tov",
                                           "pts", "pra", "pts_reb", "pts_ast", "reb_ast"}
-    assert set(P.COUNT_SPREAD["cbb"]) == {"ast", "fg3m", "pts"}, "college's rebounds keep the fitted spread"
+    assert set(P.COUNT_SPREAD["cbb"]) == {"ast", "fg3m", "pts", "pra"}, "college's rebounds keep the fitted spread"
 
 
 def test_until_a_refit_throws_the_switch_the_board_prices_as_before():

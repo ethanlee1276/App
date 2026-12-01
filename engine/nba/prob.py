@@ -92,12 +92,13 @@ def skewed(stat: str, tune: LeagueTuning = NBA) -> bool:
 #: spread, read the main line closer than the board's bell curve in every season, on every priced player-game and on
 #: the regulars alike -- the NBA's points at 0.2 (0.58% to 1.03% of the Brier score; regulars 0.59% to 0.84%), PRA,
 #: points-rebounds and rebounds-assists at 0.25 and points-assists at 0.2 (0.32% to 0.81%; 0.32% to 0.77%), college's
-#: points at 0.25 (0.16% to 0.29%; 0.10% to 0.22%), the rungs by 0.3% to 4.6%. That is the count curve's Poisson floor
-#: for nearly every projection (any share at or below it read the same), and the gain is its shape: a bell curve that
-#: narrow read far worse. ``QB_NBA_COUNT_SPREAD`` / ``QB_CBB_COUNT_SPREAD`` (0 or 1) decide outright on the box.
+#: points and PRA at 0.25 (0.09% to 0.29%; 0.05% to 0.22%), the rungs by 0.3% to 4.6%. That is the count curve's
+#: Poisson floor for nearly every projection (any share at or below it read the same), and the gain is its shape: a
+#: bell curve that narrow read far worse. ``QB_NBA_COUNT_SPREAD`` / ``QB_CBB_COUNT_SPREAD`` (0 or 1) decide outright
+#: on the box.
 COUNT_SPREAD = {"nba": {"reb": 0.4, "ast": 0.3, "fg3m": 0.5, "stl": 0.5, "blk": 0.5, "tov": 0.5,
                         "pts": 0.2, "pra": 0.25, "pts_reb": 0.25, "pts_ast": 0.2, "reb_ast": 0.25},
-                "cbb": {"ast": 0.5, "fg3m": 0.6, "pts": 0.25}}
+                "cbb": {"ast": 0.5, "fg3m": 0.6, "pts": 0.25, "pra": 0.25}}
 #: Each league's switch (engine/nba/switches): on only after that league's weekly refit has fitted its calibration on
 #: the narrower curve -- the narrow curve through a calibration fitted on the wide one read worse than today's board.
 COUNT_SWITCH = {"nba": "count", "cbb": "count_cbb"}
