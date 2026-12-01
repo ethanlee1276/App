@@ -136,7 +136,12 @@ def test_projection_uses_learned_multiplier():
     # Model forces a +22% multiplier via the intercept, regardless of features.
     m = MultiplierModel(FEATURE_ORDER, {PASS_YDS: [0.2, 0, 0, 0, 0, 0, 0]})
     learned = build_projection(prop, game, opp, model=m)
-    assert approx(learned.mean, 250 * math.exp(0.2), 1e-6)
+    # Tonight's venue rides on top of the learned multiplier (projection.home_step, step AKT): BUF is the road
+    # side, and the learned features carry no venue.
+    from engine.projection import home_step
+    venue, _why = home_step(PASS_YDS, game, "BUF")
+    assert venue < 1.0
+    assert approx(learned.mean, 250 * math.exp(0.2) * venue, 1e-6)
     assert learned.mean != base.mean
     assert any("Learned model" in r for r in learned.reasons)
 
