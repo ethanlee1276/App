@@ -9883,6 +9883,42 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKM. The skewed points curve held: it lost at the spreads the board really prices with** (step 1082; 1 December;
+nothing to run, one switch changed). Tonight's chances were all read at the spreads written in engine/hoops.py (a
+night's points spread at 0.30 of his number). The live build never prices with those: every build fits its own from
+the league's logs (each player's game-to-game spread over his average, the median player), and they are far wider:
+the NBA's points 0.80, PRA 0.66, the two-stat combos 0.69 to 0.74, rebounds 0.77, threes 1.07; college's points
+0.83. So I read every main-line result from tonight again at those:
+
+- **The skewed points curve (AKK), held before it reached the board.** At the board's own spreads it read the NBA's
+  main line worse in every season (points 0.21% to 0.30% of the Brier score; PRA, points-rebounds, points-assists
+  and rebounds-assists 0.17% to 0.28%) and almost every alternate rung worse. Points and the combos keep the bell
+  curve; `sudo ./deploy/setenv.sh NBA_SKEWED_POINTS on` would turn it on.
+- **The lean to the newest games, as AKL left it, holds.** Read again on walks that differ only in that switch: the
+  NBA's threes (0.06% to 0.15%) and blocks (0.01% to 0.05%) and college's points (0.11% to 0.38%) still read the
+  main line closer in every season, and the NBA's points still read it worse (0.03% to 0.08%) though their average
+  error is lower. College's own older-games pair (AKE) still reads it worse in every season, so it stays held.
+- **What ships at 04:50Z, against the code live now, at the live spreads.** Five seasons walked through both:
+  The NBA's main line reads closer in every season, on every priced game and on the regulars alone (20+
+  minutes, the players the books post), and its average error is lower too: points 0.16% to 0.19% of the Brier
+  score (regulars 0.10% to 0.14%), rebounds 0.16% to 0.22% (0.05% to 0.09%), assists 0.11% to 0.15% (0.06% to
+  0.09%), threes 0.16% to 0.29% (0.05% to 0.20%).
+  College's main line reads closer in every season too: points 0.11% to 0.38% (regulars 0.13% to 0.36%),
+  rebounds 0.08% to 0.18% (0.04% to 0.14%), assists 0.07% to 0.13% (0.03% to 0.08%), threes 0.05% to 0.15%
+  (0.02% to 0.10%); its average error is a hair worse in 2022 for rebounds, assists and threes (0.01% to 0.17%)
+  and lower in every other season. The live code's walk matched, number for number, the queued code walked with
+  tonight's switches off, so each switch puts the old board back exactly.
+- **Found on the way: the count curves are far too wide.** Rebounds, assists and threes ride a count curve at
+  the fitted spread (0.77 to 1.07 of the projection), the spread of a player's games around his average. Around
+  our number they are much tighter: at 0.3 to 0.5 of that spread the NBA's main line reads closer in every season
+  (rebounds 0.37% to 0.78%, assists 0.90% to 1.36%, threes 0.85% to 1.31%, the regulars alike), the biggest gain
+  measured tonight. It does not ship yet: the stored calibration was fitted on the wide curve, and the narrow
+  curve through it reads worse (rebounds 0.6% to 1.1%) until the weekly refit. So it will ship with a handshake:
+  the board prices the narrow curve only once a calibration fitted on it is stored. That is the next step.
+- **The lesson, kept.** A curve's shape has to be judged at the spread the board prices with. My checks now read
+  the fitted spreads; the calibration on top absorbs a bell curve that is uniformly too wide, but not a curve whose
+  shape changes with the width, which is what the skewed curve did.
+
 **AKL. Each new step judged at the main line, and kept only where it helps there** (step 1081; 1 December; nothing
 to run, two switches changed). Every step tonight was measured on the squared error. A pick is a side of a line, so
 I walked every player-game of five seasons through the board's own projection and judged each step on its own at the

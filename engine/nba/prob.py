@@ -4,8 +4,8 @@ A point projection is worthless without a distribution. Every prop gets
 P(cross the line), computed from the right shape for the stat:
 
 * points / PRA — normal, CV from the spec's table (a 25-ppg scorer has an
-  SD near 7.5; combos are tighter, which is why they're safer); the NBA's
-  on the skewed count curve below since step AKK (`SKEWED`), measured;
+  SD near 7.5; combos are tighter, which is why they're safer); a skewed
+  count curve for the NBA's (`SKEWED`, step AKK) is held off, measured;
 * rebounds / assists — NEGATIVE BINOMIAL, exact CDF. NBA counting stats
   are overdispersed (variance > mean); Poisson systematically understates
   the tails, and on a .5 line the difference IS the edge;
@@ -50,14 +50,23 @@ DISCRETE = {"reb", "ast", "fg3m", "stl", "blk", "tov"}
 #: seasons: the chance at the main line read closer in every season (points 0.26% to 0.49% of the Brier score, the
 #: combos 0.15% to 0.57%), and at the ladder's rungs by 0.8% to 5.2%, every rung in every season. College's points
 #: read the main line a hair worse in every season on the skewed curve and the WNBA's were mixed, so both keep the
-#: normal. Off without a deploy: ``sudo ./deploy/setenv.sh NBA_SKEWED_POINTS off``.
+#: normal.
+#:
+#: HELD (step AKM, 1 December 2026), before it reached the board. That measurement priced both curves at the spreads
+#: in engine/hoops.py (points 0.30 x the mean). The live build does not price with those: every build swaps in the
+#: spreads it fits from the league's own logs (engine/hoops_fit: each player's game-to-game spread over his mean, the
+#: median player), the NBA's points 0.80, PRA 0.66 and the two-stat combos 0.69 to 0.74. At those spreads the count
+#: curve leans far harder than a night's points do, and on the same five seasons, each curve with its own calibration
+#: fitted on the other seasons, it read the main line worse in every season (points 0.21% to 0.30% of the Brier score,
+#: the combos 0.17% to 0.28%) and almost every rung worse. So the NBA keeps the normal. On again without a deploy:
+#: ``sudo ./deploy/setenv.sh NBA_SKEWED_POINTS on``.
 SKEWED = {"nba": ("pts", "pra", "pts_reb", "pts_ast", "reb_ast")}
 SKEWED_ENV = "NBA_SKEWED_POINTS"
 
 
 def skewed(stat: str, tune: LeagueTuning = NBA) -> bool:
-    """Does this league price this stat on the skewed count curve (`SKEWED`, its switch)?"""
-    if os.environ.get(SKEWED_ENV, "on").strip().lower() in ("off", "0", "no", "false"):
+    """Does this league price this stat on the skewed count curve (`SKEWED`; held off, its switch turns it on)?"""
+    if os.environ.get(SKEWED_ENV, "off").strip().lower() not in ("on", "1", "yes", "true"):
         return False
     return stat in SKEWED.get(str(getattr(tune, "key", "") or "").lower(), ())
 
