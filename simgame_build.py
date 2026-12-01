@@ -138,7 +138,9 @@ def main(argv=None) -> int:
         if inputs is None:
             missing += 1
             continue
-        key = SB.inputs_key(inputs, S.VERSION, trials)
+        tickets = SB.game_parlays(board, g)
+        # a game whose parlays have posted is played again once, to count them (simgameboard.game_parlays)
+        key = SB.inputs_key(inputs, S.VERSION, trials) + ("-" + SB.parlays_key(tickets) if tickets else "")
         have = _load(kept[name]) if name in kept else None
         if g["state"] not in ("pre", "") and have:
             under_way += 1
@@ -150,7 +152,7 @@ def main(argv=None) -> int:
             left += 1
             continue
         t1 = time.monotonic()
-        doc = S.run(inputs, trials=trials, date=g["date"], props=SB.game_props(board, g))
+        doc = S.run(inputs, trials=trials, date=g["date"], props=SB.game_props(board, g), parlays=tickets)
         doc.update({"key": key, "date": g["date"], "kickoff": g["kickoff"],
                     "built_at": dt.datetime.now().isoformat(timespec="seconds"),
                     "faces": {str(i): faces[r[0]] for i, r in enumerate(doc["roster"]) if r[0] in faces}})

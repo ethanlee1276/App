@@ -1317,6 +1317,14 @@
       return `<tr><td><b>${esc(short(r.player))}</b> <small>${esc(r.team || "")}</small></td><td>${esc(what)}<small class="sg-kindtag">${r.kind === "edge" ? "Edge" : "Most likely"}</small></td>
         <td class="num">${ours}</td><td class="num ${tone}"><b>${pct(r.hit)}</b></td></tr>`;
     }).join("");
+    // the game's posted parlays, each counted across the games played: every leg in the same game
+    const TICKET = { threes: "Three-leg parlay", twos: "Two-leg parlay", scorers: "Touchdown pair" };
+    const legWords = (l) => (l.market === "anytime_td" ? `${short(l.player)} anytime TD`
+      : `${short(l.player)} ${String(l.side || "").toLowerCase() === "under" ? "under" : "over"} ${l.line} ${MARKET[l.market] || l.market}`);
+    const parlayRows = (sim.parlays || []).map((t) => `<tr><td><b>${esc(`${TICKET[t.kind] || "Parlay"} ${t.n}`)}</b>
+        <small class="sg-legs">${(t.legs || []).map((l) => esc(legWords(l))).join(" · ")}</small></td>
+        <td class="num">${t.joint != null ? pct(t.joint) : "—"}</td><td class="num"><b>${pct(t.hit)}</b></td>
+        <td class="num">${pct(t.apart)}</td></tr>`).join("");
     st._stats = `<div class="sg-said">
       <h4>What the ${Number(sim.trials || 10000).toLocaleString()} games said</h4>
       <div class="sg-tiles">${tiles}</div>
@@ -1336,6 +1344,11 @@
       ${propRows ? `<section class="sg-panel sg-props"><h4>Our picks on this game, across the ${Number(sim.trials || 10000).toLocaleString()} games
         <small>our chance beside the share of simulated games the pick came in</small></h4>
         <table class="sg-table"><thead><tr><th>Player</th><th>Pick</th><th class="num">Our chance</th><th class="num">In the sim</th></tr></thead><tbody>${propRows}</tbody></table></section>` : ""}
+      ${parlayRows ? `<section class="sg-panel sg-props"><h4>This game's parlays, across the ${Number(sim.trials || 10000).toLocaleString()} games
+        <small>our chance for each ticket beside the share of simulated games in which every leg came in; apart: the
+        legs' own shares multiplied, as if one leg said nothing of another</small></h4>
+        <table class="sg-table"><thead><tr><th>Ticket</th><th class="num">Our chance</th><th class="num">In the sim</th>
+        <th class="num">Apart</th></tr></thead><tbody>${parlayRows}</tbody></table></section>` : ""}
     </div>`;
     return st._stats;
   }

@@ -58,7 +58,7 @@ def _run(**kw):
     if key not in _RUN:
         inputs = _inputs(**{k: v for k, v in kw.items() if k in ("spread", "total", "proj", "td")})
         _RUN[key] = S.run(inputs, trials=kw.get("trials", 1500), date="2026-12-07", cal_rounds=3, cal_trials=500,
-                          props=kw.get("props"))
+                          props=kw.get("props"), parlays=kw.get("parlays"))
     return _RUN[key]
 
 
@@ -198,6 +198,75 @@ def test_each_pick_is_counted_across_the_games_played():
     assert abs(over["hit"] + under["hit"] + over["push"] - 1.0) < 1e-9
     assert over["hit_prob"] == 0.55
     assert 0.2 < td["hit"] < 0.8, td
+
+
+#: A game's posted tickets as simgameboard.game_parlays hands them to the engine.
+_TICKETS = [
+    {"kind": "threes", "n": 1, "joint": 0.31, "legs": [
+        {"player": "HOM Quarterback", "team": "HOM", "market": "pass_yds", "side": "over", "line": 215.5, "p": 0.6},
+        {"player": "HOM Receiver 1", "team": "HOM", "market": "rec_yds", "side": "over", "line": 50.5, "p": 0.6},
+        {"player": "AWY Back", "team": "AWY", "market": "rush_yds", "side": "under", "line": 70.5, "p": 0.6}]},
+    {"kind": "twos", "n": 1, "joint": 0.5, "legs": [
+        {"player": "HOM Receiver 1", "team": "HOM", "market": "receptions", "side": "over", "line": 5.5, "p": 0.5},
+        {"player": "HOM Receiver 1", "team": "HOM", "market": "rec_yds", "side": "over", "line": 70.5, "p": 0.5}]},
+    {"kind": "scorers", "n": 1, "joint": 0.2, "legs": [
+        {"player": "HOM Back", "team": "HOM", "market": "anytime_td", "side": "over", "line": 0.5, "p": 0.45},
+        {"player": "Nobody", "team": "HOM", "market": "anytime_td", "side": "over", "line": 0.5, "p": 0.4}]},
+    {"kind": "twos", "n": 2, "joint": 0.6, "legs": [
+        {"player": "HOM Back", "team": "HOM", "market": "rush_yds", "side": "over", "line": 40.5}]},
+]
+
+
+def test_each_posted_parlay_is_counted_across_the_games_played():
+    """A ticket came in where every leg did in the same game: counted from each leg's own verdicts, never
+    more often than its least likely leg, and two legs that are nearly one event (a receiver's catches and
+    his yards) come in together more often than their shares multiplied."""
+    out = _run(parlays=_TICKETS)
+    got = out["parlays"]
+    assert [(t["kind"], t["n"]) for t in got] == [("threes", 1), ("twos", 1)], got   # Nobody, and one leg, left out
+    runs_n = out["trials"]
+    for t in got:
+        assert 0 < t["hit"] <= 1 and t["void"] == 0
+        assert t["joint"] in (0.31, 0.5)
+        assert [l["player"] for l in t["legs"]] and all("line" in l for l in t["legs"])
+    three, two = got
+    # each leg's own share, counted as a single pick by the same game, bounds the ticket from above
+    singles = _run(parlays=_TICKETS, props=[dict(l) for l in _TICKETS[0]["legs"] + _TICKETS[1]["legs"]])["props"]
+    share = {(r["player"], r["market"], r["line"]): r["hit"] for r in singles}
+    for t in (three, two):
+        least = min(share[(l["player"], l["market"], l["line"])] for l in t["legs"])
+        assert t["hit"] <= least + 1e-9, (t, least)
+    apart = share[("HOM Receiver 1", "receptions", 5.5)] * share[("HOM Receiver 1", "rec_yds", 70.5)]
+    assert abs(two["apart"] - apart) < 1e-3, (two, apart)
+    assert two["hit"] > two["apart"] + 0.05, two
+    assert runs_n == 1500
+
+
+def test_the_posted_parlays_are_read_off_the_board_once_they_post():
+    def leg(who, m, line):
+        return {"player": who, "team": "DET", "market": m, "side": "over", "line": line, "p": 0.6,
+                "odds": -150, "book": "fanduel"}
+    game = {"home": "DET", "away": "GB", "date": "2026-12-07"}
+    posted = {"home": "DET", "away": "GB", "date": "2026-12-07",
+              "threes": [{"legs": [leg("A", "rec_yds", 50.5), leg("B", "rush_yds", 60.5), leg("C", "pass_yds", 230.5)],
+                          "joint": 0.3}],
+              "twos": [{"legs": [leg("A", "receptions", 4.5), leg("B", "rush_att", 14.5)], "joint": 0.45}],
+              "scorers": [{"legs": [leg("A", "anytime_td", 0.5), leg("B", "anytime_td", 0.5)], "joint": 0.18}]}
+    board = {"game_parlays": {"games": [{"home": "MIN", "away": "CHI", "threes": posted["threes"]}, posted]}}
+    got = SB.game_parlays(board, game)
+    assert [(t["kind"], t["n"], len(t["legs"])) for t in got] == [("threes", 1, 3), ("twos", 1, 2), ("scorers", 1, 2)]
+    assert got[0]["joint"] == 0.3 and set(got[0]["legs"][0]) == {"player", "team", "market", "side", "line", "p"}
+    # held off the board until they post: nothing to count, and the game's key is the one it had
+    held = {"home": "DET", "away": "GB", "date": "2026-12-07", "threes": [], "twos": [], "scorers": [],
+            "post_at": "2026-12-07T16:45:00Z"}
+    assert SB.game_parlays({"game_parlays": {"games": [held]}}, game) == []
+    assert SB.game_parlays({}, game) == [] and SB.parlays_key([]) == ""
+    k = SB.parlays_key(got)
+    assert len(k) == 12 and k == SB.parlays_key(SB.game_parlays(board, game))
+    posted["twos"][0]["legs"][0]["line"] = 5.5
+    assert SB.parlays_key(SB.game_parlays(board, game)) != k
+    # another day's game between the same clubs is not this one
+    assert SB.game_parlays(board, dict(game, date="2026-12-14")) == []
 
 
 def test_the_win_chance_starts_at_the_simulation_s_own_and_ends_at_the_final():
@@ -464,7 +533,7 @@ def test_in_a_browser_the_viewer_plays_the_game():
         print("      (skipped: no Playwright)")
         return
     import rendercheck
-    out = _run()
+    out = _run(parlays=_TICKETS)
     body = json.dumps(out)
     srv, port = rendercheck._serve()
     errs = []
@@ -502,7 +571,8 @@ def test_in_a_browser_the_viewer_plays_the_game():
                     g = out["replays"]["typical"]
                     assert str(g["home"]) in board and str(g["away"]) in board, board
                     assert "PASS" in page.inner_text("#sim-under-test #sg-box")
-                    assert page.inner_text("#sim-under-test .sg-said").strip()
+                    said = page.inner_text("#sim-under-test .sg-said")
+                    assert "Three-leg parlay 1" in said and "Two-leg parlay 1" in said, said
                     # no sideways scroll on a phone
                     wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
                     assert wide <= 1, (width, wide)

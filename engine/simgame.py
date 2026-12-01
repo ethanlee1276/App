@@ -1340,6 +1340,36 @@ PROP_STATS = {"pass_yds": (PY,), "pass_att": (PA,), "pass_cmp": (PC,), "pass_td"
               "rush_rec_yds": (RY, RECY), "pass_rush_yds": (PY, RY), "anytime_td": (RTD, RECTD)}
 
 
+def leg_outcomes(match: Match, runs: Runs, leg: dict):
+    """Each game played, its verdict on one pick or parlay leg (``{player, team, market, side, line}``):
+    1 where it came in, 0 where it missed, 2 where it pushed. None where the game does not play the
+    leg's player or market."""
+    stats = PROP_STATS.get(str(leg.get("market") or ""))
+    if not stats:
+        return None
+    name = leg.get("player")
+    sides = [0, 1] if leg.get("team") not in match.codes else [match.codes.index(leg.get("team"))]
+    p = next((match.index[(o, name)] for o in sides if (o, name) in match.index), None)
+    if p is None:
+        return None
+    arrs = [a for a in (runs.lines.get((p, s)) for s in stats) if a is not None]
+    if not arrs:
+        return None
+    try:
+        line = float(leg.get("line")) if leg.get("line") is not None else 0.5
+    except (TypeError, ValueError):
+        return None
+    under = str(leg.get("side") or "over").lower() in ("under", "no")
+    td = leg.get("market") == "anytime_td"
+    vals = arrs[0] if len(arrs) == 1 else [sum(v) for v in zip(*arrs)]
+    out = bytearray(len(runs))
+    for i, v in enumerate(vals):
+        if td:
+            v = 1 if v > 0 else 0
+        out[i] = 2 if v == line else 1 if (v < line if under else v > line) else 0
+    return out
+
+
 def prop_shares(match: Match, runs: Runs, props) -> list:
     """How often each of the board's picks on this game came in across the games played: ``props`` is
     ``[{player, team, market, side, line, ...}]``; each comes back with ``hit`` and ``push`` (shares of
@@ -1350,46 +1380,60 @@ def prop_shares(match: Match, runs: Runs, props) -> list:
     if not n:
         return out
     for pr in props or []:
-        stats = PROP_STATS.get(str(pr.get("market") or ""))
-        if not stats:
+        res = leg_outcomes(match, runs, pr)
+        if res is None:
             continue
-        name = pr.get("player")
-        sides = [0, 1] if pr.get("team") not in match.codes else [match.codes.index(pr.get("team"))]
-        p = next((match.index[(o, name)] for o in sides if (o, name) in match.index), None)
-        if p is None:
-            continue
-        arrs = [runs.lines.get((p, s)) for s in stats]
-        if not any(a is not None for a in arrs):
-            continue
-        try:
-            line = float(pr.get("line")) if pr.get("line") is not None else 0.5
-        except (TypeError, ValueError):
-            continue
-        side = str(pr.get("side") or "over").lower()
-        over = under = 0
-        for i in range(n):
-            v = 0
-            for a in arrs:
-                if a is not None:
-                    v += a[i]
-            if pr.get("market") == "anytime_td":
-                v = 1 if v > 0 else 0
-            if v > line:
-                over += 1
-            elif v < line:
-                under += 1
-        hit = under if side in ("under", "no") else over
         out.append({**{k: pr.get(k) for k in ("player", "team", "market", "side", "line", "hit_prob", "kind", "odds")
                        if pr.get(k) is not None},
-                    "hit": round(hit / n, 4), "push": round((n - over - under) / n, 4)})
+                    "hit": round(res.count(1) / n, 4), "push": round(res.count(2) / n, 4)})
+    return out
+
+
+#: A posted ticket's leg as the page reads it.
+PARLAY_LEG_KEYS = ("player", "team", "market", "side", "line", "p")
+
+
+def parlay_shares(match: Match, runs: Runs, tickets) -> list:
+    """How often each of the game's posted parlays came in across the games played: every leg in the same
+    game, a pushed leg dropping out as a book settles it (a ticket whose every leg pushed is no result,
+    ``void``). Beside it ``apart``, the legs' own shares multiplied: the same legs as if one said nothing
+    of another, so the page can show what playing them in one game does to the chance. ``tickets`` is
+    ``[{kind, n, joint, legs: [{player, team, market, side, line, p}]}]`` (simgameboard.game_parlays); a
+    ticket with a leg the game does not play is left out. Counted, never priced."""
+    out = []
+    n = len(runs)
+    if not n:
+        return out
+    for t in tickets or []:
+        legs = [l for l in (t.get("legs") or []) if isinstance(l, dict)] if isinstance(t, dict) else []
+        if len(legs) < 2:
+            continue
+        res = [leg_outcomes(match, runs, l) for l in legs]
+        if any(r is None for r in res):
+            continue
+        won = void = 0
+        for got in zip(*res):
+            if 0 in got:
+                continue
+            if 1 in got:
+                won += 1
+            else:
+                void += 1
+        apart = 1.0
+        for r in res:
+            apart *= r.count(1) / n
+        out.append({"kind": t.get("kind"), "n": t.get("n"), "joint": t.get("joint"),
+                    "legs": [{k: l.get(k) for k in PARLAY_LEG_KEYS if l.get(k) is not None} for l in legs],
+                    "hit": round(won / n, 4), "void": round(void / n, 4), "apart": round(apart, 4)})
     return out
 
 
 def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float = 1.6, k_rush: float = RUN_K,
-        cal_rounds: int = CAL_ROUNDS, cal_trials: int = CAL_TRIALS, props=None) -> dict:
+        cal_rounds: int = CAL_ROUNDS, cal_trials: int = CAL_TRIALS, props=None, parlays=None) -> dict:
     """Calibrate, play ``trials`` games, pick the median game and its kin, and replay them: the
     payload one game page reads (see `payload`). ``props``: the board's picks on this game, each
-    counted across the games played (`prop_shares`)."""
+    counted across the games played (`prop_shares`); ``parlays``: its posted tickets, the same
+    (`parlay_shares`)."""
     t0 = time.monotonic()
     match = Match(inputs, k_rec, k_rush)
     base = base_seed(match.home, match.away, date)
@@ -1403,6 +1447,7 @@ def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float = 1.6, 
     t2 = time.monotonic()
     out = payload(match, runs, base)
     out["props"] = prop_shares(match, runs, props)
+    out["parlays"] = parlay_shares(match, runs, parlays)
     out["calibration"] = notes
     out["seconds"] = {"calibrate": round(t1 - t0, 2), "play": round(t2 - t1, 2),
                       "replay": round(time.monotonic() - t2, 2)}

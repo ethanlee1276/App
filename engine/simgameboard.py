@@ -277,5 +277,46 @@ def game_props(board: dict, game: dict) -> list:
     return out
 
 
+#: A game's posted tickets as the board keeps them (engine/gameparlays LOCK_KINDS): its three-leg and
+#: two-leg parlays and its touchdown pairs.
+PARLAY_KINDS = ("threes", "twos", "scorers")
+
+
+def game_parlays(board: dict, game: dict) -> list:
+    """The game's posted parlays, for the simulation to count: each ticket the board posts on it
+    (engine/gameparlays), its legs as posted and the board's own chance for it. Nothing before they
+    post: a game's lists are held off the board until its POST_LEAD (gameparlays.hold_until_post) and
+    never change after (the lock, step ABB), so a game is played again once, when they post."""
+    gp = (board or {}).get("game_parlays")
+    games = gp.get("games") if isinstance(gp, dict) else None
+    out = []
+    for x in games or []:
+        if not isinstance(x, dict) or x.get("home") != game.get("home") or x.get("away") != game.get("away"):
+            continue
+        if x.get("date") and game.get("date") and str(x["date"])[:10] != str(game["date"])[:10]:
+            continue
+        for kind in PARLAY_KINDS:
+            for i, t in enumerate(x.get(kind) or []):
+                legs = [l for l in (t.get("legs") or []) if isinstance(l, dict)] if isinstance(t, dict) else []
+                if len(legs) < 2:
+                    continue
+                out.append({"kind": kind, "n": i + 1, "joint": t.get("joint"),
+                            "legs": [{k: l.get(k) for k in ("player", "team", "market", "side", "line", "p")
+                                      if l.get(k) is not None} for l in legs]})
+        break
+    return out
+
+
+def parlays_key(tickets) -> str:
+    """The posted tickets' mark on a game's key: "" with none, so a game whose parlays have not posted
+    keeps the key it had."""
+    if not tickets:
+        return ""
+    blob = json.dumps([[t.get("kind"), t.get("n"), [[l.get("player"), l.get("market"), str(l.get("side") or "").lower(),
+                                                     l.get("line")] for l in t.get("legs") or []]] for t in tickets],
+                      sort_keys=True, default=str)
+    return hashlib.sha1(blob.encode()).hexdigest()[:12]
+
+
 def kept_files(full_dir) -> list:
     return sorted(Path(full_dir).glob(PREFIX + "*.json")) if Path(full_dir).is_dir() else []

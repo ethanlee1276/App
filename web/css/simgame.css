@@ -133,6 +133,7 @@
 .sg-table .num.up { color: var(--sg-good); } .sg-table .num.down { color: var(--sg-bad); }
 .sg-kindtag { display: inline-block; margin-left: 6px; font-size: 9px; letter-spacing: .06em; padding: 1px 5px; border-radius: 3px; background: #26302b; color: var(--sg-dim) !important; }
 .sg-props { margin-top: 12px; }
+.sg-legs { display: block; margin-top: 2px; line-height: 1.35; }
 .sg-foot { margin: 12px 0 0; font-size: 11px; color: var(--sg-dim); line-height: 1.5; }
 .sg-wait { display: flex; align-items: center; gap: 10px; color: var(--text-dim); }
 .sg-spin { width: 10px; height: 10px; border-radius: 50%; background: var(--brand); animation: sg-pulse .8s ease-in-out infinite alternate; }
