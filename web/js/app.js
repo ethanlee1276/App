@@ -904,7 +904,7 @@ function navLeagueOn(code, s = settings()) {
  * because no weather feed covers college venues. One sentence for both
  * would have to be vague enough to be useless. These mirror the comments
  * already sitting on HIDDEN_VIEWS above. */
-const SIM_WHY = "the Sim Game plays NFL games first; college football, the NHL and the NBA are next";
+const SIM_WHY = "the Sim Game plays the NFL first; other leagues follow";
 const RACE_WHY = "the race pages are the NFL’s, the NBA’s, the NHL’s and college football’s playoffs, the NBA Cup and the NCAA tournament";
 const HIDDEN_WHY = {
   // The "likely" reasons LEFT both hoops entries 2026-08-31 — the claim
@@ -23132,18 +23132,8 @@ function renderBestParlays(...a) { return roomCall(renderBestParlays, "renderBes
    menu that you can select, and there'll be a list of every game that you can simulate"). `#sim` lists the league's
    games; `#sim/<league>/<game>` plays one. */
 function renderSim(...a) { return roomCall(renderSim, "renderSim", "js/simgame.js", "css/simgame.css", a); }
-function openSim(id) {
-  const parts = String(id || "").split("/").filter(Boolean);
-  const slug = parts.pop() || "";
-  const sport = parts.pop() || "";
-  if (sport && SPORT_CODES.includes(sport) && sport !== state.sport) { state.sport = sport; applySport(); load(); }
-  state.simGame = slug;
-  switchView("sim");
-}
-// The tab itself always opens the list, whichever game was open last.
-document.addEventListener("click", (e) => {
-  if (e.target.closest && e.target.closest('.nav-btn[data-view="sim"]')) state.simGame = "";
-}, true);
+// A game's page: "<league>/<game>" as the address has it, read by the room (js/simgame.js renderSim).
+function openSim(id) { state.simGame = String(id || ""); switchView("sim"); }
 // …and how our reports did, the same section, on the Record page (js/reportpicks.js rpFactsInto).
 function rpFactsInto(...a) { return roomCall(rpFactsInto, "rpFactsInto", "js/reportpicks.js", "css/reportpicks.css", a); }
 // The reports' picks and parlays record, drawn on the Report Picks page's Record tab (record.js).
@@ -24485,7 +24475,7 @@ function _switchViewNow(name, push, dir) {
   }
   if (name === "sim" && state.simGame) {
     renderSim();
-    writeDetail(`#sim/${encodeURIComponent(state.sport)}/${encodeURIComponent(state.simGame)}`);
+    writeDetail(`#sim/${state.simGame.split("/").map(encodeURIComponent).join("/")}`);
     if (!booting) moveIndicator();
     _landScroll(name, leaving);
     return;

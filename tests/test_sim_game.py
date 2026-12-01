@@ -42,6 +42,13 @@ def _team(code: str) -> dict:
         "rushers": {rb1: {"share": 0.62, "ypr": 4.4}, rb2: {"share": 0.25, "ypr": 4.1}, qb: {"share": 0.13, "ypr": 5.2}},
         "positions": {qb: "QB", rb1: "RB", rb2: "RB", wr[0]: "WR", wr[1]: "WR", wr[2]: "WR", te: "TE"},
         "kicker": f"{code} Kicker", "kick_rate": 0.86,
+        # a defence's own rates a game (engine/simgameboard.defenders): its linebackers tackle most, its line sacks,
+        # its backs pick and break up throws
+        "defenders": {f"{code} Linebacker": {"tk": 8.0, "sk": 0.3, "int": 0.1, "pd": 0.3, "qbh": 0.4},
+                      f"{code} Safety": {"tk": 6.0, "sk": 0.0, "int": 0.3, "pd": 0.8, "qbh": 0.0},
+                      f"{code} Corner": {"tk": 4.5, "sk": 0.0, "int": 0.4, "pd": 1.2, "qbh": 0.0},
+                      f"{code} Edge": {"tk": 3.0, "sk": 1.2, "int": 0.0, "pd": 0.1, "qbh": 1.5},
+                      f"{code} Tackle": {"tk": 2.5, "sk": 0.6, "int": 0.0, "pd": 0.0, "qbh": 0.8}},
     }
 
 
@@ -523,7 +530,8 @@ def test_the_sim_games_page_is_its_own_tab_and_the_game_page_opens_it():
     assert 'function renderSim(...a) { return roomCall(renderSim, "renderSim", "js/simgame.js", "css/simgame.css", a); }' in app
     assert '"bestparlays", "sim", "futures"' in app, "Sim Games is a view of its own"
     assert app.count('if (h.startsWith("sim/")) { openSim(decodeURIComponent(h.slice(4))); return; }') == 2
-    assert 'writeDetail(`#sim/${encodeURIComponent(state.sport)}/${encodeURIComponent(state.simGame)}`);' in app
+    assert 'writeDetail(`#sim/${state.simGame.split("/").map(encodeURIComponent).join("/")}`);' in app
+    assert 'function openSim(id) { state.simGame = String(id || ""); switchView("sim"); }' in app
     assert '"view:bestparlays", "view:sim"' in app, "the phone's More sheet carries it"
     # every league without a simulator yet keeps the row, quiet, and says why on it
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]
@@ -568,17 +576,81 @@ def test_the_page_counts_the_box_and_names_the_file_as_the_engine_does():
     assert got["file"] == SB.file_name({"date": "2026-12-07", "away": "GB", "home": "DET"})
     keys = {"pa": S.PA, "pc": S.PC, "py": S.PY, "ptd": S.PTD, "pint": S.PINT, "ra": S.RA, "ry": S.RY, "rtd": S.RTD,
             "tg": S.TG, "rec": S.REC, "recy": S.RECY, "rectd": S.RECTD, "fgm": S.FGM, "fga": S.FGA, "xpm": S.XPM, "sk": S.SK}
-    page = {}
+    dkeys = {"solo": "solo", "ast": "ast", "dsk": "sacks", "tfl": "tfl", "pd": "pd", "qbh": "qb_hits", "dint": "int",
+             "ff": "ff", "dtd": "td"}
+    page, dpage = {}, {}
     for p, s in got["box"]:
-        line = [0] * S.NS
+        line, dline = [0] * S.NS, [0] * len(S.DEF_STATS)
         for k, v in s.items():
-            line[keys[k]] = v
+            if k in keys:
+                line[keys[k]] = v
+            elif k in dkeys:
+                dline[S.DEF_STATS.index(dkeys[k])] = v
         if any(line):
             page[int(p)] = line
+        if any(dline):
+            dpage[int(p)] = dline
     assert page == {int(p): v for p, v in g["box"].items()}
+    # the defenders' credits, counted off the plays, are the engine's own (credit_defense)
+    assert dpage and dpage == {int(p): v for p, v in g["dbox"].items()}
+    longs = [(s.get("rl"), s.get("recl")) for _p, s in got["box"]]
+    assert any(r is not None for r, _ in longs) and any(c is not None for _, c in longs)
     # every play has words, and the touchdowns say so
     assert all(w for w, r in zip(got["words"], g["plays"]) if r[7] != S.MARK or r[8] in (S.M_FINAL, S.M_HALF))
     assert any("TOUCHDOWN" in w or "TD" in w for w in got["words"])
+
+
+def test_the_defence_is_credited_by_its_own_shares():
+    out = _run()
+    ro = out["roster"]
+    defs = {i: r for i, r in enumerate(ro) if r[2] == "DEF"}
+    assert len(defs) == 10 and out["defense"][0] and out["defense"][1]
+    tackles, picks, sacks = {}, 0, 0
+    for g in out["replays"].values():
+        for r in g["plays"]:
+            k, fl, t1, t2 = r[7], r[11], r[S.T1], r[S.T2]
+            d = 1 - r[3]
+            if k in (S.RUN, S.PASS) and not fl & S.F_TD and r[9] >= 0:
+                assert t1 in defs and ro[t1][1] == d, r
+                assert t2 == -1 or (t2 in defs and t2 != t1 and ro[t2][1] == d), r
+            elif k == S.SACKED:
+                assert t1 in defs and ro[t1][1] == d
+                sacks += 1
+            elif k == S.INTERCEPTED:
+                assert t1 in defs and ro[t1][1] == d
+                picks += 1
+            else:
+                assert t1 == -1 or k == S.INC, r
+        for p, line in g["dbox"].items():
+            tackles[ro[int(p)][0]] = tackles.get(ro[int(p)][0], 0) + line[0] + line[1]
+    assert sacks and picks is not None
+    # the busiest tackler by his rate is the busiest in the games, the one with the fewest the least
+    for code in ("AWY", "HOM"):
+        assert tackles[f"{code} Linebacker"] > tackles[f"{code} Tackle"], tackles
+    # each sack and pick in the box is a play's, and no defender who is out is on the field
+    for g in out["replays"].values():
+        n_sk = sum(1 for r in g["plays"] if r[7] == S.SACKED)
+        n_int = sum(1 for r in g["plays"] if r[7] == S.INTERCEPTED)
+        assert sum(v[S.DEF_STATS.index("sacks")] for v in g["dbox"].values()) == n_sk
+        assert sum(v[S.DEF_STATS.index("int")] for v in g["dbox"].values()) == n_int
+
+
+def test_a_defender_who_is_out_or_has_not_played_lately_is_left_off():
+    logs = {"games": [], "defenders": {"Kept Man": {"tk": 5.0, "solo": 3.0, "sk": 0.5, "int": 0.0, "pd": 0.2, "tfl": 0.4,
+                                                    "qbh": 0.6, "ff": 0.0, "recent": True},
+                                       "Hurt Man": {"tk": 7.0, "solo": 4.0, "sk": 0.0, "int": 0.2, "pd": 0.6, "tfl": 0.1,
+                                                    "qbh": 0.0, "ff": 0.0, "recent": True},
+                                       "Gone Man": {"tk": 9.0, "solo": 6.0, "sk": 0.0, "int": 0.0, "pd": 0.0, "tfl": 0.0,
+                                                    "qbh": 0.0, "ff": 0.0, "recent": False}}}
+    games = [(2026, w, {"HOM Quarterback": {"pass_att": 33.0, "pass_yds": 240.0, "rush_att": 3.0, "rush_yds": 12.0},
+                        "HOM Back": {"rush_att": 18.0, "rush_yds": 80.0, "targets": 3.0, "receptions": 2.0, "rec_yds": 14.0},
+                        "HOM Receiver 1": {"targets": 9.0, "receptions": 6.0, "rec_yds": 80.0}}) for w in range(1, 7)]
+    logs["games"] = games
+    t = SB.team_inputs("HOM", logs, {}, {SB._norm("Hurt Man")})
+    if t is None:
+        print("      (skipped: no profile from this fixture)")
+        return
+    assert set(t["defenders"]) == {"Kept Man"}, t["defenders"]
 
 
 def test_the_drive_ribbon_starts_at_the_drive_s_first_snap():

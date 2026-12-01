@@ -64,7 +64,7 @@ def _read(*parts):
 def test_college_is_one_of_the_parlay_leagues_and_its_journal_reads_its_board():
     assert "cbb" in T.SPORTS and not {"nhl", "wnba", "ufc"} & set(T.SPORTS)
     app = _read("web", "js", "app.js")
-    assert 'cbb: ["longshots", "weather"],' in app, "college's tabs (Report Picks among them) show"
+    assert 'cbb: ["longshots", "weather", "sim"],' in app, "college's tabs (Report Picks among them) show"
     assert parlayledger.BOARD_FILES["cbb"] == "web/data/cbb.json", "the journal reads college's board"
 
 

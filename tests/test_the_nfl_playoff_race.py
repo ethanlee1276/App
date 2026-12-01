@@ -150,7 +150,7 @@ def test_the_nfl_build_writes_it_and_the_page_reads_it():
     race = (ROOT / "web" / "js" / "race.js").read_text(encoding="utf-8")
     assert 'nfl: "nfl_race.json"' in race and "function nflHTML(d)" in race
     app = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
-    assert "  nfl: [], mlb: [\"race\"]," in app
+    assert "  nfl: [], mlb: [\"race\", \"sim\"]," in app
 
 
 def test_out_of_season_it_is_not_built():

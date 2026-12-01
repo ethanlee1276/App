@@ -415,6 +415,10 @@ APP_JS_BUDGET_KB = 290
 #: 384 kept on 2026-11-29, TRIMMED UNDER IT again (step AIW's "Priced above our number" tag on the Most Likely
 #: list, 75 B over with 17 B left): the tag's words now travel with the row from engine/likelyboard, and pbpGroups
 #: moved to js/detail.js, the only file that draws it. The first visit went 393,291 -> 392,787 B.
+#: 384 kept on 2026-12-01, TRIMMED UNDER IT again (the Sim Games tab: its menu row, its page and its address, 101 B
+#: over): opening a game's page is two lines on the boot path, and the rest of it (reading the league out of the
+#: address, the tab's reset to the list) moved to js/simgame.js, the room that draws the page. The first visit
+#: went 393,317 -> 393,191 B.
 BOOT_BUDGET_KB = 384
 
 

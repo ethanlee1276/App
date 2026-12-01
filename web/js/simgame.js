@@ -31,7 +31,7 @@
 
   // ---- what a recorded play holds (engine/simgame FIELDS) ----------------------------------
   const Q = 0, CLK = 1, CA = 2, POS = 3, DN = 4, DIST = 5, YL = 6, KIND = 7, YDS = 8, A = 9, B = 10, FL = 11,
-    SH = 12, SA = 13, WP = 14;
+    SH = 12, SA = 13, WP = 14, T1 = 15, T2 = 16;
   const RUN = 0, PASS = 1, INC = 2, SACK = 3, INT = 4, PUNT = 5, FG = 6, KO = 7, XP = 8, TWO = 9, KNEEL = 10,
     SPIKE = 11, PEN = 12, TOUT = 13, MARK = 14;
   const F = { TD: 1, FIRST: 2, TURN: 4, FUM: 8, SAFETY: 16, OOB: 32, TB: 64, GOOD: 128, DEF: 256, DOWNS: 512,
@@ -254,22 +254,37 @@
   }
 
   // ---- the box score, built play by play (the same counting as engine/simgame.play) ---------
+  const BOX0 = { pa: 0, pc: 0, py: 0, ptd: 0, pint: 0, ra: 0, ry: 0, rtd: 0, tg: 0, rec: 0, recy: 0, rectd: 0, fgm: 0,
+    fga: 0, xpm: 0, xpa: 0, sk: 0, sky: 0, rl: null, recl: null, fgl: 0,
+    solo: 0, ast: 0, dsk: 0, tfl: 0, pd: 0, qbh: 0, dint: 0, ff: 0, dtd: 0 };
   function boxThrough(plays, upto) {
     const box = new Map();
-    const row = (i) => { if (!box.has(i)) box.set(i, { pa: 0, pc: 0, py: 0, ptd: 0, pint: 0, ra: 0, ry: 0, rtd: 0, tg: 0, rec: 0, recy: 0, rectd: 0, fgm: 0, fga: 0, xpm: 0, sk: 0 }); return box.get(i); };
+    const row = (i) => { if (!box.has(i)) box.set(i, Object.assign({}, BOX0)); return box.get(i); };
+    const has = (r, f) => r.length > f && r[f] >= 0;
     for (let j = 0; j <= upto && j < plays.length; j++) {
       const r = plays[j], k = r[KIND], fl = r[FL], y = r[YDS];
-      if (k === RUN) { const s = row(r[A]); s.ra++; s.ry += y; if (fl & F.TD) s.rtd++; }
+      if (k === RUN) { const s = row(r[A]); s.ra++; s.ry += y; s.rl = s.rl == null ? y : Math.max(s.rl, y); if (fl & F.TD) s.rtd++; }
       else if (k === PASS) {
         const q = row(r[A]); q.pa++; q.pc++; q.py += y; if (fl & F.TD) q.ptd++;
-        const t = row(r[B]); t.tg++; t.rec++; t.recy += y; if (fl & F.TD) t.rectd++;
+        const t = row(r[B]); t.tg++; t.rec++; t.recy += y; t.recl = t.recl == null ? y : Math.max(t.recl, y);
+        if (fl & F.TD) t.rectd++;
       } else if (k === INC) { row(r[A]).pa++; if (r[B] >= 0) row(r[B]).tg++; }
       else if (k === INT) { const q = row(r[A]); q.pa++; q.pint++; if (r[B] >= 0) row(r[B]).tg++; }
-      else if (k === SACK) row(r[A]).sk++;
+      else if (k === SACK) { const q = row(r[A]); q.sk++; q.sky -= y; }
       else if (k === KNEEL) { const s = row(r[A]); s.ra++; s.ry -= 1; }
       else if (k === SPIKE) row(r[A]).pa++;
-      else if (k === FG) { const s = row(r[A]); s.fga++; if (fl & F.GOOD) s.fgm++; }
-      else if (k === XP && fl & F.GOOD) row(r[A]).xpm++;
+      else if (k === FG) { const s = row(r[A]); s.fga++; if (fl & F.GOOD) { s.fgm++; s.fgl = Math.max(s.fgl, y); } }
+      else if (k === XP) { const s = row(r[A]); s.xpa++; if (fl & F.GOOD) s.xpm++; }
+      // the defence (a replay's own credits: engine/simgame.credit_defense)
+      if (!has(r, T1) && !has(r, T2)) continue;
+      if ((k === RUN || k === PASS) && has(r, T1)) {
+        if (has(r, T2)) { row(r[T1]).ast++; row(r[T2]).ast++; } else row(r[T1]).solo++;
+        if (k === RUN && y < 0) row(r[T1]).tfl++;
+        if (fl & F.FUM) row(r[T1]).ff++;
+      } else if (k === SACK && has(r, T1)) {
+        const d = row(r[T1]); d.dsk++; d.solo++; d.tfl++; d.qbh++; if (fl & F.FUM) d.ff++;
+      } else if (k === INT && has(r, T1)) { const d = row(r[T1]); d.dint++; if (fl & F.DEF) d.dtd++; }
+      else if (k === INC) { if (has(r, T1)) row(r[T1]).pd++; if (has(r, T2)) row(r[T2]).qbh++; }
     }
     return box;
   }
@@ -977,6 +992,7 @@
           </div>
           <aside class="sg-box" id="sg-box" aria-label="Live box score"></aside>
         </div>
+        <section class="sg-boxscore" id="sg-boxscore" aria-label="Box score"></section>
         <div class="sg-more" id="sg-more"></div>
         <p class="sg-foot">A simulation, not a pick: each team’s points average what tonight’s line implies, and each player’s share,
           yards and touchdown chance are pulled to our board’s own projections. The counts below sit beside our picks, never in place of them.
@@ -1223,8 +1239,105 @@
         <b style="color:${esc(st.colours[1])}">${esc(sim.home)} ${pct(cur)}</b></span></div>${wpSVG(st, counted)}`;
     }
     renderBox(st, counted);
+    renderBoxScore(st, counted);
     renderControls(st);
     if (done || st.i === plays.length - 1) renderMore(st, counted);
+  }
+
+  /* THE BOX SCORE, AS THE LIVE PAGE'S IS (Ethan, 2026-12-01: "a full player stat chart ... like what we have for the
+     live page. It's a normal stat chart"): each team's passing, rushing, receiving, defence and kicking, drawn by the
+     live page's own card (detail.js gpBoxCardHTML), building as the game plays. Beside it, the same chart for every
+     player's typical line across all the games played. */
+  const pctx = (a, b) => (b ? ((100 * a) / b).toFixed(1) : "0.0");
+  const avg1 = (a, b) => (b ? (a / b).toFixed(1) : "0.0");
+  function rating(s) {
+    if (!s.pa) return "0.0";
+    const c = clamp((s.pc / s.pa - 0.3) * 5, 0, 2.375), y = clamp((s.py / s.pa - 3) * 0.25, 0, 2.375);
+    const t = clamp((s.ptd / s.pa) * 20, 0, 2.375), i = clamp(2.375 - (s.pint / s.pa) * 25, 0, 2.375);
+    return (((c + y + t + i) / 6) * 100).toFixed(1);
+  }
+  function gameGroups(sim, box, side) {
+    const ro = sim.roster || [];
+    const mine = [];
+    box.forEach((s, i) => { if (ro[i] && ro[i][1] === side) mine.push([i, s]); });
+    const nm = (i) => ro[i][0], ps = (i) => (ro[i][2] === "DEF" ? "" : ro[i][2]);
+    const grp = (key, title, labels, rows) => (rows.length ? { key: `sim-${side}-${key}`, title, labels, rows } : null);
+    const by = (f) => (a, b) => f(b[1]) - f(a[1]);
+    return [
+      grp("pass", "Passing", ["C/ATT", "YDS", "AVG", "TD", "INT", "SACKS", "RTG"], mine.filter(([, s]) => s.pa).sort(by((s) => s.pa))
+        .map(([i, s]) => ({ name: nm(i), pos: ps(i), cells: [`${s.pc}/${s.pa}`, s.py, avg1(s.py, s.pa), s.ptd, s.pint, `${s.sk}-${s.sky}`, rating(s)] }))),
+      grp("rush", "Rushing", ["CAR", "YDS", "AVG", "TD", "LONG"], mine.filter(([, s]) => s.ra).sort(by((s) => s.ry))
+        .map(([i, s]) => ({ name: nm(i), pos: ps(i), cells: [s.ra, s.ry, avg1(s.ry, s.ra), s.rtd, s.rl == null ? 0 : s.rl] }))),
+      grp("rec", "Receiving", ["REC", "YDS", "AVG", "TD", "LONG", "TGTS"], mine.filter(([, s]) => s.tg).sort(by((s) => s.recy * 10 + s.rec))
+        .map(([i, s]) => ({ name: nm(i), pos: ps(i), cells: [s.rec, s.recy, avg1(s.recy, s.rec), s.rectd, s.recl == null ? 0 : s.recl, s.tg] }))),
+      grp("def", "Defense", ["TOT", "SOLO", "SACKS", "TFL", "PD", "QB HTS", "INT"],
+        mine.filter(([, s]) => s.solo + s.ast + s.dsk + s.pd + s.qbh + s.dint).sort(by((s) => (s.solo + s.ast) * 10 + s.dsk * 5 + s.dint * 5 + s.pd))
+          .map(([i, s]) => ({ name: nm(i), pos: ps(i), cells: [s.solo + s.ast, s.solo, s.dsk, s.tfl, s.pd, s.qbh, s.dint] }))),
+      grp("kick", "Kicking", ["FG", "PCT", "LONG", "XP", "PTS"], mine.filter(([, s]) => s.fga || s.xpa)
+        .map(([i, s]) => ({ name: nm(i), pos: ps(i), cells: [`${s.fgm}/${s.fga}`, pctx(s.fgm, s.fga), s.fgl || 0, `${s.xpm}/${s.xpa}`, 3 * s.fgm + s.xpm] }))),
+    ].filter(Boolean);
+  }
+  // Every player's typical line across the games played: the median, and the average for scores and turnovers; a
+  // defender's is his own over his last games, his tackles scaled to this game's expected snaps.
+  function allGroups(sim, side) {
+    const mine = (sim.players || []).filter((p) => p.side === side);
+    const L = (p, k, q) => ((p.lines[k] || {})[q] == null ? 0 : p.lines[k][q]);
+    const m1 = (p, k) => (Number(L(p, k, "mean")) || 0).toFixed(1);
+    const grp = (key, title, labels, rows) => (rows.length ? { key: `simall-${side}-${key}`, title, labels, rows } : null);
+    const tdc = (p) => (p.td != null ? pct(p.td) : "—");
+    const opp = (sim.players || []).filter((p) => p.side !== side);
+    const events = opp.reduce((a, p) => a + (Number(L(p, "rush_att", "mean")) || 0) + (Number(L(p, "receptions", "mean")) || 0), 0);
+    const dfs = ((sim.defense || [])[side] || []).slice();
+    const tkAll = dfs.reduce((a, d) => a + d[1], 0) || 1;
+    const ro = sim.roster || [];
+    return [
+      grp("pass", "Passing", ["C/ATT", "YDS", "RANGE", "TD", "INT"], mine.filter((p) => p.lines.pass_att).sort((a, b) => L(b, "pass_att", "mean") - L(a, "pass_att", "mean"))
+        .map((p) => ({ name: p.name, pos: p.pos, cells: [`${L(p, "pass_cmp", "p50")}/${L(p, "pass_att", "p50")}`, L(p, "pass_yds", "p50"),
+          `${L(p, "pass_yds", "p10")}–${L(p, "pass_yds", "p90")}`, m1(p, "pass_td"), m1(p, "pass_int")] }))),
+      grp("rush", "Rushing", ["CAR", "YDS", "RANGE", "TD"], mine.filter((p) => p.lines.rush_att && L(p, "rush_att", "mean") >= 0.5)
+        .sort((a, b) => L(b, "rush_yds", "mean") - L(a, "rush_yds", "mean"))
+        .map((p) => ({ name: p.name, pos: p.pos, cells: [L(p, "rush_att", "p50"), L(p, "rush_yds", "p50"), `${L(p, "rush_yds", "p10")}–${L(p, "rush_yds", "p90")}`, m1(p, "rush_td")] }))),
+      grp("rec", "Receiving", ["REC", "YDS", "RANGE", "TGTS", "TD %"], mine.filter((p) => p.lines.targets && L(p, "targets", "mean") >= 0.5)
+        .sort((a, b) => L(b, "rec_yds", "mean") - L(a, "rec_yds", "mean"))
+        .map((p) => ({ name: p.name, pos: p.pos, cells: [L(p, "receptions", "p50"), L(p, "rec_yds", "p50"), `${L(p, "rec_yds", "p10")}–${L(p, "rec_yds", "p90")}`,
+          L(p, "targets", "p50"), tdc(p)] }))),
+      grp("def", "Defense", ["TOT", "SACKS", "INT", "PD"], dfs.filter((d) => ro[d[0]]).slice(0, 12)
+        .map((d) => ({ name: ro[d[0]][0], pos: "", cells: [((d[1] / tkAll) * events * 1.25).toFixed(1), d[2].toFixed(2), d[3].toFixed(2), d[4].toFixed(2)] }))),
+      grp("kick", "Kicking", ["FG", "XP"], mine.filter((p) => p.pos === "K")
+        .map((p) => ({ name: p.name, pos: p.pos, cells: [m1(p, "fg_made"), m1(p, "xp_made")] }))),
+    ].filter(Boolean);
+  }
+  function renderBoxScore(st, upto) {
+    const el = st.el.querySelector("#sg-boxscore");
+    if (!el) return;
+    if (typeof gpBoxCardHTML !== "function") {
+      // the live page's card lives with the game page (detail.js): fetched once, then drawn
+      if (!st._bxsAsked && typeof loadRoom === "function") {
+        st._bxsAsked = true;
+        loadRoom("js/detail.js", "css/detail.css").then((ok) => { if (ok && ACTIVE === st) renderBoxScore(st, st.i); });
+      }
+      return;
+    }
+    const sim = st.sim, mode = st.bxs || "game";
+    st._bxsUpto = upto;
+    if (mode === "all" && el.dataset.mode === "all") return;        // the same across the game: drawn once
+    el.dataset.mode = mode;
+    const box = mode === "game" ? boxThrough(st.game.plays, upto) : null;
+    const card = (side) => gpBoxCardHTML("nfl", [sim.away, sim.home][side], mode === "game" ? gameGroups(sim, box, side) : allGroups(sim, side), true)
+      || `<div class="card gp-card"><p class="sg-quiet">No plays for ${esc([sim.away, sim.home][side])} yet.</p></div>`;
+    const n = Number(sim.trials || 10000).toLocaleString();
+    el.innerHTML = `<div class="sg-bxs-head"><h4>Box score</h4><div class="sg-bxs-tabs" role="tablist" aria-label="Which box score">
+        <button type="button" role="tab" data-sg-bxs="game" aria-selected="${mode === "game"}" class="${mode === "game" ? "on" : ""}">This game</button>
+        <button type="button" role="tab" data-sg-bxs="all" aria-selected="${mode === "all"}" class="${mode === "all" ? "on" : ""}">Across all ${n}</button></div></div>
+      <div class="gp-row sg-bxs-cards">${card(0)}${card(1)}</div>
+      <p class="sg-quiet">${mode === "game" ? "The game on the field, play by play: it fills in as the game is played."
+        : `Each player's typical line across the ${n} games: the median, the 10th to 90th percentile of his yards, and his
+          average touchdowns and interceptions. A defender's line is his own over his last eight games, his tackles scaled to
+          this game's expected plays.`}</p>`;
+    el.querySelectorAll("[data-sg-bxs]").forEach((b) => b.addEventListener("click", () => {
+      st.bxs = b.getAttribute("data-sg-bxs");
+      renderBoxScore(st, st._bxsUpto == null ? st.i : st._bxsUpto);
+    }));
   }
 
   function renderBox(st, upto) {
@@ -1518,10 +1631,24 @@
         <small>${esc(whenOf(g))}${line ? ` · ${esc(line)}` : ""}</small></div>
       <div id="sgp-viewer" class="sg-slot"></div></div>`;
   }
+  // The tab itself always opens the list, whichever game was open last.
+  if (typeof document !== "undefined" && document.addEventListener) {
+    document.addEventListener("click", (e) => {
+      if (e.target.closest && e.target.closest('.nav-btn[data-view="sim"]')) appState().simGame = "";
+    }, true);
+  }
   function renderSim() {
     const host = document.getElementById("sim-body");
     if (!host) return;
-    const st = appState(), league = st.sport || "nfl", slug = st.simGame || "";
+    const st = appState();
+    // "<league>/<game>" (or a game alone, the current league's): a league the address names is opened first
+    const parts = String(st.simGame || "").split("/").filter(Boolean);
+    const slug = parts.pop() || "", want = parts.pop() || "";
+    if (want && want !== st.sport && typeof SPORT_CODES !== "undefined" && SPORT_CODES.includes(want)
+      && typeof applySport === "function" && typeof load === "function") {
+      st.sport = want; applySport(); load();
+    }
+    const league = st.sport || "nfl";
     const sub = document.getElementById("sim-sub");
     if (!slug) {
       if (sub) sub.textContent = "— every game played 10,000 times, snap by snap";

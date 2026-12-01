@@ -214,3 +214,17 @@
 .sgp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .sgp-head b { font-size: 18px; }
 .sgp-head small { flex-basis: 100%; color: var(--text-mute); font-size: var(--fs-sm); }
+
+/* ---- the box score under the field (renderBoxScore): the live page's own cards (detail.css .gp-boxcard), this
+   game's or every player's typical line across the games played ------------------------------------------------ */
+.sg-boxscore { margin-top: 14px; }
+.sg-boxscore:empty { display: none; }
+.sg-bxs-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  margin-bottom: 8px; }
+.sg-bxs-head h4 { margin: 0; font-size: 15px; letter-spacing: .02em; }
+.sg-bxs-tabs { display: flex; gap: 6px; }
+.sg-bxs-tabs button { background: var(--sg-panel); color: var(--sg-dim); border: 0; border-radius: 999px;
+  padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.sg-bxs-tabs button.on { background: var(--sg-good); color: #06110a; }
+.sg-bxs-tabs button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sg-bxs-cards { gap: 10px; }

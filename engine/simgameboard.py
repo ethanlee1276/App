@@ -151,8 +151,55 @@ def faces(board: dict) -> dict:
     return out
 
 
+#: A defender's lines, as the box stores them (engine/ingest NFL_DEFENSE_MARKETS, and tackles with assists, the
+#: market the board prices), and the short name each is read under.
+DEF_MARKETS = {"tackles_ast": "tk", "tackles_solo": "solo", "def_sacks": "sk", "def_int": "int", "def_pd": "pd",
+               "def_tfl": "tfl", "def_qb_hits": "qbh", "def_ff": "ff"}
+#: A defender's rates read over his team's newest games (a game he missed counts as a game with nothing).
+DEF_GAMES = 8
+#: The most defenders a team takes the field with in the Sim Game's box score.
+DEF_MAX = 24
+
+
+def defenders(conn, teams, seasons) -> dict:
+    """``{team: {player: {"tk", "solo", "sk", "int", "pd", "tfl", "qbh", "ff": a game's, "recent": bool}}}``.
+
+    Each team's defenders as its newest DEF_GAMES games had them: the Sim Game credits its tackles, sacks,
+    interceptions and passes defended to them in these proportions (engine/simgame.credit_defense).
+    ``recent``: he played in one of the team's newest ABSENT_GAMES."""
+    teams = sorted(set(teams))
+    if not teams:
+        return {}
+    q = ("SELECT team, player, market, value, season, period FROM player_game_logs WHERE sport='nfl'"
+         " AND market IN (%s) AND season IN (%s) AND team IN (%s)" % (
+             ",".join("?" * len(DEF_MARKETS)), ",".join("?" * len(seasons)), ",".join("?" * len(teams))))
+    rows: dict = {}
+    for team, player, market, value, season, period in conn.execute(q, [*DEF_MARKETS, *seasons, *teams]):
+        try:
+            k = (int(season), int(period))
+        except (TypeError, ValueError):
+            continue
+        rows.setdefault(team, []).append((k, player, DEF_MARKETS[market], float(value or 0.0)))
+    out = {}
+    for t, rs in rows.items():
+        keys = sorted({k for k, *_ in rs})
+        window, newest = set(keys[-DEF_GAMES:]), set(keys[-ABSENT_GAMES:])
+        n = max(1, len(window))
+        per: dict = {}
+        for k, player, short, v in rs:
+            if k not in window:
+                continue
+            d = per.setdefault(player, {m: 0.0 for m in DEF_MARKETS.values()} | {"recent": False})
+            d[short] += v
+            if k in newest:
+                d["recent"] = True
+        out[t] = {p: {m: (round(v / n, 4) if m != "recent" else v) for m, v in d.items()} for p, d in per.items()}
+    return out
+
+
 def team_logs(conn, teams, seasons) -> dict:
-    """``{team: {"games": playsim team games, "positions": {player: pos}, "kicker": name, "kick_rate": p}}``."""
+    """``{team: {"games": playsim team games, "positions": {player: pos}, "kicker": name, "kick_rate": p,
+    "defenders": defenders()}}``."""
     from . import playsim
     teams = sorted(set(teams))
     rows = playsim.load_rows(conn, "nfl", seasons, teams)
@@ -177,6 +224,7 @@ def team_logs(conn, teams, seasons) -> dict:
         k = kick.setdefault(team, {}).setdefault(player, {"fg_att": 0.0, "fg_made": 0.0, "last": 0})
         k[market] = float(total or 0)
         k["last"] = max(k["last"], int(last or 0))
+    defs = defenders(conn, teams, seasons)
     out = {}
     for t in teams:
         kk = kick.get(t) or {}
@@ -186,7 +234,7 @@ def team_logs(conn, teams, seasons) -> dict:
             # his rate, shrunk to the league's over twenty kicks
             rate = (kk[kicker]["fg_made"] + 0.845 * 20) / (kk[kicker]["fg_att"] + 20)
         out[t] = {"games": tg.get(t) or [], "positions": {p: v[1] for p, v in (pos.get(t) or {}).items()},
-                  "kicker": kicker, "kick_rate": rate}
+                  "kicker": kicker, "kick_rate": rate, "defenders": defs.get(t) or {}}
     return out
 
 
@@ -231,9 +279,13 @@ def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | 
     rushers = {p: v for p, v in prof["rushers"].items() if playing(p) or p == qb}
     if qb not in rushers and qb in prof["rushers"]:
         rushers[qb] = prof["rushers"][qb]
+    # the defence: who played lately and is not out, its busiest tacklers first
+    dfs = sorted(((p, v) for p, v in (logs.get("defenders") or {}).items() if v.get("recent") and _norm(p) not in out),
+                 key=lambda pv: -pv[1].get("tk", 0.0))[:DEF_MAX]
     return {"qb": qb, "pass_att": prof["pass_att"], "rush_att": prof["rush_att"],
             "receivers": receivers, "rushers": rushers, "positions": logs.get("positions") or {},
-            "kicker": logs.get("kicker"), "kick_rate": logs.get("kick_rate")}
+            "kicker": logs.get("kicker"), "kick_rate": logs.get("kick_rate"),
+            "defenders": {p: {m: v[m] for m in DEF_MARKETS.values()} for p, v in dfs}}
 
 
 def game_inputs(game: dict, logs: dict, proj: dict, tds: dict, out: set, board: dict | None = None) -> dict | None:

@@ -86,9 +86,11 @@ def test_every_view_change_sets_a_position():
     # before the tail's `#${name}` write, and a branch that returns early
     # must land its own scroll. The game page, the play-by-play page and
     # now the team page (#team/nfl/LA/SEA) each carry one; the fourth is
-    # the tail, covering every view that does not return early.
-    assert body.count("_landScroll(") == 4, (
-        "the game, play-by-play and team pages return early, so each "
+    # the tail, covering every view that does not return early. FIVE since
+    # 2026-12-01: a Sim Games game's own page (#sim/nfl/dal-sea-1207) writes
+    # its own address too, and lands its own scroll.
+    assert body.count("_landScroll(") == 5, (
+        "the game, play-by-play, team and sim game pages return early, so each "
         "needs its own call — and the tail needs the one that covers "
         "every other view")
     # …and the tail call is the LAST thing, after the async renders above

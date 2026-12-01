@@ -50,7 +50,7 @@ TRIALS = 10_000
 CAL_TRIALS = 1_500
 CAL_ROUNDS = 4
 #: Bumped when a game plays differently, so every kept game is played again.
-VERSION = 1
+VERSION = 2
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -119,7 +119,18 @@ M_TWO_MIN, M_QUARTER, M_HALF, M_OVERTIME, M_FINAL = 1, 2, 3, 4, 5
 PEN_NAMES = ("False start", "Offensive holding", "Defensive offside", "Pass interference", "Defensive holding")
 #: The fields of a recorded play, in order.
 FIELDS = ("q", "clock", "clock_after", "pos", "down", "dist", "yl", "kind", "yds", "a", "b", "flags",
-          "home", "away", "wp")
+          "home", "away", "wp", "t1", "t2")
+#: The defenders a replayed play credits (credit_defense), by its kind: a run or a catch, its tackler (``t2`` beside
+#: him when the tackle was shared, an assist each); a sack, its sacker; an interception, its taker; an incompletion,
+#: the man who broke it up (``t1``) and a hit on the passer (``t2``). -1 for none.
+T1, T2 = 15, 16
+#: A tackle shared by two (an assist each) one time in four, so solo tackles are about three in five of the
+#: combined, as the league's are; a throw that falls incomplete broken up by a defender about one time in four;
+#: the passer hit, beyond his sacks, on about one incompletion in seven.
+SHARED_TACKLE, PD_SHARE, HIT_SHARE = 0.25, 0.27, 0.14
+#: A defender's box line (credit_defense): solo tackles, assists, sacks, tackles for loss, passes defended, hits
+#: on the passer, interceptions, forced fumbles, touchdowns.
+DEF_STATS = ("solo", "ast", "sacks", "tfl", "pd", "qb_hits", "int", "ff", "td")
 
 
 def implied_points(spread: float, total: float) -> tuple[float, float]:
@@ -209,6 +220,9 @@ class Match:
         self.drop_target = [0.6, 0.6]
         self.proj = [{}, {}]
         self.td = [{}, {}]
+        # each side's defenders (engine/simgameboard.defenders), seated on the roster once the games are played
+        self.def_src = [dict(((inputs.get("teams") or {}).get(c) or {}).get("defenders") or {}) for c in self.codes]
+        self.defense: list = [[], []]
         for o, code in enumerate(self.codes):
             t = (inputs.get("teams") or {}).get(code) or {}
             pos = t.get("positions") or {}
@@ -270,6 +284,18 @@ class Match:
             self.index[key] = len(self.players)
             self.players.append([name, side, position])
         return self.index[key]
+
+    def seat_defense(self) -> None:
+        """The defenders take their places on the roster: after the games are played, which they change nothing
+        in. Each is (player index, tackles, sacks, interceptions, passes defended, hits on the passer) a game."""
+        if self.defense[0] or self.defense[1]:
+            return
+        for o in (0, 1):
+            for name, v in sorted(self.def_src[o].items(), key=lambda kv: -float(kv[1].get("tk") or 0.0)):
+                i = self._player(name, o, "DEF")
+                self.defense[o].append((i, float(v.get("tk") or 0.0), float(v.get("sk") or 0.0),
+                                        float(v.get("int") or 0.0), float(v.get("pd") or 0.0),
+                                        float(v.get("qbh") or 0.0)))
 
     def _normalise(self, o: int) -> None:
         """Receivers' shares sum to at most 0.97 of the throws (the rest are thrown away); the
@@ -1294,6 +1320,73 @@ def win_prob(q: int, clock: int, home: int, away: int, pos: int, yl: int, down: 
     return _clamp(_phi((m + ep + mu * frac) / s), 0.001, 0.999)
 
 
+def _pick(rand, cands: list, *slots: int, skip: int = -1) -> int:
+    """A defender drawn in proportion to the first of ``slots`` any of them has (the next when none has it)."""
+    for k in slots:
+        tot = sum(c[k] for c in cands if c[0] != skip)
+        if tot > 0:
+            x = rand() * tot
+            for c in cands:
+                if c[0] == skip:
+                    continue
+                x -= c[k]
+                if x <= 0:
+                    return c[0]
+            return next(c[0] for c in reversed(cands) if c[0] != skip)
+    return -1
+
+
+def credit_defense(match: Match, plays: list, rand) -> dict:
+    """Who made each stop, sack, interception and breakup in a replayed game: two fields on each play (T1, T2) and
+    the defenders' box lines, ``{player index: DEF_STATS}``. Drawn after the game is played, from each defender's
+    own share of his team's tackles, sacks, interceptions and passes defended (engine/simgameboard.defenders), so
+    the game itself is the same with or without them."""
+    TK, SK, IN, PD, QH = 1, 2, 3, 4, 5
+    box: dict = {}
+
+    def add(i: int, *stats: str) -> None:
+        line = box.setdefault(i, [0] * len(DEF_STATS))
+        for st_ in stats:
+            line[DEF_STATS.index(st_)] += 1
+
+    for r in plays:
+        t1 = t2 = -1
+        kind, fl, o = r[7], r[11], r[3]
+        cands = match.defense[1 - o] if o in (0, 1) else []
+        if cands:
+            if kind in (RUN, PASS) and not fl & F_TD and r[9] >= 0:
+                t1 = _pick(rand, cands, TK)
+                if rand() < SHARED_TACKLE and len(cands) > 1:
+                    t2 = _pick(rand, cands, TK, skip=t1)
+                    add(t1, "ast")
+                    add(t2, "ast")
+                else:
+                    add(t1, "solo")
+                if kind == RUN and r[8] < 0:
+                    add(t1, "tfl")
+                if fl & F_FUM:
+                    add(t1, "ff")
+            elif kind == SACKED:
+                t1 = _pick(rand, cands, SK, QH, TK)
+                add(t1, "sacks", "solo", "tfl", "qb_hits")
+                if fl & F_FUM:
+                    add(t1, "ff")
+            elif kind == INTERCEPTED:
+                t1 = _pick(rand, cands, IN, PD, TK)
+                add(t1, "int")
+                if fl & F_DEF:
+                    add(t1, "td")
+            elif kind == INC:
+                if rand() < PD_SHARE:
+                    t1 = _pick(rand, cands, PD, IN, TK)
+                    add(t1, "pd")
+                if rand() < HIT_SHARE:
+                    t2 = _pick(rand, cands, QH, SK, TK)
+                    add(t2, "qb_hits")
+        r.extend([t1, t2])
+    return box
+
+
 def replay(match: Match, base: int, i: int, mu: float, sd: float) -> dict:
     """Game ``i`` again, every play recorded, with the home team's chance after each."""
     M = match.pack()
@@ -1301,6 +1394,7 @@ def replay(match: Match, base: int, i: int, mu: float, sd: float) -> dict:
     rec: list = []
     a, h, ot, first = play(_rng_for(base, i).random, M, st, rec)
     plays = [r for r in rec]
+    dbox = credit_defense(match, plays, random.Random(base * 7919 + i).random)
     # A TIMEOUT OR A MARK IS NOT A STATE OF THE GAME: its row holds the caller and no spot. A play's
     # chance reads the next real snap past them, and the row itself keeps the chance before it.
     real = [j for j, r in enumerate(plays) if r[7] not in (TIMEOUT, MARK)]
@@ -1330,7 +1424,7 @@ def replay(match: Match, base: int, i: int, mu: float, sd: float) -> dict:
         if any(line):
             box[p] = line
     return {"seed": i, "away": a, "home": h, "ot": bool(ot), "first": first, "plays": plays,
-            "box": {str(p): v for p, v in box.items()}}
+            "box": {str(p): v for p, v in box.items()}, "dbox": {str(p): v for p, v in dbox.items()}}
 
 
 # ---- one match, start to finish ----------------------------------------------------------------
@@ -1498,6 +1592,7 @@ def payload(match: Match, runs: Runs, base: int) -> dict:
     fav = 1 if med_margin > 0 or (med_margin == 0 and p_home >= 0.5) else 0
     keys = _key_players(match, runs)
     groups = kinds(runs, fav)
+    match.seat_defense()
     replays = {}
     every = list(range(n))
     for kind_name, (members, share) in groups.items():
@@ -1561,6 +1656,8 @@ def payload(match: Match, runs: Runs, base: int) -> dict:
         "finals": [[a, h, c] for (a, h), c in common],
         "players": players,
         "roster": [[name, side, position] for name, side, position in match.players],
+        # each side's defenders and a game's tackles, sacks, interceptions, passes defended and hits from his logs
+        "defense": [[[d[0]] + [round(x, 3) for x in d[1:]] for d in match.defense[o]] for o in (0, 1)],
         "eff": [round(e, 4) for e in match.eff],
         "replays": replays,
     }
