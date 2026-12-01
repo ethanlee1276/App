@@ -9883,6 +9883,26 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**ALC. A quarterback's passing yards read tonight's defence against the ones his games faced** (step 1098;
+1 December; nothing to run; off without a deploy: `sudo ./deploy/setenv.sh NFL_MATCHUP_SCHEDULE off`). The matchup
+step reads tonight's pass defence against the league's average (0.73 of its rating, for passing yards). But a
+passer's form is his own games this season, and they came against their own defences: one who met three stingy pass
+defences reads low, and the matchup then docks him again for an average one. College basketball's matchup already
+divides that out (AKF). On the NFL board's own walk (2022-2026, each season held out, the live matchup and home step
+on both sides), the matchup was divided by 1 + w x 0.73 x (the mean rating, on tonight's table, of the pass defences
+his games this season faced, minus 1):
+
+- **Quarterbacks' passing yards** read closer in every season at the practice line and a book-like line, priced
+  and regular passers, and in the squared error, at every w from 0.125 to 0.375; at 0.5, and at the whole step, a
+  season lost. Counting only the games he quarterbacked (15 or more throws, as the slate's logs do) held in every
+  cell too, and 0.25 ships on it: Brier 0.05% to 0.49% closer, squared error 0.06% to 0.50%. On this week's board
+  all 27 passers carry one, and it moves their matchup between -0.8% and +0.5%.
+- **Receivers' catches** missed by a hair: 2024's practice line on priced games lost at every size, by under 0.01%.
+  **Their yards** and **backs' rushing yards** lost seasons at every size. All three read tonight's defence alone.
+- Only where tonight's defence is rated. A passer with fewer than three rated games this season, or one still
+  carried on last season's games, reads none. The card's matchup number is the one applied, and a line under the
+  matchup says what the schedule did once it moves the matchup half a percent or more.
+
 **ALB. College points and assists read tonight's total against his own games** (step 1097; 1 December; nothing to
 run; off without a deploy: `sudo ./deploy/setenv.sh CBB_TOTAL_OWN_GAMES off`). The total step (from the WNBA script,
 never fitted) moves a projection by half of tonight's total over the league's average, capped at 6%. But a player's

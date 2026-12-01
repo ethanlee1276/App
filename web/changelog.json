@@ -4,6 +4,12 @@
     {
       "date": "2026-12-01",
       "kind": "model",
+      "title": "A quarterback's passing yards read tonight's defense against the defenses he has already faced",
+      "body": "The board raises a quarterback's passing yards against a defense that gives up a lot of them and lowers them against a stingy one, measured against the league's average defense. But his own numbers this season already came against the defenses he played: a passer who met three stingy ones looks worse than he is, and the board then docked him again against an average one. His matchup now reads tonight's defense against the ones his games this season faced, at a quarter of the difference; this week it moves a passer's matchup by less than 1% either way. Measured on five seasons, each on games it wasn't fitted on: closer in every one. Receivers' and running backs' numbers read better the old way and keep it."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "model",
       "title": "College points and assists read the game's pace against the player's own games",
       "body": "The board raises a college player's number when tonight's game total is high and lowers it when it is low. It compared the total with the average college game, so a player on a fast team got the raise every night, even though his own numbers already came from fast games, and a slow team's players took the cut every night. College points, assists and points + rebounds + assists now compare tonight's total with the totals of the games their numbers come from. Measured on five seasons, each on games it wasn't fitted on: closer in every one. Rebounds, threes and the NBA read better the old way and keep it."
     },

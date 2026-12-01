@@ -1366,6 +1366,13 @@ def build_slate(season: int, week: int, upto_week: int | None = None,
             aux = {"pass_att": att_logs, "league_int_rate": league_int}
         stamp_snaps(logs, spec.player, season, snaps)
         pos = spec.position or position_of(spec.market)
+        # THE DEFENCES BEHIND HIS NUMBERS (engine/defensevs.schedule, step ALC): a passer's own games this season,
+        # rated on tonight's table, for the matchup to divide out.
+        if carried is None and thin is None:
+            from .. import defensevs as _DV
+            _sched = _DV.schedule(pos, spec.market, [g.opponent for g in logs], defenses)
+            if _sched:
+                aux = {**aux, "schedule": _sched}
         # A market that is not his position's own is built only when he
         # actually does it: a back's catches, a receiver's catches, a
         # tight end's yards — see SECONDARY_FLOOR.

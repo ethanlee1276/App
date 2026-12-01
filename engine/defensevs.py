@@ -416,6 +416,55 @@ def matchup_card(team: str, rating: dict, stat: str, also: str | None = None) ->
     return card
 
 
+#: THE DEFENCES BEHIND HIS NUMBERS (step ALC, 1 December 2026). The matchup reads tonight's defence against the
+#: league's average, but a passer's form is his own games this season, and they faced their own defences: one who met
+#: three stingy pass defences reads low against an average one. College basketball's matchup divides that out (step
+#: AKF). On the NFL board's own walk (2022-2026, each season held out, the live matchup and home step on both sides),
+#: dividing a quarterback's passing-yards matchup by 1 + w x b x (the mean rating, on tonight's table, of the pass
+#: defences his games this season faced - 1) read closer in every season at the practice line and a book-like line,
+#: priced and regular passers, and in the squared error, at every w from 0.125 to 0.375 (0.5 and the whole step each
+#: lost a season). Counting only the games he quarterbacked (15+ throws, as the slate's logs do) held in every cell
+#: too, and 0.25 ships on it: Brier 0.05% to 0.49% closer, squared error 0.06% to 0.50%. Receivers' catches lost
+#: 2024's practice line at every size (by under 0.01%), and their yards and backs' rushing lost seasons, so they read
+#: tonight's defence alone. Only where tonight's defence is rated; a passer with fewer than three rated games this
+#: season, or carried from last season, reads none. Off without a deploy:
+#: ``sudo ./deploy/setenv.sh NFL_MATCHUP_SCHEDULE off``.
+SCHEDULE_W = {("QB", "pass_yds"): 0.25}
+SCHEDULE_ENV = "NFL_MATCHUP_SCHEDULE"
+SCHEDULE_MIN_GAMES = 3
+
+
+def schedule_on() -> bool:
+    """The matchup reads the defences behind his numbers (step ALC) unless the switch says off."""
+    import os
+    return os.environ.get(SCHEDULE_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def schedule(position: str, market: str, opponents, profiles: dict, sport: str = "nfl") -> dict | None:
+    """``{"mult", "games", "rating"}``: 1 + w x b x (the mean rating of ``opponents``, the defences his games this
+    season faced, on tonight's table ``profiles`` ({team: DefenseProfile}) - 1); None where nothing applies (another
+    league, position or market, the switch off, fewer than SCHEDULE_MIN_GAMES rated games)."""
+    if sport != "nfl" or not schedule_on():
+        return None
+    g = GROUP_OF.get(str(position or "").upper())
+    w = SCHEDULE_W.get((g, market))
+    if not w:
+        return None
+    stat, b = model_stat(g, market, sport), transfer(g, market, sport)
+    if not stat or not b:
+        return None
+    vals = []
+    for o in opponents or []:
+        prof = (profiles or {}).get(o)
+        r = (getattr(prof, "ratings", None) or {}).get(stat) if prof is not None else None
+        if r and r.get("factor") is not None:
+            vals.append(float(r["factor"]))
+    if len(vals) < SCHEDULE_MIN_GAMES:
+        return None
+    mean = sum(vals) / len(vals)
+    return {"mult": round(1.0 + w * b * (mean - 1.0), 4), "games": len(vals), "rating": round(mean, 4)}
+
+
 #: Bounds on one defence's factor. College's is the projection's college cap
 #: (engine/projection.CAP_BOUNDS), for the reason written there.
 FACTOR_BOUNDS = {"nfl": (0.80, 1.25), "cfb": (0.70, 1.40)}

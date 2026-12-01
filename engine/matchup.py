@@ -179,9 +179,30 @@ def evaluate_matchup(prop: Prop, defense: DefenseProfile, game: Game,
         from . import defensevs as DV
         factor, reason, card = DV.effect(defense.team, defense.ratings, prop.position, prop.market,
                                          sport=sport, label=getattr(defense, "label", ""))
+        # THE DEFENCES BEHIND HIS NUMBERS (engine/defensevs.schedule, step ALC): a passer's form already played
+        # against his games' defences, so the matchup reads tonight's against theirs, not the league's. Only where
+        # tonight's defence is rated, as measured.
+        sched = ((getattr(prop, "aux", None) or {}).get("schedule") or {}) if sport == "nfl" else {}
+        stat = DV.model_stat(prop.position, prop.market, sport) if sched else None
+        sched_note = ""
+        if stat and (defense.ratings or {}).get(stat) and float(sched.get("mult") or 1.0) != 1.0:
+            lo, hi = DV.FACTOR_BOUNDS.get(sport, DV.FACTOR_BOUNDS["nfl"])
+            before = factor
+            factor = DV._clamp(factor / float(sched["mult"]), lo, hi)
+            if card and card.get("model"):
+                card["model"]["applied"] = round(factor, 3)
+                card["model"]["schedule"] = dict(sched)
+            if abs(factor / before - 1.0) >= 0.005:
+                rating = float(sched["rating"])
+                sched_note = (f"His {sched['games']} games this season faced pass defences "
+                              f"{abs(rating - 1) * 100:.0f}% {'softer' if rating > 1 else 'stingier'} than average, "
+                              f"so tonight's matchup reads against them ({(factor / before - 1) * 100:+.0f}% on it; "
+                              f"measured)")
         mult *= factor
         if reason:
             reasons.append(reason)
+        if sched_note:
+            reasons.append(sched_note)
     else:
         # No per-game ratings (a hand-built slate, college): the old
         # yards-allowed numbers at the old measured transfer.
