@@ -9902,6 +9902,8 @@ step of home x f and road / f, f fitted on the other seasons, each version with 
   and a half standard errors: the road quarterbacks we picked went over more than our number said, though across
   every 2026 game road quarterbacks did come in about 2% under. Receiving yards are flat (331 picks). I'll re-read
   it with more weeks.
+- **Read before, another way.** An earlier round read home games against a player's average game and sized
+  nothing; read against the board's own number at its own line, passing yards hold.
 - **Not moved.** Catches missed at the book-like line by a hair (2026); rushing read worse. A neutral site reads no
   venue, and college is not measured yet. The card's chain shows the Home field step.
 
@@ -9950,6 +9952,15 @@ version with its own calibration fitted on the other seasons:
   never measured. From 2 to 20: catches, receiving and rushing yards were mixed, 2024 worse at every heavier weight;
   passing yards read closer with less bridge at a book-like line and on the squared error in every season, but worse
   at the board's line in 2024 at every lighter weight. It stays at four.
+- **The volume markets at home.** A quarterback completed 4% to 7% more passes at home than on the road against our
+  number, every season, and the step read the board's line closer in every season but a book-like line worse in
+  2022 and 2023; pass attempts read 2022 worse; carries and tackles nothing steady. None moves (completions and
+  attempts carry no Edge stake in any case).
+- **Rest.** Off a bye (10+ days) receivers came in a few percent under our number, and on a short week (4-5 days) a
+  few percent over, in most seasons; a step fitted on the other seasons lost 2024 (catches) and 2026 (receiving
+  yards), and rushing and passing were mixed. As AEE found, no rest step.
+- **Passing touchdowns at home.** At home a quarterback threw 15% to 31% more touchdowns than our number said in
+  2022-2024 and only 3% to 5% more since, the same shrinking home edge; the step lost 2025 and 2026. Not built.
 
 **AKR. Hockey's assists and points shrink toward skaters at his ice time** (step 1087; 1 December; nothing to run;
 off without a deploy: `sudo ./deploy/setenv.sh NHL_TOI_BAND_PRIOR off`). A skater's assists and points a minute were
