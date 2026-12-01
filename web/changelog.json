@@ -3,6 +3,18 @@
   "entries": [
     {
       "date": "2026-12-01",
+      "kind": "ship",
+      "title": "Sim Game: watch the typical game of 10,000 simulations on every NFL game page",
+      "body": "Every NFL game page now opens on a simulated game you can watch. We play each game 10,000 times, snap by snap: each team's points average what the line implies, and each player's share, yards and touchdown chance follow our own projections. The page shows the median game on the field, play by play. You get the scoreboard and clock, a ticker naming every play, a banner on every touchdown, turnover and field goal, the win probability after each play, and both box scores as they build. Tabs switch to the upset, the nail-biter, the shootout, the defensive battle and the blowout. Below it: who won, covered and went over across the 10,000 games, the margins and the finals that came up most, each player's range, and every pick we post on the game with how often it came in across the games. It is a simulation to watch, not a pick: its counts sit beside our picks, never in place of them. Members only."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "refuse",
+      "title": "College basketball's first games of a season: this stays as it is",
+      "body": "Early in a season, college players came in over our number: points about 6% over in their first five games, assists about 8%. A correction fitted on other seasons made the picks less accurate whenever the board reads a player's minutes from this season's games alone, at every size we tried, so it was not added."
+    },
+    {
+      "date": "2026-12-01",
       "kind": "fix",
       "title": "A minutes note on NBA and college basketball picks said the wrong thing",
       "body": "Since 30 November, every NBA and college basketball projection carried the note \"Minutes read from the games this season, not last season's end\", even where the minutes were read the usual way. The numbers were right; only the note was wrong. It now appears only where it is true."

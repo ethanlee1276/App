@@ -1,0 +1,497 @@
+"""The Sim Game (engine/simgame, engine/simgameboard, simgame_build.py, web/js/simgame.js).
+
+Ethan, 2026-12-01: "users can visually see a fully simulated game like this video. We will take the
+median of the 10000 games we simulate and display it visually like this with touchdowns and all that
+shit ... close too the top" of the game report. What is held here:
+
+  * each team's points average what the line implies, and the board's projections are what the
+    players do across the games played;
+  * the typical game is won by the median's winner, near the median score, and scores the way the
+    median game does (touchdowns, not eight field goals);
+  * a game is the same game from the same inputs, and every recorded play adds up — to the score,
+    to the box score the engine kept, and to the box score the page builds from the plays;
+  * who is out does not play; the file is members-only and named so it can be nothing else;
+  * the launcher plays it every sweep, and the NFL game page opens on it.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from engine import simgame as S  # noqa: E402
+from engine import simgameboard as SB  # noqa: E402
+
+
+def _team(code: str) -> dict:
+    qb, rb1, rb2 = f"{code} Quarterback", f"{code} Back", f"{code} Second Back"
+    wr = [f"{code} Receiver {i}" for i in (1, 2, 3)]
+    te = f"{code} Tight End"
+    return {
+        "qb": qb, "pass_att": 34.0, "rush_att": 26.0,
+        "receivers": {wr[0]: {"share": 0.26, "catch": 0.66, "ypc": 13.0}, wr[1]: {"share": 0.2, "catch": 0.63, "ypc": 12.0},
+                      wr[2]: {"share": 0.13, "catch": 0.64, "ypc": 10.5}, te: {"share": 0.18, "catch": 0.72, "ypc": 10.0},
+                      rb1: {"share": 0.12, "catch": 0.78, "ypc": 7.5}},
+        "rushers": {rb1: {"share": 0.62, "ypr": 4.4}, rb2: {"share": 0.25, "ypr": 4.1}, qb: {"share": 0.13, "ypr": 5.2}},
+        "positions": {qb: "QB", rb1: "RB", rb2: "RB", wr[0]: "WR", wr[1]: "WR", wr[2]: "WR", te: "TE"},
+        "kicker": f"{code} Kicker", "kick_rate": 0.86,
+    }
+
+
+def _inputs(spread=-6.5, total=46.5, proj=None, td=None) -> dict:
+    return {"home": "HOM", "away": "AWY", "spread": spread, "total": total,
+            "teams": {"HOM": _team("HOM"), "AWY": _team("AWY")}, "proj": proj or {}, "td": td or {}}
+
+
+_RUN: dict = {}
+
+
+def _run(**kw):
+    key = json.dumps(kw, sort_keys=True)
+    if key not in _RUN:
+        inputs = _inputs(**{k: v for k, v in kw.items() if k in ("spread", "total", "proj", "td")})
+        _RUN[key] = S.run(inputs, trials=kw.get("trials", 1500), date="2026-12-07", cal_rounds=3, cal_trials=500,
+                          props=kw.get("props"))
+    return _RUN[key]
+
+
+def _box_from_plays(plays) -> dict:
+    """The box score counted from the recorded plays, the way web/js/simgame.js boxThrough counts it."""
+    box: dict = {}
+
+    def row(i):
+        return box.setdefault(i, [0] * S.NS)
+    for r in plays:
+        k, fl, y = r[7], r[11], r[8]
+        if k == S.RUN:
+            s = row(r[9]); s[S.RA] += 1; s[S.RY] += y; s[S.RTD] += 1 if fl & S.F_TD else 0
+        elif k == S.PASS:
+            q = row(r[9]); q[S.PA] += 1; q[S.PC] += 1; q[S.PY] += y; q[S.PTD] += 1 if fl & S.F_TD else 0
+            t = row(r[10]); t[S.TG] += 1; t[S.REC] += 1; t[S.RECY] += y; t[S.RECTD] += 1 if fl & S.F_TD else 0
+        elif k == S.INC:
+            row(r[9])[S.PA] += 1
+            if r[10] >= 0:
+                row(r[10])[S.TG] += 1
+        elif k == S.INTERCEPTED:
+            q = row(r[9]); q[S.PA] += 1; q[S.PINT] += 1
+            if r[10] >= 0:
+                row(r[10])[S.TG] += 1
+        elif k == S.SACKED:
+            row(r[9])[S.SK] += 1
+        elif k == S.KNEEL:
+            s = row(r[9]); s[S.RA] += 1; s[S.RY] -= 1
+        elif k == S.SPIKE:
+            row(r[9])[S.PA] += 1
+        elif k == S.FIELD_GOAL:
+            s = row(r[9]); s[S.FGA] += 1; s[S.FGM] += 1 if fl & S.F_GOOD else 0
+        elif k == S.EXTRA_POINT and fl & S.F_GOOD:
+            row(r[9])[S.XPM] += 1
+    return {p: v for p, v in box.items() if any(v)}
+
+
+# ---- the engine ------------------------------------------------------------------------------
+
+def test_each_teams_points_average_what_the_line_implies():
+    out = _run()
+    for side in ("home", "away"):
+        assert abs(out["points"][side] - out["implied"][side]) < 1.3, (out["points"], out["implied"])
+    assert out["implied"] == {"home": 26.5, "away": 20.0}
+    # the favourite wins about as often as a 6.5-point favourite does
+    assert 0.64 < out["p_home_win"] < 0.80, out["p_home_win"]
+
+
+def test_the_typical_game_is_the_median_game():
+    out = _run()
+    g = out["replays"]["typical"]
+    med = out["median"]
+    margin, total = g["home"] - g["away"], g["home"] + g["away"]
+    assert (margin > 0) == (med["margin"] > 0) or med["margin"] == 0, (g["home"], g["away"], med)
+    assert abs(margin - med["margin"]) <= 7 and abs(total - med["total"]) <= 10, (g["home"], g["away"], med)
+    # and it scores the way the typical game does: touchdowns, not a string of field goals
+    fgs = sum(1 for r in g["plays"] if r[7] == S.FIELD_GOAL and r[11] & S.F_GOOD)
+    tds = sum(1 for r in g["plays"] if r[11] & S.F_TD)
+    assert tds >= 3 and fgs <= 4, (tds, fgs)
+
+
+def test_the_other_games_are_what_they_say():
+    out = _run()
+    rp = out["replays"]
+    fav_home = out["median"]["margin"] > 0
+    if "upset" in rp:
+        assert (rp["upset"]["home"] > rp["upset"]["away"]) != fav_home
+    if "shootout" in rp and "defense" in rp:
+        assert rp["shootout"]["home"] + rp["shootout"]["away"] > rp["defense"]["home"] + rp["defense"]["away"]
+    if "blowout" in rp:
+        assert abs(rp["blowout"]["home"] - rp["blowout"]["away"]) >= 17
+    for k, g in rp.items():
+        assert 0 < g.get("share", 1) <= 1, k
+
+
+def test_a_game_is_the_same_game_from_the_same_inputs():
+    a = S.run(_inputs(), trials=600, date="2026-12-07", cal_rounds=2, cal_trials=300)
+    b = S.run(_inputs(), trials=600, date="2026-12-07", cal_rounds=2, cal_trials=300)
+    assert a["replays"]["typical"]["plays"] == b["replays"]["typical"]["plays"]
+    assert a["p_home_win"] == b["p_home_win"]
+
+
+def test_every_play_adds_up_to_the_score_and_the_box():
+    out = _run()
+    for kind, g in out["replays"].items():
+        plays = g["plays"]
+        assert plays[-1][7] == S.MARK and plays[-1][8] == S.M_FINAL, kind
+        assert (plays[-1][12], plays[-1][13]) == (g["home"], g["away"]), kind
+        prev = (0, 0)
+        for r in plays:
+            d = (r[12] - prev[0]) + (r[13] - prev[1])
+            assert d in (0, 1, 2, 3, 6), (kind, r)
+            prev = (r[12], r[13])
+        # the quarters go forward and the clock runs down within each
+        for a, b in zip(plays, plays[1:]):
+            assert b[0] >= a[0], (kind, a, b)
+            if b[0] == a[0] and b[7] != S.MARK and a[7] != S.MARK:
+                assert b[1] <= a[1] + 1, (kind, a, b)
+        # the engine's own box score is the plays, counted
+        derived = _box_from_plays(plays)
+        kept = {int(p): v for p, v in g["box"].items()}
+        assert derived == kept, (kind, {p: (derived.get(p), kept.get(p)) for p in set(derived) | set(kept)
+                                         if derived.get(p) != kept.get(p)})
+        # and every chance is a chance
+        assert all(0 <= r[14] <= 1000 for r in plays), kind
+
+
+def test_the_board_s_projections_are_what_the_players_do():
+    proj = {"HOM": {"HOM Receiver 1": {"receptions": 7.5, "rec_yds": 92.0}, "HOM Back": {"rush_att": 19.0, "rush_yds": 84.0}}}
+    out = _run(proj=proj, trials=2000)
+    pl = {p["name"]: p for p in out["players"]}
+    rec = pl["HOM Receiver 1"]["lines"]
+    back = pl["HOM Back"]["lines"]
+    assert abs(rec["receptions"]["mean"] - 7.5) / 7.5 < 0.1, rec["receptions"]
+    assert abs(rec["rec_yds"]["mean"] - 92) / 92 < 0.12, rec["rec_yds"]
+    assert abs(back["rush_att"]["mean"] - 19) / 19 < 0.1, back["rush_att"]
+    assert abs(back["rush_yds"]["mean"] - 84) / 84 < 0.12, back["rush_yds"]
+
+
+def test_the_board_s_touchdown_chance_is_who_scores():
+    td = {"HOM": {"HOM Tight End": 0.45}}
+    out = _run(td=td, trials=2000)
+    got = next(p for p in out["players"] if p["name"] == "HOM Tight End")["td"]
+    assert abs(got - 0.45) < 0.08, got
+
+
+def test_each_pick_is_counted_across_the_games_played():
+    props = [{"player": "HOM Receiver 1", "team": "HOM", "market": "rec_yds", "side": "over", "line": 60.5, "hit_prob": 0.55},
+             {"player": "HOM Receiver 1", "team": "HOM", "market": "rec_yds", "side": "under", "line": 60.5},
+             {"player": "HOM Back", "team": "HOM", "market": "anytime_td", "side": "over", "line": 0.5},
+             {"player": "Nobody", "team": "HOM", "market": "rec_yds", "side": "over", "line": 10.5},
+             {"player": "HOM Back", "team": "HOM", "market": "tackles_ast", "side": "over", "line": 1.5}]
+    out = _run(props=props)
+    got = out["props"]
+    assert len(got) == 3, got                              # nobody, and a market the game does not play, left out
+    over, under, td = got
+    assert abs(over["hit"] + under["hit"] + over["push"] - 1.0) < 1e-9
+    assert over["hit_prob"] == 0.55
+    assert 0.2 < td["hit"] < 0.8, td
+
+
+def test_the_win_chance_starts_at_the_simulation_s_own_and_ends_at_the_final():
+    out = _run()
+    g = out["replays"]["typical"]
+    first = g["plays"][0][14] / 1000
+    assert abs(first - out["p_home_win"]) < 0.12, (first, out["p_home_win"])
+    last = g["plays"][-1][14]
+    assert last == (1000 if g["home"] > g["away"] else 0 if g["home"] < g["away"] else 500)
+    # a timeout or a mark keeps the chance it was handed, never a reading of its own row
+    for a, b in zip(g["plays"], g["plays"][1:]):
+        if b[7] == S.TIMEOUT:
+            assert b[14] == a[14], (a, b)
+
+
+def test_overtime_ends_a_tied_game_and_both_teams_get_the_ball():
+    # an even game, many runs: the overtimes it plays end under the 2025 rule
+    m = S.Match(_inputs(spread=0.0, total=44.0))
+    M = m.pack()
+    seen = 0
+    for i in range(600):
+        st = [0] * (len(m.players) * S.NS)
+        rec: list = []
+        a, h, ot, _first = S.play(S._rng_for(77, i).random, M, st, rec)
+        if not ot:
+            continue
+        seen += 1
+        ot_plays = [r for r in rec if r[0] == 5 and r[7] in (S.RUN, S.PASS, S.INC, S.SACKED, S.INTERCEPTED, S.PUNT,
+                                                               S.FIELD_GOAL, S.KNEEL)]
+        # the 2025 regular-season rule: nobody wins on the first possession (but by a safety or a defensive score)
+        if a != h and ot_plays and not any(r[11] & (S.F_DEF | S.F_SAFETY) for r in rec if r[0] == 5):
+            assert len({r[3] for r in ot_plays}) == 2, rec[-8:]
+    assert seen >= 10, seen
+
+
+# ---- the board's inputs ------------------------------------------------------------------------
+
+def test_who_is_out_does_not_play_and_the_board_s_passer_starts():
+    games = [(2026, w, {"HOM Quarterback": {"pass_att": 33.0, "rush_att": 3.0, "rush_yds": 12.0},
+                        "HOM Backup": {"pass_att": 0.0},
+                        "HOM Receiver 1": {"targets": 9.0, "receptions": 6.0, "rec_yds": 80.0},
+                        "HOM Receiver 2": {"targets": 6.0, "receptions": 4.0, "rec_yds": 50.0},
+                        "HOM Gone": {"targets": 5.0, "receptions": 3.0, "rec_yds": 30.0} if w < 5 else {},
+                        "HOM Back": {"rush_att": 18.0, "rush_yds": 80.0, "targets": 2.0, "receptions": 2.0, "rec_yds": 10.0}})
+             for w in range(1, 9)]
+    for _s, _w, g in games:
+        for k in [p for p, v in g.items() if not v]:
+            del g[k]
+    logs = {"games": games, "positions": {}, "kicker": "HOM Kicker", "kick_rate": 0.9}
+    out = SB.out_players({"sports": {"nfl": [{"player": "HOM Receiver 2", "status": "Out"},
+                                             {"player": "HOM Back", "status": "Questionable"}]}})
+    t = SB.team_inputs("HOM", logs, {"HOM Backup": {"pass_yds": 210.0}}, out)
+    assert t["qb"] == "HOM Backup"                          # the board prices his passing
+    assert "HOM Receiver 2" not in t["receivers"]           # out on the report
+    assert "HOM Gone" not in t["receivers"]                 # not in the last three games, not on the board
+    assert "HOM Receiver 1" in t["receivers"] and "HOM Back" in t["rushers"]   # questionable still plays
+
+
+def test_the_board_gives_the_projections_the_chances_and_the_picks():
+    board = {"games": [{"home": "HOM", "away": "AWY", "spread": -3.5, "total": 44.5, "date": "2026-12-07", "kickoff": "13:00"},
+                       {"home": "X", "away": "Y", "spread": None, "total": 40}],
+             "recommendations": [
+                 {"player": "P1", "team": "HOM", "market": "rec_yds", "projection": 71.2, "side": "over", "line": 64.5,
+                  "recommended": True, "hit_prob": 0.6},
+                 {"player": "P1", "team": "HOM", "market": "rec_yds", "projection": 71.2, "side": "over", "line": 59.5},
+                 {"player": "P2", "team": "AWY", "market": "receptions", "projection": 5.1, "injury_status": "OUT"},
+                 {"player": "P3", "team": "ZZZ", "market": "rush_yds", "projection": 40, "recommended": True}],
+             "td_field": [{"player": "P1", "team": "HOM", "model_prob": 0.41}],
+             "most_likely": [{"player": "P1", "team": "HOM", "market": "receptions", "side": "over", "line": 4.5}]}
+    games = SB.board_games(board)
+    assert [(g["away"], g["home"]) for g in games] == [("AWY", "HOM")]
+    assert SB.projections(board) == {"HOM": {"P1": {"rec_yds": 71.2}}, "ZZZ": {"P3": {"rush_yds": 40.0}}}
+    assert SB._norm("Kenneth Walker III") == SB._norm("Kenneth Walker") != SB._norm("Kenneth Walker 2")
+    assert SB.td_chances(board) == {"HOM": {"P1": 0.41}}
+    picks = SB.game_props(board, games[0])
+    assert [(p["market"], p["kind"]) for p in picks] == [("receptions", "likely"), ("rec_yds", "edge")]
+
+
+def test_a_game_s_file_is_named_so_it_can_be_nothing_else():
+    assert SB.file_name({"date": "2026-12-07", "away": "GB", "home": "DET"}) == "nfl_sim_2026-12-07_GB_DET.json"
+    odd = SB.file_name({"date": "../../etc", "away": "../x", "home": "A/B"})
+    assert "/" not in odd and ".." not in odd and odd.startswith("nfl_sim_")
+
+
+def test_the_key_moves_with_the_line_and_not_with_noise():
+    a = SB.inputs_key(_inputs(spread=-6.5), 1, 10000)
+    assert a == SB.inputs_key(_inputs(spread=-6.5), 1, 10000)
+    assert a != SB.inputs_key(_inputs(spread=-7.0), 1, 10000)
+    assert a == SB.inputs_key(_inputs(spread=-6.6), 1, 10000)     # to the half point
+    assert a != SB.inputs_key(_inputs(spread=-6.5), 2, 10000)     # a new version plays again
+
+
+def test_the_file_is_members_only():
+    from engine import gate
+    name = "nfl_sim_2026-12-07_GB_DET.json"
+    assert not gate.is_free(name)
+    assert gate.full_board_file(name) == gate.FULL_DIR / name
+    assert gate.full_board_file("../" + name) is None
+
+
+# ---- the sweep and the page -------------------------------------------------------------------
+
+def test_the_sweep_plays_it_after_the_boards():
+    src = (ROOT / "launch.py").read_text()
+    sweep = src[src.index("def refresh_all("):]
+    sweep = sweep[:sweep.index("\n\ndef ")]
+    assert '_isolated("simgame", board=False): refresh_simgame(quiet=quiet)' in sweep
+    assert sweep.index("refresh_simgame") > sweep.index("refresh_nfl")
+    body = src[src.index("def refresh_simgame("):]
+    body = body[:body.index("\n\ndef ")]
+    assert '_run_build(["simgame_build.py"]' in body and '_resting_board("nfl")' in body
+
+
+def test_the_build_plays_a_board_into_the_members_folder(tmp=None):
+    import tempfile
+    import sqlite3
+    with tempfile.TemporaryDirectory() as d:
+        dbp = Path(d) / "h.db"
+        conn = sqlite3.connect(dbp)
+        conn.execute("CREATE TABLE player_game_logs (sport TEXT, season INTEGER, period TEXT, game_id TEXT, player TEXT,"
+                     " team TEXT, opponent TEXT, position TEXT, home INTEGER, market TEXT, value REAL)")
+        rows = []
+        for code in ("HOM", "AWY"):
+            t = _team(code)
+            for w in range(1, 9):
+                gid = f"g{w}{code}"
+                rows += [("nfl", 2026, str(w), gid, t["qb"], code, "OPP", "QB", 1, "pass_att", 34.0),
+                         ("nfl", 2026, str(w), gid, t["qb"], code, "OPP", "QB", 1, "rush_att", 3.0),
+                         ("nfl", 2026, str(w), gid, t["qb"], code, "OPP", "QB", 1, "rush_yds", 15.0),
+                         ("nfl", 2026, str(w), gid, t["kicker"], code, "OPP", "K", 1, "fg_att", 2.0),
+                         ("nfl", 2026, str(w), gid, t["kicker"], code, "OPP", "K", 1, "fg_made", 2.0)]
+                for name, v in t["receivers"].items():
+                    rows += [("nfl", 2026, str(w), gid, name, code, "OPP", t["positions"].get(name, "WR"), 1, m, x)
+                             for m, x in (("targets", 34 * v["share"]), ("receptions", 34 * v["share"] * v["catch"]),
+                                          ("rec_yds", 34 * v["share"] * v["catch"] * v["ypc"]))]
+                for name, v in t["rushers"].items():
+                    if name == t["qb"]:
+                        continue
+                    rows += [("nfl", 2026, str(w), gid, name, code, "OPP", "RB", 1, "rush_att", 26 * v["share"]),
+                             ("nfl", 2026, str(w), gid, name, code, "OPP", "RB", 1, "rush_yds", 26 * v["share"] * v["ypr"])]
+        conn.executemany("INSERT INTO player_game_logs VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows)
+        conn.commit()
+        conn.close()
+        board = {"games": [{"home": "HOM", "away": "AWY", "spread": -3.0, "total": 45.0, "date": "2099-01-01", "kickoff": "13:00"}]}
+        bp = Path(d) / "board.json"
+        bp.write_text(json.dumps(board))
+        out = Path(d) / "built"
+        code = ("import sys, json; sys.path.insert(0, %r)\n"
+                "import engine.db as D\n"
+                "o = D.connect\n"
+                "D.connect = lambda path=None: o(%r)\n"
+                "import simgame_build\n"
+                "sys.exit(simgame_build.main(['--board', %r, '--out', %r, '--trials', '400']))\n") % (
+            str(ROOT), str(dbp), str(bp), str(out))
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert "1 game(s) played" in r.stdout, r.stdout
+        f = out / "nfl_sim_2099-01-01_AWY_HOM.json"
+        doc = json.loads(f.read_text())
+        assert doc["replays"]["typical"]["plays"] and doc["key"] and doc["trials"] == 400
+        assert (out / (f.name + ".served")).read_text() == f.read_text()
+        # played again only when something moves
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
+        assert "0 game(s) played" in r.stdout and "1 kept" in r.stdout, r.stdout
+
+
+def test_the_nfl_game_page_opens_on_it():
+    det = (ROOT / "web" / "js" / "detail.js").read_text()
+    assert '<div id="gp-sec-sim" class="sg-slot"></div>' in det
+    assert 'simOn ? ["gp-sec-sim", "Sim game"] : null' in det
+    assert 'loadRoom("js/simgame.js", "css/simgame.css")' in det
+    assert "if (simOn) mountSimGame(g, simKept);" in det
+    # first among the sections, ahead of the lines and the report
+    i = det.index('<div id="gp-sec-sim" class="sg-slot"></div>')
+    assert i < det.index('<div class="gp-row" id="gp-sec-lines">') < det.index("    ${reportHTML}")
+    sw = (ROOT / "web" / "sw.js").read_text()
+    assert '"/js/simgame.js", "/css/simgame.css"' in sw
+
+
+def _node():
+    node = shutil.which("node") or "/opt/node22/bin/node"
+    return node if Path(node).exists() else None
+
+
+def test_the_page_counts_the_box_and_names_the_file_as_the_engine_does():
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    out = _run()
+    g = out["replays"]["typical"]
+    js = (ROOT / "web" / "js" / "simgame.js").read_text()
+    prog = ("global.window = {}; global.document = {};\n" + js + "\n"
+            "const sim = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const g = sim.replays.typical;\n"
+            "const box = window.QBSim.boxThrough(g.plays, g.plays.length - 1);\n"
+            "const words = g.plays.map((r, i) => window.QBSim.words(sim, r, g.plays[i + 1]).text);\n"
+            "process.stdout.write(JSON.stringify({box: [...box.entries()], file: window.QBSim.fileFor({date: '2026-12-07', away: 'GB', home: 'DET'}), words}));")
+    r = subprocess.run([node, "-e", prog], input=json.dumps(out), capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    assert got["file"] == SB.file_name({"date": "2026-12-07", "away": "GB", "home": "DET"})
+    keys = {"pa": S.PA, "pc": S.PC, "py": S.PY, "ptd": S.PTD, "pint": S.PINT, "ra": S.RA, "ry": S.RY, "rtd": S.RTD,
+            "tg": S.TG, "rec": S.REC, "recy": S.RECY, "rectd": S.RECTD, "fgm": S.FGM, "fga": S.FGA, "xpm": S.XPM, "sk": S.SK}
+    page = {}
+    for p, s in got["box"]:
+        line = [0] * S.NS
+        for k, v in s.items():
+            line[keys[k]] = v
+        if any(line):
+            page[int(p)] = line
+    assert page == {int(p): v for p, v in g["box"].items()}
+    # every play has words, and the touchdowns say so
+    assert all(w for w, r in zip(got["words"], g["plays"]) if r[7] != S.MARK or r[8] in (S.M_FINAL, S.M_HALF))
+    assert any("TOUCHDOWN" in w or "TD" in w for w in got["words"])
+
+
+def test_in_a_browser_the_viewer_plays_the_game():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    import rendercheck
+    out = _run()
+    body = json.dumps(out)
+    srv, port = rendercheck._serve()
+    errs = []
+    try:
+        with sync_playwright() as pw:
+            kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage"]}
+            if os.path.exists("/opt/pw-browsers/chromium"):
+                kw["executable_path"] = "/opt/pw-browsers/chromium"
+            browser = pw.chromium.launch(**kw)
+            try:
+                for width in (1280, 390):
+                    ctx = browser.new_context(viewport={"width": width, "height": 900}, service_workers="block")
+                    page = ctx.new_page()
+                    page.on("pageerror", lambda e: errs.append(str(e)))
+                    page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
+                    page.route("**/api/board/nfl_sim_*.json",
+                               lambda r: r.fulfill(status=200, content_type="application/json", body=body))
+                    page.add_init_script("try{localStorage.setItem('qb_intro_v1','1');}catch(e){}")
+                    page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="load")
+                    page.wait_for_function("typeof loadRoom === 'function'", timeout=15000)
+                    page.evaluate("""() => { const d = document.createElement('div'); d.id = 'sim-under-test';
+                        document.body.prepend(d);
+                        return loadRoom('js/simgame.js', 'css/simgame.css').then(() =>
+                          window.QBSim.mount(d, {game: {home: 'HOM', away: 'AWY', date: '2026-12-07'}, slug: 't'})); }""")
+                    page.wait_for_selector("#sim-under-test .sg canvas", timeout=15000)
+                    # clicked in the page: the app's own shell sits over a div added at the top of the body
+                    page.evaluate("document.querySelector('#sim-under-test #sg-start').click()")
+                    page.wait_for_timeout(1200)
+                    tick = page.inner_text("#sim-under-test #sg-ticker")
+                    assert tick.strip(), "the ticker says the play"
+                    page.evaluate("document.querySelector('#sim-under-test [data-sg=\"final\"]').click()")
+                    page.wait_for_timeout(300)
+                    board = page.inner_text("#sim-under-test #sg-board")
+                    assert "FINAL" in board, board
+                    g = out["replays"]["typical"]
+                    assert str(g["home"]) in board and str(g["away"]) in board, board
+                    assert "PASS" in page.inner_text("#sim-under-test #sg-box")
+                    assert page.inner_text("#sim-under-test .sg-said").strip()
+                    # no sideways scroll on a phone
+                    wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+                    assert wide <= 1, (width, wide)
+                    # and a reader without a subscription is told what it holds
+                    page.evaluate("""() => { const d = document.createElement('div'); d.id = 'sim-locked';
+                        document.body.prepend(d); window.QBSim.mount(d, {game: {home: 'HOM', away: 'AWY', date: '2026-12-07'}, locked: true}); }""")
+                    assert "subscription" in page.inner_text("#sim-locked")
+                    ctx.close()
+            finally:
+                browser.close()
+    finally:
+        srv.shutdown()
+    assert not errs, errs
+
+
+if __name__ == "__main__":
+    fails = 0
+    tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
+    for name, fn in tests:
+        try:
+            fn()
+            print(f"  ok  {name}")
+        except Exception as exc:                                    # noqa: BLE001
+            import traceback
+            fails += 1
+            print(f"FAIL  {name}: {type(exc).__name__}: {exc}")
+            traceback.print_exc(limit=4)
+    if fails:
+        print(f"{fails} test(s) failed.")
+        sys.exit(1)
+    print(f"{len(tests)} tests passed.")

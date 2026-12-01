@@ -9883,6 +9883,39 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**The Sim Game: watch the typical game of 10,000** (step 1103; 1 December; nothing to run; off without a deploy:
+`sudo ./deploy/setenv.sh SIM_GAME off`). Ethan's screen recording asked for it: every NFL game page now opens on a
+simulated game, played on the field snap by snap, with the scoreboard, a ticker naming every play, a banner on
+every score and turnover (the scorer's face, confetti on a touchdown), the win probability after each play and both
+box scores building as it goes. Under it: who won, covered and went over across the 10,000 games, the margins,
+the finals that came up most, each player's range, and every pick we post on the game counted across the games.
+
+- **How a game is played** (engine/simgame). Each snap: run or pass by down, distance, score and clock and the
+  team's own lean; the ball carrier or target by his share of his team's last eight games (engine/playsim's
+  profile, the injured and the gone taken off); yards drawn from his own yards a catch or a carry; sacks,
+  scrambles, interceptions, fumbles, penalties, punts, field goals by distance and kicker, fourth-down calls, extra
+  points and two-point tries, timeouts, the two-minute warning, kneel-downs, and the 2025 overtime rule.
+- **Anchored to the board.** Each team's points average what the line implies (an efficiency number a team, solved
+  over four calibration rounds), and each player's share, yards a catch or carry, his team's passing volume and who
+  scores near the goal line are pulled to the board's own projections and touchdown chances. On a test game the
+  sim's means landed within a few percent of every projection and within a tenth of a point of the line.
+- **The typical game is the median game:** of the 10,000, the one nearest the median margin and total, each
+  team's median touchdowns and each key player's median line, won by the median's winner. Five more are kept: the
+  upset, the nail-biter, the shootout, the defensive battle and the blowout, each the median game of its kind.
+- **Realism, measured** on four matchups: about 129 snaps a game, 5.4 yards a play, 63% completions, 39% on third
+  down, five sacks, two to three turnovers and an overtime in about 5% of games, close to the league's. Drives run
+  a little short (about twelve a team against eleven), so a game has about one more punt a side than a real one.
+- **Members only.** Each game is one file in the members' folder (nfl_sim_<date>_<away>_<home>.json), served by
+  the same door as the full board; a reader without a subscription sees what it holds. The sweep plays a game
+  again only when its line, a profile, a projection or who is out moves, within 45 seconds a sweep (150 when most
+  of the week is unplayed), so the week fills in over the first few sweeps after the deploy.
+
+**Round thirty-one: college basketball's first ten games, refused** (1 December; nothing to run). College runs the
+other way from the NBA early in a season: men came in over the board's number in their first games (points 6% over
+in the first five and 2% in the next five, assists 8% and 6%, threes 6% and 4%, rebounds 1%). A factor fitted on
+the other seasons failed every market in the board's season-games minutes mode at every size; assists passed only
+at an eighth and a quarter in the twenty-game mode. It stays out.
+
 **ALG. The NBA's first games of a season** (step 1102; 1 December; nothing to run; off without a deploy:
 `sudo ./deploy/setenv.sh NBA_EARLY_SEASON off`). In a man's first ten games of a season his twenty lean on last
 season's games, and the board's number ran high: on the NBA's walk, priced through the board as it stands (five

@@ -1,0 +1,1151 @@
+/* Qellys Book — the Sim Game, drawn near the top of every NFL game page.
+   ==========================================================================
+   Ethan, 2026-12-01, with a screen recording of another site's simulator:
+   "I want too add a feature starting with nfl where users can visually see a
+   fully simulated game like this video. We will take the median of the 10000
+   games we simulate and display it visually like this with touchdowns and all
+   that shit. ... add is so it can be seen on the game report page close too the
+   top. And also dive deaper into it and add more features and ideas too it too
+   make it better then intended"
+
+   engine/simgame plays each game 10,000 times, snap by snap, anchored to the
+   line's points and the board's own projections, and keeps the median game and
+   five of its kin (simgame_build.py writes one members' file a game,
+   nfl_sim_<date>_<away>_<home>.json, served at /api/board/<name>). This draws
+   one of those games: the field in perspective with twenty-two players, every
+   run, throw, kick and turnover moving on it, the scoreboard, the play ticker,
+   a banner on every score and turnover (the scorer's face, confetti on a
+   touchdown), the win probability after each play, and each team's box score
+   as it builds. Under it: what the 10,000 games said (who wins, covers, goes
+   over, the finals that came up most, the spread of margins), each player's
+   range, and every pick the board posts on this game counted across the games
+   played — beside the board's own chance, never in place of it.
+
+   LOADED ON FIRST USE (detail.js mountSimGame through app.js loadRoom), like
+   js/report.js: a page without an NFL game never fetches it. It runs in the
+   page's global scope and uses app.js helpers by name where they exist
+   (escapeHtml, teamMarkIn, teamsForSport, paidFetch, facePreview), each with a
+   plain fallback. */
+(function () {
+  "use strict";
+
+  // ---- what a recorded play holds (engine/simgame FIELDS) ----------------------------------
+  const Q = 0, CLK = 1, CA = 2, POS = 3, DN = 4, DIST = 5, YL = 6, KIND = 7, YDS = 8, A = 9, B = 10, FL = 11,
+    SH = 12, SA = 13, WP = 14;
+  const RUN = 0, PASS = 1, INC = 2, SACK = 3, INT = 4, PUNT = 5, FG = 6, KO = 7, XP = 8, TWO = 9, KNEEL = 10,
+    SPIKE = 11, PEN = 12, TOUT = 13, MARK = 14;
+  const F = { TD: 1, FIRST: 2, TURN: 4, FUM: 8, SAFETY: 16, OOB: 32, TB: 64, GOOD: 128, DEF: 256, DOWNS: 512,
+    ONSIDE: 1024, HAIL: 2048, RET: 4096, FAIR: 8192, SCR: 16384 };
+  const M_TWO_MIN = 1, M_QUARTER = 2, M_HALF = 3, M_OT = 4, M_FINAL = 5;
+  const PEN_NAMES = ["False start", "Offensive holding", "Defensive offside", "Pass interference", "Defensive holding"];
+  const KINDS = [
+    ["typical", "Typical game"], ["upset", "Upset"], ["thriller", "Nail-biter"], ["shootout", "Shootout"],
+    ["defense", "Defensive battle"], ["blowout", "Blowout"]];
+  const MARKET = { pass_yds: "Pass Yds", pass_att: "Pass Att", pass_cmp: "Completions", pass_td: "Pass TDs",
+    pass_int: "Interceptions", receptions: "Receptions", rec_yds: "Rec Yds", rush_att: "Carries",
+    rush_yds: "Rush Yds", rush_rec_yds: "Rush + Rec Yds", pass_rush_yds: "Pass + Rush Yds", anytime_td: "Anytime TD" };
+  const SPEEDS = [1, 2, 4, 8];
+
+  // ---- small helpers -----------------------------------------------------------------------
+  const esc = (v) => (typeof escapeHtml === "function" ? escapeHtml(String(v == null ? "" : v))
+    : String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]));
+  const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ease = (t) => { t = clamp(t, 0, 1); return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; };
+  const seg = (p, a, b) => clamp((p - a) / (b - a), 0, 1);
+  const pct = (x, d = 0) => `${(100 * (Number(x) || 0)).toFixed(d)}%`;
+  const ord = (n) => ["", "1ST", "2ND", "3RD", "4TH"][n] || `${n}TH`;
+  const clockText = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  const qText = (q) => (q >= 5 ? "OT" : `Q${q}`);
+  const reduced = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  function short(name) {
+    const parts = String(name || "").trim().split(/\s+/);
+    if (parts.length < 2) return String(name || "").toUpperCase();
+    return `${parts[0][0]}.${parts.slice(1).join(" ").toUpperCase()}`;
+  }
+  function last(name) {
+    const parts = String(name || "").trim().split(/\s+/).filter((w) => !/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(w));
+    return (parts[parts.length - 1] || "").toUpperCase();
+  }
+  function teamInfo(code) {
+    const t = (typeof teamsForSport === "function" ? teamsForSport("nfl") : {})[code] || {};
+    return { code, nick: t.nick || code, name: t.name || code, primary: t.primary || "#5a6b7d",
+      secondary: t.secondary || "#202020", tertiary: t.tertiary || "#cccccc" };
+  }
+  function mark(code, size) {
+    return typeof teamMarkIn === "function" ? teamMarkIn("nfl", code, size) : `<b class="sg-code">${esc(code)}</b>`;
+  }
+  function rgb(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
+    if (!m) return [90, 107, 125];
+    const v = parseInt(m[1], 16);
+    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  }
+  const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  /* Each club in a colour the other is not, and that reads on the grass: the
+     away side steps to its second (or third) colour when the two firsts are
+     near each other, and a colour too dark for the field is lifted. */
+  function sideColours(away, home) {
+    let a = away.primary, h = home.primary;
+    if (dist3(rgb(a), rgb(h)) < 110) {
+      const alt = [away.secondary, away.tertiary].find((c) => dist3(rgb(c), rgb(h)) >= 110 && luma(rgb(c)) > 40);
+      if (alt) a = alt;
+    }
+    const lift = (c) => (luma(rgb(c)) < 38 ? mix(c, "#ffffff", 0.35) : c);
+    return [lift(a), lift(h)];
+  }
+  function mix(c1, c2, t) {
+    const a = rgb(c1), b = rgb(c2);
+    return `rgb(${Math.round(lerp(a[0], b[0], t))},${Math.round(lerp(a[1], b[1], t))},${Math.round(lerp(a[2], b[2], t))})`;
+  }
+  function seeded(n) {
+    let s = (n * 2654435761) >>> 0;
+    return () => { s = (s ^ (s << 13)) >>> 0; s = (s ^ (s >>> 17)) >>> 0; s = (s ^ (s << 5)) >>> 0; return s / 4294967296; };
+  }
+
+  // ---- the file ------------------------------------------------------------------------------
+  function fileFor(g) {
+    const date = String(g.date || "").replace(/[^0-9-]/g, "").slice(0, 10);
+    const code = (c) => String(c || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 6).toUpperCase();
+    return `nfl_sim_${date}_${code(g.away)}_${code(g.home)}.json`;
+  }
+  const CACHE = new Map();
+  async function load(name) {
+    const hit = CACHE.get(name);
+    if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.doc;
+    let res;
+    try {
+      res = typeof paidFetch === "function" ? await paidFetch(name) : await fetch(`/api/board/${name}`);
+    } catch (e) { return { error: "net" }; }
+    if (!res || !res.ok) return { error: res && (res.status === 401 || res.status === 402) ? "locked" : "missing" };
+    try {
+      const doc = await res.json();
+      if (!doc || !doc.replays) return { error: doc && doc.locked ? "locked" : "missing" };
+      CACHE.set(name, { at: Date.now(), doc });
+      return doc;
+    } catch (e) { return { error: "missing" }; }
+  }
+
+  // ---- the play's words ------------------------------------------------------------------------
+  function words(sim, r, nxt) {
+    const ro = sim.roster || [];
+    const nm = (i) => (i >= 0 && ro[i] ? short(ro[i][0]) : "");
+    const codes = [sim.away, sim.home];
+    const team = codes[r[POS]], other = codes[1 - r[POS]];
+    const fl = r[FL];
+    const k = r[KIND], y = r[YDS];
+    const yards = (v) => (v === 0 ? "NO GAIN" : `${v}`);
+    const tail = (s) => s + (fl & F.TD && !(fl & F.DEF) ? " — TOUCHDOWN" : "")
+      + (fl & F.SAFETY ? " — SAFETY" : "")
+      + (fl & F.FUM && fl & F.TURN ? ` — FUMBLE, ${other} BALL` : "")
+      + (fl & F.DOWNS ? " — TURNOVER ON DOWNS" : "")
+      + (fl & F.FIRST && !(fl & F.TD) && k !== PEN ? " — FIRST DOWN" : "");
+    if (k === RUN) {
+      const who = nm(r[A]);
+      if (fl & F.SCR) return { tag: "RUN", tone: "run", text: tail(`${who} SCRAMBLES FOR ${yards(y)}`) };
+      return { tag: fl & F.TD ? "SCORE" : "RUN", tone: fl & F.TD ? "score" : "run",
+        text: tail(fl & F.TD ? `${who} ${y}-YD TD RUN` : `${who} RUSH FOR ${yards(y)}`) };
+    }
+    if (k === PASS) {
+      if (fl & F.TD) return { tag: "SCORE", tone: "score", text: `${nm(r[A])} ${y}-YD TD PASS TO ${nm(r[B])}${fl & F.HAIL ? " — HAIL MARY!" : ""}` };
+      return { tag: "PASS", tone: "pass", text: tail(`${nm(r[A])} PASS TO ${nm(r[B])} FOR ${yards(y)}`) };
+    }
+    if (k === INC) return { tag: "INCOMPLETE", tone: "dim", text: tail(`${nm(r[A])} PASS INCOMPLETE${r[B] >= 0 ? ` TO ${nm(r[B])}` : ""}${fl & F.HAIL ? " (HAIL MARY)" : ""}`) };
+    if (k === SACK) return { tag: fl & F.SAFETY ? "SCORE" : "SACK", tone: fl & F.SAFETY ? "score" : "bad", text: tail(`${nm(r[A])} SACKED FOR ${y}`) };
+    if (k === INT) {
+      return { tag: "TURNOVER", tone: "bad", text: `${nm(r[A])} PASS INTERCEPTED${r[B] >= 0 ? ` (INTENDED FOR ${nm(r[B])})` : ""}`
+        + (fl & F.TD ? ` — RETURNED FOR A ${other} TOUCHDOWN` : `, ${other} BALL`) };
+    }
+    if (k === PUNT) {
+      const how = fl & F.TD ? ` — RETURNED FOR A ${other} TOUCHDOWN` : fl & F.TB ? " — TOUCHBACK" : fl & F.FAIR ? " — FAIR CATCH" : " — RETURNED";
+      return { tag: fl & F.TD ? "SCORE" : "PUNT", tone: fl & F.TD ? "score" : "kick", text: `${team} PUNTS ${y} YDS${how}` };
+    }
+    if (k === FG) return { tag: fl & F.GOOD ? "SCORE" : "KICK", tone: fl & F.GOOD ? "score" : "bad",
+      text: `${nm(r[A])} ${y}-YD FIELD GOAL ${fl & F.GOOD ? "IS GOOD" : "IS NO GOOD"}` };
+    if (k === KO) {
+      if (fl & F.ONSIDE) {
+        const kept = nxt && nxt[POS] === r[POS];
+        return { tag: "KICK", tone: kept ? "score" : "kick", text: `${team} ONSIDE KICK — ${kept ? `RECOVERED BY ${team}!` : `${other} RECOVERS`}` };
+      }
+      if (fl & F.TD) return { tag: "SCORE", tone: "score", text: `KICKOFF RETURNED FOR A ${other} TOUCHDOWN!` };
+      if (fl & F.TB) return { tag: "KICK", tone: "kick", text: `${nm(r[A]) || team} KICKS OFF — TOUCHBACK` };
+      const spot = nxt ? nxt[YL] : 25;
+      return { tag: "KICK", tone: "kick", text: `${nm(r[A]) || team} KICKS OFF — RETURNED TO THE ${other} ${spot}` };
+    }
+    if (k === XP) return { tag: "SCORE", tone: fl & F.GOOD ? "score" : "bad", text: `${nm(r[A])} EXTRA POINT ${fl & F.GOOD ? "IS GOOD" : "IS NO GOOD"}` };
+    if (k === TWO) return { tag: "SCORE", tone: fl & F.GOOD ? "score" : "bad", text: `${team} TWO-POINT TRY ${fl & F.GOOD ? "IS GOOD" : "FAILS"}` };
+    if (k === KNEEL) return { tag: "RUN", tone: "dim", text: `${nm(r[A])} KNEELS` };
+    if (k === SPIKE) return { tag: "PASS", tone: "dim", text: `${nm(r[A])} SPIKES IT TO STOP THE CLOCK` };
+    if (k === PEN) {
+      const off = r[B] <= 1;
+      return { tag: "PENALTY", tone: "flag", text: `FLAG: ${PEN_NAMES[r[B]] || "Penalty"}`.toUpperCase()
+        + ` ON ${off ? team : other}, ${Math.abs(y)} YARD${Math.abs(y) === 1 ? "" : "S"}${fl & F.FIRST ? " — FIRST DOWN" : ""}` };
+    }
+    if (k === TOUT) return { tag: "TIMEOUT", tone: "dim", text: `TIMEOUT ${codes[r[POS]]} (${y} LEFT)` };
+    if (k === MARK) {
+      const t = { [M_TWO_MIN]: "TWO-MINUTE WARNING", [M_QUARTER]: `END OF ${qText(r[Q])}`, [M_HALF]: "HALFTIME",
+        [M_OT]: "END OF REGULATION — OVERTIME", [M_FINAL]: "FINAL" }[y] || "";
+      return { tag: y === M_FINAL ? "FINAL" : "CLOCK", tone: "dim", text: y === M_FINAL ? `FINAL: ${sim.away} ${r[SA]}, ${sim.home} ${r[SH]}` : t };
+    }
+    return { tag: "PLAY", tone: "dim", text: "" };
+  }
+
+  /* The banner a play earns, or null. */
+  function banner(sim, r, nxt) {
+    const fl = r[FL], k = r[KIND];
+    const codes = [sim.away, sim.home];
+    const w = words(sim, r, nxt);
+    const scorer = fl & F.DEF ? 1 - r[POS] : r[POS];
+    if (fl & F.TD) {
+      const who = k === PASS ? r[B] : k === RUN ? r[A] : -1;
+      return { title: "TOUCHDOWN", side: scorer, sub: w.text, face: who, confetti: true, big: true };
+    }
+    if (fl & F.SAFETY) return { title: "SAFETY", side: 1 - r[POS], sub: w.text, big: true };
+    if (k === FG) return { title: fl & F.GOOD ? "FIELD GOAL" : "NO GOOD", side: r[POS], sub: w.text, face: r[A], good: !!(fl & F.GOOD) };
+    if (k === INT) return { title: "INTERCEPTION", side: 1 - r[POS], sub: w.text, bad: true };
+    if (fl & F.FUM && fl & F.TURN) return { title: "FUMBLE", side: 1 - r[POS], sub: w.text, bad: true };
+    if (fl & F.DOWNS) return { title: "TURNOVER ON DOWNS", side: 1 - r[POS], sub: w.text, bad: true };
+    if (k === KO && fl & F.ONSIDE && nxt && nxt[POS] === r[POS]) return { title: "ONSIDE KICK!", side: r[POS], sub: w.text };
+    if (k === TWO && fl & F.GOOD) return { title: "TWO-POINT TRY GOOD", side: r[POS], sub: w.text };
+    if (k === SACK) return { title: "SACK", side: 1 - r[POS], sub: w.text, small: true };
+    if ((k === PASS || k === RUN) && r[YDS] >= 25) return { title: "BIG PLAY", side: r[POS], sub: w.text, face: k === PASS ? r[B] : r[A], small: true };
+    if (k === MARK && r[YDS] === M_HALF) return { title: "HALFTIME", side: -1, sub: `${codes[0]} ${r[SA]} · ${codes[1]} ${r[SH]}`, small: true };
+    if (k === MARK && r[YDS] === M_OT) return { title: "OVERTIME", side: -1, sub: `Tied ${r[SH]}–${r[SA]} after four quarters`, small: true };
+    return null;
+  }
+
+  // ---- the box score, built play by play (the same counting as engine/simgame.play) ---------
+  function boxThrough(plays, upto) {
+    const box = new Map();
+    const row = (i) => { if (!box.has(i)) box.set(i, { pa: 0, pc: 0, py: 0, ptd: 0, pint: 0, ra: 0, ry: 0, rtd: 0, tg: 0, rec: 0, recy: 0, rectd: 0, fgm: 0, fga: 0, xpm: 0, sk: 0 }); return box.get(i); };
+    for (let j = 0; j <= upto && j < plays.length; j++) {
+      const r = plays[j], k = r[KIND], fl = r[FL], y = r[YDS];
+      if (k === RUN) { const s = row(r[A]); s.ra++; s.ry += y; if (fl & F.TD) s.rtd++; }
+      else if (k === PASS) {
+        const q = row(r[A]); q.pa++; q.pc++; q.py += y; if (fl & F.TD) q.ptd++;
+        const t = row(r[B]); t.tg++; t.rec++; t.recy += y; if (fl & F.TD) t.rectd++;
+      } else if (k === INC) { row(r[A]).pa++; if (r[B] >= 0) row(r[B]).tg++; }
+      else if (k === INT) { const q = row(r[A]); q.pa++; q.pint++; if (r[B] >= 0) row(r[B]).tg++; }
+      else if (k === SACK) row(r[A]).sk++;
+      else if (k === KNEEL) { const s = row(r[A]); s.ra++; s.ry -= 1; }
+      else if (k === SPIKE) row(r[A]).pa++;
+      else if (k === FG) { const s = row(r[A]); s.fga++; if (fl & F.GOOD) s.fgm++; }
+      else if (k === XP && fl & F.GOOD) row(r[A]).xpm++;
+    }
+    return box;
+  }
+
+  // ---- the field ------------------------------------------------------------------------------
+  const FIELD_W = 53.33;
+  const homeRight = (q) => q === 1 || q === 3 || q >= 5;
+  const attackRight = (q, pos) => (pos === 1) === homeRight(q);
+  const absX = (q, pos, yl) => (attackRight(q, pos) ? yl : 100 - yl);
+
+  function Geo(w, h) {
+    const top = h * 0.12, bot = h * 0.95, k = 0.32;
+    const nearHalf = w * 0.485, farHalf = w * 0.39;
+    const f = (t) => (t * (1 + k * t)) / (1 + k);
+    return {
+      w, h,
+      p(X, Y) {
+        const t = clamp(Y / FIELD_W, -0.2, 1.2), ft = f(t);
+        const half = lerp(farHalf, nearHalf, ft);
+        return [w / 2 + ((X - 50) / 61) * half, lerp(top, bot, ft), lerp(0.78, 1.0, ft)];
+      },
+    };
+  }
+
+  /* Twenty-two places for a snap at absolute yard X0 going ``dir``: [x, y]
+     pairs, offense first (LT LG C RG RT TE QB RB WR1 WR2 SLOT), then defense
+     (four linemen, three backers, two corners, two safeties). */
+  function formation(X0, dir, shotgun) {
+    const o = [[0.7, 23.6], [0.7, 25.1], [0.7, 26.65], [0.7, 28.2], [0.7, 29.7], [0.9, 31.4],
+      [shotgun ? 5 : 1.2, 26.65], [shotgun ? 5.2 : 6.5, shotgun ? 24.4 : 26.65], [1, 6.5], [1, 47.2], [1.6, 13.5]];
+    const d = [[1.1, 23.4], [1.1, 25.9], [1.1, 27.6], [1.1, 30.1], [4.8, 20.5], [4.6, 26.65], [4.8, 33.0],
+      [6.5, 7.2], [6.5, 46.4], [12.5, 18.5], [12.5, 35.2]];
+    return o.map(([dx, y]) => [X0 - dir * dx, y]).concat(d.map(([dx, y]) => [X0 + dir * dx, y]));
+  }
+
+  /* Where everybody is ``p`` of the way through play ``i``: {pl: [[x, y, side, tag]], ball: [x, y, h],
+     carrier, label, flag}. */
+  function frame(st, i, p) {
+    const sim = st.sim, plays = st.game.plays;
+    let r = plays[i];
+    let k = r[KIND];
+    // a timeout or a mark shows the next snap's set-up, still
+    if (k === TOUT || k === MARK) {
+      let j = i + 1;
+      while (j < plays.length && (plays[j][KIND] === TOUT || plays[j][KIND] === MARK)) j++;
+      if (j >= plays.length) { j = i - 1; while (j > 0 && (plays[j][KIND] === TOUT || plays[j][KIND] === MARK)) j--; }
+      if (j < 0 || j >= plays.length) return null;
+      return frame(st, j, plays[j][KIND] === TOUT || plays[j][KIND] === MARK ? 0 : (j < i ? 1 : 0));
+    }
+    const nxt = plays[i + 1];
+    const q = r[Q], pos = r[POS], dir = attackRight(q, pos) ? 1 : -1;
+    const fl = r[FL], y = r[YDS];
+    const rnd = seeded(i + 7);
+    const off = pos, def = 1 - pos;
+    const X = (yl) => absX(q, pos, yl);
+    const nextStart = () => (nxt && nxt[KIND] !== MARK && nxt[KIND] !== TOUT ? absX(nxt[Q], nxt[POS], nxt[YL]) : null);
+    if (k === KO) {
+      const Xk = X(35), land = clamp(X(35 + y), -8, 108);
+      const recv = clamp(nextStart() == null ? X(75) : nextStart(), -9, 109);
+      const pl = [];
+      for (let n = 0; n < 11; n++) {                      // the kicking team runs down
+        const yy = 3 + n * 4.75;
+        const x = lerp(Xk - dir * (n === 5 ? 6 : 1), lerp(Xk, recv, 0.85), ease(seg(p, 0.15, 0.95)));
+        pl.push([x, n === 5 ? 26.65 : yy, off, n === 5 ? "K" : ""]);
+      }
+      const retY = 26.65 + (rnd() - 0.5) * 8;
+      for (let n = 0; n < 11; n++) {                      // the return team sets up deep
+        const base = [Xk + dir * (12 + (n % 4) * 3), 6 + n * 4.3];
+        const x = lerp(base[0], recv - dir * (2 + (n % 3)), ease(seg(p, 0.45, 0.95)));
+        pl.push([x, lerp(base[1], retY + (n - 5) * 1.4, ease(seg(p, 0.5, 0.95))), def, ""]);
+      }
+      const ret = fl & F.TB ? null : [lerp(land, recv, ease(seg(p, 0.62, 0.95))), retY];
+      if (ret) pl.push([ret[0], ret[1], def, "R"]);
+      let ball;
+      if (p < 0.6) { const t = seg(p, 0.15, 0.6); ball = [lerp(Xk, land, t), lerp(26.65, retY, t), Math.sin(Math.PI * t) * 22]; }
+      else ball = ret ? [ret[0], ret[1], 1] : [land, 26.65, 0];
+      return { pl, ball, label: ret && p > 0.6 ? { at: ret, text: "RETURN" } : null };
+    }
+    if (k === PUNT) {
+      const X0 = X(r[YL]), land = clamp(X(r[YL] + y), -8, 108);
+      const recv = clamp(nextStart() == null ? land : nextStart(), -9, 109);
+      const pl = formation(X0, dir, true).map(([x, yy], n) => {
+        if (n < 11) return [lerp(x, lerp(x, land, 0.75), ease(seg(p, 0.3, 0.95))), yy, off, n === 6 ? "P" : ""];
+        return [lerp(x, recv - dir * (2 + (n % 4)), ease(seg(p, 0.35, 0.95))), lerp(yy, 26.65 + (n - 16) * 1.5, ease(seg(p, 0.4, 0.95))), def, ""];
+      });
+      pl[6] = [X0 - dir * 14, 26.65, off, "P"];
+      const retting = !(fl & (F.TB | F.FAIR));
+      const ret = [lerp(land, recv, retting ? ease(seg(p, 0.62, 0.95)) : 0), 26.65];
+      pl.push([ret[0], ret[1], def, "R"]);
+      let ball;
+      if (p < 0.2) ball = [lerp(X0, X0 - dir * 14, seg(p, 0.1, 0.2)), 26.65, 1];
+      else if (p < 0.62) { const t = seg(p, 0.2, 0.62); ball = [lerp(X0 - dir * 14, land, t), 26.65, Math.sin(Math.PI * t) * 20]; }
+      else ball = fl & F.TB ? [land, 26.65, 0] : [ret[0], ret[1], 1];
+      return { pl, ball, label: p > 0.62 && retting ? { at: ret, text: "RETURN" } : null };
+    }
+    if (k === FG || k === XP) {
+      const X0 = X(r[YL]), hold = X0 - dir * 7;
+      const goalX = dir > 0 ? 110 : -10;
+      const good = !!(fl & F.GOOD);
+      const pl = formation(X0, dir, false).map(([x, yy], n) => [n >= 11 ? lerp(x, X0 + dir * 0.5, ease(seg(p, 0.2, 0.5))) : x, yy, n < 11 ? off : def, ""]);
+      pl[6] = [hold, 26.65, off, "H"];
+      pl[7] = [hold - dir * 2, 25.4, off, "K"];
+      const t = seg(p, 0.25, 0.78);
+      const missY = (rnd() < 0.5 ? -1 : 1) * (4.2 + rnd() * 3);
+      const ball = p < 0.25 ? [lerp(X0, hold, seg(p, 0.12, 0.25)), 26.65, 0.5]
+        : [lerp(hold, goalX, t), 26.65 + (good ? 0 : missY * t), Math.sin(Math.PI * t * 0.6) * 16 + t * 4];
+      return { pl, ball, label: { at: [hold - dir * 2, 25.4], text: last((sim.roster[r[A]] || [""])[0]) || "K" } };
+    }
+    // ---- a play from scrimmage (run, pass, sack, kneel, spike, penalty, two-point try)
+    const X0 = X(r[YL]);
+    const passing = k === PASS || k === INC || k === INT || k === SACK || k === SPIKE || (k === RUN && fl & F.SCR)
+      || (k === TWO && r[B] >= 0);
+    const base = formation(X0, dir, passing || k === SPIKE);
+    const endX = k === PEN ? X(r[YL] + y) : clamp(X(r[YL] + y), -9.5, 109.5);
+    const pl = base.map(([x, yy], n) => [x, yy, n < 11 ? off : def, ""]);
+    const ro = sim.roster || [];
+    const posOf = (pi) => (pi >= 0 && ro[pi] ? ro[pi][2] : "");
+    // which dot is the man the play is about
+    const recDot = (pi) => {
+      const ps = posOf(pi);
+      if (ps === "TE") return 5;
+      if (ps === "RB" || ps === "FB" || ps === "HB") return 7;
+      const order = (st.wrOrder[pos] || []);
+      const at = order.indexOf(pi);
+      return at === 1 ? 9 : at === 2 ? 10 : 8;
+    };
+    const go = ease(seg(p, 0.18, 0.95));
+    let ball = [X0, 26.65, 0.3];
+    let carrier = -1;
+    let labelText = "";
+    const snap = seg(p, 0.12, 0.2);
+    // the lines engage, receivers run their routes
+    for (let n = 0; n < 5; n++) pl[n][0] = base[n][0] + dir * 0.8 * ease(seg(p, 0.18, 0.4));
+    for (let n = 11; n < 15; n++) pl[n][0] = base[n][0] - dir * 0.5 * ease(seg(p, 0.18, 0.4));
+    if (k === KNEEL || k === SPIKE) {
+      pl[6] = [lerp(base[6][0], X0 - dir * 1, snap), 26.65, off, "QB"];
+      carrier = 6;
+      ball = [pl[6][0], 26.65, k === SPIKE && p > 0.4 ? 0 : 1];
+      labelText = last((ro[r[A]] || [""])[0]);
+    } else if (k === PEN) {
+      const flagAt = [X0 + dir * (r[B] <= 1 ? -3 : 3), 26.65 + (rnd() - 0.5) * 10];
+      const moved = ease(seg(p, 0.55, 0.9));
+      ball = [lerp(X0, endX, moved), 26.65, 0];
+      return { pl, ball, flag: p > 0.25 ? flagAt : null, label: null };
+    } else if (passing && k !== RUN) {
+      const dropX = X0 - dir * 7;
+      pl[6] = [lerp(base[6][0], dropX, ease(seg(p, 0.15, 0.38))), 26.65, off, "QB"];
+      // routes
+      const depth = [14, 17, 10];
+      for (let n = 8; n < 11; n++) {
+        const t = ease(seg(p, 0.18, 0.7));
+        pl[n][0] = base[n][0] + dir * depth[n - 8] * t;
+        pl[n][1] = lerp(base[n][1], base[n][1] + (base[n][1] < 26.65 ? 5 : -5), t);
+      }
+      pl[5][0] = base[5][0] + dir * 7 * ease(seg(p, 0.18, 0.6));
+      pl[7][0] = lerp(base[7][0], X0 + dir * 2, ease(seg(p, 0.2, 0.6)));
+      pl[7][1] = lerp(base[7][1], 14, ease(seg(p, 0.2, 0.6)));
+      if (k === SACK) {
+        const sackX = endX;
+        pl[6][0] = lerp(pl[6][0], sackX, ease(seg(p, 0.38, 0.8)));
+        for (let n = 11; n < 15; n++) { pl[n][0] = lerp(pl[n][0], sackX + dir * (n - 12) * 0.6, ease(seg(p, 0.25, 0.8))); pl[n][1] = lerp(pl[n][1], 26.65 + (n - 13) * 1.2, ease(seg(p, 0.25, 0.8))); }
+        carrier = 6;
+        ball = [pl[6][0], pl[6][1], 1];
+        labelText = last((ro[r[A]] || [""])[0]);
+      } else {
+        const td = recDot(r[B]);
+        const air = k === INT ? y : k === PASS ? (fl & F.HAIL ? y : clamp(Math.round(y * (0.45 + rnd() * 0.4)), 1, Math.max(1, y))) : 8 + Math.round(rnd() * 10);
+        const catchX = clamp(X(r[YL] + air), -9, 109);
+        const catchY = clamp(base[td][1] + (base[td][1] < 26.65 ? 4 : -4) + (rnd() - 0.5) * 6, 3, 50);
+        // the target runs to where the ball is going
+        pl[td][0] = lerp(base[td][0], catchX, ease(seg(p, 0.18, 0.62)));
+        pl[td][1] = lerp(base[td][1], catchY, ease(seg(p, 0.18, 0.62)));
+        const throwT = seg(p, 0.4, 0.62);
+        if (p < 0.4) { ball = [pl[6][0], 26.65, 1.4]; carrier = 6; }
+        else if (p < 0.62) ball = [lerp(dropX, catchX, throwT), lerp(26.65, catchY, throwT), 1.6 + Math.sin(Math.PI * throwT) * Math.min(12, 3 + Math.abs(catchX - dropX) * 0.25)];
+        if (k === PASS) {
+          // the catch, then the run after it
+          const after = ease(seg(p, 0.62, 0.93));
+          const endY = clamp(catchY + (rnd() - 0.5) * 10, 2, 51);
+          if (p >= 0.62) { pl[td][0] = lerp(catchX, endX, after); pl[td][1] = lerp(catchY, endY, after); ball = [pl[td][0], pl[td][1], 1]; carrier = td; }
+          labelText = last((ro[r[B]] || [""])[0]);
+        } else if (k === INC) {
+          if (p >= 0.62) ball = [catchX + dir * 2 * seg(p, 0.62, 0.75), catchY, Math.max(0, 1.6 - 6 * seg(p, 0.62, 0.72))];
+          labelText = last((ro[r[B]] || [""])[0]);
+        } else if (k === INT) {
+          const thief = catchY < 26.65 ? 18 : 19;      // a corner on the target's side
+          const back = nextStart();
+          const retX = fl & F.TD ? (dir > 0 ? -5 : 105) : back == null ? catchX : back;
+          pl[thief][0] = lerp(base[thief][0], catchX, ease(seg(p, 0.2, 0.62)));
+          pl[thief][1] = lerp(base[thief][1], catchY, ease(seg(p, 0.2, 0.62)));
+          if (p >= 0.62) { pl[thief][0] = lerp(catchX, retX, ease(seg(p, 0.62, 0.95))); ball = [pl[thief][0], pl[thief][1], 1]; carrier = thief; }
+          labelText = "INTERCEPTED";
+        }
+        // the corners and safeties follow the ball
+        const target = [pl[td][0], pl[td][1]];
+        for (let n = 17; n < 22; n++) {
+          if (carrier === n) continue;
+          const w = ease(seg(p, 0.25, 0.95)) * 0.8;
+          pl[n][0] = lerp(pl[n][0], target[0] + dir * (n - 19) * 0.7, w);
+          pl[n][1] = lerp(pl[n][1], target[1] + (n - 19) * 1.6, w);
+        }
+        for (let n = 15; n < 17; n++) {
+          const w = ease(seg(p, 0.4, 0.95)) * 0.6;
+          pl[n][0] = lerp(pl[n][0], ball[0], w); pl[n][1] = lerp(pl[n][1], ball[1] + (n - 15.5) * 3, w);
+        }
+      }
+    } else {
+      // a carry (a scramble starts as a dropback)
+      const qbRun = r[A] >= 0 && posOf(r[A]) === "QB";
+      const c = qbRun ? 6 : 7;
+      const gapY = 26.65 + (rnd() - 0.5) * 14;
+      const endY = clamp(gapY + (rnd() - 0.5) * 14, 2, 51);
+      if (!qbRun) {
+        pl[6][0] = lerp(base[6][0], X0 - dir * 3, snap);
+        const hand = seg(p, 0.2, 0.34);
+        const toLine = ease(seg(p, 0.3, 0.5));
+        const downfield = ease(seg(p, 0.5, 0.93));
+        pl[c][0] = lerp(lerp(base[c][0], X0 - dir * 3, hand), endX < X0 === dir > 0 ? endX : X0, toLine);
+        if (p > 0.5) pl[c][0] = lerp(X0, endX, downfield);
+        pl[c][1] = p < 0.5 ? lerp(base[c][1], gapY, toLine) : lerp(gapY, endY, downfield);
+        ball = p < 0.25 ? [X0, 26.65, 0.5] : [pl[c][0], pl[c][1], 1];
+      } else {
+        const drop = ease(seg(p, 0.15, 0.35));
+        const run = ease(seg(p, 0.38, 0.93));
+        pl[c][0] = p < 0.38 ? lerp(base[6][0], X0 - dir * (fl & F.SCR ? 6 : 2), drop) : lerp(X0 - dir * (fl & F.SCR ? 6 : 2), endX, run);
+        pl[c][1] = p < 0.38 ? 26.65 : lerp(26.65, endY, run);
+        ball = [pl[c][0], pl[c][1], 1];
+      }
+      carrier = c;
+      labelText = last((ro[r[A]] || [""])[0]);
+      for (let n = 8; n < 11; n++) pl[n][0] = base[n][0] + dir * 5 * ease(seg(p, 0.18, 0.6));
+    }
+    // the defence closes on the ball
+    if (carrier >= 0 && k !== SACK) {
+      for (let n = 11; n < 22; n++) {
+        if (n === carrier) continue;
+        const w = ease(seg(p, 0.3, 0.95)) * (n < 15 ? 0.55 : n < 18 ? 0.75 : 0.65);
+        const off2 = ((n * 37) % 7 - 3) * 0.8;
+        pl[n][0] = lerp(pl[n][0], ball[0] + dir * (1.2 + Math.abs(off2) * 0.3), w);
+        pl[n][1] = lerp(pl[n][1], ball[1] + off2, w);
+      }
+    }
+    if (carrier >= 0 && pl[carrier]) pl[carrier][3] = "*";
+    const at = carrier >= 0 ? [pl[carrier][0], pl[carrier][1]] : [ball[0], ball[1]];
+    return { pl, ball, label: labelText ? { at, text: labelText } : null };
+  }
+
+  function drawField(st, g, play, fr, conf) {
+    const { ctx, w, h } = st.cv;
+    const sim = st.sim;
+    const q = play ? play[Q] : 1;
+    ctx.clearRect(0, 0, w, h);
+    // the stadium
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, "#07130d"); sky.addColorStop(1, "#0b1f14");
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+    const poly = (pts, fill, stroke) => {
+      ctx.beginPath();
+      pts.forEach(([X, Y], n) => { const [sx, sy] = g.p(X, Y); n ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+    };
+    // grass, striped every five yards
+    for (let x = 0; x < 100; x += 5) poly([[x, 0], [x + 5, 0], [x + 5, FIELD_W], [x, FIELD_W]], (x / 5) % 2 ? "#1f5a32" : "#236437");
+    // the end zones in the colours of the clubs defending them this quarter
+    const leftTeam = homeRight(q) ? 1 : 0;                 // the home side attacks right, so defends the left
+    const codes = [sim.away, sim.home];
+    const col = st.colours;
+    [[-10, 0, leftTeam], [100, 110, 1 - leftTeam]].forEach(([a, b, side]) => {
+      poly([[a, 0], [b, 0], [b, FIELD_W], [a, FIELD_W]], col[side]);
+      const [cx, cy, s] = g.p((a + b) / 2, FIELD_W / 2);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(a < 0 ? -Math.PI / 2 : Math.PI / 2);
+      ctx.fillStyle = "rgba(255,255,255,.92)";
+      ctx.font = `900 ${Math.round(Math.min(w * 0.042, h * 0.12) * s)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(teamInfo(codes[side]).nick.toUpperCase().slice(0, 12), 0, 0);
+      ctx.restore();
+    });
+    // lines and numbers
+    ctx.lineWidth = Math.max(1, w / 900);
+    for (let x = 0; x <= 100; x += 5) {
+      ctx.beginPath();
+      const [x1, y1] = g.p(x, 0), [x2, y2] = g.p(x, FIELD_W);
+      ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+      ctx.strokeStyle = x === 0 || x === 100 ? "rgba(255,255,255,.95)" : "rgba(255,255,255,.55)";
+      ctx.stroke();
+    }
+    poly([[-10, 0], [110, 0], [110, FIELD_W], [-10, FIELD_W]], null, "rgba(255,255,255,.85)");
+    ctx.fillStyle = "rgba(255,255,255,.55)";
+    for (let x = 10; x <= 90; x += 10) {
+      const n = x <= 50 ? x : 100 - x;
+      [[x, 7], [x, FIELD_W - 7]].forEach(([X, Y]) => {
+        const [sx, sy, s] = g.p(X, Y);
+        ctx.font = `800 ${Math.round(w * 0.022 * s)}px system-ui, sans-serif`;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(String(n), sx, sy);
+      });
+    }
+    // hash marks
+    ctx.strokeStyle = "rgba(255,255,255,.35)";
+    for (let x = 1; x < 100; x++) {
+      if (x % 5 === 0) continue;
+      [23.6, 29.7].forEach((Y) => { const [a1, b1] = g.p(x, Y - 0.4), [a2, b2] = g.p(x, Y + 0.4); ctx.beginPath(); ctx.moveTo(a1, b1); ctx.lineTo(a2, b2); ctx.stroke(); });
+    }
+    // goal posts
+    [-10, 110].forEach((X) => {
+      const [bx, by, s] = g.p(X, FIELD_W / 2);
+      const hgt = h * 0.2 * s, half = (g.p(X, FIELD_W / 2 + 3.1)[0] - g.p(X, FIELD_W / 2 - 3.1)[0]) / 2 || w * 0.012;
+      ctx.strokeStyle = "#ffd23f"; ctx.lineWidth = Math.max(2, w / 360);
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, by - hgt * 0.55);
+      ctx.moveTo(bx - Math.max(half, w * 0.012), by - hgt * 0.55); ctx.lineTo(bx + Math.max(half, w * 0.012), by - hgt * 0.55);
+      ctx.moveTo(bx - Math.max(half, w * 0.012), by - hgt * 0.55); ctx.lineTo(bx - Math.max(half, w * 0.012), by - hgt * 1.15);
+      ctx.moveTo(bx + Math.max(half, w * 0.012), by - hgt * 0.55); ctx.lineTo(bx + Math.max(half, w * 0.012), by - hgt * 1.15);
+      ctx.stroke();
+    });
+    // the line of scrimmage and the line to gain
+    if (play && [RUN, PASS, INC, SACK, INT, KNEEL, SPIKE, PEN].includes(play[KIND])) {
+      const los = absX(play[Q], play[POS], play[YL]);
+      const dir = attackRight(play[Q], play[POS]) ? 1 : -1;
+      const line = (X, c, wd) => { const [a1, b1] = g.p(X, 0), [a2, b2] = g.p(X, FIELD_W); ctx.strokeStyle = c; ctx.lineWidth = wd; ctx.beginPath(); ctx.moveTo(a1, b1); ctx.lineTo(a2, b2); ctx.stroke(); };
+      line(los, "rgba(80,160,255,.9)", Math.max(2, w / 420));
+      if (play[DN] && play[YL] + play[DIST] < 100) line(los + dir * play[DIST], "rgba(255,214,10,.95)", Math.max(2, w / 420));
+    }
+    if (!fr) return;
+    // the players, far side first
+    const dots = fr.pl.slice().sort((a, b) => a[1] - b[1]);
+    const rad = Math.max(3.2, w / 140);
+    dots.forEach(([X, Y, side, tag]) => {
+      const [sx, sy, s] = g.p(X, Y);
+      const r = rad * s;
+      ctx.beginPath(); ctx.ellipse(sx, sy + r * 0.9, r * 1.1, r * 0.45, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fill();
+      ctx.beginPath(); ctx.arc(sx, sy - r * 0.2, r, 0, Math.PI * 2);
+      ctx.fillStyle = col[side]; ctx.fill();
+      ctx.lineWidth = tag === "*" ? Math.max(2, r * 0.45) : Math.max(1, r * 0.22);
+      ctx.strokeStyle = tag === "*" ? "#ffffff" : "rgba(255,255,255,.75)"; ctx.stroke();
+      if (tag && tag !== "*" && w > 520) {
+        ctx.fillStyle = "#fff"; ctx.font = `800 ${Math.round(r * 0.95)}px system-ui, sans-serif`;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(tag, sx, sy - r * 0.2);
+      }
+    });
+    // the flag
+    if (fr.flag) {
+      const [fx, fy, s] = g.p(fr.flag[0], fr.flag[1]);
+      ctx.fillStyle = "#ffd60a"; ctx.fillRect(fx - 4 * s, fy - 8 * s, 8 * s, 6 * s);
+    }
+    // the ball
+    const [bx, by, bs] = g.p(fr.ball[0], fr.ball[1]);
+    const lift = fr.ball[2] * (h / 70) * bs;
+    if (lift > 2) { ctx.beginPath(); ctx.ellipse(bx, by, 4 * bs, 1.8 * bs, 0, 0, Math.PI * 2); ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fill(); }
+    ctx.save(); ctx.translate(bx, by - lift - rad * 0.4);
+    ctx.rotate(-0.5);
+    ctx.beginPath(); ctx.ellipse(0, 0, Math.max(3.5, rad * 0.95) * bs, Math.max(2.2, rad * 0.58) * bs, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#8a4b22"; ctx.fill(); ctx.strokeStyle = "#f3e6d8"; ctx.lineWidth = 1; ctx.stroke();
+    ctx.restore();
+    // the name on the man with the ball
+    if (fr.label && fr.label.text) {
+      const [lx, ly, ls] = g.p(fr.label.at[0], fr.label.at[1]);
+      const txt = fr.label.text;
+      ctx.font = `800 ${Math.max(9, Math.round(w * 0.016 * ls))}px system-ui, sans-serif`;
+      const tw = ctx.measureText(txt).width + 8;
+      const ty = ly - rad * 2.6 * ls - 10;
+      ctx.fillStyle = "rgba(8,12,10,.82)"; ctx.fillRect(lx - tw / 2, ty - 8, tw, 15);
+      ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(txt, lx, ty);
+    }
+    // confetti
+    if (conf && conf.length) {
+      conf.forEach((c) => { ctx.fillStyle = c.c; ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r); ctx.fillRect(-c.s / 2, -c.s / 4, c.s, c.s / 2); ctx.restore(); });
+    }
+  }
+
+  // ---- the win probability ------------------------------------------------------------------
+  function gameSec(r) { return r[Q] <= 4 ? (r[Q] - 1) * 900 + (900 - r[CA]) : 3600 + (600 - r[CA]); }
+  function wpSVG(st, upto) {
+    const sim = st.sim, plays = st.game.plays;
+    const W = 600, H = 120, pad = 6;
+    const span = plays.some((r) => r[Q] >= 5) ? 4200 : 3600;
+    const xOf = (s) => pad + (W - 2 * pad) * clamp(s / span, 0, 1);
+    const yOf = (wp) => pad + (H - 2 * pad) * (1 - wp);
+    const pts = [[xOf(0), yOf(sim.p_home_win)]];
+    for (let j = 0; j <= upto && j < plays.length; j++) pts.push([xOf(gameSec(plays[j])), yOf(plays[j][WP] / 1000)]);
+    const line = pts.map(([x, y], n) => `${n ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
+    const lastPt = pts[pts.length - 1];
+    const mid = yOf(0.5);
+    const area = `${line}L${lastPt[0].toFixed(1)},${mid}L${pts[0][0]},${mid}Z`;
+    const ticks = [[0, "KICK"], [900, "Q2"], [1800, "HALF"], [2700, "Q4"], [3600, span > 3600 ? "OT" : "FINAL"]]
+      .concat(span > 3600 ? [[4200, "FINAL"]] : []);
+    const [ca, ch] = st.colours;
+    return `<svg class="sg-wp-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Win probability through the game">
+      <defs><clipPath id="sg-top"><rect x="0" y="0" width="${W}" height="${mid}"/></clipPath>
+        <clipPath id="sg-bot"><rect x="0" y="${mid}" width="${W}" height="${H - mid}"/></clipPath></defs>
+      ${ticks.map(([s]) => `<line x1="${xOf(s)}" x2="${xOf(s)}" y1="${pad}" y2="${H - pad}" class="sg-wp-grid"/>`).join("")}
+      <line x1="${pad}" x2="${W - pad}" y1="${mid}" y2="${mid}" class="sg-wp-mid"/>
+      <path d="${area}" fill="${esc(ch)}" fill-opacity=".38" clip-path="url(#sg-top)"/>
+      <path d="${area}" fill="${esc(ca)}" fill-opacity=".38" clip-path="url(#sg-bot)"/>
+      <path d="${line}" class="sg-wp-line"/>
+      <line x1="${lastPt[0].toFixed(1)}" y1="${lastPt[1].toFixed(1)}" x2="${lastPt[0].toFixed(1)}" y2="${lastPt[1].toFixed(1)}" class="sg-wp-dot"/>
+    </svg>
+    <div class="sg-wp-ticks">${ticks.map(([s, t]) => `<span style="left:${(100 * xOf(s) / W).toFixed(2)}%">${t}</span>`).join("")}</div>`;
+  }
+
+  // ---- the page ------------------------------------------------------------------------------
+  let ACTIVE = null;                                      // the one viewer drawing (one game page at a time)
+
+  function stateFor(sim, kind) {
+    const game = sim.replays[kind] || sim.replays.typical;
+    const order = [[], []];
+    // each side's receivers by how much the 10,000 games threw to them, for the three wide dots
+    (sim.players || []).filter((p) => p.pos === "WR").sort((a, b) => ((b.lines.rec_yds || {}).mean || 0) - ((a.lines.rec_yds || {}).mean || 0))
+      .forEach((p) => order[p.side].push(p.i));
+    return { sim, kind, game, i: 0, p: 0, playing: false, speed: 1, conf: [], hold: 0, wrOrder: order };
+  }
+
+  function mount(el, ctx) {
+    if (!el) return;
+    const g = ctx.game || {};
+    el.dataset.game = ctx.slug || "";
+    const head = `<div class="section-title">Sim game <span class="sub">— the median of 10,000 simulated games,
+      played snap by snap from tonight’s line and our board’s projections</span></div>`;
+    if (ctx.locked) {
+      el.innerHTML = `${head}<div class="card ms-locked sg-locked">${lockedHTML(g)}</div>`;
+      return;
+    }
+    el.innerHTML = `${head}<div class="card sg-wait"><span class="sg-spin"></span>Loading the simulated game…</div>`;
+    load(fileFor(g)).then((doc) => {
+      if (!el.isConnected && !document.body.contains(el)) return;
+      if (!doc || doc.error) {
+        el.innerHTML = `${head}<div class="card ${doc && doc.error === "locked" ? "ms-locked sg-locked" : "sg-wait"}">${
+          doc && doc.error === "locked" ? lockedHTML(g)
+          : "This game has not been simulated yet: the simulator plays each game on the board 10,000 times as its line and projections settle, and it lands here within the hour."}</div>`;
+        return;
+      }
+      build(el, doc, head, ctx);
+    });
+  }
+
+  function lockedHTML(g) {
+    return `<div class="sg-tease"><div class="sg-tease-art" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div><b>Watch ${esc(g.away)} at ${esc(g.home)} before it is played.</b> Members see the typical game of 10,000 simulations
+      snap by snap — every touchdown, turnover and field goal on the field, the win probability after each play, the box
+      score as it builds — plus the upset, the shootout and the blowout, and every one of our picks on this game counted
+      across the 10,000 games. It is part of the subscription.</div></div>`;
+  }
+
+  function build(el, sim, head, ctx) {
+    const prev = ACTIVE && ACTIVE.sim && ACTIVE.sim.key === sim.key && ACTIVE.sim.home === sim.home ? ACTIVE : null;
+    const st = prev ? Object.assign(prev, { el }) : stateFor(sim, "typical");
+    st.el = el;
+    const away = teamInfo(sim.away), home = teamInfo(sim.home);
+    st.colours = sideColours(away, home);
+    ACTIVE = st;
+    const kinds = KINDS.filter(([k]) => sim.replays[k]);
+    const fav = sim.p_home_win >= 0.5 ? sim.home : sim.away, dog = fav === sim.home ? sim.away : sim.home;
+    const kindSub = { typical: "the median of all 10,000", upset: `${dog} wins`, thriller: "by 3 or fewer, or overtime",
+      shootout: "the top tenth of scoring", defense: "the bottom tenth of scoring", blowout: `${fav} by 17 or more` };
+    el.innerHTML = `${head}
+      <div class="sg" style="--sg-a:${esc(st.colours[0])};--sg-h:${esc(st.colours[1])}">
+        <div class="sg-top">
+          <div class="sg-brand"><span class="sg-dot"></span><b>${st.kind === "typical" ? "THE TYPICAL GAME" : esc((KINDS.find(([k]) => k === st.kind) || [, ""])[1]).toUpperCase()}</b>
+            <small>${st.kind === "typical" ? "MEDIAN GAME OF" : "ONE OF"} ${Number(sim.trials || 10000).toLocaleString()} SIMS</small></div>
+          <div class="sg-board" id="sg-board"></div>
+          <div class="sg-kinds" role="tablist" aria-label="Which simulated game">${kinds.map(([k, t]) => `<button type="button" role="tab"
+            class="sg-kind${k === st.kind ? " on" : ""}" data-sg-kind="${k}" aria-selected="${k === st.kind}">${esc(t)}<small>${esc(kindSub[k] || "")}${
+              k !== "typical" ? ` · ${pct(sim.replays[k].share)}` : ""}</small></button>`).join("")}</div>
+        </div>
+        <div class="sg-main">
+          <div class="sg-left">
+            <div class="sg-field" id="sg-field"><canvas id="sg-canvas" aria-label="The simulated game on the field"></canvas>
+              <div class="sg-banner" id="sg-banner" aria-live="polite"></div>
+              <button type="button" class="sg-start" id="sg-start"><span>▶</span>Watch the ${st.kind === "typical" ? "typical" : esc((KINDS.find(([k]) => k === st.kind) || [, ""])[1]).toLowerCase()} game</button>
+            </div>
+            <div class="sg-ticker" id="sg-ticker"></div>
+            <div class="sg-controls">
+              <button type="button" class="sg-btn" data-sg="back" title="Previous play" aria-label="Previous play">⏮</button>
+              <button type="button" class="sg-btn sg-play" data-sg="play" title="Play or pause" aria-label="Play">▶</button>
+              <button type="button" class="sg-btn" data-sg="next" title="Next play" aria-label="Next play">⏭</button>
+              <button type="button" class="sg-btn sg-wide" data-sg="score" title="Jump to the next score">Next score</button>
+              <button type="button" class="sg-btn sg-wide" data-sg="drive" title="Jump to the next possession">Next drive</button>
+              <input type="range" class="sg-scrub" id="sg-scrub" min="0" max="${st.game.plays.length - 1}" value="${st.i}" aria-label="Play by play">
+              <button type="button" class="sg-btn sg-wide" data-sg="speed" title="Speed">${st.speed}×</button>
+              <button type="button" class="sg-btn sg-wide" data-sg="final" title="Skip to the final">Final</button>
+            </div>
+            <div class="sg-wp" id="sg-wp"></div>
+          </div>
+          <aside class="sg-box" id="sg-box" aria-label="Live box score"></aside>
+        </div>
+        <div class="sg-more" id="sg-more"></div>
+        <p class="sg-foot">A simulation, not a pick: each team’s points average what tonight’s line implies, and each player’s share,
+          yards and touchdown chance are pulled to our board’s own projections. The counts below sit beside our picks, never in place of them.
+          ${sim.built_at ? `Played ${esc(String(sim.built_at).replace("T", " ").slice(0, 16))}.` : ""}</p>
+      </div>`;
+    wire(st);
+    sizeCanvas(st);
+    renderStatic(st);
+    renderAll(st, true);
+    if (st.playing) loop(st);
+  }
+
+  function wire(st) {
+    const el = st.el;
+    el.querySelectorAll("[data-sg-kind]").forEach((b) => b.addEventListener("click", () => {
+      const k = b.getAttribute("data-sg-kind");
+      if (k === st.kind) return;
+      const fresh = stateFor(st.sim, k);
+      Object.assign(st, { kind: k, game: fresh.game, i: 0, p: 0, playing: false, conf: [], hold: 0, _stats: null });
+      build(st.el, st.sim, st.el.querySelector(".section-title").outerHTML, {});
+      play(st);
+    }));
+    const start = el.querySelector("#sg-start");
+    if (start) {
+      start.hidden = st.i > 0 || st.playing;
+      start.addEventListener("click", () => play(st));
+    }
+    el.querySelectorAll("[data-sg]").forEach((b) => b.addEventListener("click", () => {
+      const a = b.getAttribute("data-sg");
+      if (a === "play") (st.playing ? pause : play)(st);
+      else if (a === "next") { pause(st); step(st, 1); }
+      else if (a === "back") { pause(st); step(st, -1); }
+      else if (a === "score") jumpTo(st, (r) => r[SH] + r[SA] > st.game.plays[st.i][SH] + st.game.plays[st.i][SA]);
+      else if (a === "drive") { const pos = st.game.plays[st.i][POS]; jumpTo(st, (r) => [RUN, PASS, INC, SACK, INT, KNEEL].includes(r[KIND]) && r[POS] !== pos); }
+      else if (a === "final") { pause(st); st.i = st.game.plays.length - 1; st.p = 1; st.hold = 0; renderAll(st, true); }
+      else if (a === "speed") { st.speed = SPEEDS[(SPEEDS.indexOf(st.speed) + 1) % SPEEDS.length]; b.textContent = `${st.speed}×`; }
+    }));
+    const scrub = el.querySelector("#sg-scrub");
+    if (scrub) scrub.addEventListener("input", () => { pause(st); st.i = Number(scrub.value) || 0; st.p = 1; st.hold = 0; renderAll(st, true); });
+    const field = el.querySelector("#sg-field");
+    if (field && "ResizeObserver" in window) {
+      const ro = new ResizeObserver(() => { sizeCanvas(st); draw(st); });
+      ro.observe(field);
+    }
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((es) => { st.visible = es.some((e) => e.isIntersecting); });
+      io.observe(el);
+    }
+  }
+
+  function sizeCanvas(st) {
+    const cv = st.el.querySelector("#sg-canvas");
+    if (!cv) return;
+    const wrap = cv.parentElement;
+    const w = Math.max(280, wrap.clientWidth || 600);
+    const h = Math.round(clamp(w * (w < 600 ? 0.62 : 0.43), 200, 420));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    cv.style.height = `${h}px`;
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    st.cv = { el: cv, ctx, w, h };
+    st.geo = Geo(w, h);
+  }
+
+  function play(st) {
+    if (st.i >= st.game.plays.length - 1 && st.p >= 1) { st.i = 0; st.p = 0; }
+    st.playing = true;
+    const s = st.el.querySelector("#sg-start"); if (s) s.hidden = true;
+    renderControls(st);
+    loop(st);
+  }
+  function pause(st) { st.playing = false; renderControls(st); }
+  function step(st, d) {
+    st.i = clamp(st.i + d, 0, st.game.plays.length - 1);
+    st.p = 1; st.hold = 0; st.conf = [];
+    renderAll(st, true);
+  }
+  function jumpTo(st, pred) {
+    pause(st);
+    const plays = st.game.plays;
+    for (let j = st.i + 1; j < plays.length; j++) {
+      if (pred(plays[j])) { st.i = j; st.p = 1; st.hold = 0; renderAll(st, true); return; }
+    }
+    st.i = plays.length - 1; st.p = 1; renderAll(st, true);
+  }
+
+  function duration(r) {
+    const k = r[KIND];
+    if (k === TOUT) return 900;
+    if (k === MARK) return r[YDS] === M_FINAL ? 2200 : 1500;
+    if (k === XP || k === TWO) return 1700;
+    if (k === KO || k === PUNT) return 3000;
+    if (k === PEN) return 1700;
+    if (k === KNEEL || k === SPIKE) return 1300;
+    return 2500;
+  }
+
+  let RAF = 0;
+  function loop(st) {
+    cancelAnimationFrame(RAF);
+    let lastT = performance.now();
+    const tick = (now) => {
+      if (ACTIVE !== st || !st.el || !document.body.contains(st.el)) return;
+      const dt = Math.min(100, now - lastT); lastT = now;
+      if (st.playing && st.visible !== false) {
+        const plays = st.game.plays;
+        const r = plays[st.i];
+        const sp = st.speed * (reduced() ? 4 : 1);
+        if (st.p < 1) {
+          const was = st.p;
+          st.p = Math.min(1, st.p + (dt * sp) / duration(r));
+          if (was < 0.9 && st.p >= 0.9) { renderAll(st, false); }
+          if (st.p >= 1) {
+            const bn = banner(st.sim, r, plays[st.i + 1]);
+            st.hold = bn ? (bn.big ? 2400 : bn.small ? 1100 : 1700) : 250;
+            if (bn && bn.confetti && !reduced()) burst(st, bn.side);
+            showBanner(st, bn);
+          }
+        } else if (st.hold > 0) {
+          st.hold -= dt * Math.max(1, sp * 0.75);
+        } else if (st.i < plays.length - 1) {
+          st.i += 1; st.p = reduced() ? 1 : 0; showBanner(st, null);
+          renderAll(st, false);
+        } else {
+          st.playing = false; renderControls(st); renderAll(st, true);
+        }
+      }
+      stepConfetti(st, dt);
+      draw(st);
+      if (st.playing || (st.conf && st.conf.length)) RAF = requestAnimationFrame(tick);
+    };
+    RAF = requestAnimationFrame(tick);
+  }
+
+  function burst(st, side) {
+    const { w, h } = st.cv;
+    const cols = [st.colours[side] || "#fff", "#ffffff", "#ffd60a", mix(st.colours[side] || "#fff", "#ffffff", 0.4)];
+    for (let n = 0; n < 110; n++) {
+      st.conf.push({ x: w * (0.2 + Math.random() * 0.6), y: -10 - Math.random() * h * 0.3, vx: (Math.random() - 0.5) * 0.15,
+        vy: 0.05 + Math.random() * 0.12, r: Math.random() * 3, vr: (Math.random() - 0.5) * 0.02, s: (4 + Math.random() * 5) * clamp(w / 900, 0.55, 1),
+        c: cols[n % cols.length], life: 2600 });
+    }
+  }
+  function stepConfetti(st, dt) {
+    if (!st.conf || !st.conf.length) return;
+    st.conf.forEach((c) => { c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 0.00012 * dt; c.r += c.vr * dt; c.life -= dt; });
+    st.conf = st.conf.filter((c) => c.life > 0 && c.y < st.cv.h + 20);
+  }
+
+  function draw(st) {
+    if (!st.cv) return;
+    const plays = st.game.plays;
+    const r = plays[st.i];
+    const fr = frame(st, st.i, reduced() ? 1 : st.p);
+    let shown = r;
+    if (r[KIND] === TOUT || r[KIND] === MARK) {
+      let j = st.i + 1;
+      while (j < plays.length && (plays[j][KIND] === TOUT || plays[j][KIND] === MARK)) j++;
+      shown = plays[j] || r;
+    }
+    drawField(st, st.geo, shown, fr, st.conf);
+    // the scoreboard's clock runs with the play
+    const clk = st.el.querySelector("#sg-clock");
+    if (clk && r) clk.textContent = clockText(lerp(r[CLK], r[CA], clamp(st.p, 0, 1)));
+  }
+
+  function showBanner(st, bn) {
+    const el = st.el.querySelector("#sg-banner");
+    if (!el) return;
+    if (!bn) { el.className = "sg-banner"; el.innerHTML = ""; return; }
+    const sim = st.sim;
+    const codes = [sim.away, sim.home];
+    const side = bn.side;
+    const faceURL = bn.face != null && bn.face >= 0 ? (sim.faces || {})[String(bn.face)] : "";
+    const face = faceURL ? `<span class="sg-face"><img src="${esc(typeof facePreview === "function" ? facePreview(faceURL, 96) : faceURL)}" alt="" loading="eager" decoding="async"></span>` : "";
+    el.style.setProperty("--sg-c", side >= 0 ? st.colours[side] : "#888");
+    el.className = `sg-banner on${bn.big ? " big" : ""}${bn.small ? " small" : ""}${bn.bad ? " bad" : ""}${bn.good === false ? " miss" : ""}`;
+    el.innerHTML = `<div class="sg-ban-in">${side >= 0 ? `<span class="sg-ban-team">${mark(codes[side], 22)}<b>${esc(codes[side])}</b></span>` : ""}
+      ${face}<div class="sg-ban-words"><strong>${esc(bn.title)}</strong><small>${esc(bn.sub || "")}</small></div></div>`;
+  }
+
+  function renderControls(st) {
+    const b = st.el.querySelector('[data-sg="play"]');
+    if (b) { b.textContent = st.playing ? "❚❚" : "▶"; b.setAttribute("aria-label", st.playing ? "Pause" : "Play"); }
+    // over: the field offers the game again, and the other games
+    const s = st.el.querySelector("#sg-start");
+    if (s && !st.playing && st.i >= st.game.plays.length - 1 && st.p >= 1) {
+      s.hidden = false;
+      s.innerHTML = "<span>↻</span>Watch it again";
+    }
+  }
+
+  /* Everything that changes a play at a time: the scoreboard, the ticker, the
+     scrubber, the win chart and the box score. `done` says the play is over
+     (its score and lines count). */
+  function renderAll(st, done) {
+    const plays = st.game.plays;
+    const r = plays[st.i];
+    const counted = done || st.p >= 0.9 ? st.i : st.i - 1;
+    const prevR = counted >= 0 ? plays[counted] : null;
+    const sim = st.sim;
+    const sh = prevR ? prevR[SH] : 0, sa = prevR ? prevR[SA] : 0;
+    // the scoreboard
+    const board = st.el.querySelector("#sg-board");
+    const away = teamInfo(sim.away), home = teamInfo(sim.home);
+    const k = r[KIND];
+    const dd = k === KO ? "KICKOFF" : k === XP ? "EXTRA POINT" : k === TWO ? "TWO-POINT TRY" : k === MARK ? (r[YDS] === M_FINAL ? "FINAL" : "")
+      : k === TOUT ? "TIMEOUT" : r[DN] ? `${ord(r[DN])} & ${r[YL] + r[DIST] >= 100 ? "GOAL" : r[DIST]}` : "";
+    const ball = (side) => (k !== MARK && r[POS] === side ? `<i class="sg-ball" title="Ball">●</i>` : "");
+    if (board) {
+      board.innerHTML = `<div class="sg-team a" style="--c:${esc(st.colours[0])}">${mark(sim.away, 26)}<span><b>${esc(sim.away)}</b><small>AWAY</small></span><em>${sa}</em>${ball(0)}</div>
+        <div class="sg-clockbox">${k === MARK && r[YDS] === M_FINAL ? `<b>FINAL${r[Q] >= 5 ? "/OT" : ""}</b><small></small>`
+          : `<b>${qText(r[Q])} <span id="sg-clock">${clockText(st.p >= 1 ? r[CA] : r[CLK])}</span></b><small>${esc(dd)}</small>`}</div>
+        <div class="sg-team h" style="--c:${esc(st.colours[1])}">${ball(1)}<em>${sh}</em><span><b>${esc(sim.home)}</b><small>HOME</small></span>${mark(sim.home, 26)}</div>`;
+    }
+    // the ticker
+    const tk = st.el.querySelector("#sg-ticker");
+    if (tk) {
+      const w = words(sim, r, plays[st.i + 1]);
+      tk.innerHTML = `<span class="sg-tag ${w.tone}">${esc(w.tag)}</span><span class="sg-text">${esc(w.text)}</span><span class="sg-n">${st.i + 1} / ${plays.length}</span>`;
+    }
+    const scrub = st.el.querySelector("#sg-scrub");
+    if (scrub) scrub.value = String(st.i);
+    // the win chart
+    const wp = st.el.querySelector("#sg-wp");
+    if (wp) {
+      const cur = prevR ? prevR[WP] / 1000 : sim.p_home_win;
+      wp.innerHTML = `<div class="sg-wp-head"><span>LIVE WIN PROBABILITY</span><span><b style="color:${esc(st.colours[0])}">${esc(sim.away)} ${pct(1 - cur)}</b>
+        <b style="color:${esc(st.colours[1])}">${esc(sim.home)} ${pct(cur)}</b></span></div>${wpSVG(st, counted)}`;
+    }
+    renderBox(st, counted);
+    renderControls(st);
+    if (done || st.i === plays.length - 1) renderMore(st, counted);
+  }
+
+  function renderBox(st, upto) {
+    const el = st.el.querySelector("#sg-box");
+    if (!el) return;
+    const sim = st.sim;
+    const box = boxThrough(st.game.plays, upto);
+    const ro = sim.roster || [];
+    const byMean = (stat) => (a, b) => (((b.lines[stat] || {}).mean) || 0) - (((a.lines[stat] || {}).mean) || 0);
+    const players = sim.players || [];
+    const side = (o) => {
+      const mine = players.filter((p) => p.side === o);
+      const qb = mine.filter((p) => p.pos === "QB").sort(byMean("pass_att"))[0];
+      const backs = mine.filter((p) => p.pos !== "QB" && p.pos !== "K").sort(byMean("rush_att")).slice(0, 2);
+      const catches = mine.filter((p) => p.pos !== "QB" && p.pos !== "K").sort(byMean("rec_yds")).slice(0, 3);
+      const rows = [];
+      const line = (label, p, text, td) => rows.push(`<div class="sg-bx-row${td ? " td" : ""}"><small>${label}</small><b>${esc(short(p.name).replace(/^(\w)\./, "$1."))}</b><span>${text}</span></div>`);
+      if (qb) {
+        const s = box.get(qb.i) || {};
+        line("PASS", qb, `${s.pc || 0}/${s.pa || 0} · ${s.py || 0} YDS${s.ptd ? ` · ${s.ptd} TD` : ""}${s.pint ? ` · ${s.pint} INT` : ""}`, s.ptd || 0);
+      }
+      const shownRush = new Set();
+      backs.forEach((p) => { const s = box.get(p.i) || {}; shownRush.add(p.i); line("RUSH", p, `${s.ra || 0} CAR · ${s.ry || 0} YDS${s.rtd ? ` · ${s.rtd} TD` : ""}`, s.rtd || 0); });
+      if (qb) { const s = box.get(qb.i) || {}; if ((s.ra || 0) >= 3 || s.rtd) line("RUSH", qb, `${s.ra || 0} CAR · ${s.ry || 0} YDS${s.rtd ? ` · ${s.rtd} TD` : ""}`, s.rtd || 0); }
+      const shownRec = new Set();
+      catches.forEach((p) => { const s = box.get(p.i) || {}; shownRec.add(p.i); line(p.pos === "TE" ? "TE" : p.pos === "RB" ? "REC" : "WR", p, `${s.rec || 0} REC · ${s.recy || 0} YDS${s.rectd ? ` · ${s.rectd} TD` : ""}`, s.rectd || 0); });
+      // anyone else who scores joins the list
+      box.forEach((s, pi) => {
+        if (!ro[pi] || ro[pi][1] !== o) return;
+        const p = { i: pi, name: ro[pi][0], pos: ro[pi][2] };
+        if (s.rtd && !shownRush.has(pi) && p.pos !== "QB") line("RUSH", p, `${s.ra} CAR · ${s.ry} YDS · ${s.rtd} TD`, 1);
+        if (s.rectd && !shownRec.has(pi)) line("REC", p, `${s.rec} REC · ${s.recy} YDS · ${s.rectd} TD`, 1);
+      });
+      const kick = players.find((p) => p.side === o && p.pos === "K");
+      if (kick) { const s = box.get(kick.i) || {}; if (s.fga || s.xpm) line("KICK", kick, `${s.fgm || 0}/${s.fga || 0} FG · ${s.xpm || 0} XP`, 0); }
+      return rows.join("");
+    };
+    el.innerHTML = `<div class="sg-bx-title">LIVE BOX SCORE</div>
+      <div class="sg-bx-team" style="--c:${esc(st.colours[0])}">${mark(sim.away, 18)}<b>${esc(sim.away)}</b></div>${side(0)}
+      <div class="sg-bx-team" style="--c:${esc(st.colours[1])}">${mark(sim.home, 18)}<b>${esc(sim.home)}</b></div>${side(1)}`;
+  }
+
+  /* Under the field: the scoring so far, the drives, the key moments once the
+     game is over, and what the 10,000 games said. */
+  function renderMore(st, upto) {
+    const el = st.el.querySelector("#sg-more");
+    if (!el) return;
+    const sim = st.sim, plays = st.game.plays;
+    const over = upto >= plays.length - 1;
+    // scoring plays so far
+    const scores = [];
+    for (let j = 0; j <= upto; j++) {
+      const r = plays[j], pr = j ? plays[j - 1] : null;
+      const before = pr ? pr[SH] + pr[SA] : 0;
+      if (r[SH] + r[SA] > before && r[KIND] !== XP && r[KIND] !== TWO) {
+        const w = words(sim, r, plays[j + 1]);
+        const side = r[FL] & F.DEF || r[FL] & F.SAFETY ? 1 - r[POS] : r[POS];
+        scores.push(`<li><span class="sg-sc-q">${qText(r[Q])} ${clockText(r[CA])}</span><span class="sg-sc-t" style="--c:${esc(st.colours[side])}">${esc([sim.away, sim.home][side])}</span>
+          <span class="sg-sc-w">${esc(w.text)}</span><span class="sg-sc-s">${r[SA]}–${r[SH]}</span></li>`);
+      }
+    }
+    // the drives so far
+    const drives = [];
+    let cur = null;
+    for (let j = 0; j <= upto; j++) {
+      const r = plays[j];
+      if (![RUN, PASS, INC, SACK, INT, KNEEL, SPIKE, PUNT, FG].includes(r[KIND])) continue;
+      if (!cur || cur.pos !== r[POS]) {
+        if (cur) drives.push(cur);
+        cur = { pos: r[POS], start: r, plays: 0, yds: 0, end: "", q: r[Q], clk: r[CLK] };
+      }
+      if (r[KIND] !== PUNT && r[KIND] !== FG) { cur.plays++; cur.yds += r[KIND] === INT ? 0 : r[YDS]; }
+      cur.last = r;
+      const fl = r[FL];
+      cur.end = r[KIND] === PUNT ? "Punt" : r[KIND] === FG ? (fl & F.GOOD ? "Field goal" : "Missed FG") : fl & F.TD && !(fl & F.DEF) ? "Touchdown"
+        : r[KIND] === INT ? "Interception" : fl & F.FUM && fl & F.TURN ? "Fumble" : fl & F.DOWNS ? "Downs" : fl & F.SAFETY ? "Safety" : r[KIND] === KNEEL ? "End of half" : cur.end;
+    }
+    if (cur) drives.push(cur);
+    const driveRows = drives.slice(-8).reverse().map((d) => {
+      const secs = Math.max(0, (d.q === d.last[Q] ? d.clk - d.last[CA] : d.clk + (900 - d.last[CA])));
+      return `<li><span class="sg-sc-t" style="--c:${esc(st.colours[d.pos])}">${esc([sim.away, sim.home][d.pos])}</span>
+        <span>${d.plays} play${d.plays === 1 ? "" : "s"} · ${d.yds} yds · ${clockText(secs)}</span><b class="${/Touchdown|Field goal/.test(d.end) ? "up" : /Interception|Fumble|Downs|Missed|Safety/.test(d.end) ? "down" : ""}">${esc(d.end || "…")}</b></li>`;
+    }).join("");
+    // key moments, once it is over: the five biggest swings
+    let moments = "";
+    if (over) {
+      const sw = [];
+      let w0 = sim.p_home_win * 1000;
+      plays.forEach((r, j) => {
+        if (r[KIND] === TOUT || r[KIND] === MARK) return;
+        sw.push([Math.abs(r[WP] - w0), j, r[WP] - w0]); w0 = r[WP];
+      });
+      sw.sort((a, b) => b[0] - a[0]);
+      moments = sw.slice(0, 5).filter((x) => x[0] >= 40).map(([, j, d]) => {
+        const r = plays[j];
+        const w = words(sim, r, plays[j + 1]);
+        const who = d > 0 ? 1 : 0;
+        return `<li><button type="button" class="sg-moment" data-sg-at="${j}"><span class="sg-sc-q">${qText(r[Q])} ${clockText(r[CLK])}</span>
+          <span class="sg-sc-w">${esc(w.text)}</span><b style="color:${esc(st.colours[who])}">${esc([sim.away, sim.home][who])} +${Math.round(Math.abs(d) / 10)}%</b></button></li>`;
+      }).join("");
+    }
+    el.innerHTML = `<div class="sg-grid">
+        <section class="sg-panel"><h4>Scoring</h4>${scores.length ? `<ol class="sg-list">${scores.join("")}</ol>` : `<p class="sg-quiet">No points yet.</p>`}</section>
+        <section class="sg-panel"><h4>Drives <small>newest first</small></h4>${driveRows ? `<ol class="sg-list">${driveRows}</ol>` : `<p class="sg-quiet">The opening kickoff is next.</p>`}</section>
+        ${moments ? `<section class="sg-panel"><h4>Key moments <small>the biggest swings in win probability — tap to see the play</small></h4><ol class="sg-list">${moments}</ol></section>` : ""}
+      </div>
+      ${statsHTML(st)}`;
+    el.querySelectorAll("[data-sg-at]").forEach((b) => b.addEventListener("click", () => {
+      pause(st); st.i = Number(b.getAttribute("data-sg-at")) || 0; st.p = 0; play(st);
+    }));
+  }
+
+  // ---- what the 10,000 games said ----------------------------------------------------------
+  function statsHTML(st) {
+    if (st._stats) return st._stats;
+    const sim = st.sim;
+    const codes = [sim.away, sim.home];
+    const [ca, ch] = st.colours;
+    const hw = sim.p_home_win, aw = 1 - hw;
+    const spread = Number(sim.spread), total = Number(sim.total);
+    const favHome = spread <= 0;
+    const coverText = favHome ? `${sim.home} ${spread.toFixed(1)}` : `${sim.away} ${(-spread).toFixed(1)}`;
+    const coverP = favHome ? sim.p_home_cover : 1 - sim.p_home_cover - (sim.p_push || 0);
+    const tiles = [
+      [`${sim.away} wins`, pct(aw, 1), ca], [`${sim.home} wins`, pct(hw, 1), ch],
+      [`${coverText} covers`, pct(coverP, 1), ""], [`Over ${total.toFixed(1)}`, pct(sim.p_over, 1), ""],
+      ["Overtime", pct(sim.p_ot, 1), ""],
+      [`${(sim.p_first || {}).home >= (sim.p_first || {}).away ? sim.home : sim.away} scores first`,
+        pct(Math.max((sim.p_first || {}).home || 0, (sim.p_first || {}).away || 0), 1), ""],
+    ].map(([t, v, c]) => `<div class="sg-tile"${c ? ` style="--c:${esc(c)}"` : ""}><b>${v}</b><small>${esc(t)}</small></div>`).join("");
+    // the margins, as bars: the home side's wins to the right
+    const hist = sim.margin_hist || [];
+    const n = hist.reduce((a, b) => a + b, 0) || 1;
+    const top = Math.max(...hist, 1);
+    const shown = st.game.home - st.game.away;
+    const bars = hist.map((c, j) => {
+      const m = j - 30;
+      const hgt = (c / top) * 100;
+      const col = m > 0 ? ch : m < 0 ? ca : "#9aa";
+      return `<span class="sg-bar${m === clamp(shown, -30, 30) ? " here" : ""}" style="height:${hgt.toFixed(1)}%;--c:${esc(col)}" title="${m > 0 ? `${sim.home} by ${m}` : m < 0 ? `${sim.away} by ${-m}` : "Tied"}: ${pct(c / n, 1)}"></span>`;
+    }).join("");
+    const lineAt = clamp(-spread, -30, 30);
+    const finals = (sim.finals || []).slice(0, 6).map(([a, h, c]) => `<li><b>${esc(sim.away)} ${a} – ${h} ${esc(sim.home)}</b><span>${pct(c / (sim.trials || 1), 1)}</span></li>`).join("");
+    // the players' ranges
+    const pl = (sim.players || []).filter((p) => p.pos !== "K");
+    const range = (l) => (l ? `${l.p50} <small>(${l.p10}–${l.p90})</small>` : "—");
+    const rows = (o) => pl.filter((p) => p.side === o).sort((a, b) => {
+      const v = (p) => (p.lines.pass_yds || {}).mean * 2 || (p.lines.rec_yds || {}).mean || 0 + (p.lines.rush_yds || {}).mean || 0;
+      return ((b.lines.pass_yds || {}).mean || 0) * 3 + ((b.lines.rush_yds || {}).mean || 0) + ((b.lines.rec_yds || {}).mean || 0)
+        - (((a.lines.pass_yds || {}).mean || 0) * 3 + ((a.lines.rush_yds || {}).mean || 0) + ((a.lines.rec_yds || {}).mean || 0)) || v(b) - v(a);
+    }).slice(0, 6).map((p) => {
+      const L = p.lines;
+      const main = p.pos === "QB" ? `Pass yds ${range(L.pass_yds)}` : ((L.rec_yds || {}).mean || 0) >= ((L.rush_yds || {}).mean || 0)
+        ? `Rec yds ${range(L.rec_yds)} · Rec ${range(L.receptions)}` : `Rush yds ${range(L.rush_yds)} · Car ${range(L.rush_att)}`;
+      return `<tr><td><b>${esc(short(p.name))}</b> <small>${esc(p.pos)}</small></td><td>${main}</td><td class="num">${p.td == null ? "—" : pct(p.td)}</td></tr>`;
+    }).join("");
+    // the board's picks on this game, counted across the games played
+    const props = (sim.props || []).slice().sort((a, b) => (b.hit || 0) - (a.hit || 0));
+    const propRows = props.map((r) => {
+      const side = String(r.side || "").toLowerCase();
+      const what = r.market === "anytime_td" ? "Anytime TD" : `${side === "under" ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
+      const ours = r.hit_prob != null ? pct(r.hit_prob) : "—";
+      const tone = r.hit >= 0.55 ? "up" : r.hit < 0.45 ? "down" : "";
+      return `<tr><td><b>${esc(short(r.player))}</b> <small>${esc(r.team || "")}</small></td><td>${esc(what)}<small class="sg-kindtag">${r.kind === "edge" ? "Edge" : "Most likely"}</small></td>
+        <td class="num">${ours}</td><td class="num ${tone}"><b>${pct(r.hit)}</b></td></tr>`;
+    }).join("");
+    st._stats = `<div class="sg-said">
+      <h4>What the ${Number(sim.trials || 10000).toLocaleString()} games said</h4>
+      <div class="sg-tiles">${tiles}</div>
+      <div class="sg-grid">
+        <section class="sg-panel"><h4>Final margin <small>each bar a final margin; the shown game is lit; the dashed line is the spread</small></h4>
+          <div class="sg-hist" role="img" aria-label="How often each final margin came up">${bars}
+            <i class="sg-hist-line" style="left:${((lineAt + 30.5) / 61 * 100).toFixed(2)}%"></i></div>
+          <div class="sg-hist-ax"><span>${esc(codes[0])} by 30+</span><span>tied</span><span>${esc(codes[1])} by 30+</span></div>
+          <p class="sg-quiet">Median final: ${esc(sim.away)} ${sim.median.away}, ${esc(sim.home)} ${sim.median.home} · average ${sim.points.away.toFixed(1)}–${sim.points.home.toFixed(1)}
+            (the line says ${sim.implied.away.toFixed(1)}–${sim.implied.home.toFixed(1)})</p></section>
+        <section class="sg-panel"><h4>Most common finals</h4><ol class="sg-finals">${finals}</ol></section>
+      </div>
+      <div class="sg-grid">
+        <section class="sg-panel"><h4>${esc(teamInfo(sim.away).nick)} in the sim <small>median (10th–90th), touchdown chance</small></h4><table class="sg-table"><tbody>${rows(0)}</tbody></table></section>
+        <section class="sg-panel"><h4>${esc(teamInfo(sim.home).nick)} in the sim <small>median (10th–90th), touchdown chance</small></h4><table class="sg-table"><tbody>${rows(1)}</tbody></table></section>
+      </div>
+      ${propRows ? `<section class="sg-panel sg-props"><h4>Our picks on this game, across the ${Number(sim.trials || 10000).toLocaleString()} games
+        <small>our chance beside the share of simulated games the pick came in</small></h4>
+        <table class="sg-table"><thead><tr><th>Player</th><th>Pick</th><th class="num">Our chance</th><th class="num">In the sim</th></tr></thead><tbody>${propRows}</tbody></table></section>` : ""}
+    </div>`;
+    return st._stats;
+  }
+
+  function renderStatic() { /* the tabs and controls are drawn by build; kept for symmetry */ }
+
+  window.QBSim = { mount, fileFor, boxThrough, words, frame, _test: { banner, stateFor } };
+})();

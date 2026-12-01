@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""The Sim Game's build: every priced NFL game on the board played 10,000 times, snap by snap.
+
+Ethan, 2026-12-01: "...users can visually see a fully simulated game like this video. We will take
+the median of the 10000 games we simulate and display it visually..." engine/simgame plays the games
+and picks the median one; engine/simgameboard reads each game's inputs off the board. This writes one
+file a game into the members' folder (data/built, served at /api/board/<name> to a member only —
+the same door the game report's board comes through), which the game page draws near its top.
+
+    python3 simgame_build.py                     # within the default time budget
+    python3 simgame_build.py --budget 300        # a longer pass (the first fill of a week)
+    python3 simgame_build.py --game GB@DET --force
+
+A GAME IS PLAYED AGAIN ONLY WHEN WHAT IT IS PLAYED FROM CHANGES (the line to the half point, a
+profile, a projection, who is out: simgameboard.inputs_key). The rest are kept, so a sweep that
+changes nothing costs the reads and no games. A game under way or over keeps the simulation it had
+before kickoff: the pregame game is the one worth comparing to what happened. Files for games more
+than KEEP_DAYS gone are removed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+
+#: Seconds a pass may spend playing games; a pass with most of the week unplayed gets FIRST_BUDGET.
+BUDGET = 45.0
+FIRST_BUDGET = 150.0
+#: A kept file stays this many days past its game.
+KEEP_DAYS = 3
+
+
+def _load(path: Path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def board_doc(public: Path):
+    """The NFL board: the private copy when there is one (the projections ride in its paid rows)."""
+    from engine import gate
+    full = gate.full_board_file(public.name)
+    for p in ((full,) if full else ()) + (public,):
+        doc = _load(Path(p)) if p else None
+        if isinstance(doc, dict) and doc.get("games"):
+            return doc
+    return None
+
+
+def write(full_dir: Path, name: str, doc: dict) -> Path:
+    """Atomically, with the served sidecar beside it (the bytes /api/board hands out)."""
+    from engine import gate
+    full_dir.mkdir(parents=True, exist_ok=True)
+    path = full_dir / name
+    text = gate._compact(doc)
+    for p in (path, gate.served_sidecar(path)):
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text(text)
+        os.replace(tmp, p)
+    return path
+
+
+def sweep(full_dir: Path, today: dt.date) -> int:
+    """Files whose game is more than KEEP_DAYS gone."""
+    from engine import gate, simgameboard as SB
+    n = 0
+    for p in SB.kept_files(full_dir):
+        try:
+            day = dt.date.fromisoformat(p.name[len(SB.PREFIX):len(SB.PREFIX) + 10])
+        except ValueError:
+            continue
+        if (today - day).days > KEEP_DAYS:
+            for q in (p, gate.served_sidecar(p)):
+                try:
+                    q.unlink()
+                except OSError:
+                    pass
+            n += 1
+    return n
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--board", default="web/data/recommendations.json")
+    ap.add_argument("--budget", type=float, default=None)
+    ap.add_argument("--trials", type=int, default=None)
+    ap.add_argument("--game", default="", help="AWAY@HOME: play this game only")
+    ap.add_argument("--force", action="store_true", help="play again even when kept")
+    ap.add_argument("--out", default=None, help="the folder to write to (default: the members' folder)")
+    args = ap.parse_args(argv)
+
+    from engine import db as _db, gate, simgame as S, simgameboard as SB
+    t0 = time.monotonic()
+    full_dir = Path(args.out) if args.out else gate.FULL_DIR
+    board = board_doc(ROOT / args.board)
+    if not board:
+        print("  Sim Game: no NFL board with games — nothing to play")
+        return 0
+    games = SB.board_games(board)
+    if args.game:
+        away, _, home = args.game.upper().partition("@")
+        games = [g for g in games if g["away"] == away and g["home"] == home]
+    removed = sweep(full_dir, dt.date.today())
+    if not games:
+        print(f"  Sim Game: no priced games on the board (removed {removed} old file(s))")
+        return 0
+    trials = args.trials or S.TRIALS
+    conn = _db.connect()
+    try:
+        latest = conn.execute("SELECT MAX(season) FROM player_game_logs WHERE sport='nfl'").fetchone()[0]
+        if latest is None:
+            print("  Sim Game: no NFL logs — nothing to play")
+            return 0
+        seasons = (int(latest) - 1, int(latest))
+        teams = sorted({g["home"] for g in games} | {g["away"] for g in games})
+        logs = SB.team_logs(conn, teams, seasons)
+    finally:
+        conn.close()
+    injuries = _load(ROOT / "web" / "data" / "injuries.json") or {}
+    out = SB.out_players(injuries)
+    proj, tds, faces = SB.projections(board), SB.td_chances(board), SB.faces(board)
+    kept = {p.name: p for p in SB.kept_files(full_dir)}
+    unplayed = sum(1 for g in games if SB.file_name(g) not in kept)
+    budget = args.budget if args.budget is not None else (FIRST_BUDGET if unplayed > len(games) / 2 else BUDGET)
+    played, same, left, under_way, missing = [], 0, 0, 0, 0
+    for g in games:
+        name = SB.file_name(g)
+        inputs = SB.game_inputs(g, logs, proj, tds, out, board)
+        if inputs is None:
+            missing += 1
+            continue
+        key = SB.inputs_key(inputs, S.VERSION, trials)
+        have = _load(kept[name]) if name in kept else None
+        if g["state"] not in ("pre", "") and have:
+            under_way += 1
+            continue
+        if have and have.get("key") == key and not args.force:
+            same += 1
+            continue
+        if time.monotonic() - t0 > budget:
+            left += 1
+            continue
+        t1 = time.monotonic()
+        doc = S.run(inputs, trials=trials, date=g["date"], props=SB.game_props(board, g))
+        doc.update({"key": key, "date": g["date"], "kickoff": g["kickoff"],
+                    "built_at": dt.datetime.now().isoformat(timespec="seconds"),
+                    "faces": {str(i): faces[r[0]] for i, r in enumerate(doc["roster"]) if r[0] in faces}})
+        write(full_dir, name, doc)
+        played.append(f"{g['away']}@{g['home']} {time.monotonic() - t1:.1f}s")
+    secs = time.monotonic() - t0
+    print(f"  Sim Game: {len(played)} game(s) played ({', '.join(played) or 'none'}), {same} kept, "
+          f"{under_way} under way or over, {left} left for the next pass, {missing} without a profile, "
+          f"{removed} old file(s) removed — {secs:.1f}s")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

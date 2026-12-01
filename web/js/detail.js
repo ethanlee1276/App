@@ -2047,6 +2047,25 @@ function wxAlertHTML(g, sport) {
       a.does ? `<p class="wx-alert-does">${escapeHtml(a.does)}</p>` : ""}</div></div>`;
 }
 
+/* THE SIM GAME'S VIEWER (js/simgame.js), loaded the first time an NFL game page opens. The game's
+   simulation is a members' file (simgame_build.py → /api/board/nfl_sim_<date>_<away>_<home>.json); a
+   reader without a subscription is told what it holds instead, as the game report is. ``kept`` is the
+   viewer the page already had for this game, put back as it was. */
+function mountSimGame(g, kept) {
+  const slot = document.getElementById("gp-sec-sim");
+  if (!slot) return;
+  if (kept) { slot.replaceWith(kept); return; }
+  const d = state.data || {};
+  const locked = !!(d.locked && d.locked.game_reports) && !gameReportFor(g);
+  const id = state.gameId;
+  const go = () => {
+    const el = document.getElementById("gp-sec-sim");
+    if (el && window.QBSim && state.view === "game" && state.gameId === id) window.QBSim.mount(el, { game: g, locked, slug: gameSlug(g) });
+  };
+  if (window.QBSim) { go(); return; }
+  loadRoom("js/simgame.js", "css/simgame.css").then((ok) => { if (ok) go(); });
+}
+
 function gameReportHTML(g, extras) {
   const d = state.data || {};
   const r = gameReportFor(g);
@@ -2620,6 +2639,15 @@ function renderGamePage() {
   const reportHTML = gameReportHTML(g, { scripts: report && simCard ? simCard : "",
                                          url: cleanURL("game", gameSlug(g)), sport: state.sport });
   const planHTML = gamePlanHTML(g, report ? { skip: ["line", "out", "matchup", "watch"] } : null);
+  /* THE SIM GAME, FIRST (js/simgame.js; Ethan, 2026-12-01: "visually see a fully simulated game ... the
+     median of the 10000 games we simulate ... close too the top"). An NFL game's page opens on it; a
+     redraw of the page (the board polls) keeps the viewer it already has, mid-play, rather than starting
+     it again. */
+  const simOn = state.sport === "nfl" && g.home && g.away && g.date;
+  const simKept = (() => {
+    const el = simOn ? document.getElementById("gp-sec-sim") : null;
+    return el && el.dataset.game === gameSlug(g) && el.querySelector(".sg") ? el : null;
+  })();
   host.innerHTML = `
     <div class="pp-nav">
       <button class="btn-quiet gp-back" id="gp-back">${escapeHtml(detailBackLabel())}</button>
@@ -2678,6 +2706,7 @@ function renderGamePage() {
 
     ${gpResultsHTML(g, [...likelies, ...shown, ...betsShown, ...shots, ...obRowsFor(g)])}
     ${gpJumpHTML([
+      simOn ? ["gp-sec-sim", "Sim game"] : null,
       linesCard || notesCard ? ["gp-sec-lines", "Lines & insights"] : null,
       reportHTML ? ["gp-sec-report", "Game report"] : null,
       planHTML ? ["gp-sec-plan", "Game plan"] : null,
@@ -2696,6 +2725,7 @@ function renderGamePage() {
       ["gp-sec-props", shown.length ? `Edge picks · ${shown.length}` : "Edge picks"],
       shots.length ? ["gp-sec-shots", `Long shots · ${shots.length}`] : null,
     ])}
+    ${simOn ? `<div id="gp-sec-sim" class="sg-slot"></div>` : ""}
     ${linesCard || notesCard ? `<div class="gp-row" id="gp-sec-lines">${linesCard}${notesCard}</div>` : ""}
     ${pressurePairHTML(state.sport, g)}
     ${reportHTML}
@@ -2801,7 +2831,7 @@ function renderGamePage() {
      — whose data never reached this page for them (engine/gate) — give way
      to one card that says what is behind it. */
   if (isWalled()) {
-    host.querySelectorAll(".gp-jump, #gp-sec-results, #gp-sec-report, #gp-sec-plan, #gp-sec-scan, #gp-sec-replay, #gp-sec-matchup, "
+    host.querySelectorAll(".gp-jump, #gp-sec-sim, #gp-sec-results, #gp-sec-report, #gp-sec-plan, #gp-sec-scan, #gp-sec-replay, #gp-sec-matchup, "
       + "#gp-sec-likely, #gp-sec-scripts, #gp-sec-bets, #gp-sec-props, #gp-sec-shots, #gp-lab").forEach((el) => el.remove());
     host.querySelectorAll(".list-note").forEach((el) => el.remove());
     const hero = host.querySelector(".gp-hero");
@@ -2809,6 +2839,7 @@ function renderGamePage() {
       "Members read the written game report, the matchup scan and the game scripts, and see the Edge picks, the Most Likely picks and the long shots on this game — every one graded on the public Record."));
   }
 
+  if (simOn) mountSimGame(g, simKept);
   const back = document.getElementById("gp-back");
   if (back) back.addEventListener("click", detailBack);
   host.querySelectorAll(".gp-jump [data-jump], .gr-toc [data-jump]").forEach((b) =>

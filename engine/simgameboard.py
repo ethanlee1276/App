@@ -1,0 +1,281 @@
+"""The Sim Game's inputs, read off the NFL board, the game logs and the injury report.
+
+engine/simgame plays a game from two teams' profiles, the line, and the board's own projections; this
+module gathers them for every priced game on the board (simgame_build.py runs it):
+
+  * the line: each game's spread and total (the home line, as the board stores it);
+  * each team's profile: engine/playsim's, its last LOOKBACK games of logs, with each player's
+    position from the logs, the kicker who has kicked for it lately and his rate;
+  * WHO IS NOT PLAYING: a player the injury report lists out, doubtful, on injured reserve or
+    suspended is taken off, and so is anyone who has not played in his team's last ABSENT_GAMES games
+    unless the board prices him (gone, hurt and unlisted, or cut); the quarterback is the one the board
+    prices passing for, else the depth chart's replacement (`qb_changes`), else the profile's;
+  * the board's projections for the markets the game plays, and its touchdown chances (`td_field`);
+  * each named player's headshot, where the board carries one.
+
+A game's file name and its inputs' key are here too: a game is played again only when its key moves.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from pathlib import Path
+
+#: The markets the game reads a projection from.
+PROJ_MARKETS = ("pass_att", "pass_cmp", "pass_yds", "pass_int", "receptions", "rec_yds", "rush_att", "rush_yds")
+#: An injury report status that means he does not play.
+OUT_STATUSES = ("out", "doubtful", "injured reserve", "ir", "suspended", "pup", "physically unable to perform",
+                "non-football injury", "nfi", "reserve")
+#: A profile player missing from this many of his team's newest games is not in the game, unless the
+#: board prices him.
+ABSENT_GAMES = 3
+#: The file a game is kept in, under data/built (members only, served at /api/board/<name>).
+PREFIX = "nfl_sim_"
+
+
+def file_name(game: dict) -> str:
+    """``nfl_sim_<date>_<away>_<home>.json``; only letters, digits and dashes, so the name can never
+    be anything but a file in the members' folder."""
+    date = re.sub(r"[^0-9-]", "", str(game.get("date") or ""))[:10]
+    away = re.sub(r"[^A-Za-z0-9]", "", str(game.get("away") or ""))[:6].upper()
+    home = re.sub(r"[^A-Za-z0-9]", "", str(game.get("home") or ""))[:6].upper()
+    return f"{PREFIX}{date}_{away}_{home}.json"
+
+
+def inputs_key(inputs: dict, version: int, trials: int) -> str:
+    """Everything a game is played from, to the precision that changes what is shown: the line to the
+    half point, the profiles and projections to two places."""
+    def rnd(x):
+        if isinstance(x, float):
+            return round(x, 2)
+        if isinstance(x, dict):
+            return {str(k): rnd(v) for k, v in sorted(x.items(), key=lambda kv: str(kv[0]))}
+        if isinstance(x, (list, tuple)):
+            return [rnd(v) for v in x]
+        return x
+    core = dict(inputs)
+    core["spread"] = round(float(inputs.get("spread") or 0) * 2) / 2
+    core["total"] = round(float(inputs.get("total") or 0) * 2) / 2
+    core.pop("faces", None)
+    blob = json.dumps([version, trials, rnd(core)], sort_keys=True, default=str)
+    return hashlib.sha1(blob.encode()).hexdigest()
+
+
+_SUFFIX = {"jr", "sr", "ii", "iii", "iv", "v"}
+
+
+def _norm(name) -> str:
+    """A name to match on: lower case, letters and digits, a trailing Jr./III dropped (the injury report
+    and the logs disagree on those)."""
+    words = re.sub(r"[^a-z0-9 ]", "", str(name or "").lower().replace(".", " ")).split()
+    while len(words) > 1 and words[-1] in _SUFFIX:
+        words.pop()
+    return "".join(words)
+
+
+def out_players(injuries: dict | None) -> set:
+    """The NFL players the injury report says will not play, by normalised name."""
+    rows = ((injuries or {}).get("sports") or {}).get("nfl") or []
+    out = set()
+    for r in rows:
+        status = str((r or {}).get("status") or "").strip().lower()
+        if any(status == s or status.startswith(s + " ") for s in OUT_STATUSES):
+            out.add(_norm(r.get("player")))
+    return out
+
+
+def board_games(board: dict) -> list:
+    """The priced games: ``[{home, away, spread, total, date, kickoff, state}]``, soonest first."""
+    out = []
+    for g in (board or {}).get("games") or []:
+        if not isinstance(g, dict) or not g.get("home") or not g.get("away"):
+            continue
+        if g.get("spread") is None or g.get("total") is None:
+            continue
+        try:
+            spread, total = float(g["spread"]), float(g["total"])
+        except (TypeError, ValueError):
+            continue
+        if total <= 0:
+            continue
+        state = str(((g.get("live") or {}).get("state")) or "pre")
+        out.append({"home": g["home"], "away": g["away"], "spread": spread, "total": total,
+                    "date": str(g.get("date") or ""), "kickoff": str(g.get("kickoff") or ""), "state": state})
+    out.sort(key=lambda g: (g["date"], g["kickoff"]))
+    return out
+
+
+def projections(board: dict) -> dict:
+    """``{team: {player: {market: projection}}}`` from the board's prop rows (one number a player and
+    market: the rows of one prop at different lines share it)."""
+    out: dict = {}
+    for r in (board or {}).get("recommendations") or []:
+        if not isinstance(r, dict) or r.get("market") not in PROJ_MARKETS:
+            continue
+        try:
+            v = float(r.get("projection"))
+        except (TypeError, ValueError):
+            continue
+        if v <= 0 and r.get("market") != "pass_int":
+            continue
+        if str(r.get("injury_status") or "").strip().lower() in ("out", "doubtful"):
+            continue
+        out.setdefault(r.get("team"), {}).setdefault(r.get("player"), {}).setdefault(r["market"], v)
+    return out
+
+
+def td_chances(board: dict) -> dict:
+    """``{team: {player: chance}}``: the touchdown model's anytime chance for each quoted scorer."""
+    out: dict = {}
+    for r in (board or {}).get("td_field") or []:
+        if not isinstance(r, dict):
+            continue
+        try:
+            p = float(r.get("model_prob"))
+        except (TypeError, ValueError):
+            continue
+        if 0 < p < 1 and str(r.get("injury_status") or "").strip().lower() not in ("out", "doubtful"):
+            out.setdefault(r.get("team"), {}).setdefault(r.get("player"), p)
+    return out
+
+
+def faces(board: dict) -> dict:
+    """``{player: headshot url}`` from every row that carries one."""
+    out = {}
+    for key in ("recommendations", "td_field", "most_likely"):
+        for r in (board or {}).get(key) or []:
+            if isinstance(r, dict) and r.get("player") and r.get("headshot"):
+                out.setdefault(r["player"], r["headshot"])
+    return out
+
+
+def team_logs(conn, teams, seasons) -> dict:
+    """``{team: {"games": playsim team games, "positions": {player: pos}, "kicker": name, "kick_rate": p}}``."""
+    from . import playsim
+    teams = sorted(set(teams))
+    rows = playsim.load_rows(conn, "nfl", seasons, teams)
+    tg = playsim.team_games(rows)
+    q = ("SELECT team, player, position, season, period FROM player_game_logs WHERE sport='nfl' AND season IN (%s)"
+         " AND team IN (%s)" % (",".join("?" * len(seasons)), ",".join("?" * len(teams))))
+    pos: dict = {}
+    for team, player, position, season, period in conn.execute(q, [*seasons, *teams]):
+        if position:
+            try:
+                k = (int(season), int(period))
+            except (TypeError, ValueError):
+                continue
+            cur = pos.setdefault(team, {}).get(player)
+            if cur is None or k >= cur[0]:
+                pos[team][player] = (k, position)
+    q = ("SELECT team, player, market, SUM(value), MAX(season * 100 + CAST(period AS INTEGER)) FROM player_game_logs"
+         " WHERE sport='nfl' AND market IN ('fg_att', 'fg_made') AND season IN (%s) AND team IN (%s)"
+         " GROUP BY team, player, market" % (",".join("?" * len(seasons)), ",".join("?" * len(teams))))
+    kick: dict = {}
+    for team, player, market, total, last in conn.execute(q, [*seasons, *teams]):
+        k = kick.setdefault(team, {}).setdefault(player, {"fg_att": 0.0, "fg_made": 0.0, "last": 0})
+        k[market] = float(total or 0)
+        k["last"] = max(k["last"], int(last or 0))
+    out = {}
+    for t in teams:
+        kk = kick.get(t) or {}
+        kicker = max(kk, key=lambda p: (kk[p]["last"], kk[p]["fg_att"])) if kk else None
+        rate = None
+        if kicker and kk[kicker]["fg_att"]:
+            # his rate, shrunk to the league's over twenty kicks
+            rate = (kk[kicker]["fg_made"] + 0.845 * 20) / (kk[kicker]["fg_att"] + 20)
+        out[t] = {"games": tg.get(t) or [], "positions": {p: v[1] for p, v in (pos.get(t) or {}).items()},
+                  "kicker": kicker, "kick_rate": rate}
+    return out
+
+
+def _recent_players(games: list, n: int) -> set:
+    seen = set()
+    for _s, _w, g in games[-n:]:
+        seen |= set(g)
+    return seen
+
+
+def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | None = None) -> dict | None:
+    """One team's profile for the game, with the players who are not in it taken off."""
+    from . import playsim
+    games = logs.get("games") or []
+    prof = playsim.profile(games)
+    if not prof:
+        return None
+    priced = set(proj or {})
+    recent = _recent_players(games, ABSENT_GAMES)
+
+    def playing(name: str) -> bool:
+        if _norm(name) in out:
+            return False
+        return name in priced or name in recent
+
+    # the quarterback: the one the board prices passing for, else the depth chart's replacement
+    qb = prof["qb"]
+    passers = sorted(((v.get("pass_att") or v.get("pass_yds") or 0.0, p) for p, v in (proj or {}).items()
+                      if v.get("pass_att") or v.get("pass_yds")), reverse=True)
+    if passers and _norm(passers[0][1]) not in out:
+        qb = passers[0][1]
+    else:
+        for c in qb_changes or []:
+            if isinstance(c, dict) and c.get("team") == code and c.get("replacement") and c.get("starter") == qb:
+                qb = c["replacement"]
+                break
+        if _norm(qb) in out:
+            others = [p for p, st in (games[-1][2] if games else {}).items() if st.get("pass_att") and p != qb]
+            if others:
+                qb = others[0]
+    receivers = {p: v for p, v in prof["receivers"].items() if playing(p)}
+    rushers = {p: v for p, v in prof["rushers"].items() if playing(p) or p == qb}
+    if qb not in rushers and qb in prof["rushers"]:
+        rushers[qb] = prof["rushers"][qb]
+    return {"qb": qb, "pass_att": prof["pass_att"], "rush_att": prof["rush_att"],
+            "receivers": receivers, "rushers": rushers, "positions": logs.get("positions") or {},
+            "kicker": logs.get("kicker"), "kick_rate": logs.get("kick_rate")}
+
+
+def game_inputs(game: dict, logs: dict, proj: dict, tds: dict, out: set, board: dict | None = None) -> dict | None:
+    """The inputs engine/simgame.run plays one game from, or None when a team has no profile."""
+    teams = {}
+    for code in (game["home"], game["away"]):
+        t = team_inputs(code, logs.get(code) or {}, proj.get(code) or {}, out, (board or {}).get("qb_changes"))
+        if t is None:
+            return None
+        teams[code] = t
+    keep_proj = {c: {p: v for p, v in (proj.get(c) or {}).items() if _norm(p) not in out} for c in teams}
+    keep_td = {c: {p: v for p, v in (tds.get(c) or {}).items() if _norm(p) not in out} for c in teams}
+    return {"home": game["home"], "away": game["away"], "spread": game["spread"], "total": game["total"],
+            "teams": teams, "proj": keep_proj, "td": keep_td}
+
+
+#: The most picks a game's file counts.
+MAX_PROPS = 30
+
+
+def game_props(board: dict, game: dict) -> list:
+    """The board's picks on one game, for the simulation to count: every Most Likely row and every
+    staked Edge pick whose team plays in it, once each (player, market, side, line)."""
+    teams = {game.get("home"), game.get("away")}
+    out, seen = [], set()
+    for key, kind in (("most_likely", "likely"), ("recommendations", "edge")):
+        for r in (board or {}).get(key) or []:
+            if not isinstance(r, dict) or r.get("team") not in teams:
+                continue
+            if kind == "edge" and not r.get("recommended"):
+                continue
+            k = (r.get("player"), r.get("market"), str(r.get("side") or "").lower(), r.get("line"))
+            if k in seen:
+                continue
+            seen.add(k)
+            out.append({"player": r.get("player"), "team": r.get("team"), "market": r.get("market"),
+                        "side": r.get("side"), "line": r.get("line"), "hit_prob": r.get("hit_prob"),
+                        "odds": r.get("odds"), "kind": kind})
+            if len(out) >= MAX_PROPS:
+                return out
+    return out
+
+
+def kept_files(full_dir) -> list:
+    return sorted(Path(full_dir).glob(PREFIX + "*.json")) if Path(full_dir).is_dir() else []

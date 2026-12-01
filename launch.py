@@ -2156,6 +2156,21 @@ def refresh_standings(quiet: bool = False) -> bool:
     return ok
 
 
+def refresh_simgame(quiet: bool = False) -> bool:
+    """THE SIM GAME (simgame_build.py; Ethan, 2026-12-01: "visually see a fully simulated game ...
+    the median of the 10000 games we simulate"): every priced NFL game on the board played 10,000
+    times, snap by snap, its median game kept for the game page. Zero network. A game is played again
+    only when its inputs move, within the build's own time budget, so a sweep that changes nothing
+    costs the reads; a week's first fill spreads over a few sweeps. Skipped while the NFL rests."""
+    if str(os.environ.get("SIM_GAME", "on")).strip().lower() in ("off", "0", "false", "no") or _resting_board("nfl"):
+        return True
+    ok, tail = _run_build(["simgame_build.py"], timeout=240)
+    if not quiet:
+        print(f"  SIM  sim game: {tail if ok and tail else ('refreshed' if ok else 'unavailable')}"
+              + (f"  ({tail})" if not ok and tail else ""))
+    return ok
+
+
 def refresh_nba(quiet: bool = False) -> bool:
     """NBA slate (Scalpy) — a full member of the paid-pull rotation.
 
@@ -3187,6 +3202,8 @@ def refresh_all(quiet: bool = False) -> None:
     lap("news")
     with _isolated("standings", board=False): refresh_standings(quiet=quiet)
     lap("standings")
+    with _isolated("simgame", board=False): refresh_simgame(quiet=quiet)
+    lap("simgame")
     with _isolated("parlays", board=False): _arbitrate_parlays(quiet=quiet)
     lap("parlays")
     with _isolated("parlay-journal", board=False): _journal_parlays(quiet=quiet)

@@ -1,0 +1,1495 @@
+"""The Sim Game: an NFL game played snap by snap TRIALS times, and the median game shown.
+
+Ethan, 2026-12-01, with a screen recording of another site's game simulator: "I want too add a
+feature starting with nfl where users can visually see a fully simulated game like this video. We
+will take the median of the 10000 games we simulate and display it visually like this with
+touchdowns and all that shit. Work hard on this and add is so it can be seen on the game report
+page close too the top. And also dive deaper into it and add more features and ideas too it too
+make it better then intended"
+
+WHAT IS PLAYED. Every snap of a game: the kickoff (the 2025 rules' touchback at the 35), each down
+and distance, run or pass called by the situation and the team's own lean, the ball carrier or the
+target picked by his share of his team's work, how far the play goes (his own yards a catch or a
+carry, drawn from the gamma shapes engine/playsim fits), sacks, interceptions, fumbles, penalties,
+punts, field goals by distance and kicker, fourth-down calls, extra points and two-point tries, the
+clock (running or stopped, the two-minute warning, timeouts, spikes, kneel-downs), the half, and
+overtime under the 2025 regular-season rule (ten minutes, both teams get the ball).
+
+WHAT IT IS ANCHORED TO, so the typical game is the board's own game and not a second opinion:
+  * each team's points average the points the line implies (engine/drivesim.implied_points): one
+    efficiency number a team, solved over calibration rounds (`calibrate`);
+  * each player's share, his yards a catch or a carry, his team's passing volume and who scores near
+    the goal line are pulled to the board's own projections and touchdown chances, where the board
+    has them (`calibrate`, the same rounds);
+  * the profile under it is engine/playsim's: each team's last LOOKBACK games, with the players who
+    are out, doubtful or gone taken off (simgame_build.py).
+
+WHAT IS SHOWN. TRIALS games are played, each from its own seed. The typical game is the median one:
+of the games the favourite wins, the one nearest the median margin and total and then nearest every
+key player's median line (`pick_game`), replayed from its seed snap by snap with a win probability
+after every play (`replay`). Five more are kept — the upset, the shootout, the defensive battle, the
+blowout and the nail-biter — each the median game of its own kind. Nothing here prices a pick: like
+engine/drivesim, the simulation is for watching, and its counts sit beside the board's numbers.
+
+Standard library only.
+"""
+
+from __future__ import annotations
+
+import bisect
+import hashlib
+import json
+import math
+import random
+import time
+from array import array
+
+#: Games a match is played, and the calibration rounds' games before them.
+TRIALS = 10_000
+CAL_TRIALS = 1_500
+CAL_ROUNDS = 4
+#: Bumped when a game plays differently, so every kept game is played again.
+VERSION = 1
+SEED = 2026
+
+# ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
+#: Sacks a dropback; interceptions a throw; the share of interceptions returned for a score.
+SACK_RATE = 0.066
+INT_RATE = 0.022
+PICK_SIX = 0.07
+#: Fumbles lost: a carry, a catch, a sack.
+FUMBLE_RUN = 0.0065
+FUMBLE_CATCH = 0.005
+FUMBLE_SACK = 0.07
+#: Extra points made, two-point tries converted.
+XP_MAKE = 0.95
+TWO_PT = 0.47
+#: Accepted penalties a snap.
+PENALTY_RATE = 0.05
+#: A field goal's chance by its length: logistic in yards (p(30) 0.97, p(50) 0.78, p(60) 0.55).
+FG_A, FG_B = 6.6, 0.1066
+FG_LEAGUE = 0.845
+#: Kickoffs: the 2025 touchback at the 35, and the share that is one.
+KO_TOUCHBACK = 0.45
+KO_SPOT = 35
+KO_RETURN_TD = 0.004
+#: Punts: net yards (mean, spread), returned for a score.
+PUNT_NET = 42.5
+PUNT_RETURN_TD = 0.003
+#: The pseudo-receiver's catch rate (a throw to nobody in the profile).
+CATCH_PRIOR = 0.64
+#: A quarterback's scrambles: the share of his carries that were dropbacks he ran out of (the rest are
+#: called runs), the scramble a dropback that makes, held to a range, and its yards (SCRAMBLE_FROM
+#: plus an exponential of mean SCRAMBLE_MEAN: about seven).
+SCRAMBLE_PART, SCRAMBLE_MIN, SCRAMBLE_MAX = 0.4, 0.015, 0.08
+SCRAMBLE_FROM, SCRAMBLE_MEAN = 1.5, 5.5
+#: A carry's yards, two kinds of run: most are ordinary (a gamma of shape RUN_K, shifted down by
+#: RUN_SHIFT so a carry can lose yards) and BREAK_SHARE break into the open (BREAK_FROM yards plus an
+#: exponential of mean BREAK_MEAN). The ordinary run's mean is solved from the back's yards a carry,
+#: so the two kinds together average it. Measured against the league's carries (about one in ten
+#: goes ten yards or more, one in five gains nothing): a single gamma, playsim's game-total shape,
+#: made every sixth carry a ten-yard run and drives that stalled into punts.
+RUN_K, RUN_SHIFT = 3.0, 2.0
+BREAK_SHARE, BREAK_FROM, BREAK_MEAN = 0.10, 8.0, 10.0
+#: A catch's chance by where the ball is: a player's catch rate is over all his targets, so the
+#: tight windows near the goal line are taken from the open field's (odds against, multiplied).
+ODDS_OPEN, ODDS_RED, ODDS_GOAL, ODDS_LONG = 0.85, 1.15, 1.4, 1.08
+
+# ---- what a stat line holds (one row of NS numbers a player) -----------------------------------
+NS = 16
+PA, PC, PY, PTD, PINT, RA, RY, RTD, TG, REC, RECY, RECTD, FGM, FGA, XPM, SK = range(NS)
+STAT_NAMES = ("pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int", "rush_att", "rush_yds", "rush_td",
+              "targets", "receptions", "rec_yds", "rec_td", "fg_made", "fg_att", "xp_made", "sacked")
+
+# ---- a recorded play ---------------------------------------------------------------------------
+#: kind
+RUN, PASS, INC, SACKED, INTERCEPTED, PUNT, FIELD_GOAL, KICKOFF, EXTRA_POINT, TWO_POINT, KNEEL, SPIKE, \
+    PENALTY, TIMEOUT, MARK = range(15)
+KIND_NAMES = ("run", "pass", "incomplete", "sack", "interception", "punt", "field_goal", "kickoff",
+              "extra_point", "two_point", "kneel", "spike", "penalty", "timeout", "mark")
+#: flags
+F_TD, F_FIRST, F_TURN, F_FUM, F_SAFETY, F_OOB, F_TB, F_GOOD, F_DEF, F_DOWNS, F_ONSIDE, F_HAIL, F_RET, \
+    F_FAIR, F_SCRAMBLE = (1 << i for i in range(15))
+FLAG_NAMES = ("td", "first_down", "turnover", "fumble", "safety", "out_of_bounds", "touchback", "good",
+              "defense_scores", "on_downs", "onside", "hail_mary", "returned", "fair_catch", "scramble")
+#: a MARK's code (in the yards field)
+M_TWO_MIN, M_QUARTER, M_HALF, M_OVERTIME, M_FINAL = 1, 2, 3, 4, 5
+#: a PENALTY's code (in the second actor's field)
+PEN_NAMES = ("False start", "Offensive holding", "Defensive offside", "Pass interference", "Defensive holding")
+#: The fields of a recorded play, in order.
+FIELDS = ("q", "clock", "clock_after", "pos", "down", "dist", "yl", "kind", "yds", "a", "b", "flags",
+          "home", "away", "wp")
+
+
+def implied_points(spread: float, total: float) -> tuple[float, float]:
+    """(home, away) points the line implies; the spread is the home line (negative: home favoured).
+    The same arithmetic as engine/drivesim.implied_points, so the two simulations agree on a game."""
+    return total / 2.0 - spread / 2.0, total / 2.0 + spread / 2.0
+
+
+def _gamma_table(k: float, n: int = 2048, seed: int = 7) -> tuple:
+    """A unit-mean gamma(k)'s n quantiles, each the mean of its slice of a sorted draw: a uniform
+    pick from the table is that gamma to within its last slice. Drawn once, the same every run."""
+    rng = random.Random(f"simgame|gamma|{k:.4f}|{seed}")
+    m = 64 * n
+    xs = sorted(rng.gammavariate(k, 1.0 / k) for _ in range(m))
+    return tuple(sum(xs[i * 64:(i + 1) * 64]) / 64.0 for i in range(n))
+
+
+_TABLES: dict = {}
+
+
+def tables(k_rec: float, k_rush: float = RUN_K) -> tuple:
+    """(a catch's yards, a carry's ordinary yards): unit-mean gamma quantile tables."""
+    key = (round(k_rec, 4), round(k_rush, 4))
+    if key not in _TABLES:
+        _TABLES[key] = (_gamma_table(key[0]), _gamma_table(key[1]))
+    return _TABLES[key]
+
+
+def _logit(p: float) -> float:
+    p = min(max(p, 1e-6), 1 - 1e-6)
+    return math.log(p / (1 - p))
+
+
+def _phi(x: float) -> float:
+    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
+
+
+def _probit(p: float) -> float:
+    """The normal quantile, by bisection on `_phi` (called a few times a match)."""
+    lo, hi = -8.0, 8.0
+    for _ in range(60):
+        mid = (lo + hi) / 2.0
+        if _phi(mid) < p:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2.0
+
+
+# ---- a match: two teams' players and the numbers the calibration moves ---------------------------
+
+#: The positions that carry and catch. A carry in the logs by anyone else (a lineman's goal-line
+#: plunge, a backup quarterback's from the weeks he started) is not a role the game hands him.
+SKILL = frozenset(("RB", "FB", "HB", "WR", "TE"))
+
+
+def _plays_skill(position: str | None) -> bool:
+    return not position or position in SKILL
+
+class Match:
+    """Two teams ready to play. ``teams[0]`` is the away team, ``teams[1]`` the home team.
+
+    ``inputs``: {"home", "away", "spread", "total", "teams": {code: team}, "proj": {code: {player:
+    {market: value}}}, "td": {code: {player: chance}}}, where a team is engine/playsim's profile
+    ({"qb", "pass_att", "rush_att", "receivers": {name: {share, catch, ypc}}, "rushers": {name:
+    {share, ypr}}}) with "kicker", "kick_rate" and "positions" beside it."""
+
+    def __init__(self, inputs: dict, k_rec: float = 1.6, k_rush: float = RUN_K):
+        self.home, self.away = inputs["home"], inputs["away"]
+        self.codes = (self.away, self.home)
+        self.spread, self.total = float(inputs["spread"]), float(inputs["total"])
+        hm, am = implied_points(self.spread, self.total)
+        self.target = [am, hm]
+        self.k_rec, self.k_rush = k_rec, k_rush
+        self.players: list = []                    # [name, side, position]
+        self.index: dict = {}
+        self.qb = [0, 0]
+        self.kicker = [0, 0]
+        self.kick_shift = [0.0, 0.0]
+        self.rec = [[], []]                        # [player index, share, catch, ypc, rz]
+        self.rush = [[], []]                       # [player index, share, ypr, rz]
+        self.lean = [0.0, 0.0]
+        self.eff = [1.0, 1.0]
+        self.int_rate = [INT_RATE, INT_RATE]
+        self.sack_rate = [SACK_RATE, SACK_RATE]
+        self.scramble = [SCRAMBLE_MIN, SCRAMBLE_MIN]
+        self.drop_target = [0.6, 0.6]
+        self.proj = [{}, {}]
+        self.td = [{}, {}]
+        for o, code in enumerate(self.codes):
+            t = (inputs.get("teams") or {}).get(code) or {}
+            pos = t.get("positions") or {}
+            qb_name = t.get("qb") or f"{code} QB"
+            self.qb[o] = self._player(qb_name, o, "QB")
+            for name, v in sorted((t.get("rushers") or {}).items(), key=lambda kv: -kv[1]["share"]):
+                if name != qb_name and not _plays_skill(pos.get(name)):
+                    continue
+                i = self._player(name, o, "QB" if name == qb_name else (pos.get(name) or "RB"))
+                self.rush[o].append([i, float(v["share"]), float(v["ypr"]), 1.0])
+            for name, v in sorted((t.get("receivers") or {}).items(), key=lambda kv: -kv[1]["share"]):
+                if name == qb_name or not _plays_skill(pos.get(name)):
+                    continue
+                i = self._player(name, o, pos.get(name) or "WR")
+                self.rec[o].append([i, float(v["share"]), float(v["catch"]), float(v["ypc"]), 1.0])
+            self.kicker[o] = self._player(t.get("kicker") or f"{code} kicker", o, "K")
+            kr = t.get("kick_rate")
+            if kr:
+                self.kick_shift[o] = _logit(float(kr)) - _logit(FG_LEAGUE)
+            pa, ra = float(t.get("pass_att") or 34.0), float(t.get("rush_att") or 26.0)
+            drops = pa * (1.0 + SACK_RATE)
+            # his scrambles come out of his carries and into his dropbacks
+            for u in self.rush[o]:
+                if u[0] == self.qb[o]:
+                    self.scramble[o] = _clamp(SCRAMBLE_PART * u[1] * ra / max(drops, 1.0), SCRAMBLE_MIN, SCRAMBLE_MAX)
+                    u[1] *= 1.0 - SCRAMBLE_PART
+            self.drop_target[o] = drops / (drops + ra)
+            self.lean[o] = _logit(self.drop_target[o]) - 0.35
+            self.proj[o] = {k: dict(v) for k, v in ((inputs.get("proj") or {}).get(code) or {}).items()}
+            self.td[o] = dict(((inputs.get("td") or {}).get(code) or {}))
+            for name, mk in self.proj[o].items():
+                if (o, name) in self.index:
+                    continue
+                # A player the board prices that the profile does not hold (back from an injury, new to the
+                # club): he plays at the share his projection asks for, and the calibration sets it.
+                if mk.get("receptions") or mk.get("rec_yds"):
+                    i = self._player(name, o, pos.get(name) or "WR")
+                    n = float(mk.get("receptions") or (float(mk.get("rec_yds")) / 11.0))
+                    ypc = float(mk.get("rec_yds") or n * 10.5) / max(n, 0.5)
+                    self.rec[o].append([i, max(0.01, n / (pa * CATCH_PRIOR)), CATCH_PRIOR, ypc, 1.0])
+                if mk.get("rush_att") or mk.get("rush_yds"):
+                    i = self._player(name, o, pos.get(name) or "RB")
+                    n = float(mk.get("rush_att") or (float(mk.get("rush_yds")) / 4.2))
+                    ypr = float(mk.get("rush_yds") or n * 4.2) / max(n, 0.5)
+                    self.rush[o].append([i, max(0.01, n / ra), ypr, 1.0])
+            if not self.rush[o]:
+                self.rush[o].append([self._player(f"{code} RB", o, "RB"), 1.0, 4.2, 1.0])
+            if not self.rec[o]:
+                self.rec[o].append([self._player(f"{code} WR", o, "WR"), 0.9, CATCH_PRIOR, 11.0, 1.0])
+            self._normalise(o)
+        # A first guess at each team's efficiency: points move about with its square.
+        for o in (0, 1):
+            self.eff[o] = min(1.5, max(0.65, (self.target[o] / 22.5) ** 0.5))
+        self.k = tables(k_rec, k_rush)
+
+    def _player(self, name: str, side: int, position: str) -> int:
+        key = (side, name)
+        if key not in self.index:
+            self.index[key] = len(self.players)
+            self.players.append([name, side, position])
+        return self.index[key]
+
+    def _normalise(self, o: int) -> None:
+        """Receivers' shares sum to at most 0.97 of the throws (the rest are thrown away); the
+        carriers' to one."""
+        s = sum(r[1] for r in self.rec[o])
+        if s > 0.97:
+            for r in self.rec[o]:
+                r[1] *= 0.97 / s
+        s = sum(r[1] for r in self.rush[o])
+        if s > 0:
+            for r in self.rush[o]:
+                r[1] /= s
+
+    def pack(self) -> tuple:
+        """The numbers one game reads, laid out for the game loop."""
+        logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, scr = [], [], [], [], [], [], [], [], [], []
+        uidx, ucum, ucumz, uypr, kidx, ksh = [], [], [], [], [], []
+        for o in (0, 1):
+            e = self.eff[o]
+            logit.append(self.lean[o])
+            sack.append(self.sack_rate[o] / e ** 1.5)
+            intr.append(self.int_rate[o] / e ** 1.2)
+            scr.append(self.scramble[o])
+            qbi.append(self.qb[o])
+            rs = self.rec[o]
+            ridx.append(tuple(r[0] for r in rs) + (-1,))
+            c, cz, tot, totz = [], [], sum(r[1] for r in rs), sum(r[1] * r[4] for r in rs)
+            acc = accz = 0.0
+            for r in rs:
+                acc += r[1]
+                accz += r[1] * r[4] * (tot / totz if totz else 1.0)
+                c.append(acc)
+                cz.append(accz)
+            rcum.append(tuple(c) + (1.0,))
+            rcumz.append(tuple(cz) + (1.0,))
+            # A catch's chance as its odds against, eased by the team's day: c = 1 / (1 + odds / e).
+            rodd.append(tuple((1.0 / min(max(r[2], 0.2), 0.95) - 1.0) / e ** 1.2 for r in rs) + (99.0,))
+            rypc.append(tuple(r[3] * e for r in rs) + (0.0,))
+            us = self.rush[o]
+            uidx.append(tuple(u[0] for u in us))
+            tot, totz = sum(u[1] for u in us), sum(u[1] * u[3] for u in us)
+            c, cz, acc, accz = [], [], 0.0, 0.0
+            for u in us:
+                acc += u[1] / tot
+                accz += u[1] * u[3] / totz
+                c.append(acc)
+                cz.append(accz)
+            c[-1] = cz[-1] = 1.0
+            ucum.append(tuple(c))
+            ucumz.append(tuple(cz))
+            # an ordinary run's mean, before the shift, so that ordinary and breakaway runs average
+            # his yards a carry: (1 - b) * (m - shift) + b * (from + mean) = ypr * e
+            uypr.append(tuple(max(0.6, (u[2] * e - BREAK_SHARE * (BREAK_FROM + BREAK_MEAN)) / (1 - BREAK_SHARE))
+                              + RUN_SHIFT for u in us))
+            kidx.append(self.kicker[o])
+            ksh.append(self.kick_shift[o])
+        return (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, kidx, ksh,
+                self.k[0], self.k[1], scr)
+
+
+# ---- one game ----------------------------------------------------------------------------------
+
+def play(rand, M, st, rec=None):
+    """One game. ``rand`` is a generator's ``random``; ``M`` a packed match; ``st`` a zeroed list of
+    NS numbers a player, filled with every player's line. ``rec``, when a list, gets every play
+    (FIELDS, with "wp" left None for `replay` to fill). Returns (away points, home points, overtime,
+    first team to score or -1)."""
+    (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, kidx, ksh, gr, gu, scr) = M
+    ng = len(gr)
+    exp, log = math.exp, math.log
+    bis = bisect.bisect_right
+    score = [0, 0]
+    to = [3, 3]
+    q, clock = 1, 900
+    recv1 = 1 if rand() < 0.5 else 0
+    kick, safety_kick = 1 - recv1, False
+    pos, yl, down, dist = recv1, 25, 1, 10
+    running = warned = False
+    ot_had = [0, 0]
+    first = -1
+    overtime = False
+    while True:
+        # ---- the end of a period ----------------------------------------------------------------
+        if clock <= 0:
+            clock = 0
+            if q in (1, 3):
+                if rec is not None:
+                    rec.append([q, 0, 0, pos, down, dist, yl, MARK, M_QUARTER, -1, -1, 0, score[1], score[0], None])
+                q += 1
+                clock, running = 900, False
+                continue
+            if q == 2:
+                if rec is not None:
+                    rec.append([q, 0, 0, pos, down, dist, yl, MARK, M_HALF, -1, -1, 0, score[1], score[0], None])
+                q, clock, to, warned, running = 3, 900, [3, 3], False, False
+                kick, safety_kick = recv1, False
+                continue
+            if q == 4 and score[0] == score[1]:
+                if rec is not None:
+                    rec.append([q, 0, 0, pos, down, dist, yl, MARK, M_OVERTIME, -1, -1, 0, score[1], score[0], None])
+                q, clock, to, warned, running, overtime = 5, 600, [2, 2], False, False, True
+                kick, safety_kick = (1 if rand() < 0.5 else 0), False
+                ot_had = [0, 0]
+                continue
+            break
+        # ---- a kick ---------------------------------------------------------------------------
+        if kick >= 0:
+            k, r = kick, 1 - kick
+            kick = -1
+            diff = score[k] - score[r]
+            flags = 0
+            clk = clock
+            if safety_kick:
+                safety_kick = False
+                spot, gross = 30 + int(20 * rand()), 50
+                flags = F_RET
+                clock -= 5
+                newpos, newyl = r, spot
+            elif q >= 4 and diff < 0 and -diff <= 16 and clock <= 150:
+                flags = F_ONSIDE
+                gross = 10 + int(3 * rand())
+                clock -= 3
+                if rand() < 0.12:
+                    newpos, newyl = k, KO_SPOT + gross
+                else:
+                    newpos, newyl = r, 100 - KO_SPOT - gross
+            else:
+                gross = 60 + int(8 * rand())
+                if rand() < KO_TOUCHBACK:
+                    flags = F_TB
+                    newpos, newyl = r, KO_SPOT
+                else:
+                    flags = F_RET
+                    clock -= 5 + int(3 * rand())
+                    newpos, newyl = r, min(99, 18 + int(10.0 * gu[int(rand() * ng)]))
+                    if rand() < KO_RETURN_TD:
+                        newyl = 100
+            if clock < 1:
+                clock = 1
+            if rec is not None:
+                rec.append([q, clk, clock, k, 0, 0, KO_SPOT, KICKOFF, gross, kidx[k], -1,
+                            flags | (F_TD | F_DEF if newyl >= 100 else 0), score[1], score[0], None])
+            if newyl >= 100:                                   # returned all the way
+                score[r] += 6
+                if first < 0:
+                    first = r
+                if rec is not None:
+                    rec[-1][12], rec[-1][13] = score[1], score[0]
+                pos = r
+                if q == 5:
+                    break
+                # the try
+                if rand() < XP_MAKE:
+                    score[r] += 1
+                    st[kidx[r] * NS + XPM] += 1
+                    if rec is not None:
+                        rec.append([q, clock, clock, r, 0, 0, 85, EXTRA_POINT, 33, kidx[r], -1, F_GOOD,
+                                    score[1], score[0], None])
+                elif rec is not None:
+                    rec.append([q, clock, clock, r, 0, 0, 85, EXTRA_POINT, 33, kidx[r], -1, 0, score[1], score[0],
+                                None])
+                kick = r
+                running = False
+                continue
+            pos, yl, down, dist = newpos, newyl, 1, min(10, 100 - newyl)
+            if q == 5 and pos == k:
+                pass
+            running = False
+            continue
+        # ---- the clock before the snap ----------------------------------------------------------
+        o, d = pos, 1 - pos
+        diff = score[o] - score[d]
+        late = q >= 4
+        hurry = ((q == 2 and clock <= 120) or (q == 4 and ((diff < 0 and clock <= 300) or (diff <= 0 and clock <= 120)
+                                                          or (diff < -8 and clock <= 480)))
+                 or (q == 5 and clock <= 120 and diff <= 0))
+        milk = (q == 4 and diff > 0 and clock <= 600) or (q >= 3 and diff >= 17)
+        if running:
+            if hurry:
+                ro = 6 + int(8 * rand())
+            elif milk:
+                ro = 33 + int(6 * rand())
+            else:
+                ro = 25 + int(11 * rand())
+            if (q == 2 or q == 4) and not warned and clock > 120 >= clock - ro:
+                clock, warned, running = 120, True, False
+                if rec is not None:
+                    rec.append([q, 120, 120, pos, down, dist, yl, MARK, M_TWO_MIN, -1, -1, 0, score[1], score[0], None])
+                continue
+            clock -= ro
+            if clock <= 0:
+                continue
+        if (q == 2 or q == 4) and not warned and clock <= 120:
+            warned = True
+        clk = clock
+        ytg = 100 - yl
+        fgd = ytg + 17
+        qb = qbi[o]
+        # ---- what is called ---------------------------------------------------------------------
+        call = 0           # 0 play, 1 kneel, 2 field goal, 3 punt, 4 hail mary, 5 spike
+        if diff > 0 and q == 4 and down <= 3 and clock <= (4 - down) * 42 - to[d] * 40:
+            call = 1
+        elif (q == 2 and ((clock <= 30 and ytg >= 55) or (clock <= 75 and ytg >= 80 and to[o] <= 1))) \
+                or (q == 4 and diff == 0 and clock <= 30 and ytg >= 60):
+            call = 1
+        elif clock <= 12 and fgd <= 58 and (q == 2 or (late and -3 <= diff <= 0)):
+            call = 2
+        elif q == 5 and ot_had[0] and ot_had[1] and fgd <= 48 and down >= 3:
+            call = 2
+        elif clock <= 6 and 30 <= ytg <= 65 and (q == 2 or (late and -8 <= diff < 0)):
+            call = 4
+        elif hurry and running and clock <= 35 and to[o] == 0 and down <= 2:
+            call = 5
+        elif down == 4:
+            in_range = fgd <= 55 or (fgd <= 59 and (q == 2 or late) and clock <= 30)
+            go = False
+            conservative = late and diff > 0 and clock <= 240
+            if late and diff < 0:
+                need = -diff
+                if q == 5 or clock <= 120:
+                    go = not (need <= 3 and in_range)
+                elif clock <= 360 and need > 3:
+                    go = ytg <= 65 or dist <= 3 or clock <= 200
+                elif need > 8 and clock <= 600:
+                    go = dist <= 4 and ytg <= 60
+            elif q == 5 and diff == 0 and ot_had[d] and not ot_had[o]:
+                go = not in_range
+            if not go and not conservative:
+                if dist <= 1 and ytg <= 72:
+                    go = rand() < (0.85 if ytg <= 40 else 0.6)
+                elif dist <= 2 and 30 <= ytg <= 60:
+                    go = rand() < 0.45
+                elif dist <= 4 and 33 <= ytg <= 40:
+                    go = rand() < 0.35
+                elif ytg <= 4 and dist <= 3:
+                    go = rand() < 0.45
+                elif q >= 3 and diff <= -17 and dist <= 5 and ytg <= 60:
+                    go = rand() < 0.5
+            if not go:
+                call = 2 if in_range else 3
+        flags = 0
+        a = b = -1
+        yds = 0
+        if call == 1:                                          # ---- kneel
+            yds, a = -1, qb
+            st[qb * NS + RA] += 1
+            st[qb * NS + RY] -= 1
+            clock -= 2
+            if rec is not None:
+                rec.append([q, clk, max(clock, 0), o, down, dist, yl, KNEEL, -1, qb, -1, 0, score[1], score[0], None])
+            yl -= 1
+            if yl < 1:
+                yl = 1
+            down += 1
+            dist += 1
+            running = True
+            if down > 4:
+                if q == 5:
+                    ot_had[o] += 1
+                pos, yl, down, dist = d, 100 - yl, 1, 10
+                running = False
+            elif to[d] and late and score[d] < score[o] and clock > 3:
+                to[d] -= 1
+                running = False
+                if rec is not None:
+                    rec.append([q, clock, clock, d, 0, 0, 0, TIMEOUT, to[d], -1, -1, 0, score[1], score[0], None])
+            continue
+        if call == 5:                                          # ---- spike
+            st[qb * NS + PA] += 1
+            clock -= 2
+            if rec is not None:
+                rec.append([q, clk, max(clock, 0), o, down, dist, yl, SPIKE, 0, qb, -1, 0, score[1], score[0], None])
+            down += 1
+            running = False
+            continue
+        if call == 2:                                          # ---- field goal
+            kk = kidx[o]
+            st[kk * NS + FGA] += 1
+            clock -= 5
+            p = 1.0 / (1.0 + exp(-(FG_A - FG_B * fgd + ksh[o])))
+            good = rand() < p
+            if good:
+                score[o] += 3
+                st[kk * NS + FGM] += 1
+                if first < 0:
+                    first = o
+            if rec is not None:
+                rec.append([q, clk, max(clock, 0), o, down, dist, yl, FIELD_GOAL, fgd, kk, -1, F_GOOD if good else 0,
+                            score[1], score[0], None])
+            running = False
+            if q == 5:
+                ot_had[o] += 1
+                if ot_had[0] and ot_had[1] and score[0] != score[1]:
+                    break
+            if good:
+                kick = o
+            else:
+                pos, yl, down, dist = d, max(20, 107 - yl), 1, 10
+                if yl > 90:
+                    dist = 100 - yl
+            continue
+        if call == 3:                                          # ---- punt
+            clock -= 8 + int(4 * rand())
+            if ytg >= 52:
+                net = int(PUNT_NET + 14 * (rand() + rand() + rand() - 1.5))
+            else:
+                net = ytg - 6 - int(12 * rand())
+                if rand() < 0.2:
+                    net = ytg
+            land = yl + net
+            pflags = 0
+            if land >= 100:
+                pflags = F_TB
+                newyl = 20
+            elif land >= 90:
+                pflags = F_FAIR
+                newyl = 100 - land
+            else:
+                if rand() < 0.45:
+                    pflags = F_FAIR
+                    newyl = 100 - land
+                else:
+                    pflags = F_RET
+                    newyl = 100 - land + max(0, int(16 * rand() * rand() - 1))
+                    if rand() < PUNT_RETURN_TD:
+                        newyl = 100
+            if newyl < 1:
+                newyl = 1
+            if rec is not None:
+                rec.append([q, clk, max(clock, 0), o, down, dist, yl, PUNT, min(net, ytg + 10), -1, -1,
+                            pflags | (F_TD | F_DEF if newyl >= 100 else 0), score[1], score[0], None])
+            if q == 5:
+                ot_had[o] += 1
+            running = False
+            if newyl >= 100:
+                score[d] += 6
+                if first < 0:
+                    first = d
+                if rec is not None:
+                    rec[-1][12], rec[-1][13] = score[1], score[0]
+                if q == 5:
+                    break
+                if rand() < XP_MAKE:
+                    score[d] += 1
+                    st[kidx[d] * NS + XPM] += 1
+                kick = d
+                continue
+            pos, yl, down, dist = d, newyl, 1, min(10, 100 - newyl)
+            continue
+        # ---- a play from scrimmage (or a penalty before it) --------------------------------------
+        late_window = (q == 2 and clock <= 120) or (q >= 4 and clock <= 300)
+        if call == 0 and rand() < PENALTY_RATE:
+            d0, t0 = down, dist
+            r0 = rand()
+            if r0 < 0.30:
+                kind_p, pen = 0, -min(5, yl // 2)
+            elif r0 < 0.55:
+                kind_p, pen = 1, -min(10, yl // 2)
+                clock -= 6
+            elif r0 < 0.72:
+                kind_p, pen = 2, min(5, ytg // 2)
+            elif r0 < 0.87:
+                kind_p, pen = 3, min(10 + int(18 * rand()), ytg - 1)
+                clock -= 6
+            else:
+                kind_p, pen = 4, min(5, ytg // 2)
+                clock -= 6
+            if pen == 0:
+                pen = 1 if kind_p >= 2 else -1
+            yl += pen
+            if yl < 1:
+                yl = 1
+            if yl > 99:
+                yl = 99
+            pflags = 0
+            if kind_p >= 3 or (kind_p == 2 and pen >= dist):
+                pflags = F_FIRST
+                down, dist = 1, min(10, 100 - yl)
+            else:
+                dist -= pen
+                if dist < 1:
+                    down, dist = 1, min(10, 100 - yl)
+                    pflags = F_FIRST
+            if rec is not None:
+                rec.append([q, clk, max(clock, 0), o, d0, t0, yl - pen, PENALTY, pen, -1, kind_p, pflags,
+                            score[1], score[0], None])
+            running = not late_window
+            continue
+        # run or pass
+        hail = call == 4
+        if hail:
+            passing = True
+        else:
+            x = logit[o]
+            if down == 1:
+                x += -0.15 if dist <= 10 else 0.6
+            elif down == 2:
+                x += 0.08 * (dist - 7)
+            else:
+                x += 0.35 * (dist - 3)
+            if x > logit[o] + 2.8:
+                x = logit[o] + 2.8
+            if ytg <= 3:
+                x -= 0.5
+            if hurry:
+                x += 1.4
+            elif milk:
+                x -= 0.9
+            if q >= 3:
+                if diff <= -14:
+                    x += 0.8
+                elif diff >= 14:
+                    x -= 0.6
+            passing = rand() < 1.0 / (1.0 + exp(-x))
+        oob = False
+        gained = 0
+        stop = False
+        turnover = False
+        td = False
+        safety = False
+        kind = RUN
+        if passing:
+            r0 = rand()
+            if not hail and r0 < sack[o]:
+                kind = SACKED
+                gained = -(3 + int(9 * rand()))
+                a = qb
+                st[qb * NS + SK] += 1
+                clock -= 5 + int(3 * rand())
+                if yl + gained <= 0:
+                    safety = True
+                    gained = -yl
+                elif rand() < FUMBLE_SACK:
+                    flags |= F_FUM
+                    turnover = True
+            elif not hail and r0 < sack[o] + scr[o]:
+                kind, a = RUN, qb                              # he runs out of it
+                flags |= F_SCRAMBLE
+                gained = int(SCRAMBLE_FROM - SCRAMBLE_MEAN * log(1.0 - rand()))
+                if gained >= ytg:
+                    gained, td = ytg, True
+                clock -= 5 + int(3 * rand())
+                oob = rand() < 0.35
+            else:
+                st[qb * NS + PA] += 1
+                a = qb
+                zone = rcumz[o] if ytg <= 12 else rcum[o]
+                ix = bis(zone, rand() * zone[-1] if hail else rand())
+                if ix >= len(zone):
+                    ix = len(zone) - 1
+                b = ridx[o][ix]
+                if b >= 0:
+                    st[b * NS + TG] += 1
+                if hail:
+                    flags |= F_HAIL
+                    clock -= 8
+                    r1 = rand()
+                    if r1 < 0.065 and b >= 0:
+                        kind, gained, td = PASS, ytg, True
+                    elif r1 < 0.18:
+                        kind, gained, turnover = INTERCEPTED, ytg, True
+                    else:
+                        kind, gained = INC, 0
+                        stop = True
+                elif rand() < intr[o]:
+                    kind = INTERCEPTED
+                    gained = min(ytg - 1, 4 + int(14 * rand()))
+                    turnover = True
+                    clock -= 6
+                else:
+                    odd = rodd[o][ix]
+                    if ytg <= 10:
+                        odd *= ODDS_GOAL
+                    elif ytg <= 20:
+                        odd *= ODDS_RED
+                    else:
+                        odd *= ODDS_OPEN
+                    if dist >= 8 and down >= 3:
+                        odd *= ODDS_LONG
+                    if b >= 0 and rand() * (1.0 + odd) < 1.0:
+                        kind = PASS
+                        gained = int(rypc[o][ix] * gr[int(rand() * ng)] + 0.5)
+                        if gained >= ytg:
+                            gained, td = ytg, True
+                        clock -= 5 + int(4 * rand())
+                        oob = rand() < (0.33 if hurry else 0.18)
+                        if not td and rand() < FUMBLE_CATCH:
+                            flags |= F_FUM
+                            turnover = True
+                    else:
+                        kind = INC
+                        stop = True
+                        clock -= 5 + int(3 * rand())
+        else:
+            zone = ucumz[o] if ytg <= 12 else ucum[o]
+            ix = bis(zone, rand())
+            if ix >= len(zone):
+                ix = len(zone) - 1
+            a = uidx[o][ix]
+            if rand() < BREAK_SHARE:
+                gained = int(BREAK_FROM - BREAK_MEAN * log(1.0 - rand()))
+            else:
+                gained = int(uypr[o][ix] * gu[int(rand() * ng)] - RUN_SHIFT + (0.9 if dist <= 2 else 0.5))
+            if gained >= ytg:
+                gained, td = ytg, True
+            elif yl + gained <= 0:
+                safety = True
+                gained = -yl
+            elif rand() < FUMBLE_RUN:
+                flags |= F_FUM
+                turnover = True
+            clock -= 4 + int(4 * rand())
+            oob = rand() < (0.2 if hurry else 0.1)
+        # ---- the stat lines ---------------------------------------------------------------------
+        if kind == RUN:
+            st[a * NS + RA] += 1
+            st[a * NS + RY] += gained
+            if td:
+                st[a * NS + RTD] += 1
+        elif kind == PASS:
+            st[qb * NS + PC] += 1
+            st[qb * NS + PY] += gained
+            st[b * NS + REC] += 1
+            st[b * NS + RECY] += gained
+            if td:
+                st[qb * NS + PTD] += 1
+                st[b * NS + RECTD] += 1
+        elif kind == INTERCEPTED:
+            st[qb * NS + PINT] += 1
+        if clock < 0:
+            clock = 0
+        # ---- where the ball is now --------------------------------------------------------------
+        if td:
+            flags |= F_TD
+        if safety:
+            flags |= F_SAFETY
+        if oob:
+            flags |= F_OOB
+        if rec is not None:
+            rec.append([q, clk, clock, o, down, dist, yl, kind, gained, a, b, flags, score[1], score[0], None])
+        if td:
+            score[o] += 6
+            if first < 0:
+                first = o
+            if rec is not None:
+                rec[-1][12], rec[-1][13] = score[1], score[0]
+            if q == 5:
+                ot_had[o] += 1
+                if ot_had[0] and ot_had[1] or score[o] - score[d] > 0 and ot_had[d]:
+                    break
+            # the try: two when the score asks for it late, now and then earlier
+            lead = score[o] - score[d]
+            go2 = (q >= 4 and lead in (-10, -5, -2, 1, 5, 12)) or (q == 5) or rand() < 0.04
+            if q == 5 and ot_had[d] == 0:
+                go2 = rand() < 0.15
+            if go2:
+                good = rand() < TWO_PT
+                if good:
+                    score[o] += 2
+                if rec is not None:
+                    rec.append([q, clock, clock, o, 0, 2, 98, TWO_POINT, 2 if good else 0, qb, -1,
+                                F_GOOD if good else 0, score[1], score[0], None])
+            else:
+                good = rand() < XP_MAKE
+                if good:
+                    score[o] += 1
+                    st[kidx[o] * NS + XPM] += 1
+                if rec is not None:
+                    rec.append([q, clock, clock, o, 0, 0, 85, EXTRA_POINT, 33, kidx[o], -1, F_GOOD if good else 0,
+                                score[1], score[0], None])
+            kick = o
+            running = False
+            continue
+        if safety:
+            score[d] += 2
+            if first < 0:
+                first = d
+            if rec is not None:
+                rec[-1][12], rec[-1][13] = score[1], score[0]
+            if q == 5:
+                break
+            kick, safety_kick = o, True
+            running = False
+            continue
+        if turnover:
+            if q == 5:
+                ot_had[o] += 1
+            spot = yl + gained
+            if kind == INTERCEPTED:
+                ret = int(12 * rand() * rand() * 2)
+                if rand() < PICK_SIX:
+                    ret = spot
+                newyl = 100 - spot + ret
+            else:
+                newyl = 100 - spot + (int(30 * rand()) if rand() < 0.1 else 0)
+                if rand() < 0.04:
+                    newyl = 100
+            if newyl >= 100:                                   # returned for a score
+                score[d] += 6
+                if first < 0:
+                    first = d
+                if rec is not None:
+                    rec[-1][11] |= F_TURN | F_DEF | F_TD
+                    rec[-1][12], rec[-1][13] = score[1], score[0]
+                if q == 5:
+                    break
+                if rand() < XP_MAKE:
+                    score[d] += 1
+                    st[kidx[d] * NS + XPM] += 1
+                    if rec is not None:
+                        rec.append([q, clock, clock, d, 0, 0, 85, EXTRA_POINT, 33, kidx[d], -1, F_GOOD,
+                                    score[1], score[0], None])
+                kick = d
+                running = False
+                continue
+            if rec is not None:
+                rec[-1][11] |= F_TURN
+            pos, yl, down, dist = d, max(1, newyl), 1, min(10, 100 - max(1, newyl))
+            running = False
+            continue
+        yl += gained
+        if gained >= dist:
+            down, dist = 1, min(10, 100 - yl)
+            if rec is not None:
+                rec[-1][11] |= F_FIRST
+        else:
+            down += 1
+            dist -= gained
+            if down > 4:                                       # turnover on downs
+                if rec is not None:
+                    rec[-1][11] |= F_TURN | F_DOWNS
+                if q == 5:
+                    ot_had[o] += 1
+                    if ot_had[0] and ot_had[1] and score[0] != score[1]:
+                        break
+                pos, yl, down, dist = d, 100 - yl, 1, min(10, yl)
+                running = False
+                continue
+        running = not (stop or (oob and late_window))
+        if hail:
+            running = False
+        # ---- timeouts ---------------------------------------------------------------------------
+        if running and clock > 2:
+            if to[d] and late and score[d] < score[o] and clock <= 150:
+                to[d] -= 1
+                running = False
+                if rec is not None:
+                    rec.append([q, clock, clock, d, 0, 0, 0, TIMEOUT, to[d], -1, -1, 0, score[1], score[0], None])
+            elif to[o] and hurry and ((q == 2 and clock <= 75) or (q >= 4 and clock <= 100 and diff <= 0)):
+                to[o] -= 1
+                running = False
+                if rec is not None:
+                    rec.append([q, clock, clock, o, 0, 0, 0, TIMEOUT, to[o], -1, -1, 0, score[1], score[0], None])
+    if rec is not None:
+        rec.append([q, 0, 0, pos, 0, 0, yl, MARK, M_FINAL, -1, -1, 0, score[1], score[0], None])
+    return score[0], score[1], overtime, first
+
+
+# ---- many games --------------------------------------------------------------------------------
+
+def _rng_for(base: int, i: int) -> random.Random:
+    return random.Random(base * 1_000_003 + i)
+
+
+def base_seed(home: str, away: str, date: str = "") -> int:
+    """A match's seed: the same game from the same inputs on every run and machine."""
+    h = hashlib.sha256(f"simgame|{SEED}|{date}|{away}|{home}".encode()).hexdigest()
+    return int(h[:12], 16)
+
+
+#: The lines kept from every game: (stat, roles) — a player's line only where his role makes it.
+TRACK = (PA, PC, PY, PTD, PINT, RA, RY, RTD, TG, REC, RECY, RECTD, FGM, XPM)
+
+
+class Runs:
+    """TRIALS games' results: points, overtime, first scorer, and every tracked player's lines."""
+
+    def __init__(self, n_players: int):
+        self.away = array("h")
+        self.home = array("h")
+        self.tds = (array("b"), array("b"))                 # each team's offensive touchdowns
+        self.ot = array("b")
+        self.first = array("b")
+        self.lines = {}                      # (player, stat) -> array('h')
+        self.n_players = n_players
+
+    def track(self, pairs) -> None:
+        for p in pairs:
+            self.lines.setdefault(p, array("h"))
+
+    def add(self, a: int, h: int, ot: bool, first: int, st: list, sides=None) -> None:
+        self.away.append(a)
+        self.home.append(h)
+        if sides is not None:
+            for o in (0, 1):
+                self.tds[o].append(sum(st[p * NS + RTD] + st[p * NS + RECTD] for p in sides[o]))
+        self.ot.append(1 if ot else 0)
+        self.first.append(first)
+        for (p, s), arr in self.lines.items():
+            arr.append(int(st[p * NS + s]))
+
+    def __len__(self):
+        return len(self.home)
+
+
+def simulate(match: Match, trials: int, base: int, start: int = 0, track=None, budget: float | None = None) -> Runs:
+    """`trials` games from seeds base+start.., each from its own generator so any one can be played
+    again (`replay`). ``track``: the (player, stat) lines to keep; None keeps every player's."""
+    M = match.pack()
+    n = len(match.players)
+    runs = Runs(n)
+    runs.start = start
+    if track is None:
+        track = [(p, s) for p in range(n) for s in TRACK if _role_has(match.players[p][2], s)]
+    runs.track(track)
+    zero = [0] * (n * NS)
+    st = list(zero)
+    sides = ([p for p in range(n) if match.players[p][1] == 0], [p for p in range(n) if match.players[p][1] == 1])
+    t0 = time.monotonic()
+    for i in range(start, start + trials):
+        st[:] = zero
+        a, h, ot, first = play(_rng_for(base, i).random, M, st)
+        runs.add(a, h, ot, first, st, sides)
+        if budget is not None and (i - start) % 250 == 249 and time.monotonic() - t0 > budget:
+            break
+    return runs
+
+
+def _role_has(position: str, stat: int) -> bool:
+    if position == "K":
+        return stat in (FGM, XPM)
+    if position == "QB":
+        return stat in (PA, PC, PY, PTD, PINT, RA, RY, RTD)
+    return stat in (RA, RY, RTD, TG, REC, RECY, RECTD)
+
+
+def _mean(xs) -> float:
+    return sum(xs) / len(xs) if len(xs) else 0.0
+
+
+def _quantile(sorted_xs, p: float) -> float:
+    if not sorted_xs:
+        return 0.0
+    i = min(len(sorted_xs) - 1, max(0, int(round(p * (len(sorted_xs) - 1)))))
+    return sorted_xs[i]
+
+
+def _clamp(x, lo, hi):
+    return lo if x < lo else hi if x > hi else x
+
+
+def calibrate(match: Match, base: int, rounds: int = CAL_ROUNDS, trials: int = CAL_TRIALS, first: int = 0) -> list:
+    """Each team's efficiency to its implied points, and every player the board projects to his
+    projection: shares, yards a catch and a carry, the team's passing volume, interceptions, and who
+    scores near the goal line. Each round plays `trials` games (seeds apart from the main run's) and
+    moves every number part of the way; returns what each round measured."""
+    notes = []
+    prev = [None, None]
+    for rnd in range(rounds):
+        runs = simulate(match, trials, base, start=10_000_000 + (first + rnd) * 100_000)
+        pts = [_mean(runs.away), _mean(runs.home)]
+        if any(match.td[o] for o in (0, 1)):
+            match._td_seen = _td_seen(match, runs)
+        notes.append({"round": rnd + 1, "away": round(pts[0], 2), "home": round(pts[1], 2),
+                      "eff": [round(e, 4) for e in match.eff]})
+        for o in (0, 1):
+            tgt = match.target[o]
+            got = max(pts[o], 1.0)
+            le, lg = math.log(match.eff[o]), math.log(got)
+            if prev[o] is not None and abs(le - prev[o][0]) > 1e-4:
+                slope = _clamp((lg - prev[o][1]) / (le - prev[o][0]), 1.2, 6.0)
+            else:
+                slope = 2.6
+            prev[o] = (le, lg)
+            match.eff[o] = _clamp(math.exp(le + (math.log(max(tgt, 3.0)) - lg) / slope), 0.45, 2.2)
+            _pull_players(match, o, runs)
+    return notes
+
+
+def _avg(runs: Runs, p: int, s: int) -> float | None:
+    arr = runs.lines.get((p, s))
+    return _mean(arr) if arr is not None and len(arr) else None
+
+
+def _pull_players(match: Match, o: int, runs: Runs, damp: float = 0.9) -> None:
+    """One team's players toward the board: its passing volume (the quarterback's attempts, else the
+    profile's lean), interceptions, each projected receiver's share of the throws and yards a catch,
+    each projected back's share of the runs and yards a carry, and who scores near the goal line.
+
+    A SHARE IS SOLVED, NOT NUDGED: the team's throws (and runs) in these games are read off the
+    players already in them (their targets over their shares), so a projected man's share is his
+    projection over that volume, and the men the board does not price fill what is left. A nudge
+    that the renormalising then undid left a lead back at 12 carries against a projected 17."""
+    proj = match.proj[o]
+    qb = match.qb[o]
+    qname = match.players[qb][0]
+    qp = proj.get(qname) or {}
+    sim_att = _avg(runs, qb, PA) or 0.0
+    plays = sim_att + sum(_avg(runs, u[0], RA) or 0.0 for u in match.rush[o])
+    if qp.get("pass_att") and sim_att:
+        match.lean[o] += _clamp(math.log(float(qp["pass_att"]) / sim_att), -0.25, 0.25) * 1.6 * damp
+    elif plays:
+        got = (sim_att * (1 + SACK_RATE)) / (sim_att * (1 + SACK_RATE) + plays - sim_att)
+        match.lean[o] += _clamp(_logit(match.drop_target[o]) - _logit(got), -0.4, 0.4) * damp
+    if qp.get("pass_int") and qp.get("pass_att"):
+        match.int_rate[o] = _clamp(float(qp["pass_int"]) / float(qp["pass_att"]), 0.008, 0.045)
+    # ---- receivers: the throws a share point buys, then each projected man's share
+    tg = sum(_avg(runs, r[0], TG) or 0.0 for r in match.rec[o])
+    sh = sum(r[1] for r in match.rec[o])
+    throws = tg / sh if sh else 0.0
+    fixed = set()
+    for r in match.rec[o]:
+        mk = proj.get(match.players[r[0]][0]) or {}
+        n_tg, n_rec, n_yds = _avg(runs, r[0], TG), _avg(runs, r[0], REC), _avg(runs, r[0], RECY)
+        if throws and mk.get("receptions") and n_tg and n_rec:
+            want = float(mk["receptions"]) / (n_rec / n_tg) / throws
+            r[1] = _clamp(r[1] ** (1 - damp) * max(want, 0.002) ** damp, 0.002, 0.6)
+            fixed.add(r[0])
+            if mk.get("rec_yds"):
+                r[3] *= _clamp((float(mk["rec_yds"]) / float(mk["receptions"])) / (n_yds / n_rec), 0.7, 1.4) ** damp
+        elif mk.get("rec_yds") and n_yds:
+            f = _clamp(float(mk["rec_yds"]) / n_yds, 0.7, 1.4) ** (damp / 2)
+            r[1] *= f
+            r[3] *= f
+            fixed.add(r[0])
+        _pull_td(match, o, r, 4)
+    _fill(match.rec[o], fixed, 0.97)
+    # ---- backs: the runs a share point buys, then each projected man's share
+    ra = sum(_avg(runs, u[0], RA) or 0.0 for u in match.rush[o] if u[0] != qb)
+    sh = sum(u[1] for u in match.rush[o] if u[0] != qb)
+    runs_called = ra / sh if sh else 0.0
+    fixed = set()
+    for u in match.rush[o]:
+        mk = proj.get(match.players[u[0]][0]) or {}
+        n_att, n_yds = _avg(runs, u[0], RA), _avg(runs, u[0], RY)
+        if runs_called and mk.get("rush_att") and u[0] != qb:
+            want = float(mk["rush_att"]) / runs_called
+            u[1] = _clamp(u[1] ** (1 - damp) * max(want, 0.005) ** damp, 0.005, 0.95)
+            fixed.add(u[0])
+        elif mk.get("rush_att") and n_att:
+            u[1] *= _clamp(float(mk["rush_att"]) / n_att, 0.7, 1.4) ** damp
+            fixed.add(u[0])
+        if mk.get("rush_yds") and n_att and n_yds and n_yds > 0 and mk.get("rush_att"):
+            have = n_yds / n_att
+            if have > 0.3:
+                u[2] *= _clamp((float(mk["rush_yds"]) / float(mk["rush_att"])) / have, 0.7, 1.4) ** damp
+        elif mk.get("rush_yds") and n_yds and n_yds > 0 and not mk.get("rush_att"):
+            f = _clamp(float(mk["rush_yds"]) / n_yds, 0.7, 1.4) ** (damp / 2)
+            u[1] *= f
+            u[2] *= f
+            fixed.add(u[0])
+        _pull_td(match, o, u, 3)
+    _fill(match.rush[o], fixed, 1.0)
+    match._normalise(o)
+
+
+def _fill(rows: list, fixed: set, total: float) -> None:
+    """The shares of the men the board prices stay as solved; the rest are scaled to fill what is
+    left of ``total`` (never past their own sum: a room the board covers does not grow its depth)."""
+    have = sum(r[1] for r in rows if r[0] in fixed)
+    rest = sum(r[1] for r in rows if r[0] not in fixed)
+    if have >= total * 0.95:
+        f = total * 0.95 / have
+        for r in rows:
+            if r[0] in fixed:
+                r[1] *= f
+        have = total * 0.95
+    room = total - have
+    if rest > 0 and (rest > room or total == 1.0):
+        f = room / rest
+        for r in rows:
+            if r[0] not in fixed:
+                r[1] *= f
+
+
+def _pull_td(match: Match, o: int, row: list, slot: int) -> None:
+    """Who scores near the goal line: a player's red-zone weight toward the board's touchdown chance."""
+    name = match.players[row[0]][0]
+    want = match.td[o].get(name)
+    if not want:
+        return
+    got = match._td_seen.get(row[0]) if hasattr(match, "_td_seen") else None
+    if got is None:
+        return
+    got = max(got, 0.005)
+    row[slot] = _clamp(row[slot] * _clamp(float(want) / got, 0.4, 2.5), 0.1, 6.0)
+
+
+def _td_seen(match: Match, runs: Runs) -> dict:
+    out = {}
+    for p in range(len(match.players)):
+        a1, a2 = runs.lines.get((p, RTD)), runs.lines.get((p, RECTD))
+        if a1 is None and a2 is None:
+            continue
+        n = len(runs)
+        hit = 0
+        for i in range(n):
+            if (a1 is not None and a1[i]) or (a2 is not None and a2[i]):
+                hit += 1
+        out[p] = hit / n if n else 0.0
+    return out
+
+
+# ---- the median game, and its kin --------------------------------------------------------------
+
+def _key_players(match: Match, runs: Runs) -> list:
+    """The lines the median game is matched on: each quarterback's passing yards, each team's lead
+    back's rushing yards and its two leading receivers' receiving yards."""
+    out = []
+    for o in (0, 1):
+        out.append((match.qb[o], PY))
+        if match.rush[o]:
+            lead = max(match.rush[o], key=lambda u: _avg(runs, u[0], RA) or 0.0)
+            out.append((lead[0], RY))
+        recs = sorted(match.rec[o], key=lambda r: -(_avg(runs, r[0], RECY) or 0.0))[:2]
+        out += [(r[0], RECY) for r in recs]
+    return [k for k in out if k in runs.lines]
+
+
+def _spread(xs) -> float:
+    m = _mean(xs)
+    v = _mean([(x - m) ** 2 for x in xs])
+    return max(v ** 0.5, 1.0)
+
+
+def pick_game(runs: Runs, keys: list, members: list, around: list | None = None) -> int | None:
+    """Of the games in ``members`` (indexes into ``runs``), the median one: nearest the median margin
+    and total, then nearest each key line's median. The medians are taken over ``around`` (default:
+    the members themselves) — the typical game is chosen from the games the median's winner wins, but
+    matched to the medians of every game played."""
+    if not members:
+        return None
+    pool = members if around is None else around
+    pm = [runs.home[i] - runs.away[i] for i in pool]
+    pt = [runs.home[i] + runs.away[i] for i in pool]
+    mm, mt = _quantile(sorted(pm), 0.5), _quantile(sorted(pt), 0.5)
+    sm, stt = _spread(pm), _spread(pt)
+    marg = [runs.home[i] - runs.away[i] for i in members]
+    tot = [runs.home[i] + runs.away[i] for i in members]
+    # AND THE WAY THE POINTS CAME (2026-12-01): matched on margin and total alone, the first typical
+    # game drawn was 26-19 on eight field goals. Each team's touchdowns are matched to their median
+    # too, so the typical game scores the way the typical game does.
+    tdm = []
+    if len(runs.tds[0]) == len(runs):
+        for o in (0, 1):
+            vals = [runs.tds[o][i] for i in pool]
+            tdm.append((runs.tds[o], _quantile(sorted(vals), 0.5), max(_spread(vals) * 0.6, 0.6)))
+    cols = []
+    for k in keys:
+        arr = runs.lines[k]
+        vals = [arr[i] for i in pool]
+        cols.append((arr, _quantile(sorted(vals), 0.5), _spread(vals)))
+    best, best_d = None, None
+    for j, i in enumerate(members):
+        dd = ((marg[j] - mm) / sm) ** 2 + ((tot[j] - mt) / stt) ** 2
+        for arr, med, sd in tdm:
+            dd += ((arr[i] - med) / sd) ** 2
+        if best_d is not None and dd > best_d:
+            continue
+        if cols:
+            dd += 0.35 * sum(((arr[i] - med) / sd) ** 2 for arr, med, sd in cols) / len(cols)
+        if best_d is None or dd < best_d:
+            best, best_d = i, dd
+    return best
+
+
+def kinds(runs: Runs, fav: int) -> dict:
+    """The games each replay is chosen from: ``{kind: (indexes, share)}``. ``fav`` is 1 when the home
+    team is the simulation's favourite (the side the median margin falls on)."""
+    n = len(runs)
+    idx = range(n)
+    fav_wins = [i for i in idx if (runs.home[i] > runs.away[i]) == bool(fav) and runs.home[i] != runs.away[i]]
+    dog_wins = [i for i in idx if (runs.home[i] < runs.away[i]) == bool(fav) and runs.home[i] != runs.away[i]]
+    tots = sorted(runs.home[i] + runs.away[i] for i in idx)
+    hi, lo = _quantile(tots, 0.9), _quantile(tots, 0.1)
+    out = {"typical": (fav_wins, len(fav_wins) / n if n else 0.0),
+           "upset": (dog_wins, len(dog_wins) / n if n else 0.0)}
+    shoot = [i for i in idx if runs.home[i] + runs.away[i] >= hi]
+    grind = [i for i in idx if runs.home[i] + runs.away[i] <= lo]
+    blow = [i for i in fav_wins if abs(runs.home[i] - runs.away[i]) >= 17]
+    close = [i for i in idx if abs(runs.home[i] - runs.away[i]) <= 3 or runs.ot[i]]
+    out["shootout"] = (shoot, len(shoot) / n if n else 0.0)
+    out["defense"] = (grind, len(grind) / n if n else 0.0)
+    out["blowout"] = (blow, len(blow) / n if n else 0.0)
+    out["thriller"] = (close, len(close) / n if n else 0.0)
+    return out
+
+
+# ---- win probability ---------------------------------------------------------------------------
+
+def _ep(yl: int, down: int, dist: int) -> float:
+    """A possession's expected points from its spot and down (a plain fit to the league's curve)."""
+    ep = -1.0 + 0.062 * yl
+    if down == 2:
+        ep -= 0.3 + 0.03 * max(0, dist - 5)
+    elif down == 3:
+        ep -= 0.8 + 0.06 * dist
+    elif down == 4:
+        ep -= 1.3
+    return max(ep, -2.0)
+
+
+def win_prob(q: int, clock: int, home: int, away: int, pos: int, yl: int, down: int, dist: int,
+             mu: float, sd: float, kick_by: int = -1) -> float:
+    """The home team's chance after a play: the score, the ball, and the rest of the game at the
+    simulation's own margin and spread, shrinking with the clock."""
+    m = home - away
+    if q <= 4:
+        left = (4 - q) * 900 + clock
+        if left <= 0:
+            return 1.0 if m > 0 else 0.0 if m < 0 else 0.5
+        frac = left / 3600.0
+        s = sd * frac ** 0.5 + 1.5
+    else:
+        if clock <= 0:
+            return 1.0 if m > 0 else 0.0 if m < 0 else 0.5
+        frac = 0.0
+        s = 4.0
+    if kick_by >= 0:
+        ep = -0.6 if kick_by == 1 else 0.6
+    else:
+        e = _ep(yl, down, dist)
+        ep = e if pos == 1 else -e
+    return _clamp(_phi((m + ep + mu * frac) / s), 0.001, 0.999)
+
+
+def replay(match: Match, base: int, i: int, mu: float, sd: float) -> dict:
+    """Game ``i`` again, every play recorded, with the home team's chance after each."""
+    M = match.pack()
+    st = [0] * (len(match.players) * NS)
+    rec: list = []
+    a, h, ot, first = play(_rng_for(base, i).random, M, st, rec)
+    plays = [r for r in rec]
+    # A TIMEOUT OR A MARK IS NOT A STATE OF THE GAME: its row holds the caller and no spot. A play's
+    # chance reads the next real snap past them, and the row itself keeps the chance before it.
+    real = [j for j, r in enumerate(plays) if r[7] not in (TIMEOUT, MARK)]
+    nxt_real = {}
+    for a_, b_ in zip(real, real[1:]):
+        nxt_real[a_] = b_
+    prev_w = None
+    for j, r in enumerate(plays):
+        sh, sa = r[12], r[13]
+        if r[7] in (TIMEOUT, MARK) and not (r[7] == MARK and r[8] == M_FINAL):
+            r[14] = prev_w if prev_w is not None else None
+            continue
+        nxt = plays[nxt_real[j]] if j in nxt_real else None
+        if nxt is None or r[7] == MARK and r[8] == M_FINAL:
+            w = 1.0 if sh > sa else 0.0 if sh < sa else 0.5
+        elif nxt[7] in (EXTRA_POINT, TWO_POINT, KICKOFF):
+            w = win_prob(r[0], r[2], sh, sa, 0, 0, 0, 0, mu, sd, kick_by=(nxt[3] if nxt[7] != KICKOFF else nxt[3]))
+        else:
+            w = win_prob(nxt[0], nxt[1], sh, sa, nxt[3], nxt[6], max(1, nxt[4]), max(1, nxt[5]), mu, sd)
+        r[14] = prev_w = int(round(w * 1000))
+    for r in plays:
+        if r[14] is None:
+            r[14] = prev_w if prev_w is not None else 500
+    box = {}
+    for p, (name, side, position) in enumerate(match.players):
+        line = st[p * NS:(p + 1) * NS]
+        if any(line):
+            box[p] = line
+    return {"seed": i, "away": a, "home": h, "ot": bool(ot), "first": first, "plays": plays,
+            "box": {str(p): v for p, v in box.items()}}
+
+
+# ---- one match, start to finish ----------------------------------------------------------------
+
+#: A board market as the lines a game keeps: the sum of these stats.
+PROP_STATS = {"pass_yds": (PY,), "pass_att": (PA,), "pass_cmp": (PC,), "pass_td": (PTD,), "pass_int": (PINT,),
+              "receptions": (REC,), "rec_yds": (RECY,), "rush_att": (RA,), "rush_yds": (RY,),
+              "rush_rec_yds": (RY, RECY), "pass_rush_yds": (PY, RY), "anytime_td": (RTD, RECTD)}
+
+
+def prop_shares(match: Match, runs: Runs, props) -> list:
+    """How often each of the board's picks on this game came in across the games played: ``props`` is
+    ``[{player, team, market, side, line, ...}]``; each comes back with ``hit`` and ``push`` (shares of
+    the games) beside what it carried. A pick whose player or market the game does not play is left
+    out. Counted, never priced: the page sets them beside the board's own chance."""
+    out = []
+    n = len(runs)
+    if not n:
+        return out
+    for pr in props or []:
+        stats = PROP_STATS.get(str(pr.get("market") or ""))
+        if not stats:
+            continue
+        name = pr.get("player")
+        sides = [0, 1] if pr.get("team") not in match.codes else [match.codes.index(pr.get("team"))]
+        p = next((match.index[(o, name)] for o in sides if (o, name) in match.index), None)
+        if p is None:
+            continue
+        arrs = [runs.lines.get((p, s)) for s in stats]
+        if not any(a is not None for a in arrs):
+            continue
+        try:
+            line = float(pr.get("line")) if pr.get("line") is not None else 0.5
+        except (TypeError, ValueError):
+            continue
+        side = str(pr.get("side") or "over").lower()
+        over = under = 0
+        for i in range(n):
+            v = 0
+            for a in arrs:
+                if a is not None:
+                    v += a[i]
+            if pr.get("market") == "anytime_td":
+                v = 1 if v > 0 else 0
+            if v > line:
+                over += 1
+            elif v < line:
+                under += 1
+        hit = under if side in ("under", "no") else over
+        out.append({**{k: pr.get(k) for k in ("player", "team", "market", "side", "line", "hit_prob", "kind", "odds")
+                       if pr.get(k) is not None},
+                    "hit": round(hit / n, 4), "push": round((n - over - under) / n, 4)})
+    return out
+
+
+def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float = 1.6, k_rush: float = RUN_K,
+        cal_rounds: int = CAL_ROUNDS, cal_trials: int = CAL_TRIALS, props=None) -> dict:
+    """Calibrate, play ``trials`` games, pick the median game and its kin, and replay them: the
+    payload one game page reads (see `payload`). ``props``: the board's picks on this game, each
+    counted across the games played (`prop_shares`)."""
+    t0 = time.monotonic()
+    match = Match(inputs, k_rec, k_rush)
+    base = base_seed(match.home, match.away, date)
+    match._td_seen = {}
+    notes = []
+    # each round more games than the last: the first rounds move far, the last measures closely
+    for rnd in range(cal_rounds):
+        notes += calibrate(match, base, rounds=1, trials=int(cal_trials * (0.6 + 0.4 * rnd)), first=rnd)
+    t1 = time.monotonic()
+    runs = simulate(match, trials, base)
+    t2 = time.monotonic()
+    out = payload(match, runs, base)
+    out["props"] = prop_shares(match, runs, props)
+    out["calibration"] = notes
+    out["seconds"] = {"calibrate": round(t1 - t0, 2), "play": round(t2 - t1, 2),
+                      "replay": round(time.monotonic() - t2, 2)}
+    return out
+
+
+def payload(match: Match, runs: Runs, base: int) -> dict:
+    n = len(runs)
+    marg = [runs.home[i] - runs.away[i] for i in range(n)]
+    tot = [runs.home[i] + runs.away[i] for i in range(n)]
+    mu, sd = _mean(marg), _spread(marg)
+    hw = sum(1 for m in marg if m > 0)
+    ties = sum(1 for m in marg if m == 0)
+    p_home = (hw + 0.5 * ties) / n if n else 0.5
+    # the win-probability curve starts at the simulation's own chance: its margin is set so that,
+    # before the opening kick, the normal curve reads exactly the share of games the home team won
+    s0 = sd + 1.5
+    mu_wp = s0 * _probit(_clamp(p_home, 0.002, 0.998))
+    med_margin = _quantile(sorted(marg), 0.5)
+    fav = 1 if med_margin > 0 or (med_margin == 0 and p_home >= 0.5) else 0
+    keys = _key_players(match, runs)
+    groups = kinds(runs, fav)
+    replays = {}
+    every = list(range(n))
+    for kind_name, (members, share) in groups.items():
+        if kind_name != "typical" and (share < 0.02 or len(members) < 40):
+            continue
+        i = pick_game(runs, keys, members, around=every if kind_name == "typical" else None)
+        if i is None:
+            continue
+        g = replay(match, base, i, mu_wp, sd)
+        g["share"] = round(share, 4)
+        replays[kind_name] = g
+    # what every game said, counted
+    cover = sum(1 for m in marg if m + match.spread > 0)
+    push = sum(1 for m in marg if m + match.spread == 0)
+    over = sum(1 for t in tot if t > match.total)
+    finals: dict = {}
+    for i in range(n):
+        k = (runs.away[i], runs.home[i])
+        finals[k] = finals.get(k, 0) + 1
+    common = sorted(finals.items(), key=lambda kv: -kv[1])[:8]
+    margin_hist = [0] * 61
+    for m in marg:
+        margin_hist[_clamp(m, -30, 30) + 30] += 1
+    total_hist: dict = {}
+    for t in tot:
+        b = min(t // 3 * 3, 90)
+        total_hist[b] = total_hist.get(b, 0) + 1
+    players = []
+    for p, (name, side, position) in enumerate(match.players):
+        lines = {}
+        for s in TRACK:
+            arr = runs.lines.get((p, s))
+            if arr is None or not any(arr):
+                continue
+            xs = sorted(arr)
+            lines[STAT_NAMES[s]] = {"mean": round(_mean(arr), 2), "p10": _quantile(xs, 0.1),
+                                    "p50": _quantile(xs, 0.5), "p90": _quantile(xs, 0.9)}
+        if not lines:
+            continue
+        a1, a2 = runs.lines.get((p, RTD)), runs.lines.get((p, RECTD))
+        td = None
+        if position != "K" and (a1 is not None or a2 is not None):
+            td = round(sum(1 for i in range(n) if (a1 is not None and a1[i]) or (a2 is not None and a2[i])) / n, 4)
+        players.append({"i": p, "name": name, "side": side, "pos": position, "lines": lines, "td": td})
+    return {
+        "version": VERSION, "trials": n, "away": match.away, "home": match.home,
+        "spread": match.spread, "total": match.total,
+        "implied": {"away": round(match.target[0], 2), "home": round(match.target[1], 2)},
+        "points": {"away": round(_mean(runs.away), 2), "home": round(_mean(runs.home), 2)},
+        "median": {"away": _quantile(sorted(runs.away), 0.5), "home": _quantile(sorted(runs.home), 0.5),
+                   "margin": _quantile(sorted(marg), 0.5), "total": _quantile(sorted(tot), 0.5)},
+        "p_home_win": round(p_home, 4), "p_tie": round(ties / n, 4) if n else 0.0,
+        "p_ot": round(sum(runs.ot) / n, 4) if n else 0.0,
+        "p_home_cover": round(cover / n, 4) if n else 0.0, "p_push": round(push / n, 4) if n else 0.0,
+        "p_over": round(over / n, 4) if n else 0.0,
+        "p_first": {"away": round(sum(1 for f in runs.first if f == 0) / n, 4) if n else 0.0,
+                    "home": round(sum(1 for f in runs.first if f == 1) / n, 4) if n else 0.0},
+        "margin_mean": round(mu, 2), "margin_sd": round(sd, 2),
+        "margin_hist": margin_hist,
+        "total_hist": sorted([k, v] for k, v in total_hist.items()),
+        "finals": [[a, h, c] for (a, h), c in common],
+        "players": players,
+        "roster": [[name, side, position] for name, side, position in match.players],
+        "eff": [round(e, 4) for e in match.eff],
+        "replays": replays,
+    }
