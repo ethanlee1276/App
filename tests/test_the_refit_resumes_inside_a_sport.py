@@ -166,6 +166,7 @@ def test_a_failed_fitter_earlier_in_the_round_still_holds_the_nba_switch():
         tmp2 = Path(tempfile.mkdtemp())
         f2 = _Fitters()
         _round(tmp2, THU, f2, left=("nba",))
+        # (The count curve's switch waits: fake fitters store no calibration fitted today, step AKN.)
         assert thrown == ["spread"], "a clean refit throws it"
     finally:
         switches.target, switches.apply_target = keep

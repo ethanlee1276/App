@@ -4,6 +4,12 @@
     {
       "date": "2026-12-01",
       "kind": "model",
+      "title": "Rebounds, assists, threes, steals, blocks and turnovers priced tighter around our number",
+      "body": "The board read each of these counts with the spread of a player's games around his average, which is much wider than the spread of his night around our number (our number already knows his minutes and role). Priced at the tighter spread, the chance at the main line read closer in every one of five NBA seasons for every one of these stats, by 0.3% to 1.4% of the Brier score, regular players alike, and college's assists and threes the same; college's rebounds keep the old spread. It switches on by itself once each league's next weekly refit has fitted its calibration on the tighter curve."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "model",
       "title": "Each new basketball step is now judged at the line, and two came back out",
       "body": "Tonight's steps were measured on the average error. Judged where a pick lives, at the main line, two did not hold in every season: college's own weighting of a player's older games, and the lean to his newest games for the NBA's points, rebounds, assists and steals and college's rebounds and assists. Those read as before; the lean stays on the NBA's threes and blocks and college's points, and the minutes decay stays everywhere. Against last week's board the main line reads closer in every season for every NBA and college stat."
     },

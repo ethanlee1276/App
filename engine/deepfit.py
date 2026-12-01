@@ -155,13 +155,26 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
     # run clean, the runbook's order. A setting on the box decides outright:
     # then there is no target, and the fitters read the box's setting.
     env = None
+    held: list = []
     if sport == "nba":
         from .nba import switches
         want = switches.target("spread")
         if want is not None:
             env = dict(os.environ, QB_NBA_SPREAD="1" if want else "0")
+            held.append("spread")
             lines.append(f"deep refit: nba fits with the spread that follows the projection "
                          f"{'ON' if want else 'OFF'}, as the box's own check asks")
+    # THE COUNT CURVES THE SAME WAY (step AKN): the league's refit fits its
+    # calibration on the narrower count curve the measurement asks for, and
+    # the switch follows only a clean refit whose stored corrections say they
+    # were fitted on it (engine/nba/switches.MEASURED; its line comes last).
+    count = {"nba": "count", "cbb": "count_cbb"}.get(sport)
+    if count:
+        from .nba import switches
+        want = switches.target(count)
+        if want is not None:
+            env = dict(env or os.environ, **{switches.ENV[count]: "1" if want else "0"})
+            held.append(count)
     order = [f for f in REFIT_ORDER if f[0] != last] + [f for f in REFIT_ORDER if f[0] == last]
     for label, script in order:
         if label in skip:
@@ -263,10 +276,46 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
             lines.append(f"deep refit: {sport} {label} — nothing adopted "
                          f"(the record did not beat the default)")
     if env is not None and finished and clean:
-        thrown = switches.apply_target("spread")
-        if thrown:
-            lines.append(thrown)
+        for name in held:
+            if name != "spread":
+                # Only a run that fitted the count markets' calibration itself, on the narrow curve, throws the
+                # count switch: not one whose calibration was fitted earlier in the round (maybe on the wide
+                # curve, before a deploy), nor one whose store does not show each of them fitted today.
+                from .nba.prob import COUNT_SPREAD
+                unfit = _not_fitted_narrow(sport, COUNT_SPREAD.get(sport, {}))
+                if "temperatures" in skip or unfit:
+                    why = ("its calibration was fitted earlier this round" if "temperatures" in skip
+                           else "no calibration fitted today on the narrower curve for " + ", ".join(unfit))
+                    lines.append(f"deep refit: {sport} {name} switch waits — {why}")
+                    continue
+            thrown = switches.apply_target(name)
+            if thrown:
+                lines.append(thrown)
     return lines, finished
+
+
+def _not_fitted_narrow(sport: str, markets: dict) -> list:
+    """The markets of ``sport`` whose stored calibration (engine/calibrate's store, the one the board reads) was not
+    fitted today on the narrower count curve (its ``count_share``, stamped by calibrate.py) -- what keeps a count switch
+    from following a refit that did not really refit them on it (step AKN)."""
+    import json
+    from . import calibrate as cal
+    try:
+        with open(cal.DEFAULT_PATH, encoding="utf-8") as fh:
+            stored = json.load(fh)
+    except (OSError, ValueError):
+        stored = {}
+    if not isinstance(stored, dict):
+        stored = {}
+    today = _dt.date.today().isoformat()
+
+    def fitted(m):
+        e = stored.get(f"{sport}:{m}") or {}
+        try:
+            return str(e.get("fitted_at") or "") == today and abs(float(e.get("count_share") or 0) - markets[m]) < 1e-9
+        except (TypeError, ValueError):
+            return False
+    return [m for m in markets if not fitted(m)]
 
 
 def refit_nfl_props(db: str = "data/history.db") -> list[str]:

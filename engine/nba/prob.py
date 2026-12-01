@@ -11,7 +11,9 @@ P(cross the line), computed from the right shape for the stat:
   the tails, and on a .5 line the difference IS the edge;
 * threes — wide (CV ~0.5) and computed exactly for low counts;
 * steals, blocks, turnovers — the same exact count, never tighter than
-  Poisson (`hoops.COUNTS`, 2026-10-14).
+  Poisson (`hoops.COUNTS`, 2026-10-14);
+* every count curve at the narrower spread measured around our number
+  (`COUNT_SPREAD`, step AKN), once a league's refit has fitted on it.
 
 Then the two pieces of discipline that keep the model honest:
 
@@ -69,6 +71,45 @@ def skewed(stat: str, tune: LeagueTuning = NBA) -> bool:
     if os.environ.get(SKEWED_ENV, "off").strip().lower() not in ("on", "1", "yes", "true"):
         return False
     return stat in SKEWED.get(str(getattr(tune, "key", "") or "").lower(), ())
+
+#: THE COUNT CURVE AROUND OUR NUMBER (step AKN, 1 December 2026). Rebounds, assists, threes, steals, blocks and
+#: turnovers ride a negative binomial whose spread is the league's fitted CV (engine/hoops_fit: each player's
+#: game-to-game spread over his AVERAGE, the median player -- the NBA's rebounds 0.77, assists 0.98, threes 1.07).
+#: A pick needs the spread of his night around OUR NUMBER, which already knows his minutes and role, and that is far
+#: narrower. Every player-game of five seasons walked through the board's own projection (engine/hoopsreplay), each
+#: curve with its own calibration fitted on the other seasons, at the practice line: at a share of the fitted spread
+#: (chosen on the other seasons, the same share nearly every time) the main line read closer in every season, on every
+#: priced player-game and on the regulars (20+ minutes) alike -- the NBA's rebounds at 0.4 (0.37% to 0.78% of the Brier
+#: score), assists at 0.3, their Poisson floor for nearly every projection (0.90% to 1.36%), threes (0.85% to 1.31%),
+#: steals (0.34% to 0.54%), blocks (0.32% to 0.55%) and turnovers (0.92% to 1.24%) at 0.5; college's assists at 0.5
+#: (0.52% to 0.69%) and threes at 0.6 (0.64% to 0.82%), and the alternate rungs closer too. College's rebounds moved
+#: a hair and read the regulars' line worse in two seasons, so they keep the fitted spread; points and the combos keep
+#: their bell curve. ``QB_NBA_COUNT_SPREAD`` / ``QB_CBB_COUNT_SPREAD`` (0 or 1) decide outright on the box.
+COUNT_SPREAD = {"nba": {"reb": 0.4, "ast": 0.3, "fg3m": 0.5, "stl": 0.5, "blk": 0.5, "tov": 0.5},
+                "cbb": {"ast": 0.5, "fg3m": 0.6}}
+#: Each league's switch (engine/nba/switches): on only after that league's weekly refit has fitted its calibration on
+#: the narrower curve -- the narrow curve through a calibration fitted on the wide one read worse than today's board.
+COUNT_SWITCH = {"nba": "count", "cbb": "count_cbb"}
+
+
+def count_share(stat: str, tune: LeagueTuning = NBA) -> float | None:
+    """The share of the fitted spread this league's count curve prices ``stat`` at (`COUNT_SPREAD`), or None: the
+    fitted spread itself (an unmeasured league or stat, its switch not yet thrown by a refit, or corrections loaded
+    in this process that were not fitted on it). A setting on the box -- or the refit's own, which fits on it --
+    decides outright."""
+    league = str(getattr(tune, "key", "") or "").lower()
+    k = COUNT_SPREAD.get(league, {}).get(stat)
+    if not k:
+        return None
+    from .switches import env_says, is_on
+    said = env_says(COUNT_SWITCH[league])
+    if said is not None:
+        return float(k) if said else None
+    if not is_on(COUNT_SWITCH[league]):
+        return None
+    from .. import calibrate
+    return float(k) if abs(calibrate.count_share_for(league, stat) - float(k)) < 1e-9 else None
+
 
 # RE-TUNED 2026-07-29 (same audit as the NFL/MLB tier re-tune): the old
 # pairing (w=0.28, gate 3.0pts over break-even) was mathematically closed —
@@ -168,7 +209,10 @@ def p_over(stat: str, proj: float, line: float,
     normal approximation there is off by the 2-4 points that ARE the edge."""
     psd = _power_sd(stat, proj, tune)
     cv = psd / proj if psd is not None else tune.sd_cv.get(stat, 0.35)
-    if (stat in DISCRETE and line < 25) or skewed(stat, tune):
+    if stat in DISCRETE and line < 25:
+        share = count_share(stat, tune) if psd is None else None
+        return round(p_over_negbin(proj, line, cv * share if share else cv), 4)
+    if skewed(stat, tune):
         return round(p_over_negbin(proj, line, cv), 4)
     return round(p_over_normal(proj, line, sd_for(stat, proj, tune)), 4)
 

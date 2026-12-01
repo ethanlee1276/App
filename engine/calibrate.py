@@ -269,6 +269,11 @@ class Calibration:
     #: including the "apply nothing" baseline it had to beat. Kept so the
     #: decision is reconstructable from the store instead of trusted.
     bake_off: dict = field(default_factory=dict)
+    #: The share of the fitted spread the count curve was priced at when
+    #: this was fitted (engine/nba/prob.COUNT_SPREAD, step AKN); 0.0 for the
+    #: fitted spread itself. Stored only when set: the count switch follows a
+    #: refit only once the store says its corrections were fitted on it.
+    count_share: float = 0.0
 
     @property
     def at_boundary(self) -> bool:
@@ -340,6 +345,7 @@ class Calibration:
             "market": self.market, "sport": self.sport,
             "fitted_at": self.fitted_at, "basis": self.basis,
             "curve": self.curve, "bake_off": self.bake_off,
+            **({"count_share": self.count_share} if self.count_share else {}),
         }
 
 
@@ -656,7 +662,7 @@ def correction_for(sport: str, market: str,
     if not _enabled:
         return (1.0, 0.0)
     if _cache is None:
-        _cache = load(DEFAULT_PATH if path is None else path)
+        _load_store(DEFAULT_PATH if path is None else path)
     temp, bias = _cache.get(f"{sport}:{market}", _cache.get(sport, (1.0, 0.0)))
     if temp in (GRID_MIN, GRID_MAX):
         # A boundary fit is the search failing, not a correction. Applying
@@ -670,6 +676,37 @@ def correction_for(sport: str, market: str,
 
 
 _curves: dict | None = None
+#: Each loaded entry's count-curve stamp (`Calibration.count_share`), read in the same read as `_cache`.
+_shares: dict | None = None
+
+
+def _load_store(path) -> None:
+    """Load the corrections and their count-curve stamps from ONE read of the store, so a process never prices a
+    count curve its loaded corrections were not fitted on (step AKN)."""
+    global _cache, _shares
+    path = Path(path)
+    try:
+        raw = json.loads(path.read_text()) if path.is_file() else {}
+    except (ValueError, OSError):
+        raw = {}
+    cache, shares = {}, {}
+    for key, val in (raw.items() if isinstance(raw, dict) else ()):
+        if isinstance(val, dict) and "temperature" in val:
+            try:
+                cache[key] = (float(val["temperature"]), float(val.get("intercept", 0.0)))
+                shares[key] = float(val.get("count_share") or 0.0)
+            except (TypeError, ValueError):
+                continue
+    _cache, _shares = cache, shares
+
+
+def count_share_for(sport: str, market: str, path: Path | str | None = None) -> float:
+    """The share of the fitted spread this market's correction was fitted on (calibrate.py's stamp, step AKN), as
+    this process loaded its corrections; 0.0 when none. A process holding corrections from before a refit keeps the
+    curve they were fitted on until it reads the store again."""
+    if _cache is None or _shares is None:
+        _load_store(DEFAULT_PATH if path is None else path)
+    return float((_shares or {}).get(f"{sport}:{market}", 0.0))
 
 
 #: How many points across [0, 1] `one_sided` samples a correction at.
@@ -955,6 +992,7 @@ def reset_cache() -> None:
     """Drop the cached calibration file (used by tests and after refitting)."""
     global _curves
     _curves = None
-    global _cache
+    global _cache, _shares
     _cache = None
+    _shares = None
     _sided.clear()

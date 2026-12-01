@@ -197,7 +197,8 @@ def test_the_nba_refit_fits_on_the_verdict_and_then_throws_the_switch():
     finally:
         subprocess.run = keep
         os.environ.pop("QB_NBA_SPREAD")
-    assert all(e is None for _s, e in envs) and not W.entry("spread").get("on"), \
+    # The fitters inherit the box's own "0" (with the count curve's setting beside it, step AKN).
+    assert all(e in (None, "0") for _s, e in envs) and not W.entry("spread").get("on"), \
         "the box's setting: the fitters read it, nothing is thrown"
     envs.clear()
     keep = _patched(fake)

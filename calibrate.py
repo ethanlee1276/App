@@ -88,6 +88,18 @@ SPORT_MARKETS = {
 MLB_MARKETS = SPORT_MARKETS["mlb"]        # kept for older callers
 
 
+def _count_share(sport: str, market: str) -> float:
+    """The share of the fitted spread this sport's walk priced ``market``'s count curve at, or 0.0 (step AKN)."""
+    if sport not in HOOPS:
+        return 0.0
+    try:
+        from engine.hoops import for_league
+        from engine.nba.prob import count_share
+        return float(count_share(market, for_league(sport)) or 0.0)
+    except Exception:                                    # noqa: BLE001 — a stamp never stops a fit
+        return 0.0
+
+
 def fit_market(conn, market: str, min_history, min_samples: int,
                sport: str = "mlb"):
     from engine.logwalk import load_entries
@@ -154,6 +166,8 @@ def main() -> None:
         # stamp makes it true rather than assumed.
         c.basis = cal.BASIS_HISTORY
         c.fitted_at = _dt.date.today().isoformat()
+        # Which count curve the walk priced (step AKN): the board's count switch follows only a store that says so.
+        c.count_share = _count_share(sport, market)
         print(f"  {label:16} {c.samples:>5} settled   "
               f"Brier {c.brier_before:.4f} → {c.brier_after:.4f}   "
               f"T = {c.temperature}  bias = {c.intercept:+.2f}")
@@ -183,6 +197,7 @@ def main() -> None:
                          min_samples=args.min_samples)
             lc.basis = cal.BASIS_HISTORY
             lc.fitted_at = c.fitted_at
+            lc.count_share = c.count_share
             print(f"  {'':16} alternate rungs: {lc.samples:>6} priced   "
                   f"Brier {lc.brier_before:.4f} → {lc.brier_after:.4f}   "
                   f"T = {lc.temperature}  bias = {lc.intercept:+.2f}")

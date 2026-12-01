@@ -308,10 +308,19 @@ def test_the_refit_says_each_fitter_as_it_runs():
     from engine import deepfit as D
     said, real = [], D.subprocess.run
     D.subprocess.run = lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+    # A models directory of its own: a refit that runs clean may throw a switch (engine/nba/switches).
+    keep_dir = os.environ.get("QB_MODELS_DIR")
+    os.environ["QB_MODELS_DIR"] = tempfile.mkdtemp()
     try:
         lines = D.refit_sport("nba", say=said.append)
     finally:
         D.subprocess.run = real
+        if keep_dir is None:
+            os.environ.pop("QB_MODELS_DIR", None)
+        else:
+            os.environ["QB_MODELS_DIR"] = keep_dir
+    # The switches' own lines (the spread's, the count curve's, step AKN) are not the fitters' summary.
+    lines = [x for x in lines if "switch" not in x and "fits with" not in x]
     starts = [x for x in said if "running" in x]
     dones = [x for x in said if "done in" in x]
     assert len(starts) == len(dones) == len(D.REFIT_ORDER), said

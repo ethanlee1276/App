@@ -9883,6 +9883,32 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**AKN. Rebounds, assists, threes, steals, blocks and turnovers priced tighter around our number, from the next
+weekly refit** (step 1083; 1 December; nothing to run, two switches the box throws itself). The board prices each
+count on a count curve whose spread is the one it fits from the league's logs: each player's game-to-game spread
+over his average (the NBA's rebounds 0.77 of the mean, assists 0.98, threes 1.07, steals 1.22, blocks 1.27). A pick
+needs the spread of his night around our number, which already knows his minutes and role, and that is far tighter.
+Every player-game of five seasons walked through the board's own projection, each curve with its own calibration
+fitted on the other seasons, at the main line:
+
+- **The NBA: every count, every season, on every priced game and on the regulars alike.** Rebounds at 0.4 of the
+  fitted spread (0.37% to 0.78% of the Brier score; regulars 0.40% to 0.72%), assists at 0.3, their Poisson floor
+  for nearly every projection (0.90% to 1.36%; 0.83% to 1.26%), and at 0.5 threes (0.85% to 1.31%; 0.75% to 1.22%),
+  steals (0.34% to 0.54%; 0.40% to 0.61%), blocks (0.32% to 0.55%; 0.45% to 0.71%) and turnovers (0.92% to 1.24%;
+  1.06% to 1.46%). The alternate rungs a point or two off the line read closer too. The biggest gains of the week.
+- **College.** Assists at 0.5 (0.52% to 0.69%; regulars 0.38% to 0.61%) and threes at 0.6 (0.64% to 0.82%; 0.61% to
+  0.83%). Its rebounds moved a hair and read the regulars' line worse in two seasons, so they keep the fitted
+  spread.
+- **Why it waits for the refit.** The stored calibration was fitted on the wide curve, and the narrow curve through
+  it read worse than today's board (NBA rebounds 0.6% to 1.1%). So, like the spread switch, each league's switch
+  (`count` and `count_cbb`, on the heartbeat's nba_switches) goes on only after that league's weekly refit has
+  fitted its calibration on the narrow curve and run clean: calibrate.py stamps each correction with the count curve
+  its walk priced (`count_share`), the switch follows only a run that fitted the calibration itself and left every
+  count market stamped today, and even then a process prices the narrow curve only with stamped corrections loaded
+  (one that loaded its corrections before the refit keeps the wide curve until it reads them again). Until then the
+  board prices exactly as before. `sudo ./deploy/setenv.sh QB_NBA_COUNT_SPREAD 0` (or `QB_CBB_COUNT_SPREAD 0`) keeps
+  a league on the wide curve, and the refit then fits on that.
+
 **AKM. The skewed points curve held: it lost at the spreads the board really prices with** (step 1082; 1 December;
 nothing to run, one switch changed). Tonight's chances were all read at the spreads written in engine/hoops.py (a
 night's points spread at 0.30 of his number). The live build never prices with those: every build fits its own from

@@ -31,6 +31,15 @@ the change by hand. The weekly deep refit now runs each check itself
                   own seasons; ``on`` follows at once, as the rotation's does.
   * the vacancy keeps its own store (engine/nba/vacancy, `nbavacancy.py
     --heldout --save`), which the board already reads only when it holds.
+  * ``count`` and ``count_cbb`` (step AKN, 1 December 2026): the count curves
+                  (rebounds, assists, threes...) priced at the narrower spread
+                  measured around our number (engine/nba/prob.COUNT_SPREAD),
+                  the NBA's and college's. Measured offline, so the verdict is
+                  written here (`MEASURED`) rather than by a check on the box;
+                  like the spread, the league's refit fits its calibration on
+                  the narrower curve and only a clean refit throws the switch,
+                  so the board never prices the new curve through a
+                  calibration fitted on the old one.
 
 AN ENVIRONMENT VARIABLE STILL WINS: ``QB_NBA_SPREAD``, ``QB_NBA_ROTATION``,
 ``QB_NBA_RATES`` and ``QB_NBA_STARTERS`` set to anything decide outright, and the
@@ -50,11 +59,15 @@ import os
 STORE = "nba_switches.json"
 #: The environment variable that overrides each switch.
 ENV = {"spread": "QB_NBA_SPREAD", "rotation": "QB_NBA_ROTATION", "rates": "QB_NBA_RATES",
-       "starters": "QB_NBA_STARTERS"}
+       "starters": "QB_NBA_STARTERS", "count": "QB_NBA_COUNT_SPREAD", "count_cbb": "QB_CBB_COUNT_SPREAD"}
 #: Each switch with no verdict on file, as the board ran before the checks
 #: (the rates read past the twenty, engine/nba/rates, on from the day it
 #: was measured; the starting five's news, engine/nba/starters, the same).
-DEFAULT = {"spread": False, "rotation": True, "rates": True, "starters": True}
+DEFAULT = {"spread": False, "rotation": True, "rates": True, "starters": True, "count": False, "count_cbb": False}
+#: Verdicts filed by a measurement in the code rather than a check on the box
+#: (the count curves, step AKN): what the refit fits on when the store holds
+#: no verdict of its own.
+MEASURED = {"count": True, "count_cbb": True}
 #: What an environment variable says "off" with.
 OFF_WORDS = ("0", "off", "false", "no")
 
@@ -145,7 +158,7 @@ def target(name: str):
         return None
     e = load().get(name) or {}
     if e.get("verdict") not in ("ready", "not yet"):
-        return None
+        return MEASURED.get(name)
     return e["verdict"] == "ready"
 
 
@@ -163,4 +176,7 @@ def apply_target(name: str, today: str | None = None) -> str:
     e.update(on=want, since=today or _today())
     data[name] = e
     _write(data)
+    if e.get("verdict") not in ("ready", "not yet") and name in MEASURED:
+        return (f"NBA {name}: switched {'ON' if want else 'OFF'} — the refit fitted its calibration on the "
+                f"narrower count curve (measured, step AKN)")
     return f"NBA {name}: switched {'ON' if want else 'OFF'} by the box's own check — {e.get('why', '')}"
