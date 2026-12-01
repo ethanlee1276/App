@@ -9883,6 +9883,38 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**Rounds twenty-five and twenty-six: two more "against his own games" reads, refused.**
+
+- **College football's total, against his own games' totals** (ALB, taken to football; the college board reads no
+  total since the NFL's rules were measured off it). College walks have no lines, so tonight's total was stood in by
+  each school's points scored and allowed walked forward a day at a time (it misses the final by 16.8 points), and a
+  player's base was the mean final total of the games in his window. At 0.125 to 0.75 of the excess (capped at 10%),
+  with ALD's matchup and the home step on both sides, no market held: catches and pass attempts read worse almost
+  everywhere, and rushing, receiving and passing yards and the other volumes swung by season, 2024 mostly the worse.
+  Worth measuring again on the college closing lines the board now keeps, once they cover a season.
+- **The NFL touchdown model's own record, against his own team.** A scorer's share blends his role with his own
+  record, read as his touchdowns a game over the league's 2.4 a team, and tonight's team total from the book then
+  multiplies it: on paper a high-scoring offence's player counts his team twice. On the touchdown backtest's replay
+  with the live logs (2022-2025, 14,504 graded player-weeks), dividing his record by his team's touchdowns over the
+  same games (realised, or from those games' closing totals), whole or half, lost 2024 overall in every version:
+  backs read closer in three seasons, wide receivers worse in nearly every one. The fitted team-points slope
+  (engine/tdscale) already carries how hard a scorer follows his offence; it stays as it is.
+
+**Round twenty-four: the schedule read elsewhere in football, refused.**
+
+- **NFL receivers and backs, by position.** ALC's read missed when wide receivers, tight ends and backs were pooled
+  (catches by under 0.01% in 2024). Split by position, at 0.125 to 0.5 of the step, every one lost seasons: wide
+  receivers' catches and yards two of five in the squared error and one to three at the lines; tight ends' yards up
+  to four at the lines; tight ends' catches up to three at the lines, though their squared error held in every
+  season; backs' catches 2023 at the lines at every size (by 0.01% to 0.14%); backs' yards up to four. Pooled or
+  split, they read tonight's defence alone.
+- **A passer's volume.** Pass attempts lost 2025 and 2026 at the lines at every size; completions read closer in the
+  squared error in every season but lost 2024 and 2025 at the lines. The defences he faced move his yards, not how
+  often he throws.
+- **College games against FCS sides counted as soft defences** (rated 1.15, 1.3 or 1.5 instead of dropping out of
+  ALD's schedule): worse at the lines in every season for rushing, receiving and catches, and passing yards still
+  lost 2023's regular passers. ALD keeps leaving them out.
+
 **ALD. College football's rushing and receiving read tonight's defence against the ones his games faced** (step
 1099; 1 December; nothing to run; off without a deploy: `sudo ./deploy/setenv.sh CFB_MATCHUP_SCHEDULE off`). ALC's
 read, taken to college, where schedules run far more lopsided than the NFL's: a back whose September was three soft

@@ -4,6 +4,12 @@
     {
       "date": "2026-12-01",
       "kind": "refuse",
+      "title": "More checks on reading a player against his own games: these stay as they are",
+      "body": "After the passing-yards and college football changes, we tried the same idea in more places. Reading NFL receivers' and running backs' matchups against the defenses they had faced, by position, and a quarterback's pass attempts and completions the same way, did not hold in every season. Neither did counting a college player's games against lower-division teams as soft defenses, reading college football players' numbers against the pace of their own games, or reading an NFL scorer's touchdown record against his own team's scoring. None of them moves a number."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "refuse",
       "title": "The NBA's recent numbers stay as they are against the schedule",
       "body": "College basketball adjusts a player's recent numbers for the defenses he faced, because a college schedule can be lopsided. We checked the same adjustment for the NBA at a quarter, a half and three quarters of its size, on five seasons: no market read better in every season, so the NBA's numbers stay as they are."
     },
