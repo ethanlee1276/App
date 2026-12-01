@@ -9887,14 +9887,21 @@ better. C, like u said not a problem."
 without a deploy: `sudo ./deploy/setenv.sh NFL_HOME_STEP off`). The NFL number read no venue: a quarterback's yards
 were projected the same at home as on the road. On five NFL seasons (2022-2026) walked the way the live slate builds
 a prop (with AKS on), a quarterback at home passed for 7% more against our number than on the road (4% to 11%, every
-season), a receiver gained 4% more (four seasons of five; 2025 level), catches 3%, and rushing nothing steady. A step
-of home x f and road / f, f fitted on the other seasons, each version with its own calibration:
+season), a receiver gained 4% more (four seasons of five; 2025 level), catches 3%, and rushing nothing steady. A
+step of home x f and road / f, f fitted on the other seasons, each version with its own calibration:
 
-- **Passing yards** at half the fitted step (home x1.017, road /1.017): closer at the board's line in every season,
-  on priced games and regulars (by 0.02% to 1.4% of the Brier score), at a book-like line too, and the squared error
-  closer by 0.18% to 1.33%. Every size from a quarter to three quarters of the step held as well.
-- **Receiving yards** at a quarter of the step (x1.005): closer in every season at both lines and on the squared
-  error, by a little (up to 0.04% of the Brier score); half the step read the squared error worse in 2025.
+- **Passing yards:** every size from a quarter to three quarters of the fitted step read closer at the board's line
+  in every season, on priced games and regulars, at a book-like line too, with the squared error closer. The
+  league's home edge has shrunk (10-11% in 2022-2023, 4-5% since), so the step is the size fitted on the three
+  newest seasons, half of it: home x1.011, road /1.011. At that size: closer in every season at the board's line (by
+  0.02% to 1.1% of the Brier score) and the book-like line, the squared error closer by 0.19% to 1.0%.
+- **Receiving yards** at a quarter of the step, also sized on the newest seasons (x1.004): closer in every season at
+  both lines and on the squared error, by a little (up to 0.03% of the Brier score); half the step read the squared
+  error worse in 2025.
+- **At the books' own lines.** On this season's graded passing-yards picks (145) the step reads worse by about one
+  and a half standard errors: the road quarterbacks we picked went over more than our number said, though across
+  every 2026 game road quarterbacks did come in about 2% under. Receiving yards are flat (331 picks). I'll re-read
+  it with more weeks.
 - **Not moved.** Catches missed at the book-like line by a hair (2026); rushing read worse. A neutral site reads no
   venue, and college is not measured yet. The card's chain shows the Home field step.
 

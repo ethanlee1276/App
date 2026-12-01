@@ -103,10 +103,12 @@ CAP_BOUNDS = {"nfl": (0.85, 1.18), "cfb": (0.70, 1.40)}
 #: our number than on the road (every season, 4% to 11%), a receiver gained 4% more (four seasons of five), catches 3%
 #: and rushing nothing steady. A step of home x f and road / f, f fitted on the other seasons, read closer in every
 #: season at the board's line and a book-like line, on priced games and regulars, with the squared error closer,
-#: at half its fitted size for passing yards (x1.017) and a quarter for receiving yards (x1.005); catches missed at
-#: the book-like line by a hair and rushing read worse, so they read no venue. A neutral site reads none either.
-#: NFL_HOME_STEP=off undoes it.
-HOME_STEP = {"pass_yds": 1.017, "rec_yds": 1.005}
+#: at every size from a quarter to three quarters of the fitted step for passing yards and a quarter for receiving
+#: yards. The league's home edge has shrunk (passing 10-11% in 2022-2023, 4-5% since), so the sizes are those fitted
+#: on the three newest seasons: half the step for passing yards (x1.011) and a quarter for receiving yards (x1.004),
+#: each closer in every season on every check above. Catches missed at the book-like line by a hair and rushing read
+#: worse, so they read no venue. A neutral site reads none either. NFL_HOME_STEP=off undoes it.
+HOME_STEP = {"pass_yds": 1.011, "rec_yds": 1.004}
 HOME_STEP_ENV = "NFL_HOME_STEP"
 
 

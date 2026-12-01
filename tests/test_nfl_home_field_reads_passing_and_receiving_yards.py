@@ -2,9 +2,9 @@
 
 The NFL number read no venue at all. On five seasons walked the way the live slate builds a prop, a quarterback at
 home passed for 7% more against our number than on the road, and a receiver gained 4% more. A step of home x f and
-road / f read the board's line closer in every season at half its fitted size for passing yards (x1.017) and a
-quarter for receiving yards (x1.005). Catches and rushing read no venue, nor does a neutral site, college, or the
-walks' stand-in game; NFL_HOME_STEP=off undoes it.
+road / f read the board's line closer in every season; sized on the three newest seasons (the league's home edge has
+shrunk), it is x1.011 for passing yards and x1.004 for receiving yards. Catches and rushing read no venue, nor does a
+neutral site, college, or the walks' stand-in game; NFL_HOME_STEP=off undoes it.
 
     python3 tests/test_nfl_home_field_reads_passing_and_receiving_yards.py
 """
@@ -51,7 +51,7 @@ def test_a_quarterback_passes_for_more_at_home_and_less_on_the_road():
         base = _mean("KC", game=_game(neutral_site=True))
     finally:
         _switch(old)
-    assert abs(home / base - 1.017) < 1e-9 and abs(road / base - 1.0 / 1.017) < 1e-9
+    assert abs(home / base - 1.011) < 1e-9 and abs(road / base - 1.0 / 1.011) < 1e-9
 
 
 def test_a_receivers_yards_move_by_a_quarter_of_the_step():
@@ -61,7 +61,7 @@ def test_a_receivers_yards_move_by_a_quarter_of_the_step():
         base = _mean("KC", "rec_yds", game=_game(neutral_site=True), value=60.0, pos="WR")
     finally:
         _switch(old)
-    assert abs(home / base - 1.005) < 1e-9
+    assert abs(home / base - 1.004) < 1e-9
 
 
 def test_catches_and_rushing_read_no_venue():
