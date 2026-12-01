@@ -503,7 +503,8 @@ def test_the_boot_reads_no_geometry_before_its_first_frame():
     assert 'const booting = document.documentElement.classList.contains("booting");' in sw
     assert "if (leaving && !booting) _scrollMemo[leaving] = window.scrollY;" in sw
     assert "y: booting ? 0 : window.scrollY" in sw
-    assert sw.count("moveIndicator();") == sw.count("if (!booting) moveIndicator();") == 4, \
+    # four, and the Sim Games page's own game since 2026-12-01 (its address written as the game page's is)
+    assert sw.count("moveIndicator();") == sw.count("if (!booting) moveIndicator();") == 5, \
         "the underline is measured on the boot's first frame, never in its switch"
     land = _fn("_landScroll")
     assert land.index('if (!y && document.documentElement.classList.contains("booting")) return;') \

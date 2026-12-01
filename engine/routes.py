@@ -103,6 +103,8 @@ SECTIONS = {
     # sections
     "record":    ("view", "record", "Track record", "Every pick graded in public — wins, losses and closing-line value, with the sample size beside every number."),
     "live":      ("view", "live", "Live", "Tonight’s games as they happen, beside the picks that ride on them."),
+    # The Sim Games page (2026-12-01): each game played 10,000 times; /sim/<game> plays one (sim_meta).
+    "sim":       ("view", "sim", "Sim Games", "Every game on the board played 10,000 times, snap by snap: watch the typical game, its box score, and how often each of our picks came in."),
     "tonight":   ("view", "tonight", "Tonight", "Everything on tonight’s slate in one place."),
     "streak":    ("view", "streak", "Streak", "The free daily streak game: pick the side, run the streak, no stake and no subscription."),
     "feed":      ("view", "alerts", "The feed", "What changed since the last rebuild: edges appearing and dying, lines moving, cards posted."),
@@ -340,6 +342,24 @@ def game_meta(slug: str, web: Path = WEB) -> dict:
     }
 
 
+def sim_meta(slug: str, web: Path = WEB) -> dict:
+    """A game's Sim Game page: the matchup and the date, never the simulation's numbers (members' data)."""
+    g = find_game(slug, web)
+    if not g:
+        return {"title": _title("Sim Games"),
+                "description": "Every game on the board played 10,000 times, snap by snap.",
+                "hash": "sim", "sport": ""}
+    label = f"{g.get('away')} at {g.get('home')}"
+    when = str(g.get("date") or "")
+    return {
+        "title": _title(f"Sim Game: {label}"),
+        "description": (f"{label}{', ' + when if when else ''}, played 10,000 times snap by snap: the typical "
+                        "game on the field, its box score and the win chance after every play."),
+        "hash": f"sim/{g['sport']}/{game_slug(g)}",
+        "sport": g["sport"],
+    }
+
+
 def pick_meta(slug: str, web: Path = WEB) -> dict:
     """The preview for a pick permalink — WITHOUT the pick.
 
@@ -448,6 +468,8 @@ def resolve(path: str, web: Path = WEB) -> dict | None:
         out = game_meta(slug, web)
     elif kind == "pick":
         out = pick_meta(slug, web)
+    elif kind == "sim":
+        out = sim_meta(slug, web)
     else:
         return None
     out["kind"] = kind

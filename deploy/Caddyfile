@@ -192,7 +192,7 @@ qellysbook.com {
 	# deploy.sh's guard kept the OLD config serving, and every clean URL
 	# quietly stayed dead in production while the repo said otherwise.
 	# `path` matchers take the list; `handle` takes the matcher's name.
-	@entity path /player/* /game/* /pick/* /live/*
+	@entity path /player/* /game/* /pick/* /live/* /sim/*
 	handle @entity {
 		reverse_proxy 127.0.0.1:8000 {
 			# HOLD THE REQUEST WHILE THE APP RESTARTS.
@@ -221,7 +221,7 @@ qellysbook.com {
 			header_up X-Forwarded-Host {host}
 		}
 	}
-	@sections path /mlb /nfl /nba /wnba /cfb /cbb /nhl /ufc /record /live /tonight /streak /feed /scanner /longshots /futures /injuries /weather /standings /rosters /players /mybets /bankroll /lab /intel /fantasy /about /why /methodology /status /changelog
+	@sections path /mlb /nfl /nba /wnba /cfb /cbb /nhl /ufc /record /live /sim /tonight /streak /feed /scanner /longshots /futures /injuries /weather /standings /rosters /players /mybets /bankroll /lab /intel /fantasy /about /why /methodology /status /changelog
 	handle @sections {
 		reverse_proxy 127.0.0.1:8000 {
 			# HOLD THE REQUEST WHILE THE APP RESTARTS.
@@ -273,7 +273,7 @@ qellysbook.com {
 		# markers the preview pages splice into are kept. An unknown path's
 		# SPA fallback still gets the original — the same page, longer.
 		@trimmed {
-			path /js/app.js /js/visuals.js /css/styles.css /index.html /js/gamecast.js /css/gamecast.css /js/boot.js /js/register-sw.js /js/fantasy.js /js/memes.js /js/record.js /js/detail.js /js/account.js /js/more.js /css/record.css /css/detail.css /css/account.css /css/more.css /js/chat.js /css/chat.css /js/ask.js /css/ask.css /js/race.js /css/race.css /js/potd.js /css/potd.css /js/reportpicks.js /css/reportpicks.css /js/settled.js /css/settled.css /js/bestparlays.js /css/bestparlays.css /js/gamelog.js /css/gamelog.css /js/playerpage.js /css/playerpage.css /js/here.js /js/owner.js /css/owner.css /js/notice.js /css/notice.css /js/washfade.js /css/washfade.css
+			path /js/app.js /js/visuals.js /css/styles.css /index.html /js/gamecast.js /css/gamecast.css /js/boot.js /js/register-sw.js /js/fantasy.js /js/memes.js /js/record.js /js/detail.js /js/account.js /js/more.js /css/record.css /css/detail.css /css/account.css /css/more.css /js/chat.js /css/chat.css /js/ask.js /css/ask.css /js/race.js /css/race.css /js/potd.js /css/potd.css /js/reportpicks.js /css/reportpicks.css /js/settled.js /css/settled.css /js/bestparlays.js /css/bestparlays.css /js/simgame.js /css/simgame.css /js/gamelog.js /css/gamelog.css /js/playerpage.js /css/playerpage.css /js/here.js /js/owner.js /css/owner.css /js/notice.js /css/notice.css /js/washfade.js /css/washfade.css
 			file /min{path}
 		}
 		rewrite @trimmed /min{path}

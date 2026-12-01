@@ -36,6 +36,9 @@ BUDGET = 45.0
 FIRST_BUDGET = 150.0
 #: A kept file stays this many days past its game.
 KEEP_DAYS = 3
+#: The Sim Games page's list (members'): one line a kept game (index_doc). Not under the games' own prefix, so it is
+#: never taken for a game's file.
+INDEX_NAME = "nfl_simindex.json"
 
 
 def _load(path: Path):
@@ -88,6 +91,21 @@ def sweep(full_dir: Path, today: dt.date) -> int:
     return n
 
 
+def index_doc(full_dir: Path) -> dict:
+    """One line a kept game for the Sim Games page's list: who, when, and what the 10,000 games said."""
+    from engine import simgameboard as SB
+    games = []
+    for p in SB.kept_files(full_dir):
+        doc = _load(p)
+        if not isinstance(doc, dict) or not doc.get("home") or not doc.get("away"):
+            continue
+        games.append({k: doc.get(k) for k in ("away", "home", "date", "kickoff", "median", "points", "p_home_win",
+                                              "p_home_cover", "p_over", "p_ot", "spread", "total", "trials",
+                                              "built_at")}
+                     | {"file": p.name, "parlays": len(doc.get("parlays") or [])})
+    return {"league": "nfl", "built_at": dt.datetime.now().isoformat(timespec="seconds"), "games": games}
+
+
 def note_pass(path, **counts) -> None:
     """The pass's counts for the heartbeat (simgameboard.STATE), atomically. Never raises."""
     if not path:
@@ -128,6 +146,7 @@ def main(argv=None) -> int:
         games = [g for g in games if g["away"] == away and g["home"] == home]
     removed = sweep(full_dir, dt.date.today())
     if not games:
+        write(full_dir, INDEX_NAME, index_doc(full_dir))
         print(f"  Sim Game: no priced games on the board (removed {removed} old file(s))")
         note_pass(state, result="no games", removed=removed)
         return 0
@@ -178,6 +197,7 @@ def main(argv=None) -> int:
         write(full_dir, name, doc)
         played.append(f"{g['away']}@{g['home']} {time.monotonic() - t1:.1f}s")
         counted += 1 if doc.get("parlays") else 0
+    write(full_dir, INDEX_NAME, index_doc(full_dir))
     secs = time.monotonic() - t0
     print(f"  Sim Game: {len(played)} game(s) played ({', '.join(played) or 'none'}), {same} kept, "
           f"{under_way} under way or over, {left} left for the next pass, {missing} without a profile, "

@@ -73,6 +73,8 @@ function startSport(today) {
 
 const state = {
   data: null, minConf: BARS.conf, minEdge: BARS.edge, maxJuice: BARS.juice,
+  // The Sim Games page's open game (js/simgame.js): a game's slug, or "" for the list (#sim, #sim/<league>/<game>).
+  simGame: "",
   // The one Most Likely board's view (Best of the slate / By game), kept
   // per viewer; the filter resets with the page.
   obView: (() => { try { return localStorage.getItem("qb.obView") || "best"; } catch (e) { return "best"; } })(),
@@ -477,11 +479,11 @@ const HIDDEN_VIEWS = {
   // holds the logs fits one, which beats a page that cannot exist.
   // Long Shots OPENED for the NBA 2026-10-31: the first-basket board
   // (engine/firstbasket) is its long-shot market.
-  nba: ["weather"],
+  nba: ["weather", "sim"],
   // The WNBA has no futures board: engine/futures.py has a shape for it but
   // futures_build.py does not run it, because there is no outrights key for
   // the league and its season is nearly over by the time this ships.
-  wnba: ["longshots", "futures", "weather", "race"],
+  wnba: ["longshots", "futures", "weather", "race", "sim"],
   // §9.1 caps UFC at two legs in ONE fight, and every construction §9.3
   // permits pairs a winner with a method, distance or round-group market.
   // We price fight winners and nothing else, so there is no pair to screen
@@ -495,9 +497,9 @@ const HIDDEN_VIEWS = {
   // The Parlays page left every league 2026-11-16 (Ethan: "get rid of these
   // parlays and the parlay page for all sports since we have replaced it with
   // the game report picks and parlays"), so no league lists it here.
-  ufc: ["reportpicks", "bestparlays", "futures", "injuries", "weather", "race"],
-  polymarket: ["reportpicks", "bestparlays", "futures", "weather", "race"],
-  fantasy: ["reportpicks", "bestparlays", "futures", "weather", "race"],
+  ufc: ["reportpicks", "bestparlays", "futures", "injuries", "weather", "race", "sim"],
+  polymarket: ["reportpicks", "bestparlays", "futures", "weather", "race", "sim"],
+  fantasy: ["reportpicks", "bestparlays", "futures", "weather", "race", "sim"],
   // Players and Rosters OPENED 2026-08-24: the "no free player-level
   // feed" claim was stale — ESPN's keyless box scores (the same API
   // family the CFB scoreboard reads) now feed player_game_logs, so both
@@ -518,20 +520,22 @@ const HIDDEN_VIEWS = {
   // 2026-11-17: the season simulation has been built since 2026-10-03 and
   // now starts from the real table, and the NHL's playoff race is played
   // off it (engine/seasonrace).
-  nhl: ["longshots", "weather"],
+  nhl: ["longshots", "weather", "sim"],
   // College basketball (2026-11-13): no first-basket market is bought for
   // it, no title futures are built, and every gym is indoors.
   // The race OPENED 2026-11-14: the NCAA tournament (engine/ncaarace).
   // Futures OPENED the same day: the race's own title chances beside the
   // books' (engine/ncaarace.futures_payload).
-  cbb: ["longshots", "weather"],
-  cfb: [],
+  cbb: ["longshots", "weather", "sim"],
+  cfb: ["sim"],
   // The race page is the NFL's, the NBA's, the NHL's and college
   // football's playoffs, the NBA Cup and the NCAA tournament (js/race.js);
   // the NFL's opened 2026-11-03 (engine/nflrace), college basketball's
   // 2026-11-14 (engine/ncaarace), the NBA's and the NHL's 2026-11-17
   // (engine/seasonrace).
-  nfl: [], mlb: ["race"],
+  // The Sim Game (js/simgame.js, 2026-12-01) plays the NFL's games first; each league leaves this list as its own
+  // simulator ships (Ethan's order: college football, the NHL, the NBA, then the leagues out of season).
+  nfl: [], mlb: ["race", "sim"],
 };
 
 /* College football's 134 identities ride in the payload rather than a
@@ -900,32 +904,33 @@ function navLeagueOn(code, s = settings()) {
  * because no weather feed covers college venues. One sentence for both
  * would have to be vague enough to be useless. These mirror the comments
  * already sitting on HIDDEN_VIEWS above. */
+const SIM_WHY = "the Sim Game plays NFL games first; college football, the NHL and the NBA are next";
 const RACE_WHY = "the race pages are the NFL’s, the NBA’s, the NHL’s and college football’s playoffs, the NBA Cup and the NCAA tournament";
 const HIDDEN_WHY = {
   // The "likely" reasons LEFT both hoops entries 2026-08-31 — the claim
   // "basketball prices neither" went stale when nba_build started
   // publishing most_likely, gated per market by engine.rankfit.
-  nba: { weather: "played indoors" },
+  nba: { weather: "played indoors", sim: SIM_WHY },
   wnba: { longshots: "no long-shot market exists in basketball",
           futures: "no outrights market is published for the league",
-          weather: "played indoors", race: RACE_WHY },
+          weather: "played indoors", race: RACE_WHY, sim: SIM_WHY },
   nhl: { longshots: "the anytime goal scorer rides the props and Most Likely instead",
-         weather: "played indoors" },
+         weather: "played indoors", sim: SIM_WHY },
   cbb: { longshots: "no first-basket market is bought for college games",
-         weather: "played indoors" },
+         weather: "played indoors", sim: SIM_WHY },
   ufc: { reportpicks: "each fight’s written report sits under its card on the UFC tab",
          bestparlays: "a fight card posts no game parlays",
          futures: "a fight card has no season-long market",
          injuries: "no commission publishes an MMA injury report",
-         weather: "fights are indoors", race: RACE_WHY },
+         weather: "fights are indoors", race: RACE_WHY, sim: SIM_WHY },
   polymarket: { futures: "not a season-long market",
                 reportpicks: "a contract has no game report",
                 bestparlays: "a contract has no game report",
-                weather: "not a sporting venue", race: RACE_WHY },
+                weather: "not a sporting venue", race: RACE_WHY, sim: SIM_WHY },
   fantasy: { futures: "not a betting market",
              reportpicks: "not a betting market",
              bestparlays: "not a betting market",
-             weather: "no single venue to report", race: RACE_WHY },
+             weather: "no single venue to report", race: RACE_WHY, sim: SIM_WHY },
   // Long Shots LEFT this list 2026-08-25: "full-game markets only" went
   // stale when engine/cfb/tds.py shipped — anytime-TD quotes are pulled
   // for the board's best games and priced off usage shares, the script,
@@ -934,8 +939,8 @@ const HIDDEN_WHY = {
   // did: "the college model prices games, not players" went stale when
   // engine/cfb/props.py shipped. College has nothing left to explain
   // away here.
-  cfb: {},
-  nfl: {}, mlb: { race: RACE_WHY },
+  cfb: { sim: SIM_WHY },
+  nfl: {}, mlb: { race: RACE_WHY, sim: SIM_WHY },
 };
 
 const SPORT_LABEL = { nfl: "the NFL", mlb: "MLB", nba: "the NBA",
@@ -3524,7 +3529,7 @@ addEventListener("online", refreshStaleBar);
    reference pages show none of its games, and a demo warning over
    the plans page was noise (seen in the first render). */
 const BOARD_VIEWS = ["recommended", "tonight", "likely", "props", "edge", "longshots", "reportpicks", "bestparlays", "live",
-  "scanner", "game", "prop", "pbp", "trending", "players", "futures"];
+  "scanner", "game", "prop", "pbp", "trending", "players", "futures", "sim"];
 function boardViewNow() { return BOARD_VIEWS.includes(state.view); }
 function slateNotice(d) {
   if (!d) return null;
@@ -4904,6 +4909,7 @@ function renderAll() {
   if (state.view === "injuries") renderInjuries();
   if (state.view === "standings") renderStandings();
   if (state.view === "futures") renderFutures();
+  if (state.view === "sim") renderSim();
   placeKeep(_place);
 }
 
@@ -23122,6 +23128,22 @@ function renderPotdPage(...a) { return roomCall(renderPotdPage, "renderPotdPage"
 function renderReportPicks(...a) { return roomCall(renderReportPicks, "renderReportPicks", "js/reportpicks.js", "css/reportpicks.css", a); }
 // …and the best of those parlays, every one ranked best to worst (js/bestparlays.js; Ethan, 2026-11-21).
 function renderBestParlays(...a) { return roomCall(renderBestParlays, "renderBestParlays", "js/bestparlays.js", "css/bestparlays.css", a); }
+/* THE SIM GAMES PAGE (js/simgame.js; Ethan, 2026-12-01: "the simulation page will be its own separate page, the tab
+   menu that you can select, and there'll be a list of every game that you can simulate"). `#sim` lists the league's
+   games; `#sim/<league>/<game>` plays one. */
+function renderSim(...a) { return roomCall(renderSim, "renderSim", "js/simgame.js", "css/simgame.css", a); }
+function openSim(id) {
+  const parts = String(id || "").split("/").filter(Boolean);
+  const slug = parts.pop() || "";
+  const sport = parts.pop() || "";
+  if (sport && SPORT_CODES.includes(sport) && sport !== state.sport) { state.sport = sport; applySport(); load(); }
+  state.simGame = slug;
+  switchView("sim");
+}
+// The tab itself always opens the list, whichever game was open last.
+document.addEventListener("click", (e) => {
+  if (e.target.closest && e.target.closest('.nav-btn[data-view="sim"]')) state.simGame = "";
+}, true);
 // …and how our reports did, the same section, on the Record page (js/reportpicks.js rpFactsInto).
 function rpFactsInto(...a) { return roomCall(rpFactsInto, "rpFactsInto", "js/reportpicks.js", "css/reportpicks.css", a); }
 // The reports' picks and parlays record, drawn on the Report Picks page's Record tab (record.js).
@@ -23679,7 +23701,7 @@ function watchSectionSubs() {
    and the test is right to insist every one of them is named. The note
    sits above rather than inline because that test parses this literal by
    splitting on commas, and a comment inside it stops being a flat list. */
-const VIEW_ORDER = ["recommended", "prop", "game", "pbp", "tonight", "live", "props", "edge", "ask", "scanner", "likely", "longshots", "reportpicks", "bestparlays", "futures", "race", "potd", "trending", "players", "rosters", "injuries", "weather", "alerts", "messages", "streak", "standings", "team", "bankroll", "mybets", "tools", "account", "record", "zeno", "lab", "intel", "fantasy", "memes", "ufc", "why", "about", "features", "methodology", "status", "verify", "owner", "discord", "feed", "signup", "reset", "paywall", "checkout"];
+const VIEW_ORDER = ["recommended", "prop", "game", "pbp", "tonight", "live", "props", "edge", "ask", "scanner", "likely", "longshots", "reportpicks", "bestparlays", "sim", "futures", "race", "potd", "trending", "players", "rosters", "injuries", "weather", "alerts", "messages", "streak", "standings", "team", "bankroll", "mybets", "tools", "account", "record", "zeno", "lab", "intel", "fantasy", "memes", "ufc", "why", "about", "features", "methodology", "status", "verify", "owner", "discord", "feed", "signup", "reset", "paywall", "checkout"];
 
 /* Tab changes go through the browser's own View Transitions API (Ethan,
    2026-08-19: "add more animations"). Worth knowing what this is NOT: no
@@ -24461,6 +24483,13 @@ function _switchViewNow(name, push, dir) {
     _landScroll(name, leaving);
     return;
   }
+  if (name === "sim" && state.simGame) {
+    renderSim();
+    writeDetail(`#sim/${encodeURIComponent(state.sport)}/${encodeURIComponent(state.simGame)}`);
+    if (!booting) moveIndicator();
+    _landScroll(name, leaving);
+    return;
+  }
   if (name === "pbp") {
     renderPbpPage();
     if (state.pbp && state.pbp.league && state.pbp.event)
@@ -24478,6 +24507,7 @@ function _switchViewNow(name, push, dir) {
   if (name === "tonight") renderTonight();
   if (name === "reportpicks") renderReportPicks();
   if (name === "bestparlays") renderBestParlays();
+  if (name === "sim") renderSim();
   if (name === "rosters") renderRosters();
   if (name === "injuries") renderInjuries();
   if (name === "standings") renderStandings();
@@ -25910,6 +25940,8 @@ function initialView() {
   if (h.startsWith("reset/")) { openReset(decodeURIComponent(h.slice(6))); return; }
   if (h.startsWith("pbp/")) { openPbpHash(h.slice(4)); return; }
   if (h.startsWith("game/")) { openGame(decodeURIComponent(h.slice(5))); return; }
+  if (h.startsWith("sim/")) { openSim(decodeURIComponent(h.slice(4))); return; }
+  if (h === "sim") state.simGame = "";
   if (h.startsWith("prop/")) { openProp(decodeURIComponent(h.slice(5))); return; }
   // #nba used to be handled here on its own, from when NBA was a
   // standalone page. The league branch above covers it and four more
@@ -26973,6 +27005,10 @@ function bind() {
     if (h.startsWith("reset/")) { openReset(decodeURIComponent(h.slice(6))); return; }
     if (h.startsWith("pbp/")) { openPbpHash(h.slice(4)); return; }
     if (h.startsWith("game/")) { openGame(decodeURIComponent(h.slice(5))); return; }
+    if (h.startsWith("sim/")) { openSim(decodeURIComponent(h.slice(4))); return; }
+    // Back from a game's own page to the list: the same view, so it is drawn here (the step below returns on it).
+    if (h === "sim" && state.view === "sim" && state.simGame) { state.simGame = ""; renderSim(); return; }
+    if (h === "sim") state.simGame = "";
   if (h.startsWith("prop/")) { openProp(decodeURIComponent(h.slice(5))); return; }
     // An EMPTY hash is a destination, not a no-op: it is the entry the
     // first tab tap pushed on top of, so backing all the way out landed on
@@ -30644,7 +30680,7 @@ document.addEventListener("touchcancel", () => { _touch = null; ptrShow("idle");
 const MORE_GROUPS = [
   // Report Picks after Long Shots, as in the sidebar; the Parlays page that
   // sat between them left 2026-11-16 (the game report parlays replaced it).
-  ["Picks", ["view:likely", "view:longshots", "view:reportpicks", "view:bestparlays", "view:zeno", "view:feed"]],
+  ["Picks", ["view:likely", "view:longshots", "view:reportpicks", "view:bestparlays", "view:sim", "view:zeno", "view:feed"]],
   ["Odds", ["view:props", "view:edge", "subtab:gamebets", "view:scanner", "view:futures", "view:race"]],
   ["Research", ["view:injuries", "view:players", "view:rosters", "view:standings",
                 "view:weather", "view:trending", "sport:fantasy", "sport:intel",

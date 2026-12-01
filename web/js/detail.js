@@ -2047,23 +2047,18 @@ function wxAlertHTML(g, sport) {
       a.does ? `<p class="wx-alert-does">${escapeHtml(a.does)}</p>` : ""}</div></div>`;
 }
 
-/* THE SIM GAME'S VIEWER (js/simgame.js), loaded the first time an NFL game page opens. The game's
-   simulation is a members' file (simgame_build.py → /api/board/nfl_sim_<date>_<away>_<home>.json); a
-   reader without a subscription is told what it holds instead, as the game report is. ``kept`` is the
-   viewer the page already had for this game, put back as it was. */
-function mountSimGame(g, kept) {
-  const slot = document.getElementById("gp-sec-sim");
-  if (!slot) return;
-  if (kept) { slot.replaceWith(kept); return; }
-  const d = state.data || {};
-  const locked = !!(d.locked && d.locked.game_reports) && !gameReportFor(g);
-  const id = state.gameId;
-  const go = () => {
-    const el = document.getElementById("gp-sec-sim");
-    if (el && window.QBSim && state.view === "game" && state.gameId === id) window.QBSim.mount(el, { game: g, locked, slug: gameSlug(g) });
-  };
-  if (window.QBSim) { go(); return; }
-  loadRoom("js/simgame.js", "css/simgame.css").then((ok) => { if (ok) go(); });
+/* THE SIM GAME HAS A PAGE OF ITS OWN (Ethan, 2026-12-01: "we offer it as a button when you click on the game to go
+   look at the game report. There can be a button to take you to the sim page"). The game page carries the button
+   near its top; the Sim Games page (#sim/<league>/<game>, js/simgame.js) plays the game, and tells a reader without
+   a subscription what it holds, as the game report does. */
+function simButtonHTML(g) {
+  const slug = gameSlug(g);
+  if (!slug) return "";
+  return `<div id="gp-sec-sim" class="gp-sim-cta"><a class="gp-sim-go" href="#sim/${escapeAttr(state.sport)}/${escapeAttr(slug)}">
+    <span class="gp-sim-play" aria-hidden="true">▶</span>
+    <span class="gp-sim-words"><b>Watch the simulated game</b><small>The typical game of 10,000, played snap by snap:
+      the box score as it builds, the win chance after every play and our picks counted across every game</small></span>
+    <span class="gp-sim-arrow" aria-hidden="true">›</span></a></div>`;
 }
 
 function gameReportHTML(g, extras) {
@@ -2640,14 +2635,9 @@ function renderGamePage() {
                                          url: cleanURL("game", gameSlug(g)), sport: state.sport });
   const planHTML = gamePlanHTML(g, report ? { skip: ["line", "out", "matchup", "watch"] } : null);
   /* THE SIM GAME, FIRST (js/simgame.js; Ethan, 2026-12-01: "visually see a fully simulated game ... the
-     median of the 10000 games we simulate ... close too the top"). An NFL game's page opens on it; a
-     redraw of the page (the board polls) keeps the viewer it already has, mid-play, rather than starting
-     it again. */
+     median of the 10000 games we simulate ... close too the top"): a button near the top of an NFL game's page
+     opens the game on the Sim Games page (simButtonHTML). */
   const simOn = state.sport === "nfl" && g.home && g.away && g.date;
-  const simKept = (() => {
-    const el = simOn ? document.getElementById("gp-sec-sim") : null;
-    return el && el.dataset.game === gameSlug(g) && el.querySelector(".sg") ? el : null;
-  })();
   host.innerHTML = `
     <div class="pp-nav">
       <button class="btn-quiet gp-back" id="gp-back">${escapeHtml(detailBackLabel())}</button>
@@ -2725,7 +2715,7 @@ function renderGamePage() {
       ["gp-sec-props", shown.length ? `Edge picks · ${shown.length}` : "Edge picks"],
       shots.length ? ["gp-sec-shots", `Long shots · ${shots.length}`] : null,
     ])}
-    ${simOn ? `<div id="gp-sec-sim" class="sg-slot"></div>` : ""}
+    ${simOn ? simButtonHTML(g) : ""}
     ${linesCard || notesCard ? `<div class="gp-row" id="gp-sec-lines">${linesCard}${notesCard}</div>` : ""}
     ${pressurePairHTML(state.sport, g)}
     ${reportHTML}
@@ -2839,7 +2829,6 @@ function renderGamePage() {
       "Members read the written game report, the matchup scan and the game scripts, and see the Edge picks, the Most Likely picks and the long shots on this game — every one graded on the public Record."));
   }
 
-  if (simOn) mountSimGame(g, simKept);
   const back = document.getElementById("gp-back");
   if (back) back.addEventListener("click", detailBack);
   host.querySelectorAll(".gp-jump [data-jump], .gr-toc [data-jump]").forEach((b) =>

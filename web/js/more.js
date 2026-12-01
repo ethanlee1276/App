@@ -121,6 +121,7 @@ const FEATURES = [
    [["Live Now", "Every game in progress across every league we model, with the score, the clock, and your open bets on each one.", "live"],
     ["Play-by-play", "A page per live game: the field with the ball on it, drive-by-drive plays, the box score, team totals, your live props and both injury reports. Composed from the feed’s own fields, never from anybody else’s prose.", "pbp"],
     ["Game center", "The matchup page — park, weather, faces, the lines, and the live win-probability track.", "game"],
+    ["Sim Games", "Every NFL game on the board played 10,000 times, snap by snap, from its line and our projections: watch the typical game on the field with its box score as it builds and the win chance after every play, or the upset, the shootout and the blowout, with every one of our picks and parlays counted across all 10,000 games.", "sim"],
     ["The sweat", "Your open bets on a live game tracked pick by pick: cleared, busted, or how many chances are left.", null],
     ["Under pressure", "Read live on the play-by-play page: how each club performs once the game tightens.", null],
     ["Fast scoreboards", "Scores and plays ride a twelve-second loop of their own rather than the model’s build cycle. A score minutes old is not a score.", null],

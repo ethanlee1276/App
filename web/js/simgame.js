@@ -1,4 +1,4 @@
-/* Qellys Book — the Sim Game, drawn near the top of every NFL game page.
+/* Qellys Book — the Sim Game: the Sim Games page (#sim) and each game's own simulated game.
    ==========================================================================
    Ethan, 2026-12-01, with a screen recording of another site's simulator:
    "I want too add a feature starting with nfl where users can visually see a
@@ -21,7 +21,7 @@
    range, and every pick the board posts on this game counted across the games
    played — beside the board's own chance, never in place of it.
 
-   LOADED ON FIRST USE (detail.js mountSimGame through app.js loadRoom), like
+   LOADED ON FIRST USE (the Sim Games page, app.js renderSim through loadRoom), like
    js/report.js: a page without an NFL game never fetches it. It runs in the
    page's global scope and uses app.js helpers by name where they exist
    (escapeHtml, teamMarkIn, teamsForSport, paidFetch, facePreview, logoUrl), each
@@ -149,7 +149,7 @@
     return `nfl_sim_${date}_${code(g.away)}_${code(g.home)}.json`;
   }
   const CACHE = new Map();
-  async function load(name) {
+  async function loadSim(name) {
     const hit = CACHE.get(name);
     if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.doc;
     let res;
@@ -906,14 +906,14 @@
     if (!el) return;
     const g = ctx.game || {};
     el.dataset.game = ctx.slug || "";
-    const head = `<div class="section-title">Sim game <span class="sub">— the median of 10,000 simulated games,
+    const head = ctx.bare ? "" : `<div class="section-title">Sim game <span class="sub">— the median of 10,000 simulated games,
       played snap by snap from tonight’s line and our board’s projections</span></div>`;
     if (ctx.locked) {
       el.innerHTML = `${head}<div class="card ms-locked sg-locked">${lockedHTML(g)}</div>`;
       return;
     }
     el.innerHTML = `${head}<div class="card sg-wait"><span class="sg-spin"></span>Loading the simulated game…</div>`;
-    load(fileFor(g)).then((doc) => {
+    loadSim(fileFor(g)).then((doc) => {
       if (!el.isConnected && !document.body.contains(el)) return;
       if (!doc || doc.error) {
         el.innerHTML = `${head}<div class="card ${doc && doc.error === "locked" ? "ms-locked sg-locked" : "sg-wait"}">${
@@ -985,7 +985,7 @@
     wire(st);
     sizeCanvas(st);
     renderStatic(st);
-    renderAll(st, true);
+    paintAll(st, true);
     if (st.playing) loop(st);
   }
 
@@ -1011,12 +1011,12 @@
       else if (a === "back") { pause(st); step(st, -1); }
       else if (a === "score") jumpTo(st, (r) => r[SH] + r[SA] > st.game.plays[st.i][SH] + st.game.plays[st.i][SA]);
       else if (a === "drive") { const pos = st.game.plays[st.i][POS]; jumpTo(st, (r) => [RUN, PASS, INC, SACK, INT, KNEEL].includes(r[KIND]) && r[POS] !== pos); }
-      else if (a === "final") { pause(st); st.i = st.game.plays.length - 1; st.p = 1; st.hold = 0; renderAll(st, true); }
+      else if (a === "final") { pause(st); st.i = st.game.plays.length - 1; st.p = 1; st.hold = 0; paintAll(st, true); }
       else if (a === "speed") { st.speed = SPEEDS[(SPEEDS.indexOf(st.speed) + 1) % SPEEDS.length]; b.textContent = `${st.speed}×`; }
       else if (a === "zoom") { st.zoom = !st.zoom; st.cam = null; zoomLabel(st); draw(st); }
     }));
     const scrub = el.querySelector("#sg-scrub");
-    if (scrub) scrub.addEventListener("input", () => { pause(st); st.i = Number(scrub.value) || 0; st.p = 1; st.hold = 0; renderAll(st, true); });
+    if (scrub) scrub.addEventListener("input", () => { pause(st); st.i = Number(scrub.value) || 0; st.p = 1; st.hold = 0; paintAll(st, true); });
     const field = el.querySelector("#sg-field");
     if (field && "ResizeObserver" in window) {
       const ro = new ResizeObserver(() => { sizeCanvas(st); draw(st); });
@@ -1067,15 +1067,15 @@
   function step(st, d) {
     st.i = clamp(st.i + d, 0, st.game.plays.length - 1);
     st.p = 1; st.hold = 0; st.conf = [];
-    renderAll(st, true);
+    paintAll(st, true);
   }
   function jumpTo(st, pred) {
     pause(st);
     const plays = st.game.plays;
     for (let j = st.i + 1; j < plays.length; j++) {
-      if (pred(plays[j])) { st.i = j; st.p = 1; st.hold = 0; renderAll(st, true); return; }
+      if (pred(plays[j])) { st.i = j; st.p = 1; st.hold = 0; paintAll(st, true); return; }
     }
-    st.i = plays.length - 1; st.p = 1; renderAll(st, true);
+    st.i = plays.length - 1; st.p = 1; paintAll(st, true);
   }
 
   function duration(r) {
@@ -1103,7 +1103,7 @@
         if (st.p < 1) {
           const was = st.p;
           st.p = Math.min(1, st.p + (dt * sp) / duration(r));
-          if (was < 0.9 && st.p >= 0.9) { renderAll(st, false); }
+          if (was < 0.9 && st.p >= 0.9) { paintAll(st, false); }
           if (st.p >= 1) {
             const bn = banner(st.sim, r, plays[st.i + 1]);
             st.hold = bn ? (bn.big ? 2400 : bn.small ? 1100 : 1700) : 250;
@@ -1114,13 +1114,13 @@
           st.hold -= dt * Math.max(1, sp * 0.75);
         } else if (st.i < plays.length - 1) {
           st.i += 1; st.p = reduced() ? 1 : 0; showBanner(st, null);
-          renderAll(st, false);
+          paintAll(st, false);
         } else {
-          st.playing = false; renderControls(st); renderAll(st, true);
+          st.playing = false; renderControls(st); paintAll(st, true);
         }
       }
       stepConfetti(st, dt);
-      draw(st);
+      if (st.visible !== false) draw(st);
       if (st.playing || (st.conf && st.conf.length)) RAF = requestAnimationFrame(tick);
     };
     RAF = requestAnimationFrame(tick);
@@ -1187,7 +1187,7 @@
   /* Everything that changes a play at a time: the scoreboard, the ticker, the
      scrubber, the win chart and the box score. `done` says the play is over
      (its score and lines count). */
-  function renderAll(st, done) {
+  function paintAll(st, done) {
     const plays = st.game.plays;
     const r = plays[st.i];
     const counted = done || st.p >= 0.9 ? st.i : st.i - 1;
@@ -1348,7 +1348,7 @@
     const favHome = spread <= 0;
     const coverText = favHome ? `${sim.home} ${spread.toFixed(1)}` : `${sim.away} ${(-spread).toFixed(1)}`;
     const coverP = favHome ? sim.p_home_cover : 1 - sim.p_home_cover - (sim.p_push || 0);
-    const tiles = [
+    const tileCells = [
       [`${sim.away} wins`, pct(aw, 1), ca], [`${sim.home} wins`, pct(hw, 1), ch],
       [`${coverText} covers`, pct(coverP, 1), ""], [`Over ${total.toFixed(1)}`, pct(sim.p_over, 1), ""],
       ["Overtime", pct(sim.p_ot, 1), ""],
@@ -1401,7 +1401,7 @@
         <td class="num">${pct(t.apart)}</td></tr>`).join("");
     st._stats = `<div class="sg-said">
       <h4>What the ${Number(sim.trials || 10000).toLocaleString()} games said</h4>
-      <div class="sg-tiles">${tiles}</div>
+      <div class="sg-tiles">${tileCells}</div>
       <div class="sg-grid">
         <section class="sg-panel"><h4>Final margin <small>each bar a final margin; the shown game is lit; the dashed line is the spread</small></h4>
           <div class="sg-hist" role="img" aria-label="How often each final margin came up">${bars}
@@ -1428,6 +1428,121 @@
   }
 
   function renderStatic() { /* the tabs and controls are drawn by build; kept for symmetry */ }
+
+  // ---- THE SIM GAMES PAGE (app.js renderSim: #sim lists the games, #sim/<league>/<game> plays one) -------------
+  /* Ethan, 2026-12-01: "users should be able too go use that sim game feature at any point ... the simulation page
+     will be its own separate page, the tab menu that you can select, and there'll be a list of every game that you
+     can simulate." The list is the league's board: every game, when it starts and its line, and for a member what the
+     10,000 games said (simgame_build's index). Each game opens a page of its own with the viewer on it. */
+  const INDEX_NAME = { nfl: "nfl_simindex.json" };
+  const INDEX = { at: 0, doc: null, league: "" };
+  async function loadIndex(league) {
+    const name = INDEX_NAME[league];
+    if (!name) return null;
+    if (INDEX.doc && INDEX.league === league && Date.now() - INDEX.at < 5 * 60 * 1000) return INDEX.doc;
+    try {
+      const res = typeof paidFetch === "function" ? await paidFetch(name) : await fetch(`/api/board/${name}`);
+      if (!res || !res.ok) return null;
+      const doc = await res.json();
+      if (!doc || !Array.isArray(doc.games)) return null;
+      Object.assign(INDEX, { at: Date.now(), doc, league });
+      return doc;
+    } catch (e) { return null; }
+  }
+  const appState = () => (typeof state !== "undefined" && state ? state : {});
+  const boardGames = () => ((appState().data || {}).games || []).filter((g) => g && g.home && g.away && g.date);
+  const slugOf = (g) => (typeof gameSlug === "function" ? gameSlug(g)
+    : `${g.away}-${g.home}-${String(g.date).slice(5, 7)}${String(g.date).slice(8, 10)}`.toLowerCase());
+  const startOf = (g) => {
+    const t = typeof kickInstant === "function" ? kickInstant(g) : NaN;
+    return Number.isFinite(t) ? t : Date.parse(`${String(g.date).slice(0, 10)}T12:00:00`);
+  };
+  const whenOf = (g) => (typeof whenLabel === "function" ? whenLabel(g.date, g.kickoff) : `${g.date} ${g.kickoff || ""}`);
+  const lineOf = (g) => {
+    const bits = [], sp = Number(g.spread);
+    if (g.favorite && g.spread != null && sp) bits.push(`${g.favorite} −${Math.abs(sp)}`);
+    else if (g.spread != null && sp === 0) bits.push("Pick ’em");
+    if (g.total != null) bits.push(`O/U ${g.total}`);
+    return bits.join(" · ");
+  };
+  const markOf = (league, code, size) => (typeof teamMarkIn === "function" ? teamMarkIn(league, code, size) : "");
+  const nameOf = (league, code) => (typeof teamNameIn === "function" ? teamNameIn(league, code) : String(code || ""));
+  const startedOf = (g) => (typeof gameKickedOff === "function" ? gameKickedOff(g) : startOf(g) < Date.now());
+
+  function listHTML(league) {
+    const games = boardGames().slice().sort((a, b) => startOf(a) - startOf(b));
+    const lede = `<p class="sgl-lede">Every game on the board is played 10,000 times, snap by snap, from its line and our
+      board's projections. Open one to watch the typical game on the field, with its box score as it builds, the win
+      chance after every play and each of our picks counted across all 10,000 games.</p>`;
+    if (!games.length) {
+      return `${lede}<p class="empty">No games are on the board right now. The list fills as the week's lines post.</p>`;
+    }
+    let day = "", out = "";
+    games.forEach((g) => {
+      const slug = slugOf(g);
+      if (!slug) return;
+      const [d, clock] = String(whenOf(g)).split(" · ");
+      if (d !== day) { out += `${day ? "</div>" : ""}<h3 class="sgl-day">${esc(d)}</h3><div class="sgl-grid">`; day = d; }
+      const started = startedOf(g), line = lineOf(g);
+      out += `<a class="sgl-card" href="#sim/${esc(league)}/${esc(slug)}" data-sim-file="${esc(fileFor(g))}">
+        <span class="sgl-teams"><span class="sgl-team">${markOf(league, g.away, 28)}<b>${esc(nameOf(league, g.away))}</b></span>
+          <span class="sgl-at">at</span><span class="sgl-team">${markOf(league, g.home, 28)}<b>${esc(nameOf(league, g.home))}</b></span></span>
+        <span class="sgl-meta">${esc(clock || "")}${line ? `${clock ? " · " : ""}${esc(line)}` : ""}${
+          started ? ` · <em>${(g.live || {}).state === "post" ? "final" : "under way"}</em>` : ""}</span>
+        <span class="sgl-sim"></span>
+        <span class="sgl-go"><span aria-hidden="true">▶</span>${started ? "Watch the pregame sim" : "Watch the sim"}</span></a>`;
+    });
+    return `${lede}${out}${day ? "</div>" : ""}`;
+  }
+  // What the 10,000 games said, on each card (members): the typical final and who wins how often.
+  function decorate(host, ix) {
+    if (!ix) return;
+    const by = new Map((ix.games || []).map((r) => [r.file, r]));
+    host.querySelectorAll(".sgl-card[data-sim-file]").forEach((a) => {
+      const r = by.get(a.dataset.simFile), slot = a.querySelector(".sgl-sim");
+      if (!r || !slot || !r.median) return;
+      const pH = Number(r.p_home_win) || 0, fav = pH >= 0.5 ? r.home : r.away, pF = pH >= 0.5 ? pH : 1 - pH;
+      const [cA, cH] = brandColours(teamInfo(r.away), teamInfo(r.home));
+      slot.innerHTML = `<span class="sgl-said">Typical game: <b>${esc(r.away)} ${esc(r.median.away)}, ${esc(r.home)} ${esc(r.median.home)}</b>
+        · ${esc(fav)} wins ${pct(pF)}</span><span class="sgl-bar" aria-hidden="true"><i style="flex:${(1 - pH).toFixed(3)};background:${esc(cA)}"></i><i
+        style="flex:${pH.toFixed(3)};background:${esc(cH)}"></i></span>`;
+    });
+  }
+  function gameHTML(league, g, slug) {
+    const line = lineOf(g);
+    return `<div class="sgp" data-game="${esc(slug)}">
+      <div class="sgp-nav"><a class="btn-quiet sgp-back" href="#sim">‹ All sim games</a>
+        <a class="btn-quiet" href="#game/${esc(slug)}">The game report ›</a></div>
+      <div class="sgp-head"><span class="sgl-team">${markOf(league, g.away, 34)}<b>${esc(nameOf(league, g.away))}</b></span>
+        <span class="sgl-at">at</span><span class="sgl-team">${markOf(league, g.home, 34)}<b>${esc(nameOf(league, g.home))}</b></span>
+        <small>${esc(whenOf(g))}${line ? ` · ${esc(line)}` : ""}</small></div>
+      <div id="sgp-viewer" class="sg-slot"></div></div>`;
+  }
+  function renderSim() {
+    const host = document.getElementById("sim-body");
+    if (!host) return;
+    const st = appState(), league = st.sport || "nfl", slug = st.simGame || "";
+    const sub = document.getElementById("sim-sub");
+    if (!slug) {
+      if (sub) sub.textContent = "— every game played 10,000 times, snap by snap";
+      host.innerHTML = listHTML(league);
+      loadIndex(league).then((ix) => { if (!appState().simGame) decorate(host, ix); });
+      return;
+    }
+    const g = boardGames().find((x) => slugOf(x) === slug);
+    if (!g) {
+      host.innerHTML = st.data ? `<p class="empty">That game is not on the board any more. <a href="#sim">See every game</a>.</p>`
+        : `<div class="card sg-wait"><span class="sg-spin"></span>Loading the board…</div>`;
+      return;
+    }
+    if (sub) sub.textContent = `— ${g.away} at ${g.home}`;
+    const have = host.querySelector(".sgp");
+    if (have && have.dataset.game === slug) return;          // the board's refresh: the game keeps playing
+    host.innerHTML = gameHTML(league, g, slug);
+    const d = st.data || {};
+    mount(host.querySelector("#sgp-viewer"), { game: g, slug, bare: true, locked: !!(d.locked && d.locked.game_reports) });
+  }
+  window.renderSim = renderSim;
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)) } };

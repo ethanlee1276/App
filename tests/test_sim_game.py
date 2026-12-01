@@ -473,6 +473,10 @@ def test_the_build_plays_a_board_into_the_members_folder(tmp=None):
         doc = json.loads(f.read_text())
         assert doc["replays"]["typical"]["plays"] and doc["key"] and doc["trials"] == 400
         assert (out / (f.name + ".served")).read_text() == f.read_text()
+        # the Sim Games page's list: one line a game, never counted as a game's file
+        idx = json.loads((out / "nfl_simindex.json").read_text())
+        assert [(g["file"], g["away"], g["home"]) for g in idx["games"]] == [(f.name, "AWY", "HOM")]
+        assert idx["games"][0]["median"] == doc["median"] and idx["games"][0]["p_home_win"] == doc["p_home_win"]
         # the pass is noted for the heartbeat, counts only
         noted = json.loads(state.read_text())
         assert noted["result"] == "played" and noted["played"] == 1 and noted["files"] == 1 and noted["parlays"] == 0
@@ -505,15 +509,36 @@ def test_the_heartbeat_says_what_the_last_pass_did():
     assert "state = args.state or (None if args.out else SB.STATE)" in build
 
 
-def test_the_nfl_game_page_opens_on_it():
+def test_the_sim_games_page_is_its_own_tab_and_the_game_page_opens_it():
+    # Ethan, 2026-12-01: "the simulation page will be its own separate page, the tab menu that you can select, and
+    # there'll be a list of every game that you can simulate ... a button to take you to the sim page"
     det = (ROOT / "web" / "js" / "detail.js").read_text()
-    assert '<div id="gp-sec-sim" class="sg-slot"></div>' in det
+    assert "${simOn ? simButtonHTML(g) : \"\"}" in det and "mountSimGame" not in det
+    assert 'href="#sim/${escapeAttr(state.sport)}/${escapeAttr(slug)}"' in det
     assert 'simOn ? ["gp-sec-sim", "Sim game"] : null' in det
-    assert 'loadRoom("js/simgame.js", "css/simgame.css")' in det
-    assert "if (simOn) mountSimGame(g, simKept);" in det
-    # first among the sections, ahead of the lines and the report
-    i = det.index('<div id="gp-sec-sim" class="sg-slot"></div>')
+    # the button sits first among the sections, ahead of the lines and the report
+    i = det.index("${simOn ? simButtonHTML(g) : \"\"}")
     assert i < det.index('<div class="gp-row" id="gp-sec-lines">') < det.index("    ${reportHTML}")
+    app = (ROOT / "web" / "js" / "app.js").read_text()
+    assert 'function renderSim(...a) { return roomCall(renderSim, "renderSim", "js/simgame.js", "css/simgame.css", a); }' in app
+    assert '"bestparlays", "sim", "futures"' in app, "Sim Games is a view of its own"
+    assert app.count('if (h.startsWith("sim/")) { openSim(decodeURIComponent(h.slice(4))); return; }') == 2
+    assert 'writeDetail(`#sim/${encodeURIComponent(state.sport)}/${encodeURIComponent(state.simGame)}`);' in app
+    assert '"view:bestparlays", "view:sim"' in app, "the phone's More sheet carries it"
+    # every league without a simulator yet keeps the row, quiet, and says why on it
+    hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]
+    for lg in ("nba", "wnba", "nhl", "cbb", "cfb", "mlb", "ufc", "polymarket", "fantasy"):
+        line = next(x for x in hv.splitlines() if x.strip().startswith(f"{lg}:") or f" {lg}: [" in x)
+        assert '"sim"' in line, (lg, line)
+    assert "  nfl: [], mlb: [" in hv, "the NFL hides nothing: its Sim Games page is open"
+    why = app[app.index("const HIDDEN_WHY = {"):app.index("\n};", app.index("const HIDDEN_WHY = {"))]
+    assert why.count("sim: SIM_WHY") == 9
+    html = (ROOT / "web" / "index.html").read_text()
+    assert 'data-view="sim" id="sim-tab"' in html and 'id="view-sim"' in html and 'id="sim-body"' in html
+    from engine import routes
+    assert routes.resolve("/sim")["hash"] == "sim"
+    r = routes.resolve("/sim/zzz-yyy-0101")
+    assert r["kind"] == "sim" and r["canonical"].endswith("/sim/zzz-yyy-0101")
     sw = (ROOT / "web" / "sw.js").read_text()
     assert '"/js/simgame.js", "/css/simgame.css"' in sw
 
@@ -607,6 +632,9 @@ def test_in_a_browser_the_viewer_plays_the_game():
     import rendercheck
     out = _run(parlays=_TICKETS)
     body = json.dumps(out)
+    index_body = json.dumps({"league": "nfl", "games": [{"file": "nfl_sim_2026-12-07_AWY_HOM.json", "away": "AWY",
+                                                         "home": "HOM", "median": out["median"],
+                                                         "p_home_win": out["p_home_win"]}]})
     srv, port = rendercheck._serve()
     errs = []
     try:
@@ -623,6 +651,8 @@ def test_in_a_browser_the_viewer_plays_the_game():
                     page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
                     page.route("**/api/board/nfl_sim_*.json",
                                lambda r: r.fulfill(status=200, content_type="application/json", body=body))
+                    page.route("**/api/board/nfl_simindex.json",
+                               lambda r: r.fulfill(status=200, content_type="application/json", body=index_body))
                     page.add_init_script("try{localStorage.setItem('qb_intro_v1','1');}catch(e){}")
                     page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="load")
                     page.wait_for_function("typeof loadRoom === 'function'", timeout=15000)
@@ -655,6 +685,29 @@ def test_in_a_browser_the_viewer_plays_the_game():
                     pressed = page.evaluate(f"{zoom}.getAttribute('aria-pressed')")
                     assert pressed == ("false" if width < 600 else "true"), (width, pressed)
                     assert page.evaluate(shot) != before, "the camera changes the picture"
+                    # THE SIM GAMES PAGE: the board's game is listed, with what the games said, and opens its own page
+                    listed = page.evaluate("""async () => {
+                        state.sport = 'nfl';
+                        state.data = Object.assign({}, state.data || {}, {games: [{home: 'HOM', away: 'AWY',
+                          date: '2026-12-07', kickoff: '13:00', favorite: 'HOM', spread: 3, total: 45.5}]});
+                        state.simGame = '';
+                        await renderSim();
+                        await new Promise((r) => setTimeout(r, 500));
+                        const b = document.getElementById('sim-body'), a = b.querySelector('.sgl-card');
+                        return {href: a && a.getAttribute('href'), said: (b.querySelector('.sgl-sim') || {}).textContent || ''};
+                    }""")
+                    assert listed["href"] == "#sim/nfl/awy-hom-1207", listed
+                    assert "Typical game" in listed["said"] and f"HOM {out['median']['home']}" in listed["said"], listed
+                    opened = page.evaluate("""async () => {
+                        state.simGame = 'awy-hom-1207';
+                        await renderSim();
+                        await new Promise((r) => setTimeout(r, 800));
+                        const b = document.getElementById('sim-body');
+                        return {head: (b.querySelector('.sgp-head') || {}).textContent || '',
+                                viewer: !!b.querySelector('#sgp-viewer .sg canvas'),
+                                titled: !!b.querySelector('#sgp-viewer .section-title')};
+                    }""")
+                    assert opened["viewer"] and "at" in opened["head"] and not opened["titled"], opened
                     # no sideways scroll on a phone
                     wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
                     assert wide <= 1, (width, wide)

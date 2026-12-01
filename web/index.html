@@ -425,6 +425,12 @@
         <button class="nav-btn sb-item" data-view="live" data-hint="live scores and open bets">
           <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12h4l2.5-6 3.5 12 2.5-6H22"/></svg>
           Live Now <span class="sb-badge" id="sb-live-badge" hidden></span></button>
+        <!-- SIM GAMES (Ethan, 2026-12-01: "users should be able too go use that sim game feature at any point ...
+             the simulation page will be its own separate page, the tab menu that you can select, and there'll be a
+             list of every game that you can simulate"). js/simgame.js draws the list and each game's own page. -->
+        <button class="nav-btn sb-item" data-view="sim" id="sim-tab" data-hint="every game played 10,000 times — watch one">
+          <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M12 5v14M10 10l3 2-3 2z"/></svg>
+          Sim Games</button>
         <button class="sport-btn sb-item" data-sport="mybets" data-kind="tool" title="Your own sportsbook P&amp;L — synced with your account">
           <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M4 9h16M8 13h5"/></svg>
           My Bets</button>
@@ -1365,6 +1371,15 @@
         <span class="sub" id="bestparlays-sub">— every report parlay, ranked best to worst</span>
       </div>
       <div id="bestparlays-body"></div>
+    </section>
+
+    <!-- Sim Games: every game on the league's board played 10,000 times (renderSim, js/simgame.js). #sim lists them;
+         #sim/<league>/<game> plays one, with its box score and our picks counted across the games. -->
+    <section class="view" id="view-sim">
+      <div class="section-title">Sim Games
+        <span class="sub" id="sim-sub">— every game played 10,000 times, snap by snap</span>
+      </div>
+      <div id="sim-body"></div>
     </section>
 
     <!-- Futures. The one page here that is about months rather than tonight,

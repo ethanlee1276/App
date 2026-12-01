@@ -103,7 +103,7 @@ def test_the_row_is_named_for_its_league_and_quiet_elsewhere():
     for sport in ("nba", "cfb", "cbb", "nhl"):          # the NHL's opened 2026-11-17 (engine/seasonrace)
         line = next(ln for ln in hidden.splitlines() if ln.strip().startswith(f"{sport}:"))
         assert '"race"' not in line, sport
-    assert "  nfl: [], mlb: [\"race\"]," in hidden, "the NFL's race is open (2026-11-03)"
+    assert "  nfl: [], mlb: [\"race\", \"sim\"]," in hidden, "the NFL's race is open (2026-11-03)"
     why = APP[APP.index("const HIDDEN_WHY = {"):APP.index("\n};", APP.index("const HIDDEN_WHY = {"))]
     cbb = why[why.index("  cbb: {"):why.index("},", why.index("  cbb: {"))]
     assert "race:" not in cbb, "college basketball's race is open (2026-11-14)"

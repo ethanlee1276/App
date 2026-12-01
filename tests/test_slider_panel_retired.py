@@ -65,8 +65,10 @@ def test_it_is_gone_for_every_sport_because_there_is_only_one_board():
     # books' prices at another number (step AEY; Ethan, 25 November 2026: "we should be able too adjust the
     # lines and numbers with a slide or something so users can see different lines").
     assert "type=\"range\"" not in HTML, "a slider is back in the page's markup"
-    assert APP.count("type=\"range\"") == 1 and '<input type="range" class="la-range"' in APP, \
-        "a slider is back somewhere on the site"
+    # The Sim Game's play-by-play scrubber (js/simgame.js, a room since 2026-12-01) moves through the simulated
+    # game's plays and filters nothing either.
+    assert APP.count("type=\"range\"") == 2 and '<input type="range" class="la-range"' in APP \
+        and '<input type="range" class="sg-scrub"' in APP, "a slider is back somewhere on the site"
     # Every league in the switcher, named, so a new one cannot be added
     # with a board of its own without this list moving.
     meta = APP[APP.index("const SPORT_META = {"):]

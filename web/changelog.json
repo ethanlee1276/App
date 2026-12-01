@@ -4,6 +4,12 @@
     {
       "date": "2026-12-01",
       "kind": "ship",
+      "title": "Sim Games: a page of its own, with every game on it",
+      "body": "The Sim Game is no longer tucked inside each game report. Sim Games is now its own page in the menu (under Live Now on a desktop, in More on a phone). It lists every NFL game on the board by day, with its kickoff and its line, and for members the typical final and who wins how often across the 10,000 games. Each game opens a page of its own (qellysbook.com/sim/dal-sea-1207, for example) with the game on the field, its box score, the win chance after every play and our picks counted across every game. Each NFL game report now has a Watch the simulated game button near the top that opens it. College football, the NHL and the NBA come next, and the menu row says so in those leagues until they do."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "ship",
       "title": "Sim Game: follow the ball",
       "body": "On a phone the whole field is small, so the players are hard to see. On a phone the Sim Game now starts zoomed in and follows the ball like a TV camera: it moves smoothly behind each play and rises with a kick, so the ball and its shadow both stay in view. A button in the field's corner switches between following the ball and the whole field, on a phone or a desktop. Players' names and the confetti stay their usual size."
     },

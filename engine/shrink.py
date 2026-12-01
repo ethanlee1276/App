@@ -63,6 +63,8 @@ FILES = ("js/app.js", "js/visuals.js", "css/styles.css", "index.html",
          "js/bestparlays.js", "css/bestparlays.css",
          # A finished game's report tickets, settled leg by leg (2026-11-22), with the pages that draw them.
          "js/settled.js", "css/settled.css",
+         # The Sim Games page and its viewer (2026-12-01), a room like the others.
+         "js/simgame.js", "css/simgame.css",
          # Every player's game log (2026-11-16).
          "js/gamelog.js", "css/gamelog.css",
          # Every player's own page (2026-11-16).

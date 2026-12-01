@@ -1480,3 +1480,18 @@ details.gp-dr > :not(summary) { padding: 0 var(--sp-3) var(--sp-2); }
   .gp .pbp-sb-pts, .gp .pbp-sb-side.home .pbp-sb-pts { font-size: var(--fs-2xl); }
   .gp .pbp-sb-side, .gp .pbp-sb-side.home { gap: 4px 6px; }
 }
+
+/* THE SIM GAME'S DOOR (js/detail.js simButtonHTML; Ethan, 2026-12-01: "a button to take you to the sim page"): one
+   wide row near the top of an NFL game's page, opening the game on the Sim Games page. */
+.gp-sim-cta { margin: 10px 0 14px; }
+.gp-sim-go { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--radius); color: inherit;
+  text-decoration: none; transition: box-shadow .15s;
+  --gp-sim-wash: linear-gradient(90deg, color-mix(in srgb, var(--good) 20%, transparent), transparent 70%);
+  background: var(--gp-sim-wash), var(--panel); }
+.gp-sim-go:hover, .gp-sim-go:focus-visible { box-shadow: var(--glow-good); }
+.gp-sim-play { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: var(--good); color: #06110a; font-size: 13px; }
+.gp-sim-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gp-sim-words b { font-size: 15px; color: var(--text); }
+.gp-sim-words small { color: var(--text-mute); font-size: var(--fs-sm); line-height: var(--lh-tight); }
+.gp-sim-arrow { margin-left: auto; padding-left: 4px; font-size: 22px; color: var(--text-mute); }
