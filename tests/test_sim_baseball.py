@@ -578,6 +578,33 @@ def test_our_picks_are_followed_through_the_game_in_the_park():
     assert "picksNowHTML(sim, T_, !!T_.over)" in js
 
 
+def test_a_reader_follows_a_player_in_the_park():
+    """2026-12-02: a man in either lineup, or the pitcher on the mound, is followed (js/simdiamond.js renderOrder,
+    wire), and "Next: <name>" jumps to the first pitch of his next plate appearance (a pitcher's: the next man he
+    faces) or his next steal try (touchOf); an inning's start or end is nobody's."""
+    import subprocess
+    # n, inning, half, kind, side, a, b: 7 bats against 3, 8 steals on 3, 3 ends the inning on the mound, a sub
+    rows = [[0, 1, 0, 0, 0, 7, 3], [1, 1, 0, 1, 0, 8, 3], [2, 1, 0, 6, 0, -1, 3], [3, 2, 0, 4, 1, -1, 9]]
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simdiamond.js").read_text()
+    prog = ("global.window = global; global.document = {};\n" + js + "\n"
+            "const R = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T = window.QBSimDiamond._test;\n"
+            "process.stdout.write(JSON.stringify([7, 3, 8, 9].map((p) => R.map((r) => T.touchOf(r, p)))"
+            ".concat([R.map((r) => T.touchOf(r, null))])));")
+    r = subprocess.run([node, "-e", prog], input=json.dumps(rows), capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    seven, three, eight, nine, none = json.loads(r.stdout)
+    assert seven == [True, False, False, False] and three == [True, True, False, False]
+    assert eight == [False, True, False, False] and nine == [False] * 4 and none == [False] * 4
+    assert 'data-sdm-follow="${p}" role="button" tabindex="0"' in js and 'data-sdm-follow="${m}"' in js
+    assert 'if (what === "touch") return stepTo(st, nextWhere(st, (x) => x.k <= 1 && touchOf(rows[x.j], st.follow)));' in js
+    assert 'data-sdm="touch" title="Jump to his next at-bat" hidden>Next at-bat</button>' in js
+
+
 def test_the_sim_pages_open_for_baseball():
     """The Sim tab opens for the MLB, the game page carries the button, the list and the record read the league's own
     files, and the page loads js/simdiamond.js for a baseball game; a doubleheader's later game opens its own file."""

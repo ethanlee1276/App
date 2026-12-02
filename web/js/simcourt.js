@@ -440,6 +440,7 @@
               <button type="button" class="sg-btn" data-scr="next" title="Next play" aria-label="Next play">⏭</button>
               <button type="button" class="sg-btn sg-wide" data-scr="three" title="Jump to the next three">Next three</button>
               <button type="button" class="sg-btn sg-wide" data-scr="period" title="Jump to the next ${R.periods === 2 ? "half" : "quarter"}">Next ${R.periods === 2 ? "half" : "quarter"}</button>
+              <button type="button" class="sg-btn sg-wide" data-scr="touch" title="Jump to his next play" hidden>Next play</button>
               <input type="range" class="sg-scrub" id="scr-scrub" min="0" max="${Math.ceil(st.end)}" value="${Math.round(st.t)}" aria-label="The game clock">
               <button type="button" class="sg-btn sg-wide" data-scr="speed" title="Speed">${st.speed}×</button>
               <button type="button" class="sg-btn sg-wide" data-scr="final" title="Skip to the final">Final</button>
@@ -486,6 +487,7 @@
       if (what === "next") return stepTo(st, nextShown(st, (r) => r[KIND] !== CHANGE && r[KIND] !== START));
       if (what === "three") return stepTo(st, nextShown(st, (r) => r[KIND] === SHOT && r[MADE] && r[ZONE] >= C3));
       if (what === "period") return stepTo(st, nextShown(st, (r) => r[KIND] === END));
+      if (what === "touch") return stepTo(st, nextShown(st, (r) => touchOf(r, st.follow)));
       if (what === "final") return stepTo(st, st.game.plays.length - 1);
       if (what === "speed") {
         st.speed = SPEEDS[(SPEEDS.indexOf(st.speed) + 1) % SPEEDS.length];
@@ -493,6 +495,22 @@
       }
       return null;
     }));
+    // FOLLOW A PLAYER (2026-12-02, as js/simgame.js's): a man in the on-the-floor list is followed, and "Next: <name>"
+    // jumps to his next play (his shot, free throw, rebound, assist, block, steal, turnover or foul)
+    const floor = el.querySelector("#scr-floor");
+    if (floor) {
+      const follow = (e) => {
+        const li = e.target.closest && e.target.closest("[data-scr-follow]");
+        if (!li) return;
+        const p = Number(li.getAttribute("data-scr-follow"));
+        st.follow = st.follow === p ? null : p;
+        followLabel(st);
+        renderFloor(st);
+      };
+      floor.addEventListener("click", follow);
+      floor.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); follow(e); } });
+    }
+    followLabel(st);
     const scrub = el.querySelector("#scr-scrub");
     if (scrub) scrub.addEventListener("input", () => {
       pause(st);
@@ -513,6 +531,18 @@
     }
   }
   const quiet = (r) => r[KIND] === CHANGE || r[KIND] === START;
+  // his play: the man doing it (a try, a free throw, a board, a turnover, a foul), or the other man named on it (the
+  // assist on a make, the block on a miss, the steal, the man fouled)
+  const TOUCHES = [SHOT, FT, REB, TOV, FOUL];
+  const touchOf = (r, p) => p != null && p >= 0 && TOUCHES.includes(r[KIND]) && (r[A] === p || r[B] === p);
+  function followLabel(st) {
+    const b = st.el && st.el.querySelector('[data-scr="touch"]');
+    if (!b) return;
+    const who = st.follow != null && (st.sim.roster || [])[st.follow];
+    b.hidden = !who;
+    b.textContent = who ? `Next: ${lastName(who[0])}` : "Next play";
+    b.setAttribute("title", who ? `Jump to ${who[0]}’s next play` : "Jump to his next play");
+  }
   function nextShown(st, pred) {
     const rows = st.game.plays;
     for (let j = st.i + 1; j < rows.length; j++) if (pred(rows[j])) return j;
@@ -528,6 +558,8 @@
     st.i = clamp(j, 0, st.game.plays.length - 1);
     st.t = st.game.plays[st.i][T];
     st.hold = 0;
+    const s = st.el && st.el.querySelector("#scr-start");
+    if (s && st.i > 0 && st.i < st.game.plays.length - 1) s.hidden = true;
     showBanner(st, bannerFor(st, st.i));
     paint(st, true);
   }
@@ -718,6 +750,13 @@
 
   /* WHO IS ON THE FLOOR, RIGHT NOW (the sim plays every substitution, so it knows): each side's five with his line so
      far and his fouls, the side's team fouls and the bonus. */
+  // nobody on yet (before the tip): the five a side sends out at its next change, so a man can be followed at once
+  function nextOn(rows, i, side) {
+    for (let j = Math.max(0, i + 1); j < rows.length; j++) {
+      if (rows[j][KIND] === CHANGE && rows[j][SIDE] === side) return (rows[j][A] || []).filter((p) => p >= 0);
+    }
+    return [];
+  }
   function renderFloor(st) {
     const el = st.el.querySelector("#scr-floor");
     if (!el || !st.tal) return;
@@ -725,15 +764,18 @@
     const over = st.i >= st.game.plays.length - 1;
     const order = { G: 0, F: 1, C: 2 };
     const col = (side) => {
-      const on = (T_.on[side] || []).slice().sort((a, b) => (order[ro[a][2]] ?? 1) - (order[ro[b][2]] ?? 1));
+      const now = T_.on[side] || [];
+      const on = (now.length || over ? now : nextOn(st.game.plays, st.i, side)).slice()
+        .sort((a, b) => (order[ro[a][2]] ?? 1) - (order[ro[b][2]] ?? 1));
       const rows = on.map((p) => {
         const x = T_.P.get(p) || {};
         const pf = x.pf || 0;
-        return `<li><span class="srk-pos">${esc(ro[p][2])}</span><b>${esc(ro[p][0])}</b><small>${x.pts || 0} PTS · ${(x.oreb || 0) + (x.dreb || 0)} REB · ${x.ast || 0} AST · ${mmss(x.min || 0)}${
+        return `<li data-scr-follow="${p}" role="button" tabindex="0" aria-pressed="${st.follow === p}"${
+          st.follow === p ? ' class="on"' : ""} title="Follow ${esc(ro[p][0])}"><span class="srk-pos">${esc(ro[p][2])}</span><b>${esc(ro[p][0])}</b><small>${x.pts || 0} PTS · ${(x.oreb || 0) + (x.dreb || 0)} REB · ${x.ast || 0} AST · ${mmss(x.min || 0)}${
           pf ? ` · <span class="scr-pf${pf >= R.foulOut - 1 ? " hot" : ""}">${pf} PF</span>` : ""}</small></li>`;
       }).join("");
       const tf = T_.tf[side];
-      const state = over ? "Final" : !on.length ? "Before the tip"
+      const state = over ? "Final" : !now.length ? "Before the tip"
         : `${tf} team foul${tf === 1 ? "" : "s"}${T_.bonus[1 - side] ? ` · ${bonusWord(T_.bonus[1 - side])}` : ""}`;
       return `<div class="srk-side" style="--c:${esc(st.brand[side])}"><h4>${KIT.mark([sim.away, sim.home][side], 20)} ${esc([sim.away, sim.home][side])}
         <small>${esc(state)}</small></h4><ul>${rows}</ul></div>`;
@@ -1009,5 +1051,5 @@
 
   window.QBSimCourt = { mount, build,
     _test: { decode, tally, boxOf, teamStatsOf, stateFor, rowAt, leftIn, perShort, bannerFor, statsHTML, dOf, lineups, use,
-      picksNowHTML } };
+      picksNowHTML, renderFloor, touchOf, nextOn } };
 })();

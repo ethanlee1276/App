@@ -383,6 +383,7 @@
               <button type="button" class="sg-btn" data-sdm="next" title="Next at-bat" aria-label="Next at-bat">⏭</button>
               <button type="button" class="sg-btn sg-wide" data-sdm="run" title="Jump to the next run">Next run</button>
               <button type="button" class="sg-btn sg-wide" data-sdm="inning" title="Jump to the next half-inning">Next inning</button>
+              <button type="button" class="sg-btn sg-wide" data-sdm="touch" title="Jump to his next at-bat" hidden>Next at-bat</button>
               <input type="range" class="sg-scrub" id="sdm-scrub" min="0" max="${Math.max(0, st.steps.length - 1)}" value="${Math.max(0, st.s)}" aria-label="The game, pitch by pitch">
               <button type="button" class="sg-btn sg-wide" data-sdm="speed" title="Speed">${st.speed}×</button>
               <button type="button" class="sg-btn sg-wide" data-sdm="final" title="Skip to the final">Final</button>
@@ -428,6 +429,8 @@
       if (what === "next") return stepTo(st, nextWhere(st, (x) => x.done && rows[x.j][KIND] === PA));
       if (what === "run") return stepTo(st, nextWhere(st, (x) => x.done && (rows[x.j][SCORED] || []).length > 0));
       if (what === "inning") return stepTo(st, nextWhere(st, (x) => rows[x.j][KIND] === START));
+      // his next at-bat from its first pitch (a pitcher's: the next man he faces), or his next steal try
+      if (what === "touch") return stepTo(st, nextWhere(st, (x) => x.k <= 1 && touchOf(rows[x.j], st.follow)));
       if (what === "final") return stepTo(st, st.steps.length - 1);
       if (what === "speed") {
         st.speed = SPEEDS[(SPEEDS.indexOf(st.speed) + 1) % SPEEDS.length];
@@ -435,6 +438,21 @@
       }
       return null;
     }));
+    // FOLLOW A PLAYER (2026-12-02, as js/simgame.js's): a man in either lineup, or a pitcher on the mound, is followed
+    const order = el.querySelector("#sdm-order");
+    if (order) {
+      const follow = (e) => {
+        const li = e.target.closest && e.target.closest("[data-sdm-follow]");
+        if (!li) return;
+        const p = Number(li.getAttribute("data-sdm-follow"));
+        st.follow = st.follow === p ? null : p;
+        followLabel(st);
+        renderOrder(st);
+      };
+      order.addEventListener("click", follow);
+      order.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); follow(e); } });
+    }
+    followLabel(st);
     const scrub = el.querySelector("#sdm-scrub");
     if (scrub) scrub.addEventListener("input", () => {
       pause(st);
@@ -446,6 +464,16 @@
       const io = new IntersectionObserver((ents) => { st.visible = ents.some((x) => x.isIntersecting); if (st.visible && st.playing) loop(st); });
       io.observe(el);
     }
+  }
+  // his: a plate appearance he batted in or pitched, a steal he tried or pitched to
+  const touchOf = (r, p) => p != null && p >= 0 && !!r && [PA, SB, CS].includes(r[KIND]) && (r[A] === p || r[B] === p);
+  function followLabel(st) {
+    const b = st.el && st.el.querySelector('[data-sdm="touch"]');
+    if (!b) return;
+    const who = st.follow != null && st.follow >= 0 ? nameOf(st.sim, st.follow) : "";
+    b.hidden = !who;
+    b.textContent = who ? `Next: ${String(who).split(" ").slice(-1)[0]}` : "Next at-bat";
+    b.setAttribute("title", who ? `Jump to ${who}’s next at-bat` : "Jump to his next at-bat");
   }
   function nextWhere(st, pred) {
     for (let s = st.s + 1; s < st.steps.length; s++) if (pred(st.steps[s])) return s;
@@ -464,6 +492,8 @@
     st.s = clamp(s, 0, st.steps.length - 1);
     st.acc = 0;
     st.hold = 0;
+    const g = st.el && st.el.querySelector("#sdm-start");
+    if (g && st.s > 0 && st.s < st.steps.length - 1) g.hidden = true;
     showBanner(st, bannerFor(st, st.s));
     paint(st, true);
   }
@@ -644,13 +674,15 @@
         const x = T_.P.get(p) || {};
         const line = `${x.h || 0}-${x.ab || 0}${x.hr ? `, ${x.hr} HR` : ""}${x.rbi ? `, ${x.rbi} RBI` : ""}${x.bb ? `, ${x.bb} BB` : ""}${x.sb ? `, ${x.sb} SB` : ""}`;
         const now = side === batSide && ro[p] && ro[p][0] === cur && !T_.over;
-        return `<li class="${now ? "sdm-up" : ""}"><span class="srk-pos">${n + 1}</span><b>${esc(ro[p] ? ro[p][0] : "")}</b><small>${esc(ro[p] ? ro[p][3] || "" : "")}${
+        return `<li class="${now ? "sdm-up" : ""}${st.follow === p ? " on" : ""}" data-sdm-follow="${p}" role="button" tabindex="0"
+          aria-pressed="${st.follow === p}" title="Follow ${esc(ro[p] ? ro[p][0] : "")}"><span class="srk-pos">${n + 1}</span><b>${esc(ro[p] ? ro[p][0] : "")}</b><small>${esc(ro[p] ? ro[p][3] || "" : "")}${
           ro[p] && ro[p][3] ? " · " : ""}${esc(line)}</small></li>`;
       }).join("");
       // the side's own man on the mound (the tally keeps each side's pitcher)
       const m = T_.mound[side] != null ? T_.mound[side] : -1;
       const x = m >= 0 ? T_.P.get(m) || {} : {};
-      const arm = m >= 0 ? `<div class="sdm-mound"><span class="srk-pos">P</span><b>${esc(nameOf(sim, m))}</b>
+      const arm = m >= 0 ? `<div class="sdm-mound${st.follow === m ? " on" : ""}" data-sdm-follow="${m}" role="button" tabindex="0"
+        aria-pressed="${st.follow === m}" title="Follow ${esc(nameOf(sim, m))}"><span class="srk-pos">P</span><b>${esc(nameOf(sim, m))}</b>
         <small>${ip(x.outs || 0)} IP · ${x.soa || 0} K · ${x.er || 0} ER · ${x.np || 0} pitches</small></div>` : "";
       const state = T_.over ? "Final" : !T_.started ? "Before the first pitch" : side === batSide ? "Batting" : "In the field";
       return `<div class="srk-side" style="--c:${esc(st.brand[side])}"><h4>${KIT.mark(codes[side], 20)} ${esc(codes[side])}
@@ -878,5 +910,6 @@
   }
 
   window.QBSimDiamond = { mount, build,
-    _test: { stepsOf, tally, dOf, eventOf, countOf, bannerFor, stateFor, statsHTML, basesOf, picksNowHTML } };
+    _test: { stepsOf, tally, dOf, eventOf, countOf, bannerFor, stateFor, statsHTML, basesOf, picksNowHTML,
+      renderOrder, touchOf } };
 })();

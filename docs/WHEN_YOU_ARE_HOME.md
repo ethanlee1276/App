@@ -9974,10 +9974,17 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
-- **Follow a player** (today). In the football viewer a row of the live box score follows its man (his rows lit),
-  and the "Next: <name>" button jumps to his next touch: a carry, a throw or the sack he took, a ball thrown to
-  him, a kick (js/simgame.js touchOf). The field's start button now clears on a jump, a step or the scrubber, as it
-  did only on Play before (startGone). The other leagues' viewers have their own panels and can follow next.
+- **Follow a player** (today). In every league's viewer a player's row follows its man (his rows lit): football's
+  live box score, basketball's men on the floor, hockey's skaters on the ice and both goalies, baseball's lineups
+  and the mound. The "Next: <name>" button jumps to his next play: in football his next touch, a carry, a throw or
+  the sack he took, a ball thrown to him, a kick (js/simgame.js touchOf); in basketball a try, a free throw, a
+  board, a turnover or a foul, or the other man named on one (the assist, the block, the steal, the man fouled;
+  js/simcourt.js touchOf); in hockey a shot either end (on goal, wide, blocked, scoring, or faced in goal), an
+  assist, a penalty taken or drawn, a fight (js/simrink.js); in baseball a plate appearance batted or pitched, a
+  steal tried or pitched to (js/simdiamond.js "Next at-bat"). Each viewer's start button now clears on a jump, a
+  step or the scrubber, as it did only on Play before (startGone; the other viewers' stepTo). Before the tip the
+  floor list holds each side's starting five, and between whistles the ice list the unit each side sends out next
+  ("Next out: Line 1 · Pair 1"), each its next change (nextOn), so a man can be picked before play starts.
 - **Our picks stat by stat** (today). The sim record's roll-up scores the sims against our number on each
   stat's graded picks and each side's (engine/simrecord summary props.by_market, by_side), and the record page
   lists the stats with five or more. It is where a sims-into-picks step would have to show itself first: a stat

@@ -106,7 +106,7 @@
 .sg-bx-row.td span { color: var(--sg-good); }
 .sg-bx-row[data-sg-follow] { cursor: pointer; }
 .sg-bx-row[data-sg-follow]:hover { background: rgba(255, 255, 255, .06); }
-.sg-bx-row.on { background: rgba(255, 255, 255, .1); box-shadow: inset 3px 0 0 var(--sg-good); }
+.sg-bx-row.on { background: rgba(255, 255, 255, .1); box-shadow: inset 3px 0 0 var(--brand); }
 .sg-bx-row[data-sg-follow]:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 /* our picks in the game on the field (js/simgame.js picksNowHTML): won and lost as this game settles each */
 .sg-pk-title { margin-top: 12px; }
@@ -345,6 +345,12 @@
 .srk-side li { display: grid; grid-template-columns: 22px 1fr; grid-template-rows: auto auto; column-gap: 6px; padding: 3px 4px;
   border-radius: var(--radius-sm); }
 .srk-side li:nth-child(even) { background: rgba(255, 255, 255, .025); }
+.srk-side [data-scr-follow], .srk-side [data-srk-follow], .srk-side [data-sdm-follow] { cursor: pointer; }
+.srk-side [data-scr-follow]:hover, .srk-side [data-srk-follow]:hover, .srk-side [data-sdm-follow]:hover {
+  background: rgba(255, 255, 255, .06); }
+.srk-side li.on, .srk-side .sdm-mound.on { background: rgba(255, 255, 255, .1); box-shadow: inset 3px 0 0 var(--brand); }
+.srk-side [data-scr-follow]:focus-visible, .srk-side [data-srk-follow]:focus-visible,
+.srk-side [data-sdm-follow]:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 .srk-side li b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .srk-side li small { grid-column: 2; font-size: 10px; color: var(--sg-dim); font-variant-numeric: tabular-nums; }
 .srk-pos { grid-row: 1 / span 2; align-self: center; font-size: 10px; font-weight: 900; color: var(--sg-dim); text-align: center;

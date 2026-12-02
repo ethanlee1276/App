@@ -586,6 +586,48 @@ def test_our_picks_are_followed_through_the_game_on_the_court():
     assert "picksNowHTML(sim, T_, over)" in js
 
 
+def test_a_reader_follows_a_player_on_the_court():
+    """2026-12-02: a man in the on-the-floor list is followed (js/simcourt.js renderFloor, wire), and "Next: <name>"
+    jumps to his next play: his try, free throw, board, turnover or foul, or the assist, block, steal or foul the row
+    names him in (touchOf); a substitution is nobody's play."""
+    # t, period, kind, side, a, b: a make by 3 that 5 assisted, a miss by 7 that 6 blocked, 4's board, 3's free throw,
+    # a change
+    rows = [[10, 1, 0, 0, 3, 5], [20, 1, 0, 1, 7, 6], [21, 1, 2, 0, 4, -1], [30, 1, 1, 0, 3, -1], [31, 1, 5, 0, -1, -1]]
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simcourt.js").read_text()
+    prog = ("global.window = global; global.document = {};\n" + js + "\n"
+            "const R = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T = window.QBSimCourt._test;\n"
+            "process.stdout.write(JSON.stringify([3, 5, 6, 4, 7, 9].map((p) => R.map((r) => T.touchOf(r, p)))"
+            ".concat([R.map((r) => T.touchOf(r, null))])));")
+    r = subprocess.run([node, "-e", prog], input=json.dumps(rows), capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    three, five, six, four, seven, nine, none = json.loads(r.stdout)
+    assert three == [True, False, False, True, False], three
+    assert five == [True, False, False, False, False] and six == [False, True, False, False, False]
+    assert four == [False, False, True, False, False] and seven == [False, True, False, False, False]
+    assert nine == [False] * 5 and none == [False] * 5
+    assert 'data-scr-follow="${p}" role="button" tabindex="0"' in js
+    assert 'if (what === "touch") return stepTo(st, nextShown(st, (r) => touchOf(r, st.follow)));' in js
+    assert 'data-scr="touch" title="Jump to his next play" hidden>Next play</button>' in js
+    # before the tip the list holds each side's starting five (its first change), so a man can be followed at once
+    tip = [[0, 1, 6, 0, -1, -1], [0, 1, 5, 0, [1, 2, 3, 4, 5], -1], [0, 1, 5, 1, [6, 7, 8, 9, 10], -1],
+           [12, 1, 0, 0, 3, -1], [40, 1, 5, 0, [1, 2, 3, 4, 11], -1]]
+    prog = ("global.window = global; global.document = {};\n" + js + "\n"
+            "const R = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T = window.QBSimCourt._test;\n"
+            "process.stdout.write(JSON.stringify([[-1, 0], [-1, 1], [0, 0], [2, 0], [4, 0], [2, 1]]"
+            ".map(([i, side]) => T.nextOn(R, i, side))));")
+    r = subprocess.run([node, "-e", prog], input=json.dumps(tip), capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10], [1, 2, 3, 4, 5], [1, 2, 3, 4, 11], [], []]
+    assert "const on = (now.length || over ? now : nextOn(st.game.plays, st.i, side)).slice()" in js
+    assert 'const state = over ? "Final" : !now.length ? "Before the tip"' in js
+
+
 def test_the_sim_tab_and_the_game_page_button_are_open_for_the_nba():
     app = (ROOT / "web" / "js" / "app.js").read_text()
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]

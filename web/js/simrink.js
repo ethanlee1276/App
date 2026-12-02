@@ -306,6 +306,7 @@
               <button type="button" class="sg-btn" data-srk="next" title="Next play" aria-label="Next play">⏭</button>
               <button type="button" class="sg-btn sg-wide" data-srk="goal" title="Jump to the next goal">Next goal</button>
               <button type="button" class="sg-btn sg-wide" data-srk="period" title="Jump to the next period">Next period</button>
+              <button type="button" class="sg-btn sg-wide" data-srk="touch" title="Jump to his next play" hidden>Next play</button>
               <input type="range" class="sg-scrub" id="srk-scrub" min="0" max="${Math.ceil(st.end)}" value="${Math.round(st.t)}" aria-label="The game clock">
               <button type="button" class="sg-btn sg-wide" data-srk="speed" title="Speed">${st.speed}×</button>
               <button type="button" class="sg-btn sg-wide" data-srk="final" title="Skip to the final">Final</button>
@@ -352,6 +353,7 @@
       if (what === "next") return stepTo(st, nextShown(st, (r) => r[KIND] !== CHANGE));
       if (what === "goal") return stepTo(st, nextShown(st, (r) => r[KIND] === GOAL || r[KIND] === SO));
       if (what === "period") return stepTo(st, nextShown(st, (r) => r[KIND] === START));
+      if (what === "touch") return stepTo(st, nextShown(st, (r) => touchOf(r, st.follow)));
       if (what === "final") return stepTo(st, st.game.plays.length - 1);
       if (what === "speed") {
         st.speed = SPEEDS[(SPEEDS.indexOf(st.speed) + 1) % SPEEDS.length];
@@ -359,6 +361,22 @@
       }
       return null;
     }));
+    // FOLLOW A PLAYER (2026-12-02, as js/simgame.js's): a man in the on-the-ice list (the goalie too) is followed, and
+    // "Next: <name>" jumps to his next play: his shot, his goal or assist, the shot he blocked or faced, his penalty
+    const ice = el.querySelector("#srk-ice");
+    if (ice) {
+      const follow = (e) => {
+        const li = e.target.closest && e.target.closest("[data-srk-follow]");
+        if (!li) return;
+        const p = Number(li.getAttribute("data-srk-follow"));
+        st.follow = st.follow === p ? null : p;
+        followLabel(st);
+        renderIce(st);
+      };
+      ice.addEventListener("click", follow);
+      ice.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); follow(e); } });
+    }
+    followLabel(st);
     const scrub = el.querySelector("#srk-scrub");
     if (scrub) scrub.addEventListener("input", () => {
       pause(st);
@@ -378,6 +396,19 @@
       io.observe(el);
     }
   }
+  // his play: the shooter (on goal, wide, blocked, scoring), the man on its other end (the goalie who faced it, the
+  // blocker), an assist, a penalty taken or drawn, a fight
+  const TOUCHES = [SOG, MISS, BLOCK, GOAL, PEN, FIGHT];
+  const touchOf = (r, p) => p != null && p >= 0 && TOUCHES.includes(r[KIND])
+    && (r[A] === p || r[B] === p || (r[KIND] === GOAL && (r[A1] === p || r[A2] === p)));
+  function followLabel(st) {
+    const b = st.el && st.el.querySelector('[data-srk="touch"]');
+    if (!b) return;
+    const who = st.follow != null && (st.sim.roster || [])[st.follow];
+    b.hidden = !who;
+    b.textContent = who ? `Next: ${String(who[0]).split(" ").slice(-1)[0]}` : "Next play";
+    b.setAttribute("title", who ? `Jump to ${who[0]}’s next play` : "Jump to his next play");
+  }
   function nextShown(st, pred) {
     const rows = st.game.plays;
     for (let j = st.i + 1; j < rows.length; j++) if (pred(rows[j])) return j;
@@ -393,6 +424,8 @@
     st.i = clamp(j, 0, st.game.plays.length - 1);
     st.t = st.game.plays[st.i][T];
     st.hold = 0;
+    const s = st.el && st.el.querySelector("#srk-start");
+    if (s && st.i > 0 && st.i < st.game.plays.length - 1) s.hidden = true;
     showBanner(st, bannerFor(st, st.game.plays[st.i]));
     paint(st, true);
   }
@@ -581,22 +614,34 @@
     const di = dd.findIndex((pr) => same(pr));
     return [li >= 0 ? `Line ${li + 1}` : "", di >= 0 ? `Pair ${di + 1}` : ""].filter(Boolean).join(" · ") || "On the ice";
   }
+  // nobody on (before a period's first faceoff): the unit a side sends out at its next change, so a man can be followed
+  function nextOn(rows, i, side) {
+    for (let j = Math.max(0, i + 1); j < rows.length; j++) {
+      if (rows[j][KIND] === CHANGE && rows[j][SIDE] === side) return (rows[j][4] || []).filter((p) => p >= 0);
+    }
+    return [];
+  }
   function renderIce(st) {
     const el = st.el.querySelector("#srk-ice");
     if (!el) return;
     const sim = st.sim, T_ = st.tal, ro = sim.roster || [];
     const over = st.i >= st.game.plays.length - 1;
     const col = (side) => {
-      const on = (T_.on[side] || []).slice().sort((a, b) => (ro[a][2] === "D") - (ro[b][2] === "D"));
+      const now = T_.on[side] || [];
+      const on = (now.length || over ? now : nextOn(st.game.plays, st.i, side)).slice()
+        .sort((a, b) => (ro[a][2] === "D") - (ro[b][2] === "D"));
       const g = T_.gk[side];
       const rows = on.map((p) => {
         const x = T_.P.get(p) || {};
-        return `<li><span class="srk-pos">${esc(ro[p][2])}</span><b>${esc(ro[p][0])}</b><small>${x.g || 0}G ${x.a || 0}A · ${x.sog || 0} SOG · ${mmss(x.toi || 0)}</small></li>`;
+        return `<li data-srk-follow="${p}" role="button" tabindex="0" aria-pressed="${st.follow === p}"${st.follow === p ? ' class="on"' : ""}
+          title="Follow ${esc(ro[p][0])}"><span class="srk-pos">${esc(ro[p][2])}</span><b>${esc(ro[p][0])}</b><small>${x.g || 0}G ${x.a || 0}A · ${x.sog || 0} SOG · ${mmss(x.toi || 0)}</small></li>`;
       }).join("");
-      const gl = g >= 0 ? `<li class="srk-g"><span class="srk-pos">G</span><b>${esc(ro[g][0])}</b><small>${(T_.P.get(g) || {}).sa - (T_.P.get(g) || {}).ga || 0} saves</small></li>`
+      const gl = g >= 0 ? `<li class="srk-g${st.follow === g ? " on" : ""}" data-srk-follow="${g}" role="button" tabindex="0"
+          aria-pressed="${st.follow === g}" title="Follow ${esc(ro[g][0])}"><span class="srk-pos">G</span><b>${esc(ro[g][0])}</b><small>${(T_.P.get(g) || {}).sa - (T_.P.get(g) || {}).ga || 0} saves</small></li>`
         : `<li class="srk-g srk-empty"><span class="srk-pos">G</span><b>Empty net</b></li>`;
       return `<div class="srk-side" style="--c:${esc(st.brand[side])}"><h4>${KIT.mark([sim.away, sim.home][side], 20)} ${esc([sim.away, sim.home][side])}
-        <small>${esc(on.length ? unitName(sim, side, on) : over ? "Final" : "Between whistles")}</small></h4><ul>${rows}${gl}</ul></div>`;
+        <small>${esc(now.length ? unitName(sim, side, now) : over ? "Final"
+          : on.length ? `Next out: ${unitName(sim, side, on)}` : "Between whistles")}</small></h4><ul>${rows}${gl}</ul></div>`;
     };
     el.innerHTML = `<h4 class="srk-ice-h">On the ice <small>the sim plays every shift</small></h4>${col(0)}${col(1)}${
       picksNowHTML(sim, T_, over)}`;
@@ -849,5 +894,6 @@
   }
 
   window.QBSimRink = { mount, build,
-    _test: { decode, tally, boxOf, stateFor, rowAt, leftIn, perWord, bannerFor, unitName, statsHTML, dOf, picksNowHTML } };
+    _test: { decode, tally, boxOf, stateFor, rowAt, leftIn, perWord, bannerFor, unitName, statsHTML, dOf, picksNowHTML,
+      renderIce, touchOf, nextOn } };
 })();

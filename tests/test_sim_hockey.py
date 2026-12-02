@@ -703,6 +703,51 @@ def test_our_picks_are_followed_through_the_game_on_the_ice():
     assert "picksNowHTML(sim, T_, over)" in js
 
 
+def test_a_reader_follows_a_player_on_the_ice():
+    """2026-12-02: a man in the on-the-ice list, the goalie too, is followed (js/simrink.js renderIce, wire), and
+    "Next: <name>" jumps to his next play: his shot on goal, wide or blocked, his goal or either assist, the shot he
+    blocked or faced in net, a penalty he took or drew (touchOf); a line change is nobody's play."""
+    # t, period, kind, side, a, b, x, y, code, xg, assist 1, assist 2: 7 scores on goalie 2 (from 5 and 9), 4's shot on
+    # goal, 8's shot that 6 blocked, 3's penalty that 4 drew, a change
+    rows = [[0, 1, 3, 0, 7, 2, 0, 0, 0, 0, 5, 9], [0, 1, 0, 0, 4, 2, 0, 0, 0, 0, -1, -1],
+            [0, 1, 2, 0, 8, 6, 0, 0, 0, 0, -1, -1], [0, 1, 4, 1, 3, 4, 0, 0, 0, 0, -1, -1],
+            [0, 1, 6, 0, -1, -1, 0, 0, 0, 0, -1, -1]]
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simrink.js").read_text()
+    prog = ("global.window = global; global.document = {};\n" + js + "\n"
+            "const R = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T = window.QBSimRink._test;\n"
+            "process.stdout.write(JSON.stringify([7, 2, 5, 9, 4, 6, 3, 11].map((p) => R.map((r) => T.touchOf(r, p)))"
+            ".concat([R.map((r) => T.touchOf(r, null))])));")
+    r = subprocess.run([node, "-e", prog], input=json.dumps(rows), capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    seven, goalie, five, nine, four, six, three, eleven, none = json.loads(r.stdout)
+    assert seven == [True, False, False, False, False] and goalie == [True, True, False, False, False]
+    assert five == nine == [True, False, False, False, False]
+    assert four == [False, True, False, True, False] and six == [False, False, True, False, False]
+    assert three == [False, False, False, True, False] and eleven == [False] * 5 and none == [False] * 5
+    assert 'data-srk-follow="${p}" role="button" tabindex="0"' in js and 'data-srk-follow="${g}"' in js
+    assert 'if (what === "touch") return stepTo(st, nextShown(st, (r) => touchOf(r, st.follow)));' in js
+    assert 'data-srk="touch" title="Jump to his next play" hidden>Next play</button>' in js
+    # between whistles (before a period's first faceoff) the list holds the unit each side sends out next
+    drop = [[0, 1, 10, 0, -1, -1], [0, 1, 6, 0, [1, 2, 3, 4, 5], -1], [0, 1, 6, 1, [6, 7, 8, 9, 10, -1], -1],
+            [45, 1, 6, 0, [11, 12, 13, 4, 5], -1], [1200, 1, 11, 0, -1, -1], [1200, 2, 10, 0, -1, -1],
+            [1200, 2, 6, 1, [14, 15, 16, 9, 10], -1]]
+    prog = ("global.window = global; global.document = {};\n" + js + "\n"
+            "const R = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T = window.QBSimRink._test;\n"
+            "process.stdout.write(JSON.stringify([[-1, 0], [-1, 1], [1, 0], [4, 1], [5, 0]]"
+            ".map(([i, side]) => T.nextOn(R, i, side))));")
+    r = subprocess.run([node, "-e", prog], input=json.dumps(drop), capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10], [11, 12, 13, 4, 5], [14, 15, 16, 9, 10], []]
+    assert "const on = (now.length || over ? now : nextOn(st.game.plays, st.i, side)).slice()" in js
+    assert ': on.length ? `Next out: ${unitName(sim, side, on)}` : "Between whistles")' in js
+
+
 def test_the_sim_tab_and_the_game_page_button_are_open_for_the_nhl():
     app = (ROOT / "web" / "js" / "app.js").read_text()
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]
