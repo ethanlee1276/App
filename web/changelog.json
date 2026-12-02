@@ -3,6 +3,12 @@
   "entries": [
     {
       "date": "2026-12-02",
+      "kind": "fix",
+      "title": "Sim Game: every game re-played sooner after an update",
+      "body": "When the simulator is improved, or a line moves, each game's simulation is played again. A pass used to count only the games with no simulation yet when it set its time, so after an improvement it played one game a pass and a full NFL week took hours to catch up. It now counts every game whose simulation is out of date, and plays a full slate in a few passes. The Sim Games list also shows each college game's spread now (the college board gives it as a number with no favorite named)."
+    },
+    {
+      "date": "2026-12-02",
       "kind": "ship",
       "title": "Sim Game: college football",
       "body": "College football has its own Sim Game now: the Sim Games tab opens on the college board too, every college game on it is played 10,000 times snap by snap, and each college game page has the button to watch it. It plays by college's rules: overtime gives each side the ball at the other's 25 in turn with no clock and no punts, a try for two is required from the second overtime, single tries for two decide it from the third, and a game never ends tied; touchbacks come out to the 25; the clock stops for a first down in the last two minutes of each half; and a sack counts as the quarterback's carry in the box score, as college box scores (and the books that grade on them) count it. Its numbers come from the 2025 season's play-by-play (805 games between top-division teams): about 64 snaps a team, sacks on 5.6% of dropbacks, picks on 2.3% of throws, field goals made 92% of the time from inside 30 yards down to 49% from 50 and beyond, 58% of kickoffs ending at the 25, and two fourth downs gone for a game. Each receiver's targets come from the season's charted targets, his catch rate against his position's college rate (wide receivers 64%, tight ends 72%, backs 76%), and each team plays at its own pace. The board's projections, touchdown chances, the players it has pulled and the quarterback it expects to start all go in, and the record keeps and grades college's sims on their own. NFL games play exactly as before."

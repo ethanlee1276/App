@@ -40,7 +40,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-#: Seconds a pass may spend playing games; a pass with most of the week unplayed gets FIRST_BUDGET.
+#: Seconds a pass may spend playing games; a pass with most of the slate to play gets FIRST_BUDGET. A game to play is
+#: one with no file yet or one whose file was played from other inputs (a moved line, a new engine VERSION): on the
+#: box a game takes about forty seconds, so a pass that counted only the missing files played one game a sweep after
+#: an engine change (2026-12-01: one of 14 in the half hour after VERSION 3).
 BUDGET = 45.0
 FIRST_BUDGET = 150.0
 #: A kept file stays this many days past its game.
@@ -210,19 +213,27 @@ def main(argv=None) -> int:
     out = SB.out_players(injuries, league)
     proj, tds, faces = SB.projections(board), SB.td_chances(board), SB.faces(board)
     kept = {p.name: p for p in SB.kept_files(full_dir, league)}
-    unplayed = sum(1 for g in games if SB.file_name(g, league) not in kept)
-    budget = args.budget if args.budget is not None else (FIRST_BUDGET if unplayed > len(games) / 2 else BUDGET)
-    played, same, left, under_way, missing, counted = [], 0, 0, 0, 0, 0
+    # every game's inputs and key first: the pass's budget reads how many need playing (a missing or stale file)
+    slate = []
     for g in games:
         fname = SB.file_name(g, league)
         inputs = SB.game_inputs(g, logs, proj, tds, out, board, routes, league)
         if inputs is None:
-            missing += 1
+            slate.append((g, fname, None, None, None, None))
             continue
         tickets = SB.game_parlays(board, g)
         # a game whose parlays have posted is played again once, to count them (simgameboard.game_parlays)
         key = SB.inputs_key(inputs, S.VERSION, trials) + ("-" + SB.parlays_key(tickets) if tickets else "")
         have = _load(kept[fname]) if fname in kept else None
+        slate.append((g, fname, inputs, tickets, key, have))
+    to_play = sum(1 for g, _f, inputs, _t, key, have in slate if inputs is not None and g["state"] in ("pre", "")
+                  and (not have or have.get("key") != key))
+    budget = args.budget if args.budget is not None else (FIRST_BUDGET if to_play > len(games) / 2 else BUDGET)
+    played, same, left, under_way, missing, counted = [], 0, 0, 0, 0, 0
+    for g, fname, inputs, tickets, key, have in slate:
+        if inputs is None:
+            missing += 1
+            continue
         if g["state"] not in ("pre", "") and have:
             under_way += 1
             continue

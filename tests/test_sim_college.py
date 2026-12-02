@@ -327,6 +327,43 @@ def test_the_build_plays_a_college_board_into_the_members_folder():
         assert noted["played"] == 1 and noted["files"] == 1 and set(noted) <= set(SB.STATE_KEYS)
 
 
+def test_a_pass_after_an_engine_change_plays_the_slate_at_the_first_fill_budget():
+    # a file played from other inputs (a new engine VERSION, a moved line) is a game to play, as a missing one is:
+    # with the plain budget at nothing, a slate of stale files still plays at the first fill's
+    with tempfile.TemporaryDirectory() as d:
+        dbp = Path(d) / "h.db"
+        _cfb_db(str(dbp)).close()
+        board = {"games": [{"home": "HOM", "away": "AWY", "spread": -6.5, "total": 55.5, "date": day,
+                            "kickoff": "", "live": {"state": "scheduled"}} for day in ("2099-01-01", "2099-01-08")]}
+        bp = Path(d) / "cfb.json"
+        bp.write_text(json.dumps(board))
+        out = Path(d) / "built"
+        code = ("import sys, json; sys.path.insert(0, %r)\n"
+                "import engine.db as D\n"
+                "o = D.connect\n"
+                "D.connect = lambda path=None: o(%r)\n"
+                "import simgame_build\n"
+                "simgame_build.BUDGET = %s\n"
+                "sys.exit(simgame_build.main(['--league', 'cfb', '--board', %r, '--out', %r, '--trials', '200',"
+                " '--state', %r]))\n")
+        args = (str(ROOT), str(dbp))
+        tail = (str(bp), str(out), str(Path(d) / "state.json"))
+        r = subprocess.run([sys.executable, "-c", code % (args + ("600.0",) + tail)], capture_output=True, text=True,
+                           timeout=300)
+        assert "2 game(s) played" in r.stdout, r.stdout + r.stderr
+        for f in out.glob("cfb_sim_*.json"):
+            doc = json.loads(f.read_text())
+            doc["key"] = "an older engine's"
+            f.write_text(json.dumps(doc))
+        r = subprocess.run([sys.executable, "-c", code % (args + ("0.0",) + tail)], capture_output=True, text=True,
+                           timeout=300)
+        assert "2 game(s) played" in r.stdout and "0 left" in r.stdout, r.stdout + r.stderr
+        # with the files current, nothing is played and nothing is left
+        r = subprocess.run([sys.executable, "-c", code % (args + ("0.0",) + tail)], capture_output=True, text=True,
+                           timeout=300)
+        assert "0 game(s) played" in r.stdout and "2 kept" in r.stdout, r.stdout + r.stderr
+
+
 def _node():
     node = shutil.which("node") or "/opt/node22/bin/node"
     return node if Path(node).exists() else None
