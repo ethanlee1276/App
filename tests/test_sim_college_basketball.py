@@ -334,8 +334,10 @@ def test_the_build_plays_a_college_board_into_the_members_folder():
                 "run = C.run\n"
                 "C.run = lambda *a, **k: run(*a, **dict(k, cal_trials=200))\n"
                 "import simgame_build\n"
+                # a budget used up before the slate is read (the box's: a 311 s read, a 300 s budget) still plays
+                # the pass's first game (simgame_build.spent)
                 "sys.exit(simgame_build.main(['--league', 'cbb', '--board', %r, '--out', %r, '--trials', '300',"
-                " '--state', %r]))\n") % (str(ROOT), str(dbp), str(bp), str(out), str(state))
+                " '--state', %r, '--budget', '0']))\n") % (str(ROOT), str(dbp), str(bp), str(out), str(state))
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
         assert r.returncode == 0, r.stdout + r.stderr
         assert "Sim Game (college basketball): 1 game(s) played" in r.stdout, r.stdout

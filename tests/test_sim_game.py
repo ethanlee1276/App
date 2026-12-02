@@ -118,6 +118,30 @@ def test_each_teams_points_average_what_the_line_implies():
     assert 0.64 < out["p_home_win"] < 0.80, out["p_home_win"]
 
 
+def test_the_builder_s_game_lines_count_the_games_the_page_counts():
+    """2026-12-02: the builder's moneyline, spread and total (engine/simgame.game_leg_bits) are counted off the very
+    games the page's own chances are: the home side's win (a tie half), its cover and the over."""
+    import base64
+    out = _run()
+    n = out["trials"]
+
+    def share(b64):
+        if b64 is None:
+            return 0.0
+        v = int.from_bytes(base64.b64decode(b64), "little")
+        return bin(v).count("1") / n
+    rows = {r[2]: r for r in out["game_legs"]}
+    assert list(rows) == ["moneyline", "spread", "total"], list(rows)
+    assert rows["moneyline"][:4] == ["", out["home"], "moneyline", 0]
+    assert rows["spread"][:4] == ["", out["home"], "spread", out["spread"]]
+    assert rows["total"][:4] == ["", "", "total", out["total"]]
+    ml = rows["moneyline"]
+    assert abs(share(ml[4]) + share(ml[5]) / 2 - out["p_home_win"]) < 1e-3 and abs(share(ml[5]) - out["p_tie"]) < 1e-3
+    assert abs(share(rows["spread"][4]) - out["p_home_cover"]) < 1e-3
+    assert abs(share(rows["spread"][5]) - out["p_push"]) < 1e-3
+    assert abs(share(rows["total"][4]) - out["p_over"]) < 1e-3
+
+
 def test_the_typical_game_is_the_median_game():
     out = _run()
     g = out["replays"]["typical"]
@@ -515,6 +539,22 @@ def test_a_pass_says_when_the_soonest_game_it_left_starts():
     assert SB.start_utc({"kickoff": "2026-12-02T00:30Z", "date": "2026-12-01"}) == "2026-12-02T00:30Z"
     assert SB.start_utc({"kickoff": "2026-12-02T03:00:00Z"}) == "2026-12-02T03:00Z"
     assert SB.start_utc({"kickoff": "TBD", "date": "2026-12-01"}) == "" and SB.start_utc({}) == ""
+
+
+def test_a_pass_s_budget_starts_when_its_slate_is_read():
+    """2026-12-02: college basketball's read (fifty-odd games' inputs, niced below a build) took 311 s on the box
+    against the lane's 300 s budget, and its passes played nothing. The budget now counts from the end of the read,
+    and a pass's first game is played whatever the clock says."""
+    import simgame_build as B
+    assert B.spent(100.0, 300.0, 0, now=10_000.0) is False, "the first game is always played"
+    assert B.spent(100.0, 300.0, 1, now=399.0) is False and B.spent(100.0, 300.0, 1, now=401.0) is True
+    assert B.spent(100.0, 0.0, 0, now=100.5) is False and B.spent(100.0, 0.0, 1, now=100.5) is True
+    assert B.spent(100.0, -1.0, 0, now=100.0) is True, "a budget below zero asks for no game"
+    src = (ROOT / "simgame_build.py").read_text()
+    assert "time.monotonic() - t0 > budget" not in src, "no pass counts its read against its budget"
+    assert src.count("t_play = time.monotonic()") == 2, "the game pass and the UFC card's"
+    assert src.count("if spent(t_play, budget, len(played)):") == 2
+    assert "if spent(t_play, budget, len(played) + sits_played):" in src, "the if-he-sits versions ride the same rule"
 
 
 def test_the_build_plays_a_board_into_the_members_folder(tmp=None):

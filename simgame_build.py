@@ -78,6 +78,10 @@ KEEP_DAYS = 3
 #: priced prop as the games played it ("legs", simgame.leg_bits) is played once more (from the same seeds: the same
 #: games, now with the props counted) as the passes' budgets allow.
 LEGS_KEY = "-legs1"
+#: A PASS'S BUDGET STARTS WHEN ITS SLATE IS READ (2026-12-02), and its first game is played whatever the clock says
+#: (`spent`): on the sim lane the read is niced below every board build too, and college basketball's (fifty-odd games'
+#: inputs) took 311 s on the box against the lane's 300 s budget, so its passes ended with every game left for later
+#: and none ever played. A pass is now its read, its budget and the last game it started (launch.SIM_PASS_TIMEOUT_S).
 #: The if-he-sits versions' own key suffix (simgameboard.sits_inputs): moved to play every one again.
 SITS_KEY = "-sits1"
 #: The Sim Games page's list (members'): one line a kept game (index_doc). Not under the games' own prefix, so it is
@@ -95,6 +99,15 @@ NAMES = {"nfl": "NFL", "cfb": "college football", "nhl": "NHL", "nba": "NBA", "c
 
 def index_name(league: str = "nfl") -> str:
     return f"{league if league in LEAGUES else 'nfl'}_simindex.json"
+
+
+def spent(t_play: float, budget: float, played: int, now: float | None = None) -> bool:
+    """Whether a pass may start no more games: never before it has played one, then once ``budget`` seconds have
+    passed since its slate was read (``t_play``, time.monotonic's). A budget below zero starts none (a pass asked to
+    play nothing, as the suite's out-of-time pass is; the launcher's is SIM_PASS_BUDGET_S)."""
+    if budget < 0:
+        return True
+    return played > 0 and (time.monotonic() if now is None else now) - t_play > budget
 
 
 def _load(path: Path):
@@ -249,7 +262,8 @@ def fight_main(args, t0: float, full_dir: Path, state) -> int:
     each, first = LEAGUE_BUDGET["ufc"]
     budget = args.budget if args.budget is not None else (first if to_play > len(bouts) / 2 else each)
     played, same, left, under_way, missing, new, moved, nxt = [], 0, 0, 0, 0, 0, 0, ""
-    read_s, fight_s, skipped = time.monotonic() - t0, [], []
+    t_play = time.monotonic()
+    read_s, fight_s, skipped = t_play - t0, [], []
     for f, fname, inputs, props, key, have in slate:
         if inputs is None:
             missing += 1
@@ -266,7 +280,7 @@ def fight_main(args, t0: float, full_dir: Path, state) -> int:
             if pregame and rp is not None and not rp.exists():
                 FR.save_pregame(full_dir, have, inputs)
             continue
-        if time.monotonic() - t0 > budget:
+        if spent(t_play, budget, len(played)):
             left += 1
             when = SB.start_utc(f)
             nxt = min(nxt, when) if nxt and when else (nxt or when)
@@ -535,7 +549,8 @@ def main(argv=None) -> int:
     each, first = LEAGUE_BUDGET.get(league, (BUDGET, FIRST_BUDGET))
     budget = args.budget if args.budget is not None else (first if to_play > len(games) / 2 else each)
     played, same, left, under_way, missing, counted, new, moved, nxt = [], 0, 0, 0, 0, 0, 0, 0, ""
-    read_s, game_s, skipped = time.monotonic() - t0, [], []
+    t_play = time.monotonic()
+    read_s, game_s, skipped = t_play - t0, [], []
     for g, fname, inputs, tickets, key, have in slate:
         if inputs is None:
             missing += 1
@@ -554,7 +569,7 @@ def main(argv=None) -> int:
             if pregame and rp is not None and not rp.exists():
                 SR.save_pregame(full_dir, have, inputs, league)
             continue
-        if time.monotonic() - t0 > budget:
+        if spent(t_play, budget, len(played)):
             left += 1
             # the soonest game left for later: the sim lane plays this league next when it is the day's soonest
             when = SB.start_utc(g)
@@ -600,7 +615,7 @@ def main(argv=None) -> int:
                         write(full_dir, sname, dict(old, sits=meta))
                     sits_now.setdefault(fname, []).append(dict(meta, file=sname))
                     continue
-                if time.monotonic() - t0 > budget:
+                if spent(t_play, budget, len(played) + sits_played):
                     sits_left += 1
                     continue
                 t1 = time.monotonic()

@@ -2166,8 +2166,10 @@ def refresh_standings(quiet: bool = False) -> bool:
 SIM_LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb", "ufc", "mlb", "wnba")
 #: A lane run starts no pass past this many seconds; the board loop starts the next run.
 SIM_LANE_S = 30 * 60
-#: Seconds one pass may spend starting games (simgame_build --budget): long enough that a league's read (15 to 25
-#: seconds on the box) is spread over several games, short enough that the lane comes round to the other leagues.
+#: Seconds one pass may spend starting games once its slate is read (simgame_build --budget; its first game starts
+#: whatever the clock, simgame_build.spent): long enough that a league's read (15 to 25 seconds of the CPU, and five
+#: minutes of the clock for college basketball's under a build) is spread over several games, short enough that the
+#: lane comes round to the other leagues.
 SIM_PASS_BUDGET_S = 300
 #: One pass's ceiling: its read, its budget and the last game it started, niced below the builds while they run.
 SIM_PASS_TIMEOUT_S = 40 * 60

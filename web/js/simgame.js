@@ -2290,10 +2290,30 @@
     return typeof oddsTxt === "function" ? oddsTxt(v) : `${v > 0 ? "+" : ""}${v}`;
   }
   const isScorer = (mkt) => /^anytime_/.test(String(mkt || ""));
+  /* THE GAME'S OWN LINES (2026-12-02): the file's "game_legs" (engine/simgame.game_leg_bits: ["", home, market, line,
+     the home side's or the over's bits, the push's]) ride after the props, so the engine's pairs keep their indexes,
+     each carrying the away side for its words. A side or the total counts with a player's line as the games went. */
+  const GAME_LEGS = new Set(["moneyline", "spread", "total"]);
+  const isGameLeg = (leg) => !!leg && !leg[0] && GAME_LEGS.has(leg[2]);
+  const TOTAL_UNIT = { nhl: "goals", mlb: "runs" };
+  function withGameLegs(doc) {
+    const extra = ((doc && doc.game_legs) || []).filter((g) => Array.isArray(g) && !g[0] && GAME_LEGS.has(g[2]))
+      .map((g) => ["", g[1] || "", g[2], g[3], g[4], g[5], doc.away || ""]);
+    return extra.length ? Object.assign({}, doc, { legs: [...((doc && doc.legs) || []), ...extra] }) : doc;
+  }
+  const signedLine = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : "pick’em");
+  // a game leg's side in words: the home side or the over is "over", the away side or the under "under"
+  function gameSideWords(leg, side) {
+    const [, home, mkt, line] = leg, under = side === "under", away = leg[6] || "";
+    if (mkt === "total") return `${under ? "Under" : "Over"} ${line} ${TOTAL_UNIT[LG] || "points"}`;
+    const who = under ? away : home;
+    return mkt === "moneyline" ? `${who} to win` : `${who} ${signedLine(under ? -Number(line) : Number(line))}`;
+  }
   // a scorer's leg says its own words: "anytime TD" or "no TD" (a goal's the same)
   const SCORER_WORDS = { anytime_td: ["anytime TD", "no TD"], anytime_goal: ["anytime goal", "no goal"] };
   function buildLegWords(leg, side) {
     const [player, , mkt, line] = leg, under = side === "under";
+    if (isGameLeg(leg)) return gameSideWords(leg, side);
     if (isScorer(mkt)) return `${short(player)} ${(SCORER_WORDS[mkt] || [PICK_WORDS[mkt] || mkt, `no ${PICK_WORDS[mkt] || mkt}`])[under ? 1 : 0]}`;
     return `${short(player)} ${under ? "under" : "over"} ${line} ${PICK_WORDS[mkt] || mkt}`;
   }
@@ -2321,6 +2341,7 @@
     const out = [];
     legs.forEach((leg, i) => {
       if (i === ai || (leg[0] === a[0] && leg[2] === a[2])) return;
+      if (isGameLeg(leg) && isGameLeg(a) && leg[2] !== "total" && a[2] !== "total") return;
       ["over", "under"].forEach((side) => {
         const B = hitsOf(doc, i, side);
         let both = 0;
@@ -2338,18 +2359,25 @@
   const SLIP_MARKETS = new Set(["pass_yds", "pass_td", "pass_att", "pass_cmp", "pass_int", "rush_yds", "rush_att",
     "rec_yds", "receptions", "rush_rec_yds", "pass_rush_yds", "anytime_td", "pts", "reb", "ast", "pra", "pts_reb",
     "pts_ast", "reb_ast", "fg3m", "stl", "blk", "tov", "hits", "total_bases", "home_runs", "strikeouts", "outs", "sog",
-    "points", "goals", "assists", "blocks", "anytime_goal", "saves"]);
+    "points", "goals", "assists", "blocks", "anytime_goal", "saves", "moneyline", "spread", "total"]);
   const myBets = () => (typeof mbLoad === "function" && typeof mbSave === "function" ? { load: mbLoad, save: mbSave } : null);
   const keyOf = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return `sg${h.toString(36)}`; };
   function slipLegs(doc, picks) {
     return picks.map(([i, side]) => {
       const [player, team, mkt, line] = doc.legs[i], scorer = isScorer(mkt);
+      if (isGameLeg(doc.legs[i])) {
+        const total = mkt === "total", away = side === "under";
+        return { sport: LG, player: "", team: total ? "" : away ? doc.legs[i][6] || "" : team,
+          game: `${doc.away} @ ${doc.home}`, market: mkt, side: total ? side : "team",
+          line: mkt === "spread" ? (away ? -Number(line) : Number(line)) : total ? Number(line) : 0, odds: null,
+          text: buildLegWords(doc.legs[i], side) };
+      }
       return { sport: LG, player, team, game: `${doc.away} @ ${doc.home}`, market: mkt,
         side: scorer ? (side === "under" ? "no" : "yes") : side, line: scorer ? 0.5 : Number(line), odds: null,
         text: buildLegWords(doc.legs[i], side) };
     });
   }
-  const slipKeyOf = (doc, picks) => keyOf(slipLegs(doc, picks).map((l) => [l.player, l.market, l.side, l.line].join(":"))
+  const slipKeyOf = (doc, picks) => keyOf(slipLegs(doc, picks).map((l) => [l.player || l.team, l.market, l.side, l.line].join(":"))
     .sort().join("|") + `|${doc.away}@${doc.home}|${String(doc.date || "").slice(0, 10)}`);
   function slipEntry(doc, picks, odds, stake) {
     const legs = slipLegs(doc, picks), desc = `${legs.length}-leg parlay: ${legs.map((l) => l.text).join(" + ")}`;
@@ -2389,7 +2417,7 @@
     paintSlip(el, doc);
   }
   function buildSlipHTML(doc, picks) {
-    if (!picks.length) return `<p class="sgb-empty">No legs yet: pick an Over or an Under below (up to ${BUILD_MAX}).</p>`;
+    if (!picks.length) return `<p class="sgb-empty">No legs yet: pick a side, an Over or an Under below (up to ${BUILD_MAX}).</p>`;
     const c = buildCount(doc, picks), p = c.n ? c.won / c.n : 0, settled = c.n - c.voids;
     const rows = picks.map(([i, side], k) => `<li><span>${esc(buildLegWords(doc.legs[i], side))}</span>
       <b>${pct(c.each[k])}</b><button type="button" class="sgb-x" data-drop="${k}" aria-label="Take this leg off">×</button></li>`).join("");
@@ -2416,7 +2444,24 @@
     const legs = (doc && doc.legs) || [], n = Number((doc || {}).trials) || 0;
     if (!legs.length || !n) return "";
     const by = new Map();
+    const btn = (i, side, word, share) => `<button type="button" class="sgb-side" data-leg="${i}" data-side="${side}"
+          aria-pressed="false">${word} <small>${pct(share)}</small></button>`;
+    const sharesOf = (i) => {
+      const o = shareOf(legs[i][4], n);
+      return [o, Math.max(0, 1 - o - shareOf(legs[i][5], n))];
+    };
+    const gameIdx = legs.map((leg, i) => (isGameLeg(leg) ? i : -1)).filter((i) => i >= 0);
+    const gameHTML = gameIdx.length ? `<div class="sgb-p sgb-game" data-find="${esc(`the game moneyline to win spread total
+      over under ${doc.away || ""} ${doc.home || ""}`.toLowerCase().replace(/\s+/g, " "))}"><div class="sgb-who"><b>The game</b>
+      <small>${esc(`${doc.away || ""} @ ${doc.home || ""}`)}</small></div><div class="sgb-chips">${gameIdx.map((i) => {
+        const [o, u] = sharesOf(i), mkt = legs[i][2];
+        const what = mkt === "moneyline" ? "To win" : mkt === "spread" ? "Spread" : `Total ${legs[i][3]}`;
+        const word = (side) => (mkt === "total" ? (side === "under" ? "Under" : "Over") : esc(gameSideWords(legs[i], side)
+          .replace(/ to win$/, "")));
+        return `<span class="sgb-chip"><em>${esc(what)}</em>${btn(i, "over", word("over"), o)}${btn(i, "under", word("under"), u)}</span>`;
+      }).join("")}</div></div>` : "";
     legs.forEach((leg, i) => {
+      if (isGameLeg(leg)) return;
       const k = `${leg[1] || ""}|${leg[0]}`;
       if (!by.has(k)) by.set(k, []);
       by.get(k).push(i);
@@ -2426,13 +2471,10 @@
     const players = [...by.entries()].sort((a, b) => side(a[1]) - side(b[1])).map(([k, idx]) => {
       const [player, team] = [legs[idx[0]][0], legs[idx[0]][1]];
       const chips = idx.map((i) => {
-        const [, , mkt, line, over, push] = legs[i];
-        const o = shareOf(over, n), u = Math.max(0, 1 - o - shareOf(push, n));
+        const [, , mkt, line] = legs[i], [o, u] = sharesOf(i);
         const what = isScorer(mkt) ? (PICK_WORDS[mkt] || mkt) : `${PICK_WORDS[mkt] || mkt} ${line}`;
-        const btn = (side, word, share) => `<button type="button" class="sgb-side" data-leg="${i}" data-side="${side}"
-          aria-pressed="false">${word} <small>${pct(share)}</small></button>`;
-        return `<span class="sgb-chip"><em>${esc(what)}</em>${btn("over", isScorer(mkt) ? "Yes" : "Over", o)}${
-          btn("under", isScorer(mkt) ? "No" : "Under", u)}</span>`;
+        return `<span class="sgb-chip"><em>${esc(what)}</em>${btn(i, "over", isScorer(mkt) ? "Yes" : "Over", o)}${
+          btn(i, "under", isScorer(mkt) ? "No" : "Under", u)}</span>`;
       }).join("");
       // found by his name, his club or any of his props' words ("rush", "receptions")
       const find = [player, team, ...idx.map((i) => PICK_WORDS[legs[i][2]] || legs[i][2])].join(" ").toLowerCase();
@@ -2453,12 +2495,13 @@
         <ul class="sgb-riders sgb-pairs">${pairs.slice(3).map(pairRow).join("")}</ul></details>` : ""}` : "";
     return `<section class="sgb" aria-label="Build a parlay from this game">
       <h3 class="sgl-day">Build a parlay from this game</h3>
-      <p class="sgl-lede">Pick any legs on this game: the sims count the games in which every one came in together, so
-        legs that move together (a passer and his receiver) count as they really go. Each side shows the share of the
+      <p class="sgl-lede">Pick any legs on this game, the winner, the spread and the total among them: the sims count the
+        games in which every one came in together, so legs that move together (a passer and his receiver, a side and its
+        back) count as they really go. Each side shows the share of the
         ${n.toLocaleString()} games it came in. The sims’ count, not a price: a book prices a same-game parlay its own way.</p>
       <div class="sgb-slip" aria-live="polite"></div>${pairsHTML}
       <input type="search" class="sgb-find" placeholder="Find a player, a club or a stat" aria-label="Find a player, a club or a stat">
-      <div class="sgb-list">${players}</div></section>`;
+      <div class="sgb-list">${gameHTML}${players}</div></section>`;
   }
   function paintSlip(el, doc) {
     const slip = el.querySelector(".sgb-slip");
@@ -2469,9 +2512,10 @@
       b.setAttribute("aria-pressed", on ? "true" : "false");
     });
   }
-  function showBuilder(host, doc, slug) {
+  function showBuilder(host, doc0, slug) {
     const el = host.querySelector("#sgp-build");
-    if (!el || !doc || doc.error) return;
+    if (!el || !doc0 || doc0.error) return;
+    const doc = withGameLegs(doc0);
     const html = builderHTML(doc);
     if (!html) return;
     if (BUILD.game !== slug) { BUILD.game = slug; BUILD.picks = []; }
@@ -2576,5 +2620,5 @@
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
       qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, builderHTML,
       buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,
-      decorate, picksNowHTML } };
+      decorate, picksNowHTML, withGameLegs, buildLegWords } };
 })();

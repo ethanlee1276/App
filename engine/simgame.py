@@ -2072,6 +2072,38 @@ def leg_bits(outcomes_of, legs) -> list:
     return out
 
 
+def _line_of(x):
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
+def game_leg_bits(away_pts, home_pts, home: str, spread=None, total=None) -> list:
+    """THE GAME'S OWN LINES AS LEGS (2026-12-02), for the page's parlay builder beside the props: counted off the same
+    games, so a side or a total rides with a player's line as the games really went. Rows as `leg_bits`' (``["",
+    team, market, line, a bit a game in, a bit a game pushed]``): the home side to win (a tie pushes, as a book settles
+    a two-way moneyline), the home side to cover ``spread`` (the board's line, the home side's number) and the total's
+    over; the builder's other side of each is the away side or the under. A line the game was not given is left out,
+    and every line where no game was played. Counted, never priced."""
+    n = len(home_pts)
+    if not n or len(away_pts) != n:
+        return []
+    marg = [home_pts[i] - away_pts[i] for i in range(n)]
+    win = bytearray(1 if m > 0 else 2 if m == 0 else 0 for m in marg)
+    out = [["", home, "moneyline", 0, bits(win, 1), bits(win, 2)]]
+    sp = _line_of(spread)
+    if sp is not None:
+        cover = bytearray(1 if m + sp > 0 else 2 if m + sp == 0 else 0 for m in marg)
+        out.append(["", home, "spread", sp, bits(cover, 1), bits(cover, 2)])
+    tt = _line_of(total)
+    if tt is not None:
+        over = bytearray(1 if s > tt else 2 if s == tt else 0 for s in (home_pts[i] + away_pts[i] for i in range(n)))
+        out.append(["", "", "total", tt, bits(over, 1), bits(over, 2)])
+    return out
+
+
 #: THE PAIRS THE BUILDER OFFERS FIRST: two legs of different players, each in at least PAIR_MIN_SHARE of the games,
 #: together at least PAIR_MIN_LIFT times as often as their shares multiplied; the most games gained first, a leg in
 #: at most two of the PAIR_TOP.
@@ -2162,6 +2194,7 @@ def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float = 1.6, 
     out["parlays"] = parlay_shares(match, runs, parlays)
     out["legs"] = leg_bits(lambda leg: leg_outcomes(match, runs, leg), legs)
     out["pairs"] = leg_pairs(out["legs"], len(runs))
+    out["game_legs"] = game_leg_bits(runs.away, runs.home, match.home, inputs.get("spread"), inputs.get("total"))
     out["calibration"] = notes
     out["seconds"] = {"calibrate": round(t1 - t0, 2), "play": round(t2 - t1, 2),
                       "replay": round(time.monotonic() - t2, 2)}

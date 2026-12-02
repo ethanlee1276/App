@@ -32,6 +32,100 @@ def _decode(b64, n):
     return [(raw[i >> 3] >> (i & 7)) & 1 for i in range(n)]
 
 
+def test_the_game_s_own_lines_are_legs_counted_off_the_same_games():
+    """2026-12-02: the builder's moneyline, spread and total beside the props (engine/simgame.game_leg_bits): the home
+    side to win (a tie pushes), the home side to cover its line, and the over, each a bit a game."""
+    away, home = [10, 20, 17, 21], [20, 17, 17, 24]          # margins 10, -3, 0, 3; totals 30, 37, 34, 45
+    rows = S.game_leg_bits(away, home, "HOM", -3.0, 37.0)
+    assert [r[:4] for r in rows] == [["", "HOM", "moneyline", 0], ["", "HOM", "spread", -3.0], ["", "", "total", 37.0]]
+    ml, sp, tt = rows
+    assert _decode(ml[4], 4) == [1, 0, 0, 1] and _decode(ml[5], 4) == [0, 0, 1, 0], "a tie pushes the moneyline"
+    assert _decode(sp[4], 4) == [1, 0, 0, 0] and _decode(sp[5], 4) == [0, 0, 0, 1], "won by three: a push at -3"
+    assert _decode(tt[4], 4) == [0, 0, 0, 1] and _decode(tt[5], 4) == [0, 1, 0, 0]
+    # a line the game was not given is left out; no game played, no legs
+    assert [r[2] for r in S.game_leg_bits(away, home, "HOM", None, "x")] == ["moneyline"]
+    assert S.game_leg_bits([], [], "HOM", -3, 40) == [] and S.game_leg_bits([1], [1, 2], "HOM") == []
+    # every engine writes them beside its props (baseball's spread is its run line)
+    for name, call in (("simgame", 'out["game_legs"] = game_leg_bits(runs.away, runs.home, match.home, '
+                                   'inputs.get("spread"), inputs.get("total"))'),
+                       ("simcourt", 'out["game_legs"] = S.game_leg_bits(runs.away, runs.home, match.home, '
+                                    'inputs.get("spread"), inputs.get("total"))'),
+                       ("simrink", 'out["game_legs"] = S.game_leg_bits(runs.away, runs.home, match.home, '
+                                   'inputs.get("spread"), inputs.get("total"))'),
+                       ("simdiamond", 'out["game_legs"] = S.game_leg_bits(runs.away, runs.home, match.home, '
+                                      'inputs.get("run_line"), inputs.get("total"))')):
+        assert call in (ROOT / "engine" / f"{name}.py").read_text(encoding="utf-8"), name
+
+
+def test_the_builder_lists_the_game_s_lines_and_saves_them_as_the_tracker_s():
+    """The page puts the game's lines first ("The game": who wins, the spread, the total), counts them with the props,
+    never offers a side's win as riding with its own spread, and saves them as the tracker's own game legs
+    (engine/slipgrade.clean_slip: the team picked and its number, or the total's side)."""
+    from engine import slipgrade as SG
+    node = shutil.which("node") or "/opt/node22/bin/node"
+    if not Path(node).exists():
+        print("      (skipped: no node)")
+        return
+    # 8 games: the home side wins 0, 1, 2, 4 and 7 (game 3 a tie), covers -3.5 in 0, 1 and 7, the over in 0, 1, 2, 7
+    doc = dict(_DOC, away="AWY", home="HOM", date="2026-12-07",
+               game_legs=[["", "HOM", "moneyline", 0, "lw==", "CA=="], ["", "HOM", "spread", -3.5, "gw==", None],
+                          ["", "", "total", 44.5, "hw==", None], ["junk"], ["", "HOM", "first_half", 0, "AQ==", None]])
+    js = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
+    prog = ("global.window = global; global.document = { addEventListener() {} };\n"
+            "global.escapeHtml = (s) => String(s);\n"
+            "let BETS = [];\n"
+            "global.mbLoad = () => BETS.slice(); global.mbSave = (b) => { BETS = b.slice(); };\n" + js + "\n"
+            "const D0 = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T = window.QBSim._test;\n"
+            "T.setLeague('nfl');\n"
+            "const D = T.withGameLegs(D0);\n"
+            "const W = (i, s) => T.buildLegWords(D.legs[i], s);\n"
+            "T.setLeague('nhl'); const goals = W(5, 'over'); T.setLeague('nfl');\n"
+            "process.stdout.write(JSON.stringify({n: D.legs.length, same: T.withGameLegs(Object.assign({}, D0,\n"
+            "  {game_legs: []})).legs.length, words: [W(3, 'over'), W(3, 'under'), W(4, 'over'), W(4, 'under'),\n"
+            "  W(5, 'over'), W(5, 'under'), goals],\n"
+            "  list: T.builderHTML(D), count: T.buildCount(D, [[3, 'over'], [5, 'over']]),\n"
+            "  tie: T.buildCount(D, [[3, 'under']]),\n"
+            "  riders: T.ridersOf(D, [3, 'over']).map((r) => [r.i, r.side]),\n"
+            "  entry: T.slipEntry(D, [[3, 'under'], [4, 'over'], [5, 'under'], [0, 'over']], 600, 5),\n"
+            "  keys: [T.slipEntry(D, [[3, 'over'], [0, 'over']], 300, 5).slip_key,\n"
+            "    T.slipEntry(D, [[3, 'under'], [0, 'over']], 300, 5).slip_key]}));")
+    with tempfile.TemporaryDirectory() as d:
+        pf = Path(d) / "page.js"
+        pf.write_text(prog, encoding="utf-8")
+        out = subprocess.run([node, str(pf)], input=json.dumps(doc), capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout)
+    # the three game lines ride after the props (the engine's pairs keep their indexes); a row it can't read is left
+    assert got["n"] == 6 and got["same"] == 3
+    assert got["words"] == ["HOM to win", "AWY to win", "HOM −3.5", "AWY +3.5", "Over 44.5 points", "Under 44.5 points",
+                            "Over 44.5 goals"], got["words"]
+    lst = got["list"]
+    assert lst.index('class="sgb-p sgb-game"') < lst.index('class="sgb-p"'), "the game first"
+    assert "<b>The game</b>" in lst and "AWY @ HOM" in lst and 'data-find="the game moneyline to win spread' in lst
+    assert ">To win</em>" in lst and 'data-leg="3" data-side="over"' in lst and ">HOM <small>63%</small>" in lst
+    assert ">AWY <small>25%</small>" in lst, "the tie is neither side's"
+    assert ">Spread</em>" in lst and "HOM −3.5 <small>38%</small>" in lst and "AWY +3.5 <small>63%</small>" in lst
+    assert ">Total 44.5</em>" in lst and "Over <small>50%</small>" in lst
+    # counted with the rest: the home side won and the over came in together in games 0, 1, 2 and 7
+    assert got["count"]["won"] == 4 and got["count"]["each"] == [0.625, 0.5]
+    # the away side: games 5 and 6; the tie, game 3, a push
+    assert got["tie"]["won"] == 2 and got["tie"]["voids"] == 1
+    # a side's win never rides with its own spread (the same thing said twice); the total may
+    assert all(i != 4 for i, _side in got["riders"]), got["riders"]
+    # saved: the tracker's own game legs
+    e = got["entry"]
+    clean = SG.clean_slip({"legs": e["legs"]})
+    assert clean["dropped"] == 0 and len(clean["legs"]) == 4, clean
+    ml, sp, tt = clean["legs"][:3]
+    assert (ml["market"], ml["team"], ml["side"], ml["line"], ml["player"]) == ("moneyline", "AWY", "team", 0, "")
+    assert (sp["market"], sp["team"], sp["side"], sp["line"]) == ("spread", "HOM", "team", -3.5)
+    assert (tt["market"], tt["team"], tt["side"], tt["line"]) == ("total", "", "under", 44.5)
+    assert ml["game"] == "AWY @ HOM" and e["desc"].startswith("4-leg parlay: AWY to win + HOM −3.5 + Under 44.5 points")
+    # one side's win and the other's are two slips
+    assert got["keys"][0] != got["keys"][1]
+
+
 def test_a_prop_is_a_bit_a_game():
     out = bytearray([1, 0, 2, 1, 1, 0, 0, 0, 1, 2, 0])
     assert _decode(S.bits(out, 1), len(out)) == [1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0]

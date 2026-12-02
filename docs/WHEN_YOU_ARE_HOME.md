@@ -9974,6 +9974,20 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **The game's own lines in the builder** (today). The parlay builder lists the game first: who wins, the spread
+  and the total (engine/simgame.game_leg_bits, every engine's "game_legs": the home side to win with a tie a
+  push, the home side to cover the board's line, the over; baseball's spread its run line), counted off the same
+  games as the props, so a side or the total rides with a player's line as the games went. The page puts them
+  after the props (the engine's pairs keep their indexes), never offers a side's win as riding with its own
+  spread, and saves them as the tracker's own game legs (engine/slipgrade: the team picked and its number, or
+  the total's side). No game was played again for them: each file carries them once the sims next play it.
+- **College basketball's games are played** (today). Its Sim Games had never been played on the box: a pass reads
+  the whole slate's inputs before it plays one (fifty-odd games), on the sim lane that read is niced below every
+  board build, and it took 311 s of the clock (21 s of the CPU) against the lane's 300 s budget, so every pass left
+  all 58 games for later. A pass's budget now counts from the end of its read, and its first game is played whatever
+  the clock says (simgame_build.spent, every league and the UFC card's pass). The NFL's passes had read for 92 s of
+  their 300 and the NBA's for 35, so they get through a game or so more each too. A pass is now its read, its budget
+  and the last game it started, well inside the lane's 40-minute ceiling for one pass.
 - **If he sits** (today). When an NFL team's starting quarterback is listed questionable or a game-time decision (the
   board's if-he-sits version, engine/qbscenario), its Sim Game is played a second time as if he sits, and the game's
   page has a switch between the two. The backup starts, the starter is out, the receivers move as the board's own
