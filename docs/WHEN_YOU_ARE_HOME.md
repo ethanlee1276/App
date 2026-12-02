@@ -9974,6 +9974,16 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Tonight's games first in the sim lane** (today). The lane has what the builds leave of the box's one core
+  (SIM_NICE 17 under CHILD_NICE 10: the college pass at 12:25 box time used 160 s of CPU in about 1,370 s), and each
+  round gave every league with games left a pass: the NFL's 12 games two to five days off (334 s a pass) beside 53
+  college and 9 NBA games tipping that evening. launch._sim_can_wait sits a league out of a round when its soonest
+  game left starts more than SIM_FAR_S (24 h) away, its last pass is younger than SIM_WAIT_STALE_S (3 h) and another
+  league in the run has a game left within SIM_NEAR_S (12 h); a league with nothing left, or never read, never waits.
+  The heartbeat's new `box` gives the cores, the load averages and any cgroup CPU limit (launch._box_public) to read
+  the lane's share against. A full 10,000-game college sim here is 31.5 s of CPU under the profiler (the substitution
+  check 37%, the possessions 30%); calibration is 4,750 of its 14,750 games and stays as measured (simgame's
+  CAL_SHAPE note).
 - **A basketball slate's rates kept between passes** (today). The first college pass on the longer budget
   (12:25 box time) played 2 new games, read_s 207 of which read_parts data 200.4, board 0.2, slate 6.6: the history
   (engine/simcourtboard.player_rates: two seasons of logs and shots for 120 teams) was read again every pass.

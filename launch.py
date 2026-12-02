@@ -2184,6 +2184,45 @@ SIM_PASS_BUDGET_MANY_S = 900
 #: A league whose last pass is older than this is read first in the next run, whatever else waits: a new game or a
 #: moved line on its board is never left behind other leagues' slates.
 SIM_STALE_S = 60 * 60
+#: TONIGHT'S GAMES FIRST (2026-12-02). The lane has what the builds leave of the box's one core (the heartbeat at
+#: 12:43 box time: college basketball's pass 160 s of CPU in about 1,370 s), and each round gave every league with
+#: games left a pass: the NFL's twelve, two to five days off, beside 53 college games and 9 NBA games starting that
+#: evening. A league whose soonest game left starts more than SIM_FAR_S away now sits a round out while another league
+#: has a game left starting within SIM_NEAR_S (`_sim_can_wait`); it is still read once its last pass is
+#: SIM_WAIT_STALE_S old, so a new or moved game on its board is never left long, and a league with nothing left or
+#: never yet read never waits.
+SIM_NEAR_S = 12 * 3600
+SIM_FAR_S = 24 * 3600
+SIM_WAIT_STALE_S = 3 * 3600
+
+
+def _sim_next_s(league, now: float) -> float:
+    """Seconds until ``league``'s soonest game left for later starts (its last pass's ``next``), past games below
+    zero; inf with none left. Never raises."""
+    try:
+        st = _simgame_public(league) or {}
+        if int(st.get("left") or 0) > 0 and st.get("next"):
+            return _dt.datetime.fromisoformat(str(st["next"]).replace("Z", "+00:00")).timestamp() - now
+    except (TypeError, ValueError, AttributeError):
+        pass
+    return float("inf")
+
+
+def _sim_can_wait(league, leagues, now: float | None = None) -> bool:
+    """Whether ``league`` sits this round of the lane out (TONIGHT'S GAMES FIRST): its soonest game left starts more
+    than SIM_FAR_S away, its last pass is younger than SIM_WAIT_STALE_S, and another of ``leagues`` has a game left
+    starting within SIM_NEAR_S. Never raises."""
+    now = time.time() if now is None else float(now)
+    try:
+        mine = _sim_next_s(league, now)
+        if mine == float("inf") or mine <= SIM_FAR_S:
+            return False
+        at = (_simgame_public(league) or {}).get("at")
+        if now - _dt.datetime.fromisoformat(str(at)).timestamp() >= SIM_WAIT_STALE_S:
+            return False
+        return any(_sim_next_s(other, now) <= SIM_NEAR_S for other in leagues if other != league)
+    except Exception:  # noqa: BLE001 — a league never waits on a misread
+        return False
 
 
 def _sim_order(leagues, now: float | None = None) -> list:
@@ -2240,6 +2279,12 @@ def refresh_simgame(quiet: bool = False) -> bool:
         for league in _sim_order(leagues):
             if time.time() >= t_end:
                 return True
+            if _sim_can_wait(league, leagues):
+                # its games are a day or more off while another league's start tonight (TONIGHT'S GAMES FIRST)
+                waiting.append(league)
+                if not quiet:
+                    print(f"  SIM  sim game ({league}): waits for tonight's games")
+                continue
             done, tail = _run_build(["simgame_build.py", "--league", league, "--budget", str(_sim_budget(league)),
                                      "--lane"], timeout=SIM_PASS_TIMEOUT_S)
             if not quiet:
@@ -6587,6 +6632,29 @@ def _simgame_public(league: str = "nfl") -> dict:
         return {}
 
 
+def _box_public(cgroup: Path = Path("/sys/fs/cgroup/cpu.max")) -> dict:
+    """THE MACHINE'S CORES AND LOAD (2026-12-02): ``{cpus, load, quota}``, the cores the process may run on, the
+    one-, five- and fifteen-minute load averages and the container's CPU limit in cores (absent with none). The sim
+    lane's college pass used 160 s of CPU in about 1,370 s, niced below the builds on the box's one core: how often
+    that core is free (the sims take every idle moment) is the load against the cores. Counts only. Never fails."""
+    out: dict = {}
+    try:
+        out["cpus"] = len(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        out["cpus"] = os.cpu_count()
+    try:
+        out["load"] = [round(x, 2) for x in os.getloadavg()]
+    except (AttributeError, OSError):
+        pass
+    try:
+        limit, period = cgroup.read_text().split()[:2]
+        if limit != "max":
+            out["quota"] = round(float(limit) / float(period), 2)
+    except (OSError, ValueError):
+        pass
+    return out
+
+
 def _cfb_copies_public() -> dict:
     """THE COLLEGE COPIES, COUNTED (engine/maintenance.run_cfb_census, step AFG): this season's player-games filed
     more than once, by kind and by the two ids' shapes, with two examples a kind, the copies of games played since
@@ -6664,6 +6732,8 @@ def _write_heartbeat(interval: int, swept: str = "ran") -> None:
             # Free space on the data disk, in GB (2026-10-01: a full disk
             # stopped every board and showed only as their age).
             "disk_free_gb": _disk_check(),
+            # The cores, the load and any CPU limit (2026-12-02), beside the sim lane's own CPU seconds a pass.
+            "box": _box_public(),
             # THE CHORES LANES: which step each is on, for how long, and —
             # past CHORES_STUCK_S — the line it is stuck on (2026-10-04).
             "chores": _chores_status(),

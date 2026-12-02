@@ -532,6 +532,62 @@ def test_the_lane_reads_every_league_then_plays_what_is_left_soonest_first():
         launch._run_build, launch._simgame_public, launch._resting_board = saved
 
 
+def test_tonight_s_games_first():
+    """2026-12-02 (launch._sim_can_wait): the lane has what the builds leave of the box's one core, and each round gave
+    the NFL's twelve games two to five days off a pass beside 53 college games tipping that evening. A league whose
+    soonest game left is more than SIM_FAR_S off sits a round out while another has one within SIM_NEAR_S; it is read
+    all the same once its last pass is SIM_WAIT_STALE_S old, and a league with nothing left or never read never
+    waits."""
+    import launch
+
+    def iso(t):
+        return dt.datetime.fromtimestamp(t).isoformat(timespec="seconds")
+
+    def utc(t):
+        return dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+    now = time.time()
+    far = {"at": iso(now - 600), "left": 12, "next": utc(now + 40 * 3600)}
+    near = {"at": iso(now - 600), "left": 53, "next": utc(now + 5 * 3600)}
+    states = {"nfl": far, "cbb": near}
+    saved = launch._simgame_public, launch._run_build, launch._resting_board
+    launch._simgame_public = lambda league="nfl": dict(states.get(league, {}))
+    try:
+        assert launch._sim_can_wait("nfl", ["nfl", "cbb"], now)
+        assert not launch._sim_can_wait("cbb", ["nfl", "cbb"], now)          # tonight's never waits
+        assert not launch._sim_can_wait("nfl", ["nfl"], now)                 # nobody's tonight: it plays
+        for change in ({"at": iso(now - launch.SIM_WAIT_STALE_S - 60)},      # read three hours ago: read again
+                       {"next": utc(now + 20 * 3600)},                        # inside a day: its turn
+                       {"left": 0}, {"next": None}, {"next": "TBD"}, {"at": "never"}):
+            states["nfl"] = {**far, **change}
+            assert not launch._sim_can_wait("nfl", ["nfl", "cbb"], now), change
+        states["nfl"] = {}                                                   # never read: never waits
+        assert not launch._sim_can_wait("nfl", ["nfl", "cbb"], now)
+        states["nfl"] = far
+        for change in ({"next": utc(now + 14 * 3600)}, {"left": 0}):         # the other's are not tonight's
+            states["cbb"] = {**near, **change}
+            assert not launch._sim_can_wait("nfl", ["nfl", "cbb"], now), change
+        states["cbb"] = {**near, "next": utc(now - 300)}                     # a game left whose start has passed
+        assert launch._sim_can_wait("nfl", ["nfl", "cbb"], now)
+
+        # a lane run: college basketball's two games tonight first, then the NFL's three, two days off
+        states.update(nfl={**far, "left": 3}, cbb={**near, "left": 2})
+        runs = []
+
+        def run_build(args, timeout=180):
+            league = args[args.index("--league") + 1]
+            runs.append(league)
+            states[league] = {**states[league], "at": iso(time.time()),
+                              "left": max(0, int(states[league]["left"]) - 1)}
+            return True, "ok"
+        launch._run_build = run_build
+        launch._resting_board = lambda name, now=None: name not in ("nfl", "cbb")
+        assert launch.refresh_simgame(quiet=True) is True
+        assert runs == ["cbb", "cbb", "nfl", "nfl", "nfl"], runs
+    finally:
+        launch._simgame_public, launch._run_build, launch._resting_board = saved
+    assert launch.SIM_NEAR_S < launch.SIM_FAR_S and launch.SIM_STALE_S < launch.SIM_WAIT_STALE_S
+
+
 def test_a_big_slate_left_gets_a_longer_pass():
     """2026-12-02 (launch._sim_budget): college basketball's read is five minutes of the clock under a build and a
     game about seven, so a pass at the lane's budget read the whole slate to start one game; a league whose last pass

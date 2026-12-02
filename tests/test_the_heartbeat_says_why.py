@@ -220,6 +220,26 @@ def test_a_failed_build_says_where_it_stopped():
     assert "_failure_note(proc.returncode, tail, out)" in src
 
 
+def test_the_heartbeat_says_the_box_s_cores_load_and_limit():
+    # 2026-12-02: the sim lane's college pass used 160 s of CPU in about 1,370 s, niced below the builds on the box's
+    # one core; how often that core is free is the load against the cores (and any container limit)
+    import launch
+    with tempfile.TemporaryDirectory() as d:
+        limited, free, broken = (os.path.join(d, n) for n in ("limited", "free", "broken"))
+        open(limited, "w").write("150000 100000\n")
+        open(free, "w").write("max 100000\n")
+        open(broken, "w").write("nonsense\n")
+        got = launch._box_public(Path(limited))
+        assert got["quota"] == 1.5
+        assert "quota" not in launch._box_public(Path(free))
+        assert "quota" not in launch._box_public(Path(broken))
+        nofile = launch._box_public(Path(d) / "missing")
+    assert isinstance(nofile["cpus"], int) and nofile["cpus"] >= 1 and "quota" not in nofile
+    assert len(nofile["load"]) == 3 and all(isinstance(x, float) for x in nofile["load"])
+    json.dumps(nofile)
+    assert '"box": _box_public()' in inspect.getsource(launch._write_heartbeat)
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):
