@@ -475,11 +475,12 @@ def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | 
 
 
 def game_inputs(game: dict, logs: dict, proj: dict, tds: dict, out: set, board: dict | None = None,
-                routes: dict | None = None, league: str = "nfl") -> dict | None:
+                routes: dict | None = None, league: str = "nfl", starters: dict | None = None) -> dict | None:
     """The inputs engine/simgame.run plays one game from, or None when a team has no profile. ``routes``: the
     slate's route chart data (engine/simroutes.read), the game's part of it kept beside the teams. College's
     (``league="cfb"``): the players its board pulled from the game are out too, its expected passers start, and
-    the game is played by college's rules."""
+    the game is played by college's rules. ``starters``: {team: passer} the board prices none for, who starts
+    (the if-he-sits version's backup, `sits_inputs`)."""
     cfb = league_of(league) == "cfb"
     if cfb and game.get("pulled"):
         out = set(out) | {_norm(n) for n in game["pulled"]}
@@ -487,7 +488,7 @@ def game_inputs(game: dict, logs: dict, proj: dict, tds: dict, out: set, board: 
     teams = {}
     for code in (game["home"], game["away"]):
         t = team_inputs(code, logs.get(code) or {}, proj.get(code) or {}, out, changes, league,
-                        (game.get("starters") or {}).get(code) if cfb else None)
+                        (starters or {}).get(code) or ((game.get("starters") or {}).get(code) if cfb else None))
         if t is None:
             return None
         teams[code] = t
@@ -510,6 +511,102 @@ def game_inputs(game: dict, logs: dict, proj: dict, tds: dict, out: set, board: 
         doc["coverage"] = cov
         doc["cb_base"] = game.get("cb_base")
     return doc
+
+
+# ---- IF HE SITS (2026-12-02) ----------------------------------------------------------------------------------------
+#: WHAT THE LINE DOES WHEN A TEAM'S USUAL QUARTERBACK SITS. Measured on nflverse's closing lines and starting
+#: quarterbacks, the 2016-2025 regular seasons (tools/qb_sits_study.py): a team's implied points (the total and the
+#: spread), less its opponent's defence and the home field, against its own last four games with its usual starter.
+#: Behind a backup the board calls a downgrade (engine/qbfit.tier_of: his yards an attempt under 90% of the
+#: starter's, or under 50 attempts), the first start took 3.03 ± 0.19 points off his team's (250 games; between 1.9
+#: and 3.8 in each of the ten seasons; the control, the usual starter starting again: +0.11 ± 0.03); the opponent's
+#: moved +0.23 ± 0.16 (control −0.06: left alone), and those teams then scored 0.53 ± 0.56 points under their line
+#: (the move was the right size). Behind a backup as good as the starter: +0.23 ± 0.25 (140 games), no move.
+SITS_POINTS = {"downgrade": -3.0, "similar": 0.0}
+#: The file an if-he-sits version is kept in: its own prefix, so the list, the sweep of played games and the record
+#: never take it for a game of its own (kept_files).
+SITS_PREFIX = "nfl_simsits_"
+
+
+def sits_file_name(game: dict, team: str) -> str:
+    """``nfl_simsits_<date>_<away>_<home>_<team>.json``: the game played as if ``team``'s starter sits."""
+    base = file_name(game, "nfl")[len(prefix("nfl")):-len(".json")]
+    code = re.sub(r"[^A-Za-z0-9]", "", str(team or ""))[:6].upper()
+    return f"{SITS_PREFIX}{base}_{code}.json"
+
+
+def sits_kept(full_dir) -> list:
+    return sorted(Path(full_dir).glob(SITS_PREFIX + "*.json")) if Path(full_dir).is_dir() else []
+
+
+def sits_line(game: dict, team: str, move: float) -> tuple[float, float]:
+    """(spread, total) with ``team``'s implied points moved by ``move``, the other side's held (the measured
+    move: SITS_POINTS). The spread is the home line, as the board stores it."""
+    from .simgame import implied_points
+    home, away = implied_points(float(game["spread"]), float(game["total"]))
+    if team == game.get("home"):
+        home += move
+    else:
+        away += move
+    return round(away - home, 2), round(home + away, 2)
+
+
+def _scaled_td(p: float, ratio: float) -> float:
+    """An anytime touchdown chance with its team's scoring scaled by ``ratio`` (a Poisson count's rate)."""
+    p = min(max(float(p), 0.0), 0.999)
+    return round(1.0 - (1.0 - p) ** max(ratio, 0.0), 4)
+
+
+def sits_inputs(game: dict, scen: dict, logs: dict, proj: dict, tds: dict, out: set, board: dict | None = None,
+                routes: dict | None = None):
+    """``(inputs, meta)`` for the game played as if ``scen``'s starter sits (engine/qbscenario: a starter listed
+    questionable or a game-time decision), or None when it cannot be (no backup, a tier the line move was not
+    measured for, a team without a profile). The board's own if-he-sits change, played: the backup starts and the
+    starter is out; each receiver's catches and yards move by the board's measured effect behind a downgrade
+    (engine/qbchange.EFFECT) and the backup's own lean between his targets (engine/qblean); the team's implied
+    points move by SITS_POINTS, its touchdown chances with them, and the other side's line holds."""
+    from types import SimpleNamespace
+    from . import qbchange, qblean
+    team, starter, repl = scen.get("team"), scen.get("starter"), scen.get("replacement")
+    tier = scen.get("tier")
+    if not team or not starter or not repl or tier not in SITS_POINTS or team not in (game.get("home"),
+                                                                                        game.get("away")):
+        return None
+    move = SITS_POINTS[tier]
+    spread, total = sits_line(game, team, move)
+    from .simgame import implied_points
+    was = implied_points(float(game["spread"]), float(game["total"]))
+    now = implied_points(spread, total)
+    side = 0 if team == game.get("home") else 1
+    ratio = now[side] / was[side] if was[side] > 0 else 1.0
+    gone = _norm(starter)
+    pos = (logs.get(team) or {}).get("positions") or {}
+    ch = {"tier": tier, "lean": scen.get("lean")} if scen.get("lean") else {"tier": tier}
+    mine = {}
+    for p, v in (proj.get(team) or {}).items():
+        if _norm(p) == gone:
+            continue
+        v = dict(v)
+        for m in ("receptions", "rec_yds"):
+            if v.get(m):
+                prop = SimpleNamespace(market=m, position=pos.get(p) or "", player=p)
+                v[m] = round(float(v[m]) * qbchange.EFFECT.get((m, prop.position, tier), 1.0)
+                             * qblean.multiplier(ch, prop), 3)
+        mine[p] = v
+    proj2 = dict(proj, **{team: mine})
+    tds2 = dict(tds, **{team: {p: _scaled_td(v, ratio) for p, v in (tds.get(team) or {}).items()
+                               if _norm(p) != gone}})
+    game2 = dict(game, spread=spread, total=total)
+    inputs = game_inputs(game2, logs, proj2, tds2, set(out) | {gone}, board, routes, "nfl", starters={team: repl})
+    if inputs is None or (inputs.get("teams") or {}).get(team, {}).get("qb") != repl:
+        return None
+    meta = {"team": team, "starter": starter, "replacement": repl, "status": scen.get("status"), "tier": tier,
+            "headline": scen.get("headline"), "points": move, "spread": spread, "total": total,
+            "was": {"spread": game["spread"], "total": game["total"]}}
+    if scen.get("news"):
+        # said beside the version, never in what it is played from (a new blurb is no reason to play it again)
+        meta["news"] = scen["news"]
+    return inputs, meta
 
 
 #: The most picks a game's file counts.
@@ -594,7 +691,10 @@ STATE_KEYS = ("at", "result", "played", "kept", "under_way", "left", "missing", 
               "next", "new", "moved", "cpu_s",
               # what the record taught the sims (engine/simfit.note, 2026-12-02): the graded games and lines the
               # league's fit read and each stat whose range width moved off 1 — numbers only
-              "learned")
+              "learned",
+              # the NFL's if-he-sits versions (2026-12-02, sits_inputs): played this pass, left for the next, and on
+              # file for a starter still unsure
+              "sits", "sits_left", "sits_files")
 
 
 def start_utc(g: dict) -> str:

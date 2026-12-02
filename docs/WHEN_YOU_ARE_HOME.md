@@ -9969,6 +9969,18 @@ order:
   them; the box works through them pass by pass. The sims' count, not a price or a pick. A member can save a built parlay to My Bets
   (their book's price and stake): it is a slip like the parlay checker's, followed on the Live tab and settled off
   the box score.
+- **If he sits** (today). When an NFL team's starting quarterback is listed questionable or a game-time decision (the
+  board's if-he-sits version, engine/qbscenario), its Sim Game is played a second time as if he sits, and the game's
+  page has a switch between the two. The backup starts, the starter is out, the receivers move as the board's own
+  if-he-sits change moves them (engine/qbchange.EFFECT and the backup's lean), and the line moves by what the market
+  did (tools/qb_sits_study.py, nflverse's closing lines and starting quarterbacks 2016-2025): a backup the board calls
+  a downgrade took 3.03 ± 0.19 points off his team's line in his first start (250 games, between 1.9 and 3.8 in each
+  of the ten seasons; the usual starter starting again moved it +0.11), left the other side's alone (+0.23 ± 0.16),
+  and those teams then scored what the new line said (0.53 ± 0.56 under it); a backup as good as the starter moved
+  nothing (+0.23 ± 0.25, 140 games). So the version takes 3 points off a downgrade's team and none off a similar
+  backup's (engine/simgameboard.SITS_POINTS). It is played after every game in a pass, in what the budget leaves, and
+  kept under its own name (nfl_simsits_*), so the list, the record and the learning never read it; the parlay builder
+  stays on the game as the board has it. College's questionable starters wait for a measurement of their own.
 - **Learning from it** (today). After every record pass each league's ranges are fitted stat by stat to where the real
   lines fell (eight in ten belong inside the 10th to 90th): a stat moves only once 150 graded lines say so, pulled
   toward no change, held between 0.85 and 1.25 and moved in steps of 0.025, and only the current engine's own games

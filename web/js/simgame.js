@@ -1073,7 +1073,8 @@
       return;
     }
     el.innerHTML = `${head}<div class="card sg-wait"><span class="sg-spin"></span>Loading the simulated game…</div>`;
-    Promise.all([loadSim(fileFor(g)), skippedOf(g)]).then(([doc, why]) => {
+    // the game as the board has it, or the version the page's switch picked (an if-he-sits file: showSits)
+    Promise.all([loadSim(ctx.file || fileFor(g)), skippedOf(g)]).then(([doc, why]) => {
       if (!el.isConnected && !document.body.contains(el)) return;
       if (!doc || doc.error) {
         el.innerHTML = `${head}<div class="card ${doc && doc.error === "locked" ? "ms-locked sg-locked" : "sg-wait"}">${
@@ -2096,8 +2097,54 @@
         <span class="sgl-at">at</span><span class="sgl-team">${markOf(league, g.home, 34)}<b>${esc(nameOf(league, g.home))}</b></span>
         <small>${esc(whenOf(g))}${line ? ` · ${esc(line)}` : ""}</small></div>
       <div id="sgp-graded"></div>
+      <div id="sgp-sits"></div>
       <div id="sgp-viewer" class="sg-slot"></div>
       <div id="sgp-build"></div></div>`;
+  }
+  /* IF HE SITS (2026-12-02; simgame_build plays it, engine/simgameboard.sits_inputs): a game whose starting
+     quarterback is listed questionable is played a second time as the board's if-he-sits version has it — his backup
+     starts, his receivers move by what the board measured, and the line moves by what the market did in the same
+     spot. The page offers both; the parlay builder stays on the game as the board has it. */
+  const STATUS_WORDS = { QUESTIONABLE: "questionable", GTD: "a game-time decision" };
+  function sitsNote(m, g) {
+    const team = nameOf(LG, m.team), pts = Math.abs(Number(m.points) || 0);
+    const line = lineOf({ home: g.home, away: g.away, spread: m.spread, total: m.total });
+    const move = pts
+      ? `the line gives ${esc(team)} ${pts} fewer points, what the market took off a team in 250 first starts behind a
+        backup like him (2016–2025); those teams then scored what the new line said`
+      : "the line holds: in 140 first starts behind a backup as good as the starter (2016–2025), the market did not move";
+    const status = STATUS_WORDS[String(m.status || "").toUpperCase()] || "questionable";
+    return `${esc(m.starter)} is listed ${esc(status)}. In this version ${esc(m.replacement)} starts, ${esc(team)}’s
+      receivers are priced as the board prices them behind him, and ${move}${line ? ` (${esc(line)})` : ""}.${
+      m.news && m.news.text ? ` <q>${esc(m.news.text)}</q>` : ""}`;
+  }
+  function sitsHTML(sits, on, g) {
+    const btn = (file, label, sub) => `<button type="button" class="sgp-sit${on === file ? " on" : ""}" data-file="${
+      esc(file)}" aria-pressed="${on === file}">${esc(label)}<small>${esc(sub)}</small></button>`;
+    const starters = sits.map((m) => m.starter).join(" and ");
+    const picked = sits.find((m) => m.file === on);
+    return `<div class="sgp-sits" role="group" aria-label="Who starts at quarterback">${
+      btn("", `If ${starters} ${sits.length > 1 ? "play" : "plays"}`, "as the board has it")}${
+      sits.map((m) => btn(m.file, `If ${m.starter} sits`, `${m.replacement} starts`)).join("")}</div>${
+      picked ? `<p class="sgp-sits-note">${sitsNote(picked, g)}</p>` : ""}`;
+  }
+  function showSits(host, g, slug, ix, ctx) {
+    const el = host.querySelector("#sgp-sits");
+    const row = ((ix || {}).games || []).find((x) => x && x.file === fileFor(g));
+    const sits = ((row || {}).sits || []).filter((m) => m && m.file && m.starter && m.replacement);
+    const page = host.querySelector(".sgp");
+    if (!el || !sits.length || !page || page.dataset.game !== slug) return;
+    let on = "";
+    el.innerHTML = sitsHTML(sits, on, g);
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest(".sgp-sit");
+      if (!b || b.dataset.file === on) return;
+      on = b.dataset.file || "";
+      el.innerHTML = sitsHTML(sits, on, g);
+      const build = host.querySelector("#sgp-build");
+      if (build) build.hidden = !!on;
+      mount(host.querySelector("#sgp-viewer"), { ...ctx, file: on || undefined });
+    });
   }
   function showGraded(host, g, rec) {
     if (g.fight) {
@@ -2479,7 +2526,9 @@
     if (startedOf(g)) loadRecord(league).then((rec) => showGraded(host, g, rec));
     const d = st.data || {};
     const locked = !!(d.locked && d.locked.game_reports);
-    mount(host.querySelector("#sgp-viewer"), { game: g, slug, bare: true, league, locked });
+    const ctx = { game: g, slug, bare: true, league, locked };
+    mount(host.querySelector("#sgp-viewer"), ctx);
+    if (!locked && league === "nfl" && !startedOf(g)) loadIndex(league).then((ix) => showSits(host, g, slug, ix, ctx));
     if (!locked && !g.fight) {
       // drawn only if the reader is still on this game when its file lands
       loadSim(fileFor(g)).then((doc) => {
@@ -2496,5 +2545,5 @@
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
       qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, builderHTML,
-      buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS] } };
+      buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits } };
 })();

@@ -78,6 +78,8 @@ KEEP_DAYS = 3
 #: priced prop as the games played it ("legs", simgame.leg_bits) is played once more (from the same seeds: the same
 #: games, now with the props counted) as the passes' budgets allow.
 LEGS_KEY = "-legs1"
+#: The if-he-sits versions' own key suffix (simgameboard.sits_inputs): moved to play every one again.
+SITS_KEY = "-sits1"
 #: The Sim Games page's list (members'): one line a kept game (index_doc). Not under the games' own prefix, so it is
 #: never taken for a game's file. One a league (index_name): the NFL's this.
 INDEX_NAME = "nfl_simindex.json"
@@ -131,8 +133,11 @@ def write(full_dir: Path, name: str, doc: dict) -> Path:
 def sweep(full_dir: Path, today: dt.date, league: str = "nfl") -> int:
     """Files whose game is more than KEEP_DAYS gone."""
     from engine import gate, simgameboard as SB
-    n, pre = 0, SB.prefix(league)
-    for p in SB.kept_files(full_dir, league):
+    n = 0
+    files = [(p, SB.prefix(league)) for p in SB.kept_files(full_dir, league)]
+    if SB.league_of(league) == "nfl":
+        files += [(p, SB.SITS_PREFIX) for p in SB.sits_kept(full_dir)]
+    for p, pre in files:
         try:
             day = dt.date.fromisoformat(p.name[len(pre):len(pre) + 10])
         except ValueError:
@@ -147,10 +152,11 @@ def sweep(full_dir: Path, today: dt.date, league: str = "nfl") -> int:
     return n
 
 
-def index_doc(full_dir: Path, league: str = "nfl", skipped: list | None = None) -> dict:
+def index_doc(full_dir: Path, league: str = "nfl", skipped: list | None = None, sits: dict | None = None) -> dict:
     """One line a kept game for the Sim Games page's list: who, when, and what the 10,000 games said; and each
     game on the board that cannot be played (``skipped``: too few of a side's games on file, such as a college game
-    against a school whose box scores we do not hold), so its page says why instead of promising it soon."""
+    against a school whose box scores we do not hold), so its page says why instead of promising it soon. ``sits``:
+    {game file: [its if-he-sits versions on file, each starter still unsure]}, said on the game's line."""
     from engine import simgameboard as SB
     games = []
     for p in SB.kept_files(full_dir, league):
@@ -160,7 +166,8 @@ def index_doc(full_dir: Path, league: str = "nfl", skipped: list | None = None) 
         games.append({k: doc.get(k) for k in ("away", "home", "date", "kickoff", "median", "points", "p_home_win",
                                               "p_home_cover", "p_over", "p_ot", "spread", "total", "trials",
                                               "built_at")}
-                     | {"file": p.name, "parlays": len(doc.get("parlays") or [])})
+                     | {"file": p.name, "parlays": len(doc.get("parlays") or [])}
+                     | ({"sits": (sits or {})[p.name]} if (sits or {}).get(p.name) else {}))
     return {"league": SB.league_of(league), "built_at": dt.datetime.now().isoformat(timespec="seconds"), "games": games,
             "skipped": list(skipped or [])}
 
@@ -569,18 +576,57 @@ def main(argv=None) -> int:
         game_s.append(time.monotonic() - t1)
         played.append(f"{g['away']}@{g['home']} {game_s[-1]:.1f}s")
         counted += 1 if doc.get("parlays") else 0
-    write(full_dir, index_name(league), index_doc(full_dir, league, skipped))
+    # IF HE SITS (2026-12-02): a game whose starting quarterback is listed questionable is played a second time as
+    # the board's if-he-sits version has it (simgameboard.sits_inputs: the backup starts, the line moves by what the
+    # market measured), after every game is played and in what is left of the pass's budget
+    sits_now, sits_played, sits_left, sits_names = {}, 0, 0, []
+    if league == "nfl":
+        from engine import qbscenario as QS
+        for g, fname, inputs, _t, _key, _have in slate:
+            if inputs is None or g["state"] not in ("pre", ""):
+                continue
+            for scen in QS.for_game(board, (g["home"], g["away"])):
+                got = SB.sits_inputs(g, scen, logs, proj, tds, out, board, routes)
+                if got is None:
+                    continue
+                s_inputs, meta = got
+                sname = SB.sits_file_name(g, meta["team"])
+                skey = key_of(s_inputs) + ("-fit:" + SF.key(learned) if learned else "") + SITS_KEY
+                old = _load(full_dir / sname)
+                if old and old.get("key") == skey and not args.force:
+                    if old.get("sits") != meta:
+                        # the same game, its starter's newest word said (nothing played again)
+                        write(full_dir, sname, dict(old, sits=meta))
+                    sits_now.setdefault(fname, []).append(dict(meta, file=sname))
+                    continue
+                if time.monotonic() - t0 > budget:
+                    sits_left += 1
+                    continue
+                t1 = time.monotonic()
+                doc = S.run(s_inputs, trials=trials, date=g["date"], props=SB.game_props(board, g), fit=learned)
+                doc.update({"key": skey, "date": g["date"], "kickoff": g["kickoff"], "sits": meta,
+                            "built_at": dt.datetime.now().isoformat(timespec="seconds"),
+                            "faces": {str(i): faces[r[0]] for i, r in enumerate(doc["roster"]) if r[0] in faces}})
+                write(full_dir, sname, doc)
+                sits_now.setdefault(fname, []).append(dict(meta, file=sname))
+                sits_played += 1
+                sits_names.append(f"{g['away']}@{g['home']} if {meta['starter']} sits {time.monotonic() - t1:.1f}s")
+    write(full_dir, index_name(league), index_doc(full_dir, league, skipped, sits_now))
     rec = record_pass(full_dir, league)
     secs = time.monotonic() - t0
+    sits_said = (f"; if he sits: {len(sits_names)} played ({', '.join(sits_names)}), {sits_left} left"
+                 if sits_names or sits_left else "")
     print(f"  Sim Game ({name}): {len(played)} game(s) played ({', '.join(played) or 'none'}), {same} kept, "
           f"{under_way} under way or over, {left} left for the next pass, {missing} without a profile, "
           f"{removed} old file(s) removed, {rec.get('graded', 0)} graded ({rec.get('record', 0)} in the record)"
-          f" — {secs:.1f}s")
+          f"{sits_said} — {secs:.1f}s")
     note_pass(state, result="played", played=len(played), kept=same, under_way=under_way, left=left, missing=missing,
               removed=removed, seconds=round(secs, 1), files=len(SB.kept_files(full_dir, league)), parlays=counted,
               graded=rec.get("graded", 0), record=rec.get("record", 0), read_s=round(read_s, 1),
               game_s=round(sum(game_s) / len(game_s), 1) if game_s else None, next=nxt or None, new=new,
-              moved=moved, cpu_s=round(time.process_time() - args.cpu0, 1), learned=rec.get("learned"))
+              moved=moved, cpu_s=round(time.process_time() - args.cpu0, 1), learned=rec.get("learned"),
+              **({"sits": sits_played, "sits_left": sits_left, "sits_files": sum(map(len, sits_now.values()))}
+                 if league == "nfl" else {}))
     return 0
 
 
