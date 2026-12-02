@@ -533,6 +533,7 @@ def play(rand, M, st, rec=None):
     n_all = len(USE)
     score = [0, 0]
     pf = [0] * n_all
+    fo = [0, 0]                              # each side's men on the floor fouled out (a short bench keeps them)
     onflag = bytearray(n_all)
     since = [0.0] * n_all                    # the minutes credited to here
     enter = [0.0] * n_all                    # this stint's start (a quarter's break is a rest: each period starts one)
@@ -567,20 +568,27 @@ def play(rand, M, st, rec=None):
     def pick(q, k, skip=-1):
         w = W[q][k]
         f = on[q]
+        if skip < 0:
+            x = rand() * WT[q][k]
+            p = -1
+            for p, wj in zip(f, w):
+                x -= wj
+                if x <= 0.0:
+                    return p
+            return p
         tot = WT[q][k]
-        if skip >= 0:
-            for j in range(len(f)):
-                if f[j] == skip:
-                    tot -= w[j]
+        for p, wj in zip(f, w):
+            if p == skip:
+                tot -= wj
         x = rand() * tot
         last = -1
-        for j in range(len(f)):
-            if f[j] == skip:
+        for p, wj in zip(f, w):
+            if p == skip:
                 continue
-            last = f[j]
-            x -= w[j]
+            last = p
+            x -= wj
             if x <= 0.0:
-                return f[j]
+                return p
         return last
 
     def credit(q, t):
@@ -592,8 +600,8 @@ def play(rand, M, st, rec=None):
     def subs(q, force=False):
         """Side ``q``'s five for this moment: each man's share of the floor at this minute, his minutes, a tired
         man and a man in foul trouble sat, garbage time the reserves'."""
-        t = now()
-        if not force and any(pf[p] >= FOUL_OUT_ for p in on[q]):
+        t = base + plen - clock
+        if not force and fo[q]:
             force = True
         if not force and t - last_sub[q] < SUB_GAP:
             return
@@ -639,6 +647,7 @@ def play(rand, M, st, rec=None):
                 enter[p] = t
             onflag[p] = 1
         on[q] = new
+        fo[q] = sum(1 for p in new if pf[p] >= FOUL_OUT_)
         setw(q)
         if rec is not None:
             rec.append([t, per, CHANGE, q, -1, -1, 0, 0, 0, 0, 0, score[0], score[1], 0, list(new)])
@@ -662,6 +671,8 @@ def play(rand, M, st, rec=None):
         if p >= 0:
             pf[p] += 1
             st[p * NS + PF] += 1
+            if pf[p] == FOUL_OUT_:
+                fo[q] += 1
         if kind != OFFENSIVE_F:
             tf[q] += 1
             if clock <= 120.0:

@@ -908,9 +908,9 @@ def play(rand, M, st, rec=None):
                 evF[o] += now - sF[o]
                 tot = evF[o] + 40.0
                 best, bv = cur, -INF
-                for k in range(len(w)):
+                for k, (wk, uk) in enumerate(zip(w, used)):
                     if k != cur:
-                        v = w[k] * tot - used[k]
+                        v = wk * tot - uk
                         if v > bv:
                             bv, best = v, k
                 cf[o] = best
@@ -922,9 +922,9 @@ def play(rand, M, st, rec=None):
                 evD[o] += now - sD[o]
                 tot = evD[o] + 45.0
                 best, bv = cur, -INF
-                for k in range(len(w)):
+                for k, (wk, uk) in enumerate(zip(w, used)):
                     if k != cur:
-                        v = w[k] * tot - used[k]
+                        v = wk * tot - uk
                         if v > bv:
                             bv, best = v, k
                 cd[o] = best
