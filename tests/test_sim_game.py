@@ -705,11 +705,20 @@ def test_a_pass_plays_again_only_for_a_change_the_page_would_show():
     # a file from before picks_seen: the picks it counted stand for them
     older = {"key": key, "version": 4, "trials": 400, "props": [{"player": "A", "market": "pts", "side": "over"}]}
     assert B.need(older, key, base, old, [pick], 4, 400, None) == ""
-    # the order: the unplayed and changed soonest first, then drift oldest file first, then a game under way
-    rows = [(1, "2099-01-01T23:00Z", "2099-01-01T05:00:00", 0, "drift"), (0, "2099-01-02T01:00Z", "", 1, "new"),
-            (0, "2099-01-01T23:30Z", "", 2, "spread"), (2, "2099-01-01T20:00Z", "", 3, "under way"),
-            (1, "2099-01-01T22:00Z", "2099-01-01T06:00:00", 4, "drift"), (0, "", "", 5, "new")]
-    assert [r[3] for r in B.order(rows)] == [2, 1, 5, 0, 4, 3]
+    # the order: the unplayed soonest first, then the changed soonest first, then drift oldest file first, then a
+    # game under way
+    rows = [(2, "2099-01-01T23:00Z", "2099-01-01T05:00:00", 0, "drift"), (0, "2099-01-02T01:00Z", "", 1, "new"),
+            (1, "2099-01-01T23:30Z", "", 2, "spread"), (3, "2099-01-01T20:00Z", "", 3, "under way"),
+            (2, "2099-01-01T22:00Z", "2099-01-01T06:00:00", 4, "drift"), (0, "", "", 5, "new")]
+    assert [r[3] for r in B.order(rows)] == [1, 5, 2, 0, 4, 3]
+    # the tiers (2026-12-02: a pass played two college games again for their markets while 53 had no file): a game
+    # with no file, its parlays just posted or a forced pass first; any other change after them, but with them in its
+    # last call (the last sim before the start is the one graded)
+    far, near = 6 * 3600, B.LAST_CALL_S - 60
+    assert [B.tier_of(w, far) for w in ("new", "posted", "forced", "spread", "market", "picks", "engine")] == \
+        [0, 0, 0, 1, 1, 1, 1]
+    assert [B.tier_of(w, near) for w in ("spread", "market", "picks")] == [0, 0, 0]
+    assert B.tier_of("market", None) == 1 and B.tier_of("new", None) == 0
     now = dt.datetime(2099, 1, 1, 18, 0, tzinfo=dt.timezone.utc)
     assert B._to_start_s("2099-01-01T19:30Z", now) == 5400 and B._to_start_s("", now) is None
     assert B._age_s("2099-01-01T12:00:00", dt.datetime(2099, 1, 1, 13, 30)) == 5400
@@ -741,9 +750,9 @@ def _nfl_log_rows(code: str) -> list:
 
 
 def test_a_pass_plays_the_unplayed_and_the_changed_first_and_holds_what_only_drifted():
-    """2026-12-02 (simgame_build.order), end to end: a drifted game is held while its file is young; a new game and a
-    moved line are played first, soonest first; the drifted game is played once its file has stood DRIFT_S; and one
-    of our picks posting plays a game again whatever its inputs did (picks are no part of its key)."""
+    """2026-12-02 (simgame_build.order), end to end: a drifted game is held while its file is young; the new games
+    are played first, soonest first, then a moved line; the drifted game is played once its file has stood DRIFT_S;
+    and one of our picks posting plays a game again whatever its inputs did (picks are no part of its key)."""
     import tempfile
     import sqlite3
     with tempfile.TemporaryDirectory() as d:
@@ -794,7 +803,8 @@ def test_a_pass_plays_the_unplayed_and_the_changed_first_and_holds_what_only_dri
         board["games"] += [game("AW3", "HO3", "20:00"), game("AW4", "HO4", "10:00")]
         bp.write_text(json.dumps(board))
         said, noted = run()
-        assert order_of(said) == ["AW4@HO4", "AW2@HO2", "AW3@HO3"] and "1 held" in said, said
+        # the two new games first (soonest first), then the moved line: these games are years from their last call
+        assert order_of(said) == ["AW4@HO4", "AW3@HO3", "AW2@HO2"] and "1 held" in said, said
         assert noted["held"] == 1 and noted["why"] == {"new": 2, "spread": 1} and noted["new"] == 2, noted
         # its file has stood DRIFT_S (DRIFT_FAR_S: these games are years out): played, after the rest
         said, noted = run(drift_s=0)

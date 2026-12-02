@@ -115,16 +115,20 @@ def spent(t_play: float, budget: float, played: int, now: float | None = None) -
 #: is the slate's), so nearly every key changed from one pass to the next: at 12:20Z every NBA game's had, and a
 #: college basketball pass played two games again while 52 had never been played. A pass now plays, in this order
 #: (`order`):
-#:   0. soonest first: a game with no file; a game whose parlays posted or whose learned ranges, legs or engine
-#:      changed; a game whose inputs changed against the ones its file was played from (simrecord's pregame copy,
-#:      `changed`): the spread or total by half a point, the market's chance by MARKET_MOVE, a player in or out, a
-#:      starter, a line or a flag, any number by more than CHANGE_REL of itself (and CHANGE_ABS); or one of our picks
-#:      the file does not count (`need`);
-#:   1. oldest file first: a game whose inputs have only drifted, once its file is DRIFT_S old (DRIFT_FAR_S while
+#:   0. soonest first: a game with no file, a game whose parlays just posted, and a game that changed (below) once
+#:      its start is LAST_CALL_S away (`tier_of`);
+#:   1. soonest first: any other game that changed: its learned ranges, legs or engine; its inputs against the ones
+#:      its file was played from (simrecord's pregame copy, `changed`): the spread or total by half a point, the
+#:      market's chance by MARKET_MOVE, a player in or out, a starter, a line or a flag, any number by more than
+#:      CHANGE_REL of itself (and CHANGE_ABS); or one of our picks the file does not count (`need`);
+#:   2. oldest file first: a game whose inputs have only drifted, once its file is DRIFT_S old (DRIFT_FAR_S while
 #:      its start is more than DAY_S away: the NFL's week, whose numbers move slowly) or its start is LAST_CALL_S
 #:      away (the last sim before the start is the one graded);
-#:   2. a game under way with no file (it is shown, never graded);
+#:   3. a game under way with no file (it is shown, never graded);
 #: and holds the rest (the heartbeat's "held"), until a change or the clock says otherwise.
+#: UNPLAYED BEFORE CHANGED (2026-12-02): the first college basketball pass in that order played two games again for
+#: their markets moving while 53 games had no file at all; a game with no sim shows nothing, one played on a market a
+#: few points off still shows its game, and its last call plays it again before it starts.
 CHANGE_REL = 0.10
 CHANGE_ABS = 0.05
 MARKET_MOVE = 0.025
@@ -231,12 +235,21 @@ def _to_start_s(when: str, now: dt.datetime | None = None) -> float | None:
     return (t - (now or dt.datetime.now(dt.timezone.utc))).total_seconds()
 
 
+def tier_of(why: str, to_start) -> int:
+    """A game `need` says to play, its tier (`order`): 0 for a game with no file, its parlays just posted, a forced
+    pass, or any change once its start is LAST_CALL_S away (``to_start``, seconds; None: no start read); 1 for any
+    other change."""
+    if why in ("new", "posted", "forced"):
+        return 0
+    return 0 if to_start is not None and to_start <= LAST_CALL_S else 1
+
+
 def order(rows) -> list:
-    """The pass's games to play, in the order it plays them: ``rows`` are (tier, start, built_at, i, why), tier 0
-    soonest first, tier 1 oldest file first, tier 2 soonest first, each in the board's order on a tie."""
+    """The pass's games to play, in the order it plays them: ``rows`` are (tier, start, built_at, i, why), tiers 0
+    and 1 soonest first, tier 2 oldest file first, tier 3 soonest first, each in the board's order on a tie."""
     def sort_key(r):
         tier, start, built, i, _why = r
-        return (tier, (built or "") if tier == 1 else (start or "~"), i)
+        return (tier, (built or "") if tier == 2 else (start or "~"), i)
     return sorted(rows, key=sort_key)
 
 
@@ -690,7 +703,7 @@ def main(argv=None) -> int:
             continue
         when = SB.start_utc(g)
         if not pregame:
-            rows.append((2, when, "", i, "under way"))
+            rows.append((3, when, "", i, "under way"))
             continue
         if args.force:
             rows.append((0, when, "", i, "forced"))
@@ -703,8 +716,9 @@ def main(argv=None) -> int:
                 rec_doc = SR._read(rp) if rp is not None and rp.exists() else None
                 played_from = rec_doc.get("inputs") if isinstance(rec_doc, dict) else None
         why = need(have, key, bases[fname], inputs, picks_of[fname], engine.VERSION, trials, played_from)
+        to_start = _to_start_s(when, now_utc)
         if why:
-            rows.append((0, when, "", i, why))
+            rows.append((tier_of(why, to_start), when, "", i, why))
             continue
         if have.get("key") == key:
             same += 1
@@ -714,10 +728,9 @@ def main(argv=None) -> int:
             continue
         # its inputs have only drifted: played again once its file has stood DRIFT_S (DRIFT_FAR_S a day or more out),
         # or in the last call
-        to_start = _to_start_s(when, now_utc)
         wait = DRIFT_FAR_S if to_start is not None and to_start > DAY_S else DRIFT_S
         if _age_s(have.get("built_at"), now_box) >= wait or (to_start is not None and to_start <= LAST_CALL_S):
-            rows.append((1, when, str(have.get("built_at") or ""), i, "drift"))
+            rows.append((2, when, str(have.get("built_at") or ""), i, "drift"))
         else:
             held += 1
     rows = order(rows)
@@ -734,7 +747,7 @@ def main(argv=None) -> int:
             left += 1
             # the soonest game left for later: the sim lane plays this league next when it is the day's soonest (a
             # game under way is no reason to: its start has passed, and launch._sim_order would put the league first)
-            if tier != 2:
+            if tier != 3:
                 nxt = min(nxt, when) if nxt and when else (nxt or when)
             continue
         pregame = g["state"] in ("pre", "")

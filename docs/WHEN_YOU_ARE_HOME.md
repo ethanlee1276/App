@@ -9974,6 +9974,11 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Unplayed before changed** (today). The pass's tiers (simgame_build.tier_of, order): 0, soonest first, a game
+  with no file, its parlays just posted, a forced pass, or any change within LAST_CALL_S (2 h) of its start; 1,
+  soonest first, any other change (the inputs, picks, engine, learned ranges); 2, drift, oldest file first; 3, under
+  way with no file (never the lane's "next"). Why: e3bc63bf's first college basketball pass (08:49 box time) played
+  2 games again for "market" while 53 had no file.
 - **Watch it come in** (today). Each shown game keeps its own verdict on every prop the builder lists (its
   replay's "legs": a character a prop, "1" over, "0" under, "2" a push; engine/simgame.ShownLines keeps the shown
   games' lines before simfit.widen stretches the 10,000, mark_shown reads them with the engine's own leg_outcomes;
