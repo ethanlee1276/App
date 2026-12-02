@@ -10000,7 +10000,7 @@ order:
   wind from 12 mph). Found on the way,
   already known: rain games (the game book's sky at kickoff, 121 games) finished 4.1 ± 1.1 points under their
   closing total, under their season's own average in all ten seasons. The board found the same on 6 Nov
-  (engine/wxfit, about 2.2 points a team), and runbook KU (`python3 wxfit.py --totals`, tools/catchup.sh) asks
+  (engine/wxfit, about 2.2 points a team), and runbook step KU in tools/catchup.sh (wxfit.py with --totals) asks
   Open-Meteo's archive whether games FORECAST wet did; nothing reads the totals for weather until KU says so.
 - **Injuries on the sim page** (today). engine/simgameboard.injury_note: off the board's own injury rows for the
   game (gamescan's injuries for NFL and college; the tape's for basketball and hockey), each listed man the sims
