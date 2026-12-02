@@ -265,6 +265,8 @@
 .sgb-picked li span { flex: 1; min-width: 0; }
 .sgb-picked li b { font-variant-numeric: tabular-nums; }
 .sgb-wo { display: block; color: var(--text-mute); font-size: var(--fs-xs); }
+.sgb-watch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 8px; }
+.sgb-watch .sgl-lede { flex-basis: 100%; margin: 0; }
 .sgb-x { width: 26px; height: 26px; border: 0; border-radius: 999px; background: var(--panel-2); color: var(--text-mute);
   font: inherit; line-height: var(--lh-tight); cursor: pointer; }
 .sgb-out { margin: 0 0 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr)); }

@@ -455,6 +455,134 @@ def test_the_slip_says_which_leg_sank_it_most():
     assert "sank it" not in slip2 and "sgb-wo" not in slip2
 
 
+def test_a_shown_game_keeps_its_own_lines_and_its_own_verdicts():
+    """2026-12-02 (engine/simgame.ShownLines, mark_shown): the games shown keep their own lines before the learned
+    ranges stretch the 10,000 (simfit.widen), and each carries its own verdict on every prop the builder lists, in the
+    builder's order, a prop the game does not play left out as leg_bits leaves it out."""
+    from array import array
+    from engine import simfit as SFIT
+    ry = S.STAT_NAMES.index("rec_yds")
+    lines = {(0, ry): array("h", [50, 59, 70, 61])}
+    shown = S.ShownLines(lines, [3, 1, 3])
+    assert shown.seeds == [1, 3] and shown.lines[(0, ry)] == [59, 61] and len(shown) == 2
+    SFIT.widen(lines, S.STAT_NAMES, {"rec_yds": 3.0})
+    assert list(lines[(0, ry)]) != [50, 59, 70, 61], "the 10,000 stretch"
+    assert shown.lines[(0, ry)] == [59, 61], "the shown games keep their own"
+
+    def outcomes(leg):
+        if leg["player"] != "A":
+            return None
+        return bytearray(2 if v == leg["line"] else 1 if v > leg["line"] else 0 for v in shown.lines[(0, ry)])
+    legs = [{"player": "A", "team": "HOM", "market": "rec_yds", "line": 60.5},
+            {"player": "Nobody", "team": "HOM", "market": "rec_yds", "line": 9.5},
+            {"player": "A", "team": "HOM", "market": "rec_yds", "line": 59}]
+    out = {"legs": [["A", "HOM", "rec_yds", 60.5, None, None], ["A", "HOM", "rec_yds", 59, None, None]],
+           "replays": {"typical": {"seed": 3}, "upset": {"seed": 1}, "other": {"seed": 2}}}
+    assert S.mark_shown(out, shown, outcomes, legs) == 2
+    # game 3 (61 yards): over 60.5 and over 59; game 1 (59): under 60.5, a push on 59
+    assert out["replays"]["typical"]["legs"] == "11" and out["replays"]["upset"]["legs"] == "02"
+    assert "legs" not in out["replays"]["other"], "a game not kept is not marked"
+    # a row that would not line up with the builder's props marks nothing
+    short = {"legs": [["A", "HOM", "rec_yds", 60.5, None, None]], "replays": {"typical": {"seed": 3}}}
+    assert S.mark_shown(short, shown, outcomes, legs) == 0 and "legs" not in short["replays"]["typical"]
+    assert S.mark_shown(out, None, outcomes, legs) == 0
+
+
+def _verdicts_match_the_box(E, out, td=()):
+    """Each shown game's verdicts (mark_shown) against its own box score, the engine's PROP_STATS summed."""
+    rows, names = out["legs"], [r[0] for r in out["roster"]]
+    assert rows and out["replays"]
+    for kind, g in out["replays"].items():
+        v = g.get("legs")
+        assert isinstance(v, str) and len(v) == len(rows), (kind, v)
+        for j, (player, _team, mkt, line, _over, _push) in enumerate(rows):
+            box = g["box"].get(str(names.index(player))) or [0] * E.NS
+            x = sum(box[st] for st in E.PROP_STATS[mkt])
+            if mkt in td:
+                x = 1 if x > 0 else 0
+            want = "2" if x == float(line) else "1" if x > float(line) else "0"
+            assert v[j] == want, (kind, player, mkt, line, x, v[j])
+
+
+def test_a_shown_game_s_verdicts_are_its_own_box_score():
+    """The verdicts kept on each shown game are what its own box score says, with the learned ranges stretching the
+    10,000 games' lines wide (football and basketball; hockey and baseball mark theirs through the same mark_shown)."""
+    sys.path.insert(0, str(ROOT / "tests"))
+    import test_sim_game as T
+    legs = [{"player": "HOM Receiver 1", "team": "HOM", "market": "rec_yds", "line": 60.5},
+            {"player": "HOM Receiver 1", "team": "HOM", "market": "receptions", "line": 5.0},
+            {"player": "HOM Back", "team": "HOM", "market": "anytime_td", "line": 0.5},
+            {"player": "Nobody", "team": "HOM", "market": "rec_yds", "line": 10.5}]
+    out = S.run(T._inputs(), trials=600, date="2026-12-07", cal_rounds=2, cal_trials=300, legs=legs,
+                fit={"rec_yds": 1.8, "receptions": 1.8})
+    _verdicts_match_the_box(S, out, td=("anytime_td",))
+    import test_sim_basketball as TB
+    from engine import simcourt as C
+    legs = [{"player": "HOM PG", "team": "HOM", "market": "pts", "line": 24.5},
+            {"player": "HOM PG", "team": "HOM", "market": "pra", "line": 40.5},
+            {"player": "HOM PG", "team": "HOM", "market": "ast", "line": 7.0}]
+    out = C.run(TB._inputs(), trials=600, date="2026-12-06", cal_trials=200, legs=legs, fit={"pts": 1.8, "ast": 1.8})
+    _verdicts_match_the_box(C, out)
+    for src in ("simrink", "simdiamond"):
+        code = (ROOT / "engine" / f"{src}.py").read_text(encoding="utf-8")
+        assert "S.mark_shown(out, shown, lambda leg: leg_outcomes(match, shown, leg), legs)" in code, src
+        assert code.index("runs.shown = S.ShownLines(") < code.index("SFIT.widen(runs.lines, STAT_NAMES, fit)"), src
+
+
+def test_the_slip_offers_a_shown_game_in_which_every_leg_came_in():
+    """2026-12-02 (js/simgame.js watchKinds, watchHTML, watchKind): a slip whose every leg came in during a game shown
+    above offers to play that game: its own verdicts for the props (never the 10,000 games' bits, which the learned
+    ranges stretch), its number among the 10,000 for the game's own lines; a game kept without verdicts is never
+    offered."""
+    node = shutil.which("node") or "/opt/node22/bin/node"
+    if not Path(node).exists():
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
+    doc = dict(_DOC, home="HOM", away="AWY",
+               # the home side won games 5 and 6 (bits 5 and 6); none pushed
+               game_legs=[["", "HOM", "moneyline", 0, "YA==", None]],
+               # the typical game (game 0) says the catches went under, though the bits say over: its own verdicts rule
+               replays={"typical": {"seed": 0, "legs": "100"}, "shootout": {"seed": 5, "legs": "112"},
+                        "blowout": {"seed": 6, "legs": "110"}, "upset": {"seed": 1}})
+    prog = ("global.window = global; global.document = { addEventListener() {} };\n"
+            "global.escapeHtml = (s) => String(s);\n" + js + "\n"
+            "const T = window.QBSim._test, D = T.withGameLegs(JSON.parse(require('fs').readFileSync(0, 'utf8')));\n"
+            "const clicked = [];\n"
+            "const tab = (a, k, on) => ({ getAttribute: (x) => (x === a ? k : null), classList: { contains: () => on },\n"
+            "  click: () => clicked.push(k) });\n"
+            "const viewer = { querySelectorAll: () => [tab('data-scr-kind', 'typical', true), tab('data-scr-kind', 'shootout', false)],\n"
+            "  querySelector: (q) => (q === '.sg-start' ? { hidden: false, click: () => clicked.push('start') } : null),\n"
+            "  scrollIntoView: () => clicked.push('scroll') };\n"
+            "const host = { querySelector: (q) => (q === '#sgp-viewer' ? viewer : null) };\n"
+            "T.watchKind(host, 'shootout'); T.watchKind(host, 'typical');\n"
+            "process.stdout.write(JSON.stringify({\n"
+            "  ab: T.watchKinds(D, [[0, 'over'], [1, 'over']]), a: T.watchKinds(D, [[0, 'over']]),\n"
+            "  win: T.watchKinds(D, [[0, 'over'], [3, 'over']]), lose: T.watchKinds(D, [[3, 'under']]),\n"
+            "  none: T.watchKinds(D, []), html: T.watchHTML(D, [[0, 'over'], [1, 'over']]),\n"
+            "  one: T.watchHTML(D, [[0, 'over']]), slip: T.buildSlipHTML(D, [[0, 'over'], [1, 'over']]),\n"
+            "  old: T.watchKinds(Object.assign({}, D, {replays: {typical: {seed: 0}}}), [[0, 'over']]), clicked}));")
+    with tempfile.TemporaryDirectory() as d:
+        pf = Path(d) / "page.js"
+        pf.write_text(prog, encoding="utf-8")
+        out = subprocess.run([node, str(pf)], input=json.dumps(doc), capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout)
+    # A and B over: the shootout (both over) and the blowout; not the typical game, whose own catches went under
+    assert got["ab"] == ["shootout", "blowout"], got["ab"]
+    assert got["a"] == ["typical", "shootout", "blowout"]
+    # the game's own lines off the 10,000 games' bits at the shown game's number: the home side won 5 and 6, not 0
+    assert got["win"] == ["shootout", "blowout"] and got["lose"] == ["typical"]
+    assert got["none"] == [] and got["old"] == [], "no slip, or a game kept before its verdicts: nothing offered"
+    html = " ".join(got["html"].split())
+    assert "Every leg came in during two of the games above." in html, html
+    assert 'data-watch="shootout">▶ Watch the shootout</button>' in html and "▶ Watch the blowout" in html
+    assert "It came in during three of the games above." in " ".join(got["one"].split())
+    assert "sgb-watch" in got["slip"]
+    # the button: the shootout's own tab in the viewer above; the kind already shown starts from its start button
+    assert got["clicked"] == ["shootout", "scroll", "start", "scroll"], got["clicked"]
+
+
 def test_a_built_parlay_saves_to_my_bets_as_a_slip_the_live_tab_follows():
     """Saved, a built parlay is a My Bets slip (js/slip.js entryOf's shape) whose every leg passes the tracker's own
     check (engine/slipgrade.clean_slip), so the Live tab follows it and the box score settles it."""

@@ -1539,6 +1539,8 @@ def run(inputs: dict, trials: int = TRIALS, date: str = "", cal_rounds: int = CA
     out["props"] = prop_shares(match, runs, props)
     out["parlays"] = parlay_shares(match, runs, parlays)
     out["legs"] = S.leg_bits(lambda leg: leg_outcomes(match, runs, leg), legs)
+    shown = getattr(runs, "shown", None)
+    S.mark_shown(out, shown, lambda leg: leg_outcomes(match, shown, leg), legs)
     out["pairs"] = S.leg_pairs(out["legs"], len(runs))
     out["game_legs"] = S.game_leg_bits(runs.away, runs.home, match.home, inputs.get("spread"), inputs.get("total"))
     out["calibration"] = notes
@@ -1599,6 +1601,8 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
     # THE LEARNED RANGES (engine/simfit, 2026-12-02): each player's lines of a stat the record has fitted stretched
     # about their own median, after the games shown are picked and replayed, before his range and the props and
     # parlays counted on him are read
+    # WATCH IT COME IN (2026-12-02): the shown games' own lines, kept before the stretch (simgame.mark_shown)
+    runs.shown = S.ShownLines(runs.lines, [g["seed"] for g in replays.values()])
     SFIT.widen(runs.lines, STAT_NAMES, fit)
     players = []
     for p, (name, side, position, _num) in enumerate(match.players):

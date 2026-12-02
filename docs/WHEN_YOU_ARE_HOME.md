@@ -9974,6 +9974,13 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Watch it come in** (today). Each shown game keeps its own verdict on every prop the builder lists (its
+  replay's "legs": a character a prop, "1" over, "0" under, "2" a push; engine/simgame.ShownLines keeps the shown
+  games' lines before simfit.widen stretches the 10,000, mark_shown reads them with the engine's own leg_outcomes;
+  all four engines). The slip (js/simgame.js watchKinds / watchHTML) names the shown games in which every leg came
+  in (the game's own lines off the bits at the replay's seed: no player's, so never stretched) with a button each,
+  which presses the viewer's own tab (or its start button for the game already shown) and scrolls up (watchKind).
+  Files played before it carry no verdicts and offer none until they are played again.
 - **The leg that sinks it** (today). The parlay builder's slip, at three legs or more: under each leg, "without it,
   the rest came in N%" (js/simgame.js buildCount's rest: no other leg missed and one came in, a push dropping out),
   and a line naming the leg that was the only one to miss, every other leg coming in, in the most games (only;

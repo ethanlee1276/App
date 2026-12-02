@@ -2072,6 +2072,49 @@ def leg_bits(outcomes_of, legs) -> list:
     return out
 
 
+class ShownLines:
+    """WATCH IT COME IN (2026-12-02): a Runs stand-in holding only the shown games' own lines, kept before
+    simfit.widen stretches the rest (``seeds``: each shown game's index among those played). An engine's
+    leg_outcomes reads nothing of a Runs but ``lines`` and its length, so it reads these as it reads the 10,000."""
+
+    def __init__(self, lines: dict, seeds):
+        self.seeds = sorted({int(i) for i in seeds})
+        self.lines = {k: [arr[i] for i in self.seeds] for k, arr in lines.items()}
+
+    def __len__(self) -> int:
+        return len(self.seeds)
+
+
+def mark_shown(out: dict, shown, outcomes_of, legs) -> int:
+    """Each shown game's own verdict on every prop the page's builder lists, kept on its replay as ``legs``: a
+    character a prop in ``out["legs"]``'s order, "1" over (a scorer: he scored), "0" under, "2" a push.
+    ``outcomes_of(leg)`` is the engine's leg_outcomes over a ShownLines (``shown``). The builder counts the 10,000
+    games off bits read after the learned ranges stretch each player's lines; a shown game is played as it was, so
+    whether a slip came in during it is read here, never off the bits. Returns the replays marked: none when a row
+    would not line up with ``out["legs"]``."""
+    if shown is None or not len(shown):
+        return 0
+    rows: list = [[] for _ in shown.seeds]
+    for leg in legs or []:
+        if not isinstance(leg, dict):
+            continue
+        res = outcomes_of({**leg, "side": "over"})
+        if res is None:
+            continue
+        for j, row in enumerate(rows):
+            row.append("012"[res[j]] if res[j] in (0, 1, 2) else "0")
+    if any(len(row) != len(out.get("legs") or []) for row in rows):
+        return 0
+    at = {seed: j for j, seed in enumerate(shown.seeds)}
+    marked = 0
+    for g in (out.get("replays") or {}).values():
+        j = at.get(g.get("seed")) if isinstance(g, dict) else None
+        if j is not None:
+            g["legs"] = "".join(rows[j])
+            marked += 1
+    return marked
+
+
 def _line_of(x):
     try:
         v = float(x)
@@ -2193,6 +2236,8 @@ def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float = 1.6, 
     out["props"] = prop_shares(match, runs, props)
     out["parlays"] = parlay_shares(match, runs, parlays)
     out["legs"] = leg_bits(lambda leg: leg_outcomes(match, runs, leg), legs)
+    shown = getattr(runs, "shown", None)
+    mark_shown(out, shown, lambda leg: leg_outcomes(match, shown, leg), legs)
     out["pairs"] = leg_pairs(out["legs"], len(runs))
     out["game_legs"] = game_leg_bits(runs.away, runs.home, match.home, inputs.get("spread"), inputs.get("total"))
     out["calibration"] = notes
@@ -2248,6 +2293,8 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
     # THE LEARNED RANGES (engine/simfit, 2026-12-02): each player's lines of a stat the record has fitted stretched
     # about their own median, after the games shown are picked and replayed, before his range and the props and
     # parlays counted on him are read
+    # WATCH IT COME IN (2026-12-02): the shown games' own lines, kept before the stretch (mark_shown)
+    runs.shown = ShownLines(runs.lines, [g["seed"] for g in replays.values()])
     SFIT.widen(runs.lines, STAT_NAMES, fit)
     players = []
     for p, (name, side, position) in enumerate(match.players):

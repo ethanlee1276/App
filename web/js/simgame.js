@@ -2605,6 +2605,59 @@
     }
     paintSlip(el, doc);
   }
+  /* WATCH IT COME IN (2026-12-02): each game shown above carries its own verdict on every prop the builder lists
+     (engine/simgame.mark_shown: a character a prop, "1" over, "0" under, "2" a push, read off the game as it was
+     played, never off the 10,000 games' bits, which the learned ranges stretch), and its number among the 10,000 (its
+     seed) for the game's own lines. A slip whose every leg came in during a shown game offers to play that game in the
+     viewer above. */
+  const WATCH_ORDER = ["typical", "upset", "thriller", "shootout", "defense", "grinder", "goalfest", "duel", "slugfest",
+    "blowout", "extras", "comeback"];
+  const WATCH_WORDS = { typical: "the typical game", upset: "the upset", thriller: "the nail-biter",
+    shootout: "the shootout", defense: "the defensive battle", grinder: "the grinder", goalfest: "the goal fest",
+    slugfest: "the slugfest", blowout: "the blowout", extras: "the extra-innings game", comeback: "the comeback" };
+  const watchWords = (k) => (k === "duel" ? (LG === "mlb" ? "the pitchers’ duel" : "the goalie duel") : WATCH_WORDS[k] || "");
+  // the shown games in which every leg came in, a pushed leg dropping out as a book settles it
+  function watchKinds(doc, picks) {
+    const reps = (doc && doc.replays) || {}, legs = (doc && doc.legs) || [], n = Number((doc || {}).trials) || 0;
+    const props = legs.filter((l) => !isGameLeg(l)).length;
+    if (!picks.length) return [];
+    return WATCH_ORDER.filter((k) => {
+      const g = reps[k], v = g && typeof g.legs === "string" ? g.legs : "", t = g ? Number(g.seed) : -1;
+      if (!watchWords(k) || v.length !== props || !(Number.isInteger(t) && t >= 0 && t < n)) return false;
+      let hits = 0;
+      for (const [i, side] of picks) {
+        const leg = legs[i];
+        if (!leg) return false;
+        // the game's own lines are no player's, so the 10,000 games' bits are the game's own
+        const c = isGameLeg(leg) ? (bitAt(bitsOf(leg[5]), t) ? "2" : bitAt(bitsOf(leg[4]), t) ? "1" : "0") : v[i];
+        if (c === "2") continue;
+        if (c !== (side === "under" ? "0" : "1")) return false;
+        hits += 1;
+      }
+      return hits > 0;
+    });
+  }
+  function watchHTML(doc, picks) {
+    const ks = watchKinds(doc, picks);
+    if (!ks.length) return "";
+    const who = picks.length === 1 ? "It" : "Every leg";
+    const where = ks.length === 1 ? `${watchWords(ks[0])} above` : `${SMALL_N[ks.length] || ks.length} of the games above`;
+    return `<div class="sgb-watch"><p class="sgl-lede">${who} came in during ${esc(where)}.</p>${ks.map((k) => `<button
+      type="button" class="btn-quiet sgb-watch-btn" data-watch="${esc(k)}">▶ Watch ${esc(watchWords(k))}</button>`).join("")}</div>`;
+  }
+  // the kind picked plays in the viewer above (its own tab, which starts it), or from the start if it is the one shown
+  function watchKind(host, k) {
+    const v = host && host.querySelector("#sgp-viewer");
+    if (!v) return;
+    const attrs = ["data-sg-kind", "data-scr-kind", "data-srk-kind", "data-sdm-kind"];
+    const tab = [...v.querySelectorAll(".sg-kind")].find((b) => attrs.some((a) => b.getAttribute(a) === k));
+    if (tab && !tab.classList.contains("on")) tab.click();
+    else {
+      const start = v.querySelector(".sg-start");
+      if (start && !start.hidden) start.click();
+    }
+    if (typeof v.scrollIntoView === "function") v.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   function buildSlipHTML(doc, picks) {
     if (!picks.length) return `<p class="sgb-empty">No legs yet: pick a side, an Over or an Under below (up to ${BUILD_MAX}).</p>`;
     const c = buildCount(doc, picks), p = c.n ? c.won / c.n : 0, settled = c.n - c.voids;
@@ -2625,7 +2678,8 @@
           multiplied)</span></div>` : ""}
         <div class="sgr-tile"><b>${esc(settled > 0 && c.won ? fairOdds(c.won / settled) : "—")}</b><span>fair odds by the
           sims’ count</span></div></div>
-      ${lean ? `<p class="sgl-lede">${esc(lean)}.</p>` : ""}${sinker}${picks.length === 1 ? ridersHTML(doc, picks[0]) : ""}
+      ${lean ? `<p class="sgl-lede">${esc(lean)}.</p>` : ""}${sinker}${watchHTML(doc, picks)}${
+        picks.length === 1 ? ridersHTML(doc, picks[0]) : ""}
       ${saveHTML(doc, picks)}<button type="button" class="btn-quiet sgb-clear">Clear the slip</button>`;
   }
   function ridersHTML(doc, pick) {
@@ -2718,7 +2772,11 @@
     paintSlip(el, doc);
     el.addEventListener("click", (e) => {
       const side = e.target.closest(".sgb-side, .sgb-add"), drop = e.target.closest(".sgb-x");
-      const pair = e.target.closest(".sgb-pair");
+      const pair = e.target.closest(".sgb-pair"), watch = e.target.closest(".sgb-watch-btn");
+      if (watch) {
+        watchKind(host, watch.dataset.watch);
+        return;
+      }
       if (pair) {
         // both legs of a pair on the slip (a leg already on it keeps its place, its side set to the pair's)
         [pair.dataset.a, pair.dataset.b].forEach((x) => {
@@ -2816,7 +2874,7 @@
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
-      qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, sinkerOf, builderHTML,
+      qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, sinkerOf, watchKinds, watchHTML, watchKind, builderHTML,
       buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,
       decorate, picksNowHTML, withGameLegs, buildLegWords, movedNote, listHTML, renderBox, touchOf, recapOf } };
 })();
