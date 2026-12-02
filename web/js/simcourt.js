@@ -418,9 +418,16 @@
     ACTIVE = st;
     const kinds = KINDS.filter(([k]) => sim.replays[k]);
     const fav = sim.p_home_win >= 0.5 ? sim.home : sim.away, dog = fav === sim.home ? sim.away : sim.home;
+    // a tail kind's own cut, as its file says it (engine/simgame.tail_cut, 2026-12-02: the outer fifth, its game one a book
+    // lists); a file played before it keeps its words
+    const kindCut = (k, more, fewer, old) => {
+      const c = (sim.replays[k] || {}).cut;
+      return c == null ? old : more ? `${c} or more ${more}` : `${c} or fewer ${fewer}`;
+    };
     const kindSub = { typical: `the median of all ${Number(sim.trials || 10000).toLocaleString()}`, upset: `${dog} wins`,
-      thriller: "by 3 or fewer, or overtime", shootout: "the top tenth of scoring", grinder: "the bottom tenth of scoring",
-      blowout: `${fav} by 20 or more`, comeback: "won from 15 down" };
+      thriller: "by 3 or fewer, or overtime", shootout: kindCut("shootout", "points", "", "the top tenth of scoring"),
+      grinder: kindCut("grinder", "", "points", "the bottom tenth of scoring"),
+      blowout: `${fav} by ${(sim.replays.blowout || {}).cut ?? 20} or more`, comeback: "won from 15 down" };
     const title = (k) => (KINDS.find(([x]) => x === k) || [, ""])[1];
     el.innerHTML = `${head}
       <div class="sg scr" style="--sg-a:${esc(st.brand[0])};--sg-h:${esc(st.brand[1])};--wa:${esc(st.brand[0])};--wh:${esc(st.brand[1])}">

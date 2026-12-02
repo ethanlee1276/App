@@ -1360,8 +1360,16 @@
     ACTIVE = st;
     const kinds = KINDS.filter(([k]) => sim.replays[k]);
     const fav = sim.p_home_win >= 0.5 ? sim.home : sim.away, dog = fav === sim.home ? sim.away : sim.home;
+    // a tail kind's own cut, as its file says it (engine/simgame.tail_cut, 2026-12-02: the outer fifth, its game one a book
+    // lists); a file played before it keeps its words
+    const kindCut = (k, more, fewer, old) => {
+      const c = (sim.replays[k] || {}).cut;
+      return c == null ? old : more ? `${c} or more ${more}` : `${c} or fewer ${fewer}`;
+    };
     const kindSub = { typical: "the median of all 10,000", upset: `${dog} wins`, thriller: "by 3 or fewer, or overtime",
-      shootout: "the top tenth of scoring", defense: "the bottom tenth of scoring", blowout: `${fav} by 17 or more` };
+      shootout: kindCut("shootout", "points", "", "the top tenth of scoring"),
+      defense: kindCut("defense", "", "points", "the bottom tenth of scoring"),
+      blowout: `${fav} by ${(sim.replays.blowout || {}).cut ?? 17} or more` };
     const recap = recapOf(sim, st.game);
     el.innerHTML = `${head}
       <div class="sg" style="--sg-a:${esc(st.brand[0])};--sg-h:${esc(st.brand[1])}">

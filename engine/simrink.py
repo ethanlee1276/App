@@ -1576,16 +1576,20 @@ def _key_players(match: Match, runs: Runs) -> list:
     return [k for k in out if k in runs.lines]
 
 
-def pick_game(runs: Runs, keys: list, members: list, around: list | None = None, ending: bool = False) -> int | None:
+def pick_game(runs: Runs, keys: list, members: list, around: list | None = None, ending: bool = False,
+              aim: dict | None = None) -> int | None:
     """Of the games in ``members``, the median one: nearest the median margin and total, then nearest each key
     line's median (engine/simgame.pick_game's rule). ``ending``: the way most of them end counts too (a game that
-    went to extra time is a step further from a typical game most of which end in regulation, and the other way)."""
+    went to extra time is a step further from a typical game most of which end in regulation, and the other way).
+    ``aim``: a tail kind's score to sit nearest (simgame.tail_cut), the rest matched to the games nearest it."""
     if not members:
         return None
-    pool = members if around is None else around
+    pool = S.aim_pool(runs, members, aim) if aim else members if around is None else around
     pm = [runs.home[i] - runs.away[i] for i in pool]
     pt = [runs.home[i] + runs.away[i] for i in pool]
     mm, mt = _quantile(sorted(pm), 0.5), _quantile(sorted(pt), 0.5)
+    if aim:
+        mm, mt = aim.get("margin", mm), aim.get("total", mt)
     sm, stt = S._spread(pm), S._spread(pt)
     cols = []
     for k in keys:
@@ -1610,28 +1614,32 @@ def pick_game(runs: Runs, keys: list, members: list, around: list | None = None,
     return best
 
 
+#: Hockey's words, each tail kind's own reach (simgame.tail_cut): a goal fest is 8 goals or more, a goalie duel 3 or
+#: fewer, a blowout the favourite by 4 or more, however much the outer fifth allows.
+FEST_GOALS = 8
+DUEL_GOALS = 3
+BLOWOUT_BY = 4
+
+
 def kinds(runs: Runs, fav: int) -> dict:
-    """The games each replay is chosen from: ``{kind: (indexes, share)}`` — the typical game (the favourite's
+    """The games each replay is chosen from: ``{kind: (indexes, share, aim)}`` — the typical game (the favourite's
     wins), the upset, the nail-biter (one goal or extra time), the goal fest and the goalie duel (the top and bottom
-    tenth of goals), the blowout (four goals or more) and the comeback (a win from two down or more)."""
+    fifth of goals, at least 8 and at most 3), the blowout (four goals or more) and the comeback (a win from two down
+    or more); ``aim``, a tail kind's cut and the score its game shown sits nearest (simgame.tail_kinds)."""
     n = len(runs)
     idx = range(n)
     fav_wins = [i for i in idx if (runs.home[i] > runs.away[i]) == bool(fav)]
     dog_wins = [i for i in idx if (runs.home[i] > runs.away[i]) != bool(fav)]
-    tots = sorted(runs.home[i] + runs.away[i] for i in idx)
-    hi, lo = _quantile(tots, 0.9), _quantile(tots, 0.1)
     share = (lambda xs: len(xs) / n if n else 0.0)
-    out = {"typical": (fav_wins, share(fav_wins)), "upset": (dog_wins, share(dog_wins))}
+    out = {"typical": (fav_wins, share(fav_wins), None), "upset": (dog_wins, share(dog_wins), None)}
     close = [i for i in idx if abs(runs.home[i] - runs.away[i]) <= 1 or runs.ot[i]]
-    fest = [i for i in idx if runs.home[i] + runs.away[i] >= max(hi, 8)]
-    duel = [i for i in idx if runs.home[i] + runs.away[i] <= min(lo, 3)]
-    blow = [i for i in fav_wins if abs(runs.home[i] - runs.away[i]) >= 4]
+    tails = S.tail_kinds(runs, fav, FEST_GOALS, DUEL_GOALS, BLOWOUT_BY)
     back = [i for i in idx if runs.deep[i] >= 2]
-    out["thriller"] = (close, share(close))
-    out["goalfest"] = (fest, share(fest))
-    out["duel"] = (duel, share(duel))
-    out["blowout"] = (blow, share(blow))
-    out["comeback"] = (back, share(back))
+    out["thriller"] = (close, share(close), None)
+    for kind, tail in (("goalfest", "fest"), ("duel", "low"), ("blowout", "blow")):
+        members, aim = tails[tail]
+        out[kind] = (members, share(members), aim)
+    out["comeback"] = (back, share(back), None)
     return out
 
 
@@ -2001,15 +2009,17 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
     groups = kinds(runs, fav)
     replays = {}
     every = list(range(n))
-    for kind_name, (members, share) in groups.items():
+    for kind_name, (members, share, aim) in groups.items():
         if kind_name != "typical" and (share < 0.02 or len(members) < 40):
             continue
         i = pick_game(runs, keys, members, around=every if kind_name == "typical" else None,
-                      ending=kind_name in ("typical", "upset", "blowout", "goalfest", "duel"))
+                      ending=kind_name in ("typical", "upset", "blowout", "goalfest", "duel"), aim=aim)
         if i is None:
             continue
         g = replay(match, base, i)
         g["share"] = round(share, 4)
+        if aim:
+            g["cut"] = aim["cut"]
         replays[kind_name] = g
     sp = match.spread
     cover = sum(1 for m in marg if m + sp > 0)

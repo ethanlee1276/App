@@ -78,6 +78,11 @@ KEEP_DAYS = 3
 #: priced prop as the games played it ("legs", simgame.leg_bits) is played once more (from the same seeds: the same
 #: games, now with the props counted) as the passes' budgets allow.
 LEGS_KEY = "-legs1"
+#: THE GAMES SHOWN ARE ONES A BOOK LISTS (2026-12-02, engine/simgame.tail_cut): every file is keyed on it too, so a
+#: game whose shootout, low-scoring game and blowout were the middle of their tails (a one-in-twenty score past the
+#: alternate lines books list) is played once more from the same seeds: the same 10,000 games, so the learned ranges
+#: and the record stand, its tail kinds' games chosen again.
+SHOWN_KEY = "-shown2"
 #: A PASS'S BUDGET STARTS WHEN ITS SLATE IS READ (2026-12-02), and its first game is played whatever the clock says
 #: (`spent`): on the sim lane the read is niced below every board build too, and college basketball's (fifty-odd games'
 #: inputs) took 311 s on the box against the lane's 300 s budget, so its passes ended with every game left for later
@@ -782,7 +787,7 @@ def main(argv=None) -> int:
         # a game whose parlays have posted is played again once, to count them (simgameboard.game_parlays)
         bases[fname] = key_of(inputs)
         key = bases[fname] + ("-" + SB.parlays_key(tickets) if tickets else "") + (
-            "-fit:" + SF.key(learned) if learned else "") + LEGS_KEY
+            "-fit:" + SF.key(learned) if learned else "") + LEGS_KEY + SHOWN_KEY
         have = _load(kept[fname]) if fname in kept else None
         if have:
             rosters[fname] = [r[0] for r in have.get("roster") or [] if isinstance(r, (list, tuple)) and r]

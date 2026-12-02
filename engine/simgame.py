@@ -1745,17 +1745,67 @@ def _spread(xs) -> float:
     return max(v ** 0.5, 1.0)
 
 
-def pick_game(runs: Runs, keys: list, members: list, around: list | None = None) -> int | None:
+#: THE GAMES SHOWN ARE ONES A BOOK LISTS (2026-12-02; Ethan: "some of the final scores I'm not even able to bet, as in
+#: they're locked, as in they probably won't happen"). A tail kind's game was the middle of its tail: the shootout and
+#: the defensive battle the middle of the top and bottom tenth of totals, the blowout the middle of the favourite's
+#: wins by 17 or more. That middle sits about 1.6 spreads from the median, a one-in-twenty score: on the test games
+#: the NBA's 261 and 197 on a 228.5 total, football's 69 and 25 on a 46.5, baseball's 16 and 3 runs on an 8.5, every
+#: one past the alternate lines books list (they stop at about a one-in-ten price; the engines' own spreads are the
+#: real games': football's totals 13.3 about the line against the 2015-2025 closes' 13.2, the NBA's 20.0 against
+#: 19.2 about a rating in 2025-26). A tail kind is now the outer KIND_EDGE of the games (never short of its word's
+#: own reach: a goal fest's 8 goals) and its game is the one nearest KIND_SHOW deep: about a spread out, the
+#: likeliest game of its kind an alternate line prices at about +450 (`tail_cut`).
+KIND_EDGE = 0.20
+KIND_SHOW = 0.15
+#: A football blowout: the favourite by 17 or more (three scores), however much the edge allows.
+BLOWOUT_BY = 17
+
+
+def tail_cut(xs, up: bool, word=None) -> tuple:
+    """A tail kind's ``(edge, show)`` over the games' sorted values ``xs`` (totals, or the favourite's margins): its
+    games reach ``edge``, the value whose share of games at it or beyond (``up``: at or above; else at or below) is
+    nearest KIND_EDGE, never short of the word's own reach ``word``; its game shown sits nearest ``show``, the value
+    furthest past the edge that KIND_SHOW of the games still reach, or the edge itself. A whole goal or run is a big
+    step (hockey's 9 goals are a fifth of its games, 10 a tenth): the shown score stays the one a fifth reach."""
+    n = len(xs)
+    if not n:
+        return None, None
+
+    def deep(v):
+        return (n - bisect.bisect_left(xs, v)) / n if up else bisect.bisect_right(xs, v) / n
+    vals = sorted(set(xs), reverse=not up)
+    edge = min(vals, key=lambda v: (abs(deep(v) - KIND_EDGE), deep(v)))
+    if word is not None:
+        edge = max(edge, word) if up else min(edge, word)
+    past = [v for v in vals if (v >= edge if up else v <= edge) and deep(v) >= KIND_SHOW]
+    show = (max(past) if up else min(past)) if past else edge
+    return edge, show
+
+
+def aim_pool(runs, members: list, aim: dict) -> list:
+    """The games of a tail kind nearest its aimed score (`tail_cut`'s show): the middle the game shown is matched to,
+    so its touchdowns and lines go with its score, not with the far end of the tail."""
+    if "total" in aim:
+        near = sorted(members, key=lambda i: abs(runs.home[i] + runs.away[i] - aim["total"]))
+    else:
+        near = sorted(members, key=lambda i: abs(runs.home[i] - runs.away[i] - aim["margin"]))
+    return near[:max(40, len(near) // 3)]
+
+
+def pick_game(runs: Runs, keys: list, members: list, around: list | None = None, aim: dict | None = None) -> int | None:
     """Of the games in ``members`` (indexes into ``runs``), the median one: nearest the median margin
     and total, then nearest each key line's median. The medians are taken over ``around`` (default:
     the members themselves) — the typical game is chosen from the games the median's winner wins, but
-    matched to the medians of every game played."""
+    matched to the medians of every game played. ``aim`` (a tail kind's, `kinds`): the game nearest its
+    ``total`` or home ``margin`` instead, the rest matched to the games nearest it (`aim_pool`)."""
     if not members:
         return None
-    pool = members if around is None else around
+    pool = aim_pool(runs, members, aim) if aim else members if around is None else around
     pm = [runs.home[i] - runs.away[i] for i in pool]
     pt = [runs.home[i] + runs.away[i] for i in pool]
     mm, mt = _quantile(sorted(pm), 0.5), _quantile(sorted(pt), 0.5)
+    if aim:
+        mm, mt = aim.get("margin", mm), aim.get("total", mt)
     sm, stt = _spread(pm), _spread(pt)
     marg = [runs.home[i] - runs.away[i] for i in members]
     tot = [runs.home[i] + runs.away[i] for i in members]
@@ -1786,25 +1836,43 @@ def pick_game(runs: Runs, keys: list, members: list, around: list | None = None)
     return best
 
 
+def tail_kinds(runs, fav: int, fest_word=None, low_word=None, blow_word=None) -> dict:
+    """The three tail kinds every engine shares, by `tail_cut`: ``{"fest": .., "low": .., "blow": ..}``, each
+    ``(indexes, aim)`` — the high and low totals and the favourite's big wins, ``aim`` the kind's own ``cut`` (its
+    edge, said on the page) and the score its game shown sits nearest (``total``, or the home ``margin``)."""
+    n = len(runs)
+    idx = range(n)
+    sgn = 1 if fav else -1
+    tots = sorted(runs.home[i] + runs.away[i] for i in idx)
+    fms = sorted((runs.home[i] - runs.away[i]) * sgn for i in idx)
+    hi, hi_show = tail_cut(tots, True, fest_word)
+    lo, lo_show = tail_cut(tots, False, low_word)
+    big, big_show = tail_cut(fms, True, blow_word)
+    if hi is None:
+        return {"fest": ([], None), "low": ([], None), "blow": ([], None)}
+    big = max(big, 1)
+    return {"fest": ([i for i in idx if runs.home[i] + runs.away[i] >= hi], {"cut": hi, "total": hi_show}),
+            "low": ([i for i in idx if runs.home[i] + runs.away[i] <= lo], {"cut": lo, "total": lo_show}),
+            "blow": ([i for i in idx if (runs.home[i] - runs.away[i]) * sgn >= big],
+                     {"cut": big, "margin": max(big_show, big) * sgn})}
+
+
 def kinds(runs: Runs, fav: int) -> dict:
-    """The games each replay is chosen from: ``{kind: (indexes, share)}``. ``fav`` is 1 when the home
-    team is the simulation's favourite (the side the median margin falls on)."""
+    """The games each replay is chosen from: ``{kind: (indexes, share, aim)}``. ``fav`` is 1 when the home
+    team is the simulation's favourite (the side the median margin falls on); ``aim`` is a tail kind's (the
+    shootout's, the defensive battle's, the blowout's: `tail_kinds`), None for the rest."""
     n = len(runs)
     idx = range(n)
     fav_wins = [i for i in idx if (runs.home[i] > runs.away[i]) == bool(fav) and runs.home[i] != runs.away[i]]
     dog_wins = [i for i in idx if (runs.home[i] < runs.away[i]) == bool(fav) and runs.home[i] != runs.away[i]]
-    tots = sorted(runs.home[i] + runs.away[i] for i in idx)
-    hi, lo = _quantile(tots, 0.9), _quantile(tots, 0.1)
-    out = {"typical": (fav_wins, len(fav_wins) / n if n else 0.0),
-           "upset": (dog_wins, len(dog_wins) / n if n else 0.0)}
-    shoot = [i for i in idx if runs.home[i] + runs.away[i] >= hi]
-    grind = [i for i in idx if runs.home[i] + runs.away[i] <= lo]
-    blow = [i for i in fav_wins if abs(runs.home[i] - runs.away[i]) >= 17]
+    share = (lambda xs: len(xs) / n if n else 0.0)
+    tails = tail_kinds(runs, fav, blow_word=BLOWOUT_BY)
     close = [i for i in idx if abs(runs.home[i] - runs.away[i]) <= 3 or runs.ot[i]]
-    out["shootout"] = (shoot, len(shoot) / n if n else 0.0)
-    out["defense"] = (grind, len(grind) / n if n else 0.0)
-    out["blowout"] = (blow, len(blow) / n if n else 0.0)
-    out["thriller"] = (close, len(close) / n if n else 0.0)
+    out = {"typical": (fav_wins, share(fav_wins), None), "upset": (dog_wins, share(dog_wins), None)}
+    for kind, tail in (("shootout", "fest"), ("defense", "low"), ("blowout", "blow")):
+        members, aim = tails[tail]
+        out[kind] = (members, share(members), aim)
+    out["thriller"] = (close, share(close), None)
     return out
 
 
@@ -2360,14 +2428,16 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
     match.seat_defense()
     replays = {}
     every = list(range(n))
-    for kind_name, (members, share) in groups.items():
+    for kind_name, (members, share, aim) in groups.items():
         if kind_name != "typical" and (share < 0.02 or len(members) < 40):
             continue
-        i = pick_game(runs, keys, members, around=every if kind_name == "typical" else None)
+        i = pick_game(runs, keys, members, around=every if kind_name == "typical" else None, aim=aim)
         if i is None:
             continue
         g = replay(match, base, i, mu_wp, sd)
         g["share"] = round(share, 4)
+        if aim:
+            g["cut"] = aim["cut"]
         replays[kind_name] = g
     # what every game said, counted
     cover = sum(1 for m in marg if m + match.spread > 0)

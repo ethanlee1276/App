@@ -248,7 +248,9 @@ def test_a_game_plays_to_its_market_and_each_man_his_minutes():
         if kind == "thriller":
             assert abs(margin) <= 3 or g["ot"]
         if kind == "blowout":
-            assert won == fav and abs(margin) >= 20
+            # the favourite's biggest fifth of wins, never under 15 (engine/simgame.tail_cut, 2026-12-02: 20 was a
+            # one-in-twenty margin on a near pick'em, past every alternate spread)
+            assert won == fav and abs(margin) >= g["cut"] >= C.BLOWOUT_BY
         if kind == "comeback":
             hole, sc = 0, [0, 0]
             for r in g["plays"]:

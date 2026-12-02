@@ -1070,16 +1070,20 @@ def _key_players(match: Match, runs: Runs) -> list:
     return [k for k in out if k in runs.lines]
 
 
-def pick_game(runs: Runs, keys: list, members: list, around: list | None = None, ending: bool = False) -> int | None:
+def pick_game(runs: Runs, keys: list, members: list, around: list | None = None, ending: bool = False,
+              aim: dict | None = None) -> int | None:
     """Of the games in ``members``, the median one: nearest the median margin and total, then nearest each key
     line's median (engine/simgame.pick_game's rule). ``ending``: a game that went to extra innings is a step further
-    from a typical game most of which end in nine, and the other way."""
+    from a typical game most of which end in nine, and the other way. ``aim``: a tail kind's score to sit nearest
+    (simgame.tail_cut), the rest matched to the games nearest it."""
     if not members:
         return None
-    pool = members if around is None else around
+    pool = S.aim_pool(runs, members, aim) if aim else members if around is None else around
     pm = [runs.home[i] - runs.away[i] for i in pool]
     pt = [runs.home[i] + runs.away[i] for i in pool]
     mm, mt = _quantile(sorted(pm), 0.5), _quantile(sorted(pt), 0.5)
+    if aim:
+        mm, mt = aim.get("margin", mm), aim.get("total", mt)
     sm, stt = S._spread(pm), S._spread(pt)
     cols = []
     for k in keys:
@@ -1104,30 +1108,34 @@ def pick_game(runs: Runs, keys: list, members: list, around: list | None = None,
     return best
 
 
+#: Baseball's words, each tail kind's own reach (simgame.tail_cut): a slugfest is 13 runs or more, a pitchers' duel
+#: 4 or fewer, a blowout the favourite by 5 or more, however much the outer fifth allows.
+FEST_RUNS = 13
+DUEL_RUNS = 4
+BLOWOUT_BY = 5
+
+
 def kinds(runs: Runs, fav: int) -> dict:
-    """The games each replay is chosen from: ``{kind: (indexes, share)}`` — the typical game (the favourite's wins),
-    the upset, the slugfest and the pitchers' duel (the top and bottom tenth of runs), the blowout (five runs or
-    more), the extra-inning game and the comeback (a win from three down or more)."""
+    """The games each replay is chosen from: ``{kind: (indexes, share, aim)}`` — the typical game (the favourite's
+    wins), the upset, the slugfest and the pitchers' duel (the top and bottom fifth of runs, at least 13 and at most
+    4), the blowout (five runs or more), the extra-inning game and the comeback (a win from three down or more);
+    ``aim``, a tail kind's cut and the score its game shown sits nearest (simgame.tail_kinds)."""
     n = len(runs)
     idx = range(n)
     fav_wins = [i for i in idx if (runs.home[i] > runs.away[i]) == bool(fav)]
     dog_wins = [i for i in idx if (runs.home[i] > runs.away[i]) != bool(fav)]
-    tots = sorted(runs.home[i] + runs.away[i] for i in idx)
-    hi, lo = _quantile(tots, 0.9), _quantile(tots, 0.1)
 
     def share(xs):
         return len(xs) / n if n else 0.0
-    out = {"typical": (fav_wins, share(fav_wins)), "upset": (dog_wins, share(dog_wins))}
-    fest = [i for i in idx if runs.home[i] + runs.away[i] >= max(hi, 13)]
-    duel = [i for i in idx if runs.home[i] + runs.away[i] <= min(lo, 4)]
-    blow = [i for i in fav_wins if abs(runs.home[i] - runs.away[i]) >= 5]
+    out = {"typical": (fav_wins, share(fav_wins), None), "upset": (dog_wins, share(dog_wins), None)}
+    tails = S.tail_kinds(runs, fav, FEST_RUNS, DUEL_RUNS, BLOWOUT_BY)
     extras = [i for i in idx if runs.inn[i] > 9]
     back = [i for i in idx if runs.deep[i] >= 3]
-    out["slugfest"] = (fest, share(fest))
-    out["duel"] = (duel, share(duel))
-    out["blowout"] = (blow, share(blow))
-    out["extras"] = (extras, share(extras))
-    out["comeback"] = (back, share(back))
+    for kind, tail in (("slugfest", "fest"), ("duel", "low"), ("blowout", "blow")):
+        members, aim = tails[tail]
+        out[kind] = (members, share(members), aim)
+    out["extras"] = (extras, share(extras), None)
+    out["comeback"] = (back, share(back), None)
     return out
 
 
@@ -1482,15 +1490,17 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
     groups = kinds(runs, fav)
     replays = {}
     every = list(range(n))
-    for kind_name, (members, share) in groups.items():
+    for kind_name, (members, share, aim) in groups.items():
         if kind_name != "typical" and (share < 0.02 or len(members) < 40):
             continue
         i = pick_game(runs, keys, members, around=every if kind_name == "typical" else None,
-                      ending=kind_name in ("typical", "upset", "blowout", "slugfest", "duel"))
+                      ending=kind_name in ("typical", "upset", "blowout", "slugfest", "duel"), aim=aim)
         if i is None:
             continue
         g = replay(match, base, i)
         g["share"] = round(share, 4)
+        if aim:
+            g["cut"] = aim["cut"]
         replays[kind_name] = g
     rl = match.run_line
     cover = sum(1 for m in marg if m + rl > 0)

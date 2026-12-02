@@ -9974,6 +9974,26 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Every sim's kinds show a score a book lists** (today). "make sure you do our fix on the final scores for every
+  single simulation, for every sport and every variation of simulation we have for the typical game and defensive
+  battle ... some of the final scores I'm not even able to bet, as in they're locked, as in they probably won't
+  happen". Measured on every engine's test game (each kind's shown final against the share of the sims at least as far
+  out on its side): the shootout, the low-scoring game (defensive battle, grinder, goalie and pitchers' duel) and the
+  blowout were the middle of their tails, reached by 4-9% of the games (NBA 261 and 197 on 228.5, NFL 69 and 25 on
+  46.5, CFB 83 and 34 on 55.5, MLB 16 and 3 runs on 8.5, NBA blowout by 25), past the alternate lines books list. The
+  games themselves were not the fault: football's totals spread 13.3 about the line against the 2015-2025 closes'
+  13.2 (games.csv), the NBA's 20.0 against 19.2 about a 20-game rating in 2025-26's 999 games (an upper bound for the
+  close). Now a tail kind is the outer fifth (engine/simgame KIND_EDGE 0.20, `tail_cut`), never short of its word
+  (NHL goal fest 8+, duel 3 or fewer, blowout 4+; MLB slugfest 13+, duel 4 or fewer, blowout 5+; NFL blowout 17+; the
+  basketball blowout 15+, from 20), and its game is the furthest score a sixth still reach (KIND_SHOW 0.15),
+  matched to the games nearest it (`aim_pool`): reached by 15-17% now in basketball and football (NBA 249 and 209,
+  blowout by 17; NFL 60 and 33, by 19), 13-19% in baseball (13 and 4 runs, by 5) and 11-21% in hockey (9 and 3 goals,
+  by 4: the words' own reach). The typical game, the upset, the nail-biter, the comeback and extra innings keep their
+  rules (each reached by an eighth of the games or more already). The
+  file carries each tail kind's `cut` and every viewer's tab says it ("249 or more points"); baseball's said "by 6 or
+  more" while its engine counted 5. simgame_build SHOWN_KEY plays every kept file once more from the same seeds, tier
+  0 soonest first; no engine VERSION moved, so the learned ranges and the record stand. UFC's kinds are ways a fight
+  ends (every round and method is a listed prop): unchanged. tests/test_sim_games_shown_are_bettable.py.
 - **Basketball sims: each man plays his own game; what every sim reads** (today). "dial in the nba simulations more
   ... A lot of the final scores and shit we come up with for nba isn't even bettable bc it's so wonky". The team level
   held up on real rosters (each game's win and over chances within a point or two of the market, the margin's spread

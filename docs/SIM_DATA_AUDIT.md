@@ -60,6 +60,12 @@ No new source is needed for any of these: the tables are filled every night.
   rotation line, not six, so its box score reads like the typical lines.
   (tests/test_basketball_sims_play_each_man_his_own_game.py).
 
+- Every league's tail kinds (the shootout, the low-scoring game, the blowout) show a score a book lists. Their games
+  were the middle of the top and bottom tenth, reached by one game in twenty (the NBA's 261 and 197 on a 228.5
+  total); now each kind is the outer fifth and its game one a sixth of the games reach (249 and 209), hockey's and
+  baseball's words kept (a goal fest is 8 goals or more). The engines' spreads were already the real games'
+  (football's totals 13.3 about the line, the closes' 13.2). (tests/test_sim_games_shown_are_bettable.py)
+
 ## The order I would build next
 
 1. Basketball defence by zone and passer pairs (the data is in hand). Each is measured on the same replay of real
