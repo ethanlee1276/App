@@ -9952,6 +9952,14 @@ order:
   our own number on the same graded picks, and the posted parlays three ways (the sims with every leg in one game,
   our posted chance, and the legs' own chances multiplied); a finished game's page lists each player's real line
   against his range and each of our picks and parlays on it beside what the sims gave it, for three days.
+- **Build a parlay from any game** (today). Each Sim Game page lists every priced prop on the game, each side with
+  the share of the 10,000 games it came in; a member picks up to six legs and the page counts the games in which
+  every one came in together (a pushed leg drops out, as a book settles it), beside the legs' own chances multiplied
+  and fair odds from that count. Legs that move together (a passer's yards and his top receiver's) come in together
+  more often than their chances multiplied, and the builder shows by how much; one leg on the slip lists the
+  three legs that came in with it most against their chances multiplied. Each file carries a bit a game for
+  each prop (about 1.7 KB of the file each, 120 props at most), so every game is played once more from its same seeds to carry
+  them; the box works through them pass by pass. The sims' count, not a price or a pick.
 - **Learning from it** (today). After every record pass each league's ranges are fitted stat by stat to where the real
   lines fell (eight in ten belong inside the 10th to 90th): a stat moves only once 150 graded lines say so, pulled
   toward no change, held between 0.85 and 1.25 and moved in steps of 0.025, and only the current engine's own games

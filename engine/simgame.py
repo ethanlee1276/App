@@ -36,6 +36,7 @@ Standard library only.
 
 from __future__ import annotations
 
+import base64
 import bisect
 import hashlib
 import json
@@ -2032,13 +2033,52 @@ def parlay_shares(match: Match, runs: Runs, tickets) -> list:
     return out
 
 
+# ---- the page's parlay builder ---------------------------------------------------------------------------------------
+#: BUILD YOUR OWN PARLAY (2026-12-02). Every priced prop on the game as the games played it, so the Sim Game page can
+#: count any legs a reader picks across every one of them: a bit a game for the over and one for a push.
+_BIT_TABLES: dict = {}
+
+
+def bits(out, want: int) -> str | None:
+    """A bit a game played, set where ``out`` (a verdict a game: 1 in, 0 missed, 2 pushed) is ``want``, the first
+    game the lowest bit of the first byte, in base64; None when no game is."""
+    n = len(out)
+    if not n:
+        return None
+    tbl = _BIT_TABLES.get(want)
+    if tbl is None:
+        tbl = _BIT_TABLES.setdefault(want, bytes(49 if i == want else 48 for i in range(256)))
+    flags = bytes(out).translate(tbl)                     # b"0"/b"1" a game
+    if 49 not in flags:
+        return None
+    v = int(flags[::-1].decode("ascii"), 2)               # game i is bit i
+    return base64.b64encode(v.to_bytes((n + 7) // 8, "little")).decode("ascii")
+
+
+def leg_bits(outcomes_of, legs) -> list:
+    """Each priced prop on the game as the games played it, for the page's parlay builder: ``[player, team, market,
+    line, over, push]``, ``over`` the games in which it went over (a scorer's: he scored) and ``push`` the games it
+    pushed, each `bits` (None: no game). ``outcomes_of(leg)`` is the engine's own leg_outcomes; a prop whose player
+    or market the game does not play is left out. Counted, never priced: the side is the reader's to pick."""
+    out = []
+    for leg in legs or []:
+        if not isinstance(leg, dict):
+            continue
+        res = outcomes_of({**leg, "side": "over"})
+        if res is None:
+            continue
+        out.append([leg.get("player"), leg.get("team"), leg.get("market"), leg.get("line"), bits(res, 1),
+                    bits(res, 2)])
+    return out
+
+
 def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float = 1.6, k_rush: float = RUN_K,
         cal_rounds: int = CAL_ROUNDS, cal_trials: int = CAL_TRIALS, props=None, parlays=None,
-        fit=None) -> dict:
+        fit=None, legs=None) -> dict:
     """Calibrate, play ``trials`` games, pick the median game and its kin, and replay them: the
     payload one game page reads (see `payload`). ``props``: the board's picks on this game, each
     counted across the games played (`prop_shares`); ``parlays``: its posted tickets, the same
-    (`parlay_shares`)."""
+    (`parlay_shares`); ``legs``: every priced prop on it, as the games played it (`leg_bits`)."""
     t0 = time.monotonic()
     match = Match(inputs, k_rec, k_rush)
     base = base_seed(match.home, match.away, date)
@@ -2055,6 +2095,7 @@ def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float = 1.6, 
     out["fit"] = dict(fit or {})
     out["props"] = prop_shares(match, runs, props)
     out["parlays"] = parlay_shares(match, runs, parlays)
+    out["legs"] = leg_bits(lambda leg: leg_outcomes(match, runs, leg), legs)
     out["calibration"] = notes
     out["seconds"] = {"calibrate": round(t1 - t0, 2), "play": round(t2 - t1, 2),
                       "replay": round(time.monotonic() - t2, 2)}

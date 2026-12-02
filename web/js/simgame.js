@@ -196,10 +196,15 @@
     const leg = Number(g.game_number || 1);
     return `${LG}_sim_${date}_${code(g.away)}_${code(g.home)}${leg > 1 && leg < 10 ? `_G${leg}` : ""}.json`;
   }
-  const CACHE = new Map();
-  async function loadSim(name) {
+  const CACHE = new Map(), ASKED = new Map();
+  // the viewer and the parlay builder ask for the same file at once: one fetch answers both
+  function loadSim(name) {
     const hit = CACHE.get(name);
-    if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.doc;
+    if (hit && Date.now() - hit.at < 10 * 60 * 1000) return Promise.resolve(hit.doc);
+    if (!ASKED.has(name)) ASKED.set(name, fetchSim(name).finally(() => ASKED.delete(name)));
+    return ASKED.get(name);
+  }
+  async function fetchSim(name) {
     let res;
     try {
       res = typeof paidFetch === "function" ? await paidFetch(name) : await fetch(`/api/board/${name}`);
@@ -2080,7 +2085,8 @@
         <span class="sgl-at">at</span><span class="sgl-team">${markOf(league, g.home, 34)}<b>${esc(nameOf(league, g.home))}</b></span>
         <small>${esc(whenOf(g))}${line ? ` · ${esc(line)}` : ""}</small></div>
       <div id="sgp-graded"></div>
-      <div id="sgp-viewer" class="sg-slot"></div></div>`;
+      <div id="sgp-viewer" class="sg-slot"></div>
+      <div id="sgp-build"></div></div>`;
   }
   function showGraded(host, g, rec) {
     if (g.fight) {
@@ -2143,6 +2149,198 @@
       <th>Pick</th><th class="num">Ours</th><th class="num">Sims</th><th class="num">Result</th></tr></thead><tbody>${pickRows}${
       ticketRows}</tbody></table></div>`;
   }
+  /* BUILD YOUR OWN PARLAY (2026-12-02): every priced prop on the game as the 10,000 games played it (the file's "legs",
+     engine/simgame.leg_bits: [player, team, market, line, a bit a game for the over, one for a push]). A reader picks
+     legs and the page counts the games in which every one came in, a pushed leg dropping out as a book settles it
+     (every leg pushed: no result), beside the legs' own shares multiplied as if one said nothing of another. Counted,
+     never priced: a book prices a same-game parlay its own way. */
+  const BUILD_MAX = 6;
+  const BUILD = { game: "", picks: [] };
+  const BITS = new Map();
+  function bitsOf(b64) {
+    if (!b64) return null;
+    let v = BITS.get(b64);
+    if (!v) {
+      const raw = typeof atob === "function" ? atob(b64) : Buffer.from(b64, "base64").toString("binary");
+      v = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) v[i] = raw.charCodeAt(i);
+      BITS.set(b64, v);
+    }
+    return v;
+  }
+  const bitAt = (a, t) => (a ? (a[t >> 3] >> (t & 7)) & 1 : 0);
+  function shareOf(b64, n) {
+    const a = bitsOf(b64);
+    if (!a || !n) return 0;
+    let c = 0;
+    for (let i = 0; i < a.length; i++) for (let x = a[i]; x; x &= x - 1) c += 1;
+    return c / n;
+  }
+  // picks [[leg index, "over"|"under"]]: the games every leg came in (won), the games with every leg pushed (void),
+  // each leg's own share and the shares multiplied (apart)
+  function buildCount(doc, picks) {
+    const legs = (doc && doc.legs) || [], n = Number((doc || {}).trials) || 0;
+    const sel = picks.map(([i, side]) => ({ over: bitsOf((legs[i] || [])[4]), push: bitsOf((legs[i] || [])[5]),
+      under: side === "under" }));
+    const each = sel.map(() => 0);
+    let won = 0, voids = 0;
+    for (let t = 0; t < n; t++) {
+      let lost = false, hit = false;
+      for (let k = 0; k < sel.length; k++) {
+        const L = sel[k];
+        if (bitAt(L.push, t)) continue;
+        if (L.under ? !bitAt(L.over, t) : bitAt(L.over, t)) { hit = true; each[k] += 1; } else lost = true;
+      }
+      if (!lost) { if (hit) won += 1; else voids += 1; }
+    }
+    const shares = each.map((c) => (n ? c / n : 0));
+    return { n, won, voids, each: shares, apart: shares.reduce((a, b) => a * b, 1) };
+  }
+  function fairOdds(p) {
+    if (!(p > 0 && p < 1)) return "—";
+    const v = Math.round(p >= 0.5 ? -100 * p / (1 - p) : 100 * (1 - p) / p);
+    return typeof oddsTxt === "function" ? oddsTxt(v) : `${v > 0 ? "+" : ""}${v}`;
+  }
+  const isScorer = (mkt) => /^anytime_/.test(String(mkt || ""));
+  // a scorer's leg says its own words: "anytime TD" or "no TD" (a goal's the same)
+  const SCORER_WORDS = { anytime_td: ["anytime TD", "no TD"], anytime_goal: ["anytime goal", "no goal"] };
+  function buildLegWords(leg, side) {
+    const [player, , mkt, line] = leg, under = side === "under";
+    if (isScorer(mkt)) return `${short(player)} ${(SCORER_WORDS[mkt] || [PICK_WORDS[mkt] || mkt, `no ${PICK_WORDS[mkt] || mkt}`])[under ? 1 : 0]}`;
+    return `${short(player)} ${under ? "under" : "over"} ${line} ${PICK_WORDS[mkt] || mkt}`;
+  }
+  // A leg's hits as bytes, a bit a game: the over's bits, or for an under the games it neither went over nor pushed
+  const POP = new Uint8Array(256).map((_, i) => { let c = 0; for (let x = i; x; x &= x - 1) c += 1; return c; });
+  function hitsOf(doc, i, side) {
+    const leg = ((doc && doc.legs) || [])[i] || [], n = Number((doc || {}).trials) || 0, size = (n + 7) >> 3;
+    const over = bitsOf(leg[4]), push = bitsOf(leg[5]), out = new Uint8Array(size);
+    for (let b = 0; b < size; b++) {
+      const o = over ? over[b] || 0 : 0;
+      out[b] = side === "under" ? ~(o | (push ? push[b] || 0 : 0)) & 255 : o;
+    }
+    if (side === "under" && n % 8) out[size - 1] &= (1 << (n % 8)) - 1;          // no game past the last
+    return out;
+  }
+  const popOf = (a) => { let c = 0; for (let b = 0; b < a.length; b++) c += POP[a[b]]; return c; };
+  // WHAT RIDES WITH A LEG: with one leg on the slip, the other legs on the game that came in with it most often
+  // against their shares multiplied (at least 15% more often, together in at least one game in twenty), best first;
+  // the same player's same stat at another line is left out (it says nothing new).
+  function ridersOf(doc, pick, top = 3) {
+    const legs = (doc && doc.legs) || [], n = Number((doc || {}).trials) || 0;
+    const [ai, aside] = pick, a = legs[ai];
+    if (!a || !n) return [];
+    const A = hitsOf(doc, ai, aside), pa = popOf(A) / n;
+    const out = [];
+    legs.forEach((leg, i) => {
+      if (i === ai || (leg[0] === a[0] && leg[2] === a[2])) return;
+      ["over", "under"].forEach((side) => {
+        const B = hitsOf(doc, i, side);
+        let both = 0;
+        for (let b = 0; b < A.length; b++) both += POP[A[b] & B[b]];
+        const pb = popOf(B) / n, together = both / n, apart = pa * pb;
+        if (together >= 0.05 && apart > 0 && together >= apart * 1.15) out.push({ i, side, together, apart, lift: together / apart });
+      });
+    });
+    return out.sort((x, y) => y.lift - x.lift || y.together - x.together).slice(0, top);
+  }
+  function buildSlipHTML(doc, picks) {
+    if (!picks.length) return `<p class="sgb-empty">No legs yet: pick an Over or an Under below (up to ${BUILD_MAX}).</p>`;
+    const c = buildCount(doc, picks), p = c.n ? c.won / c.n : 0, settled = c.n - c.voids;
+    const rows = picks.map(([i, side], k) => `<li><span>${esc(buildLegWords(doc.legs[i], side))}</span>
+      <b>${pct(c.each[k])}</b><button type="button" class="sgb-x" data-drop="${k}" aria-label="Take this leg off">×</button></li>`).join("");
+    const lean = picks.length < 2 ? "" : p > c.apart * 1.1 ? "These legs tend to come in together"
+      : p < c.apart * 0.9 ? "These legs tend to pull against each other" : "These legs come in together about as often as apart";
+    return `<ul class="sgb-picked">${rows}</ul>
+      <div class="sgr-tiles sgb-out">
+        <div class="sgr-tile"><b>${pct(p, 1)}</b><span>of the ${c.n.toLocaleString()} games had every leg come in</span></div>
+        ${picks.length > 1 ? `<div class="sgr-tile"><b>${pct(c.apart, 1)}</b><span>the legs taken apart (each one’s own share
+          multiplied)</span></div>` : ""}
+        <div class="sgr-tile"><b>${esc(settled > 0 && c.won ? fairOdds(c.won / settled) : "—")}</b><span>fair odds by the
+          sims’ count</span></div></div>
+      ${lean ? `<p class="sgl-lede">${esc(lean)}.</p>` : ""}${picks.length === 1 ? ridersHTML(doc, picks[0]) : ""}
+      <button type="button" class="btn-quiet sgb-clear">Clear the slip</button>`;
+  }
+  function ridersHTML(doc, pick) {
+    const rows = ridersOf(doc, pick);
+    if (!rows.length) return "";
+    return `<p class="sgl-lede">Legs that ride with it in the sims:</p><ul class="sgb-riders">${rows.map((r) => `<li>
+      <button type="button" class="btn-quiet sgb-add" data-leg="${r.i}" data-side="${r.side}">+ ${esc(buildLegWords(doc.legs[r.i], r.side))}</button>
+      <small>together ${pct(r.together)} · apart ${pct(r.apart)}</small></li>`).join("")}</ul>`;
+  }
+  function builderHTML(doc) {
+    const legs = (doc && doc.legs) || [], n = Number((doc || {}).trials) || 0;
+    if (!legs.length || !n) return "";
+    const by = new Map();
+    legs.forEach((leg, i) => {
+      const k = `${leg[1] || ""}|${leg[0]}`;
+      if (!by.has(k)) by.set(k, []);
+      by.get(k).push(i);
+    });
+    // the away side's players first, then the home side's, each in the board's order
+    const side = (idx) => { const t = legs[idx[0]][1]; return t === doc.away ? 0 : t === doc.home ? 1 : 2; };
+    const players = [...by.entries()].sort((a, b) => side(a[1]) - side(b[1])).map(([k, idx]) => {
+      const [player, team] = [legs[idx[0]][0], legs[idx[0]][1]];
+      const chips = idx.map((i) => {
+        const [, , mkt, line, over, push] = legs[i];
+        const o = shareOf(over, n), u = Math.max(0, 1 - o - shareOf(push, n));
+        const what = isScorer(mkt) ? (PICK_WORDS[mkt] || mkt) : `${PICK_WORDS[mkt] || mkt} ${line}`;
+        const btn = (side, word, share) => `<button type="button" class="sgb-side" data-leg="${i}" data-side="${side}"
+          aria-pressed="false">${word} <small>${pct(share)}</small></button>`;
+        return `<span class="sgb-chip"><em>${esc(what)}</em>${btn("over", isScorer(mkt) ? "Yes" : "Over", o)}${
+          btn("under", isScorer(mkt) ? "No" : "Under", u)}</span>`;
+      }).join("");
+      return `<div class="sgb-p" data-find="${esc(String(player || "").toLowerCase())}"><div class="sgb-who"><b>${esc(player)}</b>
+        <small>${esc(team || "")}</small></div><div class="sgb-chips">${chips}</div></div>`;
+    }).join("");
+    return `<section class="sgb" aria-label="Build a parlay from this game">
+      <h3 class="sgl-day">Build a parlay from this game</h3>
+      <p class="sgl-lede">Pick any legs on this game: the sims count the games in which every one came in together, so
+        legs that move together (a passer and his receiver) count as they really go. Each side shows the share of the
+        ${n.toLocaleString()} games it came in. The sims’ count, not a price: a book prices a same-game parlay its own way.</p>
+      <div class="sgb-slip" aria-live="polite"></div>
+      <input type="search" class="sgb-find" placeholder="Find a player" aria-label="Find a player">
+      <div class="sgb-list">${players}</div></section>`;
+  }
+  function paintSlip(el, doc) {
+    const slip = el.querySelector(".sgb-slip");
+    if (slip) slip.innerHTML = buildSlipHTML(doc, BUILD.picks);
+    el.querySelectorAll(".sgb-side").forEach((b) => {
+      const on = BUILD.picks.some(([i, side]) => String(i) === b.dataset.leg && side === b.dataset.side);
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  function showBuilder(host, doc, slug) {
+    const el = host.querySelector("#sgp-build");
+    if (!el || !doc || doc.error) return;
+    const html = builderHTML(doc);
+    if (!html) return;
+    if (BUILD.game !== slug) { BUILD.game = slug; BUILD.picks = []; }
+    el.innerHTML = html;
+    paintSlip(el, doc);
+    el.addEventListener("click", (e) => {
+      const side = e.target.closest(".sgb-side, .sgb-add"), drop = e.target.closest(".sgb-x");
+      if (side) {
+        const i = Number(side.dataset.leg), want = side.dataset.side;
+        const at = BUILD.picks.findIndex(([j]) => j === i);
+        if (at >= 0 && BUILD.picks[at][1] === want) BUILD.picks.splice(at, 1);
+        else if (at >= 0) BUILD.picks[at] = [i, want];
+        else if (BUILD.picks.length < BUILD_MAX) BUILD.picks.push([i, want]);
+      } else if (drop) {
+        BUILD.picks.splice(Number(drop.dataset.drop), 1);
+      } else if (e.target.closest(".sgb-clear")) {
+        BUILD.picks = [];
+      } else return;
+      paintSlip(el, doc);
+    });
+    const find = el.querySelector(".sgb-find");
+    if (find) {
+      find.addEventListener("input", () => {
+        const q = find.value.trim().toLowerCase();
+        el.querySelectorAll(".sgb-p").forEach((row) => { row.hidden = !!q && !row.dataset.find.includes(q); });
+      });
+    }
+  }
   // The tab itself always opens the list, whichever game was open last.
   if (typeof document !== "undefined" && document.addEventListener) {
     document.addEventListener("click", (e) => {
@@ -2186,8 +2384,15 @@
     host.innerHTML = gameHTML(league, g, slug);
     if (startedOf(g)) loadRecord(league).then((rec) => showGraded(host, g, rec));
     const d = st.data || {};
-    mount(host.querySelector("#sgp-viewer"), { game: g, slug, bare: true, league,
-      locked: !!(d.locked && d.locked.game_reports) });
+    const locked = !!(d.locked && d.locked.game_reports);
+    mount(host.querySelector("#sgp-viewer"), { game: g, slug, bare: true, league, locked });
+    if (!locked && !g.fight) {
+      // drawn only if the reader is still on this game when its file lands
+      loadSim(fileFor(g)).then((doc) => {
+        const page = host.querySelector(".sgp");
+        if (page && page.dataset.game === slug) showBuilder(host, doc, slug);
+      });
+    }
   }
   window.renderSim = renderSim;
   // the NHL's viewer (js/simrink.js), the NBA's (js/simcourt.js), the UFC's (js/simfight.js) and the MLB's
@@ -2196,5 +2401,6 @@
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
-      qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML } };
+      qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, builderHTML,
+      buildSlipHTML, fairOdds, ridersOf, showBuilder } };
 })();

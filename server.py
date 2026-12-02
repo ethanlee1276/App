@@ -713,6 +713,20 @@ _SW_LOCK = threading.Lock()
 _BOARD_CACHE: dict = {}
 _BOARD_LOCK = threading.Lock()
 _PARSE_LOCK = threading.Lock()
+#: AT MOST THIS MANY FILES' BYTES (2026-12-02). The boards are six or seven names, but every Sim Game is a file of its
+#: own (a hundred a college basketball night, each with its parlay builder's props), so a table keyed by name grew
+#: with every game a member opened and never let one go. The least recently stored goes first; a board that is read
+#: every 30 seconds is stored again at every rebuild, so it never ages out.
+_BOARD_CACHE_MAX = 96
+
+
+def _keep(key, entry) -> None:
+    """Store a file's ``(stamp, body, etag)``, newest last, and drop the oldest past _BOARD_CACHE_MAX. The caller
+    holds _BOARD_LOCK."""
+    _BOARD_CACHE.pop(key, None)
+    _BOARD_CACHE[key] = entry
+    while len(_BOARD_CACHE) > _BOARD_CACHE_MAX:
+        _BOARD_CACHE.pop(next(iter(_BOARD_CACHE)))
 
 
 def file_bytes(path, key: str = ""):
@@ -739,7 +753,7 @@ def file_bytes(path, key: str = ""):
         return None, None, None
     etag = '"%s"' % hashlib.sha256(body).hexdigest()[:20]
     with _BOARD_LOCK:
-        _BOARD_CACHE[key] = (stamp, body, etag)
+        _keep(key, (stamp, body, etag))
     return body, st.st_mtime, etag
 
 
@@ -880,7 +894,7 @@ def board_bytes(name: str):
             body = side.read_bytes()
             etag = '"%s"' % hashlib.sha256(body).hexdigest()[:20]
             with _BOARD_LOCK:
-                _BOARD_CACHE[name] = (stamp, body, etag)
+                _keep(name, (stamp, body, etag))
             return body, st.st_mtime, etag
     except OSError:
         pass
@@ -907,7 +921,7 @@ def board_bytes(name: str):
     # cache entry as the bytes it describes, so the two cannot disagree.
     etag = '"%s"' % hashlib.sha256(body).hexdigest()[:20]
     with _BOARD_LOCK:
-        _BOARD_CACHE[name] = (stamp, body, etag)
+        _keep(name, (stamp, body, etag))
     return body, st.st_mtime, etag
 
 

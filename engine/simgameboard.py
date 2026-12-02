@@ -539,6 +539,40 @@ def game_props(board: dict, game: dict) -> list:
     return out
 
 
+#: The most priced props a game's parlay builder carries: each is a bit a game played (1,250 bytes in 10,000 games).
+MAX_LEGS = 120
+
+
+def game_legs(board: dict, game: dict, scorers: bool = True) -> list:
+    """Every priced prop on one game, for the Sim Game page's parlay builder (simgame.leg_bits): each board row whose
+    team plays in it (the priced props, then, with ``scorers``, football's anytime touchdowns), once each (player,
+    market, line), as ``{player, team, market, line}``; the side is the reader's to pick. A player listed out or
+    doubtful is left off, as the projections leave him."""
+    teams = {game.get("home"), game.get("away")}
+    rows = [(r, r.get("market"), r.get("line")) for r in (board or {}).get("recommendations") or []
+            if isinstance(r, dict)]
+    if scorers:
+        rows += [(r, "anytime_td", 0.5) for r in (board or {}).get("td_field") or [] if isinstance(r, dict)]
+    out, seen = [], set()
+    for r, market, line in rows:
+        if r.get("team") not in teams or not market or not r.get("player"):
+            continue
+        if str(r.get("injury_status") or "").strip().lower() in ("out", "doubtful"):
+            continue
+        try:
+            line = float(line)
+        except (TypeError, ValueError):
+            continue
+        k = (r["player"], market, line)
+        if k in seen:
+            continue
+        seen.add(k)
+        out.append({"player": r["player"], "team": r.get("team"), "market": market, "line": line})
+        if len(out) >= MAX_LEGS:
+            break
+    return out
+
+
 #: The build's last pass, counted (no picks, no names): the heartbeat publishes it as "simgame"
 #: (launch._simgame_public), so whether the box is playing the week's games reads off the public beat.
 STATE = Path(__file__).resolve().parent.parent / "data" / "cache" / "simgame.json"

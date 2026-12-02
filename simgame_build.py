@@ -74,6 +74,10 @@ SIM_NICE = 17
 SIM_OOM_ADJ = 1000
 #: A kept file stays this many days past its game.
 KEEP_DAYS = 3
+#: THE PARLAY BUILDER'S PROPS (2026-12-02): every file is keyed on it, so a game played before its file carried every
+#: priced prop as the games played it ("legs", simgame.leg_bits) is played once more (from the same seeds: the same
+#: games, now with the props counted) as the passes' budgets allow.
+LEGS_KEY = "-legs1"
 #: The Sim Games page's list (members'): one line a kept game (index_doc). Not under the games' own prefix, so it is
 #: never taken for a game's file. One a league (index_name): the NFL's this.
 INDEX_NAME = "nfl_simindex.json"
@@ -457,7 +461,7 @@ def main(argv=None) -> int:
 
         def run_one(g, inputs, tickets):
             return R.run(inputs, trials=trials, date=g["date"], props=RB.game_props(board, g), parlays=tickets,
-                         xg_fn=xgf, fit=learned)
+                         xg_fn=xgf, fit=learned, legs=SB.game_legs(board, g, scorers=False))
     elif hoops:
         proj = CB.projections(board)
 
@@ -469,7 +473,7 @@ def main(argv=None) -> int:
 
         def run_one(g, inputs, tickets):
             return C.run(inputs, trials=trials, date=g["date"], props=CB.game_props(board, g), parlays=tickets,
-                         fit=learned)
+                         fit=learned, legs=SB.game_legs(board, g, scorers=False))
 
         def short_sides(g):
             # the side (or sides) with fewer than eight players on file: the game cannot be played without them
@@ -485,7 +489,7 @@ def main(argv=None) -> int:
 
         def run_one(g, inputs, tickets):
             return Dm.run(inputs, trials=trials, date=g["date"], props=DMB.game_props(board, g), parlays=tickets,
-                          fit=learned)
+                          fit=learned, legs=SB.game_legs(board, g, scorers=False))
 
         def short_sides(g):
             # the side (or sides) with no nine on file or no probable starter
@@ -502,7 +506,7 @@ def main(argv=None) -> int:
 
         def run_one(g, inputs, tickets):
             return S.run(inputs, trials=trials, date=g["date"], props=SB.game_props(board, g), parlays=tickets,
-                         fit=learned)
+                         fit=learned, legs=SB.game_legs(board, g))
     kept = {p.name: p for p in SB.kept_files(full_dir, league)}
     # every game's inputs and key first: the pass's budget reads how many need playing (a missing or stale file)
     slate = []
@@ -515,7 +519,7 @@ def main(argv=None) -> int:
         tickets = SB.game_parlays(board, g)
         # a game whose parlays have posted is played again once, to count them (simgameboard.game_parlays)
         key = key_of(inputs) + ("-" + SB.parlays_key(tickets) if tickets else "") + (
-            "-fit:" + SF.key(learned) if learned else "")
+            "-fit:" + SF.key(learned) if learned else "") + LEGS_KEY
         have = _load(kept[fname]) if fname in kept else None
         slate.append((g, fname, inputs, tickets, key, have))
     to_play = sum(1 for g, _f, inputs, _t, key, have in slate if inputs is not None and g["state"] in ("pre", "")

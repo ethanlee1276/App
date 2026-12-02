@@ -1943,9 +1943,9 @@ def parlay_shares(match: Match, runs: Runs, tickets) -> list:
 # ---- one match, start to finish ----------------------------------------------------------------------------------
 
 def run(inputs: dict, trials: int = TRIALS, date: str = "", cal_rounds: int = CAL_ROUNDS,
-        cal_trials: int = CAL_TRIALS, props=None, parlays=None, xg_fn=None, fit=None) -> dict:
+        cal_trials: int = CAL_TRIALS, props=None, parlays=None, xg_fn=None, fit=None, legs=None) -> dict:
     """Calibrate, play ``trials`` games, pick the median game and its kin, and replay them: the payload one game
-    page reads (see `payload`)."""
+    page reads (see `payload`); ``legs``, every priced prop on the game as the games played it (simgame.leg_bits)."""
     t0 = time.monotonic()
     match = Match(inputs, xg_fn)
     base = base_seed(match.home, match.away, date)
@@ -1960,6 +1960,7 @@ def run(inputs: dict, trials: int = TRIALS, date: str = "", cal_rounds: int = CA
     out["fit"] = dict(fit or {})
     out["props"] = prop_shares(match, runs, props)
     out["parlays"] = parlay_shares(match, runs, parlays)
+    out["legs"] = S.leg_bits(lambda leg: leg_outcomes(match, runs, leg), legs)
     out["calibration"] = notes
     out["seconds"] = {"calibrate": round(t1 - t0, 2), "play": round(t2 - t1, 2),
                       "replay": round(time.monotonic() - t2, 2)}
