@@ -104,6 +104,11 @@
 .sg-bx-row b { font-size: 13px; }
 .sg-bx-row span { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
 .sg-bx-row.td span { color: var(--sg-good); }
+/* our picks in the game on the field (js/simgame.js picksNowHTML): won and lost as this game settles each */
+.sg-pk-title { margin-top: 12px; }
+.sg-pk.hit span { color: var(--sg-good); }
+.sg-pk.miss span { color: var(--sg-bad); }
+.sg-pk.push span { color: var(--sg-dim); }
 .sg-more { margin-top: 14px; }
 .sg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
 .sg-panel { background: var(--sg-panel); border-radius: var(--radius); padding: 10px 12px; min-width: 0; }

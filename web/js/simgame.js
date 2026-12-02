@@ -1557,7 +1557,34 @@
     };
     el.innerHTML = `<div class="sg-bx-title">LIVE BOX SCORE</div>
       <div class="sg-bx-team" style="--c:${esc(st.brand[0])}">${mark(sim.away, 18)}<b>${esc(sim.away)}</b></div>${side(0)}
-      <div class="sg-bx-team" style="--c:${esc(st.brand[1])}">${mark(sim.home, 18)}<b>${esc(sim.home)}</b></div>${side(1)}`;
+      <div class="sg-bx-team" style="--c:${esc(st.brand[1])}">${mark(sim.home, 18)}<b>${esc(sim.home)}</b></div>${side(1)}${
+      picksNowHTML(sim, box, upto >= st.game.plays.length - 1)}`;
+  }
+  /* OUR PICKS IN THIS GAME (2026-12-02): each pick we post on the game, followed through the game on the field — his
+     number so far against the line, and once this game has settled it, won or lost (an over once it clears the line,
+     an under once it passes it, the rest at the final). One game of the 10,000: the share of all of them in which each
+     came in is in the table under the field. */
+  const PICK_STAT = { pass_yds: (s) => s.py, pass_att: (s) => s.pa, pass_cmp: (s) => s.pc, pass_td: (s) => s.ptd,
+    pass_int: (s) => s.pint, rush_yds: (s) => s.ry, rush_att: (s) => s.ra, receptions: (s) => s.rec,
+    rec_yds: (s) => s.recy, rush_rec_yds: (s) => (s.ry || 0) + (s.recy || 0),
+    pass_rush_yds: (s) => (s.py || 0) + (s.ry || 0), anytime_td: (s) => (s.rtd || 0) + (s.rectd || 0) };
+  const nameKey = (n) => String(n || "").toLowerCase().replace(/[^a-z]/g, "");
+  function picksNowHTML(sim, box, done) {
+    const ro = sim.roster || [];
+    const idx = new Map(ro.map((r, i) => [nameKey(r[0]), i]));
+    const rows = (sim.props || []).map((r) => {
+      const f = PICK_STAT[r.market], i = idx.get(nameKey(r.player));
+      const line = r.market === "anytime_td" ? 0.5 : Number(r.line);
+      if (!f || i == null || !Number.isFinite(line)) return "";
+      const v = Number(f(box.get(i) || {}) || 0), under = String(r.side || "").toLowerCase() === "under";
+      const state = v > line ? (under ? "miss" : "hit") : !done ? "" : v === line ? "push" : under ? "hit" : "miss";
+      const what = r.market === "anytime_td" ? "Anytime TD" : `${under ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
+      const now = r.market === "anytime_td" ? (v ? `${v} TD` : "—") : `${v}`;
+      // the man as the box score names him (the board may spell him another way)
+      return `<div class="sg-bx-row sg-pk${state ? ` ${state}` : ""}"><small>${esc(what.toUpperCase())}</small><b>${
+        esc(short(ro[i][0]))}</b><span>${esc(now)}${state === "hit" ? " ✓" : state === "miss" ? " ✗" : ""}</span></div>`;
+    }).filter(Boolean);
+    return rows.length ? `<div class="sg-bx-title sg-pk-title">OUR PICKS IN THIS GAME</div>${rows.join("")}` : "";
   }
 
   /* Under the field: the scoring so far, the drives, the key moments once the
@@ -2549,5 +2576,5 @@
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
       qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, builderHTML,
       buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,
-      decorate } };
+      decorate, picksNowHTML } };
 })();

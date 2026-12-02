@@ -284,6 +284,55 @@ def test_a_built_parlay_saves_to_my_bets_as_a_slip_the_live_tab_follows():
     assert set(got["markets"]) <= set(SG.MARKETS), set(got["markets"]) - set(SG.MARKETS)
 
 
+def test_our_picks_are_followed_through_the_game_on_the_field():
+    """The viewer's box panel follows each of our picks through the game being played (picksNowHTML): his number so
+    far, won once an over clears the line or lost once an under passes it, and the rest settled at the final."""
+    node = shutil.which("node") or "/opt/node22/bin/node"
+    if not Path(node).exists():
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
+    sim = {"roster": [["Hom Passer", 1, "QB"], ["Awy Wideout", 0, "WR"], ["Hom Back", 1, "RB"],
+                      ["Amon-Ra St. Brown", 0, "WR"]],
+           "props": [{"player": "Hom Passer", "market": "pass_yds", "side": "OVER", "line": 245.5},
+                     {"player": "Awy Wideout", "market": "receptions", "side": "UNDER", "line": 4.5},
+                     {"player": "Hom Back", "market": "rush_yds", "side": "OVER", "line": 60.5},
+                     {"player": "Amon-Ra St.Brown", "market": "rec_yds", "side": "UNDER", "line": 80.5},
+                     {"player": "Hom Back", "market": "anytime_td", "side": "OVER", "line": 0.5},
+                     {"player": "Nobody Here", "market": "rec_yds", "side": "OVER", "line": 40.5},
+                     {"player": "Hom Passer", "market": "tackles", "side": "OVER", "line": 2.5}]}
+    box = {"0": {"py": 251, "pa": 30, "pc": 20}, "1": {"rec": 5, "recy": 61}, "2": {"ry": 44, "rtd": 0},
+           "3": {"rec": 4, "recy": 72}}
+    prog = ("global.window = global; global.document = { addEventListener() {} };\n"
+            "global.escapeHtml = (s) => String(s);\n" + js + "\n"
+            "const [S, B] = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const box = new Map(Object.entries(B).map(([k, v]) => [Number(k), v]));\n"
+            "const T = window.QBSim._test;\n"
+            "process.stdout.write(JSON.stringify({mid: T.picksNowHTML(S, box, false),"
+            " end: T.picksNowHTML(S, box, true), none: T.picksNowHTML({roster: S.roster, props: []}, box, true)}));")
+    with tempfile.TemporaryDirectory() as d:
+        pf = Path(d) / "page.js"
+        pf.write_text(prog, encoding="utf-8")
+        out = subprocess.run([node, str(pf)], input=json.dumps([sim, box]), capture_output=True, text=True,
+                             timeout=60)
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout)
+    mid, end = got["mid"], got["end"]
+    assert "OUR PICKS IN THIS GAME" in mid and got["none"] == ""
+    # five picks the game plays (an unknown player and a market the box does not keep are left out)
+    assert mid.count('class="sg-bx-row sg-pk') == 5 and "Nobody" not in mid and "TACKLES" not in mid
+    # mid-game: the passer's over has cleared, the receiver's under has passed (lost); the rest are open
+    assert 'sg-pk hit"><small>OVER 245.5 PASS YDS</small><b>H.PASSER</b><span>251 ✓' in mid, mid
+    assert 'sg-pk miss"><small>UNDER 4.5 RECEPTIONS</small><b>A.WIDEOUT</b><span>5 ✗' in mid, mid
+    assert '"sg-bx-row sg-pk"><small>OVER 60.5 RUSH YDS</small><b>H.BACK</b><span>44</span>' in mid, mid
+    # a name the board spells another way still finds its man
+    assert '"sg-bx-row sg-pk"><small>UNDER 80.5 REC YDS</small><b>A.ST. BROWN</b><span>72</span>' in mid, mid
+    # at the final: the open over lost, the open under won, the scorer with no touchdown lost
+    assert 'sg-pk miss"><small>OVER 60.5 RUSH YDS</small><b>H.BACK</b><span>44 ✗' in end, end
+    assert 'sg-pk hit"><small>UNDER 80.5 REC YDS</small><b>A.ST. BROWN</b><span>72 ✓' in end, end
+    assert 'sg-pk miss"><small>ANYTIME TD</small><b>H.BACK</b><span>— ✗' in end, end
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for fn in fns:

@@ -9969,6 +9969,10 @@ order:
   them; the box works through them pass by pass. The sims' count, not a price or a pick. A member can save a built parlay to My Bets
   (their book's price and stake): it is a slip like the parlay checker's, followed on the Live tab and settled off
   the box score.
+- **Our picks in the game on the field** (today). The viewer's live box score follows each pick we post on the game
+  through the game being played: the number so far against the line, won once an Over clears it or lost once an Under
+  passes it, the rest at the final (js/simgame.js picksNowHTML). One game of the 10,000; the table under the field keeps
+  each pick's share of all of them.
 - **If he sits** (today). When an NFL team's starting quarterback is listed questionable or a game-time decision (the
   board's if-he-sits version, engine/qbscenario), its Sim Game is played a second time as if he sits, and the game's
   page has a switch between the two. The backup starts, the starter is out, the receivers move as the board's own
