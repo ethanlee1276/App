@@ -557,7 +557,10 @@ STATE_KEYS = ("at", "result", "played", "kept", "under_way", "left", "missing", 
               # lane plays that league next; of the games it played, how many had no file and how many were played
               # again from moved inputs; and the pass's own CPU seconds beside its seconds on the clock (on the box a
               # pass niced below the builds gets what they leave)
-              "next", "new", "moved", "cpu_s")
+              "next", "new", "moved", "cpu_s",
+              # what the record taught the sims (engine/simfit.note, 2026-12-02): the graded games and lines the
+              # league's fit read and each stat whose range width moved off 1 — numbers only
+              "learned")
 
 
 def start_utc(g: dict) -> str:

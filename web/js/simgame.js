@@ -1959,7 +1959,30 @@
     }
     if (s.props) recTiles.push([pct(s.props.won), `of our picks won (the sims said ${pct(s.props.sim)})`]);
     return `${head}<div class="sgr-tiles">${recTiles.map(([b, l]) => `<div class="sgr-tile"><b>${esc(b)}</b><span>${esc(l)}</span></div>`)
-      .join("")}</div><ul class="sgr-games">${(rec.games || []).slice(0, 8).map(gradedLine).join("")}</ul>`;
+      .join("")}</div>${learnedHTML(rec.learned)}<ul class="sgr-games">${(rec.games || []).slice(0, 8).map(gradedLine).join("")}</ul>`;
+  }
+  /* WHAT THE SIMS LEARNED (engine/simfit, 2026-12-02; Ethan: "make sure our sims are learning too get better and more
+     accurate"): each stat's real lines against the ranges the sims showed, and the stretch the next games' ranges take
+     from it. A stat moves only once enough lines are in (min_n), and only the width of a player's range ever moves:
+     his middle is the board's projection. */
+  const STAT_WORDS = { pass_att: "Pass attempts", pass_cmp: "Completions", pass_yds: "Passing yards", rush_att: "Carries",
+    rush_yds: "Rushing yards", targets: "Targets", receptions: "Receptions", rec_yds: "Receiving yards",
+    sog: "Shots on goal", blocks: "Blocked shots", saves: "Saves", shots_against: "Shots faced", toi: "Ice time",
+    min: "Minutes", pts: "Points", reb: "Rebounds", ast: "Assists", total_bases: "Total bases",
+    pa: "Plate appearances", outs: "Outs recorded", strikeouts_pitched: "Pitchers’ strikeouts" };
+  function learnedHTML(L) {
+    const rows = Object.entries((L && L.stats) || {}).filter(([, r]) => r && r.n);
+    if (!rows.length) return "";
+    const min = Number(L.min_n) || 150;
+    const items = rows.map(([st, r]) => {
+      const w = Number(r.width) || 1;
+      const said = w > 1.0001 ? `ranges ${Math.round((w - 1) * 100)}% wider from here`
+        : w < 0.9999 ? `ranges ${Math.round((1 - w) * 100)}% narrower from here`
+        : r.n < min ? `still learning (${r.n} of ${min} lines in)` : "ranges right as they are";
+      return `<li class="sgr-game"><b>${esc(STAT_WORDS[st] || st)}</b><span>${pct(r.inside)} of real lines inside the range
+        (8 in 10 is right) · ${esc(said)}</span></li>`;
+    });
+    return `<ul class="sgr-games sgr-learned"><li class="sgr-head">What the sims learned</li>${items.join("")}</ul>`;
   }
   function showRecord(host, rec) {
     const el = host.querySelector("#sg-record");
@@ -2090,5 +2113,5 @@
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
-      qText, gameSec } };
+      qText, gameSec, recordHTML, learnedHTML } };
 })();

@@ -54,6 +54,7 @@ import time
 from array import array
 from statistics import NormalDist
 
+from . import simfit as SFIT
 from . import simgame as S
 
 #: Games a match is played, and the calibration rounds' games before them.
@@ -1520,7 +1521,7 @@ def parlay_shares(match: Match, runs: Runs, tickets) -> list:
 # ---- one match, start to finish ----------------------------------------------------------------------------------
 
 def run(inputs: dict, trials: int = TRIALS, date: str = "", cal_rounds: int = CAL_ROUNDS,
-        cal_trials: int = CAL_TRIALS, props=None, parlays=None) -> dict:
+        cal_trials: int = CAL_TRIALS, props=None, parlays=None, fit=None) -> dict:
     """Calibrate, play ``trials`` games, pick the median game and its kin, and replay them: the payload one game page
     reads (see `payload`)."""
     t0 = time.monotonic()
@@ -1533,7 +1534,8 @@ def run(inputs: dict, trials: int = TRIALS, date: str = "", cal_rounds: int = CA
     t1 = time.monotonic()
     runs = simulate(match, trials, base)
     t2 = time.monotonic()
-    out = payload(match, runs, base)
+    out = payload(match, runs, base, fit)
+    out["fit"] = dict(fit or {})
     out["props"] = prop_shares(match, runs, props)
     out["parlays"] = parlay_shares(match, runs, parlays)
     out["calibration"] = notes
@@ -1558,7 +1560,7 @@ def _lines_of(runs: Runs, p: int) -> dict:
     return lines
 
 
-def payload(match: Match, runs: Runs, base: int) -> dict:
+def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
     n = len(runs)
     marg = [runs.home[i] - runs.away[i] for i in range(n)]
     tot = [runs.home[i] + runs.away[i] for i in range(n)]
@@ -1591,6 +1593,10 @@ def payload(match: Match, runs: Runs, base: int) -> dict:
     for t in tot:
         b = t // 3 * 3
         total_hist[b] = total_hist.get(b, 0) + 1
+    # THE LEARNED RANGES (engine/simfit, 2026-12-02): each player's lines of a stat the record has fitted stretched
+    # about their own median, after the games shown are picked and replayed, before his range and the props and
+    # parlays counted on him are read
+    SFIT.widen(runs.lines, STAT_NAMES, fit)
     players = []
     for p, (name, side, position, _num) in enumerate(match.players):
         lines = _lines_of(runs, p)

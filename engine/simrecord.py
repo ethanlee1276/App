@@ -238,6 +238,8 @@ def grade_game(sim: dict, final: dict, lines: dict | None = None, key: str = "")
                 "typical_margin": None if med.get("margin") is None else int(med["margin"]) - margin,
                 "typical_total": None if med.get("total") is None else int(med["total"]) - total},
         "pit": {"margin": margin_pit(sim, margin), "total": total_pit(sim, total)},
+        # the stretch the players' ranges were shown with (engine/simfit), so the next fit reads them unstretched
+        "fit": dict(sim.get("fit") or {}),
     }
     if lines:
         players, tds = grade_players(sim, lines)
@@ -366,6 +368,9 @@ KEEP_KEYS = ("version", "trials", "away", "home", "spread", "total", "implied", 
              "p_tie", "p_ot", "p_home_cover", "p_push", "p_over", "p_first", "margin_mean", "margin_sd", "margin_hist",
              "total_hist", "finals", "players", "roster", "defense", "tackle_rate", "coverage", "eff", "props",
              "parlays", "key", "date", "kickoff", "built_at",
+             # the stretch each learned stat's lines were given (engine/simfit): the next fit reads the ranges as the
+             # engine played them
+             "fit",
              # hockey's (engine/simrink): the shootout, regulation's result, the first period, the empty net, the
              # comeback, the market it was anchored to, the units, the goalies and the shots targets
              "league", "p_so", "p_reg", "p_first_period", "p_en", "p_comeback", "market", "units", "goalie_factor",

@@ -136,6 +136,9 @@ FITS = (
     ("engine.mlb.xstatsfit", "card", ("engine.mlb.charts",), "expected stats on the hit page, measured before any use"),
     ("chartfit", "card", ("engine.gamescan",), "play charting: no lift, 2026-09-28 — notes on the scan, never counted"),
     ("ngsfit", "card", ("engine.gamescan",), "Next Gen Stats: no lift, 2026-09-28 — notes on the scan, never counted"),
+    ("engine.simfit", "card", ("engine.simgame", "engine.simrink", "engine.simcourt", "engine.simdiamond"),
+     "the Sim Game's ranges, learned from its own record (engine/simrecord): the Sim Game page's ranges, props and "
+     "parlays only — never the projection, a price or a pick"),
     # ---- reports ----------------------------------------------------------------------------
     ("engine.crowdfit", "report", (), "is the Kalshi/Polymarket crowd right? evidence on the game page, never a number"),
     ("engine.nflfit", "report", (), "a fitted projection against the blend we ship; the blend kept"),

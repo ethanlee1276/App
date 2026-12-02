@@ -304,9 +304,25 @@ def note_pass(path, **counts) -> None:
         pass
 
 
+def engine_version(league: str):
+    """The VERSION of the engine a league's games are played by: a league's learned ranges are read only off the
+    games its current engine played (engine/simfit.fit_league)."""
+    if league == "nhl":
+        from engine import simrink as M
+    elif league in ("nba", "cbb", "wnba"):
+        from engine import simcourt as M
+    elif league == "mlb":
+        from engine import simdiamond as M
+    else:
+        from engine import simgame as M
+    return M.VERSION
+
+
 def record_pass(full_dir: Path, league: str = "nfl") -> dict:
-    """Grade every kept pregame simulation whose final is in, and write the page's record. Never raises."""
-    from engine import db as _db, simrecord as SR
+    """Grade every kept pregame simulation whose final is in, write the page's record, and learn from it: the
+    league's ranges fitted to where the real lines fell (engine/simfit), saved for the next pass's games and said on
+    the record. Never raises."""
+    from engine import db as _db, simfit as SF, simrecord as SR
     try:
         conn = _db.connect()
         try:
@@ -314,6 +330,11 @@ def record_pass(full_dir: Path, league: str = "nfl") -> dict:
         finally:
             conn.close()
         doc = SR.record_doc(full_dir, league)
+        if SF.family(league):
+            fit = SF.fit_league(SR.rows(full_dir, league), league, engine_version(league))
+            SF.save(league, fit)
+            doc["learned"] = SF.public(fit)
+            counts["learned"] = SF.note(fit)
         write(full_dir, SR.record_name(league), doc)
         counts["record"] = doc["summary"].get("games", 0)
         return counts
@@ -375,9 +396,15 @@ def main(argv=None) -> int:
         write(full_dir, index_name(league), index_doc(full_dir, league))
         rec = record_pass(full_dir, league)
         print(f"  Sim Game: no priced games on the board (removed {removed} old file(s))")
-        note_pass(state, result="no games", removed=removed, graded=rec.get("graded", 0), record=rec.get("record", 0))
+        note_pass(state, result="no games", removed=removed, graded=rec.get("graded", 0), record=rec.get("record", 0),
+                  learned=rec.get("learned"))
         return 0
     engine = R if hockey else C if hoops else Dm if diamond else S
+    # WHAT THE RECORD TAUGHT THE SIMS (engine/simfit, 2026-12-02): each learned stat's stretch, from the league's last
+    # record pass, only while the engine that played the graded games is the one playing these; a game is keyed on it
+    from engine import simfit as SF
+    learned_fit = SF.load(league)
+    learned = SF.widths(learned_fit) if learned_fit.get("version") == engine.VERSION else {}
     trials = args.trials or engine.TRIALS
     injuries = _load(ROOT / "web" / "data" / "injuries.json") or {}
     conn = _db.connect()
@@ -430,7 +457,7 @@ def main(argv=None) -> int:
 
         def run_one(g, inputs, tickets):
             return R.run(inputs, trials=trials, date=g["date"], props=RB.game_props(board, g), parlays=tickets,
-                         xg_fn=xgf)
+                         xg_fn=xgf, fit=learned)
     elif hoops:
         proj = CB.projections(board)
 
@@ -441,7 +468,8 @@ def main(argv=None) -> int:
             return CB.inputs_key(inputs, C.VERSION, trials)
 
         def run_one(g, inputs, tickets):
-            return C.run(inputs, trials=trials, date=g["date"], props=CB.game_props(board, g), parlays=tickets)
+            return C.run(inputs, trials=trials, date=g["date"], props=CB.game_props(board, g), parlays=tickets,
+                         fit=learned)
 
         def short_sides(g):
             # the side (or sides) with fewer than eight players on file: the game cannot be played without them
@@ -456,7 +484,8 @@ def main(argv=None) -> int:
             return DMB.inputs_key(inputs, Dm.VERSION, trials)
 
         def run_one(g, inputs, tickets):
-            return Dm.run(inputs, trials=trials, date=g["date"], props=DMB.game_props(board, g), parlays=tickets)
+            return Dm.run(inputs, trials=trials, date=g["date"], props=DMB.game_props(board, g), parlays=tickets,
+                          fit=learned)
 
         def short_sides(g):
             # the side (or sides) with no nine on file or no probable starter
@@ -472,7 +501,8 @@ def main(argv=None) -> int:
             return SB.inputs_key(inputs, S.VERSION, trials)
 
         def run_one(g, inputs, tickets):
-            return S.run(inputs, trials=trials, date=g["date"], props=SB.game_props(board, g), parlays=tickets)
+            return S.run(inputs, trials=trials, date=g["date"], props=SB.game_props(board, g), parlays=tickets,
+                         fit=learned)
     kept = {p.name: p for p in SB.kept_files(full_dir, league)}
     # every game's inputs and key first: the pass's budget reads how many need playing (a missing or stale file)
     slate = []
@@ -484,7 +514,8 @@ def main(argv=None) -> int:
             continue
         tickets = SB.game_parlays(board, g)
         # a game whose parlays have posted is played again once, to count them (simgameboard.game_parlays)
-        key = key_of(inputs) + ("-" + SB.parlays_key(tickets) if tickets else "")
+        key = key_of(inputs) + ("-" + SB.parlays_key(tickets) if tickets else "") + (
+            "-fit:" + SF.key(learned) if learned else "")
         have = _load(kept[fname]) if fname in kept else None
         slate.append((g, fname, inputs, tickets, key, have))
     to_play = sum(1 for g, _f, inputs, _t, key, have in slate if inputs is not None and g["state"] in ("pre", "")
@@ -543,7 +574,7 @@ def main(argv=None) -> int:
               removed=removed, seconds=round(secs, 1), files=len(SB.kept_files(full_dir, league)), parlays=counted,
               graded=rec.get("graded", 0), record=rec.get("record", 0), read_s=round(read_s, 1),
               game_s=round(sum(game_s) / len(game_s), 1) if game_s else None, next=nxt or None, new=new,
-              moved=moved, cpu_s=round(time.process_time() - args.cpu0, 1))
+              moved=moved, cpu_s=round(time.process_time() - args.cpu0, 1), learned=rec.get("learned"))
     return 0
 
 

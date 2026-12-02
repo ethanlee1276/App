@@ -222,6 +222,8 @@
 .sgr-game span { color: var(--text-mute); }
 .sgr-head { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-mute); }
 .sgr-one { margin: 0 0 12px; }
+/* what the sims learned (engine/simfit): a list under the tiles, before the graded games */
+.sgr-learned { margin-top: 12px; }
 .sgr-hit, .sgr-miss { font-style: normal; font-weight: 800; margin-left: 4px; }
 .sgr-hit { color: var(--good); }
 .sgr-miss { color: var(--bad); }

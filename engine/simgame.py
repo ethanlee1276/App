@@ -45,6 +45,8 @@ import re
 import time
 from array import array
 
+from . import simfit as SFIT
+
 #: Games a match is played, and the calibration rounds' games before them.
 #:
 #: HOW MANY IS ENOUGH (measured 2026-12-01; Ethan: "make sure 10000k simulated games is the right median. We don't
@@ -2031,7 +2033,8 @@ def parlay_shares(match: Match, runs: Runs, tickets) -> list:
 
 
 def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float = 1.6, k_rush: float = RUN_K,
-        cal_rounds: int = CAL_ROUNDS, cal_trials: int = CAL_TRIALS, props=None, parlays=None) -> dict:
+        cal_rounds: int = CAL_ROUNDS, cal_trials: int = CAL_TRIALS, props=None, parlays=None,
+        fit=None) -> dict:
     """Calibrate, play ``trials`` games, pick the median game and its kin, and replay them: the
     payload one game page reads (see `payload`). ``props``: the board's picks on this game, each
     counted across the games played (`prop_shares`); ``parlays``: its posted tickets, the same
@@ -2048,7 +2051,8 @@ def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float = 1.6, 
     t1 = time.monotonic()
     runs = simulate(match, trials, base)
     t2 = time.monotonic()
-    out = payload(match, runs, base)
+    out = payload(match, runs, base, fit)
+    out["fit"] = dict(fit or {})
     out["props"] = prop_shares(match, runs, props)
     out["parlays"] = parlay_shares(match, runs, parlays)
     out["calibration"] = notes
@@ -2057,7 +2061,7 @@ def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float = 1.6, 
     return out
 
 
-def payload(match: Match, runs: Runs, base: int) -> dict:
+def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
     n = len(runs)
     marg = [runs.home[i] - runs.away[i] for i in range(n)]
     tot = [runs.home[i] + runs.away[i] for i in range(n)]
@@ -2101,6 +2105,10 @@ def payload(match: Match, runs: Runs, base: int) -> dict:
     for t in tot:
         b = min(t // 3 * 3, 90)
         total_hist[b] = total_hist.get(b, 0) + 1
+    # THE LEARNED RANGES (engine/simfit, 2026-12-02): each player's lines of a stat the record has fitted stretched
+    # about their own median, after the games shown are picked and replayed, before his range and the props and
+    # parlays counted on him are read
+    SFIT.widen(runs.lines, STAT_NAMES, fit)
     players = []
     for p, (name, side, position) in enumerate(match.players):
         lines = {}

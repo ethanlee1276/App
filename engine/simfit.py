@@ -1,0 +1,248 @@
+"""The Sim Game learns from its record (engine/simrecord): each league's players' ranges fitted to where the real
+lines fell, and applied to the next games' simulations.
+
+Ethan, 2026-12-01: "we need to add in a record for the simulated games and record all that dtat too too see what we
+get right and wrong and make sure our sims are learning too get better and more accurate".
+
+WHAT IS LEARNED. A simulation owns the width of every player's range and nothing else about him: its middle is the
+board's projection (each player the board prices is pulled to it) and the game's middle is the market's (every game
+is anchored to its moneyline and total), but how far a player's 10,000 lines spread about their middle is the
+engine's own play. The record keeps, for every graded player, his simulated 10th, 50th and 90th percentile beside his
+real line. Eight real lines in ten should land between the 10th and the 90th. Where more land outside, the ranges are
+too narrow; where more land inside, too wide. A league's width for a stat is the stretch that would have put eight
+in ten inside (`raw_width`, read on each game's own range as its engine played it, before any stretch it was given),
+pulled toward no change by how few lines it is read from (`SHRINK`), held within `BOUNDS` and taken in `STEP`s, so a
+handful of games moves nothing, and a new step plays every game of the league again once (the build keys a game's
+simulation on the widths it is played with: simgame_build).
+
+HOW IT IS APPLIED (`widen`). After the 10,000 games are played and the typical game and its kin are picked and
+replayed, each player's lines of a learned stat are stretched, or drawn in, about their own median: v -> median +
+width x (v - median), rounded, never below zero. His median does not move, nor any game's score; his range, the
+props and parlays counted on him, and the record's next grade read the stretched lines. The games shown are still
+games the engine played.
+
+THE GAME'S OWN WIDTH (where the finals' margins and totals fell in the sims' spread of them) is read the same way and
+reported, never applied: a game's middle and its chances are anchored to the market, and a stretch would move what
+is anchored.
+
+Pure functions, the fit's file aside (`load`, `save`: beside the league's pass counts, engine/simgameboard).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from statistics import NormalDist
+
+#: The stats each league's ranges are learned on: the record's band stats (engine/simrecord.BAND_STATS), the volumes,
+#: yards, points and minutes whose 10th-90th range is wider than a single number.
+STATS = {"football": ("pass_att", "pass_cmp", "pass_yds", "rush_att", "rush_yds", "targets", "receptions", "rec_yds"),
+         "hockey": ("sog", "blocks", "saves", "shots_against", "toi"),
+         "basketball": ("min", "pts", "reb", "ast"),
+         "baseball": ("total_bases", "pa", "outs", "strikeouts_pitched")}
+FAMILY = {"nfl": "football", "cfb": "football", "nhl": "hockey", "nba": "basketball", "cbb": "basketball",
+          "wnba": "basketball", "mlb": "baseball"}
+#: A stat moves only once this many graded lines say so; its width is pulled toward 1 as if SHRINK more lines said
+#: no change (a game's players share its pace and its score, so its lines are not each a fresh look).
+MIN_N = 150
+SHRINK = 400.0
+#: The width a stat may take, and the steps it moves in.
+BOUNDS = (0.85, 1.25)
+STEP = 0.025
+#: The game's own width: games before it is reported, and the same pull toward no change.
+GAME_MIN_N = 40
+GAME_SHRINK = 150.0
+#: The 90th percentile of the standard normal: a range's half-width in its own units.
+Z90 = 1.2815515655446004
+_N = NormalDist()
+
+
+def family(league) -> str | None:
+    return FAMILY.get(str(league or "").lower())
+
+
+def stats_for(league) -> tuple:
+    return STATS.get(family(league) or "", ())
+
+
+def _q(xs: list, p: float) -> float:
+    """The ``p`` quantile of a sorted list (linear between neighbours)."""
+    if not xs:
+        return 0.0
+    k = (len(xs) - 1) * p
+    lo = int(math.floor(k))
+    hi = min(len(xs) - 1, lo + 1)
+    return xs[lo] + (xs[hi] - xs[lo]) * (k - lo)
+
+
+def z_of(p10, p50, p90, actual, applied: float = 1.0) -> float | None:
+    """Where a real line fell in its simulated range, in the range's own half-widths times Z90 (a normal's z where the
+    range is the normal's 10th-90th): read on the range as the engine played it, before the stretch ``applied`` to
+    it. None where the range is a single number, or is one on the side the line fell."""
+    try:
+        p10, p50, p90, v = float(p10), float(p50), float(p90), float(actual)
+        w = float(applied or 1.0)
+    except (TypeError, ValueError):
+        return None
+    if w <= 0 or p90 - p10 <= 0:
+        # a range that is one number (a reserve's no targets) says nothing of its width: a line on it is no read
+        return None
+    if v == p50:
+        return 0.0
+    half = (p90 - p50) / w if v > p50 else (p50 - p10) / w
+    if half <= 0:
+        return None
+    return (v - p50) / half * Z90
+
+
+def raw_width(zs: list) -> float | None:
+    """The stretch that puts eight lines in ten inside the range: the 80th percentile of |z| over Z90."""
+    a = sorted(abs(z) for z in zs if z is not None)
+    if not a:
+        return None
+    return _q(a, 0.8) / Z90
+
+
+def shrunk(raw: float | None, n: int, k: float = SHRINK, min_n: int = MIN_N) -> float:
+    """``raw`` pulled toward 1 as if ``k`` more lines said no change, inside BOUNDS, to the nearest STEP; 1 below
+    ``min_n`` lines."""
+    if raw is None or n < min_n:
+        return 1.0
+    w = 1.0 + (raw - 1.0) * n / (n + k)
+    w = min(BOUNDS[1], max(BOUNDS[0], w))
+    return round(round(w / STEP) * STEP, 4)
+
+
+def fit_league(rows: list, league: str, version=None) -> dict:
+    """The league's learned widths off its graded rows (engine/simrecord), only the rows its current engine
+    ``version`` played (an older engine's ranges were another engine's): ``{"league", "version", "games", "stats":
+    {stat: {"n", "inside", "raw", "width"}}, "game": {"margin"|"total": {"n", "inside", "raw", "width"}}}``.
+    ``inside``: the share of real lines inside the range as it was shown (after any stretch); ``raw`` the stretch the
+    lines asked for, ``width`` the one applied from here."""
+    want = stats_for(league)
+    use = [r for r in rows or [] if version is None or r.get("version") == version]
+    zs: dict = {s: [] for s in want}
+    shown_in: dict = {s: [0, 0] for s in want}
+    for r in use:
+        applied = r.get("fit") or {}
+        for p in r.get("players") or []:
+            st = p.get("stat")
+            if st not in zs or p.get("p10") is None or p.get("p90") is None:
+                continue
+            z = z_of(p.get("p10"), p.get("p50"), p.get("p90"), p.get("actual"), applied.get(st, 1.0))
+            if z is None:
+                continue
+            zs[st].append(z)
+            shown_in[st][1] += 1
+            shown_in[st][0] += 1 if float(p["p10"]) <= float(p["actual"]) <= float(p["p90"]) else 0
+    stats = {}
+    for st in want:
+        n = len(zs[st])
+        if not n:
+            continue
+        raw = raw_width(zs[st])
+        stats[st] = {"n": n, "inside": round(shown_in[st][0] / max(1, shown_in[st][1]), 4),
+                     "raw": None if raw is None else round(raw, 4), "width": shrunk(raw, n)}
+    game = {}
+    for k in ("margin", "total"):
+        pits = [float(r["pit"][k]) for r in use if (r.get("pit") or {}).get(k) is not None]
+        if not pits:
+            continue
+        g = [_N.inv_cdf(min(0.995, max(0.005, p))) for p in pits]
+        raw = raw_width(g)
+        game[k] = {"n": len(pits), "inside": round(sum(1 for p in pits if 0.1 <= p <= 0.9) / len(pits), 4),
+                   "raw": None if raw is None else round(raw, 4),
+                   "width": shrunk(raw, len(pits), GAME_SHRINK, GAME_MIN_N)}
+    return {"league": league, "version": version, "games": len(use), "stats": stats, "game": game}
+
+
+def widths(fit: dict | None) -> dict:
+    """The stretches a fit applies: ``{stat: width}`` for each learned stat not at 1 (the game's own are reported
+    only)."""
+    out = {}
+    for st, row in ((fit or {}).get("stats") or {}).items():
+        try:
+            w = float((row or {}).get("width") or 1.0)
+        except (TypeError, ValueError):
+            continue
+        if abs(w - 1.0) > 1e-9:
+            out[st] = w
+    return out
+
+
+def key(ws: dict | None) -> str:
+    """The widths a game is played with, for the build's key: '' when none."""
+    return ",".join(f"{k}={ws[k]:g}" for k in sorted(ws or {}))
+
+
+def widen(lines: dict, stat_names, ws: dict | None) -> int:
+    """Stretch each player's lines of every stat in ``ws`` about their own median, in place: ``lines`` is an engine's
+    Runs.lines ({(player, stat index): array}), ``stat_names`` its STAT_NAMES. Returns the arrays stretched."""
+    if not ws:
+        return 0
+    by_index = {i: ws[n] for i, n in enumerate(stat_names) if n in ws}
+    done = 0
+    for (_p, s), arr in lines.items():
+        w = by_index.get(s)
+        if w is None or not len(arr):
+            continue
+        m = _q(sorted(arr), 0.5)
+        for i in range(len(arr)):
+            v = int(round(m + w * (arr[i] - m)))
+            arr[i] = 0 if v < 0 else 32767 if v > 32767 else v
+        done += 1
+    return done
+
+
+def public(fit: dict | None) -> dict:
+    """What the Sim Games page says the sims learned: per stat its lines, the share inside the range shown, and the
+    width from here; the game's margin and total as read."""
+    fit = fit or {}
+    return {"games": fit.get("games", 0), "min_n": MIN_N,
+            "stats": {s: {k: r.get(k) for k in ("n", "inside", "width")} for s, r in (fit.get("stats") or {}).items()},
+            "game": {k: {x: r.get(x) for x in ("n", "inside", "raw")} for k, r in (fit.get("game") or {}).items()}}
+
+
+def note(fit: dict | None) -> dict:
+    """What the heartbeat says the sims learned (simgame_build.note_pass, simgameboard.STATE_KEYS): the graded games
+    and lines the fit read, and each stat whose width moved off 1. Numbers only; {} before the first fit."""
+    if not fit:
+        return {}
+    stats = fit.get("stats") or {}
+    return {"games": fit.get("games", 0), "lines": sum(int((r or {}).get("n") or 0) for r in stats.values()),
+            "widths": widths(fit)}
+
+
+# ---- the fit's file ------------------------------------------------------------------------------------------------
+
+#: Where the fits are kept: beside the leagues' pass counts unless set (the tests' own folder).
+DIR = None
+
+
+def path(league: str):
+    from pathlib import Path
+    if DIR:
+        return Path(DIR) / f"simfit_{league}.json"
+    from . import simgameboard as SB
+    return SB.state_path(league).with_name(f"simfit_{league}.json")
+
+
+def load(league: str) -> dict:
+    """The league's last fit, {} before the first (or if unreadable: no stretch). Never raises."""
+    try:
+        doc = json.loads(path(league).read_text())
+        return doc if isinstance(doc, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save(league: str, fit: dict) -> bool:
+    try:
+        p = path(league)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(fit, sort_keys=True))
+        tmp.replace(p)
+        return True
+    except OSError:
+        return False
