@@ -437,7 +437,7 @@ def test_the_sim_lane_plays_it_off_the_sweep():
     loop = src[src.index("def _background_refresher("):]
     loop = loop[:loop.index("\n\n\n")]
     assert loop.index("_kick_chores()") < loop.index("_kick_sim()")
-    assert launch.SIM_LEAGUES == ("nfl", "cfb", "nhl", "nba", "cbb", "ufc", "mlb")
+    assert launch.SIM_LEAGUES == ("nfl", "cfb", "nhl", "nba", "cbb", "ufc", "mlb", "wnba")
     assert [name for name, _fn in launch._lane_steps("sim")] == ["simgame"]
     assert "sim" in launch._LANES and launch.CHORE_LANES == ("daily", "settle")
     assert launch.CHORE_TIMEOUT_S["sim"] > launch.SIM_LANE_S + launch.SIM_PASS_TIMEOUT_S
@@ -489,8 +489,8 @@ def test_the_lane_reads_every_league_then_plays_what_is_left_soonest_first():
     saved = launch._run_build, launch._simgame_public, launch._resting_board
     launch._run_build = run_build
     launch._simgame_public = lambda league="nfl": dict(states.get(league, {}))
-    # college football's and baseball's boards resting (out of season): never read
-    launch._resting_board = lambda name, now=None: name in ("cfb", "mlb")
+    # college football's, baseball's and the WNBA's boards resting (out of season): never read
+    launch._resting_board = lambda name, now=None: name in ("cfb", "mlb", "wnba")
     try:
         assert launch.refresh_simgame(quiet=True) is True
         # the UFC's never ran (first), college basketball's is stale, then tonight's soonest game's league, then the
@@ -636,7 +636,7 @@ def test_the_sim_games_page_is_its_own_tab_and_the_game_page_opens_it():
     assert '"view:bestparlays", "view:sim"' in app, "the phone's More sheet carries it"
     # every league without a simulator yet keeps the row, quiet, and says why on it
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]
-    for lg in ("wnba", "polymarket", "fantasy"):
+    for lg in ("polymarket", "fantasy"):
         line = next(x for x in hv.splitlines() if x.strip().startswith(f"{lg}:") or f" {lg}: [" in x)
         assert '"sim"' in line, (lg, line)
     assert "  nfl: [], mlb: [" in hv, "the NFL hides nothing: its Sim Games page is open"
@@ -647,8 +647,9 @@ def test_the_sim_games_page_is_its_own_tab_and_the_game_page_opens_it():
     assert '  ufc: ["reportpicks", "bestparlays", "futures", "injuries", "weather", "race"],' in hv, \
         "and the UFC's (2026-12-02)"
     assert '  nfl: [], mlb: ["race"],' in hv, "and MLB's (2026-12-02)"
+    assert '  wnba: ["longshots", "futures", "weather", "race"],' in hv, "and the WNBA's (2026-12-02)"
     why = app[app.index("const HIDDEN_WHY = {"):app.index("\n};", app.index("const HIDDEN_WHY = {"))]
-    assert why.count("sim: SIM_WHY") == 3 and "  cfb: {}," in why
+    assert why.count("sim: SIM_WHY") == 2 and "  cfb: {}," in why
     html = (ROOT / "web" / "index.html").read_text()
     assert 'data-view="sim" id="sim-tab"' in html and 'id="view-sim"' in html and 'id="sim-body"' in html
     from engine import routes

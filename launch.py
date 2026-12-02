@@ -2163,7 +2163,7 @@ def refresh_standings(quiet: bool = False) -> bool:
 #: now run on a lane of their own, a child process like the chores' (`_kick_sim`), each pass niced below every board
 #: build (simgame_build --lane: SIM_NICE), so the sweep keeps the CPU while it builds and the sims take what it leaves.
 #: The leagues the lane plays, in the order it reads them when nothing says otherwise (`_sim_order`).
-SIM_LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb", "ufc", "mlb")
+SIM_LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb", "ufc", "mlb", "wnba")
 #: A lane run starts no pass past this many seconds; the board loop starts the next run.
 SIM_LANE_S = 30 * 60
 #: Seconds one pass may spend starting games (simgame_build --budget): long enough that a league's read (15 to 25
@@ -2209,10 +2209,10 @@ def refresh_simgame(quiet: bool = False) -> bool:
     the run; the next starts over."""
     if str(os.environ.get("SIM_GAME", "on")).strip().lower() in ("off", "0", "false", "no"):
         return True
-    # each league's games (college football's, the NHL's, the NBA's, college basketball's, the UFC card's and the
-    # MLB's since 2026-12-02); the NHL's played shift by shift and shot by shot (engine/simrink), the NBA's and college
-    # basketball's possession by possession (engine/simcourt), the UFC's bouts in five-second steps (engine/simfight),
-    # the MLB's plate appearance by plate appearance (engine/simdiamond)
+    # each league's games (college football's, the NHL's, the NBA's, college basketball's, the UFC card's, the MLB's
+    # and the WNBA's since 2026-12-02); the NHL's played shift by shift and shot by shot (engine/simrink), the NBA's,
+    # college basketball's and the WNBA's possession by possession (engine/simcourt), the UFC's bouts in five-second
+    # steps (engine/simfight), the MLB's plate appearance by plate appearance (engine/simdiamond)
     t_end = time.time() + SIM_LANE_S
     leagues = [league for league in SIM_LEAGUES if not _resting_board(league)]
     while leagues:
@@ -6557,7 +6557,7 @@ def _simgame_public(league: str = "nfl") -> dict:
     how many games it played, kept, left for the next pass and counted posted parlays in; counts only, no picks
     and no names. One a league ("simgame" the NFL's, "simgame_cfb" college football's, "simgame_nhl" the NHL's,
     "simgame_nba" the NBA's, "simgame_cbb" college basketball's, "simgame_ufc" the UFC card's bouts, "simgame_mlb"
-    the MLB's). {} before the first pass.
+    the MLB's, "simgame_wnba" the WNBA's). {} before the first pass.
     Never fails."""
     try:
         from engine.simgameboard import STATE_KEYS, state_path
@@ -6677,6 +6677,7 @@ def _write_heartbeat(interval: int, swept: str = "ran") -> None:
             "simgame_cbb": _simgame_public("cbb"),
             "simgame_ufc": _simgame_public("ufc"),
             "simgame_mlb": _simgame_public("mlb"),
+            "simgame_wnba": _simgame_public("wnba"),
         }))
         os.replace(tmp, p)
     except OSError:

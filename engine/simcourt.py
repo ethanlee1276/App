@@ -1,4 +1,5 @@
 """The NBA's Sim Game: a basketball game played possession by possession TRIALS times, and the median game shown.
+College basketball's and the WNBA's (2026-12-02) are the same game played by their own rules (Rules: NCAA, WNBA).
 
 Ethan, 2026-12-01: "...move on to every other sport, starting with college football, then NHL, NBA, MLB ... we want
 this feature added for every single sport." and "make sure we are using all of our data and shit like that for
@@ -98,9 +99,11 @@ LEAGUE_ZFG = (0.66, 0.435, 0.415, 0.385, 0.355)
 POS_ZONE = {"G": (0.24, 0.12, 0.13, 0.09, 0.42), "F": (0.30, 0.14, 0.12, 0.12, 0.32),
             "C": (0.52, 0.20, 0.09, 0.04, 0.15)}
 POS_ZFG = {"G": (0.95, 0.97, 1.0, 1.0, 1.0), "F": (1.0, 1.0, 1.0, 1.0, 1.0), "C": (1.04, 1.02, 0.97, 0.95, 0.95)}
-#: Tries in each zone shrunk toward his position's mix, and makes toward his position's rate.
+#: Tries in each zone shrunk toward his position's mix, and makes toward his position's rate; where a league keeps
+#: no shot file (the WNBA), a player's twos and threes made, off her box scores, toward her position's by BOX_K tries.
 ZONE_K = 60.0
 ZFG_K = 40.0
+BOX_K = 50.0
 #: A try fouled in the act, by zone; how often a fouled try still goes in against an open one.
 FOUL_Z = (0.16, 0.10, 0.03, 0.01, 0.01)
 FOULED_MAKE = 0.45
@@ -172,11 +175,12 @@ RUBBER_CAP = 25
 
 # ---- each league's game ------------------------------------------------------------------------------------------
 class Rules:
-    """A league's game (2026-12-02: college basketball's beside the NBA's): its clock, its fouls and its bonus, its
-    media timeouts, its shot clock, its league numbers and its players' patterns through a game. The NBA's are the
-    constants above, as they were; college's are its own (two twenty-minute halves, a thirty-second clock, five fouls
-    and out, the one-and-one from a half's seventh team foul and two shots from its tenth, a half's fouls running on
-    into overtime, the media timeouts under 16, 12, 8 and 4 minutes of each half)."""
+    """A league's game (2026-12-02: college basketball's and the WNBA's beside the NBA's): its clock, its fouls and its
+    bonus, its media timeouts, its shot clock, its league numbers and its players' patterns through a game. The NBA's
+    are the constants above, as they were; college's are its own (two twenty-minute halves, a thirty-second clock,
+    five fouls and out, the one-and-one from a half's seventh team foul and two shots from its tenth, a half's fouls
+    running on into overtime, the media timeouts under 16, 12, 8 and 4 minutes of each half); the WNBA's are the
+    NBA's game in four ten-minute quarters (one media timeout a quarter) at its own league numbers."""
 
     def __init__(self, **kw):
         self.__dict__.update(kw)
@@ -184,7 +188,7 @@ class Rules:
 
 
 NBA = Rules(league="nba", period=QUARTER, periods=QUARTERS, ot=OT_LEN, minutes=48, half=2, shot_clock=24.0,
-            foul_out=FOUL_OUT, foul_limit=FOUL_LIMIT, tv_marks=TV_MARKS, bonus=4, bonus_ot=3, double=None,
+            foul_out=FOUL_OUT, foul_limit=FOUL_LIMIT, tv_marks=TV_MARKS, tired=TIRED, bonus=4, bonus_ot=3, double=None,
             fouls_into_ot=False, last_two=True, garbage=GARBAGE, crunch=CRUNCH, pace=LEAGUE_PACE, pace_floor=70.0,
             pts=LEAGUE_PTS, eff_floor=60.0, efg=LEAGUE_EFG, tov=LEAGUE_TOV, oreb=LEAGUE_OREB, ns_foul=NS_FOUL,
             ft=LEAGUE_FT, zfg=LEAGUE_ZFG, pos_zone=POS_ZONE, pos_zfg=POS_ZFG, pos_rate=POS_RATE, foul_z=FOUL_Z,
@@ -218,14 +222,59 @@ NCAA_BENCH = _template(((0, 6, 0.03), (6, 8, 0.2), (8, 9, 0.45), (9, 12, 0.7), (
                         (16, 20, 0.1), (20, 26, 0.03), (26, 28, 0.25), (28, 32, 0.65), (32, 34, 0.45),
                         (34, 40, 0.1)), 40)
 NCAA = Rules(league="cbb", period=1200.0, periods=2, ot=OT_LEN, minutes=40, half=1, shot_clock=30.0, foul_out=5,
-             foul_limit=(2, 4), tv_marks=(960.0, 720.0, 480.0, 240.0), bonus=6, bonus_ot=6, double=9,
+             foul_limit=(2, 4), tv_marks=(960.0, 720.0, 480.0, 240.0), tired=TIRED, bonus=6, bonus_ot=6, double=9,
              fouls_into_ot=True, last_two=False, garbage=((300.0, 18), (150.0, 12), (600.0, 25)),
              crunch=(300.0, 8), pace=68.5, pace_floor=48.0, pts=73.0, eff_floor=42.0, efg=0.51, tov=0.152,
              oreb=0.29, ns_foul=0.082, ft=0.715, zfg=NCAA_ZFG, pos_zone=NCAA_POS_ZONE, pos_zfg=POS_ZFG,
              pos_rate=NCAA_POS_RATE, foul_z=NCAA_FOUL_Z, ast_z=NCAA_AST_Z, blk_z=BLK_Z, ftr_z=NCAA_FTR_Z, ftr=0.33,
              ftr_mix=sum(m * f for m, f in zip(NCAA_ZONE, NCAA_FTR_Z)), starter=NCAA_STARTER, bench=NCAA_BENCH,
              rubber=RUBBER, wp_sd=11.0, three=(21.65, 22.15), seg_share=1.015)
-RULES = {"nba": NBA, "cbb": NCAA}
+
+#: THE WNBA (2026-12-02; its regular seasons 2024 and 2025, a team-game: the league's published averages): about 80
+#: possessions in forty minutes and 81.5 points; more of its tries from mid-range and fewer at the rim than the NBA's,
+#: a little over a third from three (.34 made), its free throws made at .80; seven makes in ten assisted; more
+#: turnovers, steals and fouls a minute than the NBA's, fewer shots, rebounds and blocks. Four ten-minute quarters,
+#: the NBA's twenty-four-second clock, six fouls and out, two shots from a quarter's fifth team foul (an overtime's
+#: fourth) and from the second in its last two minutes, one media timeout a quarter (the first dead ball under five
+#: minutes). Each position's mix is the NBA's moved to the WNBA's (each zone's share against the league's, its
+#: threes a little under: a rotation's guards take more of the tries). Checked on a stand-in slate of twelve games
+#: (2026-12-02, 3,600 games counted): 81.6 points a side (81.5), 67.9 tries (67) at .438 (.44), 24.3 threes tried
+#: (24) at .329 (.34, the quarters' last heaves among them), 17.6 free throws (18) at .798, 20.8 assists (20.5), 13.7
+#: turnovers (13.5), 7.7 steals (7.5), 4.0 blocks (3.9), 17.7 fouls (18), 80.6 possessions (80), 4.3% to overtime,
+#: the margin's spread 11.9; each game's win and over chances within about a point of its market on average.
+WNBA_ZONE = (0.29, 0.145, 0.21, 0.075, 0.28)
+WNBA_ZFG = (0.605, 0.42, 0.39, 0.385, 0.335)
+WNBA_POS_ZONE = {"G": (0.2351, 0.1281, 0.2344, 0.0649, 0.3375), "F": (0.2923, 0.1485, 0.2152, 0.0866, 0.2574),
+                 "C": (0.4909, 0.2057, 0.1564, 0.0284, 0.1187)}
+WNBA_FOUL_Z = tuple(round(f * 1.2, 4) for f in FOUL_Z)
+WNBA_FTR_Z = tuple(f * (2.0 + 0.5) for f in WNBA_FOUL_Z)
+WNBA_AST_Z = (0.76, 0.62, 0.62, 0.98, 0.93)
+WNBA_RATE = {"fga": 0.89, "fta": 0.96, "tov": 1.15, "ast": 0.92, "oreb": 0.91, "dreb": 0.94, "stl": 1.11,
+             "blk": 0.94, "pf": 1.11}
+WNBA_POS_RATE = {pos: {k: round(v * WNBA_RATE[k], 4) for k, v in r.items()} for pos, r in POS_RATE.items()}
+#: A WNBA starter's floor through four ten-minute quarters (about thirty minutes: each quarter's first six or seven,
+#: a rest across the first and second quarters' turn and the third and fourth's, the close), and a reserve's.
+WNBA_STARTER = _template(((0, 6, 0.97), (6, 7, 0.85), (7, 8, 0.6), (8, 10, 0.3), (10, 13, 0.25), (13, 14, 0.45),
+                          (14, 16, 0.8), (16, 20, 0.95), (20, 26, 0.97), (26, 27, 0.85), (27, 28, 0.6),
+                          (28, 30, 0.35), (30, 32, 0.35), (32, 33, 0.6), (33, 40, 0.93)), 40)
+WNBA_BENCH = _template(((0, 6, 0.03), (6, 7, 0.15), (7, 8, 0.45), (8, 10, 0.7), (10, 13, 0.75), (13, 14, 0.55),
+                        (14, 16, 0.2), (16, 20, 0.05), (20, 26, 0.03), (26, 27, 0.15), (27, 28, 0.4),
+                        (28, 30, 0.65), (30, 32, 0.65), (32, 33, 0.4), (33, 36, 0.12), (36, 40, 0.07)), 40)
+#: A WNBA stint tires sooner: a quarter is ten minutes and each period starts a stint, so the NBA's (ten and fourteen
+#: minutes) never came, and the starter with the night's best share stayed on with the reserves all game (on the
+#: stand-in slate a starter played 39 minutes or more of forty in 9.8% of her games; at seven and nine, 0.2%, each
+#: player's minutes still her own on average and their spread from game to game 4.6 minutes, from 5.6).
+WNBA_TIRED = ((420.0, 0.6), (540.0, 0.3))
+WNBA = Rules(league="wnba", period=600.0, periods=4, ot=OT_LEN, minutes=40, half=2, shot_clock=24.0, foul_out=6,
+             foul_limit=FOUL_LIMIT, tv_marks=(300.0,), tired=WNBA_TIRED, bonus=4, bonus_ot=3, double=None,
+             fouls_into_ot=False, last_two=True, garbage=((300.0, 17), (150.0, 12), (600.0, 24)), crunch=(300.0, 8),
+             pace=80.0, pace_floor=56.0, pts=81.5, eff_floor=48.0, efg=0.50, tov=0.155, oreb=0.255, ns_foul=0.085,
+             ft=0.80,
+             zfg=WNBA_ZFG, pos_zone=WNBA_POS_ZONE, pos_zfg=POS_ZFG, pos_rate=WNBA_POS_RATE, foul_z=WNBA_FOUL_Z,
+             ast_z=WNBA_AST_Z, blk_z=BLK_Z, ftr_z=WNBA_FTR_Z, ftr=0.27,
+             ftr_mix=sum(m * f for m, f in zip(WNBA_ZONE, WNBA_FTR_Z)), starter=WNBA_STARTER, bench=WNBA_BENCH,
+             rubber=RUBBER, wp_sd=11.0, three=(21.65, 22.15), seg_share=1.02)
+RULES = {"nba": NBA, "cbb": NCAA, "wnba": WNBA}
 
 #: What a player's game is kept as (one row of NS numbers a player).
 NS = 17
@@ -439,14 +488,30 @@ class Match:
             cur3 = mix[C3] + mix[A3]
             w = n / (n + 80.0)
             want = w * cur3 + (1 - w) * share3
-            if cur3 > 0 and 0 < want < 1:
+            # a player with no shot file who never tries a three (want 0) tries none (2026-12-02: she had kept her
+            # position's share)
+            if cur3 > 0 and 0 <= want < 1:
                 k3, k2 = want / cur3, (1 - want) / (1 - cur3)
                 mix = [mix[z] * (k3 if z >= C3 else k2) for z in range(5)]
         tot = sum(mix)
         mix = [m / tot for m in mix]
         self.zmix.append(mix)
-        self.zfg.append([_clamp((zm[z] + ZFG_K * ru.zfg[z] * ru.pos_zfg[pos][z]) / (zt[z] + ZFG_K), 0.15, 0.85)
-                         for z in range(5)])
+        zfg = [_clamp((zm[z] + ZFG_K * ru.zfg[z] * ru.pos_zfg[pos][z]) / (zt[z] + ZFG_K), 0.15, 0.85)
+               for z in range(5)]
+        box = p.get("box_fg")
+        if n <= 0 and box and len(box) == 4:
+            # NO SHOT FILE (the WNBA's, 2026-12-02): her twos and her threes made as often as her box scores say,
+            # each shrunk toward her position's by BOX_K tries, and spread over the zones as her position's makes
+            m2, a2, m3, a3 = (max(0.0, float(x or 0.0)) for x in box)
+            for zs, made, tried in (((RA, PAINT, MID), m2, a2), ((C3, A3), m3, a3)):
+                share = sum(mix[z] for z in zs)
+                if share <= 0:
+                    continue
+                pos_rate = sum(mix[z] * zfg[z] for z in zs) / share
+                own = (min(made, tried) + BOX_K * pos_rate) / (tried + BOX_K)
+                for z in zs:
+                    zfg[z] = _clamp(zfg[z] * own / pos_rate, 0.15, 0.85)
+        self.zfg.append(zfg)
         # how often he draws the foul on a try, against the league's at his zones
         exp_ftr = sum(mix[z] * ru.ftr_z[z] for z in range(5))
         own_ftr = (fta / fga) if fga > 0 else ru.ftr * exp_ftr / ru.ftr_mix
@@ -529,6 +594,7 @@ def play(rand, M, st, rec=None):
     # the league's game (Rules): its periods, its fouls, its clock
     NPER, FOUL_OUT_, FOUL_LIM, TVM, GARB_T, CRUNCH_T = RU.periods, RU.foul_out, RU.foul_limit, RU.tv_marks, \
         RU.garbage, RU.crunch
+    TIRED_ = RU.tired
     FZ, AZ, BZ, RUB, SC, NMIN = RU.foul_z, RU.ast_z, RU.blk_z, RU.rubber, RU.shot_clock, RU.minutes
     n_all = len(USE)
     score = [0, 0]
@@ -622,7 +688,7 @@ def play(rand, M, st, rec=None):
                 s *= HYST
                 if not crunch:
                     stint = t - enter[p]
-                    for cut, k in TIRED:
+                    for cut, k in TIRED_:
                         if stint > cut:
                             s *= k
             if pf[p] >= lim and not (crunch and pf[p] < FOUL_OUT_ - 1):

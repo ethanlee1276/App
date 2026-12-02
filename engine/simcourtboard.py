@@ -1,6 +1,10 @@
 """The NBA Sim Game's inputs (engine/simcourt), read off the NBA board and the history database; and college
 basketball's (``league="cbb"``, 2026-12-02), read the same way off the college board: its schools' logs (sport 'cbb'),
-its shots (cbb_shots: the same frame and zones, college's own court), its two twenty-minute halves.
+its shots (cbb_shots: the same frame and zones, college's own court), its two twenty-minute halves; and the WNBA's
+(``league="wnba"``, 2026-12-02) off its board (web/data/wnba.json, the NBA's build by the WNBA's league): its clubs'
+logs (sport 'wnba'), its four ten-minute quarters. The WNBA keeps no shot table: each player's zones are her
+position's mix with her own share of threes off her box scores, her twos and threes made as often as her box scores
+say (``box_fg``), and when in the game she plays is the WNBA's starter's or reserve's pattern.
 
 Ethan, 2026-12-01: "make sure we are using all of our data and shit like that for simulated games too ... Wveeey
 single data we use must be used for this too". What an NBA game is played from, and where each number comes from:
@@ -36,13 +40,15 @@ from . import simgameboard as SB
 
 #: Each league's game: (regulation minutes, periods). The tape's pace is a pace per 48 in every league
 #: (engine/nba/teams), so a forty-minute game's possessions are that times 40/48.
-GAME = {"nba": (48, 4), "cbb": (40, 2)}
-#: Each league's shot table (engine/nba/shots.TABLES).
+GAME = {"nba": (48, 4), "cbb": (40, 2), "wnba": (40, 4)}
+#: Each league's shot table (engine/nba/shots.TABLES); the WNBA keeps none.
 SHOT_TABLE = {"nba": "nba_shots", "cbb": "cbb_shots"}
 #: The numbers a player's position is read from, a minute: (a big's rebounds and blocks, a guard's assists, a guard's
 #: threes with few rebounds). College's off the NBA's by its rates (engine/simcourt.NCAA_RATE: assists 0.59 of the
-#: NBA's a minute, blocks 0.81, threes about 0.72).
-POS_READ = {"nba": (0.27, 0.028, 0.15, 0.15, 0.15), "cbb": (0.25, 0.023, 0.09, 0.15, 0.11)}
+#: NBA's a minute, blocks 0.81, threes about 0.72); the WNBA's by its own (engine/simcourt.WNBA_RATE: rebounds about
+#: 0.93 of the NBA's a minute, blocks 0.94, assists 0.92, threes about 0.75).
+POS_READ = {"nba": (0.27, 0.028, 0.15, 0.15, 0.15), "cbb": (0.25, 0.023, 0.09, 0.15, 0.11),
+            "wnba": (0.25, 0.026, 0.14, 0.14, 0.11)}
 
 
 def _game(league) -> tuple:
@@ -176,7 +182,7 @@ def player_games(conn, teams, seasons, league: str = "nba") -> dict:
     if not teams:
         return {}
     teams = list(teams)
-    sport = "cbb" if league == "cbb" else "nba"
+    sport = league if league in ("cbb", "wnba") else "nba"
     q = (f"SELECT player, team, period, game_id, position, market, value FROM player_game_logs WHERE sport=? "
          f"AND team IN ({','.join('?' * len(teams))}) AND season IN ({','.join('?' * len(seasons))})")
     games: dict = {}
@@ -205,12 +211,14 @@ def player_games(conn, teams, seasons, league: str = "nba") -> dict:
 
 
 def shot_rows(conn, teams, seasons, league: str = "nba") -> list:
-    """The clubs' field-goal tries of ``seasons`` (newest first), off the league's own table."""
-    if not teams:
+    """The clubs' field-goal tries of ``seasons`` (newest first), off the league's own table; none for a league that
+    keeps no table (the WNBA's)."""
+    table = SHOT_TABLE.get(str(league or "nba"))
+    if not teams or not table:
         return []
     try:
         q = (f"SELECT game_id, date, player, team, period, clock, kind, made, x, y, zone FROM "
-             f"{SHOT_TABLE.get(league, 'nba_shots')} WHERE "
+             f"{table} WHERE "
              f"team IN ({','.join('?' * len(teams))}) AND season IN ({','.join('?' * len(seasons))}) "
              f"AND kind IN ('2pt', '3pt') ORDER BY date DESC")
         cols = ("game_id", "date", "player", "team", "period", "clock", "kind", "made", "x", "y", "zone")
@@ -232,7 +240,7 @@ def _clock_left(c) -> float | None:
 
 def minute_of(period, clock, league: str = "nba") -> int | None:
     """The game minute (0-47; 48 any overtime) a play at ``clock`` left in ``period`` came in; college's 0-39 (40
-    any overtime) through its two twenty-minute halves."""
+    any overtime) through its two twenty-minute halves, the WNBA's through its four ten-minute quarters."""
     minutes, periods = _game(league)
     per_min = minutes // periods
     per_len = per_min * 60.0
@@ -296,6 +304,16 @@ def player_rates(conn, teams, seasons, games_by_player=None, shots=None, league:
                "ast": round(tot["ast"] / mins, 4), "oreb": round(tot["oreb"] / mins, 4),
                "dreb": round(max(0.0, tot["reb"] - tot["oreb"]) / mins, 4), "stl": round(tot["stl"] / mins, 4),
                "blk": round(tot["blk"] / mins, 4), "ftm": tot["ftm"], "ftas": tot["fta"]}
+        if not SHOT_TABLE.get(str(league or "nba")):
+            # NO SHOT FILE (the WNBA's): her twos and threes made and tried off the games whose box scores carry them,
+            # [twos made, twos tried, threes made, threes tried] (engine/simcourt reads her zones' makes from them)
+            fg = [g for g in games if "fga" in g and "fgm" in g]
+            f3 = [g for g in fg if "fg3a" in g and "fg3m" in g]
+            if f3:
+                m3, a3 = (sum(float(g.get(k) or 0.0) for g in f3) for k in ("fg3m", "fg3a"))
+                m2 = sum(float(g["fgm"]) - float(g.get("fg3m") or 0.0) for g in f3)
+                a2 = sum(float(g["fga"]) - float(g.get("fg3a") or 0.0) for g in f3)
+                row["box_fg"] = [round(max(0.0, m2), 1), round(max(0.0, a2), 1), round(m3, 1), round(a3, 1)]
         # his position as his numbers read it (the board's rows carry none): the glass and the blocks, the passing
         reb_m, blk_m, ast_m = (tot["reb"]) / mins, tot["blk"] / mins, tot["ast"] / mins
         row["pos"] = "C" if reb_m >= big_reb and blk_m >= big_blk else "G" if ast_m >= g_ast or (

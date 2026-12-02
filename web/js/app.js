@@ -484,7 +484,9 @@ const HIDDEN_VIEWS = {
   // The WNBA has no futures board: engine/futures.py has a shape for it but
   // futures_build.py does not run it, because there is no outrights key for
   // the league and its season is nearly over by the time this ships.
-  wnba: ["longshots", "futures", "weather", "race", "sim"],
+  // The Sim Game OPENED for the WNBA 2026-12-02 (engine/simcourt, by the
+  // WNBA's rules: four ten-minute quarters); its list fills from opening day.
+  wnba: ["longshots", "futures", "weather", "race"],
   // §9.1 caps UFC at two legs in ONE fight, and every construction §9.3
   // permits pairs a winner with a method, distance or round-group market.
   // We price fight winners and nothing else, so there is no pair to screen
@@ -539,7 +541,8 @@ const HIDDEN_VIEWS = {
   // The Sim Game (js/simgame.js, 2026-12-01) plays the NFL's games first; each league leaves this list as its own
   // simulator ships (Ethan's order: college football, the NHL, the NBA, then the leagues out of season). College
   // football left it 2026-12-02, the NHL the same day, the MLB the same day too (engine/simdiamond: every priced game
-  // played pitch by pitch from opening day).
+  // played pitch by pitch from opening day), and the WNBA (engine/simcourt by its rules); only the tabs that hold no
+  // game of their own keep it hidden.
   nfl: [], mlb: ["race"],
 };
 
@@ -909,7 +912,7 @@ function navLeagueOn(code, s = settings()) {
  * because no weather feed covers college venues. One sentence for both
  * would have to be vague enough to be useless. These mirror the comments
  * already sitting on HIDDEN_VIEWS above. */
-const SIM_WHY = "the Sim Game plays the NFL, college football, the NHL, the NBA, college basketball, MLB and the UFC first; other leagues follow";
+const SIM_WHY = "the Sim Game plays every league’s games and the UFC’s fights, and this tab has no game of its own to play";
 const RACE_WHY = "the race pages are the NFL’s, the NBA’s, the NHL’s and college football’s playoffs, the NBA Cup and the NCAA tournament";
 const HIDDEN_WHY = {
   // The "likely" reasons LEFT both hoops entries 2026-08-31 — the claim
@@ -918,7 +921,7 @@ const HIDDEN_WHY = {
   nba: { weather: "played indoors" },
   wnba: { longshots: "no long-shot market exists in basketball",
           futures: "no outrights market is published for the league",
-          weather: "played indoors", race: RACE_WHY, sim: SIM_WHY },
+          weather: "played indoors", race: RACE_WHY },
   nhl: { longshots: "the anytime goal scorer rides the props and Most Likely instead",
          weather: "played indoors" },
   cbb: { longshots: "no first-basket market is bought for college games",

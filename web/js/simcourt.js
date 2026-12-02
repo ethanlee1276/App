@@ -1,4 +1,4 @@
-/* Qellys Book — the NBA's and college basketball's Sim Game (js/simcourt.js).
+/* Qellys Book — the NBA's, college basketball's and the WNBA's Sim Game (js/simcourt.js).
    ==========================================================================
    Ethan, 2026-12-01: "...after you're all done with the NFL simulation games and perfected that ... move on to every
    other sport, starting with college football, then NHL, NBA, MLB ... we want this feature added for every single
@@ -12,7 +12,9 @@
    our board's projections; simgame_build.py --league nba keeps the median game and six of its kin, one members' file
    a game (nba_sim_<date>_<away>_<home>.json). College basketball's the same way by college's rules (2026-12-02: --league
    cbb, cbb_sim_<date>_<away>_<home>.json): two halves of twenty minutes, five fouls and out, the one-and-one and the
-   double bonus — the file says its league, and every clock, foul and bonus here reads that league's game (RULES). This plays one of them ON THE LIVE BASKETBALL PAGE'S OWN COURT (js/
+   double bonus — the file says its league, and every clock, foul and bonus here reads that league's game (RULES); the
+   WNBA's by its own (2026-12-02: --league wnba, wnba_sim_<date>_<away>_<home>.json): four quarters of ten minutes,
+   the NBA's fouls and bonus. This plays one of them ON THE LIVE BASKETBALL PAGE'S OWN COURT (js/
    hoopscast.js: the same arena, the same four views — Live, Shot Chart, Player Tracker, Flow — the ball's run from
    shot to shot, the same words for every play), with the scoreboard, a banner on a buzzer-beater, a big run, a late
    lead change, a man fouling out and every period's end, the home side's chance through the game, who is on the
@@ -44,20 +46,21 @@
   const C3 = 3;
   const KINDS = [["typical", "Typical game"], ["upset", "The upset"], ["thriller", "Nail-biter"], ["shootout", "Shootout"],
     ["grinder", "Grinder"], ["blowout", "Blowout"], ["comeback", "Comeback"]];
-  //: Game seconds a second, by speed: forty-eight minutes of basketball in four at 1× (college's forty in a little
-  //: over three).
+  //: Game seconds a second, by speed: forty-eight minutes of basketball in four at 1× (college's forty and the WNBA's
+  //: in a little over three).
   const RATE = { 1: 12, 2: 24, 4: 48, 8: 96 };
   /* Each league's game (engine/simcourt Rules): its periods and their seconds, the fouls that end a man's night, and
      the team fouls that bring the bonus. The NBA: a quarter's fifth (an overtime's fourth), or a second in the last
      two minutes. College: the one-and-one from a half's seventh, two shots from its tenth, a half's fouls running on
-     into overtime. */
+     into overtime. The WNBA: the NBA's fouls in four ten-minute quarters. */
   const RULES = {
     nba: { league: "nba", periods: 4, len: 720, ot: 300, foulOut: 6, bonus: 4, bonusOt: 3, double: null, lastTwo: true, intoOt: false },
     cbb: { league: "cbb", periods: 2, len: 1200, ot: 300, foulOut: 5, bonus: 6, bonusOt: 6, double: 9, lastTwo: false, intoOt: true },
+    wnba: { league: "wnba", periods: 4, len: 600, ot: 300, foulOut: 6, bonus: 4, bonusOt: 3, double: null, lastTwo: true, intoOt: false },
   };
   //: The game being read (one sim is open at a time): set from the file by `use`.
   let R = RULES.nba;
-  const use = (sim) => { R = RULES[sim && sim.league === "cbb" ? "cbb" : "nba"]; return R; };
+  const use = (sim) => { R = RULES[sim && RULES[sim.league] ? sim.league : "nba"]; return R; };
   const SPEEDS = [1, 2, 4, 8];
   const MARKET = { pts: "Points", points: "Points", reb: "Rebounds", rebounds: "Rebounds", ast: "Assists", assists: "Assists",
     fg3m: "Threes", threes: "Threes", pra: "Pts + Reb + Ast", pts_reb_ast: "Pts + Reb + Ast", pts_reb: "Pts + Reb",

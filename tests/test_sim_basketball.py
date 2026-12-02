@@ -553,7 +553,7 @@ def test_the_sim_tab_and_the_game_page_button_are_open_for_the_nba():
     why = app[app.index("const HIDDEN_WHY = {"):app.index("\n};", app.index("const HIDDEN_WHY = {"))]
     assert '  nba: { weather: "played indoors" },' in why
     det = (ROOT / "web" / "js" / "detail.js").read_text()
-    assert 'const simOn = ["nfl", "cfb", "nhl", "nba", "cbb", "mlb"].includes(state.sport)' in det
+    assert 'const simOn = ["nfl", "cfb", "nhl", "nba", "cbb", "mlb", "wnba"].includes(state.sport)' in det
     assert 'state.sport === "nba"' in det[det.index("function simButtonHTML("):det.index("function gameReportHTML(")]
     js = (ROOT / "web" / "js" / "simgame.js").read_text()
     assert 'nba: "nba_simindex.json"' in js and 'nba: "nba_simrecord.json"' in js

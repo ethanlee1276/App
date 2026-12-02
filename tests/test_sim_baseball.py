@@ -555,7 +555,7 @@ def test_the_sim_pages_open_for_baseball():
     det = (ROOT / "web" / "js" / "detail.js").read_text()
     sg = (ROOT / "web" / "js" / "simgame.js").read_text()
     assert 'nfl: [], mlb: ["race"],' in app
-    assert 'const simOn = ["nfl", "cfb", "nhl", "nba", "cbb", "mlb"].includes(state.sport)' in det
+    assert 'const simOn = ["nfl", "cfb", "nhl", "nba", "cbb", "mlb", "wnba"].includes(state.sport)' in det
     assert 'mlb: "mlb_simindex.json"' in sg and 'mlb: "mlb_simrecord.json"' in sg
     assert 'loadRoom("js/simdiamond.js")' in sg and "window.QBSimDiamond.mount(el, ctx, KIT, head)" in sg
     assert '${leg > 1 && leg < 10 ? `_G${leg}` : ""}.json`' in sg

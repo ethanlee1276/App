@@ -6,7 +6,8 @@ nhl``, every priced NHL game, shift by shift and shot by shot: engine/simrink, i
 with ``--league cbb``, every priced college basketball game the same way, by college's rules: two halves, a 30-second
 clock, five fouls out, the one-and-one; with ``--league ufc``, every bout on the UFC card, fought in five-second steps:
 engine/simfight, its inputs engine/simfightboard, its record engine/simfightrecord; with ``--league mlb``, every priced
-MLB game, plate appearance by plate appearance: engine/simdiamond, its inputs engine/simdiamondboard).
+MLB game, plate appearance by plate appearance: engine/simdiamond, its inputs engine/simdiamondboard; with ``--league
+wnba``, every priced WNBA game possession by possession, by the WNBA's rules: four ten-minute quarters).
 
 Ethan, 2026-12-01: "...users can visually see a fully simulated game like this video. We will take
 the median of the 10000 games we simulate and display it visually..." engine/simgame plays the games
@@ -23,6 +24,7 @@ the same door the game report's board comes through), which the game page draws 
     python3 simgame_build.py --league cbb        # college basketball's board (2026-12-02), by college's rules
     python3 simgame_build.py --league ufc        # the UFC card (2026-12-02): engine/simfight
     python3 simgame_build.py --league mlb        # the MLB's board (2026-12-02): engine/simdiamond
+    python3 simgame_build.py --league wnba       # the WNBA's board (2026-12-02), by the WNBA's rules
 
 A GAME IS PLAYED AGAIN ONLY WHEN WHAT IT IS PLAYED FROM CHANGES (the line to the half point, a
 profile, a projection, who is out: simgameboard.inputs_key). The rest are kept, so a sweep that
@@ -78,11 +80,11 @@ INDEX_NAME = "nfl_simindex.json"
 #: Each league's board (its public file; the private copy beside it is read first, board_doc).
 BOARDS = {"nfl": "web/data/recommendations.json", "cfb": "web/data/cfb.json", "nhl": "web/data/nhl.json",
           "nba": "web/data/nba.json", "cbb": "web/data/cbb.json", "ufc": "web/data/ufc.json",
-          "mlb": "web/data/mlb_recommendations.json"}
+          "mlb": "web/data/mlb_recommendations.json", "wnba": "web/data/wnba.json"}
 #: The leagues the Sim Game plays, and what each is called on the build's line.
-LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb", "ufc", "mlb")
+LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb", "ufc", "mlb", "wnba")
 NAMES = {"nfl": "NFL", "cfb": "college football", "nhl": "NHL", "nba": "NBA", "cbb": "college basketball",
-         "ufc": "UFC", "mlb": "MLB"}
+         "ufc": "UFC", "mlb": "MLB", "wnba": "WNBA"}
 
 
 def index_name(league: str = "nfl") -> str:
@@ -352,7 +354,7 @@ def main(argv=None) -> int:
         note_pass(state, result="no board")
         return 0
     hockey = league == "nhl"
-    hoops = league in ("nba", "cbb")
+    hoops = league in ("nba", "cbb", "wnba")
     diamond = league == "mlb"
     if hockey:
         from engine import simrink as R, simrinkboard as RB
@@ -399,7 +401,8 @@ def main(argv=None) -> int:
             rates = RB.player_rates(conn, teams, seasons, xg_model)
         elif hoops:
             # every player's rates, his zones and spots and when in a game his shots come (his share of the floor
-            # through it), read once for the slate (player_game_logs; nba_shots, college's cbb_shots)
+            # through it), read once for the slate (player_game_logs; nba_shots, college's cbb_shots; the WNBA's logs
+            # alone)
             rates = CB.player_rates(conn, teams, seasons, league=league)
         elif diamond:
             # each hitter's and pitcher's plate appearances by hand and where his balls in play go, each pitcher's
