@@ -121,7 +121,7 @@ def rates_stamp(conn, league: str, seasons) -> list:
             shots = conn.execute(f"SELECT MAX(rowid) FROM {table}").fetchone()[0]
         except Exception:                                   # noqa: BLE001 — no shot table: the logs alone
             shots = None
-    return [str(league), [int(x) for x in seasons], logs, shots, dt.date.today().isoformat()]
+    return [str(league), [int(x) for x in seasons], logs, shots, dt.date.today().isoformat(), CB.RATES_VERSION]
 
 
 def kept_rates(conn, league: str, teams, seasons, path, now: float | None = None) -> tuple[dict, int]:
@@ -298,7 +298,7 @@ def tier_of(why: str, to_start) -> int:
     """A game `need` says to play, its tier (`order`): 0 for a game with no file, its parlays just posted, a forced
     pass, or any change once its start is LAST_CALL_S away (``to_start``, seconds; None: no start read); 1 for any
     other change."""
-    if why in ("new", "posted", "forced"):
+    if why in ("new", "posted", "forced", "out"):
         return 0
     return 0 if to_start is not None and to_start <= LAST_CALL_S else 1
 
@@ -526,6 +526,20 @@ def fight_main(args, t0: float, full_dir: Path, state) -> int:
     return 0
 
 
+def note_players(path, rosters: dict) -> None:
+    """``{file: [player, ...]}`` as normalised names (simgameboard.players_path), atomically. Never raises."""
+    from engine import simgameboard as SB
+    try:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(json.dumps({"at": dt.datetime.now().isoformat(timespec="seconds"),
+                                   "files": {f: sorted({SB._norm(n) for n in names}) for f, names in rosters.items()}}))
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
 def note_pass(path, **counts) -> None:
     """The pass's counts for the heartbeat (simgameboard.STATE), atomically. Never raises."""
     if not path:
@@ -692,6 +706,9 @@ def main(argv=None) -> int:
         def make_inputs(g):
             return RB.game_inputs(g, board, rates, proj, RB.out_players(g, injuries))
 
+        def outs_of(g):
+            return RB.out_players(g, injuries)
+
         def key_of(inputs):
             return RB.inputs_key(inputs, R.VERSION, trials)
 
@@ -703,6 +720,9 @@ def main(argv=None) -> int:
 
         def make_inputs(g):
             return CB.game_inputs(g, board, rates, proj, CB.out_players(g, injuries, league), league)
+
+        def outs_of(g):
+            return CB.out_players(g, injuries, league)
 
         def key_of(inputs):
             return CB.inputs_key(inputs, C.VERSION, trials)
@@ -719,6 +739,9 @@ def main(argv=None) -> int:
     elif diamond:
         def make_inputs(g):
             return DMB.game_inputs(g, data)
+
+        def outs_of(g):
+            return SB.out_players(injuries, league)
 
         def key_of(inputs):
             return DMB.inputs_key(inputs, Dm.VERSION, trials)
@@ -737,6 +760,9 @@ def main(argv=None) -> int:
         def make_inputs(g):
             return SB.game_inputs(g, logs, proj, tds, out, board, routes, league)
 
+        def outs_of(g):
+            return out
+
         def key_of(inputs):
             return SB.inputs_key(inputs, S.VERSION, trials)
 
@@ -745,7 +771,7 @@ def main(argv=None) -> int:
                          fit=learned, legs=SB.game_legs(board, g))
     kept = {p.name: p for p in SB.kept_files(full_dir, league)}
     # every game's inputs and key first: the pass's budget reads how many need playing, and `order` in what order
-    slate, bases, picks_of = [], {}, {}
+    slate, bases, picks_of, rosters = [], {}, {}, {}
     for g in games:
         fname = SB.file_name(g, league)
         inputs = make_inputs(g)
@@ -758,11 +784,14 @@ def main(argv=None) -> int:
         key = bases[fname] + ("-" + SB.parlays_key(tickets) if tickets else "") + (
             "-fit:" + SF.key(learned) if learned else "") + LEGS_KEY
         have = _load(kept[fname]) if fname in kept else None
+        if have:
+            rosters[fname] = [r[0] for r in have.get("roster") or [] if isinstance(r, (list, tuple)) and r]
         # our picks on it (every engine counts simgameboard.game_props'): one the file does not count plays it again
         picks_of[fname] = SB.game_props(board, g)
         slate.append((g, fname, inputs, tickets, key, have))
     played, same, left, under_way, missing, counted, new, moved, nxt = [], 0, 0, 0, 0, 0, 0, 0, ""
     held, why_n, rows = 0, {}, []
+    out_games, out_kept, out_left = [], [], 0
     now_utc, now_box = dt.datetime.now(dt.timezone.utc), dt.datetime.now()
     for i, (g, fname, inputs, tickets, key, have) in enumerate(slate):
         if inputs is None:
@@ -788,6 +817,16 @@ def main(argv=None) -> int:
                 played_from = rec_doc.get("inputs") if isinstance(rec_doc, dict) else None
         why = need(have, key, bases[fname], inputs, picks_of[fname], engine.VERSION, trials, played_from)
         to_start = _to_start_s(when, now_utc)
+        # A MAN RULED OUT SINCE THE FILE WAS PLAYED (2026-12-02; Ethan: "I see Puka Nacua in the rams vs chiefs sim but
+        # he's out for mcl surgery"): the file plays him, so the game is played again before any other change; the
+        # inputs read now leave him out, so `need` has found the change. A file the inputs still play him in (a
+        # reader's miss) is never replayed for it: the build's log names him, the heartbeat counts him (out_kept_n)
+        gone = SB.ruled_out(have, outs_of(g)) if have else []
+        if gone and why:
+            why = "out"
+            out_games.append(f"{g['away']}@{g['home']}: {', '.join(gone)}")
+        elif gone:
+            out_kept.extend(gone)
         if why:
             rows.append((tier_of(why, to_start), when, "", i, why))
             continue
@@ -822,6 +861,7 @@ def main(argv=None) -> int:
         g, fname, inputs, tickets, key, have = slate[i]
         if spent(t_play, budget, len(played)):
             left += 1
+            out_left += why == "out"
             # the soonest game left for later: the sim lane plays this league next when it is the day's soonest (a
             # game under way is no reason to: its start has passed, and launch._sim_order would put the league first)
             if tier != 3:
@@ -844,6 +884,7 @@ def main(argv=None) -> int:
             # a doubleheader's later game: its own file and its own grade (simgameboard.file_name, simrecord.leg_of)
             doc["game_number"] = int(g["game_number"])
         write(full_dir, fname, doc)
+        rosters[fname] = [r[0] for r in doc.get("roster") or [] if isinstance(r, (list, tuple)) and r]
         if pregame:
             SR.save_pregame(full_dir, doc, inputs, league)
         game_s.append(time.monotonic() - t1)
@@ -894,12 +935,20 @@ def main(argv=None) -> int:
           f"{missing} without a profile, "
           f"{removed} old file(s) removed, {rec.get('graded', 0)} graded ({rec.get('record', 0)} in the record)"
           f"{sits_said} — {secs:.1f}s")
+    if out_games or out_kept:
+        # the names in the build's own log; the heartbeat (STATE_KEYS) carries the counts only
+        kept_said = f"; still in the inputs: {', '.join(sorted(set(out_kept)))}" if out_kept else ""
+        print(f"  Sim Game ({name}): queued again for a man ruled out: {'; '.join(out_games) or 'none'}{kept_said}")
+    if state:
+        # every player each current file plays, for the lane's check against the injury report between passes
+        note_players(Path(state).with_name(SB.players_path(league).name), rosters)
     note_pass(state, result="played", played=len(played), kept=same, under_way=under_way, left=left, missing=missing,
               removed=removed, seconds=round(secs, 1), files=len(SB.kept_files(full_dir, league)), parlays=counted,
               graded=rec.get("graded", 0), record=rec.get("record", 0), read_s=round(read_s, 1),
               game_s=round(sum(game_s) / len(game_s), 1) if game_s else None, next=nxt or None, new=new,
               moved=moved, cpu_s=round(time.process_time() - args.cpu0, 1), learned=rec.get("learned"),
               score=rec.get("score"), held=held, why=why_n, read_parts=read_parts, budget=budget,
+              outs=len(out_games), out_left=out_left, out_kept_n=len(set(out_kept)),
               **({"sits": sits_played, "sits_left": sits_left, "sits_files": sum(map(len, sits_now.values()))}
                  if league == "nfl" else {}))
     return 0

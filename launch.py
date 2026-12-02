@@ -2208,12 +2208,32 @@ def _sim_next_s(league, now: float) -> float:
     return float("inf")
 
 
+def _sim_out_pending(league, injuries_path: Path | None = None) -> bool:
+    """Whether one of ``league``'s sim files plays a man the injury report now has out (2026-12-02; Ethan: "I see Puka
+    Nacua in the rams vs chiefs sim but he's out for mcl surgery"): its last pass left such a game for later
+    (``out_left``), or a man its files play (simgameboard.players_path) is on the report's out list since. Such a league
+    never sits a round out (`_sim_can_wait`), and its pass plays the game first (simgame_build: why "out"). Never
+    raises."""
+    try:
+        if int((_simgame_public(league) or {}).get("out_left") or 0) > 0:
+            return True
+        from engine import simgameboard as SB
+        files = json.loads(SB.players_path(league).read_text()).get("files") or {}
+        path = injuries_path or Path(__file__).resolve().parent / "web" / "data" / "injuries.json"
+        out = SB.out_players(json.loads(path.read_text()), league)
+        return any(set(names) & out for names in files.values())
+    except Exception:  # noqa: BLE001 — a misread never holds a league back or forward
+        return False
+
+
 def _sim_can_wait(league, leagues, now: float | None = None) -> bool:
     """Whether ``league`` sits this round of the lane out (TONIGHT'S GAMES FIRST): its soonest game left starts more
     than SIM_FAR_S away, its last pass is younger than SIM_WAIT_STALE_S, and another of ``leagues`` has a game left
     starting within SIM_NEAR_S. Never raises."""
     now = time.time() if now is None else float(now)
     try:
+        if _sim_out_pending(league):
+            return False
         mine = _sim_next_s(league, now)
         if mine == float("inf") or mine <= SIM_FAR_S:
             return False

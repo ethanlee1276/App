@@ -62,6 +62,8 @@
 .sgp-inj p { margin: 0; }
 .sgp-inj p + p { margin-top: 6px; }
 .sgp-inj .sgp-inj-warn { color: var(--text-mute); font-size: var(--fs-xs); }
+/* a player ruled out since the sims were played (js/simgame.js checkOutNow): on the game's page and a pick's */
+.sgp-inj-stale { margin: 0 0 6px; color: var(--bad); font-size: var(--fs-sm); line-height: var(--lh-snug); }
 .sg-banner { position: absolute; left: 4%; right: 4%; bottom: 10%; pointer-events: none; opacity: 0; transform: translateY(10px) skewX(-8deg); transition: opacity .25s, transform .25s; }
 .sg-banner.on { opacity: 1; transform: translateY(0) skewX(-8deg); }
 .sg-ban-in { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: var(--radius-sm); box-shadow: 0 10px 40px rgba(0, 0, 0, .5);

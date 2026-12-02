@@ -22,6 +22,7 @@ import datetime as dt
 import hashlib
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 #: The markets the game reads a projection from.
@@ -84,24 +85,45 @@ def inputs_key(inputs: dict, version: int, trials: int) -> str:
 _SUFFIX = {"jr", "sr", "ii", "iii", "iv", "v"}
 
 
+#: Letters NFKD leaves whole, with no mark to take off: the ones a European name carries.
+_FOLD = str.maketrans({"ł": "l", "Ł": "L", "ø": "o", "Ø": "O", "đ": "d", "Đ": "D", "ð": "d", "ß": "ss",
+                       "æ": "ae", "Æ": "Ae", "œ": "oe", "Œ": "Oe", "þ": "th", "Þ": "Th", "ı": "i"})
+
+
 def _norm(name) -> str:
     """A name to match on: lower case, letters and digits, a trailing Jr./III dropped (the injury report
-    and the logs disagree on those)."""
-    words = re.sub(r"[^a-z0-9 ]", "", str(name or "").lower().replace(".", " ")).split()
+    and the logs disagree on those).
+
+    ACCENTS FOLDED, NOT DROPPED (2026-12-02; Ethan: "you are still using players in the simulation that are injured
+    ... make sure we never run into that issue again for any sport"). The injury report and the logs spell one man
+    two ways (ESPN's "Nikola Jokic", the stats feed's "Nikola Jokić"), and the old rule dropped the accented letter
+    outright ("nikolajoki" against "nikolajokic"), so a man listed out under one spelling played on under the
+    other: every league's readers match through this one."""
+    folded = unicodedata.normalize("NFKD", str(name or "").translate(_FOLD))
+    folded = "".join(c for c in folded if not unicodedata.combining(c))
+    words = re.sub(r"[^a-z0-9 ]", "", folded.lower().replace(".", " ")).split()
     while len(words) > 1 and words[-1] in _SUFFIX:
         words.pop()
     return "".join(words)
 
 
 def out_players(injuries: dict | None, league: str = "nfl") -> set:
-    """The league's players the injury report says will not play, by normalised name."""
+    """The league's players the injury report says will not play, by normalised name: every word OUT_WORDS holds
+    (2026-12-02: the NFL's words alone missed hockey's "Long-Term Injured Reserve", baseball's "10-Day IL" and
+    "60-Day IL" and ESPN's "Suspension")."""
     rows = ((injuries or {}).get("sports") or {}).get(league_of(league)) or []
-    out = set()
-    for r in rows:
-        status = str((r or {}).get("status") or "").strip().lower()
-        if any(status == s or status.startswith(s + " ") for s in OUT_STATUSES):
-            out.add(_norm(r.get("player")))
-    return out
+    return {_norm(r.get("player")) for r in rows if isinstance(r, dict) and r.get("player")
+            and _status_in(r.get("status"), OUT_WORDS)}
+
+
+def ruled_out(doc: dict | None, out: set) -> list:
+    """The players a game's file plays whom ``out`` now names (its ``roster``, every league's ``[name, side, ...]``):
+    a file played before they were ruled out. simgame_build plays such a game again before any other change, and the
+    page says so until it has."""
+    if not out:
+        return []
+    return sorted({str(r[0]) for r in (doc or {}).get("roster") or []
+                   if isinstance(r, (list, tuple)) and r and _norm(r[0]) in out})
 
 
 #: THE GAME'S WEATHER (2026-12-02; Ethan: "if there's rain reported for that day or heavy wind or snow or whatever, we
@@ -138,9 +160,10 @@ def weather_input(w) -> dict | None:
 #: may vary"). Every league's sim already plays without a man listed out, doubtful, on injured reserve or suspended
 #: (each reader's out_players) and with a man listed questionable, probable or day-to-day. The file names both, off the
 #: board's own injury rows for the game (`injury_note`), so the page can say who.
-OUT_WORDS = ("out", "doubtful", "injured reserve", "ir", "il", "injured list", "10-day il", "15-day il", "60-day il",
-             "ltir", "long-term injured reserve", "suspended", "pup", "physically unable to perform",
-             "non-football injury", "nfi", "reserve", "inactive", "not with team")
+OUT_WORDS = ("out", "doubtful", "injured reserve", "ir", "il", "injured list", "7-day il", "10-day il", "15-day il",
+             "60-day il", "ltir", "long-term injured reserve", "long term injured reserve", "suspended", "suspension",
+             "pup", "physically unable to perform", "non-football injury", "nfi", "reserve", "inactive",
+             "not with team", "out for season", "out indefinitely", "g league")
 LISTED_WORDS = ("questionable", "probable", "day-to-day", "day to day", "game-time decision", "gtd")
 #: The most names a list on the page holds, a side.
 INJURY_NOTE_MAX = 8
@@ -798,7 +821,18 @@ STATE_KEYS = ("at", "result", "played", "kept", "under_way", "left", "missing", 
               # the read's own parts in seconds (2026-12-02: college basketball's read was 150 s of a 563 s pass): the
               # board's file, the history (logs, shots, each player's rates) and every game's inputs and key; and the
               # budget the pass had (launch._sim_budget)
-              "read_parts", "budget")
+              "read_parts", "budget",
+              # A MAN RULED OUT SINCE HIS GAME WAS PLAYED (2026-12-02, Puka Nacua in a Rams sim after his surgery): the
+              # games the pass found playing one (played again before any other change), how many of them its budget
+              # left for later (the league then never sits a round out: launch._sim_out_pending), and how many such
+              # men the inputs still play (a reader's miss; their names stay in the pass's own state file) — counts
+              "outs", "out_left", "out_kept_n")
+
+
+def players_path(league: str = "nfl") -> Path:
+    """Every player each of the league's current files plays, by normalised name (simgame_build writes it after each
+    pass, beside the pass's state; launch._sim_out_pending reads it against the injury report): never published."""
+    return state_path(league).with_name(f"simplayers_{league_of(league)}.json")
 
 
 def start_utc(g: dict) -> str:

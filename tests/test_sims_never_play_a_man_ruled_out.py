@@ -1,0 +1,211 @@
+"""A man the injury report has out is never played in any league's Sim Game, and a game played before he was ruled
+out is played again first.
+
+2026-12-02, Ethan: "you are still using players in the simulation that are injured and shit. I see Puka Nacua in the
+rams vs chiefs sim but he's out for mcl surgery and won't be back for the rest of the season so fix that and any other
+issues like that and make sure we never run into that issue again for any sport". What these hold:
+
+  - a name matches however it is spelled: accents folded, not dropped (ESPN's "Nikola Jokic" against the stats
+    feed's "Nikola Jokić"), a trailing Jr. dropped; the page matches as the server does;
+  - every league's out words: hockey's long-term injured reserve, baseball's injured lists, ESPN's suspension;
+  - a basketball player or a hockey skater who has missed the club's newest games is left out unless the board
+    prices him tonight (hockey: unless the board's lines name him), as the NFL's reader already did;
+  - a file playing a man now out is played again before any other change (why "out", tier 0); a file the inputs
+    still play him in is counted on the heartbeat, never replayed for it;
+  - the lane never sits a league out while one of its files plays a man now out;
+  - the page names him in red until the game is played again; the heartbeat carries counts, never names.
+
+    python3 tests/test_sims_never_play_a_man_ruled_out.py
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+NAMES = ["Nikola Jokić", "Nikola Jokic", "Luka Dončić", "Alexis Lafrenière", "Michał Kempný",
+         "Marvin Harrison Jr.", "Puka Nacua", "José Ramírez", "Kristaps Porziņģis", "Alperen Şengün"]
+
+
+def _node():
+    return shutil.which("node")
+
+
+def _js(prog: str, data=None) -> dict:
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "run.js"
+        f.write_text("const fs = require('fs');\nglobal.window = global; global.document = { addEventListener() {} };\n"
+                     "global.escapeHtml = (s) => String(s);\n"
+                     f"eval(fs.readFileSync({json.dumps(str(ROOT / 'web' / 'js' / 'simgame.js'))}, 'utf8'));\n"
+                     "const T = window.QBSim._test;\n" + prog, encoding="utf-8")
+        r = subprocess.run([_node(), str(f)], input=json.dumps(data or {}), capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr[-1500:]
+    return json.loads(r.stdout)
+
+
+def test_a_name_matches_however_it_is_spelled():
+    from engine import simgameboard as SB
+    assert SB._norm("Nikola Jokić") == SB._norm("Nikola Jokic") == "nikolajokic"
+    assert SB._norm("Luka Dončić") == SB._norm("Luka Doncic")
+    assert SB._norm("Michał Kempný") == "michalkempny", "a letter with no mark to take off is folded too"
+    assert SB._norm("Marvin Harrison Jr.") == SB._norm("Marvin Harrison")
+    if not _node():
+        print("      (page parity skipped: no node)")
+        return
+    got = _js("const I = JSON.parse(fs.readFileSync(0, 'utf8'));\n"
+              "process.stdout.write(JSON.stringify(I.names.map((n) => T.normName(n))));", {"names": NAMES})
+    assert got == [SB._norm(n) for n in NAMES], "the page matches a name as the server does"
+
+
+def test_every_league_reads_its_own_out_words():
+    from engine import simgameboard as SB
+    inj = {"sports": {
+        "nhl": [{"player": "Long Term", "status": "Long-Term Injured Reserve"},
+                {"player": "Short", "status": "Day-To-Day"}, {"player": "On Ir", "status": "Injured Reserve"}],
+        "mlb": [{"player": "Ten Day", "status": "10-Day IL"}, {"player": "Sixty Day", "status": "60-Day IL"},
+                {"player": "Seven Day", "status": "7-Day IL"}],
+        "nfl": [{"player": "Puka Nacua", "status": "Injured Reserve"}, {"player": "Banned", "status": "Suspension"},
+                {"player": "Maybe", "status": "Questionable"}],
+        "nba": [{"player": "Nikola Jokic", "status": "Out"}, {"player": "Probably", "status": "Probable"}]}}
+    assert SB.out_players(inj, "nhl") == {"longterm", "onir"}
+    assert SB.out_players(inj, "mlb") == {"tenday", "sixtyday", "sevenday"}
+    assert SB.out_players(inj, "nfl") == {"pukanacua", "banned"}
+    assert SB.out_players(inj, "nba") == {"nikolajokic"}
+    # the board's own game-day rows read the same words (basketball's and hockey's tape)
+    from engine import simcourtboard as CB, simrinkboard as RB
+    tape = {"tape": {"HOM": {"injuries": [{"player": "Taped Out", "status": "Long-Term Injured Reserve"}]}}}
+    assert "tapedout" in RB.out_players(tape, {}) and "tapedout" in CB.out_players(tape, {}, "nba")
+
+
+def _hoops_game(day):
+    return {"date": day, "game_id": day, "team": "HOM", "starter": True, "min": 30.0, "pts": 15.0, "fga": 12.0,
+            "fta": 3.0, "ftm": 2.0, "fg3a": 4.0, "tov": 2.0, "ast": 4.0, "oreb": 1.0, "reb": 6.0, "stl": 1.0,
+            "blk": 0.0}
+
+
+def test_basketball_leaves_out_a_man_away_from_the_clubs_newest_games():
+    from engine import simcourtboard as CB
+    days = [f"2026-11-{d:02d}" for d in range(30, 16, -1)]
+    gbp = {"Every Game": {"team": "HOM", "games": [_hoops_game(d) for d in days]},
+           "Hurt Weeks": {"team": "HOM", "games": [_hoops_game(d) for d in days[4:]]},
+           "Missed Two": {"team": "HOM", "games": [_hoops_game(d) for d in days[2:]]}}
+    rates = CB.player_rates(None, ["HOM"], (2025, 2026), games_by_player=gbp, shots=[], league="nba")
+    got = {n: rates["HOM"][n]["missed"] for n in gbp}
+    assert got == {"Every Game": 0, "Hurt Weeks": 4, "Missed Two": 2}, got
+    t = CB.team_inputs("HOM", {"tape": {}}, rates, {}, set(), "nba")
+    assert "Hurt Weeks" not in t["players"] and {"Every Game", "Missed Two"} <= set(t["players"])
+    priced = CB.team_inputs("HOM", {"tape": {}}, rates, {"HOM": {"Hurt Weeks": {"min": 28.0}}}, set(), "nba")
+    assert "Hurt Weeks" in priced["players"], "a man the board prices tonight is back"
+    listed = CB.team_inputs("HOM", {"tape": {}}, rates, {}, {"everygame"}, "nba")
+    assert "Every Game" not in listed["players"], "a man listed out is out whatever he played"
+    assert CB.RATES_VERSION >= 2, "a slate's kept rates from before the count are read again"
+
+
+def test_hockey_dresses_no_skater_away_from_the_clubs_newest_games():
+    from engine import simrinkboard as RB
+    days = [f"2026-11-{d:02d}" for d in range(30, 14, -1)]
+
+    def sk(pos, toi, n0=0):
+        return {"team": "HOM", "position": pos, "games": [
+            {"date": d, "team": "HOM", "toi": toi, "goals": 0, "assists": 0, "sog": 2, "blocks": 1, "hits": 1, "pim": 0}
+            for d in days[n0:]]}
+    gbp = {f"F{i}": sk("C", 14.0 - i * 0.1) for i in range(12)}
+    gbp.update({f"D{i}": sk("D", 20.0 - i * 0.1) for i in range(6)})
+    gbp["Star Hurt"] = sk("C", 22.0, n0=5)
+    rates = RB.player_rates(None, ["HOM"], (2025, 2026), None, games_by_player=gbp, shots=[])
+    assert rates["HOM"]["skaters"]["Star Hurt"]["missed"] == 5 and rates["HOM"]["skaters"]["F0"]["missed"] == 0
+    names, _f, _d = RB._dressed(rates["HOM"], {}, set())
+    assert "Star Hurt" not in names and len(names) == 18, "the most ice time of all, and five games missed"
+    lines = {"forwards": [["Star Hurt", "F0", "F1"]]}
+    assert "Star Hurt" in RB._dressed(rates["HOM"], lines, set())[0], "the board's lines name him: he plays"
+
+
+def test_a_file_playing_a_man_now_out_is_played_first():
+    from engine import simgameboard as SB
+    import simgame_build as B
+    inj = {"sports": {"nfl": [{"player": "Puka Nacua", "status": "Injured Reserve"}]}}
+    have = {"roster": [["Puka Nacua", 0, "WR"], ["Matthew Stafford", 0, "QB"], ["Patrick Mahomes", 1, "QB"]]}
+    assert SB.ruled_out(have, SB.out_players(inj, "nfl")) == ["Puka Nacua"]
+    assert SB.ruled_out(have, set()) == [] and SB.ruled_out(None, {"pukanacua"}) == []
+    assert B.tier_of("out", 5 * 86400) == 0 and B.tier_of("teams", 5 * 86400) == 1
+    src = (ROOT / "simgame_build.py").read_text()
+    assert "gone = SB.ruled_out(have, outs_of(g)) if have else []" in src
+    assert 'if gone and why:\n            why = "out"' in src and "elif gone:\n            out_kept.extend(gone)" in src
+    assert src.count("def outs_of(g):") == 4, "every engine's pass reads its own out list"
+    assert 'out_left += why == "out"' in src
+
+
+def test_the_lane_never_waits_with_a_man_ruled_out():
+    import launch
+    from engine import simgameboard as SB
+    keep_path, keep_pub = SB.players_path, launch._simgame_public
+    with tempfile.TemporaryDirectory() as d:
+        players = Path(d) / "simplayers_nfl.json"
+        inj = Path(d) / "injuries.json"
+        players.write_text(json.dumps({"files": {"nfl_sim_x.json": ["pukanacua", "matthewstafford"]}}))
+        try:
+            SB.players_path = lambda league="nfl": players
+            launch._simgame_public = lambda league="nfl": {}
+            inj.write_text(json.dumps({"sports": {"nfl": [{"player": "Puka Nacua", "status": "Injured Reserve"}]}}))
+            assert launch._sim_out_pending("nfl", injuries_path=inj)
+            inj.write_text(json.dumps({"sports": {"nfl": [{"player": "Puka Nacua", "status": "Questionable"}]}}))
+            assert not launch._sim_out_pending("nfl", injuries_path=inj)
+            launch._simgame_public = lambda league="nfl": {"out_left": 1}
+            assert launch._sim_out_pending("nfl", injuries_path=inj), "its last pass left such a game for later"
+        finally:
+            SB.players_path, launch._simgame_public = keep_path, keep_pub
+    keep = launch._sim_out_pending
+    try:
+        launch._sim_out_pending = lambda league, injuries_path=None: True
+        assert launch._sim_can_wait("nfl", ["nfl", "nba"]) is False
+    finally:
+        launch._sim_out_pending = keep
+
+
+def test_the_page_names_a_man_ruled_out_since():
+    if not _node():
+        print("      (skipped: no node)")
+        return
+    board = {"sports": {"nfl": [{"player": "Puka Nacua", "status": "Injured Reserve"},
+                                {"player": "Davante Adams", "status": "Questionable"}],
+                        "nba": [{"player": "Nikola Jokic", "status": "Out"}]}}
+    got = _js("const I = JSON.parse(fs.readFileSync(0, 'utf8'));\n"
+              "const ram = [['Puka Nacua', 0, 'WR'], ['Davante Adams', 0, 'WR']];\n"
+              "const nfl = T.ruledOutNow({roster: ram}, I.b, 'nfl');\n"
+              "const nba = T.ruledOutNow({roster: [['Nikola Jokić', 0, 'C', 15]]}, I.b, 'nba');\n"
+              "process.stdout.write(JSON.stringify({nfl, nba, html: T.staleOutHTML(nfl), none: T.staleOutHTML([])}));",
+              {"b": board})
+    assert got["nfl"] == [["Puka Nacua", "Injured Reserve"]], got
+    assert got["nba"] == [["Nikola Jokić", "Out"]], "the accented spelling in the file, the plain one on the report"
+    assert "Ruled out since these sims were played:</b> Puka Nacua (injured reserve)" in got["html"]
+    assert 'class="sgp-inj-stale"' in got["html"] and got["none"] == ""
+    js = (ROOT / "web" / "js" / "simgame.js").read_text()
+    assert 'checkOutNow(cond.querySelector(".sgp-inj") || cond, doc, g);' in js
+    assert 'checkOutNow(el.querySelector(".pps"), doc, g);' in js, "a pick's page says so too"
+    css = (ROOT / "web" / "css" / "simgame.css").read_text()
+    assert ".sgp-inj-stale {" in css and "var(--bad)" in css[css.index(".sgp-inj-stale {"):][:200]
+
+
+def test_the_heartbeat_counts_without_names():
+    from engine import simgameboard as SB
+    assert {"outs", "out_left", "out_kept_n"} <= set(SB.STATE_KEYS)
+    assert "out_kept" not in SB.STATE_KEYS and "out_games" not in SB.STATE_KEYS
+    # the names go to the build's own log, never the pass's state (the heartbeat's: every key in it is a STATE_KEY)
+    src = (ROOT / "simgame_build.py").read_text(encoding="utf-8")
+    assert 'queued again for a man ruled out: ' in src
+    call = src[src.rindex("note_pass(state, result=\"played\""):]
+    call = call[:call.index("\n    return 0")]
+    assert "out_kept_n=len(set(out_kept))" in call and "out_kept=" not in call and "out_games=" not in call
+
+
+if __name__ == "__main__":
+    fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
+    for fn in fns:
+        fn()
+        print(f"  ok  {fn.__name__}")
+    print(f"\n{len(fns)} tests passed.")

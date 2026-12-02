@@ -2470,6 +2470,59 @@
     }
     return `<div class="sgp-inj">${lines.map((x) => `<p>${x}</p>`).join("")}</div>`;
   }
+  /* RULED OUT SINCE THESE SIMS WERE PLAYED (2026-12-02; Ethan: "I see Puka Nacua in the rams vs chiefs sim but he's
+     out for mcl surgery ... make sure we never run into that issue again for any sport"): the file's players against
+     the injury report as it stands now (data/injuries.json, the app's own cached read, loadInjuryBoard), named in red
+     above the game until the sims are played again without them (simgame_build plays such a game before any other
+     change). Matched as the server matches (engine/simgameboard._norm: accents folded, a trailing Jr. or III dropped),
+     on every status it reads as out (simgameboard.OUT_WORDS). */
+  const OUT_NOW = ["out", "doubtful", "injured reserve", "ir", "il", "injured list", "7-day il", "10-day il",
+    "15-day il", "60-day il", "ltir", "long-term injured reserve", "long term injured reserve", "suspended",
+    "suspension", "pup", "physically unable to perform", "non-football injury", "nfi", "reserve", "inactive",
+    "not with team", "out for season", "out indefinitely", "g league"];
+  const NAME_FOLD = { "ł": "l", "Ł": "L", "ø": "o", "Ø": "O", "đ": "d", "Đ": "D", "ð": "d", "ß": "ss", "æ": "ae",
+    "Æ": "Ae", "œ": "oe", "Œ": "Oe", "þ": "th", "Þ": "Th", "ı": "i" };
+  const NAME_SUFFIX = new Set(["jr", "sr", "ii", "iii", "iv", "v"]);
+  function normName(name) {
+    const s = String(name || "").replace(/[łŁøØđĐðßæÆœŒþÞı]/g, (c) => NAME_FOLD[c]).normalize("NFKD")
+      .replace(/\p{M}/gu, "");
+    const words = s.toLowerCase().replace(/\./g, " ").replace(/[^a-z0-9 ]/g, "").split(/\s+/).filter(Boolean);
+    while (words.length > 1 && NAME_SUFFIX.has(words[words.length - 1])) words.pop();
+    return words.join("");
+  }
+  const outWord = (status) => {
+    const x = String(status || "").trim().toLowerCase();
+    return OUT_NOW.some((w) => x === w || x.startsWith(`${w} `));
+  };
+  // [[player as the file names him, status]] for each of the file's players the report now has out
+  function ruledOutNow(doc, board, league) {
+    const out = new Map();
+    for (const r of ((((board || {}).sports || {})[league]) || [])) {
+      if (r && r.player && outWord(r.status)) out.set(normName(r.player), r.status);
+    }
+    if (!out.size) return [];
+    const seen = new Set(), got = [];
+    for (const r of (doc && doc.roster) || []) {
+      const k = normName(r && r[0]);
+      if (k && out.has(k) && !seen.has(k)) { seen.add(k); got.push([r[0], out.get(k)]); }
+    }
+    return got;
+  }
+  function staleOutHTML(rows) {
+    if (!rows.length) return "";
+    const who = rows.slice(0, 8).map(([p, st]) => `${esc(p)} (${esc(saidStatus(String(st || "").toLowerCase()))})`);
+    return `<p class="sgp-inj-stale"><b>Ruled out since these sims were played:</b> ${who.join(", ")}. The sims are being
+      played again without them; until then these games still include them.</p>`;
+  }
+  // the warning into ``el`` (first), once the report is read, if the reader is still on the page
+  function checkOutNow(el, doc, g) {
+    if (!el || !doc || doc.error || !g || g.fight || startedOf(g) || typeof loadInjuryBoard !== "function") return;
+    const lg = LG;
+    loadInjuryBoard().then((board) => {
+      const html = el.isConnected ? staleOutHTML(ruledOutNow(doc, board, lg)) : "";
+      if (html) el.insertAdjacentHTML("afterbegin", html);
+    }).catch(() => {});
+  }
   /* IF HE SITS (2026-12-02; simgame_build plays it, engine/simgameboard.sits_inputs): a game whose starting
      quarterback is listed questionable is played a second time as the board's if-he-sits version has it — his backup
      starts, his receivers move by what the board measured, and the line moves by what the market did in the same
@@ -3041,7 +3094,10 @@
         const note = host.querySelector("#sgp-moved");
         if (note) note.innerHTML = movedNote(doc, g);
         const cond = host.querySelector("#sgp-conditions");
-        if (cond) cond.innerHTML = conditionsNote(doc, g);
+        if (cond) {
+          cond.innerHTML = conditionsNote(doc, g);
+          checkOutNow(cond.querySelector(".sgp-inj") || cond, doc, g);
+        }
         showBuilder(host, doc, slug);
       });
     }
@@ -3261,7 +3317,11 @@
       head = headOf(Number(doc.trials) || 10000);
       const kind = fitKind(t, doc);
       const game = kind ? doc.replays[kind] : null;
-      const draw = (recap) => { if (el.isConnected) el.innerHTML = head + pickSimsHTML(b, doc, t, kind, recap, lg, slug); };
+      const draw = (recap) => {
+        if (!el.isConnected) return;
+        el.innerHTML = head + pickSimsHTML(b, doc, t, kind, recap, lg, slug);
+        checkOutNow(el.querySelector(".pps"), doc, g);
+      };
       if (!game) { draw(""); return; }
       if (lg === "nfl" || lg === "cfb") { draw(recapOf(doc, game)); return; }
       // the game in brief comes with its league's viewer (loaded the first time): the game first, then its words
@@ -3283,7 +3343,7 @@
     startKind, urlKind: () => START_KIND };
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame, pickSims,
-    _test: { pickTermsOf, pickHits, pickShare, fitKind, winSplit, pickSimsHTML, banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
+    _test: { pickTermsOf, pickHits, pickShare, fitKind, winSplit, pickSimsHTML, normName, ruledOutNow, staleOutHTML, banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
       qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, sinkerOf, watchKinds, watchSlipHTML, watchKind, conditionsNote, wxWords, turfOf,
       builderHTML, wxPlayWords, wxTagOf,
       buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,

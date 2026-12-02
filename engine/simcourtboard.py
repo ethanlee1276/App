@@ -65,6 +65,10 @@ SPOTS = 60
 CURVE_SMOOTH = 1
 CURVE_CAP = 0.98
 OUT_STATUSES = ("out", "doubtful", "suspended", "inactive", "not with team", "g league", "injured reserve")
+#: The club's newest games each man's absence is counted in (``missed``), and what the kept rates are read by: a slate's
+#: rates kept from before ``missed`` was counted are read again (simgame_build.rates_stamp).
+MISSED_CAP = 10
+RATES_VERSION = 2
 _MINUTES = re.compile(r"Projected\s+([\d.]+)\s+min")
 ZONE_INDEX = {"ra": 0, "paint": 1, "mid": 2, "corner3": 3, "above3": 4}
 
@@ -166,8 +170,8 @@ def out_players(game: dict, injuries: dict | None, league: str = "nba") -> set:
     out = set(SB.out_players(injuries, league))
     for side in (game.get("tape") or {}).values():
         for r in (side or {}).get("injuries") or []:
-            status = str((r or {}).get("status") or "").strip().lower()
-            if any(status == s or status.startswith(s + " ") for s in OUT_STATUSES):
+            # every league's out words (simgameboard.OUT_WORDS), the tape's as the injury report's
+            if SB._status_in((r or {}).get("status"), SB.OUT_WORDS + OUT_STATUSES):
                 out.add(_norm(r.get("player")))
     return out
 
@@ -282,6 +286,16 @@ def player_rates(conn, teams, seasons, games_by_player=None, shots=None, league:
         if r.get("player"):
             by_shooter.setdefault((r["player"], r.get("team")), []).append(r)
     out: dict = {t: {} for t in teams}
+    # THE CLUB'S NEWEST GAMES (2026-12-02; Ethan: "you are still using players in the simulation that are injured ...
+    # make sure we never run into that issue again for any sport"): each man's games are the ones he played, so a man
+    # out three weeks with nothing on the injury report still read his old minutes. ``missed``: the club's games since
+    # his newest, of its newest MISSED_CAP (team_inputs leaves him out from simgameboard.ABSENT_GAMES, as the NFL's
+    # reader does, unless the board prices him tonight)
+    team_days: dict = {}
+    for p in (games_by_player or {}).values():
+        if p.get("team") in out:
+            team_days.setdefault(p["team"], set()).update(str(g.get("date") or "") for g in p.get("games") or [])
+    newest = {t: sorted(d, reverse=True)[:MISSED_CAP] for t, d in team_days.items()}
     for name, p in (games_by_player or {}).items():
         team = p.get("team")
         if team not in out:
@@ -303,7 +317,8 @@ def player_rates(conn, teams, seasons, games_by_player=None, shots=None, league:
                "fg3a": round(tot["fg3a"] / mins, 4), "tov": round(tot["tov"] / mins, 4),
                "ast": round(tot["ast"] / mins, 4), "oreb": round(tot["oreb"] / mins, 4),
                "dreb": round(max(0.0, tot["reb"] - tot["oreb"]) / mins, 4), "stl": round(tot["stl"] / mins, 4),
-               "blk": round(tot["blk"] / mins, 4), "ftm": tot["ftm"], "ftas": tot["fta"]}
+               "blk": round(tot["blk"] / mins, 4), "ftm": tot["ftm"], "ftas": tot["fta"],
+               "missed": sum(1 for d in newest.get(team, []) if d > str(games[0].get("date") or ""))}
         if not SHOT_TABLE.get(str(league or "nba")):
             # NO SHOT FILE (the WNBA's): her twos and threes made and tried off the games whose box scores carry them,
             # [twos made, twos tried, threes made, threes tried] (engine/simcourt reads her zones' makes from them)
@@ -372,6 +387,9 @@ def team_inputs(code: str, game: dict, rates: dict, proj: dict, out: set, league
             continue
         p = dict(row)
         mk = myproj.get(name) or {}
+        # not in the club's newest games and not priced tonight: hurt, away or cut, listed or not (``missed``)
+        if (p.get("missed") or 0) >= SB.ABSENT_GAMES and not mk:
+            continue
         if mk.get("min") is not None:
             p["min"] = float(mk["min"])
         if (p.get("min") or 0.0) < 1.0 and not mk:

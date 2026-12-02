@@ -9974,6 +9974,20 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **The sims never play a man ruled out** (today). "I see Puka nacua in the rams vs chiefs sim but he's out …
+  make sure we never run into that issue again for any sport." The Rams-Chiefs file was played before the news,
+  and the NFL lane put off games days away (_sim_can_wait), a removed player counting as an ordinary change. Now a
+  pass reads each played file's roster against the injury report first, and a file playing a man now out is
+  played again at tier 0 ("out", ahead of new games: simgame_build outs_of, simgameboard.ruled_out); the lane
+  never waits while one is pending (launch._sim_out_pending, from the state's out_left and the league's
+  simplayers_<league>.json); names fold accents on both sides (simgameboard._norm, simgame.js normName: Jokić is
+  Jokic); every league's out words are read (LTIR, the 7/10/15/60-day IL, Suspension, out for season, out
+  indefinitely, G League); basketball and hockey leave out a man away from his club's newest three games unless
+  the board prices him (hockey: or the lines name him), as football already did; and the page names a man ruled
+  out since its sims were played (checkOutNow). The heartbeat counts them without names (outs, out_left,
+  out_kept_n). tests/test_sims_never_play_a_man_ruled_out.py holds it. With it, the game page's picks rail
+  (pbpPropsHTML and its seven helpers) moved to js/detail.js: the app's update fix had put the first visit 326 B
+  over its budget, and it is 1,268 B under now.
 - **The app picks up a fix as soon as it opens** (today). Ethan's iPad threw the Sim Games tabs' old error
   ("st.el.querySelector(".section-title").outerHTML") an hour after da1d409c went live: the box served the
   fix (the live simgame.js is 17af782d's, byte for byte), his installed app ran the copy it kept. register()

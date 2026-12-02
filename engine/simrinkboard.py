@@ -54,6 +54,8 @@ ON_NET = 0.53
 #: this are its events.
 PIM_EVENT = 2.45
 OUT_STATUSES = ("out", "injured reserve", "ir", "ltir", "long-term injured reserve", "suspended", "doubtful")
+#: The club's newest games a skater's absence is counted in (``missed``).
+MISSED_CAP = 10
 
 
 def _norm(name) -> str:
@@ -152,8 +154,9 @@ def out_players(game: dict, injuries: dict | None) -> set:
     out = set(SB.out_players(injuries, "nhl"))
     for side in (game.get("tape") or {}).values():
         for r in (side or {}).get("injuries") or []:
-            status = str((r or {}).get("status") or "").strip().lower()
-            if any(status == s or status.startswith(s + " ") for s in OUT_STATUSES):
+            # every league's out words (simgameboard.OUT_WORDS: long-term injured reserve too), the tape's as the
+            # injury report's
+            if SB._status_in((r or {}).get("status"), SB.OUT_WORDS + OUT_STATUSES):
                 out.add(_norm(r.get("player")))
     return out
 
@@ -221,6 +224,15 @@ def player_rates(conn, teams, seasons, model=None, games_by_player=None, shots=N
     pp = X.power_play(shots) if shots else {}
     out: dict = {t: {"skaters": {}, "goalies": {}, "pim": None, "pp": {}} for t in teams}
     team_pim: dict = {}
+    # THE CLUB'S NEWEST GAMES (2026-12-02, as basketball's reader): ``missed``, the club's games since a skater's
+    # newest of its newest MISSED_CAP, each game counted for the club it was played for (a traded man's old club's
+    # games are not his new club's); _dressed fills no hole with a man who has missed simgameboard.ABSENT_GAMES
+    team_days: dict = {}
+    for p in (games_by_player or {}).values():
+        if p.get("team") in out:
+            team_days.setdefault(p["team"], set()).update(
+                str(g.get("date") or "") for g in p.get("games") or [] if g.get("team", p["team"]) == p["team"])
+    newest = {t: sorted(d, reverse=True)[:MISSED_CAP] for t, d in team_days.items()}
     for name, p in (games_by_player or {}).items():
         team = p.get("team")
         if team not in out:
@@ -265,7 +277,8 @@ def player_rates(conn, teams, seasons, model=None, games_by_player=None, shots=N
                "blk60": round(per60("blk", tot["blocks"]), 3), "hit60": round(per60("hit", tot["hits"]), 3),
                "pim60": round(per60("pim", tot["pim"]), 3),
                "blk_own": round((blk + 60.0 * prior_b) / (att + 60.0), 4),
-               "miss": round((miss + 80.0 * 0.29) / (len(unb) + 80.0), 4)}
+               "miss": round((miss + 80.0 * 0.29) / (len(unb) + 80.0), 4),
+               "missed": sum(1 for d in newest.get(team, []) if d > str(games[0].get("date") or ""))}
         # his finishing: goals against his chances' expected goals (unblocked, an open net left out), shrunk hard
         if fn is not None and unb:
             ixg = sum(fn({"dist": r.get("dist"), "angle": r.get("angle"), "shot_type": r.get("shot_type"),
@@ -313,7 +326,14 @@ def _dressed(rates: dict, lines: dict, out: set) -> tuple:
     """The dressed twelve forwards and six defencemen: the board's lines and pairs less anyone out, each hole filled
     by the next skater by ice time; returns (skater names, forward lines, defence pairs)."""
     sk = rates.get("skaters") or {}
-    alive = {n for n in sk if _norm(n) not in out}
+    # NOT IN THE CLUB'S NEWEST GAMES (2026-12-02, as basketball's reader): a skater who has missed
+    # simgameboard.ABSENT_GAMES of them (hurt, scratched, sent down, listed or not) fills no hole the board's lines
+    # leave; one the lines name plays
+    named = set()
+    for grp in ("forwards", "defence"):
+        for ln in (lines or {}).get(grp) or []:
+            named.update((ln.get("players") if isinstance(ln, dict) else ln) or [])
+    alive = {n for n in sk if _norm(n) not in out and ((sk[n].get("missed") or 0) < SB.ABSENT_GAMES or n in named)}
     fwd_pool = sorted((n for n in alive if _grp(sk[n]["pos"]) == "F"), key=lambda n: -sk[n]["toi"])
     d_pool = sorted((n for n in alive if _grp(sk[n]["pos"]) == "D"), key=lambda n: -sk[n]["toi"])
     used: set = set()
