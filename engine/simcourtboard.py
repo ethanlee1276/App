@@ -68,7 +68,9 @@ OUT_STATUSES = ("out", "doubtful", "suspended", "inactive", "not with team", "g 
 #: The club's newest games each man's absence is counted in (``missed``), and what the kept rates are read by: a slate's
 #: rates kept from before ``missed`` was counted are read again (simgame_build.rates_stamp).
 MISSED_CAP = 10
-RATES_VERSION = 2
+RATES_VERSION = 3
+#: The minutes on file a man the board does not price needs before his own rates a minute are his line (team_inputs).
+OWN_MIN = 60.0
 _MINUTES = re.compile(r"Projected\s+([\d.]+)\s+min")
 ZONE_INDEX = {"ra": 0, "paint": 1, "mid": 2, "corner3": 3, "above3": 4}
 
@@ -307,7 +309,7 @@ def player_rates(conn, teams, seasons, games_by_player=None, shots=None, league:
         if mins <= 0:
             continue
         tot = {k: sum(float(g.get(k) or 0.0) for g in games)
-               for k in ("pts", "fga", "fta", "ftm", "fg3a", "tov", "ast", "oreb", "reb", "stl", "blk")}
+               for k in ("pts", "fga", "fta", "ftm", "fg3a", "fg3m", "tov", "ast", "oreb", "reb", "stl", "blk")}
         # his minutes: the newest ten, the newest weighted most (the minutes engine's own recency, roughly)
         w = [0.85 ** i for i in range(min(10, len(games)))]
         recent = sum(wi * float(g.get("min") or 0.0) for wi, g in zip(w, games)) / sum(w)
@@ -318,6 +320,7 @@ def player_rates(conn, teams, seasons, games_by_player=None, shots=None, league:
                "ast": round(tot["ast"] / mins, 4), "oreb": round(tot["oreb"] / mins, 4),
                "dreb": round(max(0.0, tot["reb"] - tot["oreb"]) / mins, 4), "stl": round(tot["stl"] / mins, 4),
                "blk": round(tot["blk"] / mins, 4), "ftm": tot["ftm"], "ftas": tot["fta"],
+               "pts": round(tot["pts"] / mins, 4), "fg3m": round(tot["fg3m"] / mins, 4),
                "missed": sum(1 for d in newest.get(team, []) if d > str(games[0].get("date") or ""))}
         if not SHOT_TABLE.get(str(league or "nba")):
             # NO SHOT FILE (the WNBA's): her twos and threes made and tried off the games whose box scores carry them,
@@ -397,6 +400,21 @@ def team_inputs(code: str, game: dict, rates: dict, proj: dict, out: set, league
         players[name] = p
     proj_out = {n: {k: v for k, v in mk.items() if k in PROJ_MARKETS or k == "min"}
                 for n, mk in myproj.items() if n in players}
+    # A MAN THE BOARD DOES NOT PRICE (2026-12-02; Ethan: the NBA's sims "isn't even bettable bc it's so wonky"): his own
+    # points, rebounds, assists and threes a minute, which engine/simcourt turns into his line at his minutes tonight
+    # and pulls him to, as it pulls a priced man to the board's. Left to the engine's own share-out a rotation came out
+    # flat. Replayed on six real 2025-26 nights (969 player-games, each club as of that morning, the men who did not
+    # play left out), the sims had men averaging 20 a game 3.1 points under what they scored and reserves under six
+    # 0.9 over; pulled, every band within 0.6, the points missed by 4.91 (from 4.99) and the assists by 1.40 (from
+    # 1.48). Shrinking his rates toward the club's (150 and 400 minutes) put the stars back under and missed by more.
+    for n, p in players.items():
+        if n in proj_out or float(p.get("minutes") or 0.0) < OWN_MIN:
+            continue
+        per = {"pts": p.get("pts"), "reb": (p.get("oreb") or 0.0) + (p.get("dreb") or 0.0), "ast": p.get("ast"),
+               "fg3m": p.get("fg3m")}
+        per = {k: round(float(v), 4) for k, v in per.items() if v is not None}
+        if per:
+            proj_out[n] = {"_per_min": per}
     rest = str(tape.get("rest") or "").lower()
     return {"players": players, "pace": _pace(tape.get("pace"), league), "efg": _f(tape.get("efg")),
             "opp_efg": _f(tape.get("opp_efg")), "tov_pct": _f(tape.get("tov_pct")),

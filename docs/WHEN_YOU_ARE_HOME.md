@@ -9974,6 +9974,24 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Basketball sims: each man plays his own game; what every sim reads** (today). "dial in the nba simulations more
+  ... A lot of the final scores and shit we come up with for nba isn't even bettable bc it's so wonky". The team level
+  held up on real rosters (each game's win and over chances within a point or two of the market, the margin's spread
+  12.3-13.1); the player level did not. Six real 2025-26 nights replayed off hoopR's box scores as each club stood that
+  morning (969 player-games, the men who did not play left out; a scratch replay, not kept): the engine's share-out ran
+  flat, men averaging 20 a game 3.1 points under what they scored, reserves under six 0.9 over (Ty Jerome 10 against
+  his 19.4, Adem Bona 9 against 5.7). Now a man the board does not price carries his own points, rebounds, assists and
+  threes a minute (simcourtboard.team_inputs `_per_min`, OWN_MIN 60 minutes on file; RATES_VERSION 3), which simcourt
+  turns into his line at his minutes and pulls him to as it pulls a priced man to the board's: every band within 0.6,
+  points missed by 4.91 (from 4.99), assists 1.40 (from 1.48). Shrinking his rates toward the club's (150 and 400
+  minutes) put the stars back under and missed by more: refused. The game shown was matched on six lines, so the rest
+  of its box sat 4.0 points from the typical lines (one man in eight 8 or more off); now every rotation line
+  (KEY_MIN/KEY_REB/KEY_AST): 3.2, one in thirteen. simcourt VERSION 2: every basketball game is played again.
+  tests/test_basketball_sims_play_each_man_his_own_game.py. What every sim reads against the NFL's, the data already
+  in our tables that no sim reads yet (basketball's passer pairs and defence by zone, hockey's pairs and defence map,
+  football's team efficiency, referee crews) and the order to build it: docs/SIM_DATA_AUDIT.md. Also seen: the sim
+  lane plays one NBA game a pass on the one-core box (537 s a game under the builds, 8 of tonight's 11 waiting at
+  15:10 box time).
 - **The sims never play a man ruled out** (today). "I see Puka nacua in the rams vs chiefs sim but he's out …
   make sure we never run into that issue again for any sport." The Rams-Chiefs file was played before the news,
   and the NFL lane put off games days away (_sim_can_wait), a removed player counting as an ordinary change. Now a

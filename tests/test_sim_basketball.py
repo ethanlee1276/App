@@ -374,7 +374,10 @@ def test_each_player_s_rates_zones_spots_and_floor_are_his_own():
                          {SB._norm("HOM C8")})
     t = inp["teams"]["HOM"]
     assert "HOM C8" not in t["players"], "a man ruled out does not play"
-    assert t["players"]["HOM PG"]["min"] == 36.0 and t["proj"] == {"HOM PG": {"min": 36.0, "pts": 25.0}}
+    assert t["players"]["HOM PG"]["min"] == 36.0 and t["proj"]["HOM PG"] == {"min": 36.0, "pts": 25.0}
+    # every other man carries his own rates a minute (2026-12-02: tests/test_basketball_sims_play_each_man_his_own_game)
+    own = {n for n, p in t["players"].items() if n != "HOM PG" and p["minutes"] >= CB.OWN_MIN}
+    assert own and set(t["proj"]) == own | {"HOM PG"} and all("_per_min" in t["proj"][n] for n in own)
     assert t["b2b"] and t["pace"] == 101.0 and not inp["teams"]["AWY"]["b2b"]
     thin = {"HOM": dict(list(rates["HOM"].items())[:7]), "AWY": rates["AWY"]}
     assert CB.game_inputs({"home": "HOM", "away": "AWY"}, {}, thin, {}, set()) is None, "eight a side or no game"

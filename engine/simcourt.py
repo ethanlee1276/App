@@ -62,7 +62,9 @@ TRIALS = S.TRIALS
 CAL_TRIALS = 1_000
 CAL_ROUNDS = 4
 CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
-VERSION = 1
+#: 2 since 2026-12-02: a man the board does not price is pulled to his own rates a minute (`_per_min`), and the game
+#: shown is matched on every rotation line (`_key_players`); every kept game is played again.
+VERSION = 2
 SEED = 2026
 
 #: The clock: a quarter, an overtime, regulation's quarters.
@@ -443,6 +445,17 @@ class Match:
             if t.get("b2b"):
                 self.deff[o] *= 0.99
         self._fill_minutes()
+        # A PLAYER THE BOARD DOES NOT PRICE (2026-12-02; Ethan: "a lot of the final scores and shit we come up with for
+        # nba isn't even bettable"): his own rates a minute ("_per_min", engine/simcourtboard.team_inputs) at his
+        # minutes tonight are his projection, so the calibration pulls him to his own game as it pulls a priced man
+        # to the board's (the engine's share-out alone flattened a rotation: a 19-point scorer played to 10)
+        for o in (0, 1):
+            for name, mk in self.proj[o].items():
+                per = mk.pop("_per_min", None) if isinstance(mk, dict) else None
+                p = self.index.get((o, name))
+                if per and p is not None and self.target_min[p] > 0:
+                    for k, v in per.items():
+                        mk.setdefault(k, round(float(v) * self.target_min[p], 3))
         self.eff = [_clamp(self.mu[o] / ru.pts * lg / max(ru.eff_floor, self.pace), 0.75, 1.35) ** 0.9
                     for o in (0, 1)]
 
@@ -1245,16 +1258,30 @@ def _pull_players(match: Match, o: int, runs: Runs, rnd: int = 0) -> None:
                 match.zmix[p] = [mix[z] * (k3 if z >= C3 else k2) for z in range(5)]
 
 
+#: THE GAME SHOWN READS LIKE THE TYPICAL LINES (2026-12-02; Ethan: the NBA's final scores "isn't even bettable bc it's
+#: so wonky"): every man with KEY_MIN minutes a game is matched on his points, and on his rebounds and assists where he
+#: gets KEY_REB and KEY_AST. Matched on six lines (each side's two leading scorers and its leading rebounder), the
+#: rotation's other men sat 4.0 points from their typical lines in the game shown and one in eight was 8 or more off
+#: (eleven real 2025-26 games, rosters as of that morning); on every rotation line 3.2, one in thirteen, the final as
+#: near its median as before.
+KEY_MIN = 12.0
+KEY_REB = 4.0
+KEY_AST = 3.0
+
+
 def _key_players(match: Match, runs: Runs) -> list:
-    """The lines the median game is matched on: each side's two leading scorers' points and its leading
-    rebounder's rebounds."""
+    """The lines the median game is matched on: every rotation man's points, and his rebounds and assists where they
+    are a part of his game (KEY_MIN, KEY_REB, KEY_AST)."""
     out = []
     for o in (0, 1):
-        ids = match.side_players[o]
-        ids_p = sorted(ids, key=lambda p: -(_avg(runs, p, PTS) or 0.0))
-        out += [(p, PTS) for p in ids_p[:2]]
-        ids_r = sorted(ids, key=lambda p: -(_avg(runs, p, REB) or 0.0))
-        out += [(p, REB) for p in ids_r[:1]]
+        for p in match.side_players[o]:
+            if (_avg(runs, p, MIN) or 0.0) / 60.0 < KEY_MIN:
+                continue
+            out.append((p, PTS))
+            if (_avg(runs, p, REB) or 0.0) >= KEY_REB:
+                out.append((p, REB))
+            if (_avg(runs, p, AST) or 0.0) >= KEY_AST:
+                out.append((p, AST))
     return [k for k in out if k in runs.lines]
 
 
