@@ -129,6 +129,8 @@ FITS = (
     ("engine.conformal", "gated", ("engine.ideagate",), "the honest range, where it beat our chance"),
     ("engine.courtfit", "gated", ("engine.ideagate", "simgame_build"),
      "basketball's defence by zone, played in the Sim Games once its held-out reading holds"),
+    ("engine.rinkfit", "gated", ("engine.ideagate", "simgame_build"),
+     "hockey's defence map (where each club lets its opponents shoot from), played in the Sim Games once it holds"),
     ("engine.nhl.endgame", "gated", ("engine.ideagate", "nhl_build"),
      "the NHL final score's shape (score effects, pulled goalie, empty net) on the puck line and total"),
     # ---- cards, by design -------------------------------------------------------------------

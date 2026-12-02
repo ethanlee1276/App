@@ -9974,6 +9974,21 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Hockey's defence map, behind a held-out gate** (today). The same ask, the NHL's turn. Every hockey sim shot is
+  one of the shooter's own (his newest unblocked attempts), and the defence came in only as shots on goal against and
+  the goalie. engine/rinkfit reads the box's nhl_shots: each defence's unblocked attempts allowed in each of the site's
+  bands (the crease, the slot, the high slot and circles, the point: engine/nhl/charts.BANDS) over what its shooters'
+  own band mixes expected, an open net and blocks left out, each attempt predicted off the days before its own only
+  (`Walk`), shrunk by m attempts (200 or 600) and raised to w (0.5 or 1); the older season picks (m, w), the newest
+  judges, holding at z >= 2 on 20,000+ attempts. Synthetic seasons: no effect, z -3.2 (fails); an 8% tilt, z 4.8; a
+  15% one, z 10.5. No make reading on purpose: goals allowed over expected are mostly the goalie's, whom the engine
+  already plays by his saves above expected. ideagate's new "rinkmap" gate (nhl; elsewhere "another sport's"),
+  inventionfit's Thursday job (`python3 -m engine.rinkfit --save`), wiremap row. A holding map reaches
+  simrinkboard.game_inputs as each club's "rmap", and simrink re-weights the opponents' shot templates by it
+  (`_map_spots`: each template MAP_RES=4 times over by its band's factor, so a shot is still his own, and a map of ones
+  plays every game seed for seed as before); the finishing calibration keeps the goals at the market's. Nothing moves
+  until it holds (no "rmap" in the inputs). The NHL pass reports `zones` on the heartbeat ("unmeasured" until
+  Thursday; "map" or "no" after). tests/test_hockey_defence_map.py.
 - **Basketball defence by zone, behind a held-out gate; passer pairs refused for now** (today). "make sure we're
   using all the data that we're using for our pick should also be used for the simulation as well ... figure out what
   we're not using". Every basketball sim shot met one defence number (opp_efg). engine/courtfit reads the box's shot

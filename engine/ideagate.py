@@ -45,6 +45,11 @@ Likely read the same number:
               shooters' own rates and mixes expected, played on its
               opponents' shooters (engine/courtfit → simcourtboard →
               simcourt; a reading at a time, a league at a time)
+  the hockey Sim Games (NHL)
+    rinkmap   where each defence lets its opponents shoot from (the
+              crease to the point), over what their own spots expected,
+              played on its opponents' shooters (engine/rinkfit →
+              simrinkboard → simrink)
   holds — a pick comes off Most Likely and off Edge
     practice  a listed man whose designation, practice and club say he
               plays under half the time
@@ -179,6 +184,12 @@ def court_verdict(league: str, kind: str) -> dict:
     """A basketball league's verdict on one defence-by-zone reading, "make" or "mix" (engine/courtfit)."""
     from . import courtfit
     return courtfit.verdict(league, kind)
+
+
+def rink_verdict() -> dict:
+    """Hockey's verdict on its defence map (engine/rinkfit)."""
+    from . import rinkfit
+    return rinkfit.verdict()
 
 
 # ---- the projection hooks --------------------------------------------------------------------
@@ -510,6 +521,9 @@ GATES = (
     ("zones", "courtfit", "the NBA's and college basketball's Sim Games: each defence's makes and tries allowed "
      "by zone, on its opponents' shooters (engine/simcourtboard, engine/simcourt)",
      lambda s: s in ("nba", "cbb") and any(court_verdict(s, k).get("holds") for k in ("make", "mix"))),
+    ("rinkmap", "rinkfit", "the NHL's Sim Games: where each defence lets its opponents shoot from, on its "
+     "opponents' shooters (engine/simrinkboard, engine/simrink)",
+     lambda s: s == "nhl" and bool(rink_verdict().get("holds"))),
     ("range", "conformal", "holds a pick the honest range puts under even",
      lambda s: any(range_proven(v) for k, v in ((_load("range", __import__("engine.conformal", fromlist=["x"]).load)
                                                 .get("held_out") or {}).items()) if k.startswith(f"{s}|"))),
@@ -530,13 +544,14 @@ SEEN = {
     "practice": lambda s: bool(practice_verdict(s)),
     "endgame": lambda s: bool(endgame_verdict()),
     "zones": lambda s: any(court_verdict(s, k) for k in ("make", "mix")),
+    "rinkmap": lambda s: bool(rink_verdict()),
     "range": lambda s: any(k.startswith(f"{s}|") for k in (
         _load("range", __import__("engine.conformal", fromlist=["x"]).load).get("held_out") or {})),
 }
 HOLDS, MEASURED, UNMEASURED, ELSEWHERE = ("HOLDS — applied", "measured, does not hold", "not measured yet",
                                           "another sport's")
 #: The gates that belong to some sports only: elsewhere they read ELSEWHERE.
-SPORTS_OF = {"endgame": ("nhl",), "zones": ("nba", "cbb")}
+SPORTS_OF = {"endgame": ("nhl",), "zones": ("nba", "cbb"), "rinkmap": ("nhl",)}
 NEVER = (("curve", "altcurve", "picks sit at the main line, where the curves agree by construction"),
          ("autopsy", "autopsy", "it names the step that is wrong; it is not a step"),
          ("risk", "risk", "My Bets only"))

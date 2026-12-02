@@ -16,7 +16,7 @@ the game underneath: who gets the ball, from where, against whom.
 | NFL (engine/simgame, engine/simgameboard, engine/simroutes) | each man's share of the targets and carries, his yards a catch and a carry, the kicker; the board's projections and touchdown chances | the last games' profile and pass/run lean; weather; injuries, the questionable quarterback played both ways | the route chart's targets; corners on receivers |
 | College football (engine/simgame on college logs) | shares and yards off the college logs; the board's projections | the profile; weather; the conferences' availability reports | none: the college chart names no route, side or depth |
 | NBA, college basketball, WNBA (engine/simcourt, engine/simcourtboard) | minutes and when in the game he plays, shot zones and spots and his make rates (nba_shots, cbb_shots), free throws, rebounds, assists, steals, blocks, turnovers a minute, foul trouble; since today, a man the board does not price plays to his own points, rebounds, assists and threes a minute | pace, ball security, offensive glass, effective shooting allowed, back-to-backs (the board's tape) | one number for the defence: the effective shooting it allows, on every shot |
-| NHL (engine/simrink, engine/simrinkboard) | ice time, shot attempts by location with expected goals, finishing, power-play units, blocks, hits, penalties | lines and pairs, the goalies (saves above expected), shots for and against, back-to-backs | the goalie only |
+| NHL (engine/simrink, engine/simrinkboard) | ice time, shot attempts by location with expected goals, finishing, power-play units, blocks, hits, penalties | lines and pairs, the goalies (saves above expected), shots for and against, back-to-backs | the goalie; since today, once its held-out reading holds, where each defence lets its opponents shoot from (engine/rinkfit) |
 
 ## In our database already, not yet in the sims
 
@@ -32,8 +32,9 @@ No new source is needed for any of these: the tables are filled every night.
    from mid-range, the corner three and above the break, and the make rates it allows at each). This is the NBA's
    who's guarding who. BUILT BEHIND A HELD-OUT GATE on 2 December (engine/courtfit): see below.
 3. **Hockey's passer pairs and defence by location** (`nhl_shots.assist1`, `assist2`, and the opponent column: line
-   chemistry, and each defence's attempts allowed by location, an expected-goals-against map). Today the defence
-   enters only as shots on goal against.
+   chemistry, and each defence's attempts allowed by location). The defence map is BUILT BEHIND A HELD-OUT GATE on 2
+   December (engine/rinkfit): see below. Passer pairs are not, for basketball's reason: a line's pairs are its shared
+   ice time, which the engine's lines already play.
 4. **Football's team efficiency** (`team_units`: expected points and success rate by pass and run for each offence
    and each defence, explosive plays, third downs, red-zone touchdowns, short, intermediate and deep targets). It feeds
    the game reports' matchup reads but no sim: the sims set each offence only from the market's implied points.
@@ -77,11 +78,20 @@ No new source is needed for any of these: the tables are filled every night.
   defences really differ by zone both readings hold (z 5.0 and 10.7); where they do not, neither does.
   (tests/test_basketball_defence_by_zone.py)
 
+- Hockey's defence map, built behind a held-out gate (engine/rinkfit). Each defence's unblocked attempts allowed in
+  each of the site's bands (the crease, the slot, the high slot and circles, the point) over what its shooters' own
+  spots expected, measured on the box's shot table every Thursday the same way: each attempt predicted off the days
+  before its own only, the older season picking the strength and the newest judging it. Once it holds, a hockey Sim
+  Game draws each shooter's own spots as often as the defence in front of him allows, and the goals stay at the
+  market's. Not measured, on purpose: how well a defence stops what it allows, which is mostly its goalie, already
+  played by his saves above expected. On made-up seasons with no effect it fails (z -3.2); with an 8% tilt it holds
+  (z 4.8). The NHL pass says on the heartbeat (`zones`) what it played under. (tests/test_hockey_defence_map.py)
+
 ## The order I would build next
 
-1. Read the first defence-by-zone verdicts after Thursday's run (the heartbeat's `zones` on simgame_nba and
-   simgame_cbb). Passer pairs wait for the lineups.
-2. Hockey's pairs and defence map.
+1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
+   simgame_nba, simgame_cbb and simgame_nhl). Passer pairs wait for the lineups.
+2. Hockey's line matchups (who plays against whom), from the shift charts.
 3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
 4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,
    so an NBA game's 10,000 sims take about nine minutes of the clock. Tonight's NBA games wait behind college

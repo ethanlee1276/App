@@ -227,6 +227,9 @@ POOL_D = ((0.08, (10, 30), (0, 45)), (0.25, (30, 50), (5, 45)), (0.67, (50, 66),
 TYPES_F = (("wrist", 0.55), ("snap", 0.2), ("backhand", 0.08), ("tip-in", 0.1), ("slap", 0.05), ("wrap-around", 0.02))
 TYPES_D = (("wrist", 0.45), ("slap", 0.35), ("snap", 0.15), ("tip-in", 0.03), ("backhand", 0.02))
 TEMPLATES = 40
+#: A defence map (engine/rinkfit) draws each template this many times over in proportion to its band's factor, so a
+#: shooter's spots move by a quarter of a template at a time rather than by whole templates.
+MAP_RES = 4
 
 
 def _pick_w(rng, pairs):
@@ -459,6 +462,13 @@ class Match:
             if t.get("pen"):
                 self.pen[o] = _clamp(0.5 * float(t["pen"]) + 0.5 * PENALTIES, 2.0, 5.0)
         self._project_volume(teams)
+        # THE DEFENCE MAP (engine/rinkfit, 2026-12-02): where the other club lets its opponents shoot from, over what
+        # their own spots expected, measured held out before it plays (the board hands a club its own only once the
+        # box's reading holds); each shooter's spots are still his own, drawn as often as the map says
+        for o in (0, 1):
+            dm = (teams.get(self.codes[1 - o]) or {}).get("rmap") or {}
+            if dm.get("mix"):
+                self._map_spots(o, dm["mix"], float(dm.get("w") or 1.0))
         # the opening guess at each side's finishing: its goals as the market's against the league's
         for o in (0, 1):
             self.eff[o] = _clamp(self.mu[o] / LEAGUE_GOALS, 0.6, 1.6)
@@ -497,6 +507,26 @@ class Match:
         self.so[i] = _clamp(float(p.get("so") or 1.0), 0.6, 1.5)
         self.tmpl[i] = tuple(templates(p.get("shots") or [], grp, seed + 31 * i, xg_fn))
         return i
+
+    def _map_spots(self, o: int, fx, w: float) -> None:
+        """Side ``o``'s shooters' spots re-weighted by the defence's map (engine/rinkfit: a factor a band, the crease
+        to the point): each of his templates appears MAP_RES times over in proportion to its band's factor raised to
+        ``w``, so a shot is still one of his own and a map of ones changes nothing."""
+        from .rinkfit import band_of
+        for i, (_name, side, pos, _num) in enumerate(self.players):
+            tl = self.tmpl[i]
+            if side != o or pos == "G" or not tl:
+                continue
+            wts = [max(1e-6, float(fx[band_of(shot_geometry(tp[0], tp[1])[0])])) ** w for tp in tl]
+            tot, n = sum(wts), MAP_RES * len(tl)
+            out, k, acc = [], 0, wts[0] / tot
+            for j in range(n):
+                u = (j + 0.5) / n
+                while acc < u and k < len(tl) - 1:
+                    k += 1
+                    acc += wts[k] / tot
+                out.append(tl[k])
+            self.tmpl[i] = tuple(out)
 
     def _stand_in(self, o: int, code: str, pos: str, k: int, n: int) -> int:
         """A skater the club's file does not hold (a roster with no one left at the spot): a league-average player."""

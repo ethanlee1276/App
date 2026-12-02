@@ -427,14 +427,18 @@ def league_sog(board: dict) -> float | None:
     return round(sum(xs) / len(xs), 3) if len(xs) >= 4 else None
 
 
-def game_inputs(game: dict, board: dict, rates: dict, proj: dict, out: set) -> dict | None:
-    """Everything engine/simrink plays one game from, or None when either club has no skaters on file."""
+def game_inputs(game: dict, board: dict, rates: dict, proj: dict, out: set, rmap: dict | None = None) -> dict | None:
+    """Everything engine/simrink plays one game from, or None when either club has no skaters on file. ``rmap``
+    (engine/rinkfit.sim_defence: each club's defence map, only once the box's held-out reading holds) hands each club
+    its own, which the engine plays on its opponents' shooters."""
     teams = {}
     lg = league_sog(board)
     for code in (game["away"], game["home"]):
         t = team_inputs(code, game, board, rates, proj, out, lg)
         if len(t["skaters"]) < 10:
             return None
+        if rmap and rmap.get(code):
+            t["rmap"] = rmap[code]
         teams[code] = t
     return {"league": "nhl", "home": game["home"], "away": game["away"], "date": game.get("date"),
             "spread": game.get("spread"), "total": game.get("total"), "home_ml": game.get("home_ml"),

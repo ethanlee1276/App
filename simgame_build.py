@@ -635,7 +635,7 @@ def main(argv=None) -> int:
     hoops = league in ("nba", "cbb", "wnba")
     diamond = league == "mlb"
     if hockey:
-        from engine import simrink as R, simrinkboard as RB
+        from engine import rinkfit as RF, simrink as R, simrinkboard as RB
         games = RB.board_games(board)
     elif hoops:
         from engine import courtfit as CF, simcourt as C, simcourtboard as CB
@@ -683,6 +683,9 @@ def main(argv=None) -> int:
             from engine.nhl import xg as X
             xg_model = X.load()
             rates = RB.player_rates(conn, teams, seasons, xg_model)
+            # THE DEFENCE MAP (engine/rinkfit, 2026-12-02): where each club lets its opponents shoot from, read only
+            # once the box's held-out measurement holds; else {} and nothing moves
+            rmap = RF.sim_defence(conn)
         elif hoops:
             # every player's rates, his zones and spots and when in a game his shots come (his share of the floor
             # through it), read once for the slate (player_game_logs; nba_shots, college's cbb_shots; the WNBA's logs
@@ -712,7 +715,7 @@ def main(argv=None) -> int:
         xgf = RB.xg_fn(xg_model)
 
         def make_inputs(g):
-            return RB.game_inputs(g, board, rates, proj, RB.out_players(g, injuries))
+            return RB.game_inputs(g, board, rates, proj, RB.out_players(g, injuries), rmap=rmap)
 
         def outs_of(g):
             return RB.out_players(g, injuries)
@@ -959,7 +962,8 @@ def main(argv=None) -> int:
               outs=len(out_games), out_left=out_left, out_kept_n=len(set(out_kept)),
               **({"sits": sits_played, "sits_left": sits_left, "sits_files": sum(map(len, sits_now.values()))}
                  if league == "nfl" else {}),
-              **({"zones": CF.gate_word(league)} if league in ("nba", "cbb") else {}))
+              **({"zones": CF.gate_word(league)} if league in ("nba", "cbb") else {}),
+              **({"zones": RF.gate_word()} if league == "nhl" else {}))
     return 0
 
 
