@@ -125,7 +125,7 @@
     const P = new Map();
     const get = (i) => {
       let x = P.get(i);
-      if (!x) { x = { g: 0, a: 0, sog: 0, pm: 0, hits: 0, pim: 0, blk: 0, toi: 0, sa: 0, ga: 0, gtoi: 0, tk: 0, gv: 0, fow: 0, fol: 0, ppg: 0 }; P.set(i, x); }
+      if (!x) { x = { g: 0, a: 0, sog: 0, pm: 0, hits: 0, pim: 0, blk: 0, toi: 0, sa: 0, ga: 0, gtoi: 0, tk: 0, gv: 0, foWon: 0, foLost: 0, ppg: 0 }; P.set(i, x); }
       return x;
     };
     const units = sim.units || {};
@@ -177,7 +177,7 @@
       if (k === HIT) { if (r[A] >= 0) get(r[A]).hits++; continue; }
       if (k === TAKE) { if (r[A] >= 0) get(r[A]).tk++; continue; }
       if (k === GIVE) { if (r[A] >= 0) get(r[A]).gv++; continue; }
-      if (k === FO) { if (r[A] >= 0) get(r[A]).fow++; if (r[B] >= 0) get(r[B]).fol++; continue; }
+      if (k === FO) { if (r[A] >= 0) get(r[A]).foWon++; if (r[B] >= 0) get(r[B]).foLost++; continue; }
     }
     if (live && tNow != null) {
       [0, 1].forEach((q) => {
