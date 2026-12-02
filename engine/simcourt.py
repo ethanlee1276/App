@@ -605,6 +605,12 @@ def play(rand, M, st, rec=None):
     since = [0.0] * n_all                    # the minutes credited to here
     enter = [0.0] * n_all                    # this stint's start (a quarter's break is a rest: each period starts one)
     jit = [0.82 + 0.36 * rand() for _ in range(n_all)]
+    # BOUND ONCE A GAME (2026-12-02, the lane's college slate: a game was 2.8 ms of the CPU, two fifths of it the
+    # substitution step): each man's numbers the step reads every dead ball, and the eight weights the five's picks
+    # read; the same numbers in the same order, so every game plays as it did.
+    rost = [[(p, CURVE[p], LEVEL[p], GARB[p], jit[p]) for p in SIDES[q]] for q in (0, 1)]
+    pws = [(USE[p], TOVW[p], ASTW[p], ORW[p], DRW[p], STLW[p], BLKW[p], PFW[p]) for p in range(n_all)]
+    hyst = HYST
     # this game's own pace (three uniforms: near normal), both sides alike
     SEG = SEG * math.exp(-GAME_PACE_SD * 2.0 * (rand() + rand() + rand() - 1.5))
     on = [[], []]
@@ -626,11 +632,10 @@ def play(rand, M, st, rec=None):
         return base + plen - clock
 
     def setw(q):
-        f = on[q]
-        for k, arr in enumerate((USE, TOVW, ASTW, ORW, DRW, STLW, BLKW, PFW)):
-            w = [arr[p] for p in f]
-            W[q][k] = w
-            WT[q][k] = sum(w)
+        wq, tq = W[q], WT[q]
+        for k, w in enumerate(zip(*[pws[p] for p in on[q]])):
+            wq[k] = w
+            tq[k] = sum(w)
 
     def pick(q, k, skip=-1):
         w = W[q][k]
@@ -681,18 +686,19 @@ def play(rand, M, st, rec=None):
         crunch = late and clock <= CRUNCH_T[0] and am <= CRUNCH_T[1]
         lim = FOUL_LIM[min(per, NPER) - 1]
         cand = []
-        for p in SIDES[q]:
-            if pf[p] >= FOUL_OUT_:
+        for p, cv, lv, gv, jt in rost[q]:
+            fp = pf[p]
+            if fp >= FOUL_OUT_:
                 continue
-            s = (GARB[p] if garbage else CURVE[p][mb] * LEVEL[p]) * jit[p]
+            s = (gv if garbage else cv[mb] * lv) * jt
             if onflag[p]:
-                s *= HYST
+                s *= hyst
                 if not crunch:
                     stint = t - enter[p]
                     for cut, k in TIRED_:
                         if stint > cut:
                             s *= k
-            if pf[p] >= lim and not (crunch and pf[p] < FOUL_OUT_ - 1):
+            if fp >= lim and not (crunch and fp < FOUL_OUT_ - 1):
                 s *= 0.12
             cand.append((s, p))
         if len(cand) < 5:
@@ -728,10 +734,11 @@ def play(rand, M, st, rec=None):
             st[p * NS + PM] += pts
         for p in on[1 - o]:
             st[p * NS + PM] -= pts
-        for q in (0, 1):
-            hole = score[1 - q] - score[q]
-            if hole > deep[q]:
-                deep[q] = hole
+        hole = score[1] - score[0]                   # side 0's hole; side 1's is its negative
+        if hole > deep[0]:
+            deep[0] = hole
+        if -hole > deep[1]:
+            deep[1] = -hole
 
     def foul(q, p, drawn, kind, flag=0):
         """A personal foul on ``p`` of side ``q`` (a team foul too, but an offensive one)."""

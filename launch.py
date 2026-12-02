@@ -2173,6 +2173,14 @@ SIM_LANE_S = 30 * 60
 SIM_PASS_BUDGET_S = 300
 #: One pass's ceiling: its read, its budget and the last game it started, niced below the builds while they run.
 SIM_PASS_TIMEOUT_S = 40 * 60
+#: A BIG SLATE LEFT, A LONGER PASS (2026-12-02). College basketball's read is five minutes of the clock under a
+#: build and one of its games about seven (the heartbeat on a 60-game Wednesday: read_s 150, game_s 413, 54 left):
+#: at SIM_PASS_BUDGET_S every pass read the whole slate to start one game, and the lane came round to the league
+#: about twice an hour. A league whose last pass left more than SIM_MANY_LEFT games takes SIM_PASS_BUDGET_MANY_S, so
+#: one read starts two or three; the lane still reads the soonest league first (`_sim_order`) and the ceiling above
+#: still holds (the read, the budget and a last game under it).
+SIM_MANY_LEFT = 15
+SIM_PASS_BUDGET_MANY_S = 900
 #: A league whose last pass is older than this is read first in the next run, whatever else waits: a new game or a
 #: moved line on its board is never left behind other leagues' slates.
 SIM_STALE_S = 60 * 60
@@ -2200,6 +2208,16 @@ def _sim_order(leagues, now: float | None = None) -> list:
     return sorted(leagues, key=key)
 
 
+def _sim_budget(league) -> int:
+    """The budget the lane gives ``league``'s next pass: SIM_PASS_BUDGET_MANY_S when its last pass left more than
+    SIM_MANY_LEFT games, else SIM_PASS_BUDGET_S. Never raises."""
+    try:
+        left = int((_simgame_public(league) or {}).get("left") or 0)
+    except (TypeError, ValueError, AttributeError):
+        left = 0
+    return SIM_PASS_BUDGET_MANY_S if left > SIM_MANY_LEFT else SIM_PASS_BUDGET_S
+
+
 def refresh_simgame(quiet: bool = False) -> bool:
     """THE SIM GAME (simgame_build.py; Ethan, 2026-12-01: "visually see a fully simulated game ...
     the median of the 10000 games we simulate"): every priced game on each league's board played 10,000
@@ -2222,7 +2240,7 @@ def refresh_simgame(quiet: bool = False) -> bool:
         for league in _sim_order(leagues):
             if time.time() >= t_end:
                 return True
-            done, tail = _run_build(["simgame_build.py", "--league", league, "--budget", str(SIM_PASS_BUDGET_S),
+            done, tail = _run_build(["simgame_build.py", "--league", league, "--budget", str(_sim_budget(league)),
                                      "--lane"], timeout=SIM_PASS_TIMEOUT_S)
             if not quiet:
                 said = tail if done and tail else ("refreshed" if done else "unavailable")

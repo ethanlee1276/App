@@ -9974,6 +9974,14 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Big slates get longer passes** (today). launch._sim_budget: a league whose last pass left more than
+  SIM_MANY_LEFT (15) games gets SIM_PASS_BUDGET_MANY_S (900 s) instead of SIM_PASS_BUDGET_S (300 s), under the same
+  SIM_PASS_TIMEOUT_S. Why: the heartbeat at 10:04 box time had college basketball's pass at read_s 150, game_s 413,
+  54 left, one game a pass, the lane round to it about twice an hour (the budget counts from the end of the read, so
+  a 413 s game always ended the pass). A pass now notes read_parts {board, data, slate} and its budget, so the next
+  slow read says where it went. engine/simcourt.play binds each man's substitution numbers and the five's eight
+  weights once a game (setw 1.49 s to 0.86 s of an 18.8 s profile); its output on the suite's college and NBA inputs
+  is identical byte for byte.
 - **Weather in the sims** (today). engine/simgameboard.weather_input reads each NFL and college game's kickoff
   forecast off its board row (rain or snow at the boards' own 60% chance, snow at or below 32°F; a roof as a roof;
   the NFL's unmeasured prior as nothing) into the inputs, and engine/simgame plays the kicks in its wind

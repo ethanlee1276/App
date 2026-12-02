@@ -532,6 +532,27 @@ def test_the_lane_reads_every_league_then_plays_what_is_left_soonest_first():
         launch._run_build, launch._simgame_public, launch._resting_board = saved
 
 
+def test_a_big_slate_left_gets_a_longer_pass():
+    """2026-12-02 (launch._sim_budget): college basketball's read is five minutes of the clock under a build and a
+    game about seven, so a pass at the lane's budget read the whole slate to start one game; a league whose last pass
+    left more than SIM_MANY_LEFT games takes the longer budget, so one read starts two or three."""
+    import launch
+    saved = launch._simgame_public
+    try:
+        many, one = launch.SIM_PASS_BUDGET_MANY_S, launch.SIM_PASS_BUDGET_S
+        for left, want in ((54, many), (launch.SIM_MANY_LEFT + 1, many), (launch.SIM_MANY_LEFT, one), (0, one)):
+            launch._simgame_public = lambda league="nfl", n=left: {"left": n}
+            assert launch._sim_budget("cbb") == want, (left, launch._sim_budget("cbb"))
+        for doc in ({}, {"left": "x"}, None):
+            launch._simgame_public = lambda league="nfl", d=doc: d
+            assert launch._sim_budget("cbb") == launch.SIM_PASS_BUDGET_S, doc
+    finally:
+        launch._simgame_public = saved
+    assert launch.SIM_PASS_BUDGET_S < launch.SIM_PASS_BUDGET_MANY_S
+    # the ceiling still holds a long pass: a five-minute read, its budget and a last game as long again
+    assert launch.SIM_PASS_TIMEOUT_S >= 300 + 2 * launch.SIM_PASS_BUDGET_MANY_S
+
+
 def test_a_pass_says_when_the_soonest_game_it_left_starts():
     # the board's own way of writing it: a clock time on the date in Eastern time, or an ISO time
     assert SB.start_utc({"kickoff": "20:15", "date": "2026-12-03"}) == "2026-12-04T01:15Z"

@@ -794,7 +794,11 @@ STATE_KEYS = ("at", "result", "played", "kept", "under_way", "left", "missing", 
               "score",
               # what the pass held and why it played what it did (simgame_build.order, 2026-12-02): the games whose
               # inputs had only drifted, kept as they stand, and the games played by reason ({"new": 2, "drift": 1})
-              "held", "why")
+              "held", "why",
+              # the read's own parts in seconds (2026-12-02: college basketball's read was 150 s of a 563 s pass): the
+              # board's file, the history (logs, shots, each player's rates) and every game's inputs and key; and the
+              # budget the pass had (launch._sim_budget)
+              "read_parts", "budget")
 
 
 def start_utc(g: dict) -> str:

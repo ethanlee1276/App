@@ -556,6 +556,7 @@ def main(argv=None) -> int:
     if league == "ufc":
         return fight_main(args, t0, full_dir, state)
     board = board_doc(ROOT / (args.board or BOARDS[league]))
+    t_board = time.monotonic()
     if not board:
         print(f"  Sim Game: no {name} board with games — nothing to play")
         note_pass(state, result="no board")
@@ -630,6 +631,7 @@ def main(argv=None) -> int:
                 routes = simroutes.read(conn, teams, int(latest))
     finally:
         conn.close()
+    t_data = time.monotonic()
     faces = SB.faces(board)
     if hockey:
         proj = RB.projections(board)
@@ -755,6 +757,9 @@ def main(argv=None) -> int:
     budget = args.budget if args.budget is not None else (first if len(rows) > len(games) / 2 else each)
     t_play = time.monotonic()
     read_s, game_s = t_play - t0, []
+    # where the read went: the board's file, the history, every game's inputs and key (the heartbeat's read_parts)
+    read_parts = {"board": round(t_board - t0, 1), "data": round(t_data - t_board, 1),
+                  "slate": round(t_play - t_data, 1)}
     skipped = [{"file": fname, "away": g["away"], "home": g["home"], "date": g["date"],
                 "short": short_sides(g) if hoops or diamond else []}
                for g, fname, inputs, _t, _k, _h in slate if inputs is None]
@@ -839,7 +844,7 @@ def main(argv=None) -> int:
               graded=rec.get("graded", 0), record=rec.get("record", 0), read_s=round(read_s, 1),
               game_s=round(sum(game_s) / len(game_s), 1) if game_s else None, next=nxt or None, new=new,
               moved=moved, cpu_s=round(time.process_time() - args.cpu0, 1), learned=rec.get("learned"),
-              score=rec.get("score"), held=held, why=why_n,
+              score=rec.get("score"), held=held, why=why_n, read_parts=read_parts, budget=budget,
               **({"sits": sits_played, "sits_left": sits_left, "sits_files": sum(map(len, sits_now.values()))}
                  if league == "nfl" else {}))
     return 0

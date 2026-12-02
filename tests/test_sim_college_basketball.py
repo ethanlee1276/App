@@ -359,6 +359,9 @@ def test_the_build_plays_a_college_board_into_the_members_folder():
         noted = json.loads(state.read_text())
         assert noted["played"] == 1 and noted["files"] == 1 and set(noted) <= set(SB.STATE_KEYS)
         assert noted["missing"] == 1
+        # where the read went (the board's file, the history, every game's inputs) and the budget the pass had
+        assert set(noted["read_parts"]) == {"board", "data", "slate"} and noted["budget"] == 0, noted
+        assert all(v >= 0 for v in noted["read_parts"].values())
 
 
 def test_college_passes_get_the_longer_budget():
@@ -474,8 +477,9 @@ def test_the_sim_tab_and_the_game_page_button_are_open_for_college_basketball():
     assert 'cbb: { league: "cbb", periods: 2, len: 1200, ot: 300, foulOut: 5, bonus: 6' in court
     launch = (ROOT / "launch.py").read_text()
     assert '"simgame_cbb": _simgame_public("cbb"),' in launch
-    # on the sim lane since 2026-12-02: a pass's budget and ceiling the same for every league
-    assert '"--budget", str(SIM_PASS_BUDGET_S),' in launch and "timeout=SIM_PASS_TIMEOUT_S)" in launch
+    # on the sim lane since 2026-12-02: every league's pass under one ceiling, its budget the lane's (a longer one
+    # with a big slate left: launch._sim_budget, test_sim_game)
+    assert '"--budget", str(_sim_budget(league)),' in launch and "timeout=SIM_PASS_TIMEOUT_S)" in launch
 
 
 if __name__ == "__main__":
