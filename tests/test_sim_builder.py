@@ -159,6 +159,51 @@ def test_a_sim_played_on_an_older_line_says_so():
     assert '<div id="sgp-moved"></div>' in js and 'if (note) note.innerHTML = movedNote(doc, g);' in js
 
 
+def test_the_list_says_how_far_the_slate_has_got_and_no_page_promises_an_hour():
+    """2026-12-02: a big night's list fills game by game, soonest first (college basketball's ran to 58 games and
+    more), so the Sim Games list says how many of the games still to start are simulated so far, and no viewer's
+    not-yet line promises a game "within the hour" any more."""
+    node = shutil.which("node") or "/opt/node22/bin/node"
+    if not Path(node).exists():
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
+    prog = ("global.window = global; global.document = { addEventListener() {} };\n"
+            "global.escapeHtml = (s) => String(s);\n"
+            "global.state = {sport: 'cbb', data: {games: [\n"
+            "  {away: 'AAA', home: 'BBB', date: '2099-01-01', kickoff: '19:00'},\n"
+            "  {away: 'CCC', home: 'DDD', date: '2099-01-01', kickoff: '19:00'},\n"
+            "  {away: 'EEE', home: 'FFF', date: '2099-01-01', kickoff: '21:00'},\n"
+            "  {away: 'GGG', home: 'HHH', date: '2099-01-01', kickoff: '21:00'},\n"
+            "  {away: 'III', home: 'JJJ', date: '2001-01-01', kickoff: '21:00'}]}};\n" + js + "\n"
+            "const T = window.QBSim._test; T.setLeague('cbb');\n"
+            "const el = {hidden: true, textContent: ''};\n"
+            "const host = {querySelectorAll: () => [], querySelector: (q) => (q === '#sgl-progress' ? el : null)};\n"
+            "const file = (a, h, d) => `cbb_sim_${d}_${a}_${h}.json`;\n"
+            "T.decorate(host, {games: [{file: file('AAA', 'BBB', '2099-01-01')}, {file: file('III', 'JJJ', '2001-01-01')}],\n"
+            "  skipped: [{file: file('GGG', 'HHH', '2099-01-01')}]});\n"
+            "const first = [el.hidden, el.textContent];\n"
+            "T.decorate(host, {games: ['AAA BBB', 'CCC DDD', 'EEE FFF'].map((x) => ({file: file(...x.split(' '), '2099-01-01')})),\n"
+            "  skipped: [{file: file('GGG', 'HHH', '2099-01-01')}]});\n"
+            "process.stdout.write(JSON.stringify({first, all: [el.hidden, el.textContent],\n"
+            "  list: T.listHTML('cbb')}));")
+    with tempfile.TemporaryDirectory() as d:
+        pf = Path(d) / "page.js"
+        pf.write_text(prog, encoding="utf-8")
+        out = subprocess.run([node, str(pf)], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout)
+    # one of the three still to start is played (the fourth can't be, the fifth is over): the rest are being played
+    hidden, text = got["first"]
+    assert hidden is False and text.startswith("1 of the 3 games still to start here are simulated so far."), text
+    assert "The other 2 are being played, the soonest first" in text
+    assert got["all"] == [True, ""], "every game played: nothing to say"
+    assert '<p class="sgl-progress" id="sgl-progress" hidden></p>' in got["list"]
+    for name in ("simgame", "simcourt", "simrink", "simdiamond", "simfight"):
+        src = (ROOT / "web" / "js" / f"{name}.js").read_text(encoding="utf-8")
+        assert "within the hour" not in src and "as soon as its turn comes" in src, name
+
+
 def test_a_prop_is_a_bit_a_game():
     out = bytearray([1, 0, 2, 1, 1, 0, 0, 0, 1, 2, 0])
     assert _decode(S.bits(out, 1), len(out)) == [1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0]

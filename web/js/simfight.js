@@ -282,7 +282,7 @@
     Promise.all([kit.loadSim(kit.fileFor(g)), kit.skippedOf ? kit.skippedOf(g) : ""]).then(([doc, why]) => {
       if (!el.isConnected && !document.body.contains(el)) return;
       if (!doc || doc.error) {
-        const usual = "This fight has not been simulated yet: the simulator fights each bout on the card 10,000 times as its prices settle, and it lands here within the hour.";
+        const usual = "This fight has not been simulated yet. The simulator fights every bout on the card 10,000 times, the soonest first, and again whenever its prices move; this page shows the fight as soon as its turn comes.";
         el.innerHTML = `${head || ""}<div class="card ${doc && doc.error === "locked" ? "ms-locked sg-locked" : "sg-wait"}">${
           doc && doc.error === "locked" ? kit.lockedHTML(g) : kit.notYet ? kit.notYet(why, usual) : usual}</div>`;
         return;

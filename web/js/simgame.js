@@ -1079,7 +1079,7 @@
       if (!doc || doc.error) {
         el.innerHTML = `${head}<div class="card ${doc && doc.error === "locked" ? "ms-locked sg-locked" : "sg-wait"}">${
           doc && doc.error === "locked" ? lockedHTML(g)
-          : notYet(why, "This game has not been simulated yet: the simulator plays each game on the board 10,000 times as its line and projections settle, and it lands here within the hour.")}</div>`;
+          : notYet(why, "This game has not been simulated yet. The simulator plays every game on the board 10,000 times, the soonest first, and again whenever its line or projections move; this page shows the game as soon as its turn comes.")}</div>`;
         return;
       }
       build(el, doc, head, ctx);
@@ -1916,7 +1916,7 @@
         <span class="sgl-go"><span aria-hidden="true">▶</span>${g.fight ? (started ? "Watch the pre-fight sim" : "Watch the fight")
           : started ? "Watch the pregame sim" : "Watch the sim"}</span></a>`;
     });
-    return `${lede}${rec}${out}${day ? "</div>" : ""}`;
+    return `${lede}<p class="sgl-progress" id="sgl-progress" hidden></p>${rec}${out}${day ? "</div>" : ""}`;
   }
   // How the sims have done (members): the record's roll-up, and its newest games one line each.
   const n1 = (x) => (x == null ? "—" : Number(x).toFixed(1));
@@ -2106,6 +2106,18 @@
         style="flex:${pH.toFixed(3)};background:${esc(cH)}"></i></span>${sits.length ? `<span class="sgl-sits">Also played if ${
         esc(sits.map((m) => m.starter).join(" or "))} sits</span>` : ""}`;
     });
+    // HOW FAR THE SLATE HAS GOT (2026-12-02): a big night's list fills game by game, soonest first, so the list says
+    // how many of its games are played so far rather than leaving the rest blank
+    const prog = typeof host.querySelector === "function" ? host.querySelector("#sgl-progress") : null;
+    if (prog) {
+      const skip = new Set((ix.skipped || []).map((x) => x && x.file));
+      const list = boardGames().filter((g) => slugOf(g) && !g.fight);
+      const done = list.filter((g) => by.has(fileFor(g)) && !startedOf(g)).length;
+      const left = list.filter((g) => !by.has(fileFor(g)) && !skip.has(fileFor(g)) && !startedOf(g)).length;
+      prog.hidden = !left;
+      prog.textContent = left ? `${done} of the ${done + left} games still to start here are simulated so far. The other ${
+        left} are being played, the soonest first, and each shows here when it is done.` : "";
+    }
   }
   function gameHTML(league, g, slug) {
     const line = lineOf(g);
@@ -2638,5 +2650,5 @@
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
       qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, builderHTML,
       buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,
-      decorate, picksNowHTML, withGameLegs, buildLegWords, movedNote } };
+      decorate, picksNowHTML, withGameLegs, buildLegWords, movedNote, listHTML } };
 })();

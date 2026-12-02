@@ -9974,6 +9974,10 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **How far the night has got** (today). The list says how many of the games still to start are simulated so
+  far (js/simgame.js decorate fills #sgl-progress off the board's games and the index; a game that cannot be
+  played or is under way is not counted), and the five viewers' not-yet line says a game shows "as soon as its
+  turn comes" instead of promising it within the hour, which a 58-game college night on the niced lane cannot keep.
 - **Played on an older line** (today). A game's sims are played on its line as it stood; when the board's has
   moved half a point or more since and the game has not started, its page says so with both lines (js/simgame.js
   movedNote), hidden while an if-he-sits version is shown. A moved line is a new key, so the box plays the game

@@ -252,7 +252,7 @@
     Promise.all([kit.loadSim(kit.fileFor(g)), ready(), kit.skippedOf ? kit.skippedOf(g) : ""]).then(([doc, , why]) => {
       if (!el.isConnected && !document.body.contains(el)) return;
       if (!doc || doc.error) {
-        const usual = "This game has not been simulated yet: the simulator plays each game on the board 10,000 times as its line and the starting goalies settle, and it lands here within the hour.";
+        const usual = "This game has not been simulated yet. The simulator plays every game on the board 10,000 times, the soonest first, and again whenever its line or the starting goalies change; this page shows the game as soon as its turn comes.";
         el.innerHTML = `${head || ""}<div class="card ${doc && doc.error === "locked" ? "ms-locked sg-locked" : "sg-wait"}">${
           doc && doc.error === "locked" ? kit.lockedHTML(g) : kit.notYet ? kit.notYet(why, usual) : usual}</div>`;
         return;
