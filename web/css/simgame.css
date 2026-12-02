@@ -303,3 +303,85 @@
 .scr-lineups { margin-top: 12px; }
 /* a team's player table scrolls sideways on a phone rather than squeezing its seven columns */
 .scr-tw { overflow-x: auto; }
+
+/* ---- THE UFC'S SIM GAME (js/simfight.js, 2026-12-02) --------------------------------------------------------------
+   The octagon drawn to the card's own cage, both men moving through it; the fight so far beside it, as a broadcast
+   puts it; the fight stats as the live page charts a fight under it. The corners are the promotion's own red and
+   blue. */
+.sft .sg-kinds { grid-column: 1 / -1; justify-content: center; }
+@media (max-width: 520px) { .sft .sg-kinds { justify-content: flex-start; } }
+.sft-main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; margin-top: 12px; }
+.sft-left { min-width: 0; }
+.sft-stagewrap { position: relative; }
+.sft-stage { border-radius: var(--radius); overflow: hidden; background: #0b0f12; }
+.sft-oct { display: block; width: 100%; height: auto; max-height: 460px; }
+.sft-stagewrap .sg-banner { z-index: 3; }
+.sft-stagewrap .sg-start { z-index: 4; }
+.sft-now { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; min-height: 22px; }
+.sft-now:empty { display: none; }
+.sft-tag { background: var(--c); color: #fff; font-weight: 900; font-size: 11px; padding: 2px 7px; border-radius: 4px; flex: none;
+  letter-spacing: .04em; }
+.sft-stamp { color: var(--sg-dim); font-variant-numeric: tabular-nums; flex: none; }
+.sft-bface { position: relative; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; flex: none; background: var(--c);
+  display: grid; place-items: center; font-weight: 900; font-size: 11px; color: #fff; }
+.sft-bface img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+/* the banner's photo over the man's initials (a photo that does not come leaves them) */
+.sft-fface { position: relative; display: grid; place-items: center; font-weight: 900; font-size: 18px; color: #fff; }
+.sft-fface img { position: absolute; inset: 0; }
+.sft-won em { color: var(--sg-good); }
+.sft-sofar { display: flex; flex-direction: column; gap: 8px; }
+.sft-sofar-h { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0; }
+.sft-sofar-h span { padding: 3px 8px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--c) 45%, transparent);
+  font-weight: 900; font-size: 12px; }
+.sft-sofar-h small { color: var(--sg-dim); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; margin: 0; }
+.sft-cmp { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.sft-cmp li { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 6px; padding: 4px 6px;
+  border-radius: var(--radius-sm); font-size: 12px; }
+.sft-cmp li:nth-child(even) { background: rgba(255, 255, 255, .025); }
+.sft-cmp li span { color: var(--sg-dim); font-size: 11px; text-align: center; }
+.sft-cmp .sft-r { text-align: right; }
+.sft-cmp b { font-variant-numeric: tabular-nums; }
+.sft-cmp small { color: var(--sg-dim); font-weight: 500; }
+.sft-stats { margin-top: 14px; }
+.sft-stats .sg-bxs-tabs { margin: 0 0 8px; flex-wrap: wrap; }
+.sft-tw { overflow-x: auto; }
+.sft-table td, .sft-table th { white-space: nowrap; }
+.sft-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 6px; }
+.sft-judges { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sft-judges li { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; border-radius: var(--radius-sm);
+  background: var(--sg-panel-2); }
+.sft-judges span { font-size: 10px; letter-spacing: .1em; color: var(--sg-dim); text-transform: uppercase; }
+.sft-judges b { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.sft-judges small { font-weight: 800; }
+.sft-feed .sg-sc-q { min-width: 58px; }
+.sft-feed .sft-big { color: #fbbf24; }
+.sft-feed .sft-hot { color: #ffd9b0; }
+.sft-feed .sft-good { color: var(--sg-good); }
+.sft-feed .sft-dim { color: var(--sg-dim); font-weight: 500; }
+.sft-way { margin-bottom: 10px; }
+.sft-way-h { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+.sft-way small { font-size: 11px; color: var(--sg-dim); }
+.sft-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--sg-panel-2); margin-bottom: 4px; }
+.sft-bar i { background: var(--c); display: block; }
+.sft-cols { display: flex; align-items: flex-end; gap: 10px; height: 140px; padding-top: 6px; }
+.sft-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; height: 100%; justify-content: flex-end;
+  min-width: 0; }
+.sft-stack { width: 100%; max-width: 44px; flex: 1; display: flex; flex-direction: column; justify-content: flex-end;
+  border-radius: 4px 4px 0 0; overflow: hidden; }
+.sft-stack i { display: block; background: var(--c); }
+.sft-col b { font-size: 12px; font-variant-numeric: tabular-nums; }
+.sft-col small { font-size: 10px; color: var(--sg-dim); letter-spacing: .06em; }
+.sft-ou li { justify-content: space-between; }
+@media (max-width: 900px) { .sft-main { grid-template-columns: 1fr; } }
+/* a phone's scoreboard: the two names and the round clock across, the photos left to the cage and the banners */
+@media (max-width: 520px) {
+  .sft .sg-board { width: 100%; }
+  .sft .sg-team { flex: 1 1 0; min-width: 0; }
+  .sft .sft-bface { display: none; }
+  .sft .sg-team span { min-width: 0; }
+  .sft .sg-team span b { font-size: 13px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sft .sg-team em { font-size: 22px; }
+  .sft .sg-clockbox { flex: 0 1 112px; min-width: 0; }
+  .sft .sg-clockbox small { white-space: normal; text-align: center; font-size: 10px; line-height: var(--lh-tight); }
+  .sft .sg-ban-team { display: none; }
+}

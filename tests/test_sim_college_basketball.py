@@ -472,7 +472,7 @@ def test_the_sim_tab_and_the_game_page_button_are_open_for_college_basketball():
     assert 'cbb: { league: "cbb", periods: 2, len: 1200, ot: 300, foulOut: 5, bonus: 6' in court
     launch = (ROOT / "launch.py").read_text()
     assert '"simgame_cbb": _simgame_public("cbb"),' in launch
-    assert 'timeout=300 if league in ("nhl", "nba", "cbb") else 240' in launch
+    assert 'timeout=300 if league in ("nhl", "nba", "cbb", "ufc") else 240' in launch
 
 
 if __name__ == "__main__":

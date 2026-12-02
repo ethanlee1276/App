@@ -593,7 +593,7 @@ def _gym_of(bio_raw: dict) -> str:
 
 
 def fight_log(aid: str, today: _dt.date, window: int = WINDOW, log=None,
-              names: bool = False) -> tuple[dict, list, int]:
+              names: bool = False, fresh_days: int = 0) -> tuple[dict, list, int]:
     """One fighter's fights off ESPN: ``(own_rows, fights, total)``.
 
     ``own_rows`` is his per-fight stat rows by event id; ``fights`` the
@@ -603,17 +603,29 @@ def fight_log(aid: str, today: _dt.date, window: int = WINDOW, log=None,
     own_row}``; ``total`` every bout in his eventlog that has happened.
     ``names`` reads each opponent's name too (one more cached request a
     fight): the fight history wants it, the dossier does not. Shared by
-    `fetch_dossier` and engine/ufc/history, so the two read one record."""
+    `fetch_dossier` and engine/ufc/history, so the two read one record.
+
+    ``fresh_days`` (the Sim Game's record, engine/simfightrecord): a bout
+    from the last ``fresh_days`` days is read fresh (its record again when
+    the copy on disk names no winner, and its ending, at most RESULT_TTL
+    old), and his list of bouts and both men's numbers at most FRESH_TTL
+    old: last night's result, not the three-day copy the scouting reads go
+    through. Off (0) for every other read."""
     log = log or (lambda *_: None)
+
+    def get(url, cache, ttl=None):
+        # a plain read keeps the plain call (the scouting reads, the tests' stand-ins)
+        return _get_json(url, cache) if ttl is None else _get_json(url, cache, ttl=ttl)
+    hot = FRESH_TTL if fresh_days > 0 else None
     own_rows = parse_stat_rows(
-        _get_json(V3_STATS.format(id=aid), f"espn_mma_stats_{aid}.json"))
+        get(V3_STATS.format(id=aid), f"espn_mma_stats_{aid}.json", hot))
 
     # Eventlog (paginated) → competition refs, newest first.
     comp_refs: list[str] = []
     page = 1
     while True:
-        ev = _get_json(f"{CORE}/athletes/{aid}/eventlog?page={page}",
-                       f"espn_mma_evlog_{aid}_p{page}.json")
+        ev = get(f"{CORE}/athletes/{aid}/eventlog?page={page}",
+                 f"espn_mma_evlog_{aid}_p{page}.json", hot if page == 1 else None)
         items = (ev.get("events") or {}).get("items") or []
         for it in items:
             ref = (it.get("competition") or {}).get("$ref", "")
@@ -632,6 +644,12 @@ def fight_log(aid: str, today: _dt.date, window: int = WINDOW, log=None,
         try:
             comp = parse_competition(
                 _get_json(ref, f"espn_mma_comp_{cid}.json"), aid)
+            d0 = comp.get("date")
+            recent = bool(fresh_days > 0 and d0
+                          and today - _dt.timedelta(days=fresh_days) <= d0 <= today)
+            if recent and comp["winner"] is None:
+                comp = parse_competition(
+                    get(ref, f"espn_mma_comp_{cid}.json", RESULT_TTL), aid)
         except DataUnavailable:
             continue
         if comp["winner"] is None and comp["date"] and comp["date"] >= today:
@@ -639,8 +657,8 @@ def fight_log(aid: str, today: _dt.date, window: int = WINDOW, log=None,
             continue
         status = None
         try:
-            status = _get_json(f"{ref.split('?')[0]}/status",
-                               f"espn_mma_stat_{cid}.json")
+            status = get(f"{ref.split('?')[0]}/status",
+                         f"espn_mma_stat_{cid}.json", RESULT_TTL if recent else None)
         except DataUnavailable:
             pass
         method = method_from_status(status)
@@ -651,9 +669,9 @@ def fight_log(aid: str, today: _dt.date, window: int = WINDOW, log=None,
         opp_row, opp_name = None, ""
         if comp.get("opp_id"):
             try:
-                opp_rows = parse_stat_rows(_get_json(
+                opp_rows = parse_stat_rows(get(
                     V3_STATS.format(id=comp["opp_id"]),
-                    f"espn_mma_stats_{comp['opp_id']}.json"))
+                    f"espn_mma_stats_{comp['opp_id']}.json", hot if recent else None))
                 opp_row = opp_rows.get(eid or "")
             except DataUnavailable:
                 pass
@@ -749,6 +767,9 @@ def fetch_dossier(name: str, today: _dt.date | None = None,
 #: read again, at most RESULT_TTL old, before it means anything.
 RESULT_TTL = 300
 RECENT_DAYS = 2
+#: A fresh fight log's list of bouts and numbers (fight_log's fresh_days): the
+#: six hours the settle's own list read keeps (latest_result).
+FRESH_TTL = 6 * 3600
 
 
 def latest_result(name: str, since: _dt.date,

@@ -4,7 +4,8 @@
 nhl``, every priced NHL game, shift by shift and shot by shot: engine/simrink, its inputs engine/simrinkboard; with
 ``--league nba``, every priced NBA game, possession by possession: engine/simcourt, its inputs engine/simcourtboard;
 with ``--league cbb``, every priced college basketball game the same way, by college's rules: two halves, a 30-second
-clock, five fouls out, the one-and-one).
+clock, five fouls out, the one-and-one; with ``--league ufc``, every bout on the UFC card, fought in five-second steps:
+engine/simfight, its inputs engine/simfightboard, its record engine/simfightrecord).
 
 Ethan, 2026-12-01: "...users can visually see a fully simulated game like this video. We will take
 the median of the 10000 games we simulate and display it visually..." engine/simgame plays the games
@@ -19,6 +20,7 @@ the same door the game report's board comes through), which the game page draws 
     python3 simgame_build.py --league nhl        # the NHL's board (2026-12-02): engine/simrink
     python3 simgame_build.py --league nba        # the NBA's board (2026-12-02): engine/simcourt
     python3 simgame_build.py --league cbb        # college basketball's board (2026-12-02), by college's rules
+    python3 simgame_build.py --league ufc        # the UFC card (2026-12-02): engine/simfight
 
 A GAME IS PLAYED AGAIN ONLY WHEN WHAT IT IS PLAYED FROM CHANGES (the line to the half point, a
 profile, a projection, who is out: simgameboard.inputs_key). The rest are kept, so a sweep that
@@ -55,7 +57,10 @@ BUDGET = 45.0
 FIRST_BUDGET = 150.0
 #: College basketball's slate runs to a hundred games and more a night (every priced game on the board, soonest first):
 #: its passes get longer budgets, (each pass's, a first pass's), so a weeknight's slate is played through the day.
-LEAGUE_BUDGET = {"cbb": (120.0, 200.0)}
+LEAGUE_BUDGET = {"cbb": (120.0, 200.0),
+                 # a card is a dozen bouts or so, each its own calibration and 10,000 fights: a card's first fill
+                 # spreads over a few passes, each pass after plays what moved
+                 "ufc": (90.0, 200.0)}
 #: A kept file stays this many days past its game.
 KEEP_DAYS = 3
 #: The Sim Games page's list (members'): one line a kept game (index_doc). Not under the games' own prefix, so it is
@@ -63,10 +68,11 @@ KEEP_DAYS = 3
 INDEX_NAME = "nfl_simindex.json"
 #: Each league's board (its public file; the private copy beside it is read first, board_doc).
 BOARDS = {"nfl": "web/data/recommendations.json", "cfb": "web/data/cfb.json", "nhl": "web/data/nhl.json",
-          "nba": "web/data/nba.json", "cbb": "web/data/cbb.json"}
+          "nba": "web/data/nba.json", "cbb": "web/data/cbb.json", "ufc": "web/data/ufc.json"}
 #: The leagues the Sim Game plays, and what each is called on the build's line.
-LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb")
-NAMES = {"nfl": "NFL", "cfb": "college football", "nhl": "NHL", "nba": "NBA", "cbb": "college basketball"}
+LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb", "ufc")
+NAMES = {"nfl": "NFL", "cfb": "college football", "nhl": "NHL", "nba": "NBA", "cbb": "college basketball",
+         "ufc": "UFC"}
 
 
 def index_name(league: str = "nfl") -> str:
@@ -80,13 +86,15 @@ def _load(path: Path):
         return None
 
 
-def board_doc(public: Path):
-    """The league's board: the private copy when there is one (the projections ride in its paid rows)."""
+def board_doc(public: Path, need: str = "games"):
+    """The league's board: the private copy when there is one (the projections ride in its paid rows; the UFC card's
+    picks and priced markets in its). ``need``: the key a board must carry to be played from (the UFC card's bouts,
+    `sim_bouts`, where the other leagues have `games`)."""
     from engine import gate
     full = gate.full_board_file(public.name)
     for p in ((full,) if full else ()) + (public,):
         doc = _load(Path(p)) if p else None
-        if isinstance(doc, dict) and doc.get("games"):
+        if isinstance(doc, dict) and doc.get(need):
             return doc
     return None
 
@@ -141,6 +149,131 @@ def index_doc(full_dir: Path, league: str = "nfl", skipped: list | None = None) 
             "skipped": list(skipped or [])}
 
 
+def fight_index_doc(full_dir: Path, skipped: list | None = None) -> dict:
+    """The UFC list's lines: one a kept bout (who, when, and what the 10,000 fights said: each man's chance, how it
+    ends, the typical fight's ending), and each bout on the card that cannot be fought (``skipped``: a man with no
+    dossier), so its card says why."""
+    from engine import simgameboard as SB
+    fights = []
+    for p in SB.kept_files(full_dir, "ufc"):
+        doc = _load(p)
+        if not isinstance(doc, dict) or not doc.get("a") or not doc.get("b"):
+            continue
+        t = (doc.get("replays") or {}).get("typical") or {}
+        fights.append({k: doc.get(k) for k in ("a", "b", "date", "kickoff", "division", "rounds", "title", "p_a_win",
+                                               "p_b_win", "p_draw", "p_distance", "method", "median_end", "market",
+                                               "trials", "built_at")}
+                      | {"file": p.name, "props": len(doc.get("props") or []),
+                         "typical": {k: t.get(k) for k in ("winner", "method", "round", "secs")} if t else None})
+    return {"league": "ufc", "built_at": dt.datetime.now().isoformat(timespec="seconds"), "fights": fights,
+            "skipped": list(skipped or [])}
+
+
+def fight_record_pass(full_dir: Path) -> dict:
+    """Grade every kept pregame fight whose result is in, and write the page's record. Never raises."""
+    from engine import db as _db, simfightrecord as FR
+    try:
+        conn = _db.connect()
+        try:
+            counts = FR.grade_pass(conn, full_dir)
+        finally:
+            conn.close()
+        doc = FR.record_doc(full_dir)
+        write(full_dir, FR.RECORD_NAME, doc)
+        counts["record"] = doc["summary"].get("fights", 0)
+        return counts
+    except Exception as exc:                                  # noqa: BLE001
+        print(f"  Sim Game (UFC): the record pass failed ({type(exc).__name__}: {exc})")
+        return {}
+
+
+def fight_main(args, t0: float, full_dir: Path, state) -> int:
+    """THE UFC SIM GAME's pass (engine/simfight): every bout on the card with both men's dossiers fought 10,000
+    times in five-second steps, its typical fight and its kin kept for the page; the card's markets counted across
+    the fights; each bout's last fight before the bell kept for the record (engine/simfightrecord). A bout is fought
+    again only when what it is fought from moves (simfightboard.inputs_key: the market's chance to two points, the
+    method model, a dossier, the board's markets on it)."""
+    from engine import simfight as F, simfightboard as FB, simfightrecord as FR, simgameboard as SB
+    board = board_doc(ROOT / (args.board or BOARDS["ufc"]), need="sim_bouts")
+    removed = sweep(full_dir, dt.date.today(), "ufc")
+    bouts = FB.board_fights(board) if board else []
+    if args.game:
+        a, _, b = args.game.partition("@")
+        bouts = [f for f in bouts if FB.slug(f["a"]) == FB.slug(a) and FB.slug(f["b"]) == FB.slug(b)]
+    if not bouts:
+        write(full_dir, index_name("ufc"), fight_index_doc(full_dir))
+        rec = fight_record_pass(full_dir)
+        print(f"  Sim Game (UFC): no bouts on the card (removed {removed} old file(s))")
+        note_pass(state, result="no card" if not board else "no games", removed=removed,
+                  graded=rec.get("graded", 0), record=rec.get("record", 0))
+        return 0
+    trials = args.trials or F.TRIALS
+    store = FB.dossiers(args.dossiers)
+    kept = {p.name: p for p in SB.kept_files(full_dir, "ufc")}
+    slate = []
+    for f in bouts:
+        fname = FB.file_name(f)
+        inputs = FB.fight_inputs(f, store)
+        if inputs is None:
+            slate.append((f, fname, None, None, None, None))
+            continue
+        props = FB.fight_props(board, f)
+        key = FB.inputs_key(inputs, F.VERSION, trials) + ("-" + FB.props_key(props) if props else "")
+        have = _load(kept[fname]) if fname in kept else None
+        slate.append((f, fname, inputs, props, key, have))
+    to_play = sum(1 for f, _n, inputs, _p, key, have in slate if inputs is not None and f["state"] == "pre"
+                  and (not have or have.get("key") != key))
+    each, first = LEAGUE_BUDGET["ufc"]
+    budget = args.budget if args.budget is not None else (first if to_play > len(bouts) / 2 else each)
+    played, same, left, under_way, missing = [], 0, 0, 0, 0
+    read_s, fight_s, skipped = time.monotonic() - t0, [], []
+    for f, fname, inputs, props, key, have in slate:
+        if inputs is None:
+            missing += 1
+            skipped.append({"file": fname, "a": f["a"], "b": f["b"], "date": f["date"],
+                            "missing": FB.missing(f, store)})
+            continue
+        if f["state"] != "pre" and have:
+            under_way += 1
+            continue
+        pregame = f["state"] == "pre"
+        if have and have.get("key") == key and not args.force:
+            same += 1
+            rp = FR.path_for(full_dir, str(have.get("date") or ""), have.get("a"), have.get("b"))
+            if pregame and rp is not None and not rp.exists():
+                FR.save_pregame(full_dir, have, inputs)
+            continue
+        if time.monotonic() - t0 > budget:
+            left += 1
+            continue
+        t1 = time.monotonic()
+        doc = F.run(inputs, trials=trials, date=f["date"], props=props)
+        face = FB.faces(store, f)
+        doc.update({"key": key, "date": f["date"], "kickoff": f["kickoff"], "venue": f.get("venue", ""),
+                    "city": f.get("city", ""), "cage_ft": inputs.get("cage_ft"),
+                    "built_at": dt.datetime.now().isoformat(timespec="seconds"),
+                    "faces": {str(i): face[n] for i, n in enumerate((f["a"], f["b"])) if n in face}})
+        # the moneyline it was anchored to, or our model's chance where the card had no price (the page says which)
+        doc["market"] = dict(doc.get("market") or {}, priced=bool((inputs.get("market") or {}).get("priced")))
+        write(full_dir, fname, doc)
+        if pregame:
+            FR.save_pregame(full_dir, doc, inputs)
+        fight_s.append(time.monotonic() - t1)
+        played.append(f"{f['a']} vs {f['b']} {fight_s[-1]:.1f}s")
+    write(full_dir, index_name("ufc"), fight_index_doc(full_dir, skipped))
+    rec = fight_record_pass(full_dir)
+    secs = time.monotonic() - t0
+    print(f"  Sim Game (UFC): {len(played)} bout(s) fought ({', '.join(played) or 'none'}), {same} kept, "
+          f"{under_way} under way or over, {left} left for the next pass, {missing} without a dossier, "
+          f"{removed} old file(s) removed, {rec.get('graded', 0)} graded ({rec.get('record', 0)} in the record)"
+          f" — {secs:.1f}s")
+    note_pass(state, result="played", played=len(played), kept=same, under_way=under_way, left=left, missing=missing,
+              removed=removed, seconds=round(secs, 1), files=len(SB.kept_files(full_dir, "ufc")), parlays=0,
+              graded=rec.get("graded", 0), record=rec.get("record", 0), read_s=round(read_s, 1),
+              game_s=round(sum(fight_s) / len(fight_s), 1) if fight_s else None)
+    return 0
+
+
 def note_pass(path, **counts) -> None:
     """The pass's counts for the heartbeat (simgameboard.STATE), atomically. Never raises."""
     if not path:
@@ -183,6 +316,7 @@ def main(argv=None) -> int:
     ap.add_argument("--force", action="store_true", help="play again even when kept")
     ap.add_argument("--out", default=None, help="the folder to write to (default: the members' folder)")
     ap.add_argument("--state", default=None, help="where the pass is noted (default: the heartbeat's, with no --out)")
+    ap.add_argument("--dossiers", default=None, help="the UFC dossiers (default: the card's own, data/)")
     args = ap.parse_args(argv)
 
     from engine import db as _db, gate, simgame as S, simgameboard as SB, simrecord as SR
@@ -191,6 +325,8 @@ def main(argv=None) -> int:
     name = NAMES[league]
     full_dir = Path(args.out) if args.out else gate.FULL_DIR
     state = args.state or (None if args.out else SB.state_path(league))
+    if league == "ufc":
+        return fight_main(args, t0, full_dir, state)
     board = board_doc(ROOT / (args.board or BOARDS[league]))
     if not board:
         print(f"  Sim Game: no {name} board with games — nothing to play")

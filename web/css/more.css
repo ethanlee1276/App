@@ -147,6 +147,8 @@
 .ufc-shop summary { cursor: pointer; color: var(--text-dim); font-size: var(--fs-sm); font-weight: 600; }
 /* Each fight's written report (more.js fightReportHTML), folded until opened. */
 .ufc-report { margin-top: 12px; }
+/* the card's way to its simulated fight (js/simfight.js on the Sim Games page) */
+.ufc-simlink { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; }
 .ufc-report > summary { cursor: pointer; color: var(--text-dim); font-size: var(--fs-sm); font-weight: 600; }
 .ufc-report-body { margin-top: 8px; }
 /* A finished fight's result and our bet (more.js ufcPaintResults); empty until the bout ends. */

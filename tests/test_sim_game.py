@@ -286,7 +286,7 @@ def test_the_two_sides_never_take_the_field_alike():
             "  if (x === '#f2f4f3') white++; }\n"
             "process.stdout.write(JSON.stringify({n, worst, white, dalsea: t.sideColours(TEAMS.DAL, TEAMS.SEA),\n"
             "  kcla: t.sideColours(TEAMS.KC, TEAMS.LA)}));")
-    r = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=60)
+    r = _js(node, prog, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     got = json.loads(r.stdout)
     assert got["n"] == 992 and got["worst"] >= 130, got
@@ -433,7 +433,7 @@ def test_the_sweep_plays_it_after_the_boards():
     # each league's games in turn, a resting league's skipped (college football's, the NHL's and the NBA's since
     # 2026-12-02)
     assert '_run_build(["simgame_build.py", "--league", league]' in body
-    assert 'for league in ("nfl", "cfb", "nhl", "nba", "cbb"):' in body
+    assert 'for league in ("nfl", "cfb", "nhl", "nba", "cbb", "ufc"):' in body
     assert "if _resting_board(league):" in body
 
 
@@ -548,7 +548,7 @@ def test_the_sim_games_page_is_its_own_tab_and_the_game_page_opens_it():
     assert '"view:bestparlays", "view:sim"' in app, "the phone's More sheet carries it"
     # every league without a simulator yet keeps the row, quiet, and says why on it
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]
-    for lg in ("wnba", "mlb", "ufc", "polymarket", "fantasy"):
+    for lg in ("wnba", "mlb", "polymarket", "fantasy"):
         line = next(x for x in hv.splitlines() if x.strip().startswith(f"{lg}:") or f" {lg}: [" in x)
         assert '"sim"' in line, (lg, line)
     assert "  nfl: [], mlb: [" in hv, "the NFL hides nothing: its Sim Games page is open"
@@ -556,8 +556,10 @@ def test_the_sim_games_page_is_its_own_tab_and_the_game_page_opens_it():
     assert '  nhl: ["longshots", "weather"],' in hv, "and the NHL's (2026-12-02)"
     assert '  nba: ["weather"],' in hv, "and the NBA's (2026-12-02)"
     assert '  cbb: ["longshots", "weather"],' in hv, "and college basketball's (2026-12-02)"
+    assert '  ufc: ["reportpicks", "bestparlays", "futures", "injuries", "weather", "race"],' in hv, \
+        "and the UFC's (2026-12-02)"
     why = app[app.index("const HIDDEN_WHY = {"):app.index("\n};", app.index("const HIDDEN_WHY = {"))]
-    assert why.count("sim: SIM_WHY") == 5 and "  cfb: {}," in why
+    assert why.count("sim: SIM_WHY") == 4 and "  cfb: {}," in why
     html = (ROOT / "web" / "index.html").read_text()
     assert 'data-view="sim" id="sim-tab"' in html and 'id="view-sim"' in html and 'id="sim-body"' in html
     from engine import routes
@@ -571,6 +573,19 @@ def test_the_sim_games_page_is_its_own_tab_and_the_game_page_opens_it():
 def _node():
     node = shutil.which("node") or "/opt/node22/bin/node"
     return node if Path(node).exists() else None
+
+
+def _js(node, prog, **kw):
+    """Run a node program from a file: the page's script with it is past what one command-line argument may carry
+    (128 KB on Linux, 2026-12-02), so `node -e` stopped starting."""
+    import os
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as fh:
+        fh.write(prog)
+    try:
+        return subprocess.run([node, fh.name], **kw)
+    finally:
+        os.unlink(fh.name)
 
 
 def test_the_page_counts_the_box_and_names_the_file_as_the_engine_does():
@@ -587,7 +602,7 @@ def test_the_page_counts_the_box_and_names_the_file_as_the_engine_does():
             "const box = window.QBSim.boxThrough(g.plays, g.plays.length - 1);\n"
             "const words = g.plays.map((r, i) => window.QBSim.words(sim, r, g.plays[i + 1]).text);\n"
             "process.stdout.write(JSON.stringify({box: [...box.entries()], file: window.QBSim.fileFor({date: '2026-12-07', away: 'GB', home: 'DET'}), words}));")
-    r = subprocess.run([node, "-e", prog], input=json.dumps(out), capture_output=True, text=True, timeout=60)
+    r = _js(node, prog, input=json.dumps(out), capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     got = json.loads(r.stdout)
     assert got["file"] == SB.file_name({"date": "2026-12-07", "away": "GB", "home": "DET"})
@@ -691,7 +706,7 @@ def test_the_drive_ribbon_starts_at_the_drive_s_first_snap():
             "for (const [k, g] of Object.entries(sim.replays))\n"
             "  res[k] = g.plays.map((r, i) => window.QBSim._test.driveStart(g.plays, i));\n"
             "process.stdout.write(JSON.stringify(res));")
-    r = subprocess.run([node, "-e", prog], input=json.dumps(out), capture_output=True, text=True, timeout=60)
+    r = _js(node, prog, input=json.dumps(out), capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     got = json.loads(r.stdout)
     snaps = (S.RUN, S.PASS, S.INC, S.SACKED, S.KNEEL, S.SPIKE, S.PENALTY)

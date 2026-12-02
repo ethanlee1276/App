@@ -3880,6 +3880,19 @@ async function renderLiveFights(host) {
    fight report"; it is drawn by js/report.js, loaded the first time one is
    opened (app.js loadReport), as every game report is. */
 const UFC_REPORTS = new Map();
+/* THE SIM FIGHT (js/simfight.js, 2026-12-02; Ethan: "There can be a button to take you to the sim page"): each
+   bout on the card is fought 10,000 times on the Sim Games page, and its card here opens it. The card's bouts
+   (ufc_build `sim_bouts`) give its day; its address is the two men and that day, as the Sim Games page names it. */
+let UFC_SIM_BOUTS = [];
+function simFightLinkHTML(m) {
+  const [a, b] = ufcCorners(m && m.fight);
+  const bout = UFC_SIM_BOUTS.find((x) => x && x.a === a && x.b === b);
+  if (!bout || typeof gameSlug !== "function") return "";
+  const t = Date.parse(String(bout.commence || ""));
+  const date = Number.isFinite(t) ? new Date(t - 5 * 3600 * 1000).toISOString().slice(0, 10) : "";
+  const slug = date ? gameSlug({ away: a, home: b, date }) : "";
+  return slug ? `<a class="btn-quiet ufc-simlink" href="#sim/ufc/${escapeAttr(slug)}"><span aria-hidden="true">▶</span> Watch the simulated fight</a>` : "";
+}
 function fightReportHTML(m) {
   const r = m && UFC_REPORTS.get(m.fight);
   if (!r) return "";
@@ -3980,6 +3993,7 @@ async function renderUFC() {
   // Each fight's written report (engine/ufc/report), by fight, for the cards below.
   UFC_REPORTS.clear();
   (d.fight_reports || []).forEach((r) => { if (r && r.fight) UFC_REPORTS.set(r.fight, r); });
+  UFC_SIM_BOUTS = d.sim_bouts || [];
 
   if (d.status !== "card") {
     host.innerHTML = `<div class="empty-slate"><div class="es-icon">${icon("glove", 30)}</div>
@@ -4093,6 +4107,7 @@ async function renderUFC() {
       ${weighInHTML(p.weigh_in)}
       ${ufcLineHTML(p.line_note)}
       ${ufcResultSlot(p)}
+      ${simFightLinkHTML(p)}
       ${fightReportHTML(p)}
       <div class="warning" style="margin-top:8px">KILL IF: ${escapeHtml(p.kill_if)}</div>
     </article>`;
@@ -4135,6 +4150,7 @@ async function renderUFC() {
       ${shopList(m)}
       ${ufcLineHTML(m.line_note)}
       ${ufcResultSlot(m)}
+      ${simFightLinkHTML(m)}
       ${fightReportHTML(m)}
     </article>`;
   };

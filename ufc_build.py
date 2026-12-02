@@ -316,6 +316,17 @@ def main() -> None:
         result = run_card(fights)
         out.update(status="card", event_date=event_label,
                    dossiers_loaded=len(dossiers), **result)
+        # THE SIM GAME'S BOUTS (engine/simfightboard, 2026-12-02): every bout
+        # on the card with both prices, its division and where the card is,
+        # so the Sim Game fights the whole card, priced or not (a pick row
+        # carries only its own side's price, a pass row may carry neither).
+        out["sim_bouts"] = [
+            {"a": (f.get("prices") or {}).get("fighter_a"), "b": (f.get("prices") or {}).get("fighter_b"),
+             "a_odds": (f.get("prices") or {}).get("a_odds"), "b_odds": (f.get("prices") or {}).get("b_odds"),
+             "commence": f.get("commence"), "division": f.get("division", ""),
+             "venue": (f.get("prices") or {}).get("venue", ""), "city": (f.get("prices") or {}).get("city", ""),
+             "rounds": int((f.get("prices") or {}).get("rounds") or 3)}
+            for f in fights if (f.get("prices") or {}).get("fighter_a") and (f.get("prices") or {}).get("fighter_b")]
         # Carry the per-fight weigh-in state onto the rendered rows so the
         # page can show "not recorded" rather than implying "made weight".
         by_fight = {f"{(f.get('prices') or {}).get('fighter_a', '')} vs "

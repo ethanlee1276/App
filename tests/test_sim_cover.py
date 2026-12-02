@@ -37,6 +37,19 @@ def _sim_tests():
     return importlib.import_module("test_sim_game")
 
 
+def _js(node, prog, **kw):
+    """Run a node program from a file: the page's script with it is past what one command-line argument may carry
+    (128 KB on Linux, 2026-12-02), so `node -e` stopped starting."""
+    import os
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as fh:
+        fh.write(prog)
+    try:
+        return subprocess.run([node, fh.name], **kw)
+    finally:
+        os.unlink(fh.name)
+
+
 def _route_tests():
     import importlib
     return importlib.import_module("test_sim_routes")
@@ -201,7 +214,7 @@ def test_the_sims_file_carries_each_receivers_corner_and_the_page_names_the_defe
     prog = ("global.window = {}; global.document = {};\n" + js + "\n"
             "const d = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
             "process.stdout.write(JSON.stringify(d.plays.map((r) => window.QBSim.words(d.sim, r, null).text)));")
-    r = subprocess.run([node, "-e", prog], input=json.dumps({"sim": out, "plays": plays}), capture_output=True,
+    r = _js(node, prog, input=json.dumps({"sim": out, "plays": plays}), capture_output=True,
                        text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     said = json.loads(r.stdout)

@@ -181,6 +181,48 @@ def fill(conn, names, today: _dt.date | None = None, limit: int = PER_TICK, fetc
     return out
 
 
+#: Fighters whose simulated bout waits on its result, read a tick (engine/simfightrecord.owed), and how many days
+#: after a bout its result is looked for fresh (espnmma.fight_log's fresh_days).
+RESULTS_PER_TICK = 12
+RESULT_DAYS = 14
+
+
+def fetch_recent(name: str, today: _dt.date | None = None):
+    """``(athlete id, his two newest fights)`` read fresh, or None when ESPN cannot find him."""
+    from ..sources import espnmma as E
+    aid = E.find_athlete_id(name)
+    if not aid:
+        return None
+    _own, fights, _total = E.fight_log(aid, today or _dt.date.today(), 2, names=True, fresh_days=RESULT_DAYS)
+    return aid, fights
+
+
+def fill_results(conn, names, today: _dt.date | None = None, limit: int = RESULTS_PER_TICK, fetch_fn=None) -> dict:
+    """THE SIM GAME'S RESULTS (engine/simfightrecord): the newest fights of up to ``limit`` fighters whose simulated
+    bout is over and ungraded, read fresh (a result ESPN posted last night, not the three-day copy `fill` reads
+    through) and filed beside their history. Nothing is deleted: `fill` still owns each man's whole record. Returns
+    ``{"read", "fights", "left"}``; one fighter's failure is never the rest's."""
+    from .. import db
+    today = today or _dt.date.today()
+    fetch_fn = fetch_fn or (lambda n: fetch_recent(n, today))
+    names = list(names)
+    out = {"read": 0, "fights": 0, "left": len(names)}
+    for n in names[:limit]:
+        try:
+            got = fetch_fn(n)
+        except Exception:                                          # noqa: BLE001 — one fighter, never the rest
+            got = None
+        if got:
+            aid, fights = got
+            new = rows(n, aid, fights)
+            if new:
+                out["fights"] += db.upsert_ufc_fights(conn, new)
+                conn.commit()
+        out["read"] += 1
+        out["left"] -= 1
+    return out
+
+
 def dossier_names(path=None) -> list[str]:
     """Every fighter with a dossier, by the dossier file's own key (the
     spelling the card's read uses, launch.py), the deepest UFC record

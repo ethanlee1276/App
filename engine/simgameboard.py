@@ -32,8 +32,9 @@ OUT_STATUSES = ("out", "doubtful", "injured reserve", "ir", "suspended", "pup", 
 #: board prices him.
 ABSENT_GAMES = 3
 #: The leagues the Sim Game plays (simgame_build --league): the NFL, and since 2026-12-02 college football, the NHL,
-#: the NBA and college basketball.
-LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb")
+#: the NBA, college basketball and the UFC (its bouts read and graded by their own modules: engine/simfightboard,
+#: engine/simfightrecord; its files under this module's prefix, kept_files).
+LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb", "ufc")
 #: The file a game is kept in, under data/built (members only, served at /api/board/<name>): one prefix a league.
 PREFIX = "nfl_sim_"
 

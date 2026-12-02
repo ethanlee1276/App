@@ -498,7 +498,8 @@ const HIDDEN_VIEWS = {
   // The Parlays page left every league 2026-11-16 (Ethan: "get rid of these
   // parlays and the parlay page for all sports since we have replaced it with
   // the game report picks and parlays"), so no league lists it here.
-  ufc: ["reportpicks", "bestparlays", "futures", "injuries", "weather", "race", "sim"],
+  // The Sim Game OPENED for the UFC 2026-12-02 (engine/simfight): every bout on the card fought 10,000 times.
+  ufc: ["reportpicks", "bestparlays", "futures", "injuries", "weather", "race"],
   polymarket: ["reportpicks", "bestparlays", "futures", "weather", "race", "sim"],
   fantasy: ["reportpicks", "bestparlays", "futures", "weather", "race", "sim"],
   // Players and Rosters OPENED 2026-08-24: the "no free player-level
@@ -907,7 +908,7 @@ function navLeagueOn(code, s = settings()) {
  * because no weather feed covers college venues. One sentence for both
  * would have to be vague enough to be useless. These mirror the comments
  * already sitting on HIDDEN_VIEWS above. */
-const SIM_WHY = "the Sim Game plays the NFL, college football, the NHL, the NBA and college basketball first; other leagues follow";
+const SIM_WHY = "the Sim Game plays the NFL, college football, the NHL, the NBA, college basketball and the UFC first; other leagues follow";
 const RACE_WHY = "the race pages are the NFL’s, the NBA’s, the NHL’s and college football’s playoffs, the NBA Cup and the NCAA tournament";
 const HIDDEN_WHY = {
   // The "likely" reasons LEFT both hoops entries 2026-08-31 — the claim
@@ -925,7 +926,7 @@ const HIDDEN_WHY = {
          bestparlays: "a fight card posts no game parlays",
          futures: "a fight card has no season-long market",
          injuries: "no commission publishes an MMA injury report",
-         weather: "fights are indoors", race: RACE_WHY, sim: SIM_WHY },
+         weather: "fights are indoors", race: RACE_WHY },
   polymarket: { futures: "not a season-long market",
                 reportpicks: "a contract has no game report",
                 bestparlays: "a contract has no game report",

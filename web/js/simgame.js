@@ -94,7 +94,7 @@
      viewer plays at a time. College's overtime has no clock and counts its periods (OT, 2OT, ...), and its box score
      counts a sack as the passer's carry (engine/simgame.rules). */
   let LG = "nfl";
-  const setLeague = (l) => { LG = l === "cfb" || l === "nhl" || l === "nba" || l === "cbb" ? l : "nfl"; };
+  const setLeague = (l) => { LG = l === "cfb" || l === "nhl" || l === "nba" || l === "cbb" || l === "ufc" ? l : "nfl"; };
   const qText = (q) => (q >= 5 ? (LG === "cfb" && q > 5 ? `${q - 4}OT` : "OT") : `Q${q}`);
   const clockOf = (r, s) => (LG === "cfb" && r[Q] >= 5 ? "" : clockText(s));
   const reduced = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -186,6 +186,11 @@
   // ---- the file ------------------------------------------------------------------------------
   function fileFor(g) {
     const date = String(g.date || "").replace(/[^0-9-]/g, "").slice(0, 10);
+    // a bout: its two men, sixteen letters each, the red corner first (engine/simfightboard.file_name)
+    if (LG === "ufc") {
+      const man = (n) => String(n || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 16);
+      return `ufc_sim_${date}_${man(g.away)}_${man(g.home)}.json`;
+    }
     const code = (c) => String(c || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 6).toUpperCase();
     return `${LG}_sim_${date}_${code(g.away)}_${code(g.home)}.json`;
   }
@@ -1012,13 +1017,24 @@
     setLeague(ctx.league || appState().sport);
     const g = ctx.game || {};
     el.dataset.game = ctx.slug || "";
-    const hockey = LG === "nhl", hoops = LG === "nba" || LG === "cbb";
-    const head = ctx.bare ? "" : `<div class="section-title">Sim game <span class="sub">— the median of 10,000 simulated games,
+    const hockey = LG === "nhl", hoops = LG === "nba" || LG === "cbb", fight = LG === "ufc";
+    const head = ctx.bare ? "" : fight ? `<div class="section-title">Sim fight <span class="sub">— the typical fight of 10,000,
+      fought five seconds at a time from tonight’s prices and each man’s numbers</span></div>`
+      : `<div class="section-title">Sim game <span class="sub">— the median of 10,000 simulated games,
       played ${hockey ? "shot by shot from tonight’s line, each team’s shooters and goalies"
         : hoops ? "possession by possession from tonight’s line, each team’s rotation and shooters"
         : "snap by snap from tonight’s line and our board’s projections"}</span></div>`;
     if (ctx.locked) {
       el.innerHTML = `${head}<div class="card ms-locked sg-locked">${lockedHTML(g)}</div>`;
+      return;
+    }
+    // THE UFC'S FIGHTS (2026-12-02) are fought in the octagon, drawn to the card's own cage (js/simfight.js, loaded the
+    // first time)
+    if (fight) {
+      const go = () => window.QBSimFight.mount(el, ctx, KIT, head);
+      if (window.QBSimFight) { go(); return; }
+      el.innerHTML = `${head}<div class="card sg-wait"><span class="sg-spin"></span>Loading the simulated fight…</div>`;
+      if (typeof loadRoom === "function") loadRoom("js/simfight.js").then((ok) => { if (ok && window.QBSimFight && el.isConnected) go(); });
       return;
     }
     // THE NHL'S GAME (2026-12-02) is played on the live hockey page's arena (js/simrink.js, loaded the first time)
@@ -1052,6 +1068,14 @@
   }
 
   function lockedHTML(g) {
+    if (LG === "ufc") {
+      return `<div class="sg-tease"><div class="sg-tease-art" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div><b>Watch ${esc(g.away)} against ${esc(g.home)} before it happens.</b> Members see the typical fight of 10,000
+      simulations in the octagon, five seconds at a time — every strike where it landed, every knockdown, takedown and
+      submission attempt, the round clock and both men's fight stats as they build, the judges' cards — plus the upset,
+      the knockout, the submission and the war, and every market we price on this fight counted across the 10,000 fights.
+      It is part of the subscription.</div></div>`;
+    }
     if (LG === "nba" || LG === "cbb") {
       return `<div class="sg-tease"><div class="sg-tease-art" aria-hidden="true"><span></span><span></span><span></span></div>
       <div><b>Watch ${esc(g.away)} at ${esc(g.home)} before it is played.</b> Members see the typical game of 10,000 simulations
@@ -1701,10 +1725,11 @@
      can simulate." The list is the league's board: every game, when it starts and its line, and for a member what the
      10,000 games said (simgame_build's index). Each game opens a page of its own with the viewer on it. */
   const INDEX_NAME = { nfl: "nfl_simindex.json", cfb: "cfb_simindex.json", nhl: "nhl_simindex.json",
-    nba: "nba_simindex.json", cbb: "cbb_simindex.json" };
+    nba: "nba_simindex.json", cbb: "cbb_simindex.json", ufc: "ufc_simindex.json" };
   // The record (engine/simrecord): each game's last pregame sim, graded once its final and box score are in.
+  // The UFC's (engine/simfightrecord): each bout's last sim before the bell, graded once its result is in.
   const RECORD_NAME = { nfl: "nfl_simrecord.json", cfb: "cfb_simrecord.json", nhl: "nhl_simrecord.json",
-    nba: "nba_simrecord.json", cbb: "cbb_simrecord.json" };
+    nba: "nba_simrecord.json", cbb: "cbb_simrecord.json", ufc: "ufc_simrecord.json" };
   const INDEX = { at: 0, doc: null, league: "" }, RECORD = { at: 0, doc: null, league: "" };
   async function loadKept(cache, name, league, ok) {
     if (!name) return null;
@@ -1718,10 +1743,15 @@
       return doc;
     } catch (e) { return null; }
   }
-  const loadIndex = (league) => loadKept(INDEX, INDEX_NAME[league], league, (d) => Array.isArray(d.games));
+  const loadIndex = (league) => loadKept(INDEX, INDEX_NAME[league], league, (d) => Array.isArray(d.games) || Array.isArray(d.fights));
   /* Why a game on the board will not be simulated (simgame_build index_doc `skipped`): too few of a side's games on
      file to play it, as a college game against a school whose box scores we do not hold. "" when it will be. */
   const skipWhy = (s) => {
+    // a bout: a man with no fight record of ours (no dossier, no fight)
+    if (LG === "ufc") {
+      const who = (s.missing || []).filter(Boolean);
+      return who.length ? `we hold no fight record for ${who.join(" or ")}` : "we hold no fight record for one of the two men";
+    }
     const names = (s.short || []).map((c) => nameOf(LG, c)).filter(Boolean);
     return names.length ? `we hold too few of ${names.join(" and ")}’s games to play it`
       : "we hold too few of one side’s games to play it";
@@ -1733,7 +1763,19 @@
   const notYet = (why, usual) => (why ? `This game will not be simulated: ${why}.` : usual);
   const loadRecord = (league) => loadKept(RECORD, RECORD_NAME[league], league, (d) => !!d.summary);
   const appState = () => (typeof state !== "undefined" && state ? state : {});
-  const boardGames = () => ((appState().data || {}).games || []).filter((g) => g && g.home && g.away && g.date);
+  /* The UFC card's bouts as the list's games (ufc_build `sim_bouts`): the red corner as `away`, the blue as `home`, so
+     a bout's address and file read like a game's; its day the card's in the East, as the build names its file. */
+  const etDay = (iso) => {
+    const t = Date.parse(String(iso || ""));
+    return Number.isFinite(t) ? new Date(t - 5 * 3600 * 1000).toISOString().slice(0, 10) : "";
+  };
+  const boutGames = (d) => (d.sim_bouts || []).filter((b) => b && b.a && b.b).map((b) => ({ away: b.a, home: b.b,
+    date: etDay(b.commence) || String(d.event_date || "").slice(0, 10), kickoff: b.commence || "", division: b.division || "",
+    rounds: b.rounds || 3, a_odds: b.a_odds, b_odds: b.b_odds, venue: b.venue || "", fight: true }));
+  const boardGames = () => {
+    const d = appState().data || {};
+    return (LG === "ufc" ? boutGames(d) : d.games || []).filter((g) => g && g.home && g.away && g.date);
+  };
   const slugOf = (g) => (typeof gameSlug === "function" ? gameSlug(g)
     : `${g.away}-${g.home}-${String(g.date).slice(5, 7)}${String(g.date).slice(8, 10)}`.toLowerCase());
   const startOf = (g) => {
@@ -1742,6 +1784,11 @@
   };
   const whenOf = (g) => (typeof whenLabel === "function" ? whenLabel(g.date, g.kickoff) : `${g.date} ${g.kickoff || ""}`);
   const lineOf = (g) => {
+    // a bout: each man's price
+    if (g.fight) {
+      const ml = (o) => (o == null || o === "" ? "" : typeof american === "function" ? american(Number(o)) : (Number(o) > 0 ? `+${o}` : `${o}`));
+      return [ml(g.a_odds) && `${lastOf(g.away)} ${ml(g.a_odds)}`, ml(g.b_odds) && `${lastOf(g.home)} ${ml(g.b_odds)}`].filter(Boolean).join(" · ");
+    }
     const bits = [], sp = Number(g.spread);
     // the board's spread is the home side's (college's board names no favorite: its sign does)
     const fav = g.favorite || (sp < 0 ? g.home : sp > 0 ? g.away : "");
@@ -1750,13 +1797,19 @@
     if (g.total != null) bits.push(`O/U ${g.total}`);
     return bits.join(" · ");
   };
-  const markOf = (league, code, size) => (typeof teamMarkIn === "function" ? teamMarkIn(league, code, size) : "");
-  const nameOf = (league, code) => (typeof teamNameIn === "function" ? teamNameIn(league, code) : String(code || ""));
-  const startedOf = (g) => (typeof gameKickedOff === "function" ? gameKickedOff(g) : startOf(g) < Date.now());
+  const markOf = (league, code, size) => (league === "ufc" ? "" : typeof teamMarkIn === "function" ? teamMarkIn(league, code, size) : "");
+  const lastOf = (name) => String(name || "").trim().split(/\s+/).filter((w) => !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).pop() || String(name || "");
+  const nameOf = (league, code) => (league === "ufc" ? String(code || "") : typeof teamNameIn === "function" ? teamNameIn(league, code) : String(code || ""));
+  const startedOf = (g) => (g.fight ? startOf(g) < Date.now() : typeof gameKickedOff === "function" ? gameKickedOff(g) : startOf(g) < Date.now());
 
   function listHTML(league) {
     const games = boardGames().slice().sort((a, b) => startOf(a) - startOf(b));
-    const lede = league === "nhl" ? `<p class="sgl-lede">Every game on the board is played 10,000 times, shift by shift and
+    const lede = league === "ufc" ? `<p class="sgl-lede">Every bout on the card is fought 10,000 times, five seconds at a
+      time — where the fight is, what each man lands from his own numbers, the knockdowns, takedowns and submission
+      attempts, and three judges scoring every round — from tonight's prices, our method model and each man's record, in
+      this card's own cage. Open one to watch the typical fight in the octagon, with both men's fight stats as they build,
+      the judges' cards, how and when the 10,000 fights ended and each of our markets counted across them.</p>`
+      : league === "nhl" ? `<p class="sgl-lede">Every game on the board is played 10,000 times, shift by shift and
       shot by shot, from its line, each team's shooters and goalies, and our board's projections. Open one to watch the
       typical game on the rink, with who is on the ice every shift, both box scores as they build, the win chance through
       the game and each of our picks counted across all 10,000 games.</p>`
@@ -1775,7 +1828,8 @@
       chance after every play and each of our picks counted across all 10,000 games.</p>`;
     const rec = `<section class="sgr" id="sg-record" hidden></section>`;
     if (!games.length) {
-      return `${lede}${rec}<p class="empty">No games are on the board right now. The list fills as the week's lines post.</p>`;
+      return `${lede}${rec}<p class="empty">${league === "ufc" ? "No card inside the next eight days yet. The list fills when the bouts are priced."
+        : "No games are on the board right now. The list fills as the week's lines post."}</p>`;
     }
     let day = "", out = "";
     games.forEach((g) => {
@@ -1784,13 +1838,16 @@
       const [d, clock] = String(whenOf(g)).split(" · ");
       if (d !== day) { out += `${day ? "</div>" : ""}<h3 class="sgl-day">${esc(d)}</h3><div class="sgl-grid">`; day = d; }
       const started = startedOf(g), line = lineOf(g);
+      const div = g.fight ? [String(g.division || "").replace(/_/g, " "), `${g.rounds || 3} rounds`].filter(Boolean).join(" · ") : "";
       out += `<a class="sgl-card" href="#sim/${esc(league)}/${esc(slug)}" data-sim-file="${esc(fileFor(g))}">
         <span class="sgl-teams"><span class="sgl-team">${markOf(league, g.away, 28)}<b>${esc(nameOf(league, g.away))}</b></span>
-          <span class="sgl-at">at</span><span class="sgl-team">${markOf(league, g.home, 28)}<b>${esc(nameOf(league, g.home))}</b></span></span>
+          <span class="sgl-at">${g.fight ? "vs" : "at"}</span><span class="sgl-team">${markOf(league, g.home, 28)}<b>${esc(nameOf(league, g.home))}</b></span></span>${
+          div ? `<span class="sgl-meta">${esc(div)}</span>` : ""}
         <span class="sgl-meta">${esc(clock || "")}${line ? `${clock ? " · " : ""}${esc(line)}` : ""}${
           started ? ` · <em>${(g.live || {}).state === "post" ? "final" : "under way"}</em>` : ""}</span>
         <span class="sgl-sim"></span>
-        <span class="sgl-go"><span aria-hidden="true">▶</span>${started ? "Watch the pregame sim" : "Watch the sim"}</span></a>`;
+        <span class="sgl-go"><span aria-hidden="true">▶</span>${g.fight ? (started ? "Watch the pre-fight sim" : "Watch the fight")
+          : started ? "Watch the pregame sim" : "Watch the sim"}</span></a>`;
     });
     return `${lede}${rec}${out}${day ? "</div>" : ""}`;
   }
@@ -1805,7 +1862,47 @@
       <span>Final: ${esc(r.away)} ${esc(f.away)}, ${esc(r.home)} ${esc(f.home)}
         <em class="${r.winner ? "sgr-hit" : "sgr-miss"}">${mark}</em>${esc(inside)}</span></li>`;
   }
+  /* The fights' record (engine/simfightrecord): who the sims made the favourite and how often they were right, the
+     chance they gave the way each fight really ended, the distance, each man's numbers against his range, and our
+     markets on each fight. */
+  function fightLine(r) {
+    const res = r.result || {}, names = [r.a, r.b], w = Number(res.winner);
+    const fav = (Number(r.p_a_win) || 0) >= (Number(r.p_b_win) || 0) ? 0 : 1;
+    const HOW = { ko: "KO/TKO", sub: "submission", dec: "decision", draw: "a draw" };
+    const said = String(r.likeliest || "");
+    const saidWords = said === "draw" ? "a draw" : said ? `${lastOf(names[said[0] === "a" ? 0 : 1])} by ${HOW[said.slice(2)] || said.slice(2)}` : "";
+    const what = w < 0 ? "A draw" : `${lastOf(names[w])} by ${HOW[res.how] || res.how}${res.how !== "dec" && res.round ? `, round ${res.round}` : ""}`;
+    const mark = r.winner_right == null ? "" : r.winner_right ? "✓" : "✗";
+    const inside = r.inside ? ` · ${r.inside[0]} of ${r.inside[1]} numbers inside their range` : "";
+    return `<li class="sgr-game"><b>${esc(r.a)} vs ${esc(r.b)}</b>
+      <span>Sim: ${esc(lastOf(names[fav]))} ${pct(fav ? r.p_b_win : r.p_a_win)}${saidWords ? ` · likeliest ${esc(saidWords)}` : ""}</span>
+      <span>Result: ${esc(what)} <em class="${r.winner_right ? "sgr-hit" : "sgr-miss"}">${mark}</em>${
+        r.p_way != null ? ` · the sims gave that ending ${pct(r.p_way)}` : ""}${esc(inside)}</span></li>`;
+  }
+  function fightRecordHTML(rec) {
+    const s = rec.summary || {};
+    const head = `<h3 class="sgl-day">How the sims have done</h3>`;
+    if (!s.fights) {
+      return `${head}<p class="sgl-lede">The record starts with this card. Each bout's last sim before the bell is kept, then
+        graded once the result is in: who it made the favourite, the chance it gave the way the fight really ended, whether
+        it went the distance, and whether each man's real numbers landed inside the range the 10,000 fights gave him.</p>`;
+    }
+    const w = s.winner || {}, b = s.brier || {}, ways = s.ways || {}, tiles = [];
+    tiles.push([`${w.right} of ${w.of}`, "favourites won"]);
+    if (s.said_way != null) tiles.push([pct(s.said_way), "average chance the sims gave the real ending"]);
+    if (b.win != null && b.market != null) tiles.push([`${Number(b.win).toFixed(3)}`, `winner score (lower is better; the prices ${Number(b.market).toFixed(3)})`]);
+    const how = [["ko", "knockouts"], ["sub", "submissions"], ["dec", "decisions"]].filter(([k]) => ways[k] && ways[k].said != null)
+      .map(([k, l]) => `${l} ${pct(ways[k].seen)} (said ${pct(ways[k].said)})`).join(" · ");
+    if (how) tiles.push([pct((s.distance || {}).went), `went the distance (the sims said ${pct((s.distance || {}).said)})`]);
+    const ln = Object.values(s.lines || {});
+    const nIn = ln.reduce((a, x) => a + x.inside * x.n, 0), nAll = ln.reduce((a, x) => a + x.n, 0);
+    if (nAll) tiles.push([pct(nIn / nAll), "of each man's numbers inside their range (8 in 10 is right)"]);
+    if (s.props) tiles.push([pct(s.props.won), `of our markets came in (the sims said ${pct(s.props.sim)})`]);
+    return `${head}<div class="sgr-tiles">${tiles.map(([x, l]) => `<div class="sgr-tile"><b>${esc(x)}</b><span>${esc(l)}</span></div>`).join("")}</div>${
+      how ? `<p class="sgl-lede">How the fights really ended: ${esc(how)}.</p>` : ""}<ul class="sgr-games">${(rec.fights || []).slice(0, 8).map(fightLine).join("")}</ul>`;
+  }
   function recordHTML(rec) {
+    if (rec.league === "ufc") return fightRecordHTML(rec);
     const s = rec.summary || {};
     const head = `<h3 class="sgl-day">How the sims have done</h3>`;
     if (!s.games) {
@@ -1836,8 +1933,27 @@
     el.hidden = false;
   }
   // What the 10,000 games said, on each card (members): the typical final and who wins how often.
+  const HOW_WORDS = ["KO/TKO", "submission", "decision", "split decision", "majority decision", "a draw"];
   function decorate(host, ix) {
     if (!ix) return;
+    if (Array.isArray(ix.fights)) {
+      // a bout: the typical fight's ending, and each man's chance (red and blue)
+      const fights = new Map(ix.fights.map((r) => [r.file, r]));
+      host.querySelectorAll(".sgl-card[data-sim-file]").forEach((a) => {
+        const r = fights.get(a.dataset.simFile), slot = a.querySelector(".sgl-sim");
+        const skip = !r && slot ? (ix.skipped || []).find((x) => x && x.file === a.dataset.simFile) : null;
+        if (skip) { slot.innerHTML = `<span class="sgl-said">Not simulated: ${esc(skipWhy(skip))}</span>`; return; }
+        if (!r || !slot) return;
+        const pa = Number(r.p_a_win) || 0, pb = Number(r.p_b_win) || 0, t = r.typical || {};
+        const who = t.winner === 0 ? r.a : t.winner === 1 ? r.b : "";
+        const how = HOW_WORDS[t.method] || "";
+        const when = t.method != null && t.method < 2 ? `, round ${t.round} (${clockText(t.secs)})` : "";
+        slot.innerHTML = `<span class="sgl-said">Typical fight: <b>${who ? `${esc(lastOf(who))} by ${esc(how)}${esc(when)}` : "a draw"}</b>
+          · ${esc(lastOf(pa >= pb ? r.a : r.b))} wins ${pct(Math.max(pa, pb))}</span><span class="sgl-bar" aria-hidden="true"><i
+          style="flex:${pa.toFixed(3)};background:#e0303e"></i><i style="flex:${pb.toFixed(3)};background:#2f7bf6"></i></span>`;
+      });
+      return;
+    }
     const by = new Map((ix.games || []).map((r) => [r.file, r]));
     host.querySelectorAll(".sgl-card[data-sim-file]").forEach((a) => {
       const r = by.get(a.dataset.simFile), slot = a.querySelector(".sgl-sim");
@@ -1853,6 +1969,17 @@
   }
   function gameHTML(league, g, slug) {
     const line = lineOf(g);
+    if (g.fight) {
+      const div = [String(g.division || "").replace(/_/g, " "), `${g.rounds || 3} rounds`, g.venue].filter(Boolean).join(" · ");
+      return `<div class="sgp" data-game="${esc(slug)}">
+      <div class="sgp-nav"><a class="btn-quiet sgp-back" href="#sim">‹ All sim fights</a>
+        <a class="btn-quiet" href="#ufc">The fight card ›</a></div>
+      <div class="sgp-head"><span class="sgl-team"><b>${esc(g.away)}</b></span><span class="sgl-at">vs</span>
+        <span class="sgl-team"><b>${esc(g.home)}</b></span>
+        <small>${esc(whenOf(g))}${div ? ` · ${esc(div)}` : ""}${line ? ` · ${esc(line)}` : ""}</small></div>
+      <div id="sgp-graded"></div>
+      <div id="sgp-viewer" class="sg-slot"></div></div>`;
+    }
     return `<div class="sgp" data-game="${esc(slug)}">
       <div class="sgp-nav"><a class="btn-quiet sgp-back" href="#sim">‹ All sim games</a>
         <a class="btn-quiet" href="#game/${esc(slug)}">The game report ›</a></div>
@@ -1863,6 +1990,12 @@
       <div id="sgp-viewer" class="sg-slot"></div></div>`;
   }
   function showGraded(host, g, rec) {
+    if (g.fight) {
+      const el = host.querySelector("#sgp-graded");
+      const r = ((rec || {}).fights || []).find((x) => x.a === g.away && x.b === g.home && String(x.date || "") === String(g.date || ""));
+      if (el && r) el.innerHTML = `<ul class="sgr-games sgr-one"><li class="sgr-head">How this sim did</li>${fightLine(r)}</ul>`;
+      return;
+    }
     const el = host.querySelector("#sgp-graded");
     const r = ((rec || {}).games || []).find((x) => x.away === g.away && x.home === g.home
       && String(x.date || "") === String(g.date || "").slice(0, 10));
@@ -1890,7 +2023,8 @@
     setLeague(league);
     const sub = document.getElementById("sim-sub");
     if (!slug) {
-      if (sub) sub.textContent = league === "nhl" ? "— every game played 10,000 times, shot by shot"
+      if (sub) sub.textContent = league === "ufc" ? "— every bout fought 10,000 times, five seconds at a time"
+        : league === "nhl" ? "— every game played 10,000 times, shot by shot"
         : league === "nba" || league === "cbb" ? "— every game played 10,000 times, possession by possession"
         : "— every game played 10,000 times, snap by snap";
       host.innerHTML = listHTML(league);
@@ -1900,11 +2034,11 @@
     }
     const g = boardGames().find((x) => slugOf(x) === slug);
     if (!g) {
-      host.innerHTML = st.data ? `<p class="empty">That game is not on the board any more. <a href="#sim">See every game</a>.</p>`
+      host.innerHTML = st.data ? `<p class="empty">That ${league === "ufc" ? "fight is not on the card" : "game is not on the board"} any more. <a href="#sim">See every ${league === "ufc" ? "fight" : "game"}</a>.</p>`
         : `<div class="card sg-wait"><span class="sg-spin"></span>Loading the board…</div>`;
       return;
     }
-    if (sub) sub.textContent = `— ${g.away} at ${g.home}`;
+    if (sub) sub.textContent = `— ${g.away} ${g.fight ? "vs" : "at"} ${g.home}`;
     const have = host.querySelector(".sgp");
     if (have && have.dataset.game === slug) return;          // the board's refresh: the game keeps playing
     host.innerHTML = gameHTML(league, g, slug);

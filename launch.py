@@ -2164,17 +2164,18 @@ def refresh_simgame(quiet: bool = False) -> bool:
     costs the reads; a week's first fill spreads over a few sweeps. Skipped while the NFL rests."""
     if str(os.environ.get("SIM_GAME", "on")).strip().lower() in ("off", "0", "false", "no"):
         return True
-    # each league's games (college football's, the NHL's, the NBA's and college basketball's since 2026-12-02),
-    # skipped while that league rests; the NHL's played shift by shift and shot by shot (engine/simrink), the NBA's
-    # and college basketball's possession by possession (engine/simcourt)
+    # each league's games (college football's, the NHL's, the NBA's, college basketball's and the UFC card's since
+    # 2026-12-02), skipped while that league rests; the NHL's played shift by shift and shot by shot (engine/simrink),
+    # the NBA's and college basketball's possession by possession (engine/simcourt), the UFC's bouts in five-second
+    # steps (engine/simfight)
     ok = True
-    for league in ("nfl", "cfb", "nhl", "nba", "cbb"):
+    for league in ("nfl", "cfb", "nhl", "nba", "cbb", "ufc"):
         if _resting_board(league):
             continue
         # a hockey or basketball game plays every shift or possession of 10,000 games: a minute more than football's
         # (college basketball's slate, a hundred games some nights, plays longer passes: simgame_build.LEAGUE_BUDGET)
         done, tail = _run_build(["simgame_build.py", "--league", league],
-                                timeout=300 if league in ("nhl", "nba", "cbb") else 240)
+                                timeout=300 if league in ("nhl", "nba", "cbb", "ufc") else 240)
         ok = ok and done
         if not quiet:
             print(f"  SIM  sim game ({league}): {tail if done and tail else ('refreshed' if done else 'unavailable')}"
@@ -2612,19 +2613,42 @@ def _auto_fight_history(quiet: bool = False) -> None:
         from engine import db as _db
         from engine.ufc import history as _hist
         _label, names = UD.card_fighters()
-        if not names:
-            return
-        conn = _db.connect()
-        try:
-            res = _hist.fill(conn, names)
-        finally:
-            conn.close()
-        if not quiet and res["read"]:
-            print(f"  UFC  fight history: {res['read']} fighter(s) read, {res['fights']} fights"
-                  + (f", {res['left']} still to read" if res["left"] else ""))
+        if names:
+            conn = _db.connect()
+            try:
+                res = _hist.fill(conn, names)
+            finally:
+                conn.close()
+            if not quiet and res["read"]:
+                print(f"  UFC  fight history: {res['read']} fighter(s) read, {res['fights']} fights"
+                      + (f", {res['left']} still to read" if res["left"] else ""))
     except Exception as exc:  # noqa: BLE001 — never let this stop the card
         if not quiet:
             print(f"  UFC  fight history: unavailable ({exc})")
+    _sim_fight_results(quiet)
+
+
+def _sim_fight_results(quiet: bool = False) -> None:
+    """THE UFC SIM GAME'S RESULTS (engine/simfightrecord): the two men of every simulated bout that is over and not
+    yet graded, their newest fights read fresh (engine/ufc/history.fill_results), so the record grades last night's
+    card the next morning instead of when the three-day copies run out. A few fighters a tick. Never raises."""
+    try:
+        from engine import db as _db, gate as _gate, simfightrecord as _FR
+        from engine.ufc import history as _hist
+        owed = _FR.owed(_gate.FULL_DIR)
+        if not owed:
+            return
+        conn = _db.connect()
+        try:
+            res = _hist.fill_results(conn, owed)
+        finally:
+            conn.close()
+        if not quiet and res["read"]:
+            print(f"  UFC  sim results: {res['read']} fighter(s) read fresh, {res['fights']} fight(s) filed"
+                  + (f", {res['left']} still to read" if res["left"] else ""))
+    except Exception as exc:  # noqa: BLE001 — the record waits a tick, never the card
+        if not quiet:
+            print(f"  UFC  sim results: unavailable ({exc})")
 
 
 def refresh_ufc(quiet: bool = False) -> bool:
@@ -6455,7 +6479,8 @@ def _simgame_public(league: str = "nfl") -> dict:
     """THE SIM GAME'S LAST PASS (simgame_build.note_pass, simgameboard.state_path): when it ran, what came of it, and
     how many games it played, kept, left for the next pass and counted posted parlays in; counts only, no picks
     and no names. One a league ("simgame" the NFL's, "simgame_cfb" college football's, "simgame_nhl" the NHL's,
-    "simgame_nba" the NBA's, "simgame_cbb" college basketball's). {} before the first pass.
+    "simgame_nba" the NBA's, "simgame_cbb" college basketball's, "simgame_ufc" the UFC card's bouts). {} before the
+    first pass.
     Never fails."""
     try:
         from engine.simgameboard import STATE_KEYS, state_path
@@ -6573,6 +6598,7 @@ def _write_heartbeat(interval: int, swept: str = "ran") -> None:
             "simgame_nhl": _simgame_public("nhl"),
             "simgame_nba": _simgame_public("nba"),
             "simgame_cbb": _simgame_public("cbb"),
+            "simgame_ufc": _simgame_public("ufc"),
         }))
         os.replace(tmp, p)
     except OSError:

@@ -369,6 +369,19 @@ def _node():
     return node if Path(node).exists() else None
 
 
+def _js(node, prog, **kw):
+    """Run a node program from a file: the page's script with it is past what one command-line argument may carry
+    (128 KB on Linux, 2026-12-02), so `node -e` stopped starting."""
+    import os
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as fh:
+        fh.write(prog)
+    try:
+        return subprocess.run([node, fh.name], **kw)
+    finally:
+        os.unlink(fh.name)
+
+
 def test_the_page_plays_college_as_the_engine_does():
     node = _node()
     if not node:
@@ -390,7 +403,7 @@ def test_the_page_plays_college_as_the_engine_does():
             "T.setLeague('nfl');\n"
             "out.nfl = [window.QBSim.fileFor({date: '2026-12-06', away: 'AWY', home: 'HOM'}), T.qText(5)];\n"
             "process.stdout.write(JSON.stringify(out));")
-    r = subprocess.run([node, "-e", prog], input=json.dumps(out), capture_output=True, text=True, timeout=60)
+    r = _js(node, prog, input=json.dumps(out), capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     got = json.loads(r.stdout)
     assert got["file"] == SB.file_name({"date": "2026-12-06", "away": "AWY", "home": "HOM"}, "cfb")
