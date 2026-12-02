@@ -472,7 +472,8 @@ def test_the_sim_tab_and_the_game_page_button_are_open_for_college_basketball():
     assert 'cbb: { league: "cbb", periods: 2, len: 1200, ot: 300, foulOut: 5, bonus: 6' in court
     launch = (ROOT / "launch.py").read_text()
     assert '"simgame_cbb": _simgame_public("cbb"),' in launch
-    assert 'timeout=300 if league in ("nhl", "nba", "cbb", "ufc") else 240' in launch
+    # on the sim lane since 2026-12-02: a pass's budget and ceiling the same for every league
+    assert '"--budget", str(SIM_PASS_BUDGET_S),' in launch and "timeout=SIM_PASS_TIMEOUT_S)" in launch
 
 
 if __name__ == "__main__":

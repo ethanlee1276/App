@@ -16,11 +16,13 @@ shit ... close too the top" of the game report. What is held here:
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -422,19 +424,96 @@ def test_the_file_is_members_only():
 
 # ---- the sweep and the page -------------------------------------------------------------------
 
-def test_the_sweep_plays_it_after_the_boards():
+def test_the_sim_lane_plays_it_off_the_sweep():
+    """2026-12-02: the passes left the sweep (on the box a hockey or basketball game is minutes of its one CPU, and the
+    sweep took twice as long with them) for a lane of their own, a child process like the chores', each pass niced
+    below every board build."""
+    import launch
+    import simgame_build as B
     src = (ROOT / "launch.py").read_text()
     sweep = src[src.index("def refresh_all("):]
     sweep = sweep[:sweep.index("\n\ndef ")]
-    assert '_isolated("simgame", board=False): refresh_simgame(quiet=quiet)' in sweep
-    assert sweep.index("refresh_simgame") > sweep.index("refresh_nfl")
-    body = src[src.index("def refresh_simgame("):]
-    body = body[:body.index("\n\ndef ")]
-    # each league's games in turn, a resting league's skipped (college football's, the NHL's and the NBA's since
-    # 2026-12-02)
-    assert '_run_build(["simgame_build.py", "--league", league]' in body
-    assert 'for league in ("nfl", "cfb", "nhl", "nba", "cbb", "ufc"):' in body
-    assert "if _resting_board(league):" in body
+    assert "refresh_simgame" not in sweep and "simgame" not in sweep
+    loop = src[src.index("def _background_refresher("):]
+    loop = loop[:loop.index("\n\n\n")]
+    assert loop.index("_kick_chores()") < loop.index("_kick_sim()")
+    assert launch.SIM_LEAGUES == ("nfl", "cfb", "nhl", "nba", "cbb", "ufc")
+    assert [name for name, _fn in launch._lane_steps("sim")] == ["simgame"]
+    assert "sim" in launch._LANES and launch.CHORE_LANES == ("daily", "settle")
+    assert launch.CHORE_TIMEOUT_S["sim"] > launch.SIM_LANE_S + launch.SIM_PASS_TIMEOUT_S
+    # a pass on the lane drops itself below the builds (a build at 10 outweighs it 110 to 23) and first for the OOM killer
+    assert (B.SIM_NICE, B.SIM_OOM_ADJ) == (17, 1000)
+    build = (ROOT / "simgame_build.py").read_text()
+    assert "if args.lane:" in build and "lower_self(nice=SIM_NICE, oom_adj=SIM_OOM_ADJ)" in build
+    # one lane at a time, across a restart into new code
+    child = src[src.index("def chore_child("):]
+    assert 'fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)' in child[:child.index("\n\n\ndef ")]
+    saved = launch._kick_lane, launch._chores_in_process, os.environ.get("SIM_GAME")
+    asked = []
+    launch._kick_lane = lambda lane, *a, **k: asked.append(lane) or "started"
+    try:
+        launch._chores_in_process = lambda: False
+        os.environ["SIM_GAME"] = "off"
+        assert launch._kick_sim() == "off" and asked == []
+        os.environ["SIM_GAME"] = "on"
+        assert launch._kick_sim() == "started" and asked == ["sim"]
+        launch._chores_in_process = lambda: True             # the suite's sandbox never starts one
+        assert launch._kick_sim() == "off" and asked == ["sim"]
+    finally:
+        launch._kick_lane, launch._chores_in_process = saved[:2]
+        if saved[2] is None:
+            os.environ.pop("SIM_GAME", None)
+        else:
+            os.environ["SIM_GAME"] = saved[2]
+
+
+def test_the_lane_reads_every_league_then_plays_what_is_left_soonest_first():
+    import launch
+
+    def iso(t):
+        return dt.datetime.fromtimestamp(t).isoformat(timespec="seconds")
+    now = time.time()
+    states = {"nfl": {"at": iso(now - 600), "left": 0},
+              "nhl": {"at": iso(now - 600), "left": 2, "next": "2026-12-02T00:00Z"},
+              "nba": {"at": iso(now - 600), "left": 1, "next": "2026-12-01T23:30Z"},
+              "cbb": {"at": iso(now - 7200), "left": 0}}       # read two hours ago: first, whatever waits
+    runs, asked = [], []
+
+    def run_build(args, timeout=180):
+        league = args[args.index("--league") + 1]
+        asked.append((args, timeout))
+        runs.append(league)
+        st = states.setdefault(league, {})
+        st.update(at=iso(time.time()), left=max(0, int(st.get("left") or 0) - 1))
+        return (league != "boom"), "ok"
+    saved = launch._run_build, launch._simgame_public, launch._resting_board
+    launch._run_build = run_build
+    launch._simgame_public = lambda league="nfl": dict(states.get(league, {}))
+    launch._resting_board = lambda name, now=None: name == "cfb"
+    try:
+        assert launch.refresh_simgame(quiet=True) is True
+        # the UFC's never ran (first), college basketball's is stale, then tonight's soonest game's league, then the
+        # rest; the second round plays only what the first left (the NHL's other game)
+        assert runs == ["ufc", "cbb", "nba", "nhl", "nfl", "nhl"], runs
+        args, timeout = asked[0]
+        assert args == ["simgame_build.py", "--league", "ufc", "--budget", str(launch.SIM_PASS_BUDGET_S), "--lane"]
+        assert timeout == launch.SIM_PASS_TIMEOUT_S
+        # a pass that fails or is stopped ends the run; the next run starts over
+        runs.clear()
+        states["nhl"]["left"] = 3
+        launch._run_build = lambda args, timeout=180: (runs.append(args[2]) or False, "killed")
+        assert launch.refresh_simgame(quiet=True) is False and len(runs) == 1
+    finally:
+        launch._run_build, launch._simgame_public, launch._resting_board = saved
+
+
+def test_a_pass_says_when_the_soonest_game_it_left_starts():
+    # the board's own way of writing it: a clock time on the date in Eastern time, or an ISO time
+    assert SB.start_utc({"kickoff": "20:15", "date": "2026-12-03"}) == "2026-12-04T01:15Z"
+    assert SB.start_utc({"kickoff": "13:00", "date": "2026-09-13"}) == "2026-09-13T17:00Z"
+    assert SB.start_utc({"kickoff": "2026-12-02T00:30Z", "date": "2026-12-01"}) == "2026-12-02T00:30Z"
+    assert SB.start_utc({"kickoff": "2026-12-02T03:00:00Z"}) == "2026-12-02T03:00Z"
+    assert SB.start_utc({"kickoff": "TBD", "date": "2026-12-01"}) == "" and SB.start_utc({}) == ""
 
 
 def test_the_build_plays_a_board_into_the_members_folder(tmp=None):
@@ -494,6 +573,7 @@ def test_the_build_plays_a_board_into_the_members_folder(tmp=None):
         noted = json.loads(state.read_text())
         assert noted["result"] == "played" and noted["played"] == 1 and noted["files"] == 1 and noted["parlays"] == 0
         assert set(noted) <= set(SB.STATE_KEYS), noted
+        assert (noted["new"], noted["moved"], noted["next"]) == (1, 0, None) and noted["cpu_s"] > 0, noted
         # the record keeps the pregame game (its numbers and the inputs it was played from) until its final grades it
         import gzip
         kept = json.loads(gzip.open(out / "sim_record" / "nfl" / "2099-01-01_AWY_HOM.json.gz", "rt").read())
@@ -514,7 +594,14 @@ def test_the_build_plays_a_board_into_the_members_folder(tmp=None):
         assert "1 game(s) played" in r.stdout, r.stdout
         doc = json.loads(f.read_text())
         assert [(t["kind"], t["n"]) for t in doc["parlays"]] == [("twos", 1)] and 0 < doc["parlays"][0]["hit"] < 1
-        assert json.loads(state.read_text())["parlays"] == 1
+        noted = json.loads(state.read_text())
+        assert noted["parlays"] == 1 and (noted["new"], noted["moved"]) == (0, 1), noted
+        # a pass out of time leaves the game, and says when the soonest it left starts (1 pm Eastern, in UTC)
+        late = code.replace("'--trials', '400'", "'--trials', '400', '--force', '--budget', '-1'")
+        r = subprocess.run([sys.executable, "-c", late], capture_output=True, text=True, timeout=300)
+        assert "0 game(s) played" in r.stdout and "1 left for the next pass" in r.stdout, r.stdout
+        noted = json.loads(state.read_text())
+        assert (noted["left"], noted["next"], noted["played"]) == (1, "2099-01-01T18:00Z", 0), noted
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
         assert "0 game(s) played" in r.stdout and "1 kept" in r.stdout, r.stdout
 

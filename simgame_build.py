@@ -61,6 +61,13 @@ LEAGUE_BUDGET = {"cbb": (120.0, 200.0),
                  # a card is a dozen bouts or so, each its own calibration and 10,000 fights: a card's first fill
                  # spreads over a few passes, each pass after plays what moved
                  "ufc": (90.0, 200.0)}
+#: A PASS ON THE SIM LANE NEVER OUTRANKS A BOARD (2026-12-02). The launcher's sim lane (launch.refresh_simgame) runs
+#: each pass with --lane, and the pass drops itself to SIM_NICE on the CPU and to the front of the kernel's OOM queue:
+#: on the box's one core a board build at engine.childproc's CHILD_NICE (10) outweighs it 110 to 23 (the kernel's
+#: scheduler weights), so a build in progress keeps about five-sixths of the CPU while the sims take the rest and
+#: every idle moment; short of memory, a sim pass is what the kernel stops first.
+SIM_NICE = 17
+SIM_OOM_ADJ = 1000
 #: A kept file stays this many days past its game.
 KEEP_DAYS = 3
 #: The Sim Games page's list (members'): one line a kept game (index_doc). Not under the games' own prefix, so it is
@@ -225,7 +232,7 @@ def fight_main(args, t0: float, full_dir: Path, state) -> int:
                   and (not have or have.get("key") != key))
     each, first = LEAGUE_BUDGET["ufc"]
     budget = args.budget if args.budget is not None else (first if to_play > len(bouts) / 2 else each)
-    played, same, left, under_way, missing = [], 0, 0, 0, 0
+    played, same, left, under_way, missing, new, moved, nxt = [], 0, 0, 0, 0, 0, 0, ""
     read_s, fight_s, skipped = time.monotonic() - t0, [], []
     for f, fname, inputs, props, key, have in slate:
         if inputs is None:
@@ -245,8 +252,11 @@ def fight_main(args, t0: float, full_dir: Path, state) -> int:
             continue
         if time.monotonic() - t0 > budget:
             left += 1
+            when = SB.start_utc(f)
+            nxt = min(nxt, when) if nxt and when else (nxt or when)
             continue
         t1 = time.monotonic()
+        new, moved = new + (not have), moved + bool(have)
         doc = F.run(inputs, trials=trials, date=f["date"], props=props)
         face = FB.faces(store, f)
         doc.update({"key": key, "date": f["date"], "kickoff": f["kickoff"], "venue": f.get("venue", ""),
@@ -270,7 +280,8 @@ def fight_main(args, t0: float, full_dir: Path, state) -> int:
     note_pass(state, result="played", played=len(played), kept=same, under_way=under_way, left=left, missing=missing,
               removed=removed, seconds=round(secs, 1), files=len(SB.kept_files(full_dir, "ufc")), parlays=0,
               graded=rec.get("graded", 0), record=rec.get("record", 0), read_s=round(read_s, 1),
-              game_s=round(sum(fight_s) / len(fight_s), 1) if fight_s else None)
+              game_s=round(sum(fight_s) / len(fight_s), 1) if fight_s else None, next=nxt or None, new=new,
+              moved=moved, cpu_s=round(time.process_time() - args.cpu0, 1))
     return 0
 
 
@@ -317,7 +328,12 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default=None, help="the folder to write to (default: the members' folder)")
     ap.add_argument("--state", default=None, help="where the pass is noted (default: the heartbeat's, with no --out)")
     ap.add_argument("--dossiers", default=None, help="the UFC dossiers (default: the card's own, data/)")
+    ap.add_argument("--lane", action="store_true", help="the launcher's sim lane: below every board build (SIM_NICE)")
     args = ap.parse_args(argv)
+    args.cpu0 = time.process_time()
+    if args.lane:
+        from engine.childproc import lower_self
+        lower_self(nice=SIM_NICE, oom_adj=SIM_OOM_ADJ)
 
     from engine import db as _db, gate, simgame as S, simgameboard as SB, simrecord as SR
     t0 = time.monotonic()
@@ -445,7 +461,7 @@ def main(argv=None) -> int:
                   and (not have or have.get("key") != key))
     each, first = LEAGUE_BUDGET.get(league, (BUDGET, FIRST_BUDGET))
     budget = args.budget if args.budget is not None else (first if to_play > len(games) / 2 else each)
-    played, same, left, under_way, missing, counted = [], 0, 0, 0, 0, 0
+    played, same, left, under_way, missing, counted, new, moved, nxt = [], 0, 0, 0, 0, 0, 0, 0, ""
     read_s, game_s, skipped = time.monotonic() - t0, [], []
     for g, fname, inputs, tickets, key, have in slate:
         if inputs is None:
@@ -466,8 +482,12 @@ def main(argv=None) -> int:
             continue
         if time.monotonic() - t0 > budget:
             left += 1
+            # the soonest game left for later: the sim lane plays this league next when it is the day's soonest
+            when = SB.start_utc(g)
+            nxt = min(nxt, when) if nxt and when else (nxt or when)
             continue
         t1 = time.monotonic()
+        new, moved = new + (not have), moved + bool(have)
         doc = run_one(g, inputs, tickets)
         doc.update({"key": key, "date": g["date"], "kickoff": g["kickoff"],
                     "built_at": dt.datetime.now().isoformat(timespec="seconds"),
@@ -488,7 +508,8 @@ def main(argv=None) -> int:
     note_pass(state, result="played", played=len(played), kept=same, under_way=under_way, left=left, missing=missing,
               removed=removed, seconds=round(secs, 1), files=len(SB.kept_files(full_dir, league)), parlays=counted,
               graded=rec.get("graded", 0), record=rec.get("record", 0), read_s=round(read_s, 1),
-              game_s=round(sum(game_s) / len(game_s), 1) if game_s else None)
+              game_s=round(sum(game_s) / len(game_s), 1) if game_s else None, next=nxt or None, new=new,
+              moved=moved, cpu_s=round(time.process_time() - args.cpu0, 1))
     return 0
 
 

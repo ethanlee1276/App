@@ -72,7 +72,7 @@ def _cycles(n, hold_lock=False, pending=False, wanted=False):
         sleeps[0] += 1
         if sleeps[0] > n:
             raise _Stop()
-    names = ("time", "_seed_cycles", "_kick_chores", "_chores_last_s", "_restart_wanted",
+    names = ("time", "_seed_cycles", "_kick_chores", "_kick_sim", "_chores_last_s", "_restart_wanted",
              "_note_sweep", "refresh_all", "_write_day_top_pick", "_checkpoint_wal",
              "_write_heartbeat")
     saved = {k: getattr(launch, k) for k in names}
@@ -80,6 +80,7 @@ def _cycles(n, hold_lock=False, pending=False, wanted=False):
     launch.time = types.SimpleNamespace(sleep=sleep, time=time.time)
     launch._seed_cycles = lambda *a, **k: 0
     launch._kick_chores = lambda *a, **k: None
+    launch._kick_sim = lambda *a, **k: None
     launch._chores_last_s = lambda: {}
     launch._restart_wanted = lambda: wanted
     launch._note_sweep = lambda *a, **k: None

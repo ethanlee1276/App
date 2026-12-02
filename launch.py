@@ -2156,31 +2156,91 @@ def refresh_standings(quiet: bool = False) -> bool:
     return ok
 
 
+#: THE SIM LANE (2026-12-02). The Sim Game's passes ran at the end of every sweep, one league after another, and on
+#: the box a hockey or basketball game is two to three and a half minutes of its one CPU (the heartbeat's game_s: 144 s
+#: the NHL's, 210 s the NBA's): the sweep that had taken about twelve minutes took twenty-two to twenty-eight with
+#: them, and every board's prices were that much older between builds (Decision 19: the picks come first). The passes
+#: now run on a lane of their own, a child process like the chores' (`_kick_sim`), each pass niced below every board
+#: build (simgame_build --lane: SIM_NICE), so the sweep keeps the CPU while it builds and the sims take what it leaves.
+#: The leagues the lane plays, in the order it reads them when nothing says otherwise (`_sim_order`).
+SIM_LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb", "ufc")
+#: A lane run starts no pass past this many seconds; the board loop starts the next run.
+SIM_LANE_S = 30 * 60
+#: Seconds one pass may spend starting games (simgame_build --budget): long enough that a league's read (15 to 25
+#: seconds on the box) is spread over several games, short enough that the lane comes round to the other leagues.
+SIM_PASS_BUDGET_S = 300
+#: One pass's ceiling: its read, its budget and the last game it started, niced below the builds while they run.
+SIM_PASS_TIMEOUT_S = 40 * 60
+#: A league whose last pass is older than this is read first in the next run, whatever else waits: a new game or a
+#: moved line on its board is never left behind other leagues' slates.
+SIM_STALE_S = 60 * 60
+
+
+def _sim_order(leagues, now: float | None = None) -> list:
+    """The order the sim lane reads ``leagues`` in: a league whose last pass is older than SIM_STALE_S first, then the
+    league whose soonest game left for later starts first (its pass's ``next``), then the rest, longest since their
+    last pass first. Never raises."""
+    now = time.time() if now is None else float(now)
+
+    def key(league):
+        st = _simgame_public(league)
+        try:
+            age = now - _dt.datetime.fromisoformat(str(st["at"])).timestamp()
+        except (KeyError, TypeError, ValueError):
+            age = float("inf")
+        nxt = float("inf")
+        if int(st.get("left") or 0) > 0 and st.get("next"):
+            try:
+                nxt = _dt.datetime.fromisoformat(str(st["next"]).replace("Z", "+00:00")).timestamp()
+            except (TypeError, ValueError):
+                pass
+        return (0 if age > SIM_STALE_S else 1, nxt, -age)
+    return sorted(leagues, key=key)
+
+
 def refresh_simgame(quiet: bool = False) -> bool:
     """THE SIM GAME (simgame_build.py; Ethan, 2026-12-01: "visually see a fully simulated game ...
-    the median of the 10000 games we simulate"): every priced NFL game on the board played 10,000
-    times, snap by snap, its median game kept for the game page. Zero network. A game is played again
-    only when its inputs move, within the build's own time budget, so a sweep that changes nothing
-    costs the reads; a week's first fill spreads over a few sweeps. Skipped while the NFL rests."""
+    the median of the 10000 games we simulate"): every priced game on each league's board played 10,000
+    times, its median game kept for the game page. Zero network. A game is played again only when its
+    inputs move, so a pass that changes nothing costs the reads. THE SIM LANE's one step since 2026-12-02
+    (SIM_LANE_S, `_kick_sim`): every league in turn (`_sim_order`), a resting league skipped, then again
+    for the leagues with games left, until none has or SIM_LANE_S has passed. A pass that fails or is
+    stopped (its own ceiling, or the box short of memory: a sim pass is the kernel's first choice) ends
+    the run; the next starts over."""
     if str(os.environ.get("SIM_GAME", "on")).strip().lower() in ("off", "0", "false", "no"):
         return True
     # each league's games (college football's, the NHL's, the NBA's, college basketball's and the UFC card's since
-    # 2026-12-02), skipped while that league rests; the NHL's played shift by shift and shot by shot (engine/simrink),
-    # the NBA's and college basketball's possession by possession (engine/simcourt), the UFC's bouts in five-second
-    # steps (engine/simfight)
-    ok = True
-    for league in ("nfl", "cfb", "nhl", "nba", "cbb", "ufc"):
-        if _resting_board(league):
-            continue
-        # a hockey or basketball game plays every shift or possession of 10,000 games: a minute more than football's
-        # (college basketball's slate, a hundred games some nights, plays longer passes: simgame_build.LEAGUE_BUDGET)
-        done, tail = _run_build(["simgame_build.py", "--league", league],
-                                timeout=300 if league in ("nhl", "nba", "cbb", "ufc") else 240)
-        ok = ok and done
-        if not quiet:
-            print(f"  SIM  sim game ({league}): {tail if done and tail else ('refreshed' if done else 'unavailable')}"
-                  + (f"  ({tail})" if not done and tail else ""))
-    return ok
+    # 2026-12-02); the NHL's played shift by shift and shot by shot (engine/simrink), the NBA's and college
+    # basketball's possession by possession (engine/simcourt), the UFC's bouts in five-second steps (engine/simfight)
+    t_end = time.time() + SIM_LANE_S
+    leagues = [league for league in SIM_LEAGUES if not _resting_board(league)]
+    while leagues:
+        waiting = []
+        for league in _sim_order(leagues):
+            if time.time() >= t_end:
+                return True
+            done, tail = _run_build(["simgame_build.py", "--league", league, "--budget", str(SIM_PASS_BUDGET_S),
+                                     "--lane"], timeout=SIM_PASS_TIMEOUT_S)
+            if not quiet:
+                said = tail if done and tail else ("refreshed" if done else "unavailable")
+                print(f"  SIM  sim game ({league}): {said}" + (f"  ({tail})" if not done and tail else ""))
+            if not done:
+                return False
+            if int(_simgame_public(league).get("left") or 0) > 0:
+                waiting.append(league)
+        leagues = waiting
+    return True
+
+
+def _kick_sim() -> str:
+    """Start the sim lane (`refresh_simgame` in a child process, see SIM_LEAGUES) unless it is still running, resting,
+    or switched off (SIM_GAME=off). The suite's sandbox never starts one: a pass is minutes of the CPU. Returns
+    "started" | "still running" | "resting after a timeout" | "off"."""
+    if str(os.environ.get("SIM_GAME", "on")).strip().lower() in ("off", "0", "false", "no"):
+        return "off"
+    if _chores_in_process():
+        return "off"
+    return _kick_lane("sim")
 
 
 def refresh_nba(quiet: bool = False) -> bool:
@@ -3237,8 +3297,6 @@ def refresh_all(quiet: bool = False) -> None:
     lap("news")
     with _isolated("standings", board=False): refresh_standings(quiet=quiet)
     lap("standings")
-    with _isolated("simgame", board=False): refresh_simgame(quiet=quiet)
-    lap("simgame")
     with _isolated("parlays", board=False): _arbitrate_parlays(quiet=quiet)
     lap("parlays")
     with _isolated("parlay-journal", board=False): _journal_parlays(quiet=quiet)
@@ -5441,7 +5499,9 @@ def _seed_cycles(path=None, now=None) -> int:
 # heartbeat says which step each lane is on and for how long, and a step
 # past CHORES_STUCK_S publishes the exact line it is waiting on.
 _LANES: dict = {name: {"step": None, "since": None, "done_at": None, "thread": None,
-                       "last_s": {}, "stack_logged_at": 0.0} for name in ("daily", "settle")}
+                       "last_s": {}, "stack_logged_at": 0.0} for name in ("daily", "settle", "sim")}
+#: The lanes the board loop's chores kick (`_kick_chores`); the sim lane, the third, has its own kick (`_kick_sim`).
+CHORE_LANES = ("daily", "settle")
 #: A chore step running longer than this is reported as stuck, with its stack.
 CHORES_STUCK_S = 45 * 60
 #: A lane's child is killed past this. The daily pass walks six leagues'
@@ -5449,7 +5509,9 @@ CHORES_STUCK_S = 45 * 60
 #: until an NFL Sunday: 15.6 of them on 2026-10-04 with every early game
 #: live, against a 20-minute ceiling — and a killed settle rests two hours,
 #: which on a game day is two hours of ungraded bets. 45 leaves room.
-CHORE_TIMEOUT_S = {"daily": 60 * 60, "settle": 45 * 60}
+CHORE_TIMEOUT_S = {"daily": 60 * 60, "settle": 45 * 60,
+                   # the sim lane: its run's own SIM_LANE_S and the last pass's SIM_PASS_TIMEOUT_S, and room to spare
+                   "sim": 80 * 60}
 #: A lane killed at its ceiling rests this long before it runs again. A
 #: daily pass killed halfway never marked the day done, so without a rest
 #: it would start straight back into whatever hung it.
@@ -5460,7 +5522,7 @@ CHORE_REST_S = 2 * 3600
 #: one every 23–60 minutes, because nothing here noticed — the daily pass
 #: never marked the day done, so every cycle started it straight back into
 #: the same wall. A settle rests less: on a game day that is ungraded bets.
-CHORE_KILLED_REST_S = {"daily": 2 * 3600, "settle": 30 * 60}
+CHORE_KILLED_REST_S = {"daily": 2 * 3600, "settle": 30 * 60, "sim": 20 * 60}
 #: Where a lane's child says what it is doing, and where its stack goes
 #: once it has run past CHORES_STUCK_S. data/, never web/data/: a stack is
 #: not for the public.
@@ -5471,6 +5533,8 @@ def _lane_steps(lane: str, force_settle: bool = False) -> tuple:
     if lane == "daily":
         return (("maintenance", lambda: _run_maintenance()),
                 ("doctor", lambda: _run_doctor()))
+    if lane == "sim":
+        return (("simgame", lambda: refresh_simgame()),)
     return (("autosettle", lambda: _run_autosettle(force=force_settle)),)
 
 
@@ -5521,6 +5585,16 @@ def chore_child(lane: str, force_settle: bool = False) -> int:
     lane = lane if lane in _LANES else "settle"
     state_path, stack_path = _chore_files(lane)
     state_path.parent.mkdir(parents=True, exist_ok=True)
+    if lane == "sim":
+        # One sim lane at a time: a restart into new code (execv) leaves a running lane's child going, and the new
+        # server's first cycle would start a second beside it. The lock goes with this process.
+        import fcntl
+        lock = open(CHORE_STATE_DIR / "chores_sim.lock", "w")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            print("  SIM  sim lane: a run is still going — this one stops")
+            return 0
     st = {"step": None, "since": None, "last_s": {}}
 
     def publish():
@@ -5715,7 +5789,7 @@ def _kick_chores(force_settle: bool = False) -> dict:
     """Start each chores lane on its own thread unless it is still running —
     in which case it is left to finish and the boards carry on regardless.
     Returns {lane: "started" | "still running"}."""
-    return {lane: _kick_lane(lane, force_settle) for lane in _LANES}
+    return {lane: _kick_lane(lane, force_settle) for lane in CHORE_LANES}
 
 
 # --- THE SETTLE ON ITS OWN CLOCK ---------------------------------------------
@@ -5914,6 +5988,8 @@ def _background_refresher(interval: int) -> None:
             # heartbeat says which step each lane is on. Their last timings
             # ride in the step ledger as before, cleared above first.
             _kick_chores()
+            # THE SIM LANE (SIM_LEAGUES): the Sim Game's passes, niced below every build, off the sweep
+            _kick_sim()
             _last = _chores_last_s()
             _STEP_S["maintenance"] = _last.get("maintenance", 0.0)
             _STEP_S["autosettle"] = _last.get("autosettle", 0.0)

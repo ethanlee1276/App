@@ -18,6 +18,7 @@ A game's file name and its inputs' key are here too: a game is played again only
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import json
 import re
@@ -546,7 +547,34 @@ STATE_KEYS = ("at", "result", "played", "kept", "under_way", "left", "missing", 
               "parlays", "graded", "record",
               # where a pass's time went (2026-12-02: the NHL's first pass took 167.6 s for one game): the seconds
               # read before the first game (the board, the history, every game's inputs) and a game's own, on average
-              "read_s", "game_s")
+              "read_s", "game_s",
+              # the sim lane's own (2026-12-02): when the soonest game it left for later starts (UTC, start_utc), so the
+              # lane plays that league next; of the games it played, how many had no file and how many were played
+              # again from moved inputs; and the pass's own CPU seconds beside its seconds on the clock (on the box a
+              # pass niced below the builds gets what they leave)
+              "next", "new", "moved", "cpu_s")
+
+
+def start_utc(g: dict) -> str:
+    """When a game starts, in UTC ("2026-12-07T18:00Z"), however its board wrote it: an ISO time (the NHL's, the
+    NBA's, college basketball's, the UFC card's) or a clock time on its date in Eastern time (the NFL's and college
+    football's "13:00"). "" when it cannot be read."""
+    kick, day = str(g.get("kickoff") or ""), str(g.get("date") or "")
+    try:
+        if "T" in kick:
+            t = dt.datetime.fromisoformat(kick.replace("Z", "+00:00"))
+            t = t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+        else:
+            hh, mm = kick.split(":")[:2]
+            local = dt.datetime.fromisoformat(day).replace(hour=int(hh), minute=int(mm))
+            try:
+                from zoneinfo import ZoneInfo
+                t = local.replace(tzinfo=ZoneInfo("America/New_York"))
+            except Exception:                                 # noqa: BLE001 — no zone data: Eastern standard time
+                t = local.replace(tzinfo=dt.timezone(dt.timedelta(hours=-5)))
+        return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+    except (ValueError, TypeError):
+        return ""
 
 
 #: A game's posted tickets as the board keeps them (engine/gameparlays LOCK_KINDS): its three-leg and
