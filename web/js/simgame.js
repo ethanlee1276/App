@@ -2027,7 +2027,20 @@
         the legs apart ${pct(Lk.apart)}${closer})`]);
     }
     return `${head}<div class="sgr-tiles">${recTiles.map(([b, l]) => `<div class="sgr-tile"><b>${esc(b)}</b><span>${esc(l)}</span></div>`)
-      .join("")}</div>${learnedHTML(rec.learned)}<ul class="sgr-games">${(rec.games || []).slice(0, 8).map(gradedLine).join("")}</ul>`;
+      .join("")}</div>${byStatHTML(s.props)}${learnedHTML(rec.learned)}<ul class="sgr-games">${(rec.games || []).slice(0, 8).map(gradedLine).join("")}</ul>`;
+  }
+  /* OUR PICKS STAT BY STAT (engine/simrecord summary props.by_market, 2026-12-02): the sims' score against our number's
+     on each stat's graded picks, the stats with five or more first; where the sims would have to beat our number before
+     they could ever move a pick of that kind. */
+  function byStatHTML(P) {
+    const rows = Object.entries((P && P.by_market) || {})
+      .filter(([, r]) => r && Number(r.n) >= 5 && r.brier_sim != null && r.brier_ours != null)
+      .sort((a, b) => Number(b[1].n) - Number(a[1].n)).slice(0, 10);
+    if (!rows.length) return "";
+    return `<ul class="sgr-games sgr-learned"><li class="sgr-head">Our picks stat by stat: the sims’ score against our
+      number’s (lower is better)</li>${rows.map(([mk, r]) => `<li class="sgr-game"><b>${esc(PICK_WORDS[mk] || mk)}</b><span>${
+      Number(r.n)} picks, ${pct(r.won)} won · ${Number(r.brier_sim).toFixed(3)} vs ${Number(r.brier_ours).toFixed(3)}, ${
+      Number(r.brier_sim) < Number(r.brier_ours) ? "the sims ahead" : "our number ahead"}</span></li>`).join("")}</ul>`;
   }
   /* WHAT THE SIMS LEARNED (engine/simfit, 2026-12-02; Ethan: "make sure our sims are learning too get better and more
      accurate"): each stat's real lines against the ranges the sims showed, and the stretch the next games' ranges take

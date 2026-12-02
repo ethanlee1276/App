@@ -9974,6 +9974,10 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Our picks stat by stat** (today). The sim record's roll-up scores the sims against our number on each
+  stat's graded picks and each side's (engine/simrecord summary props.by_market, by_side), and the record page
+  lists the stats with five or more. It is where a sims-into-picks step would have to show itself first: a stat
+  whose sims' score stays under ours over hundreds of picks is the one to test held out, and nothing moves before.
 - **How far the night has got** (today). The list says how many of the games still to start are simulated so
   far (js/simgame.js decorate fills #sgl-progress off the board's games and the index; a game that cannot be
   played or is under way is not counted), and the five viewers' not-yet line says a game shows "as soon as its

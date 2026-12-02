@@ -355,6 +355,18 @@ def summary(rows: list) -> dict:
                         "scored": len(both),
                         "brier_sim": _mean([(float(p["hit"]) - p["result"]) ** 2 for p in both]),
                         "brier_ours": _mean([(float(p["hit_prob"]) - p["result"]) ** 2 for p in both])}
+        # STAT BY STAT AND SIDE BY SIDE (2026-12-02): the same two scores on each stat's scored picks and each side's,
+        # where the sims would have to beat our number before they could move a pick of that kind
+        for field, key in (("market", "by_market"), ("side", "by_side")):
+            groups: dict = {}
+            for p in both:
+                k = str(p.get(field) or "").lower()
+                if k:
+                    groups.setdefault(k, []).append(p)
+            out["props"][key] = {k: {"n": len(ps), "won": _mean([p["result"] for p in ps]),
+                                     "brier_sim": _mean([(float(p["hit"]) - p["result"]) ** 2 for p in ps]),
+                                     "brier_ours": _mean([(float(p["hit_prob"]) - p["result"]) ** 2 for p in ps])}
+                                 for k, ps in sorted(groups.items())}
     tickets = [t for r in games for t in r.get("parlays") or [] if t.get("result") is not None]
     if tickets:
         # the posted tickets scored the same way: the sims' share (every leg in one game), our posted chance, and

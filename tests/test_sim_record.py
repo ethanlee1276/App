@@ -199,6 +199,11 @@ def test_the_sims_and_our_number_are_scored_on_the_same_picks():
     assert s["parlays"]["n"] == 2 and s["parlays"]["scored"] == 1
     assert s["parlays"]["brier_sim"] == round(0.65 ** 2, 4) and s["parlays"]["brier_ours"] == round(0.6 ** 2, 4)
     assert s["parlays"]["brier_apart"] == round(0.7 ** 2, 4)
+    # stat by stat and side by side, on the same scored picks (the unpriced one is in neither)
+    assert s["props"]["by_market"] == {"rec_yds": {"n": 1, "won": 1.0, "brier_sim": round(0.48 ** 2, 4),
+                                                   "brier_ours": round(0.44 ** 2, 4)}}
+    assert s["props"]["by_side"] == {"over": {"n": 1, "won": 1.0, "brier_sim": round(0.48 ** 2, 4),
+                                              "brier_ours": round(0.44 ** 2, 4)}}
 
 
 def test_a_finished_game_carries_our_picks_and_parlays_beside_the_sims():
@@ -355,7 +360,10 @@ def test_the_record_page_says_whether_the_sims_price_our_picks_better():
     rec = {"league": "nba", "games": [], "summary": {
         "games": 3, "winner": {"right": 2, "of": 3}, "abs_err": {"margin": 9.1, "total": 12.3},
         "props": {"n": 41, "scored": 40, "won": 0.6, "sim": 0.62, "ours": 0.64, "brier_sim": 0.231,
-                  "brier_ours": 0.2364},
+                  "brier_ours": 0.2364, "by_market": {
+                      "reb": {"n": 12, "won": 0.5, "brier_sim": 0.241, "brier_ours": 0.2502},
+                      "pts": {"n": 20, "won": 0.65, "brier_sim": 0.228, "brier_ours": 0.2201},
+                      "fg3m": {"n": 4, "won": 0.75, "brier_sim": 0.2, "brier_ours": 0.21}}},
         "parlays": {"n": 12, "scored": 12, "won": 0.25, "sim": 0.21, "ours": 0.27, "apart": 0.18, "brier_sim": 0.181,
                     "brier_ours": 0.1902, "brier_apart": 0.1795},
         "linked": {"n": 30, "both": 0.4, "together": 0.37, "apart": 0.29, "brier_together": 0.24, "brier_apart": 0.25}}}
@@ -389,6 +397,11 @@ def test_the_record_page_says_whether_the_sims_price_our_picks_better():
     # the builder's linked pairs: how often both came in, against what the sims and the legs apart said
     assert "of the builder’s 30 linked pairs came in together (the sims said 37%" in html
     assert "the legs apart 29%; the sims’ count closer)" in html and "linked pairs" not in got["bare"]
+    # our picks stat by stat, the most picks first, a stat with fewer than five left out
+    assert "Our picks stat by stat: the sims’ score against our" in html and "stat by stat" not in got["bare"]
+    assert html.index("<b>Points</b>") < html.index("<b>Rebounds</b>") and "<b>Threes</b>" not in html
+    assert "20 picks, 65% won · 0.228 vs 0.220, our number ahead" in html
+    assert "12 picks, 50% won · 0.241 vs 0.250, the sims ahead" in html
 
 
 def test_a_finished_game_s_page_lists_our_picks_and_parlays_against_the_sims():
