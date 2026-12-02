@@ -158,7 +158,7 @@ def test_the_live_tab_shows_the_lock_and_never_the_picks():
 
 
 def test_the_play_by_play_locks_its_picks_rail():
-    body = _fn(APP, "pbpPropsHTML")
+    body = _fn(DETAIL, "pbpPropsHTML")        # the game page's own file since 2 December 2026
     head = body[:body.index("pbpOurPicks(")]
     assert "if (isWalled())" in head and "memberLockHTML(" in head, \
         "the play-by-play's picks rail reads the picks before checking the wall"

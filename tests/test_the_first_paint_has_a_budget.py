@@ -419,6 +419,9 @@ APP_JS_BUDGET_KB = 290
 #: over): opening a game's page is two lines on the boot path, and the rest of it (reading the league out of the
 #: address, the tab's reset to the list) moved to js/simgame.js, the room that draws the page. The first visit
 #: went 393,317 -> 393,191 B.
+#: 384 kept on 2026-12-02, TRIMMED UNDER IT again (the installed app asking for a new version at every open and
+#: after a fault, 326 B over): the game page's picks rail (pbpPropsHTML and its seven helpers) moved to
+#: js/detail.js, the only file that draws it. The first visit went 393,542 -> 391,948 B.
 BOOT_BUDGET_KB = 384
 
 

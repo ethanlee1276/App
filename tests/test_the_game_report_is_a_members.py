@@ -149,7 +149,8 @@ def test_the_page_locks_the_report_for_a_free_account():
     assert 'memberLockHTML("The analysis and every pick on this game"' in wall
     assert "Members read the written game report" in wall
     app = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
-    rail = app[app.index("function pbpPropsHTML(d, league) {"):app.index("function openPbp(")]
+    rail = detail[detail.index("function pbpPropsHTML(d, league) {"):]     # the game page's own file since 2 Dec 2026
+    rail = rail[:rail.index("\n}\n") + 3]
     assert rail.index("if (isWalled())") < rail.index("reportLiveSlot(d, league)"), "the lock comes before the tickets"
     wall_open = app[app.index("const WALL_OPEN = ["):]
     wall_open = wall_open[:wall_open.index("];")]
