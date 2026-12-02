@@ -2179,7 +2179,10 @@ SIM_PASS_TIMEOUT_S = 40 * 60
 #: about twice an hour. A league whose last pass left more than SIM_MANY_LEFT games takes SIM_PASS_BUDGET_MANY_S, so
 #: one read starts two or three; the lane still reads the soonest league first (`_sim_order`) and the ceiling above
 #: still holds (the read, the budget and a last game under it).
-SIM_MANY_LEFT = 15
+#: 4 since 2026-12-02 (from 15): an NBA game's 10,000 sims are about nine minutes of the clock under the builds (the
+#: heartbeat at 15:10 box time: game_s 537, 8 of the night's 11 left), so at SIM_PASS_BUDGET_S a pass started one
+#: and the night's slate waited behind college basketball's sixty; with more than four left a league's pass starts two.
+SIM_MANY_LEFT = 4
 SIM_PASS_BUDGET_MANY_S = 900
 #: A league whose last pass is older than this is read first in the next run, whatever else waits: a new game or a
 #: moved line on its board is never left behind other leagues' slates.
