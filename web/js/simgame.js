@@ -822,6 +822,17 @@
     if (!w.rain && !w.snow && Number(w.precip_chance) >= 0.2) bits.push(`${pct(w.precip_chance)} chance of rain`);
     return bits.join(" · ");
   }
+  /* A football game's forecast on its list card, off the board row's own weather and read as the sims read it
+     (engine/simgameboard.weather_input): rain or snow likely from a 60% chance, snow at or below 32°F, a wind from
+     WIND_SHOWN; "" under a roof, with no forecast or on a calm, dry day. */
+  function wxTagOf(w) {
+    if (!w || typeof w !== "object" || w.dome || w.measured === false) return "";
+    const t = Number(w.temp_f), likely = (Number(w.precip_chance) || 0) >= 0.6, wind = Math.round(Number(w.wind_mph) || 0);
+    const snow = !!w.snow || (likely && t <= 32), rain = (!!w.rain || (likely && t > 32)) && !snow;
+    const bits = [snow ? "Snow likely" : rain ? "Rain likely" : ""].filter(Boolean);
+    if (wind >= WIND_SHOWN) bits.push(`${bits.length ? "wind" : "Wind"} ${wind} mph`);
+    return bits.join(" · ");
+  }
   /* What the board's own weather step did to the game's throws and runs (engine/simgame.board_weather, the file's
      `weather_play`: a catch's factor, the designed runs'), said under a percent of a move: "" for none. */
   function wxPlayWords(wp) {
@@ -2148,13 +2159,15 @@
       const [d, clock] = String(whenOf(g)).split(" · ");
       if (d !== day) { out += `${day ? "</div>" : ""}<h3 class="sgl-day">${esc(d)}</h3><div class="sgl-grid">`; day = d; }
       const started = startedOf(g), line = lineOf(g);
+      const wx = (league === "nfl" || league === "cfb") && !started ? wxTagOf(g.weather) : "";
       const div = g.fight ? [String(g.division || "").replace(/_/g, " "), `${g.rounds || 3} rounds`].filter(Boolean).join(" · ") : "";
       out += `<a class="sgl-card" href="#sim/${esc(league)}/${esc(slug)}" data-sim-file="${esc(fileFor(g))}">
         <span class="sgl-teams"><span class="sgl-team">${markOf(league, g.away, 28)}<b>${esc(nameOf(league, g.away))}</b></span>
           <span class="sgl-at">${g.fight ? "vs" : "at"}</span><span class="sgl-team">${markOf(league, g.home, 28)}<b>${esc(nameOf(league, g.home))}</b></span></span>${
           div ? `<span class="sgl-meta">${esc(div)}</span>` : ""}
         <span class="sgl-meta">${esc(clock || "")}${line ? `${clock ? " · " : ""}${esc(line)}` : ""}${
-          started ? ` · <em>${(g.live || {}).state === "post" ? "final" : "under way"}</em>` : ""}</span>
+          started ? ` · <em>${(g.live || {}).state === "post" ? "final" : "under way"}</em>` : ""}</span>${
+          wx ? `<span class="sgl-wx">${esc(wx)}</span>` : ""}
         <span class="sgl-sim"></span>
         <span class="sgl-go"><span aria-hidden="true">▶</span>${g.fight ? (started ? "Watch the pre-fight sim" : "Watch the fight")
           : started ? "Watch the pregame sim" : "Watch the sim"}</span></a>`;
@@ -3024,7 +3037,7 @@
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
       qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, sinkerOf, watchKinds, watchSlipHTML, watchKind, conditionsNote, wxWords, turfOf,
-      builderHTML, wxPlayWords,
+      builderHTML, wxPlayWords, wxTagOf,
       buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,
       decorate, picksNowHTML, withGameLegs, buildLegWords, movedNote, listHTML, renderBox, touchOf, recapOf } };
 })();

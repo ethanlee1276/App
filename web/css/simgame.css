@@ -231,6 +231,9 @@
 .sgl-at { color: var(--text-mute); font-size: 12px; }
 .sgl-meta { color: var(--text-mute); font-size: var(--fs-sm); }
 .sgl-meta em { font-style: normal; color: var(--gold); }
+/* the kickoff forecast on a football game's card (js/simgame.js wxTagOf) */
+.sgl-wx { justify-self: start; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--panel-2);
+  color: var(--text); font-size: var(--fs-xs); font-weight: 700; line-height: var(--lh-snug); }
 .sgl-sim { display: grid; gap: 5px; font-size: var(--fs-sm); }
 .sgl-sim:empty { display: none; }
 .sgl-sits { color: var(--text-mute); font-size: var(--fs-xs); font-weight: 700; }

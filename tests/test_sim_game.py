@@ -1420,7 +1420,11 @@ def test_the_page_draws_the_weather_and_names_the_injuries():
             "    T.wxWords({ temp_f: 55, wind_mph: 6, precip_chance: 0.3 }), T.wxWords({ dome: true })],\n"
             "  turf: [T.turfOf({ snow: true }).key, T.turfOf({ rain: true }).key,\n"
             "    T.turfOf({ dome: true, snow: true }).key, T.turfOf(null).key, T.turfOf(null).light],\n"
-            "  play: [T.wxPlayWords([0.891, 1.055]), T.wxPlayWords([0.997, 1]), T.wxPlayWords(null)] }));")
+            "  play: [T.wxPlayWords([0.891, 1.055]), T.wxPlayWords([0.997, 1]), T.wxPlayWords(null)],\n"
+            "  tags: [T.wxTagOf({ temp_f: 44, wind_mph: 16, precip_chance: 0.8 }), T.wxTagOf({ temp_f: 28, wind_mph: 5,\n"
+            "    precip_chance: 0.7 }), T.wxTagOf({ temp_f: 50, wind_mph: 22, precip_chance: 0.1 }),\n"
+            "    T.wxTagOf({ dome: true }), T.wxTagOf({ measured: false, temp_f: 40, wind_mph: 30, rain: true }),\n"
+            "    T.wxTagOf({ temp_f: 60, wind_mph: 6, precip_chance: 0.3 }), T.wxTagOf(null)] }));")
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         pf = Path(d) / "page.js"
@@ -1448,6 +1452,9 @@ def test_the_page_draws_the_weather_and_names_the_injuries():
     assert got["words"] == ["Snow likely (80%) · 28°F · wind 21 mph", "Rain likely (70%) · 41°F · wind 18 mph",
                             "55°F · wind 6 mph · 30% chance of rain", "Indoors"]
     assert got["turf"] == ["snow", "rain", "dry", "dry", "#34873d"]
+    # a football game's forecast on its list card, read as the sims read it (60% chance, 32°F, a wind from 12 mph)
+    assert got["tags"] == ["Rain likely · wind 16 mph", "Snow likely", "Wind 22 mph", "", "", "", ""], got["tags"]
+    assert '<span class="sgl-wx">${esc(wx)}</span>' in js
     # the overlay on the field, its tag, the animation started with every build, the note's slot on the page
     assert '<canvas class="sg-wx" aria-hidden="true"></canvas>' in js and 'class="sg-wx-tag"' in js
     assert "startWeather(st);\n    if (st.playing) loop(st);" in js

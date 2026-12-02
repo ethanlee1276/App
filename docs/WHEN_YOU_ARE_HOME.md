@@ -9995,7 +9995,9 @@ order:
   run share ×1.042 ± .022). On a test game at an 80% rain forecast and the same line, the backs' carries rose 7-8%,
   the pass share fell 1.5-2.2 points, the completion rate fell to ×0.93 and the score stayed the line's; the extra
   incompletions add about 2% to the snaps. Snow adds no step (the board's snow table has no passer or carries row).
-  The file carries "weather_play" ([catch, runs]); the note says it in percents (wxPlayWords). Found on the way,
+  The file carries "weather_play" ([catch, runs]); the note says it in percents (wxPlayWords), and each coming
+  football game's list card tags its forecast (wxTagOf: the board row's weather read as weather_input reads it, a
+  wind from 12 mph). Found on the way,
   already known: rain games (the game book's sky at kickoff, 121 games) finished 4.1 ± 1.1 points under their
   closing total, under their season's own average in all ten seasons. The board found the same on 6 Nov
   (engine/wxfit, about 2.2 points a team), and runbook KU (`python3 wxfit.py --totals`, tools/catchup.sh) asks
