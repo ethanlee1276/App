@@ -457,7 +457,6 @@ def play(rand, M, st, rec=None):
     away, half-time home, first-quarter away, first-quarter home, the winner's deepest hole)."""
     (SIDES, USE, TOVW, ASTW, ORW, DRW, STLW, BLKW, PFW, FTP, FD, ZC, ZF, TH, CURVE, LEVEL, GARB, PTOV, POREB, EFF,
      AFAC, NSF, SEG) = M
-    log = math.log
     n_all = len(USE)
     score = [0, 0]
     pf = [0] * n_all

@@ -358,7 +358,7 @@ def test_the_nba_build_makes_the_board_and_journals_its_picks():
 
 def test_the_long_shots_page_opens_for_the_nba_and_reads_either_board():
     app = app_js()
-    assert '  nba: ["weather", "sim"],' in app, "Long Shots is no longer hidden for the NBA"
+    assert '  nba: ["weather"],' in app, "Long Shots is no longer hidden for the NBA (nor its Sim Game, 2026-12-02)"
     i = app.index("function firstScorer(d)")
     body = app[i:app.index("\n}", i)]
     assert "d.first_basket ?" in body and "d.first_td ?" in body
