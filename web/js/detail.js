@@ -2056,7 +2056,9 @@ function simButtonHTML(g) {
   if (!slug) return "";
   return `<div id="gp-sec-sim" class="gp-sim-cta"><a class="gp-sim-go" href="#sim/${escapeAttr(state.sport)}/${escapeAttr(slug)}">
     <span class="gp-sim-play" aria-hidden="true">▶</span>
-    <span class="gp-sim-words"><b>Watch the simulated game</b><small>${state.sport === "nhl"
+    <span class="gp-sim-words"><b>Watch the simulated game</b><small>${state.sport === "mlb"
+      ? "The typical game of 10,000, played pitch by pitch in the ballpark: every pitch and every ball in play, both lineups, both box scores as they build and our picks counted across every game"
+      : state.sport === "nhl"
       ? "The typical game of 10,000, played shot by shot on the rink: who is on the ice every shift, both box scores as they build and our picks counted across every game"
       : state.sport === "nba" || state.sport === "cbb"
       ? "The typical game of 10,000, played possession by possession on the court: every shot where it was taken, who is on the floor, both box scores as they build and our picks counted across every game"
@@ -2640,7 +2642,7 @@ function renderGamePage() {
   /* THE SIM GAME, FIRST (js/simgame.js; Ethan, 2026-12-01: "visually see a fully simulated game ... the
      median of the 10000 games we simulate ... close too the top"): a button near the top of an NFL game's page
      opens the game on the Sim Games page (simButtonHTML). */
-  const simOn = ["nfl", "cfb", "nhl", "nba", "cbb"].includes(state.sport) && g.home && g.away && g.date;
+  const simOn = ["nfl", "cfb", "nhl", "nba", "cbb", "mlb"].includes(state.sport) && g.home && g.away && g.date;
   host.innerHTML = `
     <div class="pp-nav">
       <button class="btn-quiet gp-back" id="gp-back">${escapeHtml(detailBackLabel())}</button>

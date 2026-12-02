@@ -538,8 +538,9 @@ const HIDDEN_VIEWS = {
   // (engine/seasonrace).
   // The Sim Game (js/simgame.js, 2026-12-01) plays the NFL's games first; each league leaves this list as its own
   // simulator ships (Ethan's order: college football, the NHL, the NBA, then the leagues out of season). College
-  // football left it 2026-12-02, the NHL the same day.
-  nfl: [], mlb: ["race", "sim"],
+  // football left it 2026-12-02, the NHL the same day, the MLB the same day too (engine/simdiamond: every priced game
+  // played pitch by pitch from opening day).
+  nfl: [], mlb: ["race"],
 };
 
 /* College football's 134 identities ride in the payload rather than a
@@ -908,7 +909,7 @@ function navLeagueOn(code, s = settings()) {
  * because no weather feed covers college venues. One sentence for both
  * would have to be vague enough to be useless. These mirror the comments
  * already sitting on HIDDEN_VIEWS above. */
-const SIM_WHY = "the Sim Game plays the NFL, college football, the NHL, the NBA, college basketball and the UFC first; other leagues follow";
+const SIM_WHY = "the Sim Game plays the NFL, college football, the NHL, the NBA, college basketball, MLB and the UFC first; other leagues follow";
 const RACE_WHY = "the race pages are the NFL’s, the NBA’s, the NHL’s and college football’s playoffs, the NBA Cup and the NCAA tournament";
 const HIDDEN_WHY = {
   // The "likely" reasons LEFT both hoops entries 2026-08-31 — the claim
@@ -944,7 +945,8 @@ const HIDDEN_WHY = {
   // engine/cfb/props.py shipped. College has nothing left to explain
   // away here.
   cfb: {},
-  nfl: {}, mlb: { race: RACE_WHY, sim: SIM_WHY },
+  // MLB's Sim row LEFT this list 2026-12-02 when engine/simdiamond.py shipped.
+  nfl: {}, mlb: { race: RACE_WHY },
 };
 
 const SPORT_LABEL = { nfl: "the NFL", mlb: "MLB", nba: "the NBA",

@@ -250,19 +250,19 @@
    The live hockey page's arena (js/rinkcast.js) inside the broadcast card; who is on the ice beside it; both box
    scores under it, the live page's own cards. */
 /* hockey's seven games to pick from (and basketball's): a row of their own under the scoreboard */
-.srk .sg-kinds, .scr .sg-kinds { grid-column: 1 / -1; justify-content: center; }
+.srk .sg-kinds, .scr .sg-kinds, .sdm .sg-kinds { grid-column: 1 / -1; justify-content: center; }
 /* a phone's row scrolls sideways from its first game (a centred row that overflows hides its start) */
-@media (max-width: 520px) { .srk .sg-kinds, .scr .sg-kinds { justify-content: flex-start; } }
-.srk-main, .scr-main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; margin-top: 12px; }
-.srk-left, .scr-left { min-width: 0; }
-.srk-stagewrap, .scr-stagewrap { position: relative; }
-.srk-stage .gp-stage, .scr-stage .gp-stage { margin: 0; }
-.srk-before, .scr-before { padding: 40px 16px; text-align: center; color: var(--sg-dim); background: var(--sg-panel); }
-.srk-stagewrap .sg-banner, .scr-stagewrap .sg-banner { z-index: 3; }
-.srk-stagewrap .sg-start, .scr-stagewrap .sg-start { z-index: 4; }
-.srk-now, .scr-now { margin-top: 8px; }
-.srk-now:empty, .scr-now:empty { display: none; }
-.srk-ice, .scr-floor { display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 520px) { .srk .sg-kinds, .scr .sg-kinds, .sdm .sg-kinds { justify-content: flex-start; } }
+.srk-main, .scr-main, .sdm-main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; margin-top: 12px; }
+.srk-left, .scr-left, .sdm-left { min-width: 0; }
+.srk-stagewrap, .scr-stagewrap, .sdm-stagewrap { position: relative; }
+.srk-stage .gp-stage, .scr-stage .gp-stage, .sdm-stage .gp-stage { margin: 0; }
+.srk-before, .scr-before, .sdm-before { padding: 40px 16px; text-align: center; color: var(--sg-dim); background: var(--sg-panel); }
+.srk-stagewrap .sg-banner, .scr-stagewrap .sg-banner, .sdm-stagewrap .sg-banner { z-index: 3; }
+.srk-stagewrap .sg-start, .scr-stagewrap .sg-start, .sdm-stagewrap .sg-start { z-index: 4; }
+.srk-now, .scr-now, .sdm-now { margin-top: 8px; }
+.srk-now:empty, .scr-now:empty, .sdm-now:empty { display: none; }
+.srk-ice, .scr-floor, .sdm-order { display: flex; flex-direction: column; gap: 10px; }
 .srk-ice-h { margin: 0; }
 .srk-side h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 4px 8px; border-radius: var(--radius-sm);
   --srk-side-wash: linear-gradient(90deg, color-mix(in srgb, var(--c) 42%, transparent), transparent 80%);
@@ -290,7 +290,7 @@
 .srk-anchor { margin: 8px 0 0; }
 .srk-match { margin-top: 12px; }
 @media (max-width: 900px) {
-  .srk-main, .scr-main { grid-template-columns: 1fr; }
+  .srk-main, .scr-main, .sdm-main { grid-template-columns: 1fr; }
 }
 
 /* ---- THE NBA'S SIM GAME (js/simcourt.js, 2026-12-02) --------------------------------------------------------------
@@ -303,6 +303,22 @@
 .scr-lineups { margin-top: 12px; }
 /* a team's player table scrolls sideways on a phone rather than squeezing its seven columns */
 .scr-tw { overflow-x: auto; }
+
+/* ---- THE MLB'S SIM GAME (js/simdiamond.js, 2026-12-02) --------------------------------------------------------------
+   The live baseball page's ballpark (app.js pbpParkHTML, js/gamecast.js's pitches and balls in play) inside the
+   broadcast card; both lineups beside it (the hockey page's panel: .srk-side), the man at the plate lit and each side's
+   pitcher under its nine; both box scores under it, the live page's own cards. */
+.sdm-up { background: color-mix(in srgb, var(--c) 30%, transparent); }
+.srk-side li.sdm-up b { color: var(--sg-ink); }
+.sdm-mound { display: grid; grid-template-columns: 22px 1fr; grid-template-rows: auto auto; column-gap: 6px; margin-top: 4px;
+  padding: 4px; border-radius: var(--radius-sm); background: var(--sg-panel-2); }
+.sdm-mound b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sdm-mound small { grid-column: 2; font-size: 10px; color: var(--sg-dim); font-variant-numeric: tabular-nums; }
+.sdm-scoring li { flex-direction: column; align-items: flex-start; gap: 2px; font-size: 13px; }
+.sdm-scoring li small { color: var(--sg-dim); font-size: 11px; }
+/* the ballpark's card is tall (the photograph, the batted ball's tiles, the park, the at-bat and its pitches): the
+   button to start sits on the photograph, not in the middle of the card */
+.sdm-stagewrap .sg-start { bottom: auto; top: 190px; }
 
 /* ---- THE UFC'S SIM GAME (js/simfight.js, 2026-12-02) --------------------------------------------------------------
    The octagon drawn to the card's own cage, both men moving through it; the fight so far beside it, as a broadcast

@@ -389,7 +389,7 @@ def test_the_fight_log_reads_a_recent_bout_fresh_only_when_asked():
 
 def test_the_launcher_fights_the_card_and_reads_the_results_fresh():
     launch = (ROOT / "launch.py").read_text(encoding="utf-8")
-    assert 'SIM_LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb", "ufc")' in launch
+    assert 'SIM_LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb", "ufc", "mlb")' in launch
     assert '"simgame_ufc": _simgame_public("ufc"),' in launch
     body = launch[launch.index("def _auto_fight_history("):launch.index("def refresh_ufc(")]
     assert "_sim_fight_results(quiet)" in body and "_hist.fill_results(conn, owed)" in body

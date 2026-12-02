@@ -459,7 +459,7 @@ def test_the_sim_tab_and_the_game_page_button_are_open_for_college_basketball():
     cbb = why[why.index("  cbb: {"):why.index("},", why.index("  cbb: {"))]
     assert "sim:" not in cbb
     det = (ROOT / "web" / "js" / "detail.js").read_text()
-    assert 'const simOn = ["nfl", "cfb", "nhl", "nba", "cbb"].includes(state.sport)' in det
+    assert 'const simOn = ["nfl", "cfb", "nhl", "nba", "cbb", "mlb"].includes(state.sport)' in det
     assert 'state.sport === "nba" || state.sport === "cbb"' in det
     js = (ROOT / "web" / "js" / "simgame.js").read_text()
     assert 'cbb: "cbb_simindex.json"' in js and 'cbb: "cbb_simrecord.json"' in js

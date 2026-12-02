@@ -94,7 +94,7 @@
      viewer plays at a time. College's overtime has no clock and counts its periods (OT, 2OT, ...), and its box score
      counts a sack as the passer's carry (engine/simgame.rules). */
   let LG = "nfl";
-  const setLeague = (l) => { LG = l === "cfb" || l === "nhl" || l === "nba" || l === "cbb" || l === "ufc" ? l : "nfl"; };
+  const setLeague = (l) => { LG = l === "cfb" || l === "nhl" || l === "nba" || l === "cbb" || l === "ufc" || l === "mlb" ? l : "nfl"; };
   const qText = (q) => (q >= 5 ? (LG === "cfb" && q > 5 ? `${q - 4}OT` : "OT") : `Q${q}`);
   const clockOf = (r, s) => (LG === "cfb" && r[Q] >= 5 ? "" : clockText(s));
   const reduced = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -192,7 +192,9 @@
       return `ufc_sim_${date}_${man(g.away)}_${man(g.home)}.json`;
     }
     const code = (c) => String(c || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 6).toUpperCase();
-    return `${LG}_sim_${date}_${code(g.away)}_${code(g.home)}.json`;
+    // a doubleheader's later game has its own file (engine/simgameboard.file_name)
+    const leg = Number(g.game_number || 1);
+    return `${LG}_sim_${date}_${code(g.away)}_${code(g.home)}${leg > 1 && leg < 10 ? `_G${leg}` : ""}.json`;
   }
   const CACHE = new Map();
   async function loadSim(name) {
@@ -1017,12 +1019,13 @@
     setLeague(ctx.league || appState().sport);
     const g = ctx.game || {};
     el.dataset.game = ctx.slug || "";
-    const hockey = LG === "nhl", hoops = LG === "nba" || LG === "cbb", fight = LG === "ufc";
+    const hockey = LG === "nhl", hoops = LG === "nba" || LG === "cbb", fight = LG === "ufc", diamond = LG === "mlb";
     const head = ctx.bare ? "" : fight ? `<div class="section-title">Sim fight <span class="sub">— the typical fight of 10,000,
       fought five seconds at a time from tonight’s prices and each man’s numbers</span></div>`
       : `<div class="section-title">Sim game <span class="sub">— the median of 10,000 simulated games,
       played ${hockey ? "shot by shot from tonight’s line, each team’s shooters and goalies"
         : hoops ? "possession by possession from tonight’s line, each team’s rotation and shooters"
+        : diamond ? "pitch by pitch from tonight’s line, both lineups and the starters"
         : "snap by snap from tonight’s line and our board’s projections"}</span></div>`;
     if (ctx.locked) {
       el.innerHTML = `${head}<div class="card ms-locked sg-locked">${lockedHTML(g)}</div>`;
@@ -1043,6 +1046,15 @@
       if (window.QBSimRink) { go(); return; }
       el.innerHTML = `${head}<div class="card sg-wait"><span class="sg-spin"></span>Loading the simulated game…</div>`;
       if (typeof loadRoom === "function") loadRoom("js/simrink.js").then((ok) => { if (ok && window.QBSimRink && el.isConnected) go(); });
+      return;
+    }
+    // THE MLB'S GAME (2026-12-02) is played in the live baseball page's ballpark, pitch by pitch (js/simdiamond.js, loaded
+    // the first time)
+    if (diamond) {
+      const go = () => window.QBSimDiamond.mount(el, ctx, KIT, head);
+      if (window.QBSimDiamond) { go(); return; }
+      el.innerHTML = `${head}<div class="card sg-wait"><span class="sg-spin"></span>Loading the simulated game…</div>`;
+      if (typeof loadRoom === "function") loadRoom("js/simdiamond.js").then((ok) => { if (ok && window.QBSimDiamond && el.isConnected) go(); });
       return;
     }
     // THE NBA'S GAME (2026-12-02) is played on the live basketball page's court (js/simcourt.js, loaded the first time);
@@ -1083,6 +1095,14 @@
       the floor through each rotation, the win probability through the game, both box scores as they build — plus the
       upset, the nail-biter and the shootout, and every one of our picks on this game counted across the 10,000 games.
       It is part of the subscription.</div></div>`;
+    }
+    if (LG === "mlb") {
+      return `<div class="sg-tease"><div class="sg-tease-art" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div><b>Watch ${esc(g.away)} at ${esc(g.home)} before it is played.</b> Members see the typical game of 10,000 simulations
+      pitch by pitch in the ballpark — every pitch where it crossed the plate, every ball in play where it came down, the
+      runners, the count and the outs, both lineups with each man's line, the win probability through the game, both box
+      scores as they build — plus the upset, the slugfest, the pitchers' duel and extra innings, and every one of our picks
+      on this game counted across the 10,000 games. It is part of the subscription.</div></div>`;
     }
     if (LG === "nhl") {
       return `<div class="sg-tease"><div class="sg-tease-art" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -1725,11 +1745,11 @@
      can simulate." The list is the league's board: every game, when it starts and its line, and for a member what the
      10,000 games said (simgame_build's index). Each game opens a page of its own with the viewer on it. */
   const INDEX_NAME = { nfl: "nfl_simindex.json", cfb: "cfb_simindex.json", nhl: "nhl_simindex.json",
-    nba: "nba_simindex.json", cbb: "cbb_simindex.json", ufc: "ufc_simindex.json" };
+    nba: "nba_simindex.json", cbb: "cbb_simindex.json", ufc: "ufc_simindex.json", mlb: "mlb_simindex.json" };
   // The record (engine/simrecord): each game's last pregame sim, graded once its final and box score are in.
   // The UFC's (engine/simfightrecord): each bout's last sim before the bell, graded once its result is in.
   const RECORD_NAME = { nfl: "nfl_simrecord.json", cfb: "cfb_simrecord.json", nhl: "nhl_simrecord.json",
-    nba: "nba_simrecord.json", cbb: "cbb_simrecord.json", ufc: "ufc_simrecord.json" };
+    nba: "nba_simrecord.json", cbb: "cbb_simrecord.json", ufc: "ufc_simrecord.json", mlb: "mlb_simrecord.json" };
   const INDEX = { at: 0, doc: null, league: "" }, RECORD = { at: 0, doc: null, league: "" };
   async function loadKept(cache, name, league, ok) {
     if (!name) return null;
@@ -1809,6 +1829,12 @@
       attempts, and three judges scoring every round — from tonight's prices, our method model and each man's record, in
       this card's own cage. Open one to watch the typical fight in the octagon, with both men's fight stats as they build,
       the judges' cards, how and when the 10,000 fights ended and each of our markets counted across them.</p>`
+      : league === "mlb" ? `<p class="sgl-lede">Every game on the board is played 10,000 times, plate appearance by
+      plate appearance, from its line, both lineups, the probable starters and the bullpens behind them, each hitter's
+      own results against each pitcher's by hand, this park, the weather and the plate umpire, and our board's
+      projections. Open one to watch the typical game in the ballpark pitch by pitch, with every ball in play where it
+      came down, both box scores as they build, the win chance through the game and each of our picks counted across all
+      10,000 games.</p>`
       : league === "nhl" ? `<p class="sgl-lede">Every game on the board is played 10,000 times, shift by shift and
       shot by shot, from its line, each team's shooters and goalies, and our board's projections. Open one to watch the
       typical game on the rink, with who is on the ice every shift, both box scores as they build, the win chance through
@@ -1911,7 +1937,7 @@
         each player's real line landed inside the range the 10,000 games gave him.</p>`;
     }
     const w = s.winner || {}, e = s.abs_err || {}, recTiles = [];
-    const unit = rec.league === "nhl" ? "goals" : "pts";
+    const unit = rec.league === "nhl" ? "goals" : rec.league === "mlb" ? "runs" : "pts";
     recTiles.push([`${w.right} of ${w.of}`, "winners called"]);
     recTiles.push([`${n1(e.margin)} ${unit}`, "average miss on the margin"]);
     recTiles.push([`${n1(e.total)} ${unit}`, "average miss on the total"]);
@@ -1920,7 +1946,8 @@
     if (nAll) recTiles.push([pct(nIn / nAll), "of player lines inside their range (8 in 10 is right)"]);
     if (s.tds) {
       const said = n1(s.tds.said * s.tds.n);
-      recTiles.push([`${Math.round(s.tds.scored * s.tds.n)} scored`, `${rec.league === "nhl" ? "goal" : "touchdown"} scorers (the sims expected ${said})`]);
+      recTiles.push(rec.league === "mlb" ? [`${Math.round(s.tds.scored * s.tds.n)} homered`, `hitters with a home run (the sims expected ${said})`]
+        : [`${Math.round(s.tds.scored * s.tds.n)} scored`, `${rec.league === "nhl" ? "goal" : "touchdown"} scorers (the sims expected ${said})`]);
     }
     if (s.props) recTiles.push([pct(s.props.won), `of our picks won (the sims said ${pct(s.props.sim)})`]);
     return `${head}<div class="sgr-tiles">${recTiles.map(([b, l]) => `<div class="sgr-tile"><b>${esc(b)}</b><span>${esc(l)}</span></div>`)
@@ -2025,6 +2052,7 @@
     if (!slug) {
       if (sub) sub.textContent = league === "ufc" ? "— every bout fought 10,000 times, five seconds at a time"
         : league === "nhl" ? "— every game played 10,000 times, shot by shot"
+        : league === "mlb" ? "— every game played 10,000 times, pitch by pitch"
         : league === "nba" || league === "cbb" ? "— every game played 10,000 times, possession by possession"
         : "— every game played 10,000 times, snap by snap";
       host.innerHTML = listHTML(league);
@@ -2048,7 +2076,8 @@
       locked: !!(d.locked && d.locked.game_reports) });
   }
   window.renderSim = renderSim;
-  // the NHL's viewer (js/simrink.js) and the NBA's (js/simcourt.js) draw with these
+  // the NHL's viewer (js/simrink.js), the NBA's (js/simcourt.js), the UFC's (js/simfight.js) and the MLB's
+  // (js/simdiamond.js) draw with these
   const KIT = { loadSim, fileFor, teamInfo, brandColours, mark, lockedHTML: (g) => lockedHTML(g), skippedOf, notYet };
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame,

@@ -55,6 +55,17 @@ BAND_STATS += ("min", "pts", "reb", "ast")
 MARKET_STATS.update({"pts": ("pts",), "reb": ("reb",), "ast": ("ast",), "fg3m": ("fg3m",), "stl": ("stl",),
                      "blk": ("blk",), "tov": ("tov",), "pra": ("pts", "reb", "ast"), "pts_reb": ("pts", "reb"),
                      "pts_ast": ("pts", "ast"), "reb_ast": ("reb", "ast")})
+#: BASEBALL'S (engine/simdiamond, 2026-12-02): only what the MLB logs carry of a game (engine/ingest MLB_BOX_MARKETS):
+#: a hitter's hits, total bases, home runs and plate appearances, a pitcher's outs and strikeouts. A simulated line
+#: the logs do not carry (a hitter's walks or runs, a pitcher's earned runs) is never graded, as a missing number
+#: would read as a zero. The band is read on the total bases, the plate appearances, the outs and the strikeouts.
+MLB_GRADED = ("hits", "total_bases", "home_runs", "pa", "outs", "strikeouts_pitched")
+BAND_STATS += ("total_bases", "pa", "outs", "strikeouts_pitched")
+#: A simulated line's name in the logs where the two differ: a pitcher's strikeouts are the sim's
+#: strikeouts_pitched (a hitter's own are its strikeouts), the logs' strikeouts.
+LOG_NAME = {"strikeouts_pitched": "strikeouts"}
+MARKET_STATS.update({"hits": ("hits",), "total_bases": ("total_bases",), "home_runs": ("home_runs",),
+                     "strikeouts": ("strikeouts",), "outs": ("outs",), "pitcher_outs": ("outs",)})
 #: The markets a one-or-more chance is graded on.
 ANYTIME = ("anytime_td", "anytime_goal")
 
@@ -75,9 +86,10 @@ def margin_pit(sim: dict, margin: int) -> float | None:
     with it (``margin_hist``: margins of -30 to 30, the ends holding everything past them)."""
     hist = sim.get("margin_hist") or []
     n = sum(hist)
-    # football's margins run -30 to 30, hockey's -6 to 6 (engine/simrink): the ends hold everything past them
+    # football's margins run -30 to 30, hockey's -6 to 6 (engine/simrink), baseball's -8 to 8 (engine/simdiamond):
+    # the ends hold everything past them
     half = (len(hist) - 1) // 2
-    if len(hist) not in (61, 13) or not n:
+    if len(hist) not in (61, 13, 17) or not n:
         return None
     m = max(-half, min(half, int(margin)))
     return round((sum(hist[:m + half]) + 0.5 * hist[m + half]) / n, 4)
@@ -141,16 +153,21 @@ def grade_players(sim: dict, lines: dict) -> tuple[list, list]:
     """Each played player's simulated lines beside his real ones, and each touchdown chance beside whether he
     scored. A player with no line in the box score did not play and is left out."""
     rows, tds = [], []
+    mlb = sim.get("league") == "mlb"
+    graded = MLB_GRADED if mlb else GRADED
     for p in sim.get("players") or []:
         got = lines.get(name_key(p.get("name")))
         if got is None:
             continue
         for st, q in (p.get("lines") or {}).items():
-            if st not in GRADED or not isinstance(q, dict):
+            if st not in graded or not isinstance(q, dict):
+                continue
+            if mlb and LOG_NAME.get(st, st) not in got:
+                # a baseball player's logs carry the markets his props were built on: one not on file is not a zero
                 continue
             rows.append({"name": p["name"], "side": p.get("side"), "pos": p.get("pos"), "stat": st,
                          "p10": q.get("p10"), "p50": q.get("p50"), "p90": q.get("p90"), "mean": q.get("mean"),
-                         "actual": float(got.get(st) or 0.0)})
+                         "actual": float(got.get(LOG_NAME.get(st, st)) or 0.0)})
         if p.get("td") is not None and p.get("pos") != "QB":
             scored = float(got.get("rush_td") or 0.0) + float(got.get("rec_td") or 0.0)
             tds.append({"name": p["name"], "side": p.get("side"), "p": p["td"], "hit": 1.0 if scored > 0 else 0.0})
@@ -158,6 +175,10 @@ def grade_players(sim: dict, lines: dict) -> tuple[list, list]:
             # a hockey skater's chance of a goal, graded the same way
             tds.append({"name": p["name"], "side": p.get("side"), "p": p["goal"],
                         "hit": 1.0 if float(got.get("goals") or 0.0) > 0 else 0.0})
+        elif p.get("homer") is not None and "home_runs" in got:
+            # a hitter's chance of a home run (engine/simdiamond), graded the same way
+            tds.append({"name": p["name"], "side": p.get("side"), "p": p["homer"],
+                        "hit": 1.0 if float(got.get("home_runs") or 0.0) > 0 else 0.0})
     return rows, tds
 
 
@@ -350,21 +371,36 @@ KEEP_KEYS = ("version", "trials", "away", "home", "spread", "total", "implied", 
              "league", "p_so", "p_reg", "p_first_period", "p_en", "p_comeback", "market", "units", "goalie_factor",
              "sog_target", "vol",
              # basketball's (engine/simcourt): the first half and quarter, the pace, a tie after regulation
-             "first_half", "first_quarter", "pace", "p_reg_tie")
+             "first_half", "first_quarter", "pace", "p_reg_tie",
+             # baseball's (engine/simdiamond): the run line, extra innings, the first inning and the first five, the
+             # hits, and which game of a doubleheader it was
+             "run_line", "p_under", "p_extras", "p_nrfi", "first_five", "hits", "game_number")
 _CLUB = re.compile(r"^[A-Z0-9]{2,6}$")
-#: The box score's markets the record reads (a player's lines, and the defenders' tackles).
-LINE_MARKETS = GRADED + ("tackles_ast",)
+#: The box score's markets the record reads (a player's lines, the defenders' tackles, and baseball's: its pitchers'
+#: strikeouts are the logs' strikeouts).
+LINE_MARKETS = tuple(dict.fromkeys(GRADED + ("tackles_ast",)
+                                   + tuple(LOG_NAME.get(s, s) for s in MLB_GRADED)))
 
 
 def _sport(league) -> str:
-    return league if league in ("cfb", "nhl", "nba", "cbb") else "nfl"
+    return league if league in ("cfb", "nhl", "nba", "cbb", "mlb") else "nfl"
 
 
-def path_for(where, day: str, away: str, home: str, league: str = "nfl"):
+def leg_of(sim: dict) -> int:
+    """Which game of the day's pair it is: 1, or a doubleheader's later game (baseball's ``game_number``)."""
+    try:
+        return max(1, int(sim.get("game_number") or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def path_for(where, day: str, away: str, home: str, league: str = "nfl", leg: int = 1):
+    """`<day>_<AWAY>_<HOME>.json.gz`; a doubleheader's later game `<day>_<AWAY>_<HOME>_G<n>.json.gz`."""
     from pathlib import Path
     if not (_DAY.match(str(day or "")) and _CLUB.match(str(away or "")) and _CLUB.match(str(home or ""))):
         return None
-    return Path(where) / DIR / _sport(league) / f"{day}_{away}_{home}.json.gz"
+    tail = f"_G{int(leg)}" if int(leg or 1) > 1 else ""
+    return Path(where) / DIR / _sport(league) / f"{day}_{away}_{home}{tail}.json.gz"
 
 
 def _read(path):
@@ -398,12 +434,37 @@ def save_pregame(where, doc: dict, inputs: dict | None = None, league: str = "nf
     played again before it starts: the last one before kickoff is the one graded). Its inputs are kept beside it,
     so a later engine can play the same game from the same numbers (engine/simfit). Never raises."""
     try:
-        p = path_for(where, str(doc.get("date") or ""), doc.get("away"), doc.get("home"), league)
+        p = path_for(where, str(doc.get("date") or ""), doc.get("away"), doc.get("home"), league, leg_of(doc))
         if p is None:
             return False
         return _write(p, {"sim": {k: doc.get(k) for k in KEEP_KEYS if k in doc}, "inputs": inputs, "graded": None})
     except Exception:                                         # noqa: BLE001
         return False
+
+
+_LEG_ID = re.compile(r"-G(\d+)$")
+
+
+def _leg_of_id(game_id) -> int:
+    """A baseball row's game of the day off its id: "-G2" ends a doubleheader's second game's (engine/ingest)."""
+    m = _LEG_ID.search(str(game_id or ""))
+    return int(m.group(1)) if m else 1
+
+
+def _mlb_final(conn, sim: dict, day) -> dict | None:
+    """Baseball's final: its row is named AWAY@HOME (a doubleheader's later game "-G<n>") and filed under its day,
+    read on the simulation's day first, then a day either side."""
+    import datetime as _dt
+    leg = leg_of(sim)
+    want = f"{sim.get('away')}@{sim.get('home')}" + (f"-G{leg}" if leg > 1 else "")
+    for k in (0, -1, 1):
+        row = conn.execute("SELECT season, period, home_score, away_score FROM games WHERE sport='mlb' AND game_id=? "
+                           "AND period=? AND home_score IS NOT NULL AND away_score IS NOT NULL",
+                           (want, str(day + _dt.timedelta(days=k)))).fetchone()
+        if row is not None:
+            return {"away": int(row[3]), "home": int(row[2]), "season": int(row[0]), "period": str(row[1]),
+                    "leg": leg}
+    return None
 
 
 def final_for(conn, sim: dict, league: str = "nfl") -> dict | None:
@@ -415,6 +476,8 @@ def final_for(conn, sim: dict, league: str = "nfl") -> dict | None:
         day = _dt.date.fromisoformat(str(sim.get("date"))[:10])
     except ValueError:
         return None
+    if _sport(league) == "mlb":
+        return _mlb_final(conn, sim, day)
     season = day.year if day.month > 2 else day.year - 1
     if _sport(league) in ("nhl", "nba", "cbb"):
         from .seasons import season_of
@@ -462,6 +525,13 @@ def lines_for(conn, final: dict, home: str, away: str, league: str = "nfl") -> d
                                  *LINE_MARKETS)).fetchall()
             if rows:
                 break
+    elif _sport(league) == "mlb":
+        # baseball's logs are filed under the game's day; a doubleheader's later game's ids end "-G<n>"
+        leg = int(final.get("leg") or 1)
+        rows = conn.execute(f"SELECT player, market, value, game_id FROM player_game_logs WHERE sport='mlb' "
+                            f"AND period=? AND team IN (?,?) AND opponent IN (?,?) AND market IN ({marks})",
+                            (str(final["period"]), home, away, home, away, *LINE_MARKETS)).fetchall()
+        rows = [r for r in rows if _leg_of_id(r[3]) == leg]
     elif league == "cfb":
         # college files a game under its day (a night game's logs a day either side of the schedule's, step AHV)
         import datetime as _dt

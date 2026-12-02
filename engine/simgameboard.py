@@ -35,7 +35,7 @@ ABSENT_GAMES = 3
 #: The leagues the Sim Game plays (simgame_build --league): the NFL, and since 2026-12-02 college football, the NHL,
 #: the NBA, college basketball and the UFC (its bouts read and graded by their own modules: engine/simfightboard,
 #: engine/simfightrecord; its files under this module's prefix, kept_files).
-LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb", "ufc")
+LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb", "ufc", "mlb")
 #: The file a game is kept in, under data/built (members only, served at /api/board/<name>): one prefix a league.
 PREFIX = "nfl_sim_"
 
@@ -49,12 +49,17 @@ def prefix(league: str = "nfl") -> str:
 
 
 def file_name(game: dict, league: str = "nfl") -> str:
-    """``<league>_sim_<date>_<away>_<home>.json``; only letters, digits and dashes, so the name can never
-    be anything but a file in the members' folder."""
+    """``<league>_sim_<date>_<away>_<home>.json``, a doubleheader's later game ``..._<home>_G<n>.json`` (baseball's
+    ``game_number``); only letters, digits and dashes, so the name can never be anything but a file in the members'
+    folder."""
     date = re.sub(r"[^0-9-]", "", str(game.get("date") or ""))[:10]
     away = re.sub(r"[^A-Za-z0-9]", "", str(game.get("away") or ""))[:6].upper()
     home = re.sub(r"[^A-Za-z0-9]", "", str(game.get("home") or ""))[:6].upper()
-    return f"{prefix(league)}{date}_{away}_{home}.json"
+    try:
+        leg = int(game.get("game_number") or 1)
+    except (TypeError, ValueError):
+        leg = 1
+    return f"{prefix(league)}{date}_{away}_{home}{f'_G{leg}' if 1 < leg < 10 else ''}.json"
 
 
 def inputs_key(inputs: dict, version: int, trials: int) -> str:

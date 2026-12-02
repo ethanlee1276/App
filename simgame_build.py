@@ -5,7 +5,8 @@ nhl``, every priced NHL game, shift by shift and shot by shot: engine/simrink, i
 ``--league nba``, every priced NBA game, possession by possession: engine/simcourt, its inputs engine/simcourtboard;
 with ``--league cbb``, every priced college basketball game the same way, by college's rules: two halves, a 30-second
 clock, five fouls out, the one-and-one; with ``--league ufc``, every bout on the UFC card, fought in five-second steps:
-engine/simfight, its inputs engine/simfightboard, its record engine/simfightrecord).
+engine/simfight, its inputs engine/simfightboard, its record engine/simfightrecord; with ``--league mlb``, every priced
+MLB game, plate appearance by plate appearance: engine/simdiamond, its inputs engine/simdiamondboard).
 
 Ethan, 2026-12-01: "...users can visually see a fully simulated game like this video. We will take
 the median of the 10000 games we simulate and display it visually..." engine/simgame plays the games
@@ -21,6 +22,7 @@ the same door the game report's board comes through), which the game page draws 
     python3 simgame_build.py --league nba        # the NBA's board (2026-12-02): engine/simcourt
     python3 simgame_build.py --league cbb        # college basketball's board (2026-12-02), by college's rules
     python3 simgame_build.py --league ufc        # the UFC card (2026-12-02): engine/simfight
+    python3 simgame_build.py --league mlb        # the MLB's board (2026-12-02): engine/simdiamond
 
 A GAME IS PLAYED AGAIN ONLY WHEN WHAT IT IS PLAYED FROM CHANGES (the line to the half point, a
 profile, a projection, who is out: simgameboard.inputs_key). The rest are kept, so a sweep that
@@ -75,11 +77,12 @@ KEEP_DAYS = 3
 INDEX_NAME = "nfl_simindex.json"
 #: Each league's board (its public file; the private copy beside it is read first, board_doc).
 BOARDS = {"nfl": "web/data/recommendations.json", "cfb": "web/data/cfb.json", "nhl": "web/data/nhl.json",
-          "nba": "web/data/nba.json", "cbb": "web/data/cbb.json", "ufc": "web/data/ufc.json"}
+          "nba": "web/data/nba.json", "cbb": "web/data/cbb.json", "ufc": "web/data/ufc.json",
+          "mlb": "web/data/mlb_recommendations.json"}
 #: The leagues the Sim Game plays, and what each is called on the build's line.
-LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb", "ufc")
+LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb", "ufc", "mlb")
 NAMES = {"nfl": "NFL", "cfb": "college football", "nhl": "NHL", "nba": "NBA", "cbb": "college basketball",
-         "ufc": "UFC"}
+         "ufc": "UFC", "mlb": "MLB"}
 
 
 def index_name(league: str = "nfl") -> str:
@@ -350,12 +353,16 @@ def main(argv=None) -> int:
         return 0
     hockey = league == "nhl"
     hoops = league in ("nba", "cbb")
+    diamond = league == "mlb"
     if hockey:
         from engine import simrink as R, simrinkboard as RB
         games = RB.board_games(board)
     elif hoops:
         from engine import simcourt as C, simcourtboard as CB
         games = CB.board_games(board)
+    elif diamond:
+        from engine import simdiamond as Dm, simdiamondboard as DMB
+        games = DMB.board_games(board)
     else:
         games = SB.board_games(board)
     if args.game:
@@ -368,11 +375,15 @@ def main(argv=None) -> int:
         print(f"  Sim Game: no priced games on the board (removed {removed} old file(s))")
         note_pass(state, result="no games", removed=removed, graded=rec.get("graded", 0), record=rec.get("record", 0))
         return 0
-    engine = R if hockey else C if hoops else S
+    engine = R if hockey else C if hoops else Dm if diamond else S
     trials = args.trials or engine.TRIALS
+    injuries = _load(ROOT / "web" / "data" / "injuries.json") or {}
     conn = _db.connect()
     try:
-        latest = conn.execute("SELECT MAX(season) FROM player_game_logs WHERE sport=?", (league,)).fetchone()[0]
+        # baseball's games are played off its play-by-play (mlb_pa), the other leagues' off their game logs
+        latest = conn.execute("SELECT MAX(season) FROM mlb_pa" if diamond else
+                              "SELECT MAX(season) FROM player_game_logs WHERE sport=?",
+                              () if diamond else (league,)).fetchone()[0]
         if latest is None:
             print(f"  Sim Game: no {name} logs — nothing to play")
             note_pass(state, result="no logs")
@@ -390,6 +401,10 @@ def main(argv=None) -> int:
             # every player's rates, his zones and spots and when in a game his shots come (his share of the floor
             # through it), read once for the slate (player_game_logs; nba_shots, college's cbb_shots)
             rates = CB.player_rates(conn, teams, seasons, league=league)
+        elif diamond:
+            # each hitter's and pitcher's plate appearances by hand and where his balls in play go, each pitcher's
+            # mix, the steals and each club's bullpen, read once for the slate (mlb_pa, mlb_pitches, mlb_bat_games)
+            data = DMB.read(conn, games, board, injuries)
         else:
             logs = SB.team_logs(conn, teams, seasons, league)
             # each throw's route: the route chart's targets (engine/simroutes), read once for the slate (the
@@ -399,7 +414,6 @@ def main(argv=None) -> int:
                 routes = simroutes.read(conn, teams, int(latest))
     finally:
         conn.close()
-    injuries = _load(ROOT / "web" / "data" / "injuries.json") or {}
     faces = SB.faces(board)
     if hockey:
         proj = RB.projections(board)
@@ -431,6 +445,19 @@ def main(argv=None) -> int:
             out_ = CB.out_players(g, injuries, league)
             return [c for c in (g["away"], g["home"])
                     if len(CB.team_inputs(c, g, rates, proj, out_, league)["players"]) < 8]
+    elif diamond:
+        def make_inputs(g):
+            return DMB.game_inputs(g, data)
+
+        def key_of(inputs):
+            return DMB.inputs_key(inputs, Dm.VERSION, trials)
+
+        def run_one(g, inputs, tickets):
+            return Dm.run(inputs, trials=trials, date=g["date"], props=DMB.game_props(board, g), parlays=tickets)
+
+        def short_sides(g):
+            # the side (or sides) with no nine on file or no probable starter
+            return DMB.short_sides(g, data)
     else:
         out = SB.out_players(injuries, league)
         proj, tds = SB.projections(board), SB.td_chances(board)
@@ -467,7 +494,7 @@ def main(argv=None) -> int:
         if inputs is None:
             missing += 1
             skipped.append({"file": fname, "away": g["away"], "home": g["home"], "date": g["date"],
-                             "short": short_sides(g) if hoops else []})
+                             "short": short_sides(g) if hoops or diamond else []})
             continue
         if g["state"] not in ("pre", "") and have:
             under_way += 1
@@ -476,7 +503,8 @@ def main(argv=None) -> int:
         if have and have.get("key") == key and not args.force:
             same += 1
             # a game played before the record was kept goes into it as it stands (the same inputs played it)
-            rp = SR.path_for(full_dir, str(have.get("date") or ""), have.get("away"), have.get("home"), league)
+            rp = SR.path_for(full_dir, str(have.get("date") or ""), have.get("away"), have.get("home"), league,
+                             SR.leg_of(have))
             if pregame and rp is not None and not rp.exists():
                 SR.save_pregame(full_dir, have, inputs, league)
             continue
@@ -492,6 +520,9 @@ def main(argv=None) -> int:
         doc.update({"key": key, "date": g["date"], "kickoff": g["kickoff"],
                     "built_at": dt.datetime.now().isoformat(timespec="seconds"),
                     "faces": {str(i): faces[r[0]] for i, r in enumerate(doc["roster"]) if r[0] in faces}})
+        if int(g.get("game_number") or 1) > 1:
+            # a doubleheader's later game: its own file and its own grade (simgameboard.file_name, simrecord.leg_of)
+            doc["game_number"] = int(g["game_number"])
         write(full_dir, fname, doc)
         if pregame:
             SR.save_pregame(full_dir, doc, inputs, league)

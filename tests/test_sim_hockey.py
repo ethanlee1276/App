@@ -670,7 +670,7 @@ def test_the_sim_tab_and_the_game_page_button_are_open_for_the_nhl():
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]
     assert '  nhl: ["longshots", "weather"],' in hv
     det = (ROOT / "web" / "js" / "detail.js").read_text()
-    assert 'const simOn = ["nfl", "cfb", "nhl", "nba", "cbb"].includes(state.sport) && g.home && g.away' in det
+    assert 'const simOn = ["nfl", "cfb", "nhl", "nba", "cbb", "mlb"].includes(state.sport) && g.home && g.away' in det
     js = (ROOT / "web" / "js" / "simgame.js").read_text()
     assert 'nhl: "nhl_simindex.json"' in js and 'nhl: "nhl_simrecord.json"' in js
     assert 'loadRoom("js/simrink.js")' in js and "window.QBSimRink.mount(el, ctx, KIT, head)" in js
