@@ -738,7 +738,32 @@
       return `<div class="srk-side" style="--c:${esc(st.brand[side])}"><h4>${KIT.mark([sim.away, sim.home][side], 20)} ${esc([sim.away, sim.home][side])}
         <small>${esc(state)}</small></h4><ul>${rows}</ul></div>`;
     };
-    el.innerHTML = `<h4 class="srk-ice-h">On the floor <small>the sim plays every substitution</small></h4>${col(0)}${col(1)}`;
+    el.innerHTML = `<h4 class="srk-ice-h">On the floor <small>the sim plays every substitution</small></h4>${col(0)}${col(1)}${
+      picksNowHTML(sim, T_, over)}`;
+  }
+
+  /* OUR PICKS IN THIS GAME (2026-12-02, as js/simgame.js picksNowHTML): each pick we post on the game followed through
+     the game on the court — his number so far against the line, won once an over clears it or lost once an under
+     passes it, the rest at the final. One game of the 10,000: the table under the court keeps each pick's share. */
+  const PICK_SUM = { pts: ["pts"], points: ["pts"], reb: ["oreb", "dreb"], rebounds: ["oreb", "dreb"], ast: ["ast"],
+    assists: ["ast"], fg3m: ["tpm"], threes: ["tpm"], pra: ["pts", "oreb", "dreb", "ast"],
+    pts_reb_ast: ["pts", "oreb", "dreb", "ast"], pts_reb: ["pts", "oreb", "dreb"], pts_ast: ["pts", "ast"],
+    reb_ast: ["oreb", "dreb", "ast"], stl: ["stl"], blk: ["blk"], tov: ["tov"], stl_blk: ["stl", "blk"] };
+  const nameKey = (n) => String(n || "").toLowerCase().replace(/[^a-z]/g, "");
+  function picksNowHTML(sim, T_, done) {
+    const ro = sim.roster || [];
+    const idx = new Map(ro.map((r, i) => [nameKey(r[0]), i]));
+    const rows = (sim.props || []).map((r) => {
+      const keys = PICK_SUM[r.market], i = idx.get(nameKey(r.player)), line = Number(r.line);
+      if (!keys || i == null || !Number.isFinite(line)) return "";
+      const x = (T_ && T_.P.get(i)) || {};
+      const v = keys.reduce((a, k) => a + (Number(x[k]) || 0), 0), under = String(r.side || "").toLowerCase() === "under";
+      const state = v > line ? (under ? "miss" : "hit") : !done ? "" : v === line ? "push" : under ? "hit" : "miss";
+      return `<div class="sg-bx-row sg-pk${state ? ` ${state}` : ""}"><small>${esc(`${under ? "Under" : "Over"} ${r.line} ${
+        MARKET[r.market] || r.market}`.toUpperCase())}</small><b>${esc(ro[i][0])}</b><span>${v}${
+        state === "hit" ? " ✓" : state === "miss" ? " ✗" : ""}</span></div>`;
+    }).filter(Boolean);
+    return rows.length ? `<div class="sg-bx-title sg-pk-title">OUR PICKS IN THIS GAME</div>${rows.join("")}` : "";
   }
 
   /* The home side's chance through the game: a dot a minute and at every basket (engine/simcourt.replay `wp`). */
@@ -983,5 +1008,6 @@
   }
 
   window.QBSimCourt = { mount, build,
-    _test: { decode, tally, boxOf, teamStatsOf, stateFor, rowAt, leftIn, perShort, bannerFor, statsHTML, dOf, lineups, use } };
+    _test: { decode, tally, boxOf, teamStatsOf, stateFor, rowAt, leftIn, perShort, bannerFor, statsHTML, dOf, lineups, use,
+      picksNowHTML } };
 })();

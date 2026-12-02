@@ -546,6 +546,46 @@ def test_the_page_counts_the_box_score_as_the_engine_does():
             assert team["value"] == f"{fg[0]}-{fg[1]}"
 
 
+def test_our_picks_are_followed_through_the_game_on_the_court():
+    """The court's floor panel follows each of our picks through the game being played (picksNowHTML): his number so
+    far, won once an over clears the line or lost once an under passes it, and the rest settled at the final."""
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simcourt.js").read_text()
+    sim = {"roster": [["Star Guard", 0, "G"], ["Big Center", 1, "C"], ["Wing Shooter", 1, "F"]],
+           "props": [{"player": "Star Guard", "market": "pts", "side": "OVER", "line": 22.5},
+                     {"player": "Big Center", "market": "reb", "side": "UNDER", "line": 9.5},
+                     {"player": "Wing Shooter", "market": "fg3m", "side": "OVER", "line": 2.5},
+                     {"player": "Star Guard", "market": "pra", "side": "UNDER", "line": 40.5},
+                     {"player": "Nobody", "market": "pts", "side": "OVER", "line": 10.5},
+                     {"player": "Big Center", "market": "dunks", "side": "OVER", "line": 1.5}]}
+    stats = {"0": {"pts": 24, "oreb": 1, "dreb": 4, "ast": 7}, "1": {"pts": 12, "oreb": 4, "dreb": 7},
+             "2": {"pts": 6, "tpm": 2}}
+    prog = ("global.window = global; global.document = {};\n" + js + "\n"
+            "const [S, X] = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T_ = { P: new Map(Object.entries(X).map(([k, v]) => [Number(k), v])) };\n"
+            "const T = window.QBSimCourt._test;\n"
+            "process.stdout.write(JSON.stringify({mid: T.picksNowHTML(S, T_, false),"
+            " end: T.picksNowHTML(S, T_, true)}));")
+    r = subprocess.run([node, "-e", prog], input=json.dumps([sim, stats]), capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    mid, end = got["mid"], got["end"]
+    assert "OUR PICKS IN THIS GAME" in mid and mid.count('class="sg-bx-row sg-pk') == 4, mid
+    assert "Nobody" not in mid and "DUNKS" not in mid
+    # the scorer's over has cleared; the center's boards (4 + 7) have passed his under; the rest are open
+    assert 'sg-pk hit"><small>OVER 22.5 POINTS</small><b>Star Guard</b><span>24 ✓' in mid, mid
+    assert 'sg-pk miss"><small>UNDER 9.5 REBOUNDS</small><b>Big Center</b><span>11 ✗' in mid, mid
+    assert '"sg-bx-row sg-pk"><small>OVER 2.5 THREES</small><b>Wing Shooter</b><span>2</span>' in mid, mid
+    assert '"sg-bx-row sg-pk"><small>UNDER 40.5 PTS + REB + AST</small><b>Star Guard</b><span>36</span>' in mid, mid
+    # at the final: the open over lost and the open under won
+    assert 'sg-pk miss"><small>OVER 2.5 THREES</small><b>Wing Shooter</b><span>2 ✗' in end, end
+    assert 'sg-pk hit"><small>UNDER 40.5 PTS + REB + AST</small><b>Star Guard</b><span>36 ✓' in end, end
+    assert "picksNowHTML(sim, T_, over)" in js
+
+
 def test_the_sim_tab_and_the_game_page_button_are_open_for_the_nba():
     app = (ROOT / "web" / "js" / "app.js").read_text()
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]
