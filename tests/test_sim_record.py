@@ -215,7 +215,7 @@ def test_a_final_is_matched_on_its_clubs_and_its_day():
 
 def test_the_build_keeps_each_pregame_game_and_writes_the_record():
     build = (ROOT / "simgame_build.py").read_text(encoding="utf-8")
-    assert build.count("SR.save_pregame(full_dir,") == 2 and build.count("rec = record_pass(full_dir)") == 2
+    assert build.count("SR.save_pregame(full_dir,") == 2 and build.count("rec = record_pass(full_dir, league)") == 2
     assert 'pregame = g["state"] in ("pre", "")' in build
     from engine import simgameboard as SB
     assert {"graded", "record"} <= set(SB.STATE_KEYS)

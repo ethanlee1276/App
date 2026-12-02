@@ -90,7 +90,13 @@
   const pct = (x, d = 0) => `${(100 * (Number(x) || 0)).toFixed(d)}%`;
   const ord = (n) => ["", "1ST", "2ND", "3RD", "4TH"][n] || `${n}TH`;
   const clockText = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-  const qText = (q) => (q >= 5 ? "OT" : `Q${q}`);
+  /* THE LEAGUE ON SHOW (2026-12-02: college football's Sim Game beside the NFL's). Set by mount and renderSim; one
+     viewer plays at a time. College's overtime has no clock and counts its periods (OT, 2OT, ...), and its box score
+     counts a sack as the passer's carry (engine/simgame.rules). */
+  let LG = "nfl";
+  const setLeague = (l) => { LG = l === "cfb" ? "cfb" : "nfl"; };
+  const qText = (q) => (q >= 5 ? (LG === "cfb" && q > 5 ? `${q - 4}OT` : "OT") : `Q${q}`);
+  const clockOf = (r, s) => (LG === "cfb" && r[Q] >= 5 ? "" : clockText(s));
   const reduced = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   function short(name) {
@@ -103,12 +109,13 @@
     return (parts[parts.length - 1] || "").toUpperCase();
   }
   function teamInfo(code) {
-    const t = (typeof teamsForSport === "function" ? teamsForSport("nfl") : {})[code] || {};
-    return { code, nick: t.nick || code, name: t.name || code, primary: t.primary || "#5a6b7d",
-      secondary: t.secondary || "#202020", tertiary: t.tertiary || "#cccccc" };
+    const t = (typeof teamsForSport === "function" ? teamsForSport(LG) : {})[code] || {};
+    // a college school carries its first colour and an alternate (the board's teams), no third
+    return { code, nick: t.nick || t.school || code, name: t.name || code, primary: t.primary || "#5a6b7d",
+      secondary: t.secondary || t.alt || "#202020", tertiary: t.tertiary || "#cccccc" };
   }
   function mark(code, size) {
-    return typeof teamMarkIn === "function" ? teamMarkIn("nfl", code, size) : `<b class="sg-code">${esc(code)}</b>`;
+    return typeof teamMarkIn === "function" ? teamMarkIn(LG, code, size) : `<b class="sg-code">${esc(code)}</b>`;
   }
   function rgb(hex) {
     const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
@@ -180,7 +187,7 @@
   function fileFor(g) {
     const date = String(g.date || "").replace(/[^0-9-]/g, "").slice(0, 10);
     const code = (c) => String(c || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 6).toUpperCase();
-    return `nfl_sim_${date}_${code(g.away)}_${code(g.home)}.json`;
+    return `${LG}_sim_${date}_${code(g.away)}_${code(g.home)}.json`;
   }
   const CACHE = new Map();
   async function loadSim(name) {
@@ -266,7 +273,8 @@
     if (k === TOUT) return { tag: "TIMEOUT", tone: "dim", text: `TIMEOUT ${codes[r[POS]]} (${y} LEFT)` };
     if (k === MARK) {
       const t = { [M_TWO_MIN]: "TWO-MINUTE WARNING", [M_QUARTER]: `END OF ${qText(r[Q])}`, [M_HALF]: "HALFTIME",
-        [M_OT]: "END OF REGULATION — OVERTIME", [M_FINAL]: "FINAL" }[y] || "";
+        [M_OT]: r[Q] >= 5 ? `${qText(r[Q])}${r[Q] >= 7 ? " — A TRY FOR TWO EACH" : " — EACH SIDE FROM THE 25"}`
+        : "END OF REGULATION — OVERTIME", [M_FINAL]: "FINAL" }[y] || "";
       return { tag: y === M_FINAL ? "FINAL" : "CLOCK", tone: "dim", text: y === M_FINAL ? `FINAL: ${sim.away} ${r[SA]}, ${sim.home} ${r[SH]}` : t };
     }
     return { tag: "PLAY", tone: "dim", text: "" };
@@ -292,7 +300,9 @@
     if (k === SACK) return { title: "SACK", side: 1 - r[POS], sub: w.text, small: true };
     if ((k === PASS || k === RUN) && r[YDS] >= 25) return { title: "BIG PLAY", side: r[POS], sub: w.text, face: k === PASS ? r[B] : r[A], small: true };
     if (k === MARK && r[YDS] === M_HALF) return { title: "HALFTIME", side: -1, sub: `${codes[0]} ${r[SA]} · ${codes[1]} ${r[SH]}`, small: true };
-    if (k === MARK && r[YDS] === M_OT) return { title: "OVERTIME", side: -1, sub: `Tied ${r[SH]}–${r[SA]} after four quarters`, small: true };
+    if (k === MARK && r[YDS] === M_OT) return r[Q] >= 5
+      ? { title: qText(r[Q]), side: -1, sub: `Still tied ${r[SH]}–${r[SA]}`, small: true }
+      : { title: "OVERTIME", side: -1, sub: `Tied ${r[SH]}–${r[SA]} after four quarters`, small: true };
     return null;
   }
 
@@ -315,7 +325,10 @@
         if (own) t.rectd++;
       } else if (k === INC) { row(r[A]).pa++; if (r[B] >= 0) row(r[B]).tg++; }
       else if (k === INT) { const q = row(r[A]); q.pa++; q.pint++; if (r[B] >= 0) row(r[B]).tg++; }
-      else if (k === SACK) { const q = row(r[A]); q.sk++; q.sky -= y; }
+      else if (k === SACK) {
+        const q = row(r[A]); q.sk++; q.sky -= y;
+        if (LG === "cfb") { q.ra++; q.ry += y; }                 // a college box counts it as his carry
+      }
       else if (k === KNEEL) { const s = row(r[A]); s.ra++; s.ry -= 1; }
       else if (k === SPIKE) row(r[A]).pa++;
       else if (k === FG) { const s = row(r[A]); s.fga++; if (fl & F.GOOD) { s.fgm++; s.fgl = Math.max(s.fgl, y); } }
@@ -676,7 +689,7 @@
     const names = [sim.away, sim.home].map((c) => String(teamInfo(c).nick || c).toUpperCase().slice(0, 12));
     if (st._logo === undefined) {                          // the home club's mark at midfield, as the live field has
       st._logo = null;
-      const url = typeof logoUrl === "function" ? logoUrl(sim.home, "nfl", 64) : "";
+      const url = typeof logoUrl === "function" ? logoUrl(sim.home, LG, 64) : "";
       if (url) {
         const img = new Image();
         img.onload = () => { st._logo = img; st._field = null; if (!st.playing) draw(st); };
@@ -949,7 +962,11 @@
   }
 
   // ---- the win probability ------------------------------------------------------------------
-  function gameSec(r) { return r[Q] <= 4 ? (r[Q] - 1) * 900 + (900 - r[CA]) : 3600 + (600 - r[CA]); }
+  // a play's place in the game, in seconds (college's overtime periods have no clock: a few minutes' room each)
+  function gameSec(r) {
+    if (r[Q] <= 4) return (r[Q] - 1) * 900 + (900 - r[CA]);
+    return LG === "cfb" ? 3600 + (r[Q] - 5) * 240 + Math.min(239, (900 - r[CA]) / 2) : 3600 + (600 - r[CA]);
+  }
   function wpSVG(st, upto) {
     const sim = st.sim, plays = st.game.plays;
     const W = 600, H = 120, pad = 6;
@@ -992,6 +1009,7 @@
 
   function mount(el, ctx) {
     if (!el) return;
+    setLeague(ctx.league || (appState().sport === "cfb" ? "cfb" : "nfl"));
     const g = ctx.game || {};
     el.dataset.game = ctx.slug || "";
     const head = ctx.bare ? "" : `<div class="section-title">Sim game <span class="sub">— the median of 10,000 simulated games,
@@ -1244,7 +1262,7 @@
     drawField(st, st.geo, shown, at, fr, st.conf);
     // the scoreboard's clock runs with the play
     const clk = st.el.querySelector("#sg-clock");
-    if (clk && r) clk.textContent = clockText(lerp(r[CLK], r[CA], clamp(st.p, 0, 1)));
+    if (clk && r) clk.textContent = clockOf(r, lerp(r[CLK], r[CA], clamp(st.p, 0, 1)));
   }
 
   function showBanner(st, bn) {
@@ -1292,8 +1310,8 @@
     const ball = (side) => (k !== MARK && r[POS] === side ? `<i class="sg-ball" title="Ball">●</i>` : "");
     if (board) {
       board.innerHTML = `<div class="sg-team a" style="--c:${esc(st.brand[0])}">${mark(sim.away, 26)}<span><b>${esc(sim.away)}</b><small>AWAY</small></span><em>${sa}</em>${ball(0)}</div>
-        <div class="sg-clockbox">${k === MARK && r[YDS] === M_FINAL ? `<b>FINAL${r[Q] >= 5 ? "/OT" : ""}</b><small></small>`
-          : `<b>${qText(r[Q])} <span id="sg-clock">${clockText(st.p >= 1 ? r[CA] : r[CLK])}</span></b><small>${esc(dd)}</small>`}</div>
+        <div class="sg-clockbox">${k === MARK && r[YDS] === M_FINAL ? `<b>FINAL${r[Q] >= 5 ? `/${qText(r[Q])}` : ""}</b><small></small>`
+          : `<b>${qText(r[Q])} <span id="sg-clock">${clockOf(r, st.p >= 1 ? r[CA] : r[CLK])}</span></b><small>${esc(dd)}</small>`}</div>
         <div class="sg-team h" style="--c:${esc(st.brand[1])}">${ball(1)}<em>${sh}</em><span><b>${esc(sim.home)}</b><small>HOME</small></span>${mark(sim.home, 26)}</div>`;
     }
     // the ticker
@@ -1399,7 +1417,7 @@
     if (mode === "all" && el.dataset.mode === "all") return;        // the same across the game: drawn once
     el.dataset.mode = mode;
     const box = mode === "game" ? boxThrough(st.game.plays, upto) : null;
-    const card = (side) => gpBoxCardHTML("nfl", [sim.away, sim.home][side], mode === "game" ? gameGroups(sim, box, side) : allGroups(sim, side), true)
+    const card = (side) => gpBoxCardHTML(LG, [sim.away, sim.home][side], mode === "game" ? gameGroups(sim, box, side) : allGroups(sim, side), true)
       || `<div class="card sg-bxs-none"><p class="sg-quiet">No plays for ${esc([sim.away, sim.home][side])} yet.</p></div>`;
     const n = Number(sim.trials || 10000).toLocaleString();
     el.innerHTML = `<div class="sg-bxs-head"><h4>Box score</h4><div class="sg-bxs-tabs" role="tablist" aria-label="Which box score">
@@ -1471,7 +1489,7 @@
       if (r[SH] + r[SA] > before && r[KIND] !== XP && r[KIND] !== TWO) {
         const w = words(sim, r, plays[j + 1]);
         const side = r[FL] & F.DEF || r[FL] & F.SAFETY ? 1 - r[POS] : r[POS];
-        scores.push(`<li><span class="sg-sc-q">${qText(r[Q])} ${clockText(r[CA])}</span><span class="sg-sc-t" style="--c:${esc(st.brand[side])}">${esc([sim.away, sim.home][side])}</span>
+        scores.push(`<li><span class="sg-sc-q">${qText(r[Q])} ${clockOf(r, r[CA])}</span><span class="sg-sc-t" style="--c:${esc(st.brand[side])}">${esc([sim.away, sim.home][side])}</span>
           <span class="sg-sc-w">${esc(w.text)}</span><span class="sg-sc-s">${r[SA]}–${r[SH]}</span></li>`);
       }
     }
@@ -1511,7 +1529,7 @@
         const r = plays[j];
         const w = words(sim, r, plays[j + 1]);
         const who = d > 0 ? 1 : 0;
-        return `<li><button type="button" class="sg-moment" data-sg-at="${j}"><span class="sg-sc-q">${qText(r[Q])} ${clockText(r[CLK])}</span>
+        return `<li><button type="button" class="sg-moment" data-sg-at="${j}"><span class="sg-sc-q">${qText(r[Q])} ${clockOf(r, r[CLK])}</span>
           <span class="sg-sc-w">${esc(w.text)}</span><b style="color:${esc(st.colours[who])}">${esc([sim.away, sim.home][who])} +${Math.round(Math.abs(d) / 10)}%</b></button></li>`;
       }).join("");
     }
@@ -1647,9 +1665,9 @@
      will be its own separate page, the tab menu that you can select, and there'll be a list of every game that you
      can simulate." The list is the league's board: every game, when it starts and its line, and for a member what the
      10,000 games said (simgame_build's index). Each game opens a page of its own with the viewer on it. */
-  const INDEX_NAME = { nfl: "nfl_simindex.json" };
+  const INDEX_NAME = { nfl: "nfl_simindex.json", cfb: "cfb_simindex.json" };
   // The record (engine/simrecord): each game's last pregame sim, graded once its final and box score are in.
-  const RECORD_NAME = { nfl: "nfl_simrecord.json" };
+  const RECORD_NAME = { nfl: "nfl_simrecord.json", cfb: "cfb_simrecord.json" };
   const INDEX = { at: 0, doc: null, league: "" }, RECORD = { at: 0, doc: null, league: "" };
   async function loadKept(cache, name, league, ok) {
     if (!name) return null;
@@ -1676,7 +1694,9 @@
   const whenOf = (g) => (typeof whenLabel === "function" ? whenLabel(g.date, g.kickoff) : `${g.date} ${g.kickoff || ""}`);
   const lineOf = (g) => {
     const bits = [], sp = Number(g.spread);
-    if (g.favorite && g.spread != null && sp) bits.push(`${g.favorite} −${Math.abs(sp)}`);
+    // the board's spread is the home side's (college's board names no favorite: its sign does)
+    const fav = g.favorite || (sp < 0 ? g.home : sp > 0 ? g.away : "");
+    if (fav && g.spread != null && sp) bits.push(`${fav} −${Math.abs(sp)}`);
     else if (g.spread != null && sp === 0) bits.push("Pick ’em");
     if (g.total != null) bits.push(`O/U ${g.total}`);
     return bits.join(" · ");
@@ -1801,6 +1821,7 @@
       st.sport = want; applySport(); load();
     }
     const league = st.sport || "nfl";
+    setLeague(league);
     const sub = document.getElementById("sim-sub");
     if (!slug) {
       if (sub) sub.textContent = "— every game played 10,000 times, snap by snap";
@@ -1821,10 +1842,12 @@
     host.innerHTML = gameHTML(league, g, slug);
     if (startedOf(g)) loadRecord(league).then((rec) => showGraded(host, g, rec));
     const d = st.data || {};
-    mount(host.querySelector("#sgp-viewer"), { game: g, slug, bare: true, locked: !!(d.locked && d.locked.game_reports) });
+    mount(host.querySelector("#sgp-viewer"), { game: g, slug, bare: true, league,
+      locked: !!(d.locked && d.locked.game_reports) });
   }
   window.renderSim = renderSim;
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
-    _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)) } };
+    _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
+      qText, gameSec } };
 })();

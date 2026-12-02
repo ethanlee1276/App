@@ -2,6 +2,12 @@
   "_note": "The public what's-new feed, rendered at the bottom of the Methodology page. Committed rather than built: web/data/ is generated and gitignored, and this is a written record, not an output. NEWEST FIRST. `kind` is one of ship (a feature), model (the numbers changed), fix (something was wrong), or refuse (something was measured and deliberately not built) — the last one matters as much as the first three, because a decision nobody wrote down gets re-made by somebody who has not seen the reasoning. A `model` entry must name what moved on the board; see engine/ledger.MODEL_ERAS, which the same page renders beside these with the results each era actually produced.",
   "entries": [
     {
+      "date": "2026-12-02",
+      "kind": "ship",
+      "title": "Sim Game: college football",
+      "body": "College football has its own Sim Game now: the Sim Games tab opens on the college board too, every college game on it is played 10,000 times snap by snap, and each college game page has the button to watch it. It plays by college's rules: overtime gives each side the ball at the other's 25 in turn with no clock and no punts, a try for two is required from the second overtime, single tries for two decide it from the third, and a game never ends tied; touchbacks come out to the 25; the clock stops for a first down in the last two minutes of each half; and a sack counts as the quarterback's carry in the box score, as college box scores (and the books that grade on them) count it. Its numbers come from the 2025 season's play-by-play (805 games between top-division teams): about 64 snaps a team, sacks on 5.6% of dropbacks, picks on 2.3% of throws, field goals made 92% of the time from inside 30 yards down to 49% from 50 and beyond, 58% of kickoffs ending at the 25, and two fourth downs gone for a game. Each receiver's targets come from the season's charted targets, his catch rate against his position's college rate (wide receivers 64%, tight ends 72%, backs 76%), and each team plays at its own pace. The board's projections, touchdown chances, the players it has pulled and the quarterback it expects to start all go in, and the record keeps and grades college's sims on their own. NFL games play exactly as before."
+    },
+    {
       "date": "2026-12-01",
       "kind": "ship",
       "title": "Sim Game: who's guarding who",

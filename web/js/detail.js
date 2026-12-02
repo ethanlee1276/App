@@ -2637,7 +2637,7 @@ function renderGamePage() {
   /* THE SIM GAME, FIRST (js/simgame.js; Ethan, 2026-12-01: "visually see a fully simulated game ... the
      median of the 10000 games we simulate ... close too the top"): a button near the top of an NFL game's page
      opens the game on the Sim Games page (simButtonHTML). */
-  const simOn = state.sport === "nfl" && g.home && g.away && g.date;
+  const simOn = (state.sport === "nfl" || state.sport === "cfb") && g.home && g.away && g.date;
   host.innerHTML = `
     <div class="pp-nav">
       <button class="btn-quiet gp-back" id="gp-back">${escapeHtml(detailBackLabel())}</button>

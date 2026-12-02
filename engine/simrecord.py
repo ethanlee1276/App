@@ -297,8 +297,13 @@ def public_row(row: dict) -> dict:
 #: Beside the private boards (gate.FULL_DIR), paid as the simulations are:
 #: `sim_record/<league>/<day>_<AWAY>_<HOME>.json.gz`.
 DIR = "sim_record"
-#: The roll-up the Sim Games page reads (members'), beside the games' own files. Not under their prefix.
+#: The roll-up the Sim Games page reads (members'), beside the games' own files. Not under their prefix: one a league
+#: (record_name), the NFL's this.
 RECORD_NAME = "nfl_simrecord.json"
+
+
+def record_name(league: str = "nfl") -> str:
+    return f"{'cfb' if league == 'cfb' else 'nfl'}_simrecord.json"
 #: How long a graded game may wait for its players' box score before it is graded on the score alone for good.
 LOOKBACK_DAYS = 10
 #: What the record keeps of a game's file: its numbers, not the three replays the page draws. The matchups
@@ -313,11 +318,15 @@ _CLUB = re.compile(r"^[A-Z0-9]{2,6}$")
 LINE_MARKETS = GRADED + ("tackles_ast",)
 
 
+def _sport(league) -> str:
+    return "cfb" if league == "cfb" else "nfl"
+
+
 def path_for(where, day: str, away: str, home: str, league: str = "nfl"):
     from pathlib import Path
     if not (_DAY.match(str(day or "")) and _CLUB.match(str(away or "")) and _CLUB.match(str(home or ""))):
         return None
-    return Path(where) / DIR / league / f"{day}_{away}_{home}.json.gz"
+    return Path(where) / DIR / _sport(league) / f"{day}_{away}_{home}.json.gz"
 
 
 def _read(path):
@@ -346,12 +355,12 @@ def _write(path, doc: dict) -> bool:
         return False
 
 
-def save_pregame(where, doc: dict, inputs: dict | None = None) -> bool:
+def save_pregame(where, doc: dict, inputs: dict | None = None, league: str = "nfl") -> bool:
     """A game's simulation as it stands before kickoff, kept for its grade (simgame_build, each time the game is
     played again before it starts: the last one before kickoff is the one graded). Its inputs are kept beside it,
     so a later engine can play the same game from the same numbers (engine/simfit). Never raises."""
     try:
-        p = path_for(where, str(doc.get("date") or ""), doc.get("away"), doc.get("home"))
+        p = path_for(where, str(doc.get("date") or ""), doc.get("away"), doc.get("home"), league)
         if p is None:
             return False
         return _write(p, {"sim": {k: doc.get(k) for k in KEEP_KEYS if k in doc}, "inputs": inputs, "graded": None})
@@ -359,7 +368,7 @@ def save_pregame(where, doc: dict, inputs: dict | None = None) -> bool:
         return False
 
 
-def final_for(conn, sim: dict) -> dict | None:
+def final_for(conn, sim: dict, league: str = "nfl") -> dict | None:
     """The game's final score off the games table: {"away", "home", "season", "period"}, or None while it is not in.
     A row is matched by its clubs and, when it carries one, a date within a day of the simulation's (a football row
     may carry none: then its season must be the simulation's)."""
@@ -369,9 +378,9 @@ def final_for(conn, sim: dict) -> dict | None:
     except ValueError:
         return None
     season = day.year if day.month > 2 else day.year - 1
-    rows = conn.execute("SELECT season, period, date, home_score, away_score FROM games WHERE sport='nfl' AND home=? "
+    rows = conn.execute("SELECT season, period, date, home_score, away_score FROM games WHERE sport=? AND home=? "
                         "AND away=? AND home_score IS NOT NULL AND away_score IS NOT NULL AND season=?",
-                        (sim.get("home"), sim.get("away"), season)).fetchall()
+                        (_sport(league), sim.get("home"), sim.get("away"), season)).fetchall()
     best = None
     for season_, period, date, hs, as_ in rows:
         if date:
@@ -388,16 +397,29 @@ def final_for(conn, sim: dict) -> dict | None:
     return best
 
 
-def lines_for(conn, final: dict, home: str, away: str) -> dict | None:
+def lines_for(conn, final: dict, home: str, away: str, league: str = "nfl") -> dict | None:
     """Every player's real line in the game, both clubs: {name_key: {market: value}}. The official rows when the
     game has them, else the provisional box score's (engine/boxsettle: never both on disk for a game). None while
     neither has landed."""
     marks = ",".join("?" * len(LINE_MARKETS))
-    # the week as a number: the box writes it "013", a schedule file "13"
-    rows = conn.execute(f"SELECT player, market, value, game_id FROM player_game_logs WHERE sport='nfl' "
-                        f"AND season=? AND CAST(period AS INTEGER)=? AND team IN (?,?) AND opponent IN (?,?) "
-                        f"AND market IN ({marks})",
-                        (final["season"], int(final["period"]), home, away, home, away, *LINE_MARKETS)).fetchall()
+    if league == "cfb":
+        # college files a game under its day (a night game's logs a day either side of the schedule's, step AHV)
+        import datetime as _dt
+        try:
+            day = _dt.date.fromisoformat(str(final.get("date") or final["period"])[:10])
+        except ValueError:
+            return None
+        days = [str(day + _dt.timedelta(days=k)) for k in (-1, 0, 1)]
+        rows = conn.execute(f"SELECT player, market, value, game_id FROM player_game_logs WHERE sport='cfb' "
+                            f"AND season=? AND period IN (?,?,?) AND team IN (?,?) AND opponent IN (?,?) "
+                            f"AND market IN ({marks})",
+                            (final["season"], *days, home, away, home, away, *LINE_MARKETS)).fetchall()
+    else:
+        # the week as a number: the box writes it "013", a schedule file "13"
+        rows = conn.execute(f"SELECT player, market, value, game_id FROM player_game_logs WHERE sport='nfl' "
+                            f"AND season=? AND CAST(period AS INTEGER)=? AND team IN (?,?) AND opponent IN (?,?) "
+                            f"AND market IN ({marks})",
+                            (final["season"], int(final["period"]), home, away, home, away, *LINE_MARKETS)).fetchall()
     if not rows:
         return None
     official = any(not str(g or "").endswith("-box") for _p, _m, _v, g in rows)
@@ -409,14 +431,14 @@ def lines_for(conn, final: dict, home: str, away: str) -> dict | None:
     return out or None
 
 
-def grade_pass(conn, where, today=None) -> dict:
+def grade_pass(conn, where, today=None, league: str = "nfl") -> dict:
     """Every kept game whose final is in, graded (and graded again when its players' box score lands, within
     LOOKBACK_DAYS of the game). Returns the counts for the build's line. Never raises on one game."""
     import datetime as _dt
     from pathlib import Path
     today = today or _dt.date.today()
     counts = {"graded": 0, "players": 0, "waiting": 0}
-    base = Path(where) / DIR / "nfl"
+    base = Path(where) / DIR / _sport(league)
     for p in sorted(base.glob("*.json.gz")) if base.is_dir() else []:
         try:
             day = _dt.date.fromisoformat(p.name[:10])
@@ -432,11 +454,11 @@ def grade_pass(conn, where, today=None) -> dict:
             continue
         sim = doc["sim"]
         try:
-            final = final_for(conn, sim)
+            final = final_for(conn, sim, league)
             if final is None:
                 counts["waiting"] += 1
                 continue
-            lines = lines_for(conn, final, sim.get("home"), sim.get("away"))
+            lines = lines_for(conn, final, sim.get("home"), sim.get("away"), league)
             if g and lines is None:
                 continue
             doc["graded"] = grade_game(sim, final, lines, key=p.name[:-8])
@@ -449,10 +471,10 @@ def grade_pass(conn, where, today=None) -> dict:
     return counts
 
 
-def rows(where) -> list:
+def rows(where, league: str = "nfl") -> list:
     """Every graded game's row, newest first."""
     from pathlib import Path
-    base = Path(where) / DIR / "nfl"
+    base = Path(where) / DIR / _sport(league)
     out = []
     for p in sorted(base.glob("*.json.gz"), reverse=True) if base.is_dir() else []:
         doc = _read(p)
@@ -465,10 +487,10 @@ def rows(where) -> list:
 PAGE_GAMES = 40
 
 
-def record_doc(where) -> dict:
+def record_doc(where, league: str = "nfl") -> dict:
     """The record the Sim Games page reads: the roll-up, and the newest games one line each."""
     import datetime as _dt
-    got = rows(where)
+    got = rows(where, league)
     games = []
     for r in got[:PAGE_GAMES]:
         line = public_row(r)
@@ -480,5 +502,5 @@ def record_doc(where) -> dict:
         if tds:
             line["tds"] = {"said": round(sum(t["p"] for t in tds), 2), "scored": int(sum(t["hit"] for t in tds))}
         games.append(line)
-    return {"league": "nfl", "built_at": _dt.datetime.now().isoformat(timespec="seconds"),
+    return {"league": _sport(league), "built_at": _dt.datetime.now().isoformat(timespec="seconds"),
             "summary": summary(got), "games": games}

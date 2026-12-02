@@ -527,14 +527,15 @@ const HIDDEN_VIEWS = {
   // Futures OPENED the same day: the race's own title chances beside the
   // books' (engine/ncaarace.futures_payload).
   cbb: ["longshots", "weather", "sim"],
-  cfb: ["sim"],
+  cfb: [],
   // The race page is the NFL's, the NBA's, the NHL's and college
   // football's playoffs, the NBA Cup and the NCAA tournament (js/race.js);
   // the NFL's opened 2026-11-03 (engine/nflrace), college basketball's
   // 2026-11-14 (engine/ncaarace), the NBA's and the NHL's 2026-11-17
   // (engine/seasonrace).
   // The Sim Game (js/simgame.js, 2026-12-01) plays the NFL's games first; each league leaves this list as its own
-  // simulator ships (Ethan's order: college football, the NHL, the NBA, then the leagues out of season).
+  // simulator ships (Ethan's order: college football, the NHL, the NBA, then the leagues out of season). College
+  // football left it 2026-12-02.
   nfl: [], mlb: ["race", "sim"],
 };
 
@@ -904,7 +905,7 @@ function navLeagueOn(code, s = settings()) {
  * because no weather feed covers college venues. One sentence for both
  * would have to be vague enough to be useless. These mirror the comments
  * already sitting on HIDDEN_VIEWS above. */
-const SIM_WHY = "the Sim Game plays the NFL first; other leagues follow";
+const SIM_WHY = "the Sim Game plays the NFL and college football first; other leagues follow";
 const RACE_WHY = "the race pages are the NFL’s, the NBA’s, the NHL’s and college football’s playoffs, the NBA Cup and the NCAA tournament";
 const HIDDEN_WHY = {
   // The "likely" reasons LEFT both hoops entries 2026-08-31 — the claim
@@ -939,7 +940,7 @@ const HIDDEN_WHY = {
   // did: "the college model prices games, not players" went stale when
   // engine/cfb/props.py shipped. College has nothing left to explain
   // away here.
-  cfb: { sim: SIM_WHY },
+  cfb: {},
   nfl: {}, mlb: { race: RACE_WHY, sim: SIM_WHY },
 };
 

@@ -231,6 +231,69 @@ LISTED_TACKLES = 0.955
 #: on the passer, interceptions, forced fumbles, touchdowns.
 DEF_STATS = ("solo", "ast", "sacks", "tfl", "pd", "qb_hits", "int", "ff", "td")
 
+# ---- COLLEGE FOOTBALL (2026-12-02; Ethan: "after you're all done with the NFL simulation games ... move on to every
+# other sport, starting with college football") ----------------------------------------------------------------------
+#: A game's ``league`` ("nfl", the default, or "cfb") picks the rules the loop plays (rules()). College football's
+#: differ where its rulebook does, its numbers measured on the 2025 play file (cfbfastR's player_stats, FBS against FBS:
+#: CFB_* below):
+#:   * A SACK IS A CARRY: the college box score, and the books that grade on it, count a sack as the passer's run and
+#:     its yards lost as his rushing yards, so the sim's box does too (and reads the logs' carries that way);
+#:   * OVERTIME: each side takes the ball at the other's 25 in turn, no clock and no punts, until one leads after a
+#:     pair of possessions; from the second overtime a touchdown's try must be for two, and from the third each side
+#:     gets a single try for two from the 3 instead of a possession (since 2021). A score by the defense ends it;
+#:   * KICKOFFS from the 35, a touchback (or a fair catch inside the 25) at the 25;
+#:   * THE TRY is kicked from the 3, field goals are made less often from every length, and tried from less far;
+#:   * THE CLOCK stops for the chains on a first down in the last two minutes of each half, and the teams snap faster,
+#:     each at its own pace: a side's seconds between snaps are the league's over its own snaps a game against the
+#:     league's (``tempo``, the build's read of its logs), held to CFB_TEMPO.
+#:
+#: THE 2025 PLAY FILE, a team-game (805 games): 63.8 snaps (32.1 runs, 29.9 throws, 1.76 sacks), sacks 0.056 of
+#: dropbacks, picks 0.023 of throws, 0.609 caught, 7.05 yards a throw, 4.96 a carry, 1.56 field goals tried and 0.767
+#: made (17-29 yards 0.92, 30-39 0.83, 40-49 0.66, 50-59 0.49; the logistic fit 4.73 - 0.0908 a yard), 2.0 fourth
+#: downs gone for, 13.0 third downs; after a score the next drive starts at the 25 0.58 of the time, the rest a return
+#: (median the 28). Not in the file (it names no punter): punts, so their net yards are the league's published ~39.
+CFB_SACK_RATE = 0.057
+CFB_INT_RATE = 0.023
+CFB_XP_MAKE = 0.975
+CFB_FG_A, CFB_FG_B = 4.73, 0.0908
+CFB_FG_LEAGUE = 0.767
+CFB_FG_MAX, CFB_FG_LATE = 52, 57
+CFB_KO_TOUCHBACK = 0.58
+CFB_KO_TB_SPOT = 25
+CFB_KO_RETURN_FROM = 18
+CFB_PUNT_NET = 39.0
+CFB_RUNOFF, CFB_RUNOFF_SPREAD = 29.5, 10
+CFB_TEMPO = (0.85, 1.2)
+#: College goes for it on fourth down more (2.0 tries a team-game against the NFL's 1.7): each of the NFL's go chances
+#: times CFB_GO, and fourth and five or less between the other side's 30 and 55 a further 0.3 times it.
+CFB_GO = 1.6
+#: The share of a college team's throws that name a receiver (the 2025 play file: 85,379 of about 94,000; the rest
+#: thrown away, batted down or not charted), its RECV_SHARE.
+CFB_RECV_SHARE = 0.908
+#: The share of a college passer's carries (sacks and kneels out) that are scrambles: college offenses call their
+#: passers' runs (the zone read, the option), so fewer of his carries are dropbacks he ran out of than an NFL
+#: passer's (SCRAMBLE_PART). Not measurable from the play file (it marks no scramble); the middle of the two kinds.
+CFB_SCRAMBLE_PART = 0.45
+#: The leagues' snaps a team-game, the tempo's yardstick (the NFL's for symmetry; its games carry no tempo).
+SNAPS = {"nfl": 61.0, "cfb": 63.8}
+
+
+def rules(league: str | None) -> dict:
+    """What the loop plays a league by: the module's numbers read when asked, so a backtest's ``--set`` moves them."""
+    g = globals()
+    if league == "cfb":
+        return {"league": "cfb", "sacks_rush": True, "ot": "cfb", "sack": g["CFB_SACK_RATE"], "int": g["CFB_INT_RATE"],
+                "xp": g["CFB_XP_MAKE"], "fg": (g["CFB_FG_A"], g["CFB_FG_B"]), "fg_league": g["CFB_FG_LEAGUE"],
+                "fg_max": g["CFB_FG_MAX"], "fg_late": g["CFB_FG_LATE"], "ko_tb": g["CFB_KO_TOUCHBACK"],
+                "ko_tb_spot": g["CFB_KO_TB_SPOT"], "ko_from": g["CFB_KO_RETURN_FROM"], "punt_net": g["CFB_PUNT_NET"],
+                "runoff": (g["CFB_RUNOFF"], g["CFB_RUNOFF_SPREAD"]), "scramble_part": g["CFB_SCRAMBLE_PART"],
+                "fd_stop": True, "go": g["CFB_GO"], "recv": g["CFB_RECV_SHARE"]}
+    return {"league": "nfl", "sacks_rush": False, "ot": "nfl", "sack": g["SACK_RATE"], "int": g["INT_RATE"],
+            "xp": g["XP_MAKE"], "fg": (g["FG_A"], g["FG_B"]), "fg_league": g["FG_LEAGUE"], "fg_max": 55,
+            "fg_late": 59, "ko_tb": g["KO_TOUCHBACK"], "ko_tb_spot": g["KO_SPOT"], "ko_from": g["KO_RETURN_FROM"],
+            "punt_net": g["PUNT_NET"], "runoff": (g["RUNOFF"], g["RUNOFF_SPREAD"]),
+            "scramble_part": g["SCRAMBLE_PART"], "fd_stop": False, "go": 1.0, "recv": g["RECV_SHARE"]}
+
 
 def implied_points(spread: float, total: float) -> tuple[float, float]:
     """(home, away) points the line implies; the spread is the home line (negative: home favoured).
@@ -300,6 +363,10 @@ class Match:
     def __init__(self, inputs: dict, k_rec: float = 1.6, k_rush: float = RUN_K):
         self.home, self.away = inputs["home"], inputs["away"]
         self.codes = (self.away, self.home)
+        # the league's rules (rules(): the NFL's unless the inputs say college football)
+        self.league = "cfb" if inputs.get("league") == "cfb" else "nfl"
+        self.rules = rules(self.league)
+        lg = self.rules
         self.spread, self.total = float(inputs["spread"]), float(inputs["total"])
         hm, am = implied_points(self.spread, self.total)
         self.target = [am, hm]
@@ -313,9 +380,11 @@ class Match:
         self.rush = [[], []]                       # [player index, share, ypr, rz]
         self.lean = [0.0, 0.0]
         self.eff = [1.0, 1.0]
-        self.int_rate = [INT_RATE, INT_RATE]
-        self.sack_rate = [SACK_RATE, SACK_RATE]
+        self.int_rate = [lg["int"], lg["int"]]
+        self.sack_rate = [lg["sack"], lg["sack"]]
         self.scramble = [SCRAMBLE_MIN, SCRAMBLE_MIN]
+        # each side's seconds between snaps against the league's (college football: its own pace, SNAPS)
+        self.tempo = [1.0, 1.0]
         self.drop_target = [0.6, 0.6]
         self.box_target = [0.57, 0.57]
         self.proj = [{}, {}]
@@ -347,26 +416,36 @@ class Match:
             self.kicker[o] = self._player(t.get("kicker") or f"{code} kicker", o, "K")
             kr = t.get("kick_rate")
             if kr:
-                self.kick_shift[o] = _logit(float(kr)) - _logit(FG_LEAGUE)
+                self.kick_shift[o] = _logit(float(kr)) - _logit(lg["fg_league"])
             pa, ra = float(t.get("pass_att") or 34.0), float(t.get("rush_att") or 26.0)
-            # his carries less his kneel-downs: his scrambles go into his dropbacks, the rest are designed runs
+            if t.get("tempo"):
+                self.tempo[o] = _clamp(float(t["tempo"]), *CFB_TEMPO)
+            # his carries less his kneel-downs: his scrambles go into his dropbacks, the rest are designed runs. A
+            # college box counts his sacks among his carries too (rules: sacks_rush): those come out first.
+            sk_rate = lg["sack"]
             qrow = next((u for u in self.rush[o] if u[0] == self.qb[o]), None)
             qcar = qrow[1] * ra if qrow else 0.0
-            kneels = min(QB_KNEELS, 0.5 * qcar)
-            scr = SCRAMBLE_PART * (qcar - kneels)
-            drops = pa * (1.0 + SACK_RATE) + scr
-            runs = max(1.0, ra - kneels - scr)
+            sacks = min(pa * sk_rate, 0.8 * qcar) if lg["sacks_rush"] else 0.0
+            qrun = qcar - sacks
+            kneels = min(QB_KNEELS, 0.5 * qrun)
+            scr = lg["scramble_part"] * (qrun - kneels)
+            drops = pa * (1.0 + sk_rate) + scr
+            runs = max(1.0, ra - sacks - kneels - scr)
             if qrow:
                 self.scramble[o] = _clamp(scr / max(drops, 1.0), SCRAMBLE_MIN, SCRAMBLE_MAX)
-                designed = qcar - kneels - scr
-                # a designed run's yards: his carries' less the scrambles' (about seven each) and the kneels' (-1)
+                designed = qrun - kneels - scr
+                # a designed run's yards: his carries' less the scrambles' (about seven each), the kneels' (-1) and,
+                # in a college box, the sacks' (about seven lost each)
                 if designed > 0.05:
-                    qrow[2] = max(1.0, (qrow[2] * qcar - scr * (SCRAMBLE_FROM + SCRAMBLE_MEAN) + kneels) / designed)
+                    qrow[2] = max(1.0, (qrow[2] * qcar - scr * (SCRAMBLE_FROM + SCRAMBLE_MEAN) + kneels
+                                        + 7.0 * sacks) / designed)
                 qrow[1] = designed / runs
             self.drop_target[o] = drops / (drops + runs)
             self.lean[o] = _logit(self.drop_target[o]) - DROP_LEAN
-            # what the box score reads: his throws and sacks against every carry, scrambles and kneels in them
-            self.box_target[o] = pa * (1.0 + SACK_RATE) / (pa * (1.0 + SACK_RATE) + ra)
+            # what the box score reads: his throws and sacks against every carry, scrambles and kneels in them (in a
+            # college box the sacks are among the carries already)
+            self.box_target[o] = (pa / (pa + ra) if lg["sacks_rush"]
+                                  else pa * (1.0 + sk_rate) / (pa * (1.0 + sk_rate) + ra))
             # this passer's sacks and picks against this defense's (engine/simroutes.rates, the passing table)
             press = (self.routes or {}).get("pressure")
             if press:
@@ -480,12 +559,12 @@ class Match:
         """Receivers' shares sum to at most RECV_SHARE of the throws (the rest are thrown away or spiked); the
         carriers' to one. ``grow`` (the team as first read): a room short of it, because a man in the profile is
         out, takes his throws between them (up to twice their own), as a team's receivers do."""
-        s = sum(r[1] for r in self.rec[o])
-        if s > RECV_SHARE:
+        s, recv = sum(r[1] for r in self.rec[o]), self.rules["recv"]
+        if s > recv:
             for r in self.rec[o]:
-                r[1] *= RECV_SHARE / s
-        elif grow and 0 < s < RECV_SHARE:
-            f = min(RECV_SHARE / s, 2.0)
+                r[1] *= recv / s
+        elif grow and 0 < s < recv:
+            f = min(recv / s, 2.0)
             for r in self.rec[o]:
                 r[1] *= f
         # the passer keeps his own share of the designed runs; a back who is out leaves his to the other backs
@@ -541,8 +620,12 @@ class Match:
                               + RUN_SHIFT for u in us))
             kidx.append(self.kicker[o])
             ksh.append(self.kick_shift[o])
+        lg = self.rules
+        game = (lg["ot"] == "cfb", lg["ko_tb_spot"], lg["ko_tb"], lg["ko_from"], lg["xp"], lg["fg"][0], lg["fg"][1],
+                lg["fg_max"], lg["fg_late"], lg["runoff"][0], lg["runoff"][1], tuple(self.tempo), lg["punt_net"],
+                lg["sacks_rush"], lg["fd_stop"], lg["go"])
         return (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, kidx, ksh,
-                self.k[0], self.k[1], scr, self.route_tables())
+                self.k[0], self.k[1], scr, self.route_tables(), game)
 
     def route_tables(self):
         """Each receiver's routes as the game draws them (engine/simroutes.table), the team's day in them: (route,
@@ -576,7 +659,10 @@ def play(rand, M, st, rec=None, rx=None):
     (FIELDS, with "wp" left None for `replay` to fill). Returns (away points, home points, overtime,
     first team to score or -1)."""
     (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, kidx, ksh, gr, gu, scr,
-     rtab) = M
+     rtab, game) = M
+    # the league's rules (Match.pack, rules()): college football's overtime, kicks, clock and box, or the NFL's
+    (cfb, tb_spot, ko_tb, ko_from, xp_make, fg_a, fg_b, fg_max, fg_late, ro_base, ro_spread, tempo, punt_net,
+     sacks_rush, fd_stop, go_k) = game
     ng = len(gr)
     exp, log = math.exp, math.log
     bis = bisect.bisect_right
@@ -592,7 +678,45 @@ def play(rand, M, st, rec=None, rx=None):
     ot_had = [0, 0]
     first = -1
     overtime = False
+    # college overtime: the side whose possession just ended (-1 for none) and the side that has the ball first in
+    # this period
+    ot_next, ot_first = -1, 0
     while True:
+        # ---- college overtime: a possession is over -----------------------------------------------
+        # The other side's turn; after a pair, the end when one leads, else a new period, its first possession the
+        # side that went second; from the third period a single try for two each instead, until one leads.
+        if ot_next >= 0:
+            had, ot_next = ot_next, -1
+            ot_had[had] += 1
+            running = False
+            if ot_had[0] == ot_had[1]:
+                if score[0] != score[1]:
+                    break
+                q, clock, to, ot_had = q + 1, 900, [1, 1], [0, 0]
+                ot_first = 1 - ot_first
+                if rec is not None:
+                    rec.append([q, clock, clock, ot_first, 0, 0, 75, MARK, M_OVERTIME, -1, -1, 0, score[1], score[0],
+                                None])
+                if q >= 7:
+                    while score[0] == score[1]:
+                        for side in (ot_first, 1 - ot_first):
+                            good = rand() < TWO_PT
+                            if good:
+                                score[side] += 2
+                            if rec is not None:
+                                rec.append([q, clock, clock, side, 0, 2, 97, TWO_POINT, 2 if good else 0, qbi[side],
+                                            -1, F_GOOD if good else 0, score[1], score[0], None])
+                        if score[0] == score[1]:
+                            q, ot_first = q + 1, 1 - ot_first
+                            if rec is not None:
+                                rec.append([q, clock, clock, ot_first, 0, 0, 75, MARK, M_OVERTIME, -1, -1, 0,
+                                            score[1], score[0], None])
+                    break
+                pos = ot_first
+            else:
+                pos = 1 - had
+            yl, down, dist = 75, 1, 10
+            continue
         # ---- the end of a period ----------------------------------------------------------------
         if clock <= 0:
             clock = 0
@@ -611,6 +735,14 @@ def play(rand, M, st, rec=None, rx=None):
             if q == 4 and score[0] == score[1]:
                 if rec is not None:
                     rec.append([q, 0, 0, pos, down, dist, yl, MARK, M_OVERTIME, -1, -1, 0, score[1], score[0], None])
+                if cfb:
+                    # college: the toss's winner defends first, so either side may have the ball first, at the 25
+                    q, clock, to, warned, running, overtime = 5, 900, [1, 1], False, False, True
+                    ot_first = 1 if rand() < 0.5 else 0
+                    ot_had = [0, 0]
+                    pos, yl, down, dist = ot_first, 75, 1, 10
+                    kick, safety_kick = -1, False                  # a score as the clock ran out leaves no kickoff
+                    continue
                 q, clock, to, warned, running, overtime = 5, 600, [2, 2], False, False, True
                 kick, safety_kick = (1 if rand() < 0.5 else 0), False
                 ot_had = [0, 0]
@@ -639,13 +771,13 @@ def play(rand, M, st, rec=None, rx=None):
                     newpos, newyl = r, 100 - KO_SPOT - gross
             else:
                 gross = 60 + int(8 * rand())
-                if rand() < KO_TOUCHBACK:
+                if rand() < ko_tb:
                     flags = F_TB
-                    newpos, newyl = r, KO_SPOT
+                    newpos, newyl = r, tb_spot
                 else:
                     flags = F_RET
                     clock -= 5 + int(3 * rand())
-                    newpos, newyl = r, min(99, KO_RETURN_FROM + int(10.0 * gu[int(rand() * ng)]))
+                    newpos, newyl = r, min(99, ko_from + int(10.0 * gu[int(rand() * ng)]))
                     if rand() < KO_RETURN_TD:
                         newyl = 100
             if clock < 1:
@@ -663,7 +795,7 @@ def play(rand, M, st, rec=None, rx=None):
                 if q == 5:
                     break
                 # the try
-                if rand() < XP_MAKE:
+                if rand() < xp_make:
                     score[r] += 1
                     st[kidx[r] * NS + XPM] += 1
                     if rec is not None:
@@ -683,18 +815,21 @@ def play(rand, M, st, rec=None, rx=None):
         # ---- the clock before the snap ----------------------------------------------------------
         o, d = pos, 1 - pos
         diff = score[o] - score[d]
-        late = q >= 4
-        hurry = ((q == 2 and clock <= 120) or (q == 4 and ((diff < 0 and clock <= 300) or (diff <= 0 and clock <= 120)
-                                                          or (diff < -8 and clock <= 480)))
-                 or (q == 5 and clock <= 120 and diff <= 0))
-        milk = (q == 4 and diff > 0 and clock <= 600) or (q >= 3 and diff >= 17)
+        # college overtime has no clock: nothing hurries, milks or calls time
+        cot = cfb and q >= 5
+        late = q >= 4 and not cot
+        hurry = not cot and ((q == 2 and clock <= 120)
+                             or (q == 4 and ((diff < 0 and clock <= 300) or (diff <= 0 and clock <= 120)
+                                             or (diff < -8 and clock <= 480)))
+                             or (q == 5 and clock <= 120 and diff <= 0))
+        milk = not cot and ((q == 4 and diff > 0 and clock <= 600) or (q >= 3 and diff >= 17))
         if running:
             if hurry:
                 ro = 6 + int(8 * rand())
             elif milk:
                 ro = 33 + int(6 * rand())
             else:
-                ro = int((RUNOFF + RUNOFF_SPREAD * rand()) * pace)
+                ro = int((ro_base + ro_spread * rand()) * pace * tempo[o])
             if (q == 2 or q == 4) and not warned and clock > 120 >= clock - ro:
                 clock, warned, running = 120, True, False
                 if rec is not None:
@@ -711,14 +846,23 @@ def play(rand, M, st, rec=None, rx=None):
         qb = qbi[o]
         # ---- what is called ---------------------------------------------------------------------
         call = 0           # 0 play, 1 kneel, 2 field goal, 3 punt, 4 hail mary, 5 spike
+        # College overtime: no punting. On fourth down the side with the ball second kicks when three points tie or
+        # win it; the side with it first kicks when in range, now and then going for it on fourth and a yard.
+        if cot:
+            if down == 4:
+                behind = score[d] - score[o]
+                if ot_had[d] > ot_had[o]:
+                    call = 2 if fgd <= fg_max and 0 <= behind <= 3 else 0
+                elif fgd <= fg_max and not (dist <= 1 and ytg <= 3 and rand() < 0.4):
+                    call = 2
         # Victory formation when the kneels can run the clock out: the two-minute warning, still to come, stops it
         # as a timeout would. Before the half, one kneel with the clock all but gone (the league: 0.3 a game).
-        if diff > 0 and q == 4 and down <= 3 and clock <= (4 - down) * 42 - (to[d] + (clock > 120)) * 40:
+        elif diff > 0 and q == 4 and down <= 3 and clock <= (4 - down) * 42 - (to[d] + (clock > 120)) * 40:
             call = 1
         elif (q == 2 and ((clock <= 20 and ytg >= 50) or (clock <= 45 and ytg >= 75 and to[o] == 0))
               and rand() < HALF_KNEEL) or (q == 4 and diff == 0 and clock <= 30 and ytg >= 60):
             call = 1
-        elif clock <= 12 and fgd <= 58 and (q == 2 or (late and -3 <= diff <= 0)):
+        elif clock <= 12 and fgd <= fg_late - 1 and (q == 2 or (late and -3 <= diff <= 0)):
             call = 2
         elif q == 5 and ot_had[0] and ot_had[1] and fgd <= 48 and down >= 3:
             call = 2
@@ -727,7 +871,7 @@ def play(rand, M, st, rec=None, rx=None):
         elif hurry and running and clock <= 35 and to[o] == 0 and down <= 2:
             call = 5
         elif down == 4:
-            in_range = fgd <= 55 or (fgd <= 59 and (q == 2 or late) and clock <= 30)
+            in_range = fgd <= fg_max or (fgd <= fg_late and (q == 2 or late) and clock <= 30)
             go = False
             conservative = late and diff > 0 and clock <= 240
             if late and diff < 0:
@@ -743,15 +887,17 @@ def play(rand, M, st, rec=None, rx=None):
             # the league goes for it about 1.7 times a game (2025, weeks 6 on), more than it did
             if not go and not conservative:
                 if dist <= 1 and ytg <= 75:
-                    go = rand() < (0.9 if ytg <= 50 else 0.65)
+                    go = rand() < (0.9 if ytg <= 50 else 0.65) * go_k
                 elif dist <= 2 and 25 <= ytg <= 60:
-                    go = rand() < 0.6
+                    go = rand() < 0.6 * go_k
                 elif dist <= 4 and 30 <= ytg <= 42:
-                    go = rand() < 0.45
+                    go = rand() < 0.45 * go_k
                 elif ytg <= 5 and dist <= 3:
-                    go = rand() < 0.5
+                    go = rand() < 0.5 * go_k
                 elif q >= 3 and diff <= -17 and dist <= 5 and ytg <= 60:
-                    go = rand() < 0.5
+                    go = rand() < 0.5 * go_k
+                elif go_k > 1.0 and dist <= 5 and 30 <= ytg <= 55:
+                    go = rand() < 0.3 * go_k                   # college, in the other side's end
             if not go:
                 call = 2 if in_range else 3
         flags = 0
@@ -791,7 +937,7 @@ def play(rand, M, st, rec=None, rx=None):
             kk = kidx[o]
             st[kk * NS + FGA] += 1
             clock -= 5
-            p = 1.0 / (1.0 + exp(-(FG_A - FG_B * fgd + ksh[o])))
+            p = 1.0 / (1.0 + exp(-(fg_a - fg_b * fgd + ksh[o])))
             good = rand() < p
             if good:
                 score[o] += 3
@@ -802,6 +948,9 @@ def play(rand, M, st, rec=None, rx=None):
                 rec.append([q, clk, max(clock, 0), o, down, dist, yl, FIELD_GOAL, fgd, kk, -1, F_GOOD if good else 0,
                             score[1], score[0], None])
             running = False
+            if cot:
+                ot_next = o
+                continue
             if q == 5:
                 ot_had[o] += 1
                 if ot_had[0] and ot_had[1] and score[0] != score[1]:
@@ -816,7 +965,7 @@ def play(rand, M, st, rec=None, rx=None):
         if call == 3:                                          # ---- punt
             clock -= 8 + int(4 * rand())
             if ytg >= 52:
-                net = int(PUNT_NET + 14 * (rand() + rand() + rand() - 1.5))
+                net = int(punt_net + 14 * (rand() + rand() + rand() - 1.5))
             else:
                 net = ytg - 6 - int(12 * rand())
                 if rand() < 0.2:
@@ -854,7 +1003,7 @@ def play(rand, M, st, rec=None, rx=None):
                     rec[-1][12], rec[-1][13] = score[1], score[0]
                 if q == 5:
                     break
-                if rand() < XP_MAKE:
+                if rand() < xp_make:
                     score[d] += 1
                     st[kidx[d] * NS + XPM] += 1
                 kick = d
@@ -1069,6 +1218,10 @@ def play(rand, M, st, rec=None, rx=None):
                 st[b * NS + RECTD] += 1
         elif kind == INTERCEPTED:
             st[qb * NS + PINT] += 1
+        elif kind == SACKED and sacks_rush:
+            # a college box counts the sack as his carry and its yards lost as his rushing yards
+            st[qb * NS + RA] += 1
+            st[qb * NS + RY] += gained
         if clock < 0:
             clock = 0
         # ---- where the ball is now --------------------------------------------------------------
@@ -1086,16 +1239,25 @@ def play(rand, M, st, rec=None, rx=None):
                 first = o
             if rec is not None:
                 rec[-1][12], rec[-1][13] = score[1], score[0]
-            if q == 5:
+            if q == 5 and not cfb:
                 ot_had[o] += 1
                 if ot_had[0] and ot_had[1] or score[o] - score[d] > 0 and ot_had[d]:
                     break
             # the try: two when the score asks for it late, now and then earlier
             lead = score[o] - score[d]
-            go2 = (q >= 4 and lead in (-10, -5, -2, 1, 5, 12)) or (q == 5) or rand() < 0.04
-            if q == 5 and ot_had[d] == 0:
-                go2 = rand() < 0.15
-            if go2:
+            skip = False
+            if cot:
+                # college overtime: for two from the second period; none once the touchdown has won it (the side with
+                # the ball second, ahead); a side a point behind after its touchdown now and then goes for the win
+                skip = ot_had[d] > ot_had[o] and lead > 0
+                go2 = q >= 6 or (ot_had[d] > ot_had[o] and lead == -1 and rand() < 0.15)
+            else:
+                go2 = (q >= 4 and lead in (-10, -5, -2, 1, 5, 12)) or (q == 5) or rand() < 0.04
+                if q == 5 and ot_had[d] == 0:
+                    go2 = rand() < 0.15
+            if skip:
+                pass
+            elif go2:
                 good = rand() < TWO_PT
                 if good:
                     score[o] += 2
@@ -1103,14 +1265,17 @@ def play(rand, M, st, rec=None, rx=None):
                     rec.append([q, clock, clock, o, 0, 2, 98, TWO_POINT, 2 if good else 0, qb, -1,
                                 F_GOOD if good else 0, score[1], score[0], None])
             else:
-                good = rand() < XP_MAKE
+                good = rand() < xp_make
                 if good:
                     score[o] += 1
                     st[kidx[o] * NS + XPM] += 1
                 if rec is not None:
                     rec.append([q, clock, clock, o, 0, 0, 85, EXTRA_POINT, 33, kidx[o], -1, F_GOOD if good else 0,
                                 score[1], score[0], None])
-            kick = o
+            if cot:
+                ot_next = o
+            else:
+                kick = o
             running = False
             continue
         if safety:
@@ -1119,13 +1284,13 @@ def play(rand, M, st, rec=None, rx=None):
                 first = d
             if rec is not None:
                 rec[-1][12], rec[-1][13] = score[1], score[0]
-            if q == 5:
+            if q == 5 or cot:
                 break
             kick, safety_kick = o, True
             running = False
             continue
         if turnover:
-            if q == 5:
+            if q == 5 and not cfb:
                 ot_had[o] += 1
             spot = yl + gained
             if kind == INTERCEPTED:
@@ -1144,9 +1309,9 @@ def play(rand, M, st, rec=None, rx=None):
                 if rec is not None:
                     rec[-1][11] |= F_TURN | F_DEF | F_TD
                     rec[-1][12], rec[-1][13] = score[1], score[0]
-                if q == 5:
+                if q == 5 or cot:
                     break
-                if rand() < XP_MAKE:
+                if rand() < xp_make:
                     score[d] += 1
                     st[kidx[d] * NS + XPM] += 1
                     if rec is not None:
@@ -1157,11 +1322,16 @@ def play(rand, M, st, rec=None, rx=None):
                 continue
             if rec is not None:
                 rec[-1][11] |= F_TURN
+            if cot:
+                ot_next = o
+                running = False
+                continue
             pos, yl, down, dist = d, max(1, newyl), 1, min(10, 100 - max(1, newyl))
             running = False
             continue
         yl += gained
-        if gained >= dist:
+        fd = gained >= dist
+        if fd:
             down, dist = 1, min(10, 100 - yl)
             if rec is not None:
                 rec[-1][11] |= F_FIRST
@@ -1171,6 +1341,10 @@ def play(rand, M, st, rec=None, rx=None):
             if down > 4:                                       # turnover on downs
                 if rec is not None:
                     rec[-1][11] |= F_TURN | F_DOWNS
+                if cot:
+                    ot_next = o
+                    running = False
+                    continue
                 if q == 5:
                     ot_had[o] += 1
                     if ot_had[0] and ot_had[1] and score[0] != score[1]:
@@ -1178,11 +1352,12 @@ def play(rand, M, st, rec=None, rx=None):
                 pos, yl, down, dist = d, 100 - yl, 1, min(10, yl)
                 running = False
                 continue
-        running = not (stop or (oob and late_window))
+        # (college: the clock stops for the chains on a first down in the last two minutes of each half)
+        running = not (stop or (oob and late_window) or (fd and fd_stop and (q == 2 or q == 4) and clock <= 120))
         if hail:
             running = False
         # ---- timeouts ---------------------------------------------------------------------------
-        if running and clock > 2:
+        if running and clock > 2 and not cot:
             if to[d] and late and score[d] < score[o] and clock <= 150:
                 to[d] -= 1
                 running = False
@@ -1342,8 +1517,10 @@ def _pull_players(match: Match, o: int, runs: Runs, damp: float = 0.9) -> None:
     if qp.get("pass_att") and sim_att:
         match.lean[o] += _clamp(math.log(float(qp["pass_att"]) / sim_att), -0.25, 0.25) * 1.6 * damp
     elif plays:
-        # box against box: the games' throws and sacks against every carry they logged (scrambles, kneels)
-        got = (sim_att * (1 + SACK_RATE)) / (sim_att * (1 + SACK_RATE) + plays - sim_att)
+        # box against box: the games' throws and sacks against every carry they logged (scrambles, kneels; a
+        # college box's sacks are among its carries already)
+        sk = 0.0 if match.rules["sacks_rush"] else SACK_RATE
+        got = (sim_att * (1 + sk)) / (sim_att * (1 + sk) + plays - sim_att)
         match.lean[o] += _clamp(_logit(match.box_target[o]) - _logit(got), -0.4, 0.4) * damp
     if qp.get("pass_int") and qp.get("pass_att"):
         match.int_rate[o] = _clamp(float(qp["pass_int"]) / float(qp["pass_att"]), 0.008, 0.045)
@@ -1367,7 +1544,7 @@ def _pull_players(match: Match, o: int, runs: Runs, damp: float = 0.9) -> None:
             r[3] *= f
             fixed.add(r[0])
         _pull_td(match, o, r, 4)
-    _fill(match.rec[o], fixed, RECV_SHARE, grow=2.0)
+    _fill(match.rec[o], fixed, match.rules["recv"], grow=2.0)
     # ---- backs: the runs a share point buys, then each projected man's share
     ra = sum(_avg(runs, u[0], RA) or 0.0 for u in match.rush[o] if u[0] != qb)
     sh = sum(u[1] for u in match.rush[o] if u[0] != qb)

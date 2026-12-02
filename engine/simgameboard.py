@@ -31,17 +31,27 @@ OUT_STATUSES = ("out", "doubtful", "injured reserve", "ir", "suspended", "pup", 
 #: A profile player missing from this many of his team's newest games is not in the game, unless the
 #: board prices him.
 ABSENT_GAMES = 3
-#: The file a game is kept in, under data/built (members only, served at /api/board/<name>).
+#: The leagues the Sim Game plays (simgame_build --league): the NFL, and college football since 2026-12-02.
+LEAGUES = ("nfl", "cfb")
+#: The file a game is kept in, under data/built (members only, served at /api/board/<name>): one prefix a league.
 PREFIX = "nfl_sim_"
 
 
-def file_name(game: dict) -> str:
-    """``nfl_sim_<date>_<away>_<home>.json``; only letters, digits and dashes, so the name can never
+def league_of(league) -> str:
+    return "cfb" if league == "cfb" else "nfl"
+
+
+def prefix(league: str = "nfl") -> str:
+    return f"{league_of(league)}_sim_"
+
+
+def file_name(game: dict, league: str = "nfl") -> str:
+    """``<league>_sim_<date>_<away>_<home>.json``; only letters, digits and dashes, so the name can never
     be anything but a file in the members' folder."""
     date = re.sub(r"[^0-9-]", "", str(game.get("date") or ""))[:10]
     away = re.sub(r"[^A-Za-z0-9]", "", str(game.get("away") or ""))[:6].upper()
     home = re.sub(r"[^A-Za-z0-9]", "", str(game.get("home") or ""))[:6].upper()
-    return f"{PREFIX}{date}_{away}_{home}.json"
+    return f"{prefix(league)}{date}_{away}_{home}.json"
 
 
 def inputs_key(inputs: dict, version: int, trials: int) -> str:
@@ -75,9 +85,9 @@ def _norm(name) -> str:
     return "".join(words)
 
 
-def out_players(injuries: dict | None) -> set:
-    """The NFL players the injury report says will not play, by normalised name."""
-    rows = ((injuries or {}).get("sports") or {}).get("nfl") or []
+def out_players(injuries: dict | None, league: str = "nfl") -> set:
+    """The league's players the injury report says will not play, by normalised name."""
+    rows = ((injuries or {}).get("sports") or {}).get(league_of(league)) or []
     out = set()
     for r in rows:
         status = str((r or {}).get("status") or "").strip().lower()
@@ -101,8 +111,23 @@ def board_games(board: dict) -> list:
         if total <= 0:
             continue
         state = str(((g.get("live") or {}).get("state")) or "pre")
+        if state.lower() in ("scheduled", "pregame", "upcoming"):
+            state = "pre"                                 # college's board's word for it
         item = {"home": g["home"], "away": g["away"], "spread": spread, "total": total,
                 "date": str(g.get("date") or ""), "kickoff": str(g.get("kickoff") or ""), "state": state}
+        # college's board names who it pulled from the game and the passer it expects to start (and any change)
+        pulled = [str(n) for n in g.get("pulled_players") or [] if n]
+        if pulled:
+            item["pulled"] = pulled
+        qbr = g.get("qb_read") if isinstance(g.get("qb_read"), dict) else {}
+        starters = {g[side]: str((qbr.get(side) or {}).get("starter")) for side in ("home", "away")
+                    if isinstance(qbr.get(side), dict) and (qbr.get(side) or {}).get("starter")}
+        if starters:
+            item["starters"] = starters
+        changes = [{"team": c.get("team"), "starter": c.get("starter"), "replacement": c.get("replacement")}
+                   for c in g.get("qb_cards") or [] if isinstance(c, dict) and c.get("replacement")]
+        if changes:
+            item["qb_changes"] = changes
         rooms = coverage_rooms(g)
         if rooms:
             item["coverage"] = rooms
@@ -200,6 +225,9 @@ DEF_GAMES = 8
 #: A receiver's catch rate and yards a catch by position, his own shrunk toward them (the 2025-26 charted
 #: targets: wide receivers 0.619 and 12.8, tight ends 0.714 and 10.2, backs 0.779 and 7.4).
 POS_RATES = {"WR": (0.619, 12.8), "TE": (0.714, 10.2), "RB": (0.779, 7.4), "FB": (0.779, 7.4)}
+#: College's, off the 2025 play file's 85,379 named targets and the season's rosters (cfbfastR): wide receivers 0.639
+#: and 12.7, tight ends 0.721 and 10.6, backs 0.756 and 8.0.
+CFB_POS_RATES = {"WR": (0.639, 12.7), "TE": (0.721, 10.6), "RB": (0.756, 8.0), "FB": (0.756, 8.0)}
 #: The most defenders a team takes the field with in the Sim Game's box score.
 DEF_MAX = 24
 
@@ -240,42 +268,99 @@ def defenders(conn, teams, seasons) -> dict:
     return out
 
 
-def team_logs(conn, teams, seasons) -> dict:
+#: COLLEGE'S LOGS (2026-12-02): a college game is filed under its day ("2026-11-29"), not a week, so the day is read
+#: as a number (20261129) for the profile's order; its receivers' targets are the route chart's (the play file names
+#: every target from 2025 on, engine/targets.CfbTargets), and where a game has none on file, his catches over the
+#: league's catch rate a named target (CFB_CATCH, the 2025 play file's 0.671; 0.609 a throw, a throw naming nobody
+#: counted).
+CFB_CATCH = 0.671
+
+
+def _cfb_rows(conn, teams, seasons) -> list:
+    """College's (season, day as a number, team, player, market, value) rows, as playsim.load_rows reads the NFL's,
+    targets from the route chart beside them."""
+    from . import playsim
+    marks_s, marks_t = ",".join("?" * len(seasons)), ",".join("?" * len(teams))
+    markets = (*playsim.MARKETS, playsim.CARRIES)
+    q = ("SELECT season, period, team, player, market, value FROM player_game_logs WHERE sport='cfb' AND market IN (%s)"
+         " AND season IN (%s) AND team IN (%s)" % (",".join("?" * len(markets)), marks_s, marks_t))
+    out, seen = [], set()
+    for season, period, team, player, market, value in conn.execute(q, [*markets, *seasons, *teams]):
+        day = _day_num(period)
+        if day is None or value is None:
+            continue
+        out.append((int(season), day, team, player, market, value))
+        if market == "receptions":
+            seen.add((day, team, player))
+    try:
+        rows = conn.execute("SELECT season, period, team, player, COUNT(*) FROM targets WHERE sport='cfb' AND season IN"
+                            " (%s) AND team IN (%s) GROUP BY season, period, team, player" % (marks_s, marks_t),
+                            [*seasons, *teams]).fetchall()
+    except Exception:                                         # noqa: BLE001 — a store without the route chart
+        rows = []
+    charted = set()
+    for season, period, team, player, n in rows:
+        day = _day_num(period)
+        if day is not None:
+            out.append((int(season), day, team, player, "targets", float(n)))
+            charted.add((day, team, player))
+    # a game the chart does not hold: his catches over the league's catch rate
+    for season, day, team, player, market, value in list(out):
+        if market == "receptions" and float(value or 0) > 0 and (day, team, player) not in charted:
+            out.append((season, day, team, player, "targets", round(float(value) / CFB_CATCH, 2)))
+    return out
+
+
+def _day_num(period):
+    try:
+        return int(str(period or "")[:10].replace("-", ""))
+    except ValueError:
+        return None
+
+
+def team_logs(conn, teams, seasons, league: str = "nfl") -> dict:
     """``{team: {"games": playsim team games, "positions": {player: pos}, "kicker": name, "kick_rate": p,
-    "defenders": defenders()}}``."""
+    "defenders": defenders()}}``. College's (``league="cfb"``) are read off its days, with no defenders (its logs
+    keep none)."""
     from . import playsim
     teams = sorted(set(teams))
-    rows = playsim.load_rows(conn, "nfl", seasons, teams)
+    cfb = league_of(league) == "cfb"
+    rows = _cfb_rows(conn, teams, seasons) if cfb else playsim.load_rows(conn, "nfl", seasons, teams)
     tg = playsim.team_games(rows)
-    q = ("SELECT team, player, position, season, period FROM player_game_logs WHERE sport='nfl' AND season IN (%s)"
+    q = ("SELECT team, player, position, season, period FROM player_game_logs WHERE sport=? AND season IN (%s)"
          " AND team IN (%s)" % (",".join("?" * len(seasons)), ",".join("?" * len(teams))))
     pos: dict = {}
-    for team, player, position, season, period in conn.execute(q, [*seasons, *teams]):
+    for team, player, position, season, period in conn.execute(q, [league_of(league), *seasons, *teams]):
         if position:
             try:
-                k = (int(season), int(period))
+                k = (int(season), _day_num(period) if cfb else int(period))
             except (TypeError, ValueError):
+                continue
+            if k[1] is None:
                 continue
             cur = pos.setdefault(team, {}).get(player)
             if cur is None or k >= cur[0]:
                 pos[team][player] = (k, position)
-    q = ("SELECT team, player, market, SUM(value), MAX(season * 100 + CAST(period AS INTEGER)) FROM player_game_logs"
-         " WHERE sport='nfl' AND market IN ('fg_att', 'fg_made') AND season IN (%s) AND team IN (%s)"
-         " GROUP BY team, player, market" % (",".join("?" * len(seasons)), ",".join("?" * len(teams))))
+    last = ("MAX(season * 100000000 + CAST(REPLACE(SUBSTR(period, 1, 10), '-', '') AS INTEGER))" if cfb
+            else "MAX(season * 100 + CAST(period AS INTEGER))")
+    q = ("SELECT team, player, market, SUM(value), %s FROM player_game_logs"
+         " WHERE sport=? AND market IN ('fg_att', 'fg_made') AND season IN (%s) AND team IN (%s)"
+         " GROUP BY team, player, market" % (last, ",".join("?" * len(seasons)), ",".join("?" * len(teams))))
     kick: dict = {}
-    for team, player, market, total, last in conn.execute(q, [*seasons, *teams]):
+    for team, player, market, total, last_ in conn.execute(q, [league_of(league), *seasons, *teams]):
         k = kick.setdefault(team, {}).setdefault(player, {"fg_att": 0.0, "fg_made": 0.0, "last": 0})
         k[market] = float(total or 0)
-        k["last"] = max(k["last"], int(last or 0))
-    defs = defenders(conn, teams, seasons)
+        k["last"] = max(k["last"], int(last_ or 0))
+    defs = {} if cfb else defenders(conn, teams, seasons)
+    league_rate = 0.767 if cfb else 0.845
     out = {}
     for t in teams:
         kk = kick.get(t) or {}
         kicker = max(kk, key=lambda p: (kk[p]["last"], kk[p]["fg_att"])) if kk else None
         rate = None
         if kicker and kk[kicker]["fg_att"]:
-            # his rate, shrunk to the league's over twenty kicks
-            rate = (kk[kicker]["fg_made"] + 0.845 * 20) / (kk[kicker]["fg_att"] + 20)
+            # his rate, shrunk to the league's over twenty kicks (college's 0.767, the 2025 play file's)
+            rate = (kk[kicker]["fg_made"] + league_rate * 20) / (kk[kicker]["fg_att"] + 20)
         out[t] = {"games": tg.get(t) or [], "positions": {p: v[1] for p, v in (pos.get(t) or {}).items()},
                   "kicker": kicker, "kick_rate": rate, "defenders": defs.get(t) or {}}
     return out
@@ -288,8 +373,10 @@ def _recent_players(games: list, n: int) -> set:
     return seen
 
 
-def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | None = None) -> dict | None:
-    """One team's profile for the game, with the players who are not in it taken off."""
+def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | None = None,
+                league: str = "nfl", starter: str | None = None) -> dict | None:
+    """One team's profile for the game, with the players who are not in it taken off. ``starter``: the passer the
+    board expects (college's ``qb_read``) when it prices none."""
     from . import playsim
     games = logs.get("games") or []
     prof = playsim.profile(games)
@@ -309,6 +396,8 @@ def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | 
                       if v.get("pass_att") or v.get("pass_yds")), reverse=True)
     if passers and _norm(passers[0][1]) not in out:
         qb = passers[0][1]
+    elif starter and _norm(starter) not in out:
+        qb = starter
     else:
         for c in qb_changes or []:
             if isinstance(c, dict) and c.get("team") == code and c.get("replacement") and c.get("starter") == qb:
@@ -338,7 +427,8 @@ def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | 
         v = dict(v)
         if p in raw:
             t, c, y = raw[p]
-            cp, yp = POS_RATES.get(pos_of.get(p) or "WR", POS_RATES["WR"])
+            rates = CFB_POS_RATES if league_of(league) == "cfb" else POS_RATES
+            cp, yp = rates.get(pos_of.get(p) or "WR", rates["WR"])
             v["catch"] = (c + cp * playsim.CATCH_PRIOR[1]) / (t + playsim.CATCH_PRIOR[1])
             v["ypc"] = (y + yp * playsim.YPC_PRIOR[1]) / (c + playsim.YPC_PRIOR[1])
         receivers[p] = v
@@ -363,19 +453,33 @@ def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | 
     # the defence: who played lately and is not out, its busiest tacklers first
     dfs = sorted(((p, v) for p, v in (logs.get("defenders") or {}).items() if v.get("recent") and _norm(p) not in out),
                  key=lambda pv: -pv[1].get("tk", 0.0))[:DEF_MAX]
-    return {"qb": qb, "pass_att": prof["pass_att"], "rush_att": prof["rush_att"],
-            "receivers": receivers, "rushers": rushers, "positions": logs.get("positions") or {},
-            "kicker": logs.get("kicker"), "kick_rate": logs.get("kick_rate"),
-            "defenders": {p: {m: v[m] for m in DEF_MARKETS.values()} for p, v in dfs}}
+    doc = {"qb": qb, "pass_att": prof["pass_att"], "rush_att": prof["rush_att"],
+           "receivers": receivers, "rushers": rushers, "positions": logs.get("positions") or {},
+           "kicker": logs.get("kicker"), "kick_rate": logs.get("kick_rate"),
+           "defenders": {p: {m: v[m] for m in DEF_MARKETS.values()} for p, v in dfs}}
+    if league_of(league) == "cfb":
+        # its pace: the league's snaps a team-game over its own (a college box's carries hold its sacks)
+        from . import simgame
+        snaps = float(prof["pass_att"]) + float(prof["rush_att"])
+        if snaps > 20:
+            doc["tempo"] = round(simgame.SNAPS["cfb"] / snaps, 3)
+    return doc
 
 
 def game_inputs(game: dict, logs: dict, proj: dict, tds: dict, out: set, board: dict | None = None,
-                routes: dict | None = None) -> dict | None:
+                routes: dict | None = None, league: str = "nfl") -> dict | None:
     """The inputs engine/simgame.run plays one game from, or None when a team has no profile. ``routes``: the
-    slate's route chart data (engine/simroutes.read), the game's part of it kept beside the teams."""
+    slate's route chart data (engine/simroutes.read), the game's part of it kept beside the teams. College's
+    (``league="cfb"``): the players its board pulled from the game are out too, its expected passers start, and
+    the game is played by college's rules."""
+    cfb = league_of(league) == "cfb"
+    if cfb and game.get("pulled"):
+        out = set(out) | {_norm(n) for n in game["pulled"]}
+    changes = (game.get("qb_changes") or []) if cfb else (board or {}).get("qb_changes")
     teams = {}
     for code in (game["home"], game["away"]):
-        t = team_inputs(code, logs.get(code) or {}, proj.get(code) or {}, out, (board or {}).get("qb_changes"))
+        t = team_inputs(code, logs.get(code) or {}, proj.get(code) or {}, out, changes, league,
+                        (game.get("starters") or {}).get(code) if cfb else None)
         if t is None:
             return None
         teams[code] = t
@@ -383,6 +487,8 @@ def game_inputs(game: dict, logs: dict, proj: dict, tds: dict, out: set, board: 
     keep_td = {c: {p: v for p, v in (tds.get(c) or {}).items() if _norm(p) not in out} for c in teams}
     doc = {"home": game["home"], "away": game["away"], "spread": game["spread"], "total": game["total"],
            "teams": teams, "proj": keep_proj, "td": keep_td}
+    if cfb:
+        doc["league"] = "cfb"
     if routes:
         from . import simroutes
         names = {c: set(teams[c].get("receivers") or {}) | set(keep_proj.get(c) or {}) | {teams[c].get("qb")}
@@ -428,6 +534,11 @@ def game_props(board: dict, game: dict) -> list:
 #: The build's last pass, counted (no picks, no names): the heartbeat publishes it as "simgame"
 #: (launch._simgame_public), so whether the box is playing the week's games reads off the public beat.
 STATE = Path(__file__).resolve().parent.parent / "data" / "cache" / "simgame.json"
+
+
+def state_path(league: str = "nfl") -> Path:
+    """The pass's counts, a league each (the NFL's STATE; college's beside it)."""
+    return STATE if league_of(league) == "nfl" else STATE.with_name("simgame_cfb.json")
 STATE_KEYS = ("at", "result", "played", "kept", "under_way", "left", "missing", "removed", "seconds", "files",
               "parlays", "graded", "record")
 
@@ -473,5 +584,5 @@ def parlays_key(tickets) -> str:
     return hashlib.sha1(blob.encode()).hexdigest()[:12]
 
 
-def kept_files(full_dir) -> list:
-    return sorted(Path(full_dir).glob(PREFIX + "*.json")) if Path(full_dir).is_dir() else []
+def kept_files(full_dir, league: str = "nfl") -> list:
+    return sorted(Path(full_dir).glob(prefix(league) + "*.json")) if Path(full_dir).is_dir() else []

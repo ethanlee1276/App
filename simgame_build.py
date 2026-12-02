@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The Sim Game's build: every priced NFL game on the board played 10,000 times, snap by snap.
+"""The Sim Game's build: every priced NFL game on the board played 10,000 times, snap by snap (and, with
+``--league cfb``, every priced college football game, by college's rules: engine/simgame.rules).
 
 Ethan, 2026-12-01: "...users can visually see a fully simulated game like this video. We will take
 the median of the 10000 games we simulate and display it visually..." engine/simgame plays the games
@@ -10,6 +11,7 @@ the same door the game report's board comes through), which the game page draws 
     python3 simgame_build.py                     # within the default time budget
     python3 simgame_build.py --budget 300        # a longer pass (the first fill of a week)
     python3 simgame_build.py --game GB@DET --force
+    python3 simgame_build.py --league cfb        # college football's board (2026-12-02), by college's rules
 
 A GAME IS PLAYED AGAIN ONLY WHEN WHAT IT IS PLAYED FROM CHANGES (the line to the half point, a
 profile, a projection, who is out: simgameboard.inputs_key). The rest are kept, so a sweep that
@@ -44,8 +46,14 @@ FIRST_BUDGET = 150.0
 #: A kept file stays this many days past its game.
 KEEP_DAYS = 3
 #: The Sim Games page's list (members'): one line a kept game (index_doc). Not under the games' own prefix, so it is
-#: never taken for a game's file.
+#: never taken for a game's file. One a league (index_name): the NFL's this.
 INDEX_NAME = "nfl_simindex.json"
+#: Each league's board (its public file; the private copy beside it is read first, board_doc).
+BOARDS = {"nfl": "web/data/recommendations.json", "cfb": "web/data/cfb.json"}
+
+
+def index_name(league: str = "nfl") -> str:
+    return f"{'cfb' if league == 'cfb' else 'nfl'}_simindex.json"
 
 
 def _load(path: Path):
@@ -56,7 +64,7 @@ def _load(path: Path):
 
 
 def board_doc(public: Path):
-    """The NFL board: the private copy when there is one (the projections ride in its paid rows)."""
+    """The league's board: the private copy when there is one (the projections ride in its paid rows)."""
     from engine import gate
     full = gate.full_board_file(public.name)
     for p in ((full,) if full else ()) + (public,):
@@ -79,13 +87,13 @@ def write(full_dir: Path, name: str, doc: dict) -> Path:
     return path
 
 
-def sweep(full_dir: Path, today: dt.date) -> int:
+def sweep(full_dir: Path, today: dt.date, league: str = "nfl") -> int:
     """Files whose game is more than KEEP_DAYS gone."""
     from engine import gate, simgameboard as SB
-    n = 0
-    for p in SB.kept_files(full_dir):
+    n, pre = 0, SB.prefix(league)
+    for p in SB.kept_files(full_dir, league):
         try:
-            day = dt.date.fromisoformat(p.name[len(SB.PREFIX):len(SB.PREFIX) + 10])
+            day = dt.date.fromisoformat(p.name[len(pre):len(pre) + 10])
         except ValueError:
             continue
         if (today - day).days > KEEP_DAYS:
@@ -98,11 +106,11 @@ def sweep(full_dir: Path, today: dt.date) -> int:
     return n
 
 
-def index_doc(full_dir: Path) -> dict:
+def index_doc(full_dir: Path, league: str = "nfl") -> dict:
     """One line a kept game for the Sim Games page's list: who, when, and what the 10,000 games said."""
     from engine import simgameboard as SB
     games = []
-    for p in SB.kept_files(full_dir):
+    for p in SB.kept_files(full_dir, league):
         doc = _load(p)
         if not isinstance(doc, dict) or not doc.get("home") or not doc.get("away"):
             continue
@@ -110,7 +118,7 @@ def index_doc(full_dir: Path) -> dict:
                                               "p_home_cover", "p_over", "p_ot", "spread", "total", "trials",
                                               "built_at")}
                      | {"file": p.name, "parlays": len(doc.get("parlays") or [])})
-    return {"league": "nfl", "built_at": dt.datetime.now().isoformat(timespec="seconds"), "games": games}
+    return {"league": SB.league_of(league), "built_at": dt.datetime.now().isoformat(timespec="seconds"), "games": games}
 
 
 def note_pass(path, **counts) -> None:
@@ -127,17 +135,17 @@ def note_pass(path, **counts) -> None:
         pass
 
 
-def record_pass(full_dir: Path) -> dict:
+def record_pass(full_dir: Path, league: str = "nfl") -> dict:
     """Grade every kept pregame simulation whose final is in, and write the page's record. Never raises."""
     from engine import db as _db, simrecord as SR
     try:
         conn = _db.connect()
         try:
-            counts = SR.grade_pass(conn, full_dir)
+            counts = SR.grade_pass(conn, full_dir, league=league)
         finally:
             conn.close()
-        doc = SR.record_doc(full_dir)
-        write(full_dir, SR.RECORD_NAME, doc)
+        doc = SR.record_doc(full_dir, league)
+        write(full_dir, SR.record_name(league), doc)
         counts["record"] = doc["summary"].get("games", 0)
         return counts
     except Exception as exc:                                  # noqa: BLE001
@@ -147,7 +155,8 @@ def record_pass(full_dir: Path) -> dict:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--board", default="web/data/recommendations.json")
+    ap.add_argument("--league", default="nfl", choices=("nfl", "cfb"))
+    ap.add_argument("--board", default=None, help="the board file (default: the league's, BOARDS)")
     ap.add_argument("--budget", type=float, default=None)
     ap.add_argument("--trials", type=int, default=None)
     ap.add_argument("--game", default="", help="AWAY@HOME: play this game only")
@@ -158,57 +167,62 @@ def main(argv=None) -> int:
 
     from engine import db as _db, gate, simgame as S, simgameboard as SB, simrecord as SR
     t0 = time.monotonic()
+    league = args.league
+    name = "college football" if league == "cfb" else "NFL"
     full_dir = Path(args.out) if args.out else gate.FULL_DIR
-    state = args.state or (None if args.out else SB.STATE)
-    board = board_doc(ROOT / args.board)
+    state = args.state or (None if args.out else SB.state_path(league))
+    board = board_doc(ROOT / (args.board or BOARDS[league]))
     if not board:
-        print("  Sim Game: no NFL board with games — nothing to play")
+        print(f"  Sim Game: no {name} board with games — nothing to play")
         note_pass(state, result="no board")
         return 0
     games = SB.board_games(board)
     if args.game:
         away, _, home = args.game.upper().partition("@")
         games = [g for g in games if g["away"] == away and g["home"] == home]
-    removed = sweep(full_dir, dt.date.today())
+    removed = sweep(full_dir, dt.date.today(), league)
     if not games:
-        write(full_dir, INDEX_NAME, index_doc(full_dir))
-        rec = record_pass(full_dir)
+        write(full_dir, index_name(league), index_doc(full_dir, league))
+        rec = record_pass(full_dir, league)
         print(f"  Sim Game: no priced games on the board (removed {removed} old file(s))")
         note_pass(state, result="no games", removed=removed, graded=rec.get("graded", 0), record=rec.get("record", 0))
         return 0
     trials = args.trials or S.TRIALS
     conn = _db.connect()
     try:
-        latest = conn.execute("SELECT MAX(season) FROM player_game_logs WHERE sport='nfl'").fetchone()[0]
+        latest = conn.execute("SELECT MAX(season) FROM player_game_logs WHERE sport=?", (league,)).fetchone()[0]
         if latest is None:
-            print("  Sim Game: no NFL logs — nothing to play")
+            print(f"  Sim Game: no {name} logs — nothing to play")
             note_pass(state, result="no logs")
             return 0
         seasons = (int(latest) - 1, int(latest))
         teams = sorted({g["home"] for g in games} | {g["away"] for g in games})
-        logs = SB.team_logs(conn, teams, seasons)
-        # each throw's route: the route chart's targets (engine/simroutes), read once for the slate
-        from engine import simroutes
-        routes = simroutes.read(conn, teams, int(latest))
+        logs = SB.team_logs(conn, teams, seasons, league)
+        # each throw's route: the route chart's targets (engine/simroutes), read once for the slate (the NFL's: the
+        # college chart names no route, side or depth)
+        routes = None
+        if league == "nfl":
+            from engine import simroutes
+            routes = simroutes.read(conn, teams, int(latest))
     finally:
         conn.close()
     injuries = _load(ROOT / "web" / "data" / "injuries.json") or {}
-    out = SB.out_players(injuries)
+    out = SB.out_players(injuries, league)
     proj, tds, faces = SB.projections(board), SB.td_chances(board), SB.faces(board)
-    kept = {p.name: p for p in SB.kept_files(full_dir)}
-    unplayed = sum(1 for g in games if SB.file_name(g) not in kept)
+    kept = {p.name: p for p in SB.kept_files(full_dir, league)}
+    unplayed = sum(1 for g in games if SB.file_name(g, league) not in kept)
     budget = args.budget if args.budget is not None else (FIRST_BUDGET if unplayed > len(games) / 2 else BUDGET)
     played, same, left, under_way, missing, counted = [], 0, 0, 0, 0, 0
     for g in games:
-        name = SB.file_name(g)
-        inputs = SB.game_inputs(g, logs, proj, tds, out, board, routes)
+        fname = SB.file_name(g, league)
+        inputs = SB.game_inputs(g, logs, proj, tds, out, board, routes, league)
         if inputs is None:
             missing += 1
             continue
         tickets = SB.game_parlays(board, g)
         # a game whose parlays have posted is played again once, to count them (simgameboard.game_parlays)
         key = SB.inputs_key(inputs, S.VERSION, trials) + ("-" + SB.parlays_key(tickets) if tickets else "")
-        have = _load(kept[name]) if name in kept else None
+        have = _load(kept[fname]) if fname in kept else None
         if g["state"] not in ("pre", "") and have:
             under_way += 1
             continue
@@ -216,9 +230,9 @@ def main(argv=None) -> int:
         if have and have.get("key") == key and not args.force:
             same += 1
             # a game played before the record was kept goes into it as it stands (the same inputs played it)
-            rp = SR.path_for(full_dir, str(have.get("date") or ""), have.get("away"), have.get("home"))
+            rp = SR.path_for(full_dir, str(have.get("date") or ""), have.get("away"), have.get("home"), league)
             if pregame and rp is not None and not rp.exists():
-                SR.save_pregame(full_dir, have, inputs)
+                SR.save_pregame(full_dir, have, inputs, league)
             continue
         if time.monotonic() - t0 > budget:
             left += 1
@@ -228,20 +242,20 @@ def main(argv=None) -> int:
         doc.update({"key": key, "date": g["date"], "kickoff": g["kickoff"],
                     "built_at": dt.datetime.now().isoformat(timespec="seconds"),
                     "faces": {str(i): faces[r[0]] for i, r in enumerate(doc["roster"]) if r[0] in faces}})
-        write(full_dir, name, doc)
+        write(full_dir, fname, doc)
         if pregame:
-            SR.save_pregame(full_dir, doc, inputs)
+            SR.save_pregame(full_dir, doc, inputs, league)
         played.append(f"{g['away']}@{g['home']} {time.monotonic() - t1:.1f}s")
         counted += 1 if doc.get("parlays") else 0
-    write(full_dir, INDEX_NAME, index_doc(full_dir))
-    rec = record_pass(full_dir)
+    write(full_dir, index_name(league), index_doc(full_dir, league))
+    rec = record_pass(full_dir, league)
     secs = time.monotonic() - t0
-    print(f"  Sim Game: {len(played)} game(s) played ({', '.join(played) or 'none'}), {same} kept, "
+    print(f"  Sim Game ({name}): {len(played)} game(s) played ({', '.join(played) or 'none'}), {same} kept, "
           f"{under_way} under way or over, {left} left for the next pass, {missing} without a profile, "
           f"{removed} old file(s) removed, {rec.get('graded', 0)} graded ({rec.get('record', 0)} in the record)"
           f" — {secs:.1f}s")
     note_pass(state, result="played", played=len(played), kept=same, under_way=under_way, left=left, missing=missing,
-              removed=removed, seconds=round(secs, 1), files=len(SB.kept_files(full_dir)), parlays=counted,
+              removed=removed, seconds=round(secs, 1), files=len(SB.kept_files(full_dir, league)), parlays=counted,
               graded=rec.get("graded", 0), record=rec.get("record", 0))
     return 0
 
