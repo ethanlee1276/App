@@ -2637,7 +2637,7 @@
       return hits > 0;
     });
   }
-  function watchHTML(doc, picks) {
+  function watchSlipHTML(doc, picks) {
     const ks = watchKinds(doc, picks);
     if (!ks.length) return "";
     const who = picks.length === 1 ? "It" : "Every leg";
@@ -2678,7 +2678,7 @@
           multiplied)</span></div>` : ""}
         <div class="sgr-tile"><b>${esc(settled > 0 && c.won ? fairOdds(c.won / settled) : "—")}</b><span>fair odds by the
           sims’ count</span></div></div>
-      ${lean ? `<p class="sgl-lede">${esc(lean)}.</p>` : ""}${sinker}${watchHTML(doc, picks)}${
+      ${lean ? `<p class="sgl-lede">${esc(lean)}.</p>` : ""}${sinker}${watchSlipHTML(doc, picks)}${
         picks.length === 1 ? ridersHTML(doc, picks[0]) : ""}
       ${saveHTML(doc, picks)}<button type="button" class="btn-quiet sgb-clear">Clear the slip</button>`;
   }
@@ -2874,7 +2874,7 @@
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
-      qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, sinkerOf, watchKinds, watchHTML, watchKind, builderHTML,
+      qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, sinkerOf, watchKinds, watchSlipHTML, watchKind, builderHTML,
       buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,
       decorate, picksNowHTML, withGameLegs, buildLegWords, movedNote, listHTML, renderBox, touchOf, recapOf } };
 })();

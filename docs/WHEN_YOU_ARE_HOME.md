@@ -9982,7 +9982,7 @@ order:
 - **Watch it come in** (today). Each shown game keeps its own verdict on every prop the builder lists (its
   replay's "legs": a character a prop, "1" over, "0" under, "2" a push; engine/simgame.ShownLines keeps the shown
   games' lines before simfit.widen stretches the 10,000, mark_shown reads them with the engine's own leg_outcomes;
-  all four engines). The slip (js/simgame.js watchKinds / watchHTML) names the shown games in which every leg came
+  all four engines). The slip (js/simgame.js watchKinds / watchSlipHTML) names the shown games in which every leg came
   in (the game's own lines off the bits at the replay's seed: no player's, so never stretched) with a button each,
   which presses the viewer's own tab (or its start button for the game already shown) and scrolls up (watchKind).
   Files played before it carry no verdicts and offer none until they are played again.

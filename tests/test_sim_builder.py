@@ -530,7 +530,7 @@ def test_a_shown_game_s_verdicts_are_its_own_box_score():
 
 
 def test_the_slip_offers_a_shown_game_in_which_every_leg_came_in():
-    """2026-12-02 (js/simgame.js watchKinds, watchHTML, watchKind): a slip whose every leg came in during a game shown
+    """2026-12-02 (js/simgame.js watchKinds, watchSlipHTML, watchKind): a slip whose every leg came in during a game shown
     above offers to play that game: its own verdicts for the props (never the 10,000 games' bits, which the learned
     ranges stretch), its number among the 10,000 for the game's own lines; a game kept without verdicts is never
     offered."""
@@ -559,8 +559,8 @@ def test_the_slip_offers_a_shown_game_in_which_every_leg_came_in():
             "process.stdout.write(JSON.stringify({\n"
             "  ab: T.watchKinds(D, [[0, 'over'], [1, 'over']]), a: T.watchKinds(D, [[0, 'over']]),\n"
             "  win: T.watchKinds(D, [[0, 'over'], [3, 'over']]), lose: T.watchKinds(D, [[3, 'under']]),\n"
-            "  none: T.watchKinds(D, []), html: T.watchHTML(D, [[0, 'over'], [1, 'over']]),\n"
-            "  one: T.watchHTML(D, [[0, 'over']]), slip: T.buildSlipHTML(D, [[0, 'over'], [1, 'over']]),\n"
+            "  none: T.watchKinds(D, []), html: T.watchSlipHTML(D, [[0, 'over'], [1, 'over']]),\n"
+            "  one: T.watchSlipHTML(D, [[0, 'over']]), slip: T.buildSlipHTML(D, [[0, 'over'], [1, 'over']]),\n"
             "  old: T.watchKinds(Object.assign({}, D, {replays: {typical: {seed: 0}}}), [[0, 'over']]), clicked}));")
     with tempfile.TemporaryDirectory() as d:
         pf = Path(d) / "page.js"
