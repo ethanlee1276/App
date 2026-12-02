@@ -249,8 +249,8 @@ def grade_game(sim: dict, final: dict, lines: dict | None = None, key: str = "")
         for pr in sim.get("props") or []:
             g = grade_leg(pr, lines)
             if g is not None:
-                props.append({k: pr.get(k) for k in ("player", "market", "side", "line", "hit_prob", "hit", "push")}
-                             | {"result": g})
+                props.append({k: pr.get(k) for k in ("player", "market", "side", "line", "hit_prob", "hit", "push",
+                                                     "kind")} | {"result": g})
         row["props"] = props
         parlays = []
         for t in sim.get("parlays") or []:
@@ -318,18 +318,26 @@ def summary(rows: list) -> dict:
                       "said": _mean([t["p"] for t in tds]), "scored": _mean([t["hit"] for t in tds])}
     props = [p for r in games for p in r.get("props") or [] if p.get("result") in (0.0, 1.0)]
     if props:
+        # each one's score (Brier: the average squared miss) on the same picks, the ones both priced ("scored")
+        both = [p for p in props if p.get("hit") is not None and p.get("hit_prob") is not None]
         out["props"] = {"n": len(props), "won": _mean([p["result"] for p in props]),
                         "sim": _mean([p.get("hit") for p in props]), "ours": _mean([p.get("hit_prob") for p in props]),
-                        "brier_sim": _mean([(float(p["hit"]) - p["result"]) ** 2 for p in props
-                                            if p.get("hit") is not None]),
-                        "brier_ours": _mean([(float(p["hit_prob"]) - p["result"]) ** 2 for p in props
-                                             if p.get("hit_prob") is not None])}
+                        "scored": len(both),
+                        "brier_sim": _mean([(float(p["hit"]) - p["result"]) ** 2 for p in both]),
+                        "brier_ours": _mean([(float(p["hit_prob"]) - p["result"]) ** 2 for p in both])}
     tickets = [t for r in games for t in r.get("parlays") or [] if t.get("result") is not None]
     if tickets:
+        # the posted tickets scored the same way: the sims' share (every leg in one game), our posted chance, and
+        # the legs' own shares multiplied ("apart", as if one leg said nothing of another)
+        both = [t for t in tickets if None not in (t.get("hit"), t.get("joint"), t.get("apart"))]
         out["parlays"] = {"n": len(tickets), "won": _mean([t["result"] for t in tickets]),
                           "sim": _mean([t.get("hit") for t in tickets]),
                           "apart": _mean([t.get("apart") for t in tickets]),
-                          "ours": _mean([t.get("joint") for t in tickets])}
+                          "ours": _mean([t.get("joint") for t in tickets]),
+                          "scored": len(both),
+                          "brier_sim": _mean([(float(t["hit"]) - t["result"]) ** 2 for t in both]),
+                          "brier_ours": _mean([(float(t["joint"]) - t["result"]) ** 2 for t in both]),
+                          "brier_apart": _mean([(float(t["apart"]) - t["result"]) ** 2 for t in both])}
     dfs = [d for r in games for d in r.get("defense") or []]
     if dfs:
         out["defense"] = {"n": len(dfs), "expect": _mean([d["expect"] for d in dfs]),
@@ -635,7 +643,8 @@ def _num(v):
 
 def record_doc(where, league: str = "nfl", today=None) -> dict:
     """The record the Sim Games page reads: the roll-up, and the newest games one line each; a game whose page is
-    still kept (LINE_DAYS) carries its graded players' lines beside their ranges ("lines")."""
+    still kept (LINE_DAYS) carries its graded players' lines beside their ranges ("lines"), and our graded picks and
+    posted parlays beside the sims' shares ("picks", "parlays")."""
     import datetime as _dt
     today = today or _dt.date.today()
     got = rows(where, league)
@@ -643,16 +652,27 @@ def record_doc(where, league: str = "nfl", today=None) -> dict:
     for r in got[:PAGE_GAMES]:
         line = public_row(r)
         line.update({"brier": r.get("brier"), "err": r.get("err"), "pit": r.get("pit")})
+        try:
+            kept = (today - _dt.date.fromisoformat(str(r.get("date") or "")[:10])).days <= LINE_DAYS
+        except ValueError:
+            kept = False
         bands = [p for p in r.get("players") or [] if p["stat"] in BAND_STATS and p.get("p10") is not None]
         if bands:
             line["inside"] = [sum(1 for p in bands if p["p10"] <= p["actual"] <= p["p90"]), len(bands)]
-            try:
-                kept = (today - _dt.date.fromisoformat(str(r.get("date") or "")[:10])).days <= LINE_DAYS
-            except ValueError:
-                kept = False
             if kept:
                 line["lines"] = [[p.get("name"), p.get("side"), p["stat"], p["p10"], p["p50"], p["p90"],
                                   _num(p["actual"])] for p in bands]
+        if kept:
+            # our graded picks and posted parlays on the game, each beside the sims' share and our own chance: picks
+            # [player, market, side, line, ours, sims, result, kind], parlays [kind, n, ours, sims, apart, result]
+            picks = [[p.get("player"), p.get("market"), p.get("side"), p.get("line"), p.get("hit_prob"), p.get("hit"),
+                      p["result"], p.get("kind")] for p in r.get("props") or [] if p.get("result") in (0.0, 0.5, 1.0)]
+            if picks:
+                line["picks"] = picks
+            tickets = [[t.get("kind"), t.get("n"), t.get("joint"), t.get("hit"), t.get("apart"), t["result"]]
+                       for t in r.get("parlays") or [] if t.get("result") is not None]
+            if tickets:
+                line["parlays"] = tickets
         tds = r.get("tds") or []
         if tds:
             line["tds"] = {"said": round(sum(t["p"] for t in tds), 2), "scored": int(sum(t["hit"] for t in tds))}

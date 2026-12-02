@@ -224,9 +224,10 @@
 .sgr-one { margin: 0 0 12px; }
 /* what the sims learned (engine/simfit): a list under the tiles, before the graded games */
 .sgr-learned { margin-top: 12px; }
-.sgr-hit, .sgr-miss { font-style: normal; font-weight: 800; margin-left: 4px; }
+.sgr-hit, .sgr-miss, .sgr-push { font-style: normal; font-weight: 800; margin-left: 4px; }
 .sgr-hit { color: var(--good); }
 .sgr-miss { color: var(--bad); }
+.sgr-push { color: var(--text-mute); }
 /* a finished game's players against their ranges (engine/simrecord LINE_DAYS): the record's own panel and colours */
 .sgr-lines { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius); background: var(--panel); }
 .sgr-lines .sgr-head { margin: 0 0 6px; }

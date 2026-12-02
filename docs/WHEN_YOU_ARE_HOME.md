@@ -9898,8 +9898,14 @@ settled prop pick in /api/record/bets: 3,800 NFL, 2,958 college football, 5,116 
   Unders said 54.2% and hit 54.3% (46 picks), honest; college passing yards said 58.0% and hit 52.9% (170), and a 25%
   move toward the price scores better there; the NBA's points Overs are honest (47), and the move scores worse. The
   29 November test counted more picks (223 NFL yardage Unders), so it read a wider list than this one. Few of these
-  picks have graded since (4 NFL, no college), so there is no fresh check yet. **Question 1:** my suggestion is now
-  college passing yards only (25% toward the price). Yes or no.
+  picks have graded since (4 NFL, no college), so there is no fresh check yet. The Record's own projection check
+  (our number against what happened, every finished pick in every book, by the side we took) says where our number
+  is least worth trusting against the line: NFL yardage Unders landed far above our number (passing +43.7 yards on 49
+  games, receiving +13.6 on 196, rushing +11.9 on 106) while NFL yardage Overs landed close to it (-0.5 to -4.4), and
+  college passing missed both ways (Overs -30.8 on 176, Unders +40.7 on 161). Some of that is what picking does (an
+  Under is taken where ours sits below the line), but its size says these are the spots to pull toward the price.
+  **Question 1:** so my suggestion stays what it was on 29 November: move our chance 25% toward the price for NFL
+  yardage Unders and college passing yards (both sides). Yes or no.
 - **The NFL cap's first week.** Week 13 (the Record's "W12", 25 to 30 November) is the first week posted under the cap.
   The lists I can read hold none of the picks it governs (one book's alternate rungs far above their price): no NFL
   Most Likely row on them sat even 5 points over its price, in any week. NFL Most Likely as a whole is honest at every
@@ -9942,7 +9948,10 @@ order:
   their minutes, and 1.3% of their games at 39 minutes or more in regulation, so it needs no rest rule of its own.
 - **A record.** Each game's last pregame simulation is kept with its inputs and graded once its final and box score
   are in: the winner, the margin and total against where they fell in the 10,000, each player's real line against
-  his range, the touchdowns (or goals), and the posted parlays.
+  his range, the touchdowns (or goals), our picks and the posted parlays. The record page scores the sims against
+  our own number on the same graded picks, and the posted parlays three ways (the sims with every leg in one game,
+  our posted chance, and the legs' own chances multiplied); a finished game's page lists each player's real line
+  against his range and each of our picks and parlays on it beside what the sims gave it, for three days.
 - **Learning from it** (today). After every record pass each league's ranges are fitted stat by stat to where the real
   lines fell (eight in ten belong inside the 10th to 90th): a stat moves only once 150 graded lines say so, pulled
   toward no change, held between 0.85 and 1.25 and moved in steps of 0.025, and only the current engine's own games

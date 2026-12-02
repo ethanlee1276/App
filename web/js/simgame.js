@@ -1965,7 +1965,23 @@
       if (s.props.brier_sim != null && s.props.brier_ours != null) {
         const ahead = Number(s.props.brier_sim) < Number(s.props.brier_ours) ? "the sims ahead" : "our number ahead";
         recTiles.push([`${Number(s.props.brier_sim).toFixed(3)} vs ${Number(s.props.brier_ours).toFixed(3)}`,
-          `the sims’ score on our ${s.props.n} graded picks against our own number’s (lower is better: ${ahead})`]);
+          `the sims’ score on our ${s.props.scored != null ? s.props.scored : s.props.n} graded picks against our own
+            number’s (lower is better: ${ahead})`]);
+      }
+    }
+    // OUR POSTED PARLAYS (engine/simrecord summary.parlays, 2026-12-02): how many won, beside what the sims said with
+    // every leg in one game, our posted chance, and the legs' own chances multiplied as if one said nothing of another
+    const P = s.parlays;
+    if (P && P.n) {
+      const said = [P.sim != null ? `the sims said ${pct(P.sim)}` : "", P.ours != null ? `our chance ${pct(P.ours)}` : "",
+        P.apart != null ? `the legs taken apart ${pct(P.apart)}` : ""].filter(Boolean).join(", ");
+      recTiles.push([pct(P.won), `of our ${P.n} posted parlays won${said ? ` (${said})` : ""}`]);
+      if (P.brier_sim != null && P.brier_ours != null) {
+        const best = [["the sims", P.brier_sim], ["our chance", P.brier_ours], ["the legs apart", P.brier_apart]]
+          .filter(([, b]) => b != null).sort((a, b) => Number(a[1]) - Number(b[1]))[0][0];
+        recTiles.push([`${Number(P.brier_sim).toFixed(3)} vs ${Number(P.brier_ours).toFixed(3)}`,
+          `the sims’ score on our ${P.scored != null ? P.scored : P.n} graded parlays against our posted chance’s
+            (lower is better: ${best} ahead)`]);
       }
     }
     return `${head}<div class="sgr-tiles">${recTiles.map(([b, l]) => `<div class="sgr-tile"><b>${esc(b)}</b><span>${esc(l)}</span></div>`)
@@ -1980,6 +1996,15 @@
     sog: "Shots on goal", blocks: "Blocked shots", saves: "Saves", shots_against: "Shots faced", toi: "Ice time",
     min: "Minutes", pts: "Points", reb: "Rebounds", ast: "Assists", total_bases: "Total bases",
     pa: "Plate appearances", outs: "Outs recorded", strikeouts_pitched: "Pitchers’ strikeouts" };
+  /* Each market a graded pick can be on (engine/simrecord MARKET_STATS), as the page says it. */
+  const PICK_WORDS = { ...MARKET, sog: "Shots on Goal", goals: "Goals", assists: "Assists", points: "Points",
+    blocks: "Blocked Shots", saves: "Saves", anytime_goal: "Anytime Goal", goals_against: "Goals Against",
+    shots_against: "Shots Faced", pts: "Points", reb: "Rebounds", ast: "Assists", fg3m: "Threes", stl: "Steals",
+    blk: "Blocks", tov: "Turnovers", pra: "Pts + Reb + Ast", pts_reb: "Pts + Reb", pts_ast: "Pts + Ast",
+    reb_ast: "Reb + Ast", hits: "Hits", total_bases: "Total Bases", home_runs: "Home Runs", strikeouts: "Strikeouts",
+    outs: "Outs Recorded", pitcher_outs: "Outs Recorded" };
+  const ticketName = (kind, n) => `${({ threes: "Three-leg parlay", twos: "Two-leg parlay",
+    scorers: LG === "nhl" ? "Goal-scorer pair" : "Touchdown pair" })[kind] || "Parlay"} ${n == null ? "" : n}`.trim();
   function learnedHTML(L) {
     const rows = Object.entries((L && L.stats) || {}).filter(([, r]) => r && r.n);
     if (!rows.length) return "";
@@ -2068,7 +2093,8 @@
     const r = ((rec || {}).games || []).find((x) => x.away === g.away && x.home === g.home
       && String(x.date || "") === String(g.date || "").slice(0, 10));
     if (!el || !r) return;
-    el.innerHTML = `<ul class="sgr-games sgr-one"><li class="sgr-head">How this sim did</li>${gradedLine(r)}</ul>${gradedPlayersHTML(r)}`;
+    el.innerHTML = `<ul class="sgr-games sgr-one"><li class="sgr-head">How this sim did</li>${gradedLine(r)}</ul>${
+      gradedPlayersHTML(r)}${gradedPicksHTML(r)}`;
   }
   /* WHICH PLAYERS THE SIMS HAD RIGHT (engine/simrecord LINE_DAYS, 2026-12-02; Ethan: "record all that dtat too too see
      what we get right and wrong"): a finished game's page lists every graded player's real line beside the range its
@@ -2090,6 +2116,32 @@
     return `<div class="sgr-lines"><p class="sgr-head">Each player against the sims’ range · ${nIn} of ${rows.length} inside
       (8 in 10 is right)</p><table><thead><tr><th>Player</th><th class="num">Sims: median (10th–90th)</th>
       <th class="num">Real</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  }
+  /* OUR PICKS AND PARLAYS AGAINST THE SIMS (engine/simrecord record_doc "picks" and "parlays", 2026-12-02): a finished
+     game's page lists each of our graded picks and posted parlays on it, our chance beside the share of the 10,000
+     games in which it came in, and how it really went. */
+  function gradedPicksHTML(r) {
+    const picks = ((r && r.picks) || []).filter((x) => Array.isArray(x) && x.length >= 7);
+    const tickets = ((r && r.parlays) || []).filter((x) => Array.isArray(x) && x.length >= 6);
+    if (!picks.length && !tickets.length) return "";
+    const how = (v) => (v === 1 ? ["won", "✓", "sgr-hit"] : v === 0 ? ["lost", "✗", "sgr-miss"] : ["pushed", "–", "sgr-push"]);
+    const chance = (v) => (v == null ? "—" : pct(v));
+    const mark = (v) => { const [word, m, cls] = how(Number(v)); return `<em class="${cls}" title="${word}">${m}</em>`; };
+    const pickRows = picks.map(([player, mkt, side, line, ours, sims, result, kind]) => {
+      const under = ["under", "no"].includes(String(side || "").toLowerCase());
+      const what = /^anytime_/.test(String(mkt)) ? `${under ? "No " : ""}${PICK_WORDS[mkt] || mkt}`
+        : `${under ? "Under" : "Over"} ${line} ${PICK_WORDS[mkt] || mkt}`;
+      return `<tr><td>${esc(player)}<small class="sgr-sub">${esc(what)}${kind ? ` · ${kind === "edge" ? "Edge" : "Most likely"}`
+        : ""}</small></td><td class="num">${chance(ours)}</td><td class="num">${chance(sims)}</td><td class="num">${mark(result)}</td></tr>`;
+    }).join("");
+    const ticketRows = tickets.map(([kind, n, ours, sims, , result]) => `<tr><td>${esc(ticketName(kind, n))}</td>
+      <td class="num">${chance(ours)}</td><td class="num">${chance(sims)}</td><td class="num">${mark(result)}</td></tr>`).join("");
+    const head = [picks.length ? `${picks.filter((x) => Number(x[6]) === 1).length} of ${picks.length} picks won` : "",
+      tickets.length ? `${tickets.filter((t) => Number(t[5]) === 1).length} of ${tickets.length} parlays won` : ""]
+      .filter(Boolean).join(" · ");
+    return `<div class="sgr-lines sgr-picks"><p class="sgr-head">Our picks against the sims · ${head}</p><table><thead><tr>
+      <th>Pick</th><th class="num">Ours</th><th class="num">Sims</th><th class="num">Result</th></tr></thead><tbody>${pickRows}${
+      ticketRows}</tbody></table></div>`;
   }
   // The tab itself always opens the list, whichever game was open last.
   if (typeof document !== "undefined" && document.addEventListener) {
@@ -2144,5 +2196,5 @@
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
-      qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML } };
+      qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML } };
 })();

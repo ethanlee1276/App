@@ -141,6 +141,62 @@ def test_the_roll_up_counts_what_the_sim_got_right():
     assert s["players"]["pass_yds"]["inside"] == 1.0 and s["players"]["rush_yds"]["n"] == 2
     assert s["tds"]["n"] == 4 and s["props"]["n"] == 4 and s["parlays"]["n"] == 4
     assert s["defense"]["n"] == 4
+    # the sims and our number scored on the same picks: both picks came in, in both games
+    a, b = (0.52 - 1.0) ** 2, (0.51 - 1.0) ** 2
+    assert s["props"]["scored"] == 4 and s["props"]["brier_sim"] == round((a + b + a + b) / 4, 4)
+    a, b = (0.56 - 1.0) ** 2, (0.55 - 1.0) ** 2
+    assert s["props"]["brier_ours"] == round((a + b + a + b) / 4, 4)
+    # the posted tickets: the first won and the second lost in each game; the sims (28%), our chance (30%) and the
+    # legs apart (27%) each scored on all four
+    P = s["parlays"]
+    assert P["scored"] == 4 and P["won"] == 0.5
+    assert abs(P["brier_sim"] - (0.72 ** 2 + 0.28 ** 2) / 2) < 1e-4
+    assert abs(P["brier_ours"] - (0.7 ** 2 + 0.3 ** 2) / 2) < 1e-4
+    assert abs(P["brier_apart"] - (0.73 ** 2 + 0.27 ** 2) / 2) < 1e-4
+
+
+def test_the_sims_and_our_number_are_scored_on_the_same_picks():
+    """A pick our number never priced is counted among the picks but scored by neither side, so the two scores are
+    always read on the same picks."""
+    props = [{"player": "Hom Catcher Jr", "market": "rec_yds", "side": "over", "line": 64.5, "hit_prob": 0.56,
+              "hit": 0.52, "push": 0.0},
+             {"player": "Awy Runner", "market": "rush_yds", "side": "under", "line": 59.5, "hit_prob": None,
+              "hit": 0.9, "push": 0.0}]
+    tickets = [{"kind": "twos", "n": 1, "joint": None, "hit": 0.28, "apart": 0.27,
+                "legs": [{"player": "Hom Catcher Jr.", "market": "receptions", "side": "over", "line": 5.5},
+                         {"player": "Hom Passer", "market": "pass_yds", "side": "over", "line": 250.5}]},
+               {"kind": "twos", "n": 2, "joint": 0.4, "hit": 0.35, "apart": 0.3,
+                "legs": [{"player": "Hom Catcher Jr.", "market": "receptions", "side": "over", "line": 5.5},
+                         {"player": "Hom Passer", "market": "pass_att", "side": "over", "line": 30.5}]}]
+    s = R.summary([R.grade_game(_sim(props=props, parlays=tickets), {"away": 20, "home": 27}, LINES)])
+    assert s["props"]["n"] == 2 and s["props"]["scored"] == 1
+    assert s["props"]["brier_sim"] == round(0.48 ** 2, 4) and s["props"]["brier_ours"] == round(0.44 ** 2, 4)
+    assert s["parlays"]["n"] == 2 and s["parlays"]["scored"] == 1
+    assert s["parlays"]["brier_sim"] == round(0.65 ** 2, 4) and s["parlays"]["brier_ours"] == round(0.6 ** 2, 4)
+    assert s["parlays"]["brier_apart"] == round(0.7 ** 2, 4)
+
+
+def test_a_finished_game_carries_our_picks_and_parlays_beside_the_sims():
+    import datetime as dt
+    row = R.grade_game(_sim(), {"away": 20, "home": 27}, LINES, key="2026-11-29_AWY_HOM")
+    row["props"][0]["kind"] = "edge"
+    keep = R.rows
+    R.rows = lambda where, league="nfl": [row]
+    try:
+        g = R.record_doc("/nowhere", today=dt.date(2026, 12, 1))["games"][0]
+        old = R.record_doc("/nowhere", today=dt.date(2026, 12, 10))["games"][0]
+    finally:
+        R.rows = keep
+    # [player, market, side, line, ours, sims, result, kind]; the scratched receiver's pick has no result
+    assert g["picks"] == [["Hom Catcher Jr", "rec_yds", "over", 64.5, 0.56, 0.52, 1.0, "edge"],
+                          ["Awy Runner", "rush_yds", "under", 59.5, 0.55, 0.51, 1.0, None]]
+    # [kind, n, ours, sims, apart, result]
+    assert g["parlays"] == [["twos", 1, 0.3, 0.28, 0.27, 1.0], ["twos", 2, 0.3, 0.28, 0.27, 0.0]]
+    assert "picks" not in old and "parlays" not in old, "only while the game's own page is kept"
+    # a graded pick keeps its kind from the file
+    sim = _sim()
+    sim["props"][0]["kind"] = "edge"
+    assert R.grade_game(sim, {"away": 20, "home": 27}, LINES)["props"][0]["kind"] == "edge"
 
 
 def _db():
@@ -273,9 +329,13 @@ def test_the_record_page_says_whether_the_sims_price_our_picks_better():
     js = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
     rec = {"league": "nba", "games": [], "summary": {
         "games": 3, "winner": {"right": 2, "of": 3}, "abs_err": {"margin": 9.1, "total": 12.3},
-        "props": {"n": 40, "won": 0.6, "sim": 0.62, "ours": 0.64, "brier_sim": 0.231, "brier_ours": 0.2364}}}
+        "props": {"n": 41, "scored": 40, "won": 0.6, "sim": 0.62, "ours": 0.64, "brier_sim": 0.231,
+                  "brier_ours": 0.2364},
+        "parlays": {"n": 12, "scored": 12, "won": 0.25, "sim": 0.21, "ours": 0.27, "apart": 0.18, "brier_sim": 0.181,
+                    "brier_ours": 0.1902, "brier_apart": 0.1795}}}
     bare = json.loads(json.dumps(rec))
     bare["summary"]["props"] = {"n": 5, "won": 0.6, "sim": 0.62}
+    bare["summary"]["parlays"] = {"n": 2, "won": 0.5}
     prog = ("global.window = global; global.document = { addEventListener() {} };\n"
             "global.escapeHtml = (s) => String(s);\n" + js + "\n"
             "const [R, B] = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
@@ -293,6 +353,47 @@ def test_the_record_page_says_whether_the_sims_price_our_picks_better():
     assert "the sims ahead" in got["html"]
     # a roll-up without our number or the two scores says only what it has (never "our number 0%")
     assert "our number" not in got["bare"] and " vs " not in got["bare"] and "the sims said 62%)" in got["bare"]
+    # our posted parlays: how many won beside the sims, our chance and the legs apart, and the three scores' order
+    html = got["html"]
+    assert "of our 12 posted parlays won (the sims said 21%, our chance 27%, the legs taken apart 18%)" in html
+    assert "0.181 vs 0.190" in html and "on our 12 graded parlays" in html and "the legs apart ahead" in html
+    assert "of our 2 posted parlays won</span>" in got["bare"]
+    assert "our chance" not in got["bare"]
+
+
+def test_a_finished_game_s_page_lists_our_picks_and_parlays_against_the_sims():
+    import shutil
+    import subprocess
+    node = shutil.which("node") or "/opt/node22/bin/node"
+    if not Path(node).exists():
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
+    game = {"away": "AWY", "home": "HOM",
+            "picks": [["Hom Catcher Jr", "rec_yds", "over", 64.5, 0.56, 0.52, 1.0, "edge"],
+                      ["Awy Runner", "rush_yds", "under", 59.5, 0.55, 0.51, 0.0, None],
+                      ["Awy Back", "anytime_td", "over", 0.5, 0.31, 0.29, 0.5, "likely"]],
+            "parlays": [["twos", 1, 0.3, 0.28, 0.27, 1.0], ["scorers", 2, None, 0.12, 0.1, 0.0]]}
+    prog = ("global.window = global; global.document = { addEventListener() {} };\n"
+            "global.escapeHtml = (s) => String(s);\n" + js + "\n"
+            "const G = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "process.stdout.write(JSON.stringify({html: window.QBSim._test.gradedPicksHTML(G),"
+            " none: window.QBSim._test.gradedPicksHTML({away: 'A', home: 'H'})}));")
+    with tempfile.TemporaryDirectory() as d:
+        pf = Path(d) / "page.js"
+        pf.write_text(prog, encoding="utf-8")
+        out = subprocess.run([node, str(pf)], input=json.dumps(game), capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout)
+    html = got["html"]
+    assert got["none"] == "", "a game with no graded picks or parlays shows no table"
+    assert "1 of 3 picks won · 1 of 2 parlays won" in html
+    assert "Over 64.5 Rec Yds · Edge" in html and "Under 59.5 Rush Yds<" in html and "Anytime TD · Most likely" in html
+    assert "Two-leg parlay 1" in html and "Touchdown pair 2" in html
+    # each row: our chance, the sims' share, and how it went (won, lost, pushed); no chance of ours reads "—"
+    assert "<td class=\"num\">56%</td><td class=\"num\">52%</td>" in html
+    assert html.count('title="won"') == 2 and html.count('title="lost"') == 2 and html.count('title="pushed"') == 1
+    assert "<td class=\"num\">—</td><td class=\"num\">12%</td>" in html
 
 
 if __name__ == "__main__":
