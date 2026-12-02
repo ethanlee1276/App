@@ -718,6 +718,51 @@ def _js(node, prog, **kw):
         os.unlink(fh.name)
 
 
+def test_a_reader_follows_a_player_through_the_game():
+    """2026-12-02: a row of the live box panel follows its man (js/simgame.js renderBox, wire), and "Next touch" jumps
+    to his next play: his carry, his throw or the sack he took, a ball thrown to him, his kick (touchOf). Played on
+    the engine's own typical game: every one of the followed passer's touches is a play the box counts for him."""
+    import tempfile
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    out = _run()
+    js = (ROOT / "web" / "js" / "simgame.js").read_text()
+    prog = ("global.window = global; global.document = { addEventListener() {} };\n"
+            "global.escapeHtml = (s) => String(s);\n" + js + "\n"
+            "const sim = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T = window.QBSim._test; T.setLeague('nfl');\n"
+            "const g = sim.replays.typical, plays = g.plays;\n"
+            "const qb = sim.players.filter((p) => p.side === 1 && p.pos === 'QB')[0].i;\n"
+            "const box = {innerHTML: ''};\n"
+            "const st = {el: {querySelector: (q) => (q === '#sg-box' ? box : null)}, sim, game: g, brand: ['#111', '#222'],\n"
+            "  follow: qb, i: plays.length - 1};\n"
+            "T.renderBox(st, plays.length - 1);\n"
+            "const touches = plays.filter((r) => T.touchOf(r, qb));\n"
+            "const final = window.QBSim.boxThrough(plays, plays.length - 1).get(qb) || {};\n"
+            "process.stdout.write(JSON.stringify({html: box.innerHTML, qb, n: touches.length,\n"
+            "  none: plays.filter((r) => T.touchOf(r, null)).length, final}));")
+    with tempfile.TemporaryDirectory() as d:
+        pf = Path(d) / "page.js"
+        pf.write_text(prog, encoding="utf-8")
+        r = subprocess.run([node, str(pf)], input=json.dumps(out), capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    html, qb = got["html"], got["qb"]
+    # each row follows its man; the followed one is marked and pressed
+    assert f'data-sg-follow="{qb}"' in html and 'role="button" tabindex="0"' in html
+    assert ('sg-bx-row on" data-sg-follow="%d"' % qb in html) or ('sg-bx-row td on" data-sg-follow="%d"' % qb in html)
+    assert 'aria-pressed="true"' in html and html.count('aria-pressed="true"') <= 2, "only the followed man's rows"
+    # his touches: every throw and every carry the box counts for him, and more (the sacks he took); none unfollowed
+    f = got["final"]
+    assert got["n"] >= (f.get("pa") or 0) + (f.get("ra") or 0) > 0, (got["n"], f)
+    assert got["none"] == 0
+    src = js[js.index("function wire("):js.index("function zoomLabel(")]
+    assert 'else if (a === "touch") jumpTo(st, (r) => touchOf(r, st.follow));' in src
+    assert 'data-sg="touch" title="Jump to his next touch" hidden>Next touch</button>' in js
+
+
 def test_the_page_counts_the_box_and_names_the_file_as_the_engine_does():
     node = _node()
     if not node:

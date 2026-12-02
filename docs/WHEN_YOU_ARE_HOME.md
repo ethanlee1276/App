@@ -9974,6 +9974,10 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Follow a player** (today). In the football viewer a row of the live box score follows its man (his rows lit),
+  and the "Next: <name>" button jumps to his next touch: a carry, a throw or the sack he took, a ball thrown to
+  him, a kick (js/simgame.js touchOf). The field's start button now clears on a jump, a step or the scrubber, as it
+  did only on Play before (startGone). The other leagues' viewers have their own panels and can follow next.
 - **Our picks stat by stat** (today). The sim record's roll-up scores the sims against our number on each
   stat's graded picks and each side's (engine/simrecord summary props.by_market, by_side), and the record page
   lists the stats with five or more. It is where a sims-into-picks step would have to show itself first: a stat

@@ -1161,6 +1161,7 @@
               <button type="button" class="sg-btn" data-sg="next" title="Next play" aria-label="Next play">⏭</button>
               <button type="button" class="sg-btn sg-wide" data-sg="score" title="Jump to the next score">Next score</button>
               <button type="button" class="sg-btn sg-wide" data-sg="drive" title="Jump to the next possession">Next drive</button>
+              <button type="button" class="sg-btn sg-wide" data-sg="touch" title="Jump to his next touch" hidden>Next touch</button>
               <input type="range" class="sg-scrub" id="sg-scrub" min="0" max="${st.game.plays.length - 1}" value="${st.i}" aria-label="Play by play">
               <button type="button" class="sg-btn sg-wide" data-sg="speed" title="Speed">${st.speed}×</button>
               <button type="button" class="sg-btn sg-wide" data-sg="final" title="Skip to the final">Final</button>
@@ -1200,16 +1201,32 @@
     el.querySelectorAll("[data-sg]").forEach((b) => b.addEventListener("click", () => {
       const a = b.getAttribute("data-sg");
       if (a === "play") (st.playing ? pause : play)(st);
-      else if (a === "next") { pause(st); step(st, 1); }
-      else if (a === "back") { pause(st); step(st, -1); }
+      else if (a === "next") { pause(st); step(st, 1); startGone(st); }
+      else if (a === "back") { pause(st); step(st, -1); startGone(st); }
       else if (a === "score") jumpTo(st, (r) => r[SH] + r[SA] > st.game.plays[st.i][SH] + st.game.plays[st.i][SA]);
       else if (a === "drive") { const pos = st.game.plays[st.i][POS]; jumpTo(st, (r) => [RUN, PASS, INC, SACK, INT, KNEEL].includes(r[KIND]) && r[POS] !== pos); }
+      else if (a === "touch") jumpTo(st, (r) => touchOf(r, st.follow));
       else if (a === "final") { pause(st); st.i = st.game.plays.length - 1; st.p = 1; st.hold = 0; paintAll(st, true); }
       else if (a === "speed") { st.speed = SPEEDS[(SPEEDS.indexOf(st.speed) + 1) % SPEEDS.length]; b.textContent = `${st.speed}×`; }
       else if (a === "zoom") { st.zoom = !st.zoom; st.cam = null; zoomLabel(st); draw(st); }
     }));
     const scrub = el.querySelector("#sg-scrub");
-    if (scrub) scrub.addEventListener("input", () => { pause(st); st.i = Number(scrub.value) || 0; st.p = 1; st.hold = 0; paintAll(st, true); });
+    if (scrub) scrub.addEventListener("input", () => { pause(st); st.i = Number(scrub.value) || 0; st.p = 1; st.hold = 0; startGone(st); paintAll(st, true); });
+    // FOLLOW A PLAYER (2026-12-02): a row of the live box panel follows its man; "Next touch" jumps to his next play
+    const bx = el.querySelector("#sg-box");
+    if (bx) {
+      const follow = (e) => {
+        const row = e.target.closest && e.target.closest("[data-sg-follow]");
+        if (!row) return;
+        const i = Number(row.getAttribute("data-sg-follow"));
+        st.follow = st.follow === i ? null : i;
+        followLabel(st);
+        renderBox(st, st.i);
+      };
+      bx.addEventListener("click", follow);
+      bx.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); follow(e); } });
+    }
+    followLabel(st);
     const field = el.querySelector("#sg-field");
     if (field && "ResizeObserver" in window) {
       const ro = new ResizeObserver(() => { sizeCanvas(st); draw(st); });
@@ -1221,6 +1238,17 @@
     }
   }
 
+  // a play that is the followed man's: his carry, his throw (or the sack he took), a ball thrown to him, his kick
+  const TOUCHES = [RUN, PASS, INC, SACK, INT, FG, XP, TWO, KNEEL, SPIKE];
+  const touchOf = (r, p) => p != null && p >= 0 && TOUCHES.includes(r[KIND]) && (r[A] === p || r[B] === p);
+  function followLabel(st) {
+    const b = st.el && st.el.querySelector('[data-sg="touch"]');
+    if (!b) return;
+    const who = st.follow != null && (st.sim.roster || [])[st.follow];
+    b.hidden = !who;
+    b.textContent = who ? `Next: ${short(who[0])}` : "Next touch";
+    b.setAttribute("title", who ? `Jump to ${who[0]}’s next touch` : "Jump to his next touch");
+  }
   function zoomLabel(st) {
     const b = st.el && st.el.querySelector('[data-sg="zoom"]');
     if (!b) return;
@@ -1266,9 +1294,14 @@
     pause(st);
     const plays = st.game.plays;
     for (let j = st.i + 1; j < plays.length; j++) {
-      if (pred(plays[j])) { st.i = j; st.p = 1; st.hold = 0; paintAll(st, true); return; }
+      if (pred(plays[j])) { st.i = j; st.p = 1; st.hold = 0; startGone(st); paintAll(st, true); return; }
     }
-    st.i = plays.length - 1; st.p = 1; paintAll(st, true);
+    st.i = plays.length - 1; st.p = 1; startGone(st); paintAll(st, true);
+  }
+  // a reader who has moved into the game (a jump, a step, the scrubber) no longer needs the field's start button
+  function startGone(st) {
+    const s = st.el && st.el.querySelector("#sg-start");
+    if (s && st.i > 0 && st.i < st.game.plays.length - 1) s.hidden = true;
   }
 
   function duration(r) {
@@ -1534,7 +1567,8 @@
       const backs = mine.filter((p) => p.pos !== "QB" && p.pos !== "K").sort(byMean("rush_att")).slice(0, 2);
       const catches = mine.filter((p) => p.pos !== "QB" && p.pos !== "K").sort(byMean("rec_yds")).slice(0, 3);
       const rows = [];
-      const line = (label, p, text, td) => rows.push(`<div class="sg-bx-row${td ? " td" : ""}"><small>${label}</small><b>${esc(short(p.name).replace(/^(\w)\./, "$1."))}</b><span>${text}</span></div>`);
+      const line = (label, p, text, td) => rows.push(`<div class="sg-bx-row${td ? " td" : ""}${st.follow === p.i ? " on" : ""}" data-sg-follow="${p.i}"
+        role="button" tabindex="0" aria-pressed="${st.follow === p.i}" title="Follow ${esc(p.name)}"><small>${label}</small><b>${esc(short(p.name).replace(/^(\w)\./, "$1."))}</b><span>${text}</span></div>`);
       if (qb) {
         const s = box.get(qb.i) || {};
         line("PASS", qb, `${s.pc || 0}/${s.pa || 0} · ${s.py || 0} YDS${s.ptd ? ` · ${s.ptd} TD` : ""}${s.pint ? ` · ${s.pint} INT` : ""}`, s.ptd || 0);
@@ -2663,5 +2697,5 @@
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
       qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, builderHTML,
       buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,
-      decorate, picksNowHTML, withGameLegs, buildLegWords, movedNote, listHTML } };
+      decorate, picksNowHTML, withGameLegs, buildLegWords, movedNote, listHTML, renderBox, touchOf } };
 })();
