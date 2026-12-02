@@ -155,6 +155,31 @@ def test_the_roll_up_counts_what_the_sim_got_right():
     assert abs(P["brier_apart"] - (0.73 ** 2 + 0.27 ** 2) / 2) < 1e-4
 
 
+def test_the_builder_s_linked_pairs_are_graded_on_whether_they_came_in_together():
+    pairs = [{"a": {"player": "Hom Passer", "team": "HOM", "market": "pass_yds", "line": 250.5, "side": "over"},
+              "b": {"player": "Hom Catcher Jr.", "team": "HOM", "market": "rec_yds", "line": 64.5, "side": "over"},
+              "together": 0.4, "apart": 0.3},
+             {"a": {"player": "Awy Runner", "team": "AWY", "market": "rush_yds", "line": 50.5, "side": "over"},
+              "b": {"player": "Hom Passer", "team": "HOM", "market": "pass_yds", "line": 250.5, "side": "under"},
+              "together": 0.3, "apart": 0.25},
+             # a pushed leg (six catches on a line of six) and a player with no line: no result
+             {"a": {"player": "Hom Catcher Jr.", "team": "HOM", "market": "receptions", "line": 6.0, "side": "over"},
+              "b": {"player": "Hom Passer", "team": "HOM", "market": "pass_yds", "line": 250.5, "side": "over"},
+              "together": 0.35, "apart": 0.3},
+             {"a": {"player": "Nobody", "team": "HOM", "market": "rec_yds", "line": 10.5, "side": "over"},
+              "b": {"player": "Hom Passer", "team": "HOM", "market": "pass_yds", "line": 250.5, "side": "over"},
+              "together": 0.5, "apart": 0.4}]
+    row = R.grade_game(_sim(pair_legs=pairs), {"away": 20, "home": 27}, LINES)
+    assert [x["result"] for x in row["linked"]] == [1.0, 0.0]
+    s = R.summary([row])["linked"]
+    assert s["n"] == 2 and s["both"] == 0.5 and s["together"] == 0.35 and s["apart"] == 0.275
+    assert s["brier_together"] == round((0.6 ** 2 + 0.3 ** 2) / 2, 4)
+    assert s["brier_apart"] == round((0.7 ** 2 + 0.25 ** 2) / 2, 4)
+    assert "pair_legs" in R.KEEP_KEYS, "the record keeps the pairs it grades"
+    # graded on the score alone (no box score yet): nothing to say of the pairs
+    assert "linked" not in R.grade_game(_sim(pair_legs=pairs), {"away": 20, "home": 27}, None)
+
+
 def test_the_sims_and_our_number_are_scored_on_the_same_picks():
     """A pick our number never priced is counted among the picks but scored by neither side, so the two scores are
     always read on the same picks."""
@@ -332,10 +357,12 @@ def test_the_record_page_says_whether_the_sims_price_our_picks_better():
         "props": {"n": 41, "scored": 40, "won": 0.6, "sim": 0.62, "ours": 0.64, "brier_sim": 0.231,
                   "brier_ours": 0.2364},
         "parlays": {"n": 12, "scored": 12, "won": 0.25, "sim": 0.21, "ours": 0.27, "apart": 0.18, "brier_sim": 0.181,
-                    "brier_ours": 0.1902, "brier_apart": 0.1795}}}
+                    "brier_ours": 0.1902, "brier_apart": 0.1795},
+        "linked": {"n": 30, "both": 0.4, "together": 0.37, "apart": 0.29, "brier_together": 0.24, "brier_apart": 0.25}}}
     bare = json.loads(json.dumps(rec))
     bare["summary"]["props"] = {"n": 5, "won": 0.6, "sim": 0.62}
     bare["summary"]["parlays"] = {"n": 2, "won": 0.5}
+    bare["summary"].pop("linked")
     prog = ("global.window = global; global.document = { addEventListener() {} };\n"
             "global.escapeHtml = (s) => String(s);\n" + js + "\n"
             "const [R, B] = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
@@ -359,6 +386,9 @@ def test_the_record_page_says_whether_the_sims_price_our_picks_better():
     assert "0.181 vs 0.190" in html and "on our 12 graded parlays" in html and "the legs apart ahead" in html
     assert "of our 2 posted parlays won</span>" in got["bare"]
     assert "our chance" not in got["bare"]
+    # the builder's linked pairs: how often both came in, against what the sims and the legs apart said
+    assert "of the builder’s 30 linked pairs came in together (the sims said 37%" in html
+    assert "the legs apart 29%; the sims’ count closer)" in html and "linked pairs" not in got["bare"]
 
 
 def test_a_finished_game_s_page_lists_our_picks_and_parlays_against_the_sims():

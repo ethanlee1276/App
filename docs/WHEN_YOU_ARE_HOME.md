@@ -9884,7 +9884,7 @@ better. C, like u said not a problem."
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
 **What the Record says this week: Most Likely's price mark, the AIX groups again, the NFL cap, rebound overs**
-(step 1105; 2 December; nothing to run; three questions for you). Read off the public Record (record.json, and every
+(step 1105; 2 December; nothing to run; two questions for you). Read off the public Record (record.json, and every
 settled prop pick in /api/record/bets: 3,800 NFL, 2,958 college football, 5,116 NBA). Nothing live changed.
 
 - **Most Likely, priced within our number or above it** (the mark from step AIW). Over 13,305 graded picks, the ones
@@ -9894,7 +9894,10 @@ settled prop pick in /api/record/bets: 3,800 NFL, 2,958 college football, 5,116 
   above it: 0 to 3 points over lost 12.4 units on 3,088 picks of the headline list (NFL -6.7%, college -10.6%), where
   6 points or more over came out about even, hitting at the price's own rate. Most Likely is staked only in the NBA,
   and there every band has made money (+17.1 units on 4,060), so nothing changes: the mark says what it should.
-- **The AIX groups again** (your yes/no from 29 November is still open). On the headline list, the NFL's Edge yardage
+- **The AIX groups again** (a correction: I first wrote here that your yes or no from 29 November was still open, and
+  asked it again as Question 1. It is not open: you said yes that day, and step AJB has moved our chance 25% toward even
+  for NFL yardage Unders and college passing yards since then, engine/sidepull, so there is nothing to decide). On the
+  headline list, the NFL's Edge yardage
   Unders said 54.2% and hit 54.3% (46 picks), honest; college passing yards said 58.0% and hit 52.9% (170), and a 25%
   move toward the price scores better there; the NBA's points Overs are honest (47), and the move scores worse. The
   29 November test counted more picks (223 NFL yardage Unders), so it read a wider list than this one. Few of these
@@ -9903,9 +9906,8 @@ settled prop pick in /api/record/bets: 3,800 NFL, 2,958 college football, 5,116 
   is least worth trusting against the line: NFL yardage Unders landed far above our number (passing +43.7 yards on 49
   games, receiving +13.6 on 196, rushing +11.9 on 106) while NFL yardage Overs landed close to it (-0.5 to -4.4), and
   college passing missed both ways (Overs -30.8 on 176, Unders +40.7 on 161). Some of that is what picking does (an
-  Under is taken where ours sits below the line), but its size says these are the spots to pull toward the price.
-  **Question 1:** so my suggestion stays what it was on 29 November: move our chance 25% toward the price for NFL
-  yardage Unders and college passing yards (both sides). Yes or no.
+  Under is taken where ours sits below the line), but its size says these are the right spots for the pull that is
+  already live. The Record's side rows will say whether it holds as the moved picks grade.
 - **The NFL cap's first week.** Week 13 (the Record's "W12", 25 to 30 November) is the first week posted under the cap.
   The lists I can read hold none of the picks it governs (one book's alternate rungs far above their price): no NFL
   Most Likely row on them sat even 5 points over its price, in any week. NFL Most Likely as a whole is honest at every
@@ -9951,7 +9953,9 @@ order:
   his range, the touchdowns (or goals), our picks and the posted parlays. The record page scores the sims against
   our own number on the same graded picks, and the posted parlays three ways (the sims with every leg in one game,
   our posted chance, and the legs' own chances multiplied); a finished game's page lists each player's real line
-  against his range and each of our picks and parlays on it beside what the sims gave it, for three days.
+  against his range and each of our picks and parlays on it beside what the sims gave it, for three days. The
+  parlay builder's linked pairs are graded too: how often both legs came in, against the sims' together and the
+  legs apart, the test of whether the builder's correlations are real.
 - **Build a parlay from any game** (today). Each Sim Game page lists every priced prop on the game, each side with
   the share of the 10,000 games it came in; a member picks up to six legs and the page counts the games in which
   every one came in together (a pushed leg drops out, as a book settles it), beside the legs' own chances multiplied

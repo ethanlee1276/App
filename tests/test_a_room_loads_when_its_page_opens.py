@@ -107,7 +107,14 @@ def test_in_a_browser_a_room_loads_once_when_its_page_opens():
                 page.evaluate("window.QB_STALE = true")
                 with page.expect_navigation(timeout=10000):
                     page.evaluate("switchView('about')")
-                page.wait_for_timeout(1500)
+                # the reloaded page draws its room when the room lands: waited for (a busy box took over 1.5 s in
+                # gate 1075), and read as it stands if it never does
+                try:
+                    page.wait_for_function("""() => ((document.querySelector('.view.active') || {}).id === 'view-about')
+                        && typeof renderAbout === 'function' && !String(renderAbout).includes('roomCall(')""",
+                                           timeout=10000)
+                except Exception:                            # noqa: BLE001
+                    pass
                 got["after_reload"] = page.evaluate("""() => ({ stale: !!window.QB_STALE, hash: location.hash,
                     real: typeof renderAbout === 'function' && !String(renderAbout).includes('roomCall('),
                     view: (document.querySelector('.view.active') || {}).id || '' })""")

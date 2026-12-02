@@ -263,6 +263,16 @@ def grade_game(sim: dict, final: dict, lines: dict | None = None, key: str = "")
             parlays.append({"kind": t.get("kind"), "n": t.get("n"), "joint": t.get("joint"), "hit": t.get("hit"),
                             "apart": t.get("apart"), "result": won})
         row["parlays"] = parlays
+        # THE BUILDER'S LINKED PAIRS (2026-12-02): did the two legs the sims said ride together come in together?
+        # A pair with a leg the box score cannot grade, or a pushed leg, is no result.
+        linked = []
+        for pr in sim.get("pair_legs") or []:
+            ra, rb = grade_leg(pr.get("a") or {}, lines), grade_leg(pr.get("b") or {}, lines)
+            if ra is None or rb is None or 0.5 in (ra, rb):
+                continue
+            linked.append({"together": pr.get("together"), "apart": pr.get("apart"),
+                           "result": float(ra == 1.0 and rb == 1.0)})
+        row["linked"] = linked
     return row
 
 
@@ -338,6 +348,15 @@ def summary(rows: list) -> dict:
                           "brier_sim": _mean([(float(t["hit"]) - t["result"]) ** 2 for t in both]),
                           "brier_ours": _mean([(float(t["joint"]) - t["result"]) ** 2 for t in both]),
                           "brier_apart": _mean([(float(t["apart"]) - t["result"]) ** 2 for t in both])}
+    pairs = [x for r in games for x in r.get("linked") or [] if x.get("together") is not None
+             and x.get("apart") is not None]
+    if pairs:
+        # the builder's pairs: how often both came in, beside the sims' together and the legs apart, each scored
+        out["linked"] = {"n": len(pairs), "both": _mean([x["result"] for x in pairs]),
+                         "together": _mean([x["together"] for x in pairs]),
+                         "apart": _mean([x["apart"] for x in pairs]),
+                         "brier_together": _mean([(float(x["together"]) - x["result"]) ** 2 for x in pairs]),
+                         "brier_apart": _mean([(float(x["apart"]) - x["result"]) ** 2 for x in pairs])}
     dfs = [d for r in games for d in r.get("defense") or []]
     if dfs:
         out["defense"] = {"n": len(dfs), "expect": _mean([d["expect"] for d in dfs]),
@@ -376,6 +395,9 @@ KEEP_KEYS = ("version", "trials", "away", "home", "spread", "total", "implied", 
              "p_tie", "p_ot", "p_home_cover", "p_push", "p_over", "p_first", "margin_mean", "margin_sd", "margin_hist",
              "total_hist", "finals", "players", "roster", "defense", "tackle_rate", "coverage", "eff", "props",
              "parlays", "key", "date", "kickoff", "built_at",
+             # the parlay builder's linked pairs, their legs spelled out (simgame.pair_legs): graded for whether the
+             # pairs the sims said ride together did
+             "pair_legs",
              # the stretch each learned stat's lines were given (engine/simfit): the next fit reads the ranges as the
              # engine played them
              "fit",

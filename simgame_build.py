@@ -555,6 +555,8 @@ def main(argv=None) -> int:
         t1 = time.monotonic()
         new, moved = new + (not have), moved + bool(have)
         doc = run_one(g, inputs, tickets)
+        # the builder's pairs with their legs spelled out, so the record can grade whether they rode together
+        doc["pair_legs"] = S.pair_legs(doc.get("legs"), doc.get("pairs"))
         doc.update({"key": key, "date": g["date"], "kickoff": g["kickoff"],
                     "built_at": dt.datetime.now().isoformat(timespec="seconds"),
                     "faces": {str(i): faces[r[0]] for i, r in enumerate(doc["roster"]) if r[0] in faces}})

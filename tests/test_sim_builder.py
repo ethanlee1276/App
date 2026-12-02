@@ -109,6 +109,17 @@ def test_the_pairs_that_ride_together_most_come_first():
     assert S.leg_pairs(rows, 8, top=1) == [[0, 0, 3, 0, 0.5, 0.375]]
 
 
+def test_the_pairs_carry_their_legs_for_the_record():
+    rows = [["P1", "HOM", "rec_yds", 60.5, None, None], ["P2", "AWY", "rush_yds", 40.5, None, None]]
+    got = S.pair_legs(rows, [[0, 0, 1, 1, 0.4, 0.3], [5, 0, 1, 0, 0.2, 0.1], "junk"])
+    assert got == [{"a": {"player": "P1", "team": "HOM", "market": "rec_yds", "line": 60.5, "side": "over"},
+                    "b": {"player": "P2", "team": "AWY", "market": "rush_yds", "line": 40.5, "side": "under"},
+                    "together": 0.4, "apart": 0.3}], "a pair naming no row is left out"
+    assert S.pair_legs(None, None) == []
+    src = (ROOT / "simgame_build.py").read_text(encoding="utf-8")
+    assert 'doc["pair_legs"] = S.pair_legs(doc.get("legs"), doc.get("pairs"))' in src
+
+
 def test_every_file_is_played_once_more_to_carry_the_props():
     import simgame_build as B
     src = (ROOT / "simgame_build.py").read_text(encoding="utf-8")

@@ -1989,6 +1989,15 @@
             (lower is better: ${best} ahead)`]);
       }
     }
+    // THE BUILDER'S LINKED PAIRS (engine/simrecord summary.linked): did the pairs the sims said ride together come in
+    // together as often as the sims said, or only as often as the legs apart?
+    const Lk = s.linked;
+    if (Lk && Lk.n) {
+      const closer = Lk.brier_together != null && Lk.brier_apart != null
+        ? (Number(Lk.brier_together) <= Number(Lk.brier_apart) ? "; the sims’ count closer" : "; the legs apart closer") : "";
+      recTiles.push([pct(Lk.both), `of the builder’s ${Lk.n} linked pairs came in together (the sims said ${pct(Lk.together)},
+        the legs apart ${pct(Lk.apart)}${closer})`]);
+    }
     return `${head}<div class="sgr-tiles">${recTiles.map(([b, l]) => `<div class="sgr-tile"><b>${esc(b)}</b><span>${esc(l)}</span></div>`)
       .join("")}</div>${learnedHTML(rec.learned)}<ul class="sgr-games">${(rec.games || []).slice(0, 8).map(gradedLine).join("")}</ul>`;
   }

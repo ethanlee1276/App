@@ -2121,6 +2121,22 @@ def leg_pairs(rows: list, n: int, top: int = PAIR_TOP) -> list:
     return out
 
 
+def pair_legs(rows: list, pairs: list) -> list:
+    """The builder's pairs with their legs spelled out, for the record to grade (engine/simrecord): ``[{"a": leg,
+    "b": leg, "together", "apart"}]``, each leg ``{player, team, market, line, side}``."""
+    out = []
+    for p in pairs or []:
+        try:
+            i, si, j, sj, together, apart = p
+            a, b = rows[i], rows[j]
+        except (TypeError, ValueError, IndexError):
+            continue
+        leg = lambda r, side: {"player": r[0], "team": r[1], "market": r[2], "line": r[3],  # noqa: E731
+                               "side": "under" if side else "over"}
+        out.append({"a": leg(a, si), "b": leg(b, sj), "together": together, "apart": apart})
+    return out
+
+
 def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float = 1.6, k_rush: float = RUN_K,
         cal_rounds: int = CAL_ROUNDS, cal_trials: int = CAL_TRIALS, props=None, parlays=None,
         fit=None, legs=None) -> dict:
