@@ -357,7 +357,7 @@ LINE_MARKETS = GRADED + ("tackles_ast",)
 
 
 def _sport(league) -> str:
-    return league if league in ("cfb", "nhl", "nba") else "nfl"
+    return league if league in ("cfb", "nhl", "nba", "cbb") else "nfl"
 
 
 def path_for(where, day: str, away: str, home: str, league: str = "nfl"):
@@ -416,7 +416,7 @@ def final_for(conn, sim: dict, league: str = "nfl") -> dict | None:
     except ValueError:
         return None
     season = day.year if day.month > 2 else day.year - 1
-    if _sport(league) in ("nhl", "nba"):
+    if _sport(league) in ("nhl", "nba", "cbb"):
         from .seasons import season_of
         season = season_of(_sport(league), str(day))
     rows = conn.execute("SELECT season, period, date, home_score, away_score FROM games WHERE sport=? AND home=? "
@@ -446,7 +446,7 @@ def lines_for(conn, final: dict, home: str, away: str, league: str = "nfl") -> d
     game has them, else the provisional box score's (engine/boxsettle: never both on disk for a game). None while
     neither has landed."""
     marks = ",".join("?" * len(LINE_MARKETS))
-    if _sport(league) in ("nhl", "nba"):
+    if _sport(league) in ("nhl", "nba", "cbb"):
         # a hockey or basketball game's logs are filed under its day; a home-and-home's other night never reads as
         # this one's
         import datetime as _dt

@@ -527,7 +527,8 @@ const HIDDEN_VIEWS = {
   // The race OPENED 2026-11-14: the NCAA tournament (engine/ncaarace).
   // Futures OPENED the same day: the race's own title chances beside the
   // books' (engine/ncaarace.futures_payload).
-  cbb: ["longshots", "weather", "sim"],
+  // The Sim Game OPENED 2026-12-02 (engine/simcourt, by college's rules).
+  cbb: ["longshots", "weather"],
   cfb: [],
   // The race page is the NFL's, the NBA's, the NHL's and college
   // football's playoffs, the NBA Cup and the NCAA tournament (js/race.js);
@@ -906,7 +907,7 @@ function navLeagueOn(code, s = settings()) {
  * because no weather feed covers college venues. One sentence for both
  * would have to be vague enough to be useless. These mirror the comments
  * already sitting on HIDDEN_VIEWS above. */
-const SIM_WHY = "the Sim Game plays the NFL, college football, the NHL and the NBA first; other leagues follow";
+const SIM_WHY = "the Sim Game plays the NFL, college football, the NHL, the NBA and college basketball first; other leagues follow";
 const RACE_WHY = "the race pages are the NFL’s, the NBA’s, the NHL’s and college football’s playoffs, the NBA Cup and the NCAA tournament";
 const HIDDEN_WHY = {
   // The "likely" reasons LEFT both hoops entries 2026-08-31 — the claim
@@ -919,7 +920,7 @@ const HIDDEN_WHY = {
   nhl: { longshots: "the anytime goal scorer rides the props and Most Likely instead",
          weather: "played indoors" },
   cbb: { longshots: "no first-basket market is bought for college games",
-         weather: "played indoors", sim: SIM_WHY },
+         weather: "played indoors" },
   ufc: { reportpicks: "each fight’s written report sits under its card on the UFC tab",
          bestparlays: "a fight card posts no game parlays",
          futures: "a fight card has no season-long market",

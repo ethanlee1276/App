@@ -2164,16 +2164,17 @@ def refresh_simgame(quiet: bool = False) -> bool:
     costs the reads; a week's first fill spreads over a few sweeps. Skipped while the NFL rests."""
     if str(os.environ.get("SIM_GAME", "on")).strip().lower() in ("off", "0", "false", "no"):
         return True
-    # each league's games (college football's, the NHL's and the NBA's since 2026-12-02), skipped while that league
-    # rests; the NHL's played shift by shift and shot by shot (engine/simrink), the NBA's possession by possession
-    # (engine/simcourt)
+    # each league's games (college football's, the NHL's, the NBA's and college basketball's since 2026-12-02),
+    # skipped while that league rests; the NHL's played shift by shift and shot by shot (engine/simrink), the NBA's
+    # and college basketball's possession by possession (engine/simcourt)
     ok = True
-    for league in ("nfl", "cfb", "nhl", "nba"):
+    for league in ("nfl", "cfb", "nhl", "nba", "cbb"):
         if _resting_board(league):
             continue
         # a hockey or basketball game plays every shift or possession of 10,000 games: a minute more than football's
+        # (college basketball's slate, a hundred games some nights, plays longer passes: simgame_build.LEAGUE_BUDGET)
         done, tail = _run_build(["simgame_build.py", "--league", league],
-                                timeout=300 if league in ("nhl", "nba") else 240)
+                                timeout=300 if league in ("nhl", "nba", "cbb") else 240)
         ok = ok and done
         if not quiet:
             print(f"  SIM  sim game ({league}): {tail if done and tail else ('refreshed' if done else 'unavailable')}"
@@ -6454,7 +6455,7 @@ def _simgame_public(league: str = "nfl") -> dict:
     """THE SIM GAME'S LAST PASS (simgame_build.note_pass, simgameboard.state_path): when it ran, what came of it, and
     how many games it played, kept, left for the next pass and counted posted parlays in; counts only, no picks
     and no names. One a league ("simgame" the NFL's, "simgame_cfb" college football's, "simgame_nhl" the NHL's,
-    "simgame_nba" the NBA's). {} before the first pass.
+    "simgame_nba" the NBA's, "simgame_cbb" college basketball's). {} before the first pass.
     Never fails."""
     try:
         from engine.simgameboard import STATE_KEYS, state_path
@@ -6571,6 +6572,7 @@ def _write_heartbeat(interval: int, swept: str = "ran") -> None:
             "simgame_cfb": _simgame_public("cfb"),
             "simgame_nhl": _simgame_public("nhl"),
             "simgame_nba": _simgame_public("nba"),
+            "simgame_cbb": _simgame_public("cbb"),
         }))
         os.replace(tmp, p)
     except OSError:

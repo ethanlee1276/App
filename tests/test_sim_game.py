@@ -433,7 +433,7 @@ def test_the_sweep_plays_it_after_the_boards():
     # each league's games in turn, a resting league's skipped (college football's, the NHL's and the NBA's since
     # 2026-12-02)
     assert '_run_build(["simgame_build.py", "--league", league]' in body
-    assert 'for league in ("nfl", "cfb", "nhl", "nba"):' in body
+    assert 'for league in ("nfl", "cfb", "nhl", "nba", "cbb"):' in body
     assert "if _resting_board(league):" in body
 
 
@@ -548,15 +548,16 @@ def test_the_sim_games_page_is_its_own_tab_and_the_game_page_opens_it():
     assert '"view:bestparlays", "view:sim"' in app, "the phone's More sheet carries it"
     # every league without a simulator yet keeps the row, quiet, and says why on it
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]
-    for lg in ("wnba", "cbb", "mlb", "ufc", "polymarket", "fantasy"):
+    for lg in ("wnba", "mlb", "ufc", "polymarket", "fantasy"):
         line = next(x for x in hv.splitlines() if x.strip().startswith(f"{lg}:") or f" {lg}: [" in x)
         assert '"sim"' in line, (lg, line)
     assert "  nfl: [], mlb: [" in hv, "the NFL hides nothing: its Sim Games page is open"
     assert "  cfb: []," in hv, "college football's Sim Games page is open too (2026-12-02)"
     assert '  nhl: ["longshots", "weather"],' in hv, "and the NHL's (2026-12-02)"
     assert '  nba: ["weather"],' in hv, "and the NBA's (2026-12-02)"
+    assert '  cbb: ["longshots", "weather"],' in hv, "and college basketball's (2026-12-02)"
     why = app[app.index("const HIDDEN_WHY = {"):app.index("\n};", app.index("const HIDDEN_WHY = {"))]
-    assert why.count("sim: SIM_WHY") == 6 and "  cfb: {}," in why
+    assert why.count("sim: SIM_WHY") == 5 and "  cfb: {}," in why
     html = (ROOT / "web" / "index.html").read_text()
     assert 'data-view="sim" id="sim-tab"' in html and 'id="view-sim"' in html and 'id="sim-body"' in html
     from engine import routes

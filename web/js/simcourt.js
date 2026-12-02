@@ -1,4 +1,4 @@
-/* Qellys Book — the NBA's Sim Game (js/simcourt.js).
+/* Qellys Book — the NBA's and college basketball's Sim Game (js/simcourt.js).
    ==========================================================================
    Ethan, 2026-12-01: "...after you're all done with the NFL simulation games and perfected that ... move on to every
    other sport, starting with college football, then NHL, NBA, MLB ... we want this feature added for every single
@@ -10,7 +10,9 @@
    as his own shooting from there says, the fouls and the bonus, the free throws, the turnovers and steals, the
    boards at both ends, the late-game fouling and the last shot), anchored to tonight's moneyline and total and to
    our board's projections; simgame_build.py --league nba keeps the median game and six of its kin, one members' file
-   a game (nba_sim_<date>_<away>_<home>.json). This plays one of them ON THE LIVE BASKETBALL PAGE'S OWN COURT (js/
+   a game (nba_sim_<date>_<away>_<home>.json). College basketball's the same way by college's rules (2026-12-02: --league
+   cbb, cbb_sim_<date>_<away>_<home>.json): two halves of twenty minutes, five fouls and out, the one-and-one and the
+   double bonus — the file says its league, and every clock, foul and bonus here reads that league's game (RULES). This plays one of them ON THE LIVE BASKETBALL PAGE'S OWN COURT (js/
    hoopscast.js: the same arena, the same four views — Live, Shot Chart, Player Tracker, Flow — the ball's run from
    shot to shot, the same words for every play), with the scoreboard, a banner on a buzzer-beater, a big run, a late
    lead change, a man fouling out and every period's end, the home side's chance through the game, who is on the
@@ -42,8 +44,20 @@
   const C3 = 3;
   const KINDS = [["typical", "Typical game"], ["upset", "The upset"], ["thriller", "Nail-biter"], ["shootout", "Shootout"],
     ["grinder", "Grinder"], ["blowout", "Blowout"], ["comeback", "Comeback"]];
-  //: Game seconds a second, by speed: forty-eight minutes of basketball in four at 1×.
+  //: Game seconds a second, by speed: forty-eight minutes of basketball in four at 1× (college's forty in a little
+  //: over three).
   const RATE = { 1: 12, 2: 24, 4: 48, 8: 96 };
+  /* Each league's game (engine/simcourt Rules): its periods and their seconds, the fouls that end a man's night, and
+     the team fouls that bring the bonus. The NBA: a quarter's fifth (an overtime's fourth), or a second in the last
+     two minutes. College: the one-and-one from a half's seventh, two shots from its tenth, a half's fouls running on
+     into overtime. */
+  const RULES = {
+    nba: { league: "nba", periods: 4, len: 720, ot: 300, foulOut: 6, bonus: 4, bonusOt: 3, double: null, lastTwo: true, intoOt: false },
+    cbb: { league: "cbb", periods: 2, len: 1200, ot: 300, foulOut: 5, bonus: 6, bonusOt: 6, double: 9, lastTwo: false, intoOt: true },
+  };
+  //: The game being read (one sim is open at a time): set from the file by `use`.
+  let R = RULES.nba;
+  const use = (sim) => { R = RULES[sim && sim.league === "cbb" ? "cbb" : "nba"]; return R; };
   const SPEEDS = [1, 2, 4, 8];
   const MARKET = { pts: "Points", points: "Points", reb: "Rebounds", rebounds: "Rebounds", ast: "Assists", assists: "Assists",
     fg3m: "Threes", threes: "Threes", pra: "Pts + Reb + Ast", pts_reb_ast: "Pts + Reb + Ast", pts_reb: "Pts + Reb",
@@ -51,11 +65,15 @@
   let ACTIVE = null, KIT = null, RAF = 0;
 
   // ---- the clock -------------------------------------------------------------------------------------------------
-  const periodLen = (per) => (per <= 4 ? 720 : 300);
-  const periodStart = (per) => (per <= 4 ? (per - 1) * 720 : 2880 + (per - 5) * 300);
+  const regEnd = () => R.periods * R.len;
+  const periodLen = (per) => (per <= R.periods ? R.len : R.ot);
+  const periodStart = (per) => (per <= R.periods ? (per - 1) * R.len : regEnd() + (per - R.periods - 1) * R.ot);
   const leftIn = (per, t) => clamp(periodLen(per) - (t - periodStart(per)), 0, periodLen(per));
-  const perShort = (p) => (p <= 4 ? `Q${p}` : p === 5 ? "OT" : `${p - 4}OT`);
-  const perWord = (p) => (p <= 4 ? ["1st", "2nd", "3rd", "4th"][p - 1] : p === 5 ? "overtime" : `${p - 4}OT`);
+  const perShort = (p) => (p <= R.periods ? `${R.periods === 2 ? "H" : "Q"}${p}` : p === R.periods + 1 ? "OT" : `${p - R.periods}OT`);
+  const perWord = (p) => (p <= R.periods ? (R.periods === 2 ? ["1st half", "2nd half"] : ["1st", "2nd", "3rd", "4th"])[p - 1]
+    : p === R.periods + 1 ? "overtime" : `${p - R.periods}OT`);
+  //: The bonus in words: college's double bonus is said.
+  const bonusWord = (b) => (b === 2 && R.double != null ? "in the double bonus" : "in the bonus");
 
   // ---- the game, read --------------------------------------------------------------------------------------------
   const nameOf = (sim, i) => (i != null && i >= 0 && (sim.roster || [])[i] ? sim.roster[i][0] : "");
@@ -71,6 +89,7 @@
      box score's feed lists them: a basket before the foul that came with it. A line change is said as the feed says
      one, a man in for a man out; the tip names each side's big man. `j` is the row a play came from. */
   function decode(sim, game) {
+    use(sim);
     const rows = game.plays || [], codes = [sim.away, sim.home];
     const nm = (i) => nameOf(sim, i);
     const words = sim.shot_words || [], fouls = sim.fouls || [], tovs = sim.turnovers || [];
@@ -154,6 +173,7 @@
      turnovers, fouls and plus-minus; each side's five, its team fouls this period and whether it is in the bonus
      (engine/simcourt.bonus). The last row's count is the game's own box (engine/simcourt.replay). */
   function tally(sim, game, upto, tNow) {
+    use(sim);
     const rows = game.plays || [];
     const P = new Map();
     const get = (i) => {
@@ -178,7 +198,13 @@
         on[o] = (r[4] || []).slice(); since[o] = t;
         continue;
       }
-      if (k === START) { per = r[PER]; tf[0] = tf[1] = tf2[0] = tf2[1] = 0; live = true; continue; }
+      if (k === START) {
+        per = r[PER];
+        // a period's team fouls start again (college's second half's run on into overtime)
+        if (per <= R.periods || !R.intoOt) tf[0] = tf[1] = tf2[0] = tf2[1] = 0;
+        live = true;
+        continue;
+      }
       if (k === END) {
         [0, 1].forEach((q) => { on[q].forEach((p) => { get(p).min += t - since[q]; }); since[q] = t; });
         live = false;
@@ -211,11 +237,16 @@
       }
     }
     if (live && tNow != null) [0, 1].forEach((q) => { on[q].forEach((p) => { get(p).min += Math.max(0, tNow - since[q]); }); });
-    // the next defensive foul's shots: the fifth team foul of a quarter (an overtime's fourth), or a second in its
-    // last two minutes
-    const lim = per <= 4 ? 4 : 3;
-    const tLeft = tNow != null ? leftIn(per, tNow) : 720;
-    const bonus = [0, 1].map((q) => tf[q] >= lim || (tLeft <= 120 && tf2[q] >= 1));
+    // the next defensive foul's shots (RULES): the NBA's fifth team foul of a quarter (an overtime's fourth), or a
+    // second in its last two minutes; college's seventh of a half the one-and-one (1), its tenth two shots (2)
+    let bonus;
+    if (R.double == null) {
+      const lim = per <= R.periods ? R.bonus : R.bonusOt;
+      const tLeft = tNow != null ? leftIn(per, tNow) : R.len;
+      bonus = [0, 1].map((q) => tf[q] >= lim || (R.lastTwo && tLeft <= 120 && tf2[q] >= 1));
+    } else {
+      bonus = [0, 1].map((q) => (tf[q] >= R.double ? 2 : tf[q] >= R.bonus ? 1 : 0));
+    }
     return { P, on, tf, bonus, per };
   }
 
@@ -295,9 +326,10 @@
 
   // ---- the state of one viewer -----------------------------------------------------------------------------------
   function stateFor(sim, kind, file) {
+    use(sim);
     const game = sim.replays[kind] || sim.replays.typical;
     const plays = game.plays || [];
-    const end = plays.length ? plays[plays.length - 1][T] : 2880;
+    const end = plays.length ? plays[plays.length - 1][T] : regEnd();
     // the court finds a face by its lower-cased name (js/gamecast faceURL); the file keeps them by roster place
     const faces = {};
     Object.entries(sim.faces || {}).forEach(([i, url]) => { const p = (sim.roster || [])[Number(i)]; if (p && url) faces[String(p[0]).toLowerCase()] = url; });
@@ -333,10 +365,10 @@
     const sc = st.i >= 0 ? lastScore(rows, st.i) : [0, 0];
     const starters = st.game.starters || [];
     const ot = st.game.ot ? (st.game.ot > 1 ? `/${st.game.ot}OT` : "/OT") : "";
-    return { event_id: `sim-${st.file}-${st.kind}`, league: "nba", home: sim.home, away: sim.away, home_abbr: sim.home,
+    return { event_id: `sim-${st.file}-${st.kind}`, league: R.league, home: sim.home, away: sim.away, home_abbr: sim.home,
       away_abbr: sim.away,
       live: over ? { state: "final", period: `Final${ot}`, away_score: sc[0], home_score: sc[1] }
-        : { state: "live", period: `Q${per}`, clock: mmss(leftIn(per, st.t)), away_score: sc[0], home_score: sc[1] },
+        : { state: "live", period: perShort(per), clock: mmss(leftIn(per, st.t)), away_score: sc[0], home_score: sc[1] },
       plays: st.events.filter((e) => e.j <= st.i), box: boxOf(sim, T_, starters),
       team_stats: teamStatsOf(sim, st.game, T_, st.i, starters),
       situation: over ? {} : { bonus: { away: T_.bonus[0], home: T_.bonus[1] }, fouls: { away: T_.tf[0], home: T_.tf[1] } } };
@@ -371,6 +403,7 @@
   }
 
   function build(el, sim, head, file) {
+    use(sim);
     const prev = ACTIVE && ACTIVE.sim && ACTIVE.sim.key === sim.key && ACTIVE.sim.home === sim.home ? ACTIVE : null;
     const st = prev ? Object.assign(prev, { el }) : stateFor(sim, "typical", file);
     st.el = el;
@@ -403,7 +436,7 @@
               <button type="button" class="sg-btn sg-play" data-scr="play" title="Play or pause" aria-label="Play">▶</button>
               <button type="button" class="sg-btn" data-scr="next" title="Next play" aria-label="Next play">⏭</button>
               <button type="button" class="sg-btn sg-wide" data-scr="three" title="Jump to the next three">Next three</button>
-              <button type="button" class="sg-btn sg-wide" data-scr="period" title="Jump to the next quarter">Next quarter</button>
+              <button type="button" class="sg-btn sg-wide" data-scr="period" title="Jump to the next ${R.periods === 2 ? "half" : "quarter"}">Next ${R.periods === 2 ? "half" : "quarter"}</button>
               <input type="range" class="sg-scrub" id="scr-scrub" min="0" max="${Math.ceil(st.end)}" value="${Math.round(st.t)}" aria-label="The game clock">
               <button type="button" class="sg-btn sg-wide" data-scr="speed" title="Speed">${st.speed}×</button>
               <button type="button" class="sg-btn sg-wide" data-scr="final" title="Skip to the final">Final</button>
@@ -467,7 +500,7 @@
     // the court's own buttons (views, sides, replay, full screen): js/hoopscast's wire, redrawing this page
     const stage = el.querySelector("#scr-stage");
     if (stage && window.QBHoops) {
-      const parts = window.QBHoops.parts({ d: dOf(st), league: "nba", faces: st.faces });
+      const parts = window.QBHoops.parts({ d: dOf(st), league: R.league, faces: st.faces });
       if (parts && parts.wire) parts.wire(stage);
     }
     // only while it can be seen: a viewer scrolled away rests
@@ -569,11 +602,13 @@
         return { side: w, big: true, title: `FINAL${tag}`, sub: `${codes[w]} win ${Math.max(sc[0], sc[1])}–${Math.min(sc[0], sc[1])}` };
       }
       const p = r[PER];
-      const tie = sc[0] === sc[1] && p >= 4;
-      return { side: -1, small: true, title: p === 2 ? "HALFTIME" : p === 4 ? "END OF REGULATION" : `END OF THE ${perWord(p).toUpperCase()}`,
+      const tie = sc[0] === sc[1] && p >= R.periods;
+      return { side: -1, small: true, title: p === R.periods / 2 ? "HALFTIME" : p === R.periods ? "END OF REGULATION" : `END OF THE ${perWord(p).toUpperCase()}`,
         sub: `${sim.away} ${sc[0]}, ${sim.home} ${sc[1]}${tie ? " · five minutes of overtime next" : ""}` };
     }
-    if (k === START && r[PER] >= 5) return { side: -1, small: true, title: r[PER] === 5 ? "OVERTIME" : `${r[PER] - 4} OVERTIMES`, sub: "Five more minutes" };
+    if (k === START && r[PER] > R.periods) {
+      return { side: -1, small: true, title: r[PER] === R.periods + 1 ? "OVERTIME" : `${r[PER] - R.periods} OVERTIMES`, sub: "Five more minutes" };
+    }
     if (k === SHOT && r[MADE] && (r[FLAG] & F_BUZZER)) {
       return { side: o, big: true, face: r[A], title: "AT THE BUZZER",
         sub: `${nm(r[A])} ${r[ZONE] >= C3 ? "from three" : "scores"} as the ${perShort(r[PER])} clock runs out · ${sim.away} ${r[SA]}, ${sim.home} ${r[SH]}` };
@@ -581,7 +616,9 @@
     if (k === FOUL && r[A] >= 0) {
       let n = 0;
       for (let q = 0; q <= j; q++) if (rows[q][KIND] === FOUL && rows[q][A] === r[A]) n++;
-      if (n === 6) return { side: o, small: true, bad: true, face: r[A], title: "FOULED OUT", sub: `${nm(r[A])} picks up his sixth foul` };
+      if (n === R.foulOut) {
+        return { side: o, small: true, bad: true, face: r[A], title: "FOULED OUT", sub: `${nm(r[A])} picks up his ${n === 5 ? "fifth" : "sixth"} foul` };
+      }
     }
     if ((k === SHOT || k === FT) && r[MADE]) {
       const sc = [r[SA], r[SH]];
@@ -596,7 +633,7 @@
       }
       const before = run - r[PTS];
       if (run >= 10 && before < 10) return { side: o, small: true, title: `${run}–0 RUN`, sub: `${codes[o]} with ten straight · ${sim.away} ${sc[0]}, ${sim.home} ${sc[1]}` };
-      const late = r[PER] >= 4 && leftIn(r[PER], r[T]) <= 300;
+      const late = r[PER] >= R.periods && leftIn(r[PER], r[T]) <= 300;
       if (late) {
         const prevSc = lastScore(rows, j - 1);
         const was = Math.sign(prevSc[1] - prevSc[0]), now = Math.sign(sc[1] - sc[0]);
@@ -633,7 +670,7 @@
     const heavy = full || st.i !== st.lastI || now - st.lastPaint >= 1000 || !st.parts;
     if (heavy) {
       st.d = dOf(st);
-      st.parts = window.QBHoops ? window.QBHoops.parts({ d: st.d, league: "nba", faces: st.faces }) : null;
+      st.parts = window.QBHoops ? window.QBHoops.parts({ d: st.d, league: R.league, faces: st.faces }) : null;
     }
     const parts = st.parts;
     const board = st.el.querySelector("#scr-board");
@@ -647,7 +684,8 @@
       const per = r ? r[PER] : 1;
       const tag = st.game.ot ? (st.game.ot > 1 ? `/${st.game.ot}OT` : "/OT") : "";
       const clock = over ? `FINAL${tag}` : `${perShort(per)} ${mmss(leftIn(per, st.t))}`;
-      const fouls = over ? "" : `FOULS ${T_.tf[0]}–${T_.tf[1]}${T_.bonus[0] || T_.bonus[1] ? ` · BONUS ${[T_.bonus[1] ? sim.away : "", T_.bonus[0] ? sim.home : ""].filter(Boolean).join(" ")}` : ""}`;
+      const dbl = T_.bonus[0] === 2 || T_.bonus[1] === 2;
+      const fouls = over ? "" : `FOULS ${T_.tf[0]}–${T_.tf[1]}${T_.bonus[0] || T_.bonus[1] ? ` · ${dbl ? "DOUBLE BONUS" : "BONUS"} ${[T_.bonus[1] ? sim.away : "", T_.bonus[0] ? sim.home : ""].filter(Boolean).join(" ")}` : ""}`;
       // the side's shooting as a rate: a phone's scoreboard has room for six characters under a name
       const line = (o) => `FG ${fg[o][1] ? Math.round((100 * fg[o][0]) / fg[o][1]) : 0}%`;
       board.innerHTML = `<div class="sg-team a" style="--c:${esc(st.brand[0])}">${KIT.mark(sim.away, 26)}<span><b>${esc(sim.away)}</b><small>${line(0)}</small></span><em>${sc[0]}</em></div>
@@ -689,11 +727,11 @@
         const x = T_.P.get(p) || {};
         const pf = x.pf || 0;
         return `<li><span class="srk-pos">${esc(ro[p][2])}</span><b>${esc(ro[p][0])}</b><small>${x.pts || 0} PTS · ${(x.oreb || 0) + (x.dreb || 0)} REB · ${x.ast || 0} AST · ${mmss(x.min || 0)}${
-          pf ? ` · <span class="scr-pf${pf >= 5 ? " hot" : ""}">${pf} PF</span>` : ""}</small></li>`;
+          pf ? ` · <span class="scr-pf${pf >= R.foulOut - 1 ? " hot" : ""}">${pf} PF</span>` : ""}</small></li>`;
       }).join("");
       const tf = T_.tf[side];
       const state = over ? "Final" : !on.length ? "Before the tip"
-        : `${tf} team foul${tf === 1 ? "" : "s"}${T_.bonus[1 - side] ? " · in the bonus" : ""}`;
+        : `${tf} team foul${tf === 1 ? "" : "s"}${T_.bonus[1 - side] ? ` · ${bonusWord(T_.bonus[1 - side])}` : ""}`;
       return `<div class="srk-side" style="--c:${esc(st.brand[side])}"><h4>${KIT.mark([sim.away, sim.home][side], 20)} ${esc([sim.away, sim.home][side])}
         <small>${esc(state)}</small></h4><ul>${rows}</ul></div>`;
     };
@@ -706,13 +744,13 @@
     if (!el) return;
     const sim = st.sim, wp = st.game.wp || [];
     if (!wp.length) { el.innerHTML = ""; return; }
-    const endT = Math.max(2880, st.end), W = 600, H = 120;
+    const endT = Math.max(regEnd(), st.end), W = 600, H = 120;
     const pts = wp.filter((p) => p[0] <= st.t + 0.01);
     const cur = pts.length ? pts[pts.length - 1][1] / 1000 : sim.p_home_win;
     const x = (t) => (clamp(t / endT, 0, 1) * W).toFixed(1), y = (w) => ((1 - w / 1000) * H).toFixed(1);
     const line = pts.map((p, i) => `${i ? "L" : "M"}${x(p[0])} ${y(p[1])}`).join(" ");
-    const ends = [720, 1440, 2160, 2880];
-    for (let t = 3180; t <= endT + 1; t += 300) ends.push(t);
+    const ends = Array.from({ length: R.periods }, (_, k) => (k + 1) * R.len);
+    for (let t = regEnd() + R.ot; t <= endT + 1; t += R.ot) ends.push(t);
     const ticks = ends.map((t) => `<line x1="${x(t)}" y1="0" x2="${x(t)}" y2="${H}" class="srk-wp-tick"/>`).join("");
     el.innerHTML = `<div class="sg-wp-head"><span>WIN PROBABILITY</span><span><b style="color:${esc(st.brand[0])}">${esc(sim.away)} ${pct(1 - cur)}</b>
       <b style="color:${esc(st.brand[1])}">${esc(sim.home)} ${pct(cur)}</b></span></div>
@@ -728,8 +766,8 @@
     const el = st.el.querySelector("#scr-cards");
     if (!el || !st.d) return;
     const d = st.d, faces = st.faces || {};
-    const ts = typeof gpTeamStatsHTML === "function" ? gpTeamStatsHTML(d, "nba") : "";
-    const boxes = typeof gpBoxHTML === "function" ? ["away", "home"].map((ha) => gpBoxHTML(d, "nba", faces, ha)).join("") : "";
+    const ts = typeof gpTeamStatsHTML === "function" ? gpTeamStatsHTML(d, R.league) : "";
+    const boxes = typeof gpBoxHTML === "function" ? ["away", "home"].map((ha) => gpBoxHTML(d, R.league, faces, ha)).join("") : "";
     el.innerHTML = `${ts}<div class="srk-boxes">${boxes}</div>${parts ? parts.statsExtra || "" : ""}`;
   }
 
@@ -754,7 +792,7 @@
     }
     const now = upto >= 0 ? lastScore(rows, upto) : [0, 0];
     if (upto >= 0 && byPer[cur - 1] == null && st.i < rows.length - 1) byPer[cur - 1] = [now[0] - prevEnd[0], now[1] - prevEnd[1]];
-    const nPer = Math.max(4, byPer.length);
+    const nPer = Math.max(R.periods, byPer.length);
     const heads = Array.from({ length: nPer }, (_, k) => `<th class="num">${esc(perShort(k + 1))}</th>`).join("");
     const lineRow = (o) => `<tr><td><b>${esc(codes[o])}</b></td>${Array.from({ length: nPer }, (_, k) =>
       `<td class="num">${byPer[k] ? byPer[k][o] : ""}</td>`).join("")}<td class="num"><b>${now[o]}</b></td></tr>`;
@@ -856,6 +894,7 @@
   }
   function statsHTML(st) {
     const sim = st.sim, codes = [sim.away, sim.home], [ca, ch] = st.brand;
+    use(sim);
     const n = Number(sim.trials || 10000);
     const hw = sim.p_home_win, aw = 1 - hw;
     const spread = Number(sim.spread), total = Number(sim.total);
@@ -869,7 +908,9 @@
       [`${sim.away} wins`, pct(aw, 1), ca], [`${sim.home} wins`, pct(hw, 1), ch],
       [`${coverText} covers`, pct(coverP, 1), ""], [`Over ${total.toFixed(1)} points`, pct(sim.p_over, 1), ""],
       ["Goes to overtime", pct(sim.p_ot, 1), ""], [`${h1t} leads at the half`, pct(h1p, 1), ""],
-      [`${q1t} wins the 1st quarter`, pct(q1p, 1), ""], ["A comeback from 15 down", pct(sim.p_comeback, 1), ""],
+      // a quarter's line where the game plays quarters (college plays halves)
+      ...(sim.first_quarter ? [[`${q1t} wins the 1st quarter`, pct(q1p, 1), ""]] : []),
+      ["A comeback from 15 down", pct(sim.p_comeback, 1), ""],
     ].map(([t, v, c]) => `<div class="sg-tile"${c ? ` style="--c:${esc(c)}"` : ""}><b>${v}</b><small>${esc(t)}</small></div>`).join("");
     // the margins and the totals, as bars
     const hist = sim.margin_hist || [];
@@ -939,5 +980,5 @@
   }
 
   window.QBSimCourt = { mount, build,
-    _test: { decode, tally, boxOf, teamStatsOf, stateFor, rowAt, leftIn, perShort, bannerFor, statsHTML, dOf, lineups } };
+    _test: { decode, tally, boxOf, teamStatsOf, stateFor, rowAt, leftIn, perShort, bannerFor, statsHTML, dOf, lineups, use } };
 })();

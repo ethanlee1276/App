@@ -140,12 +140,12 @@ CRUNCH = (300.0, 10)
 
 #: Each player's share of the floor through the game, minute by minute (the 49th, overtime's): a starter's and a
 #: reserve's pattern, for a man whose own shots are too few to say his.
-def _template(segs) -> tuple:
-    out = [0.0] * 49
+def _template(segs, minutes: int = 48) -> tuple:
+    out = [0.0] * (minutes + 1)
     for a, b, v in segs:
         for m in range(a, b):
             out[m] = v
-    out[48] = out[47]
+    out[minutes] = out[minutes - 1]
     return tuple(out)
 
 
@@ -168,6 +168,64 @@ GAME_PACE_SD = 0.015
 #: behind presses, the side ahead eases off). Without it a game's margin spreads wider than the league's.
 RUBBER = 0.0047
 RUBBER_CAP = 25
+
+
+# ---- each league's game ------------------------------------------------------------------------------------------
+class Rules:
+    """A league's game (2026-12-02: college basketball's beside the NBA's): its clock, its fouls and its bonus, its
+    media timeouts, its shot clock, its league numbers and its players' patterns through a game. The NBA's are the
+    constants above, as they were; college's are its own (two twenty-minute halves, a thirty-second clock, five fouls
+    and out, the one-and-one from a half's seventh team foul and two shots from its tenth, a half's fouls running on
+    into overtime, the media timeouts under 16, 12, 8 and 4 minutes of each half)."""
+
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
+        self.reg = self.period * self.periods
+
+
+NBA = Rules(league="nba", period=QUARTER, periods=QUARTERS, ot=OT_LEN, minutes=48, half=2, shot_clock=24.0,
+            foul_out=FOUL_OUT, foul_limit=FOUL_LIMIT, tv_marks=TV_MARKS, bonus=4, bonus_ot=3, double=None,
+            fouls_into_ot=False, last_two=True, garbage=GARBAGE, crunch=CRUNCH, pace=LEAGUE_PACE, pace_floor=70.0,
+            pts=LEAGUE_PTS, eff_floor=60.0, efg=LEAGUE_EFG, tov=LEAGUE_TOV, oreb=LEAGUE_OREB, ns_foul=NS_FOUL,
+            ft=LEAGUE_FT, zfg=LEAGUE_ZFG, pos_zone=POS_ZONE, pos_zfg=POS_ZFG, pos_rate=POS_RATE, foul_z=FOUL_Z,
+            ast_z=AST_Z, blk_z=BLK_Z, ftr_z=FTR_Z, ftr=LEAGUE_FTR, ftr_mix=_FTR_LEAGUE_MIX, starter=STARTER_CURVE,
+            bench=BENCH_CURVE, rubber=RUBBER, wp_sd=12.5, three=(22.0, 23.75), seg_share=SEG_SHARE)
+
+#: COLLEGE (NCAA Division I men, 2024-25 and 2025-26, a team-game): about 68 possessions in forty minutes and 73
+#: points; more of its tries from the rim and from mid-range and fewer from deep than the NBA's, made less often; a
+#: third more free throws a try (more fouls); fewer of its makes assisted; its rates a minute against the NBA's.
+#: Checked on a stand-in slate of twelve games (2026-12-02, 3,600 games counted): 72.7 points a side (73), 58.3 tries
+#: (57.5) at .444 (.444), 22.4 threes tried (22.4) at .334 (.338), 18.7 free throws (18.8) at .721 (.715), 13.1
+#: assists (13.4), 11.6 turnovers (11.8), 6.5 steals (6.6), 3.5 blocks (3.3), 16.9 fouls (17.3), its possessions the
+#: pace it was played at, 4.6% to overtime, the margin's spread 11.3 (about 11); each game's market chances within a
+#: point and a half.
+NCAA_ZONE = (0.33, 0.10, 0.17, 0.09, 0.31)
+NCAA_ZFG = (0.60, 0.40, 0.36, 0.36, 0.335)
+NCAA_POS_ZONE = {"G": (0.28, 0.097, 0.173, 0.083, 0.367), "F": (0.352, 0.107, 0.181, 0.09, 0.27),
+                 "C": (0.57, 0.155, 0.155, 0.024, 0.096)}
+NCAA_FOUL_Z = tuple(round(f * 1.433, 4) for f in FOUL_Z)
+NCAA_FTR_Z = tuple(f * (2.0 + 0.5) for f in NCAA_FOUL_Z)
+NCAA_AST_Z = tuple(round(a * 0.886, 4) for a in AST_Z)
+NCAA_RATE = {"fga": 0.78, "fta": 1.05, "tov": 0.96, "ast": 0.59, "oreb": 1.11, "dreb": 0.87, "stl": 0.95,
+             "blk": 0.81, "pf": 1.13}
+NCAA_POS_RATE = {pos: {k: round(v * NCAA_RATE[k], 4) for k, v in r.items()} for pos, r in POS_RATE.items()}
+#: A college starter's floor through forty minutes (the first seven of each half, the half's end, a rest in its
+#: middle), and a reserve's.
+NCAA_STARTER = _template(((0, 7, 0.97), (7, 8, 0.8), (8, 9, 0.6), (9, 12, 0.35), (12, 14, 0.45), (14, 16, 0.75),
+                          (16, 20, 0.95), (20, 27, 0.97), (27, 28, 0.8), (28, 29, 0.6), (29, 32, 0.4),
+                          (32, 34, 0.6), (34, 40, 0.95)), 40)
+NCAA_BENCH = _template(((0, 6, 0.03), (6, 8, 0.2), (8, 9, 0.45), (9, 12, 0.7), (12, 14, 0.65), (14, 16, 0.35),
+                        (16, 20, 0.1), (20, 26, 0.03), (26, 28, 0.25), (28, 32, 0.65), (32, 34, 0.45),
+                        (34, 40, 0.1)), 40)
+NCAA = Rules(league="cbb", period=1200.0, periods=2, ot=OT_LEN, minutes=40, half=1, shot_clock=30.0, foul_out=5,
+             foul_limit=(2, 4), tv_marks=(960.0, 720.0, 480.0, 240.0), bonus=6, bonus_ot=6, double=9,
+             fouls_into_ot=True, last_two=False, garbage=((300.0, 18), (150.0, 12), (600.0, 25)),
+             crunch=(300.0, 8), pace=68.5, pace_floor=48.0, pts=73.0, eff_floor=42.0, efg=0.51, tov=0.152,
+             oreb=0.29, ns_foul=0.082, ft=0.715, zfg=NCAA_ZFG, pos_zone=NCAA_POS_ZONE, pos_zfg=POS_ZFG,
+             pos_rate=NCAA_POS_RATE, foul_z=NCAA_FOUL_Z, ast_z=NCAA_AST_Z, blk_z=BLK_Z, ftr_z=NCAA_FTR_Z, ftr=0.33,
+             ftr_mix=sum(m * f for m, f in zip(NCAA_ZONE, NCAA_FTR_Z)), starter=NCAA_STARTER, bench=NCAA_BENCH,
+             rubber=RUBBER, wp_sd=11.0, three=(21.65, 22.15), seg_share=1.015)
+RULES = {"nba": NBA, "cbb": NCAA}
 
 #: What a player's game is kept as (one row of NS numbers a player).
 NS = 17
@@ -234,12 +292,17 @@ ZONE_SPOT = {RA: ((0.0, 4.0), (0.0, 180.0)), PAINT: ((4.0, 14.0), (20.0, 160.0))
              C3: ((22.0, 23.0), (0.0, 12.0)), A3: ((23.75, 27.0), (14.0, 166.0))}
 
 
-def zone_spot(z: int, rng) -> tuple:
-    """A spot on the floor for a try from zone ``z`` (the CDN's frame: x across, y out from the basket, tenths)."""
+def zone_spot(z: int, rng, three: tuple = (22.0, 23.75)) -> tuple:
+    """A spot on the floor for a try from zone ``z`` (the CDN's frame: x across, y out from the basket, tenths).
+    ``three``: the line's distance in the corner and on the arc, in feet (the NBA's; college's is shorter)."""
     (d0, d1), (a0, a1) = ZONE_SPOT[z]
     if z == C3:
-        x = (220.0 + 10.0 * rng.random()) * (1 if rng.random() < 0.5 else -1)
+        x = (three[0] * 10.0 + 10.0 * rng.random()) * (1 if rng.random() < 0.5 else -1)
         return round(x, 1), round(-40.0 + 120.0 * rng.random(), 1)
+    if z == MID:
+        d1 = three[0]
+    elif z == A3:
+        d0, d1 = three[1], three[1] + 3.25
     dist = d0 + (d1 - d0) * rng.random()
     ang = math.radians(a0 + (a1 - a0) * rng.random())
     x, y = dist * 10.0 * math.cos(ang), dist * 10.0 * math.sin(ang)
@@ -273,22 +336,24 @@ class Match:
     def __init__(self, inputs: dict):
         self.home, self.away = inputs["home"], inputs["away"]
         self.codes = (self.away, self.home)
-        self.league = "nba"
+        # the league's game: the NBA's, or college's (its halves, its fouls, its numbers)
+        self.rules = ru = RULES.get(str(inputs.get("league") or "nba"), NBA)
+        self.league = ru.league
         self.date = str(inputs.get("date") or "")
         self.spread = float(inputs.get("spread") if inputs.get("spread") is not None else -2.5)
-        self.total = float(inputs.get("total") or 2 * LEAGUE_PTS)
+        self.total = float(inputs.get("total") or 2 * ru.pts)
         mk = inputs.get("market") or {}
         ph = mk.get("p_home")
         if ph is None:
             ph = _vig_free(inputs.get("home_ml"), inputs.get("away_ml"))
         if ph is None:
-            ph = _phi(-self.spread / 12.5)
+            ph = _phi(-self.spread / ru.wp_sd)
         self.p_home_target = _clamp(float(ph), 0.02, 0.98)
         self.p_over_target = _clamp(float(mk.get("p_over") if mk.get("p_over") is not None else 0.5), 0.1, 0.9)
         self.p_cover_market = mk.get("p_cover")
         # the points the market implies a side (the spread and the total), the yardstick the calibration starts from
         self.mu = ((self.total + self.spread) / 2.0, (self.total - self.spread) / 2.0)
-        self.league_pace = float(inputs.get("league_pace") or LEAGUE_PACE)
+        self.league_pace = float(inputs.get("league_pace") or ru.pace)
         self.players: list = []                    # [name, side, pos, num]
         self.index: dict = {}
         self.side_players = ([], [])
@@ -296,13 +361,13 @@ class Match:
         self.ftp, self.fd, self.zmix, self.zfg, self.curve, self.level, self.garb = ([] for _ in range(7))
         self.target_min, self.starter, self.spots = [], [], []
         self.proj = [{}, {}]
-        self.ptov = [LEAGUE_TOV, LEAGUE_TOV]
-        self.poreb = [LEAGUE_OREB, LEAGUE_OREB]
+        self.ptov = [ru.tov, ru.tov]
+        self.poreb = [ru.oreb, ru.oreb]
         self.deff = [1.0, 1.0]                     # the other side's defence on this side's shooting
         self.eff = [1.0, 1.0]                      # the calibration's shooting factor
         self.vol = 1.0                             # the calibration's pace factor
         self.afac = [1.0, 1.0]
-        self.nsf = [NS_FOUL, NS_FOUL]
+        self.nsf = [ru.ns_foul, ru.ns_foul]
         teams = inputs.get("teams") or {}
         paces = []
         for o, code in enumerate(self.codes):
@@ -318,17 +383,18 @@ class Match:
         for o, code in enumerate(self.codes):
             t = teams.get(code) or {}
             other = teams.get(self.codes[1 - o]) or {}
-            tov = float(t.get("tov_pct") or LEAGUE_TOV)
-            forced = float(other.get("opp_tov_pct") or LEAGUE_TOV)
-            self.ptov[o] = _clamp(LEAGUE_TOV * (tov / LEAGUE_TOV) ** 0.85 * (forced / LEAGUE_TOV) ** 0.85, 0.07, 0.22)
-            oreb = float(t.get("oreb_pct") or LEAGUE_OREB)
-            self.poreb[o] = _clamp(LEAGUE_OREB * (oreb / LEAGUE_OREB) ** 0.85, 0.12, 0.42)
-            allowed = float(other.get("opp_efg") or LEAGUE_EFG)
-            self.deff[o] = _clamp((allowed / LEAGUE_EFG) ** 0.8, 0.85, 1.15)
+            tov = float(t.get("tov_pct") or ru.tov)
+            forced = float(other.get("opp_tov_pct") or ru.tov)
+            self.ptov[o] = _clamp(ru.tov * (tov / ru.tov) ** 0.85 * (forced / ru.tov) ** 0.85, 0.07, 0.22)
+            oreb = float(t.get("oreb_pct") or ru.oreb)
+            self.poreb[o] = _clamp(ru.oreb * (oreb / ru.oreb) ** 0.85, 0.12, 0.42)
+            allowed = float(other.get("opp_efg") or ru.efg)
+            self.deff[o] = _clamp((allowed / ru.efg) ** 0.8, 0.85, 1.15)
             if t.get("b2b"):
                 self.deff[o] *= 0.99
         self._fill_minutes()
-        self.eff = [_clamp(self.mu[o] / LEAGUE_PTS * lg / max(60.0, self.pace), 0.75, 1.35) ** 0.9 for o in (0, 1)]
+        self.eff = [_clamp(self.mu[o] / ru.pts * lg / max(ru.eff_floor, self.pace), 0.75, 1.35) ** 0.9
+                    for o in (0, 1)]
 
     # -- players --
     def _player(self, name, o, p) -> int:
@@ -341,7 +407,8 @@ class Match:
         self.index[key] = i
         self.side_players[o].append(i)
         mins = max(0.0, float(p.get("minutes") or 0.0))
-        lg = POS_RATE[pos]
+        ru = self.rules
+        lg = ru.pos_rate[pos]
 
         def rate(k):
             return (float(p.get(k) or 0.0) * mins + PRIOR_MIN * lg[k]) / (mins + PRIOR_MIN)
@@ -356,7 +423,7 @@ class Match:
         self.blkw.append(max(0.001, rate("blk")))
         self.pfw.append(lg["pf"])
         ftm, ftas = float(p.get("ftm") or 0.0), float(p.get("ftas") or 0.0)
-        self.ftp.append(_clamp((ftm + FT_K * LEAGUE_FT) / (ftas + FT_K), 0.4, 0.95))
+        self.ftp.append(_clamp((ftm + FT_K * ru.ft) / (ftas + FT_K), 0.4, 0.95))
         # his zones: his own tries shrunk toward his position's mix; each zone's makes toward his position's rate
         zt = [float(x or 0.0) for x in (p.get("zones") or [0.0] * 5)][:5]
         zm = [float(x or 0.0) for x in (p.get("zmade") or [0.0] * 5)][:5]
@@ -365,7 +432,7 @@ class Match:
         while len(zm) < 5:
             zm.append(0.0)
         n = sum(zt)
-        mix = [(zt[z] + ZONE_K * POS_ZONE[pos][z]) / (n + ZONE_K) for z in range(5)]
+        mix = [(zt[z] + ZONE_K * ru.pos_zone[pos][z]) / (n + ZONE_K) for z in range(5)]
         # his threes a minute (the box score's) keep the share his own box says where the shot file is thin
         if p.get("fg3a") is not None and fga > 0 and n < 80:
             share3 = _clamp(float(p.get("fg3a") or 0.0) * mins / max(1.0, fga * mins + 0.0), 0.0, 0.85)
@@ -378,21 +445,22 @@ class Match:
         tot = sum(mix)
         mix = [m / tot for m in mix]
         self.zmix.append(mix)
-        self.zfg.append([_clamp((zm[z] + ZFG_K * LEAGUE_ZFG[z] * POS_ZFG[pos][z]) / (zt[z] + ZFG_K), 0.15, 0.85)
+        self.zfg.append([_clamp((zm[z] + ZFG_K * ru.zfg[z] * ru.pos_zfg[pos][z]) / (zt[z] + ZFG_K), 0.15, 0.85)
                          for z in range(5)])
         # how often he draws the foul on a try, against the league's at his zones
-        exp_ftr = sum(mix[z] * FTR_Z[z] for z in range(5))
-        own_ftr = (fta / fga) if fga > 0 else LEAGUE_FTR * exp_ftr / _FTR_LEAGUE_MIX
-        self.fd.append(_clamp(own_ftr / max(0.02, exp_ftr) * _FTR_LEAGUE_MIX / LEAGUE_FTR, 0.35, 2.6))
+        exp_ftr = sum(mix[z] * ru.ftr_z[z] for z in range(5))
+        own_ftr = (fta / fga) if fga > 0 else ru.ftr * exp_ftr / ru.ftr_mix
+        self.fd.append(_clamp(own_ftr / max(0.02, exp_ftr) * ru.ftr_mix / ru.ftr, 0.35, 2.6))
         self.target_min.append(max(0.0, float(p.get("min") or 0.0)))
         self.starter.append(bool(p.get("starter")))
         curve = p.get("curve")
-        tmpl = STARTER_CURVE if p.get("starter") else BENCH_CURVE
-        if curve and len(curve) >= 48:
+        tmpl = ru.starter if p.get("starter") else ru.bench
+        nm = ru.minutes
+        if curve and len(curve) >= nm:
             w = float(p.get("curve_n") or 0.0) / (float(p.get("curve_n") or 0.0) + CURVE_K)
-            own = [_clamp(float(c or 0.0), 0.0, 1.0) for c in curve[:48]]
-            cv = [w * own[m] + (1 - w) * tmpl[m] for m in range(48)]
-            cv.append(cv[47])
+            own = [_clamp(float(c or 0.0), 0.0, 1.0) for c in curve[:nm]]
+            cv = [w * own[m] + (1 - w) * tmpl[m] for m in range(nm)]
+            cv.append(cv[nm - 1])
         else:
             cv = list(tmpl)
         self.curve.append(cv)
@@ -416,14 +484,14 @@ class Match:
             have = sum(self.target_min[i] for i in fixed)
             rest = sum(self.target_min[i] for i in free)
             if free and rest > 0:
-                k = max(0.0, 240.0 - have) / rest
+                k = max(0.0, 5.0 * self.rules.minutes - have) / rest
                 for i in free:
                     self.target_min[i] *= k
             order = sorted(ids, key=lambda i: -self.target_min[i])
             n = len(order)
             for r, i in enumerate(order):
                 self.garb[i] = 0.15 + 0.85 * (r / max(1, n - 1))
-                area = sum(self.curve[i][:48])
+                area = sum(self.curve[i][:self.rules.minutes])
                 if area > 0 and self.target_min[i] > 0:
                     self.level[i] = _clamp(self.target_min[i] / area, 0.05, 3.0)
                 else:
@@ -441,12 +509,13 @@ class Match:
             zc.append(tuple(c))
         th = [mix[C3] / max(1e-9, mix[C3] + mix[A3]) for mix in self.zmix]
         eff = (self.eff[0] * self.deff[0], self.eff[1] * self.deff[1])
-        seg = 2880.0 / (2.0 * max(70.0, self.pace * self.vol)) * SEG_SHARE
+        ru = self.rules
+        seg = ru.reg / (2.0 * max(ru.pace_floor, self.pace * self.vol)) * ru.seg_share
         return (tuple(tuple(s) for s in self.side_players), tuple(self.use), tuple(self.tovw), tuple(self.astw),
                 tuple(self.orw), tuple(self.drw), tuple(self.stlw), tuple(self.blkw), tuple(self.pfw),
                 tuple(self.ftp), tuple(self.fd), tuple(zc), tuple(tuple(z) for z in self.zfg), tuple(th),
                 tuple(tuple(c) for c in self.curve), tuple(self.level), tuple(self.garb), tuple(self.ptov),
-                tuple(self.poreb), eff, tuple(self.afac), tuple(self.nsf), seg)
+                tuple(self.poreb), eff, tuple(self.afac), tuple(self.nsf), seg, ru)
 
 
 # ---- one game ----------------------------------------------------------------------------------------------------
@@ -456,7 +525,11 @@ def play(rand, M, st, rec=None):
     (away points, home points, overtimes, first side to score (-1 none), regulation away, regulation home, half-time
     away, half-time home, first-quarter away, first-quarter home, the winner's deepest hole)."""
     (SIDES, USE, TOVW, ASTW, ORW, DRW, STLW, BLKW, PFW, FTP, FD, ZC, ZF, TH, CURVE, LEVEL, GARB, PTOV, POREB, EFF,
-     AFAC, NSF, SEG) = M
+     AFAC, NSF, SEG, RU) = M
+    # the league's game (Rules): its periods, its fouls, its clock
+    NPER, FOUL_OUT_, FOUL_LIM, TVM, GARB_T, CRUNCH_T = RU.periods, RU.foul_out, RU.foul_limit, RU.tv_marks, \
+        RU.garbage, RU.crunch
+    FZ, AZ, BZ, RUB, SC, NMIN = RU.foul_z, RU.ast_z, RU.blk_z, RU.rubber, RU.shot_clock, RU.minutes
     n_all = len(USE)
     score = [0, 0]
     pf = [0] * n_all
@@ -476,8 +549,8 @@ def play(rand, M, st, rec=None):
     base = 0.0
     tipw = 0
     ra = rh = h1a = h1h = q1a = q1h = 0
-    plen = QUARTER
-    clock = QUARTER
+    plen = RU.period
+    clock = RU.period
     tf = [0, 0]                              # team fouls this period
     tf2 = [0, 0]                             # ... in its last two minutes
 
@@ -520,21 +593,21 @@ def play(rand, M, st, rec=None):
         """Side ``q``'s five for this moment: each man's share of the floor at this minute, his minutes, a tired
         man and a man in foul trouble sat, garbage time the reserves'."""
         t = now()
-        if not force and any(pf[p] >= FOUL_OUT for p in on[q]):
+        if not force and any(pf[p] >= FOUL_OUT_ for p in on[q]):
             force = True
         if not force and t - last_sub[q] < SUB_GAP:
             return
         last_sub[q] = t
-        mb = 48 if per > QUARTERS else min(47, int(t // 60.0))
+        mb = NMIN if per > NPER else min(NMIN - 1, int(t // 60.0))
         margin = score[q] - score[1 - q]
         am = margin if margin >= 0 else -margin
-        late = per >= QUARTERS
-        garbage = late and any(clock <= c and am >= m for c, m in GARBAGE)
-        crunch = late and clock <= CRUNCH[0] and am <= CRUNCH[1]
-        lim = FOUL_LIMIT[min(per, QUARTERS) - 1]
+        late = per >= NPER
+        garbage = late and any(clock <= c and am >= m for c, m in GARB_T)
+        crunch = late and clock <= CRUNCH_T[0] and am <= CRUNCH_T[1]
+        lim = FOUL_LIM[min(per, NPER) - 1]
         cand = []
         for p in SIDES[q]:
-            if pf[p] >= FOUL_OUT:
+            if pf[p] >= FOUL_OUT_:
                 continue
             s = (GARB[p] if garbage else CURVE[p][mb] * LEVEL[p]) * jit[p]
             if onflag[p]:
@@ -544,12 +617,12 @@ def play(rand, M, st, rec=None):
                     for cut, k in TIRED:
                         if stint > cut:
                             s *= k
-            if pf[p] >= lim and not (crunch and pf[p] < FOUL_OUT - 1):
+            if pf[p] >= lim and not (crunch and pf[p] < FOUL_OUT_ - 1):
                 s *= 0.12
             cand.append((s, p))
         if len(cand) < 5:
             # fewer than five left: the last men fouled out stay (the rule)
-            out = sorted((p for p in SIDES[q] if pf[p] >= FOUL_OUT), key=lambda p: pf[p])
+            out = sorted((p for p in SIDES[q] if pf[p] >= FOUL_OUT_), key=lambda p: pf[p])
             cand += [(0.0, p) for p in out[:5 - len(cand)]]
         cand.sort(reverse=True)
         five = [p for _s, p in cand[:5]]
@@ -596,20 +669,25 @@ def play(rand, M, st, rec=None):
         if rec is not None:
             rec.append([now(), per, FOUL, q, p, drawn, kind, 0, 0, 0, 0, score[0], score[1], flag, 0])
 
-    def bonus(q) -> bool:
-        """Side ``q``'s next defensive foul gives two shots: its fifth team foul of a quarter (the fourth of an
-        overtime), or its second in the last two minutes. Read before the foul is counted."""
-        lim = 4 if per <= QUARTERS else 3
-        return tf[q] >= lim or (clock <= 120.0 and tf2[q] >= 1)
+    def bonus(q) -> int:
+        """The shots side ``q``'s next defensive foul away from a shot gives: 2 (two shots), 1 (the one-and-one: a
+        second only if the first goes in) or 0 (the ball out of bounds). The NBA: two from a quarter's fifth team
+        foul (an overtime's fourth) or the last two minutes' second. College: the one-and-one from a half's seventh,
+        two from its tenth (a half's fouls run on into overtime). Read before the foul is counted."""
+        if RU.double is None:
+            lim = RU.bonus if per <= NPER else RU.bonus_ot
+            return 2 if tf[q] >= lim or (RU.last_two and clock <= 120.0 and tf2[q] >= 1) else 0
+        return 2 if tf[q] >= RU.double else 1 if tf[q] >= RU.bonus else 0
 
     # ---- the possessions ----
     o = 0
     while True:
         per += 1
-        plen = QUARTER if per <= QUARTERS else OT_LEN
+        plen = RU.period if per <= NPER else RU.ot
         clock = plen
-        tf[0] = tf[1] = tf2[0] = tf2[1] = 0
-        if per == 1 or per > QUARTERS:
+        if per <= NPER or not RU.fouls_into_ot:
+            tf[0] = tf[1] = tf2[0] = tf2[1] = 0
+        if per == 1 or per > NPER:
             o = 0 if rand() < 0.5 else 1
             if per == 1:
                 tipw = o
@@ -634,10 +712,10 @@ def play(rand, M, st, rec=None):
             rec.append([base, per, START, -1, -1, -1, 0, 0, 0, 0, 0, score[0], score[1], 0, 0])
             for q in (0, 1):
                 rec.append([base, per, CHANGE, q, -1, -1, 0, 0, 0, 0, 0, score[0], score[1], 0, list(on[q])])
-            if per == 1 or per > QUARTERS:
+            if per == 1 or per > NPER:
                 rec.append([base, per, JUMP, o, -1, -1, 0, 0, 0, 0, 0, score[0], score[1], 0, 0])
         dead = False
-        tv = [True, True]
+        tv = [True] * len(TVM)
         trans = False
         cont = False
         sideout = False
@@ -646,8 +724,8 @@ def play(rand, M, st, rec=None):
             if dead:
                 dead = False
                 timeout = False
-                for k in (0, 1):
-                    if tv[k] and clock <= TV_MARKS[k] and per <= QUARTERS:
+                for k in range(len(TVM)):
+                    if tv[k] and clock <= TVM[k] and per <= NPER:
                         tv[k] = False
                         timeout = True
                 if timeout and rec is not None:
@@ -655,10 +733,10 @@ def play(rand, M, st, rec=None):
                 subs(0, timeout)
                 subs(1, timeout)
             lead = score[o] - score[d]
-            late = per >= QUARTERS
-            # THE SIDE BEHIND FOULS LATE (the side ahead would run the clock out)
+            late = per >= NPER
+            # THE SIDE BEHIND FOULS LATE (the side ahead would run the clock out): the thresholds off the shot clock
             if late and not cont and 1 <= lead <= 10 and (
-                    (lead >= 3 and clock <= 35.0) or (lead >= 4 and clock <= 60.0) or clock <= 22.0):
+                    (lead >= 3 and clock <= SC + 11.0) or (lead >= 4 and clock <= 60.0) or clock <= SC - 2.0):
                 used = 1.0 + 3.0 * rand()
                 if used >= clock:
                     clock = 0.0
@@ -672,7 +750,7 @@ def play(rand, M, st, rec=None):
                 sideout = False
                 if in_bonus:
                     o, cont, trans = _free_throws(o, fouled, 2, rand, st, rec, FTP, scored, now, per, score, pick,
-                                                  POREB)
+                                                  POREB, in_bonus == 1, RU.oreb)
                 else:
                     sideout = True
                 continue
@@ -686,16 +764,16 @@ def play(rand, M, st, rec=None):
             else:
                 # a half-court possession: most near the pace's own length, none past the shot clock
                 dur = SEG * (0.35 + 0.65 * (rand() + rand()))
-            if late and lead > 0 and clock <= 48.0:
-                dur = max(dur, min(22.0, clock - 0.5))
-            elif late and -3 <= lead < 0 and clock <= 24.0 and not cont:
+            if late and lead > 0 and clock <= 2.0 * SC:
+                dur = max(dur, min(SC - 2.0, clock - 0.5))
+            elif late and -3 <= lead < 0 and clock <= SC and not cont:
                 # a basket behind with the shot clock off: the last shot, for the tie or the lead
                 dur = max(0.3, clock - 0.8 - 2.0 * rand())
             elif late and lead < 0 and clock <= 60.0:
                 dur = min(dur, 3.0 + 6.0 * rand())
             buzzer = heave = False
             if dur >= clock:
-                if late and lead > 0 and clock <= 24.0:
+                if late and lead > 0 and clock <= SC:
                     clock = 0.0                      # the side ahead holds it to the end
                     break
                 if clock < 1.5:
@@ -744,7 +822,7 @@ def play(rand, M, st, rec=None):
                 dead = True
                 if in_bonus:
                     o, cont, trans = _free_throws(o, fouled, 2, rand, st, rec, FTP, scored, now, per, score, pick,
-                                                  POREB)
+                                                  POREB, in_bonus == 1, RU.oreb)
                 else:
                     sideout = True                   # the same possession goes on from the side
                 continue
@@ -763,12 +841,12 @@ def play(rand, M, st, rec=None):
                 while z < 4 and zc[z] < y:
                     z += 1
             three = z >= C3
-            fouled = not heave and rand() < FOUL_Z[z] * FD[p]
+            fouled = not heave and rand() < FZ[z] * FD[p]
             if heave:
                 pm = 0.04
             else:
-                pm = ZF[p][z] * EFF[o] * (1.0 - RUBBER * (lead if -RUBBER_CAP <= lead <= RUBBER_CAP
-                                                          else RUBBER_CAP if lead > 0 else -RUBBER_CAP))
+                pm = ZF[p][z] * EFF[o] * (1.0 - RUB * (lead if -RUBBER_CAP <= lead <= RUBBER_CAP
+                                                       else RUBBER_CAP if lead > 0 else -RUBBER_CAP))
                 if fouled:
                     pm *= FOULED_MAKE
                 elif buzzer:
@@ -791,7 +869,7 @@ def play(rand, M, st, rec=None):
                     st[p * NS + TPM] += 1
                     st[p * NS + TPA] += 1
                 helper = -1
-                if not (was_cont and z == RA) and rand() < AST_Z[z] * AFAC[o]:
+                if not (was_cont and z == RA) and rand() < AZ[z] * AFAC[o]:
                     helper = pick(o, 2, p)
                     if helper >= 0:
                         st[helper * NS + AST] += 1
@@ -800,7 +878,7 @@ def play(rand, M, st, rec=None):
                     rec.append([now(), per, SHOT, o, p, helper, z, 1, pts, 0, 0, score[0], score[1], flag, 0])
                 if fouled:
                     o, cont, trans = _free_throws(o, p, 1, rand, st, rec, FTP, scored, now, per, score, pick,
-                                                  POREB)
+                                                  POREB, False, RU.oreb)
                 else:
                     o = d
                     if rand() < TIMEOUT_AFTER_MAKE:
@@ -809,13 +887,13 @@ def play(rand, M, st, rec=None):
             if fouled:
                 # missed while fouled: no field-goal try, two shots (three from deep)
                 o, cont, trans = _free_throws(o, p, 3 if three else 2, rand, st, rec, FTP, scored, now, per, score,
-                                              pick, POREB)
+                                              pick, POREB, False, RU.oreb)
                 continue
             st[p * NS + FGA] += 1
             if three:
                 st[p * NS + TPA] += 1
             blocker = -1
-            if not heave and rand() < BLK_Z[z]:
+            if not heave and rand() < BZ[z]:
                 blocker = pick(d, 6)
                 st[blocker * NS + BLK] += 1
             if rec is not None:
@@ -846,27 +924,31 @@ def play(rand, M, st, rec=None):
             rec.append([t_end, per, END, -1, -1, -1, 0, 0, 0, 0, 0, score[0], score[1], 0, 0])
         if per == 1:
             q1a, q1h = score[0], score[1]
-        elif per == 2:
+        if per == RU.half:
             h1a, h1h = score[0], score[1]
-        if per == QUARTERS:
+        if per == NPER:
             ra, rh = score[0], score[1]
         base += plen
-        if per >= QUARTERS and score[0] != score[1]:
+        if per >= NPER and score[0] != score[1]:
             break
-        if per >= QUARTERS + 8:
-            # eight overtimes level (never in the league): a coin decides
+        if per >= NPER + 8:
+            # eight overtimes level (never in either game): a coin decides
             scored(0 if rand() < 0.5 else 1, 1)
             break
     w = 1 if score[1] > score[0] else 0
-    return (score[0], score[1], max(0, per - QUARTERS), first, ra, rh, h1a, h1h, q1a, q1h, deep[w])
+    return (score[0], score[1], max(0, per - NPER), first, ra, rh, h1a, h1h, q1a, q1h, deep[w])
 
 
-def _free_throws(o, p, n, rand, st, rec, FTP, scored, now, per, score, pick, POREB):
+def _free_throws(o, p, n, rand, st, rec, FTP, scored, now, per, score, pick, POREB, oneone=False,
+                 lg_oreb=LEAGUE_OREB):
     """A trip of ``n`` shots for ``p`` of side ``o``; returns (the side with the ball after it, an offensive rebound's
-    put-back to come, a fast break)."""
+    put-back to come, a fast break). ``oneone``: college's one-and-one, the second only if the first goes in (the
+    record carries the trip's size as it turned out: 2, or 1 after a missed front end)."""
     made = False
     fp = FTP[p]
-    for k in range(1, n + 1):
+    k = 0
+    while k < n:
+        k += 1
         made = rand() < fp
         st[p * NS + FTA] += 1
         if made:
@@ -875,12 +957,14 @@ def _free_throws(o, p, n, rand, st, rec, FTP, scored, now, per, score, pick, POR
             scored(o, 1)
         if rec is not None:
             rec.append([now(), per, FT, o, p, -1, k, 1 if made else 0, 1 if made else 0, 0, 0, score[0], score[1], 0,
-                        n])
+                        n if not oneone else 2 if k == 2 or made else 1])
+        if oneone and not made:
+            break
     d = 1 - o
     if made:
         return d, False, False
     # the last one missed: a scramble for it
-    off = rand() < FT_OREB * POREB[o] / LEAGUE_OREB
+    off = rand() < FT_OREB * POREB[o] / lg_oreb
     if rand() < TEAM_REB:
         rb = -1
     else:
@@ -1146,10 +1230,12 @@ def kinds(runs: Runs, fav: int) -> dict:
 
 # ---- the game shown ----------------------------------------------------------------------------------------------
 
-def win_prob(elapsed: float, away: int, home: int, mu_a: float, mu_h: float, sd: float = 12.5) -> float:
+def win_prob(elapsed: float, away: int, home: int, mu_a: float, mu_h: float, sd: float = 12.5,
+             reg: float = REG) -> float:
     """The home side's chance from the score and the clock: the points still to come at each side's rate over the
-    minutes left, their margin's spread shrinking with the time (a tie going to overtime at even odds)."""
-    left = max(0.0, REG - elapsed) / REG
+    minutes left, their margin's spread shrinking with the time (a tie going to overtime at even odds). ``reg``: the
+    game's regulation seconds (2880 in the NBA, 2400 in college)."""
+    left = max(0.0, reg - elapsed) / reg
     m = home - away
     if left <= 0.0:
         return 1.0 if m > 0 else 0.0 if m < 0 else 0.5
@@ -1216,7 +1302,7 @@ def decorate(match: Match, plays: list, rand_obj) -> list:
         elif r[13] & F_HEAVE:
             x, y = (rand_obj.random() - 0.5) * 300.0, 380.0 + 300.0 * rand_obj.random()
         else:
-            x, y = zone_spot(z, rand_obj)
+            x, y = zone_spot(z, rand_obj, match.rules.three)
         r[9], r[10] = round(x, 1), round(y, 1)
         r[14] = _choose_word(rand_obj, z, match.players[p][2], r[13], r[5] >= 0 and r[7] == 1)
     return plays
@@ -1232,13 +1318,14 @@ def replay(match: Match, base: int, i: int) -> dict:
     a, h, ot, first = res[0], res[1], res[2], res[3]
     decorate(match, rec, random.Random(base * 7919 + i))
     mu_a, mu_h = match.mu
+    ru = match.rules
     wp = []
     last_min = -1
     for r in rec:
         t_, k_ = r[0], r[2]
         if k_ in (START, END) or (k_ in (SHOT, FT) and r[8]) or int(t_ // 60) != last_min:
-            if r[1] <= QUARTERS:
-                w = win_prob(t_, r[11], r[12], mu_a, mu_h)
+            if r[1] <= ru.periods:
+                w = win_prob(t_, r[11], r[12], mu_a, mu_h, ru.wp_sd, ru.reg)
             else:
                 w = 1.0 if r[12] > r[11] else 0.0 if r[11] > r[12] else 0.5
             if k_ == END and r is rec[-1]:
@@ -1451,7 +1538,7 @@ def payload(match: Match, runs: Runs, base: int) -> dict:
     h1 = [runs.h1[1][i] - runs.h1[0][i] for i in range(n)]
     q1 = [runs.q1[1][i] - runs.q1[0][i] for i in range(n)]
     out = {
-        "version": VERSION, "league": "nba", "trials": n, "away": match.away, "home": match.home,
+        "version": VERSION, "league": match.league, "trials": n, "away": match.away, "home": match.home,
         "spread": match.spread, "total": match.total,
         "market": {"p_home": round(match.p_home_target, 4), "p_over": round(match.p_over_target, 4),
                    "p_cover": match.p_cover_market},
@@ -1469,9 +1556,6 @@ def payload(match: Match, runs: Runs, base: int) -> dict:
         "first_half": {"away": round(sum(1 for d in h1 if d < 0) / n, 4) if n else 0.0,
                        "home": round(sum(1 for d in h1 if d > 0) / n, 4) if n else 0.0,
                        "points": round(_mean([runs.h1[0][i] + runs.h1[1][i] for i in range(n)]), 2) if n else 0.0},
-        "first_quarter": {"away": round(sum(1 for d in q1 if d < 0) / n, 4) if n else 0.0,
-                          "home": round(sum(1 for d in q1 if d > 0) / n, 4) if n else 0.0,
-                          "points": round(_mean([runs.q1[0][i] + runs.q1[1][i] for i in range(n)]), 2) if n else 0.0},
         "p_comeback": round(sum(1 for x in runs.deep if x >= 15) / n, 4) if n else 0.0,
         "margin_mean": round(_mean(marg), 3), "margin_sd": round(S._spread(marg), 3),
         "margin_hist": margin_hist, "total_hist": sorted([k, v] for k, v in total_hist.items()),
@@ -1482,5 +1566,13 @@ def payload(match: Match, runs: Runs, base: int) -> dict:
         "replays": replays,
         "fields": list(FIELDS), "kinds": list(KIND_NAMES), "zones": list(ZONES), "shot_words": list(SHOT_WORDS),
         "fouls": list(FOUL_TYPES), "turnovers": list(TOV_TYPES), "stats": list(STAT_NAMES),
+        "rules": {"periods": match.rules.periods, "period": match.rules.period, "ot": match.rules.ot,
+                  "foul_out": match.rules.foul_out, "bonus": match.rules.bonus, "double": match.rules.double},
     }
+    if match.rules.periods == 4:
+        # quarters (college plays halves): the first quarter's own line
+        out["first_quarter"] = {
+            "away": round(sum(1 for d in q1 if d < 0) / n, 4) if n else 0.0,
+            "home": round(sum(1 for d in q1 if d > 0) / n, 4) if n else 0.0,
+            "points": round(_mean([runs.q1[0][i] + runs.q1[1][i] for i in range(n)]), 2) if n else 0.0}
     return out

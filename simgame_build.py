@@ -2,7 +2,9 @@
 """The Sim Game's build: every priced NFL game on the board played 10,000 times, snap by snap (and, with
 ``--league cfb``, every priced college football game, by college's rules: engine/simgame.rules; with ``--league
 nhl``, every priced NHL game, shift by shift and shot by shot: engine/simrink, its inputs engine/simrinkboard; with
-``--league nba``, every priced NBA game, possession by possession: engine/simcourt, its inputs engine/simcourtboard).
+``--league nba``, every priced NBA game, possession by possession: engine/simcourt, its inputs engine/simcourtboard;
+with ``--league cbb``, every priced college basketball game the same way, by college's rules: two halves, a 30-second
+clock, five fouls out, the one-and-one).
 
 Ethan, 2026-12-01: "...users can visually see a fully simulated game like this video. We will take
 the median of the 10000 games we simulate and display it visually..." engine/simgame plays the games
@@ -16,6 +18,7 @@ the same door the game report's board comes through), which the game page draws 
     python3 simgame_build.py --league cfb        # college football's board (2026-12-02), by college's rules
     python3 simgame_build.py --league nhl        # the NHL's board (2026-12-02): engine/simrink
     python3 simgame_build.py --league nba        # the NBA's board (2026-12-02): engine/simcourt
+    python3 simgame_build.py --league cbb        # college basketball's board (2026-12-02), by college's rules
 
 A GAME IS PLAYED AGAIN ONLY WHEN WHAT IT IS PLAYED FROM CHANGES (the line to the half point, a
 profile, a projection, who is out: simgameboard.inputs_key). The rest are kept, so a sweep that
@@ -50,6 +53,9 @@ sys.path.insert(0, str(ROOT))
 #: an engine change (2026-12-01: one of 14 in the half hour after VERSION 3).
 BUDGET = 45.0
 FIRST_BUDGET = 150.0
+#: College basketball's slate runs to a hundred games and more a night (every priced game on the board, soonest first):
+#: its passes get longer budgets, (each pass's, a first pass's), so a weeknight's slate is played through the day.
+LEAGUE_BUDGET = {"cbb": (120.0, 200.0)}
 #: A kept file stays this many days past its game.
 KEEP_DAYS = 3
 #: The Sim Games page's list (members'): one line a kept game (index_doc). Not under the games' own prefix, so it is
@@ -57,10 +63,10 @@ KEEP_DAYS = 3
 INDEX_NAME = "nfl_simindex.json"
 #: Each league's board (its public file; the private copy beside it is read first, board_doc).
 BOARDS = {"nfl": "web/data/recommendations.json", "cfb": "web/data/cfb.json", "nhl": "web/data/nhl.json",
-          "nba": "web/data/nba.json"}
+          "nba": "web/data/nba.json", "cbb": "web/data/cbb.json"}
 #: The leagues the Sim Game plays, and what each is called on the build's line.
-LEAGUES = ("nfl", "cfb", "nhl", "nba")
-NAMES = {"nfl": "NFL", "cfb": "college football", "nhl": "NHL", "nba": "NBA"}
+LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb")
+NAMES = {"nfl": "NFL", "cfb": "college football", "nhl": "NHL", "nba": "NBA", "cbb": "college basketball"}
 
 
 def index_name(league: str = "nfl") -> str:
@@ -188,7 +194,7 @@ def main(argv=None) -> int:
         note_pass(state, result="no board")
         return 0
     hockey = league == "nhl"
-    hoops = league == "nba"
+    hoops = league in ("nba", "cbb")
     if hockey:
         from engine import simrink as R, simrinkboard as RB
         games = RB.board_games(board)
@@ -227,8 +233,8 @@ def main(argv=None) -> int:
             rates = RB.player_rates(conn, teams, seasons, xg_model)
         elif hoops:
             # every player's rates, his zones and spots and when in a game his shots come (his share of the floor
-            # through it), read once for the slate (player_game_logs, nba_shots)
-            rates = CB.player_rates(conn, teams, seasons)
+            # through it), read once for the slate (player_game_logs; nba_shots, college's cbb_shots)
+            rates = CB.player_rates(conn, teams, seasons, league=league)
         else:
             logs = SB.team_logs(conn, teams, seasons, league)
             # each throw's route: the route chart's targets (engine/simroutes), read once for the slate (the
@@ -257,7 +263,7 @@ def main(argv=None) -> int:
         proj = CB.projections(board)
 
         def make_inputs(g):
-            return CB.game_inputs(g, board, rates, proj, CB.out_players(g, injuries))
+            return CB.game_inputs(g, board, rates, proj, CB.out_players(g, injuries, league), league)
 
         def key_of(inputs):
             return CB.inputs_key(inputs, C.VERSION, trials)
@@ -292,8 +298,10 @@ def main(argv=None) -> int:
         slate.append((g, fname, inputs, tickets, key, have))
     to_play = sum(1 for g, _f, inputs, _t, key, have in slate if inputs is not None and g["state"] in ("pre", "")
                   and (not have or have.get("key") != key))
-    budget = args.budget if args.budget is not None else (FIRST_BUDGET if to_play > len(games) / 2 else BUDGET)
+    each, first = LEAGUE_BUDGET.get(league, (BUDGET, FIRST_BUDGET))
+    budget = args.budget if args.budget is not None else (first if to_play > len(games) / 2 else each)
     played, same, left, under_way, missing, counted = [], 0, 0, 0, 0, 0
+    read_s, game_s = time.monotonic() - t0, []
     for g, fname, inputs, tickets, key, have in slate:
         if inputs is None:
             missing += 1
@@ -320,7 +328,8 @@ def main(argv=None) -> int:
         write(full_dir, fname, doc)
         if pregame:
             SR.save_pregame(full_dir, doc, inputs, league)
-        played.append(f"{g['away']}@{g['home']} {time.monotonic() - t1:.1f}s")
+        game_s.append(time.monotonic() - t1)
+        played.append(f"{g['away']}@{g['home']} {game_s[-1]:.1f}s")
         counted += 1 if doc.get("parlays") else 0
     write(full_dir, index_name(league), index_doc(full_dir, league))
     rec = record_pass(full_dir, league)
@@ -331,7 +340,8 @@ def main(argv=None) -> int:
           f" — {secs:.1f}s")
     note_pass(state, result="played", played=len(played), kept=same, under_way=under_way, left=left, missing=missing,
               removed=removed, seconds=round(secs, 1), files=len(SB.kept_files(full_dir, league)), parlays=counted,
-              graded=rec.get("graded", 0), record=rec.get("record", 0))
+              graded=rec.get("graded", 0), record=rec.get("record", 0), read_s=round(read_s, 1),
+              game_s=round(sum(game_s) / len(game_s), 1) if game_s else None)
     return 0
 
 

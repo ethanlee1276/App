@@ -1,4 +1,6 @@
-"""The NBA Sim Game's inputs (engine/simcourt), read off the NBA board and the history database.
+"""The NBA Sim Game's inputs (engine/simcourt), read off the NBA board and the history database; and college
+basketball's (``league="cbb"``, 2026-12-02), read the same way off the college board: its schools' logs (sport 'cbb'),
+its shots (cbb_shots: the same frame and zones, college's own court), its two twenty-minute halves.
 
 Ethan, 2026-12-01: "make sure we are using all of our data and shit like that for simulated games too ... Wveeey
 single data we use must be used for this too". What an NBA game is played from, and where each number comes from:
@@ -31,6 +33,21 @@ import math
 import re
 
 from . import simgameboard as SB
+
+#: Each league's game: (regulation minutes, periods). The tape's pace is a pace per 48 in every league
+#: (engine/nba/teams), so a forty-minute game's possessions are that times 40/48.
+GAME = {"nba": (48, 4), "cbb": (40, 2)}
+#: Each league's shot table (engine/nba/shots.TABLES).
+SHOT_TABLE = {"nba": "nba_shots", "cbb": "cbb_shots"}
+#: The numbers a player's position is read from, a minute: (a big's rebounds and blocks, a guard's assists, a guard's
+#: threes with few rebounds). College's off the NBA's by its rates (engine/simcourt.NCAA_RATE: assists 0.59 of the
+#: NBA's a minute, blocks 0.81, threes about 0.72).
+POS_READ = {"nba": (0.27, 0.028, 0.15, 0.15, 0.15), "cbb": (0.25, 0.023, 0.09, 0.15, 0.11)}
+
+
+def _game(league) -> tuple:
+    return GAME.get(str(league or "nba"), GAME["nba"])
+
 
 #: The NBA board's markets the projections are read from (the board's own names).
 PROJ_MARKETS = ("pts", "reb", "ast", "fg3m", "stl", "blk", "tov")
@@ -138,9 +155,9 @@ def projections(board: dict) -> dict:
     return out
 
 
-def out_players(game: dict, injuries: dict | None) -> set:
+def out_players(game: dict, injuries: dict | None, league: str = "nba") -> set:
     """The game's players who will not play: the tape's injuries and the injury report's (normalised names)."""
-    out = set(SB.out_players(injuries, "nba"))
+    out = set(SB.out_players(injuries, league))
     for side in (game.get("tape") or {}).values():
         for r in (side or {}).get("injuries") or []:
             status = str((r or {}).get("status") or "").strip().lower()
@@ -151,17 +168,19 @@ def out_players(game: dict, injuries: dict | None) -> set:
 
 # ---- the history database ------------------------------------------------------------------------------------------
 
-def player_games(conn, teams, seasons) -> dict:
+def player_games(conn, teams, seasons, league: str = "nba") -> dict:
     """``{player: {"team", "games": [{date, game_id, starter, min, pts, ...}, newest first]}}`` for every player whose
     newest game was for one of ``teams`` (his games for that club only, newest GAMES). Read by club (the logs' team
-    index); a man whose newest game anywhere is for another club has been traded away and is left out."""
+    index); a man whose newest game anywhere is for another club has been traded away (or, in college, has
+    transferred) and is left out."""
     if not teams:
         return {}
     teams = list(teams)
-    q = (f"SELECT player, team, period, game_id, position, market, value FROM player_game_logs WHERE sport='nba' "
+    sport = "cbb" if league == "cbb" else "nba"
+    q = (f"SELECT player, team, period, game_id, position, market, value FROM player_game_logs WHERE sport=? "
          f"AND team IN ({','.join('?' * len(teams))}) AND season IN ({','.join('?' * len(seasons))})")
     games: dict = {}
-    for player, team, day, gid, pos, mk, v in conn.execute(q, teams + list(seasons)):
+    for player, team, day, gid, pos, mk, v in conn.execute(q, [sport] + teams + list(seasons)):
         g = games.setdefault(player, {}).setdefault((str(day), str(gid)), {"date": str(day), "game_id": str(gid),
                                                                           "team": team, "starter": pos == "S"})
         g[mk] = _f(v, 0.0)
@@ -169,9 +188,9 @@ def player_games(conn, teams, seasons) -> dict:
     names = list(games)
     for k in range(0, len(names), 400):
         chunk = names[k:k + 400]
-        q = (f"SELECT player, MAX(period) FROM player_game_logs WHERE sport='nba' AND player IN "
+        q = (f"SELECT player, MAX(period) FROM player_game_logs WHERE sport=? AND player IN "
              f"({','.join('?' * len(chunk))}) AND season IN ({','.join('?' * len(seasons))}) GROUP BY player")
-        for player, day in conn.execute(q, chunk + list(seasons)):
+        for player, day in conn.execute(q, [sport] + chunk + list(seasons)):
             newest[player] = str(day or "")
     out = {}
     for player, by in games.items():
@@ -185,12 +204,13 @@ def player_games(conn, teams, seasons) -> dict:
     return out
 
 
-def shot_rows(conn, teams, seasons) -> list:
-    """The clubs' field-goal tries of ``seasons`` (newest first)."""
+def shot_rows(conn, teams, seasons, league: str = "nba") -> list:
+    """The clubs' field-goal tries of ``seasons`` (newest first), off the league's own table."""
     if not teams:
         return []
     try:
-        q = (f"SELECT game_id, date, player, team, period, clock, kind, made, x, y, zone FROM nba_shots WHERE "
+        q = (f"SELECT game_id, date, player, team, period, clock, kind, made, x, y, zone FROM "
+             f"{SHOT_TABLE.get(league, 'nba_shots')} WHERE "
              f"team IN ({','.join('?' * len(teams))}) AND season IN ({','.join('?' * len(seasons))}) "
              f"AND kind IN ('2pt', '3pt') ORDER BY date DESC")
         cols = ("game_id", "date", "player", "team", "period", "clock", "kind", "made", "x", "y", "zone")
@@ -210,39 +230,45 @@ def _clock_left(c) -> float | None:
     return _f(s)
 
 
-def minute_of(period, clock) -> int | None:
-    """The game minute (0-47; 48 any overtime) a play at ``clock`` left in ``period`` came in."""
+def minute_of(period, clock, league: str = "nba") -> int | None:
+    """The game minute (0-47; 48 any overtime) a play at ``clock`` left in ``period`` came in; college's 0-39 (40
+    any overtime) through its two twenty-minute halves."""
+    minutes, periods = _game(league)
+    per_min = minutes // periods
+    per_len = per_min * 60.0
     p = int(_f(period, 0) or 0)
     left = _clock_left(clock)
     if p <= 0 or left is None:
         return None
-    if p > 4:
-        return 48
-    return max(0, min(47, (p - 1) * 12 + int((720.0 - min(720.0, left)) // 60.0)))
+    if p > periods:
+        return minutes
+    return max(0, min(minutes - 1, (p - 1) * per_min + int((per_len - min(per_len, left)) // 60.0)))
 
 
-def curve_of(minutes_at: list, n_games: int, avg_min: float) -> list | None:
-    """A player's share of the floor at each of the forty-eight minutes off when his shots came: a minute's share of
-    his shots times his minutes a game (a player shooting evenly while on the floor), smoothed over the minutes
-    either side and held under CURVE_CAP; None with no shots."""
-    n = sum(minutes_at[:48])
+def curve_of(minutes_at: list, n_games: int, avg_min: float, minutes: int = 48) -> list | None:
+    """A player's share of the floor at each of the game's minutes (forty-eight; college's forty) off when his shots
+    came: a minute's share of his shots times his minutes a game (a player shooting evenly while on the floor),
+    smoothed over the minutes either side and held under CURVE_CAP; None with no shots."""
+    n = sum(minutes_at[:minutes])
     if n <= 0 or avg_min <= 0:
         return None
-    raw = [avg_min * c / n for c in minutes_at[:48]]
+    raw = [avg_min * c / n for c in minutes_at[:minutes]]
     out = []
-    for m in range(48):
-        lo, hi = max(0, m - CURVE_SMOOTH), min(47, m + CURVE_SMOOTH)
+    for m in range(minutes):
+        lo, hi = max(0, m - CURVE_SMOOTH), min(minutes - 1, m + CURVE_SMOOTH)
         out.append(round(min(CURVE_CAP, sum(raw[lo:hi + 1]) / (hi - lo + 1)), 4))
     return out
 
 
-def player_rates(conn, teams, seasons, games_by_player=None, shots=None) -> dict:
+def player_rates(conn, teams, seasons, games_by_player=None, shots=None, league: str = "nba") -> dict:
     """``{team: {name: rates}}`` for ``teams``: every player whose newest game was for the club. ``games_by_player``
     and ``shots`` may be handed in (tests, a slate read once)."""
     if games_by_player is None:
-        games_by_player = player_games(conn, teams, seasons)
+        games_by_player = player_games(conn, teams, seasons, league)
     if shots is None:
-        shots = shot_rows(conn, teams, seasons)
+        shots = shot_rows(conn, teams, seasons, league)
+    nmin = _game(league)[0]
+    big_reb, big_blk, g_ast, g_reb, g_three = POS_READ.get(league, POS_READ["nba"])
     by_shooter: dict = {}
     for r in shots:
         if r.get("player"):
@@ -272,13 +298,13 @@ def player_rates(conn, teams, seasons, games_by_player=None, shots=None) -> dict
                "blk": round(tot["blk"] / mins, 4), "ftm": tot["ftm"], "ftas": tot["fta"]}
         # his position as his numbers read it (the board's rows carry none): the glass and the blocks, the passing
         reb_m, blk_m, ast_m = (tot["reb"]) / mins, tot["blk"] / mins, tot["ast"] / mins
-        row["pos"] = "C" if reb_m >= 0.27 and blk_m >= 0.028 else "G" if ast_m >= 0.15 or (
-            reb_m < 0.15 and tot["fg3a"] / mins >= 0.15) else "F"
+        row["pos"] = "C" if reb_m >= big_reb and blk_m >= big_blk else "G" if ast_m >= g_ast or (
+            reb_m < g_reb and tot["fg3a"] / mins >= g_three) else "F"
         # his shots: the zones, the spots, and when in the game they came
         day0 = games[-1].get("date") or ""
         mine = [r for r in by_shooter.get((name, team), []) if str(r.get("date") or "") >= day0]
         zt, zm = [0] * 5, [0] * 5
-        at = [0] * 49
+        at = [0] * (nmin + 1)
         spots = []
         played = {str(r.get("game_id")) for r in mine}
         for r in mine:
@@ -287,7 +313,7 @@ def player_rates(conn, teams, seasons, games_by_player=None, shots=None) -> dict
                 continue
             zt[z] += 1
             zm[z] += 1 if r.get("made") else 0
-            m = minute_of(r.get("period"), r.get("clock"))
+            m = minute_of(r.get("period"), r.get("clock"), league)
             if m is not None:
                 at[m] += 1
             if len(spots) < SPOTS and _f(r.get("x")) is not None and _f(r.get("y")) is not None:
@@ -300,16 +326,23 @@ def player_rates(conn, teams, seasons, games_by_player=None, shots=None) -> dict
                 # the minutes of the games his shots are from (a game with no shot of his still counts)
                 avg_min = sum(float(g.get("min") or 0.0) for g in games if str(g.get("game_id")) in played) \
                     / len(played)
-            cv = curve_of(at, len(played), avg_min)
+            cv = curve_of(at, len(played), avg_min, nmin)
             if cv:
-                row["curve"], row["curve_n"] = cv, sum(at[:48])
+                row["curve"], row["curve_n"] = cv, sum(at[:nmin])
         out[team][name] = row
     return out
 
 
 # ---- one game's inputs ---------------------------------------------------------------------------------------------
 
-def team_inputs(code: str, game: dict, rates: dict, proj: dict, out: set) -> dict:
+def _pace(v, league: str = "nba"):
+    """The tape's pace (a pace per 48) as possessions in the league's game; the NBA's as it is."""
+    x = _f(v)
+    minutes = _game(league)[0]
+    return x if x is None or minutes == 48 else x * minutes / 48.0
+
+
+def team_inputs(code: str, game: dict, rates: dict, proj: dict, out: set, league: str = "nba") -> dict:
     """The engine's team: its players who are not out (each with his rates, his position and his minutes tonight),
     its tape (pace, ball security, the glass, the defence) and the board's projections for its players."""
     r = rates.get(code) or {}
@@ -329,36 +362,36 @@ def team_inputs(code: str, game: dict, rates: dict, proj: dict, out: set) -> dic
     proj_out = {n: {k: v for k, v in mk.items() if k in PROJ_MARKETS or k == "min"}
                 for n, mk in myproj.items() if n in players}
     rest = str(tape.get("rest") or "").lower()
-    return {"players": players, "pace": _f(tape.get("pace")), "efg": _f(tape.get("efg")),
+    return {"players": players, "pace": _pace(tape.get("pace"), league), "efg": _f(tape.get("efg")),
             "opp_efg": _f(tape.get("opp_efg")), "tov_pct": _f(tape.get("tov_pct")),
             "opp_tov_pct": _f(tape.get("opp_tov_pct")), "oreb_pct": _f(tape.get("oreb_pct")),
             "b2b": rest in ("b2b", "0day", "back-to-back", "0 days"), "proj": proj_out}
 
 
-def league_pace(board: dict) -> float | None:
+def league_pace(board: dict, league: str = "nba") -> float | None:
     """The slate's clubs' pace, averaged: the league's level the pace is read against."""
     xs = []
     for g in (board or {}).get("games") or []:
         for v in (((g or {}).get("nba_tape") or {}).get("sides") or {}).values():
-            x = _f((v or {}).get("pace"))
+            x = _pace((v or {}).get("pace"), league)
             if x:
                 xs.append(x)
     return round(sum(xs) / len(xs), 3) if len(xs) >= 4 else None
 
 
-def game_inputs(game: dict, board: dict, rates: dict, proj: dict, out: set) -> dict | None:
+def game_inputs(game: dict, board: dict, rates: dict, proj: dict, out: set, league: str = "nba") -> dict | None:
     """Everything engine/simcourt plays one game from, or None when either club has fewer than eight players on
-    file."""
+    file (a college game against a school with no box scores on file)."""
     teams = {}
     for code in (game["away"], game["home"]):
-        t = team_inputs(code, game, rates, proj, out)
+        t = team_inputs(code, game, rates, proj, out, league)
         if len(t["players"]) < 8:
             return None
         teams[code] = t
-    return {"league": "nba", "home": game["home"], "away": game["away"], "date": game.get("date"),
+    return {"league": league, "home": game["home"], "away": game["away"], "date": game.get("date"),
             "spread": game.get("spread"), "total": game.get("total"), "home_ml": game.get("home_ml"),
-            "away_ml": game.get("away_ml"), "market": game.get("market") or {}, "league_pace": league_pace(board),
-            "teams": teams}
+            "away_ml": game.get("away_ml"), "market": game.get("market") or {},
+            "league_pace": league_pace(board, league), "teams": teams}
 
 
 #: The market's chances to the step a game is played again for (the prediction markets' prices move a cent at a time

@@ -441,6 +441,7 @@ def test_the_build_plays_an_nba_board_into_the_members_folder():
         assert json.loads((out / "nba_simrecord.json").read_text())["league"] == "nba"
         noted = json.loads(state.read_text())
         assert noted["played"] == 1 and noted["files"] == 1 and set(noted) <= set(SB.STATE_KEYS)
+        assert noted["read_s"] >= 0 and noted["game_s"] > 0, "where the pass's time went, on the heartbeat"
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
         assert "0 game(s) played" in r.stdout and "1 kept" in r.stdout, r.stdout + r.stderr
 
@@ -552,7 +553,7 @@ def test_the_sim_tab_and_the_game_page_button_are_open_for_the_nba():
     why = app[app.index("const HIDDEN_WHY = {"):app.index("\n};", app.index("const HIDDEN_WHY = {"))]
     assert '  nba: { weather: "played indoors" },' in why
     det = (ROOT / "web" / "js" / "detail.js").read_text()
-    assert 'const simOn = ["nfl", "cfb", "nhl", "nba"].includes(state.sport)' in det
+    assert 'const simOn = ["nfl", "cfb", "nhl", "nba", "cbb"].includes(state.sport)' in det
     assert 'state.sport === "nba"' in det[det.index("function simButtonHTML("):det.index("function gameReportHTML(")]
     js = (ROOT / "web" / "js" / "simgame.js").read_text()
     assert 'nba: "nba_simindex.json"' in js and 'nba: "nba_simrecord.json"' in js

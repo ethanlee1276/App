@@ -31,8 +31,9 @@ OUT_STATUSES = ("out", "doubtful", "injured reserve", "ir", "suspended", "pup", 
 #: A profile player missing from this many of his team's newest games is not in the game, unless the
 #: board prices him.
 ABSENT_GAMES = 3
-#: The leagues the Sim Game plays (simgame_build --league): the NFL, and college football since 2026-12-02.
-LEAGUES = ("nfl", "cfb", "nhl", "nba")
+#: The leagues the Sim Game plays (simgame_build --league): the NFL, and since 2026-12-02 college football, the NHL,
+#: the NBA and college basketball.
+LEAGUES = ("nfl", "cfb", "nhl", "nba", "cbb")
 #: The file a game is kept in, under data/built (members only, served at /api/board/<name>): one prefix a league.
 PREFIX = "nfl_sim_"
 
@@ -537,11 +538,14 @@ STATE = Path(__file__).resolve().parent.parent / "data" / "cache" / "simgame.jso
 
 
 def state_path(league: str = "nfl") -> Path:
-    """The pass's counts, a league each (the NFL's STATE; college's, the NHL's and the NBA's beside it)."""
+    """The pass's counts, a league each (the NFL's STATE; the other leagues' beside it)."""
     lg = league_of(league)
     return STATE if lg == "nfl" else STATE.with_name(f"simgame_{lg}.json")
 STATE_KEYS = ("at", "result", "played", "kept", "under_way", "left", "missing", "removed", "seconds", "files",
-              "parlays", "graded", "record")
+              "parlays", "graded", "record",
+              # where a pass's time went (2026-12-02: the NHL's first pass took 167.6 s for one game): the seconds
+              # read before the first game (the board, the history, every game's inputs) and a game's own, on average
+              "read_s", "game_s")
 
 
 #: A game's posted tickets as the board keeps them (engine/gameparlays LOCK_KINDS): its three-leg and
