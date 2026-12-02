@@ -50,6 +50,18 @@
   backdrop-filter: blur(4px); }
 .sg-zoom:hover { background: rgba(6, 12, 9, .92); }
 .sg-zoom:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* the weather over the field (js/simgame.js startWeather): its own layer, under the banner and the start button */
+.sg-field .sg-wx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.sg-field .sg-wx[hidden] { display: none; }
+.sg-wx-tag { position: absolute; top: 8px; left: 8px; z-index: 2; max-width: calc(100% - 150px); padding: 4px 8px;
+  border-radius: var(--radius-sm); background: rgba(6, 12, 9, .78); color: #fff; font-size: var(--fs-xs);
+  line-height: var(--lh-snug); pointer-events: none; }
+/* who the sims play without and who they play through a tag, and the warning (js/simgame.js conditionsNote) */
+.sgp-inj { margin: 0 0 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--panel-2);
+  font-size: var(--fs-sm); line-height: var(--lh-snug); }
+.sgp-inj p { margin: 0; }
+.sgp-inj p + p { margin-top: 6px; }
+.sgp-inj .sgp-inj-warn { color: var(--text-mute); font-size: var(--fs-xs); }
 .sg-banner { position: absolute; left: 4%; right: 4%; bottom: 10%; pointer-events: none; opacity: 0; transform: translateY(10px) skewX(-8deg); transition: opacity .25s, transform .25s; }
 .sg-banner.on { opacity: 1; transform: translateY(0) skewX(-8deg); }
 .sg-ban-in { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: var(--radius-sm); box-shadow: 0 10px 40px rgba(0, 0, 0, .5);

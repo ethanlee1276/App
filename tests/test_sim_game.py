@@ -1253,6 +1253,207 @@ def test_in_a_browser_the_viewer_plays_the_game():
     assert not errs, errs
 
 
+
+def test_the_kicks_play_in_the_game_s_wind():
+    """2026-12-02 (engine/simgame.kick_weather, weather_of): measured on ten NFL seasons of kicks, held out by season, a
+    field goal's chance falls with the wind and its length and an extra point's with the wind; the range shrinks with
+    the chance; under a roof or with no forecast the kicks are the league's. Cold, rain and snow are not used."""
+    lg = S.rules("nfl")
+    assert S.kick_weather(lg, None) == (lg["xp"], lg["fg_max"], lg["fg_late"], 0.0)
+    calm, windy = S.kick_weather(lg, 2), S.kick_weather(lg, 25)
+    assert calm[0] > lg["xp"] > windy[0] and calm[3] > 0 > windy[3]
+    assert calm[1:3] == (lg["fg_max"], lg["fg_late"]), "calm air never stretches the range past the league's"
+    assert windy[1] < lg["fg_max"] and windy[2] < lg["fg_late"] and windy[1] >= 45, windy
+    # a 50-yard try in 25 mph against usual air: the measured slope, its length in tens of yards over ten
+    a, b = lg["fg"]
+    p = lambda z: 1 / (1 + 2.718281828 ** -z)  # noqa: E731
+    usual, there = p(a - b * 50), p(a - b * 50 + windy[3] * 50)
+    assert abs((there - usual) - (p(a - b * 50 + S.KICK_WIND * (25 - S.KICK_WIND_MEAN) * 5 / 10) - usual)) < 1e-9
+    assert 0.08 < usual - there < 0.2, (usual, there)
+    assert (S.KICK_WIND, S.KICK_WIND_MEAN, S.XP_WIND, S.XP_WIND_MEAN) == (-0.0546, 5.63, -0.2837, 5.53)
+    # what the file and the page read: a roof, a forecast, nothing
+    assert S.weather_of({"dome": True, "wind_mph": 30}) == {"dome": True}
+    assert S.weather_of({"temp_f": 30, "wind_mph": 22, "precip_chance": 0.8, "snow": True, "rain": True}) == \
+        {"temp_f": 30.0, "wind_mph": 22.0, "precip_chance": 0.8, "snow": True, "rain": False}
+    assert S.weather_of(None) is None and S.weather_of({"temp_f": "x", "wind_mph": 3}) is None
+    # a game played in a gale: the file says so, and it plays (the kicks' tuple unpacks)
+    w = {"temp_f": 28, "wind_mph": 25, "precip_chance": 0.8, "rain": False, "snow": True}
+    out = S.run(dict(_inputs(), weather=w), trials=200, date="2026-12-07", cal_rounds=1, cal_trials=200)
+    assert out["weather"] == S.weather_of(w) and out["replays"]["typical"]["plays"]
+    assert S.run(_inputs(), trials=200, date="2026-12-07", cal_rounds=1, cal_trials=200)["weather"] is None
+
+
+def test_the_sims_take_the_board_s_weather_step():
+    """2026-12-02 (engine/simgame.board_weather; Ethan: "heavy rain, it could be a low scoring, higher run type of
+    game"): every throw is caught at the board's completions factor and the designed runs move by its backs' carries
+    factor, each at the forecast's chance (engine/weather: rain x0.917 and x1.069, a forecast's wind its range's cut);
+    the extra runs come in for dropbacks, the snaps the same, and the passer's attempts are pulled to that much less."""
+    from engine import weather as W
+    rain = {"temp_f": 44, "wind_mph": 6, "precip_chance": 0.8, "rain": True, "snow": False}
+    c, r = S.board_weather(S.weather_of(rain))
+    cut = W.WIND_FORECAST[("pass_cmp", "QB")]["4-7"]
+    assert abs(c - cut * W.at_chance(W.RAIN[("pass_cmp", "QB")], 0.8)) < 1e-9, c
+    assert abs(r - W.at_chance(W.RAIN[("rush_att", "RB")], 0.8)) < 1e-9 and r > 1.05, r
+    # a roof, no forecast, a dry gale (catches only), snow (its wind only: the board measures nothing else on these),
+    # a chance under the board's floor (dry)
+    assert S.board_weather({"dome": True}) == (1.0, 1.0) and S.board_weather(None) == (1.0, 1.0)
+    gale = S.board_weather(S.weather_of({"temp_f": 39, "wind_mph": 26, "precip_chance": 0.1}))
+    assert gale == (W.WIND_FORECAST[("pass_cmp", "QB")]["13+"], 1.0), gale
+    snow = S.board_weather(S.weather_of({"temp_f": 27, "wind_mph": 14, "precip_chance": 0.85, "snow": True}))
+    assert snow == gale, snow
+    assert S.board_weather(S.weather_of({"temp_f": 60, "wind_mph": 2, "precip_chance": 0.2}))[1] == 1.0
+    # the match: designed runs in for dropbacks, the snaps the same; the passer's attempts pulled to that much less
+    dry, wet = S.Match(_inputs()), S.Match(dict(_inputs(), weather=rain))
+    assert (dry.catch_wx, dry.run_wx, dry.pass_wx) == (1.0, 1.0, [1.0, 1.0])
+    for o in (0, 1):
+        assert wet.drop_target[o] < dry.drop_target[o] and wet.box_target[o] < dry.box_target[o]
+        assert 0.94 < wet.pass_wx[o] < 1.0, wet.pass_wx
+        assert wet.lean[o] < dry.lean[o]
+    # each throw's catch: its odds against at the factor (the pack the game loop reads; no routes here)
+    rodd_dry, rodd_wet = dry.pack()[7][0][0], wet.pack()[7][0][0]
+    assert rodd_wet > rodd_dry, (rodd_dry, rodd_wet)
+    out = S.run(dict(_inputs(), weather=rain), trials=200, date="2026-12-07", cal_rounds=1, cal_trials=200)
+    assert out["weather_play"] == [round(c, 3), round(r, 3)]
+    assert S.run(dict(_inputs(), weather={"dome": True}), trials=200, date="2026-12-07", cal_rounds=1,
+                 cal_trials=200)["weather_play"] is None
+
+
+def test_the_board_s_forecast_becomes_the_sim_s_weather():
+    """2026-12-02 (engine/simgameboard.weather_input): the NFL board's kickoff forecast and the college board's (which
+    carries no rain or snow flag) as the sim plays them: rain or snow at the boards' own 60% (snow at or below
+    freezing), a roof as a roof, and the NFL's mild-day prior (not measured) as no forecast at all."""
+    nfl = {"dome": False, "temp_f": 41.2, "wind_mph": 17.6, "wind_dir": "NW", "rain": True, "snow": False,
+           "measured": True, "precip_chance": 0.81, "forecast": True}
+    assert SB.weather_input(nfl) == {"temp_f": 41, "wind_mph": 18, "precip_chance": 0.81, "rain": True, "snow": False}
+    assert SB.weather_input(dict(nfl, measured=False)) is None, "the prior is no forecast"
+    assert SB.weather_input({"dome": True}) == {"dome": True}
+    college = {"temp_f": 30, "wind_mph": 9, "wind_dir": "N", "precip_chance": 0.7}
+    assert SB.weather_input(college) == {"temp_f": 30, "wind_mph": 9, "precip_chance": 0.7, "rain": False, "snow": True}
+    assert SB.weather_input(dict(college, temp_f=45))["rain"] is True
+    assert SB.weather_input(dict(college, precip_chance=0.4)) == {"temp_f": 30, "wind_mph": 9, "precip_chance": 0.4,
+                                                                    "rain": False, "snow": False}
+    assert SB.weather_input(None) is None and SB.weather_input({"temp_f": 50}) is None
+    # the board's game row carries it into the slate, the slate into the inputs
+    board = {"games": [{"home": "HOM", "away": "AWY", "spread": -3, "total": 44, "date": "2099-01-01",
+                        "kickoff": "13:00", "weather": nfl}]}
+    g = SB.board_games(board)[0]
+    assert g["weather"] == SB.weather_input(nfl)
+    src = (ROOT / "engine" / "simgameboard.py").read_text(encoding="utf-8")
+    assert 'doc["weather"] = dict(game["weather"])' in src
+
+
+def test_the_page_names_who_the_sims_play_without_and_through_a_tag():
+    """2026-12-02 (engine/simgameboard.injury_note, simgame_build): off the board's own injury rows for the game (an
+    NFL or college game's scan, a basketball or hockey game's tape), the men the sims leave out (out, doubtful, injured
+    reserve) and the listed men they play (questionable, day-to-day, active after the inactives)."""
+    raw = {"scan": {"injuries": [
+        {"team": "HOM", "player": "Home Star", "status": "OUT"},
+        {"team": "HOM", "player": "Home Hurt", "status": "IR"},
+        {"team": "AWY", "player": "Away Maybe", "status": "QUESTIONABLE"},
+        {"team": "AWY", "player": "Away Cleared", "status": "QUESTIONABLE", "cleared": "2099-01-01T11:30"},
+        {"team": "AWY", "player": "Away Benched", "status": "QUESTIONABLE"},
+        {"team": "HOM", "player": "Home Star", "status": "OUT"}]}}
+    roster = [["Away Maybe", 0, "WR"], ["Away Cleared", 0, "RB"], ["Home QB", 1, "QB"]]
+    note = SB.injury_note(raw, roster, ("AWY", "HOM"))
+    assert note["out"] == [["Home Star", "HOM", "out"], ["Home Hurt", "HOM", "ir"]], note
+    # a listed man the game does not play (not in its roster) is not said to be in it
+    assert note["in"] == [["Away Maybe", "AWY", "questionable"], ["Away Cleared", "AWY", "active"]], note
+    tape = {"tape": {"HOM": {"injuries": [{"player": "Big Man", "status": "Out"},
+                                          {"player": "Guard Two", "status": "Day-To-Day"}]},
+                     "AWY": {"injuries": [{"player": "Wing Three", "status": "Probable"}]}}}
+    roster = [["Guard Two", 1, "G", "2"], ["Wing Three", 0, "F", "3"]]
+    note = SB.injury_note(tape, roster, ("AWY", "HOM"))
+    assert note == {"out": [["Big Man", "HOM", "out"]],
+                    "in": [["Guard Two", "HOM", "day-to-day"], ["Wing Three", "AWY", "probable"]]}, note
+    assert SB.injury_note(None, roster, ("AWY", "HOM")) == {"out": [], "in": []}
+    src = (ROOT / "simgame_build.py").read_text(encoding="utf-8")
+    assert 'doc["injuries"] = SB.injury_note(raw_game(board, g), doc.get("roster"), (g["away"], g["home"]))' in src
+    import simgame_build as B
+    board = {"games": [{"home": "HOM", "away": "AWY", "date": "2099-01-01", "scan": raw["scan"]},
+                       {"home": "HOM", "away": "AWY", "date": "2099-01-08"}]}
+    assert B.raw_game(board, {"home": "HOM", "away": "AWY", "date": "2099-01-01"}) is board["games"][0]
+    assert B.raw_game(board, {"home": "X", "away": "Y"}) == {"home": "X", "away": "Y"}
+
+
+def test_a_forecast_moving_by_the_hour_does_not_play_the_game_again():
+    """2026-12-02 (simgame_build.changed, WEATHER_MOVE): the game is played again for its weather when the wind moves
+    5 mph, the temperature 10°F or the chance of rain a quarter, or rain or snow comes or goes."""
+    import simgame_build as B
+    base = {"spread": -3, "weather": {"temp_f": 40, "wind_mph": 12, "precip_chance": 0.3, "rain": False,
+                                      "snow": False}}
+
+    def w(**k):
+        d = dict(base["weather"])
+        d.update(k)
+        return dict(base, weather=d)
+    assert [B.changed(base, w(wind_mph=15)), B.changed(base, w(temp_f=48)), B.changed(base, w(precip_chance=0.5))] \
+        == ["", "", ""]
+    assert [B.changed(base, w(wind_mph=17)), B.changed(base, w(temp_f=30)), B.changed(base, w(precip_chance=0.6)),
+            B.changed(base, w(rain=True))] == ["weather/wind_mph", "weather/temp_f", "weather/precip_chance",
+                                               "weather/rain"]
+    assert B.changed({"spread": -3}, base) == "weather", "a forecast new since the file plays it again"
+
+
+def test_the_page_draws_the_weather_and_names_the_injuries():
+    """2026-12-02 (js/simgame.js wxWords, turfOf, startWeather, conditionsNote): the field's tag and turf by the
+    forecast (snow whitens it, rain darkens it, a roof or no forecast leaves it), and above the game, before it starts,
+    who is out and who plays through a tag, the warning that injuries change, and the weather the kicks play in."""
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
+    prog = ("global.window = global; global.document = { addEventListener() {} };\n"
+            "global.escapeHtml = (s) => String(s);\n" + js + "\n"
+            "const T = window.QBSim._test;\n"
+            "const g = { home: 'HOM', away: 'AWY', state: 'pre', date: '2099-01-01' };\n"
+            "const W = { temp_f: 28, wind_mph: 21, precip_chance: 0.8, snow: true, rain: false };\n"
+            "const doc = { injuries: { out: [['Home Hurt', 'HOM', 'ir']],\n"
+            "  in: [['Away Maybe', 'AWY', 'questionable']] }, weather: W, weather_play: [0.954, 1] };\n"
+            "T.setLeague('nfl');\n"
+            "const nfl = T.conditionsNote(doc, g);\n"
+            "const played = T.conditionsNote(doc, Object.assign({}, g, { state: 'in', date: '2020-01-01' }));\n"
+            "T.setLeague('nba');\n"
+            "const nba = T.conditionsNote({ injuries: { out: [], in: [] }, weather: W }, g);\n"
+            "process.stdout.write(JSON.stringify({ nfl, played, nba, old: T.conditionsNote({}, g),\n"
+            "  words: [T.wxWords(W), T.wxWords({ temp_f: 41, wind_mph: 18, precip_chance: 0.7, rain: true }),\n"
+            "    T.wxWords({ temp_f: 55, wind_mph: 6, precip_chance: 0.3 }), T.wxWords({ dome: true })],\n"
+            "  turf: [T.turfOf({ snow: true }).key, T.turfOf({ rain: true }).key,\n"
+            "    T.turfOf({ dome: true, snow: true }).key, T.turfOf(null).key, T.turfOf(null).light],\n"
+            "  play: [T.wxPlayWords([0.891, 1.055]), T.wxPlayWords([0.997, 1]), T.wxPlayWords(null)] }));")
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        pf = Path(d) / "page.js"
+        pf.write_text(prog, encoding="utf-8")
+        r = subprocess.run([node, str(pf)], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    nfl = " ".join(got["nfl"].split())
+    assert "<b>Not in these sims:</b> Home Hurt (HOM, injured reserve)." in nfl, nfl
+    assert "<b>In them though listed:</b> Away Maybe (AWY, questionable)." in nfl
+    assert "Injuries can change until the clubs confirm who plays (NFL inactives come out 90 minutes before" \
+        " kickoff)" in nfl
+    assert "the game is played again when one goes in or out" in nfl
+    assert "<b>Weather:</b> Snow likely (80%) · 28°F · wind 21 mph. Every kick plays in that wind" in nfl
+    assert "teams try fewer long ones); every throw is caught 5% less often than on a dry, calm day (the board’s own" \
+        " weather step: ten NFL seasons, at the forecast’s chance); the line sets the score" in nfl, nfl
+    # what the board's weather step did, said in percents; nothing under one percent
+    assert got["play"] == ["; every throw is caught 11% less often than on a dry, calm day and the teams run 6% more,"
+                           " in place of throws, for as many snaps (the board’s own weather step: ten NFL seasons, at"
+                           " the forecast’s chance)", "", ""], got["play"]
+    assert got["played"] == "", "a game under way has no warning"
+    nba = " ".join(got["nba"].split())
+    assert "Injuries can change until the clubs confirm who plays;" in nba and "Weather" not in nba, nba
+    assert "Injuries can change" in got["old"], "a file played before the lists still carries the warning"
+    assert got["words"] == ["Snow likely (80%) · 28°F · wind 21 mph", "Rain likely (70%) · 41°F · wind 18 mph",
+                            "55°F · wind 6 mph · 30% chance of rain", "Indoors"]
+    assert got["turf"] == ["snow", "rain", "dry", "dry", "#34873d"]
+    # the overlay on the field, its tag, the animation started with every build, the note's slot on the page
+    assert '<canvas class="sg-wx" aria-hidden="true"></canvas>' in js and 'class="sg-wx-tag"' in js
+    assert "startWeather(st);\n    if (st.playing) loop(st);" in js
+    assert '<div id="sgp-conditions"></div>' in js and 'cond.innerHTML = conditionsNote(doc, g);' in js
+    assert "if (!still && cv.isConnected) st.wxRaf = requestAnimationFrame(frame);" in js, "still for reduced motion"
+
 if __name__ == "__main__":
     fails = 0
     tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]

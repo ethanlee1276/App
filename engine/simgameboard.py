@@ -104,6 +104,95 @@ def out_players(injuries: dict | None, league: str = "nfl") -> set:
     return out
 
 
+#: THE GAME'S WEATHER (2026-12-02; Ethan: "if there's rain reported for that day or heavy wind or snow or whatever, we
+#: will show that on the field ... and being a factor in the sims"): the board's kickoff forecast (engine/nflwx, the
+#: college board's engine/cfb/wx) as the sim plays it (engine/simgame.weather_of): under a roof, nothing; else the
+#: hour's temperature, wind and chance of rain, rain or snow when that chance is PRECIP_LIKELY or more (the boards' own
+#: rule, engine/nflwx: snow at or below FREEZING_F). The NFL's mild-day prior (``measured`` False) is no forecast: such
+#: a game, like one the forecasts do not reach yet, plays in the league's usual air.
+PRECIP_LIKELY, FREEZING_F = 0.6, 32.0
+
+
+def weather_input(w) -> dict | None:
+    """A board game's ``weather`` as the sim's inputs carry it, or None."""
+    if not isinstance(w, dict):
+        return None
+    if w.get("dome"):
+        return {"dome": True}
+    if "measured" in w and not w.get("measured"):
+        return None
+    try:
+        temp, wind = float(w["temp_f"]), float(w["wind_mph"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    p = float(w.get("precip_chance") or 0.0)
+    likely = p >= PRECIP_LIKELY
+    snow = bool(w.get("snow")) or (likely and temp <= FREEZING_F)
+    rain = (bool(w.get("rain")) or (likely and temp > FREEZING_F)) and not snow
+    return {"temp_f": round(temp), "wind_mph": round(max(wind, 0.0)), "precip_chance": round(p, 2), "rain": rain,
+            "snow": snow}
+
+
+#: INJURIES ON THE PAGE (2026-12-02; Ethan: "If they are questionable but looking like they will play, then we include
+#: them in the sim but if they are on IR or confirmed out then we don't use them ... a little warning saying injuries
+#: may vary"). Every league's sim already plays without a man listed out, doubtful, on injured reserve or suspended
+#: (each reader's out_players) and with a man listed questionable, probable or day-to-day. The file names both, off the
+#: board's own injury rows for the game (`injury_note`), so the page can say who.
+OUT_WORDS = ("out", "doubtful", "injured reserve", "ir", "il", "injured list", "10-day il", "15-day il", "60-day il",
+             "ltir", "long-term injured reserve", "suspended", "pup", "physically unable to perform",
+             "non-football injury", "nfi", "reserve", "inactive", "not with team")
+LISTED_WORDS = ("questionable", "probable", "day-to-day", "day to day", "game-time decision", "gtd")
+#: The most names a list on the page holds, a side.
+INJURY_NOTE_MAX = 8
+
+
+def _status_in(status, words) -> bool:
+    s = str(status or "").strip().lower()
+    return any(s == w or s.startswith(w + " ") for w in words)
+
+
+def injury_rows(raw: dict | None) -> list:
+    """The board's injury rows for one game, ``[{player, team, status, cleared}]``: an NFL or college game's scan
+    (engine/gamescan: each side's starters and real contributors, a man active after his club's inactives marked
+    cleared), a basketball or hockey game's tape (``{team: {"injuries": [{player, status}]}}``)."""
+    rows = []
+    for r in ((raw or {}).get("scan") or {}).get("injuries") or []:
+        if isinstance(r, dict) and r.get("player"):
+            rows.append({"player": str(r["player"]), "team": str(r.get("team") or ""),
+                         "status": str(r.get("status") or ""), "cleared": bool(r.get("cleared"))})
+    for team, side in ((raw or {}).get("tape") or {}).items():
+        for r in (side or {}).get("injuries") or [] if isinstance(side, dict) else []:
+            if isinstance(r, dict) and r.get("player"):
+                rows.append({"player": str(r["player"]), "team": str(team),
+                             "status": str(r.get("status") or r.get("injury_status") or ""), "cleared": False})
+    return rows
+
+
+def injury_note(raw: dict | None, roster: list | None, codes: tuple) -> dict:
+    """``{"out": [[player, team, status]], "in": [[player, team, status]]}``: each listed man the game's sims play
+    without (out, doubtful, on injured reserve, suspended), and each listed man they play (questionable, probable,
+    day-to-day, or active after the inactives: "active"), off `injury_rows`. ``roster``: the file's ([name, side, ...],
+    side 0 the away club, 1 the home), ``codes``: (away, home)."""
+    in_game = {}
+    for r in roster or []:
+        try:
+            in_game[_norm(r[0])] = codes[int(r[1])]
+        except (TypeError, ValueError, IndexError):
+            continue
+    out, listed, seen = [], [], set()
+    for r in injury_rows(raw):
+        k = _norm(r["player"])
+        if not k or k in seen:
+            continue
+        seen.add(k)
+        if r["cleared"] or _status_in(r["status"], LISTED_WORDS):
+            if k in in_game:
+                listed.append([r["player"], in_game[k], "active" if r["cleared"] else r["status"].strip().lower()])
+        elif _status_in(r["status"], OUT_WORDS) and k not in in_game:
+            out.append([r["player"], r["team"], r["status"].strip().lower()])
+    return {"out": out[:2 * INJURY_NOTE_MAX], "in": listed[:2 * INJURY_NOTE_MAX]}
+
+
 def board_games(board: dict) -> list:
     """The priced games: ``[{home, away, spread, total, date, kickoff, state}]``, soonest first."""
     out = []
@@ -139,6 +228,9 @@ def board_games(board: dict) -> list:
         rooms = coverage_rooms(g)
         if rooms:
             item["coverage"] = rooms
+        wx = weather_input(g.get("weather"))
+        if wx:
+            item["weather"] = wx
         out.append(item)
     # the slate's corners together: what a corner allows when he has allowed little yet
     seen, base = set(), [0.0, 0.0, 0.0]
@@ -496,6 +588,8 @@ def game_inputs(game: dict, logs: dict, proj: dict, tds: dict, out: set, board: 
     keep_td = {c: {p: v for p, v in (tds.get(c) or {}).items() if _norm(p) not in out} for c in teams}
     doc = {"home": game["home"], "away": game["away"], "spread": game["spread"], "total": game["total"],
            "teams": teams, "proj": keep_proj, "td": keep_td}
+    if game.get("weather"):
+        doc["weather"] = dict(game["weather"])
     if cfb:
         doc["league"] = "cfb"
     if routes:

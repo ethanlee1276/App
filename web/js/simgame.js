@@ -787,6 +787,116 @@
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
 
+  /* THE WEATHER ON THE FIELD (2026-12-02; Ethan: "if it's raining, we'll show a little rain like animations going
+     over the field the whole time. If it's snowing, we'll show a snowy football field alongside little snowflakes
+     falling. And if it's windy, we can show a little wind animation"): the file's kickoff forecast
+     (engine/simgame.weather_of: rain or snow when the chance is 60% or more, the boards' own rule) drawn the whole
+     game: the turf whitened under snow and darkened wet under rain, the rain or snow falling across it on its own
+     layer, slanted and carried by the wind, and a strong wind's streaks. A reader who asks for less motion gets it
+     still. */
+  const TURF = { base: "#2d7835", light: "#34873d", dark: "#2b7133", apron: "#1b4824" };
+  const mixHex = (hex, to, k) => {
+    const a = rgbOf(hex), b = rgbOf(to);
+    return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(",")})`;
+  };
+  function turfOf(w) {
+    if (w && !w.dome && w.snow) {
+      return { key: "snow", base: mixHex(TURF.base, "#f2f6f8", 0.68), light: mixHex(TURF.light, "#f2f6f8", 0.72),
+        dark: mixHex(TURF.dark, "#f2f6f8", 0.62), apron: mixHex(TURF.apron, "#e6ecef", 0.6) };
+    }
+    if (w && !w.dome && w.rain) {
+      return { key: "rain", base: mixHex(TURF.base, "#0c2a1c", 0.28), light: mixHex(TURF.light, "#0c2a1c", 0.26),
+        dark: mixHex(TURF.dark, "#0c2a1c", 0.3), apron: mixHex(TURF.apron, "#08160f", 0.3) };
+    }
+    return Object.assign({ key: "dry" }, TURF);
+  }
+  //: The wind (mph) at which a dry day's streaks show.
+  const WIND_SHOWN = 12;
+  function wxWords(w) {
+    if (!w) return "";
+    if (w.dome) return "Indoors";
+    const bits = [];
+    if (w.snow) bits.push(`Snow likely (${pct(w.precip_chance)})`);
+    else if (w.rain) bits.push(`Rain likely (${pct(w.precip_chance)})`);
+    bits.push(`${Math.round(Number(w.temp_f))}°F`, `wind ${Math.round(Number(w.wind_mph) || 0)} mph`);
+    if (!w.rain && !w.snow && Number(w.precip_chance) >= 0.2) bits.push(`${pct(w.precip_chance)} chance of rain`);
+    return bits.join(" · ");
+  }
+  /* What the board's own weather step did to the game's throws and runs (engine/simgame.board_weather, the file's
+     `weather_play`: a catch's factor, the designed runs'), said under a percent of a move: "" for none. */
+  function wxPlayWords(wp) {
+    if (!Array.isArray(wp)) return "";
+    const pc = (x) => Math.round(Math.abs(x) * 100 + 1e-9);
+    const c = Number(wp[0]) < 1 ? pc(1 - Number(wp[0])) : 0, r = Number(wp[1]) > 1 ? pc(Number(wp[1]) - 1) : 0;
+    if (!c && !r) return "";
+    const said = [c ? `every throw is caught ${c}% less often than on a dry, calm day` : "",
+      r ? `the teams run ${r}% more, in place of throws, for as many snaps` : ""].filter(Boolean).join(" and ");
+    return `; ${said} (the board’s own weather step: ten NFL seasons, at the forecast’s chance)`;
+  }
+  function startWeather(st) {
+    const field = st.el.querySelector("#sg-field"), cv = field && field.querySelector(".sg-wx");
+    const w = st.sim.weather, wind = w && !w.dome ? Math.max(0, Number(w.wind_mph) || 0) : 0;
+    const rain = !!(w && !w.dome && w.rain), snow = !!(w && !w.dome && w.snow);
+    if (!cv) return;
+    if (!rain && !snow && wind < WIND_SHOWN) { cv.hidden = true; return; }
+    const ctx = cv.getContext && cv.getContext("2d");
+    if (!ctx) return;
+    const gust = Math.min(wind, 35) / 35, still = reduced();
+    let W = 0, H = 0, parts = [];
+    const one = (fresh) => {
+      const p = { x: Math.random() * W, y: fresh ? -10 - Math.random() * 30 : Math.random() * H,
+        z: 0.5 + Math.random() * 0.5, ph: Math.random() * 6.3 };
+      return p;
+    };
+    const count = () => Math.round((snow ? 110 : rain ? 160 : 10 + 20 * gust) * Math.min(1.6, Math.max(0.5, W / 700)));
+    const size = () => {
+      const r = field.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = Math.max(1, r.width); H = Math.max(1, r.height);
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      parts = Array.from({ length: count() }, () => one(false));
+    };
+    const frame = () => {
+      ctx.clearRect(0, 0, W, H);
+      if (rain) {
+        ctx.strokeStyle = "rgba(205,222,255,.42)"; ctx.lineWidth = 1; ctx.beginPath();
+        for (const p of parts) {
+          const v = 9 + 6 * p.z, dx = v * (0.08 + 0.5 * gust);
+          if (!still) { p.y += v; p.x += dx; }
+          if (p.y > H + 12 || p.x > W + 20) Object.assign(p, one(true), { x: Math.random() * (W + 40) - 40 });
+          ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - dx * 1.4, p.y - v * 1.4);
+        }
+        ctx.stroke();
+      } else if (snow) {
+        ctx.fillStyle = "rgba(255,255,255,.86)";
+        for (const p of parts) {
+          if (!still) {
+            p.ph += 0.03;
+            p.y += 0.5 + 1.1 * p.z; p.x += Math.sin(p.ph) * 0.5 + gust * 2.2 * p.z;
+          }
+          if (p.y > H + 4 || p.x > W + 6) Object.assign(p, one(true), { x: Math.random() * (W + 40) - 40 });
+          ctx.beginPath(); ctx.arc(p.x, p.y, 0.9 + 1.7 * p.z, 0, 6.3); ctx.fill();
+        }
+      }
+      if (wind >= WIND_SHOWN) {
+        ctx.strokeStyle = "rgba(255,255,255,.27)"; ctx.lineWidth = 1.5; ctx.beginPath();
+        const n = Math.round(6 + 12 * gust);
+        for (let i = 0; i < n && i < parts.length; i++) {
+          const p = parts[i], len = 40 + 60 * p.z;
+          if (!still && !rain && !snow) { p.x += 3 + 9 * gust * p.z; if (p.x > W + len) { p.x = -len; p.y = Math.random() * H; } }
+          const y = rain || snow ? (p.y * 1.7) % H : p.y;
+          ctx.moveTo(p.x - len, y); ctx.quadraticCurveTo(p.x - len / 2, y - 3, p.x, y);
+        }
+        ctx.stroke();
+      }
+      if (!still && cv.isConnected) st.wxRaf = requestAnimationFrame(frame);
+    };
+    size();
+    if (st.wxRaf) cancelAnimationFrame(st.wxRaf);
+    if ("ResizeObserver" in window) new ResizeObserver(() => { size(); if (still) frame(); }).observe(field);
+    frame();
+  }
+
   /* The grass and its paint for one size and one pair of end zones, drawn once and kept: they
      change only when the ends change at a quarter's turn. Two layers, the grass and then the paint,
      so the drive's ribbon can lie between them as it does on the live field. */
@@ -804,7 +914,8 @@
     }
     // drawn as sharp as the camera will look at it, up to a canvas 4,096 pixels wide
     const zr = st.zoom ? Math.max(1, Math.min(zoomFor(w), 4096 / (w * dpr))) : 1;
-    const key = [w, h, dpr, zr, leftTeam, col.join(), names.join(), st._logo ? 1 : 0].join("|");
+    const turf = turfOf(sim.weather);
+    const key = [w, h, dpr, zr, leftTeam, col.join(), names.join(), st._logo ? 1 : 0, turf.key].join("|");
     if (st._field && st._field.key === key) return st._field;
     const layer = () => {
       const cv = document.createElement("canvas");
@@ -828,11 +939,11 @@
     shape(ctx, g, [[-14, -4, 0], [114, -4, 0], [114, -4, -2.5], [-14, -4, -2.5]]);
     ctx.fillStyle = "#0b0f14"; ctx.fill();
     // the apron, the turf, mown light and dark every five yards
-    fillQuads(ctx, g, [[-14, 114, -4, W + 4]], "#1b4824");
-    fillQuads(ctx, g, [[-10, 110, 0, W]], "#2d7835");
+    fillQuads(ctx, g, [[-14, 114, -4, W + 4]], turf.apron);
+    fillQuads(ctx, g, [[-10, 110, 0, W]], turf.base);
     const light = [], dark = [];
     for (let x = 0; x < 100; x += 5) ((x / 5) % 2 ? dark : light).push([x, x + 5, 0, W]);
-    fillQuads(ctx, g, light, "#34873d"); fillQuads(ctx, g, dark, "#2b7133");
+    fillQuads(ctx, g, light, turf.light); fillQuads(ctx, g, dark, turf.dark);
     // the end zones in the colours of the clubs defending them this quarter, each name painted along
     // its zone, tops toward the end line, sized to fit (the live field's zone())
     ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
@@ -1245,6 +1356,7 @@
         <div class="sg-main">
           <div class="sg-left">
             <div class="sg-field" id="sg-field"><canvas id="sg-canvas" aria-label="The simulated game on the field"></canvas>
+              <canvas class="sg-wx" aria-hidden="true"></canvas>${sim.weather ? `<span class="sg-wx-tag">${esc(wxWords(sim.weather))}</span>` : ""}
               <button type="button" class="sg-zoom" data-sg="zoom" aria-pressed="false">Follow the ball</button>
               <div class="sg-banner" id="sg-banner" aria-live="polite"></div>
               <button type="button" class="sg-start" id="sg-start"><span>▶</span>Watch the ${st.kind === "typical" ? "typical" : esc((KINDS.find(([k]) => k === st.kind) || [, ""])[1]).toLowerCase()} game</button>
@@ -1276,6 +1388,7 @@
     sizeCanvas(st);
     renderStatic(st);
     paintAll(st, true);
+    startWeather(st);
     if (st.playing) loop(st);
   }
 
@@ -2283,6 +2396,7 @@
         <small>${esc(whenOf(g))}${line ? ` · ${esc(line)}` : ""}</small></div>
       <div id="sgp-graded"></div>
       <div id="sgp-moved"></div>
+      <div id="sgp-conditions"></div>
       <div id="sgp-sits"></div>
       <div id="sgp-viewer" class="sg-slot"></div>
       <div id="sgp-build"></div></div>`;
@@ -2299,6 +2413,37 @@
     if (!then || !now || then === now) return "";
     return `<p class="sgp-moved">These sims were played on ${esc(then)}. The line has moved to ${esc(now)} since, and
       the game is played again on it as the simulations work through the slate.</p>`;
+  }
+  /* INJURIES AND WEATHER IN THESE SIMS (2026-12-02; Ethan: "If they are questionable but looking like they will play,
+     then we include them in the sim but if they are on IR or confirmed out then we don't use them ... a little warning
+     saying injuries may vary"): above the game, before it starts, who its sims play without and who they play through
+     a tag (the file's "injuries", engine/simgameboard.injury_note, off the board's own injury rows), the warning that
+     injuries change until the clubs confirm them (the game is played again when a man goes in or out), and a football
+     game's weather and what the sims do with it. */
+  const CONFIRM_WORDS = { nfl: "NFL inactives come out 90 minutes before kickoff",
+    cfb: "the schools' availability reports come out before kickoff" };
+  const STATUS_SAID = { ir: "injured reserve", il: "injured list", gtd: "a game-time decision", pup: "PUP",
+    nfi: "NFI", ltir: "long-term injured reserve" };
+  const saidStatus = (x) => STATUS_SAID[String(x || "").toLowerCase()] || String(x || "").toLowerCase();
+  function conditionsNote(doc, g) {
+    if (!doc || doc.error || !g || g.fight || startedOf(g)) return "";
+    const inj = doc.injuries || {}, out = inj.out || [], inn = inj.in || [];
+    const who = (rows) => rows.slice(0, 16).map(([player, team, status]) => `${esc(player)} (${esc(team || "")}${
+      status ? `, ${esc(saidStatus(status))}` : ""})`).join(", ");
+    const lines = [];
+    if (out.length) lines.push(`<b>Not in these sims:</b> ${who(out)}.`);
+    if (inn.length) lines.push(`<b>In them though listed:</b> ${who(inn)}.`);
+    const when = CONFIRM_WORDS[LG];
+    lines.push(`<span class="sgp-inj-warn">Injuries can change until the clubs confirm who plays${when ? ` (${esc(when)})`
+      : ""}; a player listed out, doubtful or on injured reserve is left out, one listed questionable or day-to-day is
+      in, and the game is played again when one goes in or out.</span>`);
+    const w = doc.weather;
+    if (w && !w.dome && (LG === "nfl" || LG === "cfb")) {
+      lines.push(`<b>Weather:</b> ${esc(wxWords(w))}. Every kick plays in that wind (ten NFL seasons of kicks: a field
+        goal’s chance falls with the wind and its length, and teams try fewer long ones)${wxPlayWords(doc.weather_play)};
+        the line sets the score and each player’s projection carries the board’s weather step too.`);
+    }
+    return `<div class="sgp-inj">${lines.map((x) => `<p>${x}</p>`).join("")}</div>`;
   }
   /* IF HE SITS (2026-12-02; simgame_build plays it, engine/simgameboard.sits_inputs): a game whose starting
      quarterback is listed questionable is played a second time as the board's if-he-sits version has it — his backup
@@ -2341,8 +2486,10 @@
       on = b.dataset.file || "";
       el.innerHTML = sitsHTML(sits, on, g);
       const build = host.querySelector("#sgp-build"), note = host.querySelector("#sgp-moved");
+      const cond = host.querySelector("#sgp-conditions");
       if (build) build.hidden = !!on;
       if (note) note.hidden = !!on;
+      if (cond) cond.hidden = !!on;
       mount(host.querySelector("#sgp-viewer"), { ...ctx, file: on || undefined });
     });
   }
@@ -2863,6 +3010,8 @@
         if (!page || page.dataset.game !== slug) return;
         const note = host.querySelector("#sgp-moved");
         if (note) note.innerHTML = movedNote(doc, g);
+        const cond = host.querySelector("#sgp-conditions");
+        if (cond) cond.innerHTML = conditionsNote(doc, g);
         showBuilder(host, doc, slug);
       });
     }
@@ -2874,7 +3023,8 @@
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
-      qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, sinkerOf, watchKinds, watchSlipHTML, watchKind, builderHTML,
+      qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, sinkerOf, watchKinds, watchSlipHTML, watchKind, conditionsNote, wxWords, turfOf,
+      builderHTML, wxPlayWords,
       buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,
       decorate, picksNowHTML, withGameLegs, buildLegWords, movedNote, listHTML, renderBox, touchOf, recapOf } };
 })();

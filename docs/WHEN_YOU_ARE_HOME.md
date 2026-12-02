@@ -9974,6 +9974,38 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Weather in the sims** (today). engine/simgameboard.weather_input reads each NFL and college game's kickoff
+  forecast off its board row (rain or snow at the boards' own 60% chance, snow at or below 32°F; a roof as a roof;
+  the NFL's unmeasured prior as nothing) into the inputs, and engine/simgame plays the kicks in its wind
+  (kick_weather: KICK_WIND −0.0546 × (wind − 5.63) × yards/100 on a field goal's logit, XP_WIND −0.2837 ×
+  (wind − 5.53)/10 on an extra point's, the range shrunk to where the chance holds its usual-air value at the
+  league's longest). Measured on nflverse's 2016-2025 play-by-play (10,688 field goals, 12,789 extra points), each
+  season held out in turn: wind held for field goals (better in 9 of 10 seasons, t 2.41) and extra points (8 of
+  10, t 2.13); air density after wind failed (1 of 10, t −2.98), rain (t 0.58) and snow (t 0.50) failed. Tries from
+  50+ yards: 18% of outdoor tries under 10 mph, 11% at 20+ mph. The file carries "weather"; the viewer whitens or
+  darkens the turf (turfOf), runs rain, snow and wind streaks on its own canvas (startWeather; still under reduced
+  motion) and tags the forecast; the page's note says what the kicks do with it. simgame_build.changed plays a game
+  again for weather at WEATHER_MOVE (wind 5 mph, 10°F, a quarter of rain chance, a flag). The rest of the weather
+  plays as the board measured it (engine/simgame.board_weather calls engine/weather.evaluate_weather on the
+  forecast): each throw's catch takes the passer's completions factor (rain ×0.917, a forecast's wind its range's
+  cut, ×0.954 at 13+ mph) and the designed runs the backs' carries factor (rain ×1.069), in for dropbacks with the
+  snaps held, and the passer's projected attempts are pulled to that much less. Plays are held because they do not
+  move: 2016-2025, a team's plays in rain ran ×1.00 of its own season's against dry games (242 team-games), its
+  carries ×1.05 and its throws ×0.96 (the board's 6 Nov team table: carries ×1.058 ± .026, throws ×0.968 ± .021,
+  run share ×1.042 ± .022). On a test game at an 80% rain forecast and the same line, the backs' carries rose 7-8%,
+  the pass share fell 1.5-2.2 points, the completion rate fell to ×0.93 and the score stayed the line's; the extra
+  incompletions add about 2% to the snaps. Snow adds no step (the board's snow table has no passer or carries row).
+  The file carries "weather_play" ([catch, runs]); the note says it in percents (wxPlayWords). Found on the way,
+  already known: rain games (the game book's sky at kickoff, 121 games) finished 4.1 ± 1.1 points under their
+  closing total, under their season's own average in all ten seasons. The board found the same on 6 Nov
+  (engine/wxfit, about 2.2 points a team), and runbook KU (`python3 wxfit.py --totals`, tools/catchup.sh) asks
+  Open-Meteo's archive whether games FORECAST wet did; nothing reads the totals for weather until KU says so.
+- **Injuries on the sim page** (today). engine/simgameboard.injury_note: off the board's own injury rows for the
+  game (gamescan's injuries for NFL and college; the tape's for basketball and hockey), each listed man the sims
+  play without (OUT_WORDS) and each listed man they play (LISTED_WORDS or cleared after the inactives: "active"),
+  kept as the file's "injuries"; js/simgame.js conditionsNote shows them above the game with the warning (NFL
+  inactives 90 minutes before kickoff) until it starts. No rule changed: every reader already dropped out, doubtful,
+  IR and suspended, and played questionable and day-to-day.
 - **Unplayed before changed** (today). The pass's tiers (simgame_build.tier_of, order): 0, soonest first, a game
   with no file, its parlays just posted, a forced pass, or any change within LAST_CALL_S (2 h) of its start; 1,
   soonest first, any other change (the inputs, picks, engine, learned ranges); 2, drift, oldest file first; 3, under

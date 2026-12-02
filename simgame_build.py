@@ -142,6 +142,10 @@ UNREAD = frozenset({"home_ml", "away_ml", "faces", "spray"})
 #: The keys read as a line (half a point moves it) and as the market's chances (MARKET_MOVE does).
 LINE_KEYS = frozenset({"spread", "total", "run_line"})
 MARKET_KEY = "market"
+#: THE WEATHER'S OWN STEPS (2026-12-02): a forecast moves by the hour, so the game is played again when its wind moves
+#: 5 mph, its temperature 10°F or its chance of rain a quarter, or rain or snow comes or goes (a flag: any change).
+WEATHER_KEY = "weather"
+WEATHER_MOVE = {"wind_mph": 5.0, "temp_f": 10.0, "precip_chance": 0.25}
 
 
 def _num(x) -> bool:
@@ -164,7 +168,8 @@ def changed(old, new, path: str = "", tol: str = "") -> str:
                 if v is not None and not _num(v):
                     return here
                 continue
-            sub = "line" if not path and k in LINE_KEYS else "market" if not path and k == MARKET_KEY else tol
+            sub = ("line" if not path and k in LINE_KEYS else "market" if not path and k == MARKET_KEY
+                   else "weather" if not path and k == WEATHER_KEY else tol)
             why = changed(old[k], new[k], here, sub)
             if why:
                 return why
@@ -185,6 +190,9 @@ def changed(old, new, path: str = "", tol: str = "") -> str:
             return path if abs(a - b) >= 0.5 else ""
         if tol == "market":
             return path if abs(a - b) >= MARKET_MOVE else ""
+        if tol == "weather":
+            step = WEATHER_MOVE.get(path.rsplit("/", 1)[-1], 0.0)
+            return path if a != b and abs(a - b) >= step else ""
         return path if abs(a - b) > max(CHANGE_ABS, CHANGE_REL * max(abs(a), abs(b))) else ""
     return "" if old == new else (path or "value")
 
@@ -251,6 +259,15 @@ def order(rows) -> list:
         tier, start, built, i, _why = r
         return (tier, (built or "") if tier == 2 else (start or "~"), i)
     return sorted(rows, key=sort_key)
+
+
+def raw_game(board: dict | None, g: dict) -> dict:
+    """The board's own row for a game the slate reads (its scan's or tape's injury rows ride on it), else ``g``."""
+    for x in (board or {}).get("games") or []:
+        if isinstance(x, dict) and x.get("home") == g.get("home") and x.get("away") == g.get("away") \
+                and (not g.get("date") or str(x.get("date") or "")[:10] in ("", str(g.get("date"))[:10])):
+            return x
+    return g
 
 
 def _load(path: Path):
@@ -757,6 +774,8 @@ def main(argv=None) -> int:
         doc = run_one(g, inputs, tickets)
         # the builder's pairs with their legs spelled out, so the record can grade whether they rode together
         doc["pair_legs"] = S.pair_legs(doc.get("legs"), doc.get("pairs"))
+        # who the game's sims play without and who they play through a tag (the page says so, beside its warning)
+        doc["injuries"] = SB.injury_note(raw_game(board, g), doc.get("roster"), (g["away"], g["home"]))
         doc.update({"key": key, "date": g["date"], "kickoff": g["kickoff"],
                     "built_at": dt.datetime.now().isoformat(timespec="seconds"),
                     "picks_seen": sorted(set(map(pick_id, picks_of[fname]))),

@@ -97,6 +97,17 @@ PENALTY_RATE = 0.05
 #: A field goal's chance by its length: logistic in yards (p(30) 0.97, p(50) 0.78, p(60) 0.55).
 FG_A, FG_B = 6.6, 0.1066
 FG_LEAGUE = 0.845
+#: WEATHER AND THE KICKS (2026-12-02; Ethan: "make sure that type of data is being implemented into our sims and being a
+#: factor"). Measured on every NFL field goal and extra point of 2016-2025 (nflverse's play-by-play, the game book's
+#: kickoff wind; 10,688 field goals, 12,789 extra points), each season held out in turn: a field goal's logit moves
+#: KICK_WIND times the wind (mph) past the league's usual (KICK_WIND_MEAN, a roofed game's kicks at none) times its
+#: length in tens of yards over ten (better held out in 9 of 10 seasons, t 2.41); an extra point's XP_WIND times the
+#: same wind over ten (8 of 10, t 2.13). The air's density (cold) after the wind was worse held out in 9 of 10 seasons,
+#: and rain and snow added nothing (t 0.6 and 0.5): none is used. A coach's range shrinks with the chance
+#: (`kick_weather`): he tries from as far as the make chance holds what it does at his usual longest in usual air
+#: (outdoor tries from 50 yards or more: 18% of them under 10 mph, 11% at 20 or more). College kicks take the same wind.
+KICK_WIND, KICK_WIND_MEAN = -0.0546, 5.63
+XP_WIND, XP_WIND_MEAN = -0.2837, 5.53
 #: Kickoffs: the touchback at the 35 since 2025, and the share that is one (the 2025-26 play-by-play: 0.21 and
 #: 0.16 of kickoffs, onside kicks aside); a return is stopped about the 29 (p10 23, p90 37): KO_RETURN_FROM plus
 #: ten times a carry's unit gamma.
@@ -298,6 +309,70 @@ def rules(league: str | None) -> dict:
             "scramble_part": g["SCRAMBLE_PART"], "fd_stop": False, "go": 1.0, "recv": g["RECV_SHARE"]}
 
 
+def weather_of(w) -> dict | None:
+    """A game's weather as the sims play it and the page draws it (engine/simgameboard.weather_input): ``{"dome":
+    True}`` under a roof, else ``{temp_f, wind_mph, precip_chance, rain, snow}``; None with no forecast."""
+    if not isinstance(w, dict):
+        return None
+    if w.get("dome"):
+        return {"dome": True}
+    try:
+        out = {"temp_f": float(w["temp_f"]), "wind_mph": max(0.0, float(w["wind_mph"]))}
+    except (KeyError, TypeError, ValueError):
+        return None
+    out["precip_chance"] = min(max(float(w.get("precip_chance") or 0.0), 0.0), 1.0)
+    out["snow"] = bool(w.get("snow"))
+    out["rain"] = bool(w.get("rain")) and not out["snow"]
+    return out
+
+
+def kick_weather(lg: dict, wind) -> tuple:
+    """(the extra point's make chance, the longest try, the longest try in the last seconds of a half, a field goal's
+    logit a yard of its length) in this wind (mph; None: the league's usual air). The range shrinks with the chance and
+    never grows past the league's."""
+    if wind is None:
+        return lg["xp"], lg["fg_max"], lg["fg_late"], 0.0
+    w = max(0.0, float(wind))
+    per_yard = KICK_WIND * (w - KICK_WIND_MEAN) / 100.0
+    xp = lg["xp"]
+    z = math.log(xp / (1.0 - xp)) + XP_WIND * (w - XP_WIND_MEAN) / 10.0
+    xp = 1.0 / (1.0 + math.exp(-z))
+    a, b = lg["fg"]
+
+    def longest(d0: int) -> int:
+        want, d = a - b * d0, int(d0)
+        while d > 30 and a - b * d + per_yard * d < want:
+            d -= 1
+        return d
+    if per_yard >= 0:
+        return xp, lg["fg_max"], lg["fg_late"], per_yard
+    return xp, longest(lg["fg_max"]), longest(lg["fg_late"]), per_yard
+
+
+#: THE REST OF THE WEATHER, AS THE BOARD MEASURED IT (2026-12-02; Ethan: "high rain, heavy rain, it could be a low
+#: scoring, higher run type of game"). The sims take the board's own weather step (engine/weather.evaluate_weather: ten
+#: seasons 2016-2025, each condition at the forecast's own chance, nothing below a 30% chance of rain) where the game is
+#: played, not only through the projections they pull toward: every throw is caught at the passer's completions factor
+#: (rain x0.917, 123 starts, all ten seasons under; a forecast's wind its range's measured cut, x0.954 at 13+ mph) and
+#: the designed runs move by the backs' carries factor (rain x1.069: teams run more in rain), in for throws, the snaps
+#: the same: 2016-2025, a team's plays in rain ran x1.00 of its own season's (242 team-games against its other games,
+#: dry ones the base), its carries x1.05 and its throws x0.96 (scratchpad wxk/mix.py). Snow moves neither on the board
+#: (a passer's 22 snow starts are too few to measure): it plays in its wind, its line and its receivers' projections.
+#: The score stays the line's: the sims are calibrated to the points it implies, whatever the weather does to the way
+#: they are scored.
+def board_weather(wx) -> tuple[float, float]:
+    """(a catch's factor, the designed runs' factor) the board's weather step gives this game's weather (weather_of,
+    a forecast); (1.0, 1.0) under a roof or with no forecast."""
+    if not wx or wx.get("dome"):
+        return 1.0, 1.0
+    from .models import PASS_CMP, RUSH_ATT, Weather
+    from .weather import evaluate_weather
+    w = Weather(temp_f=float(wx["temp_f"]), wind_mph=float(wx["wind_mph"]), precip_chance=float(wx["precip_chance"]),
+                rain=bool(wx["rain"]), snow=bool(wx["snow"]), measured=True, forecast=True)
+    return (float(evaluate_weather(w, "QB").multipliers.get(PASS_CMP, 1.0)),
+            float(evaluate_weather(w, "RB").multipliers.get(RUSH_ATT, 1.0)))
+
+
 def implied_points(spread: float, total: float) -> tuple[float, float]:
     """(home, away) points the line implies; the spread is the home line (negative: home favoured).
     The same arithmetic as engine/drivesim.implied_points, so the two simulations agree on a game."""
@@ -370,6 +445,13 @@ class Match:
         self.league = "cfb" if inputs.get("league") == "cfb" else "nfl"
         self.rules = rules(self.league)
         lg = self.rules
+        # the game's weather (weather_of): the kicks play in its wind; under a roof or with no forecast, the usual air
+        self.weather = weather_of(inputs.get("weather"))
+        self.wind = (None if not self.weather or self.weather.get("dome") else self.weather["wind_mph"])
+        # the rest of it, as the board measured it (board_weather): a catch's factor, the designed runs' factor, and
+        # each side's throws the runs take (the passer's projected attempts are pulled toward that much of themselves)
+        self.catch_wx, self.run_wx = board_weather(self.weather)
+        self.pass_wx = [1.0, 1.0]
         self.spread, self.total = float(inputs["spread"]), float(inputs["total"])
         hm, am = implied_points(self.spread, self.total)
         self.target = [am, hm]
@@ -443,6 +525,15 @@ class Match:
                     qrow[2] = max(1.0, (qrow[2] * qcar - scr * (SCRAMBLE_FROM + SCRAMBLE_MEAN) + kneels
                                         + 7.0 * sacks) / designed)
                 qrow[1] = designed / runs
+            # THE WEATHER'S RUNS (board_weather): a wet day's extra designed runs go to the backs and come in for
+            # dropbacks, the snaps the same (at most a quarter of the dropbacks)
+            if self.run_wx != 1.0:
+                moved = min(runs * (self.run_wx - 1.0), 0.25 * drops)
+                if qrow:
+                    qrow[1] *= runs / (runs + moved)
+                runs, drops = runs + moved, drops - moved
+                self.pass_wx[o] = drops / (drops + moved)
+                pa, ra = pa * self.pass_wx[o], ra + moved
             self.drop_target[o] = drops / (drops + runs)
             self.lean[o] = _logit(self.drop_target[o]) - DROP_LEAN
             # what the box score reads: his throws and sacks against every carry, scrambles and kneels in them (in a
@@ -603,7 +694,8 @@ class Match:
             rcum.append(tuple(c) + (1.0,))
             rcumz.append(tuple(cz) + (1.0,))
             # A catch's chance as its odds against, eased by the team's day: c = 1 / (1 + odds / e).
-            rodd.append(tuple((1.0 / min(max(r[2], 0.2), 0.95) - 1.0) / e ** 1.2 for r in rs) + (99.0,))
+            # (the weather's catch factor on each: board_weather)
+            rodd.append(tuple((1.0 / min(max(r[2] * self.catch_wx, 0.2), 0.95) - 1.0) / e ** 1.2 for r in rs) + (99.0,))
             rypc.append(tuple(r[3] * e for r in rs) + (0.0,))
             us = self.rush[o]
             uidx.append(tuple(u[0] for u in us))
@@ -624,9 +716,10 @@ class Match:
             kidx.append(self.kicker[o])
             ksh.append(self.kick_shift[o])
         lg = self.rules
-        game = (lg["ot"] == "cfb", lg["ko_tb_spot"], lg["ko_tb"], lg["ko_from"], lg["xp"], lg["fg"][0], lg["fg"][1],
-                lg["fg_max"], lg["fg_late"], lg["runoff"][0], lg["runoff"][1], tuple(self.tempo), lg["punt_net"],
-                lg["sacks_rush"], lg["fd_stop"], lg["go"])
+        xp, fg_max, fg_late, kwind = kick_weather(lg, self.wind)
+        game = (lg["ot"] == "cfb", lg["ko_tb_spot"], lg["ko_tb"], lg["ko_from"], xp, lg["fg"][0], lg["fg"][1],
+                fg_max, fg_late, lg["runoff"][0], lg["runoff"][1], tuple(self.tempo), lg["punt_net"],
+                lg["sacks_rush"], lg["fd_stop"], lg["go"], kwind)
         return (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, kidx, ksh,
                 self.k[0], self.k[1], scr, self.route_tables(), game)
 
@@ -648,8 +741,8 @@ class Match:
                     side.append(None)
                     continue
                 # the team's day moves a catch's yards as it moves them without routes: both its parts alike
-                side.append(tuple((k, cum, air * e, sd, (1.0 / min(max(c, 0.05), 0.97) - 1.0) / e ** 1.2,
-                                   yac * e, f) for k, cum, air, sd, c, yac, f in tab))
+                side.append(tuple((k, cum, air * e, sd, (1.0 / min(max(c * self.catch_wx, 0.05), 0.97) - 1.0)
+                                   / e ** 1.2, yac * e, f) for k, cum, air, sd, c, yac, f in tab))
             out.append(tuple(side) + (None,))
         return tuple(out)
 
@@ -665,7 +758,7 @@ def play(rand, M, st, rec=None, rx=None):
      rtab, game) = M
     # the league's rules (Match.pack, rules()): college football's overtime, kicks, clock and box, or the NFL's
     (cfb, tb_spot, ko_tb, ko_from, xp_make, fg_a, fg_b, fg_max, fg_late, ro_base, ro_spread, tempo, punt_net,
-     sacks_rush, fd_stop, go_k) = game
+     sacks_rush, fd_stop, go_k, kwind) = game
     ng = len(gr)
     exp, log = math.exp, math.log
     bis = bisect.bisect_right
@@ -940,7 +1033,7 @@ def play(rand, M, st, rec=None, rx=None):
             kk = kidx[o]
             st[kk * NS + FGA] += 1
             clock -= 5
-            p = 1.0 / (1.0 + exp(-(fg_a - fg_b * fgd + ksh[o])))
+            p = 1.0 / (1.0 + exp(-(fg_a - fg_b * fgd + ksh[o] + kwind * fgd)))
             good = rand() < p
             if good:
                 score[o] += 3
@@ -1518,7 +1611,9 @@ def _pull_players(match: Match, o: int, runs: Runs, damp: float = 0.9) -> None:
     sim_att = _avg(runs, qb, PA) or 0.0
     plays = sim_att + sum(_avg(runs, u[0], RA) or 0.0 for u in match.rush[o])
     if qp.get("pass_att") and sim_att:
-        match.lean[o] += _clamp(math.log(float(qp["pass_att"]) / sim_att), -0.25, 0.25) * 1.6 * damp
+        # (his attempts less the throws the weather's runs take: board_weather)
+        want = float(qp["pass_att"]) * match.pass_wx[o]
+        match.lean[o] += _clamp(math.log(want / sim_att), -0.25, 0.25) * 1.6 * damp
     elif plays:
         # box against box: the games' throws and sacks against every carry they logged (scrambles, kneels; a
         # college box's sacks are among its carries already)
@@ -2339,5 +2434,10 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
         # the combined tackles a defense's box lines carry for each run or catch (his share of it is his line)
         "tackle_rate": round(TACKLES_PER_PLAY * LISTED_TACKLES, 4),
         "eff": [round(e, 4) for e in match.eff],
+        # the weather it was played in (weather_of; the page draws it on the field), None with no forecast, and what the
+        # board's weather step did to its throws and runs (board_weather: a catch's factor, the designed runs')
+        "weather": match.weather,
+        "weather_play": ([round(match.catch_wx, 3), round(match.run_wx, 3)]
+                         if (match.catch_wx, match.run_wx) != (1.0, 1.0) else None),
         "replays": replays,
     }
