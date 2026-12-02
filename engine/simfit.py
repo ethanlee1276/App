@@ -116,13 +116,15 @@ def shrunk(raw: float | None, n: int, k: float = SHRINK, min_n: int = MIN_N) -> 
 def fit_league(rows: list, league: str, version=None) -> dict:
     """The league's learned widths off its graded rows (engine/simrecord), only the rows its current engine
     ``version`` played (an older engine's ranges were another engine's): ``{"league", "version", "games", "stats":
-    {stat: {"n", "inside", "raw", "width"}}, "game": {"margin"|"total": {"n", "inside", "raw", "width"}}}``.
-    ``inside``: the share of real lines inside the range as it was shown (after any stretch); ``raw`` the stretch the
+    {stat: {"n", "inside", "below", "above", "raw", "width"}}, "game": {"margin"|"total": {"n", "inside", "raw",
+    "width"}}}``. ``inside``: the share of real lines inside the range as it was shown (after any stretch), ``below``
+    and ``above`` the shares under its 10th and over its 90th; ``raw`` the stretch the
     lines asked for, ``width`` the one applied from here."""
     want = stats_for(league)
     use = [r for r in rows or [] if version is None or r.get("version") == version]
     zs: dict = {s: [] for s in want}
-    shown_in: dict = {s: [0, 0] for s in want}
+    # each stat's real lines against the range as shown: [inside, of, below the 10th, above the 90th]
+    shown_in: dict = {s: [0, 0, 0, 0] for s in want}
     for r in use:
         applied = r.get("fit") or {}
         for p in r.get("players") or []:
@@ -134,14 +136,23 @@ def fit_league(rows: list, league: str, version=None) -> dict:
                 continue
             zs[st].append(z)
             shown_in[st][1] += 1
-            shown_in[st][0] += 1 if float(p["p10"]) <= float(p["actual"]) <= float(p["p90"]) else 0
+            v = float(p["actual"])
+            if v < float(p["p10"]):
+                shown_in[st][2] += 1
+            elif v > float(p["p90"]):
+                shown_in[st][3] += 1
+            else:
+                shown_in[st][0] += 1
     stats = {}
     for st in want:
         n = len(zs[st])
         if not n:
             continue
         raw = raw_width(zs[st])
-        stats[st] = {"n": n, "inside": round(shown_in[st][0] / max(1, shown_in[st][1]), 4),
+        of = max(1, shown_in[st][1])
+        stats[st] = {"n": n, "inside": round(shown_in[st][0] / of, 4),
+                     # the misses' sides (one in ten each way is right): a range short on one side only shows here
+                     "below": round(shown_in[st][2] / of, 4), "above": round(shown_in[st][3] / of, 4),
                      "raw": None if raw is None else round(raw, 4), "width": shrunk(raw, n)}
     game = {}
     for k in ("margin", "total"):
@@ -199,7 +210,8 @@ def public(fit: dict | None) -> dict:
     width from here; the game's margin and total as read."""
     fit = fit or {}
     return {"games": fit.get("games", 0), "min_n": MIN_N,
-            "stats": {s: {k: r.get(k) for k in ("n", "inside", "width")} for s, r in (fit.get("stats") or {}).items()},
+            "stats": {s: {k: r.get(k) for k in ("n", "inside", "below", "above", "width")}
+                      for s, r in (fit.get("stats") or {}).items()},
             "game": {k: {x: r.get(x) for x in ("n", "inside", "raw")} for k, r in (fit.get("game") or {}).items()}}
 
 
@@ -210,7 +222,11 @@ def note(fit: dict | None) -> dict:
         return {}
     stats = fit.get("stats") or {}
     return {"games": fit.get("games", 0), "lines": sum(int((r or {}).get("n") or 0) for r in stats.values()),
-            "widths": widths(fit)}
+            "widths": widths(fit),
+            # each stat with lines in: [lines, the share under the range, the share over it] (one in ten each way is
+            # right), so a range short on one side shows on the heartbeat before its width moves
+            "tails": {st: [int(r.get("n") or 0), r.get("below"), r.get("above")] for st, r in stats.items()
+                      if r and r.get("n") and r.get("below") is not None}}
 
 
 # ---- the fit's file ------------------------------------------------------------------------------------------------

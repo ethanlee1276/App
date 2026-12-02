@@ -90,6 +90,8 @@ def test_a_league_s_fit_reads_its_own_stats_and_its_current_engine():
     st = fit["stats"]["pts"]
     assert st["n"] == 800 and abs(st["raw"] - 1.2) < 0.05 and 1.0 < st["width"] <= 1.2
     assert st["inside"] < 0.75, "shown too narrow: fewer than eight in ten inside"
+    # the misses' sides: these lines spread both ways about their middles, so each side gets about half the misses
+    assert abs(st["inside"] + st["below"] + st["above"] - 1.0) < 1e-3 and st["below"] > 0.05 and st["above"] > 0.05
     # composes: games already shown 1.2 times as wide, the lines as wide as that, keep asking for 1.2
     shown = SF.fit_league(_rows(80, 1.2, shown_w=1.2, version=2), "nba", version=2)["stats"]["pts"]
     assert abs(shown["raw"] - 1.2) < 0.05 and abs(shown["inside"] - 0.8) < 0.04
@@ -203,6 +205,10 @@ def test_the_build_learns_after_its_record_pass_and_keys_the_next_games_on_it():
             assert counts["learned"] == SF.note(fit) and counts["learned"]["games"] == 60, counts
             assert counts["learned"]["lines"] >= 600
             assert counts["learned"]["widths"]["pts"] == fit["stats"]["pts"]["width"]
+            # and each stat's misses by side: [lines, under the range, over it]
+            tails = counts["learned"]["tails"]["pts"]
+            assert tails == [600, fit["stats"]["pts"]["below"], fit["stats"]["pts"]["above"]], tails
+            assert doc["learned"]["stats"]["pts"]["below"] == fit["stats"]["pts"]["below"]
             assert "learned" in SB.STATE_KEYS and build.count('learned=rec.get("learned")') == 2
             assert SF.note({}) == {} and SF.note(None) == {}
         finally:
@@ -220,7 +226,8 @@ def test_the_record_page_says_what_the_sims_learned():
         print("      (skipped: no node)")
         return
     js = (ROOT / "web" / "js" / "simgame.js").read_text()
-    learned = {"games": 60, "min_n": 150, "stats": {"pts": {"n": 600, "inside": 0.7, "width": 1.1},
+    learned = {"games": 60, "min_n": 150, "stats": {"pts": {"n": 600, "inside": 0.7, "below": 0.08, "above": 0.22,
+                                                            "width": 1.1},
                                                     "reb": {"n": 600, "inside": 0.86, "width": 0.95},
                                                     "ast": {"n": 90, "inside": 0.8, "width": 1.0},
                                                     "min": {"n": 600, "inside": 0.8, "width": 1.0}}}
@@ -238,6 +245,8 @@ def test_the_record_page_says_what_the_sims_learned():
     html = got["html"]
     assert "What the sims learned" in html and got["none"] == ""
     assert "Points" in html and "70% of real lines inside the range" in html and "ranges 10% wider from here" in html
+    # the misses' sides where the fit says them, and nothing where it does not
+    assert "(8 in 10 is right; 8% under it, 22% over it)" in html and html.count("under it") == 1
     assert "ranges 5% narrower from here" in html and "still learning (90 of 150 lines in)" in html
     assert "ranges right as they are" in html
 

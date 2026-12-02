@@ -2072,6 +2072,55 @@ def leg_bits(outcomes_of, legs) -> list:
     return out
 
 
+#: THE PAIRS THE BUILDER OFFERS FIRST: two legs of different players, each in at least PAIR_MIN_SHARE of the games,
+#: together at least PAIR_MIN_LIFT times as often as their shares multiplied; the most games gained first, a leg in
+#: at most two of the PAIR_TOP.
+PAIR_MIN_SHARE = 0.35
+PAIR_MIN_LIFT = 1.15
+PAIR_TOP = 6
+
+
+def _ones(x: int) -> int:
+    return x.bit_count() if hasattr(x, "bit_count") else bin(x).count("1")
+
+
+def leg_pairs(rows: list, n: int, top: int = PAIR_TOP) -> list:
+    """The two-leg pairs on the game that came in together most beyond their shares multiplied, for the builder's
+    first list: ``[[i, side, j, side, together, apart]]``, ``i`` and ``j`` indexing `leg_bits`' rows, a side 0 for the
+    over and 1 for the under. Counted, never priced."""
+    if not rows or not n:
+        return []
+    full = (1 << n) - 1
+    items = []
+    for i, row in enumerate(rows):
+        over = int.from_bytes(base64.b64decode(row[4]), "little") if row[4] else 0
+        push = int.from_bytes(base64.b64decode(row[5]), "little") if row[5] else 0
+        for side, hits in ((0, over & full), (1, full & ~(over | push))):
+            share = _ones(hits) / n
+            if share >= PAIR_MIN_SHARE:
+                items.append((i, side, hits, share))
+    found = []
+    for a in range(len(items)):
+        i, si, hi, pi = items[a]
+        for b in range(a + 1, len(items)):
+            j, sj, hj, pj = items[b]
+            if rows[i][0] == rows[j][0]:
+                continue                                  # one player's own props: another stat of the same game
+            together, apart = _ones(hi & hj) / n, pi * pj
+            if together >= apart * PAIR_MIN_LIFT:
+                found.append((together - apart, i, si, j, sj, together, apart))
+    out, used = [], {}
+    for _gain, i, si, j, sj, together, apart in sorted(found, key=lambda x: -x[0]):
+        if used.get((i, si), 0) >= 2 or used.get((j, sj), 0) >= 2:
+            continue
+        used[(i, si)] = used.get((i, si), 0) + 1
+        used[(j, sj)] = used.get((j, sj), 0) + 1
+        out.append([i, si, j, sj, round(together, 4), round(apart, 4)])
+        if len(out) >= top:
+            break
+    return out
+
+
 def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float = 1.6, k_rush: float = RUN_K,
         cal_rounds: int = CAL_ROUNDS, cal_trials: int = CAL_TRIALS, props=None, parlays=None,
         fit=None, legs=None) -> dict:
@@ -2096,6 +2145,7 @@ def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float = 1.6, 
     out["props"] = prop_shares(match, runs, props)
     out["parlays"] = parlay_shares(match, runs, parlays)
     out["legs"] = leg_bits(lambda leg: leg_outcomes(match, runs, leg), legs)
+    out["pairs"] = leg_pairs(out["legs"], len(runs))
     out["calibration"] = notes
     out["seconds"] = {"calibrate": round(t1 - t0, 2), "play": round(t2 - t1, 2),
                       "replay": round(time.monotonic() - t2, 2)}

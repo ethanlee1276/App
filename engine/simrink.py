@@ -1961,6 +1961,7 @@ def run(inputs: dict, trials: int = TRIALS, date: str = "", cal_rounds: int = CA
     out["props"] = prop_shares(match, runs, props)
     out["parlays"] = parlay_shares(match, runs, parlays)
     out["legs"] = S.leg_bits(lambda leg: leg_outcomes(match, runs, leg), legs)
+    out["pairs"] = S.leg_pairs(out["legs"], len(runs))
     out["calibration"] = notes
     out["seconds"] = {"calibrate": round(t1 - t0, 2), "play": round(t2 - t1, 2),
                       "replay": round(time.monotonic() - t2, 2)}

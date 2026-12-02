@@ -83,10 +83,30 @@ def test_the_engine_carries_every_prop_as_the_games_played_it():
         hit, pushed = share[(player, mkt, line)]
         assert abs(sum(_decode(over, n)) / n - hit) < 1e-3 and abs(sum(_decode(push, n)) / n - pushed) < 1e-3
     assert rows[1][5] is not None, "five catches on a line of five is a push"
+    # the pairs the builder offers first index the same rows, two players apart
+    assert all(0 <= p[0] < len(rows) and 0 <= p[2] < len(rows) and rows[p[0]][0] != rows[p[2]][0]
+               for p in out["pairs"]), out["pairs"]
+    assert "pairs" not in SR.KEEP_KEYS
     # the record keeps the game's numbers, never the props' bits
     assert "legs" not in SR.KEEP_KEYS
     # without any, no props are carried
     assert S.run(T._inputs(), trials=200, date="2026-12-07", cal_rounds=1, cal_trials=200)["legs"] == []
+
+
+def test_the_pairs_that_ride_together_most_come_first():
+    # eight games: A over in 0-3; B over in 0, 1 and 4 (pushed in 7); C (A's own scorer) in 0 and 5; D over in 0-5
+    bit = lambda games, n=8: S.bits(bytearray(1 if g in games else 0 for g in range(n)), 1)  # noqa: E731
+    rows = [["P1", "HOM", "rec_yds", 60.5, bit({0, 1, 2, 3}), None],
+            ["P2", "HOM", "receptions", 5.0, bit({0, 1, 4}), bit({7})],
+            ["P1", "HOM", "anytime_td", 0.5, bit({0, 5}), None],
+            ["P3", "AWY", "rush_yds", 40.5, bit({0, 1, 2, 3, 4, 5}), None]]
+    got = S.leg_pairs(rows, 8)
+    # A with D gains most (half the games together against 38% apart), then B with D, then A with B; A never pairs
+    # with its own player's scorer, and the pairs that come in no more often than apart are left out
+    assert got == [[0, 0, 3, 0, 0.5, 0.375], [1, 0, 3, 0, 0.375, 0.2812], [0, 0, 1, 0, 0.25, 0.1875]], got
+    assert S.leg_pairs([], 8) == [] and S.leg_pairs(rows, 0) == []
+    # a leg rides in at most two of them
+    assert S.leg_pairs(rows, 8, top=1) == [[0, 0, 3, 0, 0.5, 0.375]]
 
 
 def test_every_file_is_played_once_more_to_carry_the_props():
@@ -145,7 +165,10 @@ def test_the_page_counts_the_legs_a_reader_picks():
             "  slip: T.buildSlipHTML(D, [[0, 'over'], [1, 'over']]), alone: T.buildSlipHTML(D, [[1, 'over']]),\n"
             "  empty: T.buildSlipHTML(D, []),\n"
             "  riders: T.ridersOf(D, [0, 'over']), ofB: T.ridersOf(D, [1, 'over']),\n"
-            "  noRiders: T.ridersOf(D, [1, 'under']), scorer2: T.buildSlipHTML(D, [[2, 'under'], [0, 'over']])}));")
+            "  noRiders: T.ridersOf(D, [1, 'under']), scorer2: T.buildSlipHTML(D, [[2, 'under'], [0, 'over']]),\n"
+            "  paired: T.builderHTML(Object.assign({}, D, {pairs: [[0, 0, 2, 1, 0.25, 0.1875], [0, 0, 9, 0, 0.3, 0.2]]})),\n"
+            "  many: T.builderHTML(Object.assign({}, D, {pairs: [[0, 0, 2, 1, .25, .19], [0, 1, 2, 0, .2, .1],\n"
+            "    [1, 0, 2, 0, .2, .1], [1, 1, 2, 1, .3, .2], [0, 0, 1, 1, .3, .2]]}))}));")
     with tempfile.TemporaryDirectory() as d:
         pf = Path(d) / "page.js"
         pf.write_text(prog, encoding="utf-8")
@@ -166,6 +189,8 @@ def test_the_page_counts_the_legs_a_reader_picks():
     lst = got["list"]
     assert got["none"] == ""
     assert lst.count('class="sgb-p"') == 2 and "Build a parlay from this game" in lst
+    # each player is found by his name, his club or his props' words
+    assert 'data-find="hom receiver 1 hom rec yds receptions"' in lst and 'data-find="hom back hom anytime td"' in lst
     assert "Rec Yds 60.5" in lst and "Receptions 5" in lst and "Anytime TD" in lst
     assert 'data-leg="1" data-side="over"' in lst and "Over <small>38%</small>" in lst and "Under <small>50%</small>" in lst
     assert "Yes <small>25%</small>" in lst and "No <small>75%</small>" in lst
@@ -189,6 +214,15 @@ def test_the_page_counts_the_legs_a_reader_picks():
     assert "Legs that ride with it in the sims" in got["alone"]
     assert 'class="btn-quiet sgb-add" data-leg="0" data-side="over">+ H.RECEIVER 1 over 60.5 Rec Yds' in got["alone"]
     assert "Legs that ride with it" not in got["slip"], "only with one leg on the slip"
+    # the engine's pairs at the top of the builder, each a button that adds both legs (one naming no leg is left out)
+    paired = got["paired"]
+    assert "The pairs on this game that came in together most often" in paired and paired.count('class="btn-quiet sgb-pair"') == 1
+    assert 'data-a="0:over" data-b="2:under">+ H.RECEIVER 1 over 60.5 Rec Yds and H.BACK no TD' in paired
+    assert "together 25% · apart 19%" in paired and "sgb-pair" not in got["list"] and "more pair" not in paired
+    # the first three open, the rest a tap away
+    many = got["many"]
+    assert many.count('class="btn-quiet sgb-pair"') == 5 and "<summary>2 more pairs</summary>" in many
+    assert many.index("<summary>") > many.index('data-a="1:over" data-b="2:over"')
     # a scorer's leg in its own words
     assert "H.BACK no TD" in got["scorer2"] and "anytime td" not in got["scorer2"]
 

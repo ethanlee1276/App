@@ -9957,14 +9957,19 @@ order:
   every one came in together (a pushed leg drops out, as a book settles it), beside the legs' own chances multiplied
   and fair odds from that count. Legs that move together (a passer's yards and his top receiver's) come in together
   more often than their chances multiplied, and the builder shows by how much; one leg on the slip lists the
-  three legs that came in with it most against their chances multiplied. Each file carries a bit a game for
+  three legs that came in with it most against their chances multiplied, and the builder opens on the game's
+  pairs of two players' legs that came in together most beyond their chances (engine/simgame.leg_pairs: each leg
+  in 35% of the games or more, together 15% more often than apart or more, the most games gained first). Each
+  file carries a bit a game for
   each prop (about 1.7 KB of the file each, 120 props at most), so every game is played once more from its same seeds to carry
   them; the box works through them pass by pass. The sims' count, not a price or a pick.
 - **Learning from it** (today). After every record pass each league's ranges are fitted stat by stat to where the real
   lines fell (eight in ten belong inside the 10th to 90th): a stat moves only once 150 graded lines say so, pulled
   toward no change, held between 0.85 and 1.25 and moved in steps of 0.025, and only the current engine's own games
   count. The middles never move (they are the board's and the market's). The Sim record page lists what was learned,
-  and the heartbeat's simgame_* lines carry it ("learned"). Every engine went live after most of week 13, so nothing
+  and the heartbeat's simgame_* lines carry it ("learned"), with each stat's misses by side ("tails": lines, the
+  share under the range, the share over it; one in ten each way is right), so a range short on one side only shows
+  before its width moves. Every engine went live after most of week 13, so nothing
   is graded yet: tonight's NBA, NHL and college basketball games are the first, the NFL's from Thursday. A check-in
   is set for tomorrow morning to see them graded.
 

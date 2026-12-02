@@ -2019,8 +2019,10 @@
       const said = w > 1.0001 ? `ranges ${Math.round((w - 1) * 100)}% wider from here`
         : w < 0.9999 ? `ranges ${Math.round((1 - w) * 100)}% narrower from here`
         : r.n < min ? `still learning (${r.n} of ${min} lines in)` : "ranges right as they are";
+      // the misses' sides (one in ten each way is right), where the fit says them
+      const sides = r.below != null && r.above != null ? `; ${pct(r.below)} under it, ${pct(r.above)} over it` : "";
       return `<li class="sgr-game"><b>${esc(STAT_WORDS[st] || st)}</b><span>${pct(r.inside)} of real lines inside the range
-        (8 in 10 is right) · ${esc(said)}</span></li>`;
+        (8 in 10 is right${sides}) · ${esc(said)}</span></li>`;
     });
     return `<ul class="sgr-games sgr-learned"><li class="sgr-head">What the sims learned</li>${items.join("")}</ul>`;
   }
@@ -2289,16 +2291,30 @@
         return `<span class="sgb-chip"><em>${esc(what)}</em>${btn("over", isScorer(mkt) ? "Yes" : "Over", o)}${
           btn("under", isScorer(mkt) ? "No" : "Under", u)}</span>`;
       }).join("");
-      return `<div class="sgb-p" data-find="${esc(String(player || "").toLowerCase())}"><div class="sgb-who"><b>${esc(player)}</b>
+      // found by his name, his club or any of his props' words ("rush", "receptions")
+      const find = [player, team, ...idx.map((i) => PICK_WORDS[legs[i][2]] || legs[i][2])].join(" ").toLowerCase();
+      return `<div class="sgb-p" data-find="${esc(find)}"><div class="sgb-who"><b>${esc(player)}</b>
         <small>${esc(team || "")}</small></div><div class="sgb-chips">${chips}</div></div>`;
     }).join("");
+    // the pairs the engine found riding together most (engine/simgame.leg_pairs), each a button that adds both
+    const sideWord = (x) => (x ? "under" : "over");
+    const pairs = ((doc && doc.pairs) || []).filter((x) => Array.isArray(x) && legs[x[0]] && legs[x[2]]);
+    const pairRow = ([i, si, j, sj, together, apart]) => `<li>
+        <button type="button" class="btn-quiet sgb-pair" data-a="${i}:${sideWord(si)}" data-b="${j}:${sideWord(sj)}">+ ${
+          esc(buildLegWords(legs[i], sideWord(si)))} and ${esc(buildLegWords(legs[j], sideWord(sj)))}</button>
+        <small>together ${pct(together)} · apart ${pct(apart)}</small></li>`;
+    // the first three open, the rest a tap away (a phone's screen is short)
+    const pairsHTML = pairs.length ? `<p class="sgl-lede">The pairs on this game that came in together most often beyond
+      their chances multiplied:</p><ul class="sgb-riders sgb-pairs">${pairs.slice(0, 3).map(pairRow).join("")}</ul>${
+      pairs.length > 3 ? `<details class="sgb-more"><summary>${pairs.length - 3} more ${pairs.length - 3 === 1 ? "pair" : "pairs"}</summary>
+        <ul class="sgb-riders sgb-pairs">${pairs.slice(3).map(pairRow).join("")}</ul></details>` : ""}` : "";
     return `<section class="sgb" aria-label="Build a parlay from this game">
       <h3 class="sgl-day">Build a parlay from this game</h3>
       <p class="sgl-lede">Pick any legs on this game: the sims count the games in which every one came in together, so
         legs that move together (a passer and his receiver) count as they really go. Each side shows the share of the
         ${n.toLocaleString()} games it came in. The sims’ count, not a price: a book prices a same-game parlay its own way.</p>
-      <div class="sgb-slip" aria-live="polite"></div>
-      <input type="search" class="sgb-find" placeholder="Find a player" aria-label="Find a player">
+      <div class="sgb-slip" aria-live="polite"></div>${pairsHTML}
+      <input type="search" class="sgb-find" placeholder="Find a player, a club or a stat" aria-label="Find a player, a club or a stat">
       <div class="sgb-list">${players}</div></section>`;
   }
   function paintSlip(el, doc) {
@@ -2320,7 +2336,16 @@
     paintSlip(el, doc);
     el.addEventListener("click", (e) => {
       const side = e.target.closest(".sgb-side, .sgb-add"), drop = e.target.closest(".sgb-x");
-      if (side) {
+      const pair = e.target.closest(".sgb-pair");
+      if (pair) {
+        // both legs of a pair on the slip (a leg already on it keeps its place, its side set to the pair's)
+        [pair.dataset.a, pair.dataset.b].forEach((x) => {
+          const [i, want] = [Number(String(x).split(":")[0]), String(x).split(":")[1]];
+          const at = BUILD.picks.findIndex(([j]) => j === i);
+          if (at >= 0) BUILD.picks[at] = [i, want];
+          else if (BUILD.picks.length < BUILD_MAX) BUILD.picks.push([i, want]);
+        });
+      } else if (side) {
         const i = Number(side.dataset.leg), want = side.dataset.side;
         const at = BUILD.picks.findIndex(([j]) => j === i);
         if (at >= 0 && BUILD.picks[at][1] === want) BUILD.picks.splice(at, 1);
