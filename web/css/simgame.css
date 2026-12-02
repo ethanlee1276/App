@@ -504,3 +504,23 @@
   .sft .sg-clockbox small { white-space: normal; text-align: center; font-size: 10px; line-height: var(--lh-tight); }
   .sft .sg-ban-team { display: none; }
 }
+
+/* WHAT THE SIMS SAY on a pick's page (js/simgame.js pickSims): the count, the price beside it and the game that fits
+   the pick, in the site's own colours (the page around it is the site's, not the field's night). */
+.pps { padding: 14px 16px; }
+.pps-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: var(--fs-sm); line-height: var(--lh-snug); }
+.pps-big { font-size: 28px; font-weight: 800; color: var(--good); font-variant-numeric: tabular-nums; }
+.pps-bar { height: 8px; margin: 10px 0 8px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+.pps-bar i { display: block; height: 100%; border-radius: 999px; background: var(--good); }
+.pps-vs, .pps-lede { margin: 4px 0; color: var(--text-mute); font-size: var(--fs-sm); line-height: var(--lh-snug); }
+.pps-fit { margin-top: 12px; padding: 12px; border-radius: var(--radius); background: var(--panel-2); }
+.pps-fit-h { font-size: var(--fs-sm); }
+.pps-fit-h small { display: block; margin-top: 2px; color: var(--text-mute); }
+.pps-final { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 10px 0;
+  font-size: 20px; font-variant-numeric: tabular-nums; }
+.pps-final span { display: inline-flex; align-items: center; gap: 6px; }
+.pps-final i { font-style: normal; color: var(--text-mute); }
+.pps-recap { margin: 6px 0 10px; font-size: var(--fs-sm); line-height: var(--lh-snug); }
+.pps-recap p { margin: 0; }
+.pps-links { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.pps-note { margin: 10px 0 0; color: var(--text-mute); font-size: var(--fs-xs); line-height: var(--lh-snug); }

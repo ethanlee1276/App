@@ -274,7 +274,10 @@
 
   function build(el, sim, head, file) {
     const prev = ACTIVE && ACTIVE.sim && ACTIVE.sim.key === sim.key && ACTIVE.sim.home === sim.home ? ACTIVE : null;
-    const st = prev ? Object.assign(prev, { el }) : stateFor(sim, "typical", file);
+    // a link naming a kind opens on it, even over the same game left playing another (js/simgame.js START_KIND)
+    const want = KIT && KIT.startKind ? KIT.startKind(sim) : "typical";
+    const st = prev && (!(KIT && KIT.urlKind && KIT.urlKind()) || prev.kind === want) ? Object.assign(prev, { el })
+      : stateFor(sim, want, file);
     st.el = el;
     const away = KIT.teamInfo(sim.away), home = KIT.teamInfo(sim.home);
     st.brand = KIT.brandColours(away, home);
@@ -965,7 +968,7 @@
     </div>`;
   }
 
-  window.QBSimRink = { mount, build,
+  window.QBSimRink = { mount, build, recapOf,
     _test: { decode, tally, boxOf, stateFor, rowAt, leftIn, perWord, bannerFor, unitName, statsHTML, dOf, picksNowHTML,
       renderIce, touchOf, nextOn, recapOf } };
 })();

@@ -50,7 +50,7 @@
   //: How long a strike's flash stays, in fight seconds.
   const FLASH_S = 3.5;
   const MARKET = { moneyline: "Moneyline", method: "Method", distance: "Distance", fighter_finish: "Finish" };
-  let ACTIVE = null, RAF = 0, UID = 0;
+  let ACTIVE = null, RAF = 0, UID = 0, KIT = null;
 
   function lastName(name) {
     const parts = String(name || "").trim().split(/\s+/).filter((w) => !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w));
@@ -277,6 +277,7 @@
 
   // ---- the page --------------------------------------------------------------------------------------------------
   function mount(el, ctx, kit, head) {
+    KIT = kit;
     const g = ctx.game || {};
     el.innerHTML = `${head || ""}<div class="card sg-wait"><span class="sg-spin"></span>Loading the simulated fight…</div>`;
     Promise.all([kit.loadSim(kit.fileFor(g)), kit.skippedOf ? kit.skippedOf(g) : ""]).then(([doc, why]) => {
@@ -368,7 +369,10 @@
   };
   function build(el, sim, head, file) {
     const prev = ACTIVE && ACTIVE.sim && ACTIVE.sim.key === sim.key && ACTIVE.sim.a === sim.a ? ACTIVE : null;
-    const st = prev ? Object.assign(prev, { el }) : stateFor(sim, "typical", file);
+    // a link naming a kind opens on it, even over the same game left playing another (js/simgame.js START_KIND)
+    const want = KIT && KIT.startKind ? KIT.startKind(sim) : "typical";
+    const st = prev && (!(KIT && KIT.urlKind && KIT.urlKind()) || prev.kind === want) ? Object.assign(prev, { el })
+      : stateFor(sim, want, file);
     st.el = el;
     ACTIVE = st;
     const kinds = KINDS.filter(([k]) => sim.replays[k]);

@@ -1225,6 +1225,11 @@
 
   // ---- the page ------------------------------------------------------------------------------
   let ACTIVE = null;                                      // the one viewer drawing (one game page at a time)
+  /* THE KIND A LINK OPENS ON (2026-12-02): "#sim/<league>/<game>/<kind>" — a pick page's link to the game that fits
+     its pick (pickSims) — starts the viewer on that kind of game; with none, or one the file has not got, the typical
+     game, as before. Set by renderSim from the address; every league's viewer asks it (KIT.startKind). */
+  let START_KIND = "";
+  const startKind = (sim) => (START_KIND && sim && sim.replays && sim.replays[START_KIND] ? START_KIND : "typical");
 
   function stateFor(sim, kind) {
     const game = sim.replays[kind] || sim.replays.typical;
@@ -1343,7 +1348,9 @@
 
   function build(el, sim, head, ctx) {
     const prev = ACTIVE && ACTIVE.sim && ACTIVE.sim.key === sim.key && ACTIVE.sim.home === sim.home ? ACTIVE : null;
-    const st = prev ? Object.assign(prev, { el }) : stateFor(sim, "typical");
+    // a link naming a kind opens on it, even over the same game left playing another (START_KIND)
+    const want = startKind(sim);
+    const st = prev && (!START_KIND || prev.kind === want) ? Object.assign(prev, { el }) : stateFor(sim, want);
     st.el = el;
     // the heading it was built under, kept for a rebuild (a kind's tab): the Sim Games page's viewer has none (bare)
     st.head = head || "";
@@ -2986,6 +2993,8 @@
     const st = appState();
     // "<league>/<game>" (or a game alone, the current league's): a league the address names is opened first
     const parts = String(st.simGame || "").split("/").filter(Boolean);
+    // "<league>/<game>/<kind>": the kind of game the link opens on (a pick page's game that fits its pick, pickSims)
+    START_KIND = parts.length >= 3 && /^[a-z]+$/.test(parts[parts.length - 1]) ? parts.pop() : "";
     const slug = parts.pop() || "", want = parts.pop() || "";
     if (want && want !== st.sport && typeof SPORT_CODES !== "undefined" && SPORT_CODES.includes(want)
       && typeof applySport === "function" && typeof load === "function") {
@@ -3013,8 +3022,11 @@
     }
     if (sub) sub.textContent = `— ${g.away} ${g.fight ? "vs" : "at"} ${g.home}`;
     const have = host.querySelector(".sgp");
-    if (have && have.dataset.game === slug) return;          // the board's refresh: the game keeps playing
+    // the board's refresh: the game keeps playing (a link to another kind of the same game opens that one)
+    if (have && have.dataset.game === slug && (have.dataset.kind || "") === START_KIND) return;
     host.innerHTML = gameHTML(league, g, slug);
+    const sgp = host.querySelector(".sgp");
+    if (sgp) sgp.dataset.kind = START_KIND;
     if (startedOf(g)) loadRecord(league).then((rec) => showGraded(host, g, rec));
     const d = st.data || {};
     const locked = !!(d.locked && d.locked.game_reports);
@@ -3034,13 +3046,244 @@
       });
     }
   }
+  /* THE SIMS BEHIND A PICK (Ethan, 2026-12-02, beside DET ML −245: "when u click on a money line ... it shows why the
+     outcome of the sim that makes the most sense and matches the money line ... Like we are showing how we got to that
+     conclusion"). A game pick's page (js/detail.js renderGameBetPage) asks the game's file how often the pick came in
+     across the 10,000 games, and which game shown on the Sim Games page fits it: the typical game when the pick's side
+     is the sims' favourite (the typical game is one of the favourite's wins), the upset when it is the underdog, and for
+     a spread or a total the first shown game it comes in in. That game is told in brief (each league's recapOf) with a
+     link that opens it on its kind (START_KIND). The sims are played from the game's line and our board's projections,
+     so their count follows the market's number: the section shows how the pick comes in, and says it is not a second
+     opinion on the price. */
+  const FIT_ORDER = {
+    win: ["typical", "upset", "thriller", "comeback", "blowout"],
+    fav: ["typical", "blowout", "shootout", "goalfest", "slugfest", "defense", "grinder", "duel", "comeback", "thriller"],
+    dog: ["typical", "thriller", "upset", "comeback", "defense", "grinder", "duel", "shootout", "goalfest", "slugfest"],
+    over: ["typical", "shootout", "goalfest", "slugfest", "extras", "thriller", "blowout", "comeback", "upset"],
+    under: ["typical", "defense", "grinder", "duel", "thriller", "upset", "blowout", "comeback"] };
+  const FIT_WORDS = { typical: "the typical game", upset: "the upset", thriller: "the nail-biter", shootout: "the shootout",
+    defense: "the defensive battle", blowout: "the blowout", grinder: "the grinder", comeback: "the comeback",
+    goalfest: "the goal fest", duel: "the duel", slugfest: "the slugfest", extras: "the extra-innings game" };
+  // a comfortable win and a close one, as each sport counts them (the split under a moneyline's count)
+  const CLEAR_BY = { nfl: 8, cfb: 8, nba: 10, cbb: 10, wnba: 10, nhl: 2, mlb: 3 };
+  const PICK_SIM_LEAGUES = ["nfl", "cfb", "nba", "cbb", "wnba", "nhl", "mlb"];
+  // the pick as the file can read it: a side's win, its spread, the game's total or a side's own, or null
+  function pickTermsOf(b, sim) {
+    const market = String((b && (b.bet_type || b.market)) || "").toLowerCase();
+    const team = String((b && (b.team || b.pick)) || "");
+    const side = String((b && b.side) || "").toLowerCase();
+    const line = Number(b && b.line);
+    const isHome = team && team === sim.home ? true : team && team === sim.away ? false : null;
+    const over = /over/.test(side) ? true : /under/.test(side) ? false : null;
+    if (market === "moneyline" && isHome !== null) return { kind: "win", isHome, team };
+    if (market === "spread" && isHome !== null && Number.isFinite(line)) return { kind: "spread", isHome, team, line };
+    if (market === "total" && over !== null && Number.isFinite(line)) return { kind: "total", over, line };
+    if (market === "team_total" && isHome !== null && over !== null && Number.isFinite(line)) {
+      return { kind: "team_total", isHome, team, over, line };
+    }
+    return null;
+  }
+  // whether a game shown (its final, away and home) has the pick coming in
+  function pickHits(t, g) {
+    const a = Number(g && g.away), h = Number(g && g.home);
+    if (!t || !Number.isFinite(a) || !Number.isFinite(h)) return false;
+    const mine = t.isHome ? h - a : a - h;
+    if (t.kind === "win") return mine > 0;
+    if (t.kind === "spread") return mine + t.line > 0;
+    if (t.kind === "total") return t.over ? a + h > t.line : a + h < t.line;
+    const pts = t.isHome ? h : a;
+    return t.over ? pts > t.line : pts < t.line;
+  }
+  /* How often the pick came in across the games played, { p, push, about }, or null: a win off the file's own count, a
+     spread off its margins (every one kept, the far ends holding what lies past them), a total off its own count at the
+     game's line and off its totals elsewhere (football's and basketball's three to a bucket, read evenly inside it:
+     about). A side's own total has no count in the file. */
+  function pickShare(t, sim) {
+    if (!t || !sim) return null;
+    if (t.kind === "win") {
+      // a side's own wins, counted off the margins (the same count its typical game or upset is one of); football's
+      // p_home_win counts a tie as half a home win, so without the margins a side's wins are its share less that half
+      const wh = Array.isArray(sim.margin_hist) ? sim.margin_hist : [];
+      if (wh.length >= 3) {
+        const mid = (wh.length - 1) / 2;
+        let won = 0, tied = 0, all = 0;
+        wh.forEach((c, i) => {
+          const k = Number(c) || 0, m = (i - mid) * (t.isHome ? 1 : -1);
+          all += k;
+          if (m > 0) won += k; else if (m === 0) tied += k;
+        });
+        if (all) return { p: won / all, push: tied / all, about: false };
+      }
+      const ph = Number(sim.p_home_win), tie = Number(sim.p_tie) || 0;
+      return Number.isFinite(ph) ? { p: Math.max(0, (t.isHome ? ph : 1 - ph) - tie / 2), push: tie, about: false } : null;
+    }
+    if (t.kind === "spread") {
+      const mh = Array.isArray(sim.margin_hist) ? sim.margin_hist : [];
+      if (mh.length < 3) return null;
+      const off = (mh.length - 1) / 2;
+      let won = 0, push = 0, all = 0;
+      mh.forEach((c, i) => {
+        const n = Number(c) || 0, m = (i - off) * (t.isHome ? 1 : -1) + t.line;
+        all += n;
+        if (m > 0) won += n; else if (m === 0) push += n;
+      });
+      return all ? { p: won / all, push: push / all, about: Math.abs(t.line) >= off } : null;
+    }
+    if (t.kind !== "total") return null;
+    if (Number(sim.total) === t.line && Number.isFinite(Number(sim.p_over)) && !Number.isInteger(t.line)) {
+      const po = Number(sim.p_over);
+      return { p: t.over ? po : Math.max(0, 1 - po), push: 0, about: false };
+    }
+    const th = Array.isArray(sim.total_hist) ? sim.total_hist : [];
+    if (!th.length) return null;
+    let over = 0, at = 0, all = 0;
+    const bucketed = Array.isArray(th[0]);
+    if (bucketed) {
+      th.forEach(([s, c]) => {
+        const n = Number(c) || 0, lo = Number(s);
+        all += n;
+        for (let k = lo; k < lo + 3; k++) {
+          if (k > t.line) over += n / 3; else if (k === t.line) at += n / 3;
+        }
+      });
+    } else {
+      th.forEach((c, k) => { const n = Number(c) || 0; all += n; if (k > t.line) over += n; else if (k === t.line) at += n; });
+    }
+    if (!all) return null;
+    return { p: t.over ? over / all : Math.max(0, (all - over - at) / all), push: at / all, about: bucketed };
+  }
+  // the game shown on the Sim Games page that fits the pick (FIT_ORDER), or "" when none of them has it coming in
+  function fitKind(t, sim) {
+    const reps = (sim && sim.replays) || {};
+    if (!t) return "";
+    const order = t.kind === "win" ? FIT_ORDER.win : t.kind === "spread" ? (t.line < 0 ? FIT_ORDER.fav : FIT_ORDER.dog)
+      : t.over ? FIT_ORDER.over : FIT_ORDER.under;
+    return order.find((k) => reps[k] && pickHits(t, reps[k])) || "";
+  }
+  // a moneyline's count split three ways: its side comfortably, its side narrowly, the other side (and a tie)
+  function winSplit(t, sim, league) {
+    const mh = Array.isArray(sim.margin_hist) ? sim.margin_hist : [];
+    if (t.kind !== "win" || mh.length < 3) return null;
+    const off = (mh.length - 1) / 2, by = CLEAR_BY[league] || 8;
+    const out = { big: 0, close: 0, lose: 0, tie: 0, all: 0, by };
+    mh.forEach((c, i) => {
+      const n = Number(c) || 0, m = (i - off) * (t.isHome ? 1 : -1);
+      out.all += n;
+      if (m >= by) out.big += n; else if (m > 0) out.close += n; else if (m < 0) out.lose += n; else out.tie += n;
+    });
+    return out.all ? out : null;
+  }
+  const breakEven = (o) => {
+    const v = Number(o);
+    return !Number.isFinite(v) || v === 0 ? null : v < 0 ? -v / (-v + 100) : 100 / (v + 100);
+  };
+  function pickSimsHTML(b, sim, t, kind, recap, league, slug) {
+    const n = Number(sim.trials) || 10000, many = (x) => Math.round(x).toLocaleString("en-US");
+    const share = pickShare(t, sim);
+    const other = t.isHome ? sim.away : sim.home;
+    const lineTxt = (x) => `${x > 0 ? "+" : ""}${x}`;
+    let said = "";
+    if (share && t.kind === "win") said = `${esc(t.team)} won ${many(share.p * n)} of the ${many(n)} simulated games.`;
+    else if (share && t.kind === "spread") {
+      said = `${esc(t.team)} covered ${esc(lineTxt(t.line))} in ${share.about ? "about " : ""}${many(share.p * n)} of the ${
+        many(n)} simulated games${share.push >= 0.0005 ? `, with ${many(share.push * n)} landing on it` : ""}.`;
+    } else if (share && t.kind === "total") {
+      said = `The game went ${t.over ? "over" : "under"} ${esc(t.line)} in ${share.about ? "about " : ""}${many(share.p * n)} of the ${
+        many(n)} simulated games${share.push >= 0.0005 ? `, with ${share.about ? "about " : ""}${many(share.push * n)} landing on it` : ""}.`;
+    }
+    const chance = Number(b.kind === "game" ? b.model_prob : b.win_prob);
+    const need = breakEven(b.odds);
+    const vs = [Number.isFinite(chance) ? `our chance ${pct(chance)}` : "",
+      need != null && b.odds ? `the price ${esc(typeof oddsTxt === "function" ? oddsTxt(b.odds) : lineTxt(b.odds))} needs ${pct(need)} to break even` : ""]
+      .filter(Boolean);
+    const split = winSplit(t, sim, league);
+    const splitTxt = split ? [`${esc(t.team)} by ${split.by} or more ${pct(split.big / split.all)}`,
+      `${esc(t.team)} by ${split.by - 1 === 1 ? "1" : `1–${split.by - 1}`} ${pct(split.close / split.all)}`,
+      `${esc(other)} ${pct(split.lose / split.all)}`, split.tie ? `tied ${pct(split.tie / split.all, 1)}` : ""].filter(Boolean).join(" · ") : "";
+    const g = kind ? sim.replays[kind] : null;
+    let fit = "";
+    if (g) {
+      const kn = Math.round((Number(g.share) || 0) * n);
+      const winner = Number(g.home) > Number(g.away) ? sim.home : sim.away;
+      const note = kind === "typical" ? `the game nearest the middle of all ${many(n)}, one of ${esc(winner)}’s ${many(kn)} wins`
+        : kind === "upset" ? `the most typical of ${esc(winner)}’s ${many(kn)} wins as the underdog`
+        : `the most typical of the ${many(kn)} games like it`;
+      fit = `<div class="pps-fit">
+        <div class="pps-fit-h">The game that fits this pick: <b>${esc(FIT_WORDS[kind] || kind)}</b><small>${note}</small></div>
+        <div class="pps-final"><span>${mark(sim.away, 28)}<b>${esc(sim.away)}</b> ${esc(g.away)}</span><i>–</i>
+          <span>${esc(g.home)} <b>${esc(sim.home)}</b>${mark(sim.home, 28)}</span></div>
+        ${recap ? `<div class="pps-recap">${recap}</div>` : ""}
+        <div class="pps-links"><a class="btn pps-watch" href="#sim/${esc(league)}/${esc(slug)}/${esc(kind)}">▶ Watch this game</a>
+          <a class="btn-quiet" href="#sim/${esc(league)}/${esc(slug)}">All ${many(n)} games ›</a></div></div>`;
+    } else if (share) {
+      fit = `<p class="pps-lede">None of the games shown on the Sim Games page has this pick coming in.
+        <a href="#sim/${esc(league)}/${esc(slug)}">See them ›</a></p>`;
+    }
+    const big = share ? `<b class="pps-big">${pct(share.p)}</b>` : "";
+    const avg = !share && t.kind === "team_total" && sim.points
+      ? `The sims had ${esc(t.team)} scoring ${esc(Number(sim.points[t.isHome ? "home" : "away"]).toFixed(1))} a game on average.` : "";
+    return `<div class="card pps">
+      ${said || avg ? `<div class="pps-top">${big}<span>${said || avg}</span></div>` : ""}
+      ${share ? `<div class="pps-bar" role="img" aria-label="${pct(share.p)}"><i style="width:${(100 * share.p).toFixed(1)}%"></i></div>` : ""}
+      ${vs.length ? `<p class="pps-vs">${vs.join(" · ")}</p>` : ""}
+      ${splitTxt ? `<p class="pps-vs">${splitTxt}</p>` : ""}
+      ${fit}
+      <p class="pps-note">The sims are played from this game’s line and our board’s projections, so their count follows the
+        market’s number rather than checking it: what they add is how the game gets there.</p></div>`;
+  }
+  function pickSims(el, b, league) {
+    if (!el || !b) return;
+    const lg = String(league || appState().sport || "");
+    if (!PICK_SIM_LEAGUES.includes(lg)) return;
+    setLeague(lg);
+    const g = boardGames().find((x) => x.away === b.away && x.home === b.home)
+      || (b.away && b.home && b.date ? { away: b.away, home: b.home, date: b.date } : null);
+    if (!g) return;
+    const slug = slugOf(g);
+    // the count is the file's own (every league plays 10,000), said once the file is read
+    const headOf = (n) => `<div class="section-title">What the sims say <span class="sub">— the ${n
+      ? `${Number(n).toLocaleString("en-US")} ` : ""}simulated games behind this pick</span></div>`;
+    let head = headOf(0);
+    el.innerHTML = `${head}<div class="card pps sg-wait"><span class="sg-spin"></span>Reading the simulated games…</div>`;
+    Promise.all([loadSim(fileFor(g)), skippedOf(g)]).then(([doc, why]) => {
+      if (!el.isConnected) return;
+      setLeague(lg);
+      if (!doc || doc.error) {
+        const locked = doc && doc.error === "locked";
+        el.innerHTML = `${head}<div class="card pps${locked ? " ms-locked sg-locked" : ""}">${locked
+          ? `<p class="pps-lede">Members see how often this pick came in across the 10,000 simulated games, and watch the game
+            that fits it.</p>${lockedHTML(g)}`
+          : `<p class="pps-lede">${esc(notYet(why, "The sims have not played this game yet. They play every game on the board 10,000 times, the soonest first; this section fills in when its turn comes."))}</p>`}</div>`;
+        return;
+      }
+      const t = pickTermsOf(b, doc);
+      if (!t) { el.innerHTML = ""; return; }
+      head = headOf(Number(doc.trials) || 10000);
+      const kind = fitKind(t, doc);
+      const game = kind ? doc.replays[kind] : null;
+      const draw = (recap) => { if (el.isConnected) el.innerHTML = head + pickSimsHTML(b, doc, t, kind, recap, lg, slug); };
+      if (!game) { draw(""); return; }
+      if (lg === "nfl" || lg === "cfb") { draw(recapOf(doc, game)); return; }
+      // the game in brief comes with its league's viewer (loaded the first time): the game first, then its words
+      const [js, name] = lg === "nhl" ? ["js/simrink.js", "QBSimRink"] : lg === "mlb" ? ["js/simdiamond.js", "QBSimDiamond"]
+        : ["js/simcourt.js", "QBSimCourt"];
+      const tell = () => { try { return window[name].recapOf(doc, game) || ""; } catch (e) { return ""; } };
+      if (window[name] && window[name].recapOf) { draw(tell()); return; }
+      draw("");
+      if (typeof loadRoom === "function") {
+        loadRoom(js).then((ok) => { if (ok && window[name] && window[name].recapOf) draw(tell()); });
+      }
+    });
+  }
+
   window.renderSim = renderSim;
   // the NHL's viewer (js/simrink.js), the NBA's (js/simcourt.js), the UFC's (js/simfight.js) and the MLB's
   // (js/simdiamond.js) draw with these
-  const KIT = { loadSim, fileFor, teamInfo, brandColours, mark, lockedHTML: (g) => lockedHTML(g), skippedOf, notYet };
+  const KIT = { loadSim, fileFor, teamInfo, brandColours, mark, lockedHTML: (g) => lockedHTML(g), skippedOf, notYet,
+    startKind, urlKind: () => START_KIND };
 
-  window.QBSim = { mount, fileFor, boxThrough, words, frame,
-    _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
+  window.QBSim = { mount, fileFor, boxThrough, words, frame, pickSims,
+    _test: { pickTermsOf, pickHits, pickShare, fitKind, winSplit, pickSimsHTML, banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
       qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, sinkerOf, watchKinds, watchSlipHTML, watchKind, conditionsNote, wxWords, turfOf,
       builderHTML, wxPlayWords, wxTagOf,
       buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,

@@ -338,6 +338,7 @@ function renderGameBetPage(b) {
       ${s ? gameBetChart(b) : `
       ${panelEmpty("No recent results for this team yet — the chart needs at least three games we have ingested.")}`}
     </article>
+    <div id="pp-sims"></div>
 
     ${logRows ? `<div class="section-title">Last ${rows.length} game${
       rows.length === 1 ? "" : "s"}
@@ -350,6 +351,16 @@ function renderGameBetPage(b) {
   const bk = document.getElementById("pp-back");
   if (bk) bk.addEventListener("click", detailBack);
   if (typeof fillMeters === "function") fillMeters(host);
+  /* WHAT THE SIMS SAY (Ethan, 2026-12-02, beside DET ML −245: "when u click on a money line ... it shows why the
+     outcome of the sim that makes the most sense and matches the money line"): how often this pick came in across the
+     game's 10,000 simulations and the game shown that fits it (js/simgame.js pickSims), drawn when the sim room and
+     the game's file arrive. */
+  const simsEl = host.querySelector("#pp-sims");
+  if (simsEl && typeof loadRoom === "function") {
+    loadRoom("js/simgame.js", "css/simgame.css").then((ok) => {
+      if (ok && simsEl.isConnected && window.QBSim && window.QBSim.pickSims) window.QBSim.pickSims(simsEl, b, state.sport);
+    });
+  }
 }
 
 /* The tiles a Most Likely pick leads with: its chance (the hero — the

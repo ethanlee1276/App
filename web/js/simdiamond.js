@@ -352,7 +352,10 @@
 
   function build(el, sim, head, file, boardGame) {
     const prev = ACTIVE && ACTIVE.sim && ACTIVE.sim.key === sim.key && ACTIVE.sim.home === sim.home && ACTIVE.file === file ? ACTIVE : null;
-    const st = prev ? Object.assign(prev, { el }) : stateFor(sim, "typical", file, boardGame);
+    // a link naming a kind opens on it, even over the same game left playing another (js/simgame.js START_KIND)
+    const want = KIT && KIT.startKind ? KIT.startKind(sim) : "typical";
+    const st = prev && (!(KIT && KIT.urlKind && KIT.urlKind()) || prev.kind === want) ? Object.assign(prev, { el })
+      : stateFor(sim, want, file, boardGame);
     st.el = el;
     st.brand = KIT.brandColours(KIT.teamInfo(sim.away), KIT.teamInfo(sim.home));
     ACTIVE = st;
@@ -984,7 +987,7 @@
     </div>`;
   }
 
-  window.QBSimDiamond = { mount, build,
+  window.QBSimDiamond = { mount, build, recapOf,
     _test: { stepsOf, tally, dOf, eventOf, countOf, bannerFor, stateFor, statsHTML, basesOf, picksNowHTML,
       renderOrder, touchOf, recapOf } };
 })();

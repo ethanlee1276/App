@@ -9974,6 +9974,29 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **A football moneyline against its own spread, measured; nothing changed** (today). "I feel like our sims
+  could help with those" (Most Likely and moneylines). Basketball's, hockey's and baseball's sims are set to
+  the market's own win chance, so their count of a side's wins is the market's number back; football's are
+  set to the spread and total, so theirs is the spread's own win chance. mlspreadfit.py measures that on the
+  closing lines (nflverse, 2009-2026, 4,794 games, walk-forward fit): the spread's chance and the moneyline's
+  are equally good (Brier 0.20986 against 0.20988, blended 0.20974); the favourite's moneyline when cheaper
+  than its spread by 2 points or more +0.35% (1,048, up 12 seasons of 18), within -3.69%, dearer -4.32%
+  (810, up 5 of 18). 1.4 standard errors: not proven, so no rule. The record's own lever is price (Most
+  Likely within our number +1.65%, above it -1.59%). Whether a pick priced above our number is still shown
+  as a Top Pick (DET ML -245, 'take at -214 or better', #1 on the game page) is a posted-pick rule: yours.
+- **What the sims say, on a game pick's page** (today). Beside DET ML -245: "when u click on a money line
+  ... it shows why the outcome of the sim that makes the most sense and matches the money line". A game pick's
+  page (js/detail.js renderGameBetPage) now reads the game's sim file (js/simgame.js pickSims): the pick's count
+  across the 10,000 (pickShare: a side's own wins off margin_hist, the same count its typical game or upset is
+  one of, a football tie for neither; a spread off margin_hist; a total off p_over at the game's line, otherwise
+  total_hist, read evenly inside football's and basketball's three-point buckets), our chance and the price's
+  break-even, a moneyline's split (winSplit: by CLEAR_BY or more, by less, lost, tied), and the game shown that
+  fits it (fitKind: the typical game for the favourite, the upset for the underdog, FIT_ORDER for a spread or a
+  total) told in brief (each league's recapOf) with a link that opens it on its kind (#sim/<league>/<game>/<kind>,
+  START_KIND; every viewer's build starts on KIT.startKind). The section says the count follows the market's
+  number: the sims calibrate to the line, so they show how the pick comes in, not a second opinion on it.
+  Checked in a browser at iPad width in all seven leagues (moneyline both sides, spread, total; no errors, nothing
+  off-screen, the link opens the game).
 - **Tonight's games first in the sim lane** (today). The lane has what the builds leave of the box's one core
   (SIM_NICE 17 under CHILD_NICE 10: the college pass at 12:25 box time used 160 s of CPU in about 1,370 s), and each
   round gave every league with games left a pass: the NFL's 12 games two to five days off (334 s a pass) beside 53

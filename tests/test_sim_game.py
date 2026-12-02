@@ -1040,6 +1040,114 @@ def test_the_game_in_brief_tells_the_final_the_go_ahead_score_and_the_leaders():
             '</details>') in js
 
 
+def test_a_pick_page_shows_the_sims_count_and_the_game_that_fits_it():
+    """2026-12-02 (js/simgame.js pickSims; Ethan, beside DET ML −245: "when u click on a money line ... it shows why the
+    outcome of the sim that makes the most sense and matches the money line"). On a game pick's page the file says how
+    often the pick came in (its own win, cover and over counts) and which game shown fits it: the typical game for the
+    favourite's moneyline, the upset for the underdog's, the first shown game a spread or a total comes in in; the link
+    opens that game on its kind, and the section says the count follows the market's number."""
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    sim = _run()
+    js = (ROOT / "web" / "js" / "simgame.js").read_text()
+    fav = sim["home"] if sim["p_home_win"] >= 0.5 else sim["away"]
+    dog = sim["away"] if fav == sim["home"] else sim["home"]
+    rows = {"fav_ml": {"bet_type": "moneyline", "team": fav, "away": sim["away"], "home": sim["home"], "odds": -245,
+                       "kind": "game", "model_prob": 0.68},
+            "dog_ml": {"bet_type": "moneyline", "team": dog, "away": sim["away"], "home": sim["home"], "odds": 200},
+            "spread": {"bet_type": "spread", "team": sim["home"], "line": sim["spread"], "away": sim["away"],
+                       "home": sim["home"]},
+            "over": {"bet_type": "total", "side": "Over", "line": sim["total"], "away": sim["away"],
+                     "home": sim["home"]},
+            "alt_under": {"bet_type": "total", "side": "Under", "line": float(sim["total"]) + 7.0, "away": sim["away"],
+                          "home": sim["home"]},
+            "team_total": {"bet_type": "team_total", "team": sim["home"], "side": "Over", "line": 20.5,
+                           "away": sim["away"], "home": sim["home"]},
+            "prop": {"market": "pass_yds", "player": "Home Passer", "away": sim["away"], "home": sim["home"]}}
+    prog = ("global.window = global; global.document = { addEventListener() {} };\n"
+            "global.escapeHtml = (s) => String(s);\n" + js + "\n"
+            "const I = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T = window.QBSim._test; T.setLeague('nfl');\n"
+            "const out = {};\n"
+            "for (const [k, b] of Object.entries(I.rows)) {\n"
+            "  const t = T.pickTermsOf(b, I.sim);\n"
+            "  const kind = T.fitKind(t, I.sim);\n"
+            "  out[k] = { t, share: T.pickShare(t, I.sim), kind,\n"
+            "    html: t ? T.pickSimsHTML(b, I.sim, t, kind, 'RECAP', 'nfl', 'awy-hom-1207') : '' };\n"
+            "}\n"
+            "out.hist = T.pickShare({ kind: 'total', over: true, line: 3.5 },\n"
+            "  { total_hist: [3, 10, 20, 30, 25, 12] });\n"
+            "out.buckets = T.pickShare({ kind: 'total', over: true, line: 43.5 },\n"
+            "  { total_hist: [[42, 30], [45, 30]] });\n"
+            "out.split = T.winSplit({ kind: 'win', isHome: true }, { margin_hist: [1, 1, 2, 3, 2] }, 'nhl');\n"
+            "process.stdout.write(JSON.stringify(out));")
+    r = _js(node, prog, input=json.dumps({"sim": sim, "rows": rows}), capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr[-2000:]
+    got = json.loads(r.stdout)
+    n = sim["trials"]
+    # a moneyline's count is the file's own: a side's own wins off its margins (football's p_home_win counts a tie
+    # as half a home win), the same count the favourite's typical game and the underdog's upset are one of
+    mh, mid = sim["margin_hist"], (len(sim["margin_hist"]) - 1) // 2
+    home_w, ties = sum(mh[mid + 1:]), mh[mid]
+    fav_w = home_w if fav == sim["home"] else n - home_w - ties
+    assert abs(fav_w / n - ((sim["p_home_win"] if fav == sim["home"] else 1 - sim["p_home_win"])
+                            - sim["p_tie"] / 2)) < 6e-5, (fav_w, sim["p_home_win"], sim["p_tie"])
+    assert abs(got["fav_ml"]["share"]["p"] - fav_w / n) < 1e-9 and got["fav_ml"]["kind"] == "typical"
+    assert abs(got["dog_ml"]["share"]["p"] - (n - fav_w - ties) / n) < 1e-9
+    assert abs(got["fav_ml"]["share"]["push"] - ties / n) < 1e-9
+    assert got["dog_ml"]["kind"] == ("upset" if "upset" in sim["replays"] else ""), got["dog_ml"]["kind"]
+    html = got["fav_ml"]["html"]
+    flat = " ".join(html.split())
+    assert f"{fav} won {fav_w:,} of the {n:,} simulated games." in html, flat[:400]
+    assert f"one of {fav}’s {int(sim['replays']['typical']['share'] * n + 0.5):,} wins" in html
+    assert int(sim["replays"]["typical"]["share"] * n + 0.5) == fav_w, "the count and the typical game's agree"
+    assert "our chance 68%" in html and "needs 71% to break even" in html
+    assert "the typical game" in html and "#sim/nfl/awy-hom-1207/typical" in html and "RECAP" in html
+    assert "follows the market’s number rather than checking it" in flat
+    typ = sim["replays"]["typical"]
+    assert f"<b>{sim['away']}</b> {typ['away']}" in html and f"{typ['home']} <b>{sim['home']}</b>" in html
+    # a spread off the file's margins: at the game's own line, the file's own cover count
+    sp = got["spread"]
+    assert abs(sp["share"]["p"] - sim["p_home_cover"]) < 6e-5 and abs(sp["share"]["push"] - sim["p_push"]) < 6e-5
+    if sp["kind"]:
+        g = sim["replays"][sp["kind"]]
+        assert g["home"] - g["away"] + sim["spread"] > 0, sp
+    # the game's total at its own line is the file's own over count; another line is read off the totals, about
+    assert abs(got["over"]["share"]["p"] - sim["p_over"]) < 1e-9 and got["over"]["share"]["about"] is False
+    alt = got["alt_under"]["share"]
+    assert alt["about"] is True and alt["p"] > got["over"]["share"]["p"] - 0.5
+    if got["over"]["kind"]:
+        g = sim["replays"][got["over"]["kind"]]
+        assert g["home"] + g["away"] > sim["total"]
+    # one side's own total has no count in the file: the section says what the sims averaged instead
+    assert got["team_total"]["share"] is None and "scoring" in got["team_total"]["html"]
+    # a player's prop is not a game pick
+    assert got["prop"]["t"] is None and got["prop"]["html"] == ""
+    # a total's own count (the NHL's, MLB's: each total kept) and football's three-point buckets, read evenly
+    assert abs(got["hist"]["p"] - (25 + 12) / 100) < 1e-9 and got["hist"]["about"] is False
+    assert abs(got["buckets"]["p"] - 40 / 60) < 1e-9 and got["buckets"]["about"] is True
+    # the moneyline's split, the NHL's "by 2 or more": margins -2..2 kept 1, 1, 2, 3, 2 → home by 2 or more: 2,
+    # by 1: 3, lost: 1 + 1, tied: 2
+    s = got["split"]
+    assert (s["big"], s["close"], s["lose"], s["tie"], s["by"]) == (2, 3, 2, 2, 2), s
+
+
+def test_a_link_to_a_kind_of_game_opens_on_it():
+    """2026-12-02: "#sim/<league>/<game>/<kind>" (a pick page's link to the game that fits its pick) starts every
+    league's viewer on that kind; a kind the file has not got, or none, opens the typical game, as before."""
+    js = (ROOT / "web" / "js" / "simgame.js").read_text()
+    assert "START_KIND = parts.length >= 3 && /^[a-z]+$/.test(parts[parts.length - 1]) ? parts.pop() : \"\";" in js
+    assert "(have.dataset.kind || \"\") === START_KIND" in js
+    assert "startKind, urlKind: () => START_KIND" in js
+    for name in ("simcourt", "simrink", "simdiamond", "simfight"):
+        src = (ROOT / "web" / "js" / f"{name}.js").read_text()
+        assert 'const want = KIT && KIT.startKind ? KIT.startKind(sim) : "typical";' in src, name
+        assert "stateFor(sim, \"typical\"" not in src, name
+    assert "pickSims(simsEl, b, state.sport)" in (ROOT / "web" / "js" / "detail.js").read_text()
+
+
 def test_a_reader_follows_a_player_through_the_game():
     """2026-12-02: a row of the live box panel follows its man (js/simgame.js renderBox, wire), and "Next touch" jumps
     to his next play: his carry, his throw or the sack he took, a ball thrown to him, his kick (touchOf). Played on
