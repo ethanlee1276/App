@@ -149,6 +149,22 @@
     } else refreshWhenHidden();
   });
 
+  navigator.serviceWorker.addEventListener("controllerchange", function () {
+    if (!hadWorker) { hadWorker = true; return; }
+    stale = true;
+    // A page that already failed to draw (app.js crashNote sets QB_CRASHED)
+    // has nothing left to lose: it becomes the new version at once, touched
+    // or not.
+    if (window.QB_CRASHED) { window.QB_STALE = true; reloadNow(); return; }
+    // app.js's rooms read this: a room fetched now would be the new
+    // version's, so a page asked for on this one reloads instead (loadRoom).
+    // Its crash note reads it too: a fault on a stale page reloads.
+    window.QB_STALE = true;
+    if (!touched && document.visibilityState === "visible") { reloadNow(); return; }
+    offer();
+    refreshWhenHidden();
+  });
+
   /* A NEW VERSION, NOW (app.js crashNote and its Reload button). A page
    * that has already failed to draw may be the old version — the copy the
    * installed app kept — so it asks for the newest worker at once, past the
@@ -172,20 +188,4 @@
   };
   // The one guarded door, for app.js's Reload as well.
   window.QB_RELOAD = reloadNow;
-
-  navigator.serviceWorker.addEventListener("controllerchange", function () {
-    if (!hadWorker) { hadWorker = true; return; }
-    stale = true;
-    // A page that already failed to draw (app.js crashNote sets QB_CRASHED)
-    // has nothing left to lose: it becomes the new version at once, touched
-    // or not.
-    if (window.QB_CRASHED) { window.QB_STALE = true; reloadNow(); return; }
-    // app.js's rooms read this: a room fetched now would be the new
-    // version's, so a page asked for on this one reloads instead (loadRoom).
-    // Its crash note reads it too: a fault on a stale page reloads.
-    window.QB_STALE = true;
-    if (!touched && document.visibilityState === "visible") { reloadNow(); return; }
-    offer();
-    refreshWhenHidden();
-  });
 })();
