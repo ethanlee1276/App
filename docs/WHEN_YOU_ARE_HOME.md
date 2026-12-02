@@ -9974,6 +9974,15 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **A basketball slate's rates kept between passes** (today). The first college pass on the longer budget
+  (12:25 box time) played 2 new games, read_s 207 of which read_parts data 200.4, board 0.2, slate 6.6: the history
+  (engine/simcourtboard.player_rates: two seasons of logs and shots for 120 teams) was read again every pass.
+  simgame_build.kept_rates keeps {team: {player: rates}} in simrates_{league}.json beside the pass's state, stamped
+  (rates_stamp) with the league, seasons, the game logs' and the shot table's newest rowid and the day, for
+  RATES_KEEP_S (6 h); a pass reads only teams it does not hold. player_rates reads a team off its own rows (a
+  player's newest club is judged against all clubs either way), so a team's kept rates equal a fresh read; the build
+  test's second pass reads 0 teams and keeps the game with its key unchanged. read_parts.teams_read says how many
+  a pass read. NBA and WNBA passes use it too.
 - **Football sim tabs on the Sim Games page** (today; Ethan's screenshot from an iPad: "null is not an object
   (evaluating 'st.el.querySelector(".section-title").outerHTML')"). The page mounts the viewer bare (no heading,
   simgame.js sim page ctx.bare), and the football viewer's kind tab rebuilt it under the heading it read back off

@@ -359,9 +359,58 @@ def test_the_build_plays_a_college_board_into_the_members_folder():
         noted = json.loads(state.read_text())
         assert noted["played"] == 1 and noted["files"] == 1 and set(noted) <= set(SB.STATE_KEYS)
         assert noted["missing"] == 1
-        # where the read went (the board's file, the history, every game's inputs) and the budget the pass had
-        assert set(noted["read_parts"]) == {"board", "data", "slate"} and noted["budget"] == 0, noted
-        assert all(v >= 0 for v in noted["read_parts"].values())
+        # where the read went (the board's file, the history, every game's inputs, the teams read) and the budget
+        assert set(noted["read_parts"]) == {"board", "data", "slate", "teams_read"} and noted["budget"] == 0, noted
+        assert all(v >= 0 for v in noted["read_parts"].values()) and noted["read_parts"]["teams_read"] == 3
+        # A SECOND PASS ON THE SAME HISTORY (simgame_build.kept_rates): every team's rates kept from the first, none
+        # read again, and the game kept as it was played (its key unchanged by the rates' round trip through the file)
+        r2 = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
+        assert r2.returncode == 0, r2.stdout + r2.stderr
+        again = json.loads(state.read_text())
+        assert again["read_parts"]["teams_read"] == 0 and again["played"] == 0 and again["kept"] == 1, again
+        assert state.with_name("simrates_cbb.json").exists()
+
+
+def test_a_slate_s_rates_are_kept_between_passes():
+    """2026-12-02 (simgame_build.kept_rates; the heartbeat's read_parts: college basketball's history read was 200 s of
+    a 207 s read, every pass): each team's rates kept with what they were read from; a pass whose teams are all kept
+    reads none, one with a new team reads only it, and a newer row, a stale file, no file or a broken one reads them."""
+    import sqlite3
+    import simgame_build as B
+    calls = []
+
+    def fake(conn, teams, seasons, league="nba", **kw):
+        calls.append(sorted(teams))
+        return {t: {f"{t} man": {"min": 30.0, "fga": 0.4, "zones": [1, 2, 3, 4, 5]}} for t in teams}
+    real = CB.player_rates
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE player_game_logs (sport TEXT, player TEXT)")
+    conn.execute("CREATE TABLE cbb_shots (player TEXT)")
+    conn.execute("INSERT INTO player_game_logs VALUES ('cbb', 'a')")
+    seasons = (2025, 2026)
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "simrates_cbb.json"
+        CB.player_rates = fake
+        try:
+            r1, n1 = B.kept_rates(conn, "cbb", ["AAA", "BBB"], seasons, path, now=1000.0)
+            assert n1 == 2 and calls == [["AAA", "BBB"]] and path.exists()
+            r2, n2 = B.kept_rates(conn, "cbb", ["BBB"], seasons, path, now=1100.0)
+            assert n2 == 0 and r2 == {"BBB": r1["BBB"]} and len(calls) == 1, "a slate's teams all kept: none read"
+            r3, n3 = B.kept_rates(conn, "cbb", ["BBB", "CCC"], seasons, path, now=1200.0)
+            assert n3 == 1 and calls[-1] == ["CCC"] and r3["BBB"] == r1["BBB"], "a new team reads only itself"
+            conn.execute("INSERT INTO player_game_logs VALUES ('cbb', 'b')")     # a box score lands
+            assert B.kept_rates(conn, "cbb", ["AAA", "BBB"], seasons, path, now=1300.0)[1] == 2, "a newer row: all"
+            stale = 1300.0 + B.RATES_KEEP_S + 1
+            assert B.kept_rates(conn, "cbb", ["AAA"], seasons, path, now=stale)[1] == 1, "too old: read again"
+            assert B.kept_rates(conn, "cbb", ["AAA"], seasons, None, now=0.0)[1] == 1, "no file: every team read"
+            path.write_text("{not json")
+            assert B.kept_rates(conn, "cbb", ["AAA"], seasons, path, now=5.0)[1] == 1, "a broken file is read past"
+            # what a kept file says it was read from: the league, the seasons, both tables' newest rows, the day
+            stamp = B.rates_stamp(conn, "cbb", seasons)
+            assert stamp[:4] == ["cbb", [2025, 2026], 2, None] and len(stamp[4]) == 10, stamp
+            assert B.rates_stamp(conn, "wnba", seasons)[3] is None, "a league with no shot table"
+        finally:
+            CB.player_rates = real
 
 
 def test_college_passes_get_the_longer_budget():

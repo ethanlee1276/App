@@ -101,6 +101,57 @@ def index_name(league: str = "nfl") -> str:
     return f"{league if league in LEAGUES else 'nfl'}_simindex.json"
 
 
+#: A SLATE'S RATES KEPT BETWEEN PASSES (2026-12-02; the heartbeat's read_parts on a 60-game Wednesday: college
+#: basketball's history read was 200 s of a 207 s read, every pass, while no box score had landed). Each team's players'
+#: rates (engine/simcourtboard.player_rates, which reads a team's rates off that team's own rows alone) are kept beside
+#: the pass's counts with what they were read from: the league, the seasons, the newest row in the game logs and in the
+#: league's shot table, and the day. A pass whose teams are all kept reads none again; one with new teams reads only
+#: those; a newer row in either table, a new day or RATES_KEEP_S on the clock reads them all.
+RATES_KEEP_S = 6 * 3600
+
+
+def rates_stamp(conn, league: str, seasons) -> list:
+    """What a kept slate's rates were read from (`kept_rates`): the league, the seasons, the newest game-log row, the
+    newest row in the league's shot table (None without one) and the day."""
+    from engine import simcourtboard as CB
+    logs = conn.execute("SELECT MAX(rowid) FROM player_game_logs").fetchone()[0]
+    shots, table = None, CB.SHOT_TABLE.get(str(league))
+    if table:
+        try:
+            shots = conn.execute(f"SELECT MAX(rowid) FROM {table}").fetchone()[0]
+        except Exception:                                   # noqa: BLE001 — no shot table: the logs alone
+            shots = None
+    return [str(league), [int(x) for x in seasons], logs, shots, dt.date.today().isoformat()]
+
+
+def kept_rates(conn, league: str, teams, seasons, path, now: float | None = None) -> tuple[dict, int]:
+    """``({team: {name: rates}}`` for ``teams``, how many teams were read now)``: the kept rates where they were read
+    from what the tables hold now (`rates_stamp`) inside RATES_KEEP_S, the rest read (engine/simcourtboard
+    .player_rates) and kept at ``path`` (None: none kept, every team read). Never raises for its file."""
+    from engine import simcourtboard as CB
+    now = time.time() if now is None else float(now)
+    stamp = rates_stamp(conn, league, seasons) if path else None
+    kept, at = {}, now
+    if path:
+        try:
+            doc = json.loads(Path(path).read_text(encoding="utf-8"))
+            if doc.get("stamp") == stamp and 0 <= now - float(doc.get("at") or 0.0) < RATES_KEEP_S:
+                kept, at = dict(doc.get("rates") or {}), float(doc["at"])
+        except (OSError, ValueError, TypeError, KeyError):
+            kept, at = {}, now
+    missing = [t for t in teams if t not in kept]
+    if missing:
+        kept.update(CB.player_rates(conn, missing, seasons, league=league))
+        if path:
+            try:
+                tmp = Path(path).with_name(Path(path).name + ".tmp")
+                tmp.write_text(json.dumps({"stamp": stamp, "at": at, "rates": kept}), encoding="utf-8")
+                os.replace(tmp, path)
+            except OSError:
+                pass
+    return {t: kept.get(t, {}) for t in teams}, len(missing)
+
+
 def spent(t_play: float, budget: float, played: int, now: float | None = None) -> bool:
     """Whether a pass may start no more games: never before it has played one, then once ``budget`` seconds have
     passed since its slate was read (``t_play``, time.monotonic's). A budget below zero starts none (a pass asked to
@@ -617,7 +668,8 @@ def main(argv=None) -> int:
             # every player's rates, his zones and spots and when in a game his shots come (his share of the floor
             # through it), read once for the slate (player_game_logs; nba_shots, college's cbb_shots; the WNBA's logs
             # alone)
-            rates = CB.player_rates(conn, teams, seasons, league=league)
+            rates, rates_read = kept_rates(conn, league, teams, seasons,
+                                           Path(state).with_name(f"simrates_{league}.json") if state else None)
         elif diamond:
             # each hitter's and pitcher's plate appearances by hand and where his balls in play go, each pitcher's
             # mix, the steals and each club's bullpen, read once for the slate (mlb_pa, mlb_pitches, mlb_bat_games)
@@ -760,6 +812,9 @@ def main(argv=None) -> int:
     # where the read went: the board's file, the history, every game's inputs and key (the heartbeat's read_parts)
     read_parts = {"board": round(t_board - t0, 1), "data": round(t_data - t_board, 1),
                   "slate": round(t_play - t_data, 1)}
+    if hoops:
+        # how many of the slate's teams were read this pass, the rest kept from an earlier one (kept_rates)
+        read_parts["teams_read"] = rates_read
     skipped = [{"file": fname, "away": g["away"], "home": g["home"], "date": g["date"],
                 "short": short_sides(g) if hoops or diamond else []}
                for g, fname, inputs, _t, _k, _h in slate if inputs is None]
