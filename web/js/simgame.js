@@ -1345,6 +1345,8 @@
     const prev = ACTIVE && ACTIVE.sim && ACTIVE.sim.key === sim.key && ACTIVE.sim.home === sim.home ? ACTIVE : null;
     const st = prev ? Object.assign(prev, { el }) : stateFor(sim, "typical");
     st.el = el;
+    // the heading it was built under, kept for a rebuild (a kind's tab): the Sim Games page's viewer has none (bare)
+    st.head = head || "";
     const away = teamInfo(sim.away), home = teamInfo(sim.home);
     st.colours = sideColours(away, home);
     st.brand = brandColours(away, home);
@@ -1410,7 +1412,10 @@
       if (k === st.kind) return;
       const fresh = stateFor(st.sim, k);
       Object.assign(st, { kind: k, game: fresh.game, i: 0, p: 0, playing: false, conf: [], hold: 0, _stats: null });
-      build(st.el, st.sim, st.el.querySelector(".section-title").outerHTML, {});
+      // THE HEADING IT WAS BUILT UNDER (2026-12-02; Ethan's screenshot: every kind's tab on the Sim Games page threw
+      // "null is not an object (evaluating 'st.el.querySelector(".section-title").outerHTML')" and drew nothing): that
+      // page's viewer is built bare, with no heading to read back
+      build(st.el, st.sim, st.head, {});
       play(st);
     }));
     const start = el.querySelector("#sg-start");

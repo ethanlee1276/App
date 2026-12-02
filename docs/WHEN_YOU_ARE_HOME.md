@@ -9974,6 +9974,14 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Football sim tabs on the Sim Games page** (today; Ethan's screenshot from an iPad: "null is not an object
+  (evaluating 'st.el.querySelector(".section-title").outerHTML')"). The page mounts the viewer bare (no heading,
+  simgame.js sim page ctx.bare), and the football viewer's kind tab rebuilt it under the heading it read back off
+  the page; the handler had already switched st.kind and st.game before it threw, so the page showed one game while
+  Play ran another. js/simgame.js build keeps st.head; the tab rebuilds with it. The basketball, hockey, baseball and
+  UFC viewers already guarded the read. Clicked through every button, tab and summary on each league's page in
+  Chromium (NFL, CFB, NBA, CBB, WNBA, NHL, MLB: 23-28 controls each, no error; the old code threw on all five other
+  tabs). tests/test_sim_game browser test now clicks a tab on the bare page.
 - **Big slates get longer passes** (today). launch._sim_budget: a league whose last pass left more than
   SIM_MANY_LEFT (15) games gets SIM_PASS_BUDGET_MANY_S (900 s) instead of SIM_PASS_BUDGET_S (300 s), under the same
   SIM_PASS_TIMEOUT_S. Why: the heartbeat at 10:04 box time had college basketball's pass at read_s 150, game_s 413,

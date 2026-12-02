@@ -1259,6 +1259,21 @@ def test_in_a_browser_the_viewer_plays_the_game():
                                 titled: !!b.querySelector('#sgp-viewer .section-title')};
                     }""")
                     assert opened["viewer"] and "at" in opened["head"] and not opened["titled"], opened
+                    # 2026-12-02 (Ethan's screenshot): the page's viewer is built bare, with no heading, and each kind's
+                    # tab rebuilt it under the heading it read back off the page: every tab threw and drew nothing
+                    switched = page.evaluate("""async () => {
+                        const b = document.getElementById('sim-body');
+                        const tabs = [...b.querySelectorAll('#sgp-viewer [data-sg-kind]')];
+                        const tab = tabs.find((t) => t.getAttribute('data-sg-kind') !== 'typical');
+                        if (!tab) return {kind: null, tabs: tabs.length};
+                        const kind = tab.getAttribute('data-sg-kind');
+                        tab.click();
+                        await new Promise((r) => setTimeout(r, 300));
+                        const on = b.querySelector('#sgp-viewer .sg-kind.on');
+                        return {kind, on: on && on.getAttribute('data-sg-kind'),
+                                titled: !!b.querySelector('#sgp-viewer .section-title')};
+                    }""")
+                    assert switched["kind"] and switched["on"] == switched["kind"] and not switched["titled"], switched
                     # no sideways scroll on a phone
                     wide = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
                     assert wide <= 1, (width, wide)
