@@ -9974,6 +9974,22 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Basketball defence by zone, behind a held-out gate; passer pairs refused for now** (today). "make sure we're
+  using all the data that we're using for our pick should also be used for the simulation as well ... figure out what
+  we're not using". Every basketball sim shot met one defence number (opp_efg). engine/courtfit reads the box's shot
+  tables (nba_shots, cbb_shots): each defence's makes allowed by zone over what its shooters' own rates expected (the
+  MAKE reading) and its tries allowed by zone over their own mixes (the MIX reading), each try predicted off the days
+  before its own only (`Walk`), shrunk by m tries (300 or 1000) and raised to w (0.5 or 1); the older season picks
+  (m, w), the newest judges, holding at z >= 2 on 20,000+ tries. Synthetic seasons: no zone effect, both fail (gains
+  -0.03 and -0.12 nats/1000); a 6% one, both hold (z 5.0, 10.7). engine/ideagate's new "zones" gate (nba, cbb;
+  elsewhere "another sport's"), engine/inventionfit's Thursday job (`python3 -m engine.courtfit --save`, seasons
+  streamed, never held), engine/wiremap row. A holding reading's factors (kept on disk against the season's newest
+  day: `factors`) reach simcourtboard.game_inputs as each club's "dzone", and simcourt plays them on the opponents'
+  shooters (their zone make rates and mix; the calibration keeps the level at the market's). Nothing moves until a
+  verdict holds: no "dzone" in the inputs, so no game is played again for it. Each pass reports `zones` on the
+  heartbeat ("unmeasured" until Thursday's run). Passer pairs (nba_shots.assist) refused for now: the table's pairs
+  are mostly shared minutes and the engine already picks from the four on the floor, so it waits for lineups.
+  tests/test_basketball_defence_by_zone.py.
 - **Every sim's kinds show a score a book lists** (today). "make sure you do our fix on the final scores for every
   single simulation, for every sport and every variation of simulation we have for the typical game and defensive
   battle ... some of the final scores I'm not even able to bet, as in they're locked, as in they probably won't

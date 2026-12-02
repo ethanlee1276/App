@@ -40,6 +40,11 @@ Likely read the same number:
     endgame   the final score's shape — score effects, the pulled goalie and
               the empty net — prices the puck line, the total and the
               moneyline (engine/nhl/endgame → nhl_build.game_bets)
+  the basketball Sim Games (NBA, college)
+    zones     each defence's makes and tries allowed by zone, over what its
+              shooters' own rates and mixes expected, played on its
+              opponents' shooters (engine/courtfit → simcourtboard →
+              simcourt; a reading at a time, a league at a time)
   holds — a pick comes off Most Likely and off Edge
     practice  a listed man whose designation, practice and club say he
               plays under half the time
@@ -168,6 +173,12 @@ def endgame_verdict() -> dict:
     """The NHL endgame chain's held-out verdict (engine/nhl/endgame)."""
     from .nhl import endgame
     return endgame.verdict()
+
+
+def court_verdict(league: str, kind: str) -> dict:
+    """A basketball league's verdict on one defence-by-zone reading, "make" or "mix" (engine/courtfit)."""
+    from . import courtfit
+    return courtfit.verdict(league, kind)
 
 
 # ---- the projection hooks --------------------------------------------------------------------
@@ -496,6 +507,9 @@ GATES = (
     ("endgame", "nhl.endgame", "the NHL puck line, total and moneyline: the final score's shape (score effects, "
      "the pulled goalie, the empty net) — priced in nhl_build.game_bets",
      lambda s: s == "nhl" and bool(endgame_verdict().get("holds"))),
+    ("zones", "courtfit", "the NBA's and college basketball's Sim Games: each defence's makes and tries allowed "
+     "by zone, on its opponents' shooters (engine/simcourtboard, engine/simcourt)",
+     lambda s: s in ("nba", "cbb") and any(court_verdict(s, k).get("holds") for k in ("make", "mix"))),
     ("range", "conformal", "holds a pick the honest range puts under even",
      lambda s: any(range_proven(v) for k, v in ((_load("range", __import__("engine.conformal", fromlist=["x"]).load)
                                                 .get("held_out") or {}).items()) if k.startswith(f"{s}|"))),
@@ -515,11 +529,14 @@ SEEN = {
     "copies": lambda s: bool(copies_verdict(s)),
     "practice": lambda s: bool(practice_verdict(s)),
     "endgame": lambda s: bool(endgame_verdict()),
+    "zones": lambda s: any(court_verdict(s, k) for k in ("make", "mix")),
     "range": lambda s: any(k.startswith(f"{s}|") for k in (
         _load("range", __import__("engine.conformal", fromlist=["x"]).load).get("held_out") or {})),
 }
 HOLDS, MEASURED, UNMEASURED, ELSEWHERE = ("HOLDS — applied", "measured, does not hold", "not measured yet",
-                                          "NHL only")
+                                          "another sport's")
+#: The gates that belong to some sports only: elsewhere they read ELSEWHERE.
+SPORTS_OF = {"endgame": ("nhl",), "zones": ("nba", "cbb")}
 NEVER = (("curve", "altcurve", "picks sit at the main line, where the curves agree by construction"),
          ("autopsy", "autopsy", "it names the step that is wrong; it is not a step"),
          ("risk", "risk", "My Bets only"))
@@ -529,7 +546,7 @@ def state(sport: str = "nfl") -> list:
     """[(name, module, what it moves, HOLDS | MEASURED | UNMEASURED | ELSEWHERE)]."""
     out = []
     for name, mod, moves, fn in GATES:
-        if name == "endgame" and sport != "nhl":
+        if name in SPORTS_OF and sport not in SPORTS_OF[name]:
             st = ELSEWHERE
         elif fn(sport):
             st = HOLDS
@@ -547,7 +564,7 @@ def state(sport: str = "nfl") -> list:
 def main(argv=None) -> int:
     import argparse
     ap = argparse.ArgumentParser(description="Which of the inventions are moving picks, and which are not and why")
-    ap.add_argument("--sport", default="nfl", help="nfl, cfb or nhl (default nfl)")
+    ap.add_argument("--sport", default="nfl", help="nfl, cfb, nhl, nba or cbb (default nfl)")
     a = ap.parse_args(argv)
     print(f"The inventions in the picks — {a.sport}")
     for name, mod, moves, st in state(a.sport):

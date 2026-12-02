@@ -127,6 +127,8 @@ FITS = (
     ("engine.bookclusters", "gated", ("engine.ideagate",), "the market's fair chance, one vote per opinion"),
     ("engine.practice", "gated", ("engine.ideagate",), "a listed man unlikely to play"),
     ("engine.conformal", "gated", ("engine.ideagate",), "the honest range, where it beat our chance"),
+    ("engine.courtfit", "gated", ("engine.ideagate", "simgame_build"),
+     "basketball's defence by zone, played in the Sim Games once its held-out reading holds"),
     ("engine.nhl.endgame", "gated", ("engine.ideagate", "nhl_build"),
      "the NHL final score's shape (score effects, pulled goalie, empty net) on the puck line and total"),
     # ---- cards, by design -------------------------------------------------------------------

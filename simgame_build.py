@@ -638,7 +638,7 @@ def main(argv=None) -> int:
         from engine import simrink as R, simrinkboard as RB
         games = RB.board_games(board)
     elif hoops:
-        from engine import simcourt as C, simcourtboard as CB
+        from engine import courtfit as CF, simcourt as C, simcourtboard as CB
         games = CB.board_games(board)
     elif diamond:
         from engine import simdiamond as Dm, simdiamondboard as DMB
@@ -689,6 +689,9 @@ def main(argv=None) -> int:
             # alone)
             rates, rates_read = kept_rates(conn, league, teams, seasons,
                                            Path(state).with_name(f"simrates_{league}.json") if state else None)
+            # THE DEFENCE BY ZONE (engine/courtfit, 2026-12-02): each club's makes and tries allowed by zone, read
+            # only for a reading the box's held-out measurement holds for in this league; else {} and nothing moves
+            dzone = CF.sim_defence(conn, league)
         elif diamond:
             # each hitter's and pitcher's plate appearances by hand and where his balls in play go, each pitcher's
             # mix, the steals and each club's bullpen, read once for the slate (mlb_pa, mlb_pitches, mlb_bat_games)
@@ -724,7 +727,7 @@ def main(argv=None) -> int:
         proj = CB.projections(board)
 
         def make_inputs(g):
-            return CB.game_inputs(g, board, rates, proj, CB.out_players(g, injuries, league), league)
+            return CB.game_inputs(g, board, rates, proj, CB.out_players(g, injuries, league), league, dzone=dzone)
 
         def outs_of(g):
             return CB.out_players(g, injuries, league)
@@ -955,7 +958,8 @@ def main(argv=None) -> int:
               score=rec.get("score"), held=held, why=why_n, read_parts=read_parts, budget=budget,
               outs=len(out_games), out_left=out_left, out_kept_n=len(set(out_kept)),
               **({"sits": sits_played, "sits_left": sits_left, "sits_files": sum(map(len, sits_now.values()))}
-                 if league == "nfl" else {}))
+                 if league == "nfl" else {}),
+              **({"zones": CF.gate_word(league)} if league in ("nba", "cbb") else {}))
     return 0
 
 

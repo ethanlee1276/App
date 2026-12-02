@@ -826,7 +826,10 @@ STATE_KEYS = ("at", "result", "played", "kept", "under_way", "left", "missing", 
               # games the pass found playing one (played again before any other change), how many of them its budget
               # left for later (the league then never sits a round out: launch._sim_out_pending), and how many such
               # men the inputs still play (a reader's miss; their names stay in the pass's own state file) — counts
-              "outs", "out_left", "out_kept_n")
+              "outs", "out_left", "out_kept_n",
+              # basketball's defence by zone (engine/courtfit, 2026-12-02): which readings the pass's games played
+              # under ("make+mix", "make", "mix", "no": measured and neither holds, "unmeasured") — words only
+              "zones")
 
 
 def players_path(league: str = "nfl") -> Path:

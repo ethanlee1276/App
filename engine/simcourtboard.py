@@ -433,14 +433,18 @@ def league_pace(board: dict, league: str = "nba") -> float | None:
     return round(sum(xs) / len(xs), 3) if len(xs) >= 4 else None
 
 
-def game_inputs(game: dict, board: dict, rates: dict, proj: dict, out: set, league: str = "nba") -> dict | None:
+def game_inputs(game: dict, board: dict, rates: dict, proj: dict, out: set, league: str = "nba",
+                dzone: dict | None = None) -> dict | None:
     """Everything engine/simcourt plays one game from, or None when either club has fewer than eight players on
-    file (a college game against a school with no box scores on file)."""
+    file (a college game against a school with no box scores on file). ``dzone``: each club's defence by zone
+    (engine/courtfit.sim_defence, only where its held-out measurement holds), kept on the club as "dzone"."""
     teams = {}
     for code in (game["away"], game["home"]):
         t = team_inputs(code, game, rates, proj, out, league)
         if len(t["players"]) < 8:
             return None
+        if (dzone or {}).get(code):
+            t["dzone"] = dzone[code]
         teams[code] = t
     return {"league": league, "home": game["home"], "away": game["away"], "date": game.get("date"),
             "spread": game.get("spread"), "total": game.get("total"), "home_ml": game.get("home_ml"),

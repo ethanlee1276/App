@@ -19,7 +19,9 @@ moving picks.
 
 ONLY THE ONES ALREADY RUN BY HAND, AS THEY WERE RUN: the NFL's (playsim
 keeps one verdict for every sport, so a college run would replace the
-NFL's), the NHL's endgame and the NBA's vacancy. Nothing here spends an
+NFL's), the NHL's endgame and the NBA's vacancy; and one never run by
+hand, basketball's defence by zone (engine/courtfit, 2026-12-02: the box
+holds the shot tables, so it is measured here first). Nothing here spends an
 odds credit — each reads what the box already stores; attention without
 ``--backfill`` reads the page views the builds keep, and practice reads
 nflverse's injury files. A measurement that fails or runs past its
@@ -55,6 +57,8 @@ JOBS = (
     ("sim", ("-m", "engine.playsim", "--sport", "nfl", "--save")),
     ("endgame", ("-m", "engine.nhl.endgame", "--save")),
     ("vacancy", ("nbavacancy.py", "--heldout", "--save")),
+    # the basketball Sim Games' defence by zone, both leagues off their own shot tables (engine/courtfit)
+    ("zones", ("-m", "engine.courtfit", "--save")),
 )
 #: One measurement's ceiling; the longest the runbook saw was a few minutes.
 JOB_TIMEOUT_S = 15 * 60

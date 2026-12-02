@@ -23,12 +23,14 @@ the game underneath: who gets the ball, from where, against whom.
 No new source is needed for any of these: the tables are filled every night.
 
 1. **Basketball's passer-to-scorer pairs** (`nba_shots.assist`, `cbb_shots.assist`: who set up every make). This is
-   the NBA's quarterback-receiver chemistry. Today the engine picks the passer by each man's general assist rate,
-   whoever is shooting; with the pairs, a point guard's assists follow the men he really feeds, and a same-game parlay
-   of a passer's assists and his scorer's points is counted together the way those two games really move.
+   the NBA's quarterback-receiver chemistry. Today the engine picks the passer by each man's general assist rate
+   among the four on the floor, whoever is shooting. NOT BUILT, AND WHY: the table's pairs are mostly two men's shared
+   minutes (a bench guard sets up the bench big because they play together), and the engine already picks from the
+   men on the floor, so a tilt read off the table would count the shared minutes twice. It waits for the lineups
+   below.
 2. **Basketball defence by zone** (`nba_shots` by `opponent`: each defence's shots allowed at the rim, in the paint,
    from mid-range, the corner three and above the break, and the make rates it allows at each). This is the NBA's
-   who's guarding who. Today every shot meets the same single number.
+   who's guarding who. BUILT BEHIND A HELD-OUT GATE on 2 December (engine/courtfit): see below.
 3. **Hockey's passer pairs and defence by location** (`nhl_shots.assist1`, `assist2`, and the opponent column: line
    chemistry, and each defence's attempts allowed by location, an expected-goals-against map). Today the defence
    enters only as shots on goal against.
@@ -66,10 +68,19 @@ No new source is needed for any of these: the tables are filled every night.
   baseball's words kept (a goal fest is 8 goals or more). The engines' spreads were already the real games'
   (football's totals 13.3 about the line, the closes' 13.2). (tests/test_sim_games_shown_are_bettable.py)
 
+- Basketball's defence by zone, built behind a held-out gate (engine/courtfit). Each defence's makes allowed in each
+  zone over what its shooters' own rates expected, and its tries allowed in each zone over what their own mixes
+  expected, are measured on the box's shot tables every Thursday (the inventions job): each try predicted off the
+  days before its own only, the older season picking the strength and the newest judging it. A reading that holds in
+  a league (z of 2 or more) is played on its opponents' shooters in that league's Sim Games; until then nothing
+  changes. Each sim pass says on the heartbeat which readings it played under (`zones`). On made-up seasons where
+  defences really differ by zone both readings hold (z 5.0 and 10.7); where they do not, neither does.
+  (tests/test_basketball_defence_by_zone.py)
+
 ## The order I would build next
 
-1. Basketball defence by zone and passer pairs (the data is in hand). Each is measured on the same replay of real
-   nights (each player's sim line against what he did) before it ships.
+1. Read the first defence-by-zone verdicts after Thursday's run (the heartbeat's `zones` on simgame_nba and
+   simgame_cbb). Passer pairs wait for the lineups.
 2. Hockey's pairs and defence map.
 3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
 4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,

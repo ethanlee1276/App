@@ -444,6 +444,23 @@ class Match:
             self.deff[o] = _clamp((allowed / ru.efg) ** 0.8, 0.85, 1.15)
             if t.get("b2b"):
                 self.deff[o] *= 0.99
+        # THE DEFENCE BY ZONE (engine/courtfit, 2026-12-02; Ethan: "make sure we're using all the data"): where the
+        # box's held-out measurement holds, the other club's defence carries its makes allowed in each zone over what
+        # its shooters' own rates expected, and its tries allowed over what their own mixes expected ("dzone", each
+        # with its measured power), and this side's shooters take them. The calibration then sets each side's level
+        # to the market, so it moves where the points come from and who scores them, not how many.
+        for o in (0, 1):
+            dz = (teams.get(self.codes[1 - o]) or {}).get("dzone") or {}
+            fm, fx = dz.get("make"), dz.get("mix")
+            wm, wx = float(dz.get("w_make") or 1.0), float(dz.get("w_mix") or 1.0)
+            for p in (self.side_players[o] if (fm or fx) else ()):
+                if fm:
+                    self.zfg[p] = [_clamp(self.zfg[p][z] * float(fm[z]) ** wm, 0.15, 0.85) for z in range(5)]
+                if fx:
+                    mix = [self.zmix[p][z] * float(fx[z]) ** wx for z in range(5)]
+                    tot = sum(mix)
+                    if tot > 0:
+                        self.zmix[p] = [x / tot for x in mix]
         self._fill_minutes()
         # A PLAYER THE BOARD DOES NOT PRICE (2026-12-02; Ethan: "a lot of the final scores and shit we come up with for
         # nba isn't even bettable"): his own rates a minute ("_per_min", engine/simcourtboard.team_inputs) at his
