@@ -9883,6 +9883,65 @@ better. C, like u said not a problem."
   a game with no props bills less than the table says, more college games cost less than the numbers above, and the
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
+**What the Record says this week: Most Likely's price mark, the AIX groups again, the NFL cap, rebound overs**
+(step 1105; 2 December; nothing to run; two questions for you). Read off the public Record (record.json, and every
+settled prop pick in /api/record/bets: 3,800 NFL, 2,958 college football, 5,116 NBA). Nothing live changed.
+
+- **Most Likely, priced within our number or above it** (the mark from step AIW). Over 13,305 graded picks, the ones
+  priced within our number made +12.3 units (+1.7%) and the ones priced above it lost 24.4 (-1.6%). Within beat above
+  in all six leagues, though the above ones hit more often (64.4% against 62.7%): they are the heavier favourites,
+  and their prices ask more than they win. By how far the price sits over our chance, the loss is in the picks just
+  above it: 0 to 3 points over lost 12.4 units on 3,088 picks of the headline list (NFL -6.7%, college -10.6%), where
+  6 points or more over came out about even, hitting at the price's own rate. Most Likely is staked only in the NBA,
+  and there every band has made money (+17.1 units on 4,060), so nothing changes: the mark says what it should.
+- **The AIX groups again** (your yes/no from 29 November is still open). On the headline list, the NFL's Edge yardage
+  Unders said 54.2% and hit 54.3% (46 picks), honest; college passing yards said 58.0% and hit 52.9% (170), and a 25%
+  move toward the price scores better there; the NBA's points Overs are honest (47), and the move scores worse. The
+  29 November test counted more picks (223 NFL yardage Unders), so it read a wider list than this one. Few of these
+  picks have graded since (4 NFL, no college), so there is no fresh check yet. **Question 1:** my suggestion is now
+  college passing yards only (25% toward the price). Yes or no.
+- **The NFL cap's first week.** Week 13 (the Record's "W12", 25 to 30 November) is the first week posted under the cap.
+  The lists I can read hold none of the picks it governs (one book's alternate rungs far above their price): no NFL
+  Most Likely row on them sat even 5 points over its price, in any week. NFL Most Likely as a whole is honest at every
+  band (said 55.8% and hit 54.5%; 65.5% and 66.0%; 76.6% and 76.0% on 25 picks). **Question 2:** may I read the
+  strategy lab's rows (/api/record/lab: public and read-only, paced like the others) to finish the cap check? Until
+  then the cap stays as it is.
+- **NBA rebound Overs (Edge)** went 21-38 for -9.6 units, but 5-20 of that came in the second half of November, after
+  11-10 in the first. 59 picks is short of what the stake plan's own walk-forward study says a bench needs, and overs
+  have ridden at three quarters of a stake since 1 December (step AJI). Watched, not benched.
+
+**The Sim Game since step 1103: its own page, every league, a record, and ranges that learn** (step 1104; 1 and 2
+December; nothing to run; off without a deploy: `sudo ./deploy/setenv.sh SIM_GAME off`). Your 1 December asks, in
+order:
+
+- **Its own page.** Sim Games is in the menu: a list of every game it can play, and a page for each (#sim and
+  /sim/<game>); each game report has a button to it. Each page has the full box score (the live page's stat cards, the
+  defense credited) and each player's typical line across the 10,000 games.
+- **10,000 games** is the right count, measured (engine/simgame, "HOW MANY IS ENOUGH"): below it every number a page
+  shows wobbles by a point or more from run to run; 40,000 took nearly three times as long to move the win chance's
+  wobble from 0.71 to 0.63 points.
+- **Every data we use.** Each priced player's middle is pulled to the board's own projection, so everything the
+  projection reads reaches the sims. On top: the route chart's targets (each throw's route and air yards), who's
+  guarding who (each receiver against the corners on his side, every play naming its defender), and the league's
+  play-by-play for the clock, kneels, scrambles and tackles.
+- **Every sport**: college football (its own overtime and kick rules), the NHL (shift by shift and shot by shot off the
+  expected-goals model, goalies by goals saved above expected, each club's power play), the NBA (possession by
+  possession, each shooter's own zones), college basketball (its own rules), the UFC (each bout in five-second steps),
+  MLB (plate appearance by plate appearance) and the WNBA (four ten-minute quarters, with a starter's rest, which the
+  first version missed: its starters played all 40). MLB and the WNBA rest until their seasons. The sims run on a
+  lane of their own, below the board builds. College basketball's starters, checked today: within half a minute of
+  their minutes, and 1.3% of their games at 39 minutes or more in regulation, so it needs no rest rule of its own.
+- **A record.** Each game's last pregame simulation is kept with its inputs and graded once its final and box score
+  are in: the winner, the margin and total against where they fell in the 10,000, each player's real line against
+  his range, the touchdowns (or goals), and the posted parlays.
+- **Learning from it** (today). After every record pass each league's ranges are fitted stat by stat to where the real
+  lines fell (eight in ten belong inside the 10th to 90th): a stat moves only once 150 graded lines say so, pulled
+  toward no change, held between 0.85 and 1.25 and moved in steps of 0.025, and only the current engine's own games
+  count. The middles never move (they are the board's and the market's). The Sim record page lists what was learned,
+  and the heartbeat's simgame_* lines carry it ("learned"). Every engine went live after most of week 13, so nothing
+  is graded yet: tonight's NBA, NHL and college basketball games are the first, the NFL's from Thursday. A check-in
+  is set for tomorrow morning to see them graded.
+
 **The Sim Game: watch the typical game of 10,000** (step 1103; 1 December; nothing to run; off without a deploy:
 `sudo ./deploy/setenv.sh SIM_GAME off`). Ethan's screen recording asked for it: every NFL game page now opens on a
 simulated game, played on the field snap by snap, with the scoreboard, a ticker naming every play, a banner on
