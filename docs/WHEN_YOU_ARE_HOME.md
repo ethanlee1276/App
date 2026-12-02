@@ -9974,6 +9974,10 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **The leg that sinks it** (today). The parlay builder's slip, at three legs or more: under each leg, "without it,
+  the rest came in N%" (js/simgame.js buildCount's rest: no other leg missed and one came in, a push dropping out),
+  and a line naming the leg that was the only one to miss, every other leg coming in, in the most games (only;
+  sinkerOf), with the rest's share without it. Off the same bits, in the page; every league's builder.
 - **The game in brief** (today). Every viewer has a closed details.sg-recap ("The game in brief", "tells how it
   ends") under its field, floor, ice or park (recapOf / recapBlock in js/simgame.js, simcourt.js, simrink.js,
   simdiamond.js, simfight.js), built off the game shown (the median or the kind picked; a kind switch rebuilds it):

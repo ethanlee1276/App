@@ -2435,24 +2435,43 @@
     return c / n;
   }
   // picks [[leg index, "over"|"under"]]: the games every leg came in (won), the games with every leg pushed (void),
-  // each leg's own share and the shares multiplied (apart)
+  // each leg's own share and the shares multiplied (apart).
+  // WHAT SINKS IT (2026-12-02): with two legs or more, each leg's "rest" (the share of the games in which every other
+  // leg came in: the parlay with it taken off) and its "only" (the games in which it was the one leg that missed, the
+  // rest coming in), off the same games; the leg with the most "only" games is the one that sank the parlay most.
   function buildCount(doc, picks) {
     const legs = (doc && doc.legs) || [], n = Number((doc || {}).trials) || 0;
     const sel = picks.map(([i, side]) => ({ over: bitsOf((legs[i] || [])[4]), push: bitsOf((legs[i] || [])[5]),
       under: side === "under" }));
-    const each = sel.map(() => 0);
+    const each = sel.map(() => 0), rest = sel.map(() => 0), only = sel.map(() => 0);
+    const res = new Int8Array(sel.length);                        // this game: 1 came in, -1 missed, 0 pushed
     let won = 0, voids = 0;
     for (let t = 0; t < n; t++) {
-      let lost = false, hit = false;
+      let lost = 0, hits = 0;
       for (let k = 0; k < sel.length; k++) {
         const L = sel[k];
-        if (bitAt(L.push, t)) continue;
-        if (L.under ? !bitAt(L.over, t) : bitAt(L.over, t)) { hit = true; each[k] += 1; } else lost = true;
+        if (bitAt(L.push, t)) { res[k] = 0; continue; }
+        if (L.under ? !bitAt(L.over, t) : bitAt(L.over, t)) { res[k] = 1; hits += 1; each[k] += 1; }
+        else { res[k] = -1; lost += 1; }
       }
-      if (!lost) { if (hit) won += 1; else voids += 1; }
+      if (!lost) { if (hits) won += 1; else voids += 1; }
+      if (sel.length > 1 && lost <= 1) {
+        for (let k = 0; k < sel.length; k++) {
+          // the rest came in: no other leg missed, and one of them came in (every other one pushed: no result)
+          if (lost - (res[k] < 0 ? 1 : 0) || !(hits - (res[k] > 0 ? 1 : 0))) continue;
+          rest[k] += 1;
+          if (res[k] < 0) only[k] += 1;
+        }
+      }
     }
-    const shares = each.map((c) => (n ? c / n : 0));
-    return { n, won, voids, each: shares, apart: shares.reduce((a, b) => a * b, 1) };
+    const of = (c) => (n ? c / n : 0), shares = each.map(of);
+    return { n, won, voids, each: shares, apart: shares.reduce((a, b) => a * b, 1), rest: rest.map(of), only: only.map(of) };
+  }
+  // the leg that sank the parlay most (three legs or more): its index on the slip, or -1 when no leg was ever the one
+  function sinkerOf(c) {
+    let k = -1;
+    (c.only || []).forEach((x, j) => { if (x > 0 && (k < 0 || x > c.only[k])) k = j; });
+    return (c.only || []).length > 2 ? k : -1;
   }
   function fairOdds(p) {
     if (!(p > 0 && p < 1)) return "—";
@@ -2589,10 +2608,16 @@
   function buildSlipHTML(doc, picks) {
     if (!picks.length) return `<p class="sgb-empty">No legs yet: pick a side, an Over or an Under below (up to ${BUILD_MAX}).</p>`;
     const c = buildCount(doc, picks), p = c.n ? c.won / c.n : 0, settled = c.n - c.voids;
-    const rows = picks.map(([i, side], k) => `<li><span>${esc(buildLegWords(doc.legs[i], side))}</span>
+    // with three legs or more, each leg says how the rest did without it
+    const rows = picks.map(([i, side], k) => `<li><span>${esc(buildLegWords(doc.legs[i], side))}${picks.length > 2
+      ? `<small class="sgb-wo">without it, the rest came in ${pct(c.rest[k], 1)}</small>` : ""}</span>
       <b>${pct(c.each[k])}</b><button type="button" class="sgb-x" data-drop="${k}" aria-label="Take this leg off">×</button></li>`).join("");
     const lean = picks.length < 2 ? "" : p > c.apart * 1.1 ? "These legs tend to come in together"
       : p < c.apart * 0.9 ? "These legs tend to pull against each other" : "These legs come in together about as often as apart";
+    const sk = sinkerOf(c);
+    const sinker = sk < 0 ? "" : `<p class="sgl-lede">${esc(buildLegWords(doc.legs[picks[sk][0]], picks[sk][1]))} sank it most
+      often: the only leg to miss in ${pct(c.only[sk], 1)} of the games. Without it, the rest came in together in
+      ${pct(c.rest[sk], 1)}.</p>`;
     return `<ul class="sgb-picked">${rows}</ul>
       <div class="sgr-tiles sgb-out">
         <div class="sgr-tile"><b>${pct(p, 1)}</b><span>of the ${c.n.toLocaleString()} games had every leg come in</span></div>
@@ -2600,7 +2625,7 @@
           multiplied)</span></div>` : ""}
         <div class="sgr-tile"><b>${esc(settled > 0 && c.won ? fairOdds(c.won / settled) : "—")}</b><span>fair odds by the
           sims’ count</span></div></div>
-      ${lean ? `<p class="sgl-lede">${esc(lean)}.</p>` : ""}${picks.length === 1 ? ridersHTML(doc, picks[0]) : ""}
+      ${lean ? `<p class="sgl-lede">${esc(lean)}.</p>` : ""}${sinker}${picks.length === 1 ? ridersHTML(doc, picks[0]) : ""}
       ${saveHTML(doc, picks)}<button type="button" class="btn-quiet sgb-clear">Clear the slip</button>`;
   }
   function ridersHTML(doc, pick) {
@@ -2791,7 +2816,7 @@
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
-      qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, builderHTML,
+      qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, sinkerOf, builderHTML,
       buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,
       decorate, picksNowHTML, withGameLegs, buildLegWords, movedNote, listHTML, renderBox, touchOf, recapOf } };
 })();

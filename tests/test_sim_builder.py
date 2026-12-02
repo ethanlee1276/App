@@ -410,6 +410,51 @@ def test_the_page_counts_the_legs_a_reader_picks():
     assert "H.BACK no TD" in got["scorer2"] and "anytime td" not in got["scorer2"]
 
 
+def test_the_slip_says_which_leg_sank_it_most():
+    """2026-12-02 (js/simgame.js buildCount's rest and only, sinkerOf): with three legs or more, each leg says how the
+    rest did without it, and the slip names the leg that was the only one to miss in the most games, off the same games
+    the parlay is counted on (a pushed leg drops out as a book settles it)."""
+    node = shutil.which("node") or "/opt/node22/bin/node"
+    if not Path(node).exists():
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
+    prog = ("global.window = global; global.document = { addEventListener() {} };\n"
+            "global.escapeHtml = (s) => String(s);\n" + js + "\n"
+            "const D = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T = window.QBSim._test;\n"
+            "const three = [[0, 'over'], [1, 'over'], [2, 'over']], pushy = [[0, 'over'], [1, 'under'], [2, 'under']];\n"
+            "const two = [[0, 'over'], [1, 'over']];\n"
+            "process.stdout.write(JSON.stringify({\n"
+            "  three: T.buildCount(D, three), pushy: T.buildCount(D, pushy), two: T.buildCount(D, two),\n"
+            "  sinkers: [T.sinkerOf(T.buildCount(D, three)), T.sinkerOf(T.buildCount(D, pushy)),\n"
+            "    T.sinkerOf(T.buildCount(D, two))],\n"
+            "  slip3: T.buildSlipHTML(D, three), slip2: T.buildSlipHTML(D, two)}));")
+    with tempfile.TemporaryDirectory() as d:
+        pf = Path(d) / "page.js"
+        pf.write_text(prog, encoding="utf-8")
+        out = subprocess.run([node, str(pf)], input=json.dumps(_DOC), capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout)
+    # A, B and C over: every leg in game 0 only; in game 1 the touchdown was the one leg to miss
+    three = got["three"]
+    assert three["won"] == 1 and three["rest"] == [0.125, 0.125, 0.25] and three["only"] == [0, 0, 0.125]
+    # each leg's rest is the parlay with it taken off: A and B over came in together in 2 of the 8 (game 0 and 1)
+    assert three["rest"][2] == got["two"]["won"] / 8
+    # A over, B under, no TD: all three in games 2 and 3; A the one miss in 6 and 7 (B pushed in 7, so the touchdown
+    # alone carried the rest there), B the one miss in game 1
+    pushy = got["pushy"]
+    assert pushy["won"] == 2 and pushy["rest"] == [0.5, 0.375, 0.25] and pushy["only"] == [0.25, 0.125, 0]
+    # the sinker: the touchdown on the first slip, A over on the second; never on two legs
+    assert got["sinkers"] == [2, 0, -1]
+    slip3 = " ".join(got["slip3"].split())
+    assert ("H.BACK anytime TD sank it most often: the only leg to miss in 12.5% of the games. Without it, the rest "
+            "came in together in 25.0%.") in slip3, slip3
+    assert slip3.count('class="sgb-wo"') == 3 and "without it, the rest came in 25.0%" in slip3
+    slip2 = got["slip2"]
+    assert "sank it" not in slip2 and "sgb-wo" not in slip2
+
+
 def test_a_built_parlay_saves_to_my_bets_as_a_slip_the_live_tab_follows():
     """Saved, a built parlay is a My Bets slip (js/slip.js entryOf's shape) whose every leg passes the tracker's own
     check (engine/slipgrade.clean_slip), so the Live tab follows it and the box score settles it."""
