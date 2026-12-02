@@ -548,6 +548,36 @@ def test_the_page_names_each_result_as_the_live_feed_does():
                              "home", "pitches", "flag", "scored")
 
 
+def test_our_picks_are_followed_through_the_game_in_the_park():
+    """The lineups panel follows each of our picks through the game being played (picksNowHTML): a hitter's number or a
+    pitcher's off his own line so far, won once an over clears the line or lost once an under passes it, the rest at
+    the final."""
+    if not _node():
+        print("      (skipped: no node)")
+        return
+    sim = {"roster": [["Lead Off", 0, "CF"], ["Big Bat", 1, "1B"], ["Home Ace", 1, "P"]],
+           "props": [{"player": "Lead Off", "market": "hits", "side": "OVER", "line": 0.5},
+                     {"player": "Big Bat", "market": "total_bases", "side": "UNDER", "line": 1.5},
+                     {"player": "Home Ace", "market": "strikeouts", "side": "OVER", "line": 6.5},
+                     {"player": "Big Bat", "market": "singles", "side": "UNDER", "line": 0.5},
+                     {"player": "Lead Off", "market": "fantasy_score", "side": "OVER", "line": 7.5}]}
+    body = ("const T_ = { P: new Map([[0, {h: 1, tb: 1}], [1, {h: 1, tb: 4, hr: 1}], [2, {soa: 5, outs: 15}]]) };\n"
+            "process.stdout.write(JSON.stringify({mid: T.picksNowHTML(sim, T_, false),"
+            " end: T.picksNowHTML(sim, T_, true)}));")
+    got = _page(sim, body)
+    mid, end = got["mid"], got["end"]
+    assert "OUR PICKS IN THIS GAME" in mid and mid.count('class="sg-bx-row sg-pk') == 4 and "FANTASY" not in mid
+    assert 'sg-pk hit"><small>OVER 0.5 HITS</small><b>Lead Off</b><span>1 ✓' in mid, mid
+    assert 'sg-pk miss"><small>UNDER 1.5 TOTAL BASES</small><b>Big Bat</b><span>4 ✗' in mid, mid
+    # a home run is no single: the under holds until the final, then wins
+    assert '"sg-bx-row sg-pk"><small>UNDER 0.5 SINGLES</small><b>Big Bat</b><span>0</span>' in mid, mid
+    assert 'sg-pk hit"><small>UNDER 0.5 SINGLES</small><b>Big Bat</b><span>0 ✓' in end, end
+    # the pitcher's strikeouts are his own (soa), short of the line at the final
+    assert 'sg-pk miss"><small>OVER 6.5 STRIKEOUTS</small><b>Home Ace</b><span>5 ✗' in end, end
+    js = (ROOT / "web" / "js" / "simdiamond.js").read_text()
+    assert "picksNowHTML(sim, T_, !!T_.over)" in js
+
+
 def test_the_sim_pages_open_for_baseball():
     """The Sim tab opens for the MLB, the game page carries the button, the list and the record read the league's own
     files, and the page loads js/simdiamond.js for a baseball game; a doubleheader's later game opens its own file."""

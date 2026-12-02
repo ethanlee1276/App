@@ -665,6 +665,44 @@ def test_the_page_counts_the_box_score_as_the_engine_does():
             assert {k: x.get(k, 0) for k in want} == want, (kind, out["roster"][int(i)][0], x, line)
 
 
+def test_our_picks_are_followed_through_the_game_on_the_ice():
+    """The rink's on-ice panel follows each of our picks through the game being played (picksNowHTML): his number so
+    far, won once an over clears the line or lost once an under passes it, and the rest settled at the final."""
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simrink.js").read_text()
+    sim = {"roster": [["Top Center", 0, "C"], ["Big Defender", 1, "D"], ["Home Goalie", 1, "G"]],
+           "props": [{"player": "Top Center", "market": "sog", "side": "OVER", "line": 2.5},
+                     {"player": "Top Center", "market": "points", "side": "UNDER", "line": 0.5},
+                     {"player": "Big Defender", "market": "blocks", "side": "OVER", "line": 1.5},
+                     {"player": "Home Goalie", "market": "saves", "side": "OVER", "line": 27.5},
+                     {"player": "Big Defender", "market": "anytime_goal", "side": "OVER", "line": 0.5},
+                     {"player": "Big Defender", "market": "pp_points", "side": "OVER", "line": 0.5}]}
+    stats = {"0": {"g": 0, "a": 1, "sog": 3}, "1": {"blk": 1, "g": 0}, "2": {"sa": 30, "ga": 2}}
+    prog = ("global.window = global; global.document = {};\n" + js + "\n"
+            "const [S, X] = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T_ = { P: new Map(Object.entries(X).map(([k, v]) => [Number(k), v])) };\n"
+            "const T = window.QBSimRink._test;\n"
+            "process.stdout.write(JSON.stringify({mid: T.picksNowHTML(S, T_, false),"
+            " end: T.picksNowHTML(S, T_, true)}));")
+    r = subprocess.run([node, "-e", prog], input=json.dumps([sim, stats]), capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    mid, end = got["mid"], got["end"]
+    # five picks the rink keeps (power-play points are not in its tally, so that one is left out)
+    assert "OUR PICKS IN THIS GAME" in mid and mid.count('class="sg-bx-row sg-pk') == 5 and "PP_POINTS" not in mid
+    assert 'sg-pk hit"><small>OVER 2.5 SHOTS ON GOAL</small><b>Top Center</b><span>3 ✓' in mid, mid
+    assert 'sg-pk miss"><small>UNDER 0.5 POINTS</small><b>Top Center</b><span>1 ✗' in mid, mid
+    assert 'sg-pk hit"><small>OVER 27.5 SAVES</small><b>Home Goalie</b><span>28 ✓' in mid, mid
+    assert '"sg-bx-row sg-pk"><small>OVER 1.5 BLOCKED SHOTS</small><b>Big Defender</b><span>1</span>' in mid, mid
+    # at the final: the open blocks over and the scorer with no goal lost
+    assert 'sg-pk miss"><small>OVER 1.5 BLOCKED SHOTS</small><b>Big Defender</b><span>1 ✗' in end, end
+    assert 'sg-pk miss"><small>ANYTIME GOAL</small><b>Big Defender</b><span>0 ✗' in end, end
+    assert "picksNowHTML(sim, T_, over)" in js
+
+
 def test_the_sim_tab_and_the_game_page_button_are_open_for_the_nhl():
     app = (ROOT / "web" / "js" / "app.js").read_text()
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]

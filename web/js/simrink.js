@@ -598,7 +598,31 @@
       return `<div class="srk-side" style="--c:${esc(st.brand[side])}"><h4>${KIT.mark([sim.away, sim.home][side], 20)} ${esc([sim.away, sim.home][side])}
         <small>${esc(on.length ? unitName(sim, side, on) : over ? "Final" : "Between whistles")}</small></h4><ul>${rows}${gl}</ul></div>`;
     };
-    el.innerHTML = `<h4 class="srk-ice-h">On the ice <small>the sim plays every shift</small></h4>${col(0)}${col(1)}`;
+    el.innerHTML = `<h4 class="srk-ice-h">On the ice <small>the sim plays every shift</small></h4>${col(0)}${col(1)}${
+      picksNowHTML(sim, T_, over)}`;
+  }
+
+  /* OUR PICKS IN THIS GAME (2026-12-02, as js/simgame.js picksNowHTML): each pick we post on the game followed through
+     the game on the ice — his number so far against the line, won once an over clears it or lost once an under passes
+     it, the rest at the final. One game of the 10,000: the table under the rink keeps each pick's share. */
+  const PICK_STAT = { sog: (x) => x.sog, goals: (x) => x.g, anytime_goal: (x) => x.g, assists: (x) => x.a,
+    points: (x) => (x.g || 0) + (x.a || 0), blocks: (x) => x.blk, saves: (x) => (x.sa || 0) - (x.ga || 0),
+    goals_against: (x) => x.ga, shots_against: (x) => x.sa };
+  const nameKey = (n) => String(n || "").toLowerCase().replace(/[^a-z]/g, "");
+  function picksNowHTML(sim, T_, done) {
+    const ro = sim.roster || [];
+    const idx = new Map(ro.map((r, i) => [nameKey(r[0]), i]));
+    const rows = (sim.props || []).map((r) => {
+      const f = PICK_STAT[r.market], i = idx.get(nameKey(r.player));
+      const line = r.market === "anytime_goal" ? 0.5 : Number(r.line);
+      if (!f || i == null || !Number.isFinite(line)) return "";
+      const v = Number(f((T_ && T_.P.get(i)) || {}) || 0), under = String(r.side || "").toLowerCase() === "under";
+      const state = v > line ? (under ? "miss" : "hit") : !done ? "" : v === line ? "push" : under ? "hit" : "miss";
+      const what = r.market === "anytime_goal" ? "Anytime goal" : `${under ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
+      return `<div class="sg-bx-row sg-pk${state ? ` ${state}` : ""}"><small>${esc(what.toUpperCase())}</small><b>${
+        esc(ro[i][0])}</b><span>${v}${state === "hit" ? " ✓" : state === "miss" ? " ✗" : ""}</span></div>`;
+    }).filter(Boolean);
+    return rows.length ? `<div class="sg-bx-title sg-pk-title">OUR PICKS IN THIS GAME</div>${rows.join("")}` : "";
   }
 
   /* The home side's chance through the game: a dot a minute, and every goal (engine/simrink.replay `wp`). */
@@ -825,5 +849,5 @@
   }
 
   window.QBSimRink = { mount, build,
-    _test: { decode, tally, boxOf, stateFor, rowAt, leftIn, perWord, bannerFor, unitName, statsHTML, dOf } };
+    _test: { decode, tally, boxOf, stateFor, rowAt, leftIn, perWord, bannerFor, unitName, statsHTML, dOf, picksNowHTML } };
 })();

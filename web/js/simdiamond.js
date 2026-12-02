@@ -656,7 +656,33 @@
       return `<div class="srk-side" style="--c:${esc(st.brand[side])}"><h4>${KIT.mark(codes[side], 20)} ${esc(codes[side])}
         <small>${esc(state)}</small></h4><ul>${lis}</ul>${arm}</div>`;
     };
-    el.innerHTML = `<h4 class="srk-ice-h">Lineups <small>the sim bats each nine in order</small></h4>${col(0)}${col(1)}`;
+    el.innerHTML = `<h4 class="srk-ice-h">Lineups <small>the sim bats each nine in order</small></h4>${col(0)}${col(1)}${
+      picksNowHTML(sim, T_, !!T_.over)}`;
+  }
+
+  /* OUR PICKS IN THIS GAME (2026-12-02, as js/simgame.js picksNowHTML): each pick we post on the game followed through
+     the game in the ballpark — his number so far against the line (a pitcher's off his own line), won once an over
+     clears it or lost once an under passes it, the rest at the final. One game of the 10,000: the table under the
+     park keeps each pick's share. */
+  const PICK_STAT = { hits: (x) => x.h, total_bases: (x) => x.tb, home_runs: (x) => x.hr, rbis: (x) => x.rbi,
+    runs: (x) => x.r, hits_runs_rbis: (x) => (x.h || 0) + (x.r || 0) + (x.rbi || 0),
+    singles: (x) => (x.h || 0) - (x.b2 || 0) - (x.b3 || 0) - (x.hr || 0), doubles: (x) => x.b2, walks: (x) => x.bb,
+    stolen_bases: (x) => x.sb, batter_strikeouts: (x) => x.so, strikeouts: (x) => x.soa, outs: (x) => x.outs,
+    pitcher_outs: (x) => x.outs, earned_runs: (x) => x.er, hits_allowed: (x) => x.ha, walks_allowed: (x) => x.bba };
+  const nameKey = (n) => String(n || "").toLowerCase().replace(/[^a-z]/g, "");
+  function picksNowHTML(sim, T_, done) {
+    const ro = sim.roster || [];
+    const idx = new Map(ro.map((r, i) => [nameKey(r[0]), i]));
+    const rows = (sim.props || []).map((r) => {
+      const f = PICK_STAT[r.market], i = idx.get(nameKey(r.player)), line = Number(r.line);
+      if (!f || i == null || !Number.isFinite(line)) return "";
+      const v = Number(f((T_ && T_.P.get(i)) || {}) || 0), under = String(r.side || "").toLowerCase() === "under";
+      const state = v > line ? (under ? "miss" : "hit") : !done ? "" : v === line ? "push" : under ? "hit" : "miss";
+      return `<div class="sg-bx-row sg-pk${state ? ` ${state}` : ""}"><small>${esc(`${under ? "Under" : "Over"} ${r.line} ${
+        MARKET[r.market] || r.market}`.toUpperCase())}</small><b>${esc(ro[i][0])}</b><span>${v}${
+        state === "hit" ? " ✓" : state === "miss" ? " ✗" : ""}</span></div>`;
+    }).filter(Boolean);
+    return rows.length ? `<div class="sg-bx-title sg-pk-title">OUR PICKS IN THIS GAME</div>${rows.join("")}` : "";
   }
 
   /* The home side's chance through the game: a point after every play (engine/simdiamond.replay `wp`), each inning
@@ -852,5 +878,5 @@
   }
 
   window.QBSimDiamond = { mount, build,
-    _test: { stepsOf, tally, dOf, eventOf, countOf, bannerFor, stateFor, statsHTML, basesOf } };
+    _test: { stepsOf, tally, dOf, eventOf, countOf, bannerFor, stateFor, statsHTML, basesOf, picksNowHTML } };
 })();
