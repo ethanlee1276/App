@@ -622,9 +622,22 @@ def rows(where, league: str = "nfl") -> list:
 PAGE_GAMES = 40
 
 
-def record_doc(where, league: str = "nfl") -> dict:
-    """The record the Sim Games page reads: the roll-up, and the newest games one line each."""
+#: A finished game's own page lists its players' real lines beside their ranges for as long as the page is kept
+#: (simgame_build.KEEP_DAYS days after the game): each row [name, side, stat, p10, p50, p90, real], band stats only.
+LINE_DAYS = 3
+
+
+def _num(v):
+    """A real line as the page says it: 26 for 26.0, one decimal otherwise (ice time)."""
+    v = float(v)
+    return int(v) if v.is_integer() else round(v, 1)
+
+
+def record_doc(where, league: str = "nfl", today=None) -> dict:
+    """The record the Sim Games page reads: the roll-up, and the newest games one line each; a game whose page is
+    still kept (LINE_DAYS) carries its graded players' lines beside their ranges ("lines")."""
     import datetime as _dt
+    today = today or _dt.date.today()
     got = rows(where, league)
     games = []
     for r in got[:PAGE_GAMES]:
@@ -633,6 +646,13 @@ def record_doc(where, league: str = "nfl") -> dict:
         bands = [p for p in r.get("players") or [] if p["stat"] in BAND_STATS and p.get("p10") is not None]
         if bands:
             line["inside"] = [sum(1 for p in bands if p["p10"] <= p["actual"] <= p["p90"]), len(bands)]
+            try:
+                kept = (today - _dt.date.fromisoformat(str(r.get("date") or "")[:10])).days <= LINE_DAYS
+            except ValueError:
+                kept = False
+            if kept:
+                line["lines"] = [[p.get("name"), p.get("side"), p["stat"], p["p10"], p["p50"], p["p90"],
+                                  _num(p["actual"])] for p in bands]
         tds = r.get("tds") or []
         if tds:
             line["tds"] = {"said": round(sum(t["p"] for t in tds), 2), "scored": int(sum(t["hit"] for t in tds))}

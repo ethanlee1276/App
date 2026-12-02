@@ -2058,7 +2058,28 @@
     const r = ((rec || {}).games || []).find((x) => x.away === g.away && x.home === g.home
       && String(x.date || "") === String(g.date || "").slice(0, 10));
     if (!el || !r) return;
-    el.innerHTML = `<ul class="sgr-games sgr-one"><li class="sgr-head">How this sim did</li>${gradedLine(r)}</ul>`;
+    el.innerHTML = `<ul class="sgr-games sgr-one"><li class="sgr-head">How this sim did</li>${gradedLine(r)}</ul>${gradedPlayersHTML(r)}`;
+  }
+  /* WHICH PLAYERS THE SIMS HAD RIGHT (engine/simrecord LINE_DAYS, 2026-12-02; Ethan: "record all that dtat too too see
+     what we get right and wrong"): a finished game's page lists every graded player's real line beside the range its
+     10,000 games gave, while the game's page is kept: inside it, above it or below it. */
+  function gradedPlayersHTML(r) {
+    const rows = ((r && r.lines) || []).filter((x) => Array.isArray(x) && x.length >= 7 && x[3] != null && x[5] != null);
+    if (!rows.length) return "";
+    const sideOf = (s) => (s === 0 || s === "away" || (s != null && s === r.away) ? 0 : 1);
+    const one = (x, side) => {
+      const [name, , st, p10, p50, p90, real] = x, v = Number(real);
+      const [word, mark, cls] = v < Number(p10) ? ["below", "↓", "sgr-miss"] : v > Number(p90) ? ["above", "↑", "sgr-miss"]
+        : ["inside", "✓", "sgr-hit"];
+      return `<tr><td>${esc(name)}<small class="sgr-sub">${esc(side ? r.home : r.away)} · ${esc(STAT_WORDS[st] || st)}</small></td>
+        <td class="num">${esc(p50)} <small>(${esc(p10)}–${esc(p90)})</small></td>
+        <td class="num">${esc(v)}<em class="${cls}" title="${word} the range">${mark}</em></td></tr>`;
+    };
+    const body = [0, 1].map((side) => rows.filter((x) => sideOf(x[1]) === side).map((x) => one(x, side)).join("")).join("");
+    const nIn = rows.filter((x) => Number(x[6]) >= Number(x[3]) && Number(x[6]) <= Number(x[5])).length;
+    return `<div class="sgr-lines"><p class="sgr-head">Each player against the sims’ range · ${nIn} of ${rows.length} inside
+      (8 in 10 is right)</p><table><thead><tr><th>Player</th><th class="num">Sims: median (10th–90th)</th>
+      <th class="num">Real</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
   // The tab itself always opens the list, whichever game was open last.
   if (typeof document !== "undefined" && document.addEventListener) {
@@ -2113,5 +2134,5 @@
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
-      qText, gameSec, recordHTML, learnedHTML } };
+      qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML } };
 })();

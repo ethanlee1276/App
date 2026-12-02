@@ -227,6 +227,16 @@
 .sgr-hit, .sgr-miss { font-style: normal; font-weight: 800; margin-left: 4px; }
 .sgr-hit { color: var(--good); }
 .sgr-miss { color: var(--bad); }
+/* a finished game's players against their ranges (engine/simrecord LINE_DAYS): the record's own panel and colours */
+.sgr-lines { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius); background: var(--panel); }
+.sgr-lines .sgr-head { margin: 0 0 6px; }
+.sgr-lines table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.sgr-lines th { text-align: left; font-size: var(--fs-xs); color: var(--text-mute); font-weight: 700; padding: 4px; }
+.sgr-lines td { padding: 5px 4px; vertical-align: top; }
+.sgr-lines tbody tr:nth-child(odd) td { background: var(--panel-2); }
+.sgr-lines td small { color: var(--text-mute); }
+.sgr-lines .sgr-sub { display: block; font-size: var(--fs-xs); }
+.sgr-lines .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sgp-nav { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
 .sgp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .sgp-head b { font-size: 18px; }

@@ -197,6 +197,16 @@ def test_the_store_keeps_the_pregame_game_and_grades_it_once_the_final_is_in():
         assert rec["summary"]["games"] == 1 and rec["games"][0]["final"] == {"away": 20, "home": 27}
         assert rec["games"][0]["inside"] == [2, 4]       # the passer's 250 and the runner's 44 inside their bands
         assert "players" not in rec["games"][0]
+        # while the game's own page is kept (LINE_DAYS), each graded player's real line rides along beside his range
+        lines = R.record_doc(d, today=dt.date(2026, 12, 2))["games"][0]["lines"]
+        assert sorted(lines) == sorted([["Hom Passer", 1, "pass_yds", 180, 238, 300, 250],
+                                        ["Hom Passer", 1, "pass_att", 27, 34, 41, 0],
+                                        ["Awy Runner", 0, "rush_yds", 25, 57, 98, 44],
+                                        ["Awy Runner", 0, "rush_att", 9, 14, 19, 0]]), lines
+        assert "lines" not in R.record_doc(d, today=dt.date(2026, 12, 10))["games"][0]
+        import simgame_build
+        assert R.LINE_DAYS == simgame_build.KEEP_DAYS, "the lines last as long as the game's page"
+        assert R._num(26.0) == 26 and isinstance(R._num(26.0), int) and R._num(18.25) == 18.2
 
 
 def test_a_final_is_matched_on_its_clubs_and_its_day():
@@ -220,6 +230,37 @@ def test_the_build_keeps_each_pregame_game_and_writes_the_record():
     from engine import simgameboard as SB
     assert {"graded", "record"} <= set(SB.STATE_KEYS)
     assert not R.RECORD_NAME.startswith(SB.PREFIX)
+
+
+def test_a_finished_game_s_page_lists_each_player_against_the_range():
+    import shutil
+    import subprocess
+    node = shutil.which("node") or "/opt/node22/bin/node"
+    if not Path(node).exists():
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
+    game = {"away": "AWY", "home": "HOM", "lines": [["Hom Passer", 1, "pass_yds", 180, 238, 300, 250],
+                                                    ["Hom Passer", 1, "pass_att", 27, 34, 41, 0],
+                                                    ["Awy Runner", 0, "rush_yds", 25, 57, 98, 120]]}
+    prog = ("global.window = global; global.document = { addEventListener() {} };\n"
+            "global.escapeHtml = (s) => String(s);\n" + js + "\n"
+            "const G = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "process.stdout.write(JSON.stringify({html: window.QBSim._test.gradedPlayersHTML(G),"
+            " none: window.QBSim._test.gradedPlayersHTML({away: 'A', home: 'H'})}));")
+    with tempfile.TemporaryDirectory() as d:
+        pf = Path(d) / "page.js"
+        pf.write_text(prog, encoding="utf-8")
+        out = subprocess.run([node, str(pf)], input=json.dumps(game), capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout)
+    html = got["html"]
+    assert got["none"] == "", "a game with no graded lines shows no table"
+    assert "1 of 3" in html and "Passing yards" in html and "Rushing yards" in html and "Pass attempts" in html
+    # the away side's players first, then the home side's; each mark says where the real line fell
+    assert html.index("Awy Runner") < html.index("Hom Passer")
+    assert html.count('class="sgr-hit"') == 1 and html.count('class="sgr-miss"') == 2
+    assert "above the range" in html and "below the range" in html and "238 <small>(180–300)</small>" in html
 
 
 if __name__ == "__main__":
