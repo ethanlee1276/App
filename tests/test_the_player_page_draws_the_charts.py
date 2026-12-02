@@ -207,6 +207,12 @@ def test_in_a_browser_the_overview_draws_the_route_chart_and_the_column_hides_wh
                                        timeout=30000)
                 got["chart"] = page.locator(".plr-charts .cc-inline").inner_text()
                 page.wait_for_selector(".plr-recent .rank-scroll td.gl-fix", timeout=30000)
+                # The page opens inside a view transition (app.js switchView), whose overlay takes every hit test
+                # until it ends: a probe that lands inside it reads the transition, not the column (2026-12-02:
+                # a faster chart put the probe 430 ms in, mid-transition). Measure the page once it has settled.
+                page.wait_for_function("() => !document.getAnimations().some((a) => a.effect && "
+                                       "String(a.effect.pseudoElement || '').startsWith('::view-transition'))",
+                                       timeout=10000)
                 got["cell"] = page.evaluate("""(() => {
                   const sc = document.querySelector('.plr-recent .rank-scroll');
                   sc.scrollIntoView({ block: 'center', behavior: 'instant' }); sc.scrollLeft = 260;

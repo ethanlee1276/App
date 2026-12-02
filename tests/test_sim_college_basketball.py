@@ -314,7 +314,11 @@ def test_the_build_plays_a_college_board_into_the_members_folder():
         board = {"games": [{"home": "HOM", "away": "AWY", "spread": -5.5, "total": 143.5, "home_ml": -240,
                             "away_ml": 195, "date": "2099-01-01", "kickoff": "2099-01-02T00:00Z",
                             "live": {"state": "scheduled"}, "crowd": {"books": 0.69},
-                            "nba_tape": {"sides": {"HOM": {"pace": 82.0}, "AWY": {"pace": 80.0}}}}],
+                            "nba_tape": {"sides": {"HOM": {"pace": 82.0}, "AWY": {"pace": 80.0}}}},
+                           # a school whose box scores we do not hold: the game cannot be played, and the index says
+                           # so (the page says why instead of promising it soon)
+                           {"home": "HOM", "away": "ZZZ", "spread": -25.5, "total": 140.5, "date": "2099-01-03",
+                            "kickoff": "2099-01-04T00:00Z", "live": {"state": "scheduled"}}],
                  "recommendations": [{"team": "HOM", "player": "HOM PG", "market": "pts", "projection": 16.5,
                                       "proj_minutes": 34.0, "side": "over", "line": 14.5, "hit_prob": 0.6,
                                       "recommended": True}]}
@@ -344,12 +348,15 @@ def test_the_build_plays_a_college_board_into_the_members_folder():
         assert [p["market"] for p in doc["props"]] == ["pts"] and 0 < doc["props"][0]["hit"] < 1
         idx = json.loads((out / "cbb_simindex.json").read_text())
         assert idx["league"] == "cbb" and [g["file"] for g in idx["games"]] == [f.name]
+        assert idx["skipped"] == [{"file": "cbb_sim_2099-01-03_ZZZ_HOM.json", "away": "ZZZ", "home": "HOM",
+                                   "date": "2099-01-03", "short": ["ZZZ"]}], idx["skipped"]
         assert not (out / "nba_simindex.json").exists() and not list(out.glob("nba_sim_*")), "no NBA file"
         kept = json.loads(gzip.open(out / "sim_record" / "cbb" / "2099-01-01_AWY_HOM.json.gz", "rt").read())
         assert kept["inputs"]["league"] == "cbb" and kept["graded"] is None
         assert json.loads((out / "cbb_simrecord.json").read_text())["league"] == "cbb"
         noted = json.loads(state.read_text())
         assert noted["played"] == 1 and noted["files"] == 1 and set(noted) <= set(SB.STATE_KEYS)
+        assert noted["missing"] == 1
 
 
 def test_college_passes_get_the_longer_budget():
@@ -457,6 +464,10 @@ def test_the_sim_tab_and_the_game_page_button_are_open_for_college_basketball():
     js = (ROOT / "web" / "js" / "simgame.js").read_text()
     assert 'cbb: "cbb_simindex.json"' in js and 'cbb: "cbb_simrecord.json"' in js
     assert 'hoops = LG === "nba" || LG === "cbb"' in js
+    # a game that cannot be played says why, on the list and on its page, in every league's viewer
+    assert "This game will not be simulated: ${why}." in js and "Not simulated: ${esc(skipWhy(skip))}" in js
+    for room in ("simcourt.js", "simrink.js"):
+        assert "kit.notYet(why, usual)" in (ROOT / "web" / "js" / room).read_text(), room
     court = (ROOT / "web" / "js" / "simcourt.js").read_text()
     assert 'cbb: { league: "cbb", periods: 2, len: 1200, ot: 300, foulOut: 5, bonus: 6' in court
     launch = (ROOT / "launch.py").read_text()

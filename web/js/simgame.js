@@ -1039,12 +1039,12 @@
       return;
     }
     el.innerHTML = `${head}<div class="card sg-wait"><span class="sg-spin"></span>Loading the simulated game…</div>`;
-    loadSim(fileFor(g)).then((doc) => {
+    Promise.all([loadSim(fileFor(g)), skippedOf(g)]).then(([doc, why]) => {
       if (!el.isConnected && !document.body.contains(el)) return;
       if (!doc || doc.error) {
         el.innerHTML = `${head}<div class="card ${doc && doc.error === "locked" ? "ms-locked sg-locked" : "sg-wait"}">${
           doc && doc.error === "locked" ? lockedHTML(g)
-          : "This game has not been simulated yet: the simulator plays each game on the board 10,000 times as its line and projections settle, and it lands here within the hour."}</div>`;
+          : notYet(why, "This game has not been simulated yet: the simulator plays each game on the board 10,000 times as its line and projections settle, and it lands here within the hour.")}</div>`;
         return;
       }
       build(el, doc, head, ctx);
@@ -1719,6 +1719,18 @@
     } catch (e) { return null; }
   }
   const loadIndex = (league) => loadKept(INDEX, INDEX_NAME[league], league, (d) => Array.isArray(d.games));
+  /* Why a game on the board will not be simulated (simgame_build index_doc `skipped`): too few of a side's games on
+     file to play it, as a college game against a school whose box scores we do not hold. "" when it will be. */
+  const skipWhy = (s) => {
+    const names = (s.short || []).map((c) => nameOf(LG, c)).filter(Boolean);
+    return names.length ? `we hold too few of ${names.join(" and ")}’s games to play it`
+      : "we hold too few of one side’s games to play it";
+  };
+  const skippedOf = (g) => loadIndex(LG).then((ix) => {
+    const f = fileFor(g), s = ((ix || {}).skipped || []).find((x) => x && x.file === f);
+    return s ? skipWhy(s) : "";
+  }).catch(() => "");
+  const notYet = (why, usual) => (why ? `This game will not be simulated: ${why}.` : usual);
   const loadRecord = (league) => loadKept(RECORD, RECORD_NAME[league], league, (d) => !!d.summary);
   const appState = () => (typeof state !== "undefined" && state ? state : {});
   const boardGames = () => ((appState().data || {}).games || []).filter((g) => g && g.home && g.away && g.date);
@@ -1829,6 +1841,8 @@
     const by = new Map((ix.games || []).map((r) => [r.file, r]));
     host.querySelectorAll(".sgl-card[data-sim-file]").forEach((a) => {
       const r = by.get(a.dataset.simFile), slot = a.querySelector(".sgl-sim");
+      const skip = !r && slot ? (ix.skipped || []).find((x) => x && x.file === a.dataset.simFile) : null;
+      if (skip) { slot.innerHTML = `<span class="sgl-said">Not simulated: ${esc(skipWhy(skip))}</span>`; return; }
       if (!r || !slot || !r.median) return;
       const pH = Number(r.p_home_win) || 0, fav = pH >= 0.5 ? r.home : r.away, pF = pH >= 0.5 ? pH : 1 - pH;
       const [cA, cH] = brandColours(teamInfo(r.away), teamInfo(r.home));
@@ -1901,7 +1915,7 @@
   }
   window.renderSim = renderSim;
   // the NHL's viewer (js/simrink.js) and the NBA's (js/simcourt.js) draw with these
-  const KIT = { loadSim, fileFor, teamInfo, brandColours, mark, lockedHTML: (g) => lockedHTML(g) };
+  const KIT = { loadSim, fileFor, teamInfo, brandColours, mark, lockedHTML: (g) => lockedHTML(g), skippedOf, notYet };
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,

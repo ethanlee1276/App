@@ -123,8 +123,10 @@ def sweep(full_dir: Path, today: dt.date, league: str = "nfl") -> int:
     return n
 
 
-def index_doc(full_dir: Path, league: str = "nfl") -> dict:
-    """One line a kept game for the Sim Games page's list: who, when, and what the 10,000 games said."""
+def index_doc(full_dir: Path, league: str = "nfl", skipped: list | None = None) -> dict:
+    """One line a kept game for the Sim Games page's list: who, when, and what the 10,000 games said; and each
+    game on the board that cannot be played (``skipped``: too few of a side's games on file, such as a college game
+    against a school whose box scores we do not hold), so its page says why instead of promising it soon."""
     from engine import simgameboard as SB
     games = []
     for p in SB.kept_files(full_dir, league):
@@ -135,7 +137,8 @@ def index_doc(full_dir: Path, league: str = "nfl") -> dict:
                                               "p_home_cover", "p_over", "p_ot", "spread", "total", "trials",
                                               "built_at")}
                      | {"file": p.name, "parlays": len(doc.get("parlays") or [])})
-    return {"league": SB.league_of(league), "built_at": dt.datetime.now().isoformat(timespec="seconds"), "games": games}
+    return {"league": SB.league_of(league), "built_at": dt.datetime.now().isoformat(timespec="seconds"), "games": games,
+            "skipped": list(skipped or [])}
 
 
 def note_pass(path, **counts) -> None:
@@ -270,6 +273,12 @@ def main(argv=None) -> int:
 
         def run_one(g, inputs, tickets):
             return C.run(inputs, trials=trials, date=g["date"], props=CB.game_props(board, g), parlays=tickets)
+
+        def short_sides(g):
+            # the side (or sides) with fewer than eight players on file: the game cannot be played without them
+            out_ = CB.out_players(g, injuries, league)
+            return [c for c in (g["away"], g["home"])
+                    if len(CB.team_inputs(c, g, rates, proj, out_, league)["players"]) < 8]
     else:
         out = SB.out_players(injuries, league)
         proj, tds = SB.projections(board), SB.td_chances(board)
@@ -301,10 +310,12 @@ def main(argv=None) -> int:
     each, first = LEAGUE_BUDGET.get(league, (BUDGET, FIRST_BUDGET))
     budget = args.budget if args.budget is not None else (first if to_play > len(games) / 2 else each)
     played, same, left, under_way, missing, counted = [], 0, 0, 0, 0, 0
-    read_s, game_s = time.monotonic() - t0, []
+    read_s, game_s, skipped = time.monotonic() - t0, [], []
     for g, fname, inputs, tickets, key, have in slate:
         if inputs is None:
             missing += 1
+            skipped.append({"file": fname, "away": g["away"], "home": g["home"], "date": g["date"],
+                             "short": short_sides(g) if hoops else []})
             continue
         if g["state"] not in ("pre", "") and have:
             under_way += 1
@@ -331,7 +342,7 @@ def main(argv=None) -> int:
         game_s.append(time.monotonic() - t1)
         played.append(f"{g['away']}@{g['home']} {game_s[-1]:.1f}s")
         counted += 1 if doc.get("parlays") else 0
-    write(full_dir, index_name(league), index_doc(full_dir, league))
+    write(full_dir, index_name(league), index_doc(full_dir, league, skipped))
     rec = record_pass(full_dir, league)
     secs = time.monotonic() - t0
     print(f"  Sim Game ({name}): {len(played)} game(s) played ({', '.join(played) or 'none'}), {same} kept, "
