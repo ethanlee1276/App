@@ -110,6 +110,136 @@ def spent(t_play: float, budget: float, played: int, now: float | None = None) -
     return played > 0 and (time.monotonic() if now is None else now) - t_play > budget
 
 
+#: A GAME IS PLAYED AGAIN FOR A CHANGE ITS PAGE WOULD SHOW (2026-12-02). A game's key reads its inputs to two places,
+#: and the board moves them on every rebuild (each player's projections follow the prices; basketball's league pace
+#: is the slate's), so nearly every key changed from one pass to the next: at 12:20Z every NBA game's had, and a
+#: college basketball pass played two games again while 52 had never been played. A pass now plays, in this order
+#: (`order`):
+#:   0. soonest first: a game with no file; a game whose parlays posted or whose learned ranges, legs or engine
+#:      changed; a game whose inputs changed against the ones its file was played from (simrecord's pregame copy,
+#:      `changed`): the spread or total by half a point, the market's chance by MARKET_MOVE, a player in or out, a
+#:      starter, a line or a flag, any number by more than CHANGE_REL of itself (and CHANGE_ABS); or one of our picks
+#:      the file does not count (`need`);
+#:   1. oldest file first: a game whose inputs have only drifted, once its file is DRIFT_S old (DRIFT_FAR_S while
+#:      its start is more than DAY_S away: the NFL's week, whose numbers move slowly) or its start is LAST_CALL_S
+#:      away (the last sim before the start is the one graded);
+#:   2. a game under way with no file (it is shown, never graded);
+#: and holds the rest (the heartbeat's "held"), until a change or the clock says otherwise.
+CHANGE_REL = 0.10
+CHANGE_ABS = 0.05
+MARKET_MOVE = 0.025
+DRIFT_S = 90 * 60
+DRIFT_FAR_S = 6 * 3600
+DAY_S = 24 * 3600
+LAST_CALL_S = 2 * 3600
+#: The inputs no page reads: the moneylines (the market's chances stand for them), the pictures, a hitter's spray
+#: (drawn for the page only; simdiamondboard.inputs_key leaves it out too).
+UNREAD = frozenset({"home_ml", "away_ml", "faces", "spray"})
+#: The keys read as a line (half a point moves it) and as the market's chances (MARKET_MOVE does).
+LINE_KEYS = frozenset({"spread", "total", "run_line"})
+MARKET_KEY = "market"
+
+
+def _num(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def changed(old, new, path: str = "", tol: str = "") -> str:
+    """Where ``new`` differs from ``old`` (the inputs a file was played from) in a way its page would show at once:
+    the path to the first such place ("teams/BOS/players/Jaylen Brown"), or "" when they have only drifted. A record
+    in or out of a dict (a player, a club) counts, a number's key (a market priced since) does not; a string or a flag
+    counts; a number counts past CHANGE_REL of itself and CHANGE_ABS, a line (LINE_KEYS) at half a point, the market's
+    chance (MARKET_KEY) at MARKET_MOVE. ``tol``: the rule a parent set ("line", "market")."""
+    if isinstance(old, dict) and isinstance(new, dict):
+        for k in sorted(set(old) | set(new), key=str):
+            if k in UNREAD:
+                continue
+            here = f"{path}/{k}" if path else str(k)
+            if k not in old or k not in new:
+                v = new[k] if k in new else old[k]
+                if v is not None and not _num(v):
+                    return here
+                continue
+            sub = "line" if not path and k in LINE_KEYS else "market" if not path and k == MARKET_KEY else tol
+            why = changed(old[k], new[k], here, sub)
+            if why:
+                return why
+        return ""
+    if isinstance(old, list) and isinstance(new, list):
+        if len(old) != len(new):
+            return path or "list"
+        for i, (a, b) in enumerate(zip(old, new)):
+            why = changed(a, b, f"{path}/{i}", tol)
+            if why:
+                return why
+        return ""
+    if _num(old) and _num(new):
+        a, b = float(old), float(new)
+        if a != a or b != b:                                   # NaN: the same only beside another
+            return "" if a != a and b != b else path
+        if tol == "line":
+            return path if abs(a - b) >= 0.5 else ""
+        if tol == "market":
+            return path if abs(a - b) >= MARKET_MOVE else ""
+        return path if abs(a - b) > max(CHANGE_ABS, CHANGE_REL * max(abs(a), abs(b))) else ""
+    return "" if old == new else (path or "value")
+
+
+def pick_id(p: dict) -> tuple:
+    """One of our picks as a file counts it: (player, market, side); its line moving is drift."""
+    return (str(p.get("player") or ""), str(p.get("market") or ""), str(p.get("side") or "").lower())
+
+
+def need(have, key: str, base: str, inputs, picks, version, trials, played_from) -> str:
+    """Why a game must be played before the slate's drift is (`order` tier 0), or "": "new" (no file), "posted" (its
+    parlays posted, or the learned ranges or the legs' form changed: the key past the inputs' ``base``), "engine",
+    "unread" (no copy of the inputs its file was played from), the first segment of `changed`'s path ("spread",
+    "teams", "proj", ...), or "picks" (one of our picks, ``picks``, the file does not count)."""
+    if not have:
+        return "new"
+    old_key = str(have.get("key") or "")
+    if old_key != key:
+        if old_key[len(base):] != key[len(base):]:
+            return "posted"
+        if have.get("version") != version or have.get("trials") != trials:
+            return "engine"
+        if not isinstance(played_from, dict):
+            return "unread"
+        why = changed(played_from, json.loads(json.dumps(inputs, default=str)))
+        if why:
+            return why.split("/")[0]
+    # our picks are no part of the key: a pick posted since plays the game again whatever its inputs did
+    seen = ({tuple(x) for x in have.get("picks_seen") or []} if "picks_seen" in have
+            else {pick_id(p) for p in have.get("props") or []})
+    return "picks" if any(pick_id(p) not in seen for p in picks or []) else ""
+
+
+def _age_s(built_at, now: dt.datetime | None = None) -> float:
+    """Seconds since a file was played (its ``built_at``, the box's clock); a file with none reads as old."""
+    try:
+        return ((now or dt.datetime.now()) - dt.datetime.fromisoformat(str(built_at))).total_seconds()
+    except (TypeError, ValueError):
+        return float("inf")
+
+
+def _to_start_s(when: str, now: dt.datetime | None = None) -> float | None:
+    """Seconds to a start written as simgameboard.start_utc writes it; None when there is none."""
+    try:
+        t = dt.datetime.strptime(when, "%Y-%m-%dT%H:%MZ").replace(tzinfo=dt.timezone.utc)
+    except (TypeError, ValueError):
+        return None
+    return (t - (now or dt.datetime.now(dt.timezone.utc))).total_seconds()
+
+
+def order(rows) -> list:
+    """The pass's games to play, in the order it plays them: ``rows`` are (tier, start, built_at, i, why), tier 0
+    soonest first, tier 1 oldest file first, tier 2 soonest first, each in the board's order on a tie."""
+    def sort_key(r):
+        tier, start, built, i, _why = r
+        return (tier, (built or "") if tier == 1 else (start or "~"), i)
+    return sorted(rows, key=sort_key)
+
+
 def _load(path: Path):
     try:
         return json.loads(path.read_text())
@@ -530,8 +660,8 @@ def main(argv=None) -> int:
             return S.run(inputs, trials=trials, date=g["date"], props=SB.game_props(board, g), parlays=tickets,
                          fit=learned, legs=SB.game_legs(board, g))
     kept = {p.name: p for p in SB.kept_files(full_dir, league)}
-    # every game's inputs and key first: the pass's budget reads how many need playing (a missing or stale file)
-    slate = []
+    # every game's inputs and key first: the pass's budget reads how many need playing, and `order` in what order
+    slate, bases, picks_of = [], {}, {}
     for g in games:
         fname = SB.file_name(g, league)
         inputs = make_inputs(g)
@@ -540,49 +670,84 @@ def main(argv=None) -> int:
             continue
         tickets = SB.game_parlays(board, g)
         # a game whose parlays have posted is played again once, to count them (simgameboard.game_parlays)
-        key = key_of(inputs) + ("-" + SB.parlays_key(tickets) if tickets else "") + (
+        bases[fname] = key_of(inputs)
+        key = bases[fname] + ("-" + SB.parlays_key(tickets) if tickets else "") + (
             "-fit:" + SF.key(learned) if learned else "") + LEGS_KEY
         have = _load(kept[fname]) if fname in kept else None
+        # our picks on it (every engine counts simgameboard.game_props'): one the file does not count plays it again
+        picks_of[fname] = SB.game_props(board, g)
         slate.append((g, fname, inputs, tickets, key, have))
-    to_play = sum(1 for g, _f, inputs, _t, key, have in slate if inputs is not None and g["state"] in ("pre", "")
-                  and (not have or have.get("key") != key))
-    each, first = LEAGUE_BUDGET.get(league, (BUDGET, FIRST_BUDGET))
-    budget = args.budget if args.budget is not None else (first if to_play > len(games) / 2 else each)
     played, same, left, under_way, missing, counted, new, moved, nxt = [], 0, 0, 0, 0, 0, 0, 0, ""
-    t_play = time.monotonic()
-    read_s, game_s, skipped = t_play - t0, [], []
-    for g, fname, inputs, tickets, key, have in slate:
+    held, why_n, rows = 0, {}, []
+    now_utc, now_box = dt.datetime.now(dt.timezone.utc), dt.datetime.now()
+    for i, (g, fname, inputs, tickets, key, have) in enumerate(slate):
         if inputs is None:
             missing += 1
-            skipped.append({"file": fname, "away": g["away"], "home": g["home"], "date": g["date"],
-                             "short": short_sides(g) if hoops or diamond else []})
-            continue
-        if g["state"] not in ("pre", "") and have:
-            under_way += 1
             continue
         pregame = g["state"] in ("pre", "")
-        if have and have.get("key") == key and not args.force:
-            same += 1
-            # a game played before the record was kept goes into it as it stands (the same inputs played it)
+        if not pregame and have:
+            under_way += 1
+            continue
+        when = SB.start_utc(g)
+        if not pregame:
+            rows.append((2, when, "", i, "under way"))
+            continue
+        if args.force:
+            rows.append((0, when, "", i, "forced"))
+            continue
+        rp = played_from = None
+        if have:
             rp = SR.path_for(full_dir, str(have.get("date") or ""), have.get("away"), have.get("home"), league,
                              SR.leg_of(have))
-            if pregame and rp is not None and not rp.exists():
+            if have.get("key") != key:
+                rec_doc = SR._read(rp) if rp is not None and rp.exists() else None
+                played_from = rec_doc.get("inputs") if isinstance(rec_doc, dict) else None
+        why = need(have, key, bases[fname], inputs, picks_of[fname], engine.VERSION, trials, played_from)
+        if why:
+            rows.append((0, when, "", i, why))
+            continue
+        if have.get("key") == key:
+            same += 1
+            # a game played before the record was kept goes into it as it stands (the same inputs played it)
+            if rp is not None and not rp.exists():
                 SR.save_pregame(full_dir, have, inputs, league)
             continue
+        # its inputs have only drifted: played again once its file has stood DRIFT_S (DRIFT_FAR_S a day or more out),
+        # or in the last call
+        to_start = _to_start_s(when, now_utc)
+        wait = DRIFT_FAR_S if to_start is not None and to_start > DAY_S else DRIFT_S
+        if _age_s(have.get("built_at"), now_box) >= wait or (to_start is not None and to_start <= LAST_CALL_S):
+            rows.append((1, when, str(have.get("built_at") or ""), i, "drift"))
+        else:
+            held += 1
+    rows = order(rows)
+    each, first = LEAGUE_BUDGET.get(league, (BUDGET, FIRST_BUDGET))
+    budget = args.budget if args.budget is not None else (first if len(rows) > len(games) / 2 else each)
+    t_play = time.monotonic()
+    read_s, game_s = t_play - t0, []
+    skipped = [{"file": fname, "away": g["away"], "home": g["home"], "date": g["date"],
+                "short": short_sides(g) if hoops or diamond else []}
+               for g, fname, inputs, _t, _k, _h in slate if inputs is None]
+    for tier, when, _built, i, why in rows:
+        g, fname, inputs, tickets, key, have = slate[i]
         if spent(t_play, budget, len(played)):
             left += 1
-            # the soonest game left for later: the sim lane plays this league next when it is the day's soonest
-            when = SB.start_utc(g)
-            nxt = min(nxt, when) if nxt and when else (nxt or when)
+            # the soonest game left for later: the sim lane plays this league next when it is the day's soonest (a
+            # game under way is no reason to: its start has passed, and launch._sim_order would put the league first)
+            if tier != 2:
+                nxt = min(nxt, when) if nxt and when else (nxt or when)
             continue
+        pregame = g["state"] in ("pre", "")
         t1 = time.monotonic()
         new, moved = new + (not have), moved + bool(have)
+        why_n[why] = why_n.get(why, 0) + 1
         doc = run_one(g, inputs, tickets)
         # the builder's pairs with their legs spelled out, so the record can grade whether they rode together
         doc["pair_legs"] = S.pair_legs(doc.get("legs"), doc.get("pairs"))
         doc.update({"key": key, "date": g["date"], "kickoff": g["kickoff"],
                     "built_at": dt.datetime.now().isoformat(timespec="seconds"),
-                    "faces": {str(i): faces[r[0]] for i, r in enumerate(doc["roster"]) if r[0] in faces}})
+                    "picks_seen": sorted(set(map(pick_id, picks_of[fname]))),
+                    "faces": {str(j): faces[r[0]] for j, r in enumerate(doc["roster"]) if r[0] in faces}})
         if int(g.get("game_number") or 1) > 1:
             # a doubleheader's later game: its own file and its own grade (simgameboard.file_name, simrecord.leg_of)
             doc["game_number"] = int(g["game_number"])
@@ -633,7 +798,8 @@ def main(argv=None) -> int:
     sits_said = (f"; if he sits: {len(sits_names)} played ({', '.join(sits_names)}), {sits_left} left"
                  if sits_names or sits_left else "")
     print(f"  Sim Game ({name}): {len(played)} game(s) played ({', '.join(played) or 'none'}), {same} kept, "
-          f"{under_way} under way or over, {left} left for the next pass, {missing} without a profile, "
+          f"{held} held (inputs only drifted), {under_way} under way or over, {left} left for the next pass, "
+          f"{missing} without a profile, "
           f"{removed} old file(s) removed, {rec.get('graded', 0)} graded ({rec.get('record', 0)} in the record)"
           f"{sits_said} — {secs:.1f}s")
     note_pass(state, result="played", played=len(played), kept=same, under_way=under_way, left=left, missing=missing,
@@ -641,7 +807,7 @@ def main(argv=None) -> int:
               graded=rec.get("graded", 0), record=rec.get("record", 0), read_s=round(read_s, 1),
               game_s=round(sum(game_s) / len(game_s), 1) if game_s else None, next=nxt or None, new=new,
               moved=moved, cpu_s=round(time.process_time() - args.cpu0, 1), learned=rec.get("learned"),
-              score=rec.get("score"),
+              score=rec.get("score"), held=held, why=why_n,
               **({"sits": sits_played, "sits_left": sits_left, "sits_files": sum(map(len, sits_now.values()))}
                  if league == "nfl" else {}))
     return 0

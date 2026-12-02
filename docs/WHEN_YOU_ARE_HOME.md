@@ -9974,6 +9974,18 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Every game gets its turn** (today). A sim pass plays, soonest first: a game with no file; one whose parlays
+  posted or whose learned ranges, legs or engine changed; one whose inputs changed against the copy its file was
+  played from (simrecord's pregame copy) as its page would show: the spread or total by half a point, the market's
+  chance by 0.025, a player in or out, a starter, a line or a flag, any number by more than a tenth of itself
+  (simgame_build.changed); one of our picks it does not count (picks_seen: picks are no part of the key). Then,
+  oldest file first, a game whose inputs only drifted, once its file is 90 minutes old (6 hours while its start
+  is a day or more away: the NFL's week) or its start two hours away
+  (the last sim before the start is graded); then a game under way with no file (never the lane's "next"). The
+  rest it holds: the heartbeat's "held", beside "why" (what it played, by reason). Why: the key reads the inputs
+  to two places and the board moves them on every rebuild (projections follow prices; basketball's league pace is
+  the slate's), so at 12:20Z every NBA game's key had changed and college basketball had played 2 games again
+  with 52 never played.
 - **Follow a player** (today). In every league's viewer a player's row follows its man (his rows lit): football's
   live box score, basketball's men on the floor, hockey's skaters on the ice and both goalies, baseball's lineups
   and the mound. The "Next: <name>" button jumps to his next play: in football his next touch, a carry, a throw or

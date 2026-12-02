@@ -647,6 +647,171 @@ def test_the_build_plays_a_board_into_the_members_folder(tmp=None):
         assert "0 game(s) played" in r.stdout and "1 kept" in r.stdout, r.stdout
 
 
+def test_a_pass_plays_again_only_for_a_change_the_page_would_show():
+    """2026-12-02 (simgame_build.changed, need, order): a game's key reads its inputs to two places and the board
+    moves them on every rebuild, so at 12:20Z every NBA game's key had changed, and a college basketball pass played
+    two games again while 52 had never been played. A game is played again at once only for a change its page would
+    show; drift waits for DRIFT_S, oldest file first, behind every unplayed and changed game."""
+    import simgame_build as B
+    old = {"spread": -3.0, "total": 45.0, "market": {"home": 0.55}, "league_pace": 99.8, "home_ml": -150,
+           "teams": {"BOS": {"qb": "A Passer", "b2b": False,
+                             "players": {"A": {"min": 34.0, "pts": 20.0, "stl": 0.9}, "B": {"min": 20.0}},
+                             "lines": [["F1", "F2", "F3"], ["F4", "F5", "F6"]]}},
+           "proj": {"BOS": {"A": {"pts": 20.0}}}, "td": {"BOS": {"A": 0.30}}}
+    gone = object()
+
+    def edit(path, value):
+        new = json.loads(json.dumps(old))
+        *head, last = path.split("/")
+        d = new
+        for k in head:
+            d = d[int(k)] if isinstance(d, list) else d[k]
+        if value is gone:
+            del d[last]
+        elif isinstance(d, list):
+            d[int(last)] = value
+        else:
+            d[last] = value
+        return B.changed(old, new)
+    # drift: nothing the page would show
+    assert edit("spread", -3.25) == "" and edit("total", 45.4) == "" and edit("market/home", 0.57) == ""
+    assert edit("league_pace", 101.5) == "" and edit("teams/BOS/players/A/pts", 21.9) == ""
+    assert edit("teams/BOS/players/A/stl", 0.94) == "" and edit("td/BOS/A", 0.34) == ""
+    assert edit("home_ml", -170) == "" and edit("proj/BOS/A/reb", 5.0) == ""      # a market priced since
+    # a change: played again at once
+    assert edit("spread", -3.5) == "spread" and edit("total", 44.5) == "total"
+    assert edit("market/home", 0.58) == "market/home"
+    assert edit("teams/BOS/players/A/pts", 22.5) == "teams/BOS/players/A/pts"
+    assert edit("teams/BOS/players/B", gone) == "teams/BOS/players/B"               # a player out
+    assert edit("teams/BOS/qb", "B Passer") == "teams/BOS/qb" and edit("teams/BOS/b2b", True) == "teams/BOS/b2b"
+    assert edit("teams/BOS/lines/1/0", "F7") == "teams/BOS/lines/1/0" and edit("td/BOS/A", 0.36) == "td/BOS/A"
+    assert B.changed({"x": float("nan")}, {"x": float("nan")}) == ""
+    assert B.changed({"lineup": [{"spray": [1, 2]}]}, {"lineup": [{"spray": [3]}]}) == ""
+    # why a game is played before the drift is
+    base, key, b2 = "a" * 40, "a" * 40 + "-legs1", "b" * 40
+    have = {"key": key, "version": 4, "trials": 400, "picks_seen": [["A", "pts", "over"]]}
+    pick = {"player": "A", "market": "pts", "side": "Over", "line": 20.5}
+    drifted, moved = json.loads(json.dumps(old)), json.loads(json.dumps(old))
+    drifted["league_pace"], moved["spread"] = 100.4, -4.0
+    assert B.need(None, key, base, old, [], 4, 400, None) == "new"
+    assert B.need(have, key, base, old, [pick], 4, 400, None) == ""
+    assert B.need(have, key, base, old, [pick, {"player": "B", "market": "reb", "side": "under"}], 4, 400,
+                  None) == "picks"
+    assert B.need(have, b2 + "-abc123-legs1", b2, drifted, [pick], 4, 400, old) == "posted"
+    assert B.need(have, b2 + "-legs1", b2, drifted, [pick], 5, 400, old) == "engine"
+    assert B.need(have, b2 + "-legs1", b2, drifted, [pick], 4, 400, None) == "unread"
+    assert B.need(have, b2 + "-legs1", b2, moved, [pick], 4, 400, old) == "spread"
+    assert B.need(have, b2 + "-legs1", b2, drifted, [pick], 4, 400, old) == ""
+    # a file from before picks_seen: the picks it counted stand for them
+    older = {"key": key, "version": 4, "trials": 400, "props": [{"player": "A", "market": "pts", "side": "over"}]}
+    assert B.need(older, key, base, old, [pick], 4, 400, None) == ""
+    # the order: the unplayed and changed soonest first, then drift oldest file first, then a game under way
+    rows = [(1, "2099-01-01T23:00Z", "2099-01-01T05:00:00", 0, "drift"), (0, "2099-01-02T01:00Z", "", 1, "new"),
+            (0, "2099-01-01T23:30Z", "", 2, "spread"), (2, "2099-01-01T20:00Z", "", 3, "under way"),
+            (1, "2099-01-01T22:00Z", "2099-01-01T06:00:00", 4, "drift"), (0, "", "", 5, "new")]
+    assert [r[3] for r in B.order(rows)] == [2, 1, 5, 0, 4, 3]
+    now = dt.datetime(2099, 1, 1, 18, 0, tzinfo=dt.timezone.utc)
+    assert B._to_start_s("2099-01-01T19:30Z", now) == 5400 and B._to_start_s("", now) is None
+    assert B._age_s("2099-01-01T12:00:00", dt.datetime(2099, 1, 1, 13, 30)) == 5400
+    assert B._age_s(None) == float("inf")
+    assert (B.DRIFT_S, B.DRIFT_FAR_S, B.DAY_S, B.LAST_CALL_S, B.CHANGE_REL) == (5400, 21600, 86400, 7200, 0.10)
+    assert "held" in SB.STATE_KEYS and "why" in SB.STATE_KEYS
+
+
+def _nfl_log_rows(code: str) -> list:
+    t = _team(code)
+    rows = []
+    for w in range(1, 9):
+        gid = f"g{w}{code}"
+        rows += [("nfl", 2026, str(w), gid, t["qb"], code, "OPP", "QB", 1, "pass_att", 34.0),
+                 ("nfl", 2026, str(w), gid, t["qb"], code, "OPP", "QB", 1, "rush_att", 3.0),
+                 ("nfl", 2026, str(w), gid, t["qb"], code, "OPP", "QB", 1, "rush_yds", 15.0),
+                 ("nfl", 2026, str(w), gid, t["kicker"], code, "OPP", "K", 1, "fg_att", 2.0),
+                 ("nfl", 2026, str(w), gid, t["kicker"], code, "OPP", "K", 1, "fg_made", 2.0)]
+        for name, v in t["receivers"].items():
+            rows += [("nfl", 2026, str(w), gid, name, code, "OPP", t["positions"].get(name, "WR"), 1, m, x)
+                     for m, x in (("targets", 34 * v["share"]), ("receptions", 34 * v["share"] * v["catch"]),
+                                  ("rec_yds", 34 * v["share"] * v["catch"] * v["ypc"]))]
+        for name, v in t["rushers"].items():
+            if name == t["qb"]:
+                continue
+            rows += [("nfl", 2026, str(w), gid, name, code, "OPP", "RB", 1, "rush_att", 26 * v["share"]),
+                     ("nfl", 2026, str(w), gid, name, code, "OPP", "RB", 1, "rush_yds", 26 * v["share"] * v["ypr"])]
+    return rows
+
+
+def test_a_pass_plays_the_unplayed_and_the_changed_first_and_holds_what_only_drifted():
+    """2026-12-02 (simgame_build.order), end to end: a drifted game is held while its file is young; a new game and a
+    moved line are played first, soonest first; the drifted game is played once its file has stood DRIFT_S; and one
+    of our picks posting plays a game again whatever its inputs did (picks are no part of its key)."""
+    import tempfile
+    import sqlite3
+    with tempfile.TemporaryDirectory() as d:
+        dbp = Path(d) / "h.db"
+        conn = sqlite3.connect(dbp)
+        conn.execute("CREATE TABLE player_game_logs (sport TEXT, season INTEGER, period TEXT, game_id TEXT,"
+                     " player TEXT, team TEXT, opponent TEXT, position TEXT, home INTEGER, market TEXT, value REAL)")
+        for code in ("HOM", "AWY", "HO2", "AW2", "HO3", "AW3", "HO4", "AW4"):
+            conn.executemany("INSERT INTO player_game_logs VALUES (?,?,?,?,?,?,?,?,?,?,?)", _nfl_log_rows(code))
+        conn.commit()
+        conn.close()
+
+        def game(away, home, kick, spread=-3.0):
+            return {"home": home, "away": away, "spread": spread, "total": 45.0, "date": "2099-01-01",
+                    "kickoff": kick}
+        board = {"games": [game("AWY", "HOM", "13:00"), game("AW2", "HO2", "16:25")]}
+        bp, out, state = Path(d) / "board.json", Path(d) / "built", Path(d) / "state.json"
+        bp.write_text(json.dumps(board))
+        # each game played with one short round of calibration: the order is what is held here, not the game
+        code = ("import sys; sys.path.insert(0, %r)\n"
+                "import engine.db as D\n"
+                "o = D.connect\n"
+                "D.connect = lambda path=None: o(%r)\n"
+                "import engine.simgame as S\n"
+                "real = S.run\n"
+                "S.run = lambda inputs, **kw: real(inputs, **dict(kw, cal_rounds=1, cal_trials=100))\n"
+                "import simgame_build as B\n"
+                "B.DRIFT_S = B.DRIFT_FAR_S = %s\n"
+                "sys.exit(B.main(['--board', %r, '--out', %r, '--trials', '300', '--state', %r]))\n")
+
+        def run(drift_s=5400):
+            src = code % (str(ROOT), str(dbp), drift_s, str(bp), str(out), str(state))
+            r = subprocess.run([sys.executable, "-c", src], capture_output=True, text=True, timeout=300)
+            assert r.returncode == 0, r.stdout + r.stderr
+            return r.stdout, json.loads(state.read_text())
+
+        def order_of(said):
+            return [x.split(" ")[0] for x in said.split("played (")[1].split(")")[0].split(", ")]
+        said, noted = run()
+        assert "2 game(s) played" in said and noted["why"] == {"new": 2}, said
+        # the home side's receivers gain a yard in a hundred (drift); the second game's line moves a point and a half;
+        # two new games, one before every other
+        c = sqlite3.connect(dbp)
+        c.execute("UPDATE player_game_logs SET value = value * 1.01 WHERE team = 'HOM' AND market = 'rec_yds'")
+        c.commit()
+        c.close()
+        board["games"][1]["spread"] = -4.5
+        board["games"] += [game("AW3", "HO3", "20:00"), game("AW4", "HO4", "10:00")]
+        bp.write_text(json.dumps(board))
+        said, noted = run()
+        assert order_of(said) == ["AW4@HO4", "AW2@HO2", "AW3@HO3"] and "1 held" in said, said
+        assert noted["held"] == 1 and noted["why"] == {"new": 2, "spread": 1} and noted["new"] == 2, noted
+        # its file has stood DRIFT_S (DRIFT_FAR_S: these games are years out): played, after the rest
+        said, noted = run(drift_s=0)
+        assert order_of(said) == ["AWY@HOM"] and noted["why"] == {"drift": 1} and noted["held"] == 0, said
+        # one of our picks posts on it: played again to count it
+        board["most_likely"] = [{"player": "HOM Receiver 1", "team": "HOM", "market": "receptions", "side": "over",
+                                 "line": 4.5}]
+        bp.write_text(json.dumps(board))
+        said, noted = run()
+        assert order_of(said) == ["AWY@HOM"] and noted["why"] == {"picks": 1}, said
+        doc = json.loads((out / "nfl_sim_2099-01-01_AWY_HOM.json").read_text())
+        assert doc["picks_seen"] == [["HOM Receiver 1", "receptions", "over"]]
+        assert [p["player"] for p in doc["props"]] == ["HOM Receiver 1"]
+        said, noted = run()
+        assert "0 game(s) played" in said and noted["kept"] == 4 and noted["held"] == 0, said
+
+
 def test_the_heartbeat_says_what_the_last_pass_did():
     launch = (ROOT / "launch.py").read_text(encoding="utf-8")
     assert '"simgame": _simgame_public(),' in launch and '"simgame_cfb": _simgame_public("cfb"),' in launch

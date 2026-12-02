@@ -142,7 +142,7 @@ def test_the_build_plays_each_version_and_the_list_offers_it():
     src = (ROOT / "simgame_build.py").read_text(encoding="utf-8")
     # after every game, in what is left of the pass's budget, keyed on its own inputs; the news rewritten alone
     assert 'if league == "nfl":' in src and "QS.for_game(board" in src and "SB.sits_inputs(" in src
-    assert src.index("for g, fname, inputs, tickets, key, have in slate:") < src.index("SB.sits_inputs(")
+    assert src.index("for tier, when, _built, i, why in rows:") < src.index("SB.sits_inputs(")
     assert "SITS_KEY" in src and "write(full_dir, sname, dict(old, sits=meta))" in src
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
