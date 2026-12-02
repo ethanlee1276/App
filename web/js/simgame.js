@@ -2127,9 +2127,23 @@
         <span class="sgl-at">at</span><span class="sgl-team">${markOf(league, g.home, 34)}<b>${esc(nameOf(league, g.home))}</b></span>
         <small>${esc(whenOf(g))}${line ? ` · ${esc(line)}` : ""}</small></div>
       <div id="sgp-graded"></div>
+      <div id="sgp-moved"></div>
       <div id="sgp-sits"></div>
       <div id="sgp-viewer" class="sg-slot"></div>
       <div id="sgp-build"></div></div>`;
+  }
+  /* PLAYED ON AN OLDER LINE (2026-12-02): a game's sims are played on the line as it stood (the file's spread and
+     total). When the board's has moved half a point or more since, and the game has not started, the page says so: the
+     box plays the game again on the new line (simgame_build: a moved line is a new key), as its passes get to it. */
+  function movedNote(doc, g) {
+    if (!doc || doc.error || !g || g.fight || startedOf(g)) return "";
+    const num = (x) => (x == null || x === "" || !Number.isFinite(Number(x)) ? null : Number(x));
+    const moved = (a, b) => num(a) != null && num(b) != null && Math.abs(num(a) - num(b)) >= 0.5;
+    if (!moved(doc.spread, g.spread) && !moved(doc.total, g.total)) return "";
+    const then = lineOf({ home: g.home, away: g.away, spread: doc.spread, total: doc.total }), now = lineOf(g);
+    if (!then || !now || then === now) return "";
+    return `<p class="sgp-moved">These sims were played on ${esc(then)}. The line has moved to ${esc(now)} since, and
+      the game is played again on it as the simulations work through the slate.</p>`;
   }
   /* IF HE SITS (2026-12-02; simgame_build plays it, engine/simgameboard.sits_inputs): a game whose starting
      quarterback is listed questionable is played a second time as the board's if-he-sits version has it — his backup
@@ -2171,8 +2185,9 @@
       if (!b || b.dataset.file === on) return;
       on = b.dataset.file || "";
       el.innerHTML = sitsHTML(sits, on, g);
-      const build = host.querySelector("#sgp-build");
+      const build = host.querySelector("#sgp-build"), note = host.querySelector("#sgp-moved");
       if (build) build.hidden = !!on;
+      if (note) note.hidden = !!on;
       mount(host.querySelector("#sgp-viewer"), { ...ctx, file: on || undefined });
     });
   }
@@ -2607,7 +2622,10 @@
       // drawn only if the reader is still on this game when its file lands
       loadSim(fileFor(g)).then((doc) => {
         const page = host.querySelector(".sgp");
-        if (page && page.dataset.game === slug) showBuilder(host, doc, slug);
+        if (!page || page.dataset.game !== slug) return;
+        const note = host.querySelector("#sgp-moved");
+        if (note) note.innerHTML = movedNote(doc, g);
+        showBuilder(host, doc, slug);
       });
     }
   }
@@ -2620,5 +2638,5 @@
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
       qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, builderHTML,
       buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,
-      decorate, picksNowHTML, withGameLegs, buildLegWords } };
+      decorate, picksNowHTML, withGameLegs, buildLegWords, movedNote } };
 })();

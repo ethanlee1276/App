@@ -126,6 +126,39 @@ def test_the_builder_lists_the_game_s_lines_and_saves_them_as_the_tracker_s():
     assert got["keys"][0] != got["keys"][1]
 
 
+def test_a_sim_played_on_an_older_line_says_so():
+    """2026-12-02: a game's sims are played on the line as it stood; when the board's has moved half a point or more
+    since and the game has not started, its page says so (js/simgame.js movedNote), and the note hides while an
+    if-he-sits version (its own moved line) is shown."""
+    node = shutil.which("node") or "/opt/node22/bin/node"
+    if not Path(node).exists():
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
+    prog = ("global.window = global; global.document = { addEventListener() {} };\n"
+            "global.escapeHtml = (s) => String(s);\n" + js + "\n"
+            "const T = window.QBSim._test; T.setLeague('nfl');\n"
+            "const g = {home: 'HOM', away: 'AWY', spread: -4.5, total: 45.5, date: '2099-01-01', kickoff: '13:00'};\n"
+            "process.stdout.write(JSON.stringify([T.movedNote({spread: -3.5, total: 44.5}, g),\n"
+            "  T.movedNote({spread: -4.5, total: 45.5}, g), T.movedNote({spread: -4.5, total: 45.5, error: 1}, g),\n"
+            "  T.movedNote({spread: -4.25, total: 45.5}, g), T.movedNote({spread: -3.5, total: 44.5},\n"
+            "  Object.assign({}, g, {date: '2001-01-01'})), T.movedNote({spread: -3.5}, Object.assign({}, g,\n"
+            "  {spread: null})), T.movedNote(null, g)]));")
+    with tempfile.TemporaryDirectory() as d:
+        pf = Path(d) / "page.js"
+        pf.write_text(prog, encoding="utf-8")
+        out = subprocess.run([node, str(pf)], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    moved, same, broken, small, started, no_line, none = json.loads(out.stdout)
+    assert "These sims were played on HOM −3.5 · O/U 44.5." in moved and "moved to HOM −4.5 · O/U 45.5" in moved
+    assert same == "" and broken == "" and small == "", "the same line, a file that failed, or less than half a point"
+    assert started == "", "a game under way is graded, not played again"
+    assert no_line == "" and none == ""
+    src = js[js.index("function showSits("):]
+    assert 'if (note) note.hidden = !!on;' in src[:src.index("function showGraded(")]
+    assert '<div id="sgp-moved"></div>' in js and 'if (note) note.innerHTML = movedNote(doc, g);' in js
+
+
 def test_a_prop_is_a_bit_a_game():
     out = bytearray([1, 0, 2, 1, 1, 0, 0, 0, 1, 2, 0])
     assert _decode(S.bits(out, 1), len(out)) == [1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0]

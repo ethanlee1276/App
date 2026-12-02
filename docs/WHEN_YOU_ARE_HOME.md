@@ -9974,6 +9974,10 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Played on an older line** (today). A game's sims are played on its line as it stood; when the board's has
+  moved half a point or more since and the game has not started, its page says so with both lines (js/simgame.js
+  movedNote), hidden while an if-he-sits version is shown. A moved line is a new key, so the box plays the game
+  again as its passes get to it; under a busy build that can be an hour or more, which is why the page says it.
 - **The game's own lines in the builder** (today). The parlay builder lists the game first: who wins, the spread
   and the total (engine/simgame.game_leg_bits, every engine's "game_legs": the home side to win with a tie a
   push, the home side to cover the board's line, the over; baseball's spread its run line), counted off the same
