@@ -32,13 +32,13 @@ OUT_STATUSES = ("out", "doubtful", "injured reserve", "ir", "suspended", "pup", 
 #: board prices him.
 ABSENT_GAMES = 3
 #: The leagues the Sim Game plays (simgame_build --league): the NFL, and college football since 2026-12-02.
-LEAGUES = ("nfl", "cfb")
+LEAGUES = ("nfl", "cfb", "nhl")
 #: The file a game is kept in, under data/built (members only, served at /api/board/<name>): one prefix a league.
 PREFIX = "nfl_sim_"
 
 
 def league_of(league) -> str:
-    return "cfb" if league == "cfb" else "nfl"
+    return league if league in LEAGUES else "nfl"
 
 
 def prefix(league: str = "nfl") -> str:
@@ -537,8 +537,9 @@ STATE = Path(__file__).resolve().parent.parent / "data" / "cache" / "simgame.jso
 
 
 def state_path(league: str = "nfl") -> Path:
-    """The pass's counts, a league each (the NFL's STATE; college's beside it)."""
-    return STATE if league_of(league) == "nfl" else STATE.with_name("simgame_cfb.json")
+    """The pass's counts, a league each (the NFL's STATE; college's and the NHL's beside it)."""
+    lg = league_of(league)
+    return STATE if lg == "nfl" else STATE.with_name(f"simgame_{lg}.json")
 STATE_KEYS = ("at", "result", "played", "kept", "under_way", "left", "missing", "removed", "seconds", "files",
               "parlays", "graded", "record")
 

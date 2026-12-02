@@ -94,7 +94,7 @@
      viewer plays at a time. College's overtime has no clock and counts its periods (OT, 2OT, ...), and its box score
      counts a sack as the passer's carry (engine/simgame.rules). */
   let LG = "nfl";
-  const setLeague = (l) => { LG = l === "cfb" ? "cfb" : "nfl"; };
+  const setLeague = (l) => { LG = l === "cfb" || l === "nhl" ? l : "nfl"; };
   const qText = (q) => (q >= 5 ? (LG === "cfb" && q > 5 ? `${q - 4}OT` : "OT") : `Q${q}`);
   const clockOf = (r, s) => (LG === "cfb" && r[Q] >= 5 ? "" : clockText(s));
   const reduced = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -1009,13 +1009,22 @@
 
   function mount(el, ctx) {
     if (!el) return;
-    setLeague(ctx.league || (appState().sport === "cfb" ? "cfb" : "nfl"));
+    setLeague(ctx.league || appState().sport);
     const g = ctx.game || {};
     el.dataset.game = ctx.slug || "";
+    const hockey = LG === "nhl";
     const head = ctx.bare ? "" : `<div class="section-title">Sim game <span class="sub">— the median of 10,000 simulated games,
-      played snap by snap from tonight’s line and our board’s projections</span></div>`;
+      played ${hockey ? "shot by shot from tonight’s line, each team’s shooters and goalies" : "snap by snap from tonight’s line and our board’s projections"}</span></div>`;
     if (ctx.locked) {
       el.innerHTML = `${head}<div class="card ms-locked sg-locked">${lockedHTML(g)}</div>`;
+      return;
+    }
+    // THE NHL'S GAME (2026-12-02) is played on the live hockey page's arena (js/simrink.js, loaded the first time)
+    if (hockey) {
+      const go = () => window.QBSimRink.mount(el, ctx, KIT, head);
+      if (window.QBSimRink) { go(); return; }
+      el.innerHTML = `${head}<div class="card sg-wait"><span class="sg-spin"></span>Loading the simulated game…</div>`;
+      if (typeof loadRoom === "function") loadRoom("js/simrink.js").then((ok) => { if (ok && window.QBSimRink && el.isConnected) go(); });
       return;
     }
     el.innerHTML = `${head}<div class="card sg-wait"><span class="sg-spin"></span>Loading the simulated game…</div>`;
@@ -1032,6 +1041,13 @@
   }
 
   function lockedHTML(g) {
+    if (LG === "nhl") {
+      return `<div class="sg-tease"><div class="sg-tease-art" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div><b>Watch ${esc(g.away)} at ${esc(g.home)} before it is played.</b> Members see the typical game of 10,000 simulations
+      shot by shot on the rink — every goal, save, power play and pulled goalie, who is on the ice every shift, the win
+      probability through the game, both box scores as they build — plus the upset, the nail-biter and the goalie duel,
+      and every one of our picks on this game counted across the 10,000 games. It is part of the subscription.</div></div>`;
+    }
     return `<div class="sg-tease"><div class="sg-tease-art" aria-hidden="true"><span></span><span></span><span></span></div>
       <div><b>Watch ${esc(g.away)} at ${esc(g.home)} before it is played.</b> Members see the typical game of 10,000 simulations
       snap by snap — every touchdown, turnover and field goal on the field, the win probability after each play, the box
@@ -1665,9 +1681,9 @@
      will be its own separate page, the tab menu that you can select, and there'll be a list of every game that you
      can simulate." The list is the league's board: every game, when it starts and its line, and for a member what the
      10,000 games said (simgame_build's index). Each game opens a page of its own with the viewer on it. */
-  const INDEX_NAME = { nfl: "nfl_simindex.json", cfb: "cfb_simindex.json" };
+  const INDEX_NAME = { nfl: "nfl_simindex.json", cfb: "cfb_simindex.json", nhl: "nhl_simindex.json" };
   // The record (engine/simrecord): each game's last pregame sim, graded once its final and box score are in.
-  const RECORD_NAME = { nfl: "nfl_simrecord.json", cfb: "cfb_simrecord.json" };
+  const RECORD_NAME = { nfl: "nfl_simrecord.json", cfb: "cfb_simrecord.json", nhl: "nhl_simrecord.json" };
   const INDEX = { at: 0, doc: null, league: "" }, RECORD = { at: 0, doc: null, league: "" };
   async function loadKept(cache, name, league, ok) {
     if (!name) return null;
@@ -1707,7 +1723,11 @@
 
   function listHTML(league) {
     const games = boardGames().slice().sort((a, b) => startOf(a) - startOf(b));
-    const lede = `<p class="sgl-lede">Every game on the board is played 10,000 times, snap by snap, from its line and our
+    const lede = league === "nhl" ? `<p class="sgl-lede">Every game on the board is played 10,000 times, shift by shift and
+      shot by shot, from its line, each team's shooters and goalies, and our board's projections. Open one to watch the
+      typical game on the rink, with who is on the ice every shift, both box scores as they build, the win chance through
+      the game and each of our picks counted across all 10,000 games.</p>`
+      : `<p class="sgl-lede">Every game on the board is played 10,000 times, snap by snap, from its line and our
       board's projections. Open one to watch the typical game on the field, with its box score as it builds, the win
       chance after every play and each of our picks counted across all 10,000 games.</p>`;
     const rec = `<section class="sgr" id="sg-record" hidden></section>`;
@@ -1751,15 +1771,16 @@
         each player's real line landed inside the range the 10,000 games gave him.</p>`;
     }
     const w = s.winner || {}, e = s.abs_err || {}, recTiles = [];
+    const unit = rec.league === "nhl" ? "goals" : "pts";
     recTiles.push([`${w.right} of ${w.of}`, "winners called"]);
-    recTiles.push([`${n1(e.margin)} pts`, "average miss on the margin"]);
-    recTiles.push([`${n1(e.total)} pts`, "average miss on the total"]);
+    recTiles.push([`${n1(e.margin)} ${unit}`, "average miss on the margin"]);
+    recTiles.push([`${n1(e.total)} ${unit}`, "average miss on the total"]);
     const pl = Object.values(s.players || {});
     const nIn = pl.reduce((a, b) => a + b.inside * b.n, 0), nAll = pl.reduce((a, b) => a + b.n, 0);
     if (nAll) recTiles.push([pct(nIn / nAll), "of player lines inside their range (8 in 10 is right)"]);
     if (s.tds) {
       const said = n1(s.tds.said * s.tds.n);
-      recTiles.push([`${Math.round(s.tds.scored * s.tds.n)} scored`, `touchdown scorers (the sims expected ${said})`]);
+      recTiles.push([`${Math.round(s.tds.scored * s.tds.n)} scored`, `${rec.league === "nhl" ? "goal" : "touchdown"} scorers (the sims expected ${said})`]);
     }
     if (s.props) recTiles.push([pct(s.props.won), `of our picks won (the sims said ${pct(s.props.sim)})`]);
     return `${head}<div class="sgr-tiles">${recTiles.map(([b, l]) => `<div class="sgr-tile"><b>${esc(b)}</b><span>${esc(l)}</span></div>`)
@@ -1824,7 +1845,7 @@
     setLeague(league);
     const sub = document.getElementById("sim-sub");
     if (!slug) {
-      if (sub) sub.textContent = "— every game played 10,000 times, snap by snap";
+      if (sub) sub.textContent = league === "nhl" ? "— every game played 10,000 times, shot by shot" : "— every game played 10,000 times, snap by snap";
       host.innerHTML = listHTML(league);
       loadIndex(league).then((ix) => { if (!appState().simGame) decorate(host, ix); });
       loadRecord(league).then((rec) => { if (!appState().simGame) showRecord(host, rec); });
@@ -1846,6 +1867,8 @@
       locked: !!(d.locked && d.locked.game_reports) });
   }
   window.renderSim = renderSim;
+  // the NHL's viewer (js/simrink.js) draws with these
+  const KIT = { loadSim, fileFor, teamInfo, brandColours, mark, lockedHTML: (g) => lockedHTML(g) };
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,

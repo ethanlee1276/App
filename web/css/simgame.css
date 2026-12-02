@@ -245,3 +245,50 @@
 .sg-bxs-cards { display: grid; grid-template-columns: 1fr; gap: 10px; margin: 14px 0; }
 @media (min-width: 900px) { .sg-bxs-cards { grid-template-columns: 1fr 1fr; } }
 .sg-bxs-none { padding: var(--sp-3) var(--sp-4); }
+
+/* ---- THE NHL'S SIM GAME (js/simrink.js, 2026-12-02) --------------------------------------------------------------
+   The live hockey page's arena (js/rinkcast.js) inside the broadcast card; who is on the ice beside it; both box
+   scores under it, the live page's own cards. */
+/* hockey's seven games to pick from: a row of their own under the scoreboard */
+.srk .sg-kinds { grid-column: 1 / -1; justify-content: center; }
+/* a phone's row scrolls sideways from its first game (a centred row that overflows hides its start) */
+@media (max-width: 520px) { .srk .sg-kinds { justify-content: flex-start; } }
+.srk-main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; margin-top: 12px; }
+.srk-left { min-width: 0; }
+.srk-stagewrap { position: relative; }
+.srk-stage .gp-stage { margin: 0; }
+.srk-before { padding: 40px 16px; text-align: center; color: var(--sg-dim); background: var(--sg-panel); }
+.srk-stagewrap .sg-banner { z-index: 3; }
+.srk-stagewrap .sg-start { z-index: 4; }
+.srk-now { margin-top: 8px; }
+.srk-now:empty { display: none; }
+.srk-ice { display: flex; flex-direction: column; gap: 10px; }
+.srk-ice-h { margin: 0; }
+.srk-side h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 4px 8px; border-radius: var(--radius-sm);
+  --srk-side-wash: linear-gradient(90deg, color-mix(in srgb, var(--c) 42%, transparent), transparent 80%);
+  background: var(--srk-side-wash); font-size: 13px; }
+.srk-side h4 small { margin-left: auto; font-weight: 700; color: var(--sg-ink); font-size: 11px; }
+.srk-side ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.srk-side li { display: grid; grid-template-columns: 22px 1fr; grid-template-rows: auto auto; column-gap: 6px; padding: 3px 4px;
+  border-radius: var(--radius-sm); }
+.srk-side li:nth-child(even) { background: rgba(255, 255, 255, .025); }
+.srk-side li b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srk-side li small { grid-column: 2; font-size: 10px; color: var(--sg-dim); font-variant-numeric: tabular-nums; }
+.srk-pos { grid-row: 1 / span 2; align-self: center; font-size: 10px; font-weight: 900; color: var(--sg-dim); text-align: center;
+  background: var(--sg-panel-2); border-radius: 4px; padding: 2px 0; }
+.srk-g .srk-pos { color: #06110a; background: var(--sg-good); }
+.srk-empty b { color: var(--sg-bad); }
+.srk-wp { width: 100%; height: 110px; display: block; }
+.srk-wp-mid { stroke: rgba(255, 255, 255, .25); stroke-dasharray: 4 4; }
+.srk-wp-tick { stroke: rgba(255, 255, 255, .08); }
+.srk-wp-line { fill: none; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.srk-cards { margin-top: 14px; display: grid; gap: 12px; color: var(--text); }
+.srk-boxes { display: grid; gap: 12px; }
+@media (min-width: 900px) { .srk-boxes { grid-template-columns: 1fr 1fr; } }
+.srk-hist { height: 90px; }
+.srk-stars .srk-star { color: #fbbf24; min-width: 34px; flex: none; }
+.srk-anchor { margin: 8px 0 0; }
+.srk-match { margin-top: 12px; }
+@media (max-width: 900px) {
+  .srk-main { grid-template-columns: 1fr; }
+}

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The Sim Game's build: every priced NFL game on the board played 10,000 times, snap by snap (and, with
-``--league cfb``, every priced college football game, by college's rules: engine/simgame.rules).
+``--league cfb``, every priced college football game, by college's rules: engine/simgame.rules; with ``--league
+nhl``, every priced NHL game, shift by shift and shot by shot: engine/simrink, its inputs engine/simrinkboard).
 
 Ethan, 2026-12-01: "...users can visually see a fully simulated game like this video. We will take
 the median of the 10000 games we simulate and display it visually..." engine/simgame plays the games
@@ -12,6 +13,7 @@ the same door the game report's board comes through), which the game page draws 
     python3 simgame_build.py --budget 300        # a longer pass (the first fill of a week)
     python3 simgame_build.py --game GB@DET --force
     python3 simgame_build.py --league cfb        # college football's board (2026-12-02), by college's rules
+    python3 simgame_build.py --league nhl        # the NHL's board (2026-12-02): engine/simrink
 
 A GAME IS PLAYED AGAIN ONLY WHEN WHAT IT IS PLAYED FROM CHANGES (the line to the half point, a
 profile, a projection, who is out: simgameboard.inputs_key). The rest are kept, so a sweep that
@@ -52,11 +54,14 @@ KEEP_DAYS = 3
 #: never taken for a game's file. One a league (index_name): the NFL's this.
 INDEX_NAME = "nfl_simindex.json"
 #: Each league's board (its public file; the private copy beside it is read first, board_doc).
-BOARDS = {"nfl": "web/data/recommendations.json", "cfb": "web/data/cfb.json"}
+BOARDS = {"nfl": "web/data/recommendations.json", "cfb": "web/data/cfb.json", "nhl": "web/data/nhl.json"}
+#: The leagues the Sim Game plays, and what each is called on the build's line.
+LEAGUES = ("nfl", "cfb", "nhl")
+NAMES = {"nfl": "NFL", "cfb": "college football", "nhl": "NHL"}
 
 
 def index_name(league: str = "nfl") -> str:
-    return f"{'cfb' if league == 'cfb' else 'nfl'}_simindex.json"
+    return f"{league if league in LEAGUES else 'nfl'}_simindex.json"
 
 
 def _load(path: Path):
@@ -158,7 +163,7 @@ def record_pass(full_dir: Path, league: str = "nfl") -> dict:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--league", default="nfl", choices=("nfl", "cfb"))
+    ap.add_argument("--league", default="nfl", choices=LEAGUES)
     ap.add_argument("--board", default=None, help="the board file (default: the league's, BOARDS)")
     ap.add_argument("--budget", type=float, default=None)
     ap.add_argument("--trials", type=int, default=None)
@@ -171,7 +176,7 @@ def main(argv=None) -> int:
     from engine import db as _db, gate, simgame as S, simgameboard as SB, simrecord as SR
     t0 = time.monotonic()
     league = args.league
-    name = "college football" if league == "cfb" else "NFL"
+    name = NAMES[league]
     full_dir = Path(args.out) if args.out else gate.FULL_DIR
     state = args.state or (None if args.out else SB.state_path(league))
     board = board_doc(ROOT / (args.board or BOARDS[league]))
@@ -179,7 +184,12 @@ def main(argv=None) -> int:
         print(f"  Sim Game: no {name} board with games — nothing to play")
         note_pass(state, result="no board")
         return 0
-    games = SB.board_games(board)
+    hockey = league == "nhl"
+    if hockey:
+        from engine import simrink as R, simrinkboard as RB
+        games = RB.board_games(board)
+    else:
+        games = SB.board_games(board)
     if args.game:
         away, _, home = args.game.upper().partition("@")
         games = [g for g in games if g["away"] == away and g["home"] == home]
@@ -190,7 +200,8 @@ def main(argv=None) -> int:
         print(f"  Sim Game: no priced games on the board (removed {removed} old file(s))")
         note_pass(state, result="no games", removed=removed, graded=rec.get("graded", 0), record=rec.get("record", 0))
         return 0
-    trials = args.trials or S.TRIALS
+    engine = R if hockey else S
+    trials = args.trials or engine.TRIALS
     conn = _db.connect()
     try:
         latest = conn.execute("SELECT MAX(season) FROM player_game_logs WHERE sport=?", (league,)).fetchone()[0]
@@ -200,30 +211,61 @@ def main(argv=None) -> int:
             return 0
         seasons = (int(latest) - 1, int(latest))
         teams = sorted({g["home"] for g in games} | {g["away"] for g in games})
-        logs = SB.team_logs(conn, teams, seasons, league)
-        # each throw's route: the route chart's targets (engine/simroutes), read once for the slate (the NFL's: the
-        # college chart names no route, side or depth)
         routes = None
-        if league == "nfl":
-            from engine import simroutes
-            routes = simroutes.read(conn, teams, int(latest))
+        if hockey:
+            # every skater's rates, his own shots and each club's power-play units, read once for the slate (the
+            # fitted expected-goals model prices each shot: engine/nhl/xg)
+            from engine.nhl import xg as X
+            xg_model = X.load()
+            rates = RB.player_rates(conn, teams, seasons, xg_model)
+        else:
+            logs = SB.team_logs(conn, teams, seasons, league)
+            # each throw's route: the route chart's targets (engine/simroutes), read once for the slate (the
+            # NFL's: the college chart names no route, side or depth)
+            if league == "nfl":
+                from engine import simroutes
+                routes = simroutes.read(conn, teams, int(latest))
     finally:
         conn.close()
     injuries = _load(ROOT / "web" / "data" / "injuries.json") or {}
-    out = SB.out_players(injuries, league)
-    proj, tds, faces = SB.projections(board), SB.td_chances(board), SB.faces(board)
+    faces = SB.faces(board)
+    if hockey:
+        proj = RB.projections(board)
+        xgf = RB.xg_fn(xg_model)
+
+        def make_inputs(g):
+            return RB.game_inputs(g, board, rates, proj, RB.out_players(g, injuries))
+
+        def key_of(inputs):
+            return RB.inputs_key(inputs, R.VERSION, trials)
+
+        def run_one(g, inputs, tickets):
+            return R.run(inputs, trials=trials, date=g["date"], props=RB.game_props(board, g), parlays=tickets,
+                         xg_fn=xgf)
+    else:
+        out = SB.out_players(injuries, league)
+        proj, tds = SB.projections(board), SB.td_chances(board)
+
+        def make_inputs(g):
+            return SB.game_inputs(g, logs, proj, tds, out, board, routes, league)
+
+        def key_of(inputs):
+            return SB.inputs_key(inputs, S.VERSION, trials)
+
+        def run_one(g, inputs, tickets):
+            return S.run(inputs, trials=trials, date=g["date"], props=SB.game_props(board, g), parlays=tickets)
     kept = {p.name: p for p in SB.kept_files(full_dir, league)}
     # every game's inputs and key first: the pass's budget reads how many need playing (a missing or stale file)
     slate = []
     for g in games:
         fname = SB.file_name(g, league)
-        inputs = SB.game_inputs(g, logs, proj, tds, out, board, routes, league)
+        inputs = make_inputs(g)
         if inputs is None:
             slate.append((g, fname, None, None, None, None))
             continue
         tickets = SB.game_parlays(board, g)
         # a game whose parlays have posted is played again once, to count them (simgameboard.game_parlays)
-        key = SB.inputs_key(inputs, S.VERSION, trials) + ("-" + SB.parlays_key(tickets) if tickets else "")
+        key = key_of(inputs) + ("-" + SB.parlays_key(tickets) if tickets else "")
         have = _load(kept[fname]) if fname in kept else None
         slate.append((g, fname, inputs, tickets, key, have))
     to_play = sum(1 for g, _f, inputs, _t, key, have in slate if inputs is not None and g["state"] in ("pre", "")
@@ -249,7 +291,7 @@ def main(argv=None) -> int:
             left += 1
             continue
         t1 = time.monotonic()
-        doc = S.run(inputs, trials=trials, date=g["date"], props=SB.game_props(board, g), parlays=tickets)
+        doc = run_one(g, inputs, tickets)
         doc.update({"key": key, "date": g["date"], "kickoff": g["kickoff"],
                     "built_at": dt.datetime.now().isoformat(timespec="seconds"),
                     "faces": {str(i): faces[r[0]] for i, r in enumerate(doc["roster"]) if r[0] in faces}})

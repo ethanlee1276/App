@@ -38,6 +38,17 @@ MARKET_STATS = {"pass_yds": ("pass_yds",), "pass_att": ("pass_att",), "pass_cmp"
                 "rec_yds": ("rec_yds",), "rush_att": ("rush_att",), "rush_yds": ("rush_yds",),
                 "rush_rec_yds": ("rush_yds", "rec_yds"), "pass_rush_yds": ("pass_yds", "rush_yds"),
                 "anytime_td": ("rush_td", "rec_td")}
+#: HOCKEY'S (engine/simrink, 2026-12-02): a skater's goals, assists, points, shots on goal, blocks, power-play goals,
+#: penalty minutes and minutes, a goalie's saves, shots and goals against, as the NHL logs name them; the band read on
+#: the shots, blocks, saves and minutes; the board's markets (an anytime goal: one or more).
+GRADED += ("goals", "assists", "points", "sog", "blocks", "ppg", "pim", "toi", "saves", "shots_against",
+           "goals_against")
+BAND_STATS += ("sog", "blocks", "saves", "shots_against", "toi")
+MARKET_STATS.update({"sog": ("sog",), "goals": ("goals",), "assists": ("assists",), "points": ("points",),
+                     "blocks": ("blocks",), "saves": ("saves",), "anytime_goal": ("goals",),
+                     "goals_against": ("goals_against",), "shots_against": ("shots_against",)})
+#: The markets a one-or-more chance is graded on.
+ANYTIME = ("anytime_td", "anytime_goal")
 
 
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -56,15 +67,24 @@ def margin_pit(sim: dict, margin: int) -> float | None:
     with it (``margin_hist``: margins of -30 to 30, the ends holding everything past them)."""
     hist = sim.get("margin_hist") or []
     n = sum(hist)
-    if len(hist) != 61 or not n:
+    # football's margins run -30 to 30, hockey's -6 to 6 (engine/simrink): the ends hold everything past them
+    half = (len(hist) - 1) // 2
+    if len(hist) not in (61, 13) or not n:
         return None
-    m = max(-30, min(30, int(margin)))
-    return round((sum(hist[:m + 30]) + 0.5 * hist[m + 30]) / n, 4)
+    m = max(-half, min(half, int(margin)))
+    return round((sum(hist[:m + half]) + 0.5 * hist[m + half]) / n, 4)
 
 
 def total_pit(sim: dict, total: int) -> float | None:
     """The same for the total, off its three-point buckets (a bucket's games spread evenly across it)."""
     rows = sim.get("total_hist") or []
+    if rows and not isinstance(rows[0], (list, tuple)):
+        # hockey's: a count for each total (0 to 12, the last holding everything past it), half of the real one's
+        n = sum(rows)
+        if not n:
+            return None
+        t = max(0, min(len(rows) - 1, int(total)))
+        return round((sum(rows[:t]) + 0.5 * rows[t]) / n, 4)
     n = sum(c for _b, c in rows)
     if not n:
         return None
@@ -101,7 +121,7 @@ def grade_leg(leg: dict, lines: dict):
         line = float(leg.get("line")) if leg.get("line") is not None else 0.5
     except (TypeError, ValueError):
         return None
-    if leg.get("market") == "anytime_td":
+    if leg.get("market") in ANYTIME:
         v = 1.0 if v > 0 else 0.0
     if v == line:
         return 0.5
@@ -126,6 +146,10 @@ def grade_players(sim: dict, lines: dict) -> tuple[list, list]:
         if p.get("td") is not None and p.get("pos") != "QB":
             scored = float(got.get("rush_td") or 0.0) + float(got.get("rec_td") or 0.0)
             tds.append({"name": p["name"], "side": p.get("side"), "p": p["td"], "hit": 1.0 if scored > 0 else 0.0})
+        elif p.get("goal") is not None:
+            # a hockey skater's chance of a goal, graded the same way
+            tds.append({"name": p["name"], "side": p.get("side"), "p": p["goal"],
+                        "hit": 1.0 if float(got.get("goals") or 0.0) > 0 else 0.0})
     return rows, tds
 
 
@@ -303,7 +327,7 @@ RECORD_NAME = "nfl_simrecord.json"
 
 
 def record_name(league: str = "nfl") -> str:
-    return f"{'cfb' if league == 'cfb' else 'nfl'}_simrecord.json"
+    return f"{_sport(league)}_simrecord.json"
 #: How long a graded game may wait for its players' box score before it is graded on the score alone for good.
 LOOKBACK_DAYS = 10
 #: What the record keeps of a game's file: its numbers, not the three replays the page draws. The matchups
@@ -312,14 +336,18 @@ LOOKBACK_DAYS = 10
 KEEP_KEYS = ("version", "trials", "away", "home", "spread", "total", "implied", "points", "median", "p_home_win",
              "p_tie", "p_ot", "p_home_cover", "p_push", "p_over", "p_first", "margin_mean", "margin_sd", "margin_hist",
              "total_hist", "finals", "players", "roster", "defense", "tackle_rate", "coverage", "eff", "props",
-             "parlays", "key", "date", "kickoff", "built_at")
+             "parlays", "key", "date", "kickoff", "built_at",
+             # hockey's (engine/simrink): the shootout, regulation's result, the first period, the empty net, the
+             # comeback, the market it was anchored to, the units, the goalies and the shots targets
+             "league", "p_so", "p_reg", "p_first_period", "p_en", "p_comeback", "market", "units", "goalie_factor",
+             "sog_target", "vol")
 _CLUB = re.compile(r"^[A-Z0-9]{2,6}$")
 #: The box score's markets the record reads (a player's lines, and the defenders' tackles).
 LINE_MARKETS = GRADED + ("tackles_ast",)
 
 
 def _sport(league) -> str:
-    return "cfb" if league == "cfb" else "nfl"
+    return league if league in ("cfb", "nhl") else "nfl"
 
 
 def path_for(where, day: str, away: str, home: str, league: str = "nfl"):
@@ -378,6 +406,9 @@ def final_for(conn, sim: dict, league: str = "nfl") -> dict | None:
     except ValueError:
         return None
     season = day.year if day.month > 2 else day.year - 1
+    if _sport(league) == "nhl":
+        from .seasons import season_of
+        season = season_of("nhl", str(day))
     rows = conn.execute("SELECT season, period, date, home_score, away_score FROM games WHERE sport=? AND home=? "
                         "AND away=? AND home_score IS NOT NULL AND away_score IS NOT NULL AND season=?",
                         (_sport(league), sim.get("home"), sim.get("away"), season)).fetchall()
@@ -402,7 +433,21 @@ def lines_for(conn, final: dict, home: str, away: str, league: str = "nfl") -> d
     game has them, else the provisional box score's (engine/boxsettle: never both on disk for a game). None while
     neither has landed."""
     marks = ",".join("?" * len(LINE_MARKETS))
-    if league == "cfb":
+    if _sport(league) == "nhl":
+        # a hockey game's logs are filed under its day; a home-and-home's other night never reads as this one's
+        import datetime as _dt
+        try:
+            day = _dt.date.fromisoformat(str(final.get("date") or final["period"])[:10])
+        except ValueError:
+            return None
+        rows = []
+        for k in (0, -1, 1):
+            rows = conn.execute(f"SELECT player, market, value, game_id FROM player_game_logs WHERE sport='nhl' "
+                                f"AND period=? AND team IN (?,?) AND opponent IN (?,?) AND market IN ({marks})",
+                                (str(day + _dt.timedelta(days=k)), home, away, home, away, *LINE_MARKETS)).fetchall()
+            if rows:
+                break
+    elif league == "cfb":
         # college files a game under its day (a night game's logs a day either side of the schedule's, step AHV)
         import datetime as _dt
         try:

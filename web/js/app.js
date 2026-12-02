@@ -520,7 +520,7 @@ const HIDDEN_VIEWS = {
   // 2026-11-17: the season simulation has been built since 2026-10-03 and
   // now starts from the real table, and the NHL's playoff race is played
   // off it (engine/seasonrace).
-  nhl: ["longshots", "weather", "sim"],
+  nhl: ["longshots", "weather"],
   // College basketball (2026-11-13): no first-basket market is bought for
   // it, no title futures are built, and every gym is indoors.
   // The race OPENED 2026-11-14: the NCAA tournament (engine/ncaarace).
@@ -535,7 +535,7 @@ const HIDDEN_VIEWS = {
   // (engine/seasonrace).
   // The Sim Game (js/simgame.js, 2026-12-01) plays the NFL's games first; each league leaves this list as its own
   // simulator ships (Ethan's order: college football, the NHL, the NBA, then the leagues out of season). College
-  // football left it 2026-12-02.
+  // football left it 2026-12-02, the NHL the same day.
   nfl: [], mlb: ["race", "sim"],
 };
 
@@ -905,7 +905,7 @@ function navLeagueOn(code, s = settings()) {
  * because no weather feed covers college venues. One sentence for both
  * would have to be vague enough to be useless. These mirror the comments
  * already sitting on HIDDEN_VIEWS above. */
-const SIM_WHY = "the Sim Game plays the NFL and college football first; other leagues follow";
+const SIM_WHY = "the Sim Game plays the NFL, college football and the NHL first; other leagues follow";
 const RACE_WHY = "the race pages are the NFL’s, the NBA’s, the NHL’s and college football’s playoffs, the NBA Cup and the NCAA tournament";
 const HIDDEN_WHY = {
   // The "likely" reasons LEFT both hoops entries 2026-08-31 — the claim
@@ -916,7 +916,7 @@ const HIDDEN_WHY = {
           futures: "no outrights market is published for the league",
           weather: "played indoors", race: RACE_WHY, sim: SIM_WHY },
   nhl: { longshots: "the anytime goal scorer rides the props and Most Likely instead",
-         weather: "played indoors", sim: SIM_WHY },
+         weather: "played indoors" },
   cbb: { longshots: "no first-basket market is bought for college games",
          weather: "played indoors", sim: SIM_WHY },
   ufc: { reportpicks: "each fight’s written report sits under its card on the UFC tab",

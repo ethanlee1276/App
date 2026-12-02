@@ -417,7 +417,8 @@ def test_the_sim_tab_and_the_game_page_button_are_open_for_college():
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]
     assert "  cfb: []," in hv
     det = (ROOT / "web" / "js" / "detail.js").read_text()
-    assert 'const simOn = (state.sport === "nfl" || state.sport === "cfb") && g.home && g.away && g.date;' in det
+    assert ('const simOn = (state.sport === "nfl" || state.sport === "cfb" || state.sport === "nhl")'
+            ' && g.home && g.away && g.date;') in det
     js = (ROOT / "web" / "js" / "simgame.js").read_text()
     assert 'cfb: "cfb_simindex.json"' in js and 'cfb: "cfb_simrecord.json"' in js
     assert "teamsForSport(LG)" in js and "teamMarkIn(LG," in js and 'gpBoxCardHTML(LG,' in js

@@ -985,7 +985,9 @@
       if (ds.rcShots) S.shots = ds.rcShots;
       if (ds.rcIce) S.ice = ds.rcIce;
       if (ds.rcFlow) S.flowBy = ds.rcFlow;
-      if (typeof renderPbpPage === "function") renderPbpPage();
+      // a page that draws the arena itself (the Sim Game, js/simrink.js) says how it redraws; else the live page's
+      if (typeof host._rcRedraw === "function") host._rcRedraw();
+      else if (typeof renderPbpPage === "function") renderPbpPage();
     });
   }
 
