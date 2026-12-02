@@ -450,6 +450,7 @@
           </div>
           <aside class="sg-box scr-floor" id="scr-floor" aria-label="Who is on the floor"></aside>
         </div>
+        ${recapBlock(sim, st.game)}
         <section class="scr-cards" id="scr-cards" aria-label="Team stats and box scores"></section>
         <div class="sg-more" id="scr-more"></div>
         <p class="sg-foot">A simulation, not a pick: each team wins and the game goes over as often as tonight's moneyline and
@@ -750,6 +751,76 @@
 
   /* WHO IS ON THE FLOOR, RIGHT NOW (the sim plays every substitution, so it knows): each side's five with his line so
      far and his fouls, the side's team fouls and the bonus. */
+  /* THE GAME IN BRIEF (2026-12-02, as js/simgame.js recapOf): the game shown told in a few sentences — the final, the
+     basket that put the winner ahead for good (with the hole it came back from and how often the lead changed hands),
+     and each side's leader off the game's own box. Closed under the court until opened: it tells the ending. */
+  const SMALL_N = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+  const nWord = (n, one, many) => `${n >= 0 && n < 10 ? SMALL_N[n] : n} ${n === 1 ? one : many || `${one}s`}`;
+  const ORDINAL = ["first", "second", "third", "fourth", "fifth", "sixth"];
+  const perLong = (p) => (p <= R.periods ? `the ${ORDINAL[p - 1]} ${R.periods === 2 ? "half" : "quarter"}`
+    : p === R.periods + 1 ? "overtime" : `the ${ORDINAL[p - R.periods - 1] || `${p - R.periods}th`} overtime`);
+  const andList = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  function recapOf(sim, game) {
+    use(sim);
+    const rows = (game && game.plays) || [];
+    const fa = Number(game && game.away), fh = Number(game && game.home);
+    if (!rows.length || !Number.isFinite(fa) || !Number.isFinite(fh) || fa === fh) return "";
+    const codes = [sim.away, sim.home], ro = sim.roster || [];
+    const w = fh > fa ? 1 : 0, ot = Number(game.ot) || 0;
+    // the lead through the game, the winner's side of it
+    let pa = 0, ph = 0, prev = 0, worst = 0, took = -1, swaps = 0, sign = 0, first = -1;
+    rows.forEach((r, j) => {
+      if (r[KIND] !== SHOT && r[KIND] !== FT) return;
+      const sa = Number(r[SA]), sh = Number(r[SH]);
+      if (!Number.isFinite(sa) || !Number.isFinite(sh) || (sa === pa && sh === ph)) return;
+      if (first < 0) first = j;
+      const m = w === 1 ? sh - sa : sa - sh;
+      if (m > 0 && prev <= 0) took = j;
+      const s = Math.sign(m);
+      if (s && sign && s !== sign) swaps++;
+      if (s) sign = s;
+      worst = Math.min(worst, m);
+      prev = m; pa = sa; ph = sh;
+    });
+    const otWord = ot >= 1 ? ` in ${["", "", "double ", "triple "][ot] ?? `${ot} `}overtime${ot > 3 ? "s" : ""}` : "";
+    const out = [`${esc(codes[w])} beat ${esc(codes[1 - w])} ${Math.max(fa, fh)}–${Math.min(fa, fh)}${otWord}.`];
+    if (took >= 0) {
+      const r = rows[took], who = esc(nameOf(sim, r[A]));
+      const what = r[KIND] === FT ? `${who}’s free throw` : `${who}’s ${Number(r[PTS]) === 3 ? "three-pointer" : "basket"}`;
+      const left = leftIn(r[PER], r[T]);
+      const when = left < 1 ? `at the buzzer ending ${perLong(r[PER])}` : `with ${mmss(left)} left in ${perLong(r[PER])}`;
+      out.push(took === first ? `${esc(codes[w])} scored first, on ${what} ${when}, and was never caught.`
+        : `${esc(codes[w])} ${worst <= -10 ? `came back from ${-worst} points down and ` : ""}went ahead for good on ${what} ${
+          when}${swaps >= 2 ? `, after the lead had changed hands ${swaps === 2 ? "twice" : nWord(swaps, "time")}` : ""}.`);
+    }
+    // each side's leading scorer, and the game's leading rebounder when it is someone else
+    const T_ = tally(sim, game, rows.length - 1, rows[rows.length - 1][T]);
+    const reb = (x) => (x.oreb || 0) + (x.dreb || 0);
+    const best = (f, side) => {
+      let b = null;
+      T_.P.forEach((x, i) => { if (ro[i] && (side == null || ro[i][1] === side) && (!b || f(x) > f(b[1]))) b = [i, x]; });
+      return b;
+    };
+    const who = (i) => `${esc(nameOf(sim, i))} (${esc(codes[ro[i][1]] || "")})`;
+    const lead = [];
+    const tops = [w, 1 - w].map((side) => best((x) => x.pts || 0, side)).filter((b) => b && b[1].pts > 0);
+    tops.forEach(([i, x]) => {
+      const bits = [`${x.pts} points`];
+      if (reb(x) >= 8) bits.push(`${reb(x)} rebounds`);
+      if ((x.ast || 0) >= 6) bits.push(`${x.ast} assists`);
+      lead.push(`${who(i)} had ${andList(bits)}`);
+    });
+    const glass = best(reb);
+    if (glass && reb(glass[1]) >= 10 && !tops.some(([i]) => i === glass[0])) {
+      lead.push(`${who(glass[0])} pulled down ${reb(glass[1])} rebounds`);
+    }
+    if (lead.length) out.push(`${lead.join("; ")}.`);
+    return `<p>${out.join(" ")}</p>`;
+  }
+  const recapBlock = (sim, game) => {
+    const r = recapOf(sim, game);
+    return r ? `<details class="sg-recap"><summary>The game in brief <small>tells how it ends</small></summary>${r}</details>` : "";
+  };
   // nobody on yet (before the tip): the five a side sends out at its next change, so a man can be followed at once
   function nextOn(rows, i, side) {
     for (let j = Math.max(0, i + 1); j < rows.length; j++) {
@@ -1051,5 +1122,5 @@
 
   window.QBSimCourt = { mount, build,
     _test: { decode, tally, boxOf, teamStatsOf, stateFor, rowAt, leftIn, perShort, bannerFor, statsHTML, dOf, lineups, use,
-      picksNowHTML, renderFloor, touchOf, nextOn } };
+      picksNowHTML, renderFloor, touchOf, nextOn, recapOf } };
 })();

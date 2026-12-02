@@ -748,6 +748,45 @@ def test_a_reader_follows_a_player_on_the_ice():
     assert ': on.length ? `Next out: ${unitName(sim, side, on)}` : "Between whistles")' in js
 
 
+def test_the_game_in_brief_on_the_ice():
+    """2026-12-02 (js/simrink.js recapOf, as js/simgame.js's): the game shown in a few sentences, closed under the rink
+    until opened: the final, the goal that put the winner ahead for good (and its helpers, the hole it came back
+    from), or the shootout that settled it."""
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simrink.js").read_text()
+    # t, period, kind, side, scorer, goalie, x, y, code, xg, assist 1, assist 2, away, home, -, -, flags: the visitors
+    # go two up (the second on the power play), the home side scores three, the last 15:02 into the third
+    def goal(t, per, side, a, b, a1, a2, sa, sh, flags=0):
+        return [t, per, 3, side, a, b, 0, 0, 0, 0, a1, a2, sa, sh, 0, 0, flags]
+    rows = [goal(300, 1, 0, 0, 8, 1, -1, 1, 0), goal(1500, 2, 0, 0, 8, -1, -1, 2, 0, 2),
+            goal(2000, 2, 1, 5, 9, 6, -1, 2, 1), goal(2600, 3, 1, 6, 9, 5, 7, 2, 2),
+            goal(3302, 3, 1, 5, 9, 6, -1, 2, 3)]
+    roster = [["Away Sniper", 0, "C"], ["Away Setup", 0, "D"], ["Away Two", 0, "W"], ["Away Three", 0, "W"],
+              ["Away Four", 0, "D"], ["Home Five", 1, "C"], ["Home Six", 1, "W"], ["Home Seven", 1, "D"],
+              ["Home Goalie", 1, "G"], ["Away Goalie", 0, "G"]]
+    sim = {"league": "nhl", "away": "AWY", "home": "HOM", "roster": roster}
+    prog = ("global.window = global; global.document = {};\n" + js + "\n"
+            "const I = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T = window.QBSimRink._test;\n"
+            "const d = {'8': 'W', '9': 'L'};\n"
+            "process.stdout.write(JSON.stringify([\n"
+            "  T.recapOf(I.sim, {away: 2, home: 3, ot: 0, plays: I.rows, decision: d}),\n"
+            "  T.recapOf(I.sim, {away: 2, home: 3, ot: 2, plays: I.rows.slice(0, 4), decision: d})]));")
+    r = subprocess.run([node, "-e", prog], input=json.dumps({"rows": rows, "sim": sim}), capture_output=True, text=True,
+                       timeout=60)
+    assert r.returncode == 0, r.stderr
+    reg, so = json.loads(r.stdout)
+    assert reg.startswith("<p>HOM beat AWY 3–2. HOM came back from two goals down and went ahead for good on Home "
+                          "Five’s goal (from Home Six) 15:02 into the third period."), reg
+    assert "Away Sniper (AWY) scored twice" in reg and "Home Goalie (HOM) made" in reg, reg
+    assert so.startswith("<p>HOM beat AWY 3–2 in a shootout. The teams were level after overtime, and HOM won the "
+                         "shootout, having come back from two goals down."), so
+    assert "        ${recapBlock(sim, st.game)}\n        <section class=\"srk-cards\"" in js
+
+
 def test_the_sim_tab_and_the_game_page_button_are_open_for_the_nhl():
     app = (ROOT / "web" / "js" / "app.js").read_text()
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]

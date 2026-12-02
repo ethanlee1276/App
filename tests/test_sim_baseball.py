@@ -578,6 +578,43 @@ def test_our_picks_are_followed_through_the_game_in_the_park():
     assert "picksNowHTML(sim, T_, !!T_.over)" in js
 
 
+def test_the_game_in_brief_in_the_park():
+    """2026-12-02 (js/simdiamond.js recapOf, as js/simgame.js's): the game shown in a few sentences, closed under the
+    park until opened: the final, the hit that put the winner ahead for good (a solo shot, a two-run double), the big
+    bats off the game's own box."""
+    import subprocess
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simdiamond.js").read_text()
+    # n, inning, half, kind, side, batter, pitcher, result, rbi, outs, bases, away, home, pitches, flags, scored,
+    # the pitches, the ball in play: the visitors' solo home run in the first, the home side's two-run double in the
+    # bottom of the seventh
+    pitch = [["FF", 95.0, 0.0, 2.5, "X"]]
+    rows = [[1, 1, 0, 0, 0, 0, 8, 6, 1, 0, 0, 1, 0, 1, 0, [0], pitch, [100, 100, 380, "fly_ball", 105, 28]],
+            [2, 7, 1, 0, 1, 5, 9, 4, 2, 1, 0, 1, 2, 1, 0, [5, 6], pitch, [150, 150, 300, "line_drive", 100, 12]]]
+    roster = [["Away Zero", 0, "B", "CF", "1"], ["Away One", 0, "B", "SS", "2"], ["Away Two", 0, "B", "C", "3"],
+              ["Away Three", 0, "B", "1B", "4"], ["Away Four", 0, "B", "LF", "5"], ["Home Five", 1, "B", "CF", "6"],
+              ["Home Six", 1, "B", "SS", "7"], ["Home Seven", 1, "B", "C", "8"], ["Home Ace", 1, "P", "P", "9"],
+              ["Away Ace", 0, "P", "P", "10"]]
+    sim = {"league": "mlb", "away": "AWY", "home": "HOM", "roster": roster, "starters": [9, 8]}
+    prog = ("global.window = global; global.document = {};\n" + js + "\n"
+            "const I = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T = window.QBSimDiamond._test;\n"
+            "process.stdout.write(JSON.stringify([T.recapOf(I.sim, {away: 1, home: 2, innings: 9, plays: I.rows}),\n"
+            "  T.recapOf(I.sim, {away: 1, home: 2, innings: 11, plays: I.rows})]));")
+    r = subprocess.run([node, "-e", prog], input=json.dumps({"rows": rows, "sim": sim}), capture_output=True, text=True,
+                       timeout=60)
+    assert r.returncode == 0, r.stderr
+    nine, extra = json.loads(r.stdout)
+    assert nine.startswith("<p>HOM beat AWY 2–1. HOM went ahead for good in the bottom of the seventh on Home Five’s "
+                           "two-run double."), nine
+    assert "Away Zero (AWY) went 1 for 1 with a home run and one RBI" in nine, nine
+    assert extra.startswith("<p>HOM beat AWY 2–1 in 11 innings."), extra
+    assert "        ${recapBlock(sim, st.game)}\n        <section class=\"srk-cards\" id=\"sdm-cards\"" in js
+
+
 def test_a_reader_follows_a_player_in_the_park():
     """2026-12-02: a man in either lineup, or the pitcher on the mound, is followed (js/simdiamond.js renderOrder,
     wire), and "Next: <name>" jumps to the first pitch of his next plate appearance (a pitcher's: the next man he

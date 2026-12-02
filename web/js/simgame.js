@@ -362,6 +362,100 @@
     return box;
   }
 
+  /* THE GAME IN BRIEF (2026-12-02): the game shown, told the way a game story is written: the final, the score that put
+     the winner ahead for good (and the hole it climbed out of, and how often the lead changed hands), and the game's
+     leaders off its own box score. It gives the ending away, so it sits closed under the field until it is opened.
+     One game of the 10,000 (the median, or the kind picked), never a forecast of its own. */
+  const ORDINAL = ["first", "second", "third", "fourth"];
+  const SMALL_N = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+  const nWord = (n, one, many) => `${n >= 0 && n < 10 ? SMALL_N[n] : n} ${n === 1 ? one : many || `${one}s`}`;
+  // the same, with "a" or "an" for one ("a touchdown", "an interception")
+  const nA = (n, one, many) => (n === 1 ? `${/^[aeiou]/.test(one) ? "an" : "a"} ${one}` : nWord(n, one, many));
+  function scoreWords(sim, r) {
+    const ro = sim.roster || [];
+    const full = (i) => (i >= 0 && ro[i] ? String(ro[i][0]) : "");
+    const k = r[KIND], fl = r[FL], y = Math.abs(Number(r[YDS]) || 0);
+    const has = (f) => r.length > f && r[f] >= 0;
+    if (fl & F.SAFETY) return "a safety";
+    if (fl & F.TD && !(fl & F.DEF) && k === RUN) return `${full(r[A])}’s ${y}-yard touchdown run`;
+    if (fl & F.TD && !(fl & F.DEF) && k === PASS) return `${full(r[A])}’s ${y}-yard touchdown pass to ${full(r[B])}`;
+    if (k === FG && fl & F.GOOD) return `${full(r[A])}’s ${y}-yard field goal`;
+    if (fl & F.TD) {
+      if (k === INT) return `${has(T1) ? `${full(r[T1])}’s` : "an"} interception return for a touchdown`;
+      if (k === KO) return "a kickoff return for a touchdown";
+      if (k === PUNT) return "a punt return for a touchdown";
+      return "a fumble return for a touchdown";
+    }
+    if (k === TWO && fl & F.GOOD) return "a two-point conversion";
+    if (k === XP && fl & F.GOOD) return "the extra point";
+    return "a score";
+  }
+  function recapOf(sim, game) {
+    const plays = (game && game.plays) || [];
+    const fa = Number(game && game.away), fh = Number(game && game.home);
+    if (!plays.length || !Number.isFinite(fa) || !Number.isFinite(fh)) return "";
+    const codes = [sim.away, sim.home], ro = sim.roster || [];
+    const ot = !!game.ot;
+    const out = [];
+    if (fa === fh) {
+      out.push(`${esc(codes[0])} and ${esc(codes[1])} played to a ${fa}–${fh} tie${ot ? " through overtime" : ""}.`);
+    } else {
+      const w = fh > fa ? 1 : 0;
+      // the lead through the game, the winner's side of it: the deepest hole, how often the lead changed hands, and
+      // the score that put it ahead for good
+      let pa = 0, ph = 0, prev = 0, worst = 0, took = -1, swaps = 0, sign = 0, first = -1;
+      plays.forEach((r, j) => {
+        const sa = Number(r[SA]), sh = Number(r[SH]);
+        if (!Number.isFinite(sa) || !Number.isFinite(sh) || (sa === pa && sh === ph)) return;
+        if (first < 0) first = j;
+        const m = w === 1 ? sh - sa : sa - sh;
+        if (m > 0 && prev <= 0) took = j;
+        const s = Math.sign(m);
+        if (s && sign && s !== sign) swaps++;
+        if (s) sign = s;
+        worst = Math.min(worst, m);
+        prev = m; pa = sa; ph = sh;
+      });
+      out.push(`${esc(codes[w])} beat ${esc(codes[1 - w])} ${Math.max(fa, fh)}–${Math.min(fa, fh)}${ot ? " in overtime" : ""}.`);
+      if (took >= 0) {
+        const r = plays[took];
+        const when = r[Q] >= 5 ? "in overtime" : r[Q] === 4 && Number(r[CA]) <= 0 ? "as time ran out"
+          : `with ${clockText(r[CA])} left in the ${ORDINAL[r[Q] - 1]} quarter`;
+        const how = esc(scoreWords(sim, r));
+        out.push(took === first ? `${esc(codes[w])} scored first, on ${how} ${when}, and never gave up the lead.`
+          : `${esc(codes[w])} ${worst <= -8 ? `came back from ${-worst} points down and ` : ""}went ahead for good on ${how} ${
+            when}${swaps >= 2 ? `, after the lead had changed hands ${swaps === 2 ? "twice" : nWord(swaps, "time")}` : ""}.`);
+      }
+    }
+    // the leaders, off the game's own box score
+    const box = boxThrough(plays, plays.length - 1);
+    const top = (stat, ok) => {
+      let best = null;
+      box.forEach((s, i) => { if (ro[i] && ok(s) && (!best || s[stat] > best[1][stat])) best = [i, s]; });
+      return best;
+    };
+    const who = (i) => `${esc(ro[i][0])} (${esc(codes[ro[i][1]] || "")})`;
+    const lead = [];
+    const qb = top("py", (s) => s.pa >= 10);
+    if (qb) {
+      const s = qb[1];
+      lead.push(`${who(qb[0])} threw for ${s.py} yards${s.ptd ? ` and ${nA(s.ptd, "touchdown")}` : ""}${
+        s.pint ? `, with ${nA(s.pint, "interception")}` : ""}`);
+    }
+    const rb = top("ry", (s) => s.ra >= 5);
+    if (rb) lead.push(`${who(rb[0])} ran for ${rb[1].ry} yards${rb[1].rtd ? ` and ${nA(rb[1].rtd, "score")}` : ""}`);
+    const wr = top("recy", (s) => s.rec >= 2);
+    if (wr) {
+      lead.push(`${who(wr[0])} caught ${wr[1].rec} for ${wr[1].recy} yards${
+        wr[1].rectd ? ` and ${nA(wr[1].rectd, "touchdown")}` : ""}`);
+    }
+    const pass = top("dsk", (s) => s.dsk >= 2), pick = top("dint", (s) => s.dint >= 2);
+    if (pass) lead.push(`${who(pass[0])} had ${nWord(pass[1].dsk, "sack")}`);
+    if (pick) lead.push(`${who(pick[0])} picked off ${nWord(pick[1].dint, "pass", "passes")}`);
+    if (lead.length) out.push(`${lead.join("; ")}.`);
+    return `<p>${out.join(" ")}</p>`;
+  }
+
   // ---- the field ------------------------------------------------------------------------------
   /* Drawn as the live play-by-play field is drawn (detail.js gpField3dSVG): a pinhole camera
      behind the near sideline, and every bit of paint laid on the grass through the camera's slope
@@ -1137,6 +1231,7 @@
     const fav = sim.p_home_win >= 0.5 ? sim.home : sim.away, dog = fav === sim.home ? sim.away : sim.home;
     const kindSub = { typical: "the median of all 10,000", upset: `${dog} wins`, thriller: "by 3 or fewer, or overtime",
       shootout: "the top tenth of scoring", defense: "the bottom tenth of scoring", blowout: `${fav} by 17 or more` };
+    const recap = recapOf(sim, st.game);
     el.innerHTML = `${head}
       <div class="sg" style="--sg-a:${esc(st.brand[0])};--sg-h:${esc(st.brand[1])}">
         <div class="sg-top">
@@ -1170,6 +1265,7 @@
           </div>
           <aside class="sg-box" id="sg-box" aria-label="Live box score"></aside>
         </div>
+        ${recap ? `<details class="sg-recap"><summary>The game in brief <small>tells how it ends</small></summary>${recap}</details>` : ""}
         <section class="sg-boxscore" id="sg-boxscore" aria-label="Box score"></section>
         <div class="sg-more" id="sg-more"></div>
         <p class="sg-foot">A simulation, not a pick: each team’s points average what tonight’s line implies, and each player’s share,
@@ -2697,5 +2793,5 @@
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
       qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, builderHTML,
       buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,
-      decorate, picksNowHTML, withGameLegs, buildLegWords, movedNote, listHTML, renderBox, touchOf } };
+      decorate, picksNowHTML, withGameLegs, buildLegWords, movedNote, listHTML, renderBox, touchOf, recapOf } };
 })();

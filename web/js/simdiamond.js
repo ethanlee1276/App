@@ -393,6 +393,7 @@
           </div>
           <aside class="sg-box sdm-order" id="sdm-order" aria-label="Both lineups"></aside>
         </div>
+        ${recapBlock(sim, st.game)}
         <section class="srk-cards" id="sdm-cards" aria-label="Team stats and box scores"></section>
         <div class="sg-more" id="sdm-more"></div>
         <p class="sg-foot">A simulation, not a pick: each team wins and the game goes over as often as tonight's moneyline and
@@ -465,6 +466,80 @@
       io.observe(el);
     }
   }
+  /* THE GAME IN BRIEF (2026-12-02, as js/simgame.js recapOf): the game shown told in a few sentences — the final, the
+     hit (or walk, fly or wild pitch) that put the winner ahead for good (with the hole it came back from), the game's
+     big bats and the winner's starter's line, off the game's own box. Closed under the park until opened: it tells
+     the ending. */
+  const SMALL_N = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+  const nWord = (n, one, many) => `${n >= 0 && n < 10 ? SMALL_N[n] : n} ${n === 1 ? one : many || `${one}s`}`;
+  const andList = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  const INNINGS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth"];
+  const innWord = (n) => INNINGS[n - 1] || `${n}th`;
+  const PA_WORDS = { [S1]: "single", [S2]: "double", [S3]: "triple", [HR]: "home run", [GO]: "groundout", [FO]: "flyout",
+    [LO]: "lineout", [PO]: "popout", [K]: "strikeout", [BB]: "walk", [HBP]: "hit-by-pitch" };
+  function runWords(sim, r) {
+    const who = esc(nameOf(sim, r[A])), c = r[CAT], rbi = Number(r[RBI]) || 0, fl = Number(r[FLAG]) || 0;
+    if (r[KIND] === WP) return "a wild pitch";
+    if (r[KIND] !== PA) return "a run";
+    if (fl & F_ERR) return `an error on ${who}’s ${PA_WORDS[c] || "ball in play"}`;
+    if (fl & F_SF) return `${who}’s sacrifice fly`;
+    if (c === HR) return `${who}’s ${rbi >= 4 ? "grand slam" : rbi <= 1 ? "solo home run" : `${SMALL_N[rbi]}-run home run`}`;
+    if (c === BB) return `${who}’s bases-loaded walk`;
+    if (c === HBP) return `a bases-loaded hit-by-pitch to ${who}`;
+    return `${who}’s ${rbi >= 2 ? `${SMALL_N[rbi] || rbi}-run ` : rbi === 1 ? "RBI " : ""}${PA_WORDS[c] || "ball in play"}`;
+  }
+  const inningsPitched = (outs) => {
+    const n = Math.floor(outs / 3), f = ["", "⅓", "⅔"][outs % 3];
+    return `${n}${f} inning${n === 1 && !f ? "" : "s"}`;
+  };
+  function recapOf(sim, game) {
+    const rows = (game && game.plays) || [];
+    const fa = Number(game && game.away), fh = Number(game && game.home);
+    if (!rows.length || !Number.isFinite(fa) || !Number.isFinite(fh) || fa === fh) return "";
+    const codes = [sim.away, sim.home], ro = sim.roster || [];
+    const w = fh > fa ? 1 : 0, W = esc(codes[w]), inns = Number(game.innings) || 9;
+    let pa = 0, ph = 0, prev = 0, worst = 0, took = -1, first = -1;
+    rows.forEach((r, j) => {
+      const sa = Number(r[SA]), sh = Number(r[SH]);
+      if (!Number.isFinite(sa) || !Number.isFinite(sh) || (sa === pa && sh === ph)) return;
+      if (first < 0) first = j;
+      const m = w === 1 ? sh - sa : sa - sh;
+      if (m > 0 && prev <= 0) took = j;
+      worst = Math.min(worst, m);
+      prev = m; pa = sa; ph = sh;
+    });
+    const out = [`${W} beat ${esc(codes[1 - w])} ${Math.max(fa, fh)}–${Math.min(fa, fh)}${inns > 9 ? ` in ${inns} innings` : ""}.`];
+    if (took >= 0) {
+      const r = rows[took];
+      const when = `in the ${r[HALF] === 0 ? "top" : "bottom"} of the ${innWord(r[INN])}`;
+      out.push(took === first ? `${W} scored first, ${when} on ${runWords(sim, r)}, and was never caught.`
+        : `${W} ${worst <= -2 ? `came back from ${nWord(-worst, "run")} down and ` : ""}went ahead for good ${when} on ${
+          runWords(sim, r)}.`);
+    }
+    // the big bats (a home run, three hits or three driven in), then the winner's starter
+    const steps = stepsOf(game);
+    const T_ = tally(sim, game, steps, steps.length - 1);
+    const who = (i) => `${esc(nameOf(sim, i))} (${esc(codes[ro[i][1]] || "")})`;
+    const lead = [], bats = [];
+    T_.P.forEach((x, i) => { if (ro[i] && x.pa > 0 && (x.hr >= 1 || x.h >= 3 || x.rbi >= 3)) bats.push([i, x]); });
+    bats.sort((a, b) => (b[1].hr - a[1].hr) || (b[1].rbi - a[1].rbi) || (b[1].h - a[1].h)).slice(0, 2).forEach(([i, x]) => {
+      const bits = [];
+      if (x.hr) bits.push(x.hr === 1 ? "a home run" : nWord(x.hr, "home run"));
+      if (x.rbi) bits.push(nWord(x.rbi, "RBI", "RBIs"));
+      lead.push(`${who(i)} went ${x.h} for ${x.ab}${bits.length ? ` with ${andList(bits)}` : ""}`);
+    });
+    const sp = (sim.starters || [])[w], x = sp != null && sp >= 0 ? T_.P.get(sp) : null;
+    if (x && ro[sp] && x.outs > 0) {
+      lead.push(`${who(sp)} pitched ${inningsPitched(x.outs)}, allowing ${nWord(x.er, "earned run")} on ${
+        nWord(x.ha, "hit")} with ${nWord(x.soa, "strikeout")}`);
+    }
+    if (lead.length) out.push(`${lead.join("; ")}.`);
+    return `<p>${out.join(" ")}</p>`;
+  }
+  const recapBlock = (sim, game) => {
+    const r = recapOf(sim, game);
+    return r ? `<details class="sg-recap"><summary>The game in brief <small>tells how it ends</small></summary>${r}</details>` : "";
+  };
   // his: a plate appearance he batted in or pitched, a steal he tried or pitched to
   const touchOf = (r, p) => p != null && p >= 0 && !!r && [PA, SB, CS].includes(r[KIND]) && (r[A] === p || r[B] === p);
   function followLabel(st) {
@@ -911,5 +986,5 @@
 
   window.QBSimDiamond = { mount, build,
     _test: { stepsOf, tally, dOf, eventOf, countOf, bannerFor, stateFor, statsHTML, basesOf, picksNowHTML,
-      renderOrder, touchOf } };
+      renderOrder, touchOf, recapOf } };
 })();

@@ -462,6 +462,38 @@ def test_the_sim_tab_and_each_fight_card_open_the_ufc_s_fights():
     assert ".sft-main {" in css and ".sft-cmp li {" in css
 
 
+
+def test_the_fight_in_brief():
+    """2026-12-02 (js/simfight.js recapOf): the fight shown in a sentence or two, closed under the octagon until
+    opened: who won, how and when (or the judges' cards, the winner's score first), and the strikes, knockdowns,
+    takedowns and control that told it."""
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if not node:
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simfight.js").read_text()
+    # sig, sig tried, head, body, leg, knockdowns, takedowns, tried, control seconds, sub tries, reversals
+    lines = [[40, 90, 20, 10, 10, 0, 0, 0, 0, 0, 0], [35, 80, 15, 10, 10, 1, 3, 5, 240, 0, 0]]
+    sim = {"a": "Ana Red", "b": "Bo Blue"}
+    prog = ("global.window = global; global.document = {};\n" + js + "\n"
+            "const I = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T = window.QBSimFight._test, L = I.lines;\n"
+            "process.stdout.write(JSON.stringify([\n"
+            "  T.recapOf(I.sim, {winner: 1, method: 3, round: 3, secs: 300, cards: [[29, 28], [28, 29], [27, 30]], lines: L}),\n"
+            "  T.recapOf(I.sim, {winner: 0, method: 0, round: 1, secs: 75, lines: L}),\n"
+            "  T.recapOf(I.sim, {winner: 0, method: 5, round: 3, secs: 300, cards: [[28, 28]], lines: L})]));")
+    r = subprocess.run([node, "-e", prog], input=json.dumps({"lines": lines, "sim": sim}), capture_output=True,
+                       text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    dec, ko, draw = json.loads(r.stdout)
+    assert dec == ("<p>Bo Blue beat Ana Red by split decision (28–29, 29–28, 30–27). Blue landed 35 significant strikes "
+                   "to Red’s 40, with a knockdown; Blue landed 3 of 5 takedowns and held 4:00 of control.</p>"), dec
+    assert ko.startswith("<p>Ana Red beat Bo Blue by knockout 1:15 into the first round."), ko
+    assert draw == "<p>Ana Red and Bo Blue fought to a draw (28–28).</p>", draw
+    assert "        ${recapBlock(sim, st.game)}\n        <section class=\"sg-panel sft-stats\"" in js
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0

@@ -334,6 +334,38 @@
       <g id="sft-fx-${u}"></g>${man(0)}${man(1)}</svg>`;
   }
 
+  /* THE FIGHT IN BRIEF (2026-12-02, as js/simgame.js recapOf): the fight shown in a sentence or two — who won, how and
+     when (or the judges' cards), and the strikes, knockdowns, takedowns and control that told it, off the fight's own
+     stat lines. Closed under the octagon until opened: it tells the ending. */
+  const SMALL_N = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+  const nA = (n, one) => (n === 1 ? `a ${one}` : `${n >= 0 && n < 10 ? SMALL_N[n] : n} ${one}s`);
+  const ROUND_WORDS = ["first", "second", "third", "fourth", "fifth"];
+  function recapOf(sim, game) {
+    if (!game || game.winner == null || !Array.isArray(game.lines)) return "";
+    const names = [sim.a, sim.b], cards = game.cards || [];
+    if (game.method === DRAW) {
+      return `<p>${esc(names[0])} and ${esc(names[1])} fought to a draw${cards.length ? ` (${cards.map((c) => `${c[0]}–${c[1]}`).join(", ")})` : ""}.</p>`;
+    }
+    const w = Number(game.winner) === 1 ? 1 : 0, l = 1 - w, rnd = Number(game.round) || 1;
+    const when = `${mmss(game.secs)} into the ${ROUND_WORDS[rnd - 1] || `${rnd}th`} round`;
+    const how = game.method === KO ? `by knockout ${when}` : game.method === SUBM ? `by submission ${when}`
+      : `by ${game.method === DEC_U ? "unanimous" : game.method === DEC_S ? "split" : "majority"} decision${
+        cards.length ? ` (${cards.map((c) => `${c[w]}–${c[l]}`).join(", ")})` : ""}`;
+    const out = [`${esc(names[w])} beat ${esc(names[l])} ${how}.`];
+    const sw = game.lines[w] || [], sl = game.lines[l] || [], nw = esc(lastName(names[w])), nl = esc(lastName(names[l]));
+    if (sw.length && sl.length) {
+      const bits = [`${nw} landed ${sw[SIG]} significant strikes to ${nl}’s ${sl[SIG]}${sw[KDN] ? `, with ${nA(sw[KDN], "knockdown")}` : ""}`];
+      [[w, sw, nw], [l, sl, nl]].forEach(([, s, n]) => {
+        if (s[TDA] > 0 && s[TDL] > 0) bits.push(`${n} landed ${s[TDL]} of ${s[TDA]} takedown${s[TDA] === 1 ? "" : "s"}${s[CTRL] >= 60 ? ` and held ${mmss(s[CTRL])} of control` : ""}`);
+      });
+      out.push(`${bits.join("; ")}.`);
+    }
+    return `<p>${out.join(" ")}</p>`;
+  }
+  const recapBlock = (sim, game) => {
+    const r = recapOf(sim, game);
+    return r ? `<details class="sg-recap"><summary>The fight in brief <small>tells how it ends</small></summary>${r}</details>` : "";
+  };
   function build(el, sim, head, file) {
     const prev = ACTIVE && ACTIVE.sim && ACTIVE.sim.key === sim.key && ACTIVE.sim.a === sim.a ? ACTIVE : null;
     const st = prev ? Object.assign(prev, { el }) : stateFor(sim, "typical", file);
@@ -376,6 +408,7 @@
           </div>
           <aside class="sg-box sft-sofar" id="sft-sofar" aria-label="The fight so far"></aside>
         </div>
+        ${recapBlock(sim, st.game)}
         <section class="sg-panel sft-stats" id="sft-stats" aria-label="Fight stats"></section>
         <div class="sg-grid"><section class="sg-panel" id="sft-cards"></section>
           <section class="sg-panel"><h4>Play by play <small>newest first; tap one to see it</small></h4><ul class="sg-list sft-feed" id="sft-feed"></ul></section></div>
@@ -859,5 +892,5 @@
   }
 
   window.QBSimFight = { mount, build,
-    _test: { framesOf, frameAt, rowAt, words, bannerFor, stateFor, statsHTML, lastName, spellStart } };
+    _test: { framesOf, frameAt, rowAt, words, bannerFor, stateFor, statsHTML, lastName, spellStart, recapOf } };
 })();

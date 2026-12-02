@@ -883,6 +883,76 @@ def _js(node, prog, **kw):
         os.unlink(fh.name)
 
 
+def test_the_game_in_brief_tells_the_final_the_go_ahead_score_and_the_leaders():
+    """2026-12-02 (js/simgame.js recapOf): the game shown told in a few sentences, closed until opened (it tells the
+    ending): the final, the score that put the winner ahead for good with the hole it came back from, and the game's
+    leaders off its own box score."""
+    import tempfile
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    out = _run()
+    js = (ROOT / "web" / "js" / "simgame.js").read_text()
+    # q, clock, clock after, side, down, distance, yard line, kind, yards, a, b, flags, home, away, chance
+    TD, GOOD = 1, 128
+    come = [[1, 600, 580, 0, 1, 10, 70, 1, 30, 0, 1, TD, 0, 6, 500],
+            [1, 580, 580, 0, 0, 0, 0, 8, 0, 2, -1, GOOD, 0, 7, 500],
+            [2, 300, 280, 0, 4, 5, 28, 6, 45, 2, -1, GOOD, 0, 10, 500],
+            [3, 400, 380, 1, 1, 10, 12, 0, 12, 3, -1, TD, 6, 10, 500],
+            [3, 380, 380, 1, 0, 0, 0, 8, 0, 4, -1, GOOD, 7, 10, 500],
+            [4, 200, 185, 1, 2, 7, 22, 1, 22, 5, 6, TD, 13, 10, 500],
+            [4, 185, 185, 1, 0, 0, 0, 8, 0, 4, -1, GOOD, 14, 10, 500]]
+    wire = [[1, 520, 480, 1, 4, 3, 22, 6, 40, 4, -1, GOOD, 3, 0, 500],
+            [2, 100, 60, 1, 1, 10, 5, 0, 5, 3, -1, TD, 9, 0, 500],
+            [2, 60, 60, 1, 0, 0, 0, 8, 0, 4, -1, GOOD, 10, 0, 500],
+            [4, 30, 0, 0, 4, 9, 30, 6, 48, 2, -1, GOOD, 10, 3, 500]]
+    roster = [["Away Passer", 0, "QB"], ["Away Receiver", 0, "WR"], ["Away Kicker", 0, "K"], ["Home Back", 1, "RB"],
+              ["Home Kicker", 1, "K"], ["Home Passer", 1, "QB"], ["Home Receiver", 1, "WR"]]
+    fake = {"away": "AWY", "home": "HOM", "roster": roster}
+    prog = ("global.window = global; global.document = { addEventListener() {} };\n"
+            "global.escapeHtml = (s) => String(s);\n" + js + "\n"
+            "const I = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T = window.QBSim._test; T.setLeague('nfl');\n"
+            "const f = I.fake, sim = I.sim, g = sim.replays.typical;\n"
+            "const box = window.QBSim.boxThrough(g.plays, g.plays.length - 1);\n"
+            "let qb = null; box.forEach((s, i) => { if (s.pa >= 10 && (!qb || s.py > qb[1].py)) qb = [i, s]; });\n"
+            "process.stdout.write(JSON.stringify({\n"
+            "  come: T.recapOf(f, {away: 10, home: 14, ot: false, plays: I.come}),\n"
+            "  wire: T.recapOf(f, {away: 3, home: 10, ot: false, plays: I.wire}),\n"
+            "  tie: T.recapOf(f, {away: 17, home: 17, ot: true, plays: I.come}),\n"
+            "  none: T.recapOf(f, {away: 3, home: 10, plays: []}),\n"
+            "  real: T.recapOf(sim, g), finals: [g.away, g.home], qb: qb && [sim.roster[qb[0]][0], qb[1].py]}));")
+    with tempfile.TemporaryDirectory() as d:
+        pf = Path(d) / "page.js"
+        pf.write_text(prog, encoding="utf-8")
+        r = subprocess.run([node, str(pf)], input=json.dumps({"fake": fake, "come": come, "wire": wire, "sim": out}),
+                           capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    assert got["come"].startswith(
+        "<p>HOM beat AWY 14–10. HOM came back from 10 points down and went ahead for good on Home Passer’s 22-yard "
+        "touchdown pass to Home Receiver with 3:05 left in the fourth quarter."), got["come"]
+    assert got["wire"].startswith(
+        "<p>HOM beat AWY 10–3. HOM scored first, on Home Kicker’s 40-yard field goal with 8:00 left in the first "
+        "quarter, and never gave up the lead."), got["wire"]
+    assert got["tie"].startswith("<p>AWY and HOM played to a 17–17 tie through overtime."), got["tie"]
+    assert got["none"] == ""
+    # the engine's own typical game: its final, and its passer's yards as its box score counts them
+    away, home = got["finals"]
+    hi, lo = max(away, home), min(away, home)
+    real = got["real"]
+    assert f"{hi}–{lo}" in real and ("beat" in real or "tie" in real), real
+    if got["qb"]:
+        assert f"{got['qb'][0]} (" in real and f"threw for {got['qb'][1]} yards" in real, real
+    # one is "a" or "an", every line says its yards
+    assert " one touchdown" not in real and " one interception" not in real and "ran for " in real, real
+    assert all(part.split(" for ", 1)[1].split(" ")[1].startswith("yards") for part in real.split("; ")
+               if " ran for " in part or " caught " in part), real
+    assert ('<details class="sg-recap"><summary>The game in brief <small>tells how it ends</small></summary>${recap}'
+            '</details>') in js
+
+
 def test_a_reader_follows_a_player_through_the_game():
     """2026-12-02: a row of the live box panel follows its man (js/simgame.js renderBox, wire), and "Next touch" jumps
     to his next play: his carry, his throw or the sack he took, a ball thrown to him, his kick (touchOf). Played on

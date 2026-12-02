@@ -9974,6 +9974,20 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **The game in brief** (today). Every viewer has a closed details.sg-recap ("The game in brief", "tells how it
+  ends") under its field, floor, ice or park (recapOf / recapBlock in js/simgame.js, simcourt.js, simrink.js,
+  simdiamond.js, simfight.js), built off the game shown (the median or the kind picked; a kind switch rebuilds it):
+  the final (overtime, a shootout, extra innings); the score that put the winner ahead for good, with its clock
+  (football's touchdown pass or run, field goal or return; basketball's three, basket or free throw with the time
+  left; hockey's goal, power-play, short-handed or empty-net, with its assists and time into the period; baseball's
+  solo shot, two-run double, sac fly, wild pitch or error, top or bottom of the inning), or "scored first … never
+  gave up the lead"; the hole it came back from (8 points in football, 10 in basketball, 2 goals, 2 runs) and the
+  lead changes (two or more; not baseball's); then the leaders off the game's own box (football: the passer at 10 throws, the
+  runner at 5 carries, the catcher at 2 catches, 2 sacks or picks; basketball: each side's top scorer with 8
+  boards or 6 assists, a 10-board man; hockey: two or more goals, the top points, the winning goalie's saves;
+  baseball: up to two bats with a homer, 3 hits or 3 RBIs, the winner's starter's line). The UFC's "The fight in
+  brief": the method, round and time or the cards (the winner's first), each man's significant strikes, a
+  knockdown, the takedowns and the control. One game of the 10,000, never a forecast.
 - **Every game gets its turn** (today). A sim pass plays, soonest first: a game with no file; one whose parlays
   posted or whose learned ranges, legs or engine changed; one whose inputs changed against the copy its file was
   played from (simrecord's pregame copy) as its page would show: the spread or total by half a point, the market's

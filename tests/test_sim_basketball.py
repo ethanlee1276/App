@@ -628,6 +628,42 @@ def test_a_reader_follows_a_player_on_the_court():
     assert 'const state = over ? "Final" : !now.length ? "Before the tip"' in js
 
 
+def test_the_game_in_brief_on_the_court():
+    """2026-12-02 (js/simcourt.js recapOf, as js/simgame.js's): the game shown in a few sentences, closed under the
+    court until opened: the final, the basket that put the winner ahead for good with the hole it came back from, and
+    each side's leading scorer off the game's own box."""
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simcourt.js").read_text()
+    # t, period, kind, side, a, b, zone, made, points, x, y, away, home, flags, extra: the visitors lead by 13 in the
+    # third, the home side's three with 6:10 left in the fourth puts it ahead for good
+    rows = [[30, 1, 0, 0, 0, -1, 3, 1, 3, 0, 0, 3, 0, 0, 0], [1500, 3, 0, 0, 1, -1, 1, 1, 2, 0, 0, 15, 2, 0, 0],
+            [2400, 4, 0, 1, 5, -1, 1, 1, 2, 0, 0, 15, 14, 0, 0], [2510, 4, 0, 1, 6, -1, 3, 1, 3, 0, 0, 15, 17, 0, 0],
+            [2800, 4, 1, 0, 0, -1, 0, 1, 1, 0, 0, 16, 17, 0, 0]]
+    roster = [["Away Zero", 0, "G"], ["Away One", 0, "F"], ["Away Two", 0, "F"], ["Away Three", 0, "C"],
+              ["Home Four", 1, "G"], ["Home Five", 1, "C"], ["Home Six", 1, "G"]]
+    sim = {"league": "nba", "away": "AWY", "home": "HOM", "roster": roster}
+    prog = ("global.window = global; global.document = {};\n" + js + "\n"
+            "const I = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T = window.QBSimCourt._test;\n"
+            "process.stdout.write(JSON.stringify([T.recapOf(I.sim, {away: 16, home: 17, ot: 0, plays: I.rows}),\n"
+            "  T.recapOf(I.sim, {away: 16, home: 17, ot: 2, plays: I.rows}),\n"
+            "  T.recapOf(I.sim, {away: 3, home: 3, plays: I.rows})]));")
+    r = subprocess.run([node, "-e", prog], input=json.dumps({"rows": rows, "sim": sim}), capture_output=True, text=True,
+                       timeout=60)
+    assert r.returncode == 0, r.stderr
+    one, two, tie = json.loads(r.stdout)
+    assert one.startswith("<p>HOM beat AWY 17–16. HOM came back from 13 points down and went ahead for good on Home "
+                          "Six’s three-pointer with 6:10 left in the fourth quarter."), one
+    assert "Home Six (HOM) had 3 points; Away Zero (AWY) had 4 points." in one, one
+    assert two.startswith("<p>HOM beat AWY 17–16 in double overtime."), two
+    assert tie == ""
+    assert "        ${recapBlock(sim, st.game)}\n        <section class=\"scr-cards\"" in js
+    assert '<details class="sg-recap"><summary>The game in brief <small>tells how it ends</small></summary>' in js
+
+
 def test_the_sim_tab_and_the_game_page_button_are_open_for_the_nba():
     app = (ROOT / "web" / "js" / "app.js").read_text()
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]

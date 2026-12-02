@@ -316,6 +316,7 @@
           </div>
           <aside class="sg-box srk-ice" id="srk-ice" aria-label="Who is on the ice"></aside>
         </div>
+        ${recapBlock(sim, st.game)}
         <section class="srk-cards" id="srk-cards" aria-label="Team stats and box scores"></section>
         <div class="sg-more" id="srk-more"></div>
         <p class="sg-foot">A simulation, not a pick: each team wins and the game goes over as often as tonight's moneyline and
@@ -614,6 +615,77 @@
     const di = dd.findIndex((pr) => same(pr));
     return [li >= 0 ? `Line ${li + 1}` : "", di >= 0 ? `Pair ${di + 1}` : ""].filter(Boolean).join(" · ") || "On the ice";
   }
+  /* THE GAME IN BRIEF (2026-12-02, as js/simgame.js recapOf): the game shown told in a few sentences — the final, the
+     goal that put the winner ahead for good (with the hole it came back from), or the shootout that settled it, the
+     game's multi-goal scorers and its top point-getter, and the winning goalie's saves, off the game's own box. Closed
+     under the rink until opened: it tells the ending. */
+  const SMALL_N = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+  const nWord = (n, one, many) => `${n >= 0 && n < 10 ? SMALL_N[n] : n} ${n === 1 ? one : many || `${one}s`}`;
+  const nA = (n, one, many) => (n === 1 ? `${/^[aeiou]/.test(one) ? "an" : "a"} ${one}` : nWord(n, one, many));
+  const ORDINAL = ["first", "second", "third"];
+  function recapOf(sim, game) {
+    const rows = (game && game.plays) || [];
+    const fa = Number(game && game.away), fh = Number(game && game.home);
+    if (!rows.length || !Number.isFinite(fa) || !Number.isFinite(fh) || fa === fh) return "";
+    const codes = [sim.away, sim.home], ro = sim.roster || [];
+    const w = fh > fa ? 1 : 0, so = Number(game.ot) === 2, ot = Number(game.ot) === 1;
+    const W = esc(codes[w]);
+    // the lead through regulation and overtime, the winner's side of it (a shootout's rows keep its own tally)
+    let pa = 0, ph = 0, prev = 0, worst = 0, took = -1, swaps = 0, sign = 0, first = -1;
+    rows.forEach((r, j) => {
+      if (r[KIND] !== GOAL) return;
+      const sa = Number(r[SA]), sh = Number(r[SH]);
+      if (!Number.isFinite(sa) || !Number.isFinite(sh) || (sa === pa && sh === ph)) return;
+      if (first < 0) first = j;
+      const m = w === 1 ? sh - sa : sa - sh;
+      if (m > 0 && prev <= 0) took = j;
+      const s = Math.sign(m);
+      if (s && sign && s !== sign) swaps++;
+      if (s) sign = s;
+      worst = Math.min(worst, m);
+      prev = m; pa = sa; ph = sh;
+    });
+    const out = [`${W} beat ${esc(codes[1 - w])} ${Math.max(fa, fh)}–${Math.min(fa, fh)}${so ? " in a shootout" : ot ? " in overtime" : ""}.`];
+    if (so) {
+      out.push(`The teams were level after overtime, and ${W} won the shootout${worst <= -2 ? `, having come back from ${nWord(-worst, "goal")} down` : ""}.`);
+    } else if (took >= 0) {
+      const r = rows[took], flags = Number(r[EXTRA]) || 0;
+      const kind = flags & G_EN ? "empty-net goal" : flags & G_PP ? "power-play goal" : flags & G_SH ? "shorthanded goal" : "goal";
+      const helpers = [r[A1], r[A2]].filter((h) => h != null && h >= 0).map((h) => esc(nameOf(sim, h)));
+      const what = `${esc(nameOf(sim, r[A]))}’s ${kind}${helpers.length ? ` (from ${helpers.join(" and ")})` : ""}`;
+      const per = r[PER], into = (per <= 3 ? 1200 : otLen(sim)) - leftIn(per, r[T], sim);
+      const when = per <= 3 ? `${mmss(into)} into the ${ORDINAL[per - 1]} period` : `${mmss(into)} into overtime`;
+      out.push(took === first ? `${W} scored first, on ${what} ${when}, and was never caught.`
+        : `${W} ${worst <= -2 ? `came back from ${nWord(-worst, "goal")} down and ` : ""}went ahead for good on ${what} ${when}${
+          swaps >= 2 ? `, after the lead had changed hands ${swaps === 2 ? "twice" : nWord(swaps, "time")}` : ""}.`);
+    }
+    // the multi-goal scorers, the top point-getter, the winning goalie
+    const T_ = tally(sim, game, rows.length - 1, rows[rows.length - 1][T]);
+    const who = (i) => `${esc(nameOf(sim, i))} (${esc(codes[ro[i][1]] || "")})`;
+    const lead = [], named = new Set();
+    const skaters = [];
+    T_.P.forEach((x, i) => { if (ro[i] && ro[i][2] !== "G") skaters.push([i, x]); });
+    skaters.filter(([, x]) => x.g >= 2).sort((a, b) => b[1].g - a[1].g).slice(0, 2).forEach(([i, x]) => {
+      lead.push(`${who(i)} scored ${x.g === 2 ? "twice" : x.g === 3 ? "a hat trick" : nWord(x.g, "goal")}`);
+      named.add(i);
+    });
+    const pts = skaters.filter(([i, x]) => !named.has(i) && x.g + x.a >= 2).sort((a, b) => (b[1].g + b[1].a) - (a[1].g + a[1].a));
+    if (pts.length) {
+      const [i, x] = pts[0];
+      lead.push(`${who(i)} had ${[x.g ? nA(x.g, "goal") : "", x.a ? nA(x.a, "assist") : ""].filter(Boolean).join(" and ")}`);
+    }
+    const wg = Object.entries(game.decision || {}).find(([, d]) => d === "W");
+    if (wg) {
+      const i = Number(wg[0]), x = T_.P.get(i);
+      if (x && ro[i]) lead.push(`${who(i)} made ${(x.sa || 0) - (x.ga || 0)} saves`);
+    }
+    if (lead.length) out.push(`${lead.join("; ")}.`);
+    return `<p>${out.join(" ")}</p>`;
+  }
+  const recapBlock = (sim, game) => {
+    const r = recapOf(sim, game);
+    return r ? `<details class="sg-recap"><summary>The game in brief <small>tells how it ends</small></summary>${r}</details>` : "";
+  };
   // nobody on (before a period's first faceoff): the unit a side sends out at its next change, so a man can be followed
   function nextOn(rows, i, side) {
     for (let j = Math.max(0, i + 1); j < rows.length; j++) {
@@ -895,5 +967,5 @@
 
   window.QBSimRink = { mount, build,
     _test: { decode, tally, boxOf, stateFor, rowAt, leftIn, perWord, bannerFor, unitName, statsHTML, dOf, picksNowHTML,
-      renderIce, touchOf, nextOn } };
+      renderIce, touchOf, nextOn, recapOf } };
 })();
