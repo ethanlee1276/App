@@ -263,6 +263,38 @@ def test_a_finished_game_s_page_lists_each_player_against_the_range():
     assert "above the range" in html and "below the range" in html and "238 <small>(180–300)</small>" in html
 
 
+def test_the_record_page_says_whether_the_sims_price_our_picks_better():
+    import shutil
+    import subprocess
+    node = shutil.which("node") or "/opt/node22/bin/node"
+    if not Path(node).exists():
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
+    rec = {"league": "nba", "games": [], "summary": {
+        "games": 3, "winner": {"right": 2, "of": 3}, "abs_err": {"margin": 9.1, "total": 12.3},
+        "props": {"n": 40, "won": 0.6, "sim": 0.62, "ours": 0.64, "brier_sim": 0.231, "brier_ours": 0.2364}}}
+    bare = json.loads(json.dumps(rec))
+    bare["summary"]["props"] = {"n": 5, "won": 0.6, "sim": 0.62}
+    prog = ("global.window = global; global.document = { addEventListener() {} };\n"
+            "global.escapeHtml = (s) => String(s);\n" + js + "\n"
+            "const [R, B] = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "process.stdout.write(JSON.stringify({html: window.QBSim._test.recordHTML(R),"
+            " bare: window.QBSim._test.recordHTML(B)}));")
+    with tempfile.TemporaryDirectory() as d:
+        pf = Path(d) / "page.js"
+        pf.write_text(prog, encoding="utf-8")
+        out = subprocess.run([node, str(pf)], input=json.dumps([rec, bare]), capture_output=True, text=True,
+                             timeout=60)
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout)
+    assert "60%" in got["html"] and "the sims said 62%, our number 64%" in got["html"]
+    assert "0.231 vs 0.236" in got["html"] and "on our 40 graded picks" in got["html"]
+    assert "the sims ahead" in got["html"]
+    # a roll-up without our number or the two scores says only what it has (never "our number 0%")
+    assert "our number" not in got["bare"] and " vs " not in got["bare"] and "the sims said 62%)" in got["bare"]
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for fn in fns:

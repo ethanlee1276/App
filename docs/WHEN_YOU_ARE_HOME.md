@@ -9884,7 +9884,7 @@ better. C, like u said not a problem."
   next step is sized from that. Nothing to run: I read it off the heartbeat.
 
 **What the Record says this week: Most Likely's price mark, the AIX groups again, the NFL cap, rebound overs**
-(step 1105; 2 December; nothing to run; two questions for you). Read off the public Record (record.json, and every
+(step 1105; 2 December; nothing to run; three questions for you). Read off the public Record (record.json, and every
 settled prop pick in /api/record/bets: 3,800 NFL, 2,958 college football, 5,116 NBA). Nothing live changed.
 
 - **Most Likely, priced within our number or above it** (the mark from step AIW). Over 13,305 graded picks, the ones
@@ -9909,6 +9909,15 @@ settled prop pick in /api/record/bets: 3,800 NFL, 2,958 college football, 5,116 
 - **NBA rebound Overs (Edge)** went 21-38 for -9.6 units, but 5-20 of that came in the second half of November, after
   11-10 in the first. 59 picks is short of what the stake plan's own walk-forward study says a bench needs, and overs
   have ridden at three quarters of a stake since 1 December (step AJI). Watched, not benched.
+- **The game reports' parlays** are the site's best earner: three-leg tickets +95.0 units on 736 (+12.9%), two-leg
+  +67.9 on 766, touchdown and goal-scorer pairs +38.8 on 598; every league is ahead but the NFL (flat, 66 tickets).
+  One split stands out. Since 20 November the NBA's tickets whose every leg is a Most Likely board pick (made only
+  when the report's own picks cannot fill a game's three) went 26 of 56 for +42.6 units where they said 27.7%, and
+  their two-leg ones 29 of 56 for +19.3; the tickets of the report's own picks went 13 of 48 (+2.8) and 17 of 49
+  (-8.0). That fits the NBA's Most Likely picks winning more than they say. The other leagues have too few such
+  tickets to tell (NHL 5 of 18, college 4 of 12, NFL 3 of 8), and the games that needed the board may differ in other
+  ways. **Question 3:** build the NBA's tickets from the board's picks first, ahead of the report's? Yes now; yes on
+  16 December if the gap still holds then (two more weeks of games); or no. Until you say, nothing changes.
 
 **The Sim Game since step 1103: its own page, every league, a record, and ranges that learn** (step 1104; 1 and 2
 December; nothing to run; off without a deploy: `sudo ./deploy/setenv.sh SIM_GAME off`). Your 1 December asks, in

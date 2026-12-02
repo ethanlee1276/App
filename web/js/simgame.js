@@ -1957,7 +1957,17 @@
       recTiles.push(rec.league === "mlb" ? [`${Math.round(s.tds.scored * s.tds.n)} homered`, `hitters with a home run (the sims expected ${said})`]
         : [`${Math.round(s.tds.scored * s.tds.n)} scored`, `${rec.league === "nhl" ? "goal" : "touchdown"} scorers (the sims expected ${said})`]);
     }
-    if (s.props) recTiles.push([pct(s.props.won), `of our picks won (the sims said ${pct(s.props.sim)})`]);
+    if (s.props) {
+      recTiles.push([pct(s.props.won), `of our picks won (the sims said ${pct(s.props.sim)}${
+        s.props.ours != null ? `, our number ${pct(s.props.ours)}` : ""})`]);
+      // Do the sims price our picks better than our own number? Each one's score on the same graded picks (Brier:
+      // the average squared miss), the question a sim must answer before it could ever move a pick.
+      if (s.props.brier_sim != null && s.props.brier_ours != null) {
+        const ahead = Number(s.props.brier_sim) < Number(s.props.brier_ours) ? "the sims ahead" : "our number ahead";
+        recTiles.push([`${Number(s.props.brier_sim).toFixed(3)} vs ${Number(s.props.brier_ours).toFixed(3)}`,
+          `the sims’ score on our ${s.props.n} graded picks against our own number’s (lower is better: ${ahead})`]);
+      }
+    }
     return `${head}<div class="sgr-tiles">${recTiles.map(([b, l]) => `<div class="sgr-tile"><b>${esc(b)}</b><span>${esc(l)}</span></div>`)
       .join("")}</div>${learnedHTML(rec.learned)}<ul class="sgr-games">${(rec.games || []).slice(0, 8).map(gradedLine).join("")}</ul>`;
   }
