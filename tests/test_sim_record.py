@@ -426,6 +426,21 @@ def test_a_finished_game_s_page_lists_our_picks_and_parlays_against_the_sims():
     assert "<td class=\"num\">—</td><td class=\"num\">12%</td>" in html
 
 
+def test_the_heartbeat_carries_the_record_s_headline_scores():
+    from engine import simgameboard as SB
+    assert R.scores({}) == {} and R.scores({"games": 0}) == {} and R.scores(None) == {}
+    s = {"games": 3, "props": {"n": 41, "scored": 40, "brier_sim": 0.231, "brier_ours": 0.2364},
+         "parlays": {"n": 12, "scored": 12, "brier_sim": 0.181, "brier_ours": 0.1902, "brier_apart": 0.1795},
+         "linked": {"n": 30, "both": 0.4, "brier_together": 0.24, "brier_apart": 0.25}}
+    assert R.scores(s) == {"games": 3, "props": [40, 0.231, 0.2364], "parlays": [12, 0.181, 0.1902, 0.1795],
+                           "linked": [30, 0.24, 0.25]}, R.scores(s)
+    # a roll-up without both scores says only how many games it graded
+    assert R.scores({"games": 2, "props": {"n": 5, "won": 0.6}}) == {"games": 2}
+    assert "score" in SB.STATE_KEYS
+    src = (ROOT / "simgame_build.py").read_text(encoding="utf-8")
+    assert src.count('score=rec.get("score")') == 2 and 'counts["score"] = SR.scores(doc["summary"])' in src
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for fn in fns:

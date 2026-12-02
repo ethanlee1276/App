@@ -1980,6 +1980,10 @@ def sec_swing(c: Ctx) -> dict | None:
                 f"{_pct(r['plays'])} if {last} plays, {_pct(r['sits'])} if {last} sits" for r in moved[:SWING_SHOW]))
         else:
             blocks.append(_p("None of the team's priced numbers moves by a point either way"))
+    if c.sport == "nfl":
+        # THE SIM GAME PLAYS IT BOTH WAYS (2026-12-02, engine/simgameboard.sits_inputs): said where the two versions are
+        blocks.append(_p("The Sim Game plays this game both ways, and its page has a switch between the two once the "
+                         "second version is played"))
     title = (f"If {_last_name(scen[0].get('starter')) or 'the starter'} plays, and if not" if len(scen) == 1
              else "If the starters play, and if not")
     return _section("swing", title, blocks)

@@ -281,6 +281,26 @@ def _mean(xs):
     return round(sum(xs) / len(xs), 4) if xs else None
 
 
+def scores(summary_doc: dict | None) -> dict:
+    """The record's headline scores for the heartbeat (simgame_build.note_pass, simgameboard.STATE_KEYS), numbers only:
+    the graded games and, where there are any, the sims' Brier score beside ours on the same graded picks [picks,
+    sims, ours], on our posted parlays [tickets, sims, ours, the legs apart] and on the builder's linked pairs [pairs,
+    the sims' together, the legs apart]. Read off the public heartbeat, it says whether the sims have begun to beat
+    our number before anything could move on it. {} when nothing is graded."""
+    s = summary_doc or {}
+    if not s.get("games"):
+        return {}
+    out = {"games": s.get("games")}
+    p, t, lk = s.get("props") or {}, s.get("parlays") or {}, s.get("linked") or {}
+    if p.get("scored") and p.get("brier_sim") is not None and p.get("brier_ours") is not None:
+        out["props"] = [p["scored"], p["brier_sim"], p["brier_ours"]]
+    if t.get("scored") and t.get("brier_sim") is not None:
+        out["parlays"] = [t["scored"], t.get("brier_sim"), t.get("brier_ours"), t.get("brier_apart")]
+    if lk.get("n") and lk.get("brier_together") is not None:
+        out["linked"] = [lk["n"], lk["brier_together"], lk.get("brier_apart")]
+    return out
+
+
 def summary(rows: list) -> dict:
     """The record rolled up: the games (winner, Brier scores, misses, where finals fell in the sim's spread),
     the players' bands, the touchdown chances, the picks and the parlays, and the defenders' tackles."""

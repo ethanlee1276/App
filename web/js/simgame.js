@@ -2072,9 +2072,12 @@
       if (!r || !slot || !r.median) return;
       const pH = Number(r.p_home_win) || 0, fav = pH >= 0.5 ? r.home : r.away, pF = pH >= 0.5 ? pH : 1 - pH;
       const [cA, cH] = brandColours(teamInfo(r.away), teamInfo(r.home));
+      // a questionable starter's game is played both ways (showSits): the list says so
+      const sits = (r.sits || []).filter((m) => m && m.starter);
       slot.innerHTML = `<span class="sgl-said">Typical game: <b>${esc(r.away)} ${esc(r.median.away)}, ${esc(r.home)} ${esc(r.median.home)}</b>
         · ${esc(fav)} wins ${pct(pF)}</span><span class="sgl-bar" aria-hidden="true"><i style="flex:${(1 - pH).toFixed(3)};background:${esc(cA)}"></i><i
-        style="flex:${pH.toFixed(3)};background:${esc(cH)}"></i></span>`;
+        style="flex:${pH.toFixed(3)};background:${esc(cH)}"></i></span>${sits.length ? `<span class="sgl-sits">Also played if ${
+        esc(sits.map((m) => m.starter).join(" or "))} sits</span>` : ""}`;
     });
   }
   function gameHTML(league, g, slug) {
@@ -2545,5 +2548,6 @@
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
       qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, builderHTML,
-      buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits } };
+      buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,
+      decorate } };
 })();

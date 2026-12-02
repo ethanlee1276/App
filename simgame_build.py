@@ -348,6 +348,7 @@ def record_pass(full_dir: Path, league: str = "nfl") -> dict:
             counts["learned"] = SF.note(fit)
         write(full_dir, SR.record_name(league), doc)
         counts["record"] = doc["summary"].get("games", 0)
+        counts["score"] = SR.scores(doc["summary"])
         return counts
     except Exception as exc:                                  # noqa: BLE001
         print(f"  Sim Game: the record pass failed ({type(exc).__name__}: {exc})")
@@ -408,7 +409,7 @@ def main(argv=None) -> int:
         rec = record_pass(full_dir, league)
         print(f"  Sim Game: no priced games on the board (removed {removed} old file(s))")
         note_pass(state, result="no games", removed=removed, graded=rec.get("graded", 0), record=rec.get("record", 0),
-                  learned=rec.get("learned"))
+                  learned=rec.get("learned"), score=rec.get("score"))
         return 0
     engine = R if hockey else C if hoops else Dm if diamond else S
     # WHAT THE RECORD TAUGHT THE SIMS (engine/simfit, 2026-12-02): each learned stat's stretch, from the league's last
@@ -625,6 +626,7 @@ def main(argv=None) -> int:
               graded=rec.get("graded", 0), record=rec.get("record", 0), read_s=round(read_s, 1),
               game_s=round(sum(game_s) / len(game_s), 1) if game_s else None, next=nxt or None, new=new,
               moved=moved, cpu_s=round(time.process_time() - args.cpu0, 1), learned=rec.get("learned"),
+              score=rec.get("score"),
               **({"sits": sits_played, "sits_left": sits_left, "sits_files": sum(map(len, sits_now.values()))}
                  if league == "nfl" else {}))
     return 0

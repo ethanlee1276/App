@@ -116,6 +116,8 @@ def test_the_report_says_both_beside_our_picks():
     assert "49% if Goff plays, 45% if Goff sits" in text, text
     assert sec["title"] == "If Goff plays, and if not", sec["title"]
     assert "Jahmyr Gibbs" not in text, "a number that does not move is not listed"
+    # the Sim Game plays it both ways (engine/simgameboard.sits_inputs): the report says where
+    assert "The Sim Game plays this game both ways" in text, text
     assert "swing" not in [s["key"] for s in _report([])["sections"]], "no unsure starter, no section"
 
 

@@ -179,8 +179,14 @@ def test_the_page_offers_both_versions_and_says_what_moved():
             "global.escapeHtml = (s) => String(s);\n" + js + "\n"
             "const [S, E, G] = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
             "const T = window.QBSim._test;\n"
+            "const card = (f) => { const slot = { innerHTML: '' };"
+            " return { slot, dataset: { simFile: f }, querySelector: () => slot }; };\n"
+            "const ix = (sits) => ({ games: [{ file: 'f.json', away: 'TB', home: 'NO', p_home_win: 0.4,"
+            " median: { away: 23, home: 20 }, sits }] });\n"
+            "const list = (sits) => { const c = card('f.json');"
+            " T.decorate({ querySelectorAll: () => [c] }, ix(sits)); return c.slot.innerHTML; };\n"
             "process.stdout.write(JSON.stringify({off: T.sitsHTML(S, '', G), on: T.sitsHTML(S, S[0].file, G),"
-            " even: T.sitsHTML(E, E[0].file, G)}));")
+            " even: T.sitsHTML(E, E[0].file, G), list: list(S), plain: list(undefined)}));")
     with tempfile.TemporaryDirectory() as d:
         pf = Path(d) / "page.js"
         pf.write_text(prog, encoding="utf-8")
@@ -200,6 +206,9 @@ def test_the_page_offers_both_versions_and_says_what_moved():
     # a backup as good as the starter: the line holds, and the page says so
     assert "the line holds" in got["even"] and "140 first starts" in got["even"]
     assert "a game-time decision" in got["even"] and "<q>" not in got["even"]
+    # the list says which games were also played as if their starter sits
+    assert got["list"].count('class="sgl-sits"') == 1 and "Also played if Baker Mayfield sits" in got["list"]
+    assert "sgl-sits" not in got["plain"]
     # the page asks for the version's own file; the builder stays on the game as the board has it
     assert "loadSim(ctx.file || fileFor(g))" in js and "build.hidden = !!on" in js
     assert 'league === "nfl" && !startedOf(g)' in js

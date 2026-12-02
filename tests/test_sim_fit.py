@@ -172,7 +172,9 @@ def test_the_build_learns_after_its_record_pass_and_keys_the_next_games_on_it():
     import simgame_build as B
     from engine import simcourt as C, simgameboard as SB
     build = (ROOT / "simgame_build.py").read_text()
-    assert "fit=learned" in build and build.count("fit=learned") == 4, "every engine's games played with it"
+    # every engine's games played with it, and the NFL's if-he-sits versions too (simgameboard.sits_inputs)
+    assert "fit=learned" in build and build.count("fit=learned") == 5, "every engine's games played with it"
+    assert "S.run(s_inputs, trials=trials, date=g[\"date\"], props=SB.game_props(board, g), fit=learned)" in build
     assert '"-fit:" + SF.key(learned) if learned else ""' in build, "a game is keyed on what it is played with"
     assert 'learned_fit.get("version") == engine.VERSION' in build, "an older engine's fit is never applied"
     assert B.engine_version("wnba") == C.VERSION and B.engine_version("nfl") is not None

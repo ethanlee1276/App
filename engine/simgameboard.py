@@ -694,7 +694,10 @@ STATE_KEYS = ("at", "result", "played", "kept", "under_way", "left", "missing", 
               "learned",
               # the NFL's if-he-sits versions (2026-12-02, sits_inputs): played this pass, left for the next, and on
               # file for a starter still unsure
-              "sits", "sits_left", "sits_files")
+              "sits", "sits_left", "sits_files",
+              # the record's headline scores (engine/simrecord.scores): the sims' Brier beside ours on the same graded
+              # picks, posted parlays and linked pairs — numbers only
+              "score")
 
 
 def start_utc(g: dict) -> str:

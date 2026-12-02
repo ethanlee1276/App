@@ -206,6 +206,7 @@
 .sgl-meta em { font-style: normal; color: var(--gold); }
 .sgl-sim { display: grid; gap: 5px; font-size: var(--fs-sm); }
 .sgl-sim:empty { display: none; }
+.sgl-sits { color: var(--text-mute); font-size: var(--fs-xs); font-weight: 700; }
 .sgl-bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--border); }
 .sgl-bar i { display: block; min-width: 2px; }
 .sgl-go { justify-self: start; display: inline-flex; gap: 6px; align-items: center; font-weight: 800; font-size: 13px;
