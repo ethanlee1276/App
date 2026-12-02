@@ -227,6 +227,52 @@ def test_the_page_counts_the_legs_a_reader_picks():
     assert "H.BACK no TD" in got["scorer2"] and "anytime td" not in got["scorer2"]
 
 
+def test_a_built_parlay_saves_to_my_bets_as_a_slip_the_live_tab_follows():
+    """Saved, a built parlay is a My Bets slip (js/slip.js entryOf's shape) whose every leg passes the tracker's own
+    check (engine/slipgrade.clean_slip), so the Live tab follows it and the box score settles it."""
+    from engine import slipgrade as SG
+    node = shutil.which("node") or "/opt/node22/bin/node"
+    if not Path(node).exists():
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
+    doc = dict(_DOC, away="AWY", home="HOM", date="2026-12-07")
+    prog = ("global.window = global; global.document = { addEventListener() {} };\n"
+            "global.escapeHtml = (s) => String(s);\n"
+            "let BETS = [];\n"
+            "global.mbLoad = () => BETS.slice(); global.mbSave = (b) => { BETS = b.slice(); };\n" + js + "\n"
+            "const D = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "const T = window.QBSim._test;\n"
+            "T.setLeague('nfl');\n"
+            "const picks = [[0, 'over'], [2, 'under']];\n"
+            "const before = T.buildSlipHTML(D, picks);\n"
+            "const entry = T.slipEntry(D, picks, 450, 10);\n"
+            "BETS.push(entry);\n"
+            "process.stdout.write(JSON.stringify({entry, before, after: T.buildSlipHTML(D, picks),\n"
+            "  one: T.buildSlipHTML(D, [[0, 'over']]), markets: T.SLIP_MARKETS}));")
+    with tempfile.TemporaryDirectory() as d:
+        pf = Path(d) / "page.js"
+        pf.write_text(prog, encoding="utf-8")
+        out = subprocess.run([node, str(pf)], input=json.dumps(doc), capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout)
+    e = got["entry"]
+    assert e["src"] == "slip" and e["result"] == "pending" and e["odds"] == 450 and e["stake"] == 10
+    assert e["sport"] == "NFL" and e["date"] == "2026-12-07" and e["slip_key"].startswith("sg")
+    assert e["desc"] == "2-leg parlay: H.RECEIVER 1 over 60.5 Rec Yds + H.BACK no TD"
+    # the tracker keeps every leg: a scorer's is a "no", the game is the matchup
+    clean = SG.clean_slip({"legs": e["legs"]})
+    assert clean["dropped"] == 0 and len(clean["legs"]) == 2, clean
+    assert clean["legs"][1]["market"] == "anytime_td" and clean["legs"][1]["side"] == "no"
+    assert clean["legs"][0]["game"] == "AWY @ HOM" and clean["legs"][0]["line"] == 60.5
+    # before it is saved the slip asks for the book's price and the stake; after, it says it is followed
+    assert "Your book’s price" in got["before"] and "Save to My Bets" in got["before"]
+    assert "Saved to My Bets · followed on the Live tab" in got["after"] and "data-sgb-odds" not in got["after"]
+    assert "Save to My Bets" not in got["one"], "a single leg is no parlay"
+    # every market a built parlay may save is one the tracker carries
+    assert set(got["markets"]) <= set(SG.MARKETS), set(got["markets"]) - set(SG.MARKETS)
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for fn in fns:

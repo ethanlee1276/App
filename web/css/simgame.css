@@ -271,6 +271,10 @@
 .sgb-riders small { color: var(--text-mute); font-size: var(--fs-xs); }
 .sgb-riders .btn-quiet { text-align: left; }
 .sgb-more { margin: 0 0 10px; }
+.sgb-save { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 8px; font-size: var(--fs-sm); }
+.sgb-save input { width: 84px; margin-left: 4px; padding: 5px 8px; border: 0; border-radius: var(--radius-sm);
+  background: var(--panel-2); color: inherit; font: inherit; }
+.sgb-note { color: var(--text-mute); font-size: var(--fs-xs); flex-basis: 100%; }
 .sgb-more summary { cursor: pointer; color: var(--text-mute); font-size: var(--fs-sm); margin: 0 0 6px; }
 .sgp-nav { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
 .sgp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }

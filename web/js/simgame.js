@@ -2245,6 +2245,63 @@
     });
     return out.sort((x, y) => y.lift - x.lift || y.together - x.together).slice(0, top);
   }
+  /* SAVE TO MY BETS (2026-12-02): a parlay built here goes into My Bets as a slip (js/slip.js entryOf's shape), so the
+     Live tab follows it and the box score settles it as any saved slip (server _ask_track, engine/slipgrade.clean_slip).
+     The markets a saved slip may carry are slipgrade's own (tests/test_sim_builder holds the two lists together); a
+     scorer's leg is a yes or a no there. */
+  const SLIP_MARKETS = new Set(["pass_yds", "pass_td", "pass_att", "pass_cmp", "pass_int", "rush_yds", "rush_att",
+    "rec_yds", "receptions", "rush_rec_yds", "pass_rush_yds", "anytime_td", "pts", "reb", "ast", "pra", "pts_reb",
+    "pts_ast", "reb_ast", "fg3m", "stl", "blk", "tov", "hits", "total_bases", "home_runs", "strikeouts", "outs", "sog",
+    "points", "goals", "assists", "blocks", "anytime_goal", "saves"]);
+  const myBets = () => (typeof mbLoad === "function" && typeof mbSave === "function" ? { load: mbLoad, save: mbSave } : null);
+  const keyOf = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return `sg${h.toString(36)}`; };
+  function slipLegs(doc, picks) {
+    return picks.map(([i, side]) => {
+      const [player, team, mkt, line] = doc.legs[i], scorer = isScorer(mkt);
+      return { sport: LG, player, team, game: `${doc.away} @ ${doc.home}`, market: mkt,
+        side: scorer ? (side === "under" ? "no" : "yes") : side, line: scorer ? 0.5 : Number(line), odds: null,
+        text: buildLegWords(doc.legs[i], side) };
+    });
+  }
+  const slipKeyOf = (doc, picks) => keyOf(slipLegs(doc, picks).map((l) => [l.player, l.market, l.side, l.line].join(":"))
+    .sort().join("|") + `|${doc.away}@${doc.home}|${String(doc.date || "").slice(0, 10)}`);
+  function slipEntry(doc, picks, odds, stake) {
+    const legs = slipLegs(doc, picks), desc = `${legs.length}-leg parlay: ${legs.map((l) => l.text).join(" + ")}`;
+    return { id: Date.now() + "" + Math.floor(Math.random() * 1e4), book: "Other", sport: LG.toUpperCase(),
+      date: String(doc.date || "").slice(0, 10), desc: desc.length > 160 ? `${desc.slice(0, 159)}…` : desc, stake, odds,
+      result: "pending", src: "slip", slip_key: slipKeyOf(doc, picks), from: "sim", legs };
+  }
+  function saveHTML(doc, picks) {
+    const b = myBets();
+    if (!b || picks.length < 2) return "";
+    if (!picks.every(([i]) => SLIP_MARKETS.has((doc.legs[i] || [])[2]))) {
+      return `<p class="sgb-note">A leg on this slip can’t be followed live yet, so it can’t be saved to My Bets.</p>`;
+    }
+    const key = slipKeyOf(doc, picks), have = b.load().find((x) => x && x.slip_key === key);
+    if (have) return `<p class="sgb-note">Saved to My Bets${have.result === "pending" ? " · followed on the Live tab" : ""}.</p>`;
+    return `<div class="sgb-save"><label>Your book’s price <input data-sgb-odds inputmode="text" placeholder="+450"></label>
+      <label>Stake $<input data-sgb-stake inputmode="decimal" placeholder="10"></label>
+      <button type="button" class="btn-quiet sgb-save-btn">Save to My Bets</button>
+      <span class="sgb-note">We follow it on the Live tab and settle it in My Bets when the box score does.</span></div>`;
+  }
+  function saveSlip(el, doc) {
+    const b = myBets(), box = el.querySelector(".sgb-save");
+    if (!b || !box) return;
+    const note = box.querySelector(".sgb-note");
+    const parseOdds = typeof mbParseOdds === "function" ? mbParseOdds : (x) => (Math.abs(parseFloat(x)) >= 100 ? Math.round(parseFloat(x)) : null);
+    const odds = parseOdds((box.querySelector("[data-sgb-odds]") || {}).value);
+    const stake = Number(String((box.querySelector("[data-sgb-stake]") || {}).value || "").replace(/[$,\s]/g, ""));
+    if (!odds) { note.textContent = "Type the price your book gave the parlay, like +450."; return; }
+    if (!(stake > 0)) { note.textContent = "Type the stake you placed it for."; return; }
+    const bets = b.load(), key = slipKeyOf(doc, BUILD.picks);
+    if (!bets.some((x) => x && x.slip_key === key)) {
+      bets.push(slipEntry(doc, BUILD.picks, odds, stake));
+      b.save(bets);
+      // a count, never the bet
+      if (typeof window.track === "function") window.track("bet_logged", "sim");
+    }
+    paintSlip(el, doc);
+  }
   function buildSlipHTML(doc, picks) {
     if (!picks.length) return `<p class="sgb-empty">No legs yet: pick an Over or an Under below (up to ${BUILD_MAX}).</p>`;
     const c = buildCount(doc, picks), p = c.n ? c.won / c.n : 0, settled = c.n - c.voids;
@@ -2260,7 +2317,7 @@
         <div class="sgr-tile"><b>${esc(settled > 0 && c.won ? fairOdds(c.won / settled) : "—")}</b><span>fair odds by the
           sims’ count</span></div></div>
       ${lean ? `<p class="sgl-lede">${esc(lean)}.</p>` : ""}${picks.length === 1 ? ridersHTML(doc, picks[0]) : ""}
-      <button type="button" class="btn-quiet sgb-clear">Clear the slip</button>`;
+      ${saveHTML(doc, picks)}<button type="button" class="btn-quiet sgb-clear">Clear the slip</button>`;
   }
   function ridersHTML(doc, pick) {
     const rows = ridersOf(doc, pick);
@@ -2355,6 +2412,9 @@
         BUILD.picks.splice(Number(drop.dataset.drop), 1);
       } else if (e.target.closest(".sgb-clear")) {
         BUILD.picks = [];
+      } else if (e.target.closest(".sgb-save-btn")) {
+        saveSlip(el, doc);
+        return;
       } else return;
       paintSlip(el, doc);
     });
@@ -2427,5 +2487,5 @@
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
     _test: { banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
       qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, builderHTML,
-      buildSlipHTML, fairOdds, ridersOf, showBuilder } };
+      buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS] } };
 })();

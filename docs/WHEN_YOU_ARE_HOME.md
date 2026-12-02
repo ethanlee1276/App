@@ -9962,7 +9962,9 @@ order:
   in 35% of the games or more, together 15% more often than apart or more, the most games gained first). Each
   file carries a bit a game for
   each prop (about 1.7 KB of the file each, 120 props at most), so every game is played once more from its same seeds to carry
-  them; the box works through them pass by pass. The sims' count, not a price or a pick.
+  them; the box works through them pass by pass. The sims' count, not a price or a pick. A member can save a built parlay to My Bets
+  (their book's price and stake): it is a slip like the parlay checker's, followed on the Live tab and settled off
+  the box score.
 - **Learning from it** (today). After every record pass each league's ranges are fitted stat by stat to where the real
   lines fell (eight in ten belong inside the 10th to 90th): a stat moves only once 150 graded lines say so, pulled
   toward no change, held between 0.85 and 1.25 and moved in steps of 0.025, and only the current engine's own games
