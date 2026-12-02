@@ -902,7 +902,9 @@
       if (t.hasAttribute("data-hc-replay")) S.replay = true;
       if (t.dataset.hcView) S.view = t.dataset.hcView;
       if (t.dataset.hcShots) S.shots = t.dataset.hcShots;
-      if (typeof renderPbpPage === "function") renderPbpPage();
+      // a page that draws the arena itself (the Sim Game, js/simcourt.js) says how it redraws; else the live page's
+      if (typeof host._hcRedraw === "function") host._hcRedraw();
+      else if (typeof renderPbpPage === "function") renderPbpPage();
     });
   }
 

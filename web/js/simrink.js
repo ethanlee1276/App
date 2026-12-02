@@ -286,7 +286,7 @@
       comeback: "won from two goals down" };
     const title = (k) => (KINDS.find(([x]) => x === k) || [, ""])[1];
     el.innerHTML = `${head}
-      <div class="sg srk" style="--sg-a:${esc(st.brand[0])};--sg-h:${esc(st.brand[1])}">
+      <div class="sg srk" style="--sg-a:${esc(st.brand[0])};--sg-h:${esc(st.brand[1])};--wa:${esc(st.brand[0])};--wh:${esc(st.brand[1])}">
         <div class="sg-top">
           <div class="sg-brand"><span class="sg-dot"></span><b>${st.kind === "typical" ? "THE TYPICAL GAME" : esc(title(st.kind)).toUpperCase()}</b>
             <small>${st.kind === "typical" ? "MEDIAN GAME OF" : "ONE OF"} ${Number(sim.trials || 10000).toLocaleString()} SIMS</small></div>
@@ -498,7 +498,11 @@
   function showBanner(st, bn) {
     const el = st.el.querySelector("#srk-banner");
     if (!el) return;
+    st.banTok = (st.banTok || 0) + 1;
     if (!bn) { el.className = "sg-banner"; el.innerHTML = ""; return; }
+    // stepped to while paused, it goes after its moment (playing, the clock's hold takes it down)
+    const tok = st.banTok;
+    if (!st.playing) setTimeout(() => { if (st.banTok === tok && !st.playing) showBanner(st, null); }, bn.big ? 2600 : 1700);
     const sim = st.sim, codes = [sim.away, sim.home], side = bn.side;
     const faceURL = bn.face != null && bn.face >= 0 ? (sim.faces || {})[String(bn.face)] : "";
     const face = faceURL ? `<span class="sg-face"><img src="${esc(typeof facePreview === "function" ? facePreview(faceURL, 96) : faceURL)}" alt="" loading="eager" decoding="async"></span>` : "";

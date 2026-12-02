@@ -47,6 +47,14 @@ BAND_STATS += ("sog", "blocks", "saves", "shots_against", "toi")
 MARKET_STATS.update({"sog": ("sog",), "goals": ("goals",), "assists": ("assists",), "points": ("points",),
                      "blocks": ("blocks",), "saves": ("saves",), "anytime_goal": ("goals",),
                      "goals_against": ("goals_against",), "shots_against": ("shots_against",)})
+#: BASKETBALL'S (engine/simcourt, 2026-12-02): a player's minutes, points, rebounds, assists, threes, steals,
+#: blocks and turnovers, as the NBA logs name them; the band read on the minutes, points, rebounds and assists; the
+#: board's markets (its combos the sums of their parts).
+GRADED += ("min", "pts", "reb", "ast", "fg3m", "stl", "blk", "tov")
+BAND_STATS += ("min", "pts", "reb", "ast")
+MARKET_STATS.update({"pts": ("pts",), "reb": ("reb",), "ast": ("ast",), "fg3m": ("fg3m",), "stl": ("stl",),
+                     "blk": ("blk",), "tov": ("tov",), "pra": ("pts", "reb", "ast"), "pts_reb": ("pts", "reb"),
+                     "pts_ast": ("pts", "ast"), "reb_ast": ("reb", "ast")})
 #: The markets a one-or-more chance is graded on.
 ANYTIME = ("anytime_td", "anytime_goal")
 
@@ -340,14 +348,16 @@ KEEP_KEYS = ("version", "trials", "away", "home", "spread", "total", "implied", 
              # hockey's (engine/simrink): the shootout, regulation's result, the first period, the empty net, the
              # comeback, the market it was anchored to, the units, the goalies and the shots targets
              "league", "p_so", "p_reg", "p_first_period", "p_en", "p_comeback", "market", "units", "goalie_factor",
-             "sog_target", "vol")
+             "sog_target", "vol",
+             # basketball's (engine/simcourt): the first half and quarter, the pace, a tie after regulation
+             "first_half", "first_quarter", "pace", "p_reg_tie")
 _CLUB = re.compile(r"^[A-Z0-9]{2,6}$")
 #: The box score's markets the record reads (a player's lines, and the defenders' tackles).
 LINE_MARKETS = GRADED + ("tackles_ast",)
 
 
 def _sport(league) -> str:
-    return league if league in ("cfb", "nhl") else "nfl"
+    return league if league in ("cfb", "nhl", "nba") else "nfl"
 
 
 def path_for(where, day: str, away: str, home: str, league: str = "nfl"):
@@ -406,14 +416,17 @@ def final_for(conn, sim: dict, league: str = "nfl") -> dict | None:
     except ValueError:
         return None
     season = day.year if day.month > 2 else day.year - 1
-    if _sport(league) == "nhl":
+    if _sport(league) in ("nhl", "nba"):
         from .seasons import season_of
-        season = season_of("nhl", str(day))
+        season = season_of(_sport(league), str(day))
     rows = conn.execute("SELECT season, period, date, home_score, away_score FROM games WHERE sport=? AND home=? "
                         "AND away=? AND home_score IS NOT NULL AND away_score IS NOT NULL AND season=?",
                         (_sport(league), sim.get("home"), sim.get("away"), season)).fetchall()
     best = None
     for season_, period, date, hs, as_ in rows:
+        # hockey's and basketball's rows file the day as their period: a pair that meets twice at one rink or
+        # court in a season reads only the night simulated
+        date = date or (period if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(period or "")) else None)
         if date:
             try:
                 if abs((_dt.date.fromisoformat(str(date)[:10]) - day).days) > 1:
@@ -433,8 +446,9 @@ def lines_for(conn, final: dict, home: str, away: str, league: str = "nfl") -> d
     game has them, else the provisional box score's (engine/boxsettle: never both on disk for a game). None while
     neither has landed."""
     marks = ",".join("?" * len(LINE_MARKETS))
-    if _sport(league) == "nhl":
-        # a hockey game's logs are filed under its day; a home-and-home's other night never reads as this one's
+    if _sport(league) in ("nhl", "nba"):
+        # a hockey or basketball game's logs are filed under its day; a home-and-home's other night never reads as
+        # this one's
         import datetime as _dt
         try:
             day = _dt.date.fromisoformat(str(final.get("date") or final["period"])[:10])
@@ -442,9 +456,10 @@ def lines_for(conn, final: dict, home: str, away: str, league: str = "nfl") -> d
             return None
         rows = []
         for k in (0, -1, 1):
-            rows = conn.execute(f"SELECT player, market, value, game_id FROM player_game_logs WHERE sport='nhl' "
+            rows = conn.execute(f"SELECT player, market, value, game_id FROM player_game_logs WHERE sport=? "
                                 f"AND period=? AND team IN (?,?) AND opponent IN (?,?) AND market IN ({marks})",
-                                (str(day + _dt.timedelta(days=k)), home, away, home, away, *LINE_MARKETS)).fetchall()
+                                (_sport(league), str(day + _dt.timedelta(days=k)), home, away, home, away,
+                                 *LINE_MARKETS)).fetchall()
             if rows:
                 break
     elif league == "cfb":

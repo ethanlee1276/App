@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The Sim Game's build: every priced NFL game on the board played 10,000 times, snap by snap (and, with
 ``--league cfb``, every priced college football game, by college's rules: engine/simgame.rules; with ``--league
-nhl``, every priced NHL game, shift by shift and shot by shot: engine/simrink, its inputs engine/simrinkboard).
+nhl``, every priced NHL game, shift by shift and shot by shot: engine/simrink, its inputs engine/simrinkboard; with
+``--league nba``, every priced NBA game, possession by possession: engine/simcourt, its inputs engine/simcourtboard).
 
 Ethan, 2026-12-01: "...users can visually see a fully simulated game like this video. We will take
 the median of the 10000 games we simulate and display it visually..." engine/simgame plays the games
@@ -14,6 +15,7 @@ the same door the game report's board comes through), which the game page draws 
     python3 simgame_build.py --game GB@DET --force
     python3 simgame_build.py --league cfb        # college football's board (2026-12-02), by college's rules
     python3 simgame_build.py --league nhl        # the NHL's board (2026-12-02): engine/simrink
+    python3 simgame_build.py --league nba        # the NBA's board (2026-12-02): engine/simcourt
 
 A GAME IS PLAYED AGAIN ONLY WHEN WHAT IT IS PLAYED FROM CHANGES (the line to the half point, a
 profile, a projection, who is out: simgameboard.inputs_key). The rest are kept, so a sweep that
@@ -54,10 +56,11 @@ KEEP_DAYS = 3
 #: never taken for a game's file. One a league (index_name): the NFL's this.
 INDEX_NAME = "nfl_simindex.json"
 #: Each league's board (its public file; the private copy beside it is read first, board_doc).
-BOARDS = {"nfl": "web/data/recommendations.json", "cfb": "web/data/cfb.json", "nhl": "web/data/nhl.json"}
+BOARDS = {"nfl": "web/data/recommendations.json", "cfb": "web/data/cfb.json", "nhl": "web/data/nhl.json",
+          "nba": "web/data/nba.json"}
 #: The leagues the Sim Game plays, and what each is called on the build's line.
-LEAGUES = ("nfl", "cfb", "nhl")
-NAMES = {"nfl": "NFL", "cfb": "college football", "nhl": "NHL"}
+LEAGUES = ("nfl", "cfb", "nhl", "nba")
+NAMES = {"nfl": "NFL", "cfb": "college football", "nhl": "NHL", "nba": "NBA"}
 
 
 def index_name(league: str = "nfl") -> str:
@@ -185,9 +188,13 @@ def main(argv=None) -> int:
         note_pass(state, result="no board")
         return 0
     hockey = league == "nhl"
+    hoops = league == "nba"
     if hockey:
         from engine import simrink as R, simrinkboard as RB
         games = RB.board_games(board)
+    elif hoops:
+        from engine import simcourt as C, simcourtboard as CB
+        games = CB.board_games(board)
     else:
         games = SB.board_games(board)
     if args.game:
@@ -200,7 +207,7 @@ def main(argv=None) -> int:
         print(f"  Sim Game: no priced games on the board (removed {removed} old file(s))")
         note_pass(state, result="no games", removed=removed, graded=rec.get("graded", 0), record=rec.get("record", 0))
         return 0
-    engine = R if hockey else S
+    engine = R if hockey else C if hoops else S
     trials = args.trials or engine.TRIALS
     conn = _db.connect()
     try:
@@ -218,6 +225,10 @@ def main(argv=None) -> int:
             from engine.nhl import xg as X
             xg_model = X.load()
             rates = RB.player_rates(conn, teams, seasons, xg_model)
+        elif hoops:
+            # every player's rates, his zones and spots and when in a game his shots come (his share of the floor
+            # through it), read once for the slate (player_game_logs, nba_shots)
+            rates = CB.player_rates(conn, teams, seasons)
         else:
             logs = SB.team_logs(conn, teams, seasons, league)
             # each throw's route: the route chart's targets (engine/simroutes), read once for the slate (the
@@ -242,6 +253,17 @@ def main(argv=None) -> int:
         def run_one(g, inputs, tickets):
             return R.run(inputs, trials=trials, date=g["date"], props=RB.game_props(board, g), parlays=tickets,
                          xg_fn=xgf)
+    elif hoops:
+        proj = CB.projections(board)
+
+        def make_inputs(g):
+            return CB.game_inputs(g, board, rates, proj, CB.out_players(g, injuries))
+
+        def key_of(inputs):
+            return CB.inputs_key(inputs, C.VERSION, trials)
+
+        def run_one(g, inputs, tickets):
+            return C.run(inputs, trials=trials, date=g["date"], props=CB.game_props(board, g), parlays=tickets)
     else:
         out = SB.out_players(injuries, league)
         proj, tds = SB.projections(board), SB.td_chances(board)

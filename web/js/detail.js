@@ -2058,6 +2058,8 @@ function simButtonHTML(g) {
     <span class="gp-sim-play" aria-hidden="true">▶</span>
     <span class="gp-sim-words"><b>Watch the simulated game</b><small>${state.sport === "nhl"
       ? "The typical game of 10,000, played shot by shot on the rink: who is on the ice every shift, both box scores as they build and our picks counted across every game"
+      : state.sport === "nba"
+      ? "The typical game of 10,000, played possession by possession on the court: every shot where it was taken, who is on the floor, both box scores as they build and our picks counted across every game"
       : "The typical game of 10,000, played snap by snap: the box score as it builds, the win chance after every play and our picks counted across every game"}</small></span>
     <span class="gp-sim-arrow" aria-hidden="true">›</span></a></div>`;
 }
@@ -2638,7 +2640,7 @@ function renderGamePage() {
   /* THE SIM GAME, FIRST (js/simgame.js; Ethan, 2026-12-01: "visually see a fully simulated game ... the
      median of the 10000 games we simulate ... close too the top"): a button near the top of an NFL game's page
      opens the game on the Sim Games page (simButtonHTML). */
-  const simOn = (state.sport === "nfl" || state.sport === "cfb" || state.sport === "nhl") && g.home && g.away && g.date;
+  const simOn = ["nfl", "cfb", "nhl", "nba"].includes(state.sport) && g.home && g.away && g.date;
   host.innerHTML = `
     <div class="pp-nav">
       <button class="btn-quiet gp-back" id="gp-back">${escapeHtml(detailBackLabel())}</button>

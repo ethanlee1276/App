@@ -479,7 +479,8 @@ const HIDDEN_VIEWS = {
   // holds the logs fits one, which beats a page that cannot exist.
   // Long Shots OPENED for the NBA 2026-10-31: the first-basket board
   // (engine/firstbasket) is its long-shot market.
-  nba: ["weather", "sim"],
+  // The Sim Game OPENED for the NBA 2026-12-02 (engine/simcourt).
+  nba: ["weather"],
   // The WNBA has no futures board: engine/futures.py has a shape for it but
   // futures_build.py does not run it, because there is no outrights key for
   // the league and its season is nearly over by the time this ships.
@@ -905,13 +906,13 @@ function navLeagueOn(code, s = settings()) {
  * because no weather feed covers college venues. One sentence for both
  * would have to be vague enough to be useless. These mirror the comments
  * already sitting on HIDDEN_VIEWS above. */
-const SIM_WHY = "the Sim Game plays the NFL, college football and the NHL first; other leagues follow";
+const SIM_WHY = "the Sim Game plays the NFL, college football, the NHL and the NBA first; other leagues follow";
 const RACE_WHY = "the race pages are the NFL’s, the NBA’s, the NHL’s and college football’s playoffs, the NBA Cup and the NCAA tournament";
 const HIDDEN_WHY = {
   // The "likely" reasons LEFT both hoops entries 2026-08-31 — the claim
   // "basketball prices neither" went stale when nba_build started
   // publishing most_likely, gated per market by engine.rankfit.
-  nba: { weather: "played indoors", sim: SIM_WHY },
+  nba: { weather: "played indoors" },
   wnba: { longshots: "no long-shot market exists in basketball",
           futures: "no outrights market is published for the league",
           weather: "played indoors", race: RACE_WHY, sim: SIM_WHY },

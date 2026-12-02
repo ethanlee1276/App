@@ -249,20 +249,20 @@
 /* ---- THE NHL'S SIM GAME (js/simrink.js, 2026-12-02) --------------------------------------------------------------
    The live hockey page's arena (js/rinkcast.js) inside the broadcast card; who is on the ice beside it; both box
    scores under it, the live page's own cards. */
-/* hockey's seven games to pick from: a row of their own under the scoreboard */
-.srk .sg-kinds { grid-column: 1 / -1; justify-content: center; }
+/* hockey's seven games to pick from (and basketball's): a row of their own under the scoreboard */
+.srk .sg-kinds, .scr .sg-kinds { grid-column: 1 / -1; justify-content: center; }
 /* a phone's row scrolls sideways from its first game (a centred row that overflows hides its start) */
-@media (max-width: 520px) { .srk .sg-kinds { justify-content: flex-start; } }
-.srk-main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; margin-top: 12px; }
-.srk-left { min-width: 0; }
-.srk-stagewrap { position: relative; }
-.srk-stage .gp-stage { margin: 0; }
-.srk-before { padding: 40px 16px; text-align: center; color: var(--sg-dim); background: var(--sg-panel); }
-.srk-stagewrap .sg-banner { z-index: 3; }
-.srk-stagewrap .sg-start { z-index: 4; }
-.srk-now { margin-top: 8px; }
-.srk-now:empty { display: none; }
-.srk-ice { display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 520px) { .srk .sg-kinds, .scr .sg-kinds { justify-content: flex-start; } }
+.srk-main, .scr-main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; margin-top: 12px; }
+.srk-left, .scr-left { min-width: 0; }
+.srk-stagewrap, .scr-stagewrap { position: relative; }
+.srk-stage .gp-stage, .scr-stage .gp-stage { margin: 0; }
+.srk-before, .scr-before { padding: 40px 16px; text-align: center; color: var(--sg-dim); background: var(--sg-panel); }
+.srk-stagewrap .sg-banner, .scr-stagewrap .sg-banner { z-index: 3; }
+.srk-stagewrap .sg-start, .scr-stagewrap .sg-start { z-index: 4; }
+.srk-now, .scr-now { margin-top: 8px; }
+.srk-now:empty, .scr-now:empty { display: none; }
+.srk-ice, .scr-floor { display: flex; flex-direction: column; gap: 10px; }
 .srk-ice-h { margin: 0; }
 .srk-side h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 4px 8px; border-radius: var(--radius-sm);
   --srk-side-wash: linear-gradient(90deg, color-mix(in srgb, var(--c) 42%, transparent), transparent 80%);
@@ -282,7 +282,7 @@
 .srk-wp-mid { stroke: rgba(255, 255, 255, .25); stroke-dasharray: 4 4; }
 .srk-wp-tick { stroke: rgba(255, 255, 255, .08); }
 .srk-wp-line { fill: none; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
-.srk-cards { margin-top: 14px; display: grid; gap: 12px; color: var(--text); }
+.srk-cards, .scr-cards { margin-top: 14px; display: grid; gap: 12px; color: var(--text); }
 .srk-boxes { display: grid; gap: 12px; }
 @media (min-width: 900px) { .srk-boxes { grid-template-columns: 1fr 1fr; } }
 .srk-hist { height: 90px; }
@@ -290,5 +290,16 @@
 .srk-anchor { margin: 8px 0 0; }
 .srk-match { margin-top: 12px; }
 @media (max-width: 900px) {
-  .srk-main { grid-template-columns: 1fr; }
+  .srk-main, .scr-main { grid-template-columns: 1fr; }
 }
+
+/* ---- THE NBA'S SIM GAME (js/simcourt.js, 2026-12-02) --------------------------------------------------------------
+   The live basketball page's court (js/hoopscast.js) inside the broadcast card; who is on the floor beside it (the
+   hockey page's panel: .srk-side); both box scores, the shot chart and the trends under it, the live page's own
+   cards. A man's fouls go red at five. */
+.scr-pf { font-weight: 800; }
+.scr-pf.hot { color: var(--sg-bad); }
+.scr-flow li { display: block; font-size: 13px; }
+.scr-lineups { margin-top: 12px; }
+/* a team's player table scrolls sideways on a phone rather than squeezing its seven columns */
+.scr-tw { overflow-x: auto; }

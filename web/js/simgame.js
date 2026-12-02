@@ -94,7 +94,7 @@
      viewer plays at a time. College's overtime has no clock and counts its periods (OT, 2OT, ...), and its box score
      counts a sack as the passer's carry (engine/simgame.rules). */
   let LG = "nfl";
-  const setLeague = (l) => { LG = l === "cfb" || l === "nhl" ? l : "nfl"; };
+  const setLeague = (l) => { LG = l === "cfb" || l === "nhl" || l === "nba" ? l : "nfl"; };
   const qText = (q) => (q >= 5 ? (LG === "cfb" && q > 5 ? `${q - 4}OT` : "OT") : `Q${q}`);
   const clockOf = (r, s) => (LG === "cfb" && r[Q] >= 5 ? "" : clockText(s));
   const reduced = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -1012,9 +1012,11 @@
     setLeague(ctx.league || appState().sport);
     const g = ctx.game || {};
     el.dataset.game = ctx.slug || "";
-    const hockey = LG === "nhl";
+    const hockey = LG === "nhl", hoops = LG === "nba";
     const head = ctx.bare ? "" : `<div class="section-title">Sim game <span class="sub">— the median of 10,000 simulated games,
-      played ${hockey ? "shot by shot from tonight’s line, each team’s shooters and goalies" : "snap by snap from tonight’s line and our board’s projections"}</span></div>`;
+      played ${hockey ? "shot by shot from tonight’s line, each team’s shooters and goalies"
+        : hoops ? "possession by possession from tonight’s line, each team’s rotation and shooters"
+        : "snap by snap from tonight’s line and our board’s projections"}</span></div>`;
     if (ctx.locked) {
       el.innerHTML = `${head}<div class="card ms-locked sg-locked">${lockedHTML(g)}</div>`;
       return;
@@ -1025,6 +1027,14 @@
       if (window.QBSimRink) { go(); return; }
       el.innerHTML = `${head}<div class="card sg-wait"><span class="sg-spin"></span>Loading the simulated game…</div>`;
       if (typeof loadRoom === "function") loadRoom("js/simrink.js").then((ok) => { if (ok && window.QBSimRink && el.isConnected) go(); });
+      return;
+    }
+    // THE NBA'S GAME (2026-12-02) is played on the live basketball page's court (js/simcourt.js, loaded the first time)
+    if (hoops) {
+      const go = () => window.QBSimCourt.mount(el, ctx, KIT, head);
+      if (window.QBSimCourt) { go(); return; }
+      el.innerHTML = `${head}<div class="card sg-wait"><span class="sg-spin"></span>Loading the simulated game…</div>`;
+      if (typeof loadRoom === "function") loadRoom("js/simcourt.js").then((ok) => { if (ok && window.QBSimCourt && el.isConnected) go(); });
       return;
     }
     el.innerHTML = `${head}<div class="card sg-wait"><span class="sg-spin"></span>Loading the simulated game…</div>`;
@@ -1041,6 +1051,14 @@
   }
 
   function lockedHTML(g) {
+    if (LG === "nba") {
+      return `<div class="sg-tease"><div class="sg-tease-art" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div><b>Watch ${esc(g.away)} at ${esc(g.home)} before it is played.</b> Members see the typical game of 10,000 simulations
+      possession by possession on the court — every shot where it was taken, every three, dunk and free throw, who is on
+      the floor through each rotation, the win probability through the game, both box scores as they build — plus the
+      upset, the nail-biter and the shootout, and every one of our picks on this game counted across the 10,000 games.
+      It is part of the subscription.</div></div>`;
+    }
     if (LG === "nhl") {
       return `<div class="sg-tease"><div class="sg-tease-art" aria-hidden="true"><span></span><span></span><span></span></div>
       <div><b>Watch ${esc(g.away)} at ${esc(g.home)} before it is played.</b> Members see the typical game of 10,000 simulations
@@ -1681,9 +1699,11 @@
      will be its own separate page, the tab menu that you can select, and there'll be a list of every game that you
      can simulate." The list is the league's board: every game, when it starts and its line, and for a member what the
      10,000 games said (simgame_build's index). Each game opens a page of its own with the viewer on it. */
-  const INDEX_NAME = { nfl: "nfl_simindex.json", cfb: "cfb_simindex.json", nhl: "nhl_simindex.json" };
+  const INDEX_NAME = { nfl: "nfl_simindex.json", cfb: "cfb_simindex.json", nhl: "nhl_simindex.json",
+    nba: "nba_simindex.json" };
   // The record (engine/simrecord): each game's last pregame sim, graded once its final and box score are in.
-  const RECORD_NAME = { nfl: "nfl_simrecord.json", cfb: "cfb_simrecord.json", nhl: "nhl_simrecord.json" };
+  const RECORD_NAME = { nfl: "nfl_simrecord.json", cfb: "cfb_simrecord.json", nhl: "nhl_simrecord.json",
+    nba: "nba_simrecord.json" };
   const INDEX = { at: 0, doc: null, league: "" }, RECORD = { at: 0, doc: null, league: "" };
   async function loadKept(cache, name, league, ok) {
     if (!name) return null;
@@ -1727,6 +1747,10 @@
       shot by shot, from its line, each team's shooters and goalies, and our board's projections. Open one to watch the
       typical game on the rink, with who is on the ice every shift, both box scores as they build, the win chance through
       the game and each of our picks counted across all 10,000 games.</p>`
+      : league === "nba" ? `<p class="sgl-lede">Every game on the board is played 10,000 times, possession by possession,
+      from its line, each team's rotation, its players' own shots and our board's projections. Open one to watch the
+      typical game on the court, with every shot where it was taken, who is on the floor, both box scores as they build,
+      the win chance through the game and each of our picks counted across all 10,000 games.</p>`
       : `<p class="sgl-lede">Every game on the board is played 10,000 times, snap by snap, from its line and our
       board's projections. Open one to watch the typical game on the field, with its box score as it builds, the win
       chance after every play and each of our picks counted across all 10,000 games.</p>`;
@@ -1845,7 +1869,9 @@
     setLeague(league);
     const sub = document.getElementById("sim-sub");
     if (!slug) {
-      if (sub) sub.textContent = league === "nhl" ? "— every game played 10,000 times, shot by shot" : "— every game played 10,000 times, snap by snap";
+      if (sub) sub.textContent = league === "nhl" ? "— every game played 10,000 times, shot by shot"
+        : league === "nba" ? "— every game played 10,000 times, possession by possession"
+        : "— every game played 10,000 times, snap by snap";
       host.innerHTML = listHTML(league);
       loadIndex(league).then((ix) => { if (!appState().simGame) decorate(host, ix); });
       loadRecord(league).then((rec) => { if (!appState().simGame) showRecord(host, rec); });
@@ -1867,7 +1893,7 @@
       locked: !!(d.locked && d.locked.game_reports) });
   }
   window.renderSim = renderSim;
-  // the NHL's viewer (js/simrink.js) draws with these
+  // the NHL's viewer (js/simrink.js) and the NBA's (js/simcourt.js) draw with these
   const KIT = { loadSim, fileFor, teamInfo, brandColours, mark, lockedHTML: (g) => lockedHTML(g) };
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame,
