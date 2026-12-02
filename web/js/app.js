@@ -3445,6 +3445,14 @@ function crashNote(what) {
   // A NEWER VERSION IS ALREADY HERE (register-sw.js QB_STALE): the fault is
   // almost surely this page being the old one, so become the new one, once.
   if (window.QB_STALE && !window._qbSkewReload) { window._qbSkewReload = true; location.reload(); return; }
+  // OR ONE MAY BE WAITING (2026-12-02, Ethan's iPad: the Sim Games tabs threw
+  // an hour after their fix went live, on the copy his installed app kept).
+  // Ask for it now rather than at the next return to the app; when it takes
+  // over, register-sw.js puts this page in its place (QB_CRASHED).
+  if (!window.QB_CRASHED) {
+    window.QB_CRASHED = true;
+    if (typeof window.QB_FRESH === "function") { try { window.QB_FRESH(20000); } catch (err) { /* no worker */ } }
+  }
   if (_crashSaid || !document.body) return;
   _crashSaid = true;
   const el = document.createElement("div");
@@ -3462,8 +3470,20 @@ function crashNote(what) {
   const slot = el.querySelector(".cn-what");
   if (slot && what) slot.textContent = `(${String(what).slice(0, 120)})`;
   el.querySelector(".fb-x").addEventListener("click", () => el.remove());
-  el.querySelector(".cn-reload").addEventListener("click", () => location.reload());
+  el.querySelector(".cn-reload").addEventListener("click", freshReload);
   document.body.appendChild(el);
+}
+
+/* THE RELOAD FETCHES THE NEWEST VERSION, not the kept copy. The installed
+   app serves a page from the version it was installed with, so a plain
+   reload landed on the same old code until a check for a newer one had run:
+   the apology's Reload asks first (register-sw.js QB_FRESH, up to eight
+   seconds) and reloads through the one guarded door. With no worker it is a
+   plain reload, which revalidates every file. */
+function freshReload() {
+  const go = () => (typeof window.QB_RELOAD === "function" ? window.QB_RELOAD() : location.reload());
+  if (typeof window.QB_FRESH !== "function") { go(); return; }
+  try { window.QB_FRESH(8000).then(go, go); } catch (err) { go(); }
 }
 
 addEventListener("error", (e) => {

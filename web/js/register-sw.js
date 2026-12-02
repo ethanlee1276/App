@@ -106,7 +106,15 @@
   window.addEventListener("load", function () {
     navigator.serviceWorker.register("/sw.js").then(function (r) {
       reg = r;
-      lastCheck = Date.now();   // registering just did the fetch
+      // REGISTERING IS NOT CHECKING EITHER (2026-12-02, Ethan's iPad: the Sim
+      // Games tabs still threw an hour after their fix went live). For a
+      // worker already installed, register() fetches nothing — the standard
+      // resolves it at once when the script's address is unchanged — so the
+      // first look for a new version waited for a return to the app fifteen
+      // minutes later, and every reload put it fifteen minutes further off.
+      // So every open asks, once, here.
+      lastCheck = Date.now();
+      try { Promise.resolve(r.update()).catch(function () {}); } catch (e) {}
       // THE INSTALLED APP KEEPS ITS OWN COPY (sw.js "app-mode"): a Home
       // Screen app, the Play build or the iOS shell asks the worker to keep
       // every file of this version and to open from it. A browser tab does
@@ -141,9 +149,37 @@
     } else refreshWhenHidden();
   });
 
+  /* A NEW VERSION, NOW (app.js crashNote and its Reload button). A page
+   * that has already failed to draw may be the old version — the copy the
+   * installed app kept — so it asks for the newest worker at once, past the
+   * fifteen-minute pause. Resolves true when a newer one has taken this page
+   * over, false when there is none to install or it takes longer than
+   * `waitMs`. */
+  window.QB_FRESH = function (waitMs) {
+    return new Promise(function (done) {
+      var over = false;
+      function finish(v) { if (!over) { over = true; done(v); } }
+      if (!reg) { finish(false); return; }
+      navigator.serviceWorker.addEventListener("controllerchange", function () { finish(true); });
+      setTimeout(function () { finish(false); }, waitMs || 8000);
+      lastCheck = Date.now();
+      try {
+        Promise.resolve(reg.update()).then(function () {
+          if (!reg.installing && !reg.waiting) finish(false);
+        }, function () { finish(false); });
+      } catch (e) { finish(false); }
+    });
+  };
+  // The one guarded door, for app.js's Reload as well.
+  window.QB_RELOAD = reloadNow;
+
   navigator.serviceWorker.addEventListener("controllerchange", function () {
     if (!hadWorker) { hadWorker = true; return; }
     stale = true;
+    // A page that already failed to draw (app.js crashNote sets QB_CRASHED)
+    // has nothing left to lose: it becomes the new version at once, touched
+    // or not.
+    if (window.QB_CRASHED) { window.QB_STALE = true; reloadNow(); return; }
     // app.js's rooms read this: a room fetched now would be the new
     // version's, so a page asked for on this one reloads instead (loadRoom).
     // Its crash note reads it too: a fault on a stale page reloads.

@@ -18,6 +18,16 @@ app.js crashNote):
   - a render fault on a replaced page reloads instead of apologising, once,
     and the apology itself now has a Reload button.
 
+2026-12-02, Ethan again, the Sim Games tabs: "this page is still crashing" an
+hour after the fix went live. register() fetches nothing for a worker already
+installed, so the first look for a new version waited for a return to the app
+fifteen minutes on, and each reload pushed it further. Now:
+
+  - every open asks for a new version, once;
+  - a page that failed to draw asks at once (QB_FRESH) and becomes the new
+    version the moment it takes over, touched or not;
+  - the apology's Reload asks first and reloads through the one guarded door.
+
     python3 tests/test_a_new_version_takes_over.py
 """
 import json
@@ -35,8 +45,9 @@ const steps = JSON.parse(process.argv[2]);
 const on = { win: {}, doc: {}, sw: {} };
 const add = (box) => (t, f) => { (box[t] = box[t] || []).push(f); };
 const fire = (box, t) => (box[t] || []).forEach((f) => f({}));
-const out = { reloads: 0, updates: 0, pill: null };
+const out = { reloads: 0, updates: 0, pill: null, fresh: [] };
 const made = [];
+const reg = { update: () => { out.updates++; return Promise.resolve(reg); } };
 const ctx = {
   console, Date, Promise, setTimeout,
   location: { reload: () => { out.reloads++; } },
@@ -44,7 +55,7 @@ const ctx = {
   navigator: { standalone: false, serviceWorker: {
     controller: steps.controller ? {} : null,
     addEventListener: add(on.sw),
-    register: () => Promise.resolve({ update: () => { out.updates++; } }),
+    register: () => Promise.resolve(reg),
     ready: Promise.resolve({ active: null }) } },
   document: {
     visibilityState: "visible",
@@ -66,6 +77,15 @@ vm.runInContext(src, ctx);
     else if (s === "hide") { ctx.document.visibilityState = "hidden"; fire(on.doc, "visibilitychange"); }
     else if (s === "show") { ctx.document.visibilityState = "visible"; fire(on.doc, "visibilitychange"); }
     else if (s === "tap") made[0].listeners.click();
+    else if (s === "crash") ctx.QB_CRASHED = true;
+    else if (s === "installing") reg.installing = {};
+    else if (s === "fresh") out.fresh.push(await ctx.QB_FRESH(200));
+    else if (s === "freshnew") {
+      const p = ctx.QB_FRESH(2000);
+      await new Promise((r) => setTimeout(r, 0));
+      fire(on.sw, "controllerchange");
+      out.fresh.push(await p);
+    } else if (s === "door") ctx.QB_RELOAD();
     out[s + "_" + out.reloads] = true;
   }
   out.stale = !!ctx.QB_STALE;
@@ -120,7 +140,39 @@ def test_a_fault_on_a_replaced_page_reloads_and_the_apology_has_a_button():
     body = APP[i:APP.index("\n}\n", i)]
     assert body.index("if (window.QB_STALE && !window._qbSkewReload)") < body.index("if (_crashSaid")
     assert '<button type="button" class="cn-reload">Reload</button>' in body
-    assert 'el.querySelector(".cn-reload").addEventListener("click", () => location.reload());' in body
+    assert 'el.querySelector(".cn-reload").addEventListener("click", freshReload);' in body
+
+
+def test_every_open_asks_for_a_new_version():
+    # register() fetches nothing for a worker already installed: the page asks, once, as it opens
+    assert _run([])["updates"] == 1
+    assert _run(["touch", "hide", "show"])["updates"] == 1, "a quick return still waits out the fifteen minutes"
+
+
+def test_a_page_that_failed_becomes_the_new_version_at_once():
+    out = _run(["touch", "crash", "newversion"])
+    assert out["reloads"] == 1 and out["stale"] and out["pill"] is None, out
+    assert _run(["touch", "crash", "newversion", "show", "newversion"])["reloads"] == 1, "one reload, never a loop"
+    assert _run(["crash", "newversion"], controller=False)["reloads"] == 0, "the first worker is still an install"
+
+
+def test_asking_now_says_whether_a_new_version_took_over():
+    out = _run(["fresh"])
+    assert out["fresh"] == [False] and out["updates"] == 2 and out["reloads"] == 0, out
+    out = _run(["installing", "freshnew"])
+    assert out["fresh"] == [True] and out["updates"] == 2, out
+    assert _run(["door", "door"])["reloads"] == 1, "the guarded door reloads once"
+
+
+def test_a_fault_asks_for_the_new_version_and_the_reload_asks_first():
+    i = APP.index("function crashNote(what) {")
+    body = APP[i:APP.index("\n}\n", i)]
+    ask = body.index("window.QB_FRESH(20000)")
+    assert body.index("if (window.QB_STALE && !window._qbSkewReload)") < ask < body.index("if (_crashSaid")
+    assert "if (!window.QB_CRASHED) {" in body and "window.QB_CRASHED = true;" in body
+    j = APP.index("function freshReload() {")
+    fr = APP[j:APP.index("\n}\n", j)]
+    assert "window.QB_FRESH(8000).then(go, go)" in fr and "window.QB_RELOAD()" in fr
 
 
 if __name__ == "__main__":

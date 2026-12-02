@@ -9974,6 +9974,16 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **The app picks up a fix as soon as it opens** (today). Ethan's iPad threw the Sim Games tabs' old error
+  ("st.el.querySelector(".section-title").outerHTML") an hour after da1d409c went live: the box served the
+  fix (the live simgame.js is 17af782d's, byte for byte), his installed app ran the copy it kept. register()
+  fetches nothing for a worker already installed, so the first look for a new version waited for a return to
+  the app fifteen minutes after the page loaded, and every reload pushed it further. register-sw.js now asks
+  at every open (r.update()), and gives QB_FRESH (ask now, true once a newer worker has taken the page over)
+  and QB_RELOAD (the one guarded door); app.js crashNote asks at the first fault (QB_CRASHED: the page
+  becomes the new version the moment it takes over, touched or not), and the apology's Reload asks first
+  (freshReload). tests/test_a_new_version_takes_over.py holds it. A device still on the old copy gets it the
+  next time it opens fresh: close the app (swipe it away) and open it again.
 - **A football moneyline against its own spread, measured; nothing changed** (today). "I feel like our sims
   could help with those" (Most Likely and moneylines). Basketball's, hockey's and baseball's sims are set to
   the market's own win chance, so their count of a side's wins is the market's number back; football's are
