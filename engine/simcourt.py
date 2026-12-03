@@ -66,9 +66,9 @@ CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: shown is matched on every rotation line (`_key_players`); every kept game is played again. 3 since 2026-12-03: the
 #: night's rotation swings each man's share of the floor by his role (`nightly_swing`).
 VERSION = 3
-#: A league's own VERSION where its games alone play differently (the NBA's 4: each man's night in the passing lanes,
-#: NIGHT_AST), so college's and the WNBA's kept games are not played again for nothing.
-LEAGUE_VERSION = {"nba": 4}
+#: A league's own VERSION where its games alone play differently (the NBA's and college's 4: each man's night in the
+#: passing lanes, NIGHT), so the WNBA's kept games are not played again for nothing.
+LEAGUE_VERSION = {"nba": 4, "cbb": 4}
 SEED = 2026
 
 
@@ -185,18 +185,22 @@ GAME_PACE_SD = 0.015
 #: behind presses, the side ahead eases off). Without it a game's margin spreads wider than the league's.
 RUBBER = 0.0047
 RUBBER_CAP = 25
-#: A MAN'S NIGHT IN THE PASSING LANES, AND HIS SIDE'S (2026-12-03; the NBA's, Rules.night). Each man's share of his
-#: side's assists is drawn each game (a log spread of NIGHT_AST: the share moves among the five, the side's assists
-#: untouched), and each side's assisted share of its made shots (NIGHT_SIDE: some nights the ball moves, some nights
-#: it stops). Against the 2023-26 regular seasons' box scores, each about its own over the 10 games either side and past
-#: a fixed share's own coin flips, a 28-minute man's share of his side's assists moves 0.203 (0.209 in all games, 0.203
-#: where the club's whole rotation played) and a side's assisted share of its made shots 0.072; the sims' 0.174 and 0.0.
-#: With the draws: 0.20 and 0.07, and his assists spread 1.13 times their mean (the league's 1.15-1.16, the sims'
-#: 1.06-1.08; the rest is the side's own scoring, which moves with the opponent in the league's games). His rebounds
-#: were measured beside it and left as they were (their share moves 0.20 in the sims and in the league), and a hot
-#: hand's threes were tried and not built (a make drawing the next three spread his tries 1.31 times their mean
+#: A MAN'S NIGHT IN THE PASSING LANES, AND HIS SIDE'S (2026-12-03; NIGHT, by league). Each man's share of his side's
+#: assists is drawn each game (a log spread, NIGHT's first: the share moves among the five, the side's assists
+#: untouched), and each side's assisted share of its made shots (its second: some nights the ball moves, some nights it
+#: stops). Against the NBA's 2023-26 regular seasons' box scores, each about its own over the 10 games either side and
+#: past a fixed share's own coin flips, a 28-minute man's share of his side's assists moves 0.203 (0.209 in all games,
+#: 0.203 where the club's whole rotation played) and a side's assisted share of its made shots 0.072; the sims' 0.174
+#: and 0.0. With the draws: 0.20 and 0.07, and his assists spread 1.13 times their mean (the league's 1.15-1.16, the
+#: sims' 1.06-1.08; the rest is the side's own scoring, which moves with the opponent in the league's games). His
+#: rebounds were measured beside it and left as they were (their share moves 0.20 in the sims and in the league), and a
+#: hot hand's threes were tried and not built (a make drawing the next three spread his tries 1.31 times their mean
 #: against the league's 1.02).
-NIGHT_AST, NIGHT_SIDE = 0.15, 0.07
+#: College's (2026-12-03): a 26-minute man's share of his side's assists moves 0.249 night to night in the 2023-26 box
+#: scores, the sims' 0.15-0.19 (by the seeds), and 0.25-0.26 with his draw at 0.26; a college side's assisted share
+#: moves 0.160 past the coin, but a home stat crew's own hand and the schedule's spread are in that number, so college
+#: draws no side's night. The WNBA's are not measured and it draws none. Each league's (a man's, his side's):
+NIGHT = {"nba": (0.15, 0.07), "cbb": (0.26, 0.0)}
 
 
 # ---- each league's game ------------------------------------------------------------------------------------------
@@ -219,8 +223,7 @@ NBA = Rules(league="nba", period=QUARTER, periods=QUARTERS, ot=OT_LEN, minutes=4
             pts=LEAGUE_PTS, eff_floor=60.0, efg=LEAGUE_EFG, tov=LEAGUE_TOV, oreb=LEAGUE_OREB, ns_foul=NS_FOUL,
             ft=LEAGUE_FT, zfg=LEAGUE_ZFG, pos_zone=POS_ZONE, pos_zfg=POS_ZFG, pos_rate=POS_RATE, foul_z=FOUL_Z,
             ast_z=AST_Z, blk_z=BLK_Z, ftr_z=FTR_Z, ftr=LEAGUE_FTR, ftr_mix=_FTR_LEAGUE_MIX, starter=STARTER_CURVE,
-            bench=BENCH_CURVE, rubber=RUBBER, wp_sd=12.5, three=(22.0, 23.75), seg_share=SEG_SHARE,
-            night=True)
+            bench=BENCH_CURVE, rubber=RUBBER, wp_sd=12.5, three=(22.0, 23.75), seg_share=SEG_SHARE)
 
 #: COLLEGE (NCAA Division I men, 2024-25 and 2025-26, a team-game): about 68 possessions in forty minutes and 73
 #: points; more of its tries from the rim and from mid-range and fewer from deep than the NBA's, made less often; a
@@ -687,16 +690,16 @@ def play(rand, M, st, rec=None):
     # read; the same numbers in the same order, so every game plays as it did.
     rost = [[(p, CURVE[p], LEVEL[p], GARB[p], jit[p]) for p in SIDES[q]] for q in (0, 1)]
     pws = [(USE[p], TOVW[p], ASTW[p], ORW[p], DRW[p], STLW[p], BLKW[p], PFW[p]) for p in range(n_all)]
-    # each man's night in the passing lanes, and each side's (the NBA's: Rules.night)
+    # each man's night in the passing lanes, and each side's (NIGHT: the league's own)
     afac = AFAC
-    if getattr(RU, "night", False):
-        if NIGHT_AST:
-            for p in range(n_all):
-                w = pws[p]
-                pws[p] = (w[0], w[1], w[2] * math.exp(NIGHT_AST * 2.0 * (rand() + rand() + rand() - 1.5)), w[3],
-                          w[4], w[5], w[6], w[7])
-        if NIGHT_SIDE:
-            afac = tuple(AFAC[o] * math.exp(NIGHT_SIDE * 2.0 * (rand() + rand() + rand() - 1.5)) for o in (0, 1))
+    n_ast, n_side = NIGHT.get(RU.league, (0.0, 0.0))
+    if n_ast:
+        for p in range(n_all):
+            w = pws[p]
+            pws[p] = (w[0], w[1], w[2] * math.exp(n_ast * 2.0 * (rand() + rand() + rand() - 1.5)), w[3], w[4], w[5],
+                      w[6], w[7])
+    if n_side:
+        afac = tuple(AFAC[o] * math.exp(n_side * 2.0 * (rand() + rand() + rand() - 1.5)) for o in (0, 1))
     hyst = HYST
     # this game's own pace (three uniforms: near normal), both sides alike
     SEG = SEG * math.exp(-GAME_PACE_SD * 2.0 * (rand() + rand() + rand() - 1.5))

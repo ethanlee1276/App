@@ -316,17 +316,22 @@ No new source is needed for any of these: the tables are filled every night.
   either side and past a fixed share's own coin flips, a 28-minute man's share of his side's assists moves 0.203 night
   to night (0.209 in all games: the share hardly moves with who else plays) and a side's assisted share of its made
   shots 0.072; the sims' 0.174 and nothing, so a rotation man's assists spread 1.06-1.08 times their mean where the
-  league's spread 1.15-1.16. Each man's share of his side's assists is now drawn each game (NIGHT_AST) and each side's
-  assisted share (NIGHT_SIDE: some nights the ball moves, some nights it stops), the NBA's alone: the shares move 0.20-
-  0.22 and 0.07, and a rotation man's assists spread 1.13-1.16. Measured beside it and left as they were: rebounds
-  (their share moves 0.20 in the sims and in the league), points (the sims' 2.78 against 2.64 in whole-rotation games
-  and 2.89 in all) and threes. The league's threes made rise faster than its tries (a slope of 0.44 on a 0.38 rate)
-  and the sims' do not; a make drawing the next three gave the slope half its rise but spread the tries 1.31 times their
+  league's spread 1.15-1.16. Each man's share of his side's assists is now drawn each game and each side's assisted
+  share (some nights the ball moves, some nights it stops; NIGHT, the NBA's 0.15 and 0.07): the shares move 0.20-0.22
+  and 0.07, and a rotation man's assists spread 1.13-1.16. Measured beside it and left as they were: rebounds (their
+  share moves 0.20 in the sims and in the league), points (the sims' 2.78 against 2.64 in whole-rotation games and
+  2.89 in all) and threes. The league's threes made rise faster than its tries (a slope of 0.44 on a 0.38 rate) and
+  the sims' do not; a make drawing the next three gave the slope half its rise but spread the tries 1.31 times their
   mean against the league's 1.02, so it was not built: a coach riding a hot hand's minutes fits the league's reads
   better and is the next to try. A bench man's minutes move more in the sims than in the league's whole-rotation games
   (0.30 of themselves against 0.20; 0.26 in all games): the night's rotation (VERSION 3) was fitted to all games, and
-  where a known lineup should sit between the two is open. College basketball and the WNBA play as they did, and only
-  the NBA's kept games are played again (league_version). (tests/test_basketball_sims_pass_like_a_real_night.py)
+  where a known lineup should sit between the two is open. College basketball draws a man's night too (NIGHT's 0.26,
+  the same day): in its 2023-26 box scores a 26-minute man's share moves 0.249, the sims' 0.15-0.19 by the seeds, and
+  0.25-0.26 with the draw, a rotation man's assists spreading 1.12 times their mean (1.02 without). A college side's
+  assisted share moves 0.160 past the coin, but a home stat crew's own hand (which credits assists more freely in some
+  arenas than others) and the schedule's spread are in that number, so college draws no side's night until the two can
+  be told apart. The WNBA plays as it did, and only the NBA's and college's kept games are played again
+  (league_version: their 4). (tests/test_basketball_sims_pass_like_a_real_night.py)
 
 ## The order I would build next
 

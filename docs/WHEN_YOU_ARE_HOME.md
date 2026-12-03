@@ -9974,14 +9974,22 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **College basketball sims: a man's night in the passing lanes** (3 December; Ethan: "keep working harder on the
+  sims for all sports"). As in the NBA, a college rotation man's share of his side's assists moves from night to night
+  more than the sims had it: 0.249 in the 2023-26 box scores (the NBA's 0.203), the sims' 0.15-0.19 by the seeds.
+  Built (engine/simcourt NIGHT, college's 0.26): his share is drawn each game, so it moves 0.25-0.26 and his assists
+  spread 1.12 times their mean (1.02 before); his side's assists, points and rebounds untouched. A college side's
+  assisted share of its made shots moves more than the NBA's too (0.160 past the coin), but a home stat crew's own hand
+  and the schedule's spread are in that number, so no side's night is drawn. The WNBA plays as it did; every kept
+  college Sim Game is played again (league_version: college's 4).
 - **NBA sims: a man's night in the passing lanes** (3 December; Ethan: "keep working harder on the sims for all
   sports"). A rotation man's assists swing from night to night more than the sims had them (the league's 1.15-1.16
   times their mean, the sims' 1.06-1.08): his share of his side's assists moves 0.20 night to night in the league and a
   side's assisted share of its made shots 0.07, where the sims gave both the same every game. Built (engine/simcourt
-  NIGHT_AST, NIGHT_SIDE, the NBA's alone): both drawn each game, the side's points untouched; a rotation man's assists
-  now spread 1.13-1.16. His rebounds, points and threes were measured beside it and left as they were; a hot hand's
-  threes were tried and not built. College basketball and the WNBA play as they did, and only the NBA's kept Sim Games
-  are played again.
+  NIGHT, the NBA's 0.15 and 0.07): both drawn each game, the side's points untouched; a rotation man's assists now
+  spread 1.13-1.16. His rebounds, points and threes were measured beside it and left as they were; a hot hand's threes
+  were tried and not built. The WNBA plays as it did (college basketball draws its own night: the bullet above), and
+  the NBA's kept Sim Games are played again.
 - **Hockey sims: the bench by the score** (3 December; Ethan: "keep working harder on the sims for all sports"). A
   coach rides his top lines through a close third period and rolls his fourth line in a rout: in the league's 2023-26
   games a top line plays 1.02-1.10 of its usual ice time in one-goal and shootout games and 0.93 in wins by three or
