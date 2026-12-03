@@ -85,8 +85,9 @@ CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: catch short of the goal stopped short of it, EZ_ODDS, SHORT_ODDS, YAC_STOP and ODDS_GOAL; 11: the game script by
 #: quarter and score, the lead back rested in a blowout and each back's part of the runs drawn each game, SCRIPT,
 #: REST_LEAD and BACK_SD; 12: the tempo by the score and the hurry at the league's pace, TEMPO_SHIFT, HURRY_RO,
-#: MILK_RO and RUNOFF).
-VERSION = 12
+#: MILK_RO and RUNOFF; 13: close games end as the league's do, LATE_CALL, BOX_BRK, DRILL_CLOCK, SPIKE_RO and
+#: HURRY_INT).
+VERSION = 13
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -241,6 +242,50 @@ GO_TABLE = ((0.14, 0.0, 0.0, 0.01, 0.01),
             (0.96, 0.72, 0.51, 0.16, 0.04),
             (0.87, 0.60, 0.41, 0.19, 0.02),
             (0.90, 0.52, 0.23, 0.03, 0.01))
+#: THE LAST FIVE MINUTES' FOURTH DOWNS (2026-12-03). The league's own calls with five minutes or less left in the
+#: fourth quarter (2021-26 regular seasons, nflverse, 2,856 fourth downs): by the last two minutes or the three before
+#: them, the offence's score (behind by 17 or more, 12-16, 9-11, 4-8, 1-3, level, ahead by 1-3, 4-8, 9 or more) and
+#: whether a field goal is in range, the share kicked and gone for (the rest punted). The hand-set calls they replace
+#: went for it on fourth down behind by 1-3 with two to five minutes left by the early-game table (the league kicks
+#: 87% of the time), and level (79%), and never kicked behind by 9-11 (the league: 72-88%, to make it one score), so
+#: a close game's last score was a field goal too seldom and a margin of three came 11.7% of the time (the league's
+#: 15%). College keeps its calls.
+LATE_CALL = ((((0.076, 0.924), (0.0, 0.789)), ((0.03, 0.97), (0.0, 1.0)), ((0.724, 0.276), (0.07, 0.907)),
+              ((0.0, 1.0), (0.0, 0.981)), ((0.989, 0.011), (0.168, 0.782)), ((0.891, 0.109), (0.09, 0.067)),
+              ((0.812, 0.156), (0.0, 0.119)), ((0.831, 0.138), (0.011, 0.105)), ((0.415, 0.538), (0.0, 0.085))),
+             (((0.134, 0.866), (0.008, 0.685)), ((0.0, 1.0), (0.0, 0.939)), ((0.884, 0.116), (0.038, 0.923)),
+              ((0.312, 0.688), (0.0, 0.49)), ((0.872, 0.128), (0.048, 0.435)), ((0.788, 0.212), (0.045, 0.136)),
+              ((0.7, 0.3), (0.014, 0.043)), ((0.822, 0.164), (0.007, 0.066)), ((0.766, 0.219), (0.005, 0.073))))
+#: THE LATE BOX (2026-12-03). With five minutes or less left a side ahead runs into a defence that expects it: the
+#: league's designed runs outside the 10 gain 3.84 yards (4.59 in the first three quarters, 4.46 earlier in the
+#: fourth), lose yards or gain none 22% of the time (17%) and go 10 yards or more 8.7% (11.5%); the sims' ran as in
+#: any other quarter (4.86), so a side ahead late kept the ball, kicked field goals on 12% of its drives (the
+#: league's 5-7%) and stretched its lead. Its runs there take BOX_BRK of a back's breaks, BOX_STUFF of the stuffs and
+#: BOX_MU of his ordinary run's scale.
+BOX_BRK, BOX_STUFF, BOX_MU = 0.72, 1.5, 0.92
+#: PLAYING FOR THE KICK (2026-12-03). Level or behind by 1-3 in the last three minutes with the ball in range (a kick
+#: of 50 yards or less), the league's sides run the clock down and kick at the end: half their plays one to three
+#: minutes out are designed runs (the sims' 18%), and their kicks come with 9 seconds left (the median; 44% at 5 or
+#: less), the sims' with 45, which left the other side time to answer. In the last DRILL_CLOCK seconds such a side
+#: leans to the run by DRILL_LEAN, lets the play clock run as a side ahead does (MILK_RO) and calls no timeout; it
+#: kicks with the clock all but gone (a fourth down before that: LATE_CALL).
+DRILL_CLOCK, DRILL_FGD, DRILL_LEAN = 150, 50, 0.9
+#: THE SPIKE (2026-12-03). With no timeout left in the last SPIKE_BY seconds a hurrying side runs to the line and
+#: spikes the ball: the league's spikes come 15 seconds after the snap before (the median), the sims' waited out the
+#: whole hurry (17-26) and the clock ran out on a drive that started with one to two minutes left 21% of the time (the
+#: league's 6%).
+SPIKE_BY, SPIKE_RO, SPIKE_SPREAD = 40, 7, 5
+#: THE TWO-MINUTE DRILL'S THROWS (2026-12-03). In the last two minutes of a half a hurrying side throws into a
+#: defence playing deep: the league's passers complete 61% before the half and 56-60% behind late in the game (66% in
+#: the first three quarters), and behind late they are picked off on 4.6% of their throws (2.1%), and they run 13% of
+#: the time (the sims' 20%). The sims' threw as at any other time, so a side behind kept the ball and the clock
+#: running and its late drives ran out of time (the clock ended 18-23% of its drives from one to two minutes out, the
+#: league's 6%). A catch's odds against are HURRY_ODDS times (the half, the game level or behind) and a pick HURRY_INT
+#: times as likely (the half, the game behind); behind late a side leans HURRY_LATE_LEAN more to the throw. The game's
+#: late catches keep their odds: at the league's 56% the sims' shorter catches (10.8 yards, the league's 11.6 against a
+#: deep defence) took a side behind by 4-8 to a touchdown on 18% of its late drives (the league's 31%, the sims' 24%
+#: without), and a margin of three came less often (12.2%, against 13.2% without).
+HURRY_ODDS, HURRY_INT, HURRY_LATE_LEAN = (1.25, 1.0), (1.2, 2.3), 0.55
 #: A catch's chance by where the ball is: a player's catch rate is over all his targets, so the
 #: tight windows near the goal line are taken from the open field's (odds against, multiplied).
 ODDS_OPEN, ODDS_RED, ODDS_GOAL, ODDS_LONG = 0.85, 1.15, 1.55, 1.08
@@ -1298,6 +1343,12 @@ def play(rand, M, st, rec=None, rx=None):
                                              or (diff < -8 and clock <= 480)))
                              or (q == 5 and clock <= 120 and diff <= 0))
         milk = not cot and ((q == 4 and diff > 0 and clock <= 600) or (q >= 3 and diff >= 17))
+        # playing for the kick (DRILL_CLOCK): level or a field goal behind, in range, the clock short
+        drill = not cfb and q == 4 and -3 <= diff <= 0 and clock <= DRILL_CLOCK and 117 - yl <= DRILL_FGD
+        if drill:
+            hurry = False
+        # the two-minute drill's throws (HURRY_ODDS): 0 none, 1 the half's, 2 the game's, level or behind
+        rush = 0 if cfb or not hurry or clock > 120 else 1 if q == 2 else 2 if q == 4 and diff <= 0 else 0
         if running:
             if cfb:
                 # college's clock as it was (its first downs stop it; no college play file to measure its tempo)
@@ -1308,12 +1359,18 @@ def play(rand, M, st, rec=None, rx=None):
                 else:
                     ro = int((ro_base + ro_spread * rand()) * pace * tempo[o])
             elif hurry and (q != 4 or clock <= 120 or diff <= -9):
-                # the hurry proper (TEMPO_SHIFT): a side with two timeouts or more huddles a little, but not in
-                # the game's last two minutes
-                ro = hurry_ro + int(hurry_spread * rand()) + (hurry_to if to[o] >= 2 and (q == 2 or clock > 120)
-                                                              else 0)
+                if to[o] == 0 and clock <= SPIKE_BY and down <= 2:
+                    ro = SPIKE_RO + int(SPIKE_SPREAD * rand())     # no timeout left: up to the line to spike it
+                else:
+                    # the hurry proper (TEMPO_SHIFT): a side with two timeouts or more huddles a little, but not
+                    # in the game's last two minutes
+                    ro = hurry_ro + int(hurry_spread * rand()) + (hurry_to if to[o] >= 2 and (q == 2 or clock > 120)
+                                                                  else 0)
             elif milk and q == 4 and clock <= 300:
                 ro = milk_ro + int(milk_spread * rand())
+            elif drill:
+                # the play clock run down, the kick kept: stopped (a timeout, a spike) with a few seconds left
+                ro = min(milk_ro + int(milk_spread * rand()), max(0, clock - 2 - int(8 * rand())))
             else:
                 # the league's tempo by the window and the score (TEMPO_SHIFT); overtime at the ordinary pace
                 ro = int((ro_base + ro_spread * rand()) * pace * tempo[o]
@@ -1360,6 +1417,13 @@ def play(rand, M, st, rec=None, rx=None):
             call = 4
         elif hurry and running and clock <= 35 and to[o] == 0 and down <= 2:
             call = 5
+        elif down == 4 and not cfb and q == 4 and clock <= 300:
+            # the league's own calls in the last five minutes (LATE_CALL)
+            pk, pgo = LATE_CALL[0 if clock <= 120 else 1][
+                0 if diff <= -17 else 1 if diff <= -12 else 2 if diff <= -9 else 3 if diff <= -4 else 4 if diff < 0 else
+                5 if diff == 0 else 6 if diff <= 3 else 7 if diff <= 8 else 8][0 if fgd <= fg_max else 1]
+            u = rand()
+            call = (2 if fgd <= fg_late else 0) if u < pk else 0 if u < pk + pgo else 3
         elif down == 4:
             in_range = fgd <= fg_max or (fgd <= fg_late and (q == 2 or late) and clock <= 30)
             go = False
@@ -1552,9 +1616,11 @@ def play(rand, M, st, rec=None, rx=None):
             if ytg <= 3:
                 x -= 0.5
             if hurry:
-                x += 1.4
+                x += 1.4 + (HURRY_LATE_LEAN if rush == 2 and diff < 0 else 0.0)
             elif milk:
                 x -= 0.9
+            elif drill:
+                x -= DRILL_LEAN
             if q <= 4:
                 x += script[0 if q <= 2 else q - 2][0 if diff <= -17 else 1 if diff <= -9 else 2 if diff < 0 else
                                                      3 if diff == 0 else 4 if diff <= 8 else 5 if diff <= 16 else 6]
@@ -1627,7 +1693,8 @@ def play(rand, M, st, rec=None, rx=None):
                     else:
                         kind, gained = INC, 0
                         stop = True
-                elif rand() < intr[o] * (rte[6] if tab is not None else 1.0):
+                elif rand() < intr[o] * (rte[6] if tab is not None else 1.0) * (
+                        HURRY_INT[rush - 1] if rush and (rush == 1 or diff < 0) else 1.0):
                     kind = INTERCEPTED
                     gained = (min(ytg - 1, max(1, air)) if tab is not None else min(ytg - 1, 4 + int(14 * rand())))
                     air = gained
@@ -1646,6 +1713,8 @@ def play(rand, M, st, rec=None, rx=None):
                         odd *= ODDS_OPEN
                     if dist >= 8 and down >= 3:
                         odd *= ODDS_LONG
+                    if rush:
+                        odd *= HURRY_ODDS[rush - 1]                  # the two-minute drill, into deep coverage
                     if b >= 0 and rand() * (1.0 + odd) < 1.0:
                         kind = PASS
                         if tab is None:
@@ -1693,12 +1762,15 @@ def play(rand, M, st, rec=None, rx=None):
             a = uidx[o][ix]
             brk, mu = ubrk[o][ix], uypr[o][ix]
             near = ytg <= GOAL_REACH
+            stuff = STUFF_NEAR if near else STUFF_SHARE
+            if not cfb and q == 4 and clock <= 300 and diff > 0 and ytg > 10:
+                brk, mu, stuff = brk * BOX_BRK, mu * BOX_MU, stuff * BOX_STUFF      # the late box (BOX_BRK)
             x = rand()
             if dist <= 2 and ytg > dist and rand() < LINE_STOP:
                 gained = 0                                 # third (fourth) and short: met at the line
             elif x < brk:
                 gained = int(BREAK_FROM + BREAK_SCALE * ((1.0 - rand()) ** (-1.0 / BREAK_ALPHA) - 1.0))
-            elif x < brk + (1.0 - brk) * (STUFF_NEAR if near else STUFF_SHARE):
+            elif x < brk + (1.0 - brk) * stuff:
                 gained = -1 - min(int(log(1.0 - rand()) / log_stuff), STUFF_MOST)      # stuffed behind the line
             else:
                 gained = floor(mu * gu[int(rand() * ng)] - RUN_SHIFT + 0.5)

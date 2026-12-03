@@ -187,6 +187,18 @@ No new source is needed for any of these: the tables are filled every night.
   College football's clock is unchanged, to the bit. The winners' extra plays did not move (plays and the margin
   +0.21-0.23, the league's +0.07): see item 2b. (tests/test_the_nfl_sims_keep_the_leagues_tempo_by_the_score.py)
 
+- The NFL sims end close games as the league's do. A spread is priced around the key numbers: the league's final
+  margins land on three 15% of the time (2021-26), on seven 7.7%; the sims' landed on three 11.1-11.7% and on seven
+  9.4-10.6%, and a game level with five minutes left ended by three 35% of the time (the league's 60%). The last five
+  minutes are now the league's: its own fourth-down calls by the clock, the score and whether a kick is in range
+  (behind by a field goal in range it kicks 87% of the time; the sims had gone for it by the early-game table); a side
+  ahead runs into a defence that expects it (3.84 yards a carry outside the 10, the first three quarters' 4.59; the
+  sims' 4.86); level or a field goal behind in range a side runs the clock down and kicks with seconds left (half its
+  plays runs, the kick at 9 seconds; the sims' 18% and 45); a side out of timeouts spikes the ball; and behind late a
+  side is picked off 4.6% of the time (2.0%) and runs 13% (20%). Now: three 12.5-13.5%, seven 9.2-9.5%, a level game
+  late ends by three 50% of the time. College keeps its calls and clock, to the bit.
+  (tests/test_the_nfl_sims_end_close_games_like_the_league.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
@@ -198,6 +210,12 @@ No new source is needed for any of these: the tables are filled every night.
    sims' drives end as the league's do (punts 35%, touchdowns 23% in 7.7 snaps, field goals 17%). Next to
    measure: where a winner's touchdowns start (the league's: 10% inside the 40, 52% from 70 or more out; the
    sims' 8% and 45%) and how a drive's snaps spread within each kind of ending.
+2c. The NFL's key numbers, the rest of the way (three 12.5-13.5% against the league's 15%, seven 9.2% against
+   7.7%). Two parts remain. Before the last five minutes the sims' margins are already off: level 4.4% of games
+   with five left (the league's 6.2%), by three 8.2% (9.5%), by 1-2 8.6% (6.5%). And the two-minute drill: the
+   league's passers complete 56% behind late but for 11.6 yards a catch (the sims' 10.8), so at the league's
+   completion rate the sims' late comebacks fell short (a touchdown on 18% of the drives of a side 4-8 behind, the
+   league's 31%); the late catch keeps its odds until a catch's yards against a deep defence are measured.
 3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
 4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,
    so an NBA game's 10,000 sims take about nine minutes of the clock. Tonight's NBA games wait behind college

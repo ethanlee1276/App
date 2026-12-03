@@ -115,7 +115,8 @@ def test_the_tempo_is_a_table_and_the_hurry_waits_on_timeouts():
     assert "elif hurry and (q != 4 or clock <= 120 or diff <= -9):" in src
     assert "elif milk and q == 4 and clock <= 300:" in src
     # college keeps its clock: the same draws, so the same games to the bit
-    assert "                    ro = 6 + int(8 * rand())\n" in src and "                    ro = 33 + int(6 * rand())\n" in src
+    assert "                    ro = 6 + int(8 * rand())\n" in src
+    assert "                    ro = 33 + int(6 * rand())\n" in src
 
 
 def test_college_football_keeps_its_clock_to_the_bit():
@@ -152,7 +153,7 @@ def test_on_the_field_each_windows_gap_follows_the_score_as_the_leagues():
     for w, row in LEAGUE.items():
         for b, want in enumerate(row):
             xs = gaps.get((w, b), [])
-            if len(xs) < 300 or (w == "Q4c" and b not in (2, 3)):            # behind by 9+ or ahead: the hurry, the milk
+            if len(xs) < 300 or (w == "Q4c" and b not in (2, 3)):       # behind by 9+ or ahead: the hurry, the milk
                 continue
             got = statistics.fmean(xs) - level
             assert abs(got - (want - LEVEL)) < 1.6, (w, b, round(got, 1), round(want - LEVEL, 1), len(xs))
@@ -185,7 +186,7 @@ def test_a_side_still_runs_the_leagues_snaps():
 
 
 def test_every_kept_nfl_game_is_played_again():
-    assert S.VERSION == 12
+    assert S.VERSION >= 12     # 12 for this; 13 since (tests/test_the_nfl_sims_end_close_games_like_the_league)
 
 
 if __name__ == "__main__":

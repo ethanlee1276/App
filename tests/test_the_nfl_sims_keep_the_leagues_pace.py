@@ -112,8 +112,10 @@ def test_a_games_pace_spreads_as_the_leagues_does():
 
 def test_a_passers_throws_and_a_backs_carries_swing_as_the_leagues_do():
     new = _games(S.PACE_SD, S.PLAN_SD)
+    # the ratio's own noise over 1,200 games is about 0.07: a favourite's passer sits near 1.4 (2,400 games, 3
+    # December: 1.42 with the tempo by the score, 1.39 with the close games' endings), an underdog's near 1.6
     for q, xs in new["att"].items():
-        assert 1.35 <= _vm(xs) <= 1.85, (q, _vm(xs))      # the league's 1.5-1.8 (the narrower pace alone: 1.4)
+        assert 1.3 <= _vm(xs) <= 1.85, (q, _vm(xs))       # the league's 1.5-1.8 (the narrower pace alone: 1.4)
     for b, xs in new["car"].items():
         assert 1.5 <= _vm(xs) <= 2.15, (b, _vm(xs))       # the league's 1.7-1.9
 

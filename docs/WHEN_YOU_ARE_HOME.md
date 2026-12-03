@@ -9974,6 +9974,31 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **NFL sims: close games end as the league's do (the key numbers)** (3 December; Ethan: "keep working harder on
+  the sims for all sports"). A spread is priced around the key numbers: the league's final margins land on three
+  15.0% of the time (2021-26 regular seasons, nflverse games), on seven 7.7%, on ten 4.7%; the sims' (the suite's
+  match at spreads of 1.5, 3, 6 and 9) 11.1-11.7%, 9.4-10.6% and 5.6-6.4%. Read by the margin with five minutes
+  left: level, the league's games end by three 60% of the time and by seven 16% (the sims' 35% and 34%); ahead by
+  seven, the leader wins by 8 or more 17% of the time (31%) and loses 21% (14%). Measured on the league's last five
+  minutes and built (engine/simgame): LATE_CALL, the league's own fourth-down calls by the last two minutes or the
+  three before, the score (nine bands) and a kick in range (2,856 fourth downs; behind by 1-3 in range it kicks
+  87-99%, level 79-89%, behind by 9-11 72-88%; the sims went for it by the early-game table); the late box, a side
+  ahead runs into a defence that expects it (outside the 10: 3.84 yards a carry against 4.59 in the first three
+  quarters, 22% stuffed against 17%, 8.7% of 10 or more against 11.5%; the sims' 4.86, so their leaders kicked field
+  goals on 12% of their late drives where the league's do 5-7%): BOX_BRK 0.72, BOX_STUFF 1.5, BOX_MU 0.92; playing
+  for the kick, level or a field goal behind in range in the last 150 seconds a side leans to the run, lets the play
+  clock run and calls no timeout, and kicks with seconds left (the league: half its plays one to three minutes out
+  are runs and it kicks with 9 seconds left; the sims' 18% and 45): DRILL_CLOCK, DRILL_FGD 50, DRILL_LEAN 0.9; the
+  spike, out of timeouts in the last 40 seconds a side runs to the line and spikes (the league's 15 seconds from the
+  snap before; the sims waited out the whole hurry): SPIKE_BY, SPIKE_RO; the drill's throws, behind late a side is
+  picked off on 4.6% of its throws (the sims' 2.0%) and runs 13% (20%), and before the half completes 61% (66%):
+  HURRY_INT (1.2, 2.3), HURRY_LATE_LEAN 0.55, HURRY_ODDS (1.25, 1.0) — the league's 56% late completions left out,
+  since with the sims' shorter catches (10.8 yards, the league's 11.6) a side 4-8 behind scored a late touchdown on
+  18% of its drives (the league's 31%) and three came less often. Now (12,000 games): three 12.5% (13.2% on other
+  seeds), seven 9.2%, a level game late ends by three 50% of the time, leaders' late runs 0.80 of their early ones,
+  half the drill's plays runs and its kicks at 7 seconds, a side behind late picked off 5.0%. Still open (audit item
+  2c): the margins with five minutes left (level 4.4%, the league's 6.2%) and the late catch's yards. College keeps
+  its calls and clock to the bit. VERSION 13. (tests/test_the_nfl_sims_end_close_games_like_the_league.py)
 - **NFL sims: the clock runs at the league's pace by the score** (3 December; Ethan: "keep working harder on the
   sims for all sports"). Measured on the 2024-26 regular seasons (nflverse; two snaps in a row by one offence, the
   first a run or a completed pass that stayed in bounds and kept the ball, nothing between them): a level side's
