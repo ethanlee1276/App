@@ -206,6 +206,20 @@ No new source is needed for any of these: the tables are filled every night.
   league's games end 31 points or more apart 6% of the time, the sims' (spreads of 4.5 and 10) 3%; without the
   closing lines here it cannot be told how much is the league's bigger spreads.
 
+- The NFL sims try for two as the league's teams do. The league's calls after a touchdown (2021-26 regular seasons,
+  7,681 tries): for two 2.2% of the time in the first half, then by the quarter and the lead after the six — in the
+  third quarter 9.4% (behind by 5 62% of the time, by 2 90%, ahead by 5 56%), in the fourth 19.8% before its last
+  five minutes and 26% in them (the chart's cells nearly always, behind by 8-9 a third to a half of the time, behind
+  by 1 late 22%). The sims went for two at random 4% of the time through three quarters and by a hand-set chart in
+  the fourth. Now, on the suite's match at spreads of 1.5, 3, 6 and 9 (12,000 games): the first half 2.0%, the third
+  quarter 7.5%, the fourth 15.2% and 19.5% (the fourth's calls follow the lead, and the sims' leads late are not yet
+  the league's: item 2c). The final margins move toward the league's (24,000 games): one 4.3% to 4.7% (the league's
+  4.6%), six 6.1% to 6.5% (6.9%), seven 9.0% to 8.4% (7.7%), ten 5.7% to 5.2% (4.7%), and three 12.9% to 12.4%
+  (15.0%); a first half ends a point or two apart 8.3% of the time (8.8%; the league's 6.4%). The two-minute drill's
+  catch odds now stop at the 20 (the red zone's are the league's own already): with them, a throw short of the end
+  zone from 5 yards out or less was caught 60% of the time (the league's 67%). College keeps its calls.
+  (tests/test_the_nfl_sims_end_close_games_like_the_league.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
@@ -217,8 +231,9 @@ No new source is needed for any of these: the tables are filled every night.
    sims' drives end as the league's do (punts 35%, touchdowns 23% in 7.7 snaps, field goals 17%). Next to
    measure: where a winner's touchdowns start (the league's: 10% inside the 40, 52% from 70 or more out; the
    sims' 8% and 45%) and how a drive's snaps spread within each kind of ending.
-2c. The NFL's key numbers, the rest of the way (three 12.5-13.5% against the league's 15%, seven 9.2% against
-   7.7%). Two parts remain. Before the last five minutes the sims' margins are already off: level 4.4% of games
+2c. The NFL's key numbers, the rest of the way (three 12.4% against the league's 15%, seven 8.4% against 7.7%,
+   with the try for two the league's). Overtime holds a point of three's gap: the league's games go to overtime 6.2%
+   of the time and 55% of those end by three (3.4% of all games), the sims' 5.4% and 42% (2.3%). Two more parts. Before the last five minutes the sims' margins are already off: level 4.4% of games
    with five left (the league's 6.2%), by three 8.2% (9.5%), by 1-2 8.6% (6.5%). And the two-minute drill: the
    league's passers complete 56% behind late but for 11.6 yards a catch (the sims' 10.8), so at the league's
    completion rate the sims' late comebacks fell short (a touchdown on 18% of the drives of a side 4-8 behind, the

@@ -9974,6 +9974,15 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **NFL sims: the try for two is the league's chart** (3 December; Ethan: "keep working harder on the sims for all
+  sports"). After a touchdown the league's teams go for two 2.2% of the time in the first half, then by the quarter
+  and the lead after the six (2021-26 regular seasons, 7,681 tries): the third quarter 9.4% (behind by 5 62%, by 2
+  90%, ahead by 5 56%), the fourth 19.8% before its last five minutes and 26% in them (behind by 1 late 22%, by 8
+  a third to a half). The sims went for two at random 4% of the time through three quarters. Built (engine/simgame
+  TWO_FIRST, TWO_ELSE, TWO_CHART, VERSION 14): the first half 2.0%, the third quarter 7.5%; final margins nearer the
+  league's (one 4.7%, the league's 4.6%; six 6.5%, 6.9%; seven 8.4%, 7.7%; ten 5.2%, 4.7%), three 12.4% (15.0%). The
+  rest of three's gap is overtime's for a point (the league's overtime games end by three 55% of the time, the sims'
+  42%) and the margins before the last five minutes (docs/SIM_DATA_AUDIT.md, item 2c).
 - **NFL sims: close games end as the league's do (the key numbers)** (3 December; Ethan: "keep working harder on
   the sims for all sports"). A spread is priced around the key numbers: the league's final margins land on three
   15.0% of the time (2021-26 regular seasons, nflverse games), on seven 7.7%, on ten 4.7%; the sims' (the suite's

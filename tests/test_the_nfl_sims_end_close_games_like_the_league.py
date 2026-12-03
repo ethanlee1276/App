@@ -20,7 +20,10 @@ snap before; behind late it is picked off on 4.6% of its throws (2.0%). What is 
     its drives run out of time less often;
   * the final margin lands on three about as often as the league's and a level game late ends by three most often;
   * college keeps its calls and clock, to the bit;
-  * the engine says it plays differently (VERSION 13), so every kept NFL game is played again.
+  * a touchdown's try is the league's: for two 2.2% of the time in the first half (the old sims' 4%), then by the
+    quarter and the lead after the six (TWO_FIRST, TWO_ELSE, TWO_CHART; 7,681 tries, 2021-26), so the third quarter
+    goes for two 9.4% of the time (4%) and fewer first halves end a point or two apart;
+  * the engine says it plays differently (VERSION 13; 14 for the try), so every kept NFL game is played again.
 
 Run directly: `python3 tests/test_the_nfl_sims_end_close_games_like_the_league.py`
 """
@@ -50,7 +53,8 @@ def _measure(n: int = 3000) -> dict:
     import importlib
     T = importlib.import_module("test_sim_game")
     out = {"margin": Counter(), "games": 0, "level5": [0, 0], "early": [], "late": [], "drill": [0, 0],
-           "kick": [], "trail": [0, 0], "rush": [0, 0, 0, 0], "half": [0, 0]}
+           "kick": [], "trail": [0, 0], "rush": [0, 0, 0, 0], "half": [0, 0], "tries": Counter(),
+           "halftime": Counter()}
     for spread, total, seed in ((-1.5, 44.5, 0), (-3.0, 45.5, 1), (-6.0, 46.5, 2), (-9.0, 44.0, 3)):
         m = S.Match(T._inputs(spread=spread, total=total))
         S.calibrate(m, S.base_seed("HOM", "AWY", "2026-12-07"), rounds=4, trials=400)
@@ -63,11 +67,17 @@ def _measure(n: int = 3000) -> dict:
             out["margin"][abs(h - a)] += 1
             home = away = 0
             m5 = None
+            at_half = False
             cur = None            # a drive under way: [offence, its margin, its start's clock, ended]
             for r in rec:
                 q, clk, o, k, f = r[0], r[1], r[3], r[7], r[11]
                 sd = (home - away) if o == 1 else (away - home)
+                if q == 3 and not at_half:
+                    out["halftime"][min(abs(home - away), 3)] += 1          # 0, 1, 2, 3 or more at the half
+                    at_half = True
                 home, away = r[12], r[13]
+                if k in (S.TWO_POINT, S.EXTRA_POINT) and q <= 3:
+                    out["tries"][("half" if q <= 2 else "q3", k == S.TWO_POINT)] += 1
                 if k == S.MARK and r[8] in (S.M_QUARTER, S.M_HALF, S.M_OVERTIME, S.M_FINAL):
                     if cur is not None and not cur[3] and q == 4 and 61 <= cur[2] <= 120 and -8 <= cur[1] < 0:
                         out["trail"][1] += 1                      # the clock ended it
@@ -167,8 +177,11 @@ def test_close_games_end_on_the_key_numbers():
     r = _measure()
     n = r["games"]
     three, seven = r["margin"][3] / n, r["margin"][7] / n
-    assert three >= 0.12, three                        # the league's 15.0% (these games 12.5%; the old 11.1-11.7%)
-    assert seven <= 0.105, seven                       # 7.7% (9.2%; 9.4-10.6%)
+    # the league's 15.0% (the old sims' 11.1-11.7%). On 24,000 other games at these spreads 12.9% at VERSION 13, 12.4%
+    # at 14, which tries for two by the league's chart and so lands more games on one and six and fewer on seven and
+    # ten, as the league's; these 12,000 games 12.5% at 13, 11.8% at 14
+    assert three >= 0.115, three
+    assert seven <= 0.1, seven                         # 7.7% (24,000 games: 9.0% at 13, 8.4% at 14; old 9.4-10.6%)
     level, by_three = r["level5"]
     assert level > 300 and by_three / level >= 0.42, (by_three, level)     # level with five left: 60% (35%)
 
@@ -204,8 +217,28 @@ def test_college_keeps_its_calls_and_clock_to_the_bit():
     assert out["nfl"][0] != out["nfl"][1], "the NFL's move with it"
 
 
+def test_the_try_for_two_is_the_leagues_chart():
+    assert S.TWO_FIRST < 0.03 and S.TWO_ELSE < 0.03, "a first half goes for two 2.2% of the time (the old sims' 4%)"
+    q3, early, late = S.TWO_CHART
+    assert q3[-5] > 0.5 and q3[-2] > 0.8 and q3[5] > 0.5 and 0 not in q3, "the third quarter has a chart of its own"
+    for chart in (early, late):
+        assert all(chart[k] >= 0.9 for k in (-5, -2, 1, 5)), "the fourth's chart"
+    assert late[-8] > 0.4 and late[-1] > 0.1, "behind by 8 late, a third to a half; by 1, a fifth"
+    src = (ROOT / "engine" / "simgame.py").read_text()
+    assert "TWO_CHART[0 if q == 3 else 1 if clock > 300 else 2].get(lead, TWO_ELSE)" in src
+    r = _measure()
+    tr = r["tries"]
+    half = tr[("half", True)] / (tr[("half", True)] + tr[("half", False)])
+    third = tr[("q3", True)] / (tr[("q3", True)] + tr[("q3", False)])
+    assert 0.01 <= half <= 0.035, half                       # the league's 2.2% (the old sims' 4%)
+    assert 0.05 <= third <= 0.15, third                      # 9.4% (4%)
+    ht = r["halftime"]
+    n = ht[0] + ht[1] + ht[2] + ht[3]
+    assert (ht[1] + ht[2]) / n <= 0.088, (ht[1] + ht[2]) / n   # a point or two apart at the half: 6.4% (9.1%)
+
+
 def test_every_kept_nfl_game_is_played_again():
-    assert S.VERSION == 13
+    assert S.VERSION >= 13     # 13 for this; 14 for the try for two
 
 
 if __name__ == "__main__":

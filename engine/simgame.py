@@ -86,8 +86,8 @@ CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: quarter and score, the lead back rested in a blowout and each back's part of the runs drawn each game, SCRIPT,
 #: REST_LEAD and BACK_SD; 12: the tempo by the score and the hurry at the league's pace, TEMPO_SHIFT, HURRY_RO,
 #: MILK_RO and RUNOFF; 13: close games end as the league's do, LATE_CALL, BOX_BRK, DRILL_CLOCK, SPIKE_RO and
-#: HURRY_INT).
-VERSION = 13
+#: HURRY_INT; 14: the try for two by the league's chart, TWO_FIRST and TWO_CHART).
+VERSION = 14
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -280,12 +280,25 @@ SPIKE_BY, SPIKE_RO, SPIKE_SPREAD = 40, 7, 5
 #: the first three quarters), and behind late they are picked off on 4.6% of their throws (2.1%), and they run 13% of
 #: the time (the sims' 20%). The sims' threw as at any other time, so a side behind kept the ball and the clock
 #: running and its late drives ran out of time (the clock ended 18-23% of its drives from one to two minutes out, the
-#: league's 6%). A catch's odds against are HURRY_ODDS times (the half, the game level or behind) and a pick HURRY_INT
-#: times as likely (the half, the game behind); behind late a side leans HURRY_LATE_LEAN more to the throw. The game's
-#: late catches keep their odds: at the league's 56% the sims' shorter catches (10.8 yards, the league's 11.6 against a
-#: deep defence) took a side behind by 4-8 to a touchdown on 18% of its late drives (the league's 31%, the sims' 24%
-#: without), and a margin of three came less often (12.2%, against 13.2% without).
+#: league's 6%). A catch's odds against outside the red zone are HURRY_ODDS times (the half, the game level or
+#: behind; the red zone's are the league's own already, EZ_ODDS) and a pick HURRY_INT times as likely (the half,
+#: the game behind); behind late a side leans HURRY_LATE_LEAN more to the throw. The game's late catches keep their
+#: odds: at the league's 56% the sims' shorter catches (10.8 yards, the league's 11.6 against a deep defence) took a
+#: side behind by 4-8 to a touchdown on 18% of its late drives (the league's 31%, the sims' 24% without), and a
+#: margin of three came less often (12.2%, against 13.2% without).
 HURRY_ODDS, HURRY_INT, HURRY_LATE_LEAN = (1.25, 1.0), (1.2, 2.3), 0.55
+#: THE TRY FOR TWO (2026-12-03). The league's own calls after a touchdown (2021-26 regular seasons, 7,681 tries): for
+#: two 2.2% of the time in the first half, then by the quarter (the third, the fourth before its last five minutes,
+#: its last five) and the scoring side's lead after the six — behind by 5 in the third 62%, by 2 90%, ahead by 5 56%;
+#: in the fourth the chart's cells nearly always, and behind by 8-9 a third to a half of the time, behind by 1 late
+#: 22%; any other lead TWO_ELSE. The sims went for two at random 4% of the time in every quarter and by a hand-set
+#: chart in the fourth, so a first half ended a point or two apart 9.1% of the time (the league's 6.4%). College and
+#: overtime keep their calls.
+TWO_FIRST, TWO_ELSE = 0.022, 0.02
+TWO_CHART = ({-12: 0.13, -11: 0.09, -8: 0.11, -5: 0.62, -2: 0.9, 4: 0.11, 5: 0.56, 12: 0.19},
+             {-15: 0.07, -12: 0.4, -11: 0.09, -10: 1.0, -9: 0.48, -8: 0.32, -6: 0.08, -5: 1.0, -2: 0.96, 1: 1.0, 5: 1.0,
+              7: 0.12, 10: 0.09, 12: 0.91},
+             {-15: 0.11, -11: 0.15, -10: 1.0, -9: 0.31, -8: 0.55, -5: 1.0, -2: 1.0, -1: 0.22, 1: 1.0, 5: 1.0, 12: 0.91})
 #: A catch's chance by where the ball is: a player's catch rate is over all his targets, so the
 #: tight windows near the goal line are taken from the open field's (odds against, multiplied).
 ODDS_OPEN, ODDS_RED, ODDS_GOAL, ODDS_LONG = 0.85, 1.15, 1.55, 1.08
@@ -1713,8 +1726,8 @@ def play(rand, M, st, rec=None, rx=None):
                         odd *= ODDS_OPEN
                     if dist >= 8 and down >= 3:
                         odd *= ODDS_LONG
-                    if rush:
-                        odd *= HURRY_ODDS[rush - 1]                  # the two-minute drill, into deep coverage
+                    if rush and ytg > 20:
+                        odd *= HURRY_ODDS[rush - 1]     # the two-minute drill into deep coverage (the red zone's own)
                     if b >= 0 and rand() * (1.0 + odd) < 1.0:
                         kind = PASS
                         if tab is None:
@@ -1838,6 +1851,10 @@ def play(rand, M, st, rec=None, rx=None):
                 # the ball second, ahead); a side a point behind after its touchdown now and then goes for the win
                 skip = ot_had[d] > ot_had[o] and lead > 0
                 go2 = q >= 6 or (ot_had[d] > ot_had[o] and lead == -1 and rand() < 0.15)
+            elif not cfb and q <= 4:
+                # the league's own chart (TWO_CHART): by the quarter and the lead after the six
+                go2 = rand() < (TWO_FIRST if q <= 2 else
+                                TWO_CHART[0 if q == 3 else 1 if clock > 300 else 2].get(lead, TWO_ELSE))
             else:
                 go2 = (q >= 4 and lead in (-10, -5, -2, 1, 5, 12)) or (q == 5) or rand() < 0.04
                 if q == 5 and ot_had[d] == 0:
