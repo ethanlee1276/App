@@ -9974,6 +9974,14 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **NBA sims: a man's night in the passing lanes** (3 December; Ethan: "keep working harder on the sims for all
+  sports"). A rotation man's assists swing from night to night more than the sims had them (the league's 1.15-1.16
+  times their mean, the sims' 1.06-1.08): his share of his side's assists moves 0.20 night to night in the league and a
+  side's assisted share of its made shots 0.07, where the sims gave both the same every game. Built (engine/simcourt
+  NIGHT_AST, NIGHT_SIDE, the NBA's alone): both drawn each game, the side's points untouched; a rotation man's assists
+  now spread 1.13-1.16. His rebounds, points and threes were measured beside it and left as they were; a hot hand's
+  threes were tried and not built. College basketball and the WNBA play as they did, and only the NBA's kept Sim Games
+  are played again.
 - **Hockey sims: the bench by the score** (3 December; Ethan: "keep working harder on the sims for all sports"). A
   coach rides his top lines through a close third period and rolls his fourth line in a rout: in the league's 2023-26
   games a top line plays 1.02-1.10 of its usual ice time in one-goal and shootout games and 0.93 in wins by three or

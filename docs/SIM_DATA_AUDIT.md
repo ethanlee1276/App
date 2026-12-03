@@ -312,6 +312,22 @@ No new source is needed for any of these: the tables are filled every night.
   likely to again, past what his ice time says) and is not built.
   (tests/test_hockey_sims_ride_the_bench_by_the_score.py)
 
+- The NBA sims pass like a real night. Against the league's 2023-26 box scores, each about its own over the 10 games
+  either side and past a fixed share's own coin flips, a 28-minute man's share of his side's assists moves 0.203 night
+  to night (0.209 in all games: the share hardly moves with who else plays) and a side's assisted share of its made
+  shots 0.072; the sims' 0.174 and nothing, so a rotation man's assists spread 1.06-1.08 times their mean where the
+  league's spread 1.15-1.16. Each man's share of his side's assists is now drawn each game (NIGHT_AST) and each side's
+  assisted share (NIGHT_SIDE: some nights the ball moves, some nights it stops), the NBA's alone: the shares move 0.20-
+  0.22 and 0.07, and a rotation man's assists spread 1.13-1.16. Measured beside it and left as they were: rebounds
+  (their share moves 0.20 in the sims and in the league), points (the sims' 2.78 against 2.64 in whole-rotation games
+  and 2.89 in all) and threes. The league's threes made rise faster than its tries (a slope of 0.44 on a 0.38 rate)
+  and the sims' do not; a make drawing the next three gave the slope half its rise but spread the tries 1.31 times their
+  mean against the league's 1.02, so it was not built: a coach riding a hot hand's minutes fits the league's reads
+  better and is the next to try. A bench man's minutes move more in the sims than in the league's whole-rotation games
+  (0.30 of themselves against 0.20; 0.26 in all games): the night's rotation (VERSION 3) was fitted to all games, and
+  where a known lineup should sit between the two is open. College basketball and the WNBA play as they did, and only
+  the NBA's kept games are played again (league_version). (tests/test_basketball_sims_pass_like_a_real_night.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
@@ -324,6 +340,15 @@ No new source is needed for any of these: the tables are filled every night.
    sims' drives end as the league's do (punts 35%, touchdowns 23% in 7.7 snaps, field goals 17%). Next to
    measure: where a winner's touchdowns start (the league's: 10% inside the 40, 52% from 70 or more out; the
    sims' 8% and 45%) and how a drive's snaps spread within each kind of ending.
+   Measured again on 3 December (VERSION 18): plays and the margin +0.25 (the league's +0.10 in 2024-26). By how drives
+   end, the gap sits in the side behind's failing drives: the league's turnovers and turnovers on downs carry 7.6 and
+   10.4 more of the covariance against the margin than the sims'. By quarter it sits in the third and fourth (the
+   sims' +11.3 and -5.5 against the league's +5.9 and -15.5). In the second half the league's side ahead by 9 or more
+   gains 4.49 a carry and converts 40.8% of its third downs, and its side behind by 9 or more converts 37.9%; the sims'
+   4.65, 42.4% and 35.9%. In the first half the sims' side ahead by 9 or more gains 5.10 a carry and 6.98 a dropback and
+   converts 46.6% (the league's 4.81, 6.47 and 41.1%): the sims' sides split by efficiency more than the league's do.
+   Next: the second half's score effects (the box against a lead, the soft shell against a deficit) with each
+   offence's day refitted so the totals and margins still hold.
 2c. The NFL's key numbers, the rest of the way (three 13.1% against the league's 15%, seven 8.4% against 7.7%,
    with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
    two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against

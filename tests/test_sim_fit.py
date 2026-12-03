@@ -176,7 +176,10 @@ def test_the_build_learns_after_its_record_pass_and_keys_the_next_games_on_it():
     assert "fit=learned" in build and build.count("fit=learned") == 5, "every engine's games played with it"
     assert "S.run(s_inputs, trials=trials, date=g[\"date\"], props=SB.game_props(board, g), fit=learned)" in build
     assert '"-fit:" + SF.key(learned) if learned else ""' in build, "a game is keyed on what it is played with"
-    assert 'learned_fit.get("version") == engine.VERSION' in build, "an older engine's fit is never applied"
+    # the league's own engine version (basketball's NBA plays its own:
+    # tests/test_basketball_sims_pass_like_a_real_night)
+    assert 'learned_fit.get("version") == ver' in build and "ver = engine_version(league)" in build, \
+        "an older engine's fit is never applied"
     assert B.engine_version("wnba") == C.VERSION and B.engine_version("nfl") is not None
     with tempfile.TemporaryDirectory() as d:
         saved = SF.DIR
@@ -185,7 +188,7 @@ def test_the_build_learns_after_its_record_pass_and_keys_the_next_games_on_it():
             full = Path(d) / "built"
             base = full / REC.DIR / "nba"
             base.mkdir(parents=True)
-            for i, r in enumerate(_rows(60, 1.25, version=C.VERSION)):
+            for i, r in enumerate(_rows(60, 1.25, version=C.league_version("nba"))):
                 r.update({"date": f"2026-11-{1 + i % 28:02d}", "away": "AWY", "home": f"H{i}", "final": {"away": 1,
                           "home": 2}, "winner": True, "brier": {}, "err": {}})
                 with gzip.open(base / f"2026-11-01_AWY_H{i}.json.gz", "wt") as fh:
@@ -199,7 +202,8 @@ def test_the_build_learns_after_its_record_pass_and_keys_the_next_games_on_it():
                 D.connect = real
             assert counts.get("record") == 60, counts
             fit = SF.load("nba")
-            assert fit["version"] == C.VERSION and fit["stats"]["pts"]["n"] == 600 and fit["stats"]["pts"]["width"] > 1
+            assert fit["version"] == C.league_version("nba") and fit["stats"]["pts"]["n"] == 600 \
+                and fit["stats"]["pts"]["width"] > 1
             doc = json.loads((full / REC.record_name("nba")).read_text())
             assert doc["learned"]["stats"]["pts"]["width"] == fit["stats"]["pts"]["width"]
             assert doc["learned"]["min_n"] == SF.MIN_N and "margin" in doc["learned"]["game"]

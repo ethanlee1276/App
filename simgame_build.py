@@ -566,6 +566,7 @@ def engine_version(league: str):
         from engine import simrink as M
     elif league in ("nba", "cbb", "wnba"):
         from engine import simcourt as M
+        return M.league_version(league)
     elif league == "mlb":
         from engine import simdiamond as M
     else:
@@ -661,7 +662,8 @@ def main(argv=None) -> int:
     # record pass, only while the engine that played the graded games is the one playing these; a game is keyed on it
     from engine import simfit as SF
     learned_fit = SF.load(league)
-    learned = SF.widths(learned_fit) if learned_fit.get("version") == engine.VERSION else {}
+    ver = engine_version(league)              # the league's own (basketball's NBA plays its own)
+    learned = SF.widths(learned_fit) if learned_fit.get("version") == ver else {}
     trials = args.trials or engine.TRIALS
     injuries = _load(ROOT / "web" / "data" / "injuries.json") or {}
     conn = _db.connect()
@@ -736,7 +738,7 @@ def main(argv=None) -> int:
             return CB.out_players(g, injuries, league)
 
         def key_of(inputs):
-            return CB.inputs_key(inputs, C.VERSION, trials)
+            return CB.inputs_key(inputs, C.league_version(league), trials)
 
         def run_one(g, inputs, tickets):
             return C.run(inputs, trials=trials, date=g["date"], props=CB.game_props(board, g), parlays=tickets,
@@ -826,7 +828,7 @@ def main(argv=None) -> int:
             if have.get("key") != key:
                 rec_doc = SR._read(rp) if rp is not None and rp.exists() else None
                 played_from = rec_doc.get("inputs") if isinstance(rec_doc, dict) else None
-        why = need(have, key, bases[fname], inputs, picks_of[fname], engine.VERSION, trials, played_from)
+        why = need(have, key, bases[fname], inputs, picks_of[fname], ver, trials, played_from)
         to_start = _to_start_s(when, now_utc)
         # A MAN RULED OUT SINCE THE FILE WAS PLAYED (2026-12-02; Ethan: "I see Puka Nacua in the rams vs chiefs sim but
         # he's out for mcl surgery"): the file plays him, so the game is played again before any other change; the
