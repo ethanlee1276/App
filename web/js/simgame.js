@@ -58,7 +58,9 @@
   const F = { TD: 1, FIRST: 2, TURN: 4, FUM: 8, SAFETY: 16, OOB: 32, TB: 64, GOOD: 128, DEF: 256, DOWNS: 512,
     ONSIDE: 1024, HAIL: 2048, RET: 4096, FAIR: 8192, SCR: 16384 };
   const M_TWO_MIN = 1, M_QUARTER = 2, M_HALF = 3, M_OT = 4, M_FINAL = 5;
-  const PEN_NAMES = ["False start", "Offensive holding", "Defensive offside", "Pass interference", "Defensive holding"];
+  // engine/simgame.PEN_KINDS' names, in its order; a foul by the offence moves the ball back (its yards below zero)
+  const PEN_NAMES = ["False start", "Offensive holding", "Defensive offside", "Pass interference", "Defensive holding",
+    "Delay of game", "Illegal formation", "Personal foul", "Roughing the passer", "Personal foul"];
   const KINDS = [
     ["typical", "Typical game"], ["upset", "Upset"], ["thriller", "Nail-biter"], ["shootout", "Shootout"],
     ["defense", "Defensive battle"], ["blowout", "Blowout"]];
@@ -278,7 +280,7 @@
     if (k === KNEEL) return { tag: "RUN", tone: "dim", text: `${nm(r[A])} KNEELS` };
     if (k === SPIKE) return { tag: "PASS", tone: "dim", text: `${nm(r[A])} SPIKES IT TO STOP THE CLOCK` };
     if (k === PEN) {
-      const off = r[B] <= 1;
+      const off = y < 0;
       return { tag: "PENALTY", tone: "flag", text: `FLAG: ${PEN_NAMES[r[B]] || "Penalty"}`.toUpperCase()
         + ` ON ${off ? team : other}, ${Math.abs(y)} YARD${Math.abs(y) === 1 ? "" : "S"}${fl & F.FIRST ? " — FIRST DOWN" : ""}` };
     }
@@ -628,7 +630,7 @@
       ball = [pl[6][0], 26.65, k === SPIKE && p > 0.4 ? 0 : 1];
       labelText = last((ro[r[A]] || [""])[0]);
     } else if (k === PEN) {
-      const flagAt = [X0 + dir * (r[B] <= 1 ? -3 : 3), 26.65 + (rnd() - 0.5) * 10];
+      const flagAt = [X0 + dir * (y < 0 ? -3 : 3), 26.65 + (rnd() - 0.5) * 10];
       const moved = ease(seg(p, 0.55, 0.9));
       ball = [lerp(X0, endX, moved), 26.65, 0];
       return { pl, ball, flag: p > 0.25 ? flagAt : null, label: null };

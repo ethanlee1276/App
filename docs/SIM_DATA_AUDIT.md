@@ -13,7 +13,7 @@ the game underneath: who gets the ball, from where, against whom.
 
 | Sport | Players | Team | Matchups (the NFL's route charts and who's guarding who) |
 | --- | --- | --- | --- |
-| NFL (engine/simgame, engine/simgameboard, engine/simroutes) | each man's share of the targets and carries, his yards a catch and a carry, the kicker; the board's projections and touchdown chances | the last games' profile and pass/run lean; weather; injuries, the questionable quarterback played both ways | the route chart's targets; corners on receivers |
+| NFL (engine/simgame, engine/simgameboard, engine/simroutes) | each man's share of the targets and carries, his yards a catch and a carry, the kicker; the board's projections and touchdown chances | the last games' profile and pass/run lean; weather; injuries, the questionable quarterback played both ways; the league's fouls (rate, mix, pass interference's yards) | the route chart's targets; corners on receivers |
 | College football (engine/simgame on college logs) | shares and yards off the college logs; the board's projections | the profile; weather; the conferences' availability reports | none: the college chart names no route, side or depth |
 | NBA, college basketball, WNBA (engine/simcourt, engine/simcourtboard) | minutes and when in the game he plays, shot zones and spots and his make rates (nba_shots, cbb_shots), free throws, rebounds, assists, steals, blocks, turnovers a minute, foul trouble; since today, a man the board does not price plays to his own points, rebounds, assists and threes a minute | pace, ball security, offensive glass, effective shooting allowed, back-to-backs (the board's tape) | one number for the defence: the effective shooting it allows, on every shot |
 | NHL (engine/simrink, engine/simrinkboard) | ice time, shot attempts by location with expected goals, finishing, power-play units, blocks, hits, penalties | lines and pairs, the goalies (saves above expected), shots for and against, back-to-backs | the goalie; since today, once its held-out reading holds, where each defence lets its opponents shoot from (engine/rinkfit) |
@@ -46,6 +46,9 @@ No new source is needed for any of these: the tables are filled every night.
 - **College football's advanced team stats** from collegefootballdata.com, on the key we already hold: expected points
   per play by down and field position, havoc, line yards and explosiveness. These are the college sims' answer to the
   NFL's route charts.
+- **College football's play-by-play** (collegefootballdata.com's plays, on the same key): its fouls' rate and mix.
+  The NFL sims call the league's measured fouls since 3 December; the college sims still call the loop's first
+  numbers (0.05 a snap, five kinds), which nobody has measured against a college game.
 - **NBA lineups** (five-man units on and off the floor): these need the play-by-play's substitutions, which we do not
   store today.
 - **NHL line matchups** (who plays against whom; the home side's last change): from the shift charts we already read
@@ -86,6 +89,19 @@ No new source is needed for any of these: the tables are filled every night.
   market's. Not measured, on purpose: how well a defence stops what it allows, which is mostly its goalie, already
   played by his saves above expected. On made-up seasons with no effect it fails (z -3.2); with an 8% tilt it holds
   (z 4.8). The NHL pass says on the heartbeat (`zones`) what it played under. (tests/test_hockey_defence_map.py)
+
+## Done on 3 December
+
+- The NFL sims call the league's fouls. They called about six a game, nearly half on the defence; real games draw
+  ten on plays from scrimmage (2024-2026: 9.1 a game wipe out the play or come before the snap, 1.0 more add 15 yards
+  to a play that stands), 59% on the offence. The sims now draw them at the league's rate and in its mix of ten kinds,
+  pass interference as a spot foul off the real ones' yards (a few yards to more than forty, mean 18 away from the
+  goal), a foul before the snap leaving a stopped clock stopped, and the time between snaps measured again so a team
+  still runs 61 plays (60.8). A team's own flag rate was measured and refused: judged on each team's earlier games
+  only, it did not carry (the offence's lost most seasons, the defence's never held). Referee crews were measured the
+  same night and refused for the same reason. College football is unchanged, to the bit.
+  (tests/test_the_nfl_sims_call_the_leagues_fouls.py)
+- The sim lane keeps its own clock (launch.SIM_CLOCK_S): see item 4 below.
 
 ## The order I would build next
 

@@ -161,8 +161,9 @@ def test_every_file_is_played_once_more_from_the_same_seeds():
     have = {"key": "a" * 40 + "-legs1", "version": 4, "trials": 400}
     assert B.need(have, "a" * 40 + "-legs1" + B.SHOWN_KEY, "a" * 40, {}, [], 4, 400, {}) == "posted"
     assert B.tier_of("posted", None) == 0, "played again soonest first, like a game with no file"
-    # the same 10,000 games: no engine moved, so the ranges learned off the graded games still apply
-    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (4, 2, 1, 1)
+    # the same 10,000 games: no engine moved, so the ranges learned off the graded games still apply (football's
+    # moved on its own a day later, VERSION 5 for the NFL's fouls: tests/test_the_nfl_sims_call_the_leagues_fouls)
+    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (5, 2, 1, 1)
 
 
 if __name__ == "__main__":

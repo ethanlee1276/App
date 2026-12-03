@@ -76,8 +76,8 @@ CAL_ROUNDS = 4
 #: Each calibration round's games, as parts of CAL_TRIALS: the first rounds only need to land near (each moves the
 #: team strengths most of the way), the last measures them closely, and it is the last whose noise the game keeps.
 CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
-#: Bumped when a game plays differently, so every kept game is played again.
-VERSION = 4
+#: Bumped when a game plays differently, so every kept game is played again (5: the NFL's fouls, PENALTY_RATE).
+VERSION = 5
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -92,8 +92,27 @@ FUMBLE_SACK = 0.07
 #: Extra points made, two-point tries converted.
 XP_MAKE = 0.95
 TWO_PT = 0.47
-#: Accepted penalties a snap.
-PENALTY_RATE = 0.05
+#: FOULS THAT REPLACE THE SNAP (2026-12-03): measured on nflverse's play-by-play, 2024-2026 regular seasons, 722
+#: games. The loop called 0.05 a snap, 6.4 a game; the league's scrimmage plays were wiped out (or stopped before the
+#: snap) 9.1 times a game, and 1.0 more a game drew 15 yards on a play that stood, which the loop plays as a foul
+#: replacing the snap: 10.1 a game in all over 122 plays, 0.077 a snap. A kick's own fouls are not counted (the loop
+#: kicks without them). The mix (PENALTY_CUM, in PEN_KINDS' order) is the league's: false starts 23.7%, holding and
+#: the offence's other ten-yard fouls 18.6%, offside, neutral zone and the defence's other fouls before the snap 10.8%,
+#: pass interference 10.7%, the defence's holding, illegal contact and use of hands 8.2%, delay of game 5.6%, illegal
+#: formations, shifts, motion and men downfield 7.8%, the offence's personal fouls 3.4%, roughing the passer 3.6%, the
+#: defence's other personal fouls 7.7%: 59% on the offence. Pass interference is a spot foul: DPI_YARDS is its yards
+#: off 374 fouls called 50 or more yards from the goal (a twentieth each, mean 18.1), cut at the 1 as the rule cuts it.
+#: A team's own flags were measured too (held out, 2022-2026: a team's earlier games this season, shrunk to the
+#: league, against the league alone): the offence's lost in three seasons of five or more at every shrink, the
+#: defence's never held (z -0.5 to +1.7), so every team draws the league's. Home and road differ by a few percent.
+#: College football keeps its own (CFB_PENALTY_RATE, CFB_PENALTY_CUM, CFB_DPI_YARDS): not measured here, the loop's
+#: first numbers, played exactly as before.
+PENALTY_RATE = 0.077
+PENALTY_CUM = (0.2369, 0.4229, 0.5307, 0.6374, 0.7189, 0.7750, 0.8526, 0.8866, 0.9229, 1.0)
+DPI_YARDS = (4, 5, 7, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 21, 23, 25, 27, 32, 37, 44)
+CFB_PENALTY_RATE = 0.05
+CFB_PENALTY_CUM = (0.30, 0.55, 0.72, 0.87, 1.0)
+CFB_DPI_YARDS = tuple(range(10, 28))
 #: A field goal's chance by its length: logistic in yards (p(30) 0.97, p(50) 0.78, p(60) 0.55).
 FG_A, FG_B = 6.6, 0.1066
 FG_LEAGUE = 0.845
@@ -179,8 +198,15 @@ FLAG_NAMES = ("td", "first_down", "turnover", "fumble", "safety", "out_of_bounds
               "defense_scores", "on_downs", "onside", "hail_mary", "returned", "fair_catch", "scramble")
 #: a MARK's code (in the yards field)
 M_TWO_MIN, M_QUARTER, M_HALF, M_OVERTIME, M_FINAL = 1, 2, 3, 4, 5
-#: a PENALTY's code (in the second actor's field)
-PEN_NAMES = ("False start", "Offensive holding", "Defensive offside", "Pass interference", "Defensive holding")
+#: a PENALTY's code (in the second actor's field): each foul's (name, by the offence, yards (0: pass interference's
+#: spot), an automatic first down, called after the snap (the play's six seconds run)); half the distance to the goal
+#: where that is less. web/js/simgame.js names them in this order.
+PEN_KINDS = (("False start", True, 5, False, False), ("Offensive holding", True, 10, False, True),
+             ("Defensive offside", False, 5, False, False), ("Pass interference", False, 0, True, True),
+             ("Defensive holding", False, 5, True, True), ("Delay of game", True, 5, False, False),
+             ("Illegal formation", True, 5, False, True), ("Personal foul", True, 15, False, True),
+             ("Roughing the passer", False, 15, True, True), ("Personal foul", False, 15, True, True))
+PEN_NAMES = tuple(k[0] for k in PEN_KINDS)
 #: The fields of a recorded play, in order.
 FIELDS = ("q", "clock", "clock_after", "pos", "down", "dist", "yl", "kind", "yds", "a", "b", "flags",
           "home", "away", "wp", "t1", "t2", "rt", "air")
@@ -215,7 +241,11 @@ RECV_SHARE = 0.955
 #: his carries (QB_KNEELS, SCRAMBLE_PART), kneels where the league kneels (HALF_KNEEL, the two-minute warning) and 30
 #: seconds: 60.7 snaps, 36.7 dropbacks (36.2-36.6), a 0.605 dropback share (0.597), 12.9 third downs converted 0.385
 #: (12.5, 0.397), 2.1 field goals tried (2.0-2.2).
-RUNOFF, RUNOFF_SPREAD = 30, 11
+#:
+#: THE THIRD PASS (2026-12-03, with the league's fouls, PENALTY_RATE): ten fouls a game where the loop had called six
+#: took their snaps from the plays, 59.4 a team at 30 seconds. At 28.5 (the test teams, 3,000 games): 60.8 a team,
+#: 37.4 dropbacks, a 0.615 share, 12.5 third downs converted 0.404, 2.04 field goals tried, 10.1 fouls a game.
+RUNOFF, RUNOFF_SPREAD = 28.5, 11
 PACE_SD = 0.2
 #: A play call's lean to the pass, against the team's own dropback share: the game's situations (third and long,
 #: trailing late) lean it back up, and the calibration steers each team's to its own box-score share.
@@ -301,12 +331,14 @@ def rules(league: str | None) -> dict:
                 "fg_max": g["CFB_FG_MAX"], "fg_late": g["CFB_FG_LATE"], "ko_tb": g["CFB_KO_TOUCHBACK"],
                 "ko_tb_spot": g["CFB_KO_TB_SPOT"], "ko_from": g["CFB_KO_RETURN_FROM"], "punt_net": g["CFB_PUNT_NET"],
                 "runoff": (g["CFB_RUNOFF"], g["CFB_RUNOFF_SPREAD"]), "scramble_part": g["CFB_SCRAMBLE_PART"],
-                "fd_stop": True, "go": g["CFB_GO"], "recv": g["CFB_RECV_SHARE"]}
+                "fd_stop": True, "go": g["CFB_GO"], "recv": g["CFB_RECV_SHARE"],
+                "pen": (g["CFB_PENALTY_RATE"], g["CFB_PENALTY_CUM"], g["CFB_DPI_YARDS"], False)}
     return {"league": "nfl", "sacks_rush": False, "ot": "nfl", "sack": g["SACK_RATE"], "int": g["INT_RATE"],
             "xp": g["XP_MAKE"], "fg": (g["FG_A"], g["FG_B"]), "fg_league": g["FG_LEAGUE"], "fg_max": 55,
             "fg_late": 59, "ko_tb": g["KO_TOUCHBACK"], "ko_tb_spot": g["KO_SPOT"], "ko_from": g["KO_RETURN_FROM"],
             "punt_net": g["PUNT_NET"], "runoff": (g["RUNOFF"], g["RUNOFF_SPREAD"]),
-            "scramble_part": g["SCRAMBLE_PART"], "fd_stop": False, "go": 1.0, "recv": g["RECV_SHARE"]}
+            "scramble_part": g["SCRAMBLE_PART"], "fd_stop": False, "go": 1.0, "recv": g["RECV_SHARE"],
+            "pen": (g["PENALTY_RATE"], g["PENALTY_CUM"], g["DPI_YARDS"], True)}
 
 
 def weather_of(w) -> dict | None:
@@ -719,7 +751,7 @@ class Match:
         xp, fg_max, fg_late, kwind = kick_weather(lg, self.wind)
         game = (lg["ot"] == "cfb", lg["ko_tb_spot"], lg["ko_tb"], lg["ko_from"], xp, lg["fg"][0], lg["fg"][1],
                 fg_max, fg_late, lg["runoff"][0], lg["runoff"][1], tuple(self.tempo), lg["punt_net"],
-                lg["sacks_rush"], lg["fd_stop"], lg["go"], kwind)
+                lg["sacks_rush"], lg["fd_stop"], lg["go"], kwind, *lg["pen"])
         return (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, kidx, ksh,
                 self.k[0], self.k[1], scr, self.route_tables(), game)
 
@@ -758,7 +790,8 @@ def play(rand, M, st, rec=None, rx=None):
      rtab, game) = M
     # the league's rules (Match.pack, rules()): college football's overtime, kicks, clock and box, or the NFL's
     (cfb, tb_spot, ko_tb, ko_from, xp_make, fg_a, fg_b, fg_max, fg_late, ro_base, ro_spread, tempo, punt_net,
-     sacks_rush, fd_stop, go_k, kwind) = game
+     sacks_rush, fd_stop, go_k, kwind, pen_rate, pen_cum, dpi_yds, pen_keep) = game
+    n_dpi = len(dpi_yds)
     ng = len(gr)
     exp, log = math.exp, math.log
     bis = bisect.bisect_right
@@ -1108,31 +1141,30 @@ def play(rand, M, st, rec=None, rx=None):
             continue
         # ---- a play from scrimmage (or a penalty before it) --------------------------------------
         late_window = (q == 2 and clock <= 120) or (q >= 4 and clock <= 300)
-        if call == 0 and rand() < PENALTY_RATE:
+        if call == 0 and rand() < pen_rate:
             d0, t0 = down, dist
             r0 = rand()
-            if r0 < 0.30:
-                kind_p, pen = 0, -min(5, yl // 2)
-            elif r0 < 0.55:
-                kind_p, pen = 1, -min(10, yl // 2)
-                clock -= 6
-            elif r0 < 0.72:
-                kind_p, pen = 2, min(5, ytg // 2)
-            elif r0 < 0.87:
-                kind_p, pen = 3, min(10 + int(18 * rand()), ytg - 1)
-                clock -= 6
+            kind_p = 0
+            while r0 >= pen_cum[kind_p]:
+                kind_p += 1
+            _n, by_off, size, auto, snapped = PEN_KINDS[kind_p]
+            if by_off:
+                pen = -min(size, yl // 2)
+            elif size:
+                pen = min(size, ytg // 2)
             else:
-                kind_p, pen = 4, min(5, ytg // 2)
+                pen = min(dpi_yds[int(rand() * n_dpi)], ytg - 1)
+            if snapped:
                 clock -= 6
             if pen == 0:
-                pen = 1 if kind_p >= 2 else -1
+                pen = -1 if by_off else 1
             yl += pen
             if yl < 1:
                 yl = 1
             if yl > 99:
                 yl = 99
             pflags = 0
-            if kind_p >= 3 or (kind_p == 2 and pen >= dist):
+            if auto or pen >= dist:
                 pflags = F_FIRST
                 down, dist = 1, min(10, 100 - yl)
             else:
@@ -1143,7 +1175,9 @@ def play(rand, M, st, rec=None, rx=None):
             if rec is not None:
                 rec.append([q, clk, max(clock, 0), o, d0, t0, yl - pen, PENALTY, pen, -1, kind_p, pflags,
                             score[1], score[0], None])
-            running = not late_window
+            # the clock restarts on the ready signal after a foul (on the snap late in a half); one called before
+            # the snap with the clock stopped leaves it stopped (the NFL's rule: pen_keep; college's loop as it was)
+            running = not late_window and (running or snapped or not pen_keep)
             continue
         # run or pass
         hail = call == 4

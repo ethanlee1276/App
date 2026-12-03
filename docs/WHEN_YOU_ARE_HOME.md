@@ -9974,6 +9974,23 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **The NFL sims call the league's fouls** (3 December). Measured on nflverse's play-by-play (2024-2026 regular
+  seasons, 722 games, the kicks' formations left out): 9.1 scrimmage fouls a game wiped out the play or came before
+  the snap and 1.0 more drew 15 yards on a play that stood (the loop plays those as a foul replacing the snap): 10.1 a
+  game over 122.2 runs and passes. The loop had called PENALTY_RATE 0.05, 6.4 a game, 45% on the defence. Now
+  engine/simgame PENALTY_RATE 0.077, PENALTY_CUM (the league's mix over PEN_KINDS' ten kinds: false start 23.7%,
+  holding and the offence's ten-yard fouls 18.6, offside and the defence's other fouls before the snap 10.8, DPI 10.7,
+  defensive holding, illegal contact and hands 8.2, delay of game 5.6, illegal formation, shift, motion and men
+  downfield 7.8, the offence's personal fouls 3.4, roughing the passer 3.6, the defence's other personal fouls 7.7)
+  and DPI_YARDS (its yards from 50 or more out, twentieths, mean 18.1, cut at the 1). A foul before the snap with the
+  clock stopped leaves it stopped (pen_keep, the NFL's only). RUNOFF 30 to 28.5: 60.8 runs and passes a team (59.4 at
+  30 with the new fouls), 37.4 dropbacks, 0.404 on third down, 2.04 field goals tried. Refused: a team's own flag
+  rate (held out, 2022-2026, each game off the team's earlier games this season shrunk to the league: the offence's
+  lost in three seasons of five or more at every shrink, the defence's never held, z -0.5 to +1.7); home and road
+  differ by a few percent either way. College football keeps the loop's first numbers (CFB_PENALTY_RATE 0.05, its
+  five kinds, CFB_DPI_YARDS), checked identical to the bit on 400 games; its own rate waits for its play-by-play.
+  VERSION 4 to 5: every football file is played again. The viewer names the new kinds and reads a foul's side off its
+  yards' sign (js/simgame.js). tests/test_the_nfl_sims_call_the_leagues_fouls.py.
 - **The sim lane keeps its own clock** (3 December). The 23:40Z check-in found no NBA sim pass since 22:42Z: the
   lane was kicked only at the top of each board cycle (`_kick_sim` in the loop), its run ended at 23:14Z (SIM_LANE_S
   spent, after college basketball's and the NHL's passes) and the pre-tip sweep ran until the 23:42Z restart, so the
