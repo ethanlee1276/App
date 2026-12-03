@@ -4039,6 +4039,7 @@ async function renderRecord() {
   if (typeof mountEChartsAnalytics === "function") mountEChartsAnalytics(host);
   sweepRings(host);
   recBetsMount(host, src.recent || [], o.settled, scope, from);
+  recSimsMount(host, scoped ? scope : "");
   // The calendar's days are doors to their bets; a day left open on the
   // last render (a range chip, a month arrow) is reopened.
   // Each calendar's taps ask for its own book. The rows this page holds are
@@ -4052,6 +4053,71 @@ async function renderRecord() {
     el.addEventListener("click", () => recCalDayOpen(el.dataset.date, calCurve, calRecent, calBook)));
   if (_recCalDay && host.querySelector(`.rc-day[data-date="${_recCalDay}"]`))
     recCalDayOpen(_recCalDay, calCurve, calRecent, calBook);
+}
+
+/* THE SIMS' RECORD ON THE RECORD PAGE (3 December 2026; Ethan: "make sure the sims record has its own spot on our
+   record page along side its record spot on the sim page"). Each league's graded sims off the same members' files
+   the Sim Games page reads (engine/simrecord, `<league>_simrecord.json`): winners called, the final score tracker
+   (simrecord.score_track), players' lines inside their ranges and our picks; a fight card's its own way. One league
+   when the page is scoped to it; a reader the files refuse is pointed to the Sim Games page. */
+const REC_SIM_LEAGUES = [["nfl", "NFL"], ["cfb", "College football"], ["nba", "NBA"], ["cbb", "College basketball"],
+  ["nhl", "NHL"], ["mlb", "MLB"], ["wnba", "WNBA"], ["ufc", "UFC"]];
+function recSimRowHTML(lg, name, rec) {
+  const s = (rec && rec.summary) || {};
+  const pc = (x) => (x == null ? "—" : `${Math.round(Number(x) * 100)}%`);
+  const cells = [];
+  if (lg === "ufc") {
+    if (!s.fights) return "";
+    const w = s.winner || {};
+    cells.push([`${w.right} of ${w.of}`, "winners called"]);
+    if (s.said_way != null) cells.push([pc(s.said_way), "chance the sims gave the real ending"]);
+    return recSimCardHTML(name, `${s.fights} fight${s.fights === 1 ? "" : "s"} graded`, cells);
+  }
+  if (!s.games) return "";
+  const unit = lg === "nhl" ? "goals" : lg === "mlb" ? "runs" : "pts";
+  const w = s.winner || {}, t = s.score || {}, e = s.abs_err || {};
+  cells.push([`${w.right} of ${w.of}`, "winners called"]);
+  if (t.n) {
+    cells.push([`${t.exact} of ${t.n}`, "final scores called exactly"]);
+    cells.push([`${t.close} of ${t.n}`, `both teams within ${t.within} ${t.within === 1 ? unit.replace(/s$/, "") : unit}`]);
+    cells.push([`${Number(t.side_miss).toFixed(1)} ${unit}`, "average miss on a team’s score"]);
+  } else if (e.total != null) {
+    cells.push([`${Number(e.total).toFixed(1)} ${unit}`, "average miss on the total"]);
+  }
+  const pl = Object.values(s.players || {});
+  const nIn = pl.reduce((a, b) => a + b.inside * b.n, 0), nAll = pl.reduce((a, b) => a + b.n, 0);
+  if (nAll) cells.push([pc(nIn / nAll), "of player lines inside their range (8 in 10 is right)"]);
+  if (s.props && s.props.n) cells.push([pc(s.props.won), `of our picks won (the sims said ${pc(s.props.sim)})`]);
+  return recSimCardHTML(name, `${s.games} game${s.games === 1 ? "" : "s"} graded`, cells);
+}
+function recSimCardHTML(name, sub, cells) {
+  return `<div class="card rec-sim"><h4 class="rec-sim-name">${escapeHtml(name)} <span>${escapeHtml(sub)}</span></h4>
+    <ul class="rec-sim-stats">${cells.map(([b, l]) => `<li><b>${escapeHtml(b)}</b><span>${escapeHtml(l)}</span></li>`)
+      .join("")}</ul></div>`;
+}
+async function recSimsMount(host, scope) {
+  const el = host && host.querySelector("#rec-sims");
+  if (!el) return;
+  const want = REC_SIM_LEAGUES.filter(([lg]) => !scope || lg === scope);
+  const got = await Promise.all(want.map(async ([lg, name]) => {
+    try {
+      const file = `${lg}_simrecord.json`;
+      const res = typeof paidFetch === "function" ? await paidFetch(file) : await fetch(`/api/board/${file}`);
+      if (!res || !res.ok) return [lg, name, null, res ? res.status : 0];
+      return [lg, name, await res.json(), 200];
+    } catch (e) { return [lg, name, null, 0]; }
+  }));
+  if (!el.isConnected) return;
+  const rows = got.map(([lg, name, rec]) => recSimRowHTML(lg, name, rec)).filter(Boolean);
+  const refused = got.length && got.every(([, , rec, st]) => !rec && [401, 402, 403].includes(st));
+  el.innerHTML = refused
+    ? `<p class="set-note">Members see every league’s sim record here and on the <a href="#sim">Sim Games</a> page.</p>`
+    : rows.length
+      ? `<div class="rec-sims-list">${rows.join("")}</div><p class="set-note">Each game’s last sim before it starts is
+        kept, then graded once its final and box score are in. Game by game, and each player’s line against his range,
+        it is on the <a href="#sim">Sim Games</a> page.</p>`
+      : `<p class="set-note">No sim has been graded yet${scope ? " in this league" : ""}. Each game’s last sim before it
+        starts is kept and graded here once its final and box score are in.</p>`;
 }
 
 /* The five rooms of the Record page.
@@ -4157,6 +4223,11 @@ function _recordRooms(d, src, pmv, scope, scoped, receipts) {
      + recLossPatternsSection(d.loss_patterns, scoped ? scope : null)
      + recPrereg(d.prereg)
      + recHypothesisLab(d.hypothesis_lab, scoped ? scope : null)],
+    // THE SIMS' RECORD (3 December 2026; Ethan: "make sure the sims record has its own spot on our record page
+    // along side its record spot on the sim page"): filled by recSimsMount from each league's graded sims.
+    ["sims", "Sim Games",
+     "how the 10,000-game sims called each game — winners, final scores, players’ lines and our picks",
+     `<div class="rec-sims" id="rec-sims"><p class="loading">Loading the sims’ record…</p></div>`],
     ["market", "Model vs market",
      "does the line move our way after we bet it — by sport and market",
      recClvBoard(d.clv_board)],

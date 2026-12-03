@@ -20,6 +20,10 @@ and day, basketball's side nights from deep and on the glass, football starters'
 BACKUP_DAY), and the out list reading "on a reserve list" anywhere in a status (Puka Nacua played in the Rams' sim); then (13:45Z) the NFL sims
 read each club's reserve lists off the roster file (simgameboard.reserve_list/reserve_rows): the weekly injury report never
 carries a man on IR, so Puka still played until then.
+
+Record page Sim Games tab (3 December, Ethan: "the sims record has its own spot on our record page along side
+its record spot on the sim page"): web/js/record.js recSimsMount reads the same `<league>_simrecord.json` files
+(winners, score tracker, players inside, picks; UFC its own); test_the_record_page_keeps_the_sims_record.py.
 Also 3 December: a game report's picks are the legs of its two- and three-leg tickets (gamereport.PICKS_ARE_LEGS,
 every sport; off with QB_PICKS_ARE_LEGS=off), and only those are journaled as report picks.
 And: the NBA's nightly results fall back to BALLDONTLIE on a day ESPN refuses (nbaespn._bdl_day; finals, and
