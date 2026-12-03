@@ -850,6 +850,10 @@ PRUNABLE_CACHE_PREFIXES = (
     # The live rink's play-by-play (nhl_rink_pass, 2026-10-15) is the same
     # kind, under its own name so the shot ingest's `nhl_pbp_` never does.
     "nhl_live_score_", "nhl_live_box_", "nhl_live_pbp_",
+    # BALLDONTLIE's day of games for the live scoreboards while ESPN is quiet
+    # (livescore_build.bdl_second, 2026-12-03): one file a league, rewritten
+    # every thirty seconds, asked again on a miss.
+    "bdl_",
     "espn_mma_", "espn_nfl_", "espn_injuries_", "espn_cfb_", "meteo_",
     # Each league's newsroom for the game reports' watch (engine/sources/
     # espnnews, 2026-11-17): one file a league, overwritten every five
