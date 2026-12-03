@@ -53,6 +53,9 @@ No new source is needed for any of these: the tables are filled every night.
   store today.
 - **NHL line matchups** (who plays against whom; the home side's last change): from the shift charts we already read
   for the lines.
+- **NHL faceoffs by player**: the league's box score carries each skater's faceoff share (engine/sources/nhlrink reads
+  it for the live page) but nothing stores it, so the hockey sims split every faceoff evenly (they draw them only for
+  the box score shown, after the game is played). Stored a game at a time, each centre would take his own share.
 
 ## Done on 2 December
 
