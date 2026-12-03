@@ -131,6 +131,14 @@ No new source is needed for any of these: the tables are filled every night.
   league's reserves'. College and the WNBA swing by the same share of their 40-minute games; no public college or
   WNBA box file was reachable to check them. (tests/test_basketball_sims_rotate_like_a_real_night.py)
 
+- The NFL sims throw deep as the league does. Against the 2025 season's charted throws, route by route, the sims
+  drew each route's depth on a bell curve that stopped at three spreads, so a 50-yard throw came a quarter as often as
+  the league's, and a deep ball was caught as often as a short one on its route. Each route's depth now follows the
+  route's own shape off the route chart (where it has 300 charted throws; else a curve of its measured skew), and a
+  ball is caught less often the deeper it goes, by each route's measured slope. Catches 40 yards in the air now
+  come as often as the league's; each receiver keeps his own catches and yards.
+  (tests/test_the_nfl_sims_throw_deep_like_the_league.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on

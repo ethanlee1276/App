@@ -9974,6 +9974,23 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **NFL sims: deep balls thrown and caught like the league's** (3 December; Ethan: "keep working harder on the
+  sims for all sports"). Against the 2025 regular season's charted targets (nflverse participation's routes against
+  play-by-play's air yards, 16,894) and the league's own route table, the sims drew a route's depth on a bell curve cut
+  at three spreads (three uniforms): targets 30+/40+/50+ air 4.02%/0.90%/0.05%, catches 2.68%/0.56%/0.03%, against the
+  league's 4.24%/1.64%/0.21% and 1.92%/0.67%/0.07% (catches 40+ 0.60% in 2024, 0.94% in 2026); past 2.5 spreads 0.3-0.9%
+  of each route's throws where the league's go 0.7-2.6%; and a ball was caught as often deep on a route as short (a
+  go caught averaged 24.2 in the air against 24.1 thrown; the league's 22.8 against 24.7). Built: each route's depth
+  is its mean plus its spread times a draw of the route's own shape, read off the route chart where it has 300
+  charted targets (engine/simroutes `_shape` at SHAPE_P, carried by read and for_game; engine/simgame `_shape_table`),
+  else a gamma of the route's skew (DEPTH_SKEW, measured: a post 1.00, a go 0.31, a hitch 1.67; `_depth_table`, held
+  to DEPTH_Z_MAX 4 spreads); and the odds against the catch move by the route's own slope a spread deeper
+  (CATCH_DEPTH, the logit per spread: a post -0.44, a go -0.27, a corner -0.14, a dig -0.03; the wheel's and the
+  angle's, too few to say, -0.25). On the league's table with its shapes: targets 4.10%/1.22%/0.17%, catches
+  2.48%/0.64%/0.06%; a go caught 0.8 and a post 1.2 yards shallower than thrown. Still off: 30-39 air catches (2.48%
+  against 1.92%: the suite's receivers catch above the league's rate, so their deep balls do too). Every player still
+  averages his own catches and yards a catch (the calibration). VERSION 7: every kept NFL file is played again.
+  (tests/test_the_nfl_sims_throw_deep_like_the_league.py)
 - **Basketball sims: the night's rotation swings by role** (3 December; Ethan: "keep working harder on the sims for
   all sports"). Against the 2024-26 NBA regular seasons' box scores (each man about his own last ten games, a tenth
   taken off for the ten games' own noise), the sims' starters already spread like the league's, but the bench was too

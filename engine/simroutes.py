@@ -39,6 +39,30 @@ GROUPS = ("WR", "TE", "RB")
 ROUTE_BAND = {"QUICK OUT": "short", "HITCH/CURL": "short", "GO": "deep", "SCREEN": "behind", "IN/DIG": "mid",
               "DEEP OUT": "mid", "SHALLOW CROSS/DRAG": "short", "SLANT": "short", "POST": "deep", "SWING": "behind",
               "CORNER": "mid", "WHEEL": "mid", "TEXAS/ANGLE": "short"}
+#: THE THROW'S DEPTH ON A ROUTE (2026-12-03). The game drew a route's air yards on a bell curve of its mean and spread,
+#: cut at three spreads, and caught a deep ball on it as often as a short one. The 2025 regular season's charted
+#: targets (nflverse participation's routes against play-by-play's air yards, 16,894) run long to the right on most
+#: routes (a hitch's skew 1.67, a post's 1.00, a go's 0.31), and on every deep route the ball is caught less often the
+#: deeper it goes: the logit of the catch moves CATCH_DEPTH per spread deeper (a post's -0.44, a go's -0.27, so a go
+#: caught averages 22.8 yards in the air where the go thrown averages 24.7). The game draws each route's depth skewed
+#: by DEPTH_SKEW (engine/simgame._depth_table) and moves its catch by CATCH_DEPTH; a route with too few charted
+#: targets to say (the wheel's 147, the angle's 139) is drawn unskewed and caught by CATCH_DEPTH_ELSE, the deep
+#: routes' middle.
+DEPTH_SKEW = {"QUICK OUT": 0.41, "HITCH/CURL": 1.67, "GO": 0.31, "SCREEN": 2.00, "IN/DIG": 0.23, "DEEP OUT": 0.52,
+              "SHALLOW CROSS/DRAG": 0.40, "SLANT": 1.30, "POST": 1.00, "SWING": 2.42, "CORNER": 0.42}
+CATCH_DEPTH = {"QUICK OUT": -0.12, "HITCH/CURL": -0.20, "GO": -0.27, "SCREEN": 0.0, "IN/DIG": -0.03,
+               "DEEP OUT": -0.17, "SHALLOW CROSS/DRAG": -0.33, "SLANT": -0.06, "POST": -0.44, "SWING": -0.33,
+               "CORNER": -0.14}
+CATCH_DEPTH_ELSE = -0.25
+#: Each route's own depth shape, read off the route chart where it has SHAPE_MIN charted targets or more: its air
+#: yards over the charted seasons (every position), standardized, at SHAPE_P (`_shape`). The game draws between them
+#: (engine/simgame._shape_table) and falls back to DEPTH_SKEW's gamma without one. A gamma of the route's skew still
+#: threw the 2025 league's routes 40 yards in the air on 1.09% of charted targets (the league's 1.64%: a post is two
+#: throws, a dig's and a shot's); the routes' own shapes threw 1.37% and caught 0.77% of catches there (the league's
+#: 0.60%, 0.67% and 0.94% in 2024, 2025 and 2026).
+SHAPE_P = (0.002, 0.005, 0.01, 0.025, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7,
+           0.75, 0.8, 0.85, 0.9, 0.95, 0.975, 0.99, 0.995, 0.998)
+SHAPE_MIN = 300
 #: Pseudo-targets: a receiver's own routes and depths, and a defense's, count against the league's this much.
 OWN_K, BAND_K, DEF_K = 15.0, 20.0, 60.0
 #: How hard an offense leans toward the depth a defense gives up the most at (a power on its yards a target there,
@@ -87,6 +111,13 @@ def read(conn, teams, season: int) -> dict:
             g[route] = [v[0], round(v[1], 2), round(sd, 2), round(v[3], 4), round(v[4], 2), round(v[5], 4)]
     if not league:
         return {}
+    depths: dict = {}
+    q = ("SELECT route, air_yards FROM targets WHERE sport='nfl' AND route != '' AND air_yards IS NOT NULL "
+         "AND season IN (?,?,?)")
+    for route, a in conn.execute(q, charted):
+        if route in ROUTES:
+            depths.setdefault(route, []).append(float(a))
+    shape = {r: _shape(xs) for r, xs in depths.items() if len(xs) >= SHAPE_MIN}
     players: dict = {}
     if teams:
         marks = ",".join("?" * len(teams))
@@ -127,7 +158,22 @@ def read(conn, teams, season: int) -> dict:
     defense = {t: v for t, v in defense.items() if t in teams}
     rnd = lambda d: {b: [round(x, 1) for x in v] for b, v in d.items()}  # noqa: E731
     return {"league": league, "players": players, "defense": {t: rnd(v) for t, v in defense.items()}, "base": rnd(base),
-            "pressure": pressure(conn, teams, season)}
+            "pressure": pressure(conn, teams, season), "shape": shape}
+
+
+def _shape(xs) -> list:
+    """A route's air yards standardized (mean 0, spread 1), at SHAPE_P."""
+    xs = sorted(xs)
+    n = len(xs)
+    mu = sum(xs) / n
+    sd = math.sqrt(max(1e-9, sum((x - mu) ** 2 for x in xs) / n))
+    out = []
+    for p in SHAPE_P:
+        q = p * (n - 1)
+        lo = int(q)
+        hi = min(n - 1, lo + 1)
+        out.append(round((xs[lo] + (xs[hi] - xs[lo]) * (q - lo) - mu) / sd, 3))
+    return out
 
 
 def pressure(conn, teams, season: int) -> dict:
@@ -198,7 +244,8 @@ def for_game(data: dict, home: str, away: str, names: dict) -> dict | None:
             "qbs": {p: v for p, v in (press.get("qbs") or {}).items()
                     if any(p in (names.get(t) or ()) for t in (home, away))}} if press else {}
     return {"league": data["league"], "players": players, "base": data.get("base") or {},
-            "defense": {t: (data.get("defense") or {}).get(t) or {} for t in (home, away)}, "pressure": keep}
+            "defense": {t: (data.get("defense") or {}).get(t) or {} for t in (home, away)}, "pressure": keep,
+            "shape": data.get("shape") or {}}
 
 
 def _sig(x: float) -> float:

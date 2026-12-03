@@ -77,8 +77,9 @@ CAL_ROUNDS = 4
 #: team strengths most of the way), the last measures them closely, and it is the last whose noise the game keeps.
 CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: Bumped when a game plays differently, so every kept game is played again (5: the NFL's fouls, PENALTY_RATE; 6:
-#: the long plays, BREAK_ALPHA, YAC_ALPHA and CATCH_SIGMA).
-VERSION = 6
+#: the long plays, BREAK_ALPHA, YAC_ALPHA and CATCH_SIGMA; 7: a route's depth skewed and its catch by depth,
+#: `_depth_table`, simroutes.DEPTH_SKEW and CATCH_DEPTH).
+VERSION = 7
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -479,6 +480,67 @@ def _catch_table(k: float, n: int = 2048) -> tuple:
     return tuple(v / m for v in t)
 
 
+#: THE THROW'S DEPTH ON A CHARTED ROUTE (2026-12-03): the route's air yards mean plus its spread times a draw of mean
+#: 0 and spread 1 skewed as the league's throws on that route are (engine/simroutes DEPTH_SKEW): DEPTH_N equal-chance
+#: slices of a gamma of that skew (Wilson-Hilferty), the normal's where a route has none. It replaces a bell curve
+#: cut at three spreads, which on the 2025 league's own route table threw 40 yards in the air on 0.90% of charted
+#: targets and 50 on 0.05%, where the league's 2025 targets went 1.64% and 0.21%. A skew past DEPTH_SKEW_CAP (a
+#: swing's 2.42) is drawn at it, where the approximation still holds. Where the route chart carries the route's own
+#: shape (simroutes SHAPE_P) the game draws that instead (`_shape_table`); the gamma is for a route without one.
+DEPTH_N, DEPTH_SKEW_CAP = 1024, 2.0
+#: A deep route's longest charted throws sit 3.5 spreads past its mean (a go's 64 yards, a post's 61): the gamma's far
+#: slices, which reach 5 spreads at a post's skew (78 yards), are held to DEPTH_Z_MAX.
+DEPTH_Z_MAX = 4.0
+_DEPTH: dict = {}
+
+
+def _depth_table(skew: float) -> tuple:
+    """DEPTH_N slices of a standardized draw (mean 0, spread 1) of the given skew, each its slice's middle."""
+    key = round(min(max(float(skew or 0.0), 0.0), DEPTH_SKEW_CAP), 2)
+    if key not in _DEPTH:
+        from statistics import NormalDist
+        nd = NormalDist()
+        xs = [nd.inv_cdf((i + 0.5) / DEPTH_N) for i in range(DEPTH_N)]
+        if key > 0.05:
+            a = 4.0 / (key * key)
+            c = 1.0 / (9.0 * a)
+            xs = [a * max(0.0, 1.0 - c + z * math.sqrt(c)) ** 3 for z in xs]
+        for _ in range(2):                    # the far slices held to DEPTH_Z_MAX spreads, then set back to 0 and 1
+            mu = sum(xs) / DEPTH_N
+            sd = math.sqrt(sum((x - mu) ** 2 for x in xs) / DEPTH_N)
+            xs = [min((x - mu) / sd, DEPTH_Z_MAX) for x in xs]
+        mu = sum(xs) / DEPTH_N
+        sd = math.sqrt(sum((x - mu) ** 2 for x in xs) / DEPTH_N)
+        _DEPTH[key] = tuple((x - mu) / sd for x in xs)
+    return _DEPTH[key]
+
+
+def _shape_table(qs) -> tuple:
+    """DEPTH_N slices of a route's own standardized depth (engine/simroutes._shape: its quantiles at SHAPE_P), read
+    between them, held at the ends, and set back to mean 0 and spread 1."""
+    from . import simroutes
+    key = ("shape",) + tuple(round(float(x), 3) for x in qs)
+    if key not in _DEPTH:
+        ps, zs = simroutes.SHAPE_P, key[1:]
+        xs = []
+        j = 0
+        for i in range(DEPTH_N):
+            u = (i + 0.5) / DEPTH_N
+            if u <= ps[0]:
+                xs.append(zs[0])
+                continue
+            if u >= ps[-1]:
+                xs.append(zs[-1])
+                continue
+            while ps[j + 1] < u:
+                j += 1
+            xs.append(zs[j] + (zs[j + 1] - zs[j]) * (u - ps[j]) / (ps[j + 1] - ps[j]))
+        mu = sum(xs) / DEPTH_N
+        sd = math.sqrt(max(1e-12, sum((x - mu) ** 2 for x in xs) / DEPTH_N))
+        _DEPTH[key] = tuple((x - mu) / sd for x in xs)
+    return _DEPTH[key]
+
+
 _TABLES: dict = {}
 
 
@@ -817,10 +879,15 @@ class Match:
     def route_tables(self):
         """Each receiver's routes as the game draws them (engine/simroutes.table), the team's day in them: (route,
         cumulative chance, air yards mean, its spread, odds against the catch, yards after the catch mean,
-        interception factor). None for a match played without the route chart's data."""
+        interception factor, the route's depth draw (`_depth_table`), the odds against the catch's factor a spread
+        deeper). None for a match played without the route chart's data."""
         if not self.routes:
             return None
         from . import simroutes
+        shapes = self.routes.get("shape") or {}
+        depth = [_shape_table(shapes[r]) if len(shapes.get(r) or ()) == len(simroutes.SHAPE_P)
+                 else _depth_table(simroutes.DEPTH_SKEW.get(r, 0.0)) for r in simroutes.ROUTES]
+        deeper = [math.exp(-simroutes.CATCH_DEPTH.get(r, simroutes.CATCH_DEPTH_ELSE)) for r in simroutes.ROUTES]
         out = []
         for o in (0, 1):
             e = self.eff[o]
@@ -833,7 +900,7 @@ class Match:
                     continue
                 # the team's day moves a catch's yards as it moves them without routes: both its parts alike
                 side.append(tuple((k, cum, air * e, sd, (1.0 / min(max(c * self.catch_wx, 0.05), 0.97) - 1.0)
-                                   / e ** 1.2, yac * e, f) for k, cum, air, sd, c, yac, f in tab))
+                                   / e ** 1.2, yac * e, f, depth[k], deeper[k]) for k, cum, air, sd, c, yac, f in tab))
             out.append(tuple(side) + (None,))
         return tuple(out)
 
@@ -1307,7 +1374,8 @@ def play(rand, M, st, rec=None, rx=None):
                         j += 1
                     rte = tab[j]
                     rt = rte[0]
-                    air = int(rte[2] + rte[3] * (rand() + rand() + rand() - 1.5) * 2.0 + 0.5)
+                    zq = rte[7][int(rand() * DEPTH_N)]
+                    air = int(rte[2] + rte[3] * zq + 0.5)
                     if air < rte[2] - 1.5 * rte[3]:
                         air = int(rte[2] - 1.5 * rte[3])     # a deep route is not thrown at the line
                     if air < -6:
@@ -1333,7 +1401,7 @@ def play(rand, M, st, rec=None, rx=None):
                     turnover = True
                     clock -= 6
                 else:
-                    odd = rodd[o][ix] if tab is None else rte[4]
+                    odd = rodd[o][ix] if tab is None else rte[4] * rte[8] ** zq      # deeper, caught less often
                     if ytg <= 10:
                         odd *= ODDS_GOAL
                     elif ytg <= 20:

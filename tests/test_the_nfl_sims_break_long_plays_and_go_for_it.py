@@ -158,7 +158,7 @@ def test_the_game_still_runs_the_leagues_plays_and_touchdowns():
     assert 59.0 <= plays <= 63.0, plays          # the league's 61.1 runs and passes a team-game (2024-26)
     assert 2.2 <= tds <= 2.65, tds                # the league's 2.43 offensive touchdowns
     assert 3.5 <= punts <= 4.4, punts             # the league's 3.70
-    assert S.VERSION == 6
+    assert S.VERSION >= 6               # 6 for this; 7 since (tests/test_the_nfl_sims_throw_deep_like_the_league)
 
 
 if __name__ == "__main__":
