@@ -186,7 +186,10 @@ def test_every_throw_says_its_route_and_how_far_the_ball_went():
 def test_with_routes_the_players_still_do_what_the_board_says():
     proj = {"HOM": {"HOM Receiver 1": {"receptions": 7.5, "rec_yds": 92.0}}}
     inp = _inputs_with_routes(proj=proj)
-    out = S.run(inp, trials=2000, date="2026-12-07", cal_rounds=3, cal_trials=500)
+    # the engine's own four rounds (CAL_ROUNDS): with three, the last round's games run 0.7-1.4 points above the
+    # main run's for this match on the engines before and after a run's body (VERSION 9), and the home side landed
+    # 1.0-1.3 under its 26.5
+    out = S.run(inp, trials=2000, date="2026-12-07", cal_rounds=4, cal_trials=500)
     rec = next(p for p in out["players"] if p["name"] == "HOM Receiver 1")["lines"]
     assert abs(rec["receptions"]["mean"] - 7.5) / 7.5 < 0.1, rec["receptions"]
     assert abs(rec["rec_yds"]["mean"] - 92) / 92 < 0.12, rec["rec_yds"]

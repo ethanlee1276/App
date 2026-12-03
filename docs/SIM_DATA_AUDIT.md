@@ -153,6 +153,14 @@ No new source is needed for any of these: the tables are filled every night.
   role: plays, possessions, totals and margins, a passer's throws, a lead back's carries and a receiver's targets
   all move as the league's do. (tests/test_the_nfl_sims_keep_the_leagues_pace.py)
 
+- The NFL sims run the ball as the league does. A sim run almost never lost yards (0.4% of carries, the league's
+  8.8%) and piled a sixth of its carries at no gain, third and one was made 84% of the time (76.5%), and runs near
+  the goal scored far too easily (82% from the 1-2, the league's 51%), so a red-zone trip ended in a touchdown 63% of
+  the time (58.5%). Runs are now stuffed as often as the league's, short yardage is met at the line as often, and
+  near the goal a would-be score is stopped short as often; a better back's extra yards come from his long runs, as
+  backs ranked on half their carries showed on the other half. Each back keeps his own yards a carry, and the
+  defenders' box scores carry the league's run tackles for loss. (tests/test_the_nfl_sims_run_like_the_league.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on

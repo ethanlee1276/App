@@ -172,7 +172,7 @@ def _targets(lo: float, hi: float, n: int = 1200) -> dict:
 
 
 def test_every_kept_nfl_game_is_played_again():
-    assert S.VERSION == 8
+    assert S.VERSION >= 8              # 8 for this; 9 since (tests/test_the_nfl_sims_run_like_the_league)
 
 
 if __name__ == "__main__":

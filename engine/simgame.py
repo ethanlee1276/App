@@ -79,8 +79,10 @@ CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: Bumped when a game plays differently, so every kept game is played again (5: the NFL's fouls, PENALTY_RATE; 6:
 #: the long plays, BREAK_ALPHA, YAC_ALPHA and CATCH_SIGMA; 7: a route's depth skewed and its catch by depth,
 #: `_depth_table`, simroutes.DEPTH_SKEW and CATCH_DEPTH; 8: the game's tempo narrowed, each side's game plan and
-#: each receiver's part of the throws, PACE_SD, PLAN_SD and TGT_SD_LO/HI).
-VERSION = 8
+#: each receiver's part of the throws, PACE_SD, PLAN_SD and TGT_SD_LO/HI; 9: a run's body, its stuffs and the
+#: better back's breaks, stopped at the line in short yardage and short of the goal near it, `run_shape`,
+#: STUFF_SHARE, LINE_STOP and GOAL_STOP).
+VERSION = 9
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -177,13 +179,42 @@ SCRAMBLE_FROM, SCRAMBLE_MEAN = 1.5, 6.2
 #: (about one in ten goes ten yards or more, one in five gains nothing): a single gamma, playsim's game-total shape,
 #: made every sixth carry a ten-yard run and drives that stalled into punts.
 #: THE LONG ONES (2026-12-03): the break was an exponential of mean 10, which made too many runs of twenty to thirty
-#: yards and a third of the league's long ones. The 2024-26 regular seasons' 104,985 designed runs (nflverse): 2.15%
+#: yards and a third of the league's long ones. The 2024-26 regular seasons' 34,995 designed runs (nflverse): 2.15%
 #: went 20 yards or more, 0.90% 30, 0.48% 40, 0.26% 50; the exponential's sims 2.71%, 0.87%, 0.28%, 0.08%. The Lomax
 #: is fitted to the league's four: conditional on a break, 12, 22, 32 and 42 yards on reached 21%, 9.0%, 4.8%, 2.6%.
-RUN_K, RUN_SHIFT = 3.0, 2.0
+#: THE BODY OF A RUN (2026-12-03). The sims' runs lost yards on 0.4% of carries and went for none on 17%, where the
+#: league's designed runs (2024-26 regular seasons, nflverse; 24,952 with 3 or more to go outside the 20) lose yards
+#: on 8.8% and go for none on 7.3%: the ordinary run's shift let it reach a yard behind the line at most, and its
+#: rounding toward zero sent every draw between a yard lost and a yard gained to no gain. Now a STUFF_SHARE of the
+#: ordinary runs are stuffed, losing a yard and then a geometric of ratio STUFF_RATIO more (the league's losses: one
+#: yard 43%, two 25%, three 15%, more 17%), the rest a gamma of shape RUN_K shifted by RUN_SHIFT and rounded to the
+#: nearest yard. A back's break share grows with his yards a carry (BREAK_SHARE at BREAK_REF, by its ratio to the
+#: power BREAK_GAM, held to BREAK_LO-BREAK_HI): backs ranked on half their carries ran the other half's 3 to 9
+#: yards alike, and the better third's extra yards came from the long ones (20 yards or more on 4.0% of carries
+#: against the lesser third's 1.8%). Fitted on those held-out thirds; the old draw's misfit 1,643, this one's 113.
+#: SHORT AND GOAL (2026-12-03). On third or fourth and one or two the league's runs are met at the line for no gain
+#: (16% of runs at 1 to go, outside the 10): LINE_STOP of them. The league makes 1 to go 76.5% of the time and 2 to
+#: go 64.0%; the old draw, its half yard more in short yardage, 84% and 70%; now 75.8% and 65.2% (the backs' draws
+#: set from the whole game's yards a carry, RUN_FIELD). Near the goal the field is
+#: short and the defence packed: within GOAL_REACH yards of it STUFF_NEAR of the ordinary runs are stuffed (the
+#: league's runs inside the 20 lose yards 11.5% of the time, the open field's 8.8%), and a run that would score is
+#: stopped short GOAL_STOP of the time, its yards drawn from his ordinary runs that end short of the goal (at the 1,
+#: met at the line). The league's runs score from the 1-2, 3-5, 6-10 and 11-20 51%, 27%, 12% and 3.5% of the time;
+#: the sims' had 82%, 45%, 19% and 5%, and now 46%, 30%, 13% and 3.5%, so a red-zone trip ends in a touchdown 59% of
+#: the time (the league's 58.5%, the old draw's 63%; 3.3 trips a team-game, the league's 3.2; 2.0 field goals tried).
+RUN_K, RUN_SHIFT = 3.5, 1.5
+STUFF_SHARE, STUFF_RATIO, STUFF_MOST = 0.085, 0.6, 12
+STUFF_MEAN = 1.0 / (1.0 - STUFF_RATIO)
 BREAK_SHARE, BREAK_FROM = 0.10, 8.0
 BREAK_SCALE, BREAK_ALPHA = 17.0, 2.55
 BREAK_MEAN = BREAK_SCALE / (BREAK_ALPHA - 1.0)
+BREAK_REF, BREAK_GAM, BREAK_LO, BREAK_HI = 4.8, 2.5, 0.75, 1.35
+LINE_STOP = 0.12
+GOAL_STOP, GOAL_REACH, STUFF_NEAR = 0.37, 20, 0.125
+#: A back's yards a carry is his whole season's, short yardage and the goal line in it; his draw is the open field's,
+#: so it is his over RUN_FIELD, the part of the open field's yards a carry his game's carries keep (the league's 4.25
+#: on every designed run against 4.71 in the open field; the sims' 0.88-0.89 for a back, 0.80-0.84 for a passer).
+RUN_FIELD = 0.885
 #: AFTER THE CATCH (2026-12-03). A charted route's yards after the catch were an exponential of its mean, which
 #: reached 30 yards on a mid-depth catch one time in 1,300 and on a deep one one time in 900, where the league's
 #: 2024-26 completions did one time in 80 and one in 32 (nflverse's yards after the catch, 30,260 completions): a
@@ -573,6 +604,15 @@ def tables(k_rec: float, k_rush: float = RUN_K) -> tuple:
     return _TABLES[key]
 
 
+def run_shape(ypr: float) -> tuple:
+    """(his break share, his ordinary run's gamma mean before the shift) for a back of ``ypr`` yards a carry: the
+    break share by his yards against the league's (BREAK_REF, BREAK_GAM), and the ordinary run's mean solved so the
+    breaks, the stuffs and the rest average ypr: (1 - b) * ((1 - s) * (m - shift) - s * loss) + b * (from + mean)."""
+    b = BREAK_SHARE * min(max(ypr / BREAK_REF, BREAK_LO), BREAK_HI) ** BREAK_GAM
+    ordinary = (ypr - b * (BREAK_FROM + BREAK_MEAN)) / (1.0 - b)
+    return b, max(0.6, (ordinary + STUFF_SHARE * STUFF_MEAN) / (1.0 - STUFF_SHARE)) + RUN_SHIFT
+
+
 def _logit(p: float) -> float:
     p = min(max(p, 1e-6), 1 - 1e-6)
     return math.log(p / (1 - p))
@@ -848,7 +888,7 @@ class Match:
     def pack(self) -> tuple:
         """The numbers one game reads, laid out for the game loop."""
         logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, scr = [], [], [], [], [], [], [], [], [], []
-        uidx, ucum, ucumz, uypr, kidx, ksh = [], [], [], [], [], []
+        uidx, ucum, ucumz, uypr, ubrk, kidx, ksh = [], [], [], [], [], [], []
         for o in (0, 1):
             e = self.eff[o]
             logit.append(self.lean[o])
@@ -883,10 +923,10 @@ class Match:
             c[-1] = cz[-1] = 1.0
             ucum.append(tuple(c))
             ucumz.append(tuple(cz))
-            # an ordinary run's mean, before the shift, so that ordinary and breakaway runs average
-            # his yards a carry: (1 - b) * (m - shift) + b * (from + mean) = ypr * e
-            uypr.append(tuple(max(0.6, (u[2] * e - BREAK_SHARE * (BREAK_FROM + BREAK_MEAN)) / (1 - BREAK_SHARE))
-                              + RUN_SHIFT for u in us))
+            # each back's break share and ordinary run's mean, so his runs average his yards a carry (run_shape)
+            shapes = [run_shape(u[2] * e / RUN_FIELD) for u in us]
+            ubrk.append(tuple(b for b, _m in shapes))
+            uypr.append(tuple(m for _b, m in shapes))
             kidx.append(self.kicker[o])
             ksh.append(self.kick_shift[o])
         lg = self.rules
@@ -894,7 +934,7 @@ class Match:
         game = (lg["ot"] == "cfb", lg["ko_tb_spot"], lg["ko_tb"], lg["ko_from"], xp, lg["fg"][0], lg["fg"][1],
                 fg_max, fg_late, lg["runoff"][0], lg["runoff"][1], tuple(self.tempo), lg["punt_net"],
                 lg["sacks_rush"], lg["fd_stop"], lg["go"], kwind, *lg["pen"])
-        return (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, kidx, ksh,
+        return (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, ubrk, kidx, ksh,
                 self.k[0], self.k[1], scr, self.route_tables(), game)
 
     def route_tables(self):
@@ -962,15 +1002,16 @@ def play(rand, M, st, rec=None, rx=None):
     NS numbers a player, filled with every player's line. ``rec``, when a list, gets every play
     (FIELDS, with "wp" left None for `replay` to fill). Returns (away points, home points, overtime,
     first team to score or -1)."""
-    (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, kidx, ksh, gr, gu, scr,
+    (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, ubrk, kidx, ksh, gr, gu, scr,
      rtab, game) = M
     # the league's rules (Match.pack, rules()): college football's overtime, kicks, clock and box, or the NFL's
     (cfb, tb_spot, ko_tb, ko_from, xp_make, fg_a, fg_b, fg_max, fg_late, ro_base, ro_spread, tempo, punt_net,
      sacks_rush, fd_stop, go_k, kwind, pen_rate, pen_cum, dpi_yds, pen_keep) = game
     n_dpi = len(dpi_yds)
     ng = len(gr)
-    exp, log = math.exp, math.log
+    exp, log, floor = math.exp, math.log, math.floor
     bis = bisect.bisect_right
+    log_stuff = math.log(STUFF_RATIO)
     score = [0, 0]
     to = [3, 3]
     q, clock = 1, 900
@@ -1501,10 +1542,22 @@ def play(rand, M, st, rec=None, rx=None):
             if ix >= len(zone):
                 ix = len(zone) - 1
             a = uidx[o][ix]
-            if rand() < BREAK_SHARE:
+            brk, mu = ubrk[o][ix], uypr[o][ix]
+            near = ytg <= GOAL_REACH
+            x = rand()
+            if dist <= 2 and ytg > dist and rand() < LINE_STOP:
+                gained = 0                                 # third (fourth) and short: met at the line
+            elif x < brk:
                 gained = int(BREAK_FROM + BREAK_SCALE * ((1.0 - rand()) ** (-1.0 / BREAK_ALPHA) - 1.0))
+            elif x < brk + (1.0 - brk) * (STUFF_NEAR if near else STUFF_SHARE):
+                gained = -1 - min(int(log(1.0 - rand()) / log_stuff), STUFF_MOST)      # stuffed behind the line
             else:
-                gained = int(uypr[o][ix] * gu[int(rand() * ng)] - RUN_SHIFT + (0.9 if dist <= 2 else 0.5))
+                gained = floor(mu * gu[int(rand() * ng)] - RUN_SHIFT + 0.5)
+            if gained >= ytg and near and rand() < GOAL_STOP:
+                # stopped short of the goal: his yards drawn from his ordinary runs that end short of it (j of the
+                # table's ng); at the 1, met at the line
+                j = bis(gu, (ytg - 0.5 + RUN_SHIFT) / mu)
+                gained = min(floor(mu * gu[int(rand() * j)] - RUN_SHIFT + 0.5), ytg - 1) if j else 0
             if gained >= ytg:
                 gained, td = ytg, True
             elif yl + gained <= 0:

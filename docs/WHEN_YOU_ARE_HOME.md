@@ -9974,6 +9974,27 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **NFL sims: runs stuffed, stopped and broken like the league's** (3 December; Ethan: "keep working harder on
+  the sims for all sports"). Against the 2024-26 regular seasons' 34,995 designed runs (nflverse; an earlier note in
+  engine/simgame counted them three times, 104,985, and is corrected): the sims' runs lost yards on 0.4% of carries
+  (the league's 8.8% with 3 or more to go outside the 20) and went for none on 17% (7.3%), because the ordinary run's
+  shift reached a yard behind the line at most and its rounding toward zero sent every draw between -1 and +1 to no
+  gain; third and one was made 84% of the time (76.5%), two 70% (64%); runs scored from the 1-2, 3-5, 6-10 and 11-20
+  82%, 45%, 19% and 5% of the time (51%, 27%, 12%, 3.5%), and a red-zone trip ended in a touchdown 63% of the time
+  (58.5%; 3.2 trips and 2.0 field goals a team-game). Backs ranked on half their carries ran the other half's 3-9
+  yards alike, and the better third's extra yards came from the long ones (20+ on 4.0% of carries, the lesser
+  third's 1.8%). Built (engine/simgame run_shape): STUFF_SHARE 0.085 of the ordinary runs stuffed for a yard and a
+  geometric (STUFF_RATIO 0.6) more, the rest a gamma of shape 3.5 shifted 1.5 and rounded to the nearest yard; a
+  back's break share BREAK_SHARE at BREAK_REF 4.8 times his ratio to the power 2.5 (held to 0.75-1.35), fitted on
+  the held-out thirds (misfit 1,643 to 113); LINE_STOP 0.12 met at the line on 1 or 2 to go outside goal-to-go;
+  within 20 of the goal STUFF_NEAR 0.125 stuffed and a would-be score stopped short GOAL_STOP 0.37 of the time, its
+  yards drawn from his ordinary runs short of the goal; a back's draw set from his whole game's yards a carry over
+  RUN_FIELD 0.885, so each still averages his own (0.96-1.01 of it). Now: losses 8.5%, no gain 5.8%, 1 to go made
+  75.8%, 2 to go 65.2%, scores from the 1-2, 3-5, 6-10, 11-20 46%, 30%, 13%, 3.5%, 3.3 red-zone trips a team-game
+  ending in a touchdown 59% of the time, 2.0 field goals tried, about 2.1 run tackles for loss a team-game in the
+  defenders' box (the league's 2.25). College football plays the same runs. Still open: throws near the goal score
+  a little more often than the league's (the 8-10 yard line 31% against 24%). VERSION 9: every kept NFL and college
+  file is played again. (tests/test_the_nfl_sims_run_like_the_league.py)
 - **NFL sims: the league's pace, and each side's game plan** (3 December; Ethan: "keep working harder on the
   sims for all sports"). Against the 2024-26 play-by-play (1,444 team-games) and the 2021-25 closing lines (1,359
   games): a side's runs and passes move 8.3 a game, the two sides' drives with a snap 3.1, a game's margin about

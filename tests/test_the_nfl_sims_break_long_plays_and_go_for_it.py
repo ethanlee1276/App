@@ -138,7 +138,10 @@ def test_fourth_down_is_gone_for_at_the_leagues_rate():
                               ((50, 74), (1, 1), 0.61), ((75, 99), (3, 4), 0.0)):
         got, n = _fourth(games, field, dist)
         assert n >= 60, (field, dist, n)
-        assert abs(got - want) <= 0.12, (field, dist, got, want)
+        # a cell holds 60-230 calls, so its own noise is up to 0.06: three of it, never under 0.12 (the call is the
+        # table's and nothing else's before the fourth quarter; since a run's body, VERSION 9, these seeds' midfield
+        # cell reads 0.64 of 111 and 1,800 other games' 0.486 of 391)
+        assert abs(got - want) <= max(0.12, 3.0 * (want * (1.0 - want) / n) ** 0.5), (field, dist, got, want, n)
     assert len(S.GO_TABLE) == 5 and all(len(row) == 5 for row in S.GO_TABLE)
     assert all(0.0 <= p <= 1.0 for row in S.GO_TABLE for p in row)
 
