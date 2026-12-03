@@ -9974,6 +9974,22 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **The sims play the posted number; each kind shows its average** (3 December; Ethan's screenshot of MEM@DET's
+  upset, "ONE OF 10,000 SIMS"). (1) engine/simgameboard.posted: a priced player's sim target is his projection moved
+  toward the book's line by the share of the gap the posted chance keeps, m = line + (proj - line) * z(hit_prob) /
+  z(raw_prob), off the row's own two chances (the projection where they agree or the row has no engine chance, or it
+  sits on its line; ratio capped at 2). Used by every reader's projections() (NFL simgameboard, NBA/CBB/WNBA
+  simcourtboard, NHL simrinkboard, MLB simdiamondboard; an MLB Most Likely row keeps its projection: its raw_prob is
+  its display number). The NBA pipeline's rows now carry `sim_raw_prob` (the card's p_model) for it, NOT `raw_prob`,
+  which Most Likely reads as the engine's claim and bars rows on (tests/test_basketball_most_likely_reaches_the_page
+  guards that). SB.SIM_POSTED False undoes it. Grounds: the record's calibration (2,159 graded: posted Brier 0.2462 vs
+  the book's 0.2470, the 55-60 band 0.570 said, 0.518 in) and number_vs_line (20,170 settled: results run back toward
+  the line on both sides). Inputs change, so every league's games are played again as the lane reaches them. (2)
+  simgame.kind_average: each replay carries `avg` = {n, away, home, lines: {player: {stat: mean}}} over its kind's
+  games (the typical game's over every game), for each engine's main lines (KIND_AVG_MIN 0.3 drops the barely-used);
+  the viewers say "4,214 OF 10,000 SIMS" (kindCount) and an average line under the tabs (kindAvgHTML: the score, the
+  three lines that moved most against every game's, the book's line from sim.props). (3) "Watch the the upset game":
+  a leading "the" stripped in all five viewers. tests/test_the_sims_take_the_books_lines_and_each_kinds_average.py.
 - **The NFL sims call the league's fouls** (3 December). Measured on nflverse's play-by-play (2024-2026 regular
   seasons, 722 games, the kicks' formations left out): 9.1 scrimmage fouls a game wiped out the play or came before
   the snap and 1.0 more drew 15 yards on a play that stood (the loop plays those as a foul replacing the snap): 10.1 a

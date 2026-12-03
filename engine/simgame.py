@@ -1870,6 +1870,44 @@ def pick_game(runs: Runs, keys: list, members: list, around: list | None = None,
     return best
 
 
+#: EACH KIND'S OWN AVERAGE (2026-12-03; Ethan, with a screenshot of an NBA Sim Game's upset: "If we should be using
+#: the average outcome of each of theses sims for each one or just 1 of 10,000 for all of them like it is already").
+#: Both: a game played out to watch is one game (an average has no plays), and each kind's game is already the middle
+#: of its own games (`pick_game`); beside it each kind now carries those games' average — how many there were, each
+#: side's points, each player's lines — so the page says how that kind of game goes (`kind_average`). The typical
+#: game's is every game's. A line averaging under KIND_AVG_MIN over every game is left out (a man who barely plays
+#: moves nothing).
+KIND_AVG_MIN = 0.3
+
+
+def kind_avg_keys(runs, wanted) -> list:
+    """The ``(player, stat, name)`` lines of ``wanted`` the runs keep and that average KIND_AVG_MIN or more over every
+    game: the lines a kind's average is read for (`kind_average`)."""
+    total = len(runs)
+    out = []
+    for p, s, name in wanted:
+        arr = runs.lines.get((p, s))
+        if arr is not None and total and sum(arr) >= KIND_AVG_MIN * total:
+            out.append((p, s, name))
+    return out
+
+
+def kind_average(runs, members, keys) -> dict:
+    """``{"n", "away", "home", "lines": {player: {stat: average}}}`` over the games in ``members`` (indexes into
+    ``runs``): how many, each side's points and each line of ``keys`` (`kind_avg_keys`), to one decimal."""
+    n = len(members)
+    if not n:
+        return {}
+    out = {"n": n, "away": round(sum(map(runs.away.__getitem__, members)) / n, 1),
+           "home": round(sum(map(runs.home.__getitem__, members)) / n, 1)}
+    lines: dict = {}
+    for p, s, name in keys:
+        arr = runs.lines[(p, s)]
+        lines.setdefault(str(p), {})[name] = round(sum(map(arr.__getitem__, members)) / n, 1)
+    out["lines"] = lines
+    return out
+
+
 def tail_kinds(runs, fav: int, fest_word=None, low_word=None, blow_word=None) -> dict:
     """The three tail kinds every engine shares, by `tail_cut`: ``{"fest": .., "low": .., "blow": ..}``, each
     ``(indexes, aim)`` — the high and low totals and the favourite's big wins, ``aim`` the kind's own ``cut`` (its
@@ -2462,6 +2500,8 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
     match.seat_defense()
     replays = {}
     every = list(range(n))
+    avg_keys = kind_avg_keys(runs, [(p, s, STAT_NAMES[s]) for p in range(len(match.players))
+                                    for s in (PY, RY, RECY, REC)])
     for kind_name, (members, share, aim) in groups.items():
         if kind_name != "typical" and (share < 0.02 or len(members) < 40):
             continue
@@ -2472,6 +2512,7 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
         g["share"] = round(share, 4)
         if aim:
             g["cut"] = aim["cut"]
+        g["avg"] = kind_average(runs, every if kind_name == "typical" else members, avg_keys)
         replays[kind_name] = g
     # what every game said, counted
     cover = sum(1 for m in marg if m + match.spread > 0)

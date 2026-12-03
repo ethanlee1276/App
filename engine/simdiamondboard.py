@@ -411,7 +411,9 @@ def projections(board: dict) -> dict:
                 continue
             t = out.setdefault(r["team"], {"hitters": {}, "pitchers": {}})
             m = str(r.get("market") or "")
-            v = _f(r.get("projection"))
+            # the number a prop row's posted chance implies (simgameboard.posted); a Most Likely row's own raw_prob
+            # is its display number, not the engine's claim, so it keeps its projection
+            v = SB.posted(r) if key == "recommendations" else _f(r.get("projection"))
             if m in PIT_PROJ:
                 if v is not None:
                     t["pitchers"].setdefault(r["player"], {}).setdefault(m, v)

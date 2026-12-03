@@ -21,6 +21,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import math
 import re
 import unicodedata
 from pathlib import Path
@@ -295,16 +296,81 @@ def coverage_rooms(game: dict) -> dict:
     return out
 
 
+#: THE BOOK'S LINE IN THE SIMS (2026-12-03; Ethan, with a screenshot of an NBA Sim Game: "We can use book lines I
+#: feel like as well too get a general guess of each score and player lines"). The scores were already the book's: each
+#: side's points average what its spread and total imply. Each priced player was played to the board's projection,
+#: the engine's own number before the board weighs it against the book: the board posts a chance pulled toward the
+#: book's fair one (engine/betting.temper_edge's share by market tier, the NBA's humility clamp), because most of a
+#: big disagreement with a book is the model's error. The record says the same: over 2,159 graded picks the posted
+#: chance scored a Brier of 0.2462 against the book's own 0.2470 and still ran high where it was surest (57% said,
+#: 52% came in), and over 20,170 settled picks the result ran back toward the line on both sides (the Overs fell
+#: short of our number, the Unders came in over it). So a priced player now plays to the number the posted chance
+#: implies: the projection moved toward the line by the share of the gap the posted chance keeps, read off the row's
+#: own two chances at its line (`posted`). False plays every man to the raw projection again.
+SIM_POSTED = True
+
+
+def _probit(p: float) -> float:
+    """The standard normal's quantile (Acklam's rational approximation, |error| < 1.2e-9)."""
+    a = (-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02,
+         -3.066479806614716e+01, 2.506628277459239e+00)
+    b = (-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01,
+         -1.328068155288572e+01)
+    c = (-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00,
+         4.374664141464968e+00, 2.938163982698783e+00)
+    d = (7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00)
+    if p < 0.02425:
+        q = (-2.0 * math.log(p)) ** 0.5
+        return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / \
+            ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1.0)
+    if p > 1.0 - 0.02425:
+        return -_probit(1.0 - p)
+    q = p - 0.5
+    r = q * q
+    return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / \
+        (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1.0)
+
+
+def posted(r: dict):
+    """A prop row's number for the sims: its projection, moved toward the book's line by as much as the board moved
+    its chance (SIM_POSTED). Under a normal curve about the projection, the engine's own chance at the line (the row's
+    ``raw_prob``; an NBA row's ``sim_raw_prob``) says how many spreads the projection sits from it, and the posted
+    chance (``hit_prob``) how many the posted number does: m = line + (projection - line) * z(posted) / z(raw). The
+    same where the two chances agree;
+    toward the line by the share the board keeps; past the projection where the book leans further the same way than
+    the engine (a juiced Over). A row without both chances, or one whose projection sits on its line (the ratio has
+    nothing to stand on), keeps its projection. None when the row has no projection."""
+    try:
+        v = float(r.get("projection"))
+    except (TypeError, ValueError):
+        return None
+    if not SIM_POSTED:
+        return v
+    raw = r.get("raw_prob") if r.get("raw_prob") is not None else r.get("sim_raw_prob")   # the NBA pipeline's name
+    try:
+        line, post, raw = float(r.get("line")), float(r.get("hit_prob")), float(raw)
+    except (TypeError, ValueError):
+        return v
+    if not (0.0 < post < 1.0 and 0.0 < raw < 1.0):
+        return v
+    if str(r.get("side") or "").strip().upper().startswith("U"):
+        post, raw = 1.0 - post, 1.0 - raw
+    z_raw = _probit(raw)
+    if abs(z_raw) < 0.1 or (v - line) * z_raw <= 0.0:
+        return v
+    k = max(-2.0, min(2.0, _probit(post) / z_raw))
+    return round(max(0.0, line + (v - line) * k), 3)
+
+
 def projections(board: dict) -> dict:
     """``{team: {player: {market: projection}}}`` from the board's prop rows (one number a player and
-    market: the rows of one prop at different lines share it)."""
+    market: the rows of one prop at different lines share it): the number the posted chance implies (`posted`)."""
     out: dict = {}
     for r in (board or {}).get("recommendations") or []:
         if not isinstance(r, dict) or r.get("market") not in PROJ_MARKETS:
             continue
-        try:
-            v = float(r.get("projection"))
-        except (TypeError, ValueError):
+        v = posted(r)
+        if v is None:
             continue
         if v <= 0 and r.get("market") != "pass_int":
             continue

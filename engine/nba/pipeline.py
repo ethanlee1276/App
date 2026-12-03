@@ -929,6 +929,11 @@ def shared_recommendations(props: list[dict],
             "proj_low": round(r["projection"] - r["sd"], 1),
             "proj_high": round(r["projection"] + r["sd"], 1),
             "hit_prob": r["p_final"], "fair_prob": r["p_market"],
+            # the model's own chance before the humility clamp toward the market, for the Sim Games alone: they read
+            # it beside hit_prob to play a man to his posted number (engine/simgameboard.posted). NOT `raw_prob`:
+            # Most Likely reads that name as the engine's claim and bars a row on it
+            # (tests/test_basketball_most_likely_reaches_the_page.py), and the NBA's rows never carried one.
+            "sim_raw_prob": r.get("p_model"),
             "market_source": r.get("market_source", "books"),
             "sharp_value": sv,
             "books_fair": round(r["books_over"] if r["side"] == "OVER" else 1.0 - r["books_over"], 4),

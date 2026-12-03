@@ -143,7 +143,8 @@ def board_games(board: dict) -> list:
 
 def projections(board: dict) -> dict:
     """``{team: {player: {market: projection, "min": minutes}}}`` off the NBA board's prop rows: each market the
-    simulation keeps, and his projected minutes (the row's first reason says them: "Projected 34.2 min × ...")."""
+    simulation keeps (the number its posted chance implies, simgameboard.posted), and his projected minutes (the
+    row's first reason says them: "Projected 34.2 min × ...")."""
     out: dict = {}
     for r in (board or {}).get("recommendations") or []:
         if not isinstance(r, dict):
@@ -152,7 +153,7 @@ def projections(board: dict) -> dict:
             continue
         row = None
         if r.get("market") in PROJ_MARKETS:
-            v = _f(r.get("projection"))
+            v = SB.posted(r)          # the number the posted chance implies (simgameboard.SIM_POSTED)
             if v is not None and v >= 0:
                 row = out.setdefault(r.get("team"), {}).setdefault(r.get("player"), {})
                 row.setdefault(r["market"], v)

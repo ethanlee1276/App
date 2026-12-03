@@ -132,7 +132,7 @@ def projections(board: dict) -> dict:
     for r in (board or {}).get("recommendations") or []:
         if not isinstance(r, dict) or r.get("market") not in PROJ_MARKETS:
             continue
-        v = _f(r.get("projection"))
+        v = SB.posted(r)              # the number the posted chance implies (simgameboard.SIM_POSTED)
         if v is None or v < 0:
             continue
         if str(r.get("injury_status") or "").strip().lower() in ("out", "doubtful"):

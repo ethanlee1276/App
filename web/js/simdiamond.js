@@ -41,6 +41,57 @@
   const HITS = new Set([S1, S2, S3, HR]);
   // its flags: a double play, a sacrifice fly, an error, a force at second, a runner thrown out, a walk-off
   const F_DP = 1, F_SF = 2, F_ERR = 4, F_FORCE = 8, F_WALKOFF = 32;
+  // EACH KIND'S OWN AVERAGE (engine/simgame.kind_average, 2026-12-03; Ethan: "If we should be using the average outcome of
+  // each of theses sims for each one or just 1 of 10,000"): a game to watch is one game, the middle of its own kind;
+  // beside it, the average of that kind's games: the score, and the lines that moved most from every game's (in the
+  // typical game, the lines the board prices), each with the book's line where the board has one.
+  const AVG_STATS = { hits: "hits", total_bases: "total bases", home_runs: "HR", rbis: "RBI", strikeouts_pitched: "Ks", outs: "outs" };
+  const AVG_PROP = { strikeouts_pitched: "strikeouts" };
+  const avgKey = (n) => String(n || "").toLowerCase().replace(/[^a-z]/g, "");
+  const kindCount = (sim, kind) => {
+    const trials = Number(sim.trials || 10000).toLocaleString();
+    const a = ((sim.replays || {})[kind] || {}).avg;
+    return kind === "typical" ? `MEDIAN GAME OF ${trials} SIMS`
+      : a && a.n ? `${Number(a.n).toLocaleString()} OF ${trials} SIMS` : `ONE OF ${trials} SIMS`;
+  };
+  function kindAvgHTML(sim, kind) {
+    const g = (sim.replays || {})[kind] || {}, a = g.avg;
+    if (!a || !a.n) return "";
+    const fix = (v) => (Math.round(Number(v) * 10) / 10).toFixed(1);
+    const players = new Map((sim.players || []).map((p) => [String(p.i), p]));
+    const lines = new Map();
+    for (const pr of sim.props || []) {
+      const k = `${avgKey(pr.player)}|${pr.market}`;
+      if (pr.line != null && !lines.has(k)) lines.set(k, pr.line);
+    }
+    const rows = [];
+    for (const [i, ls] of Object.entries(a.lines || {})) {
+      const p = players.get(i);
+      if (!p) continue;
+      for (const [s, v] of Object.entries(ls)) {
+        const all = ((p.lines || {})[s] || {}).mean;
+        if (all == null || !AVG_STATS[s]) continue;
+        rows.push({ p, s, v: Number(v), all: Number(all), line: lines.get(`${avgKey(p.name)}|${AVG_PROP[s] || s}`) });
+      }
+    }
+    const typical = kind === "typical";
+    const pick = typical
+      ? rows.filter((r) => r.line != null).sort((x, y) => y.all - x.all).slice(0, 3)
+      : rows.filter((r) => Math.abs(r.v - r.all) >= Math.max(0.5, 0.08 * r.all))
+        .sort((x, y) => Math.abs(y.v - y.all) / Math.max(1, y.all) - Math.abs(x.v - x.all) / Math.max(1, x.all)).slice(0, 3);
+    const who = (r) => {
+      const bits = [];
+      if (!typical) bits.push(`${fix(r.all)} in all`);
+      if (r.line != null) bits.push(`line ${r.line}`);
+      return `${esc(String(r.p.name || "").split(" ").slice(-1)[0])} <b>${fix(r.v)}</b> ${AVG_STATS[r.s]}${bits.length ? ` (${bits.join(", ")})` : ""}`;
+    };
+    const n = Number(a.n).toLocaleString();
+    const shown = typical ? "The game shown is the median one."
+      : g.cut != null ? "The game shown is the likeliest of them, at a score books list."
+        : "The game shown is the one nearest their middle.";
+    return `<div class="sg-avg"><span>${typical ? `On average across all ${n}` : `On average in these ${n}`}: <b>${esc(sim.away)} ${
+      fix(a.away)}, ${esc(sim.home)} ${fix(a.home)}</b>${pick.length ? ` · ${pick.map(who).join(" · ")}` : ""}.</span> <small>${shown}</small></div>`;
+  }
   const KINDS = [["typical", "Typical game"], ["upset", "The upset"], ["slugfest", "Slugfest"], ["duel", "Pitchers’ duel"],
     ["blowout", "Blowout"], ["extras", "Extra innings"], ["comeback", "Comeback"]];
   const SPEEDS = [1, 2, 4, 8];
@@ -377,17 +428,18 @@
       <div class="sg sdm" style="--sg-a:${esc(st.brand[0])};--sg-h:${esc(st.brand[1])};--wa:${esc(st.brand[0])};--wh:${esc(st.brand[1])}">
         <div class="sg-top">
           <div class="sg-brand"><span class="sg-dot"></span><b>${st.kind === "typical" ? "THE TYPICAL GAME" : esc(title(st.kind)).toUpperCase()}</b>
-            <small>${st.kind === "typical" ? "MEDIAN GAME OF" : "ONE OF"} ${Number(sim.trials || 10000).toLocaleString()} SIMS</small></div>
+            <small>${kindCount(sim, st.kind)}</small></div>
           <div class="sg-board" id="sdm-board"></div>
           <div class="sg-kinds" role="tablist" aria-label="Which simulated game">${kinds.map(([k, t]) => `<button type="button" role="tab"
             class="sg-kind${k === st.kind ? " on" : ""}" data-sdm-kind="${k}" aria-selected="${k === st.kind}">${esc(t)}<small>${esc(kindSub[k] || "")}${
               k !== "typical" ? ` · ${pct(sim.replays[k].share)}` : ""}</small></button>`).join("")}</div>
         </div>
+        ${kindAvgHTML(sim, st.kind)}
         <div class="sdm-main">
           <div class="sdm-left">
             <div class="sdm-stagewrap"><div id="sdm-stage" class="sdm-stage"></div>
               <div class="sg-banner" id="sdm-banner" aria-live="polite"></div>
-              <button type="button" class="sg-start" id="sdm-start"><span>▶</span>Watch the ${st.kind === "typical" ? "typical" : esc(title(st.kind)).toLowerCase()} game</button></div>
+              <button type="button" class="sg-start" id="sdm-start"><span>▶</span>Watch the ${st.kind === "typical" ? "typical" : esc(title(st.kind).replace(/^the\s+/i, "")).toLowerCase()} game</button></div>
             <div class="sg-controls">
               <button type="button" class="sg-btn" data-sdm="back" title="Previous at-bat" aria-label="Previous at-bat">⏮</button>
               <button type="button" class="sg-btn sg-play" data-sdm="play" title="Play or pause" aria-label="Play">▶</button>
@@ -996,6 +1048,6 @@
   }
 
   window.QBSimDiamond = { mount, build, recapOf,
-    _test: { stepsOf, tally, dOf, eventOf, countOf, bannerFor, stateFor, statsHTML, basesOf, picksNowHTML,
+    _test: { kindAvgHTML, kindCount, stepsOf, tally, dOf, eventOf, countOf, bannerFor, stateFor, statsHTML, basesOf, picksNowHTML,
       renderOrder, touchOf, recapOf } };
 })();

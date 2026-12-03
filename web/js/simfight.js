@@ -396,7 +396,7 @@
           <div class="sft-left">
             <div class="sft-stagewrap"><div class="sft-stage" id="sft-stage">${stageHTML(st)}</div>
               <div class="sg-banner" id="sft-banner" aria-live="polite"></div>
-              <button type="button" class="sg-start" id="sft-start"><span>▶</span>Watch the ${st.kind === "typical" ? "typical" : esc(title(st.kind)).toLowerCase()} fight</button></div>
+              <button type="button" class="sg-start" id="sft-start"><span>▶</span>Watch the ${st.kind === "typical" ? "typical" : esc(title(st.kind).replace(/^the\s+/i, "")).toLowerCase()} fight</button></div>
             <div class="sg-controls">
               <button type="button" class="sg-btn" data-sft="back" title="Previous exchange" aria-label="Previous exchange">⏮</button>
               <button type="button" class="sg-btn sg-play" data-sft="play" title="Play or pause" aria-label="Play">▶</button>

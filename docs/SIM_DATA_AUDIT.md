@@ -105,6 +105,14 @@ No new source is needed for any of these: the tables are filled every night.
   same night and refused for the same reason. College football is unchanged, to the bit.
   (tests/test_the_nfl_sims_call_the_leagues_fouls.py)
 - The sim lane keeps its own clock (launch.SIM_CLOCK_S): see item 4 below.
+- Every league's sims play each priced player to the number our posted chance implies: his projection moved toward
+  the book's line by the share of the gap the board keeps (engine/simgameboard.posted). The scores were already the
+  book's. Our record backs the posted view over the raw one: across 2,159 graded picks it scored a little better than
+  the book's price and still ran high where it was surest, and across 20,170 settled picks results ran back toward
+  the line on both sides.
+- Each kind of game (the upset, the shootout and the rest) carries its own games' average beside the one game shown:
+  how many, the average score, each player's lines (simgame.kind_average), and the page says them with the book's
+  lines. (tests/test_the_sims_take_the_books_lines_and_each_kinds_average.py)
 
 ## The order I would build next
 

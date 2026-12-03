@@ -1490,6 +1490,9 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
     groups = kinds(runs, fav)
     replays = {}
     every = list(range(n))
+    # each kind's own average beside its game (simgame.kind_average)
+    avg_keys = S.kind_avg_keys(runs, [(p, s, STAT_NAMES[s]) for p in range(len(match.players))
+                                      for s in (H, TB, HRS, RBI, SOA, OUTS)])
     for kind_name, (members, share, aim) in groups.items():
         if kind_name != "typical" and (share < 0.02 or len(members) < 40):
             continue
@@ -1501,6 +1504,7 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
         g["share"] = round(share, 4)
         if aim:
             g["cut"] = aim["cut"]
+        g["avg"] = S.kind_average(runs, every if kind_name == "typical" else members, avg_keys)
         replays[kind_name] = g
     rl = match.run_line
     cover = sum(1 for m in marg if m + rl > 0)
