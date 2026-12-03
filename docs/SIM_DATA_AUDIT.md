@@ -408,6 +408,16 @@ rush that gets home takes sacks (the sims draw them, simroutes.rates), not extra
 in his own rate. Not built. Still open: a pass rush whose roster changed in the season (a star added) reads its
 whole season's rate (the general defence-recency read was refused for the board on 27 November).
 
+### A defence's pass rush from the men on it (measured 3 December; not built)
+Ethan, on LAR@KC (Garrett traded in, Donald back): the Rams' rush reads its club's season (and last at half weight,
+simroutes.pressure), not the men it has now. Measured on 2019-26 play-by-play (3,978 defence-games, week 3 on): the
+club's shrunk rate against the same moved by the men seen for the club in the last three weeks, each at his own sack
+rate in his own games for any club (shrunk, last season at half), less the window's men's share. The move fitted on
+2019-22 (0.35 of it) gains nothing held out (2023-26: +0.00003 a game), and in the tenth of games whose roster moved
+most it does worse (-0.0057 a game). Where a club added rushers it said 1,162 sacks against 1,069 seen (its club rate
+1,079): a man's sacks do not follow him to a new club at his old rate. Each season's own fit swings 0 to 0.85. Not
+built; the club rate stands.
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
