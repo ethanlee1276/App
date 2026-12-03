@@ -475,4 +475,4 @@
 .rec-sim-stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .rec-sim-stats li { display: flex; flex-direction: column; gap: 2px; }
 .rec-sim-stats b { font-size: 1.05rem; }
-.rec-sim-stats span { font-size: var(--fs-xs); color: var(--text-mute); line-height: 1.3; }
+.rec-sim-stats span { font-size: var(--fs-xs); color: var(--text-mute); line-height: var(--lh-tight); }
