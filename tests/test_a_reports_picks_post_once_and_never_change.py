@@ -125,8 +125,14 @@ def test_after_it_the_posted_picks_stand_as_posted():
     assert _sec(rep2, "card") == posted["card"]
     assert {(b["player"], b["line"]) for b in rep2.get("_bets") or []} >= \
         {(b["player"], b["line"]) for b in rep.get("_bets") or [] if "card" in b.get("sources", [])}
-    # And without the posted file, the moved board would have changed them.
-    _r, fresh = _report(START - dt.timedelta(minutes=40), result2 | {GR.PICKS_POSTED_KEY: {}})
+    # And without the posted file, the moved board would have changed the board's picks; the picks are the posted
+    # tickets' legs now (GR.PICKS_ARE_LEGS, 3 December), which keep their own lock, so the board's are read here.
+    import os
+    os.environ[GR.PICKS_ARE_LEGS_ENV] = "off"
+    try:
+        _r, fresh = _report(START - dt.timedelta(minutes=40), result2 | {GR.PICKS_POSTED_KEY: {}})
+    finally:
+        os.environ.pop(GR.PICKS_ARE_LEGS_ENV, None)
     assert [it["pick"] for b in _sec(fresh, "card")["blocks"] if b.get("type") == "picks" for it in b["items"]] != was
 
 
@@ -186,6 +192,26 @@ def test_report_picks_says_when_a_waiting_games_picks_post():
     assert out.returncode == 0, out.stderr
     got = json.loads(out.stdout)
     assert got == ["This game's picks post at 1:45 PM, with its parlays, and never change after.", "", ""], got
+
+
+def test_the_picks_are_the_legs_of_its_two_and_three_leg_parlays():
+    # 3 December, Ethan (MEM@PHI on 1 December: picks 0 of 4, two of three three-leg tickets won): "the parlays
+    # picks ARE the picks ... make the 'picks' in the game report just all the props we use for the 2 and 3 leg
+    # parlays. Change that for all sports". Posted, the card is each leg of its tickets once, and nothing else is
+    # journaled as the report's picks.
+    from engine import gameparlays as GPm
+    result, rep = _report(START - dt.timedelta(minutes=70))
+    card = _sec(rep, "card")
+    assert card.get("legs") is True and GR.PICKS_ARE_LEGS == ("threes", "twos")
+    x = GPm.for_game(result, GAME["home"], GAME["away"])
+    legs = {(lg["player"], lg["market"], str(lg["side"]).lower(), float(lg["line"]))
+            for kind in GR.PICKS_ARE_LEGS for t in x.get(kind) or [] for lg in t.get("legs") or []}
+    assert legs, "the fixture's game posts tickets"
+    bets = {(b["player"], b["market"], str(b["side"]).lower(), float(b["line"])) for b in rep.get("_bets") or []}
+    assert bets == legs, (bets ^ legs)
+    assert all(b.get("sources") == ["card"] for b in rep.get("_bets") or []), "no read's pick is a report pick"
+    n = sum(len(b.get("items") or []) for b in card["blocks"] if b.get("type") == "picks")
+    assert n == len(legs)
 
 
 if __name__ == "__main__":

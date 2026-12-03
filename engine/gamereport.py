@@ -5070,7 +5070,66 @@ def _read_bet(r):
     return read_bet(r)
 
 
-def sec_card(c: Ctx, built: dict) -> dict | None:
+#: THE PICKS ARE THE PARLAYS' LEGS (3 December 2026; Ethan, on MEM@PHI of 1 December, its picks 0 of 4 while two of its
+#: three three-leg tickets won: "get rid of 'Picks' in the game reports. We only want the parlays bc the parlays picks
+#: ARE the picks ... make the 'picks' in the game report just all the props we use for the 2 and 3 leg parlays. Change
+#: that for all sports"). Once a game's tickets are built and posted (`_parlays_from_picks`, gameparlays.as_posted),
+#: its card is each distinct leg of its three- and two-leg tickets in the order they ride them, and the report
+#: journals those as its picks and nothing else (a read still says its lean; it is not a pick). A game with no
+#: ticket posts no pick. The tickets are still built from the report's own picks (the first `sec_card`).
+#: Off without a deploy: ``sudo ./deploy/setenv.sh QB_PICKS_ARE_LEGS off``.
+PICKS_ARE_LEGS_ENV = "QB_PICKS_ARE_LEGS"
+#: The game's ticket lists whose legs are its picks (its touchdown pairs are not).
+PICKS_ARE_LEGS = ("threes", "twos")
+
+
+def picks_are_legs_on() -> bool:
+    import os as _os
+    return _os.environ.get(PICKS_ARE_LEGS_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def _leg_rows(c: Ctx) -> list | None:
+    """The card's rows when its picks are its tickets' legs (PICKS_ARE_LEGS): each distinct leg of the game's
+    three- and two-leg tickets, as the board's row for it where the board has one (its words, numbers and grade),
+    else the leg itself with its chance as ours. None with the switch off or when the tickets cannot be read."""
+    if not picks_are_legs_on():
+        return None
+    try:
+        from . import gameparlays, reportbets
+        from .gameresults import bet_of
+        x = gameparlays.for_game(c.result, c.home, c.away)
+        # Before its post time a game's tickets are held (gameparlays.hold_until_post: ``post_at``, its lists
+        # emptied) and its picks shown as none (`picks_timeline`): the board's picks stand in, unshown, as before.
+        if not isinstance(x, dict) or x.get("post_at"):
+            return None
+        lb = c.result.get("likely_board") or {}
+        by: dict = {}
+        for r in [*(lb.get("rows") or []), *(c.result.get("most_likely") or []),
+                  *(c.result.get("recommendations") or [])]:
+            b = bet_of(r) if isinstance(r, dict) and r.get("model_prob") is not None else None
+            if b:
+                by.setdefault(reportbets.key(b), r)
+        out, seen = [], set()
+        for kind in PICKS_ARE_LEGS:
+            for t in x.get(kind) or []:
+                for leg in (t.get("legs") or []) if isinstance(t, dict) else []:
+                    if not isinstance(leg, dict):
+                        continue
+                    row = dict(leg) if leg.get("model_prob") is not None else dict(leg, model_prob=leg.get("p"))
+                    b = bet_of(row)
+                    k = reportbets.key(b) if b else None
+                    if k is None or k in seen or row.get("model_prob") is None:
+                        continue
+                    seen.add(k)
+                    out.append(by.get(k) or row)
+        return out
+    except Exception as exc:                                 # noqa: BLE001
+        # Not a quiet day's answer: the card falls back to the board's picks, and says why here.
+        print(f"  ⚠️ the parlays' legs not read as the picks for {c.away}@{c.home} ({exc})")
+        return None
+
+
+def sec_card(c: Ctx, built: dict, legs: bool = False) -> dict | None:
     """OUR PICKS FOR THIS GAME — the research card (see CARD_MAX): the board's
     posted picks for the game, best first, each with its book and price, our
     chance, its fair price and the most to pay, how often he has cleared the
@@ -5088,7 +5147,10 @@ def sec_card(c: Ctx, built: dict) -> dict | None:
     except Exception:                                        # noqa: BLE001
         angles = {}
     items = []
-    for i, r in enumerate(_card_rows(c), 1):
+    # The posted tickets' legs (PICKS_ARE_LEGS) on the report as it posts; the board's best picks while its
+    # tickets are built from them.
+    rows = _leg_rows(c) if legs else None
+    for i, r in enumerate(_card_rows(c) if rows is None else rows, 1):
         leg = dict(r, _game_leg=r.get("kind") == "game")
         items.append({"rank": i, "player": r.get("player") if r.get("kind") != "game" else "",
                       # A read wears no tier: "Top pick" beside "Read, not a bet" said two things at once.
@@ -5120,6 +5182,12 @@ def sec_card(c: Ctx, built: dict) -> dict | None:
     par = _card_parlay(built)
     if par:
         blocks.append(_list(par))
+    if rows is not None and items:
+        blocks.append({"type": "note", "text": (
+            "Our picks are the legs of this game's two- and three-leg parlays, each once, in the order the parlays "
+            "ride them. Play to is the most to pay for one — its fair price at our chance, never past −250. "
+            "Every pick is graded on the record.")})
+        return dict(_section("card", "Our picks for this game", blocks), legs=True)
     blocks.append({"type": "note", "text": (
         "Ranked best to worst: the board's tier, then how hard the matchup backs the pick, then our chance"
         + ("; every bet comes before a read. " if any(it.get("read_only") for it in items) else ". ") +
@@ -6032,7 +6100,7 @@ def finish(c: Ctx, sections_fns, short_fn) -> dict:
         latest = None
     # The research's answer first (sec_card), then the short version.
     try:
-        card = sec_card(c, built)
+        card = sec_card(c, built, legs=True)
     except Exception as exc:                                 # noqa: BLE001
         print(f"  ⚠️ the card not built for {c.away}@{c.home} ({exc})")
         card = None
@@ -6059,7 +6127,12 @@ def finish(c: Ctx, sections_fns, short_fn) -> dict:
     # report book; lifted off the report by the attach step.
     try:
         from . import reportbets
-        bets = reportbets.bets_of(sections, reportbets.pool(_card_rows(c), c.reads))
+        # The picks are the tickets' legs (PICKS_ARE_LEGS): only a legs card's are the report's bets then (a
+        # card posted before keeps the picks it posted with, its reads' among them).
+        legs_card = next((x for x in sections if x.get("key") == "card" and x.get("legs")), None)
+        bets = reportbets.bets_of(sections if legs_card is None else [legs_card],
+                                  reportbets.pool(_card_rows(c) + ((_leg_rows(c) or []) if legs_card else []),
+                                                  c.reads))
     except Exception as exc:                                 # noqa: BLE001
         print(f"  ⚠️ the report's bets not listed for {c.away}@{c.home} ({exc})")
         bets = []

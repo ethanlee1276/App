@@ -90,7 +90,7 @@ def test_the_board_carries_them_and_the_reports_no_longer_do():
     empty = {"game_reports": [{"game": "A@B"}], RB.KEY: [{"stale": 1}]}
     assert RB.attach(empty) == 0 and RB.KEY not in empty, "no bets, no list left behind"
     gr = (ROOT / "engine" / "gamereport.py").read_text(encoding="utf-8")
-    assert "bets = reportbets.bets_of(sections, reportbets.pool(_card_rows(c), c.reads))" in gr
+    assert "bets = reportbets.bets_of(sections if legs_card is None else [legs_card]," in gr
     assert '**({"_bets": bets} if bets else {}),' in gr, "every league's report, in the step they share"
     lr = (ROOT / "engine" / "leaguereport.py").read_text(encoding="utf-8")
     assert gr.count("n_bets = _lift_bets(result)") == 1 and lr.count("n_bets = _lift_bets(result)") == 1

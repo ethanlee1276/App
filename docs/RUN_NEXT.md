@@ -20,6 +20,8 @@ and day, basketball's side nights from deep and on the glass, football starters'
 BACKUP_DAY), and the out list reading "on a reserve list" anywhere in a status (Puka Nacua played in the Rams' sim); then (13:45Z) the NFL sims
 read each club's reserve lists off the roster file (simgameboard.reserve_list/reserve_rows): the weekly injury report never
 carries a man on IR, so Puka still played until then.
+Also 3 December: a game report's picks are the legs of its two- and three-leg tickets (gamereport.PICKS_ARE_LEGS,
+every sport; off with QB_PICKS_ARE_LEGS=off), and only those are journaled as report picks.
 
 Paused to save usage (turn back on when work resumes; they fire into this session): "Check the sims' first graded
 games" (trig_012W7ezSf2FCtVMmzYtViB6g), "Read the first basketball zone and hockey map verdicts"

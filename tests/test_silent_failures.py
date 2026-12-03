@@ -131,6 +131,9 @@ def test_no_new_whole_body_swallower_arrives_unnoticed():
     import ast
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     judged = {
+        # gamereport._leg_rows (3 December, the picks are the parlays' legs): a failure falls back to the
+        # board's picks and prints why; a quiet day returns its legs or [].
+        "_leg_rows",
         # names its failure (this file holds them)
         "_snapshot_closes", "_settled_props_with_close",
         # THE INACTIVES WATCH'S ONE READ (engine/inactiveswatch._get, step ACH): a failed read returns the
