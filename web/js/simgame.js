@@ -2256,13 +2256,13 @@
     const t = (rec.summary || {}).score;
     if (!t || !t.n) return "";
     const unit = rec.league === "nhl" ? "goals" : rec.league === "mlb" ? "runs" : "pts";
-    const tiles = [[`${t.exact} of ${t.n}`, "final scores called exactly"],
+    const cells = [[`${t.exact} of ${t.n}`, "final scores called exactly"],
       [`${t.close} of ${t.n}`, `both teams within ${t.within} ${t.within === 1 ? unit.replace(/s$/, "") : unit}`],
       [`${t.winner} of ${t.n}`, "typical score had the right winner"],
       [`${n1(t.side_miss)} ${unit}`, "average miss on a team's score"]];
     const hits = (t.exact_games || []).slice(-5).reverse().map((g) =>
       `<li class="sgr-game"><b>${esc(g[1])} ${esc(g[3])}, ${esc(g[2])} ${esc(g[4])}</b><span>${esc(g[0] || "")} · called exactly</span></li>`).join("");
-    return `<h3 class="sgl-day">Final score tracker</h3><div class="sgr-tiles">${tiles.map(([x, l]) =>
+    return `<h3 class="sgl-day">Final score tracker</h3><div class="sgr-tiles">${cells.map(([x, l]) =>
       `<div class="sgr-tile"><b>${esc(x)}</b><span>${esc(l)}</span></div>`).join("")}</div>${hits ? `<ul class="sgr-games">${hits}</ul>` : ""}`;
   }
   function gradedLine(r) {
