@@ -6754,6 +6754,57 @@ def _game_close(closes_cache, hist_conn, b, g, n_games: int = 1) -> tuple:
         return None, None
 
 
+#: How far back a no-show void with no box score behind it is looked for (reopen_boxless_voids).
+BOXLESS_LOOKBACK_DAYS = 14
+#: Leagues whose bets and box scores file a club under one code: a box is looked for by the bet's own team.
+BOX_BY_TEAM = ("nba",)
+
+
+def _box_filed(hist_conn, b, cache: dict, where: str, wargs: list) -> bool:
+    """Is a box score filed for this bet's game: any player's line for his team that day (any team's, for a bet
+    that names none)? Cached per (sport, date) in ``cache``."""
+    key = (b["sport"], b["date"])
+    if key not in cache:
+        cache[key] = {str(r[0] or "").upper() for r in hist_conn.execute(
+            f"SELECT DISTINCT team FROM player_game_logs WHERE {where}", wargs)}
+    teams = cache[key]
+    # by his own team only where the bets and the box file a club under one code (the NBA's, engine/divisions);
+    # elsewhere any box filed that day says the day's boxes are being read
+    team = str((b["team"] if "team" in b.keys() else "") or "").upper() if b["sport"] in BOX_BY_TEAM else ""
+    return bool(teams) and (not team or team in teams)
+
+
+def reopen_boxless_voids(conn, hist_conn, never=()) -> int:
+    """Reopen the props the no-show sweep voided with no box score filed for the game (no reason noted, in a sport
+    the absent-player rule does not grade), from the last BOXLESS_LOOKBACK_DAYS days. They are graded, or voided
+    again, once the box lands. Never raises; the count reopened."""
+    import datetime as _d
+    since = (_d.date.today() - _d.timedelta(days=BOXLESS_LOOKBACK_DAYS)).isoformat()
+    try:
+        rows = conn.execute("SELECT * FROM bets WHERE status='void' AND why_note IS NULL AND date>=? "
+                            "AND player IS NOT NULL AND player<>''", (since,)).fetchall()
+    except Exception:                                         # noqa: BLE001
+        return 0
+    cache: dict = {}
+    ids = []
+    for b in rows:
+        if (b["sport"] in ABSENT_RULE_SPORTS or b["market"] in GAME_MARKETS or b["category"] in never
+                or not _ISO_DAY.match(str(b["date"] or ""))):
+            continue
+        where, wargs = _hist_where(b)
+        try:
+            if not _box_filed(hist_conn, b, cache, where, wargs):
+                ids.append(b["id"])
+        except Exception:                                     # noqa: BLE001
+            continue
+    for i in ids:
+        conn.execute("UPDATE bets SET status='open', pnl_units=NULL, pnl_dollars=NULL WHERE id=? AND status='void'",
+                     (i,))
+    if ids:
+        conn.commit()
+    return len(ids)
+
+
 @_audited("settle")
 def settle_from_history(conn, hist_conn, sport: str | None = None) -> int:
     """Auto-settle open bets straight from the history database.
@@ -7040,7 +7091,16 @@ def settle_from_history(conn, hist_conn, sport: str | None = None) -> int:
     NEVER_NOSHOW = GRADED_ELSEWHERE
     day_state: dict = {}
     day_players: dict = {}
+    day_teams: dict = {}
     voided = 0
+    # A FINAL WITH NO BOX SCORE VOIDED PLAYERS WHO PLAYED (3 December 2026). With ESPN refusing the box, the NBA's
+    # finals for 2 December came from BALLDONTLIE without player lines, every game of the day read final, and this
+    # sweep voided the props it could not find a line for (Keldon Johnson's rebounds, De'Aaron Fox's steals) as
+    # no-shows. Now a player is a no-show only when his team's box score is filed; and the ones voided with no box
+    # behind them are reopened here, to be graded when the box lands.
+    reopened = reopen_boxless_voids(conn, hist_conn, NEVER_NOSHOW)
+    if reopened:
+        print(f"  reopened {reopened} prop(s) voided as no-shows with no box score filed for the game")
     # Heal what the unguarded sweep already broke: a voided desk ticket
     # is always wrong (nothing legitimately voids predmarket rows today),
     # so reopen them for the exchange grader. Idempotent, no rows = free.
@@ -7082,6 +7142,8 @@ def settle_from_history(conn, hist_conn, sport: str | None = None) -> int:
                 f"WHERE {where}", wargs)}
         if normalize_name(b["player"]) in day_players[key]:
             continue            # he played — the normal settle path owns him
+        if not _box_filed(hist_conn, b, day_teams, where, wargs):
+            continue            # no box score filed for his game yet: a final alone is no word on who played
         conn.execute("UPDATE bets SET status='void', pnl_units=0, pnl_dollars=0 "
                      "WHERE id=?", (b["id"],))
         voided += 1
