@@ -276,9 +276,10 @@ No new source is needed for any of these: the tables are filled every night.
    with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
    two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against
    0.91), and a drive that stalls between the 31 and the 40 tries the long kick 44% of the time (the league's 37%);
-   the drives themselves are the league's (10.81 a side-game, the league's 10.81). The league's 15% counts overtime under its old rule, when a
-   touchdown on the first possession won it (59% of those games ended by three; 48% under the rule since 2025): in
-   regulation the league's games end by three 11.6% of the time, the sims' 9.5%. Two parts remain. Before the last
+   the drives themselves are the league's (10.81 a side-game, the league's 10.81). The league's 15% counts overtime
+   under its old rule, when a touchdown on the first possession won it (59% of those games ended by three; 48% under
+   the rule since 2025): in regulation the league's games end by three 11.6% of the time, the sims' 9.5%. Two parts
+   remain. Before the last
    five minutes the sims' margins are already off: level 5.0% of games with five left (the league's 6.2%), by three
    9.0% (9.5%), by 1-2 7.8% (6.5%). And the two-minute drill: the league's passers complete 56% behind late but for
    11.6 yards a catch (the sims' 10.8), so at the league's completion rate the sims' late comebacks fell short (a
@@ -290,6 +291,21 @@ No new source is needed for any of these: the tables are filled every night.
    +0.04: the sims have each game's pace and plan but no offence's day and no shared scoring air (the weather they
    take only from a forecast). Next: measure a side's day (its yards a play against its season's) and the shared part
    held out, and draw both, the margin's spread kept at the league's.
+2f. The NBA's margins have the league's spread but not its tails, and the two sides run together too much. The league's
+   2024-26 games (3,693, each side against its own season and the opponent's, home court in): a side's points spread
+   11.9 about that, the two sides' surprises run together +0.25 (points a possession +0.15; a game's possessions
+   swing 4.9 against the two seasons'), and the margin's kurtosis is 3.39, its share past 3 sds 0.62% (a normal
+   curve's 3.0 and 0.27%; the season averages' own error pulls both toward normal, so the league's own are fatter).
+   The sims' (the suite's match at p_home 0.55, 0.64, 0.80): a side 11.4-11.6, together +0.39-0.41 (points a
+   possession +0.27; possessions 4.5), margin sd 12.6 with kurtosis 2.87 and 0.27% past 3 sds, games 31 or more apart
+   1.5-3.7% (the league's 6% at its own spreads). RUBBER (each point of lead off the leader's shooting, to 25) holds
+   the margin's sd at the 12.5 the sims price by (Rules.wp_sd), and it is what ties the sides and thins the tails.
+   Tried: capped at a 12-point lead, sd 14.0, kurtosis 3.28, together +0.30, 31+ 5.3%; 0.008 capped at 12, sd 12.1,
+   kurtosis 3.11, together +0.46; 0.003 to 25, sd 14.2, kurtosis 3.02. Which is right turns on the margin's spread
+   about the closing spread, which only the box's NBA closes can give (the board fits its own margin sd there, not
+   published): at 12.5 the band stays and the tails want another mechanism (garbage time's benches running a big lead
+   on); at 13.5 or more the 12-point cap is the league's in every number above. The WNBA and college basketball share
+   RUBBER and would be measured the same way.
 3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
 4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,
    so an NBA game's 10,000 sims take about nine minutes of the clock. Tonight's NBA games wait behind college
