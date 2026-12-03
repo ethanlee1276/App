@@ -95,4 +95,6 @@ No new source is needed for any of these: the tables are filled every night.
 3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
 4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,
    so an NBA game's 10,000 sims take about nine minutes of the clock. Tonight's NBA games wait behind college
-   basketball's sixty, which leaves pages on older lines.
+   basketball's sixty, which leaves pages on older lines. On 3 December the lane got its own clock (launch.SIM_CLOCK_S):
+   it no longer sits idle through a half-hour board sweep between runs (on 2 December it sat from 23:14Z to 23:42Z,
+   and only two of the night's eleven NBA games were played again before the first tip).
