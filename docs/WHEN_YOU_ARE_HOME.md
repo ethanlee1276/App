@@ -9974,6 +9974,16 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **College football sims: scores spread like real college games'** (3 December; Ethan: "keep working harder on the
+  sims for all sports"). College's Sim Games drew none of the NFL's scoring air or each offence's own day, and without
+  college's closing lines it took a stand-in to say how wide its scores should spread: each season's games fitted by
+  each side's attack and defence, a fit that lands within a third of a point of the NFL's closing lines (the total
+  13.08 against 13.08, the margin 12.20 against 12.54). College's real games miss it by about 14.5 (margin) and 15.0
+  (total), the sims' by 14.2 and 14.5. Built (engine/simgame CFB_ENV_SD and CFB_DAY_SD, college's own): the margin
+  now spreads 14.5 and the total 14.9. A college offence's yards a throw swing more than the sims' (0.25 of their
+  average against 0.21), but a passer's own day big enough to match spread the margin to 16, so it waits. Measured
+  and put in the audit's order: the NFL's two sides' snaps run together less than the league's (2h), and the NBA's
+  rotation by the score (2i). The NFL plays as it did; every kept college game is played again.
 - **Basketball sims: the side behind fouls late as the league's does** (3 December; Ethan: "keep working harder on
   the sims for all sports"). The sims' side behind fouled every possession from a minute left at any lead of 4-10, so a
   winner by 7-10 shot 6.5 more free throws than its usual (the NBA's 1.3; college 5.9 against 2.7) and a lead of 4-6

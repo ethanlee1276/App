@@ -571,6 +571,7 @@ def engine_version(league: str):
         from engine import simdiamond as M
     else:
         from engine import simgame as M
+        return M.league_version(league)
     return M.VERSION
 
 
@@ -777,7 +778,7 @@ def main(argv=None) -> int:
             return out
 
         def key_of(inputs):
-            return SB.inputs_key(inputs, S.VERSION, trials)
+            return SB.inputs_key(inputs, S.league_version(league), trials)
 
         def run_one(g, inputs, tickets):
             return S.run(inputs, trials=trials, date=g["date"], props=SB.game_props(board, g), parlays=tickets,

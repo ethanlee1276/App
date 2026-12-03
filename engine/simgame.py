@@ -96,6 +96,16 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: the next score's kick and OT_TWO; 16: the kicks and the clock, FG_C, KICK_RANGE, HALF_TO_OFF, OOB_RUN and PEN_RO;
 #: 17: the game's scoring air and each side's day, ENV_SD and DAY_SD; 18: the soft defence late, PREVENT_YDS).
 VERSION = 18
+#: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
+#: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it.
+LEAGUE_VERSION = {"cfb": 19}
+
+
+def league_version(league: str) -> int:
+    """The VERSION a league's kept games are played by."""
+    return LEAGUE_VERSION.get(league, VERSION)
+
+
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -501,6 +511,20 @@ PACE_SD = 0.1
 #: the air alone at 0.045 tied the sides +0.09 and spread the total 13.4). College keeps its own game.
 ENV_SD = 0.025
 DAY_SD = 0.035
+#: COLLEGE'S OWN AIR AND DAY (2026-12-03). College's games had neither (they drew none of the NFL's). Without its
+#: closing lines, college's spread about the market is read as the NFL's was found: each season's games fitted by
+#: least squares (each side's attack and defence in points, a home edge, neutral sites none) and the misses' spread
+#: taken past the fit's own parameters. Fitted so, the NFL's 2021-26 games miss by 12.20 (margin) and 13.08 (total)
+#: where the closing lines miss by 12.54 and 13.08; college's 2022-25 games between two FBS sides (2,998) miss by
+#: 14.08 and 14.97, so its market's are about 14.5 and 15.0: a side 10.4, the two sides together +0.03. The sims'
+#: college games (the suite's match at six prices, 3,000 games each, landed on the price) spread a side 10.14, the
+#: total 14.51 and the margin 14.16 (+0.02 together); with CFB_ENV_SD and CFB_DAY_SD at 0.03 a side 10.32, the total
+#: 14.75, the margin 14.44 (+0.02). A college passer's yards a throw do swing more from game to game than the sims'
+#: (0.25 of their average against 0.21, a side throwing more than it runs, the NFL's 0.23 to its sims' 0.22), but a
+#: day of the passer's own large enough to reach it (0.12) spread a side 11.2 and the margin 16.0: the league's extra
+#: swing is mostly yards that move no score, and a passer's in-season changes no single game plays.
+CFB_ENV_SD = 0.03
+CFB_DAY_SD = 0.03
 PLAN_SD = 0.25
 #: TEMPO BY THE SCORE (2026-12-03). The seconds from one snap to the next, the first a run or a completed pass that
 #: stayed in bounds and kept the ball with nothing between them, against the 2024-26 regular seasons (nflverse): a
@@ -1273,11 +1297,13 @@ def play(rand, M, st, rec=None, rx=None):
     q, clock = 1, 900
     # the game's own tempo: some games are quick and some drag, for both teams at once
     pace = exp(PACE_SD * (rand() + rand() + rand() - 1.5) * 2.0) if PACE_SD else 1.0
-    # the game's scoring air (ENV_SD): both offences' day alike, as the team's efficiency enters (pack)
-    env = exp(ENV_SD * (rand() + rand() + rand() - 1.5) * 2.0) if ENV_SD and not cfb else 1.0
+    # the game's scoring air (ENV_SD): both offences' day alike, as the team's efficiency enters (pack); college's
+    # its own (CFB_ENV_SD, CFB_DAY_SD)
+    env_sd, day_sd = (CFB_ENV_SD, CFB_DAY_SD) if cfb else (ENV_SD, DAY_SD)
+    env = exp(env_sd * (rand() + rand() + rand() - 1.5) * 2.0) if env_sd else 1.0
     # and each offence's own day (DAY_SD), drawn apart for the two
-    env = ((env * exp(DAY_SD * (rand() + rand() + rand() - 1.5) * 2.0),
-            env * exp(DAY_SD * (rand() + rand() + rand() - 1.5) * 2.0)) if DAY_SD and not cfb else (env, env))
+    env = ((env * exp(day_sd * (rand() + rand() + rand() - 1.5) * 2.0),
+            env * exp(day_sd * (rand() + rand() + rand() - 1.5) * 2.0)) if day_sd else (env, env))
     env_c, env_s, env_b = ((env[0] ** 1.2, env[1] ** 1.2), (env[0] ** 1.5, env[1] ** 1.5),
                            (env[0] ** BREAK_GAM, env[1] ** BREAK_GAM))
     # each side's game plan: this week it leans to the pass, or to the run, more than its season does
@@ -3157,7 +3183,7 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
             td = round(sum(1 for i in range(n) if (a1 is not None and a1[i]) or (a2 is not None and a2[i])) / n, 4)
         players.append({"i": p, "name": name, "side": side, "pos": position, "lines": lines, "td": td})
     return {
-        "version": VERSION, "trials": n, "away": match.away, "home": match.home,
+        "version": league_version(match.league), "trials": n, "away": match.away, "home": match.home,
         "spread": match.spread, "total": match.total,
         "implied": {"away": round(match.target[0], 2), "home": round(match.target[1], 2)},
         "points": {"away": round(_mean(runs.away), 2), "home": round(_mean(runs.home), 2)},

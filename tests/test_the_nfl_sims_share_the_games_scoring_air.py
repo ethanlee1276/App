@@ -10,7 +10,8 @@ together +0.02 (yards a play +0.09), so the total spread 12.6 and the margin 12.
 side its plan, but no offence had a day of its own and nothing was both offences' alike (the officials, the field,
 the forecast's misses, both defences' form). What is held here:
   * the air is drawn once a game for both offences and each offence's day for it alone, and both act as its
-    efficiency does (the catch's odds and yards, the run's, the sack and the pick), college's game untouched;
+    efficiency does (the catch's odds and yards, the run's, the sack and the pick), college's game untouched (it
+    draws its own since: tests/test_college_football_sims_draw_their_own_air_and_day);
   * on the field (the suite's match at spreads of 1.5, 3, 6 and 9, its means landed on the price) a side's points,
     the two sides' tie, their yards a play's, the total and the margin are the league's about the close (the air
     alone, at 0.045, tied the sides +0.09 and spread the total 13.4);
@@ -83,8 +84,10 @@ def _tie(xs, ys) -> float:
 def test_the_air_is_shared_each_day_its_own_and_both_act_as_efficiency_does():
     assert 0.015 <= S.ENV_SD <= 0.035 and 0.025 <= S.DAY_SD <= 0.045
     src = (ROOT / "engine" / "simgame.py").read_text()
-    assert "env = exp(ENV_SD * (rand() + rand() + rand() - 1.5) * 2.0) if ENV_SD and not cfb else 1.0" in src
-    assert "env = ((env * exp(DAY_SD * (rand() + rand() + rand() - 1.5) * 2.0),\n" in src
+    # the NFL's own (college draws its own since: tests/test_college_football_sims_draw_their_own_air_and_day)
+    assert "env_sd, day_sd = (CFB_ENV_SD, CFB_DAY_SD) if cfb else (ENV_SD, DAY_SD)" in src
+    assert "env = exp(env_sd * (rand() + rand() + rand() - 1.5) * 2.0) if env_sd else 1.0" in src
+    assert "env = ((env * exp(day_sd * (rand() + rand() + rand() - 1.5) * 2.0),\n" in src
     for part in ("sk = sack[o] / env_s[o]", "intr[o] / env_c[o]", "rte[4] * rte[8] ** zq) / env_c[o]",
                  "rypc[o][ix] * env[o]", "rte[2] * env[o] + rte[3] * zq", "rte[5] * env[o] * (al - 1.0)",
                  "ubrk[o][ix] * env_b[o], uypr[o][ix] * env[o]"):

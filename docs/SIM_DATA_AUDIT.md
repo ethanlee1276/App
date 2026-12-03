@@ -357,6 +357,26 @@ No new source is needed for any of these: the tables are filled every night.
   spread the rates miss), so his points, rebounds and assists run together less than the league's (PRA 2.61 times its
   mean against 2.79). (tests/test_basketball_sims_foul_late_like_the_league.py)
 
+- The college football sims draw their own scoring air and each offence's own day (3 December; the NFL as it was).
+  College's games drew none of the NFL's (VERSION 17 kept college's game as it was). Without college's closing lines
+  its spread about the market was read as the NFL's was found: each season's games fitted by least squares (each
+  side's attack and defence in points, a home edge, neutral sites none) and the misses' spread taken past the fit's
+  own parameters. So fitted, the NFL's 2021-26 games miss by 12.20 (margin) and 13.08 (total) where their closing lines
+  miss by 12.54 and 13.08; college's 2022-25 games between two FBS sides (2,998) miss by 14.08 and 14.97, so college's
+  market's are about 14.5 and 15.0, a side's points 10.4 and the two sides together +0.03. The sims' college games
+  (the suite's match at six prices, 3,000 games each, landed on the price) spread a side 10.14, the total 14.51 and
+  the margin 14.16 (+0.02 together). College now draws its own (CFB_ENV_SD and CFB_DAY_SD, 0.03 each): a side 10.38,
+  the total 14.87 and the margin 14.49, +0.03 together (the test's 12,000 games). Measured beside it, each team's game
+  against its own season and the opponent's (2022-25): a college side's snaps move 0.142 of themselves from game to
+  game (the sims' 0.129; the NFL's 0.126, its sims' 0.136) and the two sides' snaps run together -0.35 (the sims'
+  -0.30; the NFL's -0.55, its sims' -0.29); a side that throws more than it runs varies its throws 0.22 of their
+  average, as the sims do, but its yards a throw swing 0.265 (about 0.25 past the opponent's own noise) against the
+  sims' 0.207 (the NFL's 0.235, its sims' 0.220). A day of the passer's own (his throws' catch, yards and sacks) at
+  0.12 brought the sims' yards a throw to 0.250 but spread a side 11.17 and the margin 16.05: the league's extra swing
+  is mostly yards that move no score, and a passer's own season changing, which no single game plays, so it was not
+  built. Only college's kept games are played again (league_version: college's 19, the NFL at football's 18).
+  (tests/test_college_football_sims_draw_their_own_air_and_day.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
@@ -436,6 +456,19 @@ No new source is needed for any of these: the tables are filled every night.
    them an NBA starter's minutes back to the league's 0.167 of themselves (the sims' 0.197), his rates carrying their
    own night. The whistle adds to the total's spread and the margin's tails, so it waits on 2f's closes; the
    rebounding and three-point nights move little of the score and come first.
+2h. Football's snaps a side. The NFL's two sides' snaps run together -0.29 in the sims against the league's -0.55
+   (2022-25 regular seasons, each team's game against its own season and the opponent's), a side's snaps move 0.136 of
+   themselves against 0.126, and a side that throws more than it runs varies its throws 0.216 of their average against
+   0.202 and its carries 0.29 against 0.256: the game's shared tempo (PACE_SD) carries the two sides together where the
+   league's tug over the clock pulls them apart. By the arithmetic, taking out a shared part of about 12 snaps squared
+   (what PACE_SD's 0.1 makes) leaves about the league's 0.124 and -0.55. The tempo carries part of the total's spread,
+   so each offence's day and the air would be refitted with it (2e). College's run the other way: its snaps move 0.142
+   and together -0.35, its sims' 0.129 and -0.30 (a wider tempo of its own is the one to try).
+2i. The NBA's rotation by the score (measured on 3 December, not built). Calling garbage time earlier brings the
+   starters' minutes by the final margin onto the league's (their miss 0.019 to 0.010 of the minutes), but it over-feeds
+   the men who play 10-20 minutes in blowouts; in close fourth quarters the sims give the bench 28 of the 60
+   player-minutes. How the league splits a close fourth between its starters and its bench needs the stints (who is on
+   the floor when), which the box scores do not carry.
 3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
 4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,
    so an NBA game's 10,000 sims take about nine minutes of the clock. Tonight's NBA games wait behind college
