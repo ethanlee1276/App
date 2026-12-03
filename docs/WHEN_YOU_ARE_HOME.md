@@ -9974,6 +9974,24 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **NFL sims: the clock runs at the league's pace by the score** (3 December; Ethan: "keep working harder on the
+  sims for all sports"). Measured on the 2024-26 regular seasons (nflverse; two snaps in a row by one offence, the
+  first a run or a completed pass that stayed in bounds and kept the ball, nothing between them): a level side's
+  snaps come 38.3 seconds apart; behind by 17 or more 36.6 in the third quarter, 32.2 early in the fourth and 31.7
+  with five to ten minutes left; behind by 9-16 with five to ten left 32.2; ahead by 17 or more 39.5-42.7. The
+  hurry: 19-23 seconds a snap in the game's last two minutes when behind, 26.3 in the two before the half (21-22
+  with one timeout or none, 27-28 with two or three); a side behind by a score with two to five minutes left
+  huddles (35.8). The sims took 39 seconds at every score until the last eight minutes, hurried at 15.6, and
+  hurried a side down a field goal with four minutes left (17.5). Built (engine/simgame): TEMPO_SHIFT, the league's
+  seconds by window and score added to the running clock's runoff (fitted once on the suite's match at spreads of 3
+  and 9, every ordinary cell within a second of the league's); the hurry HURRY_RO 12-21 seconds and HURRY_TO 5 more
+  with two timeouts or more (not in the game's last two minutes); MILK_RO 36-40 ahead in the last five; RUNOFF 28.5
+  to 26 so a side still runs 61 snaps (60.9-61.2; the league's 60.6-61.4). College football's clock is unchanged to
+  the bit (a test plays its games with the NFL's tempo moved). Still open: the winners' extra plays did not move
+  (plays and the margin +0.21-0.23, the league's +0.07); the sims' drives end as the league's do (punts 35%,
+  touchdowns 23% in 7.7 snaps), but a sim winner holds the ball longer (possession and the margin +0.56, the
+  league's +0.31; snaps a drive +0.27, +0.11). VERSION 12: every kept NFL and college file is played again
+  (college's to the same games). (tests/test_the_nfl_sims_keep_the_leagues_tempo_by_the_score.py)
 - **NFL sims: a game's players move together like the league's** (3 December; Ethan: "keep working harder on the
   sims for all sports"). The builder prices a same-game parlay off the sims' ties, so they were measured against the
   2023-25 regular seasons (nflverse; each player's yards about his own team-season's, the margin about the closing

@@ -84,8 +84,9 @@ CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: STUFF_SHARE, LINE_STOP and GOAL_STOP; 10: a throw into the end zone caught less often than one short of it, and a
 #: catch short of the goal stopped short of it, EZ_ODDS, SHORT_ODDS, YAC_STOP and ODDS_GOAL; 11: the game script by
 #: quarter and score, the lead back rested in a blowout and each back's part of the runs drawn each game, SCRIPT,
-#: REST_LEAD and BACK_SD).
-VERSION = 11
+#: REST_LEAD and BACK_SD; 12: the tempo by the score and the hurry at the league's pace, TEMPO_SHIFT, HURRY_RO,
+#: MILK_RO and RUNOFF).
+VERSION = 12
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -354,9 +355,37 @@ RECV_SHARE = 0.955
 #: each side's game plan swings its lean to the pass by PLAN_SD each game: snaps 8.2 a game, drives 3.1, margin
 #: 12.3, total 12.9, scores +0.05, attempts 1.57 of the average (the league's 1.5-1.8), passing yards 16-17
 #: (17-21), the lead back's carries 1.8-1.9 (1.7-1.9). (2,000 games of the suite's match at each setting.)
-RUNOFF, RUNOFF_SPREAD = 28.5, 11
+#:
+#: THE FIFTH PASS (2026-12-03, with the tempo by the score, TEMPO_SHIFT): the hurry at the league's pace and a
+#: side behind by a score huddling until the last two minutes left the games 58.5 snaps a team at 28.5 seconds;
+#: at 26 (the test teams, 1,500 games at 27, 26.5 and 26): 60.8, the level first half's gap 37 (the league's 38.3).
+RUNOFF, RUNOFF_SPREAD = 26.0, 11
 PACE_SD = 0.1
 PLAN_SD = 0.25
+#: TEMPO BY THE SCORE (2026-12-03). The seconds from one snap to the next, the first a run or a completed pass that
+#: stayed in bounds and kept the ball with nothing between them, against the 2024-26 regular seasons (nflverse): a
+#: side behind by 17 or more snaps 1.7 seconds sooner than a level one in the third quarter and 6 sooner early in the
+#: fourth (32 against 38); behind by 9-16 with five to ten minutes left 32; ahead by 17 or more 41-43. The sims took
+#: the same 39 seconds at every score until the last minutes, then hurried every snap in 16 (the league's hurry takes
+#: 19-23, its two-minute drill before the half 26), a side behind by a score with two to five minutes left too (the
+#: league's huddle: 36). The winners' extra plays (plays and the margin +0.20, the league's +0.07) did not move with
+#: the tempo: a sim winner holds the ball longer (docs/SIM_DATA_AUDIT.md, item 2b).
+#: TEMPO_SHIFT adds the league's seconds to the running clock's runoff by the window (the first half to its last two
+#: minutes, the third quarter, the fourth with more than ten minutes left, five to ten, two to five) and the score
+#: (as SCRIPT's bins): the league's gap less a level first half's (38.3), moved once by the suite's match (spreads of
+#: 3 and 9, 3,000 games) so the sims' gaps sit on the league's (each cell within 0.6). The hurry proper (the last
+#: two minutes of the half, of the game behind or level, the last five behind by 9 or more) takes HURRY_RO to
+#: HURRY_RO + HURRY_SPREAD, HURRY_TO more with two timeouts or more left (the league's: 21-22 seconds a snap with
+#: one or none, 27-28 with two or three) but in the game's last two minutes, where a side behind hurries whatever
+#: it holds (19-23); a side ahead in the last five minutes runs the play clock down (MILK_RO: 42-44 a snap).
+#: College football keeps its clock (it has no play file here to measure).
+TEMPO_SHIFT = ((-0.3, 0.1, 0.0, 0.0, 0.6, 1.1, 2.2),
+               (-1.4, -0.1, 0.2, 0.6, 0.4, 0.7, 1.6),
+               (-5.7, -1.7, 0.0, 0.7, 0.9, 1.9, 3.4),
+               (-5.2, -5.4, -0.1, 1.4, 2.0, 3.8, 5.2),
+               (-7.6, -12.3, -3.1, 2.2, 4.1, 5.5, 5.1))
+HURRY_RO, HURRY_SPREAD, HURRY_TO = 12, 10, 5
+MILK_RO, MILK_SPREAD = 36, 5
 #: A RECEIVER'S PART OF THE THROWS, GAME TO GAME (2026-12-03). Against his own last six games (2023-25, nflverse's
 #: player stats, the six games' own noise taken off) a receiver's targets move 1.18-1.31 times their average a game
 #: (1.31 at three a game, 1.23 at five, 1.18 at seven, 1.19 at nine); with the pace and the plans in, the sims' moved
@@ -1095,6 +1124,8 @@ def play(rand, M, st, rec=None, rx=None):
     ng = len(gr)
     exp, log, floor = math.exp, math.log, math.floor
     script = SCRIPT
+    tshift = TEMPO_SHIFT
+    hurry_ro, hurry_spread, hurry_to, milk_ro, milk_spread = HURRY_RO, HURRY_SPREAD, HURRY_TO, MILK_RO, MILK_SPREAD
     bis = bisect.bisect_right
     log_stuff = math.log(STUFF_RATIO)
     score = [0, 0]
@@ -1268,12 +1299,27 @@ def play(rand, M, st, rec=None, rx=None):
                              or (q == 5 and clock <= 120 and diff <= 0))
         milk = not cot and ((q == 4 and diff > 0 and clock <= 600) or (q >= 3 and diff >= 17))
         if running:
-            if hurry:
-                ro = 6 + int(8 * rand())
-            elif milk:
-                ro = 33 + int(6 * rand())
+            if cfb:
+                # college's clock as it was (its first downs stop it; no college play file to measure its tempo)
+                if hurry:
+                    ro = 6 + int(8 * rand())
+                elif milk:
+                    ro = 33 + int(6 * rand())
+                else:
+                    ro = int((ro_base + ro_spread * rand()) * pace * tempo[o])
+            elif hurry and (q != 4 or clock <= 120 or diff <= -9):
+                # the hurry proper (TEMPO_SHIFT): a side with two timeouts or more huddles a little, but not in
+                # the game's last two minutes
+                ro = hurry_ro + int(hurry_spread * rand()) + (hurry_to if to[o] >= 2 and (q == 2 or clock > 120)
+                                                              else 0)
+            elif milk and q == 4 and clock <= 300:
+                ro = milk_ro + int(milk_spread * rand())
             else:
-                ro = int((ro_base + ro_spread * rand()) * pace * tempo[o])
+                # the league's tempo by the window and the score (TEMPO_SHIFT); overtime at the ordinary pace
+                ro = int((ro_base + ro_spread * rand()) * pace * tempo[o]
+                         + (tshift[0 if q <= 2 else 1 if q == 3 else 2 if clock > 600 else 3 if clock > 300 else 4][
+                             0 if diff <= -17 else 1 if diff <= -9 else 2 if diff < 0 else 3 if diff == 0 else
+                             4 if diff <= 8 else 5 if diff <= 16 else 6] if q <= 4 else 0.0))
             if (q == 2 or q == 4) and not warned and clock > 120 >= clock - ro:
                 clock, warned, running = 120, True, False
                 if rec is not None:

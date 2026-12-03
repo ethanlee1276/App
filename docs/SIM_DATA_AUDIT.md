@@ -176,13 +176,28 @@ No new source is needed for any of these: the tables are filled every night.
   fourth-quarter blowout as the league's do, and each back's share of the carries moves from game to game. Still
   open: the sims' winners run more plays than the league's. (tests/test_the_nfl_sims_tie_their_players_like_the_league.py)
 
+- The NFL sims keep the league's tempo by the score. Against the 2024-26 regular seasons (two snaps in a row by one
+  offence, the first a run or a completed pass that stayed in bounds and kept the ball) a level side snaps every 38
+  seconds; a side far behind speeds up through the whole second half (behind by 17 or more: 36.6 in the third quarter,
+  32 early in the fourth) and a side far ahead slows (40-43). The sims ran 39 seconds at every score until the last
+  minutes, then hurried at 16 seconds a snap where the league's hurry takes 19-23 (26 in the two minutes before the
+  half, 27-28 with two timeouts left), and hurried a side down a field goal with four minutes left, which the league's
+  do not (36). The gap now follows the league's by quarter and score (every ordinary cell within a second), the hurry
+  runs at its pace and waits on the timeouts but in the game's last two minutes, and a side still runs 61 snaps.
+  College football's clock is unchanged, to the bit. The winners' extra plays did not move (plays and the margin
+  +0.21-0.23, the league's +0.07): see item 2b. (tests/test_the_nfl_sims_keep_the_leagues_tempo_by_the_score.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
    simgame_nba, simgame_cbb and simgame_nhl). Passer pairs wait for the lineups.
 2. Hockey's line matchups (who plays against whom), from the shift charts.
-2b. The NFL's tempo by the score: a trailing side hurries all second half, not only in the last minutes (the sims'
-   winners run more plays than the league's: plays and the margin +0.20, the league's +0.07).
+2b. The NFL's winners hold the ball longer than the league's. With the tempo by the score now the league's
+   (3 December) a sim winner still runs more plays (plays and the margin +0.21-0.23, the league's +0.07): its
+   possession tracks the margin +0.56 (the league's +0.31) and its snaps a drive +0.27 (+0.11), though the
+   sims' drives end as the league's do (punts 35%, touchdowns 23% in 7.7 snaps, field goals 17%). Next to
+   measure: where a winner's touchdowns start (the league's: 10% inside the 40, 52% from 70 or more out; the
+   sims' 8% and 45%) and how a drive's snaps spread within each kind of ending.
 3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
 4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,
    so an NBA game's 10,000 sims take about nine minutes of the clock. Tonight's NBA games wait behind college

@@ -162,7 +162,7 @@ def test_the_games_ties_sit_near_the_leagues():
 
 
 def test_every_kept_nfl_game_is_played_again():
-    assert S.VERSION == 11
+    assert S.VERSION >= 11     # 11 for this; 12 since (tests/test_the_nfl_sims_keep_the_leagues_tempo_by_the_score)
 
 
 if __name__ == "__main__":
