@@ -1,5 +1,6 @@
-"""The NFL sims keep the league's pace: a game's tempo spreads as the league's does, and each side's game plan leans
-to the pass or the run more some weeks than others (engine/simgame PACE_SD, PLAN_SD).
+"""The NFL sims keep the league's pace: a game's tempo spreads as the league's does, each side's game plan leans to
+the pass or the run more some weeks than others, and each receiver's part of the throws moves by his role
+(engine/simgame PACE_SD, PLAN_SD, TGT_SD_LO, TGT_SD_HI, target_swing).
 
 3 December, Ethan: "keep working harder on the sims for all sports. There's room too improve and be more accurate".
 Against the 2024-26 play-by-play a sim game's pace ran too loose: a side's snaps moved 9.9 a game where the league's
@@ -11,6 +12,9 @@ What is held here:
   * on the suite's match, played from the same seeds with the new settings and the old (0.2, none), a side's snaps
     and the two sides' drives spread as the league's do and less than before, the two scores move together less,
     and a passer's throws and the lead back's carries still swing as the league's do;
+  * each receiver's part of his side's throws is drawn each game, a depth man's swinging more than a first read's
+    (TGT_SD_LO, TGT_SD_HI), so a receiver's targets move as the league's do (1.18-1.31 times their average; the sims'
+    1.04-1.16);
   * the engine says it plays differently (VERSION 8), so every kept NFL and college game is played again.
 
 Run directly: `python3 tests/test_the_nfl_sims_keep_the_leagues_pace.py`
@@ -112,6 +116,59 @@ def test_a_passers_throws_and_a_backs_carries_swing_as_the_leagues_do():
         assert 1.35 <= _vm(xs) <= 1.85, (q, _vm(xs))      # the league's 1.5-1.8 (the narrower pace alone: 1.4)
     for b, xs in new["car"].items():
         assert 1.5 <= _vm(xs) <= 2.15, (b, _vm(xs))       # the league's 1.7-1.9
+
+
+def test_a_receivers_part_of_the_throws_swings_by_his_role():
+    assert S.target_swing(S.TGT_FULL) == S.TGT_SD_LO == 0.1
+    assert abs(S.target_swing(S.TGT_FULL - S.TGT_RANGE) - S.TGT_SD_HI) < 1e-12 and S.TGT_SD_HI == 0.3
+    xs = [S.target_swing(k / 100) for k in range(2, 40)]
+    assert xs == sorted(xs, reverse=True), "a depth man's part swings more than the first read's"
+    # the swung parts keep the listed receivers' whole part, near the goal and away from it
+    m, M = _RUN.get("m"), _RUN.get("M")
+    if M is None:
+        _games(S.PACE_SD, S.PLAN_SD)
+        m, M = _RUN["m"], _RUN["M"]
+    rcum, rcumz = M[5], M[6]
+    import random as _r
+    a, az = S._swing_targets(rcum, rcumz, _r.Random(7).random)
+    for c, n in zip(rcum + rcumz, a + az):
+        assert len(c) == len(n) and abs(c[-2] - n[-2]) < 1e-9 and n[-1] == 1.0
+        assert all(x <= y + 1e-12 for x, y in zip(n, n[1:]))
+    assert any(abs(x - y) > 1e-3 for x, y in zip(rcum[0], a[0])), "the parts moved"
+
+
+def test_targets_swing_as_the_leagues_do():
+    m = _RUN["m"] if "m" in _RUN else (_games(S.PACE_SD, S.PLAN_SD), _RUN["m"])[1]
+    recv = [i for i, p in enumerate(m.players) if p[2] in ("WR", "TE")]
+    on = _targets(S.TGT_SD_LO, S.TGT_SD_HI)
+    off = _targets(0.0, 0.0)
+    for i in recv:
+        assert _vm(on[i]) > _vm(off[i]) - 0.02, (m.players[i][0], _vm(on[i]), _vm(off[i]))
+        assert 1.08 <= _vm(on[i]) <= 1.42, (m.players[i][0], _vm(on[i]))    # the league's 1.18-1.31
+    assert sum(_vm(on[i]) for i in recv) / len(recv) > sum(_vm(off[i]) for i in recv) / len(recv) + 0.05
+
+
+def _targets(lo: float, hi: float, n: int = 1200) -> dict:
+    """Each player's targets over n games of the suite's match from the same seeds, the receivers' swing at
+    ``lo``/``hi``."""
+    key = ("tgt", lo, hi)
+    if key not in _RUN:
+        if "M" not in _RUN:
+            _games(S.PACE_SD, S.PLAN_SD)
+        m, M = _RUN["m"], _RUN["M"]
+        keep = (S.TGT_SD_LO, S.TGT_SD_HI)
+        S.TGT_SD_LO, S.TGT_SD_HI = lo, hi
+        out = {i: [] for i in range(len(m.players))}
+        try:
+            for g in range(n):
+                st = [0] * (len(m.players) * S.NS)
+                S.play(random.Random(50_000 + g).random, M, st)
+                for i in out:
+                    out[i].append(st[i * S.NS + S.TG])
+        finally:
+            S.TGT_SD_LO, S.TGT_SD_HI = keep
+        _RUN[key] = out
+    return _RUN[key]
 
 
 def test_every_kept_nfl_game_is_played_again():

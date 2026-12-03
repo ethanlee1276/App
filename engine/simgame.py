@@ -78,8 +78,8 @@ CAL_ROUNDS = 4
 CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: Bumped when a game plays differently, so every kept game is played again (5: the NFL's fouls, PENALTY_RATE; 6:
 #: the long plays, BREAK_ALPHA, YAC_ALPHA and CATCH_SIGMA; 7: a route's depth skewed and its catch by depth,
-#: `_depth_table`, simroutes.DEPTH_SKEW and CATCH_DEPTH; 8: the game's tempo narrowed and each side's game plan,
-#: PACE_SD and PLAN_SD).
+#: `_depth_table`, simroutes.DEPTH_SKEW and CATCH_DEPTH; 8: the game's tempo narrowed, each side's game plan and
+#: each receiver's part of the throws, PACE_SD, PLAN_SD and TGT_SD_LO/HI).
 VERSION = 8
 SEED = 2026
 
@@ -289,6 +289,15 @@ RECV_SHARE = 0.955
 RUNOFF, RUNOFF_SPREAD = 28.5, 11
 PACE_SD = 0.1
 PLAN_SD = 0.25
+#: A RECEIVER'S PART OF THE THROWS, GAME TO GAME (2026-12-03). Against his own last six games (2023-25, nflverse's
+#: player stats, the six games' own noise taken off) a receiver's targets move 1.18-1.31 times their average a game
+#: (1.31 at three a game, 1.23 at five, 1.18 at seven, 1.19 at nine); with the pace and the plans in, the sims' moved
+#: 1.04-1.16. Each man's part of his side's throws is now drawn each game by `target_swing`: TGT_SD_LO at a part of
+#: TGT_FULL and over, TGT_SD_HI at TGT_FULL - TGT_RANGE and under, the listed receivers' whole part kept. On the suite's
+#: game (2,000 games) 1.17-1.28 (0.12/0.35: 1.22-1.40), and his receiving yards follow (the first read's 20.2 times
+#: his average, the league's 19.5).
+TGT_SD_LO, TGT_SD_HI = 0.1, 0.3
+TGT_FULL, TGT_RANGE = 0.26, 0.2
 #: A play call's lean to the pass, against the team's own dropback share: the game's situations (third and long,
 #: trailing late) lean it back up, and the calibration steers each team's to its own box-score share.
 DROP_LEAN = 0.35
@@ -919,6 +928,35 @@ class Match:
 
 # ---- one game ----------------------------------------------------------------------------------
 
+def target_swing(share: float) -> float:
+    """The spread of a receiver's draw on his part of the throws a game, by his part of them over the season."""
+    return TGT_SD_LO + (TGT_SD_HI - TGT_SD_LO) * _clamp((TGT_FULL - share) / TGT_RANGE, 0.0, 1.0)
+
+
+def _swing_targets(rcum, rcumz, rand) -> tuple:
+    """Each side's receivers' cumulative parts of the throws (and of the throws near the goal), each man's part moved
+    by a draw of his own (target_swing), the listed receivers' whole part kept."""
+    out, outz = [], []
+    for c, cz in zip(rcum, rcumz):
+        k = len(c) - 1                                   # the last slot: the throws to no one listed
+        sh = [c[i] - (c[i - 1] if i else 0.0) for i in range(k)]
+        shz = [cz[i] - (cz[i - 1] if i else 0.0) for i in range(k)]
+        mult = [math.exp(target_swing(x) * 2.0 * (rand() + rand() + rand() - 1.5)) for x in sh]
+        a = sum(x * y for x, y in zip(sh, mult))
+        az = sum(x * y for x, y in zip(shz, mult))
+        f = (c[k - 1] / a) if k and a > 0 else 1.0
+        fz = (cz[k - 1] / az) if k and az > 0 else 1.0
+        n, nz, acc, accz = [], [], 0.0, 0.0
+        for x, xz, y in zip(sh, shz, mult):
+            acc += x * y * f
+            accz += xz * y * fz
+            n.append(acc)
+            nz.append(accz)
+        out.append(tuple(n) + (1.0,))
+        outz.append(tuple(nz) + (1.0,))
+    return tuple(out), tuple(outz)
+
+
 def play(rand, M, st, rec=None, rx=None):
     """One game. ``rand`` is a generator's ``random``; ``M`` a packed match; ``st`` a zeroed list of
     NS numbers a player, filled with every player's line. ``rec``, when a list, gets every play
@@ -941,6 +979,9 @@ def play(rand, M, st, rec=None, rx=None):
     # each side's game plan: this week it leans to the pass, or to the run, more than its season does
     plan = ((PLAN_SD * (rand() + rand() + rand() - 1.5) * 2.0, PLAN_SD * (rand() + rand() + rand() - 1.5) * 2.0)
             if PLAN_SD else (0.0, 0.0))
+    # each receiver's part of the throws this game: the plan's first reads and its depth men (target_swing)
+    if TGT_SD_HI:
+        rcum, rcumz = _swing_targets(rcum, rcumz, rand)
     recv1 = 1 if rand() < 0.5 else 0
     kick, safety_kick = 1 - recv1, False
     pos, yl, down, dist = recv1, 25, 1, 10

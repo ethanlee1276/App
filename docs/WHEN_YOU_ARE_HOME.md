@@ -9986,8 +9986,12 @@ order:
   side's own lean to the pass for the game (engine/simgame play(), `plan`): snaps 8.2, drives 3.1, margin 12.3,
   total 12.9, scores +0.05, attempts 1.57, passing yards 16-17, carries 1.8-1.9 (2,000 games each of 0.2/0, 0.1/0,
   0.1/0.2, 0.1/0.25, 0.1/0.3). The typical game shown is now matched on each side's field goals made as on its
-  touchdowns (a draw of five and five). VERSION 8: every kept NFL and college file is played again.
-  (tests/test_the_nfl_sims_keep_the_leagues_pace.py)
+  touchdowns (a draw of five and five). And each receiver's part of his side's throws is drawn each game by his
+  role (target_swing: TGT_SD_LO 0.1 at a 26% part and over, TGT_SD_HI 0.3 at 6% and under): his targets move
+  1.17-1.28 times their average where the league's, against his own last six games (2023-25), move 1.18-1.31 and
+  the sims' moved 1.04-1.16; the first read's receiving yards 20.2 times their average (the league's 19.5), the
+  tight end's and third receiver's still a little steady (17.5-18.2 against about 20). VERSION 8: every kept NFL
+  and college file is played again. (tests/test_the_nfl_sims_keep_the_leagues_pace.py)
 - **Hockey sims: the night's run of play** (3 December; Ethan: "keep working harder on the sims for all sports").
   Against the 2024-26 regular seasons' box scores (3,936 games), the sims already matched goals (total sd 2.41 vs
   2.32; margins 0/1/2/3 goals 7%/35%/18%/23% vs 7%/33%/20%/24%) and empty-net goals (0.41 vs 0.375 a game), but a

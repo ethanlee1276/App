@@ -149,8 +149,9 @@ No new source is needed for any of these: the tables are filled every night.
 - The NFL sims keep the league's pace. A game's tempo moved more than the league's (a side's plays, the game's
   possessions), so the two teams' scores rose and fell together and the margins ran a little close; it was also the
   only thing moving a passer's throws as much as the league's. The tempo is narrower now and each side has a game
-  plan of its own each week, leaning to the pass or the run: plays, possessions, totals and margins, a passer's
-  throws and a lead back's carries all move as the league's do. (tests/test_the_nfl_sims_keep_the_leagues_pace.py)
+  plan of its own each week, leaning to the pass or the run, and each receiver's part of the throws moves by his
+  role: plays, possessions, totals and margins, a passer's throws, a lead back's carries and a receiver's targets
+  all move as the league's do. (tests/test_the_nfl_sims_keep_the_leagues_pace.py)
 
 ## The order I would build next
 
