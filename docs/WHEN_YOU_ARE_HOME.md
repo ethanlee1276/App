@@ -9974,6 +9974,22 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Live scores carry on when ESPN goes quiet** (3 December; Ethan: "none of the nba games are showing they are
+  live. Fix that and make sure it's not affecting any other sport"). ESPN stopped answering the box at about 17:40Z
+  on 2 December, and fetch_text hands back its last copy on a failed ask without a word, so live_nba/nhl/cbb.json were
+  rewritten every few seconds around games frozen at that hour (NBA and NHL games "scheduled" an hour after tip,
+  college basketball's three "live" games stuck at lunchtime scores; their plays' wallclocks read 17:36-17:39Z).
+  Now: fetch.STALE_SERVED notes each failed ask that fell back to a copy (cleared by the next good ask) and
+  fetch.copy_age reads a copy's age; livescores.fetch_rows leaves LAST_READ (asked or copy only, the copy's age, the
+  failure) and takes copy_only; livescore_build marks a file `feed.espn: "quiet"` when the copy is older than
+  ESPN_STALE_S (180 s) after an ask, with espn_answered_at, espn_copy_s and espn_error (ESPN's own refusal, which is
+  how to see WHY: read `feed` on /data/live_nba.json), says so in `note`, asks ESPN once every ESPN_RETRY_S (60 s)
+  while quiet (the copy read in between), asks no plays, and lays a second feed over the copy: hockey the NHL's own
+  score feed (nhl_second, the box pass's own reads), the NBA and the NFL BALLDONTLIE (bdl_second, on the box's key,
+  one ask per BALLDONTLIE_TTL 30 s for the free plan's five a minute; without the key nothing changes). College
+  football, college basketball and the WNBA have no second feed: their files say since when. If BALLDONTLIE is not
+  on the box (`python3 -m engine.sources.balldontlie --probe`), the NBA waits on ESPN like the others.
+  (tests/test_live_scores_carry_on_when_espn_goes_quiet.py)
 - **The sims play the posted number; each kind shows its average** (3 December; Ethan's screenshot of MEM@DET's
   upset, "ONE OF 10,000 SIMS"). (1) engine/simgameboard.posted: a priced player's sim target is his projection moved
   toward the book's line by the share of the gap the posted chance keeps, m = line + (proj - line) * z(hit_prob) /

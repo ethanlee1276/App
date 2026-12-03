@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import re
 
-from .fetch import fetch_text, DataUnavailable, DEFAULT_AGENT
+from .fetch import fetch_text, DataUnavailable, DEFAULT_AGENT, STALE_SERVED, _cache_path, copy_age
 from ..models import LiveStatus
 
 ESPN_NFL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard"
@@ -440,20 +440,37 @@ def parse_espn_rows(data: dict, league: str = "nfl") -> list[dict]:
     return out
 
 
-def fetch_rows(league: str = "nfl", ttl: int = 30) -> list[dict]:
+def fetch_rows(league: str = "nfl", ttl: int = 30, copy_only: bool = False) -> list[dict]:
     """One league's live board. Raises `DataUnavailable` like its neighbours.
 
     ``ttl`` is short because this is read on the launcher's live clock;
     the caller decides how short. ESPN 403s an unfamiliar User-Agent, so
     the shared DEFAULT_AGENT is not optional here.
+
+    ``copy_only``: parse the copies kept from the last answers and ask
+    nothing — the live builder's read while ESPN is not answering, so a
+    refusing host is asked once a minute rather than every few seconds.
+    What was read is left in `LAST_READ`.
     """
     url = ESPN_SCOREBOARD.get(league)
     if not url:
         raise DataUnavailable(f"no ESPN scoreboard configured for {league!r}")
     base = url
     url += SCOREBOARD_QUERY.get(league, "")
-    text = fetch_text(url, f"espn_{league}_scoreboard.json", ttl=ttl,
-                      user_agent=DEFAULT_AGENT)
+    name = f"espn_{league}_scoreboard.json"
+    LAST_READ.pop(league, None)
+
+    def read(u: str, cache: str, keep: int) -> str:
+        if not copy_only:
+            return fetch_text(u, cache, ttl=keep, user_agent=DEFAULT_AGENT)
+        try:
+            return _cache_path(cache).read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            raise DataUnavailable(f"no kept copy of {cache}") from exc
+
+    text = read(url, name, ttl)
+    LAST_READ[league] = {"asked": not copy_only, "age_s": copy_age(name),
+                         "failed": dict(STALE_SERVED.get(name) or {}) or None}
     payload = json.loads(text)
     if league == "cfb":
         # ESPN CUTS THE COLLEGE ANSWER at about two dozen games whatever
@@ -463,10 +480,17 @@ def fetch_rows(league: str = "nfl", ttl: int = 30) -> list[dict]:
         # Those pages hold at least a minute: eleven asks every thirty
         # seconds is not a rate to put on the host every league reads.
         from .cfbdata import whole_slate
-        payload = whole_slate(payload, lambda gid: json.loads(fetch_text(
+        payload = whole_slate(payload, lambda gid: json.loads(read(
             f"{base}?groups={gid}&limit=900", f"espn_cfb_scoreboard_g{gid}.json",
-            ttl=max(int(ttl), CFB_GROUP_TTL), user_agent=DEFAULT_AGENT)))
+            max(int(ttl), CFB_GROUP_TTL))))
     return parse_espn_rows(payload, league)
+
+
+#: WHAT THE LAST `fetch_rows` OF EACH LEAGUE READ (2026-12-03): whether it asked ESPN or read the kept copy only,
+#: how old the copy it parsed is, and, when an ask failed and the copy stood in for it, what went wrong
+#: (fetch.STALE_SERVED). ESPN stopped answering the box at about 17:40Z on 2 December and nothing downstream could
+#: tell: the copy parsed like an answer. The live builder reads this to know an old copy from a live one.
+LAST_READ: dict = {}
 
 
 def fetch_live() -> dict[frozenset, LiveStatus]:

@@ -180,6 +180,7 @@ def fetch_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
         if url.endswith(".gz") or raw[:2] == b"\x1f\x8b":
             raw = gzip.decompress(raw)
         text = raw.decode("utf-8", errors="replace")
+        STALE_SERVED.pop(cache_name, None)
         # WRITTEN BESIDE, THEN SWAPPED IN. A plain write_text over the
         # cache file on a full disk (2026-10-01) left nflverse's games.csv
         # cut short, and every reader trusted the stub for its whole TTL:
@@ -198,9 +199,28 @@ def fetch_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
         return text
     except Exception as exc:  # network blocked / offline
         if path.exists():
+            STALE_SERVED[cache_name] = {"at": time.time(), "status": _status_of(exc),
+                                        "error": f"{type(exc).__name__}: {exc}"[:240]}
             return path.read_text(encoding="utf-8", errors="replace")
         raise DataUnavailable(f"Could not fetch {url}: {exc}",
                               status=_status_of(exc)) from exc
+
+
+#: WHY A COPY WAS HANDED BACK OLD (2026-12-03). `fetch_text` answers a failed ask with the last copy it kept, and
+#: says nothing: on 2 December ESPN stopped answering the box at about 17:40Z and every live scoreboard kept serving
+#: that copy, rewritten every few seconds with a fresh stamp, so the NBA's games read "7:00 PM" an hour after tip
+#: (Ethan: "none of the nba games are showing they are live"). Each failed ask that fell back to a copy is noted
+#: here under its cache name, with what went wrong, until an ask under that name next succeeds; `copy_age` says how
+#: old the copy is. A reader on a live clock checks both (livescore_build.build).
+STALE_SERVED: dict = {}
+
+
+def copy_age(cache_name: str, now: float | None = None) -> float | None:
+    """Seconds since the copy kept under ``cache_name`` was written, or None when there is none."""
+    try:
+        return max(0.0, (time.time() if now is None else now) - _cache_path(cache_name).stat().st_mtime)
+    except OSError:
+        return None
 
 
 def fetch_json(url: str, cache_name: str, ttl: int = DEFAULT_TTL,

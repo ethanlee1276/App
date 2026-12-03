@@ -45,6 +45,7 @@ import time as _time
 from pathlib import Path
 
 from engine.sources.fetch import DataUnavailable
+from engine.sources import livescores as _livescores
 from engine.sources.livescores import ESPN_SCOREBOARD, fetch_rows
 
 #: The scoreboard's cache: the score, the clock, the down and distance.
@@ -260,6 +261,301 @@ def _row(r: dict, league: str = "") -> dict:
     return out
 
 
+#: WHEN ESPN GOES QUIET (2026-12-03). On 2 December ESPN stopped answering the box at about 17:40Z and this builder
+#: never knew: `fetch_text` handed back the last copy it kept, the copy parsed like an answer, and every file was
+#: rewritten every few seconds with a fresh stamp around games frozen at that hour — the NBA's eleven read "7:00
+#: PM EST" an hour after tip, hockey's three the same, college basketball's three "live" games stuck in the second
+#: half since lunch (Ethan: "none of the nba games are showing they are live"). A scoreboard copy older than
+#: ESPN_STALE_S after an ask is ESPN not answering; the file says so (`feed`, `note`), ESPN is then asked once every
+#: ESPN_RETRY_S rather than every pass (the copy is read in between, and no game's plays are asked), and a league
+#: with a second feed takes its scores, clocks and finals from it: hockey from the NHL's own score feed (the one the
+#: box and rink passes already read), the NBA and the NFL from BALLDONTLIE (licensed, on its key, BALLDONTLIE_TTL
+#: apart for the free plan's five asks a minute). College football, college basketball and the WNBA have none yet:
+#: their files say ESPN has not answered since when, so the scores on them are from then.
+ESPN_STALE_S = 180
+ESPN_RETRY_S = 60
+BALLDONTLIE_TTL = 30
+#: An answer kept this long stands in when BALLDONTLIE refuses an ask (its plan's rate).
+BALLDONTLIE_KEEP_S = 300
+#: A game from the copy that started this long ago, and that no feed has live, is a day gone (ESPN quiet past one).
+GONE_AFTER_H = 18
+LEAGUE_WORDS = {"nfl": "NFL", "cfb": "college football", "nba": "NBA", "wnba": "WNBA", "nhl": "NHL",
+                "cbb": "college basketball"}
+SECOND_WORDS = {"nhl": "the NHL's own feed", "balldontlie": "BALLDONTLIE's feed"}
+
+
+def _stamp_at(t: float) -> str:
+    return _dt.datetime.fromtimestamp(t, _dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def espn_word(league: str, read: dict | None, was: dict, why: str, copy_only: bool) -> dict:
+    """What this pass learned of ESPN's scoreboard: ``{"espn": "ok" | "quiet", "espn_asked_at", "espn_copy_s",
+    "espn_answered_at", "espn_error"}``. ``read`` is `livescores.LAST_READ`'s word (None when the reader left none:
+    no copy at all, or a stand-in); ``was`` the last file's `feed`; ``why`` the failure that left no rows. ``{}``
+    when there is nothing to say (a stand-in reader that answered)."""
+    t = _time.time()
+    if read is None and not why:
+        return {}
+    asked = bool((read or {}).get("asked", not copy_only))
+    age = (read or {}).get("age_s")
+    failed = (read or {}).get("failed") or {}
+    error = failed.get("error") or (why if read is None else "") or (was.get("espn_error") if copy_only else "")
+    quiet = (age is not None and age > ESPN_STALE_S) or (read is None and bool(why))
+    word = {"espn": "quiet" if quiet else "ok",
+            "espn_asked_at": round(t if asked else float(was.get("espn_asked_at") or 0), 1)}
+    if age is not None:
+        word["espn_copy_s"] = int(age)
+        word["espn_answered_at"] = _stamp_at(t - age)
+    elif was.get("espn_answered_at"):
+        word["espn_answered_at"] = was["espn_answered_at"]
+    if quiet and error:
+        word["espn_error"] = str(error)[:240]
+    return word
+
+
+def _et_clock(stamp: str) -> str:
+    """"12:40 PM ET" for a UTC stamp, or "" when it will not read."""
+    try:
+        from zoneinfo import ZoneInfo
+        t = _dt.datetime.strptime(str(stamp), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=_dt.timezone.utc)
+        return t.astimezone(ZoneInfo("America/New_York")).strftime("%-I:%M %p ET")
+    except Exception:                                        # noqa: BLE001
+        return ""
+
+
+def quiet_note(league: str, feed: dict, src: str) -> str:
+    """The file's note while ESPN is quiet, in the reader's words (the Live tab shows it on an empty shelf)."""
+    since = _et_clock(feed.get("espn_answered_at") or "")
+    lg = LEAGUE_WORDS.get(league, league.upper())
+    head = (f"ESPN's {lg} scoreboard has not answered since {since}" if since
+            else f"ESPN's {lg} scoreboard is not answering")
+    if src:
+        return f"{head}; the scores and clocks come from {SECOND_WORDS.get(src, src)}, and the plays wait for ESPN."
+    return f"{head}, so the scores here are from then."
+
+
+def _int(v):
+    try:
+        return None if v is None or v == "" else int(round(float(v)))
+    except (TypeError, ValueError):
+        return None
+
+
+#: Hockey's periods as ESPN writes them on a live card (the page turns P4 into OT and P5 into the shootout).
+NHL_PERIOD = {"OT": "P4", "SO": "P5"}
+
+
+def nhl_live(r: dict) -> dict | None:
+    """The live block for one row of the NHL's score feed (`nhldata.parse_score_day`), or None before the start."""
+    if r.get("live"):
+        label, _, rest = str(r.get("clock") or "").partition(" ")
+        rest = rest.strip()
+        hold = "Intermission" if rest == "INT" else ""
+        return {"state": "live", "home_score": _int(r.get("live_home_score")),
+                "away_score": _int(r.get("live_away_score")), "period": NHL_PERIOD.get(label, label),
+                "clock": "" if hold else rest, "hold": hold, "detail": ""}
+    if r.get("final"):
+        end = str(r.get("ended_in") or "")
+        return {"state": "final", "home_score": _int(r.get("home_score")), "away_score": _int(r.get("away_score")),
+                "period": "Final" + (f"/{end}" if end in ("OT", "SO") else ""), "clock": "", "hold": "",
+                "detail": ""}
+    return None
+
+
+def nhl_second(league: str = "nhl", fetch_day=None, today: _dt.date | None = None) -> dict:
+    """{(away, home): game} off the NHL's own score feed, today's and yesterday's on the Eastern clock."""
+    if fetch_day is None:
+        from engine.sources import nhldata
+        from engine.sources.fetch import fetch_json
+
+        def fetch_day(d):
+            return fetch_json(f"{nhldata.API}/score/{d}", f"nhl_live_score_{d}.json", ttl=NHL_BOX_TTL)
+    out = {}
+    for key, r in _nhl_feed(fetch_day, today).items():
+        out[key] = {"id": r.get("game_id"), "home": r.get("home"), "away": r.get("away"),
+                    "home_name": r.get("home_name") or "", "away_name": r.get("away_name") or "",
+                    "start": r.get("start") or "", "live": nhl_live(r)}
+    return out
+
+
+_BDL_CLOCK = re.compile(r"\d{1,2}:\d{2}(?:\.\d)?|\b\d{1,2}\.\d\b")
+_BDL_ISO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
+
+
+def bdl_live(g: dict) -> dict | None:
+    """The live block for one of BALLDONTLIE's games (`balldontlie.normalize`), or None before the start."""
+    state, p = g.get("state"), _int(g.get("period")) or 0
+    if state == "live":
+        status = str(g.get("status") or "").lower()
+        hold = "Halftime" if "half" in status else ("End of period" if status.startswith("end") else "")
+        tick = _BDL_CLOCK.findall(str(g.get("clock") or ""))
+        return {"state": "live", "home_score": _int(g.get("home_score")), "away_score": _int(g.get("away_score")),
+                "period": f"Q{p}" if p else "", "clock": "" if hold else (tick[-1] if tick else ""), "hold": hold,
+                "detail": ""}
+    if state == "final":
+        return {"state": "final", "home_score": _int(g.get("home_score")), "away_score": _int(g.get("away_score")),
+                "period": "Final" + ("/OT" if p > 4 else ""), "clock": "", "hold": "", "detail": ""}
+    return None
+
+
+def bdl_code(league: str, code) -> str:
+    """BALLDONTLIE's club code as the board writes it (the NFL's WSH and LAR are the board's WAS and LA)."""
+    c = str(code or "").strip().upper()
+    if not c:
+        return ""
+    if league == "nfl":
+        c = _livescores.ESPN_ABBR.get(c, c)
+    from engine import divisions
+    return divisions.canonical(league, c)
+
+
+def bdl_second(league: str, ask=None, today: _dt.date | None = None, cache_dir: Path | None = None) -> dict:
+    """{(away, home): game} off BALLDONTLIE for the NBA or the NFL, today's and yesterday's on the Eastern clock.
+    ``{}`` without a key. One ask a BALLDONTLIE_TTL, kept on disk between passes (each pass is its own process);
+    an ask it refuses (its plan's rate) leaves the last answer standing for BALLDONTLIE_KEEP_S."""
+    from engine.sources import balldontlie as BDL
+    from engine.sources.fetch import CACHE_DIR
+    if league not in BDL.SPORTS:
+        return {}
+    if ask is None:
+        if not BDL.enabled():
+            return {}
+        ask = BDL.games
+    day = today or _et_today()
+    path = Path(cache_dir or CACHE_DIR) / f"bdl_{league}_live.json"
+    games, age = None, None
+    try:
+        age = _time.time() - path.stat().st_mtime
+        if age < BALLDONTLIE_TTL:
+            games = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    if games is None:
+        try:
+            games = ask(league, [(day - _dt.timedelta(days=1)).isoformat(), day.isoformat()])
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(path.name + ".tmp")
+            tmp.write_text(json.dumps(games), encoding="utf-8")
+            os.replace(tmp, path)
+        except Exception:                                    # noqa: BLE001
+            try:
+                games = json.loads(path.read_text(encoding="utf-8")) if age is not None and age < BALLDONTLIE_KEEP_S \
+                    else []
+            except (OSError, ValueError):
+                games = []
+    out = {}
+    for g in games or []:
+        if not isinstance(g, dict):
+            continue
+        away, home = bdl_code(league, g.get("away")), bdl_code(league, g.get("home"))
+        if not away or not home:
+            continue
+        status = str(g.get("status") or "")
+        out[(away, home)] = {"id": g.get("id"), "home": home, "away": away,
+                             "home_name": g.get("home_name") or "", "away_name": g.get("away_name") or "",
+                             "start": status if _BDL_ISO.match(status) else "", "live": bdl_live(g)}
+    return out
+
+
+#: Each league's second feed, read only while ESPN is quiet: (reader, the source's name on the file).
+SECOND_FEEDS = {"nhl": (nhl_second, "nhl"), "nba": (bdl_second, "balldontlie"), "nfl": (bdl_second, "balldontlie")}
+
+
+def second_feed(league: str) -> tuple:
+    """({(away, home): game}, source) from the league's second feed, or ({}, "") when it has none or it failed."""
+    entry = SECOND_FEEDS.get(league)
+    if not entry:
+        return {}, ""
+    reader, src = entry
+    try:
+        got = reader(league) or {}
+    except Exception:                                        # noqa: BLE001
+        got = {}
+    return got, (src if got else "")
+
+
+def _et_day(start: str) -> _dt.date | None:
+    """The Eastern date of an ISO start, or None when it will not read."""
+    try:
+        from zoneinfo import ZoneInfo
+        t = _dt.datetime.fromisoformat(str(start).replace("Z", "+00:00"))
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=_dt.timezone.utc)
+        return t.astimezone(ZoneInfo("America/New_York")).date()
+    except Exception:                                        # noqa: BLE001
+        return None
+
+
+def _started_h(start: str) -> float | None:
+    try:
+        t = _dt.datetime.fromisoformat(str(start).replace("Z", "+00:00"))
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=_dt.timezone.utc)
+        return (_dt.datetime.now(_dt.timezone.utc) - t).total_seconds() / 3600
+    except (TypeError, ValueError):
+        return None
+
+
+def _lay(g: dict, lv: dict, league: str, src: str) -> None:
+    """The second feed's state, score, period and clock onto one game's live block; the copy's football spot,
+    timeouts and win chance go (they are as old as the copy), and a live game's chance is read again."""
+    live = g["live"]
+    for k in ("state", "home_score", "away_score", "period", "clock", "detail"):
+        live[k] = lv.get(k, live.get(k))
+    if lv.get("hold"):
+        live["hold"] = lv["hold"]
+    else:
+        live.pop("hold", None)
+    for k in ("yard_line", "possession", "timeouts", "win_prob"):
+        live.pop(k, None)
+    if live["state"] == "live":
+        from types import SimpleNamespace
+        wp = _win_prob(league, SimpleNamespace(period=live["period"], clock=live["clock"],
+                                               home_score=live["home_score"], away_score=live["away_score"]),
+                       g.get("home") or "", g.get("away") or "")
+        if wp:
+            live["win_prob"] = wp
+    g["scores_from"] = src
+
+
+def overlay_second(games: list, second: dict, league: str, src: str) -> int:
+    """Lay the second feed onto the copy's games (matched on AWAY@HOME, the merge key), add today's games the
+    copy never had (a new day while ESPN is quiet), and drop the copy's games from a day gone. Returns how many
+    games the second feed spoke for."""
+    today = _et_today()
+    seen, n = set(), 0
+    for g in games:
+        key = (g.get("away"), g.get("home"))
+        r = second.get(key)
+        if r is None:
+            continue
+        seen.add(key)
+        if r.get("live"):
+            _lay(g, r["live"], league, src)
+            n += 1
+    for key, r in second.items():
+        if key in seen:
+            continue
+        lv, start = r.get("live"), str(r.get("start") or "")
+        if not (lv and lv.get("state") == "live") and _et_day(start) != today:
+            continue
+        g = {"event_id": f"{src}-{r.get('id')}", "home": r.get("home"), "away": r.get("away"),
+             "home_name": r.get("home_name") or "", "away_name": r.get("away_name") or "",
+             "live": {"state": "scheduled", "home_score": None, "away_score": None, "period": "", "clock": "",
+                      "detail": "", "start_time": start}}
+        if lv:
+            _lay(g, lv, league, src)
+        games.append(g)
+        n += 1
+    keep = []
+    for g in games:
+        h = _started_h(g["live"].get("start_time") or "")
+        if g["live"].get("state") == "live" or h is None or h < GONE_AFTER_H:
+            keep.append(g)
+    games[:] = keep
+    return n
+
+
 def build(league: str, pbp_dir: Path | None = None,
           prev: dict | None = None) -> dict:
     """`{"games": [...], "generated_at": ...}` — or an honest empty board.
@@ -276,18 +572,38 @@ def build(league: str, pbp_dir: Path | None = None,
     "showed nothing on opening Saturday and both logs lied about it".
     """
     now = utc_stamp()
+    # ESPN QUIET: the last file said so, and it was asked under ESPN_RETRY_S ago — read the kept copy, ask nothing.
+    was = ((prev or {}).get("feed") or {}) if isinstance(prev, dict) else {}
+    copy_only = (was.get("espn") == "quiet"
+                 and _time.time() - float(was.get("espn_asked_at") or 0) < ESPN_RETRY_S)
+    _livescores.LAST_READ.pop(league, None)
+    rows, why = None, ""
     try:
-        rows = fetch_rows(league, ttl=TTL)
+        rows = fetch_rows(league, ttl=TTL, copy_only=True) if copy_only else fetch_rows(league, ttl=TTL)
     except DataUnavailable as exc:
-        return {"generated_at": now, "league": league, "games": [],
-                "note": f"{league.upper()} scoreboard unreachable — {exc}"}
+        why = f"{league.upper()} scoreboard unreachable — {exc}"
     except Exception as exc:                                 # noqa: BLE001
-        return {"generated_at": now, "league": league, "games": [],
-                "note": f"{league.upper()} scoreboard unreadable — "
-                        f"{type(exc).__name__}: {exc}"}
-    games = [_row(r, league) for r in rows]
+        why = (f"{league.upper()} scoreboard unreadable — "
+               f"{type(exc).__name__}: {exc}")
+    feed = espn_word(league, _livescores.LAST_READ.get(league), was, why, copy_only)
+    quiet = feed.get("espn") == "quiet"
+    second, src = second_feed(league) if quiet else ({}, "")
+    if rows is None and not second:
+        out = {"generated_at": now, "league": league, "games": [], "note": why}
+        if quiet:
+            out["feed"] = feed
+        return out
+    games = [_row(r, league) for r in rows or []]
+    if second:
+        feed["scores_from"] = src
+        feed["second_games"] = overlay_second(games, second, league, src)
     games.sort(key=lambda g: (g["live"]["start_time"] or "", g["event_id"]))
     out = {"generated_at": now, "league": league, "games": games}
+    if quiet:
+        out["feed"] = feed
+        out["note"] = quiet_note(league, feed, src)
+    elif feed:
+        out["feed"] = feed
     # A player's birthday on his game (engine/rosters.attach_birthdays,
     # Real's touch) — first, so the deep files written below carry it too.
     try:
@@ -295,6 +611,14 @@ def build(league: str, pbp_dir: Path | None = None,
         attach_birthdays(games, league, Path(pbp_dir).parent if pbp_dir else OUT)
     except Exception:                                        # noqa: BLE001
         pass
+    # NO PLAYS ASKED OF A HOST THAT IS NOT ANSWERING: each live game's summary would fail as the scoreboard did (or
+    # hand back its own old copy), on every pass. The page says the play feed could not be reached and keeps the
+    # score; hockey's rink still comes from the league's own feed (nhl_rink_pass).
+    if quiet:
+        for g in games:
+            g["plays_state"] = "unreachable" if g["live"]["state"] == "live" else "idle"
+        out["plays_note"] = "ESPN not answering — no plays asked"
+        return out
     out["plays_note"] = attach_plays(games, league, pbp_dir=pbp_dir,
                                      prev=prev)
     return out

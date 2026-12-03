@@ -6,7 +6,8 @@ public scoreboard in every league but MLB, a feed nobody licensed to us
 the same games' scores under an API key. The research paper's data item
 was this client and a logger that reads the two feeds side by side
 (engine/feedlatency), with one rule: a league moves to the licensed feed
-only where it is as fast or faster. Nothing on the site reads this yet.
+only where it is as fast or faster. Since 3 December the live scoreboards read the NBA's and the
+NFL's games from it while ESPN is not answering (livescore_build.SECOND_FEEDS).
 
 READ FROM THE OFFICIAL SDK. docs.balldontlie.io is outside the build
 session's network, and a client written against an API nobody has read
