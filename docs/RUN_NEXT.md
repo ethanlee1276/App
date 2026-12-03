@@ -17,7 +17,9 @@ Ethan's standing ask: keep making every sport's sims more accurate, driven by re
 
 Pushed on 3 December at 12:18Z (if gate 1136 was green, else only 2550f027): college football's own scoring air
 and day, basketball's side nights from deep and on the glass, football starters' early exits (QB_EXIT, QB_PULL,
-BACKUP_DAY), and the out list reading "on a reserve list" anywhere in a status (Puka Nacua played in the Rams' sim).
+BACKUP_DAY), and the out list reading "on a reserve list" anywhere in a status (Puka Nacua played in the Rams' sim); then (13:45Z) the NFL sims
+read each club's reserve lists off the roster file (simgameboard.reserve_list/reserve_rows): the weekly injury report never
+carries a man on IR, so Puka still played until then.
 
 Paused to save usage (turn back on when work resumes; they fire into this session): "Check the sims' first graded
 games" (trig_012W7ezSf2FCtVMmzYtViB6g), "Read the first basketball zone and hockey map verdicts"

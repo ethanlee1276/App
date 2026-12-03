@@ -1568,7 +1568,7 @@ def test_the_page_names_who_the_sims_play_without_and_through_a_tag():
                     "in": [["Guard Two", "HOM", "day-to-day"], ["Wing Three", "AWY", "probable"]]}, note
     assert SB.injury_note(None, roster, ("AWY", "HOM")) == {"out": [], "in": []}
     src = (ROOT / "simgame_build.py").read_text(encoding="utf-8")
-    assert 'doc["injuries"] = SB.injury_note(raw_game(board, g), doc.get("roster"), (g["away"], g["home"]))' in src
+    assert 'doc["injuries"] = SB.injury_note(raw_game(board, g), doc.get("roster"), (g["away"], g["home"]),' in src
     import simgame_build as B
     board = {"games": [{"home": "HOM", "away": "AWY", "date": "2099-01-01", "scan": raw["scan"]},
                        {"home": "HOM", "away": "AWY", "date": "2099-01-08"}]}

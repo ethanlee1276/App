@@ -173,7 +173,44 @@ INJURY_NOTE_MAX = 8
 #: Words that rule a man out wherever they stand in his status (2026-12-03; Ethan: Puka Nacua, out for the season,
 #: still played in the Rams' sim: the injury report read him "on a reserve list", which starts with none of OUT_WORDS).
 OUT_ANYWHERE = ("reserve", "suspended", "suspension", "inactive", "out for season", "out for the season",
-                "season ending", "out indefinitely", "not with team", "injured list")
+                "season ending", "out indefinitely", "not with team", "injured list", "pup", "pup list", "nfi",
+                "non football injury")
+#: The roster file's club codes where they differ from the board's (nflverse's "LA" for the Rams).
+_CLUB = {"LAR": "LA", "STL": "LA", "WSH": "WAS", "JAC": "JAX", "LVR": "LV", "OAK": "LV", "SD": "LAC"}
+
+
+def reserve_list(league: str, season) -> dict:
+    """``{(club, folded name): words}``: the NFL's reserve lists off the roster file (engine/sources/nflverse
+    .reserve_index), {} for another league or when the roster cannot be read. 3 December (Ethan): Puka Nacua, on
+    injured reserve for the season, still played in the Rams' sim and the page did not list him out: the weekly
+    injury report the sims read never carries a man on a reserve list."""
+    if league != "nfl" or not season:
+        return {}
+    try:
+        from .sources.nflverse import reserve_index
+        return dict(reserve_index(int(season)) or {})
+    except Exception:                                        # noqa: BLE001
+        return {}
+
+
+def reserve_rows(reserve: dict | None, logs: dict, codes) -> list:
+    """The injury rows (``injury_rows``' shape) of each man on his club's reserve list who played for it in the logs
+    the sims read, by the logs' own spelling of his name: the sims play without him and the page lists him out."""
+    if not reserve:
+        return []
+    by = {(_CLUB.get(str(t).upper(), str(t).upper()), _norm(n)): w for (t, n), w in reserve.items()}
+    rows = []
+    for code in codes:
+        club, seen = _CLUB.get(str(code).upper(), str(code).upper()), set()
+        for _s, _w, g in (logs.get(code) or {}).get("games") or []:
+            for p in g:
+                k = _norm(p)
+                if k in seen:
+                    continue
+                seen.add(k)
+                if (club, k) in by:
+                    rows.append({"player": p, "team": code, "status": by[(club, k)], "cleared": False})
+    return rows
 
 
 def _words(text) -> str:
@@ -205,7 +242,7 @@ def injury_rows(raw: dict | None) -> list:
     return rows
 
 
-def injury_note(raw: dict | None, roster: list | None, codes: tuple) -> dict:
+def injury_note(raw: dict | None, roster: list | None, codes: tuple, extra: list | None = None) -> dict:
     """``{"out": [[player, team, status]], "in": [[player, team, status]]}``: each listed man the game's sims play
     without (out, doubtful, on injured reserve, suspended), and each listed man they play (questionable, probable,
     day-to-day, or active after the inactives: "active"), off `injury_rows`. ``roster``: the file's ([name, side, ...],
@@ -217,7 +254,7 @@ def injury_note(raw: dict | None, roster: list | None, codes: tuple) -> dict:
         except (TypeError, ValueError, IndexError):
             continue
     out, listed, seen = [], [], set()
-    for r in injury_rows(raw):
+    for r in injury_rows(raw) + list(extra or []):           # extra: reserve_rows, the reserve lists' men
         k = _norm(r["player"])
         if not k or k in seen:
             continue

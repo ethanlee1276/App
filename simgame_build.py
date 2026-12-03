@@ -713,6 +713,7 @@ def main(argv=None) -> int:
         conn.close()
     t_data = time.monotonic()
     faces = SB.faces(board)
+    reserve: dict = {}                         # the NFL's reserve lists, read in its branch below
     if hockey:
         proj = RB.projections(board)
         xgf = RB.xg_fn(xg_model)
@@ -770,12 +771,14 @@ def main(argv=None) -> int:
     else:
         out = SB.out_players(injuries, league)
         proj, tds = SB.projections(board), SB.td_chances(board)
-
-        def make_inputs(g):
-            return SB.game_inputs(g, logs, proj, tds, out, board, routes, league)
+        # the NFL's reserve lists (the weekly injury report never carries them): each club's men on one are out
+        reserve = SB.reserve_list(league, latest)
 
         def outs_of(g):
-            return out
+            return out | {SB._norm(r["player"]) for r in SB.reserve_rows(reserve, logs, (g["away"], g["home"]))}
+
+        def make_inputs(g):
+            return SB.game_inputs(g, logs, proj, tds, outs_of(g), board, routes, league)
 
         def key_of(inputs):
             return SB.inputs_key(inputs, S.league_version(league), trials)
@@ -889,7 +892,8 @@ def main(argv=None) -> int:
         # the builder's pairs with their legs spelled out, so the record can grade whether they rode together
         doc["pair_legs"] = S.pair_legs(doc.get("legs"), doc.get("pairs"))
         # who the game's sims play without and who they play through a tag (the page says so, beside its warning)
-        doc["injuries"] = SB.injury_note(raw_game(board, g), doc.get("roster"), (g["away"], g["home"]))
+        doc["injuries"] = SB.injury_note(raw_game(board, g), doc.get("roster"), (g["away"], g["home"]),
+                                         SB.reserve_rows(reserve, logs, (g["away"], g["home"])) if reserve else None)
         doc.update({"key": key, "date": g["date"], "kickoff": g["kickoff"],
                     "built_at": dt.datetime.now().isoformat(timespec="seconds"),
                     "picks_seen": sorted(set(map(pick_id, picks_of[fname]))),

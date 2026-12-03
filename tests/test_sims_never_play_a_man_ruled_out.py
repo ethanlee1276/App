@@ -220,6 +220,29 @@ def test_a_man_on_a_reserve_list_is_out_in_every_sport():
     assert "Puka Nacua" not in (SB.projections({"recommendations": [row]}).get("LAR") or {})
 
 
+def test_an_nfl_man_on_his_clubs_reserve_list_sits_and_is_listed_out():
+    # 3 December, Ethan, again: Puka Nacua still played in the Rams' sim and the page did not list him out. The weekly
+    # injury report never carries a man on a reserve list; the roster file does (nflverse.reserve_index, "LA" for the
+    # Rams), so the build reads it: his club's men on one sit, by club (another club's same name plays)
+    from engine import simgameboard as SB
+    res = {("LA", "puka nacua"): "on injured reserve", ("KC", "a back"): "on the PUP list",
+           ("JAX", "josh allen"): "on injured reserve"}
+    logs = {"LAR": {"games": [(2025, 9, {"Puka Nacua": {"targets": 9.0}, "Davante Adams": {"targets": 8.0}})]},
+            "KC": {"games": [(2025, 9, {"A Back": {"rush_att": 3.0}})]},
+            "BUF": {"games": [(2025, 9, {"Josh Allen": {"pass_att": 30.0}})]}}
+    rows = SB.reserve_rows(res, logs, ("KC", "LAR"))
+    assert {(r["player"], r["team"]) for r in rows} == {("Puka Nacua", "LAR"), ("A Back", "KC")}
+    assert SB.reserve_rows(res, logs, ("BUF", "MIA")) == [], "the Bills' Josh Allen plays"
+    note = SB.injury_note({}, [["Davante Adams", 1]], ("KC", "LAR"), rows)
+    assert ["Puka Nacua", "LAR", "on injured reserve"] in note["out"], note
+    assert SB.reserve_list("nba", 2025) == {} and SB.reserve_list("nfl", None) == {}
+    src = (ROOT / "simgame_build.py").read_text()
+    assert "reserve = SB.reserve_list(league, latest)" in src
+    assert 'return out | {SB._norm(r["player"]) for r in SB.reserve_rows(reserve, logs, (g["away"], g["home"]))}' in src
+    assert "return SB.game_inputs(g, logs, proj, tds, outs_of(g), board, routes, league)" in src
+    assert "SB.reserve_rows(reserve, logs, (g[\"away\"], g[\"home\"])) if reserve else None)" in src
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:
