@@ -2332,6 +2332,65 @@ def _kick_sim() -> str:
     return _kick_lane("sim")
 
 
+#: THE SIM LANE'S OWN CLOCK (2026-12-03). The lane was started only at the top of each board cycle (`_kick_sim` in the
+#: loop), and on a busy night a cycle runs half an hour: on 2 December its run ended at 23:14Z, its SIM_LANE_S spent,
+#: and the next began only at 23:42Z, when a restart began a cycle, so none of the night's eleven NBA games was played
+#: again before the first tip. Like the settle lane's, it now has a clock of its own: while a league has games left to
+#: play (or a file playing a man ruled out since), a finished run is followed by the next within SIM_CLOCK_S. With
+#: nothing left, the cycle's own kick reads the boards as before.
+SIM_CLOCK_S = 60
+
+
+def _sim_work_left() -> bool:
+    """Whether a league the lane plays has games its last pass left for later, or a file playing a man ruled out since
+    (`_sim_out_pending`). Never raises."""
+    for league in SIM_LEAGUES:
+        try:
+            if _resting_board(league):
+                continue
+            if int((_simgame_public(league) or {}).get("left") or 0) > 0 or _sim_out_pending(league):
+                return True
+        except Exception:  # noqa: BLE001 — a misread starts nothing
+            continue
+    return False
+
+
+def _sim_lane_held(lock_path: Path | None = None) -> bool:
+    """Whether a lane's child holds the sim lock: after a restart into new code the old run goes on (`chore_child`),
+    and a child started beside it would only be turned away. Never raises."""
+    import fcntl
+    try:
+        with open(lock_path or (CHORE_STATE_DIR / "chores_sim.lock"), "a") as fh:
+            try:
+                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                return True
+            fcntl.flock(fh, fcntl.LOCK_UN)
+            return False
+    except OSError:
+        return False
+
+
+def _sim_clock_tick(work=None, held=None, kick=None) -> str:
+    """One look: the lane's next run when a league has games left and no run is going. Returns what `_kick_sim` said
+    ("started", "still running", ...), or "" when there was nothing to start."""
+    if not (_sim_work_left() if work is None else work):
+        return ""
+    if _sim_lane_held() if held is None else held:
+        return ""
+    return (kick or _kick_sim)()
+
+
+def _sim_clock() -> None:
+    """The sim lane's own clock — see SIM_CLOCK_S."""
+    while True:
+        time.sleep(SIM_CLOCK_S)
+        try:
+            _sim_clock_tick()
+        except Exception as exc:      # noqa: BLE001 — never let this stop the site
+            print(f"  ⚠️  sim clock: {exc}")
+
+
 def refresh_nba(quiet: bool = False) -> bool:
     """NBA slate (Scalpy) — a full member of the paid-pull rotation.
 
@@ -13420,6 +13479,8 @@ def main() -> None:
         threading.Thread(target=_live_scores_refresher, daemon=True).start()
         # The settle's own clock, and a final on any live board grades now.
         threading.Thread(target=_settle_clock, daemon=True, name="settle-clock").start()
+        # The sim lane's own clock: while a league has games left, its next run starts within the minute.
+        threading.Thread(target=_sim_clock, daemon=True, name="sim-clock").start()
         print(f"  Settle: every {SETTLE_CLOCK_S}s a look at the live boards — a "
               f"final grades its bets within the minute, and the lane's own "
               f"clock runs whatever the boards are doing.")

@@ -9974,6 +9974,14 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **The sim lane keeps its own clock** (3 December). The 23:40Z check-in found no NBA sim pass since 22:42Z: the
+  lane was kicked only at the top of each board cycle (`_kick_sim` in the loop), its run ended at 23:14Z (SIM_LANE_S
+  spent, after college basketball's and the NHL's passes) and the pre-tip sweep ran until the 23:42Z restart, so the
+  night's NBA games tipped on sims from before the bettable-finals fix. launch.SIM_CLOCK_S (60) and `_sim_clock`, a
+  thread beside the settle clock: while any non-resting league's last pass left games (or `_sim_out_pending`), it
+  kicks the lane; never while the lane's thread runs or an old run's child holds chores_sim.lock after a restart
+  (`_sim_lane_held`, a non-blocking flock released at once). With nothing left the cycle's kick reads the boards as
+  before. tests/test_the_sim_lane_keeps_its_own_clock.py.
 - **Hockey's defence map, behind a held-out gate** (today). The same ask, the NHL's turn. Every hockey sim shot is
   one of the shooter's own (his newest unblocked attempts), and the defence came in only as shots on goal against and
   the goalie. engine/rinkfit reads the box's nhl_shots: each defence's unblocked attempts allowed in each of the site's
