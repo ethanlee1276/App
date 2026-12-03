@@ -307,6 +307,25 @@ No new source is needed for any of these: the tables are filled every night.
    11.6 yards a catch (the sims' 10.8), so at the league's completion rate the sims' late comebacks fell short (a
    touchdown on 18% of the drives of a side 4-8 behind, the league's 31%); the late catch keeps its odds until a
    catch's yards against a deep defence are measured.
+   Measured on 3 December, with each offence's day (VERSION 17): margins land on three 13.2% and on seven 8.2% (12,000
+   games of the suite's match), and a first half ends a point or two apart about 7%. The late game, a side behind 1-8
+   (2021-26): its passers complete 55.8% in the last two minutes for 11.6 yards a catch, the sims' 63.3% for 10.6, the
+   same 5.8 yards a dropback, but between 5:00 and 2:01 the league's side behind 4-8 gains 12.0 yards a catch and 6.83 a
+   dropback (10.9 and 6.31 in the first three quarters; the defence ahead plays soft) and converts 41.5% of its third
+   downs and 48.8% of its fourth, the sims' 10.3, 5.87, 36% and 41%: its drives that start 3-5 minutes out end in a
+   touchdown 42.7% of the time (2-3 minutes out 41.1%, 1-2 25.4%), the sims' about 29%, 26% and 17%, from the same start
+   (its own 29, 133-142 seconds left). The clock is not the cause: a side behind's snaps in the last 5:00 take 17.3
+   seconds against the league's 17.2. The league's late timeouts (after an in-bounds play, holding one or more): the
+   side behind 1-3 calls one 5% of the time with 91-120 seconds left, 16% at 61-90, 43% at 31-60 and 72% in the last 30
+   (behind 4-8 7, 21 and 66%; level 2, 9, 29 and 73%), and the side ahead by a score calls one 33, 36, 31 and 28% of the
+   time (ahead by 4-8 14, 24 and 11%; level 48, 48, 49 and 25%) to keep time for its own turn; the sims' side behind
+   calls one after every in-bounds play from 100 seconds (70% of those plays, the league's 22%). Tried and held back:
+   those timeouts (the gaps then the league's within a second: 20.9 seconds after an in-bounds play, 17.1 out of
+   timeouts, 9.3 with one, the league's 20.0, 17.0 and 9.6) with the soft defence's longer catches (x1.2 from 5:00,
+   x1.12 in the last two minutes) and the drill's fewer (catch odds against x1.5 with no route charted) took the 3-5
+   minute drives to 37% touchdowns, but on 8,000 other games margins of seven rose to 8.2% from 7.7% and of three fell
+   to 12.2% from 12.4%. Next: a third and a fourth down against the soft defence (the catch to the sticks), then those
+   together.
 2e. Closed on 3 December: the NFL's total and margin spread as the league's about the closing lines (each offence's day
    and the game's shared air, the last entry above: the total 13.06 against the league's 13.08, the margin 12.61 against
    12.54, a side 9.07 against 9.06).
