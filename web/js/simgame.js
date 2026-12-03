@@ -2250,6 +2250,21 @@
   }
   // How the sims have done (members): the record's roll-up, and its newest games one line each.
   const n1 = (x) => (x == null ? "—" : Number(x).toFixed(1));
+  /* THE FINAL SCORE TRACKER (engine/simrecord.score_track; Ethan, 3 December: "a final score tracker for all sport so
+     we can see if we ever get the final score right"): the typical score against the real final, every graded game. */
+  function scoreTrackHTML(rec) {
+    const t = (rec.summary || {}).score;
+    if (!t || !t.n) return "";
+    const unit = rec.league === "nhl" ? "goals" : rec.league === "mlb" ? "runs" : "pts";
+    const tiles = [[`${t.exact} of ${t.n}`, "final scores called exactly"],
+      [`${t.close} of ${t.n}`, `both teams within ${t.within} ${t.within === 1 ? unit.replace(/s$/, "") : unit}`],
+      [`${t.winner} of ${t.n}`, "typical score had the right winner"],
+      [`${n1(t.side_miss)} ${unit}`, "average miss on a team's score"]];
+    const hits = (t.exact_games || []).slice(-5).reverse().map((g) =>
+      `<li class="sgr-game"><b>${esc(g[1])} ${esc(g[3])}, ${esc(g[2])} ${esc(g[4])}</b><span>${esc(g[0] || "")} · called exactly</span></li>`).join("");
+    return `<h3 class="sgl-day">Final score tracker</h3><div class="sgr-tiles">${tiles.map(([x, l]) =>
+      `<div class="sgr-tile"><b>${esc(x)}</b><span>${esc(l)}</span></div>`).join("")}</div>${hits ? `<ul class="sgr-games">${hits}</ul>` : ""}`;
+  }
   function gradedLine(r) {
     const t = r.typical || {}, f = r.final || {}, pH = Number(r.p_home_win) || 0;
     const fav = pH >= 0.5 ? r.home : r.away, mark = r.winner == null ? "" : r.winner ? "✓" : "✗";
@@ -2257,7 +2272,8 @@
     return `<li class="sgr-game"><b>${esc(r.away)} at ${esc(r.home)}</b>
       <span>Sim: ${esc(r.away)} ${esc(t.away)}, ${esc(r.home)} ${esc(t.home)} (${esc(fav)} ${pct(pH >= 0.5 ? pH : 1 - pH)})</span>
       <span>Final: ${esc(r.away)} ${esc(f.away)}, ${esc(r.home)} ${esc(f.home)}
-        <em class="${r.winner ? "sgr-hit" : "sgr-miss"}">${mark}</em>${esc(inside)}</span></li>`;
+        <em class="${r.winner ? "sgr-hit" : "sgr-miss"}">${mark}</em>${
+        t.away != null && Number(t.away) === Number(f.away) && Number(t.home) === Number(f.home) ? " · final score called exactly" : ""}${esc(inside)}</span></li>`;
   }
   /* The fights' record (engine/simfightrecord): who the sims made the favourite and how often they were right, the
      chance they gave the way each fight really ended, the distance, each man's numbers against his range, and our
@@ -2357,7 +2373,7 @@
         the legs apart ${pct(Lk.apart)}${closer})`]);
     }
     return `${head}<div class="sgr-tiles">${recTiles.map(([b, l]) => `<div class="sgr-tile"><b>${esc(b)}</b><span>${esc(l)}</span></div>`)
-      .join("")}</div>${byStatHTML(s.props)}${learnedHTML(rec.learned)}<ul class="sgr-games">${(rec.games || []).slice(0, 8).map(gradedLine).join("")}</ul>`;
+      .join("")}</div>${scoreTrackHTML(rec)}${byStatHTML(s.props)}${learnedHTML(rec.learned)}<ul class="sgr-games">${(rec.games || []).slice(0, 8).map(gradedLine).join("")}</ul>`;
   }
   /* OUR PICKS STAT BY STAT (engine/simrecord summary props.by_market, 2026-12-02): the sims' score against our number's
      on each stat's graded picks, the stats with five or more first; where the sims would have to beat our number before

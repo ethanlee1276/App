@@ -1,0 +1,96 @@
+"""A final score tracker for every league's sims, and the NBA's nightly results while ESPN refuses the box.
+
+3 December, Ethan (the NBA page read "Games through Wed, Dec 2 are played, but our data isn't all in yet"): "make sure
+we are recording all data for the sims ... so once that game is over we know how accurate the sims was. Also I want too
+specifically have a final score tracker for all sport so we can see if we ever get the final score right". What is held:
+  * engine/simrecord.score_track counts each graded game's typical score against the real final: called exactly, both
+    sides within the league's SCORE_CLOSE, the right winner, the average miss on a side; the record's summary carries it
+    and the Sim Games page shows it ("Final score tracker");
+  * the NBA's day ingest (engine/sources/nbaespn) takes a day ESPN's scoreboard refuses from BALLDONTLIE: its finals,
+    and its players' lines where the plan answers, in the league's club codes, under ``bdl-`` game ids; a day ESPN
+    answers again takes those rows off, so a night counts once.
+
+Run directly: `python3 tests/test_sims_keep_a_final_score_tracker_and_nba_results_without_espn.py`
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from engine import simrecord as R  # noqa: E402
+from engine.sources import nbaespn as NE  # noqa: E402
+
+
+def _row(fa, fh, ta, th):
+    return {"final": {"away": fa, "home": fh}, "sim": {"median": {"away": ta, "home": th}}, "date": "2026-12-02",
+            "away": "WAS", "home": "MIA", "winner": None, "brier": {}, "err": {}}
+
+
+def test_the_tracker_counts_exact_close_and_winners_by_league():
+    rows = [_row(111, 121, 111, 121), _row(100, 104, 104, 101), _row(90, 120, 105, 110)]
+    t = R.score_track(rows, "nba")
+    assert (t["n"], t["exact"], t["close"], t["winner"], t["within"]) == (3, 1, 2, 2, 5)
+    assert t["exact_games"] == [["2026-12-02", "WAS", "MIA", 111, 121]]
+    assert t["side_miss"] == round((0 + 0 + 4 + 3 + 15 + 10) / 6, 2)
+    assert R.score_track([_row(2, 3, 2, 3)], "nhl")["within"] == 1 and R.SCORE_CLOSE["nfl"] == 3
+    assert R.score_track([], "nfl") is None
+    assert R.summary(rows, "nba")["score"]["exact"] == 1
+
+
+def test_the_page_shows_the_tracker():
+    js = (ROOT / "web" / "js" / "simgame.js").read_text()
+    assert "function scoreTrackHTML(rec)" in js and "Final score tracker" in js
+    assert "${scoreTrackHTML(rec)}${byStatHTML(s.props)}" in js
+    assert '"summary": summary(got, league)' in (ROOT / "engine" / "simrecord.py").read_text()
+
+
+def test_balldontlie_rows_are_stored_as_espns_would_be():
+    games = [{"id": 7, "state": "final", "home": "MIA", "away": "WAS", "home_score": 121, "away_score": 111},
+             {"id": 8, "state": "live", "home": "CHI", "away": "CLE", "home_score": 50, "away_score": 48}]
+    stats = [{"min": "34:30", "pts": 25, "reb": 5, "ast": 4, "fg3m": 3, "turnover": 2, "stl": 1, "blk": 0,
+              "player": {"first_name": "Tyler", "last_name": "Herro", "position": "G"},
+              "team": {"abbreviation": "MIA"}, "game": {"id": 7}},
+             {"min": "0", "pts": 0, "player": {"first_name": "Bench", "last_name": "Guy"},
+              "team": {"abbreviation": "MIA"}, "game": {"id": 7}},
+             {"min": "20", "pts": 9, "player": {"first_name": "Live", "last_name": "Game"},
+              "team": {"abbreviation": "CHI"}, "game": {"id": 8}}]
+    grows, prows = NE.bdl_rows("2026-12-02", games, stats)
+    assert [(g["game_id"], g["away"], g["home"], g["away_score"], g["home_score"]) for g in grows] == \
+        [("bdl-7", "WAS", "MIA", 111, 121)], "a final only"
+    by = {r["market"]: r["value"] for r in prows}
+    assert {r["player"] for r in prows} == {"Tyler Herro"}, "a man who played, in a final"
+    assert by["min"] == 34.5 and by["pts"] == 25 and by["tov"] == 2 and prows[0]["opponent"] == "WAS"
+    assert all(r["home"] == 1 and r["game_id"] == "bdl-7" for r in prows)
+
+
+def test_a_day_espn_refuses_is_read_from_balldontlie_and_an_answered_day_clears_it():
+    calls = []
+
+    class Conn:
+        def execute(self, sql, args=()):
+            calls.append((sql, args))
+
+    real_h, real_bdl = NE._h.ingest_day, NE._bdl_day
+    try:
+        NE._h.ingest_day = lambda conn, date, league, scores_only: {
+            "games": 0, "player_logs": 0, "skipped": [f"nba scoreboard {date}: HTTP 403"]}
+        NE._bdl_day = lambda conn, date, res: dict(res, games=6, player_logs=900, source="balldontlie")
+        out = NE.ingest_day(Conn(), "2026-12-02")
+        assert out["source"] == "balldontlie" and out["games"] == 6 and not out["skipped"], out
+        NE._h.ingest_day = lambda conn, date, league, scores_only: {"games": 6, "player_logs": 950, "skipped": []}
+        out = NE.ingest_day(Conn(), "2026-12-02")
+        assert out["games"] == 6 and len(calls) == 2
+        assert all("game_id LIKE ?" in sql and args == ("nba", "2026-12-02", "bdl-%") for sql, args in calls)
+    finally:
+        NE._h.ingest_day, NE._bdl_day = real_h, real_bdl
+
+
+if __name__ == "__main__":
+    fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
+    for fn in fns:
+        fn()
+        print(f"  ok  {fn.__name__}")
+    print(f"\n{len(fns)} tests passed.")

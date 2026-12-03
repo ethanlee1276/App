@@ -301,7 +301,45 @@ def scores(summary_doc: dict | None) -> dict:
     return out
 
 
-def summary(rows: list) -> dict:
+#: THE FINAL SCORE TRACKER (3 December 2026; Ethan: "I want too specifically have a final score tracker for all sport so
+#: we can see if we ever get the final score right"). Each graded game's typical score (the sims' median of each side)
+#: against the real final: right to the point, both sides within each league's CLOSE of it, the winner, and the miss.
+#: CLOSE is about a third of a side's game-to-game spread: a field goal in football, a basket and a half in basketball,
+#: a goal or a run.
+SCORE_CLOSE = {"nfl": 3, "cfb": 3, "nba": 5, "cbb": 4, "wnba": 4, "nhl": 1, "mlb": 1}
+
+
+def score_track(rows: list, league: str = "nfl") -> dict | None:
+    """``{"n", "exact", "close", "within", "side_miss", "winner", "exact_games"}`` over the graded games whose typical
+    score was kept: ``exact`` both sides to the point, ``close`` both within ``within`` (SCORE_CLOSE), ``side_miss``
+    the average miss on one side's score, ``winner`` the typical score's winner the real one, ``exact_games`` each
+    game called to the point [date, away, home, away score, home score]. None before a game is graded."""
+    within = SCORE_CLOSE.get(_sport(league), 3)
+    out = {"n": 0, "exact": 0, "close": 0, "within": within, "winner": 0, "exact_games": []}
+    miss = []
+    for r in rows:
+        f, m = r.get("final") or {}, (r.get("sim") or {}).get("median") or r.get("typical") or {}
+        try:
+            fa, fh, ta, th = int(f["away"]), int(f["home"]), int(m["away"]), int(m["home"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        out["n"] += 1
+        da, dh = abs(ta - fa), abs(th - fh)
+        miss += [da, dh]
+        if da == 0 and dh == 0:
+            out["exact"] += 1
+            out["exact_games"].append([r.get("date"), r.get("away"), r.get("home"), fa, fh])
+        if da <= within and dh <= within:
+            out["close"] += 1
+        if (th > ta) == (fh > fa) and th != ta and fh != fa:
+            out["winner"] += 1
+    if not out["n"]:
+        return None
+    out["side_miss"] = round(sum(miss) / len(miss), 2)
+    return out
+
+
+def summary(rows: list, league: str = "nfl") -> dict:
     """The record rolled up: the games (winner, Brier scores, misses, where finals fell in the sim's spread),
     the players' bands, the touchdown chances, the picks and the parlays, and the defenders' tackles."""
     games = [r for r in rows if r.get("final")]
@@ -312,6 +350,9 @@ def summary(rows: list) -> dict:
            "abs_err": {k: _mean([abs(r["err"][k]) for r in games if r["err"].get(k) is not None])
                        for k in ("margin", "total", "typical_margin", "typical_total")},
            "bias": {k: _mean([r["err"][k] for r in games if r["err"].get(k) is not None]) for k in ("margin", "total")}}
+    track = score_track(games, league)
+    if track:
+        out["score"] = track
     # where the finals fell in the sim's own spread: a tenth of games in each tenth when its width is right
     for k in ("margin", "total"):
         pits = [r["pit"][k] for r in games if r.get("pit", {}).get(k) is not None]
@@ -732,4 +773,4 @@ def record_doc(where, league: str = "nfl", today=None) -> dict:
             line["tds"] = {"said": round(sum(t["p"] for t in tds), 2), "scored": int(sum(t["hit"] for t in tds))}
         games.append(line)
     return {"league": _sport(league), "built_at": _dt.datetime.now().isoformat(timespec="seconds"),
-            "summary": summary(got), "games": games}
+            "summary": summary(got, league), "games": games}

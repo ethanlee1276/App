@@ -47,7 +47,112 @@ def parse_schedule_day(_schedule: dict, date: str) -> list[dict]:
     return rows
 
 
+#: BALLDONTLIE'S ROWS (3 December 2026; Ethan's screenshot: "Games through Wed, Dec 2 are played, but our data isn't
+#: all in yet"). ESPN has refused the box since 2 December 17:40Z, and the NBA's own CDN since 14 October, so the
+#: nightly NBA results stopped at 1 December: the boards built without the last night, and the sims had no final to
+#: be graded on. When ESPN's scoreboard refuses a day, its finals come from BALLDONTLIE (the licensed feed the live
+#: scores already read, engine/sources/balldontlie) and, where the key's plan answers ``nba/v1/stats``, its players'
+#: lines. Its rows carry this prefix on their game id, and a day ESPN answers again takes them off before its own go
+#: in, so a night is never counted twice.
+BDL_ID = "bdl-"
+#: BALLDONTLIE's stat names for the box-score markets the NBA stores (nbadata.NBA_MARKETS).
+BDL_STATS = {"pts": "pts", "reb": "reb", "ast": "ast", "fg3m": "fg3m", "stl": "stl", "blk": "blk", "tov": "turnover",
+             "fgm": "fgm", "fga": "fga", "fg3a": "fg3a", "ftm": "ftm", "fta": "fta", "oreb": "oreb"}
+
+
+def _minutes(v) -> float:
+    s = str(v or "").strip()
+    if not s:
+        return 0.0
+    try:
+        if ":" in s:
+            m, sec = s.split(":", 1)
+            return round(float(m) + float(sec) / 60.0, 2)
+        return float(s)
+    except ValueError:
+        return 0.0
+
+
+def bdl_rows(date: str, games: list, stats: list) -> tuple[list, list]:
+    """(game rows, player-log rows) for one date off BALLDONTLIE's finals (`balldontlie.games`, normalized) and its
+    ``nba/v1/stats`` rows, in the shapes `espnhoops.ingest_day` stores, the clubs in the league's codes."""
+    from ..seasons import season_of
+    season = season_of(LEAGUE, date)
+    grows, prows, sides = [], [], {}
+    for g in games or []:
+        if g.get("state") != "final" or g.get("home_score") is None or g.get("away_score") is None:
+            continue
+        home, away = _club(g.get("home") or ""), _club(g.get("away") or "")
+        if not home or not away:
+            continue
+        gid = f"{BDL_ID}{g.get('id')}"
+        sides[str(g.get("id"))] = (gid, home, away)
+        grows.append({"sport": LEAGUE, "season": season, "period": date, "game_id": gid, "home": home, "away": away,
+                      "home_score": int(g["home_score"]), "away_score": int(g["away_score"]), "spread": 0.0,
+                      "total": None, "roof": "indoor", "surface": "hardwood", "temp": None, "wind": None,
+                      "extra": None})
+    for r in stats or []:
+        game = sides.get(str((r.get("game") or {}).get("id")))
+        team = _club(str((r.get("team") or {}).get("abbreviation") or ""))
+        pl = r.get("player") or {}
+        name = f"{pl.get('first_name') or ''} {pl.get('last_name') or ''}".strip()
+        mins = _minutes(r.get("min"))
+        if game is None or not name or team not in game[1:] or mins <= 0:
+            continue
+        gid, home, away = game
+        vals = {"min": mins, **{m: r.get(k) for m, k in BDL_STATS.items()}}
+        for market, value in vals.items():
+            if value is None:
+                continue
+            prows.append({"sport": LEAGUE, "season": season, "period": date, "game_id": gid, "player": name,
+                          "team": team, "opponent": away if team == home else home,
+                          "position": str(pl.get("position") or ""), "home": 1 if team == home else 0,
+                          "market": market, "value": float(value)})
+    return grows, prows
+
+
+def _bdl_day(conn, date: str, result: dict) -> dict:
+    """A day ESPN refused, off BALLDONTLIE: its finals, and its players' lines where the plan answers. Never raises;
+    what it could not read is said in ``skipped``."""
+    from .. import db
+    from . import balldontlie as _bdl
+    try:
+        games = _bdl.games(LEAGUE, [date])
+    except Exception as exc:                                  # noqa: BLE001
+        result["skipped"].append(f"nba balldontlie games {date}: {exc}")
+        return result
+    stats: list = []
+    if any(g.get("state") == "final" for g in games):
+        try:
+            stats = _bdl.pages(f"{LEAGUE}/v1/stats", {"dates": [date]})
+        except Exception as exc:                              # noqa: BLE001
+            result["skipped"].append(f"nba balldontlie stats {date}: {exc} (finals only)")
+    grows, prows = bdl_rows(date, games, stats)
+    result["games"] = db.upsert_games(conn, grows)
+    result["player_logs"] = db.upsert_player_logs(conn, prows)
+    result["source"] = "balldontlie"
+    return result
+
+
 def ingest_day(conn, date: str, scores_only: bool = False) -> dict:
     """One date's finals and player logs (the nightly results, the settle
-    pass), as the history backfill stores them."""
-    return _h.ingest_day(conn, date, league=LEAGUE, scores_only=scores_only)
+    pass), as the history backfill stores them: ESPN's, else BALLDONTLIE's
+    (`_bdl_day`) while ESPN refuses the box."""
+    res = _h.ingest_day(conn, date, league=LEAGUE, scores_only=scores_only)
+    refused = [s for s in res.get("skipped") or [] if "scoreboard" in s]
+    if refused and not res.get("games"):
+        out = _bdl_day(conn, date, {"games": 0, "player_logs": 0, "assets": 0, "skipped": [],
+                                    "espn": refused[0]})
+        if out.get("games"):
+            return out
+        out["skipped"] = refused + out["skipped"]
+        return out
+    if res.get("games"):
+        # ESPN answered for the day: BALLDONTLIE's stand-in rows for it come off, so the night counts once
+        try:
+            for table in ("games", "player_game_logs"):
+                conn.execute(f"DELETE FROM {table} WHERE sport=? AND period=? AND game_id LIKE ?",
+                             (LEAGUE, date, BDL_ID + "%"))
+        except Exception as exc:                              # noqa: BLE001
+            res.setdefault("skipped", []).append(f"nba balldontlie rows {date} not cleared: {exc}")
+    return res
