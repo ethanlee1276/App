@@ -199,6 +199,13 @@ No new source is needed for any of these: the tables are filled every night.
   late ends by three 50% of the time. College keeps its calls and clock, to the bit.
   (tests/test_the_nfl_sims_end_close_games_like_the_league.py)
 
+- Checked, nothing to change: the NBA sims' starters give way in a blowout as the league's do. A starter's minutes
+  against his own season's (2024-26 regular seasons, player box): 1.05 in a game decided by 1-5 points, 1.04 by 6-10,
+  1.00 by 11-15, 0.96 by 16-20, 0.93 by 21-25, 0.89 by 26-30, 0.85-0.87 by more, ahead or behind alike; the sims'
+  (the suite's match at two prices, 6,000 games) 1.03, 1.03, 1.01, 0.96, 0.93, 0.90 and 0.85. Noted for later: the
+  league's games end 31 points or more apart 6% of the time, the sims' (spreads of 4.5 and 10) 3%; without the
+  closing lines here it cannot be told how much is the league's bigger spreads.
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
