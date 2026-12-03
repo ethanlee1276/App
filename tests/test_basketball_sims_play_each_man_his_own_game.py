@@ -91,7 +91,8 @@ def test_the_game_shown_is_matched_on_every_rotation_line():
         if s == C.AST:
             assert C._avg(runs, p, C.AST) >= C.KEY_AST
     assert any(s == C.REB for _, s in keys) and any(s == C.AST for _, s in keys)
-    assert C.VERSION == 2, "the kept games are played again by the new engine, and the learned ranges start over"
+    # 2 for this change; 3 since 3 December (tests/test_basketball_sims_rotate_like_a_real_night.py)
+    assert C.VERSION >= 2, "the kept games are played again by the new engine, and the learned ranges start over"
 
 
 if __name__ == "__main__":

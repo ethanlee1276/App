@@ -63,8 +63,9 @@ CAL_TRIALS = 1_000
 CAL_ROUNDS = 4
 CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: 2 since 2026-12-02: a man the board does not price is pulled to his own rates a minute (`_per_min`), and the game
-#: shown is matched on every rotation line (`_key_players`); every kept game is played again.
-VERSION = 2
+#: shown is matched on every rotation line (`_key_players`); every kept game is played again. 3 since 2026-12-03: the
+#: night's rotation swings each man's share of the floor by his role (`nightly_swing`).
+VERSION = 3
 SEED = 2026
 
 #: The clock: a quarter, an overtime, regulation's quarters.
@@ -304,6 +305,28 @@ BAD_PASS, LOST_BALL, TRAVEL, OFF_FOUL_TOV, OUT_OF_BOUNDS, SHOT_CLOCK = range(6)
 
 INF = 1e18
 _N = NormalDist()
+
+
+#: THE NIGHT'S ROTATION (2026-12-03). Each man's share of the floor is moved by a draw of his own each game, so a
+#: coach's night (a hot hand ridden, a matchup sat, a slow start benched) moves his minutes. It was one flat draw for
+#: every man, a uniform of about a tenth either way, and it left the bench steadier than the league's: against his own
+#: last ten games a real man's minutes move by 5.7 a game at 35 a night and by 7.7 at 13 (the 2024-26 regular seasons'
+#: box scores, 58,000 player-games), the sims' by 4.5 and by 2.4. The draw's spread now grows as his minutes shrink,
+#: from JIT_SD_LO at JIT_FULL minutes to JIT_SD_HI at JIT_FULL - JIT_RANGE; the calibration still brings every man to
+#: his own minutes on average (_pull_players). Fitted on the suite's NBA game against the same box scores' spread of
+#: each man's points about his last ten games (a tenth taken off for the ten games' own noise): a 20-point starter
+#: 0.36 of his points either way (the league's 0.37), a 12-point forward 0.47 (0.49), an 8-point reserve 0.61 (0.64), a
+#: 7-point reserve big 0.67 (0.69), where the flat draw played them 0.35, 0.44, 0.54 and 0.55. College and the WNBA
+#: (40 minutes) swing by the same share of the game: a 16-minute college reserve as a 19-minute NBA one.
+JIT_SD_LO, JIT_SD_HI = 0.2, 0.6
+JIT_FULL, JIT_RANGE = 34.0, 20.0
+
+
+def nightly_swing(minutes: float, length: float = 48.0) -> float:
+    """The spread of a man's draw on his share of the floor, by the minutes he plays a game of `length` minutes: in
+    college's and the WNBA's 40 a man swings as the NBA's man playing the same share of his game."""
+    m = minutes * 48.0 / length
+    return JIT_SD_LO + (JIT_SD_HI - JIT_SD_LO) * _clamp((JIT_FULL - m) / JIT_RANGE, 0.0, 1.0)
 
 
 def _clamp(x, lo, hi):
@@ -611,7 +634,8 @@ class Match:
                 tuple(self.orw), tuple(self.drw), tuple(self.stlw), tuple(self.blkw), tuple(self.pfw),
                 tuple(self.ftp), tuple(self.fd), tuple(zc), tuple(tuple(z) for z in self.zfg), tuple(th),
                 tuple(tuple(c) for c in self.curve), tuple(self.level), tuple(self.garb), tuple(self.ptov),
-                tuple(self.poreb), eff, tuple(self.afac), tuple(self.nsf), seg, ru)
+                tuple(self.poreb), eff, tuple(self.afac), tuple(self.nsf), seg, ru,
+                tuple(nightly_swing(m, self.rules.minutes) for m in self.target_min))
 
 
 # ---- one game ----------------------------------------------------------------------------------------------------
@@ -621,7 +645,7 @@ def play(rand, M, st, rec=None):
     (away points, home points, overtimes, first side to score (-1 none), regulation away, regulation home, half-time
     away, half-time home, first-quarter away, first-quarter home, the winner's deepest hole)."""
     (SIDES, USE, TOVW, ASTW, ORW, DRW, STLW, BLKW, PFW, FTP, FD, ZC, ZF, TH, CURVE, LEVEL, GARB, PTOV, POREB, EFF,
-     AFAC, NSF, SEG, RU) = M
+     AFAC, NSF, SEG, RU, JSD) = M
     # the league's game (Rules): its periods, its fouls, its clock
     NPER, FOUL_OUT_, FOUL_LIM, TVM, GARB_T, CRUNCH_T = RU.periods, RU.foul_out, RU.foul_limit, RU.tv_marks, \
         RU.garbage, RU.crunch
@@ -634,7 +658,7 @@ def play(rand, M, st, rec=None):
     onflag = bytearray(n_all)
     since = [0.0] * n_all                    # the minutes credited to here
     enter = [0.0] * n_all                    # this stint's start (a quarter's break is a rest: each period starts one)
-    jit = [0.82 + 0.36 * rand() for _ in range(n_all)]
+    jit = [math.exp(JSD[p] * 2.0 * (rand() + rand() + rand() - 1.5)) for p in range(n_all)]
     # BOUND ONCE A GAME (2026-12-02, the lane's college slate: a game was 2.8 ms of the CPU, two fifths of it the
     # substitution step): each man's numbers the step reads every dead ball, and the eight weights the five's picks
     # read; the same numbers in the same order, so every game plays as it did.

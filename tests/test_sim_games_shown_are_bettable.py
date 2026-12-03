@@ -164,8 +164,9 @@ def test_every_file_is_played_once_more_from_the_same_seeds():
     # the same 10,000 games: no engine moved, so the ranges learned off the graded games still apply (football's
     # moved on its own a day later, VERSION 5 for the NFL's fouls: tests/test_the_nfl_sims_call_the_leagues_fouls,
     # and 6 for the long plays and the league's fourth-down calls:
-    # tests/test_the_nfl_sims_break_long_plays_and_go_for_it)
-    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (6, 2, 1, 1)
+    # tests/test_the_nfl_sims_break_long_plays_and_go_for_it; basketball's 3 for the night's rotation:
+    # tests/test_basketball_sims_rotate_like_a_real_night)
+    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (6, 3, 1, 1)
 
 
 if __name__ == "__main__":

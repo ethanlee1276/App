@@ -123,6 +123,14 @@ No new source is needed for any of these: the tables are filled every night.
   league's own table by distance and field. Each player keeps his own averages; college keeps its two tries a game.
   (tests/test_the_nfl_sims_break_long_plays_and_go_for_it.py)
 
+- The basketball sims rotate like a real night. Against the 2024-26 NBA regular seasons' box scores the sims'
+  starters already spread like the league's from game to game, but the bench was too steady: a 13-minute reserve's
+  minutes moved 2.4 a game where the league's move 7.7, so a reserve's points sat closer to his average than real
+  reserves' do. Each man's share of the floor is now drawn each game by his role (a reserve's swings more than a
+  starter's), the calibration still brings him to his own minutes, and a reserve's points now spread like the
+  league's reserves'. College and the WNBA swing by the same share of their 40-minute games; no public college or
+  WNBA box file was reachable to check them. (tests/test_basketball_sims_rotate_like_a_real_night.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on

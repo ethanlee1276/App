@@ -9974,6 +9974,21 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Basketball sims: the night's rotation swings by role** (3 December; Ethan: "keep working harder on the sims for
+  all sports"). Against the 2024-26 NBA regular seasons' box scores (each man about his own last ten games, a tenth
+  taken off for the ten games' own noise), the sims' starters already spread like the league's, but the bench was too
+  steady: minutes moved 5.7 a game at 35 a night and 7.7 at 13 in the league, 4.5 and 2.4 in the sims, and an 8-point
+  reserve's points 0.54 of his average either way where the league's are 0.64. The one flat draw on each man's share
+  of the floor (0.82-1.18 for everyone) is now a draw of his own sized by his minutes (engine/simcourt nightly_swing:
+  log spread JIT_SD_LO 0.2 at 34 minutes and over to JIT_SD_HI 0.6 at 14 and under); the calibration still brings every
+  man to his own minutes. On the suite's NBA game: minutes sd starter 5.7, 16-minute reserve 6.5, 12-minute 7.4;
+  points sd/mean 0.36/0.47/0.61/0.67 for a 20-point starter, 12-point forward, 8-point reserve and 7-point reserve
+  big (the league's 0.37/0.49/0.64/0.69). College and the WNBA swing by the share of their 40-minute games (a
+  16-minute college reserve as a 19-minute NBA one). On the suites' games a college point guard's minutes now move
+  6.5 a game (5.7 before; 39+ minutes in 7% of regulation games, 5% before), a WNBA starter's 5.2-5.5 (4.2-4.6),
+  their reserves' 4.5-6.3 (2.4-4.7). No public college or WNBA box file was reachable here to check them against.
+  VERSION 3: every kept NBA, college and WNBA game is played again.
+  (tests/test_basketball_sims_rotate_like_a_real_night.py)
 - **NFL sims: long plays and fourth downs measured against the league** (3 December; Ethan: "keep working harder
   on the sims for all sports"). Game shape against nflverse's 2024-26 regular seasons (1,444 team-games), per team-game
   sim/real: plays 60.9/61.1, sacks 2.38/2.40, picks 0.72/0.71, FGA 2.08/2.04, red-zone trips 3.36/3.40 already
