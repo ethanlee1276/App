@@ -152,7 +152,7 @@ def test_a_deep_ball_runs_long_and_is_caught_shallower():
 
 
 def test_every_kept_nfl_game_is_played_again():
-    assert S.VERSION == 7
+    assert S.VERSION >= 7              # 7 for this; 8 since (tests/test_the_nfl_sims_keep_the_leagues_pace)
 
 
 if __name__ == "__main__":

@@ -78,8 +78,9 @@ CAL_ROUNDS = 4
 CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: Bumped when a game plays differently, so every kept game is played again (5: the NFL's fouls, PENALTY_RATE; 6:
 #: the long plays, BREAK_ALPHA, YAC_ALPHA and CATCH_SIGMA; 7: a route's depth skewed and its catch by depth,
-#: `_depth_table`, simroutes.DEPTH_SKEW and CATCH_DEPTH).
-VERSION = 7
+#: `_depth_table`, simroutes.DEPTH_SKEW and CATCH_DEPTH; 8: the game's tempo narrowed and each side's game plan,
+#: PACE_SD and PLAN_SD).
+VERSION = 8
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -275,8 +276,19 @@ RECV_SHARE = 0.955
 #: THE THIRD PASS (2026-12-03, with the league's fouls, PENALTY_RATE): ten fouls a game where the loop had called six
 #: took their snaps from the plays, 59.4 a team at 30 seconds. At 28.5 (the test teams, 3,000 games): 60.8 a team,
 #: 37.4 dropbacks, a 0.615 share, 12.5 third downs converted 0.404, 2.04 field goals tried, 10.1 fouls a game.
+#:
+#: THE FOURTH PASS (2026-12-03, after the long plays, the fourth-down table and the routes' depths). Against the
+#: 2024-26 play-by-play a game's pace ran too loose: a side's snaps moved 9.9 a game (the league's 8.3) and the two
+#: sides' drives 3.7 (3.1), so the two scores rose and fell together (+0.10; the 2021-25 closing lines' margins
+#: 12.6 and totals 13.1 put the league's at +0.03) and the margin ran narrow (12.0). And it was the pace alone that
+#: moved a passer's throws as much as the league's do (his attempts' variance 1.6 of his average once the games he
+#: left early are set aside): a narrower pace left them 1.4. So the game's tempo is narrowed to PACE_SD 0.1 and
+#: each side's game plan swings its lean to the pass by PLAN_SD each game: snaps 8.2 a game, drives 3.1, margin
+#: 12.3, total 12.9, scores +0.05, attempts 1.57 of the average (the league's 1.5-1.8), passing yards 16-17
+#: (17-21), the lead back's carries 1.8-1.9 (1.7-1.9). (2,000 games of the suite's match at each setting.)
 RUNOFF, RUNOFF_SPREAD = 28.5, 11
-PACE_SD = 0.2
+PACE_SD = 0.1
+PLAN_SD = 0.25
 #: A play call's lean to the pass, against the team's own dropback share: the game's situations (third and long,
 #: trailing late) lean it back up, and the calibration steers each team's to its own box-score share.
 DROP_LEAN = 0.35
@@ -926,6 +938,9 @@ def play(rand, M, st, rec=None, rx=None):
     q, clock = 1, 900
     # the game's own tempo: some games are quick and some drag, for both teams at once
     pace = exp(PACE_SD * (rand() + rand() + rand() - 1.5) * 2.0) if PACE_SD else 1.0
+    # each side's game plan: this week it leans to the pass, or to the run, more than its season does
+    plan = ((PLAN_SD * (rand() + rand() + rand() - 1.5) * 2.0, PLAN_SD * (rand() + rand() + rand() - 1.5) * 2.0)
+            if PLAN_SD else (0.0, 0.0))
     recv1 = 1 if rand() < 0.5 else 0
     kick, safety_kick = 1 - recv1, False
     pos, yl, down, dist = recv1, 25, 1, 10
@@ -1305,15 +1320,15 @@ def play(rand, M, st, rec=None, rx=None):
         if hail:
             passing = True
         else:
-            x = logit[o]
+            x = x0 = logit[o] + plan[o]
             if down == 1:
                 x += -0.15 if dist <= 10 else 0.6
             elif down == 2:
                 x += 0.08 * (dist - 7)
             else:
                 x += 0.35 * (dist - 3)
-            if x > logit[o] + 2.8:
-                x = logit[o] + 2.8
+            if x > x0 + 2.8:
+                x = x0 + 2.8
             if ytg <= 3:
                 x -= 0.5
             if hurry:
@@ -1653,6 +1668,7 @@ class Runs:
         self.away = array("h")
         self.home = array("h")
         self.tds = (array("b"), array("b"))                 # each team's offensive touchdowns
+        self.fgs = (array("b"), array("b"))                 # and its field goals made
         self.ot = array("b")
         self.first = array("b")
         self.lines = {}                      # (player, stat) -> array('h')
@@ -1668,6 +1684,7 @@ class Runs:
         if sides is not None:
             for o in (0, 1):
                 self.tds[o].append(sum(st[p * NS + RTD] + st[p * NS + RECTD] for p in sides[o]))
+                self.fgs[o].append(sum(st[p * NS + FGM] for p in sides[o]))
         self.ot.append(1 if ot else 0)
         self.first.append(first)
         for (p, s), arr in self.lines.items():
@@ -1972,12 +1989,14 @@ def pick_game(runs: Runs, keys: list, members: list, around: list | None = None,
     tot = [runs.home[i] + runs.away[i] for i in members]
     # AND THE WAY THE POINTS CAME (2026-12-01): matched on margin and total alone, the first typical
     # game drawn was 26-19 on eight field goals. Each team's touchdowns are matched to their median
-    # too, so the typical game scores the way the typical game does.
+    # too, so the typical game scores the way the typical game does; and (2026-12-03, a typical game of
+    # five touchdowns and five field goals) each team's field goals made.
     tdm = []
-    if len(runs.tds[0]) == len(runs):
-        for o in (0, 1):
-            vals = [runs.tds[o][i] for i in pool]
-            tdm.append((runs.tds[o], _quantile(sorted(vals), 0.5), max(_spread(vals) * 0.6, 0.6)))
+    for counts in (runs.tds, runs.fgs):
+        if len(counts[0]) == len(runs):
+            for o in (0, 1):
+                vals = [counts[o][i] for i in pool]
+                tdm.append((counts[o], _quantile(sorted(vals), 0.5), max(_spread(vals) * 0.6, 0.6)))
     cols = []
     for k in keys:
         arr = runs.lines[k]

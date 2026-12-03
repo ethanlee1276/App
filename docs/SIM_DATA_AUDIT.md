@@ -146,6 +146,12 @@ No new source is needed for any of these: the tables are filled every night.
   league's do and the two sides' run against each other as theirs do; a starter's saves moved most of the way.
   (tests/test_hockey_sims_carry_the_nights_run_of_play.py)
 
+- The NFL sims keep the league's pace. A game's tempo moved more than the league's (a side's plays, the game's
+  possessions), so the two teams' scores rose and fell together and the margins ran a little close; it was also the
+  only thing moving a passer's throws as much as the league's. The tempo is narrower now and each side has a game
+  plan of its own each week, leaning to the pass or the run: plays, possessions, totals and margins, a passer's
+  throws and a lead back's carries all move as the league's do. (tests/test_the_nfl_sims_keep_the_leagues_pace.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on

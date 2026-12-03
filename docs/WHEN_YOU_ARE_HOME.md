@@ -9974,6 +9974,20 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **NFL sims: the league's pace, and each side's game plan** (3 December; Ethan: "keep working harder on the
+  sims for all sports"). Against the 2024-26 play-by-play (1,444 team-games) and the 2021-25 closing lines (1,359
+  games): a side's runs and passes move 8.3 a game, the two sides' drives with a snap 3.1, a game's margin about
+  the spread 12.6 and its total about the total 13.1, so the two scores correlate about +0.03; a passer's attempts
+  move 1.5-1.8 times their average once the games he left early (under 15 throws) are set aside (2.1-2.5 with
+  them), his passing yards 17-21 times, a lead back's carries 1.7-1.9 times. The sims (PACE_SD 0.2, the shared tempo
+  fitted on 1 December, before the long plays and the fourth-down table): snaps 9.9, drives 3.7, margin 12.0,
+  total 13.2-13.4, scores +0.10; attempts 1.57, passing yards 16.5, carries 1.77. A narrower tempo alone (0.1) set
+  the pace right (8.1, 3.0, total 13.0) but left the throws at 1.4. Built: PACE_SD 0.1 and PLAN_SD 0.25, each
+  side's own lean to the pass for the game (engine/simgame play(), `plan`): snaps 8.2, drives 3.1, margin 12.3,
+  total 12.9, scores +0.05, attempts 1.57, passing yards 16-17, carries 1.8-1.9 (2,000 games each of 0.2/0, 0.1/0,
+  0.1/0.2, 0.1/0.25, 0.1/0.3). The typical game shown is now matched on each side's field goals made as on its
+  touchdowns (a draw of five and five). VERSION 8: every kept NFL and college file is played again.
+  (tests/test_the_nfl_sims_keep_the_leagues_pace.py)
 - **Hockey sims: the night's run of play** (3 December; Ethan: "keep working harder on the sims for all sports").
   Against the 2024-26 regular seasons' box scores (3,936 games), the sims already matched goals (total sd 2.41 vs
   2.32; margins 0/1/2/3 goals 7%/35%/18%/23% vs 7%/33%/20%/24%) and empty-net goals (0.41 vs 0.375 a game), but a

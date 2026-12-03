@@ -108,9 +108,10 @@ def test_a_charted_routes_yards_after_the_catch_run_on():
             yac[band].append(r[8] - air)
     assert all(len(v) > 1_000 for v in yac.values()), {k: len(v) for k, v in yac.items()}
     # the exponential of the route's mean reached 20 yards after a mid-depth catch 0.43% of the time, 30 after a deep
-    # one 0.11%: the league's 3.2% and 3.1%
+    # one 0.11%: the league's 3.2% and 3.1% (since a route's own depth, tests/test_the_nfl_sims_throw_deep_like_the_
+    # league, a deep catch is caught deeper, nearer the goal line, and has less field to run on: 0.37%)
     assert _share(yac["mid"], 20) > 0.009, _share(yac["mid"], 20)
-    assert _share(yac["deep"], 30) > 0.004, _share(yac["deep"], 30)
+    assert _share(yac["deep"], 30) > 0.003, _share(yac["deep"], 30)
     assert 0.002 < _share(yac["short"], 40) < 0.008, _share(yac["short"], 40)
     # a screen's tail stays short of the exponential's: 40 yards after it under 0.6% of the time (the league's 0.68%
     # on a 9-yard mean; the test's screens average about seven)
