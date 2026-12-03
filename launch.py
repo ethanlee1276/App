@@ -6654,6 +6654,15 @@ def _nba_switches_public() -> dict:
         return {}
 
 
+def _espn_doors_public() -> dict:
+    """ESPN'S DOORS (2026-12-03): each address the basketball reader asked and its last answer, and how long ago."""
+    try:
+        from engine.sources import espnhoops
+        return espnhoops.door_status()
+    except Exception:  # noqa: BLE001 — the heartbeat never fails for a side read
+        return {}
+
+
 def _logcache_public() -> dict:
     """THE KEPT GAME-LOG READS (engine/logcache, 2026-11-09): each one's last
     call, served or read again and why, with its seconds. The NHL build's
@@ -6841,6 +6850,9 @@ def _write_heartbeat(interval: int, swept: str = "ran") -> None:
             # THE COLLEGE COPIES, COUNTED (step AFG, 2026-11-25): what each stored
             # copy of a college game is, and the ids it sits under, once a day.
             "cfb_copies": _cfb_copies_public(),
+            # ESPN'S DOORS (2026-12-03): each address the basketball reader asks and its last answer
+            # (engine/sources/espnhoops.door_status), so a refusal shows here instead of a stale page.
+            "espn_doors": _espn_doors_public(),
             # THE SIM GAME'S LAST PASS (2026-12-01): whether the box is playing the week's NFL games, counted.
             "simgame": _simgame_public(),
             "simgame_cfb": _simgame_public("cfb"),

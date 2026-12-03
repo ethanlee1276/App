@@ -417,7 +417,9 @@ def fetch_scoreboard(date: str, ttl: int | None = None,
     return _espn_json(f"{_base(league)}/scoreboard?{q}", f"espn_{league}_{day}.json", ttl, [
         (f"{_web_base(league)}/scoreboard?{q}", _has("events")),
         (CDN_CORE.format(sport=CDN_SPORT.get(league, league), page="scoreboard", query=q),
-         lambda d: _has("events")((d.get("content") or {}).get("sbData") or {}))])
+         lambda d: _has("events")((d.get("content") or {}).get("sbData") or {})),
+        (f"{_base(league)}/scoreboard?{q}", _has("events"), OUR_AGENT),
+        (f"{_web_base(league)}/scoreboard?{q}", _has("events"), OUR_AGENT)])
 
 
 def fetch_summary(game_id: str, ttl: int = 30 * 24 * 3600,
@@ -425,7 +427,9 @@ def fetch_summary(game_id: str, ttl: int = 30 * 24 * 3600,
     return _espn_json(f"{_base(league)}/summary?event={game_id}", f"espn_{league}_box_{game_id}.json", ttl, [
         (f"{_web_base(league)}/summary?event={game_id}", _has("boxscore")),
         (CDN_CORE.format(sport=CDN_SPORT.get(league, league), page="boxscore", query=f"gameId={game_id}"),
-         lambda d: _has("boxscore")(d.get("gamepackageJSON") or {}))])
+         lambda d: _has("boxscore")(d.get("gamepackageJSON") or {})),
+        (f"{_base(league)}/summary?event={game_id}", _has("boxscore"), OUR_AGENT),
+        (f"{_web_base(league)}/summary?event={game_id}", _has("boxscore"), OUR_AGENT)])
 
 
 # ESPN'S OTHER DOORS (3 December 2026). From 2 December 17:40Z ESPN's site API answered the box 403, and every
@@ -483,14 +487,16 @@ def _rest(host: str, now: float) -> None:
 
 
 def _espn_json(url: str, cache_name: str, ttl: int, doors: list) -> dict:
-    """``url``'s JSON, else the first other door's (``(url, unwrap)``, ``unwrap`` returning the page in the site
-    API's shape or None), else the last copy; DataUnavailable when none answers. A copy still in its time answers
-    with no read at all, and a door that refused (401, 403, 429) rests ALT_REST_S, the site API's door too."""
+    """``url``'s JSON, else the first other door's (``(url, unwrap[, agent])``, ``unwrap`` returning the page in the
+    site API's shape or None, ``agent`` the User-Agent asked with), else the last copy; DataUnavailable when none
+    answers. A copy still in its time answers with no read at all; a door that refused (401, 403, 429) rests
+    ALT_REST_S, the site API's door too; and each door's last answer is noted for the heartbeat (door_status)."""
     import json
     import time
     now, rests = time.time(), _rests()
-    tries = [(url, cache_name, lambda d: d)] + [(door, cache_name.replace(".json", f"_door{n}.json"), unwrap)
-                                                for n, (door, unwrap) in enumerate(doors, 1)]
+    tries = [(url, cache_name, lambda d: d, DEFAULT_AGENT)] + [
+        (d[0], cache_name.replace(".json", f"_door{n}.json"), d[1], d[2] if len(d) > 2 else DEFAULT_AGENT)
+        for n, d in enumerate(doors, 1)]
 
     def kept(name, unwrap, fresh):
         path = _fetch._cache_path(name)
@@ -500,31 +506,78 @@ def _espn_json(url: str, cache_name: str, ttl: int, doors: list) -> dict:
             return unwrap(json.loads(path.read_text(encoding="utf-8")))
         except ValueError:
             return None
-    for _u, name, unwrap in tries:
+    for _u, name, unwrap, _a in tries:
         got = kept(name, unwrap, True)
         if got:
             return got
     first = None
-    for door, name, unwrap in tries:
-        host = door.split("/")[2]
-        if rests.get(host, 0) > now:
+    for door, name, unwrap, agent in tries:
+        key = _door_key(door, agent)
+        if rests.get(key, 0) > now:
             continue
         try:
-            got = unwrap(fetch_json(door, name, ttl=ttl, user_agent=DEFAULT_AGENT, stale_ok=False))
+            got = unwrap(fetch_json(door, name, ttl=ttl, user_agent=agent, stale_ok=False))
         except DataUnavailable as exc:
             first = first or exc
+            _seen(key, getattr(exc, "status", None), now)
             if getattr(exc, "status", None) in (401, 403, 429):
-                _rest(host, now)
-                rests[host] = now + ALT_REST_S
+                _rest(key, now)
+                rests[key] = now + ALT_REST_S
             continue
+        _seen(key, 200 if got else "shape", now)
         if got:
             return got
-    for _u, name, unwrap in tries:
+    for _u, name, unwrap, _a in tries:
         got = kept(name, unwrap, False)
         if got:
             return got
     raise first or DataUnavailable(f"Could not fetch {url}: ESPN refused every door within the last "
                                    f"{ALT_REST_S // 60} minutes")
+
+
+#: OUR OWN NAME, ASKED TOO (3 December 2026). ESPN's refusals have turned on the User-Agent before: on 8 August it
+#: refused "qellys-book/0.1" and answered urllib's own default (tests/test_espn_agent). From 2 December it refuses the
+#: default, so each door is also asked under our own name. Neither is a browser's: both say what the client is.
+OUR_AGENT = "qellys-book/0.2 (sports data reader)"
+_SEEN_FILE = "espn_doors_seen.json"
+#: A door's unchanged answer is noted again at most this often (the note is a file every reader shares).
+SEEN_EVERY_S = 900
+
+
+def _door_key(url: str, agent) -> str:
+    return url.split("/")[2] + ("" if agent is DEFAULT_AGENT else " as " + str(agent).split("/")[0])
+
+
+def _seen(key: str, status, now: float) -> None:
+    """Note a door's last answer (200, "shape" for a page not as expected, an HTTP status, or None for no answer)."""
+    import json
+    path = _fetch._cache_path(_SEEN_FILE)
+    try:
+        got = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        got = {}
+    was = got.get(key) or {}
+    if was.get("status") == status and now - float(was.get("at") or 0) < SEEN_EVERY_S:
+        return
+    got[key] = {"status": status, "at": round(now)}
+    try:
+        _fetch.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(got), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def door_status(now: float | None = None) -> dict:
+    """Each ESPN door's last answer and how long ago, for the heartbeat: ``{door: {"status", "ago_s"}}``."""
+    import json
+    import time
+    now = time.time() if now is None else now
+    try:
+        got = json.loads(_fetch._cache_path(_SEEN_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: {"status": v.get("status"), "ago_s": round(now - float(v.get("at") or now))}
+            for k, v in sorted(got.items()) if isinstance(v, dict)}
 
 
 def load_day(date: str, ttl: int | None = None,

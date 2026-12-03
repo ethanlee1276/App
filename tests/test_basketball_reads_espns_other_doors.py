@@ -35,7 +35,7 @@ class _Doors:
         self.pages, self.asked = pages, []
 
     def __call__(self, url, cache_name, ttl=0, user_agent=None, stale_ok=True, **kw):
-        host = url.split("/")[2]
+        host = url.split("/")[2] + ("" if user_agent is F.DEFAULT_AGENT else " as ours")
         self.asked.append(host)
         got = self.pages.get(host)
         if got is None or isinstance(got, Exception):
@@ -114,6 +114,21 @@ def test_a_settled_days_copy_from_before_its_games_ended_is_read_again():
         assert got == BOARD and "site.web.api.espn.com" in doors.asked, "the pre-tip copy is not the day's answer"
         return True
     assert _with({"site.web.api.espn.com": BOARD}, run)
+
+
+def test_each_door_is_asked_under_our_own_name_too_and_says_what_it_answered():
+    def run(doors):
+        got = H.fetch_summary("401", league="nba")
+        assert got == BOX and doors.asked == ["site.api.espn.com", "site.web.api.espn.com", "cdn.espn.com",
+                                              "site.api.espn.com as ours"], doors.asked
+        seen = H.door_status()
+        assert seen["site.api.espn.com"]["status"] == 403 and seen["cdn.espn.com"]["status"] == 403
+        assert seen["site.api.espn.com as qellys-book"]["status"] == 200, seen
+        assert H.OUR_AGENT.startswith("qellys-book/") and "Mozilla" not in H.OUR_AGENT, "never a browser's name"
+        src = (ROOT / "launch.py").read_text(encoding="utf-8")
+        assert '"espn_doors": _espn_doors_public(),' in src and "espnhoops.door_status()" in src
+        return True
+    assert _with({"site.api.espn.com as ours": BOX}, run)
 
 
 def test_the_fetcher_can_refuse_to_answer_with_a_stale_copy():
