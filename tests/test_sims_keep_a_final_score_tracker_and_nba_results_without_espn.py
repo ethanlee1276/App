@@ -66,24 +66,68 @@ def test_balldontlie_rows_are_stored_as_espns_would_be():
     assert all(r["home"] == 1 and r["game_id"] == "bdl-7" for r in prows)
 
 
+def _db():
+    import sqlite3
+    c = sqlite3.connect(":memory:")
+    c.execute("CREATE TABLE games (sport, season, period, game_id, home, away, home_score, away_score)")
+    c.execute("CREATE TABLE player_game_logs (sport, period, game_id, player, market, value)")
+    return c
+
+
+def _games(c, date):
+    return sorted(c.execute("SELECT game_id, home_score FROM games WHERE sport='nba' AND period=?", (date,)))
+
+
+def _bdl_files(c, date, res):
+    c.execute("INSERT INTO games VALUES ('nba', 2026, ?, 'bdl-7', 'PHI', 'MEM', 110, 104)", (date,))
+    c.execute("INSERT INTO player_game_logs VALUES ('nba', ?, 'bdl-7', 'Tyrese Maxey', 'pts', 31)", (date,))
+    return dict(res, games=1, player_logs=1, source="balldontlie")
+
+
 def test_a_day_espn_refuses_is_read_from_balldontlie_and_an_answered_day_clears_it():
-    calls = []
-
-    class Conn:
-        def execute(self, sql, args=()):
-            calls.append((sql, args))
-
     real_h, real_bdl = NE._h.ingest_day, NE._bdl_day
     try:
+        c, day = _db(), "2026-12-02"
         NE._h.ingest_day = lambda conn, date, league, scores_only: {
             "games": 0, "player_logs": 0, "skipped": [f"nba scoreboard {date}: HTTP 403"]}
-        NE._bdl_day = lambda conn, date, res: dict(res, games=6, player_logs=900, source="balldontlie")
-        out = NE.ingest_day(Conn(), "2026-12-02")
-        assert out["source"] == "balldontlie" and out["games"] == 6 and not out["skipped"], out
-        NE._h.ingest_day = lambda conn, date, league, scores_only: {"games": 6, "player_logs": 950, "skipped": []}
-        out = NE.ingest_day(Conn(), "2026-12-02")
-        assert out["games"] == 6 and len(calls) == 2
-        assert all("game_id LIKE ?" in sql and args == ("nba", "2026-12-02", "bdl-%") for sql, args in calls)
+        NE._bdl_day = _bdl_files
+        out = NE.ingest_day(c, day)
+        assert out["source"] == "balldontlie" and out["games"] == 1 and not out["skipped"], out
+        assert _games(c, day) == [("bdl-7", 110)]
+
+        def espn(conn, date, league, scores_only):
+            conn.execute("INSERT INTO games VALUES ('nba', 2026, ?, '401', 'PHI', 'MEM', 110, 104)", (date,))
+            return {"games": 1, "player_logs": 950, "skipped": []}
+        NE._h.ingest_day = espn
+        out = NE.ingest_day(c, day)
+        assert out["games"] == 1 and _games(c, day) == [("401", 110)], _games(c, day)
+        assert not c.execute("SELECT * FROM player_game_logs WHERE game_id LIKE 'bdl-%'").fetchall()
+    finally:
+        NE._h.ingest_day, NE._bdl_day = real_h, real_bdl
+
+
+def test_a_stale_scoreboard_with_no_final_is_read_from_balldontlie():
+    # 3 December (Ethan's screenshot: "final scores through Tue, Dec 1"): ESPN refused, the fetcher served its copy of
+    # 2 December's scoreboard taken before tip-off, every game unplayed, so BALLDONTLIE was never asked.
+    real_h, real_bdl = NE._h.ingest_day, NE._bdl_day
+    try:
+        c, day = _db(), "2026-12-02"
+
+        def stale(conn, date, league, scores_only):
+            conn.execute("INSERT INTO games VALUES ('nba', 2026, ?, '401', 'PHI', 'MEM', NULL, NULL)", (date,))
+            conn.execute("INSERT INTO games VALUES ('nba', 2026, ?, '402', 'BOS', 'NYK', NULL, NULL)", (date,))
+            return {"games": 2, "player_logs": 0, "skipped": []}
+        NE._h.ingest_day, NE._bdl_day = stale, _bdl_files
+        out = NE.ingest_day(c, day)
+        assert out["source"] == "balldontlie" and out["espn"] == "ESPN filed no final for the day", out
+        assert _games(c, day) == [("402", None), ("bdl-7", 110)], "the twin goes, a game BDL lacks stays"
+        # a past day ESPN did file finals for is left to ESPN; today's unplayed games are never read twice
+        assert NE._espn_finals(c, day) == 0
+        c.execute("UPDATE games SET home_score=99 WHERE game_id='402'")
+        NE._bdl_day = lambda *a: (_ for _ in ()).throw(AssertionError("BALLDONTLIE asked for a day ESPN filed"))
+        NE.ingest_day(c, day)
+        import datetime as dt
+        NE.ingest_day(_db(), dt.date.today().isoformat())
     finally:
         NE._h.ingest_day, NE._bdl_day = real_h, real_bdl
 

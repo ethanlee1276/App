@@ -134,21 +134,56 @@ def _bdl_day(conn, date: str, result: dict) -> dict:
     return result
 
 
+def _espn_finals(conn, date: str):
+    """How many of ESPN's own rows for the date carry a final score (None when the table cannot say)."""
+    try:
+        return conn.execute("SELECT COUNT(*) FROM games WHERE sport=? AND period=? AND game_id NOT LIKE ? "
+                            "AND home_score IS NOT NULL", (LEAGUE, date, BDL_ID + "%")).fetchone()[0]
+    except Exception:                                         # noqa: BLE001
+        return None
+
+
+def _drop_unplayed_twins(conn, date: str) -> None:
+    """ESPN's score-less rows for a date BALLDONTLIE filed finals for, the same two clubs: the stale scoreboard's
+    stand-ins, so a game is filed once (and graded off its final)."""
+    try:
+        conn.execute("DELETE FROM games WHERE sport=? AND period=? AND home_score IS NULL AND game_id NOT LIKE ? "
+                     "AND (home, away) IN (SELECT home, away FROM games WHERE sport=? AND period=? "
+                     "AND game_id LIKE ?)", (LEAGUE, date, BDL_ID + "%", LEAGUE, date, BDL_ID + "%"))
+        conn.commit()
+    except Exception as exc:                                  # noqa: BLE001
+        print(f"  ⚠️  nba {date}: ESPN's unplayed rows not cleared ({exc})")
+
+
 def ingest_day(conn, date: str, scores_only: bool = False) -> dict:
     """One date's finals and player logs (the nightly results, the settle
     pass), as the history backfill stores them: ESPN's, else BALLDONTLIE's
-    (`_bdl_day`) while ESPN refuses the box."""
+    (`_bdl_day`) while ESPN refuses the box.
+
+    A REFUSED SCOREBOARD CAN STILL ANSWER (3 December). The fetcher serves
+    its last copy when ESPN refuses, and the copy of 2 December's scoreboard
+    was taken before tip-off: every game unplayed, no score, no box. ESPN
+    had "answered" with eleven games, so BALLDONTLIE was never asked and the
+    NBA's pages said for a day that the data wasn't all in. A past day ESPN
+    filed no final for is read from BALLDONTLIE too."""
+    import datetime as _dt
     res = _h.ingest_day(conn, date, league=LEAGUE, scores_only=scores_only)
     refused = [s for s in res.get("skipped") or [] if "scoreboard" in s]
-    if refused and not res.get("games"):
+    stale = (not refused and not res.get("player_logs") and date < _dt.date.today().isoformat()
+             and _espn_finals(conn, date) == 0)
+    if (refused and not res.get("games")) or stale:
         out = _bdl_day(conn, date, {"games": 0, "player_logs": 0, "assets": 0, "skipped": [],
-                                    "espn": refused[0]})
+                                    "espn": refused[0] if refused else "ESPN filed no final for the day"})
         if out.get("games"):
+            _drop_unplayed_twins(conn, date)
             return out
+        if stale:
+            return dict(res, skipped=(res.get("skipped") or []) + out["skipped"])
         out["skipped"] = refused + out["skipped"]
         return out
-    if res.get("games"):
-        # ESPN answered for the day: BALLDONTLIE's stand-in rows for it come off, so the night counts once
+    if res.get("games") and (res.get("player_logs") or _espn_finals(conn, date)):
+        # ESPN answered for the day with its finals: BALLDONTLIE's stand-in rows for it come off, so the night
+        # counts once
         try:
             for table in ("games", "player_game_logs"):
                 conn.execute(f"DELETE FROM {table} WHERE sport=? AND period=? AND game_id LIKE ?",
