@@ -128,7 +128,7 @@ def test_a_red_zone_trip_still_scores_as_the_leagues():
 
 
 def test_every_kept_nfl_game_is_played_again():
-    assert S.VERSION == 10
+    assert S.VERSION >= 10     # 10 for this; 11 since (tests/test_the_nfl_sims_tie_their_players_like_the_league)
 
 
 if __name__ == "__main__":

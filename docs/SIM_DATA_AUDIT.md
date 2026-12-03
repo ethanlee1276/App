@@ -169,11 +169,20 @@ No new source is needed for any of these: the tables are filled every night.
   route is caught and scores near the goal as the league's do; a red-zone trip ends in a touchdown as often as the
   league's. (tests/test_the_nfl_sims_score_near_the_goal_like_the_league.py)
 
+- The NFL sims tie a game's players together as the league does. The builder prices a same-game parlay off how a
+  game's numbers move together; a lead back's yards were tied to the margin far more than the league's (0.46 against
+  0.28). The run-or-pass call now follows the league's by quarter and score (a side ahead by 17 in the third quarter
+  ran three plays in four; the league's throw half the time), the lead back gives way to his backups in a
+  fourth-quarter blowout as the league's do, and each back's share of the carries moves from game to game. Still
+  open: the sims' winners run more plays than the league's. (tests/test_the_nfl_sims_tie_their_players_like_the_league.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
    simgame_nba, simgame_cbb and simgame_nhl). Passer pairs wait for the lineups.
 2. Hockey's line matchups (who plays against whom), from the shift charts.
+2b. The NFL's tempo by the score: a trailing side hurries all second half, not only in the last minutes (the sims'
+   winners run more plays than the league's: plays and the margin +0.20, the league's +0.07).
 3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
 4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,
    so an NBA game's 10,000 sims take about nine minutes of the clock. Tonight's NBA games wait behind college

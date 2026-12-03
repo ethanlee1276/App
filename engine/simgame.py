@@ -82,8 +82,10 @@ CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: each receiver's part of the throws, PACE_SD, PLAN_SD and TGT_SD_LO/HI; 9: a run's body, its stuffs and the
 #: better back's breaks, stopped at the line in short yardage and short of the goal near it, `run_shape`,
 #: STUFF_SHARE, LINE_STOP and GOAL_STOP; 10: a throw into the end zone caught less often than one short of it, and a
-#: catch short of the goal stopped short of it, EZ_ODDS, SHORT_ODDS, YAC_STOP and ODDS_GOAL).
-VERSION = 10
+#: catch short of the goal stopped short of it, EZ_ODDS, SHORT_ODDS, YAC_STOP and ODDS_GOAL; 11: the game script by
+#: quarter and score, the lead back rested in a blowout and each back's part of the runs drawn each game, SCRIPT,
+#: REST_LEAD and BACK_SD).
+VERSION = 11
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -241,6 +243,27 @@ GO_TABLE = ((0.14, 0.0, 0.0, 0.01, 0.01),
 #: A catch's chance by where the ball is: a player's catch rate is over all his targets, so the
 #: tight windows near the goal line are taken from the open field's (odds against, multiplied).
 ODDS_OPEN, ODDS_RED, ODDS_GOAL, ODDS_LONG = 0.85, 1.15, 1.55, 1.08
+#: GAME SCRIPT (2026-12-03): a shift to the pass call's log-odds by the quarter (1-2, 3, 4) and the score (behind by
+#: 17 or more, 9-16, 1-8, level, ahead by 1-8, 9-16, 17 or more), beside the hurry and the clock-milking of the last
+#: minutes. It was set by hand (behind by 14 or more in the second half +0.8, ahead by 14 or more -0.6), and with the
+#: milking a side ahead by 17 in the third quarter dropped back 27% of the time where the league's do 49%; behind by
+#: 9-16 in the fourth 76% (82%), ahead by 1-8 in it 46% (50%). Fitted on the league's dropbacks (2024-26 regular
+#: seasons, nflverse; the last two minutes of each half left to the hurry) by playing the suite's match at spreads of
+#: 3 and 9 and moving each cell by its gap, three rounds: every cell within 0.03 of the league's.
+SCRIPT = ((0.22, 0.16, 0.05, -0.05, -0.04, -0.07, 0.01),
+          (0.61, 0.29, 0.05, 0.0, -0.06, -0.21, 0.52),
+          (0.45, 0.76, -0.09, 0.19, 0.24, -0.34, -0.51))
+#: THE LEAD BACK RESTED (2026-12-03). The league's lead backs (the team-season's most designed runs) take 53-61% of
+#: their side's runs whatever the score until the fourth quarter, and in it 30% when either side leads by 17 or more
+#: and 51% when their own side leads by 9-16 (2024-26 regular seasons, nflverse), the backups finishing the game; the
+#: sims kept his share all game, so his yards rose and fell with the margin (+0.46 about the spread, the league's
+#: +0.28). In the fourth quarter he keeps REST_LEAD of his share (a blowout either way, ahead by 9-16).
+REST_LEAD = (0.52, 0.9)
+#: EACH BACK'S GAME (2026-12-03). A back's share of his side's backs' runs moves from game to game far more than
+#: chance moves it: about his own last four games the league's lead backs' moved 0.17-0.19 (2023-25 regular seasons),
+#: chance and his four games' own noise 0.12; the sims' moved only by chance (0.107 a game). His share of the runs is
+#: drawn each game, a log spread of BACK_SD (a passer's designed runs are his own), the whole kept.
+BACK_SD = 0.25
 #: THE END ZONE (2026-12-03). The league's throws near the goal (2024-26 regular seasons, nflverse's air yards) are
 #: caught far less often when thrown into the end zone than short of it: inside the 10 35-47% against 67-68%, from
 #: 11-20 31-35% against 70-72%. The sims' charted routes took one odds-against for the whole zone and caught the
@@ -618,6 +641,31 @@ def tables(k_rec: float, k_rush: float = RUN_K) -> tuple:
     return _TABLES[key]
 
 
+def _rested(us: list, players: list, keep: float) -> tuple:
+    """(cumulative shares of the runs, and of the runs near the goal) with the lead back (the most runs, not a
+    passer) keeping ``keep`` of his share and the others taking the rest in their own proportion."""
+    backs = [i for i, u in enumerate(us) if players[u[0]][2] != "QB"] or list(range(len(us)))
+    lead = max(backs, key=lambda i: us[i][1])
+    out = []
+    for w in ([u[1] for u in us], [u[1] * u[3] for u in us]):
+        tot = sum(w)
+        if tot <= 0 or len(us) < 2:
+            out.append(tuple(1.0 for _ in us))
+            continue
+        share = [x / tot for x in w]
+        mine = share[lead]
+        others = 1.0 - mine
+        new = [mine * keep if i == lead else (x * (1.0 - mine * keep) / others if others > 0 else x)
+               for i, x in enumerate(share)]
+        acc, c = 0.0, []
+        for x in new:
+            acc += x
+            c.append(acc)
+        c[-1] = 1.0
+        out.append(tuple(c))
+    return tuple(out)
+
+
 def run_shape(ypr: float) -> tuple:
     """(his break share, his ordinary run's gamma mean before the shift) for a back of ``ypr`` yards a carry: the
     break share by his yards against the league's (BREAK_REF, BREAK_GAM), and the ordinary run's mean solved so the
@@ -902,7 +950,7 @@ class Match:
     def pack(self) -> tuple:
         """The numbers one game reads, laid out for the game loop."""
         logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, scr = [], [], [], [], [], [], [], [], [], []
-        uidx, ucum, ucumz, uypr, ubrk, kidx, ksh = [], [], [], [], [], [], []
+        uidx, ucum, ucumz, uypr, ubrk, urest, uswing, kidx, ksh = [], [], [], [], [], [], [], [], []
         for o in (0, 1):
             e = self.eff[o]
             logit.append(self.lean[o])
@@ -937,6 +985,8 @@ class Match:
             c[-1] = cz[-1] = 1.0
             ucum.append(tuple(c))
             ucumz.append(tuple(cz))
+            urest.append(tuple(_rested(us, self.players, k) for k in REST_LEAD))
+            uswing.append(tuple(0.0 if self.players[u[0]][2] == "QB" else BACK_SD for u in us))
             # each back's break share and ordinary run's mean, so his runs average his yards a carry (run_shape)
             shapes = [run_shape(u[2] * e / RUN_FIELD) for u in us]
             ubrk.append(tuple(b for b, _m in shapes))
@@ -948,7 +998,8 @@ class Match:
         game = (lg["ot"] == "cfb", lg["ko_tb_spot"], lg["ko_tb"], lg["ko_from"], xp, lg["fg"][0], lg["fg"][1],
                 fg_max, fg_late, lg["runoff"][0], lg["runoff"][1], tuple(self.tempo), lg["punt_net"],
                 lg["sacks_rush"], lg["fd_stop"], lg["go"], kwind, *lg["pen"])
-        return (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, ubrk, kidx, ksh,
+        return (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, ubrk, urest, uswing,
+                kidx, ksh,
                 self.k[0], self.k[1], scr, self.route_tables(), game)
 
     def route_tables(self):
@@ -1011,19 +1062,39 @@ def _swing_targets(rcum, rcumz, rand) -> tuple:
     return tuple(out), tuple(outz)
 
 
+def _swing_backs(cums, swing, rand) -> tuple:
+    """A side's backs' cumulative shares of its runs (every table of them: the open field's, near the goal's, the
+    rested ones'), each back's share moved by one draw of his own (``swing``, a log spread; a passer's 0), the whole
+    kept."""
+    mult = [math.exp(sd * 2.0 * (rand() + rand() + rand() - 1.5)) if sd else 1.0 for sd in swing]
+    out = []
+    for c in cums:
+        sh = [c[i] - (c[i - 1] if i else 0.0) for i in range(len(c))]
+        a = sum(x * y for x, y in zip(sh, mult))
+        acc, n = 0.0, []
+        for x, y in zip(sh, mult):
+            acc += x * y / a if a > 0 else x
+            n.append(acc)
+        if n:
+            n[-1] = 1.0
+        out.append(tuple(n))
+    return out
+
+
 def play(rand, M, st, rec=None, rx=None):
     """One game. ``rand`` is a generator's ``random``; ``M`` a packed match; ``st`` a zeroed list of
     NS numbers a player, filled with every player's line. ``rec``, when a list, gets every play
     (FIELDS, with "wp" left None for `replay` to fill). Returns (away points, home points, overtime,
     first team to score or -1)."""
-    (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, ubrk, kidx, ksh, gr, gu, scr,
-     rtab, game) = M
+    (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, ubrk, urest, uswing, kidx, ksh,
+     gr, gu, scr, rtab, game) = M
     # the league's rules (Match.pack, rules()): college football's overtime, kicks, clock and box, or the NFL's
     (cfb, tb_spot, ko_tb, ko_from, xp_make, fg_a, fg_b, fg_max, fg_late, ro_base, ro_spread, tempo, punt_net,
      sacks_rush, fd_stop, go_k, kwind, pen_rate, pen_cum, dpi_yds, pen_keep) = game
     n_dpi = len(dpi_yds)
     ng = len(gr)
     exp, log, floor = math.exp, math.log, math.floor
+    script = SCRIPT
     bis = bisect.bisect_right
     log_stuff = math.log(STUFF_RATIO)
     score = [0, 0]
@@ -1037,6 +1108,13 @@ def play(rand, M, st, rec=None, rx=None):
     # each receiver's part of the throws this game: the plan's first reads and its depth men (target_swing)
     if TGT_SD_HI:
         rcum, rcumz = _swing_targets(rcum, rcumz, rand)
+    # each back's part of his side's runs this game (the coaches' plan, the hot hand, a knock): a passer's stays
+    if BACK_SD:
+        ucum, ucumz, urest = list(ucum), list(ucumz), list(urest)
+        for o_ in (0, 1):
+            t = _swing_backs([ucum[o_], ucumz[o_]] + [x for r in urest[o_] for x in r], uswing[o_], rand)
+            ucum[o_], ucumz[o_] = t[0], t[1]
+            urest[o_] = tuple((t[2 + 2 * k], t[3 + 2 * k]) for k in range(len(urest[o_])))
     recv1 = 1 if rand() < 0.5 else 0
     kick, safety_kick = 1 - recv1, False
     pos, yl, down, dist = recv1, 25, 1, 10
@@ -1431,11 +1509,9 @@ def play(rand, M, st, rec=None, rx=None):
                 x += 1.4
             elif milk:
                 x -= 0.9
-            if q >= 3:
-                if diff <= -14:
-                    x += 0.8
-                elif diff >= 14:
-                    x -= 0.6
+            if q <= 4:
+                x += script[0 if q <= 2 else q - 2][0 if diff <= -17 else 1 if diff <= -9 else 2 if diff < 0 else
+                                                     3 if diff == 0 else 4 if diff <= 8 else 5 if diff <= 16 else 6]
             passing = rand() < 1.0 / (1.0 + exp(-x))
         oob = False
         gained = 0
@@ -1560,7 +1636,11 @@ def play(rand, M, st, rec=None, rx=None):
                 if rx is not None:
                     rx.append((rt, air))
         else:
-            zone = ucumz[o] if ytg <= 12 else ucum[o]
+            if q == 4 and (diff >= 9 or diff <= -17):
+                rest = urest[o][0 if diff >= 17 or diff <= -17 else 1]     # the lead back rested in a blowout
+                zone = rest[1] if ytg <= 12 else rest[0]
+            else:
+                zone = ucumz[o] if ytg <= 12 else ucum[o]
             ix = bis(zone, rand())
             if ix >= len(zone):
                 ix = len(zone) - 1

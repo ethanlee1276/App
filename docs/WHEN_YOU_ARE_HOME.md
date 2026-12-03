@@ -9974,6 +9974,27 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **NFL sims: a game's players move together like the league's** (3 December; Ethan: "keep working harder on the
+  sims for all sports"). The builder prices a same-game parlay off the sims' ties, so they were measured against the
+  2023-25 regular seasons (nflverse; each player's yards about his own team-season's, the margin about the closing
+  spread, the spread's own pull taken out): passer and lead receiver +0.50, second receiver +0.40, tight end +0.37,
+  receivers with each other 0.00, passer and lead back -0.10, the lead back's yards and the margin +0.28 (his carries
+  +0.29, his yards a carry +0.13), the side's backs' runs and the margin +0.47, its points and the margin +0.65. The
+  sims (the suite's match): +0.56-0.58, +0.46, +0.40, -0.05, -0.18, +0.46, +0.59 and +0.68. Three causes, each
+  measured: the hand-set script (behind by 14+ in the second half +0.8, ahead -0.6, with the milking) had a side
+  ahead by 17 in the third quarter drop back 27% of the time (the league's 49%), behind by 9-16 in the fourth 76%
+  (82%), ahead by 1-8 in it 46% (50%); the lead back kept his share all game, where the league's take 53-61% of
+  their side's runs until the fourth quarter and 30% in it when either side leads by 17 or more, 51% when ahead by
+  9-16; and his share moved only by chance (0.107 a game), where the league's moved 0.17-0.19 about his own last four
+  games (chance and his four games' noise 0.12). Built (engine/simgame): SCRIPT, a shift to the pass call by quarter
+  (1-2, 3, 4) and score (seven bands) fitted in three rounds on the suite's match at spreads of 3 and 9, every cell
+  within 0.03 of the league's; REST_LEAD 0.52 (a fourth-quarter blowout either way) and 0.9 (ahead by 9-16), the
+  others taking the rest in their own proportion (`_rested`); BACK_SD 0.25, each back's share drawn each game (a
+  passer's own, the whole kept; `_swing_backs`): his share now moves 0.125 a game and his carries' variance stays
+  1.9 times their mean (the league's 1.9; 0.4 moved it 0.156 but carries 2.1-2.3). Now the lead back's yards and the
+  margin +0.36-0.44. Still open: the sims' winners run more plays than the league's (plays and the margin +0.20, the
+  league's +0.07: a trailing side's tempo is the league's only in the last minutes). VERSION 11: every kept NFL and
+  college file is played again. (tests/test_the_nfl_sims_tie_their_players_like_the_league.py)
 - **NFL sims: throws into the end zone caught like the league's** (3 December; Ethan: "keep working harder on the
   sims for all sports"). Against the 2024-26 regular seasons' throws near the goal (nflverse's air yards; every
   attempt but sacks, scrambles and two-point tries, so a throwaway counts as a throw short of the end zone): the

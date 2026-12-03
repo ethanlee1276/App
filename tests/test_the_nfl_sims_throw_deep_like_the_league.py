@@ -72,7 +72,7 @@ def _games(n: int = 300):
             thrown = [r for r in rec if r[7] in (S.PASS, S.INC, S.INTERCEPTED)]
             for r, (rt, air) in zip(thrown, rx):
                 if rt >= 0 and not r[11] & S.F_HAIL:
-                    out.append((R.ROUTES[rt], air, r[7] == S.PASS))
+                    out.append((R.ROUTES[rt], air, r[7] == S.PASS, 100 - r[6]))
         _GAMES["routes"] = (m, out)
     return _GAMES["routes"]
 
@@ -136,17 +136,22 @@ def test_the_route_chart_carries_each_routes_shape():
 def test_a_deep_ball_runs_long_and_is_caught_shallower():
     _m, out = _games()
     for name in ("GO", "POST", "CORNER"):
-        air = [a for r, a, _c in out if r == name]
-        caught = [a for r, a, c in out if r == name and c]
-        assert len(air) > 500 and len(caught) > 250, (name, len(air), len(caught))
+        air = [a for r, a, _c, _y in out if r == name]
+        assert len(air) > 500, (name, len(air))
         mu, sd, _sk = _moments(air)
         far = sum(1 for a in air if a >= mu + 2.5 * sd) / len(air)
         assert far > 0.007, (name, far)                   # the cut bell curve: 0.3-0.5%
-        lag = sum(caught) / len(caught) - mu
+        # the catch by depth in the open field: inside the 40 the end zone caps a throw's depth and takes its own
+        # catch chance (EZ_ODDS: tests/test_the_nfl_sims_score_near_the_goal_like_the_league), so a deep route's
+        # catches there sit nearer the goal than its throws for a reason of their own
+        far_air = [a for r, a, _c, y in out if r == name and y > 40]
+        caught = [a for r, a, c, y in out if r == name and c and y > 40]
+        assert len(caught) > 200, (name, len(caught))
+        lag = sum(caught) / len(caught) - sum(far_air) / len(far_air)
         if name != "CORNER":                              # a corner's slope is the shallowest (-0.14): within noise
             assert lag < -0.3, (name, lag)                # the league's: a go's -1.9, a post's -2.3
     # a hitch runs long to the right: its tall end further from its middle than its short end
-    hitch = sorted(a for r, a, _c in out if r == "HITCH/CURL")
+    hitch = sorted(a for r, a, _c, _y in out if r == "HITCH/CURL")
     p5, p50, p95 = (hitch[int(q * len(hitch))] for q in (0.05, 0.5, 0.95))
     assert p95 - p50 > p50 - p5, (p5, p50, p95)
 
