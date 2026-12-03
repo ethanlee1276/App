@@ -1465,10 +1465,11 @@ def test_the_kicks_play_in_the_game_s_wind():
     assert calm[1:3] == (lg["fg_max"], lg["fg_late"]), "calm air never stretches the range past the league's"
     assert windy[1] < lg["fg_max"] and windy[2] < lg["fg_late"] and windy[1] >= 45, windy
     # a 50-yard try in 25 mph against usual air: the measured slope, its length in tens of yards over ten
-    a, b = lg["fg"]
+    a, b, c = lg["fg"]
     p = lambda z: 1 / (1 + 2.718281828 ** -z)  # noqa: E731
-    usual, there = p(a - b * 50), p(a - b * 50 + windy[3] * 50)
-    assert abs((there - usual) - (p(a - b * 50 + S.KICK_WIND * (25 - S.KICK_WIND_MEAN) * 5 / 10) - usual)) < 1e-9
+    z50 = a - b * 50 + c * 2500
+    usual, there = p(z50), p(z50 + windy[3] * 50)
+    assert abs((there - usual) - (p(z50 + S.KICK_WIND * (25 - S.KICK_WIND_MEAN) * 5 / 10) - usual)) < 1e-9
     assert 0.08 < usual - there < 0.2, (usual, there)
     assert (S.KICK_WIND, S.KICK_WIND_MEAN, S.XP_WIND, S.XP_WIND_MEAN) == (-0.0546, 5.63, -0.2837, 5.53)
     # what the file and the page read: a roof, a forecast, nothing

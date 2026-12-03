@@ -235,6 +235,32 @@ No new source is needed for any of these: the tables are filled every night.
   the time and why the sims, under today's rule, should land a little under it. College keeps its own overtime.
   (tests/test_the_nfl_sims_play_overtime_like_the_league.py)
 
+- The NFL sims kick and keep the half's clock as the league does. Field goals (2021-26 regular seasons, 6,101
+  tries): the league makes 94% from 30-39 yards, 79-81% from 40-49, 73% from 50-54 and 58-63% from 55 or more, 85% in
+  all; the sims' straight curve made 95%, 87%, 77% and 69%, 90% in all. The curve is now the league's own (logistic
+  in yards with a square term, FG_A, FG_B, FG_C): 94%, 83.5%, 72.5% and 66.6% on the suite's match, whose kickers
+  make 86% against the league's 84.5%. The long kick: not going for it, the league's teams kick from 55 yards 84% of
+  the time, 56 66%, 57 42%, 58 25% (2024-26), where the sims kicked every time to 55 and never past it; KICK_RANGE
+  makes it a chance, and 7.3% of the sims' tries now come from 55 or more (the league's 10%; 4% before). The half's
+  last two minutes: a league snap takes 12.8 seconds; after an in-bounds play the side with the ball calls time by
+  the clock and the timeouts held (3% with 91-120 seconds left, 13% at 61-90, 60% at 31-60, 83% in the last 30) and
+  the other side 12-30% of the time, a few seconds after the whistle (8.9 seconds from the snap). The sims' side
+  called time after every in-bounds play from 75 seconds on, the other side never, the clock stopping at the whistle,
+  and their runs went out of bounds 10% of the time, 20% hurrying (the league's 5.6% and 4.6%; catches 18% and 33%
+  against 21.3% and 27.8%): a snap took 9.4 seconds and the half's last minute held 0.77 drives a side where the
+  league's hold 0.47. Now HALF_TO_OFF, HALF_TO_DEF, HALF_TO_LAG, OOB_CATCH and OOB_RUN: a snap takes 12.4 seconds,
+  0.55 drives a side begin in the last minute, and the field goals tried in the half's last two minutes are the
+  league's (0.186 a side, 0.187). The rest of the clock: out of the late windows the league's next snap comes 37.9
+  seconds after an in-bounds play, 33.9 after one out of bounds, 5.0 after an incompletion and 47.2 across a foul; the
+  sims' 36.9, 37.0, 6.0 and 67.2 (a foul's enforcement took a whole huddle's runoff on top of the one before it), so a
+  side ran 60.0 snaps where the league's run 61.9 and the calibration made up the points with more yards a play (5.64,
+  the league's 5.44), which let runs of 20 yards or more reach 2.9% of carries (the league's 2.15%). PEN_RO,
+  OOB_RO_CUT, INC_S and RUNOFF 27: 37.7, 34.0, 5.0 and 47.6 seconds, 61.8 snaps, 5.49 yards a play, long runs 2.5%. A
+  side's first half now has 0.96 field goals (the league's 0.91; 0.99 before); the final margins land on three 13.1%
+  of the time (12.5% before, 24,000 games) and on seven 8.4%. Still open: a first half ends a point or two apart 8.2%
+  of the time against the league's 6.4% (item 2c), and the total spreads a point less than the league's (item 2e).
+  College keeps its kicks and clock, to the bit. (tests/test_the_nfl_sims_kick_and_keep_the_clock_like_the_league.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
@@ -246,8 +272,11 @@ No new source is needed for any of these: the tables are filled every night.
    sims' drives end as the league's do (punts 35%, touchdowns 23% in 7.7 snaps, field goals 17%). Next to
    measure: where a winner's touchdowns start (the league's: 10% inside the 40, 52% from 70 or more out; the
    sims' 8% and 45%) and how a drive's snaps spread within each kind of ending.
-2c. The NFL's key numbers, the rest of the way (three 12.5% against the league's 15%, seven 8.5% against 7.7%,
-   with the try for two and overtime the league's). The league's 15% counts overtime under its old rule, when a
+2c. The NFL's key numbers, the rest of the way (three 13.1% against the league's 15%, seven 8.4% against 7.7%,
+   with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
+   two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against
+   0.91), and a drive that stalls between the 31 and the 40 tries the long kick 44% of the time (the league's 37%);
+   the drives themselves are the league's (10.81 a side-game, the league's 10.81). The league's 15% counts overtime under its old rule, when a
    touchdown on the first possession won it (59% of those games ended by three; 48% under the rule since 2025): in
    regulation the league's games end by three 11.6% of the time, the sims' 9.5%. Two parts remain. Before the last
    five minutes the sims' margins are already off: level 5.0% of games with five left (the league's 6.2%), by three
@@ -255,6 +284,12 @@ No new source is needed for any of these: the tables are filled every night.
    11.6 yards a catch (the sims' 10.8), so at the league's completion rate the sims' late comebacks fell short (a
    touchdown on 18% of the drives of a side 4-8 behind, the league's 31%); the late catch keeps its odds until a
    catch's yards against a deep defence are measured.
+2e. The NFL's total spreads too little: the league's games land 13.08 points (standard deviation) from their closing
+   total and 12.54 from their closing spread (2021-26, 1,538 games), the sims' match 12.1 and 12.4. A side's score
+   spreads 8.7 points against the league's 9.1, and the two sides' scores run together at -0.02 against the league's
+   +0.04: the sims have each game's pace and plan but no offence's day and no shared scoring air (the weather they
+   take only from a forecast). Next: measure a side's day (its yards a play against its season's) and the shared part
+   held out, and draw both, the margin's spread kept at the league's.
 3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
 4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,
    so an NBA game's 10,000 sims take about nine minutes of the clock. Tonight's NBA games wait behind college

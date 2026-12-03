@@ -149,7 +149,8 @@ def test_college_kickoffs_touch_back_to_the_25_and_the_nfl_s_to_the_35():
 
 def test_college_kicks_from_its_own_curve_and_rules():
     nfl, cfb = S.rules("nfl"), S.rules("cfb")
-    p = lambda lg, d: 1 / (1 + 2.718281828 ** (-(lg["fg"][0] - lg["fg"][1] * d)))  # noqa: E731
+    p = lambda lg, d: 1 / (1 + 2.718281828 ** (-(lg["fg"][0] - lg["fg"][1] * d + lg["fg"][2] * d * d)))  # noqa: E731
+    assert cfb["fg"][2] == 0.0, "college keeps its straight curve"
     # the 2025 play file: 17-29 yards 0.92, 30-39 0.83, 40-49 0.66, 50-59 0.49
     assert 0.80 < p(cfb, 35) < 0.86 and 0.62 < p(cfb, 45) < 0.70 and 0.45 < p(cfb, 53) < 0.53
     assert all(p(cfb, d) < p(nfl, d) for d in range(20, 60, 5))

@@ -9974,6 +9974,20 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **NFL sims: field goals and the half's clock are the league's** (3 December; Ethan: "keep working harder on the
+  sims for all sports"). Field goals by length are the league's own curve (2021-26, 6,101 tries: 40-49 yards about
+  81%, 50-54 73%; the sims had made 87% and 77%, 90% in all against the league's 85%), and a long kick past 55 yards
+  is tried as often as the league's teams try it (56 yards two times in three, 58 one in four; the sims never had).
+  Before the half a league snap takes 12.8 seconds; the sims' took 9.4, because their side with the ball called time
+  after every in-bounds play from 75 seconds on, the other side never called one, and runs went out of bounds two to
+  four times as often as the league's. And out of the late windows a foul cost a whole extra huddle (67 seconds
+  between snaps, the league's 47), so a side ran 60 snaps to the league's 62 and its offence was calibrated to more
+  yards a play (long runs 2.9% of carries, the league's 2.15%). Built (engine/simgame FG_C, KICK_RANGE, HALF_TO_OFF,
+  HALF_TO_DEF, HALF_TO_LAG, OOB_CATCH, OOB_RUN, PEN_RO, OOB_RO_CUT, INC_S, RUNOFF 27, VERSION 16): a snap before the
+  half takes 12.1-12.4 seconds, every gap between snaps is the league's within a second, a side runs 61.8 snaps at
+  5.49 yards a play (the league's 61.9 and 5.44); three comes up 13.1% of the time (12.5% before). Still open: a first
+  half ends a point or two apart 8.2% of the time against the league's 6.4%, and the total spreads a point less than
+  the league's (docs/SIM_DATA_AUDIT.md, items 2c and 2e).
 - **NFL sims: overtime by the league's rule and calls** (3 December; Ethan: "keep working harder on the sims for all
   sports"). Under the rule since 2025 (both sides get the ball, then the next score wins) the league's 27 overtime
   games ended by three 48% of the time and by six 11%; the sims' 43% and 29%. Two things were wrong: after the first

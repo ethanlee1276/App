@@ -87,8 +87,8 @@ CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: REST_LEAD and BACK_SD; 12: the tempo by the score and the hurry at the league's pace, TEMPO_SHIFT, HURRY_RO,
 #: MILK_RO and RUNOFF; 13: close games end as the league's do, LATE_CALL, BOX_BRK, DRILL_CLOCK, SPIKE_RO and
 #: HURRY_INT; 14: the try for two by the league's chart, TWO_FIRST and TWO_CHART; 15: overtime as the league plays it,
-#: the next score's kick and OT_TWO).
-VERSION = 15
+#: the next score's kick and OT_TWO; 16: the kicks and the clock, FG_C, KICK_RANGE, HALF_TO_OFF, OOB_RUN and PEN_RO).
+VERSION = 16
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -124,9 +124,45 @@ DPI_YARDS = (4, 5, 7, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 21, 23, 25, 27, 32,
 CFB_PENALTY_RATE = 0.05
 CFB_PENALTY_CUM = (0.30, 0.55, 0.72, 0.87, 1.0)
 CFB_DPI_YARDS = tuple(range(10, 28))
-#: A field goal's chance by its length: logistic in yards (p(30) 0.97, p(50) 0.78, p(60) 0.55).
-FG_A, FG_B = 6.6, 0.1066
+#: A field goal's chance by its length (2026-12-03): the league's own curve over every try of the 2021-26 regular
+#: seasons (6,101; nflverse), logistic in yards with a square term, so it falls fast through the 30s and early 40s and
+#: flattens past 45 as the league's does (39-41 yards 88.0%, 42-44 80.9%, 45-47 76.4%, 48-50 76.7%, 51-53 71.8%,
+#: 57-59 64.3%): p(30) 0.96, p(40) 0.88, p(45) 0.81, p(50) 0.73, p(55) 0.65. The old straight curve (6.6 less 0.1066
+#: a yard) made 40-49 yards 86-87% (the league's 79-81%) and the sims' field goals 90% (the league's 85%).
+FG_A, FG_B, FG_C = 8.8335, 0.22947, 0.001461
 FG_LEAGUE = 0.845
+#: THE LONG KICK (2026-12-03): on fourth down out of the late windows, not going for it, the league's teams kick from
+#: 54 yards 91% of the time, from 55 84%, 56 66%, 57 42%, 58 25% and 59 5%, and punt the rest (2024-26 regular
+#: seasons); the sims kicked every time to 55 and never past it, so 4% of their tries came from 55 or more (the
+#: league's 10%). KICK_RANGE by the kick's yards from one short of the range (fg_max, which the wind shortens); the
+#: game's last minutes and overtime keep their own calls.
+KICK_RANGE = (0.91, 0.84, 0.66, 0.42, 0.25, 0.05)
+#: TIMEOUTS BEFORE THE HALF (2026-12-03). After an in-bounds play in the first half's last two minutes the league's
+#: side with the ball calls time by the clock and the timeouts held (2021-26 regular seasons, 7,800 plays): with 91-120
+#: seconds left 3% of the time holding two or more, 13% at 61-90, 60% at 31-60 and 83% in the last 30 (holding one,
+#: 0, 5, 35 and 85%; the other side out of timeouts, 17, 47, 87 and 97%), and the other side calls one 30, 28, 18 and
+#: 12% of the time to save the clock for its own turn; either comes a few seconds after the whistle (the snap to the
+#: timeout 9.9 seconds on average, the median 7; the play itself about 6). The sims' side with the ball called time
+#: after every in-bounds play from 75 seconds on and the other side never did, the clock stopping at the whistle, so a
+#: snap took 9.4 seconds where the league's take 12.8 and the half's last minute held twice the league's drives.
+#: HALF_TO_OFF by the window (91-120, 61-90, 31-60, 0-30 seconds left) and (the other side out, two or more held, one
+#: held); HALF_TO_DEF by the window; HALF_TO_LAG the seconds' spread (cubed draws: the median a second or two).
+HALF_TO_OFF = ((0.17, 0.03, 0.0), (0.47, 0.13, 0.05), (0.87, 0.60, 0.35), (0.97, 0.83, 0.85))
+HALF_TO_DEF = (0.30, 0.28, 0.18, 0.12)
+HALF_TO_LAG = (15, 8)
+#: OUT OF BOUNDS (2026-12-03): the league's catches end out of bounds 21.3% of the time, 27.8% in the hurry (the half's
+#: last two minutes, the game's level or behind), its designed runs 5.6% and 4.6% (2021-26 regular seasons, 133,591
+#: plays); the sims' catches 18% and 33%, their runs 10% and 20%, so the late windows stopped the clock too often (a
+#: snap before the half 9.4 seconds, the league's 12.8). By (otherwise, in the hurry); college keeps its own.
+OOB_CATCH, OOB_RUN = (0.213, 0.278), (0.056, 0.046)
+#: THE REST OF THE CLOCK BETWEEN SNAPS (2026-12-03). Outside the late windows the league's next snap comes 37.9
+#: seconds after an in-bounds play, 33.9 after one out of bounds (the clock restarts on the ready signal), 5.0 after an
+#: incompletion and 47.2 across a foul (2021-26 regular seasons); the sims' 36.9, 37.0, 6.0 and 67.2, a foul's
+#: enforcement taking a whole huddle's runoff on top of the one before it, so a side ran 60 snaps where the league's
+#: run 61.6 and its offence was calibrated to more yards a play. After a foul the next snap comes PEN_RO plus up to
+#: PEN_RO_SPREAD seconds after the ready signal, after an out-of-bounds play OOB_RO_CUT seconds sooner than after one
+#: in bounds, and an incompletion takes INC_S plus up to two seconds. College keeps its clock.
+PEN_RO, PEN_RO_SPREAD, OOB_RO_CUT, INC_S = 6, 11, 4, 4
 #: WEATHER AND THE KICKS (2026-12-02; Ethan: "make sure that type of data is being implemented into our sims and being a
 #: factor"). Measured on every NFL field goal and extra point of 2016-2025 (nflverse's play-by-play, the game book's
 #: kickoff wind; 10,688 field goals, 12,789 extra points), each season held out in turn: a field goal's logit moves
@@ -426,7 +462,9 @@ RECV_SHARE = 0.955
 #: THE FIFTH PASS (2026-12-03, with the tempo by the score, TEMPO_SHIFT): the hurry at the league's pace and a
 #: side behind by a score huddling until the last two minutes left the games 58.5 snaps a team at 28.5 seconds;
 #: at 26 (the test teams, 1,500 games at 27, 26.5 and 26): 60.8, the level first half's gap 37 (the league's 38.3).
-RUNOFF, RUNOFF_SPREAD = 26.0, 11
+#: With a foul's, an incompletion's and an out-of-bounds play's clock the league's (PEN_RO, 2026-12-03) the snaps came
+#: 63 a side at 26; at 27 the gap after an in-bounds play is the league's 37.9 and a side runs the league's snaps.
+RUNOFF, RUNOFF_SPREAD = 27.0, 11
 PACE_SD = 0.1
 PLAN_SD = 0.25
 #: TEMPO BY THE SCORE (2026-12-03). The seconds from one snap to the next, the first a run or a completed pass that
@@ -544,14 +582,14 @@ def rules(league: str | None) -> dict:
     g = globals()
     if league == "cfb":
         return {"league": "cfb", "sacks_rush": True, "ot": "cfb", "sack": g["CFB_SACK_RATE"], "int": g["CFB_INT_RATE"],
-                "xp": g["CFB_XP_MAKE"], "fg": (g["CFB_FG_A"], g["CFB_FG_B"]), "fg_league": g["CFB_FG_LEAGUE"],
+                "xp": g["CFB_XP_MAKE"], "fg": (g["CFB_FG_A"], g["CFB_FG_B"], 0.0), "fg_league": g["CFB_FG_LEAGUE"],
                 "fg_max": g["CFB_FG_MAX"], "fg_late": g["CFB_FG_LATE"], "ko_tb": g["CFB_KO_TOUCHBACK"],
                 "ko_tb_spot": g["CFB_KO_TB_SPOT"], "ko_from": g["CFB_KO_RETURN_FROM"], "punt_net": g["CFB_PUNT_NET"],
                 "runoff": (g["CFB_RUNOFF"], g["CFB_RUNOFF_SPREAD"]), "scramble_part": g["CFB_SCRAMBLE_PART"],
                 "fd_stop": True, "go": g["CFB_GO"], "recv": g["CFB_RECV_SHARE"],
                 "pen": (g["CFB_PENALTY_RATE"], g["CFB_PENALTY_CUM"], g["CFB_DPI_YARDS"], False)}
     return {"league": "nfl", "sacks_rush": False, "ot": "nfl", "sack": g["SACK_RATE"], "int": g["INT_RATE"],
-            "xp": g["XP_MAKE"], "fg": (g["FG_A"], g["FG_B"]), "fg_league": g["FG_LEAGUE"], "fg_max": 55,
+            "xp": g["XP_MAKE"], "fg": (g["FG_A"], g["FG_B"], g["FG_C"]), "fg_league": g["FG_LEAGUE"], "fg_max": 55,
             "fg_late": 59, "ko_tb": g["KO_TOUCHBACK"], "ko_tb_spot": g["KO_SPOT"], "ko_from": g["KO_RETURN_FROM"],
             "punt_net": g["PUNT_NET"], "runoff": (g["RUNOFF"], g["RUNOFF_SPREAD"]),
             "scramble_part": g["SCRAMBLE_PART"], "fd_stop": False, "go": 1.0, "recv": g["RECV_SHARE"],
@@ -586,11 +624,11 @@ def kick_weather(lg: dict, wind) -> tuple:
     xp = lg["xp"]
     z = math.log(xp / (1.0 - xp)) + XP_WIND * (w - XP_WIND_MEAN) / 10.0
     xp = 1.0 / (1.0 + math.exp(-z))
-    a, b = lg["fg"]
+    a, b, c = lg["fg"]
 
     def longest(d0: int) -> int:
-        want, d = a - b * d0, int(d0)
-        while d > 30 and a - b * d + per_yard * d < want:
+        want, d = a - b * d0 + c * d0 * d0, int(d0)
+        while d > 30 and a - b * d + c * d * d + per_yard * d < want:
             d -= 1
         return d
     if per_yard >= 0:
@@ -1091,8 +1129,8 @@ class Match:
             ksh.append(self.kick_shift[o])
         lg = self.rules
         xp, fg_max, fg_late, kwind = kick_weather(lg, self.wind)
-        game = (lg["ot"] == "cfb", lg["ko_tb_spot"], lg["ko_tb"], lg["ko_from"], xp, lg["fg"][0], lg["fg"][1],
-                fg_max, fg_late, lg["runoff"][0], lg["runoff"][1], tuple(self.tempo), lg["punt_net"],
+        game = (lg["ot"] == "cfb", lg["ko_tb_spot"], lg["ko_tb"], lg["ko_from"], xp, *lg["fg"], fg_max, fg_late,
+                lg["runoff"][0], lg["runoff"][1], tuple(self.tempo), lg["punt_net"],
                 lg["sacks_rush"], lg["fd_stop"], lg["go"], kwind, *lg["pen"])
         return (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, ubrk, urest, uswing,
                 kidx, ksh,
@@ -1185,7 +1223,7 @@ def play(rand, M, st, rec=None, rx=None):
     (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, ubrk, urest, uswing, kidx, ksh,
      gr, gu, scr, rtab, game) = M
     # the league's rules (Match.pack, rules()): college football's overtime, kicks, clock and box, or the NFL's
-    (cfb, tb_spot, ko_tb, ko_from, xp_make, fg_a, fg_b, fg_max, fg_late, ro_base, ro_spread, tempo, punt_net,
+    (cfb, tb_spot, ko_tb, ko_from, xp_make, fg_a, fg_b, fg_c, fg_max, fg_late, ro_base, ro_spread, tempo, punt_net,
      sacks_rush, fd_stop, go_k, kwind, pen_rate, pen_cum, dpi_yds, pen_keep) = game
     n_dpi = len(dpi_yds)
     ng = len(gr)
@@ -1217,6 +1255,7 @@ def play(rand, M, st, rec=None, rx=None):
     kick, safety_kick = 1 - recv1, False
     pos, yl, down, dist = recv1, 25, 1, 10
     running = warned = False
+    after = 0                                  # the play before the snap: 1 a foul, 2 out of bounds (the ready signal)
     ot_had = [0, 0]
     first = -1
     overtime = False
@@ -1394,11 +1433,17 @@ def play(rand, M, st, rec=None, rx=None):
                 # the play clock run down, the kick kept: stopped (a timeout, a spike) with a few seconds left
                 ro = min(milk_ro + int(milk_spread * rand()), max(0, clock - 2 - int(8 * rand())))
             else:
-                # the league's tempo by the window and the score (TEMPO_SHIFT); overtime at the ordinary pace
-                ro = int((ro_base + ro_spread * rand()) * pace * tempo[o]
-                         + (tshift[0 if q <= 2 else 1 if q == 3 else 2 if clock > 600 else 3 if clock > 300 else 4][
-                             0 if diff <= -17 else 1 if diff <= -9 else 2 if diff < 0 else 3 if diff == 0 else
-                             4 if diff <= 8 else 5 if diff <= 16 else 6] if q <= 4 else 0.0))
+                # the league's tempo by the window and the score (TEMPO_SHIFT); overtime at the ordinary pace; the
+                # ready signal after a foul (PEN_RO) or a play out of bounds (OOB_RO_CUT)
+                if after == 1:
+                    ro = PEN_RO + int(PEN_RO_SPREAD * rand())
+                else:
+                    ro = max(0, int((ro_base + ro_spread * rand()) * pace * tempo[o]
+                                    + (tshift[0 if q <= 2 else 1 if q == 3 else 2 if clock > 600 else 3 if clock > 300
+                                              else 4][
+                                        0 if diff <= -17 else 1 if diff <= -9 else 2 if diff < 0 else 3 if diff == 0
+                                        else 4 if diff <= 8 else 5 if diff <= 16 else 6] if q <= 4 else 0.0))
+                             - (OOB_RO_CUT if after == 2 else 0))
             if (q == 2 or q == 4) and not warned and clock > 120 >= clock - ro:
                 clock, warned, running = 120, True, False
                 if rec is not None:
@@ -1470,6 +1515,9 @@ def play(rand, M, st, rec=None, rx=None):
                     pg = max(pg, 0.3)                          # college, in the other side's end
                 go = rand() < min(0.98, pg * go_k)
             if not go:
+                if (not cfb and q <= 4 and fg_max - 2 < fgd <= fg_max + 4
+                        and not (fgd <= fg_late and (q == 2 or late) and clock <= 30)):
+                    in_range = rand() < KICK_RANGE[fgd - fg_max + 1]         # the league's long kick, or the punt
                 call = 2 if in_range else 3
         flags = 0
         a = b = -1
@@ -1508,7 +1556,7 @@ def play(rand, M, st, rec=None, rx=None):
             kk = kidx[o]
             st[kk * NS + FGA] += 1
             clock -= 5
-            p = 1.0 / (1.0 + exp(-(fg_a - fg_b * fgd + ksh[o] + kwind * fgd)))
+            p = 1.0 / (1.0 + exp(-(fg_a - fg_b * fgd + fg_c * fgd * fgd + ksh[o] + kwind * fgd)))
             good = rand() < p
             if good:
                 score[o] += 3
@@ -1620,6 +1668,7 @@ def play(rand, M, st, rec=None, rx=None):
             # the clock restarts on the ready signal after a foul (on the snap late in a half); one called before
             # the snap with the clock stopped leaves it stopped (the NFL's rule: pen_keep; college's loop as it was)
             running = not late_window and (running or snapped or not pen_keep)
+            after = 1
             continue
         # run or pass
         hail = call == 4
@@ -1762,14 +1811,14 @@ def play(rand, M, st, rec=None, rx=None):
                             safety = True                      # a screen caught and stopped in his own end zone
                             gained = -yl
                         clock -= 5 + int(4 * rand())
-                        oob = rand() < (0.33 if hurry else 0.18)
+                        oob = rand() < ((0.33 if hurry else 0.18) if cfb else OOB_CATCH[hurry])
                         if not td and rand() < FUMBLE_CATCH:
                             flags |= F_FUM
                             turnover = True
                     else:
                         kind = INC
                         stop = True
-                        clock -= 5 + int(3 * rand())
+                        clock -= (5 if cfb else INC_S) + int(3 * rand())
                 if rx is not None:
                     rx.append((rt, air))
         else:
@@ -1810,7 +1859,7 @@ def play(rand, M, st, rec=None, rx=None):
                 flags |= F_FUM
                 turnover = True
             clock -= 4 + int(4 * rand())
-            oob = rand() < (0.2 if hurry else 0.1)
+            oob = rand() < ((0.2 if hurry else 0.1) if cfb else OOB_RUN[hurry])
         # ---- the stat lines ---------------------------------------------------------------------
         if kind == RUN:
             st[a * NS + RA] += 1
@@ -1970,11 +2019,27 @@ def play(rand, M, st, rec=None, rx=None):
                 continue
         # (college: the clock stops for the chains on a first down in the last two minutes of each half)
         running = not (stop or (oob and late_window) or (fd and fd_stop and (q == 2 or q == 4) and clock <= 120))
+        after = 2 if oob and not cfb else 0
         if hail:
             running = False
         # ---- timeouts ---------------------------------------------------------------------------
         if running and clock > 2 and not cot:
-            if to[d] and late and score[d] < score[o] and clock <= 150:
+            if not cfb and q == 2 and clock <= 120:
+                # the league's calls before the half (HALF_TO_OFF, HALF_TO_DEF), a few seconds after the whistle
+                w = 0 if clock > 90 else 1 if clock > 60 else 2 if clock > 30 else 3
+                if to[o] and rand() < HALF_TO_OFF[w][0 if not to[d] else 1 if to[o] >= 2 else 2]:
+                    clock = max(1, clock - int(HALF_TO_LAG[0] * rand() ** 3))
+                    to[o] -= 1
+                    running = False
+                    if rec is not None:
+                        rec.append([q, clock, clock, o, 0, 0, 0, TIMEOUT, to[o], -1, -1, 0, score[1], score[0], None])
+                elif to[d] and rand() < HALF_TO_DEF[w]:
+                    clock = max(1, clock - int(HALF_TO_LAG[1] * rand() ** 3))
+                    to[d] -= 1
+                    running = False
+                    if rec is not None:
+                        rec.append([q, clock, clock, d, 0, 0, 0, TIMEOUT, to[d], -1, -1, 0, score[1], score[0], None])
+            elif to[d] and late and score[d] < score[o] and clock <= 150:
                 to[d] -= 1
                 running = False
                 if rec is not None:
