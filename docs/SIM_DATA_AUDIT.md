@@ -139,6 +139,13 @@ No new source is needed for any of these: the tables are filled every night.
   come as often as the league's; each receiver keeps his own catches and yards.
   (tests/test_the_nfl_sims_throw_deep_like_the_league.py)
 
+- The hockey sims carry the night's run of play. Against the league's 2024-26 games the sims already matched
+  goals, margins, overtimes and empty-net goals, but a side's shots and a starter's saves were steadier than the
+  league's from night to night, and the two sides' shots hardly ran against each other. Each game now draws a run of
+  play that lifts one side's attempts and cuts the other's by as much, sized to the league's: shots now move as the
+  league's do and the two sides' run against each other as theirs do; a starter's saves moved most of the way.
+  (tests/test_hockey_sims_carry_the_nights_run_of_play.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on

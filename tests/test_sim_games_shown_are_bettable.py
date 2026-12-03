@@ -166,8 +166,9 @@ def test_every_file_is_played_once_more_from_the_same_seeds():
     # and 6 for the long plays and the league's fourth-down calls:
     # tests/test_the_nfl_sims_break_long_plays_and_go_for_it, and 7 for a route's depth:
     # tests/test_the_nfl_sims_throw_deep_like_the_league; basketball's 3 for the night's rotation:
-    # tests/test_basketball_sims_rotate_like_a_real_night)
-    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (7, 3, 1, 1)
+    # tests/test_basketball_sims_rotate_like_a_real_night; hockey's 2 for the night's run of play:
+    # tests/test_hockey_sims_carry_the_nights_run_of_play)
+    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (7, 3, 2, 1)
 
 
 if __name__ == "__main__":

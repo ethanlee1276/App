@@ -62,7 +62,8 @@ TRIALS = S.TRIALS
 CAL_TRIALS = 1_200
 CAL_ROUNDS = 4
 CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
-VERSION = 1
+#: Bumped when a game plays differently, so every kept game is played again (2: the night's run of play, TERR_SD).
+VERSION = 2
 SEED = 2026
 
 #: A period, regular-season overtime (three on three) and the playoffs' overtime, in seconds.
@@ -142,6 +143,14 @@ TIED_LATE = (600.0, 0.85)
 #: Five-on-five score effects (attempts): the side down two or more, down one, level, up one, up two or more. The
 #: side ahead's chances are a little better (it counters), the side behind's a little worse.
 SCORE_ATT = (1.16, 1.15, 1.09, 1.0, 0.92, 0.88, 0.87)
+#: THE NIGHT'S RUN OF PLAY (2026-12-03). One side has the puck more than its season says and the other the less: each
+#: game draws a swing of spread TERR_SD that lifts one side's attempts by exp(swing) and cuts the other's by as much.
+#: Against the 2024-26 regular seasons' box scores (7,872 team-games, each side's shots on goal with its own
+#: team-season's shooting and the opponent's allowing taken out) a matchup's shots move 5.96 a night and the two
+#: sides' nights run against each other (correlation -0.125); a starter's saves move 6.84. Over six blocks of 1,500
+#: of the suite's games the sims moved 5.70, -0.045 and 6.28; with the swing 5.93, -0.123 and 6.44. The score
+#: effects (SCORE_ATT) were already in; goals, margins and overtimes stay the league's.
+TERR_SD = 0.09
 SCORE_XG = (0.96, 0.96, 0.97, 1.0, 1.04, 1.05, 1.05)
 #: Each period's attempts and chances against the game's (the second's long change).
 PER_ATT = (0.97, 1.0, 1.02)
@@ -805,6 +814,9 @@ def play(rand, M, st, rec=None):
     ra = rh = R = 0.0
     pa, ph = PEN[0], PEN[1]
     xgm = [1.0, 1.0]
+    # the night's run of play: one side has the puck more than the season says, the other the less (TERR_SD)
+    tau = TERR_SD * 2.0 * (rand() + rand() + rand() - 1.5)
+    terr = (math.exp(tau), math.exp(-tau))
     amult = [1.0, 1.0]                    # a side's attempts for the strength, the score and the period
     sk = [5, 5]                           # skaters a side (the extra attacker not counted)
     usepp = [False, False]
@@ -980,7 +992,7 @@ def play(rand, M, st, rec=None):
             U[o] = nu
             if rec is not None:
                 rec.append([now, per, CHANGE, o, -1, -1, 0, 0, 0, 0, -1, -1, score[0], score[1], 0, 0, list(nu[0])])
-        r = BASE[o] * nu[3] * amult[o]
+        r = BASE[o] * nu[3] * amult[o] * terr[o]
         if o == 0:
             ra = r
         else:

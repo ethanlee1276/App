@@ -9974,6 +9974,17 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Hockey sims: the night's run of play** (3 December; Ethan: "keep working harder on the sims for all sports").
+  Against the 2024-26 regular seasons' box scores (3,936 games), the sims already matched goals (total sd 2.41 vs
+  2.32; margins 0/1/2/3 goals 7%/35%/18%/23% vs 7%/33%/20%/24%) and empty-net goals (0.41 vs 0.375 a game), but a
+  side's shots on goal and a starter's saves were too steady. With each team-season's shooting and each opponent's
+  allowing taken out (7,872 team-games) a matchup's shots move 5.96 a night, the two sides' nights correlate -0.125
+  (one side's run of play is the other's lack of it), and a starter's saves move 6.84; over six blocks of 1,500 of
+  the suite's games the sims moved 5.70, -0.045 and 6.28. Built: each game draws a swing of spread TERR_SD 0.09 that
+  lifts one side's attempts by exp(swing) and cuts the other's by as much (engine/simrink, beside the score effects
+  SCORE_ATT that were already in): 5.93, -0.123 and 6.44 (35+ saves 5.6% -> 6.2% of starts; the league's raw 9.3%).
+  The saves' rest (6.44 against 6.84) is the goalie's own night, which would move goals that already match: left.
+  VERSION 2: every kept hockey file is played again. (tests/test_hockey_sims_carry_the_nights_run_of_play.py)
 - **NFL sims: deep balls thrown and caught like the league's** (3 December; Ethan: "keep working harder on the
   sims for all sports"). Against the 2025 regular season's charted targets (nflverse participation's routes against
   play-by-play's air yards, 16,894) and the league's own route table, the sims drew a route's depth on a bell curve cut
