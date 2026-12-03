@@ -76,8 +76,9 @@ CAL_ROUNDS = 4
 #: Each calibration round's games, as parts of CAL_TRIALS: the first rounds only need to land near (each moves the
 #: team strengths most of the way), the last measures them closely, and it is the last whose noise the game keeps.
 CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
-#: Bumped when a game plays differently, so every kept game is played again (5: the NFL's fouls, PENALTY_RATE).
-VERSION = 5
+#: Bumped when a game plays differently, so every kept game is played again (5: the NFL's fouls, PENALTY_RATE; 6:
+#: the long plays, BREAK_ALPHA, YAC_ALPHA and CATCH_SIGMA).
+VERSION = 6
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -168,13 +169,41 @@ QB_KNEELS = 0.7
 SCRAMBLE_PART, SCRAMBLE_MIN, SCRAMBLE_MAX = 0.6, 0.015, 0.11
 SCRAMBLE_FROM, SCRAMBLE_MEAN = 1.5, 6.2
 #: A carry's yards, two kinds of run: most are ordinary (a gamma of shape RUN_K, shifted down by
-#: RUN_SHIFT so a carry can lose yards) and BREAK_SHARE break into the open (BREAK_FROM yards plus an
-#: exponential of mean BREAK_MEAN). The ordinary run's mean is solved from the back's yards a carry,
-#: so the two kinds together average it. Measured against the league's carries (about one in ten
-#: goes ten yards or more, one in five gains nothing): a single gamma, playsim's game-total shape,
+#: RUN_SHIFT so a carry can lose yards) and BREAK_SHARE break into the open: BREAK_FROM yards and then a long
+#: tail, a Lomax of scale BREAK_SCALE and shape BREAK_ALPHA (mean BREAK_MEAN). The ordinary run's mean is solved
+#: from the back's yards a carry, so the two kinds together average it. Measured against the league's carries
+#: (about one in ten goes ten yards or more, one in five gains nothing): a single gamma, playsim's game-total shape,
 #: made every sixth carry a ten-yard run and drives that stalled into punts.
+#: THE LONG ONES (2026-12-03): the break was an exponential of mean 10, which made too many runs of twenty to thirty
+#: yards and a third of the league's long ones. The 2024-26 regular seasons' 104,985 designed runs (nflverse): 2.15%
+#: went 20 yards or more, 0.90% 30, 0.48% 40, 0.26% 50; the exponential's sims 2.71%, 0.87%, 0.28%, 0.08%. The Lomax
+#: is fitted to the league's four: conditional on a break, 12, 22, 32 and 42 yards on reached 21%, 9.0%, 4.8%, 2.6%.
 RUN_K, RUN_SHIFT = 3.0, 2.0
-BREAK_SHARE, BREAK_FROM, BREAK_MEAN = 0.10, 8.0, 10.0
+BREAK_SHARE, BREAK_FROM = 0.10, 8.0
+BREAK_SCALE, BREAK_ALPHA = 17.0, 2.55
+BREAK_MEAN = BREAK_SCALE / (BREAK_ALPHA - 1.0)
+#: AFTER THE CATCH (2026-12-03). A charted route's yards after the catch were an exponential of its mean, which
+#: reached 30 yards on a mid-depth catch one time in 1,300 and on a deep one one time in 900, where the league's
+#: 2024-26 completions did one time in 80 and one in 32 (nflverse's yards after the catch, 30,260 completions): a
+#: catch that breaks a tackle runs on. Now a Lomax of the route's own mean, its shape by how far the ball went
+#: (YAC_ALPHA: under YAC_MID yards, under YAC_DEEP, beyond), fitted to the league's: a short catch's 20, 30 and 40
+#: yards on 2.1%, 0.69%, 0.35% (the Lomax 2.1%, 0.73%, 0.31%), a mid one's 3.2%, 1.25%, 0.54% (2.2%, 1.0%, 0.56%), a
+#: deep one's 6.5%, 3.1%, 1.4% (4.7%, 2.3%, 1.4%). A throw behind the line (a screen, a swing) runs half an
+#: exponential and half a gamma of shape 2 of its mean: the exponential alone made 40 yards twice the league's 0.68%.
+YAC_ALPHA = (5.0, 2.3, 2.2)
+YAC_MID, YAC_DEEP = 10, 20
+#: FOURTH DOWN (2026-12-03): the league's own calls in the first three quarters of the 2024-26 regular seasons
+#: (nflverse, 7,535 fourth downs run, thrown, punted or kicked), the share gone for by field (yards to the goal: 75 or
+#: more, 50-74, 41-49, 30-40, under 30) and distance (1, 2, 3-4, 5-7, 8 or more). The calls it replaces were set by
+#: hand and went for it on fourth and three or four near midfield one time in ten, the league's one in two; on fourth
+#: and five to seven between the 30 and the 40 never, the league's one in five; on fourth and two inside the 30 one
+#: time in five, the league's one in two. Late-game calls (behind with the clock short, ahead and running it out) are
+#: their own, before this; college's are these times CFB_GO.
+GO_TABLE = ((0.14, 0.0, 0.0, 0.01, 0.01),
+            (0.61, 0.13, 0.08, 0.02, 0.01),
+            (0.96, 0.72, 0.51, 0.16, 0.04),
+            (0.87, 0.60, 0.41, 0.19, 0.02),
+            (0.90, 0.52, 0.23, 0.03, 0.01))
 #: A catch's chance by where the ball is: a player's catch rate is over all his targets, so the
 #: tight windows near the goal line are taken from the open field's (odds against, multiplied).
 ODDS_OPEN, ODDS_RED, ODDS_GOAL, ODDS_LONG = 0.85, 1.15, 1.4, 1.08
@@ -308,9 +337,11 @@ CFB_KO_RETURN_FROM = 18
 CFB_PUNT_NET = 39.0
 CFB_RUNOFF, CFB_RUNOFF_SPREAD = 29.5, 10
 CFB_TEMPO = (0.85, 1.2)
-#: College goes for it on fourth down more (2.0 tries a team-game against the NFL's 1.7): each of the NFL's go chances
-#: times CFB_GO, and fourth and five or less between the other side's 30 and 55 a further 0.3 times it.
-CFB_GO = 1.6
+#: College goes for it on fourth down more (2.0 tries a team-game against the NFL's 1.5): each of the NFL's go chances
+#: (GO_TABLE) times CFB_GO, and fourth and five or less between the other side's 30 and 55 at least 0.3 times it. It
+#: was 1.6 over the NFL's hand-set calls; over the league's own table 1.3 keeps college's two tries (2.0 in 2,000
+#: sims where 1.6 made 2.2).
+CFB_GO = 1.3
 #: The share of a college team's throws that name a receiver (the 2025 play file: 85,379 of about 94,000; the rest
 #: thrown away, batted down or not charted), its RECV_SHARE.
 CFB_RECV_SHARE = 0.908
@@ -420,14 +451,42 @@ def _gamma_table(k: float, n: int = 2048, seed: int = 7) -> tuple:
     return tuple(sum(xs[i * 64:(i + 1) * 64]) / 64.0 for i in range(n))
 
 
+def _lognormal_table(sigma: float, n: int = 2048) -> tuple:
+    """A unit-mean lognormal's n slices, each its slice's own mean (exact: the partial expectation), so the table
+    averages one and its last slice carries the tail's mean."""
+    from statistics import NormalDist
+    nd = NormalDist()
+    cuts = [0.0] + [nd.cdf(nd.inv_cdf(i / n) - sigma) for i in range(1, n)] + [1.0]
+    return tuple(n * (cuts[i + 1] - cuts[i]) for i in range(n))
+
+
+#: A CATCH WITH NO CHARTED ROUTE (2026-12-03: college football's, and a receiver the route chart does not know) is
+#: his yards a catch times a draw of unit mean: a gamma of shape k_rec (1.6) up to its CATCH_SPLICE quantile and a
+#: lognormal of spread CATCH_SIGMA above it. The 2024-26 regular seasons' catches, each over its receiver's own yards
+#: a catch (21,103, receivers with 30 or more in a season), reached twice, three, four and five times it 10.3%,
+#: 3.3%, 1.1% and 0.40% of the time; the gamma alone 10.8%, 2.6%, 0.59% and 0.15% (its body was right, its long
+#: catches half and a third of the league's), the splice 10.4%, 2.8%, 1.1% and 0.44%.
+CATCH_SIGMA, CATCH_SPLICE = 0.72, 0.95
+
+
+def _catch_table(k: float, n: int = 2048) -> tuple:
+    """A catch's unit-mean draw: the gamma(k) table's slices below CATCH_SPLICE, the lognormal's above, rescaled to
+    average one."""
+    g, ln = _gamma_table(k, n), _lognormal_table(CATCH_SIGMA, n)
+    j = int(CATCH_SPLICE * n)
+    t = g[:j] + ln[j:]
+    m = sum(t) / n
+    return tuple(v / m for v in t)
+
+
 _TABLES: dict = {}
 
 
 def tables(k_rec: float, k_rush: float = RUN_K) -> tuple:
-    """(a catch's yards, a carry's ordinary yards): unit-mean gamma quantile tables."""
+    """(a catch's yards, a carry's ordinary yards): unit-mean quantile tables (`_catch_table`, a gamma's)."""
     key = (round(k_rec, 4), round(k_rush, 4))
     if key not in _TABLES:
-        _TABLES[key] = (_gamma_table(key[0]), _gamma_table(key[1]))
+        _TABLES[key] = (_catch_table(key[0]), _gamma_table(key[1]))
     return _TABLES[key]
 
 
@@ -1013,20 +1072,15 @@ def play(rand, M, st, rec=None, rx=None):
                     go = dist <= 4 and ytg <= 60
             elif q == 5 and diff == 0 and ot_had[d] and not ot_had[o]:
                 go = not in_range
-            # the league goes for it about 1.7 times a game (2025, weeks 6 on), more than it did
+            # the league's own calls by distance and field (GO_TABLE), a team far behind late more often
             if not go and not conservative:
-                if dist <= 1 and ytg <= 75:
-                    go = rand() < (0.9 if ytg <= 50 else 0.65) * go_k
-                elif dist <= 2 and 25 <= ytg <= 60:
-                    go = rand() < 0.6 * go_k
-                elif dist <= 4 and 30 <= ytg <= 42:
-                    go = rand() < 0.45 * go_k
-                elif ytg <= 5 and dist <= 3:
-                    go = rand() < 0.5 * go_k
-                elif q >= 3 and diff <= -17 and dist <= 5 and ytg <= 60:
-                    go = rand() < 0.5 * go_k
-                elif go_k > 1.0 and dist <= 5 and 30 <= ytg <= 55:
-                    go = rand() < 0.3 * go_k                   # college, in the other side's end
+                pg = GO_TABLE[0 if ytg >= 75 else 1 if ytg >= 50 else 2 if ytg >= 41 else 3 if ytg >= 30 else 4][
+                    0 if dist <= 1 else 1 if dist <= 2 else 2 if dist <= 4 else 3 if dist <= 7 else 4]
+                if q >= 3 and diff <= -17 and dist <= 5 and ytg <= 60:
+                    pg = max(pg, 0.5)
+                if go_k > 1.0 and dist <= 5 and 30 <= ytg <= 55:
+                    pg = max(pg, 0.3)                          # college, in the other side's end
+                go = rand() < min(0.98, pg * go_k)
             if not go:
                 call = 2 if in_range else 3
         flags = 0
@@ -1294,8 +1348,13 @@ def play(rand, M, st, rec=None, rx=None):
                             gained = int(rypc[o][ix] * gr[int(rand() * ng)] + 0.5)
                         elif air >= ytg:
                             gained = ytg
+                        elif air < 0:
+                            ym = rte[5]                           # behind the line: half exponential, half gamma 2
+                            gained = int(air - (ym * log(1.0 - rand()) if rand() < 0.5 else
+                                                0.5 * ym * (log(1.0 - rand()) + log(1.0 - rand()))) + 0.5)
                         else:
-                            gained = int(air - rte[5] * log(1.0 - rand()) + 0.5)
+                            al = YAC_ALPHA[0] if air < YAC_MID else (YAC_ALPHA[1] if air < YAC_DEEP else YAC_ALPHA[2])
+                            gained = int(air + rte[5] * (al - 1.0) * ((1.0 - rand()) ** (-1.0 / al) - 1.0) + 0.5)
                         if gained >= ytg:
                             gained, td = ytg, True
                         elif yl + gained <= 0:
@@ -1319,7 +1378,7 @@ def play(rand, M, st, rec=None, rx=None):
                 ix = len(zone) - 1
             a = uidx[o][ix]
             if rand() < BREAK_SHARE:
-                gained = int(BREAK_FROM - BREAK_MEAN * log(1.0 - rand()))
+                gained = int(BREAK_FROM + BREAK_SCALE * ((1.0 - rand()) ** (-1.0 / BREAK_ALPHA) - 1.0))
             else:
                 gained = int(uypr[o][ix] * gu[int(rand() * ng)] - RUN_SHIFT + (0.9 if dist <= 2 else 0.5))
             if gained >= ytg:

@@ -114,6 +114,15 @@ No new source is needed for any of these: the tables are filled every night.
   how many, the average score, each player's lines (simgame.kind_average), and the page says them with the book's
   lines. (tests/test_the_sims_take_the_books_lines_and_each_kinds_average.py)
 
+- The NFL sims break long plays and go for it on fourth down as the league does. Measured against nflverse's
+  2024-26 regular seasons, most of a game already matched (plays, sacks, picks, field goals tried, third downs,
+  red-zone trips), but a 50-yard catch came a third as often as the league's, a 50-yard run a third as often, and the
+  sims went for it on fourth and three or four near midfield one time in ten where the league goes one in two. A break
+  run now runs on (a Lomax past its first eight yards), a charted catch's yards after it follow the league's by the
+  depth of the throw, an uncharted catch draws from the league's per-receiver shape, and fourth downs follow the
+  league's own table by distance and field. Each player keeps his own averages; college keeps its two tries a game.
+  (tests/test_the_nfl_sims_break_long_plays_and_go_for_it.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on

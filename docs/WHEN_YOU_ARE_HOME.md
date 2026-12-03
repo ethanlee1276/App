@@ -9974,6 +9974,21 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **NFL sims: long plays and fourth downs measured against the league** (3 December; Ethan: "keep working harder
+  on the sims for all sports"). Game shape against nflverse's 2024-26 regular seasons (1,444 team-games), per team-game
+  sim/real: plays 60.9/61.1, sacks 2.38/2.40, picks 0.72/0.71, FGA 2.08/2.04, red-zone trips 3.36/3.40 already
+  matched; touchdowns from outside the red zone 0.35/0.48, punts 4.2/3.7. Long plays: completions of 40+ 1.0%/2.2%,
+  50+ 0.27%/0.96%; designed runs 40+ 0.28%/0.48%, 50+ 0.08%/0.26% (and 20+ 2.7%/2.15%). Built: the break run is
+  BREAK_FROM plus a Lomax (BREAK_SCALE 17, BREAK_ALPHA 2.55; runs now 20+ 2.3%, 30+ 0.98%, 40+ 0.46%, 50+ 0.24%); a
+  charted route's yards after the catch a Lomax of the route's mean by depth (YAC_ALPHA 5.0/2.3/2.2 under 10, under
+  20, beyond; behind the line half exponential, half gamma 2); a catch with no charted route (college, uncharted NFL
+  men) draws a gamma 1.6 body spliced at its 95th percentile to a lognormal 0.72 (CATCH_SIGMA, CATCH_SPLICE: the
+  league's per-receiver shape, 21,103 catches); GO_TABLE, the league's own fourth-down calls in quarters 1-3 by
+  field (75+, 50-74, 41-49, 30-40, under 30 to the goal) and distance (1, 2, 3-4, 5-7, 8+), replaces the hand-set
+  calls (late-game calls unchanged); CFB_GO 1.6 -> 1.3 keeps college at 2.0 tries a team-game. Every player still
+  averages his own numbers (the means are solved as before). VERSION 6: every kept NFL and college file is played
+  again. Not changed yet: air yards on deep throws (sim 40+ air 0.2% of catches, the league's 0.7%) and the sims'
+  extra half-drive a team-game. (tests/test_the_nfl_sims_break_long_plays_and_go_for_it.py)
 - **Live scores carry on when ESPN goes quiet** (3 December; Ethan: "none of the nba games are showing they are
   live. Fix that and make sure it's not affecting any other sport"). ESPN stopped answering the box at about 17:40Z
   on 2 December, and fetch_text hands back its last copy on a failed ask without a word, so live_nba/nhl/cbb.json were
