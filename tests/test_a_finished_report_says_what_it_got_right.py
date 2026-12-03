@@ -349,7 +349,9 @@ def test_a_graded_final_is_kept_for_good_and_read_back():
         D.connect = orig
     assert calls == [] and "; 1 finished report graded" in line3, (calls, line3)
     assert third["game_reports"][0]["sections"][0]["key"] == "graded"
-    assert [b["player"] for b in third.get("report_bets") or []] == ["Jayson Tatum"], "its bets still reach the board"
+    # its bets still reach the board: the picks are its parlays' legs since 3 December (gamereport.PICKS_ARE_LEGS)
+    assert [b["player"] for b in third.get("report_bets") or []] == ["Jayson Tatum", "Bam Adebayo"], \
+        [(b.get("player"), b.get("market"), b.get("sources")) for b in third.get("report_bets") or []]
     # A new grading version grades an archived final again, once.
     RG.GRADE_VERSION += 1
     calls.clear()
