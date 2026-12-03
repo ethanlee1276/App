@@ -377,6 +377,23 @@ No new source is needed for any of these: the tables are filled every night.
   built. Only college's kept games are played again (league_version: college's 19, the NFL at football's 18).
   (tests/test_college_football_sims_draw_their_own_air_and_day.py)
 
+- The basketball sims draw each side's night from deep and on the glass (3 December; NBA and college, the WNBA as it
+  was). Against the box scores (the NBA's 2024-26 regular seasons, college's 2023-26), each side about its own season
+  and the opponent's: an NBA side's share of its tries from three moves 0.059 from game to game and its share of the
+  game's rebounds 0.051 (college 0.073 and 0.061, about 0.071 and 0.059 past the season averages' own error); the
+  sims' 0.052 and 0.046 (college 0.064 and 0.056), so a side's threes tried spread 0.74 times their mean (the NBA's
+  0.89; college 0.82 against 0.98) and its rebounds 0.74 (0.88; 0.77 against 0.92). Each side now draws its night
+  (SIDE_NIGHT: the NBA's 0.06 from deep and 0.095 on the glass, college's 0.08 and 0.065): a log spread on its share
+  of tries from three, its two-point tries giving way in proportion, and the odds of its offensive rebound moved by its
+  own draw over the other side's. The NBA's shares now move 0.058-0.059 and 0.049-0.050, its threes tried spread
+  0.89-0.90 times their mean and its rebounds 0.81-0.82 (college 0.070-0.071 and 0.058-0.059, 0.94-0.96 and 0.82),
+  a side's points keeping their mean. What the rebounds still miss is the other side's misses and the game's
+  possessions: an NBA game's possessions move 0.19 times their mean in the sims against the league's 0.23, college's
+  0.21 against 0.33. Measured beside it, the same reads: an NBA side's points move 1.11 times their mean (the
+  league's 1.13) and the two sides' together +0.37-0.38 (+0.26); college's 1.27 (1.38) and +0.30 (+0.25). Only the
+  NBA's and college's kept games are played again (league_version: their 6).
+  (tests/test_basketball_sims_draw_each_sides_night.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
@@ -449,13 +466,12 @@ No new source is needed for any of these: the tables are filled every night.
    published): at 12.5 the band stays and the tails want another mechanism (garbage time's benches running a big lead
    on); at 13.5 or more the 12-point cap is the league's in every number above. The WNBA and college basketball share
    RUBBER and would be measured the same way.
-2g. Basketball's side nights (measured on 3 December with the late fouls): the night's whistle (a side's free throws
-   run with the other's +0.22 in the NBA and +0.30 in college; the sims' none), a side's rebounding and three-point
-   nights (its rebounds and threes tried move 0.88 and 0.89 times their mean in the NBA, 0.92 and 0.98 in college; the
-   sims' 0.74 and 0.76, 0.78 and 0.84), college's pace (its possessions swing 4.60 a game, the sims' 3.92), and with
-   them an NBA starter's minutes back to the league's 0.167 of themselves (the sims' 0.197), his rates carrying their
-   own night. The whistle adds to the total's spread and the margin's tails, so it waits on 2f's closes; the
-   rebounding and three-point nights move little of the score and come first.
+2g. Basketball's side nights. Each side's night from deep and on the glass is in (3 December, the entry above). Still
+   to build: the night's whistle (a side's free throws run with the other's +0.22 in the NBA and +0.30 in college; the
+   sims' none), college's pace (a game's possessions move 0.33 times their mean in the league, 0.21 in the sims; the
+   NBA's 0.23 and 0.19), and an NBA starter's minutes back to the league's 0.167 of themselves (the sims' 0.197), his
+   rates carrying their own night. The whistle and the pace add to the total's spread and the margin's tails, so they
+   wait on 2f's closes.
 2h. Football's snaps a side. The NFL's two sides' snaps run together -0.29 in the sims against the league's -0.55
    (2022-25 regular seasons, each team's game against its own season and the opponent's), a side's snaps move 0.136 of
    themselves against 0.126, and a side that throws more than it runs varies its throws 0.216 of their average against

@@ -179,11 +179,12 @@ def test_every_file_is_played_once_more_from_the_same_seeds():
     # tests/test_basketball_sims_rotate_like_a_real_night; hockey's 2 for the night's run of play:
     # tests/test_hockey_sims_carry_the_nights_run_of_play, 3 for the bench by the score:
     # tests/test_hockey_sims_ride_the_bench_by_the_score; the NBA's and college basketball's own 4 for a man's night
-    # in the passing lanes, the WNBA at basketball's 3: tests/test_basketball_sims_pass_like_a_real_night, and their
-    # 5 for the side behind's late fouls: tests/test_basketball_sims_foul_late_like_the_league; college football's own
+    # in the passing lanes, the WNBA at basketball's 3: tests/test_basketball_sims_pass_like_a_real_night, their 5
+    # for the side behind's late fouls: tests/test_basketball_sims_foul_late_like_the_league, and their 6 for each
+    # side's night from deep and on the glass: tests/test_basketball_sims_draw_each_sides_night; college football's own
     # 19 for its air and day, the NFL at football's 18: tests/test_college_football_sims_draw_their_own_air_and_day)
     assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (18, 3, 3, 1)
-    assert C.league_version("nba") == C.league_version("cbb") == 5 and C.league_version("wnba") == 3
+    assert C.league_version("nba") == C.league_version("cbb") == 6 and C.league_version("wnba") == 3
     assert S.league_version("cfb") == 19 and S.league_version("nfl") == 18
 
 

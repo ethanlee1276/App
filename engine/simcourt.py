@@ -67,9 +67,9 @@ CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: night's rotation swings each man's share of the floor by his role (`nightly_swing`).
 VERSION = 3
 #: A league's own VERSION where its games alone play differently (the NBA's and college's 4: each man's night in the
-#: passing lanes, NIGHT; 5: the side behind fouls late as the league's does, LATE_FOUL), so the WNBA's kept games are
-#: not played again for nothing.
-LEAGUE_VERSION = {"nba": 5, "cbb": 5}
+#: passing lanes, NIGHT; 5: the side behind fouls late as the league's does, LATE_FOUL; 6: each side's night from deep
+#: and on the glass, SIDE_NIGHT), so the WNBA's kept games are not played again for nothing.
+LEAGUE_VERSION = {"nba": 6, "cbb": 6}
 SEED = 2026
 
 
@@ -202,6 +202,19 @@ RUBBER_CAP = 25
 #: moves 0.160 past the coin, but a home stat crew's own hand and the schedule's spread are in that number, so college
 #: draws no side's night. The WNBA's are not measured and it draws none. Each league's (a man's, his side's):
 NIGHT = {"nba": (0.15, 0.07), "cbb": (0.26, 0.0)}
+#: EACH SIDE'S NIGHT FROM DEEP AND ON THE GLASS (2026-12-03; SIDE_NIGHT, by league): a side's share of its tries from
+#: three (a log spread, the first: its two-point tries give way in proportion) and its rebounding against the other
+#: side's (the second: the odds of each side's offensive rebound move by its own draw over the other's). Against the
+#: box scores (the NBA's 2024-26 regular seasons, college's 2023-26), each side about its own season and the
+#: opponent's, an NBA side's share of its tries from three moves 0.059 from game to game and its share of the game's
+#: rebounds 0.051 (college 0.073 and 0.061, about 0.071 and 0.059 past the season averages' own error); the sims'
+#: 0.052 and 0.046 (college 0.064 and 0.056), so a side's threes tried spread 0.74 times their mean (the NBA's 0.89;
+#: college 0.82 and 0.98) and its rebounds 0.74 (0.88; 0.77 and 0.92). With the draws: 0.059 and 0.050, threes tried
+#: 0.90 and rebounds 0.81 times their mean (college 0.070 and 0.059, 0.94 and 0.82), a side's points as they were. The
+#: rebounds' rest is the other side's misses and the game's possessions, which move less in the sims than in the
+#: league's games (college's most of all). The WNBA's are not measured and it draws none. Each league's (from deep, on
+#: the glass):
+SIDE_NIGHT = {"nba": (0.06, 0.095), "cbb": (0.08, 0.065)}
 #: THE SIDE BEHIND FOULS LATE, by the lead it chases (1 point, 2, ... to the last it chases): in the last period (and
 #: overtime) it fouls the side ahead's ball at once from max(the shot clock's length + its first, its second) seconds
 #: left, at each possession with its third's chance (1: always). Before (every league until 2026-12-03, the WNBA's
@@ -728,6 +741,23 @@ def play(rand, M, st, rec=None):
                       w[6], w[7])
     if n_side:
         afac = tuple(AFAC[o] * math.exp(n_side * 2.0 * (rand() + rand() + rand() - 1.5)) for o in (0, 1))
+    # each side's night from deep and on the glass (SIDE_NIGHT: the league's own)
+    zcs, poreb = ZC, POREB
+    n_deep, n_glass = SIDE_NIGHT.get(RU.league, (0.0, 0.0))
+    if n_deep:
+        zcs = list(ZC)
+        for o in (0, 1):
+            t = math.exp(n_deep * 2.0 * (rand() + rand() + rand() - 1.5))
+            for p in SIDES[o]:
+                zc = ZC[p]
+                two = zc[2]                  # his tries inside the arc (at the rim, in the paint, from midrange)
+                if 0.0 < two < 1.0:
+                    deep = min(0.95, (1.0 - two) * t)
+                    k, kd = (1.0 - deep) / two, deep / (1.0 - two)
+                    zcs[p] = (zc[0] * k, zc[1] * k, 1.0 - deep, 1.0 - deep + (zc[3] - two) * kd, 1.0)
+    if n_glass:
+        g = [math.exp(n_glass * 2.0 * (rand() + rand() + rand() - 1.5)) for o in (0, 1)]
+        poreb = tuple(POREB[o] * g[o] / (POREB[o] * g[o] + (1.0 - POREB[o]) * g[1 - o]) for o in (0, 1))
     hyst = HYST
     # this game's own pace (three uniforms: near normal), both sides alike
     SEG = SEG * math.exp(-GAME_PACE_SD * 2.0 * (rand() + rand() + rand() - 1.5))
@@ -955,7 +985,7 @@ def play(rand, M, st, rec=None):
                 sideout = False
                 if in_bonus:
                     o, cont, trans = _free_throws(o, fouled, 2, rand, st, rec, FTP, scored, now, per, score, pick,
-                                                  POREB, in_bonus == 1, RU.oreb)
+                                                  poreb, in_bonus == 1, RU.oreb)
                 else:
                     sideout = True
                 continue
@@ -1027,7 +1057,7 @@ def play(rand, M, st, rec=None):
                 dead = True
                 if in_bonus:
                     o, cont, trans = _free_throws(o, fouled, 2, rand, st, rec, FTP, scored, now, per, score, pick,
-                                                  POREB, in_bonus == 1, RU.oreb)
+                                                  poreb, in_bonus == 1, RU.oreb)
                 else:
                     sideout = True                   # the same possession goes on from the side
                 continue
@@ -1041,7 +1071,7 @@ def play(rand, M, st, rec=None):
                 z = C3 if rand() < TH[p] else A3
             else:
                 y = rand()
-                zc = ZC[p]
+                zc = zcs[p]
                 z = 0
                 while z < 4 and zc[z] < y:
                     z += 1
@@ -1083,7 +1113,7 @@ def play(rand, M, st, rec=None):
                     rec.append([now(), per, SHOT, o, p, helper, z, 1, pts, 0, 0, score[0], score[1], flag, 0])
                 if fouled:
                     o, cont, trans = _free_throws(o, p, 1, rand, st, rec, FTP, scored, now, per, score, pick,
-                                                  POREB, False, RU.oreb)
+                                                  poreb, False, RU.oreb)
                 else:
                     o = d
                     if rand() < TIMEOUT_AFTER_MAKE:
@@ -1092,7 +1122,7 @@ def play(rand, M, st, rec=None):
             if fouled:
                 # missed while fouled: no field-goal try, two shots (three from deep)
                 o, cont, trans = _free_throws(o, p, 3 if three else 2, rand, st, rec, FTP, scored, now, per, score,
-                                              pick, POREB, False, RU.oreb)
+                                              pick, poreb, False, RU.oreb)
                 continue
             st[p * NS + FGA] += 1
             if three:
@@ -1106,7 +1136,7 @@ def play(rand, M, st, rec=None):
             if clock <= 0.0:
                 break
             # THE REBOUND
-            off = rand() < POREB[o]
+            off = rand() < poreb[o]
             if rand() < TEAM_REB:
                 rb = -1
             else:

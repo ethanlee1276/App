@@ -222,10 +222,12 @@ def test_the_games_still_win_and_go_over_as_the_market_says():
 
 
 def test_only_the_nbas_and_colleges_kept_games_are_played_again():
-    assert C.league_version("nba") == C.league_version("cbb") == 5
+    # 5 for this; 6 since (tests/test_basketball_sims_draw_each_sides_night)
+    assert C.league_version("nba") >= 5 and C.league_version("cbb") >= 5
     assert C.league_version("wnba") == C.VERSION == 3
     import simgame_build as B
-    assert B.engine_version("nba") == B.engine_version("cbb") == 5 and B.engine_version("wnba") == 3
+    assert B.engine_version("nba") == C.league_version("nba") and B.engine_version("cbb") == C.league_version("cbb")
+    assert B.engine_version("wnba") == 3
 
 
 if __name__ == "__main__":

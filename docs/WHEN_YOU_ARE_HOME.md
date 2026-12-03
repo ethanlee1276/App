@@ -9974,6 +9974,15 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Basketball sims: each team's night from three and on the boards** (3 December; Ethan: "keep working harder on
+  the sims for all sports"). In the NBA's 2024-26 box scores a team's share of its shots from three moves 0.059 from
+  game to game and its share of the game's rebounds 0.051 (college 0.073 and 0.061); the sims' moved 0.052 and 0.046
+  (0.064 and 0.056), so a team's threes tried and rebounds spread a sixth less than the league's. Built (engine/simcourt
+  SIDE_NIGHT, the NBA's and college's own): each side draws its night from deep and on the glass each game. The shares
+  now move 0.058-0.059 and 0.049-0.050 (college 0.070-0.071 and 0.058-0.059), and a team's points keep their average.
+  A team's rebounds still spread a little less than the league's; the rest is the game's possessions, which move less
+  in the sims (college's most), and that waits with the whistle on the margins' closes (the audit's 2f and 2g). The
+  WNBA plays as it did; every kept NBA and college Sim Game is played again.
 - **College football sims: scores spread like real college games'** (3 December; Ethan: "keep working harder on the
   sims for all sports"). College's Sim Games drew none of the NFL's scoring air or each offence's own day, and without
   college's closing lines it took a stand-in to say how wide its scores should spread: each season's games fitted by
