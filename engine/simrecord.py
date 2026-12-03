@@ -273,6 +273,10 @@ def grade_game(sim: dict, final: dict, lines: dict | None = None, key: str = "")
             linked.append({"together": pr.get("together"), "apart": pr.get("apart"),
                            "result": float(ra == 1.0 and rb == 1.0)})
         row["linked"] = linked
+    row["shown"] = {k: [int(v[0]), int(v[1])] for k, v in (sim.get("shown") or {}).items()
+                    if isinstance(v, (list, tuple)) and len(v) == 2}
+    row["likely"] = [[int(f[0]), int(f[1])] for f in (sim.get("finals") or [])[:LIKELY_SHOWN]
+                     if isinstance(f, (list, tuple)) and len(f) >= 2]
     return row
 
 
@@ -307,6 +311,20 @@ def scores(summary_doc: dict | None) -> dict:
 #: CLOSE is about a third of a side's game-to-game spread: a field goal in football, a basket and a half in basketball,
 #: a goal or a run.
 SCORE_CLOSE = {"nfl": 3, "cfb": 3, "nba": 5, "cbb": 4, "wnba": 4, "nhl": 1, "mlb": 1}
+#: The game page lists this many of the sims' likeliest final scores (simgame.js: ``sim.finals.slice(0, 6)``).
+LIKELY_SHOWN = 6
+
+
+def shown_finals(doc: dict) -> dict:
+    """Each game the page plays (its kinds: the typical game, the upset, the nail-biter...) and its final score,
+    ``{kind: [away, home]}``."""
+    out = {}
+    for kind, g in (doc.get("replays") or {}).items():
+        try:
+            out[kind] = [int(g["away"]), int(g["home"])]
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
 
 
 def score_track(rows: list, league: str = "nfl") -> dict | None:
@@ -336,6 +354,55 @@ def score_track(rows: list, league: str = "nfl") -> dict | None:
     if not out["n"]:
         return None
     out["side_miss"] = round(sum(miss) / len(miss), 2)
+    out.update(_every_score_shown(rows, within))
+    return out
+
+
+def _every_score_shown(rows: list, within: int) -> dict:
+    """EVERY SCORE WE SHOW (3 December 2026; Ethan: "we show like 6 different sims so we need too be tracking every
+    score we reccomend and see if we guess any of them"). Besides the typical score, a game's page plays a game of
+    each kind (the typical game, the upset, the nail-biter, the shootout, the defensive battle, the blowout...) and
+    lists the LIKELY_SHOWN likeliest final scores. ``shown``: per kind, how many games it was shown in, called
+    exactly and close; ``any_exact``/``any_close`` the games one of them called; ``hits`` each [date, away, home,
+    away score, home score, kind]. ``likely``: the games whose real final was in the likeliest-scores list."""
+    sh = {"n": 0, "any_exact": 0, "any_close": 0, "kinds": {}, "hits": []}
+    lk = {"n": 0, "hit": 0, "hits": []}
+    for r in rows:
+        f = r.get("final") or {}
+        try:
+            fa, fh = int(f["away"]), int(f["home"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        shown = r.get("shown") or {}
+        if shown:
+            sh["n"] += 1
+            exact = close = False
+            for kind, (a, h) in sorted(shown.items()):
+                k = sh["kinds"].setdefault(kind, {"n": 0, "exact": 0, "close": 0})
+                k["n"] += 1
+                if a == fa and h == fh:
+                    k["exact"] += 1
+                    exact = True
+                    sh["hits"].append([r.get("date"), r.get("away"), r.get("home"), fa, fh, kind])
+                if abs(a - fa) <= within and abs(h - fh) <= within:
+                    k["close"] += 1
+                    close = True
+            sh["any_exact"] += exact
+            sh["any_close"] += close
+        likely = r.get("likely") or []
+        if likely:
+            lk["n"] += 1
+            if [fa, fh] in [list(x) for x in likely]:
+                lk["hit"] += 1
+                lk["hits"].append([r.get("date"), r.get("away"), r.get("home"), fa, fh])
+    out = {}
+    if sh["n"]:
+        sh["hits"] = sh["hits"][-20:]
+        out["shown"] = sh
+    if lk["n"]:
+        lk["hits"] = lk["hits"][-20:]
+        lk["of"] = LIKELY_SHOWN
+        out["likely"] = lk
     return out
 
 
@@ -445,7 +512,11 @@ def public_row(row: dict) -> dict:
     return {"date": row.get("date") if _DAY.match(str(row.get("date") or "")) else None,
             "away": row.get("away"), "home": row.get("home"), "spread": row.get("spread"), "total": row.get("total"),
             "p_home_win": s.get("p_home_win"), "typical": {k: (s.get("median") or {}).get(k) for k in ("away", "home")},
-            "final": row.get("final"), "winner": row.get("winner")}
+            "final": row.get("final"), "winner": row.get("winner"),
+            "shown_exact": [k for k, v in sorted((row.get("shown") or {}).items())
+                            if row.get("final") and list(v) == [row["final"].get("away"), row["final"].get("home")]],
+            "likely_hit": bool(row.get("final") and [row["final"].get("away"), row["final"].get("home")]
+                               in [list(x) for x in row.get("likely") or []])}
 
 
 # --- the store: each game's last pregame simulation, then its grade ------------------------------------------------
@@ -545,7 +616,9 @@ def save_pregame(where, doc: dict, inputs: dict | None = None, league: str = "nf
         p = path_for(where, str(doc.get("date") or ""), doc.get("away"), doc.get("home"), league, leg_of(doc))
         if p is None:
             return False
-        return _write(p, {"sim": {k: doc.get(k) for k in KEEP_KEYS if k in doc}, "inputs": inputs, "graded": None})
+        sim = {k: doc.get(k) for k in KEEP_KEYS if k in doc}
+        sim["shown"] = shown_finals(doc)
+        return _write(p, {"sim": sim, "inputs": inputs, "graded": None})
     except Exception:                                         # noqa: BLE001
         return False
 
@@ -717,7 +790,12 @@ def rows(where, league: str = "nfl") -> list:
     for p in sorted(base.glob("*.json.gz"), reverse=True) if base.is_dir() else []:
         doc = _read(p)
         if doc and isinstance(doc.get("graded"), dict):
-            out.append(doc["graded"])
+            g = doc["graded"]
+            if "likely" not in g:
+                # graded before the likeliest scores were graded (3 December): the kept file has them
+                g = dict(g, likely=[[int(f[0]), int(f[1])] for f in ((doc.get("sim") or {}).get("finals") or [])
+                                    [:LIKELY_SHOWN] if isinstance(f, (list, tuple)) and len(f) >= 2])
+            out.append(g)
     return out
 
 

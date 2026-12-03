@@ -4081,6 +4081,8 @@ function recSimRowHTML(lg, name, rec) {
     cells.push([`${t.exact} of ${t.n}`, "final scores called exactly"]);
     cells.push([`${t.close} of ${t.n}`, `both teams within ${t.within} ${t.within === 1 ? unit.replace(/s$/, "") : unit}`]);
     cells.push([`${Number(t.side_miss).toFixed(1)} ${unit}`, "average miss on a team’s score"]);
+    if (t.shown && t.shown.n) cells.push([`${t.shown.any_exact} of ${t.shown.n}`, "games one of the sim games shown called exactly"]);
+    if (t.likely && t.likely.n) cells.push([`${t.likely.hit} of ${t.likely.n}`, `finals in our ${t.likely.of} likeliest scores`]);
   } else if (e.total != null) {
     cells.push([`${Number(e.total).toFixed(1)} ${unit}`, "average miss on the total"]);
   }

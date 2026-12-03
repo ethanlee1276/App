@@ -2260,10 +2260,24 @@
       [`${t.close} of ${t.n}`, `both teams within ${t.within} ${t.within === 1 ? unit.replace(/s$/, "") : unit}`],
       [`${t.winner} of ${t.n}`, "typical score had the right winner"],
       [`${n1(t.side_miss)} ${unit}`, "average miss on a team's score"]];
-    const hits = (t.exact_games || []).slice(-5).reverse().map((g) =>
-      `<li class="sgr-game"><b>${esc(g[1])} ${esc(g[3])}, ${esc(g[2])} ${esc(g[4])}</b><span>${esc(g[0] || "")} · called exactly</span></li>`).join("");
+    // EVERY SCORE WE SHOW (3 December; Ethan: "we show like 6 different sims so we need too be tracking every
+    // score we reccomend"): each game a page plays (the typical game, the upset, the nail-biter...) and its list of
+    // the likeliest final scores, against the real final (engine/simrecord._every_score_shown)
+    const sh = t.shown, lk = t.likely;
+    if (sh && sh.n) cells.push([`${sh.any_exact} of ${sh.n}`, "games where one of the sim games shown hit the final exactly"],
+      [`${sh.any_close} of ${sh.n}`, `games where one of them had both teams within ${t.within} ${t.within === 1 ? unit.replace(/s$/, "") : unit}`]);
+    if (lk && lk.n) cells.push([`${lk.hit} of ${lk.n}`, `games whose final was in our ${lk.of} likeliest scores`]);
+    const kinds = sh && sh.kinds ? Object.entries(sh.kinds).sort((a, b) => b[1].n - a[1].n).map(([k, v]) =>
+      `<li class="sgr-game"><b>${esc(watchWords(k) || k)}</b><span>exact ${esc(v.exact)} of ${esc(v.n)} · close ${esc(v.close)} of ${esc(v.n)}</span></li>`).join("") : "";
+    const called = (t.exact_games || []).map((g) => [...g, "the typical score"])
+      .concat(((sh || {}).hits || []).map((g) => [g[0], g[1], g[2], g[3], g[4], watchWords(g[5]) || g[5]]))
+      .concat(((lk || {}).hits || []).map((g) => [...g, "our likeliest scores"]))
+      .sort((a, b) => String(a[0] || "").localeCompare(String(b[0] || ""))).slice(-8).reverse();
+    const hits = called.map((g) =>
+      `<li class="sgr-game"><b>${esc(g[1])} ${esc(g[3])}, ${esc(g[2])} ${esc(g[4])}</b><span>${esc(g[0] || "")} · called exactly by ${esc(g[5])}</span></li>`).join("");
     return `<h3 class="sgl-day">Final score tracker</h3><div class="sgr-tiles">${cells.map(([x, l]) =>
-      `<div class="sgr-tile"><b>${esc(x)}</b><span>${esc(l)}</span></div>`).join("")}</div>${hits ? `<ul class="sgr-games">${hits}</ul>` : ""}`;
+      `<div class="sgr-tile"><b>${esc(x)}</b><span>${esc(l)}</span></div>`).join("")}</div>${
+      kinds ? `<h4 class="sgr-sub">Each sim game shown</h4><ul class="sgr-games">${kinds}</ul>` : ""}${hits ? `<ul class="sgr-games">${hits}</ul>` : ""}`;
   }
   function gradedLine(r) {
     const t = r.typical || {}, f = r.final || {}, pH = Number(r.p_home_win) || 0;
@@ -2273,7 +2287,9 @@
       <span>Sim: ${esc(r.away)} ${esc(t.away)}, ${esc(r.home)} ${esc(t.home)} (${esc(fav)} ${pct(pH >= 0.5 ? pH : 1 - pH)})</span>
       <span>Final: ${esc(r.away)} ${esc(f.away)}, ${esc(r.home)} ${esc(f.home)}
         <em class="${r.winner ? "sgr-hit" : "sgr-miss"}">${mark}</em>${
-        t.away != null && Number(t.away) === Number(f.away) && Number(t.home) === Number(f.home) ? " · final score called exactly" : ""}${esc(inside)}</span></li>`;
+        t.away != null && Number(t.away) === Number(f.away) && Number(t.home) === Number(f.home) ? " · final score called exactly" : ""}${
+        (r.shown_exact || []).length ? ` · ${esc((r.shown_exact || []).map((k) => watchWords(k) || k).join(" and "))} called it exactly` : ""}${
+        r.likely_hit ? " · in our likeliest scores" : ""}${esc(inside)}</span></li>`;
   }
   /* The fights' record (engine/simfightrecord): who the sims made the favourite and how often they were right, the
      chance they gave the way each fight really ended, the distance, each man's numbers against his range, and our

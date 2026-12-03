@@ -252,6 +252,7 @@
 .sgr-tile { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius); background: var(--panel); }
 .sgr-tile b { font-size: 17px; line-height: var(--lh-tight); }
 .sgr-tile span { color: var(--text-mute); font-size: var(--fs-xs); line-height: var(--lh-snug); }
+.sgr-sub { margin: 14px 0 0; font-size: var(--fs-sm); color: var(--sg-ink); }
 .sgr-games { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
 .sgr-game { display: grid; gap: 2px; padding: 8px 12px; border-radius: var(--radius); background: var(--panel);
   font-size: var(--fs-sm); line-height: var(--lh-snug); }
