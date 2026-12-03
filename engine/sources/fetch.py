@@ -224,7 +224,7 @@ def copy_age(cache_name: str, now: float | None = None) -> float | None:
 
 
 def fetch_json(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
-               timeout: int = 45, user_agent=USER_AGENT, headers: dict | None = None):
+               timeout: int = 45, user_agent=USER_AGENT, headers: dict | None = None, stale_ok: bool = True):
     """Fetch JSON, and refuse to cache anything that isn't.
 
     ``fetch_text`` writes whatever the server returned straight to disk. If
@@ -260,7 +260,9 @@ def fetch_json(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
             raw = gzip.decompress(raw)
         text = raw.decode("utf-8", errors="replace")
     except Exception as exc:
-        if path.exists():
+        # ``stale_ok=False``: a refused read says so instead of answering with the last copy (espnhoops tries ESPN's
+        # other doors first, 3 December 2026).
+        if stale_ok and path.exists():
             try:
                 return _json.loads(path.read_text(encoding="utf-8"))
             except ValueError:

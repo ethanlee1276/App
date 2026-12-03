@@ -27,6 +27,7 @@ confident nonsense. Mapping by name costs nothing and cannot drift.
 
 from __future__ import annotations
 
+from . import fetch as _fetch
 from .fetch import DEFAULT_AGENT, fetch_json, DataUnavailable
 from .names import tidy_team_name
 from .. import divisions as _divisions
@@ -407,17 +408,123 @@ def fetch_scoreboard(date: str, ttl: int | None = None,
     day = date.replace("-", "")
     if ttl is None:
         ttl = 30 * 24 * 3600 if _is_settled(date) else LIVE_TTL
+        # A SETTLED DAY'S COPY TAKEN BEFORE ITS GAMES ENDED is read again (3 December 2026): 2 December's last copy
+        # was taken before tip-off, when ESPN began refusing the box, and as a settled day's it was kept a month.
+        if ttl > LIVE_TTL and _unfinished_copy(f"espn_{league}_{day}.json"):
+            ttl = LIVE_TTL
     query = SCOREBOARD_QUERY.get(league, "&limit=60")
-    return fetch_json(f"{_base(league)}/scoreboard?dates={day}{query}",
-                      f"espn_{league}_{day}.json", ttl=ttl,
-                      user_agent=DEFAULT_AGENT)
+    q = f"dates={day}{query}"
+    return _espn_json(f"{_base(league)}/scoreboard?{q}", f"espn_{league}_{day}.json", ttl, [
+        (f"{_web_base(league)}/scoreboard?{q}", _has("events")),
+        (CDN_CORE.format(sport=CDN_SPORT.get(league, league), page="scoreboard", query=q),
+         lambda d: _has("events")((d.get("content") or {}).get("sbData") or {}))])
 
 
 def fetch_summary(game_id: str, ttl: int = 30 * 24 * 3600,
                   league: str = "wnba") -> dict:
-    return fetch_json(f"{_base(league)}/summary?event={game_id}",
-                      f"espn_{league}_box_{game_id}.json", ttl=ttl,
-                      user_agent=DEFAULT_AGENT)
+    return _espn_json(f"{_base(league)}/summary?event={game_id}", f"espn_{league}_box_{game_id}.json", ttl, [
+        (f"{_web_base(league)}/summary?event={game_id}", _has("boxscore")),
+        (CDN_CORE.format(sport=CDN_SPORT.get(league, league), page="boxscore", query=f"gameId={game_id}"),
+         lambda d: _has("boxscore")(d.get("gamepackageJSON") or {}))])
+
+
+# ESPN'S OTHER DOORS (3 December 2026). From 2 December 17:40Z ESPN's site API answered the box 403, and every
+# basketball page stopped at 1 December (Ethan: "we need to find another way", not a paid feed). The same public
+# scoreboards and box scores are served at ESPN's other addresses: the site API's web host, and the gamecast's
+# `cdn.espn.com/core/<sport>/<page>?xhr=1` (the scoreboard under content.sbData, the box score as gamepackageJSON).
+# Each read takes a copy still in its time, else asks the site API, then each other door in turn; a door that
+# refuses (401, 403, 429) rests ALT_REST_S before it is asked again, so a refusing ESPN is not asked over and over;
+# and when every door refuses, the last copy answers, as it always did.
+WEB_ROOT = "https://site.web.api.espn.com/apis/site/v2/sports"
+CDN_CORE = "https://cdn.espn.com/core/{sport}/{page}?xhr=1&{query}"
+CDN_SPORT = {"nba": "nba", "wnba": "wnba", "cbb": "mens-college-basketball"}
+ALT_REST_S = 1800
+_REST_FILE = "espn_other_doors.json"
+
+
+def _unfinished_copy(cache_name: str) -> bool:
+    """Does the kept copy of a scoreboard still have a game not yet played or still being played?"""
+    import json
+    try:
+        events = json.loads(_fetch._cache_path(cache_name).read_text(encoding="utf-8")).get("events") or []
+    except (OSError, ValueError, AttributeError):
+        return False
+    def state(e):
+        comp = (e.get("competitions") or [{}])[0] or {}
+        return (((comp.get("status") or e.get("status") or {}).get("type")) or {}).get("state")
+    return any(state(e) in ("pre", "in") for e in events if isinstance(e, dict))
+
+
+def _web_base(league: str) -> str:
+    return _base(league).replace(ROOT, WEB_ROOT, 1)
+
+
+def _has(key: str):
+    return lambda d: d if isinstance(d, dict) and d.get(key) is not None else None
+
+
+def _rests() -> dict:
+    import json
+    try:
+        return json.loads(_fetch._cache_path(_REST_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _rest(host: str, now: float) -> None:
+    import json
+    got = _rests()
+    got[host] = now + ALT_REST_S
+    try:
+        _fetch.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        _fetch._cache_path(_REST_FILE).write_text(json.dumps(got), encoding="utf-8")
+    except OSError:
+        pass                                    # resting is a courtesy; a pass that cannot write it asks again
+
+
+def _espn_json(url: str, cache_name: str, ttl: int, doors: list) -> dict:
+    """``url``'s JSON, else the first other door's (``(url, unwrap)``, ``unwrap`` returning the page in the site
+    API's shape or None), else the last copy; DataUnavailable when none answers. A copy still in its time answers
+    with no read at all, and a door that refused (401, 403, 429) rests ALT_REST_S, the site API's door too."""
+    import json
+    import time
+    now, rests = time.time(), _rests()
+    tries = [(url, cache_name, lambda d: d)] + [(door, cache_name.replace(".json", f"_door{n}.json"), unwrap)
+                                                for n, (door, unwrap) in enumerate(doors, 1)]
+
+    def kept(name, unwrap, fresh):
+        path = _fetch._cache_path(name)
+        if not path.exists() or (fresh and now - path.stat().st_mtime >= ttl):
+            return None
+        try:
+            return unwrap(json.loads(path.read_text(encoding="utf-8")))
+        except ValueError:
+            return None
+    for _u, name, unwrap in tries:
+        got = kept(name, unwrap, True)
+        if got:
+            return got
+    first = None
+    for door, name, unwrap in tries:
+        host = door.split("/")[2]
+        if rests.get(host, 0) > now:
+            continue
+        try:
+            got = unwrap(fetch_json(door, name, ttl=ttl, user_agent=DEFAULT_AGENT, stale_ok=False))
+        except DataUnavailable as exc:
+            first = first or exc
+            if getattr(exc, "status", None) in (401, 403, 429):
+                _rest(host, now)
+                rests[host] = now + ALT_REST_S
+            continue
+        if got:
+            return got
+    for _u, name, unwrap in tries:
+        got = kept(name, unwrap, False)
+        if got:
+            return got
+    raise first or DataUnavailable(f"Could not fetch {url}: ESPN refused every door within the last "
+                                   f"{ALT_REST_S // 60} minutes")
 
 
 def load_day(date: str, ttl: int | None = None,
