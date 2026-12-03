@@ -9974,6 +9974,7 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Sims: injured players and early exits**: a player the injury report lists "on a reserve list" (Puka Nacua) no longer plays in any sport's sims, and the football sims' starting quarterback now leaves early about as often as real ones do (backup takes over).
 - **Basketball sims: each team's night from three and on the boards** (3 December; Ethan: "keep working harder on
   the sims for all sports"). In the NBA's 2024-26 box scores a team's share of its shots from three moves 0.059 from
   game to game and its share of the game's rebounds 0.051 (college 0.073 and 0.061); the sims' moved 0.052 and 0.046

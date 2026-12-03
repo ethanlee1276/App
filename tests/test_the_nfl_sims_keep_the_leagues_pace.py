@@ -48,11 +48,12 @@ def _games(pace: float, plan: float, n: int = 1200) -> dict:
     key = (pace, plan)
     if key not in _RUN:
         m, M = _RUN["m"], _RUN["M"]
-        qbs = [i for i, p in enumerate(m.players) if p[2] == "QB"]
+        qbs = list(m.qb)                   # the starters (each side's second passer comes in now and then: QB_EXIT)
         rbs = [i for i, p in enumerate(m.players) if p[0].endswith(" Back") and "Second" not in p[0]]
         keep = (S.PACE_SD, S.PLAN_SD)
         S.PACE_SD, S.PLAN_SD = pace, plan
-        out = {"snaps": [], "drives": [], "scores": [], "att": {q: [] for q in qbs}, "car": {r: [] for r in rbs}}
+        out = {"snaps": [], "drives": [], "scores": [], "att": {q: [] for q in qbs}, "car": {r: [] for r in rbs},
+               "left": {q: [] for q in qbs}}
         try:
             for i in range(n):
                 rec = []
@@ -68,8 +69,9 @@ def _games(pace: float, plan: float, n: int = 1200) -> dict:
                 out["snaps"] += snp
                 out["drives"].append(sum(cnt))
                 out["scores"].append((a, h))
-                for q in qbs:
+                for o, q in enumerate(qbs):
                     out["att"][q].append(st[q * S.NS + S.PA])
+                    out["left"][q].append(st[m.qb2[o] * S.NS + S.PA] > 0)
                 for b in rbs:
                     out["car"][b].append(st[b * S.NS + S.RA])
         finally:
@@ -117,7 +119,10 @@ def test_a_passers_throws_and_a_backs_carries_swing_as_the_leagues_do():
     new = _games(S.PACE_SD, S.PLAN_SD)
     # the ratio's own noise over 1,200 games is about 0.07: a favourite's passer sits near 1.4 (2,400 games, 3
     # December: 1.42 with the tempo by the score, 1.39 with the close games' endings), an underdog's near 1.6
+    # the league's read sets aside the games he left early, and so does this (a starter's early exit, QB_EXIT:
+    # tests/test_football_sims_lose_a_starter_now_and_then)
     for q, xs in new["att"].items():
+        xs = [x for x, gone in zip(xs, new["left"][q]) if not gone]
         assert 1.3 <= _vm(xs) <= 1.85, (q, _vm(xs))       # the league's 1.5-1.8 (the narrower pace alone: 1.4)
     # a lead back's (3 December): 2.04 and 1.85 on 2,400 other games at VERSION 16, 2.03 and 1.83 at 17 (each
     # offence's day moves no back's carries), where these 1,200 read 2.07 and 1.85 at 16 and 2.21 and 2.0 at 17

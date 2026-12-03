@@ -390,9 +390,13 @@ No new source is needed for any of these: the tables are filled every night.
   a side's points keeping their mean. What the rebounds still miss is the other side's misses and the game's
   possessions: an NBA game's possessions move 0.19 times their mean in the sims against the league's 0.23, college's
   0.21 against 0.33. Measured beside it, the same reads: an NBA side's points move 1.11 times their mean (the
-  league's 1.13) and the two sides' together +0.37-0.38 (+0.26); college's 1.27 (1.38) and +0.30 (+0.25). Only the
-  NBA's and college's kept games are played again (league_version: their 6).
-  (tests/test_basketball_sims_draw_each_sides_night.py)
+  league's 1.13) and the two sides' together +0.37-0.38 (+0.26); college's 1.27 (1.38) and +0.30 (+0.25). A rotation
+  man's own threes run the other way (each man about his own 20 games around it in the league, about his own average in
+  the sims): his tries spread 1.18 times their mean in the sims against the league's 1.04 (a man takes his shots more
+  steadily than chance; the sims draw each shot's spot afresh), his makes 1.05 against 1.14 (the league's makes rise
+  with his tries, a made-on-tried slope of 0.44 on a 0.37 rate, the sims' 0.35 on 0.36: a shooter's night), and the
+  side's night from deep moves both by under 0.01 (2j). Only the NBA's and college's kept games are played again
+  (league_version: their 6). (tests/test_basketball_sims_draw_each_sides_night.py)
 
 ## The order I would build next
 
@@ -485,6 +489,22 @@ No new source is needed for any of these: the tables are filled every night.
    the men who play 10-20 minutes in blowouts; in close fourth quarters the sims give the bench 28 of the 60
    player-minutes. How the league splits a close fourth between its starters and its bench needs the stints (who is on
    the floor when), which the box scores do not carry.
+2j. A shooter's night (NBA, measured on 3 December): a rotation man's makes from three rise with his tries (a
+   made-on-tried slope of 0.44 on a 0.37 rate; the sims' 0.35 on 0.36), so his makes spread 1.14 times their mean
+   (the sims' 1.05), while his tries are steadier than chance (1.04; the sims' 1.18, each shot's spot drawn afresh).
+   Both together: a night that lifts his make rate and leans his tries with it, on a shot selection held steadier
+   than each shot's own draw (a make drawing the next three alone spread his tries 1.31).
+2k. A starter's early exit (NFL and college). BUILT 3 December (engine/simgame QB_EXIT, QB_PULL and
+   BACKUP_DAY; the NFL's VERSION 19, college's 20; tests/test_football_sims_lose_a_starter_now_and_then). In the 2022-25 regular seasons (the weekly stats), a club's
+   usual passer who threw in a game threw under 20% of its throws in 1.3% of his games, under 40% in 2.6%, under 60%
+   in 4.1% and under 80% in 6.8%, about half of them in games decided by 17 or more and his side nearly always the one
+   behind (benched or hurt, not rested). The sims' passer never leaves: under 40% of his throws 0.1% of the time,
+   under 60% 2.2%, from the game's own swings alone. A bet on him stands once he plays, so his overs are a little
+   shorter than the sims say and his alternate overs shorter still; about 6.5% of starts ending at a time drawn
+   evenly through the game would match. It needs each side's second passer in its roster (the depth chart's, as the
+   if-he-sits version reads it) and his own day after the starter leaves. Receivers and backs leave too, a little
+   (a receiver at a fifth of his catches or fewer 3.1% of his games, the sims' 0.9-1.6%; a back 1.0%, the sims'
+   0.1%), and their teammates take their share without a new man.
 3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
 4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,
    so an NBA game's 10,000 sims take about nine minutes of the clock. Tonight's NBA games wait behind college

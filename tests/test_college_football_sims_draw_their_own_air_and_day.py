@@ -173,14 +173,16 @@ def test_a_side_the_total_and_the_margin_spread_onto_colleges():
 
 
 def test_only_colleges_kept_games_are_played_again():
-    assert S.league_version("cfb") == 19 and S.league_version("nfl") == S.VERSION == 18
+    # 19 for this, the NFL's 18; since, a starter's early exit: college's 20, the NFL's 19
+    # (tests/test_football_sims_lose_a_starter_now_and_then)
+    assert S.league_version("cfb") >= 19 and S.league_version("cfb") != S.VERSION
     import simgame_build as B
-    assert B.engine_version("cfb") == 19 and B.engine_version("nfl") == 18
+    assert B.engine_version("cfb") == S.league_version("cfb") and B.engine_version("nfl") == S.VERSION
     src = (ROOT / "simgame_build.py").read_text()
     assert "return SB.inputs_key(inputs, S.league_version(league), trials)" in src
     assert "        return M.league_version(league)\n    return M.VERSION" in src
     assert '"version": league_version(match.league)' in (ROOT / "engine" / "simgame.py").read_text()
-    for league, ver in (("cfb", 19), ("nfl", 18)):
+    for league, ver in (("cfb", S.league_version("cfb")), ("nfl", S.VERSION)):
         out = S.run(_inputs(league), trials=60, date="2099-01-01", cal_rounds=1, cal_trials=60)
         assert out["version"] == ver, (league, out["version"])
 

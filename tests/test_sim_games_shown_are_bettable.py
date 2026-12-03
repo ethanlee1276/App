@@ -182,10 +182,11 @@ def test_every_file_is_played_once_more_from_the_same_seeds():
     # in the passing lanes, the WNBA at basketball's 3: tests/test_basketball_sims_pass_like_a_real_night, their 5
     # for the side behind's late fouls: tests/test_basketball_sims_foul_late_like_the_league, and their 6 for each
     # side's night from deep and on the glass: tests/test_basketball_sims_draw_each_sides_night; college football's own
-    # 19 for its air and day, the NFL at football's 18: tests/test_college_football_sims_draw_their_own_air_and_day)
-    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (18, 3, 3, 1)
+    # 19 for its air and day, the NFL at football's 18: tests/test_college_football_sims_draw_their_own_air_and_day;
+    # football's 19 and college's 20 for a starter's early exit: tests/test_football_sims_lose_a_starter_now_and_then)
+    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (19, 3, 3, 1)
     assert C.league_version("nba") == C.league_version("cbb") == 6 and C.league_version("wnba") == 3
-    assert S.league_version("cfb") == 19 and S.league_version("nfl") == 18
+    assert S.league_version("cfb") == 20 and S.league_version("nfl") == 19
 
 
 if __name__ == "__main__":

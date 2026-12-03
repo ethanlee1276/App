@@ -203,6 +203,23 @@ def test_the_heartbeat_counts_without_names():
     assert "out_kept_n=len(set(out_kept))" in call and "out_kept=" not in call and "out_games=" not in call
 
 
+def test_a_man_on_a_reserve_list_is_out_in_every_sport():
+    # 3 December, Ethan: Puka Nacua (out for the season) still played in the Rams' sim: the report read him
+    # "on a reserve list", which starts with no out word
+    from engine import simgameboard as SB
+    for league in ("nfl", "cfb", "nba", "nhl", "mlb", "wnba"):
+        inj = {"sports": {SB.league_of(league): [
+            {"player": "Puka Nacua", "status": "on a reserve list"},
+            {"player": "A Reserve", "status": "Reserve/Injured"},
+            {"player": "B Return", "status": "IR-R"}, {"player": "C Season", "status": "Season-ending surgery"},
+            {"player": "D Tagged", "status": "Questionable"}, {"player": "E Day", "status": "Day-To-Day"}]}}
+        out = SB.out_players(inj, league)
+        assert {"pukanacua", "areserve", "breturn"} <= out and not {"dtagged", "eday"} & out, (league, out)
+    row = {"market": "rec_yds", "team": "LAR", "player": "Puka Nacua", "injury_status": "on a reserve list",
+           "line": 70.5, "model_prob": 0.5, "side": "over"}
+    assert "Puka Nacua" not in (SB.projections({"recommendations": [row]}).get("LAR") or {})
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:

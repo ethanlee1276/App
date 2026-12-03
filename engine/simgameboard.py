@@ -170,9 +170,22 @@ LISTED_WORDS = ("questionable", "probable", "day-to-day", "day to day", "game-ti
 INJURY_NOTE_MAX = 8
 
 
+#: Words that rule a man out wherever they stand in his status (2026-12-03; Ethan: Puka Nacua, out for the season,
+#: still played in the Rams' sim: the injury report read him "on a reserve list", which starts with none of OUT_WORDS).
+OUT_ANYWHERE = ("reserve", "suspended", "suspension", "inactive", "out for season", "out for the season",
+                "season ending", "out indefinitely", "not with team", "injured list")
+
+
+def _words(text) -> str:
+    """Lower case, every run of other characters one space ("Reserve/Injured" and "IR-R" read as words)."""
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", str(text or "").lower()).split())
+
+
 def _status_in(status, words) -> bool:
-    s = str(status or "").strip().lower()
-    return any(s == w or s.startswith(w + " ") for w in words)
+    s = _words(status)
+    if any(s == w or s.startswith(w + " ") for w in map(_words, words)):
+        return True
+    return words is OUT_WORDS and bool(s) and any(f" {w} " in f" {s} " for w in OUT_ANYWHERE)
 
 
 def injury_rows(raw: dict | None) -> list:
@@ -374,7 +387,7 @@ def projections(board: dict) -> dict:
             continue
         if v <= 0 and r.get("market") != "pass_int":
             continue
-        if str(r.get("injury_status") or "").strip().lower() in ("out", "doubtful"):
+        if _status_in(r.get("injury_status"), OUT_WORDS):
             continue
         out.setdefault(r.get("team"), {}).setdefault(r.get("player"), {}).setdefault(r["market"], v)
     return out
@@ -390,7 +403,7 @@ def td_chances(board: dict) -> dict:
             p = float(r.get("model_prob"))
         except (TypeError, ValueError):
             continue
-        if 0 < p < 1 and str(r.get("injury_status") or "").strip().lower() not in ("out", "doubtful"):
+        if 0 < p < 1 and not _status_in(r.get("injury_status"), OUT_WORDS):
             out.setdefault(r.get("team"), {}).setdefault(r.get("player"), p)
     return out
 
@@ -642,7 +655,15 @@ def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | 
     # the defence: who played lately and is not out, its busiest tacklers first
     dfs = sorted(((p, v) for p, v in (logs.get("defenders") or {}).items() if v.get("recent") and _norm(p) not in out),
                  key=lambda pv: -pv[1].get("tk", 0.0))[:DEF_MAX]
-    doc = {"qb": qb, "pass_att": prof["pass_att"], "rush_att": prof["rush_att"],
+    # THE SECOND PASSER (engine/simgame QB_EXIT, 2026-12-03): the one who threw the club's other passes in its recent
+    # games, a passer by his position where the logs say it, who is not out; none, and the game seats a stand-in
+    thrown: dict = {}
+    for _s, _w, g in games[-playsim.LOOKBACK:]:
+        for p, st in g.items():
+            if p != qb and st.get("pass_att") and (pos_of.get(p) or "QB") == "QB" and _norm(p) not in out:
+                thrown[p] = thrown.get(p, 0.0) + float(st["pass_att"])
+    qb2 = max(thrown, key=lambda p: (thrown[p], p)) if thrown else None
+    doc = {"qb": qb, "qb2": qb2, "pass_att": prof["pass_att"], "rush_att": prof["rush_att"],
            "receivers": receivers, "rushers": rushers, "positions": logs.get("positions") or {},
            "kicker": logs.get("kicker"), "kick_rate": logs.get("kick_rate"),
            "defenders": {p: {m: v[m] for m in DEF_MARKETS.values()} for p, v in dfs}}
@@ -837,7 +858,7 @@ def game_legs(board: dict, game: dict, scorers: bool = True) -> list:
     for r, market, line in rows:
         if r.get("team") not in teams or not market or not r.get("player"):
             continue
-        if str(r.get("injury_status") or "").strip().lower() in ("out", "doubtful"):
+        if _status_in(r.get("injury_status"), OUT_WORDS):
             continue
         try:
             line = float(line)

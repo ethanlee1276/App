@@ -94,11 +94,12 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: MILK_RO and RUNOFF; 13: close games end as the league's do, LATE_CALL, BOX_BRK, DRILL_CLOCK, SPIKE_RO and
 #: HURRY_INT; 14: the try for two by the league's chart, TWO_FIRST and TWO_CHART; 15: overtime as the league plays it,
 #: the next score's kick and OT_TWO; 16: the kicks and the clock, FG_C, KICK_RANGE, HALF_TO_OFF, OOB_RUN and PEN_RO;
-#: 17: the game's scoring air and each side's day, ENV_SD and DAY_SD; 18: the soft defence late, PREVENT_YDS).
-VERSION = 18
+#: 17: the game's scoring air and each side's day, ENV_SD and DAY_SD; 18: the soft defence late, PREVENT_YDS; 19: a
+#: starter's early exit, QB_EXIT, QB_PULL and BACKUP_DAY).
+VERSION = 19
 #: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
-#: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it.
-LEAGUE_VERSION = {"cfb": 19}
+#: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19).
+LEAGUE_VERSION = {"cfb": 20}
 
 
 def league_version(league: str) -> int:
@@ -401,6 +402,27 @@ REST_LEAD = (0.52, 0.9)
 #: chance and his four games' own noise 0.12; the sims' moved only by chance (0.107 a game). His share of the runs is
 #: drawn each game, a log spread of BACK_SD (a passer's designed runs are his own), the whole kept.
 BACK_SD = 0.25
+#: A STARTER'S EARLY EXIT (2026-12-03). In the 2022-25 regular seasons (the weekly stats) a club's usual passer who
+#: threw in a game threw under 20% of its throws in 1.3% of his games, under 40% in 2.6%, under 60% in 4.1% and under
+#: 80% in 6.8%: in games his side lost by 17 or more 22.7%, 14.8% and 9.4% (under 80, 60 and 40%; hurt or benched),
+#: won by 17 or more 3.3%, 1.2% and 0.8%, the rest 5.1%, 3.1% and 1.9%. College's (its play-by-play, FBS against FBS,
+#: 2022-25): 2.3%, 4.8%, 8.6% and 17.5%; lost by 17 or more 30.5% and 17.9% (under 80 and 60%), won by 17 or more
+#: 19.1% and 5.4% (rested), the rest 12.1% under 80% and 3.8% under 40%. The sims' passer never left: a bet on him
+#: stands once he plays, so his overs ran long. Each side's starter now leaves with QB_EXIT's chance a game, at a time
+#: drawn evenly through regulation, or sits in a game going away (QB_PULL), and the side's second passer (the one who
+#: threw its other passes lately, else a stand-in) takes his throws, his runs and a day a little worse (BACKUP_DAY on
+#: the side's efficiency; the board's own: a backup it calls a downgrade costs about three points a game, one as good
+#: nothing). On the suite's match (4,000 games): the NFL's 1.2%, 2.6%, 4.6% and 6.2%, lost by 17 or more 20.4%, 15.0%
+#: and 6.9%, won by 17 or more 2.6%, 1.4% and 0.6%, the rest 4.8%, 3.6% and 2.3%; college's 2.6%, 4.4%, 7.0% and
+#: 12.5%, lost by 17 or more 24.9% and 16.0%, won by 17 or more 18.3% and 3.0%, the rest 9.3% and 4.1% under 40% (the
+#: league's close games hold its two-passer sides, which no single starter's exit plays). The starter's passing yards
+#: fall 3-5% on average, his median less.
+QB_EXIT = {"nfl": 0.05, "cfb": 0.10}
+BACKUP_DAY = 0.92
+#: A starter sat down in a game going away, by league: (his side ahead, his side behind), each (the lead, the quarter
+#: and the clock left in it from which it is asked, the chance he sits) or None, asked once at his side's first snap
+#: there (rested well ahead, benched well behind).
+QB_PULL = {"nfl": ((21, 4, 480, 0.2), (17, 3, 900, 0.15)), "cfb": ((17, 3, 300, 0.6), (24, 3, 300, 0.25))}
 #: THE END ZONE (2026-12-03). The league's throws near the goal (2024-26 regular seasons, nflverse's air yards) are
 #: caught far less often when thrown into the end zone than short of it: inside the 10 35-47% against 67-68%, from
 #: 11-20 31-35% against 70-72%. The sims' charted routes took one odds-against for the whole zone and caught the
@@ -928,6 +950,7 @@ class Match:
         self.players: list = []                    # [name, side, position]
         self.index: dict = {}
         self.qb = [0, 0]
+        self.qb2 = [0, 0]                         # each side's second passer (a starter's early exit, QB_EXIT)
         self.kicker = [0, 0]
         self.kick_shift = [0.0, 0.0]
         self.rec = [[], []]                        # [player index, share, catch, ypc, rz]
@@ -1038,6 +1061,13 @@ class Match:
                 self.rec[o].append([self._player(f"{code} WR", o, "WR"), 0.9, CATCH_PRIOR, 11.0, 1.0])
             self._normalise(o, grow=True)
         self._seat_coverage(inputs)
+        # each side's second passer (a starter's early exit, QB_EXIT): the depth chart's, else a stand-in, seated last
+        for o, code in enumerate(self.codes):
+            t = (inputs.get("teams") or {}).get(code) or {}
+            name = t.get("qb2")
+            if not name or self.index.get((o, name)) == self.qb[o]:
+                name = f"{code} backup QB"
+            self.qb2[o] = self._player(name, o, "QB")
         # A first guess at each team's efficiency: points move about with its square.
         for o in (0, 1):
             self.eff[o] = min(1.5, max(0.65, (self.target[o] / 22.5) ** 0.5))
@@ -1191,6 +1221,7 @@ class Match:
         game = (lg["ot"] == "cfb", lg["ko_tb_spot"], lg["ko_tb"], lg["ko_from"], xp, *lg["fg"], fg_max, fg_late,
                 lg["runoff"][0], lg["runoff"][1], tuple(self.tempo), lg["punt_net"],
                 lg["sacks_rush"], lg["fd_stop"], lg["go"], kwind, *lg["pen"])
+        qbi.extend(self.qb2)                       # the second passers ride behind the starters (QB_EXIT)
         return (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, ubrk, urest, uswing,
                 kidx, ksh,
                 self.k[0], self.k[1], scr, self.route_tables(), game)
@@ -1319,6 +1350,19 @@ def play(rand, M, st, rec=None, rx=None):
             t = _swing_backs([ucum[o_], ucumz[o_]] + [x for r in urest[o_] for x in r], uswing[o_], rand)
             ucum[o_], ucumz[o_] = t[0], t[1]
             urest[o_] = tuple((t[2 + 2 * k], t[3 + 2 * k]) for k in range(len(urest[o_])))
+    # a starter's early exit (QB_EXIT: the quarter and the clock each side's starter leaves at, or none) and his rest
+    # late in a game decided either way (QB_PULL: asked once, at his side's first snap there), the league's own
+    lg_key = "cfb" if cfb else "nfl"
+    h_exit = QB_EXIT.get(lg_key, 0.0) if len(qbi) > 2 else 0.0
+    pull = QB_PULL.get(lg_key) if len(qbi) > 2 else None
+    gone = [None, None]
+    if h_exit:
+        for o_ in (0, 1):
+            if rand() < h_exit:
+                t_ = rand() * 3600.0
+                gone[o_] = (1 + int(t_ // 900.0), 900.0 - t_ % 900.0)
+    watch = [gone[0] is not None or pull is not None, gone[1] is not None or pull is not None]
+    asked = [[False, False], [False, False]]          # a side's (ahead, behind) asked
     recv1 = 1 if rand() < 0.5 else 0
     kick, safety_kick = 1 - recv1, False
     pos, yl, down, dist = recv1, 25, 1, 10
@@ -1525,6 +1569,29 @@ def play(rand, M, st, rec=None, rx=None):
         clk = clock
         ytg = 100 - yl
         fgd = ytg + 17
+        if watch[o]:
+            g_ = gone[o]
+            leave = g_ is not None and (q > g_[0] or q == g_[0] and clock <= g_[1])
+            if not leave and pull is not None and q <= 4:
+                for w_, rule in enumerate(pull):
+                    if rule is not None and not asked[o][w_] and (diff >= rule[0] if w_ == 0 else diff <= -rule[0]) \
+                            and (q > rule[1] or q == rule[1] and clock <= rule[2]):
+                        asked[o][w_] = True
+                        leave = rand() < rule[3]
+                        break
+        else:
+            leave = False
+        if leave:
+            # the starter has left: his second passer takes the throws, the passer's runs and a day a little worse
+            watch[o] = False
+            first_, second_ = qbi[o], qbi[2 + o]
+            qbi = list(qbi)
+            qbi[o] = second_
+            uidx = list(uidx)
+            uidx[o] = tuple(second_ if i == first_ else i for i in uidx[o])
+            env, env_c, env_s, env_b = list(env), list(env_c), list(env_s), list(env_b)
+            env[o] *= BACKUP_DAY
+            env_c[o], env_s[o], env_b[o] = env[o] ** 1.2, env[o] ** 1.5, env[o] ** BREAK_GAM
         qb = qbi[o]
         # ---- what is called ---------------------------------------------------------------------
         call = 0           # 0 play, 1 kneel, 2 field goal, 3 punt, 4 hail mary, 5 spike
@@ -1693,6 +1760,9 @@ def play(rand, M, st, rec=None, rx=None):
                 if rand() < xp_make:
                     score[d] += 1
                     st[kidx[d] * NS + XPM] += 1
+                    if rec is not None:
+                        rec.append([q, clock, clock, d, 0, 0, 85, EXTRA_POINT, 33, kidx[d], -1, F_GOOD,
+                                    score[1], score[0], None])
                 kick = d
                 continue
             pos, yl, down, dist = d, newyl, 1, min(10, 100 - newyl)
