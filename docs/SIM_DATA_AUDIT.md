@@ -258,8 +258,30 @@ No new source is needed for any of these: the tables are filled every night.
   OOB_RO_CUT, INC_S and RUNOFF 27: 37.7, 34.0, 5.0 and 47.6 seconds, 61.8 snaps, 5.49 yards a play, long runs 2.5%. A
   side's first half now has 0.96 field goals (the league's 0.91; 0.99 before); the final margins land on three 13.1%
   of the time (12.5% before, 24,000 games) and on seven 8.4%. Still open: a first half ends a point or two apart 8.2%
-  of the time against the league's 6.4% (item 2c), and the total spreads a point less than the league's (item 2e).
-  College keeps its kicks and clock, to the bit. (tests/test_the_nfl_sims_kick_and_keep_the_clock_like_the_league.py)
+  of the time against the league's 6.4% (item 2c), and the total spreads a point less than the league's (item 2e,
+  closed by the next entry). College keeps its kicks and clock, to the bit.
+  (tests/test_the_nfl_sims_kick_and_keep_the_clock_like_the_league.py)
+
+- The NFL sims' offences have a day of their own and share the game's scoring air, as the league's do. The league's
+  games land 13.08 points (standard deviation) from their closing total and 12.54 from their closing spread (2021-26
+  regular seasons, 1,538 games): a side's points spread 9.06 about the market and the two sides' run together +0.04
+  (their yards a play +0.13 against their own seasons). The sims' sides spread 8.8 and ran together +0.02 (yards a play
+  +0.09), so the total spread 12.6 and the margin 12.3 (the suite's match at four prices, 24,000 games with their means
+  landed on the price): each game had its pace and each side its plan, but no offence had a day of its own and nothing
+  was both offences' alike (the officials, the field, the forecast's misses, both defences' form). An air shared alone
+  (ENV_SD 0.045) seemed to bring the total to the league's on a calibration that landed three quarters of a point short,
+  but landed on the price it spread the total 13.4, tied the sides +0.09 and their yards a play +0.20, and left the
+  margin 12.2. Now the air (ENV_SD 0.025) for both offences and each offence's own day (DAY_SD 0.035), both entering as
+  the team's efficiency does (the catch's odds and yards, the run's, the sack and the pick): a side 9.07, together
+  +0.035 (yards a play +0.121), the total 13.06 and the margin 12.61. With the days the pass call's table by quarter
+  and score (SCRIPT) was fitted again: its cells had drifted since its first fit (a side ahead by 17 or more in the
+  first half dropped back 59-62% of the time against the league's 54%, level in the fourth quarter 64% against
+  59.5%), and now every cell is within 0.021 of the league's on 6,000 fresh games. And a calibration of several
+  rounds in one call (the tests' own; the run plays each round as its own call) reads its slope only off a step it can
+  measure (CAL_SECANT_STEP): off a small step the slope was the rounds' noise, clamped to 1.2 or 6.0, and the last step
+  overshot, landing a test's totals up to two points short. College keeps its own game, to the bit.
+  (tests/test_the_nfl_sims_share_the_games_scoring_air.py,
+  tests/test_the_nfl_sims_tie_their_players_like_the_league.py)
 
 ## The order I would build next
 
@@ -285,12 +307,9 @@ No new source is needed for any of these: the tables are filled every night.
    11.6 yards a catch (the sims' 10.8), so at the league's completion rate the sims' late comebacks fell short (a
    touchdown on 18% of the drives of a side 4-8 behind, the league's 31%); the late catch keeps its odds until a
    catch's yards against a deep defence are measured.
-2e. The NFL's total spreads too little: the league's games land 13.08 points (standard deviation) from their closing
-   total and 12.54 from their closing spread (2021-26, 1,538 games), the sims' match 12.1 and 12.4. A side's score
-   spreads 8.7 points against the league's 9.1, and the two sides' scores run together at -0.02 against the league's
-   +0.04: the sims have each game's pace and plan but no offence's day and no shared scoring air (the weather they
-   take only from a forecast). Next: measure a side's day (its yards a play against its season's) and the shared part
-   held out, and draw both, the margin's spread kept at the league's.
+2e. Closed on 3 December: the NFL's total and margin spread as the league's about the closing lines (each offence's day
+   and the game's shared air, the last entry above: the total 13.06 against the league's 13.08, the margin 12.61 against
+   12.54, a side 9.07 against 9.06).
 2f. The NBA's margins have the league's spread but not its tails, and the two sides run together too much. The league's
    2024-26 games (3,693, each side against its own season and the opponent's, home court in): a side's points spread
    11.9 about that, the two sides' surprises run together +0.25 (points a possession +0.15; a game's possessions

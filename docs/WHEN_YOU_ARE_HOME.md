@@ -9974,6 +9974,18 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **NFL sims: each offence's day and the game's scoring air** (3 December; Ethan: "keep working harder on the sims for
+  all sports"). The league's games land 13.08 points (standard deviation) from their closing total and 12.54 from their
+  closing spread (2021-26 regular seasons, 1,538 games): a side's points spread 9.06 about the market and the two sides'
+  run together +0.04 (their yards a play +0.13). The sims' sides spread 8.8 and ran together +0.02, so the total spread
+  12.6 and the margin 12.3: no offence had a day of its own and nothing was both offences' alike (the officials, the
+  field, the forecast's misses). An air shared alone overshot once its means were landed on the price (the total 13.4,
+  the sides tied +0.09, the margin 12.2). Built (engine/simgame ENV_SD 0.025 for both offences, DAY_SD 0.035 for each,
+  VERSION 17): a side 9.07, together +0.035 (yards a play +0.121), the total 13.06 and the margin 12.61 (24,000 games of
+  the suite's match). The pass call by quarter and score was fitted again with the days (it had drifted: ahead by 17
+  or more in the first half 59-62% dropbacks against the league's 54%); every cell is now within 0.021 of the
+  league's. College's game is unchanged to the bit, and every kept NFL game is played again (docs/SIM_DATA_AUDIT.md,
+  item 2e closed).
 - **NFL sims: field goals and the half's clock are the league's** (3 December; Ethan: "keep working harder on the
   sims for all sports"). Field goals by length are the league's own curve (2021-26, 6,101 tries: 40-49 yards about
   81%, 50-54 73%; the sims had made 87% and 77%, 90% in all against the league's 85%), and a long kick past 55 yards

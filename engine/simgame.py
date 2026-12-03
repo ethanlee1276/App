@@ -76,6 +76,12 @@ CAL_ROUNDS = 4
 #: Each calibration round's games, as parts of CAL_TRIALS: the first rounds only need to land near (each moves the
 #: team strengths most of the way), the last measures them closely, and it is the last whose noise the game keeps.
 CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
+#: A calibration of several rounds in one call reads the slope of log points on log efficiency off its last two rounds
+#: only when the efficiency moved CAL_SECANT_STEP or more between them, and keeps it within CAL_SECANT_RANGE; else the
+#: slope is 2.6. (2026-12-03: off a small step the slope is mostly the two rounds' noise, -49 to 87 on 1,500 games a
+#: round, and clamped to 1.2 or 6.0 it overshot the last step: four rounds of 400 landed a test's total 0.85 points
+#: short with each offence's day, 1.9 for three of 300. The run plays each round as its own call, so it takes 2.6.)
+CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: Bumped when a game plays differently, so every kept game is played again (5: the NFL's fouls, PENALTY_RATE; 6:
 #: the long plays, BREAK_ALPHA, YAC_ALPHA and CATCH_SIGMA; 7: a route's depth skewed and its catch by depth,
 #: `_depth_table`, simroutes.DEPTH_SKEW and CATCH_DEPTH; 8: the game's tempo narrowed, each side's game plan and
@@ -87,8 +93,9 @@ CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: REST_LEAD and BACK_SD; 12: the tempo by the score and the hurry at the league's pace, TEMPO_SHIFT, HURRY_RO,
 #: MILK_RO and RUNOFF; 13: close games end as the league's do, LATE_CALL, BOX_BRK, DRILL_CLOCK, SPIKE_RO and
 #: HURRY_INT; 14: the try for two by the league's chart, TWO_FIRST and TWO_CHART; 15: overtime as the league plays it,
-#: the next score's kick and OT_TWO; 16: the kicks and the clock, FG_C, KICK_RANGE, HALF_TO_OFF, OOB_RUN and PEN_RO).
-VERSION = 16
+#: the next score's kick and OT_TWO; 16: the kicks and the clock, FG_C, KICK_RANGE, HALF_TO_OFF, OOB_RUN and PEN_RO;
+#: 17: the game's scoring air and each side's day, ENV_SD and DAY_SD).
+VERSION = 17
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -353,10 +360,14 @@ ODDS_OPEN, ODDS_RED, ODDS_GOAL, ODDS_LONG = 0.85, 1.15, 1.55, 1.08
 #: milking a side ahead by 17 in the third quarter dropped back 27% of the time where the league's do 49%; behind by
 #: 9-16 in the fourth 76% (82%), ahead by 1-8 in it 46% (50%). Fitted on the league's dropbacks (2024-26 regular
 #: seasons, nflverse; the last two minutes of each half left to the hurry) by playing the suite's match at spreads of
-#: 3 and 9 and moving each cell by its gap, three rounds: every cell within 0.03 of the league's.
-SCRIPT = ((0.22, 0.16, 0.05, -0.05, -0.04, -0.07, 0.01),
-          (0.61, 0.29, 0.05, 0.0, -0.06, -0.21, 0.52),
-          (0.45, 0.76, -0.09, 0.19, 0.24, -0.34, -0.51))
+#: 3 and 9 and moving each cell by its gap, three rounds: every cell within 0.03 of the league's. Fitted again with
+#: each offence's day (VERSION 17, three rounds on 6,000 games each), where the later versions had let cells drift
+#: (ahead by 17 or more in the first half 59-62% against the league's 54%, level in the fourth 64% against 59.5%):
+#: every cell within 0.021 on 6,000 fresh games. (The calibration sets a side's whole pass rate from its passer's
+#: attempts, so the table moves only its shape by quarter and score.)
+SCRIPT = ((0.08, -0.01, -0.11, -0.17, -0.19, -0.23, -0.38),
+          (0.39, 0.13, -0.1, -0.17, -0.22, -0.37, 0.25),
+          (0.4, 0.72, -0.1, -0.03, 0.04, -0.51, -0.69))
 #: THE LEAD BACK RESTED (2026-12-03). The league's lead backs (the team-season's most designed runs) take 53-61% of
 #: their side's runs whatever the score until the fourth quarter, and in it 30% when either side leads by 17 or more
 #: and 51% when their own side leads by 9-16 (2024-26 regular seasons, nflverse), the backups finishing the game; the
@@ -466,6 +477,18 @@ RECV_SHARE = 0.955
 #: 63 a side at 26; at 27 the gap after an in-bounds play is the league's 37.9 and a side runs the league's snaps.
 RUNOFF, RUNOFF_SPREAD = 27.0, 11
 PACE_SD = 0.1
+#: THE GAME'S SCORING AIR AND EACH SIDE'S DAY (2026-12-03). The league's games land 13.08 points (standard deviation)
+#: from their closing total and 12.54 from their closing spread (2021-26 regular seasons, 1,538 games): a side's points
+#: spread 9.06 about the market and the two sides' run together +0.04 (their yards a play +0.13 against their own
+#: seasons). The sims' sides spread 8.8 and ran together +0.02 (yards a play +0.09), so the total spread 12.6 and the
+#: margin 12.3: each game had its pace and each side its plan, but no offence had a day of its own and nothing was
+#: both offences' alike (the officials, the field, the forecast's misses, both defences' form). ENV_SD is that air,
+#: drawn once a game for both offences, and DAY_SD each offence's own day, both entering as the team's efficiency
+#: does (the catch's odds and yards, the run's, the sack and the pick): a side 9.07, together +0.04 (yards a play
+#: +0.12), the total 13.06 and the margin 12.61 (the suite's match at four prices, 24,000 games landed on the price;
+#: the air alone at 0.045 tied the sides +0.09 and spread the total 13.4). College keeps its own game.
+ENV_SD = 0.025
+DAY_SD = 0.035
 PLAN_SD = 0.25
 #: TEMPO BY THE SCORE (2026-12-03). The seconds from one snap to the next, the first a run or a completed pass that
 #: stayed in bounds and kept the ball with nothing between them, against the 2024-26 regular seasons (nflverse): a
@@ -1238,6 +1261,13 @@ def play(rand, M, st, rec=None, rx=None):
     q, clock = 1, 900
     # the game's own tempo: some games are quick and some drag, for both teams at once
     pace = exp(PACE_SD * (rand() + rand() + rand() - 1.5) * 2.0) if PACE_SD else 1.0
+    # the game's scoring air (ENV_SD): both offences' day alike, as the team's efficiency enters (pack)
+    env = exp(ENV_SD * (rand() + rand() + rand() - 1.5) * 2.0) if ENV_SD and not cfb else 1.0
+    # and each offence's own day (DAY_SD), drawn apart for the two
+    env = ((env * exp(DAY_SD * (rand() + rand() + rand() - 1.5) * 2.0),
+            env * exp(DAY_SD * (rand() + rand() + rand() - 1.5) * 2.0)) if DAY_SD and not cfb else (env, env))
+    env_c, env_s, env_b = ((env[0] ** 1.2, env[1] ** 1.2), (env[0] ** 1.5, env[1] ** 1.5),
+                           (env[0] ** BREAK_GAM, env[1] ** BREAK_GAM))
     # each side's game plan: this week it leans to the pass, or to the run, more than its season does
     plan = ((PLAN_SD * (rand() + rand() + rand() - 1.5) * 2.0, PLAN_SD * (rand() + rand() + rand() - 1.5) * 2.0)
             if PLAN_SD else (0.0, 0.0))
@@ -1705,7 +1735,8 @@ def play(rand, M, st, rec=None, rx=None):
         kind = RUN
         if passing:
             r0 = rand()
-            if not hail and r0 < sack[o]:
+            sk = sack[o] / env_s[o]
+            if not hail and r0 < sk:
                 kind = SACKED
                 gained = -(3 + int(9 * rand()))
                 a = qb
@@ -1717,7 +1748,7 @@ def play(rand, M, st, rec=None, rx=None):
                 elif rand() < FUMBLE_SACK:
                     flags |= F_FUM
                     turnover = True
-            elif not hail and r0 < sack[o] + scr[o]:
+            elif not hail and r0 < sk + scr[o]:
                 kind, a = RUN, qb                              # he runs out of it
                 flags |= F_SCRAMBLE
                 gained = int(SCRAMBLE_FROM - SCRAMBLE_MEAN * log(1.0 - rand()))
@@ -1745,9 +1776,9 @@ def play(rand, M, st, rec=None, rx=None):
                     rte = tab[j]
                     rt = rte[0]
                     zq = rte[7][int(rand() * DEPTH_N)]
-                    air = int(rte[2] + rte[3] * zq + 0.5)
+                    air = int(rte[2] * env[o] + rte[3] * zq + 0.5)
                     if air < rte[2] - 1.5 * rte[3]:
-                        air = int(rte[2] - 1.5 * rte[3])     # a deep route is not thrown at the line
+                        air = int(rte[2] * env[o] - 1.5 * rte[3])     # a deep route is not thrown at the line
                     if air < -6:
                         air = -6
                     elif air > ytg + 9:
@@ -1764,7 +1795,7 @@ def play(rand, M, st, rec=None, rx=None):
                     else:
                         kind, gained = INC, 0
                         stop = True
-                elif rand() < intr[o] * (rte[6] if tab is not None else 1.0) * (
+                elif rand() < intr[o] / env_c[o] * (rte[6] if tab is not None else 1.0) * (
                         HURRY_INT[rush - 1] if rush and (rush == 1 or diff < 0) else 1.0):
                     kind = INTERCEPTED
                     gained = (min(ytg - 1, max(1, air)) if tab is not None else min(ytg - 1, 4 + int(14 * rand())))
@@ -1772,7 +1803,7 @@ def play(rand, M, st, rec=None, rx=None):
                     turnover = True
                     clock -= 6
                 else:
-                    odd = rodd[o][ix] if tab is None else rte[4] * rte[8] ** zq      # deeper, caught less often
+                    odd = (rodd[o][ix] if tab is None else rte[4] * rte[8] ** zq) / env_c[o]     # deeper, less often
                     if tab is not None and ytg <= 30:
                         k = 0 if ytg <= 5 else 1 if ytg <= 10 else 2 if ytg <= 15 else 3 if ytg <= 20 else 4
                         odd *= EZ_ODDS[k] if air >= ytg else SHORT_ODDS[k]               # into the end zone or not
@@ -1789,16 +1820,17 @@ def play(rand, M, st, rec=None, rx=None):
                     if b >= 0 and rand() * (1.0 + odd) < 1.0:
                         kind = PASS
                         if tab is None:
-                            gained = int(rypc[o][ix] * gr[int(rand() * ng)] + 0.5)
+                            gained = int(rypc[o][ix] * env[o] * gr[int(rand() * ng)] + 0.5)
                         elif air >= ytg:
                             gained = ytg
                         elif air < 0:
-                            ym = rte[5]                           # behind the line: half exponential, half gamma 2
+                            ym = rte[5] * env[o]                  # behind the line: half exponential, half gamma 2
                             gained = int(air - (ym * log(1.0 - rand()) if rand() < 0.5 else
                                                 0.5 * ym * (log(1.0 - rand()) + log(1.0 - rand()))) + 0.5)
                         else:
                             al = YAC_ALPHA[0] if air < YAC_MID else (YAC_ALPHA[1] if air < YAC_DEEP else YAC_ALPHA[2])
-                            gained = int(air + rte[5] * (al - 1.0) * ((1.0 - rand()) ** (-1.0 / al) - 1.0) + 0.5)
+                            gained = int(air + rte[5] * env[o] * (al - 1.0)
+                                         * ((1.0 - rand()) ** (-1.0 / al) - 1.0) + 0.5)
                         if gained >= ytg and 6 <= ytg <= 20 and air < ytg:
                             # caught short of the goal and stopped short of it
                             if tab is not None and rand() < YAC_STOP:
@@ -1831,7 +1863,7 @@ def play(rand, M, st, rec=None, rx=None):
             if ix >= len(zone):
                 ix = len(zone) - 1
             a = uidx[o][ix]
-            brk, mu = ubrk[o][ix], uypr[o][ix]
+            brk, mu = ubrk[o][ix] * env_b[o], uypr[o][ix] * env[o]
             near = ytg <= GOAL_REACH
             stuff = STUFF_NEAR if near else STUFF_SHARE
             if not cfb and q == 4 and clock <= 300 and diff > 0 and ytg > 10:
@@ -2167,8 +2199,8 @@ def calibrate(match: Match, base: int, rounds: int = CAL_ROUNDS, trials: int = C
             tgt = match.target[o]
             got = max(pts[o], 1.0)
             le, lg = math.log(match.eff[o]), math.log(got)
-            if prev[o] is not None and abs(le - prev[o][0]) > 1e-4:
-                slope = _clamp((lg - prev[o][1]) / (le - prev[o][0]), 1.2, 6.0)
+            if prev[o] is not None and abs(le - prev[o][0]) >= CAL_SECANT_STEP:
+                slope = _clamp((lg - prev[o][1]) / (le - prev[o][0]), *CAL_SECANT_RANGE)
             else:
                 slope = 2.6
             prev[o] = (le, lg)
