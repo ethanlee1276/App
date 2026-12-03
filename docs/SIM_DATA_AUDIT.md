@@ -398,6 +398,16 @@ No new source is needed for any of these: the tables are filled every night.
   side's night from deep moves both by under 0.01 (2j). Only the NBA's and college's kept games are played again
   (league_version: their 6). (tests/test_basketball_sims_draw_each_sides_night.py)
 
+### A quarterback's scrambles against the pass rush (measured 3 December; not built)
+Ethan, on LAR@KC: the Rams' rush and the Chiefs' line should make Mahomes run more. Measured on the 2018-25 regular
+seasons' play-by-play (3,881 quarterback games of 15+ dropbacks): each game's scrambles against his own rate in his
+other games of the season, by the defence's sack rate in its other games. The elasticity fitted on 2018-22 is -0.04
+(each season's own fit swings from -0.36 to +0.42) and on 2023-25 it gains nothing (0.0001 a game); by the defence's
+quintile the scrambles run 1.03, 1.02, 1.06, 1.05 and 0.99 of his rate, and the mobile third's elasticity is 0.0. A
+rush that gets home takes sacks (the sims draw them, simroutes.rates), not extra scrambles; his own line is already
+in his own rate. Not built. Still open: a pass rush whose roster changed in the season (a star added) reads its
+whole season's rate (the general defence-recency read was refused for the board on 27 November).
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
