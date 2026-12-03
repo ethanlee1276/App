@@ -9974,6 +9974,14 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Hockey sims: the bench by the score** (3 December; Ethan: "keep working harder on the sims for all sports"). A
+  coach rides his top lines through a close third period and rolls his fourth line in a rout: in the league's 2023-26
+  games a top line plays 1.02-1.10 of its usual ice time in one-goal and shootout games and 0.93 in wins by three or
+  more, the fourth line 0.95-0.96 and 1.06. The sims' lines hardly moved with the score. Built (engine/simrink
+  BENCH_CLOSE, BENCH_AHEAD, BENCH_BEHIND, VERSION 3): each line's and pair's share of the ice moves with the score in
+  the third (and from the second in a rout), so ice time by the final margin takes the league's shape (a miss of 0.008,
+  it was 0.021). Skaters' shots, goals, assists and blocks already spread as the league's do and stay as they were.
+  Every kept NHL Sim Game is played again.
 - **NFL sims: the soft defence late** (3 December; Ethan: "keep working harder on the sims for all sports"). From five
   minutes to two in the fourth the league's side behind 4-8 gains 12.0 yards a catch and 6.83 a dropback and converts
   41.5% of its third downs (the first three quarters' 10.9 and 6.31): the side ahead plays soft, and drives that start

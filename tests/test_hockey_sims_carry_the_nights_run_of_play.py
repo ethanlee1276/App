@@ -110,7 +110,7 @@ def test_goals_margins_and_shootouts_stay_the_leagues():
 
 
 def test_every_kept_hockey_game_is_played_again():
-    assert R.VERSION == 2
+    assert R.VERSION >= 2              # 2 for this; 3 since (tests/test_hockey_sims_ride_the_bench_by_the_score)
 
 
 if __name__ == "__main__":

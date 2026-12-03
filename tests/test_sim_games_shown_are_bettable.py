@@ -177,8 +177,9 @@ def test_every_file_is_played_once_more_from_the_same_seeds():
     # tests/test_the_nfl_sims_share_the_games_scoring_air, 18 for the soft defence late:
     # tests/test_the_nfl_sims_meet_the_soft_defence_late; basketball's 3 for the night's rotation:
     # tests/test_basketball_sims_rotate_like_a_real_night; hockey's 2 for the night's run of play:
-    # tests/test_hockey_sims_carry_the_nights_run_of_play)
-    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (18, 3, 2, 1)
+    # tests/test_hockey_sims_carry_the_nights_run_of_play, 3 for the bench by the score:
+    # tests/test_hockey_sims_ride_the_bench_by_the_score)
+    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (18, 3, 3, 1)
 
 
 if __name__ == "__main__":

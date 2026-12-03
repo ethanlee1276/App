@@ -294,11 +294,30 @@ No new source is needed for any of these: the tables are filled every night.
   had: the NFL's refit with each offence's day (VERSION 17) had reached college's games too, which now play to the bit
   as before it (SCRIPT_CFB). (tests/test_the_nfl_sims_meet_the_soft_defence_late.py)
 
+- The hockey sims ride the bench by the score. Against the league's 2023-26 box scores (each skater's ice time against
+  his own over the 10 games either side, by his line and his club's final margin in skaters' goals) a top line plays
+  1.02-1.10 of its own in games settled by a goal or in a shootout and 0.93 in wins by three or more, the fourth line
+  0.95-0.96 and 1.06, and the pairs alike: a coach rides his best through a close third and rolls his fourth line in a
+  rout. The sims' lines moved only for the extra attacker and overtime's units (the top line 0.99-1.06 and 0.97, the
+  fourth 0.99-1.01 and 1.01), and a skater's ice time moved about half as much as the league's from night to night.
+  Each line's and pair's even-strength time is now charged against its share by the score (BENCH_CLOSE in the third
+  from a goal down to two up, BENCH_AHEAD and BENCH_BEHIND three goals either way from the second), so its share there
+  moves and nothing is made up after: the table's shape misses the league's by 0.008 where it missed by 0.021 (12,000
+  held-out games). Measured beside it and left as they were: a skater's shots on goal (variance over mean 1.00-1.06,
+  the league's 1.03-1.10 about his own month), goals, assists and blocks (each within 0.03 of the league's) and the
+  club's goals (0.94-1.03, the league's 0.96). A top-six forward's points still spread a little more than the league's
+  (0.975-0.99 of a Poisson's, the league's 0.935-0.95). His points track his club's goals as the league's do up to five
+  goals, and fall off in a rout less than the league's (0.966 of his share at seven or more with the bench, 0.973
+  without, the league's 0.926). The rest of the gap is within a game (a man who has scored or set one up is less
+  likely to again, past what his ice time says) and is not built.
+  (tests/test_hockey_sims_ride_the_bench_by_the_score.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
    simgame_nba, simgame_cbb and simgame_nhl). Passer pairs wait for the lineups.
-2. Hockey's line matchups (who plays against whom), from the shift charts.
+2. Hockey's line matchups (who plays against whom), from the shift charts. The bench by the score is in (3
+   December); who it sends out against whom still waits for the shift charts.
 2b. The NFL's winners hold the ball longer than the league's. With the tempo by the score now the league's
    (3 December) a sim winner still runs more plays (plays and the margin +0.21-0.23, the league's +0.07): its
    possession tracks the margin +0.56 (the league's +0.31) and its snaps a drive +0.27 (+0.11), though the

@@ -62,8 +62,9 @@ TRIALS = S.TRIALS
 CAL_TRIALS = 1_200
 CAL_ROUNDS = 4
 CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
-#: Bumped when a game plays differently, so every kept game is played again (2: the night's run of play, TERR_SD).
-VERSION = 2
+#: Bumped when a game plays differently, so every kept game is played again (2: the night's run of play, TERR_SD;
+#: 3: the bench by the score, BENCH_CLOSE, BENCH_AHEAD, BENCH_BEHIND).
+VERSION = 3
 SEED = 2026
 
 #: A period, regular-season overtime (three on three) and the playoffs' overtime, in seconds.
@@ -143,6 +144,23 @@ TIED_LATE = (600.0, 0.85)
 #: Five-on-five score effects (attempts): the side down two or more, down one, level, up one, up two or more. The
 #: side ahead's chances are a little better (it counters), the side behind's a little worse.
 SCORE_ATT = (1.16, 1.15, 1.09, 1.0, 0.92, 0.88, 0.87)
+#: THE BENCH BY THE SCORE (2026-12-03). A coach rides his top lines and pairs through a close third period and rolls
+#: his fourth line once the game is decided. Each line's (pair's) even-strength time is charged against its share at
+#: 1/x of the clock while the score stands so, so its share there is its own times x (the rest of the bench's shares
+#: shrink to fit) and nothing is made up after: BENCH_CLOSE in the third period (and a playoff overtime) from a goal
+#: down to two up, BENCH_AHEAD three goals up and BENCH_BEHIND three down from the second period, each (forward lines
+#: top to fourth, defence pairs top to third). Against the 2023-26 regular seasons' box scores (each skater's ice time
+#: against his own over the 10 games either side, by his line and his club's final margin in skaters' goals) the top
+#: line plays 1.02-1.10 of its own in games settled by a goal or in a shootout and 0.93 in wins by three or more, the
+#: fourth line 0.95-0.96 and 1.06; the sims' top line read 0.99-1.06 and 0.97 and their fourth 0.99-1.01 and 1.01 (the
+#: extra attacker and overtime's units were all that moved them). Fitted on 9,000 of the suite's games at three prices,
+#: the table's shape (each line's row less its own mean) misses the league's by 0.008 where it missed by 0.021 (0.0079
+#: against 0.0219 on 12,000 others), and a top-six forward's points fall off in a rout a little more as the league's do.
+BENCH_CLOSE = ((1.18, 1.06, 0.97, 0.68), (1.12, 1.02, 0.78))
+BENCH_AHEAD = ((0.75, 0.97, 1.08, 1.25), (0.90, 1.02, 1.12))
+BENCH_BEHIND = ((0.97, 0.98, 1.10, 1.14), (0.92, 0.95, 1.12))
+#: The leads that make a game close in the third (from, to) and decided (either way, from the second).
+BENCH_LEADS = (-1, 2, 3)
 #: THE NIGHT'S RUN OF PLAY (2026-12-03). One side has the puck more than its season says and the other the less: each
 #: game draws a swing of spread TERR_SD that lifts one side's attempts by exp(swing) and cuts the other's by as much.
 #: Against the 2024-26 regular seasons' box scores (7,872 team-games, each side's shots on goal with its own
@@ -872,10 +890,7 @@ def play(rand, M, st, rec=None):
             if m != mode[o] or force:
                 credit(o, now)
                 if mode[o] == 0:
-                    usedF[o][cf[o]] += now - sF[o]
-                    usedD[o][cd[o]] += now - sD[o]
-                    evF[o] += now - sF[o]
-                    evD[o] += now - sD[o]
+                    charge(o, now)
                 mode[o] = m
                 ppk[o] = 0
                 if m == 0:
@@ -939,6 +954,28 @@ def play(rand, M, st, rec=None):
                 rh = r
         R = ra + rh + pa + ph
 
+    def charge(o, now, f=True, d=True):
+        """The forward line's (f) and the pair's (d) even-strength time since they came on, against their shares: the
+        bench by the score (BENCH_*) charges it at 1/x while the coach rides (x > 1) or rests (x < 1) the unit."""
+        lead = score[o] - score[1 - o]
+        bt = (BENCH_CLOSE if per >= 3 and BENCH_LEADS[0] <= lead <= BENCH_LEADS[1]
+              else BENCH_AHEAD if per >= 2 and lead >= BENCH_LEADS[2]
+              else BENCH_BEHIND if per >= 2 and lead <= -BENCH_LEADS[2] else None)
+        if f:
+            k = cf[o]
+            x = now - sF[o]
+            if bt is not None:
+                x /= bt[0][min(k, len(bt[0]) - 1)]
+            usedF[o][k] += x
+            evF[o] += x
+        if d:
+            k = cd[o]
+            x = now - sD[o]
+            if bt is not None:
+                x /= bt[1][min(k, len(bt[1]) - 1)]
+            usedD[o][k] += x
+            evD[o] += x
+
     def change(o, which, now):
         """A side's shift ends: a new forward line (which 0) or pair (1) at even strength, the line or pair owed the
         most ice time against its share; the next unit on a power play, a penalty kill or three on three."""
@@ -946,9 +983,8 @@ def play(rand, M, st, rec=None):
         m = mode[o]
         if m == 0:
             if which == 0:
+                charge(o, now, d=False)
                 used, w, cur = usedF[o], FW[o], cf[o]
-                used[cur] += now - sF[o]
-                evF[o] += now - sF[o]
                 tot = evF[o] + 40.0
                 best, bv = cur, -INF
                 for k, (wk, uk) in enumerate(zip(w, used)):
@@ -960,9 +996,8 @@ def play(rand, M, st, rec=None):
                 sF[o] = now
                 nF[o] = now + F_SHIFT[0] + F_SHIFT[1] * (2.0 * rand() - 1.0)
             else:
+                charge(o, now, f=False)
                 used, w, cur = usedD[o], DW[o], cd[o]
-                used[cur] += now - sD[o]
-                evD[o] += now - sD[o]
                 tot = evD[o] + 45.0
                 best, bv = cur, -INF
                 for k, (wk, uk) in enumerate(zip(w, used)):
@@ -1373,10 +1408,7 @@ def play(rand, M, st, rec=None):
         for o in (0, 1):
             credit(o, now)
             if mode[o] == 0:
-                usedF[o][cf[o]] += now - sF[o]
-                usedD[o][cd[o]] += now - sD[o]
-                evF[o] += now - sF[o]
-                evD[o] += now - sD[o]
+                charge(o, now)
                 sF[o] = sD[o] = now
             if g_in[o] < 0:
                 g_in[o] = pulled_for[o]
