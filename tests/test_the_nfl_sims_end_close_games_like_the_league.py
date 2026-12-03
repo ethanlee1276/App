@@ -238,7 +238,7 @@ def test_the_try_for_two_is_the_leagues_chart():
 
 
 def test_every_kept_nfl_game_is_played_again():
-    assert S.VERSION >= 13     # 13 for this; 14 for the try for two
+    assert S.VERSION >= 13     # 13 for this; 14 for the try for two; 15 for overtime
 
 
 if __name__ == "__main__":

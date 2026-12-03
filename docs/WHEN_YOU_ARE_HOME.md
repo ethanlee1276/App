@@ -9974,6 +9974,15 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **NFL sims: overtime by the league's rule and calls** (3 December; Ethan: "keep working harder on the sims for all
+  sports"). Under the rule since 2025 (both sides get the ball, then the next score wins) the league's 27 overtime
+  games ended by three 48% of the time and by six 11%; the sims' 43% and 29%. Two things were wrong: after the first
+  side punted, the second played on for a touchdown where the league's kick the winning field goal in range; and a
+  touchdown answering a touchdown ended the game with no try, so the first side won 80 of 92 (the league's answering
+  sides all went for two, 5 of 5). Built (engine/simgame OT_TWO, VERSION 15): the next score's kick, the opening
+  touchdown kicked (the league's 9 of 9), the answer's try. Now overtime ends by three 54% of the time and by six
+  18%, and the answering side wins half its games. The league's 15% of games ending by three (2021-26) counts the
+  old rule's overtimes (59% by three), so today's rule lands a little under it.
 - **NFL sims: the try for two is the league's chart** (3 December; Ethan: "keep working harder on the sims for all
   sports"). After a touchdown the league's teams go for two 2.2% of the time in the first half, then by the quarter
   and the lead after the six (2021-26 regular seasons, 7,681 tries): the third quarter 9.4% (behind by 5 62%, by 2
@@ -9981,8 +9990,8 @@ order:
   a third to a half). The sims went for two at random 4% of the time through three quarters. Built (engine/simgame
   TWO_FIRST, TWO_ELSE, TWO_CHART, VERSION 14): the first half 2.0%, the third quarter 7.5%; final margins nearer the
   league's (one 4.7%, the league's 4.6%; six 6.5%, 6.9%; seven 8.4%, 7.7%; ten 5.2%, 4.7%), three 12.4% (15.0%). The
-  rest of three's gap is overtime's for a point (the league's overtime games end by three 55% of the time, the sims'
-  42%) and the margins before the last five minutes (docs/SIM_DATA_AUDIT.md, item 2c).
+  rest of three's gap is partly overtime's (the bullet above) and partly the margins before the last five minutes
+  (docs/SIM_DATA_AUDIT.md, item 2c).
 - **NFL sims: close games end as the league's do (the key numbers)** (3 December; Ethan: "keep working harder on
   the sims for all sports"). A spread is priced around the key numbers: the league's final margins land on three
   15.0% of the time (2021-26 regular seasons, nflverse games), on seven 7.7%, on ten 4.7%; the sims' (the suite's

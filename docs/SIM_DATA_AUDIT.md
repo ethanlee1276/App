@@ -220,6 +220,21 @@ No new source is needed for any of these: the tables are filled every night.
   zone from 5 yards out or less was caught 60% of the time (the league's 67%). College keeps its calls.
   (tests/test_the_nfl_sims_end_close_games_like_the_league.py)
 
+- The NFL sims play overtime as the league does under its rule since 2025 (ten minutes, both sides get the ball,
+  then the next score wins). The league's 27 overtime games under it (2025-26 regular seasons) ended by three 48% of
+  the time, by six 11%, by one 19%, by seven 15% and level 7%; the first side kicked after all 9 of its opening
+  touchdowns, and all 5 sides that answered one a point behind went for two (one made it). The sims' (24,000 games
+  at spreads of 1.5, 3, 6 and 9) ended by three 43% of the time and by six 29%: after the first side punted, the
+  second played on for the touchdown where the league's kick the field goal in range, and an answering touchdown
+  ended the game with no try, so the first side won 80 of 92 such games; and 13% of opening touchdowns went for two.
+  Now a side level once the other has had the ball kicks the winning field goal in range, the opening touchdown is
+  kicked (98%), and the answer gets its try, a point behind going for two OT_TWO (0.9) of the time: overtime (5.8% of
+  games; the league's 6.0%) ends by three 54% of the time and by six 18%, and the answer wins 55 of 111. A final
+  margin of three from overtime: 3.1% of games (2.3% before). Under the old rule (2021-24, 70 games) the league's
+  ended by three 59% of the time and by six 37%, which is why the league's 2021-26 margins land on three 15.0% of
+  the time and why the sims, under today's rule, should land a little under it. College keeps its own overtime.
+  (tests/test_the_nfl_sims_play_overtime_like_the_league.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
@@ -231,13 +246,15 @@ No new source is needed for any of these: the tables are filled every night.
    sims' drives end as the league's do (punts 35%, touchdowns 23% in 7.7 snaps, field goals 17%). Next to
    measure: where a winner's touchdowns start (the league's: 10% inside the 40, 52% from 70 or more out; the
    sims' 8% and 45%) and how a drive's snaps spread within each kind of ending.
-2c. The NFL's key numbers, the rest of the way (three 12.4% against the league's 15%, seven 8.4% against 7.7%,
-   with the try for two the league's). Overtime holds a point of three's gap: the league's games go to overtime 6.2%
-   of the time and 55% of those end by three (3.4% of all games), the sims' 5.4% and 42% (2.3%). Two more parts. Before the last five minutes the sims' margins are already off: level 4.4% of games
-   with five left (the league's 6.2%), by three 8.2% (9.5%), by 1-2 8.6% (6.5%). And the two-minute drill: the
-   league's passers complete 56% behind late but for 11.6 yards a catch (the sims' 10.8), so at the league's
-   completion rate the sims' late comebacks fell short (a touchdown on 18% of the drives of a side 4-8 behind, the
-   league's 31%); the late catch keeps its odds until a catch's yards against a deep defence are measured.
+2c. The NFL's key numbers, the rest of the way (three 12.5% against the league's 15%, seven 8.5% against 7.7%,
+   with the try for two and overtime the league's). The league's 15% counts overtime under its old rule, when a
+   touchdown on the first possession won it (59% of those games ended by three; 48% under the rule since 2025): in
+   regulation the league's games end by three 11.6% of the time, the sims' 9.5%. Two parts remain. Before the last
+   five minutes the sims' margins are already off: level 5.0% of games with five left (the league's 6.2%), by three
+   9.0% (9.5%), by 1-2 7.8% (6.5%). And the two-minute drill: the league's passers complete 56% behind late but for
+   11.6 yards a catch (the sims' 10.8), so at the league's completion rate the sims' late comebacks fell short (a
+   touchdown on 18% of the drives of a side 4-8 behind, the league's 31%); the late catch keeps its odds until a
+   catch's yards against a deep defence are measured.
 3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
 4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,
    so an NBA game's 10,000 sims take about nine minutes of the clock. Tonight's NBA games wait behind college

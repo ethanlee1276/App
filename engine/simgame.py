@@ -86,8 +86,9 @@ CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: quarter and score, the lead back rested in a blowout and each back's part of the runs drawn each game, SCRIPT,
 #: REST_LEAD and BACK_SD; 12: the tempo by the score and the hurry at the league's pace, TEMPO_SHIFT, HURRY_RO,
 #: MILK_RO and RUNOFF; 13: close games end as the league's do, LATE_CALL, BOX_BRK, DRILL_CLOCK, SPIKE_RO and
-#: HURRY_INT; 14: the try for two by the league's chart, TWO_FIRST and TWO_CHART).
-VERSION = 14
+#: HURRY_INT; 14: the try for two by the league's chart, TWO_FIRST and TWO_CHART; 15: overtime as the league plays it,
+#: the next score's kick and OT_TWO).
+VERSION = 15
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -299,6 +300,14 @@ TWO_CHART = ({-12: 0.13, -11: 0.09, -8: 0.11, -5: 0.62, -2: 0.9, 4: 0.11, 5: 0.5
              {-15: 0.07, -12: 0.4, -11: 0.09, -10: 1.0, -9: 0.48, -8: 0.32, -6: 0.08, -5: 1.0, -2: 0.96, 1: 1.0, 5: 1.0,
               7: 0.12, 10: 0.09, 12: 0.91},
              {-15: 0.11, -11: 0.15, -10: 1.0, -9: 0.31, -8: 0.55, -5: 1.0, -2: 1.0, -1: 0.22, 1: 1.0, 5: 1.0, 12: 0.91})
+#: OVERTIME (2026-12-03), under the rule since 2025 (both sides get the ball, then the next score wins; the league's
+#: 27 overtime games of the 2025-26 regular seasons, nflverse). The first side's touchdown is kicked (9 of 9), and a
+#: touchdown that answers it a point behind goes for two and the win OT_TWO of the time (5 of 5; one made it); level
+#: after its six a side kicks for the win, two behind it goes for the tie. Once the other side has had the ball and
+#: failed to score, a side kicks the winning field goal when in range (the league's overtime games ended by six 11%
+#: of the time, the sims' 29%: they played on for the touchdown), and the answer to a touchdown got no try at all, so
+#: the first side won 80 of the sims' 92 such games.
+OT_TWO = 0.9
 #: A catch's chance by where the ball is: a player's catch rate is over all his targets, so the
 #: tight windows near the goal line are taken from the open field's (odds against, multiplied).
 ODDS_OPEN, ODDS_RED, ODDS_GOAL, ODDS_LONG = 0.85, 1.15, 1.55, 1.08
@@ -1424,8 +1433,8 @@ def play(rand, M, st, rec=None, rx=None):
             call = 1
         elif clock <= 12 and fgd <= fg_late - 1 and (q == 2 or (late and -3 <= diff <= 0)):
             call = 2
-        elif q == 5 and ot_had[0] and ot_had[1] and fgd <= 48 and down >= 3:
-            call = 2
+        elif q == 5 and ot_had[d] and diff == 0 and fgd <= 48 and down >= 3:
+            call = 2                   # level once the other side has had the ball: the next score wins
         elif clock <= 6 and 30 <= ytg <= 65 and (q == 2 or (late and -8 <= diff < 0)):
             call = 4
         elif hurry and running and clock <= 35 and to[o] == 0 and down <= 2:
@@ -1841,8 +1850,8 @@ def play(rand, M, st, rec=None, rx=None):
                 rec[-1][12], rec[-1][13] = score[1], score[0]
             if q == 5 and not cfb:
                 ot_had[o] += 1
-                if ot_had[0] and ot_had[1] or score[o] - score[d] > 0 and ot_had[d]:
-                    break
+                if ot_had[d] and score[o] > score[d]:
+                    break                      # ahead once the other side has had the ball: over, with no try
             # the try: two when the score asks for it late, now and then earlier
             lead = score[o] - score[d]
             skip = False
@@ -1855,10 +1864,11 @@ def play(rand, M, st, rec=None, rx=None):
                 # the league's own chart (TWO_CHART): by the quarter and the lead after the six
                 go2 = rand() < (TWO_FIRST if q <= 2 else
                                 TWO_CHART[0 if q == 3 else 1 if clock > 300 else 2].get(lead, TWO_ELSE))
+            elif not cfb:
+                # overtime (OT_TWO): the first side kicks; the answer a point behind goes for the win, two for the tie
+                go2 = (lead <= -2 or (lead == -1 and rand() < OT_TWO)) if ot_had[d] else rand() < TWO_ELSE
             else:
-                go2 = (q >= 4 and lead in (-10, -5, -2, 1, 5, 12)) or (q == 5) or rand() < 0.04
-                if q == 5 and ot_had[d] == 0:
-                    go2 = rand() < 0.15
+                go2 = (q >= 4 and lead in (-10, -5, -2, 1, 5, 12)) or rand() < 0.04
             if skip:
                 pass
             elif go2:
@@ -1876,6 +1886,8 @@ def play(rand, M, st, rec=None, rx=None):
                 if rec is not None:
                     rec.append([q, clock, clock, o, 0, 0, 85, EXTRA_POINT, 33, kidx[o], -1, F_GOOD if good else 0,
                                 score[1], score[0], None])
+            if q == 5 and not cfb and ot_had[d] and score[o] != score[d]:
+                break                                      # the answer's try settled it
             if cot:
                 ot_next = o
             else:
