@@ -9974,6 +9974,16 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **Basketball sims: the side behind fouls late as the league's does** (3 December; Ethan: "keep working harder on
+  the sims for all sports"). The sims' side behind fouled every possession from a minute left at any lead of 4-10, so a
+  winner by 7-10 shot 6.5 more free throws than its usual (the NBA's 1.3; college 5.9 against 2.7) and a lead of 4-6
+  was pushed on by the leader's free throws: final margins of 4-6 came a quarter to a third less often a point than
+  1-3, where the league's come as often. Built (engine/simcourt LATE_FOUL, the NBA's and college's own): one or two
+  down from the shot clock's last two seconds, three from its length and 4, four to six from 40 seconds at 70% a
+  possession, seven or more now and then or never. A side's free throws now spread 2.34 times their mean (the NBA's
+  1.97; it was 2.76) and 4-6 margins come as often a point as 1-3; a 4.5-point favourite covers -9.5 31% of the time
+  where it was 36%. The leagues still foul more late than this without their margins drifting; what follows a late
+  foul waits for the plays. The WNBA plays as it did; every kept NBA and college Sim Game is played again.
 - **College basketball sims: a man's night in the passing lanes** (3 December; Ethan: "keep working harder on the
   sims for all sports"). As in the NBA, a college rotation man's share of his side's assists moves from night to night
   more than the sims had it: 0.249 in the 2023-26 box scores (the NBA's 0.203), the sims' 0.15-0.19 by the seeds.

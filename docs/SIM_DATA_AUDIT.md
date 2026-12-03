@@ -333,6 +333,30 @@ No new source is needed for any of these: the tables are filled every night.
   be told apart. The WNBA plays as it did, and only the NBA's and college's kept games are played again
   (league_version: their 4). (tests/test_basketball_sims_pass_like_a_real_night.py)
 
+- The basketball sims' side behind fouls late as the league's does (3 December; NBA and college, the WNBA as it was).
+  Against the 2024-26 regular seasons' box scores, each side's free throws against its own season and the opponent's:
+  an NBA side's free throws spread 1.97 times their mean, alike however the game ended (1.84-2.10), its winner
+  shooting 3.1 more than its usual in a game decided by 4-6 and 1.3 by 7-10, and a small favourite's final margins
+  come about as often a point at 4-6 as at 1-3 and 7-10 (college: 2.27, 2.9 and 2.7, and 4-6 its likeliest margins).
+  The sims' side behind fouled from any lead of 4-10 in the last minute, every possession: free throws spread 2.76
+  (3.41 where decided by 4-10; college 2.87), a 7-10 winner shot 6.5 more (8.3 of them on the take fouls; college
+  5.9), and a 4-6 margin came about a quarter less often a point than a 1-3 one (college a third): the leader's free
+  throws pushed the lead on past 4-6. LATE_FOUL is now each league's: one or two down from the shot clock's length
+  less 2, three from its length and 4, four to six from 40 seconds (college 41) at 70% a possession, seven and eight
+  from its length and 6 at 25% and 20% (college to ten, 30% down to 15%), more than that never. NBA: free throws 2.34
+  (2.24-2.41 by the margin), the 4-6 winner 1.9 more and the 7-10 winner 1.1, a 4-6 margin 3.3 a point against 3.2 at
+  1-3 (a 4.5-point favourite covering -9.5 31% of the time, 36% before); college: 2.46, 1.4 and 1.1, 3.3 against 3.9.
+  The leagues foul more late than this and their margins still do not drift: what follows a late foul (the side
+  behind's quick scores, a turnover against the press) is the next to measure, and needs the plays. Measured beside it
+  and not built: a side's free throws run together with the other's (+0.22 in the NBA, +0.30 in college: the night's
+  whistle; the sims' -0.05), a side's rebounds and threes tried move more night to night (NBA 0.88 and 0.89 times
+  their mean against the sims' 0.74 and 0.76; college 0.92 and 0.98 against 0.78 and 0.84), college's possessions
+  swing 4.60 a game (the sims' 3.92), a rotation man's rebounds and threes made a minute move past a Poisson's in the
+  league (+0.11 to +0.18, +0.17 to +0.34) and less than one in the sims (-0.10, -0.12 to -0.27), and an NBA starter's
+  minutes move 0.197 of themselves in the sims against the league's 0.167 (the night's rotation carries the points'
+  spread the rates miss), so his points, rebounds and assists run together less than the league's (PRA 2.61 times its
+  mean against 2.79). (tests/test_basketball_sims_foul_late_like_the_league.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
@@ -405,6 +429,13 @@ No new source is needed for any of these: the tables are filled every night.
    published): at 12.5 the band stays and the tails want another mechanism (garbage time's benches running a big lead
    on); at 13.5 or more the 12-point cap is the league's in every number above. The WNBA and college basketball share
    RUBBER and would be measured the same way.
+2g. Basketball's side nights (measured on 3 December with the late fouls): the night's whistle (a side's free throws
+   run with the other's +0.22 in the NBA and +0.30 in college; the sims' none), a side's rebounding and three-point
+   nights (its rebounds and threes tried move 0.88 and 0.89 times their mean in the NBA, 0.92 and 0.98 in college; the
+   sims' 0.74 and 0.76, 0.78 and 0.84), college's pace (its possessions swing 4.60 a game, the sims' 3.92), and with
+   them an NBA starter's minutes back to the league's 0.167 of themselves (the sims' 0.197), his rates carrying their
+   own night. The whistle adds to the total's spread and the margin's tails, so it waits on 2f's closes; the
+   rebounding and three-point nights move little of the score and come first.
 3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
 4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,
    so an NBA game's 10,000 sims take about nine minutes of the clock. Tonight's NBA games wait behind college

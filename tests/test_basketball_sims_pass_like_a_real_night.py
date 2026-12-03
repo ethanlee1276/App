@@ -211,10 +211,12 @@ def test_points_and_rebounds_keep_their_spread():
 
 
 def test_only_the_nbas_and_colleges_kept_games_are_played_again():
-    assert C.league_version("nba") == C.league_version("cbb") == 4
+    # 4 for this; 5 since (tests/test_basketball_sims_foul_late_like_the_league)
+    assert C.league_version("nba") >= 4 and C.league_version("cbb") >= 4
     assert C.league_version("wnba") == C.VERSION == 3
     import simgame_build as B
-    assert B.engine_version("nba") == B.engine_version("cbb") == 4 and B.engine_version("wnba") == 3
+    assert B.engine_version("nba") == C.league_version("nba") and B.engine_version("cbb") == C.league_version("cbb")
+    assert B.engine_version("wnba") == 3
     src = (ROOT / "simgame_build.py").read_text()
     assert "return CB.inputs_key(inputs, C.league_version(league), trials)" in src
     assert "why = need(have, key, bases[fname], inputs, picks_of[fname], ver, trials, played_from)" in src

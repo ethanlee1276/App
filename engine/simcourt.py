@@ -67,8 +67,9 @@ CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: night's rotation swings each man's share of the floor by his role (`nightly_swing`).
 VERSION = 3
 #: A league's own VERSION where its games alone play differently (the NBA's and college's 4: each man's night in the
-#: passing lanes, NIGHT), so the WNBA's kept games are not played again for nothing.
-LEAGUE_VERSION = {"nba": 4, "cbb": 4}
+#: passing lanes, NIGHT; 5: the side behind fouls late as the league's does, LATE_FOUL), so the WNBA's kept games are
+#: not played again for nothing.
+LEAGUE_VERSION = {"nba": 5, "cbb": 5}
 SEED = 2026
 
 
@@ -201,6 +202,26 @@ RUBBER_CAP = 25
 #: moves 0.160 past the coin, but a home stat crew's own hand and the schedule's spread are in that number, so college
 #: draws no side's night. The WNBA's are not measured and it draws none. Each league's (a man's, his side's):
 NIGHT = {"nba": (0.15, 0.07), "cbb": (0.26, 0.0)}
+#: THE SIDE BEHIND FOULS LATE, by the lead it chases (1 point, 2, ... to the last it chases): in the last period (and
+#: overtime) it fouls the side ahead's ball at once from max(the shot clock's length + its first, its second) seconds
+#: left, at each possession with its third's chance (1: always). Before (every league until 2026-12-03, the WNBA's
+#: still): one or two points down from the shot clock's length less 2, three from its length and 11, four to ten from
+#: a minute, every time. Against the 2024-26 regular seasons' box scores (each side's free throws against its own
+#: season and the opponent's), an NBA side's free throws spread 1.97 times their mean, alike however the game ended
+#: (1.84-2.10), its winner shooting 3.1 more than its usual in a game decided by 4-6 and 1.3 by 7-10, and a small
+#: favourite's final margins come about as often at 4-6 a point as at 1-3 and 7-10; the sims' spread 2.76, 3.41 where
+#: decided by 4-10, their 7-10 winner shooting 6.5 more (8.3 on the take fouls) and a 4-6 margin coming 2.3 a point
+#: against 2.9 at 1-3 (the side behind fouled away a 4-6 lead's last minute, and the ahead's free throws pushed it on).
+#: College's: 2.27 (2.16-2.37), its 4-6 winner 2.9 more and 7-10 winner 2.7, 4-6 its likeliest margins; the sims'
+#: 2.87, 3.8 and 5.9 (7.2 on the take fouls), 4-6 a third less likely a point than 1-3. With these: the NBA's 2.34
+#: (2.24-2.41), 1.9 and 1.1, a 4-6 margin 3.3 a point against 3.2 at 1-3; college's 2.46, 1.4 and 1.1, 3.3 against 3.9.
+#: The leagues foul more late than this and their margins do not drift: what follows a late foul (the side behind's
+#: quick scores, a turnover against the press) is the next to measure, and needs the plays. The WNBA's are not measured.
+LATE_FOUL_BEFORE = ((-2.0, 0.0, 1.0), (-2.0, 0.0, 1.0), (11.0, 0.0, 1.0)) + ((11.0, 60.0, 1.0),) * 7
+LATE_FOUL = {"nba": ((-2.0, 0.0, 1.0), (-2.0, 0.0, 1.0), (4.0, 0.0, 1.0)) + ((11.0, 40.0, 0.7),) * 3
+                    + ((6.0, 0.0, 0.25), (6.0, 0.0, 0.2)),
+             "cbb": ((-2.0, 0.0, 1.0), (-2.0, 0.0, 1.0), (4.0, 0.0, 1.0)) + ((11.0, 40.0, 0.7),) * 3
+                    + ((6.0, 0.0, 0.3), (6.0, 0.0, 0.25), (-2.0, 0.0, 0.2), (-2.0, 0.0, 0.15))}
 
 
 # ---- each league's game ------------------------------------------------------------------------------------------
@@ -404,11 +425,17 @@ def zone_spot(z: int, rng, three: tuple = (22.0, 23.75)) -> tuple:
         d1 = three[0]
     elif z == A3:
         d0, d1 = three[1], three[1] + 3.25
+        # from where the arc meets the corner's straight line (the NBA's 22 degrees, college's 12): from 14 a deep one
+        # landed past the sideline
+        a0 = max(a0, math.degrees(math.acos(min(1.0, three[0] / three[1]))))
+        a1 = 180.0 - a0
     dist = d0 + (d1 - d0) * rng.random()
     ang = math.radians(a0 + (a1 - a0) * rng.random())
     x, y = dist * 10.0 * math.cos(ang), dist * 10.0 * math.sin(ang)
     if z == PAINT:
         x = _clamp(x, -78.0, 78.0)
+    elif z == A3:
+        x = _clamp(x, -249.0, 249.0)
     return round(x, 1), round(max(-45.0, y), 1)
 
 
@@ -693,6 +720,7 @@ def play(rand, M, st, rec=None):
     # each man's night in the passing lanes, and each side's (NIGHT: the league's own)
     afac = AFAC
     n_ast, n_side = NIGHT.get(RU.league, (0.0, 0.0))
+    lfoul = LATE_FOUL.get(RU.league, LATE_FOUL_BEFORE)
     if n_ast:
         for p in range(n_all):
             w = pws[p]
@@ -909,9 +937,11 @@ def play(rand, M, st, rec=None):
                 subs(1, timeout)
             lead = score[o] - score[d]
             late = per >= NPER
-            # THE SIDE BEHIND FOULS LATE (the side ahead would run the clock out): the thresholds off the shot clock
-            if late and not cont and 1 <= lead <= 10 and (
-                    (lead >= 3 and clock <= SC + 11.0) or (lead >= 4 and clock <= 60.0) or clock <= SC - 2.0):
+            # THE SIDE BEHIND FOULS LATE (the side ahead would run the clock out): by the lead it chases, from a time
+            # off the shot clock or a set time, at each possession with its chance (LATE_FOUL: the league's own)
+            if late and not cont and 1 <= lead <= len(lfoul) and clock <= max(SC + lfoul[lead - 1][0],
+                                                                                lfoul[lead - 1][1]) and (
+                    lfoul[lead - 1][2] >= 1.0 or rand() < lfoul[lead - 1][2]):
                 used = 1.0 + 3.0 * rand()
                 if used >= clock:
                     clock = 0.0
