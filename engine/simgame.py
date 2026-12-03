@@ -94,8 +94,8 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: MILK_RO and RUNOFF; 13: close games end as the league's do, LATE_CALL, BOX_BRK, DRILL_CLOCK, SPIKE_RO and
 #: HURRY_INT; 14: the try for two by the league's chart, TWO_FIRST and TWO_CHART; 15: overtime as the league plays it,
 #: the next score's kick and OT_TWO; 16: the kicks and the clock, FG_C, KICK_RANGE, HALF_TO_OFF, OOB_RUN and PEN_RO;
-#: 17: the game's scoring air and each side's day, ENV_SD and DAY_SD).
-VERSION = 17
+#: 17: the game's scoring air and each side's day, ENV_SD and DAY_SD; 18: the soft defence late, PREVENT_YDS).
+VERSION = 18
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -331,6 +331,14 @@ SPIKE_BY, SPIKE_RO, SPIKE_SPREAD = 40, 7, 5
 #: side behind by 4-8 to a touchdown on 18% of its late drives (the league's 31%, the sims' 24% without), and a
 #: margin of three came less often (12.2%, against 13.2% without).
 HURRY_ODDS, HURRY_INT, HURRY_LATE_LEAN = (1.25, 1.0), (1.2, 2.3), 0.55
+#: THE SOFT DEFENCE LATE (2026-12-03). From five minutes to two in the fourth the league's side ahead by a score plays
+#: soft: the side behind 4-8 gains 12.0 yards a catch and 6.83 a dropback (10.9 and 6.31 in the first three quarters)
+#: and converts 41.5% of its third downs, behind 1-3 11.8, 6.58 and 42.4% (2021-26 regular seasons); the sims' side
+#: behind played the first quarters' defence (10.3, 5.80 and 37%; 10.6 and 6.16), so its drives from 3-5 minutes out
+#: ended in a touchdown 29% of the time (the league's 43%). A catch outside the red zone runs on PREVENT_YDS times
+#: (behind 1-3, behind 4-8): 11.6 yards and 6.66-6.72 a dropback, third downs 38-40%, those drives 33% touchdowns. The
+#: last two minutes keep their own drill (HURRY_ODDS; its yards a dropback are the league's already, 5.7 and 6.1).
+PREVENT_YDS = (1.11, 1.17)
 #: THE TRY FOR TWO (2026-12-03). The league's own calls after a touchdown (2021-26 regular seasons, 7,681 tries): for
 #: two 2.2% of the time in the first half, then by the quarter (the third, the fourth before its last five minutes,
 #: its last five) and the scoring side's lead after the six — behind by 5 in the third 62%, by 2 90%, ahead by 5 56%;
@@ -368,6 +376,10 @@ ODDS_OPEN, ODDS_RED, ODDS_GOAL, ODDS_LONG = 0.85, 1.15, 1.55, 1.08
 SCRIPT = ((0.08, -0.01, -0.11, -0.17, -0.19, -0.23, -0.38),
           (0.39, 0.13, -0.1, -0.17, -0.22, -0.37, 0.25),
           (0.4, 0.72, -0.1, -0.03, 0.04, -0.51, -0.69))
+#: College keeps the table it had (the refit is the NFL's own; no college game has measured one).
+SCRIPT_CFB = ((0.22, 0.16, 0.05, -0.05, -0.04, -0.07, 0.01),
+              (0.61, 0.29, 0.05, 0.0, -0.06, -0.21, 0.52),
+              (0.45, 0.76, -0.09, 0.19, 0.24, -0.34, -0.51))
 #: THE LEAD BACK RESTED (2026-12-03). The league's lead backs (the team-season's most designed runs) take 53-61% of
 #: their side's runs whatever the score until the fourth quarter, and in it 30% when either side leads by 17 or more
 #: and 51% when their own side leads by 9-16 (2024-26 regular seasons, nflverse), the backups finishing the game; the
@@ -1251,7 +1263,7 @@ def play(rand, M, st, rec=None, rx=None):
     n_dpi = len(dpi_yds)
     ng = len(gr)
     exp, log, floor = math.exp, math.log, math.floor
-    script = SCRIPT
+    script = SCRIPT_CFB if cfb else SCRIPT
     tshift = TEMPO_SHIFT
     hurry_ro, hurry_spread, hurry_to, milk_ro, milk_spread = HURRY_RO, HURRY_SPREAD, HURRY_TO, MILK_RO, MILK_SPREAD
     bis = bisect.bisect_right
@@ -1831,6 +1843,10 @@ def play(rand, M, st, rec=None, rx=None):
                             al = YAC_ALPHA[0] if air < YAC_MID else (YAC_ALPHA[1] if air < YAC_DEEP else YAC_ALPHA[2])
                             gained = int(air + rte[5] * env[o] * (al - 1.0)
                                          * ((1.0 - rand()) ** (-1.0 / al) - 1.0) + 0.5)
+                        if PREVENT_YDS and not cfb and q == 4 and 120 < clk <= 300 and -8 <= diff <= -1 and ytg > 20 \
+                                and gained > 0:
+                            # a side ahead by a score from five minutes to two plays soft: the catch runs on
+                            gained = int(gained * PREVENT_YDS[0 if diff >= -3 else 1] + 0.5)
                         if gained >= ytg and 6 <= ytg <= 20 and air < ytg:
                             # caught short of the goal and stopped short of it
                             if tab is not None and rand() < YAC_STOP:

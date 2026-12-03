@@ -174,10 +174,11 @@ def test_every_file_is_played_once_more_from_the_same_seeds():
     # for two: tests/test_the_nfl_sims_end_close_games_like_the_league, 15 for overtime:
     # tests/test_the_nfl_sims_play_overtime_like_the_league, 16 for the kicks and the half's clock:
     # tests/test_the_nfl_sims_kick_and_keep_the_clock_like_the_league, 17 for the game's scoring air:
-    # tests/test_the_nfl_sims_share_the_games_scoring_air; basketball's 3 for the night's rotation:
+    # tests/test_the_nfl_sims_share_the_games_scoring_air, 18 for the soft defence late:
+    # tests/test_the_nfl_sims_meet_the_soft_defence_late; basketball's 3 for the night's rotation:
     # tests/test_basketball_sims_rotate_like_a_real_night; hockey's 2 for the night's run of play:
     # tests/test_hockey_sims_carry_the_nights_run_of_play)
-    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (17, 3, 2, 1)
+    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (18, 3, 2, 1)
 
 
 if __name__ == "__main__":

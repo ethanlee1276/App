@@ -283,6 +283,17 @@ No new source is needed for any of these: the tables are filled every night.
   (tests/test_the_nfl_sims_share_the_games_scoring_air.py,
   tests/test_the_nfl_sims_tie_their_players_like_the_league.py)
 
+- The NFL sims' side behind by a score late meets the league's soft defence. From five minutes to two in the fourth
+  (2021-26 regular seasons) the league's side behind 4-8 gains 12.0 yards a catch and 6.83 a dropback (10.9 and 6.31 in
+  the first three quarters) and converts 41.5% of its third downs, behind 1-3 11.8, 6.58 and 42.4%: the side ahead plays
+  soft, and the drives that start 3-5 minutes out end in a touchdown 42.7% of the time. The sims' side behind met the
+  first quarters' defence (10.3 yards, 5.80 and 37%; 10.6 and 6.16), and those drives scored 29% of the time. A catch
+  outside the red zone there now runs on PREVENT_YDS times (1.11 behind 1-3, 1.17 behind 4-8): 11.6 yards a catch and
+  6.66-6.72 a dropback, third downs 38-40%, those drives 33% touchdowns, and the final margins hold (three 12.7%, seven
+  7.6%, 16,000 games). The last two minutes keep their own drill (item 2c). And college keeps the pass-call table it
+  had: the NFL's refit with each offence's day (VERSION 17) had reached college's games too, which now play to the bit
+  as before it (SCRIPT_CFB). (tests/test_the_nfl_sims_meet_the_soft_defence_late.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
@@ -325,7 +336,8 @@ No new source is needed for any of these: the tables are filled every night.
    x1.12 in the last two minutes) and the drill's fewer (catch odds against x1.5 with no route charted) took the 3-5
    minute drives to 37% touchdowns, but on 8,000 other games margins of seven rose to 8.2% from 7.7% and of three fell
    to 12.2% from 12.4%. Next: a third and a fourth down against the soft defence (the catch to the sticks), then those
-   together.
+   together. The soft defence's catches alone (from 5:00 to 2:01, by the score behind: PREVENT_YDS, VERSION 18) were
+   built the same day; the timeouts and the last two minutes' catch rate stay held back.
 2e. Closed on 3 December: the NFL's total and margin spread as the league's about the closing lines (each offence's day
    and the game's shared air, the last entry above: the total 13.06 against the league's 13.08, the margin 12.61 against
    12.54, a side 9.07 against 9.06).

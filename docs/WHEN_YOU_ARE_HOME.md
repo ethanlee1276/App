@@ -9974,6 +9974,15 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **NFL sims: the soft defence late** (3 December; Ethan: "keep working harder on the sims for all sports"). From five
+  minutes to two in the fourth the league's side behind 4-8 gains 12.0 yards a catch and 6.83 a dropback and converts
+  41.5% of its third downs (the first three quarters' 10.9 and 6.31): the side ahead plays soft, and drives that start
+  3-5 minutes out score a touchdown 43% of the time. The sims' side behind met the first quarters' defence (10.3 yards,
+  5.80, third downs 37%; 29% touchdowns). Built (engine/simgame PREVENT_YDS, VERSION 18): a catch outside the red zone
+  there runs on 1.11-1.17 times: 11.6 yards, 6.7 a dropback, third downs 38-40%, those drives 33% touchdowns, the final
+  margins unchanged. The late timeouts and the last two minutes' catch rate are measured and held back
+  (docs/SIM_DATA_AUDIT.md, item 2c). College keeps its own pass-call table: the NFL's refit (VERSION 17) had reached its
+  games, which now play as before.
 - **NFL sims: each offence's day and the game's scoring air** (3 December; Ethan: "keep working harder on the sims for
   all sports"). The league's games land 13.08 points (standard deviation) from their closing total and 12.54 from their
   closing spread (2021-26 regular seasons, 1,538 games): a side's points spread 9.06 about the market and the two sides'
