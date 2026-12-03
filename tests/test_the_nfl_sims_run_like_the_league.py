@@ -167,7 +167,7 @@ def test_a_defenders_box_gets_the_leagues_run_tackles_for_loss():
 
 
 def test_every_kept_nfl_game_is_played_again():
-    assert S.VERSION == 9
+    assert S.VERSION >= 9      # 9 for this; 10 since (tests/test_the_nfl_sims_score_near_the_goal_like_the_league)
 
 
 if __name__ == "__main__":

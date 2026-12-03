@@ -81,8 +81,9 @@ CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 #: `_depth_table`, simroutes.DEPTH_SKEW and CATCH_DEPTH; 8: the game's tempo narrowed, each side's game plan and
 #: each receiver's part of the throws, PACE_SD, PLAN_SD and TGT_SD_LO/HI; 9: a run's body, its stuffs and the
 #: better back's breaks, stopped at the line in short yardage and short of the goal near it, `run_shape`,
-#: STUFF_SHARE, LINE_STOP and GOAL_STOP).
-VERSION = 9
+#: STUFF_SHARE, LINE_STOP and GOAL_STOP; 10: a throw into the end zone caught less often than one short of it, and a
+#: catch short of the goal stopped short of it, EZ_ODDS, SHORT_ODDS, YAC_STOP and ODDS_GOAL).
+VERSION = 10
 SEED = 2026
 
 # ---- the league's rates (NFL, 2023-2025 regular seasons) ---------------------------------------
@@ -239,7 +240,20 @@ GO_TABLE = ((0.14, 0.0, 0.0, 0.01, 0.01),
             (0.90, 0.52, 0.23, 0.03, 0.01))
 #: A catch's chance by where the ball is: a player's catch rate is over all his targets, so the
 #: tight windows near the goal line are taken from the open field's (odds against, multiplied).
-ODDS_OPEN, ODDS_RED, ODDS_GOAL, ODDS_LONG = 0.85, 1.15, 1.4, 1.08
+ODDS_OPEN, ODDS_RED, ODDS_GOAL, ODDS_LONG = 0.85, 1.15, 1.55, 1.08
+#: THE END ZONE (2026-12-03). The league's throws near the goal (2024-26 regular seasons, nflverse's air yards) are
+#: caught far less often when thrown into the end zone than short of it: inside the 10 35-47% against 67-68%, from
+#: 11-20 31-35% against 70-72%. The sims' charted routes took one odds-against for the whole zone and caught the
+#: end-zone throws 52-60% of the time, the short ones 62-64%. Now a charted route's throw into the end zone (its air
+#: yards reach the goal) takes EZ_ODDS and one short of it SHORT_ODDS, by its yards to the goal (5 and in, 6-10, 11-15,
+#: 16-20, 21-30). A catch short of the goal from 6-20 ran in more often than the league's (6-10: 39% against 31%,
+#: 16-20: 10% against 7.6%): YAC_STOP of those that would score are stopped short. A throw with no route (college's,
+#: a receiver the chart does not know) has no air yards to split by: inside the 10 it was caught 55-58% of the time
+#: where the league's are 50-55% (ODDS_GOAL 1.4 to 1.55), and caught from 6-20 it scored a sixth more often than the
+#: league's catches do (YAC_STOP_PLAIN of those that would score are stopped short).
+EZ_ODDS = (2.15, 2.85, 1.95, 2.4, 1.7)
+SHORT_ODDS = (1.13, 1.06, 0.83, 0.83, 0.95)
+YAC_STOP, YAC_STOP_PLAIN = 0.2, 0.12
 
 # ---- what a stat line holds (one row of NS numbers a player) -----------------------------------
 NS = 16
@@ -1499,7 +1513,10 @@ def play(rand, M, st, rec=None, rx=None):
                     clock -= 6
                 else:
                     odd = rodd[o][ix] if tab is None else rte[4] * rte[8] ** zq      # deeper, caught less often
-                    if ytg <= 10:
+                    if tab is not None and ytg <= 30:
+                        k = 0 if ytg <= 5 else 1 if ytg <= 10 else 2 if ytg <= 15 else 3 if ytg <= 20 else 4
+                        odd *= EZ_ODDS[k] if air >= ytg else SHORT_ODDS[k]               # into the end zone or not
+                    elif ytg <= 10:
                         odd *= ODDS_GOAL
                     elif ytg <= 20:
                         odd *= ODDS_RED
@@ -1520,6 +1537,12 @@ def play(rand, M, st, rec=None, rx=None):
                         else:
                             al = YAC_ALPHA[0] if air < YAC_MID else (YAC_ALPHA[1] if air < YAC_DEEP else YAC_ALPHA[2])
                             gained = int(air + rte[5] * (al - 1.0) * ((1.0 - rand()) ** (-1.0 / al) - 1.0) + 0.5)
+                        if gained >= ytg and 6 <= ytg <= 20 and air < ytg:
+                            # caught short of the goal and stopped short of it
+                            if tab is not None and rand() < YAC_STOP:
+                                gained = air + int(rand() * (ytg - air))
+                            elif tab is None and rand() < YAC_STOP_PLAIN:
+                                gained = 1 + int(rand() * (ytg - 1))
                         if gained >= ytg:
                             gained, td = ytg, True
                         elif yl + gained <= 0:

@@ -9974,6 +9974,25 @@ order:
   passes it, the rest at the final (js/simgame.js picksNowHTML; the same beside who is on the floor, js/simcourt.js,
   on the ice, js/simrink.js, and the lineups, js/simdiamond.js). One game of the 10,000; the table under the field
   keeps each pick's share of all of them.
+- **NFL sims: throws into the end zone caught like the league's** (3 December; Ethan: "keep working harder on the
+  sims for all sports"). Against the 2024-26 regular seasons' throws near the goal (nflverse's air yards; every
+  attempt but sacks, scrambles and two-point tries, so a throwaway counts as a throw short of the end zone): the
+  league catches a throw into the end zone 47.4% of the time from 5 and in, 35.5% from 6-10, 34.8% from 11-15, 30.7%
+  from 16-20 and 29.8% from 21-30, one short of it 66.8%, 68.2%, 70.2%, 71.5% and 67.4%, and a catch short of the
+  goal runs in 60%, 31%, 13%, 7.6% and 5.6% of the time. The sims' charted routes took one odds-against for the whole
+  zone (ODDS_GOAL 1.4, ODDS_RED 1.15) and caught the end-zone throws 60%, 52%, 48%, 42% and 36%, the short ones
+  62-70%, and ran in 61%, 39%, 16%, 10%; a throw scored from 1-2, 3-5, 6-10 and 11-15 58%, 50%, 36% and 20% of the
+  time (the league's 51%, 42%, 28%, 17%). Built (engine/simgame): a charted throw near the goal takes EZ_ODDS (2.15,
+  2.85, 1.95, 2.4, 1.7) into the end zone and SHORT_ODDS (1.13, 1.06, 0.83, 0.83, 0.95) short of it, by those five
+  bands; YAC_STOP 0.2 of the catches short of the goal from 6-20 that would score are stopped short of it; a throw with
+  no route (college's, a receiver the chart does not know) keeps one odds-against, ODDS_GOAL 1.4 to 1.55 (it was
+  caught 55-58% inside the 10, the league's 50-55%), and YAC_STOP_PLAIN 0.12 of its would-be scores from 6-20 are
+  stopped short. Now, on the suite's match with the route fixture, the end zone 48%, 34%, 34%, 32%, 29%, the short
+  throws 66%, 67%, 70%, 72%, 67%, ran in 62%, 31%, 14%, 10%; a throw scores from 1-2, 3-5, 6-10, 11-15 47%, 46%, 27%,
+  16%; with no route caught 54-56% inside the 10 and scoring 54%, 44%, 26%, 19%. Red-zone trips 3.25-3.35 a
+  team-game (the league's 3.22) ending in a touchdown 57-58% of the time (58.5%), 2.0 field goals tried (2.04), 2.33
+  offensive touchdowns (2.43), 3.6-3.8 punts (3.70). VERSION 10: every kept NFL and college file is played again.
+  (tests/test_the_nfl_sims_score_near_the_goal_like_the_league.py)
 - **NFL sims: runs stuffed, stopped and broken like the league's** (3 December; Ethan: "keep working harder on
   the sims for all sports"). Against the 2024-26 regular seasons' 34,995 designed runs (nflverse; an earlier note in
   engine/simgame counted them three times, 104,985, and is corrected): the sims' runs lost yards on 0.4% of carries

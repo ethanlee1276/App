@@ -161,6 +161,14 @@ No new source is needed for any of these: the tables are filled every night.
   backs ranked on half their carries showed on the other half. Each back keeps his own yards a carry, and the
   defenders' box scores carry the league's run tackles for loss. (tests/test_the_nfl_sims_run_like_the_league.py)
 
+- The NFL sims throw near the goal as the league does. The league catches a throw into the end zone far less often
+  than one short of it (about 47% from 5 and in, 36% from 6-10, a third from 11-20, against about 70%); the sims took
+  one chance for the whole zone, caught their end-zone throws 52-60% of the time inside the 10, and ran more catches
+  in from short of the goal, so a throw from 6-10 scored 36% of the time (the league's 28%). Each now takes its own
+  chance by its distance, a catch short of the goal is stopped short as often as the league's, and a throw with no
+  route is caught and scores near the goal as the league's do; a red-zone trip ends in a touchdown as often as the
+  league's. (tests/test_the_nfl_sims_score_near_the_goal_like_the_league.py)
+
 ## The order I would build next
 
 1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on

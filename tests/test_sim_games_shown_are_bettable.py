@@ -166,11 +166,12 @@ def test_every_file_is_played_once_more_from_the_same_seeds():
     # and 6 for the long plays and the league's fourth-down calls:
     # tests/test_the_nfl_sims_break_long_plays_and_go_for_it, 7 for a route's depth:
     # tests/test_the_nfl_sims_throw_deep_like_the_league, 8 for the game's pace and plan:
-    # tests/test_the_nfl_sims_keep_the_leagues_pace, and 9 for a run's body and the goal line:
-    # tests/test_the_nfl_sims_run_like_the_league; basketball's 3 for the night's rotation:
+    # tests/test_the_nfl_sims_keep_the_leagues_pace, 9 for a run's body and the goal line:
+    # tests/test_the_nfl_sims_run_like_the_league, and 10 for the end zone's throws:
+    # tests/test_the_nfl_sims_score_near_the_goal_like_the_league; basketball's 3 for the night's rotation:
     # tests/test_basketball_sims_rotate_like_a_real_night; hockey's 2 for the night's run of play:
     # tests/test_hockey_sims_carry_the_nights_run_of_play)
-    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (9, 3, 2, 1)
+    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (10, 3, 2, 1)
 
 
 if __name__ == "__main__":
