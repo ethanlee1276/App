@@ -1056,10 +1056,13 @@ def ingest_for_open_bets(lconn, hconn, days: list[str], log=print) -> dict:
             # history database's write lock on this long-lived connection, and every board build
             # failed "database is locked". Whatever a day's read left open is committed here.
             try:
-                if hconn.in_transaction:
+                if getattr(hconn, "in_transaction", False):
                     hconn.commit()
             except Exception:  # noqa: BLE001
-                hconn.rollback()
+                try:
+                    hconn.rollback()
+                except Exception:  # noqa: BLE001
+                    pass
             _part(league, t0)
     # FOOTBALL, WHICH HAD NO INTRADAY RESULTS PULL AT ALL. Both leagues
     # grade a game bet off `games.home_score`, and until now the only
