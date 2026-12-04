@@ -452,15 +452,6 @@ def zone_spot(z: int, rng, three: tuple = (22.0, 23.75)) -> tuple:
     return round(x, 1), round(max(-45.0, y), 1)
 
 
-def spot_zone(x: float, y: float, three: bool) -> int:
-    """engine/nba/shots.zone's rule for a spot in the CDN's frame."""
-    if three:
-        return C3 if y <= 92.5 else A3
-    if math.hypot(x, y) <= 40.0:
-        return RA
-    return PAINT if abs(x) <= 80.0 and y <= 142.5 else MID
-
-
 # ---- the match ---------------------------------------------------------------------------------------------------
 
 class Match:

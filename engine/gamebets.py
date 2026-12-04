@@ -255,31 +255,6 @@ class MoneylineRec:
     sharp_anchored: bool = False
 
 
-#: Post-haircut edge that saturates the confidence scale. It is half of the
-#: 0.07 this used before, and the halving is not a loosening — edges reaching
-#: this function are now shrunk 50% toward the market, so 0.035 here is the
-#: same REAL model-vs-market disagreement 0.07 used to be. Leaving it at 0.07
-#: would have quietly doubled the bar rather than kept it.
-CONFIDENCE_SATURATES_AT = 0.035
-
-
-def _ml_confidence(edge: float, win_prob: float) -> float:
-    """0–10 confidence for a game bet, from the TEMPERED edge.
-
-    Worth being honest about what this is: a hand-drawn curve, never fitted
-    to outcomes. Combined with the credibility ceiling it leaves a narrow
-    qualifying band — a raw disagreement of roughly 7% to 10%, which is 2.4
-    to 3.5 points on an NFL total. Betting only in the strip just below
-    "this is a rating error" is an uncomfortable place to live, and it is
-    the honest read of a layer that has not yet been graded against results.
-    Until gamebacktest.py has run these markets over real closing lines,
-    treat a graded game bet as journaled, not earned.
-    """
-    edge_component = clamp(edge / CONFIDENCE_SATURATES_AT, 0.0, 1.0) * 6.5
-    prob_component = clamp((win_prob - 0.5) / 0.35, 0.0, 1.0) * 2.0
-    return round(clamp(edge_component + prob_component, 0.0, 10.0), 1)
-
-
 # Sharp-anchor thresholds: bet only when the soft price beats the sharp
 # book's de-vigged fair value by at least MIN, and treat gaps beyond MAX as
 # broken prices (in-play or suspended market) rather than edges — the same

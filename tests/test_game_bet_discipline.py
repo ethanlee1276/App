@@ -39,6 +39,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from engine import gamebets
+from engine import quality as Q
 from engine.betting import MARKET_SHRINK, MAX_CREDIBLE_EDGE
 from engine.odds import devig_two_way
 from engine.statmath import normal_cdf
@@ -171,15 +172,39 @@ def test_cfb_gets_the_same_discipline_as_the_nfl():
 
 
 # --- the honest label on all of it ------------------------------------------
-def test_the_confidence_curve_was_rescaled_with_the_shrink_not_left_behind():
-    """Halving every edge while leaving the curve alone would have doubled
-    the bar by accident and emptied the board — a different wrong answer."""
-    assert abs(gamebets.CONFIDENCE_SATURATES_AT - 0.035) < 1e-9
-    src = open(os.path.join(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__))), "engine", "gamebets.py"),
-        encoding="utf-8").read()
-    assert "never fitted" in src, \
-        "the curve reads as measured when it is drawn by hand"
+def test_the_scale_a_game_bet_is_graded_on_cannot_fall_out_of_step_with_the_haircut():
+    """Halving every edge while leaving the scale alone would have doubled
+    the bar by accident and emptied the board — a different wrong answer.
+
+    This used to assert `gamebets.CONFIDENCE_SATURATES_AT == 0.035`: a
+    second constant, maintained by hand, that had to be remembered every
+    time the haircut moved. The one-grade refactor (2026-09-02, see
+    test_one_grade.py) retired it — a game bet's confidence is now its
+    0-100 grade over ten — and the nightly sweep of 2026-12-04 found the
+    constant and its curve still sitting in gamebets.py, uncalled, with
+    this test the only thing still reading them. A test can keep dead code
+    looking alive, and this one did for three months.
+
+    The worry it was written about is real and still worth pinning, so pin
+    it where the answer now lives — and structurally, not as a number.
+    Both halves come off ONE tier table in engine/quality.py: the tier sets
+    the haircut, and the grading scale is derived from that same tier's
+    minimum edge. There is no second number left to forget."""
+    tier = Q.market_tier("total")
+    assert Q.TIER_SHRINK[tier] == Q.tier_shrink("total")
+    assert Q.TIER_MIN_EDGE[tier] == Q.tier_min_edge("total")
+    # The scale saturates at 1.5x the post-haircut minimum, so it moves with
+    # the bar by construction. Asserted as the relationship, not as 0.0375:
+    # a literal here would be the very constant this test stopped pinning.
+    saturates = 1.5 * Q.tier_min_edge("total")
+    assert Q.game_bet_score(saturates, "total") == Q.game_bet_score(saturates * 9, "total")
+    # A hair under is the same INT (the grade is rounded), so step back far
+    # enough to see the slope rather than the rounding.
+    assert Q.game_bet_score(saturates * 0.9, "total") < Q.game_bet_score(saturates, "total")
+
+    # And the bar still sits inside the believable window the haircut
+    # leaves — the check that made the old constant worth having at all.
+    assert Q.tier_min_edge("total") < MAX_CREDIBLE_EDGE * Q.tier_shrink("total")
 
 
 def test_max_credible_edge_is_shared_not_copied():
