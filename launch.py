@@ -6654,6 +6654,15 @@ def _nba_switches_public() -> dict:
         return {}
 
 
+def _history_db_public() -> dict:
+    """THE HISTORY FILE'S MODE (2026-12-04): journal mode and the log's size, read-only."""
+    try:
+        from engine import db as _hdb
+        return _hdb.status()
+    except Exception:  # noqa: BLE001 — the heartbeat never fails for a side read
+        return {}
+
+
 def _espn_doors_public() -> dict:
     """ESPN'S DOORS (2026-12-03): each address the basketball reader asked and its last answer, and how long ago."""
     try:
@@ -6853,6 +6862,9 @@ def _write_heartbeat(interval: int, swept: str = "ran") -> None:
             # ESPN'S DOORS (2026-12-03): each address the basketball reader asks and its last answer
             # (engine/sources/espnhoops.door_status), so a refusal shows here instead of a stale page.
             "espn_doors": _espn_doors_public(),
+            # THE HISTORY FILE'S MODE (2026-12-04): its journal mode and log size, read-only, after a
+            # morning of "database is locked" that nothing on this page could explain.
+            "history_db": _history_db_public(),
             # THE SIM GAME'S LAST PASS (2026-12-01): whether the box is playing the week's NFL games, counted.
             "simgame": _simgame_public(),
             "simgame_cfb": _simgame_public("cfb"),

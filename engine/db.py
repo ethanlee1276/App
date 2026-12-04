@@ -1102,6 +1102,37 @@ def pinned(conn, sql: str, index: str, args=()):
         return conn.execute(sql.format(hint=""), args)
 
 
+#: The tables a history file must already have for a busy connect to skip its schema step.
+CORE_TABLES = ("games", "player_game_logs")
+
+
+def _has_tables(conn) -> bool:
+    """Are the core tables already in the file? A read: takes no write lock."""
+    try:
+        have = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    except sqlite3.DatabaseError:
+        return False
+    return all(t in have for t in CORE_TABLES)
+
+
+def status(path: str | Path = DEFAULT_DB) -> dict:
+    """The file's journal mode and its write-ahead log's size, read without changing either (the
+    heartbeat's ``history_db``). {} when it cannot be read."""
+    import os
+    path = Path(path)
+    try:
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+        try:
+            mode = str(conn.execute("PRAGMA journal_mode").fetchone()[0])
+        finally:
+            conn.close()
+    except sqlite3.DatabaseError as exc:
+        mode = f"unread ({exc})"
+    wal = Path(str(path) + "-wal")
+    return {"journal": mode, "wal_mb": round(os.path.getsize(wal) / 1e6, 1) if wal.exists() else 0.0,
+            "db_mb": round(os.path.getsize(path) / 1e6, 1) if path.exists() else None}
+
+
 def connect(path: str | Path = DEFAULT_DB) -> sqlite3.Connection:
     path = Path(path)
     if str(path) != ":memory:":
@@ -1111,7 +1142,18 @@ def connect(path: str | Path = DEFAULT_DB) -> sqlite3.Connection:
     tune(conn)
     if not needs_schema(conn, path):
         return conn
-    conn.executescript(SCHEMA)
+    # A BUSY FILE THAT ALREADY HAS ITS TABLES IS USED AS IT IS (2026-12-04). The schema step takes
+    # the write lock, and on 4 December every board build died right here on "database is locked"
+    # while another writer held the file; the tables it would have created were all there. Where
+    # the schema is in place, a build that cannot take the lock goes on without re-running it and
+    # the next connect migrates; a new file still waits for its schema as before.
+    try:
+        conn.executescript(SCHEMA)
+    except sqlite3.OperationalError as exc:
+        if "locked" not in str(exc) or not _has_tables(conn):
+            raise
+        print(f"  ⚠️  {Path(path).name}: schema step skipped, the file is busy ({exc}); its tables are in place")
+        return conn
     # Migrations for columns added after a table shipped (CREATE IF NOT
     # EXISTS won't touch an existing table).
     for col in ("off_epa", "pass_epa", "rush_epa", "def_epa", "pace"):
