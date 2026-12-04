@@ -184,10 +184,20 @@ def ingest_day(conn, date: str, scores_only: bool = False) -> dict:
     if res.get("games") and (res.get("player_logs") or _espn_finals(conn, date)):
         # ESPN answered for the day with its finals: BALLDONTLIE's stand-in rows for it come off, so the night
         # counts once
+        # COMMITTED, AND ONLY WHEN THERE IS A ROW TO CLEAR (4 December 2026). The delete ran with no commit, so the
+        # settle pass's long-lived connection held the history database's write lock, and from the evening of 3
+        # December every board build failed "database is locked" at db.connect.
         try:
-            for table in ("games", "player_game_logs"):
-                conn.execute(f"DELETE FROM {table} WHERE sport=? AND period=? AND game_id LIKE ?",
-                             (LEAGUE, date, BDL_ID + "%"))
+            if conn.execute("SELECT 1 FROM games WHERE sport=? AND period=? AND game_id LIKE ? LIMIT 1",
+                            (LEAGUE, date, BDL_ID + "%")).fetchone():
+                for table in ("games", "player_game_logs"):
+                    conn.execute(f"DELETE FROM {table} WHERE sport=? AND period=? AND game_id LIKE ?",
+                                 (LEAGUE, date, BDL_ID + "%"))
+                conn.commit()
         except Exception as exc:                              # noqa: BLE001
+            try:
+                conn.rollback()
+            except Exception:                                 # noqa: BLE001
+                pass
             res.setdefault("skipped", []).append(f"nba balldontlie rows {date} not cleared: {exc}")
     return res

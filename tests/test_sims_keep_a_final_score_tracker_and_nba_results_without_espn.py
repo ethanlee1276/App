@@ -97,11 +97,16 @@ def test_a_day_espn_refuses_is_read_from_balldontlie_and_an_answered_day_clears_
 
         def espn(conn, date, league, scores_only):
             conn.execute("INSERT INTO games VALUES ('nba', 2026, ?, '401', 'PHI', 'MEM', 110, 104)", (date,))
+            conn.commit()                                     # as espnhoops' upserts do
             return {"games": 1, "player_logs": 950, "skipped": []}
         NE._h.ingest_day = espn
         out = NE.ingest_day(c, day)
         assert out["games"] == 1 and _games(c, day) == [("401", 110)], _games(c, day)
         assert not c.execute("SELECT * FROM player_game_logs WHERE game_id LIKE 'bdl-%'").fetchall()
+        # 4 December: the clearing delete commits; an open write here locked every board build
+        assert not c.in_transaction
+        NE.ingest_day(c, day)
+        assert not c.in_transaction, "nothing to clear opens no write"
     finally:
         NE._h.ingest_day, NE._bdl_day = real_h, real_bdl
 
