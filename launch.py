@@ -2248,6 +2248,26 @@ def _sim_can_wait(league, leagues, now: float | None = None) -> bool:
         return False
 
 
+#: GRADED WHILE IT WAITS (2026-12-04): a league sitting the lane's rounds out has its kept games graded at most this
+#: often (simgame_build --record-only), so a final lands on its Sim Games record within the half hour, not at its next
+#: full pass (KC at LA, 3 December: ungraded the next afternoon while college basketball's games went first).
+SIM_RECORD_EVERY_S = 30 * 60
+
+
+def _sim_record_due(league, now: float | None = None) -> bool:
+    """Whether a waiting ``league``'s kept games are due a grading: its last pass started a game (``under_way``) and
+    neither that pass nor a record-only grading since is SIM_RECORD_EVERY_S old. Never raises."""
+    now = time.time() if now is None else float(now)
+    try:
+        st = _simgame_public(league) or {}
+        if int(st.get("under_way") or 0) <= 0:
+            return False
+        last = max(_dt.datetime.fromisoformat(str(st[k])).timestamp() for k in ("at", "graded_at") if st.get(k))
+        return now - last >= SIM_RECORD_EVERY_S
+    except Exception:  # noqa: BLE001 — a misread grades (it plays nothing)
+        return True
+
+
 def _sim_order(leagues, now: float | None = None) -> list:
     """The order the sim lane reads ``leagues`` in: a league whose last pass is older than SIM_STALE_S first, then the
     league whose soonest game left for later starts first (its pass's ``next``), then the rest, longest since their
@@ -2307,6 +2327,12 @@ def refresh_simgame(quiet: bool = False) -> bool:
                 waiting.append(league)
                 if not quiet:
                     print(f"  SIM  sim game ({league}): waits for tonight's games")
+                if _sim_record_due(league):
+                    # its finished games are still graded while it waits (GRADED WHILE IT WAITS)
+                    done, tail = _run_build(["simgame_build.py", "--league", league, "--record-only", "--lane"],
+                                            timeout=SIM_PASS_TIMEOUT_S)
+                    if not quiet:
+                        print(f"  SIM  sim record ({league}): {tail if done and tail else 'unavailable'}")
                 continue
             done, tail = _run_build(["simgame_build.py", "--league", league, "--budget", str(_sim_budget(league)),
                                      "--lane"], timeout=SIM_PASS_TIMEOUT_S)

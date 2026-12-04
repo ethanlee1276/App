@@ -921,7 +921,7 @@ def state_path(league: str = "nfl") -> Path:
     lg = league_of(league)
     return STATE if lg == "nfl" else STATE.with_name(f"simgame_{lg}.json")
 STATE_KEYS = ("at", "result", "played", "kept", "under_way", "left", "missing", "removed", "seconds", "files",
-              "parlays", "graded", "record",
+              "parlays", "graded", "record", "graded_at",
               # where a pass's time went (2026-12-02: the NHL's first pass took 167.6 s for one game): the seconds
               # read before the first game (the board, the history, every game's inputs) and a game's own, on average
               "read_s", "game_s",

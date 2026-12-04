@@ -559,6 +559,34 @@ def note_pass(path, **counts) -> None:
         pass
 
 
+def record_only(full_dir: Path, league: str, state) -> int:
+    """GRADED WHILE IT WAITS (2026-12-04). A league whose next games are days off sits the lane's rounds out while
+    another's start tonight (launch._sim_can_wait), and its finished games were graded only inside a full pass: KC at
+    LA ended on Thursday night and the NFL's Sim Games record still read nothing on Friday afternoon. This grades the
+    kept games and writes the record without playing anything, and notes the counts beside the last pass's own
+    (its ``at``, ``next`` and ``left`` are kept: the lane's turns read them) with ``graded_at``."""
+    rec = record_pass(full_dir, league)
+    if state:
+        try:
+            prev = json.loads(Path(state).read_text())
+        except (OSError, ValueError):
+            prev = {}
+        prev = prev if isinstance(prev, dict) else {}
+        prev.update(graded=rec.get("graded", 0), record=rec.get("record", prev.get("record", 0)),
+                    graded_at=dt.datetime.now().isoformat(timespec="seconds"))
+        for key in ("learned", "score"):
+            if rec.get(key) is not None:
+                prev[key] = rec[key]
+        try:
+            tmp = Path(state).with_name(Path(state).name + ".tmp")
+            tmp.write_text(json.dumps(prev))
+            os.replace(tmp, state)
+        except OSError:
+            pass
+    print(f"  Sim Game: record only — {rec.get('graded', 0)} graded, {rec.get('record', 0)} in the record")
+    return 0
+
+
 def engine_version(league: str):
     """The VERSION of the engine a league's games are played by: a league's learned ranges are read only off the
     games its current engine played (engine/simfit.fit_league)."""
@@ -613,6 +641,8 @@ def main(argv=None) -> int:
     ap.add_argument("--state", default=None, help="where the pass is noted (default: the heartbeat's, with no --out)")
     ap.add_argument("--dossiers", default=None, help="the UFC dossiers (default: the card's own, data/)")
     ap.add_argument("--lane", action="store_true", help="the launcher's sim lane: below every board build (SIM_NICE)")
+    ap.add_argument("--record-only", action="store_true",
+                    help="grade the kept games and write the record, playing nothing (a league waiting its turn)")
     args = ap.parse_args(argv)
     args.cpu0 = time.process_time()
     if args.lane:
@@ -625,6 +655,8 @@ def main(argv=None) -> int:
     name = NAMES[league]
     full_dir = Path(args.out) if args.out else gate.FULL_DIR
     state = args.state or (None if args.out else SB.state_path(league))
+    if args.record_only:
+        return record_only(full_dir, league, state)
     if league == "ufc":
         return fight_main(args, t0, full_dir, state)
     board = board_doc(ROOT / (args.board or BOARDS[league]))
