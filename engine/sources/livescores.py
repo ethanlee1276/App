@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import re
 
-from .fetch import fetch_text, DataUnavailable, DEFAULT_AGENT, STALE_SERVED, _cache_path, copy_age
+from .fetch import fetch_text, fetch_espn_text, DataUnavailable, DEFAULT_AGENT, STALE_SERVED, _cache_path, copy_age
 from ..models import LiveStatus
 
 ESPN_NFL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard"
@@ -462,7 +462,7 @@ def fetch_rows(league: str = "nfl", ttl: int = 30, copy_only: bool = False) -> l
 
     def read(u: str, cache: str, keep: int) -> str:
         if not copy_only:
-            return fetch_text(u, cache, ttl=keep, user_agent=DEFAULT_AGENT)
+            return fetch_espn_text(u, cache, ttl=keep, user_agent=DEFAULT_AGENT, fetch=fetch_text)
         try:
             return _cache_path(cache).read_text(encoding="utf-8", errors="replace")
         except OSError as exc:
@@ -495,8 +495,8 @@ LAST_READ: dict = {}
 
 def fetch_live() -> dict[frozenset, LiveStatus]:
     # ESPN 403s an unfamiliar User-Agent; see fetch.DEFAULT_AGENT.
-    text = fetch_text(ESPN_NFL, "espn_nfl_scoreboard.json", ttl=30,
-                      user_agent=DEFAULT_AGENT)
+    text = fetch_espn_text(ESPN_NFL, "espn_nfl_scoreboard.json", ttl=30,
+                           user_agent=DEFAULT_AGENT, fetch=fetch_text)
     return parse_espn_scoreboard(json.loads(text))
 
 

@@ -96,7 +96,7 @@ import functools
 import json
 import re
 
-from .fetch import DEFAULT_AGENT, fetch_text
+from .fetch import DEFAULT_AGENT, fetch_espn_text, fetch_text
 from .livescores import ESPN_SCOREBOARD, _side_key, endzone_to_yard_line
 
 #: One segment different from the scoreboard, per league.
@@ -166,8 +166,8 @@ def fetch_summary(league: str, event_id: str, ttl: int = LIVE_TTL) -> dict:
     accepts and what a custom string gets a 403 for.
     """
     url = f"{ESPN_SUMMARY[league]}?event={event_id}"
-    text = fetch_text(url, f"espn_{league}_live_{event_id}.json", ttl=ttl,
-                      user_agent=DEFAULT_AGENT)
+    text = fetch_espn_text(url, f"espn_{league}_live_{event_id}.json", ttl=ttl,
+                           user_agent=DEFAULT_AGENT, fetch=fetch_text)
     return json.loads(text)
 
 

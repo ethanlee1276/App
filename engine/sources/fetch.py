@@ -206,6 +206,39 @@ def fetch_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
                               status=_status_of(exc)) from exc
 
 
+#: ESPN'S TWO DOORS TO ONE FEED (2026-12-04). site.api.espn.com has refused the box since 17:40Z on 2 December while
+#: site.web.api.espn.com answers the same paths (engine/sources/espnhoops has read basketball through it since 3
+#: December). Football's scoreboard and summaries still asked only the refused door, so Thursday's KC at LA never got
+#: its final and its sim was never graded.
+ESPN_API_HOST = "https://site.api.espn.com/"
+ESPN_WEB_HOST = "https://site.web.api.espn.com/"
+
+
+def fetch_espn_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL, user_agent=DEFAULT_AGENT, fetch=None) -> str:
+    """`fetch_text` for an ESPN site.api address that, when the ask fails, asks the same path on ESPN's web host
+    under the same cache name before settling for the old copy. Any other address reads exactly as `fetch_text`.
+    ``fetch`` is the caller's own `fetch_text` (looked up where it is called, so a stand-in there is used)."""
+    fetch = fetch or fetch_text
+    before = STALE_SERVED.get(cache_name)
+    try:
+        text = fetch(url, cache_name, ttl=ttl, user_agent=user_agent)
+    except DataUnavailable:
+        if not url.startswith(ESPN_API_HOST):
+            raise
+        text = None
+    else:
+        failed = STALE_SERVED.get(cache_name)
+        if not url.startswith(ESPN_API_HOST) or failed is None or failed is before:
+            return text
+    web = ESPN_WEB_HOST + url[len(ESPN_API_HOST):]
+    try:
+        return fetch(web, cache_name, ttl=0, user_agent=user_agent)
+    except DataUnavailable:
+        if text is None:
+            raise
+        return text
+
+
 #: WHY A COPY WAS HANDED BACK OLD (2026-12-03). `fetch_text` answers a failed ask with the last copy it kept, and
 #: says nothing: on 2 December ESPN stopped answering the box at about 17:40Z and every live scoreboard kept serving
 #: that copy, rewritten every few seconds with a fresh stamp, so the NBA's games read "7:00 PM" an hour after tip
