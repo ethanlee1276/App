@@ -1,0 +1,533 @@
+# What every Sim Game reads, and what it could read next
+
+Written 2 December 2026, for Ethan's ask the same day: "Make sure we are using as much play and team and sport data as
+possible and also look at nfl and all the data we pull and use that as an example as well for other sports. We use
+team data and chemistry and route charts and all that ... there gotta be stuff like that we can use for nba and nhl and
+CFB and all that".
+
+Every sim is anchored the same way: each side's strength to the market (the moneyline, and the total where the
+prediction markets quote it), each priced player to the board's own projection. What differs by sport is what shapes
+the game underneath: who gets the ball, from where, against whom.
+
+## What each sim reads today
+
+| Sport | Players | Team | Matchups (the NFL's route charts and who's guarding who) |
+| --- | --- | --- | --- |
+| NFL (engine/simgame, engine/simgameboard, engine/simroutes) | each man's share of the targets and carries, his yards a catch and a carry, the kicker; the board's projections and touchdown chances | the last games' profile and pass/run lean; weather; injuries, the questionable quarterback played both ways; the league's fouls (rate, mix, pass interference's yards) | the route chart's targets; corners on receivers |
+| College football (engine/simgame on college logs) | shares and yards off the college logs; the board's projections | the profile; weather; the conferences' availability reports | none: the college chart names no route, side or depth |
+| NBA, college basketball, WNBA (engine/simcourt, engine/simcourtboard) | minutes and when in the game he plays, shot zones and spots and his make rates (nba_shots, cbb_shots), free throws, rebounds, assists, steals, blocks, turnovers a minute, foul trouble; since today, a man the board does not price plays to his own points, rebounds, assists and threes a minute | pace, ball security, offensive glass, effective shooting allowed, back-to-backs (the board's tape) | one number for the defence: the effective shooting it allows, on every shot |
+| NHL (engine/simrink, engine/simrinkboard) | ice time, shot attempts by location with expected goals, finishing, power-play units, blocks, hits, penalties | lines and pairs, the goalies (saves above expected), shots for and against, back-to-backs | the goalie; since today, once its held-out reading holds, where each defence lets its opponents shoot from (engine/rinkfit) |
+
+## In our database already, not yet in the sims
+
+No new source is needed for any of these: the tables are filled every night.
+
+1. **Basketball's passer-to-scorer pairs** (`nba_shots.assist`, `cbb_shots.assist`: who set up every make). This is
+   the NBA's quarterback-receiver chemistry. Today the engine picks the passer by each man's general assist rate
+   among the four on the floor, whoever is shooting. NOT BUILT, AND WHY: the table's pairs are mostly two men's shared
+   minutes (a bench guard sets up the bench big because they play together), and the engine already picks from the
+   men on the floor, so a tilt read off the table would count the shared minutes twice. It waits for the lineups
+   below.
+2. **Basketball defence by zone** (`nba_shots` by `opponent`: each defence's shots allowed at the rim, in the paint,
+   from mid-range, the corner three and above the break, and the make rates it allows at each). This is the NBA's
+   who's guarding who. BUILT BEHIND A HELD-OUT GATE on 2 December (engine/courtfit): see below.
+3. **Hockey's passer pairs and defence by location** (`nhl_shots.assist1`, `assist2`, and the opponent column: line
+   chemistry, and each defence's attempts allowed by location). The defence map is BUILT BEHIND A HELD-OUT GATE on 2
+   December (engine/rinkfit): see below. Passer pairs are not, for basketball's reason: a line's pairs are its shared
+   ice time, which the engine's lines already play.
+4. **Football's team efficiency** (`team_units`: expected points and success rate by pass and run for each offence
+   and each defence, explosive plays, third downs, red-zone touchdowns, short, intermediate and deep targets). It feeds
+   the game reports' matchup reads but no sim: the sims set each offence only from the market's implied points.
+5. **Basketball's referee crews** (`game_officials`, each final's crew). A crew's foul and free-throw rate could set the
+   night's whistle; it needs tonight's assignments, which the league posts on the morning of the game (a new read).
+
+## New sources worth adding
+
+- **College football's advanced team stats** from collegefootballdata.com, on the key we already hold: expected points
+  per play by down and field position, havoc, line yards and explosiveness. These are the college sims' answer to the
+  NFL's route charts.
+- **College football's play-by-play** (collegefootballdata.com's plays, on the same key): its fouls' rate and mix.
+  The NFL sims call the league's measured fouls since 3 December; the college sims still call the loop's first
+  numbers (0.05 a snap, five kinds), which nobody has measured against a college game.
+- **NBA lineups** (five-man units on and off the floor): these need the play-by-play's substitutions, which we do not
+  store today.
+- **NHL line matchups** (who plays against whom; the home side's last change): from the shift charts we already read
+  for the lines.
+- **NHL faceoffs by player**: the league's box score carries each skater's faceoff share (engine/sources/nhlrink reads
+  it for the live page) but nothing stores it, so the hockey sims split every faceoff evenly (they draw them only for
+  the box score shown, after the game is played). Stored a game at a time, each centre would take his own share.
+
+## Done on 2 December
+
+- Every league's sims leave out a man ruled out since they were played (Puka Nacua in the Rams-Chiefs sims), are
+  played again first, and the page says so until they are
+  (tests/test_sims_never_play_a_man_ruled_out.py).
+- Basketball: a man the board does not price plays to his own rates. Six real 2025-26 nights were replayed (969
+  player-games, each club as of that morning, the men who did not play left out). Players averaging 20 a game had come
+  out 3.1 points under what they scored and reserves 0.9 over. Pulled, every band of scorer sits within 0.6 points,
+  points miss by 4.91 rather than 4.99 and assists by 1.40 rather than 1.48. The game shown is now matched on every
+  rotation line, not six, so its box score reads like the typical lines.
+  (tests/test_basketball_sims_play_each_man_his_own_game.py).
+
+- Every league's tail kinds (the shootout, the low-scoring game, the blowout) show a score a book lists. Their games
+  were the middle of the top and bottom tenth, reached by one game in twenty (the NBA's 261 and 197 on a 228.5
+  total); now each kind is the outer fifth and its game one a sixth of the games reach (249 and 209), hockey's and
+  baseball's words kept (a goal fest is 8 goals or more). The engines' spreads were already the real games'
+  (football's totals 13.3 about the line, the closes' 13.2). (tests/test_sim_games_shown_are_bettable.py)
+
+- Basketball's defence by zone, built behind a held-out gate (engine/courtfit). Each defence's makes allowed in each
+  zone over what its shooters' own rates expected, and its tries allowed in each zone over what their own mixes
+  expected, are measured on the box's shot tables every Thursday (the inventions job): each try predicted off the
+  days before its own only, the older season picking the strength and the newest judging it. A reading that holds in
+  a league (z of 2 or more) is played on its opponents' shooters in that league's Sim Games; until then nothing
+  changes. Each sim pass says on the heartbeat which readings it played under (`zones`). On made-up seasons where
+  defences really differ by zone both readings hold (z 5.0 and 10.7); where they do not, neither does.
+  (tests/test_basketball_defence_by_zone.py)
+
+- Hockey's defence map, built behind a held-out gate (engine/rinkfit). Each defence's unblocked attempts allowed in
+  each of the site's bands (the crease, the slot, the high slot and circles, the point) over what its shooters' own
+  spots expected, measured on the box's shot table every Thursday the same way: each attempt predicted off the days
+  before its own only, the older season picking the strength and the newest judging it. Once it holds, a hockey Sim
+  Game draws each shooter's own spots as often as the defence in front of him allows, and the goals stay at the
+  market's. Not measured, on purpose: how well a defence stops what it allows, which is mostly its goalie, already
+  played by his saves above expected. On made-up seasons with no effect it fails (z -3.2); with an 8% tilt it holds
+  (z 4.8). The NHL pass says on the heartbeat (`zones`) what it played under. (tests/test_hockey_defence_map.py)
+
+## Done on 3 December
+
+- The NFL sims call the league's fouls. They called about six a game, nearly half on the defence; real games draw
+  ten on plays from scrimmage (2024-2026: 9.1 a game wipe out the play or come before the snap, 1.0 more add 15 yards
+  to a play that stands), 59% on the offence. The sims now draw them at the league's rate and in its mix of ten kinds,
+  pass interference as a spot foul off the real ones' yards (a few yards to more than forty, mean 18 away from the
+  goal), a foul before the snap leaving a stopped clock stopped, and the time between snaps measured again so a team
+  still runs 61 plays (60.8). A team's own flag rate was measured and refused: judged on each team's earlier games
+  only, it did not carry (the offence's lost most seasons, the defence's never held). Referee crews were measured the
+  same night and refused for the same reason. College football is unchanged, to the bit.
+  (tests/test_the_nfl_sims_call_the_leagues_fouls.py)
+- The sim lane keeps its own clock (launch.SIM_CLOCK_S): see item 4 below.
+- Every league's sims play each priced player to the number our posted chance implies: his projection moved toward
+  the book's line by the share of the gap the board keeps (engine/simgameboard.posted). The scores were already the
+  book's. Our record backs the posted view over the raw one: across 2,159 graded picks it scored a little better than
+  the book's price and still ran high where it was surest, and across 20,170 settled picks results ran back toward
+  the line on both sides.
+- Each kind of game (the upset, the shootout and the rest) carries its own games' average beside the one game shown:
+  how many, the average score, each player's lines (simgame.kind_average), and the page says them with the book's
+  lines. (tests/test_the_sims_take_the_books_lines_and_each_kinds_average.py)
+
+- The NFL sims break long plays and go for it on fourth down as the league does. Measured against nflverse's
+  2024-26 regular seasons, most of a game already matched (plays, sacks, picks, field goals tried, third downs,
+  red-zone trips), but a 50-yard catch came a third as often as the league's, a 50-yard run a third as often, and the
+  sims went for it on fourth and three or four near midfield one time in ten where the league goes one in two. A break
+  run now runs on (a Lomax past its first eight yards), a charted catch's yards after it follow the league's by the
+  depth of the throw, an uncharted catch draws from the league's per-receiver shape, and fourth downs follow the
+  league's own table by distance and field. Each player keeps his own averages; college keeps its two tries a game.
+  (tests/test_the_nfl_sims_break_long_plays_and_go_for_it.py)
+
+- The basketball sims rotate like a real night. Against the 2024-26 NBA regular seasons' box scores the sims'
+  starters already spread like the league's from game to game, but the bench was too steady: a 13-minute reserve's
+  minutes moved 2.4 a game where the league's move 7.7, so a reserve's points sat closer to his average than real
+  reserves' do. Each man's share of the floor is now drawn each game by his role (a reserve's swings more than a
+  starter's), the calibration still brings him to his own minutes, and a reserve's points now spread like the
+  league's reserves'. College and the WNBA swing by the same share of their 40-minute games; no public college or
+  WNBA box file was reachable to check them. (tests/test_basketball_sims_rotate_like_a_real_night.py)
+
+- The NFL sims throw deep as the league does. Against the 2025 season's charted throws, route by route, the sims
+  drew each route's depth on a bell curve that stopped at three spreads, so a 50-yard throw came a quarter as often as
+  the league's, and a deep ball was caught as often as a short one on its route. Each route's depth now follows the
+  route's own shape off the route chart (where it has 300 charted throws; else a curve of its measured skew), and a
+  ball is caught less often the deeper it goes, by each route's measured slope. Catches 40 yards in the air now
+  come as often as the league's; each receiver keeps his own catches and yards.
+  (tests/test_the_nfl_sims_throw_deep_like_the_league.py)
+
+- The hockey sims carry the night's run of play. Against the league's 2024-26 games the sims already matched
+  goals, margins, overtimes and empty-net goals, but a side's shots and a starter's saves were steadier than the
+  league's from night to night, and the two sides' shots hardly ran against each other. Each game now draws a run of
+  play that lifts one side's attempts and cuts the other's by as much, sized to the league's: shots now move as the
+  league's do and the two sides' run against each other as theirs do; a starter's saves moved most of the way.
+  (tests/test_hockey_sims_carry_the_nights_run_of_play.py)
+
+- The NFL sims keep the league's pace. A game's tempo moved more than the league's (a side's plays, the game's
+  possessions), so the two teams' scores rose and fell together and the margins ran a little close; it was also the
+  only thing moving a passer's throws as much as the league's. The tempo is narrower now and each side has a game
+  plan of its own each week, leaning to the pass or the run, and each receiver's part of the throws moves by his
+  role: plays, possessions, totals and margins, a passer's throws, a lead back's carries and a receiver's targets
+  all move as the league's do. (tests/test_the_nfl_sims_keep_the_leagues_pace.py)
+
+- The NFL sims run the ball as the league does. A sim run almost never lost yards (0.4% of carries, the league's
+  8.8%) and piled a sixth of its carries at no gain, third and one was made 84% of the time (76.5%), and runs near
+  the goal scored far too easily (82% from the 1-2, the league's 51%), so a red-zone trip ended in a touchdown 63% of
+  the time (58.5%). Runs are now stuffed as often as the league's, short yardage is met at the line as often, and
+  near the goal a would-be score is stopped short as often; a better back's extra yards come from his long runs, as
+  backs ranked on half their carries showed on the other half. Each back keeps his own yards a carry, and the
+  defenders' box scores carry the league's run tackles for loss. (tests/test_the_nfl_sims_run_like_the_league.py)
+
+- The NFL sims throw near the goal as the league does. The league catches a throw into the end zone far less often
+  than one short of it (about 47% from 5 and in, 36% from 6-10, a third from 11-20, against about 70%); the sims took
+  one chance for the whole zone, caught their end-zone throws 52-60% of the time inside the 10, and ran more catches
+  in from short of the goal, so a throw from 6-10 scored 36% of the time (the league's 28%). Each now takes its own
+  chance by its distance, a catch short of the goal is stopped short as often as the league's, and a throw with no
+  route is caught and scores near the goal as the league's do; a red-zone trip ends in a touchdown as often as the
+  league's. (tests/test_the_nfl_sims_score_near_the_goal_like_the_league.py)
+
+- The NFL sims tie a game's players together as the league does. The builder prices a same-game parlay off how a
+  game's numbers move together; a lead back's yards were tied to the margin far more than the league's (0.46 against
+  0.28). The run-or-pass call now follows the league's by quarter and score (a side ahead by 17 in the third quarter
+  ran three plays in four; the league's throw half the time), the lead back gives way to his backups in a
+  fourth-quarter blowout as the league's do, and each back's share of the carries moves from game to game. Still
+  open: the sims' winners run more plays than the league's. (tests/test_the_nfl_sims_tie_their_players_like_the_league.py)
+
+- The NFL sims keep the league's tempo by the score. Against the 2024-26 regular seasons (two snaps in a row by one
+  offence, the first a run or a completed pass that stayed in bounds and kept the ball) a level side snaps every 38
+  seconds; a side far behind speeds up through the whole second half (behind by 17 or more: 36.6 in the third quarter,
+  32 early in the fourth) and a side far ahead slows (40-43). The sims ran 39 seconds at every score until the last
+  minutes, then hurried at 16 seconds a snap where the league's hurry takes 19-23 (26 in the two minutes before the
+  half, 27-28 with two timeouts left), and hurried a side down a field goal with four minutes left, which the league's
+  do not (36). The gap now follows the league's by quarter and score (every ordinary cell within a second), the hurry
+  runs at its pace and waits on the timeouts but in the game's last two minutes, and a side still runs 61 snaps.
+  College football's clock is unchanged, to the bit. The winners' extra plays did not move (plays and the margin
+  +0.21-0.23, the league's +0.07): see item 2b. (tests/test_the_nfl_sims_keep_the_leagues_tempo_by_the_score.py)
+
+- The NFL sims end close games as the league's do. A spread is priced around the key numbers: the league's final
+  margins land on three 15% of the time (2021-26), on seven 7.7%; the sims' landed on three 11.1-11.7% and on seven
+  9.4-10.6%, and a game level with five minutes left ended by three 35% of the time (the league's 60%). The last five
+  minutes are now the league's: its own fourth-down calls by the clock, the score and whether a kick is in range
+  (behind by a field goal in range it kicks 87% of the time; the sims had gone for it by the early-game table); a side
+  ahead runs into a defence that expects it (3.84 yards a carry outside the 10, the first three quarters' 4.59; the
+  sims' 4.86); level or a field goal behind in range a side runs the clock down and kicks with seconds left (half its
+  plays runs, the kick at 9 seconds; the sims' 18% and 45); a side out of timeouts spikes the ball; and behind late a
+  side is picked off 4.6% of the time (2.0%) and runs 13% (20%). Now: three 12.5-13.5%, seven 9.2-9.5%, a level game
+  late ends by three 50% of the time. College keeps its calls and clock, to the bit.
+  (tests/test_the_nfl_sims_end_close_games_like_the_league.py)
+
+- Checked, nothing to change: the NBA sims' starters give way in a blowout as the league's do. A starter's minutes
+  against his own season's (2024-26 regular seasons, player box): 1.05 in a game decided by 1-5 points, 1.04 by 6-10,
+  1.00 by 11-15, 0.96 by 16-20, 0.93 by 21-25, 0.89 by 26-30, 0.85-0.87 by more, ahead or behind alike; the sims'
+  (the suite's match at two prices, 6,000 games) 1.03, 1.03, 1.01, 0.96, 0.93, 0.90 and 0.85. Noted for later: the
+  league's games end 31 points or more apart 6% of the time, the sims' (spreads of 4.5 and 10) 3%; without the
+  closing lines here it cannot be told how much is the league's bigger spreads.
+
+- The NFL sims try for two as the league's teams do. The league's calls after a touchdown (2021-26 regular seasons,
+  7,681 tries): for two 2.2% of the time in the first half, then by the quarter and the lead after the six — in the
+  third quarter 9.4% (behind by 5 62% of the time, by 2 90%, ahead by 5 56%), in the fourth 19.8% before its last
+  five minutes and 26% in them (the chart's cells nearly always, behind by 8-9 a third to a half of the time, behind
+  by 1 late 22%). The sims went for two at random 4% of the time through three quarters and by a hand-set chart in
+  the fourth. Now, on the suite's match at spreads of 1.5, 3, 6 and 9 (12,000 games): the first half 2.0%, the third
+  quarter 7.5%, the fourth 15.2% and 19.5% (the fourth's calls follow the lead, and the sims' leads late are not yet
+  the league's: item 2c). The final margins move toward the league's (24,000 games): one 4.3% to 4.7% (the league's
+  4.6%), six 6.1% to 6.5% (6.9%), seven 9.0% to 8.4% (7.7%), ten 5.7% to 5.2% (4.7%), and three 12.9% to 12.4%
+  (15.0%); a first half ends a point or two apart 8.3% of the time (8.8%; the league's 6.4%). The two-minute drill's
+  catch odds now stop at the 20 (the red zone's are the league's own already): with them, a throw short of the end
+  zone from 5 yards out or less was caught 60% of the time (the league's 67%). College keeps its calls.
+  (tests/test_the_nfl_sims_end_close_games_like_the_league.py)
+
+- The NFL sims play overtime as the league does under its rule since 2025 (ten minutes, both sides get the ball,
+  then the next score wins). The league's 27 overtime games under it (2025-26 regular seasons) ended by three 48% of
+  the time, by six 11%, by one 19%, by seven 15% and level 7%; the first side kicked after all 9 of its opening
+  touchdowns, and all 5 sides that answered one a point behind went for two (one made it). The sims' (24,000 games
+  at spreads of 1.5, 3, 6 and 9) ended by three 43% of the time and by six 29%: after the first side punted, the
+  second played on for the touchdown where the league's kick the field goal in range, and an answering touchdown
+  ended the game with no try, so the first side won 80 of 92 such games; and 13% of opening touchdowns went for two.
+  Now a side level once the other has had the ball kicks the winning field goal in range, the opening touchdown is
+  kicked (98%), and the answer gets its try, a point behind going for two OT_TWO (0.9) of the time: overtime (5.8% of
+  games; the league's 6.0%) ends by three 54% of the time and by six 18%, and the answer wins 55 of 111. A final
+  margin of three from overtime: 3.1% of games (2.3% before). Under the old rule (2021-24, 70 games) the league's
+  ended by three 59% of the time and by six 37%, which is why the league's 2021-26 margins land on three 15.0% of
+  the time and why the sims, under today's rule, should land a little under it. College keeps its own overtime.
+  (tests/test_the_nfl_sims_play_overtime_like_the_league.py)
+
+- The NFL sims kick and keep the half's clock as the league does. Field goals (2021-26 regular seasons, 6,101
+  tries): the league makes 94% from 30-39 yards, 79-81% from 40-49, 73% from 50-54 and 58-63% from 55 or more, 85% in
+  all; the sims' straight curve made 95%, 87%, 77% and 69%, 90% in all. The curve is now the league's own (logistic
+  in yards with a square term, FG_A, FG_B, FG_C): 94%, 83.5%, 72.5% and 66.6% on the suite's match, whose kickers
+  make 86% against the league's 84.5%. The long kick: not going for it, the league's teams kick from 55 yards 84% of
+  the time, 56 66%, 57 42%, 58 25% (2024-26), where the sims kicked every time to 55 and never past it; KICK_RANGE
+  makes it a chance, and 7.3% of the sims' tries now come from 55 or more (the league's 10%; 4% before). The half's
+  last two minutes: a league snap takes 12.8 seconds; after an in-bounds play the side with the ball calls time by
+  the clock and the timeouts held (3% with 91-120 seconds left, 13% at 61-90, 60% at 31-60, 83% in the last 30) and
+  the other side 12-30% of the time, a few seconds after the whistle (8.9 seconds from the snap). The sims' side
+  called time after every in-bounds play from 75 seconds on, the other side never, the clock stopping at the whistle,
+  and their runs went out of bounds 10% of the time, 20% hurrying (the league's 5.6% and 4.6%; catches 18% and 33%
+  against 21.3% and 27.8%): a snap took 9.4 seconds and the half's last minute held 0.77 drives a side where the
+  league's hold 0.47. Now HALF_TO_OFF, HALF_TO_DEF, HALF_TO_LAG, OOB_CATCH and OOB_RUN: a snap takes 12.4 seconds,
+  0.55 drives a side begin in the last minute, and the field goals tried in the half's last two minutes are the
+  league's (0.186 a side, 0.187). The rest of the clock: out of the late windows the league's next snap comes 37.9
+  seconds after an in-bounds play, 33.9 after one out of bounds, 5.0 after an incompletion and 47.2 across a foul; the
+  sims' 36.9, 37.0, 6.0 and 67.2 (a foul's enforcement took a whole huddle's runoff on top of the one before it), so a
+  side ran 60.0 snaps where the league's run 61.9 and the calibration made up the points with more yards a play (5.64,
+  the league's 5.44), which let runs of 20 yards or more reach 2.9% of carries (the league's 2.15%). PEN_RO,
+  OOB_RO_CUT, INC_S and RUNOFF 27: 37.7, 34.0, 5.0 and 47.6 seconds, 61.8 snaps, 5.49 yards a play, long runs 2.5%. A
+  side's first half now has 0.96 field goals (the league's 0.91; 0.99 before); the final margins land on three 13.1%
+  of the time (12.5% before, 24,000 games) and on seven 8.4%. Still open: a first half ends a point or two apart 8.2%
+  of the time against the league's 6.4% (item 2c), and the total spreads a point less than the league's (item 2e,
+  closed by the next entry). College keeps its kicks and clock, to the bit.
+  (tests/test_the_nfl_sims_kick_and_keep_the_clock_like_the_league.py)
+
+- The NFL sims' offences have a day of their own and share the game's scoring air, as the league's do. The league's
+  games land 13.08 points (standard deviation) from their closing total and 12.54 from their closing spread (2021-26
+  regular seasons, 1,538 games): a side's points spread 9.06 about the market and the two sides' run together +0.04
+  (their yards a play +0.13 against their own seasons). The sims' sides spread 8.8 and ran together +0.02 (yards a play
+  +0.09), so the total spread 12.6 and the margin 12.3 (the suite's match at four prices, 24,000 games with their means
+  landed on the price): each game had its pace and each side its plan, but no offence had a day of its own and nothing
+  was both offences' alike (the officials, the field, the forecast's misses, both defences' form). An air shared alone
+  (ENV_SD 0.045) seemed to bring the total to the league's on a calibration that landed three quarters of a point short,
+  but landed on the price it spread the total 13.4, tied the sides +0.09 and their yards a play +0.20, and left the
+  margin 12.2. Now the air (ENV_SD 0.025) for both offences and each offence's own day (DAY_SD 0.035), both entering as
+  the team's efficiency does (the catch's odds and yards, the run's, the sack and the pick): a side 9.07, together
+  +0.035 (yards a play +0.121), the total 13.06 and the margin 12.61. With the days the pass call's table by quarter
+  and score (SCRIPT) was fitted again: its cells had drifted since its first fit (a side ahead by 17 or more in the
+  first half dropped back 59-62% of the time against the league's 54%, level in the fourth quarter 64% against
+  59.5%), and now every cell is within 0.021 of the league's on 6,000 fresh games. And a calibration of several
+  rounds in one call (the tests' own; the run plays each round as its own call) reads its slope only off a step it can
+  measure (CAL_SECANT_STEP): off a small step the slope was the rounds' noise, clamped to 1.2 or 6.0, and the last step
+  overshot, landing a test's totals up to two points short. College keeps its own game, to the bit.
+  (tests/test_the_nfl_sims_share_the_games_scoring_air.py,
+  tests/test_the_nfl_sims_tie_their_players_like_the_league.py)
+
+- The NFL sims' side behind by a score late meets the league's soft defence. From five minutes to two in the fourth
+  (2021-26 regular seasons) the league's side behind 4-8 gains 12.0 yards a catch and 6.83 a dropback (10.9 and 6.31 in
+  the first three quarters) and converts 41.5% of its third downs, behind 1-3 11.8, 6.58 and 42.4%: the side ahead plays
+  soft, and the drives that start 3-5 minutes out end in a touchdown 42.7% of the time. The sims' side behind met the
+  first quarters' defence (10.3 yards, 5.80 and 37%; 10.6 and 6.16), and those drives scored 29% of the time. A catch
+  outside the red zone there now runs on PREVENT_YDS times (1.11 behind 1-3, 1.17 behind 4-8): 11.6 yards a catch and
+  6.66-6.72 a dropback, third downs 38-40%, those drives 33% touchdowns, and the final margins hold (three 12.7%, seven
+  7.6%, 16,000 games). The last two minutes keep their own drill (item 2c). And college keeps the pass-call table it
+  had: the NFL's refit with each offence's day (VERSION 17) had reached college's games too, which now play to the bit
+  as before it (SCRIPT_CFB). (tests/test_the_nfl_sims_meet_the_soft_defence_late.py)
+
+- The hockey sims ride the bench by the score. Against the league's 2023-26 box scores (each skater's ice time against
+  his own over the 10 games either side, by his line and his club's final margin in skaters' goals) a top line plays
+  1.02-1.10 of its own in games settled by a goal or in a shootout and 0.93 in wins by three or more, the fourth line
+  0.95-0.96 and 1.06, and the pairs alike: a coach rides his best through a close third and rolls his fourth line in a
+  rout. The sims' lines moved only for the extra attacker and overtime's units (the top line 0.99-1.06 and 0.97, the
+  fourth 0.99-1.01 and 1.01), and a skater's ice time moved about half as much as the league's from night to night.
+  Each line's and pair's even-strength time is now charged against its share by the score (BENCH_CLOSE in the third
+  from a goal down to two up, BENCH_AHEAD and BENCH_BEHIND three goals either way from the second), so its share there
+  moves and nothing is made up after: the table's shape misses the league's by 0.008 where it missed by 0.021 (12,000
+  held-out games). Measured beside it and left as they were: a skater's shots on goal (variance over mean 1.00-1.06,
+  the league's 1.03-1.10 about his own month), goals, assists and blocks (each within 0.03 of the league's) and the
+  club's goals (0.94-1.03, the league's 0.96). A top-six forward's points still spread a little more than the league's
+  (0.975-0.99 of a Poisson's, the league's 0.935-0.95). His points track his club's goals as the league's do up to five
+  goals, and fall off in a rout less than the league's (0.966 of his share at seven or more with the bench, 0.973
+  without, the league's 0.926). The rest of the gap is within a game (a man who has scored or set one up is less
+  likely to again, past what his ice time says) and is not built.
+  (tests/test_hockey_sims_ride_the_bench_by_the_score.py)
+
+- The NBA sims pass like a real night. Against the league's 2023-26 box scores, each about its own over the 10 games
+  either side and past a fixed share's own coin flips, a 28-minute man's share of his side's assists moves 0.203 night
+  to night (0.209 in all games: the share hardly moves with who else plays) and a side's assisted share of its made
+  shots 0.072; the sims' 0.174 and nothing, so a rotation man's assists spread 1.06-1.08 times their mean where the
+  league's spread 1.15-1.16. Each man's share of his side's assists is now drawn each game and each side's assisted
+  share (some nights the ball moves, some nights it stops; NIGHT, the NBA's 0.15 and 0.07): the shares move 0.20-0.22
+  and 0.07, and a rotation man's assists spread 1.13-1.16. Measured beside it and left as they were: rebounds (their
+  share moves 0.20 in the sims and in the league), points (the sims' 2.78 against 2.64 in whole-rotation games and
+  2.89 in all) and threes. The league's threes made rise faster than its tries (a slope of 0.44 on a 0.38 rate) and
+  the sims' do not; a make drawing the next three gave the slope half its rise but spread the tries 1.31 times their
+  mean against the league's 1.02, so it was not built: a coach riding a hot hand's minutes fits the league's reads
+  better and is the next to try. A bench man's minutes move more in the sims than in the league's whole-rotation games
+  (0.30 of themselves against 0.20; 0.26 in all games): the night's rotation (VERSION 3) was fitted to all games, and
+  where a known lineup should sit between the two is open. College basketball draws a man's night too (NIGHT's 0.26,
+  the same day): in its 2023-26 box scores a 26-minute man's share moves 0.249, the sims' 0.15-0.19 by the seeds, and
+  0.25-0.26 with the draw, a rotation man's assists spreading 1.12 times their mean (1.02 without). A college side's
+  assisted share moves 0.160 past the coin, but a home stat crew's own hand (which credits assists more freely in some
+  arenas than others) and the schedule's spread are in that number, so college draws no side's night until the two can
+  be told apart. The WNBA plays as it did, and only the NBA's and college's kept games are played again
+  (league_version: their 4). (tests/test_basketball_sims_pass_like_a_real_night.py)
+
+- The basketball sims' side behind fouls late as the league's does (3 December; NBA and college, the WNBA as it was).
+  Against the 2024-26 regular seasons' box scores, each side's free throws against its own season and the opponent's:
+  an NBA side's free throws spread 1.97 times their mean, alike however the game ended (1.84-2.10), its winner
+  shooting 3.1 more than its usual in a game decided by 4-6 and 1.3 by 7-10, and a small favourite's final margins
+  come about as often a point at 4-6 as at 1-3 and 7-10 (college: 2.27, 2.9 and 2.7, and 4-6 its likeliest margins).
+  The sims' side behind fouled from any lead of 4-10 in the last minute, every possession: free throws spread 2.76
+  (3.41 where decided by 4-10; college 2.87), a 7-10 winner shot 6.5 more (8.3 of them on the take fouls; college
+  5.9), and a 4-6 margin came about a quarter less often a point than a 1-3 one (college a third): the leader's free
+  throws pushed the lead on past 4-6. LATE_FOUL is now each league's: one or two down from the shot clock's length
+  less 2, three from its length and 4, four to six from 40 seconds (college 41) at 70% a possession, seven and eight
+  from its length and 6 at 25% and 20% (college to ten, 30% down to 15%), more than that never. NBA: free throws 2.34
+  (2.24-2.41 by the margin), the 4-6 winner 1.9 more and the 7-10 winner 1.1, a 4-6 margin 3.3 a point against 3.2 at
+  1-3 (a 4.5-point favourite covering -9.5 31% of the time, 36% before); college: 2.46, 1.4 and 1.1, 3.3 against 3.9.
+  The leagues foul more late than this and their margins still do not drift: what follows a late foul (the side
+  behind's quick scores, a turnover against the press) is the next to measure, and needs the plays. Measured beside it
+  and not built: a side's free throws run together with the other's (+0.22 in the NBA, +0.30 in college: the night's
+  whistle; the sims' -0.05), a side's rebounds and threes tried move more night to night (NBA 0.88 and 0.89 times
+  their mean against the sims' 0.74 and 0.76; college 0.92 and 0.98 against 0.78 and 0.84), college's possessions
+  swing 4.60 a game (the sims' 3.92), a rotation man's rebounds and threes made a minute move past a Poisson's in the
+  league (+0.11 to +0.18, +0.17 to +0.34) and less than one in the sims (-0.10, -0.12 to -0.27), and an NBA starter's
+  minutes move 0.197 of themselves in the sims against the league's 0.167 (the night's rotation carries the points'
+  spread the rates miss), so his points, rebounds and assists run together less than the league's (PRA 2.61 times its
+  mean against 2.79). (tests/test_basketball_sims_foul_late_like_the_league.py)
+
+- The college football sims draw their own scoring air and each offence's own day (3 December; the NFL as it was).
+  College's games drew none of the NFL's (VERSION 17 kept college's game as it was). Without college's closing lines
+  its spread about the market was read as the NFL's was found: each season's games fitted by least squares (each
+  side's attack and defence in points, a home edge, neutral sites none) and the misses' spread taken past the fit's
+  own parameters. So fitted, the NFL's 2021-26 games miss by 12.20 (margin) and 13.08 (total) where their closing lines
+  miss by 12.54 and 13.08; college's 2022-25 games between two FBS sides (2,998) miss by 14.08 and 14.97, so college's
+  market's are about 14.5 and 15.0, a side's points 10.4 and the two sides together +0.03. The sims' college games
+  (the suite's match at six prices, 3,000 games each, landed on the price) spread a side 10.14, the total 14.51 and
+  the margin 14.16 (+0.02 together). College now draws its own (CFB_ENV_SD and CFB_DAY_SD, 0.03 each): a side 10.38,
+  the total 14.87 and the margin 14.49, +0.03 together (the test's 12,000 games). Measured beside it, each team's game
+  against its own season and the opponent's (2022-25): a college side's snaps move 0.142 of themselves from game to
+  game (the sims' 0.129; the NFL's 0.126, its sims' 0.136) and the two sides' snaps run together -0.35 (the sims'
+  -0.30; the NFL's -0.55, its sims' -0.29); a side that throws more than it runs varies its throws 0.22 of their
+  average, as the sims do, but its yards a throw swing 0.265 (about 0.25 past the opponent's own noise) against the
+  sims' 0.207 (the NFL's 0.235, its sims' 0.220). A day of the passer's own (his throws' catch, yards and sacks) at
+  0.12 brought the sims' yards a throw to 0.250 but spread a side 11.17 and the margin 16.05: the league's extra swing
+  is mostly yards that move no score, and a passer's own season changing, which no single game plays, so it was not
+  built. Only college's kept games are played again (league_version: college's 19, the NFL at football's 18).
+  (tests/test_college_football_sims_draw_their_own_air_and_day.py)
+
+- The basketball sims draw each side's night from deep and on the glass (3 December; NBA and college, the WNBA as it
+  was). Against the box scores (the NBA's 2024-26 regular seasons, college's 2023-26), each side about its own season
+  and the opponent's: an NBA side's share of its tries from three moves 0.059 from game to game and its share of the
+  game's rebounds 0.051 (college 0.073 and 0.061, about 0.071 and 0.059 past the season averages' own error); the
+  sims' 0.052 and 0.046 (college 0.064 and 0.056), so a side's threes tried spread 0.74 times their mean (the NBA's
+  0.89; college 0.82 against 0.98) and its rebounds 0.74 (0.88; 0.77 against 0.92). Each side now draws its night
+  (SIDE_NIGHT: the NBA's 0.06 from deep and 0.095 on the glass, college's 0.08 and 0.065): a log spread on its share
+  of tries from three, its two-point tries giving way in proportion, and the odds of its offensive rebound moved by its
+  own draw over the other side's. The NBA's shares now move 0.058-0.059 and 0.049-0.050, its threes tried spread
+  0.89-0.90 times their mean and its rebounds 0.81-0.82 (college 0.070-0.071 and 0.058-0.059, 0.94-0.96 and 0.82),
+  a side's points keeping their mean. What the rebounds still miss is the other side's misses and the game's
+  possessions: an NBA game's possessions move 0.19 times their mean in the sims against the league's 0.23, college's
+  0.21 against 0.33. Measured beside it, the same reads: an NBA side's points move 1.11 times their mean (the
+  league's 1.13) and the two sides' together +0.37-0.38 (+0.26); college's 1.27 (1.38) and +0.30 (+0.25). A rotation
+  man's own threes run the other way (each man about his own 20 games around it in the league, about his own average in
+  the sims): his tries spread 1.18 times their mean in the sims against the league's 1.04 (a man takes his shots more
+  steadily than chance; the sims draw each shot's spot afresh), his makes 1.05 against 1.14 (the league's makes rise
+  with his tries, a made-on-tried slope of 0.44 on a 0.37 rate, the sims' 0.35 on 0.36: a shooter's night), and the
+  side's night from deep moves both by under 0.01 (2j). Only the NBA's and college's kept games are played again
+  (league_version: their 6). (tests/test_basketball_sims_draw_each_sides_night.py)
+
+### A quarterback's scrambles against the pass rush (measured 3 December; not built)
+Ethan, on LAR@KC: the Rams' rush and the Chiefs' line should make Mahomes run more. Measured on the 2018-25 regular
+seasons' play-by-play (3,881 quarterback games of 15+ dropbacks): each game's scrambles against his own rate in his
+other games of the season, by the defence's sack rate in its other games. The elasticity fitted on 2018-22 is -0.04
+(each season's own fit swings from -0.36 to +0.42) and on 2023-25 it gains nothing (0.0001 a game); by the defence's
+quintile the scrambles run 1.03, 1.02, 1.06, 1.05 and 0.99 of his rate, and the mobile third's elasticity is 0.0. A
+rush that gets home takes sacks (the sims draw them, simroutes.rates), not extra scrambles; his own line is already
+in his own rate. Not built. Still open: a pass rush whose roster changed in the season (a star added) reads its
+whole season's rate (the general defence-recency read was refused for the board on 27 November).
+
+### A defence's pass rush from the men on it (measured 3 December; not built)
+Ethan, on LAR@KC (Garrett traded in, Donald back): the Rams' rush reads its club's season (and last at half weight,
+simroutes.pressure), not the men it has now. Measured on 2019-26 play-by-play (3,978 defence-games, week 3 on): the
+club's shrunk rate against the same moved by the men seen for the club in the last three weeks, each at his own sack
+rate in his own games for any club (shrunk, last season at half), less the window's men's share. The move fitted on
+2019-22 (0.35 of it) gains nothing held out (2023-26: +0.00003 a game), and in the tenth of games whose roster moved
+most it does worse (-0.0057 a game). Where a club added rushers it said 1,162 sacks against 1,069 seen (its club rate
+1,079): a man's sacks do not follow him to a new club at his old rate. Each season's own fit swings 0 to 0.85. Not
+built; the club rate stands.
+
+## The order I would build next
+
+1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
+   simgame_nba, simgame_cbb and simgame_nhl). Passer pairs wait for the lineups.
+2. Hockey's line matchups (who plays against whom), from the shift charts. The bench by the score is in (3
+   December); who it sends out against whom still waits for the shift charts.
+2b. The NFL's winners hold the ball longer than the league's. With the tempo by the score now the league's
+   (3 December) a sim winner still runs more plays (plays and the margin +0.21-0.23, the league's +0.07): its
+   possession tracks the margin +0.56 (the league's +0.31) and its snaps a drive +0.27 (+0.11), though the
+   sims' drives end as the league's do (punts 35%, touchdowns 23% in 7.7 snaps, field goals 17%). Next to
+   measure: where a winner's touchdowns start (the league's: 10% inside the 40, 52% from 70 or more out; the
+   sims' 8% and 45%) and how a drive's snaps spread within each kind of ending.
+   Measured again on 3 December (VERSION 18): plays and the margin +0.25 (the league's +0.10 in 2024-26). By how drives
+   end, the gap sits in the side behind's failing drives: the league's turnovers and turnovers on downs carry 7.6 and
+   10.4 more of the covariance against the margin than the sims'. By quarter it sits in the third and fourth (the
+   sims' +11.3 and -5.5 against the league's +5.9 and -15.5). In the second half the league's side ahead by 9 or more
+   gains 4.49 a carry and converts 40.8% of its third downs, and its side behind by 9 or more converts 37.9%; the sims'
+   4.65, 42.4% and 35.9%. In the first half the sims' side ahead by 9 or more gains 5.10 a carry and 6.98 a dropback and
+   converts 46.6% (the league's 4.81, 6.47 and 41.1%): the sims' sides split by efficiency more than the league's do.
+   Next: the second half's score effects (the box against a lead, the soft shell against a deficit) with each
+   offence's day refitted so the totals and margins still hold.
+2c. The NFL's key numbers, the rest of the way (three 13.1% against the league's 15%, seven 8.4% against 7.7%,
+   with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
+   two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against
+   0.91), and a drive that stalls between the 31 and the 40 tries the long kick 44% of the time (the league's 37%);
+   the drives themselves are the league's (10.81 a side-game, the league's 10.81). The league's 15% counts overtime
+   under its old rule, when a touchdown on the first possession won it (59% of those games ended by three; 48% under
+   the rule since 2025): in regulation the league's games end by three 11.6% of the time, the sims' 9.5%. Two parts
+   remain. Before the last
+   five minutes the sims' margins are already off: level 5.0% of games with five left (the league's 6.2%), by three
+   9.0% (9.5%), by 1-2 7.8% (6.5%). And the two-minute drill: the league's passers complete 56% behind late but for
+   11.6 yards a catch (the sims' 10.8), so at the league's completion rate the sims' late comebacks fell short (a
+   touchdown on 18% of the drives of a side 4-8 behind, the league's 31%); the late catch keeps its odds until a
+   catch's yards against a deep defence are measured.
+   Measured on 3 December, with each offence's day (VERSION 17): margins land on three 13.2% and on seven 8.2% (12,000
+   games of the suite's match), and a first half ends a point or two apart about 7%. The late game, a side behind 1-8
+   (2021-26): its passers complete 55.8% in the last two minutes for 11.6 yards a catch, the sims' 63.3% for 10.6, the
+   same 5.8 yards a dropback, but between 5:00 and 2:01 the league's side behind 4-8 gains 12.0 yards a catch and 6.83 a
+   dropback (10.9 and 6.31 in the first three quarters; the defence ahead plays soft) and converts 41.5% of its third
+   downs and 48.8% of its fourth, the sims' 10.3, 5.87, 36% and 41%: its drives that start 3-5 minutes out end in a
+   touchdown 42.7% of the time (2-3 minutes out 41.1%, 1-2 25.4%), the sims' about 29%, 26% and 17%, from the same start
+   (its own 29, 133-142 seconds left). The clock is not the cause: a side behind's snaps in the last 5:00 take 17.3
+   seconds against the league's 17.2. The league's late timeouts (after an in-bounds play, holding one or more): the
+   side behind 1-3 calls one 5% of the time with 91-120 seconds left, 16% at 61-90, 43% at 31-60 and 72% in the last 30
+   (behind 4-8 7, 21 and 66%; level 2, 9, 29 and 73%), and the side ahead by a score calls one 33, 36, 31 and 28% of the
+   time (ahead by 4-8 14, 24 and 11%; level 48, 48, 49 and 25%) to keep time for its own turn; the sims' side behind
+   calls one after every in-bounds play from 100 seconds (70% of those plays, the league's 22%). Tried and held back:
+   those timeouts (the gaps then the league's within a second: 20.9 seconds after an in-bounds play, 17.1 out of
+   timeouts, 9.3 with one, the league's 20.0, 17.0 and 9.6) with the soft defence's longer catches (x1.2 from 5:00,
+   x1.12 in the last two minutes) and the drill's fewer (catch odds against x1.5 with no route charted) took the 3-5
+   minute drives to 37% touchdowns, but on 8,000 other games margins of seven rose to 8.2% from 7.7% and of three fell
+   to 12.2% from 12.4%. Next: a third and a fourth down against the soft defence (the catch to the sticks), then those
+   together. The soft defence's catches alone (from 5:00 to 2:01, by the score behind: PREVENT_YDS, VERSION 18) were
+   built the same day; the timeouts and the last two minutes' catch rate stay held back.
+2e. Closed on 3 December: the NFL's total and margin spread as the league's about the closing lines (each offence's day
+   and the game's shared air, the last entry above: the total 13.06 against the league's 13.08, the margin 12.61 against
+   12.54, a side 9.07 against 9.06).
+2f. The NBA's margins have the league's spread but not its tails, and the two sides run together too much. The league's
+   2024-26 games (3,693, each side against its own season and the opponent's, home court in): a side's points spread
+   11.9 about that, the two sides' surprises run together +0.25 (points a possession +0.15; a game's possessions
+   swing 4.9 against the two seasons'), and the margin's kurtosis is 3.39, its share past 3 sds 0.62% (a normal
+   curve's 3.0 and 0.27%; the season averages' own error pulls both toward normal, so the league's own are fatter).
+   The sims' (the suite's match at p_home 0.55, 0.64, 0.80): a side 11.4-11.6, together +0.39-0.41 (points a
+   possession +0.27; possessions 4.5), margin sd 12.6 with kurtosis 2.87 and 0.27% past 3 sds, games 31 or more apart
+   1.5-3.7% (the league's 6% at its own spreads). RUBBER (each point of lead off the leader's shooting, to 25) holds
+   the margin's sd at the 12.5 the sims price by (Rules.wp_sd), and it is what ties the sides and thins the tails.
+   Tried: capped at a 12-point lead, sd 14.0, kurtosis 3.28, together +0.30, 31+ 5.3%; 0.008 capped at 12, sd 12.1,
+   kurtosis 3.11, together +0.46; 0.003 to 25, sd 14.2, kurtosis 3.02. Which is right turns on the margin's spread
+   about the closing spread, which only the box's NBA closes can give (the board fits its own margin sd there, not
+   published): at 12.5 the band stays and the tails want another mechanism (garbage time's benches running a big lead
+   on); at 13.5 or more the 12-point cap is the league's in every number above. The WNBA and college basketball share
+   RUBBER and would be measured the same way.
+2g. Basketball's side nights. Each side's night from deep and on the glass is in (3 December, the entry above). Still
+   to build: the night's whistle (a side's free throws run with the other's +0.22 in the NBA and +0.30 in college; the
+   sims' none), college's pace (a game's possessions move 0.33 times their mean in the league, 0.21 in the sims; the
+   NBA's 0.23 and 0.19), and an NBA starter's minutes back to the league's 0.167 of themselves (the sims' 0.197), his
+   rates carrying their own night. The whistle and the pace add to the total's spread and the margin's tails, so they
+   wait on 2f's closes.
+2h. Football's snaps a side. The NFL's two sides' snaps run together -0.29 in the sims against the league's -0.55
+   (2022-25 regular seasons, each team's game against its own season and the opponent's), a side's snaps move 0.136 of
+   themselves against 0.126, and a side that throws more than it runs varies its throws 0.216 of their average against
+   0.202 and its carries 0.29 against 0.256: the game's shared tempo (PACE_SD) carries the two sides together where the
+   league's tug over the clock pulls them apart. By the arithmetic, taking out a shared part of about 12 snaps squared
+   (what PACE_SD's 0.1 makes) leaves about the league's 0.124 and -0.55. The tempo carries part of the total's spread,
+   so each offence's day and the air would be refitted with it (2e). College's run the other way: its snaps move 0.142
+   and together -0.35, its sims' 0.129 and -0.30 (a wider tempo of its own is the one to try).
+2i. The NBA's rotation by the score (measured on 3 December, not built). Calling garbage time earlier brings the
+   starters' minutes by the final margin onto the league's (their miss 0.019 to 0.010 of the minutes), but it over-feeds
+   the men who play 10-20 minutes in blowouts; in close fourth quarters the sims give the bench 28 of the 60
+   player-minutes. How the league splits a close fourth between its starters and its bench needs the stints (who is on
+   the floor when), which the box scores do not carry.
+2j. A shooter's night (NBA, measured on 3 December): a rotation man's makes from three rise with his tries (a
+   made-on-tried slope of 0.44 on a 0.37 rate; the sims' 0.35 on 0.36), so his makes spread 1.14 times their mean
+   (the sims' 1.05), while his tries are steadier than chance (1.04; the sims' 1.18, each shot's spot drawn afresh).
+   Both together: a night that lifts his make rate and leans his tries with it, on a shot selection held steadier
+   than each shot's own draw (a make drawing the next three alone spread his tries 1.31).
+2k. A starter's early exit (NFL and college). BUILT 3 December (engine/simgame QB_EXIT, QB_PULL and
+   BACKUP_DAY; the NFL's VERSION 19, college's 20; tests/test_football_sims_lose_a_starter_now_and_then). In the 2022-25 regular seasons (the weekly stats), a club's
+   usual passer who threw in a game threw under 20% of its throws in 1.3% of his games, under 40% in 2.6%, under 60%
+   in 4.1% and under 80% in 6.8%, about half of them in games decided by 17 or more and his side nearly always the one
+   behind (benched or hurt, not rested). The sims' passer never leaves: under 40% of his throws 0.1% of the time,
+   under 60% 2.2%, from the game's own swings alone. A bet on him stands once he plays, so his overs are a little
+   shorter than the sims say and his alternate overs shorter still; about 6.5% of starts ending at a time drawn
+   evenly through the game would match. It needs each side's second passer in its roster (the depth chart's, as the
+   if-he-sits version reads it) and his own day after the starter leaves. Receivers and backs leave too, a little
+   (a receiver at a fifth of his catches or fewer 3.1% of his games, the sims' 0.9-1.6%; a back 1.0%, the sims'
+   0.1%), and their teammates take their share without a new man.
+3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
+4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,
+   so an NBA game's 10,000 sims take about nine minutes of the clock. Tonight's NBA games wait behind college
+   basketball's sixty, which leaves pages on older lines. On 3 December the lane got its own clock (launch.SIM_CLOCK_S):
+   it no longer sits idle through a half-hour board sweep between runs (on 2 December it sat from 23:14Z to 23:42Z,
+   and only two of the night's eleven NBA games were played again before the first tip).

@@ -1,0 +1,854 @@
+"""The Sim Game's record: each game's last pregame simulation, graded against what happened.
+
+Ethan, 2026-12-01: "we need to add in a record for the simulated games and record all that data too too see
+what we get right and wrong and make sure our sims are learning too get better and more accurate".
+
+A game's simulation file is kept as it stood at kickoff (simgame_build: a game under way or over is never
+played again), so the record grades the pregame game, never one fitted to the result. One row a game:
+
+  * the game: who the sim made the favourite and how sure it was (a Brier score on the winner, the cover
+    and the total), how far its average margin and total were from the final, and where the final fell in
+    the sim's own spread of margins and totals (``pit``: the share of simulated games below it; over many
+    games these spread evenly from 0 to 1 when the sim's spread of outcomes is the right width);
+  * each player's simulated range beside his real line: inside the 10th-90th band or not (eight in ten
+    should be), and how far the median and the average were;
+  * each touchdown chance, each of our picks and each posted parlay the file counted, graded: the share
+    of simulated games that came in beside what really happened, so the sim's counts can be measured
+    against our own chances.
+
+``summary`` rolls the rows up for the page and for `engine/simfit`, which fits the engine's shapes to them.
+Pure functions here; simrecord_build.py reads the files, the finals and the box scores.
+"""
+
+from __future__ import annotations
+
+import re
+
+from . import simgame as S
+
+#: A player's lines the record grades (engine/simgame STAT_NAMES), named as the game logs name them.
+GRADED = ("pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int", "rush_att", "rush_yds", "rush_td",
+          "targets", "receptions", "rec_yds", "rec_td")
+#: The volumes and yards the summary reads a player's band on (the touchdowns and turnovers are counts of
+#: a few, whose 10th-90th band is mostly a single number and says little about its width).
+BAND_STATS = ("pass_att", "pass_cmp", "pass_yds", "rush_att", "rush_yds", "targets", "receptions", "rec_yds")
+#: A board market's stats, summed (engine/simgame PROP_STATS), by the names the logs carry.
+MARKET_STATS = {"pass_yds": ("pass_yds",), "pass_att": ("pass_att",), "pass_cmp": ("pass_cmp",),
+                "pass_td": ("pass_td",), "pass_int": ("pass_int",), "receptions": ("receptions",),
+                "rec_yds": ("rec_yds",), "rush_att": ("rush_att",), "rush_yds": ("rush_yds",),
+                "rush_rec_yds": ("rush_yds", "rec_yds"), "pass_rush_yds": ("pass_yds", "rush_yds"),
+                "anytime_td": ("rush_td", "rec_td")}
+#: HOCKEY'S (engine/simrink, 2026-12-02): a skater's goals, assists, points, shots on goal, blocks, power-play goals,
+#: penalty minutes and minutes, a goalie's saves, shots and goals against, as the NHL logs name them; the band read on
+#: the shots, blocks, saves and minutes; the board's markets (an anytime goal: one or more).
+GRADED += ("goals", "assists", "points", "sog", "blocks", "ppg", "pim", "toi", "saves", "shots_against",
+           "goals_against")
+BAND_STATS += ("sog", "blocks", "saves", "shots_against", "toi")
+MARKET_STATS.update({"sog": ("sog",), "goals": ("goals",), "assists": ("assists",), "points": ("points",),
+                     "blocks": ("blocks",), "saves": ("saves",), "anytime_goal": ("goals",),
+                     "goals_against": ("goals_against",), "shots_against": ("shots_against",)})
+#: BASKETBALL'S (engine/simcourt, 2026-12-02): a player's minutes, points, rebounds, assists, threes, steals,
+#: blocks and turnovers, as the NBA logs name them; the band read on the minutes, points, rebounds and assists; the
+#: board's markets (its combos the sums of their parts).
+GRADED += ("min", "pts", "reb", "ast", "fg3m", "stl", "blk", "tov")
+BAND_STATS += ("min", "pts", "reb", "ast")
+MARKET_STATS.update({"pts": ("pts",), "reb": ("reb",), "ast": ("ast",), "fg3m": ("fg3m",), "stl": ("stl",),
+                     "blk": ("blk",), "tov": ("tov",), "pra": ("pts", "reb", "ast"), "pts_reb": ("pts", "reb"),
+                     "pts_ast": ("pts", "ast"), "reb_ast": ("reb", "ast")})
+#: BASEBALL'S (engine/simdiamond, 2026-12-02): only what the MLB logs carry of a game (engine/ingest MLB_BOX_MARKETS):
+#: a hitter's hits, total bases, home runs and plate appearances, a pitcher's outs and strikeouts. A simulated line
+#: the logs do not carry (a hitter's walks or runs, a pitcher's earned runs) is never graded, as a missing number
+#: would read as a zero. The band is read on the total bases, the plate appearances, the outs and the strikeouts.
+MLB_GRADED = ("hits", "total_bases", "home_runs", "pa", "outs", "strikeouts_pitched")
+BAND_STATS += ("total_bases", "pa", "outs", "strikeouts_pitched")
+#: A simulated line's name in the logs where the two differ: a pitcher's strikeouts are the sim's
+#: strikeouts_pitched (a hitter's own are its strikeouts), the logs' strikeouts.
+LOG_NAME = {"strikeouts_pitched": "strikeouts"}
+MARKET_STATS.update({"hits": ("hits",), "total_bases": ("total_bases",), "home_runs": ("home_runs",),
+                     "strikeouts": ("strikeouts",), "outs": ("outs",), "pitcher_outs": ("outs",)})
+#: The markets a one-or-more chance is graded on.
+ANYTIME = ("anytime_td", "anytime_goal")
+
+
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _result(x: float) -> float:
+    return 1.0 if x > 0 else 0.0 if x < 0 else 0.5
+
+
+def _r(x, n: int = 4):
+    return None if x is None else round(float(x), n)
+
+
+def margin_pit(sim: dict, margin: int) -> float | None:
+    """The share of the simulated games whose home margin fell below the real one, half of those level
+    with it (``margin_hist``: margins of -30 to 30, the ends holding everything past them)."""
+    hist = sim.get("margin_hist") or []
+    n = sum(hist)
+    # football's margins run -30 to 30, hockey's -6 to 6 (engine/simrink), baseball's -8 to 8 (engine/simdiamond):
+    # the ends hold everything past them
+    half = (len(hist) - 1) // 2
+    if len(hist) not in (61, 13, 17) or not n:
+        return None
+    m = max(-half, min(half, int(margin)))
+    return round((sum(hist[:m + half]) + 0.5 * hist[m + half]) / n, 4)
+
+
+def total_pit(sim: dict, total: int) -> float | None:
+    """The same for the total, off its three-point buckets (a bucket's games spread evenly across it)."""
+    rows = sim.get("total_hist") or []
+    if rows and not isinstance(rows[0], (list, tuple)):
+        # hockey's: a count for each total (0 to 12, the last holding everything past it), half of the real one's
+        n = sum(rows)
+        if not n:
+            return None
+        t = max(0, min(len(rows) - 1, int(total)))
+        return round((sum(rows[:t]) + 0.5 * rows[t]) / n, 4)
+    n = sum(c for _b, c in rows)
+    if not n:
+        return None
+    below = 0.0
+    for b, c in rows:
+        if total >= b + 3:
+            below += c
+        elif total >= b:
+            below += c * ((total - b) + 0.5) / 3.0
+    return round(below / n, 4)
+
+
+def name_key(name) -> str:
+    return S.name_key(name)
+
+
+def _actual(lines: dict, stats, name):
+    got = lines.get(name_key(name))
+    if got is None:
+        return None
+    return sum(float(got.get(s) or 0.0) for s in stats)
+
+
+def grade_leg(leg: dict, lines: dict):
+    """1 when a pick or a parlay's leg came in, 0 when it missed, 0.5 on a push; None when its player has no
+    line in the box score (he did not play) or the market is not one the logs carry."""
+    stats = MARKET_STATS.get(str(leg.get("market") or ""))
+    if not stats:
+        return None
+    v = _actual(lines, stats, leg.get("player"))
+    if v is None:
+        return None
+    try:
+        line = float(leg.get("line")) if leg.get("line") is not None else 0.5
+    except (TypeError, ValueError):
+        return None
+    if leg.get("market") in ANYTIME:
+        v = 1.0 if v > 0 else 0.0
+    if v == line:
+        return 0.5
+    under = str(leg.get("side") or "over").lower() in ("under", "no")
+    return 1.0 if (v < line if under else v > line) else 0.0
+
+
+def grade_players(sim: dict, lines: dict) -> tuple[list, list]:
+    """Each played player's simulated lines beside his real ones, and each touchdown chance beside whether he
+    scored. A player with no line in the box score did not play and is left out."""
+    rows, tds = [], []
+    mlb = sim.get("league") == "mlb"
+    graded = MLB_GRADED if mlb else GRADED
+    for p in sim.get("players") or []:
+        got = lines.get(name_key(p.get("name")))
+        if got is None:
+            continue
+        for st, q in (p.get("lines") or {}).items():
+            if st not in graded or not isinstance(q, dict):
+                continue
+            if mlb and LOG_NAME.get(st, st) not in got:
+                # a baseball player's logs carry the markets his props were built on: one not on file is not a zero
+                continue
+            rows.append({"name": p["name"], "side": p.get("side"), "pos": p.get("pos"), "stat": st,
+                         "p10": q.get("p10"), "p50": q.get("p50"), "p90": q.get("p90"), "mean": q.get("mean"),
+                         "actual": float(got.get(LOG_NAME.get(st, st)) or 0.0)})
+        if p.get("td") is not None and p.get("pos") != "QB":
+            scored = float(got.get("rush_td") or 0.0) + float(got.get("rec_td") or 0.0)
+            tds.append({"name": p["name"], "side": p.get("side"), "p": p["td"], "hit": 1.0 if scored > 0 else 0.0})
+        elif p.get("goal") is not None:
+            # a hockey skater's chance of a goal, graded the same way
+            tds.append({"name": p["name"], "side": p.get("side"), "p": p["goal"],
+                        "hit": 1.0 if float(got.get("goals") or 0.0) > 0 else 0.0})
+        elif p.get("homer") is not None and "home_runs" in got:
+            # a hitter's chance of a home run (engine/simdiamond), graded the same way
+            tds.append({"name": p["name"], "side": p.get("side"), "p": p["homer"],
+                        "hit": 1.0 if float(got.get("home_runs") or 0.0) > 0 else 0.0})
+    return rows, tds
+
+
+def grade_defense(sim: dict, lines: dict) -> list:
+    """Each defender's expected tackles (his share of his side's, times the plays the other side's runs and
+    catches make, times the combined tackles a run or catch brings: as the page draws them) beside his real
+    tackles. A sim from before it carried its rate reads today's."""
+    out = []
+    ro = sim.get("roster") or []
+    rate = float(sim.get("tackle_rate") or S.TACKLES_PER_PLAY * S.LISTED_TACKLES)
+    for side, defs in enumerate(sim.get("defense") or []):
+        tot = sum(float(d[1]) for d in defs) or 0.0
+        if not tot:
+            continue
+        opp = [p for p in sim.get("players") or [] if p.get("side") != side]
+        plays = sum(float(((p.get("lines") or {}).get(s) or {}).get("mean") or 0.0)
+                    for p in opp for s in ("rush_att", "receptions"))
+        for d in defs:
+            if not (0 <= int(d[0]) < len(ro)):
+                continue
+            got = lines.get(name_key(ro[int(d[0])][0]))
+            if got is None:
+                continue
+            out.append({"name": ro[int(d[0])][0], "side": side,
+                        "expect": round(float(d[1]) / tot * plays * rate, 2),
+                        "actual": float(got.get("tackles_ast") or 0.0)})
+    return out
+
+
+def grade_game(sim: dict, final: dict, lines: dict | None = None, key: str = "") -> dict:
+    """A finished game's row. ``final``: {"away": points, "home": points}; ``lines``: {name_key(player):
+    {market: value}} off the game's box score, both clubs (None while it has not landed: the game's own
+    numbers are graded first, the players when their lines arrive)."""
+    a, h = int(final["away"]), int(final["home"])
+    margin, total = h - a, a + h
+    sp, tl = float(sim.get("spread") or 0.0), float(sim.get("total") or 0.0)
+    pw = float(sim.get("p_home_win") or 0.5)
+    pc, po = float(sim.get("p_home_cover") or 0.5), float(sim.get("p_over") or 0.5)
+    won, cov, over = _result(margin), _result(margin + sp), _result(total - tl)
+    pts = sim.get("points") or {}
+    med = sim.get("median") or {}
+    sim_margin = float(pts.get("home") or 0.0) - float(pts.get("away") or 0.0)
+    row = {
+        "key": key, "date": sim.get("date"), "away": sim.get("away"), "home": sim.get("home"), "spread": sp,
+        "total": tl, "version": sim.get("version"), "trials": sim.get("trials"), "built_at": sim.get("built_at"),
+        "final": {"away": a, "home": h},
+        "sim": {"p_home_win": _r(pw), "p_home_cover": _r(pc), "p_over": _r(po),
+                "points": {"away": _r(pts.get("away"), 2), "home": _r(pts.get("home"), 2)},
+                "median": {k: med.get(k) for k in ("away", "home", "margin", "total")},
+                "margin_sd": sim.get("margin_sd")},
+        # the winner the sim made the favourite came in (None on a tie), and the Brier scores
+        "winner": None if margin == 0 else (pw >= 0.5) == (margin > 0),
+        "brier": {"win": _r((pw - won) ** 2), "cover": None if cov == 0.5 else _r((pc - cov) ** 2),
+                  "over": None if over == 0.5 else _r((po - over) ** 2)},
+        "err": {"margin": _r(sim_margin - margin, 2),
+                "total": _r(float(pts.get("home") or 0.0) + float(pts.get("away") or 0.0) - total, 2),
+                "typical_margin": None if med.get("margin") is None else int(med["margin"]) - margin,
+                "typical_total": None if med.get("total") is None else int(med["total"]) - total},
+        "pit": {"margin": margin_pit(sim, margin), "total": total_pit(sim, total)},
+        # the stretch the players' ranges were shown with (engine/simfit), so the next fit reads them unstretched
+        "fit": dict(sim.get("fit") or {}),
+    }
+    if lines:
+        players, tds = grade_players(sim, lines)
+        row["players"], row["tds"] = players, tds
+        row["defense"] = grade_defense(sim, lines)
+        props = []
+        for pr in sim.get("props") or []:
+            g = grade_leg(pr, lines)
+            if g is not None:
+                props.append({k: pr.get(k) for k in ("player", "market", "side", "line", "hit_prob", "hit", "push",
+                                                     "kind")} | {"result": g})
+        row["props"] = props
+        parlays = []
+        for t in sim.get("parlays") or []:
+            res = [grade_leg(l, lines) for l in t.get("legs") or []]
+            if not res or any(r is None for r in res):
+                continue
+            # a pushed leg drops out, as a book settles it; every leg pushed is no result
+            live = [r for r in res if r != 0.5]
+            won = None if not live else float(all(r == 1.0 for r in live))
+            parlays.append({"kind": t.get("kind"), "n": t.get("n"), "joint": t.get("joint"), "hit": t.get("hit"),
+                            "apart": t.get("apart"), "result": won})
+        row["parlays"] = parlays
+        # THE BUILDER'S LINKED PAIRS (2026-12-02): did the two legs the sims said ride together come in together?
+        # A pair with a leg the box score cannot grade, or a pushed leg, is no result.
+        linked = []
+        for pr in sim.get("pair_legs") or []:
+            ra, rb = grade_leg(pr.get("a") or {}, lines), grade_leg(pr.get("b") or {}, lines)
+            if ra is None or rb is None or 0.5 in (ra, rb):
+                continue
+            linked.append({"together": pr.get("together"), "apart": pr.get("apart"),
+                           "result": float(ra == 1.0 and rb == 1.0)})
+        row["linked"] = linked
+    row["shown"] = {k: [int(v[0]), int(v[1])] for k, v in (sim.get("shown") or {}).items()
+                    if isinstance(v, (list, tuple)) and len(v) == 2}
+    row["likely"] = [[int(f[0]), int(f[1])] for f in (sim.get("finals") or [])[:LIKELY_SHOWN]
+                     if isinstance(f, (list, tuple)) and len(f) >= 2]
+    return row
+
+
+def _mean(xs):
+    xs = [x for x in xs if x is not None]
+    return round(sum(xs) / len(xs), 4) if xs else None
+
+
+def scores(summary_doc: dict | None) -> dict:
+    """The record's headline scores for the heartbeat (simgame_build.note_pass, simgameboard.STATE_KEYS), numbers only:
+    the graded games and, where there are any, the sims' Brier score beside ours on the same graded picks [picks,
+    sims, ours], on our posted parlays [tickets, sims, ours, the legs apart] and on the builder's linked pairs [pairs,
+    the sims' together, the legs apart]. Read off the public heartbeat, it says whether the sims have begun to beat
+    our number before anything could move on it. {} when nothing is graded."""
+    s = summary_doc or {}
+    if not s.get("games"):
+        return {}
+    out = {"games": s.get("games")}
+    p, t, lk = s.get("props") or {}, s.get("parlays") or {}, s.get("linked") or {}
+    if p.get("scored") and p.get("brier_sim") is not None and p.get("brier_ours") is not None:
+        out["props"] = [p["scored"], p["brier_sim"], p["brier_ours"]]
+    if t.get("scored") and t.get("brier_sim") is not None:
+        out["parlays"] = [t["scored"], t.get("brier_sim"), t.get("brier_ours"), t.get("brier_apart")]
+    if lk.get("n") and lk.get("brier_together") is not None:
+        out["linked"] = [lk["n"], lk["brier_together"], lk.get("brier_apart")]
+    return out
+
+
+#: THE FINAL SCORE TRACKER (3 December 2026; Ethan: "I want too specifically have a final score tracker for all sport so
+#: we can see if we ever get the final score right"). Each graded game's typical score (the sims' median of each side)
+#: against the real final: right to the point, both sides within each league's CLOSE of it, the winner, and the miss.
+#: CLOSE is about a third of a side's game-to-game spread: a field goal in football, a basket and a half in basketball,
+#: a goal or a run.
+SCORE_CLOSE = {"nfl": 3, "cfb": 3, "nba": 5, "cbb": 4, "wnba": 4, "nhl": 1, "mlb": 1}
+#: The game page lists this many of the sims' likeliest final scores (simgame.js: ``sim.finals.slice(0, 6)``).
+LIKELY_SHOWN = 6
+
+
+def shown_finals(doc: dict) -> dict:
+    """Each game the page plays (its kinds: the typical game, the upset, the nail-biter...) and its final score,
+    ``{kind: [away, home]}``."""
+    out = {}
+    for kind, g in (doc.get("replays") or {}).items():
+        try:
+            out[kind] = [int(g["away"]), int(g["home"])]
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
+def score_track(rows: list, league: str = "nfl") -> dict | None:
+    """``{"n", "exact", "close", "within", "side_miss", "winner", "exact_games"}`` over the graded games whose typical
+    score was kept: ``exact`` both sides to the point, ``close`` both within ``within`` (SCORE_CLOSE), ``side_miss``
+    the average miss on one side's score, ``winner`` the typical score's winner the real one, ``exact_games`` each
+    game called to the point [date, away, home, away score, home score]. None before a game is graded."""
+    within = SCORE_CLOSE.get(_sport(league), 3)
+    out = {"n": 0, "exact": 0, "close": 0, "within": within, "winner": 0, "exact_games": []}
+    miss = []
+    for r in rows:
+        f, m = r.get("final") or {}, (r.get("sim") or {}).get("median") or r.get("typical") or {}
+        try:
+            fa, fh, ta, th = int(f["away"]), int(f["home"]), int(m["away"]), int(m["home"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        out["n"] += 1
+        da, dh = abs(ta - fa), abs(th - fh)
+        miss += [da, dh]
+        if da == 0 and dh == 0:
+            out["exact"] += 1
+            out["exact_games"].append([r.get("date"), r.get("away"), r.get("home"), fa, fh])
+        if da <= within and dh <= within:
+            out["close"] += 1
+        if (th > ta) == (fh > fa) and th != ta and fh != fa:
+            out["winner"] += 1
+    if not out["n"]:
+        return None
+    out["side_miss"] = round(sum(miss) / len(miss), 2)
+    out.update(_every_score_shown(rows, within))
+    return out
+
+
+def _every_score_shown(rows: list, within: int) -> dict:
+    """EVERY SCORE WE SHOW (3 December 2026; Ethan: "we show like 6 different sims so we need too be tracking every
+    score we reccomend and see if we guess any of them"). Besides the typical score, a game's page plays a game of
+    each kind (the typical game, the upset, the nail-biter, the shootout, the defensive battle, the blowout...) and
+    lists the LIKELY_SHOWN likeliest final scores. ``shown``: per kind, how many games it was shown in, called
+    exactly and close; ``any_exact``/``any_close`` the games one of them called; ``hits`` each [date, away, home,
+    away score, home score, kind]. ``likely``: the games whose real final was in the likeliest-scores list."""
+    sh = {"n": 0, "any_exact": 0, "any_close": 0, "kinds": {}, "hits": []}
+    lk = {"n": 0, "hit": 0, "hits": []}
+    for r in rows:
+        f = r.get("final") or {}
+        try:
+            fa, fh = int(f["away"]), int(f["home"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        shown = r.get("shown") or {}
+        if shown:
+            sh["n"] += 1
+            exact = close = False
+            for kind, (a, h) in sorted(shown.items()):
+                k = sh["kinds"].setdefault(kind, {"n": 0, "exact": 0, "close": 0})
+                k["n"] += 1
+                if a == fa and h == fh:
+                    k["exact"] += 1
+                    exact = True
+                    sh["hits"].append([r.get("date"), r.get("away"), r.get("home"), fa, fh, kind])
+                if abs(a - fa) <= within and abs(h - fh) <= within:
+                    k["close"] += 1
+                    close = True
+            sh["any_exact"] += exact
+            sh["any_close"] += close
+        likely = r.get("likely") or []
+        if likely:
+            lk["n"] += 1
+            if [fa, fh] in [list(x) for x in likely]:
+                lk["hit"] += 1
+                lk["hits"].append([r.get("date"), r.get("away"), r.get("home"), fa, fh])
+    out = {}
+    if sh["n"]:
+        sh["hits"] = sh["hits"][-20:]
+        out["shown"] = sh
+    if lk["n"]:
+        lk["hits"] = lk["hits"][-20:]
+        lk["of"] = LIKELY_SHOWN
+        out["likely"] = lk
+    return out
+
+
+def summary(rows: list, league: str = "nfl") -> dict:
+    """The record rolled up: the games (winner, Brier scores, misses, where finals fell in the sim's spread),
+    the players' bands, the touchdown chances, the picks and the parlays, and the defenders' tackles."""
+    games = [r for r in rows if r.get("final")]
+    decided = [r for r in games if r.get("winner") is not None]
+    out = {"games": len(games),
+           "winner": {"right": sum(1 for r in decided if r["winner"]), "of": len(decided)},
+           "brier": {k: _mean([r["brier"].get(k) for r in games]) for k in ("win", "cover", "over")},
+           "abs_err": {k: _mean([abs(r["err"][k]) for r in games if r["err"].get(k) is not None])
+                       for k in ("margin", "total", "typical_margin", "typical_total")},
+           "bias": {k: _mean([r["err"][k] for r in games if r["err"].get(k) is not None]) for k in ("margin", "total")}}
+    track = score_track(games, league)
+    if track:
+        out["score"] = track
+    # where the finals fell in the sim's own spread: a tenth of games in each tenth when its width is right
+    for k in ("margin", "total"):
+        pits = [r["pit"][k] for r in games if r.get("pit", {}).get(k) is not None]
+        if pits:
+            deciles = [0] * 10
+            for p in pits:
+                deciles[min(9, int(p * 10))] += 1
+            out.setdefault("pit", {})[k] = {"n": len(pits), "deciles": deciles,
+                                           "inside_80": round(sum(1 for p in pits if 0.1 <= p <= 0.9) / len(pits), 4)}
+    players = [p for r in games for p in r.get("players") or []]
+    if players:
+        by: dict = {}
+        for p in players:
+            if p["stat"] not in BAND_STATS or p.get("p10") is None:
+                continue
+            b = by.setdefault(p["stat"], {"n": 0, "inside": 0, "below": 0, "above": 0, "err50": 0.0, "bias": 0.0})
+            b["n"] += 1
+            v = p["actual"]
+            if v < p["p10"]:
+                b["below"] += 1
+            elif v > p["p90"]:
+                b["above"] += 1
+            else:
+                b["inside"] += 1
+            b["err50"] += abs(v - p["p50"])
+            b["bias"] += float(p["mean"]) - v
+        out["players"] = {s: {"n": b["n"], "inside": round(b["inside"] / b["n"], 4),
+                              "below": round(b["below"] / b["n"], 4), "above": round(b["above"] / b["n"], 4),
+                              "median_miss": round(b["err50"] / b["n"], 2), "bias": round(b["bias"] / b["n"], 2)}
+                          for s, b in sorted(by.items()) if b["n"]}
+    tds = [t for r in games for t in r.get("tds") or []]
+    if tds:
+        out["tds"] = {"n": len(tds), "brier": _mean([(t["p"] - t["hit"]) ** 2 for t in tds]),
+                      "said": _mean([t["p"] for t in tds]), "scored": _mean([t["hit"] for t in tds])}
+    props = [p for r in games for p in r.get("props") or [] if p.get("result") in (0.0, 1.0)]
+    if props:
+        # each one's score (Brier: the average squared miss) on the same picks, the ones both priced ("scored")
+        both = [p for p in props if p.get("hit") is not None and p.get("hit_prob") is not None]
+        out["props"] = {"n": len(props), "won": _mean([p["result"] for p in props]),
+                        "sim": _mean([p.get("hit") for p in props]), "ours": _mean([p.get("hit_prob") for p in props]),
+                        "scored": len(both),
+                        "brier_sim": _mean([(float(p["hit"]) - p["result"]) ** 2 for p in both]),
+                        "brier_ours": _mean([(float(p["hit_prob"]) - p["result"]) ** 2 for p in both])}
+        # STAT BY STAT AND SIDE BY SIDE (2026-12-02): the same two scores on each stat's scored picks and each side's,
+        # where the sims would have to beat our number before they could move a pick of that kind
+        for field, key in (("market", "by_market"), ("side", "by_side")):
+            groups: dict = {}
+            for p in both:
+                k = str(p.get(field) or "").lower()
+                if k:
+                    groups.setdefault(k, []).append(p)
+            out["props"][key] = {k: {"n": len(ps), "won": _mean([p["result"] for p in ps]),
+                                     "brier_sim": _mean([(float(p["hit"]) - p["result"]) ** 2 for p in ps]),
+                                     "brier_ours": _mean([(float(p["hit_prob"]) - p["result"]) ** 2 for p in ps])}
+                                 for k, ps in sorted(groups.items())}
+    tickets = [t for r in games for t in r.get("parlays") or [] if t.get("result") is not None]
+    if tickets:
+        # the posted tickets scored the same way: the sims' share (every leg in one game), our posted chance, and
+        # the legs' own shares multiplied ("apart", as if one leg said nothing of another)
+        both = [t for t in tickets if None not in (t.get("hit"), t.get("joint"), t.get("apart"))]
+        out["parlays"] = {"n": len(tickets), "won": _mean([t["result"] for t in tickets]),
+                          "sim": _mean([t.get("hit") for t in tickets]),
+                          "apart": _mean([t.get("apart") for t in tickets]),
+                          "ours": _mean([t.get("joint") for t in tickets]),
+                          "scored": len(both),
+                          "brier_sim": _mean([(float(t["hit"]) - t["result"]) ** 2 for t in both]),
+                          "brier_ours": _mean([(float(t["joint"]) - t["result"]) ** 2 for t in both]),
+                          "brier_apart": _mean([(float(t["apart"]) - t["result"]) ** 2 for t in both])}
+    pairs = [x for r in games for x in r.get("linked") or [] if x.get("together") is not None
+             and x.get("apart") is not None]
+    if pairs:
+        # the builder's pairs: how often both came in, beside the sims' together and the legs apart, each scored
+        out["linked"] = {"n": len(pairs), "both": _mean([x["result"] for x in pairs]),
+                         "together": _mean([x["together"] for x in pairs]),
+                         "apart": _mean([x["apart"] for x in pairs]),
+                         "brier_together": _mean([(float(x["together"]) - x["result"]) ** 2 for x in pairs]),
+                         "brier_apart": _mean([(float(x["apart"]) - x["result"]) ** 2 for x in pairs])}
+    dfs = [d for r in games for d in r.get("defense") or []]
+    if dfs:
+        out["defense"] = {"n": len(dfs), "expect": _mean([d["expect"] for d in dfs]),
+                          "actual": _mean([d["actual"] for d in dfs]),
+                          "abs_err": _mean([abs(d["expect"] - d["actual"]) for d in dfs])}
+    return out
+
+
+def public_row(row: dict) -> dict:
+    """A graded game as the public record shows it: the teams, the sim's favourite and its chance, its typical
+    final, the real final, and whether it named the winner. The players' lines stay in the members' copy."""
+    s = row.get("sim") or {}
+    return {"date": row.get("date") if _DAY.match(str(row.get("date") or "")) else None,
+            "away": row.get("away"), "home": row.get("home"), "spread": row.get("spread"), "total": row.get("total"),
+            "p_home_win": s.get("p_home_win"), "typical": {k: (s.get("median") or {}).get(k) for k in ("away", "home")},
+            "final": row.get("final"), "winner": row.get("winner"),
+            "shown_exact": [k for k, v in sorted((row.get("shown") or {}).items())
+                            if row.get("final") and list(v) == [row["final"].get("away"), row["final"].get("home")]],
+            "likely_hit": bool(row.get("final") and [row["final"].get("away"), row["final"].get("home")]
+                               in [list(x) for x in row.get("likely") or []])}
+
+
+# --- the store: each game's last pregame simulation, then its grade ------------------------------------------------
+#: Beside the private boards (gate.FULL_DIR), paid as the simulations are:
+#: `sim_record/<league>/<day>_<AWAY>_<HOME>.json.gz`.
+DIR = "sim_record"
+#: The roll-up the Sim Games page reads (members'), beside the games' own files. Not under their prefix: one a league
+#: (record_name), the NFL's this.
+RECORD_NAME = "nfl_simrecord.json"
+
+
+def record_name(league: str = "nfl") -> str:
+    return f"{_sport(league)}_simrecord.json"
+#: How long a graded game may wait for its players' box score before it is graded on the score alone for good.
+LOOKBACK_DAYS = 10
+#: What the record keeps of a game's file: its numbers, not the three replays the page draws. The matchups
+#: (``coverage``: each receiver's corner and the lift it gave him) are kept so the record can say, once enough
+#: games are graded, whether a soft corner's receivers beat their sims more than a stingy one's.
+KEEP_KEYS = ("version", "trials", "away", "home", "spread", "total", "implied", "points", "median", "p_home_win",
+             "p_tie", "p_ot", "p_home_cover", "p_push", "p_over", "p_first", "margin_mean", "margin_sd", "margin_hist",
+             "total_hist", "finals", "players", "roster", "defense", "tackle_rate", "coverage", "eff", "props",
+             "parlays", "key", "date", "kickoff", "built_at",
+             # the parlay builder's linked pairs, their legs spelled out (simgame.pair_legs): graded for whether the
+             # pairs the sims said ride together did
+             "pair_legs",
+             # the stretch each learned stat's lines were given (engine/simfit): the next fit reads the ranges as the
+             # engine played them
+             "fit",
+             # hockey's (engine/simrink): the shootout, regulation's result, the first period, the empty net, the
+             # comeback, the market it was anchored to, the units, the goalies and the shots targets
+             "league", "p_so", "p_reg", "p_first_period", "p_en", "p_comeback", "market", "units", "goalie_factor",
+             "sog_target", "vol",
+             # basketball's (engine/simcourt): the first half and quarter, the pace, a tie after regulation
+             "first_half", "first_quarter", "pace", "p_reg_tie",
+             # baseball's (engine/simdiamond): the run line, extra innings, the first inning and the first five, the
+             # hits, and which game of a doubleheader it was
+             "run_line", "p_under", "p_extras", "p_nrfi", "first_five", "hits", "game_number")
+_CLUB = re.compile(r"^[A-Z0-9]{2,6}$")
+#: The box score's markets the record reads (a player's lines, the defenders' tackles, and baseball's: its pitchers'
+#: strikeouts are the logs' strikeouts).
+LINE_MARKETS = tuple(dict.fromkeys(GRADED + ("tackles_ast",)
+                                   + tuple(LOG_NAME.get(s, s) for s in MLB_GRADED)))
+
+
+def _sport(league) -> str:
+    return league if league in ("cfb", "nhl", "nba", "cbb", "mlb", "wnba") else "nfl"
+
+
+def leg_of(sim: dict) -> int:
+    """Which game of the day's pair it is: 1, or a doubleheader's later game (baseball's ``game_number``)."""
+    try:
+        return max(1, int(sim.get("game_number") or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def path_for(where, day: str, away: str, home: str, league: str = "nfl", leg: int = 1):
+    """`<day>_<AWAY>_<HOME>.json.gz`; a doubleheader's later game `<day>_<AWAY>_<HOME>_G<n>.json.gz`."""
+    from pathlib import Path
+    if not (_DAY.match(str(day or "")) and _CLUB.match(str(away or "")) and _CLUB.match(str(home or ""))):
+        return None
+    tail = f"_G{int(leg)}" if int(leg or 1) > 1 else ""
+    return Path(where) / DIR / _sport(league) / f"{day}_{away}_{home}{tail}.json.gz"
+
+
+def _read(path):
+    import gzip
+    import json
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as fh:
+            doc = json.load(fh)
+        return doc if isinstance(doc, dict) else None
+    except (OSError, ValueError, EOFError):
+        return None
+
+
+def _write(path, doc: dict) -> bool:
+    import gzip
+    import json
+    import os
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        with gzip.open(tmp, "wt", encoding="utf-8") as fh:
+            json.dump(doc, fh, separators=(",", ":"))
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        return False
+
+
+def save_pregame(where, doc: dict, inputs: dict | None = None, league: str = "nfl") -> bool:
+    """A game's simulation as it stands before kickoff, kept for its grade (simgame_build, each time the game is
+    played again before it starts: the last one before kickoff is the one graded). Its inputs are kept beside it,
+    so a later engine can play the same game from the same numbers (engine/simfit). Never raises."""
+    try:
+        p = path_for(where, str(doc.get("date") or ""), doc.get("away"), doc.get("home"), league, leg_of(doc))
+        if p is None:
+            return False
+        sim = {k: doc.get(k) for k in KEEP_KEYS if k in doc}
+        sim["shown"] = shown_finals(doc)
+        return _write(p, {"sim": sim, "inputs": inputs, "graded": None})
+    except Exception:                                         # noqa: BLE001
+        return False
+
+
+_LEG_ID = re.compile(r"-G(\d+)$")
+
+
+def _leg_of_id(game_id) -> int:
+    """A baseball row's game of the day off its id: "-G2" ends a doubleheader's second game's (engine/ingest)."""
+    m = _LEG_ID.search(str(game_id or ""))
+    return int(m.group(1)) if m else 1
+
+
+def _mlb_final(conn, sim: dict, day) -> dict | None:
+    """Baseball's final: its row is named AWAY@HOME (a doubleheader's later game "-G<n>") and filed under its day,
+    read on the simulation's day first, then a day either side."""
+    import datetime as _dt
+    leg = leg_of(sim)
+    want = f"{sim.get('away')}@{sim.get('home')}" + (f"-G{leg}" if leg > 1 else "")
+    for k in (0, -1, 1):
+        row = conn.execute("SELECT season, period, home_score, away_score FROM games WHERE sport='mlb' AND game_id=? "
+                           "AND period=? AND home_score IS NOT NULL AND away_score IS NOT NULL",
+                           (want, str(day + _dt.timedelta(days=k)))).fetchone()
+        if row is not None:
+            return {"away": int(row[3]), "home": int(row[2]), "season": int(row[0]), "period": str(row[1]),
+                    "leg": leg}
+    return None
+
+
+def final_for(conn, sim: dict, league: str = "nfl") -> dict | None:
+    """The game's final score off the games table: {"away", "home", "season", "period"}, or None while it is not in.
+    A row is matched by its clubs and, when it carries one, a date within a day of the simulation's (a football row
+    may carry none: then its season must be the simulation's)."""
+    import datetime as _dt
+    try:
+        day = _dt.date.fromisoformat(str(sim.get("date"))[:10])
+    except ValueError:
+        return None
+    if _sport(league) == "mlb":
+        return _mlb_final(conn, sim, day)
+    season = day.year if day.month > 2 else day.year - 1
+    if _sport(league) in ("nhl", "nba", "cbb", "wnba"):
+        from .seasons import season_of
+        season = season_of(_sport(league), str(day))
+    rows = conn.execute("SELECT season, period, date, home_score, away_score FROM games WHERE sport=? AND home=? "
+                        "AND away=? AND home_score IS NOT NULL AND away_score IS NOT NULL AND season=?",
+                        (_sport(league), sim.get("home"), sim.get("away"), season)).fetchall()
+    best = None
+    for season_, period, date, hs, as_ in rows:
+        # hockey's and basketball's rows file the day as their period: a pair that meets twice at one rink or
+        # court in a season reads only the night simulated
+        date = date or (period if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(period or "")) else None)
+        if date:
+            try:
+                if abs((_dt.date.fromisoformat(str(date)[:10]) - day).days) > 1:
+                    continue
+            except ValueError:
+                continue
+        elif best is not None:
+            continue
+        best = {"away": int(as_), "home": int(hs), "season": int(season_), "period": str(period)}
+        if date:
+            break
+    return best
+
+
+def lines_for(conn, final: dict, home: str, away: str, league: str = "nfl") -> dict | None:
+    """Every player's real line in the game, both clubs: {name_key: {market: value}}. The official rows when the
+    game has them, else the provisional box score's (engine/boxsettle: never both on disk for a game). None while
+    neither has landed."""
+    marks = ",".join("?" * len(LINE_MARKETS))
+    if _sport(league) in ("nhl", "nba", "cbb", "wnba"):
+        # a hockey or basketball game's logs are filed under its day; a home-and-home's other night never reads as
+        # this one's
+        import datetime as _dt
+        try:
+            day = _dt.date.fromisoformat(str(final.get("date") or final["period"])[:10])
+        except ValueError:
+            return None
+        rows = []
+        for k in (0, -1, 1):
+            rows = conn.execute(f"SELECT player, market, value, game_id FROM player_game_logs WHERE sport=? "
+                                f"AND period=? AND team IN (?,?) AND opponent IN (?,?) AND market IN ({marks})",
+                                (_sport(league), str(day + _dt.timedelta(days=k)), home, away, home, away,
+                                 *LINE_MARKETS)).fetchall()
+            if rows:
+                break
+    elif _sport(league) == "mlb":
+        # baseball's logs are filed under the game's day; a doubleheader's later game's ids end "-G<n>"
+        leg = int(final.get("leg") or 1)
+        rows = conn.execute(f"SELECT player, market, value, game_id FROM player_game_logs WHERE sport='mlb' "
+                            f"AND period=? AND team IN (?,?) AND opponent IN (?,?) AND market IN ({marks})",
+                            (str(final["period"]), home, away, home, away, *LINE_MARKETS)).fetchall()
+        rows = [r for r in rows if _leg_of_id(r[3]) == leg]
+    elif league == "cfb":
+        # college files a game under its day (a night game's logs a day either side of the schedule's, step AHV)
+        import datetime as _dt
+        try:
+            day = _dt.date.fromisoformat(str(final.get("date") or final["period"])[:10])
+        except ValueError:
+            return None
+        days = [str(day + _dt.timedelta(days=k)) for k in (-1, 0, 1)]
+        rows = conn.execute(f"SELECT player, market, value, game_id FROM player_game_logs WHERE sport='cfb' "
+                            f"AND season=? AND period IN (?,?,?) AND team IN (?,?) AND opponent IN (?,?) "
+                            f"AND market IN ({marks})",
+                            (final["season"], *days, home, away, home, away, *LINE_MARKETS)).fetchall()
+    else:
+        # the week as a number: the box writes it "013", a schedule file "13"
+        rows = conn.execute(f"SELECT player, market, value, game_id FROM player_game_logs WHERE sport='nfl' "
+                            f"AND season=? AND CAST(period AS INTEGER)=? AND team IN (?,?) AND opponent IN (?,?) "
+                            f"AND market IN ({marks})",
+                            (final["season"], int(final["period"]), home, away, home, away, *LINE_MARKETS)).fetchall()
+    if not rows:
+        return None
+    official = any(not str(g or "").endswith("-box") for _p, _m, _v, g in rows)
+    out: dict = {}
+    for player, market, value, gid in rows:
+        if official and str(gid or "").endswith("-box"):
+            continue
+        out.setdefault(name_key(player), {})[market] = float(value or 0.0)
+    return out or None
+
+
+def grade_pass(conn, where, today=None, league: str = "nfl") -> dict:
+    """Every kept game whose final is in, graded (and graded again when its players' box score lands, within
+    LOOKBACK_DAYS of the game). Returns the counts for the build's line. Never raises on one game."""
+    import datetime as _dt
+    from pathlib import Path
+    today = today or _dt.date.today()
+    counts = {"graded": 0, "players": 0, "waiting": 0}
+    base = Path(where) / DIR / _sport(league)
+    for p in sorted(base.glob("*.json.gz")) if base.is_dir() else []:
+        try:
+            day = _dt.date.fromisoformat(p.name[:10])
+        except ValueError:
+            continue
+        if day > today:
+            continue
+        doc = _read(p)
+        if not doc or not isinstance(doc.get("sim"), dict):
+            continue
+        g = doc.get("graded")
+        if g and (g.get("players") is not None or (today - day).days > LOOKBACK_DAYS):
+            continue
+        sim = doc["sim"]
+        try:
+            final = final_for(conn, sim, league)
+            if final is None:
+                counts["waiting"] += 1
+                continue
+            lines = lines_for(conn, final, sim.get("home"), sim.get("away"), league)
+            if g and lines is None:
+                continue
+            doc["graded"] = grade_game(sim, final, lines, key=p.name[:-8])
+            doc["graded_at"] = _dt.datetime.now().isoformat(timespec="seconds")
+        except Exception:                                     # noqa: BLE001
+            continue
+        if _write(p, doc):
+            counts["graded"] += 1
+            counts["players"] += 1 if lines else 0
+    return counts
+
+
+def rows(where, league: str = "nfl") -> list:
+    """Every graded game's row, newest first."""
+    from pathlib import Path
+    base = Path(where) / DIR / _sport(league)
+    out = []
+    for p in sorted(base.glob("*.json.gz"), reverse=True) if base.is_dir() else []:
+        doc = _read(p)
+        if doc and isinstance(doc.get("graded"), dict):
+            g = doc["graded"]
+            if "likely" not in g:
+                # graded before the likeliest scores were graded (3 December): the kept file has them
+                g = dict(g, likely=[[int(f[0]), int(f[1])] for f in ((doc.get("sim") or {}).get("finals") or [])
+                                    [:LIKELY_SHOWN] if isinstance(f, (list, tuple)) and len(f) >= 2])
+            out.append(g)
+    return out
+
+
+#: The games the page lists under the record, newest first.
+PAGE_GAMES = 40
+
+
+#: A finished game's own page lists its players' real lines beside their ranges for as long as the page is kept
+#: (simgame_build.KEEP_DAYS days after the game): each row [name, side, stat, p10, p50, p90, real], band stats only.
+LINE_DAYS = 3
+
+
+def _num(v):
+    """A real line as the page says it: 26 for 26.0, one decimal otherwise (ice time)."""
+    v = float(v)
+    return int(v) if v.is_integer() else round(v, 1)
+
+
+def record_doc(where, league: str = "nfl", today=None) -> dict:
+    """The record the Sim Games page reads: the roll-up, and the newest games one line each; a game whose page is
+    still kept (LINE_DAYS) carries its graded players' lines beside their ranges ("lines"), and our graded picks and
+    posted parlays beside the sims' shares ("picks", "parlays")."""
+    import datetime as _dt
+    today = today or _dt.date.today()
+    got = rows(where, league)
+    games = []
+    for r in got[:PAGE_GAMES]:
+        line = public_row(r)
+        line.update({"brier": r.get("brier"), "err": r.get("err"), "pit": r.get("pit")})
+        try:
+            kept = (today - _dt.date.fromisoformat(str(r.get("date") or "")[:10])).days <= LINE_DAYS
+        except ValueError:
+            kept = False
+        bands = [p for p in r.get("players") or [] if p["stat"] in BAND_STATS and p.get("p10") is not None]
+        if bands:
+            line["inside"] = [sum(1 for p in bands if p["p10"] <= p["actual"] <= p["p90"]), len(bands)]
+            if kept:
+                line["lines"] = [[p.get("name"), p.get("side"), p["stat"], p["p10"], p["p50"], p["p90"],
+                                  _num(p["actual"])] for p in bands]
+        if kept:
+            # our graded picks and posted parlays on the game, each beside the sims' share and our own chance: picks
+            # [player, market, side, line, ours, sims, result, kind], parlays [kind, n, ours, sims, apart, result]
+            picks = [[p.get("player"), p.get("market"), p.get("side"), p.get("line"), p.get("hit_prob"), p.get("hit"),
+                      p["result"], p.get("kind")] for p in r.get("props") or [] if p.get("result") in (0.0, 0.5, 1.0)]
+            if picks:
+                line["picks"] = picks
+            tickets = [[t.get("kind"), t.get("n"), t.get("joint"), t.get("hit"), t.get("apart"), t["result"]]
+                       for t in r.get("parlays") or [] if t.get("result") is not None]
+            if tickets:
+                line["parlays"] = tickets
+        tds = r.get("tds") or []
+        if tds:
+            line["tds"] = {"said": round(sum(t["p"] for t in tds), 2), "scored": int(sum(t["hit"] for t in tds))}
+        games.append(line)
+    return {"league": _sport(league), "built_at": _dt.datetime.now().isoformat(timespec="seconds"),
+            "summary": summary(got, league), "games": games}

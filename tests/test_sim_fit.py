@@ -1,0 +1,273 @@
+"""The Sim Game learns from its record (engine/simfit; simgame_build.record_pass learns, the next pass's games are
+played with what it learned; engine/simrecord keeps the stretch each sim was shown with; js/simgame.js says it).
+
+Ethan, 2026-12-01: "we need to add in a record for the simulated games and record all that dtat too too see what we
+get right and wrong and make sure our sims are learning too get better and more accurate".
+
+What is held here:
+  * where a real line fell in its simulated range, read on the range as the engine played it (before any stretch);
+  * the stretch eight lines in ten inside need, read off many lines, and how far a few lines move it (nothing below
+    MIN_N, pulled toward no change by SHRINK, inside BOUNDS, in STEPs);
+  * a league's fit reads only its own stats and only its current engine's games, composes with the stretch its games
+    were shown with, and reports the game's own width (never applied);
+  * the stretch moves no median and no score: an engine played with it picks and replays the very same games, and
+    only the ranges and what is counted on them widen; every engine stretches after its replays, before its players;
+  * the record keeps the stretch each sim was shown with; the build learns after each record pass, keys the next
+    games on what it learned, and skips an older engine's fit;
+  * the Sim record page says what the sims learned.
+
+Run directly: `python3 tests/test_sim_fit.py`
+"""
+import gzip
+import json
+import random
+import shutil
+import subprocess
+import sys
+import tempfile
+from array import array
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from engine import simfit as SF  # noqa: E402
+from engine import simrecord as REC  # noqa: E402
+
+
+def test_where_a_line_fell_in_its_range():
+    z90 = SF.Z90
+    assert SF.z_of(10, 20, 40, 40) == z90 and SF.z_of(10, 20, 40, 10) == -z90 and SF.z_of(10, 20, 40, 20) == 0.0
+    # each side of the median in its own half-width (a range is seldom even about its middle)
+    assert abs(SF.z_of(10, 20, 40, 30) - z90 / 2) < 1e-12 and abs(SF.z_of(10, 20, 40, 15) + z90 / 2) < 1e-12
+    # read on the range as the engine played it: shown 1.25 times as wide, its half-width was 16, not 20
+    assert abs(SF.z_of(10, 20, 45, 45, 1.25) - 25 / 20 * z90) < 1e-12
+    assert SF.z_of(20, 20, 30, 19) is None, "no range on that side: no read"
+    assert SF.z_of(0, 0, 0, 0) is None and SF.z_of(20, 20, 20, 21) is None, "a range of one number says nothing"
+    assert SF.z_of(0, 0, 3, 0) == 0.0, "a line at a floor of zero is inside its range"
+    assert SF.z_of(None, 20, 30, 25) is None
+    assert SF.z_of(10, 20, 30, 25, 0) == SF.z_of(10, 20, 30, 25), "no stretch given is none applied"
+
+
+def _rows(n_games, true_w, shown_w=1.0, stat="pts", version=1, seed=3, players=10):
+    """Graded rows whose real lines spread ``true_w`` times as wide as the engine's own ranges, each range shown
+    ``shown_w`` times its own width."""
+    rng = random.Random(seed)
+    rows = []
+    for g in range(n_games):
+        ps = []
+        for k in range(players):
+            mid, sd = 10.0 + k, 3.0 + 0.2 * k
+            actual = rng.gauss(mid, sd * true_w)
+            ps.append({"name": f"P{k}", "stat": stat, "p10": mid - SF.Z90 * sd * shown_w, "p50": mid,
+                       "p90": mid + SF.Z90 * sd * shown_w, "mean": mid, "actual": actual})
+        rows.append({"version": version, "players": ps, "fit": {stat: shown_w} if shown_w != 1.0 else {},
+                     "pit": {"margin": min(0.999, max(0.001, rng.random())), "total": rng.random()}})
+    return rows
+
+
+def test_the_stretch_eight_in_ten_need():
+    for true_w in (0.85, 1.0, 1.2):
+        zs = [SF.z_of(p["p10"], p["p50"], p["p90"], p["actual"]) for r in _rows(800, true_w) for p in r["players"]]
+        assert abs(SF.raw_width(zs) - true_w) < 0.04, (true_w, SF.raw_width(zs))
+    assert SF.raw_width([]) is None
+
+
+def test_a_few_lines_move_nothing_and_many_move_a_step_at_a_time():
+    assert SF.shrunk(1.3, SF.MIN_N - 1) == 1.0 and SF.shrunk(None, 10_000) == 1.0
+    w = SF.shrunk(1.3, 400)
+    assert w == round(round((1 + 0.3 * 400 / (400 + SF.SHRINK)) / SF.STEP) * SF.STEP, 4) and 1.0 < w < 1.3
+    assert abs(w / SF.STEP - round(w / SF.STEP)) < 1e-9, "in steps"
+    assert SF.shrunk(3.0, 10 ** 7) == SF.BOUNDS[1] and SF.shrunk(0.2, 10 ** 7) == SF.BOUNDS[0]
+    assert SF.shrunk(1.01, 10 ** 7) == 1.0, "a hair's change is no step"
+
+
+def test_a_league_s_fit_reads_its_own_stats_and_its_current_engine():
+    rows = _rows(80, 1.2, version=2) + _rows(80, 0.8, version=1, seed=9)
+    rows[0]["players"].append({"name": "X", "stat": "pass_yds", "p10": 100, "p50": 200, "p90": 300, "actual": 900})
+    fit = SF.fit_league(rows, "nba", version=2)
+    assert fit["games"] == 80 and set(fit["stats"]) == {"pts"}, "basketball's stats, the current engine's games"
+    st = fit["stats"]["pts"]
+    assert st["n"] == 800 and abs(st["raw"] - 1.2) < 0.05 and 1.0 < st["width"] <= 1.2
+    assert st["inside"] < 0.75, "shown too narrow: fewer than eight in ten inside"
+    # the misses' sides: these lines spread both ways about their middles, so each side gets about half the misses
+    assert abs(st["inside"] + st["below"] + st["above"] - 1.0) < 1e-3 and st["below"] > 0.05 and st["above"] > 0.05
+    # composes: games already shown 1.2 times as wide, the lines as wide as that, keep asking for 1.2
+    shown = SF.fit_league(_rows(80, 1.2, shown_w=1.2, version=2), "nba", version=2)["stats"]["pts"]
+    assert abs(shown["raw"] - 1.2) < 0.05 and abs(shown["inside"] - 0.8) < 0.04
+    # the game's own width read and reported (never in the widths applied)
+    assert set(fit["game"]) == {"margin", "total"} and fit["game"]["margin"]["n"] == 80
+    assert SF.widths(fit) == {"pts": st["width"]} and "margin" not in SF.widths(fit)
+    assert SF.fit_league(rows, "ufc", version=2)["stats"] == {}, "the UFC learns on its own record"
+    assert SF.stats_for("wnba") == SF.stats_for("nba") == ("min", "pts", "reb", "ast")
+    assert SF.stats_for("cfb") == SF.STATS["football"] and SF.stats_for("mlb") == SF.STATS["baseball"]
+    assert SF.key({}) == "" and SF.key({"reb": 1.1, "pts": 0.95}) == "pts=0.95,reb=1.1"
+
+
+def test_the_stretch_moves_no_median_and_only_the_learned_stats():
+    rng = random.Random(1)
+    a = array("h", sorted(rng.randint(20, 60) for _ in range(5001)))
+    b = array("h", list(a))
+    keep = array("h", list(a))
+    lines = {(0, 1): a, (0, 2): b}
+    done = SF.widen(lines, ("min", "pts", "reb"), {"pts": 1.5})
+    assert done == 1 and list(b) == list(keep), "only the learned stat"
+    xs = sorted(a)
+    q = lambda v, p: v[int(p * (len(v) - 1))]  # noqa: E731
+    assert q(xs, 0.5) == q(sorted(keep), 0.5), "the median does not move"
+    assert abs((q(xs, 0.9) - q(xs, 0.1)) - 1.5 * (q(sorted(keep), 0.9) - q(sorted(keep), 0.1))) <= 2
+    low = array("h", [0, 1, 2, 3, 30, 31, 32])
+    SF.widen({(0, 1): low}, ("min", "pts"), {"pts": 1.25})
+    assert low[0] == 0 and min(low) >= 0 and low[3] == 3, "never below zero, the median where it was"
+    assert SF.widen(lines, ("min", "pts"), {}) == 0 and SF.widen(lines, ("min", "pts"), None) == 0
+
+
+def test_an_engine_plays_the_same_games_and_widens_only_the_ranges():
+    from engine import simcourt as C
+    sys.path.insert(0, str(ROOT / "tests"))
+    import test_sim_wnba as W
+    plain = C.run(W._inputs(), trials=800, date="2026-07-06", cal_trials=200)
+    wide = C.run(W._inputs(), trials=800, date="2026-07-06", cal_trials=200, fit={"pts": 1.3})
+    assert plain["fit"] == {} and wide["fit"] == {"pts": 1.3}
+    assert wide["replays"]["typical"]["plays"] == plain["replays"]["typical"]["plays"], "the games shown are the same"
+    assert (wide["p_home_win"], wide["points"]) == (plain["p_home_win"], plain["points"]), "no score moves"
+    got = 0
+    for pw, pp in zip(wide["players"], plain["players"]):
+        a, b = pw["lines"].get("pts"), pp["lines"].get("pts")
+        if not a or not b or b["p90"] - b["p10"] < 4:
+            continue
+        assert abs(a["p50"] - b["p50"]) <= 1, (pw["name"], a, b)
+        assert (a["p90"] - a["p10"]) > (b["p90"] - b["p10"]), (pw["name"], a, b)
+        assert pw["lines"]["reb"] == pp["lines"]["reb"], "a stat not learned is untouched"
+        got += 1
+    assert got >= 8
+
+
+def test_every_engine_stretches_after_its_replays_and_before_its_players():
+    for name in ("simgame", "simcourt", "simrink", "simdiamond"):
+        src = (ROOT / "engine" / f"{name}.py").read_text()
+        assert "from . import simfit as SFIT" in src, name
+        pay = src[src.index("def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:"):]
+        pay = pay[:pay.index("\ndef ")] if "\ndef " in pay else pay
+        at = pay.index("SFIT.widen(runs.lines, STAT_NAMES, fit)")
+        assert pay.rindex("replay(match, base, i") < at < pay.index("players = []"), name
+        run = src[src.index("\ndef run("):]
+        run = run[:run.index("\ndef ", 1)] if "\ndef " in run[1:] else run
+        assert "fit=None" in run and "out = payload(match, runs, base, fit)" in run, name
+        assert 'out["fit"] = dict(fit or {})' in run, name
+        assert run.index("payload(match, runs, base, fit)") < run.index("prop_shares(") if "prop_shares(" in run \
+            else True, name
+
+
+def test_the_record_keeps_the_stretch_each_sim_was_shown_with():
+    assert "fit" in REC.KEEP_KEYS
+    sim = {"date": "2026-12-06", "home": "HOM", "away": "AWY", "spread": -3.5, "total": 160.5, "p_home_win": 0.6,
+           "points": {"home": 82, "away": 79}, "median": {}, "fit": {"pts": 1.1}}
+    row = REC.grade_game(sim, {"away": 75, "home": 80})
+    assert row["fit"] == {"pts": 1.1}
+    assert REC.grade_game(dict(sim, fit=None), {"away": 75, "home": 80})["fit"] == {}
+
+
+def test_the_build_learns_after_its_record_pass_and_keys_the_next_games_on_it():
+    import simgame_build as B
+    from engine import simcourt as C, simgameboard as SB
+    build = (ROOT / "simgame_build.py").read_text()
+    # every engine's games played with it, and the NFL's if-he-sits versions too (simgameboard.sits_inputs)
+    assert "fit=learned" in build and build.count("fit=learned") == 5, "every engine's games played with it"
+    assert "S.run(s_inputs, trials=trials, date=g[\"date\"], props=SB.game_props(board, g), fit=learned)" in build
+    assert '"-fit:" + SF.key(learned) if learned else ""' in build, "a game is keyed on what it is played with"
+    # the league's own engine version (basketball's NBA plays its own:
+    # tests/test_basketball_sims_pass_like_a_real_night)
+    assert 'learned_fit.get("version") == ver' in build and "ver = engine_version(league)" in build, \
+        "an older engine's fit is never applied"
+    assert B.engine_version("wnba") == C.VERSION and B.engine_version("nfl") is not None
+    with tempfile.TemporaryDirectory() as d:
+        saved = SF.DIR
+        SF.DIR = d
+        try:
+            full = Path(d) / "built"
+            base = full / REC.DIR / "nba"
+            base.mkdir(parents=True)
+            for i, r in enumerate(_rows(60, 1.25, version=C.league_version("nba"))):
+                r.update({"date": f"2026-11-{1 + i % 28:02d}", "away": "AWY", "home": f"H{i}", "final": {"away": 1,
+                          "home": 2}, "winner": True, "brier": {}, "err": {}})
+                with gzip.open(base / f"2026-11-01_AWY_H{i}.json.gz", "wt") as fh:
+                    json.dump({"graded": r}, fh)
+            import engine.db as D
+            real = D.connect
+            D.connect = lambda path=None: real(str(Path(d) / "empty.db"))
+            try:
+                counts = B.record_pass(full, "nba")
+            finally:
+                D.connect = real
+            assert counts.get("record") == 60, counts
+            fit = SF.load("nba")
+            assert fit["version"] == C.league_version("nba") and fit["stats"]["pts"]["n"] == 600 \
+                and fit["stats"]["pts"]["width"] > 1
+            doc = json.loads((full / REC.record_name("nba")).read_text())
+            assert doc["learned"]["stats"]["pts"]["width"] == fit["stats"]["pts"]["width"]
+            assert doc["learned"]["min_n"] == SF.MIN_N and "margin" in doc["learned"]["game"]
+            # the heartbeat's note: the games and lines read and each width off 1, beside the pass's other counts
+            assert counts["learned"] == SF.note(fit) and counts["learned"]["games"] == 60, counts
+            assert counts["learned"]["lines"] >= 600
+            assert counts["learned"]["widths"]["pts"] == fit["stats"]["pts"]["width"]
+            # and each stat's misses by side: [lines, under the range, over it]
+            tails = counts["learned"]["tails"]["pts"]
+            assert tails == [600, fit["stats"]["pts"]["below"], fit["stats"]["pts"]["above"]], tails
+            assert doc["learned"]["stats"]["pts"]["below"] == fit["stats"]["pts"]["below"]
+            assert "learned" in SB.STATE_KEYS and build.count('learned=rec.get("learned")') == 2
+            assert SF.note({}) == {} and SF.note(None) == {}
+        finally:
+            SF.DIR = saved
+
+
+def _node():
+    node = shutil.which("node") or "/opt/node22/bin/node"
+    return node if Path(node).exists() else None
+
+
+def test_the_record_page_says_what_the_sims_learned():
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "simgame.js").read_text()
+    learned = {"games": 60, "min_n": 150, "stats": {"pts": {"n": 600, "inside": 0.7, "below": 0.08, "above": 0.22,
+                                                            "width": 1.1},
+                                                    "reb": {"n": 600, "inside": 0.86, "width": 0.95},
+                                                    "ast": {"n": 90, "inside": 0.8, "width": 1.0},
+                                                    "min": {"n": 600, "inside": 0.8, "width": 1.0}}}
+    prog = ("global.window = global; global.document = { addEventListener() {} };\n"
+            "global.escapeHtml = (s) => String(s);\n" + js + "\n"
+            "const L = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+            "process.stdout.write(JSON.stringify({html: window.QBSim._test.learnedHTML(L),"
+            " none: window.QBSim._test.learnedHTML({stats: {}})}));")
+    with tempfile.TemporaryDirectory() as d:
+        pf = Path(d) / "page.js"
+        pf.write_text(prog)
+        r = subprocess.run([node, str(pf)], input=json.dumps(learned), capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    html = got["html"]
+    assert "What the sims learned" in html and got["none"] == ""
+    assert "Points" in html and "70% of real lines inside the range" in html and "ranges 10% wider from here" in html
+    # the misses' sides where the fit says them, and nothing where it does not
+    assert "(8 in 10 is right; 8% under it, 22% over it)" in html and html.count("under it") == 1
+    assert "ranges 5% narrower from here" in html and "still learning (90 of 150 lines in)" in html
+    assert "ranges right as they are" in html
+
+
+if __name__ == "__main__":
+    fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
+    failed = 0
+    for fn in fns:
+        try:
+            fn()
+            print(f"  ok  {fn.__name__}")
+        except Exception as exc:                              # noqa: BLE001
+            import traceback
+            failed += 1
+            print(f"FAIL  {fn.__name__}: {type(exc).__name__}: {exc}")
+            traceback.print_exc()
+    print(f"\n{len(fns) - failed} tests passed." if not failed else f"{failed} test(s) failed.")
+    sys.exit(1 if failed else 0)
