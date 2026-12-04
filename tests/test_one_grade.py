@@ -110,6 +110,40 @@ def test_the_word_ladders_are_gone_from_new_cards():
         assert f'"{name}"' not in inspect.getsource(L.build_pick)
 
 
+def test_no_second_confidence_formula_survives_beside_the_one_grade():
+    """The nightly sweep (2026-12-04) found `_ml_confidence` still sitting
+    in engine/gamebets.py: the hand-drawn 0-10 curve this file's whole
+    premise replaced, plus its own saturation constant, uncalled since
+    `game_bet_score` took over. Dead is the smaller half of the problem.
+    A superseded grader left in the module is a formula the next edit can
+    reach for by name, and it would publish a confidence that no longer
+    agrees with the grade printed beside it.
+
+    So the rule is not "that function is gone" — it is that gamebets owns
+    no confidence arithmetic at all. Every confidence it publishes is the
+    one grade divided by ten, which `test_every_board_speaks_the_one_
+    vocabulary` checks on real cards; here we check no second source for
+    the number exists to be wired up."""
+    import inspect
+    import re
+    src = inspect.getsource(G)
+    # A confidence that is derived, not scored: `quality / 10.0` is the only
+    # shape allowed. Anything else building a 0-10 number is a second curve.
+    #
+    # Assignments only. The first cut matched `confidence=confidence` in the
+    # calls that PASS the number along and read the keyword as a formula —
+    # a test failing on the code that does the right thing.
+    sites = re.findall(r"^[ \t]*(?:confidence|\w+\[\"confidence\"\])[ \t]*="
+                       r"[ \t]*([^=\n].*)$", src, re.M)
+    assert len(sites) >= 4, \
+        f"only {len(sites)} confidence assignments found; the search has drifted"
+    for rhs in sites:
+        assert "quality" in rhs and "/ 10.0" in rhs, \
+            f"gamebets is computing a confidence of its own: {rhs.strip()}"
+    assert "SATURATES_AT" not in src, \
+        "a confidence scale constant is back; the grade is the scale"
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:

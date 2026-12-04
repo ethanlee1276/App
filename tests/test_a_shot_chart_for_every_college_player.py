@@ -24,6 +24,7 @@ Run directly: `python3 tests/test_a_shot_chart_for_every_college_player.py`
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -191,6 +192,53 @@ def test_the_chart_reads_his_halves_and_colleges_own_zones():
     assert zones["corner3"]["fgm"] == 1 and zones["mid"]["fga"] == 1
     assert zones["ra"]["league"] == 1.0, "the league's own: every college shot of the season on file"
     assert NS.chart(_conn(), "Cooper Flagg") == {}, "the NBA's chart never reads college's table"
+
+
+def test_the_zone_rule_has_exactly_one_owner():
+    """The nightly sweep (2026-12-04) found a second copy of this rule:
+    `engine/simcourt.spot_zone`, uncalled, classifying a spot with the
+    NBA's numbers written out as literals — a 40-foot restricted area, an
+    80-unit lane half, the 142.5 free-throw line, 92.5 for the corner.
+
+    Dead code is the lesser half. Those literals are the NBA's court, and
+    this file exists because college's is not: a 12-foot lane is 60 units,
+    not 80, so the duplicate called a shot 7 feet off the middle paint
+    where college calls it mid-range — the exact error the module header
+    above warns about. A second copy of a league-dependent rule is wrong
+    for every league it does not name, and it was one import away from
+    being believed.
+
+    `engine/nba/shots.COURT` is the owner, keyed by league. Nothing else
+    may carry its numbers."""
+    assert set(NS.COURT) >= {"nba", "cbb"}, "the owner no longer keys by league"
+    assert NS.COURT["nba"] != NS.COURT["cbb"], \
+        "the two courts have collapsed into one; college's lane is narrower"
+
+    # The literals, hunted across every module that could re-derive them.
+    # Searched as source text, not by import: a copy that never runs is
+    # exactly what this is here to catch.
+    #
+    # Only the half-step numbers. The first cut searched all four and had
+    # to demand three on one line to keep 40.0 and 80.0 from matching
+    # every round float in engine/ — which let the duplicate through,
+    # because it spread them over three lines. The court's measured lines
+    # (142.5, 92.5) are the fingerprint; a round number is anyone's.
+    owner = (ROOT / "engine" / "nba" / "shots.py").resolve()
+    marks = [str(v) for court in NS.COURT.values() for v in court
+             if not float(v).is_integer()]
+    assert marks, "the court is all round numbers now; this search has nothing to find"
+    strays = []
+    for path in sorted((ROOT / "engine").rglob("*.py")):
+        if path.resolve() == owner or "__pycache__" in path.parts:
+            continue
+        code = "\n".join(l.split("#", 1)[0]
+                         for l in path.read_text(encoding="utf-8").splitlines())
+        for mark in sorted(set(marks)):
+            # Bounded, or 142.5 matches 2142.57 and 92.5 matches 292.5.
+            if re.search(r"(?<![\d.])" + re.escape(mark) + r"(?![\d.])", code):
+                strays.append(f"{path.relative_to(ROOT)} names {mark}")
+    assert not strays, ("the court's own lines are written out again — "
+                        "read them off engine/nba/shots.COURT:\n" + "\n".join(strays))
 
 
 def test_the_door_serves_college_shots():
