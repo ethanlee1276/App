@@ -565,25 +565,25 @@ def record_only(full_dir: Path, league: str, state) -> int:
     LA ended on Thursday night and the NFL's Sim Games record still read nothing on Friday afternoon. This grades the
     kept games and writes the record without playing anything, and notes the counts beside the last pass's own
     (its ``at``, ``next`` and ``left`` are kept: the lane's turns read them) with ``graded_at``."""
-    rec = record_pass(full_dir, league)
+    graded = record_pass(full_dir, league)
     if state:
         try:
             prev = json.loads(Path(state).read_text())
         except (OSError, ValueError):
             prev = {}
         prev = prev if isinstance(prev, dict) else {}
-        prev.update(graded=rec.get("graded", 0), record=rec.get("record", prev.get("record", 0)),
+        prev.update(graded=graded.get("graded", 0), record=graded.get("record", prev.get("record", 0)),
                     graded_at=dt.datetime.now().isoformat(timespec="seconds"))
         for key in ("learned", "score"):
-            if rec.get(key) is not None:
-                prev[key] = rec[key]
+            if graded.get(key) is not None:
+                prev[key] = graded[key]
         try:
             tmp = Path(state).with_name(Path(state).name + ".tmp")
             tmp.write_text(json.dumps(prev))
             os.replace(tmp, state)
         except OSError:
             pass
-    print(f"  Sim Game: record only — {rec.get('graded', 0)} graded, {rec.get('record', 0)} in the record")
+    print(f"  Sim Game: record only — {graded.get('graded', 0)} graded, {graded.get('record', 0)} in the record")
     return 0
 
 
