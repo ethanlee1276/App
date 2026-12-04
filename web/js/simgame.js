@@ -2185,6 +2185,12 @@
   const lastOf = (name) => String(name || "").trim().split(/\s+/).filter((w) => !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).pop() || String(name || "");
   const nameOf = (league, code) => (league === "ufc" ? String(code || "") : typeof teamNameIn === "function" ? teamNameIn(league, code) : String(code || ""));
   const startedOf = (g) => (g.fight ? startOf(g) < Date.now() : typeof gameKickedOff === "function" ? gameKickedOff(g) : startOf(g) < Date.now());
+  // OVER BY THE CLOCK TOO (4 December; Ethan: "the sim games are still saying they are going on even tho the games are
+  // over"). A game reads final when the live feed says so, and with ESPN refusing the box the NFL's never did: Chiefs
+  // at Rams said "under way" the morning after. A game past its league's longest real length is over.
+  const GAME_HOURS = { nfl: 4.5, cfb: 5, nba: 3.5, cbb: 3, wnba: 3, nhl: 3.5, mlb: 5 };
+  const overOf = (g, league) => (g.live || {}).state === "post"
+    || (startOf(g) > 0 && Date.now() - startOf(g) > (GAME_HOURS[league] || 4) * 3600e3);
 
   function listHTML(league) {
     const games = boardGames().slice().sort((a, b) => startOf(a) - startOf(b));
@@ -2240,7 +2246,7 @@
           <span class="sgl-at">${g.fight ? "vs" : "at"}</span><span class="sgl-team">${markOf(league, g.home, 28)}<b>${esc(nameOf(league, g.home))}</b></span></span>${
           div ? `<span class="sgl-meta">${esc(div)}</span>` : ""}
         <span class="sgl-meta">${esc(clock || "")}${line ? `${clock ? " · " : ""}${esc(line)}` : ""}${
-          started ? ` · <em>${(g.live || {}).state === "post" ? "final" : "under way"}</em>` : ""}</span>${
+          started ? ` · <em>${overOf(g, league) ? "final" : "under way"}</em>` : ""}</span>${
           wx ? `<span class="sgl-wx">${esc(wx)}</span>` : ""}
         <span class="sgl-sim"></span>
         <span class="sgl-go"><span aria-hidden="true">▶</span>${g.fight ? (started ? "Watch the pre-fight sim" : "Watch the fight")
