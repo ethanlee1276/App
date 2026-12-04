@@ -1169,7 +1169,10 @@ def publish(payload: dict, public_path, name: str = "") -> tuple[str, str]:
             # The full copy above keeps all of it for the droplet's tools.
             doc = srv
             doc = redact(doc, label) if enabled() else doc
-        tmp = path.with_suffix(path.suffix + ".tmp")
+        # ONE TEMP FILE PER PROCESS (2026-12-04): two builds of one board
+        # shared "nba.json.tmp", and the second's rename found it gone
+        # (FileNotFoundError at the swap, NBA and college basketball).
+        tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
         with open(tmp, "w") as fh:
             # BOTH COPIES BY THE FAST ENCODER (2026-11-09). The private copy
             # kept its indented, pure-Python `json.dump` when the public one
@@ -1244,7 +1247,7 @@ def _write_picks_sidecar(full: Path, payload) -> None:
     try:
         from .pushalerts import _picks
         side = picks_sidecar(full)
-        tmp = side.with_name(side.name + ".tmp")
+        tmp = side.with_name(f"{side.name}.{os.getpid()}.tmp")
         doc = payload if isinstance(payload, dict) else {}
         with open(tmp, "w") as fh:
             fh.write(json.dumps({"picks": _picks(doc), "date": str(doc.get("date") or "")}))
@@ -1258,7 +1261,7 @@ def _write_served_sidecar(full: Path, payload, srv=None) -> None:
     is `served(payload)` when the caller already made it."""
     try:
         side = served_sidecar(full)
-        tmp = side.with_name(side.name + ".tmp")
+        tmp = side.with_name(f"{side.name}.{os.getpid()}.tmp")
         text = _compact(served(payload) if srv is None else srv)
         with open(tmp, "w") as fh:
             fh.write(text)
