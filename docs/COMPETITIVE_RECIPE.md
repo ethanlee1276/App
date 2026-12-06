@@ -159,7 +159,7 @@ than bankroll management.
 | Correlation between legs, clash detection | HAVE | `engine/correlation.py`, `engine/parlays.py` |
 | Correlation priors backtested against our own history | HAVE | task #52 |
 | Risk of ruin | HAVE | `engine/ledger.py` |
-| Drawdown-aware staking | PARTIAL | drawdown is tracked and wired into the parlay module and, via `staking.apply_drawdown`, the MLB, NBA and NFL builds' singles; not the CFB build |
+| Drawdown-aware staking | PARTIAL | drawdown is tracked and wired into the parlay module and, via `staking.apply_drawdown`, the MLB, NBA and NFL builds' singles; not the CFB or UFC builds (neither reads `ledger.drawdown_factor`: see the 🟡 drawdown rows in docs/CFB_MODEL.md and docs/UFC_MODEL.md) |
 | Covariance matrix across *simultaneous* positions | PARTIAL (2026-10-16) | `engine/risk.py` simulates a user's open My Bets tickets together (Gaussian copula over `parlays.relate`), with per-player/per-game exposure and a best hedge. Not used for the site's own staking. The study's sharpest quant-finance gap. |
 | Per-game / per-player / per-day exposure caps, auto-enforced | PARTIAL | `correlation.apply_exposure_caps` holds singles to 5u per game and 15u per slate in the NFL, MLB, NBA and CFB pipelines; one-per-slate cap for parlays (task #49); no per-player cap |
 | Shrinkage of edge estimates | PARTIAL | the humility clamp tempers edge; it is not a formal shrinkage estimator |
