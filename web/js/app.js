@@ -519,12 +519,13 @@ const HIDDEN_VIEWS = {
   // projects them through the same chain the NFL's run through. The
   // page needs no college branch because there is no longer a college
   // difference for it to branch on.
-  // Hockey has no long-shot board (the anytime scorer rides the props and
-  // Most Likely), and every rink is indoors. Futures and the race OPENED
-  // 2026-11-17: the season simulation has been built since 2026-10-03 and
-  // now starts from the real table, and the NHL's playoff race is played
-  // off it (engine/seasonrace).
-  nhl: ["longshots", "weather"],
+  // Every rink is indoors. Futures and the race OPENED 2026-11-17: the
+  // season simulation has been built since 2026-10-03 and now starts from
+  // the real table, and the NHL's playoff race is played off it
+  // (engine/seasonrace). Long Shots OPENED 2026-12-07: the goal scorers
+  // (engine/nhl/scorers; Ethan: "NHL should have long shots as well. The
+  // long shots for NHL would be goal scorers").
+  nhl: ["weather"],
   // College basketball (2026-11-13): no first-basket market is bought for
   // it, no title futures are built, and every gym is indoors.
   // The race OPENED 2026-11-14: the NCAA tournament (engine/ncaarace).
@@ -922,8 +923,7 @@ const HIDDEN_WHY = {
   wnba: { longshots: "no long-shot market exists in basketball",
           futures: "no outrights market is published for the league",
           weather: "played indoors", race: RACE_WHY },
-  nhl: { longshots: "the anytime goal scorer rides the props and Most Likely instead",
-         weather: "played indoors" },
+  nhl: { weather: "played indoors" },
   cbb: { longshots: "no first-basket market is bought for college games",
          weather: "played indoors" },
   ufc: { reportpicks: "each fight’s written report sits under its card on the UFC tab",
@@ -12431,7 +12431,8 @@ function matchupPicksHTML() {
 function firstScorer(d) {
   d = d || {};
   return d.first_basket ? { key: "first_basket", b: d.first_basket, what: "first basket" }
-    : d.first_td ? { key: "first_td", b: d.first_td, what: "first touchdown" } : null;
+    : d.first_td ? { key: "first_td", b: d.first_td, what: "first touchdown" }
+    : d.goal_scorers ? { key: "goal_scorers", b: d.goal_scorers, what: "goal scorers" } : null;
 }
 function firstTdWatch(d) {
   const fs = firstScorer(d);
@@ -12442,8 +12443,9 @@ function firstTdWatch(d) {
    first-scorer price on file still shows its likeliest first scorers by our
    numbers, each with the shortest price that would make him a pick. Not a
    pick and not journaled until a price is on file. */
-function firstOursHTML(rows) {
+function firstOursHTML(rows, anytime) {
   rows = (rows || []).filter((r) => !rowStarted(r));
+  const who = anytime ? "who scores" : "who scores first";
   if (!rows.length) return "";
   const games = [];
   rows.forEach((r) => {
@@ -12458,7 +12460,7 @@ function firstOursHTML(rows) {
     <span class="hd-state"><span class="hd-num"><span class="hd-o">${r.need_odds ? `${oddsTxt(r.need_odds)} or longer` : "—"}</span>
       <span class="hd-p flat">${r.need_odds ? "the price that makes it a pick" : "no price we take makes it one"}</span></span></span></div>`;
   return `<div class="ls-ours" style="grid-column:1/-1;min-width:0"><div class="section-title">Not priced yet
-    <span class="sub">— who scores first by our numbers, and the price that would make each a pick.</span></div>
+    <span class="sub">— ${who} by our numbers, and the price that would make each a pick.</span></div>
     ${foldRowsHTML(games.map((g) => `<div class="card" style="padding:0"><div class="mp-head">${escapeHtml(g.r.matchup || g.k)}
       <span class="mini">${escapeHtml(whenLabel(g.r.game_date, g.r.game_kickoff))}</span></div>${g.rows.map(row).join("")}</div>`),
       { after: 4, what: "games" })}</div>`;
@@ -12482,12 +12484,16 @@ function renderLongShots() {
   const watch = ftd ? firstTdWatch(state.data)
     : (state.data.longshot_watch || []).filter((r) => !rowStarted(r));
   if (ftd) {
-    const list = watchlistHTML(watch, false, "first_td");
-    const ours = firstOursHTML(fs.b.ours);
+    // THE NHL'S GOAL SCORERS (engine/nhl/scorers): who scores at all, not who scores first, inside their own
+    // price window (the board says it).
+    const anytime = fs.key === "goal_scorers";
+    const win = (fs.b.window || []).length === 2 ? `+${fs.b.window[0]} to +${fs.b.window[1]}` : "+250 to +2500";
+    const list = watchlistHTML(watch, false, anytime ? "goal_scorers" : "first_td");
+    const ours = firstOursHTML(fs.b.ours, anytime);
     host.innerHTML = picks.map(longShotCard).join("") + list + ours;
     note.innerHTML = `<div class="ls-note">${picks.length
       ? "Ranked by how far our chance beats the price, never by the price. The likeliest scorer is rarely the pick."
-      : watch.length ? "No price beats our chance by 10% tonight (+250 to +2500). Below: who scores first by our numbers."
+      : watch.length ? `No price beats our chance by 10% tonight (${win}). Below: ${anytime ? "who scores" : "who scores first"} by our numbers.`
       : escapeHtml(fs.b.why || `${fs.what[0].toUpperCase()}${fs.what.slice(1)} prices post on game day.`)} Tracked on paper.</div>`;
     fillMeters(host);
     revealChildren(host);
@@ -12579,6 +12585,7 @@ function likelySpark(r, opts) {
 function watchlistHTML(watch, mlb, kind) {
   if (!watch || !watch.length) return "";
   const firstTd = kind === "first_td";
+  const goals = kind === "goal_scorers";
   /* NOT A PICK, SO NOT PAINTED AS ONE (audit 2026-09-30, V-18). The
      paragraph above this list says these are not value picks and are not
      journaled, and the pill beside each read "+12% EV" in the same green a
@@ -12598,7 +12605,7 @@ function watchlistHTML(watch, mlb, kind) {
     // kept to one line and crushed five columns into 390px.
     const vals = r.recent_values || [];
     const spark = vals.length >= 3
-      ? `<span class="edge-spark" title="${mlb ? "Home runs" : "Touchdowns"}, last ${vals.length} games">${
+      ? `<span class="edge-spark" title="${mlb ? "Home runs" : goals ? "Goals" : "Touchdowns"}, last ${vals.length} games">${
           likelySpark(r, { line: 0.5, w: 92, h: 34 })}</span>`
       : `<span class="edge-spark"></span>`;
     // THE WHOLE CHAIN, not one sentence. This list ranks who is most
@@ -12629,7 +12636,7 @@ function watchlistHTML(watch, mlb, kind) {
       </div>${detail}</div>`;
   }).join("");
   return `<div style="grid-column:1/-1;min-width:0">
-    <div class="section-title">${firstTd ? "Who scores first, by our numbers"
+    <div class="section-title">${goals ? "Who scores tonight, by our numbers" : firstTd ? "Who scores first, by our numbers"
       : `Most likely ${mlb ? "to homer" : "to score"} tonight`}
       <span class="sub">— the model’s chance beside the market’s. Tap a row for the reasoning.
       Not picks and not journaled; the EV line says whether the price would
@@ -12704,6 +12711,7 @@ function longShotCard(r) {
   // do would dress the proxy up as the measurement.
   const oppLabel = r.market === "first_td" ? "First-TD share"
     : r.market === "first_basket" ? "First-basket share"
+    : r.market === "anytime_goal" ? "Expected goals"
     : state.sport === "mlb" ? "Expected PAs"
     : state.sport === "cfb" ? "Touches/gm" : "RZ chances";
   return `

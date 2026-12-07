@@ -1716,7 +1716,11 @@ SETTLEABLE_LONGSHOTS = {"home_runs", "anytime_td",
                         "first_td",
                         # First basket, the NBA's (engine/firstbasket.settle),
                         # graded off the box's shots and free throws.
-                        "first_basket"}
+                        "first_basket",
+                        # The NHL's goal scorers (engine/nhl/scorers, 7 December
+                        # 2026), graded off his goals in the box score: the
+                        # `anytime_goal` game-log row, as OVER 0.5.
+                        "anytime_goal"}
 
 
 def log_longshots(conn, result: dict, flat_stake: float = 0.1) -> int:

@@ -407,7 +407,7 @@ def test_the_page_shows_it_on_the_nfls_long_shots():
     assert "const fs = firstScorer(state.data);" in ls and "const ftd = !!fs;" in ls
     assert "`— ${fs.what}, our chance against the price`" in ls
     assert 'what: "first touchdown"' in APP
-    assert 'watchlistHTML(watch, false, "first_td")' in ls
+    assert 'watchlistHTML(watch, false, anytime ? "goal_scorers" : "first_td")' in ls
     assert "never by the price." in ls and "The likeliest scorer is rarely the pick." in ls
     assert "Who scores first, by our numbers" in APP
     assert 'r.market === "first_td" ? "First-TD share"' in APP

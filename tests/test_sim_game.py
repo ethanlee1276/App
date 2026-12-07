@@ -933,7 +933,7 @@ def test_the_sim_games_page_is_its_own_tab_and_the_game_page_opens_it():
         assert '"sim"' in line, (lg, line)
     assert "  nfl: [], mlb: [" in hv, "the NFL hides nothing: its Sim Games page is open"
     assert "  cfb: []," in hv, "college football's Sim Games page is open too (2026-12-02)"
-    assert '  nhl: ["longshots", "weather"],' in hv, "and the NHL's (2026-12-02)"
+    assert '  nhl: ["weather"],' in hv, "and the NHL's (2026-12-02; its Long Shots opened 2026-12-07)"
     assert '  nba: ["weather"],' in hv, "and the NBA's (2026-12-02)"
     assert '  cbb: ["longshots", "weather"],' in hv, "and college basketball's (2026-12-02)"
     assert '  ufc: ["reportpicks", "bestparlays", "futures", "injuries", "weather", "race"],' in hv, \

@@ -362,7 +362,7 @@ def test_the_long_shots_page_opens_for_the_nba_and_reads_either_board():
     i = app.index("function firstScorer(d)")
     body = app[i:app.index("\n}", i)]
     assert "d.first_basket ?" in body and "d.first_td ?" in body
-    assert "firstOursHTML(fs.b.ours)" in app
+    assert "firstOursHTML(fs.b.ours, anytime)" in app, "the hockey board's goal scorers read it too (2026-12-07)"
     assert 'r.market === "first_basket" ? "First-basket share"' in app
 
 

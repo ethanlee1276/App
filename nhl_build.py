@@ -749,9 +749,13 @@ def scalpy_context(games: list[dict], players: dict, league: dict, teams: dict, 
 
 
 def price_slate(slate: _Slate, games: list[dict], players: dict, league: dict, teams: dict,
-                assets: dict, date: str, ctx: dict | None = None, xs: dict | None = None) -> tuple[list[dict], dict]:
+                assets: dict, date: str, ctx: dict | None = None, xs: dict | None = None,
+                goal_out: dict | None = None) -> tuple[list[dict], dict]:
     """(recommendations, census) for every prop with a real price. ``xs``
-    = engine.nhl.xg.board_summaries (shot quality), None without it."""
+    = engine.nhl.xg.board_summaries (shot quality), None without it.
+    ``goal_out`` (the goal-scorer board's, engine/nhl/scorers): filled with
+    each skater's goals tonight, {player: {"goals", "team", "opponent",
+    "toi", "headshot"}}, read once for every skater with a prop."""
     ctx = ctx if ctx is not None else scalpy_context(games, players, league, teams, date, xs=xs)
     xplayers = (xs or {}).get("players") or {}
     pp_teams = (xs or {}).get("pp") or {}
@@ -787,6 +791,17 @@ def price_slate(slate: _Slate, games: list[dict], players: dict, league: dict, t
                                        opp_skill=them.get("gskill") if sure else None, pp=pp,
                                        rest=M.rest_of(me.get("b2b"), them.get("b2b")),
                                        home=home_of.get(prop.team)) if p else None
+            if goal_out is not None and p and prop.player not in goal_out:
+                gp = (proj if prop.market == "anytime_goal" else
+                      M.skater_projection(p, "anytime_goal", league, teams, opp, opp_sv=opp_sv,
+                                          xp=xplayers.get(prop.player),
+                                          opp_skill=them.get("gskill") if sure else None, pp=pp,
+                                          rest=M.rest_of(me.get("b2b"), them.get("b2b")),
+                                          home=home_of.get(prop.team)))
+                if gp is not None:
+                    goal_out[prop.player] = {"goals": gp["mean"], "team": prop.team, "opponent": opp,
+                                             "toi": gp.get("toi"),
+                                             "headshot": (assets.get(prop.player) or {}).get("headshot", "")}
             if proj is not None and prop.player in xplayers:
                 proj["xg_player"] = xplayers[prop.player]
             if proj is not None and pp:
@@ -1030,7 +1045,9 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
     ctx = scalpy_context(games, players, league, teams, date, xs=xs, starters=starters)
     assets = player_assets(conn, SPORT)
     _pt = _clock.lap("board", "context + assets", _pt)
-    recs, census = price_slate(slate, games, players, league, teams, assets, date, ctx=ctx, xs=xs)
+    goal_proj: dict = {}
+    recs, census = price_slate(slate, games, players, league, teams, assets, date, ctx=ctx, xs=xs,
+                               goal_out=goal_proj)
     _pt = _clock.lap("board", "price slate", _pt)
     # LINE COMBINATIONS (engine/nhl/lines): who each skater plays with, off
     # the shift charts of his team's newest games. A row says it, and a
@@ -1059,6 +1076,21 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
     from engine.sources.oddsapi import normalize_name
     pulled = {normalize_name(n) for g in slate.games for n in (getattr(g, "pulled_players", None) or [])}
     pulled_names = {n for n in players if normalize_name(n) in pulled}
+    # GOAL SCORERS ARE THE NHL'S LONG SHOTS (engine/nhl/scorers; Ethan, 7 December 2026: "NHL should have long
+    # shots as well. The long shots for NHL would be goal scorers"): every skater's "to score" price read on his
+    # yes, the picks our chance beats the price on, and our likeliest scorers with no price yet. Never a man every
+    # book took down, and a man listed day-to-day is shown but never a pick until the lineup confirms him.
+    try:
+        from engine.nhl import scorers as _scorers
+        _sc_recs = [dict(r, scalpy_pass=r.get("scalpy_pass") or (
+                        f"listed {r['injury_status']}" if r.get("injury_status") else ""))
+                    for r in recs if normalize_name(r["player"]) not in pulled]
+        _gp = {n: v for n, v in goal_proj.items() if normalize_name(n) not in pulled}
+        out["goal_scorers"] = _scorers.board(_sc_recs, out["games"], date, goal_proj=_gp)
+        out["long_shots"] = out["goal_scorers"]["picks"]
+        print(_scorers.report(out["goal_scorers"]))
+    except Exception as _scx:                                # noqa: BLE001
+        print(f"  ⚠️  goal-scorer board skipped: {_scx}")
     from engine.nhl import scan as S
     sc = S.scan(games, players, teams, ctx, league, assets=assets,
                 key_players={r["player"] for r in recs}, out_players=pulled_names,
@@ -1250,9 +1282,14 @@ def journal(out: dict, date: str) -> None:
                                              "recommendations": out.get("recommendations") or []})
     lb = likelyboard.journal(lconn, out, SPORT, date)
     potd = ledger.log_pick_of_the_day(lconn, out.get("pick_of_the_day") or {})
+    # The goal-scorer picks (Long Shots, engine/nhl/scorers), on paper at 0.1u like the football and basketball
+    # long shots; graded off his goals in the box score (anytime_goal, over 0.5).
+    ls = ledger.log_longshots(lconn, {"sport": SPORT, "date": date, "games": out.get("games") or [],
+                                      "long_shots": out.get("long_shots") or []}) if out.get("long_shots") else 0
     settled = ledger.settle_and_export(lconn, connect(), sport=SPORT, logged=n)
     print(f"Journal: {n} NHL Edge pick(s) on paper, {ml} Most Likely, {lb} board row(s)"
-          f"{', Pick of the Day' if potd else ''}, {nm} near-miss prop(s) on paper; {settled} settled.")
+          f"{', Pick of the Day' if potd else ''}, {nm} near-miss prop(s) on paper, {ls} goal scorer(s) on paper; "
+          f"{settled} settled.")
 
 
 def main() -> None:

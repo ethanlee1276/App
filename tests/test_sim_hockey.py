@@ -790,7 +790,7 @@ def test_the_game_in_brief_on_the_ice():
 def test_the_sim_tab_and_the_game_page_button_are_open_for_the_nhl():
     app = (ROOT / "web" / "js" / "app.js").read_text()
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]
-    assert '  nhl: ["longshots", "weather"],' in hv
+    assert '  nhl: ["weather"],' in hv, "the Sim tab open (and Long Shots, the goal scorers, since 2026-12-07)"
     det = (ROOT / "web" / "js" / "detail.js").read_text()
     assert ('const simOn = ["nfl", "cfb", "nhl", "nba", "cbb", "mlb", "wnba"].includes(state.sport) && g.home '
             '&& g.away') in det
