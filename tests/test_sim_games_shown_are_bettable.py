@@ -181,14 +181,15 @@ def test_every_file_is_played_once_more_from_the_same_seeds():
     # tests/test_hockey_sims_ride_the_bench_by_the_score; the NBA's and college basketball's own 4 for a man's night
     # in the passing lanes, the WNBA at basketball's 3: tests/test_basketball_sims_pass_like_a_real_night, their 5
     # for the side behind's late fouls: tests/test_basketball_sims_foul_late_like_the_league, and their 6 for each
-    # side's night from deep and on the glass: tests/test_basketball_sims_draw_each_sides_night; college football's own
+    # side's night from deep and on the glass: tests/test_basketball_sims_draw_each_sides_night, and their 7 for each
+    # league's finals about the price: tests/test_basketball_sims_spread_like_their_closes; college football's own
     # 19 for its air and day, the NFL at football's 18: tests/test_college_football_sims_draw_their_own_air_and_day;
     # football's 19 and college's 20 for a starter's early exit: tests/test_football_sims_lose_a_starter_now_and_then;
     # the NFL's 21 for a receiver's and a back's exit, the second half's score effects and fourth down by the score,
     # college's 22 for its backs' early exit: tests/test_football_sims_lose_a_receiver_now_and_then and
     # tests/test_the_nfl_sims_go_for_it_by_the_score)
     assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (21, 3, 3, 1)
-    assert C.league_version("nba") == C.league_version("cbb") == 6 and C.league_version("wnba") == 3
+    assert C.league_version("nba") == C.league_version("cbb") == 7 and C.league_version("wnba") == 3
     assert S.league_version("cfb") == 22 and S.league_version("nfl") == 21
 
 
