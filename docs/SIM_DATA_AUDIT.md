@@ -474,11 +474,13 @@ built; the club rate stands.
    or three (89%). BUILT the same day (LATE_LEAN, the NFL's VERSION 23; tests/
    test_the_nfl_sims_call_third_and_fourth_down_like_the_league.py): each down's lean by the distance, every call
    within 3.1 points of the league's, third and one made 68.7% (68.8%), fourth and four to six 45.0% (43.8% before;
-   the league's 49.7%). Drives barely moved (10.89 a side, 5.66 plays, 29.3 seconds a snap). Still open: fourth and
-   long (the league's passers throw at the sticks on fourth down far more than on third: 73% against 52% at seven to
-   ten, so its fourth and elevens are made 21.5% where the sims' are 13.4%), the sims going for it on fourth and long
-   in their own end more often (11% of tries, the league's 7%), and the shorter drives: fewer third and ones reached
-   (8.2% of third downs, the league's 12.2%) and a second less a snap.
+   the league's 49.7%). Those numbers are the suite's match without route charts; with the league's charts on (as
+   every real game's file carries them: scratch sticks/sims5.py) a throw converts as the league's does on fourth down
+   too (four to six 51.0% against 50.6%, seven to ten 36.2% against 35.2%), though fewer go past the sticks (60% at
+   four to six against 78%): the catch's run after makes it up. Drives barely moved (10.89 a side, 5.66 plays, 29.3
+   seconds a snap). Still open: fourth and eleven or more (a throw made 16% against 23.6%, 149 of the league's), the
+   sims going for it on fourth and long in their own end more often (11% of tries, the league's 7%), and the shorter
+   drives: fewer third and ones reached (8.2% of third downs, the league's 12.2%) and a second less a snap.
 2c. The NFL's key numbers, the rest of the way (three 13.1% against the league's 15%, seven 8.4% against 7.7%,
    with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
    two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against
