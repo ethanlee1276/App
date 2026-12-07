@@ -422,6 +422,10 @@ APP_JS_BUDGET_KB = 290
 #: 384 kept on 2026-12-02, TRIMMED UNDER IT again (the installed app asking for a new version at every open and
 #: after a fault, 326 B over): the game page's picks rail (pbpPropsHTML and its seven helpers) moved to
 #: js/detail.js, the only file that draws it. The first visit went 393,542 -> 391,948 B.
+#: 384 kept on 2026-12-07, TRIMMED UNDER IT again (the Simplified View's switch, its first-paint rules and the
+#: menu's two views, with the tab rows' hold, 932 B over): the game page's park (pbpParkHTML) moved to
+#: js/detail.js, the sign-in fields (acctFieldsHTML) to js/account.js and the price tape (pmTapeSVG) to js/more.js,
+#: the only files that draw them. The first visit went 394,148 -> 393,131 B.
 BOOT_BUDGET_KB = 384
 
 

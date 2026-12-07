@@ -6337,3 +6337,20 @@ function teamLeadersHTML(st) {
       <span class="tld-v">${Math.round(L.value).toLocaleString()}</span>
     </button>`).join("")}</div>`;
 }
+
+/* Moved here from js/app.js on 7 December 2026, the only file that draws it (a contract's price tape on the prediction-market page), to keep the
+   first visit inside its budget when the Simplified View's switch joined the boot path. */
+function pmTapeSVG(pts, w, h) {
+  const xs = pts.map((p) => p[0]);
+  const t0 = Math.min(...xs), t1 = Math.max(...xs);
+  const span = (t1 - t0) || 1;
+  const x = (t) => ((t - t0) / span) * (w - 2) + 1;
+  const y = (v) => h - 2 - v * (h - 4);          // v is 0..1
+  const path = (f) => pts.map((p, i) =>
+    `${i ? "L" : "M"}${x(p[0]).toFixed(1)},${y(f(p[1])).toFixed(1)}`).join("");
+  return `<svg class="pm-tape-svg" viewBox="0 0 ${w} ${h}"
+      preserveAspectRatio="none" aria-hidden="true">
+    <path d="${path((v) => v)}" fill="none" stroke="var(--good)" stroke-width="2"/>
+    <path d="${path((v) => 1 - v)}" fill="none" stroke="var(--bad)" stroke-width="2"/>
+  </svg>`;
+}

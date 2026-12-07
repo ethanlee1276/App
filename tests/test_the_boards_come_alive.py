@@ -98,7 +98,7 @@ RUSH = {"kind": "football", "id": "p1", "event": "Rush"}
 
 # --- the football board ---------------------------------------------------------------
 def test_the_football_board_rides_the_park_on_its_own_measured_screens():
-    park = APP[APP.index("function pbpParkHTML("):]
+    park = DETAIL[DETAIL.index("function pbpParkHTML("):]          # js/detail.js's since 2026-12-07
     park = park[:park.index("\n}\n")]
     assert ('const board = (league === "mlb" || isFootball) && typeof pbpBoardSVG === "function" '
             '? pbpBoardSVG(d, league, boardGame) : "";') in park

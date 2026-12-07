@@ -150,7 +150,7 @@ def test_the_membership_screen_is_rows_and_never_a_free_plan():
 def test_sign_in_fields_are_labelled_and_the_action_is_gold():
     assert '<span class="acct-field-k">Email</span>' in _fn(APP, "acctEmailHTML")
     assert '<span class="acct-field-k">${label}</span>' in _fn(APP, "acctPwHTML")
-    fields = _fn(APP, "acctFieldsHTML")
+    fields = _fn(ACCT, "acctFieldsHTML")          # the account room's since 2026-12-07 (js/account.js)
     assert '<button class="btn primary"\n        data-act="acctAuth"' in fields, "Log in is the gold button too"
     assert fields.index("${beforeButton}") < fields.index('data-act="acctAuth"')
     # The sign-up screen is the account room's since 2026-10-25 (js/account.js).

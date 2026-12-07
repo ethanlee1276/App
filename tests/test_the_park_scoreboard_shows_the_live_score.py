@@ -89,7 +89,7 @@ def test_the_screen_is_the_one_measured_off_the_photograph():
 def test_the_ballpark_and_the_football_fields_get_it_and_it_rides_the_park():
     # Football joined the same day (test_the_boards_come_alive.py): its own
     # board, on the centre-hung screens over the field photographs.
-    park = APP[APP.index("function pbpParkHTML("):]
+    park = DETAIL[DETAIL.index("function pbpParkHTML("):]          # js/detail.js's since 2026-12-07
     park = park[:park.index("\n}\n")]
     assert ('const board = (league === "mlb" || isFootball) && typeof pbpBoardSVG === "function" '
             '? pbpBoardSVG(d, league, boardGame) : "";') in park

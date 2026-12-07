@@ -17227,20 +17227,6 @@ function lineTapeHTML(r) {
   </div>`;
 }
 
-function pmTapeSVG(pts, w, h) {
-  const xs = pts.map((p) => p[0]);
-  const t0 = Math.min(...xs), t1 = Math.max(...xs);
-  const span = (t1 - t0) || 1;
-  const x = (t) => ((t - t0) / span) * (w - 2) + 1;
-  const y = (v) => h - 2 - v * (h - 4);          // v is 0..1
-  const path = (f) => pts.map((p, i) =>
-    `${i ? "L" : "M"}${x(p[0]).toFixed(1)},${y(f(p[1])).toFixed(1)}`).join("");
-  return `<svg class="pm-tape-svg" viewBox="0 0 ${w} ${h}"
-      preserveAspectRatio="none" aria-hidden="true">
-    <path d="${path((v) => v)}" fill="none" stroke="var(--good)" stroke-width="2"/>
-    <path d="${path((v) => 1 - v)}" fill="none" stroke="var(--bad)" stroke-width="2"/>
-  </svg>`;
-}
 
 /* ============================================================
    THE PREDICTION MARKET PAGE, TO ETHAN'S RENDERS (2026-09-26: "here is 3
@@ -18881,31 +18867,6 @@ function acctEmailHTML(value = "") {
         value ? ` value="${escapeHtml(value)}"` : ""}></label>`;
 }
 
-/* `beforeButton`: what has to be agreed before the button (sign-up's age
-   and terms box), so the button is the last thing in the form. */
-function acctFieldsHTML(mode, beforeButton = "") {
-  const isNew = mode === "signup";
-  return `
-    <div class="acct-row">
-      ${isNew ? `<label class="acct-field"><span class="acct-field-k">Username</span>
-        <span class="acct-handle-row"><span aria-hidden="true">@</span><input type="text" class="acct-handle" placeholder="yourname"
-        autocomplete="username" maxlength="20" spellcheck="false" autocapitalize="off"
-        pattern="[A-Za-z0-9_]{3,20}" aria-label="Username"></span></label>` : ""}
-      ${acctEmailHTML()}
-      ${isNew
-        ? acctPwHTML("acct-pw", "10 characters or more", "Password", "new-password", true)
-          + acctPwHTML("acct-pw2", "", "Confirm password", "new-password", true)
-        : acctPwHTML("acct-pw", "", "Password", "current-password")
-          // Under the password box, above the button: where every sign-in
-          // form puts it, so it is where a stuck person looks.
-          + `<div class="acct-forgot-row">
-        <button type="button" class="acct-forgot" data-act="acctGoForgot">Forgot password?</button>
-      </div>`}${beforeButton}
-      <button class="btn primary"
-        data-act="acctAuth" data-arg="${isNew ? "signup" : "login"}">${
-        isNew ? "Create account" : "Log in"}</button>
-    </div>`;
-}
 
 /* The two boxes of a new password, compared. "" when they agree or the
    second is still empty — nobody is told off for a box they have not
@@ -28949,83 +28910,6 @@ function pbpArcSVG(hit, park, opts) {
   </svg>`;
 }
 
-/* The park (or field, or court) with the live markers the art already
-   draws, in the league's own colours, and the ball in flight over it. */
-function pbpParkHTML(d, league, boardGame, hitRow, opts) {
-  const o = opts || {};
-  const game = {
-    home: d.home, away: d.away, live: d.live || {},
-    roof: (boardGame || {}).roof, surface: (boardGame || {}).surface,
-    factors: (boardGame || {}).factors, altitude_ft: (boardGame || {}).altitude_ft,
-    // THE DIMENSIONS, which the art never received. `ballpark()` has been
-    // able to draw a real wall since this commit; without this line it
-    // would still have drawn the generic one for every park.
-    park: (boardGame || {}).park || {},
-  };
-  // MLB gets the PHOTOGRAPH (Ethan's render, ours, with our scoreboard);
-  // the other leagues keep the vector art. The photo is a backdrop, so
-  // everything that moves is drawn over it rather than in it.
-  // FOOTBALL GETS A PHOTOGRAPH TOO (Ethan, 2026-09-07, with two field
-  // renders; "this is also for cfb as well"). Both codes, because the
-  // college and pro play feeds are the same shape from the same source —
-  // PBP_FOOTBALL is the one list, so neither can be wired up alone.
-  // NOT ON THE FOOTBALL PAGE since 2026-11-15 (Ethan, circling it: "remove
-  // this since we have the other field"): the live page's one field is the
-  // strip under the score (detail.js gpFieldHTML). The football drawing is
-  // kept here with its tests, one line from coming back (detail.js gpNowHTML).
-  const isFootball = PBP_FOOTBALL.has(league);
-  const photo = league === "mlb" || isFootball;
-  const keep = window.ACTIVE_TEAMS;
-  window.ACTIVE_TEAMS = teamsForSport(league);          // the art reads it
-  let art = "";
-  try {
-    art = league === "mlb" ? pbpPhotoHTML(game)
-      : isFootball ? pbpFieldHTML(d, league, hitRow)
-      : (league === "nba" || league === "wnba" || league === "cbb") ? court(game, { w: 640, h: 400 })
-      : league === "nhl" ? rink(game, { w: 640, h: 400 })
-      : stadium(game, { w: 640, h: 400 });
-  } catch (e) { art = ""; }
-  window.ACTIVE_TEAMS = keep;
-  // THE DRIVE OR THE AT-BAT ON THE PHOTOGRAPH (Ethan, 2026-10-15: "All
-  // the animations should work flawlessly with the stadium art and field
-  // art"): js/gamecast.js draws the run the card below is running, on one
-  // clock with it, and this keeps its single play or batted ball for when
-  // the module has none to draw (or has not loaded).
-  const fx = window.QBGamecast && QBGamecast.art && QBGamecast.art(d, league, hitRow, boardGame);
-  const arc = fx || (league === "mlb" && hitRow && hitRow.hit
-    ? pbpArcSVG(hitRow.hit, (boardGame || {}).park, { photo })
-    : isFootball && hitRow ? pbpPlaySVG(hitRow, d) : "");
-  const park = (boardGame || {}).park || {};
-  const w = (boardGame || {}).weather || {};
-  const wx = w.temp_f != null ? `${Math.round(w.temp_f)}°F${w.wind_mph != null
-    ? ` · ${Math.round(w.wind_mph)} mph${w.wind_dir ? " " + escapeHtml(w.wind_dir) : ""}` : ""}` : "";
-  // The venue chip moved INTO the card header (pbpParkHeadHTML): on the
-  // art it sat over grass in the same corner the wall numbers now use.
-  // Kept for the leagues that have no header — football and hoops still
-  // want the venue somewhere.
-  const chip = !photo && (park.name || (boardGame || {}).park_name || wx)
-    ? `<div class="pbp-parkchip">${escapeHtml(park.name || (boardGame || {}).park_name || "")}${
-        wx ? `<span>${wx}</span>` : ""}</div>` : "";
-  // Runners are baseball's, and the coordinates are the photograph's; so
-  // are the boards (detail.js pbpBoardSVG, the page's own file): the
-  // ballpark's scoreboard and the field's centre-hung one, lit with the
-  // live score, with the wind and the big moments' fireworks over them.
-  // FOOTBALL HAS NO TILES UNDER THE FIELD ANY MORE (Ethan, 2026-10-25:
-  // "a lot of repeated information that doesn't need to be there"). They
-  // were the play's yards, its type, its down and the side with the ball —
-  // the call-out on the photograph, the Last play card and the header
-  // already say every one of them. The strip stays: where the ball is.
-  // UNLESS THE PAGE ALREADY SAYS IT (Ethan, 2026-11-15: "alot of repeated
-  // stuff"): the football page passes `strip: false` while its field under
-  // the score is drawn (detail.js gpFieldModel), which shows the same spot.
-  // A college feed with no scoreboard spot has no such field, and keeps it.
-  const runners = league === "mlb" ? pbpBasesSVG(d.live) : "";
-  const board = (league === "mlb" || isFootball) && typeof pbpBoardSVG === "function" ? pbpBoardSVG(d, league, boardGame) : "";
-  return `<div class="pbp-park">${art}${board}${runners}${arc}${chip}</div>
-    ${isFootball && o.strip !== false ? pbpFieldPosHTML(d, hitRow) : ""}
-    ${isFootball ? "" : pbpBattedHTML(hitRow)}
-    ${pbpParkFactsHTML(park, boardGame)}`;
-}
 
 /* The park photograph, with this park's distances marked on its wall.
  *

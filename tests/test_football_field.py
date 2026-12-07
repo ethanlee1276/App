@@ -96,8 +96,9 @@ def _node(js):
 def test_college_and_pro_are_one_list_not_two_wirings():
     """Every football bug in this file has been 'fixed in one league'."""
     assert 'const PBP_FOOTBALL = new Set(["nfl", "cfb"]);' in APP
+    # the park's own football branch (pbpParkHTML moved to js/detail.js, the only file that draws it, 2026-12-07)
     for site in ("const isFootball = PBP_FOOTBALL.has(league);",):
-        assert site in APP, site
+        assert site in APP + DETAIL, site
     # No league-by-name branch may decide the field art or the tiles.
     art = _fn("pbpParkHTML")
     assert '"nfl"' not in art and '"cfb"' not in art, art

@@ -5403,3 +5403,31 @@ async function pushAskSheet(ctx) {
     }
   });
 }
+
+/* Moved here from js/app.js on 7 December 2026, the only file that draws it (the sign-in and sign-up fields), to keep the
+   first visit inside its budget when the Simplified View's switch joined the boot path. */
+/* `beforeButton`: what has to be agreed before the button (sign-up's age
+   and terms box), so the button is the last thing in the form. */
+function acctFieldsHTML(mode, beforeButton = "") {
+  const isNew = mode === "signup";
+  return `
+    <div class="acct-row">
+      ${isNew ? `<label class="acct-field"><span class="acct-field-k">Username</span>
+        <span class="acct-handle-row"><span aria-hidden="true">@</span><input type="text" class="acct-handle" placeholder="yourname"
+        autocomplete="username" maxlength="20" spellcheck="false" autocapitalize="off"
+        pattern="[A-Za-z0-9_]{3,20}" aria-label="Username"></span></label>` : ""}
+      ${acctEmailHTML()}
+      ${isNew
+        ? acctPwHTML("acct-pw", "10 characters or more", "Password", "new-password", true)
+          + acctPwHTML("acct-pw2", "", "Confirm password", "new-password", true)
+        : acctPwHTML("acct-pw", "", "Password", "current-password")
+          // Under the password box, above the button: where every sign-in
+          // form puts it, so it is where a stuck person looks.
+          + `<div class="acct-forgot-row">
+        <button type="button" class="acct-forgot" data-act="acctGoForgot">Forgot password?</button>
+      </div>`}${beforeButton}
+      <button class="btn primary"
+        data-act="acctAuth" data-arg="${isNew ? "signup" : "login"}">${
+        isNew ? "Create account" : "Log in"}</button>
+    </div>`;
+}

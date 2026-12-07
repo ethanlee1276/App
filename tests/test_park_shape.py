@@ -43,6 +43,8 @@ sys.path.insert(0, str(ROOT))
 
 VIS = (ROOT / "web" / "js" / "visuals.js").read_text()
 APP = (ROOT / "web" / "js" / "app.js").read_text()
+#: The park's art (pbpParkHTML) moved to js/detail.js, the only file that draws it, on 2026-12-07.
+PARK = (ROOT / "web" / "js" / "detail.js").read_text()
 CSS = (ROOT / "web" / "css" / "styles.css").read_text()
 
 #: Real dimensions, from engine/mlb/parks.py.
@@ -146,8 +148,8 @@ def test_the_arc_and_the_drawing_read_one_shape():
 def test_the_art_is_handed_the_dimensions():
     """`pbpParkHTML` built its game object without the park, so the art
     could not have drawn a real wall even once it knew how."""
-    at = APP.index("function pbpParkHTML")
-    assert "park: (boardGame || {}).park || {}" in APP[at:at + 900]
+    at = PARK.index("function pbpParkHTML")
+    assert "park: (boardGame || {}).park || {}" in PARK[at:at + 900]
 
 
 def test_the_wall_numbers_are_the_real_ones():
@@ -221,8 +223,8 @@ def test_mlb_gets_the_photograph():
     is 'this league has a picture', which is now MLB or either football
     code. What still has to be true, and is what this test was ever
     about, is that BASEBALL's picture is the ballpark."""
-    at = APP.index("function pbpParkHTML")
-    block = APP[at:APP.index("\n}\n", at)]          # the whole function, not a window of it
+    at = PARK.index("function pbpParkHTML")
+    block = PARK[at:PARK.index("\n}\n", at)]          # the whole function, not a window of it
     assert 'league === "mlb" ? pbpPhotoHTML(game)' in block
     assert "const photo = league === \"mlb\" || isFootball;" in block
 
@@ -232,8 +234,8 @@ def test_the_leagues_without_a_photograph_keep_their_vector_art():
     now has two field photographs of its own, so the leagues without a
     picture are the basketball ones — and they must still get the drawn
     court rather than somebody else's sport."""
-    at = APP.index("function pbpParkHTML")
-    block = APP[at:APP.index("\n}\n", at)]          # the whole function, not a window of it
+    at = PARK.index("function pbpParkHTML")
+    block = PARK[at:PARK.index("\n}\n", at)]          # the whole function, not a window of it
     assert "court(game" in block and "stadium(game" in block
     assert 'isFootball ? pbpFieldHTML(d, league, hitRow)' in block
     # The vector court is reached only after both photo branches.
