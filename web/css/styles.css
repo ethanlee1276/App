@@ -9549,6 +9549,12 @@ a.ask-chip.web:hover { color: var(--text); border-color: transparent; }
 .mode-pill:hover, .mode-pill:focus-visible { background: color-mix(in oklab, var(--brand) 24%, transparent); }
 .mode-feed { gap: 4px; text-decoration: none; background: var(--fill-subtle); }
 .mode-pill[hidden] { display: none; }
+/* Past a phone's width the Advanced View's bar is full (from 1280px the league row joins it, and from 761px the
+   icons a phone keeps in its tab bar's More sheet): the switch there pushed the theme button off the screen
+   (tests/test_the_iphone_duo_screens.py) and the brand into the Ask button (tests/test_topbar_layout.py). The menu
+   holds both views at its top on every screen, so past a phone the Advanced View's switch is the menu's. The
+   Simplified View keeps it everywhere: its bar has room, and no menu. */
+@media (min-width: 761px) { body:not(.simple-mode) #mode-switch { display: none; } }
 .sb-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 2px 0 12px; }
 .sb-mode-btn { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 8px 10px; text-align: left;
   border: 0; border-radius: var(--radius-sm); background: var(--fill-subtle);
