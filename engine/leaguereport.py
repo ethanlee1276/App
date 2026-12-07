@@ -368,7 +368,7 @@ def mlb_injuries(c: Ctx) -> dict | None:
     il = [p for p in c.result.get("injured_list") or [] if team_of.get(p) in c.teams]
     if not il:
         return None
-    return _section("injuries", "Injuries", [_p("On the injured list: " + _join(
+    return _section("injuries", "Injuries and availability", [_p("On the injured list: " + _join(
         f"{p} ({team_of[p]})" for p in sorted(il)))])
 
 
@@ -658,7 +658,7 @@ def nhl_meeting(c: Ctx) -> dict | None:
         if sc:
             items.append(cap(f"{team_owner(c, t)} goals: ")
                          + _join(f"{x['player']}" + (f" ({x['goals']})" if x.get("goals", 1) > 1 else "") for x in sc))
-    return _section("meetings", "The last meeting", [_list(items)])
+    return _section("meetings", "When they last met", [_list(items)])
 
 
 def nhl_injuries(c: Ctx) -> dict | None:
@@ -677,7 +677,7 @@ def nhl_injuries(c: Ctx) -> dict | None:
         who = "that player" if len(pulled) == 1 else "those players"
         blocks.append(_p(f"Every sportsbook pulled its props on {_join(pulled)} before puck drop, so we count "
                          f"{who} as out until the lineup or the books say otherwise"))
-    return _section("injuries", "Injuries", blocks)
+    return _section("injuries", "Injuries and availability", blocks)
 
 
 def nhl_before(c: Ctx) -> dict | None:
@@ -1006,7 +1006,7 @@ def nba_injuries(c: Ctx) -> dict | None:
                  if newest_word(c, i["team"], i["player"], designations=False) else "")
               + (f", {str(i['injury']).lower()}" if i.get("injury") else "") + puts_up(i),
               injury_claim(i["player"], i["team"], i.get("status"))) for i in inj]
-    return _section("injuries", "Injuries", [_claimed_list(items)])
+    return _section("injuries", "Injuries and availability", [_claimed_list(items)])
 
 
 def nba_before(c: Ctx) -> dict | None:
@@ -1391,7 +1391,7 @@ def nba_meeting(c: Ctx) -> dict | None:
         miss = [p for p in (m.get("missing") or {}).get(t) or [] if p]
         if miss:
             items.append(cap(f"{team_np(c, t)} played without {_join(miss)} that night"))
-    return _section("meetings", "The last meeting", [_list(items)])
+    return _section("meetings", "When they last met", [_list(items)])
 
 
 def _league(c: Ctx, own: bool = False) -> str:

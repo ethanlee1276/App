@@ -1791,6 +1791,13 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
     cover = sum(1 for m in marg if m + sp > 0)
     push = sum(1 for m in marg if m + sp == 0)
     over = sum(1 for t in tot if t > match.total)
+    # THE COMMONEST FINALS (7 December 2026): every league's page lists them now, as hockey's, baseball's and
+    # football's files carry them; a basketball final is a rare thing, each one game in a few hundred.
+    finals: dict = {}
+    for i in range(n):
+        k = (runs.away[i], runs.home[i])
+        finals[k] = finals.get(k, 0) + 1
+    common = sorted(finals.items(), key=lambda kv: (-kv[1], kv[0]))[:8]
     margin_hist = [0] * 61
     for m in marg:
         margin_hist[_clamp(m, -30, 30) + 30] += 1
@@ -1850,6 +1857,7 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
         "p_comeback": round(sum(1 for x in runs.deep if x >= 15) / n, 4) if n else 0.0,
         "margin_mean": round(_mean(marg), 3), "margin_sd": round(S._spread(marg), 3),
         "margin_hist": margin_hist, "total_hist": sorted([k, v] for k, v in total_hist.items()),
+        "finals": [[a, h, c] for (a, h), c in common],
         "players": players,
         "roster": [[name, side, position, num] for name, side, position, num in match.players],
         "pace": round(match.pace * match.vol, 2),

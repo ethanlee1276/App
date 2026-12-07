@@ -120,7 +120,9 @@ def test_the_form_says_each_teams_last_games_in_goals_and_where_it_plays():
 
 def test_the_sections_sit_in_the_researchs_order_and_the_build_fills_the_meeting():
     keys = [s["key"] for s in _report()["sections"]]
-    for a, b in (("goalies", "lines"), ("lines", "watch"), ("watch", "meetings")):
+    # in the NFL's order (gamereport.REPORT_ORDER, 7 December 2026): the last meeting with the facts, the goalies and
+    # the lines with the tape, who is out, then the players to watch
+    for a, b in (("meetings", "goalies"), ("goalies", "lines"), ("lines", "injuries"), ("injuries", "watch")):
         assert keys.index(a) < keys.index(b), keys
     src = (ROOT / "nhl_build.py").read_text(encoding="utf-8")
     assert "_hm(conn, _gd[\"home\"], _gd[\"away\"], date)" in src and '_gd["last_meeting"] = _m' in src

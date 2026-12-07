@@ -1058,7 +1058,7 @@
     }
     el.innerHTML = `<div class="sg-grid">${lineScore}
       <section class="sg-panel"><h4>Runs and leads</h4><ul class="sg-list scr-flow">${flow.join("")}</ul></section>
-      ${stars ? `<section class="sg-panel"><h4>Best on the night <small>by the box score's own sum</small></h4><ol class="sg-list srk-stars">${stars}</ol></section>` : ""}
+      ${stars ? `<section class="sg-panel"><h4>Best in the game <small>by the box score's own sum</small></h4><ol class="sg-list srk-stars">${stars}</ol></section>` : ""}
     </div>${lineups}`;
   }
 
@@ -1174,6 +1174,8 @@
     const anchors = [mk.p_home != null ? `${sim.home} win ${pct(mk.p_home, 1)} (the books, vig-free)` : "",
       mk.p_over != null ? `over ${total.toFixed(1)} ${pct(mk.p_over, 1)} (the prediction markets)` : "",
       mk.p_cover != null ? `${sim.home} cover ${pct(mk.p_cover, 1)} (the prediction markets; not fitted, the sim says ${pct(sim.p_home_cover, 1)})` : ""].filter(Boolean);
+    // the commonest finals (7 December 2026: every league's page carries them; a file played before has none)
+    const finals = (sim.finals || []).slice(0, 6).map(([a, h, c]) => `<li><b>${esc(sim.away)} ${a} – ${h} ${esc(sim.home)}</b><span>${pct(c / n, 1)}</span></li>`).join("");
     const pts = sim.points || {}, med = sim.median || {};
     // the one typical score (7 December): the typical game's own final, the list's card's; each side's median before
     const tg = (sim.replays || {}).typical || {};
@@ -1190,6 +1192,7 @@
         <section class="sg-panel"><h4>Total points <small>over ${total.toFixed(1)} in green; the shown game is lit</small></h4>
           <div class="sg-hist srk-hist" role="img" aria-label="How often each total came up">${tbars}</div>
           <div class="sg-hist-ax"><span>${th.length ? th[0][0] : ""}</span><span>${total.toFixed(1)}</span><span>${th.length ? th[th.length - 1][0] + 2 : ""}</span></div></section>
+        ${finals ? `<section class="sg-panel"><h4>Most common finals <small>a basketball final is a rare thing: each of these is one game in a few hundred</small></h4><ol class="sg-finals">${finals}</ol></section>` : ""}
       </div>
       <div class="sg-grid">${teamTable(0)}${teamTable(1)}</div>
       ${propRows ? `<section class="sg-panel sg-props"><h4>Our picks on this game, across the ${n.toLocaleString()} games

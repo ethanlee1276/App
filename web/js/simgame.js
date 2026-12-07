@@ -1926,6 +1926,66 @@
 
   /* Under the field: the scoring so far, the drives, the key moments once the
      game is over, and what the 10,000 games said. */
+  /* THE SAME PARTS ON EVERY LEAGUE'S PAGE (7 December 2026; Ethan: "every sports sim page looks a little different,
+     but we should be using all the same shit, and it should all look the same"). Basketball's, hockey's and baseball's
+     pages carry a line score and the night's best; football's had neither. The line score: each quarter's points off
+     the plays (an overtime column once one is played), the total the score so far. */
+  function lineScoreHTML(st, upto) {
+    const sim = st.sim, plays = st.game.plays, codes = [sim.away, sim.home];
+    const ends = [];
+    let last = [0, 0], maxQ = 4;
+    for (let j = 0; j <= upto && j < plays.length; j++) {
+      const r = plays[j];
+      maxQ = Math.max(maxQ, r[Q]);
+      ends[r[Q]] = [r[SA], r[SH]];
+      last = [r[SA], r[SH]];
+    }
+    const byQ = [];
+    let prev = [0, 0];
+    for (let q = 1; q <= maxQ; q++) {
+      if (!ends[q]) { byQ.push(null); continue; }
+      byQ.push([ends[q][0] - prev[0], ends[q][1] - prev[1]]);
+      prev = ends[q];
+    }
+    const heads = byQ.map((_, k) => `<th class="num">${esc(qText(k + 1))}</th>`).join("");
+    const row = (o) => `<tr><td><b>${esc(codes[o])}</b></td>${byQ.map((x) => `<td class="num">${x ? x[o] : ""}</td>`).join("")}<td class="num"><b>${last[o]}</b></td></tr>`;
+    return `<section class="sg-panel"><h4>Line score</h4><table class="sg-table"><thead><tr><th></th>${heads}<th class="num">T</th></tr></thead>
+      <tbody>${row(0)}${row(1)}</tbody></table></section>`;
+  }
+  /* THE GAME'S BEST, by the box score's own sum (as basketball's and baseball's and hockey's three stars): yards,
+     scores, catches and turnovers for the offense, sacks, takeaways and stops for the defense, kicks for the kicker. */
+  function bestHTML(st, upto) {
+    const sim = st.sim, codes = [sim.away, sim.home];
+    const box = boxThrough(st.game.plays, upto);
+    const byIdx = new Map((sim.players || []).map((p) => [p.i, p]));
+    const scored = [];
+    box.forEach((x, i) => {
+      const p = byIdx.get(i);
+      if (!p) return;
+      const v = x.py / 25 + 4 * x.ptd - 2 * x.pint + x.ry / 10 + 6 * x.rtd + x.recy / 10 + 6 * x.rectd + 0.5 * x.rec
+        + 2 * x.dsk + 3 * x.dint + 6 * x.dtd + 2 * x.ff + 0.5 * x.solo + 0.25 * x.ast + 0.5 * x.pd + 3 * x.fgm + x.xpm;
+      scored.push([v, i]);
+    });
+    scored.sort((a, b) => b[0] - a[0]);
+    const lineOf = (x) => {
+      const bits = [];
+      if (x.pa) bits.push(`${x.pc}/${x.pa}, ${x.py} pass yds${x.ptd ? `, ${x.ptd} TD` : ""}${x.pint ? `, ${x.pint} INT` : ""}`);
+      if (x.ra >= 3 || x.rtd) bits.push(`${x.ra} car, ${x.ry} yds${x.rtd ? `, ${x.rtd} TD` : ""}`);
+      if (x.rec) bits.push(`${x.rec} rec, ${x.recy} yds${x.rectd ? `, ${x.rectd} TD` : ""}`);
+      if (x.dsk || x.dint || x.solo + x.ast >= 5) {
+        bits.push([x.solo + x.ast ? `${x.solo + x.ast} tackles` : "", x.dsk ? `${x.dsk} sack${x.dsk === 1 ? "" : "s"}` : "",
+          x.dint ? `${x.dint} INT` : ""].filter(Boolean).join(", "));
+      }
+      if (x.fga || x.xpa) bits.push(`${x.fgm}/${x.fga} FG, ${x.xpm} XP`);
+      return bits.join(" · ");
+    };
+    const rows = scored.slice(0, 3).filter(([v]) => v > 0).map(([, i], n) => {
+      const p = byIdx.get(i), x = box.get(i);
+      return `<li><span class="srk-star">${"★".repeat(3 - n)}</span><b>${esc(p.name)}</b> <small>${esc(codes[p.side])} · ${esc(p.pos)} · ${esc(lineOf(x))}</small></li>`;
+    }).join("");
+    return rows ? `<section class="sg-panel"><h4>Best in the game <small>by the box score's own sum</small></h4><ol class="sg-list srk-stars">${rows}</ol></section>` : "";
+  }
+
   function renderMore(st, upto) {
     const el = st.el.querySelector("#sg-more");
     if (!el) return;
@@ -1984,9 +2044,11 @@
       }).join("");
     }
     el.innerHTML = `<div class="sg-grid">
+        ${lineScoreHTML(st, upto)}
         <section class="sg-panel"><h4>Scoring</h4>${scores.length ? `<ol class="sg-list">${scores.join("")}</ol>` : `<p class="sg-quiet">No points yet.</p>`}</section>
         <section class="sg-panel"><h4>Drives <small>newest first</small></h4>${driveRows ? `<ol class="sg-list">${driveRows}</ol>` : `<p class="sg-quiet">The opening kickoff is next.</p>`}</section>
         ${moments ? `<section class="sg-panel"><h4>Key moments <small>the biggest swings in win probability — tap to see the play</small></h4><ol class="sg-list">${moments}</ol></section>` : ""}
+        ${over ? bestHTML(st, upto) : ""}
       </div>
       ${statsHTML(st)}`;
     el.querySelectorAll("[data-sg-at]").forEach((b) => b.addEventListener("click", () => {
@@ -2024,6 +2086,12 @@
       return `<span class="sg-bar${m === clamp(shown, -30, 30) ? " here" : ""}" style="height:${hgt.toFixed(1)}%;--c:${esc(col)}" title="${m > 0 ? `${sim.home} by ${m}` : m < 0 ? `${sim.away} by ${-m}` : "Tied"}: ${pct(c / n, 1)}"></span>`;
     }).join("");
     const lineAt = clamp(-spread, -30, 30);
+    // the totals, as bars (three points a bar, as basketball's): over the line in green, the shown game lit
+    const th = (sim.total_hist || []).slice().sort((a, b) => a[0] - b[0]);
+    const tt = Math.max(...th.map(([, c]) => c), 1), ntt = th.reduce((a, [, c]) => a + c, 0) || 1;
+    const gameTotal = st.game.home + st.game.away;
+    const tbars = th.map(([b, c]) => `<span class="sg-bar${gameTotal >= b && (gameTotal < b + 3 || b >= 90) ? " here" : ""}" style="height:${(c / tt * 100).toFixed(1)}%;--c:${b + 1.5 > total ? "#4ade80" : "#9aa"}"
+        title="${b}–${b + 2} points: ${pct(c / ntt, 1)}"></span>`).join("");
     const finals = (sim.finals || []).slice(0, 6).map(([a, h, c]) => `<li><b>${esc(sim.away)} ${a} – ${h} ${esc(sim.home)}</b><span>${pct(c / (sim.trials || 1), 1)}</span></li>`).join("");
     // the players' ranges
     const pl = (sim.players || []).filter((p) => p.pos !== "K");
@@ -2089,6 +2157,9 @@
           <div class="sg-hist-ax"><span>${esc(codes[0])} by 30+</span><span>tied</span><span>${esc(codes[1])} by 30+</span></div>
           <p class="sg-quiet">Our final (the typical game): ${esc(sim.away)} ${typOf(sim)[0]}, ${esc(sim.home)} ${typOf(sim)[1]} · average ${sim.points.away.toFixed(1)}–${sim.points.home.toFixed(1)}
             (the line says ${sim.implied.away.toFixed(1)}–${sim.implied.home.toFixed(1)})</p></section>
+        ${tbars ? `<section class="sg-panel"><h4>Total points <small>over ${total.toFixed(1)} in green; the shown game is lit</small></h4>
+          <div class="sg-hist srk-hist" role="img" aria-label="How often each total came up">${tbars}</div>
+          <div class="sg-hist-ax"><span>${th[0][0]}</span><span>${total.toFixed(1)}</span><span>${th[th.length - 1][0] + 2}</span></div></section>` : ""}
         <section class="sg-panel"><h4>Most common finals</h4><ol class="sg-finals">${finals}</ol></section>
       </div>
       <div class="sg-grid">
@@ -3797,5 +3868,5 @@
       builderHTML, wxPlayWords, wxTagOf,
       buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,
       decorate, picksNowHTML, withGameLegs, buildLegWords, movedNote, listHTML, renderBox, touchOf, recapOf,
-      finalsHTML, showFinals, holdShape, holdTall } };
+      finalsHTML, showFinals, holdShape, holdTall, lineScoreHTML, bestHTML } };
 })();

@@ -852,6 +852,39 @@
     el.innerHTML = `${parts.teamStats || ""}<div class="srk-boxes">${parts.boxes || ""}</div>${extra}`;
   }
 
+  /* THE LINE SCORE (7 December 2026; Ethan: every sport's sim page should carry the same parts): each period's goals
+     off the goals so far, as basketball's and baseball's pages carry theirs; overtime once it is played, and the
+     shootout's one goal to its winner once it is decided (a shootout try's own tally is the shootout's, not the game's). */
+  function lineScoreHTML(st) {
+    const sim = st.sim, rows = st.game.plays, codes = [sim.away, sim.home];
+    const per = [], so = [0, 0];
+    let reached = 1, shootout = false;
+    for (let j = 0; j <= st.i && j < rows.length; j++) {
+      const r = rows[j];
+      if (r[KIND] === SO) { shootout = true; so[0] = Number(r[SA]) || 0; so[1] = Number(r[SH]) || 0; continue; }
+      const p = Number(r[PER]) || 1;
+      if (sim.playoff || p <= 4) reached = Math.max(reached, p);
+      if (r[KIND] === GOAL) {
+        if (!per[p]) per[p] = [0, 0];
+        per[p][r[SIDE]]++;
+      }
+    }
+    // the three periods always; a period not reached yet stands empty, as basketball's quarters do
+    const cols = [];
+    for (let p = 1; p <= Math.max(3, reached); p++) cols.push([perShort(p, sim), p <= reached ? per[p] || [0, 0] : null]);
+    const over = st.i >= rows.length - 1;
+    const tot = [0, 1].map((o) => cols.reduce((a, [, g]) => a + (g ? g[o] : 0), 0));
+    if (shootout) {
+      const w = over && so[0] !== so[1] ? (so[1] > so[0] ? 1 : 0) : -1;
+      cols.push(["SO", w < 0 ? null : [w === 0 ? 1 : 0, w === 1 ? 1 : 0]]);
+      if (w >= 0) tot[w] += 1;
+    }
+    const heads = cols.map(([h]) => `<th class="num">${esc(h)}</th>`).join("");
+    const row = (o) => `<tr><td><b>${esc(codes[o])}</b></td>${cols.map(([, g]) => `<td class="num">${g ? g[o] : ""}</td>`).join("")}<td class="num"><b>${tot[o]}</b></td></tr>`;
+    return `<section class="sg-panel"><h4>Line score</h4><table class="sg-table"><thead><tr><th></th>${heads}<th class="num">T</th></tr></thead>
+      <tbody>${row(0)}${row(1)}</tbody></table></section>`;
+  }
+
   /* The game so far, in words: its goals, its penalties and, once it is over, its three stars and the shootout. */
   function renderSummary(st) {
     const el = st.el.querySelector("#srk-summary");
@@ -894,6 +927,7 @@
       }).join("");
     }
     el.innerHTML = `<div class="sg-grid">
+      ${lineScoreHTML(st)}
       <section class="sg-panel"><h4>Scoring</h4>${goals.length ? `<ol class="sg-list">${goals.join("")}</ol>` : `<p class="sg-quiet">No goals yet.</p>`}</section>
       <section class="sg-panel"><h4>Penalties</h4>${pens.length ? `<ol class="sg-list">${pens.join("")}</ol>` : `<p class="sg-quiet">None called yet.</p>`}</section>
       ${shoot.length ? `<section class="sg-panel"><h4>Shootout</h4><ol class="sg-list">${shoot.join("")}</ol></section>` : ""}
@@ -1048,6 +1082,6 @@
   }
 
   window.QBSimRink = { mount, build, recapOf,
-    _test: { kindAvgHTML, kindCount, decode, tally, boxOf, stateFor, rowAt, leftIn, perWord, bannerFor, unitName, statsHTML, dOf, picksNowHTML,
+    _test: { lineScoreHTML, kindAvgHTML, kindCount, decode, tally, boxOf, stateFor, rowAt, leftIn, perWord, bannerFor, unitName, statsHTML, dOf, picksNowHTML,
       renderIce, touchOf, nextOn, recapOf } };
 })();

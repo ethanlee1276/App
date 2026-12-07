@@ -959,7 +959,7 @@
     }
     el.innerHTML = `${lineScore}<div class="sg-grid">
       <section class="sg-panel"><h4>Scoring plays</h4>${scoring ? `<ul class="sg-list sdm-scoring">${scoring}</ul>` : `<p class="sg-quiet">No runs yet.</p>`}</section>
-      ${stars ? `<section class="sg-panel"><h4>Best on the night <small>by the box score's own sum</small></h4><ol class="sg-list srk-stars">${stars}</ol></section>` : ""}
+      ${stars ? `<section class="sg-panel"><h4>Best in the game <small>by the box score's own sum</small></h4><ol class="sg-list srk-stars">${stars}</ol></section>` : ""}
     </div>`;
   }
 
@@ -1047,6 +1047,8 @@
     // the one typical score (7 December): the typical game's own final, the list's card's; each side's median before
     const tg = (sim.replays || {}).typical || {};
     const typ = tg.away != null && tg.home != null ? [tg.away, tg.home] : [med.away, med.home];
+    // the commonest finals (7 December 2026: every league's page carries them, as hockey's and football's did)
+    const finals = (sim.finals || []).slice(0, 6).map(([a, h, c]) => `<li><b>${esc(sim.away)} ${a} – ${h} ${esc(sim.home)}</b><span>${pct(c / n, 1)}</span></li>`).join("");
     return `<div class="sg-said">
       <h4>What the ${n.toLocaleString()} games said</h4>
       <div class="sg-tiles">${tiles}</div>
@@ -1059,6 +1061,7 @@
         <section class="sg-panel"><h4>Total runs <small>over ${total.toFixed(1)} in green; the shown game is lit</small></h4>
           <div class="sg-hist srk-hist" role="img" aria-label="How often each total came up">${tbars}</div>
           <div class="sg-hist-ax"><span>0</span><span>${total.toFixed(1)}</span><span>${th.length ? `${th.length - 1}+` : ""}</span></div></section>
+        ${finals ? `<section class="sg-panel"><h4>Most common finals</h4><ol class="sg-finals">${finals}</ol></section>` : ""}
       </div>
       <div class="sg-grid">${teamTables(0)}${teamTables(1)}</div>
       ${propRows ? `<section class="sg-panel sg-props"><h4>Our picks on this game, across the ${n.toLocaleString()} games

@@ -187,7 +187,7 @@ def test_the_form_says_each_teams_record_margin_and_where_it_plays():
 
 def test_the_last_meeting_is_the_precedent_with_who_was_missing():
     text = R.to_text(_report())
-    assert "THE LAST MEETING" in text, text
+    assert "WHEN THEY LAST MET" in text, text
     assert "Oct. 30: the Celtics beat the Heat 112-101 on the road." in text, text
     assert "The Celtics' leading scorers: Jayson Tatum (31 points) and Jaylen Brown (24 points)." in text, text
     assert "The Heat played without Norman Powell that night." in text, text
@@ -196,7 +196,9 @@ def test_the_last_meeting_is_the_precedent_with_who_was_missing():
 def test_the_sections_sit_in_the_researchs_order_and_the_build_fills_them():
     rep = _report()
     keys = [s["key"] for s in rep["sections"]]
-    for a, b in (("script", "absences"), ("absences", "meetings")):
+    # every league's report in the NFL's order now (gamereport.REPORT_ORDER, 7 December 2026: "the game report
+    # pages ... look different between sports"): the last meeting with the facts, who is out, then how it should go
+    for a, b in (("meetings", "absences"), ("absences", "script")):
         assert keys.index(a) < keys.index(b), keys
     src = (ROOT / "nba_build.py").read_text(encoding="utf-8")
     assert "_gr_research(" in src and "gone=gone, vacancy=_vacancy, prof=_prof, conn=conn" in src

@@ -6136,6 +6136,23 @@ def one_verdict(c: Ctx) -> int:
         return 0
 
 
+#: ONE ORDER FOR EVERY LEAGUE'S REPORT (7 December 2026; Ethan: "the game report pages ... look different between
+#: sports, so we need to fix that"). Each league's sections are still written in its own order (a later one may read
+#: what an earlier one found) and shown in the NFL's, the report he calls dialed in: the facts, the last meeting, the
+#: line, how the teams rank and play (basketball's tape and who carries each side, hockey's tape, goalies and lines,
+#: baseball's pitching), who is out, the matchups, how the game could go, the players to watch, the parlays, the
+#: weather, then what to check before the start. A section the order does not name keeps its place after these.
+REPORT_ORDER = ("swing", "facts", "meetings", "market", "rankings", "tape", "pitching", "identity", "carry", "goalies",
+                "lines", "passrun", "injuries", "absences", "matchups", "defense", "angles", "trenches", "redzone",
+                "context", "script", "scripts", "watch", "parlays", "weather", "before")
+
+
+def report_order(built: dict) -> dict:
+    """``built`` (section key: section) in REPORT_ORDER, the unnamed after in their own order."""
+    rank = {k: i for i, k in enumerate(REPORT_ORDER)}
+    return {k: built[k] for k in sorted(built, key=lambda k: rank.get(k, len(REPORT_ORDER)))}
+
+
 def finish(c: Ctx, sections_fns, short_fn) -> dict:
     """The report: every section that has something to say, the short
     version written last from what they found and put first, what changed
@@ -6162,6 +6179,7 @@ def finish(c: Ctx, sections_fns, short_fn) -> dict:
         _parlays_from_picks(c, built)
         built["parlays"] = sec_parlays(c)
         built = {k: v for k, v in built.items() if v}
+    built = report_order(built)
     short = short_fn(c, built)
     moved = sec_changes(c)
     # The watch's news and injury moves, under what changed (sec_news).
