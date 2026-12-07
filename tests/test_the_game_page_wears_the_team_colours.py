@@ -55,6 +55,10 @@ DETAIL = (ROOT / "web" / "js" / "detail.js").read_text(encoding="utf-8")
 APP = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
 CSS = (ROOT / "web" / "css" / "detail.css").read_text(encoding="utf-8")
 GP = DETAIL[DETAIL.rindex("/*", 0, DETAIL.index("   THE GAME PAGE IN THE CLUBS' COLOURS")):]
+# The Live tab's helpers moved from app.js to the end of detail.js (7 December 2026) are not the game page's;
+# the stubs below stand in for the one it asks (pbpParkHeadHTML).
+if "\n/* MOVED FROM app.js (7 December 2026)" in GP:
+    GP = GP[:GP.index("\n/* MOVED FROM app.js (7 December 2026)")]
 # Each side's timeouts left, which the compact bar draws (they sit with the
 # score block, above this section).
 GP += "\n" + "".join(DETAIL[DETAIL.index(f"function {n}("):DETAIL.index("\n}\n", DETAIL.index(f"function {n}(")) + 3]

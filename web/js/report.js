@@ -1110,13 +1110,6 @@
     return [[n("won"), "in"], [n("lost"), "missed"], [n("push"), "pushed"], [left, "to go"]]
       .filter(([k]) => k).map(([k, w]) => `${k} ${w}`).join(" · ");
   }
-  function livePicksHTML(g, key) {
-    const picks = g.picks || [];
-    if (!picks.length) return "";
-    return `<div class="grl-sub"><b>Picks</b><span class="mini">${picks.length}</span><span class="grl-sub-st">${
-        escapeHtml(pickTally(picks))}</span></div>
-      <ol class="grl-legs grl-picks">${picks.map((p, i) => liveLegHTML(p, `${key}|p${i}`, { tags: pickTags(p) })).join("")}</ol>`;
-  }
   // How a game's tickets stand: "1 won · 2 alive · 3 lost".
   function ticketTally(tickets) {
     return ["won", "alive", "lost", "push"].map((s) => [tickets.filter((t) => t.state === s).length, s])
@@ -1144,17 +1137,42 @@
     const score = !veiled && g.away_score != null && g.home_score != null
       ? `${escapeHtml(g.away)} ${escapeHtml(String(g.away_score))} – ${escapeHtml(String(g.home_score))} ${escapeHtml(g.home)}`
       : `${escapeHtml(g.away)} at ${escapeHtml(g.home)}`;
-    const tickets = g.tickets || [];
+    const tickets = g.tickets || [], picks = g.picks || [];
     // ONE GAME, EVERY BET ITS REPORT POSTED (7 December 2026): its picks, then its tickets, under one head that says
-    // the game is being played (the tab's own live mark, beside the clock).
-    const parlays = tickets.length ? `<div class="grl-sub"><b>Parlays</b><span class="mini">${tickets.length}</span><span class="grl-sub-st">${
-        escapeHtml(ticketTally(tickets))}</span></div>${tickets.map((t, i) => liveTicketHTML(t, `${key}|${t.kind}${i}`)).join("")}` : "";
+    // the game is being played (the tab's own live mark, beside the clock). COMPACT on the Live tab (``opts.show``:
+    // Ethan, "a compact menu that shows one or 2 then u gotta click down too see the rest"): its first picks, and the
+    // rest with its tickets a tap away, in a fold the tab keeps open across its redraws (``opts.open``).
+    const show = (opts && opts.show) || 0;
+    const fold = (k, summary, inner) => {
+      const fk = `rl:${league}:${g.away}@${g.home}:${k}`;
+      const open = opts && typeof opts.open === "function" && opts.open(fk);
+      return inner ? `<details class="lv-more grl-more" data-lv="${escapeAttr(fk)}"${open ? " open" : ""}><summary>${
+        summary}</summary>${inner}</details>` : "";
+    };
+    const pickRows = (a, b) => picks.slice(a, b).map((p, i) => liveLegHTML(p, `${key}|p${i + a}`, { tags: pickTags(p) })).join("");
+    const ticketRows = (a, b) => tickets.slice(a, b).map((t, i) => liveTicketHTML(t, `${key}|${t.kind}${i + a}`)).join("");
+    const picksHead = picks.length ? `<div class="grl-sub"><b>Picks</b><span class="mini">${picks.length}</span><span class="grl-sub-st">${
+        escapeHtml(pickTally(picks))}</span></div>` : "";
+    const parlaysHead = tickets.length ? `<div class="grl-sub"><b>Parlays</b><span class="mini">${tickets.length}</span><span class="grl-sub-st">${
+        escapeHtml(ticketTally(tickets))}</span></div>` : "";
+    const list = (rows) => rows ? `<ol class="grl-legs grl-picks">${rows}</ol>` : "";
+    let body;
+    if (!show) body = picksHead + list(pickRows(0)) + parlaysHead + ticketRows(0);
+    else if (picks.length) {
+      const more = Math.max(0, picks.length - show);
+      const words = [more ? `${more} more ${more === 1 ? "pick" : "picks"}` : "",
+        tickets.length ? (tickets.length === 1 ? "the parlay" : `the ${tickets.length} parlays`) : ""].filter(Boolean).join(" and ");
+      body = picksHead + list(pickRows(0, show)) + fold("more", `Show ${words}`, list(pickRows(show)) + parlaysHead + ticketRows(0));
+    } else {
+      const more = tickets.length - 1;
+      body = parlaysHead + ticketRows(0, 1) + fold("more", `Show ${more} more ${more === 1 ? "parlay" : "parlays"}`, ticketRows(1));
+    }
     return `<div class="card grl-game${live ? " live" : ""}">
       <div class="grl-game-h"><b>${score}</b>${live && !veiled ? `<span class="grl-on"><span class="live-dot"></span>Live</span>` : ""}<span class="grl-clock${live ? " live" : ""}">${
         escapeHtml(veiled ? "Spoiler-free" : g.clock || (live ? "Live" : "Final"))}</span><span class="grl-lg">${
         escapeHtml(String(league).toUpperCase())}</span></div>
       ${veiled ? `<p class="gr-note">You saved this game for later, so its bets wait with it: open the game to see them.</p>`
-        : livePicksHTML(g, key) + parlays}</div>`;
+        : body}</div>`;
   }
   function liveTickets(doc, opts) {
     if (!doc || doc.locked || !(doc.tickets > 0 || doc.picks > 0)) return "";
@@ -1175,10 +1193,18 @@
     const games = (((doc.leagues || []).find((x) => x.league === league) || {}).games || []);
     if (!games.length) return "";
     const on = games.filter((g) => g.state === "live"), done = games.filter((g) => g.state !== "live");
-    const fold = done.length ? `<details class="lv-done grl-done"${on.length ? "" : " open"}><summary>${done.length} finished ${
+    // A fold the Live tab keeps as the reader left it (opts.open), closed by default, the finals open while no game is.
+    const open = (k, dflt) => (opts && typeof opts.open === "function" ? opts.open(k, dflt) : dflt);
+    const show = (opts && opts.show) || on.length;
+    const draw = (list) => list.map((g) => liveGameHTML(g, league, opts)).join("");
+    const more = on.length > show ? `<details class="lv-more" data-lv="${escapeAttr(`rl:${league}:games`)}"${
+        open(`rl:${league}:games`, false) ? " open" : ""}><summary>Show ${on.length - show} more ${
+        on.length - show === 1 ? "game" : "games"}</summary>${draw(on.slice(show))}</details>` : "";
+    const fold = done.length ? `<details class="lv-done grl-done" data-lv="${escapeAttr(`rl:${league}:done`)}"${
+        open(`rl:${league}:done`, !on.length) ? " open" : ""}><summary>${done.length} finished ${
         done.length === 1 ? "game" : "games"} — waiting on the official result<span class="lv-done-note">graded on the Record page</span></summary>${
-        done.map((g) => liveGameHTML(g, league, opts)).join("")}</details>` : "";
-    return `<div class="grl grl-panel">${on.map((g) => liveGameHTML(g, league, opts)).join("")}${fold}</div>`;
+        draw(done)}</details>` : "";
+    return `<div class="grl grl-panel">${draw(on.slice(0, show))}${more}${fold}</div>`;
   }
   /* THE LIVE TAB'S REPORT PANEL FROM ONE READ (app.js renderLivePicks): the league's games drawn (`liveLeague`, ""
      when it has none), the games drawn ("AWAY@HOME": the journal's rows of those are not drawn a second time), how

@@ -9562,6 +9562,10 @@ a.ask-chip.web:hover { color: var(--text); border-color: transparent; }
    shown; then the corners they will see. */
 
 
+/* The rest of a Live tab list, a tap away (2026-12-07: the first LIVE_SHOW rows shown, app.js renderLivePicks). */
+.lv-more > summary { cursor: pointer; padding: 10px 14px; font-size: var(--fs-sm); font-weight: 700;
+  color: var(--brand); list-style-position: inside; }
+.lv-more[open] > summary { color: var(--text-mute); }
 /* Finished bets on the Live tab: one closed line under the list (2026-09-24). */
 .lv-done { border-top: var(--hairline) solid var(--border-soft); }
 .lv-done > summary { cursor: pointer; padding: 10px 14px; font-size: var(--fs-sm);

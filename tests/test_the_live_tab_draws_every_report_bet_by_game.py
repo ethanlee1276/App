@@ -261,13 +261,39 @@ def test_a_game_is_one_card_its_picks_then_its_tickets():
 
 def test_the_finished_games_fold_under_one_line():
     html = _league(_doc(state="final", dal="live"))
-    assert html.index("<b>DAL 3 – 14 SEA</b>") < html.index('<details class="lv-done grl-done">')
-    assert "1 finished game — waiting on the official result" in html
-    assert '<details class="lv-done grl-done" open>' not in html, "folded while a game is still being played"
+    assert html.index("<b>DAL 3 – 14 SEA</b>") < html.index('<details class="lv-done grl-done" data-lv="rl:nfl:done">')
+    assert "1 finished game — waiting on the official result" in html, "folded while a game is still being played"
     done = _league(_doc(state="final"))
-    assert '<details class="lv-done grl-done" open>' in done, "nothing being played: the finals shown open"
+    assert '<details class="lv-done grl-done" data-lv="rl:nfl:done" open>' in done, \
+        "nothing being played: the finals shown open"
     assert '<span class="grl-clock">Final</span>' in done and "grl-on" not in done
     assert _league({"locked": True, "tickets": 3, "picks": 8}) == "" and _league({}) == ""
+
+
+def test_on_the_live_tab_a_game_shows_its_first_picks_and_folds_the_rest():
+    """Ethan, 7 December 2026: "make them all in a compact menu that shows one or 2 then u gotta click down too see
+    the rest of them". With ``show`` (the Live tab's LIVE_SHOW) a game draws its first picks and folds the rest with
+    its tickets; a fold the reader opened stays open (``open``), keyed by its game."""
+    doc = _doc()
+    def draw(opts):
+        out = _node(STUBS + REPORT_JS + f"\nprocess.stdout.write(window.QBReport.liveLeague({json.dumps(doc)}, 'nfl', {opts}));")
+        return " ".join(out.split())
+    shut = draw("{ show: 2, open: () => false }")
+    head, fold = shut.split('<details class="lv-more grl-more" data-lv="rl:nfl:HOU@PIT:more">')
+    assert head.count('<li class="grl-leg') == 2 and "<b>C.J. Stroud</b>" in head and "<b>Parlays</b>" not in head
+    assert fold.startswith("<summary>Show 5 more picks and the 3 parlays</summary>")
+    assert fold.count('<div class="grl-t s-') == 3 and "<b>Parlays</b>" in fold
+    opened = draw("{ show: 2, open: (k) => k === 'rl:nfl:HOU@PIT:more' }")
+    assert '<details class="lv-more grl-more" data-lv="rl:nfl:HOU@PIT:more" open>' in opened
+    # A game with tickets and no pick shows its first ticket and folds the rest.
+    doc2 = json.loads(json.dumps(doc))
+    for lg in doc2["leagues"]:
+        for g in lg["games"]:
+            g.pop("picks", None)
+    only = " ".join(_node(STUBS + REPORT_JS + "\nprocess.stdout.write(window.QBReport.liveLeague("
+                          f"{json.dumps(doc2)}, 'nfl', {{ show: 2 }}));").split())
+    first, rest = only.split('data-lv="rl:nfl:HOU@PIT:more">')
+    assert first.count('<div class="grl-t s-') == 1 and rest.startswith("<summary>Show 2 more parlays</summary>")
 
 
 def _panel(doc, rows, sport="nfl", loaded=True):
@@ -319,6 +345,8 @@ def test_the_report_panel_draws_the_followed_game_once_and_keeps_the_games_to_co
     assert tail.count("<b>C.J. Stroud</b>") == 2, "the game's own pick, and his leg of its two-leg ticket"
     assert "CeeDee Lamb OVER 5.5 Receptions" in tail and "UPCOMING" in tail, "a game still to come keeps its row"
     assert "1 game followed live (7 picks, 3 parlays) and 1 pick on games still to come" in tail
+    # Compact: the game's first two picks, the rest with its tickets a tap away.
+    assert '<details class="lv-more grl-more" data-lv="rl:nfl:HOU@PIT:more"><summary>Show 5 more picks' in tail
     assert got["ticked"] == 1, "a followed game's numbers tick on each draw"
     # The section's mark is the live one while a followed game is played.
     head = html[:html.index("Game report bets") + 20]
@@ -345,6 +373,11 @@ def test_the_scoreboards_place_keeps_only_the_lock_and_a_new_read_redraws_the_pa
     assert "!doc || !(doc.tickets > 0 || doc.picks > 0) || !doc.locked ? \"\" : reportLiveLockHTML(doc)" in draw
     assert "if (mine !== _rl.panel) {" in draw and "renderLivePicks();" in draw
     assert "const RL_MS = 15000;" in APP, "asked every fifteen seconds while a followed game is played"
+    assert "const LIVE_SHOW = 2;" in APP and "const _lvOpen = new Map();" in APP
+    body = APP[APP.index("function renderLivePicks()"):APP.index("function renderTeamForm()")]
+    assert 'host.addEventListener("toggle", (e) => {' in body and "lvOpen.set(k, !!e.target.open);" in body, \
+        "a fold the reader opened stays open while the tab redraws"
+    assert "const shown = active.slice(0, liveShow), rest = active.slice(liveShow);" in body
     assert "liveTickets, liveGame, liveLeague, livePanel,\n    parlayBet };" in REPORT_JS
     css = (ROOT / "web" / "css" / "report.css").read_text(encoding="utf-8")
     for rule in (".grl-on {", ".grl-sub {", ".grl-tag.read {", ".grl-panel {"):

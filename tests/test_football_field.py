@@ -47,10 +47,15 @@ sys.path.insert(0, str(ROOT))
 APP = (ROOT / "web" / "js" / "app.js").read_text()
 
 
+# The game page's own helpers live in its room since they moved out of app.js (pbpParkHeadHTML, 2026-12-07).
+DETAIL = (ROOT / "web" / "js" / "detail.js").read_text()
+
+
 def _fn(name):
-    i = APP.index(f"function {name}(")
-    ends = [APP.find(m, i + 10) for m in ("\nfunction ", "\nasync function ", "\nconst ", "\nlet ", "\n/* ")]
-    return APP[i:min([e for e in ends if e != -1])]
+    src = APP if f"function {name}(" in APP else DETAIL
+    i = src.index(f"function {name}(")
+    ends = [src.find(m, i + 10) for m in ("\nfunction ", "\nasync function ", "\nconst ", "\nlet ", "\n/* ")]
+    return src[i:min([e for e in ends if e != -1] or [len(src)])]
 
 
 def _const(name):

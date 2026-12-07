@@ -6416,8 +6416,24 @@ function renderLivePicks() {
      journal's rows stay for a game not under way yet, and for any game the read does not follow. */
   // The panel's games, their keys and its last line are js/report.js's (livePanel), loaded with the read's first bet.
   const rlR = typeof window !== "undefined" ? window.QBReport : null;
+  /* The folds each list keeps (7 December 2026: "a compact menu that shows one or 2 then u gotta click down too see
+     the rest"): LIVE_SHOW rows shown, the rest under one line; one a reader opened, or closed, stays so while the
+     tab redraws every few seconds, by its key, until the page is left (`_lvOpen`). */
+  const lvOpen = typeof _lvOpen !== "undefined" ? _lvOpen : new Map();
+  const liveShow = typeof LIVE_SHOW !== "undefined" ? LIVE_SHOW : 2;
+  const lvIs = (k, dflt = false) => (lvOpen.has(k) ? lvOpen.get(k) : dflt);
+  const lvFold = (k, summary, inner, cls = "lv-more") => inner
+    ? `<details class="${cls}" data-lv="${k}"${lvIs(k) ? " open" : ""}><summary>${summary}</summary>${inner}</details>` : "";
+  if (host.addEventListener && !host._lvWired) {
+    host._lvWired = true;
+    host.addEventListener("toggle", (e) => {
+      const k = e.target && e.target.dataset && e.target.dataset.lv;
+      if (k) lvOpen.set(k, !!e.target.open);
+    }, true);
+  }
   const rl = typeof _rl !== "undefined" && rlR && rlR.livePanel
-    ? rlR.livePanel(_rl.doc, state.sport, { spoiled: typeof spoiledG === "function" ? spoiledG : null, lg: lgCode }) : null;
+    ? rlR.livePanel(_rl.doc, state.sport, { spoiled: typeof spoiledG === "function" ? spoiledG : null, lg: lgCode,
+                                             show: liveShow, open: lvIs }) : null;
   const rlHTML = rl ? rl.html : "";
   const reportLeft = rlHTML ? reportRows.filter((r) => !(r.game && rl.keys.includes(`${r.game.away}@${r.game.home}`)))
     : reportRows;
@@ -6775,11 +6791,14 @@ function renderLivePicks() {
     : r.phase === "live" ? 1 : 2);
   // ``lead``: what the panel draws above its rows (the report panel's followed games, js/report.js liveLeague),
   // with ``leadLive`` of them being played; a panel with a lead and no row of its own draws no empty card.
-  const panel = (list, title, sub, empty, foot, lead = "", leadLive = 0) => {
+  /* COMPACT LISTS (7 December 2026; Ethan: "make them all in a compact menu that shows one or 2 then u gotta click
+     down too see the rest of them"). Each list shows its first LIVE_SHOW running rows and folds the rest, and its
+     finished ones, under one line each; a fold a reader opened stays open while the tab redraws (`lvFold`). */
+  const panel = (list, title, sub, empty, foot, lead = "", leadLive = 0, key = "") => {
     const active = list.filter((r) => r.phase !== "final");
     active.sort((a, b) => band(a) - band(b));   // stable: the list's order holds inside a band
     const done = list.filter((r) => r.phase === "final");
-    const n = active.filter((r) => r.phase === "live").length + leadLive;
+    const n = active.filter((r) => r.phase === "live").length + leadLive;   // the live dot: live bets only
     const head = `
     <div class="section-title">${n
         ? `<span style="color:var(--bad)">${icon('dot')}</span>`
@@ -6787,14 +6806,14 @@ function renderLivePicks() {
       <span class="sub">— ${sub}</span></div>${lead}`;
     if (lead && !list.length) return `${head}
     <p class="list-note" style="padding:0 2px 12px;margin:0">${foot}</p>`;
+    const shown = active.slice(0, liveShow), rest = active.slice(liveShow);
     return `${head}
     <div class="card" style="padding:0;--tone:${n ? "var(--bad)" : "var(--brand)"}">
-      ${active.length ? active.map(rowHTML).join("")
+      ${active.length ? shown.map(rowHTML).join("") + lvFold(`${key}:more`, `Show ${rest.length} more`, rest.map(rowHTML).join(""))
         : `<p style="padding:12px 14px;margin:0;color:var(--text-mute)">${done.length
             ? `Nothing still playing — every bet on this card has finished.` : empty}</p>`}
-      ${done.length ? `<details class="lv-done"><summary>${done.length} finished — waiting on
-          the official result<span class="lv-done-note">graded on the Record page</span></summary>
-          ${done.map(rowHTML).join("")}</details>` : ""}
+      ${done.length ? lvFold(`${key}:done`, `${done.length} finished — waiting on
+          the official result<span class="lv-done-note">graded on the Record page</span>`, done.map(rowHTML).join(""), "lv-done") : ""}
       <p class="list-note" style="padding:8px 14px 10px;margin:0">${foot}</p>
     </div>`;
   };
@@ -6830,7 +6849,27 @@ function renderLivePicks() {
         records below. A day when nothing cleared has no row here.</p>
     </div>`;
 
-  host.innerHTML = potdPanel + panel(edge, "Open edge bets",
+  /* THE ORDER (7 December 2026; Ethan: "on the live page, put the game report bets first, then the most likely
+     bets, then the edge bets"): the day's pick, then the game reports' bets, Most Likely, Edge. */
+  host.innerHTML = potdPanel + panel(reportLeft, "Game report bets",
+    `every bet a game report posted on today’s card, game by game: its card’s picks,
+      its matchup reads’, its breakout and fade picks, and its parlays leg by leg, each
+      followed live from kickoff to the final. A game not started yet lists its picks as
+      they were journaled.`,
+    `No open ${escapeHtml(leagueNow)} game report picks on today’s card — a report’s picks journal when its report posts.`,
+    `${rlHTML ? rl.foot(reportLeft.length) : `${plural(reportRows.length, "game report pick")} on today’s card. A report’s
+        card pick is a Most Likely pick too, so it is in that panel as well.`}${rl ? rl.also : ""}`, rlHTML, rlHTML ? rl.live : 0, "report")
+  + panel(likely, "Open Most Likely bets",
+    likelyStaked
+      ? `the likelihood board’s rows, tracked the same way — a read on who hits,
+      staked with real money on this league and graded on its own book.`
+      : `the likelihood board’s rows, tracked the same way — a read on who hits,
+      journaled at a flat stake with no dollar exposure, graded on its own book.`,
+    `No open ${escapeHtml(leagueNow)} Most Likely bets on today’s card — rows journal from the Most Likely board when it publishes.`,
+    `${plural(likely.length, "Most Likely row")} on today’s card. These are ranked by measured
+        likelihood, not by edge against the price, and settle on the likelihood book
+        the Record page keeps separately.`, "", 0, "likely")
+  + panel(edge, "Open edge bets",
     `every journaled edge bet on today’s card: live with real-time progress,
       finished awaiting the official settle, or waiting on first pitch. Never new in-play
       bets — everything here was placed pre-game.`,
@@ -6842,25 +6881,7 @@ function renderLivePicks() {
         settles — even if the pick later drops off Tonight’s Picks because prices moved.
         Stat lines and scores update every few seconds while a game runs, from the
         same feed the game cards read; every bet settles officially against ingested
-        final results overnight.`)
-  + panel(likely, "Open Most Likely bets",
-    likelyStaked
-      ? `the likelihood board’s rows, tracked the same way — a read on who hits,
-      staked with real money on this league and graded on its own book.`
-      : `the likelihood board’s rows, tracked the same way — a read on who hits,
-      journaled at a flat stake with no dollar exposure, graded on its own book.`,
-    `No open ${escapeHtml(leagueNow)} Most Likely bets on today’s card — rows journal from the Most Likely board when it publishes.`,
-    `${plural(likely.length, "Most Likely row")} on today’s card. These are ranked by measured
-        likelihood, not by edge against the price, and settle on the likelihood book
-        the Record page keeps separately.`)
-  + panel(reportLeft, "Game report bets",
-    `every bet a game report posted on today’s card, game by game: its card’s picks,
-      its matchup reads’, its breakout and fade picks, and its parlays leg by leg, each
-      followed live from kickoff to the final. A game not started yet lists its picks as
-      they were journaled.`,
-    `No open ${escapeHtml(leagueNow)} game report picks on today’s card — a report’s picks journal when its report posts.`,
-    `${rlHTML ? rl.foot(reportLeft.length) : `${plural(reportRows.length, "game report pick")} on today’s card. A report’s
-        card pick is a Most Likely pick too, so it is in that panel as well.`}${rl ? rl.also : ""}`, rlHTML, rlHTML ? rl.live : 0);
+        final results overnight.`, "", 0, "edge");
   // A followed game's numbers tick to their new value on each draw (visuals.js mountLiveTicks).
   if (rlHTML && typeof mountLiveTicks === "function") mountLiveTicks(host);
 }
@@ -13217,23 +13238,6 @@ function openPick(id, o = {}) {
   openPlayerRoute(slugify(r.player), r.player, { id: pickSlug(r) || id, likely: !!o.likely, likelyId: lk ? propId(lk) : null, bet });
 }
 
-/* The bet a Live or riding row opened, as the pick page draws it: the
-   same shape as a Most Likely row (`likelyFor`), so every part of the
-   page that reads the pick — the header, the chance, the chart's line,
-   "Why it's likely" — reads the bet. Only for the player and stat it was
-   opened on. */
-function betPickFor(r, b = state.propBet) {
-  if (!b || !r || b.player !== r.player || b.market !== r.market) return null;
-  const odds = Number(b.odds);
-  return { bet: true, side: b.side, line: b.line, odds: b.odds, book: b.book || "",
-    model_prob: b.prob, placed_at: b.at || "",
-    implied_prob: Number.isFinite(odds) && odds ? impliedOf(odds) : null,
-    board: isLikelyBook(b.category) ? "likely" : "edge",
-    // Which book tracked it — these are the site's picks, not the reader's.
-    book_name: isLikelyBook(b.category) ? "Most Likely" : b.category === "potd" ? "Pick of the Day"
-      : b.category === "longshot" ? "Long shot" : ["main", "paper"].includes(b.category) ? "Edge"
-      : "Our pick" };
-}
 
 /* ---- How this number was built ---------------------------------------
    Ethan, 2026-08-20: "A public 'how this model thinks' page for one pick —
@@ -13490,12 +13494,6 @@ function compsHTML(r) {
    decorating it, and a pick missing a piece simply says less. */
 const wholePct = (x) => `${Math.round(Number(x) * 100)}%`;
 
-/* The Most Likely row for this prop: one per player and market. */
-function likelyFor(r) {
-  const rows = ((state.data || {}).most_likely || []);
-  return rows.find((x) => x && x.kind !== "game" && x.player === r.player
-                          && x.market === r.market) || null;
-}
 
 /* The edge board's own verdicts on the PRICE — engine/betting's refusal
    sentences and its tier bar. True of that board, and beside a Most
@@ -14028,16 +14026,6 @@ function teamLinkHTML(sport, abbr, label) {
 }
 const SCAN_READ_TONE = { breakout: "up", good: "up", neutral: "", tough: "down", avoid: "down" };
 
-/* A read's reasons: the counted ones, then what was noticed and not
-   counted (engine/gamescan.player_read). */
-function scanWhyList(x) {
-  if (!(x.pro || []).length && !(x.con || []).length && !(x.notes || []).length) return "";
-  return `<ul class="ms-why">
-        ${(x.pro || []).map((t) => `<li class="pro">${escapeHtml(t)}</li>`).join("")}
-        ${(x.con || []).map((t) => `<li class="con">${escapeHtml(t)}</li>`).join("")}
-        ${(x.notes || []).length ? `<li class="ms-why-k">Also noticed — not counted${["nfl", "cfb"].includes(state.sport) ? ", no lift when tested" : ""}</li>
-          ${x.notes.map((t) => `<li class="note">${escapeHtml(t)}</li>`).join("")}` : ""}</ul>`;
-}
 
 /* WHERE A SCAN ROW OPENS (Ethan, 2026-09-25: "make those players
    clickable so you could click on them ... take you to the why is it
@@ -25577,6 +25565,10 @@ function liveSlips() {
    lock card with how many are being followed, drawn under the scoreboard (#live-report) without the report's
    script, and asks a quarter as often (a count changes when a game starts or ends). */
 const RL_MS = 15000;
+//: The Live tab's lists: the rows each shows before "Show N more", and the folds a reader opened or closed, by key,
+//: kept while the tab redraws (renderLivePicks).
+const LIVE_SHOW = 2;
+const _lvOpen = new Map();
 const _rl = { at: 0, busy: false, timer: 0, html: null, doc: null, panel: null };
 async function reportLiveAsk() {
   if (_rl.busy || (state.view !== "live" && state.view !== "pbp")) return;
@@ -29374,45 +29366,6 @@ function pbpWindWord(dir) {
   return /^[NSEW]{1,3}$/i.test(d) ? " " + d.toUpperCase() : "";
 }
 
-function pbpParkHeadHTML(league, boardGame) {
-  const isFootball = PBP_FOOTBALL.has(league);
-  if (league !== "mlb" && !isFootball) return "";
-  const g = boardGame || {};
-  // Baseball's venue is a MODEL INPUT and rides in `park`; football's is
-  // context and rides in `stadium` (engine/stadiums.py says why). Same
-  // header, each league's own field — not one renamed to suit the other.
-  const park = (isFootball ? g.stadium : g.park) || {};
-  const w = g.weather || {};
-  const name = park.name || g.park_name || "";
-  const bits = [];
-  if (w.temp_f != null) bits.push(`${Math.round(w.temp_f)}°F`);
-  if (w.wind_mph != null) {
-    bits.push(`${Math.round(w.wind_mph)} mph${pbpWindWord(w.wind_dir)}`);
-  }
-  // Adjective first, and not by preference: the OTHER word order is a
-  // reason prefix in engine/knowledge.py. That registry is the site's
-  // single home for classifying a reason, and the browser is forbidden
-  // from carrying its keys so a mirrored classifier can never drift from
-  // it — tests/test_knowledge.py enforces that against this file, which
-  // is how the first spelling of this line was caught. A weather label
-  // is not a reason and has no business colliding with one. The game
-  // page already words the same fact this way round.
-  if (w.dome) bits.push("closed roof");
-  if (!name && !bits.length) return "";
-  // THE LOCKUP AND THE VENUE PILL (Ethan's render, 2026-09-06). His
-  // header is our mark beside the section name on the left and the venue
-  // boxed on the right — the conditions belong TO the venue, and loose
-  // text beside a heading did not say so. brandMarkHTML is the same file
-  // the masthead uses, so the two can never drift apart.
-  return `<div class="pbp-parkhead">
-    <div class="pbp-parkhead-t">${brandMarkHTML(26)}
-      <div><b>${isFootball ? "THE FIELD" : "THE PARK"}</b><span>REAL DATA. REAL PLAYS.</span></div></div>
-    ${name || bits.length ? `<div class="pbp-parkhead-v">
-      ${name ? `<b>${escapeHtml(name)}</b>` : ""}
-      ${bits.length ? `<span>${escapeHtml(bits.join(" · "))}</span>` : ""}
-    </div>` : ""}
-  </div>`;
-}
 
 
 /* THE FOUR NUMBERS UNDER THE BALL (Ethan's render, 2026-09-06).

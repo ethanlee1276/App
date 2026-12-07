@@ -40,11 +40,16 @@ VIS = (ROOT / "web" / "js" / "visuals.js").read_text()
 CSS = (ROOT / "web" / "css" / "styles.css").read_text()
 
 
+# The game page's own helpers live in its room since they moved out of app.js (pbpParkHeadHTML, 2026-12-07).
+DETAIL = (ROOT / "web" / "js" / "detail.js").read_text()
+
+
 def _fn(name):
-    i = APP.index(f"function {name}(")
-    ends = [APP.find(m, i + 10) for m in ("\nfunction ", "\nasync function ", "\nconst ", "\nlet ", "\n/* ")]
-    ends = [e for e in ends if e != -1] or [len(APP)]
-    return APP[i:min(ends)]
+    src = APP if f"function {name}(" in APP else DETAIL
+    i = src.index(f"function {name}(")
+    ends = [src.find(m, i + 10) for m in ("\nfunction ", "\nasync function ", "\nconst ", "\nlet ", "\n/* ")]
+    ends = [e for e in ends if e != -1] or [len(src)]
+    return src[i:min(ends)]
 
 
 def _const(name):

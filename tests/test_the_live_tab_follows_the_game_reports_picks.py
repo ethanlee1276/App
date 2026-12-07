@@ -155,8 +155,10 @@ REPORT = {"player": "Malik Nabers", "market": "receptions", "market_label": "Rec
 
 def test_a_report_pick_has_its_own_panel_under_edge_and_most_likely():
     html = _draw(rows=[dict(REPORT, category="board")], report=[REPORT])
-    assert html.index("Open edge bets") < html.index("Open Most Likely bets") < html.index("Game report bets")
-    tail = html[html.index("Game report bets"):]
+    # The order since 7 December 2026 ("put the game report bets first, then the most likely bets, then the edge
+    # bets"): the report panel leads.
+    assert html.index("Game report bets") < html.index("Open Most Likely bets") < html.index("Open edge bets")
+    tail = html[html.index("Game report bets"):html.index("Open Most Likely bets")]
     assert "Malik Nabers OVER 4.5 Receptions" in tail and "Our picks" in tail, tail
     assert "0.10u" not in tail, "a flat-stake report pick says no stake, as a Most Likely one does"
     # Its parlays are in the same panel, leg by leg, once the live read follows the game (7 December 2026:

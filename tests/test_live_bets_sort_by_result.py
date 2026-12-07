@@ -23,7 +23,7 @@ def _band_src():
 
 
 def test_the_panel_sorts_its_running_list_by_band():
-    i = JS.index("  const panel = (list, title, sub, empty, foot) => {")
+    i = JS.index("  const panel = (list, title, sub, empty, foot, lead = \"\", leadLive = 0, key = \"\") => {")
     body = JS[i:i + 600]
     assert "active.sort((a, b) => band(a) - band(b));" in body
 

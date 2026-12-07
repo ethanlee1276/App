@@ -7251,3 +7251,83 @@ function pressureCell(r, k, cls) {
   return `<b${cls ? ` class="${cls}"` : ""}>${pressurePct((r || {})[k])}${
     of && of[1] ? `<small class="pr-of">${of[0]} of ${of[1]}</small>` : ""}</b>`;
 }
+
+/* MOVED FROM app.js (7 December 2026), the first visit's budget kept (tests/test_the_first_paint_has_a_budget.py,
+   384 KB): the game page's and the pick page's own helpers, which only this file calls. The bet a Live row opened
+   (betPickFor) and the Most Likely row behind a pick (likelyFor) for pickTermsFor, a scan read's reasons
+   (scanWhyList) for the read cards, and the venue chip in the park card's head (pbpParkHeadHTML). */
+/* The bet a Live or riding row opened, as the pick page draws it: the
+   same shape as a Most Likely row (`likelyFor`), so every part of the
+   page that reads the pick — the header, the chance, the chart's line,
+   "Why it's likely" — reads the bet. Only for the player and stat it was
+   opened on. */
+function betPickFor(r, b = state.propBet) {
+  if (!b || !r || b.player !== r.player || b.market !== r.market) return null;
+  const odds = Number(b.odds);
+  return { bet: true, side: b.side, line: b.line, odds: b.odds, book: b.book || "",
+    model_prob: b.prob, placed_at: b.at || "",
+    implied_prob: Number.isFinite(odds) && odds ? impliedOf(odds) : null,
+    board: isLikelyBook(b.category) ? "likely" : "edge",
+    // Which book tracked it — these are the site's picks, not the reader's.
+    book_name: isLikelyBook(b.category) ? "Most Likely" : b.category === "potd" ? "Pick of the Day"
+      : b.category === "longshot" ? "Long shot" : ["main", "paper"].includes(b.category) ? "Edge"
+      : "Our pick" };
+}
+
+/* The Most Likely row for this prop: one per player and market. */
+function likelyFor(r) {
+  const rows = ((state.data || {}).most_likely || []);
+  return rows.find((x) => x && x.kind !== "game" && x.player === r.player
+                          && x.market === r.market) || null;
+}
+
+/* A read's reasons: the counted ones, then what was noticed and not
+   counted (engine/gamescan.player_read). */
+function scanWhyList(x) {
+  if (!(x.pro || []).length && !(x.con || []).length && !(x.notes || []).length) return "";
+  return `<ul class="ms-why">
+        ${(x.pro || []).map((t) => `<li class="pro">${escapeHtml(t)}</li>`).join("")}
+        ${(x.con || []).map((t) => `<li class="con">${escapeHtml(t)}</li>`).join("")}
+        ${(x.notes || []).length ? `<li class="ms-why-k">Also noticed — not counted${["nfl", "cfb"].includes(state.sport) ? ", no lift when tested" : ""}</li>
+          ${x.notes.map((t) => `<li class="note">${escapeHtml(t)}</li>`).join("")}` : ""}</ul>`;
+}
+
+function pbpParkHeadHTML(league, boardGame) {
+  const isFootball = PBP_FOOTBALL.has(league);
+  if (league !== "mlb" && !isFootball) return "";
+  const g = boardGame || {};
+  // Baseball's venue is a MODEL INPUT and rides in `park`; football's is
+  // context and rides in `stadium` (engine/stadiums.py says why). Same
+  // header, each league's own field — not one renamed to suit the other.
+  const park = (isFootball ? g.stadium : g.park) || {};
+  const w = g.weather || {};
+  const name = park.name || g.park_name || "";
+  const bits = [];
+  if (w.temp_f != null) bits.push(`${Math.round(w.temp_f)}°F`);
+  if (w.wind_mph != null) {
+    bits.push(`${Math.round(w.wind_mph)} mph${pbpWindWord(w.wind_dir)}`);
+  }
+  // Adjective first, and not by preference: the OTHER word order is a
+  // reason prefix in engine/knowledge.py. That registry is the site's
+  // single home for classifying a reason, and the browser is forbidden
+  // from carrying its keys so a mirrored classifier can never drift from
+  // it — tests/test_knowledge.py enforces that against this file, which
+  // is how the first spelling of this line was caught. A weather label
+  // is not a reason and has no business colliding with one. The game
+  // page already words the same fact this way round.
+  if (w.dome) bits.push("closed roof");
+  if (!name && !bits.length) return "";
+  // THE LOCKUP AND THE VENUE PILL (Ethan's render, 2026-09-06). His
+  // header is our mark beside the section name on the left and the venue
+  // boxed on the right — the conditions belong TO the venue, and loose
+  // text beside a heading did not say so. brandMarkHTML is the same file
+  // the masthead uses, so the two can never drift apart.
+  return `<div class="pbp-parkhead">
+    <div class="pbp-parkhead-t">${brandMarkHTML(26)}
+      <div><b>${isFootball ? "THE FIELD" : "THE PARK"}</b><span>REAL DATA. REAL PLAYS.</span></div></div>
+    ${name || bits.length ? `<div class="pbp-parkhead-v">
+      ${name ? `<b>${escapeHtml(name)}</b>` : ""}
+      ${bits.length ? `<span>${escapeHtml(bits.join(" · "))}</span>` : ""}
+    </div>` : ""}
+  </div>`;
+}

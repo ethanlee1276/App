@@ -79,9 +79,11 @@ def test_a_finished_bet_leaves_the_live_list():
     body = app[app.index("function renderLivePicks()"):app.index("function renderTeamForm()")]
     assert 'const active = list.filter((r) => r.phase !== "final");' in body
     assert 'const done = list.filter((r) => r.phase === "final");' in body
-    assert "active.map(rowHTML)" in body and "list.map(rowHTML)" not in body
-    assert '<details class="lv-done"><summary>${done.length} finished — waiting on' in body
-    assert 'const n = active.filter((r) => r.phase === "live").length;' in body, "the live dot counts live bets only"
+    # Since 7 December 2026 the running rows show LIVE_SHOW and fold the rest ("a compact menu that shows one or 2").
+    assert "shown.map(rowHTML)" in body and "rest.map(rowHTML)" in body and "list.map(rowHTML)" not in body
+    assert 'lvFold(`${key}:done`, `${done.length} finished — waiting on' in body and '"lv-done")' in body
+    assert 'const n = active.filter((r) => r.phase === "live").length + leadLive;' in body, \
+        "the live dot counts live bets only (and the report panel's games being played)"
     css = _src("web", "css", "styles.css")
     assert ".lv-done > summary" in css and ".lv-done-note" in css
 
