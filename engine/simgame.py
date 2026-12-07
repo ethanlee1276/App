@@ -2851,7 +2851,8 @@ def score_odds(away, home, shown: dict, league: str) -> dict:
     not making much sense"). ``{kind: [exact, close]}``: of every game played (``away``, ``home``: each one's points),
     the share ending on each shown game's score (``shown``: ``{kind: [away, home]}``) and the share with both sides
     within the league's SCORE_CLOSE of it. What the record's counts should come to if the sims are right: an exact
-    NFL final is a one-in-forty thing even for the likeliest score, so "0 of 13" can be the sims being right."""
+    NFL final is about a one-in-a-hundred thing even for the likeliest score, so "0 of 13" can be the sims being
+    right."""
     n = len(away)
     w = SCORE_CLOSE.get(league, 3)
     out = {}
@@ -2866,6 +2867,38 @@ def score_odds(away, home, shown: dict, league: str) -> dict:
                 if not dx and not dy:
                     ex += 1
         out[kind] = [round(ex / n, 4), round(cl / n, 4)]
+    return out
+
+
+def score_expect(away, home, shown: dict, league: str) -> dict:
+    """WHAT THE TRACKER'S OTHER TILES SHOULD COME TO (7 December 2026; Ethan, of the tracker: "these are not making
+    much sense"). Of every game played: ``any``, the share ending on one of the scores shown and the share with both
+    sides within SCORE_CLOSE of one of them (counted game by game: two shown scores a point apart are close to the
+    same finals, so their odds do not add), and ``miss``, the typical game's average miss on a side's score (the
+    tile "average miss on a team's score": a side's points swing about the typical score as a real side's swing
+    about any forecast). Empty without games or scores shown; ``miss`` only beside a typical game."""
+    n = len(away)
+    pts = sorted({(int(a), int(h)) for a, h in (shown or {}).values()})
+    if not n or not pts:
+        return {}
+    w = SCORE_CLOSE.get(league, 3)
+    ex = cl = 0
+    for x, y in zip(away, home):
+        hit = near = False
+        for a, h in pts:
+            dx, dy = abs(x - a), abs(y - h)
+            if dx <= w and dy <= w:
+                near = True
+                if not dx and not dy:
+                    hit = True
+                    break
+        ex += hit
+        cl += near
+    out = {"any": [round(ex / n, 4), round(cl / n, 4)]}
+    t = shown.get("typical")
+    if t:
+        ta, th = int(t[0]), int(t[1])
+        out["miss"] = round(sum(abs(x - ta) + abs(y - th) for x, y in zip(away, home)) / (2 * n), 2)
     return out
 
 
@@ -3540,4 +3573,6 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
         "replays": replays,
         # the sims' own odds on each score they show (score_odds): what the record's tracker should come to
         "score_odds": score_odds(runs.away, runs.home, shown_scores(replays), match.league),
+        # and what its other tiles should come to: one of the scores shown hit or close, the typical game's miss
+        "score_exp": score_expect(runs.away, runs.home, shown_scores(replays), match.league),
     }

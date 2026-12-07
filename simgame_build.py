@@ -83,8 +83,10 @@ LEGS_KEY = "-legs1"
 #: alternate lines books list) is played once more from the same seeds: the same 10,000 games, so the learned ranges
 #: and the record stand, its tail kinds' games chosen again. "-shown3" (7 December): once more, so every file carries
 #: the sims' own odds on each score it shows (simgame.score_odds) and a football game's typical game ends on one of
-#: the finals the sims often end on (simgame.TYPICAL_COMMON).
-SHOWN_KEY = "-shown3"
+#: the finals the sims often end on (simgame.TYPICAL_COMMON). "-shown4" (the same evening): once more, so every file
+#: carries what the tracker's other tiles should come to (simgame.score_expect: one of the scores shown hit or close,
+#: the typical game's miss on a side's score).
+SHOWN_KEY = "-shown4"
 #: A PASS'S BUDGET STARTS WHEN ITS SLATE IS READ (2026-12-02), and its first game is played whatever the clock says
 #: (`spent`): on the sim lane the read is niced below every board build too, and college basketball's (fifty-odd games'
 #: inputs) took 311 s on the box against the lane's 300 s budget, so its passes ended with every game left for later

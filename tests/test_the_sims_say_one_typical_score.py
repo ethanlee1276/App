@@ -13,7 +13,10 @@ the game's page played a typical game that could end 17-24; and the record grade
   * the typical game is graded once: the other sim games shown are listed apart, each said to be one way the game
     could go rather than a forecast;
   * a football game's typical game ends on a final the sims often end on (engine/simgame.typical_final): matched on
-    everything at once it could end 20-21 where the middle margin was 3, a final 17 of 10,000 games ended on.
+    everything at once it could end 20-21 where the middle margin was 3, a final 17 of 10,000 games ended on;
+  * the tiles a score's own odds do not cover say what the sims expected too (engine/simgame.score_expect): the
+    typical game's average miss on a side's score, and one of the games shown landing close, counted game by game
+    since two scores a point apart are close to the same finals (their odds would add to more than the whole).
 
 Run directly: `python3 tests/test_the_sims_say_one_typical_score.py`
 """
@@ -62,10 +65,18 @@ def test_an_engine_keeps_its_odds_and_its_typical_game_is_the_typical_score():
     fav_home = typ["home"] > typ["away"]
     top = max(f[2] for f in out["finals"] if (f[1] > f[0]) == fav_home)
     assert odds["typical"][0] * out["trials"] >= S.TYPICAL_COMMON * top - 1e-6, (odds["typical"], top)
+    # one of the games shown landing exactly: their distinct scores' own odds added; close: at least the likeliest
+    # kind's own and no more than their sum
+    ex_any, cl_any = out["score_exp"]["any"]
+    distinct = {(g["away"], g["home"]): odds[k][0] for k, g in out["replays"].items()}
+    assert abs(ex_any - sum(distinct.values())) < 1e-3, (ex_any, distinct)
+    assert max(o[1] for o in odds.values()) - 1e-9 <= cl_any <= sum(o[1] for o in odds.values()) + 1e-9, cl_any
+    assert 0.0 < out["score_exp"]["miss"] < 30.0, out["score_exp"]
     for f in ("simcourt.py", "simrink.py", "simdiamond.py"):
         src = (ROOT / "engine" / f).read_text(encoding="utf-8")
         assert '"score_odds": S.score_odds(runs.away, runs.home, S.shown_scores(replays),' in src, f
-    assert '"score_odds"' in "".join(R.KEEP_KEYS) or "score_odds" in R.KEEP_KEYS
+        assert '"score_exp": S.score_expect(runs.away, runs.home, S.shown_scores(replays),' in src, f
+    assert "score_odds" in R.KEEP_KEYS and "score_exp" in R.KEEP_KEYS
 
 
 def test_the_typical_final_is_a_common_one_nearest_the_middle():
@@ -84,7 +95,7 @@ def test_the_typical_final_is_a_common_one_nearest_the_middle():
     src = (ROOT / "engine" / "simgame.py").read_text(encoding="utf-8")
     assert 'common=TYPICAL_COMMON if kind_name == "typical" else None' in src and S.TYPICAL_COMMON == 0.5
     import simgame_build as B
-    assert B.SHOWN_KEY == "-shown3", "every kept file played once more for its odds and its typical game"
+    assert B.SHOWN_KEY == "-shown4", "every kept file played once more for its odds, its typical game and score_exp"
 
 
 def _row(**kw):
@@ -177,6 +188,66 @@ def test_the_tracker_says_what_the_sims_expected_and_grades_the_typical_game_onc
     assert "exact 0 of 1 · close 0 of 1 · the sims expected 0.0 and 0.1" in html
     # each score beside the sims' own odds on it
     assert "Typical game: HOU 20, PIT 23 (the sims gave it 2.1% exact, 12% close)" in html
+
+
+def test_what_the_other_tiles_should_come_to():
+    away = [20, 20, 17, 21, 24, 10]
+    home = [23, 24, 24, 23, 20, 31]
+    shown = {"typical": [20, 23], "thriller": [21, 23], "blowout": [10, 31]}
+    got = S.score_expect(away, home, shown, "nfl")
+    # exact: 20-23, 21-23 and 10-31, three of six; close: every game near one of them (24-20 near the 21-23 alone),
+    # where the kinds' own close shares (4, 4 and 1 of 6) would add to more than every game
+    assert got["any"] == [0.5, 1.0], got
+    kinds = S.score_odds(away, home, shown, "nfl")
+    assert sum(v[1] for v in kinds.values()) > 1.0
+    # the typical game's miss on a side: (0 + 1 + 4 + 1 + 7 + 18) over the twelve sides
+    assert got["miss"] == round(31 / 12, 2), got
+    assert S.score_expect(away, home, {"blowout": [10, 31]}, "nfl") == {"any": [round(1 / 6, 4), round(1 / 6, 4)]}
+    assert S.score_expect([], [], shown, "nfl") == {} and S.score_expect(away, home, {}, "nfl") == {}
+
+
+def test_the_record_says_what_the_sims_expected_of_the_miss_and_of_any_close():
+    rows = [_row(exp={"any": [0.03, 0.2], "miss": 7.5}),
+            _row(date="2026-12-04", final={"away": 20, "home": 23}, exp={"any": [0.03, 0.25], "miss": 8.0}),
+            _row(date="2026-11-30", odds={}, exp={})]
+    t = R.score_track(rows, "nfl")
+    # the sims' 7.5 and 8.0 average 7.75 over the two games that carry it, whose own miss was 10 a side and none
+    assert t["miss_priced"] == 2 and t["exp_miss"] == 7.75 and t["miss_of_priced"] == 5.0, t
+    assert abs(t["side_miss"] - 20 / 3) < 0.01, "the tile's own miss is every game's"
+    sh = t["shown"]
+    # any close: each game's own share (0.2 and 0.25), not the kinds' close odds added
+    assert sh["close_priced"] == 2 and abs(sh["exp_close"] - 0.45) < 1e-9, sh
+    # any exact: the game's own count where it carries one (0.03, not its kinds' 0.021 + 0.004), none unpriced
+    assert sh["priced"] == 2 and abs(sh["exp_exact"] - 0.06) < 1e-9, sh
+    # a game graded before score_exp: the odds added as before, and no close expectation
+    old = R.score_track([_row()], "nfl")
+    assert "exp_miss" not in old and "exp_close" not in old["shown"] and abs(old["shown"]["exp_exact"] - 0.025) < 1e-9
+    # grading keeps it, a file without it keeps nothing
+    sim = {"date": "2026-12-06", "away": "HOU", "home": "PIT", "trials": 1000, "p_home_win": 0.6,
+           "score_exp": {"any": [0.03, 0.2], "miss": 7.5}}
+    assert R.grade_game(sim, {"away": 10, "home": 13})["exp"] == {"any": [0.03, 0.2], "miss": 7.5}
+    assert R.grade_game(dict(sim, score_exp=None), {"away": 10, "home": 13})["exp"] == {}
+    assert R._exp_of({"score_exp": {"any": [1], "miss": "x"}}) == {}
+
+
+def test_the_tracker_says_the_sims_miss_and_any_close():
+    rows = [dict(_row(exp={"any": [0.03, 0.2], "miss": 7.5}), brier={"win": 0.2, "cover": None, "over": None}, pit={},
+                 err={"margin": 1.0, "total": 2.0, "typical_margin": None, "typical_total": None}),
+            dict(_row(date="2026-12-04", exp={}), brier={"win": 0.2, "cover": None, "over": None}, pit={},
+                 err={"margin": 1.0, "total": 2.0, "typical_margin": None, "typical_total": None})]
+    rec = {"league": "nfl", "summary": R.summary(rows, "nfl"), "games": [R.public_row(r) for r in rows]}
+    html = _render(rec)
+    if html is None:
+        print("      (skipped: no node)")
+        return
+    assert ("average miss on a team's score</span><small class=\"sgr-exp\">the sims expected 7.5 pts in the 1 game "
+            "they priced, which missed by 10.0</small>") in html
+    assert ("within 3 pts</span><small class=\"sgr-exp\">the sims expected 0.2 in the 1 game they priced"
+            "</small>") in html
+    # every game priced: no "in the ... games they priced"
+    one = [rows[0]]
+    html = _render({"league": "nfl", "summary": R.summary(one, "nfl"), "games": [R.public_row(r) for r in one]})
+    assert "average miss on a team's score</span><small class=\"sgr-exp\">the sims expected 7.5 pts</small>" in html
 
 
 def test_the_card_and_every_page_say_the_typical_games_final():

@@ -2286,8 +2286,14 @@
     <span>${esc(said)}: ${esc(scoreOf(g, xy))}${esc(oddsWords(((g.o || {})[kind])))}</span><span>Final: ${
     esc(scoreOf(g, g.f))} ${scoreMark(xy, g.f, within)}${more}</span></li>`;
   // what the sims expected a count to come to (the sum of their own odds over the games they priced)
+  const pricedWords = (k) => `${k} ${k === 1 ? "game" : "games"} they priced`;
   const expWords = (x, priced, n) => (x == null || !priced ? ""
-    : `the sims expected ${Number(x).toFixed(1)}${priced < n ? ` in the ${priced} games they priced` : ""}`);
+    : `the sims expected ${Number(x).toFixed(1)}${priced < n ? ` in the ${pricedWords(priced)}` : ""}`);
+  // and the typical game's miss on a side's score (engine/simgame.score_expect), beside the real miss over the games
+  // they priced where only some were
+  const missWords = (t, unit) => (t.exp_miss == null || !t.miss_priced ? ""
+    : `the sims expected ${n1(t.exp_miss)} ${unit}${t.miss_priced < t.n
+      ? ` in the ${pricedWords(t.miss_priced)}, which missed by ${n1(t.miss_of_priced)}` : ""}`);
   // the likeliest scores, the real final's own marked where it was one of them
   function likelyWords(g) {
     const hit = (g.l || []).some((xy) => xy[0] === g.f[0] && xy[1] === g.f[1]);
@@ -2323,14 +2329,15 @@
       expWords(t.exp_exact, t.priced, t.n)],
       [`${t.close} of ${t.n}`, `both teams within ${within} ${units} of the typical game`, "typ", expWords(t.exp_close, t.priced, t.n)],
       [`${t.winner} of ${t.n}`, "typical game had the right winner", "typ", expWords(t.exp_winner, t.win_priced, t.n)],
-      [`${n1(t.side_miss)} ${unit}`, "average miss on a team's score", "typ"]];
+      [`${n1(t.side_miss)} ${unit}`, "average miss on a team's score", "typ", missWords(t, unit)]];
     // EVERY SCORE WE SHOW (3 December; Ethan: "we show like 6 different sims so we need too be tracking every
     // score we reccomend"): each game a page plays (the typical game, the upset, the nail-biter...) and its list of
     // the likeliest final scores, against the real final (engine/simrecord._every_score_shown)
     const sh = t.shown, lk = t.likely;
     if (sh && sh.n) cells.push([`${sh.any_exact} of ${sh.n}`, "games where one of the sim games shown hit the final exactly", "all",
       expWords(sh.exp_exact, sh.priced, sh.n)],
-      [`${sh.any_close} of ${sh.n}`, `games where one of them had both teams within ${within} ${units}`, "all"]);
+      [`${sh.any_close} of ${sh.n}`, `games where one of them had both teams within ${within} ${units}`, "all",
+        expWords(sh.exp_close, sh.close_priced, sh.n)]);
     if (lk && lk.n) cells.push([`${lk.hit} of ${lk.n}`, `games whose final was in our ${lk.of} likeliest scores`, "likely",
       expWords(lk.exp, lk.priced, lk.n)]);
     const typ = games.filter((g) => Array.isArray(g.t)), all = games.filter((g) => g.s), lik = games.filter((g) => (g.l || []).length);

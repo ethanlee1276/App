@@ -279,6 +279,8 @@ def grade_game(sim: dict, final: dict, lines: dict | None = None, key: str = "")
     row["odds"] = {k: [float(v[0]), float(v[1])] for k, v in (sim.get("score_odds") or {}).items()
                    if isinstance(v, (list, tuple)) and len(v) == 2}
     row["likely_p"] = _likely_p(sim)
+    # and what the other tiles should come to: one of the scores shown hit or close, the typical game's miss
+    row["exp"] = _exp_of(sim)
     t = _typical(row)
     if t is not None:
         # the typical game's own miss on the margin and the total (the one typical score)
@@ -390,6 +392,23 @@ def _typical(r: dict):
         return None
 
 
+def _exp_of(sim: dict) -> dict:
+    """The sims' own expectations for the tiles a game's odds do not cover (simgame.score_expect): ``{"any": [exact,
+    close], "miss": points}``, a part the file did not carry left out."""
+    e = sim.get("score_exp") or {}
+    out = {}
+    a = e.get("any") if isinstance(e, dict) else None
+    if isinstance(a, (list, tuple)) and len(a) == 2:
+        try:
+            out["any"] = [float(a[0]), float(a[1])]
+        except (TypeError, ValueError):
+            pass
+    m = e.get("miss") if isinstance(e, dict) else None
+    if isinstance(m, (int, float)) and not isinstance(m, bool):
+        out["miss"] = float(m)
+    return out
+
+
 def _likely_p(sim: dict):
     """How often the sims' own games ended on one of the LIKELY_SHOWN likeliest scores (their counts over the games
     played): what the likeliest-scores tile should come to. None where the counts were not kept."""
@@ -414,6 +433,8 @@ def score_track(rows: list, league: str = "nfl") -> dict | None:
     exp = [0, 0.0, 0.0]
     # and of its winner: the share of the sims' games the typical game's winner won
     wexp = [0, 0.0]
+    # and of its miss on a side's score, beside the real miss over the same games (score_exp, 7 December)
+    mexp = [0, 0.0, 0.0]
     for r in rows:
         f, t = r.get("final") or {}, _typical(r)
         try:
@@ -435,6 +456,11 @@ def score_track(rows: list, league: str = "nfl") -> dict | None:
             wexp[1] += float(p) if th > ta else 1.0 - float(p)
         da, dh = abs(ta - fa), abs(th - fh)
         miss += [da, dh]
+        m = (r.get("exp") or {}).get("miss")
+        if isinstance(m, (int, float)) and not isinstance(m, bool):
+            mexp[0] += 1
+            mexp[1] += float(m)
+            mexp[2] += (da + dh) / 2
         if da == 0 and dh == 0:
             out["exact"] += 1
             out["exact_games"].append([r.get("date"), r.get("away"), r.get("home"), fa, fh])
@@ -449,6 +475,10 @@ def score_track(rows: list, league: str = "nfl") -> dict | None:
         out["priced"], out["exp_exact"], out["exp_close"] = exp[0], round(exp[1], 2), round(exp[2], 2)
     if wexp[0]:
         out["win_priced"], out["exp_winner"] = wexp[0], round(wexp[1], 2)
+    if mexp[0]:
+        # the average the sims expected over the games that carry it, and the real one over those same games
+        out["miss_priced"], out["exp_miss"] = mexp[0], round(mexp[1] / mexp[0], 2)
+        out["miss_of_priced"] = round(mexp[2] / mexp[0], 2)
     out.update(_every_score_shown(rows, within))
     out["games"] = _score_games(rows)
     return out
@@ -465,8 +495,11 @@ def _every_score_shown(rows: list, within: int) -> dict:
     lk = {"n": 0, "hit": 0, "hits": []}
     lk_exp = [0, 0.0]
     # the sims' own chance that one of the games shown lands exactly: their scores differ, so the chances add (a score
-    # two kinds share counted once); a game only where every score shown carries its odds
+    # two kinds share counted once); a game only where every score shown carries its odds. Since score_exp (7
+    # December) a game says it itself, and its chance that one of them comes close (those overlap, so only the sims'
+    # own games can count it)
     any_exp = [0, 0.0]
+    close_exp = [0, 0.0]
     for r in rows:
         f = r.get("final") or {}
         try:
@@ -495,16 +528,23 @@ def _every_score_shown(rows: list, within: int) -> dict:
                     close = True
             sh["any_exact"] += exact
             sh["any_close"] += close
-            by_score = {}
-            for kind, (a, h) in shown.items():
-                o = odds.get(kind)
-                if isinstance(o, (list, tuple)) and len(o) == 2:
-                    by_score[(a, h)] = float(o[0])
-                else:
-                    by_score.setdefault((a, h), None)
-            if by_score and None not in by_score.values():
+            both = (r.get("exp") or {}).get("any")
+            if isinstance(both, (list, tuple)) and len(both) == 2:
                 any_exp[0] += 1
-                any_exp[1] += sum(by_score.values())
+                any_exp[1] += float(both[0])
+                close_exp[0] += 1
+                close_exp[1] += float(both[1])
+            else:
+                by_score = {}
+                for kind, (a, h) in shown.items():
+                    o = odds.get(kind)
+                    if isinstance(o, (list, tuple)) and len(o) == 2:
+                        by_score[(a, h)] = float(o[0])
+                    else:
+                        by_score.setdefault((a, h), None)
+                if by_score and None not in by_score.values():
+                    any_exp[0] += 1
+                    any_exp[1] += sum(by_score.values())
         likely = r.get("likely") or []
         if likely:
             lk["n"] += 1
@@ -519,6 +559,8 @@ def _every_score_shown(rows: list, within: int) -> dict:
         sh["hits"] = sh["hits"][-20:]
         if any_exp[0]:
             sh["priced"], sh["exp_exact"] = any_exp[0], round(any_exp[1], 4)
+        if close_exp[0]:
+            sh["close_priced"], sh["exp_close"] = close_exp[0], round(close_exp[1], 4)
         out["shown"] = sh
     if lk["n"]:
         lk["hits"] = lk["hits"][-20:]
@@ -659,7 +701,7 @@ LOOKBACK_DAYS = 10
 #: (``coverage``: each receiver's corner and the lift it gave him) are kept so the record can say, once enough
 #: games are graded, whether a soft corner's receivers beat their sims more than a stingy one's.
 KEEP_KEYS = ("version", "trials", "away", "home", "spread", "total", "implied", "points", "median", "score_odds",
-             "p_home_win",
+             "score_exp", "p_home_win",
              "p_tie", "p_ot", "p_home_cover", "p_push", "p_over", "p_first", "margin_mean", "margin_sd", "margin_hist",
              "total_hist", "finals", "players", "roster", "defense", "tackle_rate", "coverage", "eff", "props",
              "parlays", "key", "date", "kickoff", "built_at",
