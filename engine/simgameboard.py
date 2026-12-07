@@ -1044,38 +1044,51 @@ def kept_files(full_dir, league: str = "nfl") -> list:
 REPORT_SIM_BUCKETS = ((15, None), (8, 14), (1, 7), (-7, -1), (-14, -8), (None, -15))
 
 
-def report_sim(doc: dict | None) -> dict | None:
+#: Football's sims keep a game's home margin as 61 counts, -30 to 30 (engine/simgame.payload); the football report's
+#: scripts and one-score and blowout shares read them. The other leagues' sims are quoted by their headline numbers.
+FOOTBALL = ("nfl", "cfb")
+
+
+def report_sim(doc: dict | None, league: str = "nfl") -> dict | None:
     """What a report and a game page say of our simulation, off one kept Sim Games file: the drive simulator's shape
-    (engine/drivesim.summary: ``trials``, ``p_home_win``, ``cover``, ``cover_push``, ``over``, ``margin_sd``,
-    ``one_score``, ``blowout`` and ``margin_hist`` in its six buckets, the home side's margin), the ``spread`` and
-    ``total`` the games were played at, and ``source`` "simgame". None for a file without its counts."""
+    (engine/drivesim.summary: ``trials``, ``p_home_win``, ``cover``, ``cover_push``, ``over``, ``margin_sd``, and in
+    football ``one_score``, ``blowout`` and ``margin_hist`` in its six buckets of the home side's margin), the
+    ``spread`` and ``total`` the games were played at, ``source`` "simgame" and the ``league``. None for a file without
+    its counts."""
     if not isinstance(doc, dict):
         return None
+    lg = league_of(league)
     try:
         n = int(doc.get("trials") or 0)
-        hist = [int(c or 0) for c in doc.get("margin_hist") or []]
         p_home = float(doc["p_home_win"])
     except (KeyError, TypeError, ValueError):
         return None
-    if n <= 0 or len(hist) != 61 or not sum(hist):
+    if n <= 0:
         return None
-    tot = float(sum(hist))
-    by = {m - 30: c for m, c in enumerate(hist)}
-
-    def share(pred) -> float:
-        return round(sum(c for m, c in by.items() if pred(m)) / tot, 4)
 
     def num(k):
         try:
             return round(float(doc[k]), 4) if doc.get(k) is not None else None
         except (TypeError, ValueError):
             return None
-    out = {"source": "simgame", "trials": n, "p_home_win": round(p_home, 4), "cover": num("p_home_cover"),
-           "cover_push": num("p_push"), "over": num("p_over"), "margin_sd": num("margin_sd"),
-           "one_score": share(lambda m: abs(m) <= 8), "blowout": share(lambda m: abs(m) >= 14),
-           "margin_hist": [share(lambda m, lo=lo, hi=hi: (lo is None or m >= lo) and (hi is None or m <= hi))
-                           for lo, hi in REPORT_SIM_BUCKETS],
-           "spread": num("spread"), "total": num("total")}
+    out = {"source": "simgame", "league": lg, "trials": n, "p_home_win": round(p_home, 4),
+           "cover": num("p_home_cover"), "cover_push": num("p_push"), "over": num("p_over"),
+           "margin_sd": num("margin_sd"), "spread": num("spread"), "total": num("total")}
+    if lg in FOOTBALL:
+        try:
+            hist = [int(c or 0) for c in doc.get("margin_hist") or []]
+        except (TypeError, ValueError):
+            return None
+        if len(hist) != 61 or not sum(hist):
+            return None
+        tot = float(sum(hist))
+        by = {m - 30: c for m, c in enumerate(hist)}
+
+        def share(pred) -> float:
+            return round(sum(c for m, c in by.items() if pred(m)) / tot, 4)
+        out.update(one_score=share(lambda m: abs(m) <= 8), blowout=share(lambda m: abs(m) >= 14),
+                   margin_hist=[share(lambda m, lo=lo, hi=hi: (lo is None or m >= lo) and (hi is None or m <= hi))
+                                for lo, hi in REPORT_SIM_BUCKETS])
     return {k: v for k, v in out.items() if v is not None}
 
 
@@ -1091,7 +1104,7 @@ def attach_report_sims(games: list, league: str = "nfl", full_dir=None) -> tuple
             continue
         s = None
         try:
-            s = report_sim(json.loads((d / file_name(g, league)).read_text()))
+            s = report_sim(json.loads((d / file_name(g, league)).read_text()), league)
         except (OSError, ValueError, TypeError):
             s = None
         if s:

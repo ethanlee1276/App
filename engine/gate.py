@@ -412,6 +412,14 @@ ROW_PAID_KEYS_BY_FILE = {
     # member's, all of it (Ethan, 2026-11-20: "I don't want the game reports
     # to be free"). The rest of the row is the game's facts, and stays.
     "recommendations.json": ("games", ("sim",)),
+    # ...AND EVERY OTHER LEAGUE'S, the same Sim Games numbers its report quotes (engine/simgameboard
+    # .attach_report_sims, 7 December 2026): the play-by-play sims' win, cover and over, a member's like the rest.
+    "cfb.json": ("games", ("sim",)),
+    "nba.json": ("games", ("sim",)),
+    "wnba.json": ("games", ("sim",)),
+    "cbb.json": ("games", ("sim",)),
+    "nhl.json": ("games", ("sim",)),
+    "mlb_recommendations.json": ("games", ("sim",)),
     # A team defense's expected sacks, takeaways and touchdowns (`dst`,
     # engine/dstproj) are its stat line: paid like a player's `proj`.
     "fantasy_week.json": ("players", ("proj", "volume", "td_prob", "td_quoted", "td_reasons",

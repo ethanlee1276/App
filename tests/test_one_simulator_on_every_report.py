@@ -1,4 +1,4 @@
-"""One simulator on every NFL page (7 December 2026).
+"""One simulator on every report and game page (7 December 2026).
 
 Ethan: "it seems like the sims is misconstruing informations and we are not showing the same info." An NFL game's
 report (the market, the short version, how the game could go, who we think wins) and its page's replay panel quoted
@@ -12,9 +12,11 @@ over. Now:
   * the NFL build quotes it on every game the Sim Games have played (attach_report_sims), and nothing of a simulation
     on a game they have not: the drive simulator keeps only its journal;
   * every sentence that quotes it says how it played the games ("play by play", from "both teams' players"), and the
-    page's panel says they are the Sim Games' own.
+    page's panel says they are the Sim Games' own;
+  * every other league's report quotes its own Sim Games the same way (college football, basketball "possession by
+    possession", hockey "shift by shift", baseball "pitch by pitch"), and the numbers are a member's on every board.
 
-    python3 tests/test_one_simulator_on_every_nfl_page.py
+    python3 tests/test_one_simulator_on_every_report.py
 """
 import json
 import os
@@ -107,6 +109,52 @@ def test_the_game_pages_panel_says_whose_games_they_are():
     assert 'const simOwn = !!(g.sim && g.sim.source === "simgame");' in src
     assert "play by play: the Sim Games’ own games" in src
     assert "They are the games the Sim Games page plays. " in src
+
+
+
+def _hoops_doc():
+    return {"away": "MIA", "home": "BOS", "date": "2026-10-22", "trials": 10_000, "p_home_win": 0.85,
+            "p_home_cover": 0.52, "p_push": 0.0, "p_over": 0.47, "margin_sd": 12.9, "spread": -11.5, "total": 214.5,
+            "margin_hist": [[5, 10], [10, 30]]}
+
+
+def test_every_league_reads_its_own_sim_games_in_its_own_words():
+    s = SB.report_sim(_hoops_doc(), "nba")
+    assert s == {"source": "simgame", "league": "nba", "trials": 10_000, "p_home_win": 0.85, "cover": 0.52,
+                 "cover_push": 0.0, "over": 0.47, "margin_sd": 12.9, "spread": -11.5, "total": 214.5}, s
+    assert "margin_hist" not in s, "football's margin buckets are football's"
+    words = {lg: R.sim_how({"source": "simgame", "league": lg}) for lg in ("nfl", "cfb", "nba", "cbb", "nhl", "mlb")}
+    assert words == {"nfl": "play by play", "cfb": "play by play", "nba": "possession by possession",
+                     "cbb": "possession by possession", "nhl": "shift by shift", "mlb": "pitch by pitch"}, words
+    import copy
+    import importlib
+    sys.path.insert(0, str(ROOT / "tests"))
+    E = importlib.import_module("test_every_league_gets_a_game_report")
+    board, meta = E._nba_board()
+    board = copy.deepcopy(board)
+    board["games"][0]["sim"] = s
+    rep, _line = E._attach(board, "nba", meta=meta)
+    text = R.to_text(rep)
+    assert ("We simulated this game 10,000 times, possession by possession, from these lines and both teams' "
+            "players: BOS won 85%, covered −11.5 in 52% and the game went over 214.5 in 47%. That's a simulation, "
+            "not a pick") in text, text
+
+
+def test_every_build_quotes_them_before_its_reports_and_keeps_them_a_members():
+    for build, before in (("nba_build.py", "_lgr.attach(out, args.league, meta=_gr_meta, out=args.out)"),
+                          ("mlb_build.py", "_lgr.attach(result, 'mlb', out=args.out)"),
+                          ("cfb_build.py", "_gr_line = _greport.attach(out, season=")):
+        src = (ROOT / build).read_text(encoding="utf-8")
+        assert "_report_sims(" in src and src.index("_report_sims(") < src.index(before), build
+    src = (ROOT / "nhl_build.py").read_text(encoding="utf-8")
+    assert src.index('("Sim Games numbers"') < src.index('("game reports"'), "hockey's hooks, in order"
+    from engine import gate
+    for name in ("recommendations.json", "cfb.json", "nba.json", "wnba.json", "cbb.json", "nhl.json",
+                 "mlb_recommendations.json"):
+        assert gate.ROW_PAID_KEYS_BY_FILE[name] == ("games", ("sim",)), name
+    public = gate.redact({"games": [{"home": "BOS", "away": "MIA", "sim": SB.report_sim(_hoops_doc(), "nba")}]},
+                         "nba.json")
+    assert public["games"] == [{"home": "BOS", "away": "MIA"}], public
 
 
 if __name__ == "__main__":

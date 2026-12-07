@@ -4457,10 +4457,19 @@ def turnover_sentence(c: Ctx) -> str:
     return _sentence(s)
 
 
+#: How each league's Sim Games play a game, in the words their own pages use (js/simgame.js and its rooms).
+SIM_HOW = {"nfl": "play by play", "cfb": "play by play", "nba": "possession by possession",
+           "wnba": "possession by possession", "cbb": "possession by possession", "nhl": "shift by shift",
+           "mlb": "pitch by pitch"}
+
+
 def sim_how(sim: dict | None) -> str:
-    """How our simulation played the game, as every section says it: the Sim Games' play-by-play sims
-    (engine/simgameboard.report_sim, ``source`` "simgame") or the drive simulator's drives."""
-    return "play by play" if (sim or {}).get("source") == "simgame" else "drive by drive"
+    """How our simulation played the game, as every section says it: the Sim Games' own (engine/simgameboard
+    .report_sim, ``source`` "simgame", in its league's words) or the drive simulator's drives."""
+    sim = sim or {}
+    if sim.get("source") != "simgame":
+        return "drive by drive"
+    return SIM_HOW.get(str(sim.get("league") or "nfl"), "play by play")
 
 
 def sim_from(sim: dict | None) -> str:

@@ -2694,6 +2694,14 @@ def main() -> None:
     # too do all of it besides D"): every game written out, the NFL's
     # report in basketball's terms. Last of the game hooks, for the NFL's
     # reason: its market section reads the crowd and the opener.
+    # ONE SIMULATOR ON EVERY PAGE (engine/simgameboard.attach_report_sims, 7 December 2026): what the report says of
+    # our simulation is the Sim Games' own, the games a member watches; a game they have not played says nothing of one.
+    try:
+        from engine.simgameboard import attach_report_sims as _report_sims
+        _sh, _sg = _report_sims(out.get("games"), args.league)
+        print(f"  Sim Games numbers: {_sh} game(s) quote the Sim Games" + (f", {_sg} wait for theirs" if _sg else ""))
+    except Exception as _rsx:                                 # noqa: BLE001
+        print(f"  ⚠️  Sim Games numbers skipped: {_rsx}")
     from engine import leaguereport as _lgr
     print(f"  {_lgr.attach(out, args.league, meta=_gr_meta, out=args.out)}")
     _pn = _potd.attach(out, args.league, lines=potd_lines)

@@ -1368,6 +1368,10 @@ def main() -> None:
             ("exchange fair", lambda: __import__("engine.exchangefair", fromlist=["x"]).attach_to_board(out, SPORT)),
             ("crowd prices", lambda: __import__("engine.crowd", fromlist=["x"]).attach_to_board(out, SPORT)),
             ("opening lines", lambda: __import__("engine.lineopen", fromlist=["x"]).attach_to_board(out, SPORT)),
+            # ONE SIMULATOR ON EVERY PAGE (engine/simgameboard.attach_report_sims, 7 December 2026): what the
+            # report says of our simulation is the Sim Games' own; a game they have not played says nothing of one.
+            ("Sim Games numbers", lambda: "{} game(s) quote the Sim Games, {} wait for theirs".format(
+                *__import__("engine.simgameboard", fromlist=["x"]).attach_report_sims(out.get("games"), SPORT))),
             # THE GAME REPORT (engine/leaguereport): every game written out,
             # the NFL's report in hockey's terms. After the crowd and the
             # opener, which its market section reads.

@@ -3175,6 +3175,14 @@ def main() -> None:
         _gpar.attach(out, "cfb")
     except Exception as _gpexc:                               # noqa: BLE001
         print(f"  ⚠️  game parlays skipped: {_gpexc}")
+    # ONE SIMULATOR ON EVERY PAGE (engine/simgameboard.attach_report_sims, 7 December 2026): what the report says of
+    # our simulation is the Sim Games' own, the games a member watches; a game they have not played says nothing of one.
+    try:
+        from engine.simgameboard import attach_report_sims as _report_sims
+        _sh, _sg = _report_sims(out.get("games"), "cfb")
+        print(f"  Sim Games numbers: {_sh} game(s) quote the Sim Games" + (f", {_sg} wait for theirs" if _sg else ""))
+    except Exception as _rsx:                                 # noqa: BLE001
+        print(f"  ⚠️  Sim Games numbers skipped: {_rsx}")
     try:
         from engine import gamereport as _greport
         from engine.seasons import season_of as _gr_season_of
