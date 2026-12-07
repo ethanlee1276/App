@@ -182,6 +182,21 @@ def test_the_build_fills_the_board_and_journals_it():
     assert "f\"listed {r['injury_status']}\" if r.get(\"injury_status\") else \"\"" in src
 
 
+def test_the_whole_board_is_a_members():
+    # Like first_td and first_basket: its picks were stripped by name, but `rows` and `ours` carried every skater's
+    # chance by our numbers, its value and the price that would make him a pick onto the public hockey file.
+    from engine import gate
+    assert "goal_scorers" in gate.PAID_KEYS and "goal_scorers" in gate.paid_keys_for("nhl.json")
+    b = SC.board(_board_recs(), GAMES, "2099-12-07")
+    assert b["rows"] and b["picks"]
+    out = gate.redact({"games": [{"away": "NYI", "home": "COL"}], "goal_scorers": b, "long_shots": b["picks"]},
+                      "nhl.json")
+    assert out["goal_scorers"] == {} and out["long_shots"] == [], out
+    assert out["games"] == [{"away": "NYI", "home": "COL"}], "the free half stays"
+    assert out["locked"]["goal_scorers"] and out["locked"]["long_shots"] == len(b["picks"]), out["locked"]
+    assert "Star Center" not in str(out)
+
+
 def test_the_page_opens_the_tab_for_the_nhl_and_reads_the_board():
     app = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]

@@ -182,6 +182,11 @@ PAID_KEYS = (
     # FIRST BASKET (engine/firstbasket, 2026-10-31): the NBA's Long Shots
     # board, in first_td's shape — a paid key for the same reason.
     "first_basket",
+    # GOAL SCORERS (engine/nhl/scorers, 2026-12-07): hockey's Long Shots
+    # board in the same shape — every priced skater's chance by our numbers
+    # (`rows`), the unpriced ones' (`ours`) and the picks. Its `picks` alone
+    # were stripped by name; the rest are the same paid numbers in a list.
+    "goal_scorers",
     # THE GAME REPORT (engine/gamereport, 2026-10-19): every NFL game
     # written out, its "who's guarding who" verdicts and its players to
     # watch built from the scan's reads — `scan_reads` under an eighth
