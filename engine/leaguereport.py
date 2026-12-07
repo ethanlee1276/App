@@ -1355,6 +1355,53 @@ def team_form(conn, sport: str, home: str, away: str, before: str) -> dict:
     return out
 
 
+#: A MAN WHO MAY SIT TONIGHT, as a basketball report's "If he sits" says him (nba_absences, 7
+#: December 2026; Ethan: NBA reports "could be doing better and have more information", where the NFL's says what
+#: changes if a questionable player sits): ESPN's Questionable or game-time decision, or its bare Day-To-Day when
+#: his blurb gives no word for the game or says questionable (engine/sources/espninjuries.designation). Probable
+#: nearly always plays and is left out; doubtful is with the ruled out (nba_build.OUT_STATUSES).
+MAYBE_STATUSES = ("questionable", "game-time decision", "game time decision", "gtd")
+#: Only a rotation man's sitting moves the others: this many minutes a game over his newest ten.
+MAYBE_MPG = 20.0
+
+
+def basketball_maybes(hist: dict, injuries: dict, day: str = "", recent: dict | None = None) -> dict:
+    """``{team: (player, minutes a game, status word)}``: each club's biggest rotation man (MAYBE_MPG) who may sit
+    tonight (MAYBE_STATUSES), who played in one of his club's newest games (``recent``: {team: their days}, as
+    nba_build._recent_days reads them; none at all where it is not given). ``day`` is the slate's date (its weekday
+    is what a blurb names). The report's words only: the board's hold reads ESPN's own status (nba_build)."""
+    import datetime as _dt
+    from engine.sources.oddsapi import normalize_name
+    from engine.sources.espninjuries import designation
+    try:
+        weekday = _dt.date.fromisoformat(str(day)[:10]).strftime("%A") if day else None
+    except ValueError:
+        weekday = None
+    recent = recent or {}
+    out: dict = {}
+    for name, h in hist.items():
+        inj = injuries.get(normalize_name(name))
+        if not inj:
+            continue
+        status = str(inj.get("status") or "").strip().lower()
+        if status == "day-to-day":
+            word = designation(inj.get("comment"), weekday) if inj.get("comment") else None
+            if word not in (None, "questionable", "game-time decision"):
+                continue
+            status = word or status
+        elif status not in MAYBE_STATUSES:
+            continue
+        if not recent.get(h["team"], set()) & set((h.get("by_week") or {}).keys()):
+            continue
+        mins = [float(m) for m in (h.get("minutes") or [])[:10] if m is not None]
+        mpg = sum(mins) / len(mins) if mins else 0.0
+        best = out.get(h["team"])
+        if mpg >= MAYBE_MPG and (best is None or mpg > best[1]):
+            out[h["team"]] = (name, round(mpg, 1),
+                              "game-time decision" if status in ("gtd", "game time decision") else status)
+    return out
+
+
 def basketball_research(g: dict, *, hist: dict, gone: dict | None = None, vacancy: dict | None = None,
                         prof: dict | None = None, conn=None, sport: str = "nba", day: str = "",
                         maybe: dict | None = None) -> dict:
