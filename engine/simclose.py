@@ -6,7 +6,9 @@ RUBBER, the pull of a lead on the leader's shooting, is what holds the margin th
 turns on one number the box alone can give: how far a final lands from its own closing spread, which the market's
 close already knows everything the sims read and more. At 12.5 the sims' spread stands and their tails want
 another mechanism; at 13.5 or more the lighter rubber matches every number the audit lists. The same for the total
-(the whistle and the pace of 2g wait on it), and for college basketball and the WNBA, which share RUBBER.
+(the whistle and the pace of 2g wait on it), and for college basketball and the WNBA, which shared RUBBER. Read on
+7 December (the NBA's 229 games, college's 360): college's pace and lighter pull and the NBA's 14-point cap were set
+by it (engine/simcourt PACE_SD, CBB_RUBBER, RUBBER_CAPS); the NBA's total waits on more games.
 
 Each game's close is its last price taken before the tip (engine/hoopscal.pregame_closes' rule: the sharp book's
 where it quoted, the shopped field's otherwise), the total's the same from the tape's total rows. Measured at most

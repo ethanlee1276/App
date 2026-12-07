@@ -68,8 +68,9 @@ CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
 VERSION = 3
 #: A league's own VERSION where its games alone play differently (the NBA's and college's 4: each man's night in the
 #: passing lanes, NIGHT; 5: the side behind fouls late as the league's does, LATE_FOUL; 6: each side's night from deep
-#: and on the glass, SIDE_NIGHT), so the WNBA's kept games are not played again for nothing.
-LEAGUE_VERSION = {"nba": 6, "cbb": 6}
+#: and on the glass, SIDE_NIGHT; 7: each league's finals spread about the price as its closes do, PACE_SD, CBB_RUBBER
+#: and RUBBER_CAPS), so the WNBA's kept games are not played again for nothing.
+LEAGUE_VERSION = {"nba": 7, "cbb": 7}
 SEED = 2026
 
 
@@ -186,6 +187,27 @@ GAME_PACE_SD = 0.015
 #: behind presses, the side ahead eases off). Without it a game's margin spreads wider than the league's.
 RUBBER = 0.0047
 RUBBER_CAP = 25
+#: EACH LEAGUE'S FINALS ABOUT THEIR CLOSING LINES (7 December 2026; Ethan, of the sims: "fix that and any other issues
+#: with the sims"). Since 7 December each basketball league's sim pass reads how far its finals land from the tape's
+#: last pregame prices (engine/simclose, on the heartbeat as `closes`). College's 360 games this season: the margin
+#: 12.28 (kurtosis 2.81) and the total 16.2; its sims (the suite's match at p_home 0.55, 0.70 and 0.85, 3,000 games
+#: each) 11.06 and 15.00, too sure of themselves both ways, so their cover and over chances leaned too far from even.
+#: College's games swing in pace more than its sims' did (a game's possessions 0.33 times their mean in the league,
+#: 0.21 in the sims: docs/SIM_DATA_AUDIT.md 2g) and its lead's pull held the margin in: a side's own shooting night
+#: was tried first and the pull took nearly all of it back (a night of 0.065 moved the margin 11.24 to 11.61 and the
+#: total 16.61 to 17.26). With its own pace (PACE_SD, possessions about 0.31 times their mean) and a lighter pull
+#: (CBB_RUBBER) the margin is 12.45 (kurtosis 3.06) and the total 16.03. The NBA's 229: the margin 13.36, the total
+#: 17.65; its sims' 12.76 and 18.89. Its pull stops at a 14-point lead (RUBBER_CAPS; 2f's "the 12-point cap is the
+#: league's" read): the margin 13.46, kurtosis 3.28, games 31 or more apart 5.1% (2.8%; the league's box scores about
+#: 6%), the total as it was, 18.88 against 17.65 (1.5 of its sample's error: re-read at 500 games, 2f). Each league's
+#: Rules.wp_sd (a spread's win chance where no price says it, and the in-game win chance) is its sims' margin. The
+#: WNBA's are not measured and it plays as it did.
+#: A league's own game pace spread where it is not GAME_PACE_SD (the same draw, so a league left out plays as before).
+PACE_SD = {"cbb": 0.042}
+#: College's lead pull (each point of lead off the leader's shooting), lighter than the NBA's RUBBER.
+CBB_RUBBER = 0.002
+#: A league's own cap where it is not RUBBER_CAP (a league left out plays as before).
+RUBBER_CAPS = {"nba": 14}
 #: A MAN'S NIGHT IN THE PASSING LANES, AND HIS SIDE'S (2026-12-03; NIGHT, by league). Each man's share of his side's
 #: assists is drawn each game (a log spread, NIGHT's first: the share moves among the five, the side's assists
 #: untouched), and each side's assisted share of its made shots (its second: some nights the ball moves, some nights it
@@ -257,7 +279,7 @@ NBA = Rules(league="nba", period=QUARTER, periods=QUARTERS, ot=OT_LEN, minutes=4
             pts=LEAGUE_PTS, eff_floor=60.0, efg=LEAGUE_EFG, tov=LEAGUE_TOV, oreb=LEAGUE_OREB, ns_foul=NS_FOUL,
             ft=LEAGUE_FT, zfg=LEAGUE_ZFG, pos_zone=POS_ZONE, pos_zfg=POS_ZFG, pos_rate=POS_RATE, foul_z=FOUL_Z,
             ast_z=AST_Z, blk_z=BLK_Z, ftr_z=FTR_Z, ftr=LEAGUE_FTR, ftr_mix=_FTR_LEAGUE_MIX, starter=STARTER_CURVE,
-            bench=BENCH_CURVE, rubber=RUBBER, wp_sd=12.5, three=(22.0, 23.75), seg_share=SEG_SHARE)
+            bench=BENCH_CURVE, rubber=RUBBER, wp_sd=13.5, three=(22.0, 23.75), seg_share=SEG_SHARE)
 
 #: COLLEGE (NCAA Division I men, 2024-25 and 2025-26, a team-game): about 68 possessions in forty minutes and 73
 #: points; more of its tries from the rim and from mid-range and fewer from deep than the NBA's, made less often; a
@@ -292,7 +314,7 @@ NCAA = Rules(league="cbb", period=1200.0, periods=2, ot=OT_LEN, minutes=40, half
              oreb=0.29, ns_foul=0.082, ft=0.715, zfg=NCAA_ZFG, pos_zone=NCAA_POS_ZONE, pos_zfg=POS_ZFG,
              pos_rate=NCAA_POS_RATE, foul_z=NCAA_FOUL_Z, ast_z=NCAA_AST_Z, blk_z=BLK_Z, ftr_z=NCAA_FTR_Z, ftr=0.33,
              ftr_mix=sum(m * f for m, f in zip(NCAA_ZONE, NCAA_FTR_Z)), starter=NCAA_STARTER, bench=NCAA_BENCH,
-             rubber=RUBBER, wp_sd=11.0, three=(21.65, 22.15), seg_share=1.015)
+             rubber=CBB_RUBBER, wp_sd=12.5, three=(21.65, 22.15), seg_share=1.015)
 
 #: THE WNBA (2026-12-02; its regular seasons 2024 and 2025, a team-game: the league's published averages): about 80
 #: possessions in forty minutes and 81.5 points; more of its tries from mid-range and fewer at the rim than the NBA's,
@@ -708,6 +730,7 @@ def play(rand, M, st, rec=None):
         RU.garbage, RU.crunch
     TIRED_ = RU.tired
     FZ, AZ, BZ, RUB, SC, NMIN = RU.foul_z, RU.ast_z, RU.blk_z, RU.rubber, RU.shot_clock, RU.minutes
+    CAP = RUBBER_CAPS.get(RU.league, RUBBER_CAP)
     n_all = len(USE)
     score = [0, 0]
     pf = [0] * n_all
@@ -751,7 +774,7 @@ def play(rand, M, st, rec=None):
         poreb = tuple(POREB[o] * g[o] / (POREB[o] * g[o] + (1.0 - POREB[o]) * g[1 - o]) for o in (0, 1))
     hyst = HYST
     # this game's own pace (three uniforms: near normal), both sides alike
-    SEG = SEG * math.exp(-GAME_PACE_SD * 2.0 * (rand() + rand() + rand() - 1.5))
+    SEG = SEG * math.exp(-PACE_SD.get(RU.league, GAME_PACE_SD) * 2.0 * (rand() + rand() + rand() - 1.5))
     on = [[], []]
     W = [[None] * 8, [None] * 8]             # the five's weights: use, tov, ast, oreb, dreb, stl, blk, pf
     WT = [[0.0] * 8, [0.0] * 8]
@@ -1071,8 +1094,7 @@ def play(rand, M, st, rec=None):
             if heave:
                 pm = 0.04
             else:
-                pm = ZF[p][z] * EFF[o] * (1.0 - RUB * (lead if -RUBBER_CAP <= lead <= RUBBER_CAP
-                                                       else RUBBER_CAP if lead > 0 else -RUBBER_CAP))
+                pm = ZF[p][z] * EFF[o] * (1.0 - RUB * (lead if -CAP <= lead <= CAP else CAP if lead > 0 else -CAP))
                 if fouled:
                     pm *= FOULED_MAKE
                 elif buzzer:

@@ -163,10 +163,11 @@ def test_a_college_sides_threes_and_rebounds_move_as_the_leagues():
 
 
 def test_only_the_nbas_and_colleges_kept_games_are_played_again():
-    assert C.league_version("nba") == C.league_version("cbb") == 6
+    assert C.league_version("nba") >= 6 and C.league_version("cbb") >= 6
     assert C.league_version("wnba") == C.VERSION == 3
     import simgame_build as B
-    assert B.engine_version("nba") == B.engine_version("cbb") == 6 and B.engine_version("wnba") == 3
+    assert B.engine_version("nba") == C.league_version("nba") and B.engine_version("cbb") == C.league_version("cbb")
+    assert B.engine_version("wnba") == 3
 
 
 if __name__ == "__main__":

@@ -519,12 +519,24 @@ built; the club rate stands.
    margin's and the total's sd, kurtosis and misses of 20 or more about the close) and the heartbeat carries it
    (`closes` on simgame_nba, simgame_cbb and simgame_wnba). The WNBA and college basketball share
    RUBBER and would be measured the same way.
+   Read on 7 December: the NBA's 229 games this season land 13.36 from the closing spread (kurtosis 3.01) and 17.65
+   from the closing total; college's 360 land 12.28 (2.81) and 16.2. Built the same day (engine/simcourt
+   LEAGUE_VERSION 7; tests/test_basketball_sims_spread_like_their_closes.py), the suite's match at three prices, 3,000
+   games each: the NBA's pull stops at a 14-point lead (RUBBER_CAPS; 13 overshot, 13.69): the margin 13.46, kurtosis
+   3.28, games 31 or more apart 5.1% (2.8% before), the total as it was (18.88). College plays its own pace (PACE_SD
+   0.042: a game's possessions about 0.31 times their mean, the league's 0.33, 2g) and a lighter pull (CBB_RUBBER
+   0.002): the margin 12.45 (kurtosis 3.06), the total 16.03 (11.06 and 15.00 before). A college side's own shooting
+   night was tried first and the pull took nearly all of it back (a night of 0.065 moved the margin 11.24 to 11.61
+   while the total ran to 17.26). Each league's Rules.wp_sd is now its sims' margin (the NBA's 13.5, college's 12.5).
+   Open: the NBA's total spreads 18.88 against the closes' 17.65 (1.5 of its sample's error), and the league's
+   possessions swing more than the sims' (0.23 against 0.19), so a wider pace would only widen it: something in the
+   league's games pulls a running total back that the sims lack. Re-read at 500 games before building anything.
 2g. Basketball's side nights. Each side's night from deep and on the glass is in (3 December, the entry above). Still
    to build: the night's whistle (a side's free throws run with the other's +0.22 in the NBA and +0.30 in college; the
    sims' none), college's pace (a game's possessions move 0.33 times their mean in the league, 0.21 in the sims; the
-   NBA's 0.23 and 0.19), and an NBA starter's minutes back to the league's 0.167 of themselves (the sims' 0.197), his
-   rates carrying their own night. The whistle and the pace add to the total's spread and the margin's tails, so they
-   wait on 2f's closes.
+   NBA's 0.23 and 0.19; college's BUILT 7 December, 2f), and an NBA starter's minutes back to the league's 0.167 of
+   themselves (the sims' 0.197), his rates carrying their own night. The whistle and the NBA's pace add to the total's
+   spread, which the NBA's closes already find too wide (2f), so they wait.
 2h. Football's snaps a side. The NFL's two sides' snaps run together -0.29 in the sims against the league's -0.55
    (2022-25 regular seasons, each team's game against its own season and the opponent's), a side's snaps move 0.136 of
    themselves against 0.126, and a side that throws more than it runs varies its throws 0.216 of their average against
@@ -573,7 +585,12 @@ built; the club rate stands.
    (2.8%, spread 1.13, no exit: none added); a twelve-carry back 1.5% with his carries spread 2.33, its sims' 0.3% and
    1.99. So a college back leaves 5% of his games (1.5% and 2.34 on the suite's match at -3 to -21; 4% gave 1.3% and
    2.24, 6% 1.8% and 2.44), its swings the shared ones (college's VERSION 22). Its receivers' short games, more often
-   in the sims than in the league, are their own item.
+   in the sims than in the league, were read again on 7 December and left as they are: their catches spread as the
+   league's (1.14 of their mean against 1.15), and the play-level data names a target on too few throws to say which
+   games a receiver played (its four-catch receivers come out at a fifth of their mean targets in 46% of their games),
+   so a game he caught nothing in is mostly missing from it. Counted only where he caught a ball or carried it, as
+   the data sees him, the sims' short games come 2.3% (2.7% in every game) against the league's 1.8%: the rest, half a
+   percent of his games at a catch or none, lies below any line a book posts for such a receiver.
 3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
 4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,
    so an NBA game's 10,000 sims take about nine minutes of the clock. Tonight's NBA games wait behind college
