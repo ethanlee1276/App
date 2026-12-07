@@ -217,9 +217,22 @@ try {
       if (held) root.style.setProperty("--vv-y", held + "px");
       else root.style.removeProperty("--vv-y");
     }
+    /* ONLY A SCREEN SHORT BY A KEYBOARD (Ethan, 2026-12-07, a screen recording
+       of the Picks page from the installed app: the top bar and the tab bar
+       riding up and down together as the page scrolled, the bar over the clock
+       one moment and halfway up the picks the next: "look how glitchy is is too
+       scroll and how everything moves around"). An iPhone also lets the screen
+       stand away from the viewport the layers are pinned to for a moment while
+       the page scrolls or bounces, at its full height, and the hold followed
+       every such moment, carrying every pinned layer with the page. The hold is
+       for a keyboard iOS still believes in, which leaves the screen short by
+       its height: only then are the layers moved, and a full-height screen that
+       stands away is left to settle by itself (the nudge, once it is still). */
+    var SHORT_BY = 100;
     function hold() {
       frame = 0;
-      var dy = field(document.activeElement) || Math.abs(vv.scale - 1) > 0.01 ? 0 : Math.round(vv.offsetTop);
+      var dy = field(document.activeElement) || Math.abs(vv.scale - 1) > 0.01 || innerHeight - vv.height < SHORT_BY ? 0 :
+        Math.round(vv.offsetTop);
       if (dy === held) return;
       if (!held) layers = document.querySelectorAll(LAYERS);
       for (var i = 0, t = dy ? "0 " + dy + "px" : ""; i < layers.length; i++) layers[i].style.translate = t;

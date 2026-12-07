@@ -23,6 +23,11 @@ What these hold:
   * a field that is up (the page's own keyboard) or a pinch zoom lets go at
     once; the installed app only (the Home Screen app, the iOS build), never
     a Safari tab, never an Android phone;
+  * only a screen short by a keyboard (SHORT_BY) holds the layers: a screen at
+    its full height standing away for a moment as the page scrolls or bounces
+    moves nothing (Ethan, 2026-12-07, a screen recording of the top bar and
+    the tab bar riding up and down with the Picks page: "look how glitchy is
+    is too scroll and how everything moves around");
   * the nudge is kept for a screen that stands away on its own, and skipped
     while the screen is still short by a keyboard, where it would only move
     the page under the reader's thumb;
@@ -62,8 +67,10 @@ def test_the_hold_is_read_from_the_screen_and_only_in_the_installed_app():
     assert "THE BAR STAYS ON THE SCREEN'S FOOT AS YOU SCROLL" in b
     assert 'var app = navigator.standalone === true || /QellysApp\\/[\\d.]+ \\(ios\\)/.test(ua);' in b, \
         "the Home Screen app and the iOS build: a Safari tab's own bars move its viewport on purpose"
-    assert ("var dy = field(document.activeElement) || Math.abs(vv.scale - 1) > 0.01 ? 0 : "
-            "Math.round(vv.offsetTop);") in b, "a field up or a pinch zoom lets go"
+    assert ("var dy = field(document.activeElement) || Math.abs(vv.scale - 1) > 0.01 || innerHeight - vv.height < "
+            "SHORT_BY ? 0 :\n        Math.round(vv.offsetTop);") in b, \
+        "a field up, a pinch zoom or a screen at its full height lets go"
+    assert "var SHORT_BY = 100;" in b, "a keyboard's height short, never a scroll's passing moment"
     assert "if (dy === held) return;" in b, "written only when it changes"
     assert "function soon() { if (app && !frame) frame = requestAnimationFrame(hold); }" in b, "once a frame at most"
 
@@ -245,8 +252,16 @@ def _screen(ua: str, standalone: bool) -> dict:
                 out["back"] = step("() => { __vv.scale = 1; __vv.offsetTop = 0; __vv.height = innerHeight;"
                                    " __vv.dispatchEvent(new Event('scroll')); }")
                 page.wait_for_timeout(700)
+                # The page scrolled and bounced, the screen its full height and
+                # standing away a moment at a time (the 7 December recording):
+                # nothing pinned moves.
+                out["scrolling"] = step("() => { for (const y of [60, -45, 75, 20]) { __vv.offsetTop = y;"
+                                        " __vv.dispatchEvent(new Event('scroll'));"
+                                        " window.dispatchEvent(new Event('scroll')); } }", 60)
+                page.evaluate("() => { __vv.offsetTop = 0; __vv.dispatchEvent(new Event('scroll')); }")
+                page.wait_for_timeout(700)
                 # Standing away on its own, the screen the page's full height:
-                # held, and the nudge still tried.
+                # not held, the nudge still tried once it is still.
                 out["away_alone"] = step("() => { __vv.offsetTop = 200; __vv.dispatchEvent(new Event('scroll')); }")
                 out["front_again"] = step("() => { __vv.offsetTop = 0; window.dispatchEvent(new Event('pageshow')); }", 120)
                 ctx.close()
@@ -282,8 +297,11 @@ def test_in_a_browser_the_installed_app_holds_its_layers_to_the_screen():
     assert not got["zoomed"]["held"], f"a pinch zoom is the reader's: {got}"
     b = got["back"]
     assert not b["held"] and b["y"] == "0px" and b["bar"] == "none" and b["foot"] == s["foot"], f"let go: {got}"
+    sc = got["scrolling"]
+    assert not sc["held"] and sc["bar"] == "none" and sc["top"] == "none" and sc["light"] == "none", \
+        f"a full-height screen standing away as the page scrolls moves nothing pinned: {got}"
     a = got["away_alone"]
-    assert a["held"] and a["y"] == "200px", got
+    assert not a["held"] and a["y"] == "0px" and a["bar"] == "none", f"a full-height screen is not held: {got}"
     assert a["moves"] == [a["at"] - 1 if a["at"] else 1, a["at"]], f"the nudge kept for a screen standing away alone: {got}"
     assert not got["front_again"]["held"], got
 
