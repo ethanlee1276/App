@@ -313,6 +313,40 @@ def scores(summary_doc: dict | None) -> dict:
 SCORE_CLOSE = {"nfl": 3, "cfb": 3, "nba": 5, "cbb": 4, "wnba": 4, "nhl": 1, "mlb": 1}
 #: The game page lists this many of the sims' likeliest final scores (simgame.js: ``sim.finals.slice(0, 6)``).
 LIKELY_SHOWN = 6
+#: THE TRACKER GAME BY GAME (7 December 2026; Ethan: "you should be able too click on all of these and it shows all the
+#: scores it missed and what the scores actually were"). The newest SCORE_GAMES graded games, each with its real final,
+#: its typical score, every sim game its page showed and its likeliest scores, so each tile and each kind of sim game
+#: on the page opens on its own games (simgame.js scoreTrackHTML).
+SCORE_GAMES = 100
+
+
+def _score_games(rows: list) -> list:
+    """The graded games as the tracker lists them, newest first (``rows`` come so), at most SCORE_GAMES: each
+    ``{"d": date, "a": away, "h": home, "f": [away, home] the real final, "t": the typical score, "s": {kind: [away,
+    home]} each sim game shown, "l": the likeliest scores}``, a part the game was not graded with left out."""
+    out = []
+    for r in rows:
+        f = r.get("final") or {}
+        try:
+            g = {"d": r.get("date"), "a": r.get("away"), "h": r.get("home"), "f": [int(f["away"]), int(f["home"])]}
+        except (KeyError, TypeError, ValueError):
+            continue
+        m = (r.get("sim") or {}).get("median") or r.get("typical") or {}
+        try:
+            g["t"] = [int(m["away"]), int(m["home"])]
+        except (KeyError, TypeError, ValueError):
+            pass
+        shown = {str(k): [int(v[0]), int(v[1])] for k, v in sorted((r.get("shown") or {}).items())
+                 if isinstance(v, (list, tuple)) and len(v) == 2}
+        if shown:
+            g["s"] = shown
+        likely = [[int(x[0]), int(x[1])] for x in r.get("likely") or [] if isinstance(x, (list, tuple)) and len(x) >= 2]
+        if likely:
+            g["l"] = likely
+        out.append(g)
+        if len(out) >= SCORE_GAMES:
+            break
+    return out
 
 
 def shown_finals(doc: dict) -> dict:
@@ -355,6 +389,7 @@ def score_track(rows: list, league: str = "nfl") -> dict | None:
         return None
     out["side_miss"] = round(sum(miss) / len(miss), 2)
     out.update(_every_score_shown(rows, within))
+    out["games"] = _score_games(rows)
     return out
 
 

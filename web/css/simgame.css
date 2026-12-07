@@ -275,6 +275,26 @@
 .sgr-lines td small { color: var(--text-mute); }
 .sgr-lines .sgr-sub { display: block; font-size: var(--fs-xs); }
 .sgr-lines .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* the final score tracker game by game (js/simgame.js scoreTrackHTML, 7 December): a tile, a kind of sim game shown or
+   a game called exactly opens on its games, every score shown beside the real final */
+.sgr-tap { position: relative; padding-right: 28px; border: 0; color: inherit; font: inherit; text-align: left;
+  cursor: pointer; }
+.sgr-tap::after { content: "›"; position: absolute; top: 8px; right: 12px; color: var(--text-mute); font-size: 18px;
+  line-height: 1; }
+.sgr-tap:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.sgr-game.sgr-open { padding: 0; }
+.sgr-open > details > summary { position: relative; display: grid; gap: 2px; padding: 8px 34px 8px 12px; list-style: none;
+  cursor: pointer; }
+.sgr-open > details > summary::-webkit-details-marker { display: none; }
+.sgr-open > details > summary::after { content: "▾"; position: absolute; top: 8px; right: 12px; color: var(--text-mute); }
+.sgr-open > details[open] > summary::after { content: "▴"; }
+.sgr-open > details > summary:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.sgr-open > details > summary span { color: var(--text-mute); }
+.sgr-open > details > .sgr-games { margin: 0; padding: 0 8px 8px; }
+.sgr-open > details > .sgr-games .sgr-game { background: var(--panel-2); }
+.sgr-said { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; color: var(--text-mute);
+  font-size: var(--fs-xs); line-height: var(--lh-snug); }
+.sgr-open > details > .sgr-said { margin: 0; padding: 0 12px 10px; }
 
 /* The page's parlay builder (js/simgame.js builderHTML): the slip on a panel, each player's props as chips, a picked
    side tinted. */

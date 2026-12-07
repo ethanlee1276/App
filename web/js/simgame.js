@@ -2257,32 +2257,99 @@
   // How the sims have done (members): the record's roll-up, and its newest games one line each.
   const n1 = (x) => (x == null ? "—" : Number(x).toFixed(1));
   /* THE FINAL SCORE TRACKER (engine/simrecord.score_track; Ethan, 3 December: "a final score tracker for all sport so
-     we can see if we ever get the final score right"): the typical score against the real final, every graded game. */
+     we can see if we ever get the final score right"): the typical score against the real final, every graded game.
+     GAME BY GAME (engine/simrecord SCORE_GAMES, 7 December; Ethan: "you should be able too click on all of these and it
+     shows all the scores it missed and what the scores actually were"): each tile, each kind of sim game shown and each
+     game called exactly opens on its games, every score the page showed beside the real final. */
+  const scoreOf = (g, xy) => `${g.a} ${xy[0]}, ${g.h} ${xy[1]}`;
+  const kindRank = (k) => { const i = WATCH_ORDER.indexOf(k); return i < 0 ? 99 : i; };
+  const upFirst = (x) => (x ? x[0].toUpperCase() + x.slice(1) : x);
+  function scoreMark(xy, f, within) {
+    const da = Math.abs(xy[0] - f[0]), dh = Math.abs(xy[1] - f[1]);
+    return !da && !dh ? `<em class="sgr-hit">✓ exact</em>` : da <= within && dh <= within ? `<em class="sgr-push">close</em>`
+      : `<em class="sgr-miss">✗ missed</em>`;
+  }
+  const gameHead = (g) => `${esc(g.a)} at ${esc(g.h)}${g.d ? ` · ${esc(String(g.d).slice(0, 10))}` : ""}`;
+  // one game against one score the page showed: what it showed, the real final, and how near
+  const scoreLine = (g, said, xy, within, more = "") => `<li class="sgr-game"><b>${gameHead(g)}</b>
+    <span>${esc(said)}: ${esc(scoreOf(g, xy))}</span><span>Final: ${esc(scoreOf(g, g.f))} ${scoreMark(xy, g.f, within)}${more}</span></li>`;
+  // the likeliest scores, the real final's own marked where it was one of them
+  function likelyWords(g) {
+    const hit = (g.l || []).some((xy) => xy[0] === g.f[0] && xy[1] === g.f[1]);
+    return `${(g.l || []).map((xy) => (xy[0] === g.f[0] && xy[1] === g.f[1] ? `<b class="sgr-hit">${xy[0]}–${xy[1]}</b>`
+      : `${xy[0]}–${xy[1]}`)).join(" · ")} ${hit ? `<em class="sgr-hit">✓ the final was one of them</em>`
+      : `<em class="sgr-miss">✗ the final was not one of them</em>`}`;
+  }
+  // one game against everything its page showed: the typical score, each sim game, the likeliest scores
+  function gameScoresHTML(g, within) {
+    const rows = [];
+    if (g.t) rows.push(`<li>The typical score: ${esc(scoreOf(g, g.t))} ${scoreMark(g.t, g.f, within)}</li>`);
+    Object.entries(g.s || {}).sort((x, y) => kindRank(x[0]) - kindRank(y[0])).forEach(([k, xy]) =>
+      rows.push(`<li>${esc(upFirst(watchWords(k) || k))}: ${esc(scoreOf(g, xy))} ${scoreMark(xy, g.f, within)}</li>`));
+    if ((g.l || []).length) rows.push(`<li>Our ${g.l.length} likeliest (${esc(g.a)}–${esc(g.h)}): ${likelyWords(g)}</li>`);
+    return `<ul class="sgr-said">${rows.join("")}</ul>`;
+  }
+  // a row that opens on its games (the row as it read, then the list); ``key`` ties a tile to it
+  const openRow = (head, sub, list, key = "") => `<li class="sgr-game sgr-open"><details${key ? ` data-sgr-list="${key}"` : ""}>
+    <summary><b>${head}</b><span>${sub}</span></summary><ul class="sgr-games">${list}</ul></details></li>`;
   function scoreTrackHTML(rec) {
     const t = (rec.summary || {}).score;
     if (!t || !t.n) return "";
     const unit = rec.league === "nhl" ? "goals" : rec.league === "mlb" ? "runs" : "pts";
-    const cells = [[`${t.exact} of ${t.n}`, "final scores called exactly"],
-      [`${t.close} of ${t.n}`, `both teams within ${t.within} ${t.within === 1 ? unit.replace(/s$/, "") : unit}`],
-      [`${t.winner} of ${t.n}`, "typical score had the right winner"],
-      [`${n1(t.side_miss)} ${unit}`, "average miss on a team's score"]];
+    const within = Number(t.within) || 0, units = within === 1 ? unit.replace(/s$/, "") : unit;
+    const games = (Array.isArray(t.games) ? t.games : []).filter((g) => g && Array.isArray(g.f) && g.f.length === 2);
+    // the lists say how many of the graded games they hold where the record keeps only the newest
+    const of = (k, n) => (n > k ? `the newest ${k} of ${n}` : `${k} ${k === 1 ? "game" : "games"}`);
+    const cells = [[`${t.exact} of ${t.n}`, "final scores called exactly", "typ"],
+      [`${t.close} of ${t.n}`, `both teams within ${within} ${units}`, "typ"],
+      [`${t.winner} of ${t.n}`, "typical score had the right winner", "typ"],
+      [`${n1(t.side_miss)} ${unit}`, "average miss on a team's score", "typ"]];
     // EVERY SCORE WE SHOW (3 December; Ethan: "we show like 6 different sims so we need too be tracking every
     // score we reccomend"): each game a page plays (the typical game, the upset, the nail-biter...) and its list of
     // the likeliest final scores, against the real final (engine/simrecord._every_score_shown)
     const sh = t.shown, lk = t.likely;
-    if (sh && sh.n) cells.push([`${sh.any_exact} of ${sh.n}`, "games where one of the sim games shown hit the final exactly"],
-      [`${sh.any_close} of ${sh.n}`, `games where one of them had both teams within ${t.within} ${t.within === 1 ? unit.replace(/s$/, "") : unit}`]);
-    if (lk && lk.n) cells.push([`${lk.hit} of ${lk.n}`, `games whose final was in our ${lk.of} likeliest scores`]);
-    const kinds = sh && sh.kinds ? Object.entries(sh.kinds).sort((a, b) => b[1].n - a[1].n).map(([k, v]) =>
-      `<li class="sgr-game"><b>${esc(watchWords(k) || k)}</b><span>exact ${esc(v.exact)} of ${esc(v.n)} · close ${esc(v.close)} of ${esc(v.n)}</span></li>`).join("") : "";
+    if (sh && sh.n) cells.push([`${sh.any_exact} of ${sh.n}`, "games where one of the sim games shown hit the final exactly", "all"],
+      [`${sh.any_close} of ${sh.n}`, `games where one of them had both teams within ${within} ${units}`, "all"]);
+    if (lk && lk.n) cells.push([`${lk.hit} of ${lk.n}`, `games whose final was in our ${lk.of} likeliest scores`, "likely"]);
+    const typ = games.filter((g) => Array.isArray(g.t)), all = games.filter((g) => g.s), lik = games.filter((g) => (g.l || []).length);
+    const lists = { typ: typ.length, all: all.length, likely: lik.length };
+    const tiles = cells.map(([x, l, key]) => (lists[key]
+      ? `<button type="button" class="sgr-tile sgr-tap" data-sgr-open="${key}"><b>${esc(x)}</b><span>${esc(l)}</span></button>`
+      : `<div class="sgr-tile"><b>${esc(x)}</b><span>${esc(l)}</span></div>`)).join("");
+    const winWords = (g) => {
+      const [ta, th] = g.t, [fa, fh] = g.f;
+      if (ta === th || fa === fh) return "";
+      return (th > ta) === (fh > fa) ? " · right winner" : " · wrong winner";
+    };
+    const open = [];
+    if (typ.length) open.push(openRow("The typical score, game by game", esc(of(typ.length, t.n)),
+      typ.map((g) => scoreLine(g, "Typical score", g.t, within, esc(winWords(g)))).join(""), "typ"));
+    if (all.length) open.push(openRow("Every sim game shown, game by game", esc(of(all.length, sh.n)),
+      all.map((g) => `<li class="sgr-game"><b>${gameHead(g)}</b><span>Final: ${esc(scoreOf(g, g.f))}</span>${
+        gameScoresHTML(g, within)}</li>`).join(""), "all"));
+    if (lik.length) open.push(openRow(`Our ${esc(lk.of)} likeliest scores, game by game`, esc(of(lik.length, lk.n)),
+      lik.map((g) => `<li class="sgr-game"><b>${gameHead(g)}</b><span>Our ${g.l.length} likeliest (${esc(g.a)}–${esc(g.h)}): ${
+        likelyWords(g)}</span><span>Final: ${esc(scoreOf(g, g.f))}</span></li>`).join(""), "likely"));
+    // each kind of sim game shown, its own games under it
+    const kinds = sh && sh.kinds ? Object.entries(sh.kinds).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => {
+      const head = esc(watchWords(k) || k), sub = `exact ${esc(v.exact)} of ${esc(v.n)} · close ${esc(v.close)} of ${esc(v.n)}`;
+      const mine = all.filter((g) => Array.isArray(g.s[k]));
+      return mine.length ? openRow(head, sub, mine.map((g) => scoreLine(g, upFirst(watchWords(k) || k), g.s[k], within)).join(""))
+        : `<li class="sgr-game"><b>${head}</b><span>${sub}</span></li>`;
+    }).join("") : "";
+    // the games called exactly, each opening on everything its page showed
     const called = (t.exact_games || []).map((g) => [...g, "the typical score"])
       .concat(((sh || {}).hits || []).map((g) => [g[0], g[1], g[2], g[3], g[4], watchWords(g[5]) || g[5]]))
       .concat(((lk || {}).hits || []).map((g) => [...g, "our likeliest scores"]))
       .sort((a, b) => String(a[0] || "").localeCompare(String(b[0] || ""))).slice(-8).reverse();
-    const hits = called.map((g) =>
-      `<li class="sgr-game"><b>${esc(g[1])} ${esc(g[3])}, ${esc(g[2])} ${esc(g[4])}</b><span>${esc(g[0] || "")} · called exactly by ${esc(g[5])}</span></li>`).join("");
-    return `<h3 class="sgl-day">Final score tracker</h3><div class="sgr-tiles">${cells.map(([x, l]) =>
-      `<div class="sgr-tile"><b>${esc(x)}</b><span>${esc(l)}</span></div>`).join("")}</div>${
+    const hits = called.map((c) => {
+      const g = games.find((x) => x.a === c[1] && x.h === c[2] && String(x.d || "") === String(c[0] || ""));
+      const head = `${esc(c[1])} ${esc(c[3])}, ${esc(c[2])} ${esc(c[4])}`, sub = `${esc(c[0] || "")} · called exactly by ${esc(c[5])}`;
+      return g ? `<li class="sgr-game sgr-open"><details><summary><b>${head}</b><span>${sub}</span></summary>${
+        gameScoresHTML(g, within)}</details></li>` : `<li class="sgr-game"><b>${head}</b><span>${sub}</span></li>`;
+    }).join("");
+    return `<h3 class="sgl-day">Final score tracker</h3><div class="sgr-tiles">${tiles}</div>${
+      open.length ? `<ul class="sgr-games">${open.join("")}</ul>` : ""}${
       kinds ? `<h4 class="sgr-sub">Each sim game shown</h4><ul class="sgr-games">${kinds}</ul>` : ""}${hits ? `<ul class="sgr-games">${hits}</ul>` : ""}`;
   }
   function gradedLine(r) {
@@ -2347,9 +2414,10 @@
     }
     const w = s.winner || {}, e = s.abs_err || {}, recTiles = [];
     const unit = rec.league === "nhl" ? "goals" : rec.league === "mlb" ? "runs" : "pts";
-    recTiles.push([`${w.right} of ${w.of}`, "winners called"]);
-    recTiles.push([`${n1(e.margin)} ${unit}`, "average miss on the margin"]);
-    recTiles.push([`${n1(e.total)} ${unit}`, "average miss on the total"]);
+    // these three open on every graded game, the sims' score against the final (7 December: each tile opens)
+    recTiles.push([`${w.right} of ${w.of}`, "winners called", "graded"]);
+    recTiles.push([`${n1(e.margin)} ${unit}`, "average miss on the margin", "graded"]);
+    recTiles.push([`${n1(e.total)} ${unit}`, "average miss on the total", "graded"]);
     const pl = Object.values(s.players || {});
     const nIn = pl.reduce((a, b) => a + b.inside * b.n, 0), nAll = pl.reduce((a, b) => a + b.n, 0);
     if (nAll) recTiles.push([pct(nIn / nAll), "of player lines inside their range (8 in 10 is right)"]);
@@ -2394,8 +2462,16 @@
       recTiles.push([pct(Lk.both), `of the builder’s ${Lk.n} linked pairs came in together (the sims said ${pct(Lk.together)},
         the legs apart ${pct(Lk.apart)}${closer})`]);
     }
-    return `${head}<div class="sgr-tiles">${recTiles.map(([b, l]) => `<div class="sgr-tile"><b>${esc(b)}</b><span>${esc(l)}</span></div>`)
-      .join("")}</div>${scoreTrackHTML(rec)}${byStatHTML(s.props)}${learnedHTML(rec.learned)}<ul class="sgr-games">${(rec.games || []).slice(0, 8).map(gradedLine).join("")}</ul>`;
+    const graded = rec.games || [];
+    const tileOf = ([b, l, key]) => (key && graded.length
+      ? `<button type="button" class="sgr-tile sgr-tap" data-sgr-open="${key}"><b>${esc(b)}</b><span>${esc(l)}</span></button>`
+      : `<div class="sgr-tile"><b>${esc(b)}</b><span>${esc(l)}</span></div>`);
+    const every = graded.length ? `<ul class="sgr-games">${openRow("Every graded game, the sims’ score against the final",
+      esc(graded.length < s.games ? `the newest ${graded.length} of ${s.games}` : `${graded.length} ${graded.length === 1 ? "game" : "games"}`),
+      graded.map(gradedLine).join(""), "graded")}</ul>` : "";
+    const top = `${head}<div class="sgr-tiles">${recTiles.map(tileOf).join("")}</div>${every}`;
+    return `${top}${scoreTrackHTML(rec)}${byStatHTML(s.props)}${learnedHTML(rec.learned)}<ul class="sgr-games">${
+      graded.slice(0, 8).map(gradedLine).join("")}</ul>`;
   }
   /* OUR PICKS STAT BY STAT (engine/simrecord summary props.by_market, 2026-12-02): the sims' score against our number's
      on each stat's graded picks, the stats with five or more first; where the sims would have to beat our number before
@@ -2449,6 +2525,15 @@
     if (!el || !rec) return;
     el.innerHTML = recordHTML(rec);
     el.hidden = false;
+    // a tracker tile opens its games' list below the tiles (scoreTrackHTML); one handler however often the record lands
+    el.onclick = (e) => {
+      const b = e.target && e.target.closest ? e.target.closest("[data-sgr-open]") : null;
+      if (!b || !el.contains(b)) return;
+      const d = el.querySelector(`details[data-sgr-list="${b.dataset.sgrOpen}"]`);
+      if (!d) return;
+      d.open = true;
+      if (d.scrollIntoView) d.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    };
   }
   // What the 10,000 games said, on each card (members): the typical final and who wins how often.
   const HOW_WORDS = ["KO/TKO", "submission", "decision", "split decision", "majority decision", "a draw"];
