@@ -518,10 +518,19 @@ built; the club rate stands.
    one to three yards (11.2%), with 36.6% at four to nine (40.7%): short catches that stall a drive. The routed
    draw (the route chart fixture, 1,200 games) is at the league's on both ends (4.8%, 12.1%), so the NFL's
    charted receivers are not it; the plain draw plays every college catch, an NFL receiver off the chart and
-   every game the suite measures the NFL on. Next: the plain draw's body by position (a back's and a tight
-   end's screens and flats stopped at the line), fitted to the league's catches over each receiver's own yards
-   a catch, college's own from its play-level stats; then the drives and the key numbers read again, the
-   suite's late-game tests with them.
+   every game the suite measures the NFL on. Built the same night (VERSION 26; engine/simgame PLAIN_STOP,
+   PLAIN_STOP_YDS, PLAIN_K; tests/test_football_sims_stop_a_catch_at_the_line.py): a plain catch is stopped at
+   or behind the line with the league's chance by the receiver's own yards a catch (under 8: 10.9%; 9.4: 5.1%;
+   11.7: 2.5%; 14.6 and more: 1.9%; scratch drives/catchfit.py), for the league's stopped yards (a third at the
+   line, the mean 1.8 behind it), and otherwise runs his yards a catch over the catches not stopped on a gamma
+   body of shape 2.2 (the shape nearest the league's band by band for every group: the bands' error 16.7
+   against the old draw's 94.4; catchfit2.py, catchfit3.py). On the suite's match (4,000 games): stopped 4.0%,
+   one to three yards 12.1%; drives a side 10.60 (10.73 before, the league's 10.34), snaps a drive 5.83 (5.74,
+   5.91), touchdown drives 22.7% (21.8%, 23.6%), punts 35.1% (36.0%, 35.5%), 20-yard plays a side 3.44 (3.72,
+   3.53), finals by seven 8.0% (8.5%, the league's 7.9%), by three 13.2% (13.5%, within the noise). Left: four
+   to nine yards still short of the league's (37% against 41%) and ten to nineteen over (35% against 30%), the
+   body narrower than the league's; and college keeps its old draw, its margins at its market's 14.5 with it
+   (with the NFL's fit they fell to 14.16), until its own play-level fit.
 2c. The NFL's key numbers, the rest of the way (three 13.1% against the league's 15%, seven 8.4% against 7.7%,
    with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
    two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against
