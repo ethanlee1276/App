@@ -541,6 +541,59 @@ def nhl_tape(c: Ctx) -> dict | None:
     return _section("tape", "The matchup", blocks)
 
 
+#: HOCKEY'S GAME ENVIRONMENT (7 December 2026): a total at least this far from the league's average game is said as
+#: a higher- or lower-scoring night (a total moves by halves, so a full step off the average), and a night with at
+#: least this many shots more or fewer than the league's average game as busy or tight for the goalies.
+GOALS_SAID, SHOTS_SAID = 0.4, 4.0
+
+
+def nhl_script(c: Ctx) -> dict | None:
+    """HOW THE GAME SHOULD GO, on ice (7 December 2026; Ethan: NHL reports "could be doing better and have more
+    information"). Basketball's report says its game environment (nba_script); hockey's now says its own: tonight's
+    total against the league's average game (graded on the final, in goals, by engine/reportfacts) and the shots the
+    two sides take and give against the league's, a busy night or a tight one for both goalies (shots on goal and
+    saves go with it). Each side's form and rest are said under the matchup and the game facts already."""
+    tp = _tape(c)
+    lg, sides = tp.get("league") or {}, _sides(c)
+    items = []
+    tot, lgf = _f(c.g.get("total")), _f(lg.get("gf"))
+    if tot and lgf:
+        avg = round(2 * lgf, 2)
+        gap = tot - avg
+        claim = {"kind": "scoring", "avg": avg, "total": tot, "unit": "goals"}
+        if gap >= GOALS_SAID:
+            items.append((f"The total, {tot:g}, is {_num(gap)} goals over {_league(c, True)} average game "
+                          f"({_num(avg)}): a higher-scoring night by the line", dict(claim, read="high")))
+        elif gap <= -GOALS_SAID:
+            items.append((f"The total, {tot:g}, is {_num(-gap)} goals under {_league(c, True)} average game "
+                          f"({_num(avg)}): a tighter, lower-scoring night by the line", dict(claim, read="low")))
+        else:
+            items.append((f"The total, {tot:g}, is close to {_league(c, True)} average game ({_num(avg)})",
+                          dict(claim, read="average")))
+    lsf = _f(lg.get("sog_for"))
+    each = []
+    for t in c.teams:
+        mine, them = sides.get(t) or {}, sides.get(c.opp[t]) or {}
+        took, let = _f(mine.get("sog_for")), _f(them.get("sog_against"))
+        if took is not None and let is not None:
+            each.append((t, (took + let) / 2))
+    if lsf and len(each) == 2:
+        both = each[0][1] + each[1][1]
+        gap = both - 2 * lsf
+        pair = (f"about {_num(both)} shots between them ({each[0][0]} {_num(each[0][1])}, {each[1][0]} "
+                f"{_num(each[1][1])}: each side's shots a game and the other's allowed, averaged) against "
+                f"{_num(2 * lsf)} in {_league(c, True)} average game")
+        if gap >= SHOTS_SAID:
+            items.append((f"A busy night for both goalies: {pair}. More shots means more saves and more shots on "
+                          f"goal to go around", None))
+        elif gap <= -SHOTS_SAID:
+            items.append((f"A tight-checking night: {pair}. Fewer shots means fewer saves and shots on goal",
+                          None))
+    if not items:
+        return None
+    return _section("script", "How the game should go", [_claimed_list(items)])
+
+
 def nhl_goalies(c: Ctx) -> dict | None:
     items = []
     for t in c.teams:
@@ -731,8 +784,8 @@ def nhl_short(c: Ctx, built: dict) -> dict | None:
 #: The hockey report, in the research's order: the facts and the line, the
 #: matchup, the goalies, who plays with whom (and who is missing), the
 #: breakout candidates and fades, the last meeting, then the rest.
-NHL = ((nhl_facts, sec_market, nhl_tape, nhl_goalies, nhl_lines, nhl_watch, nhl_meeting, nhl_injuries, sec_parlays,
-        nhl_before), nhl_short)
+NHL = ((nhl_facts, sec_market, nhl_tape, nhl_goalies, nhl_lines, nhl_script, nhl_watch, nhl_meeting, nhl_injuries,
+        sec_parlays, nhl_before), nhl_short)
 
 
 def nhl_more(g: dict, result: dict) -> dict:

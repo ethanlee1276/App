@@ -119,7 +119,14 @@ def tape(home: str, away: str, teams: dict, ctx: dict) -> dict:
             "xg": round(c["xg"], 2) if c.get("xg") is not None else None,
             "season_weight": prof.get("season_weight"), "gp_season": prof.get("gp_season"),
         }
-    return {"sides": sides, "teams": n}
+    # THE LEAGUE'S OWN GAME (7 December 2026): each team's goals and shots for a game, averaged over every team, so
+    # the report can set tonight's total and shot volume against the league's average game (leaguereport.nhl_script)
+    league = {}
+    for k in ("gf", "sog_for"):
+        vs = [float(v[k]) for v in teams.values() if isinstance(v, dict) and v.get(k) is not None]
+        if vs:
+            league[k] = round(sum(vs) / len(vs), 3)
+    return {"sides": sides, "teams": n, "league": league}
 
 
 def read_skater(name: str, p: dict, team: str, opp: str, teams: dict, ctx: dict, league: dict,

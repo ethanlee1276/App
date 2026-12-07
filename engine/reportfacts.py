@@ -341,13 +341,15 @@ def claim_grade(sport: str, claim: dict, bx, g: dict, report: dict) -> dict | No
         avg, read = _f(claim.get("avg")), claim.get("read")
         if avg is None:
             return None
+        # a hockey game's total in goals and a baseball game's in runs (7 December 2026: hockey's report says its)
+        unit = claim.get("unit") or {"nhl": "goals", "mlb": "runs"}.get(sport, "points")
         diff = f"{_num(abs(total - avg))} {'over' if total > avg else 'under'} the average game ({_num(avg)})" \
             if total != avg else f"the average game exactly ({_num(avg)})"
         if read in ("high", "low"):
             ok = total > avg if read == "high" else total < avg
             return {"status": "right" if ok else "wrong", "actual": total, "avg": avg,
-                    "words": f"{'Right' if ok else 'Wrong'}: {_num(total)} points, {diff}."}
-        return {"status": "info", "actual": total, "avg": avg, "words": f"It finished at {_num(total)} points, {diff}."}
+                    "words": f"{'Right' if ok else 'Wrong'}: {_num(total)} {unit}, {diff}."}
+        return {"status": "info", "actual": total, "avg": avg, "words": f"It finished at {_num(total)} {unit}, {diff}."}
     if kind == "close":
         m = abs(margin)
         ok = m <= CLOSE_BY
