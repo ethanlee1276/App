@@ -98,8 +98,9 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: starter's early exit, QB_EXIT, QB_PULL and BACKUP_DAY; 21, after college's own 20: a receiver's and a back's early
 #: exit, SKILL_EXIT, the second half's box and soft shell, LEAD_BOX and LEAD_SHELL, and fourth down by the score,
 #: GO_SCORE; 23, after college's 22: the third and fourth down call by the distance, LATE_LEAN; 24: a run's and a
-#: sack's seconds, RUN_S and SACK_S).
-VERSION = 24
+#: sack's seconds, RUN_S and SACK_S; 25: the late catch to the sticks and the drill's fewer, longer catches,
+#: PREVENT_STICKS, DRILL_YDS and HURRY_ODDS).
+VERSION = 25
 #: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
 #: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19); 22, a
 #: back's early exit (SKILL_EXIT's college back, its receivers none). The NFL's 21 left college's games as they were
@@ -374,11 +375,11 @@ SPIKE_BY, SPIKE_RO, SPIKE_SPREAD = 40, 7, 5
 #: running and its late drives ran out of time (the clock ended 18-23% of its drives from one to two minutes out, the
 #: league's 6%). A catch's odds against outside the red zone are HURRY_ODDS times (the half, the game level or
 #: behind; the red zone's are the league's own already, EZ_ODDS) and a pick HURRY_INT times as likely (the half,
-#: the game behind); behind late a side leans HURRY_LATE_LEAN more to the throw. The game's late catches keep their
-#: odds: at the league's 56% the sims' shorter catches (10.8 yards, the league's 11.6 against a deep defence) took a
-#: side behind by 4-8 to a touchdown on 18% of its late drives (the league's 31%, the sims' 24% without), and a
-#: margin of three came less often (12.2%, against 13.2% without).
-HURRY_ODDS, HURRY_INT, HURRY_LATE_LEAN = (1.25, 1.0), (1.2, 2.3), 0.55
+#: the game behind); behind late a side leans HURRY_LATE_LEAN more to the throw. The game's late catches took their
+#: odds down to the league's 56% only with their own length (DRILL_YDS, 7 December): alone, the sims' shorter catches
+#: (10.8 yards, the league's 11.6 against a deep defence) took a side behind by 4-8 to a touchdown on 18% of its late
+#: drives (the league's 31%, the sims' 24% without), and a margin of three came less often (12.2%, against 13.2%).
+HURRY_ODDS, HURRY_INT, HURRY_LATE_LEAN = (1.25, 1.3), (1.2, 2.3), 0.55
 #: THE SOFT DEFENCE LATE (2026-12-03). From five minutes to two in the fourth the league's side ahead by a score plays
 #: soft: the side behind 4-8 gains 12.0 yards a catch and 6.83 a dropback (10.9 and 6.31 in the first three quarters)
 #: and converts 41.5% of its third downs, behind 1-3 11.8, 6.58 and 42.4% (2021-26 regular seasons); the sims' side
@@ -387,6 +388,20 @@ HURRY_ODDS, HURRY_INT, HURRY_LATE_LEAN = (1.25, 1.0), (1.2, 2.3), 0.55
 #: (behind 1-3, behind 4-8): 11.6 yards and 6.66-6.72 a dropback, third downs 38-40%, those drives 33% touchdowns. The
 #: last two minutes keep their own drill (HURRY_ODDS; its yards a dropback are the league's already, 5.7 and 6.1).
 PREVENT_YDS = (1.11, 1.17)
+#: THE CATCH TO THE STICKS LATE (the audit's 2c, 7 December 2026). In the fourth quarter's last five minutes the
+#: league's side behind 1-8 is caught short of the sticks on 15% of its third-down catches outside the red zone with
+#: ten yards or fewer to go from 5:00 to 2:01, and 18% in the last two minutes (23% in the first three quarters;
+#: 2021-26, nflverse): a defence sitting deep gives up the catch and lets it run, and the throws go past the marker.
+#: The sims' were short 27% and 32% of the time, so they converted 39-40% of those third downs from 5:00 to 2:01 (the
+#: league's 44% behind 1-3, 43% behind 4-8) and 35% in the last two minutes (39% and 42%). Such a catch short of the
+#: sticks now runs to them PREVENT_STICKS of the time: short 15% and 17%, those third downs 46% and 39%.
+PREVENT_STICKS = 0.45
+#: THE DRILL'S CATCHES (the audit's 2c, 7 December 2026). In the last two minutes the league's side behind 4-8
+#: completes 54% of its throws for 11.6 yards a catch, behind 1-3 58% for 11.7; the sims' 63% for 10.3 and 65% for
+#: 11.0: the same yards a dropback, but in more and shorter catches that kept the clock running, so the clock ended
+#: 23% of a side behind 4-8's drives from one to two minutes out (the league's 9%). Its catches outside the red zone
+#: run on DRILL_YDS times there (with HURRY_ODDS' fewer of them): 59% for 11.0 and 60% for 11.8.
+DRILL_YDS = 1.08
 #: THE SECOND HALF'S SCORE EFFECTS (the audit's 2b, 7 December 2026). In the second half the sims' side behind by 9 or
 #: more converted 34.3% of its third downs (the league's 37.9%): a big deficit meets the soft shell. From the third
 #: quarter a side behind by LEAD_SHELL[0] or more throws outside the red zone at LEAD_SHELL[1] of its catch's odds
@@ -2114,6 +2129,13 @@ def play(rand, M, st, rec=None, rx=None, half=None):
                                 and gained > 0:
                             # a side ahead by a score from five minutes to two plays soft: the catch runs on
                             gained = int(gained * PREVENT_YDS[0 if diff >= -3 else 1] + 0.5)
+                        elif DRILL_YDS != 1.0 and not cfb and q == 4 and clk <= 120 and -8 <= diff <= -1 and ytg > 20 \
+                                and gained > 0:
+                            # the last two minutes' catch against the deep defence runs on (DRILL_YDS)
+                            gained = int(gained * DRILL_YDS + 0.5)
+                        if PREVENT_STICKS and not cfb and q == 4 and clk <= 300 and -8 <= diff <= -1 and ytg > 20 \
+                                and down >= 3 and 0 < gained < dist <= 10 and rand() < PREVENT_STICKS:
+                            gained = dist                    # third or fourth down: run to the sticks
                         if gained >= ytg and 6 <= ytg <= 20 and air < ytg:
                             # caught short of the goal and stopped short of it
                             if tab is not None and rand() < YAC_STOP:

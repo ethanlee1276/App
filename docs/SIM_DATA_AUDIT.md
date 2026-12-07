@@ -541,6 +541,27 @@ built; the club rate stands.
    to 12.2% from 12.4%. Next: a third and a fourth down against the soft defence (the catch to the sticks), then those
    together. The soft defence's catches alone (from 5:00 to 2:01, by the score behind: PREVENT_YDS, VERSION 18) were
    built the same day; the timeouts and the last two minutes' catch rate stay held back.
+   Built on 7 December (VERSION 25; tests/test_the_nfl_sims_late_drives_reach_the_sticks.py; scratch sticks/late3.py
+   and league_conv.py, the league 2021-26 counted as the sims are): in the last five minutes a side behind 1-8 is
+   caught short of the sticks on 15% of its third-down catches outside the red zone with ten or fewer to go from 5:00
+   to 2:01 and 18% in the last two minutes (23% in the first three quarters); the sims' 27% and 32% (31% early, where
+   their third downs convert at the league's rate all the same, 39.6% against 40.2%). Such a catch runs to the sticks
+   PREVENT_STICKS (0.45) of the time there: short 15% and 17%, third downs from 5:00 to 2:01 46% (the league's 44% and
+   43% by band, about 39% before), in the last two minutes 39% (the league's 39% and 42%, 35% before). The last two
+   minutes' catches were the league's in yards a dropback but not in their make-up (behind 4-8: 63% for 10.3 yards, the
+   league's 54% for 11.6; behind 1-3 65% for 11.0, the league's 58% for 11.7), so the clock ran on: they now run on
+   DRILL_YDS (1.08) times outside the red zone and the game's drill catches less often (HURRY_ODDS 1.3): 59% for 11.0
+   and 60% for 11.8. Measured on the suite's match (64,000 games on two seed blocks, the same games with and without):
+   drives behind 4-8 from one to five minutes out scored a touchdown 32.5% and 32.1% of the time (29.9% and 30.0%
+   without; the league's 36%), margins of seven 7.7% and 8.0% (8.1% and 8.4%; the league's 7.9%), of three 13.6% and
+   13.5% (13.2% and 13.5%; 15.2%); the kick of a side level or behind 1-3 still comes with 8 seconds left (the league's
+   9) and half its plays one to three minutes out are runs (52%, the league's 50%). Measured and left: the run to the
+   sticks alone (0.3, 5:00 to 2:01 only; no change in the touchdowns or the finals), the drill's catch odds alone
+   (fewer catches end more drives on downs: 42% against the league's 25%), and playing for the kick from closer in or
+   later (DRILL_FGD 40, DRILL_CLOCK 100, DRILL_LEAN 0.4: a side behind 1-3 from two to three minutes out still scores
+   a touchdown on 10-13% of its drives, the league's 21% on 89 drives; over the last five minutes its 13.5% is the
+   league's 12.5%). Still apart: a side behind 4-8's drives end on downs more often than the league's (33% against
+   25-34%) and score less (32% against 36%), the last two minutes' third downs behind 4-8 (39% against 42%).
 2e. Closed on 3 December: the NFL's total and margin spread as the league's about the closing lines (each offence's day
    and the game's shared air, the last entry above: the total 13.06 against the league's 13.08, the margin 12.61 against
    12.54, a side 9.07 against 9.06).

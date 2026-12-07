@@ -130,9 +130,9 @@ def test_the_gaps_are_the_leagues_and_a_side_runs_its_snaps():
 
 
 def test_every_kept_nfl_game_is_played_again_and_colleges_are_not():
-    assert S.VERSION == 24 and S.league_version("nfl") == 24 and S.league_version("cfb") == 22
+    assert S.VERSION >= 24 and S.league_version("nfl") == S.VERSION and S.league_version("cfb") == 22
     import simgame_build as B
-    assert B.engine_version("nfl") == 24 and B.engine_version("cfb") == 22
+    assert B.engine_version("nfl") == S.VERSION and B.engine_version("cfb") == 22
 
 
 if __name__ == "__main__":

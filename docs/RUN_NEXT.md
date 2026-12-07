@@ -52,8 +52,9 @@ The sim work next, in order (docs/SIM_DATA_AUDIT.md has each one's measurement):
      mechanism (garbage time's benches). College basketball read 12.28 with kurtosis 2.81 (thin tails like the sims').
   2. NFL drives (2b's rest): the sims run 10.8 drives a side (the league's 10.35) at 5.85 snaps (6.02), with more
      turnovers (11.7% of drives, 10.3%) and turnovers on downs (7.4%, 5.9%), and a snap a side more (62.2, 61.1).
-  3. NFL late game (audit 2c): the late timeouts by the league's chart and the drill's catches, measured with the
-     fourth downs by the score now in.
+  3. NFL late game (audit 2c): the catch to the sticks and the drill's catches are in (VERSION 25, 7 December);
+     left: a side behind 4-8's late drives end on downs more than the league's (33% against 25-34%), and the
+     late timeouts by the league's chart (held back twice: margins of seven rose).
   4. College football's receivers: its sims give a four-catch receiver's short games (a fifth of his catches) 2.8%
      of the time, its league 1.8% (hold2/cfbtail.py and cstail.py); find why before anything is added.
   5. Hockey's line matchups from the shift charts (a matchup matrix and each unit's defence; simrink's attempt rates
