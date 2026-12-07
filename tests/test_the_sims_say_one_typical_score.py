@@ -109,6 +109,15 @@ def test_the_record_grades_the_typical_game_and_says_what_the_sims_expected():
     assert t["win_priced"] == 3 and abs(t["exp_winner"] - 1.8) < 1e-9 and t["winner"] == 3, t
     up = t["shown"]["kinds"]["upset"]
     assert up["priced"] == 2 and abs(up["exp_exact"] - 0.008) < 1e-9 and abs(up["exp_close"] - 0.1) < 1e-9, up
+    # one of the games shown landing exactly: the typical's 0.021 and the upset's 0.004 add, a game each
+    sh = t["shown"]
+    assert sh["priced"] == 2 and abs(sh["exp_exact"] - 0.05) < 1e-9, sh
+    # two kinds that end on one score carry its one chance: counted once
+    one = R.score_track([_row(shown={"typical": [20, 23], "thriller": [20, 23]},
+                              odds={"typical": [0.021, 0.12], "thriller": [0.021, 0.12]})], "nfl")["shown"]
+    assert abs(one["exp_exact"] - 0.021) < 1e-9, one
+    unpriced = R.score_track([_row(odds={"typical": [0.021, 0.12]})], "nfl")["shown"]
+    assert "exp_exact" not in unpriced, "a game whose upset carries no odds says nothing"
     lk = t["likely"]
     assert lk["priced"] == 2 and abs(lk["exp"] - 0.06) < 0.006, lk
     g = t["games"][0]
@@ -161,6 +170,7 @@ def test_the_tracker_says_what_the_sims_expected_and_grades_the_typical_game_onc
     assert "of the typical game</span><small class=\"sgr-exp\">the sims expected 0.1</small>" in html
     assert "likeliest scores</span><small class=\"sgr-exp\">the sims expected 0.0</small>" in html
     assert "right winner</span><small class=\"sgr-exp\">the sims expected 0.6</small>" in html
+    assert "hit the final exactly</span><small class=\"sgr-exp\">the sims expected 0.0</small>" in html
     # the typical game once: the other kinds apart, said to be ways the game could go
     assert "<b>the typical game</b>" not in html and "<b>the upset</b>" in html
     assert "Each other sim game shown" in html and "not a forecast" in html

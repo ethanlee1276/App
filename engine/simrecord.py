@@ -464,6 +464,9 @@ def _every_score_shown(rows: list, within: int) -> dict:
     sh = {"n": 0, "any_exact": 0, "any_close": 0, "kinds": {}, "hits": []}
     lk = {"n": 0, "hit": 0, "hits": []}
     lk_exp = [0, 0.0]
+    # the sims' own chance that one of the games shown lands exactly: their scores differ, so the chances add (a score
+    # two kinds share counted once); a game only where every score shown carries its odds
+    any_exp = [0, 0.0]
     for r in rows:
         f = r.get("final") or {}
         try:
@@ -492,6 +495,16 @@ def _every_score_shown(rows: list, within: int) -> dict:
                     close = True
             sh["any_exact"] += exact
             sh["any_close"] += close
+            by_score = {}
+            for kind, (a, h) in shown.items():
+                o = odds.get(kind)
+                if isinstance(o, (list, tuple)) and len(o) == 2:
+                    by_score[(a, h)] = float(o[0])
+                else:
+                    by_score.setdefault((a, h), None)
+            if by_score and None not in by_score.values():
+                any_exp[0] += 1
+                any_exp[1] += sum(by_score.values())
         likely = r.get("likely") or []
         if likely:
             lk["n"] += 1
@@ -504,6 +517,8 @@ def _every_score_shown(rows: list, within: int) -> dict:
     out = {}
     if sh["n"]:
         sh["hits"] = sh["hits"][-20:]
+        if any_exp[0]:
+            sh["priced"], sh["exp_exact"] = any_exp[0], round(any_exp[1], 4)
         out["shown"] = sh
     if lk["n"]:
         lk["hits"] = lk["hits"][-20:]

@@ -2328,7 +2328,8 @@
     // score we reccomend"): each game a page plays (the typical game, the upset, the nail-biter...) and its list of
     // the likeliest final scores, against the real final (engine/simrecord._every_score_shown)
     const sh = t.shown, lk = t.likely;
-    if (sh && sh.n) cells.push([`${sh.any_exact} of ${sh.n}`, "games where one of the sim games shown hit the final exactly", "all"],
+    if (sh && sh.n) cells.push([`${sh.any_exact} of ${sh.n}`, "games where one of the sim games shown hit the final exactly", "all",
+      expWords(sh.exp_exact, sh.priced, sh.n)],
       [`${sh.any_close} of ${sh.n}`, `games where one of them had both teams within ${within} ${units}`, "all"]);
     if (lk && lk.n) cells.push([`${lk.hit} of ${lk.n}`, `games whose final was in our ${lk.of} likeliest scores`, "likely",
       expWords(lk.exp, lk.priced, lk.n)]);
