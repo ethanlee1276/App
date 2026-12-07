@@ -2196,7 +2196,7 @@
   // over"). A game reads final when the live feed says so, and with ESPN refusing the box the NFL's never did: Chiefs
   // at Rams said "under way" the morning after. A game past its league's longest real length is over.
   const GAME_HOURS = { nfl: 4.5, cfb: 5, nba: 3.5, cbb: 3, wnba: 3, nhl: 3.5, mlb: 5 };
-  const overOf = (g, league) => (g.live || {}).state === "post"
+  const overOf = (g, league) => ["post", "final"].includes((g.live || {}).state)
     || (startOf(g) > 0 && Date.now() - startOf(g) > (GAME_HOURS[league] || 4) * 3600e3);
 
   function listHTML(league) {
@@ -2235,8 +2235,10 @@
       board's projections. Open one to watch the typical game on the field, with its box score as it builds, the win
       chance after every play and each of our picks counted across all 10,000 games.</p>`;
     const rec = `<section class="sgr" id="sg-record" hidden></section>`;
+    // every final score we recommend (showFinals), above the games: a fight has no final score
+    const finals = league === "ufc" ? "" : `<section class="sgr sgf" id="sg-finals" hidden></section>`;
     if (!games.length) {
-      return `${lede}${rec}<p class="empty">${league === "ufc" ? "No card inside the next eight days yet. The list fills when the bouts are priced."
+      return `${lede}${finals}${rec}<p class="empty">${league === "ufc" ? "No card inside the next eight days yet. The list fills when the bouts are priced."
         : "No games are on the board right now. The list fills as the week's lines post."}</p>`;
     }
     let day = "", out = "";
@@ -2259,7 +2261,7 @@
         <span class="sgl-go"><span aria-hidden="true">▶</span>${g.fight ? (started ? "Watch the pre-fight sim" : "Watch the fight")
           : started ? "Watch the pregame sim" : "Watch the sim"}</span></a>`;
     });
-    return `${lede}<p class="sgl-progress" id="sgl-progress" hidden></p>${rec}${out}${day ? "</div>" : ""}`;
+    return `${lede}<p class="sgl-progress" id="sgl-progress" hidden></p>${finals}${rec}${out}${day ? "</div>" : ""}`;
   }
   // How the sims have done (members): the record's roll-up, and its newest games one line each.
   const n1 = (x) => (x == null ? "—" : Number(x).toFixed(1));
@@ -2577,8 +2579,103 @@
       if (d.scrollIntoView) d.scrollIntoView({ block: "nearest", behavior: "smooth" });
     };
   }
+  /* EVERY FINAL SCORE WE RECOMMEND (Ethan, 7 December 2026: "there is no spot in the sims too see all final scores we
+     recommend, so there needs to be a spot for that"). One list of each game's final as we call it: the typical game's
+     final, the one score its card, its page and the record all say. The games still to come and under way first,
+     soonest first, each with where it stands; then the graded games, newest first, beside the real final. Each part
+     shows a few and folds the rest under one line, as the Live tab does. Members' (the index and the record are). */
+  const FINALS_SHOWN = 4;
+  // A board game's live score: { over, xy: [away, home], at } once it has started, else null.
+  function liveScoreOf(g) {
+    const L = (g && g.live) || {}, st = String(L.state || "");
+    if (L.away_score == null || L.home_score == null) return null;
+    const xy = [Number(L.away_score), Number(L.home_score)];
+    if (!xy.every(Number.isFinite)) return null;
+    if (st === "final" || st === "post") return { over: true, xy };
+    if (st === "live" || st === "in") return { over: false, xy, at: [L.period, L.clock].filter(Boolean).join(" ") };
+    return null;
+  }
+  // Whether our final's winner is the real one ("" for a tie on either side).
+  const winnerMark = (tp, f) => (tp[0] === tp[1] || f[0] === f[1] ? ""
+    : (tp[1] > tp[0]) === (f[1] > f[0]) ? `<em class="sgr-hit">✓ winner</em>` : `<em class="sgr-miss">✗ winner</em>`);
+  // The games to list: { ahead: [...], graded: [...] }, each row { away, home, date, tp, pH, slug, live, final }.
+  function finalsRows(ix, rec) {
+    const day = (d) => String(d || "").slice(0, 10);
+    const key = (a, h, d) => `${a}@${h}@${day(d)}`;
+    const graded = ((rec || {}).games || []).filter((r) => r && r.final && r.typical && r.typical.away != null
+      && r.typical.home != null && r.final.away != null && r.final.home != null)
+      .map((r) => ({ away: r.away, home: r.home, date: day(r.date), tp: [Number(r.typical.away), Number(r.typical.home)],
+        pH: Number(r.p_home_win), final: [Number(r.final.away), Number(r.final.home)] }));
+    const seen = new Set(graded.map((r) => key(r.away, r.home, r.date)));
+    const board = new Map(boardGames().filter((g) => !g.fight).map((g) => [fileFor(g), g]));
+    const ahead = [];
+    ((ix || {}).games || []).forEach((r) => {
+      const tp = Array.isArray(r.typical) && r.typical.length === 2 ? r.typical.map(Number) : null;
+      if (!r || !tp || !tp.every(Number.isFinite) || seen.has(key(r.away, r.home, r.date))) return;
+      const g = board.get(r.file) || null;
+      ahead.push({ away: r.away, home: r.home, date: day(r.date), tp, pH: Number(r.p_home_win), g,
+        slug: g ? slugOf(g) : "", live: g ? liveScoreOf(g) : null, start: g ? startOf(g) : Date.parse(`${day(r.date)}T12:00:00`) });
+    });
+    // a game the board has as over joins the finished ones (its final known, the record's grade still to come)
+    const over = ahead.filter((x) => x.live && x.live.over);
+    const still = ahead.filter((x) => !(x.live && x.live.over)).sort((a, b) => a.start - b.start);
+    const done = over.map((x) => ({ ...x, final: x.live.xy, pending: true })).concat(graded)
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    return { ahead: still, graded: done };
+  }
+  function finalsLine(x, within) {
+    const ours = `${esc(x.away)} ${esc(x.tp[0])}, ${esc(x.home)} ${esc(x.tp[1])}`;
+    const pH = Number.isFinite(x.pH) ? x.pH : null;
+    const fav = pH == null ? "" : ` · ${esc(pH >= 0.5 ? x.home : x.away)} wins ${pct(pH >= 0.5 ? pH : 1 - pH)}`;
+    const day = x.g ? whenOf(x.g) : x.date ? whenOf({ date: x.date, kickoff: "" }) : "";
+    const head = x.slug ? `<a class="sgf-go" href="#sim/${esc(LG)}/${esc(x.slug)}"><b>${esc(x.away)} at ${esc(x.home)}</b>${
+      day ? `<span>${esc(day)}</span>` : ""}</a>`
+      : `<span class="sgf-go"><b>${esc(x.away)} at ${esc(x.home)}</b>${day ? `<span>${esc(day)}</span>` : ""}</span>`;
+    const f = x.final;
+    const now = f ? `<span>Final: ${esc(x.away)} ${esc(f[0])}, ${esc(x.home)} ${esc(f[1])} ${scoreMark(x.tp, f, within)}${
+      winnerMark(x.tp, f)}${x.pending ? " · on the record once its box score is in" : ""}</span>`
+      : x.live ? `<span class="sgf-live">Now: ${esc(x.away)} ${esc(x.live.xy[0])}, ${esc(x.home)} ${esc(x.live.xy[1])}${
+        x.live.at ? ` · ${esc(x.live.at)}` : ""}</span>` : "";
+    return `<li class="sgr-game sgf-game">${head}<span>Our final: <b class="sgf-score">${ours}</b>${fav}</span>${now}</li>`;
+  }
+  function finalsHTML(ix, rec) {
+    const { ahead, graded } = finalsRows(ix, rec);
+    if (!ahead.length && !graded.length) return "";
+    const within = Number((((rec || {}).summary || {}).score || {}).within) || 0;
+    const part = (title, rows, sub, key) => {
+      if (!rows.length) return "";
+      const shown = rows.slice(0, FINALS_SHOWN).map((x) => finalsLine(x, within)).join("");
+      const rest = rows.slice(FINALS_SHOWN);
+      return `<li class="sgr-head">${esc(title)} <span class="sgf-n">${esc(sub)}</span></li>${shown}${rest.length
+        ? `<li class="sgr-game sgr-open sgf-more"><details data-sgf="${key}"><summary><b>Show ${rest.length} more</b></summary>
+          <ul class="sgr-games">${rest.map((x) => finalsLine(x, within)).join("")}</ul></details></li>` : ""}`;
+    };
+    // the record's own count of our finals (the final score tracker's), so this line and its tiles say one thing
+    const t = ((rec || {}).summary || {}).score || {};
+    const gradedSub = t.n ? `the record: winner right in ${t.winner} of ${t.n}, ${t.close} close, ${t.exact} exact`
+      : `${graded.length} ${graded.length === 1 ? "game" : "games"}`;
+    return `<h3 class="sgl-day">Final scores we recommend</h3>
+      <p class="sgl-lede">Our final score for each game: the final of its typical game, the one its card, its page and the
+        record all say. The games to come first, then how each finished one ended.</p>
+      <ul class="sgr-games sgf-list">${part("Coming up and under way", ahead,
+        `${ahead.length} ${ahead.length === 1 ? "game" : "games"}`, "ahead")}${part("Finished", graded, gradedSub, "graded")}</ul>`;
+  }
+  // The list's folds stay as the reader left them while the index and the record land again.
+  const _sgfOpen = new Set();
+  function showFinals(host, ix, rec) {
+    const el = host.querySelector("#sg-finals");
+    if (!el) return;
+    const html = finalsHTML(ix, rec);
+    el.hidden = !html;
+    if (!html) return;
+    el.innerHTML = html;
+    el.querySelectorAll("details[data-sgf]").forEach((d) => {
+      if (_sgfOpen.has(d.dataset.sgf)) d.open = true;
+      d.addEventListener("toggle", () => { if (d.open) _sgfOpen.add(d.dataset.sgf); else _sgfOpen.delete(d.dataset.sgf); });
+    });
+  }
   // What the 10,000 games said, on each card (members): the typical final and who wins how often.
-  const HOW_WORDS = ["KO/TKO", "submission", "decision", "split decision", "majority decision", "a draw"];
+  const HOW_WORDS =["KO/TKO", "submission", "decision", "split decision", "majority decision", "a draw"];
   function decorate(host, ix) {
     if (!ix) return;
     if (Array.isArray(ix.fights)) {
@@ -3291,8 +3388,12 @@
         : league === "nba" || league === "cbb" || league === "wnba" ? "— every game played 10,000 times, possession by possession"
         : "— every game played 10,000 times, snap by snap";
       host.innerHTML = listHTML(league);
-      loadIndex(league).then((ix) => { if (!appState().simGame) decorate(host, ix); });
-      loadRecord(league).then((rec) => { if (!appState().simGame) showRecord(host, rec); });
+      const ixP = loadIndex(league), recP = loadRecord(league);
+      ixP.then((ix) => { if (!appState().simGame) decorate(host, ix); });
+      recP.then((rec) => { if (!appState().simGame) showRecord(host, rec); });
+      if (league !== "ufc") {
+        Promise.all([ixP, recP]).then(([ix, rec]) => { if (!appState().simGame) showFinals(host, ix, rec); }).catch(() => {});
+      }
       return;
     }
     const g = boardGames().find((x) => slugOf(x) === slug);
@@ -3575,5 +3676,6 @@
       qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, sinkerOf, watchKinds, watchSlipHTML, watchKind, conditionsNote, wxWords, turfOf,
       builderHTML, wxPlayWords, wxTagOf,
       buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,
-      decorate, picksNowHTML, withGameLegs, buildLegWords, movedNote, listHTML, renderBox, touchOf, recapOf } };
+      decorate, picksNowHTML, withGameLegs, buildLegWords, movedNote, listHTML, renderBox, touchOf, recapOf,
+      finalsHTML, showFinals } };
 })();

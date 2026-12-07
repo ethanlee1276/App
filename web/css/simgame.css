@@ -298,6 +298,15 @@
 /* what the sims expected each count to come to (engine/simgame.score_odds), and the note on the other sim games */
 .sgr-exp { color: var(--text-mute); font-size: var(--fs-xs); line-height: var(--lh-snug); }
 .sgr-note { margin: 6px 0 0; color: var(--text-mute); font-size: var(--fs-xs); line-height: var(--lh-snug); }
+/* Every final score we recommend (simgame.js showFinals): one row a game, ours beside where it stands. */
+.sgf-list .sgr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 8px 0 0; }
+.sgf-list .sgr-head:first-child { margin-top: 0; }
+.sgf-n { font-weight: 600; letter-spacing: 0; text-transform: none; }
+.sgf-go { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; color: inherit; text-decoration: none; }
+.sgf-go span { font-size: var(--fs-xs); }
+.sgf-go:hover b, .sgf-go:focus-visible b { text-decoration: underline; }
+.sgf-score { color: var(--text); font-variant-numeric: tabular-nums; }
+.sgf-live { color: var(--warn); font-weight: 700; }
 
 /* The page's parlay builder (js/simgame.js builderHTML): the slip on a panel, each player's props as chips, a picked
    side tinted. */
