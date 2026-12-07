@@ -998,6 +998,9 @@
         <small class="sg-legs">${(t.legs || []).map((l) => esc(legWords(l))).join(" · ")}</small></td>
         <td class="num">${t.joint != null ? pct(t.joint) : "—"}</td><td class="num"><b>${pct(t.hit)}</b></td><td class="num">${pct(t.apart)}</td></tr>`).join("");
     const mk = sim.market || {};
+    // the one typical score (7 December): the typical game's own final, the list's card's; each side's median before
+    const tg = (sim.replays || {}).typical || {}, med = sim.median || {};
+    const typ = tg.away != null && tg.home != null ? [tg.away, tg.home] : [med.away, med.home];
     const anchors = [mk.p_home != null ? `${sim.home} win ${pct(mk.p_home, 1)} (the moneyline, vig-free)` : "",
       mk.p_over != null ? `over ${total.toFixed(1)} ${pct(mk.p_over, 1)} (the prediction markets)` : "",
       mk.p_cover != null ? `the puck line ${pct(mk.p_cover, 1)} for ${sim.home} (the prediction markets; not fitted, the sim says ${pct(sim.p_home_cover, 1)})` : ""].filter(Boolean);
@@ -1009,7 +1012,7 @@
         <section class="sg-panel"><h4>Final margin <small>each bar a final margin; the shown game is lit</small></h4>
           <div class="sg-hist srk-hist" role="img" aria-label="How often each final margin came up">${bars}</div>
           <div class="sg-hist-ax"><span>${esc(codes[0])} by 6+</span><span>level</span><span>${esc(codes[1])} by 6+</span></div>
-          <p class="sg-quiet">Median final: ${esc(sim.away)} ${sim.median.away}, ${esc(sim.home)} ${sim.median.home} · average ${Number(sim.points.away).toFixed(2)}–${Number(sim.points.home).toFixed(2)}</p></section>
+          <p class="sg-quiet">Typical game: ${esc(sim.away)} ${typ[0]}, ${esc(sim.home)} ${typ[1]} · average ${Number(sim.points.away).toFixed(2)}–${Number(sim.points.home).toFixed(2)}</p></section>
         <section class="sg-panel"><h4>Total goals <small>over ${total.toFixed(1)} in green; the shown game is lit</small></h4>
           <div class="sg-hist srk-hist" role="img" aria-label="How often each total came up">${tbars}</div>
           <div class="sg-hist-ax"><span>0</span><span>6</span><span>12+</span></div></section>

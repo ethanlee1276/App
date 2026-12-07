@@ -141,6 +141,13 @@
     return pts[0];
   };
   const pct = (x, d = 0) => `${(100 * (Number(x) || 0)).toFixed(d)}%`;
+  /* THE ONE TYPICAL SCORE (7 December; Ethan: "the typical score we say we recommended is different from the typical
+     score the sim produces"): the typical game's own final, on the list's card, the game's page and the record alike;
+     each side's median, which no one game need score, only for a file played before its typical game was kept. */
+  const typOf = (sim) => {
+    const t = ((sim && sim.replays) || {}).typical || {}, m = (sim && sim.median) || {};
+    return t.away != null && t.home != null ? [t.away, t.home] : [m.away, m.home];
+  };
   const ord = (n) => ["", "1ST", "2ND", "3RD", "4TH"][n] || `${n}TH`;
   const clockText = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   /* THE LEAGUE ON SHOW (2026-12-02: college football's Sim Game beside the NFL's). Set by mount and renderSim; one
@@ -2078,7 +2085,7 @@
           <div class="sg-hist" role="img" aria-label="How often each final margin came up">${bars}
             <i class="sg-hist-line" style="left:${((lineAt + 30.5) / 61 * 100).toFixed(2)}%"></i></div>
           <div class="sg-hist-ax"><span>${esc(codes[0])} by 30+</span><span>tied</span><span>${esc(codes[1])} by 30+</span></div>
-          <p class="sg-quiet">Median final: ${esc(sim.away)} ${sim.median.away}, ${esc(sim.home)} ${sim.median.home} · average ${sim.points.away.toFixed(1)}–${sim.points.home.toFixed(1)}
+          <p class="sg-quiet">Typical game: ${esc(sim.away)} ${typOf(sim)[0]}, ${esc(sim.home)} ${typOf(sim)[1]} · average ${sim.points.away.toFixed(1)}–${sim.points.home.toFixed(1)}
             (the line says ${sim.implied.away.toFixed(1)}–${sim.implied.home.toFixed(1)})</p></section>
         <section class="sg-panel"><h4>Most common finals</h4><ol class="sg-finals">${finals}</ol></section>
       </div>
@@ -2270,9 +2277,17 @@
       : `<em class="sgr-miss">✗ missed</em>`;
   }
   const gameHead = (g) => `${esc(g.a)} at ${esc(g.h)}${g.d ? ` · ${esc(String(g.d).slice(0, 10))}` : ""}`;
+  // the sims' own odds on a score they showed (engine/simgame.score_odds, 7 December): how often their games ended
+  // on it, and close to it
+  const oddsWords = (o) => (Array.isArray(o) && o.length === 2
+    ? ` (the sims gave it ${pct(o[0], o[0] < 0.1 ? 1 : 0)} exact, ${pct(o[1])} close)` : "");
   // one game against one score the page showed: what it showed, the real final, and how near
-  const scoreLine = (g, said, xy, within, more = "") => `<li class="sgr-game"><b>${gameHead(g)}</b>
-    <span>${esc(said)}: ${esc(scoreOf(g, xy))}</span><span>Final: ${esc(scoreOf(g, g.f))} ${scoreMark(xy, g.f, within)}${more}</span></li>`;
+  const scoreLine = (g, said, xy, within, more = "", kind = "") => `<li class="sgr-game"><b>${gameHead(g)}</b>
+    <span>${esc(said)}: ${esc(scoreOf(g, xy))}${esc(oddsWords(((g.o || {})[kind])))}</span><span>Final: ${
+    esc(scoreOf(g, g.f))} ${scoreMark(xy, g.f, within)}${more}</span></li>`;
+  // what the sims expected a count to come to (the sum of their own odds over the games they priced)
+  const expWords = (x, priced, n) => (x == null || !priced ? ""
+    : `the sims expected ${Number(x).toFixed(1)}${priced < n ? ` in the ${priced} games they priced` : ""}`);
   // the likeliest scores, the real final's own marked where it was one of them
   function likelyWords(g) {
     const hit = (g.l || []).some((xy) => xy[0] === g.f[0] && xy[1] === g.f[1]);
@@ -2284,9 +2299,11 @@
   // one game against everything its page showed: the typical score, each sim game, the likeliest scores
   function gameScoresHTML(g, within) {
     const rows = [];
-    if (g.t) rows.push(`<li>The typical score: ${esc(scoreOf(g, g.t))} ${scoreMark(g.t, g.f, within)}</li>`);
-    Object.entries(g.s || {}).sort((x, y) => kindRank(x[0]) - kindRank(y[0])).forEach(([k, xy]) =>
-      rows.push(`<li>${esc(upFirst(watchWords(k) || k))}: ${esc(scoreOf(g, xy))} ${scoreMark(xy, g.f, within)}</li>`));
+    if (g.t) rows.push(`<li>The typical game: ${esc(scoreOf(g, g.t))} ${scoreMark(g.t, g.f, within)}</li>`);
+    // the typical game is the typical score above (one score, 7 December): each other kind under it
+    Object.entries(g.s || {}).filter(([k]) => k !== "typical" || !g.t).sort((x, y) => kindRank(x[0]) - kindRank(y[0]))
+      .forEach(([k, xy]) => rows.push(`<li>${esc(upFirst(watchWords(k) || k))}: ${esc(scoreOf(g, xy))} ${
+        scoreMark(xy, g.f, within)}</li>`));
     if ((g.l || []).length) rows.push(`<li>Our ${g.l.length} likeliest (${esc(g.a)}–${esc(g.h)}): ${likelyWords(g)}</li>`);
     return `<ul class="sgr-said">${rows.join("")}</ul>`;
   }
@@ -2301,9 +2318,11 @@
     const games = (Array.isArray(t.games) ? t.games : []).filter((g) => g && Array.isArray(g.f) && g.f.length === 2);
     // the lists say how many of the graded games they hold where the record keeps only the newest
     const of = (k, n) => (n > k ? `the newest ${k} of ${n}` : `${k} ${k === 1 ? "game" : "games"}`);
-    const cells = [[`${t.exact} of ${t.n}`, "final scores called exactly", "typ"],
-      [`${t.close} of ${t.n}`, `both teams within ${within} ${units}`, "typ"],
-      [`${t.winner} of ${t.n}`, "typical score had the right winner", "typ"],
+    // each count beside what the sims expected it to come to (their own odds, engine/simgame.score_odds)
+    const cells = [[`${t.exact} of ${t.n}`, "final scores called exactly by the typical game", "typ",
+      expWords(t.exp_exact, t.priced, t.n)],
+      [`${t.close} of ${t.n}`, `both teams within ${within} ${units} of the typical game`, "typ", expWords(t.exp_close, t.priced, t.n)],
+      [`${t.winner} of ${t.n}`, "typical game had the right winner", "typ", expWords(t.exp_winner, t.win_priced, t.n)],
       [`${n1(t.side_miss)} ${unit}`, "average miss on a team's score", "typ"]];
     // EVERY SCORE WE SHOW (3 December; Ethan: "we show like 6 different sims so we need too be tracking every
     // score we reccomend"): each game a page plays (the typical game, the upset, the nail-biter...) and its list of
@@ -2311,12 +2330,15 @@
     const sh = t.shown, lk = t.likely;
     if (sh && sh.n) cells.push([`${sh.any_exact} of ${sh.n}`, "games where one of the sim games shown hit the final exactly", "all"],
       [`${sh.any_close} of ${sh.n}`, `games where one of them had both teams within ${within} ${units}`, "all"]);
-    if (lk && lk.n) cells.push([`${lk.hit} of ${lk.n}`, `games whose final was in our ${lk.of} likeliest scores`, "likely"]);
+    if (lk && lk.n) cells.push([`${lk.hit} of ${lk.n}`, `games whose final was in our ${lk.of} likeliest scores`, "likely",
+      expWords(lk.exp, lk.priced, lk.n)]);
     const typ = games.filter((g) => Array.isArray(g.t)), all = games.filter((g) => g.s), lik = games.filter((g) => (g.l || []).length);
     const lists = { typ: typ.length, all: all.length, likely: lik.length };
-    const tiles = cells.map(([x, l, key]) => (lists[key]
-      ? `<button type="button" class="sgr-tile sgr-tap" data-sgr-open="${key}"><b>${esc(x)}</b><span>${esc(l)}</span></button>`
-      : `<div class="sgr-tile"><b>${esc(x)}</b><span>${esc(l)}</span></div>`)).join("");
+    const tiles = cells.map(([x, l, key, ex]) => {
+      const body = `<b>${esc(x)}</b><span>${esc(l)}</span>${ex ? `<small class="sgr-exp">${esc(ex)}</small>` : ""}`;
+      return lists[key] ? `<button type="button" class="sgr-tile sgr-tap" data-sgr-open="${key}">${body}</button>`
+        : `<div class="sgr-tile">${body}</div>`;
+    }).join("");
     const winWords = (g) => {
       const [ta, th] = g.t, [fa, fh] = g.f;
       if (ta === th || fa === fh) return "";
@@ -2324,7 +2346,7 @@
     };
     const open = [];
     if (typ.length) open.push(openRow("The typical score, game by game", esc(of(typ.length, t.n)),
-      typ.map((g) => scoreLine(g, "Typical score", g.t, within, esc(winWords(g)))).join(""), "typ"));
+      typ.map((g) => scoreLine(g, "Typical game", g.t, within, esc(winWords(g)), "typical")).join(""), "typ"));
     if (all.length) open.push(openRow("Every sim game shown, game by game", esc(of(all.length, sh.n)),
       all.map((g) => `<li class="sgr-game"><b>${gameHead(g)}</b><span>Final: ${esc(scoreOf(g, g.f))}</span>${
         gameScoresHTML(g, within)}</li>`).join(""), "all"));
@@ -2332,15 +2354,22 @@
       lik.map((g) => `<li class="sgr-game"><b>${gameHead(g)}</b><span>Our ${g.l.length} likeliest (${esc(g.a)}–${esc(g.h)}): ${
         likelyWords(g)}</span><span>Final: ${esc(scoreOf(g, g.f))}</span></li>`).join(""), "likely"));
     // each kind of sim game shown, its own games under it
-    const kinds = sh && sh.kinds ? Object.entries(sh.kinds).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => {
-      const head = esc(watchWords(k) || k), sub = `exact ${esc(v.exact)} of ${esc(v.n)} · close ${esc(v.close)} of ${esc(v.n)}`;
-      const mine = all.filter((g) => Array.isArray(g.s[k]));
-      return mine.length ? openRow(head, sub, mine.map((g) => scoreLine(g, upFirst(watchWords(k) || k), g.s[k], within)).join(""))
-        : `<li class="sgr-game"><b>${head}</b><span>${sub}</span></li>`;
-    }).join("") : "";
+    // the typical game is the typical score the tiles above grade (one score, 7 December): the other kinds here, each
+    // a way the game could go rather than a forecast, beside what the sims expected of its score
+    const kinds = sh && sh.kinds ? Object.entries(sh.kinds).filter(([k]) => k !== "typical")
+      .sort((a, b) => b[1].n - a[1].n || kindRank(a[0]) - kindRank(b[0])).map(([k, v]) => {
+        const ex = v.priced ? ` · the sims expected ${Number(v.exp_exact).toFixed(1)} and ${Number(v.exp_close).toFixed(1)}${
+          v.priced < v.n ? ` in the ${v.priced} games they priced` : ""}` : "";
+        const head = esc(watchWords(k) || k);
+        const sub = `exact ${esc(v.exact)} of ${esc(v.n)} · close ${esc(v.close)} of ${esc(v.n)}${esc(ex)}`;
+        const mine = all.filter((g) => Array.isArray(g.s[k]));
+        return mine.length ? openRow(head, sub, mine.map((g) => scoreLine(g, upFirst(watchWords(k) || k), g.s[k], within, "", k)).join(""))
+          : `<li class="sgr-game"><b>${head}</b><span>${sub}</span></li>`;
+      }).join("") : "";
     // the games called exactly, each opening on everything its page showed
-    const called = (t.exact_games || []).map((g) => [...g, "the typical score"])
-      .concat(((sh || {}).hits || []).map((g) => [g[0], g[1], g[2], g[3], g[4], watchWords(g[5]) || g[5]]))
+    const called = (t.exact_games || []).map((g) => [...g, "the typical game"])
+      .concat(((sh || {}).hits || []).filter((g) => g[5] !== "typical")
+        .map((g) => [g[0], g[1], g[2], g[3], g[4], watchWords(g[5]) || g[5]]))
       .concat(((lk || {}).hits || []).map((g) => [...g, "our likeliest scores"]))
       .sort((a, b) => String(a[0] || "").localeCompare(String(b[0] || ""))).slice(-8).reverse();
     const hits = called.map((c) => {
@@ -2351,7 +2380,9 @@
     }).join("");
     return `<h3 class="sgl-day">Final score tracker</h3><div class="sgr-tiles">${tiles}</div>${
       open.length ? `<ul class="sgr-games">${open.join("")}</ul>` : ""}${
-      kinds ? `<h4 class="sgr-sub">Each sim game shown</h4><ul class="sgr-games">${kinds}</ul>` : ""}${hits ? `<ul class="sgr-games">${hits}</ul>` : ""}`;
+      kinds ? `<h4 class="sgr-sub">Each other sim game shown</h4><p class="sgr-note">Each is one way the game could go (the
+        upset, the blowout...), not a forecast: its score lands close only when the game goes that way, so the sims
+        expect it to miss most nights.</p><ul class="sgr-games">${kinds}</ul>` : ""}${hits ? `<ul class="sgr-games">${hits}</ul>` : ""}`;
   }
   function gradedLine(r) {
     const t = r.typical || {}, f = r.final || {}, pH = Number(r.p_home_win) || 0;
@@ -2563,12 +2594,13 @@
       const r = by.get(a.dataset.simFile), slot = a.querySelector(".sgl-sim");
       const skip = !r && slot ? (ix.skipped || []).find((x) => x && x.file === a.dataset.simFile) : null;
       if (skip) { slot.innerHTML = `<span class="sgl-said">Not simulated: ${esc(skipWhy(skip))}</span>`; return; }
-      if (!r || !slot || !r.median) return;
+      if (!r || !slot || !(r.typical || r.median)) return;
+      const tp = Array.isArray(r.typical) && r.typical.length === 2 ? r.typical : [r.median.away, r.median.home];
       const pH = Number(r.p_home_win) || 0, fav = pH >= 0.5 ? r.home : r.away, pF = pH >= 0.5 ? pH : 1 - pH;
       const [cA, cH] = brandColours(teamInfo(r.away), teamInfo(r.home));
       // a questionable starter's game is played both ways (showSits): the list says so
       const sits = (r.sits || []).filter((m) => m && m.starter);
-      slot.innerHTML = `<span class="sgl-said">Typical game: <b>${esc(r.away)} ${esc(r.median.away)}, ${esc(r.home)} ${esc(r.median.home)}</b>
+      slot.innerHTML = `<span class="sgl-said">Typical game: <b>${esc(r.away)} ${esc(tp[0])}, ${esc(r.home)} ${esc(tp[1])}</b>
         · ${esc(fav)} wins ${pct(pF)}</span><span class="sgl-bar" aria-hidden="true"><i style="flex:${(1 - pH).toFixed(3)};background:${esc(cA)}"></i><i
         style="flex:${pH.toFixed(3)};background:${esc(cH)}"></i></span>${sits.length ? `<span class="sgl-sits">Also played if ${
         esc(sits.map((m) => m.starter).join(" or "))} sits</span>` : ""}`;

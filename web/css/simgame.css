@@ -295,6 +295,9 @@
 .sgr-said { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; color: var(--text-mute);
   font-size: var(--fs-xs); line-height: var(--lh-snug); }
 .sgr-open > details > .sgr-said { margin: 0; padding: 0 12px 10px; }
+/* what the sims expected each count to come to (engine/simgame.score_odds), and the note on the other sim games */
+.sgr-exp { color: var(--text-mute); font-size: var(--fs-xs); line-height: var(--lh-snug); }
+.sgr-note { margin: 6px 0 0; color: var(--text-mute); font-size: var(--fs-xs); line-height: var(--lh-snug); }
 
 /* The page's parlay builder (js/simgame.js builderHTML): the slip on a panel, each player's props as chips, a picked
    side tinted. */

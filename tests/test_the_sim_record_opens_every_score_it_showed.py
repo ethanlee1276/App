@@ -104,18 +104,23 @@ def test_every_tile_and_kind_opens_on_its_games():
     assert html.count('data-sgr-open="typ"') == 4 and html.count('data-sgr-open="graded"') == 3
     assert "<summary><b>The typical score, game by game</b><span>3 games</span>" in html
     # the typical score against each final, the winner said
-    assert "<span>Typical score: HOU 20, PIT 23</span><span>Final: HOU 10, PIT 13 " in html
+    assert "<span>Typical game: HOU 20, PIT 23</span><span>Final: HOU 10, PIT 13 " in html
     assert "✗ missed</em> · right winner" in html
-    assert "<span>Typical score: NYG 17, NE 21</span><span>Final: NYG 17, NE 20 <em class=\"sgr-push\">close</em>" in html
+    assert ("<span>Typical game: NYG 17, NE 21</span><span>Final: NYG 17, NE 20 "
+            "<em class=\"sgr-push\">close</em>") in html
     # each kind of sim game shown opens on every game it was shown in: what it showed, the final, how near
     assert "<summary><b>the blowout</b><span>exact 1 of 2 · close 1 of 2</span></summary>" in html
-    assert "<span>The blowout: HOU 10, PIT 31</span><span>Final: HOU 10, PIT 13 <em class=\"sgr-miss\">✗ missed</em>" in html
-    assert "<span>The blowout: DAL 30, DET 44</span><span>Final: DAL 30, DET 44 <em class=\"sgr-hit\">✓ exact</em>" in html
-    assert "<span>The defensive battle: HOU 12, PIT 13</span><span>Final: HOU 10, PIT 13 <em class=\"sgr-push\">close" in html
+    assert ("<span>The blowout: HOU 10, PIT 31</span><span>Final: HOU 10, PIT 13 "
+            "<em class=\"sgr-miss\">✗ missed</em>") in html
+    assert ("<span>The blowout: DAL 30, DET 44</span><span>Final: DAL 30, DET 44 "
+            "<em class=\"sgr-hit\">✓ exact</em>") in html
+    assert ("<span>The defensive battle: HOU 12, PIT 13</span><span>Final: HOU 10, PIT 13 "
+            "<em class=\"sgr-push\">close") in html
     # every sim game shown, game by game, and the likeliest scores with the final's own marked
     assert "<b>Every sim game shown, game by game</b><span>2 games</span>" in html
     assert "<li>The upset: HOU 24, PIT 20 <em class=\"sgr-miss\">✗ missed</em></li>" in html
-    assert "20–23 · 17–20 · <b class=\"sgr-hit\">10–13</b> · 23–20" in html and "✓ the final was one of them" in html
+    assert "20–23 · 17–20 · <b class=\"sgr-hit\">10–13</b> · 23–20" in html
+    assert "✓ the final was one of them" in html
     assert "✗ the final was not one of them" in html
     # a game called exactly opens on everything its page showed
     assert ("<summary><b>DAL 30, DET 44</b><span>2026-12-04 · called exactly by the blowout</span></summary>"

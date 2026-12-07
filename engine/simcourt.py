@@ -1833,6 +1833,7 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
         "pace": round(match.pace * match.vol, 2),
         "eff": [round(e, 4) for e in match.eff], "vol": round(match.vol, 4),
         "replays": replays,
+        "score_odds": S.score_odds(runs.away, runs.home, S.shown_scores(replays), match.league),
         "fields": list(FIELDS), "kinds": list(KIND_NAMES), "zones": list(ZONES), "shot_words": list(SHOT_WORDS),
         "fouls": list(FOUL_TYPES), "turnovers": list(TOV_TYPES), "stats": list(STAT_NAMES),
         "rules": {"periods": match.rules.periods, "period": match.rules.period, "ot": match.rules.ot,

@@ -2687,12 +2687,44 @@ def aim_pool(runs, members: list, aim: dict) -> list:
     return near[:max(40, len(near) // 3)]
 
 
-def pick_game(runs: Runs, keys: list, members: list, around: list | None = None, aim: dict | None = None) -> int | None:
+#: THE TYPICAL GAME ENDS ON A SCORE THE SIMS OFTEN END ON (7 December 2026; Ethan: "the typical score we say we
+#: recommended is different from the typical score the sim produces"). Matched on the margin, the total and the way
+#: the points came all at once, a typical NFL game drawn could end 20-21 where the middle margin was 3, or a college
+#: one 25-32: finals 17 and 2 of 10,000 games ended on, where the commonest ended 91 and 72 times. The typical game is
+#: now drawn in two steps. Its final first (`typical_final`): of the finals the favourite's wins end on at least
+#: TYPICAL_COMMON as often as their commonest, the one nearest the middle margin and total of every game, so the score
+#: said agrees with the sims' own spread and total. (The final the most games end close to was tried too: it said a
+#: 13.5-point favourite's typical game was a 7-point win.) Then, of the games ending on it, the one that scores the way
+#: the typical game does, as before. Football only: a basketball final is a one-in-a-thousand thing whichever it is,
+#: and a hockey or baseball game nearest the middle margin and total already ends on one of the commonest scores.
+TYPICAL_COMMON = 0.5
+
+
+def typical_final(runs, members: list, common: float, mid: tuple) -> list:
+    """The games of ``members`` (indexes into ``runs``) ending on the typical final (TYPICAL_COMMON): of the finals at
+    least ``common`` as common among them as their commonest, the one nearest the middle margin and total (``mid``:
+    margin, total and their spreads), the commoner where two are as near."""
+    n_of: dict = {}
+    for i in members:
+        k = (runs.away[i], runs.home[i])
+        n_of[k] = n_of.get(k, 0) + 1
+    if not n_of:
+        return members
+    mm, mt, sm, st = mid
+    cut = common * max(n_of.values())
+    best = min((k for k, c in n_of.items() if c >= cut),
+               key=lambda k: (round(((k[1] - k[0] - mm) / sm) ** 2 + ((k[1] + k[0] - mt) / st) ** 2, 9), -n_of[k], k))
+    return [i for i in members if (runs.away[i], runs.home[i]) == best]
+
+
+def pick_game(runs: Runs, keys: list, members: list, around: list | None = None, aim: dict | None = None,
+              common: float | None = None) -> int | None:
     """Of the games in ``members`` (indexes into ``runs``), the median one: nearest the median margin
     and total, then nearest each key line's median. The medians are taken over ``around`` (default:
     the members themselves) — the typical game is chosen from the games the median's winner wins, but
     matched to the medians of every game played. ``aim`` (a tail kind's, `kinds`): the game nearest its
-    ``total`` or home ``margin`` instead, the rest matched to the games nearest it (`aim_pool`)."""
+    ``total`` or home ``margin`` instead, the rest matched to the games nearest it (`aim_pool`). ``common`` (the
+    typical game's, TYPICAL_COMMON): drawn from the games ending on the typical final (`typical_final`)."""
     if not members:
         return None
     pool = aim_pool(runs, members, aim) if aim else members if around is None else around
@@ -2702,6 +2734,8 @@ def pick_game(runs: Runs, keys: list, members: list, around: list | None = None,
     if aim:
         mm, mt = aim.get("margin", mm), aim.get("total", mt)
     sm, stt = _spread(pm), _spread(pt)
+    if common and not aim:
+        members = typical_final(runs, members, common, (mm, mt, sm, stt))
     marg = [runs.home[i] - runs.away[i] for i in members]
     tot = [runs.home[i] + runs.away[i] for i in members]
     # AND THE WAY THE POINTS CAME (2026-12-01): matched on margin and total alone, the first typical
@@ -2790,6 +2824,47 @@ def tail_kinds(runs, fav: int, fest_word=None, low_word=None, blow_word=None) ->
             "low": ([i for i in idx if runs.home[i] + runs.away[i] <= lo], {"cut": lo, "total": lo_show}),
             "blow": ([i for i in idx if (runs.home[i] - runs.away[i]) * sgn >= big],
                      {"cut": big, "margin": max(big_show, big) * sgn})}
+
+
+#: A final "close" to a score shown, both sides within this many of it, a league (the record's final score tracker
+#: grades by it: engine/simrecord.score_track): a field goal in football, a basket and a half in basketball, a goal or
+#: a run.
+SCORE_CLOSE = {"nfl": 3, "cfb": 3, "nba": 5, "cbb": 4, "wnba": 4, "nhl": 1, "mlb": 1}
+
+
+def score_odds(away, home, shown: dict, league: str) -> dict:
+    """THE SIMS' OWN ODDS ON EVERY SCORE THEY SHOW (7 December 2026; Ethan, of the final score tracker: "these are
+    not making much sense"). ``{kind: [exact, close]}``: of every game played (``away``, ``home``: each one's points),
+    the share ending on each shown game's score (``shown``: ``{kind: [away, home]}``) and the share with both sides
+    within the league's SCORE_CLOSE of it. What the record's counts should come to if the sims are right: an exact
+    NFL final is a one-in-forty thing even for the likeliest score, so "0 of 13" can be the sims being right."""
+    n = len(away)
+    w = SCORE_CLOSE.get(league, 3)
+    out = {}
+    if not n:
+        return out
+    for kind, (a, h) in sorted(shown.items()):
+        ex = cl = 0
+        for x, y in zip(away, home):
+            dx, dy = abs(x - a), abs(y - h)
+            if dx <= w and dy <= w:
+                cl += 1
+                if not dx and not dy:
+                    ex += 1
+        out[kind] = [round(ex / n, 4), round(cl / n, 4)]
+    return out
+
+
+def shown_scores(replays: dict) -> dict:
+    """Each game a page plays and its final, ``{kind: [away, home]}`` (the typical game's is THE typical score: the
+    list's card, the game's page and the record all say that one)."""
+    out = {}
+    for kind, g in (replays or {}).items():
+        try:
+            out[kind] = [int(g["away"]), int(g["home"])]
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
 
 
 def kinds(runs: Runs, fav: int) -> dict:
@@ -3368,7 +3443,8 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
     for kind_name, (members, share, aim) in groups.items():
         if kind_name != "typical" and (share < 0.02 or len(members) < 40):
             continue
-        i = pick_game(runs, keys, members, around=every if kind_name == "typical" else None, aim=aim)
+        i = pick_game(runs, keys, members, around=every if kind_name == "typical" else None, aim=aim,
+                      common=TYPICAL_COMMON if kind_name == "typical" else None)
         if i is None:
             continue
         g = replay(match, base, i, mu_wp, sd)
@@ -3448,4 +3524,6 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
         "weather_play": ([round(match.catch_wx, 3), round(match.run_wx, 3)]
                          if (match.catch_wx, match.run_wx) != (1.0, 1.0) else None),
         "replays": replays,
+        # the sims' own odds on each score they show (score_odds): what the record's tracker should come to
+        "score_odds": score_odds(runs.away, runs.home, shown_scores(replays), match.league),
     }

@@ -1024,6 +1024,9 @@
       w.dome ? "under a roof" : w.temp_f != null ? `${Math.round(w.temp_f)}°F${w.wind_mph != null ? `, wind ${Math.round(w.wind_mph)} mph${w.wind_dir ? ` ${w.wind_dir}` : ""}` : ""}` : "",
       sim.ump_k != null ? `the plate umpire's strikeouts ${factor(sim.ump_k)}` : ""].filter(Boolean);
     const pts = sim.points || {}, med = sim.median || {}, hits = sim.hits || {};
+    // the one typical score (7 December): the typical game's own final, the list's card's; each side's median before
+    const tg = (sim.replays || {}).typical || {};
+    const typ = tg.away != null && tg.home != null ? [tg.away, tg.home] : [med.away, med.home];
     return `<div class="sg-said">
       <h4>What the ${n.toLocaleString()} games said</h4>
       <div class="sg-tiles">${tiles}</div>
@@ -1032,7 +1035,7 @@
         <section class="sg-panel"><h4>Final margin <small>each bar a final margin; the shown game is lit</small></h4>
           <div class="sg-hist srk-hist" role="img" aria-label="How often each final margin came up">${bars}</div>
           <div class="sg-hist-ax"><span>${esc(codes[0])} by 8+</span><span>level</span><span>${esc(codes[1])} by 8+</span></div>
-          <p class="sg-quiet">Median final: ${esc(sim.away)} ${med.away}, ${esc(sim.home)} ${med.home} · average ${Number(pts.away).toFixed(1)}–${Number(pts.home).toFixed(1)}, hits ${Number(hits.away || 0).toFixed(1)}–${Number(hits.home || 0).toFixed(1)}</p></section>
+          <p class="sg-quiet">Typical game: ${esc(sim.away)} ${typ[0]}, ${esc(sim.home)} ${typ[1]} · average ${Number(pts.away).toFixed(1)}–${Number(pts.home).toFixed(1)}, hits ${Number(hits.away || 0).toFixed(1)}–${Number(hits.home || 0).toFixed(1)}</p></section>
         <section class="sg-panel"><h4>Total runs <small>over ${total.toFixed(1)} in green; the shown game is lit</small></h4>
           <div class="sg-hist srk-hist" role="img" aria-label="How often each total came up">${tbars}</div>
           <div class="sg-hist-ax"><span>0</span><span>${total.toFixed(1)}</span><span>${th.length ? `${th.length - 1}+` : ""}</span></div></section>

@@ -1159,6 +1159,9 @@
       mk.p_over != null ? `over ${total.toFixed(1)} ${pct(mk.p_over, 1)} (the prediction markets)` : "",
       mk.p_cover != null ? `${sim.home} cover ${pct(mk.p_cover, 1)} (the prediction markets; not fitted, the sim says ${pct(sim.p_home_cover, 1)})` : ""].filter(Boolean);
     const pts = sim.points || {}, med = sim.median || {};
+    // the one typical score (7 December): the typical game's own final, the list's card's; each side's median before
+    const tg = (sim.replays || {}).typical || {};
+    const typ = tg.away != null && tg.home != null ? [tg.away, tg.home] : [med.away, med.home];
     return `<div class="sg-said">
       <h4>What the ${n.toLocaleString()} games said</h4>
       <div class="sg-tiles">${tiles}</div>
@@ -1167,7 +1170,7 @@
         <section class="sg-panel"><h4>Final margin <small>each bar a final margin; the shown game is lit</small></h4>
           <div class="sg-hist srk-hist" role="img" aria-label="How often each final margin came up">${bars}</div>
           <div class="sg-hist-ax"><span>${esc(codes[0])} by 30+</span><span>level</span><span>${esc(codes[1])} by 30+</span></div>
-          <p class="sg-quiet">Median final: ${esc(sim.away)} ${med.away}, ${esc(sim.home)} ${med.home} · average ${Number(pts.away).toFixed(1)}–${Number(pts.home).toFixed(1)}</p></section>
+          <p class="sg-quiet">Typical game: ${esc(sim.away)} ${typ[0]}, ${esc(sim.home)} ${typ[1]} · average ${Number(pts.away).toFixed(1)}–${Number(pts.home).toFixed(1)}</p></section>
         <section class="sg-panel"><h4>Total points <small>over ${total.toFixed(1)} in green; the shown game is lit</small></h4>
           <div class="sg-hist srk-hist" role="img" aria-label="How often each total came up">${tbars}</div>
           <div class="sg-hist-ax"><span>${th.length ? th[0][0] : ""}</span><span>${total.toFixed(1)}</span><span>${th.length ? th[th.length - 1][0] + 2 : ""}</span></div></section>

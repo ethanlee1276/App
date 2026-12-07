@@ -81,8 +81,10 @@ LEGS_KEY = "-legs1"
 #: THE GAMES SHOWN ARE ONES A BOOK LISTS (2026-12-02, engine/simgame.tail_cut): every file is keyed on it too, so a
 #: game whose shootout, low-scoring game and blowout were the middle of their tails (a one-in-twenty score past the
 #: alternate lines books list) is played once more from the same seeds: the same 10,000 games, so the learned ranges
-#: and the record stand, its tail kinds' games chosen again.
-SHOWN_KEY = "-shown2"
+#: and the record stand, its tail kinds' games chosen again. "-shown3" (7 December): once more, so every file carries
+#: the sims' own odds on each score it shows (simgame.score_odds) and a football game's typical game ends on one of
+#: the finals the sims often end on (simgame.TYPICAL_COMMON).
+SHOWN_KEY = "-shown3"
 #: A PASS'S BUDGET STARTS WHEN ITS SLATE IS READ (2026-12-02), and its first game is played whatever the clock says
 #: (`spent`): on the sim lane the read is niced below every board build too, and college basketball's (fifty-odd games'
 #: inputs) took 311 s on the box against the lane's 300 s budget, so its passes ended with every game left for later
@@ -386,16 +388,19 @@ def index_doc(full_dir: Path, league: str = "nfl", skipped: list | None = None, 
     game on the board that cannot be played (``skipped``: too few of a side's games on file, such as a college game
     against a school whose box scores we do not hold), so its page says why instead of promising it soon. ``sits``:
     {game file: [its if-he-sits versions on file, each starter still unsure]}, said on the game's line."""
-    from engine import simgameboard as SB
+    from engine import simgame as S_, simgameboard as SB
     games = []
     for p in SB.kept_files(full_dir, league):
         doc = _load(p)
         if not isinstance(doc, dict) or not doc.get("home") or not doc.get("away"):
             continue
+        # the one typical score (7 December): the final of the typical game the page plays, never each side's median
+        typical = S_.shown_scores(doc.get("replays")).get("typical")
         games.append({k: doc.get(k) for k in ("away", "home", "date", "kickoff", "median", "points", "p_home_win",
                                               "p_home_cover", "p_over", "p_ot", "spread", "total", "trials",
                                               "built_at")}
                      | {"file": p.name, "parlays": len(doc.get("parlays") or [])}
+                     | ({"typical": typical} if typical else {})
                      | ({"sits": (sits or {})[p.name]} if (sits or {}).get(p.name) else {}))
     return {"league": SB.league_of(league), "built_at": dt.datetime.now().isoformat(timespec="seconds"), "games": games,
             "skipped": list(skipped or [])}

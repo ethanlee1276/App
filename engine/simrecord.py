@@ -275,6 +275,15 @@ def grade_game(sim: dict, final: dict, lines: dict | None = None, key: str = "")
         row["linked"] = linked
     row["shown"] = {k: [int(v[0]), int(v[1])] for k, v in (sim.get("shown") or {}).items()
                     if isinstance(v, (list, tuple)) and len(v) == 2}
+    # the sims' own odds on each score shown (simgame.score_odds) and on their likeliest scores (_likely_p)
+    row["odds"] = {k: [float(v[0]), float(v[1])] for k, v in (sim.get("score_odds") or {}).items()
+                   if isinstance(v, (list, tuple)) and len(v) == 2}
+    row["likely_p"] = _likely_p(sim)
+    t = _typical(row)
+    if t is not None:
+        # the typical game's own miss on the margin and the total (the one typical score)
+        row["err"]["typical_margin"] = (t[1] - t[0]) - margin
+        row["err"]["typical_total"] = (t[0] + t[1]) - total
     row["likely"] = [[int(f[0]), int(f[1])] for f in (sim.get("finals") or [])[:LIKELY_SHOWN]
                      if isinstance(f, (list, tuple)) and len(f) >= 2]
     return row
@@ -310,7 +319,7 @@ def scores(summary_doc: dict | None) -> dict:
 #: against the real final: right to the point, both sides within each league's CLOSE of it, the winner, and the miss.
 #: CLOSE is about a third of a side's game-to-game spread: a field goal in football, a basket and a half in basketball,
 #: a goal or a run.
-SCORE_CLOSE = {"nfl": 3, "cfb": 3, "nba": 5, "cbb": 4, "wnba": 4, "nhl": 1, "mlb": 1}
+SCORE_CLOSE = S.SCORE_CLOSE
 #: The game page lists this many of the sims' likeliest final scores (simgame.js: ``sim.finals.slice(0, 6)``).
 LIKELY_SHOWN = 6
 #: THE TRACKER GAME BY GAME (7 December 2026; Ethan: "you should be able too click on all of these and it shows all the
@@ -331,11 +340,13 @@ def _score_games(rows: list) -> list:
             g = {"d": r.get("date"), "a": r.get("away"), "h": r.get("home"), "f": [int(f["away"]), int(f["home"])]}
         except (KeyError, TypeError, ValueError):
             continue
-        m = (r.get("sim") or {}).get("median") or r.get("typical") or {}
-        try:
-            g["t"] = [int(m["away"]), int(m["home"])]
-        except (KeyError, TypeError, ValueError):
-            pass
+        t = _typical(r)
+        if t is not None:
+            g["t"] = t
+        odds = {str(k): [round(float(v[0]), 4), round(float(v[1]), 4)] for k, v in sorted((r.get("odds") or {}).items())
+                if isinstance(v, (list, tuple)) and len(v) == 2}
+        if odds:
+            g["o"] = odds
         shown = {str(k): [int(v[0]), int(v[1])] for k, v in sorted((r.get("shown") or {}).items())
                  if isinstance(v, (list, tuple)) and len(v) == 2}
         if shown:
@@ -361,6 +372,36 @@ def shown_finals(doc: dict) -> dict:
     return out
 
 
+def _typical(r: dict):
+    """ONE TYPICAL SCORE (7 December 2026; Ethan: "the typical score we say we recommended is different from the
+    typical score the sim produces"). A graded game's typical score is the final of the typical game its page played
+    (its "shown" typical, kept since 3 December), the score the list's card and the game's page say; each side's own
+    median, which no one game need ever score, only for a game kept before. ``[away, home]`` or None."""
+    t = (r.get("shown") or {}).get("typical")
+    if isinstance(t, (list, tuple)) and len(t) == 2:
+        try:
+            return [int(t[0]), int(t[1])]
+        except (TypeError, ValueError):
+            pass
+    m = (r.get("sim") or {}).get("median") or r.get("typical") or {}
+    try:
+        return [int(m["away"]), int(m["home"])]
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _likely_p(sim: dict):
+    """How often the sims' own games ended on one of the LIKELY_SHOWN likeliest scores (their counts over the games
+    played): what the likeliest-scores tile should come to. None where the counts were not kept."""
+    try:
+        n = int(sim.get("trials") or 0)
+        got = [int(f[2]) for f in (sim.get("finals") or [])[:LIKELY_SHOWN]
+               if isinstance(f, (list, tuple)) and len(f) >= 3]
+    except (TypeError, ValueError):
+        return None
+    return round(sum(got) / n, 4) if n and got else None
+
+
 def score_track(rows: list, league: str = "nfl") -> dict | None:
     """``{"n", "exact", "close", "within", "side_miss", "winner", "exact_games"}`` over the graded games whose typical
     score was kept: ``exact`` both sides to the point, ``close`` both within ``within`` (SCORE_CLOSE), ``side_miss``
@@ -369,13 +410,29 @@ def score_track(rows: list, league: str = "nfl") -> dict | None:
     within = SCORE_CLOSE.get(_sport(league), 3)
     out = {"n": 0, "exact": 0, "close": 0, "within": within, "winner": 0, "exact_games": []}
     miss = []
+    # what the sims said of their own typical score, over the games that carry it (score_odds, 7 December)
+    exp = [0, 0.0, 0.0]
+    # and of its winner: the share of the sims' games the typical game's winner won
+    wexp = [0, 0.0]
     for r in rows:
-        f, m = r.get("final") or {}, (r.get("sim") or {}).get("median") or r.get("typical") or {}
+        f, t = r.get("final") or {}, _typical(r)
         try:
-            fa, fh, ta, th = int(f["away"]), int(f["home"]), int(m["away"]), int(m["home"])
+            fa, fh = int(f["away"]), int(f["home"])
         except (KeyError, TypeError, ValueError):
             continue
+        if t is None:
+            continue
+        ta, th = t
         out["n"] += 1
+        odds = (r.get("odds") or {}).get("typical")
+        if isinstance(odds, (list, tuple)) and len(odds) == 2:
+            exp[0] += 1
+            exp[1] += float(odds[0])
+            exp[2] += float(odds[1])
+        p = (r.get("sim") or {}).get("p_home_win")
+        if isinstance(p, (int, float)) and not isinstance(p, bool) and th != ta:
+            wexp[0] += 1
+            wexp[1] += float(p) if th > ta else 1.0 - float(p)
         da, dh = abs(ta - fa), abs(th - fh)
         miss += [da, dh]
         if da == 0 and dh == 0:
@@ -388,6 +445,10 @@ def score_track(rows: list, league: str = "nfl") -> dict | None:
     if not out["n"]:
         return None
     out["side_miss"] = round(sum(miss) / len(miss), 2)
+    if exp[0]:
+        out["priced"], out["exp_exact"], out["exp_close"] = exp[0], round(exp[1], 2), round(exp[2], 2)
+    if wexp[0]:
+        out["win_priced"], out["exp_winner"] = wexp[0], round(wexp[1], 2)
     out.update(_every_score_shown(rows, within))
     out["games"] = _score_games(rows)
     return out
@@ -402,6 +463,7 @@ def _every_score_shown(rows: list, within: int) -> dict:
     away score, home score, kind]. ``likely``: the games whose real final was in the likeliest-scores list."""
     sh = {"n": 0, "any_exact": 0, "any_close": 0, "kinds": {}, "hits": []}
     lk = {"n": 0, "hit": 0, "hits": []}
+    lk_exp = [0, 0.0]
     for r in rows:
         f = r.get("final") or {}
         try:
@@ -412,9 +474,15 @@ def _every_score_shown(rows: list, within: int) -> dict:
         if shown:
             sh["n"] += 1
             exact = close = False
+            odds = r.get("odds") or {}
             for kind, (a, h) in sorted(shown.items()):
                 k = sh["kinds"].setdefault(kind, {"n": 0, "exact": 0, "close": 0})
                 k["n"] += 1
+                o = odds.get(kind)
+                if isinstance(o, (list, tuple)) and len(o) == 2:
+                    k["priced"] = k.get("priced", 0) + 1
+                    k["exp_exact"] = round(k.get("exp_exact", 0.0) + float(o[0]), 4)
+                    k["exp_close"] = round(k.get("exp_close", 0.0) + float(o[1]), 4)
                 if a == fa and h == fh:
                     k["exact"] += 1
                     exact = True
@@ -427,6 +495,9 @@ def _every_score_shown(rows: list, within: int) -> dict:
         likely = r.get("likely") or []
         if likely:
             lk["n"] += 1
+            if r.get("likely_p") is not None:
+                lk_exp[0] += 1
+                lk_exp[1] += float(r["likely_p"])
             if [fa, fh] in [list(x) for x in likely]:
                 lk["hit"] += 1
                 lk["hits"].append([r.get("date"), r.get("away"), r.get("home"), fa, fh])
@@ -437,6 +508,8 @@ def _every_score_shown(rows: list, within: int) -> dict:
     if lk["n"]:
         lk["hits"] = lk["hits"][-20:]
         lk["of"] = LIKELY_SHOWN
+        if lk_exp[0]:
+            lk["priced"], lk["exp"] = lk_exp[0], round(lk_exp[1], 2)
         out["likely"] = lk
     return out
 
@@ -546,7 +619,7 @@ def public_row(row: dict) -> dict:
     s = row.get("sim") or {}
     return {"date": row.get("date") if _DAY.match(str(row.get("date") or "")) else None,
             "away": row.get("away"), "home": row.get("home"), "spread": row.get("spread"), "total": row.get("total"),
-            "p_home_win": s.get("p_home_win"), "typical": {k: (s.get("median") or {}).get(k) for k in ("away", "home")},
+            "p_home_win": s.get("p_home_win"), "typical": dict(zip(("away", "home"), _typical(row) or (None, None))),
             "final": row.get("final"), "winner": row.get("winner"),
             "shown_exact": [k for k, v in sorted((row.get("shown") or {}).items())
                             if row.get("final") and list(v) == [row["final"].get("away"), row["final"].get("home")]],
@@ -570,7 +643,8 @@ LOOKBACK_DAYS = 10
 #: What the record keeps of a game's file: its numbers, not the three replays the page draws. The matchups
 #: (``coverage``: each receiver's corner and the lift it gave him) are kept so the record can say, once enough
 #: games are graded, whether a soft corner's receivers beat their sims more than a stingy one's.
-KEEP_KEYS = ("version", "trials", "away", "home", "spread", "total", "implied", "points", "median", "p_home_win",
+KEEP_KEYS = ("version", "trials", "away", "home", "spread", "total", "implied", "points", "median", "score_odds",
+             "p_home_win",
              "p_tie", "p_ot", "p_home_cover", "p_push", "p_over", "p_first", "margin_mean", "margin_sd", "margin_hist",
              "total_hist", "finals", "players", "roster", "defense", "tackle_rate", "coverage", "eff", "props",
              "parlays", "key", "date", "kickoff", "built_at",
@@ -830,6 +904,9 @@ def rows(where, league: str = "nfl") -> list:
                 # graded before the likeliest scores were graded (3 December): the kept file has them
                 g = dict(g, likely=[[int(f[0]), int(f[1])] for f in ((doc.get("sim") or {}).get("finals") or [])
                                     [:LIKELY_SHOWN] if isinstance(f, (list, tuple)) and len(f) >= 2])
+            if "likely_p" not in g:
+                # graded before the sims' own odds were kept (7 December): the likeliest scores' counts are there
+                g = dict(g, likely_p=_likely_p(doc.get("sim") or {}))
             out.append(g)
     return out
 

@@ -1590,6 +1590,7 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
         "ump_k": match.inputs.get("ump_k"),
         "off": [round(x, 4) for x in match.off],
         "replays": replays,
+        "score_odds": S.score_odds(runs.away, runs.home, S.shown_scores(replays), "mlb"),
         "fields": list(FIELDS), "kinds": list(KIND_NAMES), "cats": list(CAT_NAMES), "stats": list(STAT_NAMES),
         "calls": list(CALLS), "trajectories": list(TRAJ),
     }

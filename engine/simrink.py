@@ -2188,6 +2188,7 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
         "eff": [round(e, 4) for e in match.eff], "vol": [round(v, 4) for v in match.vol],
         "sog_target": [round(x, 2) for x in match.sog_target],
         "replays": replays,
+        "score_odds": S.score_odds(runs.away, runs.home, S.shown_scores(replays), "nhl"),
         "fields": list(FIELDS), "kinds": list(KIND_NAMES), "shot_types": list(SHOT_TYPES),
         "penalties": list(PEN_NAMES), "stops": list(STOP_REASONS), "stats": list(STAT_NAMES),
     }
