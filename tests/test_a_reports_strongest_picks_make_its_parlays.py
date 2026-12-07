@@ -81,7 +81,8 @@ def test_a_ticket_under_its_bar_is_not_made_and_the_game_says_why():
     one = GP.tickets_of("nfl", GAME, legs[:1])
     # Too few legs for a three-leg ticket: the report says why.
     rnote = GP._report_note(1, 6, one)
-    assert rnote == ("a three-leg parlay takes three legs, and this report's picks (1 of its 6 picks is at 60% "
+    # (a report's picks are its legs from 50% since RPCOVER1: tests/test_a_reports_parlays_spread_over_its_picks.py)
+    assert rnote == ("a three-leg parlay takes three legs, and this report's picks (1 of its 6 picks is at 50% "
                      "or better) make only 1 leg"), rnote
 
 

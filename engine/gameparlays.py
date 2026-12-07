@@ -172,6 +172,16 @@ LEG_FLOOR = 0.60
 #: A leg under LEG_FLOOR rides only a filling ticket, and its card names it;
 #: since PARLAYWIN1 it is one of the report's own picks (`from_report`).
 FILL_LEG_FLOOR = 0.50
+#: EVERY PICK THE REPORT SHOWS RIDES ITS PARLAYS (RPCOVER1, 7 December 2026; Ethan, of a hockey game: "we offer 6
+#: picks or whatever in the game report ... but then we only use like 3 of them in the game report parlays so that
+#: doesn't make much sense"). A report's picks made its tickets only from LEG_FLOOR up, so a card of six whose
+#: last three were priced at 50-60% posted three two-leg tickets of its first three picks (A+B, A+C, B+C) and filled
+#: the rest from props it never showed. Its picks from REPORT_LEG_FLOOR are its legs (the NBA's and NHL's Most Likely
+#: picks priced at 45-60% hit 63% and 61% on the record: PARLAYWIN1), each ticket still to its own bar (THREE_FLOOR,
+#: TWO_FLOOR), and the tickets are chosen to spread over them (`_choose` ``cover``): while one of the report's picks
+#: rides no ticket, the likeliest fitting ticket that puts it on comes first. Off with QB_REPORT_COVER=off.
+REPORT_COVER = __import__("os").environ.get("QB_REPORT_COVER", "on").strip().lower() not in ("off", "0", "no", "false")
+REPORT_LEG_FLOOR = FILL_LEG_FLOOR if REPORT_COVER else LEG_FLOOR
 #: THE FILL'S ONE PROP FROM OUTSIDE THE REPORT (PARLAYWIN1, 2026-11-19). A prop
 #: the report did not pick may fill a game's tickets at this chance or better,
 #: and no ticket carries more than FILL_OUTSIDE_MAX of them: the tickets that
@@ -1916,7 +1926,8 @@ def side_bar() -> tuple:
 
 
 def choose(tickets: list[dict], n: int, rank=None, researched: bool = False,
-           shared: tuple = (MAX_SHARED, None), keep=None, prior: dict | None = None) -> list[dict]:
+           shared: tuple = (MAX_SHARED, None), keep=None, prior: dict | None = None,
+           cover: set | None = None) -> list[dict]:
     """``n`` of ``tickets`` (`_choose`), and with ``keep`` the tickets the game
     posted last build first, in their order (`ident`).
 
@@ -1934,9 +1945,9 @@ def choose(tickets: list[dict], n: int, rank=None, researched: bool = False,
     SIDE_EDGE). Never fewer tickets than a fresh choice makes, nor more that
     pull against the others (APART_NOTE: the tickets are built to win
     together first)."""
-    got = _choose(tickets, n, rank, researched, shared, prior=prior)
+    got = _choose(tickets, n, rank, researched, shared, prior=prior, cover=cover)
     if keep:
-        mine = _choose(tickets, n, rank, researched, shared, keep, prior=prior)
+        mine = _choose(tickets, n, rank, researched, shared, keep, prior=prior, cover=cover)
         apart = lambda ts: sum(APART_NOTE in (t.get("caveats") or []) for t in ts)   # noqa: E731
         if len(mine) >= len(got) and apart(mine) <= apart(got):
             return mine
@@ -1952,7 +1963,8 @@ def ident(t: dict) -> tuple:
 
 
 def _choose(tickets: list[dict], n: int, rank=None, researched: bool = False,
-            shared: tuple = (MAX_SHARED, None), keep=(), prior: dict | None = None) -> list[dict]:
+            shared: tuple = (MAX_SHARED, None), keep=(), prior: dict | None = None,
+            cover: set | None = None) -> list[dict]:
     """The likeliest first (or by ``rank``, a sort key — the scorer pairs'
     research, `_by_research`); each next one shares at most MAX_SHARED legs
     with every ticket already chosen, and no leg rides on more than
@@ -1975,7 +1987,11 @@ def _choose(tickets: list[dict], n: int, rank=None, researched: bool = False,
     is SIDE_RESEARCH more research points. ``keep``: the identities posted
     last build (`choose`), tried first in their order. ``prior``: how many of
     the game's other tickets each leg rides already (`game_uses`, step ABG),
-    so none rides more than GAME_CAP_USES of them all."""
+    so none rides more than GAME_CAP_USES of them all. ``cover``: the
+    report's picks (`_leg_id`s) the tickets are spread across (RPCOVER1): while
+    one of them rides no chosen ticket, the likeliest fitting ticket that puts
+    one on is taken ahead of a likelier one that only rides the same picks
+    again."""
     ranked = sorted(tickets, key=rank or (lambda t: (-t["joint"], -(t.get("ev_at_naive") or -9))))
     held: set = set()
     if keep:
@@ -2025,7 +2041,40 @@ def _choose(tickets: list[dict], n: int, rank=None, researched: bool = False,
         # posted in (the last of ``shared``), so a new ticket that fits a
         # stricter pass never takes a place one of them still holds.
         stages = ([(shared[-1], True)] if held else []) + [(lim, False) for lim in shared]
+
+        def take(t: dict) -> None:
+            out.append(t)
+            for i in {_leg_id(l) for l in t["legs"]}:
+                uses[i] = uses.get(i, 0) + 1
+            for k in {_cap_key(l) for l in t["legs"]}:
+                capped[k] = capped.get(k, 0) + 1
+
+        def allowed(t: dict, lim) -> bool:
+            # A one-club ticket only where no two-club one fits in its place, or it is clearly the stronger read.
+            if not one_club(t):
+                return True
+            alt = next((m for m in ranked if m not in out and not one_club(m) and fits(m, lim)), None)
+            if alt is not None and (sum(map(one_club, out)) >= ONE_SIDED_MAX
+                                    or not (clearly(t, alt) or still_ahead(t, alt))):
+                return False
+            why[id(t)] = side_reason(t, alt, researched)
+            return True
         for lim, only_held in stages:
+            if cover and not only_held:
+                # SPREAD OVER THE REPORT'S PICKS (RPCOVER1): the likeliest fitting ticket that puts one of the
+                # report's picks on no ticket yet first, the likeliest fitting one when none does.
+                while len(out) < n:
+                    rides = {_leg_id(l) for c in out for l in c["legs"]}
+                    fresh = lambda t: bool({_leg_id(l) for l in t["legs"]} & (cover - rides))  # noqa: E731
+                    cands = [t for t in ranked if t not in out and fits(t, lim)]
+                    order = [t for t in cands if fresh(t)] + [t for t in cands if not fresh(t)]
+                    t = next((t for t in order if allowed(t, lim)), None)
+                    if t is None:
+                        break
+                    take(t)
+                if len(out) >= n:
+                    return out, why
+                continue
             for t in ranked:
                 if len(out) >= n:
                     return out, why
@@ -2033,17 +2082,9 @@ def _choose(tickets: list[dict], n: int, rank=None, researched: bool = False,
                     continue
                 if t in out or not fits(t, lim):
                     continue
-                if one_club(t):
-                    alt = next((m for m in ranked if m not in out and not one_club(m) and fits(m, lim)), None)
-                    if alt is not None and (sum(map(one_club, out)) >= ONE_SIDED_MAX
-                                            or not (clearly(t, alt) or still_ahead(t, alt))):
-                        continue
-                    why[id(t)] = side_reason(t, alt, researched)
-                out.append(t)
-                for i in {_leg_id(l) for l in t["legs"]}:
-                    uses[i] = uses.get(i, 0) + 1
-                for k in {_cap_key(l) for l in t["legs"]}:
-                    capped[k] = capped.get(k, 0) + 1
+                if not allowed(t, lim):
+                    continue
+                take(t)
         return out, why
     together, why_t = pick(True)
     loose, why_l = pick(False) if len(together) < n else (together, why_t)
@@ -2802,8 +2843,10 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
               if t and placeable(t)]
     strong3 = [t for t in threes if float(t["joint"]) >= floor]
     first = lambda t: (br(t), -float(t["joint"]), -(t.get("ev_at_naive") or -9))   # noqa: E731
-    chosen = choose(strong3, spec["n"], rank=first, keep=keep, shared=shared, prior=prior_uses)
     in_pool = {_leg_id(l) for l in pool}
+    # A REPORT'S TICKETS SPREAD OVER ITS PICKS (RPCOVER1, `_choose` ``cover``): its picks among the legs.
+    cover = (set(picks) & in_pool) if picks is not None and REPORT_COVER else None
+    chosen = choose(strong3, spec["n"], rank=first, keep=keep, shared=shared, prior=prior_uses, cover=cover)
     own = set(picks) if picks is not None else in_pool
     # THE REPORT'S OWN PICKS FIRST INTO THE FILL'S POOL (PARLAYWIN1, 2026-11-19).
     # Every ticket takes two of them (FILL_OUTSIDE_MAX), and sorted by chance
@@ -3967,7 +4010,7 @@ def _report_note(n_ok: int, n_picks: int, made: dict) -> str:
     """Why a game's report made fewer than THREE_MIN three-leg tickets (TWO_MIN
     two-leg ones, ``made`` from `tickets_of` ``size=2``), after "No three-leg
     parlay:" when it made none: its own picks (``n_ok`` of ``n_picks`` clearing
-    LEG_FLOOR) and every other prop of the game's the fill could try
+    REPORT_LEG_FLOOR) and every other prop of the game's the fill could try
     (`tickets_of`) were too few, or none of them fit together."""
     size = int(made.get("size") or 3)
     spec = _size_spec(size)
@@ -3976,10 +4019,13 @@ def _report_note(n_ok: int, n_picks: int, made: dict) -> str:
     head = f"{n} of {spec['min']}: " if n else ""
     picks = "it has no pick on a player's line" if not n_picks else \
         (f"{n_ok} of its {n_picks} pick{'' if n_picks == 1 else 's'} {'is' if 1 in (n_ok, n_picks) else 'are'} "
-         f"at {LEG_FLOOR:.0%} or better")
+         f"at {REPORT_LEG_FLOOR:.0%} or better")
+    # What else the fill could add: the report's own picks under its legs' floor (when that is over the fill's), and
+    # the board's other props (RPCOVER1: a report's picks from the fill's floor are its legs).
+    adds = ([f"the report's other picks at {FILL_LEG_FLOOR:.0%} or better"] if REPORT_LEG_FLOOR > FILL_LEG_FLOOR
+            else []) + [f"the board's other props at {FILL_OTHER_FLOOR:.0%} or better"]
     whose = (f"this report's picks ({picks})"
-             + (f" and the {more} more the game could add (the report's other picks at {FILL_LEG_FLOOR:.0%} or "
-                f"better, the board's other props at {FILL_OTHER_FLOOR:.0%} or better)" if more else ""))
+             + (f" and the {more} more the game could add ({', '.join(adds)})" if more else ""))
     if wider < size:
         got = f"only {wider} leg{'' if wider == 1 else 's'}" if wider else "none"
         return head + f"a {spec['kind']} parlay takes {spec['count']} legs, and {whose} make {got}"
@@ -4010,9 +4056,9 @@ def from_report(board: dict, sport: str, game: dict, picks: list, now=None) -> d
     want = {_pick_key(b) for b in picks or [] if _player_pick(b)}
     want.discard(("", "", "", None))
     # The game's priced props down to FILL_LEG_FLOOR (THREELEG2): its picks at
-    # LEG_FLOOR make the tickets that clear THREE_FLOOR; the rest only fill.
+    # REPORT_LEG_FLOOR make the tickets that clear THREE_FLOOR; the rest only fill.
     mine = [l for l in _board_legs(board, sp, now) if _game_of(l, [game])]
-    legs = [l for l in mine if _pick_key(l) in want and float(l.get("p") or 0) >= LEG_FLOOR]
+    legs = [l for l in mine if _pick_key(l) in want and float(l.get("p") or 0) >= REPORT_LEG_FLOOR]
     picked = {_leg_id(l) for l in mine if _pick_key(l) in want}
     strong = {_leg_id(l) for l in legs}
     # THE FILL TAKES THE REPORT'S OWN PICKS FIRST, AND ANOTHER PROP ONLY AT

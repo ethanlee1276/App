@@ -162,7 +162,8 @@ def test_a_game_short_of_props_at_60_fills_with_legs_in_the_fifties_and_names_th
     assert GP._board_legs.__defaults__ == (None, GP.FILL_LEG_FLOOR), "the report's path reads down to the fill's floor"
     i = src.index("def from_report(")
     body = src[i:src.index("\ndef ", i + 10)]
-    assert 'and float(l.get("p") or 0) >= LEG_FLOOR]' in body and "picks=picked" in body
+    # …from REPORT_LEG_FLOOR since RPCOVER1 (every pick the report shows rides its parlays).
+    assert 'and float(l.get("p") or 0) >= REPORT_LEG_FLOOR]' in body and "picks=picked" in body
 
 
 def test_the_heartbeat_says_why_a_game_is_short_without_naming_a_pick():
@@ -277,11 +278,10 @@ def test_every_game_still_to_play_has_its_entry_and_one_with_no_prop_says_when()
     GP.from_report(b4, "nfl", sunday, picks, now=thursday)
     assert "no_props" not in x4 and x4["threes"] == [] and x4["legs_own"] == 1, x4
     assert x4["picks_priced"] == 1, "one of its two picks is priced at all: the heartbeat's threes_few_picks counts"
-    # Its other props sit under the 55% another prop fills at: one leg in all.
-    assert x4["threes_note"].startswith("a three-leg parlay takes three legs, and this report's picks (0 of its 2 "
-                                        "picks are at 60% or better) and the 1 more the game could add (the "
-                                        "report's other picks at 50% or better, the board's other props at 55% "
-                                        "or better) make only 1 leg"), x4["threes_note"]
+    # Its other props sit under the 55% another prop fills at: one leg in all (its pick at 52% is a leg since
+    # RPCOVER1: a report's picks from 50% are its legs).
+    assert x4["threes_note"].startswith("a three-leg parlay takes three legs, and this report's picks (1 of its 2 "
+                                        "picks is at 50% or better) make only 1 leg"), x4["threes_note"]
     assert x4["threes_note"].endswith("; the books post more of this game's props as it nears, and its parlays are "
                                       "read again as they do"), x4["threes_note"]
     # One fewer priced prop is still a stray or two: it waits.
@@ -388,7 +388,7 @@ def test_the_longer_tickets_floor_and_a_short_game_says_what_stopped_it():
     # One pick of the report's and two other props: a ticket of the game's props.
     alone = GP.tickets_of("nfl", g, [], extra=others + [dict(legs[0], p=0.66)], picks={GP._leg_id(legs[0])})
     assert len(alone["threes"]) == 1 and alone["wider_own"] == 1 and alone["props_filled"] == 1, alone
-    assert GP._report_note(1, 1, alone).startswith("1 of 3: this report's picks (1 of its 1 pick is at 60% or "
+    assert GP._report_note(1, 1, alone).startswith("1 of 3: this report's picks (1 of its 1 pick is at 50% or "
                                                    "better) and the 2 more the game could add"), \
         GP._report_note(1, 1, alone)
     # A game that needs no fill counts none.
