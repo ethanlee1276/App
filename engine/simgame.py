@@ -99,13 +99,14 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: exit, SKILL_EXIT, the second half's box and soft shell, LEAD_BOX and LEAD_SHELL, and fourth down by the score,
 #: GO_SCORE; 23, after college's 22: the third and fourth down call by the distance, LATE_LEAN; 24: a run's and a
 #: sack's seconds, RUN_S and SACK_S; 25: the late catch to the sticks and the drill's fewer, longer catches,
-#: PREVENT_STICKS, DRILL_YDS and HURRY_ODDS).
-VERSION = 25
+#: PREVENT_STICKS, DRILL_YDS and HURRY_ODDS; 26: a plain catch stopped at the line as the league's are and its body's
+#: shape, PLAIN_STOP and PLAIN_K).
+VERSION = 26
 #: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
 #: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19); 22, a
 #: back's early exit (SKILL_EXIT's college back, its receivers none). The NFL's 21 left college's games as they were
 #: (the second half's score effects, GO_SCORE and the NFL's exits and swings are the NFL's), and its 23 and 24 too
-#: (LATE_LEAN and the NFL's clock are the NFL's).
+#: (LATE_LEAN and the NFL's clock are the NFL's), and its 25 and 26 (the late game and the plain catch's stop).
 LEAGUE_VERSION = {"cfb": 22}
 
 
@@ -869,6 +870,33 @@ def _lognormal_table(sigma: float, n: int = 2048) -> tuple:
 #: 3.3%, 1.1% and 0.40% of the time; the gamma alone 10.8%, 2.6%, 0.59% and 0.15% (its body was right, its long
 #: catches half and a third of the league's), the splice 10.4%, 2.8%, 1.1% and 0.44%.
 CATCH_SIGMA, CATCH_SPLICE = 0.72, 0.95
+#: A CATCH STOPPED AT THE LINE (7 December 2026). The plain draw (no charted route: every college catch, an NFL
+#: receiver off the chart) stopped 1.1% of catches at or behind the line and left 18.0% at one to three yards, where the
+#: league's 2024-26 regular seasons stopped 4.6% and left 11.2% (nflverse, receivers with 30 or more catches in a
+#: season); a back's screens and flats most of all (yards a catch under 8: 10.9% stopped, 19.5% at one to three; 13 or
+#: more: 1.9%, 5.9%). Now a catch is stopped with PLAIN_STOP's chance by the receiver's own yards a catch (between its
+#: knots, a straight line; outside them, the end's), for PLAIN_STOP_YDS (the league's stopped catches: a third at the
+#: line, a quarter a yard behind it, the mean 1.8 behind), and otherwise runs his yards a catch over the catches not
+#: stopped, the body a gamma of shape PLAIN_K (2.2: the shape that put each receiver group's catches nearest the
+#: league's, band by band). The NFL's only: college's catches are their own and its margins spread as its market's
+#: with the old draw (14.5), so its fit waits on its own play-level stats. None: the plain draw as before.
+PLAIN_STOP = ((6.74, 0.109), (9.38, 0.051), (11.70, 0.025), (14.62, 0.0195))
+PLAIN_STOP_YDS = (0, 0, 0, 0, 0, -1, -1, -1, -1, -2, -2, -3, -3, -4, -5, -7)
+PLAIN_STOP_MEAN = sum(PLAIN_STOP_YDS) / len(PLAIN_STOP_YDS)
+PLAIN_K = 2.2
+
+
+def plain_stop(ypc: float) -> float:
+    """A plain catch's chance to be stopped at or behind the line, by the receiver's yards a catch (PLAIN_STOP)."""
+    knots = PLAIN_STOP
+    if not knots:
+        return 0.0
+    if ypc <= knots[0][0]:
+        return knots[0][1]
+    for (x0, y0), (x1, y1) in zip(knots, knots[1:]):
+        if ypc <= x1:
+            return y0 + (y1 - y0) * (ypc - x0) / (x1 - x0)
+    return knots[-1][1]
 
 
 def _catch_table(k: float, n: int = 2048) -> tuple:
@@ -1027,7 +1055,7 @@ class Match:
     ({"qb", "pass_att", "rush_att", "receivers": {name: {share, catch, ypc}}, "rushers": {name:
     {share, ypr}}}) with "kicker", "kick_rate" and "positions" beside it."""
 
-    def __init__(self, inputs: dict, k_rec: float = 1.6, k_rush: float = RUN_K):
+    def __init__(self, inputs: dict, k_rec: float | None = None, k_rush: float = RUN_K):
         self.home, self.away = inputs["home"], inputs["away"]
         self.codes = (self.away, self.home)
         # the league's rules (rules(): the NFL's unless the inputs say college football)
@@ -1044,6 +1072,8 @@ class Match:
         self.spread, self.total = float(inputs["spread"]), float(inputs["total"])
         hm, am = implied_points(self.spread, self.total)
         self.target = [am, hm]
+        # the plain catch's body: the NFL's own shape since its plain stop (PLAIN_STOP), college's as it was
+        k_rec = k_rec if k_rec is not None else (PLAIN_K if PLAIN_STOP and self.league != "cfb" else 1.6)
         self.k_rec, self.k_rush = k_rec, k_rush
         self.players: list = []                    # [name, side, position]
         self.index: dict = {}
@@ -2114,7 +2144,13 @@ def play(rand, M, st, rec=None, rx=None, half=None):
                     if b >= 0 and rand() * (1.0 + odd) < 1.0:
                         kind = PASS
                         if tab is None:
-                            gained = int(rypc[o][ix] * env[o] * gr[int(rand() * ng)] + 0.5)
+                            ym = rypc[o][ix] * env[o]
+                            p0 = plain_stop(rypc[o][ix]) if PLAIN_STOP and not cfb else 0.0
+                            if p0 and rand() < p0:
+                                # a screen or a flat stopped at or behind the line (PLAIN_STOP)
+                                gained = PLAIN_STOP_YDS[int(rand() * len(PLAIN_STOP_YDS))]
+                            else:
+                                gained = int((ym - p0 * PLAIN_STOP_MEAN) / (1.0 - p0) * gr[int(rand() * ng)] + 0.5)
                         elif air >= ytg:
                             gained = ytg
                         elif air < 0:
@@ -3505,7 +3541,7 @@ def pair_legs(rows: list, pairs: list) -> list:
     return out
 
 
-def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float = 1.6, k_rush: float = RUN_K,
+def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float | None = None, k_rush: float = RUN_K,
         cal_rounds: int = CAL_ROUNDS, cal_trials: int = CAL_TRIALS, props=None, parlays=None,
         fit=None, legs=None) -> dict:
     """Calibrate, play ``trials`` games, pick the median game and its kin, and replay them: the
