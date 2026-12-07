@@ -26847,7 +26847,8 @@ function initMobileMenu() {
   syncNavHint();
 }
 
-/* The phone header is four stacked rows — menu bar, brand, freshness, date
+/* (History: the header followed the finger from 2026-08 until 7 December 2026 — see initHeaderTuck.)
+   The phone header WAS four stacked rows — menu bar, brand, freshness, date
    — about 200px of an 844px screen, and position:sticky, so it sat there
    for the entire scroll. A quarter of the display permanently spent on
    chrome you are not currently using.
@@ -26919,62 +26920,20 @@ function unfolded() {
 }
 
 function initHeaderTuck() {
-  const bar = document.querySelector(".topbar");
-  if (!bar) return;
-  const touch = matchMedia(HEADER_TUCK_MQ);
-  const open = matchMedia(UNFOLDED_MQ);
-  // The page opens at the top (scrollRestoration is manual): read here, at
-  // boot, the offset laid the page out before it was built (2026-11-01).
-  let last = 0;
-  let height = 0;          // cached: reading it per frame forces layout
-  let ticking = false;
-
-  const measure = () => { height = bar.offsetHeight || 0; };
-  // The header grows AFTER first paint — the freshness chip is display:none
-  // until data lands, which is 11px. Measured once at startup, the clamp
-  // was 11px short and the bar never fully cleared the screen. Watch it
-  // instead of trusting one reading. The observer's first report comes
-  // after the first layout, so the boot itself measures nothing.
-  if (typeof ResizeObserver !== "undefined") {
-    new ResizeObserver(measure).observe(bar);
-  } else {
-    measure();
-  }
-  // Rotating or resizing changes the header's height, so a stale offset
-  // would leave it parked at the wrong place — start it from home instead.
-  const reset = () => { measure(); showHeader(); last = Math.max(0, window.scrollY); };
-  addEventListener("resize", reset);
-  addEventListener("orientationchange", reset);
-  if (touch.addEventListener) touch.addEventListener("change", reset);
-  if (open.addEventListener) open.addEventListener("change", reset);
-
-  const apply = () => {
-    ticking = false;
-    // iOS reports a NEGATIVE scrollY mid-overscroll-bounce. Unclamped, the
-    // delta inverts and the header twitches at the top of every page.
-    const y = Math.max(0, window.scrollY);
-    const dy = y - last;
-    last = y;
-    // The menu panel lives inside this header; the body can't scroll while
-    // it's open anyway. At the very top there is nothing to retract past.
-    // And on a desktop the header stays put — see HEADER_TUCK_MQ.
-    if (!touch.matches || open.matches || document.body.classList.contains("menu-open")
-        || y === 0) {
-      showHeader();
-      return;
-    }
-    if (!height) measure();
-    headerOffset = Math.min(0, Math.max(-height, headerOffset - dy));
-    // Empty string, not translateY(0), so the element drops back to its
-    // stylesheet state rather than carrying a permanent inline transform.
-    bar.style.transform = headerOffset ? `translateY(${headerOffset}px)` : "";
-  };
-
-  addEventListener("scroll", () => {
-    if (ticking) return;
-    ticking = true;
-    requestAnimationFrame(apply);
-  }, { passive: true });
+  /* THE HEADER HOLDS STILL (7 December 2026). Ethan: "scrolling up and down on certain pages looks very glitchy.
+     It'll kind of glitch up and down when you scroll. And also, a lot of the tabs and menus will scroll with the
+     page, and that is not correct either." The bar used to follow the finger (offset by every pixel scrolled since
+     the last change of direction), written from the page's scroll events: on a phone those come behind the
+     compositor's own scroll, most of all in momentum, so the bar trailed the page, bobbed in and out on every small
+     reversal and sat half cut off wherever the finger stopped. It was built for a header four rows and a quarter
+     of the screen tall; it is one 64px row now. So it stays where the stylesheet puts it (sticky at the top, moved
+     by the compositor with nothing between), and each page's tab row holds under it (styles.css "THE TABS HOLD
+     STILL"). An inline offset left by an older build of the page is cleared, and a resize or rotation clears it
+     again. */
+  if (!document.querySelector(".topbar")) return;
+  showHeader();
+  addEventListener("resize", showHeader);
+  addEventListener("orientationchange", showHeader);
 }
 
 /* FOLD AND UNFOLD WITHOUT LOSING YOUR PLACE (the iPhone Duo, 2026-10-23).

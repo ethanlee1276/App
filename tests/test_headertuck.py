@@ -1,30 +1,31 @@
-"""The phone header follows the finger — without reflowing anything.
+"""The header holds still, and each page's tabs hold still under it (7 December 2026).
 
-The header is four stacked rows and position:sticky, so on a phone it held
-about a quarter of the screen for the whole scroll. It now moves with the
-page: offset by exactly how far you have scrolled since your last change of
-direction, clamped to its own height. Swipe up 40px, it moves up 40px;
-reverse and it comes back at the same rate from wherever it is.
+Ethan: "scrolling up and down on certain pages looks very glitchy. It'll kind of glitch up and down when you scroll.
+And also, a lot of the tabs and menus will scroll with the page, and that is not correct either."
 
-Two invariants are worth protecting here, and neither is "it hides".
+From 2026-08 the phone header followed the finger: offset by every pixel scrolled since the last change of direction,
+clamped to its own height, written from the page's scroll events. On a phone those arrive behind the compositor's own
+scroll (most of all in momentum), so the bar trailed the page, bobbed in and out on every small reversal and sat half
+cut off wherever the finger stopped; and the page's own tab rows simply scrolled away. The bar was built that way for
+a header four rows and a quarter of the screen tall; it is one 64px row now. What is held here:
 
-1. HOW it moves. A transform is painted, not laid out, so content behind it
-   cannot shift. Every previous attempt to change this header's size at
-   runtime reflowed the page and produced the "top of the page keeps
-   enlarging" bug. A future edit reaching for height/display/margin has
-   reintroduced it.
-
-2. That it tracks rather than snaps. A deadzone makes it ignore small
-   drags; a CSS transition makes it glide on its own clock while the finger
-   is still moving. Either one reads as the header lagging the page — which
-   is exactly the version that got rejected.
+  * the header stays where the stylesheet puts it (sticky at the top): its boot writes no offset and listens to no
+    scroll, and only clears an inline offset an older page left (showHeader);
+  * nothing animates the bar, and an open menu still beats any inline offset (the CSS backstop stays);
+  * every page's tab row holds under the bar while the page scrolls: the Picks pages' switch and every sub-tab row
+    (a game page's section chips stay in the page, as Ethan asked on 2026-09-23); sticky, on the bar's own ground,
+    reaching the screen's edges on a phone;
+  * in a browser (QB_BROWSER_TESTS=1), on a phone: scrolled down and back, the bar never moves and the Picks switch
+    sits flush under it.
 """
 
+import json
 import os
 import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -40,89 +41,108 @@ def _tuck_fn():
     return app[start:app.index("\n}\n", start)]
 
 
-def test_the_header_moves_by_transform_only():
+def test_the_header_is_never_moved_by_the_scroll():
     fn = _tuck_fn()
-    assert "style.transform = " in fn
-    assert "translateY(" in fn
-    # Any of these resizes the header instead of moving it, reflowing every
-    # pixel of content below.
-    for reflowing in ("style.height", "style.display", "style.marginTop",
-                      "style.top", "classList.add"):
-        assert reflowing not in fn, f"{reflowing} reflows the page"
+    assert 'addEventListener("scroll"' not in fn, "the bar no longer follows the finger"
+    assert "translateY(" not in fn and "style.transform = `" not in fn
+    assert "showHeader();" in fn, "an offset an older page left is cleared"
+    # nor is it measured: a boot that reads geometry lays out a page still being built
+    for read in ("offsetHeight", "getBoundingClientRect", "scrollY"):
+        assert read not in fn, read
+    app = _read("web", "js", "app.js")
+    assert "initHeaderTuck();" in app, "defined and called at boot"
+    i = app.index("function showHeader()")
+    assert 'if (bar) bar.style.transform = "";' in app[i:i + 200]
 
 
-def test_it_tracks_the_scroll_one_to_one():
-    fn = _tuck_fn()
-    # offset = clamp(offset - dy, -height, 0): the delta is applied whole,
-    # never scaled and never rounded to an on/off state.
-    assert re.search(r"headerOffset\s*=\s*Math\.min\(\s*0,\s*"
-                     r"Math\.max\(\s*-height,\s*headerOffset\s*-\s*dy\s*\)\s*\)", fn), \
-        "the offset is no longer a clamped 1:1 accumulation of scroll delta"
-    assert "DEADZONE" not in fn, "a deadzone makes it ignore small drags"
+def test_the_bar_is_sticky_at_the_top():
+    css = _read("web", "css", "styles.css")
+    m = re.search(r"\n\.topbar \{([^}]*)\}", css)
+    assert m and "position: sticky; top: 0;" in m.group(1), "the bar holds by the stylesheet alone"
 
 
-def test_nothing_animates_the_transform():
-    # A transition on .topbar's transform would animate on its own clock
-    # while the finger is still on the glass.
+def test_nothing_animates_the_bar():
     css = _read("web", "css", "styles.css")
     for m in re.finditer(r"\.topbar[^{]*\{([^}]*)\}", css):
-        body = m.group(1)
-        assert "transition" not in body, \
-            "the header must not animate — it follows the finger"
-
-
-def test_it_is_scoped_to_touch_devices():
-    # The transform is written INLINE, so only this query keeps it off a
-    # desktop — and the same query must gate the CSS backstop.
-    app = _read("web", "js", "app.js")
-    mq = re.search(r"HEADER_TUCK_MQ\s*=\s*\n?\s*\"([^\"]+)\"", app)
-    assert mq, "no media query gating the tuck"
-    assert "max-width: 760px" in mq.group(1)
-    assert "pointer: coarse" in mq.group(1), "phone landscape needs it too"
-    assert "matchMedia(HEADER_TUCK_MQ)" in app
-    assert "!touch.matches" in app, "gate is defined but never checked"
-
-    css = _read("web", "css", "styles.css")
-    at = css.rfind("@media", 0, css.index("body.menu-open .topbar"))
-    assert mq.group(1) in css[at:css.index("{", at)], \
-        "the JS and CSS device gates have drifted apart"
+        assert "transition" not in m.group(1), "the bar must not glide"
 
 
 def test_an_open_menu_is_never_hidden():
-    # The menu panel lives inside the header. CSS backstop — !important
-    # because it must beat the inline transform…
+    # The menu panel lives inside the header: the CSS backstop beats any inline offset an older page left, and the
+    # toggle clears it before opening.
     css = _read("web", "css", "styles.css")
     assert re.search(r"body\.menu-open \.topbar \{[^}]*transform:\s*none\s*!important", css)
-    # …and the toggle resets it before opening. (The one-liner grew a
-    # block on 2026-08-17 — the drawer's scrollTop reset rides in the
-    # same branch — so this pins the call, not the old formatting.)
     app = _read("web", "js", "app.js")
     assert re.search(r"if \(open\) \{\s*showHeader\(\);", app)
-    assert "menu-open" in _tuck_fn(), "the scroll handler must not fight the menu"
 
 
-def test_the_scroll_handler_is_wired_and_cheap():
-    app = _read("web", "js", "app.js")
-    assert "initHeaderTuck();" in app, "defined but never called"
-    fn = _tuck_fn()
-    # Non-passive scroll listeners block scrolling on iOS; unthrottled ones
-    # run layout reads on every scroll event.
-    assert "passive: true" in fn
-    assert "requestAnimationFrame" in fn
-    # offsetHeight per frame forces a layout flush; it's watched instead.
-    assert "ResizeObserver" in fn, "header height must not be measured once"
+def test_every_pages_tabs_hold_under_the_bar():
+    css = _read("web", "css", "styles.css")
+    i = css.index("/* THE TABS HOLD STILL (7 December 2026).")
+    block = css[i:]
+    assert (".picks-switch, .subnav-wrap {\n  position: sticky; top: var(--topbar-h); z-index: 30;\n"
+            "  background-color: var(--topbar-bg);") in block
+    # a game page's section chips stay in the page: pinned, they rode down over every card (Ethan, 2026-09-23)
+    assert ".gp-jump" not in block.split("*/", 1)[1].split("@media")[0]
+    # under the bar (40) and the phone's tab bar (56), over the page's own sticky headings (2)
+    assert "z-index: 40" in css[css.index("\n.topbar {"):css.index("\n.topbar {") + 200]
+    # on a phone the ground reaches the screen's edges without taking room
+    assert "box-shadow: 0 0 0 100vmax var(--topbar-bg); clip-path: inset(0 -100vmax);" in block
+    # the rows themselves: the Picks switch, the sub-tab rows (the Sim Games' among them)
+    assert '<nav class="picks-switch"' in _read("web", "index.html")
+    assert 'class="subnav-wrap sgl-tabs"' in _read("web", "js", "simgame.js")
 
 
-def test_overscroll_cannot_invert_the_delta():
-    # iOS reports a negative scrollY mid-bounce. Unclamped, dy flips sign
-    # and the header twitches at the top of every page.
-    fn = _tuck_fn()
-    assert "Math.max(0, window.scrollY)" in fn
-    assert "y === 0" in fn, "the top of a page must reset it to fully shown"
+def test_in_a_browser_the_bar_and_the_tabs_hold_still_on_a_phone():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    import rendercheck
+    from test_every_page_opens_clean import _board
+    body = json.dumps(_board())
+    srv, port = rendercheck._serve()
+    seen = []
+    try:
+        with sync_playwright() as pw:
+            kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]}
+            if os.path.exists("/opt/pw-browsers/chromium"):
+                kw["executable_path"] = "/opt/pw-browsers/chromium"
+            browser = pw.chromium.launch(**kw)
+            try:
+                ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                                          service_workers="block")
+                page = ctx.new_page()
+                page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
+                for pat in ("**/api/recommendations*", "**/data/recommendations*.json*"):
+                    page.route(pat, lambda r: r.fulfill(status=200, content_type="application/json", body=body))
+                page.goto(f"http://127.0.0.1:{port}/index.html?sport=nfl#likely", wait_until="load")
+                page.wait_for_timeout(1500)
+                for y in (200, 400, 600, 560, 520, 600):
+                    page.evaluate(f"window.scrollTo(0, {y})")
+                    page.wait_for_timeout(150)
+                    seen.append(page.evaluate("""() => {
+                      const bar = document.querySelector('.topbar'), tabs = document.querySelector('#view-likely .picks-switch');
+                      const b = bar.getBoundingClientRect(), t = tabs.getBoundingClientRect();
+                      return {y: scrollY, barTop: Math.round(b.top), barBottom: Math.round(b.bottom),
+                              offset: bar.style.transform || '', tabsTop: Math.round(t.top)}; }"""))
+            finally:
+                browser.close()
+    finally:
+        srv.shutdown()
+    for s in seen:
+        assert s["barTop"] == 0 and s["offset"] == "", s
+    stuck = [s for s in seen if s["y"] >= 400]
+    assert stuck and all(s["tabsTop"] == s["barBottom"] for s in stuck), seen
 
 
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:
-        fn(); print(f"  ok  {fn.__name__}")
+        fn()
+        print(f"  ok  {fn.__name__}")
     print(f"\n{len(fns)} tests passed.")

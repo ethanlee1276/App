@@ -107,7 +107,10 @@ def test_the_open_shell_comes_after_what_it_overrides():
 
 
 def test_the_script_treats_the_open_screen_as_the_desktop():
-    assert "if (!touch.matches || open.matches ||" in APP, "the header stays put on the open screen"
+    # the header stays put on the open screen, as it now does on every screen (7 December 2026: initHeaderTuck
+    # moves it on no scroll)
+    tuck = APP[APP.index("function initHeaderTuck()"):APP.index("\n}\n", APP.index("function initHeaderTuck()"))]
+    assert 'addEventListener("scroll"' not in tuck and "translateY(" not in tuck, "the header stays put"
     assert 'matchMedia("(max-width: 760px)").matches) && !unfolded();' in APP, "not a phone when open"
     # Started after the first frame (2026-11-01): it only listens.
     assert "\nrequestAnimationFrame(() => setTimeout(initFoldSeams, 0));\n" in APP

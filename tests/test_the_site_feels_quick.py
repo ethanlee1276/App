@@ -509,11 +509,12 @@ def test_the_boot_reads_no_geometry_before_its_first_frame():
     land = _fn("_landScroll")
     assert land.index('if (!y && document.documentElement.classList.contains("booting")) return;') \
         < land.index("window.scrollTo(")
+    # The header no longer follows the finger (7 December 2026): its boot reads no geometry at all, only clears
+    # an inline offset (showHeader writes a style, it reads nothing).
     tuck = _fn("initHeaderTuck")
-    assert "let last = 0;" in tuck
-    i = tuck.index("new ResizeObserver(measure).observe(bar);")
-    assert "measure();" not in tuck[:i] and "} else {\n    measure();\n  }" in tuck[i:i + 80], \
-        "measured by the observer, after the first layout"
+    for read in ("offsetHeight", "getBoundingClientRect", "scrollY", "ResizeObserver"):
+        assert read not in tuck, read
+    assert "showHeader();" in tuck
     assert "\nrequestAnimationFrame(() => setTimeout(initFoldSeams, 0));\n" in APP
     assert "\ninitFoldSeams();\n" not in APP
     j = APP.index("requestAnimationFrame(() => {\n  if (document.fonts && document.fonts.ready) {")
