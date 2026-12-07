@@ -264,6 +264,57 @@ ten market-seasons and worse in the other six. A level that follows the
 season as it goes (each day's games against the season's earlier ones)
 helped shots and blocks a little and nothing else. All of it stays off.
 
+## Goal scorers: what the chance reads, and what is missing (7 December 2026)
+
+Ethan: "NHL should have long shots as well ... if we're missing data, we need
+to add more data and more tools to find better picks for NHL as well." The
+Long Shots tab's scorer picks (engine/nhl/scorers) take the board's own goal
+projection, so the audit is the projection's inputs, each with where it
+comes from:
+
+- **His shots and his ice time**: his own game logs, decay-weighted (rate
+  half-life 30 games, ice time 3, both measured above), shrunk toward his
+  position by 120 minutes.
+- **What his shots are worth**: our expected-goals model fitted on the
+  league's play-by-play (engine/nhl/xg: location, shot type, rebound, rush),
+  his finishing pulled toward it rather than toward a flat rate.
+- **The defence and the goalie he faces**: the opponent's 5-on-5 chances
+  allowed a game, times tonight's starter's goals against expected; the
+  starter is ESPN's announced or probable goalie (engine/sources/nhlstarters)
+  when there is one, else who started most of the last ten, and a goalie who
+  started last night gives way to the backup (78% of those nights).
+- **The power play**: his unit (PP1/PP2, off the shift charts of his club's
+  newest twenty games) and the power-play chances tonight's opponent gives up.
+- **Rest and the rink**: the back-to-back factors and home ice, as above.
+- **Who is out**: a man ruled out is never priced; a man listed day-to-day is
+  shown but never a pick until the lineup confirms him; a man every book took
+  down is left off.
+- **The market**: our chance is pulled toward the vig-free price by the
+  haircut every hockey prop gets, and a raw number further from the market
+  than the board's credible distance is read as our error, never a pick.
+
+What is not read yet, and what would read it:
+
+1. **Tonight's line change.** His rate is his own history; a forward moved up
+   to the top line or the first power-play unit this morning reads as his old
+   role until a game is played with it. Morning-skate lines are not published
+   keylessly, and the shift charts only see games played. The lab could
+   measure how much of a skater's rate follows his line (Next, below) before
+   anything reads a promotion.
+2. **The game's script.** Empty-net goals are in his history but not tied to
+   tonight's chance of a late lead; the favourite's top line scores more of
+   them. Measurable from the play-by-play's empty-net goals against the closing
+   moneyline.
+3. **The sims' own count.** Each game's hockey sims play the game 10,000 times
+   with every skater on the ice; since 7 December they count our scorer picks
+   (engine/simrinkboard SCORER_KIND), so a page shows how often each scored in
+   the sims beside our chance and the price. Whether the sims' share is the
+   better number is for the graded record to say: in the other sports our own
+   number beat the sims' on our graded picks.
+4. **The yes side's record.** 400 of the record's 401 graded goal picks were
+   unders; the scorer picks are journaled at 0.1u on paper from 7 December, so
+   the yes side's calibration can be read once a few hundred are graded.
+
 ## Next
 
 - **The absent man's power-play time**: where the stars' extra scoring
