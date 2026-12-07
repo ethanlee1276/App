@@ -1793,6 +1793,19 @@ def main() -> None:
                       f"page panels stamped, journal appended.")
         except Exception as _exc:                             # noqa: BLE001
             print(f"  ⚠️  drive-sim journal skipped: {_exc}")
+        # ONE SIMULATOR ON EVERY PAGE (engine/simgameboard.attach_report_sims, 7 December 2026): what the report and
+        # the game page say of our simulation is the Sim Games' own (the play-by-play sims a member watches), never
+        # the drive sim's above, which keeps its journal; a game the Sim Games have not played says nothing of one.
+        try:
+            from engine.simgameboard import attach_report_sims as _report_sims
+            _sh, _sg = _report_sims(result.get("games"), "nfl")
+            print(f"  Sim Games numbers: {_sh} game(s) quote the play-by-play sims"
+                  + (f", {_sg} wait for their first" if _sg else ""))
+        except Exception as _exc:                             # noqa: BLE001
+            for _g in result.get("games") or []:
+                if isinstance(_g, dict):
+                    _g.pop("sim", None)
+            print(f"  ⚠️  Sim Games numbers skipped, no simulation quoted: {_exc}")
         _lap_t = _lap("tracker + exchange fair + crowd + openers + splits", "drive sim", _lap_t)
         # Team shapes — the game page's two-team radar. Percentile ranks
         # over the last RANKABLE season's finals (in August that is last

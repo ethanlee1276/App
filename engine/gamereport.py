@@ -1380,17 +1380,19 @@ def sec_market(c: Ctx) -> dict | None:
     sim = g.get("sim") or {}
     if _f(sim.get("p_home_win")) is not None:
         ph = float(sim["p_home_win"])
-        sp = _f(g.get("spread"))
+        # the lines the games were played at (the Sim Games' own, when the board's have moved since)
+        sp = _f(sim.get("spread")) if _f(sim.get("spread")) is not None else _f(g.get("spread"))
+        tot = _f(sim.get("total")) if _f(sim.get("total")) is not None else _f(g.get("total"))
         bits = [f"{c.home} won {_pct(ph)}"]
         if _f(sim.get("cover")) is not None and sp is not None and sp != 0:
             bits.append(f"covered {'−' if sp < 0 else '+'}{_num(abs(sp))} in {_pct(sim['cover'])}"
                         + (f" (a push in {_pct(sim['cover_push'])})"
                            if (_f(sim.get('cover_push')) or 0) >= 0.02 else ""))
-        if _f(sim.get("over")) is not None and _f(g.get("total")) is not None:
-            bits.append(f"the game went over {_num(g['total'])} in {_pct(sim['over'])}")
+        if _f(sim.get("over")) is not None and tot is not None:
+            bits.append(f"the game went over {_num(tot)} in {_pct(sim['over'])}")
         times = f" {int(sim['trials']):,} times" if sim.get("trials") else ""
-        out.append(_p(f"We simulated this game{times}, drive by drive, from these lines and both teams' "
-                      f"numbers: {_join(bits)}. That's a simulation, not a pick"))
+        out.append(_p(f"We simulated this game{times}, {sim_how(sim)}, from these lines and {sim_from(sim)}: "
+                      f"{_join(bits)}. That's a simulation, not a pick"))
     if lw and not ml and not lo and not cr and not money:
         out.append(_p("No sportsbook moneyline was on the board for this game when it was built"))
     return _section("market", "The market", out)
@@ -3110,8 +3112,8 @@ def sec_scripts(c: Ctx) -> dict | None:
             rows.append([f"{team} by {span}", _pct(p)])
         blocks.append({"type": "table", "title": "How the simulated games ended",
                        "head": ["Result", "Share"], "rows": rows,
-                       "note": (f"{int(sim.get('trials') or 0):,} games played drive by drive from the "
-                                "lines and both teams' numbers. A simulation, not a pick."
+                       "note": (f"{int(sim.get('trials') or 0):,} games played {sim_how(sim)} from the "
+                                f"lines and {sim_from(sim)}. A simulation, not a pick."
                                 if sim.get("trials") else "A simulation, not a pick.")})
     bits = []
     if _f(sim.get("one_score")) is not None:
@@ -4455,6 +4457,18 @@ def turnover_sentence(c: Ctx) -> str:
     return _sentence(s)
 
 
+def sim_how(sim: dict | None) -> str:
+    """How our simulation played the game, as every section says it: the Sim Games' play-by-play sims
+    (engine/simgameboard.report_sim, ``source`` "simgame") or the drive simulator's drives."""
+    return "play by play" if (sim or {}).get("source") == "simgame" else "drive by drive"
+
+
+def sim_from(sim: dict | None) -> str:
+    """What our simulation played the game from, beside the lines: the players (the Sim Games) or the teams'
+    numbers (the drive simulator)."""
+    return "both teams' players" if (sim or {}).get("source") == "simgame" else "both teams' numbers"
+
+
 def sim_sentence(c: Ctx) -> str:
     sim = c.g.get("sim") or {}
     if _f(sim.get("p_home_win")) is None:
@@ -4462,7 +4476,7 @@ def sim_sentence(c: Ctx) -> str:
     ph = float(sim["p_home_win"])
     lead = c.home if ph >= 0.5 else c.away
     runs = f" {int(sim['trials']):,} times" if _f(sim.get("trials")) else ""
-    s = (f"Our simulator, which plays the game out drive by drive{runs}, has {team_np(c, lead)} winning "
+    s = (f"Our simulator, which plays the game out {sim_how(sim)}{runs}, has {team_np(c, lead)} winning "
          f"{_pct(max(ph, 1 - ph))} of the time")
     bits = []
     if _f(sim.get("one_score")) is not None:
@@ -5873,7 +5887,7 @@ def sec_verdict(c: Ctx) -> dict | None:
     if src != "sim" and _f(sim.get("p_home_win")) is not None:
         ps = float(sim["p_home_win"]) if fav == c.home else 1.0 - float(sim["p_home_win"])
         times = f" {int(sim['trials']):,} times" if sim.get("trials") else ""
-        nums.append(f"Our simulation of the game, drive by drive{',' if times else ''}{times}: "
+        nums.append(f"Our simulation of the game, {sim_how(sim)}{',' if times else ''}{times}: "
                     f"{team_np(c, fav)} {_pct(ps)}")
     cr = c.g.get("crowd") or {}
     venues = [(v, cr.get(k)) for v, k in (("Kalshi", "kalshi"), ("Polymarket", "polymarket")) if _f(cr.get(k)) is not None]

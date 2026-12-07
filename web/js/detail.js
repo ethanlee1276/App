@@ -2531,6 +2531,10 @@ function renderGamePage() {
         <span class="gp-panel-sub">— this game’s own data, not narratives</span></div>
       <ul class="gp-note-list">${notes.map((n) =>
         `<li>${escapeHtml(n)}</li>`).join("")}</ul></div>` : "";
+  /* ONE SIMULATOR ON EVERY PAGE (7 December 2026; Ethan: "we are not showing the same info"): the board now hands
+     the Sim Games' own numbers to the panel below (engine/simgameboard.report_sim, source "simgame"), the games the
+     Sim Games page plays, and it says so; an older board's drive simulator reads as it did. */
+  const simOwn = !!(g.sim && g.sim.source === "simgame");
   // The replay panel — the drive sim's diagnostics for THIS game, shares
   // and shape only. It prices nothing (engine/drivesim.ENABLED stays
   // False until the public reconciliation says otherwise), and the card
@@ -2552,7 +2556,7 @@ function renderGamePage() {
     return `
     <div class="card gp-sim"><div class="gp-panel-title">The replay
         <span class="gp-panel-sub">— this matchup run ${(sim.trials || 0).toLocaleString()}
-        times, drive by drive</span></div>
+        times, ${simOwn ? "play by play: the Sim Games’ own games" : "drive by drive"}</span></div>
       <div class="gp-sim-tiles">
         <span><b>${share(sim.p_home_win)}</b> ${escapeHtml(g.home)} wins</span>
         <span><b>${share(sim.one_score)}</b> one-score game</span>
@@ -2573,8 +2577,10 @@ function renderGamePage() {
       </div>
       <p class="gp-sim-joint">${escapeHtml(g.home)} covers the spread ${share(sim.cover)} ·
         the game goes over ${share(sim.over)}${both}</p>
-      <p class="gp-sim-note">The replays start from the posted line, so they score about what
-        the books expect; what they add is how the game tends to unfold around that. A picture
+      <p class="gp-sim-note">${simOwn ? "The games are pulled toward the posted line"
+        : "The replays start from the posted line"}, so they score about what
+        the books expect; what they add is how the game tends to unfold around that. ${simOwn
+        ? "They are the games the Sim Games page plays. " : ""}A picture
         of the game, not a pick: none of our prices come from it.</p>
     </div>`;
   })() : "";

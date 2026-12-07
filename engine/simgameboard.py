@@ -1030,3 +1030,73 @@ def parlays_key(tickets) -> str:
 
 def kept_files(full_dir, league: str = "nfl") -> list:
     return sorted(Path(full_dir).glob(prefix(league) + "*.json")) if Path(full_dir).is_dir() else []
+
+
+# ---- one simulator on every page ------------------------------------------------------------------------------------
+
+#: ONE SIMULATOR ON EVERY PAGE (7 December 2026; Ethan: "it seems like the sims is misconstruing informations and we are
+#: not showing the same info"). A football game's report and its page's replay panel quoted the drive simulator
+#: (engine/drivesim: the posted lines alone, 4,000 games, "drive by drive") while the Sim Games page shows the
+#: play-by-play sims' own 10,000 games, so one game carried two "our simulation" chances to win, cover and go over.
+#: The board now quotes the game's kept Sim Games file wherever it says what our simulation found (`report_sim`, in the
+#: drive simulator's shape the report and the page already read), and says nothing of a simulation for a game the
+#: Sim Games have not played yet. The drive simulator still keeps its own journal for its reconciliation.
+REPORT_SIM_BUCKETS = ((15, None), (8, 14), (1, 7), (-7, -1), (-14, -8), (None, -15))
+
+
+def report_sim(doc: dict | None) -> dict | None:
+    """What a report and a game page say of our simulation, off one kept Sim Games file: the drive simulator's shape
+    (engine/drivesim.summary: ``trials``, ``p_home_win``, ``cover``, ``cover_push``, ``over``, ``margin_sd``,
+    ``one_score``, ``blowout`` and ``margin_hist`` in its six buckets, the home side's margin), the ``spread`` and
+    ``total`` the games were played at, and ``source`` "simgame". None for a file without its counts."""
+    if not isinstance(doc, dict):
+        return None
+    try:
+        n = int(doc.get("trials") or 0)
+        hist = [int(c or 0) for c in doc.get("margin_hist") or []]
+        p_home = float(doc["p_home_win"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if n <= 0 or len(hist) != 61 or not sum(hist):
+        return None
+    tot = float(sum(hist))
+    by = {m - 30: c for m, c in enumerate(hist)}
+
+    def share(pred) -> float:
+        return round(sum(c for m, c in by.items() if pred(m)) / tot, 4)
+
+    def num(k):
+        try:
+            return round(float(doc[k]), 4) if doc.get(k) is not None else None
+        except (TypeError, ValueError):
+            return None
+    out = {"source": "simgame", "trials": n, "p_home_win": round(p_home, 4), "cover": num("p_home_cover"),
+           "cover_push": num("p_push"), "over": num("p_over"), "margin_sd": num("margin_sd"),
+           "one_score": share(lambda m: abs(m) <= 8), "blowout": share(lambda m: abs(m) >= 14),
+           "margin_hist": [share(lambda m, lo=lo, hi=hi: (lo is None or m >= lo) and (hi is None or m <= hi))
+                           for lo, hi in REPORT_SIM_BUCKETS],
+           "spread": num("spread"), "total": num("total")}
+    return {k: v for k, v in out.items() if v is not None}
+
+
+def attach_report_sims(games: list, league: str = "nfl", full_dir=None) -> tuple[int, int]:
+    """Each game's ``sim`` from its kept Sim Games file (`report_sim`), in place; a game the Sim Games have not played
+    has none, whatever an earlier step stamped there. (games with the Sim Games' numbers, games left without). Never
+    raises: a game whose file cannot be read is left without."""
+    from . import gate
+    d = Path(full_dir) if full_dir else gate.FULL_DIR
+    have = gone = 0
+    for g in games or []:
+        if not isinstance(g, dict) or not g.get("home") or not g.get("away"):
+            continue
+        s = None
+        try:
+            s = report_sim(json.loads((d / file_name(g, league)).read_text()))
+        except (OSError, ValueError, TypeError):
+            s = None
+        if s:
+            g["sim"] = s
+            have += 1
+        elif g.pop("sim", None) is not None:
+            gone += 1
+    return have, gone
