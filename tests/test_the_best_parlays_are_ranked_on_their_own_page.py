@@ -277,7 +277,7 @@ def test_each_card_wears_the_reports_bet_it_button():
     # and player prop parlays". The card's button is the report's own (js/report.js parlayBet), so the sheet,
     # its one-slip tile and its leg-by-leg tiles are the same everywhere a parlay is drawn.
     report = (ROOT / "web" / "js" / "report.js").read_text(encoding="utf-8")
-    assert "liveTickets, liveGame, liveLeague, parlayBet };" in report
+    assert "liveTickets, liveGame, liveLeague, livePanel,\n    parlayBet };" in report
     assert '<span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [],' in PAGE
     assert "if (_bpBet.length && typeof loadReport === \"function\") loadReport().then((R) => {" in PAGE
     assert "el.outerHTML = b ? R.parlayBet(b.legs, b.what) || \"\" : \"\";" in PAGE

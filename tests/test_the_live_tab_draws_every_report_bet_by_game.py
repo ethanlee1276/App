@@ -345,7 +345,7 @@ def test_the_scoreboards_place_keeps_only_the_lock_and_a_new_read_redraws_the_pa
     assert "!doc || !(doc.tickets > 0 || doc.picks > 0) || !doc.locked ? \"\" : reportLiveLockHTML(doc)" in draw
     assert "if (mine !== _rl.panel) {" in draw and "renderLivePicks();" in draw
     assert "const RL_MS = 15000;" in APP, "asked every fifteen seconds while a followed game is played"
-    assert "liveTickets, liveGame, liveLeague, parlayBet };" in REPORT_JS
+    assert "liveTickets, liveGame, liveLeague, livePanel,\n    parlayBet };" in REPORT_JS
     css = (ROOT / "web" / "css" / "report.css").read_text(encoding="utf-8")
     for rule in (".grl-on {", ".grl-sub {", ".grl-tag.read {", ".grl-panel {"):
         assert rule in css, rule

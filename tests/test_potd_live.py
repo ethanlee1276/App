@@ -178,7 +178,8 @@ def test_the_card_says_it_is_live():
     body = _fn("renderPickOfTheDay")
     assert "potdLiveStrip(liveNow)" in body
     assert "in play" in body, "the heading never says the bet is running"
-    assert 'liveNow ? "var(--bad)"' in body, \
+    # The tracker's row, or since 2026-12-07 the scoreboard's game in play (potdPhase), turns it.
+    assert 'liveNow || phase.state === "live" ? "var(--bad)"' in body, \
         "the card's border does not change while the bet runs"
 
 

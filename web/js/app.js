@@ -3988,6 +3988,58 @@ function potdLiveRow() {
   return rows.find((r) => r.phase === "live") || null;
 }
 
+/* WHERE THE PICK OF THE DAY'S GAME STANDS: "live", "final", "started" (its kickoff has passed, the scoreboard
+   unread) or "" (still to play), with the tracker's row and the game it read it off.
+
+   Ethan, 2026-12-07, the Packers' moneyline on the home card with its game under way: "once a Pick of the day
+   bet is on going, we should not be showing the bet button". The card hid Bet it only while the Live tab's
+   tracker had the game live (`potdLiveRow`), and on Home that tracker is the build's own: a football board built
+   before the kickoff says UPCOMING until the Live tab's scoreboard promotes it, and a game that has ended is not
+   live at all. So the pick's price, long gone, kept its button through the game and after it. Three witnesses
+   now, any one enough: the tracker's row in play or over, the game on the scoreboard (the board's own rows and,
+   once the page has read it, the fast feed's) in play or over, and the pick's own kickoff passed (the clock the
+   engine itself refuses on, rules.clock_says_started). ``d``: the board the pick came off (null: the clock and
+   the fast feed only, as on the Pick of the Day page, which loads no board); ``sport``: its league. */
+function potdPhase(pick, d = state.data, sport = state.sport) {
+  const none = { state: "", row: null, game: null };
+  if (!pick || typeof pick !== "object") return none;
+  const rows = d && d === state.data ? liveTrackerRows(d.live_potd || []) : [];
+  const row = rows.find((r) => r.phase === "live") || rows.find((r) => r.phase === "final") || null;
+  if (row) return { state: row.phase, row, game: row.game || null };
+  // Its two clubs: a side's and its opponent's, or a total's "AWAY@HOME".
+  const teams = new Set([pick.team, pick.opponent, ...String(pick.player || "").split("@")]
+    .map((t) => String(t || "").trim()).filter(Boolean));
+  const mine = (g) => g && g.home && g.away && teams.has(g.home) && teams.has(g.away)
+    && !(pick.game_number && g.game_number && Number(g.game_number) !== Number(pick.game_number));
+  const fast = ((typeof _liveAll !== "undefined" && _liveAll && _liveAll.all) || [])
+    .filter((e) => e && e.sport === sport).map((e) => e.g);
+  const games = [...fast, ...((d && d.games) || [])].filter(mine);
+  const on = games.find((g) => ["live", "final"].includes(((g.live || {}).state)));
+  if (on) return { state: on.live.state, row: null, game: on };
+  const own = gameStartMs({ kickoff: pick.kickoff, date: pick.game_date || pick.date });
+  const start = Number.isFinite(own) ? own : (games[0] ? gameStartMs(games[0]) : null);
+  return Number.isFinite(start) && Date.now() >= start
+    ? { state: "started", row: null, game: games[0] || null, start } : none;
+}
+function potdStarted(pick, d, sport) {
+  return !!potdPhase(pick, d, sport).state;
+}
+
+/* The card's line once its game has started and the tracker is not drawing it live: a game the scoreboard has in
+   play wears the live strip itself (`potdLiveStrip`); a final says how the pick went while the record waits on the
+   official grade, and a game the clock alone says has started says when. Its posted price is gone either way. */
+function potdDoneStrip(ph) {
+  const g = ph.game || {}, lv = g.live || {};
+  if (!ph.state || ph.row && ph.state === "live") return "";
+  if (ph.state === "live") return potdLiveStrip({ game: { ...g, ...lv, period: lv.period || g.period } });
+  const res = { won_pending: "won", lost_pending: "lost", push_pending: "a push" }[(ph.row || {}).status];
+  const hs = g.home_score != null ? g.home_score : lv.home_score, as = g.away_score != null ? g.away_score : lv.away_score;
+  return `<div class="potd-live-strip potd-done"><span class="potd-live-score">${ph.state === "final" ? `<b>Final</b>${
+    g.home && hs != null && as != null ? ` · ${escapeHtml(teamName(g.away))} ${as}–${hs} ${escapeHtml(teamName(g.home))}` : ""}${
+    res ? ` · <b>${res}</b>, graded overnight` : ""}` : `Started at ${escapeHtml(tzTime(new Date(ph.start)))}`}${
+    " · no longer at its posted price"}</span><a class="potd-live-door" href="#live">Live tab →</a></div>`;
+}
+
 /* The live strip on the dashboard card: the pulse, the score, the clock,
    and where the bet stands. Deliberately quieter than the call strip
    above it — the call is still the lead, and this says the call is in
@@ -4327,17 +4379,21 @@ async function renderPickOfTheDay() {
      border before the words: red while the bet is running, which is what
      every other live surface on this site uses. */
   const liveNow = potdLiveRow();
+  // Its game under way or over by any witness (`potdPhase`): no Bet it, and the line says where it stands.
+  const phase = potdPhase(pick);
+  const started = !!(liveNow || phase.state);
   // Past the bail above, `below` is always "" — this card is a BET or it
   // is not this card. The warn colour that used to mean "lean" went with
   // the lean.
-  const accent = liveNow ? "var(--bad)" : "var(--brand)";
+  const accent = liveNow || phase.state === "live" ? "var(--bad)" : "var(--brand)";
   /* THE HEADLINE AND THE CARD CANNOT ARGUE, because only one of them
      can be drawn. The "Today’s lean — no pick cleared the bar" heading
      was the first attempt at that and it still sat on top of a named bet
      at a named price; the bail above is the second and it removes the
      bet instead of re-labelling it. */
-  const head = liveNow
+  const head = liveNow || phase.state === "live"
     ? `Pick of the Day · ${escapeHtml(league)} — in play`
+    : phase.state === "final" ? `Pick of the Day · ${escapeHtml(league)} — final`
     : `Pick of the Day · ${escapeHtml(league)}`;
   const door = ridingAttrs({ ...pick, category: "potd" });
   /* WHAT `potd._repoint` DID TO THIS CARD, in its own words.
@@ -4386,7 +4442,7 @@ async function renderPickOfTheDay() {
         ${iconMark("lock")}${escapeHtml(relockNote)}</div>` : ""}
       ${carriedNote ? `<div style="margin-top:4px;font-size:var(--fs-sm);color:var(--text-mute)">
         ${iconMark("clock")}${carriedNote}</div>` : ""}
-      ${potdLiveStrip(liveNow)}
+      ${liveNow ? potdLiveStrip(liveNow) : potdDoneStrip(phase)}
       <div class="${door ? "openable" : ""}"${door} style="display:flex;gap:11px;align-items:center;margin-top:7px">
         ${tile ? "" : `<span class="pick-id">${betMark(pick, 30)}</span>`}
         <span style="flex:1;min-width:0">
@@ -4398,8 +4454,9 @@ async function renderPickOfTheDay() {
       </div>
       ${/* Ethan, 2026-10-07: "all pick of the days should also have a
             'bet it' button with the same boxes with the sports books" —
-            the deck's hero already had one; the home card did not. */
-        liveNow ? "" : betItHTML(pick, "btn primary potd-betit")}
+            the deck's hero already had one; the home card did not. And
+            none once its game has started (2026-12-07, `potdPhase`). */
+        started ? "" : betItHTML(pick, "btn primary potd-betit")}
       ${fair != null ? (pick.evidence === "model" ? `
       <div style="margin-top:6px;font-size:var(--fs-sm);color:var(--text-mute)">
         <!-- A MODEL-ONLY ROW NEVER LEADS WITH ITS OWN NUMBER. Ethan,
@@ -6357,19 +6414,13 @@ function renderLivePicks() {
      every RL_MS) is now drawn here once, by js/report.js: its score and clock under the tab's live mark, every
      pick its report posted with its number so far and what it still needs, and every ticket leg by leg. The
      journal's rows stay for a game not under way yet, and for any game the read does not follow. */
-  const rlDoc = typeof _rl !== "undefined" && _rl.doc && !_rl.doc.locked ? _rl.doc : null;
+  // The panel's games, their keys and its last line are js/report.js's (livePanel), loaded with the read's first bet.
   const rlR = typeof window !== "undefined" ? window.QBReport : null;
-  const rlHTML = rlDoc && rlR && rlR.liveLeague
-    ? rlR.liveLeague(rlDoc, state.sport, { spoiled: typeof spoiledG === "function" ? spoiledG : null }) : "";
-  const rlGames = rlHTML ? ((rlDoc.leagues || []).find((x) => x.league === state.sport) || {}).games || [] : [];
-  const rlKeys = new Set(rlGames.map((g) => `${g.away}@${g.home}`));
-  const reportLeft = reportRows.filter((r) => !(r.game && rlKeys.has(`${r.game.away}@${r.game.home}`)));
-  const rlLive = rlGames.filter((g) => g.state === "live").length;
-  const rlPicks = rlGames.reduce((n, g) => n + (g.picks || []).length, 0);
-  const rlTickets = rlGames.reduce((n, g) => n + (g.tickets || []).length, 0);
-  // Another league's games followed the same way, named under this one's (each league's bets on its own tab).
-  const rlElse = rlDoc ? (rlDoc.leagues || []).filter((x) => x.league !== state.sport && (x.games || []).length)
-    .map((x) => `${lgCode(x.league)} (${x.games.length} ${x.games.length === 1 ? "game" : "games"})`) : [];
+  const rl = typeof _rl !== "undefined" && rlR && rlR.livePanel
+    ? rlR.livePanel(_rl.doc, state.sport, { spoiled: typeof spoiledG === "function" ? spoiledG : null, lg: lgCode }) : null;
+  const rlHTML = rl ? rl.html : "";
+  const reportLeft = rlHTML ? reportRows.filter((r) => !(r.game && rl.keys.includes(`${r.game.away}@${r.game.home}`)))
+    : reportRows;
   const elsewhere = (state.data || {}).open_elsewhere || 0;
   const trackerErr = (state.data || {}).live_picks_error;
   /* WHOSE BETS THESE ARE, said on every panel.
@@ -6808,14 +6859,8 @@ function renderLivePicks() {
       followed live from kickoff to the final. A game not started yet lists its picks as
       they were journaled.`,
     `No open ${escapeHtml(leagueNow)} game report picks on today’s card — a report’s picks journal when its report posts.`,
-    `${rlHTML ? `${plural(rlGames.length, "game")} followed live (${plural(rlPicks, "pick")}, ${plural(rlTickets, "parlay")})${
-        reportLeft.length ? ` and ${plural(reportLeft.length, "pick")} on games still to come` : ""}`
-      : plural(reportRows.length, "game report pick")} on today’s card. A report’s card pick is
-        a Most Likely pick too, so it is in that panel as well; a pick marked Read is on the
-        report and followed here, and the record passes it by (a market we rank but cannot
-        price yet). Numbers update every few seconds while a game runs; everything settles
-        officially overnight.${rlElse.length ? ` Followed on their own leagues’ Live tabs too:
-        ${escapeHtml(rlElse.join(", "))}.` : ""}`, rlHTML, rlLive);
+    `${rlHTML ? rl.foot(reportLeft.length) : `${plural(reportRows.length, "game report pick")} on today’s card. A report’s
+        card pick is a Most Likely pick too, so it is in that panel as well.`}${rl ? rl.also : ""}`, rlHTML, rlHTML ? rl.live : 0);
   // A followed game's numbers tick to their new value on each draw (visuals.js mountLiveTicks).
   if (rlHTML && typeof mountLiveTicks === "function") mountLiveTicks(host);
 }
@@ -31014,11 +31059,13 @@ function potdHeroHTML(d) {
   const pick = potd && typeof potd === "object" ? potd.pick : null;
   const call = ((potd || {}).verdict || {}).call;
   if (!(pick && pick.player && (call == null || String(call) === "bet"))) return "";
-  return `<div class="hd-card hd-potd"><span class="hd-eyebrow">Pick of the day</span>${
+  // No Bet it once its game has started (the home card's rule: potdPhase).
+  const started = typeof potdStarted === "function" && potdStarted(pick, d);
+  return `<div class="hd-card hd-potd"><span class="hd-eyebrow">Pick of the day${started ? " · under way" : ""}</span>${
     deckPickRow({ player: pick.player, side: pick.side, line: pick.line,
                   market_label: pick.market_label || pick.market, headshot: pick.headshot,
                   team: pick.team, opponent: pick.opponent, model_prob: pick.model_prob }, { result: pick })}${
-    betItHTML(pick, "btn primary hd-betit")}</div>`;
+    started ? "" : betItHTML(pick, "btn primary hd-betit")}</div>`;
 }
 
 /* The record tiles and Zeno's open tickets. A tile prints only when the

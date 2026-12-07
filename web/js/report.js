@@ -1180,6 +1180,27 @@
         done.map((g) => liveGameHTML(g, league, opts)).join("")}</details>` : "";
     return `<div class="grl grl-panel">${on.map((g) => liveGameHTML(g, league, opts)).join("")}${fold}</div>`;
   }
+  /* THE LIVE TAB'S REPORT PANEL FROM ONE READ (app.js renderLivePicks): the league's games drawn (`liveLeague`, ""
+     when it has none), the games drawn ("AWAY@HOME": the journal's rows of those are not drawn a second time), how
+     many are being played, the panel's last line for when it draws them (`foot`, given how many of the journal's
+     picks are on games still to come), and the other leagues followed the same way (`also`). Here and not in app.js
+     because it is only asked for once the read has a bet to draw, and that is when this script is loaded. */
+  function livePanel(doc, league, opts) {
+    if (!doc || doc.locked) return null;
+    const lg = (opts && opts.lg) || ((s) => String(s).toUpperCase());
+    const n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
+    const games = ((doc.leagues || []).find((x) => x.league === league) || {}).games || [];
+    const count = (k) => games.reduce((a, g) => a + (g[k] || []).length, 0);
+    const others = (doc.leagues || []).filter((x) => x.league !== league && (x.games || []).length)
+      .map((x) => `${lg(x.league)} (${n(x.games.length, "game")})`);
+    return {
+      html: liveLeague(doc, league, opts), keys: games.map((g) => `${g.away}@${g.home}`),
+      live: games.filter((g) => g.state === "live").length,
+      foot: (left) => `${n(games.length, "game")} followed live (${n(count("picks"), "pick")}, ${n(count("tickets"), "parlay")})${
+        left ? ` and ${n(left, "pick")} on games still to come` : ""} on today’s card. A report’s card pick is a Most Likely pick too, so it is in that panel as well; a pick marked Read is on the report and followed here, and the record passes it by (a market we rank but cannot price yet). Numbers update every few seconds while a game runs; everything settles officially overnight.`,
+      also: others.length ? ` Followed on their own leagues’ Live tabs too: ${escapeHtml(others.join(", "))}.` : "",
+    };
+  }
   //: One game's tickets for its live page's picks rail (app.js reportLiveSlot): the page has the score already.
   function liveGame(doc, league, away, home) {
     const g = ((((doc || {}).leagues || []).find((x) => x.league === league) || {}).games || [])
@@ -1189,5 +1210,6 @@
       <div class="grl grl-rail">${g.tickets.map((t, i) => liveTicketHTML(t, `${league}|${away}@${home}|${t.kind}${i}`)).join("")}</div>`;
   }
   // parlayBet: the Best Parlays page's cards wear the same Bet it button (js/bestparlays.js, 21 November 2026).
-  window.QBReport = { html, block, toText, teaser, gameTickets, slipCombine, liveTickets, liveGame, liveLeague, parlayBet };
+  window.QBReport = { html, block, toText, teaser, gameTickets, slipCombine, liveTickets, liveGame, liveLeague, livePanel,
+    parlayBet };
 })();

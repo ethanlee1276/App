@@ -68,7 +68,7 @@ def test_every_list_of_pages_forgot_it():
     # parlayBet since 21 November: the Best Parlays page's cards wear the report's Bet it button. liveLeague since
     # 7 December: the Live tab's report panel draws one league's games, every bet in each.
     assert ("window.QBReport = { html, block, toText, teaser, gameTickets, slipCombine, liveTickets, liveGame, "
-            "liveLeague, parlayBet };" in report)
+            "liveLeague, livePanel,\n    parlayBet };" in report)
     assert ".tl-card" not in _read("web", "css", "styles.css")
 
 
