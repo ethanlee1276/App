@@ -424,15 +424,20 @@ def hoops_injuries(league: str, fetch=None) -> dict:
 NEW_ABSENCE_GAMES = 3
 
 
+def _recent_days(hist: dict) -> dict:
+    """{team: the days of its newest NEW_ABSENCE_GAMES games} in the history."""
+    recent: dict = {}
+    for h in hist.values():
+        recent.setdefault(h["team"], set()).update((h.get("by_week") or {}).keys())
+    return {t: set(sorted(d, reverse=True)[:NEW_ABSENCE_GAMES]) for t, d in recent.items()}
+
+
 def absences(hist: dict, injuries: dict) -> dict:
     """``{team: [(player, minutes a game), ...]}`` — tonight's ruled-out men on
     each club who played in one of its last `NEW_ABSENCE_GAMES` games, the
     biggest role first."""
     from engine.sources.oddsapi import normalize_name
-    recent: dict = {}
-    for h in hist.values():
-        recent.setdefault(h["team"], set()).update((h.get("by_week") or {}).keys())
-    recent = {t: set(sorted(d, reverse=True)[:NEW_ABSENCE_GAMES]) for t, d in recent.items()}
+    recent = _recent_days(hist)
     out: dict = {}
     for name, h in hist.items():
         inj = injuries.get(normalize_name(name))
@@ -445,6 +450,52 @@ def absences(hist: dict, injuries: dict) -> dict:
             out.setdefault(h["team"], []).append((name, sum(mins) / len(mins)))
     for team in out:
         out[team].sort(key=lambda t: -t[1])
+    return out
+
+
+#: A MAN WHO MAY SIT TONIGHT, as a basketball report's "If he sits" says him (engine/leaguereport.nba_absences, 7
+#: December 2026; Ethan: NBA reports "could be doing better and have more information", where the NFL's says what
+#: changes if a questionable player sits): ESPN's Questionable or game-time decision, or its bare Day-To-Day when
+#: his blurb gives no word for the game or says questionable (engine/sources/espninjuries.designation). Probable
+#: nearly always plays and is left out; doubtful is with the ruled out (OUT_STATUSES).
+MAYBE_STATUSES = ("questionable", "game-time decision", "game time decision", "gtd")
+#: Only a rotation man's sitting moves the others: this many minutes a game over his newest ten.
+MAYBE_MPG = 20.0
+
+
+def maybes(hist: dict, injuries: dict, day: str = "") -> dict:
+    """``{team: (player, minutes a game, status word)}``: each club's biggest rotation man (MAYBE_MPG) who may sit
+    tonight (MAYBE_STATUSES), who played in one of its last NEW_ABSENCE_GAMES games. ``day`` is the slate's date
+    (its weekday is what a blurb names)."""
+    import datetime as _dt
+    from engine.sources.oddsapi import normalize_name
+    from engine.sources.espninjuries import designation
+    try:
+        weekday = _dt.date.fromisoformat(str(day)[:10]).strftime("%A") if day else None
+    except ValueError:
+        weekday = None
+    recent = _recent_days(hist)
+    out: dict = {}
+    for name, h in hist.items():
+        inj = injuries.get(normalize_name(name))
+        if not inj:
+            continue
+        status = str(inj.get("status") or "").strip().lower()
+        if status == "day-to-day":
+            word = designation(inj.get("comment"), weekday) if inj.get("comment") else None
+            if word not in (None, "questionable", "game-time decision"):
+                continue
+            status = word or status
+        elif status not in MAYBE_STATUSES:
+            continue
+        if not recent.get(h["team"], set()) & set((h.get("by_week") or {}).keys()):
+            continue
+        mins = [float(m) for m in (h.get("minutes") or [])[:10] if m is not None]
+        mpg = sum(mins) / len(mins) if mins else 0.0
+        best = out.get(h["team"])
+        if mpg >= MAYBE_MPG and (best is None or mpg > best[1]):
+            out[h["team"]] = (name, round(mpg, 1),
+                              "game-time decision" if status in ("gtd", "game time decision") else status)
     return out
 
 
@@ -1506,6 +1557,7 @@ def main() -> None:
         from engine.sources.oddsapi import normalize_name as _nn
         listed = {p: injuries[_nn(p)] for p in hist if _nn(p) in injuries}
         gone = absences(hist, injuries)
+        maybe = maybes(hist, injuries, args.date)
         # THE MINUTES THOSE ABSENCES OPEN (engine/nba/vacancy), only once
         # nbavacancy.py's held-out verdict holds; k 0 leaves the slot empty.
         from engine.nba import vacancy as _vac
@@ -2277,6 +2329,12 @@ def main() -> None:
                 _first = min((hist.get(_big) or {}).get("by_week") or {"": None})
                 _vacancy[_t] = {"out": _away, "inherit": _onoff.inheritance(
                     _team_rows(hist, _t, _first), _t, _big, "pts")}
+            # IF HE SITS (`maybes`): who took the biggest maybe's points in the games he missed, measured the same way.
+            _maybe = {}
+            for _t, (_mp, _mm, _mw) in (maybe or {}).items():
+                _first = min((hist.get(_mp) or {}).get("by_week") or {"": None})
+                _maybe[_t] = {"player": _mp, "mpg": _mm, "status": _mw, "inherit": _onoff.inheritance(
+                    _team_rows(hist, _t, _first), _t, _mp, "pts")}
             _st = _clock.lap("scan + team profiles", "vacancy", _st)
             _assets = (board_assets(conn, args.league, cbb_ids) if args.league == "cbb"
                        else _passets(conn, args.league))
@@ -2305,7 +2363,7 @@ def main() -> None:
                         continue
                     _gr_meta.setdefault(f"{_gd['away']}@{_gd['home']}", {}).update(_gr_research(
                         _gd, hist=hist, gone=gone, vacancy=_vacancy, prof=_prof, conn=conn,
-                        sport=args.league, day=args.date))
+                        sport=args.league, day=args.date, maybe=_maybe))
             except Exception as _grx2:                      # noqa: BLE001
                 print(f"  ⚠️  the reports' research facts skipped: {_grx2}")
             _st = _clock.lap("scan + team profiles", "report research", _st)

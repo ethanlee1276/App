@@ -1356,7 +1356,8 @@ def team_form(conn, sport: str, home: str, away: str, before: str) -> dict:
 
 
 def basketball_research(g: dict, *, hist: dict, gone: dict | None = None, vacancy: dict | None = None,
-                        prof: dict | None = None, conn=None, sport: str = "nba", day: str = "") -> dict:
+                        prof: dict | None = None, conn=None, sport: str = "nba", day: str = "",
+                        maybe: dict | None = None) -> dict:
     """WHAT THE RESEARCH LOOKED AT, FOR ONE GAME'S REPORT (2026-11-15; Ethan:
     "I want our game reports for each game to be scanning for all that type
     of data and matchup shit ... that research is already done for me").
@@ -1372,7 +1373,10 @@ def basketball_research(g: dict, *, hist: dict, gone: dict | None = None, vacanc
         and game-environment read);
       * ``meeting``: the last time the two met (`last_meeting`);
       * ``form``: each team's last ten this season and its record where it
-        plays tonight (`team_form`).
+        plays tonight (`team_form`);
+      * ``maybe`` (7 December 2026): each team's biggest rotation man who may
+        sit tonight (nba_build.maybes) and who took his share of the points in
+        the games he missed, measured as the ruled-out man's is.
     """
     home, away = g.get("home"), g.get("away")
     out: dict = {}
@@ -1393,6 +1397,23 @@ def basketball_research(g: dict, *, hist: dict, gone: dict | None = None, vacanc
                        "enough": bool(inh.get("enough")), "takers": takers}
     if absences:
         out["absences"] = absences
+    maybes = {}
+    for t in (away, home):
+        m = (maybe or {}).get(t) or {}
+        if not m.get("player"):
+            continue
+        inh = m.get("inherit") or {}
+        # nobody out tonight takes his points
+        skip = {n for n, _m in (gone or {}).get(t) or []} | {m["player"]}
+        takers = [{"player": n, "with": round(float(b["with"]), 3), "without": round(float(b["without"]), 3)}
+                  for n, b in (inh.get("beneficiaries") or {}).items()
+                  if n not in skip and (hist.get(n) or {}).get("team") == t
+                  and float(b.get("delta") or 0) >= TAKER_GAIN][:TAKERS_N]
+        maybes[t] = {"player": m["player"], "status": str(m.get("status") or "questionable"),
+                     "mpg": round(float(m.get("mpg") or 0), 1), "ppg": _avg10(hist.get(m["player"]), "pts"),
+                     "n_out": int(inh.get("n_out") or 0), "enough": bool(inh.get("enough")), "takers": takers}
+    if maybes:
+        out["maybe"] = maybes
     teams = (prof or {}).get("teams") or {}
     lg = (prof or {}).get("league") or {}
     if teams.get(home) and teams.get(away):
@@ -1418,18 +1439,39 @@ def basketball_research(g: dict, *, hist: dict, gone: dict | None = None, vacanc
     return out
 
 
+def if_he_sits(c: Ctx, t: str, m: dict | None) -> list:
+    """IF HE SITS (7 December 2026; the NFL report's if-he-plays, if-he-sits for a questionable key player): the
+    side's biggest rotation man who may sit tonight (basketball_research's ``maybe``), his minutes and points, and
+    who took his share of the team's points in the games he missed this season, as the ruled-out man's are said."""
+    if not isinstance(m, dict) or not m.get("player"):
+        return []
+    who, n = m["player"], int(m.get("n_out") or 0)
+    bits = [f"{_num(m.get('mpg'), 0)} minutes"] + ([f"{_num(m['ppg'])} points"] if m.get("ppg") else [])
+    out = [f"{who} is {m.get('status') or 'questionable'}: {' and '.join(bits)} a game over the last ten"]
+    takers = [x for x in m.get("takers") or [] if isinstance(x, dict) and x.get("player")]
+    if m.get("enough") and takers:
+        out.append(f"If {who} sits: in the {n} games {who} missed this season, " + _join(
+            f"{x['player']} took {_pct(x['without'])} of {team_owner(c, t)} points ({_pct(x['with'])} with {who} "
+            f"playing)" for x in takers))
+    elif n:
+        out.append(f"If {who} sits: {who} has missed {n} game{'s' if n != 1 else ''} this season, too few to say "
+                   f"who takes those shots")
+    else:
+        out.append(f"If {who} sits: {who} has not missed a game this season, so who takes those shots is still "
+                   f"to be seen")
+    return out
+
+
 def nba_absences(c: Ctx) -> dict | None:
     """WHAT THE ABSENCES CHANGE (the research's "who absorbs the vacated
     roles"): each ruled-out rotation man's minutes and points, and who took
     the biggest one's share of the points in the games he missed — measured
     from the box scores, never guessed; a sample too small says so."""
-    ab = c.meta.get("absences") or {}
+    ab, maybe = c.meta.get("absences") or {}, c.meta.get("maybe") or {}
     blocks = []
     for t in c.teams:
         a = ab.get(t) or {}
         rows = [x for x in a.get("out") or [] if isinstance(x, dict) and x.get("player")]
-        if not rows:
-            continue
         items = []
         for x in rows:
             bits = [f"{_num(x.get('mpg'), 0)} minutes"] + ([f"{_num(x['ppg'])} points"] if x.get("ppg") else [])
@@ -1445,7 +1487,9 @@ def nba_absences(c: Ctx) -> dict | None:
                          f"those shots")
         elif of:
             items.append(f"{of} has not missed a game this season, so who takes those shots is still to be seen")
-        blocks += [_h(c.name(t)), _list(items)]
+        items += if_he_sits(c, t, maybe.get(t))
+        if items:
+            blocks += [_h(c.name(t)), _list(items)]
     if not blocks:
         return None
     blocks.append({"type": "note", "text": _sentence(
