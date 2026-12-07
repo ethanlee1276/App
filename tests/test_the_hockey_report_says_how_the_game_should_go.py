@@ -30,7 +30,16 @@ from engine import leaguereport as L  # noqa: E402
 from engine import reportfacts as F  # noqa: E402
 from engine.nhl import scan as S  # noqa: E402
 
-import test_every_league_gets_a_game_report as E  # noqa: E402
+
+class _Fixtures:
+    """The every-league report test's boards, imported when a test needs them (tests/test_doctor: no test file
+    imports another at module scope)."""
+    def __getattr__(self, attr):
+        import importlib
+        return getattr(importlib.import_module("test_every_league_gets_a_game_report"), attr)
+
+
+E = _Fixtures()
 
 
 def _report(league=None, total=6.5):
