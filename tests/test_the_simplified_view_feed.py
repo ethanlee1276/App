@@ -149,6 +149,49 @@ def test_the_cycle_writes_it_once_every_board_has_had_its_turn():
     assert '(_seasons_public() or {}).get("over")' in body, "a league whose season is over is left out"
 
 
+def test_the_feed_takes_the_boards_the_top_pick_just_read():
+    # Every board was parsed twice a cycle, once for the day's top pick and again for the feed a moment later; the
+    # top pick hands its boards over, the feed takes them once and only while fresh, and reads its own otherwise.
+    import time as _t
+    import launch
+    src = _read("launch.py")
+    j = src.index("def _write_day_top_pick()")
+    top = src[j:src.index("\ndef ", j + 10)]
+    assert top.index("_HANDED_BOARDS.clear()") < top.index("for sport in potd.TOP_PICK_LEAGUES:")
+    assert "_HANDED_BOARDS.update(at=time.monotonic(), boards=dict(boards))" in top
+    k = src.index("def _write_simple_feed()")
+    feed = src[k:src.index("\ndef ", k + 10)]
+    assert feed.index("handed = _take_handed_boards()") < feed.index("simplefeed.build(boards)")
+    assert "if sport in handed:" in feed and "boards[sport] = handed[sport] or None" in feed
+    nhl, nba = _boards()["nhl"], _boards()["nba"]
+    launch._HANDED_BOARDS.clear()
+    launch._HANDED_BOARDS.update(at=_t.monotonic(), boards={"nhl": nhl, "nba": nba, "mlb": None, "cbb": {}})
+    got = launch._take_handed_boards()
+    assert got == {"nhl": nhl, "nba": nba, "mlb": None, "cbb": {}}, "None: no file; {}: a board it could not parse"
+    assert launch._take_handed_boards() == {}, "taken once"
+    launch._HANDED_BOARDS.update(at=_t.monotonic() - launch._HANDED_BOARDS_TTL - 1, boards={"nhl": nhl})
+    assert launch._take_handed_boards() == {} and not launch._HANDED_BOARDS, "too old: the feed reads its own"
+
+
+def test_the_heartbeat_counts_the_feed():
+    import launch
+    c = SF.census(_feed())
+    assert c == {"at": "2099-12-07T18:00:00Z", "leagues": {"nba": [0, 12], "nhl": [4, 1]}, "missing": ["cbb"]}, c
+    broke = SF.census({"generated_at": "x", "leagues": [], "missing": ["nhl"], "errors": {"nhl": "KeyError: 'away'"}})
+    assert broke["errors"] == {"nhl": "KeyError"}, "the error's name only"
+    assert SF.census({}) == {"at": None, "leagues": {}}
+    assert '"simple_feed": _simple_feed_public()' in _read("launch.py")
+    launch._SIMPLE_FEED_LAST.clear()
+    assert launch._simple_feed_public() == {}, "nothing before the first pass"
+    launch._SIMPLE_FEED_LAST.update(c, ms=12, handed=2)
+    pub = launch._simple_feed_public()
+    assert pub["leagues"] == {"nba": [0, 12], "nhl": [4, 1]} and pub["ms"] == 12 and pub["handed"] == 2
+    pub["leagues"] = {}
+    assert launch._simple_feed_public()["leagues"], "the heartbeat gets a copy"
+    launch._SIMPLE_FEED_LAST.clear()
+    json.dumps(c)
+
+
 def test_one_app_two_views():
     app = _read("web", "js", "app.js")
     html = _read("web", "index.html")

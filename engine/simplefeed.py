@@ -310,3 +310,16 @@ def summary(feed: dict) -> str:
     miss = (feed or {}).get("missing") or []
     return ("simple feed: " + (", ".join(parts) or "nothing to show")
             + (f" (no board: {', '.join(miss)})" if miss else ""))
+
+
+def census(feed: dict) -> dict:
+    """The feed counted for the heartbeat: when it was written, each league's [parlays, picks], and the leagues
+    whose board could not be read (with the error's name where building one raised). No picks, no names."""
+    feed = feed or {}
+    out = {"at": feed.get("generated_at"),
+           "leagues": {x["sport"]: [x["n_parlays"], x["n_picks"]] for x in feed.get("leagues") or []}}
+    if feed.get("missing"):
+        out["missing"] = list(feed["missing"])
+    if feed.get("errors"):
+        out["errors"] = {k: str(v).split(":", 1)[0] for k, v in feed["errors"].items()}
+    return out

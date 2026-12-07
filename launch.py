@@ -6377,6 +6377,7 @@ def _write_day_top_pick() -> None:
     below, which is the difference between a claim and a running tally
     of whichever bet is still alive.
     """
+    _HANDED_BOARDS.clear()
     try:
         from engine import gate as _gate, ledger, potd
         web = ROOT / "web" / "data"
@@ -6442,6 +6443,9 @@ def _write_day_top_pick() -> None:
                 # than taken down with it — one bad file must not cost
                 # the other four leagues their shot at the day's pick.
                 boards[sport] = {}
+        # HANDED ON to the Simplified View's feed, which runs next and reads
+        # the same files (`_take_handed_boards`): one parse a board a cycle.
+        _HANDED_BOARDS.update(at=time.monotonic(), boards=dict(boards))
         today = time.strftime("%Y-%m-%d")
         # THE CLAIM EACH LEAGUE ALREADY MADE, read rather than re-derived.
         # `ledger.log_pick_of_the_day` locks the first qualifying pick of
@@ -6522,9 +6526,19 @@ def _write_simple_feed() -> None:
             over = set((_seasons_public() or {}).get("over") or [])
         except Exception:                                     # noqa: BLE001 — every league read then
             over = set()
+        t0 = time.monotonic()
+        handed = _take_handed_boards()
         boards: dict = {}
+        took = 0
         for sport in simplefeed.LEAGUES:
             if sport in over or sport not in BOARD_FILES:
+                continue
+            if sport in handed:
+                # As the day's top pick read it a moment ago: None is no file (a league this box does not
+                # publish), {} a board it could not parse (named in `missing`).
+                if handed[sport] is not None:
+                    boards[sport] = handed[sport] or None
+                    took += 1
                 continue
             try:
                 with open(_gate.board_source(ROOT / BOARD_FILES[sport]), encoding="utf-8") as fh:
@@ -6536,8 +6550,44 @@ def _write_simple_feed() -> None:
         feed = simplefeed.build(boards)
         _gate.publish(feed, ROOT / "web" / "data" / "simple_feed.json", "simple_feed.json")
         _simple_feed_said(simplefeed.summary(feed))
+        _SIMPLE_FEED_LAST.clear()
+        _SIMPLE_FEED_LAST.update(simplefeed.census(feed), ms=round((time.monotonic() - t0) * 1000), handed=took)
     except Exception as exc:                                  # noqa: BLE001
         print(f"  ⚠️  simple feed not written: {type(exc).__name__}: {exc}")
+        # nothing here may raise: the heartbeat's own time says when
+        _SIMPLE_FEED_LAST.clear()
+        _SIMPLE_FEED_LAST["error"] = f"{type(exc).__name__}: {exc}"[:200]
+
+
+#: THE BOARDS THE DAY'S TOP PICK JUST READ (7 December 2026): {"at": monotonic seconds, "boards": {sport: board}}.
+#: The feed runs right after it on the same files, and every board parsed twice a cycle was twice the work for
+#: nothing. Emptied as the top pick starts and as the feed takes them; older than _HANDED_BOARDS_TTL seconds,
+#: the feed reads its own.
+_HANDED_BOARDS: dict = {}
+_HANDED_BOARDS_TTL = 120.0
+
+
+def _take_handed_boards() -> dict:
+    """The boards the day's top pick read this cycle ({sport: board, None where it found no file, {} where it
+    could not parse one}), taken once and only while fresh; {} otherwise."""
+    got = dict(_HANDED_BOARDS)
+    _HANDED_BOARDS.clear()
+    at = got.get("at")
+    if not isinstance(at, (int, float)) or not 0 <= time.monotonic() - at <= _HANDED_BOARDS_TTL:
+        return {}
+    boards = got.get("boards")
+    return dict(boards) if isinstance(boards, dict) else {}
+
+
+#: The feed's last pass, for the heartbeat (`_simple_feed_public`).
+_SIMPLE_FEED_LAST: dict = {}
+
+
+def _simple_feed_public() -> dict:
+    """THE SIMPLIFIED VIEW'S FEED on the heartbeat: when it was last written, each league's [parlays, picks], any
+    league whose board could not be read, how long the pass took (ms) and how many boards it was handed; counts
+    only, no picks (the public simple_feed.json keeps the same counts). {} before the first pass."""
+    return dict(_SIMPLE_FEED_LAST)
 
 
 #: The feed's last line, said again only when it changes (the cycle runs every minute).
@@ -6943,6 +6993,8 @@ def _write_heartbeat(interval: int, swept: str = "ran") -> None:
             "simgame_ufc": _simgame_public("ufc"),
             "simgame_mlb": _simgame_public("mlb"),
             "simgame_wnba": _simgame_public("wnba"),
+            # THE SIMPLIFIED VIEW'S FEED (2026-12-07): each league's parlays and picks on it, counted.
+            "simple_feed": _simple_feed_public(),
         }))
         os.replace(tmp, p)
     except OSError:
