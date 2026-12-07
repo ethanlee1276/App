@@ -14,8 +14,8 @@
 .sf-story { display: grid; justify-items: center; gap: 3px; min-width: 52px; padding: 2px 0; border: 0; background: none;
   color: var(--text-mute); font: inherit; cursor: pointer; }
 .sf-ring { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 999px; font-size: 20px;
-  background: var(--panel); border: 2px solid color-mix(in oklab, var(--text) 14%, transparent); color: var(--text); }
-.sf-story.on .sf-ring { border-color: var(--brand); box-shadow: var(--glow-gold); }
+  background: var(--fill-hover); color: var(--text); }
+.sf-story.on .sf-ring { background: color-mix(in oklab, var(--brand) 24%, transparent); box-shadow: var(--glow-gold); }
 .sf-story-t { font-size: var(--fs-xs); font-weight: 700; color: var(--text); }
 .sf-story-n { font-size: 10.5px; color: var(--text-dim); line-height: 1; }
 .sf-kinds { display: inline-flex; gap: 4px; padding: 3px; margin: 2px 0 12px; border-radius: 999px; background: var(--fill-subtle); }
@@ -37,7 +37,7 @@
 .sf-game { display: grid; min-width: 0; }
 .sf-game b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: var(--fs-md); }
 .sf-game span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-mute); font-size: var(--fs-xs); }
-.sf-chance { display: grid; justify-items: end; line-height: 1.05; }
+.sf-chance { display: grid; justify-items: end; line-height: 1; }
 .sf-chance b { font-size: 22px; font-weight: 900; color: var(--text); font-variant-numeric: tabular-nums; }
 .sf-chance span { max-width: 92px; color: var(--text-mute); font-size: 10.5px; text-align: right; }
 .sf-card.tier-top .sf-chance b { color: var(--good); }

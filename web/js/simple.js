@@ -63,10 +63,11 @@ function sfGameWords(c) {
 }
 
 /* The game's own page, in its own league (`#game/<sport>/<id>`: entityRoute switches the league first). */
-function sfGameHref(c) {
+/* The game page's route, after its "#": the link is written href="#…", so it can only ever open a page of ours. */
+function sfGamePath(c) {
   if (!c.away || !c.home || !c.sport) return "";
   const id = `${c.date || ""}_${c.away}@${c.home}`;
-  return `#game/${encodeURIComponent(c.sport)}/${encodeURIComponent(id)}`;
+  return `game/${encodeURIComponent(c.sport)}/${encodeURIComponent(id)}`;
 }
 
 /* THE ORDER OF THE FEED: each league's best parlay, then each league's best pick, then the rest in rounds. */
@@ -111,7 +112,7 @@ function sfFace(name, team, sport, headshot, size) {
 function sfParlayHTML(c, best) {
   const legs = c.legs || [];
   const n = _sf.bets.push({ legs, what: `${c.title} · ${legs.map((l) => `${l.player} ${sfWhat(l)}`).join(" + ")}` }) - 1;
-  const href = sfGameHref(c);
+  const href = sfGamePath(c);
   const why = legs.map((l) => (l.why || [])[0] ? `<li><b>${escapeHtml(l.player)}:</b> ${escapeHtml(l.why[0])}</li>` : "").join("");
   const book = c.book_words || (c.book ? `${c.book} has every leg` : "");
   return `<article class="sf-card sf-parlay tier-${escapeAttr(c.tier)}" data-sf-id="${escapeAttr(c.id || "")}">
@@ -130,12 +131,12 @@ function sfParlayHTML(c, best) {
       book ? `${c.take_words ? " · " : ""}${escapeHtml(book)}` : ""}</p>
     ${why ? `<details class="sf-why"><summary>Why these legs</summary><ul>${why}</ul></details>` : ""}
     <footer class="sf-acts"><span class="sf-bet" data-sf-bet="${n}"></span>${
-      href ? `<a class="btn ghost sf-open" href="${escapeAttr(href)}">Full game report</a>` : ""}</footer>
+      href ? `<a class="btn ghost sf-open" href="#${escapeAttr(href)}">Full game report</a>` : ""}</footer>
   </article>`;
 }
 
 function sfPickHTML(c, best) {
-  const href = sfGameHref(c);
+  const href = sfGamePath(c);
   const bet = typeof betItHTML === "function" ? betItHTML({ ...c, model_prob: c.p }, "sf-betit") : "";
   const price = [sfOdds(c.odds), c.book].filter(Boolean).join(" · ");
   const why = (c.why || []).map((t) => `<li>${escapeHtml(t)}</li>`).join("");
@@ -151,7 +152,7 @@ function sfPickHTML(c, best) {
         ${price ? `<span class="sf-px-line">${escapeHtml(price)}</span>` : ""}</span>
     </div>
     ${why ? `<details class="sf-why"><summary>Why</summary><ul>${why}</ul></details>` : ""}
-    <footer class="sf-acts">${bet}${href ? `<a class="btn ghost sf-open" href="${escapeAttr(href)}">Full game report</a>` : ""}</footer>
+    <footer class="sf-acts">${bet}${href ? `<a class="btn ghost sf-open" href="#${escapeAttr(href)}">Full game report</a>` : ""}</footer>
   </article>`;
 }
 
