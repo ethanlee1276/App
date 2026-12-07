@@ -161,7 +161,7 @@ def test_the_second_halfs_shell_and_the_box_kept_off():
 
 
 def test_every_kept_nfl_game_is_played_again():
-    assert S.VERSION == 21 and S.league_version("nfl") == 21 and S.league_version("cfb") == 20
+    assert S.VERSION == 21 and S.league_version("nfl") == 21 and S.league_version("cfb") == 22
 
 
 if __name__ == "__main__":

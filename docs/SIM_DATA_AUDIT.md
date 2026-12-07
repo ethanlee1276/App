@@ -565,8 +565,15 @@ built; the club rate stands.
    and 2.05 (at 6% and 3.5% with the old swings the tails were 3.4% and 1.0% but the catches spread 1.28). A back's runs
    go to the other backs, never the passer (a side's last back stays in); the calibration hands each man back what his
    own exits cost him (to the first order: on fixed shares the lead back's carries fell 0.4-0.9% against a predicted
-   1.0%, his backup's rose 0.4-2.7% against 2.6%). College's play-level stats (2022-25) sit in the scratch downloads,
-   not yet measured: its games keep theirs.
+   1.0%, his backup's rose 0.4-2.7% against 2.6%). The weekly stats hold no row for a man who played without a target
+   or a carry: in 2026's snap counts 1 of 354 four-catch receivers' games and 2 of 233 twelve-carry backs' games, which
+   would put the league's tails a touch higher (2.3% and 1.3% counting them in 2026, 2.0% and 0.9% without); too few to
+   refit on. College's, measured the same day off its play-level player stats (2022-25, men with eight games or more):
+   a four-catch receiver at a fifth of his catches 1.8% of his games (catches spread 1.15), which its sims already pass
+   (2.8%, spread 1.13, no exit: none added); a twelve-carry back 1.5% with his carries spread 2.33, its sims' 0.3% and
+   1.99. So a college back leaves 5% of his games (1.5% and 2.34 on the suite's match at -3 to -21; 4% gave 1.3% and
+   2.24, 6% 1.8% and 2.44), its swings the shared ones (college's VERSION 22). Its receivers' short games, more often
+   in the sims than in the league, are their own item.
 3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
 4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,
    so an NBA game's 10,000 sims take about nine minutes of the clock. Tonight's NBA games wait behind college

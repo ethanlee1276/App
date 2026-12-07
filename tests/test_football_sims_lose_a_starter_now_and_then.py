@@ -192,7 +192,7 @@ def test_the_board_seats_the_clubs_other_passer():
 
 def test_every_kept_football_game_is_played_again():
     # 19 for this, college's 20; since, the NFL's 21 (tests/test_football_sims_lose_a_receiver_now_and_then)
-    assert S.VERSION >= 19 and S.league_version("cfb") == 20 and S.league_version("nfl") == S.VERSION
+    assert S.VERSION >= 19 and S.league_version("cfb") >= 20 and S.league_version("nfl") == S.VERSION
     out = S.run(_inputs("nfl"), trials=80, date="2099-01-01", cal_rounds=1, cal_trials=60)
     assert out["version"] == S.VERSION
     names = [r[0] for r in out["roster"]]

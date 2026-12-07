@@ -100,10 +100,10 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: GO_SCORE).
 VERSION = 21
 #: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
-#: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19). The
-#: NFL's 21 left college's games as they were (SKILL_EXIT, the second half's score effects and GO_SCORE are the
-#: NFL's).
-LEAGUE_VERSION = {"cfb": 20}
+#: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19); 22, a
+#: back's early exit (SKILL_EXIT's college back, its receivers none). The NFL's 21 left college's games as they were
+#: (the second half's score effects, GO_SCORE and the NFL's exits and swings are the NFL's).
+LEAGUE_VERSION = {"cfb": 22}
 
 
 def league_version(league: str) -> int:
@@ -455,9 +455,11 @@ QB_EXIT = {"nfl": 0.05, "cfb": 0.10}
 #: back now leaves with this chance a game (a receiver's, a back's: Match.exits, by his position), at a time drawn
 #: evenly through regulation, and his teammates take his part of the throws and the runs from then on (no new man; a
 #: back's runs go to the other backs, never the passer). The calibration hands each man back what his own exits cost
-#: him (_exit_keep), so his mean stays the board's. The NFL's: college's are not measured yet, so its games keep
-#: theirs.
-SKILL_EXIT = {"nfl": (0.025, 0.035)}
+#: him (_exit_keep), so his mean stays the board's. College's (2022-25, the play-level player stats, men with eight
+#: games or more): a four-catch receiver at a fifth of his catches 1.8% of his games, which its sims pass already (2.8%,
+#: no exit: none added), and a twelve-carry back 1.5% with his carries spread 2.33 times their mean, its sims' 0.3% and
+#: 1.99: a back leaves 5% of his games (1.5% and 2.34 on the suite's match at -3 to -21), its swings the shared ones.
+SKILL_EXIT = {"nfl": (0.025, 0.035), "cfb": (0.0, 0.05)}
 #: ... and with the exits a league's men swing less from game to game otherwise, so their spreads stay the league's:
 #: (a first read's target swing, a depth man's, a back's share swing) where SKILL_EXIT holds the league, in place of
 #: TGT_SD_LO, TGT_SD_HI and BACK_SD. On the suite's match at four prices (8,000 games) a four-catch receiver's catches

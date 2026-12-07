@@ -17,7 +17,8 @@ each man swings a little less otherwise (SKILL_SWING). What is held here:
   * a table without a man keeps its whole, and a man it never held leaves it as it was;
   * the calibration hands a man back what his own exits cost him and takes from his teammates what theirs pay them
     (_exit_keep), the side's whole unchanged, so his mean stays the board's;
-  * every kept NFL game is played again (VERSION 21); college's stay (its 20).
+  * every kept NFL game is played again (VERSION 21), and college's (its 22: a back leaves 5% of his games, its
+    receivers, whose short games its sims already give more often than the league's, never).
 
 Run directly: `python3 tests/test_football_sims_lose_a_receiver_now_and_then.py`
 """
@@ -77,8 +78,9 @@ def _tail(m, rows, pos_ok, k, gate):
 def test_the_nfls_chances_by_position_and_a_passer_is_not_one_of_them():
     rec, back = S.SKILL_EXIT["nfl"]
     assert 0.0 < rec < 0.1 and 0.0 < back < 0.1, (rec, back)
-    assert "cfb" not in S.SKILL_EXIT
-    assert S.league_version("nfl") == S.VERSION == 21 and S.league_version("cfb") == 20
+    c_rec, c_back = S.SKILL_EXIT["cfb"]
+    assert c_rec == 0.0 and 0.0 < c_back < 0.1, "college: its backs leave, its receivers never"
+    assert S.league_version("nfl") == S.VERSION == 21 and S.league_version("cfb") == 22
     m = _match()
     xs = m.exits()
     assert len(xs) == 2
@@ -89,7 +91,10 @@ def test_the_nfls_chances_by_position_and_a_passer_is_not_one_of_them():
             assert h == (back if m.players[p][2] in S.BACKS else rec), (m.players[p], h)
         listed = {u[0] for u in m.rush[o]} | {r[0] for r in m.rec[o]}
         assert set(men) <= listed and len(men) >= 4
-    assert _match("cfb").exits() == ()
+    c = _match("cfb")
+    for o, men in enumerate(c.exits()):
+        assert men and all(c.players[p][2] in S.BACKS and h == c_back for p, h in men), men
+    assert "cfb" not in S.SKILL_SWING, "college keeps the shared swings"
 
 
 def test_the_drop_keeps_the_whole_and_leaves_a_stranger_alone():
@@ -124,14 +129,15 @@ def test_with_no_chances_a_game_plays_as_before():
         ra, rb = [], []
         assert S.play(random.Random(seed).random, M0, a, ra) == S.play(random.Random(seed).random, M1, b, rb)
         assert a == b and ra == rb
-    # and college's games, which hold no chances, draw as they did with the NFL's switched on or off
+    # and college's games draw as they did with the NFL's switched on or off (its own exits held apart)
     c = _match("cfb")
     try:
         S.SKILL_EXIT = None
         C0 = c.pack()
+        S.SKILL_EXIT = {"nfl": keep["nfl"]}
+        C1 = c.pack()
     finally:
         S.SKILL_EXIT = keep
-    C1 = c.pack()
     for seed in range(3):
         a, b = [0] * (len(c.players) * S.NS), [0] * (len(c.players) * S.NS)
         assert S.play(random.Random(seed).random, C0, a) == S.play(random.Random(seed).random, C1, b) and a == b
@@ -143,6 +149,10 @@ def test_a_receivers_and_a_backs_short_games_as_the_leagues():
     back = _tail(m, rows, lambda pos: pos == "RB", S.RA, 12.0)
     assert rec is not None and 0.015 <= rec <= 0.035, rec                 # the league's 2.5%, the sims' 1.8% before
     assert back is not None and 0.005 <= back <= 0.020, back
+    # college: its twelve-carry back at a fifth of his carries 1.5% of his games (its sims' 0.3% before)
+    c, crows = _games("cfb")
+    cback = _tail(c, crows, lambda pos: pos == "RB", S.RA, 12.0)
+    assert cback is not None and 0.007 <= cback <= 0.030, cback
 
 
 def test_the_nfls_swings_sit_beside_its_exits():
