@@ -1,0 +1,708 @@
+"""THE OVER/UNDER PAGE: every player line on every board, a side on each, and a pick where everything we have agrees.
+
+Ethan, 7 December 2026: "add a new page called the "over/under page" where we find picks where we think it will hit
+either the player lines over or under. For example is st browns receptions at 7, we would either pick if we think the
+under or over will hit. We will do that for every sport and use all of our data to find those picks including the most
+likely picks data and sim games data and game reports data specifically is most important ... Also make sure it
+doesn't conflict other information as in if we recomend st brown over 6 receptions in a game report we shouldn't be
+taking his under on the over/under page. And also for that over/under page, we need too be selecting picks and props
+not just based off of the book line, but also on the matchup and all of that data. I can see u always just selecting
+the side that is a higher chance too hit but that's not always the case".
+
+WHAT IT READS. Each league's board as a member's page reads it (gate.board_source, the full private copy), at the end
+of the refresh cycle beside the Simplified View's feed (launch._write_over_under), and each game's kept Sim Games file
+(gate.FULL_DIR). Every priced player line on the board (its `recommendations` rows: each evaluable prop at the book's
+line, both sides priced in `all_lines`) is read six ways, each a lean from -1 (all under) to +1 (all over):
+
+  * OUR NUMBER, the board's chance at the line (`model_prob`/`hit_prob` on the row's side) and its projection;
+  * THE SIM GAMES, how often the player went over this very line in the game's 10,000 simulated games (the kept
+    file's `legs`, every priced prop the game played, decided games only);
+  * THE GAME REPORT'S READ on the player (the matchup scan's breakout candidate, good or tough matchup, fade), where
+    the read points at this market and the report did not settle it as mixed (gamereport.one_verdict);
+  * THE MATCHUP, what tonight's defence gives up in this stat to the player's position and where that ranks (the
+    row's `matchup_card`: the NFL's defence-versus-position card, basketball's per-game table);
+  * RECENT FORM, the share of the last ten games over the line (pushes left out);
+  * THE GAME SCRIPT, the player's team's points the lines expect tonight against the slate's average side, for the
+    stats that grow with scoring.
+
+The book's price is NOT a vote. It is shown beside every pick (the chance the price asks for, and whether our number
+clears it), and a pick heavier than the Most Likely page's cap (-250) is not made; but the side is chosen by what the
+data says about the player, not by which side the book made the favourite.
+
+ONE SIDE A PLAYER, WHEREVER WE SAID IT. Everything we posted on the player first: the game report's bets (its card,
+its reads' picks, its breakout candidates and fades), its reads themselves, the Most Likely board, the Edge board's
+picks, the matchup picks, and this page's own earlier picks (a posted side never flips). A side that clashes with any
+of them is not open: the same stat the other way at any line, or a part over while the whole it belongs to is under
+(points over and points + rebounds + assists under; receiving yards over and rushing + receiving yards under; a
+player's catches and his receiving yards read as one stat). Where the posts disagree with each other, the line gets
+no pick at all.
+
+THE PICK. The side the weighted reads lean (WEIGHT: our number most, the sims and the report next), or the side our
+posts fixed, is a pick when MIN_FOR reads or more lean it (our number among them when it leans), they hold MIN_SHARE of
+the weight that leans either way, no read argues hard the other way (VETO), our number on the side is at least
+MIN_OURS (a coin flip at worst, never a side our number is against), and a book prices it no heavier than the cap.
+Strong: STRONG_FOR reads or more, STRONG_SHARE of the weight, and our number at the Most Likely bar. Every other line
+keeps its lean on the page's full list, marked for what stopped it (split reads, too few reads, a listed player, no
+price), so a reader can see the call on every line and why it is not a pick.
+
+A listed player (any injury designation) is held, as the Most Likely board holds him (likely.admissible): never a
+pick until the inactives confirm him. A game under way or over leaves the page (simplefeed._started).
+
+THE FILE. web/data/over_under.json through gate.publish: each league's counts are free; `picks` (a paid key
+everywhere) and `lines` (gate.PAID_KEYS_BY_FILE) are members'. Never raises: a board it cannot read adds nothing and is
+named in `missing`.
+"""
+from __future__ import annotations
+
+import base64
+import datetime as dt
+import json
+from pathlib import Path
+
+from . import simplefeed as SF
+
+LEAGUES = SF.LEAGUES
+LABEL, SHORT = SF.LABEL, SF.SHORT
+
+#: The reads that vote, as the page names them, and how much each counts.
+SIGNALS = ("ours", "sims", "read", "matchup", "form", "script")
+SIGNAL_LABEL = {"ours": "Our number", "sims": "Sim games", "read": "Game report", "matchup": "Matchup",
+                "form": "Recent form", "script": "Game script"}
+WEIGHT = {"ours": 2.0, "sims": 1.5, "read": 1.25, "matchup": 1.0, "form": 1.0, "script": 0.5}
+#: A read leans a side at this far from nothing (-1 all under, +1 all over)…
+VOTE_MIN = 0.2
+#: …and argues hard enough at this to stop a pick the other way.
+VETO = 0.6
+#: A pick: reads on its side, their share of the leaning weight, our number on its side, and the price cap.
+MIN_FOR = 3
+MIN_SHARE = 0.70
+MIN_OURS = 0.48
+HEAVIEST_PRICE = SF.HEAVIEST_PRICE
+#: Strong: more reads, nearly all the weight, our number at the Most Likely bar.
+STRONG_FOR = 4
+STRONG_SHARE = 0.85
+STRONG_OURS = SF.MIN_PROB
+TIERS = ("strong", "solid")
+#: What stopped a line short of a pick, by kind: a side the reads lean but cannot post yet (LEAN), reads that disagree
+#: with each other or with our number (SPLIT), a listed player (HELD). The full list shows each line's status.
+LEAN_STOPS = ("too few reads", "no price on this side", f"heavier than {SF.HEAVIEST_PRICE}")
+STATUS_WORDS = {"pick": "Pick", "lean": "Lean", "split": "Split", "held": "Held"}
+TIER_LABEL = {"strong": "Strong", "solid": "Solid"}
+PICKS_PER_LEAGUE = 40
+LINES_PER_LEAGUE = 200
+#: How far a lean reaches: our number or the sims at 65% over is a full lean over; eight of the last ten over is; a
+#: side expected to score 8% more than the slate's average side is.
+OURS_SCALE = 0.15
+SIMS_SCALE = 0.15
+FORM_SCALE = 0.30
+FORM_GAMES = 10
+FORM_MIN = 5
+SCRIPT_SCALE = 0.08
+SCRIPT_MIN_SIDES = 4
+#: …and says nothing under this: a side expected to score 3% more than the average is inside the lines' own noise.
+SCRIPT_MIN_REL = 0.04
+#: A read on the player: a breakout candidate or a fade is a full lean, a good or tough matchup most of one.
+READ_LEAN = {"breakout": 1.0, "good": 0.7, "tough": -0.7, "avoid": -1.0}
+READ_WORDS = {"breakout": "breakout candidate", "good": "good matchup", "tough": "tough matchup", "avoid": "fade"}
+#: A matchup card read off last season alone counts this much of a lean.
+LAST_SEASON_MATCHUP = 0.7
+#: Yes-or-no markets and game lines: not a player's over or under.
+SKIP_MARKETS = frozenset({"anytime_td", "first_td", "last_td", "anytime_goal", "first_goal", "first_basket",
+                          "double_double", "triple_double", "moneyline", "spread", "total", "h2h", "spreads",
+                          "totals", "team_total", "method", "to_win"})
+#: The stats that grow with the team's scoring (the game script's lean).
+SCRIPT_MARKETS = frozenset({"pass_yds", "pass_cmp", "pass_td", "pass_tds", "receptions", "rec_yds", "rush_yds",
+                            "rush_rec_yds", "pass_rush_yds", "pts", "reb", "ast", "fg3m", "pra", "pts_reb", "pts_ast",
+                            "reb_ast", "points", "goals", "assists", "sog", "hits", "total_bases", "runs", "rbis",
+                            "hits_runs_rbis"})
+SCORE_WORD = {"nfl": "points", "cfb": "points", "nba": "points", "cbb": "points", "wnba": "points", "nhl": "goals",
+              "mlb": "runs"}
+#: WHAT EACH MARKET COUNTS, for the rule that keeps two of a player's lines from pointing opposite ways: the same
+#: parts is the same stat (a receiver's catches and his receiving yards), fewer parts a piece of a bigger sum (points
+#: inside points + rebounds + assists). A market not named here is its own stat.
+PARTS = {
+    "pass_yds": ("pass",), "pass_att": ("pass",), "pass_cmp": ("pass",), "pass_td": ("pass",), "pass_tds": ("pass",),
+    "longest_pass": ("pass",), "pass_int": ("int",),
+    "rush_yds": ("rush",), "rush_att": ("rush",), "longest_rush": ("rush",),
+    "receptions": ("rec",), "rec_yds": ("rec",), "longest_rec": ("rec",),
+    "rush_rec_yds": ("rush", "rec"), "pass_rush_yds": ("pass", "rush"),
+    "kick_pts": ("kick",), "fg_made": ("kick",),
+    "tackles_ast": ("tackles",), "tackles_solo": ("tackles",),
+    "pts": ("pts2", "fg3"), "fg3m": ("fg3",), "reb": ("reb",), "ast": ("ast",),
+    "pra": ("pts2", "fg3", "reb", "ast"), "pts_reb": ("pts2", "fg3", "reb"), "pts_ast": ("pts2", "fg3", "ast"),
+    "reb_ast": ("reb", "ast"), "stl": ("stl",), "blk": ("blk",), "stocks": ("stl", "blk"), "tov": ("tov",),
+    "goals": ("goals",), "assists": ("assists",), "points": ("goals", "assists"), "sog": ("sog",),
+    "shots": ("sog",), "blocks": ("blocks",), "saves": ("saves",),
+    "hits": ("h",), "home_runs": ("xb",), "total_bases": ("h", "xb"), "runs": ("r",), "rbis": ("rbi",),
+    "hits_runs_rbis": ("h", "r", "rbi"), "strikeouts": ("k",), "outs": ("outs",),
+}
+#: Where a post was made, as the page says it, in the order a reader meets them.
+WHERE_WORDS = {"report": "Game report", "read": "Game report read", "likely": "Most Likely", "edge": "Edge board",
+               "matchup": "Matchup picks", "overunder": "This page, earlier"}
+#: A pick's fields kept from its board row.
+ROW_KEYS = ("player", "team", "opponent", "position", "headshot", "market", "market_label", "projection")
+
+
+def _num(x, default=None):
+    return SF._num(x, default)
+
+
+def side_of(x) -> str | None:
+    s = str(x or "").strip().lower()
+    return "over" if s in ("over", "o", "yes") else "under" if s in ("under", "u", "no") else None
+
+
+def _norm(name) -> str:
+    from .gameresults import norm
+    return norm(name)
+
+
+def _clamp(x: float) -> float:
+    return max(-1.0, min(1.0, x))
+
+
+def parts(market) -> frozenset:
+    m = str(market or "").strip().lower()
+    return frozenset(PARTS.get(m) or (m,))
+
+
+def clash(m1, s1, m2, s2) -> bool:
+    """Do two of a player's lines point opposite ways? The same stat on opposite sides, or a part over while a sum
+    that holds it is under (a part under and the sum over can both come in, and are left alone)."""
+    if not s1 or not s2 or s1 == s2:
+        return False
+    a, b = parts(m1), parts(m2)
+    if a == b:
+        return True
+    if a < b:
+        return s1 == "over"
+    if b < a:
+        return s2 == "over"
+    return False
+
+
+def _line(x) -> float | None:
+    v = _num(x)
+    return None if v is None else round(v, 2)
+
+
+def p_over(row: dict) -> float | None:
+    """Our number for the over at the row's line: the row's chance on its own side, turned round for an under."""
+    p = _num(row.get("model_prob"), _num(row.get("hit_prob")))
+    s = side_of(row.get("side"))
+    if p is None or s is None or not 0.0 <= p <= 1.0:
+        return None
+    return p if s == "over" else 1.0 - p
+
+
+def price(row: dict, side: str) -> tuple:
+    """(odds, book) the best price on ``side`` at the row's own line across its books; the row's own price where no
+    quote names the side. (None, None) with no price at all."""
+    line = _line(row.get("line"))
+    key = "over_odds" if side == "over" else "under_odds"
+    best, book = None, None
+    for q in row.get("all_lines") or []:
+        if not isinstance(q, dict) or _line(q.get("line")) != line:
+            continue
+        o = _num(q.get(key))
+        if o is None or o == 0 or -100 < o < 100:
+            continue
+        if best is None or o > best:
+            best, book = int(o), q.get("book") or ""
+    if best is None and side_of(row.get("side")) == side:
+        o = _num(row.get("odds"))
+        if o is not None and o != 0 and not -100 < o < 100:
+            best, book = int(o), row.get("book") or ""
+    return best, book
+
+
+def implied(odds) -> float | None:
+    from .odds import implied_or_none
+    return implied_or_none(odds)
+
+
+# --- the sims ---------------------------------------------------------------------------------------------------
+
+_SIM_CACHE: dict = {}
+
+
+def sim_shares(doc: dict | None) -> dict:
+    """{(player, market, line): (share over, games decided)} off a kept Sim Games file's ``legs`` (every priced prop
+    the game played: ``[player, team, market, line, over bits, push bits]``), pushes left out. {} without them."""
+    out: dict = {}
+    if not isinstance(doc, dict):
+        return out
+    try:
+        n = int(doc.get("trials") or 0)
+    except (TypeError, ValueError):
+        return out
+    if n <= 0:
+        return out
+    for row in doc.get("legs") or []:
+        try:
+            player, market, line, over, push = row[0], row[2], _line(row[3]), row[4], row[5]
+            if not player or not market or line is None:
+                continue
+            o = bin(int.from_bytes(base64.b64decode(over), "little")).count("1") if over else 0
+            p = bin(int.from_bytes(base64.b64decode(push), "little")).count("1") if push else 0
+        except (TypeError, ValueError, IndexError):
+            continue
+        decided = n - p
+        if decided > 0:
+            out.setdefault((_norm(player), str(market).lower(), line), (round(o / decided, 4), decided))
+    return out
+
+
+def game_sims(game: dict, sport: str, full_dir) -> dict:
+    """The game's kept Sim Games shares (`sim_shares`), read once a file and again only when it changes."""
+    if not game or full_dir is None:
+        return {}
+    from .simgameboard import file_name
+    path = Path(full_dir) / file_name(game, sport)
+    try:
+        st = path.stat()
+    except OSError:
+        return {}
+    stamp = (st.st_mtime_ns, st.st_size)
+    hit = _SIM_CACHE.get(str(path))
+    if hit and hit[0] == stamp:
+        return hit[1]
+    try:
+        shares = sim_shares(json.loads(path.read_text()))
+    except (OSError, ValueError):
+        shares = {}
+    _SIM_CACHE[str(path)] = (stamp, shares)
+    return shares
+
+
+# --- what we posted ---------------------------------------------------------------------------------------------
+
+def _words(side: str, line, label: str) -> str:
+    ln = _num(line)
+    return f"{side.title()}{f' {ln:g}' if ln is not None else ''}{f' {label}' if label else ''}"
+
+
+def posts(board: dict, sport: str, prev: dict | None = None) -> dict:
+    """{player: [{"team", "market", "side", "line", "where", "words"}]}: every side we posted on a player — the game
+    reports' bets and reads, the Most Likely board, the Edge board's picks, the matchup picks, and this page's own
+    earlier picks (``prev``, the last file) still to play."""
+    out: dict = {}
+
+    def put(r, where, side=None, market=None, line=None, words=None):
+        if not isinstance(r, dict) or not r.get("player"):
+            return
+        mk = str(market or r.get("market") or "").strip().lower()
+        s = side or side_of(r.get("side"))
+        if not mk or mk in SKIP_MARKETS or s is None:
+            return
+        ln = r.get("line") if line is None else line
+        label = r.get("market_label") or mk
+        out.setdefault(_norm(r["player"]), []).append({
+            "team": str(r.get("team") or ""), "market": mk, "side": s, "line": _line(ln), "where": where,
+            "words": f"{WHERE_WORDS[where]}: {words or _words(s, ln, label)}"})
+
+    for r in board.get("report_bets") or []:
+        if isinstance(r, dict) and r.get("kind") != "game":
+            put(r, "report")
+    lb = board.get("likely_board") or {}
+    likely = lb.get("rows") if isinstance(lb, dict) and lb.get("rows") else board.get("most_likely") or []
+    for r in likely:
+        if SF.showable(r):
+            put(r, "likely")
+    for r in board.get("recommendations") or []:
+        if isinstance(r, dict) and r.get("recommended"):
+            put(r, "edge")
+    for g in board.get("matchup_picks") or []:
+        for r in (g or {}).get("props") or [] if isinstance(g, dict) else []:
+            put(r, "matchup")
+    for key, game in (board.get("scan_reads") or {}).items():
+        for x in (game or {}).get("players") or [] if isinstance(game, dict) else []:
+            if not isinstance(x, dict) or x.get("mixed"):
+                continue
+            lean = READ_LEAN.get(x.get("read"))
+            if not lean:
+                continue
+            s = "over" if lean > 0 else "under"
+            for mk in x.get("lean") or []:
+                put(x, "read", side=s, market=mk, line=None,
+                    words=f"{READ_WORDS[x['read']]} ({s} on {str(mk).replace('_', ' ')})")
+    for p in (prev or {}).get("picks") or []:
+        if isinstance(p, dict) and p.get("sport") == sport:
+            put(p, "overunder")
+    return out
+
+
+def open_sides(said: list, team: str, market: str) -> tuple:
+    """(the sides still open on this player's ``market``, the posts that fixed them): a side clashing with any post
+    is shut; a post on another club's player of the same name is not his."""
+    shut: dict = {"over": [], "under": []}
+    for p in said or []:
+        if p.get("team") and team and p["team"] != team:
+            continue
+        for s in ("over", "under"):
+            if clash(market, s, p["market"], p["side"]):
+                shut[s].append(p)
+    sides = tuple(s for s in ("over", "under") if not shut[s])
+    fixed = shut["under"] if sides == ("over",) else shut["over"] if sides == ("under",) else []
+    return sides, fixed
+
+
+# --- the reads --------------------------------------------------------------------------------------------------
+
+def _pct(p: float) -> str:
+    return f"{round(p * 100):d}%"
+
+
+def lean_ours(row: dict) -> dict | None:
+    po = p_over(row)
+    if po is None:
+        return None
+    lean = _clamp((po - 0.5) / OURS_SCALE)
+    s = "over" if po >= 0.5 else "under"
+    proj = _num(row.get("projection"))
+    text = f"{_pct(po if s == 'over' else 1.0 - po)} to go {s} by our number"
+    if proj is not None:
+        text += f" (projected {proj:g})"
+    return {"key": "ours", "lean": lean, "text": text}
+
+
+def lean_sims(row: dict, shares: dict) -> dict | None:
+    got = shares.get((_norm(row.get("player")), str(row.get("market") or "").lower(), _line(row.get("line"))))
+    if not got:
+        return None
+    share, n = got
+    s = "over" if share >= 0.5 else "under"
+    return {"key": "sims", "lean": _clamp((share - 0.5) / SIMS_SCALE),
+            "text": f"{s.title()} in {_pct(share if s == 'over' else 1.0 - share)} of {n:,} sim games"}
+
+
+def lean_read(row: dict, reads: dict) -> dict | None:
+    x = reads.get(_norm(row.get("player")))
+    if not isinstance(x, dict) or x.get("mixed"):
+        return None
+    team = str(row.get("team") or "")
+    if x.get("team") and team and str(x["team"]) != team:
+        return None
+    lean = READ_LEAN.get(x.get("read"))
+    if not lean or str(row.get("market") or "").lower() not in [str(m).lower() for m in x.get("lean") or []]:
+        return None
+    return {"key": "read", "lean": lean, "text": f"The game report reads a {READ_WORDS[x['read']]}"}
+
+
+def lean_matchup(row: dict) -> dict | None:
+    card = row.get("matchup_card")
+    if not isinstance(card, dict):
+        return None
+    try:
+        rank, of = int(card.get("rank")), int(card.get("of"))
+    except (TypeError, ValueError):
+        return None
+    if of < 2 or not 1 <= rank <= of:
+        return None
+    lean = 1.0 - 2.0 * (rank - 1) / (of - 1)
+    if card.get("last_season"):
+        lean *= LAST_SEASON_MATCHUP
+    text = str(card.get("text") or "").strip() or f"{card.get('opponent', '')} rank {rank} of {of}"
+    return {"key": "matchup", "lean": _clamp(lean), "text": text}
+
+
+def lean_form(row: dict) -> dict | None:
+    line = _num(row.get("line"))
+    vals = [v for v in (_num(x) for x in (row.get("recent_values") or [])[:FORM_GAMES]) if v is not None]
+    if line is None:
+        return None
+    over = sum(1 for v in vals if v > line)
+    under = sum(1 for v in vals if v < line)
+    n = over + under
+    if n < FORM_MIN:
+        return None
+    share = over / n
+    s, k = ("over", over) if share >= 0.5 else ("under", under)
+    return {"key": "form", "lean": _clamp((share - 0.5) / FORM_SCALE),
+            "text": f"{s.title()} {line:g} in {k} of the last {len(vals)} games"}
+
+
+def team_totals(board: dict) -> dict:
+    """{(game key, team): the points the lines expect the side to score} for every game with a total."""
+    out: dict = {}
+    for g in SF._games(board):
+        total, spread = _num(g.get("total")), _num(g.get("spread"), 0.0)
+        if total is None or total <= 0:
+            continue
+        key = f"{g['away']}@{g['home']}"
+        out[(key, g["home"])] = total / 2.0 - spread / 2.0
+        out[(key, g["away"])] = total / 2.0 + spread / 2.0
+    return out
+
+
+def lean_script(row: dict, game_key: str, totals: dict, sport: str) -> dict | None:
+    if str(row.get("market") or "").lower() not in SCRIPT_MARKETS or len(totals) < SCRIPT_MIN_SIDES:
+        return None
+    team = str(row.get("team") or "")
+    mine = totals.get((game_key, team))
+    if mine is None:
+        return None
+    avg = sum(totals.values()) / len(totals)
+    if avg <= 0:
+        return None
+    rel = mine / avg - 1.0
+    if abs(rel) < SCRIPT_MIN_REL:
+        return None
+    word = SCORE_WORD.get(sport, "points")
+    return {"key": "script", "lean": _clamp(rel / SCRIPT_SCALE),
+            "text": (f"{team} expected to score {mine:.1f} {word}, {abs(rel):.0%} "
+                     f"{'more' if rel >= 0 else 'fewer'} than the average side tonight")}
+
+
+# --- the call ---------------------------------------------------------------------------------------------------
+
+def judge(sigs: list, sides: tuple) -> dict:
+    """The side the reads lean among the open ``sides`` and how they stand on it: ``side`` (None: no lean, or the
+    lean is shut), ``for``/``against`` (reads leaning each way), ``share`` (the side's share of the leaning weight),
+    ``veto`` (a read arguing hard the other way) and ``score`` (the weighted lean, + over)."""
+    voting = [s for s in sigs if abs(s["lean"]) >= VOTE_MIN]
+    score = sum(WEIGHT[s["key"]] * s["lean"] for s in voting)
+    if len(sides) == 1:
+        side = sides[0]
+    elif not sides or not voting or score == 0:
+        side = None
+    else:
+        side = "over" if score > 0 else "under"
+    out = {"side": side, "score": round(score, 3), "for": 0, "against": 0, "share": 0.0, "veto": False}
+    if side is None:
+        return out
+    sign = 1.0 if side == "over" else -1.0
+    w_for = sum(WEIGHT[s["key"]] for s in voting if s["lean"] * sign > 0)
+    w_all = sum(WEIGHT[s["key"]] for s in voting)
+    out.update({"for": sum(1 for s in voting if s["lean"] * sign > 0),
+                "against": sum(1 for s in voting if s["lean"] * sign < 0),
+                "share": round(w_for / w_all, 3) if w_all else 0.0,
+                "veto": any(s["lean"] * sign <= -VETO for s in voting)})
+    return out
+
+
+def _stop(j: dict, p_side: float | None, odds) -> str:
+    """Why a line with a side is not a pick ("" when it is one)."""
+    if j["side"] is None:
+        return "split"
+    if j["veto"]:
+        return "a read argues hard the other way"
+    if p_side is None or p_side < MIN_OURS:
+        return "our number is against it"
+    if j["for"] < MIN_FOR:
+        return "too few reads"
+    if j["share"] < MIN_SHARE:
+        return "the reads split"
+    if odds is None:
+        return "no price on this side"
+    if odds < HEAVIEST_PRICE:
+        return f"heavier than {HEAVIEST_PRICE}"
+    return ""
+
+
+def status(side, why_not: str) -> str:
+    """A line's place on the full list: a pick, a lean (a side short of a pick), split, or held (a listed player)."""
+    if not why_not:
+        return "pick"
+    if why_not.startswith("listed "):
+        return "held"
+    return "lean" if side and why_not in LEAN_STOPS else "split"
+
+
+def _tier(j: dict, p_side: float) -> str:
+    return ("strong" if j["for"] >= STRONG_FOR and j["share"] >= STRONG_SHARE and p_side >= STRONG_OURS
+            else "solid")
+
+
+def pick_id(sport: str, game: str, date, player, market, line) -> str:
+    ln = _line(line)
+    return f"{sport}:{game}:{str(date or '')[:10]}:{_norm(player)}:{market}:{'' if ln is None else f'{ln:g}'}"
+
+
+def league(board: dict, sport: str, now=None, full_dir=None, prev: dict | None = None) -> dict:
+    """One league's lines and picks: {"picks": [...], "lines": [...], "pulled": [...], "games": n, "n_lines": n}.
+    A pick the last file posted keeps its side (`posts` reads it as a post) and stays on the page until its game
+    starts, at today's chance where its line still hangs (``locked``, ``since`` saying what moved); it comes off only
+    when the player is listed or another of our posts now takes the other side (``pulled``, with why)."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    said = posts(board, sport, prev)
+    before = {p.get("id"): p for p in (prev or {}).get("picks") or [] if isinstance(p, dict) and p.get("id")}
+    totals = team_totals(board)
+    reads_by_game: dict = {}
+    for key, game in (board.get("scan_reads") or {}).items():
+        if isinstance(game, dict):
+            reads_by_game[key] = {_norm(x.get("player")): x for x in game.get("players") or []
+                                  if isinstance(x, dict) and x.get("player")}
+    sims_by_game: dict = {}
+    picks, lines, seen, games, rows = [], [], set(), set(), {}
+    for r in board.get("recommendations") or []:
+        if not isinstance(r, dict) or not r.get("player"):
+            continue
+        market = str(r.get("market") or "").strip().lower()
+        line = _line(r.get("line"))
+        if not market or market in SKIP_MARKETS or line is None:
+            continue
+        rows.setdefault((_norm(r["player"]), market), r)
+        k = (_norm(r["player"]), market, line)
+        if k in seen:
+            continue
+        g = SF._pick_game(board, r)
+        if not g or SF._started(g, now):
+            continue
+        seen.add(k)
+        game_key = f"{g['away']}@{g['home']}"
+        games.add(game_key)
+        if game_key not in sims_by_game:
+            sims_by_game[game_key] = game_sims(g, sport, full_dir)
+        sigs = [s for s in (lean_ours(r), lean_sims(r, sims_by_game[game_key]),
+                            lean_read(r, reads_by_game.get(game_key) or {}), lean_matchup(r), lean_form(r),
+                            lean_script(r, game_key, totals, sport)) if s]
+        team = str(r.get("team") or "")
+        sides, fixed = open_sides(said.get(_norm(r["player"])) or [], team, market)
+        j = judge(sigs, sides)
+        po = p_over(r)
+        side = j["side"]
+        p_side = None if po is None or side is None else (po if side == "over" else 1.0 - po)
+        odds, book = price(r, side) if side else (None, None)
+        held = str(r.get("injury_status") or "").strip()
+        why_not = (f"listed {held}" if held else "our posts disagree" if not sides else _stop(j, p_side, odds))
+        pid = pick_id(sport, game_key, g.get("date"), r["player"], market, line)
+        lines.append({"sport": sport, "game": game_key, "player": r["player"], "team": team, "market": market,
+                      "market_label": r.get("market_label") or market, "line": line, "side": side,
+                      "p": None if p_side is None else round(p_side, 4), "for": j["for"], "against": j["against"],
+                      "status": status(side, why_not), "id": pid,
+                      **({"why_not": why_not} if why_not else {})})
+        if why_not:
+            continue
+        sign = 1.0 if side == "over" else -1.0
+        card = {"id": pid, "sport": sport, "kind": "overunder", "game": game_key, "away": g["away"],
+                "home": g["home"], "date": g.get("date"), "kickoff": g.get("kickoff"), "starts_at": SF._starts(g),
+                **{f: r[f] for f in ROW_KEYS if r.get(f) not in (None, "", [])},
+                "line": line, "side": side, "odds": odds, "book": book, "p": round(p_side, 4),
+                "price_p": None if implied(odds) is None else round(implied(odds), 4),
+                "tier": _tier(j, p_side), "for": j["for"], "against": j["against"], "share": j["share"],
+                "signals": [dict(s, label=SIGNAL_LABEL[s["key"]], lean=round(s["lean"], 3),
+                                 side=("over" if s["lean"] > 0 else "under") if abs(s["lean"]) >= VOTE_MIN else None,
+                                 agrees=s["lean"] * sign >= VOTE_MIN)
+                            for s in sorted(sigs, key=lambda s: SIGNALS.index(s["key"]))],
+                "posted": [p["words"] for p in fixed if p["where"] != "overunder"][:4]}
+        card["tier_label"] = TIER_LABEL[card["tier"]]
+        card["priced_past"] = card["price_p"] is not None and card["price_p"] > p_side
+        old = before.get(pid)
+        card["posted_at"] = (old or {}).get("posted_at") or now.strftime("%Y-%m-%dT%H:%M:%SZ")
+        card["why"] = [s["text"] for s in sorted((s for s in sigs if s["lean"] * sign >= VOTE_MIN),
+                                                  key=lambda s: -WEIGHT[s["key"]] * abs(s["lean"]))][:3]
+        picks.append(card)
+    carried, pulled = carry(board, sport, now, prev, picks, lines, rows, said)
+    picks += carried
+    picks.sort(key=lambda c: (TIERS.index(c["tier"]), -c["for"], -c["share"], -(c.get("p") or 0.0)))
+    rank = {"pick": 0, "lean": 1, "split": 2, "held": 3}
+    lines.sort(key=lambda x: (x["game"], rank[x["status"]], -(x["p"] or 0.0)))
+    return {"picks": picks[:PICKS_PER_LEAGUE], "lines": lines[:LINES_PER_LEAGUE], "pulled": pulled,
+            "games": len(games), "n_lines": len(lines)}
+
+
+def carry(board: dict, sport: str, now, prev: dict | None, picks: list, lines: list, rows: dict,
+          said: dict) -> tuple:
+    """The last file's picks this pass did not post again, kept on their sides until their games start
+    (``locked``; ``since``: what moved), or pulled when the player is listed or another post now takes the other
+    side. Returns (carried picks, pulled); the last file's pulled still to play stay pulled."""
+    picked = {(_norm(c["player"]), c["market"]) for c in picks}
+    line_at = {x["id"]: x for x in lines}
+    carried, pulled = [], []
+    for old in (prev or {}).get("picks") or []:
+        if not isinstance(old, dict) or old.get("sport") != sport or not old.get("player"):
+            continue
+        key = (_norm(old["player"]), str(old.get("market") or ""))
+        if key in picked:
+            continue
+        g = SF._game_of(board, old.get("away"), old.get("home"), str(old.get("date") or ""),
+                        str(old.get("kickoff") or ""))
+        if g is None or SF._started(g, now):
+            continue
+        row = rows.get(key) or {}
+        held = str(row.get("injury_status") or "").strip()
+        others = [p for p in said.get(key[0]) or [] if p["where"] != "overunder"]
+        sides, _fixed = open_sides(others, str(old.get("team") or ""), key[1])
+        why = (f"listed {held}" if held else
+               "our other posts now disagree with each other" if not sides else
+               f"another of our posts now takes the {sides[0]}" if old.get("side") not in sides else "")
+        if why:
+            pulled.append({k: old.get(k) for k in ("id", "sport", "game", "player", "team", "market", "market_label",
+                                                   "line", "side", "odds", "book", "starts_at")} | {"why": why})
+            continue
+        card = dict(old, locked=True)
+        cur = line_at.get(old.get("id"))
+        if cur is not None:
+            if cur.get("p") is not None:
+                card["p"] = cur["p"]
+                card["priced_past"] = card.get("price_p") is not None and card["price_p"] > cur["p"]
+            card["for"], card["against"] = cur.get("for", 0), cur.get("against", 0)
+            card["since"] = cur.get("why_not") or ""
+            cur.update(status="pick", locked=True)
+        else:
+            card["since"] = "the book has moved this line"
+        picked.add(key)
+        carried.append(card)
+    for old in (prev or {}).get("pulled") or []:
+        if not isinstance(old, dict) or old.get("sport") != sport:
+            continue
+        away, _, home = str(old.get("game") or "").partition("@")
+        g = SF._game_of(board, away, home)
+        if g is None or SF._started(g, now) or any(p.get("id") == old.get("id") for p in pulled):
+            continue
+        pulled.append(old)
+    return carried, pulled
+
+
+def build(boards: dict, now=None, full_dir=None, prev: dict | None = None) -> dict:
+    """The page from ``{sport: board}`` (a board None or not a dict is a league with nothing to say), the members'
+    folder the Sim Games files are kept in, and the last file (``prev``: its picks stay on their sides)."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    out = {"generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "leagues": [], "picks": [], "lines": [],
+           "pulled": [], "missing": []}
+    for sport in LEAGUES:
+        if sport not in boards:
+            continue
+        board = boards.get(sport)
+        if not isinstance(board, dict) or not board:
+            out["missing"].append(sport)
+            continue
+        try:
+            got = league(board, sport, now, full_dir, prev)
+        except Exception as exc:                             # noqa: BLE001 — one board must not cost the rest
+            out["missing"].append(sport)
+            out.setdefault("errors", {})[sport] = f"{type(exc).__name__}: {exc}"[:200]
+            continue
+        if got["picks"] or got["lines"]:
+            out["leagues"].append({"sport": sport, "label": LABEL[sport], "short": SHORT[sport],
+                                   "n_picks": len(got["picks"]), "n_lines": got["n_lines"],
+                                   "n_strong": sum(1 for p in got["picks"] if p["tier"] == "strong"),
+                                   "games": got["games"], "next_game": SF._next_game(board, now)})
+        out["picks"].extend(got["picks"])
+        out["lines"].extend(got["lines"])
+        out["pulled"].extend(got["pulled"])
+    if not out["missing"]:
+        out.pop("missing")
+    return out
+
+
+def summary(page: dict) -> str:
+    """One line for the cycle's log: each league's picks of its lines."""
+    parts_ = [f"{x['short']} {x['n_picks']}/{x['n_lines']}" for x in (page or {}).get("leagues") or []]
+    miss = (page or {}).get("missing") or []
+    return ("over/under: " + (", ".join(parts_) or "nothing to show")
+            + (f" (no board: {', '.join(miss)})" if miss else ""))
+
+
+def census(page: dict) -> dict:
+    """The page counted for the heartbeat: when it was written, each league's [picks, lines], the leagues whose board
+    could not be read. No picks, no names."""
+    page = page or {}
+    out = {"at": page.get("generated_at"),
+           "leagues": {x["sport"]: [x["n_picks"], x["n_lines"]] for x in page.get("leagues") or []}}
+    if page.get("missing"):
+        out["missing"] = list(page["missing"])
+    if page.get("errors"):
+        out["errors"] = {k: str(v).split(":", 1)[0] for k, v in page["errors"].items()}
+    return out

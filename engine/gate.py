@@ -348,6 +348,10 @@ PAID_KEYS_BY_FILE = {
     # are the season simulation's, members' as on the Futures page.
     "nba_race.json": ("chances",),
     "nhl_race.json": ("chances",),
+    # THE OVER/UNDER PAGE (engine/overunder, 2026-12-07): our call on every
+    # player line still to play and the picks it pulled are as much the
+    # product as its picks (`picks`, already paid everywhere).
+    "over_under.json": ("lines", "pulled"),
 }
 
 
@@ -603,6 +607,9 @@ KNOWN_BOARDS = (
     # The Simplified View's feed (engine/simplefeed, 7 December 2026), written
     # by the refresh cycle beside the day's top pick. Mixed: see MIXED_FILES.
     "simple_feed.json",
+    # The Over/Under page (engine/overunder, 7 December 2026), written right
+    # after the feed off the same boards. Mixed: see MIXED_FILES.
+    "over_under.json",
 )
 
 #: Boards that are neither wholly free nor wholly paid: a free schedule and
@@ -627,6 +634,9 @@ MIXED_FILES = (
     # The Simplified View's feed: each league's counts, next game and next
     # post free; its `parlays` and `picks` are paid keys everywhere (PAID_KEYS).
     "simple_feed.json",
+    # The Over/Under page: each league's counts free; its `picks` (PAID_KEYS)
+    # and its every line's call and pulled picks (PAID_KEYS_BY_FILE) members'.
+    "over_under.json",
     # Each row's points are free and its workings paid, per row rather than
     # per key: ROW_PAID_KEYS_BY_FILE.
     "fantasy_week.json", "fantasy_nba.json", "fantasy_wnba.json", "fantasy_nhl.json",

@@ -6238,6 +6238,10 @@ def _background_refresher(interval: int) -> None:
         # league's best parlays and picks on one list, read off the same
         # boards once they have all had their turn (engine/simplefeed).
         _write_simple_feed()
+        # …AND THE OVER/UNDER PAGE (Ethan, 7 December 2026): a side on every
+        # player line from every read we have, never against a side we
+        # posted, off the boards the feed just read (engine/overunder).
+        _write_over_under()
         # AND REWIND THE WRITE-AHEAD LOG BEFORE GOING IDLE. See
         # `_checkpoint_wal` — this is the one moment in the cycle when
         # every build has finished writing, which is the only moment a
@@ -6548,6 +6552,9 @@ def _write_simple_feed() -> None:
             except Exception:                                 # noqa: BLE001 — mid-write or corrupt: named, not fatal
                 boards[sport] = None
         feed = simplefeed.build(boards)
+        # …and the same boards handed on to the Over/Under page, which runs next (`_write_over_under`).
+        _FEED_BOARDS.clear()
+        _FEED_BOARDS.update(at=time.monotonic(), boards=dict(boards))
         _gate.publish(feed, ROOT / "web" / "data" / "simple_feed.json", "simple_feed.json")
         _simple_feed_said(simplefeed.summary(feed))
         _SIMPLE_FEED_LAST.clear()
@@ -6577,6 +6584,87 @@ def _take_handed_boards() -> dict:
         return {}
     boards = got.get("boards")
     return dict(boards) if isinstance(boards, dict) else {}
+
+
+#: THE BOARDS THE FEED JUST READ, for the Over/Under page a moment later (7 December 2026): {"at": monotonic seconds,
+#: "boards": {sport: board}}, taken once and only while fresh, as the feed takes the top pick's.
+_FEED_BOARDS: dict = {}
+
+
+def _take_feed_boards() -> dict:
+    """The boards the Simplified View's feed read this cycle ({sport: board, None where it could not parse one}),
+    taken once and only while fresh; {} otherwise."""
+    got = dict(_FEED_BOARDS)
+    _FEED_BOARDS.clear()
+    at = got.get("at")
+    if not isinstance(at, (int, float)) or not 0 <= time.monotonic() - at <= _HANDED_BOARDS_TTL:
+        return {}
+    boards = got.get("boards")
+    return dict(boards) if isinstance(boards, dict) else {}
+
+
+def _write_over_under() -> None:
+    """web/data/over_under.json: the Over/Under page (engine/overunder), every league's player lines still to play
+    with a side on each and the picks where our reads agree, off each board's full private copy (the boards the
+    feed just read, handed on; its own read of them otherwise, a league whose season is over left out) and each
+    game's kept Sim Games file (gate.FULL_DIR), through the gate (its `picks`, `lines` and `pulled` are members').
+    The last full copy is read first: a posted pick keeps its side until its game starts. Never fatal."""
+    try:
+        from engine import gate as _gate, overunder
+        t0 = time.monotonic()
+        boards = _take_feed_boards()
+        took = len(boards)
+        if not boards:
+            try:
+                over = set((_seasons_public() or {}).get("over") or [])
+            except Exception:                                 # noqa: BLE001 — every league read then
+                over = set()
+            for sport in overunder.LEAGUES:
+                if sport in over or sport not in BOARD_FILES:
+                    continue
+                try:
+                    with open(_gate.board_source(ROOT / BOARD_FILES[sport]), encoding="utf-8") as fh:
+                        boards[sport] = json.load(fh)
+                except FileNotFoundError:
+                    continue
+                except Exception:                             # noqa: BLE001 — mid-write or corrupt: named, not fatal
+                    boards[sport] = None
+        out = ROOT / "web" / "data" / "over_under.json"
+        try:
+            with open(_gate.board_source(out), encoding="utf-8") as fh:
+                prev = json.load(fh)
+        except Exception:                                     # noqa: BLE001 — no last file: nothing posted yet
+            prev = None
+        page = overunder.build(boards, full_dir=_gate.FULL_DIR, prev=prev if isinstance(prev, dict) else None)
+        _gate.publish(page, out, "over_under.json")
+        _over_under_said(overunder.summary(page))
+        _OVER_UNDER_LAST.clear()
+        _OVER_UNDER_LAST.update(overunder.census(page), ms=round((time.monotonic() - t0) * 1000), handed=took)
+    except Exception as exc:                                  # noqa: BLE001
+        print(f"  ⚠️  over/under page not written: {type(exc).__name__}: {exc}")
+        _OVER_UNDER_LAST.clear()
+        _OVER_UNDER_LAST["error"] = f"{type(exc).__name__}: {exc}"[:200]
+
+
+#: The Over/Under page's last pass, for the heartbeat (`_over_under_public`).
+_OVER_UNDER_LAST: dict = {}
+
+
+def _over_under_public() -> dict:
+    """THE OVER/UNDER PAGE on the heartbeat: when it was last written, each league's [picks, lines], any league whose
+    board could not be read, how long the pass took (ms) and how many boards it was handed; counts only, no picks.
+    {} before the first pass."""
+    return dict(_OVER_UNDER_LAST)
+
+
+#: The page's last line, said again only when it changes.
+_OVER_UNDER_LINE = [""]
+
+
+def _over_under_said(line: str) -> None:
+    if line != _OVER_UNDER_LINE[0]:
+        _OVER_UNDER_LINE[0] = line
+        print(f"  {line}")
 
 
 #: The feed's last pass, for the heartbeat (`_simple_feed_public`).
@@ -6995,6 +7083,8 @@ def _write_heartbeat(interval: int, swept: str = "ran") -> None:
             "simgame_wnba": _simgame_public("wnba"),
             # THE SIMPLIFIED VIEW'S FEED (2026-12-07): each league's parlays and picks on it, counted.
             "simple_feed": _simple_feed_public(),
+            # THE OVER/UNDER PAGE (2026-12-07): each league's picks of its player lines, counted.
+            "over_under": _over_under_public(),
         }))
         os.replace(tmp, p)
     except OSError:
