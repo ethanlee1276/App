@@ -225,6 +225,11 @@ def test_no_new_whole_body_swallower_arrives_unnoticed():
         # entry (rebuild_error) and the heartbeat counts it (threes_short_why), which
         # no quiet day does — a game left without its tickets says why.
         "_parlays_from_picks",
+        # ONE VERDICT A PLAYER (engine/gamereport.one_verdict, 7 December 2026), caught by this sweep the hour it
+        # was written: 0 is also a report whose sections already agree, so a failure prints "one verdict a player
+        # not settled for <game> (<error>)" into the build's log, which no quiet build does; the report stands as
+        # built before the step (its reads as written, never a blank one).
+        "one_verdict",
         # prints "Pick of the Day lock not applied (<error>)" and returns
         # the card unchanged — the build's own choice, not a blank card
         # (the sweep caught it when its lookup grew a loop, 2026-09-29)

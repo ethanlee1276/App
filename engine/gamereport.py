@@ -6068,6 +6068,74 @@ def section_hint(c: Ctx, s: dict) -> str:
     return ""
 
 
+#: ONE VERDICT A PLAYER (7 December 2026; Ethan: "We have a lot of data in the game reports that'll say one person
+#: will do good, and then somewhere else will say it'll do bad, or the top picks for the game will be different").
+#: A report spoke for a player from two places: its matchup read (the defense's number against his position, his
+#: role, his form: "Breakout candidate", "Fade") and its picks, the board's numbers (its card holds the board's best
+#: pick a player, the one Most Likely board). Step ACZ settled a read whose only pick from us went the other way; a
+#: read that ALSO carried a pick on its own side (its matchup pick, or a Most Likely pick on another of his markets)
+#: stayed a breakout candidate beside a card taking his under, and the parlays, built from every pick the report
+#: shows, could take both. Now the card's pick is the report's verdict on him: a read leaning against it is mixed
+#: (neutral, its reason and the card's pick said side by side, gamereport.mixed_line), loses the picks on its own side
+#: so no ticket and no list can take them, and leaves the breakout and fade lists and the big-day line. With no card
+#: pick on him, a read whose Most Likely pick the other way is at least as likely as its own side's follows that one.
+#: Every league (each one's report is written through `finish`). Switch: QB_ONE_VERDICT=off.
+ONE_VERDICT_KEYS = ("player", "team", "market", "market_label", "side", "line", "odds", "book", "model_prob")
+
+
+def one_verdict_on() -> bool:
+    import os as _os
+    return _os.environ.get("QB_ONE_VERDICT", "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def one_verdict(c: Ctx) -> int:
+    """Settle every read against the report's own pick on the same player (ONE VERDICT A PLAYER). Returns the reads
+    settled. Never raises: on a fault the reads stand as they were."""
+    if not one_verdict_on():
+        return 0
+    try:
+        from .gameresults import norm
+        from .matchpicks import LEAN_SIDE
+        card: dict = {}
+        for r in _card_rows(c):
+            if game_side(r) is not None or not r.get("player"):
+                continue
+            side = _card_side(r).lower()
+            if side in ("over", "under"):
+                card.setdefault((norm(r.get("player")), str(r.get("team") or "")), r)
+        n = 0
+        for x in getattr(c, "reads", None) or []:
+            side = LEAN_SIDE.get(x.get("read"))
+            if not side or x.get("mixed"):
+                continue
+            theirs = card.get((norm(x.get("player")), str(x.get("team") or "")))
+            if theirs is not None and _card_side(theirs).lower() == side:
+                continue
+            if theirs is None:
+                # No card pick on him: our Most Likely pick the other way, when it is at least as likely as the pick
+                # on the read's own side (with none on its side, step ACZ settled it already).
+                other, mine = x.get("pick_other_side"), x.get("pick") or x.get("matchup_pick")
+                if not isinstance(other, dict) or not isinstance(mine, dict) \
+                        or (_f(other.get("model_prob")) or 0.0) < (_f(mine.get("model_prob")) or 0.0):
+                    continue
+                theirs = other
+            lead = [str(t) for t in (x.get("pro") if side == "over" else x.get("con")) or [] if t]
+            x["mixed"] = lead[0] if lead else f"the matchup read leans the {side}"
+            x["mixed_pick"] = {k: theirs.get(k) for k in ONE_VERDICT_KEYS if theirs.get(k) is not None}
+            x["mixed_was"] = x.get("read")
+            x["read"], x["label"] = "neutral", "Neutral"
+            x.pop("spot", None)
+            x["drivers"] = []
+            # The picks on the read's own side go with it: no list, no card line and no ticket can take them now.
+            x.pop("pick", None)
+            x.pop("matchup_pick", None)
+            n += 1
+        return n
+    except Exception as exc:                                 # noqa: BLE001
+        print(f"  ⚠️ one verdict a player not settled for {getattr(c, 'away', '')}@{getattr(c, 'home', '')} ({exc})")
+        return 0
+
+
 def finish(c: Ctx, sections_fns, short_fn) -> dict:
     """The report: every section that has something to say, the short
     version written last from what they found and put first, what changed
@@ -6077,7 +6145,11 @@ def finish(c: Ctx, sections_fns, short_fn) -> dict:
     every other section is written first, so the report's own picks are known
     (its card, its reads, its breakout candidates and fades), and the game's
     three-leg tickets are built from those picks alone before the parlays
-    section, the card's parlay line and the short version say them."""
+    section, the card's parlay line and the short version say them.
+
+    ONE VERDICT A PLAYER first (`one_verdict`): every read agrees with the
+    report's own pick on its player before any section says him."""
+    one_verdict(c)
     built = {}
     for fn in sections_fns:
         if fn is sec_parlays:
