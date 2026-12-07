@@ -396,7 +396,14 @@
 .srk-stagewrap .sg-banner, .scr-stagewrap .sg-banner, .sdm-stagewrap .sg-banner { z-index: 3; }
 .srk-stagewrap .sg-start, .scr-stagewrap .sg-start, .sdm-stagewrap .sg-start { z-index: 4; }
 .srk-now, .scr-now, .sdm-now { margin-top: 8px; }
-.srk-now:empty, .scr-now:empty, .sdm-now:empty { display: none; }
+.srk-now:empty:not([data-sg-held]), .scr-now:empty:not([data-sg-held]), .sdm-now:empty:not([data-sg-held]) {
+  display: none; }
+/* A play's panel held open before the first play (js/simgame.js holdShape) says what goes there. */
+.srk-now[data-sg-held]:empty::before, .scr-now[data-sg-held]:empty::before, .sdm-now[data-sg-held]:empty::before,
+.sft-now[data-sg-held]:empty::before {
+  content: "Each play shows here as the game is played."; display: block; padding: 12px 14px;
+  border-radius: var(--radius); background: var(--panel); color: var(--text-mute); font-size: var(--fs-sm); }
+.sft-now[data-sg-held]:empty::before { content: "Each exchange shows here as the fight goes."; flex: 1; }
 .srk-ice, .scr-floor, .sdm-order { display: flex; flex-direction: column; gap: 10px; }
 .srk-ice-h { margin: 0; }
 .srk-side h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 4px 8px; border-radius: var(--radius-sm);
@@ -475,7 +482,7 @@
 .sft-stagewrap .sg-banner { z-index: 3; }
 .sft-stagewrap .sg-start { z-index: 4; }
 .sft-now { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; min-height: 22px; }
-.sft-now:empty { display: none; }
+.sft-now:empty:not([data-sg-held]) { display: none; }
 .sft-tag { background: var(--c); color: #fff; font-weight: 900; font-size: 11px; padding: 2px 7px; border-radius: 4px; flex: none;
   letter-spacing: .04em; }
 .sft-stamp { color: var(--sg-dim); font-variant-numeric: tabular-nums; flex: none; }

@@ -87,13 +87,20 @@ def _render(index, rec, games, league="nfl"):
     return page, finals
 
 
-def test_the_section_sits_above_the_games_and_lists_our_final_for_each():
+def test_a_tab_of_its_own_lists_our_final_for_each_game():
     got = _render(_index(), _record(), _games())
     if got is None:
         print("      (skipped: no node)")
         return
     page, html = got
-    assert page.index('id="sg-finals"') < page.index('id="sg-record"') < page.index('class="sgl-card"')
+    # a tab of its own beside the games and the record (the games' tab first and open, so nothing lands above them)
+    assert ('<button type="button" role="tab" class="subnav-btn active" data-sgl-tab="games" aria-selected="true">Games'
+            in page)
+    tab = '<button type="button" role="tab" class="subnav-btn" data-sgl-tab="finals" aria-selected="false">'
+    assert tab + "Final scores" in page
+    assert page.index('data-sgl-pane="games"') < page.index('class="sgl-card"') < page.index('data-sgl-pane="finals"')
+    assert '<div class="sgl-pane" data-sgl-pane="finals" hidden><section class="sgr sgf" id="sg-finals">' in page
+    assert page.index('id="sg-finals"') < page.index('id="sg-record"')
     assert "Final scores we recommend" in html
     # our final for a game to come, with who wins how often, and a door to its page
     assert ('<a class="sgf-go" href="#sim/nfl/dal-sea-0104"><b>DAL at SEA</b>' in html
@@ -135,18 +142,20 @@ def test_a_graded_game_is_listed_once_and_a_fight_card_has_no_section():
                          "final": {"away": 20, "home": 33}, "p_home_win": 0.36, "winner": False})
     page, html = _render(_index(), rec, _games())
     assert html.count("<b>GB at NO</b>") == 1 and "on the record once" not in html
-    # nothing to list (no member's index or record): no section
+    # nothing to list (no member's index or record): nothing drawn (the pane says why: paneNote)
     page, html = _render(None, None, _games())
     assert html == "" and 'id="sg-finals"' in page
     page, _ = _render(None, None, [], league="ufc")
-    assert 'id="sg-finals"' not in page
+    assert 'id="sg-finals"' not in page and 'data-sgl-tab="finals"' not in page and 'data-sgl-tab="record"' in page
 
 
 def test_the_page_loads_it_with_the_index_and_the_record():
     i = JS.index("      host.innerHTML = listHTML(league);")
     block = JS[i:JS.index("      return;", i)]
-    assert ("Promise.all([ixP, recP]).then(([ix, rec]) => { if (!appState().simGame) showFinals(host, ix, rec); })"
-            in block)
+    assert "Promise.all([ixP, recP]).then(([ix, rec]) => {" in block
+    assert 'if (!showFinals(host, ix, rec)) paneNote(host.querySelector("#sg-finals"), ' in block
+    assert '"our final score for every game");' in block
+    assert "wireTabs(host);" in block
     css = (ROOT / "web" / "css" / "simgame.css").read_text(encoding="utf-8")
     assert ".sgf-score {" in css and ".sgf-live {" in css
     # a finished game on the board reads final whichever word the board uses

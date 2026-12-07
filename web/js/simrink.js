@@ -393,6 +393,7 @@
     if (stage) stage._rcRedraw = () => paint(st, true);
     paint(st, true);
     renderMore(st);
+    holdPage(st);
     if (st.playing) loop(st);
   }
 
@@ -610,6 +611,19 @@
   }
 
   // ---- what changes as the game plays ----------------------------------------------------------------------------
+  /* THE PAGE KEEPS ITS SHAPE WHILE THE GAME PLAYS (js/simgame.js holdShape, 7 December 2026: Ethan, "the sim
+     pages are very glitch trying too scroll"): the parts that grow as it is played are drawn at a few points of it
+     and held as tall as the tallest from the first play, so nothing under them slides under the reader. */
+  const HOLD = ["#srk-board", ".srk-stagewrap", "#srk-now", "#srk-wp", "#srk-ice", "#srk-cards", "#srk-more"];
+  function holdPage(st) {
+    if (!KIT || typeof KIT.holdShape !== "function" || !st || !st.el) return;
+    const keep = { i: st.i, t: st.t };
+    KIT.holdShape(st.el, HOLD, (f) => {
+      if (f == null) Object.assign(st, keep);
+      else { st.t = f * st.end; st.i = rowAt(st, st.t); }
+      paint(st, true);
+    });
+  }
   function paint(st, full) {
     const sim = st.sim, rows = st.game.plays;
     const now = performance.now();
@@ -655,6 +669,7 @@
     renderCards(st, parts);
     renderControls(st);
     if (st.i >= rows.length - 1 || full) renderSummary(st);
+    if (KIT && typeof KIT.holdTall === "function") KIT.holdTall(st.el, HOLD, () => holdPage(st));
   }
   function lastScore(rows, upto) {
     for (let j = Math.min(upto, rows.length - 1); j >= 0; j--) {

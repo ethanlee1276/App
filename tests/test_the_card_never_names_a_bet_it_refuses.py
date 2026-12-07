@@ -85,6 +85,13 @@ def render(payload, sport="mlb", top=None):
     {_fn("absoluteSrc")}
     {_fn("potdLiveRow")}
     {_fn("potdLiveStrip")}
+    // whether the pick's game has started (7 December 2026: no Bet it once it has): the real ones, read off the
+    // scoreboard and the pick's own kickoff; these cards' picks carry neither, so none has started
+    const _liveAll = {{ all: [] }};
+    {_fn("zonedInstant")}
+    {_fn("gameStartMs")}
+    {_fn("potdPhase")}
+    {_fn("potdDoneStrip")}
     {_fn("potdCallStrip")}
     {APP[APP.index("const POTD_BALL = "):APP.index(chr(10), APP.index("const POTD_BALL = "))]}
     {_fn("potdBallArt")}

@@ -434,6 +434,7 @@
     st.cur = null;
     wire(st);
     paint(st, true);
+    holdPage(st);
     if (st.playing) loop(st);
   }
 
@@ -568,6 +569,19 @@
   }
 
   // ---- what changes as the fight goes ----------------------------------------------------------------------------
+  /* THE PAGE KEEPS ITS SHAPE WHILE THE GAME PLAYS (js/simgame.js holdShape, 7 December 2026: Ethan, "the sim
+     pages are very glitch trying too scroll"): the parts that grow as it is played are drawn at a few points of it
+     and held as tall as the tallest from the first play, so nothing under them slides under the reader. */
+  const HOLD = ["#sft-board", ".sft-stagewrap", "#sft-now", "#sft-wp", "#sft-sofar", "#sft-stats", "#sft-cards", "#sft-feed"];
+  function holdPage(st) {
+    if (!KIT || typeof KIT.holdShape !== "function" || !st || !st.el) return;
+    const keep = { i: st.i, t: st.t };
+    KIT.holdShape(st.el, HOLD, (f) => {
+      if (f == null) Object.assign(st, keep);
+      else { st.t = f * st.end; st.i = rowAt(st, st.t); }
+      paint(st, true);
+    });
+  }
   function paint(st, full, dt) {
     const fi = frameAt(st, st.t), fr = st.frames[fi];
     const now = performance.now();
@@ -587,6 +601,7 @@
     renderCards(st);
     renderFeed(st);
     renderControls(st);
+    if (KIT && typeof KIT.holdTall === "function") KIT.holdTall(st.el, HOLD, () => holdPage(st));
   }
 
   /* The scoreboard: each man, his photo and his significant strikes landed; the round and its clock, and where the

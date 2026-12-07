@@ -1477,6 +1477,7 @@
     sizeCanvas(st);
     renderStatic(st);
     paintAll(st, true);
+    holdField(st);
     startWeather(st);
     if (st.playing) loop(st);
   }
@@ -1753,6 +1754,7 @@
     renderBoxScore(st, counted);
     renderControls(st);
     if (done || st.i === plays.length - 1) renderMore(st, counted);
+    holdTall(st.el, SG_HOLD, () => holdField(st));
   }
 
   /* THE BOX SCORE, AS THE LIVE PAGE'S IS (Ethan, 2026-12-01: "a full player stat chart ... like what we have for the
@@ -1828,7 +1830,7 @@
       // the live page's card lives with the game page (detail.js): fetched once, then drawn
       if (!st._bxsAsked && typeof loadRoom === "function") {
         st._bxsAsked = true;
-        loadRoom("js/detail.js", "css/detail.css").then((ok) => { if (ok && ACTIVE === st) renderBoxScore(st, st.i); });
+        loadRoom("js/detail.js", "css/detail.css").then((ok) => { if (ok && ACTIVE === st) holdField(st); });
       }
       return;
     }
@@ -2199,6 +2201,33 @@
   const overOf = (g, league) => ["post", "final"].includes((g.live || {}).state)
     || (startOf(g) > 0 && Date.now() - startOf(g) > (GAME_HOURS[league] || 4) * 3600e3);
 
+  const SGL_TABS = ["games", "finals", "record"];
+  let _sglTab = "games";
+  // a tab tapped: its pane shown, the others hidden, the choice kept for the list's next redraw
+  function wireTabs(host) {
+    if (!host || host._sglWired) return;
+    host._sglWired = true;
+    host.addEventListener("click", (e) => {
+      const b = e.target && e.target.closest ? e.target.closest("[data-sgl-tab]") : null;
+      if (!b || !host.contains(b)) return;
+      _sglTab = b.dataset.sglTab;
+      host.querySelectorAll("[data-sgl-tab]").forEach((x) => {
+        const on = x.dataset.sglTab === _sglTab;
+        x.classList.toggle("active", on);
+        x.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      host.querySelectorAll("[data-sgl-pane]").forEach((x) => { x.hidden = x.dataset.sglPane !== _sglTab; });
+    });
+  }
+  // a members' pane with nothing to draw: what it holds, for a member, or that there is nothing yet
+  function paneNote(el, what) {
+    if (!el) return;
+    const d = appState().data || {};
+    el.hidden = false;
+    el.innerHTML = d.locked && d.locked.game_reports
+      ? `<p class="sgl-lede">Members see ${what} here. It is part of the subscription.</p>`
+      : `<p class="sgl-lede">Nothing here yet: ${what} fill in as the games are simulated and graded.</p>`;
+  }
   function listHTML(league) {
     const games = boardGames().slice().sort((a, b) => startOf(a) - startOf(b));
     const lede = league === "ufc" ? `<p class="sgl-lede">Every bout on the card is fought 10,000 times, five seconds at a
@@ -2234,12 +2263,24 @@
       : `<p class="sgl-lede">Every game on the board is played 10,000 times, snap by snap, from its line and our
       board's projections. Open one to watch the typical game on the field, with its box score as it builds, the win
       chance after every play and each of our picks counted across all 10,000 games.</p>`;
-    const rec = `<section class="sgr" id="sg-record" hidden></section>`;
-    // every final score we recommend (showFinals), above the games: a fight has no final score
-    const finals = league === "ufc" ? "" : `<section class="sgr sgf" id="sg-finals" hidden></section>`;
+    /* THE PAGE IN THREE TABS (7 December 2026; Ethan: "the sim pages are very glitch trying too scroll"): the record
+       and the final scores land after the list, and they sat above it, so a reader already scrolling the games was
+       pushed down by a thousand pixels when they did. Each is a tab of its own now, drawn into its own pane, and the
+       games' tab never moves under the reader. A fight has no final score, so the UFC's page has no such tab. */
+    const tab = SGL_TABS.includes(_sglTab) && !(league === "ufc" && _sglTab === "finals") ? _sglTab : "games";
+    const tabs = [["games", league === "ufc" ? "Fights" : "Games"], ...(league === "ufc" ? [] : [["finals", "Final scores"]]),
+      ["record", "Record"]];
+    const bar = `<div class="subnav-wrap sgl-tabs"><div class="subnav" role="tablist" aria-label="Sim Games">${tabs.map(([k, t]) =>
+      `<button type="button" role="tab" class="subnav-btn${k === tab ? " active" : ""}" data-sgl-tab="${k}" aria-selected="${
+        k === tab}">${t}</button>`).join("")}</div></div>`;
+    const pane = (k, inner) => `<div class="sgl-pane" data-sgl-pane="${k}"${k === tab ? "" : " hidden"}>${inner}</div>`;
+    const wait = `<p class="sgl-lede sgl-wait">Loading…</p>`;
+    const rec = pane("record", `<section class="sgr" id="sg-record">${wait}</section>`);
+    // every final score we recommend (showFinals): a fight has no final score
+    const finals = league === "ufc" ? "" : pane("finals", `<section class="sgr sgf" id="sg-finals">${wait}</section>`);
     if (!games.length) {
-      return `${lede}${finals}${rec}<p class="empty">${league === "ufc" ? "No card inside the next eight days yet. The list fills when the bouts are priced."
-        : "No games are on the board right now. The list fills as the week's lines post."}</p>`;
+      return `${lede}${bar}${pane("games", `<p class="empty">${league === "ufc" ? "No card inside the next eight days yet. The list fills when the bouts are priced."
+        : "No games are on the board right now. The list fills as the week's lines post."}</p>`)}${finals}${rec}`;
     }
     let day = "", out = "";
     games.forEach((g) => {
@@ -2261,7 +2302,8 @@
         <span class="sgl-go"><span aria-hidden="true">▶</span>${g.fight ? (started ? "Watch the pre-fight sim" : "Watch the fight")
           : started ? "Watch the pregame sim" : "Watch the sim"}</span></a>`;
     });
-    return `${lede}<p class="sgl-progress" id="sgl-progress" hidden></p>${finals}${rec}${out}${day ? "</div>" : ""}`;
+    return `${lede}${bar}${pane("games", `<p class="sgl-progress" id="sgl-progress" hidden></p>${out}${day ? "</div>" : ""}`)}${
+      finals}${rec}`;
   }
   // How the sims have done (members): the record's roll-up, and its newest games one line each.
   const n1 = (x) => (x == null ? "—" : Number(x).toFixed(1));
@@ -2664,15 +2706,16 @@
   const _sgfOpen = new Set();
   function showFinals(host, ix, rec) {
     const el = host.querySelector("#sg-finals");
-    if (!el) return;
+    if (!el) return false;
     const html = finalsHTML(ix, rec);
-    el.hidden = !html;
-    if (!html) return;
+    if (!html) return false;
+    el.hidden = false;
     el.innerHTML = html;
     el.querySelectorAll("details[data-sgf]").forEach((d) => {
       if (_sgfOpen.has(d.dataset.sgf)) d.open = true;
       d.addEventListener("toggle", () => { if (d.open) _sgfOpen.add(d.dataset.sgf); else _sgfOpen.delete(d.dataset.sgf); });
     });
+    return true;
   }
   // What the 10,000 games said, on each card (members): the typical final and who wins how often.
   const HOW_WORDS =["KO/TKO", "submission", "decision", "split decision", "majority decision", "a draw"];
@@ -3388,11 +3431,19 @@
         : league === "nba" || league === "cbb" || league === "wnba" ? "— every game played 10,000 times, possession by possession"
         : "— every game played 10,000 times, snap by snap";
       host.innerHTML = listHTML(league);
+      wireTabs(host);
       const ixP = loadIndex(league), recP = loadRecord(league);
       ixP.then((ix) => { if (!appState().simGame) decorate(host, ix); });
-      recP.then((rec) => { if (!appState().simGame) showRecord(host, rec); });
+      recP.then((rec) => {
+        if (appState().simGame) return;
+        if (rec) showRecord(host, rec);
+        else paneNote(host.querySelector("#sg-record"), "how the sims have done on every graded game");
+      });
       if (league !== "ufc") {
-        Promise.all([ixP, recP]).then(([ix, rec]) => { if (!appState().simGame) showFinals(host, ix, rec); }).catch(() => {});
+        Promise.all([ixP, recP]).then(([ix, rec]) => {
+          if (appState().simGame) return;
+          if (!showFinals(host, ix, rec)) paneNote(host.querySelector("#sg-finals"), "our final score for every game");
+        }).catch(() => {});
       }
       return;
     }
@@ -3665,11 +3716,71 @@
     });
   }
 
+  /* THE PAGE KEEPS ITS SHAPE WHILE A GAME PLAYS (Ethan, 7 December 2026: "the sim pages are very glitch trying too
+     scroll and use the pages"). Measured at a phone's width, every viewer grew as its game played: the NFL's box score
+     from 278 to 863 px, the NBA's cards from 740 to 1,843 and its play panel from nothing to 384, the ballpark's stage
+     by 770. Everything under them slid down every few seconds under the reader's thumb, and an iPhone keeps no place on
+     a page that changes above it. So each part that grows is drawn at a few points of its game (`drawAt(f)`, f the
+     share of the game played; `drawAt(null)` the game as it stands) and held at least as tall as the tallest of them
+     from the first play (`holdShape`), and never shorter than it has been after any draw (`holdTall`); a new width (a
+     phone turned) measures again. A viewer's own state is the viewer's to put back in drawAt(null). */
+  const HOLD_AT = [1, 0.75, 0.5, 0.25];
+  // `more`: a viewer's own extra points, where it knows a part is at its tallest (baseball's longest at-bat)
+  function holdShape(root, sels, drawAt, more) {
+    if (!root || typeof drawAt !== "function") return;
+    const els = sels.map((s) => root.querySelector(s)).filter(Boolean);
+    root._sgHolding = true;
+    root.dataset.sgHoldW = String(root.clientWidth || 0);
+    try {
+      els.forEach((e) => { e.style.minHeight = ""; });
+      const tall = els.map(() => 0);
+      HOLD_AT.concat(Array.isArray(more) ? more : []).forEach((f) => {
+        try { drawAt(f); } catch (err) { return; }
+        els.forEach((e, i) => { tall[i] = Math.max(tall[i], e.offsetHeight); });
+      });
+      drawAt(null);
+      // a held part keeps its room even while it is empty (a play's panel before the tip: css/simgame.css)
+      els.forEach((e, i) => {
+        const h = Math.max(tall[i], e.offsetHeight);
+        e.style.minHeight = h ? `${h}px` : "";
+        if (h) e.dataset.sgHeld = "1"; else delete e.dataset.sgHeld;
+      });
+    } finally {
+      root._sgHolding = false;
+    }
+  }
+  // after a draw: no held part gets shorter than it has been; at a new width, `again` measures afresh
+  function holdTall(root, sels, again) {
+    if (!root || root._sgHolding) return;
+    if (typeof again === "function" && root.dataset.sgHoldW && root.dataset.sgHoldW !== String(root.clientWidth || 0)) {
+      again();
+      return;
+    }
+    sels.forEach((s) => {
+      const e = root.querySelector(s);
+      if (!e) return;
+      const h = e.offsetHeight;
+      if (h > (parseFloat(e.style.minHeight) || 0)) e.style.minHeight = `${h}px`;
+    });
+  }
+  // the NFL's and college's viewer: what grows, and the game drawn at a share of its plays
+  const SG_HOLD = ["#sg-board", "#sg-ticker", "#sg-wp", "#sg-box", "#sg-boxscore", "#sg-more"];
+  function holdField(st) {
+    if (!st || !st.el) return;
+    const keep = { i: st.i, p: st.p, hold: st.hold };
+    const last = st.game.plays.length - 1;
+    holdShape(st.el, SG_HOLD, (f) => {
+      if (f == null) Object.assign(st, keep);
+      else Object.assign(st, { i: Math.round(f * last), p: 1 });
+      paintAll(st, true);
+    });
+  }
+
   window.renderSim = renderSim;
   // the NHL's viewer (js/simrink.js), the NBA's (js/simcourt.js), the UFC's (js/simfight.js) and the MLB's
   // (js/simdiamond.js) draw with these
   const KIT = { loadSim, fileFor, teamInfo, brandColours, mark, lockedHTML: (g) => lockedHTML(g), skippedOf, notYet,
-    startKind, urlKind: () => START_KIND };
+    startKind, urlKind: () => START_KIND, holdShape, holdTall };
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame, pickSims,
     _test: { kindAvgHTML, kindCount, pickTermsOf, pickHits, pickShare, fitKind, winSplit, pickSimsHTML, normName, ruledOutNow, staleOutHTML, banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
@@ -3677,5 +3788,5 @@
       builderHTML, wxPlayWords, wxTagOf,
       buildSlipHTML, fairOdds, ridersOf, showBuilder, slipEntry, SLIP_MARKETS: [...SLIP_MARKETS], sitsHTML, showSits,
       decorate, picksNowHTML, withGameLegs, buildLegWords, movedNote, listHTML, renderBox, touchOf, recapOf,
-      finalsHTML, showFinals } };
+      finalsHTML, showFinals, holdShape, holdTall } };
 })();
