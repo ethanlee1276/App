@@ -176,20 +176,20 @@ def test_the_tracker_says_what_the_sims_expected_and_grades_the_typical_game_onc
     if html is None:
         print("      (skipped: no node)")
         return
-    assert ("final scores called exactly by the typical game</span>"
+    assert ("final scores called exactly by our final</span>"
             "<small class=\"sgr-exp\">the sims expected 0.02</small>") in html
-    assert "of the typical game</span><small class=\"sgr-exp\">the sims expected 0.1</small>" in html
+    assert "of our final</span><small class=\"sgr-exp\">the sims expected 0.1</small>" in html
     assert "likeliest scores</span><small class=\"sgr-exp\">the sims expected 0.03</small>" in html
     assert "right winner</span><small class=\"sgr-exp\">the sims expected 0.6</small>" in html
     assert "hit the final exactly</span><small class=\"sgr-exp\">the sims expected 0.03</small>" in html
     # a small count reads to two places, so it never says "expected 0.0" of a twentieth
     assert "the sims expected 0.0<" not in html and "the sims expected 0.0 " not in html
     # the typical game once: the other kinds apart, said to be ways the game could go
-    assert "<b>the typical game</b>" not in html and "<b>the upset</b>" in html
+    assert "<b>the typical game</b>" not in html and "<b>our final</b>" not in html and "<b>the upset</b>" in html
     assert "Each other sim game shown" in html and "not a forecast" in html
     assert "exact 0 of 1 · close 0 of 1 · the sims expected under 0.01 and 0.05" in html
     # each score beside the sims' own odds on it
-    assert "Typical game: HOU 20, PIT 23 (the sims gave it 2.1% exact, 12% close)" in html
+    assert "Our final: HOU 20, PIT 23 (the sims gave it 2.1% exact, 12% close)" in html
 
 
 def test_what_the_other_tiles_should_come_to():
@@ -254,11 +254,12 @@ def test_the_tracker_says_the_sims_miss_and_any_close():
 
 def test_the_card_and_every_page_say_the_typical_games_final():
     js = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
-    assert "Typical game: <b>${esc(r.away)} ${esc(tp[0])}, ${esc(r.home)} ${esc(tp[1])}</b>" in js
+    # one name for the one score (7 December): the list's card, the finals tab and every page say "Our final"
+    assert "Our final: <b>${esc(r.away)} ${esc(tp[0])}, ${esc(r.home)} ${esc(tp[1])}</b>" in js
     assert "Array.isArray(r.typical)" in js and "typOf(sim)[0]" in js
     for f in ("simgame.js", "simcourt.js", "simrink.js", "simdiamond.js"):
         src = (ROOT / "web" / "js" / f).read_text(encoding="utf-8")
-        assert "Median final:" not in src and "Typical game: ${esc(sim.away)}" in src, f
+        assert "Median final:" not in src and "Our final (the typical game): ${esc(sim.away)}" in src, f
     build = (ROOT / "simgame_build.py").read_text(encoding="utf-8")
     assert 'typical = S_.shown_scores(doc.get("replays")).get("typical")' in build
     assert '| ({"typical": typical} if typical else {})' in build

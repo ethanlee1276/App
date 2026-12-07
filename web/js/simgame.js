@@ -71,7 +71,7 @@
   const kindCount = (sim, kind) => {
     const trials = Number(sim.trials || 10000).toLocaleString();
     const a = ((sim.replays || {})[kind] || {}).avg;
-    return kind === "typical" ? `MEDIAN GAME OF ${trials} SIMS`
+    return kind === "typical" ? `OUR FINAL, FROM ${trials} SIMS`
       : a && a.n ? `${Number(a.n).toLocaleString()} OF ${trials} SIMS` : `ONE OF ${trials} SIMS`;
   };
   function kindAvgHTML(sim, kind) {
@@ -106,7 +106,7 @@
       return `${esc(String(r.p.name || "").split(" ").slice(-1)[0])} <b>${fix(r.v)}</b> ${AVG_STATS[r.s]}${bits.length ? ` (${bits.join(", ")})` : ""}`;
     };
     const n = Number(a.n).toLocaleString();
-    const shown = typical ? "The game shown is the median one."
+    const shown = typical ? "The game shown ends on our final."
       : g.cut != null ? "The game shown is the likeliest of them, at a score books list."
         : "The game shown is the one nearest their middle.";
     return `<div class="sg-avg"><span>${typical ? `On average across all ${n}` : `On average in these ${n}`}: <b>${esc(sim.away)} ${
@@ -1309,7 +1309,7 @@
     const diamond = LG === "mlb";
     const head = ctx.bare ? "" : fight ? `<div class="section-title">Sim fight <span class="sub">— the typical fight of 10,000,
       fought five seconds at a time from tonight’s prices and each man’s numbers</span></div>`
-      : `<div class="section-title">Sim game <span class="sub">— the median of 10,000 simulated games,
+      : `<div class="section-title">Sim game <span class="sub">— our final: the typical game of 10,000 simulations,
       played ${hockey ? "shot by shot from tonight’s line, each team’s shooters and goalies"
         : hoops ? "possession by possession from tonight’s line, each team’s rotation and shooters"
         : diamond ? "pitch by pitch from tonight’s line, both lineups and the starters"
@@ -1426,7 +1426,7 @@
       const c = (sim.replays[k] || {}).cut;
       return c == null ? old : more ? `${c} or more ${more}` : `${c} or fewer ${fewer}`;
     };
-    const kindSub = { typical: "the median of all 10,000", upset: `${dog} wins`, thriller: "by 3 or fewer, or overtime",
+    const kindSub = { typical: typicalSub(sim, "the median of all 10,000"), upset: `${dog} wins`, thriller: "by 3 or fewer, or overtime",
       shootout: kindCut("shootout", "points", "", "the top tenth of scoring"),
       defense: kindCut("defense", "", "points", "the bottom tenth of scoring"),
       blowout: `${fav} by ${(sim.replays.blowout || {}).cut ?? 17} or more` };
@@ -2087,7 +2087,7 @@
           <div class="sg-hist" role="img" aria-label="How often each final margin came up">${bars}
             <i class="sg-hist-line" style="left:${((lineAt + 30.5) / 61 * 100).toFixed(2)}%"></i></div>
           <div class="sg-hist-ax"><span>${esc(codes[0])} by 30+</span><span>tied</span><span>${esc(codes[1])} by 30+</span></div>
-          <p class="sg-quiet">Typical game: ${esc(sim.away)} ${typOf(sim)[0]}, ${esc(sim.home)} ${typOf(sim)[1]} · average ${sim.points.away.toFixed(1)}–${sim.points.home.toFixed(1)}
+          <p class="sg-quiet">Our final (the typical game): ${esc(sim.away)} ${typOf(sim)[0]}, ${esc(sim.home)} ${typOf(sim)[1]} · average ${sim.points.away.toFixed(1)}–${sim.points.home.toFixed(1)}
             (the line says ${sim.implied.away.toFixed(1)}–${sim.implied.home.toFixed(1)})</p></section>
         <section class="sg-panel"><h4>Most common finals</h4><ol class="sg-finals">${finals}</ol></section>
       </div>
@@ -2351,7 +2351,7 @@
   // one game against everything its page showed: the typical score, each sim game, the likeliest scores
   function gameScoresHTML(g, within) {
     const rows = [];
-    if (g.t) rows.push(`<li>The typical game: ${esc(scoreOf(g, g.t))} ${scoreMark(g.t, g.f, within)}</li>`);
+    if (g.t) rows.push(`<li>Our final: ${esc(scoreOf(g, g.t))} ${scoreMark(g.t, g.f, within)}</li>`);
     // the typical game is the typical score above (one score, 7 December): each other kind under it
     Object.entries(g.s || {}).filter(([k]) => k !== "typical" || !g.t).sort((x, y) => kindRank(x[0]) - kindRank(y[0]))
       .forEach(([k, xy]) => rows.push(`<li>${esc(upFirst(watchWords(k) || k))}: ${esc(scoreOf(g, xy))} ${
@@ -2371,10 +2371,10 @@
     // the lists say how many of the graded games they hold where the record keeps only the newest
     const of = (k, n) => (n > k ? `the newest ${k} of ${n}` : `${k} ${k === 1 ? "game" : "games"}`);
     // each count beside what the sims expected it to come to (their own odds, engine/simgame.score_odds)
-    const cells = [[`${t.exact} of ${t.n}`, "final scores called exactly by the typical game", "typ",
+    const cells = [[`${t.exact} of ${t.n}`, "final scores called exactly by our final", "typ",
       expWords(t.exp_exact, t.priced, t.n)],
-      [`${t.close} of ${t.n}`, `both teams within ${within} ${units} of the typical game`, "typ", expWords(t.exp_close, t.priced, t.n)],
-      [`${t.winner} of ${t.n}`, "typical game had the right winner", "typ", expWords(t.exp_winner, t.win_priced, t.n)],
+      [`${t.close} of ${t.n}`, `both teams within ${within} ${units} of our final`, "typ", expWords(t.exp_close, t.priced, t.n)],
+      [`${t.winner} of ${t.n}`, "our final had the right winner", "typ", expWords(t.exp_winner, t.win_priced, t.n)],
       [`${n1(t.side_miss)} ${unit}`, "average miss on a team's score", "typ", missWords(t, unit)]];
     // EVERY SCORE WE SHOW (3 December; Ethan: "we show like 6 different sims so we need too be tracking every
     // score we reccomend"): each game a page plays (the typical game, the upset, the nail-biter...) and its list of
@@ -2399,8 +2399,8 @@
       return (th > ta) === (fh > fa) ? " · right winner" : " · wrong winner";
     };
     const open = [];
-    if (typ.length) open.push(openRow("The typical score, game by game", esc(of(typ.length, t.n)),
-      typ.map((g) => scoreLine(g, "Typical game", g.t, within, esc(winWords(g)), "typical")).join(""), "typ"));
+    if (typ.length) open.push(openRow("Our final, game by game", esc(of(typ.length, t.n)),
+      typ.map((g) => scoreLine(g, "Our final", g.t, within, esc(winWords(g)), "typical")).join(""), "typ"));
     if (all.length) open.push(openRow("Every sim game shown, game by game", esc(of(all.length, sh.n)),
       all.map((g) => `<li class="sgr-game"><b>${gameHead(g)}</b><span>Final: ${esc(scoreOf(g, g.f))}</span>${
         gameScoresHTML(g, within)}</li>`).join(""), "all"));
@@ -2421,7 +2421,7 @@
           : `<li class="sgr-game"><b>${head}</b><span>${sub}</span></li>`;
       }).join("") : "";
     // the games called exactly, each opening on everything its page showed
-    const called = (t.exact_games || []).map((g) => [...g, "the typical game"])
+    const called = (t.exact_games || []).map((g) => [...g, "our final"])
       .concat(((sh || {}).hits || []).filter((g) => g[5] !== "typical")
         .map((g) => [g[0], g[1], g[2], g[3], g[4], watchWords(g[5]) || g[5]]))
       .concat(((lk || {}).hits || []).map((g) => [...g, "our likeliest scores"]))
@@ -2733,7 +2733,7 @@
         const who = t.winner === 0 ? r.a : t.winner === 1 ? r.b : "";
         const how = HOW_WORDS[t.method] || "";
         const when = t.method != null && t.method < 2 ? `, round ${t.round} (${clockText(t.secs)})` : "";
-        slot.innerHTML = `<span class="sgl-said">Typical fight: <b>${who ? `${esc(lastOf(who))} by ${esc(how)}${esc(when)}` : "a draw"}</b>
+        slot.innerHTML = `<span class="sgl-said">Our call: <b>${who ? `${esc(lastOf(who))} by ${esc(how)}${esc(when)}` : "a draw"}</b>
           · ${esc(lastOf(pa >= pb ? r.a : r.b))} wins ${pct(Math.max(pa, pb))}</span><span class="sgl-bar" aria-hidden="true"><i
           style="flex:${pa.toFixed(3)};background:#e0303e"></i><i style="flex:${pb.toFixed(3)};background:#2f7bf6"></i></span>`;
       });
@@ -2750,7 +2750,7 @@
       const [cA, cH] = brandColours(teamInfo(r.away), teamInfo(r.home));
       // a questionable starter's game is played both ways (showSits): the list says so
       const sits = (r.sits || []).filter((m) => m && m.starter);
-      slot.innerHTML = `<span class="sgl-said">Typical game: <b>${esc(r.away)} ${esc(tp[0])}, ${esc(r.home)} ${esc(tp[1])}</b>
+      slot.innerHTML = `<span class="sgl-said">Our final: <b>${esc(r.away)} ${esc(tp[0])}, ${esc(r.home)} ${esc(tp[1])}</b>
         · ${esc(fav)} wins ${pct(pF)}</span><span class="sgl-bar" aria-hidden="true"><i style="flex:${(1 - pH).toFixed(3)};background:${esc(cA)}"></i><i
         style="flex:${pH.toFixed(3)};background:${esc(cH)}"></i></span>${sits.length ? `<span class="sgl-sits">Also played if ${
         esc(sits.map((m) => m.starter).join(" or "))} sits</span>` : ""}`;
@@ -3763,6 +3763,15 @@
       if (h > (parseFloat(e.style.minHeight) || 0)) e.style.minHeight = `${h}px`;
     });
   }
+  /* THE TYPICAL GAME'S TAB SAYS OUR FINAL (7 December 2026): the tab read "the median of all 10,000" while the list,
+     the record and the page's own game call the typical game's final "our final", the one score we recommend; the tab
+     says that score now, in every league's viewer (KIT.typicalSub). `old` where a file carries no typical game. */
+  function typicalSub(sim, old) {
+    const t = ((sim && sim.replays) || {}).typical || {};
+    const a = Number(t.away), h = Number(t.home);
+    return Number.isFinite(a) && Number.isFinite(h) && t.away != null && t.home != null
+      ? `our final: ${sim.away} ${a}, ${sim.home} ${h}` : old;
+  }
   // the NFL's and college's viewer: what grows, and the game drawn at a share of its plays
   const SG_HOLD = ["#sg-board", "#sg-ticker", "#sg-wp", "#sg-box", "#sg-boxscore", "#sg-more"];
   function holdField(st) {
@@ -3780,7 +3789,7 @@
   // the NHL's viewer (js/simrink.js), the NBA's (js/simcourt.js), the UFC's (js/simfight.js) and the MLB's
   // (js/simdiamond.js) draw with these
   const KIT = { loadSim, fileFor, teamInfo, brandColours, mark, lockedHTML: (g) => lockedHTML(g), skippedOf, notYet,
-    startKind, urlKind: () => START_KIND, holdShape, holdTall };
+    startKind, urlKind: () => START_KIND, holdShape, holdTall, typicalSub };
 
   window.QBSim = { mount, fileFor, boxThrough, words, frame, pickSims,
     _test: { kindAvgHTML, kindCount, pickTermsOf, pickHits, pickShare, fitKind, winSplit, pickSimsHTML, normName, ruledOutNow, staleOutHTML, banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,

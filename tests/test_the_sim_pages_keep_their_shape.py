@@ -114,7 +114,7 @@ def test_every_viewer_holds_its_growing_parts():
     assert 'const SG_HOLD = ["#sg-board", "#sg-ticker", "#sg-wp", "#sg-box", "#sg-boxscore", "#sg-more"];' in sg
     assert "    paintAll(st, true);\n    holdField(st);\n    startWeather(st);" in sg
     assert "    holdTall(st.el, SG_HOLD, () => holdField(st));\n  }" in sg
-    assert "startKind, urlKind: () => START_KIND, holdShape, holdTall };" in sg
+    assert "startKind, urlKind: () => START_KIND, holdShape, holdTall, typicalSub };" in sg
     want = {"simcourt": ["#scr-board", ".scr-stagewrap", "#scr-now", "#scr-wp", "#scr-floor", "#scr-cards",
                          "#scr-more"],
             "simrink": ["#srk-board", ".srk-stagewrap", "#srk-now", "#srk-wp", "#srk-ice", "#srk-cards", "#srk-more"],

@@ -153,11 +153,11 @@ def test_the_page_says_each_kinds_count_and_average():
     r = subprocess.run([node, "-"], input=prog, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     got = json.loads(r.stdout)
-    assert got["c"] == ["MEDIAN GAME OF 10,000 SIMS", "4,214 OF 10,000 SIMS", "ONE OF 10,000 SIMS"]
+    assert got["c"] == ["OUR FINAL, FROM 10,000 SIMS", "4,214 OF 10,000 SIMS", "ONE OF 10,000 SIMS"]
     typ, up, shoot, none = got["h"]
     assert "On average across all 10,000: <b>MEM 106.0, DET 109.6</b>" in typ
     assert "Cunningham <b>26.0</b> pts (line 25.5)" in typ and "Morant <b>24.1</b> pts (line 24.5)" in typ
-    assert "The game shown is the median one." in typ
+    assert "The game shown ends on our final." in typ
     assert "On average in these 4,214: <b>MEM 112.3, DET 106.1</b>" in up
     assert "Morant <b>29.8</b> pts (24.1 in all, line 24.5)" in up and "Cunningham <b>23.1</b> pts" in up
     assert "ast" not in up.split("Morant")[1].split("·")[0], "a line that hardly moved is left out"

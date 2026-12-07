@@ -1412,7 +1412,7 @@ def test_in_a_browser_the_viewer_plays_the_game():
                         return {href: a && a.getAttribute('href'), said: (b.querySelector('.sgl-sim') || {}).textContent || ''};
                     }""")
                     assert listed["href"] == "#sim/nfl/awy-hom-1207", listed
-                    assert "Typical game" in listed["said"] and f"HOM {out['median']['home']}" in listed["said"], listed
+                    assert "Our final" in listed["said"] and f"HOM {out['median']['home']}" in listed["said"], listed
                     opened = page.evaluate("""async () => {
                         state.simGame = 'awy-hom-1207';
                         await renderSim();

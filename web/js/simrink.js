@@ -47,7 +47,7 @@
   const kindCount = (sim, kind) => {
     const trials = Number(sim.trials || 10000).toLocaleString();
     const a = ((sim.replays || {})[kind] || {}).avg;
-    return kind === "typical" ? `MEDIAN GAME OF ${trials} SIMS`
+    return kind === "typical" ? `OUR FINAL, FROM ${trials} SIMS`
       : a && a.n ? `${Number(a.n).toLocaleString()} OF ${trials} SIMS` : `ONE OF ${trials} SIMS`;
   };
   function kindAvgHTML(sim, kind) {
@@ -82,7 +82,7 @@
       return `${esc(String(r.p.name || "").split(" ").slice(-1)[0])} <b>${fix(r.v)}</b> ${AVG_STATS[r.s]}${bits.length ? ` (${bits.join(", ")})` : ""}`;
     };
     const n = Number(a.n).toLocaleString();
-    const shown = typical ? "The game shown is the median one."
+    const shown = typical ? "The game shown ends on our final."
       : g.cut != null ? "The game shown is the likeliest of them, at a score books list."
         : "The game shown is the one nearest their middle.";
     return `<div class="sg-avg"><span>${typical ? `On average across all ${n}` : `On average in these ${n}`}: <b>${esc(sim.away)} ${
@@ -341,7 +341,8 @@
       const c = (sim.replays[k] || {}).cut;
       return c == null ? old : more ? `${c} or more ${more}` : `${c} or fewer ${fewer}`;
     };
-    const kindSub = { typical: `the median of all ${Number(sim.trials || 10000).toLocaleString()}`, upset: `${dog} wins`, thriller: "one goal, or extra time",
+    const kindSub = { typical: (KIT && KIT.typicalSub ? KIT.typicalSub(sim, "") : "")
+      || `the median of all ${Number(sim.trials || 10000).toLocaleString()}`, upset: `${dog} wins`, thriller: "one goal, or extra time",
       goalfest: kindCut("goalfest", "goals", "", "the top tenth of goals"),
       duel: kindCut("duel", "", "goals", "the bottom tenth of goals"),
       blowout: `${fav} by ${(sim.replays.blowout || {}).cut ?? 4} or more`,
@@ -1027,7 +1028,7 @@
         <section class="sg-panel"><h4>Final margin <small>each bar a final margin; the shown game is lit</small></h4>
           <div class="sg-hist srk-hist" role="img" aria-label="How often each final margin came up">${bars}</div>
           <div class="sg-hist-ax"><span>${esc(codes[0])} by 6+</span><span>level</span><span>${esc(codes[1])} by 6+</span></div>
-          <p class="sg-quiet">Typical game: ${esc(sim.away)} ${typ[0]}, ${esc(sim.home)} ${typ[1]} · average ${Number(sim.points.away).toFixed(2)}–${Number(sim.points.home).toFixed(2)}</p></section>
+          <p class="sg-quiet">Our final (the typical game): ${esc(sim.away)} ${typ[0]}, ${esc(sim.home)} ${typ[1]} · average ${Number(sim.points.away).toFixed(2)}–${Number(sim.points.home).toFixed(2)}</p></section>
         <section class="sg-panel"><h4>Total goals <small>over ${total.toFixed(1)} in green; the shown game is lit</small></h4>
           <div class="sg-hist srk-hist" role="img" aria-label="How often each total came up">${tbars}</div>
           <div class="sg-hist-ax"><span>0</span><span>6</span><span>12+</span></div></section>

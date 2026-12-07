@@ -102,11 +102,11 @@ def test_every_tile_and_kind_opens_on_its_games():
     for key in ("typ", "all", "likely", "graded"):
         assert f'data-sgr-open="{key}"' in html and f'data-sgr-list="{key}"' in html, key
     assert html.count('data-sgr-open="typ"') == 4 and html.count('data-sgr-open="graded"') == 3
-    assert "<summary><b>The typical score, game by game</b><span>3 games</span>" in html
+    assert "<summary><b>Our final, game by game</b><span>3 games</span>" in html
     # the typical score against each final, the winner said
-    assert "<span>Typical game: HOU 20, PIT 23</span><span>Final: HOU 10, PIT 13 " in html
+    assert "<span>Our final: HOU 20, PIT 23</span><span>Final: HOU 10, PIT 13 " in html
     assert "✗ missed</em> · right winner" in html
-    assert ("<span>Typical game: NYG 17, NE 21</span><span>Final: NYG 17, NE 20 "
+    assert ("<span>Our final: NYG 17, NE 21</span><span>Final: NYG 17, NE 20 "
             "<em class=\"sgr-push\">close</em>") in html
     # each kind of sim game shown opens on every game it was shown in: what it showed, the final, how near
     assert "<summary><b>the blowout</b><span>exact 1 of 2 · close 1 of 2</span></summary>" in html

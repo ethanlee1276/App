@@ -335,6 +335,18 @@
       <g id="sft-fx-${u}"></g>${man(0)}${man(1)}</svg>`;
   }
 
+  /* OUR CALL ON THE TAB (7 December 2026): the typical fight's tab said "the median of all 10,000", where the list's
+     card calls the same fight "Our call: Jones by KO/TKO, round 2"; the tab says that call now. The typical fight is
+     the favourite winning his likeliest way (engine/simfight.kinds), nearest that way's middle. */
+  function callSub(sim) {
+    const g = ((sim && sim.replays) || {}).typical || {};
+    if (g.winner == null) return "";
+    if (g.method === DRAW) return "our call: a draw";
+    const who = lastName([sim.a, sim.b][Number(g.winner) === 1 ? 1 : 0]);
+    const how = g.method === KO ? "KO/TKO" : g.method === SUBM ? "submission" : "decision";
+    return `our call: ${who} by ${how}${g.method === KO || g.method === SUBM ? `, round ${Number(g.round) || 1}` : ""}`;
+  }
+
   /* THE FIGHT IN BRIEF (2026-12-02, as js/simgame.js recapOf): the fight shown in a sentence or two — who won, how and
      when (or the judges' cards), and the strikes, knockdowns, takedowns and control that told it, off the fight's own
      stat lines. Closed under the octagon until opened: it tells the ending. */
@@ -377,7 +389,8 @@
     ACTIVE = st;
     const kinds = KINDS.filter(([k]) => sim.replays[k]);
     const fav = sim.p_a_win >= sim.p_b_win ? sim.a : sim.b, dog = fav === sim.a ? sim.b : sim.a;
-    const kindSub = { typical: `the median of all ${Number(sim.trials || 10000).toLocaleString()}`, upset: `${lastName(dog)} wins`,
+    const kindSub = { typical: callSub(sim) || `the median of all ${Number(sim.trials || 10000).toLocaleString()}`,
+      upset: `${lastName(dog)} wins`,
       knockout: "it ends by KO/TKO", submission: "it ends by submission", decision: "it goes to the cards",
       war: "a split decision or a slugfest", early: "a first-round finish" };
     const title = (k) => (KINDS.find(([x]) => x === k) || [, ""])[1];
@@ -386,7 +399,7 @@
       <div class="sg sft" style="--sg-a:${CORNER[0]};--sg-h:${CORNER[1]}">
         <div class="sg-top">
           <div class="sg-brand"><span class="sg-dot"></span><b>${st.kind === "typical" ? "THE TYPICAL FIGHT" : esc(title(st.kind)).toUpperCase()}</b>
-            <small>${st.kind === "typical" ? "MEDIAN FIGHT OF" : "ONE OF"} ${n} SIMS</small></div>
+            <small>${st.kind === "typical" ? "OUR CALL, FROM" : "ONE OF"} ${n} SIMS</small></div>
           <div class="sg-board" id="sft-board"></div>
           <div class="sg-kinds" role="tablist" aria-label="Which simulated fight">${kinds.map(([k, t]) => `<button type="button" role="tab"
             class="sg-kind${k === st.kind ? " on" : ""}" data-sft-kind="${k}" aria-selected="${k === st.kind}">${esc(t)}<small>${esc(kindSub[k] || "")}${
@@ -911,5 +924,6 @@
   }
 
   window.QBSimFight = { mount, build,
-    _test: { framesOf, frameAt, rowAt, words, bannerFor, stateFor, statsHTML, lastName, spellStart, recapOf } };
+    _test: { framesOf, frameAt, rowAt, words, bannerFor, stateFor, statsHTML, lastName, spellStart, recapOf,
+      callSub } };
 })();
