@@ -43,13 +43,14 @@ more, none added).
   docs/SIM_DATA_AUDIT.md 2b and 2k have the measurements. Scratch scripts: $SP/ideas/drives (league.py, sims.py,
   lstate.py, sstate.py, fourth.py, gofit.py, keys.py) and $SP/ideas/hold2 (measure.py, stail.py, ltail.py, kcheck.py).
 
-Reads first: the heartbeat's commit (876fbdc9 once 1161 pushes) and every NFL game replayed at VERSION 21; the NBA's
-`closes` (simgame_nba) at its next pass; the zones / rinkmap verdicts after the first daily measure.
+Reads first: the heartbeat's commit (d9de24f8 or later once gate 1185 pushes) and every NFL game replayed at VERSION
+25; the hockey games with a scorer pick played again to count it (simgame_nhl `why` carries "picks"); the zones /
+rinkmap verdicts after the first daily measure.
 
 The sim work next, in order (docs/SIM_DATA_AUDIT.md has each one's measurement):
-  1. NBA (2f): once simgame_nba carries `closes`, decide RUBBER. The margin's sd about the close at 13.5 or more: the
-     12-point cap (sd 14.0, kurtosis 3.28, together +0.30); about 12.5: the band stays and the tails want another
-     mechanism (garbage time's benches). College basketball read 12.28 with kurtosis 2.81 (thin tails like the sims').
+  1. NBA (2f): decided on 7 December (engine/simcourt RUBBER_CAPS: the pull stops at a 14-point lead; margin sd
+     13.46 against the closes' 13.36 on 229 games). Left: the NBA total spreads 18.9 against the closes' 17.65;
+     read again at 500 games (the heartbeat's simgame_nba `closes`).
   2. NFL drives (2b's rest): the sims run 10.8 drives a side (the league's 10.35) at 5.85 snaps (6.02), with more
      turnovers (11.7% of drives, 10.3%) and turnovers on downs (7.4%, 5.9%), and a snap a side more (62.2, 61.1).
   3. NFL late game (audit 2c): the catch to the sticks and the drill's catches are in (VERSION 25, 7 December);
