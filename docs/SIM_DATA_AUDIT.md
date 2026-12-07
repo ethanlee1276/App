@@ -508,6 +508,20 @@ built; the club rate stands.
    touchdown 29.5%, before 29.3%, the league's 37.5% in 2022-26; behind 1-3 14.9%, 9.6%, 22.7%) while margins of
    three fell to 12.0% from 13.7% and of seven rose to 8.6% from 7.7%: held back again. The comebacks' gap is the
    late passing game's (2c), not the clock's.
+   Measured again on 7 December (VERSION 25; scratch drives/explode.py, passes.py, passes_routed.py): the suite's
+   match (4,000 games at four prices) runs 10.73 drives a side at 5.74 snaps a drive against the league's 10.34
+   and 5.91 (2024-26), three-and-outs the same (21.0%, 21.1%), first downs a snap the same (0.295, 0.291), runs
+   band for band the league's, and dropbacks end as the league's do (sacked 6.5%, 6.7%; picked 2.1%, 2.0%;
+   incomplete 30.4%, 30.3%; caught 61.1%, 61.0%). Where they part is a catch's yards: the suite's match has no
+   route chart, so every catch is the plain draw (his yards a catch times a gamma of shape 1.6 spliced to a
+   lognormal tail), and it stops 1.1% of catches at or behind the line (the league's 4.6%) and leaves 18.0% at
+   one to three yards (11.2%), with 36.6% at four to nine (40.7%): short catches that stall a drive. The routed
+   draw (the route chart fixture, 1,200 games) is at the league's on both ends (4.8%, 12.1%), so the NFL's
+   charted receivers are not it; the plain draw plays every college catch, an NFL receiver off the chart and
+   every game the suite measures the NFL on. Next: the plain draw's body by position (a back's and a tight
+   end's screens and flats stopped at the line), fitted to the league's catches over each receiver's own yards
+   a catch, college's own from its play-level stats; then the drives and the key numbers read again, the
+   suite's late-game tests with them.
 2c. The NFL's key numbers, the rest of the way (three 13.1% against the league's 15%, seven 8.4% against 7.7%,
    with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
    two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against

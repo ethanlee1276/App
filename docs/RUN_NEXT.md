@@ -51,8 +51,12 @@ The sim work next, in order (docs/SIM_DATA_AUDIT.md has each one's measurement):
   1. NBA (2f): decided on 7 December (engine/simcourt RUBBER_CAPS: the pull stops at a 14-point lead; margin sd
      13.46 against the closes' 13.36 on 229 games). Left: the NBA total spreads 18.9 against the closes' 17.65;
      read again at 500 games (the heartbeat's simgame_nba `closes`).
-  2. NFL drives (2b's rest): the sims run 10.8 drives a side (the league's 10.35) at 5.85 snaps (6.02), with more
-     turnovers (11.7% of drives, 10.3%) and turnovers on downs (7.4%, 5.9%), and a snap a side more (62.2, 61.1).
+  2. NFL drives (2b's rest): the sims run 10.7 drives a side (the league's 10.34) at 5.74 snaps (5.91). Measured
+     on 7 December: three-and-outs, first downs a snap, runs and how dropbacks end are the league's; a catch's
+     yards are not, on the plain draw (no route chart: every college catch, an NFL receiver off the chart, the
+     suite's match): 1.1% stopped at or behind the line (the league's 4.6%), 18.0% at one to three yards
+     (11.2%). The routed draw is the league's (4.8%, 12.1%). Next: the plain draw's body by position
+     (docs/SIM_DATA_AUDIT.md 2b), then drives and key numbers read again.
   3. NFL late game (audit 2c): the catch to the sticks and the drill's catches are in (VERSION 25, 7 December);
      left: a side behind 4-8's late drives end on downs more than the league's (33% against 25-34%), and the
      late timeouts by the league's chart (held back twice: margins of seven rose).
