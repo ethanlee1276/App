@@ -6234,6 +6234,10 @@ def _background_refresher(interval: int) -> None:
         # page and a reader on the NFL page were shown different "picks
         # of the day" and neither was the day's.
         _write_day_top_pick()
+        # …AND THE SIMPLIFIED VIEW'S FEED (Ethan, 7 December 2026): every
+        # league's best parlays and picks on one list, read off the same
+        # boards once they have all had their turn (engine/simplefeed).
+        _write_simple_feed()
         # AND REWIND THE WRITE-AHEAD LOG BEFORE GOING IDLE. See
         # `_checkpoint_wal` — this is the one moment in the cycle when
         # every build has finished writing, which is the only moment a
@@ -6505,6 +6509,45 @@ def _write_day_top_pick() -> None:
         _gate.publish(top, web / "day_top_pick.json", "day_top_pick.json")
     except Exception as exc:                                  # noqa: BLE001
         print(f"  ⚠️  day top pick not written: {type(exc).__name__}: {exc}")
+
+
+def _write_simple_feed() -> None:
+    """web/data/simple_feed.json: the Simplified View's feed (engine/simplefeed), every league's best parlays and
+    picks still to play, off each board's full private copy (`gate.board_source`, as the day's top pick reads
+    them), through the gate (its `parlays` and `picks` are paid keys). A league whose season is over is left out,
+    as its Pick of the Day card is. Never fatal; a board it cannot read is named in the file's `missing`."""
+    try:
+        from engine import gate as _gate, simplefeed
+        try:
+            over = set((_seasons_public() or {}).get("over") or [])
+        except Exception:                                     # noqa: BLE001 — every league read then
+            over = set()
+        boards: dict = {}
+        for sport in simplefeed.LEAGUES:
+            if sport in over or sport not in BOARD_FILES:
+                continue
+            try:
+                with open(_gate.board_source(ROOT / BOARD_FILES[sport]), encoding="utf-8") as fh:
+                    boards[sport] = json.load(fh)
+            except FileNotFoundError:
+                continue
+            except Exception:                                 # noqa: BLE001 — mid-write or corrupt: named, not fatal
+                boards[sport] = None
+        feed = simplefeed.build(boards)
+        _gate.publish(feed, ROOT / "web" / "data" / "simple_feed.json", "simple_feed.json")
+        _simple_feed_said(simplefeed.summary(feed))
+    except Exception as exc:                                  # noqa: BLE001
+        print(f"  ⚠️  simple feed not written: {type(exc).__name__}: {exc}")
+
+
+#: The feed's last line, said again only when it changes (the cycle runs every minute).
+_SIMPLE_FEED_LINE = [""]
+
+
+def _simple_feed_said(line: str) -> None:
+    if line != _SIMPLE_FEED_LINE[0]:
+        _SIMPLE_FEED_LINE[0] = line
+        print(f"  {line}")
 
 
 def _attach_potd_results(top: dict, results: dict) -> None:

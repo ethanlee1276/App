@@ -813,6 +813,12 @@ def test_the_pages_open_behind_the_wall_have_a_way_back():
                       # bar there, no wall screen, no lock on its menu entry
                       # (test_the_free_side_opens_the_facts).
                       "standings", "rosters", "injuries", "weather", "team", "race",
+                      # 2026-12-07: the Simplified View's feed. Its parlays and
+                      # picks are paid keys on disk; a free reader sees the day's
+                      # free Top Pick, each league's counts and the plans, with
+                      # the bar's Advanced switch and Get picks as the way round
+                      # (tests/test_the_simplified_view_feed.py, in a browser).
+                      "simple",
                       # 2026-11-05 (Ethan: "do all of them"): the Lab, with
                       # its public summary only. Way back confirmed in a
                       # browser as a free account: the Lab drawn, not the plans

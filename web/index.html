@@ -277,6 +277,14 @@
            app.js rather than sitting here, because the markup is served
            to signed-in and signed-out alike and only the browser knows
            which one is reading it. -->
+      <!-- THE TWO VIEWS (Ethan, 7 December 2026: "Kelly's Book Simplified View and Kelly's Book Advanced View
+           ... the same app but two different views"). This names the view a tap goes to; app.js applyViewMode
+           sets its words, and the reader's choice is remembered on this device. -->
+      <!-- …and, in the Simplified View on a page its feed opened (a game), the way back to the feed. -->
+      <a class="mode-pill mode-feed" id="mode-feed" href="#simple" hidden><span aria-hidden="true">←</span> Feed</a>
+      <button class="mode-pill" id="mode-switch" type="button"
+              title="Switch to Qellys Book Simplified View: one feed of the best picks and parlays"
+              aria-label="Switch to Qellys Book Simplified View: one feed of the best picks and parlays">Simple</button>
       <button class="meta-ico nav-acct" id="nav-acct" title="Your account" aria-label="Your account">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
       </button>
@@ -327,6 +335,13 @@
     <div class="sb-greet">
       <span id="sb-hi">Welcome</span>
       <b id="sb-name">to the Book</b>
+    </div>
+    <!-- The two views, side by side in the menu: the Simplified View's feed, or the whole site (app.js setViewMode). -->
+    <div class="sb-mode" role="group" aria-label="Qellys Book view">
+      <button type="button" class="sb-mode-btn" data-mode-pick="simple" aria-pressed="false">
+        <b>Simplified View</b><span>One feed of the best picks and parlays, every sport</span></button>
+      <button type="button" class="sb-mode-btn" data-mode-pick="advanced" aria-pressed="true">
+        <b>Advanced View</b><span>Every page, board and tool</span></button>
     </div>
 
     <!-- THE THREE THAT ARE NOT LEAGUES, AT THE TOP, 2026-09-10.
@@ -1372,6 +1387,12 @@
       </div>
       <div id="bestparlays-body"></div>
     </section>
+
+    <!-- QELLYS BOOK SIMPLIFIED VIEW (Ethan, 7 December 2026: "think of Coinbase and Coinbase Advanced ... a feed
+         with the best parlays and picks listed at the top ... all sports included"). One scrolling feed of every
+         league's best parlays and picks (renderSimple, js/simple.js, from data/simple_feed.json); the site around
+         it steps aside in the Simplified View (styles.css body.simple-mode). -->
+    <section class="view" id="view-simple"></section>
 
     <!-- Sim Games: every game on the league's board played 10,000 times (renderSim, js/simgame.js). #sim lists them;
          #sim/<league>/<game> plays one, with its box score and our picks counted across the games. -->

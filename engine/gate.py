@@ -595,6 +595,9 @@ KNOWN_BOARDS = (
     # league's card beside it, written by the refresh cycle rather than by
     # a build (launch._write_day_top_pick). Mixed: see MIXED_FILES.
     "day_top_pick.json",
+    # The Simplified View's feed (engine/simplefeed, 7 December 2026), written
+    # by the refresh cycle beside the day's top pick. Mixed: see MIXED_FILES.
+    "simple_feed.json",
 )
 
 #: Boards that are neither wholly free nor wholly paid: a free schedule and
@@ -616,6 +619,9 @@ MIXED_FILES = (
     # The day's top pick and every league's Pick of the Day: free picks,
     # members' leans and best bets (`free_top_pick`).
     "day_top_pick.json",
+    # The Simplified View's feed: each league's counts, next game and next
+    # post free; its `parlays` and `picks` are paid keys everywhere (PAID_KEYS).
+    "simple_feed.json",
     # Each row's points are free and its workings paid, per row rather than
     # per key: ROW_PAID_KEYS_BY_FILE.
     "fantasy_week.json", "fantasy_nba.json", "fantasy_wnba.json", "fantasy_nhl.json",

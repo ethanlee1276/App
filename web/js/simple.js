@@ -1,0 +1,356 @@
+/* QELLYS BOOK SIMPLIFIED VIEW — the feed (js/simple.js, loaded the first time it opens, with css/simple.css).
+
+   Ethan, 7 December 2026: "We can have a mode called Kelly's Book Simplified View and Kelly's Book Advanced View.
+   Kind of think of Coinbase and Coinbase Advanced, how it's the same app but two different views ... a more
+   simplified view for the site, which would be just being able to scroll up and down kind of like Instagram, and it
+   will be a feed with the best parlays and picks listed at the top ... all sports included. So we could have the
+   best NFL parlay and best NHL parlay in the same spot up top, and you scroll through kind of like a feed to find the
+   best picks and parlays."
+
+   ONE FILE, EVERY LEAGUE (engine/simplefeed, web/data/simple_feed.json, written each refresh cycle): each league's
+   posted report parlays in its Best Parlays order and its Most Likely picks in that board's order. The page weaves
+   them into one column: the day's Top Pick first (free, as on every Home), then each league's best parlay, then each
+   league's best pick, then the rest in rounds (each league's second parlay and second pick, then the third ...), so
+   the scroll moves through every sport rather than finishing one before the next. A row of leagues (the stories row)
+   narrows it to one league; Everything, Parlays or Picks narrows it to one kind. Cards come a page at a time as the
+   reader nears the end. A game under way leaves the feed by its own clock, between refreshes too.
+
+   Each card says, plainly: the league and the game, when it starts in the reader's zone, what to bet, our chance,
+   the price, the book, why (one tap), Bet it (the site's own sheet: a parlay's whole slip where a book holds every
+   leg, js/report.js parlayBet), and the game's full page. A reader without a plan is told how many parlays and picks
+   each league has and where the plans are, as every locked board says. */
+
+const SF_LEAGUES = ["nfl", "cfb", "mlb", "nba", "cbb", "wnba", "nhl"];
+//: Cards drawn at a time; the next page is drawn as the reader nears the end.
+const SF_PAGE = 10;
+//: The feed is asked for again this often while it is on screen (the cycle writes it about once a minute).
+const SF_POLL_MS = 90 * 1000;
+const SF_KINDS = [["all", "Everything"], ["parlays", "Parlays"], ["picks", "Picks"]];
+let _sf = { data: null, at: 0, league: "all", kind: "all", shown: SF_PAGE, order: [], bets: [], timer: null,
+            seen: null, io: null };
+
+const sfPct = (x) => `${Math.round(100 * Number(x || 0))}%`;
+const sfOdds = (o) => { const n = Number(o); return Number.isFinite(n) && n ? (n > 0 ? `+${n}` : `−${Math.abs(n)}`) : ""; };
+const sfLabel = (s) => ({ nfl: "NFL", cfb: "CFB", mlb: "MLB", nba: "NBA", cbb: "NCAAB", wnba: "WNBA", nhl: "NHL" })[s]
+  || String(s || "").toUpperCase();
+const sfLogo = (s) => ((typeof SPORT_META !== "undefined" && SPORT_META[s]) || {}).logo || "";
+const sfStarted = (c) => { const t = Date.parse((c || {}).starts_at || ""); return Number.isFinite(t) && t <= Date.now(); };
+const sfTeam = (s, a) => (typeof teamNameIn === "function" ? teamNameIn(s, a) : String(a || ""));
+
+/* A leg or a pick in words: "Bo Horvat", "under 0.5 goals" (a scorer "to score a goal"; a game line its label). */
+function sfWhat(l) {
+  const m = String(l.market || "");
+  const down = ["UNDER", "NO"].includes(String(l.side || "").toUpperCase());
+  const num = (x) => { const v = Number(x); return Number.isInteger(v) ? String(v) : v.toFixed(1); };
+  const score = { anytime_td: "to score a touchdown", anytime_goal: "to score a goal", goals: "to score a goal",
+                  first_td: "to score the first touchdown" }[m];
+  if (l.kind === "game" && l.pick_label) return String(l.pick_label);
+  if (score && (l.line == null || Number(l.line) <= 0.5 || m === "first_td")) return `${down ? "not " : ""}${score}`;
+  const label = String(l.market_label || m.replace(/_/g, " ")).toLowerCase();
+  return `${down ? "under" : "over"}${l.line == null || l.line === "" ? "" : ` ${num(l.line)}`} ${label}`;
+}
+
+/* When the game starts, in the reader's zone ("Sun, Dec 7 · 8:20 PM"), from the board's own date and clock. */
+function sfWhen(c) {
+  if (typeof whenLabel === "function" && (c.date || c.kickoff)) return whenLabel(c.date || "", c.kickoff || c.starts_at || "");
+  const t = Date.parse(c.starts_at || "");
+  return Number.isFinite(t) && typeof tzTime === "function" ? tzTime(t) : "";
+}
+
+function sfGameWords(c) {
+  if (!c.away || !c.home) return "";
+  return `${sfTeam(c.sport, c.away)} at ${sfTeam(c.sport, c.home)}`;
+}
+
+/* The game's own page, in its own league (`#game/<sport>/<id>`: entityRoute switches the league first). */
+function sfGameHref(c) {
+  if (!c.away || !c.home || !c.sport) return "";
+  const id = `${c.date || ""}_${c.away}@${c.home}`;
+  return `#game/${encodeURIComponent(c.sport)}/${encodeURIComponent(id)}`;
+}
+
+/* THE ORDER OF THE FEED: each league's best parlay, then each league's best pick, then the rest in rounds. */
+function sfOrder(feed, league, kind) {
+  const by = {};
+  const add = (c) => { if (c && c.sport && !sfStarted(c)) (by[c.sport] = by[c.sport] || { parlays: [], picks: [] })[c.kind === "parlay" ? "parlays" : "picks"].push(c); };
+  ((feed || {}).parlays || []).forEach(add);
+  ((feed || {}).picks || []).forEach(add);
+  const leagues = SF_LEAGUES.filter((s) => by[s] && (league === "all" || league === s));
+  const take = (k) => kind === "all" || kind === k;
+  const out = [];
+  if (take("parlays")) leagues.forEach((s) => { if (by[s].parlays[0]) out.push({ c: by[s].parlays[0], best: true }); });
+  if (take("picks")) leagues.forEach((s) => { if (by[s].picks[0]) out.push({ c: by[s].picks[0], best: true }); });
+  const most = Math.max(0, ...leagues.map((s) => Math.max(by[s].parlays.length, by[s].picks.length)));
+  for (let r = 1; r < most; r++) {
+    leagues.forEach((s) => {
+      if (take("parlays") && by[s].parlays[r]) out.push({ c: by[s].parlays[r] });
+      if (take("picks") && by[s].picks[r]) out.push({ c: by[s].picks[r] });
+    });
+  }
+  return out;
+}
+
+/* A card's top line: its league, its game and when, and our chance on the right (as every Best Parlays card). */
+function sfHeadHTML(c, p, words) {
+  const when = sfWhen(c);
+  return `<header class="sf-head">
+      <span class="sf-lg lg-${escapeAttr(c.sport)}" aria-label="${escapeAttr(sfLabel(c.sport))}">${sfLogo(c.sport)
+        ? `<span aria-hidden="true">${sfLogo(c.sport)}</span>` : ""}${escapeHtml(sfLabel(c.sport))}</span>
+      <span class="sf-game"><b>${escapeHtml(sfGameWords(c))}</b>${when ? `<span>${escapeHtml(when)}</span>` : ""}</span>
+      ${p != null ? `<span class="sf-chance" aria-label="${escapeAttr(`${words}: ${sfPct(p)}`)}"><b>${sfPct(p)}</b><span>${
+        escapeHtml(words)}</span></span>` : ""}
+    </header>`;
+}
+
+function sfFace(name, team, sport, headshot, size) {
+  if (typeof playerAvatar !== "function") return "";
+  const map = typeof teamsIn === "function" ? teamsIn(sport) : undefined;
+  return playerAvatar(name, team, { size, map, headshot });
+}
+
+function sfParlayHTML(c, best) {
+  const legs = c.legs || [];
+  const n = _sf.bets.push({ legs, what: `${c.title} · ${legs.map((l) => `${l.player} ${sfWhat(l)}`).join(" + ")}` }) - 1;
+  const href = sfGameHref(c);
+  const why = legs.map((l) => (l.why || [])[0] ? `<li><b>${escapeHtml(l.player)}:</b> ${escapeHtml(l.why[0])}</li>` : "").join("");
+  const book = c.book_words || (c.book ? `${c.book} has every leg` : "");
+  return `<article class="sf-card sf-parlay tier-${escapeAttr(c.tier)}" data-sf-id="${escapeAttr(c.id || "")}">
+    ${sfHeadHTML(c, c.joint, "all legs hit")}
+    <div class="sf-title">${best ? `<span class="sf-best">${icon("trophy", 12)} Best ${escapeHtml(sfLabel(c.sport))} parlay</span>` : ""}
+      <span class="sf-kind">${escapeHtml(c.title || "Parlay")}</span>
+      <span class="sf-tier tier-${escapeAttr(c.tier)}">${escapeHtml(c.tier_label || "")}</span></div>
+    <div class="sf-body">
+      <ol class="sf-legs">${legs.map((l) => `<li>
+        ${sfFace(l.player, l.team, c.sport, l.headshot, 36)}
+        <span class="sf-leg-what"><b>${escapeHtml(l.player || "")}</b><span>${escapeHtml(sfWhat(l))}</span></span>
+        <span class="sf-leg-num">${l.odds != null ? `<span class="sf-px">${escapeHtml(sfOdds(l.odds))}</span>` : ""}${
+          l.p != null ? `<span class="sf-lp">${sfPct(l.p)}</span>` : ""}</span></li>`).join("")}</ol>
+    </div>
+    <p class="sf-line">${c.take_words ? `Take it at <b>${escapeHtml(c.take_words)}</b> or better` : ""}${
+      book ? `${c.take_words ? " · " : ""}${escapeHtml(book)}` : ""}</p>
+    ${why ? `<details class="sf-why"><summary>Why these legs</summary><ul>${why}</ul></details>` : ""}
+    <footer class="sf-acts"><span class="sf-bet" data-sf-bet="${n}"></span>${
+      href ? `<a class="btn ghost sf-open" href="${escapeAttr(href)}">Full game report</a>` : ""}</footer>
+  </article>`;
+}
+
+function sfPickHTML(c, best) {
+  const href = sfGameHref(c);
+  const bet = typeof betItHTML === "function" ? betItHTML({ ...c, model_prob: c.p }, "sf-betit") : "";
+  const price = [sfOdds(c.odds), c.book].filter(Boolean).join(" · ");
+  const why = (c.why || []).map((t) => `<li>${escapeHtml(t)}</li>`).join("");
+  return `<article class="sf-card sf-pick tier-${escapeAttr(c.tier)}" data-sf-id="${escapeAttr(c.id || "")}">
+    ${sfHeadHTML(c, c.p, "our chance")}
+    <div class="sf-title">${best ? `<span class="sf-best">${icon("star", 12)} Best ${escapeHtml(sfLabel(c.sport))} pick</span>` : ""}
+      <span class="sf-kind">${escapeHtml(c.lane === "td" ? "Scorer" : c.kind === "game" ? "Game line" : "Player prop")}</span>
+      <span class="sf-tier tier-${escapeAttr(c.tier)}">${escapeHtml(c.tier_label || "")}</span></div>
+    <div class="sf-body sf-pick-body">
+      ${c.kind === "game" ? "" : sfFace(c.player, c.team, c.sport, c.headshot, 56)}
+      <span class="sf-pick-what"><b>${escapeHtml(c.kind === "game" ? (c.pick_label || c.player || "") : (c.player || ""))}</b>
+        <span>${escapeHtml(c.kind === "game" ? (c.market_label || "") : sfWhat(c))}</span>
+        ${price ? `<span class="sf-px-line">${escapeHtml(price)}</span>` : ""}</span>
+    </div>
+    ${why ? `<details class="sf-why"><summary>Why</summary><ul>${why}</ul></details>` : ""}
+    <footer class="sf-acts">${bet}${href ? `<a class="btn ghost sf-open" href="${escapeAttr(href)}">Full game report</a>` : ""}</footer>
+  </article>`;
+}
+
+function sfCardHTML(x) {
+  return x.c.kind === "parlay" ? sfParlayHTML(x.c, x.best) : sfPickHTML(x.c, x.best);
+}
+
+/* The day's Top Pick across every league (day_top_pick.json, free since 2026-10-30): the feed's first card. */
+async function sfTopPickHTML() {
+  if (typeof loadTopPickOnce !== "function") return "";
+  let top = null;
+  try { top = await loadTopPickOnce(); } catch (e) { top = null; }
+  const pick = top && top.pick;
+  // A pick whose game is under way has had its turn (app.js likelyStarted reads its kickoff and its live state).
+  if (!pick || pick.below_bar || (typeof likelyStarted === "function" && likelyStarted(pick))) return "";
+  const s = String(top.sport || pick.sport || "");
+  const words = typeof topPickWords === "function" ? topPickWords(pick) : escapeHtml(pick.player || "");
+  const bet = typeof betItHTML === "function" ? betItHTML(pick, "sf-betit") : "";
+  const p = pick.model_prob != null ? Number(pick.model_prob) : null;
+  return `<article class="sf-card sf-top">
+    <header class="sf-head"><span class="sf-lg lg-${escapeAttr(s)}">${sfLogo(s) ? `<span aria-hidden="true">${sfLogo(s)}</span>` : ""}${
+      escapeHtml(sfLabel(s))}</span><span class="sf-game"><b>Today’s Top Pick</b><span>The strongest pick in any league today</span></span>${
+      p != null && Number.isFinite(p) ? `<span class="sf-chance"><b>${sfPct(p)}</b><span>our chance</span></span>` : ""}</header>
+    <div class="sf-body sf-pick-body"><span class="sf-pick-what"><b>${words}</b>${
+      pick.odds != null ? `<span class="sf-px-line">${escapeHtml([sfOdds(pick.odds), pick.book].filter(Boolean).join(" · "))}</span>` : ""}</span></div>
+    <footer class="sf-acts">${bet}<a class="btn ghost sf-open" href="#potd">Every league’s pick</a></footer>
+  </article>`;
+}
+
+function sfLockedHTML(feed) {
+  const lg = (feed.leagues || []).filter((x) => x.n_parlays || x.n_picks);
+  const lines = lg.map((x) => `<li><span class="sf-lg lg-${escapeAttr(x.sport)}">${sfLogo(x.sport)
+    ? `<span aria-hidden="true">${sfLogo(x.sport)}</span>` : ""}${escapeHtml(x.short || sfLabel(x.sport))}</span>
+      ${escapeHtml([x.n_parlays ? plural(x.n_parlays, "parlay") : "", x.n_picks ? plural(x.n_picks, "pick") : ""]
+        .filter(Boolean).join(" and "))}</li>`).join("");
+  return `${typeof memberLockHTML === "function" ? memberLockHTML("The feed is for members",
+    "Every league’s best parlays and picks on one list, best first: each with our chance, the price, the book and why.") : ""}
+    ${lines ? `<ul class="sf-locked">${lines}</ul>` : ""}`;
+}
+
+function sfChipsHTML(feed) {
+  const counts = {};
+  (feed.parlays || []).concat(feed.picks || []).forEach((c) => { if (!sfStarted(c)) counts[c.sport] = (counts[c.sport] || 0) + 1; });
+  const leagues = SF_LEAGUES.filter((s) => counts[s]);
+  if (_sf.league !== "all" && !leagues.includes(_sf.league)) _sf.league = "all";
+  const all = Object.values(counts).reduce((a, b) => a + b, 0);
+  const stories = [["all", "All", all], ...leagues.map((s) => [s, sfLabel(s), counts[s]])].map(([k, label, n]) =>
+    `<button type="button" class="sf-story${_sf.league === k ? " on" : ""}" data-sf-league="${escapeAttr(k)}" aria-pressed="${_sf.league === k}">
+      <span class="sf-ring">${k === "all" ? icon("star", 18) : sfLogo(k) ? `<span aria-hidden="true">${sfLogo(k)}</span>` : escapeHtml(label)}</span>
+      <span class="sf-story-t">${escapeHtml(label)}</span><span class="sf-story-n">${n}</span></button>`).join("");
+  const kinds = SF_KINDS.map(([k, label]) => `<button type="button" class="sf-k${_sf.kind === k ? " on" : ""}" data-sf-kind="${k}"
+      aria-pressed="${_sf.kind === k}">${escapeHtml(label)}</button>`).join("");
+  return `<div class="sf-stories" role="group" aria-label="Leagues">${stories}</div>
+    <div class="sf-kinds" role="group" aria-label="Kinds">${kinds}</div>`;
+}
+
+/* Each Bet it on a parlay card: the report's own button (js/report.js parlayBet), once that file is in. */
+function sfFillBets(host) {
+  const spans = host.querySelectorAll("[data-sf-bet]");
+  if (!spans.length || typeof loadReport !== "function") return;
+  loadReport().then((R) => {
+    if (!R || typeof R.parlayBet !== "function") return;
+    host.querySelectorAll("[data-sf-bet]").forEach((el) => {
+      const b = _sf.bets[Number(el.dataset.sfBet)];
+      el.outerHTML = b ? R.parlayBet(b.legs, b.what) || "" : "";
+    });
+  }).catch(() => {});
+}
+
+/* The next page of cards, appended (never a redraw of the ones above it: nothing the reader is looking at moves). */
+function sfMore(host) {
+  const list = host.querySelector(".sf-list");
+  if (!list) return;
+  const from = list.querySelectorAll(".sf-card:not(.sf-top)").length;
+  const next = _sf.order.slice(from, from + SF_PAGE);
+  if (!next.length) return;
+  list.insertAdjacentHTML("beforeend", next.map(sfCardHTML).join(""));
+  _sf.shown = from + next.length;
+  sfFillBets(list);
+  const end = host.querySelector(".sf-end");
+  if (end) end.hidden = _sf.shown < _sf.order.length;
+}
+
+function sfWatchEnd(host) {
+  if (_sf.io) { _sf.io.disconnect(); _sf.io = null; }
+  const sentinel = host.querySelector(".sf-sentinel");
+  if (!sentinel || typeof IntersectionObserver !== "function") return;
+  _sf.io = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting) && state.view === "simple") sfMore(host);
+  }, { rootMargin: "900px 0px" });
+  _sf.io.observe(sentinel);
+}
+
+function sfAge(feed) {
+  const t = Date.parse((feed || {}).generated_at || "");
+  if (!Number.isFinite(t) || typeof ageText !== "function") return "";
+  return `Updated ${ageText(Math.max(0, (Date.now() - t) / 1000))} ago`;
+}
+
+async function sfLoad(force) {
+  if (!force && _sf.data && Date.now() - _sf.at < SF_POLL_MS) return { data: _sf.data, failed: false };
+  try {
+    const res = await paidFetch("simple_feed.json");
+    if (res.ok) {
+      _sf.data = await res.json();
+      _sf.at = Date.now();
+      return { data: _sf.data, failed: false };
+    }
+    return { data: _sf.data, failed: res.status !== 404, missing: res.status === 404 };
+  } catch (e) {
+    return { data: _sf.data, failed: true };
+  }
+}
+
+async function renderSimple(opts = {}) {
+  const host = document.getElementById("view-simple");
+  if (!host) return;
+  if (!host.querySelector(".sf")) {
+    host.innerHTML = `<div class="sf"><div class="sf-intro"><h2 class="sf-h">The best right now</h2>
+      <p class="sf-sub">Loading every league’s best parlays and picks…</p></div></div>`;
+  }
+  const got = await sfLoad(!!opts.force);
+  if (state.view !== "simple" && !opts.background) return;
+  const feed = got.data;
+  if (!feed) {
+    host.innerHTML = `<div class="sf">${got.failed && typeof outageHTML === "function"
+      ? outageHTML("the feed", "simple_feed.json")
+      : `<div class="empty-slate"><div class="es-icon">${icon("trophy", 30)}</div>
+          <div class="es-title">The feed is on its way</div>
+          <div class="es-sub">Every league’s best parlays and picks land here as the boards build. The full site is a tap away: Advanced, at the top.</div></div>`}</div>`;
+    return;
+  }
+  const locked = !!(feed.locked && (feed.locked.parlays || feed.locked.picks));
+  _sf.order = locked ? [] : sfOrder(feed, _sf.league, _sf.kind);
+  _sf.bets = [];
+  const sig = JSON.stringify([feed.generated_at, _sf.league, _sf.kind, locked, _sf.order.length]);
+  if (opts.background && sig === _sf.seen) {
+    const sub = host.querySelector(".sf-age");
+    if (sub) sub.textContent = sfAge(feed);
+    return;
+  }
+  _sf.seen = sig;
+  const top = await sfTopPickHTML();
+  const first = _sf.order.slice(0, Math.max(SF_PAGE, opts.keep ? _sf.shown : 0));
+  _sf.shown = first.length;
+  const empty = !locked && !_sf.order.length;
+  host.innerHTML = `<div class="sf">
+    <div class="sf-intro"><p class="sf-eyebrow">Qellys Book · Simplified View</p><h2 class="sf-h">The best right now</h2>
+      <p class="sf-sub">Every league’s best parlays and picks, best first. <span class="sf-age">${escapeHtml(sfAge(feed))}</span></p></div>
+    ${locked ? "" : sfChipsHTML(feed)}
+    <div class="sf-list">${top}${locked ? sfLockedHTML(feed) : first.map(sfCardHTML).join("")}</div>
+    ${empty ? `<div class="empty-slate"><div class="es-icon">${icon("trophy", 30)}</div>
+      <div class="es-title">Nothing still to play right now</div>
+      <div class="es-sub">${escapeHtml(sfNextWords(feed))}</div></div>` : ""}
+    <div class="sf-sentinel" aria-hidden="true"></div>
+    <p class="sf-end set-note" ${_sf.shown < _sf.order.length ? "hidden" : ""}>${_sf.order.length
+      ? "That’s the whole feed for now. It refreshes as the boards build and the next games’ parlays post." : ""}</p>
+  </div>`;
+  sfFillBets(host);
+  sfWatchEnd(host);
+  sfArm();
+}
+
+/* An empty feed says when the next one fills it: the next game anywhere, and the next parlays to post. */
+function sfNextWords(feed) {
+  const next = (feed.leagues || []).map((x) => Date.parse(x.next_game || "")).filter(Number.isFinite).sort((a, b) => a - b)[0];
+  const post = (feed.leagues || []).map((x) => Date.parse(x.next_post || "")).filter(Number.isFinite).sort((a, b) => a - b)[0];
+  const at = (t) => (typeof whenLabel === "function" ? whenLabel("", new Date(t).toISOString()) : new Date(t).toLocaleString());
+  return [next ? `The next game starts ${at(next)}.` : "", post ? `The next parlays post ${at(post)}.` : "",
+          "Picks and parlays land here as each league’s board builds."].filter(Boolean).join(" ");
+}
+
+function sfArm() {
+  clearTimeout(_sf.timer);
+  _sf.timer = setTimeout(async () => {
+    _sf.timer = null;
+    if (state.view !== "simple") return;
+    if (document.hidden) { sfArm(); return; }
+    await sfLoad(true);
+    if (state.view === "simple") renderSimple({ background: true, keep: true });
+  }, SF_POLL_MS);
+}
+
+document.addEventListener("click", (e) => {
+  const t = e.target;
+  if (!t || !t.closest) return;
+  const lg = t.closest("[data-sf-league]");
+  if (lg) {
+    _sf.league = lg.dataset.sfLeague || "all";
+    _sf.shown = SF_PAGE;
+    renderSimple();
+    return;
+  }
+  const k = t.closest("[data-sf-kind]");
+  if (k) {
+    _sf.kind = k.dataset.sfKind || "all";
+    _sf.shown = SF_PAGE;
+    renderSimple();
+  }
+});
+
+window.renderSimple = renderSimple;

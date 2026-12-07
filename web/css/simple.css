@@ -1,0 +1,87 @@
+/* Qellys Book Simplified View: the feed (js/simple.js), loaded with it. One column of cards, every league's best
+   parlays and picks, best first; a row of leagues to narrow it and a switch for the kind. The site's own card
+   language (styles.css THE BLEND): a filled panel, no hard lines, a tier as light from the left edge, our chance in
+   the top corner as on every Best Parlays card. */
+.sf { max-width: 620px; margin: 0 auto; padding-bottom: 24px; }
+.sf-intro { margin: 2px 0 10px; }
+.sf-eyebrow { margin: 0 0 2px; color: var(--brand); font-size: var(--fs-xs); font-weight: 900; letter-spacing: .08em;
+  text-transform: uppercase; }
+.sf-h { margin: 0; font-size: var(--fs-xl); font-weight: 900; letter-spacing: -.01em; color: var(--text); }
+.sf-sub { margin: 4px 0 0; color: var(--text-mute); font-size: var(--fs-sm); }
+.sf-age { color: var(--text-dim); white-space: nowrap; }
+/* The leagues, as stories: a ring each, its count under it. Wraps rather than scrolls (styles.css .sportbar). */
+.sf-stories { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 10px 0 8px; }
+.sf-story { display: grid; justify-items: center; gap: 3px; min-width: 52px; padding: 2px 0; border: 0; background: none;
+  color: var(--text-mute); font: inherit; cursor: pointer; }
+.sf-ring { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 999px; font-size: 20px;
+  background: var(--panel); border: 2px solid color-mix(in oklab, var(--text) 14%, transparent); color: var(--text); }
+.sf-story.on .sf-ring { border-color: var(--brand); box-shadow: var(--glow-gold); }
+.sf-story-t { font-size: var(--fs-xs); font-weight: 700; color: var(--text); }
+.sf-story-n { font-size: 10.5px; color: var(--text-dim); line-height: 1; }
+.sf-kinds { display: inline-flex; gap: 4px; padding: 3px; margin: 2px 0 12px; border-radius: 999px; background: var(--fill-subtle); }
+.sf-k { min-height: 32px; padding: 4px 14px; border: 0; border-radius: 999px; background: none; color: var(--text-mute);
+  font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.sf-k.on { background: color-mix(in oklab, var(--brand) 18%, transparent); color: var(--text); }
+/* A card. */
+.sf-card { margin: 0 0 12px; padding: 12px 14px 10px; border-radius: var(--radius-lg); background-color: var(--panel); }
+.sf-card.tier-top { --tone: var(--good); }
+.sf-card.tier-strong { --tone: var(--gold); }
+.sf-card.sf-top { --tone: var(--brand); }
+.sf-card.tier-top, .sf-card.tier-strong, .sf-card.sf-top {
+  --grad-tone: linear-gradient(90deg, color-mix(in oklab, var(--tone) 13%, transparent), transparent 62%);
+  background-image: var(--grad-tone); }
+.sf-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.sf-lg { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
+  background: color-mix(in oklab, var(--text) 9%, transparent); color: var(--text); font-size: var(--fs-xs); font-weight: 800;
+  white-space: nowrap; }
+.sf-game { display: grid; min-width: 0; }
+.sf-game b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: var(--fs-md); }
+.sf-game span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-mute); font-size: var(--fs-xs); }
+.sf-chance { display: grid; justify-items: end; line-height: 1.05; }
+.sf-chance b { font-size: 22px; font-weight: 900; color: var(--text); font-variant-numeric: tabular-nums; }
+.sf-chance span { max-width: 92px; color: var(--text-mute); font-size: 10.5px; text-align: right; }
+.sf-card.tier-top .sf-chance b { color: var(--good); }
+.sf-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 9px 0 6px; }
+.sf-best { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
+  background: var(--grad-brand); color: var(--brand-ink); font-size: var(--fs-xs); font-weight: 900; }
+.sf-kind { color: var(--text); font-size: var(--fs-sm); font-weight: 800; }
+.sf-tier { padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 800;
+  background: color-mix(in oklab, var(--text) 8%, transparent); color: var(--text-mute); }
+.sf-tier.tier-top { background: color-mix(in oklab, var(--good) 18%, transparent); color: var(--good); }
+.sf-tier.tier-strong { background: color-mix(in oklab, var(--gold) 18%, transparent); color: var(--gold); }
+/* A parlay's legs, each with its face, its words, its price and our chance of it. */
+.sf-legs { list-style: none; margin: 0; padding: 0; }
+.sf-legs li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 0; }
+.sf-legs li + li { border-top: var(--hairline) solid var(--border-soft); }
+.sf-leg-what { display: grid; min-width: 0; }
+.sf-leg-what b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: var(--fs-md); }
+.sf-leg-what span { color: var(--text-mute); font-size: var(--fs-sm); }
+.sf-leg-num { display: grid; justify-items: end; gap: 2px; font-variant-numeric: tabular-nums; }
+.sf-px { padding: 1px 7px; border-radius: 999px; background: color-mix(in oklab, var(--text) 9%, transparent);
+  color: var(--text); font-size: var(--fs-xs); font-weight: 700; }
+.sf-lp { color: var(--good); font-size: var(--fs-xs); font-weight: 800; }
+/* A pick: the face, the player, the bet and its price. */
+.sf-pick-body { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 4px 0 2px; }
+.sf-pick-what { display: grid; gap: 1px; min-width: 0; }
+.sf-pick-what b { color: var(--text); font-size: var(--fs-lg); }
+.sf-pick-what > span { color: var(--text-mute); font-size: var(--fs-md); }
+.sf-pick-what .sf-px-line { color: var(--text-dim); font-size: var(--fs-sm); font-weight: 700; }
+.sf-line { margin: 6px 0 0; color: var(--text-mute); font-size: var(--fs-sm); }
+.sf-line:empty { display: none; }
+.sf-why { margin: 6px 0 0; color: var(--text-mute); font-size: var(--fs-sm); }
+.sf-why summary { cursor: pointer; color: var(--text-dim); font-weight: 700; }
+.sf-why ul { margin: 6px 0 0; padding-left: 18px; }
+.sf-why li { margin: 3px 0; }
+.sf-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.sf-acts .btn { min-height: 36px; }
+.sf-open { margin-left: auto; }
+.sf-locked { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.sf-locked li { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--radius-sm);
+  background: var(--panel); color: var(--text-mute); font-size: var(--fs-sm); }
+.sf-sentinel { height: 1px; }
+.sf-end { text-align: center; margin: 10px 0 0; }
+@media (max-width: 420px) {
+  .sf-card { padding: 11px 12px 9px; }
+  .sf-chance b { font-size: 20px; }
+  .sf-open { margin-left: 0; }
+}

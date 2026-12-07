@@ -1,0 +1,319 @@
+"""Qellys Book Simplified View: one feed of every league's best parlays and picks (7 December 2026).
+
+Ethan: "We can have a mode called Kelly's Book Simplified View and Kelly's Book Advanced View. Kind of think of
+Coinbase and Coinbase Advanced, how it's the same app but two different views ... a feed with the best parlays and
+picks listed at the top ... all sports included. So we could have the best NFL parlay and best NHL parlay in the same
+spot up top, and you scroll through kind of like a feed to find the best picks and parlays."
+
+Held here:
+  * the feed (engine/simplefeed): each league's posted report tickets in its Best Parlays order, woven tier by tier
+    across the two-leg, three-leg and scorer lists; its Most Likely picks in that board's order, only those its page
+    shows as picks; a game under way or over leaves both; a board it cannot read is named and costs the rest nothing;
+  * the file is mixed: its counts free, its parlays and picks paid keys (a reader without a plan sees how many);
+  * the refresh cycle writes it once every board has had its turn, beside the day's top pick;
+  * one app, two views: a switch in the bar and in the menu, remembered on the device and taken from `?mode=`, the
+    Simplified View's chrome stepping aside and its home being the feed, the tour kept to the Advanced View;
+  * in a browser (QB_BROWSER_TESTS=1), on a phone: the feed draws every league, narrows to one, the switch goes back
+    to the Advanced View and is remembered, and a reader without a plan sees the counts and the plans.
+
+    python3 tests/test_the_simplified_view_feed.py
+"""
+import datetime as dt
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from engine import gameparlays as GP                                  # noqa: E402
+from engine import gate                                               # noqa: E402
+from engine import simplefeed as SF                                   # noqa: E402
+
+NOW = dt.datetime(2099, 12, 7, 18, 0, tzinfo=dt.timezone.utc)
+DAY = "2099-12-07"
+
+
+def _read(*parts):
+    with open(os.path.join(ROOT, *parts), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def _leg(p, player, team="COL", side="UNDER", market="goals", line=0.5, odds=-200):
+    return {"player": player, "team": team, "market": market, "market_label": market.title(), "side": side,
+            "line": line, "odds": odds, "book": "FanDuel", "p": p, "why": ["because " + player]}
+
+
+def _ticket(legs, joint, book="FanDuel"):
+    return {"legs": legs, "joint": joint, "take_words": "+150", "fair_words": "+120", "class": "balanced",
+            "one_book": {"book": book, "words": f"{book} has every leg"}}
+
+
+def _boards():
+    late, early = "2099-12-08T02:00:00Z", f"{DAY}T17:00:00Z"
+    games = [{"away": "NYI", "home": "COL", "date": DAY, "kickoff": late},
+             {"away": "BOS", "home": "TOR", "date": DAY, "kickoff": early, "live": {"state": "live"}}]
+    gp = {"games": [
+        {"away": "NYI", "home": "COL", "date": DAY, "kickoff": late,
+         "twos": [_ticket([_leg(.8, "A"), _leg(.75, "B")], .6), _ticket([_leg(.7, "C"), _leg(.7, "D")], .49)],
+         "threes": [_ticket([_leg(.8, "A"), _leg(.75, "B"), _leg(.7, "C")], .42)],
+         "scorers": [_ticket([_leg(.35, "E", side="OVER", market="anytime_goal"),
+                              _leg(.3, "F", side="OVER", market="anytime_goal")], .1)]},
+        {"away": "BOS", "home": "TOR", "date": DAY, "kickoff": early,
+         "twos": [_ticket([_leg(.8, "G", team="TOR"), _leg(.75, "H", team="TOR")], .6)]}]}
+    nhl = {"sport": "nhl", "games": games, "game_parlays": gp}
+    nhl["game_parlays"]["ranked"] = GP.rank_parlays(nhl["game_parlays"], "nhl")
+    row = lambda player, **k: {"player": player, "team": "COL", "market": "sog", "market_label": "Shots on Goal",
+                               "side": "over", "line": 2.5, "odds": -150, "book": "DraftKings", **k}
+    nhl["likely_board"] = {"rows": [
+        row("A", model_prob=.7, tier="top", case_lines=["shoots a lot"]),
+        row("B", model_prob=.8, tier="top", odds=-300),            # heavier than the page's price cap
+        row("C", model_prob=.5, tier="look"),                      # under the page's bar
+        row("D", model_prob=.7, tier="strong", reserve=True),      # a reserve, not a pick
+        row("L", model_prob=.7, tier="strong", ranked=False),      # a lean
+        row("G", model_prob=.7, tier="top", team="TOR")]}          # his game is under way
+    nba = {"sport": "nba", "games": [{"away": "BOS", "home": "NYK", "date": DAY, "kickoff": late}],
+           "likely_board": {"rows": [
+               {"player": f"P{i}", "team": "NYK", "market": "points", "market_label": "Points", "side": "over",
+                "line": 20.5 + i, "odds": -120, "model_prob": .7 - i * .01, "tier": "top" if i < 3 else "strong",
+                "book": "FanDuel"} for i in range(15)]},
+           "game_parlays": {"games": [], "ranked": {"twos": [], "threes": [], "scorers": [], "left_off": {}}}}
+    return {"nhl": nhl, "nba": nba, "cbb": None}
+
+
+def _feed():
+    return SF.build(_boards(), NOW)
+
+
+def test_each_leagues_parlays_are_woven_tier_by_tier_and_a_started_game_leaves():
+    feed = _feed()
+    got = [(c["type"], c["tier"], c["joint"]) for c in feed["parlays"] if c["sport"] == "nhl"]
+    # the best two-leg, the best three-leg, the next two-leg (all Top), then the Strong scorer pair
+    assert [g[0] for g in got] == ["twos", "threes", "twos", "scorers"], got
+    assert [g[1] for g in got] == ["top", "top", "top", "strong"], got
+    # BOS@TOR is under way: its ticket is gone
+    assert all(c["game"] == "NYI@COL" for c in feed["parlays"]), feed["parlays"]
+    card = feed["parlays"][0]
+    assert card["title"] == "Two-leg parlay" and card["starts_at"] == "2099-12-08T02:00:00Z"
+    assert card["book"] == "FanDuel" and card["take_words"] == "+150" and len(card["legs"]) == 2
+    assert card["legs"][0]["why"] == ["because A"] and card["legs"][0]["p"] == .8
+    assert len({c["id"] for c in feed["parlays"]}) == len(feed["parlays"]), "every card has its own id"
+    assert [c["title"] for c in feed["parlays"] if c["type"] == "scorers"] == ["Goal-scorer pair"]
+
+
+def test_the_picks_are_the_ones_the_most_likely_page_shows():
+    feed = _feed()
+    nhl = [c["player"] for c in feed["picks"] if c["sport"] == "nhl"]
+    assert nhl == ["A"], nhl
+    a = next(c for c in feed["picks"] if c["player"] == "A")
+    assert a["p"] == .7 and a["tier"] == "top" and a["game"] == "NYI@COL" and a["why"] == ["shoots a lot"]
+    nba = [c["player"] for c in feed["picks"] if c["sport"] == "nba"]
+    assert nba == [f"P{i}" for i in range(SF.PICKS_PER_LEAGUE)], nba
+    # a locked pick stays while it is at the bar, as on the page
+    assert SF.showable({"player": "X", "model_prob": .6, "locked": True, "odds": -400})
+    assert not SF.showable({"player": "X", "model_prob": .5, "locked": True})
+    # a touchdown the matchup backs stays under the bar, as on the page
+    assert SF.showable({"player": "X", "model_prob": .42, "backed_note": "42% — backed by the matchup"})
+
+
+def test_a_board_it_cannot_read_is_named_and_costs_the_rest_nothing():
+    feed = _feed()
+    assert feed["missing"] == ["cbb"], feed.get("missing")
+    lg = {x["sport"]: x for x in feed["leagues"]}
+    assert lg["nhl"]["n_parlays"] == 4 and lg["nhl"]["n_picks"] == 1 and lg["nba"]["n_picks"] == 12
+    assert lg["nhl"]["next_game"] == "2099-12-08T02:00:00Z"
+    broken = SF.build({"nhl": {"games": "not a list", "game_parlays": {"games": 7}}}, NOW)
+    assert broken["parlays"] == [] and broken["picks"] == []
+    assert SF.summary(feed).startswith("simple feed: NBA 0+12, NHL 4+1")
+
+
+def test_the_file_is_mixed_its_counts_free_and_its_cards_paid():
+    assert "simple_feed.json" in gate.KNOWN_BOARDS and "simple_feed.json" in gate.MIXED_FILES
+    assert not gate.is_free("simple_feed.json") and not gate.is_wholly_paid("simple_feed.json")
+    assert "parlays" in gate.PAID_KEYS and "picks" in gate.PAID_KEYS
+    out = gate.redact(_feed(), "simple_feed.json")
+    assert out["parlays"] == [] and out["picks"] == []
+    assert out["locked"] == {"parlays": 4, "picks": 13} and out["locked_reason"] == "subscription"
+    assert {x["sport"] for x in out["leagues"]} == {"nba", "nhl"}, "the counts stay free"
+
+
+def test_the_cycle_writes_it_once_every_board_has_had_its_turn():
+    src = _read("launch.py")
+    i = src.index("        _write_day_top_pick()\n")
+    assert src.index("        _write_simple_feed()\n", i) < src.index("        _checkpoint_wal()\n", i)
+    j = src.index("def _write_simple_feed()")
+    body = src[j:src.index("\ndef ", j + 10)]
+    assert '_gate.publish(feed, ROOT / "web" / "data" / "simple_feed.json", "simple_feed.json")' in body
+    assert "_gate.board_source(ROOT / BOARD_FILES[sport])" in body, "the full private copy, as the top pick reads"
+    assert '(_seasons_public() or {}).get("over")' in body, "a league whose season is over is left out"
+
+
+def test_one_app_two_views():
+    app = _read("web", "js", "app.js")
+    html = _read("web", "index.html")
+    css = _read("web", "css", "styles.css")
+    # the switch in the bar, both views in the menu, the feed's own page
+    assert 'id="mode-switch"' in html and 'data-mode-pick="simple"' in html and 'data-mode-pick="advanced"' in html
+    assert '<section class="view" id="view-simple"></section>' in html
+    assert 'id="mode-feed" href="#simple" hidden' in html
+    # remembered on the device, taken from ?mode=, applied before the first view is chosen
+    assert 'function modeKey() { return "qb_mode"; }' in app and "var _modeMem = null;" in app
+    boot = app[app.index("adoptCleanURL();\n// The reader's view"):]
+    assert boot.index("adoptViewMode();") < boot.index("initialView();")
+    assert 'new URLSearchParams(location.search).get("mode")' in app
+    # the feed is a page: routed, off any one league, open to a reader without a plan, drawn from its room
+    i = app.index("const VIEW_ORDER")
+    assert '"simple"' in app[i:app.index("];", i)]
+    j = app.index("const OFF_LEAGUE_VIEWS")
+    assert '"simple"' in app[j:app.index("];", j)]
+    k = app.index("const WALL_OPEN")
+    assert '"simple"' in app[k:app.index("];", k)]
+    assert 'roomCall(renderSimple, "renderSimple", "js/simple.js", "css/simple.css", a)' in app
+    assert 'if (name === "simple") renderSimple();' in app
+    # its home is the feed: a cold load, an empty address and the brand
+    assert 'if (viewMode() === "simple" && (!h || h === "recommended")) { switchView("simple"); return; }' in app
+    assert 'const home = viewMode() === "simple" ? "simple" : "recommended";' in app
+    g = app.index("function goHome()")
+    assert 'if (viewMode() === "simple") {' in app[g:g + 400]
+    # the tour walks the Advanced View only
+    t = app.index("function tourMaybe()")
+    assert 'if (viewMode() === "simple") return;' in app[t:t + 300]
+    # the chrome steps aside
+    assert ("body.simple-mode .sidebar, body.simple-mode .sb-grip, body.simple-mode .tabbar, "
+            "body.simple-mode .sportbar") in css
+    assert "body.simple-mode .shell { --side-col: 0px; }" in css
+
+
+def test_the_feed_page_weaves_every_league_and_is_shipped_like_every_room():
+    js = _read("web", "js", "simple.js")
+    assert "window.renderSimple = renderSimple;" in js
+    assert 'paidFetch("simple_feed.json")' in js, "a member's copy through the entitled route"
+    # each league's best parlay first, then each league's best pick, then the rest in rounds
+    o = js[js.index("function sfOrder("):js.index("\nfunction ", js.index("function sfOrder(") + 10)]
+    assert o.index("by[s].parlays[0]") < o.index("by[s].picks[0]") < o.index("for (let r = 1; r < most; r++)")
+    assert "sfStarted(c)" in o, "a game under way leaves the feed between refreshes too"
+    # more cards as the reader nears the end, appended (nothing above them moves)
+    assert 'list.insertAdjacentHTML("beforeend"' in js and "IntersectionObserver" in js
+    sw = _read("web", "sw.js")
+    assert '"/js/simple.js", "/css/simple.css"' in sw
+    assert "/js/simple.js /css/simple.css" in _read("deploy", "Caddyfile")
+    from engine import shrink
+    assert "js/simple.js" in shrink.FILES and "css/simple.css" in shrink.FILES
+
+
+def _browse(feed, checks):
+    import importlib
+    from playwright.sync_api import sync_playwright
+    rendercheck = importlib.import_module("rendercheck")
+    board = importlib.import_module("test_every_page_opens_clean")._board()
+    feed_body, board_body = json.dumps(feed), json.dumps(board)
+    srv, port = rendercheck._serve()
+    try:
+        with sync_playwright() as pw:
+            kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]}
+            if os.path.exists("/opt/pw-browsers/chromium"):
+                kw["executable_path"] = "/opt/pw-browsers/chromium"
+            browser = pw.chromium.launch(**kw)
+            try:
+                ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                                          service_workers="block")
+                page = ctx.new_page()
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)[:200]))
+                page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
+                for pat in ("**/api/recommendations*", "**/data/recommendations*.json*"):
+                    page.route(pat, lambda r: r.fulfill(status=200, content_type="application/json", body=board_body))
+                for pat in ("**/data/simple_feed.json*", "**/api/board/simple_feed.json*"):
+                    page.route(pat, lambda r: r.fulfill(status=200, content_type="application/json", body=feed_body))
+                page.goto(f"http://127.0.0.1:{port}/index.html?mode=simple", wait_until="load")
+                page.wait_for_timeout(2000)
+                checks(page)
+                assert not errors, errors
+            finally:
+                browser.close()
+    finally:
+        srv.shutdown()
+
+
+def test_in_a_browser_the_simplified_view_is_one_feed_on_a_phone():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        import playwright  # noqa: F401
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+
+    def checks(page):
+        s = page.evaluate("""() => ({view: document.querySelector('.view.active').id,
+          simple: document.body.classList.contains('simple-mode'),
+          cards: document.querySelectorAll('#view-simple .sf-card').length,
+          best: [...document.querySelectorAll('#view-simple .sf-best')].map((b) => b.textContent.trim()),
+          sidebar: getComputedStyle(document.querySelector('.sidebar')).display,
+          tabbar: getComputedStyle(document.querySelector('.tabbar')).display,
+          pill: document.getElementById('mode-switch').textContent.trim(),
+          wide: document.documentElement.scrollWidth - innerWidth})""")
+        assert s["view"] == "view-simple" and s["simple"], s
+        assert s["cards"] == SF_PAGE_JS, s
+        # each league's best parlay, then each league's best pick, at the top
+        assert s["best"][:2] == ["Best NHL parlay", "Best NBA pick"], s["best"]
+        assert s["sidebar"] == "none" and s["tabbar"] == "none" and s["pill"] == "Advanced", s
+        assert s["wide"] <= 0, "nothing reaches past the screen's edge"
+        page.click('[data-sf-league="nhl"]')
+        page.wait_for_timeout(300)
+        assert page.evaluate("document.querySelectorAll('#view-simple .sf-card').length") == 5
+        page.click('[data-sf-league="all"]')
+        page.wait_for_timeout(300)
+        page.click("#mode-switch")
+        page.wait_for_timeout(800)
+        a = page.evaluate("""() => ({view: document.querySelector('.view.active').id,
+          simple: document.body.classList.contains('simple-mode'), stored: localStorage.getItem('qb_mode')})""")
+        assert a == {"view": "view-recommended", "simple": False, "stored": "advanced"}, a
+    _browse(_feed(), checks)
+
+
+def test_in_a_browser_a_reader_without_a_plan_sees_the_counts_and_the_plans():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        import playwright  # noqa: F401
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+
+    def checks(page):
+        s = page.evaluate("""() => ({cards: document.querySelectorAll('#view-simple .sf-card').length,
+          lock: !!document.querySelector('#view-simple .member-lock a[href="#paywall"]'),
+          counts: [...document.querySelectorAll('#view-simple .sf-locked li')]
+            .map((li) => li.textContent.replace(/\\s+/g, ' ').trim()),
+          pill: document.getElementById('mode-switch').textContent.trim()})""")
+        assert s["cards"] == 0 and s["lock"], s
+        assert any("NHL" in c and "4 parlays" in c for c in s["counts"]), s["counts"]
+        assert any("NBA" in c and "12 picks" in c for c in s["counts"]), s["counts"]
+        assert s["pill"] == "Advanced", "the way round is in the bar"
+    _browse(gate.redact(_feed(), "simple_feed.json"), checks)
+
+
+#: The cards js/simple.js draws at a time (SF_PAGE).
+SF_PAGE_JS = 10
+
+
+if __name__ == "__main__":
+    import inspect
+    fails = ran = 0
+    for name, fn in list(globals().items()):
+        if name.startswith("test_") and inspect.isfunction(fn):
+            try:
+                fn()
+                ran += 1
+                print(f"  ok  {name}")
+            except Exception as exc:                          # noqa: BLE001
+                fails += 1
+                import traceback
+                traceback.print_exc(limit=6)
+                print(f"  FAIL {name}: {exc!r}")
+    print(f"\n{ran} tests passed." if not fails else f"\n{fails} failed")
+    sys.exit(1 if fails else 0)

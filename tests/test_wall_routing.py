@@ -173,7 +173,14 @@ def test_the_pages_that_stay_open_are_named_once():
                           # chances in place. Each opened as a free account in
                           # a browser, tab bar there, not a wall screen
                           # (tests/test_the_free_side_opens_the_facts.py).
-                          "standings", "rosters", "injuries", "weather", "team", "race"}, open_
+                          "standings", "rosters", "injuries", "weather", "team", "race",
+                          # The Simplified View's feed (2026-12-07): its cards
+                          # are paid keys on disk (engine/simplefeed), so a free
+                          # reader is shown the free Top Pick, each league's
+                          # counts and the plans; the bar keeps the Advanced
+                          # switch and Get picks (tests/test_the_simplified_
+                          # view_feed.py renders it as a free reader).
+                          "simple"}, open_
 
 
 def test_every_open_page_is_a_real_view():

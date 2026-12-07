@@ -3200,7 +3200,9 @@ const REFERENCE_VIEWS = ["why", "about", "methodology", "features"];
    bets and your messages are the same page whichever league is lit, and a
    store app shows no sport tabs above its account screens. */
 const OFF_LEAGUE_VIEWS = ["intel", "memes", "feed", "account", "signup", "paywall", "checkout", "reset",
-  "mybets", "messages"];
+  "mybets", "messages",
+  // The Simplified View's feed is every league at once (js/simple.js).
+  "simple"];
 
 /* THE LOUD ONE. The chip is for "how fresh is this"; this is for "the
    pipeline is dead and every number below is a fossil". It exists
@@ -23238,6 +23240,8 @@ function renderPotdPage(...a) { return roomCall(renderPotdPage, "renderPotdPage"
 function renderReportPicks(...a) { return roomCall(renderReportPicks, "renderReportPicks", "js/reportpicks.js", "css/reportpicks.css", a); }
 // …and the best of those parlays, every one ranked best to worst (js/bestparlays.js; Ethan, 2026-11-21).
 function renderBestParlays(...a) { return roomCall(renderBestParlays, "renderBestParlays", "js/bestparlays.js", "css/bestparlays.css", a); }
+// …and the Simplified View's feed: every league's best parlays and picks on one list (js/simple.js; Ethan, 7 December 2026).
+function renderSimple(...a) { return roomCall(renderSimple, "renderSimple", "js/simple.js", "css/simple.css", a); }
 /* THE SIM GAMES PAGE (js/simgame.js; Ethan, 2026-12-01: "the simulation page will be its own separate page, the tab
    menu that you can select, and there'll be a list of every game that you can simulate"). `#sim` lists the league's
    games; `#sim/<league>/<game>` plays one. */
@@ -23801,7 +23805,7 @@ function watchSectionSubs() {
    and the test is right to insist every one of them is named. The note
    sits above rather than inline because that test parses this literal by
    splitting on commas, and a comment inside it stops being a flat list. */
-const VIEW_ORDER = ["recommended", "prop", "game", "pbp", "tonight", "live", "props", "edge", "ask", "scanner", "likely", "longshots", "reportpicks", "bestparlays", "sim", "futures", "race", "potd", "trending", "players", "rosters", "injuries", "weather", "alerts", "messages", "streak", "standings", "team", "bankroll", "mybets", "tools", "account", "record", "zeno", "lab", "intel", "fantasy", "memes", "ufc", "why", "about", "features", "methodology", "status", "verify", "owner", "discord", "feed", "signup", "reset", "paywall", "checkout"];
+const VIEW_ORDER = ["recommended", "prop", "game", "pbp", "tonight", "live", "props", "edge", "ask", "scanner", "likely", "longshots", "reportpicks", "bestparlays", "sim", "futures", "race", "potd", "trending", "players", "rosters", "injuries", "weather", "alerts", "messages", "streak", "standings", "team", "bankroll", "mybets", "tools", "account", "record", "zeno", "lab", "intel", "fantasy", "memes", "ufc", "why", "about", "features", "methodology", "status", "verify", "owner", "discord", "feed", "signup", "reset", "paywall", "checkout", "simple"];
 
 /* Tab changes go through the browser's own View Transitions API (Ethan,
    2026-08-19: "add more animations"). Worth knowing what this is NOT: no
@@ -23896,6 +23900,10 @@ const WALL_OPEN = ["paywall", "checkout", "record", "account", "discord",
                    // of the day free. just the pick of the day"): every
                    // league's card, and a free account's Home (_switchViewNow).
                    "potd",
+                   // THE SIMPLIFIED VIEW'S FEED (7 December 2026): open, as the Pick of the Day is. Its parlays
+                   // and picks are paid keys on disk (engine/simplefeed, gate.PAID_KEYS), so a reader without a
+                   // plan is shown the day's free Top Pick and how many each league has, and the plans.
+                   "simple",
                    // THE FACTS AROUND THE GAMES (2026-11-03; Ethan, on the
                    // audit's "open the free side": "do all of them"). The
                    // standings, rosters, injury reports and each game's
@@ -24503,6 +24511,9 @@ function _switchViewNow(name, push, dir) {
   document.body.classList.toggle("ask-open", name === "ask");    // the chat room: no footer
   document.body.classList.toggle("footer-quiet", QUIET_FOOTER_VIEWS.has(name));
   document.body.classList.toggle("off-league", OFF_LEAGUE_VIEWS.includes(name));
+  // The Simplified View's way back to its feed from a game it opened (#mode-feed, shown off the feed only).
+  const feedBack = document.getElementById("mode-feed");
+  if (feedBack) feedBack.hidden = name === "simple" || viewMode() !== "simple";
   // The pages that draw their own league row: the bar's steps aside under
   // 1280px (styles.css `body.own-league-row .sportbar`).
   document.body.classList.toggle("own-league-row", ["live", "tonight", "record"].includes(name));
@@ -24607,6 +24618,7 @@ function _switchViewNow(name, push, dir) {
   if (name === "tonight") renderTonight();
   if (name === "reportpicks") renderReportPicks();
   if (name === "bestparlays") renderBestParlays();
+  if (name === "simple") renderSimple();
   if (name === "sim") renderSim();
   if (name === "rosters") renderRosters();
   if (name === "injuries") renderInjuries();
@@ -26033,6 +26045,8 @@ function movedView(h) {
 function initialView() {
   _routerNavAt = Date.now();
   const h = movedView((location.hash || "").replace("#", ""));
+  // The Simplified View opens on its feed: no address, or the Home board's, is the feed's (setViewMode).
+  if (viewMode() === "simple" && (!h || h === "recommended")) { switchView("simple"); return; }
   if (entityRoute(h)) return;
   if (feedRoute(h)) return;
   if (ownerRoute(h)) return;
@@ -26491,8 +26505,90 @@ function moveIndicator() {
    Standalone pages (Polymarket, Fantasy, UFC, Why Us) aren't sports and
    have no Recommended view, so from there home means "back to the sport
    you were on" — exitStandaloneMode restores its nav and brand. */
+/* QELLYS BOOK SIMPLIFIED VIEW AND ADVANCED VIEW (Ethan, 7 December 2026: "We can have a mode called Kelly's Book
+   Simplified View and Kelly's Book Advanced View. Kind of think of Coinbase and Coinbase Advanced, how it's the same
+   app but two different views ... How the site looks right now can be the Kelly's Book Advanced View, and then we
+   can add a more simplified view for the site ... a feed with the best parlays and picks listed at the top").
+
+   One app, two views of it. The Advanced View is the site as it was, and stays what a new visitor sees. The
+   Simplified View is the feed (#simple, js/simple.js): every league's best parlays and picks on one scrolling list,
+   with the site's chrome stepped aside (styles.css body.simple-mode) and the brand going home to the feed. The
+   choice is the reader's and kept on this device (modeKey); `?mode=simple` or `?mode=advanced` in a link sets it,
+   so a shared link can open either view. The switch is in the top bar (#mode-switch, naming the view a tap goes
+   to) and in the menu (both views, the one in use pressed). */
+// A FUNCTION AND A `var`, AS THE TOUR'S ARE (noTourViews, _tourTimer): the view switch reads the mode, and the view
+// switch can run during boot from code above these lines, where a `const` or `let` is still in its dead zone.
+function modeKey() { return "qb_mode"; }
+var _modeMem = null;
+function viewMode() {
+  if (_modeMem) return _modeMem;
+  let m = "advanced";
+  try { if (localStorage.getItem(modeKey()) === "simple") m = "simple"; } catch (e) { /* private mode: Advanced */ }
+  _modeMem = m;
+  return m;
+}
+function applyViewMode() {
+  const simple = viewMode() === "simple";
+  document.body.classList.toggle("simple-mode", simple);
+  const b = document.getElementById("mode-switch");
+  if (b) {
+    const words = simple ? "Switch to Qellys Book Advanced View: every page, board and tool"
+      : "Switch to Qellys Book Simplified View: one feed of the best picks and parlays";
+    b.textContent = simple ? "Advanced" : "Simple";
+    b.title = words;
+    b.setAttribute("aria-label", words);
+  }
+  document.querySelectorAll("[data-mode-pick]").forEach((x) =>
+    x.setAttribute("aria-pressed", String(x.dataset.modePick === viewMode())));
+  const back = document.getElementById("mode-feed");
+  if (back) back.hidden = !simple || state.view === "simple";
+}
+function setViewMode(m) {
+  _modeMem = m === "simple" ? "simple" : "advanced";
+  try { localStorage.setItem(modeKey(), _modeMem); } catch (e) { /* kept for this visit only */ }
+  applyViewMode();
+  if (_modeMem === "simple" && typeof tourHide === "function") tourHide();
+  if (typeof closeMobileMenu === "function") closeMobileMenu("view switch");
+  if (STANDALONE_MODES.includes(state.view)) exitStandaloneMode();
+  switchView(_modeMem === "simple" ? "simple" : "recommended");
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+/* A link's `?mode=` wins once and is remembered, as a tap on the switch would be. */
+function adoptViewMode() {
+  try {
+    const m = new URLSearchParams(location.search).get("mode");
+    if (m === "simple" || m === "advanced") {
+      _modeMem = m;
+      try { localStorage.setItem(modeKey(), m); } catch (e) { /* this visit only */ }
+    }
+  } catch (e) { /* no query to read */ }
+  applyViewMode();
+}
+document.addEventListener("click", (e) => {
+  const t = e.target;
+  if (!t || !t.closest) return;
+  if (t.closest("#mode-switch")) {
+    e.preventDefault();
+    setViewMode(viewMode() === "simple" ? "advanced" : "simple");
+    return;
+  }
+  const pick = t.closest("[data-mode-pick]");
+  if (pick) {
+    e.preventDefault();
+    setViewMode(pick.dataset.modePick);
+  }
+});
+
 function goHome() {
   closeMobileMenu("goHome / brand tap");
+  // THE SIMPLIFIED VIEW'S HOME IS ITS FEED (setViewMode): the brand takes it back there, fresh.
+  if (viewMode() === "simple") {
+    if (STANDALONE_MODES.includes(state.view)) exitStandaloneMode();
+    if (state.view !== "simple") switchView("simple");
+    else if (typeof renderSimple === "function") renderSimple({ force: true });
+    window.scrollTo({ top: 0, behavior: state.quiet ? "auto" : "smooth" });
+    return;
+  }
   if (STANDALONE_MODES.includes(state.view)) {
     exitStandaloneMode();
   } else if (state.view !== "recommended") {
@@ -27088,9 +27184,10 @@ function bind() {
     // "/" with the last tab still on screen and the URL claiming the board.
     // One more back would then leave the site from a page you were not on.
     if (!h) {
-      if (state.view === "recommended") return;
+      const home = viewMode() === "simple" ? "simple" : "recommended";
+      if (state.view === home) return;
       exitStandaloneMode();
-      switchView("recommended");
+      switchView(home);
       return;
     }
     if (h === state.view) {
@@ -27252,6 +27349,8 @@ faviconBadge();
 // switched the league before the chrome is drawn for one, or the page
 // comes up wearing the NFL's tabs over baseball's board.
 adoptCleanURL();
+// The reader's view (Simplified or Advanced) before the first view is chosen, so the feed is the first page drawn.
+adoptViewMode();
 applySport();
 updateUnitNote();
 initialView();
@@ -30382,6 +30481,8 @@ function tourDue({ stored, hash, isStatic, view, standalone, wall, coarse }) {
 }
 
 function tourMaybe() {
+  // The tour walks the Advanced View's boards; the Simplified View's feed is its own explanation (setViewMode).
+  if (viewMode() === "simple") return;
   let stored = "";
   try { stored = localStorage.getItem(TOUR_KEY) || ""; } catch (e) { stored = ""; }
   // "Not now" from earlier this visit outranks a clean slate, never "done".
@@ -30393,6 +30494,7 @@ function tourMaybe() {
   clearTimeout(_tourTimer);
   _tourTimer = setTimeout(() => {
     _tourTimer = null;
+    if (viewMode() === "simple") return;
     if (!noTourViews().includes(state.view)) tourOpen(0);
   }, 900);
 }
