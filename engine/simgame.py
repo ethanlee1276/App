@@ -96,10 +96,11 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: the next score's kick and OT_TWO; 16: the kicks and the clock, FG_C, KICK_RANGE, HALF_TO_OFF, OOB_RUN and PEN_RO;
 #: 17: the game's scoring air and each side's day, ENV_SD and DAY_SD; 18: the soft defence late, PREVENT_YDS; 19: a
 #: starter's early exit, QB_EXIT, QB_PULL and BACKUP_DAY).
-VERSION = 19
+VERSION = 20
 #: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
-#: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19).
-LEAGUE_VERSION = {"cfb": 20}
+#: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19); 21,
+#: a receiver's and a back's early exit (SKILL_EXIT, the NFL's 20).
+LEAGUE_VERSION = {"cfb": 21}
 
 
 def league_version(league: str) -> int:
@@ -350,6 +351,14 @@ HURRY_ODDS, HURRY_INT, HURRY_LATE_LEAN = (1.25, 1.0), (1.2, 2.3), 0.55
 #: (behind 1-3, behind 4-8): 11.6 yards and 6.66-6.72 a dropback, third downs 38-40%, those drives 33% touchdowns. The
 #: last two minutes keep their own drill (HURRY_ODDS; its yards a dropback are the league's already, 5.7 and 6.1).
 PREVENT_YDS = (1.11, 1.17)
+#: THE SECOND HALF'S SCORE EFFECTS (the audit's 2b, 7 December 2026). The sims' winners held the ball too long: a
+#: side's snaps ran with its final margin +0.25 (the league's +0.10, 2024-26), and in the second half the sims' side
+#: ahead by 9 or more gained 4.65 a carry and converted 42.4% of its third downs, its side behind 35.9% (the league's
+#: 4.49, 40.8% and 37.9%): a lead faces the box, a big deficit the soft shell. From the third quarter a side ahead by
+#: LEAD_BOX[0] or more runs at LEAD_BOX[1] of its carry, and a side behind by LEAD_SHELL[0] or more throws outside the
+#: red zone at LEAD_SHELL[1] of its catch's odds against. The NFL's (college's measured nothing).
+LEAD_BOX = (9, 0.965)
+LEAD_SHELL = (9, 0.92)
 #: THE TRY FOR TWO (2026-12-03). The league's own calls after a touchdown (2021-26 regular seasons, 7,681 tries): for
 #: two 2.2% of the time in the first half, then by the quarter (the third, the fourth before its last five minutes,
 #: its last five) and the scoring side's lead after the six — behind by 5 in the third 62%, by 2 90%, ahead by 5 56%;
@@ -418,6 +427,13 @@ BACK_SD = 0.25
 #: league's close games hold its two-passer sides, which no single starter's exit plays). The starter's passing yards
 #: fall 3-5% on average, his median less.
 QB_EXIT = {"nfl": 0.05, "cfb": 0.10}
+#: A RECEIVER'S OR A BACK'S EARLY EXIT (the audit's 2k, built 7 December 2026). In the league's 2022-25 regular seasons
+#: (the weekly stats) a receiver who averages four catches ended at a fifth of his catches or fewer in 3.1% of his
+#: games, the sims' 0.9-1.6%; a back at twelve carries at a fifth of his carries 1.0%, the sims' 0.1%: a man hurt early
+#: or sat. Each listed receiver and each back now leaves with this chance a game (a receiver's, a back's), at a time
+#: drawn evenly through regulation, and his teammates take his part of the throws and the runs from then on (no new
+#: man). The calibration keeps each man's mean where the board puts it, so a leaving man's other games carry it.
+SKILL_EXIT = {"nfl": (0.06, 0.035), "cfb": (0.06, 0.035)}
 BACKUP_DAY = 0.92
 #: A starter sat down in a game going away, by league: (his side ahead, his side behind), each (the lead, the quarter
 #: and the clock left in it from which it is asked, the chance he sits) or None, asked once at his side's first snap
@@ -1305,6 +1321,27 @@ def _swing_backs(cums, swing, rand) -> tuple:
     return out
 
 
+def _drop(c, idx, pid) -> tuple:
+    """A cumulative table (``c``, its first len(idx) slots ``idx``'s men, any slot after them kept) without ``pid``'s
+    part, the others' scaled up to the same whole: the man has left the game (SKILL_EXIT). Unchanged when he holds no
+    part, or when he held all of it."""
+    k = len(idx)
+    if pid not in idx or k == 0:
+        return c
+    sh = [c[i] - (c[i - 1] if i else 0.0) for i in range(k)]
+    tot = c[k - 1]
+    left = sum(x for x, p in zip(sh, idx) if p != pid)
+    if left <= 0.0:
+        return c
+    f = tot / left
+    acc, out = 0.0, []
+    for x, p in zip(sh, idx):
+        acc += 0.0 if p == pid else x * f
+        out.append(acc)
+    out[-1] = tot
+    return tuple(out) + tuple(c[k:])
+
+
 def play(rand, M, st, rec=None, rx=None):
     """One game. ``rand`` is a generator's ``random``; ``M`` a packed match; ``st`` a zeroed list of
     NS numbers a player, filled with every player's line. ``rec``, when a list, gets every play
@@ -1362,6 +1399,19 @@ def play(rand, M, st, rec=None, rx=None):
                 t_ = rand() * 3600.0
                 gone[o_] = (1 + int(t_ // 900.0), 900.0 - t_ % 900.0)
     watch = [gone[0] is not None or pull is not None, gone[1] is not None or pull is not None]
+    # a receiver's or a back's early exit (SKILL_EXIT): each side's leaving men, soonest first, (quarter, clock, man)
+    leave_k = [[], []]
+    sk = SKILL_EXIT.get(lg_key) if SKILL_EXIT else None
+    if sk:
+        for o_ in (0, 1):
+            qbs = (qbi[o_], qbi[2 + o_] if len(qbi) > 2 else -1)
+            backs = [p_ for p_ in uidx[o_] if p_ not in qbs]
+            rec_only = [p_ for p_ in ridx[o_][:-1] if p_ not in qbs and p_ not in backs]
+            for p_, h_ in [(b_, sk[1]) for b_ in backs] + [(r_, sk[0]) for r_ in rec_only]:
+                if rand() < h_:
+                    t_ = rand() * 3600.0
+                    leave_k[o_].append((1 + int(t_ // 900.0), 900.0 - t_ % 900.0, p_))
+            leave_k[o_].sort(key=lambda x: (x[0], -x[1]))
     asked = [[False, False], [False, False]]          # a side's (ahead, behind) asked
     recv1 = 1 if rand() < 0.5 else 0
     kick, safety_kick = 1 - recv1, False
@@ -1592,6 +1642,16 @@ def play(rand, M, st, rec=None, rx=None):
             env, env_c, env_s, env_b = list(env), list(env_c), list(env_s), list(env_b)
             env[o] *= BACKUP_DAY
             env_c[o], env_s[o], env_b[o] = env[o] ** 1.2, env[o] ** 1.5, env[o] ** BREAK_GAM
+        if leave_k[o]:
+            # a receiver or a back who has left (SKILL_EXIT): his teammates take his part of the throws and the runs
+            while leave_k[o] and (q > leave_k[o][0][0] or q == leave_k[o][0][0] and clock <= leave_k[o][0][1]):
+                gone_p = leave_k[o].pop(0)[2]
+                rcum, rcumz, ucum, ucumz, urest = (list(rcum), list(rcumz), list(ucum), list(ucumz), list(urest))
+                rcum[o] = _drop(rcum[o], ridx[o][:-1], gone_p)
+                rcumz[o] = _drop(rcumz[o], ridx[o][:-1], gone_p)
+                ucum[o] = _drop(ucum[o], uidx[o], gone_p)
+                ucumz[o] = _drop(ucumz[o], uidx[o], gone_p)
+                urest[o] = tuple(tuple(_drop(c_, uidx[o], gone_p) for c_ in r_) for r_ in urest[o])
         qb = qbi[o]
         # ---- what is called ---------------------------------------------------------------------
         call = 0           # 0 play, 1 kneel, 2 field goal, 3 punt, 4 hail mary, 5 spike
@@ -1923,6 +1983,8 @@ def play(rand, M, st, rec=None, rx=None):
                         odd *= ODDS_OPEN
                     if dist >= 8 and down >= 3:
                         odd *= ODDS_LONG
+                    if LEAD_SHELL and not cfb and q >= 3 and diff <= -LEAD_SHELL[0] and ytg > 20:
+                        odd *= LEAD_SHELL[1]                 # the soft shell against a big deficit (LEAD_SHELL)
                     if rush and ytg > 20:
                         odd *= HURRY_ODDS[rush - 1]     # the two-minute drill into deep coverage (the red zone's own)
                     if b >= 0 and rand() * (1.0 + odd) < 1.0:
@@ -1980,6 +2042,8 @@ def play(rand, M, st, rec=None, rx=None):
             stuff = STUFF_NEAR if near else STUFF_SHARE
             if not cfb and q == 4 and clock <= 300 and diff > 0 and ytg > 10:
                 brk, mu, stuff = brk * BOX_BRK, mu * BOX_MU, stuff * BOX_STUFF      # the late box (BOX_BRK)
+            elif LEAD_BOX and not cfb and q >= 3 and diff >= LEAD_BOX[0]:
+                mu *= LEAD_BOX[1]                            # a lead's box in the second half (LEAD_BOX)
             x = rand()
             if dist <= 2 and ytg > dist and rand() < LINE_STOP:
                 gained = 0                                 # third (fourth) and short: met at the line

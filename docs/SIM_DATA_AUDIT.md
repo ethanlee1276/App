@@ -420,8 +420,12 @@ built; the club rate stands.
 
 ## The order I would build next
 
-1. Read the first defence-by-zone and defence-map verdicts after Thursday's run (the heartbeat's `zones` on
-   simgame_nba, simgame_cbb and simgame_nhl). Passer pairs wait for the lineups.
+1. Read the first defence-by-zone and defence-map verdicts (the heartbeat's `zones` on simgame_nba, simgame_cbb and
+   simgame_nhl). On 7 December all three still read "unmeasured": Thursday's inventions job (engine/inventionfit)
+   ran its fourteen measurements in a fixed order inside its hour, and on 3 December the hour ran out before the
+   last two, these. Its jobs now take turns (the ones whose last turn did not end "ok" first), and a map never
+   measured is measured alone on any other day (engine/maintenance `_run_sim_maps`). Passer pairs wait for the
+   lineups.
 2. Hockey's line matchups (who plays against whom), from the shift charts. The bench by the score is in (3
    December); who it sends out against whom still waits for the shift charts.
 2b. The NFL's winners hold the ball longer than the league's. With the tempo by the score now the league's
@@ -488,7 +492,10 @@ built; the club rate stands.
    kurtosis 3.11, together +0.46; 0.003 to 25, sd 14.2, kurtosis 3.02. Which is right turns on the margin's spread
    about the closing spread, which only the box's NBA closes can give (the board fits its own margin sd there, not
    published): at 12.5 the band stays and the tails want another mechanism (garbage time's benches running a big lead
-   on); at 13.5 or more the 12-point cap is the league's in every number above. The WNBA and college basketball share
+   on); at 13.5 or more the 12-point cap is the league's in every number above. Since 7 December each basketball
+   league's sim pass measures that spread once a day off the tape's last pregame prices (engine/simclose: the
+   margin's and the total's sd, kurtosis and misses of 20 or more about the close) and the heartbeat carries it
+   (`closes` on simgame_nba, simgame_cbb and simgame_wnba). The WNBA and college basketball share
    RUBBER and would be measured the same way.
 2g. Basketball's side nights. Each side's night from deep and on the glass is in (3 December, the entry above). Still
    to build: the night's whistle (a side's free throws run with the other's +0.22 in the NBA and +0.30 in college; the
