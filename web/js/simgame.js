@@ -2276,8 +2276,9 @@
   // the likeliest scores, the real final's own marked where it was one of them
   function likelyWords(g) {
     const hit = (g.l || []).some((xy) => xy[0] === g.f[0] && xy[1] === g.f[1]);
-    return `${(g.l || []).map((xy) => (xy[0] === g.f[0] && xy[1] === g.f[1] ? `<b class="sgr-hit">${xy[0]}–${xy[1]}</b>`
-      : `${xy[0]}–${xy[1]}`)).join(" · ")} ${hit ? `<em class="sgr-hit">✓ the final was one of them</em>`
+    const two = (xy) => `${Number(xy[0])}–${Number(xy[1])}`;
+    return `${(g.l || []).map((xy) => (xy[0] === g.f[0] && xy[1] === g.f[1] ? `<b class="sgr-hit">${two(xy)}</b>` : two(xy)))
+      .join(" · ")} ${hit ? `<em class="sgr-hit">✓ the final was one of them</em>`
       : `<em class="sgr-miss">✗ the final was not one of them</em>`}`;
   }
   // one game against everything its page showed: the typical score, each sim game, the likeliest scores
