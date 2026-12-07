@@ -238,6 +238,10 @@ def test_the_feed_page_weaves_every_league_and_is_shipped_like_every_room():
     assert "sfStarted(c)" in o, "a game under way leaves the feed between refreshes too"
     # more cards as the reader nears the end, appended (nothing above them moves)
     assert 'list.insertAdjacentHTML("beforeend"' in js and "IntersectionObserver" in js
+    # a card's game report is a page of ours: the route after "#", every part of it encoded
+    assert js.count('href="#${escapeAttr(href)}">Full game report</a>') == 2
+    assert "return `game/${encodeURIComponent(c.sport)}/${encodeURIComponent(id)}`;" in js
+    assert 'const id = `${c.date || ""}_${c.away}@${c.home}`;' in js
     sw = _read("web", "sw.js")
     assert '"/js/simple.js", "/css/simple.css"' in sw
     assert "/js/simple.js /css/simple.css" in _read("deploy", "Caddyfile")
