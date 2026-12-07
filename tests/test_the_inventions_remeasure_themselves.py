@@ -85,7 +85,7 @@ def test_the_hours_budget_stops_new_starts():
     started = [n for n, v in got.items() if v == "ok"]
     assert len(started) == 3, got
     assert all(v == "not started" for n, v in got.items() if n not in started)
-    assert any("it runs next week" in s for s in said)
+    assert any("it goes first next week" in s for s in said)
 
 
 def test_the_real_runner_reports_a_failure_and_a_long_run():

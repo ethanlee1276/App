@@ -413,7 +413,8 @@ def main(argv=None) -> int:
     finally:
         conn.close()
     if args.save:
-        print("  saved", save(res))
+        # one league measured alone keeps the other's saved verdict (2026-12-07)
+        print("  saved", save({**load(), **res} if args.league else res))
     return 0
 
 

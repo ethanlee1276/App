@@ -2956,6 +2956,29 @@ def _run_inventions(log) -> list[str]:
     return _spawn_module("engine.inventionfit", log)
 
 
+#: The inventions jobs (engine/inventionfit) that measure the Sim Games' maps.
+SIM_MAP_JOBS = ("zones", "rinkmap")
+
+
+def _sim_maps_unmeasured() -> bool:
+    """Whether a Sim Games map has never been measured: basketball's defence by zone in either league or hockey's
+    defence map (their gate words read "unmeasured"). Never raises: a misread starts nothing."""
+    try:
+        from . import courtfit as CF, rinkfit as RF
+        return any(CF.gate_word(lg) == "unmeasured" for lg in ("nba", "cbb")) or RF.gate_word() == "unmeasured"
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _run_sim_maps(log) -> list[str]:
+    """The Sim Games' maps measured alone (engine/inventionfit --only), out of process and detached; never inside
+    the suite's sandbox."""
+    from . import modelstate
+    if os.environ.get(modelstate.ENV_VAR):
+        return ["engine.inventionfit (the Sim Games maps): not started in the sandbox"]
+    return _spawn_module("engine.inventionfit", log, args=("--only", ",".join(SIM_MAP_JOBS)))
+
+
 def _run_bugscan(log) -> list[str]:
     """The day's bug scan (engine/bugscan --mail), out of process: the owner
     gets a mail only when something is broken. Never in the suite's sandbox."""
@@ -4344,6 +4367,24 @@ def _run_chores(state: dict, state_path: Path, today: _dt.date, harvest: bool, l
                     log(f"  {line}")
             except Exception as exc:  # noqa: BLE001
                 log(f"  ⚠️  inventions re-measure skipped: {exc}")
+
+    # THE SIM GAMES' MAPS, MEASURED FIRST ANY DAY (2026-12-07). Basketball's
+    # defence by zone (engine/courtfit) and hockey's defence map
+    # (engine/rinkfit) are measured by the Thursday job, last in its list, and
+    # on 3 December its hour ran out before them: four days later every sim
+    # still read "unmeasured". While a map has never been measured it is
+    # measured alone on any other day, once a day, never beside a heavy
+    # weekly job (HEAVY_WEEKLY) and never into a restart; Thursdays the
+    # weekly job takes it first (engine/inventionfit: EACH ONE IN ITS TURN).
+    if (today.weekday() != 3 and state.get("simmaps_attempted") != today.isoformat()
+            and not updater_waiting() and not heavy_running() and _sim_maps_unmeasured()):
+        state["simmaps_attempted"] = today.isoformat()
+        _save_state(state_path, state)
+        try:
+            for line in _run_sim_maps(log):
+                log(f"  {line}")
+        except Exception as exc:  # noqa: BLE001
+            log(f"  ⚠️  Sim Games maps measure skipped: {exc}")
 
     # THE BUG SCAN, once a day (engine/bugscan; Ethan, 2026-10-24: "we need a
     # debugging thing to scan for bugs"): crashes on people's screens, build

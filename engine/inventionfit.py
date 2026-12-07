@@ -29,7 +29,8 @@ nflverse's injury files. A measurement that fails or runs past its
 ceiling is a logged line, and the rest still run.
 
     python3 -m engine.inventionfit          # what the Thursday job runs
-    python3 -m engine.inventionfit --list   # the jobs, nothing run
+    python3 -m engine.inventionfit --list   # the jobs, in their turn; nothing run
+    python3 -m engine.inventionfit --only zones,rinkmap   # those jobs alone
 
 Standard library only.
 """
@@ -72,6 +73,56 @@ BUDGET_S = 50 * 60
 #: Lines of each one's own output kept in the weekly log (its verdict
 #: lines are its last).
 TAIL = 6
+#: EACH ONE IN ITS TURN (2026-12-07). The jobs ran in the order above
+#: every week, so the hour's budget always fell on the same last ones: on 3
+#: December the run spent its 50 minutes before the two Sim Games maps (the
+#: last two added), and basketball's defence by zone and hockey's defence
+#: map still read "unmeasured" four days after their first verdict was
+#: due. Each job's last run is kept here (modelstate), and a run starts with
+#: the ones whose last turn did not end "ok" (never run, not started, failed
+#: or cut off), then the rest, the longest since their last run first.
+RUNS_STORE = "inventionfit_runs.json"
+
+
+def _runs_path() -> str:
+    from . import modelstate
+    return modelstate.path(RUNS_STORE)
+
+
+def load_runs() -> dict:
+    """``{job: {"at": iso, "status": str}}``, each job's last turn; {} before the first. Never raises."""
+    import json
+    try:
+        with open(_runs_path()) as fh:
+            got = json.load(fh)
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_runs(runs: dict) -> None:
+    import json
+    import os
+    p = _runs_path()
+    try:
+        os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
+        tmp = f"{p}.{os.getpid()}.tmp"
+        with open(tmp, "w") as fh:
+            json.dump(runs, fh, indent=1)
+        os.replace(tmp, p)
+    except OSError:
+        pass
+
+
+def in_turn(jobs, runs: dict) -> list:
+    """``jobs`` in the order this run takes them (EACH ONE IN ITS TURN): the ones whose last turn did not end "ok"
+    first (never run first of all), then the rest, the longest since their last run first; the listed order breaks
+    ties."""
+    def key(pair):
+        i, (name, _cmd) = pair
+        last = runs.get(name) or {}
+        return (1 if last.get("status") == "ok" else 0, str(last.get("at") or ""), i)
+    return [job for _i, job in sorted(enumerate(jobs), key=key)]
 
 
 def _run_one(cmd) -> tuple:
@@ -91,33 +142,48 @@ def _run_one(cmd) -> tuple:
 
 
 def run(jobs=JOBS, runner=None, now=time.monotonic, say=print) -> dict:
-    """Each job in turn → {name: "ok" | "failed (code N)" | "cut off …" |
-    "not started"}. One that fails is said, and the next one runs."""
+    """Each job in its turn (`in_turn`) → {name: "ok" | "failed (code N)" |
+    "cut off …" | "not started"}. One that fails is said, and the next one
+    runs; each job's turn is kept (`load_runs`) as it ends."""
+    import datetime as _dt
     runner = runner or _run_one
+    runs = load_runs()
     start = now()
     out = {}
-    for name, cmd in jobs:
+    for name, cmd in in_turn(jobs, runs):
         if now() - start > BUDGET_S:
             out[name] = "not started"
-            say(f"  {name}: not started — the hour is nearly spent; it runs next week")
+            runs[name] = {"at": (runs.get(name) or {}).get("at"), "status": "not started"}
+            say(f"  {name}: not started — the hour is nearly spent; it goes first next week")
             continue
         t0 = now()
         status, lines = runner(cmd)
         out[name] = status
+        runs[name] = {"at": _dt.datetime.now().isoformat(timespec="seconds"), "status": status}
+        _save_runs(runs)
         say(f"  {name}: {status} in {round(now() - t0)}s")
         for line in lines[-TAIL:]:
             say(f"      {line}")
+    _save_runs(runs)
     return out
 
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if "--list" in argv:
-        for name, cmd in JOBS:
+        for name, cmd in in_turn(JOBS, load_runs()):
             print(f"  {name:<10} python3 {' '.join(cmd)}")
         return 0
+    jobs = JOBS
+    if "--only" in argv:
+        # some of the jobs, alone (engine/maintenance's first measure of the Sim Games maps)
+        want = set(argv[argv.index("--only") + 1].split(",")) if argv.index("--only") + 1 < len(argv) else set()
+        jobs = tuple(j for j in JOBS if j[0] in want)
+        if not jobs:
+            print(f"  no such job: {', '.join(sorted(want)) or '(none named)'}")
+            return 2
     print("The inventions, re-measured (engine/inventionfit)")
-    run()
+    run(jobs)
     from . import ideagate
     for sport in ("nfl", "nhl"):
         print(f"The inventions in the picks — {sport}")
