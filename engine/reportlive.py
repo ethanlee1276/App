@@ -19,14 +19,26 @@ missed). A ticket held on paper is not a bet the site offers, so it is not liste
 A MEMBER'S, as the tickets are (`game_parlays` is a paid key, engine/gate): the server gates the endpoint, and a
 reader without the membership is told how many tickets are being followed and nothing else (`counts`). Pure
 assembly over boards and files the caller names; never raises out of `snapshot`.
+
+EVERY BET A REPORT POSTED, NOT ONLY ITS TICKETS (7 December 2026). Ethan, on the Live tab during Texans at
+Steelers: "the game report bets are not showing that they are all live and it's not showing them in parlay format
+either so fix that". The tab's report panel listed the picks the record journals (engine/livepicks
+REPORT_TRACKER_CATEGORIES), two of that game's, as rows like any other book's: the reads the record passes by (the
+NFL's yardage picks, reportbets READ_ONLY) were nowhere, and the game's tickets were in another section near the
+top of the tab. A followed game now carries the report's picks too (`picks`: the board's `report_bets`, each pick
+once a game, a started game's as its report posted them before the start), each read off the same live files as a
+ticket's leg, so the tab draws a game once: its score and clock, every pick the report posted with its number so
+far, and every ticket leg by leg (js/report.js liveGameHTML).
 """
 from __future__ import annotations
 
 import math
+import re
 import time
 
 from . import gameparlays as GP
-from .sliplive import SCORER_MARKETS, live_state
+from . import reportbets as RB
+from .sliplive import GAME_MARKETS, SCORER_MARKETS, live_state
 
 #: The board's lists a game's posted tickets sit in, with the kind `gameparlays.card` titles each by, in the
 #: order the live tracker lists them (the two-leg tickets lead: the likeliest to still be alive).
@@ -88,22 +100,54 @@ def standing(legs: list) -> dict:
     return out
 
 
+def game_words(market: str, st: dict) -> str:
+    """A game bet in play, in one plain line, off the score (sliplive._game_result): a side's margin, and for a
+    spread whether it covers ("Up 3, covering by 0.5", "Down 4: needs 2 more to cover"); a moneyline's live chance
+    to win where the scoreboard carries one. A total is a number like a prop's (`need_words`). "" with no score."""
+    margin = st.get("margin")
+    try:
+        margin = float(margin)
+    except (TypeError, ValueError):
+        return ""
+    where = f"Up {_num(margin)}" if margin > 0 else f"Down {_num(-margin)}" if margin < 0 else "Level"
+    if market == "spread" and st.get("cover_by") is not None:
+        cover = float(st["cover_by"])
+        if cover > 0:
+            return f"{where}, covering by {_num(cover)}"
+        if cover == 0:
+            return f"{where}: on the number, a push now"
+        return f"{where}: needs {_num(math.floor(-cover) + 1)} more to cover"
+    wp = st.get("win_prob")
+    if market == "moneyline" and isinstance(wp, (int, float)):
+        return f"{where}, {round(100 * float(wp))}% to win from here"
+    return where
+
+
 def _leg(sport: str, g: dict, raw: dict, said: dict, fast_dir, now) -> dict:
     market = raw.get("market")
     side = str(raw.get("side") or "").lower()
-    st = live_state({"league": sport, "player": raw.get("player"), "market": market, "side": side,
-                     "line": raw.get("line"), "row": {"home": g.get("home"), "away": g.get("away")}},
+    # THE TEAM TOO (7 December 2026): a moneyline's or a spread's side is its club against the scoreboard's home
+    # (sliplive._game_result); asked without it, every game leg was read as the road team's.
+    st = live_state({"league": sport, "player": raw.get("player"), "team": raw.get("team"), "market": market,
+                     "side": side, "line": raw.get("line"), "row": {"home": g.get("home"), "away": g.get("away")}},
                     fast_dir, now) or {}
     line = 0.5 if market in SCORER_MARKETS else raw.get("line")
     out = {"player": raw.get("player") or "", "team": raw.get("team") or "", "pick": said.get("pick") or "",
            "market": market or "", "side": side, "line": line}
     if raw.get("headshot"):
         out["headshot"] = raw["headshot"]
+    if raw.get("_game_leg") or market in GAME_MARKETS:
+        # A side or a total: the page draws its club's mark or the league's, not a face (js/report.js liveLegHTML).
+        out["game_bet"] = True
     cur = st.get("current")
     if cur is not None:
         out["current"] = cur
         if st.get("state") == "live" and not st.get("result"):
             out["need"] = need_words(side, line, cur)
+    elif market in GAME_MARKETS and st.get("state") == "live" and not st.get("result"):
+        words = game_words(market, st)
+        if words:
+            out["need"] = words
     if st.get("result"):
         out["result"] = st["result"]
     elif st.get("note"):
@@ -111,12 +155,57 @@ def _leg(sport: str, g: dict, raw: dict, said: dict, fast_dir, now) -> dict:
     return out
 
 
-def game_tickets(sport: str, g: dict, fast_dir=None, now: float | None = None) -> dict | None:
-    """One game's posted tickets with each leg's live number, or None when the game is not under way or over on
-    the live scoreboard, or has no posted ticket."""
+def _picks_by_game(board: dict | None) -> dict:
+    """{"AWAY@HOME": the report's picks on that game}, off the board's `report_bets` (engine/reportbets.attach: each
+    pick once a game, in the order its report shows them; a started game's as posted before the start)."""
+    out: dict = {}
+    for b in (board or {}).get(RB.KEY) or []:
+        if not isinstance(b, dict) or not b.get("market"):
+            continue
+        away, home = b.get("away"), b.get("home")
+        if not (away and home):
+            a, at, h = str(b.get("game") or "").partition("@")
+            away, home = away or (a if at else ""), home or (h if at else "")
+        if away and home:
+            out.setdefault(f"{away}@{home}", []).append(b)
+    return out
+
+
+def _pick(sport: str, g: dict, b: dict, fast_dir, now) -> dict:
+    """One report pick in play, read as a ticket's leg is (`_leg`), with what a reader holding it wants beside
+    it: where the report posted it ("Our picks", "Matchup read"…), its price, and whether it is a read the record
+    passes by rather than a bet (reportbets READ_ONLY)."""
+    market = str(b.get("market") or "")
+    game_bet = b.get("kind") == "game" or market in GAME_MARKETS
+    words = (str(b.get("pick_label") or "").strip() if game_bet else "") or GP.pick_words(b)
+    if game_bet and b.get("team") and not words.startswith(str(b["team"])) and market != "total":
+        words = f"{b['team']} {words}"
+    if game_bet:
+        # A spread's number with the site's own minus sign ("PIT −2.5"), as every other page prints it.
+        words = re.sub(r"(?<![\w.])-(?=\d)", "\u2212", words)
+    raw = dict(b, player=None if game_bet else b.get("player"))
+    out = _leg(sport, g, raw, {"pick": words}, fast_dir, now)
+    if game_bet:
+        out["player"] = ""
+        out["game_bet"] = True
+    src = RB.first_source(b)
+    if src:
+        out["source"] = RB.SOURCE_WORDS[src]
+    if b.get("odds") not in (None, ""):
+        out["odds"] = b["odds"]
+    if b.get("read_only"):
+        out["read_only"] = True
+    return out
+
+
+def game_tickets(sport: str, g: dict, fast_dir=None, now: float | None = None, picks=None) -> dict | None:
+    """One game's posted tickets with each leg's live number, and the report's ``picks`` on it each read the same
+    way (`_pick`; present when there are any), or None when the game is not under way or over on the live
+    scoreboard, or has neither a posted ticket nor a pick."""
     if not isinstance(g, dict) or not g.get("home") or not g.get("away"):
         return None
-    if not any(g.get(key) for key, _kind in LISTS):
+    picks = [b for b in picks or [] if isinstance(b, dict) and b.get("market")]
+    if not picks and not any(g.get(key) for key, _kind in LISTS):
         return None
     st = live_state({"league": sport, "row": {"home": g["home"], "away": g["away"]}}, fast_dir, now) or {}
     if st.get("state") not in FOLLOWED:
@@ -131,11 +220,20 @@ def game_tickets(sport: str, g: dict, fast_dir=None, now: float | None = None) -
             legs = [_leg(sport, g, l, c, fast_dir, now) for l, c in zip(raw, said["legs"])]
             tickets.append({"kind": kind, "title": said["title"], "chance": round(float(t.get("joint") or 0), 4),
                             "legs": legs, **standing(legs)})
-    if not tickets:
+    rows = []
+    for b in picks:
+        try:
+            rows.append(_pick(sport, g, b, fast_dir, now))
+        except Exception as exc:                                 # noqa: BLE001
+            print(f"  ⚠️ a report pick not read live for {sport} ({type(exc).__name__}: {exc})")
+    if not tickets and not rows:
         return None
-    return {"away": g["away"], "home": g["home"], "date": g.get("date") or "", "state": st["state"],
-            "clock": st.get("clock") or "", "away_score": st.get("away_score"), "home_score": st.get("home_score"),
-            "tickets": tickets}
+    out = {"away": g["away"], "home": g["home"], "date": g.get("date") or "", "state": st["state"],
+           "clock": st.get("clock") or "", "away_score": st.get("away_score"), "home_score": st.get("home_score"),
+           "tickets": tickets}
+    if rows:
+        out["picks"] = rows
+    return out
 
 
 def sgpx_tickets(sport: str, board: dict | None, fast_dir=None, now: float | None = None) -> dict | None:
@@ -176,13 +274,27 @@ def sgpx_tickets(sport: str, board: dict | None, fast_dir=None, now: float | Non
 
 
 def league(sport: str, board: dict | None, fast_dir=None, now: float | None = None) -> list:
-    """Every followed game of one league's board, the ones still being played first, and its SGPX tickets
-    (`sgpx_tickets`) as one more."""
+    """Every followed game of one league's board with its tickets and its report's picks (a game with picks and no
+    posted ticket too), the ones still being played first, and its SGPX tickets (`sgpx_tickets`) as one more."""
     gp = (board or {}).get("game_parlays")
-    games = []
-    for g in (gp.get("games") if isinstance(gp, dict) else None) or []:
+    try:
+        picks = _picks_by_game(board)
+    except Exception as exc:                                     # noqa: BLE001
+        print(f"  ⚠️ the report picks not followed live for {sport} ({type(exc).__name__}: {exc})")
+        picks = {}
+    games, seen = [], set()
+    entries = [g for g in (gp.get("games") if isinstance(gp, dict) else None) or [] if isinstance(g, dict)]
+    for k, bets in picks.items():
+        away, _at, home = k.partition("@")
+        if not any(g.get("away") == away and g.get("home") == home for g in entries):
+            entries.append({"away": away, "home": home, "date": str(bets[0].get("game_date") or "")})
+    for g in entries:
+        k = f"{g.get('away')}@{g.get('home')}"
+        # A doubleheader's two games share the label: the picks ride the first.
+        mine = picks.get(k) if k not in seen else None
+        seen.add(k)
         try:
-            got = game_tickets(sport, g, fast_dir, now)
+            got = game_tickets(sport, g, fast_dir, now, mine)
         except Exception as exc:                                 # noqa: BLE001
             print(f"  ⚠️ a game's live tickets not read for {sport} ({type(exc).__name__}: {exc})")
             got = None
@@ -200,7 +312,7 @@ def league(sport: str, board: dict | None, fast_dir=None, now: float | None = No
 
 
 def snapshot(boards, fast_dir=None, now: float | None = None) -> dict:
-    """``{"at", "leagues": [{"league", "games"}], "live", "tickets"}``; a league with nothing followed is left
+    """``{"at", "leagues": [{"league", "games"}], "live", "tickets", "picks"}``; a league with nothing followed is left
     out. ``boards`` is ``{sport: board}`` or a function that returns it: every member's Live tab asks, the
     scoreboard under the answer is written every twelve seconds, so one answer is served from memory for
     CACHE_S and the boards are only loaded when it has to be made again."""
@@ -213,7 +325,7 @@ def snapshot(boards, fast_dir=None, now: float | None = None) -> dict:
                if (games := league(sp, b, fast_dir, now))]
     every = [g for x in leagues for g in x["games"]]
     doc = {"at": int(now), "leagues": leagues, "live": sum(1 for g in every if g["state"] == "live"),
-           "tickets": sum(len(g["tickets"]) for g in every)}
+           "tickets": sum(len(g["tickets"]) for g in every), "picks": sum(len(g.get("picks") or []) for g in every)}
     _CACHE.update(at=now, key=where, doc=doc)
     return doc
 
@@ -224,7 +336,7 @@ def forget() -> None:
 
 
 def counts(doc: dict) -> dict:
-    """What a reader without the membership is told: how many tickets are followed in how many games."""
+    """What a reader without the membership is told: how many tickets and picks are followed in how many games."""
     games = [g for x in doc.get("leagues") or [] for g in x.get("games") or []]
     return {"locked": True, "at": doc.get("at"), "live": doc.get("live") or 0, "games": len(games),
-            "tickets": doc.get("tickets") or 0}
+            "tickets": doc.get("tickets") or 0, "picks": doc.get("picks") or 0}

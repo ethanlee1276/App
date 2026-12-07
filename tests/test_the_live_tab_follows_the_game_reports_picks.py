@@ -155,16 +155,18 @@ REPORT = {"player": "Malik Nabers", "market": "receptions", "market_label": "Rec
 
 def test_a_report_pick_has_its_own_panel_under_edge_and_most_likely():
     html = _draw(rows=[dict(REPORT, category="board")], report=[REPORT])
-    assert html.index("Open edge bets") < html.index("Open Most Likely bets") < html.index("Open game report picks")
-    tail = html[html.index("Open game report picks"):]
+    assert html.index("Open edge bets") < html.index("Open Most Likely bets") < html.index("Game report bets")
+    tail = html[html.index("Game report bets"):]
     assert "Malik Nabers OVER 4.5 Receptions" in tail and "Our picks" in tail, tail
     assert "0.10u" not in tail, "a flat-stake report pick says no stake, as a Most Likely one does"
-    assert "Our report parlays, live" in tail, "the panel points at the reports' parlays"
+    # Its parlays are in the same panel, leg by leg, once the live read follows the game (7 December 2026:
+    # tests/test_the_live_tab_draws_every_report_bet_by_game.py); before it, the journal's rows as they are.
+    assert "its parlays leg by leg" in tail, "the panel says it carries the reports' parlays"
 
 
 def test_a_tab_whose_only_open_bet_is_a_report_pick_still_draws_it():
     html = _draw(report=[REPORT])
-    assert "Open game report picks" in html and "Malik Nabers" in html, html
+    assert "Game report bets" in html and "Malik Nabers" in html, html
     empty = _draw(rows=[dict(REPORT, category="main")])
     assert "No open NFL game report picks on today’s card" in empty, "the empty panel names its league"
 

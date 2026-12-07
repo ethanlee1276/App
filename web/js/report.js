@@ -1063,7 +1063,8 @@
      numbers to itself (opts.spoiled, app.js). */
   const LIVE_LEG = { won: "In", lost: "Missed", push: "Push" };
   const LIVE_TICKET = { won: "Won", lost: "Lost", push: "Push", alive: "Alive" };
-  function liveLegHTML(l, key) {
+  // ``more.tags``: a report pick's own tags beside its words (`livePicksHTML`); a ticket's leg has none.
+  function liveLegHTML(l, key, more) {
     const under = l.side === "under" || l.side === "no";
     // The pick's own words, the player's name set apart ("Jalen Brunson" · "over 24.5 points").
     const who = String(l.player || ""), said = String(l.pick || "");
@@ -1080,13 +1081,46 @@
       line > 0.5 ? ` of ${escapeHtml(String(l.line))}` : ""}</span>`;
     const bar = l.current != null && line > 0.5
       ? `<span class="grl-prog" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, Math.round(100 * cur / line)))}%"></i></span>` : "";
+    // A report's game pick (a side, a total) wears its club's mark or the league's (app.js betMark); a prop, the face.
+    const face = l.game_bet && typeof betMark === "function" ? betMark(l, 24)
+      : playerAvatar(l.player, l.team, { size: 24, headshot: l.headshot });
     return `<li class="grl-leg${l.result ? ` r-${escapeAttr(l.result)}` : ""}${under ? " under" : ""}">
       <div class="grl-leg-h"><span class="gr-parlay-who"><span class="gr-parlay-face">${
-        playerAvatar(l.player, l.team, { size: 24, headshot: l.headshot })}</span><b>${escapeHtml(who || said)}</b></span>${
+        face}</span><b>${escapeHtml(who || said)}</b></span>${
         who && rest ? `<span class="grl-pick">${escapeHtml(rest)}</span>` : ""}${
         // An SGPX leg's game (engine/reportlive.sgpx_tickets): each leg of one ticket is from its own game.
-        l.game ? ` <span class="gr-parlay-game">${escapeHtml(String(l.game).replace("@", " at "))}</span>` : ""}${chip}</div>
+        l.game ? ` <span class="gr-parlay-game">${escapeHtml(String(l.game).replace("@", " at "))}</span>` : ""}${
+        (more && more.tags) || ""}${chip}</div>
       ${has || bar || need ? `<div class="grl-leg-m">${has}${bar}${need}</div>` : ""}</li>`;
+  }
+  /* A REPORT'S PICKS, LIVE (engine/reportlive._pick, 7 December 2026): every pick the game's report posted, read
+     off the same live files as a ticket's leg, each with where the report posted it ("Our picks", "Matchup read"…),
+     the price it was posted at, and "Read" on a pick the record passes by (a market we rank but cannot price). */
+  function pickTags(p) {
+    const odds = p.odds == null || p.odds === "" ? ""
+      : typeof american === "function" ? american(Number(p.odds)) : String(p.odds);
+    return `<span class="grl-tags">${p.source ? `<span class="grl-tag">${escapeHtml(p.source)}</span>` : ""}${
+      odds ? `<span class="grl-tag odds">${escapeHtml(odds)}</span>` : ""}${
+      p.read_only ? `<span class="grl-tag read" title="A read, not a bet: on the report and followed here; the record passes it by">Read</span>` : ""}</span>`;
+  }
+  // How a game's picks stand, in a few words: "2 in · 1 missed · 4 to go".
+  function pickTally(picks) {
+    const n = (r) => picks.filter((p) => p.result === r).length;
+    const left = picks.filter((p) => !LIVE_LEG[p.result]).length;
+    return [[n("won"), "in"], [n("lost"), "missed"], [n("push"), "pushed"], [left, "to go"]]
+      .filter(([k]) => k).map(([k, w]) => `${k} ${w}`).join(" · ");
+  }
+  function livePicksHTML(g, key) {
+    const picks = g.picks || [];
+    if (!picks.length) return "";
+    return `<div class="grl-sub"><b>Picks</b><span class="mini">${picks.length}</span><span class="grl-sub-st">${
+        escapeHtml(pickTally(picks))}</span></div>
+      <ol class="grl-legs grl-picks">${picks.map((p, i) => liveLegHTML(p, `${key}|p${i}`, { tags: pickTags(p) })).join("")}</ol>`;
+  }
+  // How a game's tickets stand: "1 won · 2 alive · 3 lost".
+  function ticketTally(tickets) {
+    return ["won", "alive", "lost", "push"].map((s) => [tickets.filter((t) => t.state === s).length, s])
+      .filter(([k]) => k).map(([k, s]) => `${k} ${LIVE_TICKET[s].toLowerCase()}`).join(" · ");
   }
   function liveTicketHTML(t, key) {
     const state = LIVE_TICKET[t.state] ? t.state : "alive";
@@ -1110,22 +1144,41 @@
     const score = !veiled && g.away_score != null && g.home_score != null
       ? `${escapeHtml(g.away)} ${escapeHtml(String(g.away_score))} – ${escapeHtml(String(g.home_score))} ${escapeHtml(g.home)}`
       : `${escapeHtml(g.away)} at ${escapeHtml(g.home)}`;
+    const tickets = g.tickets || [];
+    // ONE GAME, EVERY BET ITS REPORT POSTED (7 December 2026): its picks, then its tickets, under one head that says
+    // the game is being played (the tab's own live mark, beside the clock).
+    const parlays = tickets.length ? `<div class="grl-sub"><b>Parlays</b><span class="mini">${tickets.length}</span><span class="grl-sub-st">${
+        escapeHtml(ticketTally(tickets))}</span></div>${tickets.map((t, i) => liveTicketHTML(t, `${key}|${t.kind}${i}`)).join("")}` : "";
     return `<div class="card grl-game${live ? " live" : ""}">
-      <div class="grl-game-h"><b>${score}</b><span class="grl-clock${live ? " live" : ""}">${
+      <div class="grl-game-h"><b>${score}</b>${live && !veiled ? `<span class="grl-on"><span class="live-dot"></span>Live</span>` : ""}<span class="grl-clock${live ? " live" : ""}">${
         escapeHtml(veiled ? "Spoiler-free" : g.clock || (live ? "Live" : "Final"))}</span><span class="grl-lg">${
         escapeHtml(String(league).toUpperCase())}</span></div>
-      ${veiled ? `<p class="gr-note">You saved this game for later, so its tickets wait with it: open the game to see them.</p>`
-        : (g.tickets || []).map((t, i) => liveTicketHTML(t, `${key}|${t.kind}${i}`)).join("")}</div>`;
+      ${veiled ? `<p class="gr-note">You saved this game for later, so its bets wait with it: open the game to see them.</p>`
+        : livePicksHTML(g, key) + parlays}</div>`;
   }
   function liveTickets(doc, opts) {
-    if (!doc || doc.locked || !(doc.tickets > 0)) return "";
-    const head = `<div class="section-title">Our report parlays, live
-      <span class="sub">— every game report’s tickets, leg by leg while the games are played</span></div>`;
-    const all = (doc.leagues || []).flatMap((x) => (x.games || []).flatMap((g) => g.tickets || []));
-    const tally = ["won", "alive", "lost"].map((s) => [all.filter((t) => t.state === s).length, s])
-      .filter(([n]) => n).map(([n, s]) => `${n} ${LIVE_TICKET[s].toLowerCase()}`).join(" · ");
+    if (!doc || doc.locked || !(doc.tickets > 0 || doc.picks > 0)) return "";
+    const head = `<div class="section-title">Game report bets, live
+      <span class="sub">— every bet a game report posted, its picks and its parlays, followed while the games are played</span></div>`;
+    const games = (doc.leagues || []).flatMap((x) => x.games || []);
+    const tally = [games.flatMap((g) => g.picks || []).length ? `Picks: ${pickTally(games.flatMap((g) => g.picks || []))}` : "",
+      games.flatMap((g) => g.tickets || []).length ? `Parlays: ${ticketTally(games.flatMap((g) => g.tickets || []))}` : ""]
+      .filter(Boolean).join(" — ");
     return `<div class="grl">${head}${tally ? `<p class="grl-tally">${escapeHtml(tally)}</p>` : ""}
       ${(doc.leagues || []).map((x) => (x.games || []).map((g) => liveGameHTML(g, x.league, opts)).join("")).join("")}</div>`;
+  }
+  /* ONE LEAGUE'S GAMES, for the Live tab's report panel (app.js renderLivePicks, 7 December 2026): every game being
+     played, then the finished ones folded under one line until the record grades them, as the tab's other panels
+     fold theirs. "" when the league has no game followed. */
+  function liveLeague(doc, league, opts) {
+    if (!doc || doc.locked) return "";
+    const games = (((doc.leagues || []).find((x) => x.league === league) || {}).games || []);
+    if (!games.length) return "";
+    const on = games.filter((g) => g.state === "live"), done = games.filter((g) => g.state !== "live");
+    const fold = done.length ? `<details class="lv-done grl-done"${on.length ? "" : " open"}><summary>${done.length} finished ${
+        done.length === 1 ? "game" : "games"} — waiting on the official result<span class="lv-done-note">graded on the Record page</span></summary>${
+        done.map((g) => liveGameHTML(g, league, opts)).join("")}</details>` : "";
+    return `<div class="grl grl-panel">${on.map((g) => liveGameHTML(g, league, opts)).join("")}${fold}</div>`;
   }
   //: One game's tickets for its live page's picks rail (app.js reportLiveSlot): the page has the score already.
   function liveGame(doc, league, away, home) {
@@ -1136,5 +1189,5 @@
       <div class="grl grl-rail">${g.tickets.map((t, i) => liveTicketHTML(t, `${league}|${away}@${home}|${t.kind}${i}`)).join("")}</div>`;
   }
   // parlayBet: the Best Parlays page's cards wear the same Bet it button (js/bestparlays.js, 21 November 2026).
-  window.QBReport = { html, block, toText, teaser, gameTickets, slipCombine, liveTickets, liveGame, parlayBet };
+  window.QBReport = { html, block, toText, teaser, gameTickets, slipCombine, liveTickets, liveGame, liveLeague, parlayBet };
 })();

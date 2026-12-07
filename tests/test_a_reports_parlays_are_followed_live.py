@@ -178,7 +178,7 @@ def test_hockey_reads_its_own_box_and_every_league_is_one_snapshot():
         assert RL.snapshot(again, base, now + 3) is doc and not loads
         assert RL.snapshot(again, base, now + RL.CACHE_S + 1) is not doc and loads == [1]
         # What a reader without the membership is told: counts, and no ticket.
-        assert RL.counts(doc) == {"locked": True, "at": int(now), "live": 2, "games": 2, "tickets": 3}
+        assert RL.counts(doc) == {"locked": True, "at": int(now), "live": 2, "games": 2, "tickets": 3, "picks": 0}
     # A stopped loop follows nothing, and a board with no parlays is no error.
     with tempfile.TemporaryDirectory() as d:
         assert RL.league("nba", NBA, Path(d), time.time()) == []
@@ -224,7 +224,7 @@ def test_the_endpoint_is_a_members_and_everyone_else_gets_the_counts():
                 h._entitled = lambda conn, who: False
                 h._report_live()
                 assert out["code"] == 200 and out["body"]["locked"] is True
-                assert set(out["body"]) == {"locked", "at", "live", "games", "tickets"} and out["body"]["tickets"] == 3
+                assert set(out["body"]) == {"locked", "at", "live", "games", "tickets", "picks"} and out["body"]["tickets"] == 3
                 assert "Brunson" not in json.dumps(out["body"]), "no ticket, no leg, no name"
             finally:
                 server._acct = server_acct
@@ -284,10 +284,14 @@ def test_the_live_tab_draws_each_game_ticket_and_leg():
         doc = RL.snapshot({"nba": NBA, "nhl": NHL}, _fast(d), time.time())
         RL.forget()
     html = _draw(doc)
-    assert html.startswith('<div class="grl"><div class="section-title">Our report parlays, live')
-    assert '<p class="grl-tally">2 alive · 1 lost</p>' in html
+    # Since 7 December 2026 the section is every report bet (the picks and the parlays: the test of that is
+    # tests/test_the_live_tab_draws_every_report_bet_by_game.py); these boards carry tickets only.
+    assert html.startswith('<div class="grl"><div class="section-title">Game report bets, live')
+    assert '<p class="grl-tally">Parlays: 2 alive · 1 lost</p>' in html
     assert ('<div class="card grl-game live"> <div class="grl-game-h"><b>NYK 78 – 80 TOR</b>'
+            '<span class="grl-on"><span class="live-dot"></span>Live</span>'
             '<span class="grl-clock live">Q3 4:12</span><span class="grl-lg">NBA</span></div>') in html
+    assert '<div class="grl-sub"><b>Parlays</b><span class="mini">2</span><span class="grl-sub-st">1 alive · 1 lost</span></div>' in html
     one, two = html.split('<div class="grl-t s-')[1:3]
     assert one.startswith('alive"> <div class="grl-t-h"><b>Three-leg parlay 1</b><span class="grl-dots" aria-hidden="true">'
                           '<i class="won"></i><i></i><i></i></span> <span class="grl-t-st">Alive: 1 of 3 legs in</span>')
@@ -323,13 +327,14 @@ def test_a_locked_reader_a_saved_game_and_a_quiet_night():
     assert _draw(RL.counts(doc)) == ""
     app = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
     lock = app[app.index("function reportLiveLockHTML(doc) {"):app.index("function reportLiveGameHTML(")]
-    assert 'memberLockHTML(`${n("tickets", "ticket")} being followed in ${n("games", "game")}`' in lock
+    assert 'memberLockHTML(`${n("picks", "pick")} and ${n("tickets", "ticket")} being followed in ${n("games", "game")}`' in lock
     assert "The reports and their picks are part of the subscription." in lock
     ask = app[app.index("async function reportLiveAsk() {"):app.index("function reportLiveLockHTML(doc) {")]
-    assert "if (doc.tickets > 0 && !doc.locked) await loadReport();" in ask, "no report script for a locked reader"
+    assert "if ((doc.tickets > 0 || doc.picks > 0) && !doc.locked) await loadReport();" in ask, \
+        "no report script for a locked reader"
     assert "doc.locked ? 4 * RL_MS : RL_MS" in ask, "a count is asked for a quarter as often"
     draw = app[app.index("function reportLiveDraw() {"):app.index("function reportLiveSlot(")]
-    assert ": doc.locked ? reportLiveLockHTML(doc)" in draw
+    assert "!doc || !(doc.tickets > 0 || doc.picks > 0) || !doc.locked ? \"\" : reportLiveLockHTML(doc)" in draw
     # A game saved for later keeps its score and its tickets to itself.
     veiled = _draw(doc, "{ spoiled: (league, g) => league === 'nba' && g.home === 'TOR' }")
     assert "<b>NYK at TOR</b>" in veiled and "Spoiler-free" in veiled and "78" not in veiled
@@ -343,7 +348,7 @@ def test_the_page_asks_on_the_live_tab_and_only_loads_the_report_script_for_a_ti
     fn = app[app.index("async function reportLiveAsk() {"):]
     fn = fn[:fn.index("\n}\n") + 3]
     assert 'fetch("/api/report_live", { credentials: "same-origin" })' in fn
-    assert "if (doc.tickets > 0 && !doc.locked) await loadReport();" in fn, "no ticket, no script"
+    assert "if ((doc.tickets > 0 || doc.picks > 0) && !doc.locked) await loadReport();" in fn, "no bet, no script"
     assert "if (doc.live > 0) _rl.timer = setTimeout(reportLiveAsk, doc.locked ? 4 * RL_MS : RL_MS);" in fn
     assert 'state.view !== "live" && state.view !== "pbp"' in fn and "document.hidden" in fn
     draw = app[app.index("function reportLiveDraw() {"):app.index("function reportLiveSlot(")]

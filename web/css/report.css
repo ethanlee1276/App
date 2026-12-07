@@ -322,6 +322,27 @@
 .grl-leg.r-won .grl-prog i { background: var(--good); }
 .grl-leg.r-lost .grl-prog i { background: var(--bad); }
 @media (prefers-reduced-motion: reduce) { .grl-prog i { transition: none; } }
+/* A GAME'S REPORT BETS, LIVE (js/report.js liveGameHTML, 7 December 2026): the tab's live mark beside the clock,
+   then the report's picks and its tickets, each under its own small head with how they stand. A pick's tags say
+   where the report posted it, its price, and "Read" on one the record passes by. */
+.grl-on { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-2xs); font-weight: 800;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--bad); }
+.grl-sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 12px 0 0; padding-top: 8px;
+  border-top: var(--hairline, 1px) solid var(--border-soft, rgba(255,255,255,.08)); font-size: var(--fs-xs); }
+.grl-sub b { font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+.grl-sub .mini { font-weight: 800; color: var(--text-mute); }
+.grl-sub-st { margin-left: auto; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.grl-picks { margin-top: 8px; }
+.grl-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.grl-tag { padding: 1px 7px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: 700; white-space: nowrap;
+  background: var(--panel-3); color: var(--text-dim); }
+.grl-tag.odds { font-variant-numeric: tabular-nums; }
+.grl-tag.read { color: var(--warn); background: color-mix(in oklab, var(--warn) 14%, transparent); }
+/* The Live tab's report panel (liveLeague): its games, then the finished ones folded as the tab's other panels fold. */
+.grl-panel { margin: 0 0 12px; }
+.grl-done { border-top: 0; }
+.grl-done > summary { padding: 6px 2px 10px; }
+.grl-done .grl-game { opacity: .92; }
 /* On a live game's picks rail (liveGame): the rail's own head over the tickets, nothing between them and it. */
 .grl-rail { margin: 0; }
 .grl-rail .grl-t:first-child { margin-top: 4px; }

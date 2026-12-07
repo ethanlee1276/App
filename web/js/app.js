@@ -6349,6 +6349,27 @@ function renderLivePicks() {
      report's card pick is a Most Likely pick too, so it is in both panels, once
      in each. The reports' parlays are followed leg by leg in #live-report. */
   const reportRows = liveTrackerRows((state.data || {}).live_report || []);
+  /* EVERY BET A REPORT POSTED, BY GAME, LIVE (7 December 2026). Ethan, Texans at Steelers in the first
+     quarter: "the game report bets are not showing that they are all live and it's not showing them in parlay
+     format either so fix that". This panel listed the picks the record journals, two of that game's, row by
+     row; the reads the record passes by (the NFL's yardage picks) were nowhere, and the game's tickets were in
+     another section at the top of the tab. A game the live read follows (engine/reportlive, `_rl.doc`, asked
+     every RL_MS) is now drawn here once, by js/report.js: its score and clock under the tab's live mark, every
+     pick its report posted with its number so far and what it still needs, and every ticket leg by leg. The
+     journal's rows stay for a game not under way yet, and for any game the read does not follow. */
+  const rlDoc = typeof _rl !== "undefined" && _rl.doc && !_rl.doc.locked ? _rl.doc : null;
+  const rlR = typeof window !== "undefined" ? window.QBReport : null;
+  const rlHTML = rlDoc && rlR && rlR.liveLeague
+    ? rlR.liveLeague(rlDoc, state.sport, { spoiled: typeof spoiledG === "function" ? spoiledG : null }) : "";
+  const rlGames = rlHTML ? ((rlDoc.leagues || []).find((x) => x.league === state.sport) || {}).games || [] : [];
+  const rlKeys = new Set(rlGames.map((g) => `${g.away}@${g.home}`));
+  const reportLeft = reportRows.filter((r) => !(r.game && rlKeys.has(`${r.game.away}@${r.game.home}`)));
+  const rlLive = rlGames.filter((g) => g.state === "live").length;
+  const rlPicks = rlGames.reduce((n, g) => n + (g.picks || []).length, 0);
+  const rlTickets = rlGames.reduce((n, g) => n + (g.tickets || []).length, 0);
+  // Another league's games followed the same way, named under this one's (each league's bets on its own tab).
+  const rlElse = rlDoc ? (rlDoc.leagues || []).filter((x) => x.league !== state.sport && (x.games || []).length)
+    .map((x) => `${lgCode(x.league)} (${x.games.length} ${x.games.length === 1 ? "game" : "games"})`) : [];
   const elsewhere = (state.data || {}).open_elsewhere || 0;
   const trackerErr = (state.data || {}).live_picks_error;
   /* WHOSE BETS THESE ARE, said on every panel.
@@ -6374,7 +6395,7 @@ function renderLivePicks() {
       <code>${escapeHtml(trackerErr)}</code> — open bets still settle normally; see the Record page.</p></div>`;
     return;
   }
-  if (!rows.length && !elsewhere && !potdRows.length && !reportRows.length) {
+  if (!rows.length && !elsewhere && !potdRows.length && !reportRows.length && !rlHTML) {
     // A full tab now — an empty day says so instead of rendering nothing.
     host.innerHTML = `
       <div class="section-title">${iconMark("target")} Open bets ${leagueTag}
@@ -6701,16 +6722,21 @@ function renderLivePicks() {
   const band = (r) => (["cleared", "won_pending"].includes(r.status) ? 0
     : ["busted", "dead", "lost_pending"].includes(r.status) ? 3
     : r.phase === "live" ? 1 : 2);
-  const panel = (list, title, sub, empty, foot) => {
+  // ``lead``: what the panel draws above its rows (the report panel's followed games, js/report.js liveLeague),
+  // with ``leadLive`` of them being played; a panel with a lead and no row of its own draws no empty card.
+  const panel = (list, title, sub, empty, foot, lead = "", leadLive = 0) => {
     const active = list.filter((r) => r.phase !== "final");
     active.sort((a, b) => band(a) - band(b));   // stable: the list's order holds inside a band
     const done = list.filter((r) => r.phase === "final");
-    const n = active.filter((r) => r.phase === "live").length;
-    return `
+    const n = active.filter((r) => r.phase === "live").length + leadLive;
+    const head = `
     <div class="section-title">${n
         ? `<span style="color:var(--bad)">${icon('dot')}</span>`
         : `<span style="color:var(--brand)">${icon('dot')}</span>`} ${title} ${leagueTag}
-      <span class="sub">— ${sub}</span></div>
+      <span class="sub">— ${sub}</span></div>${lead}`;
+    if (lead && !list.length) return `${head}
+    <p class="list-note" style="padding:0 2px 12px;margin:0">${foot}</p>`;
+    return `${head}
     <div class="card" style="padding:0;--tone:${n ? "var(--bad)" : "var(--brand)"}">
       ${active.length ? active.map(rowHTML).join("")
         : `<p style="padding:12px 14px;margin:0;color:var(--text-mute)">${done.length
@@ -6776,14 +6802,22 @@ function renderLivePicks() {
     `${plural(likely.length, "Most Likely row")} on today’s card. These are ranked by measured
         likelihood, not by edge against the price, and settle on the likelihood book
         the Record page keeps separately.`)
-  + panel(reportRows, "Open game report picks",
-    `every pick a game report posted on today’s card, tracked the same way: its
-      card’s picks, its matchup reads’ and its breakout and fade picks, each at a
-      flat stake and graded on the report book.`,
+  + panel(reportLeft, "Game report bets",
+    `every bet a game report posted on today’s card, game by game: its card’s picks,
+      its matchup reads’, its breakout and fade picks, and its parlays leg by leg, each
+      followed live from kickoff to the final. A game not started yet lists its picks as
+      they were journaled.`,
     `No open ${escapeHtml(leagueNow)} game report picks on today’s card — a report’s picks journal when its report posts.`,
-    `${plural(reportRows.length, "game report pick")} on today’s card. A report’s card pick is
-        a Most Likely pick too, so it is in that panel as well. The reports’ parlays are
-        followed leg by leg near the top of this tab, under Our report parlays, live.`);
+    `${rlHTML ? `${plural(rlGames.length, "game")} followed live (${plural(rlPicks, "pick")}, ${plural(rlTickets, "parlay")})${
+        reportLeft.length ? ` and ${plural(reportLeft.length, "pick")} on games still to come` : ""}`
+      : plural(reportRows.length, "game report pick")} on today’s card. A report’s card pick is
+        a Most Likely pick too, so it is in that panel as well; a pick marked Read is on the
+        report and followed here, and the record passes it by (a market we rank but cannot
+        price yet). Numbers update every few seconds while a game runs; everything settles
+        officially overnight.${rlElse.length ? ` Followed on their own leagues’ Live tabs too:
+        ${escapeHtml(rlElse.join(", "))}.` : ""}`, rlHTML, rlLive);
+  // A followed game's numbers tick to their new value on each draw (visuals.js mountLiveTicks).
+  if (rlHTML && typeof mountLiveTicks === "function") mountLiveTicks(host);
 }
 
 /* ============================================================
@@ -25487,16 +25521,18 @@ function liveSlips() {
 /* OUR REPORT PARLAYS, LIVE (20 November 2026; Ethan: "do any other work and ideas you think will help the site").
    The Live tab followed the Edge and Most Likely picks and the slips a reader saved; the tickets every game
    report builds were followed nowhere once their game started. One read of /api/report_live (engine/reportlive:
-   every league's games under way, each posted ticket, each leg's number off the live loop's own files) is drawn
-   in two places by js/report.js, which is only loaded when there is a ticket to draw: every followed game under
-   the Live tab's scoreboard (#live-report), and one game's own tickets on its live page's picks rail, in every
-   sport (`reportLiveSlot`, a [data-rl] slot the page's redraws make again and this fills). Asked again every
-   RL_MS while a followed game is being played and one of those pages is in view; a draw that would change
-   nothing changes nothing. A member's, as the whole game report is (Ethan, 2026-11-20: "I don't want the game
-   reports to be free"): everyone else gets the site's own lock card with how many are being followed, drawn
-   here without the report's script, and asks a quarter as often (a count changes when a game starts or ends). */
-const RL_MS = 30000;
-const _rl = { at: 0, busy: false, timer: 0, html: null, doc: null };
+   every league's games under way, each posted ticket and, since 7 December 2026, every pick each report posted,
+   each one's number off the live loop's own files) is drawn in two places by js/report.js, which is only loaded
+   when there is a bet to draw: the viewed league's games in the Live tab's report panel, every bet in each
+   (renderLivePicks, drawn again when a read changes them), and one game's own tickets on its live page's picks
+   rail, in every sport (`reportLiveSlot`, a [data-rl] slot the page's redraws make again and this fills). Asked
+   again every RL_MS (fifteen seconds since 7 December, thirty before) while a followed game is being played and
+   one of those pages is in view; a draw that would change nothing changes nothing. A member's, as the whole game
+   report is (Ethan, 2026-11-20: "I don't want the game reports to be free"): everyone else gets the site's own
+   lock card with how many are being followed, drawn under the scoreboard (#live-report) without the report's
+   script, and asks a quarter as often (a count changes when a game starts or ends). */
+const RL_MS = 15000;
+const _rl = { at: 0, busy: false, timer: 0, html: null, doc: null, panel: null };
 async function reportLiveAsk() {
   if (_rl.busy || (state.view !== "live" && state.view !== "pbp")) return;
   // Out of view, nothing is asked; the wait is kept so the panel picks up where it left off.
@@ -25513,30 +25549,38 @@ async function reportLiveAsk() {
   _rl.at = Date.now();
   if (!doc) return;
   _rl.doc = doc;
-  if (doc.tickets > 0 && !doc.locked) await loadReport();
+  if ((doc.tickets > 0 || doc.picks > 0) && !doc.locked) await loadReport();
   reportLiveDraw();
   clearTimeout(_rl.timer);
   if (doc.live > 0) _rl.timer = setTimeout(reportLiveAsk, doc.locked ? 4 * RL_MS : RL_MS);
 }
 /* What a reader without the membership is shown: how many tickets are being followed, behind the lock. */
 function reportLiveLockHTML(doc) {
-  const n = (k, one) => `${doc[k]} ${one}${doc[k] === 1 ? "" : "s"}`;
-  return `<div class="section-title">Our report parlays, live
-      <span class="sub">— every game report’s tickets, leg by leg while the games are played</span></div>
-    ${memberLockHTML(`${n("tickets", "ticket")} being followed in ${n("games", "game")}`,
-      "Members follow every game report’s parlays leg by leg while the games are played: each leg’s number so far, what it still needs, and where each ticket stands. The reports and their picks are part of the subscription.")}`;
+  const n = (k, one) => `${doc[k] || 0} ${one}${doc[k] === 1 ? "" : "s"}`;
+  return `<div class="section-title">Game report bets, live
+      <span class="sub">— every bet a game report posted, its picks and its parlays, while the games are played</span></div>
+    ${memberLockHTML(`${n("picks", "pick")} and ${n("tickets", "ticket")} being followed in ${n("games", "game")}`,
+      "Members follow every bet a game report posts while the games are played: each pick’s number so far and what it still needs, and every parlay leg by leg with where each ticket stands. The reports and their picks are part of the subscription.")}`;
 }
 function reportLiveGameHTML(league, away, home) {
   const R = window.QBReport;
   return R && R.liveGame && _rl.doc ? R.liveGame(_rl.doc, league, away, home) : "";
 }
 function reportLiveDraw() {
-  const R = window.QBReport, h = document.getElementById("live-report"), doc = _rl.doc;
+  const h = document.getElementById("live-report"), doc = _rl.doc;
   if (h) {
-    const html = !doc || !(doc.tickets > 0) ? "" : doc.locked ? reportLiveLockHTML(doc)
-      : R && R.liveTickets ? R.liveTickets(doc, { spoiled: spoiledG }) : "";
+    // A member's report bets are drawn in the tab's report panel, game by game (renderLivePicks, 7 December
+    // 2026); this place under the scoreboard keeps only the lock card for a reader without the membership.
+    const html = !doc || !(doc.tickets > 0 || doc.picks > 0) || !doc.locked ? "" : reportLiveLockHTML(doc);
     if (html !== _rl.html) h.innerHTML = _rl.html = html;
-    if (html && typeof mountLiveTicks === "function") mountLiveTicks(h);
+  }
+  // The report panel drawn again from a read that changed what it shows (its own league's games).
+  if (state.view === "live" && doc && !doc.locked && typeof renderLivePicks === "function") {
+    const mine = JSON.stringify(((doc.leagues || []).find((x) => x.league === state.sport) || {}).games || []);
+    if (mine !== _rl.panel) {
+      _rl.panel = mine;
+      renderLivePicks();
+    }
   }
   document.querySelectorAll("[data-rl]").forEach((el) => {
     const html = reportLiveGameHTML(...el.dataset.rl.split("|"));

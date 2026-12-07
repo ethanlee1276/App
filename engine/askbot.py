@@ -610,7 +610,8 @@ TOOLS = [
           "Our open bets right now, in every league: each one's stat so far, whether it is still alive, its "
           "live chance to win against its pregame chance, our parlays' live chances, and the game reports' "
           "parlays leg by leg in games under way (where each ticket stands, each leg's number so far and what "
-          "it still needs). For how are our picks doing, are we winning tonight, is a report's parlay still alive.",
+          "it still needs) with every pick each report posted on those games, read the same way. For how are our "
+          "picks doing, are we winning tonight, is a report's parlay still alive.",
           {"sport": _ANY_SPORT}),
     _tool("our_record",
           "Our public record: all bets, a league's, the Most Likely board with its calibration, the best and "
@@ -3525,8 +3526,9 @@ REPORT_LIVE_GAMES = 8
 
 def report_parlays_live(boards: dict, sport: str = "", prefer: str = "") -> list:
     """The game reports' tickets in games under way or just over, leg by leg (engine/reportlive, the Live tab's
-    "Our report parlays, live"): where each ticket stands, and each leg's number so far beside what it still
-    needs or how it ended. [] when none is being followed."""
+    "Game report bets" panel): where each ticket stands, and each leg's number so far beside what it still
+    needs or how it ended; and every pick the game's report posted, read the same way (`picks`, where the report
+    posted it, and a read the record passes by said so). [] when none is being followed."""
     from . import reportlive
     out = []
     for s in _board_leagues(boards, sport, prefer):
@@ -3540,7 +3542,12 @@ def report_parlays_live(boards: dict, sport: str = "", prefer: str = "") -> list
                              "legs": [{"pick": l["pick"],
                                        **({"has": l["current"]} if l.get("current") is not None else {}),
                                        **({k: l[k] for k in ("need", "result", "note") if l.get(k)})}
-                                      for l in t["legs"]]} for t in g["tickets"]]})
+                                      for l in t["legs"]]} for t in g["tickets"]],
+                **({"picks": [{"pick": p["pick"], **({"where": p["source"]} if p.get("source") else {}),
+                               **({"has": p["current"]} if p.get("current") is not None else {}),
+                               **({k: p[k] for k in ("need", "result", "note") if p.get(k)}),
+                               **({"a_read_not_a_bet": True} if p.get("read_only") else {})}
+                              for p in g["picks"]]} if g.get("picks") else {})})
     out.sort(key=lambda x: x["state"] != "live")
     return out[:REPORT_LIVE_GAMES]
 

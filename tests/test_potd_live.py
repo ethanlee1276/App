@@ -162,8 +162,9 @@ def test_a_day_with_no_open_bets_still_shows_a_live_pick():
     open wager WAS the Pick of the Day rendered "No open bets on today's
     card" over a running bet."""
     body = _fn("renderLivePicks")
-    # …nor over a running game report pick since step AAS (`live_report`).
-    assert "if (!rows.length && !elsewhere && !potdRows.length && !reportRows.length) {" in body
+    # …nor over a running game report pick since step AAS (`live_report`), nor a game the report read follows
+    # (7 December 2026: the report panel's games, js/report.js liveLeague).
+    assert "if (!rows.length && !elsewhere && !potdRows.length && !reportRows.length && !rlHTML) {" in body
 
 
 def test_the_hero_says_live_while_the_game_runs():
