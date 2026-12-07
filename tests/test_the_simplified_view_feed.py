@@ -313,6 +313,23 @@ def test_in_a_browser_the_simplified_view_is_one_feed_on_a_phone():
         assert page.evaluate("document.querySelectorAll('#view-simple .sf-card').length") == 5
         page.click('[data-sf-league="all"]')
         page.wait_for_timeout(300)
+        # a refresh that changes the cards never redraws under a scrolled reader: it waits behind a button
+        held = page.evaluate("""async () => {
+          scrollTo({top: 900, behavior: 'instant'}); await new Promise((r) => setTimeout(r, 150));
+          const ids = () => [...document.querySelectorAll('#view-simple .sf-card')].map((c) => c.dataset.sfId).join('|');
+          const before = {y: scrollY, ids: ids()};
+          await renderSimple({background: true, keep: true});
+          const same = {y: scrollY, ids: ids(), pill: !document.querySelector('.sf-new').hidden};
+          _sf.data = JSON.parse(JSON.stringify(_sf.data)); _sf.data.picks.reverse();
+          await renderSimple({background: true, keep: true});
+          const changed = {y: scrollY, ids: ids(), pill: !document.querySelector('.sf-new').hidden};
+          document.querySelector('.sf-new').click(); await new Promise((r) => setTimeout(r, 300));
+          return {before, same, changed, after: {y: scrollY, ids: ids(), pill: !document.querySelector('.sf-new').hidden}};
+        }""")
+        assert held["before"]["y"] > 240, held
+        assert held["same"] == {**held["before"], "pill": False}, held
+        assert held["changed"] == {**held["before"], "pill": True}, held
+        assert held["after"]["y"] == 0 and not held["after"]["pill"] and held["after"]["ids"] != held["before"]["ids"], held
         page.click("#mode-switch")
         page.wait_for_timeout(800)
         a = page.evaluate("""() => ({view: document.querySelector('.view.active').id,

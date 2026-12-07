@@ -4,6 +4,14 @@
    the top corner as on every Best Parlays card. */
 .sf { max-width: 620px; margin: 0 auto; padding-bottom: 24px; }
 .sf-intro { margin: 2px 0 10px; }
+/* The feed's own "new posts": held under the bar while the reader is scrolled into the feed (js/simple.js). Its
+   holder is no height at all, so showing it moves nothing on the page (Safari keeps no scroll anchor of its own). */
+.sf-new-wrap { position: sticky; top: calc(var(--topbar-h) + 8px); z-index: 20; height: 0; display: flex;
+  justify-content: center; align-items: flex-start; }
+.sf-new { display: flex; align-items: center; gap: 6px;
+  margin: 0; padding: 7px 14px; border: 0; border-radius: 999px; background: var(--brand-solid);
+  color: var(--brand-ink); font: inherit; font-size: var(--fs-sm); font-weight: 800; cursor: pointer; }
+.sf-new[hidden] { display: none; }
 .sf-eyebrow { margin: 0 0 2px; color: var(--brand); font-size: var(--fs-xs); font-weight: 900; letter-spacing: .08em;
   text-transform: uppercase; }
 .sf-h { margin: 0; font-size: var(--fs-xl); font-weight: 900; letter-spacing: -.01em; color: var(--text); }

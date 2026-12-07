@@ -25,6 +25,8 @@ const SF_LEAGUES = ["nfl", "cfb", "mlb", "nba", "cbb", "wnba", "nhl"];
 const SF_PAGE = 10;
 //: The feed is asked for again this often while it is on screen (the cycle writes it about once a minute).
 const SF_POLL_MS = 90 * 1000;
+//: Scrolled past this, a changed feed waits behind the "New picks and parlays" button instead of redrawing.
+const SF_HOLD_Y = 240;
 const SF_KINDS = [["all", "Everything"], ["parlays", "Parlays"], ["picks", "Picks"]];
 let _sf = { data: null, at: 0, league: "all", kind: "all", shown: SF_PAGE, order: [], bets: [], timer: null,
             seen: null, io: null };
@@ -68,6 +70,12 @@ function sfGamePath(c) {
   if (!c.away || !c.home || !c.sport) return "";
   const id = `${c.date || ""}_${c.away}@${c.home}`;
   return `game/${encodeURIComponent(c.sport)}/${encodeURIComponent(id)}`;
+}
+
+/* What a reader can see of the feed, card by card: which cards, in which order, at which price and chance. */
+function sfSig(order, feed, locked) {
+  return JSON.stringify([_sf.league, _sf.kind, locked, locked ? feed.locked : 0,
+    order.map((x) => [x.c.id, x.best ? 1 : 0, x.c.odds, x.c.p, x.c.joint, x.c.take_words])]);
 }
 
 /* THE ORDER OF THE FEED: each league's best parlay, then each league's best pick, then the rest in rounds. */
@@ -286,20 +294,29 @@ async function renderSimple(opts = {}) {
     return;
   }
   const locked = !!(feed.locked && (feed.locked.parlays || feed.locked.picks));
-  _sf.order = locked ? [] : sfOrder(feed, _sf.league, _sf.kind);
-  _sf.bets = [];
-  const sig = JSON.stringify([feed.generated_at, _sf.league, _sf.kind, locked, _sf.order.length]);
-  if (opts.background && sig === _sf.seen) {
+  const order = locked ? [] : sfOrder(feed, _sf.league, _sf.kind);
+  const sig = sfSig(order, feed, locked);
+  if (opts.background) {
     const sub = host.querySelector(".sf-age");
     if (sub) sub.textContent = sfAge(feed);
-    return;
+    // THE SAME CARDS DRAW NOTHING: the file is rewritten every cycle, but a redraw is only for a change a reader
+    // can see (a card in or out, a price or a chance moved).
+    if (sig === _sf.seen) return;
+    // AND NEVER UNDER A READER'S THUMB (Ethan: "scrolling up and down on certain pages looks very glitchy"). Scrolled
+    // into the feed, the change waits behind a button at the top, as a feed app's new posts do; back at the top,
+    // the next refresh draws it.
+    const pill = host.querySelector(".sf-new");
+    if (pill && window.scrollY > SF_HOLD_Y) { pill.hidden = false; return; }
   }
+  _sf.order = order;
+  _sf.bets = [];
   _sf.seen = sig;
   const top = await sfTopPickHTML();
   const first = _sf.order.slice(0, Math.max(SF_PAGE, opts.keep ? _sf.shown : 0));
   _sf.shown = first.length;
   const empty = !locked && !_sf.order.length;
   host.innerHTML = `<div class="sf">
+    <div class="sf-new-wrap"><button type="button" class="sf-new" data-sf-new hidden><span aria-hidden="true">↑</span> New picks and parlays</button></div>
     <div class="sf-intro"><p class="sf-eyebrow">Qellys Book · Simplified View</p><h2 class="sf-h">The best right now</h2>
       <p class="sf-sub">Every league’s best parlays and picks, best first. <span class="sf-age">${escapeHtml(sfAge(feed))}</span></p></div>
     ${locked ? "" : sfChipsHTML(feed)}
@@ -350,6 +367,13 @@ document.addEventListener("click", (e) => {
   if (k) {
     _sf.kind = k.dataset.sfKind || "all";
     _sf.shown = SF_PAGE;
+    renderSimple();
+    return;
+  }
+  if (t.closest("[data-sf-new]")) {
+    // "instant", not "auto": the sheet scrolls the page smoothly, and the feed is redrawn at once.
+    _sf.shown = SF_PAGE;
+    window.scrollTo({ top: 0, behavior: "instant" });
     renderSimple();
   }
 });
