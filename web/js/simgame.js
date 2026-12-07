@@ -2287,8 +2287,10 @@
     esc(scoreOf(g, g.f))} ${scoreMark(xy, g.f, within)}${more}</span></li>`;
   // what the sims expected a count to come to (the sum of their own odds over the games they priced)
   const pricedWords = (k) => `${k} ${k === 1 ? "game" : "games"} they priced`;
+  // a small count to two places, so a twentieth reads 0.05 rather than an "expected 0.0" that sounds like none
+  const expNum = (x) => { const v = Number(x); return v <= 0 ? "0" : v < 0.01 ? "under 0.01" : v.toFixed(v < 0.1 ? 2 : 1); };
   const expWords = (x, priced, n) => (x == null || !priced ? ""
-    : `the sims expected ${Number(x).toFixed(1)}${priced < n ? ` in the ${pricedWords(priced)}` : ""}`);
+    : `the sims expected ${expNum(x)}${priced < n ? ` in the ${pricedWords(priced)}` : ""}`);
   // and the typical game's miss on a side's score (engine/simgame.score_expect), beside the real miss over the games
   // they priced where only some were
   const missWords = (t, unit) => (t.exp_miss == null || !t.miss_priced ? ""
@@ -2366,7 +2368,7 @@
     // a way the game could go rather than a forecast, beside what the sims expected of its score
     const kinds = sh && sh.kinds ? Object.entries(sh.kinds).filter(([k]) => k !== "typical")
       .sort((a, b) => b[1].n - a[1].n || kindRank(a[0]) - kindRank(b[0])).map(([k, v]) => {
-        const ex = v.priced ? ` · the sims expected ${Number(v.exp_exact).toFixed(1)} and ${Number(v.exp_close).toFixed(1)}${
+        const ex = v.priced ? ` · the sims expected ${expNum(v.exp_exact)} and ${expNum(v.exp_close)}${
           v.priced < v.n ? ` in the ${v.priced} games they priced` : ""}` : "";
         const head = esc(watchWords(k) || k);
         const sub = `exact ${esc(v.exact)} of ${esc(v.n)} · close ${esc(v.close)} of ${esc(v.n)}${esc(ex)}`;

@@ -177,15 +177,17 @@ def test_the_tracker_says_what_the_sims_expected_and_grades_the_typical_game_onc
         print("      (skipped: no node)")
         return
     assert ("final scores called exactly by the typical game</span>"
-            "<small class=\"sgr-exp\">the sims expected 0.0</small>") in html
+            "<small class=\"sgr-exp\">the sims expected 0.02</small>") in html
     assert "of the typical game</span><small class=\"sgr-exp\">the sims expected 0.1</small>" in html
-    assert "likeliest scores</span><small class=\"sgr-exp\">the sims expected 0.0</small>" in html
+    assert "likeliest scores</span><small class=\"sgr-exp\">the sims expected 0.03</small>" in html
     assert "right winner</span><small class=\"sgr-exp\">the sims expected 0.6</small>" in html
-    assert "hit the final exactly</span><small class=\"sgr-exp\">the sims expected 0.0</small>" in html
+    assert "hit the final exactly</span><small class=\"sgr-exp\">the sims expected 0.03</small>" in html
+    # a small count reads to two places, so it never says "expected 0.0" of a twentieth
+    assert "the sims expected 0.0<" not in html and "the sims expected 0.0 " not in html
     # the typical game once: the other kinds apart, said to be ways the game could go
     assert "<b>the typical game</b>" not in html and "<b>the upset</b>" in html
     assert "Each other sim game shown" in html and "not a forecast" in html
-    assert "exact 0 of 1 · close 0 of 1 · the sims expected 0.0 and 0.1" in html
+    assert "exact 0 of 1 · close 0 of 1 · the sims expected under 0.01 and 0.05" in html
     # each score beside the sims' own odds on it
     assert "Typical game: HOU 20, PIT 23 (the sims gave it 2.1% exact, 12% close)" in html
 
