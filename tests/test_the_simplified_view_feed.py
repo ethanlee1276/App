@@ -227,7 +227,7 @@ def test_one_app_two_views():
             "body.simple-mode .sportbar") in css
     assert "body.simple-mode .shell { --side-col: 0px; }" in css
     # past a phone's width the Advanced View's bar is full: its switch is the menu's (the Simplified View keeps it)
-    assert "@media (min-width: 761px) { body:not(.simple-mode) #mode-switch { display: none; } }" in css
+    assert "@media (min-width: 761px) {\n  body:not(.simple-mode) #mode-switch { display: none; }\n}" in css
 
 
 def test_the_feed_page_weaves_every_league_and_is_shipped_like_every_room():
