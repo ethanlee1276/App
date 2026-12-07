@@ -18,6 +18,7 @@ A game's file name and its inputs' key are here too: a game is played again only
 
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import hashlib
 import json
@@ -1049,6 +1050,32 @@ REPORT_SIM_BUCKETS = ((15, None), (8, 14), (1, 7), (-7, -1), (-14, -8), (None, -
 FOOTBALL = ("nfl", "cfb")
 
 
+#: THE SIMS' OWN SCORERS (7 December 2026): a hockey game's sims count every priced skater's goal as the games went
+#: (the builder's legs, simgame.leg_bits), so its report can say how often each scored in them beside our chance and
+#: the price's. The likeliest SCORER_SHARES are kept.
+SCORER_SHARES = 24
+
+
+def scorer_shares(doc: dict | None, trials: int) -> dict:
+    """{player: the share of the games played in which he scored} off a kept hockey file's ``legs`` (his anytime goal,
+    or his goals over 0.5), the likeliest SCORER_SHARES. {} for a file without them."""
+    out: dict = {}
+    if not isinstance(doc, dict) or trials <= 0:
+        return out
+    for row in doc.get("legs") or []:
+        try:
+            player, market, line, over = row[0], row[2], row[3], row[4]
+            if market not in ("anytime_goal", "goals") or not player:
+                continue
+            if abs(float(0.5 if line is None else line) - 0.5) > 1e-9:
+                continue
+            hits = bin(int.from_bytes(base64.b64decode(over), "little")).count("1") if over else 0
+        except (TypeError, ValueError, IndexError):
+            continue
+        out.setdefault(str(player), round(hits / trials, 4))
+    return dict(sorted(out.items(), key=lambda kv: (-kv[1], kv[0]))[:SCORER_SHARES])
+
+
 def report_sim(doc: dict | None, league: str = "nfl") -> dict | None:
     """What a report and a game page say of our simulation, off one kept Sim Games file: the drive simulator's shape
     (engine/drivesim.summary: ``trials``, ``p_home_win``, ``cover``, ``cover_push``, ``over``, ``margin_sd``, and in
@@ -1089,6 +1116,8 @@ def report_sim(doc: dict | None, league: str = "nfl") -> dict | None:
         out.update(one_score=share(lambda m: abs(m) <= 8), blowout=share(lambda m: abs(m) >= 14),
                    margin_hist=[share(lambda m, lo=lo, hi=hi: (lo is None or m >= lo) and (hi is None or m <= hi))
                                 for lo, hi in REPORT_SIM_BUCKETS])
+    if lg == "nhl":
+        out["scorers"] = scorer_shares(doc, n) or None
     return {k: v for k, v in out.items() if v is not None}
 
 

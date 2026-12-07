@@ -248,6 +248,51 @@ def test_the_hockey_report_says_who_scores_tonight():
     assert "scorers" not in [s["key"] for s in board3["game_reports"][0]["sections"]]
 
 
+def test_the_hockey_report_says_how_often_each_scored_in_the_sims():
+    # The game's own sims count every priced skater's goal (the builder's legs): the report carries each one's share
+    # beside ours, a second opinion, never the number the picks are made from.
+    import copy
+    import importlib
+    from engine import gamereport as R
+    from engine import leaguereport as L
+    from engine import simgame as S
+    from engine import simgameboard as SB
+    n = 10
+    scored = lambda games: S.bits([1 if i in games else 0 for i in range(n)], 1)   # noqa: E731
+    doc = {"trials": n, "p_home_win": 0.55, "legs": [
+        ["Auston Matthews", "TOR", "anytime_goal", 0.5, scored({1, 3, 5, 7}), None],
+        ["Mitch Marner", "TOR", "goals", 0.5, scored({2}), None],
+        ["Mitch Marner", "TOR", "sog", 2.5, scored({0, 1, 2}), None],               # not a goal: left out
+        ["David Pastrnak", "BOS", "anytime_goal", 1.5, scored({0}), None],          # 2+ goals: left out
+        ["Brad Marchand", "BOS", "anytime_goal", 0.5, None, None]]}                 # never scored
+    assert SB.scorer_shares(doc, n) == {"Auston Matthews": 0.4, "Mitch Marner": 0.1, "Brad Marchand": 0.0}
+    assert SB.report_sim(doc, "nhl")["scorers"] == SB.scorer_shares(doc, n)
+    assert SB.scorer_shares({"legs": "junk"}, n) == {} and SB.scorer_shares(doc, 0) == {}
+    E = importlib.import_module("test_every_league_gets_a_game_report")
+    board = copy.deepcopy(E._nhl_board())
+    g = board["games"][0]
+    game = f"{g['away']}@{g['home']}"
+    rows = [{"player": "Auston Matthews", "team": g["home"], "position": "C", "prob": 0.41, "odds": 175,
+             "book": "FanDuel", "implied": 0.3636, "fair_odds": 144, "pick": True},
+            {"player": "Mitch Marner", "team": g["home"], "position": "R", "prob": 0.30, "odds": 150,
+             "book": "DraftKings", "implied": 0.4, "fair_odds": 233, "pick": False}]
+    board["goal_scorers"] = {"by_game": {game: rows}, "ours": [],
+                             "picks": [{**rows[0], "game": game, "market": "anytime_goal", "side": "OVER"}]}
+    g["sim"] = {"source": "simgame", "league": "nhl", "trials": 10000, "p_home_win": 0.55,
+                "scorers": {"Auston Matthews": 0.385}}
+    L.attach(board, "nhl")
+    rep = board["game_reports"][0]
+    text = R.to_text(rep)
+    assert ("Auston Matthews (" + g["home"] + ") to score: +175 at FanDuel, 41% by our numbers against 36% in the "
+            "price; he scored in 38% of our 10,000 simulated games") in text, text
+    sec = next(s for s in rep["sections"] if s["key"] == "scorers")
+    table = next(b for b in sec["blocks"] if b.get("type") == "table")
+    assert table["head"] == ["Scorer", "Ours", "Sims", "Fair", "Best price", "Our call"], table
+    assert table["rows"][0] == [f"Auston Matthews ({g['home']} C)", "41%", "38%", "+144", "+175 FanDuel", "Pick"]
+    assert table["rows"][1][2] == "—", "a skater the sims did not count says so"
+    assert "10,000 games our hockey simulator played" in table["note"]
+
+
 def test_a_player_the_card_says_will_not_score_is_never_a_scorer_pick():
     # (a goals pick on the under on the card, as a fade in Players to watch: leaguereport._goal_unders)
     import copy

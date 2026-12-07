@@ -673,6 +673,8 @@ NHL_SCORER_NOTE = ("Ours is our chance he scores at least once tonight; fair is 
                    "the Long Shots page and on our record.")
 NHL_SCORER_WAIT = ("No “to score” prices are on file for this game yet; books post them the day of the game. Who "
                    "scores by our numbers, and the price that would make each a pick:")
+NHL_SCORER_SIMS = (" Sims is how often he scored in the {n:,} games our hockey simulator played this game, shift by "
+                   "shift with every skater on the ice: a second opinion, not the number our picks are made from.")
 
 
 def _goal_unders(c: Ctx) -> set:
@@ -702,6 +704,13 @@ def nhl_scorers(c: Ctx) -> dict | None:
     gs = c.result.get("goal_scorers") or {}
     game = f"{c.away}@{c.home}"
     unders = _goal_unders(c)
+    # the game's own sims (engine/simgameboard.scorer_shares): how often each scored in the games played
+    sim = c.g.get("sim") or {}
+    shares, trials = sim.get("scorers") or {}, int(_f(sim.get("trials")) or 0)
+
+    def sims(name):
+        v = _f(shares.get(str(name))) if trials else None
+        return v
     rows = [r for r in (gs.get("by_game") or {}).get(game) or [] if isinstance(r, dict) and r.get("player")]
     picks = [r for r in gs.get("picks") or [] if isinstance(r, dict) and r.get("game") == game
              and r.get("player") and str(r["player"]) not in unders]
@@ -710,22 +719,30 @@ def nhl_scorers(c: Ctx) -> dict | None:
         blocks.append(_list([f"{r['player']} ({r.get('team') or ''}) to score: {_odds(r.get('odds'))}"
                              + (f" at {r['book']}" if r.get("book") else "")
                              + f", {_pct(r.get('prob'))} by our numbers against {_pct(r.get('implied'))} in the price"
+                             + (f"; he scored in {_pct(sims(r['player']))} of our {trials:,} simulated games"
+                                if sims(r["player"]) is not None else "")
                              for r in picks]))
     if rows:
+        shown = rows[:NHL_SCORER_ROWS]
+        with_sims = any(sims(r["player"]) is not None for r in shown)
         cells = [[f"{r['player']} ({r.get('team') or ''}{' ' + str(r['position']) if r.get('position') else ''})",
-                  _pct(r.get("prob")), _odds(r.get("fair_odds")) or "—",
-                  f"{_odds(r.get('odds'))}{' ' + str(r['book']) if r.get('book') else ''}",
-                  "Pick" if r.get("pick") and str(r["player"]) not in unders else "—"]
-                 for r in rows[:NHL_SCORER_ROWS]]
-        blocks.append({"type": "table", "title": "The goal-scorer board", "head": ["Scorer", "Ours", "Fair",
-                                                                                   "Best price", "Our call"],
-                       "rows": cells, "note": NHL_SCORER_NOTE})
+                  _pct(r.get("prob"))]
+                 + ([_pct(sims(r["player"])) if sims(r["player"]) is not None else "—"] if with_sims else [])
+                 + [_odds(r.get("fair_odds")) or "—",
+                    f"{_odds(r.get('odds'))}{' ' + str(r['book']) if r.get('book') else ''}",
+                    "Pick" if r.get("pick") and str(r["player"]) not in unders else "—"]
+                 for r in shown]
+        head = ["Scorer", "Ours"] + (["Sims"] if with_sims else []) + ["Fair", "Best price", "Our call"]
+        blocks.append({"type": "table", "title": "The goal-scorer board", "head": head, "rows": cells,
+                       "note": NHL_SCORER_NOTE + (NHL_SCORER_SIMS.format(n=trials) if with_sims else "")})
     else:
         ours = [r for r in gs.get("ours") or [] if isinstance(r, dict) and r.get("game") == game and r.get("player")]
         if not ours:
             return None
         blocks.append({"type": "note", "text": NHL_SCORER_WAIT})
         blocks.append(_list([f"{r['player']} ({r.get('team') or ''}): {_pct(r.get('prob'))} by our numbers"
+                             + (f", {_pct(sims(r['player']))} in our simulated games"
+                                if sims(r["player"]) is not None else "")
                              + (f" — a pick at {_odds(r['need_odds'])} or longer" if r.get("need_odds") else "")
                              for r in ours]))
     return _section("scorers", "Who scores tonight", blocks)
