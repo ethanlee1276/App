@@ -315,7 +315,7 @@ def posts(board: dict, sport: str, prev: dict | None = None) -> dict:
     for g in board.get("matchup_picks") or []:
         for r in (g or {}).get("props") or [] if isinstance(g, dict) else []:
             put(r, "matchup")
-    for key, game in (board.get("scan_reads") or {}).items():
+    for game in (board.get("scan_reads") or {}).values():
         for x in (game or {}).get("players") or [] if isinstance(game, dict) else []:
             if not isinstance(x, dict) or x.get("mixed"):
                 continue
