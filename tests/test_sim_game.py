@@ -921,11 +921,11 @@ def test_the_sim_games_page_is_its_own_tab_and_the_game_page_opens_it():
     assert i < det.index('<div class="gp-row" id="gp-sec-lines">') < det.index("    ${reportHTML}")
     app = (ROOT / "web" / "js" / "app.js").read_text()
     assert 'function renderSim(...a) { return roomCall(renderSim, "renderSim", "js/simgame.js", "css/simgame.css", a); }' in app
-    assert '"bestparlays", "sim", "futures"' in app, "Sim Games is a view of its own"
+    assert '"bestparlays", "overunder", "sim", "futures"' in app, "Sim Games is a view of its own"
     assert app.count('if (h.startsWith("sim/")) { openSim(decodeURIComponent(h.slice(4))); return; }') == 2
     assert 'writeDetail(`#sim/${state.simGame.split("/").map(encodeURIComponent).join("/")}`);' in app
     assert 'function openSim(id) { state.simGame = String(id || ""); switchView("sim"); }' in app
-    assert '"view:bestparlays", "view:sim"' in app, "the phone's More sheet carries it"
+    assert '"view:bestparlays", "view:overunder", "view:sim"' in app, "the phone's More sheet carries it"
     # every league without a simulator yet keeps the row, quiet, and says why on it
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]
     for lg in ("polymarket", "fantasy"):
@@ -936,7 +936,7 @@ def test_the_sim_games_page_is_its_own_tab_and_the_game_page_opens_it():
     assert '  nhl: ["weather"],' in hv, "and the NHL's (2026-12-02; its Long Shots opened 2026-12-07)"
     assert '  nba: ["weather"],' in hv, "and the NBA's (2026-12-02)"
     assert '  cbb: ["longshots", "weather"],' in hv, "and college basketball's (2026-12-02)"
-    assert '  ufc: ["reportpicks", "bestparlays", "futures", "injuries", "weather", "race"],' in hv, \
+    assert '  ufc: ["reportpicks", "bestparlays", "overunder", "futures", "injuries", "weather", "race"],' in hv, \
         "and the UFC's (2026-12-02)"
     assert '  nfl: [], mlb: ["race"],' in hv, "and MLB's (2026-12-02)"
     assert '  wnba: ["longshots", "futures", "weather", "race"],' in hv, "and the WNBA's (2026-12-02)"

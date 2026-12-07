@@ -49,8 +49,9 @@ def test_the_nightly_six_lead_and_nothing_else_does():
     # Report Picks joined it after Parlays on 2026-11-16 — Ethan: "we should have a page like the most likely bets page but all game report parlays and bets".
     # Parlays left it the same day — Ethan: "get rid of these parlays and the parlay page for all sports since we have replaced it with the game report picks and parlays".
     # Best Parlays joined it after Report Picks on 2026-11-21 — Ethan: "ranks them like how we rank the most likely picks ... I want that on a separate page".
+    # Over/Under joined it after Best Parlays on 2026-12-07 — Ethan: "add a new page called the "over/under page" where we find picks where we think it will hit either the player lines over or under".
     assert _labels(TIER1) == ["Dashboard", "Most Likely", "Ask Qellys", "Long Shots", "Report Picks", "Best Parlays",
-                              "Edge Picks", "Live Now", "Sim Games", "My Bets", "Record"], _labels(TIER1)
+                              "Over/Under", "Edge Picks", "Live Now", "Sim Games", "My Bets", "Record"], _labels(TIER1)
 
 
 def test_every_group_below_the_tier_ships_folded():

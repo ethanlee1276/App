@@ -281,6 +281,95 @@ def test_the_heartbeat_counts_it():
     launch._OVER_UNDER_LAST.clear()
 
 
+def _browse(page_doc, checks, shot=None):
+    """The site on a phone with the Over/Under file (both the members' route and the public copy) and a small NBA
+    board routed in; ``checks(page)`` once the page has drawn."""
+    import importlib
+    from playwright.sync_api import sync_playwright
+    rendercheck = importlib.import_module("rendercheck")
+    body = json.dumps(page_doc)
+    board = json.dumps({"sport": "nba", "generated_from": "live", "date": DAY, "games": GAMES, "recommendations": [],
+                        "most_likely": [], "player_stats": {}, "report_bets": [], "game_parlays": {"games": []}})
+    srv, port = rendercheck._serve()
+    try:
+        with sync_playwright() as pw:
+            kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]}
+            if os.path.exists("/opt/pw-browsers/chromium"):
+                kw["executable_path"] = "/opt/pw-browsers/chromium"
+            browser = pw.chromium.launch(**kw)
+            try:
+                ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                                          service_workers="block", device_scale_factor=2 if shot else 1)
+                page = ctx.new_page()
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)[:200]))
+                page.add_init_script("try { localStorage.setItem('qb-seen-intro', '1'); localStorage.setItem('qb_intro_v1',"
+                                     " '1'); localStorage.setItem('qb.tour', 'done'); } catch (e) {}")
+                page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
+                page.route("**/api/**", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+                for pat in ("**/api/board/nba.json*", "**/data/nba.json*"):
+                    page.route(pat, lambda r: r.fulfill(status=200, content_type="application/json", body=board))
+                for pat in ("**/data/over_under.json*", "**/api/board/over_under.json*"):
+                    page.route(pat, lambda r: r.fulfill(status=200, content_type="application/json", body=body))
+                page.goto(f"http://127.0.0.1:{port}/index.html?sport=nba#overunder", wait_until="load")
+                page.wait_for_function("() => typeof switchView === 'function'", timeout=20000)
+                page.wait_for_timeout(2500)
+                checks(page)
+                if shot:
+                    page.screenshot(path=shot, full_page=False)
+                assert not errors, errors
+            finally:
+                browser.close()
+    finally:
+        srv.shutdown()
+
+
+def test_in_a_browser_the_page_draws_each_pick_and_every_line_on_a_phone():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+
+    def checks(page):
+        s = page.evaluate("""() => ({view: (document.querySelector('.view.active') || {}).id,
+          cards: [...document.querySelectorAll('#overunder-body .ou-card')].map((c) => [
+            c.querySelector('.ou-who b').textContent, c.querySelector('.ou-side').textContent,
+            c.querySelector('.ou-line').textContent, c.querySelectorAll('.ou-read.agree').length]),
+          sw: [...document.querySelectorAll('#view-overunder .picks-switch .ps-btn')].map((b) => b.textContent.trim()),
+          rows: new Set([...document.querySelectorAll('#view-overunder .picks-switch .ps-btn')]
+            .map((b) => Math.round(b.getBoundingClientRect().top))).size,
+          wide: document.documentElement.scrollWidth - innerWidth,
+          tabs: [...document.querySelectorAll('#overunder-body [data-subtab]')].map((b) => b.dataset.subtab)})""")
+        assert s["view"] == "view-overunder", s
+        assert ["Jalen Brunson", "Over", "26.5", 5] in s["cards"], s["cards"]
+        assert any(c[0] == "Josh Hart" and c[1] == "Under" for c in s["cards"]), s["cards"]
+        assert s["sw"] == ["Most Likely", "Report Picks", "Best Parlays", "Over/Under"] and s["rows"] == 1, s
+        assert s["wide"] <= 0, "nothing runs off a phone's screen"
+        assert s["tabs"][:2] == ["picks", "lines"], s["tabs"]
+        page.click('#overunder-body [data-subtab="lines"]')
+        page.wait_for_timeout(300)
+        lines = page.evaluate("""() => [...document.querySelectorAll('#overunder-body .ou-row')]
+          .filter((r) => r.offsetParent).map((r) => [r.querySelector('.ou-row-who b').textContent,
+          r.className.replace(/.*st-/, ''), r.querySelector('.ou-row-call b').textContent])""")
+        assert ["Mitchell Robinson", "held", "Over"] in lines and ["Jayson Tatum", "split", "Split"] in lines, lines
+        page.click('#overunder-body [data-subtab="picks"]')
+        page.wait_for_timeout(300)
+    _browse(_page(), checks)
+
+
+def test_in_a_browser_a_reader_without_a_plan_sees_how_many():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+
+    def checks(page):
+        s = page.evaluate("""() => ({cards: document.querySelectorAll('#overunder-body .ou-card').length,
+          lock: !!document.querySelector('#overunder-body .member-lock a[href="#paywall"]'),
+          words: (document.querySelector('#overunder-body .member-lock p') || {}).textContent || ''})""")
+        assert s["cards"] == 0 and s["lock"], s
+        assert "picks on 9 player lines tonight in NBA" in s["words"], s["words"]
+    _browse(gate.redact(_page(), "over_under.json"), checks)
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for fn in fns:

@@ -448,7 +448,7 @@ def test_the_page_rebuilds_every_round_and_says_every_ending():
 def test_the_sim_tab_and_each_fight_card_open_the_ufc_s_fights():
     app = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]
-    assert '  ufc: ["reportpicks", "bestparlays", "futures", "injuries", "weather", "race"],' in hv
+    assert '  ufc: ["reportpicks", "bestparlays", "overunder", "futures", "injuries", "weather", "race"],' in hv
     js = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
     assert 'loadRoom("js/simfight.js")' in js and "window.QBSimFight.mount(el, ctx, KIT, head)" in js
     assert "return `ufc_sim_${date}_${man(g.away)}_${man(g.home)}.json`;" in js, \

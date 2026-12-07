@@ -501,9 +501,9 @@ const HIDDEN_VIEWS = {
   // parlays and the parlay page for all sports since we have replaced it with
   // the game report picks and parlays"), so no league lists it here.
   // The Sim Game OPENED for the UFC 2026-12-02 (engine/simfight): every bout on the card fought 10,000 times.
-  ufc: ["reportpicks", "bestparlays", "futures", "injuries", "weather", "race"],
-  polymarket: ["reportpicks", "bestparlays", "futures", "weather", "race", "sim"],
-  fantasy: ["reportpicks", "bestparlays", "futures", "weather", "race", "sim"],
+  ufc: ["reportpicks", "bestparlays", "overunder", "futures", "injuries", "weather", "race"],
+  polymarket: ["reportpicks", "bestparlays", "overunder", "futures", "weather", "race", "sim"],
+  fantasy: ["reportpicks", "bestparlays", "overunder", "futures", "weather", "race", "sim"],
   // Players and Rosters OPENED 2026-08-24: the "no free player-level
   // feed" claim was stale — ESPN's keyless box scores (the same API
   // family the CFB scoreboard reads) now feed player_game_logs, so both
@@ -928,16 +928,19 @@ const HIDDEN_WHY = {
          weather: "played indoors" },
   ufc: { reportpicks: "each fight’s written report sits under its card on the UFC tab",
          bestparlays: "a fight card posts no game parlays",
+         overunder: "a fight card has no player lines to call",
          futures: "a fight card has no season-long market",
          injuries: "no commission publishes an MMA injury report",
          weather: "fights are indoors", race: RACE_WHY },
   polymarket: { futures: "not a season-long market",
                 reportpicks: "a contract has no game report",
                 bestparlays: "a contract has no game report",
+                overunder: "a contract has no player lines",
                 weather: "not a sporting venue", race: RACE_WHY, sim: SIM_WHY },
   fantasy: { futures: "not a betting market",
              reportpicks: "not a betting market",
              bestparlays: "not a betting market",
+             overunder: "not a betting market",
              weather: "no single venue to report", race: RACE_WHY, sim: SIM_WHY },
   // Long Shots LEFT this list 2026-08-25: "full-game markets only" went
   // stale when engine/cfb/tds.py shipped — anytime-TD quotes are pulled
@@ -1005,7 +1008,7 @@ function sportLabel(s) {
 /* THE PICKS PAGES (step ABR, 22 November 2026). Ethan: the Picks button "will take you to the most likely picks
    page, and then there'll be an option in that picks page to switch to the game report picks and parlays". Each
    of the three carries the same switch at its top (index.html .picks-switch): a tap opens the page it names. */
-const PICKS_PAGES = ["likely", "reportpicks", "bestparlays"];
+const PICKS_PAGES = ["likely", "reportpicks", "bestparlays", "overunder"];
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("[data-picks-go]");
   if (!b || b.classList.contains("active")) return;
@@ -3565,7 +3568,7 @@ addEventListener("online", refreshStaleBar);
    THAT DRAW THE BOARD: the plans page, the Record, My Bets and the
    reference pages show none of its games, and a demo warning over
    the plans page was noise (seen in the first render). */
-const BOARD_VIEWS = ["recommended", "tonight", "likely", "props", "edge", "longshots", "reportpicks", "bestparlays", "live",
+const BOARD_VIEWS = ["recommended", "tonight", "likely", "props", "edge", "longshots", "reportpicks", "bestparlays", "overunder", "live",
   "scanner", "game", "prop", "pbp", "trending", "players", "futures", "sim"];
 function boardViewNow() { return BOARD_VIEWS.includes(state.view); }
 function slateNotice(d) {
@@ -4786,6 +4789,7 @@ const OFFSCREEN_PAGES = [
   ["longshots-board", () => renderLongShots()],
   ["reportpicks-body", () => renderReportPicks(), true],
   ["bestparlays-body", () => renderBestParlays(), true],
+  ["overunder-body", () => renderOverUnder(), true],
   ["likely-board", () => renderLikely(), true],
   ["trending-board", () => renderTrending()],
   ["players-board", () => renderPlayers()],
@@ -23201,6 +23205,8 @@ function renderPotdPage(...a) { return roomCall(renderPotdPage, "renderPotdPage"
 function renderReportPicks(...a) { return roomCall(renderReportPicks, "renderReportPicks", "js/reportpicks.js", "css/reportpicks.css", a); }
 // …and the best of those parlays, every one ranked best to worst (js/bestparlays.js; Ethan, 2026-11-21).
 function renderBestParlays(...a) { return roomCall(renderBestParlays, "renderBestParlays", "js/bestparlays.js", "css/bestparlays.css", a); }
+// …and every player line called, over or under, from every read we have (js/overunder.js; Ethan, 2026-12-07).
+function renderOverUnder(...a) { return roomCall(renderOverUnder, "renderOverUnder", "js/overunder.js", "css/overunder.css", a); }
 // …and the Simplified View's feed: every league's best parlays and picks on one list (js/simple.js; Ethan, 7 December 2026).
 function renderSimple(...a) { return roomCall(renderSimple, "renderSimple", "js/simple.js", "css/simple.css", a); }
 /* THE SIM GAMES PAGE (js/simgame.js; Ethan, 2026-12-01: "the simulation page will be its own separate page, the tab
@@ -23766,7 +23772,7 @@ function watchSectionSubs() {
    and the test is right to insist every one of them is named. The note
    sits above rather than inline because that test parses this literal by
    splitting on commas, and a comment inside it stops being a flat list. */
-const VIEW_ORDER = ["recommended", "prop", "game", "pbp", "tonight", "live", "props", "edge", "ask", "scanner", "likely", "longshots", "reportpicks", "bestparlays", "sim", "futures", "race", "potd", "trending", "players", "rosters", "injuries", "weather", "alerts", "messages", "streak", "standings", "team", "bankroll", "mybets", "tools", "account", "record", "zeno", "lab", "intel", "fantasy", "memes", "ufc", "why", "about", "features", "methodology", "status", "verify", "owner", "discord", "feed", "signup", "reset", "paywall", "checkout", "simple"];
+const VIEW_ORDER = ["recommended", "prop", "game", "pbp", "tonight", "live", "props", "edge", "ask", "scanner", "likely", "longshots", "reportpicks", "bestparlays", "overunder", "sim", "futures", "race", "potd", "trending", "players", "rosters", "injuries", "weather", "alerts", "messages", "streak", "standings", "team", "bankroll", "mybets", "tools", "account", "record", "zeno", "lab", "intel", "fantasy", "memes", "ufc", "why", "about", "features", "methodology", "status", "verify", "owner", "discord", "feed", "signup", "reset", "paywall", "checkout", "simple"];
 
 /* Tab changes go through the browser's own View Transitions API (Ethan,
    2026-08-19: "add more animations"). Worth knowing what this is NOT: no
@@ -24579,6 +24585,7 @@ function _switchViewNow(name, push, dir) {
   if (name === "tonight") renderTonight();
   if (name === "reportpicks") renderReportPicks();
   if (name === "bestparlays") renderBestParlays();
+  if (name === "overunder") renderOverUnder();
   if (name === "simple") renderSimple();
   if (name === "sim") renderSim();
   if (name === "rosters") renderRosters();
@@ -29324,72 +29331,6 @@ function pbpWindWord(dir) {
 
 
 
-/* THE FOUR NUMBERS UNDER THE BALL (Ethan's render, 2026-09-06).
- *
- * Exit velocity, launch angle, distance, batted-ball type — every one of
- * them already parsed out of the play feed by engine/mlb/sources/pbp.py
- * and carried on the hit row, and none of them shown anywhere. They were
- * being used to DRAW the arc and then thrown away.
- *
- * Rendered only for a ball actually put in play. A walk has no exit
- * velocity, and four tiles of "—" is worse than no tiles: it reads as
- * broken rather than as inapplicable. */
-function pbpBattedHTML(hitRow) {
-  const h = (hitRow || {}).hit;
-  if (!h || (h.launch_speed == null && h.distance == null
-             && h.launch_angle == null && !h.trajectory)) return "";
-  // A MARK PER TILE (Ethan's render, 2026-09-06). Four dark boxes of
-  // numbers read as a table; the render gives each one a glyph so the
-  // eye finds "how hard" and "how far" without reading the labels. Drawn
-  // from the site's own icon set at the same 1.7px stroke — the file's
-  // rule, and the reason there is no icon library here.
-  const tile = (ic, k, v, u) => v === "" ? "" : `<div class="pbp-bb-tile">
-      <div class="k">${icon(ic, 12)}${escapeHtml(k)}</div>
-      <b>${escapeHtml(String(v))}${u ? `<span>${escapeHtml(u)}</span>` : ""}</b></div>`;
-  return `<div class="pbp-bb">
-    ${tile("gauge", "EXIT VELOCITY", h.launch_speed != null ? Number(h.launch_speed).toFixed(1) : "", " MPH")}
-    ${tile("angle", "LAUNCH ANGLE", h.launch_angle != null ? `${Math.round(h.launch_angle)}°` : "", "")}
-    ${tile("rising", "DISTANCE", h.distance != null ? Math.round(h.distance) : "", " FT")}
-    ${tile("glove", "BATTED BALL", PBP_TRAJ[h.trajectory] || (h.trajectory
-        ? String(h.trajectory).replace(/_/g, " ") : ""), "")}
-  </div>`;
-}
-
-/* THE PARK, AS THE THING THAT CHANGES THE ANSWER.
- *
- * Ethan's render puts the dimensions and the park factors on the page,
- * and they belong there for a reason beyond decoration: the factors are
- * what the MODEL prices with (engine/mlb/pipeline.py ships hr/run/k), so
- * showing them is showing the reader an input, not a garnish.
- *
- * `k` is the STRIKEOUT factor and is labelled as such. The render called
- * its third tile "Extra Base Factor" — we do not hold that number, and
- * putting our strikeout factor under someone else's label would be the
- * kind of quiet mislabelling this file has been burned by before. */
-function pbpParkFactsHTML(park, boardGame) {
-  const f = (boardGame || {}).factors || {};
-  const dims = [["LF", park.lf_ft], ["CF", park.cf_ft], ["RF", park.rf_ft]]
-    .filter(([, v]) => v);
-  // Named the way the render names them — "HR Factor", not "HR" — and the
-  // third one is OURS. His card's third tile reads "Extra Base Factor";
-  // we hold the STRIKEOUT factor and nothing else, so it goes under its
-  // own name. Copying his label onto our number would be the one kind of
-  // lie this page exists to avoid.
-  const facs = [["HR Factor", f.hr], ["Runs Factor", f.run], ["Strikeout Factor", f.k]]
-    .filter(([, v]) => v != null);
-  if (!dims.length && !facs.length) return "";
-  return `<div class="pbp-pf">
-    ${facs.length ? `<div class="pbp-pf-box"><div class="pbp-pf-head">PARK FACTORS</div>
-      <div class="pbp-pf-facs">${facs.map(([k, v]) => `<div class="pbp-pf-fac">
-        <b>${Number(v).toFixed(2)}</b>
-        <div class="k">${escapeHtml(k)}</div>
-        <div class="mini">vs. MLB avg 1.00</div></div>`).join("")}</div></div>` : ""}
-    ${dims.length ? `<div class="pbp-pf-box"><div class="pbp-pf-head">FIELD DIMENSIONS</div>
-      <div class="pbp-pf-dims">${dims.map(([k, v]) => `<div class="pbp-pf-dim">
-        <div class="k">${escapeHtml(k)}</div><b>${v} ft</b></div>`).join("")}</div></div>` : ""}
-  </div>`;
-}
-
 /* A drive's ending as a reader says it: the summary's own short label,
    with its two abbreviations spelled out and "Downs" given its verb. */
 const DRIVE_RESULT = { "fg": "Field goal", "field goal": "Field goal", "missed fg": "Missed field goal",
@@ -30462,7 +30403,7 @@ function tourOpen(step) {
 const SWIPE_MIN_X = 70, SWIPE_MAX_Y = 40, PTR_MIN = 72;
 //: The views that follow the sport chips. A detail page, the chat, the
 //: account page and the standalone modes are not boards.
-const SWIPE_VIEWS = ["recommended", "tonight", "live", "likely", "longshots", "reportpicks", "bestparlays", "edge", "scanner",
+const SWIPE_VIEWS = ["recommended", "tonight", "live", "likely", "longshots", "reportpicks", "bestparlays", "overunder", "edge", "scanner",
                      "futures", "injuries", "weather", "trending", "rosters", "players", "standings"];
 const BUZZ = { tap: [12], win: [30, 40, 30], loss: [70] };
 
@@ -30597,7 +30538,8 @@ document.addEventListener("touchcancel", () => { _touch = null; ptrShow("idle");
 const MORE_GROUPS = [
   // Report Picks after Long Shots, as in the sidebar; the Parlays page that
   // sat between them left 2026-11-16 (the game report parlays replaced it).
-  ["Picks", ["view:likely", "view:longshots", "view:reportpicks", "view:bestparlays", "view:sim", "view:zeno", "view:feed"]],
+  ["Picks", ["view:likely", "view:longshots", "view:reportpicks", "view:bestparlays", "view:overunder", "view:sim", "view:zeno",
+             "view:feed"]],
   ["Odds", ["view:props", "view:edge", "subtab:gamebets", "view:scanner", "view:futures", "view:race"]],
   ["Research", ["view:injuries", "view:players", "view:rosters", "view:standings",
                 "view:weather", "view:trending", "sport:fantasy", "sport:intel",

@@ -1,4 +1,5 @@
-"""The Picks pages share one switch: Most Likely, Report Picks, Best Parlays (step ABR, 22 November 2026).
+"""The Picks pages share one switch: Most Likely, Report Picks, Best Parlays (step ABR, 22 November 2026), and
+Over/Under since 7 December 2026 (engine/overunder: every player line called, over or under).
 
 Ethan, the Sunday afternoon: "We need to integrate the game report picks into the most likely picks page, like how
 we have the picks button at the bottom in the tab. You can click it, it takes you to the most likely picks. It needs
@@ -6,8 +7,8 @@ to continue doing that, but it'll take you to the most likely picks page, and th
 picks page to switch to the game report picks and parlays". What these hold:
 
   * the tab bar's Picks button still opens Most Likely;
-  * Most Likely, Report Picks and Best Parlays each open on the same three-way switch, its own page filled;
-  * a tap opens the page it names, and the tab bar's Picks stays lit on all three;
+  * Most Likely, Report Picks, Best Parlays and Over/Under each open on the same switch, its own page filled;
+  * a tap opens the page it names, and the tab bar's Picks stays lit on all four;
   * a league with no game reports (UFC) shows no switch; Report Picks' own door to Best Parlays is gone (the
     switch is that door, at the top of the page).
 
@@ -26,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 HTML = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
 APP = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
 CSS = (ROOT / "web" / "css" / "styles.css").read_text(encoding="utf-8")
-PAGES = ("likely", "reportpicks", "bestparlays")
+PAGES = ("likely", "reportpicks", "bestparlays", "overunder")
 
 
 def _section(view):
@@ -48,17 +49,18 @@ def test_each_picks_page_opens_on_the_same_switch_its_own_page_filled():
         assert sec.index('<nav class="picks-switch"') < sec.index('class="section-title"'), f"{view}: at its top"
         assert re.findall(r'data-picks-go="(\w+)"', nav) == list(PAGES), view
         assert re.findall(r'class="ps-btn active" data-picks-go="(\w+)" aria-current="page"', nav) == [view], view
-        assert ">Most Likely<" in nav and ">Report Picks<" in nav and ">Best Parlays<" in nav
+        assert ">Most Likely<" in nav and ">Report Picks<" in nav and ">Best Parlays<" in nav and ">Over/Under<" in nav
 
 
 def test_a_tap_opens_it_the_tab_stays_lit_and_a_league_without_reports_hides_it():
-    assert 'const PICKS_PAGES = ["likely", "reportpicks", "bestparlays"];' in APP
+    assert 'const PICKS_PAGES = ["likely", "reportpicks", "bestparlays", "overunder"];' in APP
     assert "switchView(b.dataset.picksGo, true);" in APP
     assert ("if (PICKS_PAGES.includes(lit)) {\n"
             "    document.querySelectorAll('.tabbar .nav-btn[data-view=\"likely\"]').forEach((b) => setSelected(b, true));") in APP
     assert "function markOffRows(hidden) {\n  markPicksSwitch(hidden);" in APP
-    assert ".picks-switch {\n  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));" in CSS
-    assert "ufc: [\"reportpicks\", \"bestparlays\"" in APP, "UFC has no game reports: one button left, no switch"
+    # as many columns as the league has pages (a hidden button takes none)
+    assert ".picks-switch {\n  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);" in CSS
+    assert "ufc: [\"reportpicks\", \"bestparlays\", \"overunder\"" in APP, "UFC: one button left, no switch"
 
 
 def test_in_a_browser():

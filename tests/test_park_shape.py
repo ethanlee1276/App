@@ -42,7 +42,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 VIS = (ROOT / "web" / "js" / "visuals.js").read_text()
-APP = (ROOT / "web" / "js" / "app.js").read_text()
+# The game page's park helpers live in js/detail.js since 7 December 2026 (the first visit's budget), so the
+# park's own functions are read from both files.
+APP = (ROOT / "web" / "js" / "app.js").read_text() + "\n" + (ROOT / "web" / "js" / "detail.js").read_text()
 #: The park's art (pbpParkHTML) moved to js/detail.js, the only file that draws it, on 2026-12-07.
 PARK = (ROOT / "web" / "js" / "detail.js").read_text()
 CSS = (ROOT / "web" / "css" / "styles.css").read_text()

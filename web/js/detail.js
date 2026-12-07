@@ -7345,6 +7345,75 @@ function pbpParkHeadHTML(league, boardGame) {
   </div>`;
 }
 
+/* MOVED FROM app.js (2026-12-07, the first visit's budget: the Over/Under page's menu row, page and switch were 216 B over):
+   the batted ball's tiles and the park's facts, drawn only by the game page's park, below. */
+/* THE FOUR NUMBERS UNDER THE BALL (Ethan's render, 2026-09-06).
+ *
+ * Exit velocity, launch angle, distance, batted-ball type — every one of
+ * them already parsed out of the play feed by engine/mlb/sources/pbp.py
+ * and carried on the hit row, and none of them shown anywhere. They were
+ * being used to DRAW the arc and then thrown away.
+ *
+ * Rendered only for a ball actually put in play. A walk has no exit
+ * velocity, and four tiles of "—" is worse than no tiles: it reads as
+ * broken rather than as inapplicable. */
+function pbpBattedHTML(hitRow) {
+  const h = (hitRow || {}).hit;
+  if (!h || (h.launch_speed == null && h.distance == null
+             && h.launch_angle == null && !h.trajectory)) return "";
+  // A MARK PER TILE (Ethan's render, 2026-09-06). Four dark boxes of
+  // numbers read as a table; the render gives each one a glyph so the
+  // eye finds "how hard" and "how far" without reading the labels. Drawn
+  // from the site's own icon set at the same 1.7px stroke — the file's
+  // rule, and the reason there is no icon library here.
+  const tile = (ic, k, v, u) => v === "" ? "" : `<div class="pbp-bb-tile">
+      <div class="k">${icon(ic, 12)}${escapeHtml(k)}</div>
+      <b>${escapeHtml(String(v))}${u ? `<span>${escapeHtml(u)}</span>` : ""}</b></div>`;
+  return `<div class="pbp-bb">
+    ${tile("gauge", "EXIT VELOCITY", h.launch_speed != null ? Number(h.launch_speed).toFixed(1) : "", " MPH")}
+    ${tile("angle", "LAUNCH ANGLE", h.launch_angle != null ? `${Math.round(h.launch_angle)}°` : "", "")}
+    ${tile("rising", "DISTANCE", h.distance != null ? Math.round(h.distance) : "", " FT")}
+    ${tile("glove", "BATTED BALL", PBP_TRAJ[h.trajectory] || (h.trajectory
+        ? String(h.trajectory).replace(/_/g, " ") : ""), "")}
+  </div>`;
+}
+
+
+/* THE PARK, AS THE THING THAT CHANGES THE ANSWER.
+ *
+ * Ethan's render puts the dimensions and the park factors on the page,
+ * and they belong there for a reason beyond decoration: the factors are
+ * what the MODEL prices with (engine/mlb/pipeline.py ships hr/run/k), so
+ * showing them is showing the reader an input, not a garnish.
+ *
+ * `k` is the STRIKEOUT factor and is labelled as such. The render called
+ * its third tile "Extra Base Factor" — we do not hold that number, and
+ * putting our strikeout factor under someone else's label would be the
+ * kind of quiet mislabelling this file has been burned by before. */
+function pbpParkFactsHTML(park, boardGame) {
+  const f = (boardGame || {}).factors || {};
+  const dims = [["LF", park.lf_ft], ["CF", park.cf_ft], ["RF", park.rf_ft]]
+    .filter(([, v]) => v);
+  // Named the way the render names them — "HR Factor", not "HR" — and the
+  // third one is OURS. His card's third tile reads "Extra Base Factor";
+  // we hold the STRIKEOUT factor and nothing else, so it goes under its
+  // own name. Copying his label onto our number would be the one kind of
+  // lie this page exists to avoid.
+  const facs = [["HR Factor", f.hr], ["Runs Factor", f.run], ["Strikeout Factor", f.k]]
+    .filter(([, v]) => v != null);
+  if (!dims.length && !facs.length) return "";
+  return `<div class="pbp-pf">
+    ${facs.length ? `<div class="pbp-pf-box"><div class="pbp-pf-head">PARK FACTORS</div>
+      <div class="pbp-pf-facs">${facs.map(([k, v]) => `<div class="pbp-pf-fac">
+        <b>${Number(v).toFixed(2)}</b>
+        <div class="k">${escapeHtml(k)}</div>
+        <div class="mini">vs. MLB avg 1.00</div></div>`).join("")}</div></div>` : ""}
+    ${dims.length ? `<div class="pbp-pf-box"><div class="pbp-pf-head">FIELD DIMENSIONS</div>
+      <div class="pbp-pf-dims">${dims.map(([k, v]) => `<div class="pbp-pf-dim">
+        <div class="k">${escapeHtml(k)}</div><b>${v} ft</b></div>`).join("")}</div></div>` : ""}
+  </div>`;
+}
+
 /* Moved here from js/app.js on 7 December 2026, the only file that draws it (the game page's park, field or court with its live markers), to keep the
    first visit inside its budget when the Simplified View's switch joined the boot path. */
 /* The park (or field, or court) with the live markers the art already

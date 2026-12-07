@@ -205,8 +205,9 @@ def test_standings_is_a_per_sport_tab():
     assert 'id="view-standings"' in html
     js = app_js()
     assert "standings_${key}.json" in js, "the page loads one shared file"
-    assert '"standings"' in js[js.index("const VIEW_ORDER"):
-                               js.index("const VIEW_ORDER") + 300]
+    # the whole list (it grows: a fixed slice of it lost "standings" when the Over/Under page joined, 2026-12-07)
+    at = js.index("const VIEW_ORDER")
+    assert '"standings"' in js[at:js.index("];", at)]
 
 
 def test_switching_leagues_redraws_the_table():

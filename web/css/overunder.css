@@ -1,0 +1,76 @@
+/* Over/Under (js/overunder.js), loaded with it: every player line called, the picks where our reads agree, each
+   card's reads one by one. No hard lines (styles.css THE BLEND): a card's side is light from its left edge
+   (--grad-tone: an over the good tone, an under the brand's), a read on the pick's side a filled mark, one against
+   it a muted one, and the rows' dividers a whisper (--border-soft). */
+.ou-legend { margin-bottom: 10px; }
+.ou-lead { margin: 4px 0 10px; color: var(--text-mute); font-size: var(--fs-sm); max-width: var(--measure-wide); }
+.ou-tier-sec { margin: 14px 0 6px; }
+.ou-tier-h { margin: 0; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--text-mute); }
+.ou-tier-h span { margin-left: 4px; color: var(--text-dim); }
+.ou-tier-sec.tier-strong .ou-tier-h { color: var(--good); }
+.ou-tier-words { margin: 2px 0 10px; color: var(--text-dim); font-size: var(--fs-sm); }
+.ou-card { margin: 0 0 10px; padding: 12px 14px; border-radius: var(--radius); background-color: var(--panel);
+  border-left: 3px solid transparent; --tone: var(--brand);
+  --grad-tone: linear-gradient(90deg, color-mix(in oklab, var(--tone) 13%, transparent), transparent 60%);
+  background-image: var(--grad-tone); }
+.ou-card.side-over { --tone: var(--good); }
+.ou-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.ou-who { min-width: 0; display: grid; gap: 1px; }
+.ou-who b { color: var(--text); font-size: var(--fs-md); overflow-wrap: anywhere; }
+.ou-who span { color: var(--text-mute); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.ou-tier { padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700;
+  background: color-mix(in oklab, var(--text) 9%, transparent); color: var(--text-mute); white-space: nowrap; }
+.ou-tier.tier-strong { background: color-mix(in oklab, var(--good) 20%, transparent); color: var(--good); }
+.ou-call { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; margin: 10px 0 2px; }
+.ou-side { font-size: var(--fs-lg); font-weight: 800; letter-spacing: .02em; color: var(--tone); }
+.ou-line { font-size: var(--fs-lg); font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.ou-mkt { color: var(--text); font-weight: 600; }
+.ou-price { margin-left: auto; color: var(--text-mute); font-size: var(--fs-sm); white-space: nowrap;
+  font-variant-numeric: tabular-nums; }
+.ou-nums { margin: 2px 0 6px; color: var(--text-mute); font-size: var(--fs-sm); }
+.ou-nums b { color: var(--text); font-variant-numeric: tabular-nums; }
+.ou-past { color: var(--gold); }
+.ou-reads { list-style: none; margin: 6px 0 4px; padding: 0; display: grid; gap: 5px; }
+.ou-read { display: grid; grid-template-columns: 18px minmax(84px, auto) minmax(0, 1fr); align-items: baseline; gap: 8px;
+  padding-top: 5px; border-top: var(--hairline) solid var(--border-soft); font-size: var(--fs-sm); }
+.ou-read:first-child { border-top: 0; padding-top: 0; }
+.ou-mark { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 999px; font-size: 11px;
+  font-weight: 800; background: color-mix(in oklab, var(--text) 9%, transparent); color: var(--text-dim); }
+.ou-read.agree .ou-mark { background: color-mix(in oklab, var(--tone) 24%, transparent); color: var(--tone); }
+.ou-read.against .ou-mark { background: color-mix(in oklab, var(--bad) 18%, transparent); color: var(--bad); }
+.ou-rk { color: var(--text); font-weight: 700; }
+.ou-rt { min-width: 0; color: var(--text-dim); overflow-wrap: anywhere; }
+.ou-read.quiet .ou-rk, .ou-read.quiet .ou-rt { color: var(--text-mute); }
+.ou-posted, .ou-lock { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--text-mute); }
+.ou-lock { color: var(--text-dim); }
+.ou-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.ou-acts .betit-box { margin-top: 0; }
+.ou-game { margin: 12px 0 6px; }
+.ou-game-h { margin: 0 0 6px; font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
+.ou-rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.ou-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: baseline; gap: 4px 10px;
+  padding: 7px 0; border-top: var(--hairline) solid var(--border-soft); font-size: var(--fs-sm); }
+.ou-row:first-child { border-top: 0; }
+.ou-row-who { min-width: 0; display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
+.ou-row-who b { color: var(--text); overflow-wrap: anywhere; }
+.ou-row-who span, .ou-row-line { color: var(--text-mute); }
+.ou-row-call { text-align: right; white-space: nowrap; }
+.ou-row-call b { color: var(--text-dim); }
+.ou-row-call.side-over b { color: var(--good); }
+.ou-row-call.side-under b { color: var(--brand); }
+.ou-row-call span { color: var(--text-mute); font-variant-numeric: tabular-nums; }
+.ou-row-st { grid-column: 1 / -1; color: var(--text-dim); font-size: var(--fs-xs); }
+.ou-row.st-pick .ou-row-st { color: var(--good); font-weight: 700; }
+.ou-row-why { margin-left: 6px; color: var(--text-mute); font-weight: 400; }
+.ou-row-why::before { content: "· "; }
+.ou-pulled { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--fs-sm); }
+.ou-pulled li { color: var(--text-dim); }
+.ou-pulled li b { color: var(--text); }
+.ou-pulled li span { display: block; color: var(--text-mute); font-size: var(--fs-xs); }
+@media (max-width: 420px) {
+  .ou-read { grid-template-columns: 18px minmax(0, 1fr); }
+  .ou-rt { grid-column: 2; }
+  .ou-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .ou-row-line { grid-column: 1; grid-row: 2; }
+}

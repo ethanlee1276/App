@@ -426,6 +426,9 @@ APP_JS_BUDGET_KB = 290
 #: menu's two views, with the tab rows' hold, 932 B over): the game page's park (pbpParkHTML) moved to
 #: js/detail.js, the sign-in fields (acctFieldsHTML) to js/account.js and the price tape (pmTapeSVG) to js/more.js,
 #: the only files that draw them. The first visit went 394,148 -> 393,131 B.
+#: 384 kept on 2026-12-07 again, TRIMMED UNDER IT (the Over/Under page: its menu row, its page and the fourth button
+#: on each Picks page's switch, 216 B over): the batted ball's tiles (pbpBattedHTML) and the park's facts
+#: (pbpParkFactsHTML) moved to js/detail.js, the only file that draws them. The first visit went 393,432 -> 392,815 B.
 BOOT_BUDGET_KB = 384
 
 
