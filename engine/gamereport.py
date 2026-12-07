@@ -2567,6 +2567,9 @@ TD_BOARD_NOTE = ("Ours is our chance the player scores; fair is that chance as a
                  "fair asks for more than our number. The best price is the best any book posts, with the book; "
                  "FanDuel's and DraftKings' are beside it, and a dash means that book posts no price. Our picks "
                  "take no price past −250.")
+#: The board's Sims column, said when the game's own sims are on file (engine/simgameboard.football_scorer_shares).
+TD_BOARD_SIMS = (" Sims is how often the player scored a touchdown, running or catching, in the {n:,} games our "
+                 "simulator played this game snap by snap: a second opinion, not the number our picks are made from.")
 
 
 def _better_price(a, b) -> bool:
@@ -2581,8 +2584,14 @@ def td_board_table(c: Ctx) -> dict | None:
     better". Its board ranks every scorer on one row each: our number, the fair price, the best price and where,
     and FanDuel's and DraftKings' beside it, which is how it read "Gibbs is −270 at FanDuel and DraftKings, −250 at
     BetMGM" at a glance. The report said each scorer in a sentence with one price. Both teams, by our chance; None
-    with fewer than two priced. The sentences above it stay: they say why, and a finished game grades them."""
+    with fewer than two priced. The sentences above it stay: they say why, and a finished game grades them. Since 7
+    December a Sims column beside ours says how often each scored in the game's own sims, running or catching
+    (engine/simgameboard.football_scorer_shares), as hockey's goal-scorer board does; without them, no column."""
     from .twoleg import american
+    # the game's own sims (engine/simgameboard.football_scorer_shares): how often each scored in the games played
+    sim = c.g.get("sim") or {}
+    shares, trials = sim.get("scorers") or {}, int(_f(sim.get("trials")) or 0)
+    sims = (lambda name: _f(shares.get(str(name))) if trials and isinstance(shares, dict) else None)  # noqa: E731
     rows = []
     for off in c.teams:
         for r in c.reads_for(off):
@@ -2610,15 +2619,20 @@ def td_board_table(c: Ctx) -> dict | None:
             low = {b.lower().replace(" ", ""): o for b, o in books.items()}
             each = [_odds(low.get(b.lower())) or "—" for b in TD_BOARD_BOOKS]
             pos = str(r.get("pos") or "").upper()
-            rows.append((p, [f"{r['player']} ({off}{' ' + pos if pos else ''})", _pct(p), _odds(american(1.0 / p)),
-                             f"{_odds(best)}{' ' + best_book if best_book else ''}"
-                             + (" (past −250)" if best < TAKE_CAP else ""), *each]))
+            rows.append((p, sims(r["player"]),
+                         [f"{r['player']} ({off}{' ' + pos if pos else ''})", _pct(p), _odds(american(1.0 / p)),
+                          f"{_odds(best)}{' ' + best_book if best_book else ''}"
+                          + (" (past −250)" if best < TAKE_CAP else ""), *each]))
     if len(rows) < 2:
         return None
     rows.sort(key=lambda x: -x[0])
-    return {"type": "table", "title": "The touchdown board", "head": ["Scorer", "Ours", "Fair", "Best price",
-                                                                     *TD_BOARD_BOOKS],
-            "rows": [cells for _p, cells in rows[:TD_BOARD_ROWS]], "note": TD_BOARD_NOTE}
+    shown = rows[:TD_BOARD_ROWS]
+    with_sims = any(v is not None for _p, v, _cells in shown)
+    head = ["Scorer", "Ours"] + (["Sims"] if with_sims else []) + ["Fair", "Best price", *TD_BOARD_BOOKS]
+    return {"type": "table", "title": "The touchdown board", "head": head,
+            "rows": [cells[:2] + ([_pct(v) if v is not None else "—"] if with_sims else []) + cells[2:]
+                     for _p, v, cells in shown],
+            "note": TD_BOARD_NOTE + (TD_BOARD_SIMS.format(n=trials) if with_sims else "")}
 
 
 #: Players listed under "Who gets the ball inside the 20".

@@ -1076,6 +1076,29 @@ def scorer_shares(doc: dict | None, trials: int) -> dict:
     return dict(sorted(out.items(), key=lambda kv: (-kv[1], kv[0]))[:SCORER_SHARES])
 
 
+#: The football sims' own touchdown scorers kept for a report (both teams): its touchdown board shows ten.
+FOOTBALL_SCORER_SHARES = 40
+
+
+def football_scorer_shares(doc: dict | None) -> dict:
+    """{player: the share of the games played in which he scored a touchdown, running or catching} off a kept
+    football file's ``players`` (simgame.summary: each one's ``td``; a passer's throws are not his touchdowns, as a
+    book's anytime touchdown counts them), the likeliest FOOTBALL_SCORER_SHARES. {} for a file without them."""
+    out: dict = {}
+    if not isinstance(doc, dict):
+        return out
+    for row in doc.get("players") or []:
+        if not isinstance(row, dict) or not row.get("name"):
+            continue
+        try:
+            v = float(row.get("td"))
+        except (TypeError, ValueError):
+            continue
+        if 0.0 <= v <= 1.0:
+            out.setdefault(str(row["name"]), round(v, 4))
+    return dict(sorted(out.items(), key=lambda kv: (-kv[1], kv[0]))[:FOOTBALL_SCORER_SHARES])
+
+
 def report_sim(doc: dict | None, league: str = "nfl") -> dict | None:
     """What a report and a game page say of our simulation, off one kept Sim Games file: the drive simulator's shape
     (engine/drivesim.summary: ``trials``, ``p_home_win``, ``cover``, ``cover_push``, ``over``, ``margin_sd``, and in
@@ -1116,6 +1139,7 @@ def report_sim(doc: dict | None, league: str = "nfl") -> dict | None:
         out.update(one_score=share(lambda m: abs(m) <= 8), blowout=share(lambda m: abs(m) >= 14),
                    margin_hist=[share(lambda m, lo=lo, hi=hi: (lo is None or m >= lo) and (hi is None or m <= hi))
                                 for lo, hi in REPORT_SIM_BUCKETS])
+        out["scorers"] = football_scorer_shares(doc) or None
     if lg == "nhl":
         out["scorers"] = scorer_shares(doc, n) or None
     return {k: v for k, v in out.items() if v is not None}
