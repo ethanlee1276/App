@@ -172,6 +172,33 @@ def test_basketballs_engine_keeps_its_commonest_finals():
     assert all(isinstance(x[0], int) and isinstance(x[1], int) for x in fin)
 
 
+def test_footballs_sims_say_who_leads_at_the_half():
+    """Basketball's page has always said who leads at the half; football's now does, off each game's score at the
+    half (engine/simgame.Runs.h1), read once and drawing nothing, so every game plays as it did."""
+    from engine import simgame as S
+    sys.path.insert(0, str(ROOT / "tests"))
+    import importlib
+    T = importlib.import_module("test_sim_game")
+    m = S.Match(T._inputs(spread=-6.5))
+    runs = S.simulate(m, 300, 777)
+    assert len(runs.h1[0]) == len(runs.h1[1]) == len(runs) == 300
+    assert all(runs.h1[0][i] <= runs.away[i] and runs.h1[1][i] <= runs.home[i] for i in range(300))
+    fh = S.first_half(runs)
+    assert set(fh) == {"away", "home", "points"} and fh["home"] > fh["away"], fh
+    full = sum(runs.away[i] + runs.home[i] for i in range(300)) / 300
+    assert 0 < fh["away"] + fh["home"] <= 1 and 0 < fh["points"] < full, (fh, full)
+    # the same games with the half read as without (play's own half=None path)
+    rng = S._rng_for(777, 5).random
+    st = [0] * (len(m.players) * S.NS)
+    plain = S.play(rng, m.pack(), st)
+    rng2 = S._rng_for(777, 5).random
+    st2 = [0] * (len(m.players) * S.NS)
+    half = [0, 0]
+    assert S.play(rng2, m.pack(), st2, half=half) == plain and st == st2 and half[0] <= plain[0]
+    src = (JS / "simgame.js").read_text(encoding="utf-8")
+    assert "leads at the half`" in src and "...(sim.first_half ? [[" in src
+
+
 if __name__ == "__main__":
     fails = 0
     tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]

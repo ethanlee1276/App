@@ -1439,11 +1439,12 @@ def _drop(c, idx, pid, keep=()) -> tuple:
     return tuple(out) + tuple(c[k:])
 
 
-def play(rand, M, st, rec=None, rx=None):
+def play(rand, M, st, rec=None, rx=None, half=None):
     """One game. ``rand`` is a generator's ``random``; ``M`` a packed match; ``st`` a zeroed list of
     NS numbers a player, filled with every player's line. ``rec``, when a list, gets every play
-    (FIELDS, with "wp" left None for `replay` to fill). Returns (away points, home points, overtime,
-    first team to score or -1)."""
+    (FIELDS, with "wp" left None for `replay` to fill). ``half``, when a list, gets the score at the half
+    (away, home), read once and drawing nothing, so a game plays the same with or without it. Returns
+    (away points, home points, overtime, first team to score or -1)."""
     (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, ubrk, urest, uswing, kidx, ksh,
      gr, gu, scr, rtab, xit, game) = M
     # the league's rules (Match.pack, rules()): college football's overtime, kicks, clock and box, or the NFL's
@@ -1566,6 +1567,8 @@ def play(rand, M, st, rec=None, rx=None):
             if q == 2:
                 if rec is not None:
                     rec.append([q, 0, 0, pos, down, dist, yl, MARK, M_HALF, -1, -1, 0, score[1], score[0], None])
+                if half is not None:
+                    half[0], half[1] = score[0], score[1]
                 q, clock, to, warned, running = 3, 900, [3, 3], False, False
                 kick, safety_kick = recv1, False
                 continue
@@ -2394,6 +2397,7 @@ class Runs:
         self.fgs = (array("b"), array("b"))                 # and its field goals made
         self.ot = array("b")
         self.first = array("b")
+        self.h1 = (array("h"), array("h"))                  # each team's points at the half
         self.lines = {}                      # (player, stat) -> array('h')
         self.n_players = n_players
 
@@ -2417,6 +2421,18 @@ class Runs:
         return len(self.home)
 
 
+def first_half(runs) -> dict:
+    """Who leads at the half and how often (each side's share of the games, a tie neither), and the half's
+    average points: basketball's ``first_half``, from each game's score at the half (Runs.h1)."""
+    a, h = runs.h1
+    n = len(a)
+    if not n:
+        return {}
+    return {"away": round(sum(1 for i in range(n) if a[i] > h[i]) / n, 4),
+            "home": round(sum(1 for i in range(n) if h[i] > a[i]) / n, 4),
+            "points": round(sum(a[i] + h[i] for i in range(n)) / n, 2)}
+
+
 def simulate(match: Match, trials: int, base: int, start: int = 0, track=None, budget: float | None = None) -> Runs:
     """`trials` games from seeds base+start.., each from its own generator so any one can be played
     again (`replay`). ``track``: the (player, stat) lines to keep; None keeps every player's."""
@@ -2431,10 +2447,14 @@ def simulate(match: Match, trials: int, base: int, start: int = 0, track=None, b
     st = list(zero)
     sides = ([p for p in range(n) if match.players[p][1] == 0], [p for p in range(n) if match.players[p][1] == 1])
     t0 = time.monotonic()
+    half = [0, 0]
     for i in range(start, start + trials):
         st[:] = zero
-        a, h, ot, first = play(_rng_for(base, i).random, M, st)
+        half[0] = half[1] = 0
+        a, h, ot, first = play(_rng_for(base, i).random, M, st, half=half)
         runs.add(a, h, ot, first, st, sides)
+        runs.h1[0].append(half[0])
+        runs.h1[1].append(half[1])
         if budget is not None and (i - start) % 250 == 249 and time.monotonic() - t0 > budget:
             break
     return runs
@@ -3571,6 +3591,8 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
         "p_over": round(over / n, 4) if n else 0.0,
         "p_first": {"away": round(sum(1 for f in runs.first if f == 0) / n, 4) if n else 0.0,
                     "home": round(sum(1 for f in runs.first if f == 1) / n, 4) if n else 0.0},
+        # WHO LEADS AT THE HALF (7 December 2026: every league's page says it; basketball's always has)
+        **({"first_half": first_half(runs)} if len(runs.h1[0]) == n and n else {}),
         "margin_mean": round(mu, 2), "margin_sd": round(sd, 2),
         "margin_hist": margin_hist,
         "total_hist": sorted([k, v] for k, v in total_hist.items()),

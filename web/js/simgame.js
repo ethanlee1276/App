@@ -2073,6 +2073,9 @@
       ["Overtime", pct(sim.p_ot, 1), ""],
       [`${(sim.p_first || {}).home >= (sim.p_first || {}).away ? sim.home : sim.away} scores first`,
         pct(Math.max((sim.p_first || {}).home || 0, (sim.p_first || {}).away || 0), 1), ""],
+      // who leads at the half (7 December 2026: every league's page says it; a file played before has none)
+      ...(sim.first_half ? [[`${(sim.first_half.home || 0) >= (sim.first_half.away || 0) ? sim.home : sim.away} leads at the half`,
+        pct(Math.max(sim.first_half.home || 0, sim.first_half.away || 0), 1), ""]] : []),
     ].map(([t, v, c]) => `<div class="sg-tile"${c ? ` style="--c:${esc(c)}"` : ""}><b>${v}</b><small>${esc(t)}</small></div>`).join("");
     // the margins, as bars: the home side's wins to the right
     const hist = sim.margin_hist || [];
