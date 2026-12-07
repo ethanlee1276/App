@@ -587,6 +587,20 @@ def record_only(full_dir: Path, league: str, state) -> int:
     return 0
 
 
+def closes_now(league: str):
+    """How far the league's finals land from their closes (engine/simclose, measured at most once a day), the
+    heartbeat's copy; None when nothing was measured. Never raises."""
+    try:
+        from engine import db as _db, simclose as SC
+        conn = _db.connect()
+        try:
+            return SC.public(SC.current(conn, league))
+        finally:
+            conn.close()
+    except Exception:                                         # noqa: BLE001
+        return None
+
+
 def engine_version(league: str):
     """The VERSION of the engine a league's games are played by: a league's learned ranges are read only off the
     games its current engine played (engine/simfit.fit_league)."""
@@ -1002,7 +1016,8 @@ def main(argv=None) -> int:
               **({"sits": sits_played, "sits_left": sits_left, "sits_files": sum(map(len, sits_now.values()))}
                  if league == "nfl" else {}),
               **({"zones": CF.gate_word(league)} if league in ("nba", "cbb") else {}),
-              **({"zones": RF.gate_word()} if league == "nhl" else {}))
+              **({"zones": RF.gate_word()} if league == "nhl" else {}),
+              **({"closes": closes_now(league)} if hoops else {}))
     return 0
 
 

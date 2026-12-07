@@ -953,7 +953,10 @@ STATE_KEYS = ("at", "result", "played", "kept", "under_way", "left", "missing", 
               "outs", "out_left", "out_kept_n",
               # basketball's defence by zone (engine/courtfit, 2026-12-02): which readings the pass's games played
               # under ("make+mix", "make", "mix", "no": measured and neither holds, "unmeasured") — words only
-              "zones")
+              "zones",
+              # how far basketball's finals land from their closing lines (engine/simclose, 2026-12-07): the margin's
+              # and the total's spread, tails and counts, the number the sims' scores answer to — no picks
+              "closes")
 
 
 def players_path(league: str = "nfl") -> Path:
