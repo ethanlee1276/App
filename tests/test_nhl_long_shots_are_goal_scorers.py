@@ -24,6 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
 os.environ.setdefault("QB_MODELS_DIR", tempfile.mkdtemp())
 
 from engine import db, ledger                                       # noqa: E402
@@ -180,6 +181,95 @@ def test_the_build_fills_the_board_and_journals_it():
     # a man every book took down is off it; a man listed day-to-day is held off the picks
     assert "if normalize_name(r[\"player\"]) not in pulled]" in src
     assert "f\"listed {r['injury_status']}\" if r.get(\"injury_status\") else \"\"" in src
+
+
+def test_each_game_keeps_its_own_scorers_for_its_report():
+    # The slate's twelve rows leave most games without one; each game keeps its own likeliest priced skaters, the
+    # picks marked, for its report (leaguereport.nhl_scorers).
+    b = SC.board(_board_recs(), GAMES, "2099-12-07")
+    assert set(b["by_game"]) == {"NYI@COL", "TOR@BOS"}, b["by_game"].keys()
+    for game, rows in b["by_game"].items():
+        assert 0 < len(rows) <= SC.BY_GAME_ROWS
+        probs = [r["prob"] for r in rows]
+        assert probs == sorted(probs, reverse=True), (game, probs)
+        assert set(rows[0]) <= set(SC.GAME_KEYS) | {"pick"}
+    picked = {(r["player"], r["team"]) for r in b["picks"]}
+    marked = {(r["player"], r["team"]) for rows in b["by_game"].values() for r in rows if r["pick"]}
+    assert marked == picked & {(r["player"], r["team"]) for rows in b["by_game"].values() for r in rows}, marked
+
+
+def test_the_hockey_report_says_who_scores_tonight():
+    import copy
+    import importlib
+    from engine import gamereport as R
+    from engine import leaguereport as L
+    E = importlib.import_module("test_every_league_gets_a_game_report")
+    board = copy.deepcopy(E._nhl_board())
+    g = board["games"][0]
+    game = f"{g['away']}@{g['home']}"
+    # the fixture's report calls Matthews a breakout candidate and fades Pastrnak (a tough goalie)
+    rows = [{"player": "Auston Matthews", "team": g["home"], "position": "C", "prob": 0.41, "odds": 175,
+             "book": "FanDuel", "implied": 0.3636, "ev": 0.1275, "fair_odds": 144, "pick": True},
+            {"player": "David Pastrnak", "team": g["away"], "position": "R", "prob": 0.38, "odds": 200,
+             "book": "DraftKings", "implied": 0.3333, "ev": 0.14, "fair_odds": 163, "pick": True},
+            {"player": "Mitch Marner", "team": g["home"], "position": "R", "prob": 0.30, "odds": 150,
+             "book": "DraftKings", "implied": 0.4, "ev": -0.25, "fair_odds": 233, "pick": False}]
+    picks = [{**r, "game": game, "market": "anytime_goal", "side": "OVER", "line": 0.5} for r in rows[:2]]
+    board["goal_scorers"] = {"by_game": {game: rows}, "picks": picks, "ours": []}
+    L.attach(board, "nhl")
+    rep = board["game_reports"][0]
+    keys = [s["key"] for s in rep["sections"]]
+    assert "scorers" in keys and keys.index("watch") < keys.index("scorers"), keys
+    from engine import gamereport as _R
+    assert _R.REPORT_ORDER.index("watch") < _R.REPORT_ORDER.index("scorers") < _R.REPORT_ORDER.index("parlays")
+    text = R.to_text(rep)
+    assert "WHO SCORES TONIGHT" in text and "The goal-scorer board" in text, text
+    assert "Auston Matthews (" + g["home"] + ") to score: +175 at FanDuel, 41% by our numbers against 36% in the " \
+           "price" in text, text
+    # one verdict a player: the report fades Pastrnak, so the scorer board names him no pick
+    assert "Who could have a hard day: David Pastrnak" in text and "David Pastrnak (" + g["away"] + ") to score" \
+        not in text, text
+    sec = next(s for s in rep["sections"] if s["key"] == "scorers")
+    table = next(b for b in sec["blocks"] if b.get("type") == "table")
+    assert table["head"] == ["Scorer", "Ours", "Fair", "Best price", "Our call"]
+    assert table["rows"][0] == [f"Auston Matthews ({g['home']} C)", "41%", "+144", "+175 FanDuel", "Pick"], table
+    assert [r[-1] for r in table["rows"][1:]] == ["—", "—"], table["rows"]
+    # no price on file yet: our likeliest, with the price that would make each a pick
+    board2 = copy.deepcopy(E._nhl_board())
+    board2["goal_scorers"] = {"by_game": {}, "picks": [], "ours": [
+        {"player": "David Pastrnak", "team": g["away"], "game": game, "prob": 0.41, "need_odds": 169}]}
+    L.attach(board2, "nhl")
+    text2 = R.to_text(board2["game_reports"][0])
+    assert "No “to score” prices are on file for this game yet" in text2, text2
+    assert "David Pastrnak (" + g["away"] + "): 41% by our numbers — a pick at +169 or longer" in text2, text2
+    # nothing for this game: no section
+    board3 = copy.deepcopy(E._nhl_board())
+    L.attach(board3, "nhl")
+    assert "scorers" not in [s["key"] for s in board3["game_reports"][0]["sections"]]
+
+
+def test_a_player_the_card_says_will_not_score_is_never_a_scorer_pick():
+    # (a goals pick on the under on the card, as a fade in Players to watch: leaguereport._goal_unders)
+    import copy
+    import importlib
+    from engine import leaguereport as L
+    E = importlib.import_module("test_every_league_gets_a_game_report")
+    board = copy.deepcopy(E._nhl_board())
+    g = board["games"][0]
+    game = f"{g['away']}@{g['home']}"
+    row = {"player": "David Pastrnak", "team": g["away"], "prob": 0.41, "odds": 175, "book": "FanDuel",
+           "implied": 0.3636, "fair_odds": 144, "pick": True}
+    board["goal_scorers"] = {"by_game": {game: [row]}, "picks": [{**row, "game": game}], "ours": []}
+    orig = L._goal_unders
+    L._goal_unders = lambda c: {"David Pastrnak"}
+    try:
+        L.attach(board, "nhl")
+    finally:
+        L._goal_unders = orig
+    sec = next(s for s in board["game_reports"][0]["sections"] if s["key"] == "scorers")
+    assert not [b for b in sec["blocks"] if b.get("type") == "list"], "no pick line for him"
+    table = next(b for b in sec["blocks"] if b.get("type") == "table")
+    assert table["rows"][0][-1] == "—", table["rows"]
 
 
 def test_the_whole_board_is_a_members():

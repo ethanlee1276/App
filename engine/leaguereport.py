@@ -45,7 +45,8 @@ Standard library only. Never raises out of ``attach``.
 """
 from __future__ import annotations
 
-from .gamereport import (KEY, Ctx, _claimed_list, _f, _h, _join, _lift_bets, _list, _num, _ord, _p, _pct, _section,
+from .gamereport import (KEY, Ctx, _claimed_list, _f, _h, _join, _lift_bets, _list, _num, _odds, _ord, _p, _pct,
+                         _section,
                          _sentence, a_pct, absent_sentence, cap, finish, injury_claim, keep_started, kickoff_words,
                          line_words, newest_word, stamp_track,
                          log_changes, market_sentence, ml_chances, named, parlay_sentence, player_clause,
@@ -664,6 +665,72 @@ def nhl_watch(c: Ctx) -> dict | None:
     return _section("watch", "Players to watch", shine_struggle(c, _reads(c, not_pos={"G"})))
 
 
+#: Skaters on a hockey report's goal-scorer board (both teams together), and what its columns mean.
+NHL_SCORER_ROWS = 8
+NHL_SCORER_NOTE = ("Ours is our chance he scores at least once tonight; fair is that chance as a price, so a price "
+                   "shorter than fair asks for more than our number. The best price is the best any book posts. A "
+                   "pick is a price our chance beats by a tenth of the stake or more, from +120 to +1000: it is on "
+                   "the Long Shots page and on our record.")
+NHL_SCORER_WAIT = ("No “to score” prices are on file for this game yet; books post them the day of the game. Who "
+                   "scores by our numbers, and the price that would make each a pick:")
+
+
+def _goal_unders(c: Ctx) -> set:
+    """The players this report says will have a hard night: its own card's goals pick on the under, or a read leaning
+    the under (a fade in Players to watch). One verdict a player: the scorer board names none of them a pick."""
+    from .gamereport import _card_rows, _card_side
+    from .matchpicks import LEAN_SIDE
+    out = {str(x["player"]) for x in getattr(c, "reads", None) or []
+           if isinstance(x, dict) and x.get("player") and not x.get("mixed")
+           and LEAN_SIDE.get(x.get("read")) == "under"}
+    try:
+        rows = _card_rows(c)
+    except Exception:                                         # noqa: BLE001 — no card, no conflict
+        return out
+    return out | {str(r.get("player")) for r in rows if r.get("player") and _card_side(r) == "UNDER"
+                  and str(r.get("market") or "") in ("goals", "anytime_goal")}
+
+
+def nhl_scorers(c: Ctx) -> dict | None:
+    """WHO SCORES TONIGHT (7 December 2026; Ethan: "NHL should have long shots as well. The long shots for NHL
+    would be goal scorers. So guessing the correct goal scorer"). The game's skaters off the goal-scorer board
+    (engine/nhl/scorers, its `by_game`), likeliest first by our chance, each with the fair price and the best price
+    and where, the board's picks named above them, as the NFL's report has its touchdown board. With no "to score"
+    price on file yet: our likeliest scorers and the price that would make each a pick. A player this report fades,
+    or whose card pick says he will not score, is never named a pick here (one verdict a player). None when the
+    board has nothing for this game."""
+    gs = c.result.get("goal_scorers") or {}
+    game = f"{c.away}@{c.home}"
+    unders = _goal_unders(c)
+    rows = [r for r in (gs.get("by_game") or {}).get(game) or [] if isinstance(r, dict) and r.get("player")]
+    picks = [r for r in gs.get("picks") or [] if isinstance(r, dict) and r.get("game") == game
+             and r.get("player") and str(r["player"]) not in unders]
+    blocks = []
+    if picks:
+        blocks.append(_list([f"{r['player']} ({r.get('team') or ''}) to score: {_odds(r.get('odds'))}"
+                             + (f" at {r['book']}" if r.get("book") else "")
+                             + f", {_pct(r.get('prob'))} by our numbers against {_pct(r.get('implied'))} in the price"
+                             for r in picks]))
+    if rows:
+        cells = [[f"{r['player']} ({r.get('team') or ''}{' ' + str(r['position']) if r.get('position') else ''})",
+                  _pct(r.get("prob")), _odds(r.get("fair_odds")) or "—",
+                  f"{_odds(r.get('odds'))}{' ' + str(r['book']) if r.get('book') else ''}",
+                  "Pick" if r.get("pick") and str(r["player"]) not in unders else "—"]
+                 for r in rows[:NHL_SCORER_ROWS]]
+        blocks.append({"type": "table", "title": "The goal-scorer board", "head": ["Scorer", "Ours", "Fair",
+                                                                                   "Best price", "Our call"],
+                       "rows": cells, "note": NHL_SCORER_NOTE})
+    else:
+        ours = [r for r in gs.get("ours") or [] if isinstance(r, dict) and r.get("game") == game and r.get("player")]
+        if not ours:
+            return None
+        blocks.append({"type": "note", "text": NHL_SCORER_WAIT})
+        blocks.append(_list([f"{r['player']} ({r.get('team') or ''}): {_pct(r.get('prob'))} by our numbers"
+                             + (f" — a pick at {_odds(r['need_odds'])} or longer" if r.get("need_odds") else "")
+                             for r in ours]))
+    return _section("scorers", "Who scores tonight", blocks)
+
+
 #: Which of tonight's units the report names: the top two forward lines and
 #: the top defence pair.
 NHL_LINE_UNITS = (("forwards", 0, "Top line"), ("forwards", 1, "Second line"), ("defence", 0, "Top pair"))
@@ -822,8 +889,8 @@ def nhl_short(c: Ctx, built: dict) -> dict | None:
 #: The hockey report, in the research's order: the facts and the line, the
 #: matchup, the goalies, who plays with whom (and who is missing), the
 #: breakout candidates and fades, the last meeting, then the rest.
-NHL = ((nhl_facts, sec_market, nhl_tape, nhl_goalies, nhl_lines, nhl_script, nhl_watch, nhl_meeting, nhl_injuries,
-        sec_parlays, nhl_before), nhl_short)
+NHL = ((nhl_facts, sec_market, nhl_tape, nhl_goalies, nhl_lines, nhl_script, nhl_watch, nhl_scorers, nhl_meeting,
+        nhl_injuries, sec_parlays, nhl_before), nhl_short)
 
 
 def nhl_more(g: dict, result: dict) -> dict:

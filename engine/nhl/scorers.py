@@ -46,6 +46,10 @@ OURS_PER_GAME = 3
 STAKE = 0.1
 #: The rows listed on the page beside the picks.
 ROWS_SHOWN = 12
+#: Each game's priced skaters kept for its game report (`by_game`, leaguereport.nhl_scorers), likeliest first, and
+#: the fields each carries: the slate's twelve leave most games without a row.
+BY_GAME_ROWS = 8
+GAME_KEYS = ("player", "team", "position", "prob", "odds", "book", "implied", "ev", "fair_odds", "need_odds")
 
 
 def chance(goals: float) -> float:
@@ -200,8 +204,15 @@ def board(recs: list, games: list, date: str = "", goal_proj: dict | None = None
         r["need_odds"] = need_odds(r["prob"])
         r["priced"] = True
     ours, ours_games = _ours(goal_proj or {}, {r["player"] for r in rows}, by_team, date)
+    picked = {(r["player"], r["team"]) for r in picks}
+    by_game: dict = {}
+    for r in rows:
+        g = r.get("game") or ""
+        if g and len(by_game.setdefault(g, [])) < BY_GAME_ROWS:
+            by_game[g].append({**{k: r[k] for k in GAME_KEYS if r.get(k) not in (None, "")},
+                               "pick": (r["player"], r["team"]) in picked})
     out = {"rows": rows[:ROWS_SHOWN], "picks": picks, "games": len(priced_games - {""}), "quoted": len(rows),
-           "ours": ours, "ours_games": ours_games, "market": MARKET, "label": LABEL,
+           "by_game": by_game, "ours": ours, "ours_games": ours_games, "market": MARKET, "label": LABEL,
            "window": list(ODDS), "min_ev": MIN_EV}
     if not rows:
         out["why"] = ("No “to score” prices are on file for tonight’s games yet; books post them the day of "
