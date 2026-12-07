@@ -1913,9 +1913,10 @@
       const f = PICK_STAT[r.market], i = idx.get(nameKey(r.player));
       const line = r.market === "anytime_td" ? 0.5 : Number(r.line);
       if (!f || i == null || !Number.isFinite(line)) return "";
-      const v = Number(f(box.get(i) || {}) || 0), under = String(r.side || "").toLowerCase() === "under";
+      // a no is an under (7 December 2026: a scorer's no read as his yes everywhere)
+      const v = Number(f(box.get(i) || {}) || 0), under = /^(under|no)$/i.test(String(r.side || "").trim());
       const state = v > line ? (under ? "miss" : "hit") : !done ? "" : v === line ? "push" : under ? "hit" : "miss";
-      const what = r.market === "anytime_td" ? "Anytime TD" : `${under ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
+      const what = r.market === "anytime_td" ? (under ? "No TD" : "Anytime TD") : `${under ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
       const now = r.market === "anytime_td" ? (v ? `${v} TD` : "—") : `${v}`;
       // the man as the box score names him (the board may spell him another way)
       return `<div class="sg-bx-row sg-pk${state ? ` ${state}` : ""}"><small>${esc(what.toUpperCase())}</small><b>${
@@ -2112,8 +2113,8 @@
     // the board's picks on this game, counted across the games played
     const props = (sim.props || []).slice().sort((a, b) => (b.hit || 0) - (a.hit || 0));
     const propRows = props.map((r) => {
-      const side = String(r.side || "").toLowerCase();
-      const what = r.market === "anytime_td" ? "Anytime TD" : `${side === "under" ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
+      const side = String(r.side || "").toLowerCase(), down = side === "under" || side === "no";
+      const what = r.market === "anytime_td" ? (down ? "No TD" : "Anytime TD") : `${down ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
       const ours = r.hit_prob != null ? pct(r.hit_prob) : "—";
       const tone = r.hit >= 0.55 ? "up" : r.hit < 0.45 ? "down" : "";
       return `<tr><td><b>${esc(short(r.player))}</b> <small>${esc(r.team || "")}</small></td><td>${esc(what)}<small class="sg-kindtag">${r.kind === "edge" ? "Edge" : "Most likely"}</small></td>
@@ -2121,8 +2122,9 @@
     }).join("");
     // the game's posted parlays, each counted across the games played: every leg in the same game
     const TICKET = { threes: "Three-leg parlay", twos: "Two-leg parlay", scorers: "Touchdown pair" };
-    const legWords = (l) => (l.market === "anytime_td" ? `${short(l.player)} anytime TD`
-      : `${short(l.player)} ${String(l.side || "").toLowerCase() === "under" ? "under" : "over"} ${l.line} ${MARKET[l.market] || l.market}`);
+    const legDown = (l) => /^(under|no)$/i.test(String(l.side || "").trim());
+    const legWords = (l) => (l.market === "anytime_td" ? `${short(l.player)} ${legDown(l) ? "no TD" : "anytime TD"}`
+      : `${short(l.player)} ${legDown(l) ? "under" : "over"} ${l.line} ${MARKET[l.market] || l.market}`);
     const parlayRows = (sim.parlays || []).map((t) => `<tr><td><b>${esc(`${TICKET[t.kind] || "Parlay"} ${t.n}`)}</b>
         <small class="sg-legs">${(t.legs || []).map((l) => esc(legWords(l))).join(" · ")}</small></td>
         <td class="num">${t.joint != null ? pct(t.joint) : "—"}</td><td class="num"><b>${pct(t.hit)}</b></td>

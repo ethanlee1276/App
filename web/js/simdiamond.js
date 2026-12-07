@@ -866,7 +866,7 @@
     const rows = (sim.props || []).map((r) => {
       const f = PICK_STAT[r.market], i = idx.get(nameKey(r.player)), line = Number(r.line);
       if (!f || i == null || !Number.isFinite(line)) return "";
-      const v = Number(f((T_ && T_.P.get(i)) || {}) || 0), under = String(r.side || "").toLowerCase() === "under";
+      const v = Number(f((T_ && T_.P.get(i)) || {}) || 0), under = /^(under|no)$/i.test(String(r.side || "").trim());
       const state = v > line ? (under ? "miss" : "hit") : !done ? "" : v === line ? "push" : under ? "hit" : "miss";
       return `<div class="sg-bx-row sg-pk${state ? ` ${state}` : ""}"><small>${esc(`${under ? "Under" : "Over"} ${r.line} ${
         MARKET[r.market] || r.market}`.toUpperCase())}</small><b>${esc(ro[i][0])}</b><span>${v}${
@@ -1026,13 +1026,13 @@
     const short = (name) => { const w = String(name || "").split(" "); return w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(" ")}` : String(name || ""); };
     const propRows = props.map((r) => {
       const side = String(r.side || "").toLowerCase();
-      const what = `${side === "under" ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
+      const what = `${side === "under" || side === "no" ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
       const tone = r.hit >= 0.55 ? "up" : r.hit < 0.45 ? "down" : "";
       return `<tr><td><b>${esc(short(r.player))}</b> <small>${esc(r.team || "")}</small></td><td>${esc(what)}<small class="sg-kindtag">${r.kind === "edge" ? "Edge" : "Most likely"}</small></td>
         <td class="num">${r.hit_prob != null ? pct(r.hit_prob) : "—"}</td><td class="num ${tone}"><b>${pct(r.hit)}</b></td></tr>`;
     }).join("");
     const TICKET = { threes: "Three-leg parlay", twos: "Two-leg parlay" };
-    const legWords = (l) => `${short(l.player)} ${String(l.side || "").toLowerCase() === "under" ? "under" : "over"} ${l.line} ${MARKET[l.market] || l.market}`;
+    const legWords = (l) => `${short(l.player)} ${/^(under|no)$/i.test(String(l.side || "").trim()) ? "under" : "over"} ${l.line} ${MARKET[l.market] || l.market}`;
     const parlayRows = (sim.parlays || []).map((t) => `<tr><td><b>${esc(`${TICKET[t.kind] || "Parlay"} ${t.n}`)}</b>
         <small class="sg-legs">${(t.legs || []).map((l) => esc(legWords(l))).join(" · ")}</small></td>
         <td class="num">${t.joint != null ? pct(t.joint) : "—"}</td><td class="num"><b>${pct(t.hit)}</b></td><td class="num">${pct(t.apart)}</td></tr>`).join("");

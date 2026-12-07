@@ -57,7 +57,11 @@ function bpLegParts(l) {
   const m = String(l.market || "");
   const down = ["UNDER", "NO"].includes(String(l.side || "").toUpperCase());
   const num = (x) => { const v = Number(x); return Number.isInteger(v) ? String(v) : v.toFixed(1); };
-  const what = BP_SCORE[m] ? `${down ? "not " : ""}${BP_SCORE[m]}`
+  // a line past one says its number: "to score 2+ goals", "under 1.5 goals" (js/report.js scoreWords)
+  const many = BP_SCORE[m] && m !== "first_td" && l.line != null && l.line !== "" && Number(l.line) > 0.5;
+  const unit = m === "anytime_td" ? "touchdowns" : "goals";
+  const what = many ? (down ? `under ${num(l.line)} ${unit}` : `to score ${Math.floor(Number(l.line)) + 1}+ ${unit}`)
+    : BP_SCORE[m] ? `${down ? "not " : ""}${BP_SCORE[m]}`
     : `${down ? "under" : "over"}${l.line == null ? "" : ` ${num(l.line)}`} ${String(l.market_label || marketWord(m)).toLowerCase()}`;
   return [String(l.player || ""), what];
 }

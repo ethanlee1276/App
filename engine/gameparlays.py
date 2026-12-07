@@ -1499,15 +1499,33 @@ def pair_link(sport: str, a: dict, b: dict, game: dict | None) -> tuple:
 
 #: The scorer markets in a reader's words.
 _SCORE_WORDS = {"anytime_td": "to score a touchdown", "anytime_goal": "to score a goal", "goals": "to score a goal"}
+_SCORE_UNITS = {"anytime_td": "touchdowns", "anytime_goal": "goals", "goals": "goals"}
+
+
+def score_words(mkt: str, side, line=None) -> str:
+    """A scorer leg's words BY ITS SIDE AND LINE (7 December 2026; Ethan's Islanders–Avalanche screenshot: the report
+    said "Bo Horvat to score a goal −230 FanDuel 75%", where the books had him to score at +170: the leg was his under
+    0.5 goals, the books' "no", and every scorer leg was said as a yes). A no or an under is "not to score a goal"; a
+    line past one ("over 1.5 goals") says its number, "to score 2+ goals" or "under 1.5 goals"."""
+    down = str(side or "").strip().lower() in ("under", "no")
+    try:
+        ln = float(line) if line not in (None, "") else None
+    except (TypeError, ValueError):
+        ln = None
+    if ln is not None and ln > 0.5:
+        unit = _SCORE_UNITS.get(mkt, "goals")
+        return f"under {ln:g} {unit}" if down else f"to score {int(ln) + 1}+ {unit}"
+    return f"not {_SCORE_WORDS[mkt]}" if down else _SCORE_WORDS[mkt]
 
 
 def pick_words(leg: dict) -> str:
     """"Malik Nabers over 4.5 receptions", "Cam Skattebo to score a
-    touchdown", "Giants −2.5" — a leg as the card says it."""
+    touchdown", "Bo Horvat not to score a goal", "Giants −2.5" — a leg as
+    the card says it."""
     mkt = str(leg.get("market") or "")
     who = str(leg.get("player") or "")
     if mkt in _SCORE_WORDS:
-        return f"{who} {_SCORE_WORDS[mkt]}"
+        return f"{who} {score_words(mkt, leg.get('side'), leg.get('line'))}"
     if leg.get("_game_leg"):
         return who
     side = str(leg.get("side") or "").strip().lower()

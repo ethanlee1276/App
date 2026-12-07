@@ -1875,6 +1875,13 @@ function gprPickWords(p) {
     if (m === "team_total") return `${club} ${down ? "under" : "over"} ${num(p.line)}`;
   }
   const who = escapeHtml(p.player || "");
+  // a line past one says its number: "to score 2+ goals", "under 1.5 goals" (js/report.js scoreWords)
+  const many = m !== "first_td" && Number.isFinite(Number(p.line)) && p.line !== "" && p.line != null
+    && Number(p.line) > 0.5;
+  const unit = m === "anytime_td" ? "touchdowns" : "goals";
+  if (GPR_SCORE[m] && many) {
+    return `${who} ${down ? `under ${num(p.line)} ${unit}` : `to score ${Math.floor(Number(p.line)) + 1}+ ${unit}`}`;
+  }
   if (GPR_SCORE[m]) return `${who} ${down ? "not " : ""}${GPR_SCORE[m]}`;
   const line = p.line == null ? "" : ` ${num(p.line)}`;
   return `${who} ${down ? "under" : "over"}${line} ${escapeHtml(marketWord(m).toLowerCase())}`;

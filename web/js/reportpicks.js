@@ -649,6 +649,12 @@ function rpBetWords(p, raw) {
     if (m === "team_total") return `${club} ${down ? "under" : "over"} ${num(p.line)}`;
   }
   const who = esc(p.player || "");
+  // a line past one says its number: "to score 2+ goals", "under 1.5 goals" (js/report.js scoreWords)
+  const many = m !== "first_td" && p.line != null && p.line !== "" && Number(p.line) > 0.5;
+  const unit = m === "anytime_td" ? "touchdowns" : "goals";
+  if (RP_SCORE[m] && many) {
+    return `${who} ${down ? `under ${num(p.line)} ${unit}` : `to score ${Math.floor(Number(p.line)) + 1}+ ${unit}`}`;
+  }
   if (RP_SCORE[m]) return `${who} ${down ? "not " : ""}${RP_SCORE[m]}`;
   // The leg's own word first (a board's leg carries `market_label`, "3-Pointers Made"): the engine's words
   // (marketWord) arrive with the record, after the page's first draw, and before them a key read "fg3m".

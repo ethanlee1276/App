@@ -28,6 +28,13 @@ function settledBetWords(b, gameWords) {
   const m = String(b.market || "").toLowerCase();
   const down = ["UNDER", "NO"].includes(String(b.side || "").toUpperCase());
   if (settledGameBet(b)) return gameWords || "";
+  // a line past one says its number: "To score 2+ goals", "Under 1.5 goals" (js/report.js scoreWords)
+  const many = m !== "first_td" && b.line != null && b.line !== "" && Number(b.line) > 0.5;
+  const unit = m === "anytime_td" ? "touchdowns" : "goals";
+  if (SETTLED_SCORE[m] && many) {
+    return `${b.player || ""} · ${down ? `Under ${settledNum(b.line)} ${unit}`
+      : `To score ${Math.floor(Number(b.line)) + 1}+ ${unit}`}`;
+  }
   if (SETTLED_SCORE[m]) return `${b.player || ""} · ${down ? "Not to score" : SETTLED_SCORE[m]}`;
   const line = b.line == null || b.line === "" || !Number.isFinite(Number(b.line)) ? "" : ` ${settledNum(b.line)}`;
   return `${down ? "Under" : "Over"}${line} · ${b.player || ""} ${b.market_label || marketWord(m)}`;

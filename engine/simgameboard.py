@@ -403,7 +403,7 @@ def posted(r: dict):
         return v
     if not (0.0 < post < 1.0 and 0.0 < raw < 1.0):
         return v
-    if str(r.get("side") or "").strip().upper().startswith("U"):
+    if str(r.get("side") or "").strip().upper().startswith(("U", "NO")):
         post, raw = 1.0 - post, 1.0 - raw
     z_raw = _probit(raw)
     if abs(z_raw) < 0.1 or (v - line) * z_raw <= 0.0:

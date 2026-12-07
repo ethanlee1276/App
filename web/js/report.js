@@ -940,9 +940,21 @@
      engine/gameparlays.card writes for the report. The Parlays page that drew
      every game's at once left 2026-11-16, and its renderer with it. */
   const SCORE = { anytime_td: "to score a touchdown", anytime_goal: "to score a goal", goals: "to score a goal" };
+  const SCORE_UNIT = { anytime_td: "touchdowns", anytime_goal: "goals", goals: "goals" };
+  /* A scorer leg BY ITS SIDE AND LINE, as engine/gameparlays.score_words says it (7 December 2026: the card said
+     "Bo Horvat to score a goal −230" for his under 0.5 goals, the books' no, when they had him to score at +170).
+     A no or an under is "not to score a goal"; a line past one says its number ("to score 2+ goals"). */
+  function scoreWords(m, side, line) {
+    const down = /^(under|no)$/i.test(String(side || "").trim());
+    const ln = line == null || line === "" ? NaN : Number(line);
+    if (Number.isFinite(ln) && ln > 0.5) {
+      return down ? `under ${ln} ${SCORE_UNIT[m]}` : `to score ${Math.floor(ln) + 1}+ ${SCORE_UNIT[m]}`;
+    }
+    return `${down ? "not " : ""}${SCORE[m]}`;
+  }
   function pickWords(l) {
     const m = String(l.market || "");
-    if (SCORE[m]) return `${l.player} ${SCORE[m]}`;
+    if (SCORE[m]) return `${l.player} ${scoreWords(m, l.side, l.line)}`;
     const line = l.line == null ? "" : ` ${l.line}`;
     return `${l.player || ""} ${String(l.side || "").toLowerCase()}${line} ${
       String(l.market_label || m.replace(/_/g, " ")).toLowerCase()}`.replace(/\s+/g, " ").trim();

@@ -812,9 +812,10 @@
       const f = PICK_STAT[r.market], i = idx.get(nameKey(r.player));
       const line = r.market === "anytime_goal" ? 0.5 : Number(r.line);
       if (!f || i == null || !Number.isFinite(line)) return "";
-      const v = Number(f((T_ && T_.P.get(i)) || {}) || 0), under = String(r.side || "").toLowerCase() === "under";
+      // a no is an under (7 December 2026: a scorer's no read as his yes everywhere)
+      const v = Number(f((T_ && T_.P.get(i)) || {}) || 0), under = /^(under|no)$/i.test(String(r.side || "").trim());
       const state = v > line ? (under ? "miss" : "hit") : !done ? "" : v === line ? "push" : under ? "hit" : "miss";
-      const what = r.market === "anytime_goal" ? "Anytime goal" : `${under ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
+      const what = r.market === "anytime_goal" ? (under ? "No goal" : "Anytime goal") : `${under ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
       return `<div class="sg-bx-row sg-pk${state ? ` ${state}` : ""}"><small>${esc(what.toUpperCase())}</small><b>${
         esc(ro[i][0])}</b><span>${v}${state === "hit" ? " ✓" : state === "miss" ? " ✗" : ""}</span></div>`;
     }).filter(Boolean);
@@ -1035,15 +1036,16 @@
     const props = (sim.props || []).slice().sort((a, b) => (b.hit || 0) - (a.hit || 0));
     const short = (name) => { const w = String(name || "").split(" "); return w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(" ")}` : String(name || ""); };
     const propRows = props.map((r) => {
-      const side = String(r.side || "").toLowerCase();
-      const what = r.market === "anytime_goal" ? "Anytime goal" : `${side === "under" ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
+      const side = String(r.side || "").toLowerCase(), down = side === "under" || side === "no";
+      const what = r.market === "anytime_goal" ? (down ? "No goal" : "Anytime goal") : `${down ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
       const tone = r.hit >= 0.55 ? "up" : r.hit < 0.45 ? "down" : "";
       return `<tr><td><b>${esc(short(r.player))}</b> <small>${esc(r.team || "")}</small></td><td>${esc(what)}<small class="sg-kindtag">${r.kind === "edge" ? "Edge" : "Most likely"}</small></td>
         <td class="num">${r.hit_prob != null ? pct(r.hit_prob) : "—"}</td><td class="num ${tone}"><b>${pct(r.hit)}</b></td></tr>`;
     }).join("");
     const TICKET = { threes: "Three-leg parlay", twos: "Two-leg parlay", scorers: "Goal-scorer pair" };
-    const legWords = (l) => (l.market === "anytime_goal" ? `${short(l.player)} anytime goal`
-      : `${short(l.player)} ${String(l.side || "").toLowerCase() === "under" ? "under" : "over"} ${l.line} ${MARKET[l.market] || l.market}`);
+    const legDown = (l) => /^(under|no)$/i.test(String(l.side || "").trim());
+    const legWords = (l) => (l.market === "anytime_goal" ? `${short(l.player)} ${legDown(l) ? "no goal" : "anytime goal"}`
+      : `${short(l.player)} ${legDown(l) ? "under" : "over"} ${l.line} ${MARKET[l.market] || l.market}`);
     const parlayRows = (sim.parlays || []).map((t) => `<tr><td><b>${esc(`${TICKET[t.kind] || "Parlay"} ${t.n}`)}</b>
         <small class="sg-legs">${(t.legs || []).map((l) => esc(legWords(l))).join(" · ")}</small></td>
         <td class="num">${t.joint != null ? pct(t.joint) : "—"}</td><td class="num"><b>${pct(t.hit)}</b></td><td class="num">${pct(t.apart)}</td></tr>`).join("");

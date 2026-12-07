@@ -1854,7 +1854,13 @@ function bookMarkHTML(title) {
 function betWords(r) {
   if (r.pick_label) return String(r.pick_label);
   const who = r.player || r.team || "";
-  if (/anytime/i.test(String(r.market || r.market_label || ""))) return who ? `${who} · Anytime TD` : "Anytime TD";
+  if (/anytime/i.test(String(r.market || r.market_label || ""))) {
+    // a no is "No TD", a hockey scorer's is a goal (7 December 2026: every anytime market read "Anytime TD")
+    const goal = /goal/i.test(String(r.market || r.market_label || ""));
+    const no = /^(under|no)$/i.test(String(r.side || "").trim());
+    const what = goal ? (no ? "No goal" : "Anytime goal") : (no ? "No TD" : "Anytime TD");
+    return who ? `${who} · ${what}` : what;
+  }
   const side = String(r.side || "").toLowerCase();
   const bet = [side ? side[0].toUpperCase() + side.slice(1) : "", r.line != null && r.line !== "" ? String(r.line) : "",
                r.market_label || r.market || ""].filter(Boolean).join(" ");

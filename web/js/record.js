@@ -1135,6 +1135,17 @@ function gpShare(a, n) {
 /* A scorer leg as the report's card says it (engine/gameparlays.pick_words):
    "to score a touchdown", not "over 0.5", and what he did in the same words. */
 const GP_SCORE = { anytime_td: "to score a touchdown", anytime_goal: "to score a goal", goals: "to score a goal" };
+const GP_SCORE_UNIT = { anytime_td: "touchdowns", anytime_goal: "goals", goals: "goals" };
+//: A scorer leg by its side and line (engine/gameparlays.score_words): "not to score a goal" for a no or an
+//: under (7 December 2026: Bo Horvat's no-goal leg at −230 read "to score a goal"), "to score 2+ goals" past one.
+function gpScoreWords(m, side, line) {
+  const down = /^(under|no)$/i.test(String(side || "").trim());
+  const ln = line == null || line === "" ? NaN : Number(line);
+  if (Number.isFinite(ln) && ln > 0.5) {
+    return down ? `under ${ln} ${GP_SCORE_UNIT[m]}` : `to score ${Math.floor(ln) + 1}+ ${GP_SCORE_UNIT[m]}`;
+  }
+  return `${down ? "not " : ""}${GP_SCORE[m]}`;
+}
 function gpLegsHTML(legs) {
   return (legs || []).map((l) => {
     const st = l.status === "won" ? "won" : l.status === "lost" ? "lost" : "push";
@@ -1143,7 +1154,7 @@ function gpLegsHTML(legs) {
     const n = Number(l.actual);
     const num = l.actual != null && Number.isFinite(n) ? (Number.isInteger(n) ? String(n) : n.toFixed(1)) : "";
     const did = !num ? "" : scorer ? (n > 0 ? `scored ${num}` : "didn’t score") : `had ${num}`;
-    const words = scorer ? `${l.player || ""} ${GP_SCORE[m]}`
+    const words = scorer ? `${l.player || ""} ${gpScoreWords(m, l.side, l.line)}`
       : `${l.player || ""} ${String(l.side || "").toLowerCase()} ${l.line ?? ""}`.trim();
     const tail = scorer ? (did ? `· ${did}` : "") : [marketWord(m), did].filter(Boolean).join(" · ");
     return `<span class="pl-leg ${st}"><span class="pl-mark">${
@@ -1378,7 +1389,7 @@ function rpSourcesHTML(rep) {
 }
 function rpPickWords(r) {
   const m = String(r.market || "");
-  if (GP_SCORE[m]) return `${r.player || ""} ${GP_SCORE[m]}`;
+  if (GP_SCORE[m]) return `${r.player || ""} ${gpScoreWords(m, r.side, r.line)}`;
   return `${r.player || ""} ${String(r.side || "").toLowerCase()} ${r.line ?? ""} ${marketWord(m)}`
     .replace(/\s+/g, " ").trim();
 }
