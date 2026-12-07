@@ -97,13 +97,14 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: 17: the game's scoring air and each side's day, ENV_SD and DAY_SD; 18: the soft defence late, PREVENT_YDS; 19: a
 #: starter's early exit, QB_EXIT, QB_PULL and BACKUP_DAY; 21, after college's own 20: a receiver's and a back's early
 #: exit, SKILL_EXIT, the second half's box and soft shell, LEAD_BOX and LEAD_SHELL, and fourth down by the score,
-#: GO_SCORE; 23, after college's 22: the third and fourth down call by the distance, LATE_LEAN).
-VERSION = 23
+#: GO_SCORE; 23, after college's 22: the third and fourth down call by the distance, LATE_LEAN; 24: a run's and a
+#: sack's seconds, RUN_S and SACK_S).
+VERSION = 24
 #: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
 #: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19); 22, a
 #: back's early exit (SKILL_EXIT's college back, its receivers none). The NFL's 21 left college's games as they were
-#: (the second half's score effects, GO_SCORE and the NFL's exits and swings are the NFL's), and its 23 too (LATE_LEAN
-#: is the NFL's).
+#: (the second half's score effects, GO_SCORE and the NFL's exits and swings are the NFL's), and its 23 and 24 too
+#: (LATE_LEAN and the NFL's clock are the NFL's).
 LEAGUE_VERSION = {"cfb": 22}
 
 
@@ -186,6 +187,21 @@ OOB_CATCH, OOB_RUN = (0.213, 0.278), (0.056, 0.046)
 #: PEN_RO_SPREAD seconds after the ready signal, after an out-of-bounds play OOB_RO_CUT seconds sooner than after one
 #: in bounds, and an incompletion takes INC_S plus up to two seconds. College keeps its clock.
 PEN_RO, PEN_RO_SPREAD, OOB_RO_CUT, INC_S = 6, 11, 4, 4
+#: A RUN'S AND A SACK'S SECONDS (7 December 2026; the audit's 2b). Out of the late windows the league's next snap comes
+#: 37.4 seconds after an in-bounds run, as after a catch, and 39.8 after a sack (2024-26 regular seasons, nflverse;
+#: scratch clock2/league); the sims' 36.9, 37.5 and 37.0, their runs taking a second less than their catches and
+#: their sacks no longer, so with their few more incompletions and fouls a snap came 30.4 seconds after the one before
+#: it (the league's 31.1) and a side fitted 61.8 snaps and 10.9 drives into its game (the league's 60.5 and 10.3), its
+#: offence calibrated to fewer points a drive. An NFL run takes RUN_S plus up to RUN_S_SPREAD - 1 seconds and a sack
+#: SACK_S plus up to SACK_S_SPREAD - 1: the gaps 37.4, 37.4 and 39.3, a snap 30.6 seconds (the rest is the sims' few
+#: more incompletions and fouls), 61.2 snaps and 10.8 drives a side, the finals' key margins as they were (on 12,000
+#: games of the suite's match at four prices, calibrated alike: margins of three 13.5% against 13.3%, of seven 8.4%
+#: against 8.0%, of ten 5.1% against 5.4%, the total's spread 13.1 against 13.1). RUNOFF at 27.5 would have met the
+#: league's 31.1 seconds a snap and its 60.5 snaps, but only by running a run's and a catch's gaps half a second long
+#: for those extra incompletions and fouls, and a level side's snaps then stood too far from a hurrying one's (the
+#: tempo by the score, TEMPO_SHIFT): kept at 27. College keeps its 4-7 and 5-7 seconds (one draw each, as before).
+RUN_S, RUN_S_SPREAD = 4, 5
+SACK_S, SACK_S_SPREAD = 7, 4
 #: WEATHER AND THE KICKS (2026-12-02; Ethan: "make sure that type of data is being implemented into our sims and being a
 #: factor"). Measured on every NFL field goal and extra point of 2016-2025 (nflverse's play-by-play, the game book's
 #: kickoff wind; 10,688 field goals, 12,789 extra points), each season held out in turn: a field goal's logit moves
@@ -572,6 +588,9 @@ RECV_SHARE = 0.955
 #: at 26 (the test teams, 1,500 games at 27, 26.5 and 26): 60.8, the level first half's gap 37 (the league's 38.3).
 #: With a foul's, an incompletion's and an out-of-bounds play's clock the league's (PEN_RO, 2026-12-03) the snaps came
 #: 63 a side at 26; at 27 the gap after an in-bounds play is the league's 37.9 and a side runs the league's snaps.
+#:
+#: THE SIXTH PASS (2026-12-07, with a run's and a sack's own seconds, RUN_S and SACK_S): kept at 27 (27.5 met the
+#: league's snaps a side only by running the in-bounds gaps long; RUN_S above).
 RUNOFF, RUNOFF_SPREAD = 27.0, 11
 #: THE THIRD AND FOURTH DOWN CALL BY THE DISTANCE (7 December 2026; the audit's 2b, and Ethan of the sims: "fix that
 #: and any other issues"). In the league's 2024-26 regular seasons (nflverse, regulation) a side throws on third down
@@ -1996,7 +2015,7 @@ def play(rand, M, st, rec=None, rx=None):
                 gained = -(3 + int(9 * rand()))
                 a = qb
                 st[qb * NS + SK] += 1
-                clock -= 5 + int(3 * rand())
+                clock -= (5 + int(3 * rand())) if cfb else (SACK_S + int(SACK_S_SPREAD * rand()))
                 if yl + gained <= 0:
                     safety = True
                     gained = -yl
@@ -2153,7 +2172,7 @@ def play(rand, M, st, rec=None, rx=None):
             elif rand() < FUMBLE_RUN:
                 flags |= F_FUM
                 turnover = True
-            clock -= 4 + int(4 * rand())
+            clock -= (4 + int(4 * rand())) if cfb else (RUN_S + int(RUN_S_SPREAD * rand()))
             oob = rand() < ((0.2 if hurry else 0.1) if cfb else OOB_RUN[hurry])
         # ---- the stat lines ---------------------------------------------------------------------
         if kind == RUN:

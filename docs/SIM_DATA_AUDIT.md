@@ -481,6 +481,33 @@ built; the club rate stands.
    seconds a snap). Still open: fourth and eleven or more (a throw made 16% against 23.6%, 149 of the league's), the
    sims going for it on fourth and long in their own end more often (11% of tries, the league's 7%), and the shorter
    drives: fewer third and ones reached (8.2% of third downs, the league's 12.2%) and a second less a snap.
+   The second a snap BUILT 7 December (the NFL's VERSION 24: engine/simgame RUN_S and SACK_S; tests/
+   test_the_nfl_sims_take_the_leagues_time_between_snaps). Kind by kind (scratch clock2/league.py and sims.py, the
+   league's 2024-26 regular seasons against the suite's match at four prices), out of the late windows the league's
+   next snap comes 37.4 seconds after an in-bounds run and after a catch, 39.8 after a sack, 5.0 after an
+   incompletion, 13.2 after a foul's no-play and 33.5 after a catch out of bounds; the sims' 36.9, 37.5, 37.0, 5.0,
+   13.1 and 33.3, with a few more incompletions (12.9% of the snaps, the league's 12.2%) and no-play fouls (9.0%
+   against 8.0%; the league counts another 1.1% as a play with a foul on it): a snap 30.4 seconds after the one before
+   (31.1). In the last two minutes the sims' snaps come 1.7 seconds sooner (11.6 against 13.3; the late timeouts,
+   below). A run now takes 4-8 seconds (4-7) and a sack 7-10 (5-7): out of the late windows a run's next snap comes
+   37.4 seconds after it, a catch's 37.4 and a sack's 39.3, a snap 30.6 seconds after the one before (the rest of
+   the league's 31.1 is the sims' extra incompletions and fouls); 61.2 snaps a side (the league's 60.5) and 10.8
+   drives (10.3). On 12,000 games each, calibrated alike, the finals' key margins stay as they were (three 13.5%
+   against 13.3%, seven 8.4% against 8.0%, ten 5.1% against 5.4%; the league's 15.2%, 7.9% and 4.5% in 2022-26)
+   and the total spreads 13.1 (13.1; the league's 13.08 about the close). RUNOFF at 27.5 (27) met the league's 31.1
+   seconds and 60.6 snaps a side, but only by running a run's and a catch's gaps half a second long, and a level
+   side's snaps then stood too far from a hurrying side's (tests/test_the_nfl_sims_keep_the_leagues_tempo_by_the_
+   score, behind 17 or more with five to ten minutes left): kept at 27. College keeps its clock. Still open: the
+   extra incompletions (12.9% of snaps, 12.2%) and no-play fouls, and the drives' 5.7 plays (5.9).
+   The fourth quarter's timeouts measured again the same day (scratch drill/league_q4to.py, 2021-26): after an
+   in-bounds run or catch in the last three minutes the league's side with the ball calls one 14-15% of the time
+   behind or level (1-7% with two or three minutes left, 9-21% at 61-90 seconds, 29-66% at 31-60, 72-73% in the last
+   30), the sims' 38-50%; the other side calls one to keep time for its own turn when ahead or level (10-38%, the
+   sims' never) and, behind, to get the ball back (80-83%, the sims' 86%). The league's table in the sims (6,000 games
+   each, scratch clock2/late.py) left the late comebacks where they were (behind 4-8 from 121-180 seconds a
+   touchdown 29.5%, before 29.3%, the league's 37.5% in 2022-26; behind 1-3 14.9%, 9.6%, 22.7%) while margins of
+   three fell to 12.0% from 13.7% and of seven rose to 8.6% from 7.7%: held back again. The comebacks' gap is the
+   late passing game's (2c), not the clock's.
 2c. The NFL's key numbers, the rest of the way (three 13.1% against the league's 15%, seven 8.4% against 7.7%,
    with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
    two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against

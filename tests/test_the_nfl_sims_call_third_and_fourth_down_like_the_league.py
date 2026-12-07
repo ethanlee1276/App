@@ -89,9 +89,9 @@ def test_the_calls_land_near_the_leagues_and_third_and_one_converts_as_its_does(
 
 
 def test_every_kept_nfl_game_is_played_again_and_colleges_are_not():
-    assert S.VERSION == 23 and S.league_version("nfl") == 23 and S.league_version("cfb") == 22
+    assert S.VERSION >= 23 and S.league_version("nfl") == S.VERSION and S.league_version("cfb") == 22
     import simgame_build as B
-    assert B.engine_version("nfl") == 23 and B.engine_version("cfb") == 22
+    assert B.engine_version("nfl") == S.VERSION and B.engine_version("cfb") == 22
 
 
 if __name__ == "__main__":

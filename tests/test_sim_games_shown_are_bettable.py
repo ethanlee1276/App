@@ -188,10 +188,11 @@ def test_every_file_is_played_once_more_from_the_same_seeds():
     # the NFL's 21 for a receiver's and a back's exit, the second half's score effects and fourth down by the score,
     # college's 22 for its backs' early exit: tests/test_football_sims_lose_a_receiver_now_and_then and
     # tests/test_the_nfl_sims_go_for_it_by_the_score; the NFL's 23 for the third and fourth down call by the distance:
-    # tests/test_the_nfl_sims_call_third_and_fourth_down_like_the_league)
-    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (23, 3, 3, 1)
+    # tests/test_the_nfl_sims_call_third_and_fourth_down_like_the_league; its 24 for a run's and a sack's seconds:
+    # tests/test_the_nfl_sims_take_the_leagues_time_between_snaps)
+    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (24, 3, 3, 1)
     assert C.league_version("nba") == C.league_version("cbb") == 7 and C.league_version("wnba") == 3
-    assert S.league_version("cfb") == 22 and S.league_version("nfl") == 23
+    assert S.league_version("cfb") == 22 and S.league_version("nfl") == 24
 
 
 if __name__ == "__main__":

@@ -177,7 +177,9 @@ def test_out_of_the_late_windows_each_gap_is_the_league_s():
     assert abs(gap["incomplete"] - 5.0) < 0.5, gap                           # 5.0 (6.0)
     assert abs(gap["foul"] - 47.2) < 4.0, gap                                # 47.2 (67.2)
     snaps = r["snaps"] / r["sides"]
-    assert 60.5 <= snaps <= 63.0, snaps                                      # the league's 61.9 (60.0)
+    # the league's 61.9 as read on 3 December (60.0 then); 60.5 in 2024-26's regulation, which a run's and a sack's
+    # own seconds meet (RUN_S, SACK_S: tests/test_the_nfl_sims_take_the_leagues_time_between_snaps)
+    assert 59.8 <= snaps <= 63.0, snaps
 
 
 def test_college_keeps_its_kicks_and_clock_to_the_bit():
