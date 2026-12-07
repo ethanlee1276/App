@@ -493,7 +493,41 @@ def nhl_facts(c: Ctx) -> dict | None:
 
 NHL_ROWS = (("gf", "Goals for a game", 2), ("ga", "Goals against a game", 2),
             ("sog_for", "Shots for a game", 1), ("sog_against", "Shots against a game", 1),
-            ("xgf_ev", "5-on-5 xG for", 2), ("xga_ev", "5-on-5 xG against", 2))
+            ("xgf_ev", "5-on-5 xG for", 2), ("xga_ev", "5-on-5 xG against", 2),
+            ("ppg", "Power-play goals a game", 2), ("pkga", "Power-play goals allowed a game", 2))
+
+#: SPECIAL TEAMS (7 December 2026): a power play this near the top of the league against a penalty kill this near
+#: the bottom (or the other way round) is said under the matchup.
+PP_EDGE = 8
+
+
+def special_teams_lines(c: Ctx, sides: dict, n: int) -> list:
+    """Each side's power play against the other's penalty kill where one is near the top of the league and the
+    other near the bottom (engine/nhl/scan.tape's `ppg` and `pkga`, over each team's newest games from the
+    play-by-play), in goals a game with the ranks, and the power play's points leaders in those games who dress
+    tonight. Facts of the games played, so never graded as a call."""
+    out = []
+    for t in c.teams:
+        mine, them = sides.get(t) or {}, sides.get(c.opp[t]) or {}
+        r_pp, r_pk = (mine.get("ranks") or {}).get("ppg"), (them.get("ranks") or {}).get("pkga")
+        if not r_pp or not r_pk or mine.get("ppg") is None or them.get("pkga") is None:
+            continue
+        games = int(mine.get("pp_games") or 0)
+        over = f" over its last {games} games" if games else ""
+        mine_a, them_a = f"({_num(mine['ppg'], 2)} a game)", f"({_num(them['pkga'], 2)} a game)"
+        if r_pp <= PP_EDGE and r_pk > n - PP_EDGE:
+            s = (f"{t}'s power play has scored the {_ord(int(r_pp))}-most goals in the league{over} {mine_a}, and "
+                 f"{c.opp[t]}'s penalty kill has allowed the {_ord(n - int(r_pk) + 1)}-most {them_a}")
+            lead = [x for x in mine.get("pp_leaders") or [] if isinstance(x, (list, tuple)) and len(x) == 2]
+            if lead:
+                s += (f" — {t}'s power-play points in those games: "
+                      + _join(f"{nm} {int(k)}" for nm, k in lead))
+            out.append((s, None))
+        elif r_pp > n - PP_EDGE and r_pk <= PP_EDGE:
+            out.append((f"{t}'s power play has scored the {_ord(n - int(r_pp) + 1)}-fewest goals in the league{over} "
+                        f"{mine_a}, and {c.opp[t]}'s penalty kill has allowed the {_ord(int(r_pk))}-fewest {them_a}",
+                        None))
+    return out
 
 
 def nhl_tape(c: Ctx) -> dict | None:
@@ -515,11 +549,14 @@ def nhl_tape(c: Ctx) -> dict | None:
         rows.append(["Expected goals tonight",
                      _num(a.get("xg"), 2) if _f(a.get("xg")) is not None else "—",
                      _num(h.get("xg"), 2) if _f(h.get("xg")) is not None else "—"])
+    pp_games = max(int(a.get("pp_games") or 0), int(h.get("pp_games") or 0))
     blocks = [{"type": "table", "title": "Tale of the tape", "head": ["", c.away, c.home], "rows": rows,
                "rank_of": n,
                "note": f"Ranks out of {n}; 1st is the best — the most for, the fewest against. xG is "
                        "expected goals, the quality of the chances, from our own shot model; tonight's "
-                       "figure is the game model's, goalies and rest included."}]
+                       "figure is the game model's, goalies and rest included."
+                       + (f" The power play and the penalty kill are each team's last {pp_games} games, from the "
+                          "play-by-play." if pp_games else "")}]
     # Each side's form this season first (`team_form`, filled by nhl_build).
     items = [(x, None) for x in form_lines(c, c.g.get("form") or {})]
     for t in c.teams:
@@ -537,6 +574,7 @@ def nhl_tape(c: Ctx) -> dict | None:
                            f"{_ord(n - int(r_against) + 1)}-most — a busy night for {c.opp[t]}'s goalie"),
                           {"kind": "team", "team": t, "opp": c.opp[t], "stat": "sog", "favors": "more",
                            **({"base": round(base, 2)} if base is not None else {})}))
+    items += special_teams_lines(c, sides, int(_tape(c).get("pp_teams") or n))
     blocks.append(_claimed_list(items))
     return _section("tape", "The matchup", blocks)
 

@@ -64,7 +64,8 @@ def test_an_average_goalie_leaves_the_goal_markets_as_they_were():
     # 1 allowed: a skill of (1 + 30) / (0.45 + 30) — and over forty games, the
     # cap's 1.2 on every confirmed starter.
     assert (1 + M.GSAX_PRIOR_XGA) / (0.45 + M.GSAX_PRIOR_XGA) > 1.0
-    assert X.BOARD_VERSION == 3, "the kept summaries are rebuilt"
+    # 3 rebuilt the kept summaries for this; 4 (7 December 2026) for each team's penalty kill
+    assert X.BOARD_VERSION >= 3, "the kept summaries are rebuilt"
 
 
 if __name__ == "__main__":

@@ -235,8 +235,9 @@ def power_play(rows: list[dict], window: int = PP_WINDOW) -> dict:
     so a model can say what share of a player's output comes on the
     power play.
 
-    {team: {"games", "pp_goals", "pp_iff", "players": {name: {"unit",
-    "pp_points", "pp_goals", "pp_assists", "pp_iff", "points", "iff"}}}}"""
+    {team: {"games", "pp_goals", "pp_iff", "pk_goals", "players": {name: {"unit",
+    "pp_points", "pp_goals", "pp_assists", "pp_iff", "points", "iff"}}}}
+    (pk_goals: the power-play goals it allowed in the same games, its kill)"""
     recent: dict = {}
     for r in rows:
         for team in (r["team"], r["opponent"]):
@@ -269,7 +270,16 @@ def power_play(rows: list[dict], window: int = PP_WINDOW) -> dict:
                     me["points"] += 1
                     me["pp_assists"] += pp
                     me["pp_points"] += pp
+    # ITS PENALTY KILL (7 December 2026; Ethan: the NHL reports "could be doing better and have more information"):
+    # the power-play goals each team allowed in its own newest ``window`` games, so a report can set one side's power
+    # play against the other's kill in goals, as the league counts them (an open net aside, like the goals above).
+    for r in rows:
+        opp = r["opponent"]
+        if r["is_goal"] and r["strength"] == "PP" and not r["empty_net"] and r["game_id"] in keep.get(opp, ()):
+            t = out.setdefault(opp, {"games": len(keep[opp]), "pp_goals": 0, "pp_iff": 0, "players": {}})
+            t["pk_goals"] = t.get("pk_goals", 0) + 1
     for t in out.values():
+        t.setdefault("pk_goals", 0)
         ranked = sorted(((p["pp_points"] + p["pp_iff"] / 5.0, n) for n, p in t["players"].items()), reverse=True)
         ranked = [n for score, n in ranked if score > 0]
         for n, p in t["players"].items():
@@ -284,7 +294,8 @@ def power_play(rows: list[dict], window: int = PP_WINDOW) -> dict:
 BOARD_FILE = "nhl_xg_board.json"
 #: Raised whenever the summaries' shape changes, so a kept copy is rebuilt.
 #: 3 (18 November 2026): a goalie's expected goals against count his misses.
-BOARD_VERSION = 3
+BOARD_VERSION = 4
+#: 4 (7 December 2026): each team's power play carries the goals its kill allowed (power_play's pk_goals).
 
 
 def board_summaries(conn, seasons=None, window: int = 40) -> dict | None:

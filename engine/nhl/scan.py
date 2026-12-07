@@ -91,24 +91,56 @@ def _ranks(teams: dict, key: str, high_is_more: bool = True) -> dict:
     return {t: i + 1 for i, (t, _v) in enumerate(vals)}
 
 
-def tape(home: str, away: str, teams: dict, ctx: dict) -> dict:
+#: SPECIAL TEAMS (7 December 2026): a power-play leader is said with at least this many power-play points in his
+#: team's newest games, and no more than this many leaders a side.
+PP_LEADER_POINTS, PP_LEADERS = 2, 3
+
+
+def special_teams(pp: dict | None) -> dict:
+    """{team: {"ppg": power-play goals a game, "pkga": power-play goals allowed a game, "games"}} over each team's
+    newest games (engine.nhl.xg.power_play's window, 20), from the play-by-play's goals: its power play and its
+    penalty kill, as a report says them. A team without games is left out."""
+    out = {}
+    for t, v in (pp or {}).items():
+        n = int((v or {}).get("games") or 0)
+        if n and v.get("pk_goals") is not None:
+            out[t] = {"ppg": v.get("pp_goals", 0) / n, "pkga": v["pk_goals"] / n, "games": n}
+    return out
+
+
+def pp_leaders(pp_team: dict | None, dressed: set | None = None) -> list:
+    """[[name, power-play points], ...]: a team's PP_LEADERS skaters with the most power-play points in its newest
+    games (at least PP_LEADER_POINTS), anyone not dressed tonight left out."""
+    rows = [(n, int(p.get("pp_points") or 0)) for n, p in ((pp_team or {}).get("players") or {}).items()
+            if int(p.get("pp_points") or 0) >= PP_LEADER_POINTS and (dressed is None or n in dressed)]
+    rows.sort(key=lambda r: (-r[1], r[0]))
+    return [[n, k] for n, k in rows[:PP_LEADERS]]
+
+
+def tape(home: str, away: str, teams: dict, ctx: dict, pp: dict | None = None,
+         dressed: set | None = None) -> dict:
     """The game's tale of the tape: each side's goals and shots for and
     against a game with their league ranks, the probable starters, rest,
-    and the expected goals — the free half of the scan."""
+    and the expected goals — the free half of the scan. ``pp`` (engine.nhl.xg.power_play) adds each side's special
+    teams: its power-play goals and its kill's goals allowed a game, ranked, and its power-play points leaders among
+    the ``dressed``."""
     n = len(teams) or 32
     rk = {k: _ranks(teams, k, hi) for k, hi in (("gf", True), ("ga", False),
                                                 ("sog_for", True), ("sog_against", False),
                                                 ("xgf_ev", True), ("xga_ev", False))}
+    st = special_teams(pp)
+    rk.update({k: _ranks(st, k, hi) for k, hi in (("ppg", True), ("pkga", False))})
     sides = {}
     for t in (away, home):
         prof, c = teams.get(t) or {}, ctx.get(t) or {}
+        mine = st.get(t) or {}
         sides[t] = {
             "gf": prof.get("gf"), "ga": prof.get("ga"), "sog_for": prof.get("sog_for"),
             "sog_against": prof.get("sog_against"),
             "xgf_ev": round(prof["xgf_ev"], 2) if prof.get("xgf_ev") is not None else None,
             "xga_ev": round(prof["xga_ev"], 2) if prof.get("xga_ev") is not None else None,
             "starter_gsax": c.get("gsax"), "starter_gsax_games": c.get("gsax_games"),
-            "ranks": {k: rk[k].get(t) for k in rk if rk[k] or not k.startswith("x")},
+            "ranks": {k: rk[k].get(t) for k in rk if rk[k] or k in ("gf", "ga", "sog_for", "sog_against")},
             "starter": c.get("starter"), "starter_sv": c.get("sv"), "starter_share": c.get("starter_share"),
             "starter_sure": bool(c.get("starter_sure")), "starter_source": c.get("starter_source") or "",
             "b2b": bool(c.get("b2b")),
@@ -118,6 +150,8 @@ def tape(home: str, away: str, teams: dict, ctx: dict) -> dict:
             "likely_backup_rate": c.get("likely_backup_rate"),
             "xg": round(c["xg"], 2) if c.get("xg") is not None else None,
             "season_weight": prof.get("season_weight"), "gp_season": prof.get("gp_season"),
+            **({"ppg": round(mine["ppg"], 2), "pkga": round(mine["pkga"], 2), "pp_games": mine["games"],
+                "pp_leaders": pp_leaders((pp or {}).get(t), dressed)} if mine else {}),
         }
     # THE LEAGUE'S OWN GAME (7 December 2026): each team's goals and shots for a game, averaged over every team, so
     # the report can set tonight's total and shot volume against the league's average game (leaguereport.nhl_script)
@@ -126,7 +160,7 @@ def tape(home: str, away: str, teams: dict, ctx: dict) -> dict:
         vs = [float(v[k]) for v in teams.values() if isinstance(v, dict) and v.get(k) is not None]
         if vs:
             league[k] = round(sum(vs) / len(vs), 3)
-    return {"sides": sides, "teams": n, "league": league}
+    return {"sides": sides, "teams": n, "league": league, **({"pp_teams": len(st)} if st else {})}
 
 
 def read_skater(name: str, p: dict, team: str, opp: str, teams: dict, ctx: dict, league: dict,
@@ -278,7 +312,8 @@ def scan(games: list[dict], players: dict, teams: dict, ctx: dict, league: dict,
     for g in games:
         home, away = g["home"], g["away"]
         k = f"{away}@{home}"
-        tapes[k] = tape(home, away, teams, ctx)
+        dressed = {n for n, p in players.items() if p.get("team") in (home, away) and n not in out_players}
+        tapes[k] = tape(home, away, teams, ctx, pp=pp, dressed=dressed)
         rows = []
         for team, opp in ((away, home), (home, away)):
             skaters = [(n, p) for n, p in players.items() if p["team"] == team and p["position"] != "G"
