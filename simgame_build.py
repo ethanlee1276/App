@@ -87,6 +87,11 @@ LEGS_KEY = "-legs1"
 #: carries what the tracker's other tiles should come to (simgame.score_expect: one of the scores shown hit or close,
 #: the typical game's miss on a side's score).
 SHOWN_KEY = "-shown4"
+#: EVERY KIND'S GAME ENDS ON A COMMON FINAL (7 December 2026, engine/simgame.KIND_COMMON): football's kept files and
+#: their if-he-sits versions are played once more from the same seeds, so the upset, the shootout, the low-scoring
+#: game, the blowout and the thriller shown each end on a final the sims often end on. Football's alone: the other
+#: engines pick their games as before, so their files are not played again.
+KINDS_KEY = {"nfl": "-kinds1", "cfb": "-kinds1"}
 #: A PASS'S BUDGET STARTS WHEN ITS SLATE IS READ (2026-12-02), and its first game is played whatever the clock says
 #: (`spent`): on the sim lane the read is niced below every board build too, and college basketball's (fifty-odd games'
 #: inputs) took 311 s on the box against the lane's 300 s budget, so its passes ended with every game left for later
@@ -852,7 +857,7 @@ def main(argv=None) -> int:
         # a game whose parlays have posted is played again once, to count them (simgameboard.game_parlays)
         bases[fname] = key_of(inputs)
         key = bases[fname] + ("-" + SB.parlays_key(tickets) if tickets else "") + (
-            "-fit:" + SF.key(learned) if learned else "") + LEGS_KEY + SHOWN_KEY
+            "-fit:" + SF.key(learned) if learned else "") + LEGS_KEY + SHOWN_KEY + KINDS_KEY.get(league, "")
         have = _load(kept[fname]) if fname in kept else None
         if have:
             rosters[fname] = [r[0] for r in have.get("roster") or [] if isinstance(r, (list, tuple)) and r]
@@ -976,7 +981,8 @@ def main(argv=None) -> int:
                     continue
                 s_inputs, meta = got
                 sname = SB.sits_file_name(g, meta["team"])
-                skey = key_of(s_inputs) + ("-fit:" + SF.key(learned) if learned else "") + SITS_KEY
+                skey = (key_of(s_inputs) + ("-fit:" + SF.key(learned) if learned else "") + SITS_KEY
+                        + KINDS_KEY.get(league, ""))
                 old = _load(full_dir / sname)
                 if old and old.get("key") == skey and not args.force:
                     if old.get("sits") != meta:

@@ -2751,14 +2751,25 @@ def aim_pool(runs, members: list, aim: dict) -> list:
 #: the typical game does, as before. Football only: a basketball final is a one-in-a-thousand thing whichever it is,
 #: and a hockey or baseball game nearest the middle margin and total already ends on one of the commonest scores.
 TYPICAL_COMMON = 0.5
+#: EVERY KIND'S GAME ENDS ON A SCORE GAMES END ON (7 December 2026; Ethan: "Specifically nfl I've noticed they are
+#: weird final scores that doesn't make sense or would take a lot of random stuff to happen"). The typical game ended
+#: on a common final; the upset, the shootout, the low-scoring game, the blowout and the thriller were still each the
+#: one game nearest their kind's middle, whatever it ended on. Seven prices of the suite's match showed 11-20, 12-41,
+#: 20-41, 14-13 and 32-33 among them: finals the league's 2,575 regular-season games of 2017-2026 ended on once or
+#: never (6 of the 42 shown on two or fewer). Each kind's final is now drawn as the typical game's is
+#: (`typical_final`): of the finals its games end on at least KIND_COMMON as often as their commonest, the one nearest
+#: the kind's own middle; a tail kind's (the shootout's, the low-scoring game's, the blowout's) counted over the games
+#: nearest its aimed score (`aim_pool`), so the score shown stays where the page says the kind's games go.
+KIND_COMMON = TYPICAL_COMMON
 
 
-def typical_final(runs, members: list, common: float, mid: tuple) -> list:
+def typical_final(runs, members: list, common: float, mid: tuple, among: list | None = None) -> list:
     """The games of ``members`` (indexes into ``runs``) ending on the typical final (TYPICAL_COMMON): of the finals at
     least ``common`` as common among them as their commonest, the one nearest the middle margin and total (``mid``:
-    margin, total and their spreads), the commoner where two are as near."""
+    margin, total and their spreads), the commoner where two are as near. ``among`` (a tail kind's games nearest its
+    aim, KIND_COMMON): the finals are counted over those games instead."""
     n_of: dict = {}
-    for i in members:
+    for i in (members if among is None else among):
         k = (runs.away[i], runs.home[i])
         n_of[k] = n_of.get(k, 0) + 1
     if not n_of:
@@ -2777,7 +2788,8 @@ def pick_game(runs: Runs, keys: list, members: list, around: list | None = None,
     the members themselves) — the typical game is chosen from the games the median's winner wins, but
     matched to the medians of every game played. ``aim`` (a tail kind's, `kinds`): the game nearest its
     ``total`` or home ``margin`` instead, the rest matched to the games nearest it (`aim_pool`). ``common`` (the
-    typical game's, TYPICAL_COMMON): drawn from the games ending on the typical final (`typical_final`)."""
+    typical game's, TYPICAL_COMMON; every other kind's, KIND_COMMON): drawn from the games ending on the kind's
+    typical final (`typical_final`; a tail kind's counted over the games nearest its aim)."""
     if not members:
         return None
     pool = aim_pool(runs, members, aim) if aim else members if around is None else around
@@ -2787,8 +2799,8 @@ def pick_game(runs: Runs, keys: list, members: list, around: list | None = None,
     if aim:
         mm, mt = aim.get("margin", mm), aim.get("total", mt)
     sm, stt = _spread(pm), _spread(pt)
-    if common and not aim:
-        members = typical_final(runs, members, common, (mm, mt, sm, stt))
+    if common:
+        members = typical_final(runs, members, common, (mm, mt, sm, stt), among=pool if aim else None)
     marg = [runs.home[i] - runs.away[i] for i in members]
     tot = [runs.home[i] + runs.away[i] for i in members]
     # AND THE WAY THE POINTS CAME (2026-12-01): matched on margin and total alone, the first typical
@@ -3530,7 +3542,7 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
         if kind_name != "typical" and (share < 0.02 or len(members) < 40):
             continue
         i = pick_game(runs, keys, members, around=every if kind_name == "typical" else None, aim=aim,
-                      common=TYPICAL_COMMON if kind_name == "typical" else None)
+                      common=TYPICAL_COMMON if kind_name == "typical" else KIND_COMMON)
         if i is None:
             continue
         g = replay(match, base, i, mu_wp, sd)

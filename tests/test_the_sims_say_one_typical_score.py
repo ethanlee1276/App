@@ -93,7 +93,7 @@ def test_the_typical_final_is_a_common_one_nearest_the_middle():
     # nothing to choose from: the games as they came
     assert S.typical_final(runs, [], 0.5, (0.0, 0.0, 1.0, 1.0)) == []
     src = (ROOT / "engine" / "simgame.py").read_text(encoding="utf-8")
-    assert 'common=TYPICAL_COMMON if kind_name == "typical" else None' in src and S.TYPICAL_COMMON == 0.5
+    assert 'common=TYPICAL_COMMON if kind_name == "typical" else KIND_COMMON' in src and S.TYPICAL_COMMON == 0.5
     import simgame_build as B
     assert B.SHOWN_KEY == "-shown4", "every kept file played once more for its odds, its typical game and score_exp"
 
