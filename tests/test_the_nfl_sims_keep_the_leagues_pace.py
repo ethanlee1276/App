@@ -152,12 +152,14 @@ def test_a_receivers_part_of_the_throws_swings_by_his_role():
 def test_targets_swing_as_the_leagues_do():
     m = _RUN["m"] if "m" in _RUN else (_games(S.PACE_SD, S.PLAN_SD), _RUN["m"])[1]
     recv = [i for i, p in enumerate(m.players) if p[2] in ("WR", "TE")]
-    on = _targets(S.TGT_SD_LO, S.TGT_SD_HI)
-    off = _targets(0.0, 0.0)
+    # the NFL's swing beside its exits (SKILL_SWING): the exits carry part of the spread the swing carried alone, so
+    # its own lift is smaller (+0.05 on these games); set against the swing at nothing on the same draws (paired)
+    on = _targets(*S.SKILL_SWING["nfl"][:2])
+    off = _targets(1e-9, 1e-9)
     for i in recv:
         assert _vm(on[i]) > _vm(off[i]) - 0.02, (m.players[i][0], _vm(on[i]), _vm(off[i]))
         assert 1.08 <= _vm(on[i]) <= 1.42, (m.players[i][0], _vm(on[i]))    # the league's 1.18-1.31
-    assert sum(_vm(on[i]) for i in recv) / len(recv) > sum(_vm(off[i]) for i in recv) / len(recv) + 0.05
+    assert sum(_vm(on[i]) for i in recv) / len(recv) > sum(_vm(off[i]) for i in recv) / len(recv) + 0.03
 
 
 def _targets(lo: float, hi: float, n: int = 3000) -> dict:
@@ -170,8 +172,10 @@ def _targets(lo: float, hi: float, n: int = 3000) -> dict:
         if "M" not in _RUN:
             _games(S.PACE_SD, S.PLAN_SD)
         m, M = _RUN["m"], _RUN["M"]
-        keep = (S.TGT_SD_LO, S.TGT_SD_HI)
+        keep = (S.TGT_SD_LO, S.TGT_SD_HI, S.SKILL_SWING)
         S.TGT_SD_LO, S.TGT_SD_HI = lo, hi
+        # the NFL's own swing rides with its exits (SKILL_SWING, 7 December): the same lo and hi there
+        S.SKILL_SWING = {k: (lo, hi, v[2]) for k, v in (keep[2] or {}).items()}
         out = {i: [] for i in range(len(m.players))}
         try:
             for g in range(n):
@@ -180,7 +184,7 @@ def _targets(lo: float, hi: float, n: int = 3000) -> dict:
                 for i in out:
                     out[i].append(st[i * S.NS + S.TG])
         finally:
-            S.TGT_SD_LO, S.TGT_SD_HI = keep
+            S.TGT_SD_LO, S.TGT_SD_HI, S.SKILL_SWING = keep
         _RUN[key] = out
     return _RUN[key]
 

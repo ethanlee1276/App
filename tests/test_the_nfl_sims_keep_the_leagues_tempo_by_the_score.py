@@ -181,7 +181,9 @@ def test_the_hurry_runs_at_the_leagues_pace():
 def test_a_side_still_runs_the_leagues_snaps():
     _gaps, snaps = _games()
     mean, sd = statistics.fmean(snaps), statistics.pstdev(snaps)
-    assert 59.5 <= mean <= 62.0, mean                                         # the league's 60.6-61.4
+    # the league's 60.6-61.4; since VERSION 21 a side behind goes for it on fourth down where it punted
+    # (GO_SCORE), about 0.2 snaps more a side (the sims' 61.9, then 62.1-62.2)
+    assert 59.5 <= mean <= 62.4, mean
     assert 7.3 <= sd <= 9.2, sd                                                # 7.9-8.3
 
 

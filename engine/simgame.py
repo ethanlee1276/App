@@ -95,12 +95,15 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: HURRY_INT; 14: the try for two by the league's chart, TWO_FIRST and TWO_CHART; 15: overtime as the league plays it,
 #: the next score's kick and OT_TWO; 16: the kicks and the clock, FG_C, KICK_RANGE, HALF_TO_OFF, OOB_RUN and PEN_RO;
 #: 17: the game's scoring air and each side's day, ENV_SD and DAY_SD; 18: the soft defence late, PREVENT_YDS; 19: a
-#: starter's early exit, QB_EXIT, QB_PULL and BACKUP_DAY).
-VERSION = 20
+#: starter's early exit, QB_EXIT, QB_PULL and BACKUP_DAY; 21, after college's own 20: a receiver's and a back's early
+#: exit, SKILL_EXIT, the second half's box and soft shell, LEAD_BOX and LEAD_SHELL, and fourth down by the score,
+#: GO_SCORE).
+VERSION = 21
 #: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
-#: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19); 21,
-#: a receiver's and a back's early exit (SKILL_EXIT, the NFL's 20).
-LEAGUE_VERSION = {"cfb": 21}
+#: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19). The
+#: NFL's 21 left college's games as they were (SKILL_EXIT, the second half's score effects and GO_SCORE are the
+#: NFL's).
+LEAGUE_VERSION = {"cfb": 20}
 
 
 def league_version(league: str) -> int:
@@ -298,6 +301,22 @@ GO_TABLE = ((0.14, 0.0, 0.0, 0.01, 0.01),
             (0.96, 0.72, 0.51, 0.16, 0.04),
             (0.87, 0.60, 0.41, 0.19, 0.02),
             (0.90, 0.52, 0.23, 0.03, 0.01))
+#: FOURTH DOWN BY THE SCORE (7 December 2026). GO_TABLE is the league's whatever the score; the league's own calls lean
+#: on it hard. Gone for against the table's chance (2024-26 regular seasons, 8,765 fourth downs outside the last five
+#: minutes, the fourth quarter's calls the sims force left out): behind by 17 or more 1.3 times in the first half, 2.7
+#: in the third quarter and 4.4 in the fourth; ahead by 9 or more 0.69, 0.73 and 0.54. The sims' calls ran 1.1-2.1
+#: and 0.83-0.98, so a side behind in the second half punted where the league's went on (its drives 5.8 snaps against
+#: the league's 6.2-6.5, and the league's turnovers on downs fell to the losers), and a side ahead went for it where the
+#: league's punted. The NFL's chance is now the table's shifted on the log-odds by its time (the first half, the third
+#: quarter, the fourth before its last five minutes) and its lead (behind by 17 or more, 9-16, 4-8, 1-3, level, ahead
+#: by 1-8, 9 or more), each fitted so the league's fourth downs are gone for as often as they were, then once more on
+#: the sims' own fourth downs (their other calls, the half's last seconds and the long kick, lean a little), and
+#: smoothed so it never rises with the lead (GO_FLOOR the least chance a cell takes before its shift). College keeps
+#: its calls.
+GO_SCORE = ((0.60, 0.13, 0.02, 0.02, -0.22, -0.32, -0.61),
+            (2.55, 0.96, 0.54, 0.05, -0.67, -0.67, -0.67),
+            (4.08, 2.92, 0.65, 0.33, -0.42, -0.60, -1.33))
+GO_FLOOR = 0.003
 #: THE LAST FIVE MINUTES' FOURTH DOWNS (2026-12-03). The league's own calls with five minutes or less left in the
 #: fourth quarter (2021-26 regular seasons, nflverse, 2,856 fourth downs): by the last two minutes or the three before
 #: them, the offence's score (behind by 17 or more, 12-16, 9-11, 4-8, 1-3, level, ahead by 1-3, 4-8, 9 or more) and
@@ -351,13 +370,15 @@ HURRY_ODDS, HURRY_INT, HURRY_LATE_LEAN = (1.25, 1.0), (1.2, 2.3), 0.55
 #: (behind 1-3, behind 4-8): 11.6 yards and 6.66-6.72 a dropback, third downs 38-40%, those drives 33% touchdowns. The
 #: last two minutes keep their own drill (HURRY_ODDS; its yards a dropback are the league's already, 5.7 and 6.1).
 PREVENT_YDS = (1.11, 1.17)
-#: THE SECOND HALF'S SCORE EFFECTS (the audit's 2b, 7 December 2026). The sims' winners held the ball too long: a
-#: side's snaps ran with its final margin +0.25 (the league's +0.10, 2024-26), and in the second half the sims' side
-#: ahead by 9 or more gained 4.65 a carry and converted 42.4% of its third downs, its side behind 35.9% (the league's
-#: 4.49, 40.8% and 37.9%): a lead faces the box, a big deficit the soft shell. From the third quarter a side ahead by
-#: LEAD_BOX[0] or more runs at LEAD_BOX[1] of its carry, and a side behind by LEAD_SHELL[0] or more throws outside the
-#: red zone at LEAD_SHELL[1] of its catch's odds against. The NFL's (college's measured nothing).
-LEAD_BOX = (9, 0.965)
+#: THE SECOND HALF'S SCORE EFFECTS (the audit's 2b, 7 December 2026). In the second half the sims' side behind by 9 or
+#: more converted 34.3% of its third downs (the league's 37.9%): a big deficit meets the soft shell. From the third
+#: quarter a side behind by LEAD_SHELL[0] or more throws outside the red zone at LEAD_SHELL[1] of its catch's odds
+#: against (35.3%, the margins' spread 12.57 about their mean against the league's 12.54 about the close, with
+#: GO_SCORE). LEAD_BOX, a lead's runs into the box at its share of the carry, is measured and off: at 0.965 it took a
+#: side ahead by 9 or more from 4.61 a carry to 4.53 (the league's 4.49) but the margins' spread to 12.44, and moved
+#: the snaps against the margin by nothing the noise does not (GO_SCORE carried that). The NFL's (college's measured
+#: nothing).
+LEAD_BOX = None
 LEAD_SHELL = (9, 0.92)
 #: THE TRY FOR TWO (2026-12-03). The league's own calls after a touchdown (2021-26 regular seasons, 7,681 tries): for
 #: two 2.2% of the time in the first half, then by the quarter (the third, the fourth before its last five minutes,
@@ -428,12 +449,25 @@ BACK_SD = 0.25
 #: fall 3-5% on average, his median less.
 QB_EXIT = {"nfl": 0.05, "cfb": 0.10}
 #: A RECEIVER'S OR A BACK'S EARLY EXIT (the audit's 2k, built 7 December 2026). In the league's 2022-25 regular seasons
-#: (the weekly stats) a receiver who averages four catches ended at a fifth of his catches or fewer in 3.1% of his
-#: games, the sims' 0.9-1.6%; a back at twelve carries at a fifth of his carries 1.0%, the sims' 0.1%: a man hurt early
-#: or sat. Each listed receiver and each back now leaves with this chance a game (a receiver's, a back's), at a time
-#: drawn evenly through regulation, and his teammates take his part of the throws and the runs from then on (no new
-#: man). The calibration keeps each man's mean where the board puts it, so a leaving man's other games carry it.
-SKILL_EXIT = {"nfl": (0.06, 0.035), "cfb": (0.06, 0.035)}
+#: (the weekly stats, men with eight games or more) a receiver who averages four catches ended at a fifth of his
+#: catches or fewer in 2.5% of his games and at a fifth of his targets in 1.5% (the sims' 1.8% and 0.8%); a back at
+#: twelve carries at a fifth of his carries in 1.2% (0.3%): a man hurt early or sat. Each listed receiver and each
+#: back now leaves with this chance a game (a receiver's, a back's: Match.exits, by his position), at a time drawn
+#: evenly through regulation, and his teammates take his part of the throws and the runs from then on (no new man; a
+#: back's runs go to the other backs, never the passer). The calibration hands each man back what his own exits cost
+#: him (_exit_keep), so his mean stays the board's. The NFL's: college's are not measured yet, so its games keep
+#: theirs.
+SKILL_EXIT = {"nfl": (0.025, 0.035)}
+#: ... and with the exits a league's men swing less from game to game otherwise, so their spreads stay the league's:
+#: (a first read's target swing, a depth man's, a back's share swing) where SKILL_EXIT holds the league, in place of
+#: TGT_SD_LO, TGT_SD_HI and BACK_SD. On the suite's match at four prices (8,000 games) a four-catch receiver's catches
+#: spread 1.13 times their mean (the league's 1.10, the sims' 1.11 before) and his targets 1.26 (1.20, 1.25), at a
+#: fifth of his catches 2.3% of his games and of his targets 1.4%; a twelve-carry back's carries 2.05 (1.98, 1.96), at
+#: a fifth of them 0.9%. (At 6% and 3.5% with the old swings, the tails' 3.4% and 1.0% spread his catches 1.28.)
+SKILL_SWING = {"nfl": (0.05, 0.2, 0.18)}
+#: The part of a side's snaps still to come, on average, when a man leaves (his time drawn evenly through regulation):
+#: what the calibration hands back to a man whose own exit costs him, and takes from the teammates it pays (_exit_keep).
+EXIT_LEFT = 0.5
 BACKUP_DAY = 0.92
 #: A starter sat down in a game going away, by league: (his side ahead, his side behind), each (the lead, the quarter
 #: and the clock left in it from which it is asked, the chance he sits) or None, asked once at his side's first snap
@@ -932,6 +966,7 @@ def _probit(p: float) -> float:
 #: The positions that carry and catch. A carry in the logs by anyone else (a lineman's goal-line
 #: plunge, a backup quarterback's from the weeks he started) is not a role the game hands him.
 SKILL = frozenset(("RB", "FB", "HB", "WR", "TE"))
+BACKS = frozenset(("RB", "FB", "HB"))
 
 
 def _plays_skill(position: str | None) -> bool:
@@ -1189,6 +1224,9 @@ class Match:
     def pack(self) -> tuple:
         """The numbers one game reads, laid out for the game loop."""
         logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, scr = [], [], [], [], [], [], [], [], [], []
+        lk = "cfb" if self.rules["ot"] == "cfb" else "nfl"
+        sw = SKILL_SWING.get(lk) if SKILL_SWING and _skill_on(lk) else None
+        bsd = sw[2] if sw else BACK_SD                     # a back's share swing: the league's own beside its exits
         uidx, ucum, ucumz, uypr, ubrk, urest, uswing, kidx, ksh = [], [], [], [], [], [], [], [], []
         for o in (0, 1):
             e = self.eff[o]
@@ -1225,7 +1263,7 @@ class Match:
             ucum.append(tuple(c))
             ucumz.append(tuple(cz))
             urest.append(tuple(_rested(us, self.players, k) for k in REST_LEAD))
-            uswing.append(tuple(0.0 if self.players[u[0]][2] == "QB" else BACK_SD for u in us))
+            uswing.append(tuple(0.0 if self.players[u[0]][2] == "QB" else bsd for u in us))
             # each back's break share and ordinary run's mean, so his runs average his yards a carry (run_shape)
             shapes = [run_shape(u[2] * e / RUN_FIELD) for u in us]
             ubrk.append(tuple(b for b, _m in shapes))
@@ -1240,7 +1278,30 @@ class Match:
         qbi.extend(self.qb2)                       # the second passers ride behind the starters (QB_EXIT)
         return (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, ubrk, urest, uswing,
                 kidx, ksh,
-                self.k[0], self.k[1], scr, self.route_tables(), game)
+                self.k[0], self.k[1], scr, self.route_tables(), self.exits(), game)
+
+    def exits(self) -> tuple:
+        """Each side's men who may leave a game early (SKILL_EXIT): ((player, his chance a game), ...) a side, in the
+        order the game draws them. Every listed receiver and every runner but the passers, a back (BACKS) at the
+        back's chance and anyone else at the receiver's, where a teammate is left to take his part (a side's one
+        listed runner or catcher stays). () for a league SKILL_EXIT does not hold, so its games draw as before."""
+        sk = SKILL_EXIT.get("cfb" if self.rules["ot"] == "cfb" else "nfl") if SKILL_EXIT else None
+        if not sk:
+            return ()
+        out = []
+        for o in (0, 1):
+            qbs = {self.qb[o], self.qb2[o]}
+            runners = [u[0] for u in self.rush[o] if u[0] not in qbs]
+            catchers = [r[0] for r in self.rec[o] if r[0] not in qbs]
+            men = []
+            for p in dict.fromkeys(runners + catchers):
+                if (p in runners and len(runners) < 2) or (p in catchers and len(catchers) < 2):
+                    continue
+                h = sk[1] if self.players[p][2] in BACKS else sk[0]
+                if h > 0.0:                                  # a chance of nothing draws nothing: the game as before
+                    men.append((p, h))
+            out.append(tuple(men))
+        return tuple(out)
 
     def route_tables(self):
         """Each receiver's routes as the game draws them (engine/simroutes.table), the team's day in them: (route,
@@ -1273,12 +1334,15 @@ class Match:
 
 # ---- one game ----------------------------------------------------------------------------------
 
-def target_swing(share: float) -> float:
-    """The spread of a receiver's draw on his part of the throws a game, by his part of them over the season."""
-    return TGT_SD_LO + (TGT_SD_HI - TGT_SD_LO) * _clamp((TGT_FULL - share) / TGT_RANGE, 0.0, 1.0)
+def target_swing(share: float, lo: float | None = None, hi: float | None = None) -> float:
+    """The spread of a receiver's draw on his part of the throws a game, by his part of them over the season (a
+    league's own ``lo``/``hi`` where it has them: SKILL_SWING)."""
+    lo = TGT_SD_LO if lo is None else lo
+    hi = TGT_SD_HI if hi is None else hi
+    return lo + (hi - lo) * _clamp((TGT_FULL - share) / TGT_RANGE, 0.0, 1.0)
 
 
-def _swing_targets(rcum, rcumz, rand) -> tuple:
+def _swing_targets(rcum, rcumz, rand, lo=None, hi=None) -> tuple:
     """Each side's receivers' cumulative parts of the throws (and of the throws near the goal), each man's part moved
     by a draw of his own (target_swing), the listed receivers' whole part kept."""
     out, outz = [], []
@@ -1286,7 +1350,7 @@ def _swing_targets(rcum, rcumz, rand) -> tuple:
         k = len(c) - 1                                   # the last slot: the throws to no one listed
         sh = [c[i] - (c[i - 1] if i else 0.0) for i in range(k)]
         shz = [cz[i] - (cz[i - 1] if i else 0.0) for i in range(k)]
-        mult = [math.exp(target_swing(x) * 2.0 * (rand() + rand() + rand() - 1.5)) for x in sh]
+        mult = [math.exp(target_swing(x, lo, hi) * 2.0 * (rand() + rand() + rand() - 1.5)) for x in sh]
         a = sum(x * y for x, y in zip(sh, mult))
         az = sum(x * y for x, y in zip(shz, mult))
         f = (c[k - 1] / a) if k and a > 0 else 1.0
@@ -1321,24 +1385,25 @@ def _swing_backs(cums, swing, rand) -> tuple:
     return out
 
 
-def _drop(c, idx, pid) -> tuple:
+def _drop(c, idx, pid, keep=()) -> tuple:
     """A cumulative table (``c``, its first len(idx) slots ``idx``'s men, any slot after them kept) without ``pid``'s
-    part, the others' scaled up to the same whole: the man has left the game (SKILL_EXIT). Unchanged when he holds no
-    part, or when he held all of it."""
+    part, given to the others but ``keep`` (a passer's runs stay his) in proportion to theirs, the whole the same:
+    the man has left the game (SKILL_EXIT). Unchanged when he holds no part or no one else can take it (a side's
+    last back stays in)."""
     k = len(idx)
     if pid not in idx or k == 0:
         return c
     sh = [c[i] - (c[i - 1] if i else 0.0) for i in range(k)]
-    tot = c[k - 1]
-    left = sum(x for x, p in zip(sh, idx) if p != pid)
-    if left <= 0.0:
+    gone = sum(x for x, p in zip(sh, idx) if p == pid)
+    pool = sum(x for x, p in zip(sh, idx) if p != pid and p not in keep)
+    if gone <= 0.0 or pool <= 0.0:
         return c
-    f = tot / left
+    f = 1.0 + gone / pool
     acc, out = 0.0, []
     for x, p in zip(sh, idx):
-        acc += 0.0 if p == pid else x * f
+        acc += 0.0 if p == pid else (x if p in keep else x * f)
         out.append(acc)
-    out[-1] = tot
+    out[-1] = c[k - 1]
     return tuple(out) + tuple(c[k:])
 
 
@@ -1348,7 +1413,7 @@ def play(rand, M, st, rec=None, rx=None):
     (FIELDS, with "wp" left None for `replay` to fill). Returns (away points, home points, overtime,
     first team to score or -1)."""
     (logit, sack, intr, qbi, ridx, rcum, rcumz, rodd, rypc, uidx, ucum, ucumz, uypr, ubrk, urest, uswing, kidx, ksh,
-     gr, gu, scr, rtab, game) = M
+     gr, gu, scr, rtab, xit, game) = M
     # the league's rules (Match.pack, rules()): college football's overtime, kicks, clock and box, or the NFL's
     (cfb, tb_spot, ko_tb, ko_from, xp_make, fg_a, fg_b, fg_c, fg_max, fg_late, ro_base, ro_spread, tempo, punt_net,
      sacks_rush, fd_stop, go_k, kwind, pen_rate, pen_cum, dpi_yds, pen_keep) = game
@@ -1378,8 +1443,10 @@ def play(rand, M, st, rec=None, rx=None):
     plan = ((PLAN_SD * (rand() + rand() + rand() - 1.5) * 2.0, PLAN_SD * (rand() + rand() + rand() - 1.5) * 2.0)
             if PLAN_SD else (0.0, 0.0))
     # each receiver's part of the throws this game: the plan's first reads and its depth men (target_swing)
+    lg_key = "cfb" if cfb else "nfl"
+    sw = SKILL_SWING.get(lg_key) if SKILL_SWING and _skill_on(lg_key) else None
     if TGT_SD_HI:
-        rcum, rcumz = _swing_targets(rcum, rcumz, rand)
+        rcum, rcumz = _swing_targets(rcum, rcumz, rand, *(sw[:2] if sw else ()))
     # each back's part of his side's runs this game (the coaches' plan, the hot hand, a knock): a passer's stays
     if BACK_SD:
         ucum, ucumz, urest = list(ucum), list(ucumz), list(urest)
@@ -1389,7 +1456,6 @@ def play(rand, M, st, rec=None, rx=None):
             urest[o_] = tuple((t[2 + 2 * k], t[3 + 2 * k]) for k in range(len(urest[o_])))
     # a starter's early exit (QB_EXIT: the quarter and the clock each side's starter leaves at, or none) and his rest
     # late in a game decided either way (QB_PULL: asked once, at his side's first snap there), the league's own
-    lg_key = "cfb" if cfb else "nfl"
     h_exit = QB_EXIT.get(lg_key, 0.0) if len(qbi) > 2 else 0.0
     pull = QB_PULL.get(lg_key) if len(qbi) > 2 else None
     gone = [None, None]
@@ -1399,19 +1465,15 @@ def play(rand, M, st, rec=None, rx=None):
                 t_ = rand() * 3600.0
                 gone[o_] = (1 + int(t_ // 900.0), 900.0 - t_ % 900.0)
     watch = [gone[0] is not None or pull is not None, gone[1] is not None or pull is not None]
-    # a receiver's or a back's early exit (SKILL_EXIT): each side's leaving men, soonest first, (quarter, clock, man)
+    # a receiver's or a back's early exit (SKILL_EXIT, Match.exits): each side's leaving men, soonest first,
+    # (quarter, clock, man)
     leave_k = [[], []]
-    sk = SKILL_EXIT.get(lg_key) if SKILL_EXIT else None
-    if sk:
-        for o_ in (0, 1):
-            qbs = (qbi[o_], qbi[2 + o_] if len(qbi) > 2 else -1)
-            backs = [p_ for p_ in uidx[o_] if p_ not in qbs]
-            rec_only = [p_ for p_ in ridx[o_][:-1] if p_ not in qbs and p_ not in backs]
-            for p_, h_ in [(b_, sk[1]) for b_ in backs] + [(r_, sk[0]) for r_ in rec_only]:
-                if rand() < h_:
-                    t_ = rand() * 3600.0
-                    leave_k[o_].append((1 + int(t_ // 900.0), 900.0 - t_ % 900.0, p_))
-            leave_k[o_].sort(key=lambda x: (x[0], -x[1]))
+    for o_, men_ in enumerate(xit):
+        for p_, h_ in men_:
+            if rand() < h_:
+                t_ = rand() * 3600.0
+                leave_k[o_].append((1 + int(t_ // 900.0), 900.0 - t_ % 900.0, p_))
+        leave_k[o_].sort(key=lambda x: (x[0], -x[1]))
     asked = [[False, False], [False, False]]          # a side's (ahead, behind) asked
     recv1 = 1 if rand() < 0.5 else 0
     kick, safety_kick = 1 - recv1, False
@@ -1646,12 +1708,13 @@ def play(rand, M, st, rec=None, rx=None):
             # a receiver or a back who has left (SKILL_EXIT): his teammates take his part of the throws and the runs
             while leave_k[o] and (q > leave_k[o][0][0] or q == leave_k[o][0][0] and clock <= leave_k[o][0][1]):
                 gone_p = leave_k[o].pop(0)[2]
+                keep_ = (qbi[o], qbi[2 + o]) if len(qbi) > 2 else (qbi[o],)
                 rcum, rcumz, ucum, ucumz, urest = (list(rcum), list(rcumz), list(ucum), list(ucumz), list(urest))
                 rcum[o] = _drop(rcum[o], ridx[o][:-1], gone_p)
                 rcumz[o] = _drop(rcumz[o], ridx[o][:-1], gone_p)
-                ucum[o] = _drop(ucum[o], uidx[o], gone_p)
-                ucumz[o] = _drop(ucumz[o], uidx[o], gone_p)
-                urest[o] = tuple(tuple(_drop(c_, uidx[o], gone_p) for c_ in r_) for r_ in urest[o])
+                ucum[o] = _drop(ucum[o], uidx[o], gone_p, keep_)
+                ucumz[o] = _drop(ucumz[o], uidx[o], gone_p, keep_)
+                urest[o] = tuple(tuple(_drop(c_, uidx[o], gone_p, keep_) for c_ in r_) for r_ in urest[o])
         qb = qbi[o]
         # ---- what is called ---------------------------------------------------------------------
         call = 0           # 0 play, 1 kneel, 2 field goal, 3 punt, 4 hail mary, 5 spike
@@ -1704,10 +1767,18 @@ def play(rand, M, st, rec=None, rx=None):
             if not go and not conservative:
                 pg = GO_TABLE[0 if ytg >= 75 else 1 if ytg >= 50 else 2 if ytg >= 41 else 3 if ytg >= 30 else 4][
                     0 if dist <= 1 else 1 if dist <= 2 else 2 if dist <= 4 else 3 if dist <= 7 else 4]
-                if q >= 3 and diff <= -17 and dist <= 5 and ytg <= 60:
-                    pg = max(pg, 0.5)
-                if go_k > 1.0 and dist <= 5 and 30 <= ytg <= 55:
-                    pg = max(pg, 0.3)                          # college, in the other side's end
+                if cfb or q >= 5 or not GO_SCORE:
+                    if q >= 3 and diff <= -17 and dist <= 5 and ytg <= 60:
+                        pg = max(pg, 0.5)
+                    if go_k > 1.0 and dist <= 5 and 30 <= ytg <= 55:
+                        pg = max(pg, 0.3)                      # college, in the other side's end
+                else:
+                    # the league's calls by the score (GO_SCORE): the table's log-odds shifted by time and lead
+                    sh = GO_SCORE[0 if q <= 2 else 1 if q == 3 else 2][
+                        0 if diff <= -17 else 1 if diff <= -9 else 2 if diff <= -4 else 3 if diff < 0 else
+                        4 if diff == 0 else 5 if diff <= 8 else 6]
+                    pg = max(pg, GO_FLOOR)
+                    pg = pg / (pg + (1.0 - pg) * exp(-sh)) if pg < 1.0 else pg
                 go = rand() < min(0.98, pg * go_k)
             if not go:
                 if (not cfb and q <= 4 and fg_max - 2 < fgd <= fg_max + 4
@@ -2390,6 +2461,32 @@ def _avg(runs: Runs, p: int, s: int) -> float | None:
     return _mean(arr) if arr is not None and len(arr) else None
 
 
+def _skill_on(league: str) -> bool:
+    """Whether a league's receivers and backs leave games early (SKILL_EXIT, a chance above nothing): its own swings
+    (SKILL_SWING) ride with them; at nothing its games play as before, to the bit."""
+    sk = SKILL_EXIT.get(league) if SKILL_EXIT else None
+    return bool(sk and any(h > 0.0 for h in sk))
+
+
+def _exit_keep(match: Match, o: int) -> tuple:
+    """({receiver: the part of his set share of the throws he plays to over a game}, {back: the same of the runs})
+    under SKILL_EXIT, to the first order: his own exit takes EXIT_LEFT of his chance away, a teammate's brings him
+    that man's part over the rest of the pool's. The share a man is solved to is his projection over this, so his
+    mean stays the board's though he leaves now and then. Both {} where the league has no exits."""
+    xs = match.exits()
+    if not xs:
+        return {}, {}
+    h = dict(xs[o])
+    qbs = {match.qb[o], match.qb2[o]}
+    out = []
+    for rows in (match.rec[o], [u for u in match.rush[o] if u[0] not in qbs]):
+        pool = sum(r[1] for r in rows)
+        give = {r[0]: h.get(r[0], 0.0) * EXIT_LEFT * r[1] / max(pool - r[1], 1e-9) for r in rows}
+        tot = sum(give.values())
+        out.append({r[0]: 1.0 - h.get(r[0], 0.0) * EXIT_LEFT + tot - give[r[0]] for r in rows})
+    return out[0], out[1]
+
+
 def _pull_players(match: Match, o: int, runs: Runs, damp: float = 0.9) -> None:
     """One team's players toward the board: its passing volume (the quarterback's attempts, else the
     profile's lean), interceptions, each projected receiver's share of the throws and yards a catch,
@@ -2421,12 +2518,13 @@ def _pull_players(match: Match, o: int, runs: Runs, damp: float = 0.9) -> None:
     tg = sum(_avg(runs, r[0], TG) or 0.0 for r in match.rec[o])
     sh = sum(r[1] for r in match.rec[o])
     throws = tg / sh if sh else 0.0
+    keep_rec, keep_run = _exit_keep(match, o)
     fixed = set()
     for r in match.rec[o]:
         mk = proj.get(match.players[r[0]][0]) or {}
         n_tg, n_rec, n_yds = _avg(runs, r[0], TG), _avg(runs, r[0], REC), _avg(runs, r[0], RECY)
         if throws and mk.get("receptions") and n_tg and n_rec:
-            want = float(mk["receptions"]) / (n_rec / n_tg) / throws
+            want = float(mk["receptions"]) / (n_rec / n_tg) / throws / keep_rec.get(r[0], 1.0)
             r[1] = _clamp(r[1] ** (1 - damp) * max(want, 0.002) ** damp, 0.002, 0.6)
             fixed.add(r[0])
             if mk.get("rec_yds"):
@@ -2447,7 +2545,7 @@ def _pull_players(match: Match, o: int, runs: Runs, damp: float = 0.9) -> None:
         mk = proj.get(match.players[u[0]][0]) or {}
         n_att, n_yds = _avg(runs, u[0], RA), _avg(runs, u[0], RY)
         if runs_called and mk.get("rush_att") and u[0] != qb:
-            want = float(mk["rush_att"]) / runs_called
+            want = float(mk["rush_att"]) / runs_called / keep_run.get(u[0], 1.0)
             u[1] = _clamp(u[1] ** (1 - damp) * max(want, 0.005) ** damp, 0.005, 0.95)
             fixed.add(u[0])
         elif mk.get("rush_att") and n_att:

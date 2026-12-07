@@ -443,6 +443,28 @@ built; the club rate stands.
    converts 46.6% (the league's 4.81, 6.47 and 41.1%): the sims' sides split by efficiency more than the league's do.
    Next: the second half's score effects (the box against a lead, the soft shell against a deficit) with each
    offence's day refitted so the totals and margins still hold.
+   BUILT 7 December (the NFL's VERSION 21: engine/simgame GO_SCORE and LEAD_SHELL; tests/test_the_nfl_sims_go_for_it_
+   by_the_score). Drive by drive (2024-26 regular seasons) the gap was the side behind's drives, not the winner's: in
+   the second half the league's side behind by 9 or more runs 6.46 snaps a drive and scores a touchdown on 25.6% of
+   them (behind by 1-8: 6.15 and 25.6%), the sims' 5.82 and 20.5% (5.82, 21.3%), at the same yards a snap (5.25 and
+   5.27); the league's winners' touchdown drives run 7.52 snaps and its losers' 8.29 (the sims' 7.59 and 7.81). Fourth
+   down was the lever. Against GO_TABLE's chance for the same spot the league's side behind by 17 or more goes for it
+   1.33 times in the first half, 2.73 in the third quarter and 4.38 in the fourth before its last five minutes (behind
+   by 9-16: 1.06, 1.49 and 3.15), its side ahead by 9 or more 0.69, 0.73 and 0.54; the sims' 1.13, 1.33 and 2.05 and
+   0.83, 0.98 and 0.93. GO_SCORE shifts the table's log-odds by the time and the lead, fitted on the league's 8,765
+   fourth downs outside the last five minutes and once more on the sims' own: the sims' second-half calls are now the
+   league's in every cell (behind by 17 or more late 4.34 against 4.38, ahead by 9 or more 0.53 against 0.54). On the
+   suite's match at four prices (the settings that ship, 6,000 games): snaps against the final margin +0.15 (the
+   league's +0.10, the sims' +0.28 before), snaps a drive against it +0.20 (+0.15, +0.30); the side behind by 9 or more
+   in the second half 6.20 snaps a drive and 23.7% touchdowns; the winners' touchdown drives 7.53 snaps, the losers'
+   7.89; the margins spread 12.54 about their mean (the league's 12.54 about the close), the totals 13.23 (13.08);
+   margins of 3 12.9% (the league's 15.1% in 2024-26, about 14.5% at these four prices; the sims' 12.7% before), of 7
+   8.2% (7.2-8.2%). LEAD_SHELL (from the third quarter a side behind by 9 or more throws against the soft shell) took
+   its third downs from 34.3% to 35.2% (the league's 37.9%).
+   LEAD_BOX (a lead's runs into the box) is measured and off: it took a side ahead by 9 or more from 4.61 a carry to
+   4.53 (the league's 4.49) but narrowed the margins to 12.44. Left: the sims run 10.8 drives a side (the league's
+   10.35) at 5.85 snaps (6.02), with more turnovers (11.7% of drives, the league's 10.3%) and turnovers on downs (7.4%,
+   5.9%), and about a snap a side more (62.2, the league's 61.1; GO_SCORE added 0.2 of it).
 2c. The NFL's key numbers, the rest of the way (three 13.1% against the league's 15%, seven 8.4% against 7.7%,
    with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
    two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against
@@ -532,6 +554,19 @@ built; the club rate stands.
    if-he-sits version reads it) and his own day after the starter leaves. Receivers and backs leave too, a little
    (a receiver at a fifth of his catches or fewer 3.1% of his games, the sims' 0.9-1.6%; a back 1.0%, the sims'
    0.1%), and their teammates take their share without a new man.
+   Receivers and backs BUILT 7 December (the NFL's VERSION 21: engine/simgame SKILL_EXIT, SKILL_SWING, Match.exits,
+   _exit_keep; tests/test_football_sims_lose_a_receiver_now_and_then). Measured again on men with eight games or more:
+   a four-catch receiver ends at a fifth of his catches or fewer in 2.5% of his games and at a fifth of his targets in
+   1.5% (the sims' 1.8% and 0.8%), a twelve-carry back at a fifth of his carries in 1.2% (0.3%), while their spreads
+   game to game (catches 1.10 times their mean, targets 1.20, carries 1.98) were the sims' already (1.11, 1.25, 1.96).
+   So the exits come with each man's own swing narrowed: a receiver leaves 2.5% of his games and a back 3.5%, at a
+   time drawn evenly through regulation, and the NFL's target swing is 0.05-0.2 (the shared 0.1-0.3) and a back's 0.18
+   (0.25). On the suite's match (8,000 games): the receiver's tails 2.3% and 1.4%, the back's 0.9%, spreads 1.13, 1.26
+   and 2.05 (at 6% and 3.5% with the old swings the tails were 3.4% and 1.0% but the catches spread 1.28). A back's runs
+   go to the other backs, never the passer (a side's last back stays in); the calibration hands each man back what his
+   own exits cost him (to the first order: on fixed shares the lead back's carries fell 0.4-0.9% against a predicted
+   1.0%, his backup's rose 0.4-2.7% against 2.6%). College's play-level stats (2022-25) sit in the scratch downloads,
+   not yet measured: its games keep theirs.
 3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
 4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,
    so an NBA game's 10,000 sims take about nine minutes of the clock. Tonight's NBA games wait behind college
