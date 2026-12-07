@@ -86,8 +86,11 @@ def test_every_pages_tabs_hold_under_the_bar():
     assert ".gp-jump" not in block.split("*/", 1)[1].split("@media")[0]
     # under the bar (40) and the phone's tab bar (56), over the page's own sticky headings (2)
     assert "z-index: 40" in css[css.index("\n.topbar {"):css.index("\n.topbar {") + 200]
-    # on a phone the ground reaches the screen's edges without taking room
-    assert "box-shadow: 0 0 0 100vmax var(--topbar-bg); clip-path: inset(0 -100vmax);" in block
+    # on a phone the ground reaches the screen's edges without taking room (a border image cast past both sides; a
+    # hand-mixed shadow is outside the design's tokens, tests/test_design_tells.py)
+    assert "--bleed: linear-gradient(var(--topbar-bg), var(--topbar-bg));" in block
+    assert "border-image: var(--bleed) fill 0 / / 0 100vmax;" in block
+    assert "100vmax var(--topbar-bg)" not in block
     # the rows themselves: the Picks switch, the sub-tab rows (the Sim Games' among them)
     assert '<nav class="picks-switch"' in _read("web", "index.html")
     assert 'class="subnav-wrap sgl-tabs"' in _read("web", "js", "simgame.js")

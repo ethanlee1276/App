@@ -11341,7 +11341,8 @@ html.team-wash .shelf-head {
    under it while the page scrolls: the Picks pages' switch (Most Likely, Report Picks, Best Parlays) and every
    sub-tab row (the Sim Games' Games, Final scores and Record among them). Sticky, so each keeps its own place in the
    page and nothing below it reflows when it stops; on the bar's own ground, so the cards passing under it never show
-   through, and on a phone the ground reaches both edges of the screen (a shadow and a clip, which take no room). Above
+   through, and on a phone the ground reaches both edges of the screen (the bar's colour as a border image cast past
+   both sides, which takes no room and scrolls nothing: no hand-mixed shadow, design_tells). Above
    the page's own sticky headings, under the bar, the tab bar and every sheet. Not a game page's section chips: they
    are a list of places to jump to, and pinned they rode down over every card (Ethan, 2026-09-23). */
 .picks-switch, .subnav-wrap {
@@ -11352,6 +11353,7 @@ html.team-wash .shelf-head {
 .picks-switch { margin-bottom: 8px; }
 @media (max-width: 760px), (pointer: coarse) and (max-width: 1024px) {
   .picks-switch, .subnav-wrap {
-    box-shadow: 0 0 0 100vmax var(--topbar-bg); clip-path: inset(0 -100vmax);
+    --bleed: linear-gradient(var(--topbar-bg), var(--topbar-bg));
+    border-image: var(--bleed) fill 0 / / 0 100vmax;
   }
 }
