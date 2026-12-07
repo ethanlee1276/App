@@ -1164,6 +1164,68 @@ def _recent_line(x: dict) -> dict:
             **({"pts": round(sum(pts) / len(pts), 1)} if pts else {})}
 
 
+#: The first-basket board's scorers a report shows, both teams together.
+NBA_FIRST_ROWS = 8
+NBA_FIRST_NOTE = ("Ours is our chance the player scores the game's first points: the team's chance to score first, "
+                  "from both teams' records on the opening tip and the first shot, times the player's share of the "
+                  "team's shots in the first three minutes of its games. Fair is that chance as a price, so a price "
+                  "shorter than fair asks for more than our number. The best price is the best any book posts. A "
+                  "pick is a price from +250 to +2500 our chance beats by a tenth of the stake or more: it is on the "
+                  "Long Shots page and on our record.")
+NBA_FIRST_WAIT = ("No first-basket prices are on file for this game yet; books post them the day of the game. Who "
+                  "scores first by our numbers, and the price that would make each a pick:")
+
+
+def nba_first_basket(c: Ctx) -> dict | None:
+    """WHO SCORES FIRST (7 December 2026; Ethan: "make sure we have every data point possible ... Make sure the most
+    likely picks, game reports, and sims are all getting the correct data"). The NBA's Long Shots are first baskets
+    (engine/firstbasket), and its reports never said them, while the NFL's report has its touchdown board and
+    hockey's its goal-scorer board. The game's priced scorers off the board's ``first_basket`` rows, likeliest first
+    by our chance, with the fair price, the best price and where, and the board's picks named above them; each
+    team's chance to score first beside. With no first-basket price on file yet: our likeliest first scorers and the
+    price that would make each a pick. None when the board has nothing for this game."""
+    fb = c.result.get("first_basket") or {}
+    game = f"{c.away}@{c.home}"
+    mine = lambda key: [r for r in fb.get(key) or [] if isinstance(r, dict)          # noqa: E731
+                        and r.get("game") == game and r.get("player")]
+    rows, picks, ours = mine("rows"), mine("picks"), mine("ours")
+    if not rows and not ours:
+        return None
+    blocks = []
+    firsts = {}
+    for r in rows + ours:
+        if r.get("team") and _f(r.get("team_first")) is not None:
+            firsts.setdefault(str(r["team"]), _f(r["team_first"]))
+    if len(firsts) == 2:
+        (t1, p1), (t2, p2) = sorted(firsts.items(), key=lambda kv: -kv[1])
+        blocks.append({"type": "note", "text": f"{c.name(t1)} score the game's first points {_pct(p1)} of the "
+                                               f"time by our numbers, {c.name(t2)} {_pct(p2)}: the opening "
+                                               f"tip and the first shot decide most of it."})
+    if picks:
+        blocks.append(_list([f"{r['player']} ({r.get('team') or ''}) to score first: {_odds(r.get('odds'))}"
+                             + (f" at {r['book']}" if r.get("book") else "")
+                             + f", {_pct(r.get('prob'))} by our numbers against {_pct(r.get('implied'))} in the price"
+                             for r in picks]))
+    if rows:
+        picked = {str(r["player"]) for r in picks}
+        cells = [[f"{r['player']} ({r.get('team') or ''})", _pct(r.get("prob")),
+                  _pct(r.get("share")) if _f(r.get("share")) is not None else "—",
+                  _odds(r.get("fair_odds")) or "—",
+                  f"{_odds(r.get('odds'))}{' ' + str(r['book']) if r.get('book') else ''}",
+                  "Pick" if str(r["player"]) in picked else "—"]
+                 for r in sorted(rows, key=lambda r: -(_f(r.get("prob")) or 0.0))[:NBA_FIRST_ROWS]]
+        blocks.append({"type": "table", "title": "The first-basket board",
+                       "head": ["Scorer", "Ours", "Early shots", "Fair", "Best price", "Our call"], "rows": cells,
+                       "note": NBA_FIRST_NOTE + " Early shots is the player's share of the team's shots in the "
+                                                "first three minutes."})
+    else:
+        blocks.append({"type": "note", "text": NBA_FIRST_WAIT})
+        blocks.append(_list([f"{r['player']} ({r.get('team') or ''}): {_pct(r.get('prob'))} by our numbers"
+                             + (f" — a pick at {_odds(r['need_odds'])} or longer" if r.get("need_odds") else "")
+                             for r in sorted(ours, key=lambda r: -(_f(r.get("prob")) or 0.0))]))
+    return _section("scorers", "Who scores first", blocks)
+
+
 def nba_injuries(c: Ctx) -> dict | None:
     inj = [i for i in c.meta.get("injuries") or [] if isinstance(i, dict) and i.get("player")
            and i.get("team") in c.teams]
@@ -1815,7 +1877,8 @@ def missed_last(hist: dict, teams, listed: dict | None = None) -> dict:
 #: The basketball report (NBA, college, WNBA), in the research's order: the facts
 #: and the line, how the game should go, the matchup, what the absences
 #: change, the breakout candidates and fades, the last meeting, then the rest.
-NBA = ((nba_facts, sec_market, nba_script, nba_tape, nba_absences, nba_watch, nba_meeting, nba_carry, nba_defense,
+NBA = ((nba_facts, sec_market, nba_script, nba_tape, nba_absences, nba_watch, nba_first_basket, nba_meeting,
+        nba_carry, nba_defense,
         nba_injuries, sec_parlays, nba_before), nba_short)
 
 
