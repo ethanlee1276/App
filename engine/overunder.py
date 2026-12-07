@@ -571,7 +571,10 @@ def league(board: dict, sport: str, now=None, full_dir=None, prev: dict | None =
                       "market_label": r.get("market_label") or market, "line": line, "side": side,
                       "p": None if p_side is None else round(p_side, 4), "for": j["for"], "against": j["against"],
                       "status": status(side, why_not), "id": pid,
-                      **({"why_not": why_not} if why_not else {})})
+                      **({"why_not": why_not} if why_not else {}),
+                      # what fixed the side, where a post did (a split under a post says which post held it)
+                      **({"fixed_by": [p["words"] for p in fixed if p["where"] != "overunder"][:2]}
+                         if fixed and any(p["where"] != "overunder" for p in fixed) else {})})
         if why_not:
             continue
         sign = 1.0 if side == "over" else -1.0

@@ -137,7 +137,8 @@ function ouLinesHTML(sport, lines) {
           <span class="ou-row-call side-${escapeAttr(x.status === "split" ? "none" : side)}"><b>${escapeHtml(call)}</b>${
             x.p != null && x.status !== "split" ? ` <span>${ouPct(x.p)}</span>` : ""}</span>
           <span class="ou-row-st">${escapeHtml(OU_STATUS[x.status] || "")}${x.for || x.against ? ` · ${x.for}–${x.against}` : ""}${
-            x.why_not && x.status !== "pick" ? `<span class="ou-row-why">${escapeHtml(x.why_not)}</span>` : ""}</span></li>`;
+            x.why_not && x.status !== "pick" ? `<span class="ou-row-why">${escapeHtml(x.why_not)}</span>` : ""}${
+            (x.fixed_by || []).length ? `<span class="ou-row-fixed">Side held by ${escapeHtml(x.fixed_by.join(" · "))}</span>` : ""}</span></li>`;
       }).join("")}</ul></section>`).join("")}`;
 }
 

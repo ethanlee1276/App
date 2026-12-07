@@ -166,6 +166,7 @@ def test_never_against_a_side_we_posted():
     # Most Likely took Tatum's points over at 24.5: the page never takes his under, at any line
     t = _line(page, "Jayson Tatum", "pts")
     assert t["side"] == "over" and t["status"] == "split" and _pick(page, "Jayson Tatum") is None, t
+    assert t["fixed_by"] == ["Most Likely: Over 24.5 pts"], "the line says which post held its side"
     assert not any(p["player"] == "Jayson Tatum" and p["side"] == "under" for p in page["picks"])
     # the game report's card took White's threes under: the page picks the same side and says where it was posted
     w = _pick(page, "Derrick White")
