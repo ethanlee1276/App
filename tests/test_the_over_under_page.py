@@ -332,9 +332,9 @@ def test_in_a_browser_the_page_draws_each_pick_and_every_line_on_a_phone():
 
     def checks(page):
         s = page.evaluate("""() => ({view: (document.querySelector('.view.active') || {}).id,
-          cards: [...document.querySelectorAll('#overunder-body .ou-card')].map((c) => [
-            c.querySelector('.ou-who b').textContent, c.querySelector('.ou-side').textContent,
-            c.querySelector('.ou-line').textContent, c.querySelectorAll('.ou-read.agree').length]),
+          cards: [...document.querySelectorAll('#overunder-body .ovu-card')].map((c) => [
+            c.querySelector('.ovu-who b').textContent, c.querySelector('.ovu-side').textContent,
+            c.querySelector('.ovu-line').textContent, c.querySelectorAll('.ovu-read.agree').length]),
           sw: [...document.querySelectorAll('#view-overunder .picks-switch .ps-btn')].map((b) => b.textContent.trim()),
           rows: new Set([...document.querySelectorAll('#view-overunder .picks-switch .ps-btn')]
             .map((b) => Math.round(b.getBoundingClientRect().top))).size,
@@ -348,9 +348,9 @@ def test_in_a_browser_the_page_draws_each_pick_and_every_line_on_a_phone():
         assert s["tabs"][:2] == ["picks", "lines"], s["tabs"]
         page.click('#overunder-body [data-subtab="lines"]')
         page.wait_for_timeout(300)
-        lines = page.evaluate("""() => [...document.querySelectorAll('#overunder-body .ou-row')]
-          .filter((r) => r.offsetParent).map((r) => [r.querySelector('.ou-row-who b').textContent,
-          r.className.replace(/.*st-/, ''), r.querySelector('.ou-row-call b').textContent])""")
+        lines = page.evaluate("""() => [...document.querySelectorAll('#overunder-body .ovu-row')]
+          .filter((r) => r.offsetParent).map((r) => [r.querySelector('.ovu-row-who b').textContent,
+          r.className.replace(/.*st-/, ''), r.querySelector('.ovu-row-call b').textContent])""")
         assert ["Mitchell Robinson", "held", "Over"] in lines and ["Jayson Tatum", "split", "Split"] in lines, lines
         page.click('#overunder-body [data-subtab="picks"]')
         page.wait_for_timeout(300)
@@ -363,7 +363,7 @@ def test_in_a_browser_a_reader_without_a_plan_sees_how_many():
         return
 
     def checks(page):
-        s = page.evaluate("""() => ({cards: document.querySelectorAll('#overunder-body .ou-card').length,
+        s = page.evaluate("""() => ({cards: document.querySelectorAll('#overunder-body .ovu-card').length,
           lock: !!document.querySelector('#overunder-body .member-lock a[href="#paywall"]'),
           words: (document.querySelector('#overunder-body .member-lock p') || {}).textContent || ''})""")
         assert s["cards"] == 0 and s["lock"], s
