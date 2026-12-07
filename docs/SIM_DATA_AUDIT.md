@@ -465,6 +465,20 @@ built; the club rate stands.
    4.53 (the league's 4.49) but narrowed the margins to 12.44. Left: the sims run 10.8 drives a side (the league's
    10.35) at 5.85 snaps (6.02), with more turnovers (11.7% of drives, the league's 10.3%) and turnovers on downs (7.4%,
    5.9%), and about a snap a side more (62.2, the league's 61.1; GO_SCORE added 0.2 of it).
+   Read again on 7 December (2024-26 regular seasons against the suite's match at four prices; scratch
+   drives2/league.py and sims.py, sticks/league3.py and sims3.py): drives a side 10.93 (the league's 10.27), snaps
+   61.8 (60.5), 5.65 plays a drive (5.89), 29.1 seconds a snap inside a drive (30.3), fourth downs made 49.8% (55.6%).
+   Play by play the sims convert third down as the league does (a throw on third and four to six 48.6% against
+   48.2%, a run 38.2% against 37.3%; every distance within a point or two), but they called it on a straight line
+   with the distance: 43% throws at a yard to go (the league's 24%), 73% at four to six (91%), 61% on fourth and two
+   or three (89%). BUILT the same day (LATE_LEAN, the NFL's VERSION 23; tests/
+   test_the_nfl_sims_call_third_and_fourth_down_like_the_league.py): each down's lean by the distance, every call
+   within 3.1 points of the league's, third and one made 68.7% (68.8%), fourth and four to six 45.0% (43.8% before;
+   the league's 49.7%). Drives barely moved (10.89 a side, 5.66 plays, 29.3 seconds a snap). Still open: fourth and
+   long (the league's passers throw at the sticks on fourth down far more than on third: 73% against 52% at seven to
+   ten, so its fourth and elevens are made 21.5% where the sims' are 13.4%), the sims going for it on fourth and long
+   in their own end more often (11% of tries, the league's 7%), and the shorter drives: fewer third and ones reached
+   (8.2% of third downs, the league's 12.2%) and a second less a snap.
 2c. The NFL's key numbers, the rest of the way (three 13.1% against the league's 15%, seven 8.4% against 7.7%,
    with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
    two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against

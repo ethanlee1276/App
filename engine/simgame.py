@@ -97,12 +97,13 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: 17: the game's scoring air and each side's day, ENV_SD and DAY_SD; 18: the soft defence late, PREVENT_YDS; 19: a
 #: starter's early exit, QB_EXIT, QB_PULL and BACKUP_DAY; 21, after college's own 20: a receiver's and a back's early
 #: exit, SKILL_EXIT, the second half's box and soft shell, LEAD_BOX and LEAD_SHELL, and fourth down by the score,
-#: GO_SCORE).
-VERSION = 21
+#: GO_SCORE; 23, after college's 22: the third and fourth down call by the distance, LATE_LEAN).
+VERSION = 23
 #: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
 #: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19); 22, a
 #: back's early exit (SKILL_EXIT's college back, its receivers none). The NFL's 21 left college's games as they were
-#: (the second half's score effects, GO_SCORE and the NFL's exits and swings are the NFL's).
+#: (the second half's score effects, GO_SCORE and the NFL's exits and swings are the NFL's), and its 23 too (LATE_LEAN
+#: is the NFL's).
 LEAGUE_VERSION = {"cfb": 22}
 
 
@@ -572,6 +573,16 @@ RECV_SHARE = 0.955
 #: With a foul's, an incompletion's and an out-of-bounds play's clock the league's (PEN_RO, 2026-12-03) the snaps came
 #: 63 a side at 26; at 27 the gap after an in-bounds play is the league's 37.9 and a side runs the league's snaps.
 RUNOFF, RUNOFF_SPREAD = 27.0, 11
+#: THE THIRD AND FOURTH DOWN CALL BY THE DISTANCE (7 December 2026; the audit's 2b, and Ethan of the sims: "fix that
+#: and any other issues"). In the league's 2024-26 regular seasons (nflverse, regulation) a side throws on third down
+#: 24% of the time at a yard to go, 67% at two or three, 91% at four to six, 94% at seven to ten and 89% past ten (a
+#: draw or a screen, the down given up); on fourth down 25%, 89%, 97%, 96% and 97%. The sims' lean grew a straight
+#: line with the distance (0.35 a yard past three), so they threw 43% at a yard and ran a quarter of their third and
+#: fours-to-sixes: play by play they converted as the league does (a throw on third and four to six 48.6% against
+#: 48.2%, a run 38.2% against 37.3%) but called the wrong plays, and fourth and four to six converted 43.8% against
+#: 49.7%. LATE_LEAN is the NFL's lean (log-odds) on third and fourth down by the distance (a yard, 2-3, 4-6, 7-10 and
+#: 11 or more); college keeps the straight line.
+LATE_LEAN = ((-1.56, 0.37, 2.02, 2.6, 1.87), (-1.6, 1.54, 2.84, 2.6, 2.8))
 PACE_SD = 0.1
 #: THE GAME'S SCORING AIR AND EACH SIDE'S DAY (2026-12-03). The league's games land 13.08 points (standard deviation)
 #: from their closing total and 12.54 from their closing spread (2021-26 regular seasons, 1,538 games): a side's points
@@ -1951,8 +1962,11 @@ def play(rand, M, st, rec=None, rx=None):
                 x += -0.15 if dist <= 10 else 0.6
             elif down == 2:
                 x += 0.08 * (dist - 7)
-            else:
+            elif cfb:
                 x += 0.35 * (dist - 3)
+            else:
+                x += LATE_LEAN[down - 3][0 if dist <= 1 else 1 if dist <= 3 else 2 if dist <= 6 else 3 if dist <= 10
+                                         else 4]
             if x > x0 + 2.8:
                 x = x0 + 2.8
             if ytg <= 3:

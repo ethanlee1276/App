@@ -80,7 +80,7 @@ def test_the_nfls_chances_by_position_and_a_passer_is_not_one_of_them():
     assert 0.0 < rec < 0.1 and 0.0 < back < 0.1, (rec, back)
     c_rec, c_back = S.SKILL_EXIT["cfb"]
     assert c_rec == 0.0 and 0.0 < c_back < 0.1, "college: its backs leave, its receivers never"
-    assert S.league_version("nfl") == S.VERSION == 21 and S.league_version("cfb") == 22
+    assert S.league_version("nfl") == S.VERSION >= 21 and S.league_version("cfb") == 22
     m = _match()
     xs = m.exits()
     assert len(xs) == 2
