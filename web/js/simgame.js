@@ -3064,7 +3064,7 @@
       const under = ["under", "no"].includes(String(side || "").toLowerCase());
       const what = /^anytime_/.test(String(mkt)) ? `${under ? "No " : ""}${PICK_WORDS[mkt] || mkt}`
         : `${under ? "Under" : "Over"} ${line} ${PICK_WORDS[mkt] || mkt}`;
-      return `<tr><td>${esc(player)}<small class="sgr-sub">${esc(what)}${kind ? ` · ${kind === "edge" ? "Edge" : "Most likely"}`
+      return `<tr><td>${esc(player)}<small class="sgr-sub">${esc(what)}${kind ? ` · ${kind === "edge" ? "Edge" : kind === "scorer" ? "Goal scorer" : "Most likely"}`
         : ""}</small></td><td class="num">${chance(ours)}</td><td class="num">${chance(sims)}</td><td class="num">${mark(result)}</td></tr>`;
     }).join("");
     const ticketRows = tickets.map(([kind, n, ours, sims, , result]) => `<tr><td>${esc(ticketName(kind, n))}</td>

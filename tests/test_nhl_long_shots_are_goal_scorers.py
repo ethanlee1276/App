@@ -287,6 +287,39 @@ def test_the_whole_board_is_a_members():
     assert "Star Center" not in str(out)
 
 
+def test_the_hockey_sims_count_our_goal_scorers():
+    # A game's 10,000 games say how often each of our scorer picks scored, beside our chance and the price's: the
+    # picks ride with the board's Most Likely and Edge picks on that game, once each, each as his anytime goal.
+    from engine import simrinkboard as RB
+    b = SC.board(_board_recs(), GAMES, "2099-12-07")
+    assert b["picks"]
+    ml = {"player": "Other Skater", "team": "COL", "market": "sog", "side": "OVER", "line": 2.5, "hit_prob": 0.7}
+    board = {"most_likely": [ml], "recommendations": [], "goal_scorers": b, "long_shots": b["picks"]}
+    game = {"home": "COL", "away": "NYI"}
+    props = RB.game_props(board, game)
+    mine = [p for p in b["picks"] if p["team"] in ("COL", "NYI")]
+    got = [p for p in props if p.get("kind") == RB.SCORER_KIND]
+    assert props[0]["player"] == "Other Skater", "the board's own picks first"
+    assert [p["player"] for p in got] == [p["player"] for p in mine] and got, (got, mine)
+    for p, r in zip(got, mine):
+        assert (p["market"], p["side"], p["line"]) == ("anytime_goal", "OVER", 0.5)
+        assert p["hit_prob"] == r["prob"] and p["odds"] == r["odds"]
+    # another game's scorers stay on their own game; a scorer already on the list is not counted twice
+    assert all(p["team"] in ("COL", "NYI") for p in props)
+    again = dict(board, most_likely=[ml, {**got[0], "kind": "likely"}])
+    assert sum(1 for p in RB.game_props(again, game) if p["player"] == got[0]["player"]) == 1
+    # no scorer board (an older file): the long shots stand in; neither: the board's own picks alone
+    assert [p["player"] for p in RB.game_props({"long_shots": b["picks"]}, game)] == [p["player"] for p in mine]
+    assert RB.game_props({"most_likely": [ml]}, game) == [{k: ml.get(k) for k in (
+        "player", "team", "market", "side", "line", "hit_prob")} | {"odds": None, "kind": "likely"}]
+    # the pages say so: "Goal scorer" beside the pick, its share read against the chance its price says
+    rink = (ROOT / "web" / "js" / "simrink.js").read_text(encoding="utf-8")
+    assert 'r.kind === "scorer" ? "Goal scorer" : "Most likely"' in rink
+    assert 'const tone = paid ? (r.hit >= paid ? "up" : "down")' in rink
+    sg = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
+    assert 'kind === "scorer" ? "Goal scorer" : "Most likely"' in sg
+
+
 def test_the_page_opens_the_tab_for_the_nhl_and_reads_the_board():
     app = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]

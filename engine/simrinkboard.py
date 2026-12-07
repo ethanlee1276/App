@@ -463,8 +463,29 @@ def inputs_key(inputs: dict, version: int, trials: int) -> str:
     return SB.inputs_key(core, version, trials)
 
 
+#: OUR GOAL SCORERS ARE COUNTED TOO (7 December 2026; engine/nhl/scorers, the NHL's Long Shots). The board's
+#: scorer picks on a game ride beside its Most Likely and Edge picks, each as his anytime goal at the price it was
+#: picked at, so a game's 10,000 games say how often each scored against our chance and the price's.
+SCORER_KIND = "scorer"
+
+
 def game_props(board: dict, game: dict) -> list:
-    return SB.game_props(board, game)
+    """The board's picks on one game (simgameboard.game_props: every Most Likely row and staked Edge pick), then our
+    goal-scorer picks on it (the board's `goal_scorers` picks, else its `long_shots`), once each."""
+    out = SB.game_props(board, game)
+    teams = {game.get("home"), game.get("away")}
+    seen = {(p.get("player"), p.get("market"), str(p.get("side") or "").lower()) for p in out}
+    picks = ((board or {}).get("goal_scorers") or {}).get("picks") or (board or {}).get("long_shots") or []
+    for r in picks if isinstance(picks, list) else []:
+        if not isinstance(r, dict) or r.get("team") not in teams or not r.get("player"):
+            continue
+        key = (r.get("player"), "anytime_goal", "over")
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({"player": r.get("player"), "team": r.get("team"), "market": "anytime_goal", "side": "OVER",
+                    "line": 0.5, "hit_prob": r.get("prob"), "odds": r.get("odds"), "kind": SCORER_KIND})
+    return out
 
 
 def game_parlays(board: dict, game: dict) -> list:
