@@ -1557,7 +1557,11 @@ def main() -> None:
         from engine.sources.oddsapi import normalize_name as _nn
         listed = {p: injuries[_nn(p)] for p in hist if _nn(p) in injuries}
         gone = absences(hist, injuries)
-        maybe = maybes(hist, injuries, args.date)
+        try:
+            maybe = maybes(hist, injuries, args.date)
+        except Exception as _mbx:                           # noqa: BLE001
+            maybe = {}
+            print(f"  ⚠️  who may sit tonight skipped: {_mbx}")
         # THE MINUTES THOSE ABSENCES OPEN (engine/nba/vacancy), only once
         # nbavacancy.py's held-out verdict holds; k 0 leaves the slot empty.
         from engine.nba import vacancy as _vac
