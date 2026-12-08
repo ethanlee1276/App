@@ -59,8 +59,15 @@ def test_proc_is_the_whole_process_so_a_wait_behind_other_work_shows():
     import threading
     h, sent = _handler("/api/players/chart?kind=role&sport=nhl&player=Nikita+Kucherov")
     h._clock = (time.perf_counter(), time.thread_time(), time.process_time())
-    stop = time.perf_counter() + 0.3
-    busy = threading.Thread(target=lambda: [None for _ in iter(lambda: time.perf_counter() < stop, False)])
+
+    def spin(cpu_s=0.3):
+        # 0.3 s of the other thread's OWN processor time, not of the clock: on a loaded machine (the gate runs the
+        # suite's files side by side) a 0.3 s spin by the clock got under 90 ms of processor and failed twice on
+        # 8 December (gates 1226, 1228); a spin by its own time holds the same claim on any machine
+        t0 = time.thread_time()
+        while time.thread_time() - t0 < cpu_s:
+            pass
+    busy = threading.Thread(target=spin)
     busy.start()
     busy.join()
     h._send(200, b"{}", ".json")
