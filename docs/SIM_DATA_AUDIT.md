@@ -476,8 +476,12 @@ built; the club rate stands.
    men who sat and starters 4.3 short with every man unpriced, but its board prices the rotation (whose minutes are
    the board's), its injury report names most of who sits, and its record is inside its ranges (3.7% under and 6.2%
    over on 81 lines): it draws none, and plays to the bit as before. Read college's `tails`, `roles` and `unplayed`
-   again at 40 graded games on version 8; the starters' last 1.4 is men the injury report does not name (the replay
-   has no report) and the starters' own minutes running up through the season.
+   again at 40 graded games on version 8. Split as the record splits its men (simfit `roles`: given 20 minutes or
+   more; scratch cbbmin/replay3_roles.py), the rule before left them 1.5 short (2.2 at the median) and the draw leaves
+   them 0.1 (0.7): the 1.4 above splits by who started that night, which reads a man just promoted into the five off
+   his bench games' minutes. The men given under 20 now land 2.0 over their minutes tonight (the nights a man drawn
+   in plays his own minutes), 1.0 over the sims' median, inside a range that holds both the nights he sits and the
+   nights he plays.
 2b. The NFL's winners hold the ball longer than the league's. With the tempo by the score now the league's
    (3 December) a sim winner still runs more plays (plays and the margin +0.21-0.23, the league's +0.07): its
    possession tracks the margin +0.56 (the league's +0.31) and its snaps a drive +0.27 (+0.11), though the
