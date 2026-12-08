@@ -531,6 +531,17 @@ built; the club rate stands.
    to nine yards still short of the league's (37% against 41%) and ten to nineteen over (35% against 30%), the
    body narrower than the league's; and college keeps its old draw, its margins at its market's 14.5 with it
    (with the NFL's fit they fell to 14.16), until its own play-level fit.
+   Measured on 8 December, built and refused (a VERSION 27 that never shipped). The gap is the draw's, not the
+   suite's receivers: over the league's own receivers (418 receiver-seasons with 30 or more catches, 21,695 catches,
+   each at his own yards a catch; scratch drives/plainmix.py) the body of shape 2.2 from the line puts 36.0% of
+   catches at four to nine yards (the league's 40.3%) and 34.2% at ten to nineteen (31.0%). A body starting a yard
+   and a half past the line, of shape 1.6, fits the bands far better (error 11.3 against 20.6 on 2024-25, 22.2
+   against 30.5 on 2026 held out; with the tail's spread at 0.80-0.88, 8.6-9.6 and 14.6-16.5; plainfit4.py,
+   plainfit5.py), and on the suite moved four to nine yards to 40.1% (37.4%, the league's 40.7%) with the mean
+   catch the same. But the suite's final margins about the close narrowed with it, 12.35 (12.40 with the longer
+   tail) against the league's 12.54, which the plain draw as it is meets: the final score is the page's first
+   promise, so the band fit waits until it can come with the margins kept (the short catches' extra first downs
+   lengthen drives and even games out).
 2c. The NFL's key numbers, the rest of the way (three 13.1% against the league's 15%, seven 8.4% against 7.7%,
    with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
    two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against
