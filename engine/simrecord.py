@@ -176,9 +176,14 @@ def grade_players(sim: dict, lines: dict) -> tuple[list, list]:
             if mlb and LOG_NAME.get(st, st) not in got:
                 # a baseball player's logs carry the markets his props were built on: one not on file is not a zero
                 continue
-            rows.append({"name": p["name"], "side": p.get("side"), "pos": p.get("pos"), "stat": st,
-                         "p10": q.get("p10"), "p50": q.get("p50"), "p90": q.get("p90"), "mean": q.get("mean"),
-                         "actual": float(got.get(LOG_NAME.get(st, st)) or 0.0)})
+            row = {"name": p["name"], "side": p.get("side"), "pos": p.get("pos"), "stat": st,
+                   "p10": q.get("p10"), "p50": q.get("p50"), "p90": q.get("p90"), "mean": q.get("mean"),
+                   "actual": float(got.get(LOG_NAME.get(st, st)) or 0.0)}
+            if p.get("target_min") is not None:
+                # his minutes the sims were pulled to (engine/simcourt): the learning step reads starters and the
+                # bench apart (simfit.fit_league's roles), 8 December 2026
+                row["target_min"] = p["target_min"]
+            rows.append(row)
         if p.get("td") is not None and p.get("pos") != "QB":
             scored = float(got.get("rush_td") or 0.0) + float(got.get("rec_td") or 0.0)
             tds.append({"name": p["name"], "side": p.get("side"), "p": p["td"], "hit": 1.0 if scored > 0 else 0.0})

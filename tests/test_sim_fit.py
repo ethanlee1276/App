@@ -107,6 +107,49 @@ def test_a_stat_no_price_reads_goes_as_far_as_its_record_asks():
     SF.widen({("P", 0): arr}, ("toi",), {"toi": 2.0})
     assert list(arr) == [700, 900, 1100, 1300, 1500]
 
+
+def test_basketballs_starters_and_bench_are_read_apart_and_reported_never_applied():
+    """College basketball's graded lines ran over their ranges (8 December 2026): the fit reads starters (half the
+    game or more by the minutes the sims gave them) and the bench apart, with the middle of each group's misses."""
+    rows = _rows(60, 1.0, stat="min", players=10)
+    for r in rows:
+        for k, p in enumerate(r["players"]):
+            p["target_min"] = 32.0 if k < 5 else 12.0
+            if k < 5:
+                p["actual"] += 2.0                      # the starters play two minutes more than the sims say
+    fit = SF.fit_league(rows, "cbb", version=1)
+    ro = fit["roles"]["min"]
+    assert set(ro) == {"starter", "bench"} and ro["starter"][0] == ro["bench"][0] == 300, ro
+    assert 1.6 < ro["starter"][3] < 2.4 and abs(ro["bench"][3]) < 0.5, ro
+    assert ro["starter"][2] > ro["starter"][1], "the starters run over the range"
+    assert SF.note(fit)["roles"] == fit["roles"]
+    assert SF.widths(fit) == SF.widths({k: v for k, v in fit.items() if k != "roles"}), "reported, never applied"
+    # the NBA's half a game is 24 minutes, college's 20; football and hockey have no roles
+    assert SF.GAME_MINUTES == {"nba": 48.0, "wnba": 40.0, "cbb": 40.0}
+    for r in rows:
+        for p in r["players"]:
+            p["target_min"] = 22.0
+    assert set(SF.fit_league(rows, "cbb", version=1)["roles"]["min"]) == {"starter"}
+    assert set(SF.fit_league(rows, "nba", version=1)["roles"]["min"]) == {"bench"}
+    assert "roles" not in SF.fit_league(_rows(60, 1.0, stat="sog"), "nhl", version=1)
+    assert "roles" not in SF.note(SF.fit_league(_rows(60, 1.0, stat="sog"), "nhl", version=1))
+    # rows from before the record carried the minutes are left out of the split
+    old = _rows(10, 1.0, stat="pts")
+    assert "roles" not in SF.fit_league(old, "cbb", version=1)
+
+
+def test_the_record_keeps_the_minutes_each_man_was_given():
+    sim = {"league": "cbb", "players": [
+        {"name": "A Starter", "side": "home", "pos": "G", "target_min": 33.5,
+         "lines": {"min": {"p10": 28, "p50": 33, "p90": 37, "mean": 32.8}, "pts": {"p10": 9, "p50": 15, "p90": 22}}},
+        {"name": "No Minutes", "side": "away", "pos": "F",
+         "lines": {"pts": {"p10": 2, "p50": 6, "p90": 11}}}]}
+    lines = {REC.name_key("A Starter"): {"min": 36, "pts": 18}, REC.name_key("No Minutes"): {"pts": 4}}
+    rows, _tds = REC.grade_players(sim, lines)
+    by = {(r["name"], r["stat"]): r for r in rows}
+    assert by[("A Starter", "min")]["target_min"] == 33.5 and by[("A Starter", "pts")]["target_min"] == 33.5
+    assert "target_min" not in by[("No Minutes", "pts")]
+
 def test_a_league_s_fit_reads_its_own_stats_and_its_current_engine():
     rows = _rows(80, 1.2, version=2) + _rows(80, 0.8, version=1, seed=9)
     rows[0]["players"].append({"name": "X", "stat": "pass_yds", "p10": 100, "p50": 200, "p90": 300, "actual": 900})

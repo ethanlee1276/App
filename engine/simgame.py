@@ -100,13 +100,14 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: GO_SCORE; 23, after college's 22: the third and fourth down call by the distance, LATE_LEAN; 24: a run's and a
 #: sack's seconds, RUN_S and SACK_S; 25: the late catch to the sticks and the drill's fewer, longer catches,
 #: PREVENT_STICKS, DRILL_YDS and HURRY_ODDS; 26: a plain catch stopped at the line as the league's are and its body's
-#: shape, PLAIN_STOP and PLAIN_K).
-VERSION = 26
+#: shape, PLAIN_STOP and PLAIN_K; 27: fourth and long in its own half, GO_LONG, and GO_SCORE refitted with it).
+VERSION = 27
 #: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
 #: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19); 22, a
 #: back's early exit (SKILL_EXIT's college back, its receivers none). The NFL's 21 left college's games as they were
 #: (the second half's score effects, GO_SCORE and the NFL's exits and swings are the NFL's), and its 23 and 24 too
-#: (LATE_LEAN and the NFL's clock are the NFL's), and its 25 and 26 (the late game and the plain catch's stop).
+#: (LATE_LEAN and the NFL's clock are the NFL's), and its 25 and 26 (the late game and the plain catch's stop), and its
+#: 27 (GO_LONG and GO_SCORE are the NFL's).
 LEAGUE_VERSION = {"cfb": 22}
 
 
@@ -332,10 +333,26 @@ GO_TABLE = ((0.14, 0.0, 0.0, 0.01, 0.01),
 #: the sims' own fourth downs (their other calls, the half's last seconds and the long kick, lean a little), and
 #: smoothed so it never rises with the lead (GO_FLOOR the least chance a cell takes before its shift). College keeps
 #: its calls.
-GO_SCORE = ((0.60, 0.13, 0.02, 0.02, -0.22, -0.32, -0.61),
-            (2.55, 0.96, 0.54, 0.05, -0.67, -0.67, -0.67),
-            (4.08, 2.92, 0.65, 0.33, -0.42, -0.60, -1.33))
+GO_SCORE = ((0.71, 0.06, 0.03, 0.03, -0.24, -0.24, -0.49),
+            (3.00, 1.04, 0.69, 0.06, -0.58, -0.58, -0.58),
+            (4.80, 3.28, 0.37, 0.37, -0.11, -0.58, -1.32))
 GO_FLOOR = 0.003
+#: FOURTH AND LONG IN ITS OWN HALF (8 December 2026). One shift for every cell of a time and a lead sent a side down
+#: 9 or more in the fourth quarter, before its last five minutes, for it on fourth and 8 or more inside its own 25 in
+#: 25% of the sims' games (57 of 224), where the league's went 1 time in 58 (2024-26), and in the third quarter 4.9%
+#: against 1.4%, while the same sides went for it in the other half less than the league's did (down 9 or more in
+#: the fourth, fourth and five to seven inside the 30: 64% against 94%). Fitted on the league's 8,765 fourth downs with
+#: GO_SCORE again (ideas/go2/gofit3.py): a fourth and 8 or more from the side's own 26 to 50 takes GO_LONG[0] of a
+#: positive shift (22 of 560 gone for), one inside its own 25 GO_LONG[1] (3 of 304, the table's own 1%); GO_SCORE is
+#: that fit's, moved twice more by the sims' own calls against the table on the suite's match (their other calls lean
+#: a little: each cell's shift by the log of the league's lean over the sims', 4,000 games a round, the second round
+#: only where it moved a cell 0.08 or more) and smoothed so it never rises with the lead (cells pooled where it did).
+#: Down 9 or more in the fourth, fourth and 8 or more inside its own 25: 0.5% of the sims' games (the league's 1.7%);
+#: down 9 or more inside the other side's 30 on fourth and five to seven 78% (94%). The finals on the suite's match at
+#: four prices (18,000 games each way, each price's own spread): the margins 12.53 about the price (12.44 before; the
+#: league's 12.54 about the close), the totals 13.07 (13.08; 13.08), margins of 3 13.2% (13.8%; the league's about
+#: 14.5% at these prices, the late comebacks' gap) and of 7 8.2% (8.2%); snaps and drives a side as they were.
+GO_LONG = (0.79, 0.0)
 #: THE LAST FIVE MINUTES' FOURTH DOWNS (2026-12-03). The league's own calls with five minutes or less left in the
 #: fourth quarter (2021-26 regular seasons, nflverse, 2,856 fourth downs): by the last two minutes or the three before
 #: them, the offence's score (behind by 17 or more, 12-16, 9-11, 4-8, 1-3, level, ahead by 1-3, 4-8, 9 or more) and
@@ -1857,6 +1874,8 @@ def play(rand, M, st, rec=None, rx=None, half=None):
                     sh = GO_SCORE[0 if q <= 2 else 1 if q == 3 else 2][
                         0 if diff <= -17 else 1 if diff <= -9 else 2 if diff <= -4 else 3 if diff < 0 else
                         4 if diff == 0 else 5 if diff <= 8 else 6]
+                    if sh > 0.0 and dist >= 8 and ytg >= 50:
+                        sh *= GO_LONG[1 if ytg >= 75 else 0]           # fourth and long in its own half
                     pg = max(pg, GO_FLOOR)
                     pg = pg / (pg + (1.0 - pg) * exp(-sh)) if pg < 1.0 else pg
                 go = rand() < min(0.98, pg * go_k)

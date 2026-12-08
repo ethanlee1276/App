@@ -61,6 +61,14 @@ SHOWN_BOUNDS = (0.85, 2.5)
 #: The game's own width: games before it is reported, and the same pull toward no change.
 GAME_MIN_N = 40
 GAME_SHRINK = 150.0
+#: STARTERS AND THE BENCH, READ APART (8 December 2026). College basketball's graded lines ran over their ranges far
+#: more than under them (minutes 15.8% over and 1.6% under on 246 lines, points 11.8% and 3.3%): a lean, not a width.
+#: Whether the starters' minutes or the bench's run low says where to look (the board's minutes, or the engine's
+#: rotation), so a basketball league's fit reads each stat's misses for the men the sims gave half the game or more
+#: (`starter`) and the rest (`bench`), with the middle of each group's misses (`lean`: the median of the real line
+#: less the sims' median). Reported, never applied. A game's minutes by league:
+GAME_MINUTES = {"nba": 48.0, "wnba": 40.0, "cbb": 40.0}
+
 #: The 90th percentile of the standard normal: a range's half-width in its own units.
 Z90 = 1.2815515655446004
 _N = NormalDist()
@@ -168,6 +176,7 @@ def fit_league(rows: list, league: str, version=None) -> dict:
                      # the misses' sides (one in ten each way is right): a range short on one side only shows here
                      "below": round(shown_in[st][2] / of, 4), "above": round(shown_in[st][3] / of, 4),
                      "raw": None if raw is None else round(raw, 4), "width": shrunk(raw, n, bounds=bounds_of(st))}
+    roles = _roles(use, league, want)
     game = {}
     for k in ("margin", "total"):
         pits = [float(r["pit"][k]) for r in use if (r.get("pit") or {}).get(k) is not None]
@@ -178,7 +187,39 @@ def fit_league(rows: list, league: str, version=None) -> dict:
         game[k] = {"n": len(pits), "inside": round(sum(1 for p in pits if 0.1 <= p <= 0.9) / len(pits), 4),
                    "raw": None if raw is None else round(raw, 4),
                    "width": shrunk(raw, len(pits), GAME_SHRINK, GAME_MIN_N)}
-    return {"league": league, "version": version, "games": len(use), "stats": stats, "game": game}
+    out = {"league": league, "version": version, "games": len(use), "stats": stats, "game": game}
+    if roles:
+        out["roles"] = roles
+    return out
+
+
+def _roles(rows: list, league, want) -> dict:
+    """``{stat: {"starter"|"bench": [lines, under the range, over it, lean]}}`` for a basketball league's rows that
+    carry the minutes the sims gave the man (simrecord.grade_players' target_min); {} elsewhere."""
+    full = GAME_MINUTES.get(str(league or "").lower())
+    if not full:
+        return {}
+    acc: dict = {}
+    for r in rows:
+        for p in r.get("players") or []:
+            st, tm = p.get("stat"), p.get("target_min")
+            if st not in want or tm is None or p.get("p10") is None or p.get("p90") is None or p.get("p50") is None:
+                continue
+            try:
+                role = "starter" if float(tm) >= full / 2 else "bench"
+                v, lo, hi, mid = float(p["actual"]), float(p["p10"]), float(p["p90"]), float(p["p50"])
+            except (TypeError, ValueError):
+                continue
+            a = acc.setdefault(st, {}).setdefault(role, [0, 0, 0, []])
+            a[0] += 1
+            a[1] += v < lo
+            a[2] += v > hi
+            a[3].append(v - mid)
+    out: dict = {}
+    for st, by in acc.items():
+        out[st] = {role: [n, round(below / n, 4), round(above / n, 4), round(_q(sorted(d), 0.5), 2)]
+                   for role, (n, below, above, d) in by.items() if n}
+    return out
 
 
 def widths(fit: dict | None) -> dict:
@@ -240,7 +281,9 @@ def note(fit: dict | None) -> dict:
             # each stat with lines in: [lines, the share under the range, the share over it] (one in ten each way is
             # right), so a range short on one side shows on the heartbeat before its width moves
             "tails": {st: [int(r.get("n") or 0), r.get("below"), r.get("above")] for st, r in stats.items()
-                      if r and r.get("n") and r.get("below") is not None}}
+                      if r and r.get("n") and r.get("below") is not None},
+            # basketball's starters and bench apart: [lines, under, over, the median miss] (`_roles`)
+            **({"roles": fit["roles"]} if fit.get("roles") else {})}
 
 
 # ---- the fit's file ------------------------------------------------------------------------------------------------

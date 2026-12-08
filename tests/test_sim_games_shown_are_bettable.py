@@ -191,10 +191,11 @@ def test_every_file_is_played_once_more_from_the_same_seeds():
     # tests/test_the_nfl_sims_call_third_and_fourth_down_like_the_league; its 24 for a run's and a sack's seconds:
     # tests/test_the_nfl_sims_take_the_leagues_time_between_snaps; its 25 for the late catch to the sticks and the
     # two-minute drill: tests/test_the_nfl_sims_late_drives_reach_the_sticks; its 26 for a plain catch stopped at the
-    # line: tests/test_football_sims_stop_a_catch_at_the_line)
-    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (26, 3, 3, 1)
+    # line: tests/test_football_sims_stop_a_catch_at_the_line; its 27 for fourth and long in its own half:
+    # tests/test_the_nfl_sims_go_for_it_by_the_score)
+    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (27, 3, 3, 1)
     assert C.league_version("nba") == C.league_version("cbb") == 7 and C.league_version("wnba") == 3
-    assert S.league_version("cfb") == 22 and S.league_version("nfl") == 26
+    assert S.league_version("cfb") == 22 and S.league_version("nfl") == 27
 
 
 if __name__ == "__main__":

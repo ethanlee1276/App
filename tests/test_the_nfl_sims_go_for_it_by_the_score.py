@@ -16,7 +16,11 @@ them, the sims' 5.82 and 20.5%, at the same yards a snap. The league's fourth-do
     side behind by 9 or more in the second half runs about six snaps a drive;
   * from the third quarter a side behind by 9 or more throws against the soft shell (LEAD_SHELL), the NFL's only;
     the box against a lead (LEAD_BOX) is measured and off (it narrowed the margins past the league's);
-  * the engine says it plays differently (VERSION 21), so every kept NFL game is played again.
+  * the engine says it plays differently (VERSION 21), so every kept NFL game is played again;
+  * fourth and long in its own half (8 December 2026, VERSION 27): one shift for every cell of a time and a lead sent
+    a side down 9 or more in the fourth for it on fourth and 8 or more inside its own 25 in a quarter of the sims'
+    games, the league's 1 in 58; inside its own 25 such a call takes none of the shift (GO_LONG), from its own 26 to
+    50 most of it, and the side behind goes for it in the other half as often as the league's.
 
 Run directly: `python3 tests/test_the_nfl_sims_go_for_it_by_the_score.py`
 """
@@ -103,6 +107,51 @@ def test_the_sims_calls_lean_as_the_leagues():
     assert 0.75 <= ratio[(1, "level")] <= 1.25, ratio
     assert ratio[(2, "behind 9+")] > 2.0 * ratio[(2, "ahead 9+")], ratio
 
+
+
+def test_fourth_and_long_in_its_own_half_takes_its_share_of_the_shift():
+    assert S.GO_LONG == (0.79, 0.0)
+    src = (ROOT / "engine" / "simgame.py").read_text()
+    assert ("if sh > 0.0 and dist >= 8 and ytg >= 50:\n                        sh *= GO_LONG[1 if ytg >= 75 else 0]"
+            in src), "a positive shift only, fourth and 8 or more, the side's own half"
+    assert S.VERSION >= 27 and S.league_version("cfb") == 22, "the NFL's games played again, college's kept"
+
+    def chance(ytg, dist, q, diff):
+        pg = _cell(ytg, dist)
+        sh = S.GO_SCORE[0 if q <= 2 else 1 if q == 3 else 2][
+            0 if diff <= -17 else 1 if diff <= -9 else 2 if diff <= -4 else 3 if diff < 0 else
+            4 if diff == 0 else 5 if diff <= 8 else 6]
+        if sh > 0.0 and dist >= 8 and ytg >= 50:
+            sh *= S.GO_LONG[1 if ytg >= 75 else 0]
+        pg = max(pg, S.GO_FLOOR)
+        return pg / (pg + (1.0 - pg) * math.exp(-sh))
+    # inside its own 25 the table's own chance, however far behind (the league's 3 of 304)
+    assert chance(80, 10, 4, -20) <= 0.011 and chance(80, 10, 3, -10) <= 0.011
+    # from its own 26 to 50, down 17 or more in the fourth, often (the league's own half 12 of 65 down 17 or more)
+    assert 0.2 < chance(60, 10, 4, -20) < 0.45
+    # ahead, the shift is the table's own (no share taken off a negative shift)
+    assert chance(60, 10, 4, 10) < _cell(60, 10)
+
+
+def test_the_sims_punt_fourth_and_long_from_their_own_end():
+    own, plus = [0, 0], [0, 0]
+    for rec, _mg in _games():
+        for r in rec:
+            if r[4] != 4 or r[7] not in SNAPS + (S.PUNT, S.FIELD_GOAL) or r[0] not in (3, 4):
+                continue
+            if r[0] == 4 and r[1] <= 300 or _lead(r) > -9:
+                continue
+            ytg, dist = 100 - r[6], r[5]
+            if ytg >= 75 and dist >= 8:
+                own[0] += r[7] in SNAPS
+                own[1] += 1
+            elif ytg < 50 and 2 <= dist <= 7:
+                plus[0] += r[7] in SNAPS
+                plus[1] += 1
+    # the league's (2024-26, the second half before the last five minutes, down 9 or more): inside its own 25 on
+    # fourth and 8 or more 2 of 132 (the sims' old 69 of 469); in the other half on fourth and 2 to 7 about 7 in 10
+    assert own[1] >= 40 and own[0] / own[1] <= 0.05, own
+    assert plus[1] >= 60 and plus[0] / plus[1] >= 0.5, plus
 
 def test_college_calls_as_before():
     T = importlib.import_module("test_sim_game")

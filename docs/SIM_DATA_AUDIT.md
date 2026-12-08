@@ -428,6 +428,17 @@ built; the club rate stands.
    lineups.
 2. Hockey's line matchups (who plays against whom), from the shift charts. The bench by the score is in (3
    December); who it sends out against whom still waits for the shift charts.
+   Read on 8 December off the heartbeat's sim record (simgame_nhl `learned.tails`): the sims' ice time misses its
+   10-90 range on 54% of 1,332 real lines (26% under, 28% over) with its learned width held at the 1.25 cap, so the
+   sims' minutes move too little from game to game (every line's share of the bench is the board's every night; a
+   coach's line changes, a man's own penalties and a night on the power play are not in them). No price reads ice
+   time, so its width may now go as far as its record asks (engine/simfit SHOWN_ONLY, SHOWN_BOUNDS to 2.5); every
+   priced stat keeps BOUNDS. The line matchups above are the engine's way to the same spread, and wait on the box's
+   shift charts. Goalies' saves (55 lines, 20% under and 24% over) move inside BOUNDS once 150 lines are in.
+   College basketball's lines run LOW on the same record (minutes 1.6% under and 15.8% over on 246 lines, points 3.3%
+   and 11.8%, rebounds 0.8% and 12.2%): a lean, not a width. From 8 December the record keeps the minutes each man
+   was given (simrecord, `target_min`) and the fit reports starters and the bench apart with each group's median miss
+   (simfit `roles`, on the heartbeat), to say whether the board's minutes or the engine's rotation runs low.
 2b. The NFL's winners hold the ball longer than the league's. With the tempo by the score now the league's
    (3 December) a sim winner still runs more plays (plays and the margin +0.21-0.23, the league's +0.07): its
    possession tracks the margin +0.56 (the league's +0.31) and its snaps a drive +0.27 (+0.11), though the
@@ -542,6 +553,22 @@ built; the club rate stands.
    tail) against the league's 12.54, which the plain draw as it is meets: the final score is the page's first
    promise, so the band fit waits until it can come with the margins kept (the short catches' extra first downs
    lengthen drives and even games out).
+   Fourth and long in a side's own half, BUILT 8 December (the NFL VERSION 27 that shipped; engine/simgame GO_LONG and
+   GO_SCORE refitted; tests/test_the_nfl_sims_go_for_it_by_the_score.py). GO_SCORE's one shift for every cell of a
+   time and a lead sent a side down 9 or more in the fourth quarter (before its last five minutes) for it on fourth
+   and 8 or more inside its own 25 in 25% of those spots (57 of 224), where the league's went 1 time in 58 (2024-26),
+   and in the third quarter 4.9% against 1.4%, while the same sides went for it in the other half less than the
+   league's (inside the 30 on fourth and five to seven, 64% against 94%). Fitted on the league's 8,765 fourth downs
+   with GO_SCORE again (scratch go2/gofit3.py): a long fourth from the own 26-50 takes 0.79 of a positive shift,
+   one inside the own 25 none; GO_SCORE then moved twice by the sims' own calls and smoothed. After: 0.5% inside the
+   own 25 (third quarter 0.5%, the league's 1.4%), 78% inside the 30 (94%). On the suite's match at four prices
+   (18,000 games each way, three seed blocks; scratch sticks/late3b.py, each price's own spread as env/side.py
+   reads it): margins 12.53 about the price (12.44 before; the league's 12.54 about the close), totals 13.07
+   (13.08; 13.08), margins of 3 13.2% (13.8%; about 14.5% at these prices) and of 7 8.2% (8.2%), snaps 61.2 and
+   drives 10.67 a side (61.2, 10.65). Pooled over the four prices the margins read 12.93 against 12.73, which first
+   looked like a side effect; the pooled figure carries the prices' own gaps (about 8.3 of variance), so it is not
+   the league's figure. Next: with the margins now at the league's, the plain catch's band fit above (which took
+   them down about 0.1) can be measured again on top of this.
 2c. The NFL's key numbers, the rest of the way (three 13.1% against the league's 15%, seven 8.4% against 7.7%,
    with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
    two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against
