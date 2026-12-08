@@ -893,6 +893,11 @@ PLAIN_K = 1.6
 #: bands' error 11.3 against 20.6 fitted on 2024-25, 22.2 against 30.5 on 2026 held out (scratch plainfit4.py), four
 #: to nine yards 38.8%, ten to nineteen 32.8%. The NFL's only, with its stop.
 PLAIN_SHIFT = 1.5
+#: …WITH ITS LONG CATCHES KEPT. Started from a shorter body, the lognormal tail of CATCH_SIGMA left 1.7% of plain
+#: catches at 40 yards and more (the league's 2.4%) and the suite's final margins narrower than the league's about
+#: the close (12.35 against 12.54); the NFL's plain tail is PLAIN_SIGMA instead (the bands' error 8.6 on 2024-25 and
+#: 16.5 on 2026 at 0.80, 9.6 and 14.6 at 0.88; scratch plainfit5.py). College keeps CATCH_SIGMA.
+PLAIN_SIGMA = 0.84
 
 
 def plain_stop(ypc: float) -> float:
@@ -908,10 +913,10 @@ def plain_stop(ypc: float) -> float:
     return knots[-1][1]
 
 
-def _catch_table(k: float, n: int = 2048) -> tuple:
-    """A catch's unit-mean draw: the gamma(k) table's slices below CATCH_SPLICE, the lognormal's above, rescaled to
-    average one."""
-    g, ln = _gamma_table(k, n), _lognormal_table(CATCH_SIGMA, n)
+def _catch_table(k: float, n: int = 2048, sigma: float | None = None) -> tuple:
+    """A catch's unit-mean draw: the gamma(k) table's slices below CATCH_SPLICE, the lognormal's (spread ``sigma``,
+    CATCH_SIGMA unless given) above, rescaled to average one."""
+    g, ln = _gamma_table(k, n), _lognormal_table(CATCH_SIGMA if sigma is None else sigma, n)
     j = int(CATCH_SPLICE * n)
     t = g[:j] + ln[j:]
     m = sum(t) / n
@@ -982,11 +987,13 @@ def _shape_table(qs) -> tuple:
 _TABLES: dict = {}
 
 
-def tables(k_rec: float, k_rush: float = RUN_K) -> tuple:
-    """(a catch's yards, a carry's ordinary yards): unit-mean quantile tables (`_catch_table`, a gamma's)."""
-    key = (round(k_rec, 4), round(k_rush, 4))
+def tables(k_rec: float, k_rush: float = RUN_K, sigma: float | None = None) -> tuple:
+    """(a catch's yards, a carry's ordinary yards): unit-mean quantile tables (`_catch_table`, a gamma's); ``sigma``
+    the catch's tail (CATCH_SIGMA unless given)."""
+    sg = CATCH_SIGMA if sigma is None else sigma
+    key = (round(k_rec, 4), round(k_rush, 4), round(sg, 4))
     if key not in _TABLES:
-        _TABLES[key] = (_catch_table(key[0]), _gamma_table(key[1]))
+        _TABLES[key] = (_catch_table(key[0], sigma=key[2]), _gamma_table(key[1]))
     return _TABLES[key]
 
 
@@ -1208,7 +1215,7 @@ class Match:
         # A first guess at each team's efficiency: points move about with its square.
         for o in (0, 1):
             self.eff[o] = min(1.5, max(0.65, (self.target[o] / 22.5) ** 0.5))
-        self.k = tables(k_rec, k_rush)
+        self.k = tables(k_rec, k_rush, PLAIN_SIGMA if PLAIN_STOP and self.league != "cfb" else None)
 
     def _seat_coverage(self, inputs: dict) -> None:
         """Each wide receiver's corners, by the thirds of the field he is thrown to, and his catch rate and yards a
