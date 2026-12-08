@@ -11385,6 +11385,8 @@ html.team-wash .amb-club { display: none; }
   --pin-l: 0px;
   --pin-r: 0px;
   --pin-t: var(--topbar-h);
+  /* How far the ground runs up under the bar: none until held ("THE GROUND REACHES UNDER THE BAR"). */
+  --pin-up: 0px;
 }
 .picks-switch { margin-bottom: 8px; }
 /* TWO HELD ROWS NEVER SHARE A PIXEL (8 December 2026). Ethan, a recording of Report Picks on his phone: "fix this
@@ -11411,6 +11413,17 @@ html.team-wash .amb-club { display: none; }
   content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
   background: var(--topbar-bg);
 }
+/* THE GROUND REACHES UNDER THE BAR (8 December 2026). Ethan, the Over / Under page scrolled on his phone, the strip
+   between the bar and Our picks circled: "fix how when you scroll on this page it still glitches and shows the text
+   behind it". A held row stands at the bar's foot to the pixel by the stylesheet, but a phone can draw the two a
+   little apart (a safe-area inset, a rounding at three pixels to the point, a frame of the page moving), and the cards
+   passing up showed through the strip between them. A held row's ground runs up under the bar (--pin-up, app.js
+   pinRows' .pin-held), where the bar covers it, so nothing of the page shows between them; a row not yet at the bar
+   reaches nothing. */
+.picks-switch.pin-held, .subnav-wrap.pin-held {
+  --pin-up: 12px;
+}
+.picks-switch.pinned::before, .subnav-wrap.pinned::before { top: calc(-1 * var(--pin-up, 0px)); }
 @media (max-width: 760px), (pointer: coarse) and (max-width: 1024px) {
   .picks-switch.pinned::before, .subnav-wrap.pinned::before {
     left: calc(-1 * var(--pin-l, 0px)); right: calc(-1 * var(--pin-r, 0px));
@@ -11430,12 +11443,12 @@ html.team-wash .amb-club { display: none; }
 html.team-wash body:not(.gp-on) :is(.picks-switch, .subnav-wrap).pinned::before {
   background: var(--tw-shade), var(--tw-wash), var(--bg);
   background-size: 100vw 100vh; background-repeat: no-repeat;
-  background-position: calc(-1 * var(--pin-l, 0px)) calc(-1 * var(--pin-t, var(--topbar-h)));
+  background-position: calc(-1 * var(--pin-l, 0px)) calc(var(--pin-up, 0px) - var(--pin-t, var(--topbar-h)));
 }
 @media (max-width: 760px), (pointer: coarse) and (max-width: 1024px) {
   /* Drawn from the screen's left edge, so the picture is cut from there. */
   html.team-wash body:not(.gp-on) :is(.picks-switch, .subnav-wrap).pinned::before {
-    background-position: 0 calc(-1 * var(--pin-t, var(--topbar-h)));
+    background-position: 0 calc(var(--pin-up, 0px) - var(--pin-t, var(--topbar-h)));
   }
 }
 /* Two rows held in one page: the later covers the earlier whole, which is hidden, not left to show through (app.js

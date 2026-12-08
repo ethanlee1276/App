@@ -27051,6 +27051,16 @@ function initHeaderTuck() {
    hidden (`.pin-covered`) instead of showing through. --pin-t is where a row stands down the screen, so a club's
    picture is cut there on the way up. */
 const PIN_ROWS = ".picks-switch, .subnav-wrap";
+/* THE GROUND GOES ON BEFORE THE ROW ARRIVES (8 December 2026; Ethan, the Over / Under page: "when you scroll on this
+   page it still glitches and shows the text behind it"). This runs a frame behind the finger, further in a flick, and
+   a row that waited to be held before it took its ground stood bare under the bar for that frame, the cards passing
+   up through it. Its ground goes on while it is still this far below the bar's foot, so it arrives covered; at the
+   top of the page (nothing scrolled) a row is never pinned. A held row also says so (.pin-held), and its ground runs
+   up under the bar (styles.css "THE GROUND REACHES UNDER THE BAR"). */
+const PIN_LEAD = 64;
+/* A row this close to the bar's foot is held: a phone can draw it a few pixels below the foot, and it is still the
+   row under the bar, whose ground reaches up under it (12px: more than this, so the strip is always covered). */
+const PIN_SLACK = 8;
 let _pinRaf = 0;
 function pinRows() {
   _pinRaf = 0;
@@ -27060,13 +27070,15 @@ function pinRows() {
   const wide = document.documentElement.clientWidth;
   const rows = [...document.querySelectorAll(PIN_ROWS)].map((el) => {
     const r = el.getClientRects().length ? el.getBoundingClientRect() : null;
-    return { el, r, view: el.closest(".view"), held: !!r && moved && r.top <= under + 1 };
+    return { el, r, view: el.closest(".view"), held: !!r && moved && r.top <= under + PIN_SLACK,
+             near: !!r && moved && r.top <= under + PIN_LEAD };
   });
-  rows.forEach(({ el, r, view, held }, i) => {
+  rows.forEach(({ el, r, view, held, near }, i) => {
     const over = !held && !!r && rows.slice(0, i).some((o) => o.held && o.view === view && r.top < o.r.bottom - 1);
     const covered = held && rows.slice(i + 1).some((o) => o.held && o.view === view);
-    const on = held || over;
+    const on = held || near || over;
     if (el.classList.contains("pinned") !== on) el.classList.toggle("pinned", on);
+    if (el.classList.contains("pin-held") !== held) el.classList.toggle("pin-held", held);
     if (el.classList.contains("pin-covered") !== covered) el.classList.toggle("pin-covered", covered);
     if (!on) return;
     const l = `${Math.round(r.left)}px`, rr = `${Math.round(wide - r.right)}px`, t = `${Math.round(r.top)}px`;

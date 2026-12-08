@@ -54,8 +54,10 @@ def test_a_row_has_no_ground_at_rest_and_the_bars_own_once_pinned():
     assert duo_pane in block
     assert "html.ios-home :is(.picks-switch, .subnav-wrap).pinned::before { background: var(--bg); }" in block
     assert "background: var(--tw-shade), var(--tw-wash), var(--bg);" in block
-    assert "background-position: calc(-1 * var(--pin-l, 0px)) calc(-1 * var(--pin-t, var(--topbar-h)));" in block
-    assert "background-position: 0 calc(-1 * var(--pin-t, var(--topbar-h)));" in block
+    # The club's picture is cut where the ground starts: the row's top, less what it reaches up under the bar.
+    assert ("background-position: calc(-1 * var(--pin-l, 0px)) calc(var(--pin-up, 0px) - var(--pin-t, var(--topbar-h)));"
+            in block)
+    assert "background-position: 0 calc(var(--pin-up, 0px) - var(--pin-t, var(--topbar-h)));" in block
     assert ".picks-switch.pin-covered, .subnav-wrap.pin-covered { visibility: hidden; }" in block
     assert "border-image" not in block and "backdrop-filter" not in block.split("*/", 1)[1], "no blur, one layer"
     # The Duo's glass for the bar is the same media the pinned row's pane answers to.
@@ -67,7 +69,12 @@ def test_the_page_says_when_a_row_is_pinned_and_moves_nothing():
     i = APP.index("function pinRows() {")
     fn = APP[i:APP.index("\n}\n", i)]
     # held where its top has reached the bar's foot; on (the ground under it) once held, or while it covers one held
-    assert "held: !!r && moved && r.top <= under + 1" in fn and "const on = held || over;" in fn
+    assert "held: !!r && moved && r.top <= under + PIN_SLACK" in fn and "const on = held || near || over;" in fn
+    # Held within a few pixels of the bar's foot, fewer than the ground reaches up under the bar (styles.css 12px).
+    assert "const PIN_SLACK = 8;" in APP
+    # The ground goes on while the row is still PIN_LEAD below the bar, so it arrives covered (8 December 2026).
+    assert "near: !!r && moved && r.top <= under + PIN_LEAD" in fn and "const PIN_LEAD = 64;" in APP
+    assert 'el.classList.toggle("pin-held", held)' in fn
     assert "el.classList.toggle(\"pinned\", on)" in fn and "style.top" not in fn and "transform" not in fn
     # Beside a pick the lists scroll in their panes and the window does not: nothing is pinned there.
     assert 'const moved = (window.scrollY || 0) > 0 && !document.body.classList.contains("two-pane");' in fn
@@ -78,6 +85,25 @@ def test_the_page_says_when_a_row_is_pinned_and_moves_nothing():
     # Opening a pick beside its board may draw nothing new where the row is: the body's class is read as well.
     assert 'observe(document.body, { attributes: true, attributeFilter: ["class"] });' in init
     assert "initHeaderTuck();\ninitPinRows();" in APP
+
+
+def test_a_held_rows_ground_reaches_up_under_the_bar():
+    """Ethan, 8 December 2026, the Over / Under page scrolled on his phone: "it still glitches and shows the text
+    behind it", the strip between the bar and the held tabs circled. A held row's ground runs up under the bar's foot,
+    which covers it, so a phone drawing the two a little apart shows no page between them."""
+    i = CSS.index("/* THE GROUND REACHES UNDER THE BAR (8 December 2026).")
+    rule = CSS[i:CSS.index("\n\n", i) if CSS.find("\n\n", i) > 0 else len(CSS)]
+    assert ".picks-switch.pin-held, .subnav-wrap.pin-held {\n  --pin-up: 12px;\n}" in rule
+    held_rule = CSS[CSS.index(".picks-switch, .subnav-wrap {\n  position: sticky;"):]
+    assert "--pin-up: 0px;" in held_rule[:held_rule.index("}")], "none until held"
+    assert ".picks-switch.pinned::before, .subnav-wrap.pinned::before { top: calc(-1 * var(--pin-up, 0px)); }" in rule
+    # After the ground's own rule, so its top wins over the inset.
+    assert CSS.index("inset: 0; pointer-events: none;\n  background: var(--topbar-bg);\n}") < i
+    # The bar draws over the rows, so the reach is under it.
+    bar = CSS[CSS.index("\n.topbar {"):]
+    assert "z-index: 40;" in bar[:bar.index("}")]
+    held = CSS[CSS.index(".picks-switch, .subnav-wrap {\n  position: sticky;"):]
+    assert "z-index: 30;" in held[:held.index("}")]
 
 
 def test_beside_a_pick_a_row_goes_with_its_list():
@@ -182,6 +208,98 @@ def test_in_a_browser_the_rows_wear_the_page_on_a_phone_and_a_wide_screen():
         assert plain["pinned"] and plain["ground"] == plain["barBg"], f"{size}: the bar's own ground: {plain}"
         assert not rest["ground"], f"{size}: no layer at rest: {rest}"
         assert not g["errors"], g["errors"]
+
+
+def test_in_a_browser_the_over_under_tabs_cover_the_strip_under_the_bar():
+    """Ethan's screenshot (8 December 2026): the Over / Under page on the open Duo, scrolled, a card's words in the
+    strip between the bar and Our picks. Held, the tabs' ground runs up under the bar; drawn 6px below the bar's foot
+    (as his phone drew it) it is still the row under the bar and still covers the strip; and on its way up a row has
+    its ground before it arrives, so the frame the script runs behind the finger never shows the cards through it."""
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    import copy
+    import rendercheck
+    import test_the_over_under_page as OU
+    doc = OU._page()
+    doc["picks"] = doc["picks"] + [dict(copy.deepcopy(p), player=f"{p['player']} {i}")
+                                   for i in range(12) for p in doc["picks"]]
+    body = json.dumps(doc)
+    board = json.dumps({"sport": "nba", "generated_from": "live", "date": OU.DAY, "games": OU.GAMES,
+                        "recommendations": OU._rows(), "most_likely": [], "player_stats": {}, "report_bets": [],
+                        "game_parlays": {"games": []}})
+    probe = """() => { const t = document.querySelector('.ou-tabs .subnav-wrap');
+      const bar = document.querySelector('.topbar').getBoundingClientRect(), r = t.getBoundingClientRect();
+      const g = getComputedStyle(t, '::before');
+      return {barBottom: bar.bottom, top: r.top, pinned: t.classList.contains('pinned'),
+              held: t.classList.contains('pin-held'),
+              groundTop: g.content === 'none' ? null : r.top + parseFloat(g.top)}; }"""
+    srv, port = rendercheck._serve()
+    got = {}
+    try:
+        with sync_playwright() as pw:
+            kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]}
+            if os.path.exists("/opt/pw-browsers/chromium"):
+                kw["executable_path"] = "/opt/pw-browsers/chromium"
+            browser = pw.chromium.launch(**kw)
+            try:
+                # The open Duo, upright: app.js UNFOLDED_MQ's second shape.
+                ctx = browser.new_context(viewport={"width": 704, "height": 1000}, is_mobile=True, has_touch=True,
+                                          service_workers="block")
+                page = ctx.new_page()
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)[:200]))
+                page.add_init_script("try { localStorage.setItem('qb-seen-intro', '1'); localStorage.setItem("
+                                     "'qb_intro_v1', '1'); localStorage.setItem('qb.tour', 'done'); } catch (e) {}")
+                page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
+                page.route("**/api/**", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+                for pat in ("**/api/board/nba.json*", "**/data/nba.json*", "**/api/nba/recommendations*"):
+                    page.route(pat, lambda r: r.fulfill(status=200, content_type="application/json", body=board))
+                for pat in ("**/data/over_under.json*", "**/api/board/over_under.json*"):
+                    page.route(pat, lambda r: r.fulfill(status=200, content_type="application/json", body=body))
+                page.goto(f"http://127.0.0.1:{port}/index.html?sport=nba#overunder", wait_until="load")
+                page.wait_for_function("() => typeof pinRows === 'function' && "
+                                       "!!document.querySelector('.ou-tabs .subnav-wrap')", timeout=20000)
+                page.wait_for_timeout(1500)
+                rest = page.evaluate(probe)
+                page.evaluate("window.scrollTo(0, 900)")
+                page.wait_for_timeout(400)
+                got["held"] = page.evaluate(probe)
+                # As his phone drew it: the row a few pixels below the bar's foot.
+                page.evaluate("document.querySelector('.ou-tabs .subnav-wrap').style.top = "
+                              "'calc(var(--topbar-h) + 6px)'")
+                page.evaluate("window.scrollTo(0, 920)")
+                page.wait_for_timeout(400)
+                got["low"] = page.evaluate(probe)
+                page.evaluate("document.querySelector('.ou-tabs .subnav-wrap').style.top = ''")
+                # On its way up: 30px below the bar's foot, not yet held.
+                page.evaluate("window.scrollTo(0, 1)")
+                page.wait_for_timeout(300)
+                at = page.evaluate(probe)
+                page.evaluate(f"window.scrollTo(0, {max(1, int(at['top'] - at['barBottom'] - 30 + 1))})")
+                page.wait_for_timeout(400)
+                got["coming"] = page.evaluate(probe)
+                got["rest"], got["errors"] = rest, errors
+                ctx.close()
+            finally:
+                browser.close()
+    finally:
+        srv.shutdown()
+    rest, held, low, coming = got["rest"], got["held"], got["low"], got["coming"]
+    assert not rest["pinned"] and not rest["held"], f"at the top of the page no row is pinned: {rest}"
+    assert held["pinned"] and held["held"] and abs(held["top"] - held["barBottom"]) <= 1, held
+    assert held["groundTop"] <= held["barBottom"] - 11, f"the ground runs up under the bar: {held}"
+    assert low["held"] and 5 <= low["top"] - low["barBottom"] <= 7, low
+    assert low["groundTop"] < low["barBottom"], f"drawn 6px low, the strip under the bar is covered: {low}"
+    assert 20 <= coming["top"] - coming["barBottom"] <= 40, coming
+    assert coming["pinned"] and not coming["held"], f"on its way up the row has its ground: {coming}"
+    assert coming["groundTop"] == coming["top"], f"a row not yet at the bar reaches nothing: {coming}"
+    assert not got["errors"], got["errors"]
 
 
 def test_in_a_browser_beside_a_pick_the_board_s_row_never_covers_its_cards():
