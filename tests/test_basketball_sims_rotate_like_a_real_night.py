@@ -60,9 +60,9 @@ def test_the_swing_grows_as_a_mans_minutes_shrink():
     assert xs == sorted(xs, reverse=True)
     # the packed game carries each man's own swing, by the minutes the board gives him
     m, _out = _games()
-    swings = m.pack()[-1]
+    swings = m.pack()[-2]                                # the last: each man's chance he plays (PLAYS)
     assert len(swings) == len(m.players)
-    assert all(abs(s - C.nightly_swing(t)) < 1e-12 for s, t in zip(swings, m.target_min))
+    assert all(abs(s - C.nightly_swing(t / pl)) < 1e-12 for s, t, pl in zip(swings, m.target_min, m.plays))
     # a 40-minute game swings by the share of the game: 33 of 40 as 39.6 of 48, 16 of 40 as 19.2 of 48
     assert C.nightly_swing(33.0, 40) == C.nightly_swing(39.6) == C.JIT_SD_LO
     assert abs(C.nightly_swing(16.0, 40) - C.nightly_swing(19.2)) < 1e-12

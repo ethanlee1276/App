@@ -33,7 +33,7 @@ def _court():
 
 def test_a_man_the_board_does_not_price_carries_his_own_rates():
     _, CB, _ = _court()
-    assert CB.RATES_VERSION == 3, "the kept rates are read again for their points and threes a minute"
+    assert CB.RATES_VERSION >= 3, "the kept rates are read again for their points and threes a minute"
     rates = {"HOM": {"Scorer": {"min": 30.0, "minutes": 600.0, "pts": 0.9, "fg3m": 0.1, "ast": 0.1, "oreb": 0.02,
                                 "dreb": 0.13, "games": 20, "missed": 0},
                      "Priced": {"min": 32.0, "minutes": 640.0, "pts": 0.7, "fg3m": 0.05, "ast": 0.2, "oreb": 0.03,

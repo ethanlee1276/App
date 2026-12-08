@@ -450,6 +450,26 @@ built; the club rate stands.
    way; the NBA prices its rotation. If `unplayed` reads several minutes a team-game, the fix is the man's share of
    the club's games in the window (his minutes times the games he played over the club's games since his first),
    or a nightly draw of whether he plays, under the basketball engine's next LEAGUE_VERSION.
+   BUILT 8 December, measured before the record's 40 games (college's LEAGUE_VERSION 8: engine/simcourtboard
+   SIT_LEAGUES and `plays`, engine/simcourt PLAYS; tests/test_college_sims_draw_who_sits.py). Replayed on 3,751 real
+   2025-26 college team-games (the public player box scores, each club as player_rates and team_inputs read it that
+   morning, overtime left out; scratch cbbmin/replay.py, replay2.py, replay3.py): the share-out gave 15.4 minutes a
+   team-game to men who then sat, the starters played 2.5 more than they were given (2.8 at the median; their own
+   played-game minutes were 0.85 short before the share-out), the bench 0.2. A man's minutes times his share of the
+   club's games (newest ten since his first, weighted 0.85 a game) gave 11.5 and 1.4 short (the newest five 10.8 and
+   1.1 short, the bench's miss rising to 0.7); a draw a game of whether he plays on the same share 11.7 and 1.4 short
+   with the bench's median miss 0.0 against the sims' own median (the share alone left a reserve a sliver every
+   night: the nights he really plays landed over his range). The share says who plays: men at 10-20% played 22% of
+   the nights, at 90-100% 96%. Built as the draw: a man the board does not price is given his minutes times his share
+   and the engine draws once a game whether he plays (a man drawn out is never sent in), his share of the floor on a
+   night he plays set from his minutes over his share so the calibration need not climb to it. On the suite's college
+   game with two reserves at 40% each side, the reserves met their minutes (2.2 and 2.3 against 2.34) and sat 75% of
+   the games, and the starters took 0.84 minutes more. The NBA is replayed the same way at 37.5 minutes a team-game to
+   men who sat and starters 4.3 short with every man unpriced, but its board prices the rotation (whose minutes are
+   the board's), its injury report names most of who sits, and its record is inside its ranges (3.7% under and 6.2%
+   over on 81 lines): it draws none, and plays to the bit as before. Read college's `tails`, `roles` and `unplayed`
+   again at 40 graded games on version 8; the starters' last 1.4 is men the injury report does not name (the replay
+   has no report) and the starters' own minutes running up through the season.
 2b. The NFL's winners hold the ball longer than the league's. With the tempo by the score now the league's
    (3 December) a sim winner still runs more plays (plays and the margin +0.21-0.23, the league's +0.07): its
    possession tracks the margin +0.56 (the league's +0.31) and its snaps a drive +0.27 (+0.11), though the

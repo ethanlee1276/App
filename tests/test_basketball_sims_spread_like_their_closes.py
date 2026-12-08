@@ -121,10 +121,11 @@ def test_the_nbas_margin_spreads_as_its_closes_do():
 
 
 def test_only_the_nbas_and_colleges_kept_games_are_played_again():
-    assert C.league_version("nba") == C.league_version("cbb") == 7
+    assert C.league_version("nba") == 7 and C.league_version("cbb") >= 7, "college's 8: who sits (PLAYS)"
     assert C.league_version("wnba") == C.VERSION == 3
     import simgame_build as B
-    assert B.engine_version("nba") == B.engine_version("cbb") == 7 and B.engine_version("wnba") == 3
+    assert B.engine_version("nba") == 7 and B.engine_version("cbb") == C.league_version("cbb")
+    assert B.engine_version("wnba") == 3
 
 
 if __name__ == "__main__":

@@ -69,10 +69,16 @@ VERSION = 3
 #: A league's own VERSION where its games alone play differently (the NBA's and college's 4: each man's night in the
 #: passing lanes, NIGHT; 5: the side behind fouls late as the league's does, LATE_FOUL; 6: each side's night from deep
 #: and on the glass, SIDE_NIGHT; 7: each league's finals spread about the price as its closes do, PACE_SD, CBB_RUBBER
-#: and RUBBER_CAPS), so the WNBA's kept games are not played again for nothing.
-LEAGUE_VERSION = {"nba": 7, "cbb": 7}
+#: and RUBBER_CAPS; college's 8: a man the board does not price plays on his share of the club's games, PLAYS), so
+#: the WNBA's kept games are not played again for nothing.
+LEAGUE_VERSION = {"nba": 7, "cbb": 8}
 SEED = 2026
 
+
+
+#: The least chance a man plays the engine takes (engine/simcourtboard sends none under it): his share of the floor on
+#: a night he plays is his minutes over it.
+PLAYS_FLOOR = 0.05
 
 
 def league_version(league: str) -> int:
@@ -514,6 +520,9 @@ class Match:
         self.use, self.tovw, self.astw, self.orw, self.drw, self.stlw, self.blkw, self.pfw = ([] for _ in range(8))
         self.ftp, self.fd, self.zmix, self.zfg, self.curve, self.level, self.garb = ([] for _ in range(7))
         self.target_min, self.starter, self.spots = [], [], []
+        # each man's chance he plays tonight (PLAYS; 1 for a man the board prices, and every man where his league
+        # draws none: engine/simcourtboard.SIT_LEAGUES)
+        self.plays = []
         self.proj = [{}, {}]
         self.ptov = [ru.tov, ru.tov]
         self.poreb = [ru.oreb, ru.oreb]
@@ -650,6 +659,7 @@ class Match:
         own_ftr = (fta / fga) if fga > 0 else ru.ftr * exp_ftr / ru.ftr_mix
         self.fd.append(_clamp(own_ftr / max(0.02, exp_ftr) * ru.ftr_mix / ru.ftr, 0.35, 2.6))
         self.target_min.append(max(0.0, float(p.get("min") or 0.0)))
+        self.plays.append(_clamp(float(p["plays"]), PLAYS_FLOOR, 1.0) if p.get("plays") is not None else 1.0)
         self.starter.append(bool(p.get("starter")))
         curve = p.get("curve")
         tmpl = ru.starter if p.get("starter") else ru.bench
@@ -691,7 +701,8 @@ class Match:
                 self.garb[i] = 0.15 + 0.85 * (r / max(1, n - 1))
                 area = sum(self.curve[i][:self.rules.minutes])
                 if area > 0 and self.target_min[i] > 0:
-                    self.level[i] = _clamp(self.target_min[i] / area, 0.05, 3.0)
+                    # his share of the floor on a night he plays (his minutes tonight over his chance he plays)
+                    self.level[i] = _clamp(self.target_min[i] / self.plays[i] / area, 0.05, 3.0)
                 else:
                     self.level[i] = 0.02
 
@@ -714,7 +725,8 @@ class Match:
                 tuple(self.ftp), tuple(self.fd), tuple(zc), tuple(tuple(z) for z in self.zfg), tuple(th),
                 tuple(tuple(c) for c in self.curve), tuple(self.level), tuple(self.garb), tuple(self.ptov),
                 tuple(self.poreb), eff, tuple(self.afac), tuple(self.nsf), seg, ru,
-                tuple(nightly_swing(m, self.rules.minutes) for m in self.target_min))
+                tuple(nightly_swing(m / pl, self.rules.minutes) for m, pl in zip(self.target_min, self.plays)),
+                tuple(self.plays))
 
 
 # ---- one game ----------------------------------------------------------------------------------------------------
@@ -724,7 +736,7 @@ def play(rand, M, st, rec=None):
     (away points, home points, overtimes, first side to score (-1 none), regulation away, regulation home, half-time
     away, half-time home, first-quarter away, first-quarter home, the winner's deepest hole)."""
     (SIDES, USE, TOVW, ASTW, ORW, DRW, STLW, BLKW, PFW, FTP, FD, ZC, ZF, TH, CURVE, LEVEL, GARB, PTOV, POREB, EFF,
-     AFAC, NSF, SEG, RU, JSD) = M
+     AFAC, NSF, SEG, RU, JSD, PLAYS) = M
     # the league's game (Rules): its periods, its fouls, its clock
     NPER, FOUL_OUT_, FOUL_LIM, TVM, GARB_T, CRUNCH_T = RU.periods, RU.foul_out, RU.foul_limit, RU.tv_marks, \
         RU.garbage, RU.crunch
@@ -739,6 +751,12 @@ def play(rand, M, st, rec=None):
     since = [0.0] * n_all                    # the minutes credited to here
     enter = [0.0] * n_all                    # this stint's start (a quarter's break is a rest: each period starts one)
     jit = [math.exp(JSD[p] * 2.0 * (rand() + rand() + rand() - 1.5)) for p in range(n_all)]
+    # WHO SITS TONIGHT (PLAYS): a man drawn out is never sent in, garbage time too; a side keeps five who play
+    # (a man sat is sent in only when fewer than five are left). One draw a man with a chance under 1, so a league
+    # that draws none plays to the bit as before.
+    for p in range(n_all):
+        if PLAYS[p] < 1.0 and rand() >= PLAYS[p]:
+            jit[p] = 0.0
     # BOUND ONCE A GAME (2026-12-02, the lane's college slate: a game was 2.8 ms of the CPU, two fifths of it the
     # substitution step): each man's numbers the step reads every dead ball, and the eight weights the five's picks
     # read; the same numbers in the same order, so every game plays as it did.

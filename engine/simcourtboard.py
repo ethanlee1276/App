@@ -68,7 +68,21 @@ OUT_STATUSES = ("out", "doubtful", "suspended", "inactive", "not with team", "g 
 #: The club's newest games each man's absence is counted in (``missed``), and what the kept rates are read by: a slate's
 #: rates kept from before ``missed`` was counted are read again (simgame_build.rates_stamp).
 MISSED_CAP = 10
-RATES_VERSION = 3
+RATES_VERSION = 4
+#: WHO SITS TONIGHT (8 December 2026). A man's minutes are the mean of the games he PLAYED (`player_rates`), and a
+#: side's 200 (240) are shared out over every man listed; so a reserve who plays 3 minutes in four games of ten is given
+#: 3 every night, and the men who play give up what he never plays. College's sim record ran its graded men over their
+#: ranges (minutes 15.8% over and 1.6% under on 246 lines). Replayed on 3,751 real 2025-26 college team-games (each club
+#: as the rule reads it that morning, overtime left out): the share-out gave 15.4 minutes a team-game to men who then
+#: sat, and the starters played 2.5 minutes more than they were given (2.8 at the median), the bench 0.2. Where a league
+#: is here, a man the board does not price is given his minutes times his share of the club's games (`plays`: its
+#: newest PLAYS_GAMES since his first, the newest weighted most), and the engine draws once a game whether he plays
+#: (engine/simcourt PLAYS): 11.7 minutes to men who sat, the starters 1.4 short, the bench's median miss 0.0 against
+#: the sims' own median. The share says who plays: men at 10-20% played 22% of the nights, at 90-100% 96%. The NBA's
+#: record is inside its ranges (3.7% under, 6.2% over on 81 lines) and its board prices the rotation, whose minutes
+#: are the board's: it stays as it was, to the bit.
+SIT_LEAGUES = frozenset({"cbb"})
+PLAYS_GAMES = 10
 #: The minutes on file a man the board does not price needs before his own rates a minute are his line (team_inputs).
 OWN_MIN = 60.0
 _MINUTES = re.compile(r"Projected\s+([\d.]+)\s+min")
@@ -314,7 +328,13 @@ def player_rates(conn, teams, seasons, games_by_player=None, shots=None, league:
         # his minutes: the newest ten, the newest weighted most (the minutes engine's own recency, roughly)
         w = [0.85 ** i for i in range(min(10, len(games)))]
         recent = sum(wi * float(g.get("min") or 0.0) for wi, g in zip(w, games)) / sum(w)
-        row = {"games": len(games), "minutes": round(mins, 1), "min": round(recent, 2),
+        # his share of the club's games since his first here (the newest PLAYS_GAMES, weighted as his minutes are)
+        on = {str(g.get("date") or "") for g in games}
+        span = [d for d in sorted(team_days.get(team) or (), reverse=True)
+                if d >= str(games[-1].get("date") or "")][:PLAYS_GAMES]
+        wp = [0.85 ** i for i in range(len(span))]
+        plays = sum(wi for wi, d in zip(wp, span) if d in on) / sum(wp) if span else 1.0
+        row = {"games": len(games), "minutes": round(mins, 1), "min": round(recent, 2), "plays": round(plays, 3),
                "starter": sum(1 for g in games[:5] if g.get("starter")) >= 3,
                "fga": round(tot["fga"] / mins, 4), "fta": round(tot["fta"] / mins, 4),
                "fg3a": round(tot["fg3a"] / mins, 4), "tov": round(tot["tov"] / mins, 4),
@@ -398,6 +418,12 @@ def team_inputs(code: str, game: dict, rates: dict, proj: dict, out: set, league
             p["min"] = float(mk["min"])
         if (p.get("min") or 0.0) < 1.0 and not mk:
             continue
+        # who sits tonight (SIT_LEAGUES): his minutes times his share of the club's games, and the engine's draw; a
+        # man the board prices tonight plays
+        pl = p.pop("plays", None)
+        if league in SIT_LEAGUES and not mk and pl is not None and float(pl) < 1.0:
+            p["plays"] = round(max(0.05, float(pl)), 3)
+            p["min"] = round(float(p.get("min") or 0.0) * p["plays"], 2)
         players[name] = p
     proj_out = {n: {k: v for k, v in mk.items() if k in PROJ_MARKETS or k == "min"}
                 for n, mk in myproj.items() if n in players}

@@ -196,7 +196,8 @@ def test_every_file_is_played_once_more_from_the_same_seeds():
     # offence's day: tests/test_the_nfl_sims_play_both_goal_lines_like_the_league; its 29 for fourth down from 30 to
     # 40 out: the same)
     assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (29, 3, 3, 1)
-    assert C.league_version("nba") == C.league_version("cbb") == 7 and C.league_version("wnba") == 3
+    # college's 8: who sits tonight (tests/test_college_sims_draw_who_sits)
+    assert C.league_version("nba") == 7 and C.league_version("cbb") == 8 and C.league_version("wnba") == 3
     assert S.league_version("cfb") == 22 and S.league_version("nfl") == 29
 
 
