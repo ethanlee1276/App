@@ -12,9 +12,9 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-8 December (night, latest): THE AUDIT'S SCOREBOARD, SHADOW BOOK AND GAP TEST, THREE COMMANDS
-(docs/QELLYS_FULL_AUDIT_PROMPT.md sections 1 and 4.6; the plan is docs/AUDIT_2026-12_PLAN.md). Once this push is on
-the box, run section 00v below and paste the three files back; nothing in the audit is tuned before they are read. From this push on every board also writes the audit's
+8 December (night, latest): THE AUDIT'S SCOREBOARD, SHADOW BOOK, GAP TEST AND RANKS, FOUR COMMANDS
+(docs/QELLYS_FULL_AUDIT_PROMPT.md sections 1, 4.6 and 4.7; the plan is docs/AUDIT_2026-12_PLAN.md). Once this push is
+on the box, run section 00v below and paste the four files back; nothing in the audit is tuned before they are read. From this push on every board also writes the audit's
 shadow book (data/shadow.db, engine/shadowbook): the gap log and a Likely Pick of the Day, on paper in their own file,
 graded every three hours by the same settle pass. Nothing a reader sees changes; QB_SHADOW_BOOK=off stops it.
 The desk has a new card, Ticket prices (under Today's picks): the newest open tickets with no book's price, each
@@ -837,7 +837,7 @@ Or the race check through the catch-up:
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
 ```
 
-## 00v. Once this push is on the box: the audit's scoreboard, shadow book and gap test (steps 1106-1108)
+## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)
 
 The December audit (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1) starts from one table, and nothing is tuned before
 it is read. Read-only, about a minute, and long: every league, three windows (7 days, 30 days, the record) and every
@@ -867,6 +867,15 @@ half picks what looks like a lever, the later half judges it). Read-only, second
 
 ```
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py gaptest > /tmp/gaptest.txt 2>&1; echo "exit $?"; cat /tmp/gaptest.txt
+```
+
+And which markets the Most Likely board will not rank, and why (step 1109, section 4.7): every market each league's
+board would rank, with this box's measured ranking AUC and its pairs, or "never measured here", beside tonight's
+funnel for it. The census now says "this market ranks under the bar" where a market was measured and failed, and
+keeps "no measured ranking for this market yet" for one never measured. Read-only, seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py ranks > /tmp/ranks.txt 2>&1; echo "exit $?"; cat /tmp/ranks.txt
 ```
 
 ## 00u. Optional, any time: the pass-rate read against our real picks (step AIS)

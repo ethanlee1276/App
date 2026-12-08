@@ -31,6 +31,7 @@ a reading one.
     python3 homecheck.py scoreboard    # SCOREBOARD: wins above price, every product (long; not in `all`)
     python3 homecheck.py shadow        # SHADOW: the gap log and the Likely Pick of the Day (not in `all`)
     python3 homecheck.py gaptest       # GAP TEST: Most Likely picks by gap bucket, held out by date (not in `all`)
+    python3 homecheck.py ranks         # RANKS: each market's ranking AUC and tonight's Most Likely funnel (not in `all`)
     python3 homecheck.py all           # every read-only check, in order
 
 Each check prints a header and then its own lines, so the whole output
@@ -1271,6 +1272,49 @@ def gaptest(conn=None) -> list:
             conn.close()
 
 
+#: The board file each league's Most Likely funnel is read from (gate.board_source finds the members' copy).
+RANK_BOARDS = {"nba": "nba.json", "wnba": "wnba.json", "cbb": "cbb.json", "nhl": "nhl.json",
+               "nfl": "recommendations.json", "cfb": "cfb.json", "mlb": "mlb_recommendations.json"}
+
+
+def ranks(store=None, boards=None) -> list:
+    """RANKS (docs/QELLYS_FULL_AUDIT_PROMPT.md section 4.7, H4): every market each league's Most Likely board would
+    rank (engine/rankfit.MARKETS), with this box's measured ranking AUC and its pairs, or why there is none, beside
+    tonight's Most Likely funnel for it off the league's board (offered, priced, kept, shown, and what refused the
+    rest). A market with no AUC is one the box has not measured on 2,000 pairs; one under 0.60 was measured and
+    failed (likely.UNMEASURED / likely.UNDER_BAR). Read-only; not part of `all`."""
+    import json as _json
+    from pathlib import Path
+    from engine import gate, likely, rankfit
+    store = rankfit.load() if store is None else store
+    out = ["RANKS — each market's measured ranking AUC (engine/rankfit) and tonight's Most Likely funnel"]
+    for sport, markets in rankfit.MARKETS.items():
+        funnel = {}
+        try:
+            if boards is not None:
+                board = boards.get(sport) or {}
+            else:
+                path = gate.board_source(Path(__file__).resolve().parent / "web" / "data" / RANK_BOARDS[sport])
+                board = _json.loads(Path(path).read_text(encoding="utf-8"))
+            funnel = (((board.get("likely_census_by_kind") or {}).get("prop") or {}).get("markets") or {})
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            board = None
+        out.append(f"\n== {sport.upper()}" + ("" if board else " (no board file here)"))
+        for m in markets:
+            s = store.get(f"{sport}:{m}") or {}
+            a = s.get("auc")
+            word = ("never measured here (under 2,000 pairs)" if a is None else
+                    f"AUC {a:.3f} on {int(s.get('n') or 0):,} pairs, {s.get('fitted_at') or '?'}"
+                    + ("" if a >= likely.MIN_RANK_AUC else f" — under the {likely.MIN_RANK_AUC} bar"))
+            f = funnel.get(m) or {}
+            told = ", ".join(f"{k} {v}" for k, v in sorted((f.get("refused") or {}).items(), key=lambda kv: -kv[1]))
+            out.append(f"  {m:<14} {word}"
+                       + (f"  | tonight: offered {f.get('offered', 0)}, priced {f.get('priced', 0)}, "
+                          f"kept {f.get('kept', 0)}, shown {f.get('shown', 0)}" + (f"; refused: {told}" if told else "")
+                          if f else ""))
+    return out
+
+
 def shadow(sconn=None, mconn=None) -> list:
     """SHADOW (docs/QELLYS_FULL_AUDIT_PROMPT.md sections 1.2, 4.6 and 6): the audit's shadow book (engine/shadowbook,
     its own file beside the journal) — the gap log by bucket, by what the board did and by the market's AUC; the
@@ -1331,6 +1375,8 @@ CHECKS = {
                        "the Day) and the replay", False),
     "gaptest": (gaptest, "GAP TEST: the Most Likely picks by our chance less the "
                          "market's fair, held out by date", False),
+    "ranks": (ranks, "RANKS: each market's measured ranking AUC beside tonight's "
+                     "Most Likely funnel", False),
 }
 
 
