@@ -490,9 +490,9 @@ def main(argv=None) -> int:
     import argparse
     ap = argparse.ArgumentParser(description="Read the box's heartbeat for what is wrong.")
     ap.add_argument("--file", help="a heartbeat file instead of the live site")
-    ap.add_argument("--url", default=URL)
+    ap.add_argument("--url", default=URL, help="the heartbeat's address (the live site's by default)")
     ap.add_argument("--expect", default="", help="the commit the box should be running")
-    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--json", action="store_true", help="the problems as JSON, for a script or the weekly sweep")
     a = ap.parse_args(argv)
     try:
         hb = json.load(open(a.file, encoding="utf-8")) if a.file else fetch(a.url)
