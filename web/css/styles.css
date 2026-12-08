@@ -531,7 +531,7 @@
   /* Liquid Glass on the Duo (the section near the end of the sheet). */
 
   --glass-tint: color-mix(in oklab, var(--panel) 74%, transparent);
-  --glass-tint-strong: color-mix(in oklab, var(--bg) 82%, transparent);
+  --glass-tint-strong: color-mix(in oklab, var(--bg) 93%, transparent);
   --glass-rim: inset 0 1px 0 rgba(255, 255, 255, .09), inset 0 0 0 1px rgba(255, 255, 255, .035);
   --glass-rim-soft: inset 0 1px 0 rgba(255, 255, 255, .06);
   --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .03) 34%, rgba(255, 255, 255, 0) 58%);
@@ -4920,7 +4920,7 @@ body.pk-open { overflow: hidden; }
   /* Liquid Glass on the Duo, in paper. */
 
   --glass-tint: color-mix(in oklab, var(--panel) 72%, transparent);
-  --glass-tint-strong: color-mix(in oklab, var(--bg) 80%, transparent);
+  --glass-tint-strong: color-mix(in oklab, var(--bg) 93%, transparent);
   --glass-rim: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 0 1px rgba(23, 22, 19, .04);
   --glass-rim-soft: inset 0 1px 0 rgba(255, 255, 255, .85);
   --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, .85), rgba(255, 255, 255, .35) 34%, rgba(255, 255, 255, 0) 60%);
@@ -10465,6 +10465,17 @@ html.booting main::before { content: ""; display: block; height: min(70vh, 640px
    page moves under it. Gradients and inset shadows only — nothing blurs,
    nothing runs a script. Light theme has its own panes. Off for anyone who
    asks the system for less transparency or more contrast.
+
+   HOW SEE-THROUGH (8 December 2026). The pane a page scrolls under (the
+   bar, the tab bar, a tab row held under the bar, the chat) stood at 82%,
+   and with no blur the words passing under it read clean through it: a
+   row of tabs printed over the bar's own words, a paragraph under the tab
+   bar. Ethan, on the tab rows doing the same: "fix this visual bug where u
+   can see this shit overlapping and make sure that doesn't happen anywhere
+   else". Real glass blurs what is behind it; this one cannot, so the pane
+   stands at 93% (the plain bar's 94%, near enough), and the rim and the
+   sheen carry the glass. The cards' lighter tint (--glass-tint) stays: a
+   card stands in the page, nothing scrolls under it.
 
    Where: the open Duo — a finger on any of the three open shapes of
    UNFOLDED_MQ in app.js, the Duo on its side (951 wide) among them, and a

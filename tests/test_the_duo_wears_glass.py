@@ -84,6 +84,21 @@ def test_the_phone_tab_bar_keeps_its_size_and_place():
         assert prop + ":" not in block, f"the glass moved the tab bar ({prop})"
 
 
+def test_a_pane_the_page_scrolls_under_is_near_solid():
+    """8 December 2026: at 82% and with no blur, the words passing under the bar, the tab bar and a tab row held under
+    the bar read clean through them, printed under the bar's own words (Ethan, on the tab rows doing the same: "make
+    sure that doesn't happen anywhere else"). The pane stands at 93% in both themes, near the plain bar's 94%; the
+    rim and the sheen carry the glass. A card's lighter tint stays: a card stands in the page, nothing scrolls under
+    it."""
+    nc = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+    pane = "--glass-tint-strong: color-mix(in oklab, var(--bg) 93%, transparent);"
+    assert nc.count(pane) == 2, "the dark and the light pane"
+    detail = open(os.path.join(ROOT, "web", "css", "detail.css"), encoding="utf-8").read()
+    assert pane in detail, "the game pages' copy of the tokens"
+    assert "--glass-tint-strong: color-mix(in oklab, var(--bg) 8" not in nc + detail
+    assert "--glass-tint: color-mix(in oklab, var(--panel) 74%, transparent);" in nc
+
+
 def test_in_a_browser_the_duo_gets_a_lit_floating_pane_and_a_laptop_does_not():
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("      (skipped: set QB_BROWSER_TESTS=1)")

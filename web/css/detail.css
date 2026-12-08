@@ -997,7 +997,7 @@ body.gp-on { --wa: #3d3a36; --wh: #3d3a36;
   --grad-card: radial-gradient(130% 150px at 50% 0%, rgba(255, 176, 0, .045), rgba(255, 176, 0, 0) 70%);
   --grad-chip: linear-gradient(180deg, rgba(255, 176, 0, .16), rgba(255, 176, 0, .10));
   --glass-tint: color-mix(in oklab, var(--panel) 74%, transparent);
-  --glass-tint-strong: color-mix(in oklab, var(--bg) 82%, transparent);
+  --glass-tint-strong: color-mix(in oklab, var(--bg) 93%, transparent);
   --glass-rim: inset 0 1px 0 rgba(255, 255, 255, .09), inset 0 0 0 1px rgba(255, 255, 255, .035);
   --glass-rim-soft: inset 0 1px 0 rgba(255, 255, 255, .06);
   --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .03) 34%, rgba(255, 255, 255, 0) 58%);
