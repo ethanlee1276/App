@@ -3813,7 +3813,8 @@ function pbpCallItHTML(d, league) {
    the room answered, then the next question, as long as the break lasts: a tap on Next, or by itself after TR_NEXT_MS.
    A reader's score this game rides in the card's head. Free with an account, like Call it under it. The page asks
    only in a break (trStop reads the game's file the way engine/trivia.stoppage does) and once as it ends; once play
-   is back on, the last question asked shows with its answer for ten minutes to a reader who did not answer it. */
+   is back on, the last break's question about the game so far shows with its answer for ten minutes to a reader who
+   did not answer it. */
 const _tr = { key: "", at: 0, v: null, note: "", stop: "", result: null, next: null, timer: 0 };
 const TR_RUN_OUT = new Set(["0:00", "0.0", "0:00.0", "00:00"]);
 //: How long an answer's result stays before the next question comes by itself.
@@ -3869,9 +3870,11 @@ function trBodyHTML(v) {
     ? `<button type="button" class="ci-pick ci-join" data-tr-join="1">Make a free account to answer</button>` : "";
   const said = q.mine == null ? "" : q.mine === q.answer ? "Right — " : "Not this time — ";
   const res = done ? `<p class="mini tr-why">${said}${escapeHtml(q.why)}${total ? ` · ${total} answered` : ""}</p>` : "";
-  // After an answer: the next question a tap away (or on its own in a few seconds), or the end of the game's questions.
-  const more = !R ? "" : _tr.next
+  // After an answer: the next question a tap away (or on its own in a few seconds) while the break lasts, a word
+  // that it will wait for the next break once play is back on, or the end of the game's questions.
+  const more = !R ? "" : _tr.next && _tr.stop
     ? `<button type="button" class="ci-pick tr-next" data-tr-next="1">Next question</button>`
+    : _tr.next ? `<p class="mini tr-why">Play’s back on — more questions at the next break.</p>`
     : `<p class="mini tr-why">That’s every question we have for this game. Well played.</p>`;
   const tag = q.tag ? `<p class="mini tr-tag">${escapeHtml(q.tag)}</p>` : "";
   return `${head}${!R && v && !v.open ? `<p class="mini tr-last">The last break’s question</p>` : tag}<p class="ci-q">${escapeHtml(q.text)}</p>
@@ -3891,11 +3894,12 @@ function trFetch(key) {
     .then((r) => (r.ok ? r.json() : null)).catch(() => null)
     .then((v) => { if (v && _tr.key === key) { _tr.v = v; trPaint(key); } });
 }
-// On to the next question: the one the answer brought back (or the room's newest read of it), the result put away.
+// On to the next question: the one the answer brought back, while the break lasts (once play is back on it waits for
+// the next break, which asks it again), the result put away and the reader's card read afresh.
 function trAdvance(key) {
   clearTimeout(_tr.timer);
   if (_tr.key !== key) return;
-  if (_tr.v && _tr.next) _tr.v.open = _tr.next;
+  if (_tr.v && _tr.next && _tr.stop) _tr.v.open = _tr.next;
   else if (_tr.v && _tr.result && _tr.v.open && _tr.v.open.qkey === _tr.result.qkey) _tr.v.open = null;
   _tr.result = null;
   _tr.next = null;

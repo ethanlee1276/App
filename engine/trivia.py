@@ -595,7 +595,8 @@ def _view(conn, user_id, room: str, qkey: str, q: dict, open_: bool, at=None) ->
 
 def state(conn, hist, user_id, doc: dict, now: float | None = None) -> dict:
     """The page's card: in a break, this reader's next question (``done`` once they have answered every one the game
-    has); out of one, the last question asked in the game with its answer; and this reader's score this game."""
+    has); out of one, the last break's question about this game so far, with its answer (only those: they are never
+    asked again, where a season question shown answered may yet be asked of a reader); and their score this game."""
     t = time.time() if now is None else now
     room = room_of(doc)
     stop = stoppage(doc)
@@ -609,7 +610,8 @@ def state(conn, hist, user_id, doc: dict, now: float | None = None) -> dict:
         elif user_id and out["score"]["answered"]:
             out["done"] = True
         return out
-    row = conn.execute("SELECT qkey, q, at FROM trivia_asked WHERE room=? ORDER BY at DESC LIMIT 1", (room,)).fetchone()
+    row = conn.execute("SELECT qkey, q, at FROM trivia_asked WHERE room=? AND qkey LIKE 'now:%' ORDER BY at DESC "
+                       "LIMIT 1", (room,)).fetchone()
     if row:
         out["last"] = _view(conn, user_id, room, row[0], json.loads(row[1]), False, at=row[2])
     return out

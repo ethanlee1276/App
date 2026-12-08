@@ -428,20 +428,27 @@ def test_answered_once_only_in_a_break_only_what_the_room_asked():
     assert TV.answer(c, h, 2, brk, season_q["qid"], 0, now=1201.0)[0] == 200
 
 
-def test_out_of_a_break_the_last_question_shows_with_its_answer():
+def test_out_of_a_break_the_last_break_s_own_question_shows_with_its_answer():
     TV._bank.clear()
     c, h = _acct(), _hist()
-    to1 = _doc(last="Timeout")
+    to1 = _doc(last="Timeout", players=_box())
     k1, q1 = TV.ask(c, h, to1, now=1000.0, user_id=1)
     _code, out = TV.answer(c, h, 1, to1, k1, q1["answer"], now=1001.0)
-    k2 = out["next"]["qkey"]
-    on = _doc(last="Rush")
+    k2 = out["next"]["qkey"]                                    # this game's catches, first asked at 1001
+    _code, out = TV.answer(c, h, 1, to1, k2, 0, now=1002.0)
+    assert not out["next"]["qkey"].startswith("now:"), "then a season question, first asked at 1002"
+    on = _doc(last="Rush", players=_box())
     st = TV.state(c, h, 3, on, now=1100.0)
-    assert st["open"] is None and st["last"]["qkey"] == k2, "the room's newest question"
+    assert st["open"] is None and st["last"]["qkey"] == k2, "never a season question a reader may yet be asked"
     assert st["last"]["answer"] is not None and st["last"]["at"] == 1001.0 and st["last"]["open"] is False
     assert st["score"] == {"right": 0, "answered": 0}
     st1 = TV.state(c, h, 1, on, now=1100.0)
-    assert st1["score"] == {"right": 1, "answered": 1}, "a reader's score stays on the card between breaks"
+    assert st1["score"] == {"right": 1, "answered": 2}, "a reader's score stays on the card between breaks"
+    # A game whose breaks asked only season questions shows nothing once play is on.
+    TV._bank.clear()
+    c2 = _acct()
+    TV.ask(c2, h, _doc(last="Timeout"), now=1000.0, user_id=1)
+    assert TV.state(c2, h, 1, _doc(last="Rush"), now=1100.0)["last"] is None
 
 
 def test_a_two_way_question_splits_two_ways():
@@ -574,10 +581,55 @@ def test_the_card_rides_with_call_it_asks_only_in_a_break_and_keeps_going():
         assert part in body, part
     assert re.search(r"const TR_NEXT_MS = \d{4,5};", DETAIL), "the next question comes by itself after a while"
     adv = _fn(DETAIL, "trAdvance")
-    assert "_tr.v.open = _tr.next" in adv and "trFetch(key)" in adv
+    assert "if (_tr.v && _tr.next && _tr.stop) _tr.v.open = _tr.next;" in adv and "trFetch(key)" in adv
     assert "_tr.timer = setTimeout(() => trAdvance(key), TR_NEXT_MS);" in DETAIL
     for sel in (".tr-tag {", ".pbp-rail-head .tr-tally {", ".tr-next {"):
         assert sel in CSS, sel
+
+
+def test_play_back_on_holds_the_next_question_for_the_next_break():
+    node = shutil.which("node")
+    if not node:
+        print("      (skipped: no node)")
+        return
+    q2 = {"qkey": "side:rec_yds", "text": "Which side?", "options": ["LAR", "CIN"], "mine": None, "open": True}
+    res = {"qkey": "lead:rec_yds:CIN", "text": "Who leads CIN?", "options": ["A", "B", "C", "D"], "mine": 0,
+           "answer": 1, "why": "B: 600", "split": [1, 2, 0, 0], "open": True, "tag": "This season"}
+    prog = f"""
+      const escapeHtml = (x) => String(x), escapeAttr = (x) => String(x);
+      let fetched = 0, painted = 0;
+      const trPaint = () => {{ painted++; }}, trFetch = () => {{ fetched++; }};
+      const _tr = {{ key: "nfl/401", at: 0, v: null, note: "", stop: "", result: null, next: null, timer: 0 }};
+      {_fn(DETAIL, "trBodyHTML")}
+      {_fn(DETAIL, "trAdvance")}
+      const out = {{}};
+      const v = {{ signed_in: true, open: {json.dumps(res)}, last: null, score: {{ right: 0, answered: 1 }} }};
+      Object.assign(_tr, {{ v, result: {json.dumps(res)}, next: {json.dumps(q2)}, stop: "to:p2" }});
+      out.inBreak = trBodyHTML(v);
+      _tr.stop = "";
+      out.playOn = trBodyHTML(v);
+      trAdvance("nfl/401");
+      out.afterOpen = _tr.v.open ? _tr.v.open.qkey : null;
+      Object.assign(_tr, {{ v: {{ signed_in: true, open: null, last: null }}, result: {json.dumps(res)},
+                            next: {json.dumps(q2)}, stop: "brk:Q2" }});
+      trAdvance("nfl/401");
+      out.inBreakOpen = _tr.v.open ? _tr.v.open.qkey : null;
+      out.fetched = fetched;
+      console.log(JSON.stringify(out));
+    """
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as fh:
+        fh.write(prog)
+        path = fh.name
+    try:
+        run = subprocess.run([node, path], capture_output=True, text=True, timeout=30)
+    finally:
+        os.unlink(path)
+    assert run.returncode == 0, run.stderr
+    out = json.loads(run.stdout)
+    assert 'data-tr-next="1">Next question</button>' in out["inBreak"], out["inBreak"]
+    assert "data-tr-next" not in out["playOn"] and "Play’s back on — more questions at the next break." in out["playOn"]
+    assert out["afterOpen"] is None, "play on: the answered question put away, the next one not opened"
+    assert out["inBreakOpen"] == "side:rec_yds" and out["fetched"] == 2
 
 
 # --- in a browser (opt-in) --------------------------------------------------------------------
