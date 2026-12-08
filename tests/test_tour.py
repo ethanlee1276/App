@@ -1,7 +1,8 @@
-"""The first-visit walkthrough: three cards, once, never on a deep link.
+"""The first-visit walkthrough: four cards, once, never on a deep link.
 
 Ethan, 2026-09-05: "a first visit walk through". What a pick card is,
-what RIDING means, why the Record keeps two books. Shown once per
+what RIDING means, why the Record keeps two books, and (since 8 December
+2026) what the Simple and Advanced buttons do. Shown once per
 viewer on a plain landing, never to someone who arrived at a pick or a
 game by link, never on a static host; the account page's Settings can
 show it again. The decision runs for real in node (skipped without it).
@@ -53,15 +54,20 @@ def test_three_cards_say_the_three_things():
     got = _node("return tourSteps();")
     if got is None:
         print("  SKIP node not installed"); return
-    assert len(got) == 3
+    assert len(got) == 4
     # Card 1 REWRITTEN 2026-09-30 (audit V-15 / roadmap #39): it described
     # one board of "pick cards" when the site has two boards answering two
     # questions. The pin follows the new card and asks the same of it.
-    assert [s["title"] for s in got] == ["Two boards, two questions", "RIDING means we already hold it", "Two books, kept apart"]
+    assert [s["title"] for s in got] == ["Two boards, two questions", "RIDING means we already hold it", "Two books, kept apart",
+                                         "Simple or Advanced"]
     assert "Most Likely" in got[0]["body"] and "Edge picks" in got[0]["body"]
     assert "beats the book’s price" in got[0]["body"] and "Record page" in got[0]["body"]
     assert "earlier pull" in got[1]["body"] and "Don’t add more" in got[1]["body"]
     assert "separate books" in got[2]["body"] and "only ones we stake" in got[2]["body"]
+    # Card 4 (Ethan, 8 December 2026): what the menu's Simple and Advanced buttons do.
+    assert "Simple and Advanced buttons at the top of the menu" in got[3]["body"]
+    assert "every page, board and tool" in got[3]["body"] and "best picks and parlays from every sport" in got[3]["body"]
+    assert "remembers" in got[3]["body"] and "'" not in got[3]["body"]
     for s in got:
         assert s["icon"] and 120 < len(s["body"]) < 420, "a card, not an essay"
 

@@ -11356,6 +11356,17 @@ html.team-wash .amb-club { display: none; }
   --pin-t: var(--topbar-h);
 }
 .picks-switch { margin-bottom: 8px; }
+/* TWO HELD ROWS NEVER SHARE A PIXEL (8 December 2026). Ethan, a recording of Report Picks on his phone: "fix this
+   visual bug where u can see this shit overlapping and make sure that doesn't happen anywhere else". The Picks switch
+   and a page's own tab row (Today's picks, Record, How our reports did) both hold under the bar, and the tab row slid
+   up over the held switch, the two rows of words drawn through each other until the script that gives a row its
+   ground caught up (it runs a frame behind the finger, and further behind in a flick). Now the switch holds only as
+   far as the foot of its page's heading (index.html .picks-head): the page's own tab row, coming up behind, pushes
+   it up under the bar and takes its place, as a list's headings hand over, and nothing waits on a script to keep
+   them apart. On a Picks page with no tab row of its own (Most Likely; a locked or empty page draws none) the head
+   is no box at all, and the switch holds the whole way down as before. */
+.picks-head { display: contents; }
+.view:has(.subnav-wrap) > .picks-head { display: block; }
 /* THE PINNED ROWS WEAR THE PAGE (8 December 2026). Ethan, the Picks switch and the Report Picks tabs circled on two
    screenshots: "this black solid bar is really ugly so fix that as well". Each row stood on the bar's near-black
    wherever it was, at rest too: a black slab across a page lit by the club's colours, under a bar that wears them (and,

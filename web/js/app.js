@@ -27039,10 +27039,12 @@ function initHeaderTuck() {
    pick (body.two-pane) each list scrolls in its own pane and its row goes with it, so none is pinned there; the body's
    class is watched too, as opening a pick beside its board may draw nothing new in the page that holds the row.
    TWO ROWS IN ONE PAGE (the Picks switch, then the page's own sub-tabs: Over / Under's Our picks, Every line, Pulled):
-   both hold at the same place, so the later one slides up over the one already held. It takes the ground as soon as
-   it starts to cover it, not when it gets there (bare, its tabs ran across the switch's for the length of the switch),
-   and once both are held the one beneath, covered whole, is hidden (`.pin-covered`) instead of showing through the
-   bar's colour. --pin-t is where a row stands down the screen, so a club's picture is cut there on the way up. */
+   the layout keeps them apart now (styles.css "TWO HELD ROWS NEVER SHARE A PIXEL", 8 December 2026: the sub-tabs push
+   the switch up under the bar), since this runs a frame behind the finger and a row that waited on it to cover
+   another ran through it first. What stays here is the guard behind that: a later row that does slide up over one
+   held takes the ground as soon as it starts to cover it, and once both are held the one beneath, covered whole, is
+   hidden (`.pin-covered`) instead of showing through. --pin-t is where a row stands down the screen, so a club's
+   picture is cut there on the way up. */
 const PIN_ROWS = ".picks-switch, .subnav-wrap";
 let _pinRaf = 0;
 function pinRows() {
@@ -30261,7 +30263,8 @@ async function renderLiveBoard() {
 /* ---------------- The first-visit walkthrough ----------------
    Ethan, 2026-09-05: "a first visit walk through". Three cards, once:
    what a pick card is, what RIDING means, why the Record keeps two
-   books. Not on a deep link — a reader who arrived at a pick or a game
+   books; a fourth since 8 December 2026, what the Simple and Advanced
+   buttons do. Not on a deep link — a reader who arrived at a pick or a game
    came for that, not for a tour — and not on a static host. Remembered
    per viewer; the account page's Settings can show it again.
 
@@ -30319,6 +30322,14 @@ function tourSteps() {
         "we stake — they are where we think the price is wrong. Most Likely " +
         "ranks what is likeliest to hit, by likelihood rather than by edge. " +
         "Neither book’s numbers ever leak into the other’s." },
+    // CARD 4 (Ethan, 8 December 2026: "Just add what the simple and advanced buttons do in the site walkthrough we
+    // do"). The two views (setViewMode), last, as the walk's way out for a reader who wants less of it.
+    { icon: "sync", title: "Simple or Advanced",
+      body: "The Simple and Advanced buttons at the top of the menu switch " +
+        "between two views of the site. Advanced is everything: every page, " +
+        "board and tool. Simple is one feed of the best picks and parlays " +
+        "from every sport, and nothing else. Switch whenever you like; this " +
+        "device remembers the one you picked." },
   ];
 }
 

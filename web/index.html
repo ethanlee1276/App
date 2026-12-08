@@ -1076,14 +1076,16 @@
          the old page's side-by-side board left. -->
     <section class="view" id="view-props">
       <!-- THE PICKS PAGES, ONE SWITCH (step ABR, 22 November 2026). -->
-      <nav class="picks-switch" aria-label="Picks pages">
-        <button type="button" class="ps-btn" data-picks-go="likely">Most Likely</button>
-        <button type="button" class="ps-btn" data-picks-go="reportpicks">Report Picks</button>
-        <button type="button" class="ps-btn" data-picks-go="bestparlays">Best Parlays</button>
-        <button type="button" class="ps-btn active" data-picks-go="props" aria-current="page">Over/Under</button>
-      </nav>
-      <div class="section-title">Over / Under
-        <span class="sub" id="overunder-sub">— our picks, and our call on every player line</span>
+      <div class="picks-head">
+        <nav class="picks-switch" aria-label="Picks pages">
+          <button type="button" class="ps-btn" data-picks-go="likely">Most Likely</button>
+          <button type="button" class="ps-btn" data-picks-go="reportpicks">Report Picks</button>
+          <button type="button" class="ps-btn" data-picks-go="bestparlays">Best Parlays</button>
+          <button type="button" class="ps-btn active" data-picks-go="props" aria-current="page">Over/Under</button>
+        </nav>
+        <div class="section-title">Over / Under
+          <span class="sub" id="overunder-sub">— our picks, and our call on every player line</span>
+        </div>
       </div>
       <div id="props-body"></div>
     </section>
@@ -1347,14 +1349,16 @@
       <!-- THE PICKS PAGES, ONE SWITCH (step ABR, 22 November 2026; Ethan: the Picks button "will take you to
            the most likely picks page, and then there'll be an option in that picks page to switch to the
            game report picks and parlays"). The same three on each, the page in view filled. -->
-      <nav class="picks-switch" aria-label="Picks pages">
-        <button type="button" class="ps-btn active" data-picks-go="likely" aria-current="page">Most Likely</button>
-        <button type="button" class="ps-btn" data-picks-go="reportpicks">Report Picks</button>
-        <button type="button" class="ps-btn" data-picks-go="bestparlays">Best Parlays</button>
-        <button type="button" class="ps-btn" data-picks-go="props">Over/Under</button>
-      </nav>
-      <div class="section-title" id="likely-title">Most Likely
-        <span class="sub" id="likely-sub">— grouped by the kind of bet, ranked by how likely it is</span>
+      <div class="picks-head">
+        <nav class="picks-switch" aria-label="Picks pages">
+          <button type="button" class="ps-btn active" data-picks-go="likely" aria-current="page">Most Likely</button>
+          <button type="button" class="ps-btn" data-picks-go="reportpicks">Report Picks</button>
+          <button type="button" class="ps-btn" data-picks-go="bestparlays">Best Parlays</button>
+          <button type="button" class="ps-btn" data-picks-go="props">Over/Under</button>
+        </nav>
+        <div class="section-title" id="likely-title">Most Likely
+          <span class="sub" id="likely-sub">— grouped by the kind of bet, ranked by how likely it is</span>
+        </div>
       </div>
       <p class="board-legend"><b>Most Likely</b> ranks bets by our chance they hit — Top, Strong, Solid,
         Slight — not by whether the price is wrong; that is the Edge board’s job. Every row is
@@ -1379,14 +1383,16 @@
       <!-- THE PICKS PAGES, ONE SWITCH (step ABR, 22 November 2026; Ethan: the Picks button "will take you to
            the most likely picks page, and then there'll be an option in that picks page to switch to the
            game report picks and parlays"). The same three on each, the page in view filled. -->
-      <nav class="picks-switch" aria-label="Picks pages">
-        <button type="button" class="ps-btn" data-picks-go="likely">Most Likely</button>
-        <button type="button" class="ps-btn active" data-picks-go="reportpicks" aria-current="page">Report Picks</button>
-        <button type="button" class="ps-btn" data-picks-go="bestparlays">Best Parlays</button>
-        <button type="button" class="ps-btn" data-picks-go="props">Over/Under</button>
-      </nav>
-      <div class="section-title">Report Picks
-        <span class="sub" id="reportpicks-sub">— every bet and parlay from our game reports</span>
+      <div class="picks-head">
+        <nav class="picks-switch" aria-label="Picks pages">
+          <button type="button" class="ps-btn" data-picks-go="likely">Most Likely</button>
+          <button type="button" class="ps-btn active" data-picks-go="reportpicks" aria-current="page">Report Picks</button>
+          <button type="button" class="ps-btn" data-picks-go="bestparlays">Best Parlays</button>
+          <button type="button" class="ps-btn" data-picks-go="props">Over/Under</button>
+        </nav>
+        <div class="section-title">Report Picks
+          <span class="sub" id="reportpicks-sub">— every bet and parlay from our game reports</span>
+        </div>
       </div>
       <div id="reportpicks-body"></div>
     </section>
@@ -1396,14 +1402,16 @@
       <!-- THE PICKS PAGES, ONE SWITCH (step ABR, 22 November 2026; Ethan: the Picks button "will take you to
            the most likely picks page, and then there'll be an option in that picks page to switch to the
            game report picks and parlays"). The same three on each, the page in view filled. -->
-      <nav class="picks-switch" aria-label="Picks pages">
-        <button type="button" class="ps-btn" data-picks-go="likely">Most Likely</button>
-        <button type="button" class="ps-btn" data-picks-go="reportpicks">Report Picks</button>
-        <button type="button" class="ps-btn active" data-picks-go="bestparlays" aria-current="page">Best Parlays</button>
-        <button type="button" class="ps-btn" data-picks-go="props">Over/Under</button>
-      </nav>
-      <div class="section-title">Best Parlays
-        <span class="sub" id="bestparlays-sub">— every report parlay, ranked best to worst</span>
+      <div class="picks-head">
+        <nav class="picks-switch" aria-label="Picks pages">
+          <button type="button" class="ps-btn" data-picks-go="likely">Most Likely</button>
+          <button type="button" class="ps-btn" data-picks-go="reportpicks">Report Picks</button>
+          <button type="button" class="ps-btn active" data-picks-go="bestparlays" aria-current="page">Best Parlays</button>
+          <button type="button" class="ps-btn" data-picks-go="props">Over/Under</button>
+        </nav>
+        <div class="section-title">Best Parlays
+          <span class="sub" id="bestparlays-sub">— every report parlay, ranked best to worst</span>
+        </div>
       </div>
       <div id="bestparlays-body"></div>
     </section>

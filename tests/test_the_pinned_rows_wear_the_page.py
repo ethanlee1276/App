@@ -244,10 +244,22 @@ def test_in_a_browser_beside_a_pick_the_board_s_row_never_covers_its_cards():
     assert not errors, errors
 
 
-def test_two_rows_in_one_page_the_later_covers_the_earlier_cleanly():
-    """The Picks switch and a page's own sub-tabs (Over / Under: Our picks, Every line, Pulled) hold at the same place,
-    so the sub-tabs slide up over the switch: they take the ground as they start to cover it, and once both are held
-    the switch beneath, covered whole, is hidden rather than showing through the bar's colour."""
+def test_two_rows_in_one_page_hand_over_and_never_overlap():
+    """The Picks switch and a page's own sub-tabs (Over / Under: Our picks, Every line, Pulled) both hold under the bar.
+    The sub-tabs used to slide up over the held switch, the two rows of words drawn through each other until the script
+    caught up (Ethan, 8 December 2026, a recording of Report Picks: "fix this visual bug where u can see this shit
+    overlapping and make sure that doesn't happen anywhere else"). Now the switch holds only as far as the foot of its
+    page's heading (index.html .picks-head), and the sub-tabs coming up behind push it up under the bar: the layout
+    alone keeps them apart, so a script a frame behind the finger can never draw one row through the other."""
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    for view in ("likely", "reportpicks", "bestparlays", "props"):
+        sec = html[html.index(f'<section class="view" id="view-{view}">'):]
+        sec = sec[:sec.index("</section>")]
+        head = sec[sec.index('<div class="picks-head">'):]
+        assert head.index('<nav class="picks-switch"') < head.index('<div class="section-title"') \
+            < head.index("</div>\n      </div>"), f"{view}: the switch and its heading in one head"
+    assert ".picks-head { display: contents; }\n.view:has(.subnav-wrap) > .picks-head { display: block; }" in CSS
+    # The script's own guard stays behind it (a row over a held row takes the ground; a covered row is hidden).
     i = APP.index("function pinRows() {")
     fn = APP[i:APP.index("\nfunction pinRowsSoon", i)]
     assert "rows.slice(0, i).some((o) => o.held && o.view === view && r.top < o.r.bottom - 1)" in fn
@@ -267,34 +279,37 @@ def test_two_rows_in_one_page_the_later_covers_the_earlier_cleanly():
       const bar = document.querySelector('.topbar').getBoundingClientRect();
       const a = sw.getBoundingClientRect(), b = sub.getBoundingClientRect();
       return {barBottom: bar.bottom, y: scrollY, swTop: a.top, swBottom: a.bottom, subTop: b.top,
+              head: getComputedStyle(v.querySelector('.picks-head')).display,
               swPinned: sw.classList.contains('pinned'), swCovered: sw.classList.contains('pin-covered'),
               swVis: getComputedStyle(sw).visibility, subPinned: sub.classList.contains('pinned'),
-              subCovered: sub.classList.contains('pin-covered'),
               subGround: getComputedStyle(sub, '::before').content !== 'none'}; }"""
-    got = {}
+    got = {"steps": []}
 
     def checks(page):
+        page.evaluate("() => { const f = document.createElement('div'); f.style.height = '2400px';"
+                      " document.querySelector('#view-props .subnav-wrap').parentElement.appendChild(f); }")
         page.evaluate("window.scrollTo(0, 0)")
         page.wait_for_timeout(200)
-        at0 = page.evaluate(probe)
-        sw_h = at0["swBottom"] - at0["swTop"]
-        sub_doc = at0["subTop"] + at0["y"]
-        for name, y in (("over", sub_doc - at0["barBottom"] - sw_h / 2), ("held", sub_doc - at0["barBottom"] + 40),
-                        ("top", 0)):
-            page.evaluate(f"window.scrollTo(0, {int(y)})")
-            page.wait_for_timeout(250)
-            got[name] = page.evaluate(probe)
+        at0 = got["top"] = page.evaluate(probe)
+        end = int(at0["subTop"] + at0["y"] - at0["barBottom"] + 60)
+        page.evaluate(f"window.scrollTo(0, {end})")
+        page.wait_for_timeout(250)
+        got["held"] = page.evaluate(probe)
+        # Every step of the hand-over with the script that grounds a row stopped dead: what the layout does alone.
+        page.evaluate("() => { pinRows = () => {}; }")
+        for y in range(0, end + 1, 4):
+            page.evaluate(f"window.scrollTo(0, {y})")
+            got["steps"].append(page.evaluate(probe))
     _browse(_page(), checks)
-    over, held, top = got["over"], got["held"], got["top"]
-    # on its way up over the held switch: the ground already under it, the switch still shown
-    assert over["swPinned"] and not over["swCovered"] and over["swVis"] == "visible", over
-    assert over["subTop"] > over["barBottom"] + 1 and over["subTop"] < over["swBottom"], over
-    assert over["subPinned"] and over["subGround"], f"sliding over the switch, the sub-tabs wear the bar: {over}"
-    # both held: the sub-tabs on top, the switch beneath hidden whole
-    assert held["subPinned"] and abs(held["subTop"] - held["barBottom"]) <= 1 and not held["subCovered"], held
-    assert held["swCovered"] and held["swVis"] == "hidden", f"the covered switch does not show through: {held}"
-    # back at the top: neither held, nothing hidden
-    assert not top["swPinned"] and not top["subPinned"] and not top["swCovered"] and top["swVis"] == "visible", top
+    top, held = got["top"], got["held"]
+    assert top["head"] == "block", "a page with its own sub-tabs holds the switch inside its head"
+    assert not top["swPinned"] and not top["subPinned"] and top["swVis"] == "visible", top
+    # the hand-over done: the sub-tabs held at the bar's foot wearing its ground, the switch pushed up under the bar
+    assert held["subPinned"] and held["subGround"] and abs(held["subTop"] - held["barBottom"]) <= 1, held
+    assert held["swBottom"] <= held["barBottom"] + 1, f"the switch went up under the bar: {held}"
+    # and at no step on the way do the two rows share a pixel
+    over = [s for s in got["steps"] if s["subTop"] < s["swBottom"] - 1 and s["swBottom"] > s["barBottom"] + 1]
+    assert len(got["steps"]) > 20 and not over, over[:3]
 
 
 if __name__ == "__main__":
