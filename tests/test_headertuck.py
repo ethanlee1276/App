@@ -80,16 +80,17 @@ def test_every_pages_tabs_hold_under_the_bar():
     css = _read("web", "css", "styles.css")
     i = css.index("/* THE TABS HOLD STILL (7 December 2026).")
     block = css[i:]
-    assert (".picks-switch, .subnav-wrap {\n  position: sticky; top: var(--topbar-h); z-index: 30;\n"
-            "  background-color: var(--topbar-bg);") in block
+    assert ".picks-switch, .subnav-wrap {\n  position: sticky; top: var(--topbar-h); z-index: 30;\n" in block
+    # a ground only once pinned under the bar, the bar's own (8 December 2026: the black slab at rest;
+    # tests/test_the_pinned_rows_wear_the_page.py)
+    assert ".picks-switch.pinned::before, .subnav-wrap.pinned::before {" in block
     # a game page's section chips stay in the page: pinned, they rode down over every card (Ethan, 2026-09-23)
     assert ".gp-jump" not in block.split("*/", 1)[1].split("@media")[0]
     # under the bar (40) and the phone's tab bar (56), over the page's own sticky headings (2)
     assert "z-index: 40" in css[css.index("\n.topbar {"):css.index("\n.topbar {") + 200]
-    # on a phone the ground reaches the screen's edges without taking room (a border image cast past both sides; a
-    # hand-mixed shadow is outside the design's tokens, tests/test_design_tells.py)
-    assert "--bleed: linear-gradient(var(--topbar-bg), var(--topbar-bg));" in block
-    assert "border-image: var(--bleed) fill 0 / / 0 100vmax;" in block
+    # on a phone the ground reaches the screen's edges without taking room (one layer drawn past both sides of the
+    # row, out of the flow; a hand-mixed shadow is outside the design's tokens, tests/test_design_tells.py)
+    assert "left: calc(-1 * var(--pin-l, 0px)); right: calc(-1 * var(--pin-r, 0px));" in block
     assert "100vmax var(--topbar-bg)" not in block
     # the rows themselves: the Picks switch, the sub-tab rows (the Sim Games' among them)
     assert '<nav class="picks-switch"' in _read("web", "index.html")

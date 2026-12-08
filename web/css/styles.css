@@ -11381,13 +11381,48 @@ html.team-wash .shelf-head {
    are a list of places to jump to, and pinned they rode down over every card (Ethan, 2026-09-23). */
 .picks-switch, .subnav-wrap {
   position: sticky; top: var(--topbar-h); z-index: 30;
-  background-color: var(--topbar-bg);
   padding-top: 6px; padding-bottom: 6px;
+  /* Where the row stands across the screen once pinned (app.js pinRows writes them inline). */
+  --pin-l: 0px; --pin-r: 0px;
 }
 .picks-switch { margin-bottom: 8px; }
+/* THE PINNED ROWS WEAR THE PAGE (8 December 2026). Ethan, the Picks switch and the Report Picks tabs circled on two
+   screenshots: "this black solid bar is really ugly so fix that as well". Each row stood on the bar's near-black
+   wherever it was, at rest too: a black slab across a page lit by the club's colours, under a bar that wears them (and,
+   on the open Duo, under a bar of glass). A row has no ground of its own where it stands in the page now, so the page
+   shows through it as it does around it. Pinned under the bar with the page moving beneath (app.js pinRows sets
+   .pinned, and moves nothing), it covers the cards passing under it with whatever the bar wears: the bar's colour, the
+   Duo's glass, or, under a club's wash, the same picture the bar and the page wear, cut where the row stands on the
+   screen (--pin-l, --pin-r), so the bar simply runs on. One layer, behind the row's tabs, reaching both edges of the
+   screen where the bar does (a phone, a tablet held in the hand). No blur: see the bar's own rule. */
+.picks-switch.pinned::before, .subnav-wrap.pinned::before {
+  content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  background: var(--topbar-bg);
+}
 @media (max-width: 760px), (pointer: coarse) and (max-width: 1024px) {
-  .picks-switch, .subnav-wrap {
-    --bleed: linear-gradient(var(--topbar-bg), var(--topbar-bg));
-    border-image: var(--bleed) fill 0 / / 0 100vmax;
+  .picks-switch.pinned::before, .subnav-wrap.pinned::before {
+    left: calc(-1 * var(--pin-l, 0px)); right: calc(-1 * var(--pin-r, 0px));
+  }
+}
+@media (pointer: coarse) and (min-width: 700px) and (min-height: 480px) and (min-aspect-ratio: 5/4),
+       (pointer: coarse) and (min-width: 600px) and (max-width: 720px) and (min-height: 700px),
+       (pointer: coarse) and (min-width: 721px) and (max-width: 900px) and (min-height: 600px) and (min-aspect-ratio: 4/5) {
+  /* The open Duo's bar is a pane of glass ("LIQUID GLASS ON THE DUO"); the row pinned under it is the same pane. */
+  .picks-switch.pinned::before, .subnav-wrap.pinned::before { background: var(--glass-tint-strong); }
+}
+@media (max-width: 760px) {
+  /* The iPhone app's bar is the page's own ground ("SOLID, WITH THE CLOCK'S STRIP HELD STILL"). */
+  html.store-ios :is(.picks-switch, .subnav-wrap).pinned::before,
+  html.ios-home :is(.picks-switch, .subnav-wrap).pinned::before { background: var(--bg); }
+}
+html.team-wash body:not(.gp-on) :is(.picks-switch, .subnav-wrap).pinned::before {
+  background: var(--tw-shade), var(--tw-wash), var(--bg);
+  background-size: 100vw 100vh; background-repeat: no-repeat;
+  background-position: calc(-1 * var(--pin-l, 0px)) calc(-1 * var(--topbar-h));
+}
+@media (max-width: 760px), (pointer: coarse) and (max-width: 1024px) {
+  /* Drawn from the screen's left edge, so the picture is cut from there. */
+  html.team-wash body:not(.gp-on) :is(.picks-switch, .subnav-wrap).pinned::before {
+    background-position: 0 calc(-1 * var(--topbar-h));
   }
 }

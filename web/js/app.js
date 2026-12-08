@@ -27030,6 +27030,40 @@ function initHeaderTuck() {
   addEventListener("orientationchange", showHeader);
 }
 
+/* THE PINNED ROWS WEAR THE PAGE (8 December 2026; styles.css, the same name). Ethan: "this black solid bar is really
+   ugly". A tab row that holds under the bar has no ground of its own until it is pinned there with the page moving
+   under it: then `.pinned`, with where it stands across the screen (--pin-l, --pin-r) for the club's picture to be cut
+   there. Read a frame after a scroll, a resize or a new draw in the page, once each: a rectangle per row in view, and
+   a class and two numbers written only when they change. Nothing moves a row: the stylesheet's sticky does. */
+const PIN_ROWS = ".picks-switch, .subnav-wrap";
+let _pinRaf = 0;
+function pinRows() {
+  _pinRaf = 0;
+  const bar = document.querySelector(".topbar");
+  const under = bar ? bar.getBoundingClientRect().bottom : 0;
+  const moved = (window.scrollY || 0) > 0;
+  const wide = document.documentElement.clientWidth;
+  document.querySelectorAll(PIN_ROWS).forEach((el) => {
+    const r = el.getClientRects().length ? el.getBoundingClientRect() : null;
+    const on = !!r && moved && r.top <= under + 1;
+    if (el.classList.contains("pinned") !== on) el.classList.toggle("pinned", on);
+    if (!on) return;
+    const l = `${Math.round(r.left)}px`, rr = `${Math.round(wide - r.right)}px`;
+    if (el.style.getPropertyValue("--pin-l") !== l) el.style.setProperty("--pin-l", l);
+    if (el.style.getPropertyValue("--pin-r") !== rr) el.style.setProperty("--pin-r", rr);
+  });
+}
+function pinRowsSoon() { if (!_pinRaf) _pinRaf = requestAnimationFrame(pinRows); }
+function initPinRows() {
+  addEventListener("scroll", pinRowsSoon, { passive: true });
+  addEventListener("resize", pinRowsSoon);
+  const main = document.querySelector("main");
+  if (main && typeof MutationObserver === "function") {
+    new MutationObserver(pinRowsSoon).observe(main, { childList: true, subtree: true });
+  }
+  pinRowsSoon();
+}
+
 /* FOLD AND UNFOLD WITHOUT LOSING YOUR PLACE (the iPhone Duo, 2026-10-23).
    To a page the Duo is three screens and a resize: nothing reloads, but
    every width-keyed layout reflows, and a scroll offset measured in the
@@ -27360,6 +27394,7 @@ initMobileMenu();
 initSidebarGrip();
 initMoreMenu();
 initHeaderTuck();
+initPinRows();
 // AFTER THE FIRST FRAME (2026-11-01): its media queries are the first
 // thing in the boot to ask the page's size, and asked while the page is
 // still being built they laid it all out early (36 ms at phone speed).
