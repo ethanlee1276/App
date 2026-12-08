@@ -148,7 +148,7 @@ def test_the_page_can_name_every_gate_the_rules_can_fail():
     i = app.index("const CENSUS_GATE_NAMES = {")
     body = app[i:app.index("function censusBuckets()", i)]
     for key in ("grade", "pregame", "confidence", "edge", "juice", "health",
-                "calibration", "no_real_price", "no_history"):
+                "calibration", "no_real_price", "no_history", "book"):
         assert f"{key}:" in body, f"the funnel cannot name {key}"
 
 

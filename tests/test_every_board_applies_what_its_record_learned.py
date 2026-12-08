@@ -128,7 +128,7 @@ def test_the_basketball_board_applies_its_leagues_haircut():
 def test_the_hockey_board_applies_the_haircut_and_the_loss_patterns():
     src = (ROOT / "nhl_build.py").read_text(encoding="utf-8")
     body = src[src.index("def price_prop("):src.index("# --- game lines")]
-    i = body.index("edge, side, raw, win, odds, fair, credible = best")
+    i = body.index("edge, side, raw, win, odds, fair, credible, book = best")
     assert body.index("win, edge = apply_selection(win, edge, SPORT)") > i, "after the side is chosen"
     assert body.index("apply_selection(win, edge, SPORT)") < body.index("ev = expected_value(win, odds)")
     assert body.index("apply_selection(win, edge, SPORT)") < body.index("eh = EH.assess_prop("), \

@@ -39,6 +39,7 @@ GATE_WORDS = {
     "health": "an injury designation on the player",
     "kelly": "the price already matches our number (no stake)",
     "lineup": "waiting on the lineup card",
+    "book": "not on FanDuel or DraftKings",
 }
 
 #: Counted before any gate, because the model never got a say.

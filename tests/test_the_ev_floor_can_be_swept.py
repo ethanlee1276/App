@@ -41,7 +41,7 @@ from engine import potdbacktest as B                          # noqa: E402
 
 def _row(sharp_fair, odds=-122):
     """A sharp-witnessed moneyline, priced so `edge` is what we choose."""
-    return {"odds": odds, "book": "Novig", "sharp_anchored": True,
+    return {"odds": odds, "book": "DraftKings", "sharp_anchored": True,
             "sharp_fair": sharp_fair, "win_prob": sharp_fair,
             "model_prob": sharp_fair, "market": "moneyline",
             "bet_type": "moneyline", "home": "ARI", "away": "MIA",

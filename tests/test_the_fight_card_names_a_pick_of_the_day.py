@@ -130,11 +130,11 @@ def test_the_day_names_the_likeliest_qualifying_fighter():
     """Ada (58.6% by Pinnacle at -130) qualifies; Bo is under the floor. A
     second bout's 66% favourite at -165 is the likelier winner and wins."""
     big = _bout("Cy Champ", "Di Dog", commence=PRELIM,
-                books={"Pinnacle": (-210, 175), "BetMGM": (-165, 140)})
+                books={"Pinnacle": (-210, 175), "FanDuel": (-165, 140)})
     card = potd.build(_lines(_bout(), big), "ufc", DAY, now=NOW)
     pick = card["pick"]
     assert pick and not pick["below_bar"], card
-    assert pick["team"] == "Cy Champ" and pick["book"] == "BetMGM", pick
+    assert pick["team"] == "Cy Champ" and pick["book"] == "FanDuel", pick
     assert card["verdict"]["call"] == "bet" and pick["evidence"] == "sharp"
     assert pick["model_prob"] is None, "the card claims a number of ours"
 

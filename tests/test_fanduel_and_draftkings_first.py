@@ -15,6 +15,12 @@ What is held here (engine/odds.MAIN_BOOKS, main_first, takes_main):
     alternate lines at the main books alone;
   * a parlay names a main book among the books with every leg, and a ticket only another book has whole ranks
     with the ones no single book has;
+  * a board pricing "the number most books post" takes the number a main book posts (odds.main_number), and
+    basketball's and hockey's shops name each side's own book (the Under named the Over's before);
+  * every board refuses to recommend a price neither main book posts (odds.NOT_MAIN): basketball's gate,
+    football's and baseball's rules (the "book" check, counted in the funnel), hockey's Edge board, the game
+    lines (gamebets.apply_loss_veto), the long shots (no grade), the NBA doubles and the one board's matchup
+    picks and scenarios;
   * `QB_MAIN_BOOKS=off` shops every book again.
 
 Run directly: `python3 tests/test_fanduel_and_draftkings_first.py`
@@ -174,6 +180,143 @@ def test_a_parlay_names_a_main_book_and_ranks_one_only_another_book_has_last():
             assert G.one_book(legs, {"x": 1})["book"] == "BetRivers", "every book again: the one paying most"
     finally:
         G._side_quotes = keep
+
+
+def test_a_board_pricing_the_most_quoted_number_takes_one_a_main_book_posts():
+    groups = {24.5: [_ln("BetRivers", 24.5), _ln("Hard Rock", 24.5), _ln("Caesars", 24.5)],
+              25.5: [_ln("FanDuel", 25.5), _ln("Fliff", 25.5)]}
+    with _Rule():
+        assert O.main_number(groups, key=lambda kv: len(kv[1]))[0] == 25.5
+        assert O.main_number({24.5: groups[24.5]}, key=lambda kv: len(kv[1]))[0] == 24.5, "the field where none does"
+    with _Rule(on=False):
+        assert O.main_number(groups, key=lambda kv: len(kv[1]))[0] == 24.5, "the most-quoted number again"
+    assert O.main_number({}, key=len) is None
+
+
+def test_basketball_and_hockey_name_each_sides_own_book_and_a_main_number():
+    import nba_build
+    import nhl_build
+    lines = [_ln("BetRivers", 24.5, -105, -105), _ln("Hard Rock", 24.5, -102, -118), _ln("Caesars", 24.5),
+             _ln("FanDuel", 25.5, -110, -112), _ln("DraftKings", 25.5, -120, -102)]
+    with _Rule():
+        assert nba_build.best_two_way(lines) == (25.5, -110, -102, "FanDuel", "DraftKings")
+        assert nhl_build.best_price(lines) == (25.5, -110, -102, "FanDuel", "DraftKings")
+    with _Rule(on=False):
+        assert nba_build.best_two_way(lines) == (24.5, -102, -105, "Hard Rock", "BetRivers"), \
+            "the Under names the book quoting the Under's price"
+        assert nhl_build.best_price(lines)[3:] == ("Hard Rock", "BetRivers")
+
+
+def _hoops_prop(**kw):
+    prop = {"player": "X", "team": "BOS", "opponent": "NYK", "market": "pts", "line": 24.5,
+            "over_odds": -110, "under_odds": -110, "book": "FanDuel", "minutes": [34, 33, 35, 36, 34, 33, 35, 34],
+            "values": [26, 24, 30, 22, 27, 25, 29, 23], "is_starter": True, "spread": -4.0, "is_favorite": True,
+            "game_total": 228.0, "rest": "1day"}
+    prop.update(kw)
+    return prop
+
+
+def test_basketballs_gate_refuses_a_price_neither_main_book_posts():
+    from engine.hoops import for_league
+    from engine.nba.pipeline import evaluate_prop
+    tune = for_league("nba")
+    with _Rule():
+        card = evaluate_prop(_hoops_prop(book="BetRivers", under_book="BetRivers"), tune)
+        assert card["kind"] == "near_miss" and any(f.startswith(O.NOT_MAIN) for f in card["fails"]), card
+        card = evaluate_prop(_hoops_prop(), tune)
+        assert not any(f.startswith(O.NOT_MAIN) for f in card.get("fails") or []), card
+        under = evaluate_prop(_hoops_prop(line=26.5, under_book="DraftKings"), tune)
+        over = evaluate_prop(_hoops_prop(line=24.5, under_book="DraftKings"), tune)
+        assert (under["side"], under["book"]) == ("UNDER", "DraftKings"), "the Under is DraftKings' price"
+        assert (over["side"], over["book"]) == ("OVER", "FanDuel")
+    with _Rule(on=False):
+        card = evaluate_prop(_hoops_prop(book="BetRivers", under_book="BetRivers"), tune)
+        assert not any(f.startswith(O.NOT_MAIN) for f in card.get("fails") or [])
+
+
+def test_footballs_and_baseballs_rules_refuse_a_price_neither_main_book_posts():
+    from types import SimpleNamespace as NS
+    from engine.rules import apply_rules
+    from engine.census import GATE_WORDS
+    rec = NS(grade="A", confidence=8.0, edge=0.06, odds=-110, has_market=True, book="Hard Rock")
+    prop = NS(player="P", market="rush_yds", team="AAA", opponent="BBB", injury_status="", status="")
+    game = NS(live=None, date="", kickoff="", injuries=[], weather=None)
+    with _Rule():
+        d = apply_rules(rec, prop, game)
+        book = [c for c in d.checks if c["key"] == "book"]
+        assert not d.recommend and book and not book[0]["passed"], d
+        assert any(w.startswith("Not on FanDuel or DraftKings") for w in d.warnings)
+        assert GATE_WORDS["book"] == O.NOT_MAIN
+        d = apply_rules(NS(**dict(vars(rec), book="DraftKings")), prop, game)
+        assert d.recommend and [c["passed"] for c in d.checks if c["key"] == "book"] == [True], d
+        d = apply_rules(NS(**dict(vars(rec), book="proxy", has_market=False)), prop, game)
+        assert not [c for c in d.checks if c["key"] == "book"], "a proxy line has no book to judge"
+    with _Rule(on=False):
+        assert apply_rules(rec, prop, game).recommend
+    src = (ROOT / "engine" / "mlb" / "rules.py").read_text(encoding="utf-8")
+    assert 'condition("book", "Posted at FanDuel or DraftKings"' in src, "baseball holds it as football does"
+
+
+def test_a_game_line_neither_main_book_posts_is_withdrawn():
+    from engine.gamebets import apply_loss_veto
+    card = {"bet_type": "spread", "team": "AAA", "recommended": True, "grade": "A", "stake_units": 1.0,
+            "book": "BetRivers"}
+    with _Rule():
+        d = apply_loss_veto("nfl", dict(card))
+        assert not d["recommended"] and d["grade"] == "Pass" and d["off_main"], d
+        assert apply_loss_veto("nfl", dict(card, book="FanDuel"))["recommended"]
+        assert apply_loss_veto("nfl", dict(card, book=""))["recommended"], "a team total names no book"
+    with _Rule(on=False):
+        assert apply_loss_veto("nfl", dict(card))["recommended"]
+
+
+def test_the_pick_of_the_day_is_a_main_books_price():
+    from engine import potd
+    src = (ROOT / "engine" / "potd.py").read_text(encoding="utf-8")
+    body = src[src.index("def disqualify("):src.index("def shortfall(")]
+    assert "if book != SHOPPED_BEST and not takes_main(book):\n        return NOT_MAIN" in body
+    assert body.index("return NOT_MAIN") < body.index("return STALE_PRICE"), "asked with the other price refusals"
+    assert potd.SHOPPED_BEST == "best", "the backtest's replayed price names no one book"
+    from engine import potdbacktest
+    assert potdbacktest._row("mlb", "2026-06-01", "A", "B", "A", "B", 0.6, -120, 0.6)["book"] == potd.SHOPPED_BEST
+
+
+def test_hockeys_edge_board_refuses_a_price_neither_main_book_posts():
+    src = (ROOT / "nhl_build.py").read_text(encoding="utf-8")
+    assert 'pick = eh["play"] and not loss_block and not off_main' in src
+    assert "census[NOT_MAIN] = off" in src, "the funnel counts what the book kept off"
+
+
+def test_a_long_shot_neither_main_book_posts_carries_no_grade():
+    from engine import longshots as L
+    from engine import quality as Q
+    keep = Q.longshot_score
+    try:
+        Q.longshot_score = lambda *a, **k: 80
+        args = dict(model_prob=0.30, under_odds=None, opportunities=6.0, opp_target=6.0, primary_reason="",
+                    reasons=[], caveats=[], sport="nfl")
+        with _Rule():
+            on = L.build_pick("X", "AAA", "BBB", "anytime_td", "Anytime TD", "DraftKings", 300, **args)
+            off = L.build_pick("X", "AAA", "BBB", "anytime_td", "Anytime TD", "BetRivers", 300, **args)
+            assert on.grade != "Pass" and off.grade == "Pass", (on.grade, off.grade)
+            assert any(c.startswith("Not on FanDuel or DraftKings") for c in off.caveats)
+        with _Rule(on=False):
+            assert L.build_pick("X", "AAA", "BBB", "anytime_td", "Anytime TD", "BetRivers", 300, **args).grade != "Pass"
+    finally:
+        Q.longshot_score = keep
+
+
+def test_the_nba_doubles_and_the_one_board_take_only_a_main_books_price():
+    from engine import nbadoubles as D
+    rows = [{"player": f"P{i}", "team": "NYK", "game": f"G{i}", "odds": 500, "prob": 0.3, "raw_prob": 0.3,
+             "credible": True, "book": book} for i, book in enumerate(("BetRivers", "FanDuel", "DK"))]
+    with _Rule():
+        assert [r["book"] for r in D.pick(rows)] == ["FanDuel", "DK"]
+    with _Rule(on=False):
+        assert len(D.pick(rows)) == 3
+    src = (ROOT / "engine" / "likelyboard.py").read_text(encoding="utf-8")
+    assert 'if source != "likely" and not takes_main(r.get("book")):' in src
+    assert 'out["off_main"] = off_main' in src
 
 
 if __name__ == "__main__":

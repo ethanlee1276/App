@@ -764,6 +764,12 @@ def build_pick(player: str, team: str, opponent: str, market: str, label: str,
                              data_quality) if credible else 0
     confidence = round(quality / 10.0, 1)
     grade = quality_letter(quality) if (credible and ev > 0) else "Pass"
+    # FANDUEL OR DRAFTKINGS (engine/odds.MAIN_BOOKS, 8 December 2026): a long price neither posts is not one Ethan
+    # can take, so it carries no grade; the card still shows it and says why.
+    from .odds import takes_main, NOT_MAIN
+    if grade != "Pass" and not takes_main(book):
+        grade = "Pass"
+        caveats = caveats + [f"{NOT_MAIN[0].upper()}{NOT_MAIN[1:]} — {book}'s price, so no grade"]
     return LongShot(
         player=player, team=team, opponent=opponent, market=market,
         market_label=label, book=book, odds=odds,

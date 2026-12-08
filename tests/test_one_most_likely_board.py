@@ -43,7 +43,7 @@ def _result(**kw):
 
 def _td(player="Amon-Ra St. Brown", prob=0.52, odds=-115, **kw):
     return {"kind": "td", "player": player, "team": "DET", "opponent": "NYJ", "market": "anytime_td",
-            "side": "YES", "line": 0.5, "odds": odds, "book": "BetMGM", "model_prob": prob,
+            "side": "YES", "line": 0.5, "odds": odds, "book": "FanDuel", "model_prob": prob,
             "implied_prob": 0.50, "rz_chances": 3.1, "implied_total": 27.5, **kw}
 
 

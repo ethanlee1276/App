@@ -909,23 +909,27 @@ def college_lookup(games: list[dict]) -> dict:
 
 
 def best_two_way(lines) -> tuple | None:
-    """Most-quoted line value, best Over and best Under across books."""
+    """(line, over_odds, under_odds, over_book, under_book): the most-quoted line value (among FanDuel's and
+    DraftKings' wherever either posts the prop, `engine.odds.main_number`), best Over and best Under across books.
+
+    EACH SIDE NAMES ITS OWN BOOK (8 December 2026). The card named the Over's book on an Under pick too, beside the
+    Under's price from whichever book paid most for it: "DraftKings -105" on a price FanDuel was quoting."""
     by_line: dict = {}
     for ln in lines:
         if ln.over_odds and ln.under_odds:
             by_line.setdefault(ln.line, []).append(ln)
     if not by_line:
         return None
-    line, quotes = max(by_line.items(), key=lambda kv: len(kv[1]))
+    from engine.odds import bettable_lines, main_number
+    line, quotes = main_number(by_line, key=lambda kv: len(kv[1]))
     # The book named here is the one the card tells a reader to go to, so
     # the sharp reference is dropped before the shop — see
     # `engine.odds.bettable_lines`, and the fallback there for a line
     # only the sharp book quotes.
-    from engine.odds import bettable_lines
     quotes = bettable_lines(quotes)
     over = max(quotes, key=lambda l: l.over_odds)
     under = max(quotes, key=lambda l: l.under_odds)
-    return line, over.over_odds, under.under_odds, over.book
+    return line, over.over_odds, under.under_odds, over.book, under.book
 
 
 def diagnose(league: str, date: str) -> None:
@@ -1914,7 +1918,7 @@ def main() -> None:
             if not two:
                 census["no_real_price"] += 1
                 continue
-            line, over_odds, under_odds, book = two
+            line, over_odds, under_odds, book, under_book = two
             # THE FIELD'S FAIR AT THIS NUMBER, every book quoting it
             # (engine/odds.consensus_fair), journaled beside the pick as the
             # NFL's and MLB's are: the matched CLV reads it at pick time
@@ -2043,7 +2047,7 @@ def main() -> None:
                                 for ln in (getattr(prop, "sharp_lines", None) or [])],
                 "fair_consensus": round(_field[0], 4) if _field else None,
                 "consensus_books": _field[1] if _field else 0,
-                "book": book, "minutes": h["minutes"],
+                "book": book, "under_book": under_book, "minutes": h["minutes"],
                 # The same games with overtime counted at regulation, for the minutes base (step AJS).
                 "minutes_regulation": h.get("minutes_regulation"),
                 "values": h[prop.market], "is_starter": bool(h["starter"]),

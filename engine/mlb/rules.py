@@ -92,6 +92,16 @@ def apply_mlb_rules(rec: Recommendation, prop: MLBProp, game: MLBGame,
                          rec.odds >= config.max_juice,
                          f"{rec.odds:+d}", f"{config.max_juice:+d} or better"))
 
+    # FANDUEL OR DRAFTKINGS (engine/odds.MAIN_BOOKS, 8 December 2026), as `engine.rules.apply_rules` holds it.
+    if rec.has_market:
+        from ..odds import takes_main, NOT_MAIN
+        main = takes_main(rec.book)
+        if not main:
+            recommend = False
+            warnings.append(f"{NOT_MAIN[0].upper()}{NOT_MAIN[1:]} — {rec.book}'s price")
+        checks.append(condition("book", "Posted at FanDuel or DraftKings", main,
+                                rec.book or "no book", "FanDuel or DraftKings"))
+
     # Lineup hold: no bet on a hitter who isn't in a confirmed lineup. A
     # PROJECTED lineup (last game's order, used so the board can price the
     # morning board) gives a hitter a real spot — the game-level flag is what

@@ -69,22 +69,24 @@ class _Slate:
 
 # --- prices -----------------------------------------------------------------
 def best_price(lines, one_sided_ok: bool = False):
-    """(line, over_odds, under_odds, book) at the most-quoted number, best
-    price each side among books a reader can bet. A one-sided quote (the
-    anytime scorer often has no No) is allowed only where `one_sided_ok`."""
-    from engine.odds import bettable_lines
+    """(line, over_odds, under_odds, book, under_book) at the most-quoted number (among FanDuel's and DraftKings'
+    wherever either posts the prop, `engine.odds.main_number`), best price each side among books a reader can bet;
+    each side names the book quoting its price (the Under's named the Over's book before 8 December 2026). A
+    one-sided quote (the anytime scorer often has no No) is allowed only where `one_sided_ok`."""
+    from engine.odds import bettable_lines, main_number
     by: dict = {}
     for ln in lines or []:
         if ln.over_odds and (ln.under_odds or one_sided_ok):
             by.setdefault(float(ln.line), []).append(ln)
     if not by:
         return None
-    line, quotes = max(by.items(), key=lambda kv: (len(kv[1]), -kv[0]))
+    line, quotes = main_number(by, key=lambda kv: (len(kv[1]), -kv[0]))
     quotes = bettable_lines(quotes) or quotes
     over = max(quotes, key=lambda q: q.over_odds)
     unders = [q for q in quotes if q.under_odds]
-    under = max(unders, key=lambda q: q.under_odds).under_odds if unders else None
-    return line, int(over.over_odds), (int(under) if under else None), over.book
+    under = max(unders, key=lambda q: q.under_odds) if unders else None
+    return (line, int(over.over_odds), (int(under.under_odds) if under else None), over.book,
+            (under.book if under else ""))
 
 
 def _lines_dicts(lines) -> list[dict]:
@@ -242,7 +244,7 @@ def price_prop(prop, proj: dict, p: dict, opponent: str, assets: dict, date: str
     got = best_price(prop.lines, one_sided_ok=scorer)
     if not got:
         return None
-    line, over_odds, under_odds, book = got
+    line, over_odds, under_odds, over_book, under_book = got
     fair_over, fair_under = devig_two_way(over_odds, under_odds or 0)
     # THE SHARP BOOK'S PRICE IS THE MARKET when it quoted this number both
     # ways (`_sharp_pair`, 2026-10-29): the side, the haircut and the edge
@@ -254,16 +256,16 @@ def price_prop(prop, proj: dict, p: dict, opponent: str, assets: dict, date: str
         anchor = (f"Market: {sharp[2]}'s price, vig out — {fair_over:.0%} "
                   f"{'yes' if scorer else 'over'} (the other books' best prices say {books_over:.0%})")
     p_over = _p_over(proj, prop.market, line)
-    sides = [("OVER", p_over, over_odds, fair_over)]
+    sides = [("OVER", p_over, over_odds, fair_over, over_book)]
     if under_odds:
-        sides.append(("UNDER", 1.0 - p_over, under_odds, fair_under))
+        sides.append(("UNDER", 1.0 - p_over, under_odds, fair_under, under_book or over_book))
     best = None
-    for side, raw, odds, fair in sides:
+    for side, raw, odds, fair, book in sides:
         win, edge, credible = temper_edge(raw, fair, book or "")
-        cand = (edge, side, raw, win, odds, fair, credible)
+        cand = (edge, side, raw, win, odds, fair, credible, book)
         if best is None or cand[0] > best[0]:
             best = cand
-    edge, side, raw, win, odds, fair, credible = best
+    edge, side, raw, win, odds, fair, credible, book = best
     # WHAT THE RECORD HAS LEARNED, applied as every other board applies it
     # (2026-11-14; Ethan: "make sure ... all of the learning is working ...
     # for every single sport"). This board priced with none of it. The
@@ -398,9 +400,15 @@ def price_prop(prop, proj: dict, p: dict, opponent: str, assets: dict, date: str
     eh = EH.assess_prop(prop.market, side, line, win, fair, edge, odds, book, credible, proj, p,
                         prop.team, opponent, ctx=ctx, teams=teams, league=league,
                         quotes=_lines_dicts(prop.lines), scalpy_pass="; ".join(passes))
-    pick = eh["play"] and not loss_block
+    # FANDUEL OR DRAFTKINGS (engine/odds.MAIN_BOOKS, 8 December 2026): a price neither posts is not a bet Ethan
+    # can take, whatever Edge Hunter makes of it.
+    from engine.odds import takes_main, NOT_MAIN
+    off_main = "" if takes_main(book) else f"{NOT_MAIN} — {book}'s price"
+    pick = eh["play"] and not loss_block and not off_main
     if loss_block:
         reasons.insert(0, loss_block)
+    if off_main:
+        reasons.insert(0, off_main)
     warnings = [] if pick else ([] if credible else ["Our number disagrees with the market by more than we credit"])
     return {
         "player": prop.player, "team": prop.team, "opponent": opponent,
@@ -412,6 +420,8 @@ def price_prop(prop, proj: dict, p: dict, opponent: str, assets: dict, date: str
         "proj_low": round(max(0.0, proj["mean"] - sd), 1), "proj_high": round(proj["mean"] + sd, 1),
         "hit_prob": round(win, 4), "raw_prob": round(raw, 4), "fair_prob": round(fair, 4),
         "loss_pattern": loss_block or "",
+        # An Edge play that neither FanDuel nor DraftKings posts at this price (engine/odds.NOT_MAIN).
+        "off_main": bool(off_main and eh["play"] and not loss_block),
         # The days since his team's last game (1: the second night of a
         # back-to-back), and a skater's projected ice time, journaled so
         # the record can be sliced by them (engine/losspatterns).
@@ -814,6 +824,11 @@ def price_slate(slate: _Slate, games: list[dict], players: dict, league: dict, t
             census["no_real_price"] += 1
             continue
         recs.append(r)
+    # The Edge plays kept off for their book alone, counted where the funnel shows them (engine/odds.NOT_MAIN).
+    from engine.odds import NOT_MAIN
+    off = sum(1 for r in recs if r.get("off_main"))
+    if off:
+        census[NOT_MAIN] = off
     recs.sort(key=lambda x: (x["recommended"], (x.get("edge_hunter") or {}).get("edge_score", 0),
                              x["edge"]), reverse=True)
     return recs, census

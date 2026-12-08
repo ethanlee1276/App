@@ -212,10 +212,11 @@ def _row(sport, date, team, opp, home, away, fair_p, odds, auc):
     — and it keeps the replay from refusing every historical row for
     having started years ago.
     """
+    from .potd import SHOPPED_BEST
     return {"kind": "game", "market": "moneyline", "market_label": "Moneyline",
             "player": f"{team} ML", "team": team, "opponent": opp,
             "matchup": f"{away}@{home}", "side": "", "line": None,
-            "book": "best", "odds": int(odds),
+            "book": SHOPPED_BEST, "odds": int(odds),
             "sharp_anchored": True, "sharp_fair": float(fair_p),
             "model_prob": None, "rank_auc": auc, "bettable": True,
             "injury_status": "", "game_date": str(date), "kickoff": ""}

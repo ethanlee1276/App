@@ -325,10 +325,13 @@ def is_sharp_book(book: str) -> bool:
 #: The price and the number we tell someone to take are FanDuel's or DraftKings', whichever pays more, wherever either
 #: quotes the bet (`main_first`, in every shop below and in the game lines' and scorers' parsers); the other books still
 #: count toward the market's fair price (devig's median) and never win the shop while a main book has the bet. A bet
-#: neither posts falls back to the field for its display, and the boards refuse to recommend it (likely: "not on
-#: FanDuel or DraftKings"). `QB_MAIN_BOOKS=off` shops every book again.
+#: neither posts falls back to the field for its display, and every board refuses to recommend it (NOT_MAIN: Most
+#: Likely, the NFL's, college football's and baseball's rules, the basketball and hockey gates, the long shots).
+#: `QB_MAIN_BOOKS=off` shops every book again.
 MAIN_BOOKS = ("fanduel", "draftkings")
 MAIN_BOOKS_ENV = "QB_MAIN_BOOKS"
+#: The words every board refuses a bet with when neither main book posts it, so the funnels say one thing.
+NOT_MAIN = "not on FanDuel or DraftKings"
 
 
 def main_books_on() -> bool:
@@ -336,9 +339,14 @@ def main_books_on() -> bool:
     return os.environ.get(MAIN_BOOKS_ENV, "").strip().lower() != "off"
 
 
+#: Their short names, as a reader writes them ("DK -110").
+MAIN_SHORT = ("fd", "dk")
+
+
 def is_main_book(book) -> bool:
-    """FanDuel or DraftKings, by key or by title ("fanduel", "FanDuel", "Draft Kings")."""
-    return str(book or "").strip().lower().replace(" ", "").replace("_", "") in MAIN_BOOKS
+    """FanDuel or DraftKings, by key, title or short name ("fanduel", "FanDuel", "Draft Kings", "DK")."""
+    b = str(book or "").strip().lower().replace(" ", "").replace("_", "")
+    return b in MAIN_BOOKS or b in MAIN_SHORT
 
 
 def main_first(items, book=lambda x: getattr(x, "book", "") or ""):
@@ -349,6 +357,18 @@ def main_first(items, book=lambda x: getattr(x, "book", "") or ""):
         return items
     keep = [x for x in items if is_main_book(book(x))]
     return keep or items
+
+
+def main_number(groups: dict, key, book=lambda x: getattr(x, "book", "") or ""):
+    """The ``(number, quotes)`` item of ``groups`` (number → quotes) a board prices: the best by the board's own
+    ``key`` among the numbers a main book posts, wherever one posts any (the rule on), else the best of all. The
+    boards that price "the number most books post" took a number neither FanDuel nor DraftKings had whenever the other
+    books agreed on one, and then priced it at another book. With the rule off this is ``max(groups.items(), key)``
+    exactly. None for no groups."""
+    if not groups:
+        return None
+    on = main_books_on()
+    return max(groups.items(), key=lambda kv: (on and any(is_main_book(book(q)) for q in kv[1]), key(kv)))
 
 
 def takes_main(book) -> bool:

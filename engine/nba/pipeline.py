@@ -354,6 +354,8 @@ def evaluate_prop(prop: dict, tune: LeagueTuning = NBA) -> dict:
     else:
         side, p_model, p_market, odds = ("UNDER", 1 - p_model_over,
                                          mkt_under, under_odds)
+    # The book quoting this side's price (nba_build.best_two_way names each side's).
+    book = (prop.get("under_book") if side == "UNDER" else "") or prop.get("book", "")
 
     # A count read off fewer stored games than his minutes (`hoops.carried`)
     # is a thin sample on the count's own evidence, whatever his minutes say.
@@ -407,7 +409,7 @@ def evaluate_prop(prop: dict, tune: LeagueTuning = NBA) -> dict:
         fails = fails + ["game already started — this is a pre-game model "
                          "and cannot price an in-play market"]
     _block = lp_veto(tune.key, stat, side=side, odds=odds, prob=p_final,
-                     book=prop.get("book"), horizon_days=0,
+                     book=book, horizon_days=0,
                      lead_min=_lead, rest_days=prop.get("rest_days"),
                      proj_minutes=proj_min)
     if _block:
@@ -421,6 +423,11 @@ def evaluate_prop(prop: dict, tune: LeagueTuning = NBA) -> dict:
         fails = fails + ([f"listed {_status} — not expected to play"]
                          if prop.get("restriction") else
                          [f"listed {_status} — held until the lineup confirms"])
+    # FANDUEL OR DRAFTKINGS (engine/odds.MAIN_BOOKS, 8 December 2026): a price neither posts is not a bet Ethan
+    # can take, whatever its edge.
+    from ..odds import takes_main, NOT_MAIN
+    if not takes_main(book):
+        fails = fails + [f"{NOT_MAIN} — {book}'s price"]
     need = required_edge(stat, hold, tune, high_hold_market=stat in HIGH_HOLD_MARKETS)
     # §7 — the star tax. Marquee overs must clear an extra point of
     # required edge (the public's shade is already in the price); a
@@ -451,7 +458,7 @@ def evaluate_prop(prop: dict, tune: LeagueTuning = NBA) -> dict:
         "player": prop["player"], "team": prop.get("team", ""),
         "opponent": prop.get("opponent", ""),
         "market": stat, "market_label": label, "line": line,
-        "side": side, "odds": odds, "book": prop.get("book", ""),
+        "side": side, "odds": odds, "book": book,
         "p_model": round(p_model, 4), "p_market": round(p_market, 4),
         "p_final": p_final, "w": w,
         "break_even": break_even(odds),

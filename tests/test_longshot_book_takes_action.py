@@ -139,8 +139,8 @@ def test_the_nba_prop_board_does_not_quote_the_sharp_book():
              _ln("FanDuel", -105, -108, line=24.5)]
     got = nba_build.best_two_way(lines)
     assert got is not None, "the NBA board found no line at all"
-    _line, over, under, book = got
-    assert book == "FanDuel", book
+    _line, over, under, book, under_book = got
+    assert book == "FanDuel" and under_book == "FanDuel", got
     assert over == -105, over
     assert under == -108, "the sharp book's under was shopped too"
 

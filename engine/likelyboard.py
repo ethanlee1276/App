@@ -1275,7 +1275,9 @@ def build(result: dict, record: dict | None = None, sport: str = "nfl",
     pool: dict = {}
     order = []
     capped: list = []
+    off_main: list = []
     from .likely import HEAVIEST_PRICE
+    from .odds import takes_main
 
     def add(r: dict, source: str, lines=()):
         if not isinstance(r, dict) or r.get("model_prob") is None or (not r.get("player") and r.get("kind") != "game"):
@@ -1288,6 +1290,13 @@ def build(result: dict, record: dict | None = None, sport: str = "nfl",
         if source != "likely" and _past(r.get("odds"), HEAVIEST_PRICE):
             capped.append({"player": r.get("player"), "market": r.get("market"),
                            "odds": r.get("odds"), "source": source})
+            return
+        # FANDUEL OR DRAFTKINGS (engine/odds.MAIN_BOOKS, 8 December 2026): the matchup picks and the touchdown
+        # scenarios carry their own price, and one neither main book posts is not pooled. The main list's rows
+        # passed `likely.admissible`, which asks the same.
+        if source != "likely" and not takes_main(r.get("book")):
+            off_main.append({"player": r.get("player"), "market": r.get("market"), "odds": r.get("odds"),
+                             "book": r.get("book"), "source": source})
             return
         k = key_of(r)
         if k not in pool:
@@ -1599,6 +1608,8 @@ def build(result: dict, record: dict | None = None, sport: str = "nfl",
     out = {"rows": rows, "tiers": tiers, "lanes": lanes, "matchup_source": source,
            "capped": capped, "held": held, "price_trust": trust_stats, "paper_held": paper_held,
            "trend_held": trend_held}
+    if off_main:
+        out["off_main"] = off_main
     if ceiling_stats.get("on") or ceiling_stats.get("error") or ceiling_stats.get("nfl_cap"):
         out["price_ceiling"] = ceiling_stats
     if paper_error:

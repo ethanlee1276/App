@@ -111,7 +111,7 @@ def test_the_raw_bar_does_not_apply_to_a_market_ranked_row():
 
 
 def test_a_model_ranked_row_still_answers_the_raw_refusal():
-    row = {"model_prob": 0.67, "side": "", "odds": -180, "book": "best",
+    row = {"model_prob": 0.67, "side": "", "odds": -180, "book": "DraftKings",
            "implied_prob": 0.64, "fair_prob": 0.64, "engine_raw_prob": 0.40,
            "prob_source": "model", "win_prob": 0.67}
     assert K.admissible(row) == RAW

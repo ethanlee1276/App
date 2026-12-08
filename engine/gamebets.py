@@ -533,13 +533,23 @@ def loss_veto(sport: str, d: dict, g=None, today=None) -> str | None:
 def apply_loss_veto(sport: str, d: dict, g=None) -> dict:
     """Withdraw a game card's recommendation when `loss_veto` names a
     closed slice, with the closure on the card. Shown, never posted, the
-    stale price's rule; the grade and the stake fall to Pass and nothing."""
+    stale price's rule; the grade and the stake fall to Pass and nothing.
+
+    AND WHEN NEITHER MAIN BOOK POSTS ITS PRICE (engine/odds.MAIN_BOOKS, 8 December 2026), the same way: the game
+    lines' parsers take FanDuel's or DraftKings' quote wherever either has the line, so this is a game only other
+    books priced. A team total names no book (`attach_books`) and is for its own checks."""
     block = loss_veto(sport, d, g)
     if block:
         d["recommended"] = False
         d["grade"], d["stake_units"] = "Pass", 0.0
         d["loss_veto"] = block
         d.setdefault("warnings", []).append(block)
+    from .odds import takes_main, NOT_MAIN
+    if d.get("recommended") and not takes_main(d.get("book")):
+        d["recommended"] = False
+        d["grade"], d["stake_units"] = "Pass", 0.0
+        d["off_main"] = True
+        d.setdefault("warnings", []).append(f"{NOT_MAIN[0].upper()}{NOT_MAIN[1:]} — {d.get('book')}'s price")
     return d
 
 

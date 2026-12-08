@@ -515,6 +515,10 @@ def pick(rows: list, per_game: int = PER_GAME, limit: int = LIMIT) -> list:
             continue
         if expected_return(p, odds) < MIN_EV:
             continue
+        # FanDuel's or DraftKings' price, or no pick (engine/odds.MAIN_BOOKS, 8 December 2026).
+        from .odds import takes_main
+        if not takes_main(r.get("book")):
+            continue
         cands.append(r)
     cands.sort(key=lambda r: (-expected_return(float(r["prob"]), int(r["odds"])), -float(r["raw_prob"]),
                               r["player"]))

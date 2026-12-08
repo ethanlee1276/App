@@ -6160,6 +6160,8 @@ const CENSUS_GATE_NAMES = { no_real_price: "no real book price yet",
   health: "an injury designation",
   kelly: "the price already matches our number — no stake",
   lineup: "waiting on the lineup card",
+  // engine/odds.MAIN_BOOKS (8 December 2026): a price neither main book posts.
+  book: "not on FanDuel or DraftKings",
   // Hoops: the two the build drops before the model ever sees them.
   no_history: "no stored game log for this player yet",
   props_built: "props built from history" };

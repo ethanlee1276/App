@@ -677,6 +677,11 @@ def _started(row: dict, now=None) -> bool:
                               row.get("kickoff") or "", now=now)
 
 
+#: The book a replayed row names (`potdbacktest._row`): the harvest's shopped-best price across books, as
+#: `gamebacktest.moneyline_closes(book="best")` stores it.
+SHOPPED_BEST = "best"
+
+
 def disqualify(row: dict, now=None, today=None) -> str:
     """"" if this row could be the pick, else why it can never be today.
 
@@ -744,9 +749,13 @@ def disqualify(row: dict, now=None, today=None) -> str:
     # A sharp book is the reference, never the ticket: Pinnacle does not
     # take US action, so a price quoted there is not a bet Ethan can
     # place. `odds.is_sharp_book` is the same check the ladder makes.
-    from .odds import is_sharp_book
+    from .odds import is_sharp_book, takes_main, NOT_MAIN
     if is_sharp_book(book):
         return "no real market price"
+    # …and the day's one bet is FanDuel's or DraftKings' (odds.MAIN_BOOKS, 8 December 2026). The backtest's
+    # replayed price is the harvest's best across books (SHOPPED_BEST), with no one book to name.
+    if book != SHOPPED_BEST and not takes_main(book):
+        return NOT_MAIN
     if _price_is_stale(row):
         return STALE_PRICE
     odds = row.get("odds")
