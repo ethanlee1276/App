@@ -183,7 +183,8 @@ def test_one_picture_from_the_bar_down():
     assert "background-position: var(--tw-x) 0;" in bar[:bar.index("}")] and "animation: none" in bar[:bar.index("}")]
     assert "html.team-wash body:not(.gp-on) .topbar::before, html.team-wash body:not(.gp-on) .topbar::after { display: none; }" in sec
     assert "html.team-wash .amb-club { display: none; }" in sec, "one picture, page to page"
-    assert "background-attachment: fixed;" in sec[sec.index("html.team-wash .shelf-head {"):], "a sticky heading's ground"
+    # Most Likely's shelf headings stand on the page with no ground of their own (8 December 2026): nothing to dress.
+    assert "html.team-wash .shelf-head" not in sec
     # The light theme's own tokens stay as they were: the game page resets every one of them to night.
     light = CSS[CSS.index(':root[data-theme="light"] {'):]
     assert "--tw-" not in light[:light.index("\n}")]

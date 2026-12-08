@@ -9,6 +9,10 @@ Now a row has no ground of its own where it stands in the page; pinned under the
 (app.js pinRows sets .pinned), it takes the bar's own ground: the bar's colour, or, under a club's wash, the same
 picture the bar and the page wear, cut where the row stands, so the bar simply runs on. No blur (the top bar's rule).
 
+Beside a pick (body.two-pane, the open wide screen's list and detail) each list scrolls in its own pane, and a row
+held there stood a bar's depth down inside the pane over the first cards: there it goes with its list. Most Likely's
+shelf headings lose their black ground too: held at the top of the screen under the bar, they only ever showed it.
+
 Run directly: `python3 tests/test_the_pinned_rows_wear_the_page.py` (QB_BROWSER_TESTS=1 for the browser checks).
 """
 import io
@@ -37,7 +41,9 @@ def test_a_row_has_no_ground_at_rest_and_the_bars_own_once_pinned():
     at = head.index(".picks-switch, .subnav-wrap {")
     rule = head[at:head.index("}", at)]
     assert "background" not in rule and "border-image" not in rule, "no ground where the row stands in the page"
-    assert "--pin-l: 0px; --pin-r: 0px;" in rule, "the offsets the script writes, defined (tests/test_design_tells.py)"
+    # The offsets the script writes, defined (tests/test_design_tells.py), one to a line (tests/test_chroma.py reads a
+    # declaration at the start of its line).
+    assert "--pin-l: 0px;\n  --pin-r: 0px;" in rule
     block = _block()
     # Pinned, one layer behind the tabs wearing what the bar wears: its colour, the Duo's glass, the iPhone app's
     # ground, or the club's picture cut where the row stands; to both edges of the screen where the bar reaches them.
@@ -61,11 +67,32 @@ def test_the_page_says_when_a_row_is_pinned_and_moves_nothing():
     fn = APP[i:APP.index("\n}\n", i)]
     assert "const on = !!r && moved && r.top <= under + 1;" in fn
     assert "el.classList.toggle(\"pinned\", on)" in fn and "style.top" not in fn and "transform" not in fn
+    # Beside a pick the lists scroll in their panes and the window does not: nothing is pinned there.
+    assert 'const moved = (window.scrollY || 0) > 0 && !document.body.classList.contains("two-pane");' in fn
     init = APP[APP.index("function initPinRows() {"):]
     init = init[:init.index("\n}\n")]
     assert 'addEventListener("scroll", pinRowsSoon, { passive: true });' in init
     assert "new MutationObserver(pinRowsSoon).observe(main, { childList: true, subtree: true });" in init
+    # Opening a pick beside its board may draw nothing new where the row is: the body's class is read as well.
+    assert 'observe(document.body, { attributes: true, attributeFilter: ["class"] });' in init
     assert "initHeaderTuck();\ninitPinRows();" in APP
+
+
+def test_beside_a_pick_a_row_goes_with_its_list():
+    tail = CSS[CSS.index("/* Beside a pick (body.two-pane: on an open wide screen held by a finger"):]
+    assert tail.split("*/", 1)[1].lstrip().startswith(
+        "body.two-pane .view :is(.picks-switch, .subnav-wrap) { position: static; }")
+    # The panes are the views themselves, each scrolling on its own (styles.css "LIST BESIDE DETAIL").
+    assert "body.two-pane .view.pane-list, body.two-pane .view.active { position: sticky; top: var(--topbar-h);" in CSS
+
+
+def test_the_shelf_headings_stand_on_the_page():
+    at = CSS.index("\n.shelf-head {")
+    rule = CSS[at:CSS.index("}", at)]
+    assert "position: sticky" not in rule and "background" not in rule, rule
+    assert "html.team-wash .shelf-head" not in CSS, "no ground to dress"
+    assert ".likely-top .shelf-head { padding-top: 0; }" in CSS
+    assert "The heading is sticky so the" not in CSS and "do not stick" not in CSS
 
 
 def _diff(a, b):
@@ -149,6 +176,62 @@ def test_in_a_browser_the_rows_wear_the_page_on_a_phone_and_a_wide_screen():
         assert plain["pinned"] and plain["ground"] == plain["barBg"], f"{size}: the bar's own ground: {plain}"
         assert not rest["ground"], f"{size}: no layer at rest: {rest}"
         assert not g["errors"], g["errors"]
+
+
+def test_in_a_browser_beside_a_pick_the_board_s_row_never_covers_its_cards():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    from playwright.sync_api import sync_playwright
+    import rendercheck
+    from test_every_page_opens_clean import _board
+    body = json.dumps(_board())
+    probe = """() => { const pane = document.querySelector('.view.pane-list');
+      const t = pane && pane.querySelector('.picks-switch');
+      const p = pane ? pane.getBoundingClientRect() : null, r = t ? t.getBoundingClientRect() : null;
+      return {two: document.body.classList.contains('two-pane'), pane: pane && pane.id,
+              scroll: pane ? pane.scrollTop : 0, paneTop: p && p.top, rowTop: r && r.top, rowBottom: r && r.bottom,
+              pos: t && getComputedStyle(t).position, pinned: !!t && t.classList.contains('pinned')}; }"""
+    srv, port = rendercheck._serve()
+    try:
+        with sync_playwright() as pw:
+            kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]}
+            if os.path.exists("/opt/pw-browsers/chromium"):
+                kw["executable_path"] = "/opt/pw-browsers/chromium"
+            browser = pw.chromium.launch(**kw)
+            try:
+                # A wide screen held by a finger: app.js TWO_PANE_MQ.
+                ctx = browser.new_context(viewport={"width": 1100, "height": 760}, has_touch=True,
+                                          service_workers="block")
+                page = ctx.new_page()
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)[:200]))
+                page.add_init_script("try { localStorage.setItem('qb-seen-intro', '1'); localStorage.setItem("
+                                     "'qb_intro_v1', '1'); localStorage.setItem('qb.tour', 'done'); } catch (e) {}")
+                page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
+                for pat in ("**/api/recommendations*", "**/data/recommendations*.json*"):
+                    page.route(pat, lambda r: r.fulfill(status=200, content_type="application/json", body=body))
+                page.goto(f"http://127.0.0.1:{port}/index.html?sport=nfl#likely", wait_until="load")
+                page.wait_for_function("() => typeof pinRows === 'function'", timeout=20000)
+                page.wait_for_timeout(1200)
+                page.click("#view-likely .ob-card")
+                page.wait_for_function("() => document.body.classList.contains('two-pane')", timeout=10000)
+                page.wait_for_timeout(500)
+                opened = page.evaluate(probe)
+                page.evaluate("document.querySelector('.view.pane-list').scrollTop = 700")
+                page.wait_for_timeout(400)
+                scrolled = page.evaluate(probe)
+                ctx.close()
+            finally:
+                browser.close()
+    finally:
+        srv.shutdown()
+    assert opened["two"] and opened["pane"] == "view-likely", opened
+    assert opened["pos"] == "static" and not opened["pinned"], opened
+    assert scrolled["scroll"] >= 600, scrolled
+    # Gone up with the list, out of the pane's sight: nothing of it left over the cards.
+    assert scrolled["rowBottom"] <= scrolled["paneTop"] + 1 and not scrolled["pinned"], scrolled
+    assert not errors, errors
 
 
 if __name__ == "__main__":

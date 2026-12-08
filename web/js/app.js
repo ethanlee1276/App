@@ -27034,14 +27034,16 @@ function initHeaderTuck() {
    ugly". A tab row that holds under the bar has no ground of its own until it is pinned there with the page moving
    under it: then `.pinned`, with where it stands across the screen (--pin-l, --pin-r) for the club's picture to be cut
    there. Read a frame after a scroll, a resize or a new draw in the page, once each: a rectangle per row in view, and
-   a class and two numbers written only when they change. Nothing moves a row: the stylesheet's sticky does. */
+   a class and two numbers written only when they change. Nothing moves a row: the stylesheet's sticky does. Beside a
+   pick (body.two-pane) each list scrolls in its own pane and its row goes with it, so none is pinned there; the body's
+   class is watched too, as opening a pick beside its board may draw nothing new in the page that holds the row. */
 const PIN_ROWS = ".picks-switch, .subnav-wrap";
 let _pinRaf = 0;
 function pinRows() {
   _pinRaf = 0;
   const bar = document.querySelector(".topbar");
   const under = bar ? bar.getBoundingClientRect().bottom : 0;
-  const moved = (window.scrollY || 0) > 0;
+  const moved = (window.scrollY || 0) > 0 && !document.body.classList.contains("two-pane");
   const wide = document.documentElement.clientWidth;
   document.querySelectorAll(PIN_ROWS).forEach((el) => {
     const r = el.getClientRects().length ? el.getBoundingClientRect() : null;
@@ -27060,6 +27062,7 @@ function initPinRows() {
   const main = document.querySelector("main");
   if (main && typeof MutationObserver === "function") {
     new MutationObserver(pinRowsSoon).observe(main, { childList: true, subtree: true });
+    new MutationObserver(pinRowsSoon).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   }
   pinRowsSoon();
 }

@@ -2137,19 +2137,18 @@ span.pr-res { margin: 6px 0 2px; }
    The board used to be a single card grid sorted by probability. It is
    now a stack of shelves, each with its own grid, because a person
    opening an NFL slate is shopping for touchdowns or catches or rushing
-   and was re-deriving those groups by eye. The heading is sticky so the
-   shelf you are scrolling stays named. */
+   and was re-deriving those groups by eye. */
 .likely-shelf { margin: 0 0 30px; }
 .likely-shelf:last-child { margin-bottom: 8px; }
+/* The heading stood on the page's black and held at the top of the
+   screen, where the bar has held still since 7 December (THE TABS HOLD
+   STILL), so it held out of sight and only its black slab showed, a band
+   across the page's light (Ethan, 8 December 2026: "this black solid bar is
+   really ugly"). It is a heading in the page now, on the page's own ground. */
 .shelf-head {
   display: flex; align-items: baseline; justify-content: space-between;
   gap: 12px; flex-wrap: wrap;
-  position: sticky; top: 0; z-index: 2;
   padding: 8px 0 6px;
-  /* A flat token, not a gradient: the design system routes every
-     gradient through a token (tests/test_newlook.py), and a solid page
-     background is what a sticky heading needs anyway. */
-  background: var(--bg);
 }
 .shelf-title {
   font-size: var(--fs-lg); font-weight: 700; margin: 0;
@@ -2162,16 +2161,11 @@ span.pr-res { margin: 6px 0 2px; }
 /* The shelf's own card grid. `.cards` already supplies the columns; this
    only removes the gap the section wrapper would otherwise double up. */
 .likely-shelf .cards { margin-top: 0; }
-@media (max-width: 640px) {
-  /* Sticky headings stack badly on a phone once two of them are in view
-     at once, and the shelf titles are short enough to scan without it. */
-  .shelf-head { position: static; background: none; }
-}
 
 /* Most Likely on the main board — the same shelves, capped.
 
    Tighter than the full page: this is a preview under Tonight's picks,
-   so the shelf headings do not stick and the bands sit closer. */
+   so the bands sit closer. */
 .likely-top .likely-shelf { margin-bottom: 18px; }
 /* The compact likelihood ROWS — the preview and the Tonight tab. One
    line a pick: face, name, the bet, the price, the probability. The
@@ -2201,7 +2195,7 @@ span.pr-res { margin: 6px 0 2px; }
   opacity: .8; }
 .ml-tier.t-slight { color: var(--text-mute); opacity: 1; }
 .ml-row .hd-num { flex: 0 0 auto; }
-.likely-top .shelf-head { position: static; background: none; padding-top: 0; }
+.likely-top .shelf-head { padding-top: 0; }
 .likely-top .shelf-title { font-size: var(--fs-md); }
 .likely-top-more { margin: 2px 0 26px; }
 
@@ -11359,12 +11353,6 @@ html.team-wash body:not(.gp-on) .topbar {
 html.team-wash body:not(.gp-on) .topbar::before, html.team-wash body:not(.gp-on) .topbar::after { display: none; }
 html.team-wash body:not(.gp-on) .sportbar { background: transparent; }
 html.team-wash .amb-club { display: none; }
-/* A heading that sticks as its shelf scrolls (Most Likely) covers what passes under it, so it
-   keeps a ground: the same picture, fixed to the screen. Where a phone draws a fixed ground as
-   a scrolling one (an iPhone), the heading wears the top of the picture, as it does stuck. */
-html.team-wash .shelf-head {
-  background: var(--tw-shade), var(--tw-wash), var(--bg);
-  background-size: 100vw 100vh; background-repeat: no-repeat; background-attachment: fixed; }
 /* Follow on a team's band is the night's in either theme, as the band is (more.css .tm-band, where
    Wear these everywhere beside it is styled): the light theme's deeper gold read dark on the club's colour. */
 .tm-band .fav-btn, .tm-band .fav-btn:hover { color: var(--night-text); background: color-mix(in oklab, var(--night-3) 40%, transparent); }
@@ -11383,7 +11371,8 @@ html.team-wash .shelf-head {
   position: sticky; top: var(--topbar-h); z-index: 30;
   padding-top: 6px; padding-bottom: 6px;
   /* Where the row stands across the screen once pinned (app.js pinRows writes them inline). */
-  --pin-l: 0px; --pin-r: 0px;
+  --pin-l: 0px;
+  --pin-r: 0px;
 }
 .picks-switch { margin-bottom: 8px; }
 /* THE PINNED ROWS WEAR THE PAGE (8 December 2026). Ethan, the Picks switch and the Report Picks tabs circled on two
@@ -11426,3 +11415,9 @@ html.team-wash body:not(.gp-on) :is(.picks-switch, .subnav-wrap).pinned::before 
     background-position: 0 calc(-1 * var(--topbar-h));
   }
 }
+/* Beside a pick (body.two-pane: on an open wide screen held by a finger, the board stays on the left while the pick
+   opens on the right; app.js paneSplit), each side scrolls in a pane of its own under the bar and the league row, which
+   hold. There a tab row keeps its place at the head of its list and goes with it: held, it stood a bar's depth down
+   inside the pane (a pane counts its own top from its padding), over the first cards, with the list running past
+   above it. */
+body.two-pane .view :is(.picks-switch, .subnav-wrap) { position: static; }
