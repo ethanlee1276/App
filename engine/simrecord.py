@@ -228,6 +228,26 @@ def grade_defense(sim: dict, lines: dict) -> list:
     return out
 
 
+def unplayed_minutes(sim: dict, lines: dict) -> dict:
+    """``{side: [men, minutes]}``: the men a basketball game's sims gave minutes (their mean) who have no line in the
+    box score, so did not play, and those minutes, by side; {} for a game whose players carry no minutes line. The
+    graded lines are the men who played, so minutes the sims spread to men who sat run every graded line low
+    (college basketball's record ran over its ranges, 8 December 2026: simfit's `unplayed` says by how much)."""
+    out: dict = {}
+    for p in sim.get("players") or []:
+        q = (p.get("lines") or {}).get("min")
+        if not isinstance(q, dict):
+            continue
+        v = q.get("mean") if q.get("mean") is not None else q.get("p50")
+        if v is None:
+            continue
+        o = out.setdefault(str(p.get("side") or ""), [0, 0.0])
+        if lines.get(name_key(p.get("name"))) is None:
+            o[0] += 1
+            o[1] = round(o[1] + float(v), 1)
+    return out
+
+
 def grade_game(sim: dict, final: dict, lines: dict | None = None, key: str = "") -> dict:
     """A finished game's row. ``final``: {"away": points, "home": points}; ``lines``: {name_key(player):
     {market: value}} off the game's box score, both clubs (None while it has not landed: the game's own
@@ -264,6 +284,9 @@ def grade_game(sim: dict, final: dict, lines: dict | None = None, key: str = "")
     if lines:
         players, tds = grade_players(sim, lines)
         row["players"], row["tds"] = players, tds
+        gone = unplayed_minutes(sim, lines)
+        if gone:
+            row["unplayed"] = gone
         row["defense"] = grade_defense(sim, lines)
         props = []
         for pr in sim.get("props") or []:

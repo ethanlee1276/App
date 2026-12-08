@@ -438,7 +438,10 @@ built; the club rate stands.
    College basketball's lines run LOW on the same record (minutes 1.6% under and 15.8% over on 246 lines, points 3.3%
    and 11.8%, rebounds 0.8% and 12.2%): a lean, not a width. From 8 December the record keeps the minutes each man
    was given (simrecord, `target_min`) and the fit reports starters and the bench apart with each group's median miss
-   (simfit `roles`, on the heartbeat), to say whether the board's minutes or the engine's rotation runs low.
+   (simfit `roles`, on the heartbeat), to say whether the board's minutes or the engine's rotation runs low. A third
+   cause is the record's own: it grades only the men with a box-score line (the men who played), so minutes the sims
+   gave a man who sat run every graded line low; the record now counts them by side (simrecord.unplayed_minutes) and
+   the fit reports them a team-game (simfit `unplayed`: team-games, men, minutes). Read all three at 40 games.
 2b. The NFL's winners hold the ball longer than the league's. With the tempo by the score now the league's
    (3 December) a sim winner still runs more plays (plays and the margin +0.21-0.23, the league's +0.07): its
    possession tracks the margin +0.56 (the league's +0.31) and its snaps a drive +0.27 (+0.11), though the

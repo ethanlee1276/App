@@ -150,6 +150,30 @@ def test_the_record_keeps_the_minutes_each_man_was_given():
     assert by[("A Starter", "min")]["target_min"] == 33.5 and by[("A Starter", "pts")]["target_min"] == 33.5
     assert "target_min" not in by[("No Minutes", "pts")]
 
+def test_the_minutes_the_sims_gave_men_who_sat_are_counted_by_side():
+    """The graded lines are the men who played: minutes the sims spread to a man who sat run every graded line
+    low, so the record counts them by side and the fit reports them a team-game (8 December 2026)."""
+    sim = {"league": "cbb", "players": [
+        {"name": "Starter", "side": "home", "lines": {"min": {"p10": 28, "p50": 33, "p90": 37, "mean": 32.8}}},
+        {"name": "Walk On", "side": "home", "lines": {"min": {"p10": 0, "p50": 3, "p90": 7, "mean": 3.4}}},
+        {"name": "Sat Out", "side": "home", "lines": {"min": {"p10": 1, "p50": 5, "p90": 9}}},
+        {"name": "Guard", "side": "away", "lines": {"min": {"p10": 25, "p50": 30, "p90": 35, "mean": 30.1}}},
+        {"name": "Kicker", "side": "away", "lines": {"pass_yds": {"p10": 0, "p50": 0, "p90": 0}}}]}
+    lines = {REC.name_key("Starter"): {"min": 36}, REC.name_key("Guard"): {"min": 31}}
+    assert REC.unplayed_minutes(sim, lines) == {"home": [2, 8.4], "away": [0, 0.0]}
+    row = REC.grade_game(dict(sim, spread=-3.0, total=140.0), {"away": 60, "home": 70}, lines)
+    assert row["unplayed"] == {"home": [2, 8.4], "away": [0, 0.0]}
+    assert "unplayed" not in REC.grade_game(dict(sim, players=sim["players"][-1:]), {"away": 1, "home": 2},
+                                            {REC.name_key("Kicker"): {"pass_yds": 0}}), "no minutes, no count"
+    rows = _rows(4, 1.0, stat="min")
+    for r, gone in zip(rows, ({"home": [2, 8.4], "away": [0, 0.0]}, {"home": [1, 2.0], "away": [1, 6.0]})):
+        r["unplayed"] = gone
+    fit = SF.fit_league(rows, "cbb", version=1)
+    assert fit["unplayed"] == [4, 1.0, 4.1] and SF.note(fit)["unplayed"] == [4, 1.0, 4.1]
+    assert SF.widths(fit) == SF.widths({k: v for k, v in fit.items() if k != "unplayed"}), "reported, never applied"
+    assert "unplayed" not in SF.fit_league(_rows(4, 1.0, stat="min"), "cbb", version=1)
+
+
 def test_a_league_s_fit_reads_its_own_stats_and_its_current_engine():
     rows = _rows(80, 1.2, version=2) + _rows(80, 0.8, version=1, seed=9)
     rows[0]["players"].append({"name": "X", "stat": "pass_yds", "p10": 100, "p50": 200, "p90": 300, "actual": 900})

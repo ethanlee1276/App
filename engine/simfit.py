@@ -190,7 +190,23 @@ def fit_league(rows: list, league: str, version=None) -> dict:
     out = {"league": league, "version": version, "games": len(use), "stats": stats, "game": game}
     if roles:
         out["roles"] = roles
+    gone = _unplayed(use)
+    if gone:
+        out["unplayed"] = gone
     return out
+
+
+def _unplayed(rows: list) -> list:
+    """``[team-games, men, minutes]``: a basketball side's men the sims gave minutes who did not play and those
+    minutes, a team-game on average, over the rows that carry them (simrecord.unplayed_minutes); [] elsewhere."""
+    n = men = mins = 0.0
+    for r in rows:
+        for v in (r.get("unplayed") or {}).values():
+            try:
+                men, mins, n = men + int(v[0]), mins + float(v[1]), n + 1
+            except (TypeError, ValueError, IndexError):
+                continue
+    return [int(n), round(men / n, 2), round(mins / n, 2)] if n else []
 
 
 def _roles(rows: list, league, want) -> dict:
@@ -283,7 +299,9 @@ def note(fit: dict | None) -> dict:
             "tails": {st: [int(r.get("n") or 0), r.get("below"), r.get("above")] for st, r in stats.items()
                       if r and r.get("n") and r.get("below") is not None},
             # basketball's starters and bench apart: [lines, under, over, the median miss] (`_roles`)
-            **({"roles": fit["roles"]} if fit.get("roles") else {})}
+            **({"roles": fit["roles"]} if fit.get("roles") else {}),
+            # and the minutes the sims gave men who sat: [team-games, men, minutes] a side (`_unplayed`)
+            **({"unplayed": fit["unplayed"]} if fit.get("unplayed") else {})}
 
 
 # ---- the fit's file ------------------------------------------------------------------------------------------------
