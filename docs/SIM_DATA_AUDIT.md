@@ -766,6 +766,14 @@ built; the club rate stands.
    NBA's 0.23 and 0.19; college's BUILT 7 December, 2f), and an NBA starter's minutes back to the league's 0.167 of
    themselves (the sims' 0.197), his rates carrying their own night. The whistle and the NBA's pace add to the total's
    spread, which the NBA's closes already find too wide (2f), so they wait.
+   The starter's minutes read again on 8 December and left (scratch nbamin/league.py, league2.py, sims.py, sims2.py):
+   the league's 2025-26 starters (28 minutes or more over their last 15) swing 0.183 of their own recent mean, the
+   sims' 0.199 on the suite's match at two prices; but what the props read already spreads as the league's, each
+   stat's variance over its mean against the league's less the noise of a 15-game mean (about 7%): points 2.74 and
+   2.81 (the league's 2.98 and 2.79 by band of the mean), rebounds 1.11-1.37 (1.13-1.33), assists 1.13-1.14
+   (1.10-1.24), threes 1.05 (1.09). A narrower minute moves the props only with a rate night put back beside it,
+   which brings them where they are; the record's rebounds and assists read wide on 81 lines, where a count's ties at
+   its 10th and 90th make misses rarer than one in ten. Nothing to build.
 2h. Football's snaps a side. The NFL's two sides' snaps run together -0.29 in the sims against the league's -0.55
    (2022-25 regular seasons, each team's game against its own season and the opponent's), a side's snaps move 0.136 of
    themselves against 0.126, and a side that throws more than it runs varies its throws 0.216 of their average against
