@@ -1123,7 +1123,8 @@ const GP_FILL_WORDS = {
   scorers: { report: "our researched scorers", stand_in: "with a stand-in scorer" },
 };
 function gpKindWord(kind, sport) {
-  if (GP_KIND[kind]) return GP_KIND[kind];
+  // hockey's SGPX scorer tickets are goal scorer parlays (engine/sgpx SCORER_WORDS, every league since 8 December)
+  if (GP_KIND[kind]) return sport === "nhl" ? GP_KIND[kind].replace("touchdown", "goal scorer") : GP_KIND[kind];
   return ["nfl", "cfb"].includes(sport) ? "Touchdown pairs" : sport === "nhl" ? "Goal-scorer pairs" : "Scorer pairs";
 }
 function gpDay(d) {

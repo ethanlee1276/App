@@ -166,6 +166,11 @@ function bpCardHTML(row, n, kind, sport) {
 const BP_SGPX_KINDS = { twos: ["props2", "tds2"], threes: ["props", "tds"] };
 const BP_SGPX_WORD = { props: "parlay", tds: "touchdown parlay", props2: "two-leg parlay",
                        tds2: "two-leg touchdown parlay" };
+// …in its league's words: a hockey scorer ticket is a goal scorer parlay (engine/sgpx SCORER_WORDS, the entry's
+// ``scorer``; every league since 8 December 2026).
+function bpSgpxWord(e, k) {
+  return String(BP_SGPX_WORD[k] || "parlay").replace("touchdown", (e && e.scorer) || "touchdown");
+}
 let _bpSgpxSize = "twos";
 function bpSgpxRows(d, size) {
   const rows = [];
@@ -176,8 +181,10 @@ function bpSgpxRows(d, size) {
 }
 function bpSgpxCardHTML(row, n) {
   const { e, k, t } = row;
-  const title = `SGPX ${e.day ? "day " : ""}${BP_SGPX_WORD[k] || "parlay"} ${row.n}`;
-  const where = e.day ? `${e.label}’s games` : `Kickoff ${e.label}`;
+  const title = `SGPX ${e.day ? "day " : ""}${bpSgpxWord(e, k)} ${row.n}`;
+  // A day ticket says what it is (Ethan, 8 December: "I'm just confused on what they are"): its legs span the day's
+  // kickoff windows and it posts with the first, so a later game's legs are picked before that game posts its own.
+  const where = e.day ? `Across ${e.label}’s kickoff windows · posted with the first` : `Kickoff ${e.label}`;
   const ob = t.one_book || {};
   return `<article class="bp-card">
     <div class="bp-head">

@@ -240,7 +240,7 @@ def test_sgpx_ranks_its_two_leg_and_three_leg_tickets_each_on_its_own():
         i = PAGE.index(name)
         return PAGE[i:PAGE.index(end, i) + len(end)]
     lib = "\n".join([piece("const BP_SGPX_KINDS = ", "};"), piece("const BP_SGPX_WORD = ", "};"),
-                     piece("function bpSgpxRows(d, size) {", "\n}")])
+                     piece("function bpSgpxWord(e, k) {", "\n}"), piece("function bpSgpxRows(d, size) {", "\n}")])
     leg = lambda p: {"player": "X", "p": p}                                         # noqa: E731
     t = lambda joint, n, book=None: {"joint": joint, "legs": [leg(0.7)] * n,        # noqa: E731
                                      **({"one_book": {"book": book}} if book else {})}
@@ -253,7 +253,7 @@ def test_sgpx_ranks_its_two_leg_and_three_leg_tickets_each_on_its_own():
       const d = {{sgpx: {_json.dumps(sg)}}};
       const brief = (rows) => rows.map((r) => [r.k, r.t.joint, r.n]);
       console.log(JSON.stringify({{twos: brief(bpSgpxRows(d, "twos")), threes: brief(bpSgpxRows(d, "threes")),
-        words: BP_SGPX_WORD}}));"""
+        words: BP_SGPX_WORD, hockey: bpSgpxWord({{scorer: "goal scorer"}}, "tds2"), football: bpSgpxWord({{}}, "tds")}}));"""
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as fh:
         fh.write(prog)
         path = fh.name
@@ -266,7 +266,9 @@ def test_sgpx_ranks_its_two_leg_and_three_leg_tickets_each_on_its_own():
     assert got["twos"] == [["props2", 0.41, 2], ["props2", 0.5, 1], ["props2", 0.45, 1], ["tds2", 0.2, 1]], got["twos"]
     assert got["threes"] == [["tds", 0.12, 1], ["props", 0.33, 1], ["props", 0.3, 1]], got["threes"]
     assert got["words"]["props2"] == "two-leg parlay" and got["words"]["tds2"] == "two-leg touchdown parlay"
-    assert 'const title = `SGPX ${e.day ? "day " : ""}${BP_SGPX_WORD[k] || "parlay"} ${row.n}`;' in PAGE
+    # each league's scorer in its own words (engine/sgpx SCORER_WORDS; every league since 8 December 2026)
+    assert got["hockey"] == "two-leg goal scorer parlay" and got["football"] == "touchdown parlay", got
+    assert 'const title = `SGPX ${e.day ? "day " : ""}${bpSgpxWord(e, k)} ${row.n}`;' in PAGE
     assert 'data-bp-sgpx-size="${k}"' in PAGE and "_bpSgpxSize = b.dataset.bpSgpxSize;" in PAGE
     assert '[["twos", "Two-leg", sg2.length], ["threes", "Three-leg", sg3.length]]' in PAGE
     rp = (ROOT / "web" / "js" / "reportpicks.js").read_text(encoding="utf-8")

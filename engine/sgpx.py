@@ -63,6 +63,15 @@ window posts from the games that have posted, MIN_GAMES of them or more, and nam
 (``left_out``); their own picks post as usual. The day's tickets post then too, a first-window game still waiting
 read as a later game is: its legs as built, and said so.
 
+EVERY LEAGUE (8 December 2026; Ethan: "Also add sgpx parlays too all other sports"). Every league whose games post
+their own parlays (engine/gameparlays.SPORTS: the NBA, college basketball, the WNBA, the NHL and MLB beside the two
+football leagues) gets its windows' tickets and its day's, read off each game's posted parlays the same way. A
+league's scorer tickets are its scorer pairs' (gameparlays.SCORER_MARKETS: hockey's goal scorers, named so on every
+card, SCORER_WORDS); a league with none (basketball's books post no scorer) makes player-prop tickets only. Its games
+post their parlays POST_LEAD_DEFAULT before tip with no inactives to wait for, so a day ticket's later legs say they
+were picked before that game posted its own (EARLY_DEFAULT). No two legs a book will not take on one ticket share one,
+across games too (parlays.books_refuse: a steals under and a blocks under).
+
 Off without a deploy: ``sudo ./deploy/setenv.sh QB_SGPX off``.
 """
 
@@ -74,7 +83,9 @@ import json
 import os
 from pathlib import Path
 
-SPORTS = ("nfl", "cfb")
+SPORTS = ("nfl", "cfb", "nba", "cbb", "wnba", "nhl", "mlb")
+#: A league's scorer on its scorer tickets' cards (gameparlays.SCORER_MARKETS): touchdowns in football, goals in hockey.
+SCORER_WORDS = {"nfl": "touchdown", "cfb": "touchdown", "nhl": "goal scorer"}
 KEY = "sgpx"
 ENV = "QB_SGPX"
 SLOT_SPAN_MIN = 45
@@ -116,6 +127,26 @@ NOTE = ("Each SGPX ticket joins our strongest picks from different games in this
         "game's own report posted. Legs from different games are counted as unrelated; two legs from one game are "
         "counted the way that game's own parlays count them. Tracked and graded on the record at the price each "
         "card says to take it at, staked at nothing.")
+
+
+def scorer_word(sport: str) -> str:
+    """A league's scorer as its cards name it (SCORER_WORDS): "touchdown", "goal scorer"."""
+    return SCORER_WORDS.get(str(sport or "").lower(), "touchdown")
+
+
+def title_of(kind: str, day: bool = False, sport: str = "nfl") -> str:
+    """A kind's card name in a league (TITLES, DAY_TITLES): "SGPX goal scorer parlay" in hockey."""
+    return (DAY_TITLES if day else TITLES).get(kind, "SGPX parlay").replace("touchdown", scorer_word(sport))
+
+
+#: A league's scorers in its headings (HEADS says football's "touchdown scorers").
+SCORER_HEADS = {"nhl": "goal scorers"}
+
+
+def head_of(kind: str, sport: str = "nfl") -> str:
+    """A kind's heading in a league (HEADS): "Goal scorers from different games" in hockey."""
+    w = SCORER_HEADS.get(str(sport or "").lower(), "touchdown scorers")
+    return HEADS[kind].replace("Touchdown scorers", w[0].upper() + w[1:]).replace("touchdown scorers", w)
 
 
 def early_words(sport: str) -> str:
@@ -203,6 +234,10 @@ def ticket(sport: str, legs: list[dict], by_game: dict, memo: dict | None = None
     for leg in legs:
         pieces.setdefault(leg.get("sgpx_game") or "", []).append(leg)
     if len(pieces) < MIN_GAMES or max(len(v) for v in pieces.values()) > MAX_PER_GAME:
+        return None
+    # A PAIR NO BOOK TAKES ON ONE TICKET, from one game or two (parlays.books_refuse: a steals under beside a blocks
+    # under). The same-game pieces ask it too (gameparlays.ticket); legs from different games were asked nothing.
+    if any(P.books_refuse(a, b) for a, b in itertools.combinations(legs, 2)):
         return None
     joint, links, best = 1.0, [], 1.0
     for game, piece in pieces.items():
@@ -507,15 +542,17 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
             entries.append(dict(e, posted=True))
         if made and path:
             write_kept(path, kept, now)
-        # Each slot as a report draws it (`section`), for the Report Picks page's SGPX tab.
+        # Each slot as a report draws it (`section`), for the Report Picks page's SGPX tab, in its league's words
+        # (the pages name a scorer ticket by ``scorer``).
         for e in entries:
+            e["sport"], e["scorer"] = sp, scorer_word(sp)
             sec = section([e])
             if sec:
                 e["blocks"] = sec["blocks"]
         result[KEY] = {"sport": sp, "slots": entries, "note": NOTE, "early_words": early_words(sp)}
         n = {k: sum(len(e.get(k) or []) for e in entries) for k in KINDS}
         return (f"SGPX parlays: {n['props']} three-leg and {n['props2']} two-leg player-prop, {n['tds']} three-leg "
-                f"and {n['tds2']} two-leg touchdown ticket(s) across "
+                f"and {n['tds2']} two-leg {scorer_word(sp)} ticket(s) across "
                 f"{sum(1 for e in entries if e.get('posted') and not e.get('day'))} kickoff slot(s)"
                 + (" and the day" if any(e.get("posted") and e.get("day") for e in entries) else "")
                 + (f", {made} posted now" if made else "")
@@ -530,7 +567,7 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
         result.pop(HELD_KEY, None)
 
 
-def card(t: dict, n: int, kind: str, day: bool = False) -> dict:
+def card(t: dict, n: int, kind: str, day: bool = False, sport: str = "nfl") -> dict:
     """One SGPX ticket as a report and the Report Picks page draw it, the way a game's own parlay card reads
     (gameparlays.card): its name (a day ticket's, ``day``), its chance and prices, the one book that has every
     leg, and each leg in words with its game."""
@@ -547,7 +584,7 @@ def card(t: dict, n: int, kind: str, day: bool = False) -> dict:
              **({"headshot": leg["headshot"]} if leg.get("headshot") else {})}
             for leg in t.get("legs") or []]
     ob = t.get("one_book") or {}
-    return {"title": f"{(DAY_TITLES if day else TITLES).get(kind, 'SGPX parlay')} {n}", "price_line": price,
+    return {"title": f"{title_of(kind, day, sport)} {n}", "price_line": price,
             "legs": legs,
             **({"one_book": ob["words"]} if ob.get("words") else {}), **({"one_book_gone": True} if ob.get("gone") else {}),
             "games": list(t.get("games") or []), "links": list(t.get("links") or []),
@@ -564,13 +601,14 @@ def for_game(result: dict, game: str) -> list:
 def _entry_blocks(entry: dict) -> list:
     """One entry's blocks: when it posts, or its tickets of each kind under a line that says whose they are."""
     day = bool(entry.get("day"))
+    sport = str(entry.get("sport") or "nfl")
     if entry.get("post_note"):
         return [{"type": "p", "text": entry["post_note"] + "."}]
     blocks = []
     for kind in KINDS:
-        cards = [card(t, i, kind, day) for i, t in enumerate(entry.get(kind) or [], 1)]
+        cards = [card(t, i, kind, day, sport) for i, t in enumerate(entry.get(kind) or [], 1)]
         if cards:
-            blocks += [{"type": "h", "text": (f"{entry.get('label')}'s games: " if day else "") + HEADS[kind]},
+            blocks += [{"type": "h", "text": (f"{entry.get('label')}'s games: " if day else "") + head_of(kind, sport)},
                        {"type": "parlays", "kind": "sgpx", "items": cards}]
     if not blocks:
         return []

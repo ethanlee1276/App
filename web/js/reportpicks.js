@@ -206,7 +206,9 @@ function rpTopHTML(items) {
 const RP_SGPX_WORD = { props: "parlay", tds: "touchdown parlay", props2: "two-leg parlay",
                        tds2: "two-leg touchdown parlay" };
 function rpSgpxTitle(e, kind, n) {
-  return `SGPX ${e.day ? "day " : ""}${RP_SGPX_WORD[kind] || "parlay"} ${n}`;
+  // in its league's words (the entry's ``scorer``: a hockey scorer ticket is a goal scorer parlay)
+  const word = String(RP_SGPX_WORD[kind] || "parlay").replace("touchdown", (e && e.scorer) || "touchdown");
+  return `SGPX ${e.day ? "day " : ""}${word} ${n}`;
 }
 function rpSgpxTodayHTML(d) {
   // The likeliest of each kind a window (the day's first): a phone's screen, not every ticket; the tab has them all.
@@ -220,7 +222,7 @@ function rpSgpxTodayHTML(d) {
   return `<section class="rpk-top rpk-sgpx-today" aria-label="SGPX parlays today">
     <h4 class="rpk-top-h">SGPX parlays<span>our strongest picks from different games, combined</span></h4>
     ${rows.map(({ e, k, t, n }) => `<button type="button" class="rpk-top-row" data-rpk-tab="sgpx">
-        <span class="rpk-top-game">${escapeHtml(rpSgpxTitle(e, k, n))} · ${escapeHtml(e.day ? `${e.label}’s games`
+        <span class="rpk-top-game">${escapeHtml(rpSgpxTitle(e, k, n))} · ${escapeHtml(e.day ? `Across ${e.label}’s kickoff windows`
           : `kickoff ${e.label}`)}</span>
         <span class="rpk-top-legs">${(t.legs || []).map((l) => rpBetWords(l)).join(" + ")}</span>
         <span class="rpk-top-p"><b>${Math.round(100 * Number(t.joint))}%</b> by our numbers${t.take_words
@@ -863,8 +865,9 @@ function rpOnShow(host, id, fill) {
     b.addEventListener(ev, () => setTimeout(go, 0))));
   go();
 }
-/* The leagues that make SGPX tickets (engine/sgpx.SPORTS: the NFL since step ACI, college since step ACO). */
-const RP_SGPX_SPORTS = ["nfl", "cfb"];
+/* The leagues that make SGPX tickets (engine/sgpx.SPORTS: the NFL since step ACI, college since step ACO, every
+   league with game parlays since 8 December 2026). */
+const RP_SGPX_SPORTS = ["nfl", "cfb", "nba", "cbb", "wnba", "nhl", "mlb"];
 
 async function renderReportPicks() {
   const host = document.getElementById("reportpicks-body");

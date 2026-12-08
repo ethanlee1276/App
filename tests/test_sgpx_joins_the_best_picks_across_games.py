@@ -201,7 +201,7 @@ def test_a_slot_posts_once_all_its_games_have_and_never_changes():
             assert S.attach(r4, "nfl", out, now=noon) == "" and "sgpx" not in r4
         finally:
             os.environ.pop(S.ENV, None)
-        assert S.attach(_result(), "nba", out, now=noon) == ""
+        assert S.attach(_result(), "ufc", out, now=noon) == "", "a league with no game parlays makes none"
     finally:
         GP.ticket = was
 
@@ -434,7 +434,7 @@ def _cfb_slate():
 
 
 def test_a_college_saturday_gets_them_too():
-    assert S.SPORTS == ("nfl", "cfb")
+    assert S.SPORTS[:2] == ("nfl", "cfb"), "football's two first (every league's since 8 December 2026)"
     was = _stub_pairs()
     try:
         games = _cfb_slate()
@@ -529,6 +529,74 @@ def test_two_leg_tickets_too():
                          "Touchdown scorers from different games", "Two touchdown scorers from different games"], heads
     finally:
         GP.ticket = was
+
+def _night(sport, legs_by_game, scorer=None):
+    """A night of a league's games at 7:00 PM and 7:30 PM ET (one window) and 10:00 PM ET (another), each posted."""
+    games = []
+    for (away, home, kickoff), legs in legs_by_game.items():
+        tds = [dict(l, market=scorer, side="Yes", odds=150) for l in legs[:1]] if scorer else []
+        games.append(_game(away, home, kickoff, legs, tds))
+    r = _result(games)
+    r["game_parlays"]["sport"] = sport
+    return r
+
+
+def test_every_league_with_game_parlays_makes_them_in_its_own_words():
+    """Ethan, 8 December: "Also add sgpx parlays too all other sports". Every league whose games post parlays
+    (gameparlays.SPORTS) makes them; its scorer tickets are its scorer pairs' (hockey's goal scorers), and a league
+    with none (basketball's books post no scorer) makes player-prop tickets only."""
+    assert S.SPORTS == GP.SPORTS, "every league that posts game parlays"
+    assert S.scorer_word("nhl") == "goal scorer" and S.scorer_word("nfl") == "touchdown"
+    assert S.title_of("tds2", sport="nhl") == "SGPX two-leg goal scorer parlay"
+    assert S.title_of("tds", True, "nhl") == "SGPX day goal scorer parlay" and S.title_of("props", sport="nba") == \
+        "SGPX parlay"
+    assert S.head_of("tds", "nhl") == "Goal scorers from different games"
+    assert S.head_of("tds2", "nhl") == "Two goal scorers from different games"
+    root = tempfile.mkdtemp()
+    out = _public(root)
+    six = dt.datetime(2030, 11, 24, 23, 0, tzinfo=UTC)               # 6:00 PM ET: the 7 PM games posted
+    nba = {("BOS", "NYK", "19:00"): [_leg("Jalen Brunson", "NYK", "NYK", "BOS", "pts", 0.71, line=26.5, pos="G"),
+                                     _leg("Jayson Tatum", "BOS", "NYK", "BOS", "reb", 0.66, line=7.5, pos="F")],
+           ("MIA", "ORL", "19:30"): [_leg("Paolo Banchero", "ORL", "ORL", "MIA", "pts", 0.69, line=24.5, pos="F"),
+                                     _leg("Bam Adebayo", "MIA", "ORL", "MIA", "reb", 0.64, line=9.5, pos="C")],
+           ("DEN", "LAL", "22:00"): [_leg("Nikola Jokic", "DEN", "LAL", "DEN", "ast", 0.72, line=9.5, pos="C")]}
+    was = _stub_pairs()
+    try:
+        r = _night("nba", nba)
+        line = S.attach(r, "nba", out, now=six)
+        win = next(e for e in r["sgpx"]["slots"] if e.get("posted") and not e.get("day"))
+        assert win["props"] and win["props2"] and not win.get("tds") and not win.get("tds2"), win
+        assert win["sport"] == "nba" and "SGPX parlays" in line
+        h = _night("nhl", {("BOS", "NYR", "19:00"): [_leg("Artemi Panarin", "NYR", "NYR", "BOS", "sog", 0.7,
+                                                          line=2.5, pos="F")],
+                           ("TOR", "MTL", "19:30"): [_leg("Auston Matthews", "TOR", "MTL", "TOR", "sog", 0.72,
+                                                          line=3.5, pos="F")],
+                           ("EDM", "VAN", "22:00"): [_leg("Connor McDavid", "EDM", "VAN", "EDM", "points", 0.68,
+                                                          pos="F")]}, scorer="anytime_goal")
+        S.attach(h, "nhl", out, now=six)
+        hw = next(e for e in h["sgpx"]["slots"] if e.get("posted") and not e.get("day"))
+        assert hw["tds2"] and hw["scorer"] == "goal scorer", hw
+        sec = S.section([hw])
+        titles = [c["title"] for b in sec["blocks"] if b.get("type") == "parlays" for c in b["items"]]
+        heads = [b["text"] for b in sec["blocks"] if b.get("type") == "h"]
+        assert "SGPX two-leg goal scorer parlay 1" in titles and "Two goal scorers from different games" in heads, \
+            (titles, heads)
+        assert not any("touchdown" in t for t in titles + heads), "a hockey card never says touchdown"
+    finally:
+        GP.ticket = was
+
+
+def test_a_steals_under_and_a_blocks_under_never_share_one_across_games():
+    """The books will not take an under on steals and an under on blocks on one ticket (parlays.books_refuse), from
+    one game or two: an SGPX ticket's legs from different games were asked nothing."""
+    a = dict(_leg("Jalen Brunson", "NYK", "NYK", "BOS", "stl", 0.7, line=1.5, side="Under", pos="G"),
+             sgpx_game="BOS@NYK")
+    b = dict(_leg("Bam Adebayo", "MIA", "ORL", "MIA", "blk", 0.7, line=1.5, side="Under", pos="C"),
+             sgpx_game="MIA@ORL")
+    assert S.ticket("nba", [a, b], {}) is None
+    over = dict(b, side="Over")
+    assert S.ticket("nba", [a, over], {}) is not None, "an over beside it is a bet the books take"
+
 
 if __name__ == "__main__":
     tests = [v for k, v in globals().items() if k.startswith("test_") and callable(v)]
