@@ -47,6 +47,10 @@ def test_boot_measures_a_strip_on_one_side_only():
                  "html.side-rail .pw-dock", "html.side-rail .tf-toast", "html.side-rail .crash-note",
                  "html.side-rail-left .riding-tray", "html.side-rail-left .gch-fab", "html.side-rail-left .tf-toast"):
         assert want in block, want
+    # The live tray is centred on the page beside the strip, never wider than it: run under the bar, its × was dead.
+    for want in ("left: calc((100% - var(--strip-w)) / 2); right: auto; max-width: calc(100% - var(--strip-w) - 32px);",
+                 "left: calc(var(--strip-w) + (100% - var(--strip-w)) / 2); right: auto; }"):
+        assert want in block, want
     assert "#qb-slip" not in css, "the parlay slip's dock left with the slip (2026-10-31)"
     assert "--rail-w" not in block, "the desktop layout's --rail-w is another thing"
     assert css.count("--rail-w: 280px;") == 1, "and it stays the desktop's right column"
@@ -88,10 +92,24 @@ def _shapes():
                         if (typeof tfToast === 'function') tfToast('Saved');
                         const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect();
                                              return [Math.round(r.left), Math.round(r.right), Math.round(r.bottom)]; };
+                        const pad = [parseFloat(b.paddingLeft), parseFloat(b.paddingRight),
+                                     parseFloat(b.paddingBottom)];
+                        // The live tray on the dashboard with a long first bet, and what a tap on its × reaches (the
+                        // page's foot is measured before it: the tray keeps room for itself under the page).
+                        state.view = 'recommended';
+                        const bet = {player: 'CeeDee Lamb', market: 'anytime_td', side: 'over', line: 0.5,
+                                     sport: 'nfl', team: 'DAL', game: 'DAL @ SEA', current: 0, category: 'likely'};
+                        renderRidingTray(Array.from({length: 27}, () => bet));
+                        const tray = document.getElementById('riding-tray'), x = tray && tray.querySelector('.rt-x');
+                        let ride = null;
+                        if (x && !tray.hidden) {
+                          const xr = x.getBoundingClientRect();
+                          const hit = document.elementFromPoint(xr.left + xr.width / 2, xr.top + xr.height / 2);
+                          ride = {box: box(tray), x: !!(hit && hit.closest && hit.closest('.rt-x'))};
+                        }
                         return {rail: h.classList.contains('side-rail'), left: h.classList.contains('side-rail-left'),
                                 bar: [Math.round(t.left), Math.round(t.width), Math.round(t.height)],
-                                pad: [parseFloat(b.paddingLeft), parseFloat(b.paddingRight), parseFloat(b.paddingBottom)],
-                                toast: box(document.querySelector('.tf-toast')),
+                                pad, toast: box(document.querySelector('.tf-toast')), ride,
                                 w: innerWidth, h: innerHeight}; }""")
                     ctx.close()
             finally:
@@ -117,13 +135,19 @@ def test_in_a_browser_the_bar_moves_into_the_strip_and_nowhere_else():
     assert duo["bar"] == [duo["w"] - 84, 84, duo["h"]], ("on end, in the strip, top to bottom", duo)
     assert duo["pad"][1] == 84 and duo["pad"][2] < 60, ("the page clear of the strip, no room kept at its foot", duo)
     assert duo["toast"] and duo["toast"][1] <= duo["w"] - 84, ("a toast keeps out of the strip", duo)
+    ride = duo["ride"]
+    assert ride and ride["box"][0] >= 16 and ride["box"][1] <= duo["w"] - 84 - 16, ("the tray keeps out of it", duo)
+    assert ride["x"], ("a tap on the tray's × reaches the ×, not the bar in the strip", duo)
     left = got["duo_left"]
     assert left["rail"] and left["left"] and left["bar"][:2] == [0, 84] and left["pad"][0] == 84, left
     assert left["toast"] and left["toast"][0] >= 84, left
+    assert left["ride"] and left["ride"]["box"][0] >= 84 + 16 and left["ride"]["box"][1] <= left["w"] - 16, left
+    assert left["ride"]["x"], left
     side = got["on_its_side"]
     assert not side["rail"], ("both sides inset alike: no strip", side)
     hand = got["in_the_hand"]
     assert not hand["rail"] and hand["bar"][1] > 300 and hand["pad"][2] > 80, ("the bar at the foot", hand)
+    assert hand["ride"] and hand["ride"]["x"] and hand["ride"]["box"][0] >= 16, ("a phone's pill as it was", hand)
 
 
 if __name__ == "__main__":

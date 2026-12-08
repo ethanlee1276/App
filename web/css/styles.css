@@ -10623,10 +10623,15 @@ html.booting main::before { content: ""; display: block; height: min(70vh, 640px
   html.side-rail-left .more-sheet { left: var(--strip-w); }
   /* The riders: the live tray, the game chat's button, karma's notes, the
      plans' button and the toasts. */
+  /* The live tray is the phone's centred pill (max-content, translateX(-50%)): it is centred on the page beside the
+     strip, and never wider than it, or it ran under the bar standing in the strip, which is drawn over it and took
+     the taps meant for its × (Ethan, 2026-12-08, the × circled: "the X button isn't workin"); with the strip on the
+     left it began off the screen. */
   html.side-rail .riding-tray, html.side-rail.store-ios .riding-tray, html.side-rail.ios-home .riding-tray {
-    right: calc(var(--strip-w) + 16px); bottom: calc(12px + env(safe-area-inset-bottom, 0px) - var(--vgap)); }
+    left: calc((100% - var(--strip-w)) / 2); right: auto; max-width: calc(100% - var(--strip-w) - 32px);
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px) - var(--vgap)); }
   html.side-rail-left .riding-tray, html.side-rail-left.store-ios .riding-tray, html.side-rail-left.ios-home .riding-tray {
-    right: 16px; left: calc(var(--strip-w) + 16px); }
+    left: calc(var(--strip-w) + (100% - var(--strip-w)) / 2); right: auto; }
   html.side-rail .gch-fab { right: calc(var(--strip-w) + 10px); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
   html.side-rail body.has-tray .gch-fab { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   html.side-rail-left .gch-fab { right: 10px; left: calc(var(--strip-w) + 10px); }
