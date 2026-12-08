@@ -625,6 +625,10 @@ GAME_LIMIT = 20
 #: claiming who will hit. 0.5 is a coin flip; this is the floor at which
 #: an ordering is worth showing a reader.
 MIN_RANK_AUC = 0.60
+#: The census's two words for a market the board will not rank (`from_prop`): never measured on this box, or
+#: measured and under MIN_RANK_AUC.
+UNMEASURED = "no measured ranking for this market yet"
+UNDER_BAR = "this market ranks under the bar"
 
 #: A price outside this is a stale quote or a market we have mis-keyed,
 #: not a likelihood — the same guard the touchdown watch uses.
@@ -1783,7 +1787,10 @@ def from_prop(row: dict, bettable, fits=None, sport: str = "nfl",
     """
     market = row.get("market") or ""
     if not rankable(market, sport):
-        return _refuse(census, "no measured ranking for this market yet")
+        # NEVER MEASURED AND MEASURED UNDER THE BAR ARE TWO FACTS (the December audit's 4.7: "Of the 177 NBA rows
+        # turned down today, 95 were for 'no measured ranking for this market yet'"). One line said both, so the
+        # census could not say whether a market needs measuring or was measured and failed.
+        return _refuse(census, UNMEASURED if rank_auc(sport, market) is None else UNDER_BAR)
     prob = row.get("hit_prob")
     # A SHARP-ANCHORED CARD'S `hit_prob` IS THE SHARP BOOK'S FAIR, and
     # a sharp line is hung where that book thinks the coin is fair, so
