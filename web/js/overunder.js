@@ -11,7 +11,8 @@
    Simplified View's feed): every priced player line still to play, read six ways (our number, the game's sim games at
    that very line, the game report's read, the matchup, the last ten games, the game script), with a side on each and
    a pick where enough of them agree, none argues hard the other way and our number is not against it. Never a side
-   against one we posted (the game reports, Most Likely, Edge, the matchup picks, this page's own earlier picks), and a
+   against one we posted (the game reports and their parlays' legs, Most Likely, Edge, the matchup picks, the Long
+   Shots, this page's own earlier picks), and a
    posted pick keeps its side until its game starts. This page draws the league on the sport row: the picks (Strong,
    then Solid, each card its reads one by one, the price shown beside our number and never counted), every line's call
    game by game, and any pick pulled since it posted, with why. Members only, as every pick is: a reader without a plan
@@ -198,8 +199,8 @@ async function renderOverUnder(opts = {}) {
   const legend = `<p class="board-legend ovu-legend"><b>Over/Under</b> reads every player line six ways: our number, the
     game’s 10,000 sim games at that very line, the game report’s read, the matchup, the last ten games and the game
     script. A pick is where enough of them agree and none argues hard the other way, never a side our number is
-    against, and never against a side we posted on the game report, Most Likely or Edge. The price is shown beside our
-    number; it is not one of the reads.</p>`;
+    against, and never against a side we posted anywhere else: a game report’s picks and its parlays’ legs, Most
+    Likely, Edge or the Long Shots. The price is shown beside our number; it is not one of the reads.</p>`;
   if (locked) {
     host.innerHTML = `<div class="ou">${legend}${ovuLockedHTML(data, sport)}</div>`;
     return;
