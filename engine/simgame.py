@@ -103,15 +103,16 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: shape, PLAIN_STOP and PLAIN_K; 27: fourth and long in its own half, GO_LONG, and GO_SCORE refitted with it; 28:
 #: both goal lines, GO_GOAL and OWN_END, the plain catch's body, PLAIN_FROM and PLAIN_K, and each offence's day,
 #: DAY_SD; 29: fourth down from 30 to 40 out, GO_MID; 30: the try for two's chart refitted on 2024-26's calls,
-#: TWO_CHART).
-VERSION = 30
+#: TWO_CHART; 31: first down's call by the field, FIRST_ZONE, the plain throw inside the 5, ODDS_GOAL_LINE, and the
+#: calls' start and a projected back's carries, DROP_START and RUN_GAP).
+VERSION = 31
 #: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
 #: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19); 22, a
 #: back's early exit (SKILL_EXIT's college back, its receivers none). The NFL's 21 left college's games as they were
 #: (the second half's score effects, GO_SCORE and the NFL's exits and swings are the NFL's), and its 23 and 24 too
 #: (LATE_LEAN and the NFL's clock are the NFL's), and its 25 and 26 (the late game and the plain catch's stop), and its
 #: 27 (GO_LONG and GO_SCORE are the NFL's) and its 28 (GO_GOAL, OWN_END, PLAIN_FROM and DAY_SD are the NFL's) and
-#: its 29 (GO_MID) and its 30 (TWO_CHART).
+#: its 29 (GO_MID) and its 30 (TWO_CHART) and its 31 (FIRST_ZONE, ODDS_GOAL_LINE, DROP_START and RUN_GAP).
 LEAGUE_VERSION = {"cfb": 22}
 
 
@@ -501,6 +502,13 @@ OT_TWO = 0.9
 #: A catch's chance by where the ball is: a player's catch rate is over all his targets, so the
 #: tight windows near the goal line are taken from the open field's (odds against, multiplied).
 ODDS_OPEN, ODDS_RED, ODDS_GOAL, ODDS_LONG = 0.85, 1.15, 1.55, 1.08
+#: The NFL's throw with no route from 5 yards and in (8 December 2026, with FIRST_ZONE; college keeps ODDS_GOAL):
+#: with first down run more often near the goal the suite's plain throws there came on the league's downs (first down
+#: 31% of them, the league's 28%, 40% before) and on 4,077 of them scored 49.0% of the time and were caught 53.6%,
+#: where the league's (2024-26 regular seasons) score 45.4-45.8% and are caught 52%. At 1.8 they score 45.3% and are
+#: caught 49.9% (4,204 throws; 1.95: 44.3% and 48.9%): the touchdown held to the league's, the catch two points
+#: short of it (scratch ideas/stall/goal_line_fit.py).
+ODDS_GOAL_LINE = 1.8
 #: GAME SCRIPT (2026-12-03): a shift to the pass call's log-odds by the quarter (1-2, 3, 4) and the score (behind by
 #: 17 or more, 9-16, 1-8, level, ahead by 1-8, 9-16, 17 or more), beside the hurry and the clock-milking of the last
 #: minutes. It was set by hand (behind by 14 or more in the second half +0.8, ahead by 14 or more -0.6), and with the
@@ -755,6 +763,35 @@ TGT_FULL, TGT_RANGE = 0.26, 0.2
 #: A play call's lean to the pass, against the team's own dropback share: the game's situations (third and long,
 #: trailing late) lean it back up, and the calibration steers each team's to its own box-score share.
 DROP_LEAN = 0.35
+#: THE NFL'S CALLS START WHERE THEY SETTLE (8 December 2026, with FIRST_ZONE; college keeps DROP_LEAN). Where an NFL
+#: side's lean settles (ten calibration rounds of 600 games on the suite's match at four prices) against its dropback
+#: share's log-odds moved with the game's script: the favourite, ahead late and running, settles higher, by about
+#: 0.0255 a point of its expected margin, from -0.046 at level; DROP_LEAN's 0.35 started each side 0.39 short on
+#: average (0.22 before FIRST_ZONE ran first down more), and a calibration of three or four rounds stopped short of
+#: it: its last round's games ran more than the board's, so a lead back's share solved from them came out short (a
+#: projected 19 carries 16.6). An NFL side's lean starts at its dropback share's log-odds less DROP_START[0], plus
+#: DROP_START[1] a point of its expected margin (scratch ideas/stall/lean_fit.py).
+DROP_START = (-0.046, 0.0255)
+#: A PROJECTED BACK'S CARRIES (8 December 2026, the NFL's VERSION 31; college's solve stays). A back's share was solved
+#: from his side's runs as if his games gave him his share of them; they give a lead back less (REST_LEAD late in a
+#: blowout, BACK_SD's swing each game) and the backs behind him more. A lead back projected 19 of 26 carries got 18.2 a
+#: game (production's calibration; 16.6, his second back 5.25 against 5, when the second back was projected too). Each
+#: round the share is solved past what his games gave him against what it promised them, the ratio held to RUN_GAP.
+RUN_GAP = (0.8, 1.25)
+#: FIRST DOWN, BY THE FIELD (8 December 2026; the NFL's VERSION 31). The league throws on 46.1% of its first downs from
+#: its own half, 45.2% from 31-50 yards out, 41.6% from 21-30, 39.9% from 13-20, 33.1% from 6-12 and 26.6% from 1-5
+#: (2024-26 regular seasons, outside each half's last two minutes, weighted to the suite's prices); the sims threw
+#: 50.4-50.8% everywhere to the 6 and 42.3% inside it, and second down was the league's already. FIRST_ZONE moves a
+#: first down's log-odds to throw by the yards to the goal (over 50, 31-50, 21-30, 13-20, 6-12, 1-5); the calibration
+#: holds each passer's attempts to his projection (`lean`), so the throws go where the league's go. On the suite's match
+#: the first down's share then falls from 49% to 37% (6-12) and 29% (1-5), each zone and second down's the same few
+#: points from the league's (the suite's passers throw a little more than the league's), as the league's falls
+#: (scratch ideas/stall/early.py). On 32,000 games of the suite's match against the same games without it (and without
+#: ODDS_GOAL_LINE and DROP_START, built with it) the scoring and the finals' key numbers hold: a side scores 2.44
+#: touchdowns (2.46; the league's 2.55; the calibration holds the points to the prices, and a point is 0.109-0.110 of
+#: a touchdown either way) and tries 2.04 field goals (2.04); by three 13.8%, 13.9% without, the league's 14.4%; six
+#: 6.7%, 6.75%, 6.7%; seven 8.25%, 8.2%; overtime 6.05%, 6.2%, 5.7%. College keeps its calls.
+FIRST_ZONE = (-0.24, -0.28, -0.43, -0.49, -0.79, -0.85)
 #: With the half all but gone and the ball on its own side, a team kneels this often (else it runs a play): the
 #: league kneels out 0.3 halves a game.
 HALF_KNEEL = 0.35
@@ -1237,7 +1274,12 @@ class Match:
                 self.pass_wx[o] = drops / (drops + moved)
                 pa, ra = pa * self.pass_wx[o], ra + moved
             self.drop_target[o] = drops / (drops + runs)
-            self.lean[o] = _logit(self.drop_target[o]) - DROP_LEAN
+            if DROP_START and self.league != "cfb":
+                # the NFL's start where its calls settle, by the side's expected margin (DROP_START)
+                self.lean[o] = (_logit(self.drop_target[o]) - DROP_START[0]
+                                + DROP_START[1] * (self.target[o] - self.target[1 - o]))
+            else:
+                self.lean[o] = _logit(self.drop_target[o]) - DROP_LEAN
             # what the box score reads: his throws and sacks against every carry, scrambles and kneels in them (in a
             # college box the sacks are among the carries already)
             self.box_target[o] = (pa / (pa + ra) if lg["sacks_rush"]
@@ -2127,6 +2169,9 @@ def play(rand, M, st, rec=None, rx=None, half=None):
                                          else 4]
             if x > x0 + 2.8:
                 x = x0 + 2.8
+            if down == 1 and FIRST_ZONE and not cfb:
+                x += FIRST_ZONE[0 if ytg > 50 else 1 if ytg > 30 else 2 if ytg > 20 else 3 if ytg > 12 else 4 if ytg > 5
+                                else 5]                                     # first down, by the field (FIRST_ZONE)
             if ytg <= 3:
                 x -= 0.5
             if yl <= 10 and OWN_END and not cfb and not hurry:
@@ -2228,7 +2273,7 @@ def play(rand, M, st, rec=None, rx=None, half=None):
                         k = 0 if ytg <= 5 else 1 if ytg <= 10 else 2 if ytg <= 15 else 3 if ytg <= 20 else 4
                         odd *= EZ_ODDS[k] if air >= ytg else SHORT_ODDS[k]               # into the end zone or not
                     elif ytg <= 10:
-                        odd *= ODDS_GOAL
+                        odd *= ODDS_GOAL_LINE if ytg <= 5 and not cfb else ODDS_GOAL     # inside the 5 (the NFL's)
                     elif ytg <= 20:
                         odd *= ODDS_RED
                     else:
@@ -2759,6 +2804,10 @@ def _pull_players(match: Match, o: int, runs: Runs, damp: float = 0.9) -> None:
         n_att, n_yds = _avg(runs, u[0], RA), _avg(runs, u[0], RY)
         if runs_called and mk.get("rush_att") and u[0] != qb:
             want = float(mk["rush_att"]) / runs_called / keep_run.get(u[0], 1.0)
+            if RUN_GAP and n_att and match.league != "cfb":
+                # what his games gave him against what his share promised them (the lead back's rest in a blowout,
+                # each game's swing between the backs): the share is solved past it (RUN_GAP)
+                want /= _clamp(n_att / (u[1] * runs_called * keep_run.get(u[0], 1.0)), *RUN_GAP)
             u[1] = _clamp(u[1] ** (1 - damp) * max(want, 0.005) ** damp, 0.005, 0.95)
             fixed.add(u[0])
         elif mk.get("rush_att") and n_att:

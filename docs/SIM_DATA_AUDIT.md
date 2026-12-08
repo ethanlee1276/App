@@ -778,9 +778,38 @@ built; the club rate stands.
    54.5-59.1%, 38.4% and 39.5% from 1-5), its lean carrying the distance. The calibration holds each passer's attempts
    to his projection (`lean`), so the throws go elsewhere, and each man's touchdown chance is pulled to the board's
    (_pull_td): the props' means are held, and the miss is in the game's shape (a first-down run near the goal, the
-   red-zone stalls above). The build named: the first down's lean by the field (FIRST_ZONE, its log-odds from the
-   league's shares: about -0.18 from the own half to -0.73 from 6-12), the team lean refitted on the suite's match and
-   every key number read again before it ships.
+   red-zone stalls above). Built the same evening (the NFL's VERSION 31; tests/test_the_nfl_sims_run_more_near_the_
+   goal_on_first_down.py): FIRST_ZONE moves a first down's log-odds to throw by the yards to the goal (-0.24 from the
+   own half, -0.28 from 31-50, -0.43 from 21-30, -0.49 from 13-20, -0.79 from 6-12, -0.85 from 1-5), the passers'
+   attempts held to their projections as before. On the suite's match the first down's share falls from 49% to 37%
+   from the 6-12 and 29% inside the 5, each zone and second down the same few points from the league's (the suite's
+   passers throw a little more than the league's). Its throws inside the 5 then came on the league's downs (first down
+   31% of them, the league's 28%, 40% before), and the throw with no route there, already caught a little more often
+   than the league's, scored 49.0% of the time on 4,077 throws where the league's score 45.4-45.8%: the NFL's takes its
+   own odds from 5 yards and in now (ODDS_GOAL_LINE 1.8 against ODDS_GOAL's 1.55; college keeps its), scoring 45.3%
+   and caught 49.9% (the league's 52%) on 4,204. Its calls start where they settle (DROP_START): an NFL side's lean
+   settles (ten calibration rounds of 600 games, the suite at four prices) above its dropback share's log-odds by
+   0.046 plus 0.0255 a point of its expected margin (the favourite runs late), where DROP_LEAN's start (0.35 below)
+   left it 0.39 short on average (0.22 before FIRST_ZONE); three or four rounds stopped short of it, and a back's
+   share solved from the last round's games (which ran more than the board's) came out short, a lead back projected
+   for 19 of 26 carries getting 16.6 (tests/test_sim_game's board check, its 10% band). And a back's share was solved
+   as if his games gave him his share of the runs, where they give a lead back less (REST_LEAD late in a blowout,
+   BACK_SD's swing) and the backs behind him more: under production's calibration he got 18.2, and 16.6 with his
+   second back at 5.25 against 5 when both were projected past the side's runs; each round the share is solved past
+   his games' carries against his share's promise now (RUN_GAP, the ratio held to 0.8-1.25): 18.96, and 17.15 and
+   4.58 (each about 9% short) when both are (tests/test_the_nfl_sims_give_each_back_his_projected_carries.py).
+   College keeps DROP_LEAN and its solve. On 32,000 games against the same games without any of it (seeds 5,100,000
+   on) the scoring and the key numbers hold: 2.44 touchdowns a side (2.46; the league's 2.55; the calibration holds
+   the points to the prices, and a point is 0.109-0.110 of a touchdown either way), 2.04 field goals tried (2.04);
+   finals by three 13.8% (13.9%; 14.4%), six 6.7% (6.75%; 6.7%), seven 8.25% (8.2%), overtime 6.05% (6.2%; 5.7%).
+   The red zone's stalls are not this: 13-20 yards out first downs still reach the zone 2.90 times a game (the
+   league's 2.76), third and 1-2 0.255 a game (0.316) and 7 or more 0.739 (0.687), first-half field goals tried from
+   there 0.175 (0.150). The early downs' throws there end differently (scratch ideas/stall/early_gains.py, first down
+   13-20 out outside each half's last two minutes, the suite with the route chart's fixture, a dropback not scrambled):
+   the league's are caught 64.6% of the time, fall incomplete 30.3% and are sacked 3.8% (5.3% from 21-50 out: the
+   compressed field's quick throw), the suite's 60.2%, 31.4% and 6.6% (6.4% from 21-50); their catches gain 10 yards
+   or more on 17.6% of the dropbacks (the league's 11.1%) and 6 or fewer on 19.8% (31.3%). Second down's are the same.
+   The next look: the compressed field's sack and short throw, then the half's last long kick.
 2e. Closed on 3 December: the NFL's total and margin spread as the league's about the closing lines (each offence's day
    and the game's shared air, the last entry above: the total 13.06 against the league's 13.08, the margin 12.61 against
    12.54, a side 9.07 against 9.06).

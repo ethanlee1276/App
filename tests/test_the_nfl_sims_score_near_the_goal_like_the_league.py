@@ -14,7 +14,9 @@ ran in 39% of the time where the league's do 31%. So a throw from 6-10 scored 36
   * on the field, with the route chart's fixture, end-zone throws and short ones are caught about as often as the
     league's, and a throw scores about as often as the league's from each distance;
   * a throw with no route (college's, a receiver the chart does not know) is caught and scores near the goal about as
-    often as the league's;
+    often as the league's; the NFL's from 5 yards and in takes its own odds (ODDS_GOAL_LINE, 8 December: with first
+    down run more often near the goal, FIRST_ZONE, its throws there came on the league's downs and scored 49% of the
+    time where the league's score 45%);
   * a red-zone trip still ends in a touchdown about as often as the league's (58.5%, 3.2 trips a team-game);
   * the engine says it plays differently (VERSION 10), so every kept NFL and college game is played again.
 
@@ -75,6 +77,8 @@ def test_the_end_zone_and_the_short_throw_each_take_their_own_odds():
     src = (ROOT / "engine" / "simgame.py").read_text()
     assert "odd *= EZ_ODDS[k] if air >= ytg else SHORT_ODDS[k]" in src
     assert "if gained >= ytg and 6 <= ytg <= 20 and air < ytg:" in src
+    assert S.ODDS_GOAL_LINE > S.ODDS_GOAL, "the NFL's plain throw from 5 and in is caught less often than from 6-10"
+    assert "odd *= ODDS_GOAL_LINE if ytg <= 5 and not cfb else ODDS_GOAL" in src
 
 
 def test_with_routes_end_zone_and_short_throws_are_caught_as_the_leagues():
