@@ -51,8 +51,11 @@ def test_beside_its_list_the_wash_is_drawn_behind_both_panes():
     assert "background-size: 100vw 100vh; background-repeat: no-repeat; background-position: 0 0;" in amb
     # It outranks the rule that puts the page's layer away while a game is open.
     assert "body.gp-on .ambient { display: none; }" in STYLES
-    # The list beside it is in the page's night in either theme, as the page is.
+    # The list beside it is in the page's night in either theme, as the page is: its tokens, and the ink its words take
+    # from it (inherited from the body, the light theme's ink would stay near-black on the clubs' colours; the
+    # wordmark on the bar did, on every game page in the light theme).
     assert "#view-pbp.gp-on, body.gp-on .topbar, body.gp-on .sportbar, body.two-pane.gp-on .view.pane-list {" in CSS
+    assert "body.gp-on .topbar, body.two-pane.gp-on .view.pane-list { color: var(--text); }" in CSS
 
 
 def test_beside_its_list_the_page_folds_to_one_column():
@@ -148,6 +151,14 @@ def test_in_a_browser_a_live_game_beside_the_live_list():
                 page.wait_for_timeout(1200)
                 page.evaluate("document.querySelectorAll('#tour-overlay, .tour-pop').forEach((n) => n.remove())")
                 opened = page.evaluate(probe)
+                # The light theme: the list's words and the bar's wordmark take the night's ink.
+                page.evaluate("document.documentElement.setAttribute('data-theme', 'light')")
+                page.wait_for_timeout(200)
+                light = page.evaluate("""() => {
+                  const list = document.querySelector('.view.pane-list');
+                  const brand = document.querySelector('.topbar h1') || document.querySelector('.topbar');
+                  return {list: getComputedStyle(list).color, brand: getComputedStyle(brand).color}; }""")
+                page.evaluate("document.documentElement.removeAttribute('data-theme')")
                 page.evaluate("document.querySelector('.view.active').scrollTop = 1400")
                 page.wait_for_function("() => document.querySelector('#view-pbp .gp-compact.on')", timeout=5000)
                 page.wait_for_timeout(500)
@@ -169,6 +180,7 @@ def test_in_a_browser_a_live_game_beside_the_live_list():
     # The bar of the score at the pane's top, its picture cut there.
     assert scrolled["on"] and abs(scrolled["barTop"] - scrolled["paneTop"]) <= 1, scrolled
     assert scrolled["gpY"] == f"{-round(scrolled['paneTop'])}px", scrolled
+    assert light == {"list": "rgb(246, 244, 241)", "brand": "rgb(246, 244, 241)"}, light
     assert not errors, errors
 
 

@@ -1021,6 +1021,10 @@ body.gp-on { --wa: #3d3a36; --wh: #3d3a36;
   --venue-grade: saturate(.55) brightness(.72) contrast(1.05);
   --venue-grade-lit: grayscale(1) brightness(.84) contrast(1.1);
 }
+/* Words that set no colour of their own take their parent's, and the bar's and the list's parent is the body, whose
+   colour was worked out with the theme's ink before the night above reached them: in the light theme the
+   wordmark stood near-black on the clubs' colours (8 December 2026). They take the night's own ink here. */
+body.gp-on .topbar, body.two-pane.gp-on .view.pane-list { color: var(--text); }
 #view-pbp.gp-on {
   /* The glass: the cards, the chips, the wells. */
   --panel: rgba(12, 11, 14, .34);
