@@ -596,6 +596,14 @@ def _board_counts(path: str) -> dict:
     bt = b.get("both_teams")
     if isinstance(bt, dict) and any(bt.values()):
         out["both_teams"] = {k: int(v) for k, v in bt.items() if isinstance(v, (int, float))}
+    # THE SECOND LONG SHOTS BOARDS (engine/nbadoubles' double-doubles and triple-doubles, engine/nhl/scorers' goal
+    # scorers): paid keys, stripped from the public copy, so the heartbeat is where a build of them is seen: the games
+    # priced, the players priced, the picks (+300 and longer) and the unpriced players our numbers list. Counts only.
+    for key in ("doubles", "goal_scorers"):
+        ls = b.get(key)
+        if isinstance(ls, dict) and ls:
+            out[key] = {"games": int(ls.get("games") or 0), "quoted": int(ls.get("quoted") or 0),
+                        "picks": len(ls.get("picks") or []), "ours": len(ls.get("ours") or [])}
     # THE GAME PARLAYS AND THE REPORTS, COUNTED (2026-11-14). Both are paid
     # keys, stripped from the public copy, so the heartbeat is where anyone
     # can see a league built them: three three-leg tickets and three scorer
