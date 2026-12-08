@@ -846,6 +846,14 @@ built; the club rate stands.
    so a game he caught nothing in is mostly missing from it. Counted only where he caught a ball or carried it, as
    the data sees him, the sims' short games come 2.3% (2.7% in every game) against the league's 1.8%: the rest, half a
    percent of his games at a catch or none, lies below any line a book posts for such a receiver.
+   Closed on 8 December (scratch cfbrec/league_bands.py, sims_bands.py, nfl_bands.py, nfl_sims_bands.py): the gap is
+   the mix of receivers, not the sims. "A fifth of his mean" is no catches under a five-catch mean and one catch
+   from five to ten, so the share turns on where the men's means sit. The league's four-catch receivers are mostly
+   4-5 a game (5,418 of its 9,551 games), the suite's match's mostly 5-6. By the mean, college's league against its
+   sims (every game): 4-5 0.7% against 0.9%, 5-6 4.4% against 3.8%, 6-7 1.6% against 1.1%, 7-10 0.8% against 0.7%;
+   weighted to the league's mix the sims come 1.7% against its 1.8%. The NFL's, read the same way to check the
+   receivers' exits built on 7 December: 4-5 1.5% against the sims' 1.5%, 5-6 4.9% against 4.8%, 6-7 2.0% against
+   2.1%. Nothing to build in either league.
 3. Football's team efficiency into the sims: the NFL's first, then college's with the advanced team stats.
 4. The sim lane's share of the box. The box has one core at a load of about 3.5, and the lane runs below every build,
    so an NBA game's 10,000 sims take about nine minutes of the clock. Tonight's NBA games wait behind college

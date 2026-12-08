@@ -164,8 +164,10 @@ The sim work next, in order (docs/SIM_DATA_AUDIT.md has each one's measurement):
   3. NFL late game (audit 2c): the catch to the sticks and the drill's catches are in (VERSION 25, 7 December);
      left: a side behind 4-8's late drives end on downs more than the league's (33% against 25-34%), and the
      late timeouts by the league's chart (held back twice: margins of seven rose).
-  4. College football's receivers: its sims give a four-catch receiver's short games (a fifth of his catches) 2.8%
-     of the time, its league 1.8% (hold2/cfbtail.py and cstail.py); find why before anything is added.
+  4. College football's receivers' short games: CLOSED 8 December. Read by the size of a man's mean, the sims are
+     the league's (5-6 catches a game 3.8% against 4.4%, 4-5 0.9% against 0.7%); the pooled gap was the suite's
+     receivers sitting at 5-6, where one catch is already a fifth (docs/SIM_DATA_AUDIT.md, 2k). The NFL's read
+     the same way matches too. Nothing to build.
   5. Hockey's line matchups from the shift charts (a matchup matrix and each unit's defence; simrink's attempt rates
      read the attacking unit only).
   6. The engines faster, the same games to the bit (#275).
