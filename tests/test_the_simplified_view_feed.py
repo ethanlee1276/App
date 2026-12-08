@@ -234,6 +234,11 @@ def test_one_app_two_views():
     css = _read("web", "css", "styles.css")
     # the switch in the bar, both views in the menu, the feed's own page
     assert 'id="mode-switch"' in html and 'data-mode-pick="simple"' in html and 'data-mode-pick="advanced"' in html
+    # the menu's pair is one small row of two words, no lines saying what each is (Ethan, 8 December 2026)
+    assert 'title="Simplified View">Simple</button>' in html and 'title="Advanced View">Advanced</button>' in html
+    assert "One feed of the best picks and parlays, every sport" not in html and "Every page, board and tool" not in html
+    sb = css[css.index(".sb-mode {"):css.index("body.simple-mode .sidebar")]
+    assert ".sb-mode-btn span" not in sb and "white-space: nowrap" in sb and "min-height: 30px" in sb
     assert '<section class="view" id="view-simple"></section>' in html
     assert 'id="mode-feed" href="#simple" hidden' in html
     # remembered on the device, taken from ?mode=, applied before the first view is chosen

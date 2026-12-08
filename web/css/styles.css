@@ -9510,12 +9510,13 @@ a.ask-chip.web:hover { color: var(--text); border-color: transparent; }
 @media (min-width: 761px) {
   body:not(.simple-mode) #mode-switch { display: none; }
 }
-.sb-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 2px 0 12px; }
-.sb-mode-btn { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 8px 10px; text-align: left;
-  border: 0; border-radius: var(--radius-sm); background: var(--fill-subtle);
-  color: var(--text-mute); font: inherit; cursor: pointer; }
-.sb-mode-btn b { color: var(--text); font-size: var(--fs-sm); }
-.sb-mode-btn span { font-size: var(--fs-xs); line-height: var(--lh-tight); }
+/* The menu's pair is one small segmented row, a word a side (Ethan, 8 December 2026: "Make these smaller"). */
+.sb-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin: 2px 0 10px; padding: 2px;
+  border-radius: 999px; background: var(--fill-subtle); }
+.sb-mode-btn { min-width: 0; min-height: 30px; padding: 4px 8px; border: 0; border-radius: 999px; background: none;
+  color: var(--text-mute); font: inherit; font-size: var(--fs-xs); font-weight: 700; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.sb-mode-btn:hover { color: var(--text); }
 .sb-mode-btn[aria-pressed="true"] { background: color-mix(in oklab, var(--brand) 18%, transparent); color: var(--text); }
 body.simple-mode .sidebar, body.simple-mode .sb-grip, body.simple-mode .tabbar, body.simple-mode .sportbar,
 body.simple-mode #menu-toggle, body.simple-mode .ns-field, body.simple-mode #nav-ask, body.simple-mode #nav-bell,

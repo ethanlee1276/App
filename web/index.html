@@ -334,12 +334,14 @@
       <span id="sb-hi">Welcome</span>
       <b id="sb-name">to the Book</b>
     </div>
-    <!-- The two views, side by side in the menu: the Simplified View's feed, or the whole site (app.js setViewMode). -->
+    <!-- The two views, side by side in the menu: the Simplified View's feed, or the whole site (app.js setViewMode).
+         One small row of two words, the bar's own (Ethan, 8 December 2026: "Make these smaller, we don't need the
+         extra explaining what they are"). -->
     <div class="sb-mode" role="group" aria-label="Qellys Book view">
-      <button type="button" class="sb-mode-btn" data-mode-pick="simple" aria-pressed="false">
-        <b>Simplified View</b><span>One feed of the best picks and parlays, every sport</span></button>
-      <button type="button" class="sb-mode-btn" data-mode-pick="advanced" aria-pressed="true">
-        <b>Advanced View</b><span>Every page, board and tool</span></button>
+      <button type="button" class="sb-mode-btn" data-mode-pick="simple" aria-pressed="false"
+        title="Simplified View">Simple</button>
+      <button type="button" class="sb-mode-btn" data-mode-pick="advanced" aria-pressed="true"
+        title="Advanced View">Advanced</button>
     </div>
 
     <!-- THE THREE THAT ARE NOT LEAGUES, AT THE TOP, 2026-09-10.
