@@ -282,9 +282,15 @@ def test_the_pick_of_the_day_is_a_main_books_price():
 
 
 def test_hockeys_edge_board_refuses_a_price_neither_main_book_posts():
+    import nhl_build
     src = (ROOT / "nhl_build.py").read_text(encoding="utf-8")
     assert 'pick = eh["play"] and not loss_block and not off_main' in src
     assert "census[NOT_MAIN] = off" in src, "the funnel counts what the book kept off"
+    games = src[src.index("def game_bets("):src.index("def current_players(")]
+    assert 'if eh["play"] and not takes_main(eh["best_book"]):' in games, "the game lines' Edge plays too"
+    row = {"recommended": True, "grade": "A", "stake_units": 1.0, "edge_hunter": {"play": True, "passes": []}}
+    nhl_build._edge_pass(row, f"{O.NOT_MAIN} — Hard Rock's price")
+    assert row["grade"] == "Pass" and not row["edge_hunter"]["play"] and not row["recommended"]
 
 
 def test_a_long_shot_neither_main_book_posts_carries_no_grade():

@@ -620,6 +620,11 @@ def game_bets(g, teams: dict, ctx: dict | None = None, league: dict | None = Non
         if block:
             c["loss_veto"] = block
             _edge_pass(c, block)
+        # …and a price neither main book posts (engine/odds.NOT_MAIN, 8 December 2026), the same way.
+        from engine.odds import takes_main, NOT_MAIN
+        if eh["play"] and not takes_main(eh["best_book"]):
+            c["off_main"] = True
+            _edge_pass(c, f"{NOT_MAIN} — {eh['best_book']}'s price")
     return out
 
 
