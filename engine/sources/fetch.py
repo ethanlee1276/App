@@ -212,6 +212,9 @@ def fetch_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
 #: its final and its sim was never graded.
 ESPN_API_HOST = "https://site.api.espn.com/"
 ESPN_WEB_HOST = "https://site.web.api.espn.com/"
+#: How long a refusal from the site API sends fetch_json's ESPN readers to the web door first (this process's own).
+API_REST_S = 1800
+_API_RESTING_UNTIL = [0.0]
 
 
 def fetch_espn_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL, user_agent=DEFAULT_AGENT, fetch=None) -> str:
@@ -280,19 +283,44 @@ def fetch_json(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
         except ValueError:
             path.unlink(missing_ok=True)          # poisoned — go to the wire
 
-    try:
-        sent = ({} if user_agent is DEFAULT_AGENT
-                else {"User-Agent": user_agent})
-        # ``headers`` beside it, as fetch_text takes them: ESPN's injury board is 8.8 MB a read unpacked, and asked
-        # for gzip (step ACT) it comes packed; a gzip body is unpacked just below whoever asked.
-        sent.update(headers or {})
-        req = urllib.request.Request(url, headers=sent)
+    sent = ({} if user_agent is DEFAULT_AGENT
+            else {"User-Agent": user_agent})
+    # ``headers`` beside it, as fetch_text takes them: ESPN's injury board is 8.8 MB a read unpacked, and asked
+    # for gzip (step ACT) it comes packed; a gzip body is unpacked just below whoever asked.
+    sent.update(headers or {})
+
+    def read(where: str) -> str:
+        req = urllib.request.Request(where, headers=sent)
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = resp.read()
         if raw[:2] == b"\x1f\x8b":
             raw = gzip.decompress(raw)
-        text = raw.decode("utf-8", errors="replace")
-    except Exception as exc:
+        return raw.decode("utf-8", errors="replace")
+
+    # ESPN'S OTHER DOOR, FOR EVERY JSON READER (8 December 2026). site.api.espn.com has refused the box since 2
+    # December and site.web.api.espn.com answers the same paths; fetch_espn_text gave the text readers the second
+    # door, but every JSON reader (the injury boards, the NFL's news, the rosters, the standings, the NHL's starting
+    # goalies, college's data) still asked only the refused one and answered with its last copy, so on 8 December
+    # the Injuries & News page read "These designations are 6 days old". A reader that takes a last copy (stale_ok)
+    # now asks the same path at the web door, under the same name, before it settles for the copy; while the site
+    # API has refused (401, 403, 429) within API_REST_S it goes to the web door first. A reader that keeps its own
+    # doors (stale_ok=False: espnhoops) is left to them.
+    doors = [url]
+    if stale_ok and url.startswith(ESPN_API_HOST):
+        web = ESPN_WEB_HOST + url[len(ESPN_API_HOST):]
+        doors = [web, url] if _API_RESTING_UNTIL[0] > time.time() else [url, web]
+    first_exc = None
+    text = got_from = None
+    for where in doors:
+        try:
+            text, got_from = read(where), where
+            break
+        except Exception as exc:                                      # noqa: BLE001
+            first_exc = first_exc or exc
+            if where.startswith(ESPN_API_HOST) and _status_of(exc) in (401, 403, 429):
+                _API_RESTING_UNTIL[0] = time.time() + API_REST_S
+    if text is None:
+        exc = first_exc
         # ``stale_ok=False``: a refused read says so instead of answering with the last copy (espnhoops tries ESPN's
         # other doors first, 3 December 2026).
         if stale_ok and path.exists():
@@ -306,12 +334,48 @@ def fetch_json(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
     try:
         data = _json.loads(text)
     except ValueError as exc:
+        if got_from != url and stale_ok and path.exists():
+            try:
+                return _json.loads(path.read_text(encoding="utf-8"))   # the other door's page was not JSON
+            except ValueError:
+                path.unlink(missing_ok=True)
         head = text.strip()[:70].replace("\n", " ")
         raise DataUnavailable(
-            f"{url} did not return JSON — got {len(text)} byte(s) starting "
+            f"{got_from} did not return JSON — got {len(text)} byte(s) starting "
             f"{head!r}. Nothing was cached.") from exc
+    if got_from != url:
+        try:
+            old = _json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+        except ValueError:
+            old = None
+        if not_the_feed(data, old):
+            if old is not None:
+                return old
+            raise DataUnavailable(f"{got_from} answered with something other than {url}'s feed. Nothing was cached.")
     path.write_text(text, encoding="utf-8")
     return data
+
+
+#: The keys of the error ESPN answers with in place of a page ({"code": 404, "message": ...}).
+_ERROR_KEYS = frozenset({"code", "message", "detail", "details", "error", "errors", "status", "statusCode",
+                         "description", "type", "timestamp", "path", "debug", "trace"})
+
+
+def not_the_feed(data, old) -> bool:
+    """True when an answer from ESPN's web door must not replace the copy the site API last gave under the same
+    name: an error body, a page sharing no top-level key with the copy, or one that empties every list the copy had
+    filled. The last is the one that matters: an injury board of nobody hurt, from a door the reader never used
+    before, would clear every Out on the site, where the old copy only keeps them (and says how old it is)."""
+    if not isinstance(data, (dict, list)):
+        return True
+    if isinstance(data, dict) and (not data or set(data) <= _ERROR_KEYS):
+        return True
+    if not isinstance(old, dict) or not isinstance(data, dict) or not old:
+        return False
+    if not set(old) & set(data):
+        return True
+    filled = [k for k, v in old.items() if isinstance(v, list) and v]
+    return bool(filled) and all(not data.get(k) for k in filled)
 
 
 def fetch_csv(url: str, cache_name: str, **kw) -> list[dict]:

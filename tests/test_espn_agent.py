@@ -31,12 +31,17 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from engine.sources import cfbdata, espnhoops, fetch                # noqa: E402
 from engine.sources import livescores, nflpreseason                 # noqa: E402
+from engine.sources import cbbespn, espninjuries, espnnews          # noqa: E402
+from engine.sources import espnplays, espnrosters, nhlstarters      # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 #: Every module that talks to ESPN. A new one added without the opt-out
 #: will 403 in production and read as a quiet day.
-ESPN_MODULES = (livescores, cfbdata, espnhoops, nflpreseason)
+ESPN_MODULES = (livescores, cfbdata, espnhoops, nflpreseason,
+                # 8 December 2026: the NHL's starting goalies were the one reader still sending our agent; every
+                # module that asks ESPN's site API is walked now
+                cbbespn, espninjuries, espnnews, espnplays, espnrosters, nhlstarters)
 
 
 def test_the_fetchers_can_send_no_user_agent_at_all():

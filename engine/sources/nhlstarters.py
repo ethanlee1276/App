@@ -21,13 +21,16 @@ until a team announces). This sandbox cannot reach ESPN; `ingest.py nhl
 """
 from __future__ import annotations
 
-from .fetch import DataUnavailable, fetch_json
+from .fetch import DEFAULT_AGENT, DataUnavailable, fetch_json
 
 SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard"
 
 
 def fetch_scoreboard(date: str, ttl: int = 900) -> dict:
-    return fetch_json(f"{SCOREBOARD}?dates={date.replace('-', '')}", f"espn_nhl_starters_{date}.json", ttl=ttl)
+    # NO AGENT OF OURS (8 December 2026): this was the one ESPN reader still sending the project's User-Agent, which
+    # ESPN has refused since August (tests/test_espn_agent.py), so no announced starter ever reached the board.
+    return fetch_json(f"{SCOREBOARD}?dates={date.replace('-', '')}", f"espn_nhl_starters_{date}.json", ttl=ttl,
+                      user_agent=DEFAULT_AGENT)
 
 
 def _txt(v) -> str:
