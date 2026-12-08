@@ -13711,6 +13711,13 @@ def main() -> None:
     # A Stripe lapse the webhook never delivered (see _billing_sweeper).
     threading.Thread(target=_billing_sweeper, daemon=True,
                      name="billing-sweep").start()
+    # The Live tab's report bets, made ahead in the background (server.report_live_warm, 8 December 2026: "it takes
+    # forever for the parlays too actually load up on the screen"), so a member's first look is answered at once.
+    try:
+        from server import report_live_warm
+        report_live_warm()
+    except Exception as exc:                                  # noqa: BLE001
+        print(f"  ⚠️  the Live tab's report bets not made ahead ({exc}): each is made when a member asks")
 
     if "--auto-update" in argv:
         # Opt-in, every run: this pulls code and executes it, so it should

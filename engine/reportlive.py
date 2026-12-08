@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import math
 import re
+import threading
 import time
 
 from . import gameparlays as GP
@@ -47,8 +48,13 @@ LISTS = (("twos", "two"), ("threes", "three"), ("scorers", "scorers"))
 FOLLOWED = ("live", "final")
 #: Seconds one snapshot is served for: the scoreboard it reads is written every twelve.
 CACHE_S = 8.0
+#: Seconds an answer past CACHE_S still answers at once, marked `kept`, while the next one is made behind it
+#: (`snapshot`'s ``behind``); an older one is made while the member waits, as every one was before 8 December 2026.
+STALE_S = 180.0
 
 _CACHE: dict = {"at": 0.0, "key": None, "doc": None}
+#: One making at a time: members who ask together for an answer nobody has made wait for one build, not one each.
+_MAKING = threading.Lock()
 
 
 def _num(v) -> str:
@@ -311,23 +317,49 @@ def league(sport: str, board: dict | None, fast_dir=None, now: float | None = No
     return games
 
 
-def snapshot(boards, fast_dir=None, now: float | None = None) -> dict:
+def snapshot(boards, fast_dir=None, now: float | None = None, behind=None) -> dict:
     """``{"at", "leagues": [{"league", "games"}], "live", "tickets", "picks"}``; a league with nothing followed is left
     out. ``boards`` is ``{sport: board}`` or a function that returns it: every member's Live tab asks, the
     scoreboard under the answer is written every twelve seconds, so one answer is served from memory for
-    CACHE_S and the boards are only loaded when it has to be made again."""
+    CACHE_S and the boards are only loaded when it has to be made again.
+
+    ANSWERED AT ONCE (8 December 2026). Ethan, on the Live tab during Cowboys at Seahawks: "when you go on this
+    page, it takes forever for the parlays too actually load up on the screen". Every answer past CACHE_S was made
+    while the member waited: every league's board looked at (parsed again after each build wrote it) and every
+    followed game's box file read, and members who asked together each made their own. With ``behind`` (a way to
+    run a making in the background and say whether one started: server._behind), an answer up to STALE_S old
+    answers at once, marked ``kept``, and the next is made behind it; the page asks again in a few seconds for that
+    one (app.js reportLiveAsk). An older answer, or none, is made under one lock, so a second member waits for the
+    first one's making, and is handed it."""
+    asked = now
     now = time.time() if now is None else now
     where = str(fast_dir or "")
-    if _CACHE["doc"] is not None and _CACHE["key"] == where and 0 <= now - _CACHE["at"] < CACHE_S:
-        return _CACHE["doc"]
-    loaded = boards() if callable(boards) else boards
-    leagues = [{"league": sp, "games": games} for sp, b in (loaded or {}).items()
-               if (games := league(sp, b, fast_dir, now))]
-    every = [g for x in leagues for g in x["games"]]
-    doc = {"at": int(now), "leagues": leagues, "live": sum(1 for g in every if g["state"] == "live"),
-           "tickets": sum(len(g["tickets"]) for g in every), "picks": sum(len(g.get("picks") or []) for g in every)}
-    _CACHE.update(at=now, key=where, doc=doc)
-    return doc
+    kept = _CACHE["doc"] if _CACHE["key"] == where else None
+    age = now - _CACHE["at"]
+    if kept is not None and 0 <= age < CACHE_S:
+        return kept
+    if kept is not None and behind is not None and 0 <= age < STALE_S:
+        behind(lambda: _make(boards, fast_dir, asked))
+        return dict(kept, kept=True)
+    return _make(boards, fast_dir, asked)
+
+
+def _make(boards, fast_dir=None, now: float | None = None) -> dict:
+    """One answer made and kept, under the one lock: one another making finished while this waited is handed back."""
+    with _MAKING:
+        now = time.time() if now is None else now
+        where = str(fast_dir or "")
+        if _CACHE["doc"] is not None and _CACHE["key"] == where and 0 <= now - _CACHE["at"] < CACHE_S:
+            return _CACHE["doc"]
+        loaded = boards() if callable(boards) else boards
+        leagues = [{"league": sp, "games": games} for sp, b in (loaded or {}).items()
+                   if (games := league(sp, b, fast_dir, now))]
+        every = [g for x in leagues for g in x["games"]]
+        doc = {"at": int(now), "leagues": leagues, "live": sum(1 for g in every if g["state"] == "live"),
+               "tickets": sum(len(g["tickets"]) for g in every),
+               "picks": sum(len(g.get("picks") or []) for g in every)}
+        _CACHE.update(at=now, key=where, doc=doc)
+        return doc
 
 
 def forget() -> None:

@@ -1313,6 +1313,53 @@ def _behind(key, build) -> bool:
     return True
 
 
+#: The Live tab's report bets made ahead (report_live_warm): every this many seconds while a followed game is being
+#: played, and every REPORT_LIVE_QUIET_S when none is, so the answer a member's first look is handed is never older than
+#: that, well inside reportlive.STALE_S.
+REPORT_LIVE_WARM_S = 30.0
+REPORT_LIVE_QUIET_S = 120.0
+_RL_WARM: list = [None]
+
+
+def _report_live_boards() -> dict:
+    """Every league's board for the Live tab's report bets: the private copy (gate.board_source), through the one parse
+    Ask keeps (askbot.board_at)."""
+    from engine import askbot as AB
+    from engine import gate
+    return {sp: AB.board_at(gate.board_source(path)) for sp, path in LIVE_FILES.items()}
+
+
+def report_live_warm(delay: float = 45.0) -> threading.Thread:
+    """THE LIVE TAB'S REPORT BETS, MADE AHEAD (8 December 2026). Ethan, on the Live tab during Cowboys at Seahawks:
+    "when you go on this page, it takes forever for the parlays too actually load up on the screen". The answer was
+    made when a member asked for it, every board looked at and every followed game's box read while they waited. This
+    makes it in the background, ``delay`` seconds after the start and then every REPORT_LIVE_WARM_S while a followed
+    game is being played (REPORT_LIVE_QUIET_S when none is), so the first member to open the tab is handed one at once
+    (engine/reportlive.snapshot, `kept`) and the board parses that follow each build are paid here, not by a reader.
+    One thread a process; returns it. Never raises."""
+    if _RL_WARM[0] is not None:
+        return _RL_WARM[0]
+    from engine import reportlive
+
+    def run():
+        said = False
+        time.sleep(delay)
+        while True:
+            live = 0
+            try:
+                live = int(reportlive.snapshot(_report_live_boards).get("live") or 0)
+            except Exception as exc:                         # noqa: BLE001 — a member's ask makes its own meanwhile
+                if not said:
+                    said = True
+                    print(f"⚠️  the Live tab's report bets not made ahead ({type(exc).__name__}: {exc}): "
+                          "each is made when a member asks", file=sys.stderr)
+            time.sleep(REPORT_LIVE_WARM_S if live else REPORT_LIVE_QUIET_S)
+    t = threading.Thread(target=run, daemon=True, name="report-live-warm")
+    _RL_WARM[0] = t
+    t.start()
+    return t
+
+
 def _player_page_made(sport: str, player: str, team: str, season: str, took=None) -> bytes:
     """One player's page, encoded: engine/playerpage, or a fighter's engine/ufc/fighterpage."""
     from engine import playerpage
@@ -6997,7 +7044,6 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
         is told how many tickets are being followed in how many games, and no ticket (reportlive.counts).
         One answer serves every member for a few seconds (reportlive.CACHE_S), so the boards are only looked
         at when it has to be made again."""
-        from engine import askbot as AB
         from engine import gate, reportlive
         if self._rate_limited(RATE_GAME_PER_MIN, "report_live"):
             return
@@ -7010,8 +7056,9 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
             finally:
                 conn.close()
         try:
-            doc = reportlive.snapshot(lambda: {sp: AB.board_at(gate.board_source(path))
-                                               for sp, path in LIVE_FILES.items()})
+            # An answer kept past its few seconds answers at once while the next is made behind it (reportlive
+            # STALE_S, 8 December 2026: "it takes forever for the parlays too actually load up on the screen").
+            doc = reportlive.snapshot(_report_live_boards, behind=lambda make: _behind(("report_live",), make))
         except Exception as exc:                                 # noqa: BLE001
             print(f"  ⚠️ the reports' live tickets not read ({type(exc).__name__}: {exc})")
             return self._send(503, b'{"error":"the live tickets could not be read"}', ".json")
@@ -8133,6 +8180,8 @@ def main() -> None:
         from engine import playerpage, statlogs
         playerpage.warm()
         statlogs.warm_search()
+        # The Live tab's report bets, made ahead (report_live_warm).
+        report_live_warm()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

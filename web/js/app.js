@@ -2981,6 +2981,7 @@ async function _loadNow(quiet = false) {
   manageAutoRefresh();
   updateAgo();
   prefetchLeaguesSoon();
+  if (typeof reportLiveAheadSoon === "function") reportLiveAheadSoon();
 }
 
 /* Refresh the moment the page comes back, because a timer alone cannot.
@@ -6496,8 +6497,9 @@ function renderLivePicks() {
     }, true);
   }
   const rl = typeof _rl !== "undefined" && rlR && rlR.livePanel
-    ? rlR.livePanel(_rl.doc, state.sport, { spoiled: typeof spoiledG === "function" ? spoiledG : null, lg: lgCode,
-                                             show: liveShow, open: lvIs }) : null;
+    ? rlR.livePanel(_rl.ahead && Date.now() - _rl.at > RL_AHEAD_MAX_MS ? null : _rl.doc, state.sport,
+                    { spoiled: typeof spoiledG === "function" ? spoiledG : null, lg: lgCode, show: liveShow, open: lvIs })
+    : null;
   const rlHTML = rl ? rl.html : "";
   const reportLeft = rlHTML ? reportRows.filter((r) => !(r.game && rl.keys.includes(`${r.game.away}@${r.game.home}`)))
     : reportRows;
@@ -25506,14 +25508,26 @@ const RL_MS = 15000;
 //: kept while the tab redraws (renderLivePicks).
 const LIVE_SHOW = 2;
 const _lvOpen = new Map();
-const _rl = { at: 0, busy: false, timer: 0, html: null, doc: null, panel: null };
+const _rl = { at: 0, busy: false, timer: 0, html: null, doc: null, panel: null, ahead: false, again: false };
 async function reportLiveAsk() {
   if (_rl.busy || (state.view !== "live" && state.view !== "pbp")) return;
   // Out of view, nothing is asked; the wait is kept so the panel picks up where it left off.
   const wait = _rl.doc && _rl.doc.locked ? 4 * RL_MS : RL_MS;
   if (document.hidden) { clearTimeout(_rl.timer); _rl.timer = setTimeout(reportLiveAsk, wait); return; }
-  if (Date.now() - _rl.at < wait - 2000) return;
+  // An answer the server kept past its few seconds (engine/reportlive `kept`) is asked for again after RL_AGAIN_MS,
+  // once; a read asked a moment ago (ahead of the tab, reportLiveAhead) keeps its turn for when it is due.
+  const due = _rl.again ? RL_AGAIN_MS : wait;
+  const since = Date.now() - _rl.at;
+  if (since < due - (_rl.again ? 1000 : 2000)) {
+    if (_rl.doc && (_rl.doc.live > 0 || _rl.again)) {
+      clearTimeout(_rl.timer);
+      _rl.timer = setTimeout(reportLiveAsk, Math.max(500, due - since));
+    }
+    return;
+  }
   _rl.busy = true;
+  // The report's script comes beside the read, not after it, when the last read had a bet in it (8 December 2026).
+  if (_rl.doc && (_rl.doc.tickets > 0 || _rl.doc.picks > 0) && !_rl.doc.locked) loadReport();
   let doc = null;
   try {
     const res = await fetch("/api/report_live", { credentials: "same-origin" });
@@ -25523,10 +25537,68 @@ async function reportLiveAsk() {
   _rl.at = Date.now();
   if (!doc) return;
   _rl.doc = doc;
+  _rl.ahead = false;
   if ((doc.tickets > 0 || doc.picks > 0) && !doc.locked) await loadReport();
   reportLiveDraw();
   clearTimeout(_rl.timer);
-  if (doc.live > 0) _rl.timer = setTimeout(reportLiveAsk, doc.locked ? 4 * RL_MS : RL_MS);
+  _rl.again = !!doc.kept && !_rl.again;
+  if (_rl.again) _rl.timer = setTimeout(reportLiveAsk, RL_AGAIN_MS);
+  else if (doc.live > 0) _rl.timer = setTimeout(reportLiveAsk, doc.locked ? 4 * RL_MS : RL_MS);
+}
+/* THE LIVE TAB'S REPORT BETS, ASKED AHEAD (8 December 2026). Ethan, on the Live tab during Cowboys at Seahawks: "when
+   you go on this page, it takes forever for the parlays too actually load up on the screen". The tab asked for its read
+   only once it was open, and loaded the report's script only after that read had landed: two waits in a row, on top of
+   the server making the read while the member waited (engine/reportlive now answers from the one it keeps, and
+   server.report_live_warm makes it ahead). A member's page now asks once while it is idle after its first board
+   (reportLiveAheadSoon), and again the moment a finger lands on a Live button, and brings the report's script with a
+   read that has a bet in it: the tab opens on what is in hand and draws it at once. A read asked ahead is drawn on
+   opening while it is younger than RL_AHEAD_MAX_MS; an older one waits the moment the tab's own read takes. */
+const RL_AGAIN_MS = 3000;
+const RL_AHEAD_MAX_MS = 120000;
+async function reportLiveAhead() {
+  if (_rl.busy || state.view === "live" || state.view === "pbp" || isWalled() || document.hidden) return;
+  if (_rl.doc && Date.now() - _rl.at < RL_MS - 2000) return;
+  _rl.busy = true;
+  let doc = null;
+  try {
+    const res = await fetch("/api/report_live", { credentials: "same-origin" });
+    if (res.ok) doc = await res.json();
+    if (doc && (doc.tickets > 0 || doc.picks > 0) && !doc.locked) await loadReport();
+  } catch (e) { /* the tab asks for itself when it opens */ }
+  _rl.busy = false;
+  if (!doc) return;
+  _rl.doc = doc;
+  _rl.at = Date.now();
+  _rl.ahead = true;
+  _rl.again = !!doc.kept;
+  // The tab opened while this was on its way: drawn now, and followed from here as the tab's own read would be.
+  if (state.view === "live" || state.view === "pbp") {
+    _rl.ahead = false;
+    reportLiveDraw();
+    clearTimeout(_rl.timer);
+    if (_rl.again) _rl.timer = setTimeout(reportLiveAsk, RL_AGAIN_MS);
+    else if (doc.live > 0) _rl.timer = setTimeout(reportLiveAsk, doc.locked ? 4 * RL_MS : RL_MS);
+  }
+}
+let _rlAheadArmed = false;
+function reportLiveAheadSoon() {
+  if (_rlAheadArmed || typeof document === "undefined") return;
+  _rlAheadArmed = true;
+  const c = (typeof navigator !== "undefined" && navigator.connection) || {};
+  if (c.saveData || /(^|-)2g$/.test(String(c.effectiveType || ""))) return;
+  const later = typeof requestIdleCallback === "function"
+    ? (f) => requestIdleCallback(f, { timeout: 4000 })
+    : (f) => setTimeout(f, 1500);
+  later(() => { reportLiveAhead(); });
+}
+// A finger on a Live button, or a mouse over one, asks for the read now: the tap that follows opens on it.
+if (typeof document !== "undefined" && document.addEventListener) {
+  const toLive = (e) => {
+    const b = e.target && e.target.closest && e.target.closest('[data-view="live"]');
+    if (b) reportLiveAhead();
+  };
+  document.addEventListener("pointerdown", toLive, { passive: true });
+  document.addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") toLive(e); }, { passive: true });
 }
 /* What a reader without the membership is shown: how many tickets are being followed, behind the lock. */
 function reportLiveLockHTML(doc) {
@@ -25552,8 +25624,12 @@ function reportLiveDraw() {
   if (state.view === "live" && doc && !doc.locked && typeof renderLivePicks === "function") {
     const mine = JSON.stringify(((doc.leagues || []).find((x) => x.league === state.sport) || {}).games || []);
     if (mine !== _rl.panel) {
+      const first = _rl.panel === null;
       _rl.panel = mine;
-      renderLivePicks();
+      // A read that changes what the panel shows waits for a still page, as the tab's other redraws do (whenStill);
+      // the first one, which the reader is waiting for, draws at once.
+      if (first || typeof whenStill !== "function") renderLivePicks();
+      else whenStill("live-report", () => { if (state.view === "live") renderLivePicks(); });
     }
   }
   document.querySelectorAll("[data-rl]").forEach((el) => {

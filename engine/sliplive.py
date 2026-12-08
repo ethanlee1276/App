@@ -376,25 +376,43 @@ def _game_other(leg: dict, r: dict, same: bool) -> dict | None:
 
 # ---- the game ----------------------------------------------------------------
 _FILES: dict = {}
+#: The live files kept parsed (`_read`), the one read longest ago dropped first. A night of college basketball follows
+#: more games than the 64 this held until 8 December 2026, and it was emptied whole when one more came: every game's
+#: box file was then parsed again on the next read of the Live tab's report bets (engine/reportlive), the finished
+#: games' too, while the member waited ("it takes forever for the parlays too actually load up on the screen").
+FILES_KEPT = 240
+#: What a game's deep file is kept for here: its box rows, and baseball's man at the plate (`_mlb_situation`). The
+#: plays, drives and team box it also carries are the game page's, and are not held in memory for this.
+DEEP_KEYS = ("players", "current")
 
 
-def _read(path: Path):
-    """A JSON file, parsed once per write of it."""
+def _read(path: Path, keep: tuple | None = None):
+    """A JSON file, parsed once per write of it; with ``keep``, only those keys of it are held (each path is read
+    with one ``keep``)."""
     try:
         st = os.stat(path)
     except OSError:
         return None
     stamp = (st.st_mtime_ns, st.st_size)
-    hit = _FILES.get(str(path))
+    key = str(path)
+    hit = _FILES.get(key)
     if hit and hit[0] == stamp:
+        # Read again: last to be dropped (a dict keeps its order of entry).
+        _FILES[key] = _FILES.pop(key, hit)
         return hit[1]
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    if len(_FILES) > 64:
-        _FILES.clear()
-    _FILES[str(path)] = (stamp, data)
+    if keep and isinstance(data, dict):
+        data = {k: data[k] for k in keep if k in data}
+    _FILES.pop(key, None)
+    while len(_FILES) >= FILES_KEPT:
+        try:
+            _FILES.pop(next(iter(_FILES)))
+        except (StopIteration, KeyError, RuntimeError):
+            break
+    _FILES[key] = (stamp, data)
     return data
 
 
@@ -505,7 +523,7 @@ def live_state(leg: dict, fast_dir=None, now: float | None = None) -> dict | Non
         stats = _player_stats(_nhl_box(base, game, now), leg.get("player"))
     else:
         key = game.get("game_pk") if league == "mlb" else game.get("event_id")
-        deep = _read(base / "pbp" / f"{league}_{key}.json")
+        deep = _read(base / "pbp" / f"{league}_{key}.json", DEEP_KEYS)
         stats = _player_stats(deep, leg.get("player"))
         if league == "mlb" and stats is not None:
             out["situation"] = _mlb_situation(deep, leg, game, live)
