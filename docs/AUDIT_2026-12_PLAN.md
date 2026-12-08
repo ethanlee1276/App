@@ -1,0 +1,124 @@
+# The December 2026 audit: the hand-off file
+
+The brief is `docs/QELLYS_FULL_AUDIT_PROMPT.md` (8 December 2026): every model in every sport, more winning picks,
+measured as **wins above price (WAP)**, plus a visual audit, a code and speed audit, and new features. This file is
+what a later session picks up from: what was in flight, what is finished, the order the rest runs in, and every
+hypothesis with its pre-registered bar and its result. A failed idea stays written down as failed.
+
+The owner is Zeno in anything a reader sees. Nothing in this file is reader copy.
+
+---
+
+## Where each session stopped
+
+**Session 1 (8 December 2026, evening).** Section 0 read and in-flight work closed (below). Next: section 1's
+scoreboard (`homecheck.py scoreboard`), then the three shadow logs.
+
+---
+
+## 0. What was in flight, and where it stopped
+
+Every item reached a clean stop: no VERSION half-bumped, nothing ungraded.
+
+| Item | State |
+|---|---|
+| NFL Sim Games | VERSION 31 (first down by the field, the uncharted throw inside the 5, the calls' start, each back's projected carries) live 21:17Z with 393271fe; VERSION 32 (third down sacked, caught and thrown to the sticks as the league's) live 21:43Z with f0ce7ce6. Open, measured and written in docs/SIM_DATA_AUDIT.md 2c: a third-down catch from 6-12 out scores 42% (the league's 52%), first-half field goals tried 0.82 a side (0.75); the half's last long kick left (about 0.03 points a side). |
+| College basketball's next sim version | Waits on version 8's read at 40 games (scheduled check, 9 December 14:20Z), then the free throws' level and the whistle together in one replay (SIM_DATA_AUDIT 2g). Not started, so nothing is half-built. |
+| Hockey sims | Ice-time width learned 2.15; its tails read on games graded from now (same check). |
+| SGPX in every sport | Live (41db32ba and after; NBA and NHL boards carry `sgpx`). |
+| The main books | FanDuel and DraftKings on every board since 8 December (RUN_NEXT); the gap the 8 December check-in found (hockey's goal scorers shopped and picked at any book; the first-scorer pick took the field's fallback) fixed in 7ba99278 with tests/test_every_long_shot_board_takes_fanduel_or_draftkings.py. The first night's settled NBA and NHL picks are read on 9 December 13:40Z. |
+| The Record page | One number, a table of its four parts and six tabs, live (5c1b1b27, e354ffb8). |
+| Double-doubles and goal scorers | Counted on the heartbeat (`boards.nba.doubles`, `boards.nhl.goal_scorers`; 393271fe): the first night read 41 players priced and 4 picks (NBA), 364 and 7 (NHL). |
+
+## 0b. What the reading said (the parts that steer this audit)
+
+* **STRATEGY.md.** The market is the prior (`temper_edge` shrinks the model half way to the de-vigged price and caps
+  a credible edge at 10%); CLV is the early scoreboard; volume before efficiency; every exciting small sample has
+  vanished at 3-6 times the data. Killed with cause, not to be re-run: confidence-gated picks (grades do not rank),
+  a 45% last-two-games weight, public-money feeds, coordinator and coverage engines (paid data), live betting.
+* **README.md.** A prop's hit chance is a normal curve, `P(X > L) = 1 - Φ((L - μ)/σ)` (betting.py). That is the
+  shape section 4.4 tests against count fits. The stake is a price ladder (engine/staking.py); Kelly only vetoes.
+* **engine/likely.py.** The model ranks well and prices badly: who scores a touchdown AUC 0.721 (22,099 NFL player
+  weeks), who clears the line 0.76 rushing, 0.77 receptions, 0.73 receiving, 0.69 passing; where the market is wrong,
+  AUC 0.468 (noise). `likely.admissible`: a chance of 30% or more, a real price no heavier than -250, within 10
+  points of the book's de-vigged figure, and a market only once its AUC is measured.
+* **docs/SELECTION_CORRECTION.md.** engine/selectionfit applies one downward log-odds shift per sport (a level
+  error of about 12 points on the selected population), only when a chronological 70/30 hold-out improves both the
+  gap and the Brier score.
+* **docs/PICK_OF_THE_DAY.md.** The pick is a game-market disagreement with a sharp book, ranked on its witness
+  before its edge, inside a band whose payout floor is 0.70 units (-142). Still open in its own words: never replayed
+  over a real sample; no game-market alternate ladder.
+* **docs/PARLAY_MODEL.md.** Three legs at most, two preferred; independent legs are strictly better as singles
+  (0.3); a parlay is justified only by correlation the book underprices, a true cross-game product, a promotion, or
+  account camouflage. engine/legfit already pulls each league's legs toward the book's fair chance (the NFL's 3-leg
+  legs hit 13 points under the chance given them, college's 6).
+* **docs/LIKELY_GAME_LINES.md.** Unders are allowed on the same bar (an AUC is symmetric under the complement).
+* **docs/IDEAS.md.** A feature earns a place only if its numbers come from data held or legitimately fetched.
+  Measured and refused, not to be re-run: NFL referees against the closing total and spread (7,340 games, held-out
+  correlation -0.02 and -0.01); team volume from the line (0.5-1.5% better, already in the script step).
+* **docs/DATA_SOURCES.md.** ESPN, the NHL's and NBA's CDNs are unofficial; stats.nba.com tracking refused (403,
+  terms non-commercial), parked; BALLDONTLIE client built, off until a key and a latency verdict.
+* **The labs (NBA, NHL, CBB, WNBA).** Each lists "measured, and not built" sections: read before proposing any rule
+  in that sport.
+* **docs/DESIGN_QUEUE.md.** One item per commit; measure the before on the same instrument (serve `git show HEAD`
+  on a second port); sweep every sport; check `::before` content, not only text nodes.
+
+## 0c. What this build environment can and cannot read
+
+The audit's numbers live on the box (`data/history.db` about 10.7 GB, the full journal). This environment holds a
+573 KB history.db, a 73 KB ledger.db, the NFL's play-by-play 2017-2026 (nflverse, `data/cache/pbp_*.csv`), FTN's
+2026 charting, NGS and PFR files, and the NFL player stats. From the live site it may read only, paced and with its
+own agent: `/data/heartbeat.json`, `/data/record.json`, `/api/record/bets`, `/data/nba.json`, `/data/nhl.json`,
+`/data/recommendations.json` and `/data/live_*.json`. So:
+
+* **Box numbers come from a box command.** Every measurement on the journal, the parlay tables or the basketball and
+  hockey history ships as a read-only `homecheck.py` subcommand with its test, listed in docs/RUN_NEXT.md with what
+  to paste back.
+* **A first read can come from the public settled list.** `/api/record/bets` pages the headline books' settled
+  rows (POOLED_BOOKS: the staked picks, Most Likely and the one board's picks; 20,666 rows on 8 December) with our
+  chance (`hit_prob`), the price, the close and CLV, but not the de-vigged price (`fair_consensus`). A read off it
+  states that its "price said" is the posted price de-vigged at an assumed margin, and it is a first look, never
+  the measurement of record.
+
+## 1-11. The order
+
+Section 1 first because shadow tests need games to pile up (and because nothing is tuned before the scoreboard is
+read). Then in the brief's order, with one exception: a truth fix the brief names (parlay units labelled "graded at
+our take price") ships as soon as it is built, because the page states it today as if it were money.
+
+1. Scoreboard (`homecheck.py scoreboard`) and its RUN_NEXT entry; the three shadow logs (Likely POTD, gap buckets,
+   SGP quotes), each pre-registered below before it logs a row.
+2. Visual audit (device descriptors, WebKit, themes, member and signed-out, reduced motion, PWA, 200% zoom):
+   docs/VISUAL_AUDIT_2026-12.md, permanent browser tests for the worst classes.
+3. Code health and speed: docs/SPEED_2026-12.md.
+4. Model audit, one docs/MODEL_AUDIT_<SPORT>.md each, ranked fix list; the gap test (4.6) and the unmeasured
+   markets (4.7) first, as the brief ranks them.
+5. Parlays and SGPX: real quotes, fewer and shorter, joint calibration, leg killers.
+6. Pick of the Day: the Likely POTD in shadow, backtested on the whole Most Likely history first.
+7. Sim Games and game reports: SIM_DATA_AUDIT to the end, the Smith-Njigba signature, confluence, report kinds.
+8. Methods, each aimed at one of the brief's six thin places, pre-registered and in shadow.
+9. New features, scored in docs/IDEAS.md by value per unit of work.
+10. Data candidates, each with its terms and one held-out test.
+11. Each product's page leads with its own line in the Record's language.
+
+## Hypotheses: pre-registered, then measured
+
+Each row is written before its data is read. The bar is the brief's unless it says otherwise: a held-out read by
+date, WAP with a 95% interval by price band, units at real prices, and no product's units falling.
+
+| ID | Hypothesis | Instrument | Bar to adopt | State |
+|---|---|---|---|---|
+| H1 | Modest positive gaps (our chance above the price's by 0-10 points) on markets with a measured AUC of 0.70 or more win above price | Most Likely and staked journal by gap bucket, market and AUC, selection-corrected (4.6) | Positive WAP held out in the +0 to +5 or +5 to +10 bucket, interval clear of zero | Not started |
+| H2 | A Likely POTD (top Most Likely pick inside -200..+120, most signals agreeing) wins above price where the current POTD does not | Backtest on the whole Most Likely history, then shadow beside the POTD (6) | Positive WAP and no fewer units than the current POTD over the pre-registered sample | Not started |
+| H3 | Count shapes (negative binomial, zero-inflated) beat the normal curve at half-point lines in low-count markets | Held-out log-loss at the real lines (4.4) | Lower held-out log-loss in the market, adopted per market | Not started |
+| H4 | Markets refused for "no measured ranking yet" rank as well as the measured ones | Each market's AUC backfilled from history (4.7) | AUC measured; a market joins only through the existing bar | Not started |
+| H5 | The Smith-Njigba signature (the sim's median across the line from the price's side, the matchup agreeing) wins above price | Every past pick with the signature (7) | Positive WAP held out | Not started |
+| H6 | More independent reads agreeing means more wins above price | WAP by confluence count (7) | WAP rises with the count, held out | Not started |
+| H7 | Two-leg tickets and SGPX from the day's strongest legs beat three-leg single-game tickets on hits and real-price units | Parlay tables by kind (5) | Better on both, at real or estimated prices | Not started |
+
+## Measured and refused before this audit (do not re-run)
+
+Confidence-gated picks; a 45% last-two-games weight; public-money feeds; coordinator and coverage engines; live
+betting (STRATEGY.md). NFL referees against the close; team volume from the line (IDEAS.md). stats.nba.com tracking
+(refused by the league; terms). The labs' "measured, and not built" sections, sport by sport. The NBA's shooter's
+night by volume (SIM_DATA_AUDIT 2j). The NFL half's last long kick (SIM_DATA_AUDIT 2c, 8 December).
