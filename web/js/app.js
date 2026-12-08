@@ -31039,7 +31039,7 @@ function recordRibbonsHTML(rec, ov, recent, opts) {
     tiles.push(f.thin ? thinTile(k, ev, f, "")
       : tile(k, wl(ev), units(u), tone(u), `${roiBig(roi)} · ${ev.settled} graded · ${bits}`, "", rate(ev),
              roiRing(roi)));
-    rows.push({ k: "ev", t: ev, f, name: k });
+    rows.push({ k: "ev", t: ev, f, name: k }, { k: "base", t: evBase, name: baseWord });
     EVERYTHING_PARTS.forEach(([pk, w]) => rows.push({ k: "part", t: (evParts || {})[pk], name: w }));
   }
   const lead = ev && ev.settled
@@ -31073,9 +31073,7 @@ function recordRibbonsHTML(rec, ov, recent, opts) {
     /* TRACKED FOR ITS HIT RATE (engine/stakeplan): the number it is judged
        on is how often it hits against what its prices need — the reason it
        wins bets and not money, said on the tile. */
-    const be = lo.breakeven == null ? null : Number(lo.breakeven);
-    rows.push({ k: "likely", t: lo, hit: rate(lo),
-                need: be == null ? "" : ` · needs ${Math.round(be * 1000) / 10}% at ${trueMinus(`${lo.avg_price > 0 ? "+" : ""}${lo.avg_price}`)}` });
+    rows.push({ k: "likely", t: lo, hit: rate(lo) });
   } else if (parts && lo && lo.settled) rows.push({ k: "likely1", t: lo, f: recFloor(rec, lo) });
   /* The edge board and the Most Likely board as one — the pooled journal,
      named, with the two halves it adds on the tile. */

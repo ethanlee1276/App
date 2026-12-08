@@ -107,6 +107,21 @@ def test_one_hero_over_one_table_and_the_rest_folded():
     assert "+30.0u" in also and "$300.00 (1u = $10)" in also
 
 
+def test_a_league_led_by_its_most_likely_picks_adds_them_up_once():
+    """A league staking nothing yet leads with its Most Likely picks (recPageCurve): the table's first row in our
+    record is them, the parts under it add up to the hero, and the Most Likely record is not said again beside it."""
+    lo = {"settled": 520, "wins": 300, "losses": 220, "roi": 0.031, "net_units": 3.1, "units_staked": 100.0}
+    rec = {"everything": PARTS, "everything_base": lo, "everything_word": "Most Likely picks", "min_graded": 30,
+           "likely_overall": lo}
+    got = _summary(rec, {"settled": 0})
+    if got is None:
+        return
+    main = _text(got[got.index("In our record"):got.index("</table>", got.index("In our record"))])
+    order = [main.index(w) for w in ("Most Likely picks", "Game reports’ own picks", "Game parlays", "SGPX")]
+    assert order == sorted(order), main
+    assert "Also tracked" not in got and got.count("300-220") == 1, "said once, in the record it adds up to"
+
+
 def test_the_parts_are_rows_never_tiles():
     """Only the Record page asks for the parts, and it draws them as rows: no tile is built for them."""
     fn = _fn(APP, "recordRibbonsHTML")

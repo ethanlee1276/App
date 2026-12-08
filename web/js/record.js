@@ -4402,7 +4402,9 @@ function recTableRow(r) {
   if (r.hit != null) row.ret = `${Math.round(r.hit * 1000) / 10}% hit`;
   const name = {
     edge: ["Edge picks", "on the price ladder"],
-    likely: ["Most Likely", `tracked for its hit rate${r.need || ""}, units at paper stakes`],
+    likely: ["Most Likely", `tracked for its hit rate${t.breakeven == null ? "" : ` · needs ${
+      Math.round(Number(t.breakeven) * 1000) / 10}% at ${trueMinus(`${t.avg_price > 0 ? "+" : ""}${t.avg_price}`)}`
+    }, units at paper stakes`],
     likely1: ["Most Likely", "every pick once, paper and staked"],
     placed: ["As placed", "every pick at the stake it carried before the Oct 31 stake rule"],
     pooled: ["Edge + Most Likely", String(r.note || "").replace(/^ · /, "")],
@@ -4411,6 +4413,8 @@ function recTableRow(r) {
   if (name) return { ...row, name: name[0], note: name[1] || "" };
   if (r.k === "ev") return { ...row, hero: true, name: String(r.name).replace(" · picks, game reports, parlays and SGPX", "") };
   if (r.k === "part") return { ...row, group: "in", name: r.name.charAt(0).toUpperCase() + r.name.slice(1) };
+  // The record the hero adds to, when it is not the page's own lead (a league led by its Most Likely picks)
+  if (r.k === "base") return { ...row, group: "in", first: true, name: r.name.charAt(0).toUpperCase() + r.name.slice(1) };
   if (r.k === "lead") {
     return { ...row, hero: !r.inMain, group: "in", first: true,
              name: r.inMain ? (r.staked ? "Staked picks" : "Edge picks") : r.name,
@@ -4424,7 +4428,16 @@ function recTableRow(r) {
 }
 function recordTableHTML(filed) {
   // a part with nothing graded (a league's SGPX before its first ticket) has no row
-  const rows = (filed || []).filter((r) => r.k !== "part" || (r.t && Number(r.t.settled) > 0)).map(recTableRow);
+  const key = (t) => [t.wins || 0, t.losses || 0, t.pushes || 0, Number(t.net_units || 0).toFixed(2)].join("|");
+  // The record the hero adds to is the page's own lead (its staked picks), which stands for it; or, in a league led by
+  // its Most Likely picks, its own row in the table, and a record kept beside the hero that is it again goes.
+  const lead = (filed || []).find((r) => r.k === "lead" && r.inMain);
+  const pairs = (filed || []).filter((r) => (r.k !== "part" && r.k !== "base") || (r.t && Number(r.t.settled) > 0))
+    .filter((r) => !(r.k === "base" && lead && key(lead.t) === key(r.t)))
+    .map((r) => [r, recTableRow(r)]);
+  const base = pairs.find(([r]) => r.k === "base");
+  const rows = pairs.filter(([r, row]) => !(base && row.group === "also" && r.t && key(r.t) === key(base[0].t)))
+    .map(([, row]) => row);
   if (!rows.length) return "";
   const hero = rows.find((r) => r.hero) || rows[0];
   const signU = (u) => `${u >= 0 ? "+" : MINUS}${Math.abs(u).toFixed(1)}u`;

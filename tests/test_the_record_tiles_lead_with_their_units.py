@@ -26,7 +26,9 @@ def test_every_tile_leads_with_its_units_and_says_its_roi_under_them():
 
 
 def test_a_price_is_said_with_a_true_minus():
-    assert "at ${trueMinus(`${lo.avg_price > 0 ? \"+\" : \"\"}${lo.avg_price}`)}" in FN
+    # Most Likely's price note is the Record page's row since 8 December 2026 (record.js recTableRow).
+    rec = (ROOT / "web" / "js" / "record.js").read_text(encoding="utf-8")
+    assert "at ${trueMinus(`${t.avg_price > 0 ? \"+\" : \"\"}${t.avg_price}`)}" in rec
 
 
 if __name__ == "__main__":
