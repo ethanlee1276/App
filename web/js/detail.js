@@ -7535,6 +7535,98 @@ function pbpPhotoHTML(game) {
     </svg>`;
 }
 
+/* THE PLAY, DRAWN ON THE FIELD (app.js PBP_PLAY_HUE and the note above it): only the game page draws it, so it
+   travels with it (moved off the boot path on 8 December 2026, tests/test_the_first_paint_has_a_budget.py). */
+function pbpPlaySVG(play, g) {
+  const p = play || {};
+  const yards = Number(p.yards);
+  if (!isFinite(yards)) return "";
+  const still = typeof matchMedia === "function"
+    && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const id = "ply" + Math.random().toString(36).slice(2, 7);
+  const hue = p.scoring ? PBP_PLAY_HUE.score
+    : p.turnover ? PBP_PLAY_HUE.turnover : PBP_PLAY_HUE.normal;
+  const [x0, y0] = PBP_FIELD.qb;
+  const y1 = yards > 0 ? pbpFieldY(yards) : PBP_FIELD.los;
+  const len = Math.abs(y0 - y1);
+  // The play in the site's words (footballWords): the verb and the yards
+  // in the title, the down it was snapped on under it.
+  const title = footballWords(p, g).title;
+  const detail = p.down ? `${pbpOrd(p.down)} & ${p.distance != null ? (Number(p.distance) === 0 ? "Goal" : p.distance) : "?"}` : "";
+  const cw = Math.max(40, Math.min(118, 11 + Math.max(title.length, detail.length) * 3.3));
+  const ch = title && detail ? 19 : 12;
+  const [bx, by] = pbpCalloutBox([x0, y1], cw, ch);
+  return `
+  <svg class="pbp-arc" viewBox="0 0 240 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    ${yards > 0 ? `<path id="${id}" d="M${x0} ${y0.toFixed(1)} L${x0} ${y1.toFixed(1)}"
+      fill="none" stroke="${hue}" stroke-width="1.6" stroke-linecap="round" opacity="0.95"${
+      still ? "" : ` stroke-dasharray="${len.toFixed(1)}" stroke-dashoffset="${len.toFixed(1)}"`}>
+      ${still ? "" : `<animate attributeName="stroke-dashoffset" from="${len.toFixed(1)}" to="0" dur="1.1s" fill="freeze"/>`}
+    </path>
+    <circle r="2.4" fill="#fff3cd"${still ? ` cx="${x0}" cy="${y1.toFixed(1)}"` : ""}>
+      ${still ? "" : `<animateMotion dur="1.1s" fill="freeze"><mpath href="#${id}"/></animateMotion>`}
+    </circle>` : ""}
+    <circle cx="${x0}" cy="${y1.toFixed(1)}" r="6.4" fill="none" stroke="${hue}"
+      stroke-width="0.7" opacity="0.42"/>
+    <circle cx="${x0}" cy="${y1.toFixed(1)}" r="3.6" fill="none" stroke="${hue}"
+      stroke-width="1" opacity="0.85"/>
+    <g>
+      <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${cw.toFixed(1)}" height="${ch}"
+        rx="3" fill="#0c1020" opacity="0.88" stroke="${hue}" stroke-opacity="0.55" stroke-width="0.5"/>
+      <text x="${(bx + 5).toFixed(1)}" y="${(by + 7.6).toFixed(1)}" font-size="5.6"
+        font-weight="700" fill="${hue}" font-family="system-ui">${escapeHtml(title)}</text>
+      ${detail ? `<text x="${(bx + 5).toFixed(1)}" y="${(by + 15.2).toFixed(1)}"
+        font-size="4.9" font-weight="600" fill="#e9edfb"
+        font-family="system-ui">${escapeHtml(detail)}</text>` : ""}</g>
+  </svg>`;
+}
+
+/* The batted ball's flight over the park (app.js pbpFlight and pbpCalloutBox): only the game page draws it, so it
+   travels with it (moved off the boot path on 8 December 2026, tests/test_the_first_paint_has_a_budget.py). */
+function pbpArcSVG(hit, park, opts) {
+  const f = pbpFlight(hit, park, opts);
+  if (!f) return "";
+  const still = typeof matchMedia === "function"
+    && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const id = "arc" + Math.random().toString(36).slice(2, 7);
+  const d = `M${f.H[0].toFixed(1)} ${f.H[1].toFixed(1)} Q${f.C[0].toFixed(1)} ${f.C[1].toFixed(1)} ${f.L[0].toFixed(1)} ${f.L[1].toFixed(1)}`;
+  // THE CALLOUT LANDS WHERE THE BALL DOES (Ethan's render, 2026-09-06).
+  // It used to sit at the arc's CONTROL point — the apex of the curve —
+  // as one run-on line, which put the caption in open sky with nothing
+  // under it. His render anchors it beside the landing spot, titled by
+  // what the ball was and detailed underneath, so the label and the mark
+  // it describes are read as one thing.
+  const title = PBP_TRAJ[hit.trajectory]
+    || (hit.trajectory ? String(hit.trajectory).replace(/_/g, " ") : "");
+  const detail = [hit.launch_speed != null ? `${Number(hit.launch_speed).toFixed(1)} MPH` : "",
+    hit.distance != null ? `${Math.round(hit.distance)} FT` : ""].filter(Boolean).join(" • ");
+  const cw = Math.max(40, Math.min(104, 11 + Math.max(title.length, detail.length) * 3.5));
+  const ch = title && detail ? 19 : 12;
+  const [chipX, chipY] = pbpCalloutBox(f.L, cw, ch);
+  return `
+  <svg class="pbp-arc" viewBox="0 0 240 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <path id="${id}" d="${d}" fill="none" stroke="#ffd24a" stroke-width="1.6"
+      stroke-linecap="round" opacity="0.95"${still ? "" : ` stroke-dasharray="${f.len.toFixed(1)}" stroke-dashoffset="${f.len.toFixed(1)}"`}>
+      ${still ? "" : `<animate attributeName="stroke-dashoffset" from="${f.len.toFixed(1)}" to="0" dur="1.2s" fill="freeze"/>`}
+    </path>
+    <circle r="2.4" fill="#fff3cd"${still ? ` cx="${f.L[0].toFixed(1)}" cy="${f.L[1].toFixed(1)}"` : ""}>
+      ${still ? "" : `<animateMotion dur="1.2s" fill="freeze"><mpath href="#${id}"/></animateMotion>`}
+    </circle>
+    <circle cx="${f.L[0].toFixed(1)}" cy="${f.L[1].toFixed(1)}" r="6.4" fill="none"
+      stroke="#ffd24a" stroke-width="0.7" opacity="0.42"/>
+    <circle cx="${f.L[0].toFixed(1)}" cy="${f.L[1].toFixed(1)}" r="3.6" fill="none"
+      stroke="${f.over ? "#ffd24a" : "#ffffff"}" stroke-width="1" opacity="0.8"/>
+    <g>
+      <rect x="${chipX.toFixed(1)}" y="${chipY.toFixed(1)}" width="${cw.toFixed(1)}" height="${ch}"
+        rx="3" fill="#0c1020" opacity="0.88" stroke="#ffd24a" stroke-opacity="0.55" stroke-width="0.5"/>
+      ${title ? `<text x="${(chipX + 5).toFixed(1)}" y="${(chipY + 7.6).toFixed(1)}" font-size="5.6"
+        font-weight="700" fill="#ffd24a" font-family="system-ui">${escapeHtml(title)}</text>` : ""}
+      ${detail ? `<text x="${(chipX + 5).toFixed(1)}" y="${(chipY + (title ? 15.2 : 8.2)).toFixed(1)}"
+        font-size="4.9" font-weight="600" fill="#e9edfb"
+        font-family="system-ui">${escapeHtml(detail)}</text>` : ""}</g>
+  </svg>`;
+}
+
 /* Moved here from js/app.js on 7 December 2026, the only file that draws it (the game page's park, field or court with its live markers), to keep the
    first visit inside its budget when the Simplified View's switch joined the boot path. */
 /* The park (or field, or court) with the live markers the art already

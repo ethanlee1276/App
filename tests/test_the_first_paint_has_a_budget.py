@@ -432,6 +432,9 @@ APP_JS_BUDGET_KB = 290
 #: 384 kept on 2026-12-08, TRIMMED UNDER IT again (the Live tab's read asked ahead and the tab rows' ground once
 #: pinned, 152 B over): the runners on base (pbpBasesSVG) and the park photograph (pbpPhotoHTML) moved to js/detail.js,
 #: the only file that draws them. The first visit went 393,368 -> 392,893 B.
+#: 384 kept on 2026-12-08 again, TRIMMED UNDER IT (the main record's parts: everythingTotals and its tile on the
+#: Record page, Home and the masthead, 524 B over): the play on the field (pbpPlaySVG) and the batted ball's flight
+#: (pbpArcSVG) moved to js/detail.js, the only file that draws them. The first visit went 393,740 -> 392,609 B.
 BOOT_BUDGET_KB = 384
 
 

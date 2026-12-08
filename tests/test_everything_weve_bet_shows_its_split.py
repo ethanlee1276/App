@@ -78,11 +78,13 @@ def test_the_page_shows_the_split_and_only_on_the_whole_record():
     # Re-anchored 2026-10-02: Zeno's all-sports tile leaves a league or a
     # window too (it sat on the NFL page beside the NFL's own numbers), and
     # the Most Likely half rides with the pooled one.
-    assert ("const dAll = winO || scoped\n"
+    assert ("const dScope = winO || scoped\n"
             "    ? { ...d, combined: null, zeno: null,\n"
             "        pooled_overall: winO ? null : src.pooled_overall,\n"
             "        likely_overall: winO ? null : src.likely_overall,\n"
             "        edge_board: winO ? null : src.edge_board } : d;") in APP
+    # …and the scope's own parts of the main record ride with it (8 December 2026), never the whole record's.
+    assert "const dAll = { ...dScope, everything: recEverythingCut(src.everything, winO ? from : \"\")," in APP
 
 
 if __name__ == "__main__":

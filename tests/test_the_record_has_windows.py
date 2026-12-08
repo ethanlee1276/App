@@ -175,7 +175,10 @@ def test_the_headline_reads_the_window_from_the_scopes_own_curve():
     # The picks we stake lead since 2026-10-31 (engine/stakeplan); a window's
     # totals carry its own label.
     rib = _fn("recordRibbonsHTML")
-    assert 'const lead = staked ? "Our record · the picks we stake" : (ov.label || "Edge picks · graded in public");' in rib
+    # Under the main record (8 December 2026: the game reports' own picks, every game's parlays and the SGPX
+    # tickets added to it, test_the_main_record_holds_the_reports_and_sgpx) it goes by its own name.
+    assert ('    : staked ? "Our record · the picks we stake" : (ov.label || "Edge picks · graded in public");'
+            in rib)
     assert "tile(lead, wl(ov), roiBig(roi), tone(roi)," in rib
 
 

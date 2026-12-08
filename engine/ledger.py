@@ -2217,6 +2217,12 @@ POTD_RECENT_LIMIT = 40
 #: (`two_leg.game`) beside it.
 REPORT_CATEGORY = "report"
 REPORT_RECENT_LIMIT = 40
+#: THE GAME REPORTS' OWN PICKS (8 December 2026; Ethan: "make sure all the game reports records and roi and all
+#: that shit is wrapped into the main record"). A virtual book `books_sql` reads: the report book's rows no book
+#: of the headline (POOLED_BOOKS) holds a staked row for — a matchup read's pick, a breakout's, a fade's, the
+#: picks only a report posts. A card pick is a Most Likely pick too, and that one is the board's to count, once,
+#: however the headline counts the board's picks (`everything_parts`).
+REPORT_OWN = "report_own"
 #: THE OVER/UNDER PAGE'S BOOK (engine/overunder.CATEGORY, 7 December 2026): every pick the page posts, on paper,
 #: drawn on its own on the Record page like the report book, in no headline and no other book's total.
 OVERUNDER_CATEGORY = "overunder"
@@ -8278,11 +8284,21 @@ def books_sql(cats, table: str = "bets") -> tuple[str, list]:
     every board row.
     """
     cats = tuple(cats)
-    plain = [c for c in cats if c != BOARD_CATEGORY]
+    plain = [c for c in cats if c not in (BOARD_CATEGORY, REPORT_OWN)]
     parts, args = [], []
     if plain:
         parts.append(f"{table}.category IN ({','.join('?' * len(plain))})")
         args += plain
+    if REPORT_OWN in cats:
+        # A report's pick that no headline book holds at a stake (REPORT_OWN): the same key as the board's below.
+        parts.append(
+            f"({table}.category=? AND NOT EXISTS (SELECT 1 FROM bets t "
+            f"WHERE t.sport={table}.sport AND t.date={table}.date "
+            f"AND t.player={table}.player AND t.market={table}.market "
+            f"AND UPPER(COALESCE(t.side,''))=UPPER(COALESCE({table}.side,'')) "
+            f"AND t.category IN ({','.join('?' * len(POOLED_BOOKS))}) "
+            f"AND t.stake_units > 0))")
+        args += [REPORT_CATEGORY, *POOLED_BOOKS]
     if BOARD_CATEGORY in cats:
         twins = [c for c in LIKELY_BOOKS if c in cats]
         if twins:
@@ -10898,6 +10914,58 @@ def pooled_report(conn, sport: str | None = None,
                                  sport=sport, since=since),
     }
 
+#: What a part of the main record keeps of a tally: `performance`'s headline fields, and its days.
+EVERYTHING_FIELDS = ("settled", "wins", "losses", "pushes", "net_units", "units_staked", "roi")
+#: What a part keeps of each of its days: what `recRangeTotals` (js/record.js) cuts a window from.
+EVERYTHING_DAY_FIELDS = ("date", "n", "w", "l", "staked", "day_u", "cum_u")
+
+
+def _everything_part(perf: dict, curve: list) -> dict:
+    """A part of the main record: its tally and its days, nothing else (the page adds the parts up)."""
+    out = {k: perf.get(k) for k in EVERYTHING_FIELDS}
+    out["curve"] = [{k: p.get(k) for k in EVERYTHING_DAY_FIELDS} for p in curve or []]
+    return out
+
+
+def everything_parts(conn, sports=(), since: str | None = None) -> dict:
+    """THE MAIN RECORD, EVERYTHING IN IT (8 December 2026). Ethan: "make sure all the game reports records and roi
+    and all that shit is wrapped into the main record and also all the sgpx records is wrapped into the main record
+    too."
+
+    What the game reports and the SGPX post that the record the page leads with does not already hold, as three
+    parts the page adds to that record (app.js everythingTotals), overall and per league:
+
+      * ``report_own``: the report picks no headline book holds (REPORT_OWN). A report's card pick is a Most Likely
+        pick too, and that one counts where the record counts the board's picks, once;
+      * ``game_parlays``: every game's parlays — its three-leg, two-leg and scorer tickets;
+      * ``sgpx``: the SGPX tickets, every kind.
+
+    The tickets are counted as the Record page's parlay cards count them (parlayledger.ticket_totals: each game's
+    set at its start, one unit a ticket), so each part is the sum of a section the page already shows. Each part is
+    a tally and its days (`_everything_part`), so a window of the record can be cut from it as the headline's is.
+    ``{"overall": parts, "by_sport": {league: parts}}``; a league with a book of its own (OWN_BOOK_SPORTS) has none.
+    Never breaks the export: a part that cannot be read is left out, and the export's log says so."""
+    from . import parlayledger
+    out: dict = {"overall": {}, "by_sport": {sp: {} for sp in sports if not own_book(sp)}}
+    try:
+        for scope, parts in (("", out["overall"]), *((sp, out["by_sport"][sp]) for sp in out["by_sport"])):
+            parts["report_own"] = _everything_part(
+                performance(conn, scope or None, category=(REPORT_OWN,), since=since),
+                pnl_curve(conn, scope or None, since=since, category=(REPORT_OWN,)))
+    except Exception as exc:                                  # noqa: BLE001
+        print(f"  ⚠️  the game reports' own picks not read for the main record ({type(exc).__name__}: {exc})")
+    for key, sources in (("game_parlays", None), ("sgpx", parlayledger.SGPX_SOURCES)):
+        try:
+            got = parlayledger.ticket_totals(conn, sources, since=since)
+        except Exception as exc:                              # noqa: BLE001
+            print(f"  ⚠️  the {key} not read for the main record ({type(exc).__name__}: {exc})")
+            continue
+        out["overall"][key] = got["overall"]
+        for sp, parts in out["by_sport"].items():
+            parts[key] = got["by_sport"].get(sp) or parlayledger._ticket_tally([])
+    return out
+
+
 #: The books whose rows are SELECTED by disagreeing with a fair, and so
 #: the books for which "which witness said so" is a question with an
 #: answer. The Edge book (`BOOK`) is the one `performance` reports and
@@ -12745,6 +12813,14 @@ def export_json(conn, path) -> None:
     except Exception as exc:                                  # noqa: BLE001
         print(f"  ⚠️  staked record skipped — {type(exc).__name__}: {exc}")
         _staked = {}
+    # THE MAIN RECORD, EVERYTHING IN IT (8 December 2026): what the game reports and the SGPX post beyond the
+    # record the page leads with, as parts it adds to that record (`everything_parts`).
+    try:
+        _everything = everything_parts(conn, sports=[sp for sp in TRACKED_SPORTS if not is_benched(sp)],
+                                       since=since)
+    except Exception as exc:                                  # noqa: BLE001
+        print(f"  ⚠️  the main record's parts skipped — {type(exc).__name__}: {exc}")
+        _everything = {"overall": {}, "by_sport": {}}
     out = {
         "generated_at": _dt.datetime.now().isoformat(timespec="seconds"),
         "record_epoch": since,
@@ -12782,6 +12858,9 @@ def export_json(conn, path) -> None:
         },
         "overall": scoped,
         "pooled": _pooled,
+        # The game reports' own picks, every game's parlays and the SGPX tickets: the parts the page adds to its
+        # headline so the main record holds all of them (`everything_parts`; app.js everythingTotals).
+        "everything": _everything["overall"],
         # The record the site leads with since 2026-10-31 (engine/stakeplan):
         # its overall, curve and newest rows, and what the rule stakes next.
         "staked": {k: _staked[k] for k in ("overall", "curve", "recent", "plan")
@@ -12978,7 +13057,8 @@ def export_json(conn, path) -> None:
         # all-zero one would be read ahead of its record (askbot, the page).
         "by_sport": {sp: {**sport_report(conn, sp, since=since),
                           "staked": ({} if own_book(sp) else
-                                     ((_staked.get("by_sport") or {}).get(sp) or {}))}
+                                     ((_staked.get("by_sport") or {}).get(sp) or {})),
+                          "everything": _everything["by_sport"].get(sp) or {}}
                      for sp in TRACKED_SPORTS if not is_benched(sp)},
         "tracked_sports": [sp for sp in TRACKED_SPORTS
                            if not is_benched(sp)],

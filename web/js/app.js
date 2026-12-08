@@ -16288,7 +16288,10 @@ async function renderStandingRecord() {
   } catch (e) {
     return;                       // no journal yet: the line stays absent
   }
-  const o = (rec && rec.overall) || {};
+  /* THE MAIN RECORD (everythingTotals, 8 December 2026): the running ROI is the Record's lead tile's, the picks we
+     stake with the game reports' own picks, every game's parlays and the SGPX tickets, so the two never disagree. */
+  const base = (rec && rec.overall) || {};
+  const o = { ...base, ...((rec && rec.everything && everythingTotals(base, rec.everything)) || {}) };
   if (!o.settled) {
     // Nothing graded yet. Say so rather than printing 0.0% — a zero here
     // reads as "we broke even", which is a claim, and this has none to make.
@@ -28958,49 +28961,8 @@ function pbpCalloutBox(L, cw, ch) {
   return [Math.min(236 - cw, Math.max(4, x)), Math.min(146 - ch, Math.max(4, y))];
 }
 
-function pbpArcSVG(hit, park, opts) {
-  const f = pbpFlight(hit, park, opts);
-  if (!f) return "";
-  const still = typeof matchMedia === "function"
-    && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const id = "arc" + Math.random().toString(36).slice(2, 7);
-  const d = `M${f.H[0].toFixed(1)} ${f.H[1].toFixed(1)} Q${f.C[0].toFixed(1)} ${f.C[1].toFixed(1)} ${f.L[0].toFixed(1)} ${f.L[1].toFixed(1)}`;
-  // THE CALLOUT LANDS WHERE THE BALL DOES (Ethan's render, 2026-09-06).
-  // It used to sit at the arc's CONTROL point — the apex of the curve —
-  // as one run-on line, which put the caption in open sky with nothing
-  // under it. His render anchors it beside the landing spot, titled by
-  // what the ball was and detailed underneath, so the label and the mark
-  // it describes are read as one thing.
-  const title = PBP_TRAJ[hit.trajectory]
-    || (hit.trajectory ? String(hit.trajectory).replace(/_/g, " ") : "");
-  const detail = [hit.launch_speed != null ? `${Number(hit.launch_speed).toFixed(1)} MPH` : "",
-    hit.distance != null ? `${Math.round(hit.distance)} FT` : ""].filter(Boolean).join(" • ");
-  const cw = Math.max(40, Math.min(104, 11 + Math.max(title.length, detail.length) * 3.5));
-  const ch = title && detail ? 19 : 12;
-  const [chipX, chipY] = pbpCalloutBox(f.L, cw, ch);
-  return `
-  <svg class="pbp-arc" viewBox="0 0 240 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <path id="${id}" d="${d}" fill="none" stroke="#ffd24a" stroke-width="1.6"
-      stroke-linecap="round" opacity="0.95"${still ? "" : ` stroke-dasharray="${f.len.toFixed(1)}" stroke-dashoffset="${f.len.toFixed(1)}"`}>
-      ${still ? "" : `<animate attributeName="stroke-dashoffset" from="${f.len.toFixed(1)}" to="0" dur="1.2s" fill="freeze"/>`}
-    </path>
-    <circle r="2.4" fill="#fff3cd"${still ? ` cx="${f.L[0].toFixed(1)}" cy="${f.L[1].toFixed(1)}"` : ""}>
-      ${still ? "" : `<animateMotion dur="1.2s" fill="freeze"><mpath href="#${id}"/></animateMotion>`}
-    </circle>
-    <circle cx="${f.L[0].toFixed(1)}" cy="${f.L[1].toFixed(1)}" r="6.4" fill="none"
-      stroke="#ffd24a" stroke-width="0.7" opacity="0.42"/>
-    <circle cx="${f.L[0].toFixed(1)}" cy="${f.L[1].toFixed(1)}" r="3.6" fill="none"
-      stroke="${f.over ? "#ffd24a" : "#ffffff"}" stroke-width="1" opacity="0.8"/>
-    <g>
-      <rect x="${chipX.toFixed(1)}" y="${chipY.toFixed(1)}" width="${cw.toFixed(1)}" height="${ch}"
-        rx="3" fill="#0c1020" opacity="0.88" stroke="#ffd24a" stroke-opacity="0.55" stroke-width="0.5"/>
-      ${title ? `<text x="${(chipX + 5).toFixed(1)}" y="${(chipY + 7.6).toFixed(1)}" font-size="5.6"
-        font-weight="700" fill="#ffd24a" font-family="system-ui">${escapeHtml(title)}</text>` : ""}
-      ${detail ? `<text x="${(chipX + 5).toFixed(1)}" y="${(chipY + (title ? 15.2 : 8.2)).toFixed(1)}"
-        font-size="4.9" font-weight="600" fill="#e9edfb"
-        font-family="system-ui">${escapeHtml(detail)}</text>` : ""}</g>
-  </svg>`;
-}
+/* pbpArcSVG, the batted ball's flight over the park, is in js/detail.js since 8 December 2026: only the
+   game page draws it (tests/test_the_first_paint_has_a_budget.py). */
 
 
 /* The park photograph, with this park's distances marked on its wall.
@@ -29140,50 +29102,9 @@ function pbpFieldHTML(d, league, play) {
  * be extrapolating past the anchors. The mark sits at the line and the
  * caption says "-3 YDS", which is the honest version of that play. */
 const PBP_PLAY_HUE = { score: "#ffd24a", turnover: "#ff8a5c", normal: "#ffd24a" };
+/* pbpPlaySVG, the play itself, is in js/detail.js since 8 December 2026: only the game page draws it, and the
+   main record's parts joined the boot path (tests/test_the_first_paint_has_a_budget.py). */
 
-function pbpPlaySVG(play, g) {
-  const p = play || {};
-  const yards = Number(p.yards);
-  if (!isFinite(yards)) return "";
-  const still = typeof matchMedia === "function"
-    && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const id = "ply" + Math.random().toString(36).slice(2, 7);
-  const hue = p.scoring ? PBP_PLAY_HUE.score
-    : p.turnover ? PBP_PLAY_HUE.turnover : PBP_PLAY_HUE.normal;
-  const [x0, y0] = PBP_FIELD.qb;
-  const y1 = yards > 0 ? pbpFieldY(yards) : PBP_FIELD.los;
-  const len = Math.abs(y0 - y1);
-  // The play in the site's words (footballWords): the verb and the yards
-  // in the title, the down it was snapped on under it.
-  const title = footballWords(p, g).title;
-  const detail = p.down ? `${pbpOrd(p.down)} & ${p.distance != null ? (Number(p.distance) === 0 ? "Goal" : p.distance) : "?"}` : "";
-  const cw = Math.max(40, Math.min(118, 11 + Math.max(title.length, detail.length) * 3.3));
-  const ch = title && detail ? 19 : 12;
-  const [bx, by] = pbpCalloutBox([x0, y1], cw, ch);
-  return `
-  <svg class="pbp-arc" viewBox="0 0 240 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    ${yards > 0 ? `<path id="${id}" d="M${x0} ${y0.toFixed(1)} L${x0} ${y1.toFixed(1)}"
-      fill="none" stroke="${hue}" stroke-width="1.6" stroke-linecap="round" opacity="0.95"${
-      still ? "" : ` stroke-dasharray="${len.toFixed(1)}" stroke-dashoffset="${len.toFixed(1)}"`}>
-      ${still ? "" : `<animate attributeName="stroke-dashoffset" from="${len.toFixed(1)}" to="0" dur="1.1s" fill="freeze"/>`}
-    </path>
-    <circle r="2.4" fill="#fff3cd"${still ? ` cx="${x0}" cy="${y1.toFixed(1)}"` : ""}>
-      ${still ? "" : `<animateMotion dur="1.1s" fill="freeze"><mpath href="#${id}"/></animateMotion>`}
-    </circle>` : ""}
-    <circle cx="${x0}" cy="${y1.toFixed(1)}" r="6.4" fill="none" stroke="${hue}"
-      stroke-width="0.7" opacity="0.42"/>
-    <circle cx="${x0}" cy="${y1.toFixed(1)}" r="3.6" fill="none" stroke="${hue}"
-      stroke-width="1" opacity="0.85"/>
-    <g>
-      <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${cw.toFixed(1)}" height="${ch}"
-        rx="3" fill="#0c1020" opacity="0.88" stroke="${hue}" stroke-opacity="0.55" stroke-width="0.5"/>
-      <text x="${(bx + 5).toFixed(1)}" y="${(by + 7.6).toFixed(1)}" font-size="5.6"
-        font-weight="700" fill="${hue}" font-family="system-ui">${escapeHtml(title)}</text>
-      ${detail ? `<text x="${(bx + 5).toFixed(1)}" y="${(by + 15.2).toFixed(1)}"
-        font-size="4.9" font-weight="600" fill="#e9edfb"
-        font-family="system-ui">${escapeHtml(detail)}</text>` : ""}</g>
-  </svg>`;
-}
 
 /* WHERE THE BALL IS, ON A HUNDRED YARDS OF FIELD.
  * ---------------------------------------------------------------------
@@ -30991,6 +30912,27 @@ function sameTally(a, b) {
   return k(a) === k(b);
 }
 
+/* THE MAIN RECORD, EVERYTHING IN IT (8 December 2026). Ethan: "make sure all the game reports records and roi and
+   all that shit is wrapped into the main record and also all the sgpx records is wrapped into the main record
+   too." What the game reports and the SGPX post beyond the record a page leads with, as the export keeps them
+   (ledger.everything_parts): the report picks no board holds (a card pick is a Most Likely pick too, counted
+   there once), every game's parlays, and the SGPX tickets, each ticket at one unit as its card counts it. */
+const EVERYTHING_PARTS = [["report_own", "game reports’ own picks"], ["game_parlays", "game parlays"],
+                          ["sgpx", "SGPX"]];
+
+/* The record `base` and those parts as one tally — W-L, units, units at risk, ROI — or null when no part has a
+   graded bet. Every number is a plain sum of the parts', so the tile adds up to what it lists. */
+function everythingTotals(base, parts) {
+  const got = EVERYTHING_PARTS.map(([k]) => (parts || {})[k]).filter((t) => t && Number(t.settled) > 0);
+  if (!got.length) return null;
+  const all = [base || {}, ...got];
+  const sum = (f) => all.reduce((a, t) => a + (Number((t || {})[f]) || 0), 0);
+  const staked = sum("units_staked"), net = sum("net_units");
+  return { settled: sum("settled"), wins: sum("wins"), losses: sum("losses"), pushes: sum("pushes"),
+           net_units: Math.round(net * 100) / 100, units_staked: Math.round(staked * 100) / 100,
+           roi: staked ? net / staked : null };
+}
+
 function recordRibbonsHTML(rec, ov, recent, opts) {
   ov = ov || {};
   const parts = !!(opts || {}).parts;
@@ -31038,7 +30980,29 @@ function recordRibbonsHTML(rec, ov, recent, opts) {
      the price. "Tracked" counts every pick the rule kept on paper. Every
      wider total follows it, labelled for what it adds. */
   const staked = !!ov.rule;
-  const lead = staked ? "Our record · the picks we stake" : (ov.label || "Edge picks · graded in public");
+  /* THE MAIN RECORD LEADS, EVERYTHING IN IT (everythingTotals): the record below it, the game reports' own picks,
+     every game's parlays and the SGPX tickets, each part's units on the tile. Its ring is its ROI: a parlay's hit
+     rate is not a single's, and a ring of the two mixed would say nothing. The record it adds to follows it, under
+     its own name. A page that leads with another record says which (`everything_base`, `everything_word`). */
+  const evBase = (rec || {}).everything_base || ov;
+  const evParts = (rec || {}).everything;
+  const ev = evParts ? everythingTotals(evBase, evParts) : null;
+  if (ev && ev.settled) {
+    const f = recFloor(rec, ev);
+    const roi = ev.roi == null ? null : Number(ev.roi), u = Number(ev.net_units || 0);
+    const baseWord = (rec || {}).everything_word || (staked ? "staked picks" : "picks");
+    const bits = [[baseWord, evBase], ...EVERYTHING_PARTS.map(([k, w]) => [w, (evParts || {})[k]])]
+      .filter(([, t]) => t && Number(t.settled) > 0)
+      .map(([w, t]) => `${w} ${units(Number(t.net_units || 0))}`).join(" · ");
+    const k = (rec || {}).everything_label || "Our record · picks, game reports, parlays and SGPX";
+    tiles.push(f.thin ? thinTile(k, ev, f, "")
+      : tile(k, wl(ev), roiBig(roi), tone(roi), `${units(u)} · ${ev.settled} graded · ${bits}`, "", rate(ev),
+             roiRing(roi)));
+  }
+  const lead = ev && ev.settled
+    ? (staked ? "The picks we stake · on their own" : String(ov.label || "Edge picks · graded in public")
+        .replace(/^Our record\b/, "The picks we stake"))
+    : staked ? "Our record · the picks we stake" : (ov.label || "Edge picks · graded in public");
   if (ov.settled) {
     const f = recFloor(rec, ov);
     const roi = ov.roi == null ? null : Number(ov.roi);

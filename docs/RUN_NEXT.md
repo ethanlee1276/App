@@ -12,6 +12,18 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+8 December (late afternoon): THE MAIN RECORD HOLDS THE GAME REPORTS AND SGPX (Ethan: "make sure all the game
+reports records and roi and all that shit is wrapped into the main record and also all the sgpx records is wrapped
+into the main record too"). The Record page's lead tile, Home's and the masthead's running ROI are the record the
+page led with (the picks we stake; a league staking nothing, its Most Likely) plus three parts the export ships
+overall and per league (ledger.everything_parts): the report picks no headline book holds at a stake
+(ledger.REPORT_OWN, a virtual book in books_sql: a card pick is a Most Likely pick too and counts once, there),
+every game's parlays and the SGPX tickets (parlayledger.ticket_totals: the cards' own count, at_start, won or
+lost, one unit a ticket). The page sums them (app.js everythingTotals) and names each part's units on the tile;
+the picks we stake follow on their own tile; a window cuts each part from its days (record.js
+recEverythingCut). On the live file at 15:41Z the parts read: game parlays 2,862 tickets +357.4u, SGPX 281
++138.5u, the report book 2,634 picks -3.5u before the each-pick-once cut. Read the tile after the next export.
+
 8 December (evening): FANDUEL AND DRAFTKINGS ON EVERY BOARD (Ethan: "the main books everyone uses is FanDuel and draft
 kings and a lot of the bets u recommend were not on there"; 974 of the last 2,000 graded bets, 49%, were priced at
 either). Every shop takes their quote wherever either has the bet (odds.main_first; main_number for the boards that

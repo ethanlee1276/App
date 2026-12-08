@@ -333,6 +333,20 @@ function recRangeTotals(curve, from) {
            net_units: net, units_staked: staked, roi: staked ? net / staked : 0 };
 }
 
+/* A scope's parts of the main record (ledger.everything_parts), cut to a window's days the way its headline is
+   (recRangeTotals), or as exported for the whole record (`from` ""). A part with nothing in the window counts
+   nothing; a scope with no parts has none (null). */
+function recEverythingCut(ev, from) {
+  if (!ev) return null;
+  const none = { settled: 0, wins: 0, losses: 0, pushes: 0, net_units: 0, units_staked: 0, roi: 0 };
+  const out = {};
+  EVERYTHING_PARTS.forEach(([k]) => {
+    const p = ev[k];
+    if (p) out[k] = from ? (recRangeTotals(p.curve, from) || none) : p;
+  });
+  return out;
+}
+
 /* The windows this curve can NOT fill yet, each with the reason (audit
    V-22): a chip that silently is not there reads as a missing feature;
    one that is there, greyed, says why. */
@@ -4048,11 +4062,19 @@ async function renderRecord() {
      sat beside the NFL's own numbers as if it were one of them (Ethan,
      2026-10-02: "all these numbers are not adding up"). His league cut
      is in his own section below. */
-  const dAll = winO || scoped
+  const dScope = winO || scoped
     ? { ...d, combined: null, zeno: null,
         pooled_overall: winO ? null : src.pooled_overall,
         likely_overall: winO ? null : src.likely_overall,
         edge_board: winO ? null : src.edge_board } : d;
+  /* THE MAIN RECORD, EVERYTHING IN IT (app.js everythingTotals, 8 December 2026): the scope's own parts — the game
+     reports' own picks, every game's parlays, the SGPX tickets — cut to the window when it has rows, as the headline
+     is, added to the record the page leads with (recPageCurve: a league that stakes nothing yet, its Most Likely). */
+  const dAll = { ...dScope, everything: recEverythingCut(src.everything, winO ? from : ""),
+                 everything_base: winO || pc.o,
+                 everything_word: pc.likely ? "Most Likely picks"
+                   : (src.overall || {}).rule ? "staked picks" : "Edge picks",
+                 everything_label: winO ? `Our record · everything · last ${winDays} days` : "" };
   // A window of a league led by its Most Likely record says so, as its tile does (recPageCurve).
   const ribbons = winO
     ? recordRibbonsHTML(dAll, { ...winO, label: `${pc.likely ? "Most Likely · every pick once"

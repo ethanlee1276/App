@@ -815,6 +815,71 @@ def since_rules(t) -> bool:
     return str(t["ts"] or "") >= RULES_SINCE
 
 
+def ticket_day(t) -> str:
+    """A ticket's calendar day: its game's, or for a week-labelled one (the NFL's "2026-W12") the day it was
+    journaled, as `since_rules` reads it; "" when it says neither."""
+    d = str(t["date"] or "")
+    if len(d) == 10 and d[4] == "-" and d[7] == "-":
+        return d
+    return str(t["ts"] or "")[:10]
+
+
+def _ticket_tally(rows: list) -> dict:
+    """``rows`` of (day, won, pnl_units, notional_units) as a tally in `ledger.performance`'s fields, with its days
+    as `ledger.pnl_curve` draws them (``curve``), so a window can be cut from it as the headline's is."""
+    days: dict = {}
+    for day, won, pnl, stake in rows:
+        d = days.setdefault(day, [0, 0, 0.0, 0.0])
+        d[0] += 1
+        d[1] += 1 if won else 0
+        d[2] += pnl
+        d[3] += stake
+    curve, cum = [], 0.0
+    for day in sorted(days):
+        n, w, u, st = days[day]
+        cum += u
+        curve.append({"date": day, "n": n, "w": w, "l": n - w, "staked": round(st, 2),
+                      "day_u": round(u, 2), "cum_u": round(cum, 2)})
+    n = len(rows)
+    wins = sum(1 for r in rows if r[1])
+    net = sum(r[2] for r in rows)
+    staked = sum(r[3] for r in rows)
+    return {"settled": n, "wins": wins, "losses": n - wins, "pushes": 0, "net_units": round(net, 2),
+            "units_staked": round(staked, 2), "roi": round(net / staked, 4) if staked else 0.0, "curve": curve}
+
+
+def ticket_totals(conn, sources: dict | None = None, since: str | None = None) -> dict:
+    """THE TICKETS THE MAIN RECORD ADDS (8 December 2026; Ethan: "make sure all the game reports records and roi
+    and all that shit is wrapped into the main record and also all the sgpx records is wrapped into the main record
+    too"). ``{"overall": tally, "by_sport": {league: tally}}`` over the graded tickets of ``sources`` ({kind:
+    source}: each game's parlays, gameparlays.SOURCES, by default; SGPX_SOURCES for the SGPX ones), counted as
+    `game_parlay_record` counts its cards — each game's set at its start (AT_START), won or lost, the bench and a
+    league's retired kinds left out, each at its own notional (one unit, NOTIONAL_UNITS) — so the record's parlay
+    part is the sum of the Record page's parlay cards. ``since``: the record's first day, each ticket on its
+    calendar day (`ticket_day`)."""
+    ensure_schema(conn)
+    from .gameparlays import SOURCES, retired
+    try:
+        from .ledger import is_benched
+    except Exception:                                        # noqa: BLE001
+        def is_benched(_sp):
+            return False
+    rows: dict = {}
+    for kind, source in (SOURCES if sources is None else sources).items():
+        for t in conn.execute(f"SELECT sport, date, ts, status, pnl_units, notional_units FROM parlays "
+                              f"WHERE source=? AND {AT_START} AND status IN ('won','lost')", (source,)):
+            sp = str(t["sport"] or "").lower()
+            if not sp or is_benched(sp) or retired(kind, sp):
+                continue
+            day = ticket_day(t)
+            if since and day and day < since:
+                continue
+            rows.setdefault(sp, []).append((day, t["status"] == "won", float(t["pnl_units"] or 0.0),
+                                            float(t["notional_units"] or NOTIONAL_UNITS)))
+    return {"overall": _ticket_tally([r for sp in rows for r in rows[sp]]),
+            "by_sport": {sp: _ticket_tally(rs) for sp, rs in sorted(rows.items())}}
+
+
 def game_parlay_record(conn, recent: int = GAME_RECORD_RECENT, sources: dict | None = None) -> dict:
     """THE GAME REPORTS' PARLAYS, LEAGUE BY LEAGUE (2026-11-16). Ethan: "you did
     not put the 'parlays for this game' on the record page. We wanna see if the
