@@ -207,6 +207,40 @@ def test_a_long_shot_shuts_the_under_it_would_lose_to():
     assert OU.open_sides(aj, "NYY", "strikeouts")[0] == ("over", "under")
 
 
+def test_a_parlay_leg_is_a_side_we_posted():
+    """A game report's parlay leg is a side we said (Ethan, 7 December 2026: "if we recomend st brown over 6
+    receptions in a game report we shouldn't be taking his under on the over/under page"): a leg on a three-leg or
+    two-leg ticket shuts the other side of that stat at any line, and the line says which post held it; a game leg is
+    no player's; a scorer leg is his goals line, its no an under."""
+    leg = {"player": "Josh Hart", "team": "NYK", "market": "reb", "side": "over", "line": 7.5, "p": .61}
+    gp = {"games": [{"away": "BOS", "home": "NYK", "date": DAY, "threes": [{"legs": [
+        dict(leg), {"player": "Mikal Bridges", "team": "NYK", "market": "pts", "side": "over", "line": 15.5, "p": .64},
+        {"player": "Knicks", "market": "moneyline", "side": "NYK", "_game_leg": True, "p": .6}]}],
+        "twos": [{"legs": [dict(leg)]}]}]}
+    said = OU.posts(_board(game_parlays=gp), "nba")
+    assert [p["words"] for p in said[OU._norm("Josh Hart")]] == ["Game report parlay: over 7.5 reb"], \
+        "a leg on two tickets is one post"
+    assert OU._norm("Knicks") not in said
+    page = _page(_board(game_parlays=gp))
+    for player, market, line in (("Josh Hart", "reb", 7.5), ("Mikal Bridges", "pts", 15.5)):
+        x = _line(page, player, market)
+        assert x["side"] == "over" and not any(p["player"] == player and p["side"] == "under"
+                                               for p in page["picks"]), x
+        assert x.get("fixed_by") == [f"Game report parlay: over {line:g} {market}"], x
+    # without the tickets the reads take both unders: the legs are what turned them
+    bare = _page()
+    assert _line(bare, "Josh Hart", "reb")["side"] == "under" and _line(bare, "Mikal Bridges", "pts")["side"] == "under"
+    # a scorer pair's legs (hockey): a no is under his goals, a yes over his goals and every sum holding them
+    nhl = OU.posts({"game_parlays": {"games": [{"scorers": [{"legs": [
+        {"player": "Bo Horvat", "team": "NYI", "market": "goals", "side": "under", "line": 0.5, "p": .7},
+        {"player": "Mat Barzal", "team": "NYI", "market": "anytime_goal", "side": "yes", "p": .3}]}]}]}}, "nhl")
+    bo, mb = nhl[OU._norm("Bo Horvat")], nhl[OU._norm("Mat Barzal")]
+    assert [p["words"] for p in bo] == ["Game report parlay: not to score a goal"], bo
+    assert [p["words"] for p in mb] == ["Game report parlay: to score a goal"], mb
+    assert OU.open_sides(bo, "NYI", "goals")[0] == ("under",), "a goal-scorer pick on him is held (scorers.hold)"
+    assert OU.open_sides(mb, "NYI", "goals")[0] == ("over",) and OU.open_sides(mb, "NYI", "points")[0] == ("over",)
+
+
 def test_a_listed_player_is_held_and_a_started_game_leaves():
     page = _page()
     r = _line(page, "Mitchell Robinson", "reb")

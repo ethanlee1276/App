@@ -138,7 +138,11 @@ PARTS = {
 }
 #: Where a post was made, as the page says it, in the order a reader meets them.
 WHERE_WORDS = {"report": "Game report", "read": "Game report read", "likely": "Most Likely", "edge": "Edge board",
-               "matchup": "Matchup picks", "overunder": "This page, earlier", "longshot": "Long Shots"}
+               "matchup": "Matchup picks", "parlay": "Game report parlay", "overunder": "This page, earlier",
+               "longshot": "Long Shots"}
+#: Each game's posted tickets (engine/gameparlays): its three-leg and two-leg parlays and its scorer pairs, the legs
+#: the Best Parlays and SGPX pages take theirs from.
+PARLAY_LISTS = ("threes", "twos", "scorers")
 #: The stats' words, for a double-double pick's post (engine/nbadoubles).
 CARRY_WORDS = {"pts": "points", "reb": "rebounds", "ast": "assists", "stl": "steals", "blk": "blocks"}
 #: A long shot's market as the lines it is over on: an NHL goal scorer (engine/nhl/scorers) on his goals, an MLB home
@@ -290,8 +294,8 @@ def _words(side: str, line, label: str) -> str:
 
 def posts(board: dict, sport: str, prev: dict | None = None) -> dict:
     """{player: [{"team", "market", "side", "line", "where", "words"}]}: every side we posted on a player — the game
-    reports' bets and reads, the Most Likely board, the Edge board's picks, the matchup picks, and this page's own
-    earlier picks (``prev``, the last file) still to play."""
+    reports' bets, reads and parlay legs, the Most Likely board, the Edge board's picks, the matchup picks, the Long
+    Shots, and this page's own earlier picks (``prev``, the last file) still to play."""
     out: dict = {}
 
     def put(r, where, side=None, market=None, line=None, words=None):
@@ -341,7 +345,8 @@ def posts(board: dict, sport: str, prev: dict | None = None) -> dict:
                 put(r, "longshot", side="over", market=st, line=9.5,
                     words=f"{str(r.get('market_label') or 'double-double').lower()} through {through}")
     # …AND SO IS EVERY OTHER LONG SHOT WE POST (LONGSHOT_STATS): the board's goal scorers, then its Long Shots list.
-    shots, seen = list((board.get("goal_scorers") or {}).get("picks") or []) + list(board.get("long_shots") or []), set()
+    shots = list((board.get("goal_scorers") or {}).get("picks") or []) + list(board.get("long_shots") or [])
+    seen = set()
     for r in shots:
         if not isinstance(r, dict) or side_of(r.get("side") or "over") != "over":
             continue
@@ -352,10 +357,37 @@ def posts(board: dict, sport: str, prev: dict | None = None) -> dict:
         for st in LONGSHOT_STATS.get(str(r.get("market") or "").strip().lower()) or ():
             put(r, "longshot", side="over", market=st, line=0.5,
                 words=str(r.get("market_label") or r.get("market") or "").replace("_", " ").lower())
+    # EVERY LEG OF A PARLAY WE POSTED (PARLAY_LISTS): a game report's parlay leg is a side we said as much as its
+    # picks are. A scorer leg is its goals (home runs) line: a yes is over on each stat that carries it, a no is under
+    # the one it names.
+    legs_seen = set()
+    for x in (board.get("game_parlays") or {}).get("games") or []:
+        for k in PARLAY_LISTS if isinstance(x, dict) else ():
+            for t in x.get(k) or []:
+                for leg in (t.get("legs") or []) if isinstance(t, dict) else []:
+                    if not isinstance(leg, dict) or leg.get("_game_leg") or not leg.get("player"):
+                        continue
+                    mk, s = str(leg.get("market") or "").strip().lower(), side_of(leg.get("side") or "over")
+                    key = (_norm(leg["player"]), mk, s, _line(leg.get("line")))
+                    if s is None or key in legs_seen:
+                        continue
+                    legs_seen.add(key)
+                    if mk in LONGSHOT_STATS:
+                        for st in LONGSHOT_STATS[mk] if s == "over" else LONGSHOT_STATS[mk][:1]:
+                            put(leg, "parlay", side=s, market=st, line=0.5, words=leg_words(leg))
+                    else:
+                        put(leg, "parlay", words=leg_words(leg))
     for p in (prev or {}).get("picks") or []:
         if isinstance(p, dict) and p.get("sport") == sport:
             put(p, "overunder")
     return out
+
+
+def leg_words(leg: dict) -> str:
+    """A parlay leg as its card says it, without the player's name ("over 4.5 receptions", "not to score a goal")."""
+    from .gameparlays import pick_words
+    who, said = str(leg.get("player") or ""), pick_words(leg)
+    return said[len(who):].strip() if who and said.startswith(who) else said
 
 
 def open_sides(said: list, team: str, market: str) -> tuple:
