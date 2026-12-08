@@ -346,6 +346,30 @@ def settle_due(now: float | None = None, force: bool = False, hconn=None):
         sconn.close()
 
 
+def heartbeat(where=None) -> dict | None:
+    """The public heartbeat's ``shadow`` line, counts only: ``{category: {status: n}, "graded_at": epoch}`` for the
+    two logs, read-only; None when the file is not there yet. So whether the box is writing and grading the shadow
+    book is a glance, not a box command."""
+    import sqlite3
+    p = Path(where) if where else path()
+    if not p.exists():
+        return None
+    conn = sqlite3.connect(f"file:{p}?mode=ro", uri=True)
+    try:
+        out: dict = {}
+        for cat, status, n in conn.execute("SELECT category, status, COUNT(*) FROM bets WHERE category IN (?, ?) "
+                                           "GROUP BY category, status", (GAP_CATEGORY, POTD_CATEGORY)):
+            out.setdefault(cat, {})[status] = int(n)
+        try:
+            row = conn.execute("SELECT value FROM config WHERE key=?", (STATE_KEY,)).fetchone()
+        except sqlite3.Error:
+            row = None
+        out["graded_at"] = None if not row or _num(row[0]) is None else int(_num(row[0]))
+        return out
+    finally:
+        conn.close()
+
+
 # ── the read (homecheck.py shadow) ──────────────────────────────────────────────────────────────────────────────
 
 AUC_BANDS = ((0.70, None, "AUC 0.70+"), (0.60, 0.70, "AUC 0.60-0.70"), (None, 0.60, "under 0.60 or none"))

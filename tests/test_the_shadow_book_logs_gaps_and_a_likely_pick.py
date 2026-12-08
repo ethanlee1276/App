@@ -262,6 +262,20 @@ def test_the_read_prints_the_buckets_the_pick_and_the_replay():
     assert homecheck.CHECKS["shadow"][2] is False
 
 
+def test_the_heartbeat_counts_the_shadow_book():
+    with _Sandbox():
+        assert SH.heartbeat() is None, "no file yet"
+        SH.journal(_result([_rec("Jayson Tatum"), _rec("Jaylen Brown")], board=[_brow("The Pick", 110)]), "nba",
+                   now=NOW)
+        sconn = SH.connect()
+        sconn.execute("UPDATE bets SET status='won' WHERE player='Jayson Tatum'")
+        sconn.commit()
+        sconn.close()
+        hb = SH.heartbeat()
+    assert hb == {"gap": {"open": 1, "won": 1}, "potd_likely": {"open": 1}, "graded_at": None}, hb
+    src = (ROOT / "launch.py").read_text(encoding="utf-8")
+    assert '"shadow": _shadow_public(),' in src and "shadowbook.heartbeat()" in src
+
 def test_every_league_build_journals_the_shadow_book():
     for name, call in (("nba_build.py", "_shadow.journal(out, args.league, args.date)"),
                        ("cfb_build.py", '_shadow.journal(out, "cfb", args.date)'),

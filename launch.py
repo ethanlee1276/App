@@ -7023,6 +7023,16 @@ def _simgame_public(league: str = "nfl") -> dict:
         return {}
 
 
+def _shadow_public():
+    """THE AUDIT'S SHADOW BOOK (engine/shadowbook, 8 December 2026): rows by log and status, and when it last graded.
+    Counts only. Never fails: None when there is no file yet or it cannot be read."""
+    try:
+        from engine import shadowbook
+        return shadowbook.heartbeat()
+    except Exception:  # noqa: BLE001 — the heartbeat must never fail for a side log
+        return None
+
+
 def _box_public(cgroup: Path = Path("/sys/fs/cgroup/cpu.max")) -> dict:
     """THE MACHINE'S CORES AND LOAD (2026-12-02): ``{cpus, load, quota}``, the cores the process may run on, the
     one-, five- and fifteen-minute load averages and the container's CPU limit in cores (absent with none). The sim
@@ -7125,6 +7135,8 @@ def _write_heartbeat(interval: int, swept: str = "ran") -> None:
             "disk_free_gb": _disk_check(),
             # The cores, the load and any CPU limit (2026-12-02), beside the sim lane's own CPU seconds a pass.
             "box": _box_public(),
+            # The audit's shadow book (engine/shadowbook): its gap log and Likely Pick of the Day, rows by status.
+            "shadow": _shadow_public(),
             # THE CHORES LANES: which step each is on, for how long, and —
             # past CHORES_STUCK_S — the line it is stuck on (2026-10-04).
             "chores": _chores_status(),
