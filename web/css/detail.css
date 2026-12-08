@@ -826,6 +826,10 @@ button.tr-opt { cursor: pointer; }
 .tr-pct { flex: none; font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--text-mute); }
 .tr-opt.is-right .tr-pct, .tr-opt.is-wrong .tr-pct { color: inherit; }
 .tr-why, .tr-last { margin: 0; color: var(--text-mute); }
+/* The quiz: what the question is about over it, the reader's score this game in the head, Next under the answer. */
+.tr-tag { margin: 0; font-weight: 800; letter-spacing: .02em; color: var(--brand-2); }
+.pbp-rail-head .tr-tally { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.tr-next { color: var(--brand-2); background: color-mix(in oklab, var(--brand-2) 12%, var(--panel-2)); }
 
 /* While you were away (pbpAwayHTML): the score then and now, the swing, the biggest plays since. */
 .pbp-away { display: grid; gap: 6px; border-color: transparent; }

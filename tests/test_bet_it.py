@@ -292,7 +292,10 @@ def test_the_page_draws_the_button_safely_where_the_picks_are():
     assert 'href="${safeHref(url)}"' in fn and 'rel="noopener noreferrer nofollow"' in fn and 'target="_blank"' in fn
     assert "1-800-GAMBLER" in fn and "bet_links" in fn and "bet_pages" in fn, "every book, not one"
     assert 'window.addEventListener("click"' in fn and "stopPropagation" in fn, "a tap in the box never opens the card"
-    assert js.count('betItHTML(r, "mini")') >= 4, "props cards, game-line cards, Edge rows, Most Likely cards"
+    # game-line cards, Edge rows, Most Likely cards (the Over / Under page's side-by-side props cards carried one
+    # until the board left the page on 8 December 2026; its picks carry their own, js/overunder.js "ovu-betit")
+    assert js.count('betItHTML(r, "mini")') >= 3, "game-line cards, Edge rows, Most Likely cards"
+    assert '"ovu-betit")' in js, "every Over / Under pick a door to the books"
     for where in ('betItHTML(lk || r, "btn primary")',          # the pick page
                   '${obPriceHTML(r)}${betItHTML(r, "mini")}',     # Most Likely cards
                   'betItHTML(pick, "btn primary hd-betit")'):    # the Pick of the Day

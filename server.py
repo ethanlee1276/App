@@ -4591,8 +4591,11 @@ class Handler(BaseHTTPRequestHandler):
             conn.close()
 
     def _trivia(self, path: str, body: dict | None = None):
-        """TRIVIA IN THE STOPPAGES (engine/trivia): GET the game's question
-        for the break it is in (or the last one, answered), POST an answer.
+        """TRIVIA IN THE STOPPAGES (engine/trivia): GET this reader's next
+        question in the break the game is in (or, out of one, the last one
+        asked, answered) and their score this game; POST an answer, which
+        comes back answered with the next question (a quiz since 8 December
+        2026).
         ``path`` is ``{league}/{event id}`` off the deep file the live loop
         writes, exactly as Call it reads it; the questions come from the
         history database's season logs."""
@@ -4622,7 +4625,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, json.dumps(out).encode(), ".json")
             if not who:
                 return self._send(401, b'{"error":"Make a free account to answer."}', ".json")
-            code, out = TV.answer(conn, hist, who["id"], doc, str(body.get("qkey") or "")[:60], body.get("pick"))
+            code, out = TV.answer(conn, hist, who["id"], doc, str(body.get("qkey") or "")[:80], body.get("pick"))
             if code == 200 and out.get("answer") is not None:
                 # A right answer earns karma (engine/karma).
                 k = _karma_note(lambda K: K.on_trivia(conn, who["id"], TV.room_of(doc), out["qkey"],

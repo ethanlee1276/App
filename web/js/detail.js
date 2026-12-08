@@ -3805,15 +3805,19 @@ function pbpCallItHTML(d, league) {
   return `${pbpTriviaHTML(d, league)}<div class="card ci-card" data-ci-key="${escapeAttr(key)}">${ciBodyHTML(_ci.v)}</div>`;
 }
 
-/* TRIVIA IN THE STOPPAGES (2026-10-28, engine/trivia; docs/IDEAS.md). At a
-   timeout, a break between periods or between innings, one question off the
-   two teams' season logs with four names to choose from, answered once; then
-   the right name and how the room answered, as counts. Free with an account,
-   like Call it under it. The page asks only in a break (trStop reads the
-   game's file the way engine/trivia.stoppage does) and once as it ends, for
-   the question's last word, which stays up ten minutes from the ask. */
-const _tr = { key: "", at: 0, v: null, note: "", stop: "" };
+/* TRIVIA IN THE STOPPAGES (2026-10-28, engine/trivia; docs/IDEAS.md), A QUIZ SINCE 8 DECEMBER 2026. Ethan, with the
+   card's one question answered at halftime: "we can't just ask one question, we gotta keep asking questions since it's
+   supposed too be a pass time. Make sure it's specific too the teams in that game". At a timeout, a break between
+   periods or between innings: a question about the two teams playing (this game so far, their seasons, their last
+   meeting, their records), names, numbers or the two sides to choose from; answer it and the right one shows with how
+   the room answered, then the next question, as long as the break lasts: a tap on Next, or by itself after TR_NEXT_MS.
+   A reader's score this game rides in the card's head. Free with an account, like Call it under it. The page asks
+   only in a break (trStop reads the game's file the way engine/trivia.stoppage does) and once as it ends; once play
+   is back on, the last question asked shows with its answer for ten minutes to a reader who did not answer it. */
+const _tr = { key: "", at: 0, v: null, note: "", stop: "", result: null, next: null, timer: 0 };
 const TR_RUN_OUT = new Set(["0:00", "0.0", "0:00.0", "00:00"]);
+//: How long an answer's result stays before the next question comes by itself.
+const TR_NEXT_MS = 12000;
 function trStop(d, league) {
   const lv = (d && d.live) || {};
   if (lv.state !== "live") return "";
@@ -3828,20 +3832,32 @@ function trStop(d, league) {
 }
 function pbpTriviaHTML(d, league) {
   const key = `${league}/${d.event_id}`, stop = trStop(d, league);
-  if (_tr.key !== key) Object.assign(_tr, { key, at: 0, v: null, note: "", stop: "" });
+  if (_tr.key !== key) {
+    clearTimeout(_tr.timer);
+    Object.assign(_tr, { key, at: 0, v: null, note: "", stop: "", result: null, next: null, timer: 0 });
+  }
   if (stop !== _tr.stop || (stop && Date.now() - _tr.at > 8000)) { _tr.stop = stop; trFetch(key); }
   return `<div class="card tr-card" data-tr-key="${escapeAttr(key)}"${trShown(_tr.v) ? "" : " hidden"}>${trBodyHTML(_tr.v)}</div>`;
 }
 function trShown(v) {
-  return !!(v && (v.open || (v.last && Date.now() / 1000 - (v.last.at || 0) < 600)));
+  if (_tr.result) return true;
+  if (!v) return false;
+  if (v.open || v.done) return true;
+  const L = v.last;
+  return !!(L && L.mine == null && Date.now() / 1000 - (L.at || 0) < 600);
 }
 function trBodyHTML(v) {
-  const head = `<div class="pbp-rail-head">Trivia <span class="mini">free · while play is stopped</span></div>`;
-  const q = v && (v.open || v.last);
-  if (!q) return head;
+  const sc = (v && v.score) || null;
+  const tally = sc && sc.answered ? `${sc.right} of ${sc.answered} right this game` : "free · while play is stopped";
+  const head = `<div class="pbp-rail-head">Trivia <span class="mini tr-tally">${escapeHtml(tally)}</span></div>`;
+  const R = _tr.result;
+  const q = R || (v && (v.open || v.last));
+  if (!q) {
+    return v && v.done ? `${head}<p class="mini tr-why">That’s every question we have for this game. Well played.</p>` : head;
+  }
   const done = q.answer != null, split = q.split || [];
   const total = split.reduce((a, n) => a + n, 0);
-  const ask = v.open && !done && v.signed_in;
+  const ask = !R && v && v.open && !done && v.signed_in;
   const opts = q.options.map((name, i) => {
     const pct = done && total ? Math.round((100 * (split[i] || 0)) / total) : null;
     const cls = `tr-opt${done && i === q.answer ? " is-right" : ""}${done && q.mine === i && i !== q.answer ? " is-wrong" : ""}`;
@@ -3849,12 +3865,17 @@ function trBodyHTML(v) {
     return ask ? `<button type="button" class="${cls}" data-tr-pick="${i}" data-tr-q="${escapeAttr(q.qkey)}">${inner}</button>`
       : `<div class="${cls}">${inner}</div>`;
   }).join("");
-  const join = v.open && !v.signed_in && !done
+  const join = !R && v && v.open && !v.signed_in && !done
     ? `<button type="button" class="ci-pick ci-join" data-tr-join="1">Make a free account to answer</button>` : "";
   const said = q.mine == null ? "" : q.mine === q.answer ? "Right — " : "Not this time — ";
   const res = done ? `<p class="mini tr-why">${said}${escapeHtml(q.why)}${total ? ` · ${total} answered` : ""}</p>` : "";
-  return `${head}${v.open ? "" : `<p class="mini tr-last">The last break’s question</p>`}<p class="ci-q">${escapeHtml(q.text)}</p>
-    <div class="tr-opts" role="group" aria-label="Your answer">${opts}</div>${join}${res}${
+  // After an answer: the next question a tap away (or on its own in a few seconds), or the end of the game's questions.
+  const more = !R ? "" : _tr.next
+    ? `<button type="button" class="ci-pick tr-next" data-tr-next="1">Next question</button>`
+    : `<p class="mini tr-why">That’s every question we have for this game. Well played.</p>`;
+  const tag = q.tag ? `<p class="mini tr-tag">${escapeHtml(q.tag)}</p>` : "";
+  return `${head}${!R && v && !v.open ? `<p class="mini tr-last">The last break’s question</p>` : tag}<p class="ci-q">${escapeHtml(q.text)}</p>
+    <div class="tr-opts" role="group" aria-label="Your answer">${opts}</div>${join}${res}${more}${
     _tr.note ? `<p class="mini ci-note" role="status">${escapeHtml(_tr.note)}</p>` : ""}`;
 }
 function trPaint(key) {
@@ -3870,22 +3891,41 @@ function trFetch(key) {
     .then((r) => (r.ok ? r.json() : null)).catch(() => null)
     .then((v) => { if (v && _tr.key === key) { _tr.v = v; trPaint(key); } });
 }
+// On to the next question: the one the answer brought back (or the room's newest read of it), the result put away.
+function trAdvance(key) {
+  clearTimeout(_tr.timer);
+  if (_tr.key !== key) return;
+  if (_tr.v && _tr.next) _tr.v.open = _tr.next;
+  else if (_tr.v && _tr.result && _tr.v.open && _tr.v.open.qkey === _tr.result.qkey) _tr.v.open = null;
+  _tr.result = null;
+  _tr.next = null;
+  trPaint(key);
+  trFetch(key);
+}
 if (typeof window !== "undefined" && !window._trBound) {
   window._trBound = true;
   document.addEventListener("click", async (e) => {
-    const b = e.target.closest && e.target.closest("[data-tr-pick], [data-tr-join]");
+    const b = e.target.closest && e.target.closest("[data-tr-pick], [data-tr-join], [data-tr-next]");
     const card = b && b.closest(".tr-card");
     if (!card) return;
     if (b.dataset.trJoin) { switchView("signup"); return; }
     const key = card.dataset.trKey;
+    if (b.dataset.trNext) { trAdvance(key); return; }
     card.querySelectorAll("[data-tr-pick]").forEach((x) => { x.disabled = true; });
     try {
       const r = await fetch(`/api/trivia/${key}`, { method: "POST", credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ qkey: b.dataset.trQ, pick: Number(b.dataset.trPick) }) });
       const out = await r.json().catch(() => ({}));
-      if (r.ok && _tr.key === key && _tr.v) { _tr.v.open = out; _tr.note = ""; if (typeof buzz === "function") buzz("tap"); }
-      else _tr.note = out.error || "That didn’t go through — try again.";
+      if (r.ok && _tr.key === key && _tr.v) {
+        _tr.result = out;
+        _tr.next = out.next || null;
+        if (out.score) _tr.v.score = out.score;
+        _tr.note = "";
+        clearTimeout(_tr.timer);
+        _tr.timer = setTimeout(() => trAdvance(key), TR_NEXT_MS);
+        if (typeof buzz === "function") buzz("tap");
+      } else _tr.note = out.error || "That didn’t go through — try again.";
     } catch (err) { _tr.note = "That didn’t go through — try again."; }
     trPaint(key);
   });
