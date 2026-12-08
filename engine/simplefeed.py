@@ -16,6 +16,7 @@ them (engine/likelyboard.build: tier, the matchup, then our chance). One phone f
 instead of seven boards of megabytes each.
 
 WHAT A LEAGUE PUTS ON THE FEED.
+  * SGPX: its posted SGPX tickets still to play, best first (SGPX_PER_LEAGUE, `sgpx`), ahead of its report parlays.
   * Parlays: the posted report tickets still to play, the two-leg, three-leg and scorer-pair lists woven tier by
     tier (a Top two-leg, a Top three-leg, a Top scorer pair, then the next of each), so the best of each kind sits
     near the top rather than every two-leg ticket before the first three-leg one.
@@ -178,6 +179,8 @@ def parlays(board: dict, sport: str, now=None) -> list:
                 card["book"] = ob["book"]
             if ob.get("words"):
                 card["book_words"] = ob["words"]
+            if t.get("mains"):
+                card["mains"] = t["mains"]
             card["id"] = f"{sport}:{kind}:{card['game']}:{(g or x).get('date') or ''}:{i}"
             rows.append(card)
         streams[kind] = rows
@@ -189,6 +192,75 @@ def parlays(board: dict, sport: str, now=None) -> list:
                 if lane:
                     out.append(lane.pop(0))
     return out[:PARLAYS_PER_LEAGUE]
+
+
+#: SGPX ON THE FEED (8 December 2026; Ethan: "for the simplified view, we should also be showing the same game parlay
+#: X's as well ... those are clearly the ones that do the best with our record, is those and the other parlays. So we
+#: want to prioritize those for the users"). Each league's posted SGPX tickets still to play, two-leg and three-leg,
+#: props and scorers, ranked as the Best Parlays page ranks them (web/js/bestparlays.js bpSgpxRows: a ticket FanDuel or
+#: DraftKings has whole first, then our chance of the whole ticket), one ticket once however many slots carry it. A
+#: ticket leaves when its first game starts (no book takes a new bet on a game under way) or when a leg's number is on
+#: no book now. They ride in `parlays` (paid), typed "sgpx", each leg with its game; the page leads each league with
+#: its best one, ahead of its best report parlay (web/js/simple.js sfOrder).
+SGPX_PER_LEAGUE = 6
+SGPX_KINDS = ("props2", "props", "tds2", "tds")
+
+
+def sgpx(board: dict, sport: str, now=None) -> list:
+    """The league's posted SGPX tickets still to play, best first (see SGPX_PER_LEAGUE)."""
+    from .odds import takes_main
+    from .sgpx import title_of
+    now = now or dt.datetime.now(dt.timezone.utc)
+    ranked, seen = [], set()
+    for e in ((board or {}).get("sgpx") or {}).get("slots") or []:
+        if not isinstance(e, dict) or not e.get("posted_at"):
+            continue
+        for k in SGPX_KINDS:
+            for i, t in enumerate(e.get(k) or []):
+                legs = [l for l in (t or {}).get("legs") or [] if isinstance(l, dict)] if isinstance(t, dict) else []
+                ob = (t.get("one_book") or {}) if isinstance(t, dict) else {}
+                if len(legs) < 2 or ob.get("gone"):
+                    continue
+                key = tuple(sorted((str(l.get("player")), str(l.get("market")), str(l.get("side")).upper(),
+                                    str(l.get("line"))) for l in legs))
+                if key in seen:
+                    continue
+                games, starts, late = [], [], False
+                for l in legs:
+                    gk = str(l.get("sgpx_game") or "")
+                    away, _, home = gk.partition("@")
+                    g = _game_of(board, away, home) if away and home else None
+                    if _started(g, now):
+                        late = True
+                        break
+                    if gk and gk not in games:
+                        games.append(gk)
+                    at = _starts(g) if g else None
+                    if at:
+                        starts.append(at)
+                if late:
+                    continue
+                seen.add(key)
+                joint = round(_num(t.get("joint"), 0.0), 4)
+                card = {"sport": sport, "kind": "parlay", "type": "sgpx", "sgpx_kind": k,
+                        "title": title_of(k, bool(e.get("day")), sport), "tier": "sgpx", "tier_label": "SGPX",
+                        "games": games, "starts_at": min(starts) if starts else None, "joint": joint,
+                        "legs": [dict(_leg(l), **({"game": l["sgpx_game"]} if l.get("sgpx_game") else {}))
+                                 for l in legs]}
+                for f in ("take_words", "fair_words"):
+                    if t.get(f):
+                        card[f] = t[f]
+                if ob.get("book"):
+                    card["book"] = ob["book"]
+                if ob.get("words"):
+                    card["book_words"] = ob["words"]
+                if t.get("mains"):
+                    card["mains"] = t["mains"]
+                card["id"] = f"{sport}:sgpx:{e.get('key') or ''}:{k}:{i}"
+                whole = bool(ob.get("book")) and takes_main(ob["book"])
+                ranked.append(((0 if whole else 1, -joint), card))
+    ranked.sort(key=lambda x: x[0])
+    return [c for _, c in ranked][:SGPX_PER_LEAGUE]
 
 
 def _pick_game(board: dict, r: dict) -> dict | None:
@@ -341,7 +413,8 @@ def build(boards: dict, now=None, overunder: dict | None = None) -> dict:
             out["missing"].append(sport)
             continue
         try:
-            ps = parlays(board, sport, now)
+            sg = sgpx(board, sport, now)
+            ps = sg + parlays(board, sport, now)
             ks = picks(board, sport, now)
             ou = ou_picks(board, sport, overunder, now, [(c.get("player"), c.get("market")) for c in ks]) \
                 if overunder else []
@@ -353,6 +426,8 @@ def build(boards: dict, now=None, overunder: dict | None = None) -> dict:
         ranked = ((board.get("game_parlays") or {}).get("ranked") or {})
         league = {"sport": sport, "label": LABEL[sport], "short": SHORT[sport], "n_parlays": len(ps),
                   "n_picks": len(ks), "next_game": _next_game(board, now)}
+        if sg:
+            league["n_sgpx"] = len(sg)
         if ou:
             league["n_overunder"] = len(ou)
         if ranked.get("next_post"):

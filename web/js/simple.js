@@ -27,7 +27,7 @@ const SF_PAGE = 10;
 const SF_POLL_MS = 90 * 1000;
 //: Scrolled past this, a changed feed waits behind the "New picks and parlays" button instead of redrawing.
 const SF_HOLD_Y = 240;
-const SF_KINDS = [["all", "Everything"], ["parlays", "Parlays"], ["picks", "Picks"]];
+const SF_KINDS = [["all", "Everything"], ["parlays", "Parlays"], ["sgpx", "SGPX"], ["picks", "Picks"]];
 let _sf = { data: null, at: 0, league: "all", kind: "all", shown: SF_PAGE, order: [], bets: [], timer: null,
             seen: null, io: null };
 
@@ -60,6 +60,7 @@ function sfWhen(c) {
 }
 
 function sfGameWords(c) {
+  if (c.type === "sgpx") return (c.games || []).length > 1 ? `Across ${c.games.length} games` : "";
   if (!c.away || !c.home) return "";
   return `${sfTeam(c.sport, c.away)} at ${sfTeam(c.sport, c.home)}`;
 }
@@ -78,25 +79,42 @@ function sfSig(order, feed, locked) {
     order.map((x) => [x.c.id, x.best ? 1 : 0, x.c.odds, x.c.p, x.c.joint, x.c.take_words])]);
 }
 
-/* THE ORDER OF THE FEED: each league's best parlay, then each league's best pick, then the rest in rounds. */
+/* THE ORDER OF THE FEED: each league's best SGPX ticket, then each league's best parlay, then each league's best
+   pick, then the rest in rounds (an SGPX, a parlay and a pick a league each round). SGPX first (8 December 2026;
+   Ethan: "those are clearly the ones that do the best with our record, is those and the other parlays. So we want to
+   prioritize those for the users"; engine/simplefeed.sgpx). The Parlays chip holds the SGPX tickets too. */
 function sfOrder(feed, league, kind) {
   const by = {};
-  const add = (c) => { if (c && c.sport && !sfStarted(c)) (by[c.sport] = by[c.sport] || { parlays: [], picks: [] })[c.kind === "parlay" ? "parlays" : "picks"].push(c); };
+  const lane = (c) => (c.kind === "parlay" ? (c.type === "sgpx" ? "sgpx" : "parlays") : "picks");
+  const add = (c) => { if (c && c.sport && !sfStarted(c)) (by[c.sport] = by[c.sport] || { sgpx: [], parlays: [], picks: [] })[lane(c)].push(c); };
   ((feed || {}).parlays || []).forEach(add);
   ((feed || {}).picks || []).forEach(add);
   const leagues = SF_LEAGUES.filter((s) => by[s] && (league === "all" || league === s));
-  const take = (k) => kind === "all" || kind === k;
+  const take = (k) => kind === "all" || kind === k || (kind === "parlays" && k === "sgpx");
   const out = [];
+  if (take("sgpx")) leagues.forEach((s) => { if (by[s].sgpx[0]) out.push({ c: by[s].sgpx[0], best: true }); });
   if (take("parlays")) leagues.forEach((s) => { if (by[s].parlays[0]) out.push({ c: by[s].parlays[0], best: true }); });
   if (take("picks")) leagues.forEach((s) => { if (by[s].picks[0]) out.push({ c: by[s].picks[0], best: true }); });
-  const most = Math.max(0, ...leagues.map((s) => Math.max(by[s].parlays.length, by[s].picks.length)));
+  const most = Math.max(0, ...leagues.map((s) => Math.max(by[s].sgpx.length, by[s].parlays.length, by[s].picks.length)));
   for (let r = 1; r < most; r++) {
     leagues.forEach((s) => {
+      if (take("sgpx") && by[s].sgpx[r]) out.push({ c: by[s].sgpx[r] });
       if (take("parlays") && by[s].parlays[r]) out.push({ c: by[s].parlays[r] });
       if (take("picks") && by[s].picks[r]) out.push({ c: by[s].picks[r] });
     });
   }
   return out;
+}
+
+/* FANDUEL AND DRAFTKINGS ON EVERY PARLAY (8 December 2026; engine/gameparlays.main_books): ✓ the book lists every leg
+   at its number, ✗ it won't take the ticket, ? not checked; why in the mark's title (the Best Parlays cards' marks). */
+function sfMainsHTML(m) {
+  const marks = [["fanduel", "FanDuel"], ["draftkings", "DraftKings"]].filter(([k]) => m && m[k]).map(([k, name]) => {
+    const v = m[k], ok = v.ok === true ? "yes" : v.ok === false ? "no" : "unknown";
+    return `<span class="bp-mb ${ok}" title="${escapeAttr(v.why || "")}"><b aria-hidden="true">${
+      ok === "yes" ? "✓" : ok === "no" ? "✗" : "?"}</b> ${name}<span class="sr-only">: ${escapeHtml(v.why || "")}</span></span>`;
+  });
+  return marks.length ? `<span class="bp-mains">${marks.join("")}</span>` : "";
 }
 
 /* A card's top line: its league, its game and when, and our chance on the right (as every Best Parlays card). */
@@ -119,7 +137,8 @@ function sfFace(name, team, sport, headshot, size) {
 
 function sfParlayHTML(c, best) {
   const legs = c.legs || [];
-  const n = _sf.bets.push({ legs, what: `${c.title} · ${legs.map((l) => `${l.player} ${sfWhat(l)}`).join(" + ")}` }) - 1;
+  const n = _sf.bets.push({ legs, mains: c.mains || null,
+    what: `${c.title} · ${legs.map((l) => `${l.player} ${sfWhat(l)}`).join(" + ")}` }) - 1;
   const href = sfGamePath(c);
   const why = legs.map((l) => (l.why || [])[0] ? `<li><b>${escapeHtml(l.player)}:</b> ${escapeHtml(l.why[0])}</li>` : "").join("");
   const book = c.book_words || (c.book ? `${c.book} has every leg` : "");
@@ -127,7 +146,7 @@ function sfParlayHTML(c, best) {
     ${sfHeadHTML(c, c.joint, "all legs hit")}
     <div class="sf-title">${best ? `<span class="sf-best">${icon("trophy", 12)} Best ${escapeHtml(sfLabel(c.sport))} parlay</span>` : ""}
       <span class="sf-kind">${escapeHtml(c.title || "Parlay")}</span>
-      <span class="sf-tier tier-${escapeAttr(c.tier)}">${escapeHtml(c.tier_label || "")}</span></div>
+      <span class="sf-tier tier-${escapeAttr(c.tier)}">${escapeHtml(c.tier_label || "")}</span>${sfMainsHTML(c.mains)}</div>
     <div class="sf-body">
       <ol class="sf-legs">${legs.map((l) => `<li>
         ${sfFace(l.player, l.team, c.sport, l.headshot, 36)}
@@ -140,6 +159,34 @@ function sfParlayHTML(c, best) {
     ${why ? `<details class="sf-why"><summary>Why these legs</summary><ul>${why}</ul></details>` : ""}
     <footer class="sf-acts"><span class="sf-bet" data-sf-bet="${n}"></span>${
       href ? `<a class="btn ghost sf-open" href="#${escapeAttr(href)}">Full game report</a>` : ""}</footer>
+  </article>`;
+}
+
+/* AN SGPX TICKET ON THE FEED (engine/simplefeed.sgpx): the parlay card's shape, its legs from different games, each
+   leg saying its game; no single game report to open. */
+function sfSgpxHTML(c, best) {
+  const legs = c.legs || [];
+  const n = _sf.bets.push({ legs, mains: c.mains || null,
+    what: `${c.title} · ${legs.map((l) => `${l.player} ${sfWhat(l)}`).join(" + ")}` }) - 1;
+  const why = legs.map((l) => (l.why || [])[0] ? `<li><b>${escapeHtml(l.player)}:</b> ${escapeHtml(l.why[0])}</li>` : "").join("");
+  const book = c.book_words || (c.book ? `${c.book} has every leg` : "");
+  const game = (g) => { const [a, h] = String(g || "").split("@"); return a && h ? `${sfTeam(c.sport, a)} at ${sfTeam(c.sport, h)}` : ""; };
+  return `<article class="sf-card sf-parlay sf-sgpx" data-sf-id="${escapeAttr(c.id || "")}">
+    ${sfHeadHTML(c, c.joint, "all legs hit")}
+    <div class="sf-title">${best ? `<span class="sf-best">${icon("trophy", 12)} Best ${escapeHtml(sfLabel(c.sport))} SGPX</span>` : ""}
+      <span class="sf-kind">${escapeHtml(c.title || "SGPX parlay")}</span>${sfMainsHTML(c.mains)}</div>
+    <div class="sf-body">
+      <ol class="sf-legs">${legs.map((l) => `<li>
+        ${sfFace(l.player, l.team, c.sport, l.headshot, 36)}
+        <span class="sf-leg-what"><b>${escapeHtml(l.player || "")}</b><span>${escapeHtml(sfWhat(l))}</span>${
+          game(l.game) ? `<span class="sf-leg-game">${escapeHtml(game(l.game))}</span>` : ""}</span>
+        <span class="sf-leg-num">${l.odds != null ? `<span class="sf-px">${escapeHtml(sfOdds(l.odds))}</span>` : ""}${
+          l.p != null ? `<span class="sf-lp">${sfPct(l.p)}</span>` : ""}</span></li>`).join("")}</ol>
+    </div>
+    <p class="sf-line">${c.take_words ? `Take it at <b>${escapeHtml(c.take_words)}</b> or better` : ""}${
+      book ? `${c.take_words ? " · " : ""}${escapeHtml(book)}` : ""}</p>
+    ${why ? `<details class="sf-why"><summary>Why these legs</summary><ul>${why}</ul></details>` : ""}
+    <footer class="sf-acts"><span class="sf-bet" data-sf-bet="${n}"></span></footer>
   </article>`;
 }
 
@@ -166,7 +213,8 @@ function sfPickHTML(c, best) {
 }
 
 function sfCardHTML(x) {
-  return x.c.kind === "parlay" ? sfParlayHTML(x.c, x.best) : sfPickHTML(x.c, x.best);
+  return x.c.kind === "parlay" ? (x.c.type === "sgpx" ? sfSgpxHTML(x.c, x.best) : sfParlayHTML(x.c, x.best))
+    : sfPickHTML(x.c, x.best);
 }
 
 /* The day's Top Pick across every league (day_top_pick.json, free since 2026-10-30): the feed's first card. */
@@ -226,7 +274,7 @@ function sfFillBets(host) {
     if (!R || typeof R.parlayBet !== "function") return;
     host.querySelectorAll("[data-sf-bet]").forEach((el) => {
       const b = _sf.bets[Number(el.dataset.sfBet)];
-      el.outerHTML = b ? R.parlayBet(b.legs, b.what) || "" : "";
+      el.outerHTML = b ? R.parlayBet(b.legs, b.what, b.mains) || "" : "";
     });
   }).catch(() => {});
 }
