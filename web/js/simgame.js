@@ -3262,6 +3262,13 @@
   // WHAT RIDES WITH A LEG: with one leg on the slip, the other legs on the game that came in with it most often
   // against their shares multiplied (at least 15% more often, together in at least one game in twenty), best first;
   // the same player's same stat at another line is left out (it says nothing new).
+  /* TWO UNDERS THE BOOKS WILL NOT PARLAY (8 December 2026; Ethan: "we can't parlay under steals and under blocks
+     together"): a steals under beside a blocks under, whoever's (engine/parlays.NO_UNDER_PAIR). The engine suggests
+     no such pair; a file kept from before is held to the same, the riders never offer one, and a slip that has both
+     says so. */
+  const NO_UNDER_PAIR = ["stl", "blk"];
+  const booksRefuse = (ma, sa, mb, sb) => sa === "under" && sb === "under" && ma !== mb
+    && NO_UNDER_PAIR.includes(ma) && NO_UNDER_PAIR.includes(mb);
   function ridersOf(doc, pick, top = 3) {
     const legs = (doc && doc.legs) || [], n = Number((doc || {}).trials) || 0;
     const [ai, aside] = pick, a = legs[ai];
@@ -3272,6 +3279,7 @@
       if (i === ai || (leg[0] === a[0] && leg[2] === a[2])) return;
       if (isGameLeg(leg) && isGameLeg(a) && leg[2] !== "total" && a[2] !== "total") return;
       ["over", "under"].forEach((side) => {
+        if (booksRefuse(a[2], aside, leg[2], side)) return;
         const B = hitsOf(doc, i, side);
         let both = 0;
         for (let b = 0; b < A.length; b++) both += POP[A[b] & B[b]];
@@ -3418,9 +3426,17 @@
           multiplied)</span></div>` : ""}
         <div class="sgr-tile"><b>${esc(settled > 0 && c.won ? fairOdds(c.won / settled) : "—")}</b><span>fair odds by the
           sims’ count</span></div></div>
-      ${lean ? `<p class="sgl-lede">${esc(lean)}.</p>` : ""}${sinker}${watchSlipHTML(doc, picks)}${
+      ${lean ? `<p class="sgl-lede">${esc(lean)}.</p>` : ""}${refusedHTML(doc, picks)}${sinker}${watchSlipHTML(doc, picks)}${
         picks.length === 1 ? ridersHTML(doc, picks[0]) : ""}
       ${saveHTML(doc, picks)}<button type="button" class="btn-quiet sgb-clear">Clear the slip</button>`;
+  }
+  // a slip holding a steals under and a blocks under: the books will not take it as one ticket
+  function refusedHTML(doc, picks) {
+    const legs = (doc && doc.legs) || [];
+    const hit = picks.some(([i, si], k) => picks.some(([j, sj], m) => m > k && legs[i] && legs[j]
+      && booksRefuse(legs[i][2], si, legs[j][2], sj)));
+    return hit ? `<p class="sgl-lede sgb-refused">The books will not take a steals under and a blocks under on one
+      ticket: take one of them off to bet this.</p>` : "";
   }
   function ridersHTML(doc, pick) {
     const rows = ridersOf(doc, pick);
@@ -3472,7 +3488,8 @@
     }).join("");
     // the pairs the engine found riding together most (engine/simgame.leg_pairs), each a button that adds both
     const sideWord = (x) => (x ? "under" : "over");
-    const pairs = ((doc && doc.pairs) || []).filter((x) => Array.isArray(x) && legs[x[0]] && legs[x[2]]);
+    const pairs = ((doc && doc.pairs) || []).filter((x) => Array.isArray(x) && legs[x[0]] && legs[x[2]]
+      && !booksRefuse(legs[x[0]][2], sideWord(x[1]), legs[x[2]][2], sideWord(x[3])));
     const pairRow = ([i, si, j, sj, together, apart]) => `<li>
         <button type="button" class="btn-quiet sgb-pair" data-a="${i}:${sideWord(si)}" data-b="${j}:${sideWord(sj)}">+ ${
           esc(buildLegWords(legs[i], sideWord(si)))} and ${esc(buildLegWords(legs[j], sideWord(sj)))}</button>

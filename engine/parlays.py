@@ -467,6 +467,11 @@ HITTER_FAMILIES = {"bat"}
 # through — the whole point of the ban is that these are the legs that turn a
 # process into a lottery ticket.
 EXTREME_MARKETS = {"anytime_td", "home_runs", "fg3m", "stl", "blk", "tov", "goals", "anytime_goal"}
+#: TWO UNDERS THE BOOKS WILL NOT PARLAY (8 December 2026; Ethan: "for the nba parlays and game report bets, we can't
+#: parlay under steals and under blocks together"). A ticket holding a steals under and a blocks under cannot be
+#: placed as written, so none is built or suggested: within one game or across games, whoever's legs they are, in
+#: every basketball league (the markets are basketball's alone; hockey's blocked shots are "blocks").
+NO_UNDER_PAIR = frozenset({"stl", "blk"})
 HOCKEY_SCORING = {"nhlpoint", "nhlgoal"}
 #: NEVER ON A PARLAY (2026-11-14). Ethan, of the game reports' parlays: "i
 #: dont wanna use tackle picks or anything like that. and not kicker points
@@ -791,6 +796,12 @@ def _family(leg: dict) -> str:
     return FAMILY.get(leg.get("market", ""), leg.get("market", ""))
 
 
+def books_refuse(a: dict, b: dict) -> bool:
+    """True for two legs no book takes on one ticket: a steals under beside a blocks under (NO_UNDER_PAIR)."""
+    return ({str(a.get("market") or ""), str(b.get("market") or "")} == NO_UNDER_PAIR
+            and not _side_up(a) and not _side_up(b))
+
+
 def leg_tier(leg: dict) -> int:
     m = leg.get("market", "")
     if m in TIER:
@@ -1093,6 +1104,11 @@ def relate_prior(sport: str, a: dict, b: dict, game: dict | None = None,
                             5, "ok")
         return Relation(0.0, "the same player twice — if that player sits, everything "
                              "dies; §3 Type 5 bans it", 5, "kill")
+
+    # Before the games are asked: the books refuse the pair on any ticket, one game's or several's.
+    if books_refuse(a, b):
+        return Relation(0.0, "a steals under and a blocks under — the books will not take the two "
+                             "on one ticket", 2, "kill")
 
     if not same_game:
         # §0.3: independent legs at a multiplicative price are strictly

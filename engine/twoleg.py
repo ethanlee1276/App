@@ -301,6 +301,8 @@ def pair(sport: str, a: dict, b: dict, min_lift: float | None = None) -> dict | 
     from . import parlays as P
     if a["player"] == b["player"]:
         return None
+    if P.books_refuse(a, b):
+        return None                       # a steals under and a blocks under: no book takes them on one ticket
     ka, kb = game_key(a), game_key(b)
     same = bool(ka[0]) and ka == kb
     if same:

@@ -3575,6 +3575,13 @@ def _ones(x: int) -> int:
     return x.bit_count() if hasattr(x, "bit_count") else bin(x).count("1")
 
 
+def _books_refuse(ma, sa, mb, sb) -> bool:
+    """Two of the builder's legs (market, side: 0 over, 1 under) no book takes on one ticket (parlays.books_refuse)."""
+    from .parlays import books_refuse
+    word = lambda s: "under" if s else "over"  # noqa: E731
+    return books_refuse({"market": ma, "side": word(sa)}, {"market": mb, "side": word(sb)})
+
+
 def leg_pairs(rows: list, n: int, top: int = PAIR_TOP) -> list:
     """The two-leg pairs on the game that came in together most beyond their shares multiplied, for the builder's
     first list: ``[[i, side, j, side, together, apart]]``, ``i`` and ``j`` indexing `leg_bits`' rows, a side 0 for the
@@ -3597,6 +3604,8 @@ def leg_pairs(rows: list, n: int, top: int = PAIR_TOP) -> list:
             j, sj, hj, pj = items[b]
             if rows[i][0] == rows[j][0]:
                 continue                                  # one player's own props: another stat of the same game
+            if _books_refuse(rows[i][2], si, rows[j][2], sj):
+                continue                                  # a steals under beside a blocks under: no book takes it
             together, apart = _ones(hi & hj) / n, pi * pj
             if together >= apart * PAIR_MIN_LIFT:
                 found.append((together - apart, i, si, j, sj, together, apart))
