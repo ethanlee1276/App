@@ -82,6 +82,31 @@ def test_a_few_lines_move_nothing_and_many_move_a_step_at_a_time():
     assert SF.shrunk(1.01, 10 ** 7) == 1.0, "a hair's change is no step"
 
 
+
+def test_a_stat_no_price_reads_goes_as_far_as_its_record_asks():
+    """Hockey's ice time (8 December 2026): 1,332 real lines, 54% outside the range at the 1.25 cap. No price reads
+    it, so its width may go to SHOWN_BOUNDS; every priced stat keeps BOUNDS."""
+    assert SF.SHOWN_ONLY == frozenset({"toi"}) and SF.SHOWN_BOUNDS == (0.85, 2.5) and SF.BOUNDS == (0.85, 1.25)
+    assert SF.bounds_of("toi") == SF.SHOWN_BOUNDS
+    for st in ("sog", "saves", "shots_against", "blocks", "pts", "min", "rec_yds", "outs"):
+        assert SF.bounds_of(st) == SF.BOUNDS, st
+    # the default is the priced stats' bounds: nothing that passes no bounds moves further than it did
+    assert SF.shrunk(3.0, 10 ** 7) == SF.BOUNDS[1]
+    assert SF.shrunk(3.0, 10 ** 7, bounds=SF.SHOWN_BOUNDS) == SF.SHOWN_BOUNDS[1]
+    # a record like the heartbeat's: hockey's ice time spread about twice its range's own width
+    fit = SF.fit_league(_rows(140, 2.1, stat="toi", players=10), "nhl", version=1)
+    st = fit["stats"]["toi"]
+    assert st["n"] == 1400 and abs(st["raw"] - 2.1) < 0.12, st
+    assert 1.75 <= st["width"] <= 2.0 and st["width"] > SF.BOUNDS[1], st
+    assert abs(st["width"] / SF.STEP - round(st["width"] / SF.STEP)) < 1e-9, "in steps"
+    # the same record on a priced stat stops at the cap
+    fit = SF.fit_league(_rows(140, 2.1, stat="sog", players=10), "nhl", version=1)
+    assert fit["stats"]["sog"]["width"] == SF.BOUNDS[1], fit["stats"]["sog"]
+    # and the stretch moves no median: a line's middle stays, its tails go out
+    arr = array("h", [900, 1000, 1100, 1200, 1300])
+    SF.widen({("P", 0): arr}, ("toi",), {"toi": 2.0})
+    assert list(arr) == [700, 900, 1100, 1300, 1500]
+
 def test_a_league_s_fit_reads_its_own_stats_and_its_current_engine():
     rows = _rows(80, 1.2, version=2) + _rows(80, 0.8, version=1, seed=9)
     rows[0]["players"].append({"name": "X", "stat": "pass_yds", "p10": 100, "p50": 200, "p90": 300, "actual": 900})

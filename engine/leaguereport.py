@@ -481,15 +481,30 @@ def _goalie(c: Ctx, t: str) -> dict:
 
 def nhl_facts(c: Ctx) -> dict | None:
     items = _facts_head(c, "Puck drop")
+    sp = _spots(c)
+    if sp.get("arena"):
+        feet = _f(sp.get("feet"))
+        items.append(f"Rink: {sp['arena']}" + (f" — {int(feet):,} feet up" if feet and feet >= 4000 else ""))
+    marks = {}
     for t in c.teams:
         s = _goalie(c, t)
-        if s.get("b2b"):
-            items.append(f"{c.name(t)}: the second night of a back-to-back")
+        # REST AND TRAVEL (8 December 2026): each club's rest, trip and clock as basketball's facts say them, off
+        # the board's schedule spots (nhl_build, engine/nba/schedspots); the goalie's own back-to-back where the
+        # board carries no spots.
+        bits = travel_bits(c, t, marks)
+        if not bits and s.get("b2b"):
+            bits = [REST_SHORT["b2b_home"]]
+            marks[bits[0]] = REST_TONE["b2b_home"]
+        if bits:
+            items.append(f"{c.name(t)}: {'; '.join(bits)}")
         gp, wt = s.get("gp_season"), _f(s.get("season_weight"))
         if gp is not None and wt is not None and wt < 0.95:
             items.append(f"{t} has played {int(gp)} game{'s' if gp != 1 else ''} this season, so last "
                          f"season still carries {_pct(1 - wt)} of its numbers")
-    return _section("facts", "Game facts", [_list(items)])
+    block = _list(items)
+    if block and marks:
+        block["marks"] = marks
+    return _section("facts", "Game facts", [block])
 
 
 NHL_ROWS = (("gf", "Goals for a game", 2), ("ga", "Goals against a game", 2),
@@ -938,6 +953,11 @@ REST_SHORT = {"b2b_home": "on the second night of a back-to-back", "3in4": "play
 #: word "rested" means nothing on its own elsewhere ("for the rested and
 #: the tournament-worn alike").
 REST_TONE = {"b2b_home": "down", "3in4": "down", "4in6_road": "down", "2plus": "up"}
+#: THE DAYS OFF, SAID AS THEY WERE (8 December 2026). The "1day" bucket is the usual week (a game in the six days
+#: before, none last night) whatever the gap, so a club whose last game was three nights ago read "on one day off;
+#: traveled 438 miles from CHI 3 days ago". Its days off are said from the days since its last game.
+DAYS_OFF_WORDS = {1: "on one day off", 2: "on two days off", 3: "on three days off", 4: "on four days off",
+                  5: "on five days off"}
 
 #: The defence stats the report names, in order, with how each reads.
 DEF_STATS = (("pts", "points"), ("reb", "rebounds"), ("ast", "assists"), ("fg3m", "threes"))
@@ -954,6 +974,35 @@ def _spot(c: Ctx, t: str) -> dict:
     return ((_spots(c).get("teams") or {}).get("home" if t == c.home else "away")) or {}
 
 
+def travel_bits(c: Ctx, t: str, marks: dict) -> list:
+    """What team ``t``'s schedule spot says of its rest, its trip, its clock and the altitude, in the facts' words;
+    a rest that reads good or bad marked in ``marks`` (green or red on the page). Basketball's and hockey's alike."""
+    s = _spot(c, t)
+    bits = []
+    if s.get("rest") in REST_SHORT:
+        word = REST_SHORT[s["rest"]]
+        if s["rest"] == "1day":
+            try:
+                word = DAYS_OFF_WORDS.get(int(s.get("rest_days") or s.get("days_since")) - 1, word)
+            except (TypeError, ValueError):
+                pass
+        bits.append(word)
+        if s["rest"] in REST_TONE:
+            marks[word] = REST_TONE[s["rest"]]
+    if _f(s.get("miles")) and s.get("from") and s.get("from") != c.home:
+        trip = f"traveled {int(s['miles']):,} miles from {s['from']}"
+        if s.get("days_since"):
+            trip += f" {_plural_days(s['days_since'])} ago"
+        bits.append(trip)
+    tz = _f(s.get("tz_shift"))
+    if tz:
+        bits.append(f"{int(abs(tz))} time zone{'s' if abs(tz) != 1 else ''} "
+                    f"{'east' if tz > 0 else 'west'} of its last game")
+    if "altitude" in (s.get("flags") or []):
+        bits.append("up from near sea level to altitude")
+    return bits
+
+
 def nba_facts(c: Ctx) -> dict | None:
     items = _facts_head(c, "Tip-off")
     sp = _spots(c)
@@ -962,23 +1011,7 @@ def nba_facts(c: Ctx) -> dict | None:
         items.append(f"Arena: {sp['arena']}" + (f" — {int(feet):,} feet up" if feet and feet >= 4000 else ""))
     marks = {}
     for t in c.teams:
-        s = _spot(c, t)
-        bits = []
-        if s.get("rest") in REST_SHORT:
-            bits.append(REST_SHORT[s["rest"]])
-            if s["rest"] in REST_TONE:
-                marks[REST_SHORT[s["rest"]]] = REST_TONE[s["rest"]]
-        if _f(s.get("miles")) and s.get("from") and s.get("from") != c.home:
-            trip = f"traveled {int(s['miles']):,} miles from {s['from']}"
-            if s.get("days_since"):
-                trip += f" {_plural_days(s['days_since'])} ago"
-            bits.append(trip)
-        tz = _f(s.get("tz_shift"))
-        if tz:
-            bits.append(f"{int(abs(tz))} time zone{'s' if abs(tz) != 1 else ''} "
-                        f"{'east' if tz > 0 else 'west'} of its last game")
-        if "altitude" in (s.get("flags") or []):
-            bits.append("up from near sea level to altitude")
+        bits = travel_bits(c, t, marks)
         if bits:
             items.append(f"{c.name(t)}: {'; '.join(bits)}")
     teams_only = teams_only_line(c)

@@ -2910,6 +2910,14 @@ select.calc-in { width: auto; font-weight: 600; }
   gap: 12px; align-items: baseline; padding: 8px 0;
   border-bottom: var(--hairline) solid var(--border-soft); }
 .mth-era:last-child { border-bottom: 0; }
+/* AN ERA'S NAME NEVER RUNS UNDER ITS DATES (8 December 2026, the text-collision sweep): the dates and the result
+   take their whole width and the name's column may shrink to nothing, so on a 360px phone "Original model" was
+   drawn over "the beginning → 2026-07-…". On a narrow screen the name has its own line and the dates wrap. */
+.mth-era > b { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .mth-era { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+  .mth-era > b { grid-column: 1 / -1; }
+}
 
 .cl-row { display: grid; grid-template-columns: 190px minmax(0, 1fr);
   gap: 14px; padding: 12px 0;

@@ -997,6 +997,17 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
     ruled_out = {n for n, i in injuries.items() if str(i.get("status") or "").strip().lower() in OUT_STATUSES}
     players = {n: p for n, p in players.items() if n not in ruled_out}
     _pt = _clock.lap("board", "injuries", _pt)
+    # REST AND TRAVEL FOR EACH GAME'S REPORT (8 December 2026): basketball's schedule spots (engine/nba/schedspots)
+    # for hockey, the week behind read off the men who played it: each club's rest (the second night of a
+    # back-to-back, a third game in four nights), the miles from its last rink and the clocks it crossed, and the
+    # altitude. Context for the report (engine/leaguereport.nhl_facts); the model's own back-to-back stays its own.
+    try:
+        from engine.nba import schedspots as _ss
+        _days = _ss.days_from_logs(players, date)
+        _clubs = {t for g in games for t in (g["home"], g["away"])}
+        out["schedule_spots"] = _ss.spots(games, _days, date, "nhl", {t: _ss.density(_days, t, date) for t in _clubs})
+    except Exception as exc:                                # noqa: BLE001
+        print(f"  ⚠️  rest and travel skipped: {exc}")
     teams = M.team_profiles(conn, seasons=seasons)
     # HIS TEAM'S SHOOTING LUCK (step AKV): each team's goals and shots by game, and its own long run.
     try:

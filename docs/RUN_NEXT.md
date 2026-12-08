@@ -12,6 +12,19 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+8 December (morning), after the heartbeat's sim record was read: hockey's ice time landed outside its 10-90 range 54%
+of the time on 1,332 real lines (26% under, 28% over) with its learned width stuck at the 1.25 cap, so a stat no
+price reads may now go to 2.5 (engine/simfit SHOWN_ONLY, SHOWN_BOUNDS; tests/test_sim_fit.py): read simgame_nhl's
+`learned.widths.toi` and `tails.toi` after the next record pass (the NHL games replay once on the new key). Goalies'
+saves (55 lines, 20% under and 24% over) move by themselves at 150 lines, inside the old bounds. College
+basketball's graded lines run LOW, not narrow (minutes 1.6% under the range and 15.8% over on 246 lines, points 3.3%
+and 11.8%, rebounds 0.8% and 12.2%, 12 games): read it again at 40 games before building anything; if it holds,
+split the box's simrecord rows by role (starter, rotation) to see whether the board's minutes or the engine's
+rotation is low. Hockey reports now say each club's rest and trip as basketball's do (nhl_build's schedule_spots off
+the players' logs, engine/nba/schedspots ARENAS["nhl"]; tests/test_hockey_reports_say_rest_and_travel.py), and both
+leagues' facts say a club's days off as they were (the "1day" bucket read "on one day off" three nights after a game).
+
+
 Ethan's standing ask: keep making every sport's sims more accurate, driven by real player stats and the books' lines
 (not video-game ratings), and never play a man who is out.
 

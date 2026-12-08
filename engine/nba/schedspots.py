@@ -1,4 +1,4 @@
-"""Tonight's schedule spots for every NBA and WNBA team: context, not a price.
+"""Tonight's schedule spots for every NBA, WNBA and NHL team: context, not a price.
 
 Ethan, 2026-10-15, from the brainstorm they asked to have built ("do every
 one for every sport"): NBA schedule flags — the back-to-back, three games
@@ -79,6 +79,42 @@ ARENAS = {
         "TOR": ("Coca-Cola Coliseum", 43.636, -79.414, 250, -5),
         "WAS": ("CareFirst Arena", 38.843, -76.988, 50, -5),
     },
+    # HOCKEY'S RINKS (8 December 2026): the hockey reports say each club's rest and trip as basketball's do. Shared
+    # buildings carry the NBA's names above.
+    "nhl": {
+        "ANA": ("Honda Center", 33.808, -117.877, 150, -8),
+        "BOS": ("TD Garden", 42.366, -71.062, 20, -5),
+        "BUF": ("KeyBank Center", 42.875, -78.876, 600, -5),
+        "CAR": ("Lenovo Center", 35.803, -78.722, 430, -5),
+        "CBJ": ("Nationwide Arena", 39.969, -83.006, 780, -5),
+        "CGY": ("Scotiabank Saddledome", 51.037, -114.052, 3440, -7),
+        "CHI": ("United Center", 41.881, -87.674, 595, -6),
+        "COL": ("Ball Arena", 39.749, -105.008, 5280, -7),
+        "DAL": ("American Airlines Center", 32.790, -96.810, 450, -6),
+        "DET": ("Little Caesars Arena", 42.341, -83.055, 600, -5),
+        "EDM": ("Rogers Place", 53.547, -113.498, 2200, -7),
+        "FLA": ("Amerant Bank Arena", 26.158, -80.326, 10, -5),
+        "LAK": ("Crypto.com Arena", 34.043, -118.267, 270, -8),
+        "MIN": ("Grand Casino Arena", 44.945, -93.101, 700, -6),
+        "MTL": ("Bell Centre", 45.496, -73.569, 100, -5),
+        "NJD": ("Prudential Center", 40.734, -74.171, 30, -5),
+        "NSH": ("Bridgestone Arena", 36.159, -86.778, 550, -6),
+        "NYI": ("UBS Arena", 40.712, -73.726, 70, -5),
+        "NYR": ("Madison Square Garden", 40.751, -73.993, 30, -5),
+        "OTT": ("Canadian Tire Centre", 45.297, -75.927, 330, -5),
+        "PHI": ("Wells Fargo Center", 39.901, -75.172, 20, -5),
+        "PIT": ("PPG Paints Arena", 40.439, -79.989, 760, -5),
+        "SEA": ("Climate Pledge Arena", 47.622, -122.354, 150, -8),
+        "SJS": ("SAP Center", 37.333, -121.901, 90, -8),
+        "STL": ("Enterprise Center", 38.627, -90.203, 460, -6),
+        "TBL": ("Benchmark International Arena", 27.943, -82.452, 10, -5),
+        "TOR": ("Scotiabank Arena", 43.643, -79.379, 250, -5),
+        "UTA": ("Delta Center", 40.768, -111.901, 4300, -7),
+        "VAN": ("Rogers Arena", 49.278, -123.109, 30, -8),
+        "VGK": ("T-Mobile Arena", 36.103, -115.178, 2030, -8),
+        "WPG": ("Canada Life Centre", 49.893, -97.144, 760, -6),
+        "WSH": ("Capital One Arena", 38.898, -77.021, 50, -5),
+    },
 }
 
 #: A visitor's arena below this, playing at one above HIGH_FT, is flagged.
@@ -91,6 +127,64 @@ BLOWOUT_SPREAD = 10.0
 REST_WORDS = {"2plus": "Rested (2+ days)", "1day": "One day off",
               "b2b_home": "Second night of a back-to-back", "3in4": "Third game in four nights",
               "4in6_road": "Fourth game in six nights"}
+
+
+def rest_from(played: set) -> str:
+    """A rest bucket from the days before a game the club played on (1 = the night before, up to 6): the names
+    nba_build.rest_from gives (kept here, as engine/nba/scoutrecord keeps its own, so the engine never imports a
+    build)."""
+    in_4 = sum(1 for o in played if o <= 3)
+    in_6 = sum(1 for o in played if o <= 5)
+    if 1 in played:
+        return "3in4" if in_4 >= 2 else "b2b_home"
+    if in_6 >= 3:
+        return "4in6_road"
+    if not played:
+        return "2plus"
+    return "1day"
+
+
+def density(schedule_days: dict, team: str, date: str) -> dict:
+    """How compressed the club's last week has been, as nba_build.schedule_density says it: its rest bucket, its
+    games in four and in six nights tonight's among them, and the days since its last game (7: none in the six)."""
+    try:
+        d0 = _dt.date.fromisoformat(date)
+    except ValueError:
+        return {"rest": "1day", "games_in_4": 0, "games_in_6": 0, "rest_days": None}
+    played = set()
+    for offset in range(1, 7):
+        day = (d0 - _dt.timedelta(days=offset)).isoformat()
+        for g in schedule_days.get(day, []):
+            if team in (g.get("home"), g.get("away")):
+                played.add(offset)
+    in_4 = sum(1 for o in played if o <= 3)
+    in_6 = sum(1 for o in played if o <= 5)
+    return {"rest": rest_from(played), "games_in_4": in_4 + 1, "games_in_6": in_6 + 1,
+            "rest_days": min(played) if played else 7}
+
+
+def days_from_logs(players: dict, date: str, back: int = 7) -> dict:
+    """{day: [{"home", "away"}]} for the ``back`` days before ``date``, read off the players' game logs
+    ({name: {"games": [{"date", "team", "opponent", "home"}]}}): the week behind a league whose build reads no
+    schedule of it (the NHL's). A game is the men who played it, each row with the club he played for that night."""
+    try:
+        d0 = _dt.date.fromisoformat(date)
+    except ValueError:
+        return {}
+    lo = (d0 - _dt.timedelta(days=back)).isoformat()
+    seen: dict = {}
+    for p in (players or {}).values():
+        for g in (p or {}).get("games") or []:
+            day = str(g.get("date") or "")[:10]
+            if not (lo <= day < date) or not g.get("team") or not g.get("opponent"):
+                continue
+            home = g.get("home")
+            if home is None:
+                continue                            # no side said: his teammates' rows place the game
+            at_home = str(home).strip().lower() not in ("0", "0.0", "false", "away", "")
+            h, a = (g["team"], g["opponent"]) if at_home else (g["opponent"], g["team"])
+            seen.setdefault(day, set()).add((h, a))
+    return {day: [{"home": h, "away": a} for h, a in sorted(pairs)] for day, pairs in sorted(seen.items())}
 
 
 def miles(a: tuple, b: tuple) -> float:
@@ -118,7 +212,8 @@ def last_venue(sched_days: dict, team: str, date: str):
 def team_spot(league: str, team: str, home: str, density: dict, sched_days: dict, date: str) -> dict:
     arenas = ARENAS.get(league, {})
     out = {"team": team, "rest": density.get("rest", ""), "rest_word": REST_WORDS.get(density.get("rest", ""), ""),
-           "games_in_4": density.get("games_in_4"), "games_in_6": density.get("games_in_6"), "flags": []}
+           "games_in_4": density.get("games_in_4"), "games_in_6": density.get("games_in_6"),
+           "rest_days": density.get("rest_days"), "flags": []}
     if out["rest"] in ("b2b_home", "3in4", "4in6_road"):
         out["flags"].append(out["rest"])
     tonight = arenas.get(home)

@@ -49,6 +49,15 @@ SHRINK = 400.0
 #: The width a stat may take, and the steps it moves in.
 BOUNDS = (0.85, 1.25)
 STEP = 0.025
+#: A STAT NO PRICE READS GOES AS FAR AS ITS RECORD ASKS (8 December 2026). The bounds above keep a priced stat's
+#: range from running off on a bad week: every prop, parlay and count read on it moves with it. Hockey's ice time is
+#: priced by no book and read by no pick, parlay or count; its range is only shown (the box score's typical lines)
+#: and graded. Its record had 1,332 real lines on the heartbeat with 26% under the range and 28% over it at the
+#: 1.25 cap (eight in ten inside is right, one in ten each way): the sims' ice time moves too little from game to
+#: game (a line's share of the bench is the board's every night; a coach's line changes, a man's own penalties and
+#: a night on the power play are not in it). Such a stat takes SHOWN_BOUNDS instead.
+SHOWN_ONLY = frozenset({"toi"})
+SHOWN_BOUNDS = (0.85, 2.5)
 #: The game's own width: games before it is reported, and the same pull toward no change.
 GAME_MIN_N = 40
 GAME_SHRINK = 150.0
@@ -103,14 +112,19 @@ def raw_width(zs: list) -> float | None:
     return _q(a, 0.8) / Z90
 
 
-def shrunk(raw: float | None, n: int, k: float = SHRINK, min_n: int = MIN_N) -> float:
-    """``raw`` pulled toward 1 as if ``k`` more lines said no change, inside BOUNDS, to the nearest STEP; 1 below
-    ``min_n`` lines."""
+def shrunk(raw: float | None, n: int, k: float = SHRINK, min_n: int = MIN_N, bounds: tuple = BOUNDS) -> float:
+    """``raw`` pulled toward 1 as if ``k`` more lines said no change, inside ``bounds`` (BOUNDS unless a stat no price
+    reads: SHOWN_BOUNDS), to the nearest STEP; 1 below ``min_n`` lines."""
     if raw is None or n < min_n:
         return 1.0
     w = 1.0 + (raw - 1.0) * n / (n + k)
-    w = min(BOUNDS[1], max(BOUNDS[0], w))
+    w = min(bounds[1], max(bounds[0], w))
     return round(round(w / STEP) * STEP, 4)
+
+
+def bounds_of(stat) -> tuple:
+    """The width a stat may take: SHOWN_BOUNDS for a stat no price reads, BOUNDS for every other."""
+    return SHOWN_BOUNDS if stat in SHOWN_ONLY else BOUNDS
 
 
 def fit_league(rows: list, league: str, version=None) -> dict:
@@ -153,7 +167,7 @@ def fit_league(rows: list, league: str, version=None) -> dict:
         stats[st] = {"n": n, "inside": round(shown_in[st][0] / of, 4),
                      # the misses' sides (one in ten each way is right): a range short on one side only shows here
                      "below": round(shown_in[st][2] / of, 4), "above": round(shown_in[st][3] / of, 4),
-                     "raw": None if raw is None else round(raw, 4), "width": shrunk(raw, n)}
+                     "raw": None if raw is None else round(raw, 4), "width": shrunk(raw, n, bounds=bounds_of(st))}
     game = {}
     for k in ("margin", "total"):
         pits = [float(r["pit"][k]) for r in use if (r.get("pit") or {}).get(k) is not None]

@@ -224,7 +224,7 @@ def test_the_nhl_report_reads_the_tape_the_goalies_and_the_injuries():
                  "Who could have a hard day: David Pastrnak, the Bruins' right wing — faces Anthony Stolarz",
                  "The Bruins are without Charlie McAvoy.",
                  "Puck drop: Wednesday, Oct. 21, 7:00 PM ET",
-                 "Bruins: the second night of a back-to-back",
+                 "Bruins: on the second night of a back-to-back",
                  "BOS has played 6 games this season, so last season still carries 40% of its numbers",
                  "Jeremy Swayman for BOS — expected, not confirmed yet; .904 save rate; has let in 3.4 more goals "
                  "than expected lately; started 70% of the Bruins' last 10 games",
