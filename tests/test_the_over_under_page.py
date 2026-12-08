@@ -484,6 +484,8 @@ def test_in_a_browser_the_page_draws_each_pick_and_every_line_on_a_phone():
           cards: [...document.querySelectorAll('#overunder-body .ovu-card')].map((c) => [
             c.querySelector('.ovu-who b').textContent, c.querySelector('.ovu-side').textContent,
             c.querySelector('.ovu-line').textContent, c.querySelectorAll('.ovu-read.agree').length]),
+          doors: [...document.querySelectorAll('#overunder-body .ovu-card .ovu-who [data-player-page]')]
+            .map((b) => b.dataset.playerPage),
           sw: [...document.querySelectorAll('#view-overunder .picks-switch .ps-btn')].map((b) => b.textContent.trim()),
           rows: new Set([...document.querySelectorAll('#view-overunder .picks-switch .ps-btn')]
             .map((b) => Math.round(b.getBoundingClientRect().top))).size,
@@ -491,6 +493,8 @@ def test_in_a_browser_the_page_draws_each_pick_and_every_line_on_a_phone():
           tabs: [...document.querySelectorAll('#overunder-body [data-subtab]')].map((b) => b.dataset.subtab)})""")
         assert s["view"] == "view-overunder", s
         assert ["Jalen Brunson", "Over", "26.5", 5] in s["cards"], s["cards"]
+        # each pick's name is a door to his page, as a name is on the game and team pages
+        assert "jalen-brunson" in s["doors"] and len(s["doors"]) == len(s["cards"]), s["doors"]
         assert any(c[0] == "Josh Hart" and c[1] == "Under" for c in s["cards"]), s["cards"]
         assert s["sw"] == ["Most Likely", "Report Picks", "Best Parlays", "Over/Under"] and s["rows"] == 1, s
         assert s["wide"] <= 0, "nothing runs off a phone's screen"

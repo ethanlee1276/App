@@ -96,7 +96,8 @@ function ovuCardHTML(c) {
     c.since ? `; since then, ${escapeHtml(c.since)}` : ""}.</p>` : "";
   return `<article class="ovu-card side-${escapeAttr(side)} tier-${escapeAttr(c.tier)}" data-ovu-id="${escapeAttr(c.id || "")}">
     <header class="ovu-head">${ovuFace(c, 44)}
-      <span class="ovu-who"><b>${escapeHtml(c.player || "")}</b><span>${escapeHtml([c.team, c.position].filter(Boolean).join(" "))}${
+      <span class="ovu-who"><button type="button" class="ovu-plr" data-player-page="${escapeAttr(slugify(c.player || ""))}"
+        aria-label="${escapeAttr(`${c.player || ""}: open his page`)}"><b>${escapeHtml(c.player || "")}</b></button><span>${escapeHtml([c.team, c.position].filter(Boolean).join(" "))}${
         c.away ? ` · ${escapeHtml(ovuGameWords(c.sport, c.game))}` : ""}${when ? ` · ${escapeHtml(when)}` : ""}</span></span>
       <span class="ovu-tier tier-${escapeAttr(c.tier)}">${escapeHtml(c.tier_label || "")}</span></header>
     <div class="ovu-call"><span class="ovu-side">${side === "over" ? "Over" : "Under"}</span>

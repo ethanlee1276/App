@@ -18,6 +18,9 @@
 .ovu-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .ovu-who { min-width: 0; display: grid; gap: 1px; }
 .ovu-who b { color: var(--text); font-size: var(--fs-md); overflow-wrap: anywhere; }
+.ovu-plr { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit;
+  text-align: left; cursor: pointer; min-width: 0; justify-self: start; }
+.ovu-plr:hover b, .ovu-plr:focus-visible b { text-decoration: underline; }
 .ovu-who span { color: var(--text-mute); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .ovu-tier { padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700;
   background: color-mix(in oklab, var(--text) 9%, transparent); color: var(--text-mute); white-space: nowrap; }
