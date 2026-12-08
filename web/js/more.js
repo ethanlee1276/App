@@ -198,12 +198,12 @@ const FEATURES = [
     ["Closing-line leaderboards", "Opt in and your tracked bets’ closing-line value ranks you against everyone and against your friends, this week and over 90 days — verified prices and closed legs only. On The Feed.", "feed"]]],
 
   ["The receipts", "How you check whether any of it works",
-   [["Record", "Every settled pick at the price we found it, graded in public, with a profit calendar and the verdict in units.", "record"],
+   [["Record", "Every settled pick at the price we found it, graded in public: our record in units on top, then a tab for each record — the calendar and every settled bet, the game reports, the parlays, the Most Likely picks, the sims.", "record"],
     ["Zeno’s Picks", "Zeno’s own tickets at FanDuel, DraftKings and theScore Bet — the record as the books settled it, and what is riding now to tail.", "zeno"],
-    ["By product", "Edge bets and Most Likely kept in separate books, so a good month on one cannot flatter the other.", null],
-    ["Calibration", "When we say 60%, does it land 60% of the time — plotted, not claimed.", null],
-    ["What it learned", "What the model changed its mind about, and on what evidence.", null],
-    ["Model vs market", "Closing-line value: whether our number beat the one the market settled on.", null],
+    ["By product", "Edge bets and Most Likely kept in separate books, so a good month on one cannot flatter the other. On the Record page’s More tab.", null],
+    ["Calibration", "When we say 60%, does it land 60% of the time — plotted, not claimed. On the Record page’s More tab.", null],
+    ["What it learned", "What the model changed its mind about, and on what evidence. On the Record page’s More tab.", null],
+    ["Model vs market", "Closing-line value: whether our number beat the one the market settled on. On the Record page’s More tab.", null],
     ["The lab", "The measurements behind the boards — backtests, bake-offs, and the fits that were declined.", "lab"],
     ["Method", "How the numbers are made, in detail.", "methodology"],
     ["Status", "When each board last rebuilt, and what every feed is doing.", "status"],
@@ -5874,14 +5874,23 @@ async function renderChangelog() {
   }
   const LABEL = { ship: "Shipped", model: "The numbers moved",
                   fix: "Fixed", refuse: "Measured and refused" };
-  host.innerHTML = entries.slice(0, 40).map((e) => `
+  const rows = entries.slice(0, 40).map((e) => `
     <div class="cl-row">
       <div class="cl-when">${escapeHtml(formatGameDate(e.date) || e.date || "")}
         <span class="cl-kind cl-${escapeAttr(e.kind || "ship")}">${
           escapeHtml(LABEL[e.kind] || "Shipped")}</span></div>
       <div class="cl-what"><b>${escapeHtml(e.title || "")}</b>
         <p>${escapeHtml(e.body || "")}</p></div>
-    </div>`).join("");
+    </div>`);
+  /* THE NEWEST EIGHT, THE REST A TAP AWAY (8 December 2026; Ethan: "make sure there's no other confusing pages or
+     crowded pages"). Forty changes ran 16,000 px down the Methodology page on a phone, four fifths of it; the newest
+     eight are drawn, the rest behind one button. */
+  const shown = 8;
+  host.innerHTML = rows.slice(0, shown).join("") + (rows.length > shown
+    ? `<div class="cl-more" hidden>${rows.slice(shown).join("")}</div>
+      <button type="button" class="btn more-picks cl-more-btn" style="margin-top:10px">Show ${rows.length - shown} earlier changes</button>` : "");
+  const more = host.querySelector(".cl-more-btn");
+  if (more) more.addEventListener("click", () => { host.querySelector(".cl-more").hidden = false; more.remove(); });
 }
 
 /* THE OUTSIDE WITNESS (engine/witness). Ethan, 2026-10-06: "our record
