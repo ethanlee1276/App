@@ -100,6 +100,11 @@ CREDITS_PER_EVENT = 8
 #: picks to be stuff like ... first touchdown score for NFL").
 #: The NBA's is twenty since 2026-10-31: the first-basket market
 #: (`oddsapi.FIRST_BASKET_ODDS_TO_MARKET`; Ethan: "first basket score for NBA").
+#: The NBA's double-double and triple-double markets (2026-12-07, `oddsapi.DOUBLES_ODDS_TO_MARKET`; Ethan: "long
+#: shots for NBA ... triple double or double double ... +300 and up") are not in that twenty: they ride only a game's
+#: pulls inside its last six hours (`oddsapi.LATE_HOURS`), about one pull a game, two credits on it. Averaged over the
+#: day's pulls that is half a credit a game, and the month's plan at 20.5 funds every league as at 20 (measured on
+#: December to March); at 22 on every pull December's college basketball would have fallen to 88% of its plan.
 #: College basketball's is thirteen (2026-11-13): the WNBA's request — five
 #: player markets, their five ladders and the three game markets — under
 #: the NCAA's key (`oddsapi.SPORT_CONFIG["cbb"]`). A college night is 60 to

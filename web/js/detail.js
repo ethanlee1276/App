@@ -4363,6 +4363,8 @@ function pbpOurPicks(d) {
     edge: pbpMergePicks(placed.filter((r) => !isLikelyBook(r.category)), edgeBoard),
     // The game report's own picks on this game, tracked as the rest are (step AAS: `live_report`).
     report: liveTrackerRows(pbpPropRows(data.live_report, d)).map((r) => ({ r, placed: true })),
+    // …and the Over/Under page's (8 December 2026: `live_overunder`).
+    overunder: liveTrackerRows(pbpPropRows(data.live_overunder, d)).map((r) => ({ r, placed: true })),
   };
 }
 function pbpPickRowHTML({ r, placed }, book) {
@@ -4389,25 +4391,27 @@ function pbpPickRowHTML({ r, placed }, book) {
 function pbpPropsHTML(d, league) {
   if (isWalled()) {
     return memberLockHTML("Our picks on this game",
-      "Members see the Edge picks, the Most Likely picks, the game report’s picks and the Pick of the Day on this game, each tracked live with its chance to cash.");
+      "Members see the Edge picks, the Most Likely picks, the game report’s picks, the Over/Under picks and the Pick of the Day on this game, each tracked live with its chance to cash.");
   }
   // The game report's own tickets, followed leg by leg (reportLiveSlot): every league's, whichever board is open.
   const tickets = reportLiveSlot(d, league);
   if (state.sport !== league) {
     return `<p class="rail-quiet">Our picks are kept on each league’s own board — open the ${escapeHtml(lgCode(league))} tab to see them on this game.</p>${tickets}`;
   }
-  const { potd, likely, edge, report } = pbpOurPicks(d);
+  const { potd, likely, edge, report, overunder } = pbpOurPicks(d);
   const group = (list, title, book, empty) => `<div class="pbp-picks-group">
       <div class="pbp-picks-head">${title}<span class="mini">${list.length}</span></div>
       ${list.length ? list.map((x) => pbpPickRowHTML(x, book)).join("") : `<p class="rail-quiet">${empty}</p>`}</div>`;
   // The game report's picks, just above its tickets (step AAS); a game whose report posted none shows no head.
   const reportGroup = (list) => (list.length ? group(list, "Game report picks", "report", "") : "");
+  // The Over/Under page's picks on this game, under the report's (none, no head).
+  const ouGroup = (list) => (list.length ? group(list, "Over/Under picks", "overunder", "") : "");
   if (!potd.length && !likely.length && !edge.length) {
-    return `<p class="rail-quiet">No Most Likely or edge picks on this game.</p>${reportGroup(report)}${tickets}`;
+    return `<p class="rail-quiet">No Most Likely or edge picks on this game.</p>${reportGroup(report)}${ouGroup(overunder)}${tickets}`;
   }
   return `${potd.length ? group(potd, "Pick of the Day", "potd", "") : ""}
     ${group(likely, "Most Likely", "likely", "No Most Likely pick on this game.")}
-    ${group(edge, "Edge picks", "edge", "No edge pick on this game.")}${reportGroup(report)}${tickets}`;
+    ${group(edge, "Edge picks", "edge", "No edge pick on this game.")}${reportGroup(report)}${ouGroup(overunder)}${tickets}`;
 }
 
 const PBP_CALL_KIND = (code) => {

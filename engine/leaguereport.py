@@ -1226,6 +1226,66 @@ def nba_first_basket(c: Ctx) -> dict | None:
     return _section("scorers", "Who scores first", blocks)
 
 
+#: The double-double board's rows a report shows.
+NBA_DOUBLE_ROWS = 6
+NBA_DOUBLE_NOTE = ("Ours is our chance the player records it: tonight's projected points, rebounds and assists, "
+                   "drawn around the shape of his own last twenty games (by their minutes and by their stat "
+                   "lines, measured on a season the model never saw), pulled halfway to the market's chance. "
+                   "Through is the two (three) stats most likely to carry it. A pick is a price of +300 or longer "
+                   "our chance beats by a tenth of the stake or more: it is on the Long Shots page and on our "
+                   "record.")
+NBA_DOUBLE_WAIT = ("No double-double prices are on file for this game yet; books post them the day of the game. Who "
+                   "could get there by our numbers, and the price that would make each a pick:")
+_STAT_WORDS = {"pts": "points", "reb": "rebounds", "ast": "assists", "stl": "steals", "blk": "blocks"}
+
+
+def _through(r: dict) -> str:
+    c = [_STAT_WORDS.get(s, s) for s in r.get("carry") or []]
+    return " and ".join(c) if c else "—"
+
+
+def nba_doubles(c: Ctx) -> dict | None:
+    """DOUBLE-DOUBLE WATCH (7 December 2026; Ethan: "we can implement long shots for NBA by doing if we think anyone
+    that game will get a triple double or double double ... like +300 and up"). The game's priced double-doubles and
+    triple-doubles off the board's ``doubles`` (engine/nbadoubles): the picks named first, then each priced player
+    by our chance with the stats most likely to carry it, the fair price, the best price and where. With none priced
+    yet: who could get there by our numbers and the price that would make each a pick. None when the board has
+    nothing for this game."""
+    db = c.result.get("doubles") or {}
+    game = f"{c.away}@{c.home}"
+    rows = [r for r in (db.get("by_game") or {}).get(game) or [] if isinstance(r, dict) and r.get("player")]
+    picks = [r for r in db.get("picks") or [] if isinstance(r, dict) and r.get("game") == game]
+    ours = [r for r in db.get("ours") or [] if isinstance(r, dict) and r.get("game") == game and r.get("player")]
+    if not rows and not ours:
+        return None
+    blocks = []
+    if picks:
+        blocks.append(_list([f"{r['player']} ({r.get('team') or ''}) to record a "
+                             f"{str(r.get('market_label') or '').lower()}: {_odds(r.get('odds'))}"
+                             + (f" at {r['book']}" if r.get("book") else "")
+                             + f", {_pct(r.get('prob'))} by our numbers against {_pct(r.get('implied'))} in the "
+                               f"price, most likely through {_through(r)}"
+                             for r in picks]))
+    if rows:
+        cells = [[f"{r['player']} ({r.get('team') or ''})", str(r.get("market_label") or ""),
+                  _pct(r.get("raw_prob")), _through(r), _odds(r.get("need_odds")) or "—",
+                  f"{_odds(r.get('odds'))}{' ' + str(r['book']) if r.get('book') else ''}",
+                  "Pick" if r.get("pick") else "—"]
+                 for r in sorted(rows, key=lambda r: -(_f(r.get("raw_prob")) or 0.0))[:NBA_DOUBLE_ROWS]]
+        blocks.append({"type": "table", "title": "The double-double board",
+                       "head": ["Player", "Market", "Ours", "Through", "A pick at", "Best price", "Our call"],
+                       "rows": cells,
+                       "note": NBA_DOUBLE_NOTE + " A pick at is the shortest price that would make our chance a "
+                                                 "pick."})
+    else:
+        blocks.append({"type": "note", "text": NBA_DOUBLE_WAIT})
+        blocks.append(_list([f"{r['player']} ({r.get('team') or ''}), {str(r.get('market_label') or '').lower()}: "
+                             f"{_pct(r.get('prob'))} by our numbers, most likely through {_through(r)}"
+                             + (f" — a pick at {_odds(r['need_odds'])} or longer" if r.get("need_odds") else "")
+                             for r in sorted(ours, key=lambda r: -(_f(r.get("prob")) or 0.0))]))
+    return _section("doubles", "Double-double watch", blocks)
+
+
 def nba_injuries(c: Ctx) -> dict | None:
     inj = [i for i in c.meta.get("injuries") or [] if isinstance(i, dict) and i.get("player")
            and i.get("team") in c.teams]
@@ -1877,7 +1937,8 @@ def missed_last(hist: dict, teams, listed: dict | None = None) -> dict:
 #: The basketball report (NBA, college, WNBA), in the research's order: the facts
 #: and the line, how the game should go, the matchup, what the absences
 #: change, the breakout candidates and fades, the last meeting, then the rest.
-NBA = ((nba_facts, sec_market, nba_script, nba_tape, nba_absences, nba_watch, nba_first_basket, nba_meeting,
+NBA = ((nba_facts, sec_market, nba_script, nba_tape, nba_absences, nba_watch, nba_first_basket, nba_doubles,
+        nba_meeting,
         nba_carry, nba_defense,
         nba_injuries, sec_parlays, nba_before), nba_short)
 

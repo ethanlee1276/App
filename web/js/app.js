@@ -6418,6 +6418,9 @@ function renderLivePicks() {
      report's card pick is a Most Likely pick too, so it is in both panels, once
      in each. The reports' parlays are followed leg by leg in #live-report. */
   const reportRows = liveTrackerRows((state.data || {}).live_report || []);
+  /* THE OVER/UNDER PAGE'S PICKS, LIVE (8 December 2026; livepicks.OVERUNDER_TRACKER_CATEGORIES): their own key and
+     panel, as the reports' are — a line the page takes can be a Most Likely or a report pick too, on the same side. */
+  const ouRows = liveTrackerRows((state.data || {}).live_overunder || []);
   /* EVERY BET A REPORT POSTED, BY GAME, LIVE (7 December 2026). Ethan, Texans at Steelers in the first
      quarter: "the game report bets are not showing that they are all live and it's not showing them in parlay
      format either so fix that". This panel listed the picks the record journals, two of that game's, row by
@@ -6771,10 +6774,10 @@ function renderLivePicks() {
               // A report pick journals at a flat stake, as a Most Likely one does, and says where its report
               // posted it ("Our picks", "Matchup read"…: livepicks.report_sources).
               r.category === "report" && r.source ? ` · ${escapeHtml(r.source)}` : ""}${
-              !["likely", "board", "report"].includes(r.category) && r.stake_units > 0 ? ` · ${Number(r.stake_units).toFixed(2)}u` : ""}</span>
+              !["likely", "board", "report", "overunder"].includes(r.category) && r.stake_units > 0 ? ` · ${Number(r.stake_units).toFixed(2)}u` : ""}</span>
             <span style="display:block;color:var(--text-mute);font-size:var(--fs-sm);margin-top:2px">${gameLine(r.game)}</span>
             ${situationLine(r)}
-            ${!isLikelyBook(r.category) && r.category !== "report" && offBoard(r) ? `<span style="display:block;font-size:var(--fs-xs);color:var(--warn);margin-top:2px">
+            ${!isLikelyBook(r.category) && !["report", "overunder"].includes(r.category) && offBoard(r) ? `<span style="display:block;font-size:var(--fs-xs);color:var(--warn);margin-top:2px">
               ${icon('warn')} the price has moved off the bar since this was journaled — riding at
               ${american(r.odds)} as placed (also listed under Tonight’s Picks).</span>` : ""}
             ${progressBar(r)}
@@ -6893,7 +6896,14 @@ function renderLivePicks() {
         settles — even if the pick later drops off Tonight’s Picks because prices moved.
         Stat lines and scores update every few seconds while a game runs, from the
         same feed the game cards read; every bet settles officially against ingested
-        final results overnight.`, "", 0, "edge");
+        final results overnight.`, "", 0, "edge")
+  + panel(ouRows, "Over/Under picks",
+    `the Over/Under page’s picks on today’s card: one side of a player’s line, taken from every read we keep,
+      each followed live to the final and tracked on paper at a flat stake.`,
+    `No open ${escapeHtml(leagueNow)} Over/Under picks on today’s card — a pick journals when the page posts it.`,
+    `${plural(ouRows.length, "Over/Under pick")} on today’s card, graded on the page’s own book on the Record page. A
+        line the page takes can be a Most Likely or game report pick too, always on the same side, so it may be in
+        those panels as well.`, "", 0, "overunder");
   // A followed game's numbers tick to their new value on each draw (visuals.js mountLiveTicks).
   if (rlHTML && typeof mountLiveTicks === "function") mountLiveTicks(host);
 }
@@ -12496,7 +12506,9 @@ function renderLongShots() {
     const win = (fs.b.window || []).length === 2 ? `+${fs.b.window[0]} to +${fs.b.window[1]}` : "+250 to +2500";
     const list = watchlistHTML(watch, false, anytime ? "goal_scorers" : "first_td");
     const ours = firstOursHTML(fs.b.ours, anytime);
-    host.innerHTML = picks.map(longShotCard).join("") + list + ours;
+    host.innerHTML = picks.map(longShotCard).join("") + list + ours
+      + (state.data.doubles ? `<div id="ls-doubles" style="grid-column:1/-1;min-width:0"></div>` : "");
+    if (state.data.doubles) renderDoubles();
     note.innerHTML = `<div class="ls-note">${picks.length
       ? "Ranked by how far our chance beats the price, never by the price. The likeliest scorer is rarely the pick."
       : watch.length ? `No price beats our chance by 10% tonight (${win}). Below: ${anytime ? "who scores" : "who scores first"} by our numbers.`
@@ -12717,6 +12729,7 @@ function longShotCard(r) {
   // do would dress the proxy up as the measurement.
   const oppLabel = r.market === "first_td" ? "First-TD share"
     : r.market === "first_basket" ? "First-basket share"
+    : /_double$/.test(r.market) ? "Pts / Reb / Ast"
     : r.market === "anytime_goal" ? "Expected goals"
     : state.sport === "mlb" ? "Expected PAs"
     : state.sport === "cfb" ? "Touches/gm" : "RZ chances";
@@ -23207,6 +23220,7 @@ function renderReportPicks(...a) { return roomCall(renderReportPicks, "renderRep
 function renderBestParlays(...a) { return roomCall(renderBestParlays, "renderBestParlays", "js/bestparlays.js", "css/bestparlays.css", a); }
 // …and every player line called, over or under, from every read we have (js/overunder.js; Ethan, 2026-12-07).
 function renderOverUnder(...a) { return roomCall(renderOverUnder, "renderOverUnder", "js/overunder.js", "css/overunder.css", a); }
+function renderDoubles(...a) { return roomCall(renderDoubles, "renderDoubles", "js/doubles.js", null, a); }
 // …and the Simplified View's feed: every league's best parlays and picks on one list (js/simple.js; Ethan, 7 December 2026).
 function renderSimple(...a) { return roomCall(renderSimple, "renderSimple", "js/simple.js", "css/simple.css", a); }
 /* THE SIM GAMES PAGE (js/simgame.js; Ethan, 2026-12-01: "the simulation page will be its own separate page, the tab

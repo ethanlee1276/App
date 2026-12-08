@@ -62,7 +62,7 @@ FILES = ("js/app.js", "js/visuals.js", "css/styles.css", "index.html",
          # Every report parlay, ranked best to worst (2026-11-21).
          "js/bestparlays.js", "css/bestparlays.css",
          # Every player line called, over or under, and the picks where our reads agree (2026-12-07).
-         "js/overunder.js", "css/overunder.css",
+         "js/overunder.js", "css/overunder.css", "js/doubles.js",
          # The Simplified View's feed: every league's best parlays and picks on one list (2026-12-07).
          "js/simple.js", "css/simple.css",
          # A finished game's report tickets, settled leg by leg (2026-11-22), with the pages that draw them.

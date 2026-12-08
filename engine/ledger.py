@@ -1126,7 +1126,9 @@ def bankroll(conn) -> float:
 # darts loses most nights by design, and mixing that into the main W-L
 # and ROI makes the record describe the dart board instead of the picks
 # the model actually stands behind. ``log_longshots`` journals them.
-LONGSHOT_MARKETS = {"home_runs", "anytime_td", "first_td", "first_basket"}
+LONGSHOT_MARKETS = {"home_runs", "anytime_td", "first_td", "first_basket",
+                    # The NBA's double-doubles and triple-doubles (engine/nbadoubles, 7 December 2026).
+                    "double_double", "triple_double"}
 
 
 #: Game markets whose cards are priced through `engine.gamebets.temper`,
@@ -1720,7 +1722,11 @@ SETTLEABLE_LONGSHOTS = {"home_runs", "anytime_td",
                         # The NHL's goal scorers (engine/nhl/scorers, 7 December
                         # 2026), graded off his goals in the box score: the
                         # `anytime_goal` game-log row, as OVER 0.5.
-                        "anytime_goal"}
+                        "anytime_goal",
+                        # The NBA's double-doubles and triple-doubles (engine/
+                        # nbadoubles, 7 December 2026), graded off his box score
+                        # by counting his stats at 10 or more (`_counted_rows`).
+                        "double_double", "triple_double"}
 
 
 def log_longshots(conn, result: dict, flat_stake: float = 0.1) -> int:
@@ -2211,6 +2217,9 @@ POTD_RECENT_LIMIT = 40
 #: (`two_leg.game`) beside it.
 REPORT_CATEGORY = "report"
 REPORT_RECENT_LIMIT = 40
+#: THE OVER/UNDER PAGE'S BOOK (engine/overunder.CATEGORY, 7 December 2026): every pick the page posts, on paper,
+#: drawn on its own on the Record page like the report book, in no headline and no other book's total.
+OVERUNDER_CATEGORY = "overunder"
 
 #: A FLAT UNIT, AND NO DOLLARS. The unit is 1.0 rather than the 0.1 the
 #: measurement books use, because this book has exactly one row a day
@@ -6607,6 +6616,40 @@ DERIVED_MARKETS = {("nba", "pra"): ("pts", "reb", "ast"),
                    ("nba", "reb_ast"): ("reb", "ast")}
 
 
+#: MARKETS GRADED BY COUNTING (engine/nbadoubles, 7 December 2026): his stats at 10 or more out of COUNTED_PARTS,
+#: two for a double-double and three for a triple-double. A game is graded only where COUNTED_NEED are all on file;
+#: steals or blocks missing count as under ten (a 10-steal or 10-block game is the rarest line a box score holds).
+COUNTED_MARKETS = {("nba", "double_double"): 2, ("nba", "triple_double"): 3}
+COUNTED_PARTS = ("pts", "reb", "ast", "stl", "blk")
+COUNTED_NEED = ("pts", "reb", "ast")
+
+
+def _counted_rows(hist_conn, b, where: str, wargs: list) -> list:
+    """Stat rows for a counted market, one per game: ``[{value, team, game_id}]``, value 1.0 where he reached ten
+    in enough of COUNTED_PARTS and 0.0 where he did not, for every game with all of COUNTED_NEED on file."""
+    need = COUNTED_MARKETS.get((b["sport"], b["market"]))
+    if not need:
+        return []
+    from .sources.oddsapi import normalize_name
+    target = normalize_name(b["player"] or "")
+    marks = ",".join("?" * len(COUNTED_PARTS))
+    sql = (f"SELECT player, market, value, team, game_id FROM player_game_logs "
+           f"WHERE {where} AND market IN ({marks})")
+    mine = [r for r in hist_conn.execute(sql, (*wargs, *COUNTED_PARTS))
+            if normalize_name(r["player"]) == target]
+    games: dict = {}
+    for r in mine:
+        g = games.setdefault(r["game_id"], {"team": r["team"], "game_id": r["game_id"], "parts": {}})
+        g["parts"][r["market"]] = float(r["value"] or 0.0)
+    out = []
+    for g in games.values():
+        if not set(COUNTED_NEED) <= set(g["parts"]):
+            continue
+        tens = sum(1 for v in g["parts"].values() if v >= 10)
+        out.append({"value": 1.0 if tens >= need else 0.0, "team": g["team"], "game_id": g["game_id"]})
+    return out
+
+
 def _derived_rows(hist_conn, b, where: str, wargs: list) -> list:
     """Stat rows for a summed market, one per game, built from its parts:
     ``[{value, team, game_id}]`` for every game where the player has EVERY
@@ -6898,6 +6941,9 @@ def settle_from_history(conn, hist_conn, sport: str | None = None) -> int:
         if not rows:
             # A SUMMED MARKET (DERIVED_MARKETS): its parts, added up.
             rows = _derived_rows(hist_conn, b, where, wargs)
+        if not rows:
+            # A COUNTED MARKET (COUNTED_MARKETS): his stats at ten or more.
+            rows = _counted_rows(hist_conn, b, where, wargs)
         if not rows:
             # DATE-SHAPE fallback. A 9pm Eastern first pitch is already
             # tomorrow in UTC, so a slate labelled from a UTC clock can sit
@@ -12808,6 +12854,14 @@ def export_json(conn, path) -> None:
             if rep.get("settled") or rep.get("open")},
         "report_recent": recent_settled(conn, REPORT_RECENT_LIMIT, category=REPORT_CATEGORY,
                                         since=since),
+        # THE OVER/UNDER PAGE'S BOOK (engine/overunder.CATEGORY), pooled and per sport, with its receipts.
+        "overunder": performance(conn, category=OVERUNDER_CATEGORY, since=since),
+        "overunder_by_sport": {
+            sp: rep for sp, rep in
+            ((sp, performance(conn, sp, OVERUNDER_CATEGORY, since=since))
+             for sp in TRACKED_SPORTS if not is_benched(sp))
+            if rep.get("settled") or rep.get("open")},
+        "overunder_recent": recent_settled(conn, REPORT_RECENT_LIMIT, category=OVERUNDER_CATEGORY, since=since),
         # THE PICKS A TEAMMATE'S ABSENCE MOVED (engine/stepup.bet_record, step AEC), by league and book.
         "stepup_record": _stepup_record(conn, since),
         # THE GAME REPORTS' PARLAYS, LEAGUE BY LEAGUE: tickets, legs, markets and

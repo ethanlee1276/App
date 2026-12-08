@@ -470,8 +470,31 @@ def inputs_key(inputs: dict, version: int, trials: int) -> str:
     return SB.inputs_key(core, version, trials)
 
 
+#: OUR DOUBLE-DOUBLES ARE COUNTED TOO (8 December 2026; engine/nbadoubles, the NBA's second Long Shots market). The
+#: board's double-double and triple-double picks on a game ride beside its Most Likely and Edge picks, at the price
+#: each was picked at, so the game's 10,000 games say how often each got there against our chance and the price's
+#: (simcourt.COUNTED), as the hockey sims count our goal scorers (simrinkboard.SCORER_KIND).
+DOUBLES_KIND = "longshot"
+DOUBLES_MARKETS = ("double_double", "triple_double")
+
+
 def game_props(board: dict, game: dict) -> list:
-    return SB.game_props(board, game)
+    """The board's picks on one game (simgameboard.game_props), then our double-double and triple-double picks on it
+    (the board's `doubles` picks), once each."""
+    out = SB.game_props(board, game)
+    teams = {game.get("home"), game.get("away")}
+    seen = {(p.get("player"), p.get("market"), str(p.get("side") or "").lower()) for p in out}
+    for r in ((board or {}).get("doubles") or {}).get("picks") or []:
+        if not isinstance(r, dict) or r.get("team") not in teams or not r.get("player") \
+                or r.get("market") not in DOUBLES_MARKETS:
+            continue
+        key = (r["player"], r["market"], "over")
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({"player": r["player"], "team": r["team"], "market": r["market"], "side": "OVER", "line": 0.5,
+                    "hit_prob": r.get("prob"), "odds": r.get("odds"), "kind": DOUBLES_KIND})
+    return out
 
 
 def game_parlays(board: dict, game: dict) -> list:

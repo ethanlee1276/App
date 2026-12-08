@@ -187,6 +187,10 @@ PAID_KEYS = (
     # (`rows`), the unpriced ones' (`ours`) and the picks. Its `picks` alone
     # were stripped by name; the rest are the same paid numbers in a list.
     "goal_scorers",
+    # DOUBLE-DOUBLES AND TRIPLE-DOUBLES (engine/nbadoubles, 2026-12-07): the
+    # NBA's second Long Shots board in the same shape — every priced player's
+    # chance (`rows`, `by_game`), the unpriced ones' (`ours`) and the picks.
+    "doubles",
     # THE GAME REPORT (engine/gamereport, 2026-10-19): every NFL game
     # written out, its "who's guarding who" verdicts and its players to
     # watch built from the scan's reads — `scan_reads` under an eighth
@@ -279,6 +283,9 @@ PAID_KEYS = (
     # be free"), and so is following their picks. Remembered in the edit
     # that made it, as the Pick of the Day's was.
     "live_report",
+    # THE OVER/UNDER PAGE'S PICKS WHILE THEIR GAMES RUN (8 December 2026; livepicks.OVERUNDER_TRACKER_CATEGORIES):
+    # the page is a member's, so following its picks is too. Remembered in the edit that made it.
+    "live_overunder",
 )
 
 #: PAID KEYS THAT BELONG TO ONE BOARD ONLY.

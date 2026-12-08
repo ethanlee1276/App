@@ -112,6 +112,7 @@ TRACKER_LABELS = {
     "points": "Points", "rebounds": "Rebounds", "assists": "Assists",
     "threes": "3-Pointers", "pra": "Pts + Reb + Ast",
     "pts_reb": "Pts + Reb", "pts_ast": "Pts + Ast", "reb_ast": "Reb + Ast",
+    "double_double": "Double-Double", "triple_double": "Triple-Double",
     "stl": "Steals", "blk": "Blocks", "tov": "Turnovers",
 }
 
@@ -763,6 +764,12 @@ POTD_TRACKER_CATEGORIES = ("potd",)
 #: row; each row says where in its report it was posted (`report_sources`).
 REPORT_TRACKER_CATEGORIES = ("report",)
 
+#: THE OVER/UNDER PAGE'S PICKS, LIVE (8 December 2026; engine/overunder.CATEGORY). Ethan: "new features needs too use
+#: all of our data and wrap into everything". Their own key, `live_overunder`, for the report picks' reason above: a
+#: player's line the page takes may be a Most Likely or a report pick too, on the same side (the page never takes the
+#: other one), and one list built from those books would draw the same wager twice in one panel.
+OVERUNDER_TRACKER_CATEGORIES = ("overunder",)
+
 
 def report_sources(conn, sport: str, rows: list[dict]) -> list[dict]:
     """``rows`` with each report pick's place in its report as ``source``:
@@ -937,7 +944,20 @@ def _box_rows(league: str, payload: dict, game: dict):
     else:
         from .sources.espnhoops import parse_summary
     for r in parse_summary(payload):
-        yield r["player"], {k: float(v) for k, v in (r.get("stats") or {}).items()}
+        stats = {k: float(v) for k, v in (r.get("stats") or {}).items()}
+        if league == "nba":
+            stats.update(_doubles_so_far(stats))
+        yield r["player"], stats
+
+
+def _doubles_so_far(stats: dict) -> dict:
+    """{"double_double", "triple_double": 1.0 once he has it, else 0.0} from his box so far (engine/nbadoubles: two,
+    or three, of points, rebounds, assists, steals and blocks at ten or more) — the Long Shots' doubles tracked as
+    an over 0.5, cleared the moment he gets there. {} until points, rebounds and assists are all on the box."""
+    from .nbadoubles import MARKETS, recorded
+    if not all(k in stats for k in ("pts", "reb", "ast")):
+        return {}
+    return {mk: 1.0 if recorded(stats, mk) else 0.0 for mk in MARKETS}
 
 
 def attach_tracker(result: dict, sport: str, conn=None,
@@ -1063,6 +1083,15 @@ def _attach_tracker_once(result, sport, conn, progress, identity, fetcher, fast_
                 rep_near, recs, games, progress, shots, identity,
                 sport=sport) if r["status"] != "unmapped"]
             result["live_report"] = report_sources(conn, sport, rep_rows)
+            # THE OVER/UNDER PAGE'S PICKS, under their own key too (OVERUNDER_TRACKER_CATEGORIES).
+            ou_today, ou_near = open_bets_for(
+                conn, sport, date, OVERUNDER_TRACKER_CATEGORIES)
+            ou_rows = assemble_live_picks(ou_today, recs, games, progress,
+                                          shots, identity, sport=sport)
+            ou_rows += [r for r in assemble_live_picks(
+                ou_near, recs, games, progress, shots, identity,
+                sport=sport) if r["status"] != "unmapped"]
+            result["live_overunder"] = ou_rows
             all_open = conn.execute(
                 "SELECT COUNT(*) FROM bets WHERE status='open' "
                 "AND category IN ('main','longshot') "

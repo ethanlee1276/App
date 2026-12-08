@@ -577,6 +577,10 @@ def _board_counts(path: str) -> dict:
     rep = [r for r in b.get("live_report") or [] if isinstance(r, dict)]
     if rep:
         out["live_report"] = {"picks": len(rep), "live": sum(1 for r in rep if r.get("phase") == "live")}
+    # …and the Over/Under page's (livepicks.OVERUNDER_TRACKER_CATEGORIES), the same counts.
+    ou = [r for r in b.get("live_overunder") or [] if isinstance(r, dict)]
+    if ou:
+        out["live_overunder"] = {"picks": len(ou), "live": sum(1 for r in ou if r.get("phase") == "live")}
     # THE STARTED GAMES' REPORTS, KEPT FROM BEFORE THE START (engine/reportkeep, step AEA): how many were, how
     # many the build read back from the archive, and how many it wrote as built for want of either. Counts only.
     rk = b.get("report_keep")
@@ -6551,7 +6555,14 @@ def _write_simple_feed() -> None:
                 continue
             except Exception:                                 # noqa: BLE001 — mid-write or corrupt: named, not fatal
                 boards[sport] = None
-        feed = simplefeed.build(boards)
+        # The Over/Under page's last copy, for its Strong picks (simplefeed.OU_PER_LEAGUE): it is written right after
+        # the feed, off these same boards, so the feed reads the one before. None (no file yet) adds nothing.
+        try:
+            with open(_gate.board_source(ROOT / "web" / "data" / "over_under.json"), encoding="utf-8") as fh:
+                ou_last = json.load(fh)
+        except Exception:                                     # noqa: BLE001 — no page yet, or mid-write: none
+            ou_last = None
+        feed = simplefeed.build(boards, overunder=ou_last if isinstance(ou_last, dict) else None)
         # …and the same boards handed on to the Over/Under page, which runs next (`_write_over_under`).
         _FEED_BOARDS.clear()
         _FEED_BOARDS.update(at=time.monotonic(), boards=dict(boards))
@@ -6638,8 +6649,18 @@ def _write_over_under() -> None:
         page = overunder.build(boards, full_dir=_gate.FULL_DIR, prev=prev if isinstance(prev, dict) else None)
         _gate.publish(page, out, "over_under.json")
         _over_under_said(overunder.summary(page))
+        # ITS PICKS ON THE RECORD (overunder.journal): on paper, graded off the box score like every other book.
+        journaled = None
+        try:
+            from engine import ledger as _ledger
+            _lconn = _ledger.connect()
+            journaled = overunder.journal(_lconn, page)
+            _lconn.commit()
+        except Exception as jexc:                             # noqa: BLE001 — the page stands without its journal
+            print(f"  ⚠️  over/under picks not journaled: {type(jexc).__name__}: {jexc}")
         _OVER_UNDER_LAST.clear()
-        _OVER_UNDER_LAST.update(overunder.census(page), ms=round((time.monotonic() - t0) * 1000), handed=took)
+        _OVER_UNDER_LAST.update(overunder.census(page), ms=round((time.monotonic() - t0) * 1000), handed=took,
+                                journaled=journaled)
     except Exception as exc:                                  # noqa: BLE001
         print(f"  ⚠️  over/under page not written: {type(exc).__name__}: {exc}")
         _OVER_UNDER_LAST.clear()

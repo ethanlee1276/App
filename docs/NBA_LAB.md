@@ -873,6 +873,43 @@ weights in the board's rate, and your call on the terms (NBA.com allows
 personal, non-commercial use; `docs/DATA_SOURCES.md`). If none does, the
 research database can be deleted and nothing else changes.
 
+## Double-doubles and triple-doubles, the second Long Shots market *(12-07)*
+
+Ethan, 7 December: *"we can implement long shots for NBA by doing if we think anyone that game will get a triple
+double or double double. Obv we won't use picks that's -400 or -100, but like +300 and up."* A pick there is our chance
+against a long price, so the chance has to be honest in the long-shot range. `tools/nba_doubles_study.py` measured four
+readers over ESPN's box scores (the public hoopR files, regular seasons 2021-22 to 2024-25), each fitted on the three
+seasons before the last and scored on the last: 23,506 held-out player-games, 8.9% of them a double-double and 0.61%
+a triple-double. The projection there is the board's own shape, his per-minute rate over his earlier games times his
+minutes.
+
+| Reader | Double-double log loss | Triple-double log loss |
+|---|---|---|
+| Each stat on its own (negative binomial at the projection) | 0.21489 | 0.02429 |
+| His games, by their minutes | 0.20447 | 0.02356 |
+| His games, by their stat lines (pulled 0.75 toward the projection) | 0.20540 | 0.02307 |
+| **The two read half and half (on the board)** | **0.20419** | 0.02315 |
+
+Reading the stats as unrelated calls a double-double rarer than it is (its 25-35% calls came in 39%, its 35-50% calls
+54%): a night of big minutes lifts all three stats at once. Half and half is what the training seasons chose for the
+triple-double and within a hair of their best double-double read, and on the held-out season it is honest where the
+long shots live: double-doubles said 7.2% came in 7.7%, 12.4% came in 12.6%, 22.3% came in 23.4%, 29.3% came in 30.9%.
+
+On the board (`engine/nbadoubles`) the projection is the prop chain's own (minutes, matchup, injuries, who steps up)
+and the shape is his own last twenty games. A pick is a price from +300 to +2500 our chance, pulled halfway to the
+market's (the books' two-way fair where one quotes both sides, else the price itself), beats by a tenth of the stake,
+with the raw chance within ten points of the market's; never a man ruled out or doubtful, never a player whose under
+we already post on a stat that would carry the double. Graded off the box score by counting his stats at ten or more.
+The two markets are bought on a game's pulls in its last six hours only (`oddsapi.LATE_HOURS`): at two credits on
+every NBA pull, December's college basketball would have fallen to 88% of its plan; at about one pull a game no
+league's funding moves.
+
+*(12-08)* Wrapped into the rest. A pick is an over on the stats that carry it on the Over/Under page, so that page never
+takes one of their unders; an under posted there (or anywhere) on a carrying stat holds the pick instead. Each game's
+10,000 sim games count the picks the box score's way (`simcourt.COUNTED`, `simcourtboard.DOUBLES_KIND`), and the Sim
+Games record now grades the sims' own double-double chance for every player against the real box (said against came
+in), the measurement a sims reader would need before it could ever join the blend above.
+
 ## Next
 
 - Done 2026-11-05: first basket takes out the men ruled out tonight,

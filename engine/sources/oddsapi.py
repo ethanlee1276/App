@@ -239,6 +239,21 @@ FIRST_TD_ODDS_TO_MARKET = {"player_1st_td": "first_td"}
 #: and behind the drop-and-retry guard (UNPROVEN_MARKETS) until a pull has
 #: returned it.
 FIRST_BASKET_ODDS_TO_MARKET = {"player_first_basket": "first_basket"}
+#: DOUBLE-DOUBLES AND TRIPLE-DOUBLES, the NBA's second Long Shots market (engine/nbadoubles, 2026-12-07; Ethan: "we
+#: can implement long shots for NBA by doing if we think anyone that game will get a triple double or double double.
+#: Obv we won't use picks that's -400 or -100, but like +300 and up"). Yes/No markets parsed by the scorer parser
+#: like the first basket's and kept on their own key (`OddsMatch.doubles`), because no slate prop carries them:
+#: engine/nbadoubles prices each against our own chance. Two more credits on every NBA event pulled
+#: (oddsbudget.EVENT_CREDITS), behind the drop-and-retry guard (UNPROVEN_MARKETS) until a pull has returned them.
+DOUBLES_ODDS_TO_MARKET = {"player_double_double": "double_double", "player_triple_double": "triple_double"}
+DOUBLES_MARKETS = frozenset(DOUBLES_ODDS_TO_MARKET.values())
+#: LATE MARKETS ARE BOUGHT NEAR TIP ONLY (a league's ``late`` map in SPORT_CONFIG): asked of a game's pulls inside
+#: its last LATE_HOURS before it starts, and of no earlier one. The books post double-doubles and triple-doubles on
+#: game day and the injury report settles near tip, so the last pulls are the ones that find a price worth reading;
+#: and two credits on every pull of every NBA game would have cut college basketball's December to 88% of its plan
+#: (oddsbudget.EVENT_CREDITS, engine/oddsplan: measured at 22 a game) where about one pull a game moves no league's
+#: funding at all.
+LATE_HOURS = 6.0
 NFL_SCORER_ODDS_TO_MARKET = {**SCORER_ODDS_TO_MARKET, **FIRST_TD_ODDS_TO_MARKET}
 
 # MLB market keys (engine.mlb.models markets). Kept as strings to avoid an
@@ -602,6 +617,8 @@ UNPROVEN_MARKETS = UNPROVEN_MARKETS | frozenset(HOOPS_COUNT_ODDS_TO_MARKET)
 NEWEST_ODDS_KEYS = NEWEST_ODDS_KEYS | frozenset(HOOPS_COUNT_ODDS_TO_MARKET)
 UNPROVEN_MARKETS = UNPROVEN_MARKETS | frozenset(FIRST_BASKET_ODDS_TO_MARKET)
 NEWEST_ODDS_KEYS = NEWEST_ODDS_KEYS | frozenset(FIRST_BASKET_ODDS_TO_MARKET)
+UNPROVEN_MARKETS = UNPROVEN_MARKETS | frozenset(DOUBLES_ODDS_TO_MARKET)
+NEWEST_ODDS_KEYS = NEWEST_ODDS_KEYS | frozenset(DOUBLES_ODDS_TO_MARKET)
 NBA_TEAM_ABBR = {
     "Atlanta Hawks": "ATL", "Boston Celtics": "BOS", "Brooklyn Nets": "BKN",
     "Charlotte Hornets": "CHA", "Chicago Bulls": "CHI",
@@ -654,6 +671,9 @@ SPORT_CONFIG = {
             "markets": NBA_ODDS_TO_MARKET, "teams": NBA_TEAM_ABBR,
             # The first-basket market, the NBA's Long Shots (engine/firstbasket).
             "scorers": FIRST_BASKET_ODDS_TO_MARKET,
+            # The double-double and triple-double (engine/nbadoubles), near tip
+            # only (LATE_HOURS).
+            "late": DOUBLES_ODDS_TO_MARKET,
             "alternates": HOOPS_ALT_ODDS_TO_MARKET},
     # Same markets and the same book keys; only the league and the team
     # names differ. The WNBA expanded twice in two years, so this map is
@@ -2089,6 +2109,11 @@ class OddsAttachResult:
     #: First-basket quotes (FIRST_BASKET_ODDS_TO_MARKET), the NBA's Long
     #: Shots, in the same shape as `first_td`.
     first_basket: dict = field(default_factory=dict)
+    #: Double-double and triple-double quotes (DOUBLES_ODDS_TO_MARKET), the NBA's
+    #: second Long Shots market: {"<normalised name>|<market>": {"player", "market",
+    #: "home", "away", "quotes": [{book, yes_odds, no_odds, ...}]}} — read by
+    #: engine/nbadoubles.
+    doubles: dict = field(default_factory=dict)
     quota: Quota = field(default_factory=Quota)
     events_used: int = 0
     moneylines: int = 0          # games that got real h2h prices attached
@@ -2219,6 +2244,20 @@ def starts_after(ev: dict, until: float | None) -> bool:
     except ValueError:
         return False
     return t.tzinfo is not None and t.timestamp() > until
+
+
+def starts_within(ev: dict, hours: float, now: float | None = None) -> bool:
+    """Does this event start within ``hours`` from ``now`` (an epoch, the clock by default), or has it started? False
+    when its start cannot be read: a late market is never bought for a game that cannot be dated."""
+    import datetime as _dt
+    import time as _time
+    try:
+        t = _dt.datetime.fromisoformat(str(ev.get("commence_time") or "").replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if t.tzinfo is None:
+        return False
+    return t.timestamp() - (_time.time() if now is None else now) <= hours * 3600.0
 
 
 def _slate_resolver(slate, cfg: dict):
@@ -2931,6 +2970,10 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
     # Player-prop markets plus the three game markets in one request per event.
     scorer_map = cfg.get("scorers") or {}
     alt_map = cfg.get("alternates") or {}
+    # LATE MARKETS (LATE_HOURS): added to an event's own request near its tip only, and read off any payload that
+    # carries them (a near-tip pull's payload served again by a cached rebuild).
+    late_map = cfg.get("late") or {}
+    read_map = {**scorer_map, **late_map}
     markets = (list(cfg["markets"]) + list(scorer_map) + list(alt_map)
                + ["h2h", "totals", "spreads"])
     # The request as it was before the ladders — the payload a cached
@@ -3051,12 +3094,13 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
         # name instead answers None — "nothing cached", current by
         # construction — for a payload that may be days old. That is the
         # any-age hole opened back up in one corner.
-        _age_markets = markets
+        ev_markets = markets + (list(late_map) if late_map and starts_within(ev, LATE_HOURS) else [])
+        _age_markets = ev_markets
         _age_path = None
         # TONIGHT'S GAMES ARE BOUGHT; A LATER ONE IS READ (``until``).
         ev_cache = cache_only or starts_after(ev, until)
         try:
-            payload, quota = fetch_event_odds(ev["id"], key, markets=markets,
+            payload, quota = fetch_event_odds(ev["id"], key, markets=ev_markets,
                                               books=books, ttl=ttl, sport=sport,
                                               cache_only=ev_cache)
         except OddsAPIError:
@@ -3150,8 +3194,8 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
                     alt_sharp_index.setdefault(k, []).extend(lines)
             for k, disp in parse_event_players(payload, cfg["markets"]).items():
                 menu.setdefault(k, {"player": disp, "home": home, "away": away})
-            if scorer_map:
-                for k, quotes in parse_event_scorers(payload, scorer_map).items():
+            if read_map:
+                for k, quotes in parse_event_scorers(payload, read_map).items():
                     scorer_index.setdefault(k, []).extend(quotes)
                     # Which game the quote belongs to — the check below
                     # needs it, and a scorer quote carries no teams.
@@ -3162,6 +3206,11 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
                             "player": quotes[0].get("player") or k[0], "home": home, "away": away,
                             "quotes": []})
                         ft["quotes"].extend(quotes)
+                    elif k[1] in DOUBLES_MARKETS and quotes:
+                        dd = result.doubles.setdefault(f"{k[0]}|{k[1]}", {
+                            "player": quotes[0].get("player") or k[0], "market": k[1],
+                            "home": home, "away": away, "quotes": []})
+                        dd["quotes"].extend(quotes)
             # This payload's whole player menu, stat props and scorers both,
             # into the pull memory; who the books have since dropped, before
             # kickoff, goes on the game.

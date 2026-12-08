@@ -2586,6 +2586,8 @@
     if (s.tds) {
       const said = n1(s.tds.said * s.tds.n);
       recTiles.push(rec.league === "mlb" ? [`${Math.round(s.tds.scored * s.tds.n)} homered`, `hitters with a home run (the sims expected ${said})`]
+        : ["nba", "cbb", "wnba"].includes(rec.league)
+          ? [`${Math.round(s.tds.scored * s.tds.n)} double-doubles`, `players with a double-double (the sims expected ${said})`]
         : [`${Math.round(s.tds.scored * s.tds.n)} scored`, `${rec.league === "nhl" ? "goal" : "touchdown"} scorers (the sims expected ${said})`]);
     }
     if (s.props) {
@@ -2663,7 +2665,8 @@
     shots_against: "Shots Faced", pts: "Points", reb: "Rebounds", ast: "Assists", fg3m: "Threes", stl: "Steals",
     blk: "Blocks", tov: "Turnovers", pra: "Pts + Reb + Ast", pts_reb: "Pts + Reb", pts_ast: "Pts + Ast",
     reb_ast: "Reb + Ast", hits: "Hits", total_bases: "Total Bases", home_runs: "Home Runs", strikeouts: "Strikeouts",
-    outs: "Outs Recorded", pitcher_outs: "Outs Recorded" };
+    outs: "Outs Recorded", pitcher_outs: "Outs Recorded", double_double: "Double-double",
+    triple_double: "Triple-double" };
   const ticketName = (kind, n) => `${({ threes: "Three-leg parlay", twos: "Two-leg parlay",
     scorers: LG === "nhl" ? "Goal-scorer pair" : "Touchdown pair" })[kind] || "Parlay"} ${n == null ? "" : n}`.trim();
   function learnedHTML(L) {
@@ -3062,9 +3065,9 @@
     const mark = (v) => { const [word, m, cls] = how(Number(v)); return `<em class="${cls}" title="${word}">${m}</em>`; };
     const pickRows = picks.map(([player, mkt, side, line, ours, sims, result, kind]) => {
       const under = ["under", "no"].includes(String(side || "").toLowerCase());
-      const what = /^anytime_/.test(String(mkt)) ? `${under ? "No " : ""}${PICK_WORDS[mkt] || mkt}`
+      const what = /^(anytime_|double_double$|triple_double$)/.test(String(mkt)) ? `${under ? "No " : ""}${PICK_WORDS[mkt] || mkt}`
         : `${under ? "Under" : "Over"} ${line} ${PICK_WORDS[mkt] || mkt}`;
-      return `<tr><td>${esc(player)}<small class="sgr-sub">${esc(what)}${kind ? ` · ${kind === "edge" ? "Edge" : kind === "scorer" ? "Goal scorer" : "Most likely"}`
+      return `<tr><td>${esc(player)}<small class="sgr-sub">${esc(what)}${kind ? ` · ${kind === "edge" ? "Edge" : kind === "scorer" ? "Goal scorer" : kind === "longshot" ? "Long shot" : "Most likely"}`
         : ""}</small></td><td class="num">${chance(ours)}</td><td class="num">${chance(sims)}</td><td class="num">${mark(result)}</td></tr>`;
     }).join("");
     const ticketRows = tickets.map(([kind, n, ours, sims, , result]) => `<tr><td>${esc(ticketName(kind, n))}</td>

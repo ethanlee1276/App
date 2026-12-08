@@ -1626,6 +1626,7 @@ def main() -> None:
         _ot = _clock.lap("slate + odds + line ledger", "props", _ot)
         odds_note = "no odds requested — engine ran with no bettable prices"
         first_basket_quotes: dict = {}      # the NBA's Long Shots market, apart
+        doubles_quotes: dict = {}           # and its double-doubles and triple-doubles (engine/nbadoubles)
         if args.odds or args.cached_odds:
             from engine.sources import oddsapi
             try:
@@ -1633,6 +1634,7 @@ def main() -> None:
                     slate, sport=args.league,
                     cache_only=args.cached_odds and not args.odds)
                 first_basket_quotes = getattr(res, "first_basket", None) or {}
+                doubles_quotes = getattr(res, "doubles", None) or {}
                 odds_note = (f"matched {res.matched} props across "
                              f"{res.events_used} events"
                              + (" (cached)" if res.from_cache else ""))
@@ -2477,6 +2479,32 @@ def main() -> None:
                     print(f"  First-basket faces: {_bfaces.fill(out, args.league, conn)} row(s) given a photo")
                 except Exception as _fbx:                     # noqa: BLE001
                     print(f"  ⚠️  first-basket board skipped: {_fbx}")
+                # DOUBLE-DOUBLES AND TRIPLE-DOUBLES, the NBA's second Long Shots market (engine/nbadoubles;
+                # Ethan, 2026-12-07: "if we think anyone that game will get a triple double or double double ...
+                # like +300 and up"). Our chance from tonight's projections and the shape of his own games
+                # (measured on a season the model never saw), against the books' Yes prices; never a man ruled
+                # out or doubtful. Its picks join the first basket's on the Long Shots page and in the journal.
+                try:
+                    from engine import nbadoubles as _dbl
+                    from engine.seasons import season_of as _dbl_season_of
+                    _dbl_out = {n for n, inj in (injuries or {}).items()
+                                if str((inj or {}).get("status") or "").strip().lower() in OUT_STATUSES}
+                    _dbl_tag = {n: str((inj or {}).get("status") or "").strip().lower()
+                                for n, inj in (injuries or {}).items() if n not in _dbl_out
+                                and str((inj or {}).get("status") or "").strip()}
+                    # The sides this board already posts (Most Likely, Edge, the matchup picks and reads): a
+                    # posted under on a stat that would carry a double holds that double off the picks.
+                    from engine import overunder as _ovu
+                    _db = _dbl.board(doubles_quotes, out.get("games") or [], out.get("recommendations") or [], hist,
+                                     date=args.date, out=_dbl_out, tagged=_dbl_tag,
+                                     season=_dbl_season_of(args.league, args.date),
+                                     season_of=lambda d: _dbl_season_of(args.league, str(d)[:10]),
+                                     against=_ovu.posts(out, args.league))
+                    out["doubles"] = _db
+                    out["long_shots"] = list(out.get("long_shots") or []) + list(_db["picks"])
+                    print(_dbl.report(_db))
+                except Exception as _dbx:                     # noqa: BLE001
+                    print(f"  ⚠️  double-double board skipped: {_dbx}")
             _mt = _clock.lap("most likely board", "first basket", _mt)
             out["board_guide"] = _hboards.guide(args.league)
             out["board_shelves"] = _hboards.shelves(args.league,
@@ -2546,12 +2574,12 @@ def main() -> None:
             # The first-basket picks (Long Shots), on paper at 0.1u like the
             # football boards' first-touchdown picks; graded off the box's
             # shots (engine/firstbasket.settle).
-            if out.get("first_basket"):
+            if out.get("first_basket") or out.get("doubles"):
                 _ls_n = ledger.log_longshots(lconn, {"sport": args.league, "date": args.date,
                                                      "games": out.get("games") or [],
                                                      "long_shots": out.get("long_shots") or []})
                 if _ls_n:
-                    print(f"First basket: {_ls_n} pick(s) journaled on paper.")
+                    print(f"Long shots (first basket, double-doubles): {_ls_n} pick(s) journaled on paper.")
             # The likelihood board's paper book — hoops joined the board
             # on 2026-08-31, and its markets settle from the same
             # player_game_logs the ingest already writes.

@@ -259,6 +259,63 @@ def picks(board: dict, sport: str, now=None) -> list:
     return out
 
 
+#: THE OVER/UNDER PAGE'S STRONG PICKS ON THE FEED (8 December 2026; engine/overunder). Ethan: "new features needs
+#: too use all of our data and wrap into everything". Its Strong tier only, at most OU_PER_LEAGUE a league, every
+#: OU_EVERY-th card among the league's Most Likely picks. The page is written right after the feed, off the same
+#: boards (launch._write_over_under), so the feed reads the copy before: a pick is shown only while its player still
+#: has that market on this board and is not listed, and its game has not started. One the Most Likely list already
+#: has for the player and market is not shown twice (the page never takes the side against it).
+OU_PER_LEAGUE = 4
+OU_EVERY = 3
+OU_TIERS = ("strong",)
+OU_TIER_LABEL = "Over/Under: Strong"
+
+
+def ou_picks(board: dict, sport: str, page: dict | None, now=None, taken=()) -> list:
+    """The Over/Under page's Strong picks for this league still to play (see OU_PER_LEAGUE), as feed cards."""
+    from . import overunder as _ou                       # here, not at the top: overunder reads this module
+    rows: dict = {}
+    for r in (board or {}).get("recommendations") or []:
+        if isinstance(r, dict) and r.get("player"):
+            rows.setdefault((_ou._norm(r["player"]), str(r.get("market") or "").strip().lower()), r)
+    have = {(_ou._norm(a), str(m or "").lower()) for a, m in taken}
+    out: list = []
+    for p in (page or {}).get("picks") or []:
+        if not isinstance(p, dict) or p.get("sport") != sport or p.get("tier") not in OU_TIERS or not p.get("player"):
+            continue
+        key = (_ou._norm(p["player"]), str(p.get("market") or "").lower())
+        row = rows.get(key)
+        if key in have or row is None or str(row.get("injury_status") or "").strip():
+            continue
+        g = _game_of(board, p.get("away"), p.get("home"), str(p.get("date") or ""))
+        if not g or _started(g, now):
+            continue
+        have.add(key)
+        card = {"sport": sport, "kind": "overunder", "tier": "strong", "tier_label": OU_TIER_LABEL,
+                **{k: p[k] for k in PICK_KEYS if p.get(k) not in (None, "", [])},
+                "p": round(_num(p.get("p"), 0.0), 4),
+                "game": f"{g['away']}@{g['home']}", "away": g["away"], "home": g["home"], "date": g.get("date"),
+                "kickoff": g.get("kickoff"), "starts_at": _starts(g)}
+        why = _why(p.get("why") or [])
+        if why:
+            card["why"] = why
+        card["id"] = f"{sport}:ou:{p['player']}:{p.get('market')}:{p.get('side', '')}:{p.get('line')}"
+        out.append(card)
+        if len(out) >= OU_PER_LEAGUE:
+            break
+    return out
+
+
+def weave(picks_: list, extra: list, every: int = OU_EVERY) -> list:
+    """``extra`` among ``picks_``: every ``every``-th card, the rest after."""
+    out, extra = [], list(extra)
+    for c in picks_:
+        out.append(c)
+        if extra and len(out) % every == every - 1:
+            out.append(extra.pop(0))
+    return out + extra
+
+
 def _next_game(board: dict, now) -> str | None:
     ahead = []
     for g in _games(board):
@@ -270,8 +327,9 @@ def _next_game(board: dict, now) -> str | None:
     return min(ahead) if ahead else None
 
 
-def build(boards: dict, now=None) -> dict:
-    """The feed from ``{sport: board}`` (a board None or not a dict is a league with nothing to say)."""
+def build(boards: dict, now=None, overunder: dict | None = None) -> dict:
+    """The feed from ``{sport: board}`` (a board None or not a dict is a league with nothing to say) and the Over/Under
+    page's last copy (``overunder``: its Strong picks join each league's picks, see OU_PER_LEAGUE)."""
     now = now or dt.datetime.now(dt.timezone.utc)
     out = {"generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "leagues": [], "parlays": [], "picks": [],
            "missing": []}
@@ -285,6 +343,9 @@ def build(boards: dict, now=None) -> dict:
         try:
             ps = parlays(board, sport, now)
             ks = picks(board, sport, now)
+            ou = ou_picks(board, sport, overunder, now, [(c.get("player"), c.get("market")) for c in ks]) \
+                if overunder else []
+            ks = weave(ks, ou)
         except Exception as exc:                             # noqa: BLE001 — one board must not cost the rest
             out["missing"].append(sport)
             out.setdefault("errors", {})[sport] = f"{type(exc).__name__}: {exc}"[:200]
@@ -292,6 +353,8 @@ def build(boards: dict, now=None) -> dict:
         ranked = ((board.get("game_parlays") or {}).get("ranked") or {})
         league = {"sport": sport, "label": LABEL[sport], "short": SHORT[sport], "n_parlays": len(ps),
                   "n_picks": len(ks), "next_game": _next_game(board, now)}
+        if ou:
+            league["n_overunder"] = len(ou)
         if ranked.get("next_post"):
             league["next_post"] = ranked["next_post"]
             league["parlays_waiting"] = int((ranked.get("left_off") or {}).get("waiting") or 0)

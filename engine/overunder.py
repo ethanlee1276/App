@@ -138,7 +138,13 @@ PARTS = {
 }
 #: Where a post was made, as the page says it, in the order a reader meets them.
 WHERE_WORDS = {"report": "Game report", "read": "Game report read", "likely": "Most Likely", "edge": "Edge board",
-               "matchup": "Matchup picks", "overunder": "This page, earlier"}
+               "matchup": "Matchup picks", "overunder": "This page, earlier", "longshot": "Long Shots"}
+#: The stats' words, for a double-double pick's post (engine/nbadoubles).
+CARRY_WORDS = {"pts": "points", "reb": "rebounds", "ast": "assists", "stl": "steals", "blk": "blocks"}
+#: A long shot's market as the lines it is over on: an NHL goal scorer (engine/nhl/scorers) on his goals, an MLB home
+#: run on his home runs, hits, runs and RBIs (a home run is all four). A sum holding one (points, total bases) is shut
+#: by `clash`.
+LONGSHOT_STATS = {"anytime_goal": ("goals",), "home_runs": ("home_runs", "hits", "runs", "rbis")}
 #: A pick's fields kept from its board row.
 ROW_KEYS = ("player", "team", "opponent", "position", "headshot", "market", "market_label", "projection")
 
@@ -326,6 +332,26 @@ def posts(board: dict, sport: str, prev: dict | None = None) -> dict:
             for mk in x.get("lean") or []:
                 put(x, "read", side=s, market=mk, line=None,
                     words=f"{READ_WORDS[x['read']]} ({s} on {str(mk).replace('_', ' ')})")
+    # A DOUBLE-DOUBLE (TRIPLE-DOUBLE) PICK IS AN OVER ON THE STATS THAT CARRY IT (engine/nbadoubles): ten or more in
+    # each, so the under on any of them is shut here, as every other post shuts its other side.
+    for r in (board.get("doubles") or {}).get("picks") or []:
+        if isinstance(r, dict):
+            through = " and ".join(CARRY_WORDS.get(c, c) for c in r.get("carry") or [])
+            for st in r.get("carry") or []:
+                put(r, "longshot", side="over", market=st, line=9.5,
+                    words=f"{str(r.get('market_label') or 'double-double').lower()} through {through}")
+    # …AND SO IS EVERY OTHER LONG SHOT WE POST (LONGSHOT_STATS): the board's goal scorers, then its Long Shots list.
+    shots, seen = list((board.get("goal_scorers") or {}).get("picks") or []) + list(board.get("long_shots") or []), set()
+    for r in shots:
+        if not isinstance(r, dict) or side_of(r.get("side") or "over") != "over":
+            continue
+        key = (_norm(r.get("player")), str(r.get("market") or "").strip().lower())
+        if key in seen:
+            continue
+        seen.add(key)
+        for st in LONGSHOT_STATS.get(str(r.get("market") or "").strip().lower()) or ():
+            put(r, "longshot", side="over", market=st, line=0.5,
+                words=str(r.get("market_label") or r.get("market") or "").replace("_", " ").lower())
     for p in (prev or {}).get("picks") or []:
         if isinstance(p, dict) and p.get("sport") == sport:
             put(p, "overunder")
@@ -681,7 +707,9 @@ def build(boards: dict, now=None, full_dir=None, prev: dict | None = None) -> di
             out["leagues"].append({"sport": sport, "label": LABEL[sport], "short": SHORT[sport],
                                    "n_picks": len(got["picks"]), "n_lines": got["n_lines"],
                                    "n_strong": sum(1 for p in got["picks"] if p["tier"] == "strong"),
-                                   "games": got["games"], "next_game": SF._next_game(board, now)})
+                                   "games": got["games"], "next_game": SF._next_game(board, now),
+                                   # the board's own day, the key its book settles on (a week label in the NFL)
+                                   "board_date": str(board.get("date") or "")})
         out["picks"].extend(got["picks"])
         out["lines"].extend(got["lines"])
         out["pulled"].extend(got["pulled"])
@@ -709,3 +737,46 @@ def census(page: dict) -> dict:
     if page.get("errors"):
         out["errors"] = {k: str(v).split(":", 1)[0] for k, v in page["errors"].items()}
     return out
+
+
+# --- the record ---------------------------------------------------------------------------------------------------
+#: THE PAGE'S OWN BOOK on the Record page (7 December 2026; Ethan: "new features needs too use all of our data and
+#: wrap into everything"): every pick the page posts, journaled the Most Likely way under its own name, a flat 0.1
+#: unit on paper, graded off the box score like the rest. A lens on picks other books may hold too, so it is in no
+#: headline and no other book's total; the Record page draws it on its own, by tier.
+CATEGORY = "overunder"
+GRADE_WORDS = {"strong": "Over/Under: Strong", "solid": "Over/Under: Solid"}
+
+
+def journal(conn, page: dict) -> int:
+    """Every pick on the page journaled under CATEGORY (ledger.log_most_likely: one row a pick, a game under way
+    passed by, a pick needs a real price), each league on its own and each tier under its own label. Returns rows
+    written."""
+    from . import ledger
+    picks = [p for p in (page or {}).get("picks") or [] if isinstance(p, dict) and p.get("player")]
+    # THE NFL SETTLES ON ITS WEEK (ledger.log_most_likely: a football row is dated by the board's week label, every
+    # other league's by its game's day), so each league's rows carry its board's own day as the book's date.
+    on = {x.get("sport"): x.get("board_date") for x in (page or {}).get("leagues") or [] if isinstance(x, dict)}
+    n = 0
+    for sport in sorted({str(p.get("sport") or "") for p in picks} - {""}):
+        mine = [p for p in picks if p.get("sport") == sport]
+        games, seen = [], set()
+        for p in mine:
+            k = (p.get("away"), p.get("home"), p.get("date"))
+            if p.get("home") and p.get("away") and k not in seen:
+                seen.add(k)
+                games.append({"home": p["home"], "away": p["away"], "date": p.get("date"),
+                              "kickoff": p.get("kickoff")})
+        for tier, label in GRADE_WORDS.items():
+            rows = [{"player": p["player"], "team": p.get("team"), "market": p.get("market"),
+                     "side": str(p.get("side") or "").upper(), "line": p.get("line"), "odds": p.get("odds"),
+                     "book": p.get("book") or "", "model_prob": p.get("p"), "hit_prob": p.get("p"),
+                     "projection": p.get("projection"), "game_date": p.get("date"),
+                     "game_kickoff": p.get("kickoff"), "game": p.get("game")}
+                    for p in mine if p.get("tier") == tier]
+            if rows:
+                n += ledger.log_most_likely(conn, {"sport": sport,
+                                                   "date": on.get(sport) or rows[0].get("game_date") or "",
+                                                   "games": games, "most_likely": rows},
+                                            depth=None, category=CATEGORY, grade_label=label)
+    return n

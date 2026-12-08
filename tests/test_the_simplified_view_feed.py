@@ -117,6 +117,42 @@ def test_the_picks_are_the_ones_the_most_likely_page_shows():
     assert SF.showable({"player": "X", "model_prob": .42, "backed_note": "42% — backed by the matchup"})
 
 
+def test_the_over_under_pages_strong_picks_are_woven_in():
+    """Ethan, 7 December 2026: "new features needs too use all of our data and wrap into everything". The Over/Under
+    page's Strong picks join each league's picks, every third card, at most OU_PER_LEAGUE; never one the Most Likely
+    list already has for the player and market, one whose player is listed or gone from the board, or a game under
+    way. The page's copy is the one before (it is written right after the feed)."""
+    boards = _boards()
+    nba = boards["nba"]
+    nba["recommendations"] = [
+        {"player": n, "team": "NYK", "market": m, "line": 5.5, "injury_status": st}
+        for n, m, st in (("Q1", "reb", ""), ("Q2", "ast", ""), ("Q3", "reb", "Questionable"), ("P0", "points", ""),
+                         ("Q5", "reb", ""), ("Q6", "reb", ""), ("Q7", "reb", ""), ("Q8", "fg3m", ""))]
+    def ou(player, market, tier="strong", **k):
+        return {"sport": "nba", "kind": "overunder", "player": player, "team": "NYK", "market": market,
+                "market_label": market.upper(), "side": "under", "line": 5.5, "odds": -115, "book": "FanDuel",
+                "p": .61, "tier": tier, "away": "BOS", "home": "NYK", "date": DAY, "why": ["the sims say under"], **k}
+    page = {"picks": [ou("Q1", "reb"), ou("Q2", "ast", tier="solid"), ou("Q3", "reb"), ou("P0", "points"),
+                      ou("Gone", "reb"), ou("Q5", "reb"), ou("Q6", "reb"), ou("Q7", "reb"), ou("Q8", "fg3m"),
+                      dict(ou("Q1", "reb"), sport="nhl")]}
+    feed = SF.build(boards, NOW, overunder=page)
+    got = [(c["player"], c["kind"]) for c in feed["picks"] if c["sport"] == "nba"]
+    names = [g[0] for g in got]
+    assert [g[0] for g in got if g[1] == "overunder"] == ["Q1", "Q5", "Q6", "Q7"], got
+    assert names[:6] == ["P0", "P1", "Q1", "P2", "P3", "Q5"], names
+    assert len(got) == SF.PICKS_PER_LEAGUE + SF.OU_PER_LEAGUE
+    q1 = next(c for c in feed["picks"] if c["player"] == "Q1")
+    assert q1["tier_label"] == "Over/Under: Strong" and q1["side"] == "under" and q1["p"] == .61, q1
+    assert q1["game"] == "BOS@NYK" and q1["why"] == ["the sims say under"] and q1["id"].startswith("nba:ou:Q1")
+    assert next(x for x in feed["leagues"] if x["sport"] == "nba")["n_overunder"] == 4
+    assert not [c for c in feed["picks"] if c["sport"] == "nhl" and c["kind"] == "overunder"], "no NHL line for Q1"
+    assert SF.build(_boards(), NOW) == SF.build(_boards(), NOW, overunder=None), "no page: the feed as it was"
+    la = _read("launch.py")
+    assert 'feed = simplefeed.build(boards, overunder=ou_last if isinstance(ou_last, dict) else None)' in la
+    assert '_gate.board_source(ROOT / "web" / "data" / "over_under.json")' in la
+    assert 'c.kind === "overunder" ? "Over/Under" : "Player prop"' in _read("web", "js", "simple.js")
+
+
 def test_a_board_it_cannot_read_is_named_and_costs_the_rest_nothing():
     feed = _feed()
     assert feed["missing"] == ["cbb"], feed.get("missing")
@@ -161,7 +197,7 @@ def test_the_feed_takes_the_boards_the_top_pick_just_read():
     assert "_HANDED_BOARDS.update(at=time.monotonic(), boards=dict(boards))" in top
     k = src.index("def _write_simple_feed()")
     feed = src[k:src.index("\ndef ", k + 10)]
-    assert feed.index("handed = _take_handed_boards()") < feed.index("simplefeed.build(boards)")
+    assert feed.index("handed = _take_handed_boards()") < feed.index("simplefeed.build(boards, overunder=")
     assert "if sport in handed:" in feed and "boards[sport] = handed[sport] or None" in feed
     nhl, nba = _boards()["nhl"], _boards()["nba"]
     launch._HANDED_BOARDS.clear()

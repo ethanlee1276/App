@@ -151,7 +151,8 @@ function sfPickHTML(c, best) {
   return `<article class="sf-card sf-pick tier-${escapeAttr(c.tier)}" data-sf-id="${escapeAttr(c.id || "")}">
     ${sfHeadHTML(c, c.p, "our chance")}
     <div class="sf-title">${best ? `<span class="sf-best">${icon("star", 12)} Best ${escapeHtml(sfLabel(c.sport))} pick</span>` : ""}
-      <span class="sf-kind">${escapeHtml(c.lane === "td" ? "Scorer" : c.kind === "game" ? "Game line" : "Player prop")}</span>
+      <span class="sf-kind">${escapeHtml(c.lane === "td" ? "Scorer" : c.kind === "game" ? "Game line"
+        : c.kind === "overunder" ? "Over/Under" : "Player prop")}</span>
       <span class="sf-tier tier-${escapeAttr(c.tier)}">${escapeHtml(c.tier_label || "")}</span></div>
     <div class="sf-body sf-pick-body">
       ${c.kind === "game" ? "" : sfFace(c.player, c.team, c.sport, c.headshot, 56)}

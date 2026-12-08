@@ -116,8 +116,10 @@ def _bought(t, sport: str) -> dict:
     out = dict(cfg.get("markets") or {})
     # First touchdown is bought for the Long Shots board, which prices and
     # grades it on its own (engine/firsttd), not through the prop chain this
-    # census audits — listed under its own heading below.
-    own = {**getattr(O, "FIRST_TD_ODDS_TO_MARKET", {}), **getattr(O, "FIRST_BASKET_ODDS_TO_MARKET", {})}
+    # census audits — listed under its own heading below. So are the first
+    # basket and the double-double and triple-double (engine/nbadoubles).
+    own = {**getattr(O, "FIRST_TD_ODDS_TO_MARKET", {}), **getattr(O, "FIRST_BASKET_ODDS_TO_MARKET", {}),
+           **getattr(O, "DOUBLES_ODDS_TO_MARKET", {})}
     out.update({k: v for k, v in (cfg.get("scorers") or {}).items() if k not in own})
     out.update(cfg.get("alternates") or {})
     if sport == "cfb":

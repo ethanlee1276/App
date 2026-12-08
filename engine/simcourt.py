@@ -1633,6 +1633,12 @@ PROP_STATS = {"pts": (PTS,), "points": (PTS,), "reb": (REB,), "rebounds": (REB,)
               "tov": (TOV,), "stl_blk": (STL, BLK)}
 
 
+#: A DOUBLE OR A TRIPLE (engine/nbadoubles, 7 December 2026: the NBA's second Long Shots market): ten or more in two
+#: (three) of these five, as the box score counts it (ledger.COUNTED_MARKETS). Never a push.
+COUNTED = {"double_double": 2, "triple_double": 3}
+COUNTED_STATS = (PTS, REB, AST, STL, BLK)
+
+
 def name_key(name) -> str:
     return S.name_key(name)
 
@@ -1644,7 +1650,8 @@ def _player(match: Match, name, sides):
 def leg_outcomes(match: Match, runs: Runs, leg: dict):
     """Each game played, its verdict on one pick or parlay leg (``{player, team, market, side, line}``): 1 where it
     came in, 0 where it missed, 2 where it pushed. None where the game does not play the leg's player or market."""
-    stats = PROP_STATS.get(str(leg.get("market") or ""))
+    need = COUNTED.get(str(leg.get("market") or ""))
+    stats = COUNTED_STATS if need else PROP_STATS.get(str(leg.get("market") or ""))
     if not stats:
         return None
     sides = [0, 1] if leg.get("team") not in match.codes else [match.codes.index(leg.get("team"))]
@@ -1654,6 +1661,9 @@ def leg_outcomes(match: Match, runs: Runs, leg: dict):
     arrs = [a for a in (runs.lines.get((p, s)) for s in stats) if a is not None]
     if len(arrs) != len(stats):
         return None
+    if need:
+        no = str(leg.get("side") or "over").lower() in ("under", "no")
+        return bytearray((sum(1 for v in vs if v >= 10) >= need) != no for vs in zip(*arrs))
     try:
         line = float(leg.get("line")) if leg.get("line") is not None else 0.5
     except (TypeError, ValueError):

@@ -188,6 +188,25 @@ def test_never_against_a_side_we_posted():
     assert OU.open_sides(said, "LAL", "reb")[0] == ("over", "under"), "another club's player of the same name"
 
 
+def test_a_long_shot_shuts_the_under_it_would_lose_to():
+    """A goal-scorer pick is over on his goals, so the page never takes his goals or points under; an MLB home-run pick
+    is over on his home runs, hits, runs and RBIs (and every sum holding them). Posted twice, said once."""
+    scorer = {"player": "Bo Horvat", "team": "NYI", "market": "anytime_goal", "market_label": "Anytime Goal",
+              "side": "OVER", "line": 0.5}
+    said = OU.posts({"goal_scorers": {"picks": [scorer]}, "long_shots": [dict(scorer)]}, "nhl")
+    bo = said[OU._norm("Bo Horvat")]
+    assert len(bo) == 1 and bo[0]["words"] == "Long Shots: anytime goal", bo
+    assert {mk: OU.open_sides(bo, "NYI", mk)[0] for mk in ("goals", "points", "sog")} == {
+        "goals": ("over",), "points": ("over",), "sog": ("over", "under")}
+    hr = OU.posts({"long_shots": [{"player": "Aaron Judge", "team": "NYY", "market": "home_runs", "side": "yes"},
+                                  {"player": "No Pick", "team": "NYY", "market": "home_runs", "side": "no"}]}, "mlb")
+    assert OU._norm("No Pick") not in hr, "a no is not an over"
+    aj = hr[OU._norm("Aaron Judge")]
+    for mk in ("home_runs", "hits", "runs", "rbis", "total_bases", "hits_runs_rbis"):
+        assert OU.open_sides(aj, "NYY", mk)[0] == ("over",), mk
+    assert OU.open_sides(aj, "NYY", "strikeouts")[0] == ("over", "under")
+
+
 def test_a_listed_player_is_held_and_a_started_game_leaves():
     page = _page()
     r = _line(page, "Mitchell Robinson", "reb")
@@ -323,6 +342,102 @@ def _browse(page_doc, checks, shot=None):
                 browser.close()
     finally:
         srv.shutdown()
+
+
+def test_the_record_journals_each_pick_on_paper_in_its_own_book():
+    """Ethan, 7 December 2026: "new features needs too use all of our data and wrap into everything". Every pick the
+    page posts goes on the record under its own name (engine/overunder.journal, the Most Likely way): a flat 0.1 unit
+    on paper, each tier under its own label, written once."""
+    from engine import ledger
+    page = _page()
+    picks = page["picks"]
+    assert picks
+    conn = ledger.connect(":memory:")
+    n = OU.journal(conn, page)
+    got = conn.execute("SELECT player, market, side, line, date, grade, stake_units, stake_dollars, category "
+                       "FROM bets").fetchall()
+    assert n == len(picks) == len(got), (n, len(picks), [tuple(g) for g in got])
+    assert {g["category"] for g in got} == {OU.CATEGORY}
+    assert all(g["stake_units"] == 0.1 and not g["stake_dollars"] for g in got), "a flat 0.1 unit, no money"
+    assert {(g["player"], g["market"], g["side"], g["line"], g["grade"]) for g in got} == {
+        (p["player"], p["market"], p["side"].upper(), p["line"], OU.GRADE_WORDS[p["tier"]]) for p in picks}
+    assert {g["date"] for g in got} == {DAY}, "a basketball pick is dated by its game's day"
+    assert OU.journal(conn, page) == 0, "a pick already in the book is not written twice"
+    assert OU.CATEGORY not in ledger.RECOMMENDED_CATEGORIES, "a lens on picks other books may hold: in no total"
+
+
+def test_an_nfl_pick_is_dated_by_its_boards_week():
+    """The NFL's books settle on the board's week label, not the calendar day (ledger.log_most_likely), so the page
+    carries each board's own day and the journal dates a football pick by it."""
+    from engine import ledger
+    page = {"leagues": [{"sport": "nfl", "board_date": "2099-W49"}],
+            "picks": [{"sport": "nfl", "player": "Amon-Ra St. Brown", "team": "DET", "market": "receptions",
+                       "side": "over", "line": 6.5, "odds": -115, "book": "FanDuel", "p": 0.58, "tier": "strong",
+                       "away": "DET", "home": "CHI", "date": "2099-12-06", "kickoff": "2099-12-06T18:00:00Z",
+                       "game": "DET@CHI"}]}
+    conn = ledger.connect(":memory:")
+    assert OU.journal(conn, page) == 1
+    r = conn.execute("SELECT date, side, line, grade FROM bets").fetchone()
+    assert tuple(r) == ("2099-W49", "OVER", 6.5, "Over/Under: Strong"), tuple(r)
+    assert _page()["leagues"][0]["board_date"] == "", "a board with no day of its own leaves the game's"
+    assert OU.build({"nba": _board(date="2099-12-07")}, NOW, full_dir=tempfile.mkdtemp())["leagues"][0][
+        "board_date"] == "2099-12-07"
+
+
+def test_the_journal_grades_off_the_box_score():
+    from engine import db, ledger
+    day = (dt.date.today() - dt.timedelta(days=3)).isoformat()
+    page = OU.build({"nba": _board(games=[dict(g, date=day) for g in GAMES])}, NOW, full_dir=tempfile.mkdtemp())
+    picks = [p for p in page["picks"] if p["market"] in ("pts", "reb", "fg3m")]
+    assert len(picks) >= 2, [(p["player"], p["market"]) for p in page["picks"]]
+    t = tempfile.mkdtemp()
+    L = ledger.connect(os.path.join(t, "l.db"))
+    ledger.configure_bankroll(L, starting=1000, unit_pct=1)
+    assert OU.journal(L, page) == len(page["picks"])
+    H = db.connect(os.path.join(t, "h.db"))
+    want = {}
+    for i, g in enumerate(GAMES):
+        H.execute("INSERT INTO games (sport, season, period, game_id, date, home, away, home_score, away_score) "
+                  "VALUES ('nba', 2026, ?, ?, ?, ?, ?, 110, 104)", (day, f"00226004{i:02d}", day, g["home"], g["away"]))
+    for i, p in enumerate(picks):
+        hit = i % 2 == 0
+        value = p["line"] + 1 if hit == (p["side"].upper() == "OVER") else p["line"] - 1
+        g = next(x for x in GAMES if p["team"] in (x["home"], x["away"]))
+        db.upsert_player_logs(H, [{"sport": "nba", "season": 2026, "period": day,
+                                   "game_id": f"00226004{GAMES.index(g):02d}", "player": p["player"],
+                                   "team": p["team"], "opponent": g["away"] if p["team"] == g["home"] else g["home"],
+                                   "position": "F", "home": 1 if p["team"] == g["home"] else 0,
+                                   "market": p["market"], "value": float(value)}])
+        want[(p["player"], p["market"])] = "won" if hit else "lost"
+    H.commit()
+    ledger.settle_from_history(L, H)
+    got = {(r["player"], r["market"]): r["status"] for r in L.execute("SELECT player, market, status FROM bets")}
+    assert {k: got[k] for k in want} == want, got
+    assert set(want.values()) == {"won", "lost"}, want
+
+
+def test_the_record_page_and_the_live_tab_carry_the_book():
+    from engine import ledger, livepicks
+    assert livepicks.OVERUNDER_TRACKER_CATEGORIES == (OU.CATEGORY,)
+    assert "live_overunder" in gate.PAID_KEYS, "following a member's page live is a member's"
+    src = _read("engine", "livepicks.py")
+    assert 'result["live_overunder"] = ou_rows' in src
+    lg = _read("engine", "ledger.py")
+    for k in ('"overunder": performance(conn, category=OVERUNDER_CATEGORY, since=since),', '"overunder_by_sport": {',
+              '"overunder_recent": recent_settled(conn, REPORT_RECENT_LIMIT, category=OVERUNDER_CATEGORY,'):
+        assert k in lg, k
+    assert ledger.OVERUNDER_CATEGORY == OU.CATEGORY
+    la = _read("launch.py")
+    assert "journaled = overunder.journal(_lconn, page)" in la and 'out["live_overunder"] = {"picks": len(ou),' in la
+    app = _read("web", "js", "app.js")
+    assert 'const ouRows = liveTrackerRows((state.data || {}).live_overunder || []);' in app
+    assert '+ panel(ouRows, "Over/Under picks",' in app
+    assert '!["report", "overunder"].includes(r.category) && offBoard(r)' in app, "never 'off the board': not its board"
+    det = _read("web", "js", "detail.js")
+    assert "overunder: liveTrackerRows(pbpPropRows(data.live_overunder, d))" in det
+    assert '${reportGroup(report)}${ouGroup(overunder)}${tickets}' in det
+    rec = _read("web", "js", "record.js")
+    assert "const ouBook = recOverUnderBook(" in rec and '"Over/Under: Strong", "Strong picks"' in rec
 
 
 def test_in_a_browser_the_page_draws_each_pick_and_every_line_on_a_phone():

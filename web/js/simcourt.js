@@ -1160,9 +1160,13 @@
     const short = (name) => { const w = String(name || "").split(" "); return w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(" ")}` : String(name || ""); };
     const propRows = props.map((r) => {
       const side = String(r.side || "").toLowerCase();
-      const what = `${side === "under" || side === "no" ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
+      // a double-double (triple-double) Long Shot is a yes, not a line (engine/simcourtboard.DOUBLES_KIND)
+      const counted = { double_double: "Double-double", triple_double: "Triple-double" }[r.market];
+      const what = counted ? `${side === "under" || side === "no" ? "No " : ""}${counted}`
+        : `${side === "under" || side === "no" ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
       const tone = r.hit >= 0.55 ? "up" : r.hit < 0.45 ? "down" : "";
-      return `<tr><td><b>${esc(short(r.player))}</b> <small>${esc(r.team || "")}</small></td><td>${esc(what)}<small class="sg-kindtag">${r.kind === "edge" ? "Edge" : "Most likely"}</small></td>
+      const tag = r.kind === "edge" ? "Edge" : r.kind === "longshot" ? "Long shot" : "Most likely";
+      return `<tr><td><b>${esc(short(r.player))}</b> <small>${esc(r.team || "")}</small></td><td>${esc(what)}<small class="sg-kindtag">${tag}</small></td>
         <td class="num">${r.hit_prob != null ? pct(r.hit_prob) : "—"}</td><td class="num ${tone}"><b>${pct(r.hit)}</b></td></tr>`;
     }).join("");
     const TICKET = { threes: "Three-leg parlay", twos: "Two-leg parlay" };

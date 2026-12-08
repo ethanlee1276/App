@@ -613,7 +613,8 @@ function recSplitsSection(o, booksDrawn) {
     if (!sd) return marketWord(m);
     const no = sd === "UNDER";
     const yn = { anytime_td: ["scores", "no TD"], home_runs: ["homers", "no home run"], first_td: ["yes", "no"],
-                 first_basket: ["yes", "no"], anytime_goal: ["scores", "no goal"], goals: ["scores", "no goal"] }[m];
+                 first_basket: ["yes", "no"], anytime_goal: ["scores", "no goal"], goals: ["scores", "no goal"],
+                 double_double: ["yes", "no"], triple_double: ["yes", "no"] }[m];
     return `${marketWord(m)} · ${yn ? yn[no ? 1 : 0] : no ? "Under" : "Over"}`;
   }
   const chips = avail.length > 1 ? `<span class="ra-ranges">${avail.map(([k, label]) =>
@@ -1488,6 +1489,38 @@ function recReportBook(x, scope) {
       nor a miss. A report’s card pick is a Most Likely pick too, so none of it is staked or added into the books’ totals.</p>`;
 }
 
+/* THE OVER/UNDER PAGE'S OWN BOOK (engine/overunder.journal, 7 December 2026). Every pick the page posts is on
+   paper at a flat 0.1 unit under its own name and graded off the box score like the rest; drawn here on its own,
+   like the reports' book, with its two tiers split once both have graded picks. In no headline and no other book's
+   total: an Over/Under pick can be a Most Likely pick too. */
+function ouTiersHTML(rep) {
+  const by = (rep && rep.by_grade) || {};
+  const rows = [["Over/Under: Strong", "Strong picks"], ["Over/Under: Solid", "Solid picks"]].filter(([k]) =>
+    by[k] && Number(by[k].w || 0) + Number(by[k].l || 0) > 0);
+  if (rows.length < 2) return "";
+  return rows.map(([k, word]) => {
+    const w = Number(by[k].w || 0), g = w + Number(by[k].l || 0), net = Number(by[k].net_u || 0);
+    return `<div class="rec-row flush tight"><span class="rr-what">${escapeHtml(word)}</span>
+      <span><b>${w} of ${g}</b> hit · ${Math.round((100 * w) / g)}% · <span class="${
+        net >= 0 ? "rr-pos" : "rr-neg"}">${tlUnits(net)}</span></span></div>`;
+  }).join("");
+}
+// x: { rep (the league's book, or every league's), bySport, recent }.
+function recOverUnderBook(x, scope) {
+  const o = x || {};
+  const picks = rpPicksHTML(o.rep, scope, o.recent || []);
+  if (!picks) return "";
+  const leagues = scope ? "" : rpLeaguePicksHTML(o.bySport);
+  return `<div class="section-title"><span class="st-ico">${icon("target", 15)}</span>The Over/Under Picks
+      <span class="sub">— ${scope ? `every pick the Over/Under page posted for the ${escapeHtml(recLg(scope))}`
+        : "every pick the Over/Under page posted, in every league; pick a league above for its own"}, graded pick by
+        pick</span></div>
+    ${picks}${ouTiersHTML(o.rep)}${leagues}
+    <p class="rec-gp-note">Every pick the Over/Under page posts counts a flat 0.1 unit at the price it was posted with,
+      graded off the box score once its game is final; a push is neither a hit nor a miss. A pick can be a Most Likely
+      or game report pick too, so none of it is staked or added into the books’ totals.</p>`;
+}
+
 /* The Most Likely paper record.
 
    Ethan, 2026-08-30: "we should also record the bets on the most likley
@@ -1618,7 +1651,8 @@ function recLikelySection(lk, scope) {
   const sideWord = (m, sd) => {
     const no = String(sd || "").toUpperCase() === "UNDER";
     const yn = { anytime_td: ["scores", "no TD"], home_runs: ["homers", "no home run"], first_td: ["yes", "no"],
-                 first_basket: ["yes", "no"], anytime_goal: ["scores", "no goal"], goals: ["scores", "no goal"] }[m];
+                 first_basket: ["yes", "no"], anytime_goal: ["scores", "no goal"], goals: ["scores", "no goal"],
+                 double_double: ["yes", "no"], triple_double: ["yes", "no"] }[m];
     return yn ? yn[no ? 1 : 0] : no ? "Under" : "Over";
   };
   const mkRow = (label, d) => `
@@ -1797,7 +1831,8 @@ function recLikelyGameLines(lk, sp) {
    boards on 31 October are a different bet with a different price; pooled
    under 395 graded home runs their first week cannot be seen. Newest kind
    first, each with its own record and units. */
-const LS_MARKET_ORDER = ["first_td", "first_basket", "anytime_td", "home_runs"];
+const LS_MARKET_ORDER = ["double_double", "triple_double", "first_td", "first_basket", "anytime_td",
+  "home_runs"];
 function recLongshotMarkets(bm) {
   const keys = Object.keys(bm || {}).sort((a, b) =>
     (LS_MARKET_ORDER.indexOf(a) + 99) % 99 - (LS_MARKET_ORDER.indexOf(b) + 99) % 99);
@@ -3902,8 +3937,11 @@ async function renderRecord() {
   const reportBook = recReportBook({ rep: scoped ? (d.report_by_sport || {})[scope] : d.report,
                                      bySport: d.report_by_sport, recent: d.report_recent,
                                      parlays: d.game_parlay_record }, scoped ? scope : "");
+  const ouBook = recOverUnderBook({ rep: scoped ? (d.overunder_by_sport || {})[scope] : d.overunder,
+                                     bySport: d.overunder_by_sport, recent: d.overunder_recent }, scoped ? scope : "");
   const receipts = calendar
     + reportBook
+    + ouBook
     + (scoped ? recFactsSlot(scope) : "")
     /* ZENO'S RECORD — a person's real tickets, beside the model's picks
        and never inside them. Its own store, its own block, its own card:

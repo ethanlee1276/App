@@ -68,6 +68,10 @@ MARKET_STATS.update({"hits": ("hits",), "total_bases": ("total_bases",), "home_r
                      "strikeouts": ("strikeouts",), "outs": ("outs",), "pitcher_outs": ("outs",)})
 #: The markets a one-or-more chance is graded on.
 ANYTIME = ("anytime_td", "anytime_goal")
+#: A DOUBLE-DOUBLE OR A TRIPLE-DOUBLE (engine/nbadoubles, the NBA's Long Shots; simcourt.COUNTED): ten or more in two
+#: (three) of these, read off the box only when its points, rebounds and assists are all there (ledger._counted_rows).
+COUNTED = {"double_double": 2, "triple_double": 3}
+COUNTED_STATS = ("pts", "reb", "ast", "stl", "blk")
 
 
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -131,6 +135,13 @@ def _actual(lines: dict, stats, name):
 def grade_leg(leg: dict, lines: dict):
     """1 when a pick or a parlay's leg came in, 0 when it missed, 0.5 on a push; None when its player has no
     line in the box score (he did not play) or the market is not one the logs carry."""
+    need = COUNTED.get(str(leg.get("market") or ""))
+    if need:
+        got = lines.get(name_key(leg.get("player")))
+        if got is None or any(got.get(s) is None for s in COUNTED_STATS[:3]):
+            return None
+        tens = sum(1 for s in COUNTED_STATS if float(got.get(s) or 0.0) >= 10)
+        return 1.0 if (tens >= need) != (str(leg.get("side") or "over").lower() in ("under", "no")) else 0.0
     stats = MARKET_STATS.get(str(leg.get("market") or ""))
     if not stats:
         return None
@@ -179,6 +190,10 @@ def grade_players(sim: dict, lines: dict) -> tuple[list, list]:
             # a hitter's chance of a home run (engine/simdiamond), graded the same way
             tds.append({"name": p["name"], "side": p.get("side"), "p": p["homer"],
                         "hit": 1.0 if float(got.get("home_runs") or 0.0) > 0 else 0.0})
+        elif p.get("dd") is not None and all(got.get(s) is not None for s in COUNTED_STATS[:3]):
+            # a basketball player's chance of a double-double (engine/simcourt), graded the same way (8 December 2026)
+            tens = sum(1 for s in COUNTED_STATS if float(got.get(s) or 0.0) >= 10)
+            tds.append({"name": p["name"], "side": p.get("side"), "p": p["dd"], "hit": 1.0 if tens >= 2 else 0.0})
     return rows, tds
 
 
