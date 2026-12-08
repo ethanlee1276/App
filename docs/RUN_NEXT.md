@@ -12,6 +12,10 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+8 December (evening, latest): COLLEGE BASKETBALL'S NEXT VERSION, after version 8's read at 40 games: the free
+throws' level (league-rate drawers get 15.9 a side, the league's 19.4) and the night's whistle (WHISTLE['cbb']
+near 0.16) together, one replay for both (docs/SIM_DATA_AUDIT.md 2g).
+
 8 December (evening, latest): NFL SIMS GO FOR TWO AS THE LEAGUE HAS SINCE 2024 (VERSION 30, engine/simgame
 TWO_CHART). Each kept NFL game plays again at VERSION 30 on the next sim pass; college's stay at 22. Read the
 Sim Games record's finals by three and six on games graded from it (the suite's match: 14.0% and 6.65%, the

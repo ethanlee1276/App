@@ -800,8 +800,11 @@ built; the club rate stands.
    possession) and its fouls +0.39 (+0.31); the sims' +0.02 and -0.01. One draw a game moving both sides' fouls alike
    (the shooting fouls by zone and the fouls away from the shot) at a log spread of 0.16 gives +0.22 and +0.22 (0.08
    +0.07 and +0.04; 0.12 +0.14 and +0.13), but a side's free throws then spread 0.48 of their mean (0.43 without, the
-   league's 0.40 with its season averages' own error in it), and the sims' college side shoots 17.1 free throws a
-   game against the league's 19.4 (fouls 16.1 against 17.0), so the level wants reading first. The total's spread
+   league's 0.40 with its season averages' own error in it), and the level is short first: every man drawing fouls at
+   the league's rate (his free throws 0.33 a try) gets a side 15.9 free throws and 15.6 fouls a game, calibrated (the
+   league's 19.4 and 17.0 in 2024-26; the engine's own check on 2 December read 18.7 and 16.9 on a stand-in slate):
+   7.2 fouls on a shot, 6.8 away from it (5.5 personal, 1.4 loose), 1.4 offensive and 0.2 take fouls, so the free
+   throws want about a sixth more fouls on a shot (NCAA_FOUL_Z) before the whistle is fitted. The total's spread
    would move little: an extra foul turns a possession's point into about 1.44, so a shared 0.16 adds about 0.1 to
    the total's sd (16.03; the closes' 16.2). Held because turning it on plays every kept college game again
    (college's LEAGUE_VERSION), and college's 8 went live this afternoon with its read due at 40 games (the low lean):
