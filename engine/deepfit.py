@@ -832,6 +832,31 @@ def due(path, today: _dt.date) -> bool:
     return str(st.get("round") or "") < round_start(today).isoformat()
 
 
+#: A ROUND THIS FAR BEHIND GETS A SECOND RUN IN THE DAY (8 December 2026). The round of 2 December still owed the
+#: NFL, college football, the NBA, college basketball and the NFL's props on the 8th: one fifty-minute run a night on
+#: a one-processor box at load 3, and college basketball's fitters alone outran a night's run, so every sport waited
+#: behind it, and the owner's desk calls a sport late at fifteen days (ownerdesk.DEEP_LATE_D). Past this many days a
+#: round still owing a piece that is not at rest is given a second run in the day (maintenance.maybe_deep_catchup),
+#: niced like the first; the stalest-first order hands it the next piece, not the one the night's run had.
+CATCHUP_AFTER_DAYS = 4
+
+
+def behind(path, today: _dt.date) -> bool:
+    """Is the round CATCHUP_AFTER_DAYS or more old and still owing a piece not at rest? Never raises."""
+    try:
+        st = _read_state(path)
+        left = list(st.get("left") or [])
+        if not left:
+            return False
+        rest = set(resting_pieces(left, today))
+        if all(p in rest for p in left):
+            return False
+        start = _dt.date.fromisoformat(str(st.get("round") or "")[:10])
+        return (today - start).days >= CATCHUP_AFTER_DAYS
+    except Exception:                                   # noqa: BLE001 — a question about a weekly job, never a fault
+        return False
+
+
 def round_pieces(state: dict, rows: dict, today: _dt.date | None = None) -> list[str]:
     """What a new round owes: every sport with history whose rows have grown
     since its last full fit, and every extra (they read the same history).

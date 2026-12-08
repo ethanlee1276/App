@@ -3003,6 +3003,43 @@ def maybe_sim_maps(state: dict, state_path: Path, today: _dt.date, log) -> bool:
     return True
 
 
+#: The box's local hours (Eastern) a behind round's second run may start in: after the morning's sim lane, before the
+#: evening's games, when the boards rebuild off the afternoon's odds and the niced refit takes what they leave.
+DEEP_CATCHUP_HOURS = (10, 16)
+
+
+def _deep_behind(state_path, today) -> bool:
+    """Is this week's deep round far enough behind for a second run today (engine/deepfit.behind)? Never raises."""
+    try:
+        from . import deepfit
+        return deepfit.behind(Path(state_path or STATE_PATH).parent / "deepfit_state.json", today)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def maybe_deep_catchup(state: dict, state_path: Path, today: _dt.date, log, hour: int | None = None) -> bool:
+    """A SECOND RUN FOR A ROUND BEHIND (8 December 2026; Ethan: the scheduled jobs "say some shit didn't run ... but it
+    didn't fix it"). The deep refit's round gets one fifty-minute run a night, and the round of 2 December still owed
+    five sports six days on (engine/deepfit.CATCHUP_AFTER_DAYS). Once the night's own run has been started, a round
+    that far behind is given one more run that day, in DEEP_CATCHUP_HOURS, niced like the first; never into a
+    restart and never beside a heavy weekly job (the night's own run still going is one). Asked every cycle once the
+    chores are done, like the Sim Games' maps. True when it started the run."""
+    hour = _dt.datetime.now().hour if hour is None else hour
+    lo, hi = DEEP_CATCHUP_HOURS
+    if (not lo <= hour < hi or state.get("deep_attempted") != today.isoformat()
+            or state.get("deep_catchup") == today.isoformat() or updater_waiting() or heavy_running()
+            or not _deep_behind(state_path, today)):
+        return False
+    state["deep_catchup"] = today.isoformat()
+    _save_state(state_path, state)
+    try:
+        for line in _continue_deep_refit(log):
+            log(f"  {line}")
+    except Exception as exc:  # noqa: BLE001
+        log(f"  ⚠️  deep refit (a behind round's second run) skipped: {exc}")
+    return True
+
+
 def _run_bugscan(log) -> list[str]:
     """The day's bug scan (engine/bugscan --mail), out of process: the owner
     gets a mail only when something is broken. Never in the suite's sandbox."""
@@ -3265,6 +3302,11 @@ def run_if_due(force: bool = False, harvest: bool = True, log=print,
             maybe_sim_maps(state, state_path, today, log)
         except Exception as exc:  # noqa: BLE001
             log(f"  ⚠️  Sim Games maps look skipped: {exc}")
+        # And a deep round behind its week gets its second run of the day (`maybe_deep_catchup`).
+        try:
+            maybe_deep_catchup(state, state_path, today, log)
+        except Exception as exc:  # noqa: BLE001
+            log(f"  ⚠️  deep refit catch-up look skipped: {exc}")
         return False
     # ONE RUNNER AT A TIME (audit 2026-09-30, F-8). The startup thread and
     # the refresher both call this at boot — every autoupdate restart — and
