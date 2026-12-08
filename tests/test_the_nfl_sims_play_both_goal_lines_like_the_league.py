@@ -68,7 +68,7 @@ def test_the_goal_rows_fall_with_the_distance_and_are_the_nfls_alone():
     assert inside[0] > near[0] and inside[1] > near[1], "closer in, a yard or two is gone for more"
     assert 0.9 <= inside[0] <= 0.98 and 0.55 <= inside[1] <= 0.75, inside
     src = (ROOT / "engine" / "simgame.py").read_text()
-    assert "if ytg < 30 and GO_GOAL and not cfb:" in src
+    assert "if ytg < 30 and GO_GOAL and not cfb and q <= 4:" in src, "regulation only: overtime keeps the table"
     assert len(S.GO_TABLE) == 5 and S.GO_TABLE[4] == (0.90, 0.52, 0.23, 0.03, 0.01), "college's row as it was"
 
 
@@ -96,7 +96,7 @@ def test_from_30_to_40_out_the_kick_and_the_go_are_the_leagues():
     near, far = S.GO_MID
     assert len(near) == len(far) == 5 and far[2] > near[2] and far[3] > near[3], "farther out, more goes on 3-7"
     src = (ROOT / "engine" / "simgame.py").read_text()
-    assert "elif ytg <= 40 and GO_MID and not cfb:" in src
+    assert "elif ytg <= 40 and GO_MID and not cfb and q <= 4:" in src
     acc = {"31-35": [0, 0, 0], "36-40": [0, 0, 0]}          # calls, kicks, goes
     for rec in _games():
         for r in rec:

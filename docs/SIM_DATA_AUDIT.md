@@ -619,6 +619,9 @@ built; the club rate stands.
    50.6% and 34.5% (48.2% and 37.6%; 55.6% and 28.3% before). On 72,000 games each way: with the charts margins 12.50
    (12.46), totals 13.15 (13.10), margins of 3 13.5% (13.4%) and of 7 8.2% (8.2%); without, 12.53 (12.48), 13.05
    (13.05), 13.6% (13.8%), 8.3% (8.2%). A point apart at the half 5.4% (5.9%; the league's 3.7%), level 7.8% (6.4%).
+   GO_GOAL and GO_MID play regulation only: both are fitted on regulation's fourth downs, and in overtime GO_MID's
+   extra goes from the 36-40 sent more games to a touchdown's end (by six 22.3% of the suite's overtimes, the test's
+   ceiling 22%, the league's 11%); overtime keeps the table.
    Why, read the same day (keys2/half.py): a side's first-half points spread as the league's do one at a time (0 at
    the half 5.5% against 5.6%, a field goal 10.5% against 10.0%; the half carries 50.3% of the points, 50.5%), but a
    side's spread is narrower (6.66 and 6.28 points against 6.94 and 6.74) and the two run against each other less
@@ -636,6 +639,12 @@ built; the club rate stands.
    what the league shares beyond its tug is not that. Left at 0.1: the totals, margins and the sides' efficiency are
    the league's, the tug is not. Next to look at: what moves both sides' points together in the league with their
    snaps pulling apart (a game's possessions are shared; its kick returns, field position, weather on the kicks).
+   The try for two, read again (8 December; scratch keys2/two.py, two3.py): the sims go for two on 2.1% of first-half
+   tries, 7.2% of the third quarter's, 16.2% of the fourth's before its last five minutes and 19.8% in them; the
+   league's 2024-26 1.9%, 7.8%, 21.2% and 23.7% (2,600 regulation tries after the first half). TWO_CHART is 2021-26's,
+   and the league has gone for two more since: behind by 8 after the six in the fourth 45% (the chart's 32%), by 9
+   56% (48%), far behind (by 16-19) 50-100% of small cells the chart leaves at TWO_ELSE's 2%. For the next NFL
+   VERSION: the chart refitted on 2024-26 where its cells hold 20 or more tries, 2021-26's elsewhere.
 2c. The NFL's key numbers, the rest of the way (three 13.1% against the league's 15%, seven 8.4% against 7.7%,
    with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
    two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against

@@ -1915,10 +1915,12 @@ def play(rand, M, st, rec=None, rx=None, half=None):
             # the league's own calls by distance and field (GO_TABLE), a team far behind late more often
             if not go and not conservative:
                 gc = 0 if dist <= 1 else 1 if dist <= 2 else 2 if dist <= 4 else 3 if dist <= 7 else 4
-                if ytg < 30 and GO_GOAL and not cfb:
-                    pg = GO_GOAL[0 if ytg <= 12 else 1][gc]               # the NFL's close in (GO_GOAL)
-                elif ytg <= 40 and GO_MID and not cfb:
-                    pg = GO_MID[0 if ytg <= 35 else 1][gc]                # and from 30 to 40 out (GO_MID)
+                # the NFL's regulation close in (GO_GOAL) and from 30 to 40 out (GO_MID); fitted on regulation's
+                # fourth downs only, so overtime keeps the table as college does
+                if ytg < 30 and GO_GOAL and not cfb and q <= 4:
+                    pg = GO_GOAL[0 if ytg <= 12 else 1][gc]
+                elif ytg <= 40 and GO_MID and not cfb and q <= 4:
+                    pg = GO_MID[0 if ytg <= 35 else 1][gc]
                 else:
                     pg = GO_TABLE[0 if ytg >= 75 else 1 if ytg >= 50 else 2 if ytg >= 41 else 3 if ytg >= 30 else 4][gc]
                 if cfb or q >= 5 or not GO_SCORE:
