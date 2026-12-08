@@ -25519,6 +25519,7 @@ async function reportLiveAsk() {
   const due = _rl.again ? RL_AGAIN_MS : wait;
   const since = Date.now() - _rl.at;
   if (since < due - (_rl.again ? 1000 : 2000)) {
+    _rl.ahead = false;                      // young enough: the tab's own from here, however long it stays
     if (_rl.doc && (_rl.doc.live > 0 || _rl.again)) {
       clearTimeout(_rl.timer);
       _rl.timer = setTimeout(reportLiveAsk, Math.max(500, due - since));

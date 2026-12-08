@@ -256,12 +256,13 @@ const twice = log.splice(0);
 // The tab opens five seconds later: drawn from the read in hand, nothing asked, its next turn kept.
 NOW += 5000; state.view = "live";
 await reportLiveAsk();
-const opened = { log: log.splice(0), turns: _timers.map((t) => t.at - NOW) };
+const opened = { log: log.splice(0), turns: _timers.map((t) => t.at - NOW), isAhead: _rl.ahead };
 console.log(JSON.stringify({ ahead, twice, opened }));
 """)
     assert got["ahead"] == {"log": ["idle", "fetch", "script"], "doc": True, "isAhead": True}, got
     assert got["twice"] == [], got
     assert got["opened"]["log"] == [] and got["opened"]["turns"] == [10000], got
+    assert got["opened"]["isAhead"] is False, "the tab takes the read as its own: no age limit on it from here"
 
 
 def test_a_finger_on_a_live_button_asks_and_a_reader_without_the_membership_is_not_asked_for():
