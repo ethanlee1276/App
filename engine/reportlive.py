@@ -262,7 +262,7 @@ def sgpx_tickets(sport: str, board: dict | None, fast_dir=None, now: float | Non
                 raw = [l for l in (t or {}).get("legs") or [] if isinstance(l, dict)]
                 if len(raw) < 2:
                     continue
-                said = SG.card(t, n, kind, bool(e.get("day")))
+                said = SG.card(t, n, kind, bool(e.get("day")), sport=sport)
                 legs, seen, over = [], False, True
                 for leg, words in zip(raw, said["legs"]):
                     away, _at, home = str(leg.get("sgpx_game") or "").partition("@")

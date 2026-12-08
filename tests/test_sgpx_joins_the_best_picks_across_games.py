@@ -612,3 +612,21 @@ if __name__ == "__main__":
             print(f"FAIL  {fn.__name__}: {exc}")
     print(f"\n{len(tests) - fails} tests passed.")
     sys.exit(1 if fails else 0)
+
+
+def test_every_leagues_report_step_attaches_them():
+    """Basketball's, hockey's and baseball's reports are built by engine/leaguereport, not engine/gamereport, and
+    only the football step attached the SGPX parlays: on 8 December, after SGPX opened to every league, the rebuilt
+    NBA and NHL boards carried no "sgpx" at all. Each league's report step attaches them now, once its games' own
+    parlays have settled and before the started games' reports are kept, as football's does; and the Live tab names
+    a hockey ticket in hockey's words."""
+    for rel in ("engine/leaguereport.py", "engine/gamereport.py"):
+        src = (ROOT / rel).read_text(encoding="utf-8")
+        i = src.index("\ndef attach(")
+        body = src[i:src.index("\ndef ", i + 10)]
+        call = "_sgpx(result, reports, sport, out)"
+        assert call in body, rel
+        after = body.index("stamp_track(reports, sport, out)")
+        assert body.index("_report_only(result)") < body.index(call) < after, rel
+    live = (ROOT / "engine" / "reportlive.py").read_text(encoding="utf-8")
+    assert 'SG.card(t, n, kind, bool(e.get("day")), sport=sport)' in live

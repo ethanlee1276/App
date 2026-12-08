@@ -2069,6 +2069,12 @@ def attach(result: dict, sport: str, *, meta: dict | None = None, out=None, at: 
         # A GAME NO REPORT REBUILT POSTS NO THREE-LEG TICKET (GPLEGS1).
         from .gamereport import _report_only
         _report_only(result)
+        # THE SGPX PARLAYS (engine/sgpx, every league since 8 December 2026): each kickoff slot's tickets across its
+        # games once every game in it has posted, and each report of a game in a slot gets its section. Football's
+        # reports attach them (gamereport._sgpx); these boards never called it, so basketball's, hockey's and
+        # baseball's posted none.
+        from .gamereport import _sgpx
+        _sgpx(result, reports, sport, out)
         # A game under way keeps the report it had before it started, college's
         # too once the board prices none of the night (engine/reportkeep).
         # HOW THESE READS HAVE DONE (engine/reportrecord): each graded section opens

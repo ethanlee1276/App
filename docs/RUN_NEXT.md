@@ -12,6 +12,13 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+8 December (late afternoon, later): SGPX REACHES BASKETBALL, HOCKEY AND BASEBALL. 41db32ba opened engine/sgpx
+to every league, but only football's report step (gamereport.attach) called it; the NBA's, college
+basketball's, the WNBA's, hockey's and baseball's reports are built by leaguereport.attach, so the NBA and NHL
+boards rebuilt at 16:06Z and 16:08Z carried no "sgpx" at all. leaguereport.attach now calls gamereport._sgpx
+after its games' parlays settle, and the Live tab names a hockey ticket in hockey's words. Read tonight's NHL
+board after the deploy: a 7 PM window of two games or more should post its tickets once those games post.
+
 8 December (late afternoon): THE MAIN RECORD HOLDS THE GAME REPORTS AND SGPX (Ethan: "make sure all the game
 reports records and roi and all that shit is wrapped into the main record and also all the sgpx records is wrapped
 into the main record too"). The Record page's lead tile, Home's and the masthead's running ROI are the record the
