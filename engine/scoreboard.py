@@ -52,7 +52,6 @@ PARLAY_KINDS = (
     ("SGPX props", "sgpx_props"), ("SGPX TD", "sgpx_td"), ("SGPX day props", "sgpx_day_props"),
     ("SGPX day TD", "sgpx_day_td"), ("SGPX 2-leg props", "sgpx2_props"), ("SGPX 2-leg TD", "sgpx2_td"),
 )
-ET_OFFSET_H = -4
 Z95 = 1.96
 
 
@@ -101,11 +100,13 @@ def _get(row, key):
 
 
 def since_of(days, now=None) -> str | None:
-    """The first calendar day (Eastern) of a window `days` long ending today, or None for the whole record."""
+    """The first calendar day (Eastern) of a window `days` long ending today, or None for the whole record. Today is
+    the Pick of the Day's (`potd.slate_day`, America/New_York with its daylight saving), so a window starts on the
+    same day all year; ``now`` is naive UTC or aware."""
     if days is None:
         return None
-    now = now or _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None)
-    today = (now + _dt.timedelta(hours=ET_OFFSET_H)).date()
+    from .potd import slate_day
+    today = _dt.date.fromisoformat(slate_day(now))
     return (today - _dt.timedelta(days=days - 1)).isoformat()
 
 

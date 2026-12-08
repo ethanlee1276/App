@@ -119,6 +119,16 @@ def test_the_command_writes_nothing_and_is_not_in_all():
     assert homecheck.CHECKS["scoreboard"][2] is False
 
 
+def test_a_window_starts_on_the_eastern_day_all_year():
+    # 11:30 PM Eastern on 8 December is 04:30 UTC on the 9th (standard time, UTC-5): still the 8th's window. A
+    # fixed four-hour offset (daylight time) called it the 9th for that hour every winter night.
+    assert SB.since_of(7, dt.datetime(2026, 12, 9, 4, 30)) == "2026-12-02"
+    assert SB.since_of(7, dt.datetime(2026, 12, 9, 5, 30)) == "2026-12-03"
+    # And in summer, daylight time: 11:30 PM Eastern on 8 July is 03:30 UTC on the 9th.
+    assert SB.since_of(1, dt.datetime(2026, 7, 9, 3, 30)) == "2026-07-08"
+    assert SB.since_of(1, dt.datetime(2026, 7, 9, 4, 30)) == "2026-07-09"
+    assert SB.since_of(None, NOW) is None
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for fn in fns:
