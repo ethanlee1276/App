@@ -3033,8 +3033,8 @@ def maybe_deep_catchup(state: dict, state_path: Path, today: _dt.date, log, hour
     state["deep_catchup"] = today.isoformat()
     _save_state(state_path, state)
     try:
-        for line in _continue_deep_refit(log):
-            log(f"  {line}")
+        for ln in _continue_deep_refit(log):
+            log(f"  {ln}")
     except Exception as exc:  # noqa: BLE001
         log(f"  ⚠️  deep refit (a behind round's second run) skipped: {exc}")
     return True

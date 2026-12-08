@@ -338,6 +338,13 @@ def test_every_long_jobs_start_holds_while_the_updater_waits():
         i = src.index(start)
         before = src[max(0, i - 700):i]
         assert "if updater_waiting():" in before and f'_hold(state, state_path, "{job}", today, log' in before, start
+    # A BEHIND ROUND'S SECOND RUN (maintenance.maybe_deep_catchup, 8 December 2026) is asked every cycle and starts
+    # nothing while the updater waits or a heavy job runs: the night's run holds the round's place, so the catch-up
+    # simply waits for the next cycle after the restart (tests/test_a_deep_round_behind_gets_a_second_run.py).
+    i = src.index("def maybe_deep_catchup")
+    body = src[i:src.index("\ndef ", i + 10)]
+    start = body.index("for ln in _continue_deep_refit(log):")
+    assert "or updater_waiting() or heavy_running()" in body[:start] and "return False" in body[:start]
     assert set(M.HOLDABLE) == {"deep", "lab", "inventions", "backup", "refs"}
     for job, (mark, _name) in M.HOLDABLE.items():
         assert f'state["{mark}"] = today.isoformat()' in src, (job, mark)
