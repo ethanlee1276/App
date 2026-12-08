@@ -103,8 +103,12 @@ def test_in_a_browser_the_rows_wear_the_page_on_a_phone_and_a_wide_screen():
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("      (skipped: set QB_BROWSER_TESTS=1)")
         return
-    from PIL import Image
-    from playwright.sync_api import sync_playwright
+    try:
+        from PIL import Image
+        from playwright.sync_api import sync_playwright
+    except ImportError:                     # a machine without Pillow or Playwright skips the pictures
+        print("      (skipped: no Pillow or Playwright)")
+        return
     import rendercheck
     from test_every_page_opens_clean import _board
     body = json.dumps(_board())
@@ -182,7 +186,11 @@ def test_in_a_browser_beside_a_pick_the_board_s_row_never_covers_its_cards():
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("      (skipped: set QB_BROWSER_TESTS=1)")
         return
-    from playwright.sync_api import sync_playwright
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
     import rendercheck
     from test_every_page_opens_clean import _board
     body = json.dumps(_board())
