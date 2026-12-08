@@ -196,7 +196,9 @@ def test_the_page_leads_with_the_main_record_and_names_its_parts():
     own = page.index("The picks we stake · on their own")
     assert main < own, page
     assert "180-85" not in page and "95-85" in page
-    assert "+25.6u · 180 graded · staked picks +8.0u · game reports’ own picks −0.4u · game parlays +12.0u" in page
+    # units first since 8 December: the big number is the units, the ROI first under it
+    assert "95-85 +25.6u" in page, page
+    assert "% ROI · 180 graded · staked picks +8.0u · game reports’ own picks −0.4u · game parlays +12.0u" in page
     assert "SGPX +6.0u" in page
     # Without the parts the page reads as it did.
     plain = _text(_node(BODY, "recordRibbonsHTML(a.rec, a.ov, [], { parts: true })", {"rec": {}, "ov": STAKED}))

@@ -123,7 +123,8 @@ def test_the_wall_prints_the_pooled_book_then_zenos():
     # Since 2026-09-30 (audit P1-1, Ethan's yes): the model's own book is
     # the wall's headline; the pooled journal follows it, labelled.
     assert "20-20" in h and "\u22122.5% ROI" in h, "the model's own book leads"
-    assert "35-24-1" in h and "+1.7% ROI" in h and "+7.6u · 60 settled" in h, "the pooled book, second and named"
+    # units first since 8 December (Ethan: "show the units it's up then show the roi% where we show the units")
+    assert "35-24-1" in h and ">+7.6u</b>" in h and "+1.7% ROI · 60 settled" in h, "the pooled book, second and named"
     assert h.count('class="hd-ribbon"') == 3 and "Zeno · personal book" in h
     assert h.index("Edge picks") < h.index("Combined · edge + Most Likely boards") < h.index("Zeno · personal book"), \
         "the model's tile, then the pooled one, then his"

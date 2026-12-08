@@ -179,7 +179,7 @@ def test_the_headline_reads_the_window_from_the_scopes_own_curve():
     # tickets added to it, test_the_main_record_holds_the_reports_and_sgpx) it goes by its own name.
     assert ('    : staked ? "Our record · the picks we stake" : (ov.label || "Edge picks · graded in public");'
             in rib)
-    assert "tile(lead, wl(ov), roiBig(roi), tone(roi)," in rib
+    assert "tile(lead, wl(ov), units(u), tone(u)," in rib, "units first (8 December)"
 
 
 def test_the_chart_and_the_headline_share_one_window():
