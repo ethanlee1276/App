@@ -11329,9 +11329,10 @@ html.team-wash .amb-club { display: none; }
 .picks-switch, .subnav-wrap {
   position: sticky; top: var(--topbar-h); z-index: 30;
   padding-top: 6px; padding-bottom: 6px;
-  /* Where the row stands across the screen once pinned (app.js pinRows writes them inline). */
+  /* Where the row stands across and down the screen once pinned (app.js pinRows writes them inline). */
   --pin-l: 0px;
   --pin-r: 0px;
+  --pin-t: var(--topbar-h);
 }
 .picks-switch { margin-bottom: 8px; }
 /* THE PINNED ROWS WEAR THE PAGE (8 December 2026). Ethan, the Picks switch and the Report Picks tabs circled on two
@@ -11366,14 +11367,17 @@ html.team-wash .amb-club { display: none; }
 html.team-wash body:not(.gp-on) :is(.picks-switch, .subnav-wrap).pinned::before {
   background: var(--tw-shade), var(--tw-wash), var(--bg);
   background-size: 100vw 100vh; background-repeat: no-repeat;
-  background-position: calc(-1 * var(--pin-l, 0px)) calc(-1 * var(--topbar-h));
+  background-position: calc(-1 * var(--pin-l, 0px)) calc(-1 * var(--pin-t, var(--topbar-h)));
 }
 @media (max-width: 760px), (pointer: coarse) and (max-width: 1024px) {
   /* Drawn from the screen's left edge, so the picture is cut from there. */
   html.team-wash body:not(.gp-on) :is(.picks-switch, .subnav-wrap).pinned::before {
-    background-position: 0 calc(-1 * var(--topbar-h));
+    background-position: 0 calc(-1 * var(--pin-t, var(--topbar-h)));
   }
 }
+/* Two rows held in one page: the later covers the earlier whole, which is hidden, not left to show through (app.js
+   pinRows, "TWO ROWS IN ONE PAGE"). */
+.picks-switch.pin-covered, .subnav-wrap.pin-covered { visibility: hidden; }
 /* Beside a pick (body.two-pane: on an open wide screen held by a finger, the board stays on the left while the pick
    opens on the right; app.js paneSplit), each side scrolls in a pane of its own under the bar and the league row, which
    hold. There a tab row keeps its place at the head of its list and goes with it: held, it stood a bar's depth down

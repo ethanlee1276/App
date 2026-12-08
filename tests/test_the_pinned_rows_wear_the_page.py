@@ -54,8 +54,9 @@ def test_a_row_has_no_ground_at_rest_and_the_bars_own_once_pinned():
     assert duo_pane in block
     assert "html.ios-home :is(.picks-switch, .subnav-wrap).pinned::before { background: var(--bg); }" in block
     assert "background: var(--tw-shade), var(--tw-wash), var(--bg);" in block
-    assert "background-position: calc(-1 * var(--pin-l, 0px)) calc(-1 * var(--topbar-h));" in block
-    assert "background-position: 0 calc(-1 * var(--topbar-h));" in block
+    assert "background-position: calc(-1 * var(--pin-l, 0px)) calc(-1 * var(--pin-t, var(--topbar-h)));" in block
+    assert "background-position: 0 calc(-1 * var(--pin-t, var(--topbar-h)));" in block
+    assert ".picks-switch.pin-covered, .subnav-wrap.pin-covered { visibility: hidden; }" in block
     assert "border-image" not in block and "backdrop-filter" not in block.split("*/", 1)[1], "no blur, one layer"
     # The Duo's glass for the bar is the same media the pinned row's pane answers to.
     duo = CSS[CSS.index("/* The open Duo, by finger and shape: the whole set. */"):]
@@ -65,7 +66,8 @@ def test_a_row_has_no_ground_at_rest_and_the_bars_own_once_pinned():
 def test_the_page_says_when_a_row_is_pinned_and_moves_nothing():
     i = APP.index("function pinRows() {")
     fn = APP[i:APP.index("\n}\n", i)]
-    assert "const on = !!r && moved && r.top <= under + 1;" in fn
+    # held where its top has reached the bar's foot; on (the ground under it) once held, or while it covers one held
+    assert "held: !!r && moved && r.top <= under + 1" in fn and "const on = held || over;" in fn
     assert "el.classList.toggle(\"pinned\", on)" in fn and "style.top" not in fn and "transform" not in fn
     # Beside a pick the lists scroll in their panes and the window does not: nothing is pinned there.
     assert 'const moved = (window.scrollY || 0) > 0 && !document.body.classList.contains("two-pane");' in fn
@@ -240,6 +242,59 @@ def test_in_a_browser_beside_a_pick_the_board_s_row_never_covers_its_cards():
     # Gone up with the list, out of the pane's sight: nothing of it left over the cards.
     assert scrolled["rowBottom"] <= scrolled["paneTop"] + 1 and not scrolled["pinned"], scrolled
     assert not errors, errors
+
+
+def test_two_rows_in_one_page_the_later_covers_the_earlier_cleanly():
+    """The Picks switch and a page's own sub-tabs (Over / Under: Our picks, Every line, Pulled) hold at the same place,
+    so the sub-tabs slide up over the switch: they take the ground as they start to cover it, and once both are held
+    the switch beneath, covered whole, is hidden rather than showing through the bar's colour."""
+    i = APP.index("function pinRows() {")
+    fn = APP[i:APP.index("\nfunction pinRowsSoon", i)]
+    assert "rows.slice(0, i).some((o) => o.held && o.view === view && r.top < o.r.bottom - 1)" in fn
+    assert "const covered = held && rows.slice(i + 1).some((o) => o.held && o.view === view);" in fn
+    assert 'el.classList.toggle("pin-covered", covered)' in fn and 'el.style.setProperty("--pin-t", t)' in fn
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright  # noqa: F401
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    from test_the_over_under_page import _browse, _page
+    probe = """() => { const v = document.getElementById('view-props');
+      const sw = v.querySelector('.picks-switch'), sub = v.querySelector('.subnav-wrap');
+      const bar = document.querySelector('.topbar').getBoundingClientRect();
+      const a = sw.getBoundingClientRect(), b = sub.getBoundingClientRect();
+      return {barBottom: bar.bottom, y: scrollY, swTop: a.top, swBottom: a.bottom, subTop: b.top,
+              swPinned: sw.classList.contains('pinned'), swCovered: sw.classList.contains('pin-covered'),
+              swVis: getComputedStyle(sw).visibility, subPinned: sub.classList.contains('pinned'),
+              subCovered: sub.classList.contains('pin-covered'),
+              subGround: getComputedStyle(sub, '::before').content !== 'none'}; }"""
+    got = {}
+
+    def checks(page):
+        page.evaluate("window.scrollTo(0, 0)")
+        page.wait_for_timeout(200)
+        at0 = page.evaluate(probe)
+        sw_h = at0["swBottom"] - at0["swTop"]
+        sub_doc = at0["subTop"] + at0["y"]
+        for name, y in (("over", sub_doc - at0["barBottom"] - sw_h / 2), ("held", sub_doc - at0["barBottom"] + 40),
+                        ("top", 0)):
+            page.evaluate(f"window.scrollTo(0, {int(y)})")
+            page.wait_for_timeout(250)
+            got[name] = page.evaluate(probe)
+    _browse(_page(), checks)
+    over, held, top = got["over"], got["held"], got["top"]
+    # on its way up over the held switch: the ground already under it, the switch still shown
+    assert over["swPinned"] and not over["swCovered"] and over["swVis"] == "visible", over
+    assert over["subTop"] > over["barBottom"] + 1 and over["subTop"] < over["swBottom"], over
+    assert over["subPinned"] and over["subGround"], f"sliding over the switch, the sub-tabs wear the bar: {over}"
+    # both held: the sub-tabs on top, the switch beneath hidden whole
+    assert held["subPinned"] and abs(held["subTop"] - held["barBottom"]) <= 1 and not held["subCovered"], held
+    assert held["swCovered"] and held["swVis"] == "hidden", f"the covered switch does not show through: {held}"
+    # back at the top: neither held, nothing hidden
+    assert not top["swPinned"] and not top["subPinned"] and not top["swCovered"] and top["swVis"] == "visible", top
 
 
 if __name__ == "__main__":

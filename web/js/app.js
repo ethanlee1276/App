@@ -27037,7 +27037,12 @@ function initHeaderTuck() {
    there. Read a frame after a scroll, a resize or a new draw in the page, once each: a rectangle per row in view, and
    a class and two numbers written only when they change. Nothing moves a row: the stylesheet's sticky does. Beside a
    pick (body.two-pane) each list scrolls in its own pane and its row goes with it, so none is pinned there; the body's
-   class is watched too, as opening a pick beside its board may draw nothing new in the page that holds the row. */
+   class is watched too, as opening a pick beside its board may draw nothing new in the page that holds the row.
+   TWO ROWS IN ONE PAGE (the Picks switch, then the page's own sub-tabs: Over / Under's Our picks, Every line, Pulled):
+   both hold at the same place, so the later one slides up over the one already held. It takes the ground as soon as
+   it starts to cover it, not when it gets there (bare, its tabs ran across the switch's for the length of the switch),
+   and once both are held the one beneath, covered whole, is hidden (`.pin-covered`) instead of showing through the
+   bar's colour. --pin-t is where a row stands down the screen, so a club's picture is cut there on the way up. */
 const PIN_ROWS = ".picks-switch, .subnav-wrap";
 let _pinRaf = 0;
 function pinRows() {
@@ -27046,14 +27051,21 @@ function pinRows() {
   const under = bar ? bar.getBoundingClientRect().bottom : 0;
   const moved = (window.scrollY || 0) > 0 && !document.body.classList.contains("two-pane");
   const wide = document.documentElement.clientWidth;
-  document.querySelectorAll(PIN_ROWS).forEach((el) => {
+  const rows = [...document.querySelectorAll(PIN_ROWS)].map((el) => {
     const r = el.getClientRects().length ? el.getBoundingClientRect() : null;
-    const on = !!r && moved && r.top <= under + 1;
+    return { el, r, view: el.closest(".view"), held: !!r && moved && r.top <= under + 1 };
+  });
+  rows.forEach(({ el, r, view, held }, i) => {
+    const over = !held && !!r && rows.slice(0, i).some((o) => o.held && o.view === view && r.top < o.r.bottom - 1);
+    const covered = held && rows.slice(i + 1).some((o) => o.held && o.view === view);
+    const on = held || over;
     if (el.classList.contains("pinned") !== on) el.classList.toggle("pinned", on);
+    if (el.classList.contains("pin-covered") !== covered) el.classList.toggle("pin-covered", covered);
     if (!on) return;
-    const l = `${Math.round(r.left)}px`, rr = `${Math.round(wide - r.right)}px`;
+    const l = `${Math.round(r.left)}px`, rr = `${Math.round(wide - r.right)}px`, t = `${Math.round(r.top)}px`;
     if (el.style.getPropertyValue("--pin-l") !== l) el.style.setProperty("--pin-l", l);
     if (el.style.getPropertyValue("--pin-r") !== rr) el.style.setProperty("--pin-r", rr);
+    if (el.style.getPropertyValue("--pin-t") !== t) el.style.setProperty("--pin-t", t);
   });
 }
 function pinRowsSoon() { if (!_pinRaf) _pinRaf = requestAnimationFrame(pinRows); }
