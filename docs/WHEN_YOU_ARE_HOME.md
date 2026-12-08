@@ -23628,10 +23628,11 @@ cd /srv/qellys && sudo -u qellys python3 tools/parlay_study.py
 
 After the box picks this up, the page is live. (It left every league on 16
 November, step TQ, and this check now finds where its old links land: Report Picks,
-and the Best Parlays page since 21 November, step AAL.)
+and the Best Parlays page since 21 November, step AAL. Since 8 December the same line
+also sends an old #overunder link to the one Over / Under page.)
 
 ```
-curl -s https://qellysbook.com/js/app.js | grep -c 'const MOVED_VIEWS = { parlays: "bestparlays" };'
+curl -s https://qellysbook.com/js/app.js | grep -c 'const MOVED_VIEWS = { parlays: "bestparlays", overunder: "props" };'
 ```
 
 The check in one go:
