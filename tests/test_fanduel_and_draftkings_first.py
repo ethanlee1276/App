@@ -281,6 +281,25 @@ def test_the_pick_of_the_day_is_a_main_books_price():
     assert potdbacktest._row("mlb", "2026-06-01", "A", "B", "A", "B", 0.6, -120, 0.6)["book"] == potd.SHOPPED_BEST
 
 
+def test_the_over_under_page_takes_a_main_books_price_and_posts_nothing_neither_has():
+    from engine import overunder as OU
+    row = {"line": 24.5, "side": "OVER", "all_lines": [
+        {"book": "Pinnacle", "line": 24.5, "over_odds": 120, "under_odds": -130},
+        {"book": "BetRivers", "line": 24.5, "over_odds": 110, "under_odds": -135},
+        {"book": "DraftKings", "line": 24.5, "over_odds": -105, "under_odds": -115},
+        {"book": "FanDuel", "line": 24.5, "over_odds": -102, "under_odds": -120},
+        {"book": "Caesars", "line": 25.5, "over_odds": 150, "under_odds": -180}]}
+    j = {"side": "over", "veto": False, "for": 9, "share": 1.0}
+    with _Rule():
+        assert OU.price(row, "over") == (-102, "FanDuel") and OU.price(row, "under") == (-115, "DraftKings")
+        only = dict(row, all_lines=[q for q in row["all_lines"] if q["book"] in ("Pinnacle", "BetRivers")])
+        assert OU.price(only, "over") == (110, "BetRivers"), "never the sharp reference while a book takes it"
+        assert OU._stop(j, 0.7, 110, "BetRivers") == O.NOT_MAIN and OU._stop(j, 0.7, -102, "FanDuel") == ""
+        assert OU.status("over", O.NOT_MAIN) == "lean", "a side short of a pick, with its reason"
+    with _Rule(on=False):
+        assert OU.price(row, "over") == (110, "BetRivers") and OU._stop(j, 0.7, 110, "BetRivers") == ""
+
+
 def test_hockeys_edge_board_refuses_a_price_neither_main_book_posts():
     import nhl_build
     src = (ROOT / "nhl_build.py").read_text(encoding="utf-8")

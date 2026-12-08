@@ -85,7 +85,8 @@ STRONG_OURS = SF.MIN_PROB
 TIERS = ("strong", "solid")
 #: What stopped a line short of a pick, by kind: a side the reads lean but cannot post yet (LEAN), reads that disagree
 #: with each other or with our number (SPLIT), a listed player (HELD). The full list shows each line's status.
-LEAN_STOPS = ("too few reads", "no price on this side", f"heavier than {SF.HEAVIEST_PRICE}")
+LEAN_STOPS = ("too few reads", "no price on this side", f"heavier than {SF.HEAVIEST_PRICE}",
+              "not on FanDuel or DraftKings")
 STATUS_WORDS = {"pick": "Pick", "lean": "Lean", "split": "Split", "held": "Held"}
 TIER_LABEL = {"strong": "Strong", "solid": "Solid"}
 PICKS_PER_LEAGUE = 40
@@ -207,18 +208,27 @@ def p_over(row: dict) -> float | None:
 
 def price(row: dict, side: str) -> tuple:
     """(odds, book) the best price on ``side`` at the row's own line across its books; the row's own price where no
-    quote names the side. (None, None) with no price at all."""
+    quote names the side. (None, None) with no price at all.
+
+    FANDUEL'S OR DRAFTKINGS' WHEREVER EITHER QUOTES IT (engine/odds.MAIN_BOOKS, 8 December 2026), as every shop
+    takes it, and never the sharp reference while a book that takes the bet quotes it: this took the longest price
+    among every book on the row, the sharp one included."""
+    from .odds import is_sharp_book, main_first
     line = _line(row.get("line"))
     key = "over_odds" if side == "over" else "under_odds"
-    best, book = None, None
+    quotes = []
     for q in row.get("all_lines") or []:
         if not isinstance(q, dict) or _line(q.get("line")) != line:
             continue
         o = _num(q.get(key))
         if o is None or o == 0 or -100 < o < 100:
             continue
+        quotes.append((int(o), str(q.get("book") or "")))
+    quotes = [x for x in quotes if not is_sharp_book(x[1])] or quotes
+    best, book = None, None
+    for o, b in main_first(quotes, book=lambda x: x[1]):
         if best is None or o > best:
-            best, book = int(o), q.get("book") or ""
+            best, book = o, b
     if best is None and side_of(row.get("side")) == side:
         o = _num(row.get("odds"))
         if o is not None and o != 0 and not -100 < o < 100:
@@ -539,7 +549,7 @@ def judge(sigs: list, sides: tuple) -> dict:
     return out
 
 
-def _stop(j: dict, p_side: float | None, odds) -> str:
+def _stop(j: dict, p_side: float | None, odds, book: str = "") -> str:
     """Why a line with a side is not a pick ("" when it is one)."""
     if j["side"] is None:
         return "split"
@@ -555,6 +565,9 @@ def _stop(j: dict, p_side: float | None, odds) -> str:
         return "no price on this side"
     if odds < HEAVIEST_PRICE:
         return f"heavier than {HEAVIEST_PRICE}"
+    from .odds import takes_main, NOT_MAIN
+    if not takes_main(book):
+        return NOT_MAIN
     return ""
 
 
@@ -623,7 +636,8 @@ def league(board: dict, sport: str, now=None, full_dir=None, prev: dict | None =
         p_side = None if po is None or side is None else (po if side == "over" else 1.0 - po)
         odds, book = price(r, side) if side else (None, None)
         held = str(r.get("injury_status") or "").strip()
-        why_not = (f"listed {held}" if held else "our posts disagree" if not sides else _stop(j, p_side, odds))
+        why_not = (f"listed {held}" if held else "our posts disagree" if not sides else
+                   _stop(j, p_side, odds, book or ""))
         pid = pick_id(sport, game_key, g.get("date"), r["player"], market, line)
         lines.append({"sport": sport, "game": game_key, "player": r["player"], "team": team, "market": market,
                       "market_label": r.get("market_label") or market, "line": line, "side": side,
