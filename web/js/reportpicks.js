@@ -547,7 +547,7 @@ async function rpFactsFill(host, league) {
     <p class="mini rpk-fact-span">Each game’s picks and parlays, ${RP_MARK_WORDS}: a parlay’s mark is the whole ticket,
       and its legs carry their own.</p>
     <div class="rpk-fact-list"></div>
-    <button type="button" class="btn ghost rpk-fact-more" data-rpk-more hidden></button>
+    <button type="button" class="btn more-picks rpk-fact-more" data-rpk-more hidden></button>
     ${b.more ? `<p class="mini">${escapeHtml(plural(b.more, "older game"))} not shown.</p>` : ""}`;
   body.querySelectorAll("[data-rpk-span]").forEach((btn) => btn.addEventListener("click", () => {
     body.querySelectorAll("[data-rpk-span]").forEach((x) => x.classList.toggle("on", x === btn));

@@ -234,7 +234,7 @@ function bpSectionHTML(rows, kind, sport, section) {
       <h3 class="bp-tier-h">${escapeHtml(title)} <span>${mine.length}</span></h3>
       <p class="bp-tier-words">${escapeHtml(words)}</p>
       ${shown.map(([r, n]) => bpCardHTML(r, n, kind, sport)).join("")}
-      ${shown.length < mine.length ? `<button type="button" class="btn ghost bp-more" data-bp-all="${escapeAttr(key)}">Show all ${
+      ${shown.length < mine.length ? `<button type="button" class="btn more-picks bp-more" data-bp-all="${escapeAttr(key)}">Show all ${
         mine.length}</button>` : ""}
     </section>`;
   }).join("");
@@ -320,7 +320,7 @@ async function renderBestParlays() {
     ? `<div class="bp-size-row" role="group" aria-label="Parlay size, every kind">${alChips}</div>
        <p class="bp-lead">Every kind on one list: ${escapeHtml(kindWords)}, the two-leg and the three-leg tickets each ranked on their own. A ticket one book has whole first, then our chance of the whole ticket; each card says its kind, and a report ticket its tier.</p>
        ${alShown.map((x, i) => x.type === "sgpx" ? bpSgpxCardHTML(x.r, i + 1) : bpCardHTML(x.r, i + 1, x.type, sport)).join("")}
-       ${alShown.length < al.length ? `<button type="button" class="btn ghost bp-more" data-bp-all="${escapeAttr(alKey)}">Show all ${
+       ${alShown.length < al.length ? `<button type="button" class="btn more-picks bp-more" data-bp-all="${escapeAttr(alKey)}">Show all ${
          al.length}</button>` : ""}`
     : "";
   const body = subtabbedHTML("bestparlays", [

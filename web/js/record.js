@@ -694,7 +694,7 @@ function recRecentSection(recent, settled) {
         // are not in this file.
         ? panelEmpty(`${plural(settled, "settled bet")} — the rows are in the journal and the receipts CSV, not in this page’s recent list.`)
         : panelEmpty("Nothing settled yet."))}
-      ${more > 0 ? `<button class="rec-more" data-act="recShowPicks">
+      ${more > 0 ? `<button class="rec-more more-picks" type="button" data-act="recShowPicks">
         Show ${more} more</button>` : ""}
     </div>`;
 }
@@ -757,9 +757,9 @@ function recBetsListHTML(st, settled, q) {
   const empty = filtered ? "No settled bets match these filters." : "Nothing settled yet.";
   const unfetched = st.remote ? Math.max(0, (st.total || 0) - st.rows.length) : 0;
   const more = shown.length < st.rows.length
-    ? `<button class="rec-more" type="button" data-act="recShowPicks">Show ${st.rows.length - shown.length} more</button>`
+    ? `<button class="rec-more more-picks" type="button" data-act="recShowPicks">Show ${st.rows.length - shown.length} more</button>`
     : unfetched
-    ? `<button class="rec-more" type="button" data-bets-more${st.busy ? " disabled" : ""}>Show ${Math.min(unfetched, 50)} more${
+    ? `<button class="rec-more more-picks" type="button" data-bets-more${st.busy ? " disabled" : ""}>Show ${Math.min(unfetched, 50)} more${
         unfetched > 50 ? ` <span class="mini">of ${unfetched}</span>` : ""}</button>`
     : "";
   const line = st.remote

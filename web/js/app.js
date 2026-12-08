@@ -8845,7 +8845,7 @@ function renderTonight() {
         <span class="sub">— most of the checks agree</span></div>
         <div class="hd-card tn-rows">${foldRowsHTML(strong.map(tierRow), { what: "Strong picks" })}</div>` : ""}
       <div class="tn-more">
-        ${lookN ? `<button class="btn ghost" type="button" data-goto="likely">${plural(lookN, "more pick", "more picks")} worth a look — the full board</button>` : ""}
+        ${lookN ? `<button class="btn more-picks" type="button" data-goto="likely">${plural(lookN, "more pick", "more picks")} worth a look — the full board</button>` : ""}
         <button class="btn ghost" type="button" data-goto="edge">Edge picks · ${plural(n, "bet")} tonight${riding.length ? ` · ${riding.length} riding` : ""}</button>
       </div>
       ${shots.length ? `<div class="section-title minor">Long shots
@@ -11323,7 +11323,7 @@ function renderLikelyTop() {
     ${oneBoardHomeHTML()}
     ${likelyDroppedHTML(dropped)}
     <div class="likely-top-more">
-      <button class="btn ghost" id="likely-see-all" type="button">
+      <button class="btn more-picks" id="likely-see-all" type="button">
         See the full board — every pick, by tier and by game${obMore > 0 ? ` · ${obMore} more` : ""}</button>
     </div>` : `
     <div class="section-title">Qellys’ top picks
@@ -11339,7 +11339,7 @@ function renderLikelyTop() {
       </section>`).join("")}${matchupPicksHTML()}${tdScenariosHTML()}</div>
     ${likelyDroppedHTML(dropped)}
     <div class="likely-top-more">
-      <button class="btn ghost" id="likely-see-all" type="button">
+      <button class="btn more-picks" id="likely-see-all" type="button">
         See the full board — every pick with its full reasoning${more > 0 ? ` · ${more} more` : ""}</button>
     </div>`;
   const all = document.getElementById("likely-see-all");
