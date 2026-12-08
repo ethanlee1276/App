@@ -355,6 +355,11 @@ def pick(rows: list, per_game: int = PER_GAME, limit: int = LIMIT,
             continue
         if p < MIN_PROB or (max_prob is not None and p > max_prob) or r["ev"] < MIN_EV:
             continue
+        # FanDuel's or DraftKings' price, or no pick (engine/odds.MAIN_BOOKS, 8 December 2026): the shop takes theirs
+        # wherever either quotes him, and falls back to the field only to show a price
+        from .odds import takes_main
+        if not takes_main(r.get("book")):
+            continue
         cands.append(r)
     cands.sort(key=lambda r: (-r["ev"], -r["prob"]))
     out, seen = [], {}

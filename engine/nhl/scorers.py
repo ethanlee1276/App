@@ -22,7 +22,9 @@ goal picks were unders. The Long Shots tab said hockey had none. This is the boa
     prop), PER_GAME a game and LIMIT on the board, ranked by expected return, never by price. Each is journaled on paper at 0.1u like the football and basketball long shots, and
     graded off his goals in the box score (engine/ledger.settle_from_history: anytime_goal, over 0.5);
   * OUR NUMBERS BEFORE THE PRICES: a skater with no "to score" price on file yet is listed by our chance with the
-    price that would make him a pick (`need_odds`), OURS_PER_GAME a game, never a pick and never journaled.
+    price that would make him a pick (`need_odds`), OURS_PER_GAME a game, never a pick and never journaled;
+  * FANDUEL OR DRAFTKINGS (engine/odds.MAIN_BOOKS, 8 December 2026): the price is theirs, whichever pays more,
+    wherever either quotes him (`yes_price`), and a skater neither posts shows the field's price but is never a pick.
 """
 from __future__ import annotations
 
@@ -112,6 +114,9 @@ def yes_price(all_lines) -> tuple[int, str] | None:
     if not quotes:
         return None
     takeable = [q for q in quotes if not is_sharp_book(q[1])] or quotes
+    # and FanDuel's or DraftKings' price wherever either quotes him (engine/odds.MAIN_BOOKS, 8 December 2026)
+    from engine.odds import main_first
+    takeable = main_first(takeable, book=lambda q: q[1])
     return max(takeable, key=lambda q: q[0])
 
 
@@ -245,6 +250,10 @@ def pick(rows: list, per_game: int = PER_GAME, limit: int = LIMIT) -> list:
         if r.get("role_note") or not r.get("credible", True):
             continue
         if expected_return(p, odds) < MIN_EV:
+            continue
+        # FanDuel's or DraftKings' price, or no pick (engine/odds.MAIN_BOOKS, 8 December 2026)
+        from engine.odds import takes_main
+        if not takes_main(r.get("book")):
             continue
         cands.append(r)
     cands.sort(key=lambda r: (-expected_return(float(r["prob"]), int(r["odds"])), -float(r["prob"]), r["player"]))
