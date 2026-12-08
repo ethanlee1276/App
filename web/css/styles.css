@@ -2949,6 +2949,13 @@ select.calc-in { width: auto; font-weight: 600; }
 .st-indent .st-v { font-size: var(--fs-sm); }
 .st-off { color: var(--text-mute); }
 .st-sub { color: var(--text-mute); font-size: var(--fs-sm); text-align: right; }
+/* The box's own problems (engine/livecheck, 2026-12-08): the sentence takes the row, its label above it and
+   where to look under it, on every screen. */
+.st-row.st-problem { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.st-row.st-problem .st-k { color: var(--text-mute); font-size: var(--fs-sm); }
+.st-row.st-problem .st-v { font-weight: 600; }
+.st-row.st-problem .st-sub { text-align: left; }
+.st-warn { color: var(--warn); }
 /* A failed build's reason, as its own line on a phone (desktop has .st-sub). */
 .st-why { display: none; }
 @media (max-width: 640px) {

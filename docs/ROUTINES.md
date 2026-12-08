@@ -48,6 +48,12 @@ on the same 7am-ET schedule.
 
 ## What a fired session can and cannot see
 
+**Since 8 December 2026 the Default environment allows qellysbook.com**, so a
+fired session can read the live site's public heartbeat
+(`/data/heartbeat.json`), read-only, through `engine/livecheck`. That is the
+box's own report of every job, and the nightly run reads it and fixes what
+the code can fix (below).
+
 Both prompts say this, and it is the thing that goes wrong if omitted. A
 Routine fires into a **fresh clone** in a remote container:
 
@@ -64,6 +70,43 @@ and a report that is wrong every night is one nobody opens.
 
 ---
 
+## 8 December 2026 — the Routines read the live site and fix what they find
+
+Ethan: "make sure our nightly code health checks and all the other shit that
+we run, like on a schedule, whatever is working, because I see a lot of the
+time it'll say some shit didn't run or something's not working, but it didn't
+fix it, so go through those as well and make sure they're updated for all the
+new shit looking for everything it should be looking for".
+
+What had gone wrong. The nightly run checked the code only, ran 14 of the
+175 browser test files (the list was typed into the prompt in October and
+never grew), and was told to report a judgement call instead of fixing it.
+The box's own jobs said what they did on a heartbeat no check read part by
+part, so ESPN's injury boards served a six-day-old copy (2 to 8 December)
+while every check stayed green.
+
+What changed:
+
+* `engine/livecheck` reads every part of the heartbeat and turns it into
+  plain problems, each with where in the code to look. Every part has a rule
+  (`RULES`), and `tests/test_the_live_check_reads_every_part.py` fails when
+  `launch.py` writes a part with none, so a new job is checked from the day
+  it ships. The box writes the same list into its heartbeat (`problems`)
+  and the Status page leads with it, beside each league's injury report and
+  news age (`feeds`).
+* The nightly prompt runs the whole suite, **every** browser test file
+  (`run_tests.py --browser`), Lighthouse and the live check, and for each
+  problem finds the cause and fixes it in the code with a test; what needs
+  the box or a judgement on a model number it reports with exactly what
+  Ethan has to do.
+* The weekly prompt reads the week's jobs off the heartbeat and names what
+  keeps going wrong, and the backlog it checks is `docs/RUN_NEXT.md` and
+  `docs/SIM_DATA_AUDIT.md` beside `docs/COMPETITIVE_RECIPE.md`.
+
+Both prompts below are the triggers' text as of that day, verbatim.
+
+---
+
 ## Routine 1 — Nightly code health check
 
 **Schedule:** `0 11 * * *` (UTC; 7:00 AM Eastern)
@@ -73,55 +116,100 @@ and a report that is wrong every night is one nobody opens.
 Nightly health check for Qellys Book (repo ethanlee1276/App, branch
 claude/sports-betting-app-vhgmho).
 
-IMPORTANT — know what you can and cannot see. The databases
-(data/history.db, data/ledger.db) and web/data/ are gitignored, so this
-fresh clone does NOT have Ethan's real bet journal, stats, or built
-slates. doctor.py knows this and its data checks will report "no X on this
-machine". That is correct behaviour, NOT a finding. Never report on data
-you do not have, and never suggest he re-ingest or re-settle based on this
-session — the real-data check runs on their laptop inside `python3
-launch.py`.
+Ethan, 8 December 2026: "make sure our nightly code health checks and all
+the other shit that we run, like on a schedule, whatever is working,
+because I see a lot of the time it'll say some shit didn't run or
+something's not working, but it didn't fix it". So this run FIXES what it
+finds wherever the fix is in the code, and says plainly what it cannot fix,
+why, and what Ethan has to do.
 
-Egress note: statsapi.mlb.com and the odds APIs are NOT reachable from
-this environment. Anything needing a live slate (sim_reconcile.py, a real
-build) cannot run here. Do not report their absence as a failure.
-
-What you ARE checking is the code.
+WHAT YOU CAN SEE. A fresh clone: data/history.db, data/ledger.db and
+web/data/ are gitignored, so the bet journal, the stats and the built
+boards are not here, and doctor.py's data checks say "not my machine" —
+right, not a finding. The live site IS reachable, read-only:
+https://qellysbook.com/data/heartbeat.json is the box's own report of every
+job, and engine/livecheck reads it (one GET of a public file with the
+User-Agent "qellys-check/1.0"; nothing else on that host, no other host,
+never post, never log in). ESPN, statsapi.mlb.com and the odds APIs are not
+reachable from here; their absence is not a failure.
 
 1. git checkout claude/sports-betting-app-vhgmho && git pull origin
    claude/sports-betting-app-vhgmho
-2. Run: python3 doctor.py --code-only   (the six data checks correctly say
-   "not my machine" on a fresh clone, and six warnings a night teaches you
-   to stop reading the run). Note the verdict.
-3. If the test suite fails, this is the whole job. Diagnose it, fix it,
-   add or correct tests, run python3 run_tests.py until green, commit,
-   push. A red suite on the working branch is the one thing worth waking
-   someone for.
-   Before assuming the code is wrong, check whether the TEST is: a test
-   that reads a real store, a real database, or the network will pass here
-   and fail on their laptop, or the reverse. That class of bug has bitten
-   this repo three times — test_prose.py fell through to a paid API call,
-   and test_doctor_learning.py read the live learning stores. If a test's
-   verdict depends on machine state, isolate it.
-4. If the suite is green, do a short code-health sweep and fix ONLY what
-   is unambiguous:
-   - Python modules that fail to import across engine/ and *_build.py
-   - Dead code you can prove is dead: a CSS selector matching no element,
-     a var() fallback for a token that exists, a function nothing calls
-   - CSS comment blocks that reopen (test_comments_are_balanced covers
-     this — check it still covers everything)
-   Anything needing a judgement call: do NOT fix it. Write it down and
-   report it.
-5. Commit anything you changed with a message explaining the reasoning,
-   not just the change, ending with:
+2. THE SUITE: python3 run_tests.py. If red, this comes first: diagnose,
+   fix, add or correct tests, re-run until green. Before assuming the code
+   is wrong, check whether the TEST is: one that reads a real store, a real
+   database or the network passes here and fails on the box, or the
+   reverse; isolate it. One that fails only in the full run and passes
+   alone is a flaky test: make its claim hold under load (8 December: a
+   spin by the clock became a spin by its own processor time). Never
+   delete a test or loosen it until it proves nothing.
+3. THE BROWSER CHECKS, all of them: QB_BROWSER_TESTS=1 python3
+   run_tests.py --browser (Chromium is preinstalled — never run
+   "playwright install"; if python3 cannot import playwright, use
+   /usr/bin/python3). A failure is a broken page a person would see: fix it
+   like a red suite. The phone-speed bars in
+   test_the_first_screen_holds_still are loose on purpose; if it fails by a
+   hair once, run that file again before calling it a regression.
+4. LIGHTHOUSE: python3 tools/lighthouse_check.py. SLOWER: run it once more;
+   still SLOWER, find the commit since the baseline's date that made the
+   first screen heavier (git log on web/) and report the numbers and that
+   commit; never rewrite the baseline or chase the score. WORSE: fix an
+   accessibility or SEO defect it names when the fix is unambiguous (a
+   missing label, a skipped heading level), report the rest. Best
+   practices sits at 96 here because this sandbox cannot reach ESPN's logo
+   server. Its line goes in the report only when it says SLOWER or WORSE.
+5. THE LIVE SITE: python3 -m engine.livecheck --expect "$(git rev-parse
+   --short=8 origin/claude/sports-betting-app-vhgmho)"
+   It reads the heartbeat part by part and lists every problem, the bad
+   ones first, each with where in the code to look: the refresh loop
+   stopped, a board not rebuilt or failing its self-check, a step failing,
+   the chores stuck, killed or not finished, a weekly job missed, cut off
+   or failed (a missed backup is bad), the deep refit's round behind, ESPN
+   refusing, an injury board or the news stale in season, a sim lane not
+   reaching a league or still playing a man ruled out, the Over/Under page,
+   the simplified feed or the Live tab's bets not being made, the disk
+   filling, the box overloaded, the box not running the branch's head.
+   For EACH problem:
+   a. Find the cause. The box's logs are not here: reason from the code its
+      `look` names, the heartbeat's own numbers and git log.
+   b. If the cause is in the code, fix it: change the code, add a test that
+      fails without the fix, run the suite. A job that "did not run" is a
+      bug until you know why it did not.
+   c. If the fix needs the box itself (its disk, a credential, its network,
+      a command run there) or a judgement on a model number (a constant, a
+      threshold, a pricing path: those move only on a measurement), do not
+      guess: report the problem, its cause and exactly what Ethan has to do
+      or decide.
+   A problem the heartbeat shows that the check misses is itself a bug:
+   add a rule to engine/livecheck.RULES with a test. A part of the
+   heartbeat with no rule is reported by the check ("nothing checks") and
+   tests/test_the_live_check_reads_every_part.py fails on it: give it one.
+6. CODE HEALTH SWEEP, once 2-5 are green: modules that fail to import
+   across engine/ and *_build.py; dead code you can prove is dead (a CSS
+   selector matching no element, a var() fallback for a token that exists,
+   a function nothing calls); comment blocks that reopen
+   (test_comments_are_balanced). Fix the unambiguous; report the rest.
+7. Commit what you changed with a message explaining the reasoning, not
+   just the change, ending with:
    Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
-   Push with: git push -u origin claude/sports-betting-app-vhgmho
+   Push with: git push -u origin claude/sports-betting-app-vhgmho (retry a
+   network error up to four times with backoff). If the push is refused
+   because the branch moved, fetch it, merge it (git merge --no-edit), run
+   the suite and push again; never force-push.
+   ALWAYS report whether that push succeeded, in one line, whenever you
+   committed anything. A commit that never reached the remote is the one
+   outcome that looks like success from inside the session and is total
+   work loss from outside it. If the push fails for any reason, run `git
+   format-patch origin/claude/sports-betting-app-vhgmho..HEAD --stdout` and
+   put the entire patch in your report, untruncated.
    Never push to another branch. Never open a pull request.
 
-Report back ONLY if something was wrong or you changed something. If the
-suite was green and the sweep found nothing, say exactly that in one line
-and stop — a nightly "all clear" every morning trains him to stop reading
-them.
+REPORT: what was wrong, what you fixed (with its commit) and what is left
+for Ethan, one plain line each, the worst first. If the suite and the
+browser checks were green, Lighthouse was within its baseline, the live
+check found nothing and nothing needed pushing, say exactly that in one
+line and stop — a nightly "all clear" every morning trains him to stop
+reading them.
 
 Never put a model identifier in a commit message or any file in the repo.
 ```
@@ -142,44 +230,58 @@ rewrite the models.
 Weekly deep sweep for Qellys Book (repo ethanlee1276/App, branch
 claude/sports-betting-app-vhgmho).
 
-Same visibility limits as the nightly run, and they matter more here
-because this session is asked to form opinions. This is a fresh clone:
-no ledger.db, no history.db, no web/data/, and no route to
-statsapi.mlb.com or the odds APIs. Never report missing data as a finding
-and never recommend an ingest or a settle from this session.
+Same visibility as the nightly run: a fresh clone (no ledger.db, no
+history.db, no web/data/), no route to ESPN, statsapi.mlb.com or the odds
+APIs, and the live site's public heartbeat readable through
+engine/livecheck (one GET, User-Agent "qellys-check/1.0", nothing else on
+that host). Never report missing data as a finding and never recommend an
+ingest or a settle from this session.
 
-The nightly run fixes what is unambiguous and is explicitly told to write
-down anything needing judgement rather than touching it. This is where
-those get looked at. You are REPORTING, not re-architecting: do not change
-a model constant, a threshold, or a pricing path. Fix only documentation
-and comments, and only where the code is unambiguously the source of
-truth.
+The nightly run fixes what the code can fix. This is where the judgement
+calls get looked at, and where what keeps going wrong week after week gets
+named. You are REPORTING, not re-architecting: do not change a model
+constant, a threshold or a pricing path. Fix only documentation and
+comments, and only where the code is unambiguously the source of truth.
 
 1. git checkout claude/sports-betting-app-vhgmho && git pull
 2. python3 run_tests.py — if red, stop and say so; the nightly Routine
    owns that and duplicating the fix risks two sessions pushing at once.
-3. python3 mapcheck.py — the implementation maps' ✅ rows against the
-   code they cite. It only checks that cited files and symbols still
-   EXIST; it cannot tell whether the code does what the row claims. That
-   second question is yours. Spot-check three or four ✅ rows per model
-   doc against the actual implementation and report any that overstate.
-4. Backlog vs reality. Read the pending tasks and the "still open" notes
-   in docs/COMPETITIVE_RECIPE.md. Report:
+3. THE WEEK ON THE BOX: python3 -m engine.livecheck --json. Beyond
+   tonight's list, read the heartbeat's `weekly` part: every weekly job's
+   last start, end, minutes, cut-offs and last line, and the deep refit's
+   round (what it still owes and for how long). Report each job that missed
+   its week, was cut off or failed, and each problem that the nightly runs
+   reported before and is still there: its cause as far as the code shows
+   it, and the fix you would make, ranked by what it costs while it stays.
+4. python3 mapcheck.py — the implementation maps' ✅ rows against the code
+   they cite. It only checks that cited files and symbols still EXIST; it
+   cannot tell whether the code does what the row claims. That second
+   question is yours. Spot-check three or four ✅ rows per model doc
+   against the actual implementation and report any that overstate.
+5. Backlog vs reality. Read docs/RUN_NEXT.md ("Pick up here" and the sim
+   queue), docs/SIM_DATA_AUDIT.md and the "still open" notes in
+   docs/COMPETITIVE_RECIPE.md. Report:
    - anything marked pending that the code shows is finished
    - anything marked done whose evidence you cannot find
    - anything blocked on a condition that has since cleared
-5. Read the last week of commits (git log --since="7 days ago"). Report
-   any change that shipped WITHOUT a test, and any constant that moved
-   without its comment moving with it. This repo's convention is that a
-   number carries the measurement that set it; a number that lost its
-   provenance is the finding.
-6. Report ONE digest, ordered by what would cost the most if left. Say
+6. Read the last week of commits (git log --since="7 days ago"). Report
+   any change that shipped WITHOUT a test, any constant that moved without
+   its comment moving with it, and any new part of the site or the box
+   that no check covers (a heartbeat part with no engine/livecheck rule, a
+   page with no browser test). This repo's convention is that a number
+   carries the measurement that set it; a number that lost its provenance
+   is the finding.
+7. Report ONE digest, ordered by what would cost the most if left. Say
    plainly when a week found nothing — that is a real answer, and padding
    it teaches him to skim.
 
 Commit only documentation fixes, with reasoning, ending:
 Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
 Push with: git push -u origin claude/sports-betting-app-vhgmho
+ALWAYS report whether that push succeeded, in one line, whenever you
+committed anything. If the push fails for any reason, run `git
+format-patch origin/claude/sports-betting-app-vhgmho..HEAD --stdout` and
+put the entire patch in your report, untruncated.
 Never push elsewhere. Never open a pull request. Never put a model
 identifier in a commit or any file.
 ```

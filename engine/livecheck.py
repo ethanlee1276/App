@@ -1,0 +1,500 @@
+"""THE LIVE SITE'S OWN CHECK: every part of the box's heartbeat read for what is wrong, and why (8 December 2026).
+
+Ethan: "make sure our nightly code health checks and all the other shit that we run, like on a schedule, whatever is
+working, because I see a lot of the time it'll say some shit didn't run or something's not working, but it didn't fix
+it, so go through those as well and make sure they're updated for all the new shit looking for everything it should
+be looking for".
+
+The nightly check read the code only, and the box's own jobs said what they did on a heartbeat nothing read part by
+part: ESPN's injury boards served a six-day-old copy (2 to 8 December) while every check stayed green, because nothing
+looked at how old they were. This reads the heartbeat the box writes every cycle (launch.py, served at
+/data/heartbeat.json) and turns each part into plain problems: what is wrong, how long it has been, and where in the
+code to look. ``RULES`` names a reader for every part the heartbeat carries, and
+tests/test_the_live_check_reads_every_part.py fails when launch.py writes a part with none, so a new job is checked
+from the day it ships.
+
+The box computes the same list into its own heartbeat (``problems``, launch.py) and the Status page shows it; the
+nightly code check runs this against the live site and fixes what the code can fix.
+
+    python3 -m engine.livecheck                          # the live site
+    python3 -m engine.livecheck --file web/data/heartbeat.json
+    python3 -m engine.livecheck --expect "$(git rev-parse --short=8 HEAD)"
+    python3 -m engine.livecheck --json
+
+Read-only: one GET of a public file, nothing else.
+"""
+from __future__ import annotations
+
+import datetime as _dt
+import json
+import sys
+import time
+
+#: The public heartbeat.
+URL = "https://qellysbook.com/data/heartbeat.json"
+#: A plain name for the one read (no address of anyone's in it).
+AGENT = "qellys-check/1.0"
+
+BAD, WARN = "bad", "warn"
+
+#: The sports boards; each is rebuilt every cycle in season.
+SPORTS = ("nfl", "cfb", "mlb", "nba", "cbb", "wnba", "nhl", "ufc")
+#: How old a board may be before it reads as stuck, in hours: in season a board rebuilds every cycle (ten to twenty
+#: minutes on the box), so two hours is six missed rebuilds.
+BOARD_MAX_H = 2.0
+#: The heartbeat itself: past this many cycles' time (and never under twenty minutes) the refresh loop has stopped.
+LOOP_CYCLES = 3
+LOOP_MIN_S = 20 * 60
+#: Free disk on the data drive, in GB: a full disk stopped every board on 1 October 2026.
+DISK_BAD_GB, DISK_WARN_GB = 3.0, 8.0
+#: The box's load: past this many times its processors, every lane waits on the others.
+LOAD_PER_CPU = 3.0
+#: A step slower than this in one cycle is worth a look (seconds).
+STEP_SLOW_S = 30 * 60
+#: The daily chores finish once a day; past this they did not finish yesterday's (hours).
+CHORES_MAX_H = 30.0
+#: The settle pass runs through the day (hours).
+SETTLE_MAX_H = 8.0
+#: A weekly job past this many days since it last ended has missed its week (days); the backup is the one that
+#: matters most.
+WEEKLY_MAX_DAYS = 8.5
+#: Jobs that run only when something calls for them, never on a calendar.
+ON_DEMAND = ("chartfill",)
+#: The deep refit's round: past this many days owing pieces it is behind; past the second, stuck (deepfit carries a
+#: round at most ROUND_CARRY_MAX_DAYS).
+ROUND_WARN_DAYS, ROUND_BAD_DAYS = 7, 14
+#: An in-season league's injury board older than this is a stale board (hours): the fetchers ask every few minutes
+#: before games and every fifteen otherwise (espninjuries.ttl_for).
+INJURY_MAX_H = 6.0
+#: News a league reads (hours).
+NEWS_MAX_H = 24.0
+#: A league's sim pass older than this has not been reached by the sim lane (hours).
+SIM_MAX_H = 12.0
+#: The Over/Under page and the Live tab's report bets are made every cycle (hours).
+PAGE_MAX_H = 3.0
+
+
+def _problem(part: str, level: str, what: str, look: str = "") -> dict:
+    return {"part": part, "level": level, "what": what, **({"look": look} if look else {})}
+
+
+def _age_words(s: float) -> str:
+    s = max(0.0, float(s))
+    if s < 90:
+        return f"{s:.0f} seconds"
+    if s < 90 * 60:
+        return f"{s / 60:.0f} minutes"
+    if s < 36 * 3600:
+        return f"{s / 3600:.1f} hours"
+    return f"{s / 86400:.1f} days"
+
+
+def _epoch(v) -> float | None:
+    """A heartbeat time as epoch seconds: a number, or a stamp (the box writes its local time without a zone, and a
+    "Z" stamp in UTC)."""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return float(v)
+    if not isinstance(v, str) or not v:
+        return None
+    try:
+        d = _dt.datetime.fromisoformat(v.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return d.timestamp() if d.tzinfo else None
+
+
+def _local_age(stamp, hb: dict, now: float) -> float | None:
+    """How old a stamp in the box's own local time is: the heartbeat's own ``at`` (local) beside its ``at_epoch``
+    gives the box's offset, so no zone has to be guessed."""
+    if isinstance(stamp, (int, float)) and not isinstance(stamp, bool):
+        return now - float(stamp)
+    if not isinstance(stamp, str) or not stamp:
+        return None
+    if stamp.endswith("Z") or "+" in stamp[10:]:
+        e = _epoch(stamp)
+        return None if e is None else now - e
+    try:
+        here = _dt.datetime.fromisoformat(stamp[:19])
+        box_at = _dt.datetime.fromisoformat(str(hb.get("at"))[:19])
+        box_epoch = float(hb["at_epoch"])
+    except (ValueError, TypeError, KeyError):
+        return None
+    return now - (box_epoch - (box_at - here).total_seconds())
+
+
+def in_season(hb: dict) -> set:
+    """The leagues in season, by the heartbeat's own word (``seasons.over`` names the ones out)."""
+    over = set(((hb.get("seasons") or {}).get("over")) or [])
+    return {s for s in SPORTS if s not in over}
+
+
+# ---- one reader a part ----------------------------------------------------------------------------------------------
+
+def _loop(hb, now, ctx):
+    out = []
+    at = hb.get("at_epoch")
+    if not isinstance(at, (int, float)):
+        return [_problem("loop", BAD, "The heartbeat carries no time: the refresh loop may never have finished a "
+                         "cycle.", "launch.py write_heartbeat")]
+    limit = max(LOOP_MIN_S, LOOP_CYCLES * float(hb.get("cycle_p50_s") or 0))
+    if now - at > limit:
+        out.append(_problem("loop", BAD, f"The refresh loop last wrote {_age_words(now - at)} ago, so every board is "
+                            "frozen where it stopped.",
+                            "launch.py main loop; the watchdog restarts it after 90 minutes"))
+    if hb.get("warming"):
+        out.append(_problem("loop", WARN, "The box restarted and has not finished its first full build yet."))
+    swept = str(hb.get("swept") or "")
+    if swept and swept != "ran" and not swept.startswith("skipped"):
+        out.append(_problem("loop", WARN, f"The last cycle's sweep: {swept}.", "launch.py _swept"))
+    return out
+
+
+def _commit(hb, now, ctx):
+    want = (ctx.get("expect") or "")[:8]
+    have = str(hb.get("commit") or "")
+    if want and have and have[:8] != want:
+        return [_problem("commit", WARN, f"The box runs {have}; the branch's head is {want}. A push not taken within "
+                         "the hour means the updater is stuck or a build of the new code failed.",
+                         "deploy/autoupdate.py")]
+    if not have:
+        return [_problem("commit", WARN, "The heartbeat does not say which code is running.", "launch._running_commit")]
+    return []
+
+
+def _steps(hb, now, ctx):
+    out = []
+    for step, why in sorted((hb.get("step_fail") or {}).items()):
+        out.append(_problem("step_fail", BAD, f"The {step} step failed: {why}", f"launch.py, the {step} step"))
+    for step, secs in sorted((hb.get("step_s") or {}).items()):
+        if isinstance(secs, (int, float)) and secs > STEP_SLOW_S:
+            out.append(_problem("step_s", WARN, f"The {step} step took {_age_words(secs)} in one cycle.",
+                                f"launch.py, the {step} step"))
+    return out
+
+
+def _disk(hb, now, ctx):
+    gb = hb.get("disk_free_gb")
+    if not isinstance(gb, (int, float)):
+        return []
+    if gb < DISK_BAD_GB:
+        return [_problem("disk_free_gb", BAD, f"Only {gb:.1f} GB free on the data disk: a full disk stops every board.",
+                         "data/cache, old backups, the history file's log")]
+    if gb < DISK_WARN_GB:
+        return [_problem("disk_free_gb", WARN, f"{gb:.1f} GB free on the data disk and falling as history grows.",
+                         "data/cache, old backups (maintenance BACKUP_KEEP)")]
+    return []
+
+
+def _box(hb, now, ctx):
+    b = hb.get("box") or {}
+    cpus, load = b.get("cpus"), b.get("load")
+    if isinstance(cpus, (int, float)) and cpus > 0 and isinstance(load, list) and len(load) >= 3:
+        if float(load[2]) > LOAD_PER_CPU * cpus:
+            return [_problem("box", WARN, f"The box is overloaded: load {float(load[2]):.1f} over 15 minutes on "
+                             f"{int(cpus)} processor{'s' if cpus != 1 else ''}, so builds, sims and the weekly fits "
+                             "wait on each other.", "launch._box_public")]
+    return []
+
+
+def _boards(hb, now, ctx):
+    out = []
+    live = ctx["season"]
+    for k, r in sorted((hb.get("boards") or {}).items()):
+        if not isinstance(r, dict):
+            continue
+        if k in SPORTS and k not in live:
+            continue
+        if r.get("ok") is False:
+            out.append(_problem(f"boards.{k}", BAD, f"The {k} build failed and the page keeps its last good board: "
+                                f"{r.get('note') or 'no reason given'}.", f"{k}_build.py, launch.refresh_{k}"))
+        at = r.get("at_epoch")
+        if isinstance(at, (int, float)) and now - at > BOARD_MAX_H * 3600:
+            out.append(_problem(f"boards.{k}", BAD, f"The {k} board was last rebuilt {_age_words(now - at)} ago.",
+                                f"launch.refresh_{k}"))
+        t = r.get("truth") or {}
+        if isinstance(t, dict) and t.get("count"):
+            what = ", ".join(f"{a} {b}" for a, b in sorted((t.get("by_check") or {}).items()))
+            out.append(_problem(f"boards.{k}", BAD, f"The {k} board's self-check: {t['count']} of {t.get('checked')} "
+                                f"claims fail ({what}).", "engine/boardtruth"))
+    return out
+
+
+def _chores(hb, now, ctx):
+    out = []
+    for lane, c in sorted((hb.get("chores") or {}).items()):
+        if not isinstance(c, dict):
+            continue
+        if c.get("stuck"):
+            out.append(_problem(f"chores.{lane}", BAD, f"The {lane} chores are stuck in {c.get('step')} for "
+                                f"{_age_words(c.get('running_s') or 0)}.", "engine/maintenance"))
+        if c.get("killed"):
+            out.append(_problem(f"chores.{lane}", BAD, f"The system killed the {lane} chores in "
+                                f"{(c.get('killed') or {}).get('step') or 'a step'} (out of memory, most likely).",
+                                "engine/maintenance"))
+        rest = c.get("resting_until_epoch")
+        if isinstance(rest, (int, float)) and rest > now and not c.get("killed"):
+            out.append(_problem(f"chores.{lane}", WARN, f"The {lane} chores stopped at their time limit; they run "
+                                f"again in {_age_words(rest - now)}.",
+                                "engine/maintenance, the lane's stack in the log"))
+        done = c.get("done_epoch")
+        limit = {"daily": CHORES_MAX_H, "settle": SETTLE_MAX_H}.get(lane)
+        if limit and isinstance(done, (int, float)) and not c.get("step") and now - done > limit * 3600:
+            out.append(_problem(f"chores.{lane}", BAD, f"The {lane} chores last finished {_age_words(now - done)} ago.",
+                                "engine/maintenance"))
+    return out
+
+
+def _weekly(hb, now, ctx):
+    out = []
+    for job, e in sorted((hb.get("weekly") or {}).items()):
+        if not isinstance(e, dict):
+            continue
+        if e.get("exit") not in (None, 0):
+            out.append(_problem(f"weekly.{job}", BAD, f"The {job} job exited with {e.get('exit')}: "
+                                f"{e.get('last') or 'no last line'}.", f"engine/{job}.py; maintenance weekly log"))
+        if e.get("cut_off"):
+            out.append(_problem(f"weekly.{job}", WARN, f"The {job} job was cut off at its time limit: "
+                                f"{e.get('last') or 'no last line'}.", f"engine/{job}.py"))
+        age = _local_age(e.get("ended"), hb, now)
+        if (job not in ON_DEMAND and not e.get("running") and age is not None
+                and age > WEEKLY_MAX_DAYS * 86400):
+            out.append(_problem(f"weekly.{job}", BAD if job.startswith("backup") else WARN,
+                                f"The {job} job last ended {_age_words(age)} ago, past its week.",
+                                "engine/maintenance, the day it is due"))
+        rnd = e.get("round") or {}
+        if job == "deepfit" and isinstance(rnd, dict) and rnd.get("left"):
+            try:
+                days = (_dt.date.fromtimestamp(now) - _dt.date.fromisoformat(str(rnd.get("round"))[:10])).days
+            except ValueError:
+                days = 0
+            if days > ROUND_WARN_DAYS:
+                part = "; ".join(rnd.get("part_way") or [])
+                out.append(_problem("weekly.deepfit", BAD if days > ROUND_BAD_DAYS else WARN,
+                                    f"The deep refit's round of {rnd.get('round')} still owes "
+                                    f"{', '.join(rnd['left'])} after {days} days"
+                                    + (f" (part-way: {part})" if part else "")
+                                    + ". One run a night of 50 minutes is not enough for a sport whose fitters take "
+                                    "longer, so what waits on the round waits with it.",
+                                    "engine/deepfit DEEP_BUDGET_S, run_round"))
+    return out
+
+
+def _doors(hb, now, ctx):
+    doors = {k: v for k, v in (hb.get("espn_doors") or {}).items() if isinstance(v, dict)}
+    if not doors:
+        return []
+    bad = {k: v.get("status") for k, v in doors.items() if v.get("status") not in (200, None)}
+    if bad and len(bad) == len(doors):
+        return [_problem("espn_doors", BAD, "Every ESPN address refuses the box ("
+                         + ", ".join(f"{k} {v}" for k, v in sorted(bad.items()))
+                         + "): scores, injuries, news and rosters are served from old copies.",
+                         "engine/sources/fetch.py, espnhoops._espn_json")]
+    if bad:
+        return [_problem("espn_doors", WARN, ", ".join(f"{k} answers {v}" for k, v in sorted(bad.items()))
+                         + "; the readers go to the other address.", "engine/sources/fetch.py ESPN_WEB_HOST")]
+    return []
+
+
+def _feeds(hb, now, ctx):
+    out = []
+    f = hb.get("feeds") or {}
+    live = ctx["season"]
+    for kind, limit, level in (("injuries", INJURY_MAX_H, BAD), ("news", NEWS_MAX_H, WARN)):
+        for lg, age in sorted((f.get(kind) or {}).items()):
+            if lg in live and isinstance(age, (int, float)) and age > limit * 3600:
+                what = "injury board" if kind == "injuries" else kind
+                look = "engine/sources/espninjuries.py" if kind == "injuries" else "engine/sources/espnnews.py"
+                out.append(_problem(f"feeds.{kind}", level, f"The {lg} {what} is {_age_words(age)} old: the page and "
+                                    "the board read that copy.", look))
+    return out
+
+
+def _sims(hb, now, ctx):
+    out = []
+    live = ctx["season"]
+    for key, v in sorted(hb.items()):
+        if not key.startswith("simgame") or not isinstance(v, dict):
+            continue
+        lg = key.split("_", 1)[1] if "_" in key else "nfl"
+        if lg not in live:
+            continue
+        res = str(v.get("result") or "")
+        if v.get("error"):
+            out.append(_problem(key, BAD, f"The {lg} sim pass failed: {v['error']}", "simgame_build.py"))
+        if res == "no logs":
+            out.append(_problem(key, BAD, f"The {lg} sims could not read the players' game logs.", "simgame_build.py"))
+        age = _local_age(v.get("at"), hb, now)
+        if age is not None and age > SIM_MAX_H * 3600:
+            out.append(_problem(key, WARN, f"The {lg} sim pass last ran {_age_words(age)} ago.",
+                                "launch._sim_lane, simgame_build.py"))
+        if v.get("out_kept_n") or (v.get("outs") and v.get("out_left")):
+            out.append(_problem(key, BAD, f"The {lg} sims still play a man ruled out (outs {v.get('outs') or 0}, left "
+                                f"{v.get('out_left') or 0}, kept {v.get('out_kept_n') or 0}).",
+                                "simgame_build.py outs; the injury readers"))
+        if lg in ("nba", "cbb", "nhl") and v.get("zones") == "unmeasured":
+            out.append(_problem(key, WARN, f"The {lg} sims' defence map has never been measured.",
+                                "engine/maintenance.maybe_sim_maps, engine/inventionfit"))
+    return out
+
+
+def _pages(hb, now, ctx):
+    out = []
+    live = ctx["season"] - {"ufc"}
+    for key, label in (("over_under", "Over/Under page"), ("simple_feed", "simplified view's feed")):
+        v = hb.get(key) or {}
+        if not v:
+            continue
+        if v.get("error"):
+            out.append(_problem(key, BAD, f"The {label} could not be made: {v['error']}",
+                                f"engine/{key.replace('_', '')}.py"))
+        for lg, why in sorted((v.get("errors") or {}).items()):
+            out.append(_problem(key, WARN, f"The {label} could not read the {lg} board ({why}).",
+                                f"engine/{key.replace('_', '')}.py"))
+        age = _local_age(v.get("at"), hb, now)
+        if age is not None and age > PAGE_MAX_H * 3600:
+            out.append(_problem(key, WARN, f"The {label} was last made {_age_words(age)} ago.", "launch.py"))
+        missing = sorted(live - set((v.get("leagues") or {}).keys()) - set(v.get("missing") or []))
+        if v.get("leagues") and missing:
+            out.append(_problem(key, WARN, f"The {label} has no {', '.join(missing)} board in it.", "launch.py"))
+    r = hb.get("report_live") or {}
+    if r:
+        if r.get("warm") is False:
+            out.append(_problem("report_live", WARN, "The Live tab's report bets are not being made ahead: each is "
+                                "made when a member asks, slower.", "server.report_live_warm"))
+        age = _local_age(r.get("at"), hb, now)
+        if age is not None and age > PAGE_MAX_H * 3600:
+            out.append(_problem("report_live", WARN, f"The Live tab's report bets were last made {_age_words(age)} "
+                                "ago.", "engine/reportlive"))
+    return out
+
+
+def _history(hb, now, ctx):
+    h = hb.get("history_db") or {}
+    wal = h.get("wal_mb")
+    if isinstance(wal, (int, float)) and wal > 2048:
+        return [_problem("history_db", WARN, f"The history file's write-ahead log is {wal / 1024:.1f} GB: nothing has "
+                         "folded it back in.", "engine/db, the checkpoint")]
+    return []
+
+
+def _team_index(hb, now, ctx):
+    t = hb.get("team_index") or {}
+    res = t.get("result")
+    if res and res not in ("built", "kept", "exists", "fresh"):
+        return [_problem("team_index", WARN, f"The game logs' team index: {res}.", "engine/maintenance team index")]
+    return []
+
+
+def _kalshi(hb, now, ctx):
+    k = hb.get("kalshi") or {}
+    if k.get("mode") not in (None, "off") and k.get("stopped"):
+        return [_problem("kalshi", WARN, f"The Kalshi trader is stopped: {k.get('stopped')}.", "engine/kalshitrade")]
+    return []
+
+
+def _problems_part(hb, now, ctx):
+    return []
+
+
+def _quiet(hb, now, ctx):
+    return []
+
+
+#: Every part the heartbeat writes and the reader that checks it. A part read with another's reader names that one; a
+#: part that only informs (``_quiet``) says why it needs no check. tests/test_the_live_check_reads_every_part.py holds
+#: this table to launch.py's heartbeat.
+RULES = {
+    "at": _loop, "at_epoch": _loop, "cycle_p50_s": _loop, "cycle_s": _loop, "cycles_s": _loop, "cycles_timed": _loop,
+    "interval_s": _loop, "swept": _loop, "warming": _loop,
+    "commit": _commit,
+    # the updater's flag: the box takes pushes through deploy/autoupdate.py either way (the commit is the check)
+    "auto_update": _quiet,
+    "step_fail": _steps, "step_s": _steps,
+    "disk_free_gb": _disk,
+    "box": _box,
+    "boards": _boards,
+    "chores": _chores,
+    "weekly": _weekly,
+    "espn_doors": _doors,
+    "feeds": _feeds,
+    "history_db": _history,
+    "simgame": _sims, "simgame_cfb": _sims, "simgame_nhl": _sims, "simgame_nba": _sims, "simgame_cbb": _sims,
+    "simgame_ufc": _sims, "simgame_mlb": _sims, "simgame_wnba": _sims,
+    "over_under": _pages, "simple_feed": _pages, "report_live": _pages,
+    "team_index": _team_index,
+    "kalshi": _kalshi,
+    # the leagues out of season: read by every other reader (in_season), nothing of its own to fail
+    "seasons": _quiet,
+    # counts of what the kept reads did, the odds bill and the college copies: measurements, not jobs
+    "logcache": _quiet, "odds_bill": _quiet, "cfb_copies": _quiet,
+    # what the NBA's own checks decided: a verdict, not a job (their runs are the deep refit's, read above)
+    "nba_switches": _quiet,
+    # this check's own answer, written back by the box
+    "problems": _problems_part,
+}
+
+
+def problems(hb: dict, now: float | None = None, expect: str = "") -> list:
+    """Every problem the heartbeat shows, the bad ones first: ``[{"part", "level", "what", "look"}]``. A part with no
+    reader in RULES is itself a problem, so a new part is never silently unchecked. Never raises."""
+    if not isinstance(hb, dict) or not hb:
+        return [_problem("heartbeat", BAD, "No heartbeat could be read.", "launch.py write_heartbeat")]
+    now = time.time() if now is None else float(now)
+    ctx = {"season": in_season(hb), "expect": expect or ""}
+    out, seen = [], set()
+    for key in hb:
+        fn = RULES.get(key)
+        if fn is None:
+            out.append(_problem(key, WARN, f"The heartbeat has a part named {key} that nothing checks.",
+                                "engine/livecheck RULES"))
+            continue
+        if fn in seen:
+            continue
+        seen.add(fn)
+        try:
+            out.extend(fn(hb, now, ctx))
+        except Exception as exc:                                    # noqa: BLE001 — one reader, never the check
+            out.append(_problem(key, WARN, f"This check could not read {key}: {type(exc).__name__}: {exc}",
+                                "engine/livecheck"))
+    return sorted(out, key=lambda p: (p["level"] != BAD, p["part"]))
+
+
+def fetch(url: str = URL, timeout: int = 30) -> dict:
+    """The live heartbeat, read once."""
+    import urllib.request
+    req = urllib.request.Request(url, headers={"User-Agent": AGENT})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def report(found: list) -> str:
+    if not found:
+        return "live check: nothing wrong"
+    lines = [f"live check: {sum(p['level'] == BAD for p in found)} bad, {sum(p['level'] == WARN for p in found)} to "
+             "watch"]
+    for p in found:
+        lines.append(f"  {'✗' if p['level'] == BAD else '!'} {p['part']}: {p['what']}"
+                     + (f"  [look: {p['look']}]" if p.get("look") else ""))
+    return "\n".join(lines)
+
+
+def main(argv=None) -> int:
+    import argparse
+    ap = argparse.ArgumentParser(description="Read the box's heartbeat for what is wrong.")
+    ap.add_argument("--file", help="a heartbeat file instead of the live site")
+    ap.add_argument("--url", default=URL)
+    ap.add_argument("--expect", default="", help="the commit the box should be running")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    try:
+        hb = json.load(open(a.file, encoding="utf-8")) if a.file else fetch(a.url)
+    except Exception as exc:                                        # noqa: BLE001
+        print(f"live check: the heartbeat could not be read ({type(exc).__name__}: {exc})")
+        return 2
+    found = problems(hb, expect=a.expect)
+    print(json.dumps(found, ensure_ascii=False, indent=1) if a.json else report(found))
+    return 1 if any(p["level"] == BAD for p in found) else 0
+
+
+if __name__ == "__main__":                                          # pragma: no cover
+    sys.exit(main())

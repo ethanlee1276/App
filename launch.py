@@ -6906,6 +6906,37 @@ def _history_db_public() -> dict:
         return {}
 
 
+def _feeds_public() -> dict:
+    """THE FEEDS' AGES (2026-12-08): ``{"injuries": {league: seconds}, "news": {league: seconds}}``, each copy's age
+    since it was last written by a successful read (fetch.copy_age; the injury page's banner reads the same file's
+    age, espninjuries.cache_age_s). A league with no copy is left out. Never raises."""
+    out: dict = {}
+    try:
+        from engine.sources import espninjuries as _inj
+        ages = {lg: _inj.cache_age_s(lg) for lg in _inj.LEAGUES}
+        out["injuries"] = {lg: int(a) for lg, a in ages.items() if a is not None}
+    except Exception:  # noqa: BLE001 — the heartbeat never fails for a side read
+        pass
+    try:
+        from engine.sources import espnnews as _news
+        from engine.sources.fetch import copy_age
+        ages = {lg: copy_age(f"espn_news_{lg}.json") for lg in _news.LEAGUES}
+        out["news"] = {lg: int(a) for lg, a in ages.items() if a is not None}
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def _live_problems(hb: dict) -> list:
+    """engine/livecheck over the heartbeat about to be written (its own ``problems`` left out); [] when the check
+    cannot run. Never raises."""
+    try:
+        from engine import livecheck
+        return livecheck.problems({k: v for k, v in hb.items() if k != "problems"})
+    except Exception:  # noqa: BLE001 — the heartbeat never fails for a side read
+        return []
+
+
 def _espn_doors_public() -> dict:
     """ESPN'S DOORS (2026-12-03): each address the basketball reader asked and its last answer, and how long ago."""
     try:
@@ -7025,7 +7056,7 @@ def _write_heartbeat(interval: int, swept: str = "ran") -> None:
     try:
         p = ROOT / "web" / "data" / "heartbeat.json"
         tmp = p.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps({
+        hb = {
             "at_epoch": round(time.time()),
             "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "interval_s": interval,
@@ -7124,7 +7155,16 @@ def _write_heartbeat(interval: int, swept: str = "ran") -> None:
             # THE LIVE TAB'S REPORT BETS (2026-12-08): the last making and its seconds, kept answers handed out, and
             # whether the thread that makes them ahead is running (engine/reportlive.status, server.report_live_warm).
             "report_live": _report_live_public(),
-        }))
+            # THE FEEDS' AGES (2026-12-08): how old each league's ESPN injury board and news copy is, in seconds. From 2
+            # to 8 December the injury boards were served six days old (site.api refused the box) and nothing here
+            # said so; the Injuries page's own banner was the only word of it.
+            "feeds": _feeds_public(),
+        }
+        # WHAT IS WRONG, SAID BY THE BOX ITSELF (2026-12-08; Ethan: "it'll say some shit didn't run or something's not
+        # working, but it didn't fix it"): engine/livecheck read over this heartbeat, each problem with how long and
+        # where to look. The Status page shows them and the nightly code check reads the same list off the live site.
+        hb["problems"] = _live_problems(hb)
+        tmp.write_text(json.dumps(hb))
         os.replace(tmp, p)
     except OSError:
         pass

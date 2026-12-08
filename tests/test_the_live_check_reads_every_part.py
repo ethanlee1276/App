@@ -1,0 +1,258 @@
+"""The live site's own check reads every part of the heartbeat, says what is wrong and why, and the box shows it.
+
+Ethan, 8 December 2026: "make sure our nightly code health checks and all the other shit that we run, like on a
+schedule, whatever is working, because I see a lot of the time it'll say some shit didn't run or something's not
+working, but it didn't fix it ... make sure they're updated for all the new shit looking for everything it should be
+looking for". ESPN's injury boards had been served six days old while every check stayed green: nothing read how old
+they were.
+
+What is held here (engine/livecheck, launch.py, js/more.js):
+  * every part launch.py writes into the heartbeat has a reader in livecheck.RULES, and every rule reads a part that
+    is written, so a new job is checked from the day it ships;
+  * each reader turns its part into plain problems, bad or to watch, with where to look: the loop stopped, a board
+    not rebuilt or failing its self-check, a step failing, the chores stuck or not finished, a weekly job missed or
+    failed (the backup bad), the deep refit's round behind, ESPN refusing, an injury board or the news stale in
+    season, a sim lane playing a man ruled out, the disk filling, the box overloaded, the box behind the branch;
+  * a league out of season is not held to its in-season clock; a part with no reader is itself a problem; a reader
+    that fails never fails the check;
+  * the heartbeat carries each feed's age and the box's own problems; the Status page leads with them.
+
+Run directly: `python3 tests/test_the_live_check_reads_every_part.py`
+"""
+from __future__ import annotations
+
+import ast
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from engine import livecheck as L  # noqa: E402
+
+NOW = 1_796_734_556.0                                # 2026-12-08 12:55:56Z, the box's 07:55:56
+
+
+def _written_parts() -> set:
+    """The parts launch._write_heartbeat writes: the dict's keys, and each key set on it after."""
+    src = (ROOT / "launch.py").read_text(encoding="utf-8")
+    fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "_write_heartbeat")
+    keys = set()
+    for n in ast.walk(fn):
+        if isinstance(n, ast.Dict):
+            got = [k.value for k in n.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)]
+            if "at_epoch" in got:
+                keys.update(got)
+        if isinstance(n, ast.Assign):
+            for t in n.targets:
+                if (isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name) and t.value.id == "hb"
+                        and isinstance(t.slice, ast.Constant)):
+                    keys.add(t.slice.value)
+    return keys
+
+
+def test_every_part_the_heartbeat_writes_has_a_reader():
+    written = _written_parts()
+    assert {"boards", "weekly", "chores", "espn_doors", "feeds", "problems", "simgame_nba"} <= written, written
+    unread = sorted(written - set(L.RULES))
+    assert not unread, f"heartbeat parts nothing checks (add each to engine/livecheck.RULES): {unread}"
+    stale = sorted(set(L.RULES) - written)
+    assert not stale, f"rules for parts the heartbeat no longer writes: {stale}"
+
+
+def _hb(**kw):
+    hb = {"at_epoch": NOW, "at": "2026-12-08T07:55:56", "interval_s": 60, "cycle_s": 600.0, "cycle_p50_s": 700.0,
+          "cycles_s": [600.0], "cycles_timed": 1, "swept": "ran", "warming": False, "commit": "87f44f46",
+          "auto_update": False, "step_fail": {}, "step_s": {"nfl": 200.0}, "disk_free_gb": 20.0,
+          "box": {"cpus": 2, "load": [1.0, 1.0, 1.0]}, "seasons": {"over": ["mlb", "wnba"]},
+          "boards": {"nfl": {"ok": True, "at_epoch": NOW - 600, "truth": {"checked": 600, "count": 0}},
+                     "mlb": {"ok": True, "at_epoch": NOW - 30 * 3600}},
+          "chores": {"daily": {"done_epoch": NOW - 3600}, "settle": {"done_epoch": NOW - 600}},
+          "weekly": {"backupzip": {"ended": "2026-12-03T00:43:36", "exit": None, "cut_off": False},
+                     "chartfill": {"ended": "2026-11-17T13:17:56", "exit": None, "cut_off": False}},
+          "espn_doors": {"site.api.espn.com": {"status": 200}, "site.web.api.espn.com": {"status": 200}},
+          "feeds": {"injuries": {"nfl": 300, "nba": 400, "mlb": 9 * 86400}, "news": {"nfl": 600}},
+          "history_db": {"journal": "wal", "wal_mb": 1.0},
+          "simgame": {"at": "2026-12-08T06:28:04", "result": "played", "outs": 0, "out_left": 0, "out_kept_n": 0},
+          "simgame_nba": {"at": "2026-12-08T06:50:13", "result": "played", "zones": "make"},
+          "simgame_mlb": {"at": "2026-12-01T03:33:00", "result": "no board"},
+          "over_under": {"at": "2026-12-08T12:55:55Z", "leagues": {"nfl": [1, 2], "cfb": [1, 1], "nba": [1, 1],
+                                                                   "cbb": [1, 1], "nhl": [1, 1]}},
+          "report_live": {"at": NOW - 60, "warm": True}, "team_index": {"result": "built"}, "kalshi": {"mode": "off"},
+          "logcache": {}, "odds_bill": {}, "cfb_copies": {}, "nba_switches": {}}
+    hb.update(kw)
+    return hb
+
+
+def _parts(found):
+    return {(p["part"], p["level"]) for p in found}
+
+
+def test_a_healthy_heartbeat_reads_clean():
+    found = L.problems(_hb(), now=NOW, expect="87f44f46")
+    assert found == [], found
+    # MLB's thirty-hour board, its nine-day injury board and its week-old sim pass: out of season, not held to it
+    assert not any("mlb" in p["part"] or "mlb" in p["what"] for p in found)
+
+
+def test_the_six_day_injury_board_is_bad():
+    hb = _hb(feeds={"injuries": {"nfl": 6 * 86400, "nba": 300}, "news": {"nfl": 2 * 86400}})
+    found = L.problems(hb, now=NOW)
+    inj = [p for p in found if p["part"] == "feeds.injuries"]
+    assert len(inj) == 1 and inj[0]["level"] == L.BAD and "nfl injury board is 6.0 days old" in inj[0]["what"], inj
+    assert ("feeds.news", L.WARN) in _parts(found)
+    # bad ones first
+    assert found[0]["level"] == L.BAD
+
+
+def test_the_loop_the_boards_the_steps_and_the_chores():
+    hb = _hb(at_epoch=NOW - 3 * 3600, step_fail={"nba": "TimeoutError: build ran out of time"},
+             boards={"nfl": {"ok": False, "note": "kept last board", "at_epoch": NOW - 5 * 3600,
+                             "truth": {"checked": 600, "count": 3, "by_check": {"FLOOR": 3}}}},
+             chores={"daily": {"stuck": True, "step": "export", "running_s": 7200},
+                     "settle": {"done_epoch": NOW - 20 * 3600}})
+    found = L.problems(hb, now=NOW)
+    got = _parts(found)
+    assert ("loop", L.BAD) in got and ("step_fail", L.BAD) in got
+    nfl = [p["what"] for p in found if p["part"] == "boards.nfl"]
+    assert any("build failed" in w for w in nfl) and any("last rebuilt" in w for w in nfl)
+    assert any("3 of 600 claims fail (FLOOR 3)" in w for w in nfl)
+    assert ("chores.daily", L.BAD) in got and ("chores.settle", L.BAD) in got
+
+
+def test_the_weekly_jobs_and_the_deep_refit_round():
+    weekly = {"backupzip": {"ended": "2026-11-28T00:43:36", "exit": None},
+              "lab": {"ended": "2026-12-08T02:34:12", "exit": 1, "last": "lab: Traceback"},
+              "chemfit": {"ended": "2026-12-02T00:44:23", "cut_off": True, "last": "cut off"},
+              "chartfill": {"ended": "2026-10-01T00:00:00"},
+              "deepfit": {"ended": "2026-12-08T02:30:41", "exit": None,
+                          "round": {"round": "2026-11-30", "left": ["nfl", "cbb"],
+                                    "part_way": ["cbb (temperatures cut off after 5 min)"]}}}
+    found = L.problems(_hb(weekly=weekly), now=NOW)
+    got = _parts(found)
+    assert ("weekly.backupzip", L.BAD) in got, "a missed backup is bad"
+    assert ("weekly.lab", L.BAD) in got and ("weekly.chemfit", L.WARN) in got
+    assert not any(p["part"] == "weekly.chartfill" for p in found), "on demand, never late"
+    deep = [p for p in found if p["part"] == "weekly.deepfit"]
+    assert deep and deep[0]["level"] == L.WARN and "still owes nfl, cbb after 8 days" in deep[0]["what"], deep
+    weekly["deepfit"]["round"]["round"] = "2026-11-20"
+    deep = [p for p in L.problems(_hb(weekly=weekly), now=NOW) if p["part"] == "weekly.deepfit"]
+    assert deep[0]["level"] == L.BAD
+
+
+def test_espn_the_sims_the_disk_and_the_box():
+    hb = _hb(espn_doors={"site.api.espn.com": {"status": 403}, "site.web.api.espn.com": {"status": 403}},
+             simgame_nba={"at": "2026-12-07T06:50:13", "result": "played", "outs": 2, "out_left": 1,
+                          "out_kept_n": 1, "zones": "unmeasured"},
+             disk_free_gb=2.5, box={"cpus": 1, "load": [3.5, 3.4, 3.3]})
+    found = L.problems(hb, now=NOW)
+    got = _parts(found)
+    assert ("espn_doors", L.BAD) in got
+    assert ("simgame_nba", L.BAD) in got and any("ruled out" in p["what"] for p in found)
+    assert any(p["part"] == "simgame_nba" and "last ran" in p["what"] for p in found)
+    assert any(p["part"] == "simgame_nba" and "never been measured" in p["what"] for p in found)
+    assert ("disk_free_gb", L.BAD) in got and ("box", L.WARN) in got
+    # one door refusing while the other answers: to watch, the readers use the other
+    one = L.problems(_hb(espn_doors={"site.api.espn.com": {"status": 403}, "site.web.api.espn.com": {"status": 200}}),
+                     now=NOW)
+    assert ("espn_doors", L.WARN) in _parts(one)
+
+
+def test_the_box_behind_the_branch_a_new_part_and_a_reader_that_fails():
+    found = L.problems(_hb(), now=NOW, expect="c70ed760")
+    assert ("commit", L.WARN) in _parts(found)
+    found = L.problems(_hb(something_new={"x": 1}), now=NOW)
+    assert any(p["part"] == "something_new" and "nothing checks" in p["what"] for p in found)
+    found = L.problems(_hb(boards="not a dict"), now=NOW)
+    assert any(p["part"] == "boards" and "could not read" in p["what"] for p in found)
+    assert L.problems({}, now=NOW)[0]["level"] == L.BAD
+
+
+def test_the_box_writes_its_feeds_and_its_own_problems():
+    src = (ROOT / "launch.py").read_text(encoding="utf-8")
+    i = src.index("def _feeds_public")
+    feeds = src[i:src.index("\ndef ", i + 10)]
+    assert "_inj.cache_age_s(lg)" in feeds and 'copy_age(f"espn_news_{lg}.json")' in feeds
+    assert 'hb["problems"] = _live_problems(hb)' in src and '"feeds": _feeds_public(),' in src
+    i = src.index("def _live_problems")
+    body = src[i:src.index("\ndef ", i + 10)]
+    assert "livecheck.problems({k: v for k, v in hb.items() if k != \"problems\"})" in body
+    # the check's own read: one public file, a plain name
+    assert L.URL == "https://qellysbook.com/data/heartbeat.json" and L.AGENT == "qellys-check/1.0"
+
+
+def test_the_command_says_it_and_exits_on_a_bad_one(tmp_path=None):
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "hb.json"
+        f.write_text(json.dumps(_hb(feeds={"injuries": {"nfl": 6 * 86400}}, at_epoch=NOW)), encoding="utf-8")
+        out = subprocess.run([sys.executable, "-m", "engine.livecheck", "--file", str(f)], cwd=ROOT,
+                             capture_output=True, text=True, timeout=60)
+    assert out.returncode == 1, out.stdout + out.stderr
+    assert "live check:" in out.stdout and "nfl injury board" in out.stdout
+
+
+def test_the_status_page_leads_with_them():
+    node = shutil.which("node") or "/opt/node22/bin/node"
+    if not Path(node).exists():
+        print("      (skipped: no node)")
+        return
+    js = (ROOT / "web" / "js" / "more.js").read_text(encoding="utf-8")
+    i, j = js.index("const LIVE_LEVEL = "), js.index("function buildsCardHTML(")
+    hb = {"problems": [{"part": "feeds.injuries", "level": "bad", "what": "The nfl injury board is 6.0 days old.",
+                        "look": "engine/sources/espninjuries.py"},
+                       {"part": "box", "level": "warn", "what": "The box is overloaded."}],
+          "feeds": {"injuries": {"nfl": 6 * 86400, "nba": 300, "mlb": 9 * 86400}, "news": {"nfl": 600}},
+          "seasons": {"over": ["mlb", "wnba"]}}
+    code = ("const escapeHtml = (s) => String(s);\n"
+            "const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;\n"
+            "const ageText = (s) => `${Math.round(s / 3600)}h`;\n" + js[i:j]
+            + f"\nconst hb = {json.dumps(hb)};\nconsole.log(JSON.stringify([problemsCardHTML(hb), feedsCardHTML(hb),"
+            " problemsCardHTML({}), feedsCardHTML({})]));")
+    out = subprocess.run([node, "-e", code], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    probs, feeds, none1, none2 = json.loads(out.stdout)
+    assert "Needs attention" in probs and "1 thing wrong" in probs and "1 thing to watch" in probs
+    assert '<span class="st-v st-bad">The nfl injury board is 6.0 days old.</span>' in probs
+    assert "look at engine/sources/espninjuries.py" in probs and 'class="st-v st-warn"' in probs
+    assert "Injury reports and news" in feeds and "injuries read 144h ago" in feeds and "st-bad" in feeds
+    assert "the board and the Injuries page read this old copy" in feeds and "MLB" not in feeds
+    assert none1 == "" and none2 == ""
+    # the verdict hears a bad problem, and both cards sit under it
+    assert 'wrong.length\n        ? ["warn", `Running, but ${plural(wrong.length, "thing")}' in js
+    assert "${problemsCardHTML(hb)}\n    ${buildsCardHTML(hb)}\n    ${feedsCardHTML(hb)}" in js
+    css = (ROOT / "web" / "css" / "styles.css").read_text(encoding="utf-8")
+    assert ".st-row.st-problem { grid-template-columns: minmax(0, 1fr); gap: 2px; }" in css
+
+
+def test_the_routines_doc_runs_the_live_check_and_every_browser_file():
+    """docs/ROUTINES.md keeps the scheduled checks' prompts verbatim: the nightly one runs every browser file (the
+    October list named 14 of 175) and the live check, and fixes what it finds; the weekly one reads the week's jobs."""
+    doc = (ROOT / "docs" / "ROUTINES.md").read_text(encoding="utf-8")
+    i = doc.index("## Routine 1 — Nightly code health check")
+    nightly = doc[i:doc.index("## Routine 2 — Weekly deep sweep")]
+    weekly = doc[doc.index("## Routine 2 — Weekly deep sweep"):doc.index("## The mechanised part")]
+    assert "QB_BROWSER_TESTS=1 python3\n   run_tests.py --browser" in nightly
+    assert "python3 -m engine.livecheck --expect" in nightly and "If the cause is in the code, fix it" in nightly
+    assert "tests/test_the_live_check_reads_every_part.py" in nightly
+    assert "python3 -m engine.livecheck --json" in weekly and "docs/RUN_NEXT.md" in weekly
+    assert "test_every_page_opens_clean.py" not in nightly, "the browser files are run whole, not listed"
+
+
+if __name__ == "__main__":
+    fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
+    fails = 0
+    for fn in fns:
+        try:
+            fn()
+            print(f"  ok  {fn.__name__}")
+        except Exception as exc:  # noqa: BLE001
+            fails += 1
+            import traceback
+            traceback.print_exc()
+            print(f"FAIL  {fn.__name__}: {exc!r}")
+    print(f"\n{len(fns) - fails} tests passed.")
+    sys.exit(1 if fails else 0)

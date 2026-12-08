@@ -4537,6 +4537,53 @@ function kalshiCardHTML(hb) {
     ${row("Record", k.record || "—", "off", "won-lost, settled by Kalshi")}</div>`;
 }
 
+/* WHAT IS WRONG, SAID BY THE BOX ITSELF (2026-12-08; Ethan: "I see a lot of the time it'll say some shit didn't run
+   or something's not working, but it didn't fix it"). The box reads its own heartbeat with engine/livecheck every
+   cycle and writes what is wrong into it (`problems`): each with how long, and where in the code to look. The bad ones
+   lead; the ones to watch follow. The nightly code check reads the same list off the live site and fixes what code
+   can fix. */
+const LIVE_LEVEL = { bad: ["st-bad", "Needs fixing"], warn: ["st-warn", "To watch"] };
+function problemsCardHTML(hb) {
+  const list = Array.isArray(hb && hb.problems) ? hb.problems.filter((p) => p && p.what) : [];
+  if (!list.length) return "";
+  const rows = list.map((p) => {
+    const [cls, word] = LIVE_LEVEL[p.level] || LIVE_LEVEL.warn;
+    return `<div class="st-row st-problem"><span class="st-k">${escapeHtml(word)}</span>
+      <span class="st-v ${cls}">${escapeHtml(p.what)}</span><span class="st-sub">${
+        escapeHtml(p.look ? `look at ${p.look}` : "")}</span></div>`;
+  }).join("");
+  const bad = list.filter((p) => p.level === "bad").length;
+  return `<div class="section-title">Needs attention
+      <span class="sub">— ${escapeHtml(bad ? `${plural(bad, "thing")} wrong` : "nothing broken")}${
+        list.length > bad ? escapeHtml(`, ${plural(list.length - bad, "thing")} to watch`) : ""}, as the box reads its
+        own heartbeat.</span></div>
+    <div class="card st-card">${rows}</div>`;
+}
+
+/* THE INJURY REPORTS AND THE NEWS, HOW OLD (2026-12-08). From 2 to 8 December ESPN refused the box and the injury
+   boards were served six days old; only the Injuries page's own banner said so. Each league in season, its injury
+   board's age and its news's (the heartbeat's `feeds`): past six hours an injury board reads stale. */
+const FEED_LABEL = { nfl: "NFL", cfb: "College football", nba: "NBA", cbb: "College basketball", nhl: "NHL",
+  mlb: "MLB", wnba: "WNBA" };
+function feedsCardHTML(hb) {
+  const f = (hb && hb.feeds) || {}, inj = f.injuries || {}, news = f.news || {};
+  const over = new Set(((hb && hb.seasons) || {}).over || []);
+  const lgs = Object.keys(FEED_LABEL).filter((lg) => !over.has(lg) && (inj[lg] != null || news[lg] != null));
+  if (!lgs.length) return "";
+  const rows = lgs.map((lg) => {
+    const a = inj[lg], n = news[lg];
+    const stale = a != null && a > 6 * 3600;
+    return `<div class="st-row"><span class="st-k">${escapeHtml(FEED_LABEL[lg])}</span>
+      <span class="st-v ${a == null ? "st-off" : stale ? "st-bad" : "st-good"}">${
+        a == null ? "no injury report kept" : `injuries read ${escapeHtml(ageText(a))} ago`}</span>
+      <span class="st-sub">${n == null ? "" : escapeHtml(`news ${ageText(n)} ago`)}</span>${
+        stale ? `<span class="st-why">${escapeHtml("the board and the Injuries page read this old copy")}</span>` : ""}</div>`;
+  }).join("");
+  return `<div class="section-title">Injury reports and news
+      <span class="sub">— how long since each league’s last good read.</span></div>
+    <div class="card st-card">${rows}</div>`;
+}
+
 function buildsCardHTML(hb) {
   if (!hb) return "";
   const runs = hb.boards || {};
@@ -4645,17 +4692,23 @@ async function renderStatus() {
     || beatAge > Math.max(900, 3 * Math.max(hb.interval_s || 0, hb.cycle_p50_s || 0));
   const late = STATUS_BOARDS.filter(([f], i) => !stamps[i].missing
     && lateFor(f, stamps[i].at ? Date.now() - stamps[i].at : null) && !offseason(f));
+  // and what the box itself finds wrong (engine/livecheck, 2026-12-08): a bad one keeps the verdict from reading good
+  const wrong = (Array.isArray(hb && hb.problems) ? hb.problems : []).filter((p) => p && p.level === "bad");
   const verdict = loopDead
     ? ["bad", "The refresh loop is not running — boards below are frozen where it stopped."]
     : late.length
       ? ["warn", `Running, but ${plural(late.length, "board")} ${late.length === 1 ? "is" : "are"} behind: ${
           late.slice(0, 4).map(([, l]) => l).join(", ")}${late.length > 4 ? "…" : ""}.`]
-      : ["good", "Everything is running and every board is current."];
+      : wrong.length
+        ? ["warn", `Running, but ${plural(wrong.length, "thing")} ${wrong.length === 1 ? "needs" : "need"} fixing: see below.`]
+        : ["good", "Everything is running and every board is current."];
   host.innerHTML = `
     <div class="st-verdict st-${verdict[0]}" role="status">${escapeHtml(verdict[1])}</div>
     <details class="st-mech"><summary>How this is measured</summary>
       <div class="about-lede"><p>${beat} ${cycle}</p></div></details>
+    ${problemsCardHTML(hb)}
     ${buildsCardHTML(hb)}
+    ${feedsCardHTML(hb)}
     ${kalshiCardHTML(hb)}
     <div class="section-title">Every published board</div>
     <div class="card st-card">${STATUS_BOARDS.map((b, i) => row(b, stamps[i])).join("")}</div>
