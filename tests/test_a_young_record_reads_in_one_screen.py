@@ -80,12 +80,20 @@ def test_the_settled_list_never_counts_below_the_verdict():
     assert "Nothing settled yet" in _run("recRecentSection([], 0)")
 
 
-def test_under_the_floor_the_rest_folds_behind_three_summaries():
-    i = APP.index("  const receipts = calendar\n")
-    body = APP[i:APP.index("\n  `;", i)]
-    assert body.count("foldOpen(") == 3 and body.count("foldClose") == 3
-    assert "+ verdict + ridingNote + unstaked + small + monthCard" in body
-    assert body.index("${foldClose}\n    ${recRecentSection(") < body.index("recRecentSection(") + 1
+def test_under_the_floor_the_rest_folds_behind_its_summaries():
+    # The tabs since 8 December 2026: under the floor the Overview keeps the calendar, this month's card and the
+    # settled bets open and folds the running P&L; Picks folds Most Likely and Pick of the Day, the Over/Under picks
+    # keeping their own sample; More's panels are each a chip away already.
+    i = APP.index("async function renderRecord(")
+    body = APP[i:APP.index("\nfunction _recordRooms(", i)]
+    ov = body[body.index("  const overview = "):]
+    ov = ov[:ov.index(";\n")]
+    assert ov.count("foldOpen(") == 1 and ov.count("foldClose") == 1
+    assert (ov.index("+ ridingNote + unstaked + small + monthCard") < ov.index('foldOpen("The running P&amp;L")')
+            < ov.index("recAnalytics(") < ov.index("+ foldClose") < ov.index("recRecentSection("))
+    picks = body[body.index("  const picks = "):]
+    picks = picks[:picks.index(";\n")]
+    assert picks.count("foldOpen(") == 1 and picks.index("+ foldClose") < picks.index("+ ouBook")
     # The count of the record the page leads with (recPageCurve: a league staking nothing yet, its Most Likely).
     assert "const underFloor = (pc.o.settled || 0) < recNeed;" in APP
     assert 'const foldOpen = (what) => !underFloor ? "" :' in APP

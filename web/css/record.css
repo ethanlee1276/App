@@ -460,6 +460,37 @@
 /* All leagues in one table: the kind under its league, the share under its count. */
 .rec-gp-table td:first-child b { font-weight: 700; }
 .rec-gp-kind, .rec-gp-pct { display: block; font-size: var(--fs-xs); color: var(--text-mute); font-weight: 400; }
+/* EVERY KIND IN ONE LIST, A TAP OPENS ONE (record.js gpKindsHTML, 8 December 2026): a row a kind under its family's
+   or its league's total, four columns that line up row to row, and the open kind's card under its row. */
+.gp-kinds { margin: 6px 0 4px; border-radius: var(--radius-lg); background: var(--panel); overflow: hidden; }
+.gp-kinds-head, .gp-fam, .gp-kind { display: grid; grid-template-columns: minmax(0, 1fr) 74px 60px 74px; gap: 8px;
+  align-items: start; padding: 10px 12px; }
+.gp-kinds-head { padding-top: 9px; padding-bottom: 9px; color: var(--text-mute); font-size: var(--fs-2xs); font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; border-bottom: var(--hairline) solid var(--border); }
+.gp-kinds-head span:not(:first-child), .gp-k-n, .gp-k-u { text-align: right; font-variant-numeric: tabular-nums; }
+.gp-fam { padding-top: 14px; color: var(--brand-2); font-size: var(--fs-xs); font-weight: 800; letter-spacing: .06em;
+  text-transform: uppercase; border-bottom: var(--hairline) solid var(--border-soft); }
+.gp-fam .gp-k-n, .gp-fam .gp-k-u { letter-spacing: 0; text-transform: none; }
+.gp-kind { width: 100%; margin: 0; background: none; border: 0; border-bottom: var(--hairline) solid var(--border-soft);
+  border-radius: 0; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.gp-kind:hover { background: var(--fill-subtle); }
+.gp-kind:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.gp-kind.on { background: color-mix(in oklab, var(--brand) 10%, transparent); }
+.gp-k-name b { font-weight: 600; }
+.gp-fam .gp-k-n { color: var(--text); }
+/* the chevron says the row opens; it turns when it has */
+.gp-kind .gp-k-name b::after { content: "›"; display: inline-block; margin-left: 8px; color: var(--text-mute);
+  font-weight: 700; transform: rotate(90deg); transition: transform .15s ease; }
+.gp-kind.on .gp-k-name b::after { transform: rotate(-90deg); }
+.gp-k-name i { display: block; font-style: normal; font-weight: 400; font-size: var(--fs-xs); color: var(--text-mute); }
+.gp-k-u { font-weight: 700; }
+.gp-k-u.pos { color: var(--good); }
+.gp-k-u.neg { color: var(--bad); }
+.gp-kind-card { padding: 4px 8px 12px; border-bottom: var(--hairline) solid var(--border-soft); }
+.gp-kind-card .rec-gp.in-list { margin: 0; }
+.rec-show-btn { margin: 8px 0 4px; }
+.card > .rec-show-btn { margin: 8px 12px 12px; }
+@media (prefers-reduced-motion: reduce) { .gp-kind .gp-k-name b::after { transition: none; } }
 
 /* THE RECEIPTS' ONE POINTER (RECDUP1, js/record.js recReceiptsOnce): where a league's flat lists of picks and
    tickets stood, a sentence with a link in it, drawn as a team's name is (.team-link). */
@@ -476,3 +507,35 @@
 .rec-sim-stats li { display: flex; flex-direction: column; gap: 2px; }
 .rec-sim-stats b { font-size: 1.05rem; }
 .rec-sim-stats span { font-size: var(--fs-xs); color: var(--text-mute); line-height: var(--lh-tight); }
+
+/* THE MORE TAB'S CHIPS (record.js recMoreHTML, 8 December 2026): the working under the record, a chip a panel, in a
+   row that wraps so every chip is in sight. */
+.rec-more-chips { margin: 2px 0 16px; }
+
+/* THE RECORD PAGE'S SUMMARY (record.js recordTableHTML, 8 December 2026): one hero, the record the page leads with,
+   and one table with a row a record, in place of seven ringed tiles. */
+.rec-hero {
+  display: grid; gap: 2px; padding: 14px 16px;
+  border: var(--hairline) solid transparent; border-radius: var(--radius-lg); background: var(--panel);
+}
+.rec-hero .rh-k { color: var(--brand-2); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .08em;
+  text-transform: uppercase; }
+.rec-hero .rh-u { font-family: var(--font-mono); font-size: var(--fs-2xl); font-weight: 800; line-height: var(--lh-tight);
+  font-variant-numeric: tabular-nums; }
+.rec-hero .rh-u.pos, .rec-books-t td.pos { color: var(--good); }
+.rec-hero .rh-u.neg, .rec-books-t td.neg { color: var(--bad); }
+.rec-hero .rh-sub { color: var(--text-mute); font-size: var(--fs-sm); }
+.rec-books-t { border-radius: var(--radius-lg); background: var(--panel); overflow: hidden; }
+.rec-books-t td { vertical-align: top; }
+/* the name column carries a line or two under the name, so it wraps (`.agate` keeps a name on one line) */
+.agate.rec-books-t td:first-child { white-space: normal; max-width: none; overflow: visible; }
+.rec-books-t td b { display: block; }
+.rec-books-t .rbt-wl, .rec-books-t .rbt-note { display: block; color: var(--text-mute); font-size: var(--fs-2xs);
+  font-weight: 400; }
+.rec-books-t td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.rec-books-t + .rec-also, .rec-hero + .rec-also { margin-top: 0; }
+.rec-also > summary { padding: 10px 14px; border-radius: var(--radius-lg); background: var(--panel); cursor: pointer;
+  color: var(--text); font-weight: 700; font-size: var(--fs-sm); }
+.rec-also > summary span { color: var(--text-mute); font-weight: 400; margin-left: 4px; }
+.rec-also[open] > summary { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.rec-also[open] > .rec-books-t { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }

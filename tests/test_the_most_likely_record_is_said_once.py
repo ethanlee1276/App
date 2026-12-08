@@ -34,7 +34,8 @@ def _fn(src, name):
 
 
 def test_the_top_tile_is_the_one_record():
-    assert 'tile("Most Likely · tracked for its hit rate", wl(lo)' in APP, "the one Most Likely record"
+    # Its row in the Record page's table since 8 December 2026 (record.js recTableRow).
+    assert 'likely: ["Most Likely", `tracked for its hit rate' in REC, "the one Most Likely record"
     board = _fn(REC, "recBoardSection")
     assert 'line("All tiers"' not in board and "bd.total" not in board, "no total of the tiers"
     card = _fn(REC, "recLikelySection")

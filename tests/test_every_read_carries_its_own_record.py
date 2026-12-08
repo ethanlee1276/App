@@ -120,7 +120,8 @@ def test_a_report_opens_each_section_on_its_record_once():
 
 def test_the_record_page_draws_how_our_reports_did_for_the_league_in_scope():
     rec = (ROOT / "web" / "js" / "record.js").read_text(encoding="utf-8")
-    assert "    + (scoped ? recFactsSlot(scope) : \"\")\n" in rec
+    # On the Game reports tab since 8 December 2026, beside the reports' own picks.
+    assert '  const reports = reportPicks + (scoped ? recFactsSlot(scope) : "");\n' in rec
     assert 'return `<div class="rec-facts" data-rec-facts="${escapeAttr(scope)}"></div>`;' in rec
     assert "  bindSubtabs(host);\n  recFactsMount(host);\n" in rec
     # ...and, once the games are listed, the tab's flat lists of the same picks and tickets give way to them

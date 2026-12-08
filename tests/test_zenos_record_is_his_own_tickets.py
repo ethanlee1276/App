@@ -569,8 +569,11 @@ def _js():
 
 def test_the_record_page_draws_the_card_and_the_site_has_the_page():
     src = _js()
-    i = src.index("const receipts = calendar")
-    assert "recZenoSection(d.zeno, scope, _zenoTixRec)" in src[i:i + 600], src[i:i + 600]
+    # Zeno's record is the Record page's More tab's last chip since 8 December 2026 (_recordRooms).
+    i = src.index("const rooms = {")
+    assert "zeno: recZenoSection(d.zeno, scope, _zenoTixRec)," in src[i:i + 600], src[i:i + 600]
+    rooms = src[src.index("function _recordRooms("):]
+    assert '["zeno", "Zeno’s record", rooms.zeno],' in rooms[:rooms.index("\n}\n")]
     assert '"zeno"' in src[src.index("const VIEW_ORDER"):src.index("const VIEW_ORDER") + 900]
     wall = src[src.index("const WALL_OPEN"):src.index("];", src.index("const WALL_OPEN"))]
     assert '"zeno"' in wall, "the picks page is behind the paywall"

@@ -18,6 +18,12 @@ process grade, the era, what counts as a tracked bet); and last the
 working, is there an edge at all. Built once in renderRecord; the rooms
 add nothing around it.
 
+THE TABS (8 December 2026): the spine is the Overview tab's (the week,
+the calendar, its caveats, the running P&L, the settled picks), and every
+other record has a tab of its own in one order on every scope: Game
+reports, Parlays, Picks, Sim Games, and More, whose first chip is the
+verdict with how it is measured and, last, the edge test.
+
 Run directly: `python3 tests/test_record_spine.py`
 """
 
@@ -30,70 +36,94 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = app_js()
 
 
-def _receipts():
-    i = APP.index("const receipts = calendar")
-    return APP[i:APP.index("\n  `;", i)]
+def _render_body():
+    i = APP.index("async function renderRecord(")
+    return APP[i:APP.index("\nfunction _recordRooms(", i)]
 
 
-ORDER = [
-    "const receipts = calendar",
-    "recLikelySection(scoped ?",
-    "+ verdict + ridingNote + unstaked + small",
-    "recBookSections(d.book_records, scope)",
+def _rooms():
+    i = APP.index("function _recordRooms(")
+    return APP[i:APP.index("\n}\n", i)]
+
+
+def _overview():
+    body = _render_body()
+    i = body.index("  const overview = ")
+    return body[i:body.index(";\n", i)]
+
+
+# THE TABS (8 December 2026; Ethan: "add more pages and all that shit to make it more organized and neat, so a user
+# can go through and clearly see the record for anything they want"). The spine is the Overview's now, and every
+# other record has a tab of its own, the same tabs in the same order on every scope.
+OVERVIEW = [
+    "weekRecapHTML(d.weekly_recap, scope)",
+    "+ calendar",
+    "+ ridingNote + unstaked + small + monthCard",
     "recAnalytics(pc.curve",
-    "recSplitsSection(pc.o, !!scoped)",
     "recRecentSection(src.recent || [], o.settled)",
-    "How this is measured",
-    '<div class="rec-process-row">',
-    "recEpochHTML(d, src)",
-    'recDisclosure("What counts as a tracked bet"',
-    "${edgePanel}",
 ]
+TABS = ['["receipts", "Overview",', '["reports", "Game reports",', '["parlays", "Parlays",', '["picks", "Picks",',
+        '["sims", "Sim Games",', '["more", "More",']
+CHIPS = ['["verdict", "The verdict",', '["books", "By book",', '["calibration", "Calibration",',
+         '["learning", "What it learned",', '["market", "Model vs market",', '["products", "Side books",',
+         '["zeno", "Zeno’s record",']
 
 
-def test_the_room_reads_in_one_order_on_every_scope():
-    body = _receipts()
-    at = [body.index(m) for m in ORDER]
-    assert at == sorted(at), [m for m, a in zip(ORDER, at)]
+def test_the_overview_reads_in_one_order_on_every_scope():
+    body = _overview()
+    at = [body.index(m) for m in OVERVIEW]
+    assert at == sorted(at), [m for m, a in zip(OVERVIEW, at)]
     assert "const calendar = recCalendarsHTML(src, likelyCal, reportCal);" in APP
 
 
-def test_the_calendar_is_the_first_thing_in_the_room():
-    body = _receipts()
-    head = body[:body.index("verdict")]
-    assert "calendar" in head and "recLikelySection" in head
-    # Nothing draws before the calendar: the string starts with it.
-    assert body.startswith("const receipts = calendar\n")
+def test_the_calendar_is_the_first_record_in_the_first_room():
+    """The week's summary, then the calendar: nothing else draws before it."""
+    body = _overview()
+    assert body.startswith("  const overview = weekRecapHTML(d.weekly_recap, scope)\n    + calendar\n"), body[:200]
+    rooms = _rooms()
+    assert rooms.index('["receipts", "Overview",') < rooms.index("rooms.overview") < rooms.index('["reports",')
 
 
-def test_the_rooms_add_nothing_around_the_string():
+def test_every_record_has_its_tab_in_one_order():
+    rooms = _rooms()
+    at = [rooms.index(t) for t in TABS]
+    assert at == sorted(at), [t for t, a in zip(TABS, at)]
+    more = rooms[rooms.index("const more = recMoreHTML(["):rooms.index('return subtabbedHTML("record", [')]
+    at = [more.index(c) for c in CHIPS]
+    assert at == sorted(at), [c for c, a in zip(CHIPS, at)]
+
+
+def test_the_rooms_add_nothing_around_the_strings():
     """Prefixing the Most Likely record and appending the pooled book
     sections in `_recordRooms` is how the two scopes came to read in two
-    orders. One call each, both inside `receipts`."""
-    i = APP.index("function _recordRooms(")
-    rooms = APP[i:APP.index("\nfunction ", i + 10)]
-    assert "     receipts]," in rooms
+    orders. One call each, built in renderRecord."""
+    rooms = _rooms()
     assert "recLikelySection(" not in rooms and "recBookSections(" not in rooms
     assert APP.count("recLikelySection(scoped ?") == 1
     assert APP.count("recBookSections(d.book_records, scope)") == 1
-    assert "the calendar, the verdict, every settled pick" in rooms
+    for k in ("overview", "reports", "parlays", "picks", "verdict", "books", "zeno"):
+        assert f"rooms.{k}" in rooms, k
 
 
-def test_the_notes_qualify_the_verdict_not_the_curve():
-    """The unstaked-picks note and the small-sample note are caveats on
-    the headline; they sat under the process row, a screen away from the
-    number they qualify."""
-    body = _receipts()
-    assert body.index("+ verdict + ridingNote + unstaked + small") < body.index("recBookSections(")
-    assert "${unstaked}" not in body and "${small}" not in body, "a note is drawn twice"
+def test_the_notes_qualify_the_record_under_the_calendar():
+    """The riding note, the unstaked-picks note and the small-sample note
+    are caveats on the headline; they sit under the calendar, the first
+    numbers in the first room, once each."""
+    body = _overview()
+    assert body.index("+ calendar") < body.index("+ ridingNote + unstaked + small") < body.index("recAnalytics(")
+    assert "${unstaked}" not in _render_body() and "${small}" not in _render_body(), "a note is drawn twice"
 
 
 def test_the_measurement_block_has_a_heading_and_sits_before_the_working():
-    body = _receipts()
-    i = body.index("How this is measured")
-    assert 'icon("scale", 15)' in body[i - 120:i]
-    assert "what counts as a tracked bet" in body[i:i + 300]
-    assert body.index("recRecentSection") < i < body.index('<div class="rec-process-row">') < body.index("${edgePanel}")
+    body = _render_body()
+    i = body.index("const measured = `")
+    m = body[i:body.index("`;", i)]
+    j = m.index("How this is measured")
+    assert 'icon("scale", 15)' in m[max(0, j - 120):j]
+    assert "what counts as a tracked bet" in m[j:j + 300]
+    assert j < m.index('<div class="rec-process-row">') < m.index("recEpochHTML(d, src)") \
+        < m.index('recDisclosure("What counts as a tracked bet"') < m.index("${edgePanel}")
+    assert "verdict: verdict + measured," in body, "the verdict, then how it is measured: the More tab's first chip"
 
 
 if __name__ == "__main__":

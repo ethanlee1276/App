@@ -163,9 +163,9 @@ def test_the_headline_reads_the_window_from_the_scopes_own_curve():
             '        : (src.overall || {}).rule ? "Our record"\n'
             '        : String((src.overall || {}).label || "Edge picks").split(" · ")[0]} · last ${winDays} days` },') in body, \
         "a window names the book in view — the edge picks, or a league's own (UFC's fights)"
-    assert '(src.recent || []).filter((r) => String((r || {}).date || "") >= from), { parts: true })' in body, \
+    assert '(src.recent || []).filter((r) => String((r || {}).date || "") >= from), { parts: true, table: true })' in body, \
         "the form dots are the window's own"
-    assert ": recordRibbonsHTML(dAll, o, src.recent, { parts: true });" in body, "no window, or an empty one: the whole record"
+    assert ": recordRibbonsHTML(dAll, o, src.recent, { parts: true, table: true });" in body, "no window, or an empty one: the whole record"
     j = body.rindex("host.innerHTML = scopeBar + winBar")
     tail = body[j:j + 400]
     assert tail.index("rec-ribbons") < tail.index("winNote") < tail.index("_recordRooms("), \

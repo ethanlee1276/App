@@ -2796,7 +2796,7 @@ async function mountEChartsAnalytics(root) {
    the document once; the mounts are no-ops when nothing is waiting. */
 document.addEventListener("click", (e) => {
   if (!e.target.closest) return;
-  if (!e.target.closest("[data-subtab], .nav-btn, .sport-btn, .tb-item")) return;
+  if (!e.target.closest("[data-subtab], [data-rec-more], .nav-btn, .sport-btn, .tb-item")) return;
   setTimeout(() => {
     try { mountEChartsPanels(); mountEChartsAnalytics(); } catch (err) {}
   }, 60);

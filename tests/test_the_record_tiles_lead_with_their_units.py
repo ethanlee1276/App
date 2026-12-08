@@ -14,10 +14,12 @@ FN = APP[APP.index("function recordRibbonsHTML("):APP.index("\nfunction zenoWhoH
 def test_every_tile_leads_with_its_units_and_says_its_roi_under_them():
     assert "tile(k, wl(ev), units(u), tone(u), `${roiBig(roi)} · ${ev.settled} graded · ${bits}`" in FN
     assert "tile(lead, wl(ov), units(u), tone(u),\n             `${roiBig(roi)} · ${ov.settled} settled${tracked}`" in FN
-    assert '"Edge picks · on the price ladder", wl(eb), units(u), tone(u),\n                    `${roiBig(roi)} · ' in FN
-    assert '"Most Likely · tracked for its hit rate", wl(lo), units(lu), tone(lu),' in FN
-    assert "`${Math.round(hit * 1000) / 10}% hit · ${lo.settled} graded${need} · units at its paper stakes`" in FN
-    assert '"As placed · before the Oct 31 stake rule", wl(po), units(u), tone(u),' in FN
+    # The Edge picks alone, Most Likely and the record as placed are the Record page's rows since 8 December 2026,
+    # units first there too (record.js recordTableHTML), and Most Likely's hit rate in its return column.
+    rec = (ROOT / "web" / "js" / "record.js").read_text(encoding="utf-8")
+    table = rec[rec.index("function recTableRow("):rec.index("\n/* The rooms of the Record page.")]
+    assert "<th class=\"num\">Units</th><th class=\"num\">Return</th>" in table
+    assert "if (r.hit != null) row.ret = `${Math.round(r.hit * 1000) / 10}% hit`;" in table
     assert "tile(k, wl(cb), units(u), tone(u),\n             `${roiBig(roi)} · model " in FN
     assert "zun == null ? money : units(zun)" in FN and "`${roi}${zu}${zenoMoney(zo.staked || 0)} risked" in FN
     assert "roiBig(roi), tone(roi)" not in FN, "no tile leads with its ROI any more"

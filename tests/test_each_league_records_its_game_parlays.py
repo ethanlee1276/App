@@ -141,18 +141,22 @@ def test_the_record_ships_it_for_the_record_page_alone():
     assert set(broken) == {"error"}, "a failure never breaks the export"
 
 
-def test_it_sits_above_the_folds_with_the_reports_own_record():
-    # The reports' book, then the Over/Under page's (8 December 2026), then the receipts that draw both.
-    assert "parlays: d.game_parlay_record }, scoped ? scope : \"\");\n  const ouBook = recOverUnderBook(" in RECORD
-    assert "recent: d.overunder_recent }, scoped ? scope : \"\");\n  const receipts = calendar" in RECORD
-    i = RECORD.index("const receipts = calendar")
-    block = RECORD[i:RECORD.index("+ foldClose", i)]
-    gp = block.index("    + reportBook\n")
-    ou = block.index("    + ouBook\n")
-    facts = block.index("    + (scoped ? recFactsSlot(scope) : \"\")\n")
-    fold = block.index('+ foldOpen("Most Likely, Pick of the Day and Zeno")')
-    assert gp < ou < facts < fold, "neither waits on the main book's floor"
+def test_each_has_a_tab_of_its_own_and_waits_on_no_fold():
+    # 8 December 2026 (Ethan: "add tabs or something so that's easier to navigate"): the reports' picks on Game
+    # reports beside their fact check, their parlays on Parlays, the Over/Under picks on Picks (_recordRooms). None
+    # waits on the main book's floor: each keeps its own sample.
+    i = RECORD.index("const reportPicks = recReportPicksBook(")
+    block = RECORD[i:RECORD.index("const rooms = {", i)]
+    assert 'const parlayBook = recParlayBook({ parlays: d.game_parlay_record }, scoped ? scope : "");' in block
+    assert 'const reports = reportPicks + (scoped ? recFactsSlot(scope) : "");' in block
     assert block.count("recFactsSlot(") == 1, "the reports' fact check is drawn once"
+    picks = block[block.index("const picks = "):]
+    assert picks.index("+ foldClose") < picks.index("+ ouBook"), "the Over/Under picks never wait on the floor"
+    assert "foldOpen" not in block[:block.index("const overview = ")], "neither book sits in a fold"
+    assert "parlays: parlayBook," in RECORD
+    rooms = RECORD[RECORD.index("function _recordRooms("):]
+    rooms = rooms[:rooms.index("\n}\n")]
+    assert rooms.index("rooms.reports") < rooms.index("rooms.parlays") < rooms.index("rooms.picks")
 
 
 def _node(body):
@@ -212,18 +216,25 @@ def test_a_league_sees_its_tickets_legs_and_markets():
     assert mlb == "" and broken == "" and none == "", "nothing to show draws nothing"
 
 
-def test_all_leagues_get_one_table_in_the_sites_order():
+def test_all_leagues_get_one_list_in_the_sites_order():
     rec = parlayledger.game_parlay_record(_journal())
     got = _node(f"return recReportBook({{ parlays: {json.dumps(rec)} }}, '');")
     if got is None:
         return
-    assert "<table class=\"agate rec-gp-table\">" in got and "pick a league above" in got
     import re
-    rows = got.split("<tr>")[2:]
-    assert [re.search(r"<b>(\w+)</b>", r).group(1) for r in rows] == ["NFL", "NFL", "NHL"], "the site's league order"
-    assert 'class="rec-gp-kind">Three-leg parlays<' in rows[0] and 'class="rec-gp-kind">Touchdown pairs<' in rows[1]
-    assert '1 of 3<span class="rec-gp-pct">33%</span>' in rows[0] and '5 of 8<span class="rec-gp-pct">63%</span>' in rows[0]
-    assert len(re.findall(r"<th[ >]", got)) == 4, "four columns fit a phone"
+    assert 'class="gp-kinds" data-gp-list="all"' in got and "pick a league above" in got
+    heads = re.findall(r'<div class="gp-fam"><span class="gp-k-name">(\w+)</span>', got)
+    assert heads == ["NFL", "NHL"], ("the site's league order, a head a league", heads)
+    rows = re.findall(r'data-gp-kind="(\w+):(\w+)"', got)
+    assert rows == [("nfl", "three"), ("nfl", "scorers"), ("nhl", "three")], rows
+    nfl3 = got[got.index('data-gp-kind="nfl:three"'):got.index('data-gp-card="nfl:three"')]
+    assert "<b>Three-leg parlays</b>" in nfl3 and "<b>Touchdown pairs</b>" in got
+    assert '1 of 3<span class="rec-gp-pct">33%</span>' in nfl3 and '5 of 8<span class="rec-gp-pct">63%</span>' in nfl3
+    head = got[got.index('class="gp-kinds-head"'):]
+    assert head[:head.index("</div>")].count("<span>") == 4, "four columns fit a phone"
+    # A tap opens one kind: every card is in the page, closed until its row is tapped.
+    assert got.count('class="gp-kind-card"') == 3 and got.count('" hidden>') >= 3
+    assert 'aria-expanded="false"' in nfl3
 
 
 def test_the_styles_are_written_for_it():

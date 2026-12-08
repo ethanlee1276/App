@@ -30971,6 +30971,9 @@ function everythingTotals(base, parts) {
 function recordRibbonsHTML(rec, ov, recent, opts) {
   ov = ov || {};
   const parts = !!(opts || {}).parts;
+  // THE RECORD PAGE'S SUMMARY (record.js recordTableHTML, 8 December 2026): with `table` the same records come back as
+  // one hero and one table; every branch below files its record (the page names and notes it) as well as its tile.
+  const rows = [];
   const z = (rec || {}).zeno || {};
   const zo = z.overall || {};
   const sign = (v) => (v >= 0 ? "+" : MINUS);
@@ -31036,6 +31039,8 @@ function recordRibbonsHTML(rec, ov, recent, opts) {
     tiles.push(f.thin ? thinTile(k, ev, f, "")
       : tile(k, wl(ev), units(u), tone(u), `${roiBig(roi)} · ${ev.settled} graded · ${bits}`, "", rate(ev),
              roiRing(roi)));
+    rows.push({ k: "ev", t: ev, f, name: k });
+    EVERYTHING_PARTS.forEach(([pk, w]) => rows.push({ k: "part", t: (evParts || {})[pk], name: w }));
   }
   const lead = ev && ev.settled
     ? (staked ? "The picks we stake · on their own" : String(ov.label || "Edge picks · graded in public")
@@ -31049,15 +31054,14 @@ function recordRibbonsHTML(rec, ov, recent, opts) {
     tiles.push(f.thin ? thinTile(lead, ov, f, dots(recent, "status"))
       : tile(lead, wl(ov), units(u), tone(u),
              `${roiBig(roi)} · ${ov.settled} settled${tracked}`, dots(recent, "status"), rate(ov)));
+    rows.push({ k: "lead", t: ov, f, name: lead, staked, inMain: !!(ev && ev.settled) });
   }
   /* The Edge board alone, where the record above also carries a league's
      staked Most Likely picks and so differs from it. */
   const eb = (rec || {}).edge_board;
-  if (parts && staked && eb && eb.settled && !sameTally(eb, ov)) {
-    const roi = eb.roi == null ? null : Number(eb.roi), u = Number(eb.net_units || 0);
-    tiles.push(tile("Edge picks · on the price ladder", wl(eb), units(u), tone(u),
-                    `${roiBig(roi)} · ${eb.settled} settled`, "", rate(eb)));
-  }
+  // The parts below are the Record page's alone, and it draws them as rows of its table (record.js recordTableHTML,
+  // 8 December 2026), never as tiles.
+  if (parts && staked && eb && eb.settled && !sameTally(eb, ov)) rows.push({ k: "edge", t: eb });
   /* THE MOST LIKELY HALF, EACH PICK ONCE (ledger pooled_report.likely):
      the one board's picks and the Most Likely list's own, a pick on both
      counted once, at its staked row. Drawn where the page asks for the
@@ -31069,28 +31073,17 @@ function recordRibbonsHTML(rec, ov, recent, opts) {
     /* TRACKED FOR ITS HIT RATE (engine/stakeplan): the number it is judged
        on is how often it hits against what its prices need — the reason it
        wins bets and not money, said on the tile. */
-    const hit = rate(lo), be = lo.breakeven == null ? null : Number(lo.breakeven);
-    const need = be == null ? "" : ` · needs ${Math.round(be * 1000) / 10}% at ${trueMinus(`${lo.avg_price > 0 ? "+" : ""}${lo.avg_price}`)}`;
-    const lu = Number(lo.net_units || 0);
-    tiles.push(tile("Most Likely · tracked for its hit rate", wl(lo), units(lu), tone(lu),
-                    `${Math.round(hit * 1000) / 10}% hit · ${lo.settled} graded${need} · units at its paper stakes`,
-                    "", hit));
-  } else if (parts && lo && lo.settled) {
-    const f = recFloor(rec, lo);
-    const roi = lo.roi == null ? null : Number(lo.roi), u = Number(lo.net_units || 0);
-    const k = "Most Likely · every pick once";
-    tiles.push(f.thin ? thinTile(k, lo, f, "")
-      : tile(k, wl(lo), units(u), tone(u), `${roiBig(roi)} · ${lo.settled} settled · paper and staked`, "", rate(lo)));
-  }
+    const be = lo.breakeven == null ? null : Number(lo.breakeven);
+    rows.push({ k: "likely", t: lo, hit: rate(lo),
+                need: be == null ? "" : ` · needs ${Math.round(be * 1000) / 10}% at ${trueMinus(`${lo.avg_price > 0 ? "+" : ""}${lo.avg_price}`)}` });
+  } else if (parts && lo && lo.settled) rows.push({ k: "likely1", t: lo, f: recFloor(rec, lo) });
   /* The edge board and the Most Likely board as one — the pooled journal,
      named, with the two halves it adds on the tile. */
   const po = (rec || {}).pooled_overall;
   if (po && po.settled && staked && parts && !sameTally(po, ov)) {
     /* AS PLACED: every pick at the stake it carried before the rule, Most
        Likely included — the receipts, kept one line from the record. */
-    const roi = po.roi == null ? null : Number(po.roi), u = Number(po.net_units || 0);
-    tiles.push(tile("As placed · before the Oct 31 stake rule", wl(po), units(u), tone(u),
-                    `${roiBig(roi)} · ${po.settled} settled · every pick at the stake it carried`, "", rate(po)));
+    rows.push({ k: "placed", t: po });
   } else if (po && po.settled && !staked && !sameTally(po, ov) && !(parts && sameTally(po, lo))) {
     const f = recFloor(rec, po);
     const roi = po.roi == null ? null : Number(po.roi), u = Number(po.net_units || 0);
@@ -31100,6 +31093,7 @@ function recordRibbonsHTML(rec, ov, recent, opts) {
       : " · each pick counted once";
     tiles.push(f.thin ? thinTile(k, po, f, "")
       : tile(k, wl(po), units(u), tone(u), `${roiBig(roi)} · ${po.settled} settled${split}`, "", rate(po)));
+    rows.push({ k: "pooled", t: po, f, note: split });
   }
   /* EVERYTHING WE'VE BET (engine/zeno.combined): the model's picks and
      Zeno's own tickets in one line — third, with the split on the tile,
@@ -31118,6 +31112,7 @@ function recordRibbonsHTML(rec, ov, recent, opts) {
       : tile(k, wl(cb), units(u), tone(u),
              `${roiBig(roi)} · model ${part(cb.split.model)} · Zeno ${part(cb.split.zeno)}${unitNote(cb.unit_dollars)}`,
              "", rate(cb), roiRing(roi)));
+    rows.push({ k: "combined", t: cb, f, note: `model ${part(cb.split.model)} · Zeno ${part(cb.split.zeno)}${unitNote(cb.unit_dollars)}` });
   }
   if (zo.settled) {
     const pr = Number(zo.profit || 0);
@@ -31142,8 +31137,11 @@ function recordRibbonsHTML(rec, ov, recent, opts) {
                     tone(zun == null ? pr : zun), `${roi}${zu}${zenoMoney(zo.staked || 0)} risked · ${zo.settled} settled${zo.open ? ` · ${zo.open} open` : ""}${asOfNote}${
                       zeno ? ` · ${pikkitBadgeHTML("check it on Pikkit")}` : ""}`,
                     dots(z.recent, "result"), rate(zo), zo.roi == null ? "" : roiRing(zo.roi)));
+    rows.push({ k: "zeno", t: zo, u: zun, money, label: z.label, zeno, note: zun == null ? "" : `${money}${unitNote(z.unit_dollars)}`,
+                asOf: asOfNote });
   }
-  return tiles.join("");
+  // The Record page's hero and table (record.js recordTableHTML: the page that asks for it holds it).
+  return (opts || {}).table && typeof recordTableHTML === "function" ? recordTableHTML(rows) : tiles.join("");
 }
 
 /* WHO ZENO IS (audit V-5): a name with no introduction beside the model's

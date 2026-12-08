@@ -452,10 +452,13 @@ def test_the_edge_panel_is_the_last_thing_in_the_room():
     visitor and the record they came for."""
     js = _js()
     body = _fn(js, "async function renderRecord(")
-    i = body.index("const receipts = calendar")
-    tail = body[i:]
-    assert "verdict + edgePanel" not in tail, "the panel leads again"
-    assert tail.index("recRecentSection") < tail.index("${edgePanel}")
+    # Since 8 December 2026 the verdict and how the record is measured are the More tab's first chip, the edge
+    # panel last in it.
+    i = body.index("const measured = `")
+    measured = body[i:body.index("`;", i)]
+    assert measured.rstrip().endswith("${edgePanel}"), "the panel is the last thing in its chip"
+    assert "verdict: verdict + measured," in body
+    assert "verdict + edgePanel" not in body, "the panel leads again"
 
 
 # --- the tiles that were overlapping -------------------------------------

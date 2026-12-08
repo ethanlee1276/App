@@ -204,7 +204,9 @@ def test_the_record_page_draws_the_reports_picks_and_parlays_in_one_section():
     assert "Jahmyr Gibbs to score a touchdown" in nfl_html and "Amon-Ra St. Brown over 6.5 Receptions" in nfl_html
     assert "Jaylen Brown" not in nfl_html, "the league's own picks"
     assert "Three-leg parlays" in nfl_html and "Touchdown pairs" in nfl_html, "and its parlays and pairs"
-    assert "none of it is staked or added into the books’ totals" in nfl_html
+    # Since 8 December 2026 the main record adds the reports' own picks, their parlays and the SGPX in, once each.
+    assert "The Record page’s main record counts each pick and ticket" in nfl_html and "once: a card pick" in nfl_html
+    assert "none of it is staked or added into the books’ totals" not in nfl_html
     assert "Picks · every league" in pooled_html and "Touchdown and goal-scorer picks" in pooled_html
     assert "Picks, league by league" in pooled_html and "Parlays and pairs, league by league" in pooled_html
     league_rows = pooled_html[pooled_html.index("Picks, league by league"):pooled_html.index("Parlays and pairs")]
@@ -228,8 +230,9 @@ def test_the_record_page_draws_the_reports_picks_and_parlays_in_one_section():
     assert part.index("Our picks") < part.index("Matchup reads") < part.index("Earlier picks, every kind together")
     assert "Fades" not in part, "a kind with nothing graded has no row"
     assert "By where the report showed it" not in old_only and lone == "", "a split is two rows or more"
-    assert "const reportBook = recReportBook({ rep: scoped ? (d.report_by_sport || {})[scope] : d.report," in RECORD
-    assert "    + reportBook\n" in RECORD
+    # The Record page draws the picks on its Game reports tab and the parlays on its Parlays tab (8 December 2026).
+    assert "const reportPicks = recReportPicksBook({ rep: scoped ? (d.report_by_sport || {})[scope] : d.report," in RECORD
+    assert 'const reports = reportPicks + (scoped ? recFactsSlot(scope) : "");' in RECORD
     assert "recReportSection" not in RECORD, "drawn once, above the folds, not again inside one"
     css = (ROOT / "web" / "css" / "record.css").read_text(encoding="utf-8")
     assert ".rec-report .rr-pos { color: var(--good);" in css and ".rec-rp-head {" in css

@@ -1242,7 +1242,18 @@ function gpSettledTicketHTML(t, kind, sport) {
   { sport, home, away, final: t.final || null, date: day });
 }
 
-function gpBlockHTML(b, kind, sport) {
+//: A kind's newest tickets drawn before the rest wait behind a button.
+const GP_TIX_SHOWN = 3;
+/* THE FIRST ROWS, THE REST ONE TAP AWAY (8 December 2026): a list's first `n` rows drawn, the rest in the page behind
+   one button that says how many (a kind's newest tickets, the Most Likely record's markets). `words`: [one, many]. */
+function recShowFirst(rows, n, words) {
+  if (rows.length <= n) return rows.join("");
+  const more = rows.length - n;
+  return `${rows.slice(0, n).join("")}<div class="rec-hidden-rows" hidden>${rows.slice(n).join("")}</div>
+    <button type="button" class="btn more-picks rec-show-btn" data-rec-show>Show ${more} more ${
+      more === 1 ? words[0] : words[1]}</button>`;
+}
+function gpBlockHTML(b, kind, sport, opts) {
   const legs = b.legs || {};
   const one = legs.once && legs.once.graded ? legs.once : null;
   const L = one || legs;
@@ -1312,7 +1323,7 @@ function gpBlockHTML(b, kind, sport) {
   /* THE NEWEST TICKETS, SETTLED AS THE SCREENSHOT DRAWS THEM (step ACC; app.js settledTicketHTML): the game,
      how the ticket went and its legs' tally, the units at the price the record took, then each leg in its box,
      green when it won and red when it lost, over the game's final and day (engine/ledger._recent_finals). */
-  const recent = (b.recent || []).map((t) => {
+  const tix = (b.recent || []).map((t) => {
     if (typeof settledTicketHTML === "function") return gpSettledTicketHTML(t, kind, sport);
     const won = t.status === "won";
     const pnl = t.pnl_units || 0;
@@ -1328,9 +1339,14 @@ function gpBlockHTML(b, kind, sport) {
       <span class="rl-pnl ${toneOf(pnl)}">${tlUnits(pnl)}</span>
       <span class="pl-legs">${gpLegsHTML(t.legs)}</span>
     </div>`;
-  }).join("");
-  return `<div class="card rec-report rec-gp">
-      <div class="rr-head">${escapeHtml(gpKindWord(kind, sport))}${b.since ? ` <span class="rr-mute">· since ${escapeHtml(gpDay(b.since))}</span>` : ""}</div>
+  });
+  // THE NEWEST THREE, THE REST A TAP AWAY (8 December 2026): eight tickets a kind, each with its legs, ran 2,000 to
+  // 3,500 px a kind on a phone. The three newest are drawn; the rest wait behind one button.
+  const recent = recShowFirst(tix, GP_TIX_SHOWN, ["ticket", "tickets"]);
+  // In the kinds' list the row above names the kind and its start (gpKindRowHTML), so the card does not.
+  const inList = !!(opts || {}).inList;
+  return `<div class="card rec-report rec-gp${inList ? " in-list" : ""}">
+      ${inList ? "" : `<div class="rr-head">${escapeHtml(gpKindWord(kind, sport))}${b.since ? ` <span class="rr-mute">· since ${escapeHtml(gpDay(b.since))}</span>` : ""}</div>`}
       ${b.paper && b.paper.note ? `<p class="rec-gp-close">${escapeHtml(b.paper.note)}</p>` : ""}
       <div class="stats rec-kpis">${tiles}</div>${close}${rebuilt}${madeUp}${byClass}${byTier}${everyLine}
       ${markets ? `<div class="rr-head">Legs by market</div>${markets}` : ""}
@@ -1350,57 +1366,108 @@ function gpOneSetHTML(blocks) {
   return n > 0 ? `<p class="rec-gp-close">One set a game: the parlays each report carried when its game
       started. Versions the board replaced before a game began aren’t counted.</p>` : "";
 }
-/* EACH FAMILY'S TOTAL, ONCE (8 December 2026). The main record's tile names the game parlays and the SGPX by
-   their units (engine/ledger.everything_parts: every kind of each, one set a game), and their sections below come
-   kind by kind, so the tile's "SGPX +36.0u" met "SGPX parlays +11.65u" first and read as a different number. Where
-   a family's sections start, its kinds together are said once, at the tile's one decimal. */
-const GP_FAMILIES = [["All game parlays together", ["three", "two", "scorers"]],
-                     ["All SGPX parlays together", GP_KINDS.filter((k) => k.startsWith("sgpx"))]];
-function gpFamilyLine(mine, kinds, word) {
+/* EACH FAMILY'S TOTAL, ONCE (8 December 2026). The main record names the game parlays and the SGPX by their units
+   (engine/ledger.everything_parts: every kind of each, one set a game), and their kinds below come one by one, so the
+   top's "SGPX +36.0u" met "SGPX parlays +11.65u" first and read as a different number. Where a family's kinds start,
+   its kinds together are said once, at the top's one decimal: the head of its rows (gpKindsHTML). */
+const GP_FAMILIES = [["Game parlays", ["three", "two", "scorers"]],
+                     ["SGPX parlays", GP_KINDS.filter((k) => k.startsWith("sgpx"))]];
+// A family's kinds together, once two of them have graded tickets: {n, w, u}.
+function gpFamilyTotal(mine, kinds) {
   const bs = kinds.map((k) => mine[k]).filter((b) => b && b.graded);
-  if (bs.length < 2) return "";
+  if (bs.length < 2) return null;
   const add = (f) => bs.reduce((sum, b) => sum + Number(b[f] || 0), 0);
-  const n = add("graded"), w = add("wins"), u = add("net_units");
-  const r = Math.round(u * 10) / 10;
-  return `<p class="rec-gp-close" data-gp-family>${escapeHtml(word)}: ${w} of ${n} ${n === 1 ? "ticket" : "tickets"} hit ·
-    <span class="${toneOf(u)}">${trueMinus(`${r > 0 ? "+" : ""}${(r === 0 ? 0 : r).toFixed(1)}u`)}</span>, as the
-    record at the top counts them.</p>`;
+  return { n: add("graded"), w: add("wins"), u: add("net_units") };
 }
-// The parlays half: a league's cards (gpBlockHTML), or on All one table of every league.
+// Units at the main record's one decimal ("+30.0u"; a zero carries no sign).
+function gpUnits1(u) {
+  const r = Math.round(Number(u || 0) * 10) / 10;
+  return trueMinus(`${r > 0 ? "+" : ""}${(r === 0 ? 0 : r).toFixed(1)}u`);
+}
+/* EVERY KIND IN ONE LIST, A TAP OPENS ONE (8 December 2026; Ethan: "I feel like you have to scroll a lot to see like the
+   same game parlay records, any of that shit on any sport. So maybe we should add tabs or something so that's easier
+   to navigate"). A league's kinds stood card under card, each with its tiles, notes, legs by market and newest
+   tickets: 37,000 px down the NFL's record on a phone. Now each kind is one row (tickets hit, units, legs hit) under
+   its family's total, or on All under its league's, and a tap on a row opens that kind's card under it, one at a
+   time. The page keeps which is open (`_recKindOpen`) until it is closed. */
+const _recKindOpen = {};
+function gpKindRowHTML(id, sp, k, b) {
+  const key = `${sp}:${k}`, on = _recKindOpen[id] === key;
+  const legs = b.legs || {};
+  const L = legs.once && legs.once.graded ? legs.once : legs;
+  const name = gpKindWord(k, sp);
+  const sub = [b.since ? `since ${gpDay(b.since)}` : "", b.open ? `${b.open} open` : ""].filter(Boolean).join(" · ");
+  const said = b.graded ? `${b.wins || 0} of ${b.graded} tickets hit, ${gpUnits1(b.net_units)}` : "none graded yet";
+  return `<button type="button" class="gp-kind${on ? " on" : ""}" data-gp-kind="${key}" aria-expanded="${on}"
+      aria-label="${escapeHtml(`${name}: ${said}`)}">
+      <span class="gp-k-name"><b>${escapeHtml(name)}</b>${sub ? `<i>${escapeHtml(sub)}</i>` : ""}</span>
+      <span class="gp-k-n">${gpShare(b.wins || 0, b.graded || 0)}</span>
+      <span class="gp-k-u ${b.graded ? toneOf(b.net_units) : ""}">${b.graded ? gpUnits1(b.net_units) : "—"}</span>
+      <span class="gp-k-n">${gpShare(L.won || 0, L.graded || 0)}</span>
+    </button>
+    <div class="gp-kind-card" data-gp-card="${key}"${on ? "" : " hidden"}>${gpBlockHTML(b, k, sp, { inList: true })}</div>`;
+}
+// groups: [[head, sum ({n, w, u} or null), [[sport, kind, block], ...]], ...]
+function gpKindsHTML(id, groups) {
+  const head = ([word, sum]) => `<div class="gp-fam"><span class="gp-k-name">${escapeHtml(word)}</span>${sum
+    ? `<span class="gp-k-n">${gpShare(sum.w, sum.n)}</span><span class="gp-k-u ${toneOf(sum.u)}">${gpUnits1(sum.u)}</span>`
+    : ""}</div>`;
+  return `<div class="gp-kinds" data-gp-list="${id}">
+      <div class="gp-kinds-head" aria-hidden="true"><span>Kind</span><span>Tickets hit</span><span>Units</span><span>Legs
+        hit</span></div>
+      ${groups.map((g) => head(g) + g[2].map(([sp, k, b]) => gpKindRowHTML(id, sp, k, b)).join("")).join("")}
+    </div>
+    <p class="rec-gp-close">Tap a kind for its newest tickets, its legs by market and how each was made up.</p>`;
+}
+/* A tap on a kind opens its card and closes the one open before it; a tap on the open one closes it. The row stays
+   under the finger: a card closing above it would otherwise pull it up the page. And a list's rows past its first
+   wait behind a button (recShowFirst). One listener for every list the page draws (none where there is no page). */
+if (typeof document !== "undefined") document.addEventListener("click", (e) => {
+  const more = e.target.closest && e.target.closest("[data-rec-show]");
+  if (more) {
+    const rest = more.previousElementSibling;
+    if (rest) rest.hidden = false;
+    more.remove();
+    return;
+  }
+  const b = e.target.closest && e.target.closest(".gp-kind[data-gp-kind]");
+  const box = b && b.closest("[data-gp-list]");
+  if (!box) return;
+  const was = b.getAttribute("aria-expanded") === "true", key = b.dataset.gpKind;
+  const y0 = b.getBoundingClientRect().top;
+  _recKindOpen[box.dataset.gpList] = was ? "" : key;
+  box.querySelectorAll(".gp-kind[data-gp-kind]").forEach((x) => {
+    const on = !was && x === b;
+    x.classList.toggle("on", on);
+    x.setAttribute("aria-expanded", String(on));
+  });
+  box.querySelectorAll("[data-gp-card]").forEach((c) => { c.hidden = was || c.dataset.gpCard !== key; });
+  const dy = b.getBoundingClientRect().top - y0;
+  if (Math.abs(dy) > 1) window.scrollBy(0, dy);
+});
+// The parlays half: a league's kinds, family by family, or on All every league's, league by league.
 function gpParlaysHTML(rec, scope) {
   if (!rec || typeof rec !== "object" || rec.error) return "";
   if (scope) {
     const mine = rec[scope] || {};
     const kinds = GP_KINDS.filter((k) => mine[k] && (mine[k].graded || mine[k].open));
     if (!kinds.length) return "";
-    const said = new Set();
-    return gpOneSetHTML(kinds.map((k) => mine[k])) + kinds.map((k) => {
-      const fam = GP_FAMILIES.find(([, ks]) => ks.includes(k));
-      const head = fam && !said.has(fam[0]) ? (said.add(fam[0]), gpFamilyLine(mine, fam[1], fam[0])) : "";
-      return head + gpBlockHTML(mine[k], k, scope);
-    }).join("");
+    const groups = GP_FAMILIES.map(([word, ks]) => [word, gpFamilyTotal(mine, ks),
+      kinds.filter((k) => ks.includes(k)).map((k) => [scope, k, mine[k]])]).filter((g) => g[2].length);
+    return gpOneSetHTML(kinds.map((k) => mine[k])) + gpKindsHTML(scope, groups);
   }
-  const rows = [];
   // The site's own league order (SPORT_META), any league it does not list last.
   const order = Object.keys(typeof SPORT_META === "object" ? SPORT_META : {});
   const rank = (sp) => (order.includes(sp) ? order.indexOf(sp) : order.length);
-  Object.keys(rec).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).forEach((sp) => GP_KINDS.forEach((k) => {
-    const b = (rec[sp] || {})[k];
-    if (!b || !b.graded) return;
-    const legs = b.legs || {};
-    // The league and its kind in one cell, so four columns fit a phone.
-    rows.push(`<tr><td><b>${escapeHtml(typeof lgCode === "function" ? lgCode(sp) : sp.toUpperCase())}</b>
-      <span class="rec-gp-kind">${escapeHtml(gpKindWord(k, sp))}</span></td>
-      <td class="num">${gpShare(b.wins, b.graded)}</td>
-      <td class="num ${toneOf(b.net_units)}">${tlUnits(b.net_units)}</td>
-      <td class="num">${gpShare(legs.won || 0, legs.graded || 0)}</td></tr>`);
-  }));
-  if (!rows.length) return "";
+  const groups = Object.keys(rec).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map((sp) => {
+    const kinds = GP_KINDS.filter((k) => ((rec[sp] || {})[k] || {}).graded);
+    return [typeof lgCode === "function" ? lgCode(sp) : sp.toUpperCase(), gpFamilyTotal(rec[sp] || {}, kinds),
+            kinds.map((k) => [sp, k, rec[sp][k]])];
+  }).filter((g) => g[2].length);
+  if (!groups.length) return "";
   return `<div class="rr-head rec-rp-head">Parlays and pairs, league by league</div>
     ${gpOneSetHTML(Object.values(rec).flatMap((kinds) => GP_KINDS.map((k) => (kinds || {})[k])))}
-    <div class="ev-scroll"><table class="agate rec-gp-table"><thead><tr><th>League</th>
-      <th class="num">Tickets hit</th><th class="num">Units</th><th class="num">Legs hit</th></tr></thead>
-      <tbody>${rows.join("")}</tbody></table></div>`;
+    ${gpKindsHTML("all", groups)}`;
 }
 
 /* THE GAME REPORT PICKS AND PARLAYS (2026-11-16). Ethan: "on the record page I
@@ -1557,10 +1624,42 @@ function recReportBook(x, scope) {
       <span class="sub">— ${scope ? `every pick and parlay our ${name} game reports posted, graded pick by pick, ticket by
         ticket and leg by leg` : "every pick and parlay our game reports posted, in every league; pick a league above for its own"}</span></div>
     ${picks}${leagues}${parlays}
-    <p class="rec-gp-note">Every pick a game report posts (its picks card, its matchup reads, its breakout candidates and
-      fades) counts a flat 0.1 unit; every parlay and pair counts one unit at the least price its card said to take, once
-      all its legs are final. A leg is graded off the same result as the single pick; a void or a push is neither a hit
-      nor a miss. A report’s card pick is a Most Likely pick too, so none of it is staked or added into the books’ totals.</p>`;
+    <p class="rec-gp-note">${RP_PICKS_NOTE} ${GP_TICKETS_NOTE} The Record page’s main record counts each pick and ticket
+      once: a card pick is a Most Likely pick too and counts there, and the rest are added in as the game reports’ own
+      picks, their parlays and the SGPX.</p>`;
+}
+/* HOW THEY COUNT, SAID UNDER EACH (8 December 2026). The note under the reports' book said "none of it is staked or
+   added into the books’ totals" after the main record had begun adding the reports' own picks, every game's parlays and
+   the SGPX in (engine/ledger.everything_parts): the record at the top of the page counts each once now, and says so. */
+const RP_PICKS_NOTE = "Every pick a game report posts (its picks card, its matchup reads, its breakout candidates and "
+  + "fades) counts a flat 0.1 unit, graded once its game is final; a void or a push is neither a hit nor a miss.";
+const GP_TICKETS_NOTE = "Every parlay and pair counts one unit at the least price its card said to take, once all its "
+  + "legs are final; a leg is graded off the same result as the single pick.";
+/* THE RECORD PAGE'S TWO TABS OF THEM (8 December 2026): the reports' picks on Game reports, beside the fact check of
+   each finished game, and their parlays with the SGPX on Parlays (_recordRooms). The Report Picks page's own Record
+   tab keeps both under one heading (recReportBook). */
+function recReportPicksBook(x, scope) {
+  const o = x || {};
+  const picks = rpPicksHTML(o.rep, scope, o.recent || []);
+  if (!picks) return "";
+  const leagues = scope ? "" : rpLeaguePicksHTML(o.bySport);
+  return `<div class="section-title"><span class="st-ico">${icon("ticket", 15)}</span>The Game Report Picks
+      <span class="sub">— ${scope ? `every pick our ${escapeHtml(recLg(scope))} game reports posted, graded pick by pick`
+        : "every pick our game reports posted, in every league; pick a league above for its own"}</span></div>
+    ${picks}${leagues}
+    <p class="rec-gp-note">${RP_PICKS_NOTE} The record at the top counts each pick once: a card pick is a Most Likely
+      pick too and counts there, and the rest are the game reports’ own picks.</p>`;
+}
+function recParlayBook(x, scope) {
+  const parlays = gpParlaysHTML((x || {}).parlays, scope);
+  if (!parlays) return "";
+  return `<div class="section-title"><span class="st-ico">${icon("ticket", 15)}</span>Game Parlays and SGPX
+      <span class="sub">— ${scope ? `every parlay our ${escapeHtml(recLg(scope))} game reports and the SGPX posted`
+        : "every parlay our game reports and the SGPX posted, league by league; pick a league above for its own"},
+        graded ticket by ticket and leg by leg</span></div>
+    ${parlays}
+    <p class="rec-gp-note">${GP_TICKETS_NOTE} A void or a push is neither a hit nor a miss. The record at the top adds
+      them in as two lines, the game parlays and the SGPX.</p>`;
 }
 
 /* THE OVER/UNDER PAGE'S OWN BOOK (engine/overunder.journal, 7 December 2026). Every pick the page posts is on
@@ -1737,13 +1836,17 @@ function recLikelySection(lk, scope) {
       <span class="rl-pnl ${d.enough === false ? "" : toneOf(d.roi)}"${d.enough === false
         ? ` title="${d.n} settled — too few to read either way"` : ""}>${d.roi >= 0 ? "+" : ""}${(d.roi * 100).toFixed(1)}%</span>
     </div>`;
-  const markets = Object.entries(lk.by_market || {}).map(([m, d]) => {
-    // Every market by side since step AIX; a game's winner and its spread are said by team, so they keep one row.
-    const sides = m === "moneyline" || m === "spread" ? [] : Object.entries(d.sides || {});
-    return sides.length
-      ? sides.map(([sd, x]) => mkRow(`${escapeHtml(marketWord(m))} · ${sideWord(m, sd)}`, x)).join("")
-      : mkRow(escapeHtml(marketWord(m)), d);
-  }).join("");
+  // The markets with the most settled picks first, eight rows drawn and the rest behind a button (8 December 2026:
+  // the NFL's 28 rows ran 1,300 px, every league's 64 nearly 3,000); a market's sides stay together.
+  const marketRows = Object.entries(lk.by_market || {})
+    .sort((a, b) => Number((b[1] || {}).n || 0) - Number((a[1] || {}).n || 0)).flatMap(([m, d]) => {
+      // Every market by side since step AIX; a game's winner and its spread are said by team, so they keep one row.
+      const sides = m === "moneyline" || m === "spread" ? [] : Object.entries(d.sides || {});
+      return sides.length
+        ? sides.map(([sd, x]) => mkRow(`${escapeHtml(marketWord(m))} · ${sideWord(m, sd)}`, x))
+        : [mkRow(escapeHtml(marketWord(m)), d)];
+    });
+  const markets = recShowFirst(marketRows, 8, ["row", "rows"]);
   const shelfBar = (Object.values(lk.by_market || {})[0] || {}).needed || 40;
   /* BY PRICE (ledger likely_report `by_price`, step AIW; Ethan's answer, 29 November 2026: "3, C"): the list marks
      a pick whose price needs a bigger chance to break even than ours, "Priced above our number"; here, how those
@@ -3576,8 +3679,10 @@ function recFactsMount(host) {
 function recReceiptsOnce(host, facts, games) {
   if (!games || !facts.isConnected) return;
   // The pointer once, after the last block (walk 8, 2026-11-18: the NFL tab said it three times running, under
-  // the picks, the three-leg parlays and the touchdown pairs), naming what the blocks above it held.
-  const flats = [...host.querySelectorAll("[data-rec-flat]")];
+  // the picks, the three-leg parlays and the touchdown pairs), naming what the blocks above it held. Only the
+  // blocks in the fact check's own tab (8 December 2026): the Parlays tab keeps each kind's newest three.
+  const room = (facts.closest && facts.closest(".subgroup")) || host;
+  const flats = [...room.querySelectorAll("[data-rec-flat]")];
   const picks = flats.some((el) => el.dataset.recFlat === "picks");
   const tickets = flats.some((el) => el.dataset.recFlat !== "picks");
   const what = picks && tickets ? "picks and tickets" : picks ? "picks" : "tickets";
@@ -4004,41 +4109,49 @@ async function renderRecord() {
       to read (${pc.o.settled || 0} of the ${recNeed} settled bets the record needs)</summary>`;
   const foldClose = underFloor ? "</details>" : "";
   const monthCard = underFloor ? recMonthCard(src, scopeName) : "";
-  /* THE GAME REPORTS' OWN RECORDS COME FIRST, ABOVE THE FOLDS (2026-11-16): "The
-     Game Report Picks and Parlays" (recReportBook) and the reports' fact check
-     each have their own sample, so neither waits on the main book's floor.
-     Ethan: "we wanna see if the legs and the parlays we recommend are hitting". */
-  const reportBook = recReportBook({ rep: scoped ? (d.report_by_sport || {})[scope] : d.report,
-                                     bySport: d.report_by_sport, recent: d.report_recent,
-                                     parlays: d.game_parlay_record }, scoped ? scope : "");
+  /* THE RECORD PAGE'S TABS (8 December 2026; Ethan: "go through the record pages again and reorganize them and
+     remove what needs to be removed ... add more pages and all that shit to make it more organized and neat, so a user
+     can go through and clearly see the record for anything they want. I feel like you have to scroll a lot to see like
+     the same game parlay records, any of that shit on any sport. So maybe we should add tabs"). One room held every
+     record the page keeps, one under another: 51,000 px down the NFL's at a phone's width, 37,000 of it the parlays'
+     eleven kinds. Each record has its own tab now, the same tabs in the same order on every scope (_recordRooms):
+
+       Overview       what happened: the week, the calendar, the running P&L, every settled bet
+       Game reports   the reports' own picks, and how each finished game's report held up
+       Parlays        every game parlay and SGPX ticket, kind by kind (gpKindsHTML: a tap opens one)
+       Picks          the Most Likely board by tier, its record, Pick of the Day, the Over/Under picks
+       Sim Games      the sims' record
+       More           the verdict and the working under the record, a chip each
+
+     The game reports' records keep their own samples, so neither waits on the main book's floor (2026-11-16; Ethan:
+     "we wanna see if the legs and the parlays we recommend are hitting"). */
+  const reportPicks = recReportPicksBook({ rep: scoped ? (d.report_by_sport || {})[scope] : d.report,
+                                           bySport: d.report_by_sport, recent: d.report_recent }, scoped ? scope : "");
+  const parlayBook = recParlayBook({ parlays: d.game_parlay_record }, scoped ? scope : "");
   const ouBook = recOverUnderBook({ rep: scoped ? (d.overunder_by_sport || {})[scope] : d.overunder,
                                      bySport: d.overunder_by_sport, recent: d.overunder_recent }, scoped ? scope : "");
-  const receipts = calendar
-    + reportBook
-    + ouBook
-    + (scoped ? recFactsSlot(scope) : "")
-    /* ZENO'S RECORD — a person's real tickets, beside the model's picks
-       and never inside them. Its own store, its own block, its own card:
-       two provenances that shared a number would make both worthless.
-       Scoped to a league when that league has rows; pooled on "All". */
-    + foldOpen("Most Likely, Pick of the Day and Zeno")
-    + recZenoSection(d.zeno, scope, _zenoTixRec)
-    + recPotdClaims(d.potd_claims, scoped ? scope : "")
-    + recPotdSection(scoped ? (d.potd_by_sport || {})[scope] : d.potd,
-                     scope, d.potd_recent || [], d.potd_days)
+  // ONE SPINE, CALENDAR FIRST (2026-09-08), what happened in the order a reader asks: the days, then the running
+  // total, then every settled bet.
+  const overview = weekRecapHTML(d.weekly_recap, scope)
+    + calendar
+    + ridingNote + unstaked + small + monthCard
+    + foldOpen("The running P&amp;L")
+    + recAnalytics(pc.curve, pc.o, ((d.model_eras || {}).eras) || [])
+    + foldClose
+    + recRecentSection(src.recent || [], o.settled);
+  const reports = reportPicks + (scoped ? recFactsSlot(scope) : "");
+  // The board by tier first: the paper record under it says "The board's other picks are scored by tier above".
+  const picks = foldOpen("Most Likely and Pick of the Day")
     + recBoardSection(scoped ? (d.board_by_sport || {})[scope] : d.board, scope)
     + recLikelySection(scoped ? (d.likely_by_sport || {})[scope] : d.likely,
                        scope)
+    + recPotdSection(scoped ? (d.potd_by_sport || {})[scope] : d.potd,
+                     scope, d.potd_recent || [], d.potd_days)
+    + recPotdClaims(d.potd_claims, scoped ? scope : "")
     + foldClose
-    + verdict + ridingNote + unstaked + small + monthCard
-    + foldOpen("By book, the running P&amp;L and the splits")
-    + recBenchNote(d.staked, scope)
-    + recBookSections(d.book_records, scope) + `
-    ${recAnalytics(pc.curve, pc.o, ((d.model_eras || {}).eras) || [])}
-    ${recSplitsSection(pc.o, !!scoped)}
-    ${foldClose}
-    ${recRecentSection(src.recent || [], o.settled)}
-    ${foldOpen("The method behind the record, and the edge test")}
+    + ouBook;
+  // How it is measured, then the working: the edge test last (2026-08-23).
+  const measured = `
     <div class="section-title"><span class="st-ico">${icon("scale", 15)}</span>How this is measured
       <span class="sub">— the decisions behind the record, the model era, and
       what counts as a tracked bet</span></div>
@@ -4095,9 +4208,18 @@ async function renderRecord() {
         ever moved the bankroll.`}`)}
       </div>
     </div>
-    ${edgePanel}
-    ${foldClose}
-  `;
+    ${edgePanel}`;
+  /* ZENO'S RECORD — a person's real tickets, beside the model's picks
+     and never inside them. Its own store, its own block, its own card:
+     two provenances that shared a number would make both worthless.
+     Scoped to a league when that league has rows; pooled on "All". */
+  const rooms = {
+    overview, reports, picks,
+    parlays: parlayBook,
+    verdict: verdict + measured,
+    books: recBenchNote(d.staked, scope) + recBookSections(d.book_records, scope) + recSplitsSection(pc.o, !!scoped),
+    zeno: recZenoSection(d.zeno, scope, _zenoTixRec),
+  };
   /* THE PAGE LEADS WITH THE RIBBONS (v5): the scope in view as a ring,
      a W-L and a headline number with its last five, and Zeno's book
      beside it — the account header every tracker opens with. Above the
@@ -4139,8 +4261,8 @@ async function renderRecord() {
     ? recordRibbonsHTML(dAll, { ...winO, label: `${pc.likely ? "Most Likely · every pick once"
         : (src.overall || {}).rule ? "Our record"
         : String((src.overall || {}).label || "Edge picks").split(" · ")[0]} · last ${winDays} days` },
-        pc.likely ? [] : (src.recent || []).filter((r) => String((r || {}).date || "") >= from), { parts: true })
-    : recordRibbonsHTML(dAll, o, src.recent, { parts: true });
+        pc.likely ? [] : (src.recent || []).filter((r) => String((r || {}).date || "") >= from), { parts: true, table: true })
+    : recordRibbonsHTML(dAll, o, src.recent, { parts: true, table: true });
   const winBar = recordWindowHTML(avail, rk, recRangesClosed(pc.curve));
   const winNote = !from ? "" : winO
     ? `<p class="rec-win-note">The headline, the running P&amp;L and the settled bets are the last ${winDays} days,
@@ -4153,17 +4275,21 @@ async function renderRecord() {
     ? `<p class="rec-win-note">${escapeHtml(recLg(scope))}’s
         picks keep a record of their own. They aren’t counted in All bets until a real sample says they belong there.</p>`
     : "";
+  /* The summary (app.js recordTableHTML) above the tabs, so every tab reads under the same number; the week moved
+     into Overview, and who Zeno is into Zeno’s own row (8 December 2026). */
   host.innerHTML = scopeBar + winBar
-    + (ribbons ? `<div class="hd-stats rec-ribbons">${ribbons}</div>${zenoWhoHTML(dAll)}` : "")
+    + (ribbons ? `<div class="hd-stats rec-ribbons">${ribbons}</div>` : "")
     + ownNote
-    + weekRecapHTML(d.weekly_recap, scope)
     + winNote
-    + _recordRooms(d, src, pmv, scope, scoped, receipts)
+    + _recordRooms(d, src, pmv, scope, scoped, rooms)
     + `<p class="rec-stamp">Updated ${escapeHtml(formatStamp(d.generated_at))}
       · settles automatically as results are ingested each day.</p>`;
   bindRecordScopes(host);
   bindSubtabs(host);
   recFactsMount(host);
+  host.querySelectorAll("details.rec-also").forEach((el) => el.addEventListener("toggle", () => {
+    _recAlsoOpen = el.open;
+  }));
   /* The calibration chart in a room that opens already showing. This
      mount sat after `_recordRooms`'s return, where it never ran (the site
      audit, 2026-09-24); a hidden room is still upgraded on its tab tap. */
@@ -4257,23 +4383,113 @@ async function recSimsMount(host, scope) {
         starts is kept and graded here once its final and box score are in.</p>`;
 }
 
-/* The five rooms of the Record page.
+/* THE RECORD PAGE'S SUMMARY (8 December 2026; Ethan, circling every tile's ROI on the Record page: "do we really need
+   all of those shown? Like 18 different goddamn record things ... could just be organized differently to where it
+   doesn't look so cluttered"). Seven tiles each with a ring, a W-L, a big number and a line of parts became one hero,
+   the record the page leads with (its units big, its W-L, ROI and count under them), and one table with a row a
+   record: "In our record" (each part that adds up to the hero), then "Also tracked" (the records kept beside it).
+   A row is its name over its W-L and count, its units and its return; no rings, nothing said twice. */
+let _recAlsoOpen = false;            // the Record page's "Also tracked" left open (recordTableHTML)
+/* Each record recordRibbonsHTML files ({k, t: its tally, ...}) as the table's row: its name, W-L, units, return and
+   the line under it. */
+function recTableRow(r) {
+  const t = r.t || {}, u = r.u !== undefined ? r.u : Number(t.net_units || 0);
+  const roi = t.roi == null ? null : Number(t.roi);
+  const row = { u, n: t.settled, wl: `${t.wins || 0}-${t.losses || 0}${t.pushes ? `-${t.pushes}` : ""}`, group: "also",
+                ret: roi == null ? "— ROI" : `${roi >= 0 ? "+" : MINUS}${Math.abs(roi * 100).toFixed(1)}% ROI`,
+                thin: r.f && r.f.thin ? r.f : null, note: r.note || "" };
+  // Most Likely, staked nowhere yet, is judged on its hit rate against what its prices need (engine/stakeplan)
+  if (r.hit != null) row.ret = `${Math.round(r.hit * 1000) / 10}% hit`;
+  const name = {
+    edge: ["Edge picks", "on the price ladder"],
+    likely: ["Most Likely", `tracked for its hit rate${r.need || ""}, units at paper stakes`],
+    likely1: ["Most Likely", "every pick once, paper and staked"],
+    placed: ["As placed", "every pick at the stake it carried before the Oct 31 stake rule"],
+    pooled: ["Edge + Most Likely", String(r.note || "").replace(/^ · /, "")],
+    combined: ["Ours + Zeno’s", r.note],
+  }[r.k];
+  if (name) return { ...row, name: name[0], note: name[1] || "" };
+  if (r.k === "ev") return { ...row, hero: true, name: String(r.name).replace(" · picks, game reports, parlays and SGPX", "") };
+  if (r.k === "part") return { ...row, group: "in", name: r.name.charAt(0).toUpperCase() + r.name.slice(1) };
+  if (r.k === "lead") {
+    return { ...row, hero: !r.inMain, group: "in", first: true,
+             name: r.inMain ? (r.staked ? "Staked picks" : "Edge picks") : r.name,
+             note: r.staked && t.tracked ? `${Number(t.tracked).toLocaleString()} more tracked, not staked` : "" };
+  }
+  // zeno: a person's book; units when it keeps them, else its dollars
+  return { ...row, name: r.label ? r.label.split(" · ")[0] : "Zeno’s own bets", who: r.zeno, pikkit: r.zeno,
+           money: r.u == null ? r.money : "", ret: roi == null ? "" : row.ret,
+           note: [r.note, t.open ? `${t.open} open` : "", String(r.asOf || "").replace(/^ · Pikkit count /, "")]
+             .filter(Boolean).join(" · ") };
+}
+function recordTableHTML(filed) {
+  // a part with nothing graded (a league's SGPX before its first ticket) has no row
+  const rows = (filed || []).filter((r) => r.k !== "part" || (r.t && Number(r.t.settled) > 0)).map(recTableRow);
+  if (!rows.length) return "";
+  const hero = rows.find((r) => r.hero) || rows[0];
+  const signU = (u) => `${u >= 0 ? "+" : MINUS}${Math.abs(u).toFixed(1)}u`;
+  const toneCls = (u) => (u > 0 ? "pos" : u < 0 ? "neg" : "");
+  const count = (r) => (r.n ? `${Number(r.n).toLocaleString()} graded` : "");
+  const wlOf = (r) => String(r.wl || "").replace(/\d{4,}/g, (x) => Number(x).toLocaleString());
+  const heroLine = hero.thin
+    ? `${wlOf(hero)} · ${hero.thin.n} of ${hero.thin.need} graded, too early to rate`
+    : [wlOf(hero), hero.ret, count(hero), hero.note].filter(Boolean).join(" · ");
+  const heroHTML = `<div class="rec-hero">
+      <span class="rh-k">${escapeHtml(hero.name)}</span>
+      <span class="rh-u ${hero.thin ? "" : toneCls(hero.u || 0)}" data-count>${
+        hero.thin ? `${hero.thin.n} of ${hero.thin.need}` : hero.u == null ? escapeHtml(hero.money || "") : signU(hero.u)}</span>
+      <span class="rh-sub">${escapeHtml(heroLine)}</span>
+    </div>`;
+  const row = (r) => `<tr${r.first ? ' class="rbt-first"' : ""}>
+      <td><b>${escapeHtml(r.name)}</b><span class="rbt-wl">${escapeHtml([wlOf(r), count(r)].filter(Boolean).join(" · "))}</span>${
+        r.who ? `<span class="rbt-note">the site owner’s own tickets at real books, counted apart from the model’s
+          picks</span>` : ""}${
+        r.note || r.pikkit ? `<span class="rbt-note">${escapeHtml(r.note || "")}${
+          r.pikkit && typeof pikkitBadgeHTML === "function" ? `${r.note ? " · " : ""}${pikkitBadgeHTML("verified on Pikkit")}` : ""
+        }</span>` : ""}</td>
+      <td class="num ${r.thin ? "" : toneCls(r.u || 0)}">${r.thin ? "—" : r.u == null ? escapeHtml(r.money || "") : signU(r.u)}</td>
+      <td class="num">${escapeHtml(r.thin ? `${r.thin.n} of ${r.thin.need} graded` : r.ret || "—")}</td>
+    </tr>`;
+  const table = (title, list) => `<table class="agate rec-books-t">
+      <thead><tr><th>${escapeHtml(title)}</th><th class="num">Units</th><th class="num">Return</th></tr></thead>
+      <tbody>${list.map(row).join("")}</tbody>
+    </table>`;
+  // the record the hero adds to first (the staked picks), then its parts in EVERYTHING_PARTS order
+  const inRows = rows.filter((r) => r !== hero && r.group === "in").sort((a, b) => (b.first ? 1 : 0) - (a.first ? 1 : 0));
+  const alsoRows = rows.filter((r) => r !== hero && r.group === "also");
+  /* THE OTHER RECORDS, ONE TAP AWAY: the records kept beside the hero (the Edge picks alone, Most Likely, as placed,
+     ours with Zeno's, Zeno's own) are folded under one line that counts them, and the page keeps it open once opened
+     (`_recAlsoOpen`, set by the Record page). */
+  const also = alsoRows.length ? `<details class="rec-also"${_recAlsoOpen ? " open" : ""}>
+      <summary>Also tracked <span>${alsoRows.length === 1 ? "one more record" : `${alsoRows.length} more records`}
+        kept beside it</span></summary>
+      ${table("Record", alsoRows)}
+    </details>` : "";
+  return heroHTML + (inRows.length ? table(hero.hero ? "In our record" : "Record", inRows) : "") + also;
+}
+
+/* The rooms of the Record page.
    ------------------------------------------------------------------
    Twenty-two sections used to stack here in one scroll. They were never
-   twenty-two subjects — they are five, and the grouping below is the one
-   already implied by what each panel answers:
+   twenty-two subjects, and the grouping below is the one already implied
+   by what each panel answers. Since 8 December 2026 (Ethan: "add more
+   pages and all that shit to make it more organized and neat, so a user
+   can go through and clearly see the record for anything they want") a
+   tab is a record, and the working under the records is one tab of chips:
 
-     Receipts       what happened, in units
-     By product     the buckets kept OUT of the main P&L on purpose
-     Calibration    did the probabilities mean what they said
-     What it learned the four-rung ladder, showing its work
-     Health         how limit-prone our picks look, book by book
+     Overview        what happened, in units
+     Game reports    the reports' own picks, and their fact check
+     Parlays         every game parlay and SGPX ticket, kind by kind
+     Picks           the Most Likely board, Pick of the Day, Over/Under
+     Sim Games       how the sims called each game
+     More            the verdict, by book, calibration, what it learned,
+                     the model against the market, the side books, Zeno
 
-   Which panels exist depends on scope, and that is why the groups are
+   Which panels exist depends on scope, and that is why the rooms are
    built as strings and handed to `subtabbedHTML` rather than declared as
-   a fixed bar: scoped to one sport, most of "By product" is empty, and a
-   tab that opens an empty room is worse than no tab at all. */
-function _recordRooms(d, src, pmv, scope, scoped, receipts) {
+   a fixed bar: scoped to one sport, most of the side books are empty,
+   and a tab that opens an empty room is worse than no tab at all. */
+function _recordRooms(d, src, pmv, scope, scoped, rooms) {
   // Whole-journal panels are written as inline `scoped ? "" : X` rather
   // than through a helper. A helper reads better and hides the guard from
   // the tests that exist to prove it: six of them scan for `scoped` beside
@@ -4285,38 +4501,32 @@ function _recordRooms(d, src, pmv, scope, scoped, receipts) {
   // how the whole ladder once shipped invisible: this page always lands
   // sport-scoped. Spelled out at each call for the same reason the scope
   // guards above are: a test proves this and can only read what is written.
-  return subtabbedHTML("record", [
-    ["receipts", "Receipts",
-     "what happened, in units — the calendar, the verdict, every settled pick",
-     // The paper/money split used to open this tab. Ethan, 2026-08-20:
-     // "remove the paper bet section on the record page. its taking up to
-     // much space and we dont really need that area any more."
-     //
-     // Nothing leaves the record by removing it. `overall` has always been
-     // `performance(conn)`, whose category default is ("main", "paper") —
-     // the two books were ALREADY pooled into every headline number above,
-     // and the panel only re-split what the curve had added together. It
-     // also mislabelled its own second line "Money rows" while passing
-     // that pooled book, so the comparison it drew was paper against
-     // paper-plus-money. If the split is ever wanted back, build it from
-     // `performance(conn, category="main")`.
-     // THE LIKELY RECORD LEADS. Ethan, 2026-08-31: "maybe use those
-     // picks instead on our record page instead of showing off the
-     // props that lose more." The main journal's cold streak was the
-     // first thing every visitor read, while the board the model is
-     // best at — and the record that decides whether money ever rides
-     // on it — sat two tabs deep. It moves here, above the curve; the
-     // honest under-100-settles refusal explains itself while the
-     // sample builds. Since 2026-09-08 it rides inside `receipts`,
-     // under the calendar and above the verdict, on the "all" scope.
-     // ONE STRING, built in renderRecord in the order the reader asks
-     // (2026-09-08): the calendar, the Most Likely record on "All bets",
-     // the verdict, the books, the curve, the splits, the settled picks,
-     // how it is measured, and last the working. Nothing is prefixed or
-     // appended here, so the two scopes cannot drift into two orders.
-     receipts],
-    ["products", "By product",
-     "the buckets deliberately kept out of the main P&L",
+  const more = recMoreHTML([
+    // What the record adds up to and how it is measured (the verdict, the process grade, the edge test).
+    ["verdict", "The verdict", rooms.verdict],
+    ["books", "By book", rooms.books + (scoped ? "" : recHealthSection(d.account_health))],
+    ["calibration", "Calibration",
+     (scoped ? "" : recLeadtimeSection(d.clv_leadtime))
+     + (scoped ? "" : recEraSection(d.model_eras))
+     + recCalibrationSection(src.calibration, src.calibration_era)
+     // Our number against the line, over every finished pick (ledger.number_vs_line).
+     + recNumberSection(scoped ? (d.number_vs_line_by_sport || {})[scope] : d.number_vs_line, scoped ? scope : "")
+     // The picks a teammate's absence moved (engine/stepup.bet_record, step AEC).
+     + recStepupSection(d.stepup_record, scoped ? scope : "")
+     + recReplaySection(d.replay, scoped ? scope : null)
+     + recSelectionHaircut(d.selection_haircut, scoped ? scope : null)
+     + (scoped ? "" : recCalibrationSplits(d.calibration_splits))
+     + (scoped ? "" : recForecastLog(d.forecast_log))
+     + (scoped ? "" : recRegrades(d.regrades, d.audit_log, d.forecast_heads))],
+    ["learning", "What it learned",
+     recRestatedSection(d.restated, scoped ? scope : null) + recProseSection(d.prose, scoped ? scope : null)
+     + recSelfTuningSection(d.self_tuning, scoped ? scope : null)
+     + recBoardLearningSection(d.board_learning, scoped ? scope : null)
+     + recLossPatternsSection(d.loss_patterns, scoped ? scope : null)
+     + recPrereg(d.prereg)
+     + recHypothesisLab(d.hypothesis_lab, scoped ? scope : null)],
+    ["market", "Model vs market", recClvBoard(d.clv_board)],
+    ["products", "Side books",
      // THE RETIRED PARLAY RECORDS LEFT THE PAGE (2026-11-16; Ethan: "retire the 2 leg parlays record and
      // shit"): the two-leg parlays and the old parlay screen. Their tickets stay in the journal; each
      // game report's parlays are this page's parlays now ("The Game Report Picks and Parlays").
@@ -4338,41 +4548,61 @@ function _recordRooms(d, src, pmv, scope, scoped, receipts) {
      // by their own report card. Folding a flag rate into a betting P&L
      // would make both numbers mean nothing.
      + (scoped && scope !== "intel" ? "" : recPolymarketSection(pmv))],
-    ["calibration", "Calibration",
-     "did “60%” actually mean 60%?",
-     (scoped ? "" : recLeadtimeSection(d.clv_leadtime))
-     + (scoped ? "" : recEraSection(d.model_eras))
-     + recCalibrationSection(src.calibration, src.calibration_era)
-     // Our number against the line, over every finished pick (ledger.number_vs_line).
-     + recNumberSection(scoped ? (d.number_vs_line_by_sport || {})[scope] : d.number_vs_line, scoped ? scope : "")
-     // The picks a teammate's absence moved (engine/stepup.bet_record, step AEC).
-     + recStepupSection(d.stepup_record, scoped ? scope : "")
-     + recReplaySection(d.replay, scoped ? scope : null)
-     + recSelectionHaircut(d.selection_haircut, scoped ? scope : null)
-     + (scoped ? "" : recCalibrationSplits(d.calibration_splits))
-     + (scoped ? "" : recForecastLog(d.forecast_log))
-     + (scoped ? "" : recRegrades(d.regrades, d.audit_log, d.forecast_heads))],
-    ["learning", "What it learned",
-     "the four-rung ladder, showing its work",
-     recRestatedSection(d.restated, scoped ? scope : null) + recProseSection(d.prose, scoped ? scope : null)
-     + recSelfTuningSection(d.self_tuning, scoped ? scope : null)
-     + recBoardLearningSection(d.board_learning, scoped ? scope : null)
-     + recLossPatternsSection(d.loss_patterns, scoped ? scope : null)
-     + recPrereg(d.prereg)
-     + recHypothesisLab(d.hypothesis_lab, scoped ? scope : null)],
+    ["zeno", "Zeno’s record", rooms.zeno],
+  ]);
+  return subtabbedHTML("record", [
+    ["receipts", "Overview",
+     "what happened, in units — the week, the calendar, the running P&L and every settled bet",
+     rooms.overview],
+    ["reports", "Game reports",
+     "every pick the game reports posted, and how each finished game’s report held up",
+     rooms.reports],
+    ["parlays", "Parlays",
+     "every game parlay and SGPX ticket, kind by kind — tap a kind for its tickets",
+     rooms.parlays],
+    ["picks", "Picks",
+     "the Most Likely board by tier, its record, Pick of the Day and the Over/Under picks",
+     rooms.picks],
     // THE SIMS' RECORD (3 December 2026; Ethan: "make sure the sims record has its own spot on our record page
     // along side its record spot on the sim page"): filled by recSimsMount from each league's graded sims.
     ["sims", "Sim Games",
      "how the 10,000-game sims called each game — winners, final scores, players’ lines and our picks",
      `<div class="rec-sims" id="rec-sims"><p class="loading">Loading the sims’ record…</p></div>`],
-    ["market", "Model vs market",
-     "does the line move our way after we bet it — by sport and market",
-     recClvBoard(d.clv_board)],
-    ["health", "Health",
-     "how limit-prone our picks look, book by book",
-     (scoped ? "" : recHealthSection(d.account_health))],
+    ["more", "More",
+     "the verdict, by book, calibration, what it learned, the model against the market, the side books and Zeno",
+     more],
   ]);
 }
+
+/* THE MORE TAB'S CHIPS (8 December 2026). The working under the record, one panel at a time behind a row of chips
+   that wraps, so every one is in sight. Not a second `subtabbedHTML`: `bindSubtabs` binds the page's first tab row
+   and hides every `.subgroup` under the page, so a tab row inside a tab would hide its own room. A chip with nothing
+   to show is not drawn; the chip left open is kept (`_recMore`) across a re-render. */
+let _recMore = "";
+function recMoreHTML(parts) {
+  const live = parts.filter((p) => String(p[2] || "").trim());
+  if (!live.length) return "";
+  const on = live.some((p) => p[0] === _recMore) ? _recMore : live[0][0];
+  return `<div class="rec-more">
+      <div class="std-chips rec-more-chips" role="tablist" aria-label="More of the record">${live.map(([k, name]) =>
+        `<button type="button" class="al-cat${k === on ? " on" : ""}" role="tab" aria-selected="${k === on}"
+          data-rec-more="${k}">${escapeHtml(name)}</button>`).join("")}</div>
+      ${live.map(([k, , html]) => `<div class="rec-more-panel" data-rec-more-panel="${k}" role="tabpanel"${
+        k === on ? "" : " hidden"}>${html}</div>`).join("")}
+    </div>`;
+}
+if (typeof document !== "undefined") document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("[data-rec-more]");
+  const box = b && b.closest(".rec-more");
+  if (!box) return;
+  _recMore = b.dataset.recMore;
+  box.querySelectorAll("[data-rec-more]").forEach((x) => {
+    const on = x === b;
+    x.classList.toggle("on", on);
+    x.setAttribute("aria-selected", String(on));
+  });
+  box.querySelectorAll("[data-rec-more-panel]").forEach((p) => { p.hidden = p.dataset.recMorePanel !== _recMore; });
+});
 
 /* MODEL VERSUS MARKET — does this thing beat the closing line?
 

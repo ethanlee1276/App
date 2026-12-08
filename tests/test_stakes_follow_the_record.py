@@ -276,8 +276,14 @@ def test_the_page_leads_with_the_picks_we_stake():
     j = APP.index("function recordRibbonsHTML(")
     rib = APP[j:APP.index("\nfunction ", j + 10)]
     assert '"Our record · the picks we stake"' in rib
-    assert '"Most Likely · tracked for its hit rate"' in rib, "judged on its hit rate against what its prices need"
-    assert '"As placed · before the Oct 31 stake rule"' in rib, "the receipts stay one tile away"
+    # Since 8 December 2026 the Record page draws these as rows of its table (record.js recTableRow), not tiles.
+    rec = open(os.path.join(ROOT, "web", "js", "record.js"), encoding="utf-8").read()
+    row = rec[rec.index("function recTableRow("):rec.index("\nfunction recordTableHTML(")]
+    assert 'rows.push({ k: "likely", t: lo, hit: rate(lo),' in rib
+    assert 'likely: ["Most Likely", `tracked for its hit rate${r.need || ""}, units at paper stakes`],' in row, \
+        "judged on its hit rate against what its prices need"
+    assert 'placed: ["As placed", "every pick at the stake it carried before the Oct 31 stake rule"],' in row, \
+        "the receipts stay one row away"
 
 
 def test_ask_and_the_widget_read_the_staked_record():

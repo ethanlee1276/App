@@ -145,8 +145,11 @@ def _node(js):
         return None
     i = REC.index("function gpBlockHTML(")
     block = REC[i:REC.index("\n}\n", i) + 3]
+    # the first rows of a list, the rest behind a button (8 December 2026)
+    j = REC.index("function recShowFirst(")
+    block = REC[j:REC.index("\n}\n", j) + 3] + block
     consts = "\n".join(REC[REC.index(f"const {n} = "):REC.index(";\n", REC.index(f"const {n} = ")) + 2]
-                       for n in ("GP_CLASSES", "GP_TIERS", "GP_TIERS_SINCE", "GP_FILL_WORDS"))
+                       for n in ("GP_CLASSES", "GP_TIERS", "GP_TIERS_SINCE", "GP_FILL_WORDS", "GP_TIX_SHOWN"))
     prog = f"""
       const escapeHtml = (s) => String(s);
       const recTile = () => "", tlUnits = (u) => String(u), toneOf = () => "", icon = () => "";

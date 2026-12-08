@@ -106,12 +106,14 @@ def test_a_sports_record_leads_with_its_book_sections():
     sections rendered LAST on a tab whose first screen is the curve. On
     the sport scope they now sit under the verdict, above the KPI cards."""
     js = _js()
-    i = js.index("const receipts = calendar")
-    lead = js[i:js.index('<div class="rec-process-row">', i)]
-    # Under the verdict, above the curve, on every scope (pooled on
-    # "All bets" by the same call) since the room got one order (2026-09-08).
-    assert "recBookSections(d.book_records, scope)" in lead, lead
-    assert lead.index("verdict") < lead.index("recBookSections(") < lead.index("recAnalytics(")
+    # A chip of their own since 8 December 2026: the More tab's "By book", the bench note, the books, then the
+    # splits, on every scope (pooled on "All bets" by the same call).
+    i = js.index("    books: recBenchNote(d.staked, scope)")
+    line = js[i:js.index("\n", i)]
+    assert (line.index("recBenchNote(") < line.index("recBookSections(d.book_records, scope)")
+            < line.index("recSplitsSection(")), line
+    rooms = js[js.index("function _recordRooms("):]
+    assert '["books", "By book", rooms.books' in rooms[:rooms.index("\n}\n")]
 
 
 def test_the_all_scope_draws_them_once_in_the_same_place():
@@ -123,7 +125,7 @@ def test_the_all_scope_draws_them_once_in_the_same_place():
     i = js.index("function _recordRooms(")
     body = js[i:js.index("\nfunction ", i + 10)]
     assert "recBookSections(" not in body
-    assert "     receipts]," in body
+    assert "     rooms.overview]," in body and '["books", "By book", rooms.books' in body
 
 
 def test_a_thin_book_says_so_by_the_ledgers_own_bar():

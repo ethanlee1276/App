@@ -142,21 +142,27 @@ def test_the_record_page_is_five_rooms_not_one_column():
     times. They were never 22 subjects."""
     js = _js()
     body = _fn(js, "function _recordRooms(")
-    for room in ("receipts", "products", "calibration", "learning", "health"):
+    # A tab a record since 8 December 2026 (Overview, Game reports, Parlays, Picks, Sim Games, More), the working
+    # under them a chip each in More; the health of the books rides By book.
+    for room in ("receipts", "reports", "parlays", "picks", "sims", "more",
+                 "verdict", "books", "calibration", "learning", "market", "products", "zeno"):
         assert f'"{room}"' in body, room
+    assert "recHealthSection(d.account_health)" in body
 
 
 def test_the_record_lead_is_inside_its_room_not_above_the_bar():
     """Rendered above the tabs, the page's own headline numbers would leave
     the bar floating in the middle of the page with content on both sides."""
     js = _js()
-    assert "_recordRooms(d, src, pmv, scope, scoped, receipts)" in js
+    assert "_recordRooms(d, src, pmv, scope, scoped, rooms)" in js
     room = _fn(js, "function _recordRooms(")
-    # `receipts` still lands inside the first room, and it is the WHOLE
+    # The Overview still lands inside the first room, and it is the WHOLE
     # room: since 2026-09-08 (Ethan: "everything's is just scattered
     # around and unorganized") renderRecord builds it in one order for
-    # every scope and the rooms prefix or append nothing to it.
-    assert "     receipts]," in room
+    # every scope and the rooms prefix or append nothing to it. The one
+    # number and its table sit above the bar since 8 December 2026: it is
+    # the page's headline, short enough to leave the tabs on the first screen.
+    assert "     rooms.overview]," in room
 
 
 def test_the_receipts_room_opens_on_the_receipts():

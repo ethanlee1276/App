@@ -135,8 +135,8 @@ def test_the_page_reads_one_record_for_its_window_floor_verdict_pnl_and_splits()
     assert page.index("const pc = recPageCurve(src);") < page.index("const winAvail = recRangesFor(pc.curve)")
     for s in ("const underFloor = (pc.o.settled || 0) < recNeed;",
               "to read (${pc.o.settled || 0} of the ${recNeed} settled bets the record needs)",
-              "${recAnalytics(pc.curve, pc.o, ((d.model_eras || {}).eras) || [])}",
-              "${recSplitsSection(pc.o, !!scoped)}",
+              "+ recAnalytics(pc.curve, pc.o, ((d.model_eras || {}).eras) || [])",
+              "recSplitsSection(pc.o, !!scoped)",
               "const avail = recRangesFor(pc.curve);",
               "const winO = from ? recRangeTotals(pc.curve, from) : null;",
               "const winBar = recordWindowHTML(avail, rk, recRangesClosed(pc.curve));",

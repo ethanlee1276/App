@@ -85,13 +85,18 @@ def test_the_verdict_leads_the_record_page():
     the bottom of the room on 2026-08-23 — a change that did not touch
     the verdict at all, and left it leading more clearly than before.
     """
-    i = APP.index("const receipts = calendar")
-    assert i > 0, "the verdict no longer leads the Record page's numbers"
-    # The calendar sits above it by Ethan's call (2026-09-08, "put the
-    # profit calendars at the top"); among the NUMBERS the verdict is
-    # still first — nothing else was slipped in front of it.
-    body = APP[i:APP.index("\n  `;", i)]
-    assert body.index("verdict") < body.index("recBookSections(") < body.index("recAnalytics")
+    # Since 8 December 2026 the page's answer is its one number (record.js recordTableHTML) above the tabs, and the
+    # verdict, its tiles and its reading, opens the More tab: its first chip, nothing slipped in front of it.
+    i = APP.index("async function renderRecord(")
+    rr = APP[i:APP.index("\nfunction _recordRooms(", i)]
+    j = rr.rindex("host.innerHTML = scopeBar")
+    tail = rr[j:j + 400]
+    assert tail.index("rec-ribbons") < tail.index("_recordRooms("), "the one number leads the page"
+    assert "verdict: verdict + measured," in rr
+    k = APP.index("const more = recMoreHTML([")
+    more = APP[k:APP.index("]);", k)]
+    assert more.index('["verdict", "The verdict", rooms.verdict]') < more.index('["books", "By book"'), \
+        "the verdict no longer leads the record's working"
 
 
 def test_it_refuses_a_verdict_on_a_thin_book():

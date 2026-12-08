@@ -118,7 +118,8 @@ def test_the_record_page_says_what_is_riding_from_the_same_journal():
     rec = _strip(rec[:rec.index("\nfunction ", 10)])
     assert "const ridingNote = o.open" in rec
     assert '<a href="#live" data-view="live">Live tab</a>' in rec
-    assert "+ verdict + ridingNote + unstaked + small" in rec, "right under the verdict"
+    # Under the calendar, the first numbers on the Overview tab, since 8 December 2026 (the verdict is More's first chip).
+    assert "+ ridingNote + unstaked + small + monthCard" in rec, "right under the calendar"
     assert ".rec-riding a { color: var(--brand-2); }" in CSS
 
 

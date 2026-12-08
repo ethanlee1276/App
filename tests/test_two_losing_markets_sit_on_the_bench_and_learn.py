@@ -138,7 +138,7 @@ def test_the_board_says_tracked_and_the_pick_of_the_day_passes_it_by():
 
 def test_the_record_page_names_the_benched_markets():
     rec = (ROOT / "web" / "js" / "record.js").read_text(encoding="utf-8")
-    assert "+ recBenchNote(d.staked, scope)" in rec
+    assert "books: recBenchNote(d.staked, scope) + recBookSections(d.book_records, scope)" in rec  # More, By book
     i = rec.index("function recBenchNote(")
     body = rec[i:rec.index("\n}\n", i)]
     assert "benched_markets" in body and "Markets on the bench" in body and "escapeHtml(b.why" in body

@@ -290,6 +290,9 @@ def _render_likely(lk):
     src = app_js()
     body = src[src.index("function recLikelySection"):
                src.index("function recLikelyGameLines")]
+    # the first rows of a list, the rest behind a button (8 December 2026)
+    i = src.index("function recShowFirst(")
+    show = src[i:src.index("\n}\n", i) + 3]
     harness = """
 const SPORT_META = {nfl: {name: "NFL"}};
 const escapeHtml = (x) => String(x == null ? "" : x);
@@ -299,7 +302,7 @@ const recDisclosure = (t, b) => `<disclosure>${t}|${b}</disclosure>`;
 const recTile = (label, value, sub) => `<tile>${label}|${value}|${sub}</tile>`;
 const recLikelyGameLines = () => "";
 const recLg = (s) => String(s || "").toUpperCase();
-""" + body + """
+""" + show + body + """
 process.stdout.write(recLikelySection(JSON.parse(process.argv[2]), "all"));
 """
     path = os.path.join(tempfile.mkdtemp(), "render.js")

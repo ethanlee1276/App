@@ -488,7 +488,9 @@ def test_the_record_page_draws_it_first_and_scopes_the_tap():
     assert "_recCalScope = scope;" in body
     assert "const calendar = recCalendarsHTML(src, likelyCal, reportCal);" in body
     assert "const likelyCal = (d.likely_calendar || {})[scope];" in body
-    assert "const receipts = calendar\n" in body, "the calendar no longer leads the room"
+    # The Overview tab since 8 December 2026: the week, then the calendar, ahead of everything else in it.
+    assert "  const overview = weekRecapHTML(d.weekly_recap, scope)\n    + calendar\n" in body, \
+        "the calendar no longer leads the room"
     assert 'host.querySelectorAll(".rc-day[data-date]")' in body
     assert "recCalDayOpen(el.dataset.date, calCurve, calRecent, calBook)" in body
     assert ('const calRecent = calBook === "likely" ? [] : calBook === "report"\n'

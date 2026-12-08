@@ -64,7 +64,7 @@ def test_the_small_sample_note_speaks_only_where_the_verdict_does_not():
 
 def test_the_splits_do_not_redraw_the_edge_table_on_a_sport_scope():
     rr = _fn("renderRecord")
-    assert "${recSplitsSection(pc.o, !!scoped)}" in rr
+    assert "recSplitsSection(pc.o, !!scoped)" in rr
     sp = _fn("recSplitsSection")
     assert 'booksDrawn ? null : o.by_market' in sp
     assert 'cur[0] === "market"' in sp, "the market split is still the only one translated"
@@ -200,7 +200,7 @@ def test_the_receipts_list_names_its_cap_instead_of_claiming_the_lot():
     assert "most recent of ${settled} settled" in rs
     assert "Show ${more} more" in rs and "Show all ${recent.length}" not in rs
     rr = _fn("renderRecord")
-    assert "${recRecentSection(src.recent || [], o.settled)}" in rr, \
+    assert "+ recRecentSection(src.recent || [], o.settled)" in rr, \
         "the count must be the verdict's own, or the two can disagree"
 
 

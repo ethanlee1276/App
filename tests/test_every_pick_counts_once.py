@@ -221,19 +221,21 @@ def test_the_record_page_draws_the_parts_beside_the_sum():
                               "breakeven": 0.62, "avg_price": -162},
            "pooled_overall": {"settled": 612, "wins": 350, "losses": 262, "roi": 0.012, "net_units": 1.7}}
     ov = {"settled": 92, "wins": 50, "losses": 42, "roi": 0.07, "net_units": 4.8, "rule": "v4", "tracked": 520}
-    body = _fn("recFloor") + _fn("sameTally") + _fn("recordRibbonsHTML")
-    page = _node(body, "recordRibbonsHTML(a.rec, a.ov, [], { parts: true })", {"rec": rec, "ov": ov})
+    # The Record page draws them as its summary since 8 December 2026: the record it leads with, then the records
+    # kept beside it as rows (record.js recordTableHTML).
+    body = (_fn("recFloor") + _fn("sameTally") + _fn("recordRibbonsHTML") + "let _recAlsoOpen = false;\n"
+            + _fn("recTableRow") + _fn("recordTableHTML"))
+    page = _node(body, "recordRibbonsHTML(a.rec, a.ov, [], { parts: true, table: true })", {"rec": rec, "ov": ov})
     home = _node(body, "recordRibbonsHTML(a.rec, a.ov, [])", {"rec": rec, "ov": ov})
     if page is None:
         print("  SKIP node not installed"); return
     t = _text(page)
-    a, b, c = (t.index("Our record · the picks we stake"), t.index("Most Likely · tracked for its hit rate"),
-               t.index("As placed · before the Oct 31 stake rule"))
+    a, b, c = (t.index("Our record · the picks we stake"), t.index("Most Likely"), t.index("As placed"))
     assert a < b < c, t
     assert "300-220" in t and "350-262" in t and "50-42" in t, t
-    assert "520 tracked, not staked" in t and "needs 62% at -162" in t, t
-    assert "Most Likely · tracked" not in _text(home) and "As placed" not in _text(home), \
-        "Home keeps the one tile"
+    assert "520 more tracked, not staked" in t and "tracked for its hit rate · needs 62% at -162" in t, t
+    assert "57.7% hit" in t, "Most Likely's return is its hit rate"
+    assert "Most Likely" not in _text(home) and "As placed" not in _text(home), "Home keeps the one tile"
 
 
 def test_zenos_tile_says_when_the_pikkit_count_was_taken():
@@ -299,7 +301,7 @@ def test_the_staked_section_splits_the_scorer_row_and_stops_asking_for_a_verdict
                                                            "roi": 0.55, "enough": False},
                                                  "OVER": {"n": 1, "w": 0, "claimed": 0.45, "actual": 0.0,
                                                           "roi": -1.0, "enough": False}}}}}
-    got = _node(_fn("recLg") + _fn("recLikelySection"), "recLikelySection(a, 'nfl')", lk)
+    got = _node(_fn("recLg") + _fn("recShowFirst") + _fn("recLikelySection"), "recLikelySection(a, 'nfl')", lk)
     if got is None:
         return
     t = _text(got)
@@ -321,7 +323,7 @@ def test_the_working_tables_sit_behind_one_tap():
           "by_market": {"rec_yds": {"n": 200, "w": 130, "claimed": 0.64, "actual": 0.65, "roi": 0.01,
                                     "enough": True, "needed": 40}},
           "staked": False, "staked_sports": []}
-    got = _node(_fn("recLg") + _fn("recLikelySection"), "recLikelySection(a, 'nfl')", lk)
+    got = _node(_fn("recLg") + _fn("recShowFirst") + _fn("recLikelySection"), "recLikelySection(a, 'nfl')", lk)
     if got is None:
         return
     i = got.index('<details class="rec-fold rec-ml-more">')

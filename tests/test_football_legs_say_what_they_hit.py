@@ -225,7 +225,7 @@ def test_a_ticket_at_another_line_grades_on_its_own_and_the_record_heals():
 
 def test_the_record_page_counts_each_leg_once_and_names_the_books_chance():
     rec = open(os.path.join(ROOT, "web", "js", "record.js"), encoding="utf-8").read()
-    i = rec.index("function gpBlockHTML(b, kind, sport) {")
+    i = rec.index("function gpBlockHTML(b, kind, sport, opts) {")
     body = rec[i:rec.index("\n}\n", i)]
     assert "const one = legs.once && legs.once.graded ? legs.once : null;" in body
     assert "`, the books ${Math.round(L.fair * 100)}%`" in body
