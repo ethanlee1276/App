@@ -11,8 +11,9 @@ The owner is Zeno in anything a reader sees. Nothing in this file is reader copy
 
 ## Where each session stopped
 
-**Session 1 (8 December 2026, evening).** Section 0 read and in-flight work closed (below). Next: section 1's
-scoreboard (`homecheck.py scoreboard`), then the three shadow logs.
+**Session 1 (8 December 2026, evening).** Section 0 read and in-flight work closed (below). Section 1's scoreboard
+built and tested (`homecheck.py scoreboard`, engine/scoreboard.py; docs/RUN_NEXT.md 00v, step 1106): waiting on its
+paste. Next: the three shadow logs, each pre-registered below before it logs a row.
 
 ---
 
@@ -79,6 +80,10 @@ own agent: `/data/heartbeat.json`, `/data/record.json`, `/api/record/bets`, `/da
   chance (`hit_prob`), the price, the close and CLV, but not the de-vigged price (`fair_consensus`). A read off it
   states that its "price said" is the posted price de-vigged at an assumed margin, and it is a first look, never
   the measurement of record.
+* **The NFL player stats here were fetched again on 8 December.** nflverse's corrections to 2022-2025 move the
+  measured teammate-step multipliers (engine/matefit, `teammates.EFFECT`) by 0.006 at most, so
+  tests/test_every_input_reaches_the_most_likely_number.py fails here on the third decimal (the gate, without the
+  files, skips it). Left as shipped: section 4's NFL audit refits it with the rest, held out.
 
 ## 1-11. The order
 

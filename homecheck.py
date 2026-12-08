@@ -28,6 +28,7 @@ a reading one.
     python3 homecheck.py inputs        # INPUTS: does every model input move a number?
     python3 homecheck.py weather       # WEATHER: did the forecast reach the games and numbers?
     python3 homecheck.py head          # which commit this box is running
+    python3 homecheck.py scoreboard    # SCOREBOARD: wins above price, every product (long; not in `all`)
     python3 homecheck.py all           # every read-only check, in order
 
 Each check prints a header and then its own lines, so the whole output
@@ -1234,6 +1235,23 @@ def nba() -> list:
 #: entry whose third field is True — `exchange` is excluded because it is
 #: the only one that touches the network and the only one that cares
 #: which user is running it.
+def scoreboard(conn=None, now=None) -> list:
+    """SCOREBOARD (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1): each product's wins above price, by league, window
+    and price band, and each kind of ticket's hits and units by their price's basis (engine/scoreboard). Long: its
+    own command, not part of `all`. Read-only."""
+    from engine import scoreboard as _sb
+    own = conn is None
+    if own:
+        conn, why = _journal_ro()
+        if conn is None:
+            return [f"SCOREBOARD: {why}"]
+    try:
+        return ["SCOREBOARD — wins above price, every product, by league, window and band"] + _sb.report(conn, now)
+    finally:
+        if own:
+            conn.close()
+
+
 CHECKS = {
     "head": (head, "which commit this box is running", True),
     "filler": (filler, "FILLER: game rows at -110 with no book", True),
@@ -1262,6 +1280,8 @@ CHECKS = {
     "nba": (nba, "NBA: season labels and props graded off 0 minutes", True),
     "exchange": (exchange, "KX-2: Kalshi ticker shapes (FETCHES; "
                            "run as the build user)", False),
+    "scoreboard": (scoreboard, "SCOREBOARD: wins above price by product, "
+                               "league, window and band (long)", False),
 }
 
 

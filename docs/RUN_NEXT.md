@@ -12,6 +12,10 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+8 December (night, latest): THE AUDIT'S SCOREBOARD, ONE COMMAND (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1; the
+plan is docs/AUDIT_2026-12_PLAN.md). Once this push is on the box, run section 00v below and paste the whole file back;
+nothing in the audit is tuned before it is read.
+
 8 December (evening, latest): HOCKEY'S LINE MATCHUPS ARE MEASURED (engine/nhlmatchups, every Wednesday off
 the shift charts the box keeps thirty days). Read weekly.nhlmatchups.last after Wednesday's run: a line
 meeting the other side's same line well past chance (2 or more) is the case for the sims pairing units
@@ -827,6 +831,22 @@ Or the race check through the catch-up:
 ```
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
 ```
+
+## 00v. Once this push is on the box: the audit's scoreboard, every product's wins above price (step 1106)
+
+The December audit (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1) starts from one table, and nothing is tuned before
+it is read. Read-only, about a minute, and long: every league, three windows (7 days, 30 days, the record) and every
+product. Paste back the whole file.
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py scoreboard > /tmp/scoreboard.txt 2>&1; echo "exit $?"; wc -l /tmp/scoreboard.txt; cat /tmp/scoreboard.txt
+```
+
+Each product line reads hit, we said, the market's fair chance at pick time and WAP (hit less fair, the brief's wins
+above price) with its 95% interval, the posted price's break-even and +BE (hit less break-even, which is what the
+Record's "the price said" is: a hit rate equal to it is about break-even, one equal to fair loses the vig), units,
+ROI and CLV, then the same by price band. Each kind of ticket reads its hits, its legs, what independent legs would
+have hit, the joint we claimed, and its units split between a book's quote and our take price (not money).
 
 ## 00u. Optional, any time: the pass-rate read against our real picks (step AIS)
 
