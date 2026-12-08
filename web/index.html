@@ -433,11 +433,12 @@
           <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>
           Best Parlays</button>
         <!-- OVER / UNDER, ONE PAGE (Ethan, 8 December 2026: "we already have an over/under page so we should be
-             utizing that page obviously just make it better"): the original page (view "props") now carries the
-             picks the six reads agree on (engine/overunder) and every prop's two sides with our call on each. It
-             takes the place the second page had here, after Best Parlays (7 December); an old #overunder link
-             opens it. -->
-        <button class="nav-btn sb-item" data-view="props" id="overunder-tab" data-hint="our over/under picks, and every prop’s two sides with our call on each">
+             utizing that page obviously just make it better"): the original page (view "props") carries the picks
+             the six reads agree on (engine/overunder) and our call on every player line. It takes the place the
+             second page had here, after Best Parlays (7 December); an old #overunder link opens it. The old page's
+             board of every prop's two sides left the same day (Ethan: "Also remove this over under page since we
+             have the new one now"), and with it its place under Odds. -->
+        <button class="nav-btn sb-item" data-view="props" id="overunder-tab" data-hint="our over/under picks, and our call on every player line">
           <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 20V4M4 8l4-4 4 4"/><path d="M16 4v16M12 16l4 4 4-4"/></svg>
           Over / Under</button>
         <button class="nav-btn sb-item" data-view="edge" data-hint="where our number beats the price — the picks we stake">
@@ -1068,8 +1069,9 @@
     <!-- Over / Under: both sides of every priced prop (Ethan, 2026-09-23).
          Not "Player Props": Most Likely is props too (test_board_shelves). -->
     <!-- OVER / UNDER (renderProps, js/overunder.js): the picks where our six reads agree (data/over_under.json,
-         engine/overunder), every prop's two sides with our call on each, and the picks pulled before their games.
-         The fourth picks page since 7 December 2026; one page with the old Over / Under since 8 December 2026. -->
+         engine/overunder), our call on every player line, game by game, and the picks pulled before their games.
+         The fourth picks page since 7 December 2026; in the old Over / Under's place since 8 December 2026, when
+         the old page's side-by-side board left. -->
     <section class="view" id="view-props">
       <!-- THE PICKS PAGES, ONE SWITCH (step ABR, 22 November 2026). -->
       <nav class="picks-switch" aria-label="Picks pages">
@@ -1079,7 +1081,7 @@
         <button type="button" class="ps-btn active" data-picks-go="props" aria-current="page">Over/Under</button>
       </nav>
       <div class="section-title">Over / Under
-        <span class="sub" id="overunder-sub">— our picks, and every prop’s two sides with our call on each</span>
+        <span class="sub" id="overunder-sub">— our picks, and our call on every player line</span>
       </div>
       <div id="props-body"></div>
     </section>

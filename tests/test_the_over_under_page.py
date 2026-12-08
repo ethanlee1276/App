@@ -480,6 +480,9 @@ def test_in_a_browser_the_page_draws_each_pick_and_every_line_on_a_phone():
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("      (skipped: set QB_BROWSER_TESTS=1)")
         return
+    doc = _page()
+    nba = [x for x in doc["lines"] if x["sport"] == "nba"]
+    picks = [c for c in doc["picks"] if c["sport"] == "nba"]
 
     def checks(page):
         s = page.evaluate("""() => ({view: (document.querySelector('.view.active') || {}).id, hash: location.hash,
@@ -496,9 +499,13 @@ def test_in_a_browser_the_page_draws_each_pick_and_every_line_on_a_phone():
           tabs: [...document.querySelectorAll('#props-body [data-subtab]')].map((b) => b.dataset.subtab),
           // one page: no second Over/Under tab or section anywhere
           pages: document.querySelectorAll('#view-overunder, [data-view="overunder"]').length,
+          // the old side-by-side board (Ethan, 8 December: "remove this over under page"): none of it
+          old: document.querySelectorAll('#props-body :is(.ou-card, .ou-row, .ou-side, [data-ouv], [data-ou-mk])')
+            .length,
           sub: (document.getElementById('overunder-sub') || {}).textContent || ''})""")
         assert s["view"] == "view-props" and s["hash"] == "#props", s
         assert s["pages"] == 0, "one Over/Under page, not two"
+        assert s["old"] == 0, "the side-by-side board is gone"
         assert ["Jalen Brunson", "Over", "26.5", 5] in s["cards"], s["cards"]
         # each pick's name is a door to his page, as a name is on the game and team pages
         assert "jalen-brunson" in s["doors"] and len(s["doors"]) == len(s["cards"]), s["doors"]
@@ -506,32 +513,33 @@ def test_in_a_browser_the_page_draws_each_pick_and_every_line_on_a_phone():
         assert s["sw"] == ["Most Likely", "Report Picks", "Best Parlays", "Over/Under"] and s["rows"] == 1, s
         assert s["on"] == "Over/Under", s
         assert s["wide"] <= 0, "nothing runs off a phone's screen"
-        assert s["tabs"] == ["picks", "every"], "a Pulled tab only when a pick was pulled: " + str(s["tabs"])
-        assert "with both sides and our call" in s["sub"], s["sub"]
-        page.click('#props-body [data-subtab="every"]')
+        assert s["tabs"] == ["picks", "lines"], "a Pulled tab only when a pick was pulled: " + str(s["tabs"])
+        # (the subtitle's leading dash is trimmed for every page: app.js enhanceSectionSubs)
+        want = f"{len(picks)} pick{'' if len(picks) == 1 else 's'} on {len(nba)} player lines, our call on each"
+        assert s["sub"].replace("— ", "").strip() == want, (s["sub"], want)
+        page.click('#props-body [data-subtab="lines"]')
         page.wait_for_timeout(300)
-        every = """() => [...document.querySelectorAll('#props-body .ou-card, #props-body .ou-row')]
-          .filter((r) => r.offsetParent).map((r) => { const c = r.querySelector('.ou-call');
-            const lit = r.querySelector('.ou-side.ours .ou-lab');
-            return [r.querySelector('.ou-who b').textContent, c ? c.className.replace(/.*st-/, '') : '',
-                    c ? c.querySelector('b').textContent : '', lit ? lit.textContent : '']; })"""
-        cards = page.evaluate(every)
-        # every prop the board prices, each with our call: a pick lights its side; a split or a held line lights none
-        assert len(cards) == len(_rows()), cards
-        assert ["Jalen Brunson", "pick", "Over", "Over"] in cards, cards
-        assert ["Mitchell Robinson", "held", "Over", ""] in cards, cards
-        assert ["Jayson Tatum", "split", "Split", ""] in cards, cards
-        assert cards[0][1] == "pick", "our calls first"
-        assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, "the cards fit a phone"
-        page.click('#props-body [data-ouv="list"]')
-        page.wait_for_timeout(300)
-        rows = page.evaluate(every)
-        assert ["Mitchell Robinson", "held", "Over", ""] in rows, rows
-        assert ["Jalen Brunson", "pick", "Over", "O"] in rows, rows
-        assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, "the list fits a phone"
+        rows = page.evaluate("""() => [...document.querySelectorAll('#props-body .ovu-row')]
+          .filter((r) => r.offsetParent).map((r) => [r.querySelector('.ovu-row-who b').textContent,
+            r.className.replace(/.*st-/, ''), r.querySelector('.ovu-row-call b').textContent,
+            r.querySelector('.ovu-row-st').textContent.trim(),
+            (r.querySelector('.ovu-row-who [data-player-page]') || {dataset: {}}).dataset.playerPage || ''])""")
+        # every player line the six reads called, game by game; each name a door to the player's page
+        assert len(rows) == len(nba), rows
+        games = page.evaluate("[...document.querySelectorAll('#props-body .ovu-game')].filter((g) => g.offsetParent)"
+                              ".length")
+        assert games == len({x["game"] for x in nba}), games
+        brunson = next(r for r in rows if r[0] == "Jalen Brunson")
+        tier = next(c["tier_label"] for c in picks if c["player"] == "Jalen Brunson")
+        assert brunson[1:3] == ["pick", "Over"] and brunson[3].startswith(f"Pick · {tier}"), brunson
+        assert brunson[4] == "jalen-brunson", brunson
+        assert any(r[0] == "Mitchell Robinson" and r[1] == "held" for r in rows), rows
+        assert any(r[0] == "Jayson Tatum" and r[1] == "split" and r[2] == "Split" for r in rows), rows
+        assert all(r[4] for r in rows), "every name opens the player's page"
+        assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, "the rows fit a phone"
         page.click('#props-body [data-subtab="picks"]')
         page.wait_for_timeout(300)
-    _browse(_page(), checks)
+    _browse(doc, checks)
 
 
 def test_in_a_browser_a_reader_without_a_plan_sees_how_many():
@@ -543,12 +551,15 @@ def test_in_a_browser_a_reader_without_a_plan_sees_how_many():
         s = page.evaluate("""() => ({cards: document.querySelectorAll('#props-body .ovu-card').length,
           lock: !!document.querySelector('#props-body .member-lock a[href="#paywall"]'),
           words: (document.querySelector('#props-body .member-lock p') || {}).textContent || '',
-          calls: document.querySelectorAll('#props-body .ou-call').length,
-          props: document.querySelectorAll('#props-body .ou-card, #props-body .ou-row').length})""")
+          rows: document.querySelectorAll('#props-body .ovu-row').length,
+          tabs: document.querySelectorAll('#props-body [data-subtab]').length,
+          old: document.querySelectorAll('#props-body :is(.ou-card, .ou-row, .ou-call)').length,
+          sub: (document.getElementById('overunder-sub') || {}).textContent || ''})""")
         assert s["cards"] == 0 and s["lock"], s
         assert "picks on 9 player lines tonight in NBA" in s["words"], s["words"]
-        # the props and their prices stay free; our calls on them are a member's
-        assert s["calls"] == 0 and s["props"] == len(_rows()), s
+        # the picks and every line's call are a member's; the counts are everyone's
+        assert s["rows"] == 0 and s["tabs"] == 0 and s["old"] == 0, s
+        assert s["sub"].endswith("on 9 player lines, our call on each"), s["sub"]
     _browse(gate.redact(_page(), "over_under.json"), checks)
 
 

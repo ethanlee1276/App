@@ -16778,14 +16778,15 @@ function edgeRowHTML(r, i) {
 /* ============================================================
    OVER / UNDER — THE ONE PAGE (view "props")
    ============================================================
-   Every prop we price, both sides side by side (Ethan, 2026-09-23, on
-   Rithmm), and since 8 December 2026 the page's picks: our call on every
-   line from six reads (engine/overunder), the picks where they agree and
-   the picks pulled before their games. Ethan: "we already have an
-   over/under page so we should be utizing that page obviously just make
-   it better". Drawn by js/overunder.js, loaded the first time the page
-   opens; the rows it lists are this one function's, which Ask Qellys
-   reads too. */
+   Since 8 December 2026 the page's picks: our call on every player line
+   from six reads (engine/overunder), the picks where they agree and the
+   picks pulled before their games. Ethan: "we already have an over/under
+   page so we should be utizing that page obviously just make it better",
+   and then, of its old board of every prop's two sides side by side
+   (2026-09-23): "Also remove this over under page since we have the new
+   one now". Drawn by js/overunder.js, loaded the first time the page
+   opens. The board's rows below are Ask Qellys's now: it reads the props
+   we price from them. */
 function propsRows(d) {
   const seen = new Set();
   return ((d || {}).recommendations || []).filter((r) => {
@@ -30556,9 +30557,12 @@ document.addEventListener("touchcancel", () => { _touch = null; ptrShow("idle");
 const MORE_GROUPS = [
   // Report Picks after Long Shots, as in the sidebar; the Parlays page that
   // sat between them left 2026-11-16 (the game report parlays replaced it).
-  ["Picks", ["view:likely", "view:longshots", "view:reportpicks", "view:bestparlays", "view:sim", "view:zeno",
-             "view:feed"]],
-  ["Odds", ["view:props", "view:edge", "subtab:gamebets", "view:scanner", "view:futures", "view:race"]],
+  // Over / Under after Best Parlays, as in the sidebar, since 8 December 2026: the one page is the new one, and the
+  // old page's place under Odds left with its side-by-side board (Ethan: "remove this over under page since we have
+  // the new one now").
+  ["Picks", ["view:likely", "view:longshots", "view:reportpicks", "view:bestparlays", "view:props", "view:sim",
+             "view:zeno", "view:feed"]],
+  ["Odds", ["view:edge", "subtab:gamebets", "view:scanner", "view:futures", "view:race"]],
   ["Research", ["view:injuries", "view:players", "view:rosters", "view:standings",
                 "view:weather", "view:trending", "sport:fantasy", "sport:intel",
                 "sport:memes"]],

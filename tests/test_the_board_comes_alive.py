@@ -81,9 +81,12 @@ def test_the_chips_ride_every_prop_row():
     edge = _fn(APP, "function edgeRowHTML(r, i) {")
     assert "${hitChipsHTML({ recent_values: r.vals, line: r.line, side: r.side })}" in edge
     assert "${r.kind === \"game\" ? \"\" : hitChipsHTML(r)}" in _fn(APP, "function obCardHTML(r, rank, opts = {}) {")
-    # the Over / Under page's cards (js/overunder.js since 2026-12-08)
-    ou = (Path(__file__).resolve().parents[1] / "web" / "js" / "overunder.js").read_text()
-    assert '<div class="ou-mk">${ouMarketLine(r)}</div>${hitChipsHTML(r)}' in _fn(ou, "function ouCardHTML(r, call) {")
+    # The Over / Under page's side-by-side board carried them too; it left on 8 December 2026 (Ethan: "remove this
+    # over under page since we have the new one now"), and the page's pick cards say the last ten games as one of
+    # their six reads, "Recent form" (tests/test_the_over_under_page_is_the_new_one.py).
+    root = Path(__file__).resolve().parents[1]
+    assert "ouCardHTML" not in (root / "web" / "js" / "overunder.js").read_text()
+    assert '"form": "Recent form"' in (root / "engine" / "overunder.py").read_text()
     assert "${propSpark(r)}${hitChipsHTML(r)}" in APP, "the Edge card too"
     for cls in (".hit-chips {", ".hit-chip {", ".hit-chip.up {", ".hit-chip.down {"):
         assert cls in CSS, cls

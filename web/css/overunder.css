@@ -1,8 +1,7 @@
 /* Over / Under (js/overunder.js, view "props"), loaded with it: the picks where our reads agree, each card's reads
-   one by one, and every prop's two sides (styles.css .ou-*) with our call said under them. No hard lines
-   (styles.css THE BLEND): a card's side is light from its left edge (--grad-tone: an over the good tone, an under
-   the brand's), a read on the pick's side a filled mark, one against it a muted one, and the rows' dividers a
-   whisper (--border-soft). */
+   one by one, and every player line called, game by game. No hard lines (styles.css THE BLEND): a card's side is
+   light from its left edge (--grad-tone: an over the good tone, an under the brand's), a read on the pick's side a
+   filled mark, one against it a muted one, and the rows' dividers a whisper (--border-soft). */
 .ovu-legend { margin-bottom: 10px; }
 .ovu-lead { margin: 4px 0 10px; color: var(--text-mute); font-size: var(--fs-sm); max-width: var(--measure-wide); }
 .ovu-tier-sec { margin: 14px 0 6px; }
@@ -50,24 +49,32 @@
 .ovu-lock { color: var(--text-dim); }
 .ovu-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .ovu-acts .betit-box { margin-top: 0; }
+.ovu-game { margin: 12px 0 6px; }
+.ovu-game-h { margin: 0 0 6px; font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
+.ovu-rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.ovu-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: baseline; gap: 4px 10px;
+  padding: 7px 0; border-top: var(--hairline) solid var(--border-soft); font-size: var(--fs-sm); }
+.ovu-row:first-child { border-top: 0; }
+.ovu-row-who { min-width: 0; display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
+.ovu-row-who b { color: var(--text); overflow-wrap: anywhere; }
+.ovu-row-who span, .ovu-row-line { color: var(--text-mute); }
+.ovu-row-call { text-align: right; white-space: nowrap; }
+.ovu-row-call b { color: var(--text-dim); }
+.ovu-row-call.side-over b { color: var(--good); }
+.ovu-row-call.side-under b { color: var(--brand); }
+.ovu-row-call span { color: var(--text-mute); font-variant-numeric: tabular-nums; }
+.ovu-row-st { grid-column: 1 / -1; color: var(--text-dim); font-size: var(--fs-xs); }
+.ovu-row.st-pick .ovu-row-st { color: var(--good); font-weight: 700; }
+.ovu-row-why { margin-left: 6px; color: var(--text-mute); font-weight: 400; }
+.ovu-row-why::before { content: "· "; }
+.ovu-row-fixed { display: block; color: var(--text-mute); font-weight: 400; }
 .ovu-pulled { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--fs-sm); }
 .ovu-pulled li { color: var(--text-dim); }
 .ovu-pulled li b { color: var(--text); }
 .ovu-pulled li span { display: block; color: var(--text-mute); font-size: var(--fs-xs); }
-/* OUR CALL ON A PROP (8 December 2026, the one page): the six reads' side, what it is, the reads each way, what held
-   it. On a card it sits under the two sides; on a list row it takes the row's full width below. */
-.ou-call { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; font-size: var(--fs-xs);
-  color: var(--text-mute); }
-.ou-call-k { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
-.ou-call b { color: var(--text-dim); }
-.ou-call b.side-over { color: var(--good); }
-.ou-call b.side-under { color: var(--brand); }
-.ou-call.st-pick .ou-call-st { color: var(--good); font-weight: 700; }
-.ou-call-st { font-variant-numeric: tabular-nums; }
-.ou-call-why { flex-basis: 100%; color: var(--text-mute); }
-.ou-row { flex-wrap: wrap; }
-.ou-row .ou-call { flex-basis: 100%; padding-left: 40px; }
 @media (max-width: 420px) {
   .ovu-read { grid-template-columns: 18px minmax(0, 1fr); }
   .ovu-rt { grid-column: 2; }
+  .ovu-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .ovu-row-line { grid-column: 1; grid-row: 2; }
 }

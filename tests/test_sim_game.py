@@ -925,7 +925,7 @@ def test_the_sim_games_page_is_its_own_tab_and_the_game_page_opens_it():
     assert app.count('if (h.startsWith("sim/")) { openSim(decodeURIComponent(h.slice(4))); return; }') == 2
     assert 'writeDetail(`#sim/${state.simGame.split("/").map(encodeURIComponent).join("/")}`);' in app
     assert 'function openSim(id) { state.simGame = String(id || ""); switchView("sim"); }' in app
-    assert '"view:bestparlays", "view:sim"' in app, "the phone's More sheet carries it"
+    assert '"view:bestparlays", "view:props", "view:sim"' in app, "the phone's More sheet carries it"
     # every league without a simulator yet keeps the row, quiet, and says why on it
     hv = app[app.index("const HIDDEN_VIEWS = {"):app.index("\n};", app.index("const HIDDEN_VIEWS = {"))]
     for lg in ("polymarket", "fantasy"):
