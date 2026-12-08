@@ -175,6 +175,24 @@ def test_the_record_says_the_defensive_battle_called_it():
     assert " · called exactly by the defensive battle and our likeliest scores" in html
 
 
+def test_a_close_call_by_another_score_says_which():
+    """Our final missed and nothing was exact, but one of the other scores came within the league's close margin:
+    the line says which came close, and that our final missed."""
+    row = {"date": "2026-12-06", "away": "OTT", "home": "MTL", "final": {"away": 2, "home": 1}, "winner": True,
+           "sim": {"median": {"away": 4, "home": 2}}, "shown": {"typical": [4, 2], "defense": [3, 1]},
+           "likely": [[4, 2], [5, 2]]}
+    rows = [dict(row, brier={"win": 0.2, "cover": None, "over": None}, pit={},
+                 err={"margin": 1.0, "total": 2.0, "typical_margin": None, "typical_total": None})]
+    rec = {"league": "nhl", "summary": R.summary(rows, "nhl"), "games": [R.public_row(r, "nhl") for r in rows]}
+    assert rec["summary"]["score"]["every"]["close"] == 1 and rec["summary"]["score"]["every"]["exact"] == 0
+    html = _render_record(rec)
+    if html is None:
+        print("      (skipped: no node)")
+        return
+    assert ("Final: OTT 2, MTL 1 <em class=\"sgr-push\">close: the defensive battle</em> · our final missed · right "
+            "winner") in html, html[:400]
+
+
 def _render_finals(index, rec, games, league="nhl"):
     node = _node()
     if not node:
