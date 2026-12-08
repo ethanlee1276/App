@@ -30,6 +30,12 @@ go2/big.sh and bigsum.py), each price's own spread, and with the route charts on
 blocks move 0.1 either way, and the suite without charts ran 0.13 wider than a real game. The sim record now also
 counts the minutes the sims gave basketball men who sat (simfit `unplayed`, beside `roles`): read both on
 simgame_cbb's `learned` at 40 games to place college basketball's low lean.
+Then VERSION 29 (fourth down from 30 to 40 out, GO_MID) and SCRIPT's first-half far-behind cell recentred (gate 1223);
+the shared tempo (PACE_SD 0.05) measured and held (2b). The Sim Games' maps (basketball's defence by zone, hockey's
+defence map) had never been measured: their daily start was asked only at the morning's chores, which a waiting
+updater skipped; engine/maintenance.maybe_sim_maps now asks every cycle (gate 1223). Check the heartbeat's
+`zones` on simgame_nba and simgame_cbb leave "unmeasured" the day after it is live. Hockey's ice-time width read
+2.15 at 11:33Z (the cap was 1.25): its tails should come in near 10% each way on games graded from now.
 
 
 Ethan's standing ask: keep making every sport's sims more accurate, driven by real player stats and the books' lines
