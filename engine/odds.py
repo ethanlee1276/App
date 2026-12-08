@@ -318,6 +318,45 @@ def is_sharp_book(book: str) -> bool:
     return any(s.lower().replace(" ", "") in b for s in SHARP_BOOKS if s)
 
 
+#: THE BOOKS EVERYONE USES (8 December 2026; Ethan: "make sure too remember that the main books everyone uses is
+#: FanDuel and draft kings and a lot of the bets u recommend were not on there"). Of the 800 NFL bets graded from 22
+#: November to 7 December, 400 were priced at FanDuel or DraftKings: the shop took the best number among the nine books
+#: a reader can take, and theScore Bet, BetRivers, Hard Rock, Caesars, BetMGM, Fanatics and Fliff won the other half.
+#: The price and the number we tell someone to take are FanDuel's or DraftKings', whichever pays more, wherever either
+#: quotes the bet (`main_first`, in every shop below and in the game lines' and scorers' parsers); the other books still
+#: count toward the market's fair price (devig's median) and never win the shop while a main book has the bet. A bet
+#: neither posts falls back to the field for its display, and the boards refuse to recommend it (likely: "not on
+#: FanDuel or DraftKings"). `QB_MAIN_BOOKS=off` shops every book again.
+MAIN_BOOKS = ("fanduel", "draftkings")
+MAIN_BOOKS_ENV = "QB_MAIN_BOOKS"
+
+
+def main_books_on() -> bool:
+    import os
+    return os.environ.get(MAIN_BOOKS_ENV, "").strip().lower() != "off"
+
+
+def is_main_book(book) -> bool:
+    """FanDuel or DraftKings, by key or by title ("fanduel", "FanDuel", "Draft Kings")."""
+    return str(book or "").strip().lower().replace(" ", "").replace("_", "") in MAIN_BOOKS
+
+
+def main_first(items, book=lambda x: getattr(x, "book", "") or ""):
+    """``items`` quoted at FanDuel or DraftKings when any are (and the rule is on), else all of them: the price to take
+    is a main book's wherever one has the bet."""
+    items = list(items or [])
+    if not main_books_on():
+        return items
+    keep = [x for x in items if is_main_book(book(x))]
+    return keep or items
+
+
+def takes_main(book) -> bool:
+    """May a pick priced at ``book`` be recommended? A main book's, or any while the rule is off; a pick with no
+    book named is for the other checks to judge."""
+    return not main_books_on() or not str(book or "").strip() or is_main_book(book)
+
+
 def _without_outliers(lines, price_of):
     """The lines minus the outliers, judged within each line value."""
     keep = []
@@ -463,6 +502,8 @@ def best_over_line(lines: list[SportsbookLine], hold: float | None = None) -> Be
     # instead would turn a bad price into an empty board, which is the
     # failure that reads as an ordinary result.
     bettable = [ln for ln in clean if not is_sharp_book(ln.book)]
+    # AND A MAIN BOOK'S PRICE WHEREVER ONE HAS IT (MAIN_BOOKS, 8 December 2026).
+    bettable = main_first(bettable)
     # AND A PRICE OFF THE FIELD IS NOT SHOPPED, for the third time with
     # the same shape (see OUTLIER_GAP): among the books quoting the SAME
     # line — a lower line carries a worse price on purpose and is not
@@ -499,7 +540,7 @@ def prefer_sportsbook(lines: list, price=lambda ln: ln.over_odds):
     """The best-priced quote, unless it is an exchange's and the best
     SPORTSBOOK quote is more than EXCHANGE_NEAR_PROB worse — then that
     sportsbook's. None for no lines; an exchange alone is still returned."""
-    lines = [ln for ln in (lines or []) if price(ln)]
+    lines = main_first([ln for ln in (lines or []) if price(ln)])
     if not lines:
         return None
     best = max(lines, key=price)
@@ -544,6 +585,8 @@ def bettable_lines(lines: list) -> list:
     if not lines:
         return lines
     keep = [ln for ln in lines if not is_sharp_book(getattr(ln, "book", "") or "")]
+    # and of those, a main book's wherever one quotes it (MAIN_BOOKS)
+    keep = main_first(keep, book=lambda ln: getattr(ln, "book", "") or (ln.get("book") if isinstance(ln, dict) else ""))
     return keep or lines
 
 
@@ -555,8 +598,8 @@ def best_under_line(lines: list[SportsbookLine], hold: float | None = None) -> B
     """
     best: BestLine | None = None
     clean = [ln for ln in lines if shoppable(ln.under_odds)]
-    # The same refusal as the over side; see `best_over_line`.
-    bettable = [ln for ln in clean if not is_sharp_book(ln.book)]
+    # The same refusals as the over side; see `best_over_line`: no sharp book, and a main book wherever one has it.
+    bettable = main_first([ln for ln in clean if not is_sharp_book(ln.book)])
     field = bettable or clean or lines
     field = _without_outliers(field, lambda ln: ln.under_odds) or field
     field = _near_centre(field) or field

@@ -1647,9 +1647,24 @@ def parse_event_h2h(event_json: dict, team_map: dict) -> dict[str, int]:
     bettor-friendly price across books (higher American odds = better payout,
     which is monotonic across the sign boundary)."""
     best: dict[str, int] = {}
+    # one walk with the book that names it (`_h2h_quotes`), a main book's wherever one quotes the game
+    for abbr, price, _title in _h2h_quotes(event_json, team_map):
+        if abbr not in best or price > best[abbr]:
+            best[abbr] = price
+    return best
+
+
+def _h2h_quotes(event_json: dict, team_map: dict) -> list:
+    """The moneyline's bettable quotes, ``[(team abbr, price, book title)]`` in payload order: the sharp reference
+    skipped (nobody here can bet it), and FanDuel's and DraftKings' alone wherever either quotes the game
+    (odds.MAIN_BOOKS, 8 December 2026). The one walk `parse_event_h2h` and `best_h2h_books` both read, so the price
+    and the name beside it never come from two different shops."""
+    out = []
     for bm in event_json.get("bookmakers", []):
-        if bm.get("key", "") in SHARP_BOOKS:
+        key = bm.get("key", "")
+        if key in SHARP_BOOKS:
             continue                    # reference-only, not a bettable price
+        title = BOOK_TITLES.get(key, key)
         for mkt in bm.get("markets", []):
             if mkt.get("key") != "h2h":
                 continue
@@ -1658,10 +1673,11 @@ def parse_event_h2h(event_json: dict, team_map: dict) -> dict[str, int]:
                 price = o.get("price")
                 if not abbr or price is None:
                     continue
-                price = int(price)
-                if abbr not in best or price > best[abbr]:
-                    best[abbr] = price
-    return best
+                out.append((abbr, int(price), title))
+    from ..odds import is_main_book, main_books_on
+    if main_books_on() and any(is_main_book(q[2]) for q in out):
+        out = [q for q in out if is_main_book(q[2])]
+    return out
 
 
 def consensus_h2h_fair(event_json: dict, team_map: dict) -> dict[str, float]:
@@ -1764,22 +1780,9 @@ def best_h2h_books(event_json: dict, team_map: dict) -> dict[str, str]:
     first book seen, and a team with no quote gets no entry.
     """
     best: dict[str, tuple[int, str]] = {}
-    for bm in event_json.get("bookmakers", []):
-        key = bm.get("key", "")
-        if key in SHARP_BOOKS:
-            continue
-        title = BOOK_TITLES.get(key, key)
-        for mkt in bm.get("markets", []):
-            if mkt.get("key") != "h2h":
-                continue
-            for o in mkt.get("outcomes", []):
-                abbr = team_map.get(o.get("name", ""))
-                price = o.get("price")
-                if not abbr or price is None:
-                    continue
-                price = int(price)
-                if abbr not in best or price > best[abbr][0]:
-                    best[abbr] = (price, title)
+    for abbr, price, title in _h2h_quotes(event_json, team_map):
+        if abbr not in best or price > best[abbr][0]:
+            best[abbr] = (price, title)
     return {abbr: title for abbr, (_p, title) in best.items()}
 
 
@@ -1879,6 +1882,9 @@ def best_scorer_price(quotes: list[dict]) -> dict | None:
     if not clean:
         return None
     bettable = [q for q in clean if not is_sharp_book(q.get("book"))]
+    # and a main book's price wherever one quotes him (odds.MAIN_BOOKS, 8 December 2026)
+    from ..odds import main_first
+    bettable = main_first(bettable, book=lambda q: q.get("book"))
     field = bettable or clean
     # AND A PRICE OFF THE FIELD IS NOT SHOPPED — the third refusal with
     # the same shape, and the one Ethan's report was actually about
@@ -1955,7 +1961,19 @@ def _total_quotes(event_json: dict, only_books: set | None = None):
                     continue
                 (overs if name == "over" else unders).append(
                     (float(pt), int(pr), title))
+    if only_books is None:
+        overs, unders = _main_quotes(overs, unders)
     return overs, unders
+
+
+def _main_quotes(a: list, b: list) -> tuple:
+    """Two sides' ``[(point, price, book title)]`` cut to FanDuel's and DraftKings' wherever either posted the
+    market (odds.MAIN_BOOKS, 8 December 2026: the price and the number to take are a main book's), else as they
+    came. One cut for both sides, so a total's over and under, or a spread's two teams, come from the same books."""
+    from ..odds import is_main_book, main_books_on
+    if not main_books_on() or not any(is_main_book(q[2]) for q in a + b):
+        return a, b
+    return [q for q in a if is_main_book(q[2])], [q for q in b if is_main_book(q[2])]
 
 
 def _spread_quotes(event_json: dict, team_map: dict, home: str, away: str,
@@ -1983,6 +2001,8 @@ def _spread_quotes(event_json: dict, team_map: dict, home: str, away: str,
                     home_pts.append((float(pt), int(pr), title))
                 elif abbr == away:
                     away_pts.append((float(pt), int(pr), title))
+    if only_books is None:
+        home_pts, away_pts = _main_quotes(home_pts, away_pts)
     return home_pts, away_pts
 
 

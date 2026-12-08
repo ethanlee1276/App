@@ -12,6 +12,12 @@ of the OTHER books at the same line is left out, in both touchdown
 shops, and on the card's strip. The college row names the refused book.
 """
 
+import os as _main_books_os
+# THE MAIN BOOKS ARE HELD ELSEWHERE (odds.MAIN_BOOKS, 8 December 2026: the price to take is FanDuel's or
+# DraftKings' wherever either quotes the bet, and Most Likely refuses a row neither posts;
+# tests/test_fanduel_and_draftkings_first.py). This file holds its own rules among every book, as they apply
+# where no main book has the bet, so its rows priced at other books stand here.
+_main_books_os.environ["QB_MAIN_BOOKS"] = "off"
 import json
 import os
 import shutil

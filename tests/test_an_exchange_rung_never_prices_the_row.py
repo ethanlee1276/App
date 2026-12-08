@@ -16,6 +16,12 @@ sportsbook quotes, and an exchange's quote is shopped only at a number a
 sportsbook also hangs. A model far off the market then meets the market's
 own number, and `quote_prices_its_line` refuses it out loud.
 """
+import os as _main_books_os
+# THE MAIN BOOKS ARE HELD ELSEWHERE (odds.MAIN_BOOKS, 8 December 2026: the price to take is FanDuel's or
+# DraftKings' wherever either quotes the bet, and Most Likely refuses a row neither posts;
+# tests/test_fanduel_and_draftkings_first.py). This file holds its own rules among every book, as they apply
+# where no main book has the bet, so its rows priced at other books stand here.
+_main_books_os.environ["QB_MAIN_BOOKS"] = "off"
 import os
 import sys
 

@@ -22,6 +22,12 @@ grade through.
 Run directly: `python3 tests/test_td_board.py`
 """
 
+import os as _main_books_os
+# THE MAIN BOOKS ARE HELD ELSEWHERE (odds.MAIN_BOOKS, 8 December 2026: the price to take is FanDuel's or
+# DraftKings' wherever either quotes the bet, and Most Likely refuses a row neither posts;
+# tests/test_fanduel_and_draftkings_first.py). This file holds its own rules among every book, as they apply
+# where no main book has the bet, so its rows priced at other books stand here.
+_main_books_os.environ["QB_MAIN_BOOKS"] = "off"
 import datetime as dt
 import os
 import sys

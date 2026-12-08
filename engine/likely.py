@@ -1158,6 +1158,12 @@ def admissible(row: dict, floor=None, band=None) -> str:
         # A fabricated price. `from_prop` catches this as `has_market`;
         # watch rows carry no such key and the book name is the tell.
         return "no real market price"
+    # NOT ON FANDUEL OR DRAFTKINGS (8 December 2026; Ethan: "the main books everyone uses is FanDuel and draft kings
+    # and a lot of the bets u recommend were not on there"). The shop takes their price wherever either posts the bet
+    # (odds.main_first), so a row still priced at another book is one neither of them posts.
+    from .odds import takes_main
+    if not takes_main(row.get("book")):
+        return "not on FanDuel or DraftKings"
     if not _sane(row.get("odds")):
         return "price a book could not have posted"
     # THE PRODUCT REFUSAL (Ethan, 2026-09-01 — see HEAVIEST_PRICE): the
@@ -1554,7 +1560,7 @@ def rungs(row: dict, market: str, fits=None, floor=None,
     shown (nobody here can bet them) and only ever price. Highest
     probability wins.
     """
-    from .odds import devig_two_way, is_sharp_book
+    from .odds import devig_two_way, is_sharp_book, takes_main
     alts = row.get("alt_lines") or []
     # NO LADDER IS NOT NO CANDIDATES: the main line's other side is one
     # (see the end of this function) — passing touchdowns have no
@@ -1574,7 +1580,8 @@ def rungs(row: dict, market: str, fits=None, floor=None,
         except (TypeError, ValueError):
             continue
         book = str(ln.get("book") or "")
-        if not book or book.lower() == "proxy" or is_sharp_book(book):
+        # and a ladder rung at FanDuel or DraftKings alone (odds.MAIN_BOOKS, 8 December 2026)
+        if not book or book.lower() == "proxy" or is_sharp_book(book) or not takes_main(book):
             continue
         for side, key in (("over", "over_odds"), ("under", "under_odds")):
             try:
@@ -2486,7 +2493,7 @@ def _price_at(row: dict | None, side, line):
     Read off every quote on the row: the alternate ladder, each book's main
     number (both sides), and the row's own price; sharp and proxy books
     excluded (nobody here can bet them)."""
-    from .odds import is_sharp_book
+    from .odds import is_sharp_book, takes_main
     if not row or line is None:
         return None
     try:
@@ -2508,7 +2515,8 @@ def _price_at(row: dict | None, side, line):
         except (TypeError, ValueError):
             continue
         book = str(q_book or "")
-        if not odds or not _sane(odds) or not book or book.lower() == "proxy" or is_sharp_book(book):
+        if (not odds or not _sane(odds) or not book or book.lower() == "proxy" or is_sharp_book(book)
+                or not takes_main(book)):           # a main book's number alone (odds.MAIN_BOOKS)
             continue
         if best is None or odds > best[0]:
             best = (odds, book)
@@ -2927,7 +2935,7 @@ def bigger_lines(prop: dict, pick: dict, fits=None) -> list:
     price that would make it worth betting, and ``better`` when its price
     beats that by potd.MIN_EV or more."""
     from .bookvig import pair_overround
-    from .odds import american_to_decimal, devig_two_way, expected_value, is_sharp_book
+    from .odds import american_to_decimal, devig_two_way, expected_value, is_sharp_book, takes_main
     from .potd import MIN_EV
     side = _side(pick.get("side"))
     market = str(pick.get("market") or prop.get("market") or "")
@@ -2951,7 +2959,8 @@ def bigger_lines(prop: dict, pick: dict, fits=None) -> list:
         book = str(ln.get("book") or "")
         if not ((line > base) if side == "over" else (line < base)):
             continue
-        if not odds or not _sane(odds) or not book or book.lower() == "proxy" or is_sharp_book(book):
+        if (not odds or not _sane(odds) or not book or book.lower() == "proxy" or is_sharp_book(book)
+                or not takes_main(book)):           # a main book's number alone (odds.MAIN_BOOKS)
             continue
         # A BROKEN QUOTE IS NOT A PRICE (the box, 2026-10-24: an under 14.5
         # at -9900 under a 19.5 at -114). Both sides posted and summing

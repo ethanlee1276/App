@@ -7,6 +7,12 @@ price when the best sportsbook is within EXCHANGE_NEAR_PROB (1.5 points of
 implied chance) and otherwise shows the sportsbook — on the touchdown
 board the scenarios, the Most Likely shelf and the value picks all read.
 """
+import os as _main_books_os
+# THE MAIN BOOKS ARE HELD ELSEWHERE (odds.MAIN_BOOKS, 8 December 2026: the price to take is FanDuel's or
+# DraftKings' wherever either quotes the bet, and Most Likely refuses a row neither posts;
+# tests/test_fanduel_and_draftkings_first.py). This file holds its own rules among every book, as they apply
+# where no main book has the bet, so its rows priced at other books stand here.
+_main_books_os.environ["QB_MAIN_BOOKS"] = "off"
 import os
 import sys
 

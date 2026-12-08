@@ -2467,7 +2467,12 @@ def one_book(legs: list, index: dict, carried: dict | None = None) -> dict | Non
         for p in per:
             d *= _dec(p[k][1]) or 1.0
         return d
-    best = max(common, key=lambda k: (pays(k), k))
+    # FANDUEL OR DRAFTKINGS FIRST (odds.MAIN_BOOKS, 8 December 2026; Ethan: "the main books everyone uses is FanDuel
+    # and draft kings"): among the books with every leg, a main book is the one named, the one paying more of the two
+    # where both are; another book only where neither has the ticket whole.
+    from .odds import is_main_book, main_books_on
+    first = main_books_on()
+    best = max(common, key=lambda k: (first and is_main_book(k), pays(k), k))
     odds = [p[best][1] for p in per]
     name = per[0][best][0]
     # SAID AS NOW (25 November 2026). A posted ticket's legs show the prices they went up at, and this line the
@@ -2493,7 +2498,9 @@ def one_book_first() -> bool:
 
 def book_ranker(index: dict | None, carried: dict | None = None):
     """``rank(ticket) -> 0 | 1 | 2`` by `one_book` (above), memoized by the ticket's legs; None when the
-    board has no quotes or the rule is off (every ticket the same)."""
+    board has no quotes or the rule is off (every ticket the same). A ticket only a book other than FanDuel or
+    DraftKings has whole ranks with the ones no single book has (odds.MAIN_BOOKS, 8 December 2026): it cannot be
+    placed where the readers bet."""
     if not index or not one_book_first():
         return None
     memo: dict = {}
@@ -2505,7 +2512,8 @@ def book_ranker(index: dict | None, carried: dict | None = None):
                 ob = one_book(t.get("legs") or [], index, carried)
             except Exception:                                # noqa: BLE001
                 ob = None
-            memo[k] = 1 if not ob else 0 if ob.get("book") else 2
+            from .odds import takes_main
+            memo[k] = 1 if not ob else 0 if ob.get("book") and takes_main(ob["book"]) else 2
         return memo[k]
     return rank
 

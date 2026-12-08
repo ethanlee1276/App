@@ -13,6 +13,12 @@ that number off every build (`likely._prob_at`, the derivation a ladder
 rung is priced with), today's projection beside it, and the posted
 chance as `first_prob`. The note says both numbers.
 """
+import os as _main_books_os
+# THE MAIN BOOKS ARE HELD ELSEWHERE (odds.MAIN_BOOKS, 8 December 2026: the price to take is FanDuel's or
+# DraftKings' wherever either quotes the bet, and Most Likely refuses a row neither posts;
+# tests/test_fanduel_and_draftkings_first.py). This file holds its own rules among every book, as they apply
+# where no main book has the bet, so its rows priced at other books stand here.
+_main_books_os.environ["QB_MAIN_BOOKS"] = "off"
 import os
 import sys
 

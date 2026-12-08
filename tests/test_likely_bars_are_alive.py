@@ -135,6 +135,23 @@ def test_the_reserve_floor_moves_and_only_it_moves():
 
 
 # --- the structural claim ------------------------------------------------------
+def test_a_row_neither_main_book_posts_is_refused():
+    """8 December 2026 (Ethan: "the main books everyone uses is FanDuel and draft kings and a lot of the bets u
+    recommend were not on there"): the shop takes their price wherever either posts the bet, so a row still priced
+    elsewhere is one neither posts, and Most Likely does not recommend it."""
+    import os
+    keep = os.environ.pop("QB_MAIN_BOOKS", None)
+    try:
+        assert likely.admissible(_row(book="BetRivers")) == "not on FanDuel or DraftKings"
+        assert likely.admissible(_row(book="FanDuel")) == "" and likely.admissible(_row(book="draftkings")) == ""
+        os.environ["QB_MAIN_BOOKS"] = "off"
+        assert likely.admissible(_row(book="BetRivers")) == "", "the switch shops every book again"
+    finally:
+        os.environ.pop("QB_MAIN_BOOKS", None)
+        if keep is not None:
+            os.environ["QB_MAIN_BOOKS"] = keep
+
+
 def test_every_refusal_this_function_can_return_is_reachable():
     """THE ONE THAT CATCHES THE NEXT DEAD BAR. Reads the refusal strings
     out of the source and requires each to be produced by some row
@@ -153,6 +170,8 @@ def test_every_refusal_this_function_can_return_is_reachable():
     for r in (_row(model_prob=None),
               _row(model_prob=likely.MIN_PROB - 0.01),
               _row(book="proxy"),
+              # NOT ON FANDUEL OR DRAFTKINGS (odds.MAIN_BOOKS, 8 December 2026): a row priced at another book
+              _row(book="BetRivers"),
               _row(odds=-97),
               _row(odds=likely.HEAVIEST_PRICE - 1, model_prob=0.80,
                    implied_prob=0.72),

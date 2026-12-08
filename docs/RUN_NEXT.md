@@ -63,6 +63,13 @@ updater skipped; engine/maintenance.maybe_sim_maps now asks every cycle (gate 12
 Ethan's standing ask: keep making every sport's sims more accurate, driven by real player stats and the books' lines
 (not video-game ratings), and never play a man who is out.
 
+THE MAIN BOOKS ARE FANDUEL AND DRAFTKINGS (Ethan, 8 December 2026: "make sure too remember that the main books
+everyone uses is FanDuel and draft kings and a lot of the bets u recommend were not on there"). Every price to take is
+theirs wherever either quotes the bet (engine/odds.MAIN_BOOKS, main_first in every shop and the game lines' parsers);
+Most Likely refuses a row neither posts; a parlay names a main book first and a ticket only another book has whole
+ranks last. Anything new that names a book or a price follows it (tests/test_fanduel_and_draftkings_first.py).
+And a steals under never shares a ticket with a blocks under (parlays.NO_UNDER_PAIR).
+
 Live on 7 December: 226b64e0 since 14:08Z (gate 1160 all green): the weekly measurements take turns (engine/
 inventionfit runs its jobs least recently "ok" first) and a never-measured Sim Games map (basketball zones, hockey
 rink map) is measured alone on any other day (engine/maintenance `_run_sim_maps`, once a day: `simmaps_attempted`);
