@@ -442,6 +442,14 @@ built; the club rate stands.
    cause is the record's own: it grades only the men with a box-score line (the men who played), so minutes the sims
    gave a man who sat run every graded line low; the record now counts them by side (simrecord.unplayed_minutes) and
    the fit reports them a team-game (simfit `unplayed`: team-games, men, minutes). Read all three at 40 games.
+   The likeliest of the three, from the code (8 December): engine/simcourtboard.player_rates gives a man not priced
+   tonight his minutes as the recency-weighted mean of the games he PLAYED (`mine` keeps only games with minutes), and
+   team_inputs keeps him unless he missed the club's last ABSENT_GAMES; so a reserve who plays 3 minutes in four of
+   ten games is given 3 a night, and engine/simcourt shares the side's 200 (240) minutes out over every man listed,
+   the rotation giving up what the deep bench never plays. College prices few men, so most of its minutes come this
+   way; the NBA prices its rotation. If `unplayed` reads several minutes a team-game, the fix is the man's share of
+   the club's games in the window (his minutes times the games he played over the club's games since his first),
+   or a nightly draw of whether he plays, under the basketball engine's next LEAGUE_VERSION.
 2b. The NFL's winners hold the ball longer than the league's. With the tempo by the score now the league's
    (3 December) a sim winner still runs more plays (plays and the margin +0.21-0.23, the league's +0.07): its
    possession tracks the margin +0.56 (the league's +0.31) and its snaps a drive +0.27 (+0.11), though the
@@ -611,6 +619,23 @@ built; the club rate stands.
    50.6% and 34.5% (48.2% and 37.6%; 55.6% and 28.3% before). On 72,000 games each way: with the charts margins 12.50
    (12.46), totals 13.15 (13.10), margins of 3 13.5% (13.4%) and of 7 8.2% (8.2%); without, 12.53 (12.48), 13.05
    (13.05), 13.6% (13.8%), 8.3% (8.2%). A point apart at the half 5.4% (5.9%; the league's 3.7%), level 7.8% (6.4%).
+   Why, read the same day (keys2/half.py): a side's first-half points spread as the league's do one at a time (0 at
+   the half 5.5% against 5.6%, a field goal 10.5% against 10.0%; the half carries 50.3% of the points, 50.5%), but a
+   side's spread is narrower (6.66 and 6.28 points against 6.94 and 6.74) and the two run against each other less
+   (-0.110 against -0.145), so halves meet: 10-10 2.7% of halves (1.8%), 13-14 1.5% (0.9%). That is 2h's tug over the
+   clock (the sides' snaps -0.29 against -0.55): the shared tempo (PACE_SD) carries both sides together where the
+   league's take the ball from each other. The fix is 2h's: a narrower shared tempo with each offence's day refitted.
+   Measured and held the same day (scratch tug/tug.py, league_snaps.py). The league's side snaps 60.7 a game, 7.4
+   against its own season and the opponent's (8.0 raw), the two sides -0.60 (2024-26; 2022-25 the same). The tempo at
+   0.05 meets them (7.35, -0.54; 0.1's 8.1 and -0.28; 0.0's 7.1 and -0.64) with a passer's throws still 1.59 of their
+   average, but it takes the totals' spread to 12.75 (13.05), and only the shared air gives it back: at 0.035 the
+   totals 13.06 and margins 12.53 (72,000 games: 13.12 and 12.47, margins of 3 13.8%; with the charts 13.24 and
+   12.46), the scores +0.04 together as the league's, but the two sides' yards a play then run together +0.17 (the
+   league's +0.13; the test holds 0.10-0.17), and a half's level and one-point finishes barely move (7.8% and
+   5.3%). The air is a shared efficiency;
+   what the league shares beyond its tug is not that. Left at 0.1: the totals, margins and the sides' efficiency are
+   the league's, the tug is not. Next to look at: what moves both sides' points together in the league with their
+   snaps pulling apart (a game's possessions are shared; its kick returns, field position, weather on the kicks).
 2c. The NFL's key numbers, the rest of the way (three 13.1% against the league's 15%, seven 8.4% against 7.7%,
    with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
    two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against
