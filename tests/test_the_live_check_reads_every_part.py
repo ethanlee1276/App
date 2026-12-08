@@ -134,6 +134,12 @@ def test_the_weekly_jobs_and_the_deep_refit_round():
     found = L.problems(_hb(weekly=weekly), now=NOW)
     got = _parts(found)
     assert ("weekly.backupzip", L.BAD) in got, "a missed backup is bad"
+    # reaped by the next process with no exit code (the box restarts into every push): its last line is the word
+    died = L.problems(_hb(weekly={"lab": {"ended": "2026-12-08T02:34:12", "exit": None,
+                                          "last": "MemoryError: cannot allocate"},
+                                  "nflrefs": {"ended": "2026-12-08T01:41:15", "exit": None,
+                                              "last": "Alan Eck  37 games  11.3 pen"}}), now=NOW)
+    assert ("weekly.lab", L.BAD) in _parts(died) and not any(p["part"] == "weekly.nflrefs" for p in died)
     assert ("weekly.lab", L.BAD) in got and ("weekly.chemfit", L.WARN) in got
     assert not any(p["part"] == "weekly.chartfill" for p in found), "on demand, never late"
     deep = [p for p in found if p["part"] == "weekly.deepfit"]

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import re
 import sys
 import time
 
@@ -60,6 +61,10 @@ SETTLE_MAX_H = 8.0
 WEEKLY_MAX_DAYS = 8.5
 #: Jobs that run only when something calls for them, never on a calendar.
 ON_DEMAND = ("chartfill",)
+#: A job's last line that says it died. The box restarts into every push, and a job that ends under the next process
+#: is reaped from its pid file with no exit code to read (maintenance._reap_pid_files: `exit` null), so its last line
+#: is the only word of how it ended.
+DIED = re.compile(r"Traceback|\b\w*Error\b|Exception|Killed|No space left|out of memory|Segmentation", re.I)
 #: The deep refit's round: past this many days owing pieces it is behind; past the second, stuck (deepfit carries a
 #: round at most ROUND_CARRY_MAX_DAYS).
 ROUND_WARN_DAYS, ROUND_BAD_DAYS = 7, 14
@@ -252,6 +257,9 @@ def _weekly(hb, now, ctx):
         if e.get("exit") not in (None, 0):
             out.append(_problem(f"weekly.{job}", BAD, f"The {job} job exited with {e.get('exit')}: "
                                 f"{e.get('last') or 'no last line'}.", f"engine/{job}.py; maintenance weekly log"))
+        elif e.get("exit") is None and not e.get("running") and DIED.search(str(e.get("last") or "")):
+            out.append(_problem(f"weekly.{job}", BAD, f"The {job} job's last line says it died: {e.get('last')}.",
+                                f"engine/{job}.py; maintenance weekly log"))
         if e.get("cut_off"):
             out.append(_problem(f"weekly.{job}", WARN, f"The {job} job was cut off at its time limit: "
                                 f"{e.get('last') or 'no last line'}.", f"engine/{job}.py"))
