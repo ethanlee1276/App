@@ -755,6 +755,18 @@ built; the club rate stands.
    a touchdown on 10-13% of its drives, the league's 21% on 89 drives; over the last five minutes its 13.5% is the
    league's 12.5%). Still apart: a side behind 4-8's drives end on downs more often than the league's (33% against
    25-34%) and score less (32% against 36%), the last two minutes' third downs behind 4-8 (39% against 42%).
+   Measured on 8 December (evening, VERSION 30; scratch ideas/stall/stall.py and half_fg.py, the league's 2024-26
+   regular seasons band-weighted as the suite, the sims' suite at four prices): the long kick from the 31-40 is the
+   league's. On fourth down there, in regulation outside each half's last two minutes, the league goes 34.4%, kicks
+   58.5% and punts 7.2% (910 plays), the sims 31.1%, 60.4% and 8.5% (6,000 games); the sims punt on fourth and one or
+   two from the 36-40 4-10% of the time, where the league never does, and kick 68.5% on eight or more from there (the
+   league's 62.1%). In the first half's last two minutes the league kicks 79.7% from the 31-40 and goes 15.9% (115
+   plays), the sims 71.0% and 23.2%: fewer long kicks before the half, not more. A side's first half tries 1.12 field
+   goals (the league's 1.10): outside its last two minutes 0.80 (0.75), the excess from drives that stall 13-20 yards
+   out (0.176 against 0.150) and 1-12 out (0.192 against 0.181); in them 0.32 (0.36), short of the league's kicks of 58
+   yards or more as the half ends (0.010 against 0.027). Nothing built: the next look is why the sims' drives stall
+   at the 13-20 before the half's last two minutes (their third downs there, and fourth and short against GO_GOAL),
+   then the half's last long kick.
 2e. Closed on 3 December: the NFL's total and margin spread as the league's about the closing lines (each offence's day
    and the game's shared air, the last entry above: the total 13.06 against the league's 13.08, the margin 12.61 against
    12.54, a side 9.07 against 9.06).
