@@ -12,6 +12,19 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+8 December (evening): FANDUEL AND DRAFTKINGS ON EVERY BOARD (Ethan: "the main books everyone uses is FanDuel and draft
+kings and a lot of the bets u recommend were not on there"; 974 of the last 2,000 graded bets, 49%, were priced at
+either). Every shop takes their quote wherever either has the bet (odds.main_first; main_number for the boards that
+price "the most-quoted number", basketball's and hockey's, whose Unders now name their own book), and no board
+recommends a price neither posts (odds.NOT_MAIN): Most Likely, football's and baseball's rules (the "book" check),
+basketball's gate, hockey's Edge props and game lines, the game lines' cards, the long shots, the NBA doubles, the one
+board's pooled picks, the Over/Under page and the Pick of the Day (1be0950c, 15db25c4, bf97d256, ec86dcb6). Parlays
+only another book has whole still post, ranked last: Ethan may want them gone. Steals and blocks unders never share a
+ticket (parlays.NO_UNDER_PAIR), live with 1231 (3c7f3482, 14:13Z); the live check from here read 0 bad and 4 to
+watch (load 3.2 on one processor, 6.7 GB free, ESPN's api host 403 with the web host answering, the restart warming).
+College basketball's record read finals [160, 1, 2, 69] after the every-score count; the other leagues' fill on their
+next record pass.
+
 8 December (afternoon, later): the scheduled checks read the live site (engine/livecheck, every heartbeat part has a
 rule in RULES and tests/test_the_live_check_reads_every_part.py fails on a part with none); the box writes the same
 list into its heartbeat (`problems`) beside each feed's age (`feeds`), and the Status page leads with both. The
