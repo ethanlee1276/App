@@ -3,6 +3,7 @@
 
     python3 mapcheck.py            # report drift
     python3 mapcheck.py --quiet    # exit code only, for CI
+    python3 mapcheck.py --summary  # each model doc's map by state, and every row not built (the audit's 4.1)
 
 WHY
 
@@ -163,8 +164,44 @@ def audit() -> list[dict]:
     return findings
 
 
+#: Every state a map row can be in, as the docs' legends write them (NFL_MODEL.md: "✅ implemented · 🟡 partial ·
+#: 📋 parked"); a row with none of them is not a map row.
+STATES = (("✅", "built"), ("🟡", "partly built"), ("📋", "parked"), ("❌", "not built"), ("⬜", "not built"))
+ANY_ROW = re.compile(r"^\|(?P<rule>[^|]+)\|(?P<state>[^|]*)\|(?P<why>.+)\|\s*$")
+
+
+def summary(docs=None) -> list:
+    """The December audit's 4.1 (docs/QELLYS_FULL_AUDIT_PROMPT.md): each model doc's implementation map as counts by
+    state, then every row not built, with its rule and the doc's own words. ``[(doc, {state: n}, [(line, state,
+    rule, why)])]``, docs in name order."""
+    out = []
+    for path in sorted(docs or DOCS.glob("*_MODEL.md")):
+        counts: dict = {}
+        open_rows = []
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            m = ANY_ROW.match(line.strip())
+            if not m or "---" in m.group("rule"):
+                continue
+            state = next((word for mark, word in STATES if mark in m.group("state")), None)
+            if state is None:
+                continue
+            counts[state] = counts.get(state, 0) + 1
+            if state != "built":
+                open_rows.append((n, state, m.group("rule").strip(), m.group("why").strip()))
+        if counts:
+            out.append((path.name, counts, open_rows))
+    return out
+
+
 def main(argv: list[str]) -> int:
     quiet = "--quiet" in argv
+    if "--summary" in argv:
+        for doc, counts, open_rows in summary():
+            words = list(dict.fromkeys(w for _m, w in STATES))
+            print(f"\n{doc}: " + ", ".join(f"{counts[w]} {w}" for w in words if w in counts))
+            for n, state, rule, why in open_rows:
+                print(f"  {doc}:{n}  {state}: {rule[:70]} — {why[:110]}")
+        return 0
     found = audit()
     checked = sum(1 for d in sorted(DOCS.glob("*.md")) for _ in _rows(d))
     if not found:

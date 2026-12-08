@@ -170,6 +170,25 @@ def test_quiet_mode_says_nothing_and_returns_the_verdict():
     assert buf.getvalue() == ""
 
 
+
+def test_the_summary_counts_each_state_and_lists_what_is_not_built():
+    """The December audit's 4.1: each model doc's map by state, and the rows not built (`mapcheck.py --summary`)."""
+    d = Path(tempfile.mkdtemp())
+    doc = d / "TOY_MODEL.md"
+    doc.write_text("legend: ✅ implemented · 🟡 partial · 📋 parked\n\n"
+                   "| Rule | State | Where |\n|---|---|---|\n"
+                   "| §1 Forcing rule | ✅ | `engine/rules.py` |\n"
+                   "| §2 Movement engine | 🟡 | open→close only |\n"
+                   "| §3 Live betting | 📋 | a future build |\n"
+                   "| §4 Prose row | words | not a map row |\n", encoding="utf-8")
+    got = mapcheck.summary([doc])
+    assert got == [("TOY_MODEL.md", {"built": 1, "partly built": 1, "parked": 1},
+                    [(6, "partly built", "§2 Movement engine", "open→close only"),
+                     (7, "parked", "§3 Live betting", "a future build")])], got
+    real = {name: counts for name, counts, _rows in mapcheck.summary()}
+    assert {"NFL_MODEL.md", "MLB_MODEL.md", "CFB_MODEL.md", "WNBA_MODEL.md", "UFC_MODEL.md"} <= set(real), real
+    assert all(c.get("built", 0) > 0 for c in real.values())
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:
