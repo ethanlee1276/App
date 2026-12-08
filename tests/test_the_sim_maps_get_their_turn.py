@@ -95,10 +95,49 @@ def test_an_unmeasured_map_is_measured_alone_on_another_day():
     assert not M._sim_maps_unmeasured()
     assert M._run_sim_maps(print) == ["engine.inventionfit (the Sim Games maps): not started in the sandbox"]
     src = open(os.path.join(ROOT, "engine", "maintenance.py")).read()
-    assert 'state.get("simmaps_attempted") != today.isoformat()' in src
-    assert "today.weekday() != 3" in src and "not heavy_running()" in src
+    assert 'state.get("simmaps_attempted") == today.isoformat()' in src
+    assert "today.weekday() == 3" in src and "or heavy_running()" in src
     assert '"--only", ",".join(SIM_MAP_JOBS)' in src and M.SIM_MAP_JOBS == ("zones", "rinkmap")
     assert set(M.SIM_MAP_JOBS) <= {n for n, _c in I.JOBS}
+
+
+def test_a_map_the_chores_could_not_start_is_started_later_that_day():
+    """8 December 2026: asked only inside the day's chores, a morning that met the updater waiting let the day go by;
+    every cycle after the chores asks again, once a day, and never into a restart, beside a heavy job, on Thursday or
+    for maps already measured."""
+    import datetime as dt
+    from engine import courtfit as CF, rinkfit as RF
+    for p in (CF._path(CF.STORE), RF._path(RF.STORE)):
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+    path = os.path.join(tempfile.mkdtemp(), "maint_state.json")
+    monday, thursday = dt.date(2026, 12, 7), dt.date(2026, 12, 10)
+    keep = (M.updater_waiting, M.heavy_running, M._run_sim_maps)
+    started = []
+    try:
+        M._run_sim_maps = lambda log: (started.append(1), ["started"])[1]
+        M.updater_waiting, M.heavy_running = (lambda now=None: "abc123"), (lambda but="": "")
+        state = {}
+        assert M.maybe_sim_maps(state, path, monday, lambda s: None) is False and not started, "never into a restart"
+        M.updater_waiting = lambda now=None: ""
+        M.heavy_running = lambda but="": "engine.lab"
+        assert M.maybe_sim_maps(state, path, monday, lambda s: None) is False and not started, "never beside a heavy job"
+        M.heavy_running = lambda but="": ""
+        assert M.maybe_sim_maps(state, path, thursday, lambda s: None) is False, "Thursday's weekly job takes them"
+        assert M.maybe_sim_maps(state, path, monday, lambda s: None) is True and started == [1]
+        assert state["simmaps_attempted"] == monday.isoformat()
+        assert M.maybe_sim_maps(state, path, monday, lambda s: None) is False and started == [1], "once a day"
+        assert M.maybe_sim_maps(state, path, monday + dt.timedelta(days=1), lambda s: None) is True
+        CF.save({lg: {"make": {"holds": False}, "mix": {"holds": False}} for lg in ("nba", "cbb")})
+        RF.save({"map": {"holds": False}})
+        assert M.maybe_sim_maps({}, path, monday, lambda s: None) is False, "measured maps start nothing"
+    finally:
+        M.updater_waiting, M.heavy_running, M._run_sim_maps = keep
+    src = open(os.path.join(ROOT, "engine", "maintenance.py")).read()
+    done = src[src.index('if not force and state.get("last_done") == today.isoformat():'):]
+    assert "maybe_sim_maps(state, state_path, today, log)" in done[:1200], "asked again once the chores are done"
 
 
 if __name__ == "__main__":

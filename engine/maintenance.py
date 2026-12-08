@@ -2979,6 +2979,30 @@ def _run_sim_maps(log) -> list[str]:
     return _spawn_module("engine.inventionfit", log, args=("--only", ",".join(SIM_MAP_JOBS)))
 
 
+def maybe_sim_maps(state: dict, state_path: Path, today: _dt.date, log) -> bool:
+    """THE SIM GAMES' MAPS, MEASURED FIRST ANY DAY (2026-12-07). Basketball's defence by zone (engine/courtfit) and
+    hockey's defence map (engine/rinkfit) are measured by the Thursday job, last in its list, and on 3 December its
+    hour ran out before them: four days later every sim still read "unmeasured". While a map has never been measured
+    it is measured alone on any other day, once a day, never beside a heavy weekly job (HEAVY_WEEKLY) and never into
+    a restart; Thursdays the weekly job takes it first (engine/inventionfit: EACH ONE IN ITS TURN).
+
+    ANY CYCLE OF THE DAY (8 December 2026). It was asked only inside the day's chores, so a morning whose chores met
+    the updater waiting on a restart (a day of pushes) or a heavy job running let the day go by, and on the 8th the
+    maps still read "unmeasured" with the job never started. It is asked again every cycle once the chores are done,
+    and starts the first time nothing stands in its way. True when it started the job."""
+    if (today.weekday() == 3 or state.get("simmaps_attempted") == today.isoformat()
+            or updater_waiting() or heavy_running() or not _sim_maps_unmeasured()):
+        return False
+    state["simmaps_attempted"] = today.isoformat()
+    _save_state(state_path, state)
+    try:
+        for line in _run_sim_maps(log):
+            log(f"  {line}")
+    except Exception as exc:  # noqa: BLE001
+        log(f"  ⚠️  Sim Games maps measure skipped: {exc}")
+    return True
+
+
 def _run_bugscan(log) -> list[str]:
     """The day's bug scan (engine/bugscan --mail), out of process: the owner
     gets a mail only when something is broken. Never in the suite's sandbox."""
@@ -3236,6 +3260,11 @@ def run_if_due(force: bool = False, harvest: bool = True, log=print,
         # A deep refit or Lab run held back while the updater waited
         # (`_hold`) starts once the restart has landed, not tomorrow.
         launch_held(state_path, today, log)
+        # And a Sim Games map the chores could not start (`maybe_sim_maps`).
+        try:
+            maybe_sim_maps(state, state_path, today, log)
+        except Exception as exc:  # noqa: BLE001
+            log(f"  ⚠️  Sim Games maps look skipped: {exc}")
         return False
     # ONE RUNNER AT A TIME (audit 2026-09-30, F-8). The startup thread and
     # the refresher both call this at boot — every autoupdate restart — and
@@ -4368,23 +4397,8 @@ def _run_chores(state: dict, state_path: Path, today: _dt.date, harvest: bool, l
             except Exception as exc:  # noqa: BLE001
                 log(f"  ⚠️  inventions re-measure skipped: {exc}")
 
-    # THE SIM GAMES' MAPS, MEASURED FIRST ANY DAY (2026-12-07). Basketball's
-    # defence by zone (engine/courtfit) and hockey's defence map
-    # (engine/rinkfit) are measured by the Thursday job, last in its list, and
-    # on 3 December its hour ran out before them: four days later every sim
-    # still read "unmeasured". While a map has never been measured it is
-    # measured alone on any other day, once a day, never beside a heavy
-    # weekly job (HEAVY_WEEKLY) and never into a restart; Thursdays the
-    # weekly job takes it first (engine/inventionfit: EACH ONE IN ITS TURN).
-    if (today.weekday() != 3 and state.get("simmaps_attempted") != today.isoformat()
-            and not updater_waiting() and not heavy_running() and _sim_maps_unmeasured()):
-        state["simmaps_attempted"] = today.isoformat()
-        _save_state(state_path, state)
-        try:
-            for line in _run_sim_maps(log):
-                log(f"  {line}")
-        except Exception as exc:  # noqa: BLE001
-            log(f"  ⚠️  Sim Games maps measure skipped: {exc}")
+    # THE SIM GAMES' MAPS, MEASURED FIRST ANY DAY (2026-12-07): `maybe_sim_maps`.
+    maybe_sim_maps(state, state_path, today, log)
 
     # THE BUG SCAN, once a day (engine/bugscan; Ethan, 2026-10-24: "we need a
     # debugging thing to scan for bugs"): crashes on people's screens, build
