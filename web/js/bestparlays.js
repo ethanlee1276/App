@@ -259,8 +259,9 @@ async function renderBestParlays() {
   const sub = document.getElementById("bestparlays-sub");
   _bpBet = [];
   if (d.locked && d.locked.game_parlays) {
-    host.innerHTML = memberLockHTML("The best parlays are for members", "Every parlay our game reports posted, ranked best to "
-      + "worst, with its legs, our chance and the one book that has it whole. How the reports’ parlays have done is free, on the Record page.");
+    host.innerHTML = memberLockHTML("The best parlays are for members", "Every parlay our game reports posted, and the SGPX "
+      + "tickets that join the best picks across games, ranked best to worst, with its legs, our chance and the one book that "
+      + "has it whole. How the reports’ parlays and the SGPX have done is free, on the Record page.");
     return;
   }
   const ranked = (d.game_parlays || {}).ranked;

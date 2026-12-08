@@ -36,6 +36,11 @@ def test_the_sgpx_cards_and_the_next_slate_note_read_it():
     assert "`${startWord(state.sport)} ${e.label}`" in RP
 
 
+def test_the_best_parlays_lock_names_the_sgpx_it_holds():
+    assert "Every parlay our game reports posted, and the SGPX \"\n      + \"tickets that join the best picks across games" in BP
+    assert "How the reports’ parlays and the SGPX have done is free, on the Record page." in BP
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for fn in fns:
