@@ -837,6 +837,15 @@ built; the club rate stands.
    read a second back's yards a carry at 0.915 of his own on it, past the 7% band, where two other blocks of 2,400
    games gave 0.968 and 0.989 (VERSION 31's 0.972 and 0.986): chance, at about 2% a back over 800 games; the test
    plays 2,400 now.
+   Read after, by the zone (scratch ideas/stall/drop_zones.py and half_fg.py, VERSION 32 against 31): third down's
+   sack and catch now hold in the compressed field too (6-12 yards out sacked 9.2% and caught 50.9% a throw, the
+   league's 8.7% and 51.6%, 6.4% and 55.2% before; 13-20 out 8.3% and 59.6%, the league's 8.9% and 59.8%, 6.3% and
+   62.9% before). Still apart: a third-down catch from 6-12 out scores 42% of the time (the league's 52%; 45% before),
+   and the first half outside its last two minutes tries 0.82 field goals a side (the league's 0.75; VERSION 30's
+   0.80), the excess from 13-20 out (0.186 against 0.150) and 1-12 (0.202 against 0.181); over a game the tries hold
+   (2.05 against 2.04). The half's last long kick, measured and left: from 41 yards out or more (a try of 58 or
+   longer) in the first half's last two minutes the league kicks 0.027 a side-game, the sims 0.008-0.010; half of
+   them good, it is worth about 0.03 points a side.
 2e. Closed on 3 December: the NFL's total and margin spread as the league's about the closing lines (each offence's day
    and the game's shared air, the last entry above: the total 13.06 against the league's 13.08, the margin 12.61 against
    12.54, a side 9.07 against 9.06).
