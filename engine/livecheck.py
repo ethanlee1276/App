@@ -404,6 +404,25 @@ def _problems_part(hb, now, ctx):
     return []
 
 
+#: THE AUDIT'S SHADOW BOOK (engine/shadowbook, 8 December 2026): it grades every 3 hours (SETTLE_EVERY_S) as its own
+#: chore; a book with picks still open whose last grading is older than this has stopped grading.
+SHADOW_MAX_H = 12
+
+
+def _shadow(hb, now, ctx):
+    sh = hb.get("shadow")
+    if not isinstance(sh, dict):
+        return []                                   # no file yet (a new box, or the book switched off): nothing to grade
+    open_ = sum(int(n) for cat, by in sh.items() if isinstance(by, dict)
+                for status, n in by.items() if status == "open" and isinstance(n, (int, float)))
+    at = sh.get("graded_at")
+    if open_ and (not isinstance(at, (int, float)) or now - at > SHADOW_MAX_H * 3600):
+        when = f"last graded {_age_words(now - at)} ago" if isinstance(at, (int, float)) else "has never graded"
+        return [_problem("shadow", WARN, f"The audit's shadow book holds {open_} open picks and {when}.",
+                         "engine/shadowbook.settle_due; launch._run_autosettle")]
+    return []
+
+
 def _quiet(hb, now, ctx):
     return []
 
@@ -429,6 +448,7 @@ RULES = {
     "simgame": _sims, "simgame_cfb": _sims, "simgame_nhl": _sims, "simgame_nba": _sims, "simgame_cbb": _sims,
     "simgame_ufc": _sims, "simgame_mlb": _sims, "simgame_wnba": _sims,
     "over_under": _pages, "simple_feed": _pages, "report_live": _pages,
+    "shadow": _shadow,
     "team_index": _team_index,
     "kalshi": _kalshi,
     # the leagues out of season: read by every other reader (in_season), nothing of its own to fail

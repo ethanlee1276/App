@@ -276,6 +276,18 @@ def test_the_heartbeat_counts_the_shadow_book():
     src = (ROOT / "launch.py").read_text(encoding="utf-8")
     assert '"shadow": _shadow_public(),' in src and "shadowbook.heartbeat()" in src
 
+def test_the_live_check_says_when_the_shadow_book_stops_grading():
+    from engine import livecheck as LC
+    now = 2_000_000_000
+    stale = {"shadow": {"gap": {"open": 40, "won": 3}, "graded_at": now - 13 * 3600}}
+    got = LC._shadow(stale, now, {})
+    assert len(got) == 1 and got[0]["level"] == LC.WARN and "holds 40 open picks" in got[0]["what"], got
+    assert "has never graded" in LC._shadow({"shadow": {"potd_likely": {"open": 1}, "graded_at": None}}, now, {})[0]["what"]
+    assert LC._shadow({"shadow": {"gap": {"open": 40}, "graded_at": now - 3600}}, now, {}) == []
+    assert LC._shadow({"shadow": {"gap": {"won": 2}, "graded_at": None}}, now, {}) == [], "nothing open, nothing to grade"
+    assert LC._shadow({"shadow": None}, now, {}) == [] and LC.RULES["shadow"] is LC._shadow
+
+
 def test_every_league_build_journals_the_shadow_book():
     for name, call in (("nba_build.py", "_shadow.journal(out, args.league, args.date)"),
                        ("cfb_build.py", '_shadow.journal(out, "cfb", args.date)'),
