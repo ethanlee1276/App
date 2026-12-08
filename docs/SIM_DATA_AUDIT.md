@@ -817,7 +817,11 @@ built; the club rate stands.
    the total's sd (16.03; the closes' 16.2). Held because turning it on plays every kept college game again
    (college's LEAGUE_VERSION), and college's 8 went live this afternoon with its read due at 40 games (the low lean):
    after that read, set WHISTLE['cbb'] near 0.16 with the level checked against the board's own players. The NBA
-   waits on its total (2f).
+   waits on its total (2f). The level's step, read the same evening (league-rate drawers, calibrated, 3,000 sides a
+   try): the shooting fouls by zone x1.2 give 18.8 free throws and 16.9 fouls a side, x1.3 20.6 and 17.6, x1.2 with
+   the fouls away from the shot at 0.095 19.75 and 17.9; about x1.23 on NCAA_FOUL_Z (1.433 to 1.76 of the NBA's) with
+   the fouls away from the shot as they are (0.082) meets 19.4 and 17.0, points held by the calibration (73.1-73.9).
+   With the whistle's own lift (its draw's mean is about 1.013), x1.22.
 2h. Football's snaps a side. The NFL's two sides' snaps run together -0.29 in the sims against the league's -0.55
    (2022-25 regular seasons, each team's game against its own season and the opponent's), a side's snaps move 0.136 of
    themselves against 0.126, and a side that throws more than it runs varies its throws 0.216 of their average against
