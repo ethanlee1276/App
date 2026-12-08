@@ -102,14 +102,15 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: PREVENT_STICKS, DRILL_YDS and HURRY_ODDS; 26: a plain catch stopped at the line as the league's are and its body's
 #: shape, PLAIN_STOP and PLAIN_K; 27: fourth and long in its own half, GO_LONG, and GO_SCORE refitted with it; 28:
 #: both goal lines, GO_GOAL and OWN_END, the plain catch's body, PLAIN_FROM and PLAIN_K, and each offence's day,
-#: DAY_SD).
-VERSION = 28
+#: DAY_SD; 29: fourth down from 30 to 40 out, GO_MID).
+VERSION = 29
 #: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
 #: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19); 22, a
 #: back's early exit (SKILL_EXIT's college back, its receivers none). The NFL's 21 left college's games as they were
 #: (the second half's score effects, GO_SCORE and the NFL's exits and swings are the NFL's), and its 23 and 24 too
 #: (LATE_LEAN and the NFL's clock are the NFL's), and its 25 and 26 (the late game and the plain catch's stop), and its
-#: 27 (GO_LONG and GO_SCORE are the NFL's) and its 28 (GO_GOAL, OWN_END, PLAIN_FROM and DAY_SD are the NFL's).
+#: 27 (GO_LONG and GO_SCORE are the NFL's) and its 28 (GO_GOAL, OWN_END, PLAIN_FROM and DAY_SD are the NFL's) and
+#: its 29 (GO_MID).
 LEAGUE_VERSION = {"cfb": 22}
 
 
@@ -335,6 +336,14 @@ GO_TABLE = ((0.14, 0.0, 0.0, 0.01, 0.01),
 #: reads as the league went in every band of distance and shift; the suite's harder spreads leave a few more goes on
 #: fourth and four or more (19% and 7%, the league's 15% and 3%), as more of its sides are far behind.
 GO_GOAL = ((0.944, 0.64, 0.273, 0.055, 0.013), (0.86, 0.471, 0.205, 0.025, 0.011))
+#: FOURTH DOWN BETWEEN THE 30 AND THE 40 (8 December 2026). GO_TABLE's row from 30 to 40 yards out reads them alike,
+#: but the league kicks from the 30-35 (a try of 47-52 yards) and goes from the 36-40 far more on four to seven to go:
+#: 9% against 24% on fourth and five to seven, 39% against 59% on three or four (2024-26 regular seasons, GO_SCORE's
+#: exclusions, 1,040 fourth downs). The sims went for it 30% of the time from the 31-35 and 28% from the 36-40 (the
+#: league's 26% and 38%, outside each half's last two minutes) and kicked from the 36-40 56% (48%), the first half's
+#: extra field goals that left it a point apart 5.9% of the time (3.7%). GO_MID is the NFL's row for each, fitted as
+#: GO_GOAL's (scratch keys2/midfit.py). College keeps GO_TABLE's row.
+GO_MID = ((0.892, 0.568, 0.387, 0.087, 0.015), (0.912, 0.76, 0.59, 0.239, 0.029))
 #: IN ITS OWN END (8 December 2026). From its own 10 or deeper (outside each half's last two minutes) the league's
 #: offence throws less (45% of its snaps from the own 1-4, 53% from the 5-10; 2021-26 regular seasons, 4,673 snaps),
 #: its passer is seldom sacked (1.6% and 4.6% of dropbacks) and a sacked passer goes down short of his own goal line:
@@ -1906,6 +1915,8 @@ def play(rand, M, st, rec=None, rx=None, half=None):
                 gc = 0 if dist <= 1 else 1 if dist <= 2 else 2 if dist <= 4 else 3 if dist <= 7 else 4
                 if ytg < 30 and GO_GOAL and not cfb:
                     pg = GO_GOAL[0 if ytg <= 12 else 1][gc]               # the NFL's close in (GO_GOAL)
+                elif ytg <= 40 and GO_MID and not cfb:
+                    pg = GO_MID[0 if ytg <= 35 else 1][gc]                # and from 30 to 40 out (GO_MID)
                 else:
                     pg = GO_TABLE[0 if ytg >= 75 else 1 if ytg >= 50 else 2 if ytg >= 41 else 3 if ytg >= 30 else 4][gc]
                 if cfb or q >= 5 or not GO_SCORE:

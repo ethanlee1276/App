@@ -49,6 +49,8 @@ def _cell(ytg: int, dist: int) -> float:
     c = 0 if dist <= 1 else 1 if dist <= 2 else 2 if dist <= 4 else 3 if dist <= 7 else 4
     if ytg < 30 and S.GO_GOAL:
         return S.GO_GOAL[0 if ytg <= 12 else 1][c]          # the NFL's close in (VERSION 28)
+    if ytg <= 40 and S.GO_MID:
+        return S.GO_MID[0 if ytg <= 35 else 1][c]           # and from 30 to 40 out (VERSION 29)
     return g[0 if ytg >= 75 else 1 if ytg >= 50 else 2 if ytg >= 41 else 3 if ytg >= 30 else 4][c]
 
 

@@ -601,9 +601,16 @@ built; the club rate stands.
    keys2/league.py, sims.py, zone.py): finals by three 14.1% and by seven 8.3% (the league's 14.4% and 8.3%), by one
    4.6% (4.2%), by ten 5.2% (4.2%). The gap starts in the first half: at the half the sims are level 7.6% of the time
    (6.4%) and a point apart 5.9% (3.7%), by three 11.9% (13.2%) and by seven 11.6% (12.9%), a first half's field goals
-   against a side's touchdown. Two leads for it: from the other side's 36-40 the sims kick 56% of their fourth downs
-   and go for it 28% (the league's 48% and 38%; 2024-26, outside each half's last two minutes), and they make 84% of
-   their kicks from 40-49 yards (the league's 81%).
+   against a side's touchdown. A lead for it: from the other side's 36-40 the sims kick 56% of their fourth downs
+   and go for it 28% (the league's 48% and 38%; 2024-26, outside each half's last two minutes). Their 84% from 40-49
+   yards (the league's 81%) is the suite's kickers' (an 86% kicker each, the league's 84.5%), not the curve's.
+   BUILT the same day (the NFL's VERSION 29; engine/simgame GO_MID; tests/test_the_nfl_sims_play_both_goal_lines_like_
+   the_league.py): GO_TABLE's row from 30 to 40 out, split at the 35 and fitted as GO_GOAL's (keys2/midfit.py). The
+   league goes for it on fourth and five to seven 9% of the time from the 30-35 and 24% from the 36-40, on three or four
+   39% and 59%. After: from the 31-35 the sims kick 74.6% and go 25.4% (the league's 74.0% and 25.7%), from the 36-40
+   50.6% and 34.5% (48.2% and 37.6%; 55.6% and 28.3% before). On 72,000 games each way: with the charts margins 12.50
+   (12.46), totals 13.15 (13.10), margins of 3 13.5% (13.4%) and of 7 8.2% (8.2%); without, 12.53 (12.48), 13.05
+   (13.05), 13.6% (13.8%), 8.3% (8.2%). A point apart at the half 5.4% (5.9%; the league's 3.7%), level 7.8% (6.4%).
 2c. The NFL's key numbers, the rest of the way (three 13.1% against the league's 15%, seven 8.4% against 7.7%,
    with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
    two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against

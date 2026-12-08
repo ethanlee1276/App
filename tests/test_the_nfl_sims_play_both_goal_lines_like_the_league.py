@@ -17,7 +17,9 @@ that ran past the line was a safety, 47% of the sacks from the 5-10 (the league'
     fourth and one is gone for about as often as the league's 95% and a fourth and two or three about its 51%;
   * from the own 10 or deeper an offence throws, is sacked and is sacked for a safety about as often as the league's,
     and its safeties a team-game come down to about the league's;
-  * the engine says it plays differently (the NFL's VERSION 28), so every kept NFL game is played again.
+  * from 30 to 40 out the league kicks from the 31-35 and goes from the 36-40 (GO_MID, VERSION 29), and the sims' calls
+    there are now about its own;
+  * the engine says it plays differently (the NFL's VERSIONs 28 and 29), so every kept NFL game is played again.
 
 Run directly: `python3 tests/test_the_nfl_sims_play_both_goal_lines_like_the_league.py`
 """
@@ -88,6 +90,33 @@ def test_close_in_a_fourth_and_one_or_two_is_gone_for_as_the_leagues():
     assert 0.42 <= g2 / n2 <= 0.62, (g2, n2)
 
 
+def test_from_30_to_40_out_the_kick_and_the_go_are_the_leagues():
+    """GO_MID (VERSION 29): the league kicks from the 31-35 and goes from the 36-40 far more on three to seven to go;
+    the sims' one row for both kicked from the 36-40 56% of the time and went 28% (the league's 48% and 38%)."""
+    near, far = S.GO_MID
+    assert len(near) == len(far) == 5 and far[2] > near[2] and far[3] > near[3], "farther out, more goes on 3-7"
+    src = (ROOT / "engine" / "simgame.py").read_text()
+    assert "elif ytg <= 40 and GO_MID and not cfb:" in src
+    acc = {"31-35": [0, 0, 0], "36-40": [0, 0, 0]}          # calls, kicks, goes
+    for rec in _games():
+        for r in rec:
+            if r[4] != 4 or _late(r) or r[7] not in SNAPS + (S.FIELD_GOAL, S.PUNT):
+                continue
+            y = 100 - r[6]
+            b = "31-35" if 31 <= y <= 35 else "36-40" if 36 <= y <= 40 else None
+            if b:
+                a = acc[b]
+                a[0] += 1
+                a[1] += r[7] == S.FIELD_GOAL
+                a[2] += r[7] in SNAPS
+    (n1, k1, g1), (n2, k2, g2) = acc["31-35"], acc["36-40"]
+    assert n1 >= 300 and n2 >= 300, acc
+    # the league's (2024-26, outside each half's last two minutes): from the 31-35 74% kicked and 26% gone for; from the
+    # 36-40 48% and 38%. VERSION 28's 70% and 30%, 56% and 28%
+    assert 0.66 <= k1 / n1 <= 0.82 and 0.18 <= g1 / n1 <= 0.33, acc
+    assert 0.42 <= k2 / n2 <= 0.555 and 0.3 <= g2 / n2 <= 0.45, acc
+
+
 def test_in_its_own_end_an_offence_throws_and_is_sacked_as_the_leagues():
     acc = {"1-4": [0, 0, 0, 0], "5-10": [0, 0, 0, 0]}          # snaps, dropbacks, sacks, sacks for a safety
     for rec in _games():
@@ -127,11 +156,11 @@ def test_safeties_come_down_to_the_leagues():
 def test_college_keeps_both_goal_lines_to_the_bit():
     T = importlib.import_module("test_sim_game")
     inp = dict(T._inputs(spread=-3.0, total=55.5), league="cfb")
-    keep = S.GO_GOAL, S.OWN_END
+    keep = S.GO_GOAL, S.OWN_END, S.GO_MID
     out = []
     try:
-        for v in (keep, (None, None)):
-            S.GO_GOAL, S.OWN_END = v
+        for v in (keep, (None, None, None)):
+            S.GO_GOAL, S.OWN_END, S.GO_MID = v
             m = S.Match(inp)
             M = m.pack()
             recs = []
@@ -141,12 +170,12 @@ def test_college_keeps_both_goal_lines_to_the_bit():
                 recs.append(rec)
             out.append(recs)
     finally:
-        S.GO_GOAL, S.OWN_END = keep
+        S.GO_GOAL, S.OWN_END, S.GO_MID = keep
     assert out[0] == out[1], "college plays the same games with or without the NFL's goal lines"
 
 
 def test_every_kept_nfl_game_is_played_again():
-    assert S.VERSION >= 28 and S.league_version("nfl") == S.VERSION and S.league_version("cfb") == 22
+    assert S.VERSION >= 29 and S.league_version("nfl") == S.VERSION and S.league_version("cfb") == 22
 
 
 if __name__ == "__main__":
