@@ -2402,9 +2402,9 @@
   const oddsWords = (o) => (Array.isArray(o) && o.length === 2
     ? ` (the sims gave it ${pct(o[0], o[0] < 0.1 ? 1 : 0)} exact, ${pct(o[1])} close)` : "");
   // one game against one score the page showed: what it showed, the real final, and how near
-  const scoreLine = (g, said, xy, within, more = "", kind = "") => `<li class="sgr-game"><b>${gameHead(g)}</b>
+  const scoreLine = (g, said, xy, within, more = "", kind = "", mark = "") => `<li class="sgr-game"><b>${gameHead(g)}</b>
     <span>${esc(said)}: ${esc(scoreOf(g, xy))}${esc(oddsWords(((g.o || {})[kind])))}</span><span>Final: ${
-    esc(scoreOf(g, g.f))} ${scoreMark(xy, g.f, within)}${more}</span></li>`;
+    esc(scoreOf(g, g.f))} ${mark || scoreMark(xy, g.f, within)}${more}</span></li>`;
   // what the sims expected a count to come to (the sum of their own odds over the games they priced)
   const pricedWords = (k) => `${k} ${k === 1 ? "game" : "games"} they priced`;
   // a small count to two places, so a twentieth reads 0.05 rather than an "expected 0.0" that sounds like none
@@ -2435,6 +2435,43 @@
     if ((g.l || []).length) rows.push(`<li>Our ${g.l.length} likeliest (${esc(g.a)}–${esc(g.h)}): ${likelyWords(g)}</li>`);
     return `<ul class="sgr-said">${rows.join("")}</ul>`;
   }
+  /* EVERY FINAL SCORE WE SHOWED, ONE VERDICT (8 December 2026; Ethan, on COL at NYI, our final 4–2 and the real one
+     2–1, marked missed: "We missed the typical final score, but we did get the defensive battle final score correct
+     because I bet that and I won that ... we need to record every single final score, and if we get any of those
+     correct"). A game's real final is checked against every score its page showed: our final, each other sim game
+     (the upset, the defensive battle, the blowout...) and the likeliest scores, as the record counts it
+     (engine/simrecord.called_by). */
+  function calledOf(g, within) {
+    const src = [];
+    if (Array.isArray(g.t)) src.push(["typical", g.t]);
+    Object.entries(g.s || {}).filter(([k, xy]) => k !== "typical" && Array.isArray(xy))
+      .sort((x, y) => kindRank(x[0]) - kindRank(y[0])).forEach((e) => src.push(e));
+    (g.l || []).forEach((xy) => { if (Array.isArray(xy)) src.push(["likely", xy]); });
+    const f = g.f, uniq = (xs) => [...new Set(xs)];
+    const exact = uniq(src.filter(([, xy]) => xy[0] === f[0] && xy[1] === f[1]).map(([k]) => k));
+    const close = uniq(src.filter(([, xy]) => Math.abs(xy[0] - f[0]) <= within && Math.abs(xy[1] - f[1]) <= within)
+      .map(([k]) => k));
+    return { exact, close, scores: new Set(src.map(([, xy]) => `${xy[0]}-${xy[1]}`)).size };
+  }
+  const sourceWords = (k) => (k === "typical" ? "our final" : k === "likely" ? "our likeliest scores" : watchWords(k) || k);
+  const andWords = (xs) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  // the mark after a game's real final: our final's own where it hit, else the other score that called it ("✓ the
+  // defensive battle called it exactly · our final missed"), else how near the nearest came
+  function finalVerdict(g, within) {
+    const c = calledOf(g, within), ours = Array.isArray(g.t);
+    const others = (ks) => ks.filter((k) => k !== "typical").map(sourceWords);
+    if (ours && c.exact.includes("typical")) {
+      const also = others(c.exact);
+      return `<em class="sgr-hit">✓ exact</em>${also.length ? ` · ${esc(andWords(also))} too` : ""}`;
+    }
+    if (c.exact.length) {
+      return `<em class="sgr-hit">✓ ${esc(andWords(others(c.exact)))} called it exactly</em>${
+        ours ? ` · our final ${c.close.includes("typical") ? "close" : "missed"}` : ""}`;
+    }
+    if (ours && c.close.includes("typical")) return `<em class="sgr-push">close</em>`;
+    if (c.close.length) return `<em class="sgr-push">close: ${esc(andWords(others(c.close)))}</em>${ours ? " · our final missed" : ""}`;
+    return c.scores > 1 ? `<em class="sgr-miss">✗ missed by all ${c.scores} of our scores</em>` : `<em class="sgr-miss">✗ missed</em>`;
+  }
   // a row that opens on its games (the row as it read, then the list); ``key`` ties a tile to it
   const openRow = (head, sub, list, key = "") => `<li class="sgr-game sgr-open"><details${key ? ` data-sgr-list="${key}"` : ""}>
     <summary><b>${head}</b><span>${sub}</span></summary><ul class="sgr-games">${list}</ul></details></li>`;
@@ -2455,17 +2492,28 @@
     // EVERY SCORE WE SHOW (3 December; Ethan: "we show like 6 different sims so we need too be tracking every
     // score we reccomend"): each game a page plays (the typical game, the upset, the nail-biter...) and its list of
     // the likeliest final scores, against the real final (engine/simrecord._every_score_shown)
-    const sh = t.shown, lk = t.likely;
-    if (sh && sh.n) cells.push([`${sh.any_exact} of ${sh.n}`, "games where one of the sim games shown hit the final exactly", "all",
-      expWords(sh.exp_exact, sh.priced, sh.n)],
-      [`${sh.any_close} of ${sh.n}`, `games where one of them had both teams within ${within} ${units}`, "all",
-        expWords(sh.exp_close, sh.close_priced, sh.n)]);
+    const sh = t.shown, lk = t.likely, ev = t.every;
+    // EVERY FINAL SCORE WE SHOWED, ONE COUNT (8 December, engine/simrecord._every_score): first, the games one of them
+    // called, our final or any other, and which ones did
+    const srcRank = (k) => (k === "typical" ? -1 : k === "likely" ? 999 : kindRank(k));
+    if (ev && ev.n) {
+      const by = Object.entries(ev.by || {}).sort((x, y) => srcRank(x[0]) - srcRank(y[0]))
+        .map(([k, v]) => `${sourceWords(k)} ${v}`).join(" · ");
+      cells.unshift([`${ev.exact} of ${ev.n}`, "games one of our final scores called exactly", "all",
+        expWords(ev.exp_exact, ev.priced, ev.n), by ? `by ${by}` : ""]);
+    } else if (sh && sh.n) cells.push([`${sh.any_exact} of ${sh.n}`, "games where one of the sim games shown hit the final exactly", "all",
+      expWords(sh.exp_exact, sh.priced, sh.n)]);
+    // the sim games' close calls, beside what the sims' own games said of them (score_exp)
+    if (sh && sh.n) cells.push([`${sh.any_close} of ${sh.n}`, `games where one of the sim games shown had both teams within ${
+      within} ${units}`, "all", expWords(sh.exp_close, sh.close_priced, sh.n)]);
     if (lk && lk.n) cells.push([`${lk.hit} of ${lk.n}`, `games whose final was in our ${lk.of} likeliest scores`, "likely",
       expWords(lk.exp, lk.priced, lk.n)]);
-    const typ = games.filter((g) => Array.isArray(g.t)), all = games.filter((g) => g.s), lik = games.filter((g) => (g.l || []).length);
+    const typ = games.filter((g) => Array.isArray(g.t)), lik = games.filter((g) => (g.l || []).length);
+    const all = games.filter((g) => g.s || (ev && (Array.isArray(g.t) || (g.l || []).length)));
     const lists = { typ: typ.length, all: all.length, likely: lik.length };
-    const tiles = cells.map(([x, l, key, ex]) => {
-      const body = `<b>${esc(x)}</b><span>${esc(l)}</span>${ex ? `<small class="sgr-exp">${esc(ex)}</small>` : ""}`;
+    const tiles = cells.map(([x, l, key, ex, by]) => {
+      const body = `<b>${esc(x)}</b><span>${esc(l)}</span>${by ? `<small class="sgr-exp">${esc(by)}</small>` : ""}${
+        ex ? `<small class="sgr-exp">${esc(ex)}</small>` : ""}`;
       return lists[key] ? `<button type="button" class="sgr-tile sgr-tap" data-sgr-open="${key}">${body}</button>`
         : `<div class="sgr-tile">${body}</div>`;
     }).join("");
@@ -2476,10 +2524,11 @@
     };
     const open = [];
     if (typ.length) open.push(openRow("Our final, game by game", esc(of(typ.length, t.n)),
-      typ.map((g) => scoreLine(g, "Our final", g.t, within, esc(winWords(g)), "typical")).join(""), "typ"));
-    if (all.length) open.push(openRow("Every sim game shown, game by game", esc(of(all.length, sh.n)),
-      all.map((g) => `<li class="sgr-game"><b>${gameHead(g)}</b><span>Final: ${esc(scoreOf(g, g.f))}</span>${
-        gameScoresHTML(g, within)}</li>`).join(""), "all"));
+      typ.map((g) => scoreLine(g, "Our final", g.t, within, esc(winWords(g)), "typical", finalVerdict(g, within))).join(""), "typ"));
+    if (all.length) open.push(openRow(ev && ev.n ? "Every final score we showed, game by game" : "Every sim game shown, game by game",
+      esc(of(all.length, ev && ev.n ? ev.n : sh.n)),
+      all.map((g) => `<li class="sgr-game"><b>${gameHead(g)}</b><span>Final: ${esc(scoreOf(g, g.f))}${
+        ev && ev.n ? ` ${finalVerdict(g, within)}` : ""}</span>${gameScoresHTML(g, within)}</li>`).join(""), "all"));
     if (lik.length) open.push(openRow(`Our ${esc(lk.of)} likeliest scores, game by game`, esc(of(lik.length, lk.n)),
       lik.map((g) => `<li class="sgr-game"><b>${gameHead(g)}</b><span>Our ${g.l.length} likeliest (${esc(g.a)}–${esc(g.h)}): ${
         likelyWords(g)}</span><span>Final: ${esc(scoreOf(g, g.f))}</span></li>`).join(""), "likely"));
@@ -2492,15 +2541,17 @@
           v.priced < v.n ? ` in the ${v.priced} games they priced` : ""}` : "";
         const head = esc(watchWords(k) || k);
         const sub = `exact ${esc(v.exact)} of ${esc(v.n)} · close ${esc(v.close)} of ${esc(v.n)}${esc(ex)}`;
-        const mine = all.filter((g) => Array.isArray(g.s[k]));
+        const mine = all.filter((g) => Array.isArray((g.s || {})[k]));
         return mine.length ? openRow(head, sub, mine.map((g) => scoreLine(g, upFirst(watchWords(k) || k), g.s[k], within, "", k)).join(""))
           : `<li class="sgr-game"><b>${head}</b><span>${sub}</span></li>`;
       }).join("") : "";
     // the games called exactly, each opening on everything its page showed
-    const called = (t.exact_games || []).map((g) => [...g, "our final"])
-      .concat(((sh || {}).hits || []).filter((g) => g[5] !== "typical")
-        .map((g) => [g[0], g[1], g[2], g[3], g[4], watchWords(g[5]) || g[5]]))
-      .concat(((lk || {}).hits || []).map((g) => [...g, "our likeliest scores"]))
+    const called = (ev && Array.isArray(ev.hits) ? ev.hits.map((g) => [g[0], g[1], g[2], g[3], g[4],
+      andWords((g[5] || []).map(sourceWords))])
+      : (t.exact_games || []).map((g) => [...g, "our final"])
+        .concat(((sh || {}).hits || []).filter((g) => g[5] !== "typical")
+          .map((g) => [g[0], g[1], g[2], g[3], g[4], watchWords(g[5]) || g[5]]))
+        .concat(((lk || {}).hits || []).map((g) => [...g, "our likeliest scores"])))
       .sort((a, b) => String(a[0] || "").localeCompare(String(b[0] || ""))).slice(-8).reverse();
     const hits = called.map((c) => {
       const g = games.find((x) => x.a === c[1] && x.h === c[2] && String(x.d || "") === String(c[0] || ""));
@@ -2522,9 +2573,10 @@
       <span>Sim: ${esc(r.away)} ${esc(t.away)}, ${esc(r.home)} ${esc(t.home)} (${esc(fav)} ${pct(pH >= 0.5 ? pH : 1 - pH)})</span>
       <span>Final: ${esc(r.away)} ${esc(f.away)}, ${esc(r.home)} ${esc(f.home)}
         <em class="${r.winner ? "sgr-hit" : "sgr-miss"}">${mark}</em>${
-        t.away != null && Number(t.away) === Number(f.away) && Number(t.home) === Number(f.home) ? " · final score called exactly" : ""}${
-        (r.shown_exact || []).length ? ` · ${esc((r.shown_exact || []).map((k) => watchWords(k) || k).join(" and "))} called it exactly` : ""}${
-        r.likely_hit ? " · in our likeliest scores" : ""}${esc(inside)}</span></li>`;
+        Array.isArray(r.called) ? (r.called.length ? ` · called exactly by ${esc(andWords(r.called.map(sourceWords)))}` : "")
+          : `${t.away != null && Number(t.away) === Number(f.away) && Number(t.home) === Number(f.home) ? " · final score called exactly" : ""}${
+            (r.shown_exact || []).length ? ` · ${esc((r.shown_exact || []).map((k) => watchWords(k) || k).join(" and "))} called it exactly` : ""}${
+            r.likely_hit ? " · in our likeliest scores" : ""}`}${esc(inside)}</span></li>`;
   }
   /* The fights' record (engine/simfightrecord): who the sims made the favourite and how often they were right, the
      chance they gave the way each fight really ended, the distance, each man's numbers against his range, and our
@@ -2723,10 +2775,17 @@
   function finalsRows(ix, rec) {
     const day = (d) => String(d || "").slice(0, 10);
     const key = (a, h, d) => `${a}@${h}@${day(d)}`;
+    // every other score each graded game showed (the tracker's games: each sim game's final, the likeliest scores), so
+    // its line checks the real final against all of them (8 December)
+    const shownOf = new Map(((((rec || {}).summary || {}).score || {}).games || []).filter((g) => g && g.a && g.h)
+      .map((g) => [key(g.a, g.h, g.d), g]));
     const graded = ((rec || {}).games || []).filter((r) => r && r.final && r.typical && r.typical.away != null
       && r.typical.home != null && r.final.away != null && r.final.home != null)
-      .map((r) => ({ away: r.away, home: r.home, date: day(r.date), tp: [Number(r.typical.away), Number(r.typical.home)],
-        pH: Number(r.p_home_win), final: [Number(r.final.away), Number(r.final.home)] }));
+      .map((r) => {
+        const tg = shownOf.get(key(r.away, r.home, r.date)) || {};
+        return { away: r.away, home: r.home, date: day(r.date), tp: [Number(r.typical.away), Number(r.typical.home)],
+          pH: Number(r.p_home_win), final: [Number(r.final.away), Number(r.final.home)], s: tg.s, l: tg.l, o: tg.o };
+      });
     const seen = new Set(graded.map((r) => key(r.away, r.home, r.date)));
     const board = new Map(boardGames().filter((g) => !g.fight).map((g) => [fileFor(g), g]));
     const ahead = [];
@@ -2734,7 +2793,8 @@
       const tp = Array.isArray(r.typical) && r.typical.length === 2 ? r.typical.map(Number) : null;
       if (!r || !tp || !tp.every(Number.isFinite) || seen.has(key(r.away, r.home, r.date))) return;
       const g = board.get(r.file) || null;
-      ahead.push({ away: r.away, home: r.home, date: day(r.date), tp, pH: Number(r.p_home_win), g,
+      // the index carries each game's other scores (its sim games' finals, its likeliest: simgame_build.index_doc)
+      ahead.push({ away: r.away, home: r.home, date: day(r.date), tp, pH: Number(r.p_home_win), g, s: r.shown, l: r.likely,
         slug: g ? slugOf(g) : "", live: g ? liveScoreOf(g) : null, start: g ? startOf(g) : Date.parse(`${day(r.date)}T12:00:00`) });
     });
     // a game the board has as over joins the finished ones (its final known, the record's grade still to come)
@@ -2753,8 +2813,12 @@
       day ? `<span>${esc(day)}</span>` : ""}</a>`
       : `<span class="sgf-go"><b>${esc(x.away)} at ${esc(x.home)}</b>${day ? `<span>${esc(day)}</span>` : ""}</span>`;
     const f = x.final;
-    const now = f ? `<span>Final: ${esc(x.away)} ${esc(f[0])}, ${esc(x.home)} ${esc(f[1])} ${scoreMark(x.tp, f, within)}${
-      winnerMark(x.tp, f)}${x.pending ? " · on the record once its box score is in" : ""}</span>`
+    // the real final against every score the game showed, our final first (finalVerdict), each one under a fold
+    const g = { a: x.away, h: x.home, f, t: x.tp, s: x.s, l: x.l, o: x.o };
+    const every = f && (Object.keys(x.s || {}).some((k) => k !== "typical") || (x.l || []).length)
+      ? `<details class="sgf-all"><summary>Every score we showed</summary>${gameScoresHTML(g, within)}</details>` : "";
+    const now = f ? `<span>Final: ${esc(x.away)} ${esc(f[0])}, ${esc(x.home)} ${esc(f[1])} ${finalVerdict(g, within)}${
+      winnerMark(x.tp, f)}${x.pending ? " · on the record once its box score is in" : ""}</span>${every}`
       : x.live ? `<span class="sgf-live">Now: ${esc(x.away)} ${esc(x.live.xy[0])}, ${esc(x.home)} ${esc(x.live.xy[1])}${
         x.live.at ? ` · ${esc(x.live.at)}` : ""}</span>` : "";
     return `<li class="sgr-game sgf-game">${head}<span>Our final: <b class="sgf-score">${ours}</b>${fav}</span>${now}</li>`;
@@ -2772,12 +2836,16 @@
           <ul class="sgr-games">${rest.map((x) => finalsLine(x, within)).join("")}</ul></details></li>` : ""}`;
     };
     // the record's own count of our finals (the final score tracker's), so this line and its tiles say one thing
-    const t = ((rec || {}).summary || {}).score || {};
-    const gradedSub = t.n ? `the record: winner right in ${t.winner} of ${t.n}, ${t.close} close, ${t.exact} exact`
-      : `${graded.length} ${graded.length === 1 ? "game" : "games"}`;
+    const t = ((rec || {}).summary || {}).score || {}, ev = t.every || {};
+    // every score we showed (8 December): the games one of them called first, then our final's own
+    const gradedSub = t.n && ev.n ? `the record: one of our scores called it exactly in ${ev.exact} of ${ev.n}, our final in ${
+      t.exact}; winner right in ${t.winner} of ${t.n}`
+      : t.n ? `the record: winner right in ${t.winner} of ${t.n}, ${t.close} close, ${t.exact} exact`
+        : `${graded.length} ${graded.length === 1 ? "game" : "games"}`;
     return `<h3 class="sgl-day">Final scores we recommend</h3>
       <p class="sgl-lede">Our final score for each game: the final of its typical game, the one its card, its page and the
-        record all say. The games to come first, then how each finished one ended.</p>
+        record all say. The games to come first, then how each finished one ended, checked against every score the game
+        showed: our final, each other sim game and the likeliest scores.</p>
       <ul class="sgr-games sgf-list">${part("Coming up and under way", ahead,
         `${ahead.length} ${ahead.length === 1 ? "game" : "games"}`, "ahead")}${part("Finished", graded, gradedSub, "graded")}</ul>`;
   }

@@ -395,19 +395,27 @@ def index_doc(full_dir: Path, league: str = "nfl", skipped: list | None = None, 
     game on the board that cannot be played (``skipped``: too few of a side's games on file, such as a college game
     against a school whose box scores we do not hold), so its page says why instead of promising it soon. ``sits``:
     {game file: [its if-he-sits versions on file, each starter still unsure]}, said on the game's line."""
-    from engine import simgame as S_, simgameboard as SB
+    from engine import simgame as S_, simgameboard as SB, simrecord as SR
     games = []
     for p in SB.kept_files(full_dir, league):
         doc = _load(p)
         if not isinstance(doc, dict) or not doc.get("home") or not doc.get("away"):
             continue
         # the one typical score (7 December): the final of the typical game the page plays, never each side's median
-        typical = S_.shown_scores(doc.get("replays")).get("typical")
+        shown = S_.shown_scores(doc.get("replays"))
+        typical = shown.get("typical")
+        # and every other score the page shows (8 December): each sim game's final and the likeliest scores, so the
+        # Final scores list checks a game just ended against all of them before the record grades it
+        likely = [[int(f[0]), int(f[1])] for f in (doc.get("finals") or [])[:SR.LIKELY_SHOWN]
+                  if isinstance(f, (list, tuple)) and len(f) >= 2]
+        others = {k: v for k, v in shown.items() if k != "typical"}
         games.append({k: doc.get(k) for k in ("away", "home", "date", "kickoff", "median", "points", "p_home_win",
                                               "p_home_cover", "p_over", "p_ot", "spread", "total", "trials",
                                               "built_at")}
                      | {"file": p.name, "parlays": len(doc.get("parlays") or [])}
                      | ({"typical": typical} if typical else {})
+                     | ({"shown": others} if others else {})
+                     | ({"likely": likely} if likely else {})
                      | ({"sits": (sits or {})[p.name]} if (sits or {}).get(p.name) else {}))
     return {"league": SB.league_of(league), "built_at": dt.datetime.now().isoformat(timespec="seconds"), "games": games,
             "skipped": list(skipped or [])}

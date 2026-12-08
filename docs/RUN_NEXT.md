@@ -12,6 +12,14 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+8 December (afternoon): ESPN's JSON readers ask site.web.api when site.api refuses (engine/sources/fetch.py
+fetch_json; the Injuries & News boards had been six days old), the NHL's starting goalies send no agent of ours (never
+read before), live with 1227 (87f44f46). The final score tracker now checks every score a game showed, not only our
+final (Ethan, on COL at NYI: our final 4-2 missed, the defensive battle's 2-1 was the final): engine/simrecord `every`
+(game_scores, called_by, _every_score), public rows' `called`/`near`, the heartbeat's simgame_* `score.finals` [games,
+our final exact, any score exact, any close]; the Sim Games record, the Final scores tab (the index now carries each
+game's `shown` and `likely`) and the Record page lead with it (tests/test_every_final_score_we_showed_counts.py).
+
 8 December (morning), after the heartbeat's sim record was read: hockey's ice time landed outside its 10-90 range 54%
 of the time on 1,332 real lines (26% under, 28% over) with its learned width stuck at the 1.25 cap, so a stat no
 price reads may now go to 2.5 (engine/simfit SHOWN_ONLY, SHOWN_BOUNDS; tests/test_sim_fit.py): read simgame_nhl's

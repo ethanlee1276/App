@@ -181,7 +181,10 @@ def test_the_tracker_says_what_the_sims_expected_and_grades_the_typical_game_onc
     assert "of our final</span><small class=\"sgr-exp\">the sims expected 0.1</small>" in html
     assert "likeliest scores</span><small class=\"sgr-exp\">the sims expected 0.03</small>" in html
     assert "right winner</span><small class=\"sgr-exp\">the sims expected 0.6</small>" in html
-    assert "hit the final exactly</span><small class=\"sgr-exp\">the sims expected 0.03</small>" in html
+    # every score the game showed, one count (8 December): the likeliest list called it, and with one of its scores
+    # carrying no chance of its own the count claims no expectation rather than half of one
+    assert ("games one of our final scores called exactly</span><small class=\"sgr-exp\">by our likeliest scores 1"
+            "</small></button>") in html
     # a small count reads to two places, so it never says "expected 0.0" of a twentieth
     assert "the sims expected 0.0<" not in html and "the sims expected 0.0 " not in html
     # the typical game once: the other kinds apart, said to be ways the game could go
@@ -261,7 +264,7 @@ def test_the_card_and_every_page_say_the_typical_games_final():
         src = (ROOT / "web" / "js" / f).read_text(encoding="utf-8")
         assert "Median final:" not in src and "Our final (the typical game): ${esc(sim.away)}" in src, f
     build = (ROOT / "simgame_build.py").read_text(encoding="utf-8")
-    assert 'typical = S_.shown_scores(doc.get("replays")).get("typical")' in build
+    assert 'shown = S_.shown_scores(doc.get("replays"))' in build and 'typical = shown.get("typical")' in build
     assert '| ({"typical": typical} if typical else {})' in build
 
 

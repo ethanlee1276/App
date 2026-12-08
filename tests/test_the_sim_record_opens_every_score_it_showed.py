@@ -105,7 +105,10 @@ def test_every_tile_and_kind_opens_on_its_games():
     assert "<summary><b>Our final, game by game</b><span>3 games</span>" in html
     # the typical score against each final, the winner said
     assert "<span>Our final: HOU 20, PIT 23</span><span>Final: HOU 10, PIT 13 " in html
-    assert "✗ missed</em> · right winner" in html
+    # our final missed, but one of the likeliest scores was the final, and the line says so (8 December: every score
+    # the game showed is checked, tests/test_every_final_score_we_showed_counts.py)
+    assert ('<em class="sgr-hit">✓ our likeliest scores called it exactly</em> · our final missed · right winner'
+            in html)
     assert ("<span>Our final: NYG 17, NE 21</span><span>Final: NYG 17, NE 20 "
             "<em class=\"sgr-push\">close</em>") in html
     # each kind of sim game shown opens on every game it was shown in: what it showed, the final, how near
@@ -117,7 +120,7 @@ def test_every_tile_and_kind_opens_on_its_games():
     assert ("<span>The defensive battle: HOU 12, PIT 13</span><span>Final: HOU 10, PIT 13 "
             "<em class=\"sgr-push\">close") in html
     # every sim game shown, game by game, and the likeliest scores with the final's own marked
-    assert "<b>Every sim game shown, game by game</b><span>2 games</span>" in html
+    assert "<b>Every final score we showed, game by game</b><span>3 games</span>" in html
     assert "<li>The upset: HOU 24, PIT 20 <em class=\"sgr-miss\">✗ missed</em></li>" in html
     assert "20–23 · 17–20 · <b class=\"sgr-hit\">10–13</b> · 23–20" in html
     assert "✓ the final was one of them" in html

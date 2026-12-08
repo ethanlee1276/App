@@ -307,6 +307,11 @@
 .sgf-go:hover b, .sgf-go:focus-visible b { text-decoration: underline; }
 .sgf-score { color: var(--text); font-variant-numeric: tabular-nums; }
 .sgf-live { color: var(--warn); font-weight: 700; }
+/* a finished game's every score, folded under its final (8 December: our final, each other sim game, the likeliest) */
+.sgf-all > summary { width: max-content; max-width: 100%; color: var(--text-mute); font-size: var(--fs-xs);
+  cursor: pointer; }
+.sgf-all > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.sgf-all > .sgr-said { margin-top: 4px; }
 
 /* The page's parlay builder (js/simgame.js builderHTML): the slip on a panel, each player's props as chips, a picked
    side tinted. */
