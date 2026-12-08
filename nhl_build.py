@@ -1292,6 +1292,18 @@ def journal(out: dict, date: str) -> None:
           f"{settled} settled.")
 
 
+def _hold_scorers(out: dict) -> None:
+    """One verdict a player on the Long Shots (engine/nhl/scorers.hold); never fatal."""
+    try:
+        from engine.nhl import scorers as _scorers
+        held = _scorers.hold(out)
+        if held:
+            print(f"  Goal scorers: {len(held)} pick(s) held, another post of ours says he will not score: "
+                  + ", ".join(str(p.get("player")) for p in held[:6]))
+    except Exception as exc:                                # noqa: BLE001
+        print(f"⚠️  goal-scorer hold skipped: {exc}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Build the NHL board.")
     ap.add_argument("date", nargs="?", default=datetime.date.today().isoformat(),
@@ -1398,6 +1410,10 @@ def main() -> None:
             print(f"  Live line: charting {_tracked} game(s)")
     except Exception as exc:                                # noqa: BLE001
         print(f"⚠️  live line tracking unavailable: {exc}")
+    # ONE VERDICT A PLAYER ON THE LONG SHOTS (engine/nhl/scorers.hold): a goal-scorer pick another post says will
+    # not score comes off before the tracker, the reports and the journal read the picks; once more after the
+    # reports, whose own picks are posts too.
+    _hold_scorers(out)
     # The shared after-hooks, as every other build runs them; each one is
     # its own try so one failing never costs the board.
     for label, fn in (
@@ -1422,6 +1438,7 @@ def main() -> None:
                 print(f"  {label}: {msg}")
         except Exception as exc:                            # noqa: BLE001
             print(f"⚠️  {label} skipped: {exc}")
+    _hold_scorers(out)
     _clock.mark("live lines + tracker + exchange fair + crowd + openers + report + pick of the day")
     if games and not args.no_journal:
         try:

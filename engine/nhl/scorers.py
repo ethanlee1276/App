@@ -291,6 +291,43 @@ def _ours(goal_proj: dict, priced: set, by_team: dict, date: str) -> tuple[list,
     return out, n
 
 
+#: ONE VERDICT A PLAYER (8 December 2026; Ethan, 7 December: "make sure it doesn't conflict other information"). A
+#: goal-scorer pick comes off the board when another post of ours says he will not score: a Most Likely or Edge pick
+#: on his goals (or his points) under, a game report read that fades him, a matchup pick under — as the NBA's
+#: double-doubles are held by an under on a stat that would carry them (engine/nbadoubles.held_by).
+def hold(out: dict) -> list:
+    """Takes the board's picks off where a post of ours says he will not score (engine/overunder.posts and
+    open_sides; the long shots' own posts left out), each held pick carrying ``held_by``. Updates the board's
+    ``goal_scorers`` (its picks, ``held``, and the by_game rows' pick marks) and ``long_shots`` in place; returns
+    the picks it held."""
+    from .. import overunder as OU
+    gs = (out or {}).get("goal_scorers") or {}
+    picks = [p for p in gs.get("picks") or [] if isinstance(p, dict)]
+    if not picks:
+        return []
+    said = OU.posts(out, "nhl")
+    keep, held = [], []
+    for p in picks:
+        mine = [x for x in said.get(OU._norm(p.get("player"))) or [] if x.get("where") != "longshot"]
+        sides, fixed = OU.open_sides(mine, str(p.get("team") or ""), "goals")
+        if "over" in sides:
+            keep.append(p)
+            continue
+        p["held_by"] = [x["words"] for x in fixed][:2]
+        held.append(p)
+    if held:
+        gone = {(p.get("player"), p.get("team")) for p in held}
+        gs["picks"] = keep
+        gs["held"] = list(gs.get("held") or []) + held
+        for rows in (gs.get("by_game") or {}).values():
+            for r in rows:
+                if (r.get("player"), r.get("team")) in gone:
+                    r["pick"] = False
+        out["long_shots"] = [r for r in out.get("long_shots") or []
+                             if not isinstance(r, dict) or (r.get("player"), r.get("team")) not in gone]
+    return held
+
+
 def report(b: dict) -> str:
     """The build log's line."""
     if not b.get("quoted"):

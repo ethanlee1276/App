@@ -317,6 +317,39 @@ def test_a_player_the_card_says_will_not_score_is_never_a_scorer_pick():
     assert table["rows"][0][-1] == "—", table["rows"]
 
 
+def test_a_scorer_another_post_says_will_not_score_is_held_off_the_board():
+    """One verdict a player across the pages (Ethan, 7 December: "make sure it doesn't conflict other information"):
+    a Most Likely, Edge, report or matchup post that he will not score (his goals, or his points, under) takes his
+    goal-scorer pick off the Long Shots and out of its game's report rows; a post the same way leaves it."""
+    horvat = {"player": "Bo Horvat", "team": "NYI", "market": "anytime_goal", "odds": 260, "prob": 0.33,
+              "game": "NYI@COL"}
+    barzal = dict(horvat, player="Mat Barzal", odds=300, prob=0.29)
+    mackinnon = dict(horvat, player="Nathan MacKinnon", team="COL")
+    out = {"goal_scorers": {"picks": [dict(horvat), dict(barzal), dict(mackinnon)],
+                            "by_game": {"NYI@COL": [dict(r, pick=True) for r in (horvat, barzal, mackinnon)]}},
+           "long_shots": [dict(horvat), dict(barzal), dict(mackinnon)],
+           "most_likely": [{"player": "Bo Horvat", "team": "NYI", "market": "goals", "side": "under", "line": 0.5,
+                            "odds": -200, "model_prob": 0.7}],
+           "recommendations": [
+               {"player": "Mat Barzal", "team": "NYI", "market": "points", "side": "over", "line": 0.5,
+                "recommended": True},
+               {"player": "Nathan MacKinnon", "team": "COL", "market": "points", "side": "under", "line": 0.5,
+                "recommended": True}]}
+    held = SC.hold(out)
+    assert [p["player"] for p in held] == ["Bo Horvat", "Nathan MacKinnon"], held
+    assert held[0]["held_by"] == ["Most Likely: Under 0.5 goals"], held[0]
+    assert held[1]["held_by"] == ["Edge board: Under 0.5 points"], "a goal is a point: his points under holds him"
+    assert [p["player"] for p in out["goal_scorers"]["picks"]] == ["Mat Barzal"]
+    assert [p["player"] for p in out["long_shots"]] == ["Mat Barzal"]
+    assert [(r["player"], r["pick"]) for r in out["goal_scorers"]["by_game"]["NYI@COL"]] == [
+        ("Bo Horvat", False), ("Mat Barzal", True), ("Nathan MacKinnon", False)]
+    assert SC.hold(out) == [], "run again: nothing more to hold"
+    src = (ROOT / "nhl_build.py").read_text(encoding="utf-8")
+    i, j = src.index("    _hold_scorers(out)\n    # The shared after-hooks"), src.index('("open-bet tracker"')
+    k = src.index("    _hold_scorers(out)\n    _clock.mark(\"live lines + tracker")
+    assert i < j < k < src.index("            journal(out, args.date)"), "before the reports and after, then the journal"
+
+
 def test_the_whole_board_is_a_members():
     # Like first_td and first_basket: its picks were stripped by name, but `rows` and `ours` carried every skater's
     # chance by our numbers, its value and the price that would make him a pick onto the public hockey file.
