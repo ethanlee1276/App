@@ -810,6 +810,16 @@ built; the club rate stands.
    compressed field's quick throw), the suite's 60.2%, 31.4% and 6.6% (6.4% from 21-50); their catches gain 10 yards
    or more on 17.6% of the dropbacks (the league's 11.1%) and 6 or fewer on 19.8% (31.3%). Second down's are the same.
    The next look: the compressed field's sack and short throw, then the half's last long kick.
+   Measured the same evening (scratch ideas/stall/drop_zones.py and drop_dist.py, regulation outside each half's last
+   two minutes, the suite with the route chart's fixture): the compressed field's sack is the downs' sack. The
+   league's passers are sacked on 4.6-4.9% of their first-down dropbacks (2.5% at first and goal from the 1-2), 5.3-5.7%
+   on second down, and on third 7.0% at one or two to go, 9.2% at 3-6, 10.7% at 7-10 and 9.5% past ten; their throws
+   are caught on 62-65% of first downs at seven or more to go, 60-62% of second downs and 48-54% of third. The sims'
+   are sacked 5.8-6.6% on every down and caught 59-60%, 56-60% and 58-59%. Their third downs convert as the league's
+   all the same (tests/test_the_nfl_sims_call_third_and_fourth_down_like_the_league.py): the league's third-down catch
+   is thrown to the sticks and reaches them, the sims' falls short as often as on any down, and the two misses cancel.
+   Not built: the down's sack and catch move with the third down's throw to the sticks, a version of its own (each
+   third down's conversion and the key numbers read again with it).
 2e. Closed on 3 December: the NFL's total and margin spread as the league's about the closing lines (each offence's day
    and the game's shared air, the last entry above: the total 13.06 against the league's 13.08, the margin 12.61 against
    12.54, a side 9.07 against 9.06).
