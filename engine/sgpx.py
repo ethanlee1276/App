@@ -329,12 +329,19 @@ def _books(result: dict):
 
 
 def _price_books(tickets: list, books) -> None:
-    """Each chosen ticket's one book (gameparlays.one_book), where the quotes say."""
+    """Each chosen ticket's one book (gameparlays.one_book), where the quotes say, and FanDuel's and DraftKings' word
+    on it (gameparlays.main_books: a pair one of them will not take is said with no quotes at all)."""
     index, carried, _rank = books or (None, None, None)
-    if not index:
-        return
-    from .gameparlays import one_book
+    from .gameparlays import main_books, one_book
     for t in tickets:
+        try:
+            mains = main_books(t["legs"], index, carried)
+        except Exception:                                    # noqa: BLE001
+            mains = {}
+        if mains:
+            t["mains"] = mains
+        if not index:
+            continue
         try:
             ob = one_book(t["legs"], index, carried)
         except Exception:                                    # noqa: BLE001
@@ -489,10 +496,25 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
         books = _books(result)
         entries, made = [], 0
         ss = slots(games)
+
+        def as_now(e: dict) -> dict:
+            # A KEPT SLOT, SAID AS NOW (8 December 2026): its tickets as posted, each one's book line and FanDuel's
+            # and DraftKings' word priced on this build (`_price_books`), as each game's own tickets are
+            # (gameparlays.label_tickets). A ticket posted before a book was known to refuse two of its legs stops
+            # naming that book on the next build. The kept file keeps the tickets as they went up.
+            e = dict(e, posted=True)
+            for k in KINDS:
+                if e.get(k):
+                    e[k] = [dict(t) for t in e[k] if isinstance(t, dict)]
+                    if books and books[0]:
+                        for t in e[k]:
+                            t.pop("one_book", None)
+                    _price_books(e[k], books)
+            return e
         # THE DAY'S TICKETS (step ACM), first: they post with the day's first window.
         for d in days(ss):
             if d["key"] in kept:
-                entries.append(dict(kept[d["key"]], posted=True))
+                entries.append(as_now(kept[d["key"]]))
                 continue
             first = d["slots"][0]
             if _started(first, now):
@@ -512,7 +534,7 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
             entries.append(dict(e, posted=True))
         for s in ss:
             if s["key"] in kept:
-                entries.append(dict(kept[s["key"]], posted=True))
+                entries.append(as_now(kept[s["key"]]))
                 continue
             if len(s["games"]) < MIN_GAMES or _started(s, now):
                 continue
@@ -587,6 +609,7 @@ def card(t: dict, n: int, kind: str, day: bool = False, sport: str = "nfl") -> d
     return {"title": f"{title_of(kind, day, sport)} {n}", "price_line": price,
             "legs": legs,
             **({"one_book": ob["words"]} if ob.get("words") else {}), **({"one_book_gone": True} if ob.get("gone") else {}),
+            **({"mains": t["mains"]} if t.get("mains") else {}),
             "games": list(t.get("games") or []), "links": list(t.get("links") or []),
             "caveats": list(t.get("caveats") or []), "joint": joint, "fair": t.get("fair"),
             "take": t.get("take"), "take_dec": t.get("take_dec"), "bet_legs": list(t.get("legs") or [])}

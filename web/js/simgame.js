@@ -3431,12 +3431,25 @@
       ${saveHTML(doc, picks)}<button type="button" class="btn-quiet sgb-clear">Clear the slip</button>`;
   }
   // a slip holding a steals under and a blocks under: the books will not take it as one ticket
+  /* A PAIR ONE BOOK WON'T TAKE (engine/parlays.REFUSED_PAIRS' rows some books refuse; 8 December 2026: DraftKings
+     would not take an over on assists beside an under on steals, FanDuel did). The pair stays on offer, and a slip
+     holding it says which book won't take it. [market, side, market, side, book, words] */
+  const ONE_BOOK_REFUSES = [["ast", "over", "stl", "under", "DraftKings", "an over on assists beside an under on steals"]];
+  const bookRefuses = (ma, sa, mb, sb) => ONE_BOOK_REFUSES.find(([m1, s1, m2, s2]) =>
+    (ma === m1 && sa === s1 && mb === m2 && sb === s2) || (ma === m2 && sa === s2 && mb === m1 && sb === s1));
   function refusedHTML(doc, picks) {
     const legs = (doc && doc.legs) || [];
     const hit = picks.some(([i, si], k) => picks.some(([j, sj], m) => m > k && legs[i] && legs[j]
       && booksRefuse(legs[i][2], si, legs[j][2], sj)));
-    return hit ? `<p class="sgl-lede sgb-refused">The books will not take a steals under and a blocks under on one
-      ticket: take one of them off to bet this.</p>` : "";
+    if (hit) return `<p class="sgl-lede sgb-refused">The books will not take a steals under and a blocks under on one
+      ticket: take one of them off to bet this.</p>`;
+    const one = [];
+    picks.forEach(([i, si], k) => picks.forEach(([j, sj], m) => {
+      const r = m > k && legs[i] && legs[j] && bookRefuses(legs[i][2], si, legs[j][2], sj);
+      if (r && !one.includes(r)) one.push(r);
+    }));
+    return one.length ? `<p class="sgl-lede sgb-refused">${one.map((r) => esc(`${r[4]} won't take ${r[5]} on one ticket`))
+      .join(". ")}: bet this one at another book.</p>` : "";
   }
   function ridersHTML(doc, pick) {
     const rows = ridersOf(doc, pick);

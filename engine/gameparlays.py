@@ -2428,29 +2428,27 @@ def one_book(legs: list, index: dict, carried: dict | None = None) -> dict | Non
     "books", "words"}``; ``{"none": True, "words"}`` where no one book does; ``{"gone": True, "legs",
     "words"}`` where a leg is a carried pick whose number no book lists now (``carried``:
     `carried_picks`); None where a leg has no book quote on file (nothing to say)."""
-    legs = [l for l in legs or [] if isinstance(l, dict)]
-    per = [book_prices(l, index) for l in legs]
+    legs, per, gone, whole = _quotes_of(legs, index, carried)
     if len(per) < 2:
         return None
-    held = [bool(carried) and _pick_key(l) in carried for l in legs]
-    # (A pick posted at a real book's price: a proxy price was never a book's listing.)
-    gone = [l for l, p, h in zip(legs, per, held)
-            if h and not p and str(l.get("book") or "").strip().lower() not in ("", "proxy")]
     if gone:
         return {"gone": True, "legs": len(gone), "words": _gone_words(gone, index)}
-    whole = all(per)                                         # every leg's books are on file
-    # A leg priced on this build: its own book and price is a quote at its number whatever else is
-    # on file. A carried pick's is the price it went up at, so only today's quotes speak for it.
-    from .odds import is_sharp_book
-    for l, p, h in zip(legs, per, held):
-        book, dec = str(l.get("book") or ""), _dec(l.get("odds"))
-        if h or not book or book.lower() == "proxy" or is_sharp_book(book) or not dec:
-            continue
-        if book.lower() not in p or dec > (_dec(p[book.lower()][1]) or 0):
-            p[book.lower()] = (book, int(float(l.get("odds"))))
     if not all(per):
         return None
     common = set(per[0]).intersection(*per[1:])
+    # TWO LEGS A BOOK WILL NOT TAKE TOGETHER (parlays.refused_books; 8 December 2026, Ethan: DraftKings would not take
+    # an over on assists beside an under on steals, FanDuel did). Such a book is never the one named: another with
+    # every leg is, and the line says why not that one; where it was the only one, no book is named.
+    from .parlays import book_key, refused_books
+    refused = refused_books(legs)
+    barred = {k for k in common if book_key(k) in refused}
+    if barred:
+        common -= barred
+        names = sorted({per[0][k][0] for k in barred})
+        not_words = f"{' or '.join(names)} won't take {refused[book_key(next(iter(sorted(barred))))]} on one ticket"
+        if not common:
+            return {"none": True, "refused": True,
+                    "words": f"{not_words}, and no other book in our pull has every leg at these numbers"}
     if not common:
         if not whole:
             return None                                      # a leg's other books are unknown: nothing to say
@@ -2480,7 +2478,72 @@ def one_book(legs: list, index: dict, carried: dict | None = None) -> dict | Non
     # book has every leg: FanDuel (-260, -198)", two prices from one book for one leg and nothing saying which was
     # which. The leg keeps its posted price (the Record's); this line says it is the book's price now.
     return {"book": name, "odds": odds, "books": len(common),
-            "words": f"One book has every leg now: {name} ({', '.join(_odds_words(o) for o in odds)})"}
+            "words": f"One book has every leg now: {name} ({', '.join(_odds_words(o) for o in odds)})"
+                     + (f". Not {not_words.replace(' won', ': it won', 1)}" if barred else "")}
+
+
+def _quotes_of(legs: list, index: dict, carried: dict | None = None) -> tuple:
+    """``(legs, per, gone, whole)`` for `one_book` and `main_books`: the dict legs; each one's ``{book key: (book,
+    price)}`` at its own number (`book_prices`, with its own book and price where it was priced on this build); the
+    carried picks whose number no book lists now; and whether every leg's books were on file before its own price."""
+    legs = [l for l in legs or [] if isinstance(l, dict)]
+    per = [book_prices(l, index) for l in legs]
+    held = [bool(carried) and _pick_key(l) in carried for l in legs]
+    # (A pick posted at a real book's price: a proxy price was never a book's listing.)
+    gone = [l for l, p, h in zip(legs, per, held)
+            if h and not p and str(l.get("book") or "").strip().lower() not in ("", "proxy")]
+    whole = all(per)                                         # every leg's books are on file
+    if gone:
+        return legs, per, gone, whole
+    # A leg priced on this build: its own book and price is a quote at its number whatever else is
+    # on file. A carried pick's is the price it went up at, so only today's quotes speak for it.
+    from .odds import is_sharp_book
+    for l, p, h in zip(legs, per, held):
+        book, dec = str(l.get("book") or ""), _dec(l.get("odds"))
+        if h or not book or book.lower() == "proxy" or is_sharp_book(book) or not dec:
+            continue
+        if book.lower() not in p or dec > (_dec(p[book.lower()][1]) or 0):
+            p[book.lower()] = (book, int(float(l.get("odds"))))
+    return legs, per, gone, whole
+
+
+#: FANDUEL AND DRAFTKINGS, EACH SAID ON EVERY TICKET (8 December 2026; Ethan: "we should kind of put in the corner of
+#: that bet if that's something that can or cannot be bet on FanDuel or can or cannot be bet on DraftKings ... so
+#: users know before they try to put the bet in and then get disappointed").
+MAIN_NAMES = {"fanduel": "FanDuel", "draftkings": "DraftKings"}
+
+
+def main_books(legs: list, index: dict | None, carried: dict | None = None) -> dict:
+    """FanDuel's and DraftKings' word on a ticket, ``{key: {"ok": True | False | None, "why": words}}``: False where
+    the book will not take two of its legs together (parlays.refused_books), lists a leg at another number or not at
+    all, or a leg's number is on no book now; True where it lists every leg at its number; None where a leg's quotes
+    are not on file (not checked). Empty for a ticket of fewer than two legs. Never raises."""
+    from .parlays import book_key, refused_books
+    legs = [l for l in legs or [] if isinstance(l, dict)]
+    if len(legs) < 2:
+        return {}
+    refused = refused_books(legs)
+    per, gone = [{} for _ in legs], []
+    if index:
+        try:
+            legs, per, gone, _whole = _quotes_of(legs, index, carried)
+        except Exception:                                    # noqa: BLE001 — unread quotes: not checked
+            per, gone = [{} for _ in legs], []
+    keyed = [{book_key(k) for k in p} for p in per]
+    out: dict = {}
+    for key, name in MAIN_NAMES.items():
+        missing = [l for l, ks in zip(legs, keyed) if ks and key not in ks]
+        if key in refused:
+            out[key] = {"ok": False, "refused": True, "why": f"{name} won't take {refused[key]} on one ticket"}
+        elif gone:
+            out[key] = {"ok": False, "why": f"No book lists {pick_words(gone[0])} at its number now"}
+        elif missing:
+            out[key] = {"ok": False, "why": f"{name} doesn't list {pick_words(missing[0])} at this number"}
+        elif all(keyed):
+            out[key] = {"ok": True, "why": f"{name} lists every leg at its number"}
+        else:
+            out[key] = {"ok": None, "why": f"{name}'s price on every leg isn't in our latest pull"}
+    return out
 
 
 #: A PARLAY ONE BOOK PRICES WHOLE IS CHOSEN FIRST (Ethan, 21 November, "3. Yes"
@@ -2562,12 +2625,17 @@ def label_tickets(x: dict, sport: str, index: dict | None = None, carried: dict 
                 if c:
                     t["class"], t["class_why"] = c["class"], c["why"]
                 ob = one_book(t.get("legs") or [], index, carried) if index else None
+                mains = main_books(t.get("legs") or [], index, carried)
             except Exception:                                # noqa: BLE001
                 continue
             if ob:
                 t["one_book"] = ob
             else:
                 t.pop("one_book", None)
+            if mains:
+                t["mains"] = mains
+            else:
+                t.pop("mains", None)
     return x
 
 
@@ -2766,7 +2834,9 @@ def card(t: dict, n: int, kind: str, sport: str = "") -> dict:
               if t.get("class") in CLASS_WORDS else {}),
            **({"one_book": t["one_book"]["words"]} if (t.get("one_book") or {}).get("words") else {}),
            # …or that a leg's number is on no book now (`one_book` ``gone``): the card marks it.
-           **({"one_book_gone": True} if (t.get("one_book") or {}).get("gone") else {})}
+           **({"one_book_gone": True} if (t.get("one_book") or {}).get("gone") else {}),
+           # …and FanDuel's and DraftKings' word on it, in the card's corner (`main_books`).
+           **({"mains": t["mains"]} if t.get("mains") else {})}
     # THE TOUCHDOWN RULE ON A PAIR (decision 1 under RUN_NEXT 00f, Ethan's
     # NFL Bet checking method: an anytime touchdown at 45%, or 40% with a
     # red-zone role). The floor stays where it is; a pair whose two scorers

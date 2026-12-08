@@ -68,3 +68,14 @@
   .bp-legs li { grid-template-columns: minmax(0, 1fr) auto; }
   .bp-leg-price { grid-column: 1; grid-row: 2; }
 }
+
+/* FANDUEL AND DRAFTKINGS ON EVERY TICKET (8 December 2026; js/bestparlays.js bpMainsHTML, engine/gameparlays.main_books):
+   each main book's word in the card's corner — ✓ it lists every leg at its number, ✗ it won't take it, ? not checked.
+   The game report's cards wear the same marks (css/report.css). */
+.bp-mains { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.bp-mb { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  font-size: var(--fs-xs); font-weight: 700; background: color-mix(in oklab, var(--text) 9%, transparent); color: var(--text-mute); }
+.bp-mb.yes { background: color-mix(in oklab, var(--good) 16%, transparent); color: var(--good); }
+.bp-mb.no { background: color-mix(in oklab, var(--bad) 16%, transparent); color: var(--bad); }
+.bp-mb .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.bp-refused { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--bad); }

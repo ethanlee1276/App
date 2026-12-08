@@ -100,7 +100,7 @@ def test_the_page_hides_it_and_the_slip_says_so():
         return
     js = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
     i, j = js.index("  const NO_UNDER_PAIR = "), js.index("  function ridersOf(")
-    k = js.index("  function refusedHTML(")
+    k = js.index("  const ONE_BOOK_REFUSES = ")
     code = ("const esc = (s) => String(s);\n" + js[i:j] + js[k:js.index("  function ridersHTML(", k)]
             + "\nconst doc = { legs: [['A', 'LAL', 'stl', 1.5], ['B', 'BOS', 'blk', 0.5], ['C', 'LAL', 'ast', 4.5]] };"
             "\nconsole.log(JSON.stringify([booksRefuse('stl', 'under', 'blk', 'under'),"
@@ -108,9 +108,11 @@ def test_the_page_hides_it_and_the_slip_says_so():
             " refusedHTML(doc, [[0, 'under'], [1, 'under']]), refusedHTML(doc, [[0, 'under'], [2, 'over']])]));")
     out = subprocess.run([node, "-e", code], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
-    a, b, c, said, none = json.loads(out.stdout)
+    a, b, c, said, dk = json.loads(out.stdout)
     assert a is True and b is False and c is False
-    assert "The books will not take a steals under and a blocks under" in said and none == ""
+    assert "The books will not take a steals under and a blocks under" in said
+    # a steals under beside an assists over: DraftKings only, so the slip says so and keeps the pair (8 December)
+    assert "DraftKings won't take an over on assists beside an under on steals on one ticket" in dk, dk
     assert "&& !booksRefuse(legs[x[0]][2], sideWord(x[1]), legs[x[2]][2], sideWord(x[3])));" in js
     assert "if (booksRefuse(a[2], aside, leg[2], side)) return;" in js
 

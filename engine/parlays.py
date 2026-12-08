@@ -467,11 +467,24 @@ HITTER_FAMILIES = {"bat"}
 # through — the whole point of the ban is that these are the legs that turn a
 # process into a lottery ticket.
 EXTREME_MARKETS = {"anytime_td", "home_runs", "fg3m", "stl", "blk", "tov", "goals", "anytime_goal"}
-#: TWO UNDERS THE BOOKS WILL NOT PARLAY (8 December 2026; Ethan: "for the nba parlays and game report bets, we can't
-#: parlay under steals and under blocks together"). A ticket holding a steals under and a blocks under cannot be
-#: placed as written, so none is built or suggested: within one game or across games, whoever's legs they are, in
-#: every basketball league (the markets are basketball's alone; hockey's blocked shots are "blocks").
+#: TWO LEGS A BOOK WILL NOT TAKE ON ONE TICKET (8 December 2026). Each row: the two legs as (market, side), the books
+#: that refuse them (None: every book), whether they clash only inside one game, and the words a card says. Every
+#: place a ticket is built, suggested or checked asks `books_refuse` (every book refuses: none is built or
+#: suggested), and the one-book line and each ticket's FanDuel and DraftKings marks ask `refused_books` (some books
+#: refuse: the ticket stands, and never names those books; gameparlays.one_book, gameparlays.main_books).
+#:  * Ethan, of the NBA parlays and the game reports' bets: "we can't parlay under steals and under blocks together".
+#:    No book named, so every book: whoever's legs, one game or two, every basketball league (the markets are
+#:    basketball's alone; hockey's blocked shots are "blocks"). NO_UNDER_PAIR keeps the row's two markets.
+#:  * Ethan, that evening: DraftKings would not take Derrick White over on assists beside Stephon Castle under on
+#:    steals, and FanDuel did. DraftKings only, and inside one game: its SGPx joins one game's ticket to another's,
+#:    and each game's is its own. Either order, whoever's legs.
+REFUSED_PAIRS = (
+    (("stl", "under"), ("blk", "under"), None, False, "a steals under and a blocks under"),
+    (("ast", "over"), ("stl", "under"), frozenset({"draftkings"}), True, "an over on assists beside an under on steals"),
+)
 NO_UNDER_PAIR = frozenset({"stl", "blk"})
+#: A book's key as REFUSED_PAIRS and the quote index file it ("DraftKings", "draft_kings" and "DK" are one book).
+BOOK_SHORT = {"dk": "draftkings", "fd": "fanduel"}
 HOCKEY_SCORING = {"nhlpoint", "nhlgoal"}
 #: NEVER ON A PARLAY (2026-11-14). Ethan, of the game reports' parlays: "i
 #: dont wanna use tackle picks or anything like that. and not kicker points
@@ -796,10 +809,42 @@ def _family(leg: dict) -> str:
     return FAMILY.get(leg.get("market", ""), leg.get("market", ""))
 
 
+def book_key(book) -> str:
+    """A book's key: "DraftKings", "Draft Kings", "draft_kings" and "DK" are all "draftkings"."""
+    k = str(book or "").strip().lower().replace(" ", "").replace("_", "").replace("-", "")
+    return BOOK_SHORT.get(k, k)
+
+
+def _one_game(a: dict, b: dict) -> bool:
+    """Do two legs share a game? Legs that do not say theirs (the Sim Games builder's, one game's own) do."""
+    ka, kb = game_key(a), game_key(b)
+    return ka == kb or not any(ka[0]) or not any(kb[0])
+
+
+def refusals(a: dict, b: dict) -> list:
+    """The REFUSED_PAIRS rows two legs make, as ``[(books, words)]`` (books None: every book)."""
+    ka = (str(a.get("market") or ""), "over" if _side_up(a) else "under")
+    kb = (str(b.get("market") or ""), "over" if _side_up(b) else "under")
+    return [(books, words) for x, y, books, one_game, words in REFUSED_PAIRS
+            if {ka, kb} == {x, y} and (not one_game or _one_game(a, b))]
+
+
 def books_refuse(a: dict, b: dict) -> bool:
-    """True for two legs no book takes on one ticket: a steals under beside a blocks under (NO_UNDER_PAIR)."""
-    return ({str(a.get("market") or ""), str(b.get("market") or "")} == NO_UNDER_PAIR
-            and not _side_up(a) and not _side_up(b))
+    """True for two legs no book takes on one ticket (a REFUSED_PAIRS row every book refuses: a steals under beside a
+    blocks under). A pair only some books refuse is `refused_books`'."""
+    return any(books is None for books, _words in refusals(a, b))
+
+
+def refused_books(legs: list) -> dict:
+    """``{book key: words}``: each book that will not take these legs on one ticket, and why, by the REFUSED_PAIRS
+    rows only some books refuse (a row every book refuses is `books_refuse`'s, and no such ticket is built)."""
+    out: dict = {}
+    legs = [l for l in legs or [] if isinstance(l, dict)]
+    for a, b in itertools.combinations(legs, 2):
+        for books, words in refusals(a, b):
+            for k in books or ():
+                out.setdefault(k, words)
+    return out
 
 
 def leg_tier(leg: dict) -> int:
@@ -1106,9 +1151,9 @@ def relate_prior(sport: str, a: dict, b: dict, game: dict | None = None,
                              "dies; §3 Type 5 bans it", 5, "kill")
 
     # Before the games are asked: the books refuse the pair on any ticket, one game's or several's.
-    if books_refuse(a, b):
-        return Relation(0.0, "a steals under and a blocks under — the books will not take the two "
-                             "on one ticket", 2, "kill")
+    refused = [words for books, words in refusals(a, b) if books is None]
+    if refused:
+        return Relation(0.0, f"{refused[0]} — the books will not take the two on one ticket", 2, "kill")
 
     if not same_game:
         # §0.3: independent legs at a multiplicative price are strictly

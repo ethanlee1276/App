@@ -395,14 +395,28 @@
      form that does not gets a tile per leg (they stack on the book's slip),
      and the rest are front doors. The sheet is the site's own Bet it sheet
      (app.js betSheetShow); no store app opens a sportsbook. */
-  function parlayBet(legs, what) {
+  /* A BOOK THAT WON'T TAKE THE TICKET IS NOT OFFERED (8 December 2026; engine/gameparlays.main_books ``refused``:
+     DraftKings will not take an over on assists beside an under on steals, FanDuel does). Its tiles and its door
+     leave the sheet, and the sheet says why. */
+  /* FanDuel's and DraftKings' word on a ticket, in the card's corner (bestparlays.js bpMainsHTML's, the same marks). */
+  function mainsHTML(m) {
+    const marks = [["fanduel", "FanDuel"], ["draftkings", "DraftKings"]].filter(([k]) => m && m[k]).map(([k, name]) => {
+      const v = m[k], ok = v.ok === true ? "yes" : v.ok === false ? "no" : "unknown";
+      return `<span class="bp-mb ${ok}" title="${escapeAttr(v.why || "")}"><b aria-hidden="true">${
+        ok === "yes" ? "✓" : ok === "no" ? "✗" : "?"}</b> ${name}<span class="sr-only">: ${escapeHtml(v.why || "")}</span></span>`;
+    });
+    return marks.length ? `<span class="bp-mains">${marks.join("")}</span>` : "";
+  }
+  function parlayBet(legs, what, mains) {
     if (typeof bookTileHTML !== "function" || typeof bookHomeTilesHTML !== "function") return "";
     if ((typeof storeApp === "function" && storeApp()) || !(legs || []).length) return "";
     const n = legs.length;
     const ok = (u) => typeof u === "string" && u.toLowerCase().startsWith("https://");
+    const key = (t) => (typeof bookKey === "function" && bookKey(t)) || String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const barred = Object.entries(mains || {}).filter(([, v]) => v && v.refused);
     const per = legs.map((l) => {
       const m = new Map();
-      (l.bet_links || []).forEach((x) => { if (x && ok(x[1]) && !m.has(x[0])) m.set(x[0], [x[1], x[2]]); });
+      (l.bet_links || []).forEach((x) => { if (x && ok(x[1]) && !m.has(x[0]) && !barred.some(([k]) => k === key(x[0]))) m.set(x[0], [x[1], x[2]]); });
       return m;
     });
     const books = [];
@@ -422,6 +436,7 @@
         ${tile1.length ? `<p class="betit-h">The whole ticket, one slip</p><div class="betit-grid">${tile1.join("")}</div>` : ""}
         ${tile2.length ? `<p class="betit-h">${tile1.length ? "Or leg by leg" : "Leg by leg"}</p><div class="betit-grid">${tile2.join("")}</div>` : ""}
         ${doors ? `<p class="betit-h">${tile1.length || tile2.length ? "Or key it in at" : "Key it in at"}</p><div class="betit-grid pages">${doors}</div>` : ""}
+        ${barred.length ? `<p class="betit-fine">${escapeHtml(barred.map(([, v]) => v.why).join(". "))}.</p>` : ""}
         <p class="betit-fine">${tile2.length ? "A tile tagged by leg carries that leg only; add each one and they stack on the same slip as a parlay. " : ""}A same-game parlay is priced by the book, and pays less than the legs' own prices multiplied. Opens the book in a new tab; you place the bet there. Prices move — check before you place. 21+ · Gambling problem? 1-800-GAMBLER</p></template></span>`;
   }
 
@@ -600,8 +615,8 @@
       return `<div class="gr-parlays">${(b.items || []).map((t) => (!cross && settled(t)) || `<div class="gr-parlay">
         <div class="gr-parlay-head"><span class="gr-parlay-title"><b>${escapeHtml(t.title || "")}</b>${t.cls
           ? ` <span class="gr-parlay-class ${escapeAttr(t.cls)}">${escapeHtml(t.cls_label || "")}</span>` : ""}</span>${
-          cross ? "" : ticketTag(t.legs)}${(t.bet_legs || []).length && !CLOSED && !t.one_book_gone
-          ? parlayBet(t.bet_legs, `${t.title || "Parlay"} · ${(t.legs || []).map((l) => l.pick).filter(Boolean).join(" + ")}`) : ""}</div>
+          cross ? "" : ticketTag(t.legs)}${!CLOSED ? mainsHTML(t.mains) : ""}${(t.bet_legs || []).length && !CLOSED && !t.one_book_gone
+          ? parlayBet(t.bet_legs, `${t.title || "Parlay"} · ${(t.legs || []).map((l) => l.pick).filter(Boolean).join(" + ")}`, t.mains) : ""}</div>
         ${odds(t)}
         ${t.cls_why ? `<p class="gr-parlay-classwhy">${escapeHtml(t.cls_why)}</p>` : ""}
         ${t.one_book && !CLOSED ? `<p class="gr-parlay-book${t.one_book_gone ? " gone" : ""}">${escapeHtml(t.one_book)}</p>` : ""}
@@ -1017,7 +1032,7 @@
       title, price_line: price, script, links: t.links || [], caveats: t.caveats || [], ...rule, ...klass,
       // The least price the card says to take it at: the record grades a ticket at it (a settled ticket's units).
       take_dec: t.take_dec || null,
-      one_book: (t.one_book || {}).words || "", one_book_gone: !!(t.one_book || {}).gone,
+      one_book: (t.one_book || {}).words || "", one_book_gone: !!(t.one_book || {}).gone, mains: t.mains || null,
       legs: (t.legs || []).map((l) => ({ pick: pickWords(l), player: l.player, team: l.team, headshot: l.headshot,
         price: [oddsWords(l.odds), l.book || ""].filter(Boolean).join(" "), chance: l.p, why: l.why || [],
         research: l.research, research_of: l.research_of, bet: l })),

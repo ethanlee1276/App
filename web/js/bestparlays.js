@@ -120,6 +120,26 @@ function bpRows(d, kind) {
   return out;
 }
 
+/* FANDUEL AND DRAFTKINGS ON EVERY TICKET (8 December 2026; Ethan: "put in the corner of that bet if that's something
+   that can or cannot be bet on FanDuel or can or cannot be bet on DraftKings ... so users know before they try to put
+   the bet in"). In the card's corner, each main book's word (engine/gameparlays.main_books): ✓ it lists every leg at
+   its number, ✗ it won't take it (two legs it refuses together, or a leg it lists at another number or not at all),
+   ? not checked (a leg's price there isn't in our pull). Why, in the mark's title and, for a refusal, under the legs. */
+const BP_MAIN = [["fanduel", "FanDuel"], ["draftkings", "DraftKings"]];
+function bpMainsHTML(t) {
+  const m = (t && t.mains) || {};
+  const marks = BP_MAIN.filter(([k]) => m[k]).map(([k, name]) => {
+    const v = m[k], ok = v.ok === true ? "yes" : v.ok === false ? "no" : "unknown";
+    return `<span class="bp-mb ${ok}" title="${escapeAttr(v.why || "")}"><b aria-hidden="true">${
+      ok === "yes" ? "✓" : ok === "no" ? "✗" : "?"}</b> ${name}<span class="sr-only">: ${escapeHtml(v.why || "")}</span></span>`;
+  });
+  return marks.length ? `<span class="bp-mains">${marks.join("")}</span>` : "";
+}
+function bpRefusedHTML(t) {
+  const m = (t && t.mains) || {};
+  const said = BP_MAIN.filter(([k]) => m[k] && m[k].refused).map(([k]) => m[k].why);
+  return said.length ? `<p class="bp-refused">${escapeHtml(said.join(". "))}.</p>` : "";
+}
 function bpCardHTML(row, n, kind, sport) {
   const { e, t, g } = row;
   const [away, home] = e.game.split("@");
@@ -140,16 +160,16 @@ function bpCardHTML(row, n, kind, sport) {
     <div class="bp-chips"><span class="bp-tier tier-${escapeAttr(e.tier)}">${escapeHtml(BP_TIER_WORD[e.tier] || "")}</span>${
       cls ? `<span class="bp-class ${escapeAttr(cls)}" title="${escapeAttr(t.class_why || "")}">${escapeHtml(BP_CLASS[cls])}</span>` : ""}${
       research != null ? `<span class="bp-research">Research ${research}</span>` : ""}${
-      t.filled || t.stand_ins ? `<span class="bp-fill">A leg from beyond the report’s picks</span>` : ""}</div>
+      t.filled || t.stand_ins ? `<span class="bp-fill">A leg from beyond the report’s picks</span>` : ""}${bpMainsHTML(t)}</div>
     <ol class="bp-legs">${(t.legs || []).map((l) => `<li>
       <span class="bp-leg-what">${bpLegWords(l)}</span>
       <span class="bp-leg-price">${escapeHtml([bpOdds(l.odds), l.book || ""].filter(Boolean).join(" "))}</span>
       <span class="bp-leg-p">${bpPct(l.p)}</span></li>`).join("")}</ol>
     <p class="bp-line">${t.take_words ? `Take it at <b>${escapeHtml(t.take_words)}</b> or better` : ""}${
       t.fair_words ? `${t.take_words ? " · " : ""}fair ${escapeHtml(t.fair_words)}` : ""}</p>
-    ${ob.words ? `<p class="bp-book${ob.book ? " has" : ""}">${escapeHtml(ob.words)}</p>` : ""}
+    ${ob.words ? `<p class="bp-book${ob.book ? " has" : ""}">${escapeHtml(ob.words)}</p>` : bpRefusedHTML(t)}
     ${against.length ? `<p class="bp-why">${e.tier === "strong" ? "One check against it" : "Against it"}: ${escapeHtml(against.join("; "))}.</p>` : ""}
-    <div class="bp-acts"><span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [],
+    <div class="bp-acts"><span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [], mains: t.mains || null,
       what: `${size} · ${(t.legs || []).map(bpLegText).join(" + ")}` }) - 1}"></span>${
       g ? `<button type="button" class="btn ghost bp-open" data-gid="${escapeAttr(gameId(g))}">Open the game and its report</button>` : ""}</div>
   </article>`;
@@ -194,6 +214,7 @@ function bpSgpxCardHTML(row, n) {
       <div class="bp-game"><b>${escapeHtml(title)}</b><span>${escapeHtml(where)}</span></div>
       <div class="bp-p"><b>${bpPct(t.joint)}</b><span>by our numbers</span></div>
     </div>
+    ${bpMainsHTML(t) ? `<div class="bp-chips">${bpMainsHTML(t)}</div>` : ""}
     <ol class="bp-legs">${(t.legs || []).map((l) => `<li>
       <span class="bp-leg-what">${bpLegWords(l)}<span class="bp-leg-game">${escapeHtml(
         String(l.sgpx_game || "").replace("@", " at "))}${l.sgpx_early
@@ -202,9 +223,9 @@ function bpSgpxCardHTML(row, n) {
       <span class="bp-leg-p">${bpPct(l.p)}</span></li>`).join("")}</ol>
     <p class="bp-line">${t.take_words ? `Take it at <b>${escapeHtml(t.take_words)}</b> or better` : ""}${
       t.fair_words ? `${t.take_words ? " · " : ""}fair ${escapeHtml(t.fair_words)}` : ""}</p>
-    ${ob.words ? `<p class="bp-book${ob.book ? " has" : ""}">${escapeHtml(ob.words)}</p>` : ""}
+    ${ob.words ? `<p class="bp-book${ob.book ? " has" : ""}">${escapeHtml(ob.words)}</p>` : bpRefusedHTML(t)}
     ${(t.caveats || []).length ? `<p class="bp-why">${escapeHtml(String(t.caveats[0]))}.</p>` : ""}
-    <div class="bp-acts"><span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [],
+    <div class="bp-acts"><span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [], mains: t.mains || null,
       what: `${title} · ${(t.legs || []).map(bpLegText).join(" + ")}` }) - 1}"></span></div>
   </article>`;
 }
@@ -355,7 +376,7 @@ async function renderBestParlays() {
     if (!R || typeof R.parlayBet !== "function") return;
     host.querySelectorAll("[data-bp-bet]").forEach((el) => {
       const b = _bpBet[Number(el.dataset.bpBet)];
-      el.outerHTML = b ? R.parlayBet(b.legs, b.what) || "" : "";
+      el.outerHTML = b ? R.parlayBet(b.legs, b.what, b.mains) || "" : "";
     });
   });
   host.querySelectorAll("[data-bp-size]").forEach((b) => b.addEventListener("click", () => {

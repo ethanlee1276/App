@@ -347,3 +347,14 @@
 /* On a live game's picks rail (liveGame): the rail's own head over the tickets, nothing between them and it. */
 .grl-rail { margin: 0; }
 .grl-rail .grl-t:first-child { margin-top: 4px; }
+
+/* FANDUEL AND DRAFTKINGS ON EVERY TICKET (8 December 2026; js/report.js mainsHTML, engine/gameparlays.main_books): the
+   Best Parlays cards' marks (css/bestparlays.css), in a parlay card's head. */
+.gr-parlay-head .bp-mains { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: auto; align-self: center; }
+.gr-parlay-head .bp-mains + .gr-betit { margin-left: 0; }
+.bp-mb { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  font-size: var(--fs-xs); font-weight: 700; background: color-mix(in oklab, var(--text) 9%, transparent); color: var(--text-mute); }
+.bp-mb.yes { background: color-mix(in oklab, var(--good) 16%, transparent); color: var(--good); }
+.bp-mb.no { background: color-mix(in oklab, var(--bad) 16%, transparent); color: var(--bad); }
+.bp-mb .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.gr-parlay-head:has(.bp-mains) { flex-wrap: wrap; }
