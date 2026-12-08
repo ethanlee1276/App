@@ -598,22 +598,6 @@ def test_a_steals_under_and_a_blocks_under_never_share_one_across_games():
     assert S.ticket("nba", [a, over], {}) is not None, "an over beside it is a bet the books take"
 
 
-if __name__ == "__main__":
-    tests = [v for k, v in globals().items() if k.startswith("test_") and callable(v)]
-    fails = 0
-    for fn in tests:
-        try:
-            fn()
-            print(f"  ok  {fn.__name__}")
-        except Exception as exc:                              # noqa: BLE001
-            fails += 1
-            import traceback
-            traceback.print_exc()
-            print(f"FAIL  {fn.__name__}: {exc}")
-    print(f"\n{len(tests) - fails} tests passed.")
-    sys.exit(1 if fails else 0)
-
-
 def test_every_leagues_report_step_attaches_them():
     """Basketball's, hockey's and baseball's reports are built by engine/leaguereport, not engine/gamereport, and
     only the football step attached the SGPX parlays: on 8 December, after SGPX opened to every league, the rebuilt
@@ -630,3 +614,20 @@ def test_every_leagues_report_step_attaches_them():
         assert body.index("_report_only(result)") < body.index(call) < after, rel
     live = (ROOT / "engine" / "reportlive.py").read_text(encoding="utf-8")
     assert 'SG.card(t, n, kind, bool(e.get("day")), sport=sport)' in live
+
+
+if __name__ == "__main__":
+    tests = [v for k, v in globals().items() if k.startswith("test_") and callable(v)]
+    fails = 0
+    for fn in tests:
+        try:
+            fn()
+            print(f"  ok  {fn.__name__}")
+        except Exception as exc:                              # noqa: BLE001
+            fails += 1
+            import traceback
+            traceback.print_exc()
+            print(f"FAIL  {fn.__name__}: {exc}")
+    print(f"\n{len(tests) - fails} tests passed.")
+    sys.exit(1 if fails else 0)
+
