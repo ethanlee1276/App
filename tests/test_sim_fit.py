@@ -150,6 +150,30 @@ def test_the_record_keeps_the_minutes_each_man_was_given():
     assert by[("A Starter", "min")]["target_min"] == 33.5 and by[("A Starter", "pts")]["target_min"] == 33.5
     assert "target_min" not in by[("No Minutes", "pts")]
 
+def test_a_goalie_the_sims_did_not_start_is_not_graded_on_his_lines():
+    """A backup plays a sim game only when the starter is pulled: his range is a reliever's, and a real night in
+    relief (or a start the sims did not expect) read far over it, widening every starter's saves at 150 lines
+    (engine/simrecord GOALIE_STARTS_MIN, simfit; 8 December 2026). A pulled starter is still graded: a book's saves
+    bet on him stands."""
+    sim = {"league": "nhl", "players": [
+        {"name": "Starter", "side": "home", "pos": "G", "starts": 0.97,
+         "lines": {"saves": {"p10": 19, "p50": 25, "p90": 31}, "toi": {"p10": 60, "p50": 60, "p90": 60}}},
+        {"name": "Backup", "side": "home", "pos": "G", "starts": 0.04,
+         "lines": {"saves": {"p10": 0, "p50": 0, "p90": 0}, "toi": {"p10": 0, "p50": 0, "p90": 0}}},
+        {"name": "Skater", "side": "home", "pos": "C", "lines": {"sog": {"p10": 1, "p50": 3, "p90": 5}}}]}
+    lines = {REC.name_key("Starter"): {"saves": 14, "toi": 38}, REC.name_key("Backup"): {"saves": 9, "toi": 22},
+             REC.name_key("Skater"): {"sog": 4}}
+    rows, _tds = REC.grade_players(sim, lines)
+    assert sorted({r["name"] for r in rows}) == ["Skater", "Starter"], rows
+    assert REC.GOALIE_STARTS_MIN == 0.5
+    # rows graded before it: the fit leaves out a goalie whose median game is one he sat
+    old = [{"version": 3, "fit": {}, "players": [
+        {"name": "Backup", "pos": "G", "stat": "saves", "p10": 0, "p50": 0, "p90": 0, "actual": 9.0},
+        {"name": "Starter", "pos": "G", "stat": "saves", "p10": 19, "p50": 25, "p90": 31, "actual": 26.0}]}]
+    fit = SF.fit_league(old, "nhl", 3)
+    assert fit["stats"]["saves"]["n"] == 1 and fit["stats"]["saves"]["above"] == 0.0, fit["stats"]["saves"]
+
+
 def test_the_minutes_the_sims_gave_men_who_sat_are_counted_by_side():
     """The graded lines are the men who played: minutes the sims spread to a man who sat run every graded line
     low, so the record counts them by side and the fit reports them a team-game (8 December 2026)."""

@@ -153,6 +153,10 @@ def fit_league(rows: list, league: str, version=None) -> dict:
             st = p.get("stat")
             if st not in zs or p.get("p10") is None or p.get("p90") is None:
                 continue
+            if p.get("pos") == "G" and float(p.get("p50") or 0.0) <= 0.0:
+                # a goalie the sims did not start (his median game is one he sat): a reliever's range, graded before
+                # the record left him out (engine/simrecord GOALIE_STARTS_MIN)
+                continue
             z = z_of(p.get("p10"), p.get("p50"), p.get("p90"), p.get("actual"), applied.get(st, 1.0))
             if z is None:
                 continue

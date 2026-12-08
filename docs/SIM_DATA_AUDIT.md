@@ -435,6 +435,14 @@ built; the club rate stands.
    time, so its width may now go as far as its record asks (engine/simfit SHOWN_ONLY, SHOWN_BOUNDS to 2.5); every
    priced stat keeps BOUNDS. The line matchups above are the engine's way to the same spread, and wait on the box's
    shift charts. Goalies' saves (55 lines, 20% under and 24% over) move inside BOUNDS once 150 lines are in.
+   Read on 8 December before they do: the sims' sides' shots and saves already spread as the league's (the suite's
+   match at three prices: a side's shots 5.7-6.1 about their mean, its saves 18 to 33 between the 10th and the 90th;
+   the league's 2025-26 shots 6.1 about a pre-game expectation, saves 17 to 33; scratch nhlshots/league.py, sims.py).
+   The misses were the record's: it graded every goalie with a box-score line, and a side's backup plays a sim game
+   only when the starter is pulled, so his range is about nothing, and a night in relief or a start the sims did not
+   expect read far over it. A goalie the sims did not start (engine/simrecord GOALIE_STARTS_MIN: under half the sims'
+   starts) is no longer graded, and the fit leaves out the ones graded before (a goalie's line with a median of 0);
+   a pulled starter still counts (a book's saves bet on him stands). Read saves' tails again at 150 lines.
    College basketball's lines run LOW on the same record (minutes 1.6% under and 15.8% over on 246 lines, points 3.3%
    and 11.8%, rebounds 0.8% and 12.2%): a lean, not a width. From 8 December the record keeps the minutes each man
    was given (simrecord, `target_min`) and the fit reports starters and the bench apart with each group's median miss

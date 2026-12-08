@@ -160,15 +160,27 @@ def grade_leg(leg: dict, lines: dict):
     return 1.0 if (v < line if under else v > line) else 0.0
 
 
+#: A GOALIE THE SIMS DID NOT START IS NOT GRADED ON HIS LINES (8 December 2026). A hockey side's backup plays a sim
+#: game only when its starter is pulled, so his range is a reliever's: about nothing. Graded beside a real night he
+#: came on in relief, or started because the sims' starter sat, it read as a save total far over his range, and a
+#: pulled starter's as one under; the record's saves ran 20% under and 24% over their ranges on 55 lines, and the
+#: learning step would have widened every starter's saves (a priced market) for it at 150. A goalie with a share of
+#: the sims' starts (`starts`, engine/simrink) under this is left out; no book prices a backup's saves.
+GOALIE_STARTS_MIN = 0.5
+
+
 def grade_players(sim: dict, lines: dict) -> tuple[list, list]:
     """Each played player's simulated lines beside his real ones, and each touchdown chance beside whether he
-    scored. A player with no line in the box score did not play and is left out."""
+    scored. A player with no line in the box score did not play and is left out, and so is a goalie the sims did not
+    start (GOALIE_STARTS_MIN)."""
     rows, tds = [], []
     mlb = sim.get("league") == "mlb"
     graded = MLB_GRADED if mlb else GRADED
     for p in sim.get("players") or []:
         got = lines.get(name_key(p.get("name")))
         if got is None:
+            continue
+        if p.get("pos") == "G" and p.get("starts") is not None and float(p["starts"]) < GOALIE_STARTS_MIN:
             continue
         for st, q in (p.get("lines") or {}).items():
             if st not in graded or not isinstance(q, dict):
