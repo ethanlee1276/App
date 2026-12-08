@@ -100,14 +100,16 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: GO_SCORE; 23, after college's 22: the third and fourth down call by the distance, LATE_LEAN; 24: a run's and a
 #: sack's seconds, RUN_S and SACK_S; 25: the late catch to the sticks and the drill's fewer, longer catches,
 #: PREVENT_STICKS, DRILL_YDS and HURRY_ODDS; 26: a plain catch stopped at the line as the league's are and its body's
-#: shape, PLAIN_STOP and PLAIN_K; 27: fourth and long in its own half, GO_LONG, and GO_SCORE refitted with it).
-VERSION = 27
+#: shape, PLAIN_STOP and PLAIN_K; 27: fourth and long in its own half, GO_LONG, and GO_SCORE refitted with it; 28:
+#: both goal lines, GO_GOAL and OWN_END, the plain catch's body, PLAIN_FROM and PLAIN_K, and each offence's day,
+#: DAY_SD).
+VERSION = 28
 #: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
 #: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19); 22, a
 #: back's early exit (SKILL_EXIT's college back, its receivers none). The NFL's 21 left college's games as they were
 #: (the second half's score effects, GO_SCORE and the NFL's exits and swings are the NFL's), and its 23 and 24 too
 #: (LATE_LEAN and the NFL's clock are the NFL's), and its 25 and 26 (the late game and the plain catch's stop), and its
-#: 27 (GO_LONG and GO_SCORE are the NFL's).
+#: 27 (GO_LONG and GO_SCORE are the NFL's) and its 28 (GO_GOAL, OWN_END, PLAIN_FROM and DAY_SD are the NFL's).
 LEAGUE_VERSION = {"cfb": 22}
 
 
@@ -321,6 +323,30 @@ GO_TABLE = ((0.14, 0.0, 0.0, 0.01, 0.01),
             (0.96, 0.72, 0.51, 0.16, 0.04),
             (0.87, 0.60, 0.41, 0.19, 0.02),
             (0.90, 0.52, 0.23, 0.03, 0.01))
+#: FOURTH DOWN AT THE GOAL (8 December 2026). GO_TABLE's last row reads every fourth down under 30 yards out alike,
+#: but the league goes far more often close in: inside the 12 (a kick of 29 yards or less) on fourth and 1 93% of
+#: the time and on fourth and 2 61%, from 13 to 29 out 83% and 45% (2024-26 regular seasons, GO_SCORE's exclusions,
+#: 2,256 fourth downs). The sims went 87% and 41% inside the 12 and kicked the rest, so they tried 0.097 field goals
+#: a team-game from 1-4 yards out (the league's 0.058) and scored 2.45 touchdowns (2.55). GO_GOAL is the NFL's row for
+#: inside the 12 and its row from 13 to 29, each cell fitted so that, with GO_SCORE's shift for each of the league's
+#: own fourth downs, its goes come out as they were (scratch keys2/glfit.py). College keeps GO_TABLE's row. On the
+#: suite's match after (6,000 games): inside the 12, fourth and one gone for 92% of the time and two or three 45%,
+#: field goals from 1-4 out 0.089 a team-game, 2.49 touchdowns. On the league's own fourth downs the shifted table
+#: reads as the league went in every band of distance and shift; the suite's harder spreads leave a few more goes on
+#: fourth and four or more (19% and 7%, the league's 15% and 3%), as more of its sides are far behind.
+GO_GOAL = ((0.944, 0.64, 0.273, 0.055, 0.013), (0.86, 0.471, 0.205, 0.025, 0.011))
+#: IN ITS OWN END (8 December 2026). From its own 10 or deeper (outside each half's last two minutes) the league's
+#: offence throws less (45% of its snaps from the own 1-4, 53% from the 5-10; 2021-26 regular seasons, 4,673 snaps),
+#: its passer is seldom sacked (1.6% and 4.6% of dropbacks) and a sacked passer goes down short of his own goal line:
+#: 17% of the sacks from the 5-10 are safeties (15 of 87). The sims threw 59-60% there, were sacked 7.8% and 6.1% of
+#: their dropbacks, and every sack that ran past the line was a safety (96% and 47% of them): 0.042 safeties a
+#: team-game, the league's 0.024, the extra two points landing finals one and two and five apart. OWN_END, from the
+#: own 1-4 and from the 5-10: the call's lean (log-odds, added to the pass's), the sack's chance times, and the share
+#: of the sacks that would run past the line that go down short of it instead (at the 1). College keeps its own end.
+#: After (the suite's match, 6,000 games): from the own 1-4 45.5% thrown and 1.2% of dropbacks sacked, from the 5-10
+#: 54% and 4.6% with 19% of those sacks a safety; 0.019 safeties a team-game (the league's 0.024, about a sixth of it
+#: holding in the end zone, which the sims do not call).
+OWN_END = ((-0.75, 0.21, 0.35), (-0.3, 0.75, 0.63))
 #: FOURTH DOWN BY THE SCORE (7 December 2026). GO_TABLE is the league's whatever the score; the league's own calls lean
 #: on it hard. Gone for against the table's chance (2024-26 regular seasons, 8,765 fourth downs outside the last five
 #: minutes, the fourth quarter's calls the sims force left out): behind by 17 or more 1.3 times in the first half, 2.7
@@ -349,9 +375,9 @@ GO_FLOOR = 0.003
 #: only where it moved a cell 0.08 or more) and smoothed so it never rises with the lead (cells pooled where it did).
 #: Down 9 or more in the fourth, fourth and 8 or more inside its own 25: 0.5% of the sims' games (the league's 1.7%);
 #: down 9 or more inside the other side's 30 on fourth and five to seven 78% (94%). The finals on the suite's match at
-#: four prices (18,000 games each way, each price's own spread): the margins 12.53 about the price (12.44 before; the
-#: league's 12.54 about the close), the totals 13.07 (13.08; 13.08), margins of 3 13.2% (13.8%; the league's about
-#: 14.5% at these prices, the late comebacks' gap) and of 7 8.2% (8.2%); snaps and drives a side as they were.
+#: four prices (72,000 games each way, each price's own spread): the margins 12.48 about the price (12.45 before; the
+#: league's 12.54 about the close, give or take 0.23 on its 1,538 games), the totals 13.00 (13.06; 13.08), margins of 3
+#: 13.4% (13.6%; the league's about 14.4% at these prices) and of 7 8.0% (8.1%); snaps and drives a side as they were.
 GO_LONG = (0.79, 0.0)
 #: THE LAST FIVE MINUTES' FOURTH DOWNS (2026-12-03). The league's own calls with five minutes or less left in the
 #: fourth quarter (2021-26 regular seasons, nflverse, 2,856 fourth downs): by the last two minutes or the three before
@@ -646,8 +672,14 @@ PACE_SD = 0.1
 #: does (the catch's odds and yards, the run's, the sack and the pick): a side 9.07, together +0.04 (yards a play
 #: +0.12), the total 13.06 and the margin 12.61 (the suite's match at four prices, 24,000 games landed on the price;
 #: the air alone at 0.045 tied the sides +0.09 and spread the total 13.4). College keeps its own game.
+#: Read again on 8 December 2026 (the NFL's VERSION 28) as a real game is played, with the route chart every NFL
+#: game's file carries (72,000 games of the suite's match each way; scratch go2/big.sh): the margins had come to 12.35
+#: about the price, the totals 13.00 (the league's 12.54 and 13.08, give or take 0.23 on its 1,538 games). Each
+#: offence's day at 0.04 and both goal lines (GO_GOAL, OWN_END): the margins 12.46, the totals 13.10, margins of 3
+#: 13.4% and of 7 8.2% as they were. Without the chart (the suite's own read, the plain body in) 12.48 and 13.05,
+#: margins of 3 13.8% (13.4% before; the league's about 14.4% at these prices) and of 7 8.2% (8.0%).
 ENV_SD = 0.025
-DAY_SD = 0.035
+DAY_SD = 0.04
 #: COLLEGE'S OWN AIR AND DAY (2026-12-03). College's games had neither (they drew none of the NFL's). Without its
 #: closing lines, college's spread about the market is read as the NFL's was found: each season's games fitted by
 #: least squares (each side's attack and defence in points, a home edge, neutral sites none) and the misses' spread
@@ -900,7 +932,16 @@ CATCH_SIGMA, CATCH_SPLICE = 0.72, 0.95
 PLAIN_STOP = ((6.74, 0.109), (9.38, 0.051), (11.70, 0.025), (14.62, 0.0195))
 PLAIN_STOP_YDS = (0, 0, 0, 0, 0, -1, -1, -1, -1, -2, -2, -3, -3, -4, -5, -7)
 PLAIN_STOP_MEAN = sum(PLAIN_STOP_YDS) / len(PLAIN_STOP_YDS)
-PLAIN_K = 2.2
+PLAIN_K = 1.6
+#: THE PLAIN CATCH'S BODY (8 December 2026, the NFL's VERSION 28). Over the league's own receivers (418 receiver-
+#: seasons with 30 or more catches, 21,695 catches, each at his own yards a catch; scratch drives/plainmix.py) the body
+#: of shape 2.2 from the line put 36.0% of catches at four to nine yards (the league's 40.3%) and 34.2% at ten to
+#: nineteen (31.0%). A body starting PLAIN_FROM past the line (never more than 0.6 of his yards a catch), of shape
+#: PLAIN_K 1.6, fits the bands far better (their error 11.3 against 20.6 on 2024-25, 22.2 against 30.5 on 2026 held
+#: out; plainfit4.py, plainfit5.py): on the suite's match a throw's yards land 1-3 6.4% (the league's 6.9%, 7.3%
+#: before), 4-9 24.3% (24.8%, 22.7%), 10-19 20.1% (18.0%, 21.0%). It waited for the finals (it took the suite's margins
+#: down about 0.09) and comes with each offence's day a little wider (DAY_SD, below). College keeps its draw.
+PLAIN_FROM = 1.5
 
 
 def plain_stop(ypc: float) -> float:
@@ -1862,8 +1903,11 @@ def play(rand, M, st, rec=None, rx=None, half=None):
                 go = not in_range
             # the league's own calls by distance and field (GO_TABLE), a team far behind late more often
             if not go and not conservative:
-                pg = GO_TABLE[0 if ytg >= 75 else 1 if ytg >= 50 else 2 if ytg >= 41 else 3 if ytg >= 30 else 4][
-                    0 if dist <= 1 else 1 if dist <= 2 else 2 if dist <= 4 else 3 if dist <= 7 else 4]
+                gc = 0 if dist <= 1 else 1 if dist <= 2 else 2 if dist <= 4 else 3 if dist <= 7 else 4
+                if ytg < 30 and GO_GOAL and not cfb:
+                    pg = GO_GOAL[0 if ytg <= 12 else 1][gc]               # the NFL's close in (GO_GOAL)
+                else:
+                    pg = GO_TABLE[0 if ytg >= 75 else 1 if ytg >= 50 else 2 if ytg >= 41 else 3 if ytg >= 30 else 4][gc]
                 if cfb or q >= 5 or not GO_SCORE:
                     if q >= 3 and diff <= -17 and dist <= 5 and ytg <= 60:
                         pg = max(pg, 0.5)
@@ -2057,6 +2101,8 @@ def play(rand, M, st, rec=None, rx=None, half=None):
                 x = x0 + 2.8
             if ytg <= 3:
                 x -= 0.5
+            if yl <= 10 and OWN_END and not cfb and not hurry:
+                x += OWN_END[0 if yl <= 4 else 1][0]                     # in its own end (OWN_END)
             if hurry:
                 x += 1.4 + (HURRY_LATE_LEAN if rush == 2 and diff < 0 else 0.0)
             elif milk:
@@ -2077,13 +2123,18 @@ def play(rand, M, st, rec=None, rx=None, half=None):
         if passing:
             r0 = rand()
             sk = sack[o] / env_s[o]
+            own = OWN_END[0 if yl <= 4 else 1] if yl <= 10 and OWN_END and not cfb else None
+            if own is not None:
+                sk *= own[1]                                          # the passer in his own end (OWN_END)
             if not hail and r0 < sk:
                 kind = SACKED
                 gained = -(3 + int(9 * rand()))
                 a = qb
                 st[qb * NS + SK] += 1
                 clock -= (5 + int(3 * rand())) if cfb else (SACK_S + int(SACK_S_SPREAD * rand()))
-                if yl + gained <= 0:
+                if yl + gained <= 0 and own is not None and rand() < own[2]:
+                    gained = 1 - yl                                   # down short of his own goal line, at the 1
+                elif yl + gained <= 0:
                     safety = True
                     gained = -yl
                 elif rand() < FUMBLE_SACK:
@@ -2169,7 +2220,9 @@ def play(rand, M, st, rec=None, rx=None, half=None):
                                 # a screen or a flat stopped at or behind the line (PLAIN_STOP)
                                 gained = PLAIN_STOP_YDS[int(rand() * len(PLAIN_STOP_YDS))]
                             else:
-                                gained = int((ym - p0 * PLAIN_STOP_MEAN) / (1.0 - p0) * gr[int(rand() * ng)] + 0.5)
+                                m_ = (ym - p0 * PLAIN_STOP_MEAN) / (1.0 - p0)
+                                s_ = min(PLAIN_FROM, 0.6 * m_) if PLAIN_FROM and not cfb else 0.0
+                                gained = int(s_ + (m_ - s_) * gr[int(rand() * ng)] + 0.5)
                         elif air >= ytg:
                             gained = ytg
                         elif air < 0:

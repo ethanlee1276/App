@@ -1,6 +1,6 @@
 """A plain catch (no charted route: every college catch, an NFL receiver off the chart) is stopped at or behind the
 line as often as the league's are, and runs as far as the league's otherwise (engine/simgame PLAIN_STOP,
-PLAIN_STOP_YDS, PLAIN_K; NFL VERSION 26; college keeps its own catches until its own fit).
+PLAIN_STOP_YDS, PLAIN_K, PLAIN_FROM; NFL VERSION 26 and 28; college keeps its own catches until its own fit).
 
 7 December, Ethan: "we need to work on the final scores for these games ... We need too dial in the final scores
 better to make them more realistic". The sims ran more drives than the league's (10.7 a side against 10.34) with
@@ -16,6 +16,14 @@ real one runs for six. What is held here:
     to three yards, where the old draw was far from both; each receiver's yards a catch kept;
   * a charted route's catch is untouched: the routed games are the same games to the bit; college keeps its games;
   * the engine says it plays differently (NFL VERSION 26), so every kept NFL game is played again.
+
+8 December: the body itself, fitted again over the league's own receivers (418 receiver-seasons with 30 or more
+catches, 21,695 catches): a body of shape 2.2 from the line put 36.0% of catches at four to nine yards (the league's
+40.3%) and 34.2% at ten to nineteen (31.0%); one starting a yard and a half past the line (PLAIN_FROM, at most 0.6 of
+his yards a catch) of shape 1.6 fits the bands far better (scratch drives/plainfit4.py, plainfit5.py). It had waited
+for the finals: it narrowed the suite's margins about 0.09, and each offence's day a little wider (DAY_SD 0.040) gives
+them back (72,000 games each way). Held: about the league's share at four to nine yards, each receiver's yards a catch
+kept, and the old draw (no stop, no shift) still far from both.
 
 Run directly: `python3 tests/test_football_sims_stop_a_catch_at_the_line.py`
 """
@@ -42,9 +50,9 @@ def _catches(on: bool, n: int = 400) -> dict:
     quarters' catches by yards: {"stopped", "short", "mean", "n"}."""
     if on not in _RUN:
         T = importlib.import_module("test_sim_game")
-        keep = S.PLAIN_STOP
+        keep = S.PLAIN_STOP, S.PLAIN_FROM
         if not on:
-            S.PLAIN_STOP = None
+            S.PLAIN_STOP, S.PLAIN_FROM = None, 0.0
         ys = []
         try:
             for spread, total, seed in PRICES:
@@ -57,10 +65,10 @@ def _catches(on: bool, n: int = 400) -> dict:
                            rec)
                     ys += [r[8] for r in rec if r[7] == S.PASS and r[0] <= 3]
         finally:
-            S.PLAIN_STOP = keep
-        c = Counter("stopped" if y <= 0 else "short" if y <= 3 else "on" for y in ys)
-        _RUN[on] = {"stopped": c["stopped"] / len(ys), "short": c["short"] / len(ys), "mean": sum(ys) / len(ys),
-                    "n": len(ys)}
+            S.PLAIN_STOP, S.PLAIN_FROM = keep
+        c = Counter("stopped" if y <= 0 else "short" if y <= 3 else "mid" if y <= 9 else "on" for y in ys)
+        _RUN[on] = {"stopped": c["stopped"] / len(ys), "short": c["short"] / len(ys), "mid": c["mid"] / len(ys),
+                    "mean": sum(ys) / len(ys), "n": len(ys)}
     return _RUN[on]
 
 
@@ -78,7 +86,8 @@ def test_the_chance_to_be_stopped_falls_with_his_yards_a_catch():
     assert all(y <= 0 for y in ys) and abs(S.PLAIN_STOP_MEAN - sum(ys) / len(ys)) < 1e-12
     # the league's stopped catches: a third at the line, a quarter a yard back, the mean 1.8 behind it
     assert 0.28 <= ys.count(0) / len(ys) <= 0.36 and -2.1 <= S.PLAIN_STOP_MEAN <= -1.6
-    assert 2.0 <= S.PLAIN_K <= 2.6
+    # the body from a yard and a half past the line (never more than 0.6 of his yards a catch), of shape 1.6
+    assert S.PLAIN_FROM == 1.5 and S.PLAIN_K == 1.6
 
 
 def test_a_plain_catch_is_stopped_and_runs_as_the_leagues_do():
@@ -87,6 +96,8 @@ def test_a_plain_catch_is_stopped_and_runs_as_the_leagues_do():
     assert 0.03 <= on["stopped"] <= 0.065, on
     assert 0.09 <= on["short"] <= 0.145, on
     assert off["stopped"] <= 0.02 and off["short"] >= 0.15, off
+    # four to nine yards: the league's 40.3% of its receivers' catches (8 December), the old draw's about 37%
+    assert on["mid"] >= 0.38 and on["mid"] > off["mid"] + 0.01, (on, off)
     # each receiver's yards a catch kept: the stopped catches' yards go back to the rest
     assert abs(on["mean"] / off["mean"] - 1.0) <= 0.04, (on["mean"], off["mean"])
 
@@ -119,11 +130,11 @@ def test_a_charted_routes_catch_is_untouched():
 def test_college_keeps_its_game_to_the_bit():
     T = importlib.import_module("test_sim_game")
     inp = dict(T._inputs(spread=-3.0, total=55.5), league="cfb")
-    keep = S.PLAIN_STOP
+    keep = S.PLAIN_STOP, S.PLAIN_FROM
     out = []
     try:
-        for v in (keep, None):
-            S.PLAIN_STOP = v
+        for v in (keep, (None, 0.0)):
+            S.PLAIN_STOP, S.PLAIN_FROM = v
             m = S.Match(inp)
             M = m.pack()
             recs = []
@@ -133,8 +144,8 @@ def test_college_keeps_its_game_to_the_bit():
                 recs.append(rec)
             out.append(recs)
     finally:
-        S.PLAIN_STOP = keep
-    assert out[0] == out[1], "college plays the same games with or without the NFL's plain stop"
+        S.PLAIN_STOP, S.PLAIN_FROM = keep
+    assert out[0] == out[1], "college plays the same games with or without the NFL's plain stop and its body"
 
 
 def test_every_kept_nfl_game_is_played_again():

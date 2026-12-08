@@ -23,6 +23,13 @@ split the box's simrecord rows by role (starter, rotation) to see whether the bo
 rotation is low. Hockey reports now say each club's rest and trip as basketball's do (nhl_build's schedule_spots off
 the players' logs, engine/nba/schedspots ARENAS["nhl"]; tests/test_hockey_reports_say_rest_and_travel.py), and both
 leagues' facts say a club's days off as they were (the "1day" bucket read "on one day off" three nights after a game).
+Later on 8 December: the NFL's VERSION 27 (fourth and long in its own half: GO_LONG, GO_SCORE refitted; live with
+1220) and VERSION 28 (both goal lines: GO_GOAL and OWN_END; the plain catch's body, PLAIN_FROM; each offence's day,
+DAY_SD 0.04): docs/SIM_DATA_AUDIT.md 2b. Measure a finals change on twelve seed blocks (72,000 games; scratch
+go2/big.sh and bigsum.py), each price's own spread, and with the route charts on (ROUTES=1) as a real game plays: three
+blocks move 0.1 either way, and the suite without charts ran 0.13 wider than a real game. The sim record now also
+counts the minutes the sims gave basketball men who sat (simfit `unplayed`, beside `roles`): read both on
+simgame_cbb's `learned` at 40 games to place college basketball's low lean.
 
 
 Ethan's standing ask: keep making every sport's sims more accurate, driven by real player stats and the books' lines

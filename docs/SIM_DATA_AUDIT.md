@@ -565,13 +565,45 @@ built; the club rate stands.
    with GO_SCORE again (scratch go2/gofit3.py): a long fourth from the own 26-50 takes 0.79 of a positive shift,
    one inside the own 25 none; GO_SCORE then moved twice by the sims' own calls and smoothed. After: 0.5% inside the
    own 25 (third quarter 0.5%, the league's 1.4%), 78% inside the 30 (94%). On the suite's match at four prices
-   (18,000 games each way, three seed blocks; scratch sticks/late3b.py, each price's own spread as env/side.py
-   reads it): margins 12.53 about the price (12.44 before; the league's 12.54 about the close), totals 13.07
-   (13.08; 13.08), margins of 3 13.2% (13.8%; about 14.5% at these prices) and of 7 8.2% (8.2%), snaps 61.2 and
-   drives 10.67 a side (61.2, 10.65). Pooled over the four prices the margins read 12.93 against 12.73, which first
-   looked like a side effect; the pooled figure carries the prices' own gaps (about 8.3 of variance), so it is not
-   the league's figure. Next: with the margins now at the league's, the plain catch's band fit above (which took
-   them down about 0.1) can be measured again on top of this.
+   (72,000 games each way, twelve seed blocks; scratch sticks/late3b.py and go2/big.sh, each price's own spread as
+   env/side.py reads it): margins 12.48 about the price (12.45 before; the league's 12.54 about the close, give or
+   take 0.23 on its 1,538 games), totals 13.00 (13.06; 13.08), margins of 3 13.4% (13.6%; about 14.4% at these
+   prices) and of 7 8.0% (8.1%), snaps 61.2 and drives 10.66 a side (61.2, 10.65). The first read, 18,000 games on
+   three blocks, said 12.53 against 12.44: a block's margin sd moves 0.1 either way, so a change of that size needs
+   the twelve. Pooled over the four prices the margins read 12.93 against 12.73, which first looked like a side
+   effect; the pooled figure carries the prices' own gaps (about 8.3 of variance), so it is not the league's figure.
+   Both goal lines, the plain catch's body and each offence's day, BUILT 8 December (the NFL's VERSION 28;
+   engine/simgame GO_GOAL, OWN_END, PLAIN_FROM and PLAIN_K, DAY_SD; tests/test_the_nfl_sims_play_both_goal_lines_
+   like_the_league.py; scratch keys2/ for the league's and the sims' reads). The scoring mix, weighted to the suite's
+   four prices (2024-26): the sims tried 0.53 field goals a team-game from 12 yards out or closer (the league's 0.39),
+   0.097 from 1-4 out outside each half's last two minutes (0.058), scored 2.45 touchdowns (2.55) and gave up 0.042
+   safeties (0.024), while their red-zone trips ended as the league's (inside the 20: touchdowns 56.5% and field goals
+   30.3%, the league's 56.8% and 30.5%) and their scores alternated between the sides as the league's do (61.6% each).
+   Close in, the sims went for it on fourth and one inside the 12 87% of the time and on fourth and two or three 41%
+   (the league's 95% and 51%): GO_TABLE's last row read every fourth down under 30 out alike; GO_GOAL splits it at the
+   12, each cell fitted so that with GO_SCORE's shift for each of the league's own fourth downs its goes come out as
+   they were (keys2/glfit.py; on the league's own downs it reads within a few points in every band of distance and
+   shift, keys2/glcheck.py). In their own end (2021-26, 4,673 snaps from the own 10 or deeper) the league throws 45%
+   of its snaps from the 1-4 and 53% from the 5-10, its passer is sacked on 1.6% and 4.6% of dropbacks, and 17% of
+   the sacks from the 5-10 are safeties; the sims' 59% and 60%, 7.8% and 6.1%, 47% (every sack that ran past the line
+   was one): OWN_END leans the call, cuts the sack and lets a sacked passer go down short of the line. Measured as a
+   real game is played, with the route chart every NFL game's file carries, VERSION 27's margins had come to 12.35
+   about the price (the suite without charts 12.48): each offence's day at 0.04 (DAY_SD) puts them at the league's.
+   The plain catch's body (no chart; a yard and a half past the line, shape 1.6: the band fit refused above) comes in
+   with it. On 72,000 games each way (go2/big.sh, twelve seed blocks): with the charts, margins 12.46 (12.35), totals
+   13.10 (13.00), margins of 3 13.4% (13.4%) and of 7 8.2% (8.2%); without, 12.48 (12.48), 13.05 (13.00), 13.8%
+   (13.4%) and 8.2% (8.0%); safeties 0.019 a team-game, field goals from 1-4 out 0.089, touchdowns 2.48. Apart, each
+   piece moved the margins of 3 by a few tenths either way between seed blocks (the goal row -0.3 to +0.45, the day
+   -0.2, the own end +0.4 to +0.55): the three together hold them or raise them. Left: margins of 3 still short of the
+   league's about 14.4% at these prices, the margin already off with five minutes left (level 4.7% of games, the
+   league's 6.4%; by 4-6 16% against 11%; by 10 7% against 9%), and fourth and four or more inside the 12 gone for
+   19% and 7% on the suite's harder spreads (the league's 15% and 3%). Read after (8,000 games, VERSION 28; scratch
+   keys2/league.py, sims.py, zone.py): finals by three 14.1% and by seven 8.3% (the league's 14.4% and 8.3%), by one
+   4.6% (4.2%), by ten 5.2% (4.2%). The gap starts in the first half: at the half the sims are level 7.6% of the time
+   (6.4%) and a point apart 5.9% (3.7%), by three 11.9% (13.2%) and by seven 11.6% (12.9%), a first half's field goals
+   against a side's touchdown. Two leads for it: from the other side's 36-40 the sims kick 56% of their fourth downs
+   and go for it 28% (the league's 48% and 38%; 2024-26, outside each half's last two minutes), and they make 84% of
+   their kicks from 40-49 yards (the league's 81%).
 2c. The NFL's key numbers, the rest of the way (three 13.1% against the league's 15%, seven 8.4% against 7.7%,
    with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
    two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against

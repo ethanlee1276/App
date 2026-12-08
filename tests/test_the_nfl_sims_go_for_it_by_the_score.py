@@ -46,8 +46,10 @@ _RUN: dict = {}
 
 def _cell(ytg: int, dist: int) -> float:
     g = S.GO_TABLE
-    return g[0 if ytg >= 75 else 1 if ytg >= 50 else 2 if ytg >= 41 else 3 if ytg >= 30 else 4][
-        0 if dist <= 1 else 1 if dist <= 2 else 2 if dist <= 4 else 3 if dist <= 7 else 4]
+    c = 0 if dist <= 1 else 1 if dist <= 2 else 2 if dist <= 4 else 3 if dist <= 7 else 4
+    if ytg < 30 and S.GO_GOAL:
+        return S.GO_GOAL[0 if ytg <= 12 else 1][c]          # the NFL's close in (VERSION 28)
+    return g[0 if ytg >= 75 else 1 if ytg >= 50 else 2 if ytg >= 41 else 3 if ytg >= 30 else 4][c]
 
 
 def _games(n: int = 900):

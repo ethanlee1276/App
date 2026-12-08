@@ -111,7 +111,7 @@ def _read(rows) -> dict:
 
 def test_colleges_air_and_day_are_its_own_and_act_as_efficiency_does():
     assert 0.02 <= S.CFB_ENV_SD <= 0.04 and 0.02 <= S.CFB_DAY_SD <= 0.04
-    assert (S.ENV_SD, S.DAY_SD) == (0.025, 0.035), "the NFL's own, as measured (VERSION 17)"
+    assert (S.ENV_SD, S.DAY_SD) == (0.025, 0.04), "the NFL's own, as measured (VERSION 17; its day 28)"
     src = (ROOT / "engine" / "simgame.py").read_text()
     assert "env_sd, day_sd = (CFB_ENV_SD, CFB_DAY_SD) if cfb else (ENV_SD, DAY_SD)" in src
     assert "env = exp(env_sd * (rand() + rand() + rand() - 1.5) * 2.0) if env_sd else 1.0" in src
