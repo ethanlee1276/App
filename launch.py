@@ -6671,6 +6671,21 @@ def _write_over_under() -> None:
 _OVER_UNDER_LAST: dict = {}
 
 
+def _report_live_public() -> dict:
+    """THE LIVE TAB'S REPORT BETS on the heartbeat (2026-12-08): reportlive.status (the last making's time and seconds,
+    makings and kept answers since the start, and what the one in hand follows, counted) and whether the warm thread is
+    running. {} when either cannot be read; never raises."""
+    try:
+        import server as _srv
+        from engine import reportlive
+        out = reportlive.status()
+        t = _srv._RL_WARM[0]
+        out["warm"] = bool(t is not None and t.is_alive())
+        return out
+    except Exception:                                        # noqa: BLE001 — a heartbeat line, never a fault
+        return {}
+
+
 def _over_under_public() -> dict:
     """THE OVER/UNDER PAGE on the heartbeat: when it was last written, each league's [picks, lines], any league whose
     board could not be read, how long the pass took (ms) and how many boards it was handed; counts only, no picks.
@@ -7106,6 +7121,9 @@ def _write_heartbeat(interval: int, swept: str = "ran") -> None:
             "simple_feed": _simple_feed_public(),
             # THE OVER/UNDER PAGE (2026-12-07): each league's picks of its player lines, counted.
             "over_under": _over_under_public(),
+            # THE LIVE TAB'S REPORT BETS (2026-12-08): the last making and its seconds, kept answers handed out, and
+            # whether the thread that makes them ahead is running (engine/reportlive.status, server.report_live_warm).
+            "report_live": _report_live_public(),
         }))
         os.replace(tmp, p)
     except OSError:

@@ -55,6 +55,8 @@ STALE_S = 180.0
 _CACHE: dict = {"at": 0.0, "key": None, "doc": None}
 #: One making at a time: members who ask together for an answer nobody has made wait for one build, not one each.
 _MAKING = threading.Lock()
+#: What the makings cost and how often a kept answer was handed out (`status`, the heartbeat's "report_live").
+_STATS: dict = {"made": 0, "kept": 0, "took_s": None, "at": None}
 
 
 def _num(v) -> str:
@@ -340,6 +342,7 @@ def snapshot(boards, fast_dir=None, now: float | None = None, behind=None) -> di
         return kept
     if kept is not None and behind is not None and 0 <= age < STALE_S:
         behind(lambda: _make(boards, fast_dir, asked))
+        _STATS["kept"] += 1
         return dict(kept, kept=True)
     return _make(boards, fast_dir, asked)
 
@@ -351,6 +354,7 @@ def _make(boards, fast_dir=None, now: float | None = None) -> dict:
         where = str(fast_dir or "")
         if _CACHE["doc"] is not None and _CACHE["key"] == where and 0 <= now - _CACHE["at"] < CACHE_S:
             return _CACHE["doc"]
+        began = time.perf_counter()
         loaded = boards() if callable(boards) else boards
         leagues = [{"league": sp, "games": games} for sp, b in (loaded or {}).items()
                    if (games := league(sp, b, fast_dir, now))]
@@ -359,12 +363,23 @@ def _make(boards, fast_dir=None, now: float | None = None) -> dict:
                "tickets": sum(len(g["tickets"]) for g in every),
                "picks": sum(len(g.get("picks") or []) for g in every)}
         _CACHE.update(at=now, key=where, doc=doc)
+        _STATS.update(made=_STATS["made"] + 1, took_s=round(time.perf_counter() - began, 3), at=int(time.time()))
         return doc
 
 
 def forget() -> None:
-    """Drop the answer kept in memory (a test's two snapshots of two sets of boards)."""
+    """Drop the answer kept in memory (a test's two snapshots of two sets of boards), and its counts."""
     _CACHE.update(at=0.0, key=None, doc=None)
+    _STATS.update(made=0, kept=0, took_s=None, at=None)
+
+
+def status() -> dict:
+    """The heartbeat's line (8 December 2026): when the last answer was made and in how many seconds, how many were made
+    and how many kept ones were handed out since the start, and what the one in hand follows. Counts only, no bet."""
+    doc = _CACHE["doc"] or {}
+    return {"at": _STATS["at"], "took_s": _STATS["took_s"], "made": _STATS["made"], "kept": _STATS["kept"],
+            "games": sum(len(x.get("games") or []) for x in doc.get("leagues") or []),
+            "live": doc.get("live") or 0, "tickets": doc.get("tickets") or 0, "picks": doc.get("picks") or 0}
 
 
 def counts(doc: dict) -> dict:

@@ -170,6 +170,32 @@ def test_a_warm_turn_that_fails_says_so_once_and_keeps_turning():
     assert err.getvalue().count("not made ahead") == 1, err.getvalue()
 
 
+def test_the_heartbeat_says_when_it_was_made_how_long_it_took_and_whether_it_is_made_ahead():
+    import launch
+    import server
+    assert '"report_live": _report_live_public(),' in (ROOT / "launch.py").read_text(encoding="utf-8")
+    RL.forget()
+    try:
+        boards, _loads = _counting()
+        t0 = 2_000_000.0
+        RL.snapshot(boards, None, t0)
+        RL.snapshot(boards, None, t0 + RL.CACHE_S + 1, behind=lambda make: True)
+        got = RL.status()
+        assert got["made"] == 1 and got["kept"] == 1 and got["took_s"] >= 0 and got["at"] >= int(time.time()) - 5
+        assert (got["games"], got["live"], got["tickets"], got["picks"]) == (0, 0, 0, 0)
+        keep = server._RL_WARM[0]
+        server._RL_WARM[0] = None
+        try:
+            pub = launch._report_live_public()
+        finally:
+            server._RL_WARM[0] = keep
+        assert pub["warm"] is False and pub["made"] == 1, pub
+        assert set(pub) == {"at", "took_s", "made", "kept", "games", "live", "tickets", "picks", "warm"}, \
+            "counts only: no ticket, no leg, no name on the public heartbeat"
+    finally:
+        RL.forget()
+    assert RL.status()["made"] == 0
+
 # ---- the live files ----------------------------------------------------------------------------------------------
 def test_the_live_files_are_kept_by_the_one_read_longest_ago_never_emptied_whole():
     keep = SL.FILES_KEPT
