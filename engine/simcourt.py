@@ -243,6 +243,11 @@ NIGHT = {"nba": (0.15, 0.07), "cbb": (0.26, 0.0)}
 #: league's games (college's most of all). The WNBA's are not measured and it draws none. Each league's (from deep, on
 #: the glass):
 SIDE_NIGHT = {"nba": (0.06, 0.095), "cbb": (0.08, 0.065)}
+#: THE NIGHT'S WHISTLE (2026-12-08; WHISTLE, by league): one draw a game (a log spread) moves both sides' fouls alike,
+#: the shooting fouls by zone and the fouls away from the shot. College's two sides' free throws run together +0.27
+#: and their fouls +0.39 (2023-26), the sims' none; 0.16 gives +0.22 and +0.22. Held empty, so no league draws it
+#: and every game plays as before, until college's version 8 is read (docs/SIM_DATA_AUDIT.md 2g).
+WHISTLE: dict = {}
 #: THE SIDE BEHIND FOULS LATE, by the lead it chases (1 point, 2, ... to the last it chases): in the last period (and
 #: overtime) it fouls the side ahead's ball at once from max(the shot clock's length + its first, its second) seconds
 #: left, at each possession with its third's chance (1: always). Before (every league until 2026-12-03, the WNBA's
@@ -790,6 +795,12 @@ def play(rand, M, st, rec=None):
     if n_glass:
         g = [math.exp(n_glass * 2.0 * (rand() + rand() + rand() - 1.5)) for o in (0, 1)]
         poreb = tuple(POREB[o] * g[o] / (POREB[o] * g[o] + (1.0 - POREB[o]) * g[1 - o]) for o in (0, 1))
+    # the night's whistle (WHISTLE: the league's own): both sides' fouls by one draw
+    wh = WHISTLE.get(RU.league, 0.0)
+    if wh:
+        f = math.exp(wh * 2.0 * (rand() + rand() + rand() - 1.5))
+        FZ = tuple(z * f for z in FZ)
+        NSF = (NSF[0] * f, NSF[1] * f)
     hyst = HYST
     # this game's own pace (three uniforms: near normal), both sides alike
     SEG = SEG * math.exp(-PACE_SD.get(RU.league, GAME_PACE_SD) * 2.0 * (rand() + rand() + rand() - 1.5))

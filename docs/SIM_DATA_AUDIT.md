@@ -794,6 +794,19 @@ built; the club rate stands.
    (1.10-1.24), threes 1.05 (1.09). A narrower minute moves the props only with a rate night put back beside it,
    which brings them where they are; the record's rebounds and assists read wide on 81 lines, where a count's ties at
    its 10th and 90th make misses rarer than one in ten. Nothing to build.
+   College's whistle measured on 8 December, built and held (scratch whistle/league.py, sims.py, means.py;
+   engine/simcourt WHISTLE, empty). In college's 2023-26 regular seasons (22,511 games, each side about its own
+   season's and the opponent's, log), a side's free throws tried move together with the other's +0.27 (+0.21 a
+   possession) and its fouls +0.39 (+0.31); the sims' +0.02 and -0.01. One draw a game moving both sides' fouls alike
+   (the shooting fouls by zone and the fouls away from the shot) at a log spread of 0.16 gives +0.22 and +0.22 (0.08
+   +0.07 and +0.04; 0.12 +0.14 and +0.13), but a side's free throws then spread 0.48 of their mean (0.43 without, the
+   league's 0.40 with its season averages' own error in it), and the sims' college side shoots 17.1 free throws a
+   game against the league's 19.4 (fouls 16.1 against 17.0), so the level wants reading first. The total's spread
+   would move little: an extra foul turns a possession's point into about 1.44, so a shared 0.16 adds about 0.1 to
+   the total's sd (16.03; the closes' 16.2). Held because turning it on plays every kept college game again
+   (college's LEAGUE_VERSION), and college's 8 went live this afternoon with its read due at 40 games (the low lean):
+   after that read, set WHISTLE['cbb'] near 0.16 with the level checked against the board's own players. The NBA
+   waits on its total (2f).
 2h. Football's snaps a side. The NFL's two sides' snaps run together -0.29 in the sims against the league's -0.55
    (2022-25 regular seasons, each team's game against its own season and the opponent's), a side's snaps move 0.136 of
    themselves against 0.126, and a side that throws more than it runs varies its throws 0.216 of their average against
