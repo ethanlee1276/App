@@ -332,6 +332,28 @@ console.log(JSON.stringify({ first, second, third, fourth }));
     assert got["third"] == [3000] and got["fourth"] == [15000], got
 
 
+def test_a_visit_that_opens_on_the_live_tab_brings_the_script_beside_its_first_read():
+    got = _node("""
+state.view = "live";
+state.data = { report_bets: [{ market: "receptions" }], game_parlays: { games: [] } };
+await reportLiveAsk();
+const member = log.splice(0);
+// A reader without the membership: no report script, whatever the board says.
+_rl.doc = null; _rl.at = 0; walled = true;
+answer = { locked: true, at: 1, live: 1, games: 1, tickets: 3, picks: 2 };
+await reportLiveAsk();
+const locked = log.splice(0);
+// A member's board with no report bet: the read alone first, the script only with a read that has one.
+_rl.doc = null; _rl.at = 0; walled = false; state.data = { report_bets: [], game_parlays: { games: [] } };
+answer = { at: 1, leagues: [], live: 0, tickets: 0, picks: 0 };
+await reportLiveAsk();
+const none = log.splice(0);
+console.log(JSON.stringify({ member, locked, none }));
+""")
+    assert got["member"][:2] == ["script", "fetch"], got
+    assert "script" not in got["locked"] and got["locked"][0] == "fetch", got
+    assert got["none"] == ["fetch", "draw"], got
+
 def test_the_panel_never_opens_on_an_old_read_asked_ahead_and_a_new_read_redraws_on_a_still_page():
     live = APP[APP.index("function renderLivePicks() {"):APP.index("function renderTeamForm()")]
     assert "rlR.livePanel(_rl.ahead && Date.now() - _rl.at > RL_AHEAD_MAX_MS ? null : _rl.doc, state.sport," in live

@@ -25526,8 +25526,8 @@ async function reportLiveAsk() {
     return;
   }
   _rl.busy = true;
-  // The report's script comes beside the read, not after it, when the last read had a bet in it (8 December 2026).
-  if (_rl.doc && (_rl.doc.tickets > 0 || _rl.doc.picks > 0) && !_rl.doc.locked) loadReport();
+  // The report's script comes beside the read, not after it, when a bet is likely (8 December 2026).
+  if (rlLikelyBets()) loadReport();
   let doc = null;
   try {
     const res = await fetch("/api/report_live", { credentials: "same-origin" });
@@ -25555,6 +25555,15 @@ async function reportLiveAsk() {
    opening while it is younger than RL_AHEAD_MAX_MS; an older one waits the moment the tab's own read takes. */
 const RL_AGAIN_MS = 3000;
 const RL_AHEAD_MAX_MS = 120000;
+/* Whether a read is likely to carry a bet before it lands: the last read's say, else the loaded board's own report bets
+   and tickets (a member's board carries them), so a visit that opens on the Live tab brings the script beside its
+   first read too. */
+function rlLikelyBets() {
+  const d = _rl.doc;
+  if (d) return (d.tickets > 0 || d.picks > 0) && !d.locked;
+  const b = state.data || {};
+  return !isWalled() && ((b.report_bets || []).length > 0 || ((b.game_parlays || {}).games || []).length > 0);
+}
 async function reportLiveAhead() {
   if (_rl.busy || state.view === "live" || state.view === "pbp" || isWalled() || document.hidden) return;
   if (_rl.doc && Date.now() - _rl.at < RL_MS - 2000) return;
