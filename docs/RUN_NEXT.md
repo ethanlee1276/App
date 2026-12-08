@@ -12,9 +12,9 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-8 December (night, latest): THE AUDIT'S SCOREBOARD AND SHADOW BOOK, TWO COMMANDS (docs/QELLYS_FULL_AUDIT_PROMPT.md
-section 1; the plan is docs/AUDIT_2026-12_PLAN.md). Once this push is on the box, run section 00v below and paste both
-files back; nothing in the audit is tuned before they are read. From this push on every board also writes the audit's
+8 December (night, latest): THE AUDIT'S SCOREBOARD, SHADOW BOOK AND GAP TEST, THREE COMMANDS
+(docs/QELLYS_FULL_AUDIT_PROMPT.md sections 1 and 4.6; the plan is docs/AUDIT_2026-12_PLAN.md). Once this push is on
+the box, run section 00v below and paste the three files back; nothing in the audit is tuned before they are read. From this push on every board also writes the audit's
 shadow book (data/shadow.db, engine/shadowbook): the gap log and a Likely Pick of the Day, on paper in their own file,
 graded every three hours by the same settle pass. Nothing a reader sees changes; QB_SHADOW_BOOK=off stops it.
 The desk has a new card, Ticket prices (under Today's picks): the newest open tickets with no book's price, each
@@ -837,7 +837,7 @@ Or the race check through the catch-up:
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
 ```
 
-## 00v. Once this push is on the box: the audit's scoreboard and shadow book (steps 1106, 1107)
+## 00v. Once this push is on the box: the audit's scoreboard, shadow book and gap test (steps 1106-1108)
 
 The December audit (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1) starts from one table, and nothing is tuned before
 it is read. Read-only, about a minute, and long: every league, three windows (7 days, 30 days, the record) and every
@@ -859,6 +859,14 @@ Day going forward, engine/shadowbook) fill from this push on; run it again in a 
 
 ```
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py shadow > /tmp/shadow.txt 2>&1; echo "exit $?"; cat /tmp/shadow.txt
+```
+
+And the gap test on the history (step 1108, section 4.6): the Most Likely picks by our chance less the market's fair,
+in the brief's four buckets, by the market's measured AUC and by market, each league held out by date (the earlier
+half picks what looks like a lever, the later half judges it). Read-only, seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py gaptest > /tmp/gaptest.txt 2>&1; echo "exit $?"; cat /tmp/gaptest.txt
 ```
 
 ## 00u. Optional, any time: the pass-rate read against our real picks (step AIS)

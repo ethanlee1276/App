@@ -30,6 +30,7 @@ a reading one.
     python3 homecheck.py head          # which commit this box is running
     python3 homecheck.py scoreboard    # SCOREBOARD: wins above price, every product (long; not in `all`)
     python3 homecheck.py shadow        # SHADOW: the gap log and the Likely Pick of the Day (not in `all`)
+    python3 homecheck.py gaptest       # GAP TEST: Most Likely picks by gap bucket, held out by date (not in `all`)
     python3 homecheck.py all           # every read-only check, in order
 
 Each check prints a header and then its own lines, so the whole output
@@ -1253,6 +1254,23 @@ def scoreboard(conn=None, now=None) -> list:
             conn.close()
 
 
+def gaptest(conn=None) -> list:
+    """GAP TEST (docs/QELLYS_FULL_AUDIT_PROMPT.md section 4.6, H1 in docs/AUDIT_2026-12_PLAN.md): the Most Likely
+    books' settled picks by our chance less the market's fair, by bucket, the market's measured AUC and market, each
+    league held out by date (engine/gaptest). Read-only; its own command, not part of `all`."""
+    from engine import gaptest as _gt
+    own = conn is None
+    if own:
+        conn, why = _journal_ro()
+        if conn is None:
+            return [f"GAP TEST: {why}"]
+    try:
+        return _gt.report(conn)
+    finally:
+        if own:
+            conn.close()
+
+
 def shadow(sconn=None, mconn=None) -> list:
     """SHADOW (docs/QELLYS_FULL_AUDIT_PROMPT.md sections 1.2, 4.6 and 6): the audit's shadow book (engine/shadowbook,
     its own file beside the journal) — the gap log by bucket, by what the board did and by the market's AUC; the
@@ -1311,6 +1329,8 @@ CHECKS = {
                                "league, window and band (long)", False),
     "shadow": (shadow, "SHADOW: the audit's shadow book (gap log, Likely Pick of "
                        "the Day) and the replay", False),
+    "gaptest": (gaptest, "GAP TEST: the Most Likely picks by our chance less the "
+                         "market's fair, held out by date", False),
 }
 
 

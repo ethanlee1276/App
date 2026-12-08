@@ -113,7 +113,7 @@ date, WAP with a 95% interval by price band, units at real prices, and no produc
 
 | ID | Hypothesis | Instrument | Bar to adopt | State |
 |---|---|---|---|---|
-| H1 | Modest positive gaps (our chance above the price's by 0-10 points) on markets with a measured AUC of 0.70 or more win above price | Most Likely and staked journal by gap bucket, market and AUC, selection-corrected (4.6); the gap log (S2) going forward | Positive WAP held out in the +0 to +5 or +5 to +10 bucket, interval clear of zero | Logging (S2) |
+| H1 | Modest positive gaps (our chance above the price's by 0-10 points) on markets with a measured AUC of 0.70 or more win above price | Most Likely and staked journal by gap bucket, market and AUC, selection-corrected (4.6); the gap log (S2) going forward | Positive WAP held out in the +0 to +5 or +5 to +10 bucket, interval clear of zero | History: `homecheck.py gaptest` (engine/gaptest), waits on the paste; forward: logging (S2) |
 | H2 | A Likely POTD (top Most Likely pick inside -200..+120, most signals agreeing) wins above price where the current POTD does not | Backtest on the whole Most Likely history, then shadow beside the POTD (6) | Positive WAP and no fewer units than the current POTD over the pre-registered sample (S1) | Logging (S1); replay waits on the paste |
 | H3 | Count shapes (negative binomial, zero-inflated) beat the normal curve at half-point lines in low-count markets | Held-out log-loss at the real lines (4.4) | Lower held-out log-loss in the market, adopted per market | Not started |
 | H4 | Markets refused for "no measured ranking yet" rank as well as the measured ones | Each market's AUC backfilled from history (4.7) | AUC measured; a market joins only through the existing bar | Not started |
