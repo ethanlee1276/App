@@ -4613,6 +4613,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, b'{"error":"no such game"}', ".json")
         # The room is the path's: one key whatever the file spells.
         doc["league"], doc["event_id"] = league, event
+        doc = TV.with_box(doc, WEB / "data")             # hockey's skater lines, for this game's own questions
         A = _acct()
         conn = A.connect()
         hist = None

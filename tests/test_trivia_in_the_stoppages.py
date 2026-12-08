@@ -309,6 +309,43 @@ def test_this_game_so_far_comes_first_at_every_break():
     assert [x["qid"] for x in s[2:]] == [x["qid"] for x in TV.bank(_hist(), "nfl", "CIN", "LAR", now=1000.0)]
 
 
+def test_hockey_reads_its_box_off_the_loop_s_own_file():
+    skaters = [{"player": n, "team": t, "position": "C", "stats": {"goals": g, "assists": a, "points": g + a, "sog": s}}
+               for n, t, g, a, s in (("Auston Matthews", "TOR", 1, 0, 6), ("William Nylander", "TOR", 0, 1, 3),
+                                     ("Brad Marchand", "BOS", 1, 1, 4), ("David Pastrnak", "BOS", 0, 0, 2),
+                                     ("Charlie McAvoy", "BOS", 0, 1, 1))]
+    goalie = {"player": "Joseph Woll", "team": "TOR", "position": "G", "stats": {"saves": 14, "goals_against": 1}}
+    doc = {"league": "nhl", "event_id": "501", "home": "TOR", "away": "BOS",
+           "live": {"state": "live", "period": "2nd", "clock": "", "hold": "End of 1st"}, "plays": []}
+    with tempfile.TemporaryDirectory() as d:
+        box = Path(d) / TV.NHL_BOX_FILE
+        box.write_text(json.dumps({"games": [{"away": "NYR", "home": "NJ", "players": skaters[:1]},
+                                             {"away": "BOS", "home": "TOR", "players": skaters + [goalie]}]}))
+        now = box.stat().st_mtime + 60
+        got = TV.with_box(doc, d, now=now)
+        assert len(got["players"]) == 6 and "players" not in doc, "the file read, the game's own copy untouched"
+        qs = TV.game_questions(got, TV.stoppage(got))
+        assert [q["qid"] for q in qs] == ["now:hold:2nd:end of 1st:points", "now:hold:2nd:end of 1st:sog"], qs
+        assert qs[1]["text"] == "Who leads this game in shots on goal so far?" and _right(qs[1]) == "Auston Matthews"
+        assert "Joseph Woll" not in qs[0]["options"], "a goalie's saves are not a skater's line"
+        assert "players" not in TV.with_box(doc, d, now=box.stat().st_mtime + TV.BOX_FRESH_S + 1), "a stale box"
+        assert "players" not in TV.with_box(dict(doc, home="MTL"), d, now=now), "another game's box"
+        other = dict(doc, league="nba", players=[])
+        assert TV.with_box(other, d, now=now) is other, "the other leagues' deep files carry their own box"
+    assert TV.with_box(doc, "/nonexistent", now=now) is doc
+    src = (ROOT / "server.py").read_text(encoding="utf-8")
+    assert 'doc = TV.with_box(doc, WEB / "data")' in src
+
+
+def test_the_question_cache_keeps_only_the_hour_s_games():
+    TV._bank.clear()
+    h = _hist()
+    TV.bank(h, "nfl", "CIN", "LAR", now=1000.0)
+    assert ("nfl", "CIN", "LAR") in TV._bank
+    TV.bank(h, "nfl", "LAR", "CIN", now=1000.0 + TV.BANK_TTL_S + 1)
+    assert list(TV._bank) == [("nfl", "LAR", "CIN")], "an old game's questions are let go"
+
+
 # --- asking and answering ---------------------------------------------------------------------
 def _acct():
     c = sqlite3.connect(":memory:")

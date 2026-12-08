@@ -11,8 +11,9 @@ a pass time. Make sure it's specific too the teams in that game". So a break is 
 asked at once, for as long as the break lasts, each reader at their own pace through the game's questions, all in the
 same order and none asked twice in a game; how many a reader has right this game is kept beside it. Every question is
 about the two teams playing:
-  * THIS GAME SO FAR, off the game's own box (the deep file's ``players``): who leads the game in a stat, asked first at
-    every break, with the break in its key, as the game's own numbers move between breaks;
+  * THIS GAME SO FAR, off the game's own box (the deep file's ``players``; hockey's off the loop's own box file,
+    `with_box`): who leads the game in a stat, asked first at every break, with the break in its key, as the game's
+    own numbers move between breaks;
   * THEIR SEASONS, off the season logs the boards read (player_game_logs, the history database), a team's rows under
     every spelling the feeds use for it: who leads either team in a stat; who has the most of it of four across both;
     how many the second man in a stat has; who had the most in one game; who leads either team over its last five
@@ -77,6 +78,10 @@ BANK_TTL_S = 3600
 KEEP_S = 3 * 86400
 #: Old questions and answers are swept at most this often.
 PRUNE_EVERY_S = 600
+#: Hockey's skater lines are in the live loop's own box file (livescore_build.nhl_box_pass), not the deep file; one
+#: written longer ago than this is no box at all (the loop has stopped writing it; engine/sliplive reads it the same).
+NHL_BOX_FILE = "live_nhl_box.json"
+BOX_FRESH_S = 15 * 60
 
 _HOLD = re.compile(r"halftime|end of|delay|suspend", re.I)
 _TIMEOUT = re.compile(r"timeout|two[- ]minute", re.I)
@@ -437,8 +442,29 @@ def bank(hist, league: str, home: str, away: str, now: float | None = None) -> l
         out.extend(_meeting_questions(hist, league, home, away, stats))
     out.extend(_record_questions(hist, league, home, away, clubs, kind))
     out = _shuffled(out, _seed(league, home, away))
+    for k in [k for k, (at, _qs) in _bank.items() if t - at >= BANK_TTL_S]:
+        del _bank[k]                        # yesterday's games: the cache keeps only the hour's
     _bank[key] = (t, out)
     return out
+
+
+def with_box(doc: dict, data_dir, now: float | None = None) -> dict:
+    """The game's file with its box rows, for this game's own questions: hockey's off the loop's box file (the deep
+    file carries none of its skaters' lines), matched by the two teams as engine/yourplayers matches them; any other
+    file as it is."""
+    if not isinstance(doc, dict) or doc.get("players") or doc.get("league") != "nhl":
+        return doc
+    path = Path(data_dir) / NHL_BOX_FILE
+    try:
+        if (time.time() if now is None else now) - path.stat().st_mtime > BOX_FRESH_S:
+            return doc
+        box = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return doc
+    for g in (box.get("games") or []) if isinstance(box, dict) else []:
+        if isinstance(g, dict) and (g.get("away"), g.get("home")) == (doc.get("away"), doc.get("home")):
+            return dict(doc, players=[r for r in g.get("players") or [] if isinstance(r, dict)])
+    return doc
 
 
 def game_questions(doc: dict, stop: str) -> list:
