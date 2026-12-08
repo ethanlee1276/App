@@ -1099,6 +1099,30 @@ def football_scorer_shares(doc: dict | None) -> dict:
     return dict(sorted(out.items(), key=lambda kv: (-kv[1], kv[0]))[:FOOTBALL_SCORER_SHARES])
 
 
+#: The basketball sims' own double-doubles kept for a report (both teams): its double-double board shows ten.
+DOUBLE_SHARES = 24
+
+
+def double_shares(doc: dict | None) -> dict:
+    """{player: {"double_double": share, "triple_double": share}} off a kept NBA file's ``players`` (simcourt: each
+    one's ``dd`` and ``td``, the share of the games played in which he got there), the likeliest DOUBLE_SHARES by
+    double-double. {} for a file without them."""
+    out: dict = {}
+    if not isinstance(doc, dict):
+        return out
+    for row in doc.get("players") or []:
+        if not isinstance(row, dict) or not row.get("name"):
+            continue
+        try:
+            dd, td = float(row.get("dd")), float(row.get("td") or 0.0)
+        except (TypeError, ValueError):
+            continue
+        if 0.0 <= td <= dd <= 1.0:
+            out.setdefault(str(row["name"]), {"double_double": round(dd, 4), "triple_double": round(td, 4)})
+    ranked = sorted(out.items(), key=lambda kv: (-kv[1]["double_double"], kv[0]))[:DOUBLE_SHARES]
+    return dict(ranked)
+
+
 def report_sim(doc: dict | None, league: str = "nfl") -> dict | None:
     """What a report and a game page say of our simulation, off one kept Sim Games file: the drive simulator's shape
     (engine/drivesim.summary: ``trials``, ``p_home_win``, ``cover``, ``cover_push``, ``over``, ``margin_sd``, and in
@@ -1142,6 +1166,8 @@ def report_sim(doc: dict | None, league: str = "nfl") -> dict | None:
         out["scorers"] = football_scorer_shares(doc) or None
     if lg == "nhl":
         out["scorers"] = scorer_shares(doc, n) or None
+    if lg == "nba":
+        out["doubles"] = double_shares(doc) or None
     return {k: v for k, v in out.items() if v is not None}
 
 

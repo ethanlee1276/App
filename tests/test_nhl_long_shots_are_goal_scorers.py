@@ -362,7 +362,8 @@ def test_the_hockey_sims_count_our_goal_scorers():
     assert 'r.kind === "scorer" ? "Goal scorer" : "Most likely"' in rink
     assert 'const tone = paid ? (r.hit >= paid ? "up" : "down")' in rink
     sg = (ROOT / "web" / "js" / "simgame.js").read_text(encoding="utf-8")
-    assert 'kind === "scorer" ? "Goal scorer" : "Most likely"' in sg
+    # (an NBA double-double Long Shot is named on the same row since 8 December 2026: simcourtboard.DOUBLES_KIND)
+    assert 'kind === "scorer" ? "Goal scorer" : kind === "longshot" ? "Long shot" : "Most likely"' in sg
 
 
 def test_the_page_opens_the_tab_for_the_nhl_and_reads_the_board():

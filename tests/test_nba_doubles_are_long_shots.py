@@ -226,6 +226,22 @@ def test_each_game_keeps_its_rows_for_its_report_and_the_report_says_them():
     text = str(sec)
     assert "Board Forward (BOS) to record a double-double: +450 at FanDuel" in text, text
     assert "points and rebounds" in text and "The double-double board" in text
+    assert "Sims" not in str(sec["blocks"][1]["head"]), "no sims on file: no Sims column"
+    # the game's own sims beside ours (simgameboard.double_shares off the kept file's players)
+    from engine import simgameboard as SB
+    kept = {"trials": 10000, "p_home_win": 0.55, "players": [
+        {"name": "Board Forward", "dd": 0.27, "td": 0.01}, {"name": "Point Wizard", "dd": 0.41, "td": 0.09},
+        {"name": "Odd Row", "dd": 0.1, "td": 0.2}, {"name": "No Count"}]}
+    assert SB.double_shares(kept) == {"Point Wizard": {"double_double": 0.41, "triple_double": 0.09},
+                                      "Board Forward": {"double_double": 0.27, "triple_double": 0.01}}
+    assert SB.report_sim(kept, "nba")["doubles"]["Board Forward"]["double_double"] == 0.27
+    assert "doubles" not in SB.report_sim(kept, "cbb")
+    C.g = {"sim": SB.report_sim(kept, "nba")}
+    sec = LR.nba_doubles(C())
+    table = sec["blocks"][1]
+    assert table["head"][:4] == ["Player", "Market", "Ours", "Sims"], table["head"]
+    assert "he got there in 27% of our 10,000 simulated games" in str(sec["blocks"][0]), sec["blocks"][0]
+    assert "10,000 games our basketball simulator played" in table["note"]
     C.away, C.home = "PHI", "MIA"
     sec = LR.nba_doubles(C())
     assert sec and LR.NBA_DOUBLE_WAIT in str(sec), sec

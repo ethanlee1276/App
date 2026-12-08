@@ -142,13 +142,16 @@ def test_the_record_ships_it_for_the_record_page_alone():
 
 
 def test_it_sits_above_the_folds_with_the_reports_own_record():
-    assert "parlays: d.game_parlay_record }, scoped ? scope : \"\");\n  const receipts = calendar" in RECORD
+    # The reports' book, then the Over/Under page's (8 December 2026), then the receipts that draw both.
+    assert "parlays: d.game_parlay_record }, scoped ? scope : \"\");\n  const ouBook = recOverUnderBook(" in RECORD
+    assert "recent: d.overunder_recent }, scoped ? scope : \"\");\n  const receipts = calendar" in RECORD
     i = RECORD.index("const receipts = calendar")
     block = RECORD[i:RECORD.index("+ foldClose", i)]
     gp = block.index("    + reportBook\n")
+    ou = block.index("    + ouBook\n")
     facts = block.index("    + (scoped ? recFactsSlot(scope) : \"\")\n")
     fold = block.index('+ foldOpen("Most Likely, Pick of the Day and Zeno")')
-    assert gp < facts < fold, "neither waits on the main book's floor"
+    assert gp < ou < facts < fold, "neither waits on the main book's floor"
     assert block.count("recFactsSlot(") == 1, "the reports' fact check is drawn once"
 
 

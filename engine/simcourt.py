@@ -1833,9 +1833,12 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
             pra = sorted(x + y + z for x, y, z in zip(pts, reb, ast))
             row["lines"]["pra"] = {"mean": round(_mean(pra), 3), "p10": _quantile(pra, 0.1),
                                    "p50": _quantile(pra, 0.5), "p90": _quantile(pra, 0.9)}
+            # a double (triple): ten or more in two (three) of the five, as the box score and the books count it
+            # (COUNTED; steals and blocks too since 8 December 2026)
+            stl, blk = runs.lines.get((p, STL)) or [0] * n, runs.lines.get((p, BLK)) or [0] * n
             dd = td = 0
-            for x, y, z in zip(pts, reb, ast):
-                k = (x >= 10) + (y >= 10) + (z >= 10)
+            for x, y, z, u, v in zip(pts, reb, ast, stl, blk):
+                k = (x >= 10) + (y >= 10) + (z >= 10) + (u >= 10) + (v >= 10)
                 dd += k >= 2
                 td += k >= 3
             row["dd"] = round(dd / n, 4) if n else 0.0

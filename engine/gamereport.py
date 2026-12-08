@@ -6181,7 +6181,7 @@ def one_verdict(c: Ctx) -> int:
 #: weather, then what to check before the start. A section the order does not name keeps its place after these.
 REPORT_ORDER = ("swing", "facts", "meetings", "market", "rankings", "tape", "pitching", "identity", "carry", "goalies",
                 "lines", "passrun", "injuries", "absences", "matchups", "defense", "angles", "trenches", "redzone",
-                "context", "script", "scripts", "watch", "scorers", "parlays", "weather", "before")
+                "context", "script", "scripts", "watch", "scorers", "doubles", "parlays", "weather", "before")
 
 
 def report_order(built: dict) -> dict:

@@ -1234,6 +1234,9 @@ NBA_DOUBLE_NOTE = ("Ours is our chance the player records it: tonight's projecte
                    "Through is the two (three) stats most likely to carry it. A pick is a price of +300 or longer "
                    "our chance beats by a tenth of the stake or more: it is on the Long Shots page and on our "
                    "record.")
+NBA_DOUBLE_SIMS = (" Sims is how often he got there in the {n:,} games our basketball simulator played this game, "
+                   "possession by possession with every rotation man: a second opinion, not the number our picks are "
+                   "made from.")
 NBA_DOUBLE_WAIT = ("No double-double prices are on file for this game yet; books post them the day of the game. Who "
                    "could get there by our numbers, and the price that would make each a pick:")
 _STAT_WORDS = {"pts": "points", "reb": "rebounds", "ast": "assists", "stl": "steals", "blk": "blocks"}
@@ -1258,6 +1261,12 @@ def nba_doubles(c: Ctx) -> dict | None:
     ours = [r for r in db.get("ours") or [] if isinstance(r, dict) and r.get("game") == game and r.get("player")]
     if not rows and not ours:
         return None
+    # the game's own sims (engine/simgameboard.double_shares): how often each got there in the games played
+    sim = (getattr(c, "g", None) or {}).get("sim") or {}
+    shares, trials = sim.get("doubles") or {}, int(_f(sim.get("trials")) or 0)
+
+    def sims(r):
+        return _f((shares.get(str(r.get("player"))) or {}).get(str(r.get("market") or ""))) if trials else None
     blocks = []
     if picks:
         blocks.append(_list([f"{r['player']} ({r.get('team') or ''}) to record a "
@@ -1265,22 +1274,31 @@ def nba_doubles(c: Ctx) -> dict | None:
                              + (f" at {r['book']}" if r.get("book") else "")
                              + f", {_pct(r.get('prob'))} by our numbers against {_pct(r.get('implied'))} in the "
                                f"price, most likely through {_through(r)}"
+                             + (f"; he got there in {_pct(sims(r))} of our {trials:,} simulated games"
+                                if sims(r) is not None else "")
                              for r in picks]))
     if rows:
+        shown = sorted(rows, key=lambda r: -(_f(r.get("raw_prob")) or 0.0))[:NBA_DOUBLE_ROWS]
+        with_sims = any(sims(r) is not None for r in shown)
         cells = [[f"{r['player']} ({r.get('team') or ''})", str(r.get("market_label") or ""),
-                  _pct(r.get("raw_prob")), _through(r), _odds(r.get("need_odds")) or "—",
-                  f"{_odds(r.get('odds'))}{' ' + str(r['book']) if r.get('book') else ''}",
-                  "Pick" if r.get("pick") else "—"]
-                 for r in sorted(rows, key=lambda r: -(_f(r.get("raw_prob")) or 0.0))[:NBA_DOUBLE_ROWS]]
+                  _pct(r.get("raw_prob"))]
+                 + ([_pct(sims(r)) if sims(r) is not None else "—"] if with_sims else [])
+                 + [_through(r), _odds(r.get("need_odds")) or "—",
+                    f"{_odds(r.get('odds'))}{' ' + str(r['book']) if r.get('book') else ''}",
+                    "Pick" if r.get("pick") else "—"]
+                 for r in shown]
         blocks.append({"type": "table", "title": "The double-double board",
-                       "head": ["Player", "Market", "Ours", "Through", "A pick at", "Best price", "Our call"],
+                       "head": ["Player", "Market", "Ours"] + (["Sims"] if with_sims else [])
+                       + ["Through", "A pick at", "Best price", "Our call"],
                        "rows": cells,
                        "note": NBA_DOUBLE_NOTE + " A pick at is the shortest price that would make our chance a "
-                                                 "pick."})
+                                                 "pick." + (NBA_DOUBLE_SIMS.format(n=trials) if with_sims else "")})
     else:
         blocks.append({"type": "note", "text": NBA_DOUBLE_WAIT})
         blocks.append(_list([f"{r['player']} ({r.get('team') or ''}), {str(r.get('market_label') or '').lower()}: "
-                             f"{_pct(r.get('prob'))} by our numbers, most likely through {_through(r)}"
+                             f"{_pct(r.get('prob'))} by our numbers"
+                             + (f", {_pct(sims(r))} in our simulated games" if sims(r) is not None else "")
+                             + f", most likely through {_through(r)}"
                              + (f" — a pick at {_odds(r['need_odds'])} or longer" if r.get("need_odds") else "")
                              for r in sorted(ours, key=lambda r: -(_f(r.get("prob")) or 0.0))]))
     return _section("doubles", "Double-double watch", blocks)
