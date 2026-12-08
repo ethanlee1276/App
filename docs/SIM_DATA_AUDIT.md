@@ -771,6 +771,16 @@ built; the club rate stands.
    there against 2.76) and their early downs leave longer thirds (third and 1-2 0.26 a game against 0.32, 7 or more
    0.73 against 0.69). Nothing built: the next look is the early downs' gains in the compressed field (13-20 out),
    then the half's last long kick.
+   The early downs (scratch ideas/stall/early.py, ZONES=1; regulation outside each half's last two minutes): on first
+   down the league throws less the nearer the goal, 46.1% from its own half, 45.2% from 31-50 out, 41.6% from 21-30,
+   39.9% from 13-20, 33.1% from 6-12 and 26.6% from 1-5; the sims throw 50.4-50.8% everywhere from their own half to
+   the 6 and 42.3% from 1-5 (their only field term is ytg <= 3). Second down is the league's already (54.1-59.1% against
+   54.5-59.1%, 38.4% and 39.5% from 1-5), its lean carrying the distance. The calibration holds each passer's attempts
+   to his projection (`lean`), so the throws go elsewhere, and each man's touchdown chance is pulled to the board's
+   (_pull_td): the props' means are held, and the miss is in the game's shape (a first-down run near the goal, the
+   red-zone stalls above). The build named: the first down's lean by the field (FIRST_ZONE, its log-odds from the
+   league's shares: about -0.18 from the own half to -0.73 from 6-12), the team lean refitted on the suite's match and
+   every key number read again before it ships.
 2e. Closed on 3 December: the NFL's total and margin spread as the league's about the closing lines (each offence's day
    and the game's shared air, the last entry above: the total 13.06 against the league's 13.08, the margin 12.61 against
    12.54, a side 9.07 against 9.06).
