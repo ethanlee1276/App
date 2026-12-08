@@ -796,6 +796,20 @@ built; the club rate stands.
    (the sims' 1.05), while his tries are steadier than chance (1.04; the sims' 1.18, each shot's spot drawn afresh).
    Both together: a night that lifts his make rate and leans his tries with it, on a shot selection held steadier
    than each shot's own draw (a make drawing the next three alone spread his tries 1.31).
+   Tried and NOT BUILT on 8 December (scratch nba3/league.py and sims.py, the same arithmetic both sides). The
+   league's 2023-26 regular seasons by a man's threes tried over his last 15 (24 minutes or more in them), tried
+   var/mean, made var/mean, made-on-tried slope on the rate: 2-4 a night 1.13, 1.23, 0.42 on .351; 4-6 1.04, 1.14,
+   0.43 on .368; 6-9 0.98, 1.10, 0.45 on .376. The sims (version 7, the suite's match at two prices): 4-6 1.17, 1.05,
+   0.36; 6-9 1.20, 1.05, 0.36. One near-normal night a man, leaning his share from three (0.22, a log spread) and
+   lifting his make rate from three (0.13), both mean-kept, his two-or-three calls read off an even sequence (the
+   golden ratio's step), fits the pool (tried 1.04, made 1.17, slope 0.43) but splits by volume the wrong way: 4-6
+   tried 0.93, made 1.10; 6-9 tried 1.15, made 1.24, wider than today's 1.05 against the league's 1.10, on the
+   shooters whose threes are bet most. No shared night fits the league's slope and spread together: the slope's
+   excess over the rate is 0.56 of the makes' excess over a coin in the league, and a shared draw gives at most 0.49
+   (half of 1 over the tries' var/mean). The rest is tries that answer makes, or a man's role drifting against his
+   own 15-game mean, which inputs read fresh each day already carry. Next, if it is tried again: steadier tries for
+   the high-volume shooters alone (their attempts move least in the league), and the sims' attempts a night (var/mean
+   1.35 against the league's 1.27, 1.22 for the 6-9 shooters), before any night.
 2k. A starter's early exit (NFL and college). BUILT 3 December (engine/simgame QB_EXIT, QB_PULL and
    BACKUP_DAY; the NFL's VERSION 19, college's 20; tests/test_football_sims_lose_a_starter_now_and_then). In the 2022-25 regular seasons (the weekly stats), a club's
    usual passer who threw in a game threw under 20% of its throws in 1.3% of his games, under 40% in 2.6%, under 60%
