@@ -154,6 +154,21 @@ def test_the_scan_says_every_section_and_counts_what_needs_a_person():
         B.CLIENT_LOG, B.LOG_DIR, B.ROOT, B.SERVER_LOG = real
 
 
+def test_a_league_out_of_season_is_not_a_stale_board():
+    """8 December 2026: MLB's and the WNBA's boards rest for months, and every mail listed them as old; the heartbeat's
+    own word for which leagues are out of season (launch._seasons_public) leaves them out."""
+    d = tempfile.mkdtemp()
+    os.makedirs(os.path.join(d, "web", "data"))
+    for name in ("nba.json", "mlb_recommendations.json", "wnba.json"):
+        board = os.path.join(d, "web", "data", name)
+        open(board, "w").write("{}")
+        os.utime(board, (time.time() - 30 * 24 * 3600,) * 2)
+    json.dump({"seasons": {"over": ["mlb", "wnba"]}}, open(os.path.join(d, "web", "data", "heartbeat.json"), "w"))
+    assert set(B.stale_boards(root=d)) == {"nba"}
+    os.remove(os.path.join(d, "web", "data", "heartbeat.json"))
+    assert set(B.stale_boards(root=d)) == {"nba", "mlb", "wnba"}, "no heartbeat: every old board is said"
+
+
 def test_the_owner_mail_goes_by_the_alert_address():
     got = []
     assert alert.send_text("s", "t", send=lambda to, s, t: got.append(to), env={"QB_ALERT_EMAIL": "you@example.com"}) == "sent"

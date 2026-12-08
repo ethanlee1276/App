@@ -307,10 +307,25 @@ def build_warnings(hours: float = 24, log_dir: str | None = None, now: float | N
     return out
 
 
+def _seasons_over(root: str | None = None) -> set:
+    """The leagues the heartbeat names out of season (launch._seasons_public, the page's greyed buttons). Empty when
+    it cannot be read."""
+    try:
+        with open(os.path.join(root or ROOT, "web", "data", "heartbeat.json"), encoding="utf-8") as fh:
+            return set(((json.load(fh).get("seasons") or {}).get("over")) or [])
+    except (OSError, ValueError, AttributeError):
+        return set()
+
+
 def stale_boards(root: str | None = None, now: float | None = None, hours: float = BOARD_STALE_H) -> dict:
-    """{league: hours old} for published boards older than ``hours``."""
+    """{league: hours old} for published boards older than ``hours``. A league out of season is left out
+    (8 December 2026): MLB's and the WNBA's boards rest for months, and every mail listed them as old, so the one
+    board that really stopped read like the rest of the noise."""
     out = {}
+    over = _seasons_over(root)
     for league, rel in BOARDS.items():
+        if league in over:
+            continue
         try:
             age = ((now or time.time()) - os.path.getmtime(os.path.join(root or ROOT, rel))) / 3600
         except OSError:
