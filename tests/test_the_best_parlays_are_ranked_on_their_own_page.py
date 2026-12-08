@@ -202,7 +202,7 @@ def test_the_page_is_its_own_with_two_sections_and_most_likelys_tiers():
     assert ('function renderBestParlays(...a) { return roomCall(renderBestParlays, "renderBestParlays", '
             '"js/bestparlays.js", "css/bestparlays.css", a); }') in APP
     assert 'if (name === "bestparlays") renderBestParlays();' in APP
-    assert 'const MOVED_VIEWS = { parlays: "bestparlays" };' in APP
+    assert 'const MOVED_VIEWS = { parlays: "bestparlays", overunder: "props" };' in APP
     assert '"view:reportpicks", "view:bestparlays"' in APP
     for lst in ("const BOARD_VIEWS = [", "const VIEW_ORDER = [", "const SWIPE_VIEWS = ["):
         i = APP.index(lst)

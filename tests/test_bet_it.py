@@ -297,7 +297,8 @@ def test_the_page_draws_the_button_safely_where_the_picks_are():
                   '${obPriceHTML(r)}${betItHTML(r, "mini")}',     # Most Likely cards
                   'betItHTML(pick, "btn primary hd-betit")'):    # the Pick of the Day
         assert where in js, where
-    edge = js[js.index("function edgeRowHTML("):js.index("function propsViewMode(")]
+    # the Edge row, up to the Over / Under page's rows (propsRows, app.js) that follow it
+    edge = js[js.index("function edgeRowHTML("):js.index("function propsRows(")]
     assert 'betItHTML(r, "mini")' in edge
     assert js.count("bet_link: r.bet_link") + js.count("bet_link: b.bet_link") == 2
 

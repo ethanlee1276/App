@@ -1,5 +1,6 @@
 """The Picks pages share one switch: Most Likely, Report Picks, Best Parlays (step ABR, 22 November 2026), and
-Over/Under since 7 December 2026 (engine/overunder: every player line called, over or under).
+Over/Under since 7 December 2026 (engine/overunder: every player line called, over or under), the old Over / Under
+page (view "props") since 8 December 2026: one page, not two.
 
 Ethan, the Sunday afternoon: "We need to integrate the game report picks into the most likely picks page, like how
 we have the picks button at the bottom in the tab. You can click it, it takes you to the most likely picks. It needs
@@ -27,7 +28,7 @@ sys.path.insert(0, str(ROOT))
 HTML = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
 APP = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
 CSS = (ROOT / "web" / "css" / "styles.css").read_text(encoding="utf-8")
-PAGES = ("likely", "reportpicks", "bestparlays", "overunder")
+PAGES = ("likely", "reportpicks", "bestparlays", "props")
 
 
 def _section(view):
@@ -53,14 +54,14 @@ def test_each_picks_page_opens_on_the_same_switch_its_own_page_filled():
 
 
 def test_a_tap_opens_it_the_tab_stays_lit_and_a_league_without_reports_hides_it():
-    assert 'const PICKS_PAGES = ["likely", "reportpicks", "bestparlays", "overunder"];' in APP
+    assert 'const PICKS_PAGES = ["likely", "reportpicks", "bestparlays", "props"];' in APP
     assert "switchView(b.dataset.picksGo, true);" in APP
     assert ("if (PICKS_PAGES.includes(lit)) {\n"
             "    document.querySelectorAll('.tabbar .nav-btn[data-view=\"likely\"]').forEach((b) => setSelected(b, true));") in APP
     assert "function markOffRows(hidden) {\n  markPicksSwitch(hidden);" in APP
     # as many columns as the league has pages (a hidden button takes none)
     assert ".picks-switch {\n  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);" in CSS
-    assert "ufc: [\"reportpicks\", \"bestparlays\", \"overunder\"" in APP, "UFC: one button left, no switch"
+    assert "ufc: [\"reportpicks\", \"bestparlays\", \"props\"" in APP, "UFC: one button left, no switch"
 
 
 def test_in_a_browser():

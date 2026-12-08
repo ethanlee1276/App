@@ -81,7 +81,9 @@ def test_the_chips_ride_every_prop_row():
     edge = _fn(APP, "function edgeRowHTML(r, i) {")
     assert "${hitChipsHTML({ recent_values: r.vals, line: r.line, side: r.side })}" in edge
     assert "${r.kind === \"game\" ? \"\" : hitChipsHTML(r)}" in _fn(APP, "function obCardHTML(r, rank, opts = {}) {")
-    assert '<div class="ou-mk">${ouMarketLine(r)}</div>${hitChipsHTML(r)}' in _fn(APP, "function ouCardHTML(r) {")
+    # the Over / Under page's cards (js/overunder.js since 2026-12-08)
+    ou = (Path(__file__).resolve().parents[1] / "web" / "js" / "overunder.js").read_text()
+    assert '<div class="ou-mk">${ouMarketLine(r)}</div>${hitChipsHTML(r)}' in _fn(ou, "function ouCardHTML(r, call) {")
     assert "${propSpark(r)}${hitChipsHTML(r)}" in APP, "the Edge card too"
     for cls in (".hit-chips {", ".hit-chip {", ".hit-chip.up {", ".hit-chip.down {"):
         assert cls in CSS, cls

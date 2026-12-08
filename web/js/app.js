@@ -501,9 +501,10 @@ const HIDDEN_VIEWS = {
   // parlays and the parlay page for all sports since we have replaced it with
   // the game report picks and parlays"), so no league lists it here.
   // The Sim Game OPENED for the UFC 2026-12-02 (engine/simfight): every bout on the card fought 10,000 times.
-  ufc: ["reportpicks", "bestparlays", "overunder", "futures", "injuries", "weather", "race"],
-  polymarket: ["reportpicks", "bestparlays", "overunder", "futures", "weather", "race", "sim"],
-  fantasy: ["reportpicks", "bestparlays", "overunder", "futures", "weather", "race", "sim"],
+  // The Over / Under page (view "props") too: a card, a contract or a fantasy roster has no player lines.
+  ufc: ["reportpicks", "bestparlays", "props", "futures", "injuries", "weather", "race"],
+  polymarket: ["reportpicks", "bestparlays", "props", "futures", "weather", "race", "sim"],
+  fantasy: ["reportpicks", "bestparlays", "props", "futures", "weather", "race", "sim"],
   // Players and Rosters OPENED 2026-08-24: the "no free player-level
   // feed" claim was stale — ESPN's keyless box scores (the same API
   // family the CFB scoreboard reads) now feed player_game_logs, so both
@@ -928,19 +929,19 @@ const HIDDEN_WHY = {
          weather: "played indoors" },
   ufc: { reportpicks: "each fight’s written report sits under its card on the UFC tab",
          bestparlays: "a fight card posts no game parlays",
-         overunder: "a fight card has no player lines to call",
+         props: "a fight card has no player lines to call",
          futures: "a fight card has no season-long market",
          injuries: "no commission publishes an MMA injury report",
          weather: "fights are indoors", race: RACE_WHY },
   polymarket: { futures: "not a season-long market",
                 reportpicks: "a contract has no game report",
                 bestparlays: "a contract has no game report",
-                overunder: "a contract has no player lines",
+                props: "a contract has no player lines",
                 weather: "not a sporting venue", race: RACE_WHY, sim: SIM_WHY },
   fantasy: { futures: "not a betting market",
              reportpicks: "not a betting market",
              bestparlays: "not a betting market",
-             overunder: "not a betting market",
+             props: "not a betting market",
              weather: "no single venue to report", race: RACE_WHY, sim: SIM_WHY },
   // Long Shots LEFT this list 2026-08-25: "full-game markets only" went
   // stale when engine/cfb/tds.py shipped — anytime-TD quotes are pulled
@@ -1008,7 +1009,8 @@ function sportLabel(s) {
 /* THE PICKS PAGES (step ABR, 22 November 2026). Ethan: the Picks button "will take you to the most likely picks
    page, and then there'll be an option in that picks page to switch to the game report picks and parlays". Each
    of the three carries the same switch at its top (index.html .picks-switch): a tap opens the page it names. */
-const PICKS_PAGES = ["likely", "reportpicks", "bestparlays", "overunder"];
+// The fourth is the Over / Under page (view "props"), one page with the old one since 8 December 2026.
+const PICKS_PAGES = ["likely", "reportpicks", "bestparlays", "props"];
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("[data-picks-go]");
   if (!b || b.classList.contains("active")) return;
@@ -3568,7 +3570,7 @@ addEventListener("online", refreshStaleBar);
    THAT DRAW THE BOARD: the plans page, the Record, My Bets and the
    reference pages show none of its games, and a demo warning over
    the plans page was noise (seen in the first render). */
-const BOARD_VIEWS = ["recommended", "tonight", "likely", "props", "edge", "longshots", "reportpicks", "bestparlays", "overunder", "live",
+const BOARD_VIEWS = ["recommended", "tonight", "likely", "props", "edge", "longshots", "reportpicks", "bestparlays", "live",
   "scanner", "game", "prop", "pbp", "trending", "players", "futures", "sim"];
 function boardViewNow() { return BOARD_VIEWS.includes(state.view); }
 function slateNotice(d) {
@@ -4782,14 +4784,15 @@ function talentWarnHTML(t) {
 const OFFSCREEN_PAGES = [
   ["tonight-body", () => renderTonight(), true],
   ["edge-board", () => renderEdgeBoard()],
-  ["props-body", () => renderProps()],
+  // THE OVER / UNDER PAGE (js/overunder.js since 8 December 2026, one page with the six-read picks): drawn when
+  // opened, never in the background, so no visit fetches its room unasked.
+  ["props-body", () => renderProps(), true],
   // The Scanner lives in a room (js/more.js) since 2026-10-29: drawn when
   // opened, never in the background, so no visit fetches the room unasked.
   ["scanner-body", () => renderScanner(), true],
   ["longshots-board", () => renderLongShots()],
   ["reportpicks-body", () => renderReportPicks(), true],
   ["bestparlays-body", () => renderBestParlays(), true],
-  ["overunder-body", () => renderOverUnder(), true],
   ["likely-board", () => renderLikely(), true],
   ["trending-board", () => renderTrending()],
   ["players-board", () => renderPlayers()],
@@ -6903,7 +6906,7 @@ function renderLivePicks() {
     `No open ${escapeHtml(leagueNow)} Over/Under picks on today’s card — a pick journals when the page posts it.`,
     `${plural(ouRows.length, "Over/Under pick")} on today’s card, graded on the page’s own book on the Record page. A
         line the page takes can be a Most Likely or game report pick too, always on the same side, so it may be in
-        those panels as well.`, "", 0, "overunder");
+        those panels as well.`, "", 0, "props");
   // A followed game's numbers tick to their new value on each draw (visuals.js mountLiveTicks).
   if (rlHTML && typeof mountLiveTicks === "function") mountLiveTicks(host);
 }
@@ -16725,61 +16728,16 @@ function edgeRowHTML(r, i) {
 }
 
 /* ============================================================
-   OVER / UNDER — EVERY PROP, BOTH SIDES
+   OVER / UNDER — THE ONE PAGE (view "props")
    ============================================================
-   Ethan, 2026-09-23, holding up Rithmm: "I like how they have the over
-   and under props shown side by side with a card view and a list view
-   you can switch between."
-
-   Every prop we price tonight, one row per player, market and line —
-   not only the side we would take. Each side carries the book's price
-   and our chance:
-
-     * OUR SIDE is the row's own side, price and hit_prob, outlined.
-     * THE OTHER SIDE is the same book at the same line when that book
-       posted it, else the best price at that line across the books the
-       row carries (`all_lines`), named in its title. Its chance is the
-       rest of ours — ONLY on a half-point line, where a push cannot
-       happen; on a whole number the two do not sum to one, and a
-       number we did not compute is not drawn.
-
-   Nothing here is a new claim: the same rows, prices and probabilities
-   the prop page already shows, laid out the way a book lays out a
-   market. Cards or a list, remembered per browser. */
-let _propsView = null;       // "cards" | "list"
-let _propsMarket = "";
-
-function propsViewMode() {
-  if (_propsView) return _propsView;
-  let v = "";
-  try { v = localStorage.getItem("qb.propsView") || ""; } catch (e) {}
-  _propsView = v === "list" ? "list" : "cards";
-  return _propsView;
-}
-
-function ouHalfLine(line) {
-  const n = Number(line);
-  return Number.isFinite(n) && Math.abs(Math.abs(n % 1) - 0.5) < 1e-9;
-}
-
-function ouSides(r) {
-  const ours = String((r || {}).side || "").toUpperCase() === "UNDER" ? "under" : "over";
-  const other = ours === "over" ? "under" : "over";
-  const at = ((r || {}).all_lines || []).filter((l) =>
-    l && Number(l.line) === Number(r.line) && l[`${other}_odds`] != null);
-  const same = at.find((l) => l.book === r.book);
-  const best = same || at.slice().sort((a, b) =>
-    (mbDecimal(b[`${other}_odds`]) || 0) - (mbDecimal(a[`${other}_odds`]) || 0))[0] || null;
-  const p = Number(r.hit_prob);
-  const known = r.hit_prob != null && Number.isFinite(p);
-  return {
-    ours,
-    [ours]: { odds: r.odds, book: r.book || "", prob: known ? p : null, ours: true },
-    [other]: { odds: best ? best[`${other}_odds`] : null, book: best ? best.book : "",
-               prob: known && ouHalfLine(r.line) ? 1 - p : null, ours: false },
-  };
-}
-
+   Every prop we price, both sides side by side (Ethan, 2026-09-23, on
+   Rithmm), and since 8 December 2026 the page's picks: our call on every
+   line from six reads (engine/overunder), the picks where they agree and
+   the picks pulled before their games. Ethan: "we already have an
+   over/under page so we should be utizing that page obviously just make
+   it better". Drawn by js/overunder.js, loaded the first time the page
+   opens; the rows it lists are this one function's, which Ask Qellys
+   reads too. */
 function propsRows(d) {
   const seen = new Set();
   return ((d || {}).recommendations || []).filter((r) => {
@@ -16791,81 +16749,8 @@ function propsRows(d) {
   }).sort((a, b) => (Number(b.hit_prob) || 0) - (Number(a.hit_prob) || 0));
 }
 
-function ouSideHTML(label, s) {
-  const pct = s.prob == null ? "—" : `${(s.prob * 100).toFixed(0)}%`;
-  const title = s.odds == null ? "No price posted on this side at this line"
-    : `${s.book ? `${s.book} · ` : ""}${s.ours ? "our side — the chance is the model’s"
-      : s.prob == null ? "no push-free line, so no chance drawn" : "the chance is the rest of ours"}`;
-  return `<span class="ou-side${s.ours ? " ours" : ""}" title="${escapeAttr(title)}">
-      <span class="ou-lab">${label}</span>
-      <span class="ou-odds">${s.odds == null ? "—" : escapeHtml(oddsTxt(s.odds))}</span>
-      <span class="ou-pct">${pct}</span></span>`;
-}
-
-function ouMarketLine(r) {
-  return `${escapeHtml(r.market_label || marketWord(r.market))} <b>${escapeHtml(String(r.line))}</b>${
-    r.projection != null && Number.isFinite(Number(r.projection))
-      ? ` <span class="ou-proj">proj ${Number(r.projection).toFixed(1)}</span>` : ""}`;
-}
-
-function ouCardHTML(r) {
-  const s = ouSides(r);
-  return `<article class="card ou-card"${propAttrs(r)}>
-    <div class="ou-head">${betMark(r, 36)}<div class="ou-who"><b>${escapeHtml(r.player)}</b>
-      <span>${escapeHtml(teamName(r.team))}${r.opponent ? ` vs ${escapeHtml(teamName(r.opponent))}` : ""}</span></div></div>
-    <div class="ou-mk">${ouMarketLine(r)}</div>${hitChipsHTML(r)}
-    <div class="ou-sides">${ouSideHTML("Over", s.over)}${ouSideHTML("Under", s.under)}</div>
-    ${betItHTML(r, "mini")}
-  </article>`;
-}
-
-function ouRowHTML(r) {
-  const s = ouSides(r);
-  return `<div class="ou-row"${propAttrs(r)}>${betMark(r, 30)}
-    <span class="ou-who"><b>${escapeHtml(r.player)}</b><span>${ouMarketLine(r)}</span></span>
-    <span class="ou-sides">${ouSideHTML("O", s.over)}${ouSideHTML("U", s.under)}</span></div>`;
-}
-
-function renderProps() {
-  const host = document.getElementById("props-body");
-  if (!host) return;
-  const rows = propsRows(state.data);
-  if (!rows.length) {
-    host.innerHTML = `<div class="empty-slate"><div class="es-icon">${icon("target", 30)}</div>
-      <h3>${noMarketHeading()}</h3><p>${noMarketExplainer()}</p></div>`;
-    return;
-  }
-  const count = {};
-  rows.forEach((r) => { const m = r.market_label || marketWord(r.market); count[m] = (count[m] || 0) + 1; });
-  const markets = Object.keys(count).sort((a, b) => count[b] - count[a]);
-  if (_propsMarket && !count[_propsMarket]) _propsMarket = "";
-  const shown = _propsMarket ? rows.filter((r) => (r.market_label || marketWord(r.market)) === _propsMarket) : rows;
-  const mode = propsViewMode();
-  const chip = (m, label) => `<button type="button" class="rec-bf${_propsMarket === m ? " active" : ""}"
-      data-ou-mk="${escapeAttr(m)}" aria-pressed="${_propsMarket === m ? "true" : "false"}">${escapeHtml(label)}</button>`;
-  const vbtn = (v, label) => `<button type="button" class="ou-view${mode === v ? " active" : ""}"
-      data-ouv="${v}" aria-pressed="${mode === v ? "true" : "false"}">${label}</button>`;
-  host.innerHTML = `<div class="ou-bar">
-      <div class="rec-bf-group" role="group" aria-label="Market">${chip("", `All ${rows.length}`)}${
-        markets.length > 1 ? markets.map((m) => chip(m, `${m} ${count[m]}`)).join("") : ""}</div>
-      <div class="ou-views" role="group" aria-label="View">${vbtn("cards", "Cards")}${vbtn("list", "List")}</div>
-    </div>
-    <p class="ou-note">The book’s price and our chance on both sides. Our side is lit in gold;
-      the other side’s chance is the rest of ours, drawn only on half-point lines, where a
-      push can’t happen. Tap any prop for the charts and the reasons.</p>
-    ${mode === "list"
-      ? `<div class="hd-card ou-list">${shown.map(ouRowHTML).join("")}</div>`
-      : `<div class="ou-grid">${shown.map(ouCardHTML).join("")}</div>`}`;
-  host.querySelectorAll("[data-ou-mk]").forEach((b) => b.addEventListener("click", () => {
-    _propsMarket = b.dataset.ouMk || "";
-    renderProps();
-  }));
-  host.querySelectorAll("[data-ouv]").forEach((b) => b.addEventListener("click", () => {
-    _propsView = b.dataset.ouv === "list" ? "list" : "cards";
-    try { localStorage.setItem("qb.propsView", _propsView); } catch (e) {}
-    renderProps();
-  }));
-}
+// THE PAGE ITSELF (js/overunder.js): drawn when opened (OFFSCREEN_PAGES' onVisit), never in the background.
+function renderProps(...a) { return roomCall(renderProps, "renderProps", "js/overunder.js", "css/overunder.css", a); }
 
 /* WHY NFL YARDAGE AND CATCHES ARE NEVER CHECKED HERE — the bar kept, and
    said. The input audit (2026-09-24) found that our graded record shows
@@ -23218,8 +23103,6 @@ function renderPotdPage(...a) { return roomCall(renderPotdPage, "renderPotdPage"
 function renderReportPicks(...a) { return roomCall(renderReportPicks, "renderReportPicks", "js/reportpicks.js", "css/reportpicks.css", a); }
 // …and the best of those parlays, every one ranked best to worst (js/bestparlays.js; Ethan, 2026-11-21).
 function renderBestParlays(...a) { return roomCall(renderBestParlays, "renderBestParlays", "js/bestparlays.js", "css/bestparlays.css", a); }
-// …and every player line called, over or under, from every read we have (js/overunder.js; Ethan, 2026-12-07).
-function renderOverUnder(...a) { return roomCall(renderOverUnder, "renderOverUnder", "js/overunder.js", "css/overunder.css", a); }
 function renderDoubles(...a) { return roomCall(renderDoubles, "renderDoubles", "js/doubles.js", null, a); }
 // …and the Simplified View's feed: every league's best parlays and picks on one list (js/simple.js; Ethan, 7 December 2026).
 function renderSimple(...a) { return roomCall(renderSimple, "renderSimple", "js/simple.js", "css/simple.css", a); }
@@ -23786,7 +23669,7 @@ function watchSectionSubs() {
    and the test is right to insist every one of them is named. The note
    sits above rather than inline because that test parses this literal by
    splitting on commas, and a comment inside it stops being a flat list. */
-const VIEW_ORDER = ["recommended", "prop", "game", "pbp", "tonight", "live", "props", "edge", "ask", "scanner", "likely", "longshots", "reportpicks", "bestparlays", "overunder", "sim", "futures", "race", "potd", "trending", "players", "rosters", "injuries", "weather", "alerts", "messages", "streak", "standings", "team", "bankroll", "mybets", "tools", "account", "record", "zeno", "lab", "intel", "fantasy", "memes", "ufc", "why", "about", "features", "methodology", "status", "verify", "owner", "discord", "feed", "signup", "reset", "paywall", "checkout", "simple"];
+const VIEW_ORDER = ["recommended", "prop", "game", "pbp", "tonight", "live", "props", "edge", "ask", "scanner", "likely", "longshots", "reportpicks", "bestparlays", "sim", "futures", "race", "potd", "trending", "players", "rosters", "injuries", "weather", "alerts", "messages", "streak", "standings", "team", "bankroll", "mybets", "tools", "account", "record", "zeno", "lab", "intel", "fantasy", "memes", "ufc", "why", "about", "features", "methodology", "status", "verify", "owner", "discord", "feed", "signup", "reset", "paywall", "checkout", "simple"];
 
 /* Tab changes go through the browser's own View Transitions API (Ethan,
    2026-08-19: "add more animations"). Worth knowing what this is NOT: no
@@ -24599,7 +24482,7 @@ function _switchViewNow(name, push, dir) {
   if (name === "tonight") renderTonight();
   if (name === "reportpicks") renderReportPicks();
   if (name === "bestparlays") renderBestParlays();
-  if (name === "overunder") renderOverUnder();
+  if (name === "props") renderProps();
   if (name === "simple") renderSimple();
   if (name === "sim") renderSim();
   if (name === "rosters") renderRosters();
@@ -26016,7 +25899,8 @@ function urlBackToView() {
    picks and parlays"): a bookmark or a shared #parlays opens Report Picks,
    which carries each game's parlays, and the address says so. Both routers
    ask, so a cold load and a click agree (the #parlays lesson upstairs). */
-const MOVED_VIEWS = { parlays: "bestparlays" };
+// …and the first Over/Under page (7 December 2026) is one page with the Over / Under (8 December 2026).
+const MOVED_VIEWS = { parlays: "bestparlays", overunder: "props" };
 function movedView(h) {
   const to = MOVED_VIEWS[h];
   if (!to) return h;
@@ -30417,7 +30301,7 @@ function tourOpen(step) {
 const SWIPE_MIN_X = 70, SWIPE_MAX_Y = 40, PTR_MIN = 72;
 //: The views that follow the sport chips. A detail page, the chat, the
 //: account page and the standalone modes are not boards.
-const SWIPE_VIEWS = ["recommended", "tonight", "live", "likely", "longshots", "reportpicks", "bestparlays", "overunder", "edge", "scanner",
+const SWIPE_VIEWS = ["recommended", "tonight", "live", "likely", "longshots", "reportpicks", "bestparlays", "props", "edge", "scanner",
                      "futures", "injuries", "weather", "trending", "rosters", "players", "standings"];
 const BUZZ = { tap: [12], win: [30, 40, 30], loss: [70] };
 
@@ -30552,7 +30436,7 @@ document.addEventListener("touchcancel", () => { _touch = null; ptrShow("idle");
 const MORE_GROUPS = [
   // Report Picks after Long Shots, as in the sidebar; the Parlays page that
   // sat between them left 2026-11-16 (the game report parlays replaced it).
-  ["Picks", ["view:likely", "view:longshots", "view:reportpicks", "view:bestparlays", "view:overunder", "view:sim", "view:zeno",
+  ["Picks", ["view:likely", "view:longshots", "view:reportpicks", "view:bestparlays", "view:sim", "view:zeno",
              "view:feed"]],
   ["Odds", ["view:props", "view:edge", "subtab:gamebets", "view:scanner", "view:futures", "view:race"]],
   ["Research", ["view:injuries", "view:players", "view:rosters", "view:standings",

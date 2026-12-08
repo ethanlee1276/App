@@ -77,7 +77,7 @@ def test_an_old_link_opens_the_best_parlays():
     parlays, and the address says so, on a cold load and on a click alike: Report
     Picks until 21 November 2026, the ranked Best Parlays page since (Ethan: "takes
     the best two leg and three leg parlays for each sport and ranks them")."""
-    assert 'const MOVED_VIEWS = { parlays: "bestparlays" };' in APP
+    assert 'const MOVED_VIEWS = { parlays: "bestparlays", overunder: "props" };' in APP
     assert APP.count('const h = movedView((location.hash || "").replace("#", ""));') == 2, "both routers ask"
     fn = APP[APP.index("function movedView(h) {"):APP.index("function initialView() {")]
     assert 'history.replaceState(history.state, "", `#${to}`)' in fn
