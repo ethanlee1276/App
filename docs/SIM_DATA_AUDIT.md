@@ -677,6 +677,22 @@ built; the club rate stands.
    and the league has gone for two more since: behind by 8 after the six in the fourth 45% (the chart's 32%), by 9
    56% (48%), far behind (by 16-19) 50-100% of small cells the chart leaves at TWO_ELSE's 2%. For the next NFL
    VERSION: the chart refitted on 2024-26 where its cells hold 20 or more tries, 2021-26's elsewhere.
+   BUILT the same day (the NFL's VERSION 30; scratch keys2/twocells.py, twofit2.py, twoq3.py, sdcheck.py, otcheck.py;
+   tests/test_the_nfl_sims_end_close_games_like_the_league.py). A cell holds 2024-26's share where it has 20 tries or
+   more, else 2021-26's where that has 5 or more, kept when 0.05 or more and two or more went for two. The thin cells
+   the old chart left at 2% come in as the league calls them: behind by 13 in the fourth 15 of 15, by 16-18 58-100%,
+   ahead by 4 late 8 of 10 (all cells of the classic two-point chart). Outside the chart, the league goes for two
+   1.6-2.9% of the time in each window (2024-26), so TWO_ELSE stays 0.02. On the suite's match (72,000 games on two
+   seed blocks, the old chart then the new): the fourth's windows 15.7% and 19.8% to 20.2% and 23.1% (the league's
+   21.2% and 23.7%), tries for two 0.19 a side-game to 0.23 (0.224); finals by three 13.65% to 14.0% (the league's
+   14.4%), by six 6.15% to 6.65% (6.7%), by one 5.0% to 4.75% (4.2%), by five 4.75% to 4.1% (4.9%: a side ahead by 4
+   after the six now goes for the 6); with the route charts on, three 13.5% to 13.95%, six 6.1% to 6.55%. The
+   margin's spread holds (12.50 and 12.49 to 12.43 and 12.52; the league's 12.54), overtime comes a touch more often
+   (6.0% to 6.3%; 5.7%) and ends by six 21.1% of the time (20.6%; 48,000 games). The third quarter goes for two 9.9%
+   of the time (the league's 7.8%; the old chart's 7.1%), each cell's share the league's: the sims' scores after a
+   six land behind by 2 and ahead by 1, 5 and 12 more often than the league's (1.7% of the window's tries behind by 2
+   against 1.1%, ahead by 1 1.3% against 0.7%), so the old chart's match there was two misses meeting. Next: why the
+   sims' third-quarter scores sit there (the field goals before the half, 2c).
 2c. The NFL's key numbers, the rest of the way (three 13.1% against the league's 15%, seven 8.4% against 7.7%,
    with the try for two, overtime, the kicks and the half's clock the league's). A first half still ends a point or
    two apart 8.2% of the time (the league's 6.4%): a side's half still holds a few more field goals (0.96 against

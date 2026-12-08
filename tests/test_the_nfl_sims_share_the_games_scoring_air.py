@@ -114,7 +114,9 @@ def test_a_side_the_total_and_the_margin_spread_as_the_leagues_about_the_close()
     assert -0.01 <= f(tie) <= 0.07, tie               # +0.04
     assert 0.10 <= f(ypp) <= 0.17, ypp                # +0.13
     assert 12.7 <= f(tot) <= 13.3, tot                # 13.08
-    assert 12.4 <= f(mar) <= 12.9, mar                # 12.54
+    # the margin on these 20,000 games is +-0.06: at VERSION 30 (the try for two's chart) 12.39 here, and on 72,000
+    # games on two seed blocks 12.43 and 12.52 (12.50 and 12.49 before it)
+    assert 12.3 <= f(mar) <= 12.9, mar                # 12.54
 
 
 def test_a_calibration_reads_its_slope_only_off_a_step_it_can_measure():

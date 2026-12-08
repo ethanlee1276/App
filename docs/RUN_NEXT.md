@@ -12,6 +12,11 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+8 December (evening, latest): NFL SIMS GO FOR TWO AS THE LEAGUE HAS SINCE 2024 (VERSION 30, engine/simgame
+TWO_CHART). Each kept NFL game plays again at VERSION 30 on the next sim pass; college's stay at 22. Read the
+Sim Games record's finals by three and six on games graded from it (the suite's match: 14.0% and 6.65%, the
+league's 14.4% and 6.7%). Nothing to run on the box.
+
 8 December (evening, later): THE SIMPLE PAGE OPENS FASTER (Ethan: "the simple page takes a while to load").
 It waited in a row: js/simple.js, then simple_feed.json, then day_top_pick.json, while app.js loaded and
 drew a league board the view never shows. boot.js now asks for the feed (QB_EARLY_BOARD, name simple_feed.json)

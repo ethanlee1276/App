@@ -237,6 +237,23 @@ def test_the_try_for_two_is_the_leagues_chart():
     assert (ht[1] + ht[2]) / n <= 0.088, (ht[1] + ht[2]) / n   # a point or two apart at the half: 6.4% (9.1%)
 
 
+
+def test_the_try_for_two_is_the_leagues_call_since_2024():
+    # The chart refitted on 8 December (the NFL's VERSION 30): the league goes for two more since 2024, so a cell holds
+    # 2024-26's share where it has 20 tries or more, else 2021-26's where that has 5 or more; a cell of a lone try for
+    # two is left to TWO_ELSE. The old chart had none of the classic chart's thin cells, so the sims kicked there.
+    q3, early, late = S.TWO_CHART
+    assert early[-13] == 1.0 and late[-13] >= 0.8, "behind by 13 in the fourth: 15 of 15 went for two"
+    assert early[-18] == 1.0 and late[-16] >= 0.6 and late[-17] >= 0.6, "behind by 16-18, most of the time"
+    assert late[4] >= 0.75 and 0.3 <= early[4] <= 0.4, "ahead by 4 after the six late, 8 of 10"
+    assert 0.4 <= early[-8] <= 0.5, "behind by 8 before the last five minutes: 13 of 29 in 2024-26 (2021-26's 32%)"
+    assert 0.1 <= late[-1] < 0.15, "a point behind late: 4 of 35 in 2024-26 (2021-26's 22%)"
+    assert q3[19] >= 0.3 and q3[-18] >= 0.75 and q3[-10] >= 0.6, "the third quarter's thin cells"
+    assert -15 not in early and 14 not in early, "a cell of one try for two is no habit"
+    assert all(v >= 0.05 for chart in S.TWO_CHART for v in chart.values()), "under 5% is TWO_ELSE's 2%"
+    assert S.TWO_ELSE == 0.02, "outside the chart the league goes for two 1.6-2.9% of the time (2024-26)"
+    assert S.VERSION >= 30
+
 def test_every_kept_nfl_game_is_played_again():
     assert S.VERSION >= 13     # 13 for this; 14 for the try for two; 15 for overtime
 

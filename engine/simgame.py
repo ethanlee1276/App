@@ -102,15 +102,16 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: PREVENT_STICKS, DRILL_YDS and HURRY_ODDS; 26: a plain catch stopped at the line as the league's are and its body's
 #: shape, PLAIN_STOP and PLAIN_K; 27: fourth and long in its own half, GO_LONG, and GO_SCORE refitted with it; 28:
 #: both goal lines, GO_GOAL and OWN_END, the plain catch's body, PLAIN_FROM and PLAIN_K, and each offence's day,
-#: DAY_SD; 29: fourth down from 30 to 40 out, GO_MID).
-VERSION = 29
+#: DAY_SD; 29: fourth down from 30 to 40 out, GO_MID; 30: the try for two's chart refitted on 2024-26's calls,
+#: TWO_CHART).
+VERSION = 30
 #: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
 #: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19); 22, a
 #: back's early exit (SKILL_EXIT's college back, its receivers none). The NFL's 21 left college's games as they were
 #: (the second half's score effects, GO_SCORE and the NFL's exits and swings are the NFL's), and its 23 and 24 too
 #: (LATE_LEAN and the NFL's clock are the NFL's), and its 25 and 26 (the late game and the plain catch's stop), and its
 #: 27 (GO_LONG and GO_SCORE are the NFL's) and its 28 (GO_GOAL, OWN_END, PLAIN_FROM and DAY_SD are the NFL's) and
-#: its 29 (GO_MID).
+#: its 29 (GO_MID) and its 30 (TWO_CHART).
 LEAGUE_VERSION = {"cfb": 22}
 
 
@@ -472,11 +473,23 @@ LEAD_SHELL = (9, 0.92)
 #: 22%; any other lead TWO_ELSE. The sims went for two at random 4% of the time in every quarter and by a hand-set
 #: chart in the fourth, so a first half ended a point or two apart 9.1% of the time (the league's 6.4%). College and
 #: overtime keep their calls.
+#: Refitted on 8 December (the NFL's VERSION 30): the league goes for two more since 2024 (2024-26: 7.8% of the third
+#: quarter's tries, 21.2% of the fourth's before its last five minutes, 23.7% in them, the sims' 7.1%, 15.7% and
+#: 19.8% on the old chart). A cell holds 2024-26's share where it has 20 tries or more, else 2021-26's where that has
+#: 5 or more, kept when 0.05 or more and two or more went for two (one is not a habit), so the old chart's thin cells
+#: come in as the league calls them: behind by 13 in the fourth (15 of 15), by 16-18 most of the time, ahead by 4
+#: late 80%, by 15 and 19 a fifth to a third of the time. On the suite's match (72,000 games on two seed blocks):
+#: the fourth's windows 20.2% and 23.1%, finals by three 14.0% (13.65%; the league's 14.4%) and by six 6.65%
+#: (6.15%; 6.7%). The third quarter's 9.9% (the league's 7.8%) is the sims' scores after a six (behind by 2, ahead by
+#: 1, 5 or 12 more often than the league's), each cell's share the league's.
 TWO_FIRST, TWO_ELSE = 0.022, 0.02
-TWO_CHART = ({-12: 0.13, -11: 0.09, -8: 0.11, -5: 0.62, -2: 0.9, 4: 0.11, 5: 0.56, 12: 0.19},
-             {-15: 0.07, -12: 0.4, -11: 0.09, -10: 1.0, -9: 0.48, -8: 0.32, -6: 0.08, -5: 1.0, -2: 0.96, 1: 1.0, 5: 1.0,
-              7: 0.12, 10: 0.09, 12: 0.91},
-             {-15: 0.11, -11: 0.15, -10: 1.0, -9: 0.31, -8: 0.55, -5: 1.0, -2: 1.0, -1: 0.22, 1: 1.0, 5: 1.0, 12: 0.91})
+TWO_CHART = ({-25: 0.57, -18: 0.8, -12: 0.13, -11: 0.12, -10: 0.67, -9: 0.22, -8: 0.12, -5: 0.65, -2: 0.9, 1: 0.55,
+              4: 0.11, 5: 0.56, 12: 0.19, 19: 0.36, 26: 0.17},
+             {-29: 0.57, -23: 0.8, -20: 0.4, -19: 0.31, -18: 1.0, -17: 0.29, -16: 0.58, -13: 1.0, -12: 0.4, -11: 0.09,
+              -10: 1.0, -9: 0.45, -8: 0.45, -6: 0.08, -5: 1.0, -2: 0.96, 1: 1.0, 4: 0.36, 5: 1.0, 7: 0.12, 10: 0.09,
+              12: 0.91, 15: 0.21, 19: 0.33},
+             {-25: 0.2, -18: 0.57, -17: 0.7, -16: 0.67, -15: 0.11, -13: 0.8, -12: 0.62, -11: 0.15, -10: 1.0, -9: 0.31,
+              -8: 0.55, -5: 1.0, -2: 1.0, -1: 0.11, 1: 1.0, 4: 0.8, 5: 1.0, 10: 0.15, 12: 0.71, 15: 0.27})
 #: OVERTIME (2026-12-03), under the rule since 2025 (both sides get the ball, then the next score wins; the league's
 #: 27 overtime games of the 2025-26 regular seasons, nflverse). The first side's touchdown is kicked (9 of 9), and a
 #: touchdown that answers it a point behind goes for two and the win OT_TWO of the time (5 of 5; one made it); level
