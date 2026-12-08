@@ -37,8 +37,37 @@ def test_a_zero_net_carries_no_sign():
 
 
 def test_one_leg_is_a_leg():
-    assert '<b>${m.won} of ${m.graded}</b> ${pluralWord(m.graded, "leg")} hit' in REC
+    assert '<b>${m.won} of ${m.graded}</b> ${Number(m.graded) === 1 ? "leg" : "legs"} hit' in REC
     assert "</b> legs hit ·" not in REC
+
+
+def test_each_parlay_familys_total_is_said_once_as_the_top_record_counts_it():
+    # The live NFL numbers of 8 December: the tile said game parlays +30.0u and SGPX +36.0u; the SGPX sections
+    # began with "SGPX parlays +11.65u".
+    node = shutil.which("node")
+    if not node:
+        print("  SKIP node not installed")
+        return
+    i = REC.index("const GP_KINDS = [")
+    kinds = REC[i:REC.index("\n", i) + 1]
+    j = REC.index("const GP_FAMILIES = [")
+    fam = REC[j:REC.index("\n// The parlays half", j)]
+    rows = (("three", 97, 24, 2.11), ("two", 112, 44, 2.95), ("scorers", 119, 26, 24.93),
+            ("sgpx_props", 14, 7, 11.65), ("sgpx_td", 15, 5, 15.95), ("sgpx_day_props", 9, 3, 1.68),
+            ("sgpx_day_td", 9, 1, -1.34), ("sgpx2_props", 13, 8, 6.14), ("sgpx2_td", 9, 2, -1.73),
+            ("sgpx_day2_props", 6, 4, 3.29), ("sgpx_day2_td", 6, 2, 0.34))
+    mine = {k: {"graded": n, "wins": w, "net_units": u} for k, n, w, u in rows}
+    prog = (_line(APP, "const MINUS") + _line(APP, "const RE_SIGN") + _line(APP, "const trueMinus")
+            + _line(APP, "const toneOf") + "const escapeHtml = (s) => String(s);\n"
+            + kinds + fam + f"\nconst mine = {json.dumps(mine)};\n"
+            + "process.stdout.write(JSON.stringify(GP_FAMILIES.map(([w, ks]) => gpFamilyLine(mine, ks, w))));")
+    r = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    games, sgpx = [re.sub(r"<[^>]+>|\s+", " ", x).strip() for x in json.loads(r.stdout)]
+    assert "All game parlays together: 94 of 328 tickets hit" in games and "+30.0u" in games, games
+    assert "All SGPX parlays together: 32 of 81 tickets hit" in sgpx and "+36.0u" in sgpx, sgpx
+    src = REC[REC.index("function gpParlaysHTML("):]
+    assert "gpFamilyLine(mine, fam[1], fam[0])" in src[:1500], "said where the family's sections start"
 
 
 if __name__ == "__main__":

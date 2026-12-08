@@ -1307,7 +1307,7 @@ function gpBlockHTML(b, kind, sport) {
     parlay stays as it was posted.</p>` : "";
   const markets = (b.markets || []).map((m) => `<div class="rec-row flush tight">
       <span class="rr-what">${escapeHtml(marketWord(m.market))}</span>
-      <span><b>${m.won} of ${m.graded}</b> ${pluralWord(m.graded, "leg")} hit · ${Math.round((100 * m.won) / m.graded)}%${
+      <span><b>${m.won} of ${m.graded}</b> ${Number(m.graded) === 1 ? "leg" : "legs"} hit · ${Math.round((100 * m.won) / m.graded)}%${
         m.chance != null ? ` <span class="rr-mute">(we gave ${Math.round(m.chance * 100)}%)</span>` : ""}</span></div>`).join("");
   /* THE NEWEST TICKETS, SETTLED AS THE SCREENSHOT DRAWS THEM (step ACC; app.js settledTicketHTML): the game,
      how the ticket went and its legs' tally, the units at the price the record took, then each leg in its box,
@@ -1350,14 +1350,35 @@ function gpOneSetHTML(blocks) {
   return n > 0 ? `<p class="rec-gp-close">One set a game: the parlays each report carried when its game
       started. Versions the board replaced before a game began aren’t counted.</p>` : "";
 }
+/* EACH FAMILY'S TOTAL, ONCE (8 December 2026). The main record's tile names the game parlays and the SGPX by
+   their units (engine/ledger.everything_parts: every kind of each, one set a game), and their sections below come
+   kind by kind, so the tile's "SGPX +36.0u" met "SGPX parlays +11.65u" first and read as a different number. Where
+   a family's sections start, its kinds together are said once, at the tile's one decimal. */
+const GP_FAMILIES = [["All game parlays together", ["three", "two", "scorers"]],
+                     ["All SGPX parlays together", GP_KINDS.filter((k) => k.startsWith("sgpx"))]];
+function gpFamilyLine(mine, kinds, word) {
+  const bs = kinds.map((k) => mine[k]).filter((b) => b && b.graded);
+  if (bs.length < 2) return "";
+  const add = (f) => bs.reduce((sum, b) => sum + Number(b[f] || 0), 0);
+  const n = add("graded"), w = add("wins"), u = add("net_units");
+  const r = Math.round(u * 10) / 10;
+  return `<p class="rec-gp-close" data-gp-family>${escapeHtml(word)}: ${w} of ${n} ${n === 1 ? "ticket" : "tickets"} hit ·
+    <span class="${toneOf(u)}">${trueMinus(`${r > 0 ? "+" : ""}${(r === 0 ? 0 : r).toFixed(1)}u`)}</span>, as the
+    record at the top counts them.</p>`;
+}
 // The parlays half: a league's cards (gpBlockHTML), or on All one table of every league.
 function gpParlaysHTML(rec, scope) {
   if (!rec || typeof rec !== "object" || rec.error) return "";
   if (scope) {
     const mine = rec[scope] || {};
     const kinds = GP_KINDS.filter((k) => mine[k] && (mine[k].graded || mine[k].open));
-    return kinds.length ? gpOneSetHTML(kinds.map((k) => mine[k]))
-      + kinds.map((k) => gpBlockHTML(mine[k], k, scope)).join("") : "";
+    if (!kinds.length) return "";
+    const said = new Set();
+    return gpOneSetHTML(kinds.map((k) => mine[k])) + kinds.map((k) => {
+      const fam = GP_FAMILIES.find(([, ks]) => ks.includes(k));
+      const head = fam && !said.has(fam[0]) ? (said.add(fam[0]), gpFamilyLine(mine, fam[1], fam[0])) : "";
+      return head + gpBlockHTML(mine[k], k, scope);
+    }).join("");
   }
   const rows = [];
   // The site's own league order (SPORT_META), any league it does not list last.
