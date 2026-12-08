@@ -842,19 +842,21 @@ CATCHUP_AFTER_DAYS = 4
 
 
 def behind(path, today: _dt.date) -> bool:
-    """Is the round CATCHUP_AFTER_DAYS or more old and still owing a piece not at rest? Never raises."""
-    try:
-        st = _read_state(path)
-        left = list(st.get("left") or [])
-        if not left:
-            return False
-        rest = set(resting_pieces(left, today))
-        if all(p in rest for p in left):
-            return False
-        start = _dt.date.fromisoformat(str(st.get("round") or "")[:10])
-        return (today - start).days >= CATCHUP_AFTER_DAYS
-    except Exception:                                   # noqa: BLE001 — a question about a weekly job, never a fault
+    """Is the round CATCHUP_AFTER_DAYS or more old and still owing a piece not at rest? Its reads never raise (a
+    state that will not read is no round, a calendar that will not read rests nothing); a round whose date will not
+    read is not this rule's to start."""
+    st = _read_state(path)
+    left = [p for p in (st.get("left") or []) if isinstance(p, str)] if isinstance(st.get("left"), list) else []
+    if not left:
         return False
+    rest = set(resting_pieces(left, today))
+    if all(p in rest for p in left):
+        return False
+    try:
+        start = _dt.date.fromisoformat(str(st.get("round") or "")[:10])
+    except ValueError:
+        return False
+    return (today - start).days >= CATCHUP_AFTER_DAYS
 
 
 def round_pieces(state: dict, rows: dict, today: _dt.date | None = None) -> list[str]:
