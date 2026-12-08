@@ -113,13 +113,48 @@ date, WAP with a 95% interval by price band, units at real prices, and no produc
 
 | ID | Hypothesis | Instrument | Bar to adopt | State |
 |---|---|---|---|---|
-| H1 | Modest positive gaps (our chance above the price's by 0-10 points) on markets with a measured AUC of 0.70 or more win above price | Most Likely and staked journal by gap bucket, market and AUC, selection-corrected (4.6) | Positive WAP held out in the +0 to +5 or +5 to +10 bucket, interval clear of zero | Not started |
-| H2 | A Likely POTD (top Most Likely pick inside -200..+120, most signals agreeing) wins above price where the current POTD does not | Backtest on the whole Most Likely history, then shadow beside the POTD (6) | Positive WAP and no fewer units than the current POTD over the pre-registered sample | Not started |
+| H1 | Modest positive gaps (our chance above the price's by 0-10 points) on markets with a measured AUC of 0.70 or more win above price | Most Likely and staked journal by gap bucket, market and AUC, selection-corrected (4.6); the gap log (S2) going forward | Positive WAP held out in the +0 to +5 or +5 to +10 bucket, interval clear of zero | Logging (S2) |
+| H2 | A Likely POTD (top Most Likely pick inside -200..+120, most signals agreeing) wins above price where the current POTD does not | Backtest on the whole Most Likely history, then shadow beside the POTD (6) | Positive WAP and no fewer units than the current POTD over the pre-registered sample (S1) | Logging (S1); replay waits on the paste |
 | H3 | Count shapes (negative binomial, zero-inflated) beat the normal curve at half-point lines in low-count markets | Held-out log-loss at the real lines (4.4) | Lower held-out log-loss in the market, adopted per market | Not started |
 | H4 | Markets refused for "no measured ranking yet" rank as well as the measured ones | Each market's AUC backfilled from history (4.7) | AUC measured; a market joins only through the existing bar | Not started |
 | H5 | The Smith-Njigba signature (the sim's median across the line from the price's side, the matchup agreeing) wins above price | Every past pick with the signature (7) | Positive WAP held out | Not started |
 | H6 | More independent reads agreeing means more wins above price | WAP by confluence count (7) | WAP rises with the count, held out | Not started |
 | H7 | Two-leg tickets and SGPX from the day's strongest legs beat three-leg single-game tickets on hits and real-price units | Parlay tables by kind (5) | Better on both, at real or estimated prices | Not started |
+
+## Shadow logs, pre-registered (section 1.2)
+
+Written here before either log wrote a row. Both live in their own file beside the journal (`data/shadow.db`,
+engine/shadowbook), graded by the journal's own settle pass every three hours, read with `homecheck.py shadow`.
+Nothing on the site reads them, and nothing staked or fitted does: the calibration fit and the conformal intervals
+read every settled journal row whatever its category, which is why these are not journal categories.
+
+**S1. The Likely Pick of the Day** (category `potd_likely`; H2).
+* Rule: each league's first row on the one board, in the board's own order (tier, then the matchup's strength,
+  then our chance, so the most checks agreeing come first), priced -200..+120 at FanDuel or DraftKings, before its
+  game, for a game on the day it is chosen, on a day the league names a pick. One a league a day, the first build
+  that finds one (the Pick of the Day's own lock). One unit at its price.
+* First: the same rule replayed on the journal's Most Likely history (`homecheck.py shadow`, the replay), read
+  before any forward row is.
+* Sample: the first 120 settled shadow picks, all leagues pooled; per league read as description only.
+* Bar for recommending the switch (the call is Ethan's): pooled WAP above zero, and the shadow's units no fewer than
+  the Pick of the Day's on the same league-days; both printed with their intervals. The band is tuned only after
+  that, held out by date (the earlier half chooses, the later half judges).
+
+**S2. The gap log** (category `gap`; H1, and H4's forward rows).
+* Rule: every player prop a build offers the Most Likely board at a FanDuel or DraftKings price, our chance of its
+  side 50% or more and within ten points of the market's fair chance for that side (the field's de-vigged price;
+  the bet book's own where the card had no field, marked), before its game, once a prop a day at its first sighting.
+  Each row keeps our chance, the gap, its bucket, the market's measured AUC then, and what the board did with it
+  (shown, passed over, unranked).
+* Sample: until the NBA's four buckets each hold 400 settled rows; other leagues are read as they fill.
+* Test (H1): WAP in the 0 to +5 and +5 to +10 buckets on markets with AUC 0.70 or more. The earlier half of the
+  dates picks which bucket and market group to test; the later half judges it, interval clear of zero. The shown
+  and passed-over rows in the same bucket say what the board's own selection adds.
+* Nothing ranks differently until the test passes, and then only in shadow first.
+
+**S3. Real ticket prices** (section 5). The owner records a book's price on a posted ticket
+(`parlayledger.record_quote`, from the desk; built next). The scoreboard already keeps a quoted ticket's units
+apart from one graded at our take price. The by-book tax table is read once a book has 30 quoted tickets.
 
 ## Measured and refused before this audit (do not re-run)
 

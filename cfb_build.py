@@ -3104,6 +3104,12 @@ def main() -> None:
         _lb_n = _lb.journal(lconn, out, "cfb", args.date)
         if _lb_n:
             print(f"Most Likely board: {_lb_n} row(s) journaled on paper.")
+        # THE AUDIT'S SHADOW BOOK (engine/shadowbook): the gap log and the Likely Pick of the Day, in their own
+        # file beside the journal, so nothing shown, staked or fitted reads them.
+        from engine import shadowbook as _shadow
+        _sh_said = _shadow.say(_shadow.journal(out, "cfb", args.date))
+        if _sh_said:
+            print(_sh_said)
         # NOT THE PICK OF THE DAY: it is not on the board yet. It is
         # journaled after `potd.attach` and `_write` — see the call under
         # `_write(out, args.out)` below and `ledger.journal_potd`.

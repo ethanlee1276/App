@@ -272,6 +272,9 @@ def main() -> int:
     # the box is richer than a clone keeps passing right up until it is
     # deployed somewhere that never fitted anything.
     env["QB_MODELS_DIR"] = os.path.join(sandbox, "models")
+    # …AND THE AUDIT'S SHADOW BOOK (engine/shadowbook, 8 December 2026): it lives beside the journal, so a build test
+    # that left the journal where it is would write data/shadow.db in the checkout. The sandbox's own file instead.
+    env["QB_SHADOW_DB"] = os.path.join(sandbox, "shadow.db")
     # …AND IT MUST NOT REACH THE INTERNET (2026-10-11). Run once with every
     # outbound connection refused and logged, about seventy files reached
     # GitHub, ESPN, MLB, Kalshi, Polymarket, the NHL, the Odds API and

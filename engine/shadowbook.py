@@ -1,0 +1,485 @@
+"""The audit's shadow book: two logs that run beside the products and change nothing they show (the December audit's
+brief, docs/QELLYS_FULL_AUDIT_PROMPT.md section 1.2; both rules were written down in docs/AUDIT_2026-12_PLAN.md,
+"Shadow logs, pre-registered", before either log wrote a row).
+
+ITS OWN FILE, NOT THE JOURNAL. ``shadow.db`` beside the journal (``ledger.DEFAULT_DB``'s folder, so a test that moves
+the journal moves this too), holding the journal's own ``bets`` table (`ledger.connect`), so the journal's settle pass
+grades it unchanged and nothing the site shows, stakes or fits can read it. That last part is the reason for the file:
+the calibration fit (engine/journalfit) and the conformal intervals (engine/conformal) read every settled row of the
+journal whatever its category, and a few hundred rows a night that the board turned down would have moved both.
+
+* THE GAP LOG (category ``gap``; the brief's 4.6 gap test and 4.7's unmeasured markets, read going forward). Every
+  player prop a build offered the Most Likely board (its ``recommendations``) at a FanDuel or DraftKings price, whose
+  side we give at least GAP_MIN_OURS and whose gap to the market's fair chance for that side is within GAP_MAX, once
+  per prop and day, at its first sighting before its game. A row keeps our chance (``hit_prob``: the number
+  `likely.from_prop` starts from), the gap (``edge``: our chance less the fair), its bucket (``grade``), the market's
+  measured ranking AUC then (``confidence``) and what the board did with the prop (``evidence``: SHOWN, PASSED or
+  UNRANKED). The fair is the field's de-vigged over (``fair_consensus``), as every journal row keeps it; where the
+  card had no field, the bet book's own de-vigged chance stands in, stored the same way and said in ``evidence``.
+* THE LIKELY PICK OF THE DAY (category ``potd_likely``; the brief's section 6). Each league's first row on the one
+  board (engine/likelyboard, in the board's own order: tier, then the matchup's strength, then our chance — so the
+  pick with the most checks agreeing comes first) priced POTD_MIN_ODDS..POTD_MAX_ODDS at FanDuel or DraftKings,
+  before its game, for a game on the day it is chosen, on a day the league names a pick (`potd.off_day`). One a
+  league a day: the first build that finds one names the day's, as the Pick of the Day's own journal lock does. It is
+  written by the Most Likely journal's own writer (`ledger.log_most_likely`), so its shapes grade like that book's,
+  at STAKE_UNITS (the Pick of the Day's unit).
+
+Graded by `ledger.settle_from_history` on this file, at most every SETTLE_EVERY_S (`settle_due`, its own chore
+beside the journal's settle pass in `launch._run_autosettle`). Read with `homecheck.py shadow` (`report`), beside a backtest of the Likely Pick of the Day
+on the journal's own Most Likely history (`backtest`). QB_SHADOW_BOOK=off writes nothing; no reader sees a difference
+either way.
+"""
+from __future__ import annotations
+
+import datetime as _dt
+import os
+from pathlib import Path
+
+SWITCH = "QB_SHADOW_BOOK"
+PATH_ENV = "QB_SHADOW_DB"
+FILE_NAME = "shadow.db"
+
+GAP_CATEGORY = "gap"
+POTD_CATEGORY = "potd_likely"
+POTD_GRADE = "Likely POTD"
+
+#: The gap test's four buckets (the brief's 4.6), our chance less the market's fair, in points of chance. A row past
+#: either end is out of the test and out of the log.
+GAP_BUCKETS = ((-0.10, -0.05, "-10 to -5"), (-0.05, 0.0, "-5 to 0"), (0.0, 0.05, "0 to +5"), (0.05, 0.10, "+5 to +10"))
+GAP_MAX = 0.10
+#: The Most Likely board's question is the side we think likelier; its own floor is likely.MIN_PROB (0.55), so this
+#: keeps the five points under it, where a bar's selection would show.
+GAP_MIN_OURS = 0.50
+SHOWN, PASSED, UNRANKED = "shown", "passed over", "unranked"
+BOOK_FAIR = "fair=book"
+
+#: The Likely Pick of the Day's starting band (the brief's section 6: "start the band at -200 to +120").
+POTD_MIN_ODDS = -200
+POTD_MAX_ODDS = 120
+STAKE_UNITS = 1.0
+
+SETTLE_EVERY_S = 3 * 3600
+#: The shadow file's own config key for its last grade.
+STATE_KEY = "shadow_settled_at"
+
+
+def on() -> bool:
+    return os.environ.get(SWITCH, "").strip().lower() not in ("off", "0", "false", "no")
+
+
+def path() -> Path:
+    got = os.environ.get(PATH_ENV, "").strip()
+    if got:
+        return Path(got)
+    from . import ledger
+    return Path(ledger.DEFAULT_DB).parent / FILE_NAME
+
+
+def connect(where=None):
+    from . import ledger
+    return ledger.connect(where or path())
+
+
+def real_journal() -> bool:
+    """Is `ledger.connect` the journal's own? A test that hands a build a stand-in journal (a patched
+    `ledger.connect` returning its own connection) gets no shadow book: writing beside a stand-in would land in the
+    checkout's data folder, or into the stand-in itself, and closing it would close the test's journal."""
+    from . import ledger
+    return getattr(ledger.connect, "__module__", None) == ledger.__name__
+
+
+def _clock(now=None) -> _dt.datetime:
+    """``now`` as the journal's helpers read a clock: naive UTC (`losspatterns.minutes_until`); the wall clock when
+    not given."""
+    if now is None:
+        return _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None)
+    if now.tzinfo is not None:
+        return now.astimezone(_dt.timezone.utc).replace(tzinfo=None)
+    return now
+
+
+def _num(x):
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return v if v == v else None
+
+
+def bucket(gap) -> str | None:
+    """The gap test's bucket for ``gap`` (a fraction), or None past GAP_MAX either way."""
+    g = _num(gap)
+    if g is None:
+        return None
+    g = round(g, 6)
+    for lo, hi, label in GAP_BUCKETS:
+        if lo <= g < hi or (hi == GAP_MAX and g == hi):
+            return label
+    return None
+
+
+def ours(row: dict):
+    """Our chance of the row's side, as `likely.from_prop` reads it: the model's own read (``raw_prob``) on a card
+    priced off a sharp book, whose ``hit_prob`` is that book's fair; else ``hit_prob``."""
+    if row.get("sharp_anchored") and row.get("raw_prob") is not None:
+        return _num(row.get("raw_prob"))
+    return _num(row.get("hit_prob"))
+
+
+def fair_over(row: dict):
+    """``(the market's fair chance of the OVER, from the field)``: the row's ``fair_consensus`` (the field's de-vigged
+    over), else the bet book's de-vigged chance of the row's side turned to the over's, on a card not priced off a sharp
+    book (whose ``fair_prob`` is the soft price's raw implied). ``(None, False)`` when neither is there; the flag says
+    the book's stood in."""
+    fc = _num(row.get("fair_consensus"))
+    if fc is not None and 0.0 < fc < 1.0:
+        return fc, False
+    if row.get("sharp_anchored"):
+        return None, False
+    fp = _num(row.get("fair_prob"))
+    if fp is None or not 0.0 < fp < 1.0:
+        return None, False
+    return (1.0 - fp if str(row.get("side") or "").upper() == "UNDER" else fp), True
+
+
+def _is_main(book) -> bool:
+    from .odds import takes_main
+    b = str(book or "").strip().lower()
+    return bool(b) and b != "proxy" and takes_main(book)
+
+
+def _shown_keys(result: dict) -> set:
+    keys = set()
+    for r in list(result.get("most_likely") or []) + list((result.get("likely_board") or {}).get("rows") or []):
+        if isinstance(r, dict) and r.get("player"):
+            keys.add((str(r["player"]), str(r.get("market") or "")))
+    return keys
+
+
+def gap_rows(result: dict, sport: str, now=None) -> list:
+    """The gap log's rows from one build: ``[{"row", "ours", "fair_over", "book_fair", "gap", "bucket", "auc",
+    "status"}]`` — see the module's docstring for which props count."""
+    from . import ledger, likely
+    now = _clock(now)
+    shown = _shown_keys(result)
+    kick = ledger._kickoff_map(result)
+    aucs: dict = {}
+    out = []
+    for r in result.get("recommendations") or []:
+        if not isinstance(r, dict) or not r.get("player"):
+            continue
+        market = str(r.get("market") or "")
+        if not market or market in ledger.GAME_MARKETS or market in ledger.LONGSHOT_MARKETS:
+            continue
+        side = str(r.get("side") or "").upper()
+        if side not in ("OVER", "UNDER") or r.get("has_market") is False or not _is_main(r.get("book")):
+            continue
+        try:
+            odds = int(r.get("odds"))
+            float(r.get("line"))
+        except (TypeError, ValueError):
+            continue
+        if abs(odds) < 100:
+            continue
+        p = ours(r)
+        fo, book_fair = fair_over(r)
+        if p is None or fo is None or p < GAP_MIN_OURS:
+            continue
+        gap = p - (1.0 - fo if side == "UNDER" else fo)
+        label = bucket(gap)
+        if label is None or ledger.in_play_reason(r, kick, now=now, strict=True):
+            continue
+        if market not in aucs:
+            aucs[market] = likely.rank_auc(sport, market)
+        auc = aucs[market]
+        status = (SHOWN if (str(r["player"]), market) in shown
+                  else PASSED if (auc or 0.0) >= likely.MIN_RANK_AUC else UNRANKED)
+        out.append({"row": r, "ours": p, "fair_over": fo, "book_fair": book_fair, "gap": gap, "bucket": label,
+                    "auc": auc, "status": status})
+    return out
+
+
+def log_gaps(sconn, result: dict, sport: str, now=None) -> int:
+    """Write one build's gap rows to the shadow book, each prop once a day (its first sighting). Returns rows written."""
+    from . import ledger
+    now = _clock(now)
+    date = str(result.get("date") or "")
+    kick = ledger._kickoff_map(result)
+    stamp = _clock().isoformat(timespec="seconds")
+    n = 0
+    for g in gap_rows(result, sport, now=now):
+        r = g["row"]
+        market = str(r["market"])
+        row_date = date if sport == "nfl" else (str(r.get("game_date") or "").strip() or date)
+        if sconn.execute("SELECT 1 FROM bets WHERE sport=? AND date=? AND player=? AND market=? AND category=? "
+                         "LIMIT 1", (sport, row_date, r["player"], market, GAP_CATEGORY)).fetchone():
+            continue
+        cur = sconn.execute(
+            "INSERT OR IGNORE INTO bets (game_day, ts, sport, date, player, market, side, line, book, odds, "
+            "projection, hit_prob, edge, confidence, grade, stake_units, stake_dollars, lead_min, status, category, "
+            "evidence, raw_prob, fair_consensus, consensus_books) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'open', ?, ?, ?, ?, ?)",
+            (ledger.game_day_for(r, date), stamp, sport, row_date, r["player"], market,
+             str(r.get("side")).upper(), float(r["line"]), r.get("book", ""), int(r["odds"]), r.get("projection"),
+             round(g["ours"], 4), round(g["gap"], 4), None if g["auc"] is None else round(float(g["auc"]), 4),
+             g["bucket"], STAKE_UNITS, 0.0, ledger._lead_min(r, kick, now=now), GAP_CATEGORY,
+             g["status"] + (f"; {BOOK_FAIR}" if g["book_fair"] else ""), _num(r.get("hit_prob")),
+             round(g["fair_over"], 4), r.get("consensus_books") or 0))
+        ledger._stamp_team(sconn, cur, r)
+        n += cur.rowcount
+    sconn.commit()
+    return n
+
+
+def likely_pick(result: dict, sport: str, now=None) -> tuple:
+    """``(row, "")`` — the Likely Pick of the Day on this build's one board — or ``(None, why there is none)``."""
+    from . import ledger, potd
+    now = _clock(now)
+    today = potd.slate_day(now)
+    if potd.off_day(sport, today):
+        return None, "not a day this league names a pick"
+    rows = [r for r in (result.get("likely_board") or {}).get("rows") or [] if isinstance(r, dict)]
+    if not rows:
+        return None, "the one board is empty"
+    kick = ledger._kickoff_map(result)
+    for r in rows:
+        try:
+            odds = int(r.get("odds"))
+        except (TypeError, ValueError):
+            continue
+        if not POTD_MIN_ODDS <= odds <= POTD_MAX_ODDS or abs(odds) < 100 or not _is_main(r.get("book")):
+            continue
+        if r.get("reserve") or r.get("tier") not in ("top", "strong", "look") or r.get("model_prob") is None:
+            continue
+        day = potd._row_day(r)
+        if len(day) == 10 and day[4] == "-" and day != today:
+            continue
+        if potd._started(r, now) or ledger.in_play_reason(r, kick, now=now, strict=True):
+            continue
+        return r, ""
+    return None, f"nothing on the one board at {POTD_MIN_ODDS}..+{POTD_MAX_ODDS} at FanDuel or DraftKings"
+
+
+def log_likely_pick(sconn, result: dict, sport: str, now=None) -> int:
+    """Write the day's Likely Pick of the Day if this league has none yet today. Returns rows written (0 or 1)."""
+    from . import ledger, potd
+    now = _clock(now)
+    pick, _why = likely_pick(result, sport, now)
+    if pick is None:
+        return 0
+    today = potd.slate_day(now)
+    if sconn.execute("SELECT 1 FROM bets WHERE category=? AND sport=? AND game_day=? LIMIT 1",
+                     (POTD_CATEGORY, sport, today)).fetchone():
+        return 0
+    row = dict(pick)
+    row.setdefault("game_date", today)
+    return ledger.log_most_likely(
+        sconn, {"sport": sport, "date": result.get("date") or "", "games": result.get("games") or [],
+                "most_likely": [row]},
+        flat_stake=STAKE_UNITS, depth=None, category=POTD_CATEGORY, grade_label=POTD_GRADE) or 0
+
+
+def journal(result: dict, sport: str, date: str = "", now=None) -> dict:
+    """Both logs for one build, in their own file. Never raises: a shadow log must not cost a board its journal.
+    ``date`` is the slate's label, as the build journals it (the payload's own when not given).
+    ``{"gap": n, "potd": n}``, or ``{"off": True}``, or ``{"error": "..."}``."""
+    if not on():
+        return {"off": True}
+    if not real_journal():
+        return {"off": True, "why": "the journal is a stand-in"}
+    try:
+        if date:
+            result = dict(result, date=date)
+        sconn = connect()
+        try:
+            got = {"gap": log_gaps(sconn, result, sport, now=now),
+                   "potd": log_likely_pick(sconn, result, sport, now=now)}
+        finally:
+            sconn.close()
+        return got
+    except Exception as exc:                                  # noqa: BLE001
+        return {"error": f"{type(exc).__name__}: {exc}"[:200]}
+
+
+def say(got: dict) -> str:
+    """One line for a build's log, or "" when there is nothing to say."""
+    if got.get("error"):
+        return f"⚠️  shadow book skipped: {got['error']}"
+    if got.get("gap") or got.get("potd"):
+        return (f"Shadow book: {got.get('gap', 0)} gap row(s)"
+                + (", the Likely Pick of the Day" if got.get("potd") else "") + " on paper (engine/shadowbook).")
+    return ""
+
+
+def settle_due(now: float | None = None, force: bool = False, hconn=None):
+    """Grade the shadow book's open rows with the journal's own settle pass, at most every SETTLE_EVERY_S (the last
+    run is kept in the shadow file's own config). Rows graded, or None when not due, switched off, never written, or
+    the journal is a stand-in. Its own chore beside the journal's settle pass (launch._run_autosettle), never inside
+    it, so the journal's pass and its timings are exactly what they were."""
+    if not on() or not real_journal():
+        return None
+    where = path()
+    if not where.exists():
+        return None
+    import time
+    from . import ledger
+    t = time.time() if now is None else float(now)
+    sconn = connect(where)
+    try:
+        last = _num(ledger.get_cfg(sconn, STATE_KEY))
+        if not force and last is not None and t - last < SETTLE_EVERY_S:
+            return None
+        # Stamped before the pass, so one that fails waits its turn rather than retrying every cycle.
+        ledger.set_cfg(sconn, STATE_KEY, t)
+        own_h = hconn is None
+        if own_h:
+            from . import db
+            hconn = db.connect()
+        try:
+            with ledger.name_index():
+                return ledger.settle_from_history(sconn, hconn)
+        finally:
+            if own_h:
+                hconn.close()
+            ledger.take_grade_parts()
+    finally:
+        sconn.close()
+
+
+# ── the read (homecheck.py shadow) ──────────────────────────────────────────────────────────────────────────────
+
+AUC_BANDS = ((0.70, None, "AUC 0.70+"), (0.60, 0.70, "AUC 0.60-0.70"), (None, 0.60, "under 0.60 or none"))
+
+
+def _auc_band(auc) -> str:
+    a = _num(auc)
+    for lo, hi, label in AUC_BANDS:
+        if (lo is None or (a is not None and a >= lo)) and (hi is None or a is None or a < hi):
+            return label
+    return AUC_BANDS[-1][2]
+
+
+def _line(label: str, s: dict) -> str:
+    from .scoreboard import bets_line
+    return bets_line(label, s)
+
+
+def _settled(conn, category: str) -> list:
+    return conn.execute("SELECT * FROM bets WHERE category=? AND status IN ('won','lost','push') ORDER BY id",
+                        (category,)).fetchall()
+
+
+def gap_report(sconn) -> list:
+    """The gap log by league: each bucket, each bucket by what the board did, and the positive buckets by the
+    market's AUC."""
+    from .scoreboard import summarize
+    rows = _settled(sconn, GAP_CATEGORY)
+    opened = sconn.execute("SELECT COUNT(*) FROM bets WHERE category=? AND status='open'",
+                           (GAP_CATEGORY,)).fetchone()[0]
+    out = ["", "GAP LOG (shadow book, category gap): our chance less the market's fair, the brief's 4.6 buckets",
+           f"  settled {len(rows)}, open {opened}"]
+    if not rows:
+        return out + ["  nothing settled yet"]
+    for sport in sorted({str(r["sport"]) for r in rows}):
+        mine = [r for r in rows if r["sport"] == sport]
+        out.append(f"  {sport.upper()}")
+        for _lo, _hi, label in GAP_BUCKETS:
+            part = [r for r in mine if r["grade"] == label]
+            s = summarize(part)
+            if not s["n"]:
+                continue
+            out.append(_line(f"    {label}", s))
+            for status in (SHOWN, PASSED, UNRANKED):
+                sub = [r for r in part if str(r["evidence"] or "").split(";")[0].strip() == status]
+                ss = summarize(sub)
+                if ss["n"]:
+                    out.append(_line(f"      {status}", ss))
+        for _lo, _hi, band in AUC_BANDS:
+            pos = [r for r in mine if r["grade"] in ("0 to +5", "+5 to +10") and _auc_band(r["confidence"]) == band]
+            s = summarize(pos)
+            if s["n"]:
+                out.append(_line(f"    0 to +10, {band}", s))
+    return out
+
+
+def potd_report(sconn, mconn=None) -> list:
+    """The Likely Pick of the Day by league, beside the Pick of the Day on the same days (from the journal)."""
+    from .scoreboard import summarize
+    from .ledger import day_expr
+    rows = _settled(sconn, POTD_CATEGORY)
+    out = ["", f"LIKELY PICK OF THE DAY (shadow book, category {POTD_CATEGORY}; {POTD_MIN_ODDS}..+{POTD_MAX_ODDS} at "
+               "FanDuel or DraftKings, one unit)"]
+    if not rows:
+        return out + ["  nothing settled yet"]
+    for sport in sorted({str(r["sport"]) for r in rows}):
+        mine = [r for r in rows if r["sport"] == sport]
+        out.append(_line(f"  {sport.upper()} likely ({len(mine)} days)", summarize(mine)))
+        if mconn is not None:
+            days = sorted({str(r["game_day"] or "") for r in mine if r["game_day"]})
+            if days:
+                marks = ",".join("?" * len(days))
+                cur = mconn.execute(f"SELECT * FROM bets WHERE category='potd' AND lower(sport)=? "
+                                    f"AND status IN ('won','lost','push') AND {day_expr()} IN ({marks})",
+                                    (sport, *days))
+                out.append(_line(f"  {sport.upper()} the POTD, same days", summarize(cur.fetchall())))
+    return out
+
+
+#: The one board's tiers, best first, as the journal's ``board`` book grades them; a Most Likely row comes after.
+_TIER_RANK = {"Top pick": 0, "Strong": 1, "Worth a look": 2}
+
+
+def backtest(mconn) -> list:
+    """The Likely Pick of the Day's rule replayed on the journal's own Most Likely history: for each league and game
+    day, the settled ``board`` and Most Likely rows priced in the band at FanDuel or DraftKings, best tier first, then
+    our chance, then the earliest journaled; the first of them is the day's pick. Beside it, the Pick of the Day on
+    the same days and on all of its own. A replay of the day's best row, not of the first build that named one: the
+    matchup's strength is not journaled, and a row journaled late in the day competes with the morning's."""
+    from .odds import is_main_book
+    from .scoreboard import summarize
+    from .ledger import day_expr
+    out = ["", f"LIKELY PICK OF THE DAY, REPLAYED ON THE JOURNAL ({POTD_MIN_ODDS}..+{POTD_MAX_ODDS}, FanDuel or "
+               "DraftKings; best tier, then our chance)"]
+    have = {r[1] for r in mconn.execute("PRAGMA table_info(bets)")}
+    if "game_day" not in have:
+        return out + ["  the journal has no game_day column"]
+    day = day_expr()
+    rows = mconn.execute(
+        f"SELECT *, {day} AS dday FROM bets WHERE category IN ('board','likely','likely_live') "
+        f"AND status IN ('won','lost','push') AND odds BETWEEN ? AND ? AND odds NOT BETWEEN -99 AND 99",
+        (POTD_MIN_ODDS, POTD_MAX_ODDS)).fetchall()
+    best: dict = {}
+    for r in rows:
+        if not is_main_book(r["book"]):
+            continue
+        key = (str(r["sport"]).lower(), str(r["dday"] or ""))
+        rank = (_TIER_RANK.get(str(r["grade"] or ""), 3) if r["category"] == "board" else 3,
+                -float(r["hit_prob"] or 0.0), str(r["ts"] or ""), r["id"])
+        if key[1] and (key not in best or rank < best[key][0]):
+            best[key] = (rank, r)
+    if not best:
+        return out + ["  no settled Most Likely row in the band"]
+    for sport in sorted({k[0] for k in best}):
+        picks = [v[1] for k, v in best.items() if k[0] == sport]
+        days = sorted({k[1] for k in best if k[0] == sport})
+        out.append(_line(f"  {sport.upper()} replayed ({len(days)} days)", summarize(picks)))
+        marks = ",".join("?" * len(days))
+        same = mconn.execute(f"SELECT * FROM bets WHERE category='potd' AND lower(sport)=? "
+                             f"AND status IN ('won','lost','push') AND {day} IN ({marks})", (sport, *days)).fetchall()
+        out.append(_line(f"  {sport.upper()} the POTD, same days", summarize(same)))
+        every = mconn.execute("SELECT * FROM bets WHERE category='potd' AND lower(sport)=? "
+                              "AND status IN ('won','lost','push')", (sport,)).fetchall()
+        out.append(_line(f"  {sport.upper()} the POTD, all its days", summarize(every)))
+    return out
+
+
+def report(sconn=None, mconn=None) -> list:
+    """`homecheck.py shadow`: the gap log, the Likely Pick of the Day beside the Pick of the Day, and the replay."""
+    out = []
+    if sconn is not None:
+        out += gap_report(sconn) + potd_report(sconn, mconn)
+    else:
+        out += ["", f"SHADOW BOOK: {path()} is not there yet (the boards write it from this push on)"]
+    if mconn is not None:
+        out += backtest(mconn)
+    return out

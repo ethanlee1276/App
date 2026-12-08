@@ -29532,6 +29532,7 @@ Each prints what it measured and changes nothing. Run on the box as
 - `python3 homecheck.py nba` — NBA: season labels and props graded off 0 minutes
 - `python3 homecheck.py exchange` — KX-2: Kalshi ticker shapes (FETCHES; run as the build user)
 - `python3 homecheck.py scoreboard` — SCOREBOARD: wins above price by product, league, window and band (long; step 1106, docs/RUN_NEXT.md 00v)
+- `python3 homecheck.py shadow` — SHADOW: the audit's shadow book (gap log, Likely Pick of the Day) and the replay on the journal (step 1107, docs/RUN_NEXT.md 00v)
 
 Only if `homecheck.py nba` finds wrong season labels (this one changes the
 history database; run it once without `--apply` first, it prints what it

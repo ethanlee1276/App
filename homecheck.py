@@ -29,6 +29,7 @@ a reading one.
     python3 homecheck.py weather       # WEATHER: did the forecast reach the games and numbers?
     python3 homecheck.py head          # which commit this box is running
     python3 homecheck.py scoreboard    # SCOREBOARD: wins above price, every product (long; not in `all`)
+    python3 homecheck.py shadow        # SHADOW: the gap log and the Likely Pick of the Day (not in `all`)
     python3 homecheck.py all           # every read-only check, in order
 
 Each check prints a header and then its own lines, so the whole output
@@ -1252,6 +1253,32 @@ def scoreboard(conn=None, now=None) -> list:
             conn.close()
 
 
+def shadow(sconn=None, mconn=None) -> list:
+    """SHADOW (docs/QELLYS_FULL_AUDIT_PROMPT.md sections 1.2, 4.6 and 6): the audit's shadow book (engine/shadowbook,
+    its own file beside the journal) — the gap log by bucket, by what the board did and by the market's AUC; the
+    Likely Pick of the Day beside the Pick of the Day; and that rule replayed on the journal's Most Likely history.
+    Both files read-only. Its own command, not part of `all`."""
+    import sqlite3
+    from engine import shadowbook as _sh
+    own_s, own_m = sconn is None, mconn is None
+    if own_m:
+        mconn, _why = _journal_ro()
+    if own_s and _sh.path().exists():
+        try:
+            sconn = sqlite3.connect(f"file:{_sh.path()}?mode=ro", uri=True)
+            sconn.row_factory = sqlite3.Row
+        except Exception:                                    # noqa: BLE001
+            sconn = None
+    try:
+        return ["SHADOW — the audit's shadow book (gap log, Likely Pick of the Day) and the replay"] + \
+            _sh.report(sconn, mconn)
+    finally:
+        if own_s and sconn is not None:
+            sconn.close()
+        if own_m and mconn is not None:
+            mconn.close()
+
+
 CHECKS = {
     "head": (head, "which commit this box is running", True),
     "filler": (filler, "FILLER: game rows at -110 with no book", True),
@@ -1282,6 +1309,8 @@ CHECKS = {
                            "run as the build user)", False),
     "scoreboard": (scoreboard, "SCOREBOARD: wins above price by product, "
                                "league, window and band (long)", False),
+    "shadow": (shadow, "SHADOW: the audit's shadow book (gap log, Likely Pick of "
+                       "the Day) and the replay", False),
 }
 
 

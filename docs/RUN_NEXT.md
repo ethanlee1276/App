@@ -12,9 +12,11 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-8 December (night, latest): THE AUDIT'S SCOREBOARD, ONE COMMAND (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1; the
-plan is docs/AUDIT_2026-12_PLAN.md). Once this push is on the box, run section 00v below and paste the whole file back;
-nothing in the audit is tuned before it is read.
+8 December (night, latest): THE AUDIT'S SCOREBOARD AND SHADOW BOOK, TWO COMMANDS (docs/QELLYS_FULL_AUDIT_PROMPT.md
+section 1; the plan is docs/AUDIT_2026-12_PLAN.md). Once this push is on the box, run section 00v below and paste both
+files back; nothing in the audit is tuned before they are read. From this push on every board also writes the audit's
+shadow book (data/shadow.db, engine/shadowbook): the gap log and a Likely Pick of the Day, on paper in their own file,
+graded every three hours by the same settle pass. Nothing a reader sees changes; QB_SHADOW_BOOK=off stops it.
 
 8 December (evening, latest): HOCKEY'S LINE MATCHUPS ARE MEASURED (engine/nhlmatchups, every Wednesday off
 the shift charts the box keeps thirty days). Read weekly.nhlmatchups.last after Wednesday's run: a line
@@ -832,7 +834,7 @@ Or the race check through the catch-up:
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
 ```
 
-## 00v. Once this push is on the box: the audit's scoreboard, every product's wins above price (step 1106)
+## 00v. Once this push is on the box: the audit's scoreboard and shadow book (steps 1106, 1107)
 
 The December audit (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1) starts from one table, and nothing is tuned before
 it is read. Read-only, about a minute, and long: every league, three windows (7 days, 30 days, the record) and every
@@ -847,6 +849,14 @@ above price) with its 95% interval, the posted price's break-even and +BE (hit l
 Record's "the price said" is: a hit rate equal to it is about break-even, one equal to fair loses the vig), units,
 ROI and CLV, then the same by price band. Each kind of ticket reads its hits, its legs, what independent legs would
 have hit, the joint we claimed, and its units split between a book's quote and our take price (not money).
+
+Then the shadow book (step 1107): the Likely Pick of the Day replayed on the journal's Most Likely history, beside
+the Pick of the Day, which is what section 6 reads first. Its other two parts (the gap log and the Likely Pick of the
+Day going forward, engine/shadowbook) fill from this push on; run it again in a week for those. Read-only, seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py shadow > /tmp/shadow.txt 2>&1; echo "exit $?"; cat /tmp/shadow.txt
+```
 
 ## 00u. Optional, any time: the pass-rate read against our real picks (step AIS)
 

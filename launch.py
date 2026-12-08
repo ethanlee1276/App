@@ -3818,6 +3818,15 @@ def _run_autosettle(force: bool = False) -> None:
         settle_open(force=force, log=print if _chores_in_process() else _mem_log)
     except Exception as exc:  # noqa: BLE001 — chores must never take the site down
         print(f"  ⚠️  auto-settle failed: {exc}")
+    # THE AUDIT'S SHADOW BOOK (engine/shadowbook): its own file beside the journal, graded by the same settle pass
+    # at most every three hours, beside the journal's pass and never inside it.
+    try:
+        from engine import shadowbook as _shadow
+        _n = _shadow.settle_due(force=force)
+        if _n:
+            print(f"  Shadow book: {_n} row(s) graded (engine/shadowbook).")
+    except Exception as exc:  # noqa: BLE001 — chores must never take the site down
+        print(f"  ⚠️  shadow book grade skipped: {exc}")
 
 
 def why_live(sport: str = "mlb") -> None:

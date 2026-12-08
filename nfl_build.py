@@ -2053,6 +2053,12 @@ def main() -> None:
             _n = _lb_held(lconn, result, "nfl", result.get("date", ""))
             if _n:
                 print(f"Most Likely board (held back): {_n} row(s) journaled on paper.")
+            # THE AUDIT'S SHADOW BOOK (engine/shadowbook): the gap log and the Likely Pick of the Day, in their own
+            # file beside the journal, so nothing shown, staked or fitted reads them.
+            from engine import shadowbook as _shadow
+            _sh_said = _shadow.say(_shadow.journal(result, "nfl", result.get("date", "")))
+            if _sh_said:
+                print(_sh_said)
             # Yardage-market flags settle from the weekly stats that
             # maintenance ingests daily in season (Aug–Feb).
             #

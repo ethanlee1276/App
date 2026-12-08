@@ -1321,6 +1321,12 @@ def journal(out: dict, date: str) -> None:
     nm = ledger.log_prop_near_misses(lconn, {"sport": SPORT, "date": date, "games": out.get("games"),
                                              "recommendations": out.get("recommendations") or []})
     lb = likelyboard.journal(lconn, out, SPORT, date)
+    # THE AUDIT'S SHADOW BOOK (engine/shadowbook): the gap log and the Likely Pick of the Day, in their own file
+    # beside the journal, so nothing shown, staked or fitted reads them.
+    from engine import shadowbook
+    sh = shadowbook.say(shadowbook.journal(out, SPORT, date))
+    if sh:
+        print(sh)
     potd = ledger.log_pick_of_the_day(lconn, out.get("pick_of_the_day") or {})
     # The goal-scorer picks (Long Shots, engine/nhl/scorers), on paper at 0.1u like the football and basketball
     # long shots; graded off his goals in the box score (anytime_goal, over 0.5).
