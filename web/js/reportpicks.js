@@ -222,8 +222,8 @@ function rpSgpxTodayHTML(d) {
   return `<section class="rpk-top rpk-sgpx-today" aria-label="SGPX parlays today">
     <h4 class="rpk-top-h">SGPX parlays<span>our strongest picks from different games, combined</span></h4>
     ${rows.map(({ e, k, t, n }) => `<button type="button" class="rpk-top-row" data-rpk-tab="sgpx">
-        <span class="rpk-top-game">${escapeHtml(rpSgpxTitle(e, k, n))} · ${escapeHtml(e.day ? `Across ${e.label}’s kickoff windows`
-          : `kickoff ${e.label}`)}</span>
+        <span class="rpk-top-game">${escapeHtml(rpSgpxTitle(e, k, n))} · ${escapeHtml(e.day ? `Across ${e.label}’s ${startWord(state.sport).replace(" ", "-")} windows`
+          : `${startWord(state.sport)} ${e.label}`)}</span>
         <span class="rpk-top-legs">${(t.legs || []).map((l) => rpBetWords(l)).join(" + ")}</span>
         <span class="rpk-top-p"><b>${Math.round(100 * Number(t.joint))}%</b> by our numbers${t.take_words
           ? ` · take it at ${escapeHtml(t.take_words)} or better` : ""}</span>

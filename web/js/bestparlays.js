@@ -183,8 +183,10 @@ function bpSgpxCardHTML(row, n) {
   const { e, k, t } = row;
   const title = `SGPX ${e.day ? "day " : ""}${bpSgpxWord(e, k)} ${row.n}`;
   // A day ticket says what it is (Ethan, 8 December: "I'm just confused on what they are"): its legs span the day's
-  // kickoff windows and it posts with the first, so a later game's legs are picked before that game posts its own.
-  const where = e.day ? `Across ${e.label}’s kickoff windows · posted with the first` : `Kickoff ${e.label}`;
+  // start windows and it posts with the first, so a later game's legs are picked before that game posts its own.
+  const sw = startWord(state.sport);
+  const where = e.day ? `Across ${e.label}’s ${sw.replace(" ", "-")} windows · posted with the first`
+    : `${sw[0].toUpperCase()}${sw.slice(1)} ${e.label}`;
   const ob = t.one_book || {};
   return `<article class="bp-card">
     <div class="bp-head">
@@ -308,7 +310,7 @@ async function renderBestParlays() {
       k === sgSize}">${escapeHtml(label)} <span>${n}</span></button>`).join("");
   const sgpx = sg.length
     ? `<div class="bp-size-row" role="group" aria-label="SGPX parlay size">${sgChips}</div>
-       <p class="bp-lead">Our strongest picks from different games, combined, the two-leg and the three-leg tickets each ranked on their own: a kickoff window’s tickets post once its games have posted their picks, the day’s with its first games. One book that has every leg first, then our chance of the whole ticket.</p>
+       <p class="bp-lead">Our strongest picks from different games, combined, the two-leg and the three-leg tickets each ranked on their own: a ${startWord(state.sport).replace(" ", "-")} window’s tickets post once its games have posted their picks, the day’s with its first games. One book that has every leg first, then our chance of the whole ticket.</p>
        ${sg.map((r, i) => bpSgpxCardHTML(r, i + 1)).join("")}`
     : "";
   const al2 = bpAllRows(d, "twos"), al3 = bpAllRows(d, "threes");

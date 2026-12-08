@@ -2010,6 +2010,8 @@ function escapeHtml(s) {
    and the number in another. Both take an explicit plural for the words
    English does not form by adding s (loss/losses), so nothing has to
    guess. */
+// A game's start in its league's word (8 December 2026: SGPX reached hockey and basketball, which have no kickoff).
+const startWord = (sp) => ({ nfl: "kickoff", cfb: "kickoff", nhl: "puck drop", mlb: "first pitch" })[sp] || "tip-off";
 function pluralWord(n, one, many) {
   return Number(n) === 1 ? one : (many || one + "s");
 }
@@ -7855,7 +7857,7 @@ function renderGames() {
     const when = new Date(up.date + "T12:00:00");
     const label = isNaN(when) ? up.date : when.toLocaleDateString(undefined,
       { weekday: "long", month: "short", day: "numeric" });
-    upEl.innerHTML = `${icon("calendar", 14)} No games today — this is the next slate, <b>${escapeHtml(label)}</b> (${games.length} game${games.length === 1 ? "" : "s"}). Lines firm up as kickoff nears.`;
+    upEl.innerHTML = `${icon("calendar", 14)} No games today — this is the next slate, <b>${escapeHtml(label)}</b> (${games.length} game${games.length === 1 ? "" : "s"}). Lines firm up as ${startWord(state.sport)} nears.`;
     upEl.style.display = "";
   } else if (upEl) {
     upEl.style.display = "none";
