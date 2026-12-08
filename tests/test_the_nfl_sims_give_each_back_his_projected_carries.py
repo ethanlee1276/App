@@ -66,7 +66,8 @@ def test_an_nfl_side_s_calls_start_where_they_settle():
         settled = sum(x[o] for x in seen[-3:]) / 3
         old = _logit(m.drop_target[o]) - S.DROP_LEAN
         assert abs(start[o] - settled) < 0.15, (o, start[o], settled)        # DROP_LEAN's start: 0.24-0.55 off
-        assert abs(start[o] - settled) < abs(old - settled), (o, start[o], old, settled)
+        # nearer than DROP_LEAN's start by a margin (measured: 0.23 and 0.55 nearer at this price)
+        assert abs(start[o] - settled) + 0.1 < abs(old - settled), (o, start[o], old, settled)
 
 
 def test_college_keeps_its_start_and_its_solve():
