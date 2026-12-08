@@ -1120,7 +1120,11 @@ const PARLAY_RATE_FLOOR = 10;
    two-leg parlays that first used these left the page 2026-11-16). Even
    money is spelled −100, as engine/parlays.decimal_to_american spells it. */
 const tlAmerican = (dec) => (dec > 2 ? Math.round((dec - 1) * 100) : -Math.round(100 / (dec - 1)));
-const tlUnits = (x) => trueMinus(`${x >= 0 ? "+" : ""}${(x || 0).toFixed(2)}u`);
+// A net that rounds to nothing carries no sign ("0.00u", never "+0.00u" or "−0.00u").
+const tlUnits = (x) => {
+  const r = Math.round((Number(x) || 0) * 100) / 100;
+  return trueMinus(`${r > 0 ? "+" : ""}${(r === 0 ? 0 : r).toFixed(2)}u`);
+};
 
 /* PARLAYS FOR THIS GAME, LEAGUE BY LEAGUE (parlayledger.game_parlay_record,
    2026-11-16). Ethan: "you did not put the 'parlays for this game' on the record
@@ -1303,7 +1307,7 @@ function gpBlockHTML(b, kind, sport) {
     parlay stays as it was posted.</p>` : "";
   const markets = (b.markets || []).map((m) => `<div class="rec-row flush tight">
       <span class="rr-what">${escapeHtml(marketWord(m.market))}</span>
-      <span><b>${m.won} of ${m.graded}</b> legs hit · ${Math.round((100 * m.won) / m.graded)}%${
+      <span><b>${m.won} of ${m.graded}</b> ${pluralWord(m.graded, "leg")} hit · ${Math.round((100 * m.won) / m.graded)}%${
         m.chance != null ? ` <span class="rr-mute">(we gave ${Math.round(m.chance * 100)}%)</span>` : ""}</span></div>`).join("");
   /* THE NEWEST TICKETS, SETTLED AS THE SCREENSHOT DRAWS THEM (step ACC; app.js settledTicketHTML): the game,
      how the ticket went and its legs' tally, the units at the price the record took, then each leg in its box,
