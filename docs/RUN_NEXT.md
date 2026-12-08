@@ -12,6 +12,17 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+8 December (afternoon, later): the scheduled checks read the live site (engine/livecheck, every heartbeat part has a
+rule in RULES and tests/test_the_live_check_reads_every_part.py fails on a part with none); the box writes the same
+list into its heartbeat (`problems`) beside each feed's age (`feeds`), and the Status page leads with both. The
+nightly and weekly triggers' prompts were rewritten to match docs/ROUTINES.md (the nightly: whole suite, every browser
+file, Lighthouse, the live check, fix in code). Left for the box, said to Ethan: the data disk had 6.7 GB free at
+12:55Z with history.db at 10.7 GB (6.5 GB on 1 November) and deploy/backup.sh keeping three compressed history copies
+(QB_BACKUP_KEEP_HISTORY=2 in /etc/qellys/env, or a larger disk); the one-processor box runs at load 3, so the deep
+refit's round of 2 December still owed nfl, cfb, nba, cbb and nfl_props on the 8th (fifty minutes a night, college
+basketball's fitters longer than that). Gate 1226 and 1228 failed on the timing test only
+(test_every_answer_says_where_its_time_went): it spins by its own processor time now (2334a42a).
+
 8 December (afternoon): ESPN's JSON readers ask site.web.api when site.api refuses (engine/sources/fetch.py
 fetch_json; the Injuries & News boards had been six days old), the NHL's starting goalies send no agent of ours (never
 read before), live with 1227 (87f44f46). The final score tracker now checks every score a game showed, not only our
