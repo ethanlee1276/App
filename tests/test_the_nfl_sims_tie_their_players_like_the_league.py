@@ -110,7 +110,8 @@ def test_the_pass_call_follows_the_leagues_by_quarter_and_score():
         if n >= 600:
             seen += 1
             # 0.06, or three and a half of a small cell's own noise (600-800 calls: 0.018-0.02; since VERSION 21
-            # the first half's side behind by 17 or more read 0.62-0.66 of 660-790 calls, the league's 0.60)
+            # the first half's side behind by 17 or more read 0.62-0.66 of 660-790 calls, the league's 0.60; at
+            # VERSION 29 0.663 of 800 here and 0.618 of 4,796 on 6,000 games, so its cell was moved by the gap)
             se = (LEAGUE[qn][b] * (1.0 - LEAGUE[qn][b]) / n) ** 0.5
             assert abs(k / n - LEAGUE[qn][b]) < max(0.06, 3.5 * se), (qn, b, k / n, LEAGUE[qn][b], n)
     assert seen >= 12, seen

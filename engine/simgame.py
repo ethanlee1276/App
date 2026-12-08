@@ -498,8 +498,10 @@ ODDS_OPEN, ODDS_RED, ODDS_GOAL, ODDS_LONG = 0.85, 1.15, 1.55, 1.08
 #: each offence's day (VERSION 17, three rounds on 6,000 games each), where the later versions had let cells drift
 #: (ahead by 17 or more in the first half 59-62% against the league's 54%, level in the fourth 64% against 59.5%):
 #: every cell within 0.021 on 6,000 fresh games. (The calibration sets a side's whole pass rate from its passer's
-#: attempts, so the table moves only its shape by quarter and score.)
-SCRIPT = ((0.08, -0.01, -0.11, -0.17, -0.19, -0.23, -0.38),
+#: attempts, so the table moves only its shape by quarter and score.) Read again at VERSION 29 (8 December, 6,000
+#: games at spreads of 3 and 9; scratch script/cells.py): every cell within 0.035, most a point or two over, the first
+#: half's side behind by 17 or more 0.618 (the league's 0.599), its cell moved by the gap (0.08 to 0.0: 0.609).
+SCRIPT = ((0.0, -0.01, -0.11, -0.17, -0.19, -0.23, -0.38),
           (0.39, 0.13, -0.1, -0.17, -0.22, -0.37, 0.25),
           (0.4, 0.72, -0.1, -0.03, 0.04, -0.51, -0.69))
 #: College keeps the table it had (the refit is the NFL's own; no college game has measured one).
