@@ -283,10 +283,13 @@ async function renderSimple(opts = {}) {
     host.innerHTML = `<div class="sf"><div class="sf-intro"><h2 class="sf-h">The best right now</h2>
       <p class="sf-sub">Loading every league’s best parlays and picks…</p></div></div>`;
   }
+  // The day's Top Pick beside the feed, not after it (app.js switchView asked for it as the view opened).
+  const topAsk = opts.background ? null : sfTopPickHTML();
   const got = await sfLoad(!!opts.force);
   if (state.view !== "simple" && !opts.background) return;
   const feed = got.data;
   if (!feed) {
+    sfDrawn();
     host.innerHTML = `<div class="sf">${got.failed && typeof outageHTML === "function"
       ? outageHTML("the feed", "simple_feed.json")
       : `<div class="empty-slate"><div class="es-icon">${icon("trophy", 30)}</div>
@@ -312,7 +315,7 @@ async function renderSimple(opts = {}) {
   _sf.order = order;
   _sf.bets = [];
   _sf.seen = sig;
-  const top = await sfTopPickHTML();
+  const top = await (topAsk || sfTopPickHTML());
   const first = _sf.order.slice(0, Math.max(SF_PAGE, opts.keep ? _sf.shown : 0));
   _sf.shown = first.length;
   const empty = !locked && !_sf.order.length;
@@ -332,6 +335,12 @@ async function renderSimple(opts = {}) {
   sfFillBets(host);
   sfWatchEnd(host);
   sfArm();
+  sfDrawn();
+}
+
+/* The feed is on screen: the league's board, held behind it at start (app.js boardAfterFeed), may load now. */
+function sfDrawn() {
+  try { window.dispatchEvent(new Event("qb:simple-drawn")); } catch (e) { /* an old browser: its timer lets it go */ }
 }
 
 /* An empty feed says when the next one fills it: the next game anywhere, and the next parlays to post. */

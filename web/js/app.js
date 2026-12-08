@@ -2558,6 +2558,22 @@ let _loadInFlight = null;
 let _loadKey = "";
 let _loadAt = 0;
 
+/* The board's first load, held behind the Simplified View's feed (the boot block, "THE FEED FIRST"). */
+const FEED_FIRST_MS = 4000;
+function boardAfterFeed() {
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    removeEventListener("qb:simple-drawn", go);
+    removeEventListener("hashchange", go);
+    load();
+  };
+  addEventListener("qb:simple-drawn", go);
+  addEventListener("hashchange", go);
+  setTimeout(go, FEED_FIRST_MS);
+}
+
 async function load(quiet = false) {
   const key = [state.sport, state.minConf, state.minEdge, state.maxJuice].join("|");
   if (_loadInFlight && _loadKey === key && Date.now() - _loadAt < LOAD_JOIN_MS) {
@@ -24537,7 +24553,8 @@ function _switchViewNow(name, push, dir) {
   if (name === "reportpicks") renderReportPicks();
   if (name === "bestparlays") renderBestParlays();
   if (name === "props") renderProps();
-  if (name === "simple") renderSimple();
+  // The day's Top Pick heads the feed: asked for now, beside the feed, not after it (8 December 2026).
+  if (name === "simple") { loadTopPickOnce(); renderSimple(); }
   if (name === "sim") renderSim();
   if (name === "rosters") renderRosters();
   if (name === "injuries") renderInjuries();
@@ -27456,8 +27473,12 @@ renderStandingRecord();
 initMasthead();
 // The launcher row needs no board: drawn now, it is in the first frame
 // rather than landing on top of the page when the board does.
+// THE FEED FIRST (8 December 2026; Ethan: "the simple page takes a while to load"). The Simplified View opens on its
+// feed, which reads no league's board, and the board (its light copy, then the whole of it, then a page drawn out of
+// sight) was fetched and drawn beside the feed on the same slow box and the same phone. In that view it waits for the
+// feed to draw (js/simple.js says so), for a reader leaving the feed, or a few seconds, whichever comes first.
 renderQuickTools();
-load();
+if (state.view === "simple") boardAfterFeed(); else load();
 // The first screen is drawn: lift the launch shimmer (boot.js `booting`).
 requestAnimationFrame(() => document.documentElement.classList.remove("booting"));
 // While the board is on its way: the date formatter, in a task of its own.

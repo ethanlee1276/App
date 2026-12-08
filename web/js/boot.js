@@ -352,6 +352,25 @@ var QB_EARLY_BOARD = null;
 try {
   (function () {
     if (!window.fetch || !/^\/(index\.html)?$/.test(location.pathname) || /[?&]static\b/.test(location.search)) return;
+    /* THE SIMPLIFIED VIEW'S FEED, ASKED FOR WITH THE PAGE (8 December 2026; Ethan: "the simple page takes a while to
+       load"). A reader in that view opens on the feed (app.js initialView), not on a league's board, so the feed is
+       asked for here instead, and its page's code and styles with it (js/simple.js, css/simple.css, which app.js
+       would only ask for once it had run). The view is this address's ?mode= or the one the reader keeps. */
+    var mode = (location.search.match(/[?&]mode=([a-z]+)/) || [])[1] || "";
+    if (!mode) { try { mode = localStorage.getItem("qb_mode") || ""; } catch (e) {} }
+    var hash = String(location.hash || "").replace("#", "");
+    if (mode === "simple" && (!hash || hash === "recommended" || hash === "simple")) {
+      var feedName = "simple_feed.json";
+      var feed = fetch("/api/board/" + feedName);
+      feed.catch(function () {});
+      QB_EARLY_BOARD = { name: feedName, ask: feed };
+      [["js/simple.js", "script"], ["css/simple.css", "style"]].forEach(function (f) {
+        var l = document.createElement("link");
+        l.rel = "preload"; l.href = f[0]; l.as = f[1];
+        document.head.appendChild(l);
+      });
+      return;
+    }
     var light = { nfl: "recommendations_picks.json", mlb: "mlb_recommendations_picks.json", nba: "nba_picks.json",
                   wnba: "wnba_picks.json", cfb: "cfb_picks.json", nhl: "nhl_picks.json",
                   cbb: "cbb_picks.json" };

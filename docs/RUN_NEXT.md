@@ -12,6 +12,13 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+8 December (evening, later): THE SIMPLE PAGE OPENS FASTER (Ethan: "the simple page takes a while to load").
+It waited in a row: js/simple.js, then simple_feed.json, then day_top_pick.json, while app.js loaded and
+drew a league board the view never shows. boot.js now asks for the feed (QB_EARLY_BOARD, name simple_feed.json)
+and preloads js/simple.js and css/simple.css when the reader's view is Simple (?mode= or qb_mode);
+switchView starts the Top Pick as the view opens; renderSimple asks for both at once; and the board's load()
+waits for the feed's first draw (qb:simple-drawn) or 4 s (app.js boardAfterFeed). Nothing to run on the box.
+
 8 December (evening): THE REPORT PICKS CALENDAR COUNTS ITS PARLAYS (Ethan, with a screenshot of it: "make sure
 the units from the sgp and sgpx are being put on the calander too, not just the specific picks").
 ledger.report_calendar adds parlayledger.ticket_calendar to each day: each game's parlays and the SGPX

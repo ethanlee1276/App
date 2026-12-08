@@ -129,7 +129,7 @@ def _passes(g: dict) -> bool:
 
 def test_the_page_is_hidden_until_drawn_and_never_left_blank():
     assert 'document.documentElement.classList.add("booting");' in BOOT
-    at = APP.index("\nrenderQuickTools();\nload();\n")
+    at = APP.index('\nrenderQuickTools();\nif (state.view === "simple") boardAfterFeed(); else load();\n')
     tail = APP[at:at + 300]
     assert 'requestAnimationFrame(() => document.documentElement.classList.remove("booting"));' in tail
     block = CSS[CSS.index("html.booting main > *"):]

@@ -254,7 +254,8 @@ def test_one_app_two_views():
     k = app.index("const WALL_OPEN")
     assert '"simple"' in app[k:app.index("];", k)]
     assert 'roomCall(renderSimple, "renderSimple", "js/simple.js", "css/simple.css", a)' in app
-    assert 'if (name === "simple") renderSimple();' in app
+    # …its day's Top Pick asked for as it opens, beside the feed (8 December 2026).
+    assert 'if (name === "simple") { loadTopPickOnce(); renderSimple(); }' in app
     # its home is the feed: a cold load, an empty address and the brand
     assert 'if (viewMode() === "simple" && (!h || h === "recommended")) { switchView("simple"); return; }' in app
     assert 'const home = viewMode() === "simple" ? "simple" : "recommended";' in app
@@ -406,6 +407,107 @@ def test_in_a_browser_a_reader_without_a_plan_sees_the_counts_and_the_plans():
 
 #: The cards js/simple.js draws at a time (SF_PAGE).
 SF_PAGE_JS = 10
+
+
+def test_the_feed_is_asked_for_with_the_page_and_the_board_waits_for_it():
+    """Ethan, 8 December 2026: "Also the simple page takes a while to load". The Simplified View opened on its feed,
+    but the page asked for the feed only once app.js had run and the view's own code had arrived, asked for the day's
+    Top Pick only once the feed had landed, and fetched and drew a league's whole board out of sight beside it. Now
+    boot.js asks for the feed and the view's code with the page, the Top Pick is asked for as the view opens, and the
+    board waits for the feed to draw (or a reader leaving it, or a few seconds)."""
+    boot = _read("web", "js", "boot.js")
+    app = _read("web", "js", "app.js")
+    simple = _read("web", "js", "simple.js")
+    i = boot.index("THE SIMPLIFIED VIEW'S FEED, ASKED FOR WITH THE PAGE")
+    block = boot[i:boot.index("return;", i)]
+    assert 'var feedName = "simple_feed.json";' in block and 'QB_EARLY_BOARD = { name: feedName, ask: feed };' in block
+    assert '[["js/simple.js", "script"], ["css/simple.css", "style"]]' in block and 'l.rel = "preload";' in block
+    assert 'localStorage.getItem("qb_mode")' in block and "[?&]mode=" in block
+    assert 'if (name === "simple") { loadTopPickOnce(); renderSimple(); }' in app
+    assert 'if (state.view === "simple") boardAfterFeed(); else load();' in app
+    after = app[app.index("function boardAfterFeed() {"):]
+    after = after[:after.index("\n}\n")]
+    for need in ('addEventListener("qb:simple-drawn", go);', 'addEventListener("hashchange", go);',
+                 "setTimeout(go, FEED_FIRST_MS);", "load();"):
+        assert need in after, need
+    assert "const FEED_FIRST_MS = 4000;" in app
+    assert "const topAsk = opts.background ? null : sfTopPickHTML();" in simple
+    assert simple.index("const topAsk") < simple.index("const got = await sfLoad(!!opts.force);")
+    assert 'window.dispatchEvent(new Event("qb:simple-drawn"))' in simple
+
+
+def test_in_a_browser_the_feed_comes_first():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        import playwright  # noqa: F401
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    import importlib
+    from playwright.sync_api import sync_playwright
+    rendercheck = importlib.import_module("rendercheck")
+    board = importlib.import_module("test_every_page_opens_clean")._board()
+    feed_body, board_body = json.dumps(_feed()), json.dumps(board)
+    spy = """(() => { window.__asks = []; const real = window.fetch.bind(window);
+      window.fetch = (u, o) => { const url = String((u && u.url) || u), at = performance.now();
+        const row = {url, at, done: null}; window.__asks.push(row);
+        // A slow network for the feed alone, so a Top Pick asked for after it would show.
+        const slow = url.includes('simple_feed.json');
+        const p = real(u, o).then((r) => (slow ? new Promise((res) => setTimeout(() => res(r), 800)) : r));
+        p.then(() => { row.done = performance.now(); }, () => {}); return p; };
+      addEventListener('qb:simple-drawn', () => { if (window.__drawn == null) window.__drawn = performance.now(); });
+    })();"""
+    srv, port = rendercheck._serve()
+    try:
+        with sync_playwright() as pw:
+            kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]}
+            if os.path.exists("/opt/pw-browsers/chromium"):
+                kw["executable_path"] = "/opt/pw-browsers/chromium"
+            browser = pw.chromium.launch(**kw)
+            try:
+                ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                                          service_workers="block")
+                page = ctx.new_page()
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)[:200]))
+                page.add_init_script(spy)
+                page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
+                for pat in ("**/api/recommendations*", "**/data/recommendations*.json*", "**/api/board/recommendations*"):
+                    page.route(pat, lambda r: r.fulfill(status=200, content_type="application/json", body=board_body))
+                for pat in ("**/data/simple_feed.json*", "**/api/board/simple_feed.json*"):
+                    page.route(pat, lambda r: r.fulfill(status=200, content_type="application/json", body=feed_body))
+                page.goto(f"http://127.0.0.1:{port}/index.html?mode=simple", wait_until="load")
+                page.wait_for_function("() => window.__drawn != null", timeout=20000)
+                page.wait_for_timeout(1500)
+                got = page.evaluate("""() => {
+                  const res = performance.getEntriesByType('resource');
+                  const ent = (part) => res.filter((e) => e.name.includes(part));
+                  const app = ent('/js/app.js')[0];
+                  return {asks: window.__asks.map((a) => [a.url.replace(location.origin, ''), a.at, a.done]),
+                          drawn: window.__drawn, appEnd: app ? app.responseEnd : null,
+                          roomJs: ent('/js/simple.js').map((e) => e.startTime),
+                          roomCss: ent('/css/simple.css').map((e) => e.startTime),
+                          cards: document.querySelectorAll('#view-simple .sf-card').length}; }""")
+                assert not errors, errors
+            finally:
+                browser.close()
+    finally:
+        srv.shutdown()
+    asks = got["asks"]
+    feed = [a for a in asks if "simple_feed.json" in a[0]]
+    top = [a for a in asks if "day_top_pick.json" in a[0]]
+    boards = [a for a in asks if "recommendations" in a[0]]
+    assert len(feed) == 1 and feed[0][0] == "/api/board/simple_feed.json", ("the feed, once, with the page", asks)
+    assert got["appEnd"] and feed[0][1] < got["appEnd"], ("asked before app.js has landed", feed, got["appEnd"])
+    assert got["roomJs"] and min(got["roomJs"]) < got["appEnd"], ("the view's code with the page", got)
+    assert got["roomCss"] and min(got["roomCss"]) < got["appEnd"], ("the view's styles with the page", got)
+    # As the view opens (app.js switchView), beside the feed: it waited for the feed to land first.
+    assert top and top[0][1] < feed[0][2], ("the Top Pick asked for before the slow feed lands", top, feed)
+    assert got["drawn"] >= feed[0][2], ("drawn once the feed is in", got["drawn"], feed)
+    assert boards and min(b[1] for b in boards) >= got["drawn"], ("the board waits for the feed to draw", boards, got)
+    assert got["cards"] >= 1, got
 
 
 if __name__ == "__main__":

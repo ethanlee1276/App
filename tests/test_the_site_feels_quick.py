@@ -523,7 +523,7 @@ def test_the_boot_reads_no_geometry_before_its_first_frame():
 
 
 def test_the_date_formatter_is_built_while_the_board_is_on_its_way():
-    at = APP.index("\nrenderQuickTools();\nload();\n")
+    at = APP.index('\nrenderQuickTools();\nif (state.view === "simple") boardAfterFeed(); else load();\n')
     tail = APP[at:at + 400]
     assert tail.index('classList.remove("booting")') < tail.index("setTimeout(warmDateFormat, 0);")
     assert 'formatGameDate("2026-01-01")' in _fn("warmDateFormat")
