@@ -214,7 +214,8 @@ def test_report_picks_draws_its_finished_games_so():
 
 
 def test_the_record_draws_its_newest_tickets_so():
-    assert 'if (typeof settledTicketHTML === "function") return settled(t);' in RECORD
+    # One drawer for a card's newest tickets and a tapped calendar day's (record.js gpSettledTicketHTML, 8 December).
+    assert 'if (typeof settledTicketHTML === "function") return gpSettledTicketHTML(t, kind, sport);' in RECORD
     assert "{ sport, home, away, final: t.final || null, date: day });" in RECORD
     assert "units: t.pnl_units, note: t.chance != null ? `we gave it ${Math.round(t.chance * 100)}%` : \"\"," in RECORD
     for rule in (".st-tix.won { border-color: color-mix(in oklab, var(--good) 75%, transparent);",

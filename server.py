@@ -7158,12 +7158,22 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
                 # that book, the one its calendar draws (ledger.edge_books_for).
                 cats = {"likely": L.LIKELY_HALF, "report": L.REPORT_BOOK}.get(book) or L.edge_books_for(sport)
                 rows = L.settled_on(conn, date, sport=sport or None, categories=cats)
+                # …and the reports' tickets that day (8 December 2026, Ethan: "make sure the units from the sgp and
+                # sgpx are being put on the calander too"): each game's parlays and the SGPX tickets, on the day of
+                # their last game, as the calendar's cell counts them (ledger.report_calendar).
+                tickets = []
+                if book == "report":
+                    from engine import parlayledger as PL
+                    tickets = PL.tickets_on(conn, date, sport=sport or None)
             finally:
                 conn.close()
         except Exception:                                    # noqa: BLE001
             return self._send(503, b'{"error":"record unavailable"}', ".json")
-        net = round(sum((r.get("pnl_units") or 0) for r in rows), 2)
+        net = round(sum((r.get("pnl_units") or 0) for r in rows)
+                    + sum((t.get("pnl_units") or 0) for t in tickets), 2)
         out = {"date": date, "sport": sport, "book": book or "edge", "rows": rows, "net_units": net}
+        if book == "report":
+            out["tickets"] = tickets
         return self._send(200, json.dumps(out).encode(), ".json")
 
     def _record_bets(self, q):

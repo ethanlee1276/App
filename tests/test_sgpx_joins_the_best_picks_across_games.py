@@ -607,7 +607,8 @@ def test_every_leagues_report_step_attaches_them():
     for rel in ("engine/leaguereport.py", "engine/gamereport.py"):
         src = (ROOT / rel).read_text(encoding="utf-8")
         i = src.index("\ndef attach(")
-        body = src[i:src.index("\ndef ", i + 10)]
+        end = src.find("\ndef ", i + 10)                    # the league report's attach is its file's last
+        body = src[i:end if end != -1 else len(src)]
         call = "_sgpx(result, reports, sport, out)"
         assert call in body, rel
         after = body.index("stamp_track(reports, sport, out)")

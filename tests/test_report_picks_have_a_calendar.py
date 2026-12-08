@@ -180,18 +180,21 @@ def test_the_switch_has_a_third_book():
     assert got["unchosen"] == [["edge", "true", "Edge bets"], ["likely", "false", "Most Likely"],
                                ["report", "false", "Report picks"]], got["unchosen"]
     assert got["report"][2] == ["report", "true", "Report picks"], got["report"]
-    assert got["reportSub"] == ("— units by day, every pick our game reports posted, 0.1 unit each; tap a day for its "
-                                "picks"), got["reportSub"]
+    # …and their tickets since 8 December 2026 (test_the_report_calendar_carries_its_parlays).
+    assert got["reportSub"] == ("— units by day, every pick our game reports posted (0.1 unit each), each game’s parlays "
+                                "and the SGPX parlays (1 unit a ticket); tap a day for its picks and parlays"), \
+        got["reportSub"]
     assert got["reportMonth"] == "2026-11"
     assert got["noReport"] == [["edge", "true", "Edge bets"], ["likely", "false", "Most Likely"]], \
         "a scope with no report pick has no switch to one, and a reader's pick falls back to the first book with days"
     assert got["reportOnly"] == [["edge", "false", "Edge bets"], ["report", "true", "Report picks"]], got["reportOnly"]
     assert got["noneButReport"][2] == ["report", "true", "Report picks"], got["noneButReport"]
-    assert got["december"] == ("<b>December 2026</b> · No report pick has settled in December yet. 12 are still "
-                               "waiting on a result, the oldest from Nov 28."), got["december"]
+    assert got["december"] == ("<b>December 2026</b> · No report pick or parlay has settled in December yet. 12 are "
+                               "still waiting on a result, the oldest from Nov 28."), got["december"]
     assert got["opensOnReport"] == "report", "unchosen, the calendar opens on the book with days"
-    assert got["words"] == {"word": "Report picks", "sub": "every pick our game reports posted, 0.1 unit each",
-                            "one": "report pick", "tap": "picks"}, got["words"]
+    assert got["words"] == {"word": "Report picks", "sub": "every pick our game reports posted (0.1 unit each), each "
+                            "game’s parlays and the SGPX parlays (1 unit a ticket)", "one": "report pick or parlay",
+                            "tap": "picks and parlays"}, got["words"]
 
 
 def test_a_tapped_report_day_says_picks():
@@ -222,7 +225,7 @@ def test_a_tapped_report_day_says_picks():
         os.unlink(path)
     assert out.returncode == 0, out.stderr
     got = json.loads(out.stdout.strip())
-    assert got["none"] == '<p class="empty">No settled picks on this day in this scope.</p>', got["none"]
+    assert got["none"] == '<p class="empty">No settled picks or parlays on this day in this scope.</p>', got["none"]
     assert got["noneEdge"] == '<p class="empty">No settled bets on this day in this scope.</p>', "the edge book as before"
     assert "Show the day’s 7 picks" in got["many"] and "Hide the picks" in got["many"], got["many"]
 

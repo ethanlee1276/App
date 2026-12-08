@@ -922,20 +922,36 @@ async function recCalDayOpen(date, curve, recent, book) {
   const p = (curve || []).find((x) => x.date === date) || {};
   const extra = (p.n || 0) - (p.w || 0) - (p.l || 0);
   const head = `<b>${escapeHtml(formatGameDate(date) || date)}</b> · ${p.w || 0}-${p.l || 0}${
-    extra > 0 ? `-${extra}` : ""} · <b class="${toneOf(p.day_u || 0)}">${recCalU(p.day_u || 0)}u</b>`;
+    extra > 0 ? `-${extra}` : ""} · <b class="${toneOf(p.day_u || 0)}">${recCalU(p.day_u || 0)}u</b>${recCalPartsHTML(p.parts)}`;
   host.innerHTML = `<p class="rc-dayhead">${head}</p><p class="rail-quiet">Loading the day’s ${recCalBook(book).tap}…</p>`;
-  let rows = null, note = "";
+  let rows = null, tickets = [], note = "";
   try {
     const sport = _recCalScope === "all" ? "" : _recCalScope;
     const r = await fetch(`/api/record/day?date=${encodeURIComponent(date)}&sport=${encodeURIComponent(sport)}&book=${["likely", "report"].includes(book) ? book : "edge"}`);
-    if (r.ok) rows = ((await r.json()) || {}).rows || [];
+    if (r.ok) {
+      const j = (await r.json()) || {};
+      rows = j.rows || [];
+      tickets = j.tickets || [];
+    }
   } catch (e) { rows = null; }
   if (_recCalDay !== date) return;                         // another day was tapped
   if (!rows) {
     rows = (recent || []).filter((b) => b.date === date);
     note = `<p class="rail-quiet">The day’s full list could not be fetched — these are the rows this page already holds.</p>`;
   }
-  host.innerHTML = `<p class="rc-dayhead">${head}</p>${note}${recCalDayBodyHTML(rows, book)}`;
+  host.innerHTML = `<p class="rc-dayhead">${head}</p>${note}${recCalDayBodyHTML(rows, book, tickets)}`;
+}
+
+/* WHAT EACH PART OF A DAY ADDED (ledger.report_calendar ``parts``): the report picks at a tenth of a unit, each
+   game's parlays and the SGPX tickets at a unit a ticket, so a ticket's unit is never hidden in a day of picks. */
+const REC_CAL_PARTS = [["picks", "picks"], ["parlays", "game parlays"], ["sgpx", "SGPX"]];
+function recCalPartsHTML(parts) {
+  const got = REC_CAL_PARTS.filter(([k]) => parts && parts[k] && parts[k].n);
+  if (!got.length || (got.length === 1 && got[0][0] === "picks")) return "";
+  return `<span class="rc-dayparts">${got.map(([k, w]) => {
+    const x = parts[k];
+    return `${w} ${x.w || 0}-${x.l || 0} <b class="${toneOf(x.u || 0)}">${recCalU(x.u || 0)}u</b>`;
+  }).join(" · ")}</span>`;
 }
 
 /* A DAY OF 216 BETS IS NOT A PAGE (Ethan, 2026-09-28: "have a little pull
@@ -944,26 +960,34 @@ async function recCalDayOpen(date, curve, recent, book) {
    biggest swing first — and the bets themselves fold under it, a tap
    away. A day of a handful shows them as they are. */
 const REC_DAY_OPEN_MAX = 6;
-function recCalDayBodyHTML(rows, book) {
-  const what = recCalBook(book).tap;
-  if (!rows.length) return panelEmpty(`No settled ${what} on this day in this scope.`);
-  const list = rows.map(recSettledRow);
-  if (rows.length <= REC_DAY_OPEN_MAX) return `<div class="rec-list">${list.join("")}</div>`;
+function recCalDayBodyHTML(rows, book, tickets) {
+  const tix = tickets || [];
+  // A day of picks alone says picks; a day with tickets says both (the Report picks calendar, 8 December 2026).
+  const said = recCalBook(book).tap;
+  const what = tix.length ? said : said.replace(/ and parlays$/, "");
+  if (!rows.length && !tix.length) return panelEmpty(`No settled ${said.replace(" and ", " or ")} on this day in this scope.`);
+  // The day's tickets (each game's parlays and the SGPX ones, `tickets`), drawn as the Record's parlay cards draw
+  // theirs (gpSettledTicketHTML), after its picks.
+  const list = rows.map(recSettledRow).concat(tix.map((t) => gpSettledTicketHTML(t, t.kind, t.sport)));
+  const n = rows.length + tix.length;
+  if (n <= REC_DAY_OPEN_MAX) return `<div class="rec-list">${list.join("")}</div>`;
   const groups = new Map();
-  rows.forEach((r) => {
-    const k = `${recLg(r.sport)} · ${marketWord(r.market)}`;
+  const add = (k, status, u) => {
     const g = groups.get(k) || { k, w: 0, l: 0, p: 0, u: 0 };
-    if (r.status === "won") g.w += 1; else if (r.status === "lost") g.l += 1; else g.p += 1;
-    g.u += Number(r.pnl_units) || 0;
+    if (status === "won") g.w += 1; else if (status === "lost") g.l += 1; else g.p += 1;
+    g.u += Number(u) || 0;
     groups.set(k, g);
-  });
+  };
+  rows.forEach((r) => add(`${recLg(r.sport)} · ${marketWord(r.market)}`, r.status, r.pnl_units));
+  tix.forEach((t) => add(`${recLg(t.sport)} · ${t.part === "sgpx" ? "SGPX parlays" : "Game parlays"}`, t.status,
+                         t.pnl_units));
   const sum = [...groups.values()].sort((a, b) => Math.abs(b.u) - Math.abs(a.u));
   return `<div class="rc-sum" role="list">${sum.map((g) => `<div class="rc-sum-row" role="listitem">
       <span class="rc-sum-k">${escapeHtml(g.k)}</span>
       <span class="rc-sum-wl">${g.w}-${g.l}${g.p ? `-${g.p}` : ""}</span>
       <b class="rc-sum-u ${toneOf(g.u)}">${recCalU(g.u)}u</b></div>`).join("")}</div>
     <details class="row-fold rc-bets">
-      <summary><span class="row-fold-more">Show the day’s ${rows.length} ${what}</span><span class="row-fold-less">Hide the ${what}</span>
+      <summary><span class="row-fold-more">Show the day’s ${n} ${what}</span><span class="row-fold-less">Hide the ${what}</span>
         <span class="row-fold-chev" aria-hidden="true"></span></summary>
       <div class="row-fold-body rec-list">${list.join("")}</div></details>`;
 }
@@ -1187,6 +1211,33 @@ function gpTicketLegs(t) {
   const lost = legs.length - won;
   return { text: `${won} of ${legs.length} legs`, tone: !lost ? "good" : lost === 1 ? "warn" : "bad" };
 }
+/* A GRADED TICKET, SETTLED AS THE SCREENSHOT DRAWS IT (step ACC; settled.js settledTicketHTML): the game, how the
+   ticket went and its legs' tally, the units at the price the record took, then each leg in its box, green when it
+   won and red when it lost, over the game's final and day. The parlay cards' newest tickets (`recent`) and a
+   tapped calendar day's (ledger.report_calendar, parlayledger.tickets_on) draw with it. */
+function gpSettledTicketHTML(t, kind, sport) {
+  if (typeof settledTicketHTML !== "function") {
+    const pnl = Number(t.pnl_units) || 0;
+    return `<div class="rl-row ${t.status === "won" ? "won" : "lost"}"><span class="rl-main"><strong>${
+      escapeHtml(gpKindWord(kind, sport))}</strong></span><span class="rl-pnl ${toneOf(pnl)}">${tlUnits(pnl)}</span></div>`;
+  }
+  // An SGPX ticket's legs are from several games ("SGPX CLE@BAL, TB@DET"): it is titled by them, over no one final.
+  const cross = /^SGPX /.test(String(t.game || ""));
+  const [away, home] = cross ? [] : String(t.game || "").split("@");
+  const games = String(t.game || "").replace(/^SGPX (day )?/, "");
+  const day = t.day || (/^\d{4}-\d{2}-\d{2}$/.test(String(t.date || "")) ? t.date : "");
+  const title = cross ? `${gpKindWord(kind, sport)} · ${games.split(", ").map((g) => {
+    const [a, h] = g.split("@");
+    return a && h ? `${teamName(a)} at ${teamName(h)}` : g;
+  }).join(", ")}` : away && home ? `${teamName(away)} at ${teamName(home)}` : gpKindWord(kind, sport);
+  return settledTicketHTML({ title,
+    status: ["won", "lost", "push", "void"].includes(t.status) ? t.status : "pending", dec: t.price_dec,
+    units: t.pnl_units, note: t.chance != null ? `we gave it ${Math.round(t.chance * 100)}%` : "",
+    legs: (t.legs || []).map((l) => ({ bet: l, res: { status: ["won", "lost", "push", "void"].includes(l.status)
+      ? l.status : "pending", actual: l.actual }, open: true })) },
+  { sport, home, away, final: t.final || null, date: day });
+}
+
 function gpBlockHTML(b, kind, sport) {
   const legs = b.legs || {};
   const one = legs.once && legs.once.graded ? legs.once : null;
@@ -1257,25 +1308,8 @@ function gpBlockHTML(b, kind, sport) {
   /* THE NEWEST TICKETS, SETTLED AS THE SCREENSHOT DRAWS THEM (step ACC; app.js settledTicketHTML): the game,
      how the ticket went and its legs' tally, the units at the price the record took, then each leg in its box,
      green when it won and red when it lost, over the game's final and day (engine/ledger._recent_finals). */
-  const settled = (t) => {
-    // An SGPX ticket's legs are from several games ("SGPX CLE@BAL, TB@DET"): it is titled by them, over no one final.
-    const cross = /^SGPX /.test(String(t.game || ""));
-    const [away, home] = cross ? [] : String(t.game || "").split("@");
-    const games = String(t.game || "").replace(/^SGPX (day )?/, "");
-    const day = t.day || (/^\d{4}-\d{2}-\d{2}$/.test(String(t.date || "")) ? t.date : "");
-    const title = cross ? `${gpKindWord(kind, sport)} · ${games.split(", ").map((g) => {
-      const [a, h] = g.split("@");
-      return a && h ? `${teamName(a)} at ${teamName(h)}` : g;
-    }).join(", ")}` : away && home ? `${teamName(away)} at ${teamName(home)}` : gpKindWord(kind, sport);
-    return settledTicketHTML({ title,
-      status: ["won", "lost", "push", "void"].includes(t.status) ? t.status : "pending", dec: t.price_dec,
-      units: t.pnl_units, note: t.chance != null ? `we gave it ${Math.round(t.chance * 100)}%` : "",
-      legs: (t.legs || []).map((l) => ({ bet: l, res: { status: ["won", "lost", "push", "void"].includes(l.status)
-        ? l.status : "pending", actual: l.actual }, open: true })) },
-    { sport, home, away, final: t.final || null, date: day });
-  };
   const recent = (b.recent || []).map((t) => {
-    if (typeof settledTicketHTML === "function") return settled(t);
+    if (typeof settledTicketHTML === "function") return gpSettledTicketHTML(t, kind, sport);
     const won = t.status === "won";
     const pnl = t.pnl_units || 0;
     const game = String(t.game || "").replace("@", " at ");
@@ -4951,7 +4985,10 @@ window._recCalSetBook = (b) => {
 /* What each book's calendar says: its switch, what its cells are, one of its picks, and what a tap opens. */
 function recCalBook(book) {
   if (book === "likely") return { word: "Most Likely", sub: "Most Likely picks, each counted once", one: "Most Likely pick", tap: "bets" };
-  if (book === "report") return { word: "Report picks", sub: "every pick our game reports posted, 0.1 unit each", one: "report pick", tap: "picks" };
+  /* …AND THEIR PARLAYS (8 December 2026; Ethan: "make sure the units from the sgp and sgpx are being put on the
+     calander too, not just the specific picks"): each game's parlays and the SGPX tickets, at a unit a ticket
+     (ledger.report_calendar). */
+  if (book === "report") return { word: "Report picks", sub: "every pick our game reports posted (0.1 unit each), each game’s parlays and the SGPX parlays (1 unit a ticket)", one: "report pick or parlay", tap: "picks and parlays" };
   return { word: "Edge bets", sub: "edge book only", one: "edge bet", tap: "bets" };
 }
 

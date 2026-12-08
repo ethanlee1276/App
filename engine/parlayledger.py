@@ -47,6 +47,7 @@ from __future__ import annotations
 import datetime
 import json
 import math
+import re
 import sqlite3
 from pathlib import Path
 
@@ -848,15 +849,17 @@ def _ticket_tally(rows: list) -> dict:
             "units_staked": round(staked, 2), "roi": round(net / staked, 4) if staked else 0.0, "curve": curve}
 
 
-def ticket_totals(conn, sources: dict | None = None, since: str | None = None) -> dict:
-    """THE TICKETS THE MAIN RECORD ADDS (8 December 2026; Ethan: "make sure all the game reports records and roi
-    and all that shit is wrapped into the main record and also all the sgpx records is wrapped into the main record
-    too"). ``{"overall": tally, "by_sport": {league: tally}}`` over the graded tickets of ``sources`` ({kind:
-    source}: each game's parlays, gameparlays.SOURCES, by default; SGPX_SOURCES for the SGPX ones), counted as
-    `game_parlay_record` counts its cards — each game's set at its start (AT_START), won or lost, the bench and a
-    league's retired kinds left out, each at its own notional (one unit, NOTIONAL_UNITS) — so the record's parlay
-    part is the sum of the Record page's parlay cards. ``since``: the record's first day, each ticket on its
-    calendar day (`ticket_day`)."""
+#: An ISO day, the only kind a calendar cell is.
+_ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _graded_tickets(conn, sources: dict | None = None, since: str | None = None, sport: str | None = None,
+                    day: str | None = None) -> list:
+    """Every ticket of ``sources`` ({kind: source}; each game's parlays, gameparlays.SOURCES, by default) the record
+    counts, as `game_parlay_record` counts its cards: each game's set at its start (AT_START), won or lost, the bench
+    and a league's retired kinds left out. Each as a dict of its row, with its ``kind``, its league (``sp``) and its
+    calendar ``day``: the day of the last game its legs were taken from (their paper rows' game day, so an NFL
+    ticket filed under its week sits on its Sunday), else `ticket_day`. ``since``, ``sport`` and ``day`` narrow it."""
     ensure_schema(conn)
     from .gameparlays import SOURCES, retired
     try:
@@ -864,20 +867,91 @@ def ticket_totals(conn, sources: dict | None = None, since: str | None = None) -
     except Exception:                                        # noqa: BLE001
         def is_benched(_sp):
             return False
-    rows: dict = {}
+    # The last game its legs were taken from: their paper rows' game day (a journal with no singles table beside
+    # it, a bare parlay store, has none, and each ticket sits on its own day).
+    has_bets = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bets'").fetchone() is not None
+    last_game = ("(SELECT MAX(b.game_day) FROM parlay_legs l JOIN bets b ON b.sport=p.sport AND b.date=p.date "
+                 "AND b.player=l.player AND b.market=l.market AND b.category=? WHERE l.parlay_id=p.id)"
+                 if has_bets else "NULL")
+    out = []
     for kind, source in (SOURCES if sources is None else sources).items():
-        for t in conn.execute(f"SELECT sport, date, ts, status, pnl_units, notional_units FROM parlays "
-                              f"WHERE source=? AND {AT_START} AND status IN ('won','lost')", (source,)):
+        q = (f"SELECT p.*, {last_game} AS legs_day FROM parlays p WHERE p.source=? AND p.{AT_START} "
+             f"AND p.status IN ('won','lost')")
+        args: list = ([PARLAY_LEG_CATEGORY] if has_bets else []) + [source]
+        if sport:
+            q += " AND LOWER(p.sport)=?"
+            args.append(str(sport).lower())
+        for t in conn.execute(q, args).fetchall():
             sp = str(t["sport"] or "").lower()
             if not sp or is_benched(sp) or retired(kind, sp):
                 continue
-            day = ticket_day(t)
-            if since and day and day < since:
+            last = str(t["legs_day"] or "")
+            d = last if _ISO_DAY.match(last) else ticket_day(t)
+            if since and d and d < since or day and d != day:
                 continue
-            rows.setdefault(sp, []).append((day, t["status"] == "won", float(t["pnl_units"] or 0.0),
-                                            float(t["notional_units"] or NOTIONAL_UNITS)))
+            out.append(dict(t, kind=kind, sp=sp, day=d))
+    return out
+
+
+def ticket_totals(conn, sources: dict | None = None, since: str | None = None) -> dict:
+    """THE TICKETS THE MAIN RECORD ADDS (8 December 2026; Ethan: "make sure all the game reports records and roi
+    and all that shit is wrapped into the main record and also all the sgpx records is wrapped into the main record
+    too"). ``{"overall": tally, "by_sport": {league: tally}}`` over the graded tickets of ``sources`` ({kind:
+    source}: each game's parlays, gameparlays.SOURCES, by default; SGPX_SOURCES for the SGPX ones), counted as
+    `game_parlay_record` counts its cards (`_graded_tickets`), each at its own notional (one unit, NOTIONAL_UNITS),
+    so the record's parlay part is the sum of the Record page's parlay cards. ``since``: the record's first day,
+    each ticket on its calendar day."""
+    rows: dict = {}
+    for t in _graded_tickets(conn, sources, since=since):
+        rows.setdefault(t["sp"], []).append((t["day"], t["status"] == "won", float(t["pnl_units"] or 0.0),
+                                             float(t["notional_units"] or NOTIONAL_UNITS)))
     return {"overall": _ticket_tally([r for sp in rows for r in rows[sp]]),
             "by_sport": {sp: _ticket_tally(rs) for sp, rs in sorted(rows.items())}}
+
+
+#: The two kinds of ticket the game reports post, as the Report picks calendar names them: each game's own parlays
+#: (gameparlays.SOURCES, `None` here) and the SGPX tickets across games (SGPX_SOURCES).
+CALENDAR_PARTS = (("parlays", None), ("sgpx", "sgpx"))
+
+
+def ticket_calendar(conn, since: str | None = None) -> dict:
+    """THE GAME REPORTS' TICKETS ON THEIR CALENDAR (8 December 2026; Ethan, on the Record page's Report picks
+    calendar: "make sure the units from the sgp and sgpx are being put on the calander too, not just the specific
+    picks"). ``{scope: {day: {part: {"n", "w", "l", "u"}}}}`` for "all" (every league, less the bench) and each
+    league with a graded ticket; ``part`` is "parlays" (each game's own) or "sgpx" (`CALENDAR_PARTS`), each ticket
+    on the day of its last game (`_graded_tickets`), at its own units."""
+    out: dict = {}
+    for part, which in CALENDAR_PARTS:
+        for t in _graded_tickets(conn, SGPX_SOURCES if which else None, since=since):
+            if not _ISO_DAY.match(t["day"] or ""):
+                continue
+            for scope in ("all", t["sp"]):
+                c = out.setdefault(scope, {}).setdefault(t["day"], {}).setdefault(part, {"n": 0, "w": 0, "l": 0,
+                                                                                          "u": 0.0})
+                c["n"] += 1
+                c["w" if t["status"] == "won" else "l"] += 1
+                c["u"] = round(c["u"] + float(t["pnl_units"] or 0.0), 2)
+    return out
+
+
+def tickets_on(conn, day: str, sport: str | None = None) -> list:
+    """The game reports' graded tickets on one calendar day (`ticket_calendar`'s), the tapped day's list: each as the
+    Record page's newest tickets read (`game_parlay_record` ``recent``: date, game, status, price, units, chance and
+    every leg's result), with its ``kind`` (gameparlays.SOURCES' or SGPX_SOURCES' name), ``part`` and ``sport``."""
+    found = [(part, t) for part, which in CALENDAR_PARTS
+             for t in _graded_tickets(conn, SGPX_SOURCES if which else None, sport=sport, day=day)]
+    out = []
+    for part, t in sorted(found, key=lambda x: (x[1]["sp"], x[0], x[1]["id"])):
+        legs = conn.execute("SELECT player, team, market, side, line, odds, status, actual FROM parlay_legs "
+                            "WHERE parlay_id=? ORDER BY leg_no", (t["id"],)).fetchall()
+        out.append({"sport": t["sp"], "kind": t["kind"], "part": part, "date": t["date"], "day": t["day"],
+                    "game": t["grade"] or "", "status": t["status"], "price_dec": t["assumed_dec"],
+                    "pnl_units": t["pnl_units"], "chance": t["modeled_joint"],
+                    "legs": [{"player": l["player"], "market": l["market"], "side": l["side"], "line": l["line"],
+                              "odds": l["odds"], "status": l["status"],
+                              **({"team": l["team"]} if l["team"] else {}),
+                              **({"actual": l["actual"]} if l["actual"] is not None else {})} for l in legs]})
+    return out
 
 
 def game_parlay_record(conn, recent: int = GAME_RECORD_RECENT, sources: dict | None = None) -> dict:

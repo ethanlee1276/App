@@ -12,6 +12,15 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+8 December (evening): THE REPORT PICKS CALENDAR COUNTS ITS PARLAYS (Ethan, with a screenshot of it: "make sure
+the units from the sgp and sgpx are being put on the calander too, not just the specific picks").
+ledger.report_calendar adds parlayledger.ticket_calendar to each day: each game's parlays and the SGPX
+tickets, counted as their cards count them, a unit a ticket, on the day of the ticket's last game (its legs'
+paper rows' game day, else the day it was journaled). Each day says what the picks, the game parlays and the
+SGPX added (``parts``), and a tapped day lists the tickets beside the picks (server._record_day,
+parlayledger.tickets_on; record.js recCalDayBodyHTML, gpSettledTicketHTML). The main record's parts
+(everything_parts) put each ticket on the same day.
+
 8 December (late afternoon, later): SGPX REACHES BASKETBALL, HOCKEY AND BASEBALL. 41db32ba opened engine/sgpx
 to every league, but only football's report step (gamereport.attach) called it; the NBA's, college
 basketball's, the WNBA's, hockey's and baseball's reports are built by leaguereport.attach, so the NBA and NHL

@@ -12754,11 +12754,42 @@ def report_calendar(conn, since: str | None = None) -> dict:
     `likely_calendar` draws the Most Likely half (`_book_calendar`). A scope whose reports have posted no pick
     (baseball and UFC on 27 November) is left out, so its Record page offers no switch to an empty calendar.
 
-    The parlays are not in it: a ticket counts one unit, ten times a pick, so one ticket would outweigh a day of
-    picks; they keep their own table under the picks.
+    AND THEIR TICKETS (8 December 2026; Ethan, with a screenshot of this calendar: "make sure the units from the sgp
+    and sgpx are being put on the calander too, not just the specific picks"). Each game's parlays and the SGPX
+    tickets the reports post are on it now (parlayledger.ticket_calendar): each counted as its card on the Record
+    counts it, at a unit a ticket, on the day of its last game. A day's cell is all of it, its W-L each pick and each
+    ticket once, and ``parts`` says what each part added ("picks", "parlays", "sgpx": n, w, l, u), so a ticket's
+    unit is never hidden inside a day of tenth-unit picks. Until then the parlays were left off because one ticket
+    outweighs ten picks; the parts are how the page says so.
 
     Page-only (RECORD_PAGE_ONLY), like the Most Likely calendar."""
-    return _book_calendar(conn, REPORT_BOOK, since, every=False)
+    cal = _book_calendar(conn, REPORT_BOOK, since, every=False)
+    try:
+        from . import parlayledger
+        tickets = parlayledger.ticket_calendar(conn, since=since)
+    except Exception as exc:                                  # noqa: BLE001
+        print(f"  ⚠️  the game reports' tickets not put on their calendar ({type(exc).__name__}: {exc})")
+        return cal
+    for scope, days in tickets.items():
+        if scope != "all" and (scope not in TRACKED_SPORTS or is_benched(scope) or own_book(scope)):
+            continue
+        c = cal.get(scope)
+        if c is None:
+            c = cal[scope] = {"days": [], "state": edge_state(conn, None if scope == "all" else scope, since=since,
+                                                              category=REPORT_BOOK)}
+        by = {d["date"]: d for d in c["days"]}
+        for day, parts in days.items():
+            d = by.get(day) or by.setdefault(day, {"date": day, "day_u": 0.0, "n": 0, "w": 0, "l": 0})
+            picks = {"n": d["n"], "w": d["w"], "l": d["l"], "u": d["day_u"]} if d["n"] else None
+            for t in parts.values():
+                d["n"] += t["n"]
+                d["w"] += t["w"]
+                d["l"] += t["l"]
+                d["day_u"] = round(d["day_u"] + t["u"], 2)
+            d["parts"] = {**({"picks": picks} if picks else {}), **parts}
+        # In the curve's own order: a week label sits at its week (`week_label_day`).
+        c["days"] = sorted(by.values(), key=lambda d: week_label_day(d["date"]) or str(d["date"] or ""))
+    return cal
 
 
 def export_json(conn, path) -> None:
