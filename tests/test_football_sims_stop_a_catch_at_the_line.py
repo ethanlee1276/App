@@ -1,6 +1,7 @@
 """A plain catch (no charted route: every college catch, an NFL receiver off the chart) is stopped at or behind the
 line as often as the league's are, and runs as far as the league's otherwise (engine/simgame PLAIN_STOP,
-PLAIN_STOP_YDS, PLAIN_K; NFL VERSION 26; college keeps its own catches until its own fit).
+PLAIN_STOP_YDS, PLAIN_K; NFL VERSION 26; the body past the line, PLAIN_SHIFT, VERSION 27; college keeps its own
+catches until its own fit).
 
 7 December, Ethan: "we need to work on the final scores for these games ... We need too dial in the final scores
 better to make them more realistic". The sims ran more drives than the league's (10.7 a side against 10.34) with
@@ -58,10 +59,24 @@ def _catches(on: bool, n: int = 400) -> dict:
                     ys += [r[8] for r in rec if r[7] == S.PASS and r[0] <= 3]
         finally:
             S.PLAIN_STOP = keep
-        c = Counter("stopped" if y <= 0 else "short" if y <= 3 else "on" for y in ys)
-        _RUN[on] = {"stopped": c["stopped"] / len(ys), "short": c["short"] / len(ys), "mean": sum(ys) / len(ys),
-                    "n": len(ys)}
+        c = Counter("stopped" if y <= 0 else "short" if y <= 3 else "mid" if y <= 9 else "ten" if y <= 19 else "on"
+                    for y in ys)
+        _RUN[on] = {"stopped": c["stopped"] / len(ys), "short": c["short"] / len(ys), "mid": c["mid"] / len(ys),
+                    "ten": c["ten"] / len(ys), "mean": sum(ys) / len(ys), "n": len(ys)}
     return _RUN[on]
+
+
+def _catches_as(key: str) -> dict:
+    """_catches(True) under the constants set now, kept under ``key``."""
+    if key not in _RUN:
+        hold = _RUN.pop(True, None)
+        try:
+            _RUN[key] = _catches(True)
+        finally:
+            _RUN.pop(True, None)
+            if hold is not None:
+                _RUN[True] = hold
+    return _RUN[key]
 
 
 def test_the_chance_to_be_stopped_falls_with_his_yards_a_catch():
@@ -78,7 +93,25 @@ def test_the_chance_to_be_stopped_falls_with_his_yards_a_catch():
     assert all(y <= 0 for y in ys) and abs(S.PLAIN_STOP_MEAN - sum(ys) / len(ys)) < 1e-12
     # the league's stopped catches: a third at the line, a quarter a yard back, the mean 1.8 behind it
     assert 0.28 <= ys.count(0) / len(ys) <= 0.36 and -2.1 <= S.PLAIN_STOP_MEAN <= -1.6
-    assert 2.0 <= S.PLAIN_K <= 2.6
+    # the body (VERSION 27): a gamma of shape 1.6 starting a yard and a half past the line
+    assert 1.4 <= S.PLAIN_K <= 1.8 and 1.0 <= S.PLAIN_SHIFT <= 2.0
+
+
+def test_the_body_starts_past_the_line():
+    """The league's own receivers' catches went four to nine yards 40.3% of the time and ten to nineteen 31.0%; the
+    gamma of shape 2.2 from the line put 36.0% and 34.2% there (scratch plainmix.py). Past the line: the suite's
+    plain catches (its receivers' mix, not the league's) move toward four to nine and away from ten to nineteen."""
+    on = _catches(True)
+    keep = (S.PLAIN_K, S.PLAIN_SHIFT)
+    try:
+        S.PLAIN_K, S.PLAIN_SHIFT = 2.2, 0.0
+        _RUN.pop("v26", None)
+        old = dict(_catches_as("v26"))
+    finally:
+        S.PLAIN_K, S.PLAIN_SHIFT = keep
+    assert on["mid"] >= old["mid"] + 0.015, (on, old)
+    assert on["ten"] <= old["ten"] - 0.01, (on, old)
+    assert abs(on["mean"] / old["mean"] - 1.0) <= 0.03, (on["mean"], old["mean"])
 
 
 def test_a_plain_catch_is_stopped_and_runs_as_the_leagues_do():
