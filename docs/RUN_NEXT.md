@@ -12,6 +12,12 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+8 December (evening, latest): HOCKEY'S SHOTS ON GOAL READ OFF EVERY ATTEMPT (engine/nhlattempts). Every
+Wednesday the box fits it on its own nhl_shots (the newest two seasons; the blend of the shots read and the
+attempts read chosen on the older half of the games and judged on the newer, ADOPT_Z 2.0); the board reads
+attempts only once data/cache/nhl_attempts_fit.json says adopted, and only for shots on goal. Read the
+heartbeat's weekly.nhlattempts.last after Wednesday's run ('adopted, w .. z ..' or 'held (..)'). Nothing to run.
+
 8 December (evening, latest): COLLEGE BASKETBALL'S NEXT VERSION, after version 8's read at 40 games: the free
 throws' level (league-rate drawers get 15.9 a side, the league's 19.4) and the night's whistle (WHISTLE['cbb']
 near 0.16) together, one replay for both (docs/SIM_DATA_AUDIT.md 2g).

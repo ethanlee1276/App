@@ -2908,7 +2908,10 @@ def _run_deep_refit(log) -> list[str]:
             + _spawn_module("engine.qblean", log)
             # …and the chemistry measurement itself (engine/chemfit, step ACL): its last line, every test's verdict,
             # is the job's last word on the heartbeat. Nothing it says changes a number by itself.
-            + _spawn_module("engine.chemfit", log))
+            + _spawn_module("engine.chemfit", log)
+            # Hockey's shots on goal off every attempt (engine/nhlattempts): the week's verdict, which the NHL board
+            # reads only once it says adopted.
+            + _spawn_module("engine.nhlattempts", log))
 
 
 def _continue_deep_refit(log) -> list[str]:

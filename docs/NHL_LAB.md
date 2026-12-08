@@ -315,6 +315,22 @@ What is not read yet, and what would read it:
    unders; the scorer picks are journaled at 0.1u on paper from 7 December, so
    the yes side's calibration can be read once a few hundred are graded.
 
+## Shots on goal off every attempt (8 December 2026)
+
+A skater's shots on goal are the attempts that reached the net, and the box keeps every
+attempt (`nhl_shots`: on goal, goals, misses, blocks), about twice his shots on goal. The
+lab's box scores have no misses, so this is measured on the box itself: `engine/nhlattempts`
+reads his attempts a minute (the model's weights and shrink) times his on-net share shrunk
+toward his position's, and blends it with the shots read. Every Wednesday it walks the newest
+two seasons forward (each game read off the games before it, at his real ice time), chooses
+the blend and the share's shrink on the older half of the games and judges them on the newer
+by Poisson deviance against the box score's shots, each skater's games one look. It is
+adopted past 2.0 standard errors on 3,000 judged games, and the board reads attempts only
+then. On two synthetic leagues the rule does what it should: where shooters differ in how
+often they shoot but all hit the net half the time it takes the attempts read whole (z 3.5
+on 4,586 judged games), and where each man's aim is his own and lasting it keeps the shots
+read. The week's verdict is the heartbeat's `weekly.nhlattempts.last`.
+
 ## Next
 
 - **The absent man's power-play time**: where the stars' extra scoring

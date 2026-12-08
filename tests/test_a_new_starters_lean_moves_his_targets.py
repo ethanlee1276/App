@@ -137,7 +137,7 @@ def test_the_builds_and_the_report_carry_it():
     mt = (ROOT / "engine" / "maintenance.py").read_text(encoding="utf-8")
     assert '+ _spawn_module("engine.qblean", log)\n' in mt
     # …and the measurement itself beside it, every Wednesday (step ACL).
-    assert '+ _spawn_module("engine.chemfit", log))' in mt
+    assert '+ _spawn_module("engine.chemfit", log)\n' in mt
     assert (ROOT / "chemfit.py").exists()
 
 

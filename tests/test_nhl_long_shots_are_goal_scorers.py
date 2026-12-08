@@ -173,8 +173,8 @@ def test_the_picks_are_journaled_on_paper_and_graded_off_his_goals():
 
 def test_the_build_fills_the_board_and_journals_it():
     src = (ROOT / "nhl_build.py").read_text(encoding="utf-8")
-    assert "goal_out: dict | None = None) -> tuple[list[dict], dict]:" in src
-    assert "goal_out=goal_proj)" in src
+    assert "goal_out: dict | None = None, att_fit: dict | None = None) -> tuple[list[dict], dict]:" in src
+    assert "goal_out=goal_proj, att_fit=att_fit)" in src
     assert 'out["goal_scorers"] = _scorers.board(_sc_recs, out["games"], date, goal_proj=_gp)' in src
     assert 'out["long_shots"] = out["goal_scorers"]["picks"]' in src
     assert 'ls = ledger.log_longshots(lconn, {"sport": SPORT, "date": date, "games": out.get("games") or [],' in src

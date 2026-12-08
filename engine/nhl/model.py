@@ -988,7 +988,7 @@ def rink_sog_mult(teams: dict, team: str, opponent: str, home) -> float:
 def skater_projection(p: dict, market: str, league: dict, teams: dict, opponent: str,
                       opp_sv: float | None = None, xp: dict | None = None,
                       opp_skill: float | None = None, pp: dict | None = None,
-                      rest: str | None = None, home=None) -> dict | None:
+                      rest: str | None = None, home=None, att_fit: dict | None = None) -> dict | None:
     """{"mean", "disp", "toi", "rate60", "opp", "n", ...} for one skater and
     market. ``opp_sv`` is the opposing probable starter's regressed save%:
     when given, a goal-driven market reads shots allowed × that goalie in
@@ -1005,7 +1005,11 @@ def skater_projection(p: dict, market: str, league: dict, teams: dict, opponent:
     share of his output by the chances the opponent concedes shorthanded.
 
     ``rest`` (rest_of) is tonight's back-to-back: his number moves by
-    rest_factor — measured, docs/NHL_LAB.md."""
+    rest_factor — measured, docs/NHL_LAB.md.
+
+    ``att_fit`` (engine/nhlattempts.adopted: the box's weekly fit, only once
+    it has adopted the read): his shots on goal a minute blend in the read
+    off every attempt he took, for shots on goal only."""
     games = [g for g in p["games"] if g.get("toi", 0) > 0]
     if len(games) < 3:
         return None
@@ -1025,6 +1029,14 @@ def skater_projection(p: dict, market: str, league: dict, teams: dict, opponent:
     # The rate's prior: his position's, or for assists and points skaters at his ice time (rate_prior, step AKR).
     prior, prior_minutes = rate_prior(league, grp, stat, market, toi)
     rate60 = (num + prior * prior_minutes / 60.0) / (den + prior_minutes) * 60.0
+    att60 = None
+    if market == "sog" and att_fit:
+        # SHOTS ON GOAL OFF EVERY ATTEMPT (engine/nhlattempts): the box's own fit says how much of it to read.
+        from ..nhlattempts import attempts_rate
+        att60 = attempts_rate(games, grp, att_fit)
+        if att60 is not None:
+            w = float(att_fit.get("w") or 0.0)
+            rate60 = (1.0 - w) * rate60 + w * att60
     goal_market = market in ("goals", "anytime_goal", "points", "assists")
     if goal_market and opp_skill is not None and (teams.get(opponent) or {}).get("xga_ev") is not None:
         opp = opp_factor(teams, opponent, "xga") * max(1 - GOALIE_CAP, min(1 + GOALIE_CAP, opp_skill))
@@ -1091,7 +1103,8 @@ def skater_projection(p: dict, market: str, league: dict, teams: dict, opponent:
             "team_sh_long": round(t_long, 4) if t_long is not None else None,
             "rink_factor": round(kf, 4),
             "rink_tonight": round(k_now, 4) if k_now is not None else None,
-            "rink_window": round(k_win, 4) if k_win is not None else None}
+            "rink_window": round(k_win, 4) if k_win is not None else None,
+            "att_rate60": round(att60, 3) if att60 is not None else None}
 
 
 def skater_prob(proj: dict, market: str, line: float, side: str) -> float:

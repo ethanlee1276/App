@@ -43,7 +43,9 @@ def test_the_skaters_switch_turns_it_off_and_the_build_passes_the_rink():
         else:
             os.environ[M.HOME_ENV] = old
     build = (ROOT / "nhl_build.py").read_text(encoding="utf-8")
-    assert build.count("home=home_of.get(prop.team)) if p else None") == 2, "skaters and goalies both"
+    assert build.count("home=home_of.get(prop.team)) if p else None") == 1, "the goalies"
+    assert ('home=home_of.get(prop.team),\n                                       att_fit=att_fit if prop.market == "sog" '
+            'else None) if p else None') in build, "the skaters"
 
 
 if __name__ == "__main__":

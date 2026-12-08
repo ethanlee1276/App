@@ -765,12 +765,14 @@ def scalpy_context(games: list[dict], players: dict, league: dict, teams: dict, 
 
 def price_slate(slate: _Slate, games: list[dict], players: dict, league: dict, teams: dict,
                 assets: dict, date: str, ctx: dict | None = None, xs: dict | None = None,
-                goal_out: dict | None = None) -> tuple[list[dict], dict]:
+                goal_out: dict | None = None, att_fit: dict | None = None) -> tuple[list[dict], dict]:
     """(recommendations, census) for every prop with a real price. ``xs``
     = engine.nhl.xg.board_summaries (shot quality), None without it.
     ``goal_out`` (the goal-scorer board's, engine/nhl/scorers): filled with
     each skater's goals tonight, {player: {"goals", "team", "opponent",
-    "toi", "headshot"}}, read once for every skater with a prop."""
+    "toi", "headshot"}}, read once for every skater with a prop.
+    ``att_fit``: the box's adopted attempts fit (engine/nhlattempts), read
+    by shots on goal alone."""
     ctx = ctx if ctx is not None else scalpy_context(games, players, league, teams, date, xs=xs)
     xplayers = (xs or {}).get("players") or {}
     pp_teams = (xs or {}).get("pp") or {}
@@ -805,7 +807,8 @@ def price_slate(slate: _Slate, games: list[dict], players: dict, league: dict, t
                                        xp=xplayers.get(prop.player),
                                        opp_skill=them.get("gskill") if sure else None, pp=pp,
                                        rest=M.rest_of(me.get("b2b"), them.get("b2b")),
-                                       home=home_of.get(prop.team)) if p else None
+                                       home=home_of.get(prop.team),
+                                       att_fit=att_fit if prop.market == "sog" else None) if p else None
             if goal_out is not None and p and prop.player not in goal_out:
                 gp = (proj if prop.market == "anytime_goal" else
                       M.skater_projection(p, "anytime_goal", league, teams, opp, opp_sv=opp_sv,
@@ -1010,6 +1013,12 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
     seasons = recent_seasons(SPORT, date)
     players = M.player_games(conn, seasons=seasons)
     _pt = _clock.lap("board", "player games", _pt)
+    # SHOTS ON GOAL OFF EVERY ATTEMPT (engine/nhlattempts): read only once the box's weekly fit has adopted it.
+    from engine import nhlattempts as NA
+    att_fit = NA.adopted()
+    if att_fit:
+        NA.attach(conn, players)
+        _pt = _clock.lap("board", "attempts", _pt)
     # THE INJURY REPORT FIRST (ESPN's NHL board): a man ruled out has no
     # prop, no read and cannot be the probable starter; a day-to-day man
     # keeps his number and his picks are held (likely.admissible).
@@ -1078,7 +1087,7 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
     _pt = _clock.lap("board", "context + assets", _pt)
     goal_proj: dict = {}
     recs, census = price_slate(slate, games, players, league, teams, assets, date, ctx=ctx, xs=xs,
-                               goal_out=goal_proj)
+                               goal_out=goal_proj, att_fit=att_fit)
     _pt = _clock.lap("board", "price slate", _pt)
     # LINE COMBINATIONS (engine/nhl/lines): who each skater plays with, off
     # the shift charts of his team's newest games. A row says it, and a
