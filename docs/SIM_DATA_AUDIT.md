@@ -764,8 +764,12 @@ built; the club rate stands.
    plays), the sims 71.0% and 23.2%: fewer long kicks before the half, not more. A side's first half tries 1.12 field
    goals (the league's 1.10): outside its last two minutes 0.80 (0.75), the excess from drives that stall 13-20 yards
    out (0.176 against 0.150) and 1-12 out (0.192 against 0.181); in them 0.32 (0.36), short of the league's kicks of 58
-   yards or more as the half ends (0.010 against 0.027). Nothing built: the next look is why the sims' drives stall
-   at the 13-20 before the half's last two minutes (their third downs there, and fourth and short against GO_GOAL),
+   yards or more as the half ends (0.010 against 0.027). Why they stall there (scratch ideas/stall/zone_downs.py, 13-20
+   yards out outside each half's last two minutes, a game): the fourth down's call is the league's (go 20.9% against
+   19.2%, kick 79.0% against 80.8%) and so is each third down's conversion by its distance (1-2 to go 65% against 65%,
+   3-6 48% against 48%, 7 or more 24% against 25%); the sims reach the zone a little more often (2.90 first downs
+   there against 2.76) and their early downs leave longer thirds (third and 1-2 0.26 a game against 0.32, 7 or more
+   0.73 against 0.69). Nothing built: the next look is the early downs' gains in the compressed field (13-20 out),
    then the half's last long kick.
 2e. Closed on 3 December: the NFL's total and margin spread as the league's about the closing lines (each offence's day
    and the game's shared air, the last entry above: the total 13.06 against the league's 13.08, the margin 12.61 against
