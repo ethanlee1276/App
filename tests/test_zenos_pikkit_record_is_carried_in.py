@@ -137,7 +137,8 @@ def test_his_units_say_what_a_unit_is_worth():
     a dollar amount behind the 800 units"."""
     assert "const unitNote = (ud) => (Number(ud) > 0 ? ` (1u = $${Number(ud)})` : \"\");" in APP
     assert "Zeno ${part(cb.split.zeno)}${unitNote(cb.unit_dollars)}" in APP, "on the combined tile"
-    assert "u${unitNote(z.unit_dollars)} · `" in APP, "on his own tile"
+    # Units first since 8 December 2026: the tile's big number is the units, and the dollars under it carry the note.
+    assert "${money}${unitNote(z.unit_dollars)} · `" in APP, "on his own tile"
     assert "Units at $${escapeHtml(String(unit))} each." in APP, "on his page"
     assert Z.unit_dollars() == 10.0
 
