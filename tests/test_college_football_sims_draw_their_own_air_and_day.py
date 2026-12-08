@@ -100,10 +100,21 @@ def _games(n: int = 4000) -> dict:
     return _RUN["g"]
 
 
+def _corr(xs, ys) -> float:
+    """Pearson's r. statistics.correlation is 3.10's, and the suite runs on 3.9 too (.github/workflows/tests.yml):
+    from 3 December every 3.9 run failed here, and the tick stayed red for a reason that had nothing to do with the
+    sims."""
+    mx, my = statistics.fmean(xs), statistics.fmean(ys)
+    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    sxx = sum((x - mx) ** 2 for x in xs)
+    syy = sum((y - my) ** 2 for y in ys)
+    return sxy / (sxx * syy) ** 0.5 if sxx and syy else 0.0
+
+
 def _read(rows) -> dict:
     A, H = [r[0] for r in rows], [r[1] for r in rows]
     return {"side": (statistics.pstdev(A) + statistics.pstdev(H)) / 2,
-            "tie": statistics.correlation(A, H),
+            "tie": _corr(A, H),
             "tot": statistics.pstdev([a + h for a, h in zip(A, H)]),
             "mar": statistics.pstdev([h - a for a, h in zip(A, H)]),
             "mean_tot": statistics.fmean(A) + statistics.fmean(H)}

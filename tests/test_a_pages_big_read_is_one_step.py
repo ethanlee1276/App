@@ -114,12 +114,17 @@ def test_beside_a_busy_thread_the_one_step_read_does_not_wait_row_by_row():
     try:
         t.start()
         time.sleep(0.05)
-        t0 = time.perf_counter()
-        plain = conn2.execute(SQL, ("nhl", "Connor McDavid")).fetchall()
-        slow = time.perf_counter() - t0
-        t0 = time.perf_counter()
-        one = D.rows_at_once(conn2, SQL, ("nhl", "Connor McDavid"), n=9, real=(8,))
-        fast = time.perf_counter() - t0
+        # THE BEST OF THREE EACH (8 December 2026): one read of each failed the Python 3.9 runner on GitHub (one step
+        # 23 ms against row by row 76 ms, 3.3 times), a shared machine whose other work lands on either read; the best
+        # of three is each read's own cost beside the busy thread, and the claim (four times) is the same
+        slow = fast = float("inf")
+        for _ in range(3):
+            t0 = time.perf_counter()
+            plain = conn2.execute(SQL, ("nhl", "Connor McDavid")).fetchall()
+            slow = min(slow, time.perf_counter() - t0)
+            t0 = time.perf_counter()
+            one = D.rows_at_once(conn2, SQL, ("nhl", "Connor McDavid"), n=9, real=(8,))
+            fast = min(fast, time.perf_counter() - t0)
     finally:
         stop.set()
         t.join(5)
