@@ -522,6 +522,74 @@ function odPicksHTML(p) {
     : `<p class="od-note">Nothing on today's boards yet.</p>`}${rec}`, `<a class="od-more" href="#record">Record →</a>`);
 }
 
+/* TICKET PRICES — a book's price for a posted ticket (engine/ownerdesk.tickets; the December audit's real prices,
+   docs/QELLYS_FULL_AUDIT_PROMPT.md sections 1.2 and 5). Every ticket is graded at our own take price until a book's
+   is written down; the scoreboard keeps the two apart and the by-book tax table fills from these. The newest open
+   tickets with no price, each with its legs and a price field; the latest priced ones with the tax the book took. */
+const OD_BOOKS = [["fanduel", "FanDuel"], ["draftkings", "DraftKings"]];
+const odAm = (v) => (v == null ? "—" : `${v > 0 ? "+" : ""}${v}`);
+function odLegText(l) {
+  const line = l.line == null ? "" : ` ${l.line}`;
+  return `${escapeHtml(l.player || l.team || "")} ${escapeHtml(String(l.side || "").toLowerCase())}${escapeHtml(line)} ${
+    escapeHtml(String(l.market || "").replace(/_/g, " "))}`;
+}
+function odTicketHTML(t) {
+  const id = Number(t.id);
+  const legs = (t.legs || []).map((l) => `<li>${odLegText(l)}${l.odds != null ? ` <span class="od-mute">${odAm(l.odds)}</span>` : ""}</li>`).join("");
+  return `<li class="od-q"><div class="od-q-h"><b>${escapeHtml(String(t.sport || "").toUpperCase())} · ${escapeHtml(t.kind || "Parlay")}</b>
+    <span>${escapeHtml(t.game || "")}${t.date ? ` · ${escapeHtml(t.date)}` : ""}</span>
+    <span>our price ${odAm(t.take)}${t.chance != null ? ` · ${Math.round(100 * t.chance)}%` : ""}</span></div>
+    <ol class="od-q-legs">${legs}</ol>
+    <form class="od-form-row od-q-form" data-od-quote="${id}" autocomplete="off">
+      <label for="od-qp-${id}" class="od-sr">The book’s price for this ticket</label>
+      <input id="od-qp-${id}" name="price" inputmode="text" placeholder="+450" maxlength="7">
+      <select name="book" aria-label="The book">${OD_BOOKS.map(([k, w]) => `<option value="${k}">${w}</option>`).join("")}</select>
+      <button type="submit" class="btn">Save</button>
+    </form></li>`;
+}
+function odTicketsHTML(tk) {
+  if (!tk) return "";
+  if (tk.error) return odCard("Ticket prices", odErr(tk));
+  const shown = (tk.open || []).length;
+  const open = (tk.open || []).map(odTicketHTML).join("");
+  const done = (tk.quoted || []).map((t) => odRow(`${escapeHtml(String(t.sport || "").toUpperCase())} · ${escapeHtml(t.kind || "Parlay")}${
+    t.game ? ` · ${escapeHtml(t.game)}` : ""}`, `${escapeHtml((OD_BOOKS.find((b) => b[0] === t.book) || ["", t.book || ""])[1])} ${odAm(t.quoted)}${
+    t.tax != null ? ` · tax ${(100 * t.tax).toFixed(1)}%` : ""}`)).join("");
+  return odCard(`Ticket prices${tk.n_open ? ` <span class="od-count">${odN(tk.n_open)}</span>` : ""}`,
+    `<p class="od-note">Every posted ticket is graded at our own price until a book’s is written down. Find one at FanDuel or DraftKings and type its price with the sign (+450).</p>
+    ${open ? `<ul class="od-quotes" id="od-quotes">${open}</ul>${tk.n_open > shown ? `<p class="od-note">The newest ${shown} of ${odN(tk.n_open)} open.</p>` : ""}`
+      : `<p class="od-note">No open ticket is waiting for a price.</p>`}
+    ${done ? `<ul class="od-list">${done}</ul><p class="od-note">${odN(tk.n_quoted)} priced so far.</p>` : ""}`);
+}
+
+async function odQuote(f) {
+  const btn = f.querySelector("button");
+  const price = ((f.querySelector("[name=price]") || {}).value || "").trim();
+  const book = (f.querySelector("[name=book]") || {}).value || "fanduel";
+  if (!price) {
+    if (typeof tfToast === "function") tfToast("Type the book’s price, with its sign (+450).");
+    return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    const r = await fetch("/api/owner/quote", { method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: Number(f.dataset.odQuote), price, book }) });
+    const got = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      if (btn) btn.disabled = false;
+      if (typeof tfToast === "function") tfToast(got.error || "That did not go through.");
+      return;
+    }
+    if (typeof tfToast === "function") {
+      tfToast(got.boosted ? "Saved. It pays more than its legs do apart: a boost, or a typo?" : "Saved.");
+    }
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    odFill();
+  } catch (e) {
+    if (btn) btn.disabled = false;
+  }
+}
+
 const OD_LANES = { harvest: "The closing-price harvest", slips: "Slip checks", other: "Other calls" };
 function odHealthHTML(h) {
   if (!h || h.error) return odCard("The site's health", odErr(h));
@@ -896,7 +964,7 @@ function odHTML(d) {
   const reps = odReportsHTML(d.reports);
   return `${odNeedsHTML(d.needs)}<section class="od-card od-who" id="od-who" aria-label="Who’s on now">${odWhoInner(d.now)}</section>
     <section class="od-card od-acct" id="od-acct" aria-label="Accounts">${oaInner()}</section>
-    ${odNoticeHTML(d.notice)}${waiting ? reps : ""}${odPicksHTML(d.picks)}${odSportsHTML(d.sports)}${
+    ${odNoticeHTML(d.notice)}${waiting ? reps : ""}${odPicksHTML(d.picks)}${odTicketsHTML(d.tickets)}${odSportsHTML(d.sports)}${
       odMoneyHTML(d.money, d.usage, d.accounts, d.trend)}${odUsageHTML(d.usage)}${odRetentionHTML(d.retention)}${
       odAccountsHTML(d.accounts)}
     ${odHealthHTML(d.health)}${odWeeklyHTML(d.weekly, d.day)}${odBackupsHTML(d.health && d.health.backups)}${odSecurityHTML(d.health && d.health.security)}${
@@ -912,7 +980,7 @@ async function odFill() {
   if (!host || _odBusy) return;
   // Never redraw over a notice being written, or a search or delete being typed.
   const typing = document.activeElement && document.activeElement.closest &&
-    document.activeElement.closest("#od-notice, #od-acct form, #od-acct details[open]");
+    document.activeElement.closest("#od-notice, #od-acct form, #od-acct details[open], #od-quotes form");
   if (typing && _odLast) return;
   _odBusy = true;
   try {
@@ -955,6 +1023,11 @@ async function odNotice(body) {
 
 document.addEventListener("submit", (e) => {
   const f = e.target;
+  if (f && f.dataset && f.dataset.odQuote) {
+    e.preventDefault();
+    odQuote(f);
+    return;
+  }
   if (f && f.id === "oa-find") {
     e.preventDefault();
     oaFind((document.getElementById("oa-q") || {}).value || "");

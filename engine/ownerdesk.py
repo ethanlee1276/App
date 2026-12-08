@@ -198,6 +198,100 @@ def money(conn, now: float | None = None) -> dict:
     return out
 
 
+# --- the tickets waiting for a book's price ------------------------------------
+#: THE DECEMBER AUDIT'S REAL PRICES (docs/QELLYS_FULL_AUDIT_PROMPT.md sections 1.2 and 5: "a way to record a real book
+#: price on posted tickets"). Every posted ticket is graded at our own take price until someone writes down what a book
+#: would pay for it (`parlayledger.record_quote`, until now a command on the box only); the scoreboard keeps a quoted
+#: ticket's units apart from one graded at our take price, and the by-book tax table fills from the quotes. This card
+#: lists the newest open tickets with no recorded price, each with its legs, so the owner can price it at FanDuel or
+#: DraftKings and type the number in (POST /api/owner/quote).
+TICKETS_SHOWN = 12
+TICKETS_QUOTED_SHOWN = 5
+#: The ticket kinds' names on the card (scoreboard.PARLAY_KINDS' sources).
+TICKET_KINDS = {"game_three": "Game parlay", "game_two": "Two-leg parlay", "game_td": "Touchdown pair",
+                "sgpx_props": "SGPX", "sgpx_td": "SGPX touchdowns", "sgpx_day_props": "SGPX of the day",
+                "sgpx_day_td": "SGPX touchdowns of the day", "sgpx2_props": "Two-leg SGPX",
+                "sgpx2_td": "Two-leg SGPX touchdowns"}
+
+
+def _american(dec) -> int | None:
+    """Decimal odds as American, or None."""
+    try:
+        d = float(dec)
+    except (TypeError, ValueError):
+        return None
+    if d <= 1.0:
+        return None
+    return int(round((d - 1.0) * 100)) if d >= 2.0 else -int(round(100.0 / (d - 1.0)))
+
+
+def tickets(lconn, now: float | None = None) -> dict:
+    """``{"open": [...], "n_open", "quoted": [...], "n_quoted"}``: the newest open tickets with no book's price, each
+    with its legs and our take price, and the latest priced ones with the tax the book charged. Reads only: a journal
+    with no parlay tables yet answers with nothing."""
+    have = {r[0] for r in lconn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if "parlays" not in have or "parlay_legs" not in have:
+        return {"open": [], "n_open": 0, "quoted": [], "n_quoted": 0}
+    cols = {r[1] for r in lconn.execute("PRAGMA table_info(parlays)")}
+    src = "COALESCE(source, 'edge')" if "source" in cols else "'edge'"
+
+    def card(r) -> dict:
+        legs = lconn.execute("SELECT player, team, market, side, line, odds FROM parlay_legs WHERE parlay_id=? "
+                             "ORDER BY leg_no", (r["id"],)).fetchall()
+        return {"id": r["id"], "sport": str(r["sport"] or "").lower(), "date": r["date"], "game": r["grade"] or "",
+                "kind": TICKET_KINDS.get(r["src"], "Parlay"), "n_legs": r["n_legs"],
+                "take": _american(r["assumed_dec"] or r["naive_product_dec"]),
+                "chance": r["modeled_joint"],
+                "legs": [{"player": l["player"], "team": l["team"], "market": l["market"], "side": l["side"],
+                          "line": l["line"], "odds": l["odds"]} for l in legs]}
+
+    sel = (f"SELECT id, sport, date, grade, n_legs, assumed_dec, naive_product_dec, modeled_joint, quoted_dec, book, "
+           f"correlation_tax, {src} AS src FROM parlays ")
+    open_rows = lconn.execute(sel + "WHERE quoted_dec IS NULL AND status='open' ORDER BY id DESC LIMIT ?",
+                              (TICKETS_SHOWN,)).fetchall()
+    quoted_rows = lconn.execute(sel + "WHERE quoted_dec IS NOT NULL ORDER BY id DESC LIMIT ?",
+                                (TICKETS_QUOTED_SHOWN,)).fetchall()
+    n_open = lconn.execute("SELECT COUNT(*) FROM parlays WHERE quoted_dec IS NULL AND status='open'").fetchone()[0]
+    n_quoted = lconn.execute("SELECT COUNT(*) FROM parlays WHERE quoted_dec IS NOT NULL").fetchone()[0]
+    quoted = []
+    for r in quoted_rows:
+        c = card(r)
+        c.update({"quoted": _american(r["quoted_dec"]), "book": r["book"] or "",
+                  "tax": None if r["correlation_tax"] is None else round(float(r["correlation_tax"]), 4)})
+        quoted.append(c)
+    return {"open": [card(r) for r in open_rows], "n_open": int(n_open or 0), "quoted": quoted,
+            "n_quoted": int(n_quoted or 0)}
+
+
+#: The books a price may be recorded at from the desk (the site's main books), by the key the odds feed and the
+#: by-book tax table use.
+QUOTE_BOOKS = {"fanduel": "FanDuel", "draftkings": "DraftKings"}
+
+
+def record_ticket_price(lconn, body: dict) -> tuple:
+    """``(status, payload)`` for POST /api/owner/quote: ``{"id", "price": "+450", "book": "fanduel"}`` written with
+    `parlayledger.record_quote` (which refuses a price without its sign, and reopens a ticket graded at our own price
+    so the settle pass grades it again at the book's)."""
+    from . import parlayledger as PL
+    if not isinstance(body, dict):
+        return 400, {"error": "body must be a JSON object"}
+    try:
+        tid = int(body.get("id"))
+    except (TypeError, ValueError):
+        return 400, {"error": "which ticket? (id)"}
+    book = str(body.get("book") or "").strip().lower()
+    if book not in QUOTE_BOOKS:
+        return 400, {"error": "FanDuel or DraftKings"}
+    price = str(body.get("price") or "").strip().replace("−", "-")
+    try:
+        got = PL.record_quote(lconn, tid, price, book)
+    except KeyError:
+        return 404, {"error": f"no ticket {tid}"}
+    except ValueError as exc:
+        return 400, {"error": str(exc)}
+    return 200, got
+
+
 # --- the picks ----------------------------------------------------------------
 def picks(lconn, now: float | None = None, record_path: Path | None = None) -> dict:
     """Today's board by book (journaled, settled, units) and the record's headline."""
@@ -1028,6 +1122,8 @@ def desk(conn, lconn=None, now: float | None = None) -> dict:
         return {"at": t, "day": _day(t), "now": _section(right_now, t), "accounts": _section(accounts, conn, t),
                 "money": _section(money, conn, t),
                 "picks": _section(picks, lconn, t) if lconn is not None else {"error": "the ledger is not readable"},
+                "tickets": (_section(tickets, lconn, t) if lconn is not None
+                            else {"error": "the ledger is not readable"}),
                 "health": h, "needs": _section(_needs, h, t), "alerts": _section(_alerts, conn),
                 "community": _section(community, conn, t), "reports": _section(reports, conn),
                 "switches": _section(switches), "notice": _section(_notice),

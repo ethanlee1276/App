@@ -20,6 +20,12 @@ What these hold:
   * the reports queue puts the feed's and the game chat's reports in one list
     (still up first, most reported first; the words, never who), and its
     Hide / Keep it up / Restore answer the site's account and nobody else.
+  * ticket prices (the December audit's real prices, 8 December 2026): the
+    newest open tickets with no book's price, each with its legs and our take
+    price, and the latest priced; /api/owner/quote writes a FanDuel or
+    DraftKings price with its sign (parlayledger.record_quote), reopens a
+    ticket graded at our own price, answers the site's account and nobody
+    else, and the card never loses a price being typed to the minute's redraw.
 
 Run directly: `python3 tests/test_the_owner_desk.py`
 """
@@ -467,6 +473,134 @@ def test_the_notice_draws_as_text_and_loads_only_when_there_is_one():
     assert acct.index('title: "Owner desk"') > acct.index("if (inn && u.whoson) {"), "inside the site account's own group"
     html = READ("web", "index.html")
     assert '<section class="view" id="view-owner">' in html and 'id="owner-body"' in html
+
+
+
+# --- ticket prices (the December audit's real prices) ----------------------------
+def _tickets_journal(path):
+    """A journal with three tickets: an open SGPX with two legs and no price, a settled game parlay graded at our own
+    price, and one already priced at DraftKings."""
+    from engine import ledger as L
+    from engine import parlayledger as PL
+    lconn = L.connect(path)
+    PL.ensure_schema(lconn)
+    rows = [("nba", "2026-12-08", "k1", 2, "sgpx_props", "BOS @ NYK", 5.5, 5.8, None, None, None, "open"),
+            ("nhl", "2026-12-07", "k2", 3, "game_three", "TOR @ MTL", 6.0, 6.4, None, None, None, "won"),
+            ("nba", "2026-12-07", "k3", 3, "game_two", "LAL @ DEN", 4.0, 4.4, 5.2, "draftkings", 0.12, "open")]
+    ids = []
+    for sport, date, key, n, src, game, assumed, naive, quoted, book, tax, status in rows:
+        cur = lconn.execute(
+            "INSERT INTO parlays (ts, sport, date, legs_key, n_legs, source, grade, assumed_dec, naive_product_dec, "
+            "quoted_dec, book, correlation_tax, modeled_joint, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("2026-12-08T12:00", sport, date, key, n, src, game, assumed, naive, quoted, book, tax, 0.22, status))
+        ids.append(cur.lastrowid)
+    for i, (player, market, side, line, odds) in enumerate([("Jayson Tatum", "pts", "OVER", 25.5, -115),
+                                                          ("Jalen Brunson", "ast", "UNDER", 7.5, -105)]):
+        lconn.execute("INSERT INTO parlay_legs (parlay_id, leg_no, player, team, market, side, line, odds) "
+                      "VALUES (?,?,?,?,?,?,?,?)", (ids[0], i + 1, player, "BOS", market, side, line, odds))
+    lconn.commit()
+    return lconn, ids
+
+
+def test_ticket_prices_list_the_open_tickets_and_record_a_books_price():
+    lconn, ids = _tickets_journal(_TMP / "tickets-engine.db")
+    tk = OD.tickets(lconn)
+    assert tk["n_open"] == 1 and [x["id"] for x in tk["open"]] == [ids[0]], "open and with no price: the SGPX only"
+    t = tk["open"][0]
+    assert (t["sport"], t["kind"], t["game"], t["take"], t["n_legs"]) == ("nba", "SGPX", "BOS @ NYK", 450, 2)
+    assert [(l["player"], l["side"], l["line"]) for l in t["legs"]] == [("Jayson Tatum", "OVER", 25.5),
+                                                                        ("Jalen Brunson", "UNDER", 7.5)]
+    assert tk["n_quoted"] == 1 and tk["quoted"][0]["quoted"] == 420 and tk["quoted"][0]["book"] == "draftkings"
+    # Refused: no sign, a book that is not a main one, no such ticket, no id.
+    assert OD.record_ticket_price(lconn, {"id": ids[0], "price": "450", "book": "fanduel"})[0] == 400
+    assert OD.record_ticket_price(lconn, {"id": ids[0], "price": "+450", "book": "betmgm"})[0] == 400
+    assert OD.record_ticket_price(lconn, {"id": 999, "price": "+450", "book": "fanduel"})[0] == 404
+    assert OD.record_ticket_price(lconn, {"price": "+450", "book": "fanduel"})[0] == 400
+    code, got = OD.record_ticket_price(lconn, {"id": ids[0], "price": "+410", "book": "fanduel"})
+    assert code == 200 and got["quoted_dec"] == 5.1 and got["book"] == "fanduel", got
+    row = lconn.execute("SELECT quoted_dec, price_basis, book FROM parlays WHERE id=?", (ids[0],)).fetchone()
+    assert tuple(row) == (5.1, "quoted", "fanduel")
+    # A ticket already graded at our own price opens again, for the settle pass to grade at the book's; a phone's
+    # typographic minus reads as a minus; a second price replaces the first.
+    code, got = OD.record_ticket_price(lconn, {"id": ids[1], "price": "\u2212150", "book": "draftkings"})
+    assert code == 200 and got["american"] == -150 and got["reopened"] is True, got
+    code, got = OD.record_ticket_price(lconn, {"id": ids[1], "price": "+520", "book": "draftkings"})
+    assert code == 200 and got["replaced"] is True and got["american"] == 520, got
+    assert lconn.execute("SELECT status FROM parlays WHERE id=?", (ids[1],)).fetchone()[0] == "open"
+    assert OD.tickets(lconn)["n_open"] == 0, "nothing open is still waiting for a price"
+    lconn.close()
+
+
+def test_ticket_prices_answer_the_site_account_and_nobody_else():
+    from engine import ledger as L
+    keep = L.DEFAULT_DB
+    L.DEFAULT_DB = _TMP / "tickets-server.db"
+    lconn, ids = _tickets_journal(L.DEFAULT_DB)
+    lconn.close()
+    conn = A.connect()
+    site = _site(conn)
+    fan = _user(conn, "quotefan@example.com", handle="QuoteFan")
+    site_c = f"qb_session={A.start_session(conn, site)}"
+    fan_c = f"qb_session={A.start_session(conn, fan)}"
+    conn.close()
+    httpd, base = _serve()
+    try:
+        body = {"id": ids[0], "price": "+430", "book": "draftkings"}
+        for who in ("", fan_c):
+            assert _call(base, "/api/owner/quote", body, who)[0] == 404, "no such door for anybody else"
+        code, desk = _call(base, "/api/owner/desk", cookie=site_c)
+        assert code == 200 and [x["id"] for x in desk["tickets"]["open"]] == [ids[0]], desk.get("tickets")
+        code, got = _call(base, "/api/owner/quote", body, site_c)
+        assert code == 200 and got["american"] == 430 and got["book"] == "draftkings", got
+        assert _call(base, "/api/owner/quote", {"id": ids[0], "price": "430", "book": "draftkings"}, site_c)[0] == 400
+        desk = _call(base, "/api/owner/desk", cookie=site_c)[1]
+        priced = {x["id"]: x for x in desk["tickets"]["quoted"]}
+        assert desk["tickets"]["n_open"] == 0 and priced[ids[0]]["quoted"] == 430 and priced[ids[2]]["quoted"] == 420
+    finally:
+        httpd.shutdown()
+        L.DEFAULT_DB = keep
+
+
+def test_the_ticket_prices_card_draws_each_ticket_with_its_legs_and_a_price_field():
+    node = shutil.which("node")
+    if not node:
+        return
+    sample = {"open": [{"id": 41, "sport": "nba", "kind": "SGPX", "game": "BOS @ NYK", "date": "2026-12-08",
+                        "n_legs": 2, "take": 450, "chance": 0.22,
+                        "legs": [{"player": "Jayson <b>Tatum</b>", "market": "pts", "side": "OVER", "line": 25.5,
+                                  "odds": -115},
+                                 {"player": "Jalen Brunson", "market": "reb_ast", "side": "UNDER", "line": 7.5,
+                                  "odds": 105}]}],
+              "n_open": 30, "quoted": [{"id": 7, "sport": "nhl", "kind": "Game parlay", "game": "TOR @ MTL",
+                                        "quoted": 420, "book": "draftkings", "tax": 0.12, "legs": []}],
+              "n_quoted": 1}
+    stubs = """
+      const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const escapeAttr = escapeHtml;
+      const toneOf = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
+      const document = { addEventListener() {} };
+    """
+    prog = stubs + READ("web", "js", "owner.js") + (
+        f"\nprocess.stdout.write(odTicketsHTML({json.dumps(sample)}) + '|||' + odTicketsHTML(undefined));")
+    fd, path = tempfile.mkstemp(suffix=".js")
+    with os.fdopen(fd, "w") as fh:
+        fh.write(prog)
+    try:
+        out = subprocess.run([node, path], capture_output=True, text=True, timeout=30)
+    finally:
+        os.unlink(path)
+    assert out.returncode == 0, out.stderr
+    html, older = out.stdout.split("|||")
+    for want in ("Ticket prices", ">30<", "NBA · SGPX", "BOS @ NYK · 2026-12-08", "our price +450 · 22%",
+                 "Jayson &lt;b&gt;Tatum&lt;/b&gt; over 25.5 pts", "Jalen Brunson under 7.5 reb ast", "+105",
+                 'data-od-quote="41"', 'placeholder="+450"', '<option value="fanduel">FanDuel</option>',
+                 '<option value="draftkings">DraftKings</option>', "The newest 1 of 30 open.",
+                 "NHL · Game parlay · TOR @ MTL", "DraftKings +420 · tax 12.0%", "1 priced so far."):
+        assert want in html, want
+    assert older == "", "a desk from an older server draws no empty card"
+    js = READ("web", "js", "owner.js")
+    assert "${odPicksHTML(d.picks)}${odTicketsHTML(d.tickets)}" in js, "the card sits under Today's picks"
+    assert "#od-quotes form" in js, "the minute's redraw never wipes a price being typed"
 
 
 if __name__ == "__main__":

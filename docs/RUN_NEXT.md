@@ -17,6 +17,9 @@ section 1; the plan is docs/AUDIT_2026-12_PLAN.md). Once this push is on the box
 files back; nothing in the audit is tuned before they are read. From this push on every board also writes the audit's
 shadow book (data/shadow.db, engine/shadowbook): the gap log and a Likely Pick of the Day, on paper in their own file,
 graded every three hours by the same settle pass. Nothing a reader sees changes; QB_SHADOW_BOOK=off stops it.
+The desk has a new card, Ticket prices (under Today's picks): the newest open tickets with no book's price, each
+with its legs. Price one at FanDuel or DraftKings and type the number with its sign (+450); the scoreboard then reads
+that ticket at the book's price instead of ours. Nothing to run.
 
 8 December (evening, latest): HOCKEY'S LINE MATCHUPS ARE MEASURED (engine/nhlmatchups, every Wednesday off
 the shift charts the box keeps thirty days). Read weekly.nhlmatchups.last after Wednesday's run: a line

@@ -2158,6 +2158,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._owner_prefs_post()
         if parsed.path in ("/api/owner/hide", "/api/owner/hide/"):
             return self._owner_hide_post()
+        if parsed.path in ("/api/owner/quote", "/api/owner/quote/"):
+            return self._owner_quote_post()
         if parsed.path in ("/api/owner/account", "/api/owner/account/"):
             return self._owner_account_post()
         if parsed.path in ("/api/clienterror", "/api/clienterror/"):
@@ -3520,6 +3522,35 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(code, json.dumps(out).encode(), ".json")
         finally:
             conn.close()
+
+    def _owner_quote_post(self):
+        """The desk's Ticket prices card (engine/ownerdesk.record_ticket_price; the December audit's real prices): a
+        book's price for one posted ticket, {id, price: "+450", book: "fanduel"|"draftkings"}, written to the
+        journal's parlay table (parlayledger.record_quote). The same door as the desk."""
+        from engine import ledger as L
+        from engine import ownerdesk as OD
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        body = self.rfile.read(length) if 0 < length <= 2000 else b""
+        A = _acct()
+        conn = A.connect()
+        try:
+            if not self._site_door(conn):
+                return
+        finally:
+            conn.close()
+        try:
+            got = json.loads(body or b"{}")
+        except ValueError:
+            got = None
+        lconn = L.connect()
+        try:
+            code, out = OD.record_ticket_price(lconn, got)
+        finally:
+            lconn.close()
+        return self._send(code, json.dumps(out).encode(), ".json")
 
     def _owner_accounts_get(self, q: dict):
         """The desk's Accounts card (engine/owneraccounts): ``?q=`` finds

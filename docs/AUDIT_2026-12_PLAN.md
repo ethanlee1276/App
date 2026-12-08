@@ -152,9 +152,11 @@ read every settled journal row whatever its category, which is why these are not
   and passed-over rows in the same bucket say what the board's own selection adds.
 * Nothing ranks differently until the test passes, and then only in shadow first.
 
-**S3. Real ticket prices** (section 5). The owner records a book's price on a posted ticket
-(`parlayledger.record_quote`, from the desk; built next). The scoreboard already keeps a quoted ticket's units
-apart from one graded at our take price. The by-book tax table is read once a book has 30 quoted tickets.
+**S3. Real ticket prices** (section 5). The owner records a book's price on a posted ticket from the desk's Ticket
+prices card (the newest open tickets with no price, each with its legs; POST /api/owner/quote, which writes
+`parlayledger.record_quote` and reopens a ticket graded at our own price). The scoreboard keeps a quoted ticket's
+units apart from one graded at our take price. The by-book tax table is read once a book has 30 quoted tickets.
+Harvesting prices from uploaded slips is section 5's.
 
 ## Measured and refused before this audit (do not re-run)
 
