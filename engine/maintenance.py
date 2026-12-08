@@ -2911,7 +2911,9 @@ def _run_deep_refit(log) -> list[str]:
             + _spawn_module("engine.chemfit", log)
             # Hockey's shots on goal off every attempt (engine/nhlattempts): the week's verdict, which the NHL board
             # reads only once it says adopted.
-            + _spawn_module("engine.nhlattempts", log))
+            + _spawn_module("engine.nhlattempts", log)
+            # Hockey's line matchups off the kept shift charts (engine/nhlmatchups): measured, nothing changed by it.
+            + _spawn_module("engine.nhlmatchups", log))
 
 
 def _continue_deep_refit(log) -> list[str]:

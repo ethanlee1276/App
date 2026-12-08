@@ -12,6 +12,11 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+8 December (evening, latest): HOCKEY'S LINE MATCHUPS ARE MEASURED (engine/nhlmatchups, every Wednesday off
+the shift charts the box keeps thirty days). Read weekly.nhlmatchups.last after Wednesday's run: a line
+meeting the other side's same line well past chance (2 or more) is the case for the sims pairing units
+(docs/SIM_DATA_AUDIT.md 2). Nothing to run.
+
 8 December (evening, latest): HOCKEY'S SHOTS ON GOAL READ OFF EVERY ATTEMPT (engine/nhlattempts). Every
 Wednesday the box fits it on its own nhl_shots (the newest two seasons; the blend of the shots read and the
 attempts read chosen on the older half of the games and judged on the newer, ADOPT_Z 2.0); the board reads

@@ -160,7 +160,7 @@ def test_the_board_reads_attempts_only_once_the_box_has_adopted_them():
 
 def test_the_week_runs_the_fit():
     mt = (ROOT / "engine" / "maintenance.py").read_text(encoding="utf-8")
-    assert '+ _spawn_module("engine.nhlattempts", log))' in mt
+    assert '+ _spawn_module("engine.nhlattempts", log)\n' in mt
 
 
 if __name__ == "__main__":

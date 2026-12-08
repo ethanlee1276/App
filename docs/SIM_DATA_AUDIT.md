@@ -428,6 +428,14 @@ built; the club rate stands.
    lineups.
 2. Hockey's line matchups (who plays against whom), from the shift charts. The bench by the score is in (3
    December); who it sends out against whom still waits for the shift charts.
+      Measured from 8 December (engine/nhlmatchups; tests/test_hockey_line_matchups_are_measured.py): the box keeps
+   every shift chart the board reads for thirty days (data/cache/nhl_shifts_<game>.json), and every Wednesday each
+   kept night's forward lines are read off its own shifts and each second of regulation filed under the two lines out
+   (two of a line's three on the ice), each cell set beside chance (its row's share times its column's). The
+   heartbeat's weekly.nhlmatchups.last says how often a line meets the other side's same line over chance (F1 to F4,
+   and the four together); data/cache/nhl_matchups.json keeps the matrix. Next, once a few weeks are read: if top
+   lines meet well past chance, simrink sends the other side's unit out by the matrix's row for the unit on the ice,
+   and each unit's attempts read the defending unit too.
    Read on 8 December off the heartbeat's sim record (simgame_nhl `learned.tails`): the sims' ice time misses its
    10-90 range on 54% of 1,332 real lines (26% under, 28% over) with its learned width held at the 1.25 cap, so the
    sims' minutes move too little from game to game (every line's share of the bench is the board's every night; a
