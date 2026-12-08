@@ -957,7 +957,7 @@ body.gp-on { --wa: #3d3a36; --wh: #3d3a36;
   /* Where a box painting the top's one picture sits on the screen: the
      corner, unless detail.js gpPin says otherwise (ONE PICTURE ACROSS THE TOP). */
   --gp-x: 0px; --gp-y: 0px; }
-#view-pbp.gp-on, body.gp-on .topbar, body.gp-on .sportbar {
+#view-pbp.gp-on, body.gp-on .topbar, body.gp-on .sportbar, body.two-pane.gp-on .view.pane-list {
   --cyan: #A8A090;
   --good: #4EC577;
   --bad: #FE7F7A;
@@ -1336,6 +1336,24 @@ details.gp-dr > :not(summary) { padding: 0 var(--sp-3) var(--sp-2); }
 .gp-compact::after { content: ""; position: absolute; left: 10px; right: 10px; top: 100%; height: 12px; pointer-events: none;
   border-radius: 0 0 var(--radius) var(--radius); background: var(--gp-bar-fade); }
 .gp-compact.on { transform: none; opacity: 1; pointer-events: auto; }
+/* BESIDE ITS LIST (8 December 2026). On an open wide screen held by a finger, a game opened from the Live tab or a
+   board opens in a pane beside it (styles.css "LIST BESIDE DETAIL", app.js paneSplit): about three fifths of the
+   screen, scrolling on its own, the list in the other pane. Three things went wrong there. A pane that holds under the
+   bar is a layer of its own, so the wash, fixed to the screen from inside it, painted over the list and the league
+   row and left them blank: there the page's own layer behind everything (.ambient) wears the wash instead, the same
+   screen-sized picture at the corner, and both panes and the row stand on it (the list in the page's night, as this
+   page is in either theme). The page kept its two columns for the screen's width, the score squeezed into a quarter
+   of the pane with the clubs' names a letter a line: it folds to its one column, as under 980px. And the bar of the
+   score held a bar's depth down the pane (a pane counts a sticky top from inside its padding, .view's 22px), with
+   plays running past above it: it holds at the pane's top, where gpPin measures it. */
+body.two-pane #view-pbp.gp-on > .gp-wash { display: none; }
+body.two-pane.gp-on .ambient {
+  display: block; background: var(--gp-shade), var(--gp-wash) #0C0B0A;
+  background-size: 100vw 100vh; background-repeat: no-repeat; background-position: 0 0; }
+body.two-pane .pbp-layout { grid-template-columns: minmax(0, 1fr); }
+body.two-pane .pbp-has-tabs .pbp-railcard { display: none; }
+body.two-pane .pbp-rail { position: static; max-height: none; overflow: visible; }
+body.two-pane .gp-stick { top: -22px; }
 .gp-c-row { display: grid; grid-template-columns: 34px 1fr auto 1fr 34px; align-items: center; gap: var(--sp-2); }
 .gp-c-back { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; color: var(--text);
   background: var(--gp-glass-hi); }

@@ -429,6 +429,9 @@ APP_JS_BUDGET_KB = 290
 #: 384 kept on 2026-12-07 again, TRIMMED UNDER IT (the Over/Under page: its menu row, its page and the fourth button
 #: on each Picks page's switch, 216 B over): the batted ball's tiles (pbpBattedHTML) and the park's facts
 #: (pbpParkFactsHTML) moved to js/detail.js, the only file that draws them. The first visit went 393,432 -> 392,815 B.
+#: 384 kept on 2026-12-08, TRIMMED UNDER IT again (the Live tab's read asked ahead and the tab rows' ground once
+#: pinned, 152 B over): the runners on base (pbpBasesSVG) and the park photograph (pbpPhotoHTML) moved to js/detail.js,
+#: the only file that draws them. The first visit went 393,368 -> 392,893 B.
 BOOT_BUDGET_KB = 384
 
 

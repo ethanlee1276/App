@@ -29300,57 +29300,6 @@ function pbpFieldPosHTML(d, play) {
 // three were read off the same picture.
 const PBP_BASES = {1: [184, 99], 2: [120, 82.5], 3: [54, 99]};
 
-function pbpBasesSVG(live) {
-  const on = new Set((live || {}).bases || []);
-  const marks = [1, 2, 3].filter((n) => on.has(n)).map((n) => {
-    const [x, y] = PBP_BASES[n];
-    return `<g class="pbp-onbase" transform="translate(${x},${y})">
-      <rect x="-4.6" y="-4.6" width="9.2" height="9.2" rx="1" transform="rotate(45)"
-        fill="var(--brand)" fill-opacity="0.30" stroke="var(--brand)" stroke-width="1.2"/>
-      <circle r="1.9" fill="var(--brand)"/></g>`;
-  }).join("");
-  if (!marks) return "";
-  return `<svg class="pbp-runners" viewBox="0 0 240 150"
-    preserveAspectRatio="xMidYMax slice" aria-hidden="true">${marks}</svg>`;
-}
-
-function pbpPhotoHTML(game) {
-  const p = game.park || {};
-  const mark = (key, pt, dy) => {
-    const ft = Number(p[key + "_ft"]);
-    if (!ft) return "";
-    // Small on purpose. These sit ON a photograph of a crowd and a wall;
-    // at the size the first pass used they read as three buttons stuck
-    // over the picture rather than as numbers painted on the fence.
-    //
-    // THE POSITION UNDER THE NUMBER (Ethan's render, 2026-09-06). His
-    // chips carry "336 / LF", and the label is what makes three numbers
-    // over a wall legible: 336, 396 and 322 mean nothing in a row until
-    // you know which is the line and which is the alley. The label is
-    // derived from the field name that supplied the number, so it cannot
-    // drift off the value it describes.
-    return `<g transform="translate(${pt[0]},${pt[1] + dy})">
-      <rect x="-9" y="-6.4" width="18" height="12.8" rx="2.4" fill="#0b0f1c" opacity="0.84"
-        stroke="rgba(233,237,251,.18)" stroke-width="0.4"/>
-      <text x="0" y="0.5" text-anchor="middle" font-size="5.5" font-weight="700"
-        fill="#e9edfb" font-family="system-ui">${ft}</text>
-      <text x="0" y="4.9" text-anchor="middle" font-size="3.1" font-weight="700"
-        fill="#9aa4c0" letter-spacing="0.35"
-        font-family="system-ui">${key.toUpperCase()}</text></g>`;
-  };
-  return `<picture>
-      <source type="image/webp" srcset="img/park/park-night@640.webp 640w, img/park/park-night.webp 1280w"
-        sizes="(max-width: 700px) 100vw, 700px">
-      <img class="pbp-photo" src="img/park/park-night.jpg"
-        srcset="img/park/park-night@640.jpg 640w, img/park/park-night.jpg 1280w"
-        sizes="(max-width: 700px) 100vw, 700px" alt="" decoding="async">
-    </picture>
-    <svg class="pbp-photomarks" viewBox="0 0 240 150" preserveAspectRatio="xMidYMax slice"
-         aria-hidden="true">
-      ${mark("lf", PBP_PHOTO.lf, 0)}${mark("cf", PBP_PHOTO.cf, -2)}${mark("rf", PBP_PHOTO.rf, 0)}
-    </svg>`;
-}
-
 
 /* THE CARD'S OWN HEADER (Ethan's render, 2026-09-06).
  *

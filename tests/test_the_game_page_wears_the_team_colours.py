@@ -204,7 +204,9 @@ def test_the_page_is_dark_on_the_wash_in_either_theme_and_its_glass_never_blurs(
     styles = (ROOT / "web" / "css" / "styles.css").read_text(encoding="utf-8")
     i = styles.index(':root[data-theme="light"] {\n')
     light = styles[i:styles.index("\n}\n", i)]
-    scoped = GP_CSS[GP_CSS.index("#view-pbp.gp-on, body.gp-on .topbar, body.gp-on .sportbar {"):]
+    # The list beside a live game takes the night too (detail.css BESIDE ITS LIST).
+    scoped = GP_CSS[GP_CSS.index("#view-pbp.gp-on, body.gp-on .topbar, body.gp-on .sportbar, "
+                                 "body.two-pane.gp-on .view.pane-list {"):]
     scoped = scoped[:scoped.index("\n}\n")]
     for tok in set(_re.findall(r"^\s+(--[a-z0-9-]+):", light, _re.M)):
         assert f"  {tok}: " in scoped, f"{tok}: the light theme's value would reach the page on the wash"

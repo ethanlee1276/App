@@ -6037,8 +6037,18 @@ function gpWashOff() {
    Measured on every draw (gpWashOn, gpWire) and again when the screen or
    the column changes size: the phone turned, the sidebar slid away. The
    compact bar slides up and down, never sideways, so where it rests is its
-   row's sticky top. */
-let _gpPinRO = null;
+   row's sticky top. Beside its list (body.two-pane, detail.css BESIDE ITS
+   LIST) that top is counted in the page's own pane, from inside its
+   padding, and the pane rides up under the bar as the window scrolls past
+   the league row: measured again on the window's scroll there. */
+let _gpPinRO = null, _gpPinRaf = 0;
+function gpPaneTop(view) {
+  if (!document.body.classList.contains("two-pane")) return 0;
+  return view.getBoundingClientRect().top + (parseFloat(getComputedStyle(view).paddingTop) || 0);
+}
+function gpPinSoon() {
+  if (!_gpPinRaf) _gpPinRaf = requestAnimationFrame(() => { _gpPinRaf = 0; gpPin(); });
+}
 function gpPin() {
   const view = document.getElementById("view-pbp");
   if (!view || !view.classList.contains("gp-on")) return;
@@ -6051,11 +6061,13 @@ function gpPin() {
   const top = document.querySelector(".topbar");
   if (top) at(top, 0);
   const bar = view.querySelector(".gp-compact"), stick = view.querySelector(".gp-stick");
-  if (bar && stick) at(bar, parseFloat(getComputedStyle(stick).top) || 0);
+  if (bar && stick) at(bar, (parseFloat(getComputedStyle(stick).top) || 0) + gpPaneTop(view));
   if (!_gpPinRO && typeof ResizeObserver !== "undefined") {
     _gpPinRO = new ResizeObserver(() => gpPin());
     _gpPinRO.observe(view);
     window.addEventListener("resize", gpPin);
+    window.addEventListener("scroll", () => { if (document.body.classList.contains("two-pane")) gpPinSoon(); },
+      { passive: true });
   }
 }
 
@@ -6448,11 +6460,17 @@ function gpWire(host) {
   }
   const back = bar.querySelector("[data-gp-back]");
   if (back) back.addEventListener("click", () => { const b = document.getElementById("pbp-back"); if (b) b.click(); });
-  // A tab chosen from the bar opens at its top, under the bar.
+  // A tab chosen from the bar opens at its top, under the bar: in the page's own pane beside its list (body.two-pane),
+  // which scrolls where the window does not.
   if (_gpJump) {
     _gpJump = false;
     const tabs = host.querySelector(".gp .pbp-tabs");
-    if (tabs) window.scrollTo(0, Math.max(0, tabs.getBoundingClientRect().top + window.scrollY - (bar.offsetHeight || 0) - 8));
+    const pane = document.body.classList.contains("two-pane") ? host.closest(".view") : null;
+    const lift = (bar.offsetHeight || 0) + 8;
+    if (tabs && pane) {
+      const to = tabs.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop - lift;
+      pane.scrollTo(0, Math.max(0, to));
+    } else if (tabs) window.scrollTo(0, Math.max(0, tabs.getBoundingClientRect().top + window.scrollY - lift));
   }
   // The ⋯ menu closes on a tap anywhere else, as a menu does.
   if (!window._gpMoreBound) {
@@ -7416,6 +7434,61 @@ function pbpParkFactsHTML(park, boardGame) {
       <div class="pbp-pf-dims">${dims.map(([k, v]) => `<div class="pbp-pf-dim">
         <div class="k">${escapeHtml(k)}</div><b>${v} ft</b></div>`).join("")}</div></div>` : ""}
   </div>`;
+}
+
+/* The runners on base, on the park photograph's own bags (app.js PBP_BASES): only the baseball page draws them,
+   so they travel with it (moved off the boot path on 8 December 2026, tests/test_the_first_paint_has_a_budget.py). */
+function pbpBasesSVG(live) {
+  const on = new Set((live || {}).bases || []);
+  const marks = [1, 2, 3].filter((n) => on.has(n)).map((n) => {
+    const [x, y] = PBP_BASES[n];
+    return `<g class="pbp-onbase" transform="translate(${x},${y})">
+      <rect x="-4.6" y="-4.6" width="9.2" height="9.2" rx="1" transform="rotate(45)"
+        fill="var(--brand)" fill-opacity="0.30" stroke="var(--brand)" stroke-width="1.2"/>
+      <circle r="1.9" fill="var(--brand)"/></g>`;
+  }).join("");
+  if (!marks) return "";
+  return `<svg class="pbp-runners" viewBox="0 0 240 150"
+    preserveAspectRatio="xMidYMax slice" aria-hidden="true">${marks}</svg>`;
+}
+
+/* The park photograph with its wall numbers (moved here with the runners on 8 December 2026, the only file that
+   draws it). */
+function pbpPhotoHTML(game) {
+  const p = game.park || {};
+  const mark = (key, pt, dy) => {
+    const ft = Number(p[key + "_ft"]);
+    if (!ft) return "";
+    // Small on purpose. These sit ON a photograph of a crowd and a wall;
+    // at the size the first pass used they read as three buttons stuck
+    // over the picture rather than as numbers painted on the fence.
+    //
+    // THE POSITION UNDER THE NUMBER (Ethan's render, 2026-09-06). His
+    // chips carry "336 / LF", and the label is what makes three numbers
+    // over a wall legible: 336, 396 and 322 mean nothing in a row until
+    // you know which is the line and which is the alley. The label is
+    // derived from the field name that supplied the number, so it cannot
+    // drift off the value it describes.
+    return `<g transform="translate(${pt[0]},${pt[1] + dy})">
+      <rect x="-9" y="-6.4" width="18" height="12.8" rx="2.4" fill="#0b0f1c" opacity="0.84"
+        stroke="rgba(233,237,251,.18)" stroke-width="0.4"/>
+      <text x="0" y="0.5" text-anchor="middle" font-size="5.5" font-weight="700"
+        fill="#e9edfb" font-family="system-ui">${ft}</text>
+      <text x="0" y="4.9" text-anchor="middle" font-size="3.1" font-weight="700"
+        fill="#9aa4c0" letter-spacing="0.35"
+        font-family="system-ui">${key.toUpperCase()}</text></g>`;
+  };
+  return `<picture>
+      <source type="image/webp" srcset="img/park/park-night@640.webp 640w, img/park/park-night.webp 1280w"
+        sizes="(max-width: 700px) 100vw, 700px">
+      <img class="pbp-photo" src="img/park/park-night.jpg"
+        srcset="img/park/park-night@640.jpg 640w, img/park/park-night.jpg 1280w"
+        sizes="(max-width: 700px) 100vw, 700px" alt="" decoding="async">
+    </picture>
+    <svg class="pbp-photomarks" viewBox="0 0 240 150" preserveAspectRatio="xMidYMax slice"
+         aria-hidden="true">
+      ${mark("lf", PBP_PHOTO.lf, 0)}${mark("cf", PBP_PHOTO.cf, -2)}${mark("rf", PBP_PHOTO.rf, 0)}
+    </svg>`;
 }
 
 /* Moved here from js/app.js on 7 December 2026, the only file that draws it (the game page's park, field or court with its live markers), to keep the

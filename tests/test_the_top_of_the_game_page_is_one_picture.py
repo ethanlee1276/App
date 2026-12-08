@@ -93,7 +93,8 @@ def test_the_two_bars_are_pinned_where_they_sit():
     pin = _fn(JS, "gpPin")
     assert 'el.style.setProperty("--gp-x", `${-Math.round(r.left)}px`);' in pin
     assert 'el.style.setProperty("--gp-y", `${-Math.round(y)}px`);' in pin
-    assert "at(bar, parseFloat(getComputedStyle(stick).top) || 0);" in pin, "where the bar rests, not where it slides"
+    assert "at(bar, (parseFloat(getComputedStyle(stick).top) || 0) + gpPaneTop(view));" in pin, \
+        "where the bar rests, not where it slides (in its own pane beside a list, tests/test_a_game_beside_its_list.py)"
     assert "_gpPinRO.observe(view);" in pin and 'window.addEventListener("resize", gpPin);' in pin
     assert "gpPin();" in _fn(JS, "gpWashOn") and "gpPin();" in _fn(JS, "gpWire"), "on every draw"
     off = _fn(JS, "gpWashOff")
