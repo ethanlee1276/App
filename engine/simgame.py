@@ -100,13 +100,13 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: GO_SCORE; 23, after college's 22: the third and fourth down call by the distance, LATE_LEAN; 24: a run's and a
 #: sack's seconds, RUN_S and SACK_S; 25: the late catch to the sticks and the drill's fewer, longer catches,
 #: PREVENT_STICKS, DRILL_YDS and HURRY_ODDS; 26: a plain catch stopped at the line as the league's are and its body's
-#: shape, PLAIN_STOP and PLAIN_K; 27: the plain catch's body starts past the line, PLAIN_SHIFT).
-VERSION = 27
+#: shape, PLAIN_STOP and PLAIN_K).
+VERSION = 26
 #: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
 #: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19); 22, a
 #: back's early exit (SKILL_EXIT's college back, its receivers none). The NFL's 21 left college's games as they were
 #: (the second half's score effects, GO_SCORE and the NFL's exits and swings are the NFL's), and its 23 and 24 too
-#: (LATE_LEAN and the NFL's clock are the NFL's), and its 25, 26 and 27 (the late game and the plain catch).
+#: (LATE_LEAN and the NFL's clock are the NFL's), and its 25 and 26 (the late game and the plain catch's stop).
 LEAGUE_VERSION = {"cfb": 22}
 
 
@@ -877,22 +877,13 @@ CATCH_SIGMA, CATCH_SPLICE = 0.72, 0.95
 #: more: 1.9%, 5.9%). Now a catch is stopped with PLAIN_STOP's chance by the receiver's own yards a catch (between its
 #: knots, a straight line; outside them, the end's), for PLAIN_STOP_YDS (the league's stopped catches: a third at the
 #: line, a quarter a yard behind it, the mean 1.8 behind), and otherwise runs his yards a catch over the catches not
-#: stopped, the body a gamma of shape 2.2 (the shape that put each receiver group's catches nearest the league's,
-#: band by band, from the line; PLAIN_K and PLAIN_SHIFT below since VERSION 27). The NFL's only: college's
-#: catches are their own and its margins spread as its market's
+#: stopped, the body a gamma of shape PLAIN_K (2.2: the shape that put each receiver group's catches nearest the
+#: league's, band by band). The NFL's only: college's catches are their own and its margins spread as its market's
 #: with the old draw (14.5), so its fit waits on its own play-level stats. None: the plain draw as before.
 PLAIN_STOP = ((6.74, 0.109), (9.38, 0.051), (11.70, 0.025), (14.62, 0.0195))
 PLAIN_STOP_YDS = (0, 0, 0, 0, 0, -1, -1, -1, -1, -2, -2, -3, -3, -4, -5, -7)
 PLAIN_STOP_MEAN = sum(PLAIN_STOP_YDS) / len(PLAIN_STOP_YDS)
-PLAIN_K = 1.6
-#: …AND THE BODY STARTS PAST THE LINE (8 December 2026, VERSION 27). On the league's own receivers (2024-26, 30 or
-#: more catches in a season, each at his own yards a catch) the gamma body of shape 2.2 left 36.0% of catches at four to
-#: nine yards (the league's 40.3%) and 34.2% at ten to nineteen (31.0%): a real catch that is not stopped gains a
-#: yard or two before its spread starts, and spreads further after. A catch not stopped now gains PLAIN_SHIFT plus
-#: his yards a catch past it times the draw (the shift held to 0.6 of his mean), on a body of shape PLAIN_K 1.6: the
-#: bands' error 11.3 against 20.6 fitted on 2024-25, 22.2 against 30.5 on 2026 held out (scratch plainfit4.py), four
-#: to nine yards 38.8%, ten to nineteen 32.8%. The NFL's only, with its stop.
-PLAIN_SHIFT = 1.5
+PLAIN_K = 2.2
 
 
 def plain_stop(ypc: float) -> float:
@@ -2159,9 +2150,7 @@ def play(rand, M, st, rec=None, rx=None, half=None):
                                 # a screen or a flat stopped at or behind the line (PLAIN_STOP)
                                 gained = PLAIN_STOP_YDS[int(rand() * len(PLAIN_STOP_YDS))]
                             else:
-                                mp = (ym - p0 * PLAIN_STOP_MEAN) / (1.0 - p0)
-                                sh = min(PLAIN_SHIFT, 0.6 * mp) if p0 else 0.0     # past the line (PLAIN_SHIFT)
-                                gained = int(sh + (mp - sh) * gr[int(rand() * ng)] + 0.5)
+                                gained = int((ym - p0 * PLAIN_STOP_MEAN) / (1.0 - p0) * gr[int(rand() * ng)] + 0.5)
                         elif air >= ytg:
                             gained = ytg
                         elif air < 0:
