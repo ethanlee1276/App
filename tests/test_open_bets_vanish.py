@@ -104,6 +104,8 @@ function loadHeartbeat() {}
 function captureFreshBaseline() {}
 function renderAll() {}
 function applyFreshPulses() {}
+// A poll's redraw waits for a still page in the browser (app.js whenStill); here nothing scrolls, so it draws now.
+function whenStill(key, fn) { fn(); }
 function manageAutoRefresh() {}
 function updateAgo() {}
 const document = { getElementById: () => null };

@@ -2687,6 +2687,44 @@ if (typeof document !== "undefined" && document.addEventListener) {
   document.addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") intent(e); }, { passive: true });
 }
 
+/* A POLL'S REDRAW WAITS FOR A STILL PAGE (8 December 2026). Ethan, with a screen recording of the installed app: "look
+   how glitchy it is to scroll and how everything moves around". The 30-second poll redrew the page it was on the moment
+   its answer landed, an unchanged board included: mid-swipe, the cards were rebuilt under the thumb, a fling could stop
+   dead, and placeKeep could pull the page back to where the redraw began. A background redraw now waits (whenStill)
+   until nothing has touched, wheeled, keyed or scrolled the page, a row of chips included, for STILL_MS, and STILL_MAX_MS
+   at the most, so a reader who never stops still gets the new board. Redraws that land while one of their kind waits
+   share its turn. A load the reader asked for (a league, Refresh, a first visit) draws at once, as before. */
+const STILL_MS = 900;
+const STILL_MAX_MS = 15000;
+var _scrolledAt = 0;
+const _stillJobs = new Map();
+let _stillTimer = null;
+if (typeof document !== "undefined" && document.addEventListener) {
+  document.addEventListener("scroll", () => { _scrolledAt = Date.now(); }, { passive: true, capture: true });
+}
+function pageStillFor() {
+  return Date.now() - Math.max(typeof _touchedAt === "number" ? _touchedAt : 0, _scrolledAt);
+}
+function whenStill(key, fn) {
+  const had = _stillJobs.get(key);
+  _stillJobs.set(key, { fn, began: had ? had.began : Date.now() });
+  stillTick();
+}
+function stillTick() {
+  clearTimeout(_stillTimer);
+  _stillTimer = null;
+  const still = pageStillFor();
+  const now = Date.now();
+  let wait = STILL_MS - still;
+  for (const [key, job] of [..._stillJobs]) {
+    const left = job.began + STILL_MAX_MS - now;
+    if (still < STILL_MS && left > 0) { wait = Math.min(wait, left); continue; }
+    _stillJobs.delete(key);
+    try { job.fn(); } catch (e) { setTimeout(() => { throw e; }, 0); }
+  }
+  if (_stillJobs.size) _stillTimer = setTimeout(stillTick, Math.max(50, wait));
+}
+
 async function _loadNow(quiet = false) {
   state.quiet = quiet;                       // silent re-render (no entrance anim)
   // A league held in memory is drawn whole in a moment (below), so it
@@ -2927,8 +2965,16 @@ async function _loadNow(quiet = false) {
     updateAgo();
     return;
   }
-  renderAll();
-  applyFreshPulses();
+  // A poll's redraw waits for a still page (whenStill); a load the reader asked for draws now. The pulses follow the
+  // draw that puts the changed cards on screen, and a waiting draw is still a quiet one (no entrance animation).
+  const draw = () => {
+    const was = state.quiet;
+    state.quiet = quiet;
+    renderAll();
+    applyFreshPulses();
+    state.quiet = was;
+  };
+  if (quiet) whenStill("board", draw); else draw();
   state.lastLoad = Date.now();
   state.quiet = false;
   if (refreshBtn && !quiet) refreshBtn.classList.remove("loading");
@@ -29911,7 +29957,8 @@ function liveTickArm(games) {
     if (document.hidden) { liveTickArm(_liveAll.games); return; }
     const now = await fetchAllLive().catch(() => _liveAll.games);
     if (state.view !== "live") return;
-    if (liveSig(now) !== _liveDrawnSig) renderLiveBoard();
+    // news waits for a still page, as the board's polls do (whenStill): a redraw never lands mid-swipe
+    if (liveSig(now) !== _liveDrawnSig) whenStill("live", () => { if (state.view === "live") renderLiveBoard(); });
     else liveTickArm(now);
   }, LIVE_TICK_MS);
 }

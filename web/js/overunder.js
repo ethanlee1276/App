@@ -377,7 +377,9 @@ function ovuArm() {
     if (state.view !== "props") return;
     if (document.hidden) { ovuArm(); return; }
     await ovuLoad(true);
-    if (state.view === "props") renderProps({ background: true });
+    // a change it brings waits for a still page, as the board's polls do (app.js whenStill)
+    const draw = () => { if (state.view === "props") renderProps({ background: true }); };
+    if (typeof whenStill === "function") whenStill("overunder", draw); else draw();
   }, OU_POLL_MS);
 }
 

@@ -44,7 +44,9 @@ def test_the_baseline_is_captured_before_the_fetch_replaces_the_board():
 
 
 def test_pulses_apply_after_the_render_that_draws_the_cards():
-    i = APP.index("  renderAll();\n  applyFreshPulses();")
+    # Inside the draw a poll hands to whenStill since 8 December 2026: the pulses still follow the render that puts
+    # the changed cards on screen, whenever that render happens.
+    i = APP.index("    renderAll();\n    applyFreshPulses();")
     assert i > 0
 
 
