@@ -259,6 +259,9 @@ def test_two_rows_in_one_page_hand_over_and_never_overlap():
         assert head.index('<nav class="picks-switch"') < head.index('<div class="section-title"') \
             < head.index("</div>\n      </div>"), f"{view}: the switch and its heading in one head"
     assert ".picks-head { display: contents; }\n.view:has(.subnav-wrap) > .picks-head { display: block; }" in CSS
+    # Most Likely's hero still hides the heading it stands in for, now that the heading sits in the head.
+    assert ".view.ob-on > .section-title { display: none; }" in CSS
+    assert ".view.ob-on > .picks-head > .section-title { display: none; }" in CSS
     # The script's own guard stays behind it (a row over a held row takes the ground; a covered row is hidden).
     i = APP.index("function pinRows() {")
     fn = APP[i:APP.index("\nfunction pinRowsSoon", i)]

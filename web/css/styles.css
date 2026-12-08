@@ -9825,6 +9825,8 @@ body.footer-quiet .footer { padding-top: 14px; padding-bottom: 28px; }
    rank · face and team mark · the bet · the four checks · the price · our
    chance as a ring · the door. Home draws the same cards. */
 .view.ob-on > .section-title { display: none; }
+/* …and where it stands in the Picks pages' head beside their switch (index.html .picks-head, 8 December 2026). */
+.view.ob-on > .picks-head > .section-title { display: none; }
 .ob-hero {
   --ob-art: none;
   position: relative; border-radius: var(--radius-lg); overflow: hidden; padding: 34px 28px 30px;
