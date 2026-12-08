@@ -41,8 +41,9 @@ def _helpers(name: str):
 
 def _games(kind: str = "nfl", n: int = 600) -> list:
     """n calibrated games of the test teams: [(records, routes thrown)]; "routes" plays the route chart's table,
-    "cfb" college football's rules."""
+    "cfb" college football's rules; "long" is the NFL's 1,800 games for the catch's long end."""
     if kind not in _GAMES:
+        n = 1800 if kind == "long" else n
         inp = _helpers("test_sim_game")._inputs(spread=-3.0, total=55.0 if kind == "cfb" else 45.0)
         if kind == "routes":
             inp["routes"] = _helpers("test_sim_routes")._routes()
@@ -90,9 +91,12 @@ def test_a_catch_with_no_route_draws_the_leagues_long_end():
     j = int(S.CATCH_SPLICE * len(t))
     assert abs(t[j // 2] / g[j // 2] - 1.0) < 0.05
     assert max(t) > 1.5 * max(g), "the longest catches reach past the gamma's (10 times his average, not 6)"
-    _m, games = _games()
+    # the gamma alone: 0.27% of catches go 50 yards or more, the splice about 0.36%. On 1,800 games (8 December; 600
+    # before, where a hundred catches either way made 0.35% a coin flip: 0.371% on the NFL's VERSION 31, 0.334% on
+    # 32; on these, 0.341% and 0.377%), between them, about two of chance's steps from each
+    _m, games = _games("long")
     catches = [r[8] for rec, _rx in games for r in rec if r[7] == S.PASS]
-    assert _share(catches, 50) > 0.0035, _share(catches, 50)       # the gamma alone: 0.27% of catches
+    assert _share(catches, 50) > 0.0031, _share(catches, 50)
 
 
 def test_a_charted_routes_yards_after_the_catch_run_on():

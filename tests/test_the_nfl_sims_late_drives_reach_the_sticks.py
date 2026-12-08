@@ -130,7 +130,8 @@ def test_the_rules_are_read_where_the_league_plays_them():
 def test_a_late_catch_reaches_the_sticks_as_often_as_the_leagues():
     on, off = _late(True), _late(False)
     # these 8,000 games: 5:00-2:01 short 14% and the last two minutes 17% (without, 27% and 31%); the league's 15.4%
-    # and 18.3%, its first three quarters' 22.9% (the sims' 31%, the same games either way)
+    # and 18.3%, its first three quarters' 22.9% (the sims' 23% since the NFL's VERSION 32's STICKS3, 31% before; the
+    # same games either way)
     assert on["short"]["5:00-2:01"] <= 0.21 and off["short"]["5:00-2:01"] >= 0.23, (on["short"], off["short"])
     assert on["short"]["last 2:00"] <= 0.23 and off["short"]["last 2:00"] >= 0.26, (on["short"], off["short"])
     assert on["short"]["Q1-3"] == off["short"]["Q1-3"]

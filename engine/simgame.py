@@ -104,15 +104,17 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: both goal lines, GO_GOAL and OWN_END, the plain catch's body, PLAIN_FROM and PLAIN_K, and each offence's day,
 #: DAY_SD; 29: fourth down from 30 to 40 out, GO_MID; 30: the try for two's chart refitted on 2024-26's calls,
 #: TWO_CHART; 31: first down's call by the field, FIRST_ZONE, the plain throw inside the 5, ODDS_GOAL_LINE, and the
-#: calls' start and a projected back's carries, DROP_START and RUN_GAP).
-VERSION = 31
+#: calls' start and a projected back's carries, DROP_START and RUN_GAP; 32: third down as the league plays it, its sack
+#: and its catch by the down and its throw to the sticks, SACK_DOWN, CATCH_DOWN and STICKS3).
+VERSION = 32
 #: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
 #: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19); 22, a
 #: back's early exit (SKILL_EXIT's college back, its receivers none). The NFL's 21 left college's games as they were
 #: (the second half's score effects, GO_SCORE and the NFL's exits and swings are the NFL's), and its 23 and 24 too
 #: (LATE_LEAN and the NFL's clock are the NFL's), and its 25 and 26 (the late game and the plain catch's stop), and its
 #: 27 (GO_LONG and GO_SCORE are the NFL's) and its 28 (GO_GOAL, OWN_END, PLAIN_FROM and DAY_SD are the NFL's) and
-#: its 29 (GO_MID) and its 30 (TWO_CHART) and its 31 (FIRST_ZONE, ODDS_GOAL_LINE, DROP_START and RUN_GAP).
+#: its 29 (GO_MID) and its 30 (TWO_CHART) and its 31 (FIRST_ZONE, ODDS_GOAL_LINE, DROP_START and RUN_GAP) and its 32
+#: (SACK_DOWN, CATCH_DOWN and STICKS3).
 LEAGUE_VERSION = {"cfb": 22}
 
 
@@ -451,6 +453,29 @@ PREVENT_YDS = (1.11, 1.17)
 #: league's 44% behind 1-3, 43% behind 4-8) and 35% in the last two minutes (39% and 42%). Such a catch short of the
 #: sticks now runs to them PREVENT_STICKS of the time: short 15% and 17%, those third downs 46% and 39%.
 PREVENT_STICKS = 0.45
+#: THIRD DOWN, AS THE LEAGUE PLAYS IT (8 December 2026; the NFL's VERSION 32). The league's passers (2024-26 regular
+#: seasons, regulation outside each half's last two minutes, band-weighted to the suite's prices) are sacked on
+#: 4.6-4.9% of their first-down dropbacks, 5.3-5.7% of their second and, on third, 7.0% at one or two to go, 9.2% at
+#: 3-6, 10.7% at 7-10 and 9.5% past ten; a first or second down's throw is caught 68-69% of the time, a third down's
+#: 61%, 60%, 57% and 64% by the same distances. The sims' were sacked 5.8-6.5% and caught 63-67% on every down, and
+#: their third downs converted as the league's only because their catch fell short of the sticks as often as on any
+#: down. SACK_DOWN takes a dropback's sack chance by the down (third and fourth by the distance: 1-2, 3-6, 7-10, 11 or
+#: more), scaled so a passer's sacks over a game stay his own; CATCH_DOWN a throw's odds against the catch the same
+#: way; and STICKS3 of a third or fourth down's catch short of sticks short of the goal (15 or fewer to go) is made at
+#: them, as the league's throw to the marker (a side behind by 1-8 in the last five minutes keeps PREVENT_STICKS, its
+#: own: there both ran past the league's, 12% of the catches short against its 15%). The first three quarters' third
+#: down catch now falls short of the sticks 23% of the time (the league's 22.9%; 31% before). On the suite's match
+#: with the route chart's fixture (4,000 games) the
+#: sims are sacked 4.6-5.1% on first down, 5.3-5.5% on second and 7.2%, 9.0%, 10.2% and 9.1% on third, caught 68-69%,
+#: 65-68% and 62%, 61%, 59% and 65%, and their third downs convert 62.5%, 46.2%, 32.0% and 17.7% of the time (the
+#: league's 63.9%, 46.9%, 32.0% and 16.9%; 63.2%, 49.4%, 34.4% and 15.7% before; scratch ideas/stall/third_fit.py).
+#: On 32,000 games of it against the same games without it: sacks 2.48 a side (2.46), completions 22.5 (22.4),
+#: touchdowns 2.46 (2.44), field goals tried 2.05 (2.04), punts 3.70 (3.68); finals by three 13.9% (13.8%; the
+#: league's 14.4%), six 6.9% (6.7%; 6.7%), seven 8.0% (8.25%; 7.9%), overtime 5.9% (6.05%; 5.7%). College keeps its
+#: calls.
+SACK_DOWN = ((0.78, 0.78, 0.78, 0.78), (0.865, 0.865, 0.865, 0.865), (1.15, 1.435, 1.615, 1.455))
+CATCH_DOWN = ((0.9, 0.9, 0.9, 0.9), (0.9, 0.9, 0.9, 0.9), (1.13, 1.26, 1.37, 1.1))
+STICKS3 = 0.15
 #: THE DRILL'S CATCHES (the audit's 2c, 7 December 2026). In the last two minutes the league's side behind 4-8
 #: completes 54% of its throws for 11.6 yards a catch, behind 1-3 58% for 11.7; the sims' 63% for 10.3 and 65% for
 #: 11.0: the same yards a dropback, but in more and shorter catches that kept the clock running, so the clock ended
@@ -2196,6 +2221,8 @@ def play(rand, M, st, rec=None, rx=None, half=None):
         if passing:
             r0 = rand()
             sk = sack[o] / env_s[o]
+            if SACK_DOWN and not cfb:
+                sk *= SACK_DOWN[min(down, 3) - 1][0 if dist <= 2 else 1 if dist <= 6 else 2 if dist <= 10 else 3]
             own = OWN_END[0 if yl <= 4 else 1] if yl <= 10 and OWN_END and not cfb else None
             if own is not None:
                 sk *= own[1]                                          # the passer in his own end (OWN_END)
@@ -2280,6 +2307,9 @@ def play(rand, M, st, rec=None, rx=None, half=None):
                         odd *= ODDS_OPEN
                     if dist >= 8 and down >= 3:
                         odd *= ODDS_LONG
+                    if CATCH_DOWN and not cfb:
+                        odd *= CATCH_DOWN[min(down, 3) - 1][0 if dist <= 2 else 1 if dist <= 6 else 2 if dist <= 10
+                                                             else 3]
                     if LEAD_SHELL and not cfb and q >= 3 and diff <= -LEAD_SHELL[0] and ytg > 20:
                         odd *= LEAD_SHELL[1]                 # the soft shell against a big deficit (LEAD_SHELL)
                     if rush and ytg > 20:
@@ -2317,6 +2347,9 @@ def play(rand, M, st, rec=None, rx=None, half=None):
                         if PREVENT_STICKS and not cfb and q == 4 and clk <= 300 and -8 <= diff <= -1 and ytg > 20 \
                                 and down >= 3 and 0 < gained < dist <= 10 and rand() < PREVENT_STICKS:
                             gained = dist                    # third or fourth down: run to the sticks
+                        elif STICKS3 and not cfb and down >= 3 and 0 < gained < dist <= 15 and dist < ytg \
+                                and not (q == 4 and clk <= 300 and -8 <= diff <= -1) and rand() < STICKS3:
+                            gained = dist                    # third down's throw to the marker (STICKS3)
                         if gained >= ytg and 6 <= ytg <= 20 and air < ytg:
                             # caught short of the goal and stopped short of it
                             if tab is not None and rand() < YAC_STOP:

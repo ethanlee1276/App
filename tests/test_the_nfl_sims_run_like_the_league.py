@@ -38,8 +38,11 @@ SNAPS = (S.RUN, S.PASS, S.INC, S.SACKED, S.INTERCEPTED)
 _RUN: dict = {}
 
 
-def _games(n: int = 800):
-    """The suite's match, calibrated once, played n times: (match, [records])."""
+def _games(n: int = 2400):
+    """The suite's match, calibrated once, played n times: (match, [records]). 2,400 games (8 December; 800 before): a
+    back's yards a carry over 800 carried about 2% of chance either way, enough to cross the 7% band now and then on
+    the draw alone (a second back's 0.915 on the NFL's VERSION 32, where two other blocks of 2,400 gave 0.968 and
+    0.989 and VERSION 31's 0.972 and 0.986)."""
     if "games" not in _RUN:
         import importlib
         m = S.Match(importlib.import_module("test_sim_game")._inputs(spread=-3.0, total=45.5))
@@ -138,7 +141,9 @@ def test_each_rusher_still_averages_his_own_yards_a_carry():
     seen = 0
     for o in (0, 1):
         for u in m.rush[o]:
-            if car[u[0]] < 2_000:
+            # the backs: a passer's runs keep less of his open field's (his sneaks; RUN_FIELD's 0.80-0.84), and on 800
+            # games his carries stayed under the 2,000 this asked; on 2,400 they pass it
+            if car[u[0]] < 2_000 or u[0] in (m.qb[0], m.qb[1]):
                 continue
             want = u[2] * m.eff[o]
             got = yds[u[0]] / car[u[0]]

@@ -818,8 +818,25 @@ built; the club rate stands.
    are sacked 5.8-6.6% on every down and caught 59-60%, 56-60% and 58-59%. Their third downs convert as the league's
    all the same (tests/test_the_nfl_sims_call_third_and_fourth_down_like_the_league.py): the league's third-down catch
    is thrown to the sticks and reaches them, the sims' falls short as often as on any down, and the two misses cancel.
-   Not built: the down's sack and catch move with the third down's throw to the sticks, a version of its own (each
-   third down's conversion and the key numbers read again with it).
+   Built the same night as the NFL's VERSION 32 (tests/test_the_nfl_sims_play_third_down_like_the_league.py; scratch
+   ideas/stall/third_fit.py): SACK_DOWN takes a dropback's sack chance by the down (third and fourth by the distance),
+   scaled so a passer's sacks over a game stay his own (2.48 a side against 2.46 on 32,000 games; unscaled, 2.58);
+   CATCH_DOWN a throw's odds against the catch (first and second down 0.9, third 1.13, 1.26, 1.37 and 1.10 by the
+   distance); and STICKS3 (0.15) of a third or fourth down's catch short of sticks short of the goal, 15 or fewer to
+   go, is made at them (a side behind by 1-8 in the last five minutes keeps PREVENT_STICKS, its own; with both its
+   catches there fell short 12% of the time, the league's 15%). On the suite with the route chart's fixture: sacked
+   4.6-5.1% on first down, 5.3-5.5% on second, 7.2%, 9.0%, 10.2% and 9.1% on third; caught 68-69%, 65-68% and 62%,
+   61%, 59% and 65%; third downs convert 62.5%, 46.2%, 32.0% and 17.7% (the league's 63.9%, 46.9%, 32.0% and 16.9%;
+   63.2%, 49.4%, 34.4% and 15.7% before); the first three quarters' third-down catch falls short of the sticks 23% of
+   the time (the league's 22.9%; 31% before).
+   Without the sticks the conversions fell 1-2 points short (with the sack table before its scaling: 62.2%, 45.7%,
+   30.2% and 15.6%), and at 0.3 they ran past (34.9% and 20.5% at 7-10 and 11 or more). On 32,000 games against the
+   same games without it: completions 22.5 a side (22.4), touchdowns 2.46 (2.44), field goals tried 2.05 (2.04),
+   punts 3.70 (3.68); finals by three 13.9% (13.8%; the league's 14.4%), six 6.9% (6.7%; 6.7%), seven 8.0% (8.25%;
+   7.9%), overtime 5.9% (6.05%; 5.7%). The run test's 800 games (tests/test_the_nfl_sims_run_like_the_league.py)
+   read a second back's yards a carry at 0.915 of his own on it, past the 7% band, where two other blocks of 2,400
+   games gave 0.968 and 0.989 (VERSION 31's 0.972 and 0.986): chance, at about 2% a back over 800 games; the test
+   plays 2,400 now.
 2e. Closed on 3 December: the NFL's total and margin spread as the league's about the closing lines (each offence's day
    and the game's shared air, the last entry above: the total 13.06 against the league's 13.08, the margin 12.61 against
    12.54, a side 9.07 against 9.06).

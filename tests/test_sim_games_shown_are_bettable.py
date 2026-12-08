@@ -195,11 +195,14 @@ def test_every_file_is_played_once_more_from_the_same_seeds():
     # tests/test_the_nfl_sims_go_for_it_by_the_score; its 28 for both goal lines, the plain catch's body and each
     # offence's day: tests/test_the_nfl_sims_play_both_goal_lines_like_the_league; its 29 for fourth down from 30 to
     # 40 out: the same; its 30 for the try for two's chart refitted on 2024-26's calls:
-    # tests/test_the_nfl_sims_end_close_games_like_the_league)
-    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (31, 3, 3, 1)
+    # tests/test_the_nfl_sims_end_close_games_like_the_league; its 31 for first down's call by the field and a back's
+    # projected carries: tests/test_the_nfl_sims_run_more_near_the_goal_on_first_down and
+    # tests/test_the_nfl_sims_give_each_back_his_projected_carries; its 32 for third down's sack, catch and throw to
+    # the sticks: tests/test_the_nfl_sims_play_third_down_like_the_league)
+    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (32, 3, 3, 1)
     # college's 8: who sits tonight (tests/test_college_sims_draw_who_sits)
     assert C.league_version("nba") == 7 and C.league_version("cbb") == 8 and C.league_version("wnba") == 3
-    assert S.league_version("cfb") == 22 and S.league_version("nfl") == 31
+    assert S.league_version("cfb") == 22 and S.league_version("nfl") == 32
 
 
 if __name__ == "__main__":
