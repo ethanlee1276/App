@@ -12,7 +12,21 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (19:00Z, newest): ONE MORE READ-ONLY COMMAND, in 00w: `homecheck.py talent` (step 1132), college
+9 December (23:50Z, newest): YOUR 00v TO 00y PASTE, READ, AND ONE READ-ONLY RUN, 00z, once this push is on the box.
+Every line was read against the bar written before it ran (docs/AUDIT_2026-12_REPORT.md, section 0). Four reads
+were measuring the wrong thing and are fixed: the ratings and altitude reads compared our numbers with a 0.0 that
+basketball's, hockey's and baseball's game rows keep where a spread would go (so "17 of 36 clear" is withdrawn), the
+crews read found no basketball total on those rows, and the NFL's tickets, dated by week ("2026-W14"), sorted after
+every December date, so H9 and H10 counted the whole NFL season as forward (H10's "fails: 187 of 868" was all of
+them; every other league reads 0 of 2,111 since the lock). The bug scan's one crash (the Live tab on an iPhone) is
+fixed, the .gitignore hole is closed, and an empty college injury board no longer reads as "unreadable". The 116 MLB
+picks the grading check called "gradeable now" were not: their lines are on file and the settler grades every open
+pick on every pass, so it is holding them, and the check never asked its hold (a game that day with no final score).
+It asks now and names each game; the MLB void waits on that, since a pick whose line is on file should grade, not
+void. The one college football pick from 6 November has its repair printed beside it in the check; that one is yours
+whenever, and it touches only that day.
+
+9 December (19:00Z): ONE MORE READ-ONLY COMMAND, in 00w: `homecheck.py talent` (step 1132), college
 football's recruiting prior read held out on 2022 to 2025's first four weeks (section 10's candidate, your yes),
 written now rather than next September. Reading the build for it turned up that the prior, as built, carries its 5%
 floor from the first week, since a September rating is pooled with last season's games and the weight counts them;
@@ -940,6 +954,20 @@ Or the race check through the catch-up:
 
 ```
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
+```
+
+## 00z. Once this push is on the box (the heartbeat's commit 0a0486ee or later): the corrected reads, and the four 00w left unpasted (step 1133)
+
+Your 00v to 00y paste was read line by line (docs/AUDIT_2026-12_REPORT.md section 0). Five reads come back here:
+`ratings` (H18) and `altitude` now judge against the market's real close, the build tape's last price before the
+start, never the game row's placeholder; `crews` reads the tape's closing total and says how many games have a crew
+and how many a close; `tickets` (H9, H10) dates each NFL ticket by its calendar day; and `grading` names the game
+with no final score that holds each stuck pick. Then the four in 00w that were not in the paste: `livebar` (H24's
+college points), `sits` (the What-if Sim's first number), `mlbrules` (each MLB rule switched off alone) and
+`talent` (H25, the recruiting prior). All read-only; one run, a few minutes. Paste back /tmp/00z.txt:
+
+```
+cd /srv/qellys && for c in ratings altitude crews tickets grading livebar sits mlbrules talent; do echo "== $c"; sudo -u qellys nice -n 19 python3 homecheck.py $c; echo "exit $?"; done > /tmp/00z.txt 2>&1; cat /tmp/00z.txt
 ```
 
 ## 00y. Any time: why the season's last open MLB picks are still open (step 1114), before you void them

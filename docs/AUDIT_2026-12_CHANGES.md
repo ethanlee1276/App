@@ -368,6 +368,20 @@ or any of that, so go fix that as well." Measured first (section 2, item 9), the
 * `b187ef4c` 9 Dec 18:59Z: H25 reads a season's first four weeks by the calendar: the backfilled seasons keep no week number
 * `8429a3ef` 9 Dec 19:06Z: A locked board's Edge picks say they are part of the subscription, not that no prices exist
 
+### The night: the 00v to 00y paste, read and fixed (8)
+
+The owner pasted every read in 00v to 00y. Each was read against its bar (the report's section 0). Four were measuring
+the wrong thing, one crash had reached a phone, and the bug scan and the grading check named the rest:
+
+* `a9547601` 9 Dec 22:48Z: An NFL ticket filed under its week sits on its calendar day in H9, H10 and the scoreboard ("2026-W14" sorted after every December date as text: H10's "fails: 187 of 868" was all NFL)
+* `d6c05a11` 9 Dec 22:57Z: The Live tab draws before its board arrives instead of throwing on a missing board (the bug scan's one crash, Safari on an iPhone)
+* `201a9ddc` 9 Dec 22:58Z: The ratings and altitude reads judge against the market's close, never a row's placeholder (engine/gamemarket; H18's "17 of 36 clear" withdrawn)
+* `09cb3184` 9 Dec 22:59Z: The crews read judges against the tape's closing total and says whether a crew or a close is missing
+* `a0d3578d` 9 Dec 23:00Z: A hockey or baseball team page shows no line and no record against the spread
+* `b6fa0aff` 9 Dec 23:05Z: A stuck prop the settler holds is named as held, with the game holding it, never "gradeable now" (the 116 MLB picks)
+* `b1a3afd8` 9 Dec 23:07Z: The three files the box writes beside the databases are ignored, as the self-update asked
+* `0a0486ee` 9 Dec 23:07Z: A basketball injury board that answers with nobody on it is read, not "unreadable"
+
 ### Not this session: the nightly code-health run, merged (1)
 
 * `b3e25f5d` 9 Dec 12:05Z: An empty board says which kind of empty it is, so the check stops guessing; a browser sweep with no browser is red

@@ -1,4 +1,4 @@
-# The December 2026 audit: the report (9 December, morning)
+# The December 2026 audit: the report (9 December, morning; the box's reads added that night)
 
 The brief's "Reporting back" (docs/QELLYS_FULL_AUDIT_PROMPT.md): the numbers that went the wrong way first, then what
 shipped, WAP and units by product and sport, what waits on a box command or on the owner's decision, and the single
@@ -12,6 +12,71 @@ the live site). **+BE** is the hit rate less the price's break-even ("the price 
 margin in it), in points, with its 95% interval. The brief's WAP is the hit rate less the market's de-vigged fair
 chance, which the public export does not carry: it is the box's scoreboard read (00v), and it runs a point or two
 above +BE, the margin. A +BE clear below zero is a product losing to its prices.
+
+## 0. The box's reads, 9 December night (the 00v to 00y paste)
+
+The owner pasted every read in RUN_NEXT 00v to 00y that evening. Each is read here against the bar written before it
+ran (docs/AUDIT_2026-12_PLAN.md has each one's full state). Four of them were measuring the wrong thing; their numbers
+are withdrawn, the reads are fixed (pushed with gate 1301), and 00z runs them again. WAP is the hit rate less the
+market's de-vigged fair, +BE less the posted price's break-even, both in points with a 95% interval.
+
+**0.1 The scoreboard (00v).** What holds up, clear of zero: **Edge, staked**, the last 30 days, 790 picks at WAP
++5.6 ± 4.2 and +BE +5.0 ± 3.5, **+61.74u (ROI +10.4%)**; the whole record +BE +0.5 ± 1.9, +45.24u. The one board's
+**Top pick** wins above the market's fair (30 days WAP +5.2 ± 4.5 on 1,518) but not above the vig (+BE +0.7 ± 2.4).
+Going the wrong way, clear of zero over 30 days: the one board's **Strong** (+BE −2.0 ± 1.7 on 2,800, −8.05u) and
+**Worth a look** (−2.3 ± 1.8 on 2,859, −10.29u), and the **Pick of the Day** (−22.7 ± 18.3 on 28, −11.45u). Across the
+whole record, **Most Likely** sits under its prices (−0.8 ± 0.8 on 15,025, −17.03u), the NFL's (−2.5 ± 1.8) and
+college football's (−3.3 ± 2.4) most of all; the NBA's is above (+0.9 ± 1.4, +18.27u). **Three-leg game tickets claim
+more than they land**: 28.1% against 30.6% claimed on 2,467 (−77.26u at our take price), the NFL's most (21.3% against
+30.9% on 497), where the NHL's land above (35.5% against 32.4%, +116.61u) and **two-leg tickets land above their
+claim** (44.7% against 42.8%, +157.38u). The Long Shots: 11.9% landed against 16.5% said (1,019, +BE −2.0 ± 2.1).
+
+**0.2 The registered tests.**
+
+| ID | What it asks | The read | Verdict |
+|---|---|---|---|
+| H1 | Modest positive gaps on markets ranked 0.70+ win above price | Gap test, history: H1's own cell holds 3 picks. The NHL's 0 to +10 at AUC 0.60-0.70: WAP +12.4 ± 10.4 (83), positive in both halves. The NBA's −5 to 0: −27.6 ± 20.0 (24) | Not proven; the forward log (S2) decides |
+| H2, S1 | A Likely Pick of the Day beats the POTD | Replay: better than the POTD on the same days in six of seven leagues by +BE (NBA +9.5 ± 13.8 against −13.4 ± 20.7; NHL +8.9 ± 13.2 against −36.4 ± 43.0; CFB +3.5 against −10.4), MLB the exception | Not proven (no interval clear); S1 reads at 120 settled (3 now) |
+| H3 | Count shapes beat the normal at half-point lines | Tackles plus assists better in all ten seasons; receptions, carries, pass attempts and completions not | Holds for tackles plus assists only, in shadow (S5, 199 open) |
+| H5 | The Smith-Njigba signature wins above price | 22 picks, WAP +4.1 ± 20.8, against +3.9 ± 4.2 for the rest | **No** |
+| H6 | More reads agreeing, more WAP | Three agree +3.1 ± 4.4 (462), two +9.4 ± 12.8 (58) | **No** confluence signal |
+| H8 | Re-tiering the one board helps Top and Strong | Forward 0 of 1,000. History leans its way in all three tiers (within less above: +1.0, +3.1, +3.5), none clear | Waiting; switches itself on if it passes |
+| H9 | The Best Parlays Top tier over-claims | "67 of 150" counted the whole NFL season (week labels sorted after December) | Miscounted, **fixed**; 00z |
+| H10 | The lock keeps what was posted | "Fails: 187 of 868" was all NFL week-labelled tickets; every other league 0 of 2,111 since the lock | **Withdrawn, fixed**; 00z |
+| H11 | Shrinkage toward position priors prices better | 89 markets better in every judged season, 4 not (NFL snap share, WNBA minutes, NHL starts, MLB outs) | First half **holds** for the 89; the second half (at the real lines) is next |
+| H12 to H15 | A residual learner, the sim's script chances, a blend with the fair, a close-movement model | All waiting on 300 forward rows. History, description: the sim adds nothing over ours; the blend's weight stays on ours in six of eight markets; the learner's log-loss is lower in three leagues but with fewer units | Waiting |
+| H16 | Teammates' props lag injury news | NBA teammates' lines move a median +18 to +115 minutes after we see the filing (the market first on about a third); the NFL's yardage lines moved hours before we saw it | A window in the **NBA**; the WAP half is built next |
+| H18 | Our team ratings beat the market's numbers | "17 of 36 clear" were basketball, hockey and baseball rated against the game row's 0.0, a placeholder. Football's real closes: the market wins every season | **Withdrawn, fixed**; 00z |
+| H19 | One haircut prices the Long Shots better | NBA first basket: no (−0.0 se). MLB home runs: no (+1.0 se). First touchdowns: under 10 won | **No**; their pricing stays |
+| H20, H21, H17 | Losing paths, one-story tickets, alt rungs | Nothing graded yet | Waiting |
+| H22 | College and hockey SGPX over-claim | The record, in-sample: CBB 6 tickets 16.7% against 22.0% claimed, NHL 7 at 14.3% against 35.7% | Waiting on 60 forward |
+| H23 | Picks against their own projection land worse | Forward 2 of 300. History: crossed +BE −3.6 ± 2.8 against −0.9 ± 0.5 | Waiting |
+| FTN (00x) | FTN's charting moves a projection held out on 2026 | Only the interception-worthy rate on pass interceptions rose (+0.0194 ± 0.0089 AUC) and only in 1 of 3 fit seasons; every other number zero or negative | **No**; FTN stays on the charts, out of the projections |
+| Altitude, crews | Section 10's candidates | Neither read a game: a basketball row keeps no spread or total | **Fixed**; 00z |
+
+**0.3 What the paste found broken, fixed** (all in gate 1301; docs/AUDIT_2026-12_CHANGES.md lists the commits). The
+NFL's week-dated tickets in H9, H10 and the scoreboard's parlay windows. The ratings, altitude and crews reads, which
+now take the market from engine/gamemarket (the build tape's closes for every league but football, a total only for
+hockey and baseball, whose 1½ lines are no margin). The Live tab's crash on an iPhone (it read the board before the
+board had arrived). Hockey and baseball team pages, which printed the same 0.0 as a line with a record against the
+spread. The grading check, which called 116 MLB picks "gradeable now" that the settler was holding: it now asks the
+settler's own hold, a game that day with no final score, and names the game. Three box-written files the self-update
+named as a .gitignore hole. And an empty college injury board, which read as "unreadable". The NFL build's one game
+kept with no price (a later game's cached prices, 93 days old) is the build refusing a stale price as designed; that
+game is bought fresh on its day.
+
+**0.4 For the owner to decide.**
+
+1. **The NBA's first-basket Long Shots** lose to their prices: 265 settled, 16 won (6.0%) against the price's 8.6%
+   and our 11.1%, −7.85u, and H19 found no haircut that prices them better (with it, none would clear the bar). Recommended: stop posting them until a better
+   model for the first basket is built and shadowed. MLB's home runs (15.2% against 17.5% priced) can wait for spring.
+2. **The Pick of the Day** is the weakest product over 30 days; the likely-POTD rule (S1) beats it in the replay in six
+   of seven leagues, and S1 switches itself on at 120 settled. Recommended: let S1's bar decide; nothing to do now.
+3. **The one board's Strong and Worth a look tiers** lose to their prices; H8's re-tier is the registered remedy and
+   switches itself on when its test passes. Nothing to do now.
+4. **The MLB void** (00y): wait for 00z's grading line, which names the game holding each of the 116; those should grade.
+
+**0.5 The single next item:** 00z, once this push is on the box.
 
 ## 1. The numbers that went the wrong way
 
