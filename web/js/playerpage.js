@@ -807,6 +807,7 @@ function plrTappedInto(page) {
     slot._html = html;
     slot.innerHTML = html;
     if (typeof fillMeters === "function") fillMeters(slot);
+    lineAdjFill(slot);
   });
 }
 document.addEventListener("click", (e) => {
@@ -940,7 +941,8 @@ document.addEventListener("change", (e) => {
 const _lineAdj = new Map();
 //: Games a card needs before its line can be moved.
 const LINE_ADJ_MIN_GAMES = 3;
-const lineAdjKey = (r) => `${r.player}|${r.market_label || r.market}`;
+//: A tapped pick's line is its own (js/detail.js pickChartHTML): the market's card below it moves apart.
+const lineAdjKey = (r) => `${r.pick ? "pick|" : ""}${r.player}|${r.market_label || r.market}`;
 const lineAdjHit = (v, line, side) => (side === "UNDER" ? Number(v) < line : Number(v) > line);
 function lineAdjBook(r) {
   return String(r.side || "OVER").toUpperCase() === "UNDER" ? "UNDER" : "OVER";
@@ -999,7 +1001,7 @@ function lineAdjHTML(r) {
     aria-pressed="${side === s}">${w}</button>`;
   const price = !r.history && moved ? lineAdjPriceHTML((_lineAdjPrices.get(lineAdjPriceKey(r)) || {}).d, line, side) : "";
   return `<div class="line-adj" data-player="${escapeAttr(r.player || "")}" data-mkt="${escapeAttr(r.market_label || r.market || "")}"${
-    r.history ? ' data-history="1"' : ""}>
+    r.history ? ' data-history="1"' : ""}${r.pick ? ' data-pick="1"' : ""}>
     <div class="la-top"><span class="la-read" aria-live="polite">${st.line == null ? lineAdjUnset()
       : lineAdjReadHTML(r, line, side)}</span>
       <span class="la-side" role="group" aria-label="Side">${sd("OVER", "Over")}${sd("UNDER", "Under")}</span></div>
@@ -1015,7 +1017,8 @@ function lineAdjHTML(r) {
   </div>`;
 }
 //: The card's row: tonight's priced market, or a history chip read as the slider reads it.
-function lineAdjRowOf(player, mkt, history) {
+function lineAdjRowOf(player, mkt, history, pick) {
+  if (pick) return (window._pickRows && window._pickRows.get(`${player}|${mkt}`)) || null;
   const rows = (typeof _profRows !== "undefined" && _profRows.get(player)) || [];
   if (history) return lineAdjHistoryRow(rows[0] || { player }, mkt, (playerStats(player) || {})[mkt] || []);
   return rows.find((r) => (r.market_label || r.market) === mkt && r.line != null) || null;
@@ -1034,7 +1037,7 @@ function lineAdjFill(root) {
   (root || document).querySelectorAll(".profile-spark[data-player]").forEach((spark) => {
     const after = spark.nextElementSibling;
     if (after && after.classList.contains("line-adj")) return;
-    const r = lineAdjRowOf(spark.dataset.player, spark.dataset.mkt, !!spark.dataset.history);
+    const r = lineAdjRowOf(spark.dataset.player, spark.dataset.mkt, !!spark.dataset.history, !!spark.dataset.pick);
     const html = r ? lineAdjHTML(r) : "";
     if (!html) return;
     spark.insertAdjacentHTML("afterend", html);
@@ -1044,7 +1047,7 @@ function lineAdjFill(root) {
 }
 //: Every reading on the card at (line, side); a null line draws none (a cleared history chip).
 function lineAdjDraw(box, r, st) {
-  const card = box.closest(".profile"), line = st.line, side = st.side;
+  const card = box.closest(".profile, .pk-chart"), line = st.line, side = st.side;
   const book = r.history ? line == null : line === Number(r.line) && side === lineAdjBook(r);
   const spark = card && card.querySelector(".profile-spark");
   if (spark) spark.innerHTML = lineAdjBars(r, line, side);
@@ -1066,8 +1069,8 @@ function lineAdjDraw(box, r, st) {
   if (!r.history) lineAdjPrice(box, r, at, side, book);
 }
 function lineAdjSet(box, patch) {
-  const r = lineAdjRowOf(box.dataset.player, box.dataset.mkt, !!box.dataset.history);
-  if (!r || !box.closest(".profile")) return;
+  const r = lineAdjRowOf(box.dataset.player, box.dataset.mkt, !!box.dataset.history, !!box.dataset.pick);
+  if (!r || !box.closest(".profile, .pk-chart")) return;
   const cur = lineAdjState(r), { lo, hi } = lineAdjRange(r), from = cur.line ?? Number(r.line);
   const next = patch.reset ? { line: r.history ? null : Number(r.line), side: lineAdjBook(r) }
     : { line: Math.min(hi, Math.max(lo, patch.line ?? from)), side: patch.side || cur.side };

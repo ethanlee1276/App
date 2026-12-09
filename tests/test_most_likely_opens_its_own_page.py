@@ -155,7 +155,8 @@ def test_the_row_the_url_and_the_page_carry_it():
     shared = APP[APP.index("function pickTermsFor("):APP.index("function renderPropPage()")]
     assert "const lk = likely ? (lkRow || likelyFor(r)) : betPickFor(r, bet);" in shared
     assert body.index("whyLikelyHTML(v, r, lk)") < body.index("${pickChartHTML(t)}")
-    assert "propAnalysis({ ...v, logs: r.logs }" in shared
+    # the Most Likely row's line and side over the player's games (the market cards' chart since 9 December)
+    assert "const row = { ...v, logs: r.logs || v.logs || [], pick: true }, logs = row.logs;" in shared
     # The pick heading the player's page reads the same, in the same order.
     tapped = shared[shared.index("function pickOnPlayerHTML("):]
     assert tapped.index("whyLikelyHTML(v, r, lk)") < tapped.index("${pickChartHTML(t)}")

@@ -249,7 +249,8 @@ def test_a_pick_with_one_or_two_games_still_draws_its_chart():
     assert "ONLY ${n} GAME${n === 1 ? \"\" : \"S\"} SO FAR vs PROP LINE" in fn
     assert "${pickChartHTML(t)}" in _fn("renderPropPage")
     chart = _fn("pickChartHTML")
-    assert "tier: tier && tier.word, min: 1 })" in chart and "propAnalysis(r, { min: 1 })" in chart
+    # since 9 December the market cards' chart, which draws from one game up
+    assert 'if (!logs.length) return "";' in chart and "gamelogBars(vals, {" in chart
 
 
 if __name__ == "__main__":

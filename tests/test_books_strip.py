@@ -118,7 +118,8 @@ def test_the_card_and_the_prop_page_draw_it():
     # the edge board's page, the Most Likely row's line when opened from
     # that board — and still above the books, above the logs.
     assert page.index("${pickChartHTML(t)}") < page.index("${booksTableHTML(r)}") < page.index("Last ${shown} game")
-    assert "propAnalysis(r, { min: 1 })" in _fn("pickChartHTML")
+    # the market cards' chart since 9 December (bars at the pick's line, the slider under it), not propAnalysis
+    assert "gamelogBars(vals, {" in _fn("pickChartHTML") and "propAnalysis" not in _fn("pickChartHTML")
     for sel in (".bs-strip", ".bs-q.best", ".pp-books tr.best td", ".pp-books tr.bs-sep td"):
         assert sel in CSS, sel
 

@@ -239,7 +239,9 @@ def test_in_a_browser_a_most_likely_card_opens_the_player_page_with_its_pick():
                 got["first"] = page.evaluate(
                     "document.querySelector('[data-plr-panel=\"overview\"]').firstElementChild.className")
                 got["go"] = page.locator(".plr-tapped-go").count()
-                got["chart"] = page.locator(".plr-tapped .pp-tapped .pa-tile").count()
+                got["chart"] = page.locator(".plr-tapped .pp-tapped .pk-chart .profile-spark[data-pick]").count()
+                got["slider"] = page.locator(".plr-tapped .pp-tapped .pk-chart .line-adj").count()
+                got["old"] = page.locator(".plr-tapped .pp-tapped .pa-tile").count()
                 # Another door to the same player (the search's) drops the pick.
                 page.evaluate("openPlayerRoute('chuba-hubbard', 'Chuba Hubbard')")
                 page.wait_for_timeout(400)
@@ -256,6 +258,7 @@ def test_in_a_browser_a_most_likely_card_opens_the_player_page_with_its_pick():
     # Drawn in capitals by the sheet; the words are the pick page's own.
     assert "WHY IT’S LIKELY" in card.upper() and "THE CASE FOR THE OVER 1.5" in card.upper(), "the reasons came with it"
     assert got["chart"] > 0, "and its chart against the tapped line"
+    assert got["slider"] == 1 and got["old"] == 0, "the markets' chart with its slider, never the old block"
     assert got["first"] == "plr-tapped", got["first"]
     assert got["go"] == 1
     assert got["after_search"] == 0, "a page opened by another door wears no stale pick"
