@@ -302,7 +302,8 @@ the site"). Where each stands at 15:50Z:
   Read again at 1:25 PM ET: 12 Most Likely picks, 12 game parlays, 4 SGPX and 54 game reports on the board, and
   148 graded college Most Likely picks (96-52) and 169 report picks (107-62) on the record, picks every night since
   23 November. The "none" a reader meets is the 7 AM board (3 picks) and the game reports beyond the 8 bought games.
-  Those games' pages promised prop prices that never came; they now say why there are none (11a88d3d).
+  Those games' pages promised prop prices that never came; they now say why there are none (11a88d3d), and a
+  signed-out reader's locked props are called locked on every league's game pages, not missing (8429a3ef).
   More games a pull and an earlier evening pull are the owner's (credits and timing).
 * H9: its new class check runs in shadow from 9 December (4420f8fc) and switches the page when its test passes.
 * The five taste items: done (4f426081, 46c96372, 87a6807f, 4bc5cc78, 4be435c6; DESIGN_QUEUE has each one's numbers).
