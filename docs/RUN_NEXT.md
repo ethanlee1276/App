@@ -12,6 +12,9 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+9 December (night, latest): ONE MORE READ-ONLY COMMAND, section 00w: every league's Most Likely picks priced
+above our own chance, read a tier down (H8). Paste it back with the 00v files; run it again weekly.
+
 8 December (night, latest): THE AUDIT'S SCOREBOARD, SHADOW BOOK, GAP TEST AND RANKS, FOUR COMMANDS
 (docs/QELLYS_FULL_AUDIT_PROMPT.md sections 1, 4.6 and 4.7; the plan is docs/AUDIT_2026-12_PLAN.md). Once this push is
 on the box, run section 00v below and paste the four files back; nothing in the audit is tuned before they are read. From this push on every board also writes the audit's
@@ -835,6 +838,19 @@ Or the race check through the catch-up:
 
 ```
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
+```
+
+## 00w. Any time after this push, and again each week: the one board re-tiered (step 1110, H8)
+
+Every league's model audit (docs/MODEL_AUDIT_<SPORT>.md) found the same thing on the public record: the Most
+Likely picks priced above our own chance lose, the rest break even or win. That was read after the fact, so it
+is registered as a hypothesis first (H8, docs/AUDIT_2026-12_PLAN.md) and tested on picks from 9 December on.
+This prints each tier of the one board as it is and as it would be with every "Priced above our number" pick
+one tier down (nothing leaves the list), the test's state, and history's later half beside it. Nothing on the
+board changes: the switch is your call once the test reads. Read-only, seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py withinfirst > /tmp/withinfirst.txt 2>&1; echo "exit $?"; cat /tmp/withinfirst.txt
 ```
 
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)

@@ -1341,6 +1341,24 @@ def shadow(sconn=None, mconn=None) -> list:
             mconn.close()
 
 
+def withinfirst(conn=None) -> list:
+    """WITHIN FIRST (H8 in docs/AUDIT_2026-12_PLAN.md; every league's fix #1 in docs/MODEL_AUDIT_<SPORT>.md): the one
+    board's settled rows by tier as they are and re-tiered with every pick priced above our chance one tier down, the
+    pre-registered forward test's state, and history's later half as description (engine/withinfirst). Read-only; its
+    own command, not part of `all`."""
+    from engine import withinfirst as _wf
+    own = conn is None
+    if own:
+        conn, why = _journal_ro()
+        if conn is None:
+            return [f"WITHIN FIRST: {why}"]
+    try:
+        return _wf.report(conn)
+    finally:
+        if own:
+            conn.close()
+
+
 CHECKS = {
     "head": (head, "which commit this box is running", True),
     "filler": (filler, "FILLER: game rows at -110 with no book", True),
@@ -1377,6 +1395,8 @@ CHECKS = {
                          "market's fair, held out by date", False),
     "ranks": (ranks, "RANKS: each market's measured ranking AUC beside tonight's "
                      "Most Likely funnel", False),
+    "withinfirst": (withinfirst, "WITHIN FIRST: H8, the one board re-tiered with every "
+                                 "pick priced above our chance a tier down", False),
 }
 
 
