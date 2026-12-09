@@ -7602,6 +7602,10 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
         # cap; past the cap it keeps the latest pull's, and the card says so.
         from engine import slipodds as SO
         card = SG.grade(slip, boards, live=SO.FreshLive(prices))
+        # A BOOK'S REAL PRICE FOR A POSTED TICKET (engine/slipquote, the December audit's section 5): a slip with
+        # exactly a posted ticket's legs prices that ticket at the book's printed number. Never raises.
+        from engine import slipquote
+        slipquote.harvest_upload(slip)
         text = SG.summary(card)
         try:
             AB.count_question(me)

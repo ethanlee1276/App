@@ -2065,8 +2065,11 @@ def _american(dec) -> int | None:
 
 # --- what the book actually offered -----------------------------------------
 def record_quote(conn, parlay_id: int, american: str,
-                 book: str | None = None) -> dict:
+                 book: str | None = None, basis: str = "quoted") -> dict:
     """Record the same-game-parlay price a book really quoted.
+
+    ``basis`` says where the price came from, in ``price_basis``: "quoted", the owner's from the desk (S3); "slip",
+    a member's uploaded slip that matched the ticket (engine/slipquote). Both are a book's real price.
 
     THE ONE NUMBER THIS MODULE HAS NEVER HAD. No odds feed we ingest
     carries SGP quotes and an SGP price is not derivable from the leg
@@ -2122,16 +2125,18 @@ def record_quote(conn, parlay_id: int, american: str,
     # cheaper than it is on the tickets you would actually take.
     boosted = tax is not None and tax < 0
     reopened = row["status"] in ("won", "lost", "void")
+    if basis not in ("quoted", "slip"):
+        raise ValueError(f"{basis!r}: a quote's basis is 'quoted' or 'slip'")
     conn.execute(
-        "UPDATE parlays SET quoted_dec=?, price_basis='quoted', "
+        "UPDATE parlays SET quoted_dec=?, price_basis=?, "
         "correlation_tax=COALESCE(?, correlation_tax)"
         + (", book=?" if book else "")
         + (", status='open', pnl_units=NULL, singles_pnl_units=NULL, "
            "legs_won=NULL, legs_lost=NULL, legs_void=NULL" if reopened else "")
         + " WHERE id=?",
-        ((round(dec, 4), None if tax is None else round(tax, 4), book,
+        ((round(dec, 4), basis, None if tax is None else round(tax, 4), book,
           parlay_id) if book else
-         (round(dec, 4), None if tax is None else round(tax, 4), parlay_id)))
+         (round(dec, 4), basis, None if tax is None else round(tax, 4), parlay_id)))
     conn.commit()
     return {"id": parlay_id, "quoted_dec": round(dec, 4), "american": odds,
             "naive_product_dec": naive or None,
