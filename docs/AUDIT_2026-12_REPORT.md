@@ -285,7 +285,9 @@ the site"). Where each stands at 15:50Z:
   written the day each passes (S1 makes the Pick of the Day a player prop, so its card and page change with it).
 * Section 10: FTN's charting is read already (since 28 September) and credited as FTN Data via nflverse; its test
   runs again with this season held out (RUN_NEXT 00x). College football's talent and recruiting run in the college
-  build on the key we hold; their held-out read is next off-season's. The NBA's referees wait on `crews` (00w). The
+  build on the key we hold; their held-out read is written (973731a4, `homecheck.py talent`, H25), and reading the
+  build for it found the prior as built at its 5% floor from week one, a September rating pooled with last season's
+  games that its weight counts. The NBA's referees wait on `crews` (00w). The
   prediction markets' props wait on a listing read.
 * Idea 2, the What-if Sim on the idle lane (NBA first): its first number is a box read now (`homecheck.py sits`,
   9cc45302: what the close does to a team the first night one of its top three sits); the games are built once it
@@ -297,6 +299,9 @@ the site"). Where each stands at 15:50Z:
   (`homecheck.py livebar`). The board's new count of sides says the one-sided quotes are the books' (Fliff over only,
   Caesars partly; FanDuel both ways, 7 to 12 a game; DraftKings none at noon), and four schools the books spell
   otherwise (UMKC, Fort Wayne, Tenn-Martin, Cal Baptist) now resolve, so their games keep their lines (a55e2397).
+  Read again at 1:25 PM ET: 12 Most Likely picks, 12 game parlays, 4 SGPX and 54 game reports on the board, and
+  148 graded college Most Likely picks (96-52) and 169 report picks (107-62) on the record, picks every night since
+  23 November. The "none" a reader meets is the 7 AM board (3 picks) and the game reports beyond the 8 bought games.
   More games a pull and an earlier evening pull are the owner's (credits and timing).
 * H9: its new class check runs in shadow from 9 December (4420f8fc) and switches the page when its test passes.
 * The five taste items: done (4f426081, 46c96372, 87a6807f, 4bc5cc78, 4be435c6; DESIGN_QUEUE has each one's numbers).
