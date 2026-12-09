@@ -34,7 +34,9 @@ Run directly: `python3 tests/test_cold_open.py`
 
 import json
 import os
+import re
 import sys
+from urllib.parse import urlparse
 from _app import app_js  # noqa: E402  (app.js and the rooms it loads on first use)
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -129,6 +131,14 @@ def test_no_view_throws_or_draws_nothing_when_tapped_before_the_board():
                                       service_workers="block")
             page = ctx.new_page()
             page.on("pageerror", lambda e: errs.append(str(e)))
+            # BEFORE THE BOARD, HELD THERE (9 December 2026). A board's requests are left unanswered, so the page stays
+            # before its board and nothing a board queues can run on the null this test sets. The site never nulls a
+            # board it drew, but here the board's files are missing, load() draws "an honest empty slate" in their
+            # place, and its blocks (drawBoard draws them a few per task) could run after the null: "reading
+            # 'game_bets'" once in gate 1282. Everything else (the record, the account) answers as before.
+            board = re.compile(r"/(api/(\w+/)?recommendations|api/board/\w+_picks\.json|data/(recommendations|"
+                               r"mlb_recommendations|wnba|nba|cbb|cfb|nhl)(_picks)?\.json)")
+            page.route(lambda u: bool(board.search(urlparse(u).path)), lambda r: None)
             page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="load")
             page.wait_for_timeout(2500)
             # `state.quiet` turns OFF the view transition. Without it a
