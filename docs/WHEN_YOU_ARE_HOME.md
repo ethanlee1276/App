@@ -29550,6 +29550,7 @@ Each prints what it measured and changes nothing. Run on the box as
 - `python3 homecheck.py longshots` — LONG SHOTS: H19, each sport's and market's settled Long Shots, what we said against what landed and the price, one haircut per pick fitted on the nights before it only, judged by the scored picks' log loss pick by pick, the kept and dropped picks' units as description, on the bet journal (step 1122, docs/RUN_NEXT.md 00w)
 - `python3 homecheck.py losepaths` — LOSE PATHS: H20, every league's graded sim picks marked as losing more often than their own average in their game's likeliest script (engine/losepaths, from 9 December 2026), against the rest, what landed less what we said, over the kept sims (step 1123, docs/RUN_NEXT.md 00w)
 - `python3 homecheck.py stories` — STORIES: H21, the sims' one-story tickets (legs that all win in the game's likeliest script, engine/losepaths.story, from 9 December 2026) against the posted tickets of their length on the same games, by hit rate, over the kept sims (step 1124, docs/RUN_NEXT.md 00w)
+- `python3 homecheck.py shapes` — SHAPES: H3, the NFL's counts (receptions, carries, attempts, completions, tackles plus assists) on a negative binomial against the board's normal of the same mean and spread, at the half-point lines around each player's projection, each season judged by the ones before it, on the cached weekly stats (step 1125, docs/RUN_NEXT.md 00w)
 
 Only if `homecheck.py nba` finds wrong season labels (this one changes the
 history database; run it once without `--apply` first, it prints what it

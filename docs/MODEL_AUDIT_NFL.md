@@ -101,8 +101,7 @@ scoreboard's per-market rows say which ones to ablate first (the volume overs).
 ## 4.4 Distribution shape
 
 Yardage on a normal at the projection's width; receptions and attempts on counts; touchdowns as scorer chances
-(`engine/tdscenarios`). Open: a held-out check of receptions and attempts at half-point lines against a negative
-binomial (the brief's low-count markets); the NFL's own data is local (nflverse) and the check is the next step here.
+(`engine/tdscenarios`). **Checked 9 December (H3, `homecheck.py shapes`, engine/shapeheld), on nflverse's weekly stats 2016 to 2026, ten seasons each judged by the ones before it:** the board prices receptions, tackles plus assists and attempts on a normal (`statmath.prob_over_discrete` is a note on the same normal). Against a negative binomial of the same mean and spread at the three half-point lines around each player's projection: tackles plus assists better on the count in all ten seasons (every interval clear), receptions in all ten but clear in nine (2024 +3.0, -0.2 to +6.2), carries mixed, pass attempts and completions better on the normal. Fix #5 below.
 
 ## 4.5 Opportunity first
 
@@ -141,3 +140,4 @@ projection reads them. The depth chart's injury cascade: built.
 | 3 | Anytime touchdowns: the calibration learner's correction (said 60%, hit 78%) | more of the one market that wins | 65 picks, +19.5% | low; the learner owns it (#37) |
 | 4 | Add the NFL to the ranking fit (4.7) | the pool's ranking told by market | none measured yet | medium |
 | 5 | The Long Shots (first and anytime touchdowns) are up (+4.76u on 147, 15.6% landed against 17.2% said): nothing to fix; `homecheck.py longshots` (H19) reads them beside the other sports' | none | 147 settled | none |
+| 6 | Tackles plus assists priced on the negative binomial (H3 held in all ten seasons); receptions beside it as description | a better-shaped chance at every half-point line, the market the board leans on most | ten seasons held out, +4.8 to +11.0 thousandths of log loss a line | low: the count is in engine/shapeheld; shadow first (S5), the calibration refit beside it, the owner's switch |

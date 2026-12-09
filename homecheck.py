@@ -1575,6 +1575,14 @@ def stories(conn=None, where=None) -> list:
     return _sr.report(where if where is not None else _gate.FULL_DIR)
 
 
+def shapes(conn=None, where=None) -> list:
+    """SHAPES (H3 in docs/AUDIT_2026-12_PLAN.md; the audit's 4.4) for the NFL's counts: the board's normal against a
+    negative binomial of the same mean and spread at the half-point lines, held out by season, on the cached weekly
+    player stats (engine/shapeheld). Read-only; its own command, not part of `all`. ``conn`` is unused."""
+    from engine import shapeheld as _sh
+    return _sh.report([where] if where is not None else None)
+
+
 def newslag(conn=None) -> list:
     """NEWS LAG (H16's first half in docs/AUDIT_2026-12_PLAN.md; method 6 of docs/METHODS_2026-12.md): after each OUT
     or DOUBTFUL filing we saw, how long until each teammate's line moved, per league and market (engine/newslag), on
@@ -1657,6 +1665,8 @@ CHECKS = {
                              "against the rest", False),
     "stories": (stories, "STORIES: H21, the sims' one-story tickets against the posted tickets "
                          "of their length", False),
+    "shapes": (shapes, "SHAPES: H3, the NFL's counts on a negative binomial against the board's normal, "
+                       "held out by season", False),
 }
 
 

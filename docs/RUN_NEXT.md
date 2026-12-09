@@ -18,8 +18,8 @@ rest) and `crews` (whether a basketball crew's past tells the market's total any
 do not). The third is `longshots` (H19): the NBA's first-basket picks said 11.2% and landed 5.7% over 261, so it
 reads whether a haircut fitted on the nights before each pick prices the Long Shots better. And `losepaths` (H20)
 reads whether a pick whose game's likeliest script loses it is weak (weekly; not proven before 300 graded), and
-`stories` (H21) reads the sims' one-story tickets against the posted ones (weekly). 00w is now seventeen read-only
-commands; run them with 00v and paste them back. Only a yes from `crews` would make
+`stories` (H21) reads the sims' one-story tickets against the posted ones (weekly), and `shapes` (H3) the NFL's
+counts on a negative binomial (it held for tackles plus assists here). 00w is now eighteen read-only commands; run them with 00v and paste them back. Only a yes from `crews` would make
 the morning referee assignments worth a fetch. New on the site, nothing to run: a followed ticket's leg slipping
 away pushes once, saying why; the Bet it sheet says why FanDuel or DraftKings won't take a ticket; and the desk has
 a Social kit: Instagram posts (a league's Pick of the Day, a win from the latest night, the week book by book) and
@@ -1026,6 +1026,14 @@ beside the posted tickets. This reads them against the posted tickets of their l
 
 ```
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py stories > /tmp/stories.txt 2>&1; echo "exit $?"; cat /tmp/stories.txt
+```
+
+And H3, the NFL's counts (step 1125): run in the build environment on 2016 to 2026 already (tackles plus assists
+better on a negative binomial in all ten judged seasons; receptions in nine). This runs it on the box's own
+cached seasons so the two can be compared; read-only, seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py shapes > /tmp/shapes.txt 2>&1; echo "exit $?"; cat /tmp/shapes.txt
 ```
 
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)
