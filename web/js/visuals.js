@@ -677,7 +677,7 @@ function windGauge(weather, opts = {}) {
   const intensity = mph >= 20 ? "high" : mph >= 12 ? "med" : "low";
   const uid = "w" + Math.random().toString(36).slice(2, 7);
   const lines = [30, 40, 50, 60].map((y, i) => `
-    <line class="stream s${i}" x1="14" y1="${y}" x2="70" y2="${y}"
+    <line class="stream stream-${i}" x1="14" y1="${y}" x2="70" y2="${y}"
           stroke="url(#${uid}g)" stroke-width="2.4" stroke-linecap="round"
           stroke-dasharray="10 14" style="animation-duration:${dur}s"/>`).join("");
   return `
