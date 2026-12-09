@@ -11,7 +11,9 @@ to 9 December, 203 graded nothing and spent a median 26 s grading all the same (
     placed or re-filed a journal row, by hand, when the inputs cannot be read, and at most GRADE_FULL_EVERY_S after the
     last full grade whatever else, so a pick journaled late for a finished game waits half an hour at most;
   * settle_open grades through it, keeps the inputs and the time of each full grade, and the heartbeat says why it
-    graded or that it waited (`grade_why`).
+    graded or that it waited (`grade_why`);
+  * the week's re-settle waits with it (live, 11.1 s of a pass that graded nothing): a stat line a bet could now
+    disagree with is a changed row, and a changed row is a new highest rowid the inputs read.
 
     python3 tests/test_a_settle_pass_with_nothing_new_waits.py
 """
@@ -115,6 +117,29 @@ def test_the_settle_pass_grades_through_it_and_says_why():
                  "moved_rows += int(refiled or 0)", "moved_rows += int(strays or 0)"):
         assert step in src, step
     assert src.index("moved_rows = 0") < src.index('moved_rows += int(bf.get("filled") or 0)') < i
+
+
+def test_the_weeks_resettle_waits_with_the_grade():
+    src = inspect.getsource(M.settle_open)
+    i = src.index("fixed = []\n        if why:")
+    block = src[i:src.index('lap("resettle")', i)]
+    assert "with ledger.name_index():" in block and "fixed = ledger.resettle_mismatches(" in block
+    assert src.index('phases["grade_why"] = why or "nothing new"') < i, "after the grade has said why"
+    # it rests on this: a stat line written again with a changed number goes in under a new highest rowid
+    H = _hist()
+    row = ("INSERT OR REPLACE INTO player_game_logs (sport, season, period, game_id, player, market, value) "
+           "VALUES ('nba', 2026, '2026-12-08', 'g1', 'A. Player', 'points', ?)")
+    H.execute(row, (21,))
+    H.commit()
+    before = ledger.grade_inputs(H, DAY)
+    db.upsert_player_logs(H, [{"sport": "nba", "season": 2026, "period": "2026-12-08", "game_id": "g1",
+                               "player": "A. Player", "market": "points", "value": 21}])
+    H.commit()
+    assert ledger.grade_inputs(H, DAY) == before, "the same line written again moves nothing"
+    db.upsert_player_logs(H, [{"sport": "nba", "season": 2026, "period": "2026-12-08", "game_id": "g1",
+                               "player": "A. Player", "market": "points", "value": 23}])
+    H.commit()
+    assert ledger.grade_inputs(H, DAY) != before, "a corrected line moves the inputs, so the next pass re-settles"
 
 
 def test_a_grade_is_a_function_of_what_the_inputs_name():

@@ -1980,10 +1980,15 @@ def settle_open(log=print, state_path: Path | None = None,
         # Self-healing: any bet ever graded off a partial stat line gets
         # re-graded once the real final number is in. The last week here
         # (RESETTLE_RECENT_DAYS); the daily chores audit the whole journal.
-        with ledger.name_index():
-            fixed = ledger.resettle_mismatches(
-                lconn, hconn,
-                since=(today - _dt.timedelta(days=RESETTLE_RECENT_DAYS - 1)).isoformat())
+        # Only when the grade ran (9 December 2026: 11.1 s a pass on the box with nothing new). With nothing the grade
+        # reads moved since the last full grade, which re-read these too, no stat line can disagree with a bet now that
+        # did not then: a changed row goes in under a new highest rowid (db.upsert_player_logs), which grade_due reads.
+        fixed = []
+        if why:
+            with ledger.name_index():
+                fixed = ledger.resettle_mismatches(
+                    lconn, hconn,
+                    since=(today - _dt.timedelta(days=RESETTLE_RECENT_DAYS - 1)).isoformat())
         lap("resettle")
         if fixed:
             log(f"  ⚠️  corrected {len(fixed)} bet(s) graded off partial "
