@@ -12,7 +12,7 @@ desk's Ticket prices card) and the slip harvest below exist to collect.
 | Brief item | State |
 |---|---|
 | An owner control to log a book's price on a posted ticket | Built (S3): the desk's Ticket prices card, POST /api/owner/quote → `parlayledger.record_quote`; a quoted ticket is reopened and graded at the book's price |
-| Harvest SGP and SGPX prices from slips users upload | The slip reader already reads the ticket's printed price and book (`slipgrade.clean_slip`: `total_odds`, `book`); matching an uploaded slip to a posted ticket and recording its price is built next (fix #5) |
+| Harvest SGP and SGPX prices from slips users upload | Built (engine/slipquote, 0eb5d13c): an upload with exactly a posted ticket's legs records the slip's printed price on that ticket (basis "slip"), inside a band around the legs' own prices multiplied; nothing about the member is kept; QB_SLIP_QUOTES=off turns it off |
 | The by-book tax table | Declared (`parlayledger._tax_by_book`), empty until quotes arrive: it divides by `quoted_dec` |
 | Label units "graded at our take price" until a product has real quotes | The scoreboard keeps them apart (`homecheck.py scoreboard`: "at a book's quote" vs "at our take price (not money)"); the Record's own wording is section 11's |
 
@@ -132,5 +132,5 @@ Registered as an experiment for after section 7.
 | 2 | Say on every ticket that it can change until its game starts, and when the set is kept | readers stop betting versions that get replaced without knowing | 1,412 replaced three-leg versions, −239u at take price | low |
 | 3 | H10: measure the replaced versions by how long before the start they were posted; post NBA and NFL tickets after the injury reports if the early ones keep losing | the replaced versions' gap (NBA 17% against 30% said) | 5.2 | medium |
 | 4 | The SGPX touchdown joint: under-claimed (27.5% hit against 10.2% said, CFB 51) | honest chances on the SGPX TD tickets | 5.3 | low |
-| 5 | Harvest the book's printed price from uploaded slips that match a posted ticket into `quoted_dec` | real units, and the by-book tax table starts filling | 5.1 | medium |
+| 5 | Harvest the book's printed price from uploaded slips that match a posted ticket into `quoted_dec` (built, 0eb5d13c) | real units, and the by-book tax table starts filling | 5.1 | done |
 | 6 | The box's held-out joint calibration by kind and league (the scoreboard's independent-legs line), before any `corrfit` refit | whether any correlation credit is real | 5.4 | low |
