@@ -1299,7 +1299,10 @@ def _sweep_page(browser, port, job, data_dir=None, shots=None, engine: str = "ch
             page.screenshot(path=str(slot / f"{job['device']}-{job['theme']}-{job['auth']}.jpg"), type="jpeg",
                             quality=55, scale="css")
         row.update(page.evaluate(SWEEP_FOOT))
-        if not touch:                                          # the keyboard: a desktop's reader
+        # THE KEYBOARD, a desktop's reader, in Chromium: WebKit skips links on Tab unless the Mac is told otherwise
+        # (Safari's "Press Tab to highlight each item"), so a WebKit walk would read every page as a trap and turn the
+        # nightly strict job red for a setting.
+        if not touch and engine == "chromium":
             row.update(_keys(page))
     except Exception as exc:                                   # noqa: BLE001
         row["crash"] = f"{type(exc).__name__}: {exc}"[:200]

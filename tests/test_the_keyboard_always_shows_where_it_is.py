@@ -58,7 +58,9 @@ def test_the_walk_runs_on_every_desktop_page():
     src = (ROOT / "rendercheck.py").read_text(encoding="utf-8")
     i = src.index("def _sweep_page(")
     body = src[i:src.index("\ndef ", i + 10)]
-    assert "if not touch:" in body and "row.update(_keys(page))" in body, "the keys walk a desktop page"
+    assert 'if not touch and engine == "chromium":' in body and "row.update(_keys(page))" in body, \
+        "the keys walk a desktop page, in Chromium: WebKit skips links on Tab by default, so the nightly strict job " \
+        "would read every page as a trap"
     assert body.index("SWEEP_FOOT") < body.index("_keys(page)"), "after every other measure, so Tab moves nothing they read"
     assert "a.finish()" in RC.SWEEP_KEYS_STEP, "a ring that fades in is read at its end"
 
