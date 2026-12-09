@@ -152,7 +152,9 @@ def test_the_address_is_escaped_where_it_is_interpolated():
 # --- both places it appears -------------------------------------------------
 def test_the_wall_carries_its_own_because_it_hides_the_top_bar():
     css = styles_css()
-    assert re.search(r"body\.walled[^{]*\.topbar[^{]*\{[^}]*display:\s*none",
+    # `.walled` sits on the page's root since 9 December 2026 (decided before the first paint, boot.js), so the rule
+    # reads `.walled.on-wall .topbar` where it read `body.walled …`
+    assert re.search(r"(?:body)?\.walled[^{]*\.topbar[^{]*\{[^}]*display:\s*none",
                      css, re.S) or "body.walled .topbar" in css, (
         "this test assumes the wall hides the top bar; if that changed, "
         "the second icon may be redundant")

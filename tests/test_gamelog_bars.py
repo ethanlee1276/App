@@ -41,11 +41,11 @@ def test_every_player_prop_chart_is_bars_now():
     can never render is worse than a missing one: it reads as covered.
     """
     assert "sparkline(r.recent_values" not in APP
-    # The two prop boards plus the prop page they open — which asks for
-    # the chart from one game up (2026-09-24: a player with two games
-    # opened a pick page with no chart).
+    # The two prop boards. The prop page they open drew it from one game up (2026-09-24: a player with two games
+    # opened a pick page with no chart) until 9 December 2026, when the pick heading the player's page took the
+    # chart every market card under it draws, with its line to move (js/detail.js pickChartHTML).
     assert APP.count("propAnalysis(r)") == 2
-    assert APP.count("propAnalysis(r, { min: 1 })") == 1
+    assert APP.count("propAnalysis(r, { min: 1 })") == 0 and "function pickChartHTML(" in APP
     # And the game-bet card charts too — through the team-log series,
     # which is the only shape that can carry a run line.
     assert APP.count("gameBetChart(r)") == 1
