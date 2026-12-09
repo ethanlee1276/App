@@ -497,6 +497,15 @@ built; the club rate stands.
    his bench games' minutes. The men given under 20 now land 2.0 over their minutes tonight (the nights a man drawn
    in plays his own minutes), 1.0 over the sims' median, inside a range that holds both the nights he sits and the
    nights he plays.
+   **Read at 18 games on version 8 (the heartbeat of 12:41Z, 9 December; the registered read is at 40, so nothing
+   moves on it).** Starters' minutes: 165 lines, 6.1% under the range and 5.5% over, the median 0.4 under the sims'
+   (the replay's 0.1 to 0.7 short, on the other side of it and inside it). The bench's: 194 lines, 1.0% under and
+   8.8% over, the median 2.15 over the sims' (the replay's 1.0). The minutes given men who then sat: 2.06 men and
+   16.0 minutes a team-game on 36 team-games, where the replay left 11.7. Two things read the same way on the bench
+   and are told apart at 40: the men drawn in who then sat (their minutes come off the men who played), and the
+   grading's own floor (a bench man's range starts at the nights the sims sat him, so his p10 is 0 and a real line
+   can never fall under it). Points split the same way (starters 9.7% and 9.7%, the median 1.0 under; the bench
+   1.0% and 10.8%, 1.0 over). The scheduled check re-reads it on 11 December.
 2b. The NFL's winners hold the ball longer than the league's. With the tempo by the score now the league's
    (3 December) a sim winner still runs more plays (plays and the margin +0.21-0.23, the league's +0.07): its
    possession tracks the margin +0.56 (the league's +0.31) and its snaps a drive +0.27 (+0.11), though the

@@ -12,7 +12,14 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (11:00Z, newest): NOTHING NEW TO RUN; 00v and 00w stand as below. New on the site, nothing to run: the
+9 December (13:10Z, newest): NOTHING NEW TO RUN; 00v and 00w stand as below, and they are still the single next
+item. New on the site, nothing to run: a league with no board (the NBA on its nights off) still grades last night's
+Sim Games and keeps its record on the heartbeat. Read from the live site, nothing to run: of the picks settled on
+8 December, the rule's first day, 64 of 93 NBA and 55 of 90 NHL were at FanDuel or DraftKings (35% and 46% the two
+days before). The journal keeps a pick as first posted, so the morning's postings, made before the rule went live
+at 15:54Z, kept their books. 9 December is the first day posted wholly under the rule, read on 10 December.
+
+9 December (11:00Z): NOTHING NEW TO RUN; 00v and 00w stand as below. New on the site, nothing to run: the
 settle pass waits when nothing it reads has moved (each pass says why in the heartbeat, chores.settle.phases.grade_why:
 203 of 220 sampled passes had graded nothing, 26 to 75 s each); the football board a phone downloads leaves out every
 priced player's logs, half its bytes, and his page asks for his own; the first visit's tour holds the keys like every

@@ -129,6 +129,18 @@ costs follow it: a fight pick asked about from its card's day (308954c5) and the
 run pushed b3e25f5d to the same branch at 12:05Z; gate 1284 refused to push over it, and it was merged (e7cf356f) and
 gated again (1285). Two writers share this branch while the nightly runs: a gate's ancestry check is what keeps them
 from overwriting each other.
+After 12:40Z, the two checks scheduled for later today, run early on the live site (gates 1286 and 1287). The books:
+of the picks settled on 8 December, 64 of 93 NBA and 55 of 90 NHL named FanDuel or DraftKings, against 35% and 46% the
+two days before. 8 December was the rule's first day (live 15:54Z), and the journal keeps a pick as first posted
+(ledger.log_most_likely: one pick, one row), so the morning's postings kept their books. The public list carries no
+posting time, so 9 December, the first day posted wholly under the rule, is the proof: read on 10 December at 13:40Z.
+The Sim Games' records: every league with games carries its final-score line on the heartbeat (the NFL [14, 0, 1, 6],
+college football [9, 0, 1, 4], the NHL [51, 2, 24, 43], college basketball [194, 1, 2, 85]) except the NBA, whose pass
+on its night off noted "no board" and returned before grading anything; it now grades like the "no games" pass
+(9d58a179, with its test and control). College basketball's sit draw read at 18 games of the 40 registered: written
+into docs/SIM_DATA_AUDIT.md 2, nothing moved on it, re-read on 11 December. The live check: nothing bad; four to watch
+(the box's load and disk, which are the owner's; ESPN's other address, handled; a restart's first build).
+The whole audit, section by section with every commit: docs/AUDIT_2026-12_CHANGES.md.
 
 ---
 
