@@ -1572,6 +1572,13 @@ def settle_open(log=print, state_path: Path | None = None,
                         "self-closed — see the Record page")
             except Exception as exc:  # noqa: BLE001
                 log(f"  ⚠️  loss-pattern mining skipped: {exc}")
+            # H8, ADOPTED WHEN ITS TEST PASSES (engine/withinfirst, 9 December 2026; the owner's yes): the forward
+            # test read on fresh grades and kept, once decided never read again; the builds read the kept verdict.
+            try:
+                from . import withinfirst
+                verdicts["H8 tiers"] = {"state": withinfirst.refresh(lconn).get("state")}
+            except Exception as exc:  # noqa: BLE001
+                log(f"  ⚠️  H8 tier test skipped: {exc}")
             # ON PAPER, NOT POSTED (engine/paperhold; Ethan, 2026-11-15: "that
             # should be automated and not asking me"): the Most Likely kinds
             # the board's own record says we oversell come off the board,

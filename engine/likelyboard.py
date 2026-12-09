@@ -1647,6 +1647,11 @@ def attach(result: dict, sport: str, conn=None) -> str:
         board = build(result, record=rec, sport=sport, tiers_seen=seen)
         result["likely_board"] = board
         harmonize(result)
+        # H8 (engine/withinfirst): once its forward test has passed, each Top pick or Strong pick priced above our
+        # number sits one tier down. After `harmonize`, which marks the price on the chance each row shows.
+        from . import withinfirst
+        if withinfirst.adopted():
+            board["h8_moved"] = withinfirst.apply(board, seen)
         # THE PRICE GRADE (engine/pricegrade; Ethan, 2026-11-20: yes, on the NBA's
         # and hockey's picks): each prop's price against our number, Green, Yellow
         # or Red, with what picks like it have done on our record. After

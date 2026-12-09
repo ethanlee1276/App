@@ -115,7 +115,7 @@ def test_the_test_waits_for_its_sample_then_reads_forward_rows_only():
             WF.FORWARD_N = 40
             state, words = WF.verdict(rows)
             assert state == "pass", words
-            assert "owner's call" in words
+            assert "the owner's yes, 9 December 2026" in words
         finally:
             WF.FORWARD_N = old
         conn.close()

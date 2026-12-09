@@ -427,6 +427,10 @@ def test_no_new_whole_body_swallower_arrives_unnoticed():
         # faces skipped (<sport>, <error>)"; a quiet board prints nothing
         # (tests/test_every_pick_and_leg_wears_its_face). A photo must never cost a board its publish.
         "fill_all",
+        # H8 ON THE BOARD (engine/withinfirst.apply, 9 December 2026), caught by this sweep the hour it was written.
+        # Its 0 is also what a board with no pick priced above our number answers, so a failure prints "H8 tiers not
+        # applied (<error>)" and leaves the board as built (tests/test_h8_switches_itself_on_when_its_test_passes).
+        "apply",
         # engine/maintenance: a held deep refit or Lab run that cannot be
         # started prints "⚠️  held weekly jobs not started: <error>" in the
         # chores' log; a day with nothing held prints nothing

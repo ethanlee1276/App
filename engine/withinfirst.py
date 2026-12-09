@@ -10,7 +10,8 @@ price and the chance it showed, so the change can be read without touching the b
 re-tiered with every pick whose price needs more than our chance one tier down. "Needs more" is the Record's own rule
 (engine/ledger likely_report ``by_price``; engine/likelyboard.mark_price, step AIW): the price's break-even against
 the chance journaled, both in whole points. Worth a look has nowhere lower to go, so its above picks stay. Nothing
-leaves the list: step AIW's "3, C" keeps every pick, and changing the tiers is the owner's call.
+leaves the list: step AIW's "3, C" keeps every pick. The owner said yes to the change on 9 December 2026, so it is
+made the day the test passes (ADOPTED WHEN IT PASSES, below).
 
 THE TEST, as registered: rows for days from REGISTERED on, every league pooled, read once Top pick and Strong hold
 FORWARD_N decided rows together. It passes when the re-tiered Top pick's WAP against the price's break-even (+BE) is
@@ -59,8 +60,9 @@ def retier(grade, side) -> str:
     return DOWN.get(grade, grade) if side == ABOVE else grade
 
 
-def board_rows(conn, sport: str | None = None) -> list:
-    """Every settled one-board row as a dict: the scoreboard's columns plus ``grade``, ``day`` and ``priced``."""
+def board_rows(conn, sport: str | None = None, since: str | None = None) -> list:
+    """Every settled one-board row as a dict: the scoreboard's columns plus ``grade``, ``day`` and ``priced``; only
+    the days from ``since`` on when given (the learners' read, which needs the forward rows alone)."""
     from .ledger import day_expr
     cols = {r[1] for r in conn.execute("PRAGMA table_info(bets)")}
     want = ["sport", "status", "odds", "hit_prob", "pnl_units", "stake_units", "side", "line", "closing_line",
@@ -72,6 +74,9 @@ def board_rows(conn, sport: str | None = None) -> list:
     if sport:
         q += " AND lower(sport)=?"
         args.append(sport)
+    if since:
+        q += f" AND {day_expr()} >= ?"
+        args.append(since)
     cur = conn.execute(q, args)
     names = [d[0] for d in cur.description]
     out = []
@@ -129,7 +134,8 @@ def verdict(rows: list) -> tuple:
             why.append(f"{name}: within less above is not clear of zero")
     if why:
         return "fail", "fail: " + "; ".join(why)
-    return "pass", f"pass on {n:,} rows: the change is the owner's call (it revises step AIW's \"3, C\")"
+    return "pass", (f"pass on {n:,} rows: the board moves its picks priced above our number one tier down "
+                    f"(the owner's yes, 9 December 2026; it revises step AIW's \"3, C\")")
 
 
 def _pts(x, ci=None) -> str:
@@ -187,3 +193,103 @@ def report(conn) -> list:
     if len(out) == 2:
         out.append("  no settled one-board rows")
     return out
+
+
+# ---------------------------------------------------------------------------
+# ADOPTED WHEN IT PASSES (9 December 2026; the owner, asked whether to move the picks priced above our number down a
+# tier: "Yes, I guess, whatever you think", and of every decision that day: "I say yes to everything if you think
+# everything improves the site"). The test is read once, the first time the forward rows reach FORWARD_N, by the
+# settle pass's learners (engine/maintenance), and its verdict is kept (STORE): "pass" switches the board, "fail"
+# leaves it as it is, and either stands, so the test is never read again until it says what was wanted. Until
+# then the state is "waiting" and nothing on the board moves. On "pass" each Top pick or Strong pick the board marks
+# "Priced above our number" (engine/likelyboard.mark_price) moves one tier down (`apply`): the list keeps every
+# pick, the card keeps the tag that says why, the tier's own record is the one it now sits in, and the rows sort the
+# board's own way. Once switched, the journal grades the new tiers, so the read printed after is description.
+# ---------------------------------------------------------------------------
+
+#: The kept verdict (engine/modelstate).
+STORE = "withinfirst.json"
+#: The board's own tier keys (engine/likelyboard.TIERS), one down; the last stays.
+DOWN_KEY = {"top": "strong", "strong": "look"}
+
+
+def load() -> dict:
+    """The kept verdict, or {} before the settle pass first read it."""
+    import json
+    from . import modelstate
+    try:
+        with open(modelstate.path(STORE)) as fh:
+            got = json.load(fh)
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save(v: dict) -> str:
+    import json
+    import os
+    from . import modelstate
+    p = modelstate.path(STORE)
+    os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
+    tmp = p + ".tmp"
+    with open(tmp, "w") as fh:
+        json.dump(v, fh, indent=1)
+    os.replace(tmp, p)
+    return p
+
+
+def adopted() -> bool:
+    """True once the kept verdict is a pass."""
+    return load().get("state") == "pass"
+
+
+def refresh(conn, today: str | None = None) -> dict:
+    """The forward test read on the journal now and kept: ``{"state", "words", "at"}`` (and ``"read_on"`` once it
+    has been decided). A decided verdict, pass or fail, is returned as kept and never read again."""
+    import datetime as _dt
+    kept = load()
+    if kept.get("state") in ("pass", "fail"):
+        return kept
+    state, words = verdict(board_rows(conn, since=REGISTERED))
+    v = {"state": state, "words": words, "at": today or _dt.date.today().isoformat()}
+    if state in ("pass", "fail"):
+        v["read_on"] = v["at"]
+    save(v)
+    return v
+
+
+def apply(board: dict, tiers_seen: dict | None = None) -> int:
+    """H8 on the one board: each Top pick or Strong pick marked priced above our number one tier down, its label,
+    its note and its tier's own record with it; the rows re-sorted and the tiers recounted the board's way. How many
+    moved. Never raises: a board it cannot read is left as it was."""
+    try:
+        from .likelyboard import PRICE_KEY, TIER_LABEL, TIERS as _T, real_rate
+        rows = [r for r in board.get("rows") or [] if isinstance(r, dict)]
+        n = 0
+        for r in rows:
+            to = DOWN_KEY.get(r.get("tier"))
+            if not to or not r.get(PRICE_KEY):
+                continue
+            r["tier_was"], r["tier"], r["tier_label"] = r["tier"], to, TIER_LABEL[to]
+            r["h8_note"] = f"{TIER_LABEL[to]}, one tier down: the price asks more than our number"
+            rate, seen = real_rate(tiers_seen, to)
+            if rate is not None:
+                r["tier_rate"], r["tier_n"] = rate, seen
+            else:
+                r.pop("tier_rate", None)
+                r.pop("tier_n", None)
+            n += 1
+        if n:
+            rank = {t: i for i, (t, _) in enumerate(_T)}
+            board["rows"] = sorted(rows, key=lambda r: (rank.get(r.get("tier"), len(rank)),
+                                                        -float(r.get("matchup_strength") or 0),
+                                                        -float(r.get("model_prob") or 0)))
+            counts = {t: 0 for t, _ in _T}
+            for r in board["rows"]:
+                if r.get("tier") in counts:
+                    counts[r["tier"]] += 1
+            board["tiers"] = counts
+        return n
+    except Exception as exc:                                 # noqa: BLE001
+        print(f"  ⚠️  H8 tiers not applied: {type(exc).__name__}: {exc}")
+        return 0
