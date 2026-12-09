@@ -1503,6 +1503,24 @@ def ratings(conn=None) -> list:
             conn.close()
 
 
+def altitude(conn=None) -> list:
+    """ALTITUDE (section 10's candidate in docs/DATA_CANDIDATES_2026-12.md): the NBA visitor's points less the market's
+    implied at Denver and Utah against every other arena, by the visitor's rest, the earlier seasons' effect judged on
+    the later ones (engine/altituderead), on the results database opened read-only. Its own command, not part of
+    `all`."""
+    from engine import altituderead as _al
+    own = conn is None
+    if own:
+        conn, why = _history_ro()
+        if conn is None:
+            return [f"ALTITUDE: {why}"]
+    try:
+        return _al.report(conn)
+    finally:
+        if own:
+            conn.close()
+
+
 def newslag(conn=None) -> list:
     """NEWS LAG (H16's first half in docs/AUDIT_2026-12_PLAN.md; method 6 of docs/METHODS_2026-12.md): after each OUT
     or DOUBTFUL filing we saw, how long until each teammate's line moved, per league and market (engine/newslag), on
@@ -1575,6 +1593,8 @@ CHECKS = {
                        "close", False),
     "ratings": (ratings, "RATINGS: H18's first half, opponent-adjusted team ratings against "
                          "the market's spread and total", False),
+    "altitude": (altitude, "ALTITUDE: section 10's candidate, NBA visitors at Denver and Utah "
+                           "against the market's number", False),
 }
 
 

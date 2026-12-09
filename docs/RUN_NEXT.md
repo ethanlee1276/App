@@ -968,6 +968,15 @@ fitted on earlier seasons, against the market's alone. Read-only, on the results
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py ratings > /tmp/ratings.txt 2>&1; echo "exit $?"; cat /tmp/ratings.txt
 ```
 
+And the first data candidate that needs nothing new (step 1120, section 10): do NBA visitors at Denver and Utah score
+less than the spread and total say, beyond being on the second night of a back-to-back? The earlier seasons' effect
+is judged on the later ones; if the market already prices the altitude, it reads zero and nothing is built. Read-only,
+on the results database; seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py altitude > /tmp/altitude.txt 2>&1; echo "exit $?"; cat /tmp/altitude.txt
+```
+
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)
 
 The December audit (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1) starts from one table, and nothing is tuned before

@@ -29545,6 +29545,7 @@ Each prints what it measured and changes nothing. Run on the box as
 - `python3 homecheck.py residual` — RESIDUAL: H12's first half, a penalised logistic learner per league on what our chance misses (the market's fair, the projection's distance past the line, the price, the side), fitted before 9 December and judged after, with its coefficients and the units each chance keeps above break-even (step 1117, docs/RUN_NEXT.md 00w)
 - `python3 homecheck.py closes` — CLOSES: H15's first half, a model per league of which picks the price moves toward by the close (our gap to the fair, the fair, the hours to the start, the side, the vig paid), fitted before 9 December and judged after: its AUC and each third's CLV and wins above price (step 1118, docs/RUN_NEXT.md 00w)
 - `python3 homecheck.py ratings` — RATINGS: H18's first half, one online opponent-adjusted rating per team (margin) and pace (total) per league, walked in date order; the market's spread and total plus a fitted share of ours against the market's alone on seasons the fit never saw, on the results database (step 1119, docs/RUN_NEXT.md 00w)
+- `python3 homecheck.py altitude` — ALTITUDE: section 10's candidate, NBA visitors' points against the market's implied at Denver and Utah and everywhere else, by the visitor's rest, the earlier seasons' effect judged on the later ones, on the results database (step 1120, docs/RUN_NEXT.md 00w)
 
 Only if `homecheck.py nba` finds wrong season labels (this one changes the
 history database; run it once without `--apply` first, it prints what it
