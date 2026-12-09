@@ -2117,7 +2117,7 @@
       const what = r.market === "anytime_td" ? (down ? "No TD" : "Anytime TD") : `${down ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
       const ours = r.hit_prob != null ? pct(r.hit_prob) : "—";
       const tone = r.hit >= 0.55 ? "up" : r.hit < 0.45 ? "down" : "";
-      return `<tr><td><b>${esc(short(r.player))}</b> <small>${esc(r.team || "")}</small></td><td>${esc(what)}<small class="sg-kindtag">${r.kind === "edge" ? "Edge" : "Most likely"}</small></td>
+      return `<tr><td><b>${esc(short(r.player))}</b> <small>${esc(r.team || "")}</small></td><td>${esc(what)}<small class="sg-kindtag">${r.kind === "edge" ? "Edge" : "Most likely"}</small>${losesHTML(r)}</td>
         <td class="num">${ours}</td><td class="num ${tone}"><b>${pct(r.hit)}</b></td></tr>`;
     }).join("");
     // the game's posted parlays, each counted across the games played: every leg in the same game
@@ -3962,13 +3962,23 @@
     });
   }
 
+  /* HOW THIS LOSES (docs/IDEAS.md idea 1, engine/losepaths, 9 December 2026): the game scripts a pick loses in most
+     beyond its own average, each with how often it comes up across the games played and how often the pick loses in
+     it. Counted off the same games as the pick's own share; nothing here prices it. Every league's viewer draws it. */
+  function losesHTML(r) {
+    const ls = ((r && r.loses) || []).filter((l) => l && l.how && l.share > 0);
+    if (!ls.length) return "";
+    const one = (l) => `${esc(l.how)} (about 1 in ${Math.max(2, Math.round(1 / l.share))} games, and it loses ${pct(l.rate)} of those)`;
+    return `<small class="sg-loses">Loses most when ${ls.map(one).join("; or when ")}.</small>`;
+  }
+
   window.renderSim = renderSim;
   // the NHL's viewer (js/simrink.js), the NBA's (js/simcourt.js), the UFC's (js/simfight.js) and the MLB's
   // (js/simdiamond.js) draw with these
   const KIT = { loadSim, fileFor, teamInfo, brandColours, mark, lockedHTML: (g) => lockedHTML(g), skippedOf, notYet,
     startKind, urlKind: () => START_KIND, holdShape, holdTall, typicalSub };
 
-  window.QBSim = { mount, fileFor, boxThrough, words, frame, pickSims,
+  window.QBSim = { mount, fileFor, boxThrough, words, frame, pickSims, losesHTML,
     _test: { kindAvgHTML, kindCount, pickTermsOf, pickHits, pickShare, fitKind, winSplit, pickSimsHTML, normName, ruledOutNow, staleOutHTML, banner, stateFor, sideColours, driveStart: (plays, i) => plays.indexOf(driveStart(plays, i)), setLeague,
       qText, gameSec, recordHTML, learnedHTML, gradedPlayersHTML, gradedPicksHTML, buildCount, sinkerOf, watchKinds, watchSlipHTML, watchKind, conditionsNote, wxWords, turfOf,
       builderHTML, wxPlayWords, wxTagOf,

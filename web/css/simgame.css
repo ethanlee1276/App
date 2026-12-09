@@ -175,6 +175,8 @@
 .sg-kindtag { display: inline-block; margin-left: 6px; font-size: 9px; letter-spacing: .06em; padding: 1px 5px; border-radius: 3px; background: #26302b; color: var(--sg-dim) !important; }
 .sg-props { margin-top: 12px; }
 .sg-legs { display: block; margin-top: 2px; line-height: var(--lh-tight); }
+/* how a pick loses (js/simgame.js losesHTML): the game scripts it loses in most, under the pick */
+.sg-loses { display: block; margin-top: 3px; line-height: var(--lh-snug); }
 .sg-foot { margin: 12px 0 0; font-size: 11px; color: var(--sg-dim); line-height: var(--lh-snug); }
 /* the game in brief (js/simgame.js recapOf): closed until opened, since it tells the ending */
 .sg-recap { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--sg-panel); }

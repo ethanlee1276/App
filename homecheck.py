@@ -1558,6 +1558,15 @@ def longshots(conn=None) -> list:
             conn.close()
 
 
+def losepaths(conn=None, where=None) -> list:
+    """LOSE PATHS (H20 in docs/AUDIT_2026-12_PLAN.md): every league's graded sim picks marked as losing more often than
+    their own average in their game's likeliest script (engine/losepaths, from 9 December 2026), against the rest, over
+    the kept sims (engine/losepathread). Read-only; its own command, not part of `all`. ``conn`` is unused: the kept
+    sims are files."""
+    from engine import gate as _gate, losepathread as _lpr
+    return _lpr.report(where if where is not None else _gate.FULL_DIR)
+
+
 def newslag(conn=None) -> list:
     """NEWS LAG (H16's first half in docs/AUDIT_2026-12_PLAN.md; method 6 of docs/METHODS_2026-12.md): after each OUT
     or DOUBTFUL filing we saw, how long until each teammate's line moved, per league and market (engine/newslag), on
@@ -1636,6 +1645,8 @@ CHECKS = {
                      "the market's total", False),
     "longshots": (longshots, "LONG SHOTS: H19, what the Long Shots said against what landed, and "
                              "a haircut fitted on the days before", False),
+    "losepaths": (losepaths, "LOSE PATHS: H20, sim picks whose game's likeliest script loses them, "
+                             "against the rest", False),
 }
 
 

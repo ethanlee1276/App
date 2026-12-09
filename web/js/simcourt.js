@@ -1166,7 +1166,8 @@
         : `${side === "under" || side === "no" ? "Under" : "Over"} ${r.line} ${MARKET[r.market] || r.market}`;
       const tone = r.hit >= 0.55 ? "up" : r.hit < 0.45 ? "down" : "";
       const tag = r.kind === "edge" ? "Edge" : r.kind === "longshot" ? "Long shot" : "Most likely";
-      return `<tr><td><b>${esc(short(r.player))}</b> <small>${esc(r.team || "")}</small></td><td>${esc(what)}<small class="sg-kindtag">${tag}</small></td>
+      return `<tr><td><b>${esc(short(r.player))}</b> <small>${esc(r.team || "")}</small></td><td>${esc(what)}<small class="sg-kindtag">${tag}</small>${
+        window.QBSim && window.QBSim.losesHTML ? window.QBSim.losesHTML(r) : ""}</td>
         <td class="num">${r.hit_prob != null ? pct(r.hit_prob) : "—"}</td><td class="num ${tone}"><b>${pct(r.hit)}</b></td></tr>`;
     }).join("");
     const TICKET = { threes: "Three-leg parlay", twos: "Two-leg parlay" };

@@ -54,11 +54,14 @@ import time
 from array import array
 from statistics import NormalDist
 
+from . import losepaths as LP
 from . import simfit as SFIT
 from . import simgame as S
 
 #: Games a match is played, and the calibration rounds' games before them.
 TRIALS = S.TRIALS
+#: The lead at the half a losing path calls big: double figures (engine/losepaths).
+LEAD_BIG = 10
 CAL_TRIALS = 1_000
 CAL_ROUNDS = 4
 CAL_SHAPE = (0.25, 0.5, 1.0, 3.0)
@@ -1717,7 +1720,8 @@ def prop_shares(match: Match, runs: Runs, props) -> list:
             continue
         out.append({**{k: pr.get(k) for k in ("player", "team", "market", "side", "line", "hit_prob", "kind", "odds")
                        if pr.get(k) is not None},
-                    "hit": round(res.count(1) / n, 4), "push": round(res.count(2) / n, 4)})
+                    "hit": round(res.count(1) / n, 4), "push": round(res.count(2) / n, 4),
+                    **LP.paths(res, getattr(runs, "scripts", None))})
     return out
 
 
@@ -1769,6 +1773,9 @@ def run(inputs: dict, trials: int = TRIALS, date: str = "", cal_rounds: int = CA
     t2 = time.monotonic()
     out = payload(match, runs, base, fit)
     out["fit"] = dict(fit or {})
+    # each game's script, for how each pick loses (engine/losepaths)
+    runs.scripts = LP.label(runs.away, runs.home, runs.h1, match.codes, LEAD_BIG, "at the half", inputs.get("total"), "points")
+    out["script"] = LP.likeliest(runs.scripts)
     out["props"] = prop_shares(match, runs, props)
     out["parlays"] = parlay_shares(match, runs, parlays)
     out["legs"] = S.leg_bits(lambda leg: leg_outcomes(match, runs, leg), legs)

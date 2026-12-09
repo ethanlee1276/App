@@ -16,12 +16,15 @@ Copy button.
 what we already keep: `altitude` (NBA visitors at Denver and Utah against the market's number, by the visitor's
 rest) and `crews` (whether a basketball crew's past tells the market's total anything; refcheck.py found the NFL's
 do not). The third is `longshots` (H19): the NBA's first-basket picks said 11.2% and landed 5.7% over 261, so it
-reads whether a haircut fitted on the nights before each pick prices the Long Shots better. 00w is now fifteen
-read-only commands; run them with 00v and paste them back. Only a yes from `crews` would make
+reads whether a haircut fitted on the nights before each pick prices the Long Shots better. And `losepaths` (H20)
+reads whether a pick whose game's likeliest script loses it is weak (weekly; not proven before 300 graded). 00w
+is now sixteen read-only commands; run them with 00v and paste them back. Only a yes from `crews` would make
 the morning referee assignments worth a fetch. New on the site, nothing to run: a followed ticket's leg slipping
 away pushes once, saying why; the Bet it sheet says why FanDuel or DraftKings won't take a ticket; and the desk has
 a Social kit: Instagram posts (a league's Pick of the Day, a win from the latest night, the week book by book) and
 reel covers that never show a pick, branded Qellys Book and signed Zeno, drawn on your phone for its share sheet.
+Every Sim Game also says, under each of our picks, the game scripts it loses in most ("Loses most when SEA lead
+by 14 or more at the half ... about 1 in 6 games, and it loses 70% of those").
 
 9 December (early morning): FIVE MORE READ-ONLY COMMANDS in 00w, the audit's methods: `scripts` (the sims' own
 chance at each pick's line against ours, H13), `shrink` (each stat's stabilisation point, H11), `residual` (a small
@@ -1004,6 +1007,15 @@ in the Long Shots' pricing, shadowed first. Read-only, on the bet journal; secon
 
 ```
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py longshots > /tmp/longshots.txt 2>&1; echo "exit $?"; cat /tmp/longshots.txt
+```
+
+And H20, how a pick loses as a filter (step 1123): every Sim Game now says under each pick the game scripts it
+loses in most, and marks a pick whose game's likeliest script is a losing one for it. This reads the graded
+sims' marked picks against the rest; it says "not proven yet" until 300 marked picks are graded (games from
+9 December on), so run it weekly. Read-only, over the kept sims; seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py losepaths > /tmp/losepaths.txt 2>&1; echo "exit $?"; cat /tmp/losepaths.txt
 ```
 
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)

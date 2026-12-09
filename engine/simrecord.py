@@ -304,8 +304,10 @@ def grade_game(sim: dict, final: dict, lines: dict | None = None, key: str = "")
         for pr in sim.get("props") or []:
             g = grade_leg(pr, lines)
             if g is not None:
+                # the price and whether the game's likeliest script is a losing one for it (engine/losepaths, from 9
+                # December 2026) are kept for H20's read (engine/losepathread)
                 props.append({k: pr.get(k) for k in ("player", "market", "side", "line", "hit_prob", "hit", "push",
-                                                     "kind")} | {"result": g})
+                                                     "kind", "odds", "against_likeliest")} | {"result": g})
         row["props"] = props
         parlays = []
         for t in sim.get("parlays") or []:

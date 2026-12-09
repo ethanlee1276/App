@@ -46,6 +46,7 @@ import re
 import time
 from array import array
 
+from . import losepaths as LP
 from . import simfit as SFIT
 
 #: Games a match is played, and the calibration rounds' games before them.
@@ -71,6 +72,8 @@ from . import simfit as SFIT
 #: the box; putting its games into its last round ("late": 375, 750, 1,500 and 4,500 games, the same 7,125 as before)
 #: cut it nearly as far for no time at all, which is what is kept.
 TRIALS = 10_000
+#: The lead at the half a losing path calls big: two scores (engine/losepaths).
+LEAD_BIG = 14
 CAL_TRIALS = 1_500
 CAL_ROUNDS = 4
 #: Each calibration round's games, as parts of CAL_TRIALS: the first rounds only need to land near (each moves the
@@ -3501,7 +3504,9 @@ def prop_shares(match: Match, runs: Runs, props) -> list:
             continue
         out.append({**{k: pr.get(k) for k in ("player", "team", "market", "side", "line", "hit_prob", "kind", "odds")
                        if pr.get(k) is not None},
-                    "hit": round(res.count(1) / n, 4), "push": round(res.count(2) / n, 4)})
+                    "hit": round(res.count(1) / n, 4), "push": round(res.count(2) / n, 4),
+                    # how it loses: its likeliest losing scripts among the same games (engine/losepaths)
+                    **LP.paths(res, getattr(runs, "scripts", None))})
     return out
 
 
@@ -3753,6 +3758,9 @@ def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float | None 
     t2 = time.monotonic()
     out = payload(match, runs, base, fit)
     out["fit"] = dict(fit or {})
+    # each game's script (who leads at the half by how much, over or under the total), for how each pick loses
+    runs.scripts = LP.label(runs.away, runs.home, runs.h1, match.codes, LEAD_BIG, "at the half", inputs.get("total"))
+    out["script"] = LP.likeliest(runs.scripts)
     out["props"] = prop_shares(match, runs, props)
     out["parlays"] = parlay_shares(match, runs, parlays)
     out["legs"] = leg_bits(lambda leg: leg_outcomes(match, runs, leg), legs)
