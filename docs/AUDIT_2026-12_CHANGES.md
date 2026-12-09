@@ -349,7 +349,7 @@ decisions, yes ("I say yes to everything if you think everything improves the si
 * `4be435c6` 9 Dec 15:46Z: A game page on a phone opens on its jump row: the markets' two panels come after it, in a card of their own
 * `99c948fd` 9 Dec 16:07Z: The Edge page's placeholders stand where its picks land: a throttled desktop load no longer jumps 0.26
 
-### The evening: college basketball, the What-if Sim, MLB's switches and the talent read (9)
+### The evening: college basketball, the What-if Sim, MLB's switches and the talent read (10)
 
 The owner, 9 December: "NCAA college basketball is not getting any most likely picks or game report picks or parlays
 or any of that, so go fix that as well." Measured first (section 2, item 9), then:
@@ -363,6 +363,7 @@ or any of that, so go fix that as well." Measured first (section 2, item 9), the
 * `2f42f90a` 9 Dec 18:33Z: H24's state rides the heartbeat's shadow line, and the shadow book's test keeps its own models folder
 * `973731a4` 9 Dec 18:48Z: H25: college football's recruiting prior, read held out on 2022-2025's first four weeks
 * `11a88d3d` 9 Dec 18:55Z: A college game whose props the pull does not buy says so, not "books usually post them"
+* `b187ef4c` 9 Dec 18:59Z: H25 reads a season's first four weeks by the calendar: the backfilled seasons keep no week number
 
 ### Not this session: the nightly code-health run, merged (1)
 
