@@ -1540,6 +1540,24 @@ def crews(conn=None) -> list:
             conn.close()
 
 
+def longshots(conn=None) -> list:
+    """LONG SHOTS (H19 in docs/AUDIT_2026-12_PLAN.md): each sport's and market's settled Long Shots, what we said
+    against what landed and the price, one haircut per pick fitted on the days before it only, and whether the picks
+    still clearing the bar after it did better (engine/longshotread), on the bet journal opened read-only. Its own
+    command, not part of `all`."""
+    from engine import longshotread as _lr
+    own = conn is None
+    if own:
+        conn, why = _journal_ro()
+        if conn is None:
+            return [f"LONG SHOTS: {why}"]
+    try:
+        return _lr.report(conn)
+    finally:
+        if own:
+            conn.close()
+
+
 def newslag(conn=None) -> list:
     """NEWS LAG (H16's first half in docs/AUDIT_2026-12_PLAN.md; method 6 of docs/METHODS_2026-12.md): after each OUT
     or DOUBTFUL filing we saw, how long until each teammate's line moved, per league and market (engine/newslag), on
@@ -1616,6 +1634,8 @@ CHECKS = {
                            "against the market's number", False),
     "crews": (crews, "CREWS: section 10's referee candidate, a basketball crew's past against "
                      "the market's total", False),
+    "longshots": (longshots, "LONG SHOTS: H19, what the Long Shots said against what landed, and "
+                             "a haircut fitted on the days before", False),
 }
 
 

@@ -69,8 +69,11 @@ judged on the later) and `crews` (6bfa3e5f; a basketball official's past excess 
 the total, summed over the crew, walk-forward a night at a time, judged crew against crew within each night). The rest
 of section 10 needs a fetch or terms read first (FTN's licence, CFBD's terms, the prediction markets' prop lists, the
 NBA's assignment page), so nothing more is built there. Section 9's remaining ideas wait on reads (1 and 5 on H5 and
-H6, 8 on H15) or score below 1 (2, 3). Next: the box's paste of RUN_NEXT 00v and 00w, now fourteen read-only commands;
-every measured claim waits on it, and the fix lists go in the order its numbers give, H8 first.
+H6, 8 on H15) or score below 1 (2, 3). Leading with the numbers that went the wrong way found one the 8 December
+scorecards had left out: the Long Shots, whose NBA first-basket picks said 11.2% and landed 5.7% over 261 (-8.51u);
+H19 registered and its read built (`longshots`, engine/longshotread), the NBA's fix list item 5. Next: the box's
+paste of RUN_NEXT 00v and 00w, now fifteen read-only commands; every measured claim waits on it, and the fix lists go
+in the order its numbers give, H8 first.
 
 ---
 
@@ -188,6 +191,7 @@ date, WAP with a 95% interval by price band, units at real prices, and no produc
 | H16 | Teammates' props adjust to injury news later than the player's own; picks inside the window win above price (method 6) | injurylag's table and odds_history, per market and league | A measured window and higher WAP inside it, held out | Registered 9 December 2026 (docs/METHODS_2026-12.md). Its first half built the same night: `homecheck.py newslag` (engine/newslag), the teammates' lines timed against each OUT or DOUBTFUL filing (the man's team from his own log, his teammates from the team's logs that season, one book a market), the median minutes to the first move and how often the market moved first. The WAP half is built once it shows a window. Waits on the paste (RUN_NEXT 00w) |
 | H17 | The alt rungs where our curve parts from the market's win above price (method 7) | altcurve's ladders beside the settled bigger lines | Positive WAP on those rungs, held out | Registered 9 December 2026 (docs/METHODS_2026-12.md). The journal never kept the rungs, so it logs from this push: S4 in the shadow book (below), read in `homecheck.py shadow` at 300 settled |
 | H18 | Opponent-adjusted team ratings with recency beat the market's implied margins and totals (method 8) | Each sport's ratings (teamdex, cbbratings, nhl/xg) against the closes | Lower held-out margin and total error than the market's residual | Registered 9 December 2026 (docs/METHODS_2026-12.md). Its first half built 9 December (early morning): `homecheck.py ratings` (engine/rateread), one online opponent-adjusted rating (margin) and pace (total) per team, recency by the update rate K, every league; the market's number plus w × (ours − the market's), K and w fitted on earlier seasons, against the market's alone on the judged season (paired absolute error, 95%); waits on the paste (RUN_NEXT 00w). The league's own richer ratings (EPA, four factors, xG) against the same bar are the second half |
+| H19 | The Long Shots' picks claim more than they land (the NBA's first basket said 11.2%, landed 5.7% over 261), so one log-odds haircut per sport and market, fitted on the nights before each pick, prices them better | The journal's settled Long Shots (category "longshot") in journal order, walk-forward from the 61st pick: `homecheck.py longshots` (engine/longshotread) | The haircut lowers the scored picks' log loss by 2 standard errors or more, pick by pick; fewer than 10 wins scored is "not proven yet". The kept and dropped picks' units are description only (a few hundred long shots' units are mostly noise) | Registered 9 December 2026, before any run; found leading with the numbers that went the wrong way (the 8 December NBA scorecard had left the Long Shots out). Only a hold puts the haircut in the Long Shots' pricing, shadowed first |
 
 ## Shadow logs, pre-registered (section 1.2)
 

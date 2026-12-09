@@ -12,10 +12,12 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (early morning, newest): TWO MORE READ-ONLY COMMANDS in 00w, section 10's data candidates on what we
-already keep: `altitude` (NBA visitors at Denver and Utah against the market's number, by the visitor's rest) and
-`crews` (whether a basketball crew's past tells the market's total anything; refcheck.py found the NFL's do not).
-00w is now fourteen read-only commands; run them with 00v and paste them back. Only a yes from `crews` would make
+9 December (early morning, newest): THREE MORE READ-ONLY COMMANDS in 00w. Two are section 10's data candidates on
+what we already keep: `altitude` (NBA visitors at Denver and Utah against the market's number, by the visitor's
+rest) and `crews` (whether a basketball crew's past tells the market's total anything; refcheck.py found the NFL's
+do not). The third is `longshots` (H19): the NBA's first-basket picks said 11.2% and landed 5.7% over 261, so it
+reads whether a haircut fitted on the nights before each pick prices the Long Shots better. 00w is now fifteen
+read-only commands; run them with 00v and paste them back. Only a yes from `crews` would make
 the morning referee assignments worth a fetch. New on the site, nothing to run: a followed ticket's leg slipping
 away pushes once, saying why; the Bet it sheet says why FanDuel or DraftKings won't take a ticket; and the desk has
 a Social kit: Instagram posts (a league's Pick of the Day, a win from the latest night, the week book by book) and
@@ -993,6 +995,15 @@ whole league is never credited to a crew. Only a yes would make the morning assi
 
 ```
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py crews > /tmp/crews.txt 2>&1; echo "exit $?"; cat /tmp/crews.txt
+```
+
+And the Long Shots' claim against what landed (step 1122, H19): the NBA's first-basket picks said 11.2% and landed
+5.7% over 261 on the public record. This reads every sport's and market's settled Long Shots, fits one haircut
+per pick on the nights before it, and says whether it prices them better beyond noise. Only a hold would put it
+in the Long Shots' pricing, shadowed first. Read-only, on the bet journal; seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py longshots > /tmp/longshots.txt 2>&1; echo "exit $?"; cat /tmp/longshots.txt
 ```
 
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)
