@@ -45,8 +45,8 @@ paywall were not touched.
 As of 9 December 16:00Z, after the owner's decisions (every one a yes) and the afternoon's requests (section 3's
 last list).
 
-1. **The single next item: the box paste.** docs/RUN_NEXT.md 00v (4 commands), 00w (19) and 00x (1, FTN's charting
-   again with this season held out). Each is one read-only line that takes seconds to a minute. The owner's desk
+1. **The single next item: the box paste.** docs/RUN_NEXT.md 00v (4 commands), 00w (19), 00x (1, FTN's charting
+   again with this season held out) and 00y (1, why the ten old MLB picks are open). Each is one read-only line that takes seconds to a minute. The owner's desk
    shows them with a Copy button under "Commands waiting for you". Every measured claim in the plan reads from them.
 2. **Built, and switching on by itself when its test passes:** H8 (the one board's picks priced above our number sit
    a tier down, at 1,000 settled Top pick and Strong rows from 9 December) and H9 (Best Parlays' two-leg Top tier
@@ -65,7 +65,7 @@ last list).
 5. **The desktop top bar at 200% text alone** (the owner: only after a WebKit check). The fix puts layout containment
    on the sticky bar every page wears. This session's browser is Chromium alone, and the nightly WebKit job checks only
    what is already live, so the check has to come first, on a branch that is not live or on the owner's own Safari.
-6. **The owner's, after the paste:** voiding the 10 season-old open MLB picks once 00w's why-open line is read.
+6. **The owner's, after the paste:** voiding the 10 season-old open MLB picks once `homecheck.py grading` (RUN_NEXT 00y) says why they are open.
 7. **Waiting on games:** S1 at 120 settled; H8 at 1,000; H9 at 150 decided Top tickets; S5 at 1,000; H22 at 60
    decided tickets a league; H20 at 300 graded; college basketball's sims at 40 games on version 8; hockey's line
    matchups (weekly); the NBA's sim total at 500 games.

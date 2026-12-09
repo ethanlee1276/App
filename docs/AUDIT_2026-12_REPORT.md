@@ -294,7 +294,7 @@ the site"). Where each stands at 16:00Z:
 * The signed-out shift (b701d37d) and the sign-up wall at 200% (a8da5ecd): done.
 * The desktop top bar at 200% text: waits on a WebKit check this session cannot run (its browser is Chromium; the
   nightly WebKit job reads only what is live).
-* The 10 season-old MLB picks: voided once 00w's why-open line is read.
+* The 10 season-old MLB picks: voided once `homecheck.py grading` (RUN_NEXT 00y) says why they are open.
 
 The list as it was put to the owner:
 

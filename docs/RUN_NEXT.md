@@ -12,7 +12,7 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (16:00Z, newest): NOTHING NEW TO RUN; 00v, 00w and 00x stand as below. Your eleven yeses, as built:
+9 December (16:00Z, newest): ONE MORE READ-ONLY COMMAND, 00y: why the season's ten open MLB picks are still open, before you void them. 00v, 00w and 00x stand as below. Your eleven yeses, as built:
 H8 and H9 switch themselves on when their tests pass (`homecheck.py withinfirst` and `homecheck.py tickets` in 00w
 now also say each switch's state, and the heartbeat's learn verdicts show "H8 tiers" and "H9 class"). S1 and S5
 switch when theirs pass (S1 3 of 120 settled). The five taste items are on the site: section titles in one size, the
@@ -917,6 +917,18 @@ Or the race check through the catch-up:
 
 ```
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
+```
+
+## 00y. Any time: why the season's last open MLB picks are still open (step 1114), before you void them
+
+The Record still shows ten MLB picks open from the season, and the settle pass's void lap reads them on every pass.
+You said yes to voiding them on 9 December, once their reason is read: a pick that cannot settle should say so, not
+sit open. This prints every open bet in every league with the reason the journal gives (ledger.why_open: a game not
+yet ingested, a player with no line, a feed that stopped). Paste it back and the void is one line, written for exactly
+the picks it names. Read-only, seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py grading > /tmp/grading.txt 2>&1; echo "exit $?"; cat /tmp/grading.txt
 ```
 
 ## 00x. Any time: FTN's charting tested again, this season held out (step 1113)
