@@ -92,18 +92,25 @@ def _norm(name) -> str:
         return str(name or "").strip().lower()
 
 
-def sim_median(sim: dict, player: str, market: str):
-    """The sim's median of ``player``'s ``market`` (its ``lines`` p50), or None."""
+def sim_lines(sim: dict, player: str, market: str) -> dict | None:
+    """The sim's range of ``player``'s ``market`` (its ``lines`` entry: p10, p50, p90, mean), or None."""
     want = _norm(player)
     stat = STAT.get(market, market)
     for p in (sim or {}).get("players") or []:
         if _norm(p.get("name")) == want:
             q = (p.get("lines") or {}).get(stat)
-            if isinstance(q, dict) and q.get("p50") is not None:
-                try:
-                    return float(q["p50"])
-                except (TypeError, ValueError):
-                    return None
+            return q if isinstance(q, dict) else None
+    return None
+
+
+def sim_median(sim: dict, player: str, market: str):
+    """The sim's median of ``player``'s ``market`` (its ``lines`` p50), or None."""
+    q = sim_lines(sim, player, market)
+    if q and q.get("p50") is not None:
+        try:
+            return float(q["p50"])
+        except (TypeError, ValueError):
+            return None
     return None
 
 

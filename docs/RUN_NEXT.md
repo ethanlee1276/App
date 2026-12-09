@@ -12,6 +12,14 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+9 December (early morning, latest): ONE MORE READ-ONLY COMMAND in 00w, `scripts` (the sims' own chance at each
+pick's line against ours, H13). And the FanDuel and DraftKings marks on every parlay now say what each book takes,
+not only what it hangs at our exact number: a ticket of NBA overs is "✓ FanDuel · Your Way" (Your Way sets each
+leg's number; it can't set an NBA under since the league's October memo), a leg at the book's own easier number is
+taken and said under the legs, a ladder we don't buy is "?" instead of ✗, and no book takes two unders on one
+player. The tickets that rise first are the ones FanDuel or DraftKings take by those marks; no NBA prop is dropped.
+If a book refuses a ticket marked ✓, send the two legs: each refusal seen becomes a row the marks read.
+
 9 December (late night, latest): NOTHING NEW TO RUN. Every product page (Most Likely, Edge, Report Picks, Over/Under,
 Pick of the Day, Long Shots, Best Parlays) now leads with its own line from the Record's numbers: hit, what we said,
 what the price said, units, and "Losing over this sample." where it is. It fills in after the next export writes
@@ -899,6 +907,18 @@ Read-only, on the results database; a few minutes (one indexed read a teammate a
 
 ```
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py newslag > /tmp/newslag.txt 2>&1; echo "exit $?"; cat /tmp/newslag.txt
+```
+
+And the sims' own chance at each pick's line (step 1115, H13's first half, method 3): a Sim Game plays each game ten
+thousand times, every script in (a blowout, a close game), so its share of games over a player's line is the
+script-conditional chance the board's projection doesn't price. This reads it off each kept pre-game sim (its p10,
+p50 and p90) for every settled over/under pick, and asks per league whether a stack of it with our chance predicts
+better than either alone, for the markets a script moves (rushing, receiving, basketball's minutes-driven stats,
+hockey's shots and saves) against the rest. Nothing on the board changes. Read-only; a minute or two (it opens each
+kept sim once):
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py scripts > /tmp/scripts.txt 2>&1; echo "exit $?"; cat /tmp/scripts.txt
 ```
 
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)

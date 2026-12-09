@@ -1412,6 +1412,24 @@ def blend(conn=None) -> list:
             conn.close()
 
 
+def scripts(conn=None, where=None) -> list:
+    """SCRIPTS (H13's first half in docs/AUDIT_2026-12_PLAN.md; method 3 of docs/METHODS_2026-12.md): the Sim Game's
+    own chance at each settled pick's line (every script in, read off the kept p10/p50/p90) against ours, stacked per
+    league and group (the script-moved markets and the control), fitted before 9 December 2026 and judged after
+    (engine/scriptread). Read-only; its own command, not part of `all`."""
+    from engine import scriptread as _sr
+    own = conn is None
+    if own:
+        conn, why = _journal_ro()
+        if conn is None:
+            return [f"SCRIPTS: {why}"]
+    try:
+        return _sr.report(conn, where)
+    finally:
+        if own:
+            conn.close()
+
+
 def newslag(conn=None) -> list:
     """NEWS LAG (H16's first half in docs/AUDIT_2026-12_PLAN.md; method 6 of docs/METHODS_2026-12.md): after each OUT
     or DOUBTFUL filing we saw, how long until each teammate's line moved, per league and market (engine/newslag), on
@@ -1474,6 +1492,8 @@ CHECKS = {
                      "per league and market", False),
     "newslag": (newslag, "NEWS LAG: H16's first half, how long after a filing each teammate's "
                          "line moved", False),
+    "scripts": (scripts, "SCRIPTS: H13's first half, the Sim Game's own chance at each pick's "
+                         "line against ours", False),
 }
 
 
