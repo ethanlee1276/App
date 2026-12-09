@@ -12,8 +12,9 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (17:30Z, newest): TWO MORE READ-ONLY COMMANDS, both in 00w: `homecheck.py livebar` (step 1129) and
-`homecheck.py sits` (step 1130). College basketball, which you said gets no picks: nothing is broken, the supply is
+9 December (17:30Z, newest): THREE MORE READ-ONLY COMMANDS, all in 00w: `homecheck.py livebar` (step 1129),
+`homecheck.py sits` (step 1130) and `homecheck.py mlbrules` (step 1131: each MLB rule switched off alone on
+2026's second half; every rule now has a switch, all on unless you name one in QB_MLB_RULES_OFF). College basketball, which you said gets no picks: nothing is broken, the supply is
 thin. Every pick there comes from a player prop the books price both ways; the pull buys 8 games; at 7 AM the books
 had 15 such props (3 Most Likely picks), at noon 55 (12 Most Likely, 5 Edge), and every college points prop is turned
 down for its market's rank. H24 now puts college points on Most Likely by itself once their own record at the books'

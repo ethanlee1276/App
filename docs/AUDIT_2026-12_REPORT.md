@@ -297,7 +297,7 @@ the site"). Where each stands at 15:50Z:
   (`homecheck.py livebar`). More games a pull and an earlier evening pull are the owner's (credits and timing).
 * H9: its new class check runs in shadow from 9 December (4420f8fc) and switches the page when its test passes.
 * The five taste items: done (4f426081, 46c96372, 87a6807f, 4bc5cc78, 4be435c6; DESIGN_QUEUE has each one's numbers).
-* MLB's per-rule switches: the off-season job, as planned.
+* MLB's per-rule switches: built (1fa60f37), every rule on unless named (QB_MLB_RULES_OFF); `homecheck.py mlbrules` says which earn their place on 2026's second half.
 * The signed-out shift (b701d37d) and the sign-up wall at 200% (a8da5ecd): done.
 * The desktop top bar at 200% text: waits on a WebKit check this session cannot run (its browser is Chromium; the
   nightly WebKit job reads only what is live).

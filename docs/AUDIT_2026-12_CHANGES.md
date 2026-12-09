@@ -30,7 +30,7 @@ paywall were not touched.
 | 1. The clocks | The scoreboard (`homecheck.py scoreboard`), live 8 Dec 22:46Z. The shadow book's six logs: S1 Likely Pick of the Day, S2 gap log, S3 a book's real ticket price on the desk, S4 alt rung, S5 count shape, S6 every Most Likely pick's reads. The heartbeat counts them and the live check warns when one stops grading. | The scoreboard's first read is the box paste (00v). Each shadow log needs settled rows before it says anything. S3 needs the owner to record a book's price on posted tickets. |
 | 2. Visual audit | A sweep of every page at the brief's shapes: phones, a phone on its side, a tablet, a desktop, 200%, both themes, signed in and out, plus a nightly WebKit job. It now also checks for leaks, faint marks, keyboard traps and drift between pages. Fixed: the Live tab's and the NHL dashboard's layout shifts, "+NaN% EV", the "Season" label at 320, the Record's buttons' face, thumb targets, the signed-out desktop bar, the Sim Game's full screen, and every sheet and the first visit's tour holding the keys. | The owner said yes to all of them (9 December). Done that afternoon: the signed-out shift (b701d37d), the sign-up wall at 200% (a8da5ecd) and the five taste items (DESIGN_QUEUE, each ticked with its numbers). Left: the desktop top bar at 200% text, which waits on a WebKit check this session cannot run. |
 | 3. Code health and speed | docs/SPEED_2026-12.md. Each API route's p50 and p95 on the heartbeat. Silent failures swept again. Fit ages added to the bug scan. Season tables pinned. Caches swept. The settle pass waits when nothing moved (26 to 75 s every five minutes before, 0.5 to 2 s live). Re-settle went from 5 to 14 s to 0.0 s, and the fight lookup now starts from its card's day. The football board dropped from 1.47 MB to 354 KB (133 to 67 KB gzipped). | Measured and left: the settle pass's parlays phase (9 to 16 s; it needs a journal signature), the first-scorer phase (ESPN), the Record's file split by tab (a large change to the page every reader checks), and the void over 10 season-old open MLB picks (the owner's call). |
-| 4. Model audit | A docs/MODEL_AUDIT file for each of eight leagues, each ending in a ranked fix list. The gap test, the census split, the ranks check and `mapcheck --summary`. H8 (`withinfirst`) and H19 (Long Shots). The NFL's count shapes run here: tackles plus assists are better on a negative binomial in all ten held-out seasons. The UFC's record line, the NFL referee row and the NFL teammate effects are corrected. Hockey's shots-from-attempts is adopted by its own bar. | Every fix that moves a pick waits on its box read. H8 now switches itself on when its test passes (8dea3c22). MLB's per-rule switches are the off-season job. |
+| 4. Model audit | A docs/MODEL_AUDIT file for each of eight leagues, each ending in a ranked fix list. The gap test, the census split, the ranks check and `mapcheck --summary`. H8 (`withinfirst`) and H19 (Long Shots). The NFL's count shapes run here: tackles plus assists are better on a negative binomial in all ten held-out seasons. The UFC's record line, the NFL referee row and the NFL teammate effects are corrected. Hockey's shots-from-attempts is adopted by its own bar. | Every fix that moves a pick waits on its box read. H8 now switches itself on when its test passes (8dea3c22). MLB's rules each have a switch now (1fa60f37); which earn their place is the box's read (`mlbrules`). |
 | 5. Parlays and SGPX | docs/PARLAY_AUDIT_2026-12.md. H9 and H10 read. The lock is described truly. An uploaded slip prices its posted ticket. The take price is named wherever parlay units show. FanDuel and DraftKings marks are fixed both ways, and the heartbeat counts them. A book's refusal is logged and its pair screened. Bet it says why a book won't take a ticket. One-story tickets run in shadow (H21). H22 is registered. | Real prices (S3, read at 30 quoted tickets a kind at a book), H7's units half, and the reads for H9 and H22. H9's new class check runs in shadow and switches the page when its test passes (4420f8fc). |
 | 6. Pick of the Day | docs/POTD_AUDIT_2026-12.md (37-39, −6.64u). The Likely Pick of the Day is in shadow beside it (S1: 2 won, 1 lost so far). | The owner said yes (9 December): it switches when S1's test passes at 120 settled picks (3 so far). |
 | 7. Sim Games and reports | docs/SIMS_REPORTS_AUDIT_2026-12.md. H5 and H6 read. The self-check reads the report picks, their parlays, the SGPX and the sim. Every report opens on how its kinds of read have done. The heartbeat counts each board's contradictions. Every Sim Game says how each pick loses (H20). Hockey's ice-time width is read on new games (77.5% inside the range, 54% before). A night with no board still grades last night's sims. | Measured and left: the NFL sims' 6-12 third-down touchdown gap (about 0.04 a team-game) and first-half field goals (0.82 against 0.75). College basketball's sit draw gets its read at 40 games (18 now, re-read 11 Dec). Hockey's line matchups are not adopted (re-read weekly). |
@@ -45,7 +45,7 @@ paywall were not touched.
 As of 9 December 17:30Z, after the owner's decisions (every one a yes), the afternoon's requests and the evening's
 report that college basketball gets no picks (section 3's last two lists).
 
-1. **The single next item: the box paste.** docs/RUN_NEXT.md 00v (4 commands), 00w (21), 00x (1, FTN's charting
+1. **The single next item: the box paste.** docs/RUN_NEXT.md 00v (4 commands), 00w (22), 00x (1, FTN's charting
    again with this season held out) and 00y (1, why the ten old MLB picks are open). Each is one read-only line that takes seconds to a minute. The owner's desk
    shows them with a Copy button under "Commands waiting for you". Every measured claim in the plan reads from them.
 2. **Built, and switching on by itself when its test passes:** H8 (the one board's picks priced above our number sit
@@ -60,7 +60,9 @@ report that college basketball gets no picks (section 3's last two lists).
    read whole first); the NBA's referee crews (after `crews` in 00w says yes); idea 2's What-if Sim on the box's idle
    lane (NBA first), whose first number is now a box read (`homecheck.py sits`, 00w step 1130: what the close does
    to a team the first night one of its top three sits), since the sims play each side to its line and the NFL's
-   if-he-sits game moves its line by the quarterback study's measured 3 points; MLB's rules behind a switch each (the off-season job before spring); collegefootballdata's
+   if-he-sits game moves its line by the quarterback study's measured 3 points; MLB's rules behind a switch each, now
+   built (1fa60f37: every rule on unless named in QB_MLB_RULES_OFF, and `homecheck.py mlbrules`, 00w step 1131, replays
+   2026's second half with each one switched off alone); collegefootballdata's
    talent and recruiting already run in the college build on the key we hold (cfb_build.attach_talent; the heartbeat
    shows its step), and the registered read (weeks 1 to 4 margin error, 2022 to 2025, with and without) is next
    September's job, written before then.
@@ -327,7 +329,7 @@ decisions, yes ("I say yes to everything if you think everything improves the si
 * `4be435c6` 9 Dec 15:46Z: A game page on a phone opens on its jump row: the markets' two panels come after it, in a card of their own
 * `99c948fd` 9 Dec 16:07Z: The Edge page's placeholders stand where its picks land: a throttled desktop load no longer jumps 0.26
 
-### The evening: college basketball and the What-if Sim (3)
+### The evening: college basketball, the What-if Sim and MLB's switches (4)
 
 The owner, 9 December: "NCAA college basketball is not getting any most likely picks or game report picks or parlays
 or any of that, so go fix that as well." Measured first (section 2, item 9), then:
@@ -335,6 +337,7 @@ or any of that, so go fix that as well." Measured first (section 2, item 9), the
 * `57b8a5bb` 9 Dec 17:15Z: Each bought game's prop menu counts its props quoted on both sides and on one, and the board names the events the pull dropped
 * `5bc470e6` 9 Dec 17:23Z: H24: college basketball's points join Most Likely when their own forward record beats the price
 * `9cc45302` 9 Dec 17:26Z: The What-if Sim's first number: what the close does to a basketball team when one of its top three sits
+* `1fa60f37` 9 Dec 17:33Z: Each MLB rule behind its own switch, and the read that says which earn their place on 2026's second half
 
 ### Not this session: the nightly code-health run, merged (1)
 
