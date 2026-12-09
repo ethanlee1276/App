@@ -12452,6 +12452,14 @@ def show_stuck() -> None:
             "`_pick_dh_game`, the function the settler uses, rather than "
             "re-deriving the answer — so it no longer files a bet the "
             "settler is deliberately waiting on under this heading.)",
+        "held by a game with no final score":
+            "the player's line IS there, but his team has a game that day "
+            "with no final score in the history, and the settler will not "
+            "grade a stat line beside a game it cannot prove is over "
+            "(ledger._too_early_to_grade). Re-ingest that day's results; a "
+            "game still scoreless after that is a slot the results never "
+            "fill (a postponed game, or one filed under another key), and "
+            "`homecheck.py grading` names each one.",
         "waiting on the rest of the day":
             "part of this bet's day is final and part is not, so the "
             "settler is WAITING on purpose: grading now would pick a game "

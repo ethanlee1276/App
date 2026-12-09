@@ -5697,6 +5697,16 @@ def why_open(conn, hist_conn, today: str, older_than: int = STUCK_AFTER_DAYS
                     f"SELECT COUNT(DISTINCT market) FROM player_game_logs WHERE {where} "
                     f"AND market IN ({marks})", (*wargs, *parts)).fetchone()[0]
                 reason = "market not ingested" if has < len(parts) else "gradeable now"
+                if reason == "gradeable now":
+                    # ASK THE SETTLER'S OWN GUARD TOO (10 December 2026), the rule of `_pick_dh_game` above for the
+                    # props. The settler will not grade a stat line while the player's team has a game that day
+                    # with no final score (`_too_early_to_grade`), and this said "gradeable now" past it: the 00y
+                    # paste had 116 MLB picks under that heading two months after the season, which the settler
+                    # had refused on every pass. The games holding them are named.
+                    rows = _stat_rows(hist_conn, b, where, wargs)
+                    if rows and _too_early_to_grade(hist_conn, where, wargs, rows[0], b["date"]):
+                        reason = "held by a game with no final score"
+                        extra["unfinished"] = _unfinished_games(hist_conn, where, wargs, rows[0])
         out.append({"id": b["id"], "sport": b["sport"], "date": date,
                     "player": b["player"], "market": b["market"],
                     "age_days": age, "reason": reason, **extra})
@@ -6890,6 +6900,36 @@ def grade_inputs(hist_conn, today=None) -> list | None:
         return None
 
 
+def _stat_rows(hist_conn, b, where: str, wargs) -> list:
+    """A prop bet's stat rows on its own day, found the way the settler finds them: the name as journaled, then its
+    shape (feeds disagree on accents and suffixes), then a summed market's parts (DERIVED_MARKETS), then a counted
+    market's (COUNTED_MARKETS). One lookup for the settler and for `why_open`, so the doctor's "gradeable now" is the
+    settler's own answer (10 December 2026)."""
+    from .sources.oddsapi import normalize_name
+    rows = hist_conn.execute(
+        f"SELECT value, team, game_id FROM player_game_logs WHERE {where} "
+        f"AND market=? AND player=?",
+        (*wargs, b["market"], b["player"])).fetchall()
+    if not rows:
+        rows = _name_rows(hist_conn, where, wargs, b["market"], normalize_name(b["player"]))
+    if not rows:
+        rows = _derived_rows(hist_conn, b, where, wargs)
+    if not rows:
+        rows = _counted_rows(hist_conn, b, where, wargs)
+    return rows
+
+
+def _unfinished_games(hist_conn, where: str, wargs, log_row) -> list:
+    """The stat row's team's games that day with no final score, ``AWAY@HOME`` (or the row's id): what
+    `_team_day_unfinished` holds a grade for, named so a stuck bet's reason can say which."""
+    team = log_row["team"] if "team" in log_row.keys() else None
+    if not team:
+        return []
+    return [str(r[0] or f"{r[2]}@{r[1]}") for r in hist_conn.execute(
+        f"SELECT game_id, home, away FROM games WHERE {where} AND (home=? OR away=?) AND home_score IS NULL",
+        (*wargs, team, team))]
+
+
 @_audited("settle")
 def settle_from_history(conn, hist_conn, sport: str | None = None) -> int:
     """Auto-settle open bets straight from the history database.
@@ -6968,20 +7008,7 @@ def settle_from_history(conn, hist_conn, sport: str | None = None) -> int:
             settled += 1
             continue
         t_rows = _time.monotonic()
-        rows = hist_conn.execute(
-            f"SELECT value, team, game_id FROM player_game_logs WHERE {where} "
-            f"AND market=? AND player=?",
-            (*wargs, b["market"], b["player"])).fetchall()
-        if not rows:
-            # Name-shape fallback (feeds disagree on accents/suffixes).
-            target = normalize_name(b["player"])
-            rows = _name_rows(hist_conn, where, wargs, b["market"], target)
-        if not rows:
-            # A SUMMED MARKET (DERIVED_MARKETS): its parts, added up.
-            rows = _derived_rows(hist_conn, b, where, wargs)
-        if not rows:
-            # A COUNTED MARKET (COUNTED_MARKETS): his stats at ten or more.
-            rows = _counted_rows(hist_conn, b, where, wargs)
+        rows = _stat_rows(hist_conn, b, where, wargs)
         if not rows:
             # DATE-SHAPE fallback. A 9pm Eastern first pitch is already
             # tomorrow in UTC, so a slate labelled from a UTC clock can sit

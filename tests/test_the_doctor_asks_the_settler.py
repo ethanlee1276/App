@@ -196,9 +196,61 @@ def test_every_reason_the_doctor_can_print_has_advice():
         lp = fh.read()
     for reason in ("gradeable now", "waiting on the rest of the day",
                    "voids on the next pass", "no results ingested",
-                   "day barely ingested", "game not found"):
+                   "day barely ingested", "game not found",
+                   "held by a game with no final score"):
         assert f'"{reason}":' in lp, f"{reason} has no advice line"
 
+
+
+# --- a prop the settler holds is not called gradeable -----------------
+def _hits_prop(conn, date=OLD, player="Aaron Judge"):
+    conn.execute(
+        "INSERT INTO bets (game_day,sport,date,player,market,side,line,odds,"
+        "book,hit_prob,edge,stake_units,stake_dollars,ts,status,category) "
+        "VALUES (?,'mlb',?,?,'hits','OVER',0.5,-150,'DK',0.65,0.04,"
+        "1.0,0,'now','open','likely')", (date, date, player))
+    conn.commit()
+
+
+def _judge_line(hist, date=OLD, value=2.0):
+    hist_db.upsert_player_logs(hist, [{
+        "sport": "mlb", "season": 2026, "period": date, "game_id": "BOS@NYY",
+        "player": "Aaron Judge", "team": "NYY", "opponent": "BOS",
+        "position": "RF", "home": 1, "market": "hits", "value": value}])
+
+
+def test_a_prop_held_by_a_game_with_no_final_says_so():
+    """THE 116 (10 December 2026). The 00y paste filed 116 MLB picks under
+    "gradeable now" two months after the season ended. A prop's branch
+    checked only that the player's line was there; the settler also
+    refuses a line while his team has a game that day with no final
+    score (`_too_early_to_grade`), and on every pass it did. The doctor
+    asks that guard now, and names the game."""
+    conn = _conn()
+    _hits_prop(conn)
+    hist = hist_db.connect(":memory:")
+    _judge_line(hist)
+    hist_db.upsert_games(hist, [_game("BOS@NYY", 5, 3),
+                                _game("TB@NYY-G2", None, None, away="TB")])
+    rows = ledger.why_open(conn, hist, TODAY)
+    assert [r["reason"] for r in rows] == ["held by a game with no final score"], rows
+    assert rows[0]["unfinished"] == ["TB@NYY-G2"], rows
+    assert _settles(conn, hist) == 0, "the settler holds it — so the doctor must not call it gradeable"
+    # once that game has its final, the same bet is gradeable, and grades
+    hist.execute("UPDATE games SET home_score=4, away_score=2 WHERE game_id='TB@NYY-G2'")
+    assert _reasons(conn, hist) == ["gradeable now"]
+    assert _settles(conn, hist) == 1
+    assert conn.execute("SELECT status FROM bets").fetchone()[0] == "won"
+
+
+def test_a_prop_with_every_game_final_is_still_gradeable():
+    conn = _conn()
+    _hits_prop(conn)
+    hist = hist_db.connect(":memory:")
+    _judge_line(hist)
+    hist_db.upsert_games(hist, [_game("BOS@NYY", 5, 3)])
+    assert _reasons(conn, hist) == ["gradeable now"]
+    assert _settles(conn, hist) == 1
 
 
 # --- a game that has not kicked off is not a stuck bet ----------------

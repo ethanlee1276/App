@@ -503,6 +503,7 @@ def grading() -> list:
 
     stuck: dict = {}
     stuck_ids: dict = {}
+    held: dict = {}
     if hconn is not None:
         try:
             from engine import ledger
@@ -511,6 +512,9 @@ def grading() -> list:
                 key = (str(row.get("sport") or "?"), str(row.get("reason") or "?"))
                 stuck[key] = stuck.get(key, 0) + 1
                 stuck_ids.setdefault(key, []).append(row.get("id"))
+                # The games a held bet waits on, by day (ledger._unfinished_games).
+                for gid in row.get("unfinished") or ():
+                    held.setdefault(key[0], set()).add(f"{row.get('date')} {gid}")
         except Exception as exc:                              # noqa: BLE001
             out.append(f"  why_open failed — {type(exc).__name__}: {exc}")
 
@@ -638,6 +642,13 @@ def grading() -> list:
         mine = {r: n for (sp, r), n in stuck.items() if sp == sport}
         for reason, n in sorted(mine.items(), key=lambda x: -x[1]):
             out.append(f"          {n:4d} stuck past the settle window — {reason}")
+            if reason == "held by a game with no final score" and held.get(sport):
+                # WHICH GAMES (10 December 2026): a row with no score beside the player's played game. A re-ingest
+                # fills it if the final is filed under the same game; one it leaves empty is a row the results
+                # never meet (a postponed slot, or one filed under another key), and the names say which.
+                games = sorted(held[sport])
+                out.append(f"               the games with no final ({len(games)}): " + "; ".join(games[:8])
+                           + (" …" if len(games) > 8 else ""))
             # AND THE COMMAND THAT CLEARS IT, ready to paste.
             #
             # Ethan, 2026-09-19: 143 NFL bets on "day barely ingested".
