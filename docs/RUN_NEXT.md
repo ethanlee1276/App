@@ -12,11 +12,11 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (05:30Z, newest): THREE MORE READ-ONLY COMMANDS in 00w, the bug scan (`python3 -m engine.bugscan --hours
+9 December (05:25Z, newest): THREE MORE READ-ONLY COMMANDS in 00w, the bug scan (`python3 -m engine.bugscan --hours
 24`: every fit store not refitted in 35 days, and the sim build's warnings) and the boards against themselves
 (`engine.contradictions` for college basketball, the NBA and the NFL: the picks the heartbeat counts as contradicting
 the board's own numbers), and `crossed` (H23: whether the picks posted against their own projection win less above
-their price). 00w is nineteen read-only commands (counted 9 December, 05:50Z: sixteen before tonight); run them with 00v and paste them back. New on the site, nothing to run: the UFC page leads with its record
+their price). 00w is nineteen read-only commands (counted 9 December, 05:24Z: sixteen before tonight); run them with 00v and paste them back. New on the site, nothing to run: the UFC page leads with its record
 line and says how far one standard error swings it on 46 fights, and every product line under 100 settled says the
 same ("Not proven yet: ... one standard error is ±Xu"). The visual sweep now also reads emoji and markup leaks, faint
 icons in the light theme, the keyboard's focus and traps, and drift between pages (docs/VISUAL_AUDIT_2026-12.md).
