@@ -301,3 +301,9 @@ There is no availability/injury feed for this league. §2.3 and §6 both say
 the timing window on an injury report is where a disproportionate share of
 WNBA profit lives, and the model currently cannot see it. Everything else
 on this page is a refinement; that is the upgrade.
+
+**Closed 13 October 2026 (c77134fe), noted 9 December.** The feed existed all along: ESPN's WNBA injury board, which
+the Injuries page already read. `nba_build.hoops_injuries` now reads it for the board (`engine/sources/espninjuries`,
+LEAGUES "wnba"); two names alike keep the worse status. The paragraph above is kept as it was written. What is not yet
+measured is the timing window itself: how soon after a filing the board moves against when the books do
+(docs/MODEL_AUDIT_WNBA.md).
