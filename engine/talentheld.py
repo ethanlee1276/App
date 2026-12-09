@@ -42,11 +42,13 @@ import sqlite3
 
 REGISTERED = "2026-12-09"
 SEASONS = (2022, 2023, 2024, 2025)
-#: The weeks read: ESPN's own week numbers, one to four (a "week 0" opener read with them).
-MAX_WEEK = 4
-#: The months those weeks fall in. ESPN numbers the bowl weeks from one again, so a December or January "week 1" is a
-#: bowl, never an opener.
-MONTHS = (8, 9)
+#: THE WEEKS READ, BY THE CALENDAR. The seasons judged came into the table off the mirror (engine/sources/cfbfastr),
+#: whose rows keep no week number (ESPN's own rows keep one, and number the bowls from one again), so a season's first
+#: four weeks are its dates: week one's Saturday is the first Saturday with at least half as many games as the season's
+#: busiest one (a "week 0" Saturday has a handful), and the four weeks run from the season's first game (week 0 read
+#: with week one, the prior's whole case) through the Monday after the fourth Saturday.
+WEEKS = 4
+OPENER_SHARE = 0.5
 #: measure_cfb's floor: a side rated on fewer games is not projected.
 MIN_TEAM_GAMES = 4
 #: Seasons of composites the slope is fitted on, before the season judged (attach_talent's four).
@@ -80,15 +82,26 @@ def _day(r):
         return None
 
 
-def opening(r) -> bool:
-    """A game in its season's first four weeks: ESPN's week at most four, played in August or September."""
-    w = _extra(r).get("week")
-    try:
-        w = int(w)
-    except (TypeError, ValueError):
-        return False
+def opening_window(rows):
+    """(first day, last day) of a season's first four weeks, from its own rows' dates (WEEKS, OPENER_SHARE), or
+    None where no Saturday carries games enough to be week one's."""
+    counts: dict = {}
+    for r in rows:
+        d = _day(r)
+        if d is not None:
+            counts[d] = counts.get(d, 0) + 1
+    sats = {d: n for d, n in counts.items() if d.weekday() == 5}
+    if not sats:
+        return None
+    busiest = max(sats.values())
+    week_one = min(d for d, n in sats.items() if n >= OPENER_SHARE * busiest)
+    return min(counts), week_one + dt.timedelta(days=7 * (WEEKS - 1) + 2)
+
+
+def opening(r, window) -> bool:
+    """A game inside its season's first four weeks (`opening_window`)."""
     d = _day(r)
-    return w <= MAX_WEEK and d is not None and d.month in MONTHS
+    return window is not None and d is not None and window[0] <= d <= window[1]
 
 
 def neutral(r) -> bool:
@@ -189,7 +202,8 @@ def walk(conn, source, seasons=SEASONS) -> dict:
     try:
         for year in seasons:
             mine = once([r for r in rows if r["season"] == year])
-            dates = sorted({r["period"] for r in mine if opening(r)})
+            window = opening_window(mine)
+            dates = sorted({r["period"] for r in mine if opening(r, window)})
             if not dates:
                 info[year] = {"note": "no opening games in the table"}
                 continue
@@ -200,7 +214,8 @@ def walk(conn, source, seasons=SEASONS) -> dict:
                    if before else cfbratings.PRIOR)
             inp = season_inputs(conn, source, year)
             info[year] = {"fit": inp["fit"], "missing": inp["missing"], "fit_years": inp["fit_years"],
-                          "prior_teams": len(inp["prior"]), "home_field": fit.home_field}
+                          "prior_teams": len(inp["prior"]), "home_field": fit.home_field,
+                          "window": (window[0].isoformat(), window[1].isoformat())}
             if not inp["prior"]:
                 info[year]["note"] = "no prior: the composite came back empty"
                 continue
@@ -224,7 +239,7 @@ def walk(conn, source, seasons=SEASONS) -> dict:
                     return w * p + (1.0 - w) * r.net
 
                 for g in mine:
-                    if g["period"] != date or not opening(g):
+                    if g["period"] != date or not opening(g, window):
                         continue
                     hr, ar = ratings.get(g["home"]), ratings.get(g["away"])
                     if not hr or not ar or hr.games < MIN_TEAM_GAMES or ar.games < MIN_TEAM_GAMES:
@@ -324,6 +339,8 @@ def report(conn, source=None, seasons=SEASONS) -> list:
         if s.get("note"):
             lines.append(f"{head} {s['note']}")
             continue
+        if s.get("window"):
+            head += f" weeks 1 to 4 {s['window'][0]} to {s['window'][1]};"
         if s.get("home_field") is not None:
             head += f" home field {s['home_field']:+.2f};"
         if fit is not None:
