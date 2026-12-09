@@ -12,7 +12,16 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (early morning, latest): FIVE MORE READ-ONLY COMMANDS in 00w, the audit's methods: `scripts` (the sims' own
+9 December (early morning, newest): TWO MORE READ-ONLY COMMANDS in 00w, section 10's data candidates on what we
+already keep: `altitude` (NBA visitors at Denver and Utah against the market's number, by the visitor's rest) and
+`crews` (whether a basketball crew's past tells the market's total anything; refcheck.py found the NFL's do not).
+00w is now fourteen read-only commands; run them with 00v and paste them back. Only a yes from `crews` would make
+the morning referee assignments worth a fetch. New on the site, nothing to run: a followed ticket's leg slipping
+away pushes once, saying why; the Bet it sheet says why FanDuel or DraftKings won't take a ticket; and the desk has
+a Social kit: Instagram posts (a league's Pick of the Day, a win from the latest night, the week book by book) and
+reel covers that never show a pick, branded Qellys Book and signed Zeno, drawn on your phone for its share sheet.
+
+9 December (early morning): FIVE MORE READ-ONLY COMMANDS in 00w, the audit's methods: `scripts` (the sims' own
 chance at each pick's line against ours, H13), `shrink` (each stat's stabilisation point, H11), `residual` (a small
 learner on what our chance misses, H12), `closes` (which picks the price moves toward by the close, H15) and `ratings`
 (team ratings against the market's spread and total, H18). Run them with the rest of 00w and paste them back; none

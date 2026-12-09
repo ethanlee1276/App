@@ -58,6 +58,20 @@ map; 6 found already built), and the refusal log the parlay row asked for (a9ac2
 box's paste of RUN_NEXT 00v and 00w, now twelve read-only commands; every measured claim waits on it, and the fix
 lists go in the order its numbers give, H8 first.
 
+**Session 1, 9 December (about 03:10Z to 03:50Z).** Gate 1265 pushed a9ac207f (03:18Z). Section 9: idea 7 (a followed
+ticket's leg slipping away pushes once, saying why; a7e75748) and idea 13 (the owner's social kit on the desk: a
+league's Pick of the Day, a win from the latest night and the week book by book as 4:5 posts, a 9:16 reel cover that
+never shows a pick, branded Qellys Book, signed Zeno, @Zenos_props; 023b54a9). The Bet it sheet now says why FanDuel or
+DraftKings won't take a ticket (5d0fc81e), and the heartbeat counts each book's marks per board (b0a7109f). Section 10:
+the two candidates that need nothing new are built as read-only box reads, each registered before any run: `altitude`
+(869e9eac; NBA visitors at Denver and Utah against the market's number, by the visitor's rest, the earlier seasons
+judged on the later) and `crews` (6bfa3e5f; a basketball official's past excess over the league's recent miss on
+the total, summed over the crew, walk-forward a night at a time, judged crew against crew within each night). The rest
+of section 10 needs a fetch or terms read first (FTN's licence, CFBD's terms, the prediction markets' prop lists, the
+NBA's assignment page), so nothing more is built there. Section 9's remaining ideas wait on reads (1 and 5 on H5 and
+H6, 8 on H15) or score below 1 (2, 3). Next: the box's paste of RUN_NEXT 00v and 00w, now fourteen read-only commands;
+every measured claim waits on it, and the fix lists go in the order its numbers give, H8 first.
+
 ---
 
 ## 0. What was in flight, and where it stopped
