@@ -153,6 +153,8 @@ before it was pushed. Live times are the heartbeat's own.
   sim build's log), the bug scan lists fit stores not refitted in 35 days, the season tables pinned.
 * The NFL audit's referee row corrected (measured and refused on 7,340 games, not "untested").
 * The Live tab no longer jumps as its panels are drawn again (0.09 to 0.11 on a phone before, 0.002 at most after): each redraw folds its long headings before it is painted, where the page's fold pass came a frame late.
+* The NHL dashboard no longer jumps 1,100 px as it loads on a busy machine (0.33 to 0.49 at 1440 before, 0.004
+  after): the home deck is drawn with the home again, not deferred with the Edge page's block (gate 1274).
 * From the full sweep: the "Season" label fits a 320 phone, the Record's range buttons take the site's face, every
   signed percent prints a dash for a missing number, and the keyboard walk runs in Chromium only (WebKit skips links
   on Tab by default, which the nightly strict job would have read as a trap).
@@ -171,8 +173,10 @@ two more places a missing number could print "NaN%" or "undefined". Three of its
 misreading the site (the sport logos the icon rules keep as illustration, a field the page focuses as it opens, the
 crash note quoting its own error) and were corrected in it, each with a control in its test. For the eye, not fixed:
 section titles in two sizes (11.5 px on the home and the boards, 13.5 px elsewhere) and the share button in two sizes.
-Still open, each with its cause written down: the signed-out desktop shift as the paywall swaps in (0.146 on every
-page at 1440) and the NHL board's desktop shift under load; the Live tab's shift as its panels are drawn again, found the first time the sweep served a live read, is fixed (above). The light
+Fixed after it, each traced with every shift's sources: the Live tab's shift as its panels are drawn again (0.09 to
+0.11 on a phone, now 0.002), and the NHL dashboard's 1,100 px jump on a busy machine (0.33 to 0.49 at 1440, now
+0.004: the home deck had been deferred with the Edge page's block since 1 November). Still open, and the owner's:
+the signed-out shift as the paywall hides the top bar (0.146 on every signed-out desktop page). The light
 theme's text contrast was measured too: every ink on every ground clears WCAG AA 4.5:1. All in
 docs/VISUAL_AUDIT_2026-12.md.
 
@@ -205,6 +209,10 @@ in the order their numbers give, H8 first.
 7. **Taste:** a phone on its side spends its first screen on chrome (the hero could stand aside); the top bar's icon
    row between 381 and 760 px.
 8. **MLB's rules behind a switch each** (its fix 6): an off-season job before spring.
+9. **The signed-out layout shift** (0.146 on every signed-out desktop page, the last one on the site): about
+   0.75 s in, the paywall hides the 64 px top bar and the page moves up. Two ways, both the paywall's look and so
+   yours: keep the top bar on the wall, or hide it before the first paint for a reader the page remembers as
+   signed out (a member on a new device would then see the bar appear late instead).
 
 ## 8. The single next item
 

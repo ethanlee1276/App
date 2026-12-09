@@ -99,7 +99,7 @@ board's desktop layout shift (0.078 before and after on a throttled CPU; the 0.3
 three browsers loading the box at once), reverted. MLB's per-rule switches (its fix 6) stay the off-season job. The
 night's report for the owner is docs/AUDIT_2026-12_REPORT.md. H22 registered (college basketball's and hockey's SGPX
 land far under their claim) and H23 with its read (`crossed`: whether the picks posted against their own projection
-win less above their price). Gate 1272 stopped on a typography test that pinned the signed percent's old text (the test now reads it, 88dd8c0a), so its commits ride gate 1273 with the Live tab's fold (04ad1243: a redraw folds its long headings before it is painted, the tab's shift 0.09 to 0.11 on a phone before and 0.002 at most after). Next: the box's paste of RUN_NEXT 00v and 00w (now nineteen read-only commands, the
+win less above their price). Gate 1272 stopped on a typography test that pinned the signed percent's old text (the test now reads it, 88dd8c0a), so its commits ride gate 1273 with the Live tab's fold (04ad1243: a redraw folds its long headings before it is painted, the tab's shift 0.09 to 0.11 on a phone before and 0.002 at most after), and in gate 1274 the NHL dashboard's 1,100 px jump on a busy machine, reproduced under the gate's own load and traced: the home deck had been deferred with the Edge page's block since 1 November (56c97847; 0.33 to 0.35 before, 0.004 after). The signed-out shift left is the paywall hiding the top bar: the owner's decision. Next: the box's paste of RUN_NEXT 00v and 00w (now nineteen read-only commands, the
 boards' own contradictions among them); every measured claim waits on it, and the fix lists go in the order its numbers give,
 H8 first.
 
