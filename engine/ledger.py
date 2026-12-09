@@ -3872,6 +3872,13 @@ def settle_ufc(conn, fetch_result=None, today=None) -> int:
             since = _dt.date.fromisoformat(b["date"])
         except (TypeError, ValueError):
             continue
+        # A CARD STILL AHEAD (9 December 2026). The lookup reads a bout only on or after the pick's day and on or
+        # before today (espnmma.latest_result), and the unresolved void waits UFC_UNRESOLVED_DAYS past the card, so
+        # a pick whose card is after today can neither grade nor void. Asking cost every settle pass about thirteen
+        # cached reads a fighter (17.5 s a pass on the box with next Saturday's card open) and ESPN's requests every
+        # six hours. Asked from the card's day on.
+        if since > today:
+            continue
         try:
             res = fetch_result(b["player"], since)
         except Exception:

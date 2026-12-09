@@ -1948,8 +1948,9 @@ def settle_open(log=print, state_path: Path | None = None,
         # when the bout ended. Its lookups are cached; asking every pass
         # while a pick is open costs disk reads, not requests.
         try:
+            # Only once a card's day has come (ledger.settle_ufc: a card still ahead can neither grade nor void).
             if lconn.execute("SELECT 1 FROM bets WHERE status='open' "
-                             "AND sport='ufc' LIMIT 1").fetchone():
+                             "AND sport='ufc' AND date <= ? LIMIT 1", (str(today),)).fetchone():
                 n_ufc = ledger.settle_ufc(lconn)
                 if n_ufc:
                     log(f"  UFC: {n_ufc} fight pick(s) graded")
