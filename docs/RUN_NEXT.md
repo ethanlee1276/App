@@ -12,6 +12,13 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+9 December (15:30Z, newest): ONE MORE READ-ONLY COMMAND, 00x: FTN's charting tested again with this season held
+out (you approved it this afternoon). 00v and 00w stand as below. New on the site, nothing to run: every pick and
+parlay leg on every board wears its player's photo (the heartbeat counts the ones still without), a kept Over/Under
+pick counts the reads it lists, the morning alert and the nightly email carry the night's game parlays and SGPX, the
+Sim Games record counts our final and each sim game but never the six likeliest scores, and every prop card on the
+boards draws the new chart with its line to move.
+
 9 December (13:10Z, newest): NOTHING NEW TO RUN; 00v and 00w stand as below, and they are still the single next
 item. New on the site, nothing to run: a league with no board (the NBA on its nights off) still grades last night's
 Sim Games and keeps its record on the heartbeat. Read from the live site, nothing to run: of the picks settled on
@@ -901,6 +908,20 @@ Or the race check through the catch-up:
 
 ```
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
+```
+
+## 00x. Any time: FTN's charting tested again, this season held out (step 1113)
+
+You approved FTN's charting on 9 December ("the ftn charting we use it's been approved"). It has been read since 28
+September (engine/sources/ftn, by way of nflverse, credited "FTN Data via nflverse" where a chart quotes it), and
+chartfit.py, its information test, found that none of its nineteen numbers moved a projection held out on 2025. The
+one with a steady direction was a passer's play-action rate on his passing yards, +0.005 ± 0.005 AUC, the first to
+re-test. This runs the same test with 2023-2025 fitted and this season to date held out. A number ships only if the
+held-out gain is two standard errors from zero and up in at least three fit seasons. Nothing on the site changes;
+paste it back. Read-only (it reads the cached charting and play-by-play files), a few minutes:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 chartfit.py 2023 2026 > /tmp/chartfit.txt 2>&1; echo "exit $?"; tail -40 /tmp/chartfit.txt
 ```
 
 ## 00w. Any time after this push, and again each week: the one board re-tiered (step 1110, H8)
