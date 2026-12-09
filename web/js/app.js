@@ -30535,6 +30535,7 @@ function moreSheetFoot() {
 
 let _moreCloser = null;
 let _moreScrollY = 0;                     // where the page was when the sheet opened (the body is pinned there)
+let _moreInert = null, _moreFrom = null;  // what the open sheet put out of reach, and where the keys were
 function moreSheetOpen(on) {
   const sheet = document.getElementById("more-sheet");
   const scrim = document.getElementById("more-scrim");
@@ -30553,7 +30554,26 @@ function moreSheetOpen(on) {
     document.body.classList.add("more-open");
     sheet.scrollTop = 0;
     if (btn) btn.setAttribute("aria-expanded", "true");
+    /* THE PAGE UNDER THE SHEET IS OUT OF REACH OF THE KEYS TOO (9 December 2026, the visual audit's keyboard walk at a
+       desktop zoomed to 200%). The scrim takes every tap, but Tab and a screen reader walked on into the covered page:
+       the game cards and the picks behind the scrim. While the sheet is open, everything beside it and its scrim is
+       inert and the sheet is a modal dialog, and the keys start in it; closing gives them back where they were. Only
+       when the sheet is drawn (it is not on a wide screen), and gathered once an opening. */
+    if (!_moreInert && sheet.getClientRects().length) {
+      _moreFrom = document.activeElement;
+      _moreInert = [...document.body.children].filter((el) => el !== sheet && el !== scrim && !el.inert);
+      _moreInert.forEach((el) => { el.inert = true; });
+      sheet.setAttribute("aria-modal", "true");
+      const first = sheet.querySelector("button");
+      if (first) first.focus({ preventScroll: true });
+    }
     return;
+  }
+  if (_moreInert) {
+    _moreInert.forEach((el) => { el.inert = false; });
+    _moreInert = null;
+    sheet.removeAttribute("aria-modal");
+    if (sheet.contains(document.activeElement) && _moreFrom) _moreFrom.focus({ preventScroll: true });
   }
   const wasOpen = document.body.classList.contains("more-open");
   document.body.classList.remove("more-open");
