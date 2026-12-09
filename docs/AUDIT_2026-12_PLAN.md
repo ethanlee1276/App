@@ -45,6 +45,19 @@ That refit is the one change to a number a pick uses; every other pick-side chan
 waits on its forward read. Next: the box's paste of RUN_NEXT 00v and 00w (now seven reads: withinfirst, tickets,
 signals, blend, newslag beside the four of 00v); then the fix lists in the order those numbers give, H8 first.
 
+**Session 1, 9 December (about 02:00Z to 03:10Z).** Three reports from the owner came first, each fixed and pushed (gate
+1264, 349469c3, 03:01Z): the plans, sign-up and Features pages name every product (Over/Under, Sim Games, the reports
+and Best Parlays, SGPX, the long shots, every bet live; 2a721b57), and the FanDuel and DraftKings marks on the NBA
+parlays and SGPX were wrong both ways, root cause found and fixed (the row "(9 Dec) The NBA parlays and SGPX marks"
+below; 9445ffcd, 349469c3): FanDuel's Your Way, a book's kinder number, the NBA's same-player-unders rule, ladders the
+pull doesn't buy, and the rank reading the same marks so no NBA prop is dropped. The audit then picked up where it
+stopped: all eight methods' first halves are built as read-only box reads, each pre-registered (H11 `shrink`, H12
+`residual`, H13 `scripts`, H15 `closes`, H18 `ratings` this session, beside H14 `blend`, H16 `newslag` and H17's S4);
+section 9's next ideas built (4 the safer line on Edge picks, 11 the week's note atop What's new, 10 a member's edge
+map; 6 found already built), and the refusal log the parlay row asked for (a9ac207f). Those ride gate 1265. Next: the
+box's paste of RUN_NEXT 00v and 00w, now twelve read-only commands; every measured claim waits on it, and the fix
+lists go in the order its numbers give, H8 first.
+
 ---
 
 ## 0. What was in flight, and where it stopped

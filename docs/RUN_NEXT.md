@@ -12,8 +12,13 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (early morning, latest): ONE MORE READ-ONLY COMMAND in 00w, `scripts` (the sims' own chance at each
-pick's line against ours, H13). And the FanDuel and DraftKings marks on every parlay now say what each book takes,
+9 December (early morning, latest): FIVE MORE READ-ONLY COMMANDS in 00w, the audit's methods: `scripts` (the sims' own
+chance at each pick's line against ours, H13), `shrink` (each stat's stabilisation point, H11), `residual` (a small
+learner on what our chance misses, H12), `closes` (which picks the price moves toward by the close, H15) and `ratings`
+(team ratings against the market's spread and total, H18). Run them with the rest of 00w and paste them back; none
+changes a pick. New on the site, nothing to run: a "Safer:" line under each Edge pick (the same player's easier number
+off the Most Likely board), "This week in the models" atop What's new, and a member's edge map on "You vs the model".
+And the FanDuel and DraftKings marks on every parlay now say what each book takes,
 not only what it hangs at our exact number: a ticket of NBA overs is "✓ FanDuel · Your Way" (Your Way sets each
 leg's number; it can't set an NBA under since the league's October memo), a leg at the book's own easier number is
 taken and said under the legs, a ladder we don't buy is "?" instead of ✗, and no book takes two unders on one
