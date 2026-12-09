@@ -1521,6 +1521,25 @@ def altitude(conn=None) -> list:
             conn.close()
 
 
+def crews(conn=None) -> list:
+    """CREWS (section 10's referee candidate in docs/DATA_CANDIDATES_2026-12.md): does a basketball crew's past excess over
+    the league's recent miss on the total predict the next game's, walk-forward a night at a time, judged on the later
+    half against the league's level alone and crew against crew on the same night (engine/crewread; refcheck.py asked
+    it of the NFL), on the results database opened read-only. Its own command, not
+    part of `all`."""
+    from engine import crewread as _cw
+    own = conn is None
+    if own:
+        conn, why = _history_ro()
+        if conn is None:
+            return [f"CREWS: {why}"]
+    try:
+        return _cw.report(conn)
+    finally:
+        if own:
+            conn.close()
+
+
 def newslag(conn=None) -> list:
     """NEWS LAG (H16's first half in docs/AUDIT_2026-12_PLAN.md; method 6 of docs/METHODS_2026-12.md): after each OUT
     or DOUBTFUL filing we saw, how long until each teammate's line moved, per league and market (engine/newslag), on
@@ -1595,6 +1614,8 @@ CHECKS = {
                          "the market's spread and total", False),
     "altitude": (altitude, "ALTITUDE: section 10's candidate, NBA visitors at Denver and Utah "
                            "against the market's number", False),
+    "crews": (crews, "CREWS: section 10's referee candidate, a basketball crew's past against "
+                     "the market's total", False),
 }
 
 

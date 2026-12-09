@@ -977,6 +977,15 @@ on the results database; seconds:
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py altitude > /tmp/altitude.txt 2>&1; echo "exit $?"; cat /tmp/altitude.txt
 ```
 
+And the referee candidate on what we already keep (step 1121, section 10): refcheck.py found the NFL's referees tell
+the closing total nothing (7,340 games). This asks basketball's crews the same, from the officials the ingest keeps
+for every final since October against each game's total, crew against crew on the same night so a drift in the
+whole league is never credited to a crew. Only a yes would make the morning assignments worth fetching. Read-only, on the results database; seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py crews > /tmp/crews.txt 2>&1; echo "exit $?"; cat /tmp/crews.txt
+```
+
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)
 
 The December audit (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1) starts from one table, and nothing is tuned before
