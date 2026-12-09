@@ -3764,6 +3764,9 @@ def run(inputs: dict, trials: int = TRIALS, date: str = "", k_rec: float | None 
     out["props"] = prop_shares(match, runs, props)
     out["parlays"] = parlay_shares(match, runs, parlays)
     out["legs"] = leg_bits(lambda leg: leg_outcomes(match, runs, leg), legs)
+    # the one-story tickets (the audit's 5.7): kept and graded in shadow, never on the page (simgame_build drops
+    # them from the page file; engine/losepaths.story)
+    out["story"] = LP.story(lambda leg: leg_outcomes(match, runs, leg), runs.scripts, legs)
     shown = getattr(runs, "shown", None)
     mark_shown(out, shown, lambda leg: leg_outcomes(match, shown, leg), legs)
     out["pairs"] = leg_pairs(out["legs"], len(runs))

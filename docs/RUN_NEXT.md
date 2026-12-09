@@ -17,8 +17,9 @@ what we already keep: `altitude` (NBA visitors at Denver and Utah against the ma
 rest) and `crews` (whether a basketball crew's past tells the market's total anything; refcheck.py found the NFL's
 do not). The third is `longshots` (H19): the NBA's first-basket picks said 11.2% and landed 5.7% over 261, so it
 reads whether a haircut fitted on the nights before each pick prices the Long Shots better. And `losepaths` (H20)
-reads whether a pick whose game's likeliest script loses it is weak (weekly; not proven before 300 graded). 00w
-is now sixteen read-only commands; run them with 00v and paste them back. Only a yes from `crews` would make
+reads whether a pick whose game's likeliest script loses it is weak (weekly; not proven before 300 graded), and
+`stories` (H21) reads the sims' one-story tickets against the posted ones (weekly). 00w is now seventeen read-only
+commands; run them with 00v and paste them back. Only a yes from `crews` would make
 the morning referee assignments worth a fetch. New on the site, nothing to run: a followed ticket's leg slipping
 away pushes once, saying why; the Bet it sheet says why FanDuel or DraftKings won't take a ticket; and the desk has
 a Social kit: Instagram posts (a league's Pick of the Day, a win from the latest night, the week book by book) and
@@ -1016,6 +1017,15 @@ sims' marked picks against the rest; it says "not proven yet" until 300 marked p
 
 ```
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py losepaths > /tmp/losepaths.txt 2>&1; echo "exit $?"; cat /tmp/losepaths.txt
+```
+
+And H21, one-story tickets (step 1124, the audit's 5.7): every sim now also builds, in shadow, a two-leg and a
+three-leg ticket whose legs win together in its game's likeliest script, kept with the pre-game sim and graded
+beside the posted tickets. This reads them against the posted tickets of their length; "not proven yet" until
+150 are graded a length, so weekly. Read-only, over the kept sims; seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py stories > /tmp/stories.txt 2>&1; echo "exit $?"; cat /tmp/stories.txt
 ```
 
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)

@@ -309,6 +309,18 @@ def grade_game(sim: dict, final: dict, lines: dict | None = None, key: str = "")
                 props.append({k: pr.get(k) for k in ("player", "market", "side", "line", "hit_prob", "hit", "push",
                                                      "kind", "odds", "against_likeliest")} | {"result": g})
         row["props"] = props
+        # the one-story tickets, graded as a book settles a parlay: a missed leg loses it, a pushed one drops out, and
+        # every leg pushed is no result (H21, engine/storyread)
+        story = []
+        for t in (sim.get("story") or {}).get("tickets") or []:
+            res = [grade_leg(leg, lines) for leg in t.get("legs") or []]
+            if not res or any(r is None for r in res):
+                continue
+            result = 0.0 if 0.0 in res else 1.0 if 1.0 in res else None
+            story.append({"n": t.get("n"), "joint": t.get("joint"), "in_script": t.get("in_script"),
+                          "apart": t.get("apart"), "result": result})
+        if story:
+            row["story"] = story
         parlays = []
         for t in sim.get("parlays") or []:
             res = [grade_leg(l, lines) for l in t.get("legs") or []]
@@ -905,6 +917,9 @@ KEEP_KEYS = ("version", "trials", "away", "home", "spread", "total", "implied", 
              # the parlay builder's linked pairs, their legs spelled out (simgame.pair_legs): graded for whether the
              # pairs the sims said ride together did
              "pair_legs",
+             # the one-story tickets (engine/losepaths.story, 9 December 2026): a shadow test, graded beside the
+             # posted tickets (H21)
+             "story",
              # the stretch each learned stat's lines were given (engine/simfit): the next fit reads the ranges as the
              # engine played them
              "fit",

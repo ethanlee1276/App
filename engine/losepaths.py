@@ -105,3 +105,95 @@ def paths(outcome, scripts: dict | None) -> dict:
         out["loses"] = [{"how": scripts["words"][k], "share": round(count[k] / n, 4), "rate": round(rate, 4)}
                         for _, k, rate in cut[:PATHS]]
     return out
+
+
+# ---- one-story tickets (the audit's section 5.7, 9 December 2026) ----------------------------------------------------
+#: "Build tickets whose legs all win in the sim's most likely game script ('Lions lead early, Gibbs closes it out').
+#: Grade them against tickets built the current way." Built from the game's priced props (both sides where a book
+#: prices both), each leg's own chance across every game played between STORY_FLOOR and STORY_CEIL (no sure thing,
+#: no long shot), one leg a player; the legs that come in most often in the likeliest script are joined into the two-
+#: and three-leg tickets that come in together there most often. Kept in the sim and graded beside its posted tickets
+#: (engine/simrecord); never shown, never priced (docs/AUDIT_2026-12_PLAN.md H21).
+STORY_FLOOR = 0.50
+STORY_CEIL = 0.85
+STORY_TOP = (10, 8)
+#: Markets read as yes or no: a book prices the yes alone, so no "under" leg is built from them.
+YES_ONLY = ("anytime_td", "anytime_goal", "double_double", "triple_double", "first_td", "first_basket")
+_FLIP = bytes([1, 0, 2] + list(range(3, 256)))
+
+
+def story(outcomes_of, scripts: dict | None, legs) -> dict:
+    """The game's one-story tickets: ``{"how", "share", "tickets": [{"n", "legs", "joint", "in_script", "apart"}]}``,
+    or {} when there is no script or too few legs. ``outcomes_of(leg)`` is the engine's verdict a game for a leg with
+    its side (1 in, 0 missed, 2 pushed), None where the game does not play it."""
+    if not scripts or not legs:
+        return {}
+    of = scripts["of"]
+    n = len(of)
+    top = max(range(len(scripts["count"])), key=lambda j: scripts["count"][j])
+    idx = [i for i in range(n) if of[i] == top]
+    if not idx or not n:
+        return {}
+    cands = []
+    for leg in legs:
+        if not isinstance(leg, dict):
+            continue
+        over = outcomes_of(dict(leg, side="over"))
+        if over is None or len(over) != n:
+            continue
+        sides = [("over", over)]
+        if str(leg.get("market") or "") not in YES_ONLY:
+            sides.append(("under", bytearray(over.translate(_FLIP))))
+        for side, out in sides:
+            won = out.count(1) / n
+            if not STORY_FLOOR <= won <= STORY_CEIL:
+                continue
+            cands.append((sum(1 for i in idx if out[i] == 1) / len(idx), won, dict(leg, side=side), out))
+    cands.sort(key=lambda c: (-c[0], -c[1]))
+    tickets = []
+    for size, keep in zip((2, 3), STORY_TOP):
+        pool, seen = [], set()
+        for c in cands:
+            if c[2].get("player") in seen:
+                continue
+            seen.add(c[2].get("player"))
+            pool.append(c)
+            if len(pool) >= keep:
+                break
+        if len(pool) < size:
+            continue
+        best = None
+        for combo in _combos(len(pool), size):
+            outs = [pool[j][3] for j in combo]
+            together = sum(1 for i in idx if all(o[i] == 1 for o in outs))
+            if best is None or together > best[0]:
+                best = (together, combo)
+        together, combo = best
+        outs = [pool[j][3] for j in combo]
+        won = void = 0
+        for i in range(n):
+            got = [o[i] for o in outs]
+            if 0 in got:
+                continue
+            if 1 in got:
+                won += 1
+            else:
+                void += 1
+        apart = 1.0
+        for j in combo:
+            apart *= pool[j][1]
+        tickets.append({"n": size,
+                        "legs": [{k: pool[j][2].get(k) for k in ("player", "team", "market", "side", "line")}
+                                 for j in combo],
+                        "joint": round(won / n, 4), "in_script": round(together / len(idx), 4),
+                        "apart": round(apart, 4)})
+    if not tickets:
+        return {}
+    return {"how": scripts["words"][top], "share": round(len(idx) / n, 4), "tickets": tickets}
+
+
+def _combos(m: int, k: int):
+    """Every k of m in order, as index tuples (itertools.combinations, spelled out to keep this module's imports none)."""
+    if k == 2:
+        return [(a, b) for a in range(m) for b in range(a + 1, m)]
+    return [(a, b, c) for a in range(m) for b in range(a + 1, m) for c in range(b + 1, m)]

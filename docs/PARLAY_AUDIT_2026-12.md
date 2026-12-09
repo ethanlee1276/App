@@ -126,8 +126,7 @@ The scoreboard's "lost most to" line names the legs that sank the most tickets o
 
 ## 5.7 One-story tickets
 
-Not started: needs each game's most likely script from its sim (section 7) to pick legs that all win together.
-Registered as an experiment for after section 7.
+**Built 9 December, in shadow (H21).** Each game's sim now labels every one of its games with a script (who leads at the half, or after the first period, and by how much; over or under the total: engine/losepaths, the same labels idea 1's "How it loses" reads), and builds a two-leg and a three-leg ticket from the game's priced props: the legs that come in most often in the likeliest script, one a player, each leg's own chance 50% to 85%, joined into the tickets that come in together there most often (`losepaths.story`). They are kept with the pre-game sim, never on the page, and graded as a book settles a parlay beside the game's posted tickets (simrecord.grade_game). `homecheck.py stories` reads them against the posted tickets of their length on the same games, by hit rate (no price, so no units), at 150 graded a length.
 
 ## The fix list
 

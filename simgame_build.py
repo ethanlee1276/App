@@ -967,10 +967,13 @@ def main(argv=None) -> int:
         if int(g.get("game_number") or 1) > 1:
             # a doubleheader's later game: its own file and its own grade (simgameboard.file_name, simrecord.leg_of)
             doc["game_number"] = int(g["game_number"])
+        # the one-story tickets are a shadow test (the audit's 5.7, H21): kept with the pre-game sim and graded there,
+        # never in the page's file
+        story = doc.pop("story", None)
         write(full_dir, fname, doc)
         rosters[fname] = [r[0] for r in doc.get("roster") or [] if isinstance(r, (list, tuple)) and r]
         if pregame:
-            SR.save_pregame(full_dir, doc, inputs, league)
+            SR.save_pregame(full_dir, dict(doc, story=story) if story else doc, inputs, league)
         game_s.append(time.monotonic() - t1)
         played.append(f"{g['away']}@{g['home']} {game_s[-1]:.1f}s")
         counted += 1 if doc.get("parlays") else 0

@@ -1567,6 +1567,14 @@ def losepaths(conn=None, where=None) -> list:
     return _lpr.report(where if where is not None else _gate.FULL_DIR)
 
 
+def stories(conn=None, where=None) -> list:
+    """STORIES (H21 in docs/AUDIT_2026-12_PLAN.md; the audit's 5.7): the sims' one-story tickets (engine/losepaths.story,
+    from 9 December 2026) against the posted tickets of their length on the same games, over the kept sims
+    (engine/storyread). Read-only; its own command, not part of `all`. ``conn`` is unused: the kept sims are files."""
+    from engine import gate as _gate, storyread as _sr
+    return _sr.report(where if where is not None else _gate.FULL_DIR)
+
+
 def newslag(conn=None) -> list:
     """NEWS LAG (H16's first half in docs/AUDIT_2026-12_PLAN.md; method 6 of docs/METHODS_2026-12.md): after each OUT
     or DOUBTFUL filing we saw, how long until each teammate's line moved, per league and market (engine/newslag), on
@@ -1647,6 +1655,8 @@ CHECKS = {
                              "a haircut fitted on the days before", False),
     "losepaths": (losepaths, "LOSE PATHS: H20, sim picks whose game's likeliest script loses them, "
                              "against the rest", False),
+    "stories": (stories, "STORIES: H21, the sims' one-story tickets against the posted tickets "
+                         "of their length", False),
 }
 
 
