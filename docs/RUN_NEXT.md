@@ -951,6 +951,16 @@ average CLV and wins above price. If it can tell, the next step is timing posts 
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py closes > /tmp/closes.txt 2>&1; echo "exit $?"; cat /tmp/closes.txt
 ```
 
+And team ratings against the market's game lines (step 1119, H18's first half, method 8): every league's played games
+in date order build one rating per team for the margin and one pace for the total, each earned against the opponents
+actually played and weighted to the recent games. The question is not whether they predict the score (they will) but
+whether they know anything the closing spread and total don't: the market's number plus a share of ours, the share
+fitted on earlier seasons, against the market's alone. Read-only, on the results database; a minute or two:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py ratings > /tmp/ratings.txt 2>&1; echo "exit $?"; cat /tmp/ratings.txt
+```
+
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)
 
 The December audit (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1) starts from one table, and nothing is tuned before

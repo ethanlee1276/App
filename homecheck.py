@@ -1484,6 +1484,25 @@ def closes(conn=None) -> list:
             conn.close()
 
 
+def ratings(conn=None) -> list:
+    """RATINGS (H18's first half in docs/AUDIT_2026-12_PLAN.md; method 8 of docs/METHODS_2026-12.md): one online,
+    opponent-adjusted rating per team (the margin) and one pace (the total), recency by their update rate, each
+    league's games walked in date order; the market's number plus w × (ours − the market's) against the market's alone,
+    K and w fitted on earlier seasons (engine/rateread), on the results database opened read-only. Its own command,
+    not part of `all`."""
+    from engine import rateread as _ra
+    own = conn is None
+    if own:
+        conn, why = _history_ro()
+        if conn is None:
+            return [f"RATINGS: {why}"]
+    try:
+        return _ra.report(conn)
+    finally:
+        if own:
+            conn.close()
+
+
 def newslag(conn=None) -> list:
     """NEWS LAG (H16's first half in docs/AUDIT_2026-12_PLAN.md; method 6 of docs/METHODS_2026-12.md): after each OUT
     or DOUBTFUL filing we saw, how long until each teammate's line moved, per league and market (engine/newslag), on
@@ -1554,6 +1573,8 @@ CHECKS = {
                            "our chance misses", False),
     "closes": (closes, "CLOSES: H15's first half, which picks the price moves toward by the "
                        "close", False),
+    "ratings": (ratings, "RATINGS: H18's first half, opponent-adjusted team ratings against "
+                         "the market's spread and total", False),
 }
 
 

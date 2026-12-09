@@ -36,6 +36,11 @@ units now (docs/MODEL_AUDIT_<SPORT>.md, the fix lists):
    against each OUT or DOUBTFUL filing.
 3. **Method 3, scripts**, on the sims already kept before every game (`homecheck.py signals` opens them).
 4. Methods 1, 2, 5, 7, 8 in that order.
+   **All eight first halves are built (9 December, early morning)**, each a read-only `homecheck.py` command in
+   RUN_NEXT 00w, pre-registered in docs/AUDIT_2026-12_PLAN.md and judged on picks or games the fit never saw:
+   `shrink` (1, H11), `residual` (2, H12), `scripts` (3, H13), `blend` (4, H14), `closes` (5, H15),
+   `newslag` (6, H16), the shadow book's S4 (7, H17) and `ratings` (8, H18). None changes a pick. Each second
+   half is built only where its first half's read clears its bar.
    Method 7 could not wait its turn: the journal never kept the rungs, so its data starts now, the shadow book's
    S4 (the rung where our curve stands furthest above the rung's own price, once a prop a day), read at 300.
 
