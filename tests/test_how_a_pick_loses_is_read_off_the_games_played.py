@@ -35,12 +35,12 @@ def test_a_script_is_the_half_s_lead_and_the_final_s_side_of_the_total():
     mid = ([0, 21, 7, 10, 7], [21, 0, 7, 3, 0])            # home by 21, away by 21, level, away by 7, away by 7
     s = LP.label(away, home, mid, ("AWY", "HOM"), 14, "at the half", 40.5)
     assert list(s["of"]) == [9, 0, 4, 2, 2], list(s["of"])
-    assert s["words"][9] == "HOM lead by 14 or more at the half and the game goes over 40.5 points"
-    assert s["words"][2] == "AWY lead by 1 to 13 at the half and the game goes under 40.5 points"
-    assert s["words"][4] == "it is level at the half and the game goes under 40.5 points", "20-20 is under 40.5"
+    assert s["words"][9] == "HOM lead by 14+ at the half, total over 40.5"
+    assert s["words"][2] == "AWY lead by up to 13 at the half, total under 40.5"
+    assert s["words"][4] == "level at the half, total under 40.5", "20-20 is under 40.5"
     assert sum(s["count"]) == 5 and s["count"][2] == 2
-    hockey = LP.label([2], [3], ([0], [1]), ("A", "H"), 2, "after the first period", None, "goals")
-    assert hockey["words"][6] == "H lead by 1 after the first period and the game goes under 5.5 goals", hockey["words"][6]
+    hockey = LP.label([2], [3], ([0], [1]), ("A", "H"), 2, "after the first period", None)
+    assert hockey["words"][6] == "H lead by 1 after the first period, total under 5.5", hockey["words"][6]
     assert LP.label([], [], ([], []), ("A", "H"), 14, "at the half") is None
 
 
@@ -65,13 +65,14 @@ def test_the_football_sim_says_how_each_pick_loses_without_moving_its_count():
     props = [{"player": "HOM Back", "team": "HOM", "market": "rush_yds", "line": 55.5, "side": "over"},
              {"player": "HOM Receiver 1", "team": "HOM", "market": "receptions", "line": 5.5, "side": "under"}]
     out = S.run(T._inputs(), trials=800, date="2026-12-07", cal_rounds=2, cal_trials=300, props=props)
-    assert out["script"]["how"].endswith("46.5 points") and 0 < out["script"]["share"] < 1
+    assert out["script"]["how"].endswith("total under 46.5") or out["script"]["how"].endswith("total over 46.5")
+    assert 0 < out["script"]["share"] < 1
     for p in out["props"]:
         lost = 1.0 - p["hit"] - p["push"]
         assert p.get("loses"), p
         for path in p["loses"]:
             assert path["rate"] > lost and path["share"] >= LP.MIN_SHARE, (p, path)
-            assert path["how"].startswith(("AWY", "HOM", "it is level")), path
+            assert path["how"].startswith(("AWY", "HOM", "level")), path
         assert isinstance(p["against_likeliest"], bool)
     src = (ROOT / "engine" / "simgame.py").read_text(encoding="utf-8")
     body = src[src.index("def run(inputs: dict"):src.index("def payload(match")]
@@ -83,7 +84,8 @@ def test_the_football_sim_says_how_each_pick_loses_without_moving_its_count():
 def test_basketball_and_hockey_say_it_too():
     for name, mid, when in (("simcourt", "runs.h1", "at the half"), ("simrink", "runs.p1", "after the first period")):
         src = (ROOT / "engine" / f"{name}.py").read_text(encoding="utf-8")
-        assert f"runs.scripts = LP.label(runs.away, runs.home, {mid}, match.codes, LEAD_BIG, \"{when}\"" in src, name
+        flat = " ".join(src.split())
+        assert f"runs.scripts = LP.label(runs.away, runs.home, {mid}, match.codes, LEAD_BIG, \"{when}\", inputs.get(\"total\"))" in flat, name
         assert "**LP.paths(res, getattr(runs, \"scripts\", None))" in src, name
         assert 'out["script"] = LP.likeliest(runs.scripts)' in src, name
 
@@ -119,22 +121,23 @@ def test_every_league_s_page_says_it_under_the_pick():
     fn = sim[i:sim.index("\n  }\n", i) + 4]
     js = ("const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;');\n"
           "const pct = (x) => `${Math.round(100 * x)}%`;\n" + fn
-          + "console.log(JSON.stringify([losesHTML({loses: [{how: 'SEA lead by 14 or more at the half and the game goes"
-            " under 44.5 points', share: 0.21, rate: 0.62}, {how: 'a <b>', share: 0.08, rate: 0.5}]}), losesHTML({}),"
+          + "console.log(JSON.stringify([losesHTML({loses: [{how: 'SEA lead by 14+ at the half, total under 44.5',"
+            " share: 0.21, rate: 0.62}, {how: 'a <b>', share: 0.08, rate: 0.5}]}), losesHTML({}),"
             " losesHTML(null)]));")
     got = subprocess.run(["node", "-e", js], capture_output=True, text=True)
     assert got.returncode == 0, got.stderr
     two, none, cold = json.loads(got.stdout)
-    assert two == ('<small class="sg-loses">Loses most when SEA lead by 14 or more at the half and the game goes under '
-                   '44.5 points (about 1 in 5 games, and it loses 62% of those); or when a &lt;b> (about 1 in 13 games,'
-                   ' and it loses 50% of those).</small>'), two
+    assert two == ('<details class="sg-loses"><summary>How it loses</summary><span>Loses most when SEA lead by 14+ at the '
+                   'half, total under 44.5 (1 in 5 games; it loses 62% of them); or when a &lt;b> (1 in 13 games; it loses '
+                   '50% of them).</span></details>'), two
     assert none == "" and cold == ""
     assert "window.QBSim = { mount, fileFor, boxThrough, words, frame, pickSims, losesHTML," in sim
     assert '<small class="sg-kindtag">${r.kind === "edge" ? "Edge" : "Most likely"}</small>${losesHTML(r)}</td>' in sim
     for name in ("simcourt", "simrink"):
         src = (ROOT / "web" / "js" / f"{name}.js").read_text(encoding="utf-8")
         assert "window.QBSim && window.QBSim.losesHTML ? window.QBSim.losesHTML(r) : \"\"" in src, name
-    assert ".sg-loses { display: block;" in (ROOT / "web" / "css" / "simgame.css").read_text(encoding="utf-8")
+    css = (ROOT / "web" / "css" / "simgame.css").read_text(encoding="utf-8")
+    assert ".sg-loses summary { cursor: pointer; padding: 14px 0; line-height: 16px;" in css, "a thumb's height: 44px"
 
 
 if __name__ == "__main__":

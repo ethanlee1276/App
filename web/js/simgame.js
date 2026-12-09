@@ -3968,8 +3968,9 @@
   function losesHTML(r) {
     const ls = ((r && r.loses) || []).filter((l) => l && l.how && l.share > 0);
     if (!ls.length) return "";
-    const one = (l) => `${esc(l.how)} (about 1 in ${Math.max(2, Math.round(1 / l.share))} games, and it loses ${pct(l.rate)} of those)`;
-    return `<small class="sg-loses">Loses most when ${ls.map(one).join("; or when ")}.</small>`;
+    const one = (l) => `${esc(l.how)} (1 in ${Math.max(2, Math.round(1 / l.share))} games; it loses ${pct(l.rate)} of them)`;
+    // folded under the pick, as the game in brief is: a phone's table stays a list of picks until one is opened
+    return `<details class="sg-loses"><summary>How it loses</summary><span>Loses most when ${ls.map(one).join("; or when ")}.</span></details>`;
   }
 
   window.renderSim = renderSim;

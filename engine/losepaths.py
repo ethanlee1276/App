@@ -35,7 +35,7 @@ def _line(total) -> float | None:
     return t if t > 0 else None
 
 
-def label(away, home, mid, codes, big: int, when: str, total=None, unit: str = "points") -> dict | None:
+def label(away, home, mid, codes, big: int, when: str, total=None) -> dict | None:
     """Each game's script: ``{"of": bytearray (a script's index a game), "words": [its words by index], "count":
     [its games]}``. ``away``/``home`` the finals, ``mid`` (away's, home's) at the half or the period ``when`` names;
     ``codes`` (away, home); ``big`` the lead called big; ``total`` the market's (the games' own median when none)."""
@@ -47,11 +47,11 @@ def label(away, home, mid, codes, big: int, when: str, total=None, unit: str = "
     if line is None:
         tots = sorted(away[i] + home[i] for i in range(n))
         line = tots[n // 2] + 0.5
-    small = "by 1" if big == 2 else f"by 1 to {big - 1}"
-    lead = [f"{a_code} lead by {big} or more {when}", f"{a_code} lead {small} {when}", f"it is level {when}",
-            f"{h_code} lead {small} {when}", f"{h_code} lead by {big} or more {when}"]
+    up = "1" if big == 2 else f"up to {big - 1}"
+    lead = [f"{a_code} lead by {big}+ {when}", f"{a_code} lead by {up} {when}", f"level {when}",
+            f"{h_code} lead by {up} {when}", f"{h_code} lead by {big}+ {when}"]
     shown = f"{line:g}"
-    words = [f"{w} and the game goes {'over' if t else 'under'} {shown} {unit}" for w in lead for t in (0, 1)]
+    words = [f"{w}, total {'over' if t else 'under'} {shown}" for w in lead for t in (0, 1)]
     of = bytearray(n)
     count = [0] * len(words)
     for i in range(n):

@@ -2045,7 +2045,8 @@ def run(inputs: dict, trials: int = TRIALS, date: str = "", cal_rounds: int = CA
     out = payload(match, runs, base, fit)
     out["fit"] = dict(fit or {})
     # each game's script, for how each pick loses (engine/losepaths)
-    runs.scripts = LP.label(runs.away, runs.home, runs.p1, match.codes, LEAD_BIG, "after the first period", inputs.get("total"), "goals")
+    runs.scripts = LP.label(runs.away, runs.home, runs.p1, match.codes, LEAD_BIG, "after the first period",
+                            inputs.get("total"))
     out["script"] = LP.likeliest(runs.scripts)
     out["props"] = prop_shares(match, runs, props)
     out["parlays"] = parlay_shares(match, runs, parlays)
