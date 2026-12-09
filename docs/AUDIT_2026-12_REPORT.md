@@ -157,6 +157,11 @@ before it was pushed. Live times are the heartbeat's own.
   frame late.
 * The NHL dashboard no longer jumps 1,100 px as it loads on a busy machine (0.33 to 0.49 at 1440 before, 0.004
   after): the home deck is drawn with the home again, not deferred with the Edge page's block (gate 1274).
+* 200%, the brief's last unmeasured shape, in the sweep for good: a desktop zoomed whole (half the width, twice the
+  density) and text alone doubled, with boxes cut at their foot read beside those cut at their side. Page zoom:
+  nothing wider than its screen on any page. It found the open More sheet letting the keys and a screen reader walk
+  into the page under its scrim, fixed (the page under it is inert while it is open). The keyboard walk now reads a
+  date field's parts and a colour swatch's label as a reader meets them (gates 1274 and 1275).
 * From the full sweep: the "Season" label fits a 320 phone, the Record's range buttons take the site's face, every
   signed percent prints a dash for a missing number, and the keyboard walk runs in Chromium only (WebKit skips links
   on Tab by default, which the nightly strict job would have read as a trap).
@@ -177,8 +182,11 @@ crash note quoting its own error) and were corrected in it, each with a control 
 section titles in two sizes (11.5 px on the home and the boards, 13.5 px elsewhere) and the share button in two sizes.
 Fixed after it, each traced with every shift's sources: the Live tab's shift as its panels are drawn again (0.09 to
 0.11 on a phone, now 0.002), and the NHL dashboard's 1,100 px jump on a busy machine (0.33 to 0.49 at 1440, now
-0.004: the home deck had been deferred with the Edge page's block since 1 November). Still open, and the owner's:
-the signed-out shift as the paywall hides the top bar (0.146 on every signed-out desktop page). The light
+0.004: the home deck had been deferred with the Edge page's block since 1 November). At 200% (page zoom and text
+zoom, 444 pages): page zoom holds everywhere; text zoom alone pushes the desktop top bar 361 px past the screen (its
+fix is a container query in em, not shipped unattended because it contains the sticky bar every page wears) and
+pans the sign-up wall 16 px on a phone. Still open, and the owner's: the signed-out shift as the paywall hides the
+top bar (0.146 on every signed-out desktop page) and the sign-up wall's two at 200%. The light
 theme's text contrast was measured too: every ink on every ground clears WCAG AA 4.5:1. All in
 docs/VISUAL_AUDIT_2026-12.md.
 
@@ -216,6 +224,13 @@ from them, and the fix lists go in the order their numbers give, H8 first.
    0.75 s in, the paywall hides the 64 px top bar and the page moves up. Two ways, both the paywall's look and so
    yours: keep the top bar on the wall, or hide it before the first paint for a reader the page remembers as
    signed out (a member on a new device would then see the bar appear late instead).
+10. **The sign-up wall at 200%** (both one line, both on the paywall's own page): its members' table turned off the
+    scroller every other table has (`.fl-twrap { overflow: visible }`), so at 200% text the wall pans 16 px on a phone;
+    and the dock's "Create your free account" keeps the keys while it is slid away (`inert` while `.away`).
+11. **The desktop top bar at 200% text alone** (Firefox's text-only zoom; page zoom is fine): the right-hand row runs
+    361 px past a 1440 screen. A container query in em on the bar lets the freshness chips and the Ask pill's words
+    give way only when the text is doubled; it puts layout containment on the sticky bar every page wears, so it waits
+    for a WebKit check (the nightly job) rather than going out unattended.
 
 ## 8. The single next item
 

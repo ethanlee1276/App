@@ -88,6 +88,31 @@ table past its box, nothing under the tab bar, no crash, no keyboard trap). What
 * *Clipped:* "SEASON" in a player page's form tiles at 320, fixed (7afc6653): the label shrinks with its row below its
   own size; clean on the re-run.
 
+**200%, 9 December (about 06:15Z to 06:35Z), the brief's last unmeasured shape** ("the installed (standalone) PWA and
+200% text zoom"; the installed app was in the matrix, 200% was not). Two halves, now in the sweep for good
+(40c2944f, tests/test_the_sweep_reads_pages_at_200_percent.py): *page zoom*, a desktop at 200% as a browser lays it
+out (desk-zoom-1280, -1440, -1920: half the CSS width, twice the density, a mouse); and *text zoom* (`--text 2`,
+Firefox's "Zoom text only" and Android's text scaling), every drawn font size doubled in boxes that keep their sizes,
+with the clipped-text check now reading a box cut at its foot beside one cut at its side.
+* *Page zoom* (222 pages, every page at the three zoomed desktops, signed in and out): no page wider than its screen,
+  no table past its box, nothing clipped. The keyboard walk reached deeper than at full width (no sidebar spending
+  the keys) and found the one real problem of the night's walks: with the phone's More sheet open, Tab and a screen
+  reader's swipe walked on into the page under its scrim. Fixed: the open sheet holds the keys and the page under
+  it is inert (6447a074, tests/test_the_more_sheet_holds_the_keys.py). Two findings were the instrument: My Bets'
+  date field read as a trap (Chromium's date field takes a Tab for its month, day and year, then its picker, whose
+  ring the browser draws inside the field) and the account's colour swatches as focus on nothing (each a radio
+  faded out inside the label that is its face); the walk now reads both as a reader meets them (8f569012,
+  tests/test_the_keyboard_walk_reads_a_date_field_and_a_swatch.py), and a re-sweep of those pages is clean. The
+  signed-out shifts there are the paywall's swap (Open). On the sign-up wall, the dock's "Create your free account"
+  takes the keys while it is slid away (Open).
+* *Text at 200%* (222 pages at 390, 768 and 1440): phones and tablets hold, signed in (no page wider than its
+  screen). Two pages of findings, both Open: on a desktop the top bar runs 361 px past the screen (439 signed out)
+  with the account and theme buttons off it: the league tabs grow from 473 to 732 px and every item in the bar's
+  right-hand row but the search field is set not to shrink; and the sign-up wall pans 16 px on a phone, its members'
+  table having turned off the scroller every other table has. Page zoom, the way most readers reach 200%, keeps every
+  control on the screen; text zoom alone is a narrower case. The "SEASON" tile label at 200% text is the instrument
+  (its size is a container's share, which text zoom does not double; the sweep's emulation writes over it).
+
 ### What was clean everywhere
 
 No page wider than any phone or tablet, upright or on its side, in either theme; no table past its box; no clipped
@@ -103,6 +128,7 @@ would not narrow past about 800 px) hold.
 | 3 | Controls under 44 × 44 on a touch screen | Tab rows (31 px), the Record's windows and filters (30) and scopes (42), the league chips (33), search scopes (28), settings segments (30), the drawer's rows on a phone on its side (38), folded lists' heads (18), 37 to 40 px buttons, the top bar's icons (34; 30 under 381 px), its menu (40) and way home (35 × 38), chip rows (24 to 32), Bet it on a feed card (23), the verified link (18), a section's door (24) | low | On a touch screen only, so a mouse's rows stay dense: 44 px rows where a row can grow, and an invisible reach past the box where it cannot (up and down where there is room, sideways only into half the gap, so no control takes a neighbour's tap). Paid for inside the first visit's 384 KB: three dead "why?" rules went and three functions only one page uses moved to that page's file (tests/test_the_first_paint_has_a_budget.py) | Pinned: the top bar's menu and way home take a thumb at 320, 390, 568 and 844 (tests/test_every_page_fits_every_phone.py) |
 | 4 | The Live tab jumped as its panels were drawn again: CLS 0.15 to 0.37 on a member's phones and a tablet (the first sweep with a live read) | The Live tab, a member's, as a board, the scoreboard or the report read lands | medium | Traced with every shift's sources (9 December): the page folds a long heading's line behind "why?" in its settle pass on the next frame, and a redraw that came in a frame's own turn was painted unfolded first, each heading 132 px then 21, the panels under it moving up 110 px. renderLivePicks now folds its own panel before it returns (04ad1243, tests/test_the_live_tab_folds_its_headings_as_it_draws.py, with a control that shows a late fold moving the page) | With the read held back 0.4 to 0.9 s on an idle machine: 0.090 to 0.107 on a phone, 0.046 on a tablet, 0.015 to 0.019 on a desktop before; 0.002 at most on every shape and both themes after |
 | 5 | The NHL dashboard jumped 1,100 px as it loaded: CLS 0.35 to 0.49 at 1440, member and signed out, and only on a busy machine; a member's home 0.12 at 1440 the same way | The home, a desktop, the NHL most (its probation notice sits where the deck lands) | medium | Traced under a gate's load with every shift's sources (9 December): the home was painted with its zones in the board's rooms, then the deck adopted them a task later and stood above the notice. The deck was drawn from the Edge page's block, which a load on Home defers (SU1, 1 November); it is now Home's own block, drawn before the grouping (56c97847, tests/test_the_home_lays_its_deck_before_it_is_painted.py, which holds the deferred blocks back 400 ms: the old code shifts 0.330 there) | The NHL dashboard at 1440 on the same busy machine: 0.332 and 0.353 before, 0.004 and 0.004 after; the NBA and NFL homes 0.002 before and after, every shape 0 to 0.004 |
+| 6 | With the phone's More sheet open, Tab and a screen reader's swipe walked on into the page under its scrim (the game cards, the picks) | The More sheet, wherever it opens (phones, tablets, a desktop zoomed to 200%) | medium | Found by the keyboard walk's first run at 200% page zoom (9 December). While the sheet is open, everything beside it and its scrim is inert and the sheet is aria-modal; the keys start on its first button and come back to where they were on closing (6447a074, tests/test_the_more_sheet_holds_the_keys.py, which fails on the old code at the first Tab) | Sixteen Tabs stay in the sheet; Escape closes it with nothing left inert |
 
 ### The instrument's own mistakes, fixed in it
 
@@ -129,6 +155,9 @@ would not narrow past about 800 px) hold.
 | Top bar icons reach 36 px sideways under 381 px (44 from 381 up) | the smallest phones | Six controls and the mark share 320 px, the icons 2 px apart. A wider row means the freshness stamp gives way first (DESIGN_QUEUE) |
 | The calendar's day cells (35 × 46 at 320), the league buttons (38 wide at 320), the tablet's Ask pill (118 × 36) | phones, tablets | A seven-column calendar and eight flush league columns at 320; the pill clips its own sheen, so it keeps its box |
 | CLS 1.0 on the NBA board signed out at 844 and 1440 | phone on its side, desktop | The paywall's swap for a signed-out reader (the same cause as the 0.14 rows above, the whole page this time); not reproduced outside the sweep's device emulation |
+| The top bar at 200% text on a desktop: 361 px past the screen at 1440 (439 signed out), the account and theme buttons off it | desktop, Firefox's text-only zoom | The league tabs grow 473 → 732 px and every item in the bar's right-hand row but the search field is pinned at its size (`.slate-meta > * { flex-shrink: 0 }` from 1280 up). Media queries in px cannot see text zoom; a container query in em on the bar can (`@container (max-width: 79em)` would fire at 1440 only when the text is doubled, never at 1280 at its own size), letting the freshness chips and the Ask pill's words give way. Not shipped unattended: it puts layout containment on the sticky bar every page wears, which WebKit could not be checked for here. Page zoom at 200% keeps every control on the screen |
+| The sign-up wall pans 16 px on a phone at 200% text | phones, signed out | Its members' table sets `.fl-twrap { overflow: visible }`, turning off the scroller its `rank-scroll` class gives every other table, and at 200% the table is 452 px. One line (`overflow-x: auto`) on the paywall's own page: the owner's |
+| On the sign-up wall, the dock's "Create your free account" takes the keys while slid away (`.fsu-dock.away`) | desktops zoomed to 200%, signed out | The dock slides off when its card is in view but stays in the tab order; `inert` while away would take it out. The paywall's own page: the owner's |
 | /img/books/manifest.json missing on the slip | every shape | The book logos' list is built on the box (the sweep serves the repository's web/ folder); the slip draws its tiles without it. To confirm on the box |
 | WebKit | iPhones | Not installable in this container; the nightly job runs the same sweep in WebKit, red on a high finding. Its first result comes with the next nightly |
 | Contrast | both themes | contrast.py (APCA) on the dark theme, re-run 9 December: every text pair clears the large or bold UI bar (Lc 45), body text clears 75. The win and loss colours (--good Lc 56 to 59, --bad 50 to 54) carry small bold chips (the tier chips, the new FanDuel and DraftKings marks, 11 px), under APCA's guidance for text that size. The light theme, measured the same morning with `contrast.py --light` (the palette it reads was there since September; this row had said otherwise): every ink on every ground clears WCAG AA 4.5:1, the closest --brand on --panel-3 at 4.69:1 |
