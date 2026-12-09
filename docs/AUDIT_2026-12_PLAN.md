@@ -103,6 +103,16 @@ win less above their price). Gate 1272 stopped on a typography test that pinned 
 boards' own contradictions among them); every measured claim waits on it, and the fix lists go in the order its numbers give,
 H8 first.
 
+The taste pass on a phone (9 December, from 07:45Z; gates 1277 and 1278): a full-page read of a game at 390 found
+"+NaN% EV" on its Edge picks, which the leak check had passed by (it wanted a space before a value that never
+arrived, not a sign: widened, 00aaf28c) and the pill now signs its own number (147647ed). A Sim Game held sideways,
+played locally off the engine's own test fixture into the sweep's data: its court was never seen whole on the page
+and its Full screen did not hold (the court is drawn again at every play; Chromium's full screen left 0.12 s after
+the press; an iPhone has none for a page's element). The court and the rink now fill the window and hold through
+every redraw (d6b877a7, its test's control showing the old way lose full screen at the poll). A game page on a 390
+phone reaches its jump row 1.6 screens down and its Edge picks 3.9: queued for the owner (DESIGN_QUEUE), since the
+money panel above it is the owner's and the change is one of hierarchy.
+
 ---
 
 ## 0. What was in flight, and where it stopped

@@ -211,8 +211,21 @@ the bottom rather than acting on it.
   shows (docs/visual_audit/nba-most-likely__dark-member.jpg, the third frame; the December audit's sweep G). The
   hero could stand aside on a short landscape screen (a height query, not a width one), and the chips fold into one
   row; the brief asks the same of a Sim Game held sideways. Before and after shots at 844 × 390 and 932 × 430.
+  (A Sim Game's own part is done: its arena's full screen now fills the window and holds, a fix rather than a look,
+  docs/VISUAL_AUDIT_2026-12.md, Fixed 8, with its shots.)
 
   *Found 2026-12-09, the December audit's sweep. Measured, not acted on.*
+
+- [ ] **A game page on a phone reaches its jump row in the first screen.** At 390 × 844, a member's NBA game (BOS at
+  ATL, 9 December, the sweep's boards): the score and its lines take the first 659 px, the crowd panel (242 px) and
+  Where the money is going (336 px) follow, and the jump row (Sim game · Matchup scan · Edge picks · 5 · Long shots
+  · 4) starts at 1,330 px, 1.6 screens down; the matchup scan (1,737 px) then stands between it and the Edge picks
+  at 3,328 px, 3.9 screens down. The row is the books' event-page segments (Popular / Game lines / Player props),
+  which they keep at the top. On a phone it could come straight under the lines, the crowd and money panels after
+  it, so a reader who came for the picks is one tap from them on the first screen. The money panel is the owner's
+  (2026-09-28) and this moves the page's hierarchy, hence here. Before and after shots at 390 and 844.
+
+  *Found 2026-12-09, the December audit's taste pass (rendercheck sweep data, a member). Measured, not acted on.*
 
 - [ ] **The phone top bar's icons get a 44 px box each.** From 381 to 760 px the icons are 34 px apart by 6, and
   their invisible reach makes 44 sideways; under 381 px it makes 36. The freshness stamp (it says the same as the

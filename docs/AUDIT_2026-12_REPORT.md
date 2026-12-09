@@ -178,6 +178,17 @@ list changes; the test now reads it, 88dd8c0a. The plan's session note carries t
   basketball's and hockey's SGPX tickets land far under their claim) and H23 (the picks posted against their own
   projection, the boards' commonest contradiction), H23 with its read built (`crossed`).
 
+**Pushed after 07:45Z** (gates 1277 and 1278, the brief's taste pass on a phone; live with the box's next restart):
+* A game's Edge picks read "+NaN% EV" where a prop had no EV and "+-2.3% EV" for a held one below zero: the pill now
+  signs its own number like every other signed percent (147647ed). A full-page read found it, not the sweep: the
+  leak check wanted a space or a bracket before a value that never arrived, and a sign is neither; it now reads one
+  after a sign too (00aaf28c), and a re-sweep at 390 and 1440 found no other.
+* A Sim Game held sideways: the arena's Full screen button did not work. The court is drawn again at every play (and
+  at every poll on a live game), and its own full screen left with it, 0.12 s after the press; an iPhone has no full
+  screen for a page's element, so there it did nothing. Now the court fills the window over the page and holds
+  through every redraw, basketball's and hockey's, on an iPhone too (d6b877a7): at 844 × 390 the whole floor
+  778 × 326 where the page shows 718 × 301 under the top bar, and the rink whole where the page never shows it whole.
+
 ## 5. The visual sweep's new checks
 
 The new checks' first full run (sweep H, about 05:00Z): every page at 320, 390, a phone on its side at 844, 768 and
@@ -196,8 +207,10 @@ zoom, 444 pages): page zoom holds everywhere; text zoom alone pushes the desktop
 fix is a container query in em, not shipped unattended because it contains the sticky bar every page wears) and
 pans the sign-up wall 16 px on a phone. Still open, and the owner's: the signed-out shift as the paywall hides the
 top bar (0.146 on every signed-out desktop page) and the sign-up wall's two at 200%. The light
-theme's text contrast was measured too: every ink on every ground clears WCAG AA 4.5:1. All in
-docs/VISUAL_AUDIT_2026-12.md.
+theme's text contrast was measured too: every ink on every ground clears WCAG AA 4.5:1. The taste pass's two phone
+questions, measured on a member's pages: a Sim Game held sideways never showed its court whole and its Full screen
+did not hold (fixed, section 4); a game page reaches its jump row 1.6 screens down on a 390 phone and its Edge picks
+3.9 (queued for the owner, section 7). All in docs/VISUAL_AUDIT_2026-12.md.
 
 ## 6. What waits on the box
 
@@ -225,9 +238,11 @@ from them, and the fix lists go in the order their numbers give, H8 first.
    terms, NBA.com's terms of use and Kalshi's Developer Agreement (docs/DATA_CANDIDATES_2026-12.md).
 5. **Idea 2, What-if Sim:** needs the box's CPU for the "if X sits" games.
 6. **The parlays' Top tier** (H9): the class check changes only after its read, in shadow first.
-7. **Taste** (docs/DESIGN_QUEUE.md, four items, each measured and not acted on): a phone on its side spends its first
-   screen on chrome (the hero could stand aside); the top bar's icon row between 381 and 760 px; a section's title in
-   one size (11.5 px at 800 on the home and the boards, 13.5 px at 700 elsewhere); the share button in one size.
+7. **Taste** (docs/DESIGN_QUEUE.md, five items, each measured and not acted on): a phone on its side spends its first
+   screen on chrome (the hero could stand aside); a game page on a phone reaches its jump row 1.6 screens down, under
+   the crowd and money panels, and its Edge picks 3.9 (the row could come straight under the lines); the top bar's
+   icon row between 381 and 760 px; a section's title in one size (11.5 px at 800 on the home and the boards,
+   13.5 px at 700 elsewhere); the share button in one size.
 8. **MLB's rules behind a switch each** (its fix 6): an off-season job before spring.
 9. **The signed-out layout shift** (0.146 on every signed-out desktop page, the last one on the site): about
    0.75 s in, the paywall hides the 64 px top bar and the page moves up. Two ways, both the paywall's look and so
