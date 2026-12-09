@@ -132,6 +132,21 @@ function crowdStripHTML(g) {
       escapeHtml(teamName(g[side]))}</th>${cells.map(([k]) => `<td>${pct(f(c[k]))}</td>`).join("")}</tr>`).join("")}</tbody>
     </table>${gap}${lines}</div>`;
 }
+/* A COLLEGE GAME WHOSE PLAYER PROPS ARE NOT BOUGHT (9 December 2026; the owner: college basketball is "not getting
+   any ... game report picks"). A college night is 50 to 150 games and the pull prices players on its biggest only
+   (nba_build.college_board_games: the ranked teams and the power conferences first, eight a pull), which the board
+   names in `board_games`. Every other game's page said "No prop prices for this game yet" and "Books usually post
+   them on game day", a promise that never came true for it, since the pull never asks for its props. Such a game,
+   still to tip, says so instead and how many games were bought (a bought game leaves the list once it tips, so a
+   started one is never said to be unbought). Returns that count, or 0 where the game is bought or not a college
+   game still to tip. */
+function unboughtCollege(g) {
+  const d = state.data || {};
+  const bought = d.board_games;
+  const st = ((g && g.live) || {}).state;
+  if (state.sport !== "cbb" || !g || !Array.isArray(bought) || !bought.length || st === "live" || st === "final") return 0;
+  return bought.includes(`${g.away}@${g.home}`) ? 0 : bought.length;
+}
 /* A STARTED GAME'S PICKS (engine/reportkeep, 2026-11-16; Ethan: "I want the
    parlay tab to still be there after the game, and people can go back and see
    ... if the picks hit or not"). The board takes a game's picks down at its
@@ -2396,6 +2411,8 @@ function renderGamePage() {
     .filter((r) => propInGame(r, g));
   const props = liveProps.length ? liveProps : (kept.edge || []).map((r) => ({ ...r, _ok: true }));
   const shown = props.filter((r) => (state.gameShowAll ? true : r._ok));
+  // A college game still to tip whose props the pull does not buy: how many it bought (0 otherwise).
+  const unbought = props.length ? 0 : unboughtCollege(g);
   const liveBets = (state.data.game_bets || [])
     .map((b) => ({ ...b, _ok: passesGameBet(b) }))
     .filter((b) => b.home === g.home && b.away === g.away);
@@ -2829,10 +2846,13 @@ function renderGamePage() {
                 nothing to filter, so "no props clear the filters" over "books
                 haven't posted prices" said the same nothing twice, the first wrongly. */""}
           <div class="es-title">${props.length ? "No player props clear the filters in this game"
-            : "No prop prices for this game yet"}</div>
+            : unbought ? "No player props for this game tonight" : "No prop prices for this game yet"}</div>
           <div class="es-sub">${props.length
             ? `${plural(props.length, "prop was", "props were")} analyzed here and held — the edge under
                the bar, no real price, or the lineup not confirmed yet.`
+            : unbought ? `We price player props for the night’s ${unbought} biggest college games, the ranked teams
+               and the power conferences first, where the books post them. This game isn’t one of them, so it has
+               its lines and its report but no prop picks.`
             : "Books usually post them on game day; the ones that clear the edge bar land here."}</div>
           ${props.length ? `<button class="btn ghost" id="gp-showall" style="margin-top:12px">
             Show all ${props.length} analyzed ${pluralWord(props.length, "prop")} anyway</button>` : ""}</div>`}</div>

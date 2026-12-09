@@ -36,8 +36,11 @@ def _fn(src: str, name: str) -> str:
 def test_no_prices_is_said_once_and_rightly():
     i = DETAIL.index('<div id="gp-sec-props">')
     block = DETAIL[i:DETAIL.index("</div>`}</div>", i)]
+    # A college game the pull does not buy says that instead (9 December 2026,
+    # tests/test_an_unbought_college_game_says_so.py): its prices never come.
     assert ('<div class="es-title">${props.length ? "No player props clear the filters in this game"\n'
-            '            : "No prop prices for this game yet"}</div>') in block
+            '            : unbought ? "No player props for this game tonight" : "No prop prices for this game yet"}</div>'
+            ) in block
     assert "Books usually post them on game day; the ones that clear the edge bar land here." in block
     assert "Books haven’t posted prop prices for this game yet." not in block, "said once"
 
