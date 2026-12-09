@@ -182,6 +182,26 @@ would not narrow past about 800 px) hold.
 
 ### Taste (DESIGN_QUEUE)
 
+**All five done, 9 December afternoon (the owner's yes to every taste item).** Each is ticked in docs/DESIGN_QUEUE.md
+with its before and after, measured on the sweep's member boards, and each has a browser test with a control:
+
+* Section titles: the home deck's head (which the one board lives inside) wears the house's 13.5 px at 700, as Edge, a
+  game, Live and Most Likely do (12 px at 800 on a phone before). 4f426081.
+* The share button: a player's page draws the site's button, as a game's does (11.5 px with a 4 px pad before).
+  46c96372.
+* The phone top bar: under 381 px a fresh freshness stamp gives way and the icon row's gap is 10, so every control
+  owns the sweep's four probes at 320, 360 and 375 (the way home, the inbox and the account button missed before). A
+  stale or failing stamp stays and the controls shrink around it. **The same measure found a fault on bigger phones:**
+  the icon row clips its overflow, and where the stamp sits on one line (414 and 760 px) the row was 34 tall, so every
+  icon's reach was cut to 34 up and down; the row now holds 5 px above and below its icons. 87a6807f.
+* A phone on its side: a short screen of any width wears the board's phone layout, the art stands aside, and the
+  legend and "Showing 16 picks" step aside. Most Likely's first pick 847 → 370 px at 844 × 390, 849 → 371 at 932 ×
+  430. 4bc5cc78.
+* A game page on a phone: the jump row comes straight after the hero and the markets' panels after it, in a card of
+  their own: the row 1,176 → 670 px at 390 × 844 on a game with both panels. 4be435c6.
+
+The list as it was found:
+
 * **Section titles in two sizes** (the drift check, 9 December): 11.5 px at weight 800 on the home and the boards,
   13.5 px at 700 on Edge, a game, Live, Most Likely and tonight's picks. One of them is the house style.
 * **The share button in two sizes:** 11.5 px on a player's page, 13.5 px on a game's.
