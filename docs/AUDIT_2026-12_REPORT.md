@@ -118,8 +118,8 @@ category in it); on the Record's product lines the NHL's Most Likely went from â
 
 ## 4. What shipped
 
-Everything below is committed with its test and went through the full suite (21,489 tests and 1,562 in the browser)
-before it was pushed. Live times are the heartbeat's own.
+Everything below is committed with its test and went through the full suite before it was pushed (gate 1273:
+21,514 tests and 1,577 in the browser; gate 1274: 21,521). Live times are the heartbeat's own.
 
 **Pushed and live overnight** (gates 1264 to 1271; 349469c3 at 03:15Z, a9ac207f 03:46Z, bcd8c28c 04:06Z,
 8de7fc4c 04:28Z, e1affb9d 04:58Z):
@@ -141,7 +141,10 @@ before it was pushed. Live times are the heartbeat's own.
 * H19 (the Long Shots), H20 (a pick whose likeliest script loses it) and H21 (one-story tickets) registered before
   any data, each with its read built.
 
-**Committed since, in gate 1273** (gate 1272 stopped on a typography test that pinned the old text of the signed percent this list changes; the test now reads it, 88dd8c0a; the plan's session note carries the hashes):
+**Pushed from 06:06Z, live once the box restarts** (gates 1273 to 1275. The box's updater pulls every five minutes
+but holds the restart while a board sweep or a weekly job runs, up to 70 minutes, and Wednesday's hockey jobs
+started at 05:42Z. Gate 1272 stopped on a typography test that pinned the old text of the signed percent this
+list changes; the test now reads it, 88dd8c0a. The plan's session note carries the hashes):
 * Section 2's last automated checks, in the sweep for good: emoji and markup leaks (text and `::before`), faint marks
   (an icon or picture under 1.5:1 against its ground, the light theme's asset errors), the keyboard (no sign of
   focus, focus on something unseen, traps) and drift between pages (one class drawn two ways, a page off its shape's
