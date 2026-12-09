@@ -599,6 +599,15 @@ LINE_MOVE = 0.02
 LINE_POINTS = 1.0
 #: "Within one score", by league, in the last LATE_SHARE of regulation.
 ONE_SCORE = {"nfl": 8, "cfb": 8, "nba": 5, "wnba": 5, "nhl": 1, "mlb": 1, "cbb": 5}
+#: A LEG SLIPPING AWAY (the December audit's idea 7, docs/IDEAS.md: "Live alerts that matter. Push when the live state
+#: makes a pregame pick much more or much less likely: a blowout benching the starters"): a live leg our chance had at
+#: SLIP_FROM or more before its game, now SLIP_CHANCE or less. Once a ticket ("bet_slipping", pushmine), saying why
+#: where the box can tell: a margin of BLOWOUT or more with BLOWOUT_SHARE of the game or less left, the starters'
+#: minutes in doubt. The other way (a leg all but won) is "bet_close" already.
+SLIP_CHANCE = 0.25
+SLIP_FROM = 0.5
+BLOWOUT = {"nfl": 21, "cfb": 24, "nba": 20, "wnba": 18, "cbb": 20, "nhl": 3, "mlb": 6}
+BLOWOUT_SHARE = 0.35
 LATE_SHARE = 0.10
 
 
@@ -627,7 +636,8 @@ def moments(card: dict, now: float) -> list:
     "bet_line" (before the start, the best price now CLOSE from the one
     taken by LINE_MOVE in implied chance, or the main line LINE_POINTS off
     the bet's), "bet_close_game" (a live game of the ticket in its last
-    LATE_SHARE, within one score). Pushmine says each once."""
+    LATE_SHARE, within one score), "bet_slipping" (a live leg we had at SLIP_FROM or more now SLIP_CHANCE or less,
+    with why where the box can tell). Pushmine says each once."""
     out = []
     seen_games: set = set()
     for leg in (card or {}).get("legs") or []:
@@ -672,6 +682,13 @@ def moments(card: dict, now: float) -> list:
         except (TypeError, ValueError):
             margin = None
         share = g.get("share_left")
+        pre = leg.get("prob")
+        if (isinstance(chance, (int, float)) and chance <= SLIP_CHANCE and isinstance(pre, (int, float))
+                and pre >= SLIP_FROM):
+            blowout = (lg in BLOWOUT and margin is not None and margin >= BLOWOUT[lg] and isinstance(share, (int, float))
+                       and 0 < share <= BLOWOUT_SHARE)
+            out.append(("bet_slipping", (_leg_words(leg), where(leg),
+                                         "a blowout late, so the starters' minutes are in doubt" if blowout else "")))
         if (lg in ONE_SCORE and margin is not None and margin <= ONE_SCORE[lg] and isinstance(share, (int, float))
                 and 0 < share <= LATE_SHARE and key not in seen_games):
             seen_games.add(key)

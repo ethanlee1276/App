@@ -114,6 +114,17 @@ def test_the_minute_finds_the_moments():
     assert not SW.moments({"legs": [_leg(live=far)]}, NOW)
     sure = dict(far, chance=0.9)
     assert [k for k, _ in SW.moments({"legs": [_leg(live=sure, side="under")]}, NOW)] == ["bet_close"]
+    # (9 December 2026, the December audit's idea 7: a leg we had at half or better, a quarter or less now, slips;
+    # a blowout late says why; a leg that was always a long shot, or still a fair chance, says nothing.)
+    slip = dict(far, share_left=0.2)
+    got = SW.moments({"legs": [_leg(live=slip, prob=0.62)]}, NOW)
+    assert got == [("bet_slipping", ("LeBron James", "BOS 99 – 120 LAL · 2:10 4th · has 18 so far",
+                                     "a blowout late, so the starters' minutes are in doubt"))] or \
+        (got[0][0] == "bet_slipping" and got[0][1][2].startswith("a blowout late")), got
+    early = dict(slip, home_score=101, away_score=99)
+    assert SW.moments({"legs": [_leg(live=early, prob=0.62)]}, NOW)[0][1][2] == "", "no blowout, no why"
+    assert not SW.moments({"legs": [_leg(live=slip, prob=0.3)]}, NOW), "always a long shot"
+    assert not SW.moments({"legs": [_leg(live=dict(slip, chance=0.4), prob=0.62)]}, NOW), "still a fair chance"
 
 
 def test_each_is_told_once_and_the_opt_ins_only_to_their_switch():
@@ -122,6 +133,10 @@ def test_each_is_told_once_and_the_opt_ins_only_to_their_switch():
     assert not PM.bet_soon(c, 7, "b1", "nba:BOS@LAL", "BOS @ LAL", 7, now=NOW + 60), "once a ticket and game"
     assert PM.bet_close(c, 7, "b1", "LeBron James o24.5 points", "has 24 so far", now=NOW)
     assert not PM.bet_close(c, 7, "b1", "LeBron James o24.5 points", "has 24 so far", now=NOW + 60)
+    assert PM.bet_slipping(c, 7, "b1", "LeBron James o24.5 points", "has 18 so far", "a blowout late", now=NOW)
+    assert not PM.bet_slipping(c, 7, "b1", "LeBron James o24.5 points", "has 18 so far", now=NOW + 60), "once a ticket"
+    slipped = next(t for t in _told(c) if t["id"] == "bets:slipping:b1")
+    assert slipped["title"] == "Slipping: LeBron James o24.5 points" and "a blowout late" in slipped["body"], slipped
     assert not PM.bet_line(c, 7, "b1", "LeBron", 110, -130, "FanDuel", 0.09, now=NOW), "lines is its own switch"
     assert not PM.bet_close_game(c, 7, "b1", "nba:BOS@LAL", "BOS 99 – 101 LAL", now=NOW)
     d = _conn()

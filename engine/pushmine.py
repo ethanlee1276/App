@@ -435,6 +435,15 @@ def bet_close(conn, user_id, bet_id: str, leg: str, where: str, now: float | Non
                 ttl="close", now=now)
 
 
+def bet_slipping(conn, user_id, bet_id: str, leg: str, where: str, why: str = "", now: float | None = None) -> bool:
+    """A live leg slipping away (engine/slipwatch SLIP_CHANCE: we had it at half or better before its game, it is a
+    quarter or less now; the December audit's idea 7), once a ticket, with why where the box can tell (a blowout late),
+    and where the hedge and the cash-out check are. Never "bet now": what to do is the member's."""
+    return tell(conn, user_id, f"bets:slipping:{bet_id}", "bets", f"Slipping: {leg}"[:120],
+                (where or "Live now") + (f" — {why}" if why else "")
+                + ". The hedge and the cash-out check are on the Live tab.", "/#live", ttl="close", now=now)
+
+
 def bet_line(conn, user_id, bet_id: str, leg: str, took, now_odds, book: str, move: float,
              now: float | None = None) -> bool:
     """Before the start, the best price now 2%+ (implied) from the one the
