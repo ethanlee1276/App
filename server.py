@@ -2160,6 +2160,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._owner_hide_post()
         if parsed.path in ("/api/owner/quote", "/api/owner/quote/"):
             return self._owner_quote_post()
+        if parsed.path in ("/api/owner/refused", "/api/owner/refused/"):
+            return self._owner_refused_post()
         if parsed.path in ("/api/owner/account", "/api/owner/account/"):
             return self._owner_account_post()
         if parsed.path in ("/api/clienterror", "/api/clienterror/"):
@@ -3548,6 +3550,35 @@ class Handler(BaseHTTPRequestHandler):
         lconn = L.connect()
         try:
             code, out = OD.record_ticket_price(lconn, got)
+        finally:
+            lconn.close()
+        return self._send(code, json.dumps(out).encode(), ".json")
+
+    def _owner_refused_post(self):
+        """The desk's Ticket prices card, its "FanDuel refused" and "DraftKings refused" (engine/ownerdesk.
+        record_refusal, engine/bookrefusals): one posted ticket a book would not take, {id, book, undo}, kept beside
+        the journal; a two-leg ticket's pair is screened at that book from the next build. The same door as the desk."""
+        from engine import ledger as L
+        from engine import ownerdesk as OD
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        body = self.rfile.read(length) if 0 < length <= 2000 else b""
+        A = _acct()
+        conn = A.connect()
+        try:
+            if not self._site_door(conn):
+                return
+        finally:
+            conn.close()
+        try:
+            got = json.loads(body or b"{}")
+        except ValueError:
+            got = None
+        lconn = L.connect()
+        try:
+            code, out = OD.record_refusal(lconn, got)
         finally:
             lconn.close()
         return self._send(code, json.dumps(out).encode(), ".json")

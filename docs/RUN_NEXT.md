@@ -18,7 +18,9 @@ not only what it hangs at our exact number: a ticket of NBA overs is "✓ FanDue
 leg's number; it can't set an NBA under since the league's October memo), a leg at the book's own easier number is
 taken and said under the legs, a ladder we don't buy is "?" instead of ✗, and no book takes two unders on one
 player. The tickets that rise first are the ones FanDuel or DraftKings take by those marks; no NBA prop is dropped.
-If a book refuses a ticket marked ✓, send the two legs: each refusal seen becomes a row the marks read.
+If a book refuses a ticket marked ✓, press "FanDuel refused" or "DraftKings refused" on it in the desk's
+Ticket prices card: a two-leg ticket's pair is screened at that book from the next build (a longer ticket is kept, and
+names its pair once pressed on a two-leg one). Nothing to run.
 
 9 December (late night, latest): NOTHING NEW TO RUN. Every product page (Most Likely, Edge, Report Picks, Over/Under,
 Pick of the Day, Long Shots, Best Parlays) now leads with its own line from the Record's numbers: hit, what we said,

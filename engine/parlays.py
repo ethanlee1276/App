@@ -843,7 +843,13 @@ def refusals(a: dict, b: dict) -> list:
     one player's unders (SAME_PLAYER_UNDERS, every book)."""
     ka = (str(a.get("market") or ""), "over" if _side_up(a) else "under")
     kb = (str(b.get("market") or ""), "over" if _side_up(b) else "under")
-    out = [(books, words) for x, y, books, one_game, words in REFUSED_PAIRS
+    # (The pairs written down from the owner's desk join the ones typed here: engine/bookrefusals.)
+    try:
+        from .bookrefusals import rows as _seen
+        seen = tuple(_seen())
+    except Exception:                                        # noqa: BLE001 — a file it can't read refuses nothing
+        seen = ()
+    out = [(books, words) for x, y, books, one_game, words in REFUSED_PAIRS + seen
            if {ka, kb} == {x, y} and (not one_game or _one_game(a, b))]
     if _same_player_unders(a, b):
         out.append((None, SAME_PLAYER_UNDERS))

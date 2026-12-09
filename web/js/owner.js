@@ -545,7 +545,9 @@ function odTicketHTML(t) {
       <input id="od-qp-${id}" name="price" inputmode="text" placeholder="+450" maxlength="7">
       <select name="book" aria-label="The book">${OD_BOOKS.map(([k, w]) => `<option value="${k}">${w}</option>`).join("")}</select>
       <button type="submit" class="btn">Save</button>
-    </form></li>`;
+    </form>
+    <div class="od-form-row od-q-refused">${OD_BOOKS.map(([k, w]) => `<button type="button" class="btn ghost" data-od-refused="${id}"
+      data-od-book="${k}">${w} refused it</button>`).join("")}</div></li>`;
 }
 function odTicketsHTML(tk) {
   if (!tk) return "";
@@ -560,6 +562,23 @@ function odTicketsHTML(tk) {
     ${open ? `<ul class="od-quotes" id="od-quotes">${open}</ul>${tk.n_open > shown ? `<p class="od-note">The newest ${shown} of ${odN(tk.n_open)} open.</p>` : ""}`
       : `<p class="od-note">No open ticket is waiting for a price.</p>`}
     ${done ? `<ul class="od-list">${done}</ul><p class="od-note">${odN(tk.n_quoted)} priced so far.</p>` : ""}`);
+}
+
+/* A BOOK REFUSED THIS TICKET (9 December 2026; engine/bookrefusals): a two-leg ticket's pair is screened at that book
+   from the next build, so every ticket's mark says it (gameparlays.main_books); a longer ticket is kept, naming none. */
+async function odRefused(b) {
+  b.disabled = true;
+  try {
+    const r = await fetch("/api/owner/refused", { method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: Number(b.dataset.odRefused), book: b.dataset.odBook }) });
+    const got = await r.json().catch(() => ({}));
+    if (typeof tfToast === "function") {
+      tfToast(!r.ok ? (got.error || "That did not go through.")
+        : got.pair ? `Kept: ${got.book} won’t take ${got.pair}. Every ticket says so from the next build.`
+          : `Kept. A ${got.legs}-leg ticket can’t say which two legs ${got.book} refused: press it on a two-leg ticket to name the pair.`);
+    }
+  } catch (e) { /* the next press retries */ }
+  b.disabled = false;
 }
 
 async function odQuote(f) {
@@ -1054,6 +1073,8 @@ document.addEventListener("submit", (e) => {
 });
 document.addEventListener("click", (e) => {
   const t = e.target && e.target.closest ? e.target : null;
+  const refused = t && t.closest("[data-od-refused]");
+  if (refused && !refused.disabled) { odRefused(refused); return; }
   const open = t && t.closest("[data-oa-open]");
   if (open) { oaOpen(open.dataset.oaOpen); return; }
   if (t && t.closest("[data-oa-back]")) { _oa.card = null; _oa.said = ""; _oa.armed = ""; oaDraw(); if (!_oa.recent) oaFind(_oa.q); return; }

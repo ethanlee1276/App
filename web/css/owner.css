@@ -193,3 +193,6 @@
   background: color-mix(in oklab, var(--text) 7%, var(--panel)); border: 0; border-radius: var(--radius-sm); }
 .od-q-form select { font: inherit; font-size: var(--fs-sm); padding: 8px; color: var(--text);
   background: color-mix(in oklab, var(--text) 7%, var(--panel)); border: 0; border-radius: var(--radius-sm); }
+/* A book refused this ticket (js/owner.js odRefused; engine/bookrefusals). */
+.od-q-refused { flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.od-q-refused .btn { font-size: var(--fs-xs); padding: 6px 10px; }

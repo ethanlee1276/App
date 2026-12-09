@@ -292,6 +292,40 @@ def record_ticket_price(lconn, body: dict) -> tuple:
     return 200, got
 
 
+def record_refusal(lconn, body: dict, where=None) -> tuple:
+    """``(status, payload)`` for POST /api/owner/refused: ``{"id", "book": "fanduel"|"draftkings", "undo": false}``,
+    one posted ticket a book refused, written to engine/bookrefusals with its legs from the journal. A two-leg ticket
+    names its pair, screened from the next build at that book (inside one game where its legs shared one); a longer
+    one is kept and names none."""
+    from . import bookrefusals as BR
+    if not isinstance(body, dict):
+        return 400, {"error": "body must be a JSON object"}
+    try:
+        tid = int(body.get("id"))
+    except (TypeError, ValueError):
+        return 400, {"error": "which ticket? (id)"}
+    book = str(body.get("book") or "").strip().lower()
+    if book not in BR.BOOKS:
+        return 400, {"error": "FanDuel or DraftKings"}
+    have = {r[0] for r in lconn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if "parlays" not in have or "parlay_legs" not in have:
+        return 404, {"error": f"no ticket {tid}"}
+    t = lconn.execute("SELECT id, date, grade FROM parlays WHERE id=?", (tid,)).fetchone()
+    if not t:
+        return 404, {"error": f"no ticket {tid}"}
+    legs = [{"player": l[0], "team": l[1], "market": l[2], "side": l[3], "line": l[4]} for l in lconn.execute(
+        "SELECT player, team, market, side, line FROM parlay_legs WHERE parlay_id=? ORDER BY leg_no", (tid,))]
+    if body.get("undo"):
+        return 200, {"removed": BR.remove(book, legs, where)}
+    clubs = {x.strip().upper() for x in str(t[2] or "").replace(" at ", "@").split("@") if x.strip()}
+    one_game = len(clubs) == 2 and all(str(l["team"] or "").upper() in clubs for l in legs)
+    try:
+        got = BR.record(book, legs, one_game, str(t[1] or ""), where)
+    except ValueError as exc:
+        return 400, {"error": str(exc)}
+    return 200, dict(got, book=BR.BOOKS[book], legs=len(legs), one_game=one_game)
+
+
 # --- the picks ----------------------------------------------------------------
 def picks(lconn, now: float | None = None, record_path: Path | None = None) -> dict:
     """Today's board by book (journaled, settled, units) and the record's headline."""
