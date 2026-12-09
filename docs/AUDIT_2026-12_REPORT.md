@@ -141,7 +141,7 @@ before it was pushed. Live times are the heartbeat's own.
 * H19 (the Long Shots), H20 (a pick whose likeliest script loses it) and H21 (one-story tickets) registered before
   any data, each with its read built.
 
-**Committed since, in gates 1272 and 1273** (the plan's session note carries the hashes):
+**Committed since, in gate 1273** (gate 1272 stopped on a typography test that pinned the old text of the signed percent this list changes; the test now reads it, 88dd8c0a; the plan's session note carries the hashes):
 * Section 2's last automated checks, in the sweep for good: emoji and markup leaks (text and `::before`), faint marks
   (an icon or picture under 1.5:1 against its ground, the light theme's asset errors), the keyboard (no sign of
   focus, focus on something unseen, traps) and drift between pages (one class drawn two ways, a page off its shape's
@@ -152,6 +152,7 @@ before it was pushed. Live times are the heartbeat's own.
 * Section 3: the silent-failure sweep run again (the kept-sim save now says when it fails, and the bug scan reads the
   sim build's log), the bug scan lists fit stores not refitted in 35 days, the season tables pinned.
 * The NFL audit's referee row corrected (measured and refused on 7,340 games, not "untested").
+* The Live tab no longer jumps as its panels are drawn again (0.09 to 0.11 on a phone before, 0.002 at most after): each redraw folds its long headings before it is painted, where the page's fold pass came a frame late.
 * From the full sweep: the "Season" label fits a 320 phone, the Record's range buttons take the site's face, every
   signed percent prints a dash for a missing number, and the keyboard walk runs in Chromium only (WebKit skips links
   on Tab by default, which the nightly strict job would have read as a trap).
@@ -171,7 +172,7 @@ misreading the site (the sport logos the icon rules keep as illustration, a fiel
 crash note quoting its own error) and were corrected in it, each with a control in its test. For the eye, not fixed:
 section titles in two sizes (11.5 px on the home and the boards, 13.5 px elsewhere) and the share button in two sizes.
 Still open, each with its cause written down: the signed-out desktop shift as the paywall swaps in (0.146 on every
-page at 1440), the NHL board's desktop shift under load, the Live tab's shift as its report read lands. The light
+page at 1440) and the NHL board's desktop shift under load; the Live tab's shift as its panels are drawn again, found the first time the sweep served a live read, is fixed (above). The light
 theme's text contrast was measured too: every ink on every ground clears WCAG AA 4.5:1. All in
 docs/VISUAL_AUDIT_2026-12.md.
 
