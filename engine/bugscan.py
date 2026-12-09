@@ -25,6 +25,9 @@ WHAT IT READS, all on the box, nothing fetched:
               warning lines and any traceback.
   boards      each published board's age: one not rewritten in BOARD_STALE_H
               during the season is a build that keeps failing quietly.
+  fits        each fit store in data/models not rewritten in FIT_STALE_DAYS
+              (the December audit's "fit files nobody refits"): listed for a
+              person to ask why, never counted as broken.
   updates     data/autoupdate.json: the box pulling and restarting itself.
   service     the site's error lines in the journal, where journalctl runs.
   server      data/logs/server_errors.jsonl, the site's own record of what
@@ -335,6 +338,30 @@ def stale_boards(root: str | None = None, now: float | None = None, hours: float
     return out
 
 
+#: A fit store not rewritten in this many days (the weekly fitters write theirs every seven): a fit nobody refits.
+FIT_STALE_DAYS = 35
+
+
+def stale_fits(root: str | None = None, now: float | None = None, days: float = FIT_STALE_DAYS) -> dict:
+    """{store: days old} for the fit stores in data/models not rewritten in ``days``, oldest first (the December
+    audit's section 3, "fit files nobody refits"). A list for a person, not a failure: a store measured once and
+    kept on purpose reads here until it is refitted or retired, and that is the question worth asking of it."""
+    folder = os.path.join(root or ROOT, "data", "models")
+    try:
+        names = sorted(n for n in os.listdir(folder) if n.endswith(".json"))
+    except OSError:
+        return {}
+    out = {}
+    for n in names:
+        try:
+            age = ((now or time.time()) - os.path.getmtime(os.path.join(folder, n))) / 86400
+        except OSError:
+            continue
+        if age > days:
+            out[n] = round(age, 1)
+    return dict(sorted(out.items(), key=lambda kv: -kv[1]))
+
+
 def update_state(root: str | None = None) -> dict:
     try:
         with open(os.path.join(root or ROOT, "data", "autoupdate.json"), encoding="utf-8") as fh:
@@ -360,12 +387,13 @@ def scan(hours: float = 24, now: float | None = None, journal=service_errors) ->
     rows = crashes(hours, now=now)
     builds = build_warnings(hours, now=now)
     stale = stale_boards(now=now)
+    fits = stale_fits(now=now)
     upd = update_state()
     svc = journal(hours)
     own = server_errors(hours, now=now)
     broken = (len(rows) + sum(1 for v in builds.values() if any(ln.startswith("Traceback") for ln in v))
               + (1 if upd and upd.get("ok") is False else 0) + (len(svc) if svc else 0) + len(own))
-    return {"hours": hours, "crashes": rows, "builds": builds, "stale": stale, "update": upd,
+    return {"hours": hours, "crashes": rows, "builds": builds, "stale": stale, "fits": fits, "update": upd,
             "service": svc, "server": own, "broken": broken}
 
 
@@ -385,6 +413,10 @@ def report(got: dict) -> list:
         out += [f"    {ln[:150]}" for ln in lines]
     out.append(f"\nBOARDS OLDER THAN {BOARD_STALE_H}h: " + (", ".join(f"{k} {v}h" for k, v in got["stale"].items())
                                                          or "none"))
+    fits = got.get("fits") or {}
+    out.append(f"\nFIT STORES NOT REWRITTEN IN {FIT_STALE_DAYS} DAYS: "
+               + (", ".join(f"{k} {v:g}d" for k, v in list(fits.items())[:20]) + (" …" if len(fits) > 20 else "")
+                  if fits else "none"))
     u = got["update"]
     out.append("\nSELF-UPDATE: " + (f"{'ok' if u.get('ok') else 'FAILED'} at {u.get('at')}: {u.get('note', '')}"
                                     if u else "no record (data/autoupdate.json)"))

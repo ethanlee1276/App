@@ -169,6 +169,30 @@ def test_a_league_out_of_season_is_not_a_stale_board():
     assert set(B.stale_boards(root=d)) == {"nba", "mlb", "wnba"}, "no heartbeat: every old board is said"
 
 
+def test_a_fit_store_nobody_refits_is_listed_and_never_counted_broken():
+    """9 December 2026, the December audit's section 3: "fit files nobody refits". Every store in data/models not
+    rewritten in FIT_STALE_DAYS is listed with its age, oldest first, for a person to ask why; none is "broken"."""
+    d = tempfile.mkdtemp()
+    os.makedirs(os.path.join(d, "data", "models"))
+    for name, days in (("formfit.json", 6), ("rinkfit.json", 50), ("courtfit.json", 120), ("notes.txt", 400)):
+        f = os.path.join(d, "data", "models", name)
+        open(f, "w").write("{}")
+        os.utime(f, (time.time() - days * 86400,) * 2)
+    got = B.stale_fits(root=d)
+    assert list(got) == ["courtfit.json", "rinkfit.json"] and abs(got["rinkfit.json"] - 50) < 0.2, got
+    assert B.FIT_STALE_DAYS == 35 and B.stale_fits(root=os.path.join(d, "none")) == {}
+    real = (B.CLIENT_LOG, B.LOG_DIR, B.ROOT, B.SERVER_LOG)
+    B.CLIENT_LOG, B.LOG_DIR, B.ROOT = os.path.join(d, "c.jsonl"), d, d
+    B.SERVER_LOG = os.path.join(d, "server_errors.jsonl")
+    try:
+        scanned = B.scan(24, journal=lambda h: [])
+    finally:
+        B.CLIENT_LOG, B.LOG_DIR, B.ROOT, B.SERVER_LOG = real
+    assert scanned["broken"] == 0 and list(scanned["fits"]) == ["courtfit.json", "rinkfit.json"], scanned
+    text = "\n".join(B.report(scanned))
+    assert "FIT STORES NOT REWRITTEN IN 35 DAYS: courtfit.json 120d, rinkfit.json 50d" in text, text
+
+
 def test_the_owner_mail_goes_by_the_alert_address():
     got = []
     assert alert.send_text("s", "t", send=lambda to, s, t: got.append(to), env={"QB_ALERT_EMAIL": "you@example.com"}) == "sent"
