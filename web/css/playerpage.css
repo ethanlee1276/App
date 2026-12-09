@@ -118,8 +118,9 @@
 .plr-tonight .profile-head:has(.grade) { padding: 10px 14px 0; }
 .plr-tonight .prof-charts, .plr-tonight .prof-depth .cc-slot { display: none; }
 .plr-h span { margin-left: 6px; font-size: var(--fs-sm); font-weight: 500; opacity: .75; }
+/* The share button is one control, the site's button wherever it sits (DESIGN_QUEUE; the owner's yes, 9 December
+   2026): here it had been shrunk to 11.5 px with a 4 px pad while a game's was the button itself. */
 .plr-share { margin-top: 8px; }
-.plr-share .btn { padding: 4px 10px; font-size: var(--fs-xs); }
 
 /* ==========================================================================
    THE PLAYER'S PAGE IN THE CLUB'S COLOURS (PLRWASH1, 2026-11-17; Ethan, with

@@ -241,7 +241,7 @@ the bottom rather than acting on it.
 
   *Found 2026-12-09, the December audit's sweep H. Measured, not acted on.*
 
-- [ ] **One size for the share button.** The same drift check: 11.5 px on a player's page, 13.5 px on a game's. The
+- [x] **One size for the share button.** DONE 9 December 2026 (the owner's yes): the player's page drew it at 11.5 px with a 4 px pad (its own sheet's `.plr-share .btn`), a game's as the site's button, 13.5 px with a 9 px pad; now both are the site's button (two ways at 390 and 1440 before, one after; tests/test_the_share_button_is_one_size.py). The same drift check: 11.5 px on a player's page, 13.5 px on a game's. The
   button is one control; it should read as one wherever it sits. Before and after shots of both pages at 390.
 
   *Found 2026-12-09, the December audit's sweep H. Measured, not acted on.*
