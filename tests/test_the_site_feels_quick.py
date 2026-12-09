@@ -807,6 +807,12 @@ def test_the_sections_left_out_are_read_only_on_the_record_page():
     # renderReportBook draws the Record page's report section on the Report
     # Picks page, and fetches the whole record.json itself, as renderRecord does.
     record_page = {"renderRecord", "_recordRooms", "recBookSections", "renderReportBook"}
+    # The owner's social kit (js/owner.js, 9 December 2026) reads the market's words off the whole record.json,
+    # which skRecord fetches itself, tapped on the owner's desk and never on a first screen.
+    record_page.add("skRecord")
+    owner = (ROOT / "web" / "js" / "owner.js").read_text(encoding="utf-8")
+    kit = owner[owner.index("async function skRecord("):]
+    assert '"data/record.json"' in kit[:kit.index("\n}\n")], "the kit stopped reading the full record"
     for js in sorted((ROOT / "web" / "js").glob("*.js")):
         src = js.read_text(encoding="utf-8")
         code = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), src, flags=re.S)

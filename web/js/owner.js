@@ -977,6 +977,326 @@ function odNoticeHTML(n) {
     </form>`);
 }
 
+/* THE SOCIAL KIT (docs/IDEAS.md idea 13, 9 December 2026; the audit's section 9: "POTD cards, win cards and weekly
+   recaps rendered in Night Form for Instagram (@Zenos_props, branded Qellys Book, signed as Zeno). Reel covers brand
+   the series and never show the picks.")
+
+   Pictures drawn on this phone and handed to its share sheet (app.js exportCard), in the cards' own Night Form (app.js
+   cardFont, cardSerif, CARD_INK, CARD_BRAND, the plate's double frame): a league's Pick of the Day tonight, a pick that
+   won on the record's latest night, and the record's week book by book, each a 4:5 post; and a reel cover, 9:16, that
+   names the series and the date and never a pick, its words inside the square the grid crops a cover to. Every number
+   is the record's own, at the price taken, dated; the week carries every book, the ones that lost too, units first
+   (each book on its own: the Most Likely list sits inside the board's tiers, so they are never added up). Nothing is
+   sent anywhere: the owner posts it. */
+const SK_POST = [1080, 1350], SK_REEL = [1080, 1920];
+const SK_HANDLE = "@Zenos_props";
+const SK_SERIES = { potd: "Pick of the Day", wins: "Last night", week: "The week" };
+const SK_CLAIM = "Journaled at the price taken · graded in public";
+//: The week's books in the Record page's own words (js/record.js WK_BOOK).
+const SK_BOOK = { "Most Likely": "Most Likely list", "The one board": "Most Likely board" };
+let _sk = { kind: "", items: [], said: "" };
+
+const skOdds = (o) => { const n = Number(o); return Number.isFinite(n) && n ? (n > 0 ? `+${n}` : `−${Math.abs(n)}`) : ""; };
+const skU = (u) => `${u > 0 ? "+" : u < 0 ? "−" : ""}${Math.abs(Number(u) || 0).toFixed(2)}u`;
+const skPct = (v) => (v == null ? "" : `${Math.round(Number(v) * 100)}%`);
+const skLeague = (s) => OD_LEAGUES[s] || String(s || "").toUpperCase();
+const skPlain = (html) => String(html == null ? "" : html).replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+  .replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+function skDay(iso, long) {
+  const s = String(iso || ""), wk = /^\d{4}-W(\d{1,2})$/.exec(s);
+  if (wk) return `Week ${Number(wk[1])}`;
+  if (!/^\d{4}-\d{2}-\d{2}/.test(s)) return "";
+  return new Date(`${s.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", long
+    ? { weekday: "long", month: "long", day: "numeric" } : { month: "short", day: "numeric" });
+}
+
+/* A league's card from the day's top-pick file, as a picture's words; null for a card that is not a bet. */
+function skPotdData(card, sport) {
+  const pick = (card || {}).pick, call = String(((card || {}).verdict || {}).call || "bet");
+  if (!pick || typeof pick !== "object" || String(pick.below_bar || "").trim() || call !== "bet") return null;
+  const bet = skPlain(potdBetText(pick, sport, card.marks || null));
+  const who = pick.player && !["moneyline", "spread", "team_total", "total"].includes(String(pick.market || ""))
+    ? String(pick.player) : "";
+  const facts = [];
+  if (pick.fair_prob != null && pick.evidence !== "model") facts.push(["Fair", skPct(pick.fair_prob)]);
+  if (pick.price_implied != null) facts.push(["Implied", skPct(pick.price_implied)]);
+  const res = card.result;
+  if (res && ["won", "lost", "push"].includes(res.status)) {
+    facts.push(["Result", res.status === "push" ? "Push" : `${res.status === "won" ? "Won" : "Lost"} ${skU(res.units)}`,
+                res.status === "won" ? "good" : res.status === "lost" ? "bad" : ""]);
+  }
+  return { series: "potd", eyebrow: [skLeague(sport), SK_SERIES.potd, skDay(card.date)].filter(Boolean).join(" · "),
+           title: who || bet, pick: who && bet.startsWith(who) ? bet.slice(who.length).trim() : who ? bet : "",
+           price: [skOdds(pick.odds), pick.book || ""].filter(Boolean).join(" · "), facts };
+}
+
+/* The won picks of the record's latest night (the edge board's and the Pick of the Day's), the biggest first; an NFL
+   week stands for its night only when no dated night is there. */
+function skWins(rec) {
+  const rows = [...((rec || {}).recent || []), ...((rec || {}).potd_recent || [])]
+    .filter((r) => r && r.status === "won" && r.player);
+  const dated = rows.filter((r) => /^\d{4}-\d{2}-\d{2}/.test(String(r.date || "")));
+  const pool = dated.length ? dated : rows;
+  const last = pool.map((r) => String(r.date || "")).sort().pop();
+  const seen = new Set();
+  return pool.filter((r) => String(r.date || "") === last)
+    .filter((r) => { const k = `${r.sport}|${r.player}|${r.market}|${r.side}|${r.line}`; return !seen.has(k) && seen.add(k); })
+    .sort((a, b) => (Number(b.pnl_units) || 0) - (Number(a.pnl_units) || 0)).slice(0, 8);
+}
+function skWinData(r) {
+  // A team's bet in the Pick of the Day's own words (app.js potdBetText): the journal's "GB" or "CAR -2.5" is no name.
+  const team = ["moneyline", "spread", "team_total", "total"].includes(String(r.market || ""));
+  const side = String(r.side || "").toLowerCase();
+  const pick = team ? "" : `${side === "over" ? "Over" : side === "under" ? "Under" : ""} ${r.line ?? ""} ${marketWord(r.market)}`;
+  const graded = r.grade === "Pick of the Day" ? SK_SERIES.potd : "";
+  return { series: "wins", eyebrow: [skLeague(r.sport), graded, skDay(r.date)].filter(Boolean).join(" · "),
+           title: team ? skPlain(potdBetText({ ...r, market_label: marketWord(r.market) }, r.sport, null)) : String(r.player),
+           pick: pick.replace(/\s+/g, " ").trim(), price: skOdds(r.odds), won: skU(r.pnl_units) };
+}
+
+/* The record's week (engine/recap), every book that settled a pick, the losing ones too. */
+function skWeekData(rec) {
+  const w = (rec || {}).weekly_recap || {};
+  const books = (w.books || []).filter((b) => b && (b.w + b.l + (b.p || 0)) > 0).map((b) => ({
+    name: SK_BOOK[b.book] || String(b.book || ""), units: Number(b.units) || 0,
+    line: `${b.w}–${b.l}${b.p ? `–${b.p}` : ""}${b.hit != null ? ` · hit ${skPct(b.hit)}` : ""}${b.claimed != null
+      ? ` · we said ${skPct(b.claimed)}` : ""}` }));
+  if (!books.length || !w.from) return null;
+  return { series: "week", eyebrow: `${SK_SERIES.week} · ${skDay(w.from)} – ${skDay(w.to)}`, title: SK_SERIES.week, books };
+}
+
+/* The plate, at any size: the stage's lamp, the double frame and its corner ticks (app.js cardStage, at 1200 x 630). */
+function skStage(x, W, H) {
+  x.fillStyle = "#0A0805";
+  x.fillRect(0, 0, W, H);
+  const glow = x.createRadialGradient(W * 0.3, H * 0.22, 40, W * 0.3, H * 0.22, H * 0.9);
+  glow.addColorStop(0, "rgba(255,176,0,.14)");
+  glow.addColorStop(1, "rgba(255,176,0,0)");
+  x.fillStyle = glow;
+  x.fillRect(0, 0, W, H);
+  x.strokeStyle = "rgba(255,176,0,.22)";
+  x.lineWidth = 2;
+  x.strokeRect(1, 1, W - 2, H - 2);
+  x.strokeStyle = "rgba(255,176,0,.5)";
+  x.lineWidth = 1.5;
+  x.strokeRect(22.5, 22.5, W - 45, H - 45);
+  x.strokeStyle = "rgba(255,176,0,.8)";
+  x.lineWidth = 2;
+  [[22.5, 22.5, 1, 1], [W - 22.5, 22.5, -1, 1], [22.5, H - 22.5, 1, -1], [W - 22.5, H - 22.5, -1, -1]]
+    .forEach(([cx, cy, dx, dy]) => { x.beginPath(); x.moveTo(cx + 20 * dx, cy); x.lineTo(cx, cy); x.lineTo(cx, cy + 20 * dy); x.stroke(); });
+}
+
+/* Words that always fit: smaller first, then cut with an ellipsis. */
+function skText(x, text, at, size, font, maxW) {
+  let s = String(text || ""), px = size[0];
+  if (!s) return;
+  x.font = font(px);
+  while (px > size[1] && x.measureText(s).width > maxW) { px -= 2; x.font = font(px); }
+  while (s.length > 1 && x.measureText(s).width > maxW) s = `${s.slice(0, -2).trimEnd()}…`;
+  x.fillText(s, at[0], at[1]);
+}
+
+function skSign(x, W, y) {
+  x.textAlign = "left";
+  x.fillStyle = CARD_BRAND;
+  skText(x, "— Zeno", [72, y], [58, 58], (px) => `italic ${cardSerif(px, 700)}`, W / 2 - 80);
+  x.textAlign = "right";
+  x.fillStyle = "rgba(232,228,217,.7)";
+  skText(x, SK_HANDLE, [W - 72, y], [34, 26], (px) => cardFont(px, 600), W / 2 - 80);
+}
+function skFoot(x, W, H) {
+  x.strokeStyle = "rgba(232,228,217,.12)";
+  x.lineWidth = 1;
+  x.beginPath();
+  x.moveTo(72, H - 118.5);
+  x.lineTo(W - 72, H - 118.5);
+  x.stroke();
+  x.textAlign = "left";
+  x.fillStyle = "rgba(232,228,217,.45)";
+  skText(x, SK_CLAIM, [72, H - 70], [24, 18], (px) => cardFont(px, 400), W - 144 - 300);
+  x.textAlign = "right";
+  x.fillStyle = "rgba(255,176,0,.85)";
+  skText(x, "qellysbook.com", [W - 72, H - 70], [28, 22], (px) => cardFont(px, 600), 280);
+}
+function skMast(x, W, logo, y) {
+  if (logo) x.drawImage(logo, 72, y - 62, 84, 84);
+  x.textAlign = "left";
+  x.letterSpacing = "8px";
+  x.fillStyle = CARD_BRAND;
+  skText(x, "QELLYS BOOK", [logo ? 178 : 72, y], [36, 28], (px) => cardFont(px, 800), W - 260);
+  x.letterSpacing = "0px";
+}
+
+/* A 4:5 post: the Pick of the Day, a win, or the week. */
+async function skPostCanvas(d) {
+  const [W, H] = SK_POST;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  if (!x) return null;
+  try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { /* the fallback draws */ }
+  skStage(x, W, H);
+  skMast(x, W, await _cardImage("logo-qb.png", false), 140);
+  x.textAlign = "left";
+  x.letterSpacing = "3px";
+  x.fillStyle = "rgba(232,228,217,.55)";
+  skText(x, d.eyebrow.toUpperCase(), [72, 250], [26, 20], (px) => cardFont(px, 600), W - 144);
+  x.letterSpacing = "0px";
+  x.fillStyle = "#F4F0E6";
+  skText(x, d.title, [72, 370], [96, 52], (px) => cardSerif(px, 700), W - 144);
+  x.fillStyle = CARD_BRAND;
+  x.fillRect(74, 402, 96, 4);
+  if (d.series === "week") {
+    d.books.slice(0, 5).forEach((b, i) => {
+      const y = 520 + i * 128;
+      x.textAlign = "left";
+      x.fillStyle = CARD_INK;
+      skText(x, b.name, [72, y], [40, 28], (px) => cardFont(px, 700), W - 144 - 330);
+      x.fillStyle = "rgba(232,228,217,.55)";
+      skText(x, b.line, [72, y + 44], [26, 20], (px) => cardFont(px, 500), W - 144 - 330);
+      x.textAlign = "right";
+      x.fillStyle = b.units > 0 ? CARD_GOOD : b.units < 0 ? CARD_BAD : CARD_INK;
+      skText(x, skU(b.units), [W - 72, y + 22], [64, 40], (px) => cardFont(px, 800), 320);
+    });
+  } else {
+    x.textAlign = "left";
+    x.fillStyle = CARD_BRAND;
+    skText(x, d.pick, [72, 500], [62, 34], (px) => cardFont(px, 700), W - 144);
+    if (d.price) {
+      x.font = cardFont(40, 700);
+      const pw = Math.min(W - 144, x.measureText(d.price).width + 64);
+      _cardRR(x, 72, 548, pw, 70, 35);
+      x.fillStyle = "rgba(255,176,0,.1)";
+      x.fill();
+      x.strokeStyle = "rgba(255,176,0,.45)";
+      x.lineWidth = 1.5;
+      x.stroke();
+      x.fillStyle = CARD_INK;
+      skText(x, d.price, [104, 597], [40, 28], (px) => cardFont(px, 700), pw - 64);
+    }
+    if (d.won) {
+      x.fillStyle = CARD_GOOD;
+      skText(x, "WON", [72, 820], [150, 150], (px) => cardSerif(px, 700), W - 144);
+      skText(x, `${d.won} at the price taken`, [72, 900], [44, 30], (px) => cardFont(px, 700), W - 144);
+    }
+    (d.facts || []).filter(([, v]) => v).slice(0, 3).forEach(([k, v, tone], i) => {
+      const fx = 72 + i * 320;
+      x.textAlign = "left";
+      x.letterSpacing = "2.5px";
+      x.fillStyle = "rgba(232,228,217,.42)";
+      skText(x, k.toUpperCase(), [fx, 740], [24, 20], (px) => cardFont(px, 600), 290);
+      x.letterSpacing = "0px";
+      x.fillStyle = tone === "good" ? CARD_GOOD : tone === "bad" ? CARD_BAD : CARD_INK;
+      skText(x, v, [fx, 800], [52, 32], (px) => cardFont(px, 700), 290);
+    });
+  }
+  skSign(x, W, H - 190);
+  skFoot(x, W, H);
+  return c;
+}
+
+/* A 9:16 reel cover: the series and the date, never a pick; its words inside the middle square the grid shows. */
+async function skReelCanvas(series, day) {
+  const [W, H] = SK_REEL;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  if (!x) return null;
+  try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { /* the fallback draws */ }
+  skStage(x, W, H);
+  const logo = await _cardImage("logo-qb.png", false);
+  if (logo) x.drawImage(logo, W / 2 - 66, 520, 132, 132);
+  x.textAlign = "center";
+  x.letterSpacing = "10px";
+  x.fillStyle = CARD_BRAND;
+  skText(x, "QELLYS BOOK", [W / 2, 760], [44, 32], (px) => cardFont(px, 800), W - 200);
+  x.letterSpacing = "0px";
+  x.fillStyle = "#F4F0E6";
+  skText(x, SK_SERIES[series] || SK_SERIES.potd, [W / 2, 990], [132, 72], (px) => cardSerif(px, 700), W - 200);
+  x.fillStyle = CARD_BRAND;
+  x.fillRect(W / 2 - 60, 1040, 120, 4);
+  x.fillStyle = CARD_INK;
+  skText(x, day, [W / 2, 1140], [46, 32], (px) => cardFont(px, 600), W - 200);
+  x.fillStyle = CARD_BRAND;
+  skText(x, "with Zeno", [W / 2, 1290], [60, 44], (px) => `italic ${cardSerif(px, 700)}`, W - 200);
+  x.fillStyle = "rgba(232,228,217,.7)";
+  skText(x, SK_HANDLE, [W / 2, 1370], [38, 28], (px) => cardFont(px, 600), W - 200);
+  x.fillStyle = "rgba(255,176,0,.85)";
+  skText(x, "qellysbook.com", [W / 2, H - 120], [32, 24], (px) => cardFont(px, 600), W - 200);
+  return c;
+}
+
+function odKitHTML() {
+  const choose = _sk.items.length ? `<div class="od-chips" aria-label="Choose one">${_sk.items.map((it, i) =>
+    `<button type="button" class="od-chip" data-sk-pick="${i}">${escapeHtml(it.label)}</button>`).join("")}</div>` : "";
+  return odCard("Social kit", `<div class="od-chips">
+      <button type="button" class="od-chip" data-sk="potd">Pick of the Day post</button>
+      <button type="button" class="od-chip" data-sk="wins">A win from the latest night</button>
+      <button type="button" class="od-chip" data-sk="week">The week</button>
+      ${Object.entries(SK_SERIES).map(([k, v]) => `<button type="button" class="od-chip" data-sk="reel" data-sk-series="${k
+        }">Reel cover: ${escapeHtml(v)}</button>`).join("")}</div>${choose}
+    ${_sk.said ? `<p class="od-note" role="status">${escapeHtml(_sk.said)}</p>` : ""}
+    <p class="od-note">Instagram posts (4:5) and reel covers (9:16) in the cards’ own look, drawn on this phone and handed to
+      its share sheet, branded Qellys Book and signed Zeno, ${SK_HANDLE}. Every number is the record’s, at the price taken,
+      with its date; the week shows every book, the ones that lost too. A reel cover names the series, never a pick.</p>`);
+}
+function skRedraw(said) {
+  _sk.said = said || "";
+  const host = document.getElementById("owner-body");
+  if (host && _odLast) host.innerHTML = odHTML(_odLast);
+}
+async function skRecord() {
+  const res = await (typeof boardFetch === "function" ? boardFetch : fetch)("data/record.json", { cache: "no-cache" });
+  const rec = res.ok ? await res.json() : {};
+  if (rec && rec.market_words) _marketWords = rec.market_words;
+  return rec || {};
+}
+async function skExport(canvas, name) {
+  if (!canvas) return skRedraw("That picture could not be drawn.");
+  exportCard(canvas, `${name}-qellysbook.png`, () => {});
+}
+/* A reel cover needs nothing fetched and is drawn on the tap. The posts read the record or the day's picks first and
+   list what they can draw: a phone opens its share sheet only on a fresh tap, and a fetch can outlast the first. */
+async function skAsk(b) {
+  const kind = b.dataset.sk;
+  try {
+    if (kind === "reel") {
+      const day = skDay(new Date().toLocaleDateString("en-CA"), true);
+      return skExport(await skReelCanvas(b.dataset.skSeries, day), `reel-${b.dataset.skSeries}`);
+    }
+    _sk = { kind, items: [], said: "Reading…" };
+    skRedraw(_sk.said);
+    let items = [];
+    if (kind === "potd") {
+      const res = await paidFetch("day_top_pick.json");
+      const top = res.ok ? await res.json() : {};
+      items = Object.entries((top && top.leagues) || {}).map(([s, card]) => ({ s, d: skPotdData(card, s) }))
+        .filter((it) => it.d).map((it) => ({ label: `${skLeague(it.s)}: ${it.d.title}`, d: it.d, name: `potd-${it.s}` }));
+    } else {
+      const rec = await skRecord();
+      const wk = kind === "week" ? skWeekData(rec) : null;
+      items = kind === "week" ? (wk ? [{ label: wk.eyebrow, d: wk, name: "the-week" }] : [])
+        : skWins(rec).map((r) => ({ label: `${skLeague(r.sport)}: ${r.player} ${skU(r.pnl_units)}`, d: skWinData(r),
+                                    name: `win-${r.sport}` }));
+    }
+    const none = { potd: "No league has a Pick of the Day that is a bet right now.",
+                   week: "The record has no week to draw yet.", wins: "No settled win on the record's latest night." };
+    _sk = { kind, items, said: items.length ? "Tap one to draw it." : none[kind] || "" };
+    return skRedraw(_sk.said);
+  } catch (e) {
+    _sk = { kind, items: [], said: "" };
+    return skRedraw("The kit could not read what it needs. Try again in a minute.");
+  }
+}
+document.addEventListener("click", async (e) => {
+  const t = e.target && e.target.closest ? e.target : null;
+  const ask = t && t.closest("[data-sk]");
+  if (ask) { skAsk(ask); return; }
+  const one = t && t.closest("[data-sk-pick]");
+  const it = one && _sk.items[Number(one.dataset.skPick)];
+  if (it) skExport(await skPostCanvas(it.d), it.name);
+});
+
 function odHTML(d) {
   // Reports waiting go near the top; with none they sit beside the room.
   const waiting = !!(d.reports && d.reports.open_n);
@@ -988,7 +1308,7 @@ function odHTML(d) {
       odAccountsHTML(d.accounts)}
     ${odHealthHTML(d.health)}${odWeeklyHTML(d.weekly, d.day)}${odBackupsHTML(d.health && d.health.backups)}${odSecurityHTML(d.health && d.health.security)}${
       odMailHTML(d.health && d.health.mail)}${odRoomHTML(d.community)}${waiting ? "" : reps}${
-      odMorningHTML(d.morning, d.prefs)}${odRunNextHTML(d.run_next)}${odExportsHTML()}${odSwitchesHTML(d.switches, d.alerts)}
+      odMorningHTML(d.morning, d.prefs)}${odRunNextHTML(d.run_next)}${odExportsHTML()}${odKitHTML()}${odSwitchesHTML(d.switches, d.alerts)}
     <p class="od-foot">Only this account can open this page. Who’s on now names only the members the Privacy Policy’s notice
       has reached who left “Show me in Who’s on now” on, and Accounts shows who an account is one at a time, for support and the
       Terms; the list of every account names each by its number alone, and everything else here is a count or the business’s own number.</p>`;
