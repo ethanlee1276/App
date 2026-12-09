@@ -585,6 +585,24 @@ def _tier(j: dict, p_side: float) -> str:
             else "solid")
 
 
+def _signal_rows(sigs: list, side: str) -> list:
+    """Each read as a card lists it, in SIGNALS order: its label, its lean, the side it leans (None: too faint to
+    vote) and whether it agrees with ``side``. The card's "for" counts the ones that agree, of the ones with a side,
+    off these same reads (`judge`)."""
+    sign = 1.0 if side == "over" else -1.0
+    return [dict(s, label=SIGNAL_LABEL[s["key"]], lean=round(s["lean"], 3),
+                 side=("over" if s["lean"] > 0 else "under") if abs(s["lean"]) >= VOTE_MIN else None,
+                 agrees=s["lean"] * sign >= VOTE_MIN)
+            for s in sorted(sigs, key=lambda s: SIGNALS.index(s["key"]))]
+
+
+def _why_rows(sigs: list, side: str) -> list:
+    """The three strongest reads on ``side``, in words."""
+    sign = 1.0 if side == "over" else -1.0
+    return [s["text"] for s in sorted((s for s in sigs if s["lean"] * sign >= VOTE_MIN),
+                                      key=lambda s: -WEIGHT[s["key"]] * abs(s["lean"]))][:3]
+
+
 def pick_id(sport: str, game: str, date, player, market, line) -> str:
     ln = _line(line)
     return f"{sport}:{game}:{str(date or '')[:10]}:{_norm(player)}:{market}:{'' if ln is None else f'{ln:g}'}"
@@ -606,6 +624,9 @@ def league(board: dict, sport: str, now=None, full_dir=None, prev: dict | None =
                                   if isinstance(x, dict) and x.get("player")}
     sims_by_game: dict = {}
     picks, lines, seen, games, rows = [], [], set(), set(), {}
+    # Each line's reads and our over chance this pass, by its id: a pick the last file posted is shown with these,
+    # on its own side (`carry`).
+    reads_now: dict = {}
     for r in board.get("recommendations") or []:
         if not isinstance(r, dict) or not r.get("player"):
             continue
@@ -639,6 +660,7 @@ def league(board: dict, sport: str, now=None, full_dir=None, prev: dict | None =
         why_not = (f"listed {held}" if held else "our posts disagree" if not sides else
                    _stop(j, p_side, odds, book or ""))
         pid = pick_id(sport, game_key, g.get("date"), r["player"], market, line)
+        reads_now[pid] = (sigs, po)
         lines.append({"sport": sport, "game": game_key, "player": r["player"], "team": team, "market": market,
                       "market_label": r.get("market_label") or market, "line": line, "side": side,
                       "p": None if p_side is None else round(p_side, 4), "for": j["for"], "against": j["against"],
@@ -649,26 +671,21 @@ def league(board: dict, sport: str, now=None, full_dir=None, prev: dict | None =
                          if fixed and any(p["where"] != "overunder" for p in fixed) else {})})
         if why_not:
             continue
-        sign = 1.0 if side == "over" else -1.0
         card = {"id": pid, "sport": sport, "kind": "overunder", "game": game_key, "away": g["away"],
                 "home": g["home"], "date": g.get("date"), "kickoff": g.get("kickoff"), "starts_at": SF._starts(g),
                 **{f: r[f] for f in ROW_KEYS if r.get(f) not in (None, "", [])},
                 "line": line, "side": side, "odds": odds, "book": book, "p": round(p_side, 4),
                 "price_p": None if implied(odds) is None else round(implied(odds), 4),
                 "tier": _tier(j, p_side), "for": j["for"], "against": j["against"], "share": j["share"],
-                "signals": [dict(s, label=SIGNAL_LABEL[s["key"]], lean=round(s["lean"], 3),
-                                 side=("over" if s["lean"] > 0 else "under") if abs(s["lean"]) >= VOTE_MIN else None,
-                                 agrees=s["lean"] * sign >= VOTE_MIN)
-                            for s in sorted(sigs, key=lambda s: SIGNALS.index(s["key"]))],
+                "signals": _signal_rows(sigs, side),
                 "posted": [p["words"] for p in fixed if p["where"] != "overunder"][:4]}
         card["tier_label"] = TIER_LABEL[card["tier"]]
         card["priced_past"] = card["price_p"] is not None and card["price_p"] > p_side
         old = before.get(pid)
         card["posted_at"] = (old or {}).get("posted_at") or now.strftime("%Y-%m-%dT%H:%M:%SZ")
-        card["why"] = [s["text"] for s in sorted((s for s in sigs if s["lean"] * sign >= VOTE_MIN),
-                                                  key=lambda s: -WEIGHT[s["key"]] * abs(s["lean"]))][:3]
+        card["why"] = _why_rows(sigs, side)
         picks.append(card)
-    carried, pulled = carry(board, sport, now, prev, picks, lines, rows, said)
+    carried, pulled = carry(board, sport, now, prev, picks, lines, rows, said, reads_now)
     picks += carried
     picks.sort(key=lambda c: (TIERS.index(c["tier"]), -c["for"], -c["share"], -(c.get("p") or 0.0)))
     rank = {"pick": 0, "lean": 1, "split": 2, "held": 3}
@@ -678,7 +695,7 @@ def league(board: dict, sport: str, now=None, full_dir=None, prev: dict | None =
 
 
 def carry(board: dict, sport: str, now, prev: dict | None, picks: list, lines: list, rows: dict,
-          said: dict) -> tuple:
+          said: dict, reads_now: dict | None = None) -> tuple:
     """The last file's picks this pass did not post again, kept on their sides until their games start
     (``locked``; ``since``: what moved), or pulled when the player is listed or another post now takes the other
     side. Returns (carried picks, pulled); the last file's pulled still to play stay pulled."""
@@ -708,11 +725,24 @@ def carry(board: dict, sport: str, now, prev: dict | None, picks: list, lines: l
             continue
         card = dict(old, locked=True)
         cur = line_at.get(old.get("id"))
-        if cur is not None:
-            if cur.get("p") is not None:
-                card["p"] = cur["p"]
-                card["priced_past"] = card.get("price_p") is not None and card["price_p"] > cur["p"]
-            card["for"], card["against"] = cur.get("for", 0), cur.get("against", 0)
+        side = str(old.get("side") or "")
+        sigs, po = (reads_now or {}).get(old.get("id")) or (None, None)
+        if cur is not None and sigs is not None and side in ("over", "under"):
+            # TODAY'S READS, COUNTED ON THE PICK'S OWN SIDE (9 December 2026). The count was this pass's and the
+            # reads listed under it the posting's, so a card could say "6 of 5 reads on the over": the pass found
+            # six reads leaning over, the card still listed the five it was posted with. The count, the share, the
+            # list and the reasons now come off the same reads, each on the side the pick holds, and so does our
+            # number.
+            j = judge(sigs, (side,))
+            card.update({"for": j["for"], "against": j["against"], "share": j["share"],
+                         "signals": _signal_rows(sigs, side), "why": _why_rows(sigs, side)})
+            if po is not None:
+                card["p"] = round(po if side == "over" else 1.0 - po, 4)
+                card["priced_past"] = card.get("price_p") is not None and card["price_p"] > card["p"]
+            card["since"] = cur.get("why_not") or ""
+            cur.update({"status": "pick", "locked": True, "side": side, "p": card.get("p"),
+                        "for": card["for"], "against": card["against"]})
+        elif cur is not None:
             card["since"] = cur.get("why_not") or ""
             cur.update(status="pick", locked=True)
         else:
