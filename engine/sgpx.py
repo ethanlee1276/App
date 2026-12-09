@@ -317,25 +317,25 @@ def choose(tickets: list[dict], n: int = PER_KIND, rank=None) -> list[dict]:
     return chosen
 
 
-def _books(result: dict):
-    """(index, carried, rank) for the one-book check (gameparlays.quote_index, carried_picks, book_ranker);
-    (None, None, None) when the board has no quotes."""
+def _books(result: dict, sport: str | None = None):
+    """(index, carried, rank) for the one-book check (gameparlays.quote_index, carried_picks, book_ranker, which
+    reads FanDuel's and DraftKings' marks for the league); (None, None, None) when the board has no quotes."""
     try:
         from .gameparlays import book_ranker, carried_picks, quote_index
         index, carried = quote_index(result), carried_picks(result)
-        return index, carried, book_ranker(index, carried)
+        return index, carried, book_ranker(index, carried, sport)
     except Exception:                                        # noqa: BLE001 — no quotes, no rank: our chance alone
         return None, None, None
 
 
-def _price_books(tickets: list, books) -> None:
+def _price_books(tickets: list, books, sport: str | None = None) -> None:
     """Each chosen ticket's one book (gameparlays.one_book), where the quotes say, and FanDuel's and DraftKings' word
-    on it (gameparlays.main_books: a pair one of them will not take is said with no quotes at all)."""
+    on it (gameparlays.main_books, for the league: a pair one of them will not take is said with no quotes at all)."""
     index, carried, _rank = books or (None, None, None)
     from .gameparlays import main_books, one_book
     for t in tickets:
         try:
-            mains = main_books(t["legs"], index, carried)
+            mains = main_books(t["legs"], index, carried, sport)
         except Exception:                                    # noqa: BLE001
             mains = {}
         if mains:
@@ -362,7 +362,7 @@ def build_slot(sport: str, s: dict, board_games: list, memo: dict | None = None,
         made = [t for c in itertools.combinations(pool, SIZES[kind])
                 if (t := ticket(sport, list(c), by_game, memo))]
         out[kind] = choose(made, rank=rank)
-        _price_books(out[kind], books)
+        _price_books(out[kind], books, sport)
     return out
 
 
@@ -431,7 +431,7 @@ def build_day(sport: str, d: dict, result: dict, memo: dict | None = None, books
                                             f"{'its' if len(early) == 1 else 'their'} own picks: {later}"))
                 made.append(t)
         out[kind] = choose(made, rank=rank)
-        _price_books(out[kind], books)
+        _price_books(out[kind], books, sport)
     return out
 
 
@@ -493,7 +493,7 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
             path = path_for(sp, _full_dir_for(out))
         kept = read_kept(path) if path else {}
         memo: dict = {}
-        books = _books(result)
+        books = _books(result, sp)
         entries, made = [], 0
         ss = slots(games)
 
@@ -509,7 +509,7 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
                     if books and books[0]:
                         for t in e[k]:
                             t.pop("one_book", None)
-                    _price_books(e[k], books)
+                    _price_books(e[k], books, sp)
             return e
         # THE DAY'S TICKETS (step ACM), first: they post with the day's first window.
         for d in days(ss):

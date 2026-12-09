@@ -821,12 +821,43 @@ def _one_game(a: dict, b: dict) -> bool:
     return ka == kb or not any(ka[0]) or not any(kb[0])
 
 
+#: TWO UNDERS ON ONE PLAYER, REFUSED BY EVERY BOOK (the NBA's memo to its sportsbook partners of 16 October 2026,
+#: from the 2026-27 season: no parlay may carry unders on the same player's stats; "low likelihood, high payout
+#: bets", after the Porter and Rozier cases). On basketball's player markets, whoever's league: the WNBA and the
+#: colleges share the names, and none of our builders pairs one player twice anyway (`relate`'s Type 5,
+#: gameparlays.pair_link); a reader's builder can, and the books' marks say it (gameparlays.main_books).
+SAME_PLAYER_UNDERS = "two unders on one player (an NBA rule since October 2026)"
+HOOPS_PROP_MARKETS = frozenset({"pts", "reb", "ast", "fg3m", "pra", "pts_reb", "pts_ast", "reb_ast", "stl", "blk",
+                                "tov"})
+
+
+def _same_player_unders(a: dict, b: dict) -> bool:
+    """Two unders on one player's basketball stats (SAME_PLAYER_UNDERS)."""
+    pa, pb = str(a.get("player") or "").strip().lower(), str(b.get("player") or "").strip().lower()
+    return (bool(pa) and pa == pb and not _side_up(a) and not _side_up(b)
+            and str(a.get("market") or "") in HOOPS_PROP_MARKETS and str(b.get("market") or "") in HOOPS_PROP_MARKETS)
+
+
 def refusals(a: dict, b: dict) -> list:
-    """The REFUSED_PAIRS rows two legs make, as ``[(books, words)]`` (books None: every book)."""
+    """The REFUSED_PAIRS rows two legs make, as ``[(books, words)]`` (books None: every book), and the NBA's rule on
+    one player's unders (SAME_PLAYER_UNDERS, every book)."""
     ka = (str(a.get("market") or ""), "over" if _side_up(a) else "under")
     kb = (str(b.get("market") or ""), "over" if _side_up(b) else "under")
-    return [(books, words) for x, y, books, one_game, words in REFUSED_PAIRS
-            if {ka, kb} == {x, y} and (not one_game or _one_game(a, b))]
+    out = [(books, words) for x, y, books, one_game, words in REFUSED_PAIRS
+           if {ka, kb} == {x, y} and (not one_game or _one_game(a, b))]
+    if _same_player_unders(a, b):
+        out.append((None, SAME_PLAYER_UNDERS))
+    return out
+
+
+def every_book_refusal(legs: list) -> str | None:
+    """The words of the first pair on a ticket that no book takes (`refusals`' every-book rows), or None."""
+    legs = [l for l in legs or [] if isinstance(l, dict)]
+    for a, b in itertools.combinations(legs, 2):
+        for books, words in refusals(a, b):
+            if books is None:
+                return words
+    return None
 
 
 def books_refuse(a: dict, b: dict) -> bool:

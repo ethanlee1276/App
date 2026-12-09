@@ -79,3 +79,6 @@
 .bp-mb.no { background: color-mix(in oklab, var(--bad) 16%, transparent); color: var(--bad); }
 .bp-mb .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .bp-refused { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--bad); }
+/* Your Way on FanDuel's mark, and how a book takes it under the legs (9 December 2026; js/bestparlays.js bpWayHTML). */
+.bp-mb .bp-yw { font-style: normal; font-weight: 800; padding-left: 4px; border-left: 1px solid currentColor; }
+.bp-way { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--good); }

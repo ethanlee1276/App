@@ -403,9 +403,16 @@
     const marks = [["fanduel", "FanDuel"], ["draftkings", "DraftKings"]].filter(([k]) => m && m[k]).map(([k, name]) => {
       const v = m[k], ok = v.ok === true ? "yes" : v.ok === false ? "no" : "unknown";
       return `<span class="bp-mb ${ok}" title="${escapeAttr(v.why || "")}"><b aria-hidden="true">${
-        ok === "yes" ? "✓" : ok === "no" ? "✗" : "?"}</b> ${name}<span class="sr-only">: ${escapeHtml(v.why || "")}</span></span>`;
+        ok === "yes" ? "✓" : ok === "no" ? "✗" : "?"}</b> ${name}${v.ok === true && v.how === "yourway"
+        ? ` <i class="bp-yw">Your Way</i>` : ""}<span class="sr-only">: ${escapeHtml(v.why || "")}</span></span>`;
     });
     return marks.length ? `<span class="bp-mains">${marks.join("")}</span>` : "";
+  }
+  /* HOW A BOOK TAKES IT, UNDER THE LEGS (9 December 2026; bestparlays.js bpWayHTML's line): FanDuel's Your Way sets
+     each leg's number on its own slip, or a book takes a leg at a number of its own that wins whenever ours does. */
+  function mainsWays(m) {
+    return [["fanduel"], ["draftkings"]].map(([k]) => (m || {})[k])
+      .filter((v) => v && v.ok === true && (v.how === "yourway" || v.how === "kinder")).map((v) => v.why);
   }
   function parlayBet(legs, what, mains) {
     if (typeof bookTileHTML !== "function" || typeof bookHomeTilesHTML !== "function") return "";
@@ -437,6 +444,7 @@
         ${tile2.length ? `<p class="betit-h">${tile1.length ? "Or leg by leg" : "Leg by leg"}</p><div class="betit-grid">${tile2.join("")}</div>` : ""}
         ${doors ? `<p class="betit-h">${tile1.length || tile2.length ? "Or key it in at" : "Key it in at"}</p><div class="betit-grid pages">${doors}</div>` : ""}
         ${barred.length ? `<p class="betit-fine">${escapeHtml(barred.map(([, v]) => v.why).join(". "))}.</p>` : ""}
+        ${mainsWays(mains).length ? `<p class="betit-fine">${escapeHtml(mainsWays(mains).join(". "))}.</p>` : ""}
         <p class="betit-fine">${tile2.length ? "A tile tagged by leg carries that leg only; add each one and they stack on the same slip as a parlay. " : ""}A same-game parlay is priced by the book, and pays less than the legs' own prices multiplied. Opens the book in a new tab; you place the bet there. Prices move — check before you place. 21+ · Gambling problem? 1-800-GAMBLER</p></template></span>`;
   }
 
@@ -620,6 +628,7 @@
         ${odds(t)}
         ${t.cls_why ? `<p class="gr-parlay-classwhy">${escapeHtml(t.cls_why)}</p>` : ""}
         ${t.one_book && !CLOSED ? `<p class="gr-parlay-book${t.one_book_gone ? " gone" : ""}">${escapeHtml(t.one_book)}</p>` : ""}
+        ${!CLOSED && mainsWays(t.mains).length ? `<p class="gr-parlay-way">${escapeHtml(mainsWays(t.mains).join(". "))}.</p>` : ""}
         <ol class="gr-parlay-legs">${(t.legs || []).map((l) => `<li${l.player
           ? ` data-open="player:${escapeAttr(slugify(l.player))}"` : ""}>
           <span class="gr-parlay-pick"><span class="gr-parlay-who">${face(l)}<b>${named(l.pick || "", b.names)}</b></span>${gameTag(l)}${l.price

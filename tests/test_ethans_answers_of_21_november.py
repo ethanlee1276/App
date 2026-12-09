@@ -70,8 +70,9 @@ def test_the_builder_asks_it_ahead_of_our_chance_and_after_the_reports_own_picks
     # A fill keeps the report's own picks first (`outside`), then one book, then the chance.
     assert 'rank = lambda t: (outside(t), br(t), -float(t["joint"]), -(t.get("ev_at_naive") or -9))' in SRC
     # Both paths hand it in: the board build and the report's own picks.
-    assert "books = book_ranker(index, carried)" in SRC
-    assert "books = book_ranker(quote_index(board), carried_picks(board))" in SRC
+    # (9 December 2026: each hands in its league too, for FanDuel's Your Way and the ladders the pull buys.)
+    assert "books = book_ranker(index, carried, sp)" in SRC
+    assert "books = book_ranker(quote_index(board), carried_picks(board), sp)" in SRC
 
 
 def test_a_posted_ticket_still_stays_ahead_of_a_new_one_book_ticket():

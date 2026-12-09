@@ -106,13 +106,15 @@ function sfOrder(feed, league, kind) {
   return out;
 }
 
-/* FANDUEL AND DRAFTKINGS ON EVERY PARLAY (8 December 2026; engine/gameparlays.main_books): ✓ the book lists every leg
-   at its number, ✗ it won't take the ticket, ? not checked; why in the mark's title (the Best Parlays cards' marks). */
+/* FANDUEL AND DRAFTKINGS ON EVERY PARLAY (8 December 2026; engine/gameparlays.main_books): ✓ the book takes it, ✗ it
+   won't, ? not checked; why in the mark's title (the Best Parlays cards' marks). FanDuel's mark on a ticket its Your
+   Way builds wears the name (9 December 2026). */
 function sfMainsHTML(m) {
   const marks = [["fanduel", "FanDuel"], ["draftkings", "DraftKings"]].filter(([k]) => m && m[k]).map(([k, name]) => {
     const v = m[k], ok = v.ok === true ? "yes" : v.ok === false ? "no" : "unknown";
     return `<span class="bp-mb ${ok}" title="${escapeAttr(v.why || "")}"><b aria-hidden="true">${
-      ok === "yes" ? "✓" : ok === "no" ? "✗" : "?"}</b> ${name}<span class="sr-only">: ${escapeHtml(v.why || "")}</span></span>`;
+      ok === "yes" ? "✓" : ok === "no" ? "✗" : "?"}</b> ${name}${v.ok === true && v.how === "yourway"
+      ? ` <i class="bp-yw">Your Way</i>` : ""}<span class="sr-only">: ${escapeHtml(v.why || "")}</span></span>`;
   });
   return marks.length ? `<span class="bp-mains">${marks.join("")}</span>` : "";
 }

@@ -2512,35 +2512,216 @@ def _quotes_of(legs: list, index: dict, carried: dict | None = None) -> tuple:
 #: users know before they try to put the bet in and then get disappointed").
 MAIN_NAMES = {"fanduel": "FanDuel", "draftkings": "DraftKings"}
 
+#: WRONG BOTH WAYS, AND WHY (9 December 2026; Ethan, of the NBA's parlays and SGPX: "still is not working on FanDuel
+#: or DraftKings, even though you're saying they are ... But they will work, but you say they won't be working").
+#: The marks read one thing, whether our latest pull had the book at each leg's exact number, and both errors came
+#: out of that:
+#:   * ✗ ON TICKETS THE BOOK TAKES. FanDuel's Your Way sets a leg's number itself (YOUR_WAY); a book's own number on
+#:     an under above ours, or on an over below it, wins every time ours does, so the book takes the leg there
+#:     (`_kinder`); and a rung of a ladder our pull doesn't buy (steals, blocks, the two-stat combos:
+#:     `ladder_markets`) is one we can't see, not one the book lacks ("?", not ✗).
+#:   * ✓ ON TICKETS IT REFUSES. A pair every book refuses was asked by the builders only, never by the marks; and the
+#:     NBA's memo of 16 October 2026 made every book refuse two unders on one player in a parlay
+#:     (parlays.SAME_PLAYER_UNDERS). None of our builders pairs one player twice (parlays.relate, `pair_link`); a
+#:     reader's builder can, and the marks say so wherever a ticket is checked.
+#: Still unknown: each book's list of the pairs its same-game builder refuses. None publishes one; REFUSED_PAIRS
+#: holds the ones seen, each with the books that refused it.
+#:
+#: FANDUEL'S YOUR WAY (9 December 2026; Ethan: "u can parlay some of the picks together with the 'your way' feature
+#: on FanDuel so maybe note that on the parlays that can be used with that feature"). Your Way sets a player prop's
+#: number on a slider, in the NBA and the NFL and before the game, and its bets parlay with each other (a parlay, an
+#: SGP or an SGP+) on a slip of their own: a ticket is built all in Your Way or not in it. Since the NBA's memo a
+#: bettor may not set their own number on an NBA under, so there it takes overs only; an NFL leg either side. Its
+#: markets here are the plain over/unders FanDuel hangs for those leagues' players. Steals and blocks are left out
+#: until one is seen on it: FanDuel's own pages name points, rebounds, assists and threes. It needs the player's
+#: prop on FanDuel's board at some number (a player FanDuel doesn't list, Your Way doesn't either).
+YOUR_WAY = {
+    "nba": (frozenset({"pts", "reb", "ast", "fg3m", "pra", "pts_reb", "pts_ast", "reb_ast"}), frozenset({"over"})),
+    "nfl": (frozenset({"pass_yds", "rush_yds", "rec_yds", "receptions", "pass_att", "pass_cmp", "rush_rec_yds",
+                       "pass_rush_yds"}), frozenset({"over", "under"})),
+}
+YOUR_WAY_BOOK = "fanduel"
+_LADDERS: dict = {}
 
-def main_books(legs: list, index: dict | None, carried: dict | None = None) -> dict:
-    """FanDuel's and DraftKings' word on a ticket, ``{key: {"ok": True | False | None, "why": words}}``: False where
-    the book will not take two of its legs together (parlays.refused_books), lists a leg at another number or not at
-    all, or a leg's number is on no book now; True where it lists every leg at its number; None where a leg's quotes
-    are not on file (not checked). Empty for a ticket of fewer than two legs. Never raises."""
-    from .parlays import book_key, refused_books
+
+def _side_word(leg: dict) -> str:
+    """"over" or "under": the side a leg wins on (a scorer's "yes" is an over, as the books file it)."""
+    return "over" if str((leg or {}).get("side") or "").strip().upper() in ("OVER", "O", "YES", "Y") else "under"
+
+
+def your_way(legs: list, sport: str | None) -> bool:
+    """Every leg a market and a side FanDuel's Your Way sets for this league (YOUR_WAY), each with its number."""
+    markets, sides = YOUR_WAY.get(str(sport or "").strip().lower(), (frozenset(), frozenset()))
+    legs = [l for l in legs or [] if isinstance(l, dict)]
+    return bool(legs) and all(str(l.get("market") or "") in markets and _side_word(l) in sides
+                              and _leg_line(l) is not None for l in legs)
+
+
+def ladder_markets(sport: str | None) -> frozenset:
+    """The markets whose ladders our pull buys for a league (sources.oddsapi SPORT_CONFIG ``alternates``): a rung
+    missing from one of them is missing from the book; any other market's rungs are never seen. Empty for a league
+    it can't read, which reads every missing over rung as not seen."""
+    key = str(sport or "").strip().lower()
+    if key not in _LADDERS:
+        try:
+            from .sources.oddsapi import SPORT_CONFIG
+            _LADDERS[key] = frozenset((SPORT_CONFIG.get(key) or {}).get("alternates", {}).values())
+        except Exception:                                    # noqa: BLE001
+            _LADDERS[key] = frozenset()
+    return _LADDERS[key]
+
+
+def _leg_standing(leg: dict, index: dict | None, carried: dict | None) -> dict:
+    """One leg at each book a reader can bet, by `parlays.book_key`: ``exact`` {key: (book, price)} quoting its
+    number on its side (and its own book and price where it was priced on this build, as `_quotes_of`); ``kinder``
+    {key: (line, book, price)}, the nearest number on its side that wins whenever its own does (an under's above
+    it, an over's below); ``sides`` {key: [line]}, every number the book hangs on its side; ``any`` the books
+    quoting its prop at all; ``gone`` a carried pick whose number no book lists now."""
+    if not index:                                            # no quotes on file: nothing said either way
+        return {"exact": {}, "kinder": {}, "sides": {}, "any": set(), "gone": False}
+    from .odds import is_sharp_book
+    from .parlays import book_key
+    exact: dict = {}
+    for _k, (book, price) in book_prices(leg, index).items():
+        k = book_key(book)
+        if k not in exact or (_dec(price) or 0) > (_dec(exact[k][1]) or 0):
+            exact[k] = (book, price)
+    held = bool(carried) and _pick_key(leg) in carried
+    own = str(leg.get("book") or "").strip()
+    gone = held and not exact and own.lower() not in ("", "proxy")
+    dec = _dec(leg.get("odds"))
+    if not held and own and own.lower() != "proxy" and not is_sharp_book(own) and dec:
+        k = book_key(own)
+        if k not in exact or dec > (_dec(exact[k][1]) or 0):
+            exact[k] = (own, int(float(leg.get("odds"))))
+    line, over = _leg_line(leg), _side_word(leg) == "over"
+    kinder: dict = {}
+    sides: dict = {}
+    anyq: set = set()
+    if index and line is not None:
+        for q_line, book, price in _side_quotes(leg, index):
+            k = book_key(book)
+            sides.setdefault(k, []).append(q_line)
+            if (q_line < line - 1e-6) if over else (q_line > line + 1e-6):
+                was = kinder.get(k)
+                if not was or abs(q_line - line) < abs(was[0] - line) - 1e-9 or (
+                        abs(q_line - line) < abs(was[0] - line) + 1e-9 and (_dec(price) or 0) > (_dec(was[2]) or 0)):
+                    kinder[k] = (q_line, book, price)
+        from .odds import is_sharp_book as sharp
+        from .sliplive import _key as name_key
+        e = index.get((name_key(leg.get("player")), leg.get("market"))) or {}
+        anyq = {book_key(q[1]) for q in e.get("quotes") or []
+                if q[1] and str(q[1]).lower() != "proxy" and not sharp(str(q[1]))}
+    return {"exact": exact, "kinder": kinder, "sides": sides, "any": anyq | set(exact), "gone": gone}
+
+
+def _at_book(st: dict, key: str, leg: dict, sport: str | None) -> str:
+    """Where one leg stands at one book: "exact" (its number), "kinder" (a number that wins whenever its own does),
+    "unseen" (an over the book hangs only higher, on a market whose ladder our pull doesn't buy: a rung may be
+    there), "unknown" (no book's quote on file for it at all), "other" (the book hangs its side only at harder
+    numbers, or only the other side) or "none" (the book quotes nothing on its prop while another book does)."""
+    if key in st["exact"]:
+        return "exact"
+    if key in st["kinder"]:
+        return "kinder"
+    if key in st["sides"]:
+        if _side_word(leg) == "over" and str(leg.get("market") or "") not in ladder_markets(sport):
+            return "unseen"
+        return "other"
+    if key in st["any"]:
+        return "other"
+    if not st["any"]:
+        return "unknown"
+    return "none"
+
+
+def _not_words(name: str, key: str, leg: dict, st: dict, at: str, sport: str | None) -> str:
+    """Why a book won't take one leg (`_at_book` "other" or "none")."""
+    if at == "none":
+        label = str(leg.get("market_label") or str(leg.get("market") or "").replace("_", " ")).lower()
+        words = f"{name} didn't list {leg.get('player')}'s {label} in our latest pull"
+    else:
+        near = sorted(st["sides"].get(key) or [], key=lambda q: abs(q - float(_leg_line(leg))))
+        words = (f"{name} doesn't list {pick_words(leg)}" + (f": its number is {near[0]:g}" if near else
+                                                                f": it hangs the {'under' if _side_word(leg) == 'over' else 'over'} only"))
+    if (key == YOUR_WAY_BOOK and _side_word(leg) == "under" and str(sport or "").lower() == "nba"
+            and str(leg.get("market") or "") in YOUR_WAY["nba"][0]):
+        words += "; Your Way can't set an NBA under"
+    return words
+
+
+def _kinder_words(legs: list, sts: list, key: str) -> str:
+    """The legs a book takes at a kinder number of its own: "Stephon Castle under 2.5 steals (ours 1.5)"."""
+    said = []
+    for leg, st in zip(legs, sts):
+        if key not in st["exact"] and key in st["kinder"]:
+            q_line = st["kinder"][key][0]
+            said.append(pick_words(dict(leg, line=q_line)) + f" (ours {float(_leg_line(leg)):g})")
+    tail = "a number that wins whenever ours does" if len(said) == 1 else "numbers that win whenever ours do"
+    return f"{_and(said)}, {tail}"
+
+
+def main_books(legs: list, index: dict | None, carried: dict | None = None, sport: str | None = None,
+               cache: dict | None = None) -> dict:
+    """FanDuel's and DraftKings' word on a ticket, ``{key: {"ok": True | False | None, "how", "why"}}``.
+
+    True where the book takes every leg: at its number (``how`` "menu"), in FanDuel's Your Way (``how``
+    "yourway": `your_way`, every leg a market and side it sets and the player on FanDuel's board), or with a leg or
+    more at a kinder number of the book's own (``how`` "kinder", ``at`` the words). False where it refuses two of the
+    legs together (``refused``: parlays.refusals, every book's rows and its own), a leg's number left every book
+    (a carried pick), or a leg it hangs only at harder numbers, on the other side or not at all. None where a leg
+    can't be read: no quote on file, or an over on a ladder our pull doesn't buy. Empty for a ticket of fewer than
+    two legs. ``sport`` is the league (Your Way and the ladders are a league's); ``cache`` keeps each leg's reading
+    across a build's tickets (`book_ranker`)."""
+    from .parlays import every_book_refusal, refused_books
     legs = [l for l in legs or [] if isinstance(l, dict)]
     if len(legs) < 2:
         return {}
+    everyone = every_book_refusal(legs)
     refused = refused_books(legs)
-    per, gone = [{} for _ in legs], []
-    if index:
-        try:
-            legs, per, gone, _whole = _quotes_of(legs, index, carried)
-        except Exception:                                    # noqa: BLE001 — unread quotes: not checked
-            per, gone = [{} for _ in legs], []
-    keyed = [{book_key(k) for k in p} for p in per]
+    sts = []
+    for l in legs:
+        k = (_leg_id(l), str(l.get("book") or ""), str(l.get("odds") or ""))
+        st = cache.get(k) if cache is not None else None
+        if st is None:
+            try:
+                st = _leg_standing(l, index, carried)
+            except Exception:                                # noqa: BLE001 — unread quotes: not checked
+                st = {"exact": {}, "kinder": {}, "sides": {}, "any": set(), "gone": False}
+            if cache is not None:
+                cache[k] = st
+        sts.append(st)
+    gone = [l for l, st in zip(legs, sts) if st["gone"]]
+    yw = your_way(legs, sport) and all(YOUR_WAY_BOOK in st["any"] for st in sts)
     out: dict = {}
     for key, name in MAIN_NAMES.items():
-        missing = [l for l, ks in zip(legs, keyed) if ks and key not in ks]
+        if everyone:
+            out[key] = {"ok": False, "refused": True, "why": f"No book takes {everyone} on one ticket"}
+            continue
         if key in refused:
             out[key] = {"ok": False, "refused": True, "why": f"{name} won't take {refused[key]} on one ticket"}
-        elif gone:
+            continue
+        if gone:
             out[key] = {"ok": False, "why": f"No book lists {pick_words(gone[0])} at its number now"}
-        elif missing:
-            out[key] = {"ok": False, "why": f"{name} doesn't list {pick_words(missing[0])} at this number"}
-        elif all(keyed):
-            out[key] = {"ok": True, "why": f"{name} lists every leg at its number"}
+            continue
+        at = [_at_book(st, key, l, sport) for st, l in zip(sts, legs)]
+        if all(a == "exact" for a in at):
+            out[key] = {"ok": True, "how": "menu", "why": f"{name} lists every leg at its number"}
+        elif key == YOUR_WAY_BOOK and yw:
+            out[key] = {"ok": True, "how": "yourway",
+                        "why": f"Build it in {name}'s Your Way: it sets each leg's number, on its own slip"}
+        elif all(a in ("exact", "kinder") for a in at):
+            words = _kinder_words(legs, sts, key)
+            out[key] = {"ok": True, "how": "kinder", "at": words, "why": f"{name} takes every leg: {words}"}
+        elif any(a in ("other", "none") for a in at):
+            # An under first: it is the leg no slider sets (YOUR_WAY), so it is the one that keeps the ticket off.
+            i = min((i for i, a in enumerate(at) if a in ("other", "none")),
+                    key=lambda i: (_side_word(legs[i]) != "under", i))
+            out[key] = {"ok": False, "why": _not_words(name, key, legs[i], sts[i], at[i], sport)}
+        elif any(a == "unseen" for a in at):
+            leg = legs[at.index("unseen")]
+            out[key] = {"ok": None, "why": f"{name} hangs {leg.get('player')}'s line higher, and its ladder on it "
+                                           f"isn't in our pull"}
         else:
             out[key] = {"ok": None, "why": f"{name}'s price on every leg isn't in our latest pull"}
     return out
@@ -2554,29 +2735,38 @@ def main_books(legs: list, index: dict | None, carried: dict | None = None) -> d
 #: (1: nothing to say either way), then those no one book has (2); our chance
 #: orders each. The report's own picks still come first in a fill, and a posted
 #: ticket stays until a leg breaks (`choose`). `QB_ONE_BOOK_FIRST=off` turns it off.
+#:
+#: FANDUEL OR DRAFTKINGS, AS THE MARKS SAY (9 December 2026; Ethan: "90% of our users use either FanDuel or
+#: DraftKings so make sure you remember that when making the parlays"). Rank 0 is a ticket FanDuel or DraftKings
+#: takes by `main_books`, the marks on its card: at every leg's number, in Your Way, or at a kinder number. Before,
+#: it was one book at every leg's exact number, so a ticket of overs FanDuel's Your Way builds ranked with the ones
+#: nobody takes, and the tickets that rose were the ones mixing legs the menus happened to hang. Our chance still
+#: orders each rank, and no leg is dropped for it: a ticket of NBA overs and one of unders both stay.
 def one_book_first() -> bool:
     import os
     return os.environ.get("QB_ONE_BOOK_FIRST", "").strip().lower() != "off"
 
 
-def book_ranker(index: dict | None, carried: dict | None = None):
-    """``rank(ticket) -> 0 | 1 | 2`` by `one_book` (above), memoized by the ticket's legs; None when the
-    board has no quotes or the rule is off (every ticket the same). A ticket only a book other than FanDuel or
-    DraftKings has whole ranks with the ones no single book has (odds.MAIN_BOOKS, 8 December 2026): it cannot be
-    placed where the readers bet."""
+def book_ranker(index: dict | None, carried: dict | None = None, sport: str | None = None):
+    """``rank(ticket) -> 0 | 1 | 2`` by `main_books`: 0 where FanDuel or DraftKings takes it, 1 where neither is
+    known (a leg's quotes not on file), 2 where both won't; memoized by the ticket's legs. None when the board has
+    no quotes or the rule is off (every ticket the same). A ticket only a book other than FanDuel or DraftKings has
+    whole ranks with the ones no one takes (odds.MAIN_BOOKS, 8 December 2026): it cannot be placed where the
+    readers bet."""
     if not index or not one_book_first():
         return None
     memo: dict = {}
+    legs_read: dict = {}
 
     def rank(t: dict) -> int:
         k = tuple(sorted(_leg_id(l) for l in t.get("legs") or []))
         if k not in memo:
             try:
-                ob = one_book(t.get("legs") or [], index, carried)
+                m = main_books(t.get("legs") or [], index, carried, sport, cache=legs_read)
             except Exception:                                # noqa: BLE001
-                ob = None
-            from .odds import takes_main
-            memo[k] = 1 if not ob else 0 if ob.get("book") and takes_main(ob["book"]) else 2
+                m = {}
+            oks = [v.get("ok") for v in m.values()]
+            memo[k] = 0 if True in oks else 1 if (None in oks or not m) else 2
         return memo[k]
     return rank
 
@@ -2625,7 +2815,7 @@ def label_tickets(x: dict, sport: str, index: dict | None = None, carried: dict 
                 if c:
                     t["class"], t["class_why"] = c["class"], c["why"]
                 ob = one_book(t.get("legs") or [], index, carried) if index else None
-                mains = main_books(t.get("legs") or [], index, carried)
+                mains = main_books(t.get("legs") or [], index, carried, sport)
             except Exception:                                # noqa: BLE001
                 continue
             if ob:
@@ -3344,7 +3534,7 @@ def build(board: dict, sport: str, now=None) -> dict:
     priced_n = _priced_counts(board, games)
     scorer_pairs: dict = {}
     index, carried = quote_index(board), carried_picks(board)
-    books = book_ranker(index, carried)
+    books = book_ranker(index, carried, sp)
     for g in games:
         x = by_game.get(game_label(g))
         if not x:
@@ -4148,7 +4338,7 @@ def from_report(board: dict, sport: str, game: dict, picks: list, now=None) -> d
     extra = [l for l in mine if _leg_id(l) not in strong
              and (_leg_id(l) in picked or float(l.get("p") or 0) >= FILL_OTHER_FLOOR)]
     # The tickets it posted last build first, each while it is still one of these (ZQ, `choose`).
-    books = book_ranker(quote_index(board), carried_picks(board))
+    books = book_ranker(quote_index(board), carried_picks(board), sp)
     made = tickets_of(sp, game, legs, extra=extra, picks=picked, posted=posted_for(board, game), books=books)
     chosen, n_threes, n_pool = made["threes"], made["threes_fit"], made["pool"]
     x["threes"] = chosen

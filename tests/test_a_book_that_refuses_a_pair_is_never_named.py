@@ -78,7 +78,9 @@ def test_the_one_book_line_never_names_draftkings_for_it():
     ob = G.one_book([AST_O, STL_U], only)
     assert ob.get("none") and ob.get("refused") and not ob.get("book"), ob
     assert ob["words"].startswith("DraftKings won't take an over on assists beside an under on steals on one ticket"), ob
-    assert G.book_ranker(only)({"legs": [AST_O, STL_U]}) == 2
+    # (9 December 2026: the rank reads the marks, which read the league: FanDuel's 5.5 on an over at 4.5 is a
+    # harder number on a ladder the NBA pull buys, so FanDuel won't take it either. Unread without a league.)
+    assert G.book_ranker(only, None, "nba")({"legs": [AST_O, STL_U]}) == 2
     # a pair no book refuses is untouched: DraftKings named where it pays more
     reb = dict(AST_O, market="reb", line=4.5)
     idx2 = _index([("Derrick White", "reb", 4.5, "DraftKings", -110, -120), ("Derrick White", "reb", 4.5, "FanDuel", -125, -105),
@@ -99,7 +101,7 @@ def test_each_ticket_says_fanduels_and_draftkings_word():
     reb = dict(AST_O, market="reb", line=4.5, book="")
     idx2 = _index([("Derrick White", "reb", 4.5, "DraftKings", -110, -120), ("Derrick White", "reb", 5.5, "FanDuel", 120, -150),
                    ("Stephon Castle", "stl", 1.5, "DraftKings", 120, -140), ("Stephon Castle", "stl", 1.5, "FanDuel", 110, -160)])
-    m = G.main_books([reb, dict(STL_U, book="")], idx2)
+    m = G.main_books([reb, dict(STL_U, book="")], idx2, None, "nba")      # (the league: 9 December 2026)
     assert m["draftkings"]["ok"] is True and m["fanduel"]["ok"] is False and "doesn't list" in m["fanduel"]["why"], m
     assert G.main_books([AST_O], idx) == {}
     # labelled tickets and SGPX tickets carry it, quotes or none
@@ -131,7 +133,7 @@ def test_a_kept_sgpx_slot_is_priced_as_now():
         before = kept_file.read_text(encoding="utf-8")
         seen = []
 
-        def priced(tickets, books):
+        def priced(tickets, books, sport=None):
             for t in tickets:
                 t["one_book"] = {"words": "priced now"}
             seen.append(tickets)

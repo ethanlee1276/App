@@ -126,12 +126,18 @@ function bpRows(d, kind) {
    its number, ✗ it won't take it (two legs it refuses together, or a leg it lists at another number or not at all),
    ? not checked (a leg's price there isn't in our pull). Why, in the mark's title and, for a refusal, under the legs. */
 const BP_MAIN = [["fanduel", "FanDuel"], ["draftkings", "DraftKings"]];
+/* YOUR WAY AND A KINDER NUMBER, SAID ON THE CARD (9 December 2026; Ethan: "u can parlay some of the picks together
+   with the 'your way' feature on FanDuel so maybe note that on the parlays that can be used with that feature").
+   FanDuel's mark on a ticket its Your Way builds wears the name, and under the legs a line says how: Your Way sets
+   each leg's number on its own slip, or the book takes a leg at a number of its own that wins whenever ours does
+   (engine/gameparlays.main_books ``how``). A title is never seen on a phone; this line is. */
 function bpMainsHTML(t) {
   const m = (t && t.mains) || {};
   const marks = BP_MAIN.filter(([k]) => m[k]).map(([k, name]) => {
     const v = m[k], ok = v.ok === true ? "yes" : v.ok === false ? "no" : "unknown";
     return `<span class="bp-mb ${ok}" title="${escapeAttr(v.why || "")}"><b aria-hidden="true">${
-      ok === "yes" ? "✓" : ok === "no" ? "✗" : "?"}</b> ${name}<span class="sr-only">: ${escapeHtml(v.why || "")}</span></span>`;
+      ok === "yes" ? "✓" : ok === "no" ? "✗" : "?"}</b> ${name}${v.ok === true && v.how === "yourway"
+      ? ` <i class="bp-yw">Your Way</i>` : ""}<span class="sr-only">: ${escapeHtml(v.why || "")}</span></span>`;
   });
   return marks.length ? `<span class="bp-mains">${marks.join("")}</span>` : "";
 }
@@ -139,6 +145,12 @@ function bpRefusedHTML(t) {
   const m = (t && t.mains) || {};
   const said = BP_MAIN.filter(([k]) => m[k] && m[k].refused).map(([k]) => m[k].why);
   return said.length ? `<p class="bp-refused">${escapeHtml(said.join(". "))}.</p>` : "";
+}
+function bpWayHTML(t) {
+  const m = (t && t.mains) || {};
+  const said = BP_MAIN.filter(([k]) => m[k] && m[k].ok === true && (m[k].how === "yourway" || m[k].how === "kinder"))
+    .map(([k]) => m[k].why);
+  return said.length ? `<p class="bp-way">${escapeHtml(said.join(". "))}.</p>` : "";
 }
 function bpCardHTML(row, n, kind, sport) {
   const { e, t, g } = row;
@@ -168,6 +180,7 @@ function bpCardHTML(row, n, kind, sport) {
     <p class="bp-line">${t.take_words ? `Take it at <b>${escapeHtml(t.take_words)}</b> or better` : ""}${
       t.fair_words ? `${t.take_words ? " · " : ""}fair ${escapeHtml(t.fair_words)}` : ""}</p>
     ${ob.words ? `<p class="bp-book${ob.book ? " has" : ""}">${escapeHtml(ob.words)}</p>` : bpRefusedHTML(t)}
+    ${bpWayHTML(t)}
     ${against.length ? `<p class="bp-why">${e.tier === "strong" ? "One check against it" : "Against it"}: ${escapeHtml(against.join("; "))}.</p>` : ""}
     <div class="bp-acts"><span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [], mains: t.mains || null,
       what: `${size} · ${(t.legs || []).map(bpLegText).join(" + ")}` }) - 1}"></span>${
@@ -224,6 +237,7 @@ function bpSgpxCardHTML(row, n) {
     <p class="bp-line">${t.take_words ? `Take it at <b>${escapeHtml(t.take_words)}</b> or better` : ""}${
       t.fair_words ? `${t.take_words ? " · " : ""}fair ${escapeHtml(t.fair_words)}` : ""}</p>
     ${ob.words ? `<p class="bp-book${ob.book ? " has" : ""}">${escapeHtml(ob.words)}</p>` : bpRefusedHTML(t)}
+    ${bpWayHTML(t)}
     ${(t.caveats || []).length ? `<p class="bp-why">${escapeHtml(String(t.caveats[0]))}.</p>` : ""}
     <div class="bp-acts"><span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [], mains: t.mains || null,
       what: `${title} · ${(t.legs || []).map(bpLegText).join(" + ")}` }) - 1}"></span></div>
