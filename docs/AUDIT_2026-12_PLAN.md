@@ -114,7 +114,9 @@ phone reaches its jump row 1.6 screens down and its Edge picks 3.9: queued for t
 money panel above it is the owner's and the change is one of hierarchy.
 Then the brief's landscape keyboard (gate 1279): every form field focused with an iPhone's keyboard taking the foot
 of a phone on its side stands in view; the pass found Bet it and a player's peek letting the keys walk the page under
-them (the More sheet's fault again), and all three sheets now hold the keys through one helper (f163171a, e6441c49).
+them (the More sheet's fault again), and all three sheets now hold the keys through one helper (f163171a, e6441c49);
+a player's game log, his charts and the level-up card use it too (b81d5a28, 1fd956be). The first visit's tour is the
+one left (low).
 
 ---
 

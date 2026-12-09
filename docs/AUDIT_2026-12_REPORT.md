@@ -196,7 +196,9 @@ list changes; the test now reads it, 88dd8c0a. The plan's session note carries t
 * The brief's "content hidden under the landscape keyboard", measured: every form field with an iPhone's keyboard
   taking the foot of a phone on its side stands in view, none under the top bar. The pass found Bet it and a player's
   peek letting the keys walk the page under their scrims, the More sheet's fault again: all three now hold the keys
-  through one helper (f163171a, e6441c49), 4 bytes lighter on the first visit than the More sheet's fix alone.
+  through one helper (f163171a, e6441c49), 4 bytes lighter on the first visit than the More sheet's fix alone; a
+  player's game log, his charts and the level-up card use it too (b81d5a28, 1fd956be). Left, low: the first visit's
+  tour starts the keys on its own button but does not hold them (once a reader; its file has 34 bytes left).
 
 ## 5. The visual sweep's new checks
 
