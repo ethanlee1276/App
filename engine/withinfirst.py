@@ -171,6 +171,12 @@ def report(conn) -> list:
            "above our chance one tier down. +BE: hit rate less the price's break-even; WAP: less the market's fair. "
            "±: 95%.",
            f"  THE TEST (forward rows, every league pooled): {words}"]
+    # THE SWITCH, as the settle pass keeps it (`refresh`): what the board does now, whatever this read says.
+    kept = load()
+    out.append("  THE SWITCH (kept by the settle pass): " + (
+        f"on since {kept.get('read_on')}: the board's priced-above Top picks and Strong picks sit a tier down"
+        if kept.get("state") == "pass" else f"stays off (the test failed, {kept.get('read_on')})"
+        if kept.get("state") == "fail" else "off until the test passes"))
     fwd = [r for r in rows if str(r.get("day") or "") >= REGISTERED]
     if fwd:
         out += _block(f"== forward, from {REGISTERED} · every league", fwd)
@@ -190,7 +196,7 @@ def report(conn) -> list:
                                 f"{_pts(part['above'].get('wap_be'))} (diff {_pts(d, ci)})")
             if line:
                 out.append(f"  {sport}: " + " · ".join(line))
-    if len(out) == 2:
+    if len(out) == 3:
         out.append("  no settled one-board rows")
     return out
 

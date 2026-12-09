@@ -84,6 +84,22 @@ def test_the_first_read_past_the_sample_decides_it_and_it_stands():
         _fresh()
 
 
+def test_the_read_says_what_the_switch_does_now():
+    _fresh()
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            conn = _journal(d, forward_rows=0)
+            said = lambda: "\n".join(WF.report(conn))           # noqa: E731
+            assert "THE SWITCH (kept by the settle pass): off until the test passes" in said()
+            WF.save({"state": "pass", "words": "pass: …", "at": "2026-12-20", "read_on": "2026-12-20"})
+            assert "THE SWITCH (kept by the settle pass): on since 2026-12-20" in said()
+            WF.save({"state": "fail", "words": "fail: …", "at": "2026-12-20", "read_on": "2026-12-20"})
+            assert "stays off (the test failed, 2026-12-20)" in said()
+            conn.close()
+    finally:
+        _fresh()
+
+
 def _row(player, tier, above, prob, strength=1.0):
     r = {"player": player, "tier": tier, "tier_label": likelyboard.TIER_LABEL[tier], "model_prob": prob,
          "matchup_strength": strength}
