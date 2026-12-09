@@ -6988,6 +6988,13 @@ function renderLivePicks() {
         Stat lines and scores update every few seconds while a game runs, from the
         same feed the game cards read; every bet settles officially against ingested
         final results overnight.`, "", 0, "edge");
+  /* FOLDED AS IT IS DRAWN (9 December 2026, the visual audit's layout shift on the Live tab). The page folds a long
+     heading's line behind "why?" and a long note behind "more" in its settle pass, on the next animation frame; this
+     panel is drawn again whenever a board, the scoreboard or the report read lands, and a draw that came in a frame's
+     own turn was painted whole first, then folded: each heading 132 px, then 21, and every panel under it jumping
+     110 px (0.09 to 0.11 on a phone with the read 0.4 to 0.9 s behind the tab, 0.002 at most once folded here). The
+     settle pass still runs and finds these done. */
+  if (typeof enhanceSectionSubs === "function") enhanceSectionSubs(host, true);
   // A followed game's numbers tick to their new value on each draw (visuals.js mountLiveTicks).
   if ((rlHTML || (sg && sg.html)) && typeof mountLiveTicks === "function") mountLiveTicks(host);
 }
