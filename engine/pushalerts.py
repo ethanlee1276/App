@@ -372,9 +372,13 @@ def due(state: dict, web: Path = WEB, today: _dt.date | None = None) -> list[dic
         if key not in sent:
             u = night["net_u"]
             push = f"–{night['p']}" if night.get("p") else ""
+            # THE NIGHT'S PARLAYS AND SGPX (9 December 2026; digest.night_parts): under the picks' line, the game's own
+            # parlays and the SGPX tickets graded that same night, each its record and its units.
+            parts = digest.parts_words(digest.night_parts(night["date"], web))
             out.append({"id": key, "kind": "settled", "league": "",
                         "title": f"Last night: {night['w']}–{night['l']}{push}, {'+' if u >= 0 else '−'}{abs(u):.1f}u",
-                        "body": "Every pick graded at the price we took it. The record is free to read.",
+                        "body": (f"{parts}. Every bet graded at the price we took it." if parts
+                                 else "Every pick graded at the price we took it. The record is free to read."),
                         "url": "/#record"})
     pick = potd_due(sent, web, today)
     if pick:

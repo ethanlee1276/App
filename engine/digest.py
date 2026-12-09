@@ -328,6 +328,51 @@ def last_night(web: Path = WEB) -> dict | None:
             "net_u": round(sum(float(e.get("net_u", 0) or 0) for e in night), 2)}
 
 
+#: THE NIGHT'S PARLAYS AND SGPX (9 December 2026). The owner, over the morning alert ("Last night: 30–19, +0.9u"):
+#: "these notifications should also include a record from the same game parlays and same game parlay X's and all that
+#: shit from that date. Because I know the parlays from last night from NBA made a lot of units or money, and it's not
+#: being shown in this notification". The night's line is the picks' (the feed's settle_recap, above); the game's own
+#: parlays and the SGPX tickets are graded on the Record, each family day by day at the price we took
+#: (record.json ``everything``: engine/ledger), and the alert and the email carry that same day's lines beside it.
+#: 8 December read: game parlays 31–90, +24.56u; SGPX 10–32, −14.14u.
+PARTS = (("game_parlays", "Game parlays"), ("sgpx", "SGPX"))
+
+
+def night_parts(date, web: Path = WEB) -> list[dict]:
+    """``[{"key", "label", "w", "l", "p", "net_u"}]``: each family in PARTS the Record graded on ``date``, in that
+    order, off the record's small head (record_head.json) and else the record itself; [] for a night with none."""
+    if not date:
+        return []
+    rec = _load(Path(web) / "data" / "record_head.json")
+    if not isinstance(rec.get("everything"), dict):
+        rec = _load(Path(web) / "data" / "record.json")
+    every = rec.get("everything") if isinstance(rec.get("everything"), dict) else {}
+    out = []
+    for key, label in PARTS:
+        fam = every.get(key) if isinstance(every.get(key), dict) else {}
+        for d in fam.get("curve") or []:
+            if not isinstance(d, dict) or str(d.get("date") or "") != str(date):
+                continue
+            try:
+                w, l, p = int(d.get("w") or 0), int(d.get("l") or 0), int(d.get("p") or 0)
+                u = round(float(d.get("day_u") or 0), 2)
+            except (TypeError, ValueError):
+                break
+            if w or l:
+                out.append({"key": key, "label": label, "w": w, "l": l, "p": p, "net_u": u})
+            break
+    return out
+
+
+def parts_words(parts: list) -> str:
+    """"Game parlays 31–90, +24.6u · SGPX 10–32, −14.1u": the night's families, units to one place."""
+    def one(x):
+        u = float(x.get("net_u") or 0)
+        push = f"–{x['p']}" if x.get("p") else ""
+        return f"{x['label']} {x['w']}–{x['l']}{push}, {'+' if u >= 0 else '−'}{abs(u):.1f}u"
+    return " · ".join(one(x) for x in parts or [])
+
+
 # --- the two messages --------------------------------------------------------
 
 def _price(odds) -> str:
@@ -410,12 +455,16 @@ def nightly(web: Path = WEB, token: str = "") -> dict | None:
     line = f"{rec['w']}-{rec['l']}" + (f"-{rec['p']}" if rec["p"] else "")
     sign = "+" if net >= 0 else ""
     subject = f"Last night: {line}, {sign}{net}u"
-    text = (f"{line}, {sign}{net}u.\n\n"
+    # …and the night's game parlays and SGPX tickets, off the Record (night_parts)
+    parts = parts_words(night_parts(rec["date"], web))
+    text = (f"{line}, {sign}{net}u.\n"
+            + (f"{parts}.\n" if parts else "") + "\n"
             "Every one of those is journaled at the price it was published "
             "at, graded against the close as well as the result — including "
             f"the ones that lost.\n\n{SITE}/record\n")
     body = (f'<p style="font-size:22px"><b>{_esc(line)}</b> '
             f'<b>{_esc(sign + str(net))}u</b></p>'
+            + (f"<p><b>{_esc(parts)}</b></p>" if parts else "") +
             "<p>Every one of those is journaled at the price it was published "
             "at and graded against the close as well as the result — "
             "including the ones that lost.</p>"
