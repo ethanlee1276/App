@@ -15,6 +15,14 @@ The owner is Zeno in anything a reader sees. Nothing in this file is reader copy
 built and tested (`homecheck.py scoreboard`, engine/scoreboard.py; docs/RUN_NEXT.md 00v, step 1106): waiting on its
 paste. Next: the three shadow logs, each pre-registered below before it logs a row.
 
+**Session 1, night.** Section 1 built and pushed: the scoreboard, the shadow book (S1 Likely POTD, S2 gap log), the
+desk's ticket prices (S3), the gap test, the census split, the ranks check, `mapcheck --summary`. Section 2 under
+way: the sweep instrument (rendercheck.py --sweep), its fixture board, the pinned every-phone test and the nightly
+WebKit job; fixes for the signed-out desktop bar, the page's floor (layout shift) and a thumb's reach on a touch
+screen; docs/VISUAL_AUDIT_2026-12.md. Interrupted (rightly) by three reports from the owner, fixed and pushed the same
+night (below, "Found along the way"). Next: finish section 2's write-up and commits, then section 3
+(docs/SPEED_2026-12.md), then section 4 sport by sport.
+
 ---
 
 ## 0. What was in flight, and where it stopped
@@ -157,6 +165,18 @@ prices card (the newest open tickets with no price, each with its legs; POST /ap
 `parlayledger.record_quote` and reopens a ticket graded at our own price). The scoreboard keeps a quoted ticket's
 units apart from one graded at our take price. The by-book tax table is read once a book has 30 quoted tickets.
 Harvesting prices from uploaded slips is section 5's.
+
+## Found along the way: the owner's reports, and what is still open
+
+Each report is fixed the night it comes in where it can be, and listed here either way, so nothing waits in a chat.
+
+| Reported (8 Dec) | What was done | Still open |
+|---|---|---|
+| DraftKings won't take an assists over beside a steals under on one ticket (Derrick White over assists, Stephon Castle under steals); FanDuel took the same two | engine/parlays.REFUSED_PAIRS: the pair is DraftKings' alone, inside one game. No ticket is killed for it; the one-book line never names DraftKings for it (FanDuel where it has every leg, "Not DraftKings: it won't take ..."), kept SGPX slots are priced as now each build, Bet it never offers DraftKings for it, and the Sim Games builder says so (539ae7d8) | Does DraftKings refuse it across two games in one SGPx? Assumed not (each game's SGP is its own) until a ticket says otherwise |
+| Every ticket should say whether FanDuel and DraftKings take it, before a reader tries | gameparlays.main_books: ✓ every leg listed at its number, ✗ a pair the book refuses or a leg it lists at another number or not at all, ? not checked; in each card's corner on Best Parlays, the game report's parlays and the Simple view (539ae7d8, 8ab44b75) | ✓ means the book lists every leg at its number, not that its same-game builder will combine them: the books publish no list of the pairs they refuse. Each new refusal goes into REFUSED_PAIRS with the books that refuse it. A desk button to log "this book refused this ticket" (so refusals are collected, not remembered) is not built |
+| Steals under beside blocks under "can't be parlayed" (earlier the same day) | Every book, any games (3c7f3482, kept as REFUSED_PAIRS' first row) | Which book refused it? If only one, the row narrows to it, and FanDuel or DraftKings tickets come back |
+| Show the SGPX tickets in the Simple view, first | engine/simplefeed.sgpx; each league's best SGPX ticket leads the feed, then its best parlay, then its best pick; an SGPX chip (8ab44b75) | The record's parlay and SGPX units are graded at our own take price (fair + 5%), not a book's: their ROI is high by construction (section 5, S3 measures real prices). Their hit rates are real |
+| Other sports: anything like the refused pair? | Every builder (game parlays, SGPX, two-leg, the Sim Games builder) reads the one table, in every league; the slip check reads its every-book rows | No refusal reported outside basketball. None is known; none is invented |
 
 ## Measured and refused before this audit (do not re-run)
 
