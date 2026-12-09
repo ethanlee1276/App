@@ -12,10 +12,11 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (05:30Z, newest): TWO MORE READ-ONLY COMMANDS in 00w, the bug scan (`python3 -m engine.bugscan --hours
+9 December (05:30Z, newest): THREE MORE READ-ONLY COMMANDS in 00w, the bug scan (`python3 -m engine.bugscan --hours
 24`: every fit store not refitted in 35 days, and the sim build's warnings) and the boards against themselves
 (`engine.contradictions` for college basketball, the NBA and the NFL: the picks the heartbeat counts as contradicting
-the board's own numbers). 00w is twenty read-only commands; run them with 00v and paste them back. New on the site, nothing to run: the UFC page leads with its record
+the board's own numbers), and `crossed` (H23: whether the picks posted against their own projection win less above
+their price). 00w is twenty-one read-only commands; run them with 00v and paste them back. New on the site, nothing to run: the UFC page leads with its record
 line and says how far one standard error swings it on 46 fights, and every product line under 100 settled says the
 same ("Not proven yet: ... one standard error is ±Xu"). The visual sweep now also reads emoji and markup leaks, faint
 icons in the light theme, the keyboard's focus and traps, and drift between pages (docs/VISUAL_AUDIT_2026-12.md).
@@ -1060,6 +1061,14 @@ under even, the NFL 2 report reads arguing with a pick. This names every one of 
 
 ```
 cd /srv/qellys && for lg in cbb nba nfl; do sudo -u qellys nice -n 19 python3 -m engine.contradictions --sport $lg --all; done > /tmp/contradictions.txt 2>&1; echo "exit $?"; cat /tmp/contradictions.txt
+```
+
+And whether those picks do worse (step 1128, H23): every settled pick whose own projection sits on the other side of
+its line against the rest, by how often each beats its price's break-even, forward from 9 December (the test, at 300
+decided crossed picks) and the history by league and category as description. Read-only, seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py crossed > /tmp/crossed.txt 2>&1; echo "exit $?"; cat /tmp/crossed.txt
 ```
 
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)

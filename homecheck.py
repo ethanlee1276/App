@@ -1575,6 +1575,24 @@ def stories(conn=None, where=None) -> list:
     return _sr.report(where if where is not None else _gate.FULL_DIR)
 
 
+def crossed(conn=None) -> list:
+    """CROSSED (H23 in docs/AUDIT_2026-12_PLAN.md): the settled picks whose own projection sits on the other side of
+    their line (the board's PROJECTION contradiction, engine/contradictions) against the rest, the pre-registered
+    forward test's state, and history by league and category as description (engine/crossedread). Read-only; its own
+    command, not part of `all`."""
+    from engine import crossedread as _cr
+    own = conn is None
+    if own:
+        conn, why = _journal_ro()
+        if conn is None:
+            return [f"CROSSED: {why}"]
+    try:
+        return _cr.report(conn)
+    finally:
+        if own:
+            conn.close()
+
+
 def shapes(conn=None, where=None) -> list:
     """SHAPES (H3 in docs/AUDIT_2026-12_PLAN.md; the audit's 4.4) for the NFL's counts: the board's normal against a
     negative binomial of the same mean and spread at the half-point lines, held out by season, on the cached weekly
@@ -1667,6 +1685,8 @@ CHECKS = {
                          "of their length", False),
     "shapes": (shapes, "SHAPES: H3, the NFL's counts on a negative binomial against the board's normal, "
                        "held out by season", False),
+    "crossed": (crossed, "CROSSED: H23, the picks whose own projection sits on the other side of their line, "
+                         "against the rest", False),
 }
 
 

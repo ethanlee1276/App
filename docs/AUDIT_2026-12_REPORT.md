@@ -42,7 +42,8 @@ What they say:
 first build: college basketball 12 picks whose own projection sits on the other side of their line and 5 laid at
 minus money that our chance puts under even; the NBA 5 props carrying two chances for one bet and 4 under even; the
 NFL 2 report reads arguing with a pick. Each is a thing a reader sees the site say against itself. The command that
-names them is in 00w (step 1127).
+names them is in 00w (step 1127), and whether the picks posted against their own projection also win less above
+their price is H23, registered before its read was built (`crossed`, step 1128).
 
 ## 2. What is up (not proven yet: no interval clear of zero)
 
@@ -171,9 +172,9 @@ docs/VISUAL_AUDIT_2026-12.md.
 ## 6. What waits on the box
 
 Everything measured waits on one paste: docs/RUN_NEXT.md **00v** (four commands: `scoreboard`, `shadow`, `gaptest`,
-`ranks`) and **00w** (twenty read-only commands: `withinfirst`, `tickets`, `signals`, `blend`, `newslag`,
+`ranks`) and **00w** (twenty-one read-only commands: `withinfirst`, `tickets`, `signals`, `blend`, `newslag`,
 `scripts`, `shrink`, `residual`, `closes`, `ratings`, `altitude`, `crews`, `longshots`, `losepaths`, `stories`,
-`shapes`, the bug scan and the boards' contradictions). Each is one line, read-only, seconds to a minute, and the owner's desk shows them with a
+`shapes`, `crossed`, the bug scan and the boards' contradictions). Each is one line, read-only, seconds to a minute, and the owner's desk shows them with a
 Copy button under "Commands waiting for you". Every measured claim in the plan reads from them, and the fix lists go
 in the order their numbers give, H8 first.
 

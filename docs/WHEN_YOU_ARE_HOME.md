@@ -29553,6 +29553,7 @@ Each prints what it measured and changes nothing. Run on the box as
 - `python3 homecheck.py shapes` — SHAPES: H3, the NFL's counts (receptions, carries, attempts, completions, tackles plus assists) on a negative binomial against the board's normal of the same mean and spread, at the half-point lines around each player's projection, each season judged by the ones before it, on the cached weekly stats (step 1125, docs/RUN_NEXT.md 00w)
 - `python3 -m engine.bugscan --hours 24` — BUG SCAN: crashes on readers' screens, the builds' warnings (the sim build's among them since 9 December 2026), boards gone stale in season, and every fit store in data/models not rewritten in 35 days, oldest first (step 1126, docs/RUN_NEXT.md 00w)
 - `python3 -m engine.contradictions --sport cbb --all` — THE BOARD AGAINST ITSELF: every pick a league's board posts that its own numbers argue with (a projection across the line, a minus-money pick under even, one prop at two chances, a report read against a pick, the sim against a pick), named; run for cbb, nba and nfl (step 1127, docs/RUN_NEXT.md 00w)
+- `python3 homecheck.py crossed` — CROSSED: H23, the settled picks whose own projection sits on the other side of their line (the boards' PROJECTION contradiction) against the rest, by +BE, forward from 9 December 2026, with history by league and category as description (step 1128, docs/RUN_NEXT.md 00w)
 
 Only if `homecheck.py nba` finds wrong season labels (this one changes the
 history database; run it once without `--apply` first, it prints what it
