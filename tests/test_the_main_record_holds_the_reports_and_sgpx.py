@@ -235,6 +235,47 @@ def test_the_page_and_the_masthead_read_the_same_record():
     assert "everythingTotals(base, rec.everything)" in st
 
 
+
+def _masthead(rec):
+    """The masthead's line (renderStandingRecord) for a record, as its HTML, or None without node."""
+    if not shutil.which("node"):
+        return None
+    body = (STUBS + "const els = { 'standing-record': { innerHTML: '' }, 'mb-rec': { textContent: '', classList: "
+            "{ toggle() {} } } }; const document = { getElementById: (id) => els[id] }; let REC = null;"
+            "const loadRecordOnce = async () => REC;"
+            "const signedPct = (x) => trueMinus(`${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}%`);\n"
+            + _const("EVERYTHING_PARTS") + _fn("everythingTotals") + _fn("recFloor") + _fn("fmtRoi")
+            + "async " + _fn("renderStandingRecord"))  # _fn finds it from "function", past its "async"
+    path = os.path.join(tempfile.mkdtemp(), "m.js")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(body + f"\nREC = {json.dumps(rec)};\n"
+                 "renderStandingRecord().then(() => process.stdout.write(els['standing-record'].innerHTML));")
+    out = subprocess.run(["node", path], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-600:]
+    return _text(out.stdout)
+
+
+def test_its_parlays_and_sgpx_say_they_are_at_our_take_price():
+    """The December audit's section 11 (9 December 2026): "Parlay and SGPX units carry the 'graded at our take price'
+    label until real quotes back them." Their units are our fair price plus 5%, not a book's, so the total holding
+    them says so on its tile, and the masthead's promise ("every pick journaled at its real book price") says which
+    part is not. A total with no parlay or SGPX in it says nothing of the kind."""
+    page = _text(_node(BODY, "recordRibbonsHTML(a.rec, a.ov, [], { parts: true })",
+                       {"rec": {"everything": PARTS}, "ov": STAKED}))
+    if page is None:
+        return
+    assert "SGPX +6.0u · parlays and SGPX at our take price" in page, page
+    own = {"report_own": PARTS["report_own"]}
+    plain = _text(_node(BODY, "recordRibbonsHTML(a.rec, a.ov, [], { parts: true })",
+                        {"rec": {"everything": own}, "ov": STAKED}))
+    assert "take price" not in plain, plain
+    top = _masthead({"overall": STAKED, "everything": PARTS})
+    assert ("Every pick journaled at its real book price and graded in public; the parlays and SGPX at our take "
+            "price.") in top, top
+    assert "+25.60u on 144.0u staked" in top, "the same total as the Record's"
+    assert "graded in public." in _masthead({"overall": STAKED, "everything": own})
+    assert "graded in public." in _masthead({"overall": STAKED}), "no parts, the promise as it was"
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:

@@ -189,7 +189,8 @@ def test_the_page_says_each_part_and_lists_the_tickets():
     assert "<tix>BOS at NYK|2.5</tix>" in day and "<tix>sgpx_props · BOS at NYK, DEN at LAL|-1</tix>" in day, day
     assert got["few"] == '<div class="rec-list"><tix>BOS at NYK|2.5</tix></div>', got["few"]
     assert "Show the day’s 7 picks</span>" in got["picks"], "a day of picks alone says picks"
-    assert "SGPX parlays (1 unit a ticket)" in got["sub"]
+    # Their units are at our take price, and the switch's line says so (the December audit's section 11, 9 Dec 2026).
+    assert "SGPX parlays (1 unit a ticket, at our take price)" in got["sub"]
 
 
 if __name__ == "__main__":

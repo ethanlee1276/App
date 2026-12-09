@@ -182,7 +182,7 @@ def test_the_switch_has_a_third_book():
     assert got["report"][2] == ["report", "true", "Report picks"], got["report"]
     # …and their tickets since 8 December 2026 (test_the_report_calendar_carries_its_parlays).
     assert got["reportSub"] == ("— units by day, every pick our game reports posted (0.1 unit each), each game’s parlays "
-                                "and the SGPX parlays (1 unit a ticket); tap a day for its picks and parlays"), \
+                                "and the SGPX parlays (1 unit a ticket, at our take price); tap a day for its picks and parlays"), \
         got["reportSub"]
     assert got["reportMonth"] == "2026-11"
     assert got["noReport"] == [["edge", "true", "Edge bets"], ["likely", "false", "Most Likely"]], \
@@ -193,7 +193,7 @@ def test_the_switch_has_a_third_book():
                                "still waiting on a result, the oldest from Nov 28."), got["december"]
     assert got["opensOnReport"] == "report", "unchosen, the calendar opens on the book with days"
     assert got["words"] == {"word": "Report picks", "sub": "every pick our game reports posted (0.1 unit each), each "
-                            "game’s parlays and the SGPX parlays (1 unit a ticket)", "one": "report pick or parlay",
+                            "game’s parlays and the SGPX parlays (1 unit a ticket, at our take price)", "one": "report pick or parlay",
                             "tap": "picks and parlays"}, got["words"]
 
 

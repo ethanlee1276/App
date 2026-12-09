@@ -12,7 +12,9 @@ FN = APP[APP.index("function recordRibbonsHTML("):APP.index("\nfunction zenoWhoH
 
 
 def test_every_tile_leads_with_its_units_and_says_its_roi_under_them():
-    assert "tile(k, wl(ev), units(u), tone(u), `${roiBig(roi)} · ${ev.settled} graded · ${bits}`" in FN
+    # The main record's line ends with what is at our take price since 9 December 2026 (the December audit's
+    # section 11; tests/test_the_main_record_holds_the_reports_and_sgpx.py reads its words).
+    assert "tile(k, wl(ev), units(u), tone(u), `${roiBig(roi)} · ${ev.settled} graded · ${bits}${tk && ` · ${tk}`}`" in FN
     assert "tile(lead, wl(ov), units(u), tone(u),\n             `${roiBig(roi)} · ${ov.settled} settled${tracked}`" in FN
     # The Edge picks alone, Most Likely and the record as placed are the Record page's rows since 8 December 2026,
     # units first there too (record.js recordTableHTML), and Most Likely's hit rate in its return column.

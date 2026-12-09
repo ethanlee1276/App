@@ -189,6 +189,19 @@ def test_the_changelog_says_it():
     assert "The Record page in tabs, one number on top" in titles, titles
 
 
+
+def test_the_parlays_and_sgpx_say_they_are_at_our_take_price():
+    """The December audit's section 11 (9 December 2026): "Parlay and SGPX units carry the 'graded at our take price'
+    label until real quotes back them." The hero's line says it once, and the two parts say it on their own rows."""
+    got = _summary(REC_FIX, STAKED)
+    if got is None:
+        print("  SKIP node not installed")
+        return
+    i = got.index('<div class="rec-hero"')
+    assert "parlays and SGPX at our take price" in _text(got[i:got.index("</div>", i)])
+    main = _text(got[got.index("In our record"):got.index('<details class="rec-also"')])
+    assert main.count("at our take price, not a book\u2019s") == 2, main
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for fn in fns:

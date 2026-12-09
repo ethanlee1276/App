@@ -16323,6 +16323,9 @@ async function renderStandingRecord() {
      stake with the game reports' own picks, every game's parlays and the SGPX tickets, so the two never disagree. */
   const base = (rec && rec.overall) || {};
   const o = { ...base, ...((rec && rec.everything && everythingTotals(base, rec.everything)) || {}) };
+  // Its parlays and SGPX are graded at our take price, and the promise under it says so (EVERYTHING_PARTS).
+  const tk = rec && rec.everything && EVERYTHING_PARTS.some(([k, , t]) => t && Number((rec.everything[k] || {}).settled) > 0)
+    ? "; the parlays and SGPX at our take price" : "";
   if (!o.settled) {
     // Nothing graded yet. Say so rather than printing 0.0% — a zero here
     // reads as "we broke even", which is a claim, and this has none to make.
@@ -16347,7 +16350,7 @@ async function renderStandingRecord() {
     <span class="lbl">Record</span>
     <b>${wl}</b>
     <span>${o.settled} settled · ${need} needed before the ROI means anything${o.open ? ` · ${o.open} open` : ""}</span>
-    <span>Every pick journaled at its real book price and graded in public.</span>`;
+    <span>Every pick journaled at its real book price and graded in public${tk}.</span>`;
     const brief = document.getElementById("mb-rec");
     if (brief) {
       brief.textContent = `${o.wins || 0}-${o.losses || 0}${o.pushes ? `-${o.pushes}` : ""}  ·  ${o.settled} of ${need}`;
@@ -16363,7 +16366,7 @@ async function renderStandingRecord() {
     <span class="lbl">Record</span>
     <b class="${neg ? "neg" : ""}">${wl}</b>
     <span>${o.settled} settled${o.open ? ` · ${o.open} open` : ""}</span>
-    <span>Every pick journaled at its real book price and graded in public.</span>`;
+    <span>Every pick journaled at its real book price and graded in public${tk}.</span>`;
   // The one-line version carries the same claim. Filled from the same
   // object, so the two can never disagree — the full masthead and the
   // brief one are two renderings of one fact, not two facts.
@@ -30833,8 +30836,11 @@ function sameTally(a, b) {
    too." What the game reports and the SGPX post beyond the record a page leads with, as the export keeps them
    (ledger.everything_parts): the report picks no board holds (a card pick is a Most Likely pick too, counted
    there once), every game's parlays, and the SGPX tickets, each ticket at one unit as its card counts it. */
-const EVERYTHING_PARTS = [["report_own", "game reports’ own picks"], ["game_parlays", "game parlays"],
-                          ["sgpx", "SGPX"]];
+const EVERYTHING_PARTS = [["report_own", "game reports’ own picks"], ["game_parlays", "game parlays", 1],
+                          ["sgpx", "SGPX", 1]];
+/* AT OUR TAKE PRICE (the December audit's section 11: "Parlay and SGPX units carry the 'graded at our take price'
+   label until real quotes back them"). The parts marked 1 are graded at our fair price plus 5%, not a book's, so a
+   total holding any says so beside it (recordRibbonsHTML, renderStandingRecord). */
 
 /* The record `base` and those parts as one tally — W-L, units, units at risk, ROI — or null when no part has a
    graded bet. Every number is a plain sum of the parts', so the tile adds up to what it lists. */
@@ -30917,11 +30923,14 @@ function recordRibbonsHTML(rec, ov, recent, opts) {
       .filter(([, t]) => t && Number(t.settled) > 0)
       .map(([w, t]) => `${w} ${units(Number(t.net_units || 0))}`).join(" · ");
     const k = (rec || {}).everything_label || "Our record · picks, game reports, parlays and SGPX";
+    const tk = EVERYTHING_PARTS.some(([pk, , t]) => t && Number(((evParts || {})[pk] || {}).settled) > 0)
+      ? "parlays and SGPX at our take price" : "";
     tiles.push(f.thin ? thinTile(k, ev, f, "")
-      : tile(k, wl(ev), units(u), tone(u), `${roiBig(roi)} · ${ev.settled} graded · ${bits}`, "", rate(ev),
-             roiRing(roi)));
-    rows.push({ k: "ev", t: ev, f, name: k }, { k: "base", t: evBase, name: baseWord });
-    EVERYTHING_PARTS.forEach(([pk, w]) => rows.push({ k: "part", t: (evParts || {})[pk], name: w }));
+      : tile(k, wl(ev), units(u), tone(u), `${roiBig(roi)} · ${ev.settled} graded · ${bits}${tk && ` · ${tk}`}`, "",
+             rate(ev), roiRing(roi)));
+    rows.push({ k: "ev", t: ev, f, name: k, note: tk }, { k: "base", t: evBase, name: baseWord });
+    EVERYTHING_PARTS.forEach(([pk, w, t]) => rows.push({ k: "part", t: (evParts || {})[pk], name: w,
+                                                        note: t ? "at our take price, not a book’s" : "" }));
   }
   const lead = ev && ev.settled
     ? (staked ? "The picks we stake · on their own" : String(ov.label || "Edge picks · graded in public")

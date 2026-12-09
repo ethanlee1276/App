@@ -5258,7 +5258,7 @@ function recCalBook(book) {
   /* …AND THEIR PARLAYS (8 December 2026; Ethan: "make sure the units from the sgp and sgpx are being put on the
      calander too, not just the specific picks"): each game's parlays and the SGPX tickets, at a unit a ticket
      (ledger.report_calendar). */
-  if (book === "report") return { word: "Report picks", sub: "every pick our game reports posted (0.1 unit each), each game’s parlays and the SGPX parlays (1 unit a ticket)", one: "report pick or parlay", tap: "picks and parlays" };
+  if (book === "report") return { word: "Report picks", sub: "every pick our game reports posted (0.1 unit each), each game’s parlays and the SGPX parlays (1 unit a ticket, at our take price)", one: "report pick or parlay", tap: "picks and parlays" };
   return { word: "Edge bets", sub: "edge book only", one: "edge bet", tap: "bets" };
 }
 
