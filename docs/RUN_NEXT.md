@@ -941,6 +941,16 @@ don't. Nothing on the board changes. Read-only; a few minutes (a fit per league)
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py residual > /tmp/residual.txt 2>&1; echo "exit $?"; cat /tmp/residual.txt
 ```
 
+And which picks the price moves toward before the close (step 1118, H15's first half, method 5): per league, a model
+of "the closing price on our side was shorter than the one we took", from what each pick knew when it posted (how far
+our chance sat from the market's, the market's own, the hours to the start, the side, the vig we paid), fitted before
+9 December and judged after. It prints how well it sorts the moves (AUC) and, for the third it rates likeliest, the
+average CLV and wins above price. If it can tell, the next step is timing posts by it (bettiming). Read-only, seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py closes > /tmp/closes.txt 2>&1; echo "exit $?"; cat /tmp/closes.txt
+```
+
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)
 
 The December audit (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1) starts from one table, and nothing is tuned before

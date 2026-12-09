@@ -115,12 +115,12 @@ def _solve(a: list, b: list) -> list:
     return [m[i][n] / m[i][i] if abs(m[i][i]) > 1e-12 else 0.0 for i in range(n)]
 
 
-def scaler(xs: list) -> list:
-    """Each column's (mean, sd) on the fit rows: columns 0 to 2 (the intercept and the two chances) untouched."""
+def scaler(xs: list, keep: int = 3) -> list:
+    """Each column's (mean, sd) on the fit rows; the first ``keep`` (here the intercept and the two chances) untouched."""
     d = len(xs[0])
     out = []
     for j in range(d):
-        if j <= 2:
+        if j < keep:
             out.append((0.0, 1.0))
             continue
         col = [x[j] for x in xs]
@@ -134,18 +134,23 @@ def _scaled(x: list, sc: list) -> list:
     return [(v - mu) / sd for v, (mu, sd) in zip(x, sc)]
 
 
-def fit(rs: list, penalty: float = PENALTY, iters: int = 25) -> dict:
-    """Penalised logistic regression by Newton's method, MONOTONE coefficients held at zero or above (a negative one is
-    fixed at zero and the rest refitted). ``{"b": [...], "scale": [...], "n"}``."""
+def fit(rs: list, penalty: float = PENALTY, iters: int = 25, monotone: tuple = MONOTONE, keep: int = 3,
+        start: list | None = None, label: str = "won") -> dict:
+    """Penalised logistic regression by Newton's method, the ``monotone`` coefficients (MONOTONE) held at zero or
+    above (a negative one is fixed at zero and the rest refitted); the first ``keep`` columns are not standardised.
+    ``label`` is each row's outcome key. ``{"b": [...], "scale": [...], "n"}``. engine/closeread fits its own with it."""
     xs = [r["x"] for r in rs]
-    sc = scaler(xs)
+    sc = scaler(xs, keep)
     zs = [_scaled(x, sc) for x in xs]
-    ys = [1.0 if r["won"] else 0.0 for r in rs]
+    ys = [1.0 if r[label] else 0.0 for r in rs]
     d, n = len(zs[0]), len(zs)
     fixed: set = set()
-    b = [0.0] * d
-    b[1] = 1.0                                               # start at our chance as it is
-    for _round in range(len(MONOTONE) + 1):
+    if start is not None:
+        b = list(start)
+    else:
+        b = [0.0] * d
+        b[1] = 1.0                                           # start at our chance as it is
+    for _round in range(len(monotone) + 1):
         for _ in range(iters):
             g = [0.0] * d
             h = [[0.0] * d for _ in range(d)]
@@ -175,7 +180,7 @@ def fit(rs: list, penalty: float = PENALTY, iters: int = 25) -> dict:
             b = [bj - sj for bj, sj in zip(b, step)]
             if max(abs(s) for s in step) < 1e-7:
                 break
-        neg = [i for i in MONOTONE if i not in fixed and b[i] < 0]
+        neg = [i for i in monotone if i not in fixed and b[i] < 0]
         if not neg:
             break
         for i in neg:

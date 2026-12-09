@@ -1466,6 +1466,24 @@ def residual(conn=None) -> list:
             conn.close()
 
 
+def closes(conn=None) -> list:
+    """CLOSES (H15's first half in docs/AUDIT_2026-12_PLAN.md; method 5 of docs/METHODS_2026-12.md): a model per
+    league of which picks the price moves toward by the close, from what each pick knew when posted, fitted before
+    9 December 2026 and judged after, with each third's CLV and wins above price (engine/closeread). Read-only; its own
+    command, not part of `all`."""
+    from engine import closeread as _cr
+    own = conn is None
+    if own:
+        conn, why = _journal_ro()
+        if conn is None:
+            return [f"CLOSES: {why}"]
+    try:
+        return _cr.report(conn)
+    finally:
+        if own:
+            conn.close()
+
+
 def newslag(conn=None) -> list:
     """NEWS LAG (H16's first half in docs/AUDIT_2026-12_PLAN.md; method 6 of docs/METHODS_2026-12.md): after each OUT
     or DOUBTFUL filing we saw, how long until each teammate's line moved, per league and market (engine/newslag), on
@@ -1534,6 +1552,8 @@ CHECKS = {
                        "next game from a rate shrunk to the position's", False),
     "residual": (residual, "RESIDUAL: H12's first half, a small learner per league on what "
                            "our chance misses", False),
+    "closes": (closes, "CLOSES: H15's first half, which picks the price moves toward by the "
+                       "close", False),
 }
 
 
