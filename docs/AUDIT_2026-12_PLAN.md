@@ -112,6 +112,9 @@ the press; an iPhone has none for a page's element). The court and the rink now 
 every redraw (d6b877a7, its test's control showing the old way lose full screen at the poll). A game page on a 390
 phone reaches its jump row 1.6 screens down and its Edge picks 3.9: queued for the owner (DESIGN_QUEUE), since the
 money panel above it is the owner's and the change is one of hierarchy.
+Then the brief's landscape keyboard (gate 1279): every form field focused with an iPhone's keyboard taking the foot
+of a phone on its side stands in view; the pass found Bet it and a player's peek letting the keys walk the page under
+them (the More sheet's fault again), and all three sheets now hold the keys through one helper (f163171a, e6441c49).
 
 ---
 

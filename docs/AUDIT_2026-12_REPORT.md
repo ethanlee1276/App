@@ -178,7 +178,7 @@ list changes; the test now reads it, 88dd8c0a. The plan's session note carries t
   basketball's and hockey's SGPX tickets land far under their claim) and H23 (the picks posted against their own
   projection, the boards' commonest contradiction), H23 with its read built (`crossed`).
 
-**Pushed after 07:45Z** (gates 1277 and 1278, the brief's taste pass on a phone; live with the box's next restart):
+**Pushed after 07:45Z** (gates 1277 to 1279, the brief's taste pass on a phone; live with the box's next restart):
 * A game's Edge picks read "+NaN% EV" where a prop had no EV and "+-2.3% EV" for a held one below zero: the pill now
   signs its own number like every other signed percent (147647ed). A full-page read found it, not the sweep: the
   leak check wanted a space or a bracket before a value that never arrived, and a sign is neither; it now reads one
@@ -188,6 +188,10 @@ list changes; the test now reads it, 88dd8c0a. The plan's session note carries t
   screen for a page's element, so there it did nothing. Now the court fills the window over the page and holds
   through every redraw, basketball's and hockey's, on an iPhone too (d6b877a7): at 844 × 390 the whole floor
   778 × 326 where the page shows 718 × 301 under the top bar, and the rink whole where the page never shows it whole.
+* The brief's "content hidden under the landscape keyboard", measured: every form field with an iPhone's keyboard
+  taking the foot of a phone on its side stands in view, none under the top bar. The pass found Bet it and a player's
+  peek letting the keys walk the page under their scrims, the More sheet's fault again: all three now hold the keys
+  through one helper (f163171a, e6441c49), 4 bytes lighter on the first visit than the More sheet's fix alone.
 
 ## 5. The visual sweep's new checks
 
@@ -210,7 +214,8 @@ top bar (0.146 on every signed-out desktop page) and the sign-up wall's two at 2
 theme's text contrast was measured too: every ink on every ground clears WCAG AA 4.5:1. The taste pass's two phone
 questions, measured on a member's pages: a Sim Game held sideways never showed its court whole and its Full screen
 did not hold (fixed, section 4); a game page reaches its jump row 1.6 screens down on a 390 phone and its Edge picks
-3.9 (queued for the owner, section 7). All in docs/VISUAL_AUDIT_2026-12.md.
+3.9 (queued for the owner, section 7). The landscape keyboard: every form field in view above it; the pass found Bet
+it and a player's peek letting the keys walk the page under them, fixed. All in docs/VISUAL_AUDIT_2026-12.md.
 
 ## 6. What waits on the box
 
