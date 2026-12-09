@@ -158,6 +158,7 @@ def test_the_page_wears_your_way_and_says_how():
     bp = (ROOT / "web" / "js" / "bestparlays.js").read_text(encoding="utf-8")
     assert bp.count("${bpWayHTML(t)}") == 2
     rep = (ROOT / "web" / "js" / "report.js").read_text(encoding="utf-8")
+    assert "mainsNot(mains)" in rep and "!v.refused && v.why" in rep, "a ✗'s reason in the Bet it sheet"
     assert "mainsWays(t.mains)" in rep and "mainsWays(mains)" in rep and 'class="bp-yw">· Your Way</i>' in rep
     simple = (ROOT / "web" / "js" / "simple.js").read_text(encoding="utf-8")
     assert 'class="bp-yw">· Your Way</i>' in simple

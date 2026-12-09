@@ -414,6 +414,12 @@
     return [["fanduel"], ["draftkings"]].map(([k]) => (m || {})[k])
       .filter((v) => v && v.ok === true && (v.how === "yourway" || v.how === "kinder")).map((v) => v.why);
   }
+  /* …and in the Bet it sheet, why a book won't take it where that is not a refused pair (those are `barred`): a
+     card's ✗ says it in a title, which a phone never shows; the sheet is where a reader goes to place it. */
+  function mainsNot(m) {
+    return [["fanduel"], ["draftkings"]].map(([k]) => (m || {})[k])
+      .filter((v) => v && v.ok === false && !v.refused && v.why).map((v) => v.why);
+  }
   function parlayBet(legs, what, mains) {
     if (typeof bookTileHTML !== "function" || typeof bookHomeTilesHTML !== "function") return "";
     if ((typeof storeApp === "function" && storeApp()) || !(legs || []).length) return "";
@@ -445,6 +451,7 @@
         ${doors ? `<p class="betit-h">${tile1.length || tile2.length ? "Or key it in at" : "Key it in at"}</p><div class="betit-grid pages">${doors}</div>` : ""}
         ${barred.length ? `<p class="betit-fine">${escapeHtml(barred.map(([, v]) => v.why).join(". "))}.</p>` : ""}
         ${mainsWays(mains).length ? `<p class="betit-fine">${escapeHtml(mainsWays(mains).join(". "))}.</p>` : ""}
+        ${mainsNot(mains).length ? `<p class="betit-fine">${escapeHtml(mainsNot(mains).join(". "))}.</p>` : ""}
         <p class="betit-fine">${tile2.length ? "A tile tagged by leg carries that leg only; add each one and they stack on the same slip as a parlay. " : ""}A same-game parlay is priced by the book, and pays less than the legs' own prices multiplied. Opens the book in a new tab; you place the bet there. Prices move — check before you place. 21+ · Gambling problem? 1-800-GAMBLER</p></template></span>`;
   }
 
