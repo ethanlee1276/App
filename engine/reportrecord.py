@@ -505,15 +505,55 @@ def track_lines(t: dict, sport: str) -> dict:
     return out
 
 
+#: The report's opening line's kinds, in the order they read, each with how a right one is said against its baseline.
+TOP_KINDS = (("candidates", "breakout candidates beat their average"), ("fades", "fades fell short of it"),
+             ("matchups", "matchup reads"), ("script", "reads on how the game would go"),
+             ("units", "offense-against-defense reads"), ("starters", "starter reads"), ("angles", "angles"),
+             ("passrun", "pass-or-run reads"))
+
+
+def top_line(t: dict, sport: str) -> str:
+    """THE REPORT'S OWN OPENING LINE (the audit's section 7, 9 December 2026: "Each report says at the top how its
+    kinds of read have done this season"): every kind with enough graded, how often it has been right, beside the
+    ordinary game where the kind has one (base_words); "" before any kind has enough."""
+    games = int((t or {}).get("games") or 0)
+    if not games:
+        return ""
+    groups = t.get("groups") or {}
+    parts = []
+    call = t.get("call") or (0, 0)
+    if int(call[1]) >= TRACK_MIN_GAMES:
+        parts.append(f"who wins right {_pct(*call[:2])} of {int(call[1])}")
+    for key, words in TOP_KINDS:
+        a, n = (groups.get(key) or (0, 0))[:2]
+        if int(n) >= TRACK_MIN:
+            parts.append(f"{words} {_pct(int(a), int(n))} of {int(n)}"
+                         + ("" if key in ("candidates", "fades") else " right"))
+    if not parts:
+        return ""
+    base = base_words(sport) if any(k in groups and int((groups[k] or (0, 0))[1]) >= TRACK_MIN
+                                    for k in ("candidates", "fades")) else ""
+    return (f"Our reads this season, on {games} finished {LEAGUE_WORDS.get(sport, sport.upper())} "
+            f"game{'s' if games != 1 else ''}: {'; '.join(parts)}." + (f" {base}." if base else ""))
+
+
 def stamp_track(reports: list, where, sport: str) -> int:
     """HOW THESE READS HAVE DONE (2026-11-16): each graded section of each
     report opens with its kind of read's record so far (`track_lines`), a
     `track` block, replaced, never doubled. Returns sections stamped; never
     raises."""
     try:
-        lines = track_lines(totals(rows(where, sport, write=False)), sport) if where else {}
+        tot = totals(rows(where, sport, write=False)) if where else {}
+        lines = track_lines(tot, sport) if where else {}
+        top = top_line(tot, sport) if where else ""
         n = 0
         for r in reports or []:
+            # the report's own opening line: how its kinds of read have done this season (top_line)
+            if isinstance(r, dict):
+                if top:
+                    r["track_top"] = top
+                else:
+                    r.pop("track_top", None)
             for s in (r or {}).get("sections") or []:
                 blocks = [b for b in s.get("blocks") or [] if not (isinstance(b, dict) and b.get("type") == "track")]
                 text = lines.get(s.get("key"))

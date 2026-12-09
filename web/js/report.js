@@ -963,7 +963,9 @@
     const watch = extras && extras.watch && !CLOSED && !solo ? watchCardHTML(extras.watch, r.watch_at, stakesOf(r)) : "";
     // Bad weather first, in red (detail.js wxAlertHTML, step AIO).
     const wx = !solo && extras && extras.wxAlert ? extras.wxAlert : "";
-    return `<div${solo ? "" : ' id="gp-sec-report"'} class="gr">${head}${wx}${featuredHTML(r.featured)}${tools}${watch}<div class="card gr-card">${colourKey(body)}${body}</div></div>`;
+    // How its kinds of read have done this season, the report's first line (engine/reportrecord.top_line).
+    const top = r.track_top ? `<p class="gr-track gr-track-top">${escapeHtml(r.track_top)}</p>` : "";
+    return `<div${solo ? "" : ' id="gp-sec-report"'} class="gr">${head}${wx}${featuredHTML(r.featured)}${tools}${watch}<div class="card gr-card">${top}${colourKey(body)}${body}</div></div>`;
   }
 
   /* EACH GAME'S PARLAYS, AS THE REPORT'S OWN CARDS (gameTickets, drawn on the

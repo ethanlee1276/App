@@ -118,6 +118,35 @@ def test_a_report_opens_each_section_on_its_record_once():
     assert "[Our matchup reads so far: 8 of 12.]" in R.to_text(rep)
 
 
+def test_a_report_opens_on_how_its_kinds_of_read_have_done():
+    """9 December 2026 (the audit's section 7: "Each report says at the top how its kinds of read have done this
+    season"): one line at the top of each report, every kind with enough graded, taken off when none has."""
+    t = {"games": 42, "call": (27, 42),
+         "groups": {"candidates": (30, 70), "fades": (40, 66), "matchups": (20, 33), "script": (5, 8)}}
+    line = RR.top_line(t, "nba")
+    assert line.startswith("Our reads this season, on 42 finished NBA games: who wins right 64% of 42; breakout "
+                           "candidates beat their average 43% of 70; fades fell short of it 61% of 66; matchup reads "
+                           "61% of 33 right."), line
+    assert "how the game would go" not in line, "eight graded is under TRACK_MIN"
+    assert RR.top_line({}, "nba") == "" and RR.top_line({"games": 3, "groups": {"matchups": (2, 3)}}, "nba") == ""
+    import engine.reportrecord as mod
+    real = mod.rows
+    reports = [{"sections": [{"key": "matchups", "blocks": [{"type": "p", "text": "Read."}]}]}]
+    try:
+        mod.rows = lambda where, sport, write=True: [{"date": "2026-11-15", "call": {"team": "DET", "right": True},
+                                                      "groups": {"matchups": [8, 12]}, "reads": [8, 12]}]
+        RR.stamp_track(reports, Path(tempfile.mkdtemp()), "nfl")
+        assert reports[0]["track_top"] == "Our reads this season, on 1 finished NFL game: matchup reads 67% of 12 right."
+        mod.rows = lambda where, sport, write=True: []
+        RR.stamp_track(reports, Path(tempfile.mkdtemp()), "nfl")
+        assert "track_top" not in reports[0], "a stale line is taken off"
+    finally:
+        mod.rows = real
+    js = (ROOT / "web" / "js" / "report.js").read_text(encoding="utf-8")
+    assert 'const top = r.track_top ? `<p class="gr-track gr-track-top">${escapeHtml(r.track_top)}</p>` : "";' in js
+    assert '<div class="card gr-card">${top}${colourKey(body)}${body}</div>' in js
+
+
 def test_the_record_page_draws_how_our_reports_did_for_the_league_in_scope():
     rec = (ROOT / "web" / "js" / "record.js").read_text(encoding="utf-8")
     # On the Game reports tab since 8 December 2026, beside the reports' own picks.

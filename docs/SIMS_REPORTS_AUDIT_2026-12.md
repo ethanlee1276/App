@@ -50,8 +50,10 @@ of the Day and the parlay legs, and onto the pick. If not, this file says so.
   pick or leg whose game's sim puts the median well across its line (SIM AGAINST). `python3 -m engine.contradictions
   --sport nba` on the box. The board's own builders already keep a report's tickets on its picks' sides
   (gameparlays' `together` check and the refused-pairs table).
-* **Each report says at the top how its kinds of read have done:** the reports carry `track_lines` beside each read;
-  a one-line summary at the top is section 11's (the truth on the page).
+* **Each report says at the top how its kinds of read have done:** built 9 December. Every report opens on one line
+  (engine/reportrecord.top_line, stamped with the section lines by `stamp_track`): who wins, the breakout
+  candidates and fades against their average, and each other kind with ten or more graded, on the league's finished
+  games this season, the ordinary game beside the candidates and fades; taken off while no kind has enough.
 
 ## The fix list
 
