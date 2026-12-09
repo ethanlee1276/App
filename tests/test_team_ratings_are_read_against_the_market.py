@@ -187,7 +187,7 @@ def test_one_season_of_closes_fits_the_weight_on_the_days_before():
 def test_every_league_reads_the_market_the_same_way():
     from engine import gamemarket as GM
     assert GM.ROW_LEAGUES == ("nfl", "cfb") and GM.FIXED_LINE == ("nhl", "mlb")
-    for name in ("rateread", "altituderead"):
+    for name in ("rateread", "altituderead", "crewread"):
         src = (ROOT / "engine" / f"{name}.py").read_text(encoding="utf-8")
         assert "gamemarket import market" in src, name
 

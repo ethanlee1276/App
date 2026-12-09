@@ -6,7 +6,13 @@ free-throw-heavy props and totals with the crew's measured rate", needing tonigh
 any fetch is worth asking for, the question refcheck.py answered for the NFL (no, on 7,340 games: the closing number
 has whatever a crew does) is asked of basketball on what the results database already keeps: each final's crew
 (engine/officials, from the summaries the ingest downloads, since October 2026 and backfilled from the cache) and the
-game row's total (the last one the line tape read before the tip, engine/lineledger).
+market's closing total (engine/gamemarket: the last price the build tape took before the tip).
+
+CORRECTED 10 DECEMBER 2026, before any verdict. As first shipped the read took the total off the game row, which a
+basketball row never holds (the ingest stores none; only college football's rows have the tape's closes copied in,
+engine/lineledger.closes_into_games): the 00w paste read 0 games in all three leagues. It reads the tape now, and a
+league short of games says how many have a crew and how many a close, so a missing crew and a missing close are told
+apart.
 
 THE TEST, as registered before any run, walk-forward by construction, a day at a time (a game never sees a result from
 its own day):
@@ -47,8 +53,10 @@ def _num(x):
     return None if v != v else v
 
 
-def games(conn, sport: str) -> list:
-    """Played games with a crew and a total, in date order: ``{day, crew: [names], miss}``."""
+def games(conn, sport: str, counts: dict | None = None) -> list:
+    """Played games with a crew and a closing total, in date order: ``{day, crew: [names], miss}``. ``counts``, when
+    given, is filled with how many played games have a crew and how many a close."""
+    from .gamemarket import market
     have = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     if "game_officials" not in have or "games" not in have:
         return []
@@ -61,16 +69,25 @@ def games(conn, sport: str) -> list:
     if not crews:
         return []
     cols = {r[1] for r in conn.execute("PRAGMA table_info(games)")}
-    date = "date" if "date" in cols else "period"
+    date = "date" if "date" in cols else "NULL AS date"
+    close = market(conn, sport)
     out = []
-    for gid, day, hs, as_, tot in conn.execute(
-            f"SELECT game_id, {date}, home_score, away_score, total FROM games WHERE sport=? "
-            "AND home_score IS NOT NULL AND away_score IS NOT NULL AND total IS NOT NULL", (sport,)):
-        crew = crews.get(str(gid))
-        hs, as_, tot = _num(hs), _num(as_), _num(tot)
-        if not crew or None in (hs, as_, tot) or not tot:
+    n_crew = n_close = 0
+    cur = conn.execute(f"SELECT game_id, period, {date}, home, away, home_score, away_score, spread, total FROM games "
+                       "WHERE sport=? AND home_score IS NOT NULL AND away_score IS NOT NULL", (sport,))
+    names = [d[0] for d in cur.description]
+    for t in cur.fetchall():
+        r = dict(zip(names, t))
+        crew = crews.get(str(r["game_id"]))
+        hs, as_ = _num(r["home_score"]), _num(r["away_score"])
+        tot = close(r)[1]
+        n_crew += bool(crew)
+        n_close += tot is not None
+        if not crew or None in (hs, as_, tot):
             continue
-        out.append({"day": str(day or "")[:10], "crew": crew, "miss": hs + as_ - tot})
+        out.append({"day": str(r.get("date") or r.get("period") or "")[:10], "crew": crew, "miss": hs + as_ - tot})
+    if counts is not None:
+        counts.update(crew=n_crew, close=n_close)
     out.sort(key=lambda g: g["day"])
     return out
 
@@ -151,13 +168,16 @@ def report(conn, leagues=LEAGUES) -> list:
            "shrunk by K games, summed over the crew; judged on the later half of the games against the level alone, "
            "and crew against crew within each day. Nothing on the site changes."]
     for sport in leagues:
+        counts: dict = {}
         try:
-            gs = games(conn, sport)
+            gs = games(conn, sport, counts)
         except Exception as exc:                             # noqa: BLE001
             out.append(f"  {sport}: not read ({type(exc).__name__}: {exc})")
             continue
         if len(gs) < MIN_GAMES:
-            out.append(f"  {sport}: {len(gs):,} games with a crew and a total, under {MIN_GAMES:,}: too few to read")
+            out.append(f"  {sport}: {len(gs):,} games with a crew and a closing total, under {MIN_GAMES:,}: too few to "
+                       f"read (played games with a crew {counts.get('crew', 0):,}, with a close "
+                       f"{counts.get('close', 0):,})")
             continue
         js = [judge(gs, k) for k in SHRINKS]
         for j in js:
