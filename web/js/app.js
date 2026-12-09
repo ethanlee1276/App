@@ -6610,7 +6610,10 @@ function renderLivePicks() {
   // Long shots are a board of their own. Leaving them out here marked every
   // tracked home-run bet "no longer on the board" while it sat, recommended,
   // on the Long Shots page two tabs over.
-  (state.data.long_shots || []).forEach(
+  // NO BOARD YET IS NOT A CRASH (10 December 2026, the bug scan's one screen crash: "null is not an object
+  // (evaluating 'state.data.long_shots')", Safari on an iPhone, the Live tab, 9 December): the report's live read
+  // can land and draw this panel (reportLiveDraw) before the league's board has arrived.
+  ((state.data || {}).long_shots || []).forEach(
     (p) => onBoard.add(`${norm(p.player)}|${norm(p.market)}`));
   [...sig.sharpBets, ...sig.modelBets].forEach((b) => {
     [b.team, b.player, b.pick].forEach((t) => {
@@ -6692,7 +6695,7 @@ function renderLivePicks() {
   const TEAM_MKTS = new Set(["moneyline", "spread", "team_total", "total"]);
   const betTrack = (r) => {
     if (r.phase !== "live" || r.spoiled || !TEAM_MKTS.has(r.market) || !r.game) return "";
-    const g = (state.data.games || []).find((x) =>
+    const g = ((state.data || {}).games || []).find((x) =>
       x.home === r.game.home && x.away === r.game.away);
     if (!g || !g.line_track) return "";
     const team = r.market === "total" ? null : r.player;
