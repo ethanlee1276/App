@@ -7916,8 +7916,12 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
         # the wait was the disk or the network (Nikita Kucherov's role chart took 22.6 s with 2.5 s of its own).
         clock = getattr(self, "_clock", None)
         if clock is not None and str(getattr(self, "path", "")).startswith("/api/"):
-            line = (f"all;dur={(time.perf_counter() - clock[0]) * 1000.0:.0f}, "
+            took_ms = (time.perf_counter() - clock[0]) * 1000.0
+            line = (f"all;dur={took_ms:.0f}, "
                     f"cpu;dur={(time.thread_time() - clock[1]) * 1000.0:.0f}")
+            # …and kept, route by route, for the heartbeat's p50 and p95 (engine/apitiming; the December audit).
+            from engine import apitiming
+            apitiming.record(str(getattr(self, "path", "")), took_ms)
             if len(clock) > 2:
                 line += f", proc;dur={(time.process_time() - clock[2]) * 1000.0:.0f}"
             self.send_header("Server-Timing", line)

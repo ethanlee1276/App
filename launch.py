@@ -7023,6 +7023,17 @@ def _simgame_public(league: str = "nfl") -> dict:
         return {}
 
 
+def _api_public():
+    """HOW LONG EACH ROUTE'S ANSWERS TAKE (engine/apitiming, the December audit's section 3): the p50, p95 and
+    slowest of each busy /api/ route's last answers, since this process started. Names and milliseconds only. Never
+    fails: None when it cannot be read."""
+    try:
+        from engine import apitiming
+        return apitiming.summary()
+    except Exception:  # noqa: BLE001 — the heartbeat must never fail for a measurement
+        return None
+
+
 def _shadow_public():
     """THE AUDIT'S SHADOW BOOK (engine/shadowbook, 8 December 2026): rows by log and status, and when it last graded.
     Counts only. Never fails: None when there is no file yet or it cannot be read."""
@@ -7137,6 +7148,7 @@ def _write_heartbeat(interval: int, swept: str = "ran") -> None:
             "box": _box_public(),
             # The audit's shadow book (engine/shadowbook): its gap log and Likely Pick of the Day, rows by status.
             "shadow": _shadow_public(),
+            "api": _api_public(),
             # THE CHORES LANES: which step each is on, for how long, and —
             # past CHORES_STUCK_S — the line it is stuck on (2026-10-04).
             "chores": _chores_status(),

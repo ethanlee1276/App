@@ -423,6 +423,24 @@ def _shadow(hb, now, ctx):
     return []
 
 
+#: A route whose answers' p95 runs past this, over at least API_MIN_N answers, is slow enough to say (engine/apitiming).
+API_P95_WARN_MS = 8000
+API_MIN_N = 30
+
+
+def _api(hb, now, ctx):
+    out = []
+    for route, r in sorted(((hb.get("api") or {}).get("routes") or {}).items()):
+        if not isinstance(r, dict):
+            continue
+        p95, n = r.get("p95"), r.get("kept") or r.get("n") or 0
+        if isinstance(p95, (int, float)) and p95 > API_P95_WARN_MS and n >= API_MIN_N:
+            out.append(_problem(f"api.{route}", WARN, f"{route} answers slowly: p95 {p95 / 1000:.1f} s over its last "
+                                f"{n} answers (p50 {(r.get('p50') or 0) / 1000:.1f} s).",
+                                "server.py Server-Timing on that route; engine/apitiming"))
+    return out
+
+
 def _quiet(hb, now, ctx):
     return []
 
@@ -449,6 +467,7 @@ RULES = {
     "simgame_ufc": _sims, "simgame_mlb": _sims, "simgame_wnba": _sims,
     "over_under": _pages, "simple_feed": _pages, "report_live": _pages,
     "shadow": _shadow,
+    "api": _api,
     "team_index": _team_index,
     "kalshi": _kalshi,
     # the leagues out of season: read by every other reader (in_season), nothing of its own to fail
