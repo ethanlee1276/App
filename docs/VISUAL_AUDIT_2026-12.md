@@ -101,6 +101,8 @@ would not narrow past about 800 px) hold.
 | WebKit | iPhones | Not installable in this container; the nightly job runs the same sweep in WebKit, red on a high finding. Its first result comes with the next nightly |
 | Contrast | both themes | contrast.py (APCA) measures the dark theme only, re-run 9 December: every text pair clears the large or bold UI bar (Lc 45), body text clears 75. The win and loss colours (--good Lc 56 to 59, --bad 50 to 54) carry small bold chips (the tier chips, the new FanDuel and DraftKings marks, 11 px), under APCA's guidance for text that size. The light theme is not measured by it: the tool needs its palette |
 | Focus and keyboard, emoji leaks, light-theme assets, spacing drift | everywhere | Not yet measured: the next checks the sweep takes on |
+| CLS 0.15 to 0.37 on the Live tab, a member's, when the report read lands (9 December, the first sweep with a live read: rendercheck serves report_live.json from its folder) | phones, a tablet in the light theme | The tab draws the journal's rows at once and redraws its report and SGPX panels when the read arrives, pushing the panels below. The read is asked ahead of the tab (reportLiveAhead), so a member who opens Live from another page rarely sees it; one who lands on Live does. Needs the report panel's frame held to the read's last height, or the panels below held until the read or a second |
+| The Live tab's "more" note toggles under each panel (17 px tall) | tablets | The note's own toggle; the "why?" reach rule covers its other uses. Low |
 
 ### Taste (DESIGN_QUEUE)
 
