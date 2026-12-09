@@ -4,7 +4,8 @@ The brief's "Reporting back" (docs/QELLYS_FULL_AUDIT_PROMPT.md): the numbers tha
 shipped, WAP and units by product and sport, what waits on a box command or on the owner's decision, and the single
 next item. Every hypothesis, its pre-registered bar and its state is in docs/AUDIT_2026-12_PLAN.md; every box command
 is in docs/RUN_NEXT.md (00v and 00w). A result that has not survived a held-out read is "not proven yet" here,
-never "working".
+never "working". What is done and still open in each section, with every commit of the audit listed by section, is
+in docs/AUDIT_2026-12_CHANGES.md.
 
 Numbers: the Record's own export (web/data/record.json `product_lines`, written 11:41 PM ET on 8 December, read from
 the live site). **+BE** is the hit rate less the price's break-even ("the price said", the posted price with the book's
@@ -77,8 +78,10 @@ fourth, bar 2), so the Sim Games keep their units unpaired (docs/MODEL_AUDIT_NHL
 ## 3. Wins above the price and units, by product and sport
 
 Before is the brief's baseline (read off the live site at about 4:35 PM ET on 8 December), after is the export at
-11:41 PM. **No change that moves a pick went live in the audit:** every pick-side change is registered (H1 to H23)
-and runs in shadow or waits on the box's read. So what moved between the two reads is one evening's games, not the
+11:41 PM. **No change to how a pick is chosen went live in the audit:** every pick-side change is registered (H1 to
+H23) and runs in shadow or waits on the box's read. The one refit, the NFL's teammate effects on re-fetched box
+scores, moved 14 cells by at most 0.008, each inside its standard error (00849371), and the owner's two book rules
+decide which book a ticket names, not which picks post. So what moved between the two reads is one evening's games, not the
 audit. The brief's own read counted differently (the NHL's Most Likely book at −2.7u on about 4,200 rows, every
 category in it); on the Record's product lines the NHL's Most Likely went from −5.70u at about 8 PM to −6.05u at
 11:41 PM, and the rest moved by less than a unit or two.
@@ -226,6 +229,18 @@ list changes; the test now reads it, 88dd8c0a. The plan's session note carries t
   served app.js and player page carry the club and the ask; the settle pass's re-settle took 0.0 s on its first
   idle passes (5 to 14 s before). The nightly code-health run pushed its own fix at 12:05Z (an empty board says
   which kind of empty it is; a browser sweep with no browser is red, b3e25f5d); merged here and gated with the rest.
+
+**After 12:40Z** (gates 1286 and 1287): the afternoon's two scheduled checks, run early on the live site.
+* The books on the FanDuel/DraftKings rule's first day: of the picks settled on 8 December, 64 of 93 NBA and 55 of
+  90 NHL named one of the two, where 35% and 46% did the two days before. The journal keeps a pick as first posted,
+  so the morning's postings, made before the rule went live at 15:54Z, kept their books. 9 December is the first day
+  posted wholly under the rule: every pick settled on it should name FanDuel or DraftKings, read on 10 December.
+* Every league with games carries its Sim Games final-score line on the heartbeat (the NFL, college football, the
+  NHL, college basketball) but the NBA's: on its night off the pass found no board and returned before grading
+  last night's games. It now grades them as a board with no priced games always did (9d58a179).
+* College basketball's sit draw at 18 graded games of the 40 registered: the starters' minutes inside their range
+  (the median 0.4 under the sims'), the bench's 2.15 over, and 16.0 minutes a team-game given to men who then sat
+  (the replay left 11.7). Nothing moves before 40 (docs/SIM_DATA_AUDIT.md 2).
 
 ## 5. The visual sweep's new checks
 
