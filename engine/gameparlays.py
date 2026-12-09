@@ -2873,8 +2873,28 @@ RANK_AGAINST = {"class": "a long shot by the classes (under 25% together)",
                 "stand_in": "a stand-in scorer fills a place"}
 
 
-def rank_checks(t: dict, kind: str, sport: str) -> dict:
-    """One ticket's checks for the ranking (RANK_TIERS): {check: True | False | None}."""
+#: H9'S CLASS CHECK, IN SHADOW (9 December 2026; the owner's yes to every decision that day). The page's Top tier
+#: over-claimed on the whole record (docs/PARLAY_AUDIT_2026-12.md 5.5: its two-leg tickets hit 50 of 131, 38%, where
+#: we said 48%, while Strong's hit 50% against 45% said), and its two-leg class check asks for the likeliest legs:
+#: Safe or Balanced, every leg 60% or more, the heaviest-priced legs, where our chance runs most often over the book's.
+#: The alternative registered now, before any game it is read on: a two-leg ticket's class check asks what a
+#: three-leg one's does, only that it is not a long shot (Pop or better, 25%+ together). Every ticket is tiered both
+#: ways as its game starts (engine/parlayledger, ``tier`` and ``tier_h9``), and the page switches to it only when H9's
+#: forward test holds and the shadow's Top beats the page's (engine/ticketaudit `switch`). Until then: `loose` False.
+def h9_loose() -> bool:
+    """True once H9's switch has passed (engine/ticketaudit.adopted): two-leg tickets class by Pop or better. Never
+    raises: a kept verdict it cannot read keeps the page's check."""
+    try:
+        from . import ticketaudit
+        return ticketaudit.adopted()
+    except Exception as exc:                                 # noqa: BLE001
+        print(f"  ⚠️ H9's class check not read ({type(exc).__name__}: {exc}); the page's own check stands")
+        return False
+
+
+def rank_checks(t: dict, kind: str, sport: str, loose: bool = False) -> dict:
+    """One ticket's checks for the ranking (RANK_TIERS): {check: True | False | None}. ``loose``: H9's class check
+    (`h9_loose`), a two-leg ticket classed as a three-leg one is, Pop or better."""
     caveats = t.get("caveats") or []
     together = APART_NOTE not in caveats
     if kind == "scorers":
@@ -2894,8 +2914,9 @@ def rank_checks(t: dict, kind: str, sport: str) -> dict:
     # made Top parlays (hockey's 13 did): one check every ticket fails ranks nothing and empties the top
     # tier. The same side effect step AAR mended for the classes. The ticket's own caveat still says it.
     price = None if t.get("playable") is None or book_tied(sport) else bool(t.get("playable"))
-    out = {("class2" if kind == "twos" else "class"): (cls in ("safe", "balanced") if kind == "twos"
-                                                       else cls in ("safe", "balanced", "pop")) if cls else None,
+    strict = kind == "twos" and not loose
+    out = {("class2" if strict else "class"): (cls in ("safe", "balanced") if strict
+                                               else cls in ("safe", "balanced", "pop")) if cls else None,
            "book": True if ob.get("book") else False if ob.get("none") else None,
            "own": not t.get("filled"),
            "price": price,
@@ -2926,6 +2947,7 @@ def rank_parlays(gp: dict, sport: str) -> dict:
     try:
         sp = str(sport or (gp or {}).get("sport") or "").lower()
         order = {t: i for i, (t, _w, _x) in enumerate(RANK_TIERS)}
+        loose = h9_loose()
         for kind in RANK_KINDS:
             rows = []
             for gi, x in enumerate((gp or {}).get("games") or []):
@@ -2940,7 +2962,7 @@ def rank_parlays(gp: dict, sport: str) -> dict:
                     if (t.get("one_book") or {}).get("gone"):
                         out["left_off"]["gone"] += 1
                         continue
-                    checks = rank_checks(t, kind, sp)
+                    checks = rank_checks(t, kind, sp, loose)
                     tier = rank_tier(checks)
                     research = _research_of(t) if kind == "scorers" and sp in RESEARCH_SPORTS else 0
                     key = (order[tier], -research, -float(t.get("joint") or 0), -float(t.get("ev_at_naive") or -9))

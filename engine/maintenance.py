@@ -1579,6 +1579,13 @@ def settle_open(log=print, state_path: Path | None = None,
                 verdicts["H8 tiers"] = {"state": withinfirst.refresh(lconn).get("state")}
             except Exception as exc:  # noqa: BLE001
                 log(f"  ⚠️  H8 tier test skipped: {exc}")
+            # H9'S CLASS CHECK, SWITCHED WHEN ITS TEST PASSES (engine/ticketaudit, 9 December 2026; the owner's yes):
+            # the same way, on the parlay journal's forward tickets; the page's ranking reads the kept verdict.
+            try:
+                from . import ticketaudit
+                verdicts["H9 class"] = {"state": ticketaudit.refresh(lconn).get("state")}
+            except Exception as exc:  # noqa: BLE001
+                log(f"  ⚠️  H9 class test skipped: {exc}")
             # ON PAPER, NOT POSTED (engine/paperhold; Ethan, 2026-11-15: "that
             # should be automated and not asking me"): the Most Likely kinds
             # the board's own record says we oversell come off the board,

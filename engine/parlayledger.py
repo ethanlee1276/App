@@ -192,6 +192,13 @@ def ensure_schema(conn) -> None:
             conn.execute("ALTER TABLE parlays ADD COLUMN tier TEXT")
         except sqlite3.OperationalError as exc:
             column_exists_or_raise(exc)
+    # THE SAME TICKET'S TIER BY H9'S CLASS CHECK, IN SHADOW (`tier_h9`, 9 December 2026: engine/gameparlays
+    # `h9_loose`, read by engine/ticketaudit): NULL wherever `tier` is.
+    if "tier_h9" not in cols:
+        try:
+            conn.execute("ALTER TABLE parlays ADD COLUMN tier_h9 TEXT")
+        except sqlite3.OperationalError as exc:
+            column_exists_or_raise(exc)
     conn.commit()
 
 
@@ -413,23 +420,25 @@ TIER_KINDS = ("threes", "twos", "scorers")
 TIER_ORDER = ("top", "strong", "look")
 
 
-def kept_tiers(kept: dict, sport: str) -> dict:
-    """``{legs_key: tier}`` for a game's kept set (TIER_KINDS). Never raises: a ticket it cannot read
-    wears no tier."""
+def kept_tiers(kept: dict, sport: str, loose: bool | None = None) -> dict:
+    """``{legs_key: tier}`` for a game's kept set (TIER_KINDS), by the page's own checks, or with ``loose`` by H9's
+    class check either way (engine/gameparlays `h9_loose`). Never raises: a ticket it cannot read wears no tier."""
     out: dict = {}
     if not isinstance(kept, dict):
         return out
     try:
-        from .gameparlays import rank_checks, rank_tier
+        from .gameparlays import h9_loose, rank_checks, rank_tier
     except Exception:                                        # noqa: BLE001
         return out
     sp = str(sport or "").lower()
+    if loose is None:
+        loose = h9_loose()
     for kind in TIER_KINDS:
         for t in kept.get(kind) or []:
             if not isinstance(t, dict) or len(t.get("legs") or []) < 2 or (t.get("one_book") or {}).get("gone"):
                 continue
             try:
-                out.setdefault(legs_key(t["legs"]), rank_tier(rank_checks(t, kind, sp)))
+                out.setdefault(legs_key(t["legs"]), rank_tier(rank_checks(t, kind, sp, loose)))
             except (AttributeError, KeyError, TypeError, ValueError):
                 continue
     return out
@@ -467,12 +476,14 @@ def mark_at_start(conn, sport: str, dates, game: str, kept: dict) -> int:
     marked = cur.rowcount or 0
     # Each counted ticket's Best Parlays tier (TIER_KINDS), the first reading standing; a set marked
     # before the journal kept tiers is read again here from the archive, so it gains them. Not counted
-    # in what this returns, which is the tickets marked.
-    for key, tier in kept_tiers(kept, sport).items():
-        conn.execute(
-            f"UPDATE parlays SET tier=? WHERE sport=? AND grade=? AND legs_key=? AND at_start=1 AND tier IS NULL "
-            f"AND source IN ({','.join('?' * len(srcs))}) AND date IN ({','.join('?' * len(days))})",
-            (tier, sport, game, key, *srcs, *days))
+    # in what this returns, which is the tickets marked. Beside it, its tier by H9's class check
+    # (`tier_h9`, in shadow), read the same way.
+    for col, loose in (("tier", None), ("tier_h9", True)):
+        for key, tier in kept_tiers(kept, sport, loose).items():
+            conn.execute(
+                f"UPDATE parlays SET {col}=? WHERE sport=? AND grade=? AND legs_key=? AND at_start=1 AND {col} IS NULL "
+                f"AND source IN ({','.join('?' * len(srcs))}) AND date IN ({','.join('?' * len(days))})",
+                (tier, sport, game, key, *srcs, *days))
     return marked
 
 
