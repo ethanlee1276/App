@@ -3411,10 +3411,11 @@ function flPaint(host) {
   });
   const form = host.querySelector("#su-form");
   if (!form || host.querySelector(".fsu-dock") || typeof IntersectionObserver !== "function") return;
-  host.insertAdjacentHTML("beforeend", `<div class="fsu-dock away" role="region" aria-label="Create your free account">
+  // Out of the keys while slid away (9 December 2026: Tab reached it under the form it repeats), inert as it hides.
+  host.insertAdjacentHTML("beforeend", `<div class="fsu-dock away" inert role="region" aria-label="Create your free account">
     <button type="button" class="btn primary" data-flgo="1">Create your free account</button></div>`);
   const dock = host.querySelector(".fsu-dock");
-  new IntersectionObserver((seen) => dock.classList.toggle("away", seen.some((e) => e.isIntersecting)),
+  new IntersectionObserver((seen) => { dock.inert = dock.classList.toggle("away", seen.some((e) => e.isIntersecting)); },
     { threshold: 0.05 }).observe(form);
 }
 

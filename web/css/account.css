@@ -799,7 +799,11 @@ html.vv-held .pw-dock, html.vv-held .fsu-dock { translate: 0 var(--vv-y); }
 .fl-members { display: grid; gap: 14px; margin: 22px 0 0; }
 .fl-h2 { margin: 0; font-family: var(--font-headline); font-size: var(--fs-2xl); line-height: var(--lh-tight); color: var(--text); }
 .fl-h3 { margin: 6px 0 0; font-size: var(--fs-md); font-weight: 800; color: var(--text); }
-.fl-twrap { overflow: visible; max-height: none; margin-top: 0; scrollbar-gutter: auto; }
+/* AT 200% TEXT (9 December 2026) a phone's wall panned 16 px and lost the Member column. The table, 452 px there,
+   was cut by the page's own clip, and its cells' screen-reader words (.sr-only, absolute) were placed off the
+   page's edge, out of reach of any clip: the pan. It scrolls sideways in its own box now, and the box holds those
+   words; no height cap and no reserved gutter, unlike the ranking tables' wrapper it shares a class with. */
+.fl-twrap { overflow-x: auto; position: relative; max-height: none; margin-top: 0; scrollbar-gutter: auto; }
 .fl-table { width: 100%; border-collapse: separate; border-spacing: 0; border: var(--hairline) solid transparent;
   border-radius: var(--radius); overflow: hidden; background: var(--panel); font-size: var(--fs-sm); }
 .fl-table th, .fl-table td { padding: 9px 10px; border-top: var(--hairline) solid var(--border-soft); text-align: center;
@@ -849,11 +853,12 @@ html.vv-held .pw-dock, html.vv-held .fsu-dock { translate: 0 var(--vv-y); }
 .wf-features { display: grid; gap: 12px; margin: 0 0 18px; }
 .wf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 8px; margin: 0; padding: 0;
   list-style: none; }
-.wf-tile { display: grid; gap: 4px; align-content: start; padding: 12px; border-radius: var(--radius);
+/* A tile gives way inside its track, and its tag wraps (200% text cut "Free account" at the screen's edge). */
+.wf-tile { display: grid; gap: 4px; align-content: start; min-width: 0; padding: 12px; border-radius: var(--radius);
   border: var(--hairline) solid transparent; background: var(--panel); }
-.wf-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--brand); }
+.wf-tile-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: var(--brand); }
 .wf-tile-tag { padding: 2px 8px; border-radius: 999px; background: var(--grad-brand); color: var(--brand-ink);
-  font-size: var(--fs-2xs); font-weight: 900; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+  font-size: var(--fs-2xs); font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
 .wf-tile.free .wf-tile-tag { background: color-mix(in oklab, var(--good) 22%, var(--panel-2)); color: var(--good); }
 .wf-tile b { color: var(--text); font-size: var(--fs-md); line-height: var(--lh-snug); }
 .wf-tile > span:last-child { color: var(--text-mute); font-size: var(--fs-xs); line-height: var(--lh-snug); }
