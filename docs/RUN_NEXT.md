@@ -931,6 +931,16 @@ Read-only, on the results database; a few minutes (one sorted pass a league over
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py shrink > /tmp/shrink.txt 2>&1; echo "exit $?"; cat /tmp/shrink.txt
 ```
 
+And a small learner on what our chance misses (step 1117, H12's first half, method 2): per league, one regression on
+the settled picks' own reads (our chance, the market's fair, how far the projection sits past the line, the posted
+price, the side), fitted before 9 December and judged on the picks since. Its coefficients say what our number
+misses: a weight on ours under 1 means we are too sure; a weight on the market's above 0 means it carries what we
+don't. Nothing on the board changes. Read-only; a few minutes (a fit per league):
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py residual > /tmp/residual.txt 2>&1; echo "exit $?"; cat /tmp/residual.txt
+```
+
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)
 
 The December audit (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1) starts from one table, and nothing is tuned before
