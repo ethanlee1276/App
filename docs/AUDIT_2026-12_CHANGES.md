@@ -90,7 +90,9 @@ report that college basketball gets no picks (section 3's last two lists).
    FanDuel-or-DraftKings rule FanDuel's few are the supply. And four of the night's games dropped on school names the
    books spell otherwise (UMKC, Fort Wayne, Tenn-Martin, Cal Baptist: ESPN's Kansas City, Purdue Fort Wayne, UT Martin,
    California Baptist), losing their lines and, for one, its props: they resolve now, and an alias can no longer peel
-   a name into another school's (a55e2397). Left, each the owner's call: more college games a pull (8 now; the plan
+   a name into another school's (a55e2397; live 18:22Z, and the 1:25 PM ET board drops none: its games with lines
+   went from 31 to 35, and the props board's eighth game matches its event, to be priced at the 6 PM pull). H24's
+   state rides the heartbeat's shadow line ("waiting: N of 150 decided rows"). Left, each the owner's call: more college games a pull (8 now; the plan
    says ten would be 91% funded in December), and an earlier evening pull for college (the 6 PM pull lands after a
    7 PM tip's tickets post at 5:30).
 10. **Fixed the same afternoon:** the Edge page's desktop layout shift under a throttled load (0.26, two loads in
@@ -335,7 +337,7 @@ decisions, yes ("I say yes to everything if you think everything improves the si
 * `4be435c6` 9 Dec 15:46Z: A game page on a phone opens on its jump row: the markets' two panels come after it, in a card of their own
 * `99c948fd` 9 Dec 16:07Z: The Edge page's placeholders stand where its picks land: a throttled desktop load no longer jumps 0.26
 
-### The evening: college basketball, the What-if Sim and MLB's switches (6)
+### The evening: college basketball, the What-if Sim and MLB's switches (7)
 
 The owner, 9 December: "NCAA college basketball is not getting any most likely picks or game report picks or parlays
 or any of that, so go fix that as well." Measured first (section 2, item 9), then:
@@ -346,6 +348,7 @@ or any of that, so go fix that as well." Measured first (section 2, item 9), the
 * `1fa60f37` 9 Dec 17:32Z: Each MLB rule behind its own switch, and the read that says which earn their place on 2026's second half
 * `a55e2397` 9 Dec 17:52Z: Four college basketball schools resolve by the books' names, and an alias never peels into a school's own name
 * `fe5d4ff9` 9 Dec 17:53Z: The FanDuel and DraftKings test runs baseball's book rule instead of reading it off the source
+* `2f42f90a` 9 Dec 18:33Z: H24's state rides the heartbeat's shadow line, and the shadow book's test keeps its own models folder
 
 ### Not this session: the nightly code-health run, merged (1)
 
