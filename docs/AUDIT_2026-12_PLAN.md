@@ -122,7 +122,9 @@ After 10:00Z (gates 1280 and 1281): the settle pass grades only when something i
 inside the range, 246889dc), the cache sweep (nothing to fix, b1e57541), and the speed doc's second open item built:
 the football board leaves every priced player's logs out, half its bytes, and his page asks for his own (d68251b5).
 The Record's file by tab stays open, measured: a large change to the page every reader checks, not one for unattended
-hours.
+hours. The settle wait read live (68.0 s for its first pass, then 0.5 and 2.0 s), and two of an idle pass's other
+costs follow it: a fight pick asked about from its card's day (308954c5) and the week's re-settle with the grade
+(9c467a64); the parlays and the first scorers left, each with its reason in the speed doc.
 
 ---
 

@@ -207,10 +207,13 @@ list changes; the test now reads it, 88dd8c0a. The plan's session note carries t
   player's game log, his charts and the level-up card use it too (b81d5a28, 1fd956be). The first visit's tour, the
   last sheet without it, holds them too (9b13a359, gate 1281).
 
-**Pushed after 10:00Z** (gates 1280 and 1281):
+**Pushed after 10:00Z** (gates 1280 to 1283; 1281 stopped on a test that still fed the board's old table, fixed):
 * The settle pass waits when nothing it reads has moved (26ed37ce): of 220 sampled passes, 203 graded nothing and
   spent 26 to 75 s doing it. It grades when the date turns, a result lands, the journal moves, or every half hour,
-  and each pass says which (`grade_why`), so the box shows what it saved.
+  and each pass says which (`grade_why`). Live at 10:56Z: the first pass graded in 68.0 s, the next ones found
+  "nothing new" and took 0.5 and 2.0 s. Two of the idle pass's other costs follow it: a fight pick is asked about
+  from its card's day (308954c5; 17.5 s a pass looking up next Saturday's card), and the week's re-settle waits
+  with the grade (9c467a64; 11.1 s).
 * Hockey's ice time, read on the games played since its width was set: 77.5% of real lines inside the 10-90 range
   (9.4% under, 13.1% over), where 54% were (246889dc).
 * Every cache without a time limit, swept: the fetchers carry theirs and the direct readers read what cannot go
