@@ -253,8 +253,17 @@ def test_footballs_and_baseballs_rules_refuse_a_price_neither_main_book_posts():
         assert not [c for c in d.checks if c["key"] == "book"], "a proxy line has no book to judge"
     with _Rule(on=False):
         assert apply_rules(rec, prop, game).recommend
-    src = (ROOT / "engine" / "mlb" / "rules.py").read_text(encoding="utf-8")
-    assert 'condition("book", "Posted at FanDuel or DraftKings"' in src, "baseball holds it as football does"
+    # Baseball holds it as football does: run, not read off the source (each MLB rule has its own switch since
+    # 9 December, so the rule is a `check(...)` now; every rule is on unless the box names it off).
+    from engine.mlb.rules import apply_mlb_rules
+    from engine.mlb.models import MLBGame
+    mrec = NS(grade="A", stake_units=0.5, odds=-115, confidence=8.0, edge=0.05, has_market=True, book="BetMGM")
+    mprop, mgame = NS(market="strikeouts", lineup_spot=3, player="P"), MLBGame(home="H", away="A", park="generic")
+    md = apply_mlb_rules(mrec, mprop, mgame, NS(warnings=[]), off=())
+    mbook = [c for c in md.checks if c["key"] == "book"]
+    assert not md.recommend and mbook and not mbook[0]["passed"], "baseball holds it as football does"
+    assert mbook[0]["label"] == "Posted at FanDuel or DraftKings"
+    assert apply_mlb_rules(NS(**dict(vars(mrec), book="FanDuel")), mprop, mgame, NS(warnings=[]), off=()).recommend
 
 
 def test_a_game_line_neither_main_book_posts_is_withdrawn():
