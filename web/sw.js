@@ -83,6 +83,7 @@ const LAZY = [
   "/js/owner.js", "/css/owner.css", "/js/notice.js", "/css/notice.css",
   "/js/simgame.js", "/css/simgame.css",
   "/js/simple.js", "/css/simple.css",
+  "/js/prodline.js",
 ];
 
 /* THE INSTALLED APP OPENS FROM ITS OWN COPY (Ethan, 2026-10-24: "build

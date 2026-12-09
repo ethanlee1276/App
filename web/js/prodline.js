@@ -1,0 +1,72 @@
+/* EACH PRODUCT'S OWN LINE, IN THE RECORD'S LANGUAGE (9 December 2026; the December audit's section 11,
+   docs/QELLYS_FULL_AUDIT_PROMPT.md: "Every product's page leads with its own line in the Record's language ('hit X% ·
+   we said Y% · the price said Z%'), plus units", "Parlay and SGPX units carry the 'graded at our take price' label",
+   and "When a product is losing over a meaningful sample, its page says so plainly and points to what is working").
+
+   One line under a product page's head for the league in view, from the record's `product_lines` (engine/ledger
+   product_lines: the Record page's own numbers, in the slim copy app.js loadRecordOnce reads): its hit rate, the
+   chance we gave its picks, the price's break-even, its units and how many settled. Best Parlays carries two, the
+   game parlays and the SGPX, the Record page's two families, each "at our take price". A product down over PL_MIN
+   settled says so and names the league's products that are up at the prices they were posted at (a take-price
+   family is not named there: its units are not a book's). Loaded the first time a product page opens (app.js
+   prodLine), never on the first visit. */
+(function () {
+  const PL_MIN = 100;
+  //: The products each page leads with, in order.
+  const PL_VIEWS = { likely: ["likely"], edge: ["edge"], reportpicks: ["report"], props: ["overunder"],
+                     potd: ["potd"], longshots: ["longshots"], bestparlays: ["parlays", "sgpx"] };
+  const PL_NAME = { likely: "Most Likely", edge: "Edge", report: "Game report picks", overunder: "Over/Under",
+                    potd: "Pick of the Day", longshots: "Long shots", parlays: "Game parlays", sgpx: "SGPX parlays" };
+
+  // A product's line in a league: {settled, win_rate, said, breakeven, net_units[, take]}, or null.
+  function block(rec, product, sport) {
+    const lines = (rec && rec.product_lines) || {};
+    return (lines[product] || {})[sport] || null;
+  }
+  const pct = (x) => `${(100 * Number(x)).toFixed(1)}%`;
+  function units(u) {
+    const r = Math.round(Number(u || 0) * 100) / 100;
+    return `${r > 0 ? "+" : r < 0 ? "−" : ""}${Math.abs(r).toFixed(2)}u`;
+  }
+  function esc(s) { return typeof escapeHtml === "function" ? escapeHtml(s) : String(s); }
+
+  // The line's words for a product in a league, "" when it has nothing settled.
+  function lineHTML(rec, product, sport) {
+    const b = block(rec, product, sport);
+    if (!b || !b.settled) return "";
+    const lg = typeof lgCode === "function" ? lgCode(sport) : String(sport).toUpperCase();
+    const said = b.said != null ? ` · we said ${pct(b.said)}` : "";
+    const price = b.breakeven != null ? ` · the price said ${pct(b.breakeven)}` : "";
+    let html = `<b>${esc(PL_NAME[product])}, ${esc(lg)}:</b> hit ${pct(b.win_rate || 0)}${said}${price} · ${
+      units(b.net_units)}${b.take ? " at our take price" : ""} on ${Number(b.settled).toLocaleString()} settled.`;
+    if (b.settled >= PL_MIN && Number(b.net_units) < 0) {
+      const up = Object.keys(PL_NAME).filter((k) => k !== product)
+        .map((k) => [k, block(rec, k, sport)])
+        .filter(([, x]) => x && !x.take && x.settled >= PL_MIN && Number(x.net_units) > 0);
+      html += ` <span style="color:var(--bad)">Losing over this sample.</span>${up.length ? ` Up in the ${esc(lg)}: ${
+        up.map(([k, x]) => `${esc(PL_NAME[k])} ${units(x.net_units)}`).join(", ")}.` : ""}`;
+    }
+    return html;
+  }
+
+  // Draw the open page's lines under its head (app.js prodLine calls it each time a product page is shown or drawn).
+  window.prodLineFill = async function (view) {
+    const products = PL_VIEWS[view];
+    const sec = typeof document !== "undefined" ? document.getElementById(`view-${view}`) : null;
+    if (!products || !sec || typeof loadRecordOnce !== "function") return;
+    let rec = null;
+    try { rec = await loadRecordOnce(); } catch (e) { return; }
+    if (state.view !== view) return;
+    const html = products.map((p) => lineHTML(rec, p, state.sport)).filter(Boolean).join("<br>");
+    let el = sec.querySelector(":scope > .prodline");
+    if (!html) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement("p");
+      el.className = "board-legend prodline";
+      const head = sec.querySelector(":scope > .picks-head, :scope > .section-title");
+      if (head) head.after(el); else sec.prepend(el);
+    }
+    if (el.innerHTML !== html) el.innerHTML = html;
+  };
+  window.QBProdLine = { block, lineHTML, PL_VIEWS };
+})();

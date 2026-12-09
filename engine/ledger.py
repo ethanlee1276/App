@@ -8638,6 +8638,18 @@ def _only_ids_sql(only_ids: str | None) -> str:
     return f" AND id IN (SELECT id FROM {only_ids})"
 
 
+def _said(bets) -> float | None:
+    """The mean chance journaled (``hit_prob``) on the decided bets, four places, or None."""
+    ps = []
+    for b in bets:
+        try:
+            if b["status"] in ("won", "lost") and b["hit_prob"] is not None:
+                ps.append(float(b["hit_prob"]))
+        except (KeyError, IndexError, TypeError, ValueError):
+            continue
+    return round(sum(ps) / len(ps), 4) if ps else None
+
+
 def performance(conn, sport: str | None = None,
                 category: str | tuple[str, ...] = BOOK,
                 since: str | None = None,
@@ -8793,6 +8805,10 @@ def performance(conn, sport: str | None = None,
         # points short when it was ten. That is the site being reassuring
         # and wrong about the one number a bettor checks first.
         "breakeven": _book_breakeven(bets),
+        # WHAT WE SAID (the December audit's section 11): the chance we gave the decided bets, on average, so every
+        # product's page can lead with its own line in the Record's language — hit, we said, the price said. None
+        # where no decided bet carries a chance.
+        "said": _said(bets),
         "units_staked": round(staked_u, 2), "net_units": round(net_u, 2),
         "roi": (net_u / staked_u) if staked_u else 0.0,
         # REAL MONEY ONLY, and it is that way by construction rather than
@@ -10740,12 +10756,23 @@ def longshot_report(conn, since: str | None = None) -> dict:
     p["odds_range"] = ([row["min_odds"], row["max_odds"]]
                        if row["n"] else None)
     p["by_sport"] = {}
+    # Each league's price break-even beside what we said (`said`, `breakeven`), so the Long Shots page leads with its
+    # own line in the Record's language (the December audit's section 11, `product_lines`).
+    be: dict = {}
+    for r in conn.execute("SELECT sport, odds FROM bets WHERE category='longshot' "
+                          "AND status IN ('won','lost')" + win, wargs):
+        x = implied_breakeven(r["odds"])
+        if x is not None:
+            be.setdefault(r["sport"], []).append(x)
     for r in conn.execute(
-            "SELECT sport, COUNT(*) n, SUM(status='won') w, "
+            "SELECT sport, COUNT(*) n, SUM(status='won') w, AVG(hit_prob) said, "
             "COALESCE(SUM(pnl_units),0) u FROM bets WHERE category='longshot' "
             "AND status IN ('won','lost')" + win + " GROUP BY sport", wargs):
+        xs = be.get(r["sport"]) or []
         p["by_sport"][r["sport"]] = {"n": r["n"], "w": r["w"],
-                                     "net_u": round(r["u"], 2)}
+                                     "net_u": round(r["u"], 2),
+                                     "said": round(r["said"], 4) if r["said"] is not None else None,
+                                     "breakeven": round(sum(xs) / len(xs), 4) if xs else None}
     return p
 
 
@@ -12695,6 +12722,67 @@ def settle_and_export(conn, hist_conn, sport: str | None = None,
 #: record_head.json is the record without them, for every other surface.
 #: tests/test_the_site_feels_quick.py holds this list to the page: a key
 #: here that any other function starts reading fails the suite.
+#: The game parlays' kinds, the Record page's first family (web/js/record.js GP_FAMILIES); the SGPX family is every
+#: kind whose name starts "sgpx".
+PRODUCT_LINE_PARLAYS = ("three", "two", "scorers")
+
+
+def product_lines(rec: dict) -> dict:
+    """EACH PRODUCT PAGE'S OWN LINE (9 December 2026; the December audit's section 11, docs/QELLYS_FULL_AUDIT_PROMPT.md:
+    "Every product's page leads with its own line in the Record's language ('hit X% · we said Y% · the price said
+    Z%'), plus units"). ``{product: {league: {settled, win_rate, said, breakeven, net_units[, take]}}}`` from the
+    record's own blocks, so a page's line is the Record page's number exactly: Most Likely (`likely_by_sport`), the
+    Edge board alone (`by_sport[league].pooled.edge`, the Record's Edge row), the game report picks, Over/Under and the
+    Pick of the Day (their `*_by_sport`), the Long Shots (`longshots.by_sport`), and the game parlays and the SGPX, the
+    Record page's two families (`game_parlay_record`), whose units are at our take price (``take``). A few hundred
+    bytes, kept in the slim copy the product pages read (record_head.json); a league with nothing settled is left
+    out. web/js/prodline.js draws it."""
+    def rate(v):
+        return round(float(v), 4) if v is not None else None
+
+    def line(b, n_key="settled", u_key="net_units"):
+        if not isinstance(b, dict) or int(b.get(n_key) or 0) <= 0:
+            return None
+        n = int(b[n_key])
+        wr = b.get("win_rate") if "win_rate" in b else (int(b.get("w") or 0) / n)
+        return {"settled": n, "win_rate": rate(wr), "said": rate(b.get("said")),
+                "breakeven": rate(b.get("breakeven")), "net_units": round(float(b.get(u_key) or 0.0), 2)}
+
+    def family(kinds: dict, names) -> dict | None:
+        bs = [kinds.get(k) for k in names]
+        bs = [b for b in bs if isinstance(b, dict) and int(b.get("graded") or 0) > 0]
+        if not bs:
+            return None
+        n = sum(int(b["graded"]) for b in bs)
+        said = (sum(float(b["chance"]) * int(b["graded"]) for b in bs) / n
+                if all(b.get("chance") is not None for b in bs) else None)
+        return {"settled": n, "win_rate": rate(sum(int(b.get("wins") or 0) for b in bs) / n), "said": rate(said),
+                "breakeven": None, "net_units": round(sum(float(b.get("net_units") or 0.0) for b in bs), 2),
+                "take": True}
+
+    out: dict = {}
+
+    def put(product, sport, x):
+        if x:
+            out.setdefault(product, {})[sport] = x
+
+    for product, key in (("likely", "likely_by_sport"), ("report", "report_by_sport"),
+                         ("overunder", "overunder_by_sport"), ("potd", "potd_by_sport")):
+        for sp, b in (rec.get(key) or {}).items():
+            put(product, sp, line(b))
+    for sp, s in (rec.get("by_sport") or {}).items():
+        put("edge", sp, line(((s or {}).get("pooled") or {}).get("edge")))
+    for sp, b in ((rec.get("longshots") or {}).get("by_sport") or {}).items():
+        put("longshots", sp, line(b, n_key="n", u_key="net_u"))
+    gp = rec.get("game_parlay_record") or {}
+    for sp, kinds in gp.items():
+        if not isinstance(kinds, dict):
+            continue
+        put("parlays", sp, family(kinds, PRODUCT_LINE_PARLAYS))
+        put("sgpx", sp, family(kinds, sorted(k for k in kinds if str(k).startswith("sgpx"))))
+    return out
+
+
 RECORD_PAGE_ONLY = (
     "predmarket", "shadow_books", "loss_patterns", "hypothesis_lab",
     "edge_now", "edge_trend", "self_tuning", "board_learning", "regrades",
@@ -13190,6 +13278,12 @@ def export_json(conn, path) -> None:
         # parlays, whose own record retired from the page 2026-11-16.
         "two_leg": _two_leg_record(conn),
     }
+    # EACH PRODUCT PAGE'S OWN LINE (`product_lines`), from the blocks above so it is the Record page's number, and in
+    # the slim copy below, which the product pages read.
+    try:
+        out["product_lines"] = product_lines(out)
+    except Exception as exc:                                  # noqa: BLE001
+        print(f"  ⚠️  the product lines skipped — {type(exc).__name__}: {exc}")
     p = _Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     # Atomic: the Record page polls this file while every settle pass

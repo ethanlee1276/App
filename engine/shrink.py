@@ -65,6 +65,8 @@ FILES = ("js/app.js", "js/visuals.js", "css/styles.css", "index.html",
          "js/overunder.js", "css/overunder.css", "js/doubles.js",
          # The Simplified View's feed: every league's best parlays and picks on one list (2026-12-07).
          "js/simple.js", "css/simple.css",
+         # Each product page's own line from the Record (2026-12-09).
+         "js/prodline.js",
          # A finished game's report tickets, settled leg by leg (2026-11-22), with the pages that draw them.
          "js/settled.js", "css/settled.css",
          # The Sim Games page and its viewer (2026-12-01), a room like the others.

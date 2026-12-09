@@ -5071,6 +5071,7 @@ function renderAll() {
   // header — the same class of bug as a standalone page keeping a stale
   // badge, and it looks like the switch silently failed.
   if (state.view === "live") renderLiveBoard();
+  prodLine();
   if (state.view === "rosters") renderRosters();
   if (state.view === "injuries") renderInjuries();
   if (state.view === "standings") renderStandings();
@@ -18277,6 +18278,12 @@ function loadRoom(js, css) {
    enough to see (a quick load never flashes one), and goes the moment the
    page draws or says it could not load. */
 const ROOM_WAIT_MS = 150;
+/* THE PAGE'S OWN LINE (js/prodline.js, 9 December 2026; the December audit's section 11): a product page leads with
+   its record in the Record's language, loaded the first time one opens. */
+function prodLine() {
+  if (["likely", "edge", "reportpicks", "props", "bestparlays", "potd", "longshots"].includes(state.view))
+    loadRoom("js/prodline.js").then((ok) => ok && window.prodLineFill && prodLineFill(state.view));
+}
 function roomCall(stub, name, js, css, args) {
   const cold = !(window._qbRooms && window._qbRooms.has(js));
   let wait = null;
@@ -24396,6 +24403,7 @@ function _switchViewNow(name, push, dir) {
   if (noTourViews().includes(name)) tourHide();
   if (document.body.classList.contains("more-open")) moreSheetOpen(false);
   if (typeof syncRail === "function") setTimeout(syncRail, 0);
+  setTimeout(prodLine, 0);
   if (name === "live" && typeof renderLiveBoard === "function")
     setTimeout(renderLiveBoard, 0);
   // Captured BEFORE state.view moves: the offset belongs to the view
