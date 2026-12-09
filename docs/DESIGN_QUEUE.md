@@ -234,7 +234,7 @@ the bottom rather than acting on it.
 
   *Found 2026-12-09, the December audit's sweep. Measured, not acted on.*
 
-- [ ] **One size for a section's title.** The sweep's drift check (rendercheck.py `sweep_drift`) found `.section-title`
+- [x] **One size for a section's title.** DONE 9 December 2026 (the owner's yes to the taste items): the house's head is 13.5 px at 700, and the home deck's head, which the one board lives inside, takes it (12 px at 800 on a 390 phone and 11.5 at 800 at 1440 before; 13.5 at 700 at both after, as Edge's; tests/test_a_sections_title_is_one_size_on_every_page.py). The sweep's drift check (rendercheck.py `sweep_drift`) found `.section-title`
   drawn two ways at every shape: 11.5 px at weight 800 on the home and the boards, 13.5 px at weight 700 on Edge, a
   game, Live, Most Likely and tonight's picks. One of the two is the house style; the other pages take it. A look
   change on most pages, so here, not fixed in passing. Before and after shots of the home and a game at 390 and 1440.

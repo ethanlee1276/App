@@ -243,8 +243,9 @@ def test_every_home_section_wears_the_decks_head_and_the_league_select_yields():
     assert "#home-deck .section-title { display: block; margin: 0 0 10px; color: var(--text-dim);" in CSS
     i = CSS.index("#home-deck .section-title {")
     rule = CSS[i:CSS.index("}", i)]
-    # Tracked caps at about half their old spacing since the blend (2026-10-27).
-    assert "text-transform: uppercase" in rule and "letter-spacing: .07em" in rule
+    # Tracked caps at about half their old spacing since the blend (2026-10-27); since 9 December 2026 the house's
+    # section head, 13.5 px at 700 and .06em, as every other page's (tests/test_a_sections_title_is_one_size_...).
+    assert "text-transform: uppercase" in rule and "letter-spacing: .06em" in rule
     sub = CSS[CSS.index("#home-deck .section-title .sub {"):]
     sub = sub[:sub.index("}")]
     assert "display: block" in sub and "text-transform: none" in sub, "the sub-line is kept, one line down"
