@@ -45,7 +45,10 @@ def test_a_margin_off_its_shapes_usual_one_is_named():
     rows = [_row("home"), _row("record-overview"), _row("account", gutter=(262, 33)), _row("simple", gutter=(16, 16)),
             _row("home", device="phone-390", gutter=(16, 16)), _row("account", device="phone-390", gutter=(12, 12))]
     got = [d for d in RC.sweep_drift(rows) if d[0] == "margin"]
-    assert len(got) == 1 and got[0][1] == "desk-1440, usually 260/32 px" and got[0][2] == [("16/16 px", ["simple"])], got
+    assert len(got) == 1 and got[0][1] == "desk-1440 (member), usually 260/32 px" and got[0][2] == [("16/16 px", ["simple"])], got
+    # signed out, most pages are the sign-up wall: its margins are compared with each other, never a member's page's
+    walled = [dict(_row(r, gutter=(420, 420)), auth="visitor") for r in ("home", "nba-board", "record-overview")]
+    assert [d for d in RC.sweep_drift(rows + walled) if d[0] == "margin"] == got, "the wall sets no member's usual margin"
     # two pages a shape, one each way: the usual one is the larger set, then the larger margin; a 4 px difference passes
     assert RC.DRIFT_PX == 4
 

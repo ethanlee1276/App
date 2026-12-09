@@ -1408,16 +1408,19 @@ def sweep_drift(rows: list) -> list:
             sig = tuple(sorted((w, tuple(sorted(rs))) for w, rs in ways.items()))
             merged.setdefault((what, key, sig), []).append(dev)
     out = [(what, key, [(w, list(rs)) for w, rs in sig], sorted(devs)) for (what, key, sig), devs in merged.items()]
+    # MARGINS BY SHAPE AND BY WHO IS LOOKING: signed out, most pages are the sign-up wall, and its centred card would
+    # set the "usual" margin every member's page is then measured against.
     gut: dict = {}
     for r in rows:
         if r.get("gutter"):
-            gut.setdefault(r.get("device"), {}).setdefault(tuple(r["gutter"]), set()).add(r["route"])
-    for dev, m in gut.items():
+            gut.setdefault((r.get("device"), r.get("auth") or "member"), {}).setdefault(
+                tuple(r["gutter"]), set()).add(r["route"])
+    for (dev, auth), m in gut.items():
         usual = max(m, key=lambda g: (len(m[g]), g))
         for g, rs in m.items():
             if abs(g[0] - usual[0]) > DRIFT_PX or abs(g[1] - usual[1]) > DRIFT_PX:
-                out.append(("margin", f"{dev}, usually {usual[0]}/{usual[1]} px", [(f"{g[0]}/{g[1]} px", sorted(rs))],
-                            [dev]))
+                out.append(("margin", f"{dev} ({auth}), usually {usual[0]}/{usual[1]} px",
+                            [(f"{g[0]}/{g[1]} px", sorted(rs))], [dev]))
     out.sort(key=lambda d: (d[0] != "margin", -len(d[3]), d[0], d[1]))
     return out
 
