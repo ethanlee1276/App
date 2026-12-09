@@ -30247,6 +30247,7 @@ function tourHide() {
   _tourTimer = null;
   const ov = document.getElementById("tour-overlay");
   if (!ov) return;
+  if (ov._let) ov._let();
   ov.remove();
   document.removeEventListener("keydown", tourKey);
   lockScroll(false);
@@ -30280,6 +30281,9 @@ function tourOpen(step) {
     });
     document.addEventListener("keydown", tourKey);
     lockScroll(true);
+    // The keys stay in the tour and the page under it is out of their reach, as in every sheet (keysHold,
+    // 9 December 2026); each step starts them on its own button below.
+    ov._let = keysHold(ov);
   }
   const s = steps[i];
   ov.innerHTML = `<div class="tour-card" role="dialog" aria-modal="true" aria-label="${escapeAttr(s.title)}">
