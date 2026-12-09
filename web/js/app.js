@@ -1959,14 +1959,28 @@ function betSheetShow(html, label) {
   bookLogosLoad().then(() => bookLogosDecorate(body));
   host.hidden = false;
   document.body.classList.add("betit-open");
+  /* THE KEYS GO INTO THE SHEET (9 December 2026, the audit's keyboard probe; the More sheet's the same morning). The
+     sheet says it is a modal dialog, but the keys stayed on Bet it and Tab walked on through the page under the scrim,
+     never reaching a book. While it is open everything beside it is inert, gathered once an opening; the keys start
+     on its close button (an Enter there sends nobody to a book) and go back to where they were when it closes. */
+  if (!_betInert) {
+    _betFrom = document.activeElement;
+    _betInert = [...document.body.children].filter((el) => el !== host && !el.inert);
+    _betInert.forEach((el) => { el.inert = true; });
+  }
+  host.querySelector("button").focus({ preventScroll: true });
   requestAnimationFrame(() => host.classList.add("on"));
 }
+let _betInert = null, _betFrom = null;
 function betItClose() {
   const host = document.getElementById("betit-sheet");
   if (!host || host.hidden) return;
+  const back = host.contains(document.activeElement);
+  if (_betInert) { _betInert.forEach((el) => { el.inert = false; }); _betInert = null; }
   host.classList.remove("on");
   host.hidden = true;
   document.body.classList.remove("betit-open");
+  if (back && _betFrom) _betFrom.focus({ preventScroll: true });
 }
 /* The button sits on cards that are themselves doors to the pick: a tap
    on it must not also open the card. Capture on window, so it runs
