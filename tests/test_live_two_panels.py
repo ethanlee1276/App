@@ -80,8 +80,11 @@ def test_a_likely_row_is_journaled_under_that_category():
 # --- the page ----------------------------------------------------------------
 def test_the_tracker_draws_two_panels():
     body = _fn("renderLivePicks")
-    assert 'rows.filter((r) => !isLikelyBook(r.category))' in body
+    # The long shots their own panel above Edge since 9 December 2026 (Ethan: "even the long shot bets need to be
+    # shown on there, but we can put those at the bottom right before the edge bets").
+    assert 'rows.filter((r) => !isLikelyBook(r.category) && r.category !== "longshot")' in body
     assert 'rows.filter((r) => isLikelyBook(r.category))' in body
+    assert 'const shots = rows.filter((r) => r.category === "longshot");' in body and 'panel(shots, "Long shots"' in body
     assert "Open edge bets" in body and "Open Most Likely bets" in body
     assert 'panel(edge, "Open edge bets"' in body, "the edge panel is never rendered"
     assert 'panel(likely, "Open Most Likely bets"' in body, "the likely panel is never rendered"

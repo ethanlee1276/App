@@ -6520,7 +6520,7 @@ function renderLivePicks() {
     ? rlR.livePanel(_rl.ahead && Date.now() - _rl.at > RL_AHEAD_MAX_MS ? null : _rl.doc, state.sport,
                     { spoiled: typeof spoiledG === "function" ? spoiledG : null, lg: lgCode, show: liveShow, open: lvIs })
     : null;
-  const rlHTML = rl ? rl.html : "";
+  const rlHTML = rl ? rl.html : "", sg = rl && rl.sgpx;
   const reportLeft = rlHTML ? reportRows.filter((r) => !(r.game && rl.keys.includes(`${r.game.away}@${r.game.home}`)))
     : reportRows;
   const elsewhere = (state.data || {}).open_elsewhere || 0;
@@ -6548,7 +6548,7 @@ function renderLivePicks() {
       <code>${escapeHtml(trackerErr)}</code> — open bets still settle normally; see the Record page.</p></div>`;
     return;
   }
-  if (!rows.length && !elsewhere && !potdRows.length && !reportRows.length && !rlHTML) {
+  if (!rows.length && !elsewhere && !potdRows.length && !reportRows.length && !rlHTML && !ouRows.length && !(sg && sg.n)) {
     // A full tab now — an empty day says so instead of rendering nothing.
     host.innerHTML = `
       <div class="section-title">${iconMark("target")} Open bets ${leagueTag}
@@ -6806,7 +6806,9 @@ function renderLivePicks() {
      edge bet — a read on who hits, flat-staked, no dollar exposure — so
      mixing the two in one list would make the count on the edge panel
      wrong and the likelihood rows look like bets we sized. */
-  const edge = rows.filter((r) => !isLikelyBook(r.category));
+  // The long shots their own panel, above Edge (9 December 2026: "even the long shot bets need to be shown").
+  const shots = rows.filter((r) => r.category === "longshot");
+  const edge = rows.filter((r) => !isLikelyBook(r.category) && r.category !== "longshot");
   const likely = rows.filter((r) => isLikelyBook(r.category));
   const likelyStaked = likely.some((r) => r.category === "likely_live");
   /* ---- AN OPEN BET IS A DOOR TOO -------------------------------
@@ -6935,16 +6937,22 @@ function renderLivePicks() {
         records below. A day when nothing cleared has no row here.</p>
     </div>`;
 
-  /* THE ORDER (7 December 2026; Ethan: "on the live page, put the game report bets first, then the most likely
-     bets, then the edge bets"): the day's pick, then the game reports' bets, Most Likely, Edge. */
+  /* THE ORDER (9 December 2026; Ethan: "game report bets, same game parlay X bets, most likely bets, over under picks,
+     edge bets ... the long shot bets ... at the bottom right before the edge bets. The edge bets should always be at
+     the bottom"): the day's pick, the game reports' bets, SGPX, Most Likely, Over/Under, long shots, Edge. */
   host.innerHTML = potdPanel + panel(reportLeft, "Game report bets",
     `every bet a game report posted on today’s card, game by game: its card’s picks,
       its matchup reads’, its breakout and fade picks, and its parlays leg by leg, each
-      followed live from kickoff to the final. A game not started yet lists its picks as
-      they were journaled.`,
+      followed live from kickoff to the final. A game not started yet lists its bets as
+      posted.`,
     `No open ${escapeHtml(leagueNow)} game report picks on today’s card — a report’s picks journal when its report posts.`,
     `${rlHTML ? rl.foot(reportLeft.length) : `${plural(reportRows.length, "game report pick")} on today’s card. A report’s
         card pick is a Most Likely pick too, so it is in that panel as well.`}${rl ? rl.also : ""}`, rlHTML, rlHTML ? rl.live : 0, "report")
+  + (sg ? panel([], "SGPX parlays",
+    `every SGPX parlay posted on today’s card, leg by leg as a report’s parlays are, each leg off its own game, from
+      its posting to the final.`,
+    `No ${escapeHtml(leagueNow)} SGPX parlays posted on today’s card.`,
+    `${plural(sg.n, "SGPX parlay")} on today’s card, graded on the Record page.`, sg.html, sg.live, "sgpx") : "")
   + panel(likely, "Open Most Likely bets",
     likelyStaked
       ? `the likelihood board’s rows, tracked the same way — a read on who hits,
@@ -6955,6 +6963,17 @@ function renderLivePicks() {
     `${plural(likely.length, "Most Likely row")} on today’s card. These are ranked by measured
         likelihood, not by edge against the price, and settle on the likelihood book
         the Record page keeps separately.`, "", 0, "likely")
+  + panel(ouRows, "Over/Under picks",
+    `the Over/Under page’s picks on today’s card: one side of a player’s line, taken from every read we keep,
+      each followed live to the final and tracked on paper at a flat stake.`,
+    `No open ${escapeHtml(leagueNow)} Over/Under picks on today’s card — a pick journals when the page posts it.`,
+    `${plural(ouRows.length, "Over/Under pick")} on today’s card, graded on the page’s own book on the Record page. A
+        line the page takes can be a Most Likely or game report pick too, always on the same side, so it may be in
+        those panels as well.`, "", 0, "props")
+  + panel(shots, "Long shots",
+    `the Long Shots board’s picks on today’s card, followed live to the final at a flat stake on their own book.`,
+    `No open ${escapeHtml(leagueNow)} long shots on today’s card.`,
+    `${plural(shots.length, "long shot")} on today’s card, graded apart from the Edge record.`, "", 0, "shots")
   + panel(edge, "Open edge bets",
     `every journaled edge bet on today’s card: live with real-time progress,
       finished awaiting the official settle, or waiting on first pitch. Never new in-play
@@ -6967,16 +6986,9 @@ function renderLivePicks() {
         settles — even if the pick later drops off Tonight’s Picks because prices moved.
         Stat lines and scores update every few seconds while a game runs, from the
         same feed the game cards read; every bet settles officially against ingested
-        final results overnight.`, "", 0, "edge")
-  + panel(ouRows, "Over/Under picks",
-    `the Over/Under page’s picks on today’s card: one side of a player’s line, taken from every read we keep,
-      each followed live to the final and tracked on paper at a flat stake.`,
-    `No open ${escapeHtml(leagueNow)} Over/Under picks on today’s card — a pick journals when the page posts it.`,
-    `${plural(ouRows.length, "Over/Under pick")} on today’s card, graded on the page’s own book on the Record page. A
-        line the page takes can be a Most Likely or game report pick too, always on the same side, so it may be in
-        those panels as well.`, "", 0, "props");
+        final results overnight.`, "", 0, "edge");
   // A followed game's numbers tick to their new value on each draw (visuals.js mountLiveTicks).
-  if (rlHTML && typeof mountLiveTicks === "function") mountLiveTicks(host);
+  if ((rlHTML || (sg && sg.html)) && typeof mountLiveTicks === "function") mountLiveTicks(host);
 }
 
 /* ============================================================
@@ -29114,102 +29126,6 @@ function pbpFieldHTML(d, league, play) {
 const PBP_PLAY_HUE = { score: "#ffd24a", turnover: "#ff8a5c", normal: "#ffd24a" };
 /* pbpPlaySVG, the play itself, is in js/detail.js since 8 December 2026: only the game page draws it, and the
    main record's parts joined the boot path (tests/test_the_first_paint_has_a_budget.py). */
-
-
-/* WHERE THE BALL IS, ON A HUNDRED YARDS OF FIELD.
- * ---------------------------------------------------------------------
- * Ethan, 2026-09-07: "is there a way for both nfl and cfb to move the
- * players up the field depending on where the ball is on the field. its
- * a little hard to judge where the ball is on the field since the
- * players on the render stay in the same spot."
- *
- * The players cannot move — they are pixels in a photograph. So the
- * thing he actually needs, which is field position at a glance, is drawn
- * as a field instead of implied by one.
- *
- * IT READS `live.yard_line` AND NOTHING ELSE. That field exists for
- * exactly this, and engine/models.py states its convention once because
- * every consumer depends on it: 0-100 from the HOME team's own goal
- * line, so 0 is home's end zone, 50 is midfield, 100 is the away end
- * zone — "the field is drawn left-to-right with the home end zone on
- * the left, so x is a straight function of this number". This is that
- * function.
- *
- * It is emphatically NOT the play's own `yard_line`, which is ESPN's raw
- * `start.yardLine`. engine/sources/livescores.py refuses to draw with
- * that one: "its zero point is not documented and differs between the
- * endpoints — read wrong it puts the ball on the opposite forty, which
- * on a drawing is not a rounding error, it is the other team driving."
- *
- * No spot, no strip. `yard_line` is written only when the parse resolved
- * the side, so its absence is a fact about the feed rather than a gap to
- * paper over — the same rule the wall numbers and the batted-ball tiles
- * follow. */
-function pbpFieldPosHTML(d, play) {
-  const lv = (d || {}).live || {};
-  // TWO SOURCES, AND THEY ARE NOT THE SAME FACT.
-  //
-  // `live.yard_line` is the scoreboard's spot for the NEXT snap.
-  // `play.spot` is where the play this card is captioning was SNAPPED
-  // FROM. On a forty-yard completion they are forty yards apart, so
-  // they are never blended and the caption always says which one drew.
-  //
-  // The scoreboard leads because it answers the question the strip
-  // asks — where is the ball NOW. It comes from ESPN's `situation`
-  // block, which college payloads routinely omit entirely; that
-  // absence is why Ethan saw no marker at all on a live Louisville
-  // game, 2026-09-07: "I'm not seeing that yard line marker thing to
-  // show where the ball is at." The play carries its own spot from
-  // `yardsToEndzone` and is what college has.
-  //
-  // The spot and the arrow come from the SAME reading. Taking a
-  // position from one source and a direction from the other is how a
-  // strip ends up drawing a team driving the wrong way.
-  const sb = Number(lv.yard_line);
-  const fromBoard = isFinite(sb) && sb >= 0 && sb <= 100;
-  const yard = fromBoard ? sb : Number((play || {}).spot);
-  if (!isFinite(yard) || yard < 0 || yard > 100) return "";
-  const W = 240, PAD = 16, span = W - PAD * 2;          // end zones at the ends
-  const x = (n) => PAD + (n / 100) * span;
-  // Home defends 0, so home's offence drives toward 100 and the away
-  // offence drives toward 0. Unknown possession draws no arrow rather
-  // than picking a direction.
-  const pos = (fromBoard ? lv.possession : (play || {}).team) || "";
-  const dir = pos && pos === d.home ? 1 : pos && pos === d.away ? -1 : 0;
-  const ticks = [10, 20, 30, 40, 50, 60, 70, 80, 90].map((n) => `
-    <line x1="${x(n).toFixed(1)}" y1="6" x2="${x(n).toFixed(1)}" y2="26"
-      stroke="rgba(233,237,251,.18)" stroke-width="${n === 50 ? 0.8 : 0.4}"/>
-    <text x="${x(n).toFixed(1)}" y="21" text-anchor="middle" font-size="5"
-      fill="rgba(233,237,251,.42)" font-family="system-ui">${n > 50 ? 100 - n : n}</text>`).join("");
-  const bx = x(yard);
-  // The spot as a person would say it. `yard` counts up from the home
-  // goal line, so under fifty is home's half and over fifty is away's,
-  // and the number on the marker counts back down from midfield —
-  // which is the same arithmetic `spot_to_yard_line` does in reverse.
-  const side = yard < 50 ? (d.home || "") : yard > 50 ? (d.away || "") : "";
-  const mark = Math.round(yard > 50 ? 100 - yard : yard);
-  const where = side ? `${side} ${mark}` : "MIDFIELD";
-  // Named for what it is, because the two sources are different facts.
-  const cap = fromBoard ? `BALL ON ${where}` : `SNAP AT ${where}`;
-  return `<div class="pbp-fpos">
-    <svg viewBox="0 0 240 32" preserveAspectRatio="none" aria-hidden="true">
-      <rect x="${PAD}" y="6" width="${span}" height="20" fill="rgba(46,110,60,.30)"/>
-      <rect x="0" y="6" width="${PAD}" height="20" fill="rgba(233,237,251,.10)"/>
-      <rect x="${W - PAD}" y="6" width="${PAD}" height="20" fill="rgba(233,237,251,.10)"/>
-      ${ticks}
-      <line x1="${bx.toFixed(1)}" y1="4" x2="${bx.toFixed(1)}" y2="28"
-        stroke="var(--brand)" stroke-width="1.6"/>
-      <circle cx="${bx.toFixed(1)}" cy="16" r="2.6" fill="var(--brand)"/>
-      ${dir ? `<path d="M${(bx + dir * 9).toFixed(1)} 16 L${(bx + dir * 4.5).toFixed(1)} 12.6 L${(bx + dir * 4.5).toFixed(1)} 19.4 Z" fill="var(--brand)" opacity="0.9"/>` : ""}
-      <text x="${PAD / 2}" y="19" text-anchor="middle" font-size="5.4" font-weight="700"
-        fill="rgba(233,237,251,.62)" font-family="system-ui">${escapeHtml(d.home || "")}</text>
-      <text x="${(W - PAD / 2).toFixed(1)}" y="19" text-anchor="middle" font-size="5.4"
-        font-weight="700" fill="rgba(233,237,251,.62)"
-        font-family="system-ui">${escapeHtml(d.away || "")}</text>
-    </svg>
-    <div class="pbp-fpos-cap">${escapeHtml(cap)}</div>
-  </div>`;
-}
 
 /* THE RUNNERS, ON THE BASES THEY ARE ACTUALLY ON.
  * ---------------------------------------------------------------------

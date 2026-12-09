@@ -443,6 +443,9 @@ APP_JS_BUDGET_KB = 290
 #: 384 kept on 2026-12-09, TRIMMED UNDER IT (the Simplified View decided in js/boot.js before the first paint, 37 B
 #: over): the header tuck's media query (HEADER_TUCK_MQ), unread since its code went on 7 December, went. The first
 #: visit went 393,253 -> 393,210 B.
+#: 384 kept on 2026-12-09 again, TRIMMED UNDER IT (the Live tab's every bet in the owner's order: its SGPX parlays and
+#: long shots panels, 211 B over): the ball's spot on the football field (pbpFieldPosHTML) moved to js/detail.js, the
+#: only file that draws it. The first visit went 393,427 -> 392,586 B.
 BOOT_BUDGET_KB = 384
 
 

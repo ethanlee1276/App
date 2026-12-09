@@ -46,6 +46,12 @@ from .sliplive import GAME_MARKETS, SCORER_MARKETS, live_state
 LISTS = (("twos", "two"), ("threes", "three"), ("scorers", "scorers"))
 #: The live states a ticket is followed in.
 FOLLOWED = ("live", "final")
+#: EVERY BET FROM THE MOMENT IT IS POSTED (9 December 2026). Ethan: "every single bet that we give out and pick and
+#: parlay that we give out on the site needs to be shown on the live page", and the SGPX parlays were not there. A game
+#: the live scoreboard lists before its start (its state one of these) is followed too, as "upcoming": its report's
+#: picks and tickets as they stand, each leg with its game's start, so the Live tab holds a bet from its posting to
+#: its final, not only from the start.
+UPCOMING = ("scheduled", "pre")
 #: Seconds one snapshot is served for: the scoreboard it reads is written every twelve.
 CACHE_S = 8.0
 #: Seconds an answer past CACHE_S still answers at once, marked `kept`, while the next one is made behind it
@@ -160,6 +166,9 @@ def _leg(sport: str, g: dict, raw: dict, said: dict, fast_dir, now) -> dict:
         out["result"] = st["result"]
     elif st.get("note"):
         out["note"] = st["note"]
+    elif st.get("state") in UPCOMING and st.get("start"):
+        # Not started: when its game is (the page says it in the reader's own time).
+        out["start"] = st["start"]
     return out
 
 
@@ -208,15 +217,17 @@ def _pick(sport: str, g: dict, b: dict, fast_dir, now) -> dict:
 
 def game_tickets(sport: str, g: dict, fast_dir=None, now: float | None = None, picks=None) -> dict | None:
     """One game's posted tickets with each leg's live number, and the report's ``picks`` on it each read the same
-    way (`_pick`; present when there are any), or None when the game is not under way or over on the live
-    scoreboard, or has neither a posted ticket nor a pick."""
+    way (`_pick`; present when there are any), or None when the game is not on the live scoreboard, or has neither
+    a posted ticket nor a pick. A game not started yet is "upcoming" (UPCOMING), with its ``start``."""
     if not isinstance(g, dict) or not g.get("home") or not g.get("away"):
         return None
     picks = [b for b in picks or [] if isinstance(b, dict) and b.get("market")]
     if not picks and not any(g.get(key) for key, _kind in LISTS):
         return None
     st = live_state({"league": sport, "row": {"home": g["home"], "away": g["away"]}}, fast_dir, now) or {}
-    if st.get("state") not in FOLLOWED:
+    if st.get("state") in UPCOMING:
+        st = dict(st, state="upcoming")
+    elif st.get("state") not in FOLLOWED:
         return None
     tickets = []
     for key, kind in LISTS:
@@ -239,6 +250,8 @@ def game_tickets(sport: str, g: dict, fast_dir=None, now: float | None = None, p
     out = {"away": g["away"], "home": g["home"], "date": g.get("date") or "", "state": st["state"],
            "clock": st.get("clock") or "", "away_score": st.get("away_score"), "home_score": st.get("home_score"),
            "tickets": tickets}
+    if st["state"] == "upcoming" and st.get("start"):
+        out["start"] = st["start"]
     if rows:
         out["picks"] = rows
     return out
@@ -246,14 +259,19 @@ def game_tickets(sport: str, g: dict, fast_dir=None, now: float | None = None, p
 
 def sgpx_tickets(sport: str, board: dict | None, fast_dir=None, now: float | None = None) -> dict | None:
     """THE SGPX PARLAYS, LIVE (engine/sgpx, step ACN): every posted SGPX ticket of the board, a window's and the
-    day's, once one of its games is under way or over, as one group the Live tab draws like a game: each leg read
-    off its own game's live number, with that game ("AWAY@HOME"). The group is "final" once every leg's game is,
-    "live" before. None when no ticket is followed."""
+    day's, as one group the Live tab draws in its own panel (js/report.js liveSgpx), each leg read off its own
+    game's live number, with that game ("AWAY@HOME").
+
+    FROM ITS POSTING (9 December 2026; UPCOMING): a ticket was followed only once one of its games was under way, so
+    the Live tab showed none of the day's SGPX parlays before the first tip, and Ethan found them missing. Each ticket
+    now says where it is (``phase``: "upcoming" before any of its games starts, with the first one's ``start``;
+    "live" while any is under way or one is still to come; "final" once every one is over), and the group is "live"
+    while any ticket is, "upcoming" while none has started, "final" once all are over. None with no posted ticket."""
     from . import sgpx as SG
     sg = (board or {}).get(SG.KEY)
     if not isinstance(sg, dict):
         return None
-    tickets, done = [], True
+    tickets = []
     for e in sg.get("slots") or []:
         if not isinstance(e, dict) or not e.get("posted_at"):
             continue
@@ -263,22 +281,30 @@ def sgpx_tickets(sport: str, board: dict | None, fast_dir=None, now: float | Non
                 if len(raw) < 2:
                     continue
                 said = SG.card(t, n, kind, bool(e.get("day")), sport=sport)
-                legs, seen, over = [], False, True
+                legs, states, starts = [], [], []
                 for leg, words in zip(raw, said["legs"]):
                     away, _at, home = str(leg.get("sgpx_game") or "").partition("@")
                     g = {"home": leg.get("home") or home, "away": leg.get("away") or away}
-                    st = (live_state({"league": sport, "row": g}, fast_dir, now) or {}).get("state")
-                    seen = seen or st in FOLLOWED
-                    over = over and st == "final"
+                    got = live_state({"league": sport, "row": g}, fast_dir, now) or {}
+                    states.append(got.get("state"))
+                    if got.get("state") in UPCOMING and got.get("start"):
+                        starts.append(str(got["start"]))
                     legs.append(dict(_leg(sport, g, leg, words, fast_dir, now), game=f"{g['away']}@{g['home']}"))
-                if seen:
-                    done = done and over
-                    tickets.append({"kind": "sgpx", "title": said["title"], "chance": round(float(t.get("joint") or 0), 4),
-                                    "legs": legs, **standing(legs)})
+                if not any(st in FOLLOWED or st in UPCOMING for st in states):
+                    continue                                     # no leg's game on the scoreboard: not today's
+                phase = ("final" if all(st == "final" for st in states)
+                         else "upcoming" if not any(st in FOLLOWED for st in states) else "live")
+                ticket = {"kind": "sgpx", "title": said["title"], "chance": round(float(t.get("joint") or 0), 4),
+                          "legs": legs, "phase": phase, **standing(legs)}
+                if phase == "upcoming" and starts:
+                    ticket["start"] = min(starts)
+                tickets.append(ticket)
     if not tickets:
         return None
-    return {"away": "", "home": "", "date": "", "sgpx": True, "title": "SGPX parlays",
-            "state": "final" if done else "live", "clock": "", "tickets": tickets}
+    phases = {t["phase"] for t in tickets}
+    state = "live" if "live" in phases else "upcoming" if "upcoming" in phases else "final"
+    return {"away": "", "home": "", "date": "", "sgpx": True, "title": "SGPX parlays", "state": state, "clock": "",
+            "tickets": tickets}
 
 
 def league(sport: str, board: dict | None, fast_dir=None, now: float | None = None) -> list:

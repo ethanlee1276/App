@@ -3533,6 +3533,8 @@ def report_parlays_live(boards: dict, sport: str = "", prefer: str = "") -> list
     out = []
     for s in _board_leagues(boards, sport, prefer):
         for g in reportlive.league(s, boards[s]):
+            if g.get("state") not in reportlive.FOLLOWED:
+                continue                         # a game still to come (the Live tab lists it; nothing to say yet)
             scored = g.get("away_score") is not None and g.get("home_score") is not None
             out.append({
                 "league": s, "game": f"{g['away']} @ {g['home']}", "state": g["state"],

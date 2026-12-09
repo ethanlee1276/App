@@ -7,8 +7,10 @@ every game report builds were followed nowhere once the game kicked off. What th
   * for a game under way, each posted ticket with each leg's number off the live loop's own files, what the leg
     still needs in one plain line, and where the ticket stands: alive with how many legs are in, down to its last
     leg, won, or lost at the first leg that missed (engine/reportlive);
-  * a game not started is not followed, a ticket held on paper is not listed, and a finished game's legs settle
-    on the final box;
+  * a game not started is followed as "upcoming" with its start (9 December 2026, Ethan: "every single bet that we
+    give out and pick and parlay that we give out on the site needs to be shown on the live page"), a game the
+    scoreboard does not list is not, a ticket held on paper is not listed, and a finished game's legs settle on the
+    final box;
   * every league's leg is read the same way (hockey off the league's own box file);
   * the tickets are a member's: the endpoint answers a reader without the membership with counts and no ticket,
     and the page draws them on the Live tab from the report's own script.
@@ -42,7 +44,8 @@ def _fast(d, state="live"):
     (base / "live_nba.json").write_text(json.dumps({"games": [
         {"event_id": "77", "home": "TOR", "away": "NYK",
          "live": {"state": state, "home_score": 80, "away_score": 78, "period": 3, "clock": "4:12"}},
-        {"event_id": "88", "home": "LAL", "away": "BOS", "live": {"state": "scheduled"}}]}))
+        {"event_id": "88", "home": "LAL", "away": "BOS",
+         "live": {"state": "scheduled", "start_time": "2026-11-20T03:30:00Z"}}]}))
     (base / "pbp" / "nba_77.json").write_text(json.dumps({"league": "nba", "event_id": "77", "players": [
         {"player": "Jalen Brunson", "team": "NYK", "stats": {"pts": 26, "reb": 2, "ast": 5}},
         {"player": "Scottie Barnes", "team": "TOR", "stats": {"pts": 14, "reb": 9, "ast": 4}},
@@ -80,7 +83,11 @@ NHL = {"game_parlays": {"games": [
 def test_a_game_under_way_has_each_ticket_with_each_legs_number_and_what_it_needs():
     with tempfile.TemporaryDirectory() as d:
         games = RL.league("nba", NBA, _fast(d), time.time())
-    assert [(g["away"], g["home"]) for g in games] == [("NYK", "TOR")], "the game not started is not followed"
+    assert [(g["away"], g["home"], g["state"]) for g in games] == [("NYK", "TOR", "live"), ("BOS", "LAL", "upcoming")], \
+        "the game under way first, then the one still to come"
+    soon = games[1]
+    assert soon["start"] == "2026-11-20T03:30:00Z" and soon["tickets"][0]["state"] == "alive"
+    assert all(l.get("start") == "2026-11-20T03:30:00Z" and "current" not in l for l in soon["tickets"][0]["legs"])
     g = games[0]
     assert (g["state"], g["clock"], g["away_score"], g["home_score"]) == ("live", "Q3 4:12", 78, 80)
     assert [t["title"] for t in g["tickets"]] == ["Three-leg parlay 1", "Three-leg parlay 2"], "the paper two-leg ticket is not listed"
@@ -100,7 +107,7 @@ def test_a_game_under_way_has_each_ticket_with_each_legs_number_and_what_it_need
 
 
 def test_the_sgpx_tickets_are_followed_as_their_own_group():
-    # SGPX (engine/sgpx, step ACN): a ticket across games, each leg off its own game's number, once one is on.
+    # SGPX (engine/sgpx, step ACN): a ticket across games, each leg off its own game's number, from its posting.
     def sgpx(*legs):
         return {"slots": [{"key": "k", "label": "Thu 7:00 PM ET", "posted_at": "2026-11-19T22:30:00Z",
                            "games": ["NYK@TOR", "BOS@LAL"], "tds": [],
@@ -119,10 +126,18 @@ def test_the_sgpx_tickets_are_followed_as_their_own_group():
     t = group["tickets"][0]
     assert t["title"] == "SGPX parlay 1" and [l["game"] for l in t["legs"]] == ["NYK@TOR", "BOS@LAL"]
     assert t["legs"][0]["current"] == 26.0 and t["legs"][0]["result"] == "won" and "current" not in t["legs"][1]
-    assert (t["state"], t["won"], t["of"]) == ("alive", 1, 2)
-    assert later == [], "no game of the ticket under way: not followed"
+    assert (t["state"], t["won"], t["of"], t["phase"]) == ("alive", 1, 2, "live")
+    # No game of the ticket under way yet: followed all the same, "upcoming", with its first game's start.
+    soon = next(g for g in later if g.get("sgpx"))
+    assert soon["state"] == "upcoming" and soon["tickets"][0]["phase"] == "upcoming"
+    assert soon["tickets"][0]["start"] == "2026-11-20T03:30:00Z"
+    with tempfile.TemporaryDirectory() as d:
+        gone = RL.league("nba", {"sgpx": sgpx(dict(_leg("A", "X", "pts", "Points", "OVER", 9.5), sgpx_game="X@Y"),
+                                              dict(_leg("B", "Y", "pts", "Points", "OVER", 9.5), sgpx_game="X@Y"))},
+                         _fast(d), time.time())
+    assert gone == [], "a ticket whose games are not on the scoreboard is not today's"
     js = (ROOT / "web" / "js" / "report.js").read_text(encoding="utf-8")
-    assert "if (g.sgpx) {" in js and 'l.game ? ` <span class="gr-parlay-game">' in js
+    assert "function liveSgpx(" in js and 'l.game ? ` <span class="gr-parlay-game">' in js
 
 
 def test_a_finished_game_settles_on_the_final_box_and_the_last_leg_is_named():
@@ -171,14 +186,15 @@ def test_hockey_reads_its_own_box_and_every_league_is_one_snapshot():
         assert mcdavid["result"] == "won" and mcdavid["line"] == 0.5 and mcdavid["current"] == 1.0
         assert kadri.get("note") == "not in the box score yet" and "result" not in kadri
         assert pair["words"] == "One leg to go: Nazem Kadri"
-        assert (doc["live"], doc["tickets"]) == (2, 3)
+        # The game still to come (BOS at LAL) is followed from its posting too: its ticket counts (9 December 2026).
+        assert (doc["live"], doc["tickets"]) == (2, 4)
         # Served from memory for a few seconds (every member's Live tab asks), the boards not loaded again.
         loads = []
         again = lambda: loads.append(1) or boards   # noqa: E731
         assert RL.snapshot(again, base, now + 3) is doc and not loads
         assert RL.snapshot(again, base, now + RL.CACHE_S + 1) is not doc and loads == [1]
         # What a reader without the membership is told: counts, and no ticket.
-        assert RL.counts(doc) == {"locked": True, "at": int(now), "live": 2, "games": 2, "tickets": 3, "picks": 0}
+        assert RL.counts(doc) == {"locked": True, "at": int(now), "live": 2, "games": 3, "tickets": 4, "picks": 0}
     # A stopped loop follows nothing, and a board with no parlays is no error.
     with tempfile.TemporaryDirectory() as d:
         assert RL.league("nba", NBA, Path(d), time.time()) == []
@@ -205,7 +221,7 @@ def test_the_endpoint_is_a_members_and_everyone_else_gets_the_counts():
             gate.enabled = lambda: False
             RL.forget()
             h._report_live()
-            assert out["code"] == 200 and out["body"]["tickets"] == 3 and len(out["body"]["leagues"]) == 2
+            assert out["code"] == 200 and out["body"]["tickets"] == 4 and len(out["body"]["leagues"]) == 2
             assert all(a.startswith("/private/") for a in asked) and len(asked) == len(server.LIVE_FILES), \
                 "every league's board, from the private copy"
             # The paywall on: a member gets the tickets, anyone else the counts and nothing of a ticket.
@@ -224,7 +240,7 @@ def test_the_endpoint_is_a_members_and_everyone_else_gets_the_counts():
                 h._entitled = lambda conn, who: False
                 h._report_live()
                 assert out["code"] == 200 and out["body"]["locked"] is True
-                assert set(out["body"]) == {"locked", "at", "live", "games", "tickets", "picks"} and out["body"]["tickets"] == 3
+                assert set(out["body"]) == {"locked", "at", "live", "games", "tickets", "picks"} and out["body"]["tickets"] == 4
                 assert "Brunson" not in json.dumps(out["body"]), "no ticket, no leg, no name"
             finally:
                 server._acct = server_acct

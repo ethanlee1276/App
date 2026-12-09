@@ -94,11 +94,13 @@ def test_the_page_draws_a_staked_most_likely_bet_under_most_likely():
         print("  SKIP node not installed"); return
     i = APP.index("function isLikelyBook(")
     fn = APP[i:APP.index("\n}\n", i) + 2]
-    split = re.search(r"  const edge = rows\.filter\(.*?\n  const likely = rows\.filter\(.*?\n", APP).group(0)
+    split = re.search(r"  const shots = rows\.filter\(.*?\n  const edge = rows\.filter\(.*?\n  const likely = rows\.filter\(.*?\n",
+                      APP).group(0)
     prog = fn + """
       const rows = ["main", "longshot", "likely", "likely_live"].map((category) => ({ category }));
     """ + split + """
-      console.log(JSON.stringify({ edge: edge.map((r) => r.category), likely: likely.map((r) => r.category) }));
+      console.log(JSON.stringify({ edge: edge.map((r) => r.category), likely: likely.map((r) => r.category),
+                                   shots: shots.map((r) => r.category) }));
     """
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as fh:
         fh.write(prog); path = fh.name
@@ -108,7 +110,8 @@ def test_the_page_draws_a_staked_most_likely_bet_under_most_likely():
         os.unlink(path)
     assert out.returncode == 0, out.stderr
     got = json.loads(out.stdout)
-    assert got == {"edge": ["main", "longshot"], "likely": ["likely", "likely_live"]}, got
+    # The long shots their own panel since 9 December 2026, above Edge.
+    assert got == {"edge": ["main"], "likely": ["likely", "likely_live"], "shots": ["longshot"]}, got
     assert set(ledger.LIKELY_BOOKS) == {"likely", "likely_live"}, \
         "the ledger grew a Most Likely book the page does not know — add it to isLikelyBook"
 

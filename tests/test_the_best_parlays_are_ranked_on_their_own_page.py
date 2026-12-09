@@ -279,7 +279,7 @@ def test_each_card_wears_the_reports_bet_it_button():
     # and player prop parlays". The card's button is the report's own (js/report.js parlayBet), so the sheet,
     # its one-slip tile and its leg-by-leg tiles are the same everywhere a parlay is drawn.
     report = (ROOT / "web" / "js" / "report.js").read_text(encoding="utf-8")
-    assert "liveTickets, liveGame, liveLeague, livePanel,\n    parlayBet };" in report
+    assert "liveTickets, liveGame, liveLeague, livePanel, liveSgpx,\n    parlayBet };" in report
     assert '<span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [],' in PAGE
     assert "if (_bpBet.length && typeof loadReport === \"function\") loadReport().then((R) => {" in PAGE
     # …given the ticket's FanDuel and DraftKings word, so a book that won't take it is not offered (8 December 2026)

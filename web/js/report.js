@@ -1090,6 +1090,15 @@
      numbers to itself (opts.spoiled, app.js). */
   const LIVE_LEG = { won: "In", lost: "Missed", push: "Push" };
   const LIVE_TICKET = { won: "Won", lost: "Lost", push: "Push", alive: "Alive" };
+  /* A bet before its game (engine/reportlive UPCOMING, 9 December 2026: every bet on the Live tab from its posting):
+     when it starts, in the reader's own time, with the day when it is not today ("Starts 7:30 PM", "Starts Thu 1:00 PM"). */
+  function startWords(iso, lead = "Starts") {
+    const t = new Date(iso);
+    if (!iso || isNaN(t)) return "";
+    const hm = t.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    const day = t.toDateString() === new Date().toDateString() ? "" : `${t.toLocaleDateString(undefined, { weekday: "short" })} `;
+    return `${lead} ${day}${hm}`;
+  }
   // ``more.tags``: a report pick's own tags beside its words (`livePicksHTML`); a ticket's leg has none.
   function liveLegHTML(l, key, more) {
     const under = l.side === "under" || l.side === "no";
@@ -1099,8 +1108,10 @@
     // Decided: a chip by the pick. Still live: what it needs, at the end of its number's row.
     const mark = LIVE_LEG[l.result];
     const chip = mark ? `<span class="grl-chip ${escapeAttr(l.result)}">${mark}</span>` : "";
-    const need = mark || !(l.need || l.note) ? ""
-      : `<span class="grl-need${l.need ? "" : " quiet"}">${escapeHtml(l.need || l.note)}</span>`;
+    // An SGPX leg not started says when its own game does (each of its legs is from its own game).
+    const say = l.need || l.note || (l.start && l.game ? startWords(l.start) : "");
+    const need = mark || !say ? ""
+      : `<span class="grl-need${l.need ? "" : " quiet"}">${escapeHtml(say)}</span>`;
     const line = Number(l.line), cur = Number(l.current);
     // The number so far ticks to its new value on the next read (visuals.js mountLiveTicks): red when an under's climbs.
     const has = l.current == null ? "" : `<span class="grl-has">Has <b data-tick="rl:${escapeAttr(key)}" data-tick-v="${
@@ -1145,9 +1156,11 @@
   function liveTicketHTML(t, key) {
     const state = LIVE_TICKET[t.state] ? t.state : "alive";
     const dots = (t.legs || []).map((l) => `<i${l.result ? ` class="${escapeAttr(l.result)}"` : ""}></i>`).join("");
+    // An SGPX ticket none of whose games has started says when its first one does.
+    const words = t.phase === "upcoming" && t.start ? startWords(t.start, "First game") : t.words || LIVE_TICKET[state];
     return `<div class="grl-t s-${state}">
       <div class="grl-t-h"><b>${escapeHtml(t.title || "Parlay")}</b><span class="grl-dots" aria-hidden="true">${dots}</span>
-        <span class="grl-t-st">${escapeHtml(t.words || LIVE_TICKET[state])}</span></div>
+        <span class="grl-t-st">${escapeHtml(words)}</span></div>
       <ol class="grl-legs">${(t.legs || []).map((l, i) => liveLegHTML(l, `${key}|${i}`)).join("")}</ol></div>`;
   }
   function liveGameHTML(g, league, opts) {
@@ -1194,9 +1207,11 @@
       const more = tickets.length - 1;
       body = parlaysHead + ticketRows(0, 1) + fold("more", `Show ${more} more ${more === 1 ? "parlay" : "parlays"}`, ticketRows(1));
     }
+    // A game still to come (engine/reportlive UPCOMING): its start where the clock goes, its bets as they are posted.
+    const soon = g.state === "upcoming";
     return `<div class="card grl-game${live ? " live" : ""}">
       <div class="grl-game-h"><b>${score}</b>${live && !veiled ? `<span class="grl-on"><span class="live-dot"></span>Live</span>` : ""}<span class="grl-clock${live ? " live" : ""}">${
-        escapeHtml(veiled ? "Spoiler-free" : g.clock || (live ? "Live" : "Final"))}</span><span class="grl-lg">${
+        escapeHtml(veiled ? "Spoiler-free" : soon ? startWords(g.start) || "Not started" : g.clock || (live ? "Live" : "Final"))}</span><span class="grl-lg">${
         escapeHtml(String(league).toUpperCase())}</span></div>
       ${veiled ? `<p class="gr-note">You saved this game for later, so its bets wait with it: open the game to see them.</p>`
         : body}</div>`;
@@ -1205,33 +1220,69 @@
     if (!doc || doc.locked || !(doc.tickets > 0 || doc.picks > 0)) return "";
     const head = `<div class="section-title">Game report bets, live
       <span class="sub">— every bet a game report posted, its picks and its parlays, followed while the games are played</span></div>`;
-    const games = (doc.leagues || []).flatMap((x) => x.games || []);
+    // The games under way or over (a game still to come is the Live tab's panel's, liveLeague).
+    const on = (g) => g.state !== "upcoming";
+    const games = (doc.leagues || []).flatMap((x) => (x.games || []).filter(on));
     const tally = [games.flatMap((g) => g.picks || []).length ? `Picks: ${pickTally(games.flatMap((g) => g.picks || []))}` : "",
       games.flatMap((g) => g.tickets || []).length ? `Parlays: ${ticketTally(games.flatMap((g) => g.tickets || []))}` : ""]
       .filter(Boolean).join(" — ");
     return `<div class="grl">${head}${tally ? `<p class="grl-tally">${escapeHtml(tally)}</p>` : ""}
-      ${(doc.leagues || []).map((x) => (x.games || []).map((g) => liveGameHTML(g, x.league, opts)).join("")).join("")}</div>`;
+      ${(doc.leagues || []).map((x) => (x.games || []).filter(on).map((g) => liveGameHTML(g, x.league, opts)).join("")).join("")}</div>`;
   }
   /* ONE LEAGUE'S GAMES, for the Live tab's report panel (app.js renderLivePicks, 7 December 2026): every game being
      played, then the finished ones folded under one line until the record grades them, as the tab's other panels
      fold theirs. "" when the league has no game followed. */
   function liveLeague(doc, league, opts) {
     if (!doc || doc.locked) return "";
-    const games = (((doc.leagues || []).find((x) => x.league === league) || {}).games || []);
+    // The league's report games; its SGPX tickets are their own panel (`liveSgpx`).
+    const games = (((doc.leagues || []).find((x) => x.league === league) || {}).games || []).filter((g) => !g.sgpx);
     if (!games.length) return "";
-    const on = games.filter((g) => g.state === "live"), done = games.filter((g) => g.state !== "live");
+    const on = games.filter((g) => g.state === "live"), done = games.filter((g) => g.state === "final");
+    const soon = games.filter((g) => g.state === "upcoming").sort((a, b) => String(a.start || "").localeCompare(String(b.start || "")));
     // A fold the Live tab keeps as the reader left it (opts.open), closed by default, the finals open while no game is.
     const open = (k, dflt) => (opts && typeof opts.open === "function" ? opts.open(k, dflt) : dflt);
-    const show = (opts && opts.show) || on.length;
+    // The panel opens on the games being played, else on the next ones to start; the games still to come, and the
+    // finished ones, each fold under one line.
+    const lead = on.length ? on : soon, later = on.length ? soon : [];
+    const show = (opts && opts.show) || lead.length;
     const draw = (list) => list.map((g) => liveGameHTML(g, league, opts)).join("");
-    const more = on.length > show ? `<details class="lv-more" data-lv="${escapeAttr(`rl:${league}:games`)}"${
-        open(`rl:${league}:games`, false) ? " open" : ""}><summary>Show ${on.length - show} more ${
-        on.length - show === 1 ? "game" : "games"}</summary>${draw(on.slice(show))}</details>` : "";
+    const more = lead.length > show ? `<details class="lv-more" data-lv="${escapeAttr(`rl:${league}:games`)}"${
+        open(`rl:${league}:games`, false) ? " open" : ""}><summary>Show ${lead.length - show} more ${
+        lead.length - show === 1 ? "game" : "games"}</summary>${draw(lead.slice(show))}</details>` : "";
+    const next = later.length ? `<details class="lv-more grl-soon" data-lv="${escapeAttr(`rl:${league}:soon`)}"${
+        open(`rl:${league}:soon`, false) ? " open" : ""}><summary>${later.length} ${
+        later.length === 1 ? "game" : "games"} still to come — their bets as posted</summary>${draw(later)}</details>` : "";
     const fold = done.length ? `<details class="lv-done grl-done" data-lv="${escapeAttr(`rl:${league}:done`)}"${
         open(`rl:${league}:done`, !on.length) ? " open" : ""}><summary>${done.length} finished ${
         done.length === 1 ? "game" : "games"} — waiting on the official result<span class="lv-done-note">graded on the Record page</span></summary>${
         draw(done)}</details>` : "";
-    return `<div class="grl grl-panel">${draw(on.slice(0, show))}${more}${fold}</div>`;
+    return `<div class="grl grl-panel">${draw(lead.slice(0, show))}${more}${next}${fold}</div>`;
+  }
+  /* THE SGPX PARLAYS, THEIR OWN PANEL ON THE LIVE TAB (9 December 2026). Ethan: "the same game parlay X parlays are
+     not showing on the live page ... make sure those are also shown in the parlay format, like how we have the game
+     report bets". engine/reportlive.sgpx_tickets follows every posted ticket from its posting: each one here leg by
+     leg as a report's are, a leg's own game beside it, the ones being played first, then the ones still to come, the
+     finished ones folded. ``{html, n, live}``: html "" when the league posted none; null without a read to draw. */
+  function liveSgpx(doc, league, opts) {
+    if (!doc || doc.locked) return null;
+    const g = ((((doc.leagues || []).find((x) => x.league === league) || {}).games) || []).find((x) => x.sgpx);
+    const ts = (g && g.tickets) || [];
+    if (!ts.length) return { html: "", n: 0, live: 0 };
+    const rank = { live: 0, upcoming: 1 };
+    const all = ts.map((t, i) => [t, i]);
+    const going = all.filter(([t]) => t.phase !== "final").sort((a, b) => (rank[a[0].phase] || 0) - (rank[b[0].phase] || 0) || a[1] - b[1]);
+    const done = all.filter(([t]) => t.phase === "final");
+    const open = (k, dflt) => (opts && typeof opts.open === "function" ? opts.open(k, dflt) : dflt);
+    const show = (opts && opts.show) || going.length;
+    const draw = (list) => list.map(([t, i]) => liveTicketHTML(t, `${league}|sgpx${i}`)).join("");
+    const k = `rl:${league}:sgpx`, rest = going.length - show;
+    const more = rest > 0 ? `<details class="lv-more grl-more" data-lv="${escapeAttr(`${k}:more`)}"${open(`${k}:more`, false) ? " open" : ""}><summary>Show ${
+        rest} more SGPX ${rest === 1 ? "parlay" : "parlays"}</summary>${draw(going.slice(show))}</details>` : "";
+    const fold = done.length ? `<details class="lv-done grl-done" data-lv="${escapeAttr(`${k}:done`)}"${open(`${k}:done`, !going.length) ? " open" : ""}><summary>${
+        done.length} finished — waiting on the official result<span class="lv-done-note">graded on the Record page</span></summary>${draw(done)}</details>` : "";
+    const live = ts.filter((t) => t.phase === "live").length;
+    return { html: `<div class="grl grl-panel"><div class="card grl-game${live ? " live" : ""}">${draw(going.slice(0, show))}${more}${fold}</div></div>`,
+             n: ts.length, live };
   }
   /* THE LIVE TAB'S REPORT PANEL FROM ONE READ (app.js renderLivePicks): the league's games drawn (`liveLeague`, ""
      when it has none), the games drawn ("AWAY@HOME": the journal's rows of those are not drawn a second time), how
@@ -1242,15 +1293,17 @@
     if (!doc || doc.locked) return null;
     const lg = (opts && opts.lg) || ((s) => String(s).toUpperCase());
     const n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
-    const games = ((doc.leagues || []).find((x) => x.league === league) || {}).games || [];
+    const games = (((doc.leagues || []).find((x) => x.league === league) || {}).games || []).filter((g) => !g.sgpx);
     const count = (k) => games.reduce((a, g) => a + (g[k] || []).length, 0);
     const others = (doc.leagues || []).filter((x) => x.league !== league && (x.games || []).length)
       .map((x) => `${lg(x.league)} (${n(x.games.length, "game")})`);
+    const on = games.filter((g) => g.state === "live").length, soon = games.filter((g) => g.state === "upcoming").length;
     return {
       html: liveLeague(doc, league, opts), keys: games.map((g) => `${g.away}@${g.home}`),
-      live: games.filter((g) => g.state === "live").length,
-      foot: (left) => `${n(games.length, "game")} followed live (${n(count("picks"), "pick")}, ${n(count("tickets"), "parlay")})${
-        left ? ` and ${n(left, "pick")} on games still to come` : ""} on today’s card. A report’s card pick is a Most Likely pick too, so it is in that panel as well; a pick marked Read is on the report and followed here, and the record passes it by (a market we rank but cannot price yet). Numbers update every few seconds while a game runs; everything settles officially overnight.`,
+      live: on, sgpx: liveSgpx(doc, league, opts),
+      foot: (left) => `${n(games.length, "game")} followed (${on} being played${soon ? `, ${soon} still to come` : ""}; ${
+        n(count("picks"), "pick")}, ${n(count("tickets"), "parlay")})${
+        left ? ` and ${n(left, "pick")} on other games still to come` : ""} on today’s card. A report’s card pick is a Most Likely pick too, so it is in that panel as well; a pick marked Read is on the report and followed here, and the record passes it by (a market we rank but cannot price yet). Numbers update every few seconds while a game runs; everything settles officially overnight.`,
       also: others.length ? ` Followed on their own leagues’ Live tabs too: ${escapeHtml(others.join(", "))}.` : "",
     };
   }
@@ -1258,11 +1311,12 @@
   function liveGame(doc, league, away, home) {
     const g = ((((doc || {}).leagues || []).find((x) => x.league === league) || {}).games || [])
       .find((x) => x.away === away && x.home === home);
-    if (!g || !(g.tickets || []).length) return "";
+    // Before the start the game's page carries its report, parlays and all; the rail follows them from the start.
+    if (!g || g.state === "upcoming" || !(g.tickets || []).length) return "";
     return `<div class="pbp-picks-head">Our report parlays<span class="mini">${g.tickets.length}</span></div>
       <div class="grl grl-rail">${g.tickets.map((t, i) => liveTicketHTML(t, `${league}|${away}@${home}|${t.kind}${i}`)).join("")}</div>`;
   }
   // parlayBet: the Best Parlays page's cards wear the same Bet it button (js/bestparlays.js, 21 November 2026).
-  window.QBReport = { html, block, toText, teaser, gameTickets, slipCombine, liveTickets, liveGame, liveLeague, livePanel,
+  window.QBReport = { html, block, toText, teaser, gameTickets, slipCombine, liveTickets, liveGame, liveLeague, livePanel, liveSgpx,
     parlayBet };
 })();

@@ -8,11 +8,16 @@ picks) were nowhere, and the game's tickets were in another section near the top
   * the live read (engine/reportlive) carries each followed game's report picks beside its tickets, every one of
     them, each read off the live files as a ticket's leg is: its number so far, what it still needs, its result,
     where the report posted it, its price, and "a read" on one the record passes by; a game with picks and no
-    posted ticket is followed too, a game not started is not;
+    posted ticket is followed too, and a game not started is followed as "upcoming", its bets as posted (9 December
+    2026, Ethan: "every single bet that we give out and pick and parlay that we give out on the site needs to be
+    shown on the live page");
   * a game bet reads its own side of the score (a leg asked without its club was read as the road team's);
   * the page draws a followed game once, in the report panel: the live mark and the clock, the picks with how they
-    stand, then the tickets leg by leg; the finished games fold under one line; the journal's rows of a followed
-    game are not drawn a second time, and a game still to come keeps its rows;
+    stand, then the tickets leg by leg; the games still to come and the finished games each fold under one line;
+    the journal's rows of a followed game are not drawn a second time;
+  * the tab's panels in the owner's order (9 December 2026: "game report bets, same game parlay X bets, most likely
+    bets, over under picks", the long shots "right before the edge bets", and "the edge bets should always be at the
+    bottom"), the SGPX parlays in their own panel leg by leg as a report's are;
   * the place under the scoreboard keeps only the lock card for a reader without the membership.
 
     python3 tests/test_the_live_tab_draws_every_report_bet_by_game.py
@@ -20,6 +25,7 @@ picks) were nowhere, and the game's tickets were in another section near the top
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -113,7 +119,10 @@ def _followed(state="live", dal="scheduled"):
 # --- the live read carries every pick beside the tickets -------------------------------------------------
 def test_a_followed_game_carries_every_report_pick_each_read_live():
     games = _followed()
-    assert [(g["away"], g["home"]) for g in games] == [("HOU", "PIT")], "the game not started is not followed"
+    assert [(g["away"], g["home"], g["state"]) for g in games] == [("HOU", "PIT", "live"), ("DAL", "SEA", "upcoming")], \
+        "the game under way, then the one still to come with its bets as posted"
+    assert [p["pick"] for p in games[1]["picks"]] == ["CeeDee Lamb over 5.5 receptions"]
+    assert "current" not in games[1]["picks"][0] and "need" not in games[1]["picks"][0]
     g = games[0]
     assert (g["state"], g["clock"], g["away_score"], g["home_score"]) == ("live", "Q2 5:41", 7, 10)
     picks = {p["pick"]: p for p in g["picks"]}
@@ -199,7 +208,13 @@ def test_ask_says_how_the_reports_picks_stand():
 # --- the page draws a game once, every bet in it -------------------------------------------------------
 def _node(js):
     node = shutil.which("node") or "/opt/node22/bin/node"
-    got = subprocess.run([node, "-e", js], capture_output=True, text=True, timeout=60)
+    # Through a file: the page's scripts together are longer than one command-line argument may be.
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
+        f.write(js)
+    try:
+        got = subprocess.run([node, f.name], capture_output=True, text=True, timeout=60)
+    finally:
+        os.unlink(f.name)
     assert got.returncode == 0, got.stderr[-1500:]
     return got.stdout
 
@@ -296,10 +311,10 @@ def test_on_the_live_tab_a_game_shows_its_first_picks_and_folds_the_rest():
     assert first.count('<div class="grl-t s-') == 1 and rest.startswith("<summary>Show 2 more parlays</summary>")
 
 
-def _panel(doc, rows, sport="nfl", loaded=True):
+def _panel(doc, rows, sport="nfl", loaded=True, picks=(), props=()):
     """The Live tab's panels (app.js renderLivePicks) with the live read in hand."""
-    data = {"live_picks": [], "live_potd": [], "live_report": rows, "open_elsewhere": 0, "long_shots": [],
-            "games": []}
+    data = {"live_picks": list(picks), "live_potd": [], "live_report": rows, "live_overunder": list(props),
+            "open_elsewhere": 0, "long_shots": [], "games": []}
     # The page's own document first: the report script reads it as it loads.
     js = STUBS + """
     const _els = { "live-picks": { innerHTML: "" } };
@@ -343,14 +358,50 @@ def test_the_report_panel_draws_the_followed_game_once_and_keeps_the_games_to_co
     assert '<div class="grl grl-panel"><div class="card grl-game live">' in tail
     assert "C.J. Stroud OVER 189.5 Passing Yards" not in tail, "the journal's row of a followed game is not drawn again"
     assert tail.count("<b>C.J. Stroud</b>") == 2, "the game's own pick, and his leg of its two-leg ticket"
-    assert "CeeDee Lamb OVER 5.5 Receptions" in tail and "UPCOMING" in tail, "a game still to come keeps its row"
-    assert "1 game followed live (7 picks, 3 parlays) and 1 pick on games still to come" in tail
+    # The game still to come is the read's too now: folded under one line, its pick as posted, no journal row twice.
+    assert "CeeDee Lamb OVER 5.5 Receptions" not in tail and "<b>CeeDee Lamb</b>" in tail
+    assert '<details class="lv-more grl-soon" data-lv="rl:nfl:soon"><summary>1 game still to come — their bets as posted' in tail
+    assert "2 games followed (1 being played, 1 still to come; 8 picks, 3 parlays) on today’s card." in tail
     # Compact: the game's first two picks, the rest with its tickets a tap away.
     assert '<details class="lv-more grl-more" data-lv="rl:nfl:HOU@PIT:more"><summary>Show 5 more picks' in tail
     assert got["ticked"] == 1, "a followed game's numbers tick on each draw"
     # The section's mark is the live one while a followed game is played.
     head = html[:html.index("Game report bets") + 20]
     assert 'color:var(--bad)' in head[head.rindex('<div class="section-title">'):]
+
+
+def test_every_bet_on_the_tab_in_the_owners_order_the_sgpx_parlays_leg_by_leg():
+    """Ethan, 9 December 2026: "game report bets, same game parlay X bets, most likely bets, over under picks, edge
+    bets", the long shots "at the bottom right before the edge bets", "the edge bets should always be at the bottom",
+    and the SGPX parlays "shown in the parlay format, like how we have the game report bets"."""
+    sgpx = {"slots": [{"key": "k", "label": "Sun 1:00 PM ET", "posted_at": "2026-12-06T16:30:00Z",
+                       "games": ["HOU@PIT", "DAL@SEA"], "tds": [],
+                       "props": [dict(_ticket(dict(_leg("C.J. Stroud", "HOU", "pass_yds", "Passing Yards", "OVER", 189.5),
+                                                   sgpx_game="HOU@PIT"),
+                                              dict(_leg("CeeDee Lamb", "DAL", "receptions", "Receptions", "OVER", 5.5),
+                                                   sgpx_game="DAL@SEA"), joint=0.35),
+                                      games=["HOU@PIT", "DAL@SEA"])]}]}
+    with tempfile.TemporaryDirectory() as d:
+        RL.forget()
+        doc = RL.snapshot({"nfl": dict(BOARD, sgpx=sgpx)}, _fast(d), time.time())
+        RL.forget()
+    group = next(g for g in doc["leagues"][0]["games"] if g.get("sgpx"))
+    assert group["state"] == "live" and group["tickets"][0]["phase"] == "live", "one game on, one to come"
+    rows = [dict(ROW, category=c, player=f"P {c}", market="receptions", market_label="Receptions")
+            for c in ("board", "longshot", "main")]
+    got = _panel(doc, [ROW], picks=rows, props=[dict(ROW, category="overunder", player="P ou")])
+    html = " ".join(got["html"].split())
+    heads = ("Game report bets", "SGPX parlays", "Open Most Likely bets", "Over/Under picks", "Long shots",
+             "Open edge bets")
+    at = [html.index(f"</span> {h} ") for h in heads]
+    assert at == sorted(at), "the owner's order, the edge bets last"
+    sg = html[at[1]:at[2]]
+    assert "SGPX parlay 1" in sg and "grl-game" not in html[at[0]:at[1]].split("SGPX parlay 1")[0][-1:]
+    assert '<span class="gr-parlay-game">HOU at PIT</span>' in sg and '<span class="gr-parlay-game">DAL at SEA</span>' in sg
+    assert 'Has <b data-tick="rl:nfl|sgpx0|0" data-tick-v="141">141</b> of 189.5' in sg, "each leg off its own game"
+    assert "1 SGPX parlay on today’s card" in sg and "SGPX parlay 1" not in html[at[0]:at[1]], "its own panel only"
+    assert "P longshot" in html[at[4]:at[5]] and "P longshot" not in html[at[5]:], "long shots apart from Edge"
+    assert "P main" in html[at[5]:] and "P board" in html[at[2]:at[3]] and "P ou" in html[at[3]:at[4]]
 
 
 def test_before_the_report_script_or_the_read_the_journals_rows_are_drawn_as_they_were():
@@ -364,7 +415,7 @@ def test_before_the_report_script_or_the_read_the_journals_rows_are_drawn_as_the
     hoops = dict(ROW, player="Jalen Brunson", market="pts", market_label="Points", line=24.5,
                  game={"home": "TOR", "away": "NYK"})
     other = " ".join(_panel(_doc(), [hoops], sport="nba")["html"].split())
-    assert "Followed on their own leagues’ Live tabs too: NFL (1 game)." in other
+    assert "Followed on their own leagues’ Live tabs too: NFL (2 games)." in other, "one being played, one to come"
     assert "grl-game" not in other, "each league's games on its own tab"
 
 
@@ -378,7 +429,7 @@ def test_the_scoreboards_place_keeps_only_the_lock_and_a_new_read_redraws_the_pa
     assert 'host.addEventListener("toggle", (e) => {' in body and "lvOpen.set(k, !!e.target.open);" in body, \
         "a fold the reader opened stays open while the tab redraws"
     assert "const shown = active.slice(0, liveShow), rest = active.slice(liveShow);" in body
-    assert "liveTickets, liveGame, liveLeague, livePanel,\n    parlayBet };" in REPORT_JS
+    assert "liveTickets, liveGame, liveLeague, livePanel, liveSgpx,\n    parlayBet };" in REPORT_JS
     css = (ROOT / "web" / "css" / "report.css").read_text(encoding="utf-8")
     for rule in (".grl-on {", ".grl-sub {", ".grl-tag.read {", ".grl-panel {"):
         assert rule in css, rule
