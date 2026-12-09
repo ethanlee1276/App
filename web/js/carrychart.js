@@ -2143,6 +2143,7 @@
   function close() {
     const ov = document.getElementById("cc-overlay");
     if (!ov) return;
+    if (ov._let) { ov._let(); ov._let = null; }     // the page back, and the keys to what opened the charts
     ov.classList.remove("open");
     ov.innerHTML = "";
     ov._cc = null;
@@ -2275,7 +2276,9 @@
     if (typeof lockScroll === "function") lockScroll(true);
     document.addEventListener("keydown", onKey);
     const x = ov.querySelector(".cc-x");
-    if (x) x.focus({ preventScroll: true });
+    // The keys stay in the charts while they are open and go back on closing (app.js keysHold, as the game log's).
+    if (!ov._let && typeof keysHold === "function") ov._let = keysHold(ov, x);
+    else if (x) x.focus({ preventScroll: true });
     if (auto) probe(ov._cc); else load(ov._cc, null);
   }
 

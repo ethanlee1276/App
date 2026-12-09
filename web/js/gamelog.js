@@ -156,6 +156,7 @@ function glWash(ov, d, sport) {
 function glClose() {
   const ov = document.getElementById("gl-overlay");
   if (!ov) return;
+  if (ov._let) { ov._let(); ov._let = null; }       // the page back, and the keys to what opened the log
   ov.classList.remove("open", "gl-club");
   ov.style.removeProperty("--gl-c");
   ov.innerHTML = "";
@@ -194,7 +195,12 @@ async function glOpen(player, sport) {
   if (typeof lockScroll === "function") lockScroll(true);
   document.addEventListener("keydown", glKey);
   const x = ov.querySelector(".gl-x");
-  if (x) x.focus({ preventScroll: true });
+  /* THE KEYS STAY IN THE LOG (9 December 2026, the audit's keyboard pass: the More sheet, Bet it and a player's peek
+     each let Tab walk on into the page under them). While the log is open the page under it is out of the keys'
+     reach, and closing hands them back to what opened it (app.js keysHold); a page without that helper still starts
+     them on the close button. */
+  if (!ov._let && typeof keysHold === "function") ov._let = keysHold(ov, x);
+  else if (x) x.focus({ preventScroll: true });
   const d = await glFetch(sport, player);
   const body = ov.querySelector(".gl-body");
   if (body && ov._gl && ov._gl.player === player) {
