@@ -1085,15 +1085,24 @@ SWEEP_KEYS_PREP = r"""() => {
   const sel = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, iframe, [tabindex], [contenteditable="true"]';
   // REACH: what Tab can land on, a radio group once (Tab enters a group at one of its buttons).
   let reach = 0; const groups = new Set();
+  // A control drawn by its label (the input faded out) is reached as its label, and its label's look is its look; a
+  // field with parts (a date's month, day, year and picker) takes a Tab for each, so the walk is that much longer.
+  const shown = (e) => (!e.checkVisibility || e.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}));
+  let extra = 0;
   for (const el of document.querySelectorAll(sel)) {
     window.__qbWas.set(el, look(el));
-    const r = el.getBoundingClientRect();
+    const lab = el.labels && el.labels[0];
+    if (lab) window.__qbWas.set(lab, look(lab));
+    const face = shown(el) ? el : lab && shown(lab) ? lab : null;
+    const r = (face || el).getBoundingClientRect();
     if (el.type === 'radio' && el.name) { if (groups.has(el.form + el.name)) continue; groups.add(el.form + el.name); }
-    if (el.tabIndex >= 0 && !el.disabled && !el.closest('[inert]') && r.width >= 1 && r.height >= 1
-        && (!el.checkVisibility || el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}))) reach += 1;
+    if (el.tabIndex >= 0 && !el.disabled && !el.closest('[inert]') && r.width >= 1 && r.height >= 1 && face) {
+      reach += 1;
+      if (el.tagName === 'INPUT' && /^(date|time|datetime-local|month|week)$/.test(el.type)) extra += 4;
+    }
   }
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
-  return reach;
+  return {reach, extra};
 }"""
 
 SWEEP_KEYS_STEP = r"""() => {
@@ -1105,20 +1114,36 @@ SWEEP_KEYS_STEP = r"""() => {
   const path = []; for (let e = el; e && e !== document.body && path.length < 3; e = e.parentElement) path.unshift(tag(e));
   if (!window.__qbIds) { window.__qbIds = new WeakMap(); window.__qbNext = 0; }
   let id = window.__qbIds.get(el); if (id === undefined) { id = window.__qbNext++; window.__qbIds.set(el, id); }
-  const was = window.__qbWas && window.__qbWas.get(el);
   // ON THE SCREEN once the browser has brought it there: a scroller that glides is finished here; a control parked
   // off the page (left: -9999px) or clipped away stays where it is, and that is the finding.
   const onScreen = () => { const r = el.getBoundingClientRect();
     return r.width >= 1 && r.height >= 1 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth; };
   if (!onScreen()) el.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'});
-  const seen = onScreen() && (!el.checkVisibility || el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}));
+  const shown = (e) => (!e.checkVisibility || e.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}));
+  let seen = onScreen() && shown(el);
+  // A RADIO OR A BOX DRAWN BY ITS LABEL (the input itself faded out, the label its face, as the account's colour
+  // swatches are): it is seen where its label is (9 December 2026, the first walk at a zoomed desktop).
+  const lab = !seen && el.labels && el.labels[0];
+  if (lab) { const r = lab.getBoundingClientRect();
+    seen = r.width >= 1 && r.height >= 1 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth
+      && shown(lab); }
+  // Its sign of focus is its label's too: a ring on an input no one can see is no sign.
+  const face = lab && seen ? lab : el, wasFace = window.__qbWas && window.__qbWas.get(face);
   const frame = el.tagName === 'IFRAME';
-  return {at: path.join(' > '), id, ring: was === undefined || frame ? null : was !== window.__qbLook(el), seen, frame,
+  // A FIELD WITH PARTS (a date's month, day and year, then its picker) takes a Tab for each, and the browser draws the
+  // picker's own ring inside the field, where no style of the page can be read: a part is not judged for its ring.
+  const parts = el.tagName === 'INPUT' && /^(date|time|datetime-local|month|week)$/.test(el.type);
+  return {at: path.join(' > '), id, frame, seen, parts,
+          ring: wasFace === undefined || frame || (parts && !el.matches(':focus')) ? null
+            : wasFace !== window.__qbLook(face),
           modal: !!document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])')};
 }"""
 
 #: Keys pressed on a page: enough to cross the top bar, the league row and the first screen of a page.
 SWEEP_KEYS = 40
+#: The most Tabs one field may hold for its parts: a time and date's six (month, day, year, hour, minute, the half of
+#: the day) and its picker.
+KEYS_PARTS = 8
 
 
 def keys_verdict(steps: list, reach: int) -> dict:
@@ -1127,18 +1152,24 @@ def keys_verdict(steps: list, reach: int) -> dict:
     inside it on purpose, and a frame's own controls all read as the frame, so neither is judged for a trap."""
     unringed, unseen, trap = [], [], ""
     first: dict = {}
+    run = 0
     for i, s in enumerate(steps):
         at = s.get("at")
         if not at:                      # the page itself: a lap is complete, start counting again
             first.clear()
+            run = 0
             continue
         if s.get("ring") is False and at not in unringed:
             unringed.append(at)
         if s.get("seen") is False and at not in unseen:
             unseen.append(at)
         sid = s.get("id")
+        run = run + 1 if i >= 1 and steps[i - 1].get("at") and steps[i - 1].get("id") == sid else 0
+        # A field with parts takes a Tab for each of them (KEYS_PARTS at most): no trap, and no circle.
+        if s.get("parts") and 0 < run < KEYS_PARTS:
+            continue
         if not (trap or s.get("modal") or s.get("frame")):
-            if i >= 1 and reach > 1 and steps[i - 1].get("at") and steps[i - 1].get("id") == sid:
+            if run and reach > 1:
                 trap = f"Tab stays on {at}"
             elif sid in first:
                 circle = {steps[j].get("id") for j in range(first[sid], i) if steps[j].get("at")}
@@ -1151,11 +1182,12 @@ def keys_verdict(steps: list, reach: int) -> dict:
 
 def _keys(page, presses: int = SWEEP_KEYS) -> dict:
     """Walk the page with the Tab key and judge it (keys_verdict)."""
-    reach = page.evaluate(SWEEP_KEYS_PREP)
+    got = page.evaluate(SWEEP_KEYS_PREP)
+    reach, extra = int(got.get("reach") or 0), int(got.get("extra") or 0)
     if not reach:
         return {"focus": [], "unseen_focus": [], "trap": "", "keys": 0}
     steps = []
-    for _ in range(min(presses, reach + 3)):
+    for _ in range(min(presses, reach + extra + 3)):
         page.keyboard.press("Tab")
         steps.append(page.evaluate(SWEEP_KEYS_STEP))
     return dict(keys_verdict(steps, reach), keys=len(steps))
