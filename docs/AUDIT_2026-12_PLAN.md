@@ -33,7 +33,8 @@ one on 1 of 26 slates). Section 7: docs/SIMS_REPORTS_AUDIT_2026-12.md, `homechec
 H5, H6), and the self-check now reads the report picks, their parlays, the SGPX and the sim against each pick
 (engine/contradictions). Section 8: docs/METHODS_2026-12.md, H11 to H18 registered. Section 9: docs/IDEAS.md scored.
 Section 10: docs/DATA_CANDIDATES_2026-12.md. Section 11: the Record says the parlay and SGPX units are at our take
-price (01b344e4), and every product page leads with its own line in the Record's words, from the Record's own
+price (01b344e4), as do the main record's total, the masthead's promise and the report calendar (2845fac6: the
+masthead had said "every pick journaled at its real book price" over a total holding them), and every product page leads with its own line in the Record's words, from the Record's own
 numbers, saying "Losing over this sample." where it is and naming what is up at real prices (499018af,
 engine/ledger.product_lines, js/prodline.js). The owner's Live page report was built first (c522864d, gate 1258).
 Nothing that makes a pick changed this session: every pick-side change is registered (H8 to H18) and waits on its
