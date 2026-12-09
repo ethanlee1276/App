@@ -206,7 +206,7 @@ the bottom rather than acting on it.
   page to see, and make the layout say so. This is a composition change, not
   a token change.~~
 
-- [ ] **A phone on its side gets to the picks in its first screen.** At 844 × 390 the top bar, the league row, the
+- [x] **A phone on its side gets to the picks in its first screen.** DONE 9 December 2026 (the owner's yes): a short screen of any width (a height query) wears the board's phone layout, the venue band and the hero card stand aside, and the legend and "Showing 16 picks" (each repeating what is beside it) step aside. Most Likely's first pick: 847 → 370 px at 844 × 390 (the foot of the first screen), 849 → 371 at 932 × 430 (its first line showing), 515 → 383 at 667 × 375, 532 → 383 at 568 × 320; tonight's picks already opened on its rows. Upright phones keep their legend (tests/test_a_phone_on_its_side_reaches_the_picks.py). At 844 × 390 the top bar, the league row, the
   page's hero image and its chips fill the first screen of Most Likely and tonight's picks before the first pick
   shows (docs/visual_audit/nba-most-likely__dark-member.jpg, the third frame; the December audit's sweep G). The
   hero could stand aside on a short landscape screen (a height query, not a width one), and the chips fold into one

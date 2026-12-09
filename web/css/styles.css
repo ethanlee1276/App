@@ -9877,7 +9877,7 @@ body.footer-quiet .footer { padding-top: 14px; padding-bottom: 28px; }
     grid-template-areas: "rank who who who" "checks checks checks checks" "odds ring door ." ; }
   .ob-rank { align-self: center; }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (orientation: landscape) and (max-height: 500px) {
   /* The picks come first on a phone: the pills, tiers and lanes are one
      row each that scrolls sideways, not three screens of wrapped chips. */
   .ob-pills, .one-board .ob-summary, .ob-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -10042,7 +10042,7 @@ button.ms-read-head { width: 100%; padding: 0; border: 0; background: none; colo
 .ob-story { color: var(--warn); border-color: transparent; background-color: color-mix(in oklab, currentColor 12%, transparent); }
 /* The tier and market filters scroll with the page (Ethan, 2026-09-28: pinned, they covered the cards). */
 .ob-sticky { position: static; margin: 0 0 6px; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (orientation: landscape) and (max-height: 500px) {
   .ob-hero { padding: 10px 12px; }
   .ob-lede { display: none; }
   .ob-pills .ob-pill:first-child { display: none; }
@@ -10271,6 +10271,14 @@ body.betit-open { overflow: hidden; }
   .ob-card { grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "who who" "odds ring" "checks checks"; }
   .ob-odds { justify-self: start; }
+}
+/* A PHONE ON ITS SIDE GETS TO THE PICKS (DESIGN_QUEUE; the owner's yes, 9 December 2026): a short screen of any
+   width. At 844 x 390 the venue band, the page's hero card and the board's bar and chips in wrapped rows put Most
+   Likely's first pick 2.2 screens down. The art stands aside, the board takes the phone's own compact layout (its two
+   `max-width: 760px` blocks name this query too), and two lines that repeat what is beside them step aside: the
+   legend ("How it's ranked" opens the same) and "Showing 16 picks" (the tier chips' counts). A height query. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .ob-hero, .venue-band, .board-legend, .ob-showing { display: none; }
 }
 @media (max-width: 480px) and (max-height: 480px) {
   :root { --topbar-h: calc(50px + env(safe-area-inset-top)); }
