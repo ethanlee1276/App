@@ -7,11 +7,14 @@ is in docs/RUN_NEXT.md (00v and 00w). A result that has not survived a held-out 
 never "working".
 
 Numbers: the Record's own export (web/data/record.json `product_lines`, written 11:41 PM ET on 8 December, read from
-the live site). WAP is the hit rate less the price's break-even ("the price said"), in points, with its 95% interval.
+the live site). **+BE** is the hit rate less the price's break-even ("the price said", the posted price with the book's
+margin in it), in points, with its 95% interval. The brief's WAP is the hit rate less the market's de-vigged fair
+chance, which the public export does not carry: it is the box's scoreboard read (00v), and it runs a point or two
+above +BE, the margin. A +BE clear below zero is a product losing to its prices.
 
 ## 1. The numbers that went the wrong way
 
-| # | Product, league | Settled | Hit | We said | The price said | WAP | Units |
+| # | Product, league | Settled | Hit | We said | The price said | +BE | Units |
 |---|---|---|---|---|---|---|---|
 | 1 | Most Likely, NFL | 2,655 | 62.5% | 62.7% | 65.0% | **−2.5 ± 1.8** | **−19.33u** |
 | 2 | Most Likely, CFB | 1,472 | 60.5% | 61.7% | 63.8% | **−3.3 ± 2.5** | **−8.14u** |
@@ -47,7 +50,7 @@ their price is H23, registered before its read was built (`crossed`, step 1128).
 
 ## 2. What is up (not proven yet: no interval clear of zero)
 
-| Product, league | Settled | Hit | The price said | WAP | Units |
+| Product, league | Settled | Hit | The price said | +BE | Units |
 |---|---|---|---|---|---|
 | Edge, NBA | 748 | 48.9% | 46.3% | +2.6 ± 3.6 | +34.56u |
 | Edge, CFB | 302 | 57.3% | 52.3% | +4.9 ± 5.6 | +28.52u |
@@ -60,16 +63,16 @@ their units are not money. Hit rates: NBA game parlays 38.6% against 33.4% claim
 (1,306), CFB 27.7% against 25.8% (509), NFL 28.7% against 27.7% (328); SGPX CFB 31.5% against 24.6% (200), NFL 39.5%
 against 28.7% (81).
 
-## 3. WAP and units by product and sport
+## 3. Wins above the price and units, by product and sport
 
 Before is the brief's baseline (read off the live site at about 4:35 PM ET on 8 December), after is the export at
-11:41 PM. **No change that moves a pick went live in the audit:** every pick-side change is registered (H1 to H21)
+11:41 PM. **No change that moves a pick went live in the audit:** every pick-side change is registered (H1 to H23)
 and runs in shadow or waits on the box's read. So what moved between the two reads is one evening's games, not the
 audit. The brief's own read counted differently (the NHL's Most Likely book at −2.7u on about 4,200 rows, every
 category in it); on the Record's product lines the NHL's Most Likely went from −5.70u at about 8 PM to −6.05u at
 11:41 PM, and the rest moved by less than a unit or two.
 
-| Product | League | Settled | Hit | We said | The price said | WAP (95%) | Units |
+| Product | League | Settled | Hit | We said | The price said | +BE (95%) | Units |
 |---|---|---|---|---|---|---|---|
 | Most Likely | NBA | 4,574 | 64.8% | 61.7% | 63.8% | +1.0 ± 1.4 | +19.15u |
 | Most Likely | NHL | 3,950 | 64.9% | 64.4% | 66.0% | −1.1 ± 1.5 | −6.05u |
