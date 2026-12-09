@@ -427,6 +427,15 @@ def test_in_a_browser_a_cards_bet_it_puts_the_whole_ticket_on_one_slip():
         srv.shutdown()
 
 
+def test_the_page_says_a_games_tickets_can_change_until_it_starts():
+    """The December audit (docs/PARLAY_AUDIT_2026-12.md, 5.2): a game's tickets are rebuilt as lines and news move,
+    and the versions replaced before the start lost where the ones standing at it won. The page says so where it
+    ranks them, on the report tickets and on every kind together."""
+    js = (ROOT / "web" / "js" / "bestparlays.js").read_text(encoding="utf-8")
+    assert js.count("A game’s tickets can change until it starts") == 2
+    assert js.count("the Record counts the ones standing at the start.") == 2
+
+
 if __name__ == "__main__":
     tests = [v for k, v in globals().items() if k.startswith("test_") and callable(v)]
     fails = 0
