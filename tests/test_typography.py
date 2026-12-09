@@ -321,7 +321,11 @@ def test_signed_numbers_use_a_real_minus_not_a_hyphen():
     and ±percentages, which makes it the highest-frequency glyph pair on
     the site."""
     assert 'const MINUS = "\u2212"' in APP or "const MINUS = \"−\"" in APP
-    assert "const signedPct = (x) => trueMinus(" in APP
+    # A real number ends in trueMinus; one that never arrived prints the dash, not "NaN%" (9 December 2026, the
+    # sweep's leak check found it on a fixture).
+    signed = re.search(r"const signedPct = \(x\) => (.*);", APP)
+    assert signed and "trueMinus(" in signed.group(1), "signedPct must end in trueMinus"
+    assert 'x == null || isNaN(x) ? "—"' in signed.group(1)
     # Since 2026-09-30 it routes through oddsTxt (audit V-3) and still ends
     # in trueMinus on both paths.
     assert "const american = (o) => (typeof oddsTxt" in APP and "trueMinus(oddsTxt(o))" in APP
