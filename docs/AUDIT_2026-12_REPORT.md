@@ -35,7 +35,8 @@ What they say:
   Likely Pick of the Day runs beside it in shadow (S1): 2 won, 1 lost so far on the live heartbeat.
 * **8 and 9: the SGPX tickets in college basketball and hockey hit far under what they claimed** (2 of 17 against
   31%; 4 of 16 against 42%), where the football SGPX hit over it (CFB 31.5% against 24.6% on 200; NFL 39.5% against
-  28.7% on 81). Small samples; the joint calibration by kind and league is the box's scoreboard read (00v).
+  28.7% on 81). Small samples, so registered as H22 before anything moves: read forward at 60 decided tickets on the
+  box's scoreboard (00v), then those leagues' SGPX joint as independent legs in shadow first.
 
 ## 2. What is up (not proven yet: no interval clear of zero)
 

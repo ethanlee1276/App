@@ -138,3 +138,4 @@ The scoreboard's "lost most to" line names the legs that sank the most tickets o
 | 4 | The SGPX touchdown joint: under-claimed (27.5% hit against 10.2% said, CFB 51) | honest chances on the SGPX TD tickets | 5.3 | low |
 | 5 | Harvest the book's printed price from uploaded slips that match a posted ticket into `quoted_dec` (built, 0eb5d13c) | real units, and the by-book tax table starts filling | 5.1 | done |
 | 6 | The box's held-out joint calibration by kind and league (the scoreboard's independent-legs line), before any `corrfit` refit | whether any correlation credit is real | 5.4 | low |
+| 7 | H22: college basketball's and hockey's SGPX tickets land far under their claim (2 of 17 against 31%, 4 of 16 against 42%; 9 December); read forward at 60 decided tickets, then their joint as independent legs in shadow first | honest chances on two leagues' SGPX | the public record, 33 tickets, in-sample | low |
