@@ -15,16 +15,45 @@ Run directly: `python3 tests/test_the_alt_rung_is_kept_in_shadow.py`
 """
 from __future__ import annotations
 
+import datetime as dt
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "tests"))
 
-from engine import ledger  # noqa: E402
+from engine import ledger, likely  # noqa: E402
 from engine import shadowbook as SH  # noqa: E402
-from test_the_shadow_book_logs_gaps_and_a_likely_pick import NOW, TIP, _Sandbox, _result  # noqa: E402
+
+# Tuesday 8 December 2026, 3 PM Eastern; the games tip at 7:30 PM Eastern (00:30Z on the 9th).
+NOW = dt.datetime(2026, 12, 8, 20, 0, tzinfo=dt.timezone.utc)
+TIP = "2026-12-09T00:30:00Z"
+
+
+def _result(recs, board=(), most_likely=()):
+    return {"sport": "nba", "date": "2026-12-08", "recommendations": list(recs),
+            "most_likely": list(most_likely), "likely_board": {"rows": list(board)}, "games": []}
+
+
+class _Sandbox:
+    """The journal and the shadow book in a temp folder, and a stand-in for the store of measured AUCs."""
+
+    def __enter__(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.keep_db, self.keep_auc = ledger.DEFAULT_DB, likely.rank_auc
+        self.keep_env = {k: os.environ.pop(k, None) for k in (SH.SWITCH, SH.PATH_ENV)}
+        ledger.DEFAULT_DB = Path(self.dir.name) / "ledger.db"
+        likely.rank_auc = lambda sport, market: {"pts": 0.72, "reb": 0.64}.get(market)
+        return self
+
+    def __exit__(self, *exc):
+        ledger.DEFAULT_DB, likely.rank_auc = self.keep_db, self.keep_auc
+        for k, v in self.keep_env.items():
+            if v is not None:
+                os.environ[k] = v
+        self.dir.cleanup()
 
 
 def _pick(player, rungs, side="OVER", line=20.5, odds=-160, **kw):
