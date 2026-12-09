@@ -43,7 +43,8 @@ def _row(i: int, player: str, team: str, g: dict, day: str) -> dict:
     opp = g["away"] if team == g["home"] else g["home"]
     return {"player": player, "team": team, "opponent": opp, "home": g["home"], "away": g["away"], "position": "F",
             "market": market, "market_label": label, "side": side, "line": line, "odds": odds,
-            "book": BOOKS[i % 2], "model_prob": p, "hit_prob": p, "implied_prob": round(p - 0.04, 3), "edge": 0.04,
+            "book": BOOKS[i % 2], "model_prob": p, "hit_prob": p, "implied_prob": round(p - 0.04, 3), "fair_prob": round(p - 0.04, 3),
+            "edge": 0.04,
             "game_date": day, "kickoff": g["kickoff"], "confidence": 7.5 - (i % 5) * 0.4, "grade": "ABCDB"[i % 5],
             "tier": ("top", "strong", "look")[i % 3], "projection": line + (2 if side == "Over" else -2),
             "recommended": True, "bettable": True, "stake": 1.0, "units": 1.0, "kind": "prop", "lane": "prop",

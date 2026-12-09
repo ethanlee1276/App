@@ -67,7 +67,11 @@ def test_the_edge_board_row_is_the_decks_row_with_its_chart():
     assert '<span class="hd-rank">${i + 1}</span>' in fn and '<span class="pick-id">${r.mark || ""}</span>' in fn
     assert "${spark}" in fn and "gamelogBars(r.vals" in fn and "line: r.line" in fn, "the chart, against its line"
     assert '<span class="hd-o">${oddsTxt(r.odds)}</span><span class="hd-p">+${evPct}% EV</span>' in fn
-    assert "% vs ${(r.implied * 100).toFixed(0)}%" in fn and "r.rec ?" in fn, "ours against the price, and the tick the headline counts"
+    assert "% vs ${r.implied == null ? \"no price\" : `${(r.implied * 100).toFixed(0)}%`}" in fn and "r.rec ?" in fn, \
+        "ours against the price, and the tick the headline counts"
+    # A row with no market chance says so: "74% vs NaN%" was the December sweep's first leak (a board row without
+    # `fair_prob`; engine/betting.py writes it on every row it builds, so the fallback is for anything that does not).
+    assert "NaN" not in fn
     assert "style=" not in fn.split("return `")[1], "no inline styles left on the row"
 
 

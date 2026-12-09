@@ -12844,7 +12844,7 @@ function longShotCard(r) {
         <div class="metric"><div class="k">Model</div><div class="v">${pct(r.model_prob)}</div></div>
         <div class="metric"><div class="k">Book implied</div><div class="v">${pct(r.implied_prob)}</div></div>
         <div class="metric primary"><div class="k">Edge</div><div class="v ${r.edge >= 0 ? "pos" : "neg"}">${signedPct(r.edge)}</div></div>
-        <div class="metric"><div class="k">${oppLabel}</div><div class="v">${r.expected_opportunities}</div></div>
+        <div class="metric"><div class="k">${oppLabel}</div><div class="v">${r.expected_opportunities ?? "—"}</div></div>
       </div>
       ${confMeter(r)}
       ${propAnalysis(r)}
@@ -16839,7 +16839,7 @@ function edgeRowHTML(r, i) {
       <span>${escapeHtml(r.sub)}</span>${hitChipsHTML({ recent_values: r.vals, line: r.line, side: r.side })}${saferHTML(r.safer)}</span>
     ${spark}
     <span class="hd-state"><span class="hd-num"><span class="hd-o">${oddsTxt(r.odds)}</span><span class="hd-p">+${evPct}% EV</span></span>
-      <span class="hd-vs">${(r.model * 100).toFixed(0)}% vs ${(r.implied * 100).toFixed(0)}%${r.rec ? ` · ${icon('check')}` : " ·"} ${escapeHtml(r.grade || "")}</span>${betItHTML(r, "mini")}</span>
+      <span class="hd-vs">${(r.model * 100).toFixed(0)}% vs ${r.implied == null ? "no price" : `${(r.implied * 100).toFixed(0)}%`}${r.rec ? ` · ${icon('check')}` : " ·"} ${escapeHtml(r.grade || "")}</span>${betItHTML(r, "mini")}</span>
   </div>`;
 }
 
