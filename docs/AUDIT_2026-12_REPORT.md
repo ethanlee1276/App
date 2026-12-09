@@ -277,6 +277,27 @@ from them, and the fix lists go in the order their numbers give, H8 first.
 
 ## 7. What waits on the owner's decision
 
+**Decided, 9 December (afternoon): yes to all eleven** ("I say yes to everything if you think everything improves
+the site"). Where each stands at 16:00Z:
+
+* H8: built to switch itself on the day its test passes (8dea3c22); waiting on 1,000 settled rows.
+* S1 and S5: each switches when its test passes; S1 3 of 120 settled (2 won), S5 0 of 1,000. The switch's code is
+  written the day each passes (S1 makes the Pick of the Day a player prop, so its card and page change with it).
+* Section 10: FTN's charting is read already (since 28 September) and credited as FTN Data via nflverse; its test
+  runs again with this season held out (RUN_NEXT 00x). College football's talent and recruiting run in the college
+  build on the key we hold; their held-out read is next off-season's. The NBA's referees wait on `crews` (00w). The
+  prediction markets' props wait on a listing read.
+* Idea 2, the What-if Sim on the idle lane (NBA first): not built yet.
+* H9: its new class check runs in shadow from 9 December (4420f8fc) and switches the page when its test passes.
+* The five taste items: done (4f426081, 46c96372, 87a6807f, 4bc5cc78, 4be435c6; DESIGN_QUEUE has each one's numbers).
+* MLB's per-rule switches: the off-season job, as planned.
+* The signed-out shift (b701d37d) and the sign-up wall at 200% (a8da5ecd): done.
+* The desktop top bar at 200% text: waits on a WebKit check this session cannot run (its browser is Chromium; the
+  nightly WebKit job reads only what is live).
+* The 10 season-old MLB picks: voided once 00w's why-open line is read.
+
+The list as it was put to the owner:
+
 1. **H8, the one board re-tiered** (a pick priced above our chance read a tier down): the switch once `withinfirst`
    reads, at 1,000 settled Top pick and Strong rows from 9 December.
 2. **The Likely Pick of the Day** (S1): switch once its 120 settled shadow picks show positive WAP and no fewer units

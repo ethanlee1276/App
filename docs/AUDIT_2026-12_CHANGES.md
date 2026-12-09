@@ -28,36 +28,54 @@ paywall were not touched.
 |---|---|---|
 | 0. Read, finish in flight | Every doc and docstring read. The NFL sims' versions 31 and 32 and the FanDuel/DraftKings rule's gap fix went live. The brief and the plan are in the repo. | Nothing. |
 | 1. The clocks | The scoreboard (`homecheck.py scoreboard`), live 8 Dec 22:46Z. The shadow book's six logs: S1 Likely Pick of the Day, S2 gap log, S3 a book's real ticket price on the desk, S4 alt rung, S5 count shape, S6 every Most Likely pick's reads. The heartbeat counts them and the live check warns when one stops grading. | The scoreboard's first read is the box paste (00v). Each shadow log needs settled rows before it says anything. S3 needs the owner to record a book's price on posted tickets. |
-| 2. Visual audit | A sweep of every page at the brief's shapes: phones, a phone on its side, a tablet, a desktop, 200%, both themes, signed in and out, plus a nightly WebKit job. It now also checks for leaks, faint marks, keyboard traps and drift between pages. Fixed: the Live tab's and the NHL dashboard's layout shifts, "+NaN% EV", the "Season" label at 320, the Record's buttons' face, thumb targets, the signed-out desktop bar, the Sim Game's full screen, and every sheet and the first visit's tour holding the keys. | Owner's calls: the signed-out shift (0.146 on every signed-out desktop page), the sign-up wall at 200% (two one-line fixes on the paywall's page), the desktop top bar at 200% text, and five taste items in DESIGN_QUEUE. |
+| 2. Visual audit | A sweep of every page at the brief's shapes: phones, a phone on its side, a tablet, a desktop, 200%, both themes, signed in and out, plus a nightly WebKit job. It now also checks for leaks, faint marks, keyboard traps and drift between pages. Fixed: the Live tab's and the NHL dashboard's layout shifts, "+NaN% EV", the "Season" label at 320, the Record's buttons' face, thumb targets, the signed-out desktop bar, the Sim Game's full screen, and every sheet and the first visit's tour holding the keys. | The owner said yes to all of them (9 December). Done that afternoon: the signed-out shift (b701d37d), the sign-up wall at 200% (a8da5ecd) and the five taste items (DESIGN_QUEUE, each ticked with its numbers). Left: the desktop top bar at 200% text, which waits on a WebKit check this session cannot run. |
 | 3. Code health and speed | docs/SPEED_2026-12.md. Each API route's p50 and p95 on the heartbeat. Silent failures swept again. Fit ages added to the bug scan. Season tables pinned. Caches swept. The settle pass waits when nothing moved (26 to 75 s every five minutes before, 0.5 to 2 s live). Re-settle went from 5 to 14 s to 0.0 s, and the fight lookup now starts from its card's day. The football board dropped from 1.47 MB to 354 KB (133 to 67 KB gzipped). | Measured and left: the settle pass's parlays phase (9 to 16 s; it needs a journal signature), the first-scorer phase (ESPN), the Record's file split by tab (a large change to the page every reader checks), and the void over 10 season-old open MLB picks (the owner's call). |
-| 4. Model audit | A docs/MODEL_AUDIT file for each of eight leagues, each ending in a ranked fix list. The gap test, the census split, the ranks check and `mapcheck --summary`. H8 (`withinfirst`) and H19 (Long Shots). The NFL's count shapes run here: tackles plus assists are better on a negative binomial in all ten held-out seasons. The UFC's record line, the NFL referee row and the NFL teammate effects are corrected. Hockey's shots-from-attempts is adopted by its own bar. | Every fix that moves a pick waits on its box read, H8 first. MLB's per-rule switches are the off-season job. |
-| 5. Parlays and SGPX | docs/PARLAY_AUDIT_2026-12.md. H9 and H10 read. The lock is described truly. An uploaded slip prices its posted ticket. The take price is named wherever parlay units show. FanDuel and DraftKings marks are fixed both ways, and the heartbeat counts them. A book's refusal is logged and its pair screened. Bet it says why a book won't take a ticket. One-story tickets run in shadow (H21). H22 is registered. | Real prices (S3, read at 30 quoted tickets a kind at a book), H7's units half, and the reads for H9 and H22. |
-| 6. Pick of the Day | docs/POTD_AUDIT_2026-12.md (37-39, −6.64u). The Likely Pick of the Day is in shadow beside it (S1: 2 won, 1 lost so far). | The switch is the owner's, once S1 has 120 settled picks. |
+| 4. Model audit | A docs/MODEL_AUDIT file for each of eight leagues, each ending in a ranked fix list. The gap test, the census split, the ranks check and `mapcheck --summary`. H8 (`withinfirst`) and H19 (Long Shots). The NFL's count shapes run here: tackles plus assists are better on a negative binomial in all ten held-out seasons. The UFC's record line, the NFL referee row and the NFL teammate effects are corrected. Hockey's shots-from-attempts is adopted by its own bar. | Every fix that moves a pick waits on its box read. H8 now switches itself on when its test passes (8dea3c22). MLB's per-rule switches are the off-season job. |
+| 5. Parlays and SGPX | docs/PARLAY_AUDIT_2026-12.md. H9 and H10 read. The lock is described truly. An uploaded slip prices its posted ticket. The take price is named wherever parlay units show. FanDuel and DraftKings marks are fixed both ways, and the heartbeat counts them. A book's refusal is logged and its pair screened. Bet it says why a book won't take a ticket. One-story tickets run in shadow (H21). H22 is registered. | Real prices (S3, read at 30 quoted tickets a kind at a book), H7's units half, and the reads for H9 and H22. H9's new class check runs in shadow and switches the page when its test passes (4420f8fc). |
+| 6. Pick of the Day | docs/POTD_AUDIT_2026-12.md (37-39, −6.64u). The Likely Pick of the Day is in shadow beside it (S1: 2 won, 1 lost so far). | The owner said yes (9 December): it switches when S1's test passes at 120 settled picks (3 so far). |
 | 7. Sim Games and reports | docs/SIMS_REPORTS_AUDIT_2026-12.md. H5 and H6 read. The self-check reads the report picks, their parlays, the SGPX and the sim. Every report opens on how its kinds of read have done. The heartbeat counts each board's contradictions. Every Sim Game says how each pick loses (H20). Hockey's ice-time width is read on new games (77.5% inside the range, 54% before). A night with no board still grades last night's sims. | Measured and left: the NFL sims' 6-12 third-down touchdown gap (about 0.04 a team-game) and first-half field goals (0.82 against 0.75). College basketball's sit draw gets its read at 40 games (18 now, re-read 11 Dec). Hockey's line matchups are not adopted (re-read weekly). |
 | 8. Methods | docs/METHODS_2026-12.md: H11 to H18 registered. All eight first halves are built as read-only box reads: shrinkage, residual, scripts, blend, closes, newslag, ratings, and the alt rung's shadow log. | Every read waits on 00w. A second half is built only where its first half shows something. |
-| 9. New things | Ideas scored by value per unit of work. Built: Ask the record, the safer line, what the models learned this week, your edge map, a slipping leg's alert, the owner's social kit, and how a pick loses. Ideas 6 and 9 turned out to be built already. | Idea 2, the What-if Sim, needs the box's CPU (owner). Idea 5 waits on H6, idea 8 on H15, and idea 3 is unscored. |
-| 10. Data | docs/DATA_CANDIDATES_2026-12.md, each candidate with its terms. The two that need nothing new are built as reads: `altitude` and `crews`. | The reads wait on 00w. Four fetches are the owner's call on their terms: FTN charting, college football recruiting, the NBA's referee assignments, and the prediction markets' player props. |
+| 9. New things | Ideas scored by value per unit of work. Built: Ask the record, the safer line, what the models learned this week, your edge map, a slipping leg's alert, the owner's social kit, and how a pick loses. Ideas 6 and 9 turned out to be built already. | Idea 2, the What-if Sim: the owner said yes to the box's idle lane (NBA first), not built yet. Idea 5 waits on H6, idea 8 on H15, and idea 3 is unscored. |
+| 10. Data | docs/DATA_CANDIDATES_2026-12.md, each candidate with its terms. The two that need nothing new are built as reads: `altitude` and `crews`. | The reads wait on 00w. The owner said yes to all four (9 December): FTN's charting is read already (since 28 September; its test again in 00x); college football's talent and recruiting run in the college build on the key we hold, its held-out read next off-season; the NBA's referees wait on `crews`; the prediction markets' props wait on a listing read. |
 | 11. Truth on the site | Each product page leads with its own line in the Record's words. Parlay and SGPX units say "at our take price" everywhere. A line under 100 settled says how far one standard error swings it. The UFC page leads with its record line. | Nothing built is open. The Record split by tab is in section 3. |
 | Reporting back | docs/AUDIT_2026-12_REPORT.md, docs/AUDIT_2026-12_PLAN.md and docs/RUN_NEXT.md were kept current all night, and this file was added. | The box paste. |
 
 ## 2. What still needs doing
 
-1. **The single next item: the box paste.** docs/RUN_NEXT.md 00v (4 commands) and 00w (19). Each is one read-only
-   line that takes seconds to a minute. The owner's desk shows them with a Copy button under "Commands waiting for
-   you". Every measured claim in the plan reads from them.
-2. **The owner's decisions** (REPORT section 7): H8's re-tier; the Likely Pick of the Day (S1); tackles plus assists on
-   the negative binomial (S5); section 10's four fetches; idea 2's CPU; the parlays' Top tier (H9); the five taste
-   items; MLB's per-rule switches; the signed-out shift; the sign-up wall at 200%; the desktop top bar at 200% text.
-   Not in that list but also the owner's: voiding the 10 season-old open MLB picks.
-3. **Waiting on games:** S1 at 120 settled; H8 at 1,000 settled Top pick and Strong rows from 9 December; S5 at
-   1,000; H22 at 60 decided tickets a league; H20 at 300 graded; college basketball's sims at 40 games on version 8;
-   hockey's line matchups (weekly); the NBA's sim total at 500 games.
-4. **Two checks scheduled in this session:** 10 December 13:40Z checks that every pick settled on 9 December (the
-   first day posted wholly under the FanDuel/DraftKings rule) names one of the two. 11 December 14:20Z covers
-   college basketball's 40-game read and a no-board night's grading, live.
-5. **Measured and left, each with its reason in its doc:** the NFL sims' third-down gap and first-half field goals
-   (SIM_DATA_AUDIT); the settle pass's parlays and first-scorer phases, and the Record by tab (SPEED); a desktop
-   NHL deck at boot (tried, measured no different, reverted: VISUAL_AUDIT).
+As of 9 December 16:00Z, after the owner's decisions (every one a yes) and the afternoon's requests (section 3's
+last list).
+
+1. **The single next item: the box paste.** docs/RUN_NEXT.md 00v (4 commands), 00w (19) and 00x (1, FTN's charting
+   again with this season held out). Each is one read-only line that takes seconds to a minute. The owner's desk
+   shows them with a Copy button under "Commands waiting for you". Every measured claim in the plan reads from them.
+2. **Built, and switching on by itself when its test passes:** H8 (the one board's picks priced above our number sit
+   a tier down, at 1,000 settled Top pick and Strong rows from 9 December) and H9 (Best Parlays' two-leg Top tier
+   classed by Pop or better, once H9 holds at 150 decided Top tickets and the shadow's Top beats the page's). Each
+   verdict is kept by the settle pass and shows on the heartbeat's learn verdicts ("H8 tiers", "H9 class").
+3. **Approved, waiting on their tests, the switch written the day each passes:** S1, the Likely Pick of the Day (3 of
+   120 settled on 9 December, 2 won; it would make the Pick of the Day a player prop from the one board, so its card,
+   lock and page change with it), and S5, tackles plus assists on the count's shape (0 of 1,000 settled; the refit
+   runs on the box).
+4. **Approved, not built today:** the prediction markets' player props (a listing read, Kalshi's developer agreement
+   read whole first); the NBA's referee crews (after `crews` in 00w says yes); idea 2's What-if Sim on the box's idle
+   lane (NBA first); MLB's rules behind a switch each (the off-season job before spring); collegefootballdata's
+   talent and recruiting already run in the college build on the key we hold (cfb_build.attach_talent; the heartbeat
+   shows its step), and the registered read (weeks 1 to 4 margin error, 2022 to 2025, with and without) is next
+   September's job, written before then.
+5. **The desktop top bar at 200% text alone** (the owner: only after a WebKit check). The fix puts layout containment
+   on the sticky bar every page wears. This session's browser is Chromium alone, and the nightly WebKit job checks only
+   what is already live, so the check has to come first, on a branch that is not live or on the owner's own Safari.
+6. **The owner's, after the paste:** voiding the 10 season-old open MLB picks once 00w's why-open line is read.
+7. **Waiting on games:** S1 at 120 settled; H8 at 1,000; H9 at 150 decided Top tickets; S5 at 1,000; H22 at 60
+   decided tickets a league; H20 at 300 graded; college basketball's sims at 40 games on version 8; hockey's line
+   matchups (weekly); the NBA's sim total at 500 games.
+8. **Two checks scheduled in this session:** 10 December 13:40Z checks that every pick settled on 9 December names
+   FanDuel or DraftKings. 11 December 14:20Z covers college basketball's 40-game read and a no-board night's grading.
+9. **Open, measured:** the Edge board's desktop layout shift under a throttled load (0.26 with the new chart, 0.26
+   with the old: the cards landing, not the chart; VISUAL_AUDIT). **Measured and left, each with its reason in its
+   doc:** the NFL sims' third-down gap and first-half field goals (SIM_DATA_AUDIT); the settle pass's parlays and
+   first-scorer phases, and the Record by tab (SPEED); a desktop NHL deck at boot (tried, measured no different,
+   reverted: VISUAL_AUDIT).
 
 ## 3. Every change, by section
 
@@ -261,6 +279,38 @@ what changed and which test holds it.
 * `a56a071c` 9 Dec 12:41Z: Read live at 12:04Z: the NFL board at 354 KB where it was 1.47 MB, and the re-settle 0.0 s on idle passes
 * `555796ac` 9 Dec 13:02Z: The afternoon's two checks read early: 8 December's books, every league's sim record, college's sit draw at 18 games
 * This file's own commit, with the report's pointer to it and its after-12:40Z block
+
+### The afternoon: the owner's requests and decisions (24)
+
+The owner's requests (screenshots, 9 December): "everything need to match", no old chart left where the new one
+lives; the missing photos on the one board, the parlays and SGPX; drop "our 6 likeliest" from the Sim Games record;
+the morning alert to carry the night's game parlays and SGPX; FTN's charting approved. Then every one of the eleven
+decisions, yes ("I say yes to everything if you think everything improves the site").
+
+* `a8da5ecd` 9 Dec 13:51Z: The sign-up wall holds at 200% text: no sideways pan, the Member column in reach, the away dock out of the keys
+* `fa552bd6` 9 Dec 13:56Z: The Streak's styles load with the Streak: 4.6 KB off every first visit
+* `ae8e15ba` 9 Dec 14:09Z: The pick a tap opened draws the markets' chart, with a line the reader moves
+* `b701d37d` 9 Dec 14:12Z: The sign-up wall is decided before the first paint: a signed-out desktop no longer jumps 64 px
+* `536c8957` 9 Dec 14:22Z: Every pick and leg on every board wears its player's photo: the one board, the game's parlays, SGPX, the reports
+* `d9c1d101` 9 Dec 14:23Z: The heartbeat counts each board's bets on a player and how many still draw initials
+* `aec2f9b7` 9 Dec 14:25Z: A kept Over/Under pick counts the reads it lists, on its own side: no more "6 of 5 reads on the over"
+* `2aaf9b10` 9 Dec 14:36Z: Last night's alert and email carry the night's game parlays and SGPX, each its record and its units
+* `bd003ea7` 9 Dec 14:40Z: Two tests follow this morning's changes: the pick page draws the new chart, and the wall's class sits on the root
+* `66892d4d` 9 Dec 14:40Z: The wind's streamlines are classed stream-0 to stream-3: a one-letter class claimed every class starting with s
+* `9c5ce0de` 9 Dec 14:40Z: The Sim Games record counts our final and each sim game, never "our 6 likeliest" scores
+* `ad982ffa` 9 Dec 14:52Z: The play-by-play's numbers live with the game page, and the chat's room key with the chat: 209 B off the first visit
+* `c4681a4d` 9 Dec 14:58Z: Every prop card on the boards draws the new chart with its line to move: the old "LAST 10 GAMES vs PROP LINE" is gone
+* `c0c25ece` 9 Dec 14:58Z: The kept Over/Under pick's test imports the page's fixtures on first use, not at module scope
+* `f2a9805a` 9 Dec 15:00Z: FTN's charting is credited as FTN Data via nflverse wherever the site quotes it
+* `fd31a7f7` 9 Dec 15:02Z: FTN's charting, approved: its test runs again on the box with this season held out (RUN_NEXT 00x)
+* `8dea3c22` 9 Dec 15:07Z: H8 switches itself on when its test passes: the board's picks priced above our number then sit one tier down
+* `4420f8fc` 9 Dec 15:18Z: H9's class check runs in shadow: every ticket is tiered both ways as its game starts, and the page switches only when its test passes
+* `4f426081` 9 Dec 15:25Z: A section's title is one size on every page: the home deck's head, which the board lives in, wears the house's 13.5 px at 700
+* `46c96372` 9 Dec 15:26Z: The share button is one size wherever it sits: a player's page draws the site's button, as a game's does
+* `87a6807f` 9 Dec 15:34Z: The phone top bar gives every control a thumb's box: under 381 px a fresh stamp gives way, and no icon's reach is clipped
+* `bd9e1342` 9 Dec 15:35Z: Four of today's tests print the footer the runner counts, so run_tests.py scores their tests and not zero
+* `4bc5cc78` 9 Dec 15:43Z: A phone on its side reaches the picks: a short screen wears the board's phone layout and the art stands aside
+* `4be435c6` 9 Dec 15:46Z: A game page on a phone opens on its jump row: the markets' two panels come after it, in a card of their own
 
 ### Not this session: the nightly code-health run, merged (1)
 

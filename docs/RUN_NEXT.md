@@ -12,7 +12,16 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (15:30Z, newest): ONE MORE READ-ONLY COMMAND, 00x: FTN's charting tested again with this season held
+9 December (16:00Z, newest): NOTHING NEW TO RUN; 00v, 00w and 00x stand as below. Your eleven yeses, as built:
+H8 and H9 switch themselves on when their tests pass (`homecheck.py withinfirst` and `homecheck.py tickets` in 00w
+now also say each switch's state, and the heartbeat's learn verdicts show "H8 tiers" and "H9 class"). S1 and S5
+switch when theirs pass (S1 3 of 120 settled). The five taste items are on the site: section titles in one size, the
+share button in one size, every control on a small phone's top bar a thumb wide (and no icon's reach clipped on the
+bigger phones), a phone on its side opening on the picks, and a game page on a phone opening on its section row.
+The signed-out jump and the sign-up wall at 200% went out earlier. The desktop top bar at 200% text waits on a
+WebKit check. Nothing new to paste for any of them.
+
+9 December (15:30Z): ONE MORE READ-ONLY COMMAND, 00x: FTN's charting tested again with this season held
 out (you approved it this afternoon). 00v and 00w stand as below. New on the site, nothing to run: every pick and
 parlay leg on every board wears its player's photo (the heartbeat counts the ones still without), a kept Over/Under
 pick counts the reads it lists, the morning alert and the nightly email carry the night's game parlays and SGPX, the
