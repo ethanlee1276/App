@@ -961,6 +961,27 @@ def _board_counts(path: str) -> dict:
                                   "tds2": sum(len(e.get("tds2") or []) for e in day if e.get("posted_at"))}
         if not sg["slots"] and str(sg.get("note") or "").startswith("the SGPX parlays did not build"):
             out["sgpx"]["error"] = str(sg["note"]).split(":")[1].strip()[:80] if ":" in sg["note"] else "failed"
+    # THE BOARD AGAINST ITSELF (docs/SIMS_REPORTS_AUDIT_2026-12.md fix #3, 9 December 2026): each kind of
+    # contradiction engine/contradictions finds across the board's makers (an over and an under that cannot both win,
+    # BOTH WAYS), and a report pick or leg its game's kept sim puts well across its line (SIM AGAINST), counted after
+    # every build, so one is seen the day it appears rather than when the command is run. Counts only.
+    try:
+        from engine import contradictions as _cx
+        lg = {f: k for k, f in _cx.FILES.items()}.get(os.path.basename(str(path)))
+        if lg:
+            sims = None
+            try:
+                from engine.simsignature import Sims as _Sims
+                sims = _Sims()
+                sims.sport = lg
+            except Exception:                             # noqa: BLE001
+                sims = None
+            kinds: dict = {}
+            for f in _cx.scan(b, sims=sims):
+                kinds[str(f.get("kind"))] = kinds.get(str(f.get("kind")), 0) + 1
+            out["contradictions"] = kinds
+    except Exception:                                     # noqa: BLE001
+        pass
     return out
 
 

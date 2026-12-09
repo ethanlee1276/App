@@ -61,5 +61,5 @@ of the Day and the parlay legs, and onto the pick. If not, this file says so.
 |---|---|---|---|---|
 | 1 | Read `homecheck.py signals`; promote the signature and the confluence count only if they win above price held out | a named signal the owner already trusts, measured | H5, H6 | low |
 | 2 | Journal each pick's matchup read and the line's move at pick time, so the full signature and all seven reads can be measured going forward | H5 and H6 as the brief wrote them | the journal has three of seven | medium |
-| 3 | Run `python3 -m engine.contradictions` for each league in the nightly checks, a SIM AGAINST or BOTH WAYS finding on the heartbeat | a disagreement is seen the day it appears | 7.3 | low |
+| 3 | Run `python3 -m engine.contradictions` for each league in the nightly checks, a SIM AGAINST or BOTH WAYS finding on the heartbeat | a disagreement is seen the day it appears | 7.3 | **done 9 December:** after every build, each board the checker reads (NFL, college football, NBA, WNBA, college basketball) carries `contradictions` on the heartbeat, each kind counted, the kept sims read beside the report's picks (launch._board_counts) |
 | 4 | The sims' waiting reads, each at its sample (docs/SIM_DATA_AUDIT.md) | each sport's sims as the record says | 7.1 | per read |
