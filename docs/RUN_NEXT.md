@@ -12,7 +12,13 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (night, latest): THREE MORE READ-ONLY COMMANDS, section 00w: every league's Most Likely picks priced
+9 December (late night, latest): NOTHING NEW TO RUN. Every product page (Most Likely, Edge, Report Picks, Over/Under,
+Pick of the Day, Long Shots, Best Parlays) now leads with its own line from the Record's numbers: hit, what we said,
+what the price said, units, and "Losing over this sample." where it is. It fills in after the next export writes
+`product_lines` (engine/ledger.product_lines). The one thing the audit waits on is still the paste of 00v and 00w
+below: every measured claim in docs/AUDIT_2026-12_PLAN.md reads from it.
+
+9 December (night): THREE MORE READ-ONLY COMMANDS, section 00w: every league's Most Likely picks priced
 above our own chance, read a tier down (H8), the game reports' tickets by tier and by version (H9, H10), and the
 Smith-Njigba signature and confluence (H5, H6). Paste them back with the 00v files; run them again weekly.
 

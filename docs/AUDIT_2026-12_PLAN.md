@@ -23,6 +23,23 @@ screen; docs/VISUAL_AUDIT_2026-12.md. Interrupted (rightly) by three reports fro
 night (below, "Found along the way"). Next: finish section 2's write-up and commits, then section 3
 (docs/SPEED_2026-12.md), then section 4 sport by sport.
 
+**Session 1, late night to 9 December (about 01:30Z).** Sections 2 to 11 written and built; every read waits on the box.
+Section 4: an audit per sport (docs/MODEL_AUDIT_<SPORT>.md, eight leagues), each with its fix list, the first fix
+the same everywhere: Most Likely picks priced above our own chance lose in every league, so H8 re-tiers them
+(`homecheck.py withinfirst`, engine/withinfirst). Section 5: docs/PARLAY_AUDIT_2026-12.md, `homecheck.py tickets`
+(engine/ticketaudit: H9 the Top tier over-claims, H10 the lock holds), and an uploaded slip now prices its posted
+ticket (engine/slipquote, `price_basis` 'slip'). Section 6: docs/POTD_AUDIT_2026-12.md (37-39, −6.64u; the NHL named
+one on 1 of 26 slates). Section 7: docs/SIMS_REPORTS_AUDIT_2026-12.md, `homecheck.py signals` (engine/simsignature:
+H5, H6), and the self-check now reads the report picks, their parlays, the SGPX and the sim against each pick
+(engine/contradictions). Section 8: docs/METHODS_2026-12.md, H11 to H18 registered. Section 9: docs/IDEAS.md scored.
+Section 10: docs/DATA_CANDIDATES_2026-12.md. Section 11: the Record says the parlay and SGPX units are at our take
+price (01b344e4), and every product page leads with its own line in the Record's words, from the Record's own
+numbers, saying "Losing over this sample." where it is and naming what is up at real prices (499018af,
+engine/ledger.product_lines, js/prodline.js). The owner's Live page report was built first (c522864d, gate 1258).
+Nothing that makes a pick changed this session: every pick-side change is registered (H8 to H18) and waits on its
+forward read. Next: the box's paste of RUN_NEXT 00v and 00w; then the fix lists in the order those numbers give,
+H8 first.
+
 ---
 
 ## 0. What was in flight, and where it stopped
@@ -187,7 +204,7 @@ Each report is fixed the night it comes in where it can be, and listed here eith
 | Every ticket should say whether FanDuel and DraftKings take it, before a reader tries | gameparlays.main_books: ✓ every leg listed at its number, ✗ a pair the book refuses or a leg it lists at another number or not at all, ? not checked; in each card's corner on Best Parlays, the game report's parlays and the Simple view (539ae7d8, 8ab44b75) | ✓ means the book lists every leg at its number, not that its same-game builder will combine them: the books publish no list of the pairs they refuse. Each new refusal goes into REFUSED_PAIRS with the books that refuse it. A desk button to log "this book refused this ticket" (so refusals are collected, not remembered) is not built |
 | Steals under beside blocks under "can't be parlayed" (earlier the same day) | Every book, any games (3c7f3482, kept as REFUSED_PAIRS' first row) | Which book refused it? If only one, the row narrows to it, and FanDuel or DraftKings tickets come back |
 | Show the SGPX tickets in the Simple view, first | engine/simplefeed.sgpx; each league's best SGPX ticket leads the feed, then its best parlay, then its best pick; an SGPX chip (8ab44b75) | The record's parlay and SGPX units are graded at our own take price (fair + 5%), not a book's: their ROI is high by construction (section 5, S3 measures real prices). Their hit rates are real |
-| (9 Dec) The SGPX parlays are not on the Live page; the Live page in this order: game report bets, SGPX, Most Likely, Over/Under, long shots, Edge last; SGPX in parlay format; every bet the site gives out on the Live page | engine/reportlive follows report games and SGPX tickets from their posting (upcoming, live, final); js/report.js liveSgpx draws the SGPX tickets in their own panel leg by leg as a report's are; app.js puts the panels in that order (the Pick of the Day's frame still leads) with the long shots apart from Edge; the folds get a thumb's height (c522864d, gate 1258) | The Live tab shifts as the report read lands on a cold open (CLS 0.15 to 0.37 on phones, docs/VISUAL_AUDIT_2026-12.md). Products not on the Live tab, checked: none that is posted as a bet (the Likely Pick of the Day is shadow only; the market scan's flags are not picks) |
+| (9 Dec) The SGPX parlays are not on the Live page; the Live page in this order: game report bets, SGPX, Most Likely, Over/Under, long shots, Edge last; SGPX in parlay format; every bet the site gives out on the Live page | engine/reportlive follows report games and SGPX tickets from their posting (upcoming, live, final); js/report.js liveSgpx draws the SGPX tickets in their own panel leg by leg as a report's are; app.js puts the panels in that order (the Pick of the Day's frame still leads) with the long shots apart from Edge; the folds get a thumb's height (c522864d, pushed with gate 1258 as 0c8da0d0) | The Live tab shifts as the report read lands on a cold open (CLS 0.15 to 0.37 on phones, docs/VISUAL_AUDIT_2026-12.md). Products not on the Live tab, checked: none that is posted as a bet (the Likely Pick of the Day is shadow only; the market scan's flags are not picks) |
 | Other sports: anything like the refused pair? | Every builder (game parlays, SGPX, two-leg, the Sim Games builder) reads the one table, in every league; the slip check reads its every-book rows | No refusal reported outside basketball. None is known; none is invented |
 
 ## Measured and refused before this audit (do not re-run)
