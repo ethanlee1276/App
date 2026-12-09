@@ -347,10 +347,33 @@ def failure_report(text: str) -> str:
     return ("\n".join(named[:NAMED_LINES]) + "\n" if named else "") + tail
 
 
+#: WHAT A BROWSER HALF NEEDS, and what it does without it: every one of them answers an unimportable Playwright with
+#: `print("      (skipped: no Playwright)"); return` and passes. That is right inside the main run, where the browser
+#: halves are meant to sit out — and wrong when `--browser` is the whole point of the run, because 191 files then
+#: skip their only check and the gate prints "All green" over a sweep that drove no browser at all. Ethan, 8
+#: December 2026: "I see a lot of the time it'll say some shit didn't run or something's not working, but it didn't
+#: fix it". So the switch that asks for them checks for them once, here, and refuses the run rather than report a
+#: green it did not earn. (9 December 2026: a fresh cloud container has Chromium at /opt/pw-browsers and Playwright
+#: for node, and no `playwright` for python — so this is the state the check actually lands in.)
+def _playwright_missing() -> str:
+    import importlib.util
+    if importlib.util.find_spec("playwright") is not None:
+        return ""
+    return (f"  ⚠️  --browser asked for the browser checks and {sys.executable} cannot import Playwright, so every\n"
+            "      one of them would skip and this gate would print a green it did not earn.\n"
+            f"      Fix: {sys.executable} -m pip install 'playwright==1.63.0'\n"
+            "      Do NOT run `playwright install`: the browser is already at /opt/pw-browsers/chromium and the\n"
+            "      tests launch it from there; another download will not be the one they find.\n")
+
+
 def _run(env, argv) -> int:
     files = sorted(glob.glob(os.path.join(ROOT, "tests", "test_*.py")))
     jobs = _workers(argv)
     if "--browser" in argv:
+        why = _playwright_missing()
+        if why:
+            print(why)
+            return 1
         files = [f for f in files if "QB_BROWSER_TESTS" in open(f, encoding="utf-8").read()]
         # Each one drives Chromium: three at a time unless told otherwise.
         if _pinned(argv) is None:

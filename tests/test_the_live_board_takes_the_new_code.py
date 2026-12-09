@@ -159,6 +159,15 @@ def test_each_league_s_most_likely_and_edge_boards_are_counted_after_a_build():
                                  {"ev_per_unit": 0.05, "grade": "Pass"}]}, fh)
     assert L._board_counts(path) == {"most_likely": 3, "edge": 3, "staked": 2}
     assert L._board_counts(path + ".missing") == {}
+    # AND WHY A BOARD IS EMPTY, IN THE BUILD'S OWN WORD (9 December 2026): "slate", "no games today", "offseason" or
+    # "schedule unknown". Without it an empty board reads the same on the heartbeat whether the league was not
+    # playing or its schedule had stopped answering, and the live check can only guess (engine/livecheck).
+    for word in ("slate", "no games today", "offseason", "schedule unknown"):
+        with open(path, "w") as fh:
+            json.dump({"status": word, "most_likely": [], "recommendations": [], "game_bets": []}, fh)
+        got = L._board_counts(path)
+        assert got.get("status") == word, got
+        assert got.get("offseason") is (True if word == "offseason" else None), got
     src = open(os.path.join(ROOT, "launch.py"), encoding="utf-8").read()
     body = src[src.index("def _note_board("):src.index("def _note_board(") + 3000]
     assert "_BOARD_RUNS[name].update(_board_counts(BOARD_FILES[name]))" in body

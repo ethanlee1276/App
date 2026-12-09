@@ -167,6 +167,92 @@ def test_espn_the_sims_the_disk_and_the_box():
     assert ("espn_doors", L.WARN) in _parts(one)
 
 
+def test_a_league_that_is_not_playing_tonight_is_not_a_page_with_a_board_missing():
+    """9 December 2026, the live site: "The Over/Under page has no nba, nhl board in it" and "The simplified view's
+    feed has no nba board in it" on an NBA Cup knockout night, when the league was not playing. Both pages carry a
+    league only where it has something to show, so every dark night read as two boards gone missing — and a
+    nightly report that cries wolf is the one Ethan stops reading."""
+    dark = _hb(boards={"nfl": {"ok": True, "at_epoch": NOW - 600, "status": "slate"},
+                       "nba": {"ok": True, "at_epoch": NOW - 600, "status": "no games today"},
+                       "cbb": {"ok": True, "at_epoch": NOW - 600, "status": "slate"},
+                       "nhl": {"ok": True, "at_epoch": NOW - 600, "status": "slate"},
+                       "cfb": {"ok": True, "at_epoch": NOW - 600, "status": "offseason"}},
+               over_under={"at": "2026-12-08T12:55:55Z", "leagues": {"nfl": [1, 2], "cbb": [1, 1], "nhl": [1, 1]}},
+               simple_feed={"at": "2026-12-08T12:55:55Z", "leagues": {"nfl": [0, 2], "cbb": [0, 1], "nhl": [0, 0]}})
+    found = L.problems(dark, now=NOW)
+    assert not [p for p in found if p["part"] in ("over_under", "simple_feed")], found
+    # …and a league in season, playing tonight, really missing from a page is still said
+    gone = dict(dark)
+    gone["boards"] = dict(dark["boards"], nba={"ok": True, "at_epoch": NOW - 600, "status": "slate"})
+    said = [p for p in L.problems(gone, now=NOW) if p["part"] == "over_under"]
+    assert len(said) == 1 and said[0]["level"] == L.WARN and "no nba board in it" in said[0]["what"], said
+
+
+def test_a_schedule_the_board_could_not_read_is_bad_and_says_so():
+    """The builds' third empty day: no games came back AND no lookback either, so nba_build/cfb_build/nhl_build
+    write `status: "schedule unknown"` rather than guess ("That is a gap on our side, not a claim that the league
+    is finished"). Nothing read that word, so a schedule reader that had stopped answering looked exactly like a
+    night off: an empty board, ok and fresh, with every check green."""
+    hb = _hb(boards={"nfl": {"ok": True, "at_epoch": NOW - 600, "status": "slate"},
+                     "nba": {"ok": True, "at_epoch": NOW - 600, "status": "schedule unknown"}},
+             over_under={"at": "2026-12-08T12:55:55Z",
+                         "leagues": {"nfl": [1, 2], "cfb": [1, 1], "cbb": [1, 1], "nhl": [1, 1]}},
+             simple_feed={"at": "2026-12-08T12:55:55Z",
+                          "leagues": {"nfl": [0, 2], "cfb": [0, 1], "cbb": [0, 1], "nhl": [0, 0]}})
+    found = L.problems(hb, now=NOW)
+    bad = [p for p in found if p["part"] == "boards.nba"]
+    assert len(bad) == 1 and bad[0]["level"] == L.BAD, found
+    assert "schedule could not be read" in bad[0]["what"] and "nba_build.py" in bad[0]["look"], bad
+    # the schedule is the one problem: it is not also reported twice over as two pages with a board missing
+    assert not [p for p in found if p["part"] in ("over_under", "simple_feed")], found
+    # and the bad one leads the report
+    assert found[0]["part"] == "boards.nba"
+
+
+def test_a_sim_lane_that_cannot_reach_a_league_with_a_slate_is_bad():
+    """`simgame_build.board_doc` answers None for a board with no games at all, and the lane writes `no board` —
+    the same word for a dark night as for a lane that cannot open a board that exists. With the board's own word
+    beside it the two come apart: a priced slate and a lane still finding nothing means the league's sims, its sim
+    record and the parlay legs they feed have all stopped."""
+    boards = {"nfl": {"ok": True, "at_epoch": NOW - 600, "status": "slate"},
+              "nba": {"ok": True, "at_epoch": NOW - 600, "status": "slate"}}
+    hb = _hb(boards=boards, simgame_nba={"at": "2026-12-08T06:50:13", "result": "no board"},
+             over_under={"at": "2026-12-08T12:55:55Z", "leagues": {"nfl": [1, 2], "nba": [1, 1], "cfb": [1, 1],
+                                                                   "cbb": [1, 1], "nhl": [1, 1]}},
+             simple_feed={"at": "2026-12-08T12:55:55Z", "leagues": {"nfl": [0, 2], "nba": [0, 1], "cfb": [0, 1],
+                                                                    "cbb": [0, 1], "nhl": [0, 0]}})
+    bad = [p for p in L.problems(hb, now=NOW) if p["part"] == "simgame_nba"]
+    assert len(bad) == 1 and bad[0]["level"] == L.BAD, bad
+    assert "found no board with games to play" in bad[0]["what"], bad
+    assert "board_doc" in bad[0]["look"], bad
+    # a night off is a night off, and a heartbeat whose board says nothing is not guessed at either way
+    for st in ("no games today", "offseason", None):
+        b = dict(boards, nba={k: v for k, v in dict(boards["nba"], status=st).items() if v is not None})
+        quiet = _hb(boards=b, simgame_nba={"at": "2026-12-08T06:50:13", "result": "no board"},
+                    over_under={"at": "2026-12-08T12:55:55Z", "leagues": {"nfl": [1, 2], "nba": [1, 1]}},
+                    simple_feed={"at": "2026-12-08T12:55:55Z", "leagues": {"nfl": [0, 2], "nba": [0, 1]}})
+        assert not [p for p in L.problems(quiet, now=NOW) if p["part"] == "simgame_nba"], st
+
+
+def test_the_board_s_own_word_for_an_empty_day_reaches_the_heartbeat():
+    """The word the three rules above read: `launch._board_counts` carries the build's `status` onto the board's
+    heartbeat row. Without it every one of them is blind and the check is back to guessing."""
+    src = (ROOT / "launch.py").read_text(encoding="utf-8")
+    i = src.index("def _board_counts(")
+    body = src[i:src.index("\ndef ", i + 10)]
+    assert 'out["status"] = b["status"][:40]' in body, "the build's own status never reaches the heartbeat"
+    assert set(L.DARK_WORDS) == {"no games today", "offseason", "schedule unknown"} and L.SLATE == "slate"
+    # every word the builds write is one the check knows
+    written = set()
+    for f in ("nba_build.py", "cfb_build.py", "nhl_build.py"):
+        text = (ROOT / f).read_text(encoding="utf-8")
+        for word in ("slate", "no games today", "offseason", "schedule unknown"):
+            if f'status="{word}"' in text:
+                written.add(word)
+    assert written <= set(L.DARK_WORDS) | {L.SLATE}, sorted(written - set(L.DARK_WORDS) - {L.SLATE})
+    assert {"schedule unknown", "no games today"} <= written, written
+
+
 def test_the_box_behind_the_branch_a_new_part_and_a_reader_that_fails():
     found = L.problems(_hb(), now=NOW, expect="c70ed760")
     assert ("commit", L.WARN) in _parts(found)
