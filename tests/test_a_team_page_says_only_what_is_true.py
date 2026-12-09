@@ -19,7 +19,9 @@ would: Duke's, the Nuggets' and the Bills'. What was on them:
   * sixteen NFL players' injury read "Concussion Concussion" (the feed's
     type and its detail, the same word), with the return day as a file's
     date ("return 2026-11-22");
-  * an NFL game on Sunday was "On tonight's board" on a Tuesday.
+  * an NFL game on Sunday was "On tonight's board" on a Tuesday;
+  * (10 December 2026) a hockey or baseball final carried the feed's 0.0 as a line, a baseball slate's total beside
+    it making it look like a pick'em: their 1½ lines are no margin, so they carry none.
 
     python3 tests/test_a_team_page_says_only_what_is_true.py
 """
@@ -87,6 +89,21 @@ def _hoops(conn, sport, team, rows):
 DUKE = (("Patrick Ngongba II", "S", 15, 8, 3, 25), ("Cayden Boozer", "S", 9, 5, 9, 22), ("Dame Sarr", "S", 11, 11, 2, 23),
         ("John Blackwell", "S", 10, 2, 1, 26), ("Joaquim Boumtje Boumtje", "S", 10, 6, 0, 20),
         ("Caleb Foster", "B", 10, 3, 2, 19), ("Sebastian Wilkins", "B", 7, 5, 1, 18))
+
+
+def test_hockey_and_baseball_finals_carry_no_line():
+    # 10 December 2026: a baseball final keeps its slate's total beside the feed's 0.0, which read as a pick'em
+    for sport, total in (("mlb", 8.5), ("nhl", 6.5)):
+        c = _games(sport, (2026, "2026-09-20", "NYY", "BOS", 5, 3, 0.0, total),
+                   (2026, "2026-09-21", "BOS", "NYY", 2, 7, 0.0, total))
+        rows = T._finals(c, sport)
+        assert len(rows) == 2 and all(g["spread"] is None for g in rows), sport
+        for g in rows:
+            r = T._game_row(g, "NYY")
+            assert r["line"] is None and r["covered"] is None, (sport, r)
+            assert r["total"] == total and r["ou"] in ("over", "under"), "the total stays"
+    c = _games("nba", (2026, "2026-10-22", "OKC", "DEN", 96, 84, -3.5, 221.5))
+    assert T._finals(c, "nba")[0]["spread"] == -3.5, "only the leagues with a fixed line lose it"
 
 
 def test_the_starter_flag_is_never_printed_as_a_position():

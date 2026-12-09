@@ -135,11 +135,17 @@ def _finals(conn, sport: str, where: str = "", args=()) -> list[dict]:
         rows = conn.execute(q, (sport,) + tuple(args)).fetchall()
     except Exception:                                         # noqa: BLE001
         return []
+    from .gamemarket import FIXED_LINE
     out = []
     for r in rows:
         g = dict(r)
         if _num(g.get("home_score")) is None or _num(g.get("away_score")) is None:
             continue
+        if sport in FIXED_LINE:
+            # NO LINE IN HOCKEY OR BASEBALL (10 December 2026). Their spread is the puck or run line, 1½ whatever
+            # the game, and the feeds store 0.0 there; a baseball slate row keeps its total beside it, so `_spread`
+            # read the zero as a pick'em and a club's page printed "0" and a record against the spread for it.
+            g["spread"] = None
         out.append(g)
     # A college football game filed more than once is one game (standings.once,
     # as the standings count it).
