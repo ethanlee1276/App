@@ -853,6 +853,14 @@ built; the club rate stands.
    (2.05 against 2.04). The half's last long kick, measured and left: from 41 yards out or more (a try of 58 or
    longer) in the first half's last two minutes the league kicks 0.027 a side-game, the sims 0.008-0.010; half of
    them good, it is worth about 0.03 points a side.
+   Read again on 9 December (scratch ideas/stall/drop_zones.py, VERSION 32 with the route chart): the 6-12 shortfall is
+   third down's alone. There the sims catch as often as the league (0.441 a dropback against 0.443) but land more of
+   it short (0-6 yards 0.174 against 0.154; 10 or more without the score 0.017 against 0.005) and less in the end zone
+   (0.186 against 0.231), while early downs from 6-12 score as the league's do (0.236 against 0.227). A throw's depth
+   comes from the receiver's route and never from the down, and the league throws for the end zone on third down
+   there; a third down caught short becomes a short kick, so the same cause may carry some of the first half's 1-12
+   excess. Worth about 0.04 touchdowns a side-game, inside a total the market's number sets and finals by 3, 6 and 7
+   already within a point of the league's: left measured, not built.
 2e. Closed on 3 December: the NFL's total and margin spread as the league's about the closing lines (each offence's day
    and the game's shared air, the last entry above: the total 13.06 against the league's 13.08, the margin 12.61 against
    12.54, a side 9.07 against 9.06).
