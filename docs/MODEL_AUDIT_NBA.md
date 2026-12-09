@@ -34,7 +34,7 @@ in the lab's oracle; needs a lineup source the lab cannot reach), player trackin
 | Most Likely | 4524 | 64.9% | 63.8% | +1.1 | +18.95u (1.7%) |
 | Report picks | 936 | 67.0% | 66.6% | +0.3 | +0.31u (0.3%) |
 | Pick of the Day | 23 | 43.5% | 54.1% | -10.6 | -4.28u (-18.6%) |
-| Long Shots: first basket (added 9 December; the 8 December scorecard left the Long Shots out) | 261 | 5.7% (we said 11.2%) | 8.6% | -2.9 | -8.51u (-32.6%) |
+| Long Shots: first basket (added 9 December; the 8 December scorecard left the Long Shots out) | 261 | 5.7% (we said 11.2%) | 8.6% | -2.8 | -8.51u (-32.6%) |
 | Game parlays, two legs | 343 | 46.4% (we said 40.8%) | graded at our take price | legs 67.1% vs said 63.8% | +71.18u (20.8%) |
 | Game parlays, three legs | 366 | 31.1% (we said 26.3%) | graded at our take price | legs 67.7% vs said 64.0% | +84.40u (23.1%) |
 

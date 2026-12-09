@@ -26,6 +26,7 @@ and entry timing.
 | Most Likely | 1472 | 60.5% | 63.8% | -3.3 | -8.14u (-4.2%) |
 | Report picks | 522 | 57.1% | 61.3% | -4.2 | -3.46u (-6.6%) |
 | Pick of the Day | 17 | 47.1% | 53.9% | -6.8 | -1.30u (-7.7%) |
+| Long Shots: touchdowns (added 9 December; the 8 December scorecard left the Long Shots out) | 71 | 4.2% (we said 8.3%) | 6.7% | -2.5 | -1.75u (-24.6%) |
 | Game parlays, two legs | 165 | 40.6% (we said 39.1%) | graded at our take price | legs 61.8% vs said 62.5% | +16.03u (9.7%) |
 | Game parlays, three legs | 96 | 29.2% (we said 24.3%) | graded at our take price | legs 62.3% vs said 62.4% | +21.83u (22.7%) |
 
@@ -126,3 +127,4 @@ scenarios. QB changes and the depth chart's cascade: from the injury reads, thin
 | 2 | College totals unders off Most Likely until measured | the −9.4u on 47 | said 58%, hit 49% | low |
 | 3 | The volume overs: shrink toward the team's play count, held out (as the NFL's fix 2) | the −45u on 545 | hit 2 to 4 points under what we said | medium |
 | 4 | Anytime touchdowns at the price: rank by the edge at the price | the −13.5u on 100 | hit what we said, lose to the price | low |
+| 5 | Touchdowns on the Long Shots: our claim is twice what lands (8.3% said, 4.2% landed, 3 of 71) | an honest claim | 71 settled, too few alone | the box read: `homecheck.py longshots` (H19) reads it beside the NFL's; the off season leaves time |

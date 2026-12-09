@@ -20,6 +20,7 @@ where each rule is checked.
 | Edge (staked) | 619 | 52.5% | 51.6% | +0.9 | +8.51u (3.2%) |
 | Most Likely | 1900 | 64.2% | 64.0% | +0.2 | +0.23u (0.1%) |
 | Pick of the Day | 11 | 63.6% | 53.5% | +10.2 | +1.73u (15.7%) |
+| Long Shots: home runs (added 9 December; the 8 December scorecard left the Long Shots out) | 395 | 14.7% (we said 19.8%) | 17.3% | -2.6 | -5.07u (-12.8%) |
 
 | Our chance | n | We said | Hit | ROI |
 |---|---|---|---|---|
@@ -105,3 +106,4 @@ catcher framing beyond the umpire's zone; the lineup's posted time against when 
 | 4 | Total-bases unders up a tier, overs at heavy prices down | +12.1u on 298 vs −5.7u on 545 | hit 6.2 over what we said | low |
 | 5 | Post hitter props after the lineup is posted (or price the spot's uncertainty) | the overs' leak | lineup timing | medium |
 | 6 | Put each rule in `engine/mlb/rules.py` behind a switch and ablate them on 2026's held-out half | which rules earn their place | no switch per rule today | medium |
+| 7 | Home runs on the Long Shots: our claim is above what lands (19.8% said, 14.7% landed over 395) and the picks lose to the price | an honest claim, the picks not clear of the price dropped | the record's Long Shots by sport, 9 December (-5.07u) | the box read first: `homecheck.py longshots` (H19); the off season leaves time |

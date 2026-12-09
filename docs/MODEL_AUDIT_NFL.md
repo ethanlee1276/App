@@ -29,6 +29,7 @@ Parked: referee crews (the data exists; nothing priced yet) and live betting.
 | Report picks | 256 | 61.7% | 63.6% | -1.9 | -0.90u (-3.5%) |
 | Pick of the Day | 13 | 61.5% | 54.7% | +6.9 | +1.66u (12.8%) |
 | Over/Under page | 10 | 60.0% | 56.0% | +4.0 | +0.04u (4.2%) |
+| Long Shots: first and anytime touchdowns (added 9 December; the 8 December scorecard left the Long Shots out) | 147 | 15.6% (we said 17.2%) | 14.7% | +1.0 | +4.76u (32.4%) |
 | Game parlays, two legs | 112 | 39.3% (we said 39.9%) | graded at our take price | legs 63.8% vs said 63.1% | +2.95u (2.6%) |
 | Game parlays, three legs | 97 | 24.7% (we said 24.4%) | graded at our take price | legs 64.6% vs said 62.4% | +2.11u (2.2%) |
 
@@ -139,3 +140,4 @@ projection reads them. The depth chart's injury cascade: built.
 | 2 | The volume overs (rushing yards, receptions, attempts, completions): shrink the volume projection toward the team's own play count, held out | the −77u on 943 | hit 2 to 6 points under what we said on attempts and completions; overs' CLV +8.3 while losing | medium: the volume step, on nflverse locally |
 | 3 | Anytime touchdowns: the calibration learner's correction (said 60%, hit 78%) | more of the one market that wins | 65 picks, +19.5% | low; the learner owns it (#37) |
 | 4 | Add the NFL to the ranking fit (4.7) | the pool's ranking told by market | none measured yet | medium |
+| 5 | The Long Shots (first and anytime touchdowns) are up (+4.76u on 147, 15.6% landed against 17.2% said): nothing to fix; `homecheck.py longshots` (H19) reads them beside the other sports' | none | 147 settled | none |
