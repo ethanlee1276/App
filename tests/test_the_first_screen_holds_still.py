@@ -135,7 +135,9 @@ def test_the_page_is_hidden_until_drawn_and_never_left_blank():
     block = CSS[CSS.index("html.booting main > *"):]
     assert "animation: boot-reveal 0s linear 4s forwards" in block[:200], "a script that never lands cannot leave it blank"
     assert "@keyframes boot-reveal { to { visibility: visible; } }" in CSS
-    assert "@media (max-width: 760px) { main { min-height: calc(100svh" in CSS
+    # the page holds a screen at every width since 8 December (a tablet's or desktop's footer was pushed down as the
+    # board landed, a shift of 0.13 to 0.42; docs/VISUAL_AUDIT_2026-12.md)
+    assert "\nmain { min-height: calc(100svh - var(--topbar-h)); }" in CSS
 
 
 def test_nothing_lands_on_top_of_the_page():

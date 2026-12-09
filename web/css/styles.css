@@ -10449,7 +10449,10 @@ html.booting main::before { content: ""; display: block; height: min(70vh, 640px
    the name, "No games live" over its line and the room under them, 125px
    on any phone since that state was uncluttered (2026-10-28). */
 .lv-hold { height: 111px; margin-bottom: 14px; }
-@media (max-width: 760px) { main { min-height: calc(100svh - var(--topbar-h)); } }
+/* THE PAGE HOLDS A SCREEN BEFORE ITS DATA LANDS, at every width (the December audit's sweep): on phones since the
+   first-screen work, and from 8 December on tablets and desktops too, where the footer started on screen and was
+   pushed down as the board arrived, a layout shift of 0.13 to 0.42 on nearly every page at 768 px and up. */
+main { min-height: calc(100svh - var(--topbar-h)); }
 
 /* Alerts on this phone (app.js renderPushZone, 2026-10-24): settings rows
    since 2026-10-25 ("SETTINGS LISTS"); the line saying what just happened. */
