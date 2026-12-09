@@ -216,7 +216,7 @@ the bottom rather than acting on it.
 
   *Found 2026-12-09, the December audit's sweep. Measured, not acted on.*
 
-- [ ] **A game page on a phone reaches its jump row in the first screen.** At 390 × 844, a member's NBA game (BOS at
+- [x] **A game page on a phone reaches its jump row in the first screen.** DONE 9 December 2026 (the owner's yes): on a phone the row comes straight after the hero and the markets' two panels after it, in a card of their own; a wider screen keeps them beside the lines. On the sweep's board with both panels on its first game: the row 1,176 → 670 px at 390 × 844, inside the first screen, the hero 900 → 394 px tall; 1440 unchanged (tests/test_a_game_page_on_a_phone_opens_on_its_jump_row.py). The matchup scan's place under the row is left as it is. At 390 × 844, a member's NBA game (BOS at
   ATL, 9 December, the sweep's boards): the score and its lines take the first 659 px, the crowd panel (242 px) and
   Where the money is going (336 px) follow, and the jump row (Sim game · Matchup scan · Edge picks · 5 · Long shots
   · 4) starts at 1,330 px, 1.6 screens down; the matchup scan (1,737 px) then stands between it and the Edge picks

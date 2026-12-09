@@ -2459,6 +2459,11 @@ function renderGamePage() {
   const gpLines = gameMarketsHTML(g, { mlb, isFinal, open: true });
   const gpCrowd = isFinal ? "" : crowdStripHTML(g);
   const gpMoney = isFinal ? "" : gameMoneyHTML(g);
+  // THE JUMP ROW BEFORE THE MARKETS ON A PHONE (DESIGN_QUEUE; the owner's yes, 9 December 2026). On a 390 phone the
+  // markets' two panels, inside the hero, put the row of this game's sections (Sim game, the scan, Edge picks, long
+  // shots) 1.4 screens down; the books keep theirs at the top of an event page. There the row comes straight after
+  // the hero, and the panels after it in a card of their own. A wider screen keeps them beside the lines.
+  const marketsAfter = isPhone() && !!(gpCrowd || gpMoney);
   const gpScripts = gameScriptsHTML(g, likelies);
   const score = (side) => (live.home_score != null && (isLive || isFinal))
     ? `<b class="score">${side === "home" ? live.home_score : live.away_score}</b>` : "";
@@ -2713,8 +2718,7 @@ function renderGamePage() {
               function draws both, so they cannot disagree; the O/U and
               favourite chips it replaces stay only when it draws nothing. */
           gpLines}
-        ${gpCrowd}
-        ${gpMoney}
+        ${marketsAfter ? "" : gpCrowd + gpMoney}
         <div class="chips gp-chips">
           ${g.doubleheader ? `<span class="chip up">${icon("calendar", 11)} Doubleheader · Game ${g.game_number || 1}</span>` : ""}
           ${/* No total posted, no chip: a lone "O/U —" said nothing (2026-11-18). */""}
@@ -2751,6 +2755,7 @@ function renderGamePage() {
       ["gp-sec-props", shown.length ? `Edge picks · ${shown.length}` : "Edge picks"],
       shots.length ? ["gp-sec-shots", `Long shots · ${shots.length}`] : null,
     ])}
+    ${marketsAfter ? `<div class="card gp-markets">${gpCrowd}${gpMoney}</div>` : ""}
     ${simOn ? simButtonHTML(g) : ""}
     ${linesCard || notesCard ? `<div class="gp-row" id="gp-sec-lines">${linesCard}${notesCard}</div>` : ""}
     ${pressurePairHTML(state.sport, g)}
