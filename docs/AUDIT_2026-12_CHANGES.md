@@ -42,7 +42,7 @@ paywall were not touched.
 
 ## 2. What still needs doing
 
-As of 9 December 16:00Z, after the owner's decisions (every one a yes) and the afternoon's requests (section 3's
+As of 9 December 15:50Z, after the owner's decisions (every one a yes) and the afternoon's requests (section 3's
 last list).
 
 1. **The single next item: the box paste.** docs/RUN_NEXT.md 00v (4 commands), 00w (19), 00x (1, FTN's charting

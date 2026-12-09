@@ -12,7 +12,7 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (16:00Z, newest): ONE MORE READ-ONLY COMMAND, 00y: why the season's ten open MLB picks are still open, before you void them. 00v, 00w and 00x stand as below. Your eleven yeses, as built:
+9 December (15:50Z, newest): ONE MORE READ-ONLY COMMAND, 00y: why the season's ten open MLB picks are still open, before you void them. 00v, 00w and 00x stand as below. Your eleven yeses, as built:
 H8 and H9 switch themselves on when their tests pass (`homecheck.py withinfirst` and `homecheck.py tickets` in 00w
 now also say each switch's state, and the heartbeat's learn verdicts show "H8 tiers" and "H9 class"). S1 and S5
 switch when theirs pass (S1 3 of 120 settled). The five taste items are on the site: section titles in one size, the

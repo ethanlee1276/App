@@ -278,7 +278,7 @@ from them, and the fix lists go in the order their numbers give, H8 first.
 ## 7. What waits on the owner's decision
 
 **Decided, 9 December (afternoon): yes to all eleven** ("I say yes to everything if you think everything improves
-the site"). Where each stands at 16:00Z:
+the site"). Where each stands at 15:50Z:
 
 * H8: built to switch itself on the day its test passes (8dea3c22); waiting on 1,000 settled rows.
 * S1 and S5: each switches when its test passes; S1 3 of 120 settled (2 won), S5 0 of 1,000. The switch's code is
