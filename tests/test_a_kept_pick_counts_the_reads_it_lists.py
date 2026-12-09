@@ -19,7 +19,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-import test_the_over_under_page as T  # noqa: E402
+
+
+class _Lazy:
+    """The Over/Under page's own fixtures (tests/test_the_over_under_page.py), imported on first use: a test file is
+    not imported at module scope (tests/test_doctor.py)."""
+    def __getattr__(self, name):
+        import importlib
+        return getattr(importlib.import_module("test_the_over_under_page"), name)
+
+
+T = _Lazy()
 
 
 def _sided(card):
