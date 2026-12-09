@@ -1575,6 +1575,24 @@ def stories(conn=None, where=None) -> list:
     return _sr.report(where if where is not None else _gate.FULL_DIR)
 
 
+def livebar(sconn=None) -> list:
+    """LIVE BAR (engine/livebar, H24): each market under the Most Likely rank bar that is registered to be admitted by
+    its own forward record, its kept verdict and its rows now, read from the shadow book's gap log. Read-only."""
+    import sqlite3
+    from engine import livebar as _lb, shadowbook as _sh
+    own = sconn is None
+    if own and _sh.path().exists():
+        try:
+            sconn = sqlite3.connect(f"file:{_sh.path()}?mode=ro", uri=True)
+        except Exception:                                    # noqa: BLE001
+            sconn = None
+    try:
+        return ["LIVE BAR — H24, a market under the rank bar admitted by its forward record"] + _lb.report(sconn)
+    finally:
+        if own and sconn is not None:
+            sconn.close()
+
+
 def crossed(conn=None) -> list:
     """CROSSED (H23 in docs/AUDIT_2026-12_PLAN.md): the settled picks whose own projection sits on the other side of
     their line (the board's PROJECTION contradiction, engine/contradictions) against the rest, the pre-registered
@@ -1687,6 +1705,8 @@ CHECKS = {
                        "held out by season", False),
     "crossed": (crossed, "CROSSED: H23, the picks whose own projection sits on the other side of their line, "
                          "against the rest", False),
+    "livebar": (livebar, "LIVE BAR: H24, college basketball's points rows the rank bar refuses, against their "
+                         "prices, and the switch's kept verdict", False),
 }
 
 

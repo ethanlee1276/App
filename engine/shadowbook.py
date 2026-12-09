@@ -214,8 +214,9 @@ def gap_rows(result: dict, sport: str, now=None) -> list:
         if market not in aucs:
             aucs[market] = likely.rank_auc(sport, market)
         auc = aucs[market]
+        # the board's own rank bar (likely.rankable: measured at the bar, or admitted by H24's forward record)
         status = (SHOWN if (str(r["player"]), market) in shown
-                  else PASSED if (auc or 0.0) >= likely.MIN_RANK_AUC else UNRANKED)
+                  else PASSED if likely.rankable(market, sport) else UNRANKED)
         out.append({"row": r, "ours": p, "fair_over": fo, "book_fair": book_fair, "gap": gap, "bucket": label,
                     "auc": auc, "status": status})
     return out
@@ -569,11 +570,19 @@ def settle_due(now: float | None = None, force: bool = False, hconn=None):
             hconn = db.connect()
         try:
             with ledger.name_index():
-                return ledger.settle_from_history(sconn, hconn)
+                graded = ledger.settle_from_history(sconn, hconn)
         finally:
             if own_h:
                 hconn.close()
             ledger.take_grade_parts()
+        # H24 (engine/livebar): a market under the rank bar admitted by its own forward record, read on this file's
+        # fresh grades, here and not in the journal's pass; a decided verdict is kept and never read again.
+        try:
+            from . import livebar
+            livebar.refresh(sconn)
+        except Exception as exc:                             # noqa: BLE001
+            print(f"  ⚠️ H24's live bar not read ({type(exc).__name__}: {exc}); the rank bar stands as it was")
+        return graded
     finally:
         sconn.close()
 

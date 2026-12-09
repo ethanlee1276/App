@@ -1055,8 +1055,12 @@ def rank_auc(sport: str, market: str):
 
 
 def rankable(market: str, sport: str = "nfl") -> bool:
-    """Has this market been SHOWN to rank, not merely modelled?"""
-    return (rank_auc(sport, market) or 0.0) >= MIN_RANK_AUC
+    """Has this market been SHOWN to rank, not merely modelled? Measured at the bar, or (H24, engine/livebar) a
+    registered market under it whose own forward record at real prices has passed its test."""
+    if (rank_auc(sport, market) or 0.0) >= MIN_RANK_AUC:
+        return True
+    from .livebar import admitted
+    return admitted(sport, market)
 
 
 def measured_auc(sport: str, market: str):

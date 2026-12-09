@@ -1126,6 +1126,16 @@ decided crossed picks) and the history by league and category as description. Re
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py crossed > /tmp/crossed.txt 2>&1; echo "exit $?"; cat /tmp/crossed.txt
 ```
 
+And H24 (step 1129): college basketball's points rows that the Most Likely rank bar refuses and that clear every
+other bar, read from the shadow book's gap log forward from 10 December against their prices' break-even, with the
+switch's kept verdict. It reads itself on the shadow book's own grade every three hours and, at 150 decided rows with
+an interval clear of zero, opens the market on the board from the next build; this only shows where it stands.
+Read-only, seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py livebar > /tmp/livebar.txt 2>&1; echo "exit $?"; cat /tmp/livebar.txt
+```
+
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)
 
 The December audit (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1) starts from one table, and nothing is tuned before
