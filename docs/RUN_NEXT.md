@@ -962,12 +962,14 @@ Your 00v to 00y paste was read line by line (docs/AUDIT_2026-12_REPORT.md sectio
 `ratings` (H18) and `altitude` now judge against the market's real close, the build tape's last price before the
 start, never the game row's placeholder; `crews` reads the tape's closing total and says how many games have a crew
 and how many a close; `tickets` (H9, H10) dates each NFL ticket by its calendar day; and `grading` names the game
-with no final score that holds each stuck pick. Then the four in 00w that were not in the paste: `livebar` (H24's
-college points), `sits` (the What-if Sim's first number), `mlbrules` (each MLB rule switched off alone) and
+with no final score that holds each stuck pick. `newslag` (H16) prints its second half under the first: the NBA's
+teammate picks posted inside the window after an injury filing, against those after the line moved (the test reads
+forward from 10 December; history prints beside it). Then the four in 00w that were not in the paste: `livebar`
+(H24's college points), `sits` (the What-if Sim's first number), `mlbrules` (each MLB rule switched off alone) and
 `talent` (H25, the recruiting prior). All read-only; one run, a few minutes. Paste back /tmp/00z.txt:
 
 ```
-cd /srv/qellys && for c in ratings altitude crews tickets grading livebar sits mlbrules talent; do echo "== $c"; sudo -u qellys nice -n 19 python3 homecheck.py $c; echo "exit $?"; done > /tmp/00z.txt 2>&1; cat /tmp/00z.txt
+cd /srv/qellys && for c in ratings altitude crews tickets grading newslag livebar sits mlbrules talent; do echo "== $c"; sudo -u qellys nice -n 19 python3 homecheck.py $c; echo "exit $?"; done > /tmp/00z.txt 2>&1; cat /tmp/00z.txt
 ```
 
 ## 00y. Any time: why the season's last open MLB picks are still open (step 1114), before you void them
