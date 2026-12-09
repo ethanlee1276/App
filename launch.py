@@ -702,6 +702,11 @@ def _board_counts(path: str) -> dict:
         # book now ("gone": a pick carried at its posted number, step AAE), or a
         # leg has no quote on file). Games still to play; counts only.
         classes, books = {}, {"one": 0, "none": 0, "gone": 0, "unknown": 0}
+        # …and FanDuel's and DraftKings' marks on them (gameparlays.main_books, 9 December 2026): taken at every leg's
+        # number ("menu"), in FanDuel's Your Way ("yourway"), at a kinder number ("kinder"), refused as a pair
+        # ("refused"), a leg it won't take ("no"), or unread ("unread"); "none" where a ticket carries no marks.
+        mains = {k: dict.fromkeys(("menu", "yourway", "kinder", "refused", "no", "unread", "none"), 0)
+                 for k in ("fanduel", "draftkings")}
         # …and, leg by leg, where the books' quotes stood (gameparlays.leg_quoted,
         # LEG_QUOTES): a book quotes its number, it is a carried pick whose number
         # no book lists now, its prop is on file with none at this number, or its
@@ -743,6 +748,11 @@ def _board_counts(path: str) -> dict:
                     ob = ob if isinstance(ob, dict) else {}
                     books["one" if ob.get("book") else "gone" if ob.get("gone") else "none" if ob.get("none")
                           else "unknown"] += 1
+                    for _bk, _cell in mains.items():
+                        _m = (t.get("mains") or {}).get(_bk) if isinstance(t.get("mains"), dict) else None
+                        _cell["none" if not isinstance(_m, dict) else str(_m.get("how") or "menu")
+                              if _m.get("ok") is True else "refused" if _m.get("refused")
+                              else "no" if _m.get("ok") is False else "unread"] += 1
                     for l in t.get("legs") or []:
                         if isinstance(l, dict):
                             where = _gp.leg_quoted(l, _idx, _carried)
@@ -767,6 +777,7 @@ def _board_counts(path: str) -> dict:
             out["ticket_classes"] = classes
             out["one_book"] = books
             out["one_book_legs"] = legs_seen
+            out["mains"] = mains
             if gaps:
                 out["one_book_gaps"] = gaps
             if _scorer_markets:

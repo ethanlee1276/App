@@ -374,6 +374,13 @@ def test_the_heartbeat_counts_gone_tickets_and_unlisted_legs():
     assert got["one_book"] == {"one": 6 - n_gone, "none": 0, "gone": n_gone, "unknown": 0}, got.get("one_book")
     assert got["one_book_legs"] == {"quoted": n_legs - n_gone, "unlisted": n_gone, "no_quote": 0, "no_row": 0}, \
         got.get("one_book_legs")
+    # (9 December 2026: FanDuel's and DraftKings' marks are counted the same way, every ticket once a book, and a
+    # ticket whose leg's number is gone is one neither takes.)
+    for bk in ("fanduel", "draftkings"):
+        cell = got["mains"][bk]
+        assert sum(cell.values()) == 6 and set(cell) == {"menu", "yourway", "kinder", "refused", "no", "unread",
+                                                          "none"}, cell
+        assert cell["no"] + cell["none"] >= n_gone or cell["none"] == 6, cell
 
 
 if __name__ == "__main__":
