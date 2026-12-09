@@ -177,6 +177,21 @@ def model_month(ledger_conn, month_start_iso: str) -> dict:
     return {"w": int(row["w"] or 0), "l": int(row["l"] or 0)}
 
 
+#: The most rows the edge map lists, and the settled calls a row needs to be drawn (js/app.js renderTailFade).
+MAP_ROWS = 12
+
+
+def edge_map(conn, user_id: int) -> list:
+    """YOUR EDGE MAP (the December audit's idea 10, docs/IDEAS.md): each league and market the member has settled calls
+    in, by stance, ``[{sport, market, stance, w, l}]``, the most decided first. Where the site's picks have won for
+    this member, from the calls they made; every call, not only the recent twelve."""
+    rows = conn.execute(
+        "SELECT sport, market, stance, SUM(result='won'), SUM(result='lost') FROM tf_calls WHERE user_id=? "
+        "AND status='settled' AND result IN ('won','lost') GROUP BY sport, market, stance", (int(user_id),)).fetchall()
+    out = [{"sport": r[0], "market": r[1], "stance": r[2], "w": int(r[3] or 0), "l": int(r[4] or 0)} for r in rows]
+    return sorted(out, key=lambda r: (-(r["w"] + r["l"]), -(r["w"] - r["l"]), r["sport"], r["market"]))[:MAP_ROWS]
+
+
 def me(conn, user_id: int, ledger_conn) -> dict:
     """Everything the page needs: records, the model's month, recent calls."""
     settle(conn, user_id, ledger_conn)
@@ -198,4 +213,5 @@ def me(conn, user_id: int, ledger_conn) -> dict:
                                    month_start.isoformat(timespec="seconds")),
         "open": open_calls,
         "calls": calls,
+        "map": edge_map(conn, user_id),
     }

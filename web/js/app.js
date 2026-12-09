@@ -7248,8 +7248,15 @@ async function renderTailFade() {
         : ""}
       ${settledRows ? `<div class="tf-calls">${settledRows}</div>`
         : `<p class="tf-moral">No settled calls yet — tail or fade any pick on the board,
-           and your record starts with tonight’s grading.</p>`}
+           and your record starts with tonight’s grading.</p>`}${tfMapHTML(me.map)}
     </div>`;
+}
+/* YOUR EDGE MAP (the December audit's idea 10; engine/tailfade.edge_map): the leagues and markets where you have
+   called the most, with how each stance has gone, three settled calls or more. */
+function tfMapHTML(map) {
+  const rows = (map || []).filter((x) => x.w + x.l >= 3);
+  return rows.length ? `<div class="tf-map"><b>Your edge map</b>${rows.map((x) => `<span class="tf-map-c${x.w > x.l ? " up"
+    : x.w < x.l ? " dn" : ""}">${escapeHtml(`${lgCode(x.sport)} ${marketWord(x.market)} · ${x.stance === "tail" ? "tailed" : "faded"} ${x.w}-${x.l}`)}</span>`).join("")}</div>` : "";
 }
 
 /* The NFL preseason module (fixture list, scores, book lines — never a

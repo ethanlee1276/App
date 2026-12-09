@@ -3000,6 +3000,11 @@ select.calc-in { width: auto; font-weight: 600; }
   border-color: transparent; font-weight: 800; }
 .tf-note { color: var(--text-mute); font-size: var(--fs-2xs); }
 .tf-card { padding: 12px 14px; }
+/* Your edge map (js/app.js tfMapHTML; the December audit's idea 10). */
+.tf-map { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; font-size: var(--fs-sm); }
+.tf-map-c { padding: 2px 8px; border-radius: 999px; background: color-mix(in oklab, var(--text) 8%, transparent); }
+.tf-map-c.up { color: var(--good); }
+.tf-map-c.dn { color: var(--bad); }
 .tf-stats { display: grid; gap: 10px;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .tf-stat .k { color: var(--text-mute); font-size: var(--fs-2xs);
