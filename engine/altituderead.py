@@ -118,7 +118,7 @@ def effect(gs: list) -> tuple:
     a = [g["miss_away"] for g in gs if g["home"] in ALTITUDE and not g["b2b_away"]]
     b = [g["miss_away"] for g in gs if g["home"] not in ALTITUDE and not g["b2b_away"]]
     ma, ca, na = _mean_ci(a)
-    mb, cb, nb = _mean_ci(b)
+    mb, cb, _ = _mean_ci(b)
     if ma is None or mb is None or ca is None or cb is None:
         return None, None, na
     return ma - mb, math.sqrt(ca ** 2 + cb ** 2), na
