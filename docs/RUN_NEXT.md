@@ -1136,6 +1136,16 @@ Read-only, seconds:
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py livebar > /tmp/livebar.txt 2>&1; echo "exit $?"; cat /tmp/livebar.txt
 ```
 
+And the What-if Sim's first number (step 1130; idea 2, your yes): before a basketball game can be played again without
+one of its top three, its line has to move by what the market does when such a man sits, as the NFL's if-he-sits game
+moves by the 3 points a quarterback's backup costs. This reads it on the tape: a team's implied points on the first
+night one of its top three sits, by his place in the three, against a control and the opponent's move, for the NBA,
+college and the WNBA. Read-only, seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py sits > /tmp/sits.txt 2>&1; echo "exit $?"; cat /tmp/sits.txt
+```
+
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)
 
 The December audit (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1) starts from one table, and nothing is tuned before

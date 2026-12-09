@@ -1593,6 +1593,23 @@ def livebar(sconn=None) -> list:
             sconn.close()
 
 
+def sits(conn=None) -> list:
+    """SITS (engine/sitsread): what the close does to a basketball team's points on the first night one of its top
+    three regulars sits, by his place in the three, beside a control and the opponent's move; the What-if Sim's line
+    move waits on it. The history database read-only."""
+    from engine import sitsread as _sr
+    own = conn is None
+    if own:
+        conn, why = _history_ro()
+        if conn is None:
+            return ["SITS — " + why]
+    try:
+        return ["SITS — a basketball team's implied points the first night one of its top three sits"] + _sr.report(conn)
+    finally:
+        if own and conn is not None:
+            conn.close()
+
+
 def crossed(conn=None) -> list:
     """CROSSED (H23 in docs/AUDIT_2026-12_PLAN.md): the settled picks whose own projection sits on the other side of
     their line (the board's PROJECTION contradiction, engine/contradictions) against the rest, the pre-registered
@@ -1707,6 +1724,8 @@ CHECKS = {
                          "against the rest", False),
     "livebar": (livebar, "LIVE BAR: H24, college basketball's points rows the rank bar refuses, against their "
                          "prices, and the switch's kept verdict", False),
+    "sits": (sits, "SITS: the What-if Sim's line move, a basketball team's implied points the first night one of its "
+                   "top three sits, against a control", False),
 }
 
 
