@@ -1627,6 +1627,24 @@ def mlbrules(conn=None) -> list:
             conn.close()
 
 
+def talent(conn=None) -> list:
+    """TALENT (H25 in docs/AUDIT_2026-12_PLAN.md; section 10's college candidate, the owner's yes): college football's
+    margin error in weeks 1 to 4 of 2022 to 2025 without the recruiting prior, with it as the build blends it, and
+    with it as talent.py specifies (engine/talentheld). The results database read-only; CollegeFootballData's calls
+    are the build's own, on the box's key, from its disk cache where it holds them. A few minutes."""
+    from engine import talentheld as _th
+    own = conn is None
+    if own:
+        conn, why = _history_ro()
+        if conn is None:
+            return ["TALENT — " + why]
+    try:
+        return ["TALENT — college football's recruiting prior, weeks 1 to 4, held out"] + _th.report(conn)
+    finally:
+        if own and conn is not None:
+            conn.close()
+
+
 def crossed(conn=None) -> list:
     """CROSSED (H23 in docs/AUDIT_2026-12_PLAN.md): the settled picks whose own projection sits on the other side of
     their line (the board's PROJECTION contradiction, engine/contradictions) against the rest, the pre-registered
@@ -1745,6 +1763,8 @@ CHECKS = {
                    "top three sits, against a control", False),
     "mlbrules": (mlbrules, "MLB RULES: each of MLB's rules switched off alone on 2026's second half, at real prices, "
                            "one unit a pick (minutes)", False),
+    "talent": (talent, "TALENT: H25, college football's margin error in weeks 1 to 4 of 2022 to 2025 without the "
+                       "recruiting prior, as built and as specified (minutes)", False),
 }
 
 

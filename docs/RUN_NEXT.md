@@ -12,7 +12,18 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (17:30Z, newest): THREE MORE READ-ONLY COMMANDS, all in 00w: `homecheck.py livebar` (step 1129),
+9 December (19:00Z, newest): ONE MORE READ-ONLY COMMAND, in 00w: `homecheck.py talent` (step 1132), college
+football's recruiting prior read held out on 2022 to 2025's first four weeks (section 10's candidate, your yes),
+written now rather than next September. Reading the build for it turned up that the prior, as built, carries its 5%
+floor from the first week, since a September rating is pooled with last season's games and the weight counts them;
+the read measures that blend, the one talent.py specifies (a quarter at the start) and none, against the bar
+registered before it runs (H25). Nothing changes on the site; any change waits for your word next September.
+College basketball, read again at 1:25 PM ET: its board carried 12 Most Likely picks, 12 game parlays, 4 SGPX
+and 54 game reports, and the record holds 148 graded college Most Likely picks (96-52) and 169 report picks
+(107-62); 8 December alone posted 14 Most Likely, 21 report picks, 20 parlays and 17 SGPX. Only the 8 bought games
+can carry prop picks, so most college game reports carry none; that count is the month's plan.
+
+9 December (17:30Z): THREE MORE READ-ONLY COMMANDS, all in 00w: `homecheck.py livebar` (step 1129),
 `homecheck.py sits` (step 1130) and `homecheck.py mlbrules` (step 1131: each MLB rule switched off alone on
 2026's second half; every rule now has a switch, all on unless you name one in QB_MLB_RULES_OFF). College basketball, which you said gets no picks: nothing is broken, the supply is
 thin. Every pick there comes from a player prop the books price both ways; the pull buys 8 games; at 7 AM the books
@@ -1166,6 +1177,19 @@ those picks would have done. Nothing switches itself; a rule that costs money is
 
 ```
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py mlbrules > /tmp/mlbrules.txt 2>&1; echo "exit $?"; cat /tmp/mlbrules.txt
+```
+
+And college football's recruiting prior, held out (step 1132, H25; section 10's candidate, your yes, written now
+rather than next September). Before every date of 2022 to 2025's first four weeks it rebuilds the ratings from the
+games before it, as the build does, and projects each game's margin three ways: without the prior, with it as the
+build blends it, and with it as talent.py specifies. The build's weight counts a rating's games, and a September
+rating is pooled with last season's, so as built it carries its 5% floor from week one; as specified it carries a
+quarter at the start. Each arm earns its place only with its error below the ratings' alone, the interval clear of
+zero, and no season worse. It uses the box's CollegeFootballData key, as the build does, and its cache. Nothing
+changes on the site; any change is your call next September. Read-only, a few minutes:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py talent > /tmp/talent.txt 2>&1; echo "exit $?"; cat /tmp/talent.txt
 ```
 
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)
