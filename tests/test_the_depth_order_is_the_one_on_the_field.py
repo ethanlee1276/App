@@ -82,10 +82,12 @@ def test_the_snap_table_is_what_the_measurement_shipped():
     """Every entry clears qbfit.shipped's rule on the snap-ranked run; the
     headline cells are pinned so a refit that moves them is seen. Moved
     2026-11-04 by the refit that gives one answer on every Python
-    (engine/teammates.EFFECT_SNAPS: 1.747, 1.568, 1.662 before)."""
+    (engine/teammates.EFFECT_SNAPS: 1.747, 1.568, 1.662 before), and
+    2026-12-09 by the refit on the box scores fetched the day before
+    (the backs' rushing behind a starter just ruled out, 1.657 before)."""
     assert T.EFFECT_SNAPS[("rec_yds", "TE", "above_new")] == 1.749
     assert T.EFFECT_SNAPS[("receptions", "TE", "above_new")] == 1.569
-    assert T.EFFECT_SNAPS[("rush_yds", "RB", "above_new")] == 1.657
+    assert T.EFFECT_SNAPS[("rush_yds", "RB", "above_new")] == 1.665
     assert all(v > 1.0 for v in T.EFFECT_SNAPS.values())
     fit = open(os.path.join(ROOT, "matefit.py"), encoding="utf-8").read()
     assert "--snaps" in fit and "--early" in fit and "EFFECT_SNAPS" in fit

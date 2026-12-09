@@ -42,12 +42,19 @@ from .matefit import (BACK_MIN_GAMES, GROUPS, MIN_GAMES, TOP, absences, back_mat
 
 #: {(market, group, case): multiplier} — engine/matefit.shipped() on
 #: 2022-2025, 2026-09-23. Per-season values in docs/NFL_MODEL.md.
+#:
+#: REFITTED 2026-12-09, both tables (`python3 matefit.py`, `--snaps`), on
+#: the 2022-2025 box scores and snap counts as fetched 2026-12-08: a few
+#: games joined the four seasons (cells' counts up 1 to 4), fourteen cells
+#: moved and none by more than .008 (a back's rushing yards behind a
+#: starter just ruled out ahead of him, ranked on snaps, 1.657 to 1.665),
+#: each well inside its own standard error. The same cells ship.
 EFFECT = {
-    ("rush_yds", "RB", "above_new"): 1.647,      # ± .161  n 103
-    ("rush_yds", "RB", "above_cont"): 1.337,     # ± .076  n 237
-    ("rush_yds", "RB", "below_new"): 1.102,      # ± .040  n 372
-    ("receptions", "RB", "above_new"): 1.636,    # ± .140  n 51
-    ("receptions", "RB", "below_new"): 1.126,    # ± .047  n 270
+    ("rush_yds", "RB", "above_new"): 1.645,      # ± .161  n 103
+    ("rush_yds", "RB", "above_cont"): 1.336,     # ± .076  n 237
+    ("rush_yds", "RB", "below_new"): 1.100,      # ± .039  n 376
+    ("receptions", "RB", "above_new"): 1.634,    # ± .140  n 51
+    ("receptions", "RB", "below_new"): 1.120,    # ± .047  n 273
     ("receptions", "TE", "above_new"): 1.452,    # ± .151  n 68
     ("receptions", "TE", "above_cont"): 1.201,   # ± .067  n 143
     ("receptions", "WR", "above_new"): 1.180,    # ± .063  n 196
@@ -55,9 +62,9 @@ EFFECT = {
     ("rec_yds", "WR", "above_cont"): 1.107,      # ± .045  n 432
     # CARRIES (step AHX, 26 November 2026; `python3 matefit.py`, 2022-2025): the market the step never asked of a
     # back, so his rushing yards rose x1.65 behind a starter just ruled out while his carries stayed at his form.
-    ("rush_att", "RB", "above_new"): 1.741,      # ± .109  n 108
-    ("rush_att", "RB", "above_cont"): 1.323,     # ± .059  n 250
-    ("rush_att", "RB", "below_new"): 1.070,      # ± .027  n 374
+    ("rush_att", "RB", "above_new"): 1.740,      # ± .109  n 108
+    ("rush_att", "RB", "above_cont"): 1.322,     # ± .059  n 250
+    ("rush_att", "RB", "below_new"): 1.068,      # ± .027  n 378
 }
 #: THE SAME, WITH THE DEPTH ORDER RANKED ON SNAP SHARE — what the board
 #: uses whenever the build has snap counts (engine/matefit.volume). Filled
@@ -82,15 +89,15 @@ EFFECT_SNAPS = {
     ("receptions", "TE", "above_new"): 1.569,    # ± .205  n 41
     ("receptions", "WR", "above_cont"): 1.096,   # ± .036  n 343
     ("receptions", "WR", "above_new"): 1.192,    # ± .068  n 178
-    ("rush_yds", "RB", "above_cont"): 1.372,     # ± .081  n 220
-    ("rush_yds", "RB", "above_new"): 1.657,      # ± .162  n 95
+    ("rush_yds", "RB", "above_cont"): 1.374,     # ± .081  n 221
+    ("rush_yds", "RB", "above_new"): 1.665,      # ± .160  n 96
     ("rush_yds", "RB", "below_cont"): 1.093,     # ± .033  n 601
     ("rush_yds", "RB", "below_new"): 1.144,      # ± .046  n 330
     # Carries (step AHX; `python3 matefit.py --snaps`, 2022-2025), every case the rule passes.
-    ("rush_att", "RB", "above_new"): 1.723,      # ± .117  n 99
-    ("rush_att", "RB", "above_cont"): 1.331,     # ± .061  n 227
-    ("rush_att", "RB", "below_cont"): 1.066,     # ± .023  n 614
-    ("rush_att", "RB", "below_new"): 1.066,      # ± .028  n 335
+    ("rush_att", "RB", "above_new"): 1.724,      # ± .116  n 100
+    ("rush_att", "RB", "above_cont"): 1.338,     # ± .062  n 228
+    ("rush_att", "RB", "below_cont"): 1.065,     # ± .023  n 614
+    ("rush_att", "RB", "below_new"): 1.065,      # ± .028  n 335
 }
 #: The words for each case, on the card.
 CASE_WORDS = {"above_new": "just ruled out ahead of the player", "above_cont": "out ahead of the player",
@@ -353,7 +360,7 @@ def _effect(prop, game, form_mean=None) -> tuple:
     head = f"{' and '.join(who)} {words} at {pos}"
     if mult != 1.0:
         note = (f"Measured {_measured_on(lu)}: a {pos} in this spot produced "
-                f"{abs(round((mult - 1) * 100))}% {'more' if mult > 1 else 'less'} than the player's own form — applied (×{mult:.2f})")
+                f"{abs(_pct(mult))}% {'more' if mult > 1 else 'less'} than the player's own form — applied (×{mult:.2f})")
         reason = f"Teammate out: {head} — measured (×{mult:.2f})"
     elif held:
         note = "The player's games since the change already carry it (the sample was reset to them), so nothing is added"
@@ -447,12 +454,18 @@ _WORDS = {"receptions": "catches", "rec_yds": "receiving yards", "rush_yds": "ru
           "rush_att": "carries", "anytime_td": "touchdowns"}
 
 
+def _pct(x: float) -> int:
+    """The percent a multiplier moves a number by, read off the ×x.xx printed beside it, so the card's two
+    numbers never disagree: ×1.645 prints ×1.65 and is 65%, where its float alone rounds to 64 (9 December 2026,
+    when the refit put a cell on that boundary)."""
+    return int(round(float(f"{x:.2f}") * 100)) - 100
+
+
 def _if_sits_note(maybe: dict, mult: float, market: str, lu: dict | None = None) -> str:
     """The card's sentence for a questionable teammate."""
-    move = maybe["mult"] / mult - 1
     who, many = " and ".join(maybe["who"]), len(maybe["who"]) > 1
     return (f"{who} {'are' if many else 'is'} questionable. If {'they sit' if many else 'that player sits'}, "
-            f"our projection moves {move * 100:+.0f}% on {_WORDS.get(market, market)} (measured "
+            f"our projection moves {_pct(maybe['mult'] / mult):+d}% on {_WORDS.get(market, market)} (measured "
             f"{_measured_on(lu)}) — not in the number yet; it goes in on its own the moment "
             f"{'they are' if many else 'that player is'} ruled out")
 

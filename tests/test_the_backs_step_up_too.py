@@ -34,9 +34,10 @@ def test_carries_are_lifted_as_the_yards_are():
     from engine import matefit as F
     from engine import teammates as T
     assert ("rush_att", ("carries",), 3.5) in F.MARKETS["RB"]
-    assert T.EFFECT[("rush_att", "RB", "above_new")] == 1.741
-    assert T.EFFECT_SNAPS[("rush_att", "RB", "above_new")] == 1.723
-    assert T.EFFECT_SNAPS[("rush_att", "RB", "above_cont")] == 1.331
+    # Refitted 9 December 2026 on the box scores as fetched the day before (engine/teammates: 1.741, 1.723, 1.331).
+    assert T.EFFECT[("rush_att", "RB", "above_new")] == 1.740
+    assert T.EFFECT_SNAPS[("rush_att", "RB", "above_new")] == 1.724
+    assert T.EFFECT_SNAPS[("rush_att", "RB", "above_cont")] == 1.338
     assert ("rush_att", "RB", "below_cont") not in T.EFFECT, "short of the rule on the target-ranked order"
     assert ("rush_att", "RB") in T.BACK_CELLS
     # The board's own step on a backup's carries prop, the starter ahead of him just ruled out.
@@ -46,7 +47,7 @@ def test_carries_are_lifted_as_the_yards_are():
     prop = types.SimpleNamespace(player="Blake Corum", market="rush_att", position="RB", team="LA",
                                  reset_applied=False)
     mult, why, card = T.effect(prop, game)
-    assert mult == 1.723 and card["case"] == "above_new", (mult, card)
+    assert mult == 1.724 and card["case"] == "above_new", (mult, card)
     assert "measured (×1.72)" in why, why
 
 

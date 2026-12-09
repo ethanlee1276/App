@@ -136,7 +136,8 @@ def test_the_teammate_out_moves_the_number_and_the_card_says_so():
     sl = _slate([("Isiah Pacheco", "OUT")])
     g = sl.games[0]
     m, why, card = T.effect(sl.props[0], g)
-    assert m == 1.647 and card["case"] == "above_new" and card["applied"] == 1.647
+    # Refitted 9 December 2026 on the box scores fetched the day before (engine/teammates.EFFECT: 1.647 before).
+    assert m == 1.645 and card["case"] == "above_new" and card["applied"] == 1.645
     assert card["headline"] == "Isiah Pacheco just ruled out ahead of the player at RB"
     assert why == "Teammate out: Isiah Pacheco just ruled out ahead of the player at RB — measured (×1.65)"
     assert "65% more than the player's own form — applied" in card["note"]
@@ -149,7 +150,7 @@ def test_the_teammate_out_moves_the_number_and_the_card_says_so():
     q = _slate([("Isiah Pacheco", "QUESTIONABLE")])
     m, why, card = T.effect(q.props[0], q.games[0])
     assert (m, why, card["applied"], card["out"]) == (1.0, "", 1.0, []), "questionable is not out"
-    assert card["if_sits"] == {"who": ["Isiah Pacheco"], "mult": 1.647, "case": "above_new"}
+    assert card["if_sits"] == {"who": ["Isiah Pacheco"], "mult": 1.645, "case": "above_new"}
     assert card["headline"] == "Isiah Pacheco questionable at RB"
     assert card["note"].startswith("Isiah Pacheco is questionable. If that player sits, our projection moves "
                                    "+65% on rushing yards"), card["note"]
@@ -159,7 +160,7 @@ def test_the_teammate_out_moves_the_number_and_the_card_says_so():
 
 def test_a_reset_sample_already_carries_a_long_absence():
     sl = _slate([("Isiah Pacheco", "IR")], last_played=5)
-    assert T.effect(sl.props[0], sl.games[0])[0] == 1.337, "out for weeks: the continuing case"
+    assert T.effect(sl.props[0], sl.games[0])[0] == 1.336, "out for weeks: the continuing case"
     sl = _slate([("Isiah Pacheco", "IR")], last_played=5, reset=["Kareem Hunt"])
     m, why, card = T.effect(sl.props[0], sl.games[0])
     assert (m, why, card["applied"]) == (1.0, "", 1.0) and "already carry it" in card["note"]
@@ -171,10 +172,10 @@ def test_the_projection_moves_by_it_outside_the_cap_and_the_chain_adds_up():
     base = build_projection(_prop("Kareem Hunt", "RB", RUSH_YDS), Game(home="KC", away="DEN", weather=Weather()), opp)
     sl = _slate([("Isiah Pacheco", "OUT")])
     now = build_projection(sl.props[0], sl.games[0], opp)
-    assert abs(now.mean / base.mean - 1.647) < 1e-6, "past the 1.18 hand-tuned cap: it was measured"
+    assert abs(now.mean / base.mean - 1.645) < 1e-6, "past the 1.18 hand-tuned cap: it was measured"
     steps = {s["key"]: s for s in now.chain["steps"]}
-    assert steps["lineup"]["mult"] == 1.647 and steps["injury"]["mult"] == 1.0
-    assert now.injury.mate_card["applied"] == 1.647
+    assert steps["lineup"]["mult"] == 1.645 and steps["injury"]["mult"] == 1.0
+    assert now.injury.mate_card["applied"] == 1.645
     prod = now.chain["base"]["value"]
     for s in now.chain["steps"]:
         prod *= s["mult"]
