@@ -614,6 +614,16 @@ def _board_counts(path: str) -> dict:
         if isinstance(ls, dict) and ls:
             out[key] = {"games": int(ls.get("games") or 0), "quoted": int(ls.get("quoted") or 0),
                         "picks": len(ls.get("picks") or []), "ours": len(ls.get("ours") or [])}
+    # FACES ON THE BETS (engine/boardfaces.census, 9 December 2026): the bets on a player the board carries and how
+    # many still draw initials after the publish's pass. The paid rows leave the public copy, so this is where a
+    # board that lost its photos is seen. Counts only, and only on a board with a bet on a player.
+    try:
+        from engine import boardfaces
+        faces = boardfaces.census(b)
+        if faces.get("bets"):
+            out["faces"] = faces
+    except Exception:                                     # noqa: BLE001
+        pass
     # THE GAME PARLAYS AND THE REPORTS, COUNTED (2026-11-14). Both are paid
     # keys, stripped from the public copy, so the heartbeat is where anyone
     # can see a league built them: three three-leg tickets and three scorer

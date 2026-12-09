@@ -376,3 +376,14 @@ def fill_all(result: dict, sport: str, stored: dict | None = None) -> dict:
     except Exception as exc:                                 # noqa: BLE001
         print(f"  ⚠️  board faces skipped ({sport}, {type(exc).__name__}: {exc})")
         return {"filled": 0, "left": 0}
+
+
+def census(result) -> dict:
+    """{"bets": the bets on a player the board carries, "bare": how many of them still draw initials}, counted by
+    `fill_all`'s rules, for the heartbeat (launch._board_counts): the paid rows leave the public copy, so the
+    heartbeat is where a board that lost its photos is seen. {} when the board cannot be walked."""
+    try:
+        need, _, _, _, dressed = _bets_and_faces(result)
+        return {"bets": dressed + len(need), "bare": len(need)}
+    except Exception:                                        # noqa: BLE001
+        return {}
