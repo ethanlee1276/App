@@ -127,6 +127,13 @@ category in it); on the Record's product lines the NHL's Most Likely went from �
 | SGPX, take price | NHL | 16 | 25.0% | 41.6% | | | −6.75u, not money |
 | SGPX, take price | NBA | 3 | 1 of 3 | 30.4% | | | −0.99u, not money |
 
+Read again from the Record at 05:41 ET on 9 December, one more night (8 December's late games): the NHL's game
+parlays −10.00u on 10 more tickets (+99.97u in all, take price, not money) and its SGPX −3.00u on 3 (−9.75u on 19);
+the NBA's Most Likely −0.88u on 32 (+18.27u on 4,606) and the NHL's −0.29u on 11 (−6.34u on 3,961); the NHL's game
+report picks −0.55u on 7. Up: the NBA's game parlays +6.70u on 6, its SGPX +5.38u on 3, its Long Shots +0.36u on 7,
+its Edge +0.34u on 5, its game report picks +0.27u on 9; the Over/Under +0.07u on 34 NBA and +0.15u on 7 NHL. Every
+other line stood where the table has it.
+
 ## 4. What shipped
 
 Everything below is committed with its test and went through the full suite before it was pushed (gate 1273:
