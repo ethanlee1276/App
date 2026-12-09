@@ -29541,6 +29541,7 @@ Each prints what it measured and changes nothing. Run on the box as
 - `python3 homecheck.py blend` — BLEND: H14's first half, our chance blended with the market's fair at pick time, one weight per league and market fitted on the one board's history and judged on the picks since 9 December, beside the close (step 1113, docs/RUN_NEXT.md 00w)
 - `python3 homecheck.py newslag` — NEWS LAG: H16's first half, after each OUT or DOUBTFUL filing we saw, how long until each teammate's line moved, per league and market, and how often the market moved first (step 1114, docs/RUN_NEXT.md 00w)
 - `python3 homecheck.py scripts` — SCRIPTS: H13's first half, the Sim Game's own chance at each settled pick's line (every script in, off the kept p10/p50/p90) against ours, stacked per league for the script-moved markets and the control, fitted before 9 December and judged after (step 1115, docs/RUN_NEXT.md 00w)
+- `python3 homecheck.py shrink` — SHRINK: H11's first half, each stat's stabilisation point (the games at which a player's own mean earns half the weight against his position's) and the next game's miss shrunk against his own mean, walk-forward, judged on seasons the fit never saw, on the results database (step 1116, docs/RUN_NEXT.md 00w)
 
 Only if `homecheck.py nba` finds wrong season labels (this one changes the
 history database; run it once without `--apply` first, it prints what it

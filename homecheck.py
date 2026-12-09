@@ -1430,6 +1430,24 @@ def scripts(conn=None, where=None) -> list:
             conn.close()
 
 
+def shrink(conn=None) -> list:
+    """SHRINK (H11's first half in docs/AUDIT_2026-12_PLAN.md; method 1 of docs/METHODS_2026-12.md): each stat's
+    stabilisation point, and a player's next game predicted from his rate shrunk toward his position's (the season
+    before's) against his own mean alone, walk-forward and judged on seasons the fit never saw (engine/shrinkread), on
+    the results database opened read-only. Its own command, not part of `all`."""
+    from engine import shrinkread as _sh
+    own = conn is None
+    if own:
+        conn, why = _history_ro()
+        if conn is None:
+            return [f"SHRINK: {why}"]
+    try:
+        return _sh.report(conn)
+    finally:
+        if own:
+            conn.close()
+
+
 def newslag(conn=None) -> list:
     """NEWS LAG (H16's first half in docs/AUDIT_2026-12_PLAN.md; method 6 of docs/METHODS_2026-12.md): after each OUT
     or DOUBTFUL filing we saw, how long until each teammate's line moved, per league and market (engine/newslag), on
@@ -1494,6 +1512,8 @@ CHECKS = {
                          "line moved", False),
     "scripts": (scripts, "SCRIPTS: H13's first half, the Sim Game's own chance at each pick's "
                          "line against ours", False),
+    "shrink": (shrink, "SHRINK: H11's first half, each stat's stabilisation point and the "
+                       "next game from a rate shrunk to the position's", False),
 }
 
 

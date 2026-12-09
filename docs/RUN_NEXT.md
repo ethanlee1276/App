@@ -921,6 +921,16 @@ kept sim once):
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py scripts > /tmp/scripts.txt 2>&1; echo "exit $?"; cat /tmp/scripts.txt
 ```
 
+And each stat's stabilisation point (step 1116, H11's first half, method 1): after k games of a season, how much
+should a player's own average count against his position's? This finds, per league and stat, the number of games K at
+which his own average earns half the weight, fitted on earlier seasons, and checks whether the shrunk rate predicts
+his next game better than his own average in the seasons the fit never saw, most of all in his first few games.
+Read-only, on the results database; a few minutes (one sorted pass a league over its last four seasons):
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py shrink > /tmp/shrink.txt 2>&1; echo "exit $?"; cat /tmp/shrink.txt
+```
+
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)
 
 The December audit (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1) starts from one table, and nothing is tuned before
