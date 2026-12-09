@@ -3,6 +3,8 @@
 9 December 2026 (docs/DATA_CANDIDATES_2026-12.md: "Denver's and Utah's altitude lowers visitors' second-half efficiency
 in the NBA beyond rest", needing nothing new). `python3 homecheck.py altitude` (engine/altituderead). What is held here:
   * a visitor's miss is its points less the market's implied points, the spread read as the home side's number;
+  * the market is the build tape's last price before the tip, never the game row's spread 0.0 and empty total, which
+    are the basketball ingest's placeholders (corrected 10 December 2026: the first paste read no game at all);
   * a back-to-back is read off the league's own schedule in the table, and the effect is the rested visitors' alone;
   * the effect measured on the earlier seasons must hold, in sign and outside its interval, on the later ones;
     where the market already prices the altitude, it reads no effect and nothing is built;
@@ -25,12 +27,32 @@ import homecheck  # noqa: E402
 from engine import altituderead as AL  # noqa: E402
 
 
-def _db(rows):
+def _db(rows, tape=True):
+    """The games filed as the basketball ingest files them, spread 0.0 and no total; each row's spread and total go
+    on the build tape instead (``tape``), taken an hour before the tip, with a later price taken after it."""
     conn = sqlite3.connect(":memory:")
     conn.execute("CREATE TABLE games (sport TEXT, season INTEGER, period TEXT, game_id TEXT, home TEXT, away TEXT, "
                  "home_score REAL, away_score REAL, spread REAL, total REAL, roof TEXT, surface TEXT, temp REAL, "
                  "wind REAL, extra TEXT, date TEXT)")
-    conn.executemany("INSERT INTO games VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+    conn.execute("CREATE TABLE odds_history (sport TEXT, taken_at TEXT, event_id TEXT, home TEXT, away TEXT, "
+                 "player TEXT, market TEXT, book TEXT, line REAL, over_odds INTEGER, under_odds INTEGER, "
+                 "commence_time TEXT)")
+    for r in rows:
+        r = list(r)
+        day, home, away = r[2], r[4], r[5]
+        ev, start = f"{day}-{away}@{home}", f"{day}T23:00:00Z"
+        if tape:
+            for player, market, line in ((home, "spread", r[8]), ("TOTAL", "total", r[9])):
+                if line is None:
+                    continue
+                conn.execute("INSERT INTO odds_history VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                             ("nba", f"{day}T22:00:00Z", ev, home, away, player, market, "best", line, -110, -110,
+                              start))
+                conn.execute("INSERT INTO odds_history VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                             ("nba", f"{day}T23:40:00Z", ev, home, away, player, market, "best", line + 9, -110,
+                              -110, start))
+            r[8], r[9] = 0.0, None
+        conn.execute("INSERT INTO games VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", r)
     return conn
 
 
@@ -74,7 +96,22 @@ def test_an_altitude_cost_holds_and_a_priced_one_reads_nothing():
     lines = AL.report(_db(_league(altitude_cost=0.0)))
     test = next(x for x in lines if x.startswith("  THE TEST:"))
     assert "no effect in the earlier seasons" in test or "does not hold" in test, lines
-    assert AL.report(_db([]))[-1] == "  no nba game with a spread and a total"
+    assert AL.report(_db([]))[-1] == ("  no nba game with a closing spread and total (the market is the build tape's "
+                                      "closes (only the seasons the builds ran))")
+
+
+def test_the_rows_placeholder_is_never_the_market():
+    rows = _league(altitude_cost=4.0)
+    assert AL.games(_db(rows, tape=False)) == [], "a row's spread 0.0 is no pick'em, its empty total no number"
+    raw = sqlite3.connect(":memory:")
+    raw.execute("CREATE TABLE games (sport TEXT, season INTEGER, period TEXT, game_id TEXT, home TEXT, away TEXT, "
+                "home_score REAL, away_score REAL, spread REAL, total REAL, roof TEXT, surface TEXT, temp REAL, "
+                "wind REAL, extra TEXT, date TEXT)")
+    raw.execute("CREATE TABLE odds_history (sport TEXT, taken_at TEXT, event_id TEXT, home TEXT, away TEXT, "
+                "player TEXT, market TEXT, book TEXT, line REAL, over_odds INTEGER, under_odds INTEGER, "
+                "commence_time TEXT)")
+    raw.executemany("INSERT INTO games VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+    assert AL.games(raw) == [], "even a row holding numbers is not the market for basketball: only the tape is"
 
 
 def test_its_own_command_and_read_only():

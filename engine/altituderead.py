@@ -3,8 +3,8 @@ score less than the market's spread and total say, beyond rest?
 
 The candidate as written: "Denver's and Utah's altitude lowers visitors' second-half efficiency in the NBA beyond
 rest", tested by "held-out second-half total error at the two arenas, 2021 to 2026", needing nothing new. The results
-database keeps each game's final and its spread and total but no quarter scores (engine/sources/espnhoops reads the
-periods for the NBA Cup's tiebreaker and keeps only regulation's sum), so this is the full-game half of the test:
+database keeps each game's final but no quarter scores (engine/sources/espnhoops reads the periods for the NBA Cup's
+tiebreaker and keeps only regulation's sum), so this is the full-game half of the test:
 
     a visitor's miss = its points − the market's implied points (the total less the home side's implied margin,
     halved; the spread is the home side's number, as engine/simclose reads it),
@@ -15,6 +15,12 @@ registered: the effect measured on the league's earlier seasons must hold, in si
 the later ones (each half by season, the later half judged). If the market already prices the altitude, the misses
 sit at zero and nothing is built. The second half (the halves' own scores) needs the quarter scores kept, a change to
 the ingest, built only if this half shows an effect.
+
+CORRECTED 10 DECEMBER 2026, before any verdict. The read took the spread and total off the game row, and a basketball
+row keeps neither (spread 0.0, a placeholder; total NULL): the 00w paste read "no nba game with a spread and a total".
+The market is now engine/gamemarket's, the build tape's last price before the tip, which covers the seasons the
+builds ran and none before, so "2021 to 2026" is not on file: the earlier half is whatever seasons the tape holds,
+and with one season the read says the held-out half waits for another.
 
 Nothing a reader sees changes. Read-only (every query is a SELECT); `python3 homecheck.py altitude` prints it on the
 box, on the results database. Standard library only.
@@ -54,7 +60,8 @@ def _day(r: dict):
 def games(conn, sport: str = "nba") -> list:
     """The league's played games with a spread and a total, in date order: ``{season, day, home, away, miss_away,
     miss_total, b2b_away}`` (the visitor's points less the market's implied, the total less the market's, whether
-    the visitor played the day before)."""
+    the visitor played the day before). The spread and total are engine/gamemarket's, never the row's."""
+    from .gamemarket import market
     row = conn.execute("SELECT MAX(season) FROM games WHERE sport=?", (sport,)).fetchone()
     if not row or row[0] is None:
         return []
@@ -72,9 +79,11 @@ def games(conn, sport: str = "nba") -> list:
         if d:
             for team in (r.get("home"), r.get("away")):
                 played.setdefault(str(team or "").upper(), set()).add(d)
+    close = market(conn, sport)
     out = []
     for r in rows:
-        hs, as_, sp, tot = (_num(r.get(k)) for k in ("home_score", "away_score", "spread", "total"))
+        hs, as_ = _num(r.get("home_score")), _num(r.get("away_score"))
+        sp, tot = close(r)
         if None in (hs, as_, sp, tot) or not tot or r["day"] is None:
             continue
         margin = -sp                                         # the home side's implied margin
@@ -152,7 +161,8 @@ def report(conn, sport: str = "nba") -> list:
            f"league's last {SEASONS_BACK} seasons. Points; negative: the visitor scored less than the market said. "
            "±: 95%. The table keeps no quarter scores, so this is the full-game half. Nothing on the site changes."]
     if not gs:
-        out.append(f"  no {sport} game with a spread and a total")
+        from .gamemarket import source
+        out.append(f"  no {sport} game with a closing spread and total (the market is {source(sport)})")
         return out
     for k, v in split(gs).items():
         out.append(f"  {k}: {_cell(v)}")

@@ -10,7 +10,17 @@ misses. Each league's played games, in date order, feed one online rating per te
 each updated after every game by K times its miss (an exponentially weighted least squares, so recent games count
 most and every rating is earned against the opponents actually played), carried into a new season at CARRY. K is the
 one setting, chosen on the seasons before the one judged (rolling origin), never on it. The market's implied margin is
-minus the game row's spread (the home side's number, as engine/simclose reads it), its total the row's total.
+minus its spread (the home side's number, as engine/simclose reads it), its total the closing total, both from
+engine/gamemarket.market: the game row's published close for football, the build tape's last pre-start price for
+basketball, and a total only for hockey and baseball, whose puck and run lines sit at 1½ whatever the game.
+
+CORRECTED 10 DECEMBER 2026, before any verdict was drawn. As first shipped the read took every league's market off the
+game row, and five leagues' rows hold a placeholder there (spread 0.0, total NULL or a slate's default): the 00w paste's
+"17 of 36 clear" was a team rating measured against a pick'em in basketball, hockey and baseball, and is withdrawn.
+The tape covers only the seasons the builds ran, so a league whose seasons before the one judged hold no close fits w
+walking forward through the judged season instead: each game judged with w fitted on the games with a close before
+it, the first WARM of them only fitting (``fit`` says which: "seasons before" or "games before"). K is still chosen on
+the seasons before, which needs no market.
 
 THE TEST, as registered: per league and season judged, the market's number plus w × (ours − the market's), w fitted
 on the seasons before (least squares through the origin on the market's misses), against the market's number alone:
@@ -35,6 +45,8 @@ CARRY = 0.6
 SEASONS_BACK = 5
 #: Judged games a league-season needs before it is printed.
 MIN_N = 100
+#: Games with a close that only fit w, judged by none, where no season before the judged one holds a close.
+WARM = 50
 SPORTS = ("nfl", "cfb", "nba", "wnba", "cbb", "nhl", "mlb")
 Z95 = 1.96
 
@@ -54,7 +66,8 @@ def _key(r: dict) -> tuple:
 
 def games(conn, sport: str) -> list:
     """Every played game of the league's last SEASONS_BACK seasons, in date order: ``{season, home, away, margin,
-    total, mkt_margin, mkt_total}`` (the market's None where the row has no spread or total)."""
+    total, mkt_margin, mkt_total}`` (the market's None where engine/gamemarket stores no spread or total)."""
+    from .gamemarket import market
     row = conn.execute("SELECT MAX(season) FROM games WHERE sport=?", (sport,)).fetchone()
     if not row or row[0] is None:
         return []
@@ -64,15 +77,16 @@ def games(conn, sport: str) -> list:
                        "FROM games WHERE sport=? AND season>=? AND home_score IS NOT NULL AND away_score IS NOT NULL",
                        (sport, int(row[0]) - SEASONS_BACK + 1))
     names = [d[0] for d in cur.description]
+    close = market(conn, sport)
     out = []
     for t in cur.fetchall():
         r = dict(zip(names, t))
         hs, as_ = _num(r.get("home_score")), _num(r.get("away_score"))
         if hs is None or as_ is None or not r.get("home") or not r.get("away"):
             continue
-        sp, tot = _num(r.get("spread")), _num(r.get("total"))
+        sp, tot = close(r)
         r.update(season=int(r["season"]), margin=hs - as_, total=hs + as_,
-                 mkt_margin=-sp if sp is not None else None, mkt_total=tot if tot and tot > 0 else None)
+                 mkt_margin=-sp if sp is not None else None, mkt_total=tot)
         out.append(r)
     out.sort(key=_key)
     return out
@@ -113,8 +127,10 @@ def _mae(pairs: list) -> float | None:
 
 
 def judge(gs: list, what: str = "margin") -> list:
-    """Each season with seasons before it: ``{season, k, n, ours, market, blend, w, diff, ci}``, mean absolute errors
-    on the games with the market's number; ``k`` and ``w`` fitted on the seasons before only."""
+    """Each season with seasons before it: ``{season, k, n, ours, market, blend, w, fit, diff, ci}``, mean absolute
+    errors on the games with the market's number; ``k`` fitted on the seasons before only, ``w`` too where they hold
+    WARM games with a close (``fit`` "seasons before"), else walking forward through the judged season from what
+    they hold (``fit`` "games before": each game's w from the closes of the days before its own, ``w`` the last)."""
     mkt = "mkt_" + what
     idx = 0 if what == "margin" else 1
     runs = {k: run(gs, k) for k in GRID}
@@ -133,36 +149,58 @@ def judge(gs: list, what: str = "margin") -> list:
         prior = [j for j in fit_rows if gs[j][mkt] is not None]
         sxx = sum((pred[j][idx] - gs[j][mkt]) ** 2 for j in prior)
         sxy = sum((pred[j][idx] - gs[j][mkt]) * (gs[j][what] - gs[j][mkt]) for j in prior)
-        w = sxy / sxx if sxx else 0.0
         judged = [j for j, g in enumerate(gs) if g["season"] == s and g[mkt] is not None]
+        if len(prior) >= WARM:
+            fit = "seasons before"
+            ws = [sxy / sxx if sxx else 0.0] * len(judged)
+        else:
+            # THE TAPE'S LEAGUES: no season before holds enough closes, so w walks forward, each game's from the
+            # closes of the days before its own (a day's games never fit one another), the first WARM fitting only
+            fit, seen, day, pend, kept, ws = "games before", len(prior), None, [], [], []
+            for j in judged:
+                d = _key(gs[j])[1]
+                if d != day:
+                    for x, y in pend:
+                        sxx, sxy, seen = sxx + x * x, sxy + x * y, seen + 1
+                    pend, day = [], d
+                if seen >= WARM:
+                    kept.append(j)
+                    ws.append(sxy / sxx if sxx else 0.0)
+                pend.append((pred[j][idx] - gs[j][mkt], gs[j][what] - gs[j][mkt]))
+            judged = kept
         if not judged:
             continue
         ours = [abs(pred[j][idx] - gs[j][what]) for j in judged]
         market = [abs(gs[j][mkt] - gs[j][what]) for j in judged]
-        blend = [abs(gs[j][mkt] + w * (pred[j][idx] - gs[j][mkt]) - gs[j][what]) for j in judged]
+        blend = [abs(gs[j][mkt] + w * (pred[j][idx] - gs[j][mkt]) - gs[j][what]) for j, w in zip(judged, ws)]
         diffs = [b - m for b, m in zip(blend, market)]
         n = len(diffs)
         d = sum(diffs) / n
         sd = math.sqrt(sum((x - d) ** 2 for x in diffs) / (n - 1)) if n > 1 else 0.0
         out.append({"season": s, "k": k, "n": n, "ours": sum(ours) / n, "market": sum(market) / n,
-                    "blend": sum(blend) / n, "w": w, "diff": d, "ci": Z95 * sd / math.sqrt(n) if n > 1 else None})
+                    "blend": sum(blend) / n, "w": ws[-1], "fit": fit, "diff": d,
+                    "ci": Z95 * sd / math.sqrt(n) if n > 1 else None})
     return out
 
 
 def _line(j: dict) -> str:
     ci = f" ±{j['ci']:.3f}" if j["ci"] is not None else ""
     beats = "yes" if j["ci"] is not None and j["diff"] + j["ci"] < 0 else "no"
+    walk = " from the games before, now" if j.get("fit") == "games before" else ""
     return (f"{j['season']} (n {j['n']:,}, K {j['k']}): ours {j['ours']:.2f} · market {j['market']:.2f} · blend "
-            f"{j['blend']:.2f} (w {j['w']:+.2f}; less the market {j['diff']:+.3f}{ci}; clear: {beats})")
+            f"{j['blend']:.2f} (w{walk} {j['w']:+.2f}; less the market {j['diff']:+.3f}{ci}; clear: {beats})")
 
 
 def report(conn, sports=SPORTS) -> list:
     out = [f"RATINGS (H18's first half, registered {REGISTERED}): one online rating per team (the home margin) and one "
            "pace (the total), each updated by K times every game's miss, a new season carrying "
-           f"{CARRY:.0%}; K and the blend's weight w fitted on the seasons before the one judged. Mean absolute "
-           "error on the judged season's games with the market's number: ours, the market's, and the market's plus "
-           "w × (ours − the market's). A w near zero: our ratings know nothing the market doesn't. ±: 95%. "
+           f"{CARRY:.0%}; K and the blend's weight w fitted on the seasons before the one judged (w on the games "
+           "before, where no season before holds the closes). Mean absolute error on the judged season's games with "
+           "the market's close: ours, the market's, and the market's plus w × (ours − the market's). A w near zero: "
+           "our ratings know nothing the market doesn't. ±: 95%. Corrected 10 December 2026: the first paste's "
+           "basketball, hockey and baseball rows judged against a placeholder, not a close, and are withdrawn. "
            "Nothing on the site changes."]
+    from .gamemarket import source
     clear = tested = 0
     for sport in sports:
         try:
@@ -172,6 +210,10 @@ def report(conn, sports=SPORTS) -> list:
             continue
         if len({g["season"] for g in gs}) < 2:
             continue
+        n_m = sum(g["mkt_margin"] is not None for g in gs)
+        n_t = sum(g["mkt_total"] is not None for g in gs)
+        out.append(f"== {sport}: the market is {source(sport)}; a close for {n_m:,} spreads and {n_t:,} totals of "
+                   f"{len(gs):,} played games")
         lines = []
         for what in ("margin", "total"):
             for j in judge(gs, what):
@@ -180,8 +222,6 @@ def report(conn, sports=SPORTS) -> list:
                 tested += 1
                 clear += j["ci"] is not None and j["diff"] + j["ci"] < 0
                 lines.append(f"  {sport} {what} " + _line(j))
-        if lines:
-            out.append(f"== {sport}")
-            out += lines
+        out += lines or [f"  no season with {MIN_N} judged games beside a close yet"]
     out.insert(1, f"  {clear} of {tested} league-season reads where the blend is clear of the market's own number")
     return out
