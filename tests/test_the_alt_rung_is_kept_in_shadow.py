@@ -83,8 +83,8 @@ def test_once_a_prop_a_day_in_the_shadow_file_only():
     with _Sandbox() as box:
         pick = _pick("Jayson Tatum", [_rung(22.5, 120, 0.52, 0.44)])
         got = SH.journal(_result([], board=[pick], most_likely=[pick]), "nba", now=NOW)
-        # S5, the count shape (9 December 2026), counts its own rows: an NBA build writes none
-        assert got == {"gap": 0, "potd": 0, "alt": 1, "shape": 0}, got
+        # S5 and S6 (9 December 2026) count their own rows: this build's Most Likely pick is logged with its reads
+        assert got == {"gap": 0, "potd": 0, "alt": 1, "shape": 0, "reads": 1}, got
         again = _pick("Jayson Tatum", [_rung(23.5, 150, 0.48, 0.38)])
         assert SH.journal(_result([], most_likely=[again]), "nba", now=NOW)["alt"] == 0, "the first sighting is the row"
         under = _pick("Jaylen Brown", [{**_rung(17.5, 130, 0.50, 0.42), "side": "under"}], side="UNDER", line=19.5)

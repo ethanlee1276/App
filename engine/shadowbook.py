@@ -51,6 +51,18 @@ SHAPE_MARKETS = ("tackles_ast", "receptions")
 SHAPE_SPORTS = ("nfl",)
 #: The S5 test's sample: settled tackles plus assists rows.
 SHAPE_READ_AT = 1000
+#: S6, the reads (docs/SIMS_REPORTS_AUDIT_2026-12.md fix #2; H6 as the brief wrote it; registered 9 December 2026):
+#: each Most Likely pick's independent reads at pick time, so the confluence count can be read forward with more than
+#: the three reads the journal keeps. A read is +1 where it leans to the pick's side, -1 against, 0 even.
+READS_CATEGORY = "reads"
+#: A defence allowing this much more (or less) per game than the league leans the matchup read.
+MATCHUP_LEAN = 0.03
+#: A script's tilt on the projection this far from even leans the script read (engine/gamescript.for_prop).
+SCRIPT_LEAN = 0.005
+#: The price's own chance this far past even leans the market read.
+MARKET_LEAN = 0.02
+#: The S6 test's sample: settled rows, every league pooled.
+READS_AT = 2000
 POTD_GRADE = "Likely POTD"
 
 #: The gap test's four buckets (the brief's 4.6), our chance less the market's fair, in points of chance. A row past
@@ -417,6 +429,82 @@ def log_shapes(sconn, result: dict, sport: str, now=None) -> int:
     return n
 
 
+def reads_of(row: dict) -> dict:
+    """A Most Likely row's reads for its own side: ``{"proj", "market", "matchup", "script"}``, each +1 toward the
+    side, -1 against, 0 even; a read the row does not carry is left out. The projection against the line; the price's
+    own chance for the side (``implied_prob``); what the defence allows per game against the league (``matchup_card``);
+    the game script's tilt on this market's projection (``game_script.tilt``)."""
+    side = str(row.get("side") or "").upper()
+    if side not in ("OVER", "UNDER"):
+        return {}
+    sign = 1 if side == "OVER" else -1
+
+    def lean(x, even, band):
+        return 0 if abs(x - even) < band else (1 if (x - even) * sign > 0 else -1)
+
+    out = {}
+    proj, line = _num(row.get("projection")), _num(row.get("line"))
+    if proj is not None and line is not None:
+        out["proj"] = lean(proj, line, 1e-9)
+    imp = _num(row.get("implied_prob"))
+    if imp is not None and 0.0 < imp < 1.0:
+        out["market"] = 0 if abs(imp - 0.5) < MARKET_LEAN else (1 if imp > 0.5 else -1)
+    card = row.get("matchup_card") if isinstance(row.get("matchup_card"), dict) else {}
+    pg, lg = _num(card.get("per_game")), _num(card.get("league"))
+    if pg is not None and lg:
+        out["matchup"] = lean(pg / lg, 1.0, MATCHUP_LEAN)
+    gs = row.get("game_script") if isinstance(row.get("game_script"), dict) else {}
+    tilt = _num(gs.get("tilt"))
+    if tilt is not None:
+        out["script"] = lean(tilt, 1.0, SCRIPT_LEAN)
+    return out
+
+
+def log_reads(sconn, result: dict, sport: str, now=None) -> int:
+    """Write one build's S6 rows: each Most Likely pick (the list and the one board), once a prop a day at its first
+    sighting, before its game: ``hit_prob`` our chance (``model_prob``), ``confidence`` the price's own chance for the
+    side, ``edge`` how many reads lean its way, ``evidence`` every read. Returns rows written."""
+    import json as _json
+    from . import ledger
+    now = _clock(now)
+    date = str(result.get("date") or "")
+    kick = ledger._kickoff_map(result)
+    stamp = _clock().isoformat(timespec="seconds")
+    n, seen = 0, set()
+    rows = list(result.get("most_likely") or []) + list((result.get("likely_board") or {}).get("rows") or [])
+    for r in rows:
+        if not isinstance(r, dict) or not r.get("player") or r.get("kind") == "game":
+            continue
+        side = str(r.get("side") or "").upper()
+        key = (str(r["player"]), str(r.get("market") or ""), side)
+        if key in seen or side not in ("OVER", "UNDER") or ledger.in_play_reason(r, kick, now=now, strict=True):
+            continue
+        seen.add(key)
+        reads = reads_of(r)
+        row_date = date if sport == "nfl" else (str(r.get("game_date") or "").strip() or date)
+        if not reads or sconn.execute("SELECT 1 FROM bets WHERE sport=? AND date=? AND player=? AND market=? AND "
+                                      "category=? LIMIT 1", (sport, row_date, r["player"], r.get("market"),
+                                                              READS_CATEGORY)).fetchone():
+            continue
+        try:
+            odds = int(r.get("odds"))
+        except (TypeError, ValueError):
+            odds = 0
+        cur = sconn.execute(
+            "INSERT OR IGNORE INTO bets (game_day, ts, sport, date, player, market, side, line, book, odds, "
+            "projection, hit_prob, edge, confidence, grade, stake_units, stake_dollars, lead_min, status, category, "
+            "evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'open', ?, ?)",
+            (ledger.game_day_for(r, date), stamp, sport, row_date, r["player"], r.get("market"), side,
+             _num(r.get("line")), r.get("book", ""), odds, r.get("projection"),
+             _num(r.get("model_prob") if r.get("model_prob") is not None else r.get("hit_prob")),
+             sum(1 for v in reads.values() if v > 0), _num(r.get("implied_prob")), "reads", STAKE_UNITS, 0.0,
+             ledger._lead_min(r, kick, now=now), READS_CATEGORY, _json.dumps(reads, sort_keys=True)))
+        ledger._stamp_team(sconn, cur, r)
+        n += cur.rowcount
+    sconn.commit()
+    return n
+
+
 def journal(result: dict, sport: str, date: str = "", now=None) -> dict:
     """Both logs for one build, in their own file. Never raises: a shadow log must not cost a board its journal.
     ``date`` is the slate's label, as the build journals it (the payload's own when not given).
@@ -433,7 +521,8 @@ def journal(result: dict, sport: str, date: str = "", now=None) -> dict:
             got = {"gap": log_gaps(sconn, result, sport, now=now),
                    "potd": log_likely_pick(sconn, result, sport, now=now),
                    "alt": log_alts(sconn, result, sport, now=now),
-                   "shape": log_shapes(sconn, result, sport, now=now)}
+                   "shape": log_shapes(sconn, result, sport, now=now),
+                   "reads": log_reads(sconn, result, sport, now=now)}
         finally:
             sconn.close()
         return got
@@ -445,10 +534,11 @@ def say(got: dict) -> str:
     """One line for a build's log, or "" when there is nothing to say."""
     if got.get("error"):
         return f"⚠️  shadow book skipped: {got['error']}"
-    if got.get("gap") or got.get("potd") or got.get("alt") or got.get("shape"):
+    if got.get("gap") or got.get("potd") or got.get("alt") or got.get("shape") or got.get("reads"):
         return (f"Shadow book: {got.get('gap', 0)} gap row(s)"
                 + (f", {got['alt']} alt rung(s)" if got.get("alt") else "")
                 + (f", {got['shape']} count-shape row(s)" if got.get("shape") else "")
+                + (f", {got['reads']} pick(s) with their reads" if got.get("reads") else "")
                 + (", the Likely Pick of the Day" if got.get("potd") else "") + " on paper (engine/shadowbook).")
     return ""
 
@@ -500,8 +590,9 @@ def heartbeat(where=None) -> dict | None:
     try:
         out: dict = {}
         for cat, status, n in conn.execute("SELECT category, status, COUNT(*) FROM bets WHERE category IN "
-                                           "(?, ?, ?, ?) GROUP BY category, status",
-                                           (GAP_CATEGORY, POTD_CATEGORY, ALT_CATEGORY, SHAPE_CATEGORY)):
+                                           "(?, ?, ?, ?, ?) GROUP BY category, status",
+                                           (GAP_CATEGORY, POTD_CATEGORY, ALT_CATEGORY, SHAPE_CATEGORY,
+                                            READS_CATEGORY)):
             out.setdefault(cat, {})[status] = int(n)
         try:
             row = conn.execute("SELECT value FROM config WHERE key=?", (STATE_KEY,)).fetchone()
@@ -629,6 +720,49 @@ def shape_report(sconn) -> list:
     return out
 
 
+def reads_report(sconn) -> list:
+    """S6: the settled picks by how many of their reads leaned their way, each count's hit against what we said and
+    what the price said (its own chance, margin in); the test at READS_AT settled, every league pooled: three or more
+    reads its way against one or none, the price-adjusted hit's difference with its 95% interval."""
+    import math
+    rows = [r for r in _settled(sconn, READS_CATEGORY) if r["status"] in ("won", "lost") and r["confidence"]]
+    opened = sconn.execute("SELECT COUNT(*) FROM bets WHERE category=? AND status='open'",
+                           (READS_CATEGORY,)).fetchone()[0]
+    out = ["", "READS (shadow book, category reads; H6 as the brief wrote it): each Most Likely pick by how many of its "
+           "reads leaned its way (the projection against the line, the price, the matchup, the game script)",
+           f"  settled {len(rows)}, open {opened}; the test reads at {READS_AT}"]
+    if not rows:
+        return out + ["  nothing settled yet"]
+
+    def side(rs):
+        n = len(rs)
+        won = sum(r["status"] == "won" for r in rs)
+        gaps = [(1.0 if r["status"] == "won" else 0.0) - float(r["confidence"]) for r in rs]
+        mean = sum(gaps) / n
+        var = sum((g - mean) ** 2 for g in gaps) / (n - 1) if n > 1 else 0.0
+        said = sum(float(r["hit_prob"] or 0) for r in rs) / n
+        return n, won / n, said, sum(float(r["confidence"]) for r in rs) / n, mean, var
+
+    for k in sorted({int(r["edge"] or 0) for r in rows}):
+        n, hit, said, price, gap, _ = side([r for r in rows if int(r["edge"] or 0) == k])
+        out.append(f"  {k} reads its way: n {n} · hit {100 * hit:.1f}% · we said {100 * said:.1f}% · the price "
+                   f"{100 * price:.1f}% · hit less the price {100 * gap:+.1f} pts")
+    hi = [r for r in rows if int(r["edge"] or 0) >= 3]
+    lo = [r for r in rows if int(r["edge"] or 0) <= 1]
+    if len(rows) < READS_AT or len(hi) < 2 or len(lo) < 2:
+        return out + [f"  THE TEST: not proven yet: {len(rows)} settled, under {READS_AT}" if len(rows) < READS_AT
+                      else "  THE TEST: not proven yet: too few at three reads or one"]
+    a, b = side(hi), side(lo)
+    d = a[4] - b[4]
+    se = math.sqrt(a[5] / a[0] + b[5] / b[0])
+    lo_ci, hi_ci = d - 1.96 * se, d + 1.96 * se
+    out.append(f"  three or more against one or none: {100 * d:+.1f} pts ({100 * lo_ci:+.1f} to {100 * hi_ci:+.1f})")
+    out.append("  THE TEST: " + ("holds: the picks with more reads their way beat their price by more; the count "
+                                 "joins Most Likely's tiers in shadow first, the owner's call" if lo_ci > 0 else
+                                 "no: more reads their way did not beat the price by more; the count stays a note"))
+    return out
+
+
 def potd_report(sconn, mconn=None) -> list:
     """The Likely Pick of the Day by league, beside the Pick of the Day on the same days (from the journal)."""
     from .scoreboard import summarize
@@ -704,7 +838,7 @@ def report(sconn=None, mconn=None) -> list:
     """`homecheck.py shadow`: the gap log, the Likely Pick of the Day beside the Pick of the Day, and the replay."""
     out = []
     if sconn is not None:
-        out += gap_report(sconn) + alt_report(sconn) + shape_report(sconn) + potd_report(sconn, mconn)
+        out += gap_report(sconn) + alt_report(sconn) + shape_report(sconn) + reads_report(sconn) + potd_report(sconn, mconn)
     else:
         out += ["", f"SHADOW BOOK: {path()} is not there yet (the boards write it from this push on)"]
     if mconn is not None:
