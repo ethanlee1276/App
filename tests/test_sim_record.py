@@ -338,7 +338,9 @@ def test_a_final_is_matched_on_its_clubs_and_its_day():
 
 def test_the_build_keeps_each_pregame_game_and_writes_the_record():
     build = (ROOT / "simgame_build.py").read_text(encoding="utf-8")
-    assert build.count("SR.save_pregame(full_dir,") == 2 and build.count("rec = record_pass(full_dir, league)") == 2
+    # three record passes: a pass that played, a board with no priced games, and a night with no board at all
+    # (tests/test_a_night_off_still_grades_last_nights_sims.py, 9 December 2026)
+    assert build.count("SR.save_pregame(full_dir,") == 2 and build.count("rec = record_pass(full_dir, league)") == 3
     assert 'pregame = g["state"] in ("pre", "")' in build
     from engine import simgameboard as SB
     assert {"graded", "record"} <= set(SB.STATE_KEYS)
@@ -478,7 +480,8 @@ def test_the_heartbeat_carries_the_record_s_headline_scores():
     assert R.scores({"games": 2, "props": {"n": 5, "won": 0.6}}) == {"games": 2}
     assert "score" in SB.STATE_KEYS
     src = (ROOT / "simgame_build.py").read_text(encoding="utf-8")
-    assert src.count('score=rec.get("score")') == 2 and 'counts["score"] = SR.scores(doc["summary"])' in src
+    # noted by all three record passes: a pass that played, no priced games, and no board at all (9 December 2026)
+    assert src.count('score=rec.get("score")') == 3 and 'counts["score"] = SR.scores(doc["summary"])' in src
 
 
 if __name__ == "__main__":

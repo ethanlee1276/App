@@ -696,8 +696,15 @@ def main(argv=None) -> int:
     board = board_doc(ROOT / (args.board or BOARDS[league]))
     t_board = time.monotonic()
     if not board:
+        # A NIGHT OFF STILL GRADES LAST NIGHT (9 December 2026). The NBA's board turned to a date with no games while
+        # 8 December's finals were in, and its passes noted "no board" and stopped there: last night's kept games
+        # waited a game day for their grading, the record page with them, and the heartbeat's line lost the record's
+        # counts (the 14:20Z check found `score` on every league with games but the NBA's). Graded here as the
+        # "no games" pass below grades, and noted the same way.
+        rec = record_pass(full_dir, league)
         print(f"  Sim Game: no {name} board with games — nothing to play")
-        note_pass(state, result="no board")
+        note_pass(state, result="no board", graded=rec.get("graded", 0), record=rec.get("record", 0),
+                  learned=rec.get("learned"), score=rec.get("score"))
         return 0
     hockey = league == "nhl"
     hoops = league in ("nba", "cbb", "wnba")

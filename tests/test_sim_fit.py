@@ -331,7 +331,8 @@ def test_the_build_learns_after_its_record_pass_and_keys_the_next_games_on_it():
             tails = counts["learned"]["tails"]["pts"]
             assert tails == [600, fit["stats"]["pts"]["below"], fit["stats"]["pts"]["above"]], tails
             assert doc["learned"]["stats"]["pts"]["below"] == fit["stats"]["pts"]["below"]
-            assert "learned" in SB.STATE_KEYS and build.count('learned=rec.get("learned")') == 2
+            # noted by all three record passes: a pass that played, no priced games, and no board at all (9 December 2026)
+            assert "learned" in SB.STATE_KEYS and build.count('learned=rec.get("learned")') == 3
             assert SF.note({}) == {} and SF.note(None) == {}
         finally:
             SF.DIR = saved
