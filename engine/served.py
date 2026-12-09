@@ -22,6 +22,16 @@ positions (`boardShelves` in web/js/app.js). A shelf holding a row that is
 not in `most_likely` keeps its rows exactly as they were — it is left
 alone rather than guessed at.
 
+EVERY PRICED PLAYER'S LOGS, SENT APART (9 December 2026). `player_stats`
+(engine/statlogs.for_board) was half of what a phone downloaded for the
+football board: 65 of 133 KB gzipped, 1.1 of 1.5 MB of JSON, on the live
+NFL board at 10:13Z, sent again at every rebuild a reader polled into, and
+read only by one player's card at a time: on his page, in his peek, after
+a search. His page asks /api/players/logs for his alone now
+(statlogs.for_player, with his club where the page knows it, as the
+board's rows gave it), as his peek and a search already did. The private
+copy keeps it for the droplet's tools.
+
 WHERE IT RUNS. On the two ways a board reaches a browser: the public file
 `gate.publish` writes into web/data (and so the light copy, published the
 same way), and the subscriber copy `server.board_bytes` serves from
@@ -42,6 +52,10 @@ DROP_KEYS = ("alt_lines", "alt_sharp_lines", "rung_probs")
 #: read by engine/devigcheck, `bar_status` by `homecheck.py inputs`, both
 #: from the private copy.
 DROP_TOP = ("td_census", "bar_status")
+
+#: Sent apart from the board (the module header): a player's own card asks
+#: for his logs at /api/players/logs.
+APART = ("player_stats",)
 
 
 def _drop(node):
@@ -83,7 +97,7 @@ def served(payload):
     """The board a browser gets. A new object; ``payload`` is untouched."""
     if not isinstance(payload, dict):
         return payload
-    out = _drop({k: v for k, v in payload.items() if k not in DROP_TOP})
+    out = _drop({k: v for k, v in payload.items() if k not in DROP_TOP and k not in APART})
     _shelves_by_reference(out)
     return out
 

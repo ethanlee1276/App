@@ -1570,10 +1570,10 @@ _PLAYER_LOGS: dict = {}
 PLAYER_LOGS_KEEP = 400
 
 
-def _player_logs_made(sport: str, player: str) -> bytes:
+def _player_logs_made(sport: str, player: str, club: str = "") -> bytes:
     """One player's multi-market logs, encoded (engine/statlogs.for_player): /api/players/logs' answer."""
     from engine import statlogs
-    return json.dumps({"player": player, "stats": statlogs.for_player(sport, player)}).encode()
+    return json.dumps({"player": player, "stats": statlogs.for_player(sport, player, team=club)}).encode()
 
 
 def _player_logs_keep(key: tuple, sport: str, player: str, body: bytes) -> None:
@@ -5498,6 +5498,9 @@ class Handler(BaseHTTPRequestHandler):
         from engine import statlogs
         sport = (q.get("sport") or [""])[0].lower()
         player = (q.get("player") or [""])[0][:60]
+        # His club where the page knows it, as the board's rows gave it when the board carried every priced
+        # player's logs (until 9 December 2026, engine/served.py APART): a name two players share is his club's games.
+        club = (q.get("team") or [""])[0][:40].strip()
         if sport not in statlogs.SPORT_MARKETS:
             return self._send(400, b'{"error":"no log-backed search for '
                                    b'this sport"}', ".json")
@@ -5506,15 +5509,15 @@ class Handler(BaseHTTPRequestHandler):
         # they were read again on every visit (20 to 100 ms of the server's time on the live site). Five minutes kept;
         # past that, up to the hour while the player's games are the ones they were read from, answered at once and
         # read again behind; a box score of the player's since, and they are read before they answer.
-        key = (sport, player.lower())
+        key = (sport, player.lower(), club)
         hit = _PLAYER_LOGS.get(key) or _kept_load("logs", key, _PLAYER_LOGS)          # one kept across a restart (AHJ)
         if hit and time.time() - hit[0] < PLAYER_PAGE_TTL:
             return self._send(200, hit[1], ".json", headers=[("Server-Timing", "kept;dur=0")])
         if hit and time.time() - hit[0] < PLAYER_PAGE_STALE_MAX and (
                 hit[2] is None or _player_games_stamp(sport, player) == hit[2]):
-            _behind(("logs", key), lambda: _player_logs_keep(key, sport, player, _player_logs_made(sport, player)))
+            _behind(("logs", key), lambda: _player_logs_keep(key, sport, player, _player_logs_made(sport, player, club)))
             return self._send(200, hit[1], ".json", headers=[("Server-Timing", "stale;dur=0")])
-        body = _player_logs_made(sport, player)
+        body = _player_logs_made(sport, player, club)
         _player_logs_keep(key, sport, player, body)
         return self._send(200, body, ".json")
 

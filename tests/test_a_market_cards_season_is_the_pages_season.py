@@ -91,7 +91,7 @@ def test_in_a_browser_a_history_cards_season_is_the_pages():
         return
     import rendercheck
     ML = __import__("test_a_market_line_can_be_moved")
-    body = json.dumps(ML._board())
+    body, logs = ML._apart(ML._board())
     srv, port = rendercheck._serve()
     got = {}
 
@@ -117,6 +117,7 @@ def test_in_a_browser_a_history_cards_season_is_the_pages():
                     page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
                     page.route("**/api/**", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
                     page.route("**/api/players/page*", _answering(page_answer(past)))
+                    page.route("**/api/players/logs*", logs)
                     for pat in ("**/api/recommendations*", "**/data/recommendations*.json*"):
                         page.route(pat, lambda r: r.fulfill(status=200, content_type="application/json", body=body))
                     page.goto(f"http://127.0.0.1:{port}/index.html?sport=nfl", wait_until="load")

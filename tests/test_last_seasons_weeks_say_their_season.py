@@ -50,7 +50,8 @@ def test_the_board_marks_an_earlier_seasons_games():
                                                             (18, 2025), (17, 2025), (16, 2025), (15, 2025), (14, 2025)]
     assert statlogs._season_now("nba") is None
     src = (ROOT / "engine" / "statlogs.py").read_text(encoding="utf-8")
-    assert "_query(conn, sport, markets, [player], season=_season_now(sport))" in src
+    assert ("_query(conn, sport, markets, [player], {player: team} if team else None,\n"
+            "                      season=_season_now(sport))") in src
     assert '"season": season,' in src, "the kept read is keyed on the season it marks against"
 
 
@@ -105,7 +106,7 @@ def test_in_a_browser_the_history_card_says_last_seasons_weeks():
     board["player_stats"]["Chuba Hubbard"]["Carries"] = (
         [{"week": w, "opponent": "NO", "home": True, "value": v} for w, v in ((3, 12), (2, 9), (1, 15))]
         + [{"week": w, "opponent": "TB", "home": False, "value": v, "season": 2025} for w, v in ((18, 7), (17, 11))])
-    body = json.dumps(board)
+    body, logs = ML._apart(board)
     srv, port = rendercheck._serve()
     got = {}
     try:
@@ -124,6 +125,7 @@ def test_in_a_browser_the_history_card_says_last_seasons_weeks():
                                      " localStorage.setItem('qb.tour', 'done'); } catch (e) {}")
                 page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
                 page.route("**/api/**", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+                page.route("**/api/players/logs*", logs)
                 for pat in ("**/api/recommendations*", "**/data/recommendations*.json*"):
                     page.route(pat, lambda r: r.fulfill(status=200, content_type="application/json", body=body))
                 page.goto(f"http://127.0.0.1:{port}/index.html?sport=nfl", wait_until="load")

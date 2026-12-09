@@ -992,12 +992,15 @@ def search_all(q: str, limit: int = 12, prefer: str = "",
                  prefer=prefer)
 
 
-def for_player(sport: str, player: str, db_path=None) -> dict:
+def for_player(sport: str, player: str, db_path=None, team: str = "") -> dict:
     """One player's multi-market logs, whether or not he is on a board.
 
     The same shape ``for_board`` attaches — {market_label: [games…]} —
     so the Players page renders a searched-up bench bat with the exact
-    card a priced star gets."""
+    card a priced star gets. ``team`` is his club where the page knows it,
+    as ``for_board`` passes the board's: where one name holds two men, his
+    club's games are his (`other_clubs`). Since 9 December 2026 a priced
+    player's card asks here too (engine/served.py APART)."""
     markets = SPORT_MARKETS.get(sport)
     if not markets or not player:
         return {}
@@ -1006,7 +1009,8 @@ def for_player(sport: str, player: str, db_path=None) -> dict:
         return {}
     conn = _db.connect(path)
     try:
-        return _query(conn, sport, markets, [player], season=_season_now(sport)).get(player, {})
+        return _query(conn, sport, markets, [player], {player: team} if team else None,
+                      season=_season_now(sport)).get(player, {})
     finally:
         conn.close()
 
