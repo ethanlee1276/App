@@ -207,6 +207,9 @@ SLATE_GAMES = 16
 PICK_KINDS = ("best_bets", "most_likely", "long_shots", "game_lines", "parlays", "pick_of_the_day",
               "top_pick_today")
 RECORD_WINDOWS = {"today": 0, "yesterday": 1, "last_7_days": 7, "last_30_days": 30, "season": None}
+#: The ways Ask may cut the record (engine/ledger.RECORD_SPLITS, held equal by
+#: tests/test_ask_cuts_the_record_by_rest_side_price_and_book.py): fixed buckets, never a query of its own.
+RECORD_SPLITS = ("rest", "side", "price", "book")
 #: Every league with a live scoreboard file (web/data/live_<league>.json). Hockey's was
 #: written all along and Ask skipped it (2026-11-17).
 LIVE_LEAGUES = ("nfl", "cfb", "nba", "wnba", "mlb", "cbb", "nhl")
@@ -619,11 +622,17 @@ TOOLS = [
           "reads, breakout candidates, fades) and each league's game parlays (three-leg, two-leg, scorer "
           "pairs: one set a game, with the tickets built since the 19 November rebuild said apart); a window "
           "(today, yesterday, last_7_days, last_30_days, season); and with bets the "
-          "settled bets themselves, newest first, filterable by result and by props or game lines.",
+          "settled bets themselves, newest first, filterable by result and by props or game lines. With split, "
+          "the settled picks cut one way (rest: second night of a back-to-back, one day off, two or more; side: "
+          "overs and unders; price: the price taken; book), narrowed first by market and side: for how do our "
+          "NBA rebound unders do on back-to-backs, sport nba, market rebounds, side under, split rest.",
           {"sport": {**_SPORT_ARG, "enum": list(LEAGUES) + ["ufc"]},
            "window": {"type": "string", "enum": list(RECORD_WINDOWS)},
            "bets": {"type": "boolean"}, "result": {"type": "string", "enum": ["won", "lost", "push"]},
-           "kind": {"type": "string", "enum": ["props", "lines"]}}),
+           "kind": {"type": "string", "enum": ["props", "lines"]},
+           "split": {"type": "string", "enum": list(RECORD_SPLITS)},
+           "market": {"type": "string", "description": "With split: the market in words (rebounds, points, shots on goal) or its id."},
+           "side": {"type": "string", "enum": ["over", "under"]}}),
     _tool("player_history",
           "One player's games from our history database, in any league we cover and any "
           "stored season, whether or not they play tonight; for a UFC fighter, their record and "
@@ -2734,8 +2743,9 @@ def zeno_record(window: str = "", data_dir=None) -> dict:
 
 
 def our_record(sport: str = "", window: str = "", bets: bool = False, result: str = "", kind: str = "",
-               data_dir=None) -> dict:
-    """Our public record: the headline, a window of days, the markets, and the settled bets themselves."""
+               data_dir=None, split: str = "", market: str = "", side: str = "") -> dict:
+    """Our public record: the headline, a window of days, the markets, the settled bets themselves, and (with
+    ``split``) the settled picks cut one way (ledger.record_split)."""
     rec = _load_json(Path(data_dir or ROOT / "web" / "data") / "record.json")
     if not rec:
         return {"error": "our record file is not available"}
@@ -2777,7 +2787,48 @@ def our_record(sport: str = "", window: str = "", bets: bool = False, result: st
                 out["settled_bets_matching"] = page["total"]
         except Exception as exc:                              # noqa: BLE001
             out["settled_bets_note"] = f"the bet list could not be read ({type(exc).__name__})"
+    if split in RECORD_SPLITS:
+        out["split"] = record_split_answer(s, split, market, side, window)
     return out
+
+
+def market_keys(words: str) -> tuple:
+    """The journal's market ids a reader's word names: the id itself, or every market whose name it is
+    ("rebounds" is the NBA's `reb`; "points" names a basketball and a hockey market), singular or plural."""
+    from engine import markets
+    t = " ".join(str(words or "").lower().replace("_", " ").split())
+    if not t:
+        return ()
+    names = markets.words()
+    named = [k for k, v in names.items() if v.lower() in (t, t + "s") or v.lower().rstrip("s") == t.rstrip("s")]
+    return tuple(dict.fromkeys(([t.replace(" ", "_")] if t.replace(" ", "_") in names else []) + named))
+
+
+def record_split_answer(sport: str, split: str, market: str = "", side: str = "", window: str = "") -> dict:
+    """Ask the record (docs/IDEAS.md idea 12): the settled picks of a league, a market and a side, cut one way, each
+    bucket with its W-L, units, return, hit rate, what we said and what the price needed (ledger.record_split)."""
+    keys = market_keys(market) if market else ()
+    if market and not keys:
+        return {"error": f"no market of ours is called {market!r}"}
+    try:
+        from engine import ledger as L
+        path = Path(LEDGER_DB or L.DEFAULT_DB)
+        if not path.exists():
+            return {"error": "the journal is not available"}
+        since = None
+        if window in RECORD_WINDOWS and RECORD_WINDOWS[window]:
+            since = (_dt.date.today() - _dt.timedelta(days=RECORD_WINDOWS[window])).isoformat()
+        conn = L.connect(str(path))
+        try:
+            got = L.record_split(conn, split, sport or None, keys or None,
+                                 side if side in ("over", "under") else None, since)
+        finally:
+            conn.close()
+    except Exception as exc:                                  # noqa: BLE001
+        return {"error": f"the split could not be read ({type(exc).__name__})"}
+    got["how_to_read"] = ("units at the prices taken; win_rate against said (our chance) and breakeven (what the "
+                          "price needed); a bucket marked thin has under 30 decided picks and says little")
+    return got
 
 
 # -- the game reports: tonight's, and the finished ones we keep ----------------------------------
@@ -4080,7 +4131,8 @@ def run_tool(name: str, args, boards: dict, prefer: str = "", data_dir=None) -> 
         if name == "futures":
             return futures(sport, arg("team"), a.get("limit"), data_dir, prefer)
         if name == "our_record":
-            return our_record(sport, arg("window"), bool(a.get("bets")), arg("result"), arg("kind"), data_dir)
+            return our_record(sport, arg("window"), bool(a.get("bets")), arg("result"), arg("kind"), data_dir,
+                              split=arg("split"), market=arg("market"), side=arg("side"))
         if name == "zeno_record":
             return zeno_record(arg("window"), data_dir)
         if name == "odds_calc":

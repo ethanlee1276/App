@@ -8650,6 +8650,107 @@ def _said(bets) -> float | None:
     return round(sum(ps) / len(ps), 4) if ps else None
 
 
+#: ASK THE RECORD (the December audit's idea 12, docs/IDEAS.md; the brief's own example: "How do our NBA rebound
+#: unders do on back-to-backs?"). The splits Ask may ask for, each a fixed bucket of a settled pick read off a column
+#: the journal keeps: no question writes SQL. `rest` reads `rest_days` (the days since the team's last game, so 1 is
+#: the second night of a back-to-back; the basketball and hockey builds journal it), `price` the price taken, `side`
+#: and `book` themselves.
+RECORD_SPLITS = ("rest", "side", "price", "book")
+#: Each split's buckets in the order an answer lists them.
+SPLIT_ORDER = {
+    "rest": ("second night of a back-to-back", "one day off", "two or more days off", "rest not recorded"),
+    "side": ("overs", "unders", "game-line sides"),
+    "price": ("-200 or shorter", "-199 to -150", "-149 to -101", "even money or longer"),
+}
+#: Under this many decided picks a bucket's numbers are said to be thin.
+SPLIT_THIN = 30
+
+
+def split_bucket(split: str, row) -> str:
+    """The bucket a settled pick falls in for ``split`` (RECORD_SPLITS)."""
+    def get(k):
+        try:
+            return row[k]
+        except (KeyError, IndexError):
+            return None
+    if split == "rest":
+        d = get("rest_days")
+        if d is None:
+            return "rest not recorded"
+        d = int(d)
+        return "second night of a back-to-back" if d <= 1 else "one day off" if d == 2 else "two or more days off"
+    if split == "side":
+        s = str(get("side") or "").upper()
+        return "overs" if s == "OVER" else "unders" if s == "UNDER" else "game-line sides"
+    if split == "price":
+        try:
+            o = float(get("odds"))
+        except (TypeError, ValueError):
+            return "no price"
+        return ("-200 or shorter" if o <= -200 else "-199 to -150" if o <= -150 else "-149 to -101" if o < -100
+                else "even money or longer")
+    if split == "book":
+        return str(get("book") or "no book")
+    raise ValueError(f"no split {split!r}")
+
+
+def record_split(conn, split: str, sport: str | None = None, market: str | tuple | None = None,
+                 side: str | None = None,
+                 since: str | None = None, category: str | tuple[str, ...] | None = None) -> dict:
+    """The record's settled picks cut by ``split`` (RECORD_SPLITS), each bucket in the Record's own terms: W-L, units,
+    return, the hit rate, what we said and what the price said. Read as `performance` reads its book: the record's
+    books (the headline's, POOLED_BOOKS, unless ``category`` names others), staked rows only, a benched league out
+    unless it is named, and ``since`` the record's epoch by default. ``market`` and ``side`` narrow it first."""
+    if split not in RECORD_SPLITS:
+        raise ValueError(f"no split {split!r}")
+    cats = POOLED_BOOKS if category is None else ((category,) if isinstance(category, str) else tuple(category))
+    books, bargs = books_sql(cats)
+    q = (f"SELECT * FROM bets WHERE status IN ('won','lost','push') AND {books} AND stake_units > 0")
+    args: list = list(bargs)
+    if sport:
+        q += " AND sport=?"; args.append(sport)
+    else:
+        ex = tuple(str(x).lower() for x in BENCHED_SPORTS)
+        if ex:
+            q += f" AND LOWER(sport) NOT IN ({','.join('?' * len(ex))})"; args += list(ex)
+    if market:
+        keys = (market,) if isinstance(market, str) else tuple(market)
+        q += f" AND market IN ({','.join('?' * len(keys))})"; args += list(keys)
+    if side:
+        q += " AND UPPER(side)=?"; args.append(str(side).upper())
+    q += " AND date >= ?"; args.append(since or RECORD_EPOCH)
+    acc: dict = {}
+    for r in conn.execute(q, args).fetchall():
+        b = acc.setdefault(split_bucket(split, r), {"w": 0, "l": 0, "p": 0, "u": 0.0, "s": 0.0, "be": [], "said": []})
+        st = r["status"]
+        b["w" if st == "won" else "l" if st == "lost" else "p"] += 1
+        b["u"] += float(r["pnl_units"] or 0.0)
+        if st != "push":
+            b["s"] += float(r["stake_units"] or 0.0)
+            x = implied_breakeven(r["odds"])
+            if x is not None:
+                b["be"].append(x)
+            if r["hit_prob"] is not None:
+                b["said"].append(float(r["hit_prob"]))
+    order = SPLIT_ORDER.get(split, ())
+    out = []
+    for name in sorted(acc, key=lambda k: (order.index(k) if k in order else len(order), -sum(
+            acc[k][x] for x in "wlp"), k)):
+        b = acc[name]
+        dec = b["w"] + b["l"]
+        out.append({"bucket": name, "wins": b["w"], "losses": b["l"], "pushes": b["p"],
+                    "net_units": round(b["u"], 2), "roi": round(b["u"] / b["s"], 4) if b["s"] else None,
+                    "win_rate": round(b["w"] / dec, 4) if dec else None,
+                    "said": round(sum(b["said"]) / len(b["said"]), 4) if b["said"] else None,
+                    "breakeven": round(sum(b["be"]) / len(b["be"]), 4) if b["be"] else None,
+                    "thin": dec < SPLIT_THIN})
+    return {"split": split, "sport": sport or "all",
+            "market": market if market is None or isinstance(market, str) else list(market),
+            "side": (side or "").lower() or None,
+            "since": since or RECORD_EPOCH, "settled": sum(x["wins"] + x["losses"] + x["pushes"] for x in out),
+            "buckets": out}
+
+
 def performance(conn, sport: str | None = None,
                 category: str | tuple[str, ...] = BOOK,
                 since: str | None = None,
