@@ -228,6 +228,11 @@ the bottom rather than acting on it.
 
   *Found 2026-12-09, the December audit's sweep H. Measured, not acted on.*
 
+- [ ] **One size for the share button.** The same drift check: 11.5 px on a player's page, 13.5 px on a game's. The
+  button is one control; it should read as one wherever it sits. Before and after shots of both pages at 390.
+
+  *Found 2026-12-09, the December audit's sweep H. Measured, not acted on.*
+
 ---
 
 ## Blocked — needs Ethan
