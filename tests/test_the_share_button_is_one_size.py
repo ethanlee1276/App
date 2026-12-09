@@ -59,3 +59,4 @@ if __name__ == "__main__":
     for fn in fns:
         fn()
         print(f"  ok  {fn.__name__}")
+    print(f"\n{len(fns)} tests passed.")
