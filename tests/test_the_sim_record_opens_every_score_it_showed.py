@@ -3,11 +3,12 @@ click on all of these and it shows all the scores it missed and what the scores 
 
 What is held here:
   * engine/simrecord.score_track keeps the newest SCORE_GAMES graded games, newest first, each with its real final,
-    its typical score, every sim game its page showed and its likeliest scores (a part it was not graded with left
-    out), beside the counts it already gave;
+    its typical score and every sim game its page showed (a part it was not graded with left out), beside the counts
+    it already gave; never the six likeliest finals (9 December 2026: the owner, "get rid of 'our 6 likliest' and
+    just keep the regular sim game scores");
   * on the page (js/simgame.js) every tracker tile is a button that opens its games' list below the tiles: the typical
-    score's four, the two "one of the sim games shown" tiles, the likeliest scores, and the record's winners and misses
-    (every graded game);
+    score's four, the two "one of the sim games shown" tiles, and the record's winners and misses (every graded
+    game);
   * each kind of sim game shown (the blowout, the defensive battle, the nail-biter...) opens on every game it was shown
     in: the score it showed beside the real final, exact, close or missed;
   * a game called exactly opens on everything its page showed;
@@ -54,9 +55,9 @@ def test_the_tracker_keeps_each_game_newest_first():
     assert [x["d"] for x in g] == ["2026-12-06", "2026-12-04", "2026-11-30"]
     first = g[0]
     assert first == {"d": "2026-12-06", "a": "HOU", "h": "PIT", "f": [10, 13], "t": [20, 23],
-                     "s": {"blowout": [10, 31], "defense": [12, 13], "typical": [20, 23], "upset": [24, 20]},
-                     "l": [[20, 23], [17, 20], [10, 13], [23, 20], [24, 20], [20, 17]]}
-    assert "s" not in g[2] and "l" not in g[2] and g[2]["t"] == [17, 21]
+                     "s": {"blowout": [10, 31], "defense": [12, 13], "typical": [20, 23], "upset": [24, 20]}}
+    assert "s" not in g[2] and g[2]["t"] == [17, 21]
+    assert all("l" not in x for x in g), "a game's likeliest finals ride on no tracker game"
     # the counts are as they were
     assert t["n"] == 3 and t["shown"]["kinds"]["blowout"] == {"n": 2, "exact": 1, "close": 1}
     # at most SCORE_GAMES, the newest
@@ -99,16 +100,17 @@ def test_every_tile_and_kind_opens_on_its_games():
         print("      (skipped: no node)")
         return
     # every tile with games behind it is a button that opens its list, and each list is there
-    for key in ("typ", "all", "likely", "graded"):
+    for key in ("typ", "all", "graded"):
         assert f'data-sgr-open="{key}"' in html and f'data-sgr-list="{key}"' in html, key
+    assert 'data-sgr-open="likely"' not in html and 'data-sgr-list="likely"' not in html, "no likeliest tile or list"
     assert html.count('data-sgr-open="typ"') == 4 and html.count('data-sgr-open="graded"') == 3
     assert "<summary><b>Our final, game by game</b><span>3 games</span>" in html
     # the typical score against each final, the winner said
     assert "<span>Our final: HOU 20, PIT 23</span><span>Final: HOU 10, PIT 13 " in html
-    # our final missed, but one of the likeliest scores was the final, and the line says so (8 December: every score
-    # the game showed is checked, tests/test_every_final_score_we_showed_counts.py)
-    assert ('<em class="sgr-hit">✓ our likeliest scores called it exactly</em> · our final missed · right winner'
-            in html)
+    # our final missed and no sim game was the final; the defensive battle came close, and the line says so (8
+    # December: every sim game's score is checked, tests/test_every_final_score_we_showed_counts.py). The likeliest
+    # list had the final in it, and claims nothing (9 December).
+    assert ('<em class="sgr-push">close: the defensive battle</em> · our final missed · right winner' in html)
     assert ("<span>Our final: NYG 17, NE 21</span><span>Final: NYG 17, NE 20 "
             "<em class=\"sgr-push\">close</em>") in html
     # each kind of sim game shown opens on every game it was shown in: what it showed, the final, how near
@@ -119,12 +121,10 @@ def test_every_tile_and_kind_opens_on_its_games():
             "<em class=\"sgr-hit\">✓ exact</em>") in html
     assert ("<span>The defensive battle: HOU 12, PIT 13</span><span>Final: HOU 10, PIT 13 "
             "<em class=\"sgr-push\">close") in html
-    # every sim game shown, game by game, and the likeliest scores with the final's own marked
+    # every sim game shown, game by game; the likeliest finals nowhere
     assert "<b>Every final score we showed, game by game</b><span>3 games</span>" in html
     assert "<li>The upset: HOU 24, PIT 20 <em class=\"sgr-miss\">✗ missed</em></li>" in html
-    assert "20–23 · 17–20 · <b class=\"sgr-hit\">10–13</b> · 23–20" in html
-    assert "✓ the final was one of them" in html
-    assert "✗ the final was not one of them" in html
+    assert "likeliest" not in html and "the final was one of them" not in html and "20–23 · 17–20" not in html
     # a game called exactly opens on everything its page showed
     assert ("<summary><b>DAL 30, DET 44</b><span>2026-12-04 · called exactly by the blowout</span></summary>"
             "<ul class=\"sgr-said\">") in html

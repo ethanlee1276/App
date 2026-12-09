@@ -410,7 +410,7 @@ SCORE_GAMES = 100
 def _score_games(rows: list) -> list:
     """The graded games as the tracker lists them, newest first (``rows`` come so), at most SCORE_GAMES: each
     ``{"d": date, "a": away, "h": home, "f": [away, home] the real final, "t": the typical score, "s": {kind: [away,
-    home]} each sim game shown, "l": the likeliest scores}``, a part the game was not graded with left out."""
+    home]} each sim game shown}``, a part the game was not graded with left out."""
     out = []
     for r in rows:
         f = r.get("final") or {}
@@ -429,9 +429,6 @@ def _score_games(rows: list) -> list:
                  if isinstance(v, (list, tuple)) and len(v) == 2}
         if shown:
             g["s"] = shown
-        likely = [[int(x[0]), int(x[1])] for x in r.get("likely") or [] if isinstance(x, (list, tuple)) and len(x) >= 2]
-        if likely:
-            g["l"] = likely
         out.append(g)
         if len(out) >= SCORE_GAMES:
             break
@@ -510,10 +507,16 @@ def _likely_ps(sim: dict):
     return [round(c / n, 6) for c in got] if n and got else None
 
 
+#: THE SIM GAMES' SCORES, NOT THE LIKELIEST LIST (9 December 2026; the owner, over the Sim Games record: "we shouldn't
+#: have so many likley scores on top of all of our sim scores, that's too many, obv we will win one of them so get rid
+#: of 'our 6 likliest' and just keep the regular sim game scores"). Six likeliest finals beside every sim game's score
+#: made a game "called" whenever any of a dozen scores landed: hockey's count read 24 of 51 games called exactly with
+#: our final right in 2. The record counts our final and each sim game its page played; the six likeliest finals stay
+#: on each game's page as the sims' spread of finals and on each graded game's row, and are counted nowhere.
 def game_scores(r: dict) -> list:
-    """Every final score a graded game's page showed, ``[(source, [away, home]), ...]``: our final first (``typical``,
-    the typical game's), then each other sim game its page played (``upset``, ``defense``, ``blowout``...), then each
-    of its likeliest scores (``likely``)."""
+    """Every sim game's final score a graded game's page showed, ``[(source, [away, home]), ...]``: our final first
+    (``typical``, the typical game's), then each other sim game its page played (``upset``, ``defense``,
+    ``blowout``...)."""
     out = []
     t = _typical(r)
     if t is not None:
@@ -525,12 +528,6 @@ def game_scores(r: dict) -> list:
             out.append((str(k), [int(v[0]), int(v[1])]))
         except (TypeError, ValueError):
             continue
-    for x in r.get("likely") or []:
-        if isinstance(x, (list, tuple)) and len(x) >= 2:
-            try:
-                out.append(("likely", [int(x[0]), int(x[1])]))
-            except (TypeError, ValueError):
-                continue
     return out
 
 
@@ -552,9 +549,8 @@ def called_by(r: dict, within: int):
 
 
 def _every_p(r: dict):
-    """The sims' own chance that one of the scores a game showed is its final: each distinct score's chance (a sim
-    game's from its odds, a likeliest score's from its count) added, as different scores never both land. None unless
-    every score carries one."""
+    """The sims' own chance that one of the sim games' scores a game showed is its final: each distinct score's chance
+    (from its odds) added, as different scores never both land. None unless every score carries one."""
     odds = r.get("odds") or {}
     chance: dict = {}
     shown = dict(r.get("shown") or {})
@@ -571,15 +567,6 @@ def _every_p(r: dict):
             chance[key] = float(o[0])
         else:
             chance.setdefault(key, None)
-    ps = r.get("likely_ps")
-    for i, x in enumerate(r.get("likely") or []):
-        try:
-            key = (int(x[0]), int(x[1]))
-        except (TypeError, ValueError, IndexError):
-            continue
-        p = ps[i] if isinstance(ps, list) and i < len(ps) else None
-        if chance.get(key) is None:
-            chance[key] = None if p is None else float(p)
     if not chance or None in chance.values():
         return None
     return sum(chance.values())
@@ -591,8 +578,8 @@ def _every_p(r: dict):
 #: correct"). A game is called when ANY score its page showed was the final.
 def _every_score(rows: list, within: int) -> dict:
     """``{"every": {...}}`` over the graded games that showed a score: ``n`` those games, ``exact`` and ``close`` the
-    games one of their scores called (to the point; both teams within ``within``): our final, another sim game's (the
-    upset, the defensive battle, the blowout...) or one of the likeliest scores; ``by`` each source's own count of
+    games one of their scores called (to the point; both teams within ``within``): our final or another sim game's
+    (the upset, the defensive battle, the blowout...); ``by`` each source's own count of
     exact calls; ``hits`` the newest games called [date, away, home, away score, home score, [sources]]; ``priced`` and
     ``exp_exact`` what the sims' own odds said the exact count would come to, over the games whose every score carries
     its chance. {} before a game is graded."""
@@ -692,13 +679,11 @@ def score_track(rows: list, league: str = "nfl") -> dict | None:
 def _every_score_shown(rows: list, within: int) -> dict:
     """EVERY SCORE WE SHOW (3 December 2026; Ethan: "we show like 6 different sims so we need too be tracking every
     score we reccomend and see if we guess any of them"). Besides the typical score, a game's page plays a game of
-    each kind (the typical game, the upset, the nail-biter, the shootout, the defensive battle, the blowout...) and
-    lists the LIKELY_SHOWN likeliest final scores. ``shown``: per kind, how many games it was shown in, called
-    exactly and close; ``any_exact``/``any_close`` the games one of them called; ``hits`` each [date, away, home,
-    away score, home score, kind]. ``likely``: the games whose real final was in the likeliest-scores list."""
+    each kind (the typical game, the upset, the nail-biter, the shootout, the defensive battle, the blowout...).
+    ``shown``: per kind, how many games it was shown in, called exactly and close; ``any_exact``/``any_close`` the
+    games one of them called; ``hits`` each [date, away, home, away score, home score, kind]. The likeliest finals
+    are not counted (game_scores)."""
     sh = {"n": 0, "any_exact": 0, "any_close": 0, "kinds": {}, "hits": []}
-    lk = {"n": 0, "hit": 0, "hits": []}
-    lk_exp = [0, 0.0]
     # the sims' own chance that one of the games shown lands exactly: their scores differ, so the chances add (a score
     # two kinds share counted once); a game only where every score shown carries its odds. Since score_exp (7
     # December) a game says it itself, and its chance that one of them comes close (those overlap, so only the sims'
@@ -750,15 +735,6 @@ def _every_score_shown(rows: list, within: int) -> dict:
                 if by_score and None not in by_score.values():
                     any_exp[0] += 1
                     any_exp[1] += sum(by_score.values())
-        likely = r.get("likely") or []
-        if likely:
-            lk["n"] += 1
-            if r.get("likely_p") is not None:
-                lk_exp[0] += 1
-                lk_exp[1] += float(r["likely_p"])
-            if [fa, fh] in [list(x) for x in likely]:
-                lk["hit"] += 1
-                lk["hits"].append([r.get("date"), r.get("away"), r.get("home"), fa, fh])
     out = {}
     if sh["n"]:
         sh["hits"] = sh["hits"][:20]                    # the rows come newest first: the newest
@@ -767,12 +743,6 @@ def _every_score_shown(rows: list, within: int) -> dict:
         if close_exp[0]:
             sh["close_priced"], sh["exp_close"] = close_exp[0], round(close_exp[1], 4)
         out["shown"] = sh
-    if lk["n"]:
-        lk["hits"] = lk["hits"][:20]                    # the rows come newest first: the newest
-        lk["of"] = LIKELY_SHOWN
-        if lk_exp[0]:
-            lk["priced"], lk["exp"] = lk_exp[0], round(lk_exp[1], 2)
-        out["likely"] = lk
     return out
 
 
@@ -877,9 +847,9 @@ def summary(rows: list, league: str = "nfl") -> dict:
 
 def public_row(row: dict, league: str = "nfl") -> dict:
     """A graded game as the public record shows it: the teams, the sim's favourite and its chance, its typical
-    final, the real final, and whether it named the winner; ``called`` the scores its page showed that were the final
-    (game_scores' sources: "typical" our final, a sim game's kind, "likely" the likeliest scores) and ``near`` those
-    with both teams within the league's SCORE_CLOSE. The players' lines stay in the members' copy."""
+    final, the real final, and whether it named the winner; ``called`` the sim games' scores its page showed that were
+    the final (game_scores' sources: "typical" our final, a sim game's kind) and ``near`` those with both teams within
+    the league's SCORE_CLOSE. The players' lines stay in the members' copy."""
     s = row.get("sim") or {}
     got = called_by(row, SCORE_CLOSE.get(_sport(league), 3)) or ([], [])
     return {"date": row.get("date") if _DAY.match(str(row.get("date") or "")) else None,
@@ -888,8 +858,6 @@ def public_row(row: dict, league: str = "nfl") -> dict:
             "final": row.get("final"), "winner": row.get("winner"),
             "shown_exact": [k for k, v in sorted((row.get("shown") or {}).items())
                             if row.get("final") and list(v) == [row["final"].get("away"), row["final"].get("home")]],
-            "likely_hit": bool(row.get("final") and [row["final"].get("away"), row["final"].get("home")]
-                               in [list(x) for x in row.get("likely") or []]),
             "called": got[0], "near": got[1]}
 
 

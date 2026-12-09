@@ -129,8 +129,8 @@ def test_the_record_grades_the_typical_game_and_says_what_the_sims_expected():
     assert abs(one["exp_exact"] - 0.021) < 1e-9, one
     unpriced = R.score_track([_row(odds={"typical": [0.021, 0.12]})], "nfl")["shown"]
     assert "exp_exact" not in unpriced, "a game whose upset carries no odds says nothing"
-    lk = t["likely"]
-    assert lk["priced"] == 2 and abs(lk["exp"] - 0.06) < 0.006, lk
+    # the six likeliest finals are counted nowhere (9 December), though each row keeps its list and its share
+    assert "likely" not in t, sorted(t)
     g = t["games"][0]
     assert g["t"] == [20, 23] and g["o"]["typical"] == [0.021, 0.12]
     # the public line says the same typical score
@@ -179,12 +179,12 @@ def test_the_tracker_says_what_the_sims_expected_and_grades_the_typical_game_onc
     assert ("final scores called exactly by our final</span>"
             "<small class=\"sgr-exp\">the sims expected 0.02</small>") in html
     assert "of our final</span><small class=\"sgr-exp\">the sims expected 0.1</small>" in html
-    assert "likeliest scores</span><small class=\"sgr-exp\">the sims expected 0.03</small>" in html
+    assert "likeliest" not in html, "the six likeliest finals are on no tile (9 December)"
     assert "right winner</span><small class=\"sgr-exp\">the sims expected 0.6</small>" in html
-    # every score the game showed, one count (8 December): the likeliest list called it, and with one of its scores
-    # carrying no chance of its own the count claims no expectation rather than half of one
-    assert ("games one of our final scores called exactly</span><small class=\"sgr-exp\">by our likeliest scores 1"
-            "</small></button>") in html
+    # every sim game's score the game showed, one count (8 December): none was the final (the likeliest list had it,
+    # and is counted nowhere since 9 December), and each score's own chance adds up to what the sims expected
+    assert ("<b>0 of 1</b><span>games one of our final scores called exactly</span>"
+            "<small class=\"sgr-exp\">the sims expected 0.03</small></button>") in html
     # a small count reads to two places, so it never says "expected 0.0" of a twentieth
     assert "the sims expected 0.0<" not in html and "the sims expected 0.0 " not in html
     # the typical game once: the other kinds apart, said to be ways the game could go

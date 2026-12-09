@@ -139,7 +139,8 @@ def test_a_stale_scoreboard_with_no_final_is_read_from_balldontlie():
 
 def test_every_score_shown_is_tracked():
     # 3 December, Ethan: "we show like 6 different sims so we need too be tracking every score we reccomend and see
-    # if we guess any of them": each game a page plays and its six likeliest scores, against the real final.
+    # if we guess any of them": each game a page plays, against the real final. Its six likeliest finals are counted
+    # nowhere (9 December, the owner: "get rid of 'our 6 likliest' and just keep the regular sim game scores").
     doc = {"replays": {"typical": {"away": 20, "home": 24}, "upset": {"away": 27, "home": 23},
                        "thriller": {"away": 23, "home": 24}, "bad": {"away": None}}}
     assert R.shown_finals(doc) == {"typical": [20, 24], "upset": [27, 23], "thriller": [23, 24]}
@@ -150,13 +151,13 @@ def test_every_score_shown_is_tracked():
              "sim": {"median": {"away": 24, "home": 20}}, "shown": {"typical": [24, 20], "blowout": [34, 13]},
              "likely": [[24, 20]]}]
     t = R.score_track(rows, "nfl")
-    sh, lk = t["shown"], t["likely"]
+    sh = t["shown"]
+    assert "likely" not in t, "no likeliest count, though both games' rows keep their lists"
     assert sh["n"] == 2 and sh["any_exact"] == 1 and sh["any_close"] == 2, sh
     assert sh["kinds"]["thriller"] == {"n": 1, "exact": 1, "close": 1} and sh["kinds"]["typical"]["n"] == 2
     assert sh["hits"] == [["2026-11-30", "LAR", "KC", 23, 24, "thriller"]]
-    assert lk == {"n": 2, "hit": 1, "hits": [["2026-11-30", "LAR", "KC", 23, 24]], "of": R.LIKELY_SHOWN}
     pub = R.public_row(dict(rows[0], sim={"median": {}}))
-    assert pub["shown_exact"] == ["thriller"] and pub["likely_hit"] is True
+    assert pub["shown_exact"] == ["thriller"] and "likely_hit" not in pub
     js = (ROOT / "web" / "js" / "simgame.js").read_text()
     assert "games where one of the sim games shown hit the final exactly" in js and "called it exactly" in js
     assert "games one of the sim games shown called exactly" in (ROOT / "web" / "js" / "record.js").read_text()

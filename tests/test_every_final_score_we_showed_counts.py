@@ -6,10 +6,15 @@ because I bet that and I won that. So we also need to state that. I don't want t
 getting correct, but we need to record every single final score, and if we get any of those correct ... do that for
 all sports."
 
+9 December 2026, the owner, over the same record: "we shouldn't have so many likley scores on top of all of our sim
+scores, that's too many, obv we will win one of them so get rid of 'our 6 likliest' and just keep the regular sim game
+scores." The six likeliest finals are counted nowhere: a game's row still keeps them, and no count, line or list
+reads them.
+
 What is held here:
-  * engine/simrecord checks a graded game's real final against every score its page showed: our final (the typical
-    game's), each other sim game (the upset, the defensive battle, the blowout...) and the likeliest scores
-    (game_scores, called_by); the tracker's ``every`` counts the games one of them called exactly or close, which ones
+  * engine/simrecord checks a graded game's real final against every sim game's score its page showed: our final
+    (the typical game's) and each other sim game (the upset, the defensive battle, the blowout...), never the six
+    likeliest finals (game_scores, called_by); the tracker's ``every`` counts the games one of them called exactly or close, which ones
     did, the newest calls, and what the sims' own odds said the exact count would come to (each distinct score's
     chance added, only where every score carries one); each public game row says which scores called it
     (``called``, ``near``); the heartbeat's record numbers carry it (``finals``);
@@ -57,12 +62,12 @@ def _rows():
     # newest first, as simrecord.rows gives them
     return [
         _col_nyi(),
-        # nothing it showed was the final: our final, the sim games and the likeliest all missed
+        # nothing it showed was the final: our final and the sim games all missed (and the likeliest, not counted)
         {"date": "2026-12-06", "away": "OTT", "home": "MTL", "final": {"away": 2, "home": 1}, "winner": True,
          "sim": {"median": {"away": 4, "home": 2}}, "shown": {"typical": [4, 2], "blowout": [6, 2]},
          "odds": {"typical": [0.04, 0.3], "blowout": [0.01, 0.05]},
          "likely": [[4, 2], [5, 2]], "likely_ps": [0.04, 0.03]},
-        # our final called it, and the likeliest list too
+        # our final called it (and the likeliest list too, not counted)
         {"date": "2026-12-06", "away": "WPG", "home": "ANA", "final": {"away": 3, "home": 4}, "winner": True,
          "sim": {"median": {"away": 3, "home": 4}}, "shown": {"typical": [3, 4], "upset": [4, 2]},
          "odds": {"typical": [0.05, 0.4], "upset": [0.02, 0.2]},
@@ -74,16 +79,17 @@ def test_every_score_a_game_showed_is_checked():
     r = _col_nyi()
     srcs = [s for s, _ in R.game_scores(r)]
     assert srcs[0] == "typical" and srcs.count("typical") == 1, "our final first, once"
-    assert {"upset", "defense", "goalfest", "blowout"} <= set(srcs) and srcs.count("likely") == 6
+    assert {"upset", "defense", "goalfest", "blowout"} <= set(srcs) and "likely" not in srcs, srcs
+    assert len(srcs) == 5, "our final and the four other sim games: the six likeliest finals are not among them"
     exact, close = R.called_by(r, R.SCORE_CLOSE["nhl"])
-    assert exact == ["defense", "likely"], exact
+    assert exact == ["defense"], exact
     assert "typical" not in exact
     # nothing before the final is in
     assert R.called_by(dict(r, final=None), 1) is None
     pub = R.public_row(r, "nhl")
-    assert pub["called"] == ["defense", "likely"] and "defense" in pub["near"]
-    # the old fields stay as they were
-    assert pub["shown_exact"] == ["defense"] and pub["likely_hit"] is True
+    assert pub["called"] == ["defense"] and "defense" in pub["near"]
+    # the sim games' own field stays as it was; the likeliest list's is gone
+    assert pub["shown_exact"] == ["defense"] and "likely_hit" not in pub
 
 
 def test_the_tracker_counts_a_game_any_of_its_scores_called():
@@ -91,18 +97,21 @@ def test_the_tracker_counts_a_game_any_of_its_scores_called():
     ev = t["every"]
     assert ev["n"] == 3 and ev["exact"] == 2, ev
     assert t["exact"] == 1, "our final's own count stays its own"
-    assert ev["by"] == {"defense": 1, "likely": 2, "typical": 1}, ev["by"]
+    assert ev["by"] == {"defense": 1, "typical": 1}, ev["by"]
     # the newest call first, each with the scores that called it
-    assert ev["hits"][0] == ["2026-12-07", "COL", "NYI", 2, 1, ["defense", "likely"]]
-    assert ev["hits"][1] == ["2026-12-06", "WPG", "ANA", 3, 4, ["typical", "likely"]]
-    # what the sims' own odds said: each distinct score's chance once (COL-NYI: 4-2 0.036, 2-3 0.03, 2-1 0.06, 6-4
-    # 0.01, 6-1 0.012, 3-2 0.07, 3-1 0.055, 4-3 0.05; OTT-MTL: 4-2 0.04 once, 6-2 0.01, 5-2 0.03; WPG-ANA: 0.05 +
-    # 0.02 + 0.045)
-    want = (0.036 + 0.03 + 0.06 + 0.01 + 0.012 + 0.07 + 0.055 + 0.05) + (0.04 + 0.01 + 0.03) + (0.05 + 0.02 + 0.045)
+    assert ev["hits"][0] == ["2026-12-07", "COL", "NYI", 2, 1, ["defense"]]
+    assert ev["hits"][1] == ["2026-12-06", "WPG", "ANA", 3, 4, ["typical"]]
+    # what the sims' own odds said: each distinct sim game's score's chance once (COL-NYI: 4-2 0.036, 2-3 0.03, 2-1
+    # 0.06, 6-4 0.01, 6-1 0.012; OTT-MTL: 4-2 0.04, 6-2 0.01; WPG-ANA: 0.05 + 0.02)
+    want = (0.036 + 0.03 + 0.06 + 0.01 + 0.012) + (0.04 + 0.01) + (0.05 + 0.02)
     assert ev["priced"] == 3 and abs(ev["exp_exact"] - want) < 1e-6, ev
-    # a score with no chance of its own: that game claims no expectation
-    t2 = R.score_track([_col_nyi(likely_ps=None)], "nhl")
+    # a sim game's score with no chance of its own: that game claims no expectation; the likeliest list's chances
+    # change nothing
+    t2 = R.score_track([_col_nyi(odds={"typical": [0.036, 0.31]})], "nhl")
     assert "priced" not in t2["every"] and "exp_exact" not in t2["every"]
+    assert R.score_track([_col_nyi(likely_ps=None)], "nhl")["every"]["priced"] == 1
+    # and the tracker has no likeliest count
+    assert "likely" not in t, sorted(t)
     # the heartbeat's numbers: [games, our final exact, any score exact, any score close]
     assert R.scores({"games": 3, "score": t})["finals"] == [3, 1, 2, ev["close"]]
 
@@ -152,27 +161,29 @@ def test_the_record_says_the_defensive_battle_called_it():
     first = track[track.index('<div class="sgr-tiles">'):]
     first = first[:first.index("</button>")]
     assert "<b>2 of 3</b><span>games one of our final scores called exactly</span>" in first, first
-    assert "by our final 1 · the defensive battle 1 · our likeliest scores 2" in first, first
+    assert "by our final 1 · the defensive battle 1</small>" in first, first
     assert "the sims expected" in first
     # our final's own count stays, named as ours
     assert "<b>1 of 3</b><span>final scores called exactly by our final</span>" in html
     # the game in the screenshot: our final missed, the defensive battle called it, and the line says so
     assert ("<span>Our final: COL 4, NYI 2 (the sims gave it 3.6% exact, 31% close)</span><span>Final: COL 2, NYI 1 "
-            "<em class=\"sgr-hit\">✓ the defensive battle and our likeliest scores called it exactly</em> · our final "
+            "<em class=\"sgr-hit\">✓ the defensive battle called it exactly</em> · our final "
             "missed · right winner</span>") in html
-    # a game every score missed says all of them did
-    assert "Final: OTT 2, MTL 1 <em class=\"sgr-miss\">✗ missed by all 3 of our scores</em> · right winner" in html
-    # our final called it: exact, and the other score that did too
-    assert "Final: WPG 3, ANA 4 <em class=\"sgr-hit\">✓ exact</em> · our likeliest scores too · right winner" in html
+    # a game every score missed says all of them did: its two sim games' scores, not the likeliest list's too
+    assert "Final: OTT 2, MTL 1 <em class=\"sgr-miss\">✗ missed by all 2 of our scores</em> · right winner" in html
+    # our final called it: exact, and nothing else claims it
+    assert "Final: WPG 3, ANA 4 <em class=\"sgr-hit\">✓ exact</em> · right winner" in html
+    # the six likeliest finals are on no tile, line or list
+    assert "likeliest" not in html, html[html.index("likeliest") - 200:html.index("likeliest") + 100]
     # every final score, game by game, each with its verdict and everything its page showed
     assert "<b>Every final score we showed, game by game</b><span>3 games</span>" in html
-    assert ("<span>Final: COL 2, NYI 1 <em class=\"sgr-hit\">✓ the defensive battle and our likeliest scores called it "
+    assert ("<span>Final: COL 2, NYI 1 <em class=\"sgr-hit\">✓ the defensive battle called it "
             "exactly</em> · our final missed</span><ul class=\"sgr-said\">") in html
     assert "<li>The defensive battle: COL 2, NYI 1 <em class=\"sgr-hit\">✓ exact</em></li>" in html
     # the games called exactly name the scores that called them
-    assert "2026-12-07 · called exactly by the defensive battle and our likeliest scores" in html
+    assert "2026-12-07 · called exactly by the defensive battle</span>" in html
     # the record's own game lines
-    assert " · called exactly by the defensive battle and our likeliest scores" in html
+    assert " · called exactly by the defensive battle</span>" in html or " · called exactly by the defensive battle " in html
 
 
 def test_a_close_call_by_another_score_says_which():
@@ -233,8 +244,9 @@ def test_the_final_scores_tab_checks_every_score():
     done = html[html.index("Finished"):]
     assert ("Final: CBJ 1, TBL 3 <em class=\"sgr-hit\">✓ the defensive battle called it exactly</em> · our final "
             "close<em class=\"sgr-hit\">✓ winner</em> · on the record once its box score is in") in done, done
-    assert ("Final: COL 2, NYI 1 <em class=\"sgr-hit\">✓ the defensive battle and our likeliest scores called it "
+    assert ("Final: COL 2, NYI 1 <em class=\"sgr-hit\">✓ the defensive battle called it "
             "exactly</em> · our final missed<em class=\"sgr-hit\">✓ winner</em>") in done
+    assert "likeliest" not in done, "an old index's likeliest list is read nowhere"
     # every score under a fold, each with its own mark
     assert '<details class="sgf-all"><summary>Every score we showed</summary><ul class="sgr-said">' in done
     # the count is the record's: one of our scores, then our final's own
@@ -262,8 +274,8 @@ def test_the_index_carries_every_score_a_game_showed():
     i = src.index("def index_doc(")
     body = src[i:src.index("\ndef ", i + 10)]
     assert 'others = {k: v for k, v in shown.items() if k != "typical"}' in body
-    assert '({"shown": others} if others else {})' in body and '({"likely": likely} if likely else {})' in body
-    assert "[:SR.LIKELY_SHOWN]" in body
+    assert '({"shown": others} if others else {})' in body
+    assert '"likely"' not in body and "LIKELY_SHOWN" not in body, "the index carries the sim games' scores only"
 
 
 if __name__ == "__main__":
