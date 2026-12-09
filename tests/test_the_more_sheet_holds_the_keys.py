@@ -32,14 +32,18 @@ def _fn(name: str) -> str:
 def test_the_sheet_puts_the_page_out_of_reach_while_it_is_open_and_gives_it_back():
     fn = _fn("moreSheetOpen")
     opening, closing = fn[:fn.index("    return;\n  }")], fn[fn.index("    return;\n  }"):]
-    assert "if (!_moreInert && sheet.getClientRects().length) {" in opening, "once an opening, and only when drawn"
-    assert "[...document.body.children].filter((el) => el !== sheet && el !== scrim && !el.inert)" in opening
-    assert '_moreInert.forEach((el) => { el.inert = true; });' in opening
-    assert 'sheet.setAttribute("aria-modal", "true");' in opening and "first.focus({ preventScroll: true });" in opening
-    assert '_moreInert.forEach((el) => { el.inert = false; });' in closing
-    assert 'sheet.removeAttribute("aria-modal");' in closing
-    assert "if (sheet.contains(document.activeElement) && _moreFrom) _moreFrom.focus({ preventScroll: true });" in closing
-    assert closing.index("el.inert = false") < closing.index('document.body.classList.remove("more-open")'), \
+    assert "if (!_moreLet && sheet.getClientRects().length) {" in opening, "once an opening, and only when drawn"
+    assert '_moreLet = keysHold([sheet, scrim], sheet.querySelector("button"));' in opening
+    assert 'sheet.setAttribute("aria-modal", "true");' in opening
+    assert "_moreLet();" in closing and 'sheet.removeAttribute("aria-modal");' in closing
+    # the helper (shared with Bet it and the peek): inert beside the sheet, never what was inert already; the keys
+    # start on its first button and come back to where they were
+    hold = _fn("keysHold")
+    assert "[...document.body.children].filter((el) => !own.includes(el) && !el.inert)" in hold
+    assert "off.forEach((el) => { el.inert = true; });" in hold and "off.forEach((el) => { el.inert = false; });" in hold
+    assert "if (first) first.focus({ preventScroll: true });" in hold
+    assert "if (back && from) from.focus({ preventScroll: true });" in hold
+    assert closing.index("_moreLet();") < closing.index('document.body.classList.remove("more-open")'), \
         "given back first, so whatever the sheet's pill opens next can take the keys"
     # The sheet and its scrim are the body's own children, so the rest of the body is everything they cover.
     body = HTML[HTML.index("<body>"):]

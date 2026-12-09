@@ -1961,26 +1961,35 @@ function betSheetShow(html, label) {
   document.body.classList.add("betit-open");
   /* THE KEYS GO INTO THE SHEET (9 December 2026, the audit's keyboard probe; the More sheet's the same morning). The
      sheet says it is a modal dialog, but the keys stayed on Bet it and Tab walked on through the page under the scrim,
-     never reaching a book. While it is open everything beside it is inert, gathered once an opening; the keys start
-     on its close button (an Enter there sends nobody to a book) and go back to where they were when it closes. */
-  if (!_betInert) {
-    _betFrom = document.activeElement;
-    _betInert = [...document.body.children].filter((el) => el !== host && !el.inert);
-    _betInert.forEach((el) => { el.inert = true; });
-  }
-  host.querySelector("button").focus({ preventScroll: true });
+     never reaching a book. While it is open everything beside it is inert (keysHold), gathered once an opening; the
+     keys start on its close button (an Enter there sends nobody to a book) and go back to where they were. */
+  if (!_betLet) _betLet = keysHold(host, host.querySelector("button"));
   requestAnimationFrame(() => host.classList.add("on"));
 }
-let _betInert = null, _betFrom = null;
+let _betLet = null;
 function betItClose() {
   const host = document.getElementById("betit-sheet");
   if (!host || host.hidden) return;
-  const back = host.contains(document.activeElement);
-  if (_betInert) { _betInert.forEach((el) => { el.inert = false; }); _betInert = null; }
+  if (_betLet) { _betLet(); _betLet = null; }
   host.classList.remove("on");
   host.hidden = true;
   document.body.classList.remove("betit-open");
-  if (back && _betFrom) _betFrom.focus({ preventScroll: true });
+}
+/* A SHEET HOLDS THE KEYS (9 December 2026: the More sheet, Bet it and a player's peek, each a modal dialog by its own
+   word that let Tab and a screen reader walk on into the page under its scrim). Everything beside `keep` (one element
+   or a list) goes inert, never touching what was inert already, and the keys start on `first`. The function it
+   returns gives the page back and, when the keys were still in the sheet or had gone nowhere, returns them to where
+   they were. Called before the sheet hides: a hidden sheet has let its keys go already. */
+function keysHold(keep, first) {
+  const from = document.activeElement, own = [].concat(keep);
+  const off = [...document.body.children].filter((el) => !own.includes(el) && !el.inert);
+  off.forEach((el) => { el.inert = true; });
+  if (first) first.focus({ preventScroll: true });
+  return () => {
+    const at = document.activeElement, back = !at || at === document.body || own.some((el) => el.contains(at));
+    off.forEach((el) => { el.inert = false; });
+    if (back && from) from.focus({ preventScroll: true });
+  };
 }
 /* The button sits on cards that are themselves doors to the pick: a tap
    on it must not also open the card. Capture on window, so it runs
@@ -15819,6 +15828,8 @@ async function openPeek(name) {
   ov.classList.add("open");
   document.body.classList.add("pk-open");
   lockScroll(true);
+  // The keys go into the peek and the page under it is out of their reach (keysHold, 9 December 2026).
+  if (!_pkLet) _pkLet = keysHold(ov, ov.querySelector(".pk-close"));
 
   // Tonight's board first — it has the priced market and the line. A row
   // already in _profRows was put there by the Players page and is fine
@@ -15854,8 +15865,10 @@ async function openPeek(name) {
   }
 }
 
+let _pkLet = null;
 function closePeek() {
   const ov = document.getElementById("pk-overlay");
+  if (_pkLet) { _pkLet(); _pkLet = null; }
   if (ov) ov.classList.remove("open");
   document.body.classList.remove("pk-open");
   lockScroll(false);
@@ -30549,7 +30562,7 @@ function moreSheetFoot() {
 
 let _moreCloser = null;
 let _moreScrollY = 0;                     // where the page was when the sheet opened (the body is pinned there)
-let _moreInert = null, _moreFrom = null;  // what the open sheet put out of reach, and where the keys were
+let _moreLet = null;                      // gives back what the open sheet put out of reach (keysHold)
 function moreSheetOpen(on) {
   const sheet = document.getElementById("more-sheet");
   const scrim = document.getElementById("more-scrim");
@@ -30573,21 +30586,16 @@ function moreSheetOpen(on) {
        the game cards and the picks behind the scrim. While the sheet is open, everything beside it and its scrim is
        inert and the sheet is a modal dialog, and the keys start in it; closing gives them back where they were. Only
        when the sheet is drawn (it is not on a wide screen), and gathered once an opening. */
-    if (!_moreInert && sheet.getClientRects().length) {
-      _moreFrom = document.activeElement;
-      _moreInert = [...document.body.children].filter((el) => el !== sheet && el !== scrim && !el.inert);
-      _moreInert.forEach((el) => { el.inert = true; });
+    if (!_moreLet && sheet.getClientRects().length) {
+      _moreLet = keysHold([sheet, scrim], sheet.querySelector("button"));
       sheet.setAttribute("aria-modal", "true");
-      const first = sheet.querySelector("button");
-      if (first) first.focus({ preventScroll: true });
     }
     return;
   }
-  if (_moreInert) {
-    _moreInert.forEach((el) => { el.inert = false; });
-    _moreInert = null;
+  if (_moreLet) {
+    _moreLet();
+    _moreLet = null;
     sheet.removeAttribute("aria-modal");
-    if (sheet.contains(document.activeElement) && _moreFrom) _moreFrom.focus({ preventScroll: true });
   }
   const wasOpen = document.body.classList.contains("more-open");
   document.body.classList.remove("more-open");

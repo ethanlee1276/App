@@ -30,16 +30,15 @@ def _fn(name: str) -> str:
 
 def test_the_sheet_takes_the_keys_and_gives_them_back():
     opening, closing = _fn("betSheetShow"), _fn("betItClose")
-    assert "if (!_betInert) {" in opening, "gathered once an opening"
-    assert "[...document.body.children].filter((el) => el !== host && !el.inert)" in opening
-    assert "_betInert.forEach((el) => { el.inert = true; });" in opening
-    assert 'host.querySelector("button").focus({ preventScroll: true });' in opening, "the keys start on its close"
-    assert opening.index("el.inert = true") < opening.index('host.classList.add("on")')
-    assert "_betInert.forEach((el) => { el.inert = false; });" in closing
-    assert "if (back && _betFrom) _betFrom.focus({ preventScroll: true });" in closing
-    assert closing.index("const back = host.contains(document.activeElement);") < closing.index("host.hidden = true;"), \
-        "where the keys were is read before the sheet hides (a hidden sheet's focus is gone)"
-    assert "let _betInert = null, _betFrom = null;" in APP
+    assert 'if (!_betLet) _betLet = keysHold(host, host.querySelector("button"));' in opening, "once an opening"
+    assert opening.index("keysHold(") < opening.index('host.classList.add("on")')
+    assert "if (_betLet) { _betLet(); _betLet = null; }" in closing
+    assert closing.index("_betLet();") < closing.index("host.hidden = true;"), \
+        "the keys are read back before the sheet hides (a hidden sheet's focus is gone)"
+    assert "let _betLet = null;" in APP
+    hold = _fn("keysHold")
+    assert "[...document.body.children].filter((el) => !own.includes(el) && !el.inert)" in hold
+    assert "back = !at || at === document.body || own.some((el) => el.contains(at));" in hold
     # the first button in the sheet is its close: the scrim is a div, the panel opens on the close button
     assert '<div class="betit-scrim" data-betit-close></div>' in opening
     assert opening.index('class="betit-x"') < opening.index('class="betit-body"')
