@@ -570,6 +570,16 @@ def _board_counts(path: str) -> dict:
     # only when true, so an in-season board's counts read as they did.
     if b.get("status") == "offseason":
         out["offseason"] = True
+    # WHY A BOARD IS EMPTY, IN THE BOARD'S OWN WORD (9 December 2026). The builds already tell four kinds of day
+    # apart and write which one it is: "slate" (games priced), "no games today" (a quiet date with the season
+    # running), "offseason", and "schedule unknown" — nba_build's own words for the last are "That is a gap on our
+    # side, not a claim that the league is finished" (nba_build, cfb_build, nhl_build). None of it ever left the
+    # board file, so the heartbeat could not tell a dark night from a schedule reader that had stopped answering:
+    # an empty board reads ok, fresh and in season either way, and the live check stayed green on both while the
+    # Over/Under page and the simplified feed warned about a league that simply was not playing. One word, so the
+    # check can say which it is (livecheck._boards, _pages, _sims).
+    if isinstance(b.get("status"), str) and b["status"]:
+        out["status"] = b["status"][:40]
     # THE GAME REPORTS' OWN PICKS ON THE LIVE TAB (step AAS, livepicks.
     # REPORT_TRACKER_CATEGORIES): a paid key, so the heartbeat is where anyone
     # can see the tracker found them. How many, and how many of their games are

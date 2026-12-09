@@ -77,6 +77,27 @@ NEWS_MAX_H = 24.0
 SIM_MAX_H = 12.0
 #: The Over/Under page and the Live tab's report bets are made every cycle (hours).
 PAGE_MAX_H = 3.0
+#: A BOARD WITH NO SLATE, IN ITS OWN WORD (`launch._board_counts` carries the builds' `status`). A quiet date and a
+#: finished season are nights off: the league plays nobody, so no board, no picks, no sims and no line on the
+#: Over/Under page are right, not missing. "schedule unknown" is the third empty day and the only one that is ours:
+#: the build found no games AND could not fetch the lookback that would say whether the season is running, so it
+#: refuses to guess (nba_build: "That is a gap on our side, not a claim that the league is finished"). Nothing read
+#: that word until 9 December 2026, which is how a schedule reader that had stopped answering looked exactly like a
+#: night off — an empty board, ok and fresh, with every check green.
+SCHEDULE_UNKNOWN = "schedule unknown"
+DARK_WORDS = ("no games today", "offseason", SCHEDULE_UNKNOWN)
+SLATE = "slate"
+
+
+def _board_words(hb: dict) -> tuple:
+    """(the leagues whose board says it has no slate tonight, the leagues whose board says it priced one), by each
+    board's own word. Both empty where no build says — and where `boards` is not a dict at all, since this runs
+    before the readers and must never be what takes the check down."""
+    boards = hb.get("boards")
+    if not isinstance(boards, dict):
+        return set(), set()
+    said = {k: r.get("status") for k, r in boards.items() if isinstance(r, dict)}
+    return ({k for k, st in said.items() if st in DARK_WORDS}, {k for k, st in said.items() if st == SLATE})
 
 
 def _problem(part: str, level: str, what: str, look: str = "") -> dict:
@@ -216,6 +237,12 @@ def _boards(hb, now, ctx):
         if isinstance(at, (int, float)) and now - at > BOARD_MAX_H * 3600:
             out.append(_problem(f"boards.{k}", BAD, f"The {k} board was last rebuilt {_age_words(now - at)} ago.",
                                 f"launch.refresh_{k}"))
+        if r.get("status") == SCHEDULE_UNKNOWN:
+            out.append(_problem(f"boards.{k}", BAD, f"The {k} schedule could not be read: no games came back for "
+                                "today and neither did the lookback that would say whether the season is running, "
+                                "so the board is empty and says so. Until it reads, the league has no board, no "
+                                "picks, no sims and no line anywhere on the site.",
+                                f"{k}_build.py, the schedule step; engine/sources/fetch.py"))
         t = r.get("truth") or {}
         if isinstance(t, dict) and t.get("count"):
             what = ", ".join(f"{a} {b}" for a, b in sorted((t.get("by_check") or {}).items()))
@@ -331,6 +358,16 @@ def _sims(hb, now, ctx):
             out.append(_problem(key, BAD, f"The {lg} sim pass failed: {v['error']}", "simgame_build.py"))
         if res == "no logs":
             out.append(_problem(key, BAD, f"The {lg} sims could not read the players' game logs.", "simgame_build.py"))
+        # "NO BOARD" IS A NIGHT OFF OR A LANE THAT CANNOT REACH THE LEAGUE (9 December 2026). `board_doc` answers
+        # None for a board with no `games` at all, which is every dark night as well as a board the lane cannot
+        # open — so it was never worth saying until the board's own word could tell the two apart. With a slate
+        # priced and the lane still finding nothing, the league's sims, its sim record and the parlay legs they
+        # feed have all stopped.
+        if res == "no board" and lg in ctx["slated"]:
+            out.append(_problem(key, BAD, f"The {lg} sim lane found no board with games to play, though the {lg} "
+                                "board was built with a priced slate: no sims, no sim record and no simulated "
+                                "parlay legs for the league.",
+                                "simgame_build.board_doc, engine/gate.full_board_file"))
         age = _local_age(v.get("at"), hb, now)
         if age is not None and age > SIM_MAX_H * 3600:
             out.append(_problem(key, WARN, f"The {lg} sim pass last ran {_age_words(age)} ago.",
@@ -361,7 +398,12 @@ def _pages(hb, now, ctx):
         age = _local_age(v.get("at"), hb, now)
         if age is not None and age > PAGE_MAX_H * 3600:
             out.append(_problem(key, WARN, f"The {label} was last made {_age_words(age)} ago.", "launch.py"))
-        missing = sorted(live - set((v.get("leagues") or {}).keys()) - set(v.get("missing") or []))
+        # A LEAGUE THAT IS NOT PLAYING IS NOT A MISSING BOARD (9 December 2026). Both pages carry a league only
+        # where it has something to show, so every dark night read as a page with a board missing from it: on 9
+        # December the check said "The Over/Under page has no nba board in it" on an NBA Cup knockout night, when
+        # the league itself was not playing. `boards.<lg>.status` is the board's own word for that, and a board
+        # that says "schedule unknown" is reported by `_boards` as the schedule read it is, not twice as a page.
+        missing = sorted(live - set((v.get("leagues") or {}).keys()) - set(v.get("missing") or []) - ctx["dark"])
         if v.get("leagues") and missing:
             out.append(_problem(key, WARN, f"The {label} has no {', '.join(missing)} board in it.", "launch.py"))
     r = hb.get("report_live") or {}
@@ -487,7 +529,8 @@ def problems(hb: dict, now: float | None = None, expect: str = "") -> list:
     if not isinstance(hb, dict) or not hb:
         return [_problem("heartbeat", BAD, "No heartbeat could be read.", "launch.py write_heartbeat")]
     now = time.time() if now is None else float(now)
-    ctx = {"season": in_season(hb), "expect": expect or ""}
+    dark, slated = _board_words(hb)
+    ctx = {"season": in_season(hb), "expect": expect or "", "dark": dark, "slated": slated}
     out, seen = [], set()
     for key in hb:
         fn = RULES.get(key)

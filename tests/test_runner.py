@@ -347,6 +347,49 @@ def test_the_browser_checks_can_be_asked_for():
     assert "jobs = min(jobs, 3)" in run
 
 
+def test_asking_for_the_browser_checks_without_playwright_is_a_red_gate():
+    """9 December 2026, a fresh cloud container: Chromium sits at /opt/pw-browsers and Playwright is installed for
+    node, not for python. Every browser half answers an unimportable Playwright with "(skipped: no Playwright)" and
+    passes — right inside the main run, where they are meant to sit out, and wrong when `--browser` IS the run: 191
+    files skipped their only check and the gate still printed "All green: 1599 tests across 191 files". Ethan, 8
+    December 2026: "I see a lot of the time it'll say some shit didn't run or something's not working, but it didn't
+    fix it". So the switch checks once for what it needs and refuses the run instead."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("qb_runner_guard", os.path.join(ROOT, "run_tests.py"))
+    mod = importlib.util.module_from_spec(spec)
+    argv = sys.argv
+    sys.argv = ["run_tests.py"]
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.argv = argv
+    real = importlib.util.find_spec
+    if real("playwright") is not None:
+        assert mod._playwright_missing() == "", "Playwright is installed here, so the switch says nothing"
+    importlib.util.find_spec = lambda n, *a, **k: None if n == "playwright" else real(n, *a, **k)
+    try:
+        why = mod._playwright_missing()
+        assert "cannot import Playwright" in why and "pip install" in why, why
+        # and the name of the browser it must NOT go and fetch: another download is not the one the tests launch
+        assert "playwright install" in why and "/opt/pw-browsers/chromium" in why, why
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = mod._run({}, ["--browser"])
+        assert code == 1, "a browser sweep with no browser is a red gate, not a green one"
+        assert "did not earn" in out.getvalue(), out.getvalue()
+        # the main run is untouched: there the browser halves are meant to sit out
+        assert mod._playwright_missing() and _only_guards_the_switch()
+    finally:
+        importlib.util.find_spec = real
+
+
+def _only_guards_the_switch() -> bool:
+    run = RUNNER[RUNNER.index("def _run("):]
+    run = run[:run.index("\n    started = time.monotonic()")]
+    i, j = run.index("_playwright_missing()"), run.index('if "--browser" in argv:')
+    return j < i
+
+
 def test_a_timeout_says_where_it_hung():
     """Three timeouts on the droplet reported nothing but the words
     TIMED OUT, and each one cost an afternoon of guessing which test was
