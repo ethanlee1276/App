@@ -7,6 +7,7 @@ Run directly: `python3 tests/test_sim_record.py`
 """
 import gzip
 import json
+import os
 import sqlite3
 import sys
 import tempfile
@@ -237,6 +238,32 @@ def _db():
     c.execute("CREATE TABLE player_game_logs (sport TEXT, season INTEGER, period TEXT, game_id TEXT, player TEXT, "
               "team TEXT, opponent TEXT, position TEXT, home INTEGER, market TEXT, value REAL)")
     return c
+
+
+def test_a_pregame_sim_it_cannot_keep_is_said_with_the_mark_the_bug_scan_reads():
+    """9 December 2026, the December audit's section 3 (silent failures): save_pregame swallowed every failure and its
+    callers never read the False, so a game the box could not keep left every read on the kept sims (the record, H13,
+    H20, H21) one game short with nothing said. It still never raises; it says so, with the build log's warning mark,
+    and the bug scan now reads the sim build's log."""
+    import contextlib
+    import io
+    from engine import bugscan, simfightrecord as FR
+    with tempfile.TemporaryDirectory() as d:
+        blocker = os.path.join(d, "file")
+        open(blocker, "w").write("x")                     # a file where the store's folder should go
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            assert R.save_pregame(blocker, _sim()) is False
+            assert R.save_pregame(d, dict(_sim(), date="")) is False
+            assert FR.save_pregame(blocker, {"date": "2026-12-06", "a": "Ann", "b": "Bea"}) is False
+        said = out.getvalue()
+        assert said.count("⚠️ simrecord:") == 3, said
+        assert "nfl pregame sim for AWY at HOM (2026-11-29) was not kept" in said
+        assert "no date or club to file it under" in said and "ufc pregame sim for Ann at Bea" in said
+        with contextlib.redirect_stdout(io.StringIO()) as quiet:
+            assert R.save_pregame(d, _sim())
+        assert quiet.getvalue() == "", "a game kept says nothing"
+    assert "simgame_build" in bugscan.BUILD_LOGS
 
 
 def test_the_store_keeps_the_pregame_game_and_grades_it_once_the_final_is_in():

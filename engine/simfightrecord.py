@@ -72,14 +72,16 @@ def _write(path, doc: dict) -> bool:
 
 def save_pregame(where, doc: dict, inputs: dict | None = None) -> bool:
     """A bout's simulation as it stands before the bell, kept for its grade (the last one before the bell is the one
-    graded), its inputs beside it. Never raises."""
+    graded), its inputs beside it. Never raises, and says so when it cannot keep one (engine/simrecord._not_kept)."""
+    from .simrecord import _not_kept
     try:
         p = path_for(where, str(doc.get("date") or ""), doc.get("a"), doc.get("b"))
         if p is None:
-            return False
-        return _write(p, {"sim": {k: doc.get(k) for k in KEEP_KEYS if k in doc}, "inputs": inputs, "graded": None})
-    except Exception:                                         # noqa: BLE001
-        return False
+            return _not_kept("ufc", doc, "no date or fighter to file it under")
+        return (_write(p, {"sim": {k: doc.get(k) for k in KEEP_KEYS if k in doc}, "inputs": inputs, "graded": None})
+                or _not_kept("ufc", doc, "the write failed"))
+    except Exception as exc:                                  # noqa: BLE001
+        return _not_kept("ufc", doc, type(exc).__name__)
 
 
 def _norm(name) -> str:

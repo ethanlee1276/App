@@ -989,16 +989,26 @@ def _write(path, doc: dict) -> bool:
 def save_pregame(where, doc: dict, inputs: dict | None = None, league: str = "nfl") -> bool:
     """A game's simulation as it stands before kickoff, kept for its grade (simgame_build, each time the game is
     played again before it starts: the last one before kickoff is the one graded). Its inputs are kept beside it,
-    so a later engine can play the same game from the same numbers (engine/simfit). Never raises."""
+    so a later engine can play the same game from the same numbers (engine/simfit). Never raises, and never fails
+    quietly (the December audit's section 3): a game it cannot keep is said in the build's log with the mark the bug
+    scan reads, since every read on the kept sims (the record, H13, H20, H21) would otherwise just hold one game
+    fewer."""
     try:
         p = path_for(where, str(doc.get("date") or ""), doc.get("away"), doc.get("home"), league, leg_of(doc))
         if p is None:
-            return False
+            return _not_kept(league, doc, "no date or club to file it under")
         sim = {k: doc.get(k) for k in KEEP_KEYS if k in doc}
         sim["shown"] = shown_finals(doc)
-        return _write(p, {"sim": sim, "inputs": inputs, "graded": None})
-    except Exception:                                         # noqa: BLE001
-        return False
+        return _write(p, {"sim": sim, "inputs": inputs, "graded": None}) or _not_kept(league, doc, "the write failed")
+    except Exception as exc:                                  # noqa: BLE001
+        return _not_kept(league, doc, type(exc).__name__)
+
+
+def _not_kept(league: str, doc: dict, why: str) -> bool:
+    """Say a pregame sim was not kept (the ⚠️ the bug scan reads off the build's log); always False."""
+    print(f"  ⚠️ simrecord: the {league} pregame sim for {doc.get('away') or doc.get('a')} at "
+          f"{doc.get('home') or doc.get('b')} ({doc.get('date')}) was not kept: {why}")
+    return False
 
 
 _LEG_ID = re.compile(r"-G(\d+)$")
