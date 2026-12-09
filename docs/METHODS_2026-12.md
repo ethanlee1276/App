@@ -27,7 +27,9 @@ units now (docs/MODEL_AUDIT_<SPORT>.md, the fix lists):
 
 1. **Method 4's first half, the market's fair against our chance (H8 is its first read).** Every league's
    priced-above picks lose: the cheapest stack is our chance pulled toward the market's fair where they part, weighted
-   by market. H8 (`homecheck.py withinfirst`) reads the effect first.
+   by market. H8 (`homecheck.py withinfirst`) reads the effect first. Built the same night: `homecheck.py blend`
+   (engine/blendread), one weight per league and market between our chance and the market's fair at pick time,
+   fitted on the one board's history and judged on the picks from 9 December on (H14's first half).
 2. **Method 6, the lag clock**, on `injurylag`'s table: the NBA's replaced ticket versions (docs/PARLAY_AUDIT_2026-12.md,
    H10) are the same question asked of tickets.
 3. **Method 3, scripts**, on the sims already kept before every game (`homecheck.py signals` opens them).

@@ -1393,6 +1393,24 @@ def signals(conn=None, where=None) -> list:
             conn.close()
 
 
+
+def blend(conn=None) -> list:
+    """BLEND (H14's first half in docs/AUDIT_2026-12_PLAN.md; method 4 of docs/METHODS_2026-12.md): our chance blended
+    with the market's fair at pick time, one weight per league and market fitted on the one board's history and judged
+    on the rows since 9 December 2026, beside the close (engine/blendread). Read-only; its own command, not part of
+    `all`."""
+    from engine import blendread as _bl
+    own = conn is None
+    if own:
+        conn, why = _journal_ro()
+        if conn is None:
+            return [f"BLEND: {why}"]
+    try:
+        return _bl.report(conn)
+    finally:
+        if own:
+            conn.close()
+
 CHECKS = {
     "head": (head, "which commit this box is running", True),
     "filler": (filler, "FILLER: game rows at -110 with no book", True),
@@ -1435,6 +1453,8 @@ CHECKS = {
                          "and by version", False),
     "signals": (signals, "SIGNALS: H5 and H6, the Smith-Njigba signature and confluence "
                          "on settled picks with their sims", False),
+    "blend": (blend, "BLEND: H14's first half, our chance blended with the market's fair "
+                     "per league and market", False),
 }
 
 

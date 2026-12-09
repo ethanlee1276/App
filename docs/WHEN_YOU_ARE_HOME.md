@@ -29538,6 +29538,7 @@ Each prints what it measured and changes nothing. Run on the box as
 - `python3 homecheck.py withinfirst` — WITHIN FIRST: H8, the one board re-tiered with every pick priced above our chance a tier down; the pre-registered forward test and history's later half (step 1110, docs/RUN_NEXT.md 00w)
 - `python3 homecheck.py tickets` — TICKETS: H9 and H10, the game reports' tickets by Best Parlays tier and by version (kept at the start or replaced before it); the registered tests' state (step 1111, docs/RUN_NEXT.md 00w)
 - `python3 homecheck.py signals` — SIGNALS: H5 and H6, the Smith-Njigba signature (the sim's side against the market's) and confluence (projection, sim, market agreeing) on settled picks with their sims (step 1112, docs/RUN_NEXT.md 00w)
+- `python3 homecheck.py blend` — BLEND: H14's first half, our chance blended with the market's fair at pick time, one weight per league and market fitted on the one board's history and judged on the picks since 9 December, beside the close (step 1113, docs/RUN_NEXT.md 00w)
 
 Only if `homecheck.py nba` finds wrong season labels (this one changes the
 history database; run it once without `--apply` first, it prints what it

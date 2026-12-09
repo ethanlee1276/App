@@ -879,6 +879,16 @@ two (it opens each kept sim once):
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py signals > /tmp/signals.txt 2>&1; echo "exit $?"; cat /tmp/signals.txt
 ```
 
+And our chance blended with the market's fair (step 1113, H14's first half, method 4 of docs/METHODS_2026-12.md): for
+each league and market, the weight between our chance and the market's fair price at pick time that predicted the
+one board's history best, judged on the picks from 9 December on, with the closing price beside it. It reads whether
+the market should pull our number where the two part, the cheapest answer to the priced-above losses. Nothing on the
+board changes. Read-only, seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py blend > /tmp/blend.txt 2>&1; echo "exit $?"; cat /tmp/blend.txt
+```
+
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)
 
 The December audit (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1) starts from one table, and nothing is tuned before
