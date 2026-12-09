@@ -5728,11 +5728,15 @@ body.has-rail .shell {
      is the warning before they overlap by twenty. Everything gets a
      little smaller rather than anything disappearing: a control the
      reader cannot find is worse than one that is 4px narrower. */
+  /* THE FRESHNESS STAMP GIVES WAY FIRST (DESIGN_QUEUE; the owner's yes, 9 December 2026). Fresh, it says what the
+     Record's own "updated" line says, and its room gives every control its full box and a thumb's reach (44 px).
+     Stale or failing it is a warning and stays, and the controls shrink around it as they did. */
   @media (max-width: 380px) {
-    .topbar { gap: 6px; }
-    .slate-meta { gap: 2px; }
-    .meta-ico { width: 30px; height: 30px; }
-    .logo { width: 30px; height: 30px; }
+    .live-refresh:not(.stale, .failing) { display: none; }
+    .slate-meta { gap: 10px; }
+    .topbar:has(.live-refresh:is(.stale, .failing)) { gap: 6px; }
+    .topbar:has(.live-refresh:is(.stale, .failing)) .slate-meta { gap: 2px; }
+    .topbar:has(.live-refresh:is(.stale, .failing)) :is(.meta-ico, .logo) { width: 30px; height: 30px; }
   }
   #slate-date { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; max-width: 34vw; font-size: var(--fs-xs); }
@@ -11407,16 +11411,19 @@ body.two-pane .view :is(.picks-switch, .subnav-wrap) { position: static; }
      bar 64 tall, and sideways 5 px into the gap beside each, never into a neighbour's box (the icon row's gap is 6,
      the bar's 10; below 381 px, where six controls and the mark share 320, the bar's is 6 and the icon row's 2, so 3
      there, a pixel over an icon's neighbour). The icons are 34 px apart by 6, so sideways they reach 44, their
-     neighbours' reach meeting in the gap (36 under 381 px; DESIGN_QUEUE has the wider row). The icon row clips its
-     overflow on a phone, so its box reaches the bar's edge. (The tablet's Ask pill, 118 x 36, clips its own sheen,
-     so it keeps its box.) */
+     neighbours' reach meeting in the gap. Under 381 px the freshness stamp gives way while fresh and the icon row's
+     gap is 10, so each icon owns all 44 (9 December 2026, DESIGN_QUEUE; it was 36). The icon row clips its overflow
+     on a phone, so its box reaches the bar's edge, and 5 px above and below its icons: a row 34 tall clipped their
+     reach to 34 (every icon at 414 and 760 px, where the stamp sits on one line, until 9 December). (The tablet's
+     Ask pill, 118 x 36, clips its own sheen, so it keeps its box.) */
   .topbar :is(.menu-toggle, .brand-home, .meta-ico, .mode-pill, .theme-toggle) { position: relative; }
   .topbar :is(.menu-toggle, .brand-home, .meta-ico, .mode-pill, .theme-toggle)::after {
     content: ""; position: absolute; left: -5px; right: -5px; top: 50%; height: max(100%, 44px); transform: translateY(-50%); }
 }
 @media (pointer: coarse) and (max-width: 760px) {
-  .topbar .slate-meta { padding-inline: 5px; margin-inline: -5px; }
+  .topbar .slate-meta { padding: 5px; margin: -5px; }
 }
 @media (pointer: coarse) and (max-width: 380px) {
-  .topbar :is(.menu-toggle, .brand-home, .meta-ico, .mode-pill)::after { left: -3px; right: -3px; }
+  .topbar:has(.live-refresh:is(.stale, .failing)) :is(.menu-toggle, .brand-home, .meta-ico, .mode-pill)::after {
+    left: -3px; right: -3px; }
 }

@@ -227,7 +227,7 @@ the bottom rather than acting on it.
 
   *Found 2026-12-09, the December audit's taste pass (rendercheck sweep data, a member). Measured, not acted on.*
 
-- [ ] **The phone top bar's icons get a 44 px box each.** From 381 to 760 px the icons are 34 px apart by 6, and
+- [x] **The phone top bar's icons get a 44 px box each.** DONE 9 December 2026 (the owner's yes): under 381 px a fresh freshness stamp gives way (a stale or failing one stays, and the controls shrink around it as before) and the icon row's gap is 10, so every control owns the sweep's four probes at 320, 360 and 375 (the way home, the inbox and the account button missed before). The same measure found the icon row clipping every icon's reach to 34 up and down wherever the stamp sits on one line (414 and 760 px); the row now holds 5 px above and below (tests/test_the_phone_top_bar_gives_every_icon_a_thumb.py). From 381 to 760 px the icons are 34 px apart by 6, and
   their invisible reach makes 44 sideways; under 381 px it makes 36. The freshness stamp (it says the same as the
   Record's own "updated" line) could give way first on the smallest phones so every icon gets its full box. A look
   change to the bar every page wears, hence here (docs/VISUAL_AUDIT_2026-12.md, Open).

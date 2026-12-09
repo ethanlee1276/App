@@ -97,8 +97,8 @@ def test_the_nightly_runs_the_sweep_in_webkit():
 PINNED_ROUTES = ("home", "nba-tonight", "nba-most-likely", "nba-game", "record-overview", "account", "my-bets")
 PINNED_DEVICES = ("phone-320", "phone-390", "land-568", "land-844")
 #: The top bar's two doors on a phone, the one menu and the way home, by the target a finger gets (an invisible margin
-#: past each box, styles.css). Not the way home at 320 px: the bar shrinks every control there to fit six, by design
-#: (styles.css, "320px — an iPhone SE or a Mini"), and the logo link is 30 px of it; docs/VISUAL_AUDIT_2026-12.md.
+#: past each box, styles.css). At 320 px too since 9 December 2026: the fresh freshness stamp gives way there, so no
+#: control is shrunk (tests/test_the_phone_top_bar_gives_every_icon_a_thumb.py).
 THUMB = ("button#menu-toggle", "a#brand-home")
 
 
@@ -146,8 +146,7 @@ def test_in_a_browser_every_pinned_page_fits_and_the_top_bar_takes_a_thumb():
            if k in ("crash", "overflow", "tables", "foot")]
     assert not bad, bad
     thin = [(r["route"], r["device"], s["path"], s["w"], s["h"]) for r in rows for s in r.get("small") or []
-            if any(t in s["path"] for t in THUMB)
-            and not (r["device"] == "phone-320" and "brand-home" in s["path"])]
+            if any(t in s["path"] for t in THUMB)]
     assert not thin, thin
 
 if __name__ == "__main__":
