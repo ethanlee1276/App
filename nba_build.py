@@ -1670,6 +1670,11 @@ def main() -> None:
                                  if d.get("mapped_to") else ""))
                     print(f"    Every prop in those games is counted under "
                           f"'no real book price'.")
+                    # …AND ON THE BOARD, where the odds line's "see the odds diagnosis" can be read without the
+                    # box (9 December 2026: college's 7am board, 4 dropped, no way to say which). Names, never a price.
+                    out["odds_drops"] = [
+                        {k: d[k] for k in ("away", "home", "reason", "unmapped", "mapped_to") if d.get(k)}
+                        for d in res.dropped_events[:12]]
                 if getattr(res, "off_board_events", 0):
                     odds_note += (f"; {res.off_board_events} more game(s) tonight "
                                   f"not on the props board")

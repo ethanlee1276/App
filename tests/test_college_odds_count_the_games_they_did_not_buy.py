@@ -113,7 +113,7 @@ def test_college_hands_the_whole_night_and_the_note_says_it_plainly():
     src = (ROOT / "nba_build.py").read_text(encoding="utf-8")
     assert 'slate.night_pairs = [(g["home"], g["away"]) for g in all_games' in src
     i = src.index('odds_note = (f"matched {res.matched} props')
-    block = src[i:i + 2600]
+    block = src[i:i + 3400]
     assert "more game(s) tonight " in block and "not on the props board" in block
     assert block.index("res.dropped_events") < block.index("off_board_events"), "the drop note keeps its place"
 

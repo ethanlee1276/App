@@ -80,13 +80,54 @@ def census(sport: str, now: float | None = None, cache_dir: str | None = None) -
         said = ("player props and ladders" if mains and ladders else
                 "player props" if mains else
                 "ladders only" if ladders else "no player markets")
-        rows.append({"game": f"{away} @ {home}",
-                     "tip": tip.strftime("%Y-%m-%dT%H:%MZ") if tip else None,
-                     "pulled": _dt.datetime.fromtimestamp(mtime, _dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
-                     "books": len(books), "player_markets": len(mains), "ladders": len(ladders),
-                     "posted": said})
+        row = {"game": f"{away} @ {home}",
+               "tip": tip.strftime("%Y-%m-%dT%H:%MZ") if tip else None,
+               "pulled": _dt.datetime.fromtimestamp(mtime, _dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
+               "books": len(books), "player_markets": len(mains), "ladders": len(ladders),
+               "posted": said}
+        if mains:
+            row.update(sides(books, mains))
+        rows.append(row)
     rows.sort(key=lambda r: (r["tip"] or "9999", r["game"]))
     return rows[:MAX_ROWS]
+
+
+def sides(books: list, mains: set) -> dict:
+    """How many of a game's standard player props the books quoted on BOTH sides (an Over and an Under at one
+    number, at one book) and how many on one side only, and each book's own count: ``{"both_sides": n,
+    "one_side": n, "by_book": {book: {"both": n, "over_only": n, "under_only": n}}}``.
+
+    WHY (9 December 2026, the owner: college basketball "is not getting any most likely picks or game report
+    picks or parlays"). The 7am pull matched 113 of the college board's props to a book's quote and 15 of them
+    to a quote on both sides; a prop with no two-sided quote is "no real book price" to the board
+    (`nba_build.best_two_way`) and is never a pick. Whether the other 98 were the books posting one side or our
+    pairing losing the other could only be read on the box. A count of sides, never a number or its odds."""
+    props: dict = {}
+    by_book: dict = {}
+    for b in books:
+        name = str(b.get("title") or b.get("key") or "?")
+        for m in b.get("markets") or []:
+            market = str(m.get("key") or "")
+            if market not in mains:
+                continue
+            seen: dict = {}
+            for o in m.get("outcomes") or []:
+                who, point = o.get("description"), o.get("point")
+                side = str(o.get("name") or "").strip().lower()
+                if not who or point is None or side not in ("over", "under"):
+                    continue
+                try:
+                    seen.setdefault((str(who), float(point)), set()).add(side)
+                except (TypeError, ValueError):
+                    continue
+            tally = by_book.setdefault(name, {"both": 0, "over_only": 0, "under_only": 0})
+            for (who, _point), got in seen.items():
+                two = len(got) == 2
+                tally["both" if two else "over_only" if "over" in got else "under_only"] += 1
+                props[(who, market)] = props.get((who, market), False) or two
+    both = sum(1 for v in props.values() if v)
+    return {"both_sides": both, "one_side": len(props) - both,
+            "by_book": {k: v for k, v in sorted(by_book.items()) if any(v.values())}}
 
 
 def summary(rows: list[dict]) -> str:
@@ -95,5 +136,10 @@ def summary(rows: list[dict]) -> str:
         return "no paid prop pull in the last day"
     with_props = sum(1 for r in rows if r["player_markets"])
     ladders = sum(1 for r in rows if r["ladders"] and not r["player_markets"])
-    return (f"{len(rows)} game(s) bought: {with_props} with player props, {ladders} with ladders only, "
+    line = (f"{len(rows)} game(s) bought: {with_props} with player props, {ladders} with ladders only, "
             f"{len(rows) - with_props - ladders} with none")
+    both = sum(int(r.get("both_sides") or 0) for r in rows)
+    one = sum(int(r.get("one_side") or 0) for r in rows)
+    if both or one:
+        line += f"; {both} prop(s) quoted on both sides, {one} on one side only"
+    return line
