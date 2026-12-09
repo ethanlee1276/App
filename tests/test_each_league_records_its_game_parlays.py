@@ -247,6 +247,16 @@ def test_the_styles_are_written_for_it():
         assert cls in RECORD, cls
 
 
+def test_the_units_say_they_are_at_our_take_price():
+    """The December audit's section 11 (docs/QELLYS_FULL_AUDIT_PROMPT.md): "Parlay and SGPX units carry the 'graded at
+    our take price' label until real quotes back them." Every kind of ticket on the Record is graded at our fair
+    price for the whole ticket plus 5% (engine/gameparlays TAKE_EDGE) unless a book's price was logged."""
+    js = (ROOT / "web" / "js" / "record.js").read_text(encoding="utf-8")
+    body = js[js.index("function gpKindsHTML("):js.index("if (typeof document !== \"undefined\") document.addEventListener(\"click\"")]
+    assert "Units here are at our take price (our fair price for the whole ticket, plus" in body
+    assert "not a book’s quote: the hits are real" in body
+
+
 if __name__ == "__main__":
     fails = ran = 0
     for name, fn in sorted(globals().items()):

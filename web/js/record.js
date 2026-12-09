@@ -1417,7 +1417,9 @@ function gpKindsHTML(id, groups) {
         hit</span></div>
       ${groups.map((g) => head(g) + g[2].map(([sp, k, b]) => gpKindRowHTML(id, sp, k, b)).join("")).join("")}
     </div>
-    <p class="rec-gp-close">Tap a kind for its newest tickets, its legs by market and how each was made up.</p>`;
+    <p class="rec-gp-close">Tap a kind for its newest tickets, its legs by market and how each was made up.</p>
+    <p class="rec-gp-close" data-rec-take>Units here are at our take price (our fair price for the whole ticket, plus
+      5%), not a book’s quote: the hits are real; the units are what the tickets earn where a book pays that price.</p>`;
 }
 /* A tap on a kind opens its card and closes the one open before it; a tap on the open one closes it. The row stays
    under the finger: a card closing above it would otherwise pull it up the page. And a list's rows past its first
