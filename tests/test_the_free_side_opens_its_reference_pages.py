@@ -88,7 +88,8 @@ def test_alerts_gives_a_free_account_its_own_and_no_pick():
     assert 'isWalled() ? sections.join("") + memberLockHTML("Line moves and the desk are for members",' in alerts
     rows = ACCOUNT[ACCOUNT.index("const FL_ROWS = ["):ACCOUNT.index("];", ACCOUNT.index("const FL_ROWS = ["))]
     assert '["Alerts for your teams: kickoff, big moments, final scores", 1],' in rows
-    assert '["Game reports, matchups, line moves and pick alerts", 0],' in rows
+    # The pick alerts are a member's (since 9 December 2026 on their own row, the game reports on theirs).
+    assert '["Matchups, line moves and alerts when picks post", 0],' in rows
 
 
 # --- in a browser ----------------------------------------------------------------

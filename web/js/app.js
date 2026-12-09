@@ -19367,57 +19367,21 @@ const PLAN_FEATURES = [
   // to ALL of my Zeno's props and parlays"). Third, so the longer plans'
   // four-line summary carries it too. Paid for real: engine/zeno.PAID_BOARD.
   "All of Zeno’s props and parlays, posted as they are placed — verified on Pikkit",
-  "Daily picks, player props and parlay tickets",
-  "Line movement, line shopping and the price tape",
-  "The full fantasy suite — draft kit, mock draft, lineups, trades",
+  // EVERY PRODUCT BY ITS NAME (Ethan, 9 December 2026: the plans "need to include all the new shit like over under
+  // pages and sim games"). Each line a page the wall closes (app.js WALL_OPEN) or a key the gate keeps for members
+  // (engine/gate PAID_KEYS); the free side's own list is account.js FL_ROWS.
+  "Every pick: Most Likely, Edge, Over/Under and the long shots, every league",
+  "A report on every game, its parlays ranked on Best Parlays, and SGPX tickets across games",
+  "Sim Games: every game played 10,000 times before it starts",
+  "Every bet we post followed live, leg by leg",
+  "Player pages, matchups and game scripts",
+  "Line movement, line shopping, the price tape and bankroll tools",
+  "The fantasy draft kit, rankings and trade values",
   "Prediction markets and the meme-coin scanner",
-  "Injury board, weather, game scripts and matchups",
-  "Bet tracker, bankroll tools and your own record",
-  "Alerts, and the nightly summary",
+  "Alerts when picks post, and the nightly summary",
   "The members’ Discord",
 ];
 
-const FAQ = [
-  ["Can I cancel anytime?",
-   "Yes \u2014 one button on your account page, which opens Stripe\u2019s " +
-   "own portal. A plan you cancel runs to the date you have already paid " +
-   "through. Until you cancel, a subscription renews automatically at the " +
-   "end of each term, which is what a subscription is."],
-  ["What payment methods do you accept?",
-   "Checkout runs on Stripe. Card details are typed on Stripe\u2019s own " +
-   "page and never reach this server \u2014 we store a customer id and " +
-   "whether the subscription is active, and nothing else about the card. " +
-   "Which cards and wallets appear is decided there, not here."],
-  ["Is there a free trial?",
-   "No trial. There are no refunds either, so the honest answer is: do " +
-   "not pay until you are convinced. The Record page is free and always " +
-   "will be, and every pick is graded on it in public, wins and losses. " +
-   "Read that first \u2014 it is the only claim we make that you can check."],
-  ["What is the refund policy?",
-   "Payments are not refundable. Cancelling stops the next charge and you " +
-   "keep access to the end of the period you have already paid for, so " +
-   "nothing you have paid for is taken away \u2014 but money already paid " +
-   "stays paid. Start on the monthly plan if you are unsure; it is the " +
-   "smallest commitment we offer. Terms \u00a75 is the binding version."],
-  ["How do I get into the Discord?",
-   "Subscribe, then look at your account page \u2014 the invite is there. " +
-   "It is not on this page on purpose: a members\u2019 room whose link is " +
-   "public is not a members\u2019 room."],  ["What exactly am I paying for?",
-   "A model\u2019s estimates, published early enough to act on, and graded " +
-   "afterwards whether they were right or wrong. It is not betting advice " +
-   "and it is not a tip service."],
-  ["Do you guarantee I will win money?",
-   "No, and be suspicious of anyone who does. No model wins every night. " +
-   "Every number here is a probability, not a promise."],
-  // POINTS AT THE ACCOUNT PAGE, because the box that used to be on this
-  // one is gone (2026-09-09). It also draws the distinction the box was
-  // blurring: a code from us is free access and needs no card; a discount
-  // on a paid plan is Stripe's field on Stripe's page.
-  ["I have a code.",
-   "Enter it on your account page — it applies immediately and needs no " +
-   "card. A discount code for a paid plan is different: that one goes in " +
-   "on Stripe’s own page when you check out."],
-];
 
 /* THE ONLY NUMBERS ON THIS PAGE ABOUT HOW GOOD THE PRODUCT IS, and they
    come off the same record.json the free Record page renders. If the
@@ -19488,8 +19452,9 @@ function brandMarkHTML(size = 28) {
    the story all three now tell. */
 const FREE_VS_PLAN = "Free: the Record — every pick graded, wins and losses — every game live, the Pick of "
   + "the Day in every league, the standings, rosters, injuries, weather and playoff races, and the Lab’s "
-  + "summary of how well each model forecast past games. The plan adds tonight’s picks and prices on every "
-  + "board, our chances in the races, the Lab market by market, Ask Qellys, Zeno’s bets and the tools.";
+  + "summary of how well each model forecast past games. The plan adds every pick on every board — Most Likely, "
+  + "Edge, Over/Under, the long shots — the game reports with their parlays and SGPX tickets, Sim Games, every bet "
+  + "followed live, our chances in the races, the Lab market by market, Ask Qellys, Zeno’s bets and the tools.";
 
 function freeVsPlanHTML(cls = "") {
   return `<p class="free-vs-plan${cls ? ` ${cls}` : ""}">${escapeHtml(FREE_VS_PLAN)}</p>`;

@@ -1261,6 +1261,50 @@ function bestValuePlanId(plans) {
   return best ? best.id : "";
 }
 
+/* THE PLANS PAGE'S QUESTIONS (moved here from app.js on 9 December 2026: only this file reads them, through
+   faqFor below, and the first visit's budget needed the room for the plan's own list). */
+const FAQ = [
+  ["Can I cancel anytime?",
+   "Yes \u2014 one button on your account page, which opens Stripe\u2019s " +
+   "own portal. A plan you cancel runs to the date you have already paid " +
+   "through. Until you cancel, a subscription renews automatically at the " +
+   "end of each term, which is what a subscription is."],
+  ["What payment methods do you accept?",
+   "Checkout runs on Stripe. Card details are typed on Stripe\u2019s own " +
+   "page and never reach this server \u2014 we store a customer id and " +
+   "whether the subscription is active, and nothing else about the card. " +
+   "Which cards and wallets appear is decided there, not here."],
+  ["Is there a free trial?",
+   "No trial. There are no refunds either, so the honest answer is: do " +
+   "not pay until you are convinced. The Record page is free and always " +
+   "will be, and every pick is graded on it in public, wins and losses. " +
+   "Read that first \u2014 it is the only claim we make that you can check."],
+  ["What is the refund policy?",
+   "Payments are not refundable. Cancelling stops the next charge and you " +
+   "keep access to the end of the period you have already paid for, so " +
+   "nothing you have paid for is taken away \u2014 but money already paid " +
+   "stays paid. Start on the monthly plan if you are unsure; it is the " +
+   "smallest commitment we offer. Terms \u00a75 is the binding version."],
+  ["How do I get into the Discord?",
+   "Subscribe, then look at your account page \u2014 the invite is there. " +
+   "It is not on this page on purpose: a members\u2019 room whose link is " +
+   "public is not a members\u2019 room."],  ["What exactly am I paying for?",
+   "A model\u2019s estimates, published early enough to act on, and graded " +
+   "afterwards whether they were right or wrong. It is not betting advice " +
+   "and it is not a tip service."],
+  ["Do you guarantee I will win money?",
+   "No, and be suspicious of anyone who does. No model wins every night. " +
+   "Every number here is a probability, not a promise."],
+  // POINTS AT THE ACCOUNT PAGE, because the box that used to be on this
+  // one is gone (2026-09-09). It also draws the distinction the box was
+  // blurring: a code from us is free access and needs no card; a discount
+  // on a paid plan is Stripe's field on Stripe's page.
+  ["I have a code.",
+   "Enter it on your account page — it applies immediately and needs no " +
+   "card. A discount code for a paid plan is different: that one goes in " +
+   "on Stripe’s own page when you check out."],
+];
+
 /* The FAQ as this reader should see it.
    ---------------------------------------------------------------------
    `FAQ` above is the no-trial wording and stays the base, because the
@@ -1819,6 +1863,20 @@ function paywallHTML(rec, status) {
         "Every prop and parlay Zeno places at FanDuel, DraftKings and theScore Bet — the pick, the book, the price taken and the stake — posted the moment it is placed. Every one is verified on Pikkit, synced from Zeno’s sportsbooks: check the record there before you pay.")}
       ${feature("🎯", "Picks and props",
         "Daily best bets, player props and parlay tickets across every sport we cover, each with the arithmetic that produced it.")}
+      ${feature("🥇", "Most Likely",
+        "Every pick on one board, tiered by its chance — Top pick, Strong, Worth a look — with the price each one needs.")}
+      ${feature("⚖️", "Over/Under",
+        "Our side of every game total and player line, the chance behind it and the book that has it, a page per league.")}
+      ${feature("📋", "Game reports and Best Parlays",
+        "A report on every game — the matchup, our picks and its parlays — with every report’s tickets ranked best to worst on Best Parlays.")}
+      ${feature("🧩", "SGPX parlays",
+        "Tickets that join the best legs across games, each marked for whether FanDuel and DraftKings take it.")}
+      ${feature("🎲", "Sim Games",
+        "Every game played 10,000 times before it starts, play by play: the score, how it gets there and each player’s numbers.")}
+      ${feature("🚀", "Long shots",
+        "Anytime touchdowns, first baskets, double-doubles and goal scorers, priced on opportunity, not hype.")}
+      ${feature("📡", "Every bet, live",
+        "Every bet we post followed as it happens, leg by leg: the game reports, SGPX, Most Likely, Over/Under, long shots and Edge.")}
       ${feature("📊", "The model, shown working",
         "Projections, matchup reads and the step-by-step chain from a player’s baseline to the number on the card.")}
       ${feature("🏆", "The full fantasy suite",
@@ -3014,9 +3072,18 @@ const FL_ROWS = [
   ["The Lab — how well each model forecast past games", 1],
   ["Every other pick tonight — props, parlays, the whole board", 0],
   ["Most Likely — every pick, tiered by its chance", 0],
+  // EVERY PRODUCT BY ITS NAME (Ethan, 9 December 2026: "include all the new shit like over under pages and sim
+  // games"). Each a page the wall closes (app.js WALL_OPEN) or keys the gate keeps for members (engine/gate).
+  ["Over/Under — our side of every total and player line", 0],
+  ["Game reports — each game’s picks and parlays, Best Parlays ranked", 0],
+  ["SGPX — parlays built from the best legs across games", 0],
+  ["Sim Games — every game played 10,000 times before it starts", 0],
+  ["Long shots — touchdowns, first baskets, double-doubles, goal scorers", 0],
+  ["Every bet we post, followed live, leg by leg", 0],
+  ["Player pages — his games, his lines, our read", 0],
   ["Ask Qellys, the AI, on any team or player", 0],
   ["Zeno’s bets as they are placed, verified on Pikkit", 0],
-  ["Game reports, matchups, line moves and pick alerts", 0],
+  ["Matchups, line moves and alerts when picks post", 0],
   ["The members’ Discord", 0],
 ];
 

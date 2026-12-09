@@ -156,7 +156,9 @@ def test_the_page_locks_the_report_for_a_free_account():
     wall_open = wall_open[:wall_open.index("];")]
     assert '"reportpicks"' not in wall_open, "Report Picks is a member's page"
     account = (ROOT / "web" / "js" / "account.js").read_text(encoding="utf-8")
-    assert '["Game reports, matchups, line moves and pick alerts", 0],' in account, "the sign-up's table: members"
+    # Its own row since 9 December 2026, with the parlays Best Parlays ranks.
+    assert '["Game reports — each game’s picks and parlays, Best Parlays ranked", 0],' in account, \
+        "the sign-up's table: members"
     assert 'reportpicks: ["Game reports are for members",' in account
     assert "Members read every report before the game." in account
 
