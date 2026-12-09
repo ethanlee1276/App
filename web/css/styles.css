@@ -1549,7 +1549,7 @@ input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.12); }
   container-type: inline-size; }
 .form-tile .k, .form-tile .v { white-space: nowrap; overflow: hidden; }
 .form-tile { min-width: 0; background: var(--fill-subtle); border: var(--hairline) solid transparent; border-radius: var(--radius-sm); padding: 8px 3px; text-align: center; }
-.form-tile .k { font-size: var(--fs-2xs); color: var(--text-mute); text-transform: uppercase; letter-spacing: .4px; }
+.form-tile .k { font-size: min(var(--fs-2xs), 3.2cqi); color: var(--text-mute); text-transform: uppercase; letter-spacing: .4px; }
 .form-tile .v { font-size: min(var(--fs-xl), 4.6cqi); font-weight: 800; margin-top: 2px; }
 
 .profile-spark { padding: 0 14px 6px; }

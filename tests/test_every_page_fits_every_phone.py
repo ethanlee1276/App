@@ -113,6 +113,17 @@ def test_the_signed_out_desktop_bar_gives_way_and_the_page_holds_a_screen():
     assert "@media (max-width: 760px) { main { min-height" not in css
 
 
+def test_the_form_tiles_season_label_fits_the_smallest_phone():
+    # "SEASON" was cut off in a player page's five form tiles at 320 px (docs/VISUAL_AUDIT_2026-12.md, Open): five
+    # tiles share the row and the label never shrank. It now shrinks with its row (the tiles are a size container,
+    # cqi) and only below its own size, so every wider screen draws it as before; measured 9 December: 41 px of label
+    # in a 38 px tile at 9.4 px, fitting at 3.2cqi (8.4 px at 320), and the sweep's clipped check came back clean.
+    css = (ROOT / "web" / "css" / "styles.css").read_text(encoding="utf-8")
+    assert ".form-tile .k { font-size: min(var(--fs-2xs), 3.2cqi);" in css
+    i = css.index(".form-tiles {")
+    assert "container-type: inline-size;" in css[i:i + 200], "cqi needs the row to be the size container"
+
+
 def test_in_a_browser_every_pinned_page_fits_and_the_top_bar_takes_a_thumb():
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("      (skipped: set QB_BROWSER_TESTS=1)")
