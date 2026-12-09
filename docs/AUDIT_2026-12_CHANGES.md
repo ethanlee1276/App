@@ -35,17 +35,17 @@ paywall were not touched.
 | 6. Pick of the Day | docs/POTD_AUDIT_2026-12.md (37-39, −6.64u). The Likely Pick of the Day is in shadow beside it (S1: 2 won, 1 lost so far). | The owner said yes (9 December): it switches when S1's test passes at 120 settled picks (3 so far). |
 | 7. Sim Games and reports | docs/SIMS_REPORTS_AUDIT_2026-12.md. H5 and H6 read. The self-check reads the report picks, their parlays, the SGPX and the sim. Every report opens on how its kinds of read have done. The heartbeat counts each board's contradictions. Every Sim Game says how each pick loses (H20). Hockey's ice-time width is read on new games (77.5% inside the range, 54% before). A night with no board still grades last night's sims. | Measured and left: the NFL sims' 6-12 third-down touchdown gap (about 0.04 a team-game) and first-half field goals (0.82 against 0.75). College basketball's sit draw gets its read at 40 games (18 now, re-read 11 Dec). Hockey's line matchups are not adopted (re-read weekly). |
 | 8. Methods | docs/METHODS_2026-12.md: H11 to H18 registered. All eight first halves are built as read-only box reads: shrinkage, residual, scripts, blend, closes, newslag, ratings, and the alt rung's shadow log. | Every read waits on 00w. A second half is built only where its first half shows something. |
-| 9. New things | Ideas scored by value per unit of work. Built: Ask the record, the safer line, what the models learned this week, your edge map, a slipping leg's alert, the owner's social kit, and how a pick loses. Ideas 6 and 9 turned out to be built already. | Idea 2, the What-if Sim: the owner said yes to the box's idle lane (NBA first), not built yet. Idea 5 waits on H6, idea 8 on H15, and idea 3 is unscored. |
+| 9. New things | Ideas scored by value per unit of work. Built: Ask the record, the safer line, what the models learned this week, your edge map, a slipping leg's alert, the owner's social kit, and how a pick loses. Ideas 6 and 9 turned out to be built already. | Idea 2, the What-if Sim: the owner said yes to the box's idle lane (NBA first); its first number, the line a sitting regular moves, is a box read (`homecheck.py sits`, 9cc45302), and the games themselves are built once it reads. Idea 5 waits on H6, idea 8 on H15, and idea 3 is unscored. |
 | 10. Data | docs/DATA_CANDIDATES_2026-12.md, each candidate with its terms. The two that need nothing new are built as reads: `altitude` and `crews`. | The reads wait on 00w. The owner said yes to all four (9 December): FTN's charting is read already (since 28 September; its test again in 00x); college football's talent and recruiting run in the college build on the key we hold, its held-out read next off-season; the NBA's referees wait on `crews`; the prediction markets' props wait on a listing read. |
 | 11. Truth on the site | Each product page leads with its own line in the Record's words. Parlay and SGPX units say "at our take price" everywhere. A line under 100 settled says how far one standard error swings it. The UFC page leads with its record line. | Nothing built is open. The Record split by tab is in section 3. |
 | Reporting back | docs/AUDIT_2026-12_REPORT.md, docs/AUDIT_2026-12_PLAN.md and docs/RUN_NEXT.md were kept current all night, and this file was added. | The box paste. |
 
 ## 2. What still needs doing
 
-As of 9 December 15:50Z, after the owner's decisions (every one a yes) and the afternoon's requests (section 3's
-last list).
+As of 9 December 17:30Z, after the owner's decisions (every one a yes), the afternoon's requests and the evening's
+report that college basketball gets no picks (section 3's last two lists).
 
-1. **The single next item: the box paste.** docs/RUN_NEXT.md 00v (4 commands), 00w (19), 00x (1, FTN's charting
+1. **The single next item: the box paste.** docs/RUN_NEXT.md 00v (4 commands), 00w (21), 00x (1, FTN's charting
    again with this season held out) and 00y (1, why the ten old MLB picks are open). Each is one read-only line that takes seconds to a minute. The owner's desk
    shows them with a Copy button under "Commands waiting for you". Every measured claim in the plan reads from them.
 2. **Built, and switching on by itself when its test passes:** H8 (the one board's picks priced above our number sit
@@ -58,7 +58,9 @@ last list).
    runs on the box).
 4. **Approved, not built today:** the prediction markets' player props (a listing read, Kalshi's developer agreement
    read whole first); the NBA's referee crews (after `crews` in 00w says yes); idea 2's What-if Sim on the box's idle
-   lane (NBA first); MLB's rules behind a switch each (the off-season job before spring); collegefootballdata's
+   lane (NBA first), whose first number is now a box read (`homecheck.py sits`, 00w step 1130: what the close does
+   to a team the first night one of its top three sits), since the sims play each side to its line and the NFL's
+   if-he-sits game moves its line by the quarterback study's measured 3 points; MLB's rules behind a switch each (the off-season job before spring); collegefootballdata's
    talent and recruiting already run in the college build on the key we hold (cfb_build.attach_talent; the heartbeat
    shows its step), and the registered read (weeks 1 to 4 margin error, 2022 to 2025, with and without) is next
    September's job, written before then.
@@ -71,7 +73,19 @@ last list).
    matchups (weekly); the NBA's sim total at 500 games.
 8. **Two checks scheduled in this session:** 10 December 13:40Z checks that every pick settled on 9 December names
    FanDuel or DraftKings. 11 December 14:20Z covers college basketball's 40-game read and a no-board night's grading.
-9. **Fixed the same afternoon:** the Edge page's desktop layout shift under a throttled load (0.26, two loads in
+9. **College basketball (the owner, 9 December: "not getting any most likely picks or game report picks or
+   parlays").** Measured on the live board, nothing broken: every pick there comes from a player prop with a price on
+   both sides, and the paid pull prices 8 games (the month's plan). At 7 AM the books had player props on 4 of the 7
+   games it bought and 15 props priced both ways: 3 Most Likely picks. At noon, 5 of 7 and 55: 12 Most Likely and 5
+   Edge. Of those 55, all 28 points props were turned down for their market's rank (the walk's figure, under 0.60: a
+   trailing-average line with no context), 12 under the likelihood floor and 7 not at FanDuel or DraftKings. The
+   parlays and SGPX post 90 minutes before each tip, by design. Built: H24 (5bc470e6) puts college points on Most
+   Likely by itself once their own forward record at the books' prices beats the break-even, at 150 decided rows from
+   10 December (`homecheck.py livebar`); the board now counts each bought game's props quoted on both sides and on one,
+   by book, and names the games the pull dropped (57b8a5bb). Left, each the owner's call: more college games a pull
+   (8 now; the plan says ten would be 91% funded in December), and an earlier evening pull for college (the 6 PM pull
+   lands after a 7 PM tip's tickets post at 5:30).
+10. **Fixed the same afternoon:** the Edge page's desktop layout shift under a throttled load (0.26, two loads in
    three, with the new chart and the old alike): its placeholders stood in the grid while its picks land in the box
    above it; 0.0008 to 0.0012 after (99c948fd). **Measured and left, each with its reason in its doc:** the NFL sims' third-down gap and first-half field goals (SIM_DATA_AUDIT); the settle pass's parlays and
    first-scorer phases, and the Record by tab (SPEED); a desktop NHL deck at boot (tried, measured no different,
@@ -312,6 +326,15 @@ decisions, yes ("I say yes to everything if you think everything improves the si
 * `4bc5cc78` 9 Dec 15:43Z: A phone on its side reaches the picks: a short screen wears the board's phone layout and the art stands aside
 * `4be435c6` 9 Dec 15:46Z: A game page on a phone opens on its jump row: the markets' two panels come after it, in a card of their own
 * `99c948fd` 9 Dec 16:07Z: The Edge page's placeholders stand where its picks land: a throttled desktop load no longer jumps 0.26
+
+### The evening: college basketball and the What-if Sim (3)
+
+The owner, 9 December: "NCAA college basketball is not getting any most likely picks or game report picks or parlays
+or any of that, so go fix that as well." Measured first (section 2, item 9), then:
+
+* `57b8a5bb` 9 Dec 17:15Z: Each bought game's prop menu counts its props quoted on both sides and on one, and the board names the events the pull dropped
+* `5bc470e6` 9 Dec 17:23Z: H24: college basketball's points join Most Likely when their own forward record beats the price
+* `9cc45302` 9 Dec 17:26Z: The What-if Sim's first number: what the close does to a basketball team when one of its top three sits
 
 ### Not this session: the nightly code-health run, merged (1)
 

@@ -12,7 +12,16 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (15:50Z, newest): ONE MORE READ-ONLY COMMAND, 00y: why the season's ten open MLB picks are still open, before you void them. 00v, 00w and 00x stand as below. Your eleven yeses, as built:
+9 December (17:30Z, newest): TWO MORE READ-ONLY COMMANDS, both in 00w: `homecheck.py livebar` (step 1129) and
+`homecheck.py sits` (step 1130). College basketball, which you said gets no picks: nothing is broken, the supply is
+thin. Every pick there comes from a player prop the books price both ways; the pull buys 8 games; at 7 AM the books
+had 15 such props (3 Most Likely picks), at noon 55 (12 Most Likely, 5 Edge), and every college points prop is turned
+down for its market's rank. H24 now puts college points on Most Likely by itself once their own record at the books'
+prices beats break-even over 150 decided rows from 10 December (livebar shows where it stands). The board also counts
+each bought game's props quoted on one side and on both, by book. `sits` is the What-if Sim's first number: what the
+close does to a team the first night one of its top three sits; the games are built once it reads.
+
+9 December (15:50Z): ONE MORE READ-ONLY COMMAND, 00y: why the season's ten open MLB picks are still open, before you void them. 00v, 00w and 00x stand as below. Your eleven yeses, as built:
 H8 and H9 switch themselves on when their tests pass (`homecheck.py withinfirst` and `homecheck.py tickets` in 00w
 now also say each switch's state, and the heartbeat's learn verdicts show "H8 tiers" and "H9 class"). S1 and S5
 switch when theirs pass (S1 3 of 120 settled). The five taste items are on the site: section titles in one size, the

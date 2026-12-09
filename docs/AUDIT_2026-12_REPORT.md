@@ -287,7 +287,14 @@ the site"). Where each stands at 15:50Z:
   runs again with this season held out (RUN_NEXT 00x). College football's talent and recruiting run in the college
   build on the key we hold; their held-out read is next off-season's. The NBA's referees wait on `crews` (00w). The
   prediction markets' props wait on a listing read.
-* Idea 2, the What-if Sim on the idle lane (NBA first): not built yet.
+* Idea 2, the What-if Sim on the idle lane (NBA first): its first number is a box read now (`homecheck.py sits`,
+  9cc45302: what the close does to a team the first night one of its top three sits); the games are built once it
+  reads, as the NFL's if-he-sits game was built on the quarterback study.
+* College basketball (the owner's report that evening): nothing broken, a thin supply. Every pick comes from a player
+  prop priced both ways, the pull buys 8 games, and the books post college props through the day: 15 such props at
+  7 AM, 55 at noon (12 Most Likely, 5 Edge). Every points prop is turned down for its market's rank; H24 (5bc470e6)
+  lets college points onto Most Likely by itself once 150 decided rows from 10 December beat their prices
+  (`homecheck.py livebar`). More games a pull and an earlier evening pull are the owner's (credits and timing).
 * H9: its new class check runs in shadow from 9 December (4420f8fc) and switches the page when its test passes.
 * The five taste items: done (4f426081, 46c96372, 87a6807f, 4bc5cc78, 4be435c6; DESIGN_QUEUE has each one's numbers).
 * MLB's per-rule switches: the off-season job, as planned.
