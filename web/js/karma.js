@@ -96,6 +96,12 @@ function karmaNote(k) {
   if (k.up) krLevelUp(k.level);
 }
 
+// The level-up card goes, the page and the keys handed back first (keysHold's release, before it leaves the page).
+function krUpGone(up) {
+  if (!up) return;
+  if (up._let) up._let();
+  up.remove();
+}
 function krLevelUp(level) {
   let seen = 0;
   try { seen = Number(localStorage.getItem(KR_SEEN_KEY) || 0); } catch (e) { seen = 0; }
@@ -115,7 +121,11 @@ function krLevelUp(level) {
       <div class="kr-up-row"><button type="button" class="kr-btn" data-kr="up-close">Nice</button>
         <button type="button" class="kr-btn ghost" data-kr="share">Share</button></div></div>`;
   document.body.appendChild(host);
-  host.querySelector(".kr-btn").focus({ preventScroll: true });
+  /* The keys stay on the card until it goes and then go back where they were (app.js keysHold, 9 December 2026: the
+     site's sheets each let Tab walk on into the page under them); without the helper they start on Nice all the same. */
+  const nice = host.querySelector(".kr-btn");
+  if (typeof keysHold === "function") host._let = keysHold(host, nice);
+  else nice.focus({ preventScroll: true });
   if (!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) {
     const hues = ["var(--brand)", "var(--good)", "var(--sky)", "var(--bad)", "var(--warn)", "var(--brand-2)"];
     const rnd = (a, b) => Math.round(a + Math.random() * (b - a));
@@ -713,7 +723,7 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   const act = b.dataset.kr;
   if (act === "open") { e.preventDefault(); krOpenTab(); return; }
-  if (act === "up-close") { const up = b.closest(".kr-up"); if (up) up.remove(); return; }
+  if (act === "up-close") { krUpGone(b.closest(".kr-up")); return; }
   if (act === "share") { krShare(b); return; }
   if (act === "month-share") { krMonthShare(b); return; }
   if (act === "month-open") { e.preventDefault(); KR.toMonth = true; krOpenTab(); return; }
@@ -750,6 +760,5 @@ document.addEventListener("change", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  const up = document.querySelector(".kr-up");
-  if (up) up.remove();
+  krUpGone(document.querySelector(".kr-up"));
 });
