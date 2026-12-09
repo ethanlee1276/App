@@ -1010,6 +1010,104 @@ SWEEP_FOOT = r"""async () => {
   return {foot: `${last.tagName.toLowerCase()} ends ${Math.round(lb - top)}px under the bar`};
 }"""
 
+#: THE KEYBOARD (the brief's "invisible focus states and keyboard traps"). Before the first key: every element a key can
+#: reach, with how it looks unfocused (its own paint, its ::before and ::after, its parent's), kept by element. Then
+#: Tab, one key at a time (`_keys`): the focused element must look different from its unfocused self (a ring, a
+#: shadow, a fill, an underline), must be something a reader can see, and Tab must move on. Transitions are finished
+#: before each look, so a ring that fades in is read at its end.
+SWEEP_KEYS_PREP = r"""() => {
+  const look = (el) => {
+    const p = (s) => [s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 1 ? `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} ${s.outlineOffset}` : '-',
+      s.boxShadow, s.backgroundColor, s.backgroundImage, s.borderTopColor, s.borderBottomColor, s.borderLeftColor,
+      s.borderBottomWidth, s.color, s.textDecorationLine, s.textDecorationColor, s.filter, s.opacity, s.transform].join('|');
+    const pe = (ps) => { const s = getComputedStyle(el, ps); return s.content && s.content !== 'none' ? p(s) : ''; };
+    return [p(getComputedStyle(el)), pe('::before'), pe('::after'), el.parentElement ? p(getComputedStyle(el.parentElement)) : ''].join('#');
+  };
+  window.__qbLook = look;
+  // INSTANTLY: the site scrolls smoothly, and a control read mid-glide would read as off the screen when the browser
+  // is on its way to it (the foot check's lesson). Inline, so it beats the stylesheet.
+  document.documentElement.style.scrollBehavior = 'auto'; document.body.style.scrollBehavior = 'auto';
+  for (const a of document.getAnimations()) { try { a.finish(); } catch (e) {} }
+  window.__qbWas = new WeakMap();
+  const sel = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, iframe, [tabindex], [contenteditable="true"]';
+  // REACH: what Tab can land on, a radio group once (Tab enters a group at one of its buttons).
+  let reach = 0; const groups = new Set();
+  for (const el of document.querySelectorAll(sel)) {
+    window.__qbWas.set(el, look(el));
+    const r = el.getBoundingClientRect();
+    if (el.type === 'radio' && el.name) { if (groups.has(el.form + el.name)) continue; groups.add(el.form + el.name); }
+    if (el.tabIndex >= 0 && !el.disabled && !el.closest('[inert]') && r.width >= 1 && r.height >= 1
+        && (!el.checkVisibility || el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}))) reach += 1;
+  }
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  return reach;
+}"""
+
+SWEEP_KEYS_STEP = r"""() => {
+  for (const a of document.getAnimations()) { try { a.finish(); } catch (e) {} }
+  let el = document.activeElement;
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  if (!el || el === document.body || el === document.documentElement) return {at: ''};
+  const tag = (e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].slice(0, 2).map((c) => '.' + c).join('');
+  const path = []; for (let e = el; e && e !== document.body && path.length < 3; e = e.parentElement) path.unshift(tag(e));
+  if (!window.__qbIds) { window.__qbIds = new WeakMap(); window.__qbNext = 0; }
+  let id = window.__qbIds.get(el); if (id === undefined) { id = window.__qbNext++; window.__qbIds.set(el, id); }
+  const was = window.__qbWas && window.__qbWas.get(el);
+  // ON THE SCREEN once the browser has brought it there: a scroller that glides is finished here; a control parked
+  // off the page (left: -9999px) or clipped away stays where it is, and that is the finding.
+  const onScreen = () => { const r = el.getBoundingClientRect();
+    return r.width >= 1 && r.height >= 1 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth; };
+  if (!onScreen()) el.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'});
+  const seen = onScreen() && (!el.checkVisibility || el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}));
+  const frame = el.tagName === 'IFRAME';
+  return {at: path.join(' > '), id, ring: was === undefined || frame ? null : was !== window.__qbLook(el), seen, frame,
+          modal: !!document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])')};
+}"""
+
+#: Keys pressed on a page: enough to cross the top bar, the league row and the first screen of a page.
+SWEEP_KEYS = 40
+
+
+def keys_verdict(steps: list, reach: int) -> dict:
+    """What the Tab walk found: controls with no sign of focus, focus on something no one can see, and a trap (Tab
+    stuck on one control, or circling a few while the page has more and no dialog is open). A dialog keeps the keys
+    inside it on purpose, and a frame's own controls all read as the frame, so neither is judged for a trap."""
+    unringed, unseen, trap = [], [], ""
+    first: dict = {}
+    for i, s in enumerate(steps):
+        at = s.get("at")
+        if not at:                      # the page itself: a lap is complete, start counting again
+            first.clear()
+            continue
+        if s.get("ring") is False and at not in unringed:
+            unringed.append(at)
+        if s.get("seen") is False and at not in unseen:
+            unseen.append(at)
+        sid = s.get("id")
+        if not (trap or s.get("modal") or s.get("frame")):
+            if i >= 1 and reach > 1 and steps[i - 1].get("at") and steps[i - 1].get("id") == sid:
+                trap = f"Tab stays on {at}"
+            elif sid in first:
+                circle = {steps[j].get("id") for j in range(first[sid], i) if steps[j].get("at")}
+                if len(circle) < reach:
+                    trap = (f"Tab circles {len(circle)} control(s) from {at} and never reaches the other "
+                            f"{reach - len(circle)}")
+        first.setdefault(sid, i)
+    return {"focus": unringed[:8], "unseen_focus": unseen[:8], "trap": trap}
+
+
+def _keys(page, presses: int = SWEEP_KEYS) -> dict:
+    """Walk the page with the Tab key and judge it (keys_verdict)."""
+    reach = page.evaluate(SWEEP_KEYS_PREP)
+    if not reach:
+        return {"focus": [], "unseen_focus": [], "trap": "", "keys": 0}
+    steps = []
+    for _ in range(min(presses, reach + 3)):
+        page.keyboard.press("Tab")
+        steps.append(page.evaluate(SWEEP_KEYS_STEP))
+    return dict(keys_verdict(steps, reach), keys=len(steps))
+
+
 SWEEP_MEMBER = {"paywall": True, "entitled": True, "signed_in": True, "email": "member@example.com",
                 "plan": "monthly", "status": "active"}
 SWEEP_VISITOR = {"paywall": True, "entitled": False, "signed_in": False}
@@ -1166,6 +1264,8 @@ def _sweep_page(browser, port, job, data_dir=None, shots=None, engine: str = "ch
             page.screenshot(path=str(slot / f"{job['device']}-{job['theme']}-{job['auth']}.jpg"), type="jpeg",
                             quality=55, scale="css")
         row.update(page.evaluate(SWEEP_FOOT))
+        if not touch:                                          # the keyboard: a desktop's reader
+            row.update(_keys(page))
     except Exception as exc:                                   # noqa: BLE001
         row["crash"] = f"{type(exc).__name__}: {exc}"[:200]
     finally:
@@ -1198,10 +1298,13 @@ SWEEP_FINDINGS = (
     ("overflow", "high", "the page is wider than the screen"),
     ("tables", "high", "a table runs past the screen with no scroller of its own"),
     ("foot", "high", "the tab bar covers the last of the page"),
+    ("trap", "high", "the keyboard is trapped: Tab stays put or circles a few controls"),
     ("images", "medium", "an image failed to load"),
     ("errors", "medium", "the page threw an error"),
     ("failed", "medium", "a file the page asked for is missing"),
     ("clipped", "medium", "text is cut off with no ellipsis"),
+    ("focus", "medium", "a control shows no sign of focus when the keyboard reaches it"),
+    ("unseen_focus", "medium", "the keyboard's focus lands on something no one can see"),
     ("leaks", "medium", "an emoji, markup or a value that never arrived is printed on the page"),
     ("faint", "medium", "an icon or picture is nearly the colour of its ground (under 1.5:1)"),
     ("cls", "medium", "the layout shifts as data lands (CLS over 0.1)"),
