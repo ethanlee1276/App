@@ -12,7 +12,13 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (05:25Z, newest): THREE MORE READ-ONLY COMMANDS in 00w, the bug scan (`python3 -m engine.bugscan --hours
+9 December (11:00Z, newest): NOTHING NEW TO RUN; 00v and 00w stand as below. New on the site, nothing to run: the
+settle pass waits when nothing it reads has moved (each pass says why in the heartbeat, chores.settle.phases.grade_why:
+203 of 220 sampled passes had graded nothing, 26 to 75 s each); the football board a phone downloads leaves out every
+priced player's logs, half its bytes, and his page asks for his own; the first visit's tour holds the keys like every
+sheet. Hockey's ice time read on the games since its width was set: 77.5% of real lines inside the range (54% before).
+
+9 December (05:25Z): THREE MORE READ-ONLY COMMANDS in 00w, the bug scan (`python3 -m engine.bugscan --hours
 24`: every fit store not refitted in 35 days, and the sim build's warnings) and the boards against themselves
 (`engine.contradictions` for college basketball, the NBA and the NFL: the picks the heartbeat counts as contradicting
 the board's own numbers), and `crossed` (H23: whether the picks posted against their own projection win less above
