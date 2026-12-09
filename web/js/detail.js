@@ -2413,6 +2413,12 @@ function renderGamePage() {
   const shown = props.filter((r) => (state.gameShowAll ? true : r._ok));
   // A college game still to tip whose props the pull does not buy: how many it bought (0 otherwise).
   const unbought = props.length ? 0 : unboughtCollege(g);
+  /* A LOCKED BOARD'S PROPS ARE PRICED, NOT ABSENT (9 December 2026). A reader without the subscription gets the
+     board with its props taken out (`locked.recommendations` their count), and every game's Edge picks then said
+     "No prop prices for this game yet" and "Books usually post them on game day" beside priced props: the
+     section says what the page's other locked sections say. An unbought college game keeps its own words, which
+     are true for every reader. */
+  const propsLocked = !props.length && !unbought && !!((state.data || {}).locked || {}).recommendations;
   const liveBets = (state.data.game_bets || [])
     .map((b) => ({ ...b, _ok: passesGameBet(b) }))
     .filter((b) => b.home === g.home && b.away === g.away);
@@ -2841,6 +2847,8 @@ function renderGamePage() {
         <div class="section-title">Edge picks · this game
           <span class="sub">— ${plural(shown.length, "prop", "props")} that clear the edge bar; tap one for the full card</span></div>
         <div class="card" style="padding:0">${shown.map(edgePropRow).sort((a, b) => b.ev - a.ev).map(edgeRowHTML).join("")}</div>`
+      : propsLocked ? `<div class="card ms-locked"><b>Edge picks</b> — the player props we price against the books,
+          our chance on each and the ones that clear the edge bar, are part of the subscription.</div>`
       : `<div class="empty-slate"><div class="es-icon">${icon("target", 30)}</div>
           ${/* One thing said once (2026-11-18): with no prices posted there was
                 nothing to filter, so "no props clear the filters" over "books
