@@ -2449,8 +2449,15 @@ function toggleTheme() {
    land: a placeholder of the wrong size is a layout shift with extra
    steps. */
 function showSkeleton() {
+  // THE PLACEHOLDERS STAND WHERE THE PICKS LAND (9 December 2026). The Edge page's picks are drawn into #best-bets
+  // (renderBestBets, after the record), and the grid under it (#cards) ends empty on a board whose picks the box
+  // carries. With the placeholders in the grid, the box landing above pushed 936 px of them off the screen: 0.26 of
+  // layout shift on a throttled desktop, two loads in three. The box holds them now, and the grid starts empty.
+  const bb = document.getElementById("best-bets");
+  if (bb) bb.innerHTML = `<div class="cards" aria-hidden="true">${
+    Array.from({ length: 6 }, () => `<div class="skeleton-card"></div>`).join("")}</div>`;
   const host = document.getElementById("cards");
-  if (host) host.innerHTML = Array.from({ length: 6 }, () => `<div class="skeleton-card"></div>`).join("");
+  if (host) host.innerHTML = "";
   const strip = document.getElementById("games");
   if (strip && !strip.children.length)
     strip.innerHTML = Array.from({ length: 5 }, () =>
