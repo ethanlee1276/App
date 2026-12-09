@@ -368,7 +368,7 @@ or any of that, so go fix that as well." Measured first (section 2, item 9), the
 * `b187ef4c` 9 Dec 18:59Z: H25 reads a season's first four weeks by the calendar: the backfilled seasons keep no week number
 * `8429a3ef` 9 Dec 19:06Z: A locked board's Edge picks say they are part of the subscription, not that no prices exist
 
-### The night: the 00v to 00y paste, read and fixed (8)
+### The night: the 00v to 00y paste, read and fixed (11)
 
 The owner pasted every read in 00v to 00y. Each was read against its bar (the report's section 0). Four were measuring
 the wrong thing, one crash had reached a phone, and the bug scan and the grading check named the rest:
@@ -381,6 +381,13 @@ the wrong thing, one crash had reached a phone, and the bug scan and the grading
 * `b6fa0aff` 9 Dec 23:05Z: A stuck prop the settler holds is named as held, with the game holding it, never "gradeable now" (the 116 MLB picks)
 * `b1a3afd8` 9 Dec 23:07Z: The three files the box writes beside the databases are ignored, as the self-update asked
 * `0a0486ee` 9 Dec 23:07Z: A basketball injury board that answers with nobody on it is read, not "unreadable"
+
+Then the paste's own consequences: its verdicts written into the report (section 0), the register, the changes log
+and RUN_NEXT 00z, and H16's second half, built because its first half showed a window in the NBA:
+
+* `b4067650` 9 Dec 23:13Z: The 00v to 00y paste, read against every bar: the report's section 0, the register, the changes log and 00z
+* `cad33c9c` 9 Dec 23:18Z: H16's second half: the NBA's teammate picks posted inside the news window, against those after the move
+* `0d62d275` 9 Dec 23:18Z: H16's second half registered in the plan, the methods, the report and the home docs; 00z runs newslag too
 
 ### Not this session: the nightly code-health run, merged (1)
 
