@@ -42,7 +42,10 @@ RAW = {
                                 "net_units": 2.10}},
     "overunder_by_sport": {"nhl": {"settled": 0, "open": 4, "net_units": 0}},
     "by_sport": {"nhl": {"pooled": {"edge": {"settled": 40, "win_rate": 0.5, "said": 0.55, "breakeven": 0.52,
-                                             "net_units": -1.0}}}},
+                                             "net_units": -1.0}}},
+                 "ufc": {"overall": {"settled": 46, "wins": 18, "win_rate": 0.391304347826087,
+                                     "breakeven": 0.355965940537596, "said": 0.4272, "units_staked": 11.31,
+                                     "net_units": 2.03}}},
     "longshots": {"by_sport": {"nhl": {"n": 410, "w": 50, "net_u": 12.5, "said": 0.131, "breakeven": 0.118}}},
     "game_parlay_record": {"nhl": {"two": {"graded": 393, "wins": 185, "chance": 0.471, "net_units": 23.45},
                                    "three": {"graded": 424, "wins": 147, "chance": 0.316, "net_units": 61.96},
@@ -135,16 +138,32 @@ def test_the_line_in_the_records_language_and_the_losing_note():
     assert sgpx.startswith("<b>SGPX parlays, NHL:</b> hit 28.9% · we said 17.6% · +71.90u at our take price"), sgpx
     edge = _node(rec, "window.QBProdLine.lineHTML(REC, 'edge', 'nhl')")
     assert "Losing" not in edge, "40 settled is under the sample a verdict needs"
+    assert edge.endswith(" Not proven yet: on 40 settled, one standard error is ±6.08u."), \
+        "a small sample's units with their swing: sqrt(40 x .5 x .5) / .52"
+    assert "Not proven yet" not in likely and "Not proven yet" not in parlays, \
+        "past the sample, and a take-price family has no price to swing at"
     assert _node(rec, "window.QBProdLine.lineHTML(REC, 'overunder', 'nhl')") == ""
     views = json.loads(_node(rec, "JSON.stringify(window.QBProdLine.PL_VIEWS)"))
     assert views["bestparlays"] == ["parlays", "sgpx"] and views["potd"] == ["potd"] \
-        and views["longshots"] == ["longshots"]
+        and views["longshots"] == ["longshots"] and views["ufc"] == ["ufc"]
+
+
+def test_the_ufc_page_says_how_few_fights_and_how_far_they_swing():
+    # docs/MODEL_AUDIT_UFC.md fix 3: 46 fights at +181 cannot tell skill from luck, and the page says so in numbers.
+    pl = ledger.product_lines(RAW)
+    assert pl["ufc"]["ufc"] == {"settled": 46, "win_rate": 0.3913, "said": 0.4272, "breakeven": 0.356,
+                                "net_units": 2.03, "staked": 11.31}, pl["ufc"]
+    rec = {"product_lines": pl}
+    ufc = _node(rec, "window.QBProdLine.lineHTML(REC, 'ufc', 'ufc')")
+    assert ufc == ("<b>Fight picks, UFC:</b> hit 39.1% · we said 42.7% · the price said 35.6% · +2.03u on 46 settled. "
+                   "Not proven yet: on 46 settled, one standard error is ±2.29u."), ufc
+    assert 'p === "ufc" ? "ufc" : state.sport' in JS, "the UFC page reads the UFC whatever league is picked"
 
 
 def test_it_loads_only_when_a_product_page_opens_and_the_app_keeps_it():
     body = APP[APP.index("function prodLine() {"):APP.index("function roomCall(")]
     assert 'loadRoom("js/prodline.js")' in body
-    assert ('["likely", "edge", "reportpicks", "props", "bestparlays", "potd", "longshots"].includes(state.view)'
+    assert ('["likely", "edge", "reportpicks", "props", "bestparlays", "potd", "longshots", "ufc"].includes(state.view)'
             in body)
     sw = APP[APP.index("function _switchViewNow("):]
     assert "setTimeout(prodLine, 0);" in sw[:sw.index("\n}\n")]

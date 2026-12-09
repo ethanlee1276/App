@@ -18313,7 +18313,7 @@ const ROOM_WAIT_MS = 150;
 /* THE PAGE'S OWN LINE (js/prodline.js, 9 December 2026; the December audit's section 11): a product page leads with
    its record in the Record's language, loaded the first time one opens. */
 function prodLine() {
-  if (["likely", "edge", "reportpicks", "props", "bestparlays", "potd", "longshots"].includes(state.view))
+  if (["likely", "edge", "reportpicks", "props", "bestparlays", "potd", "longshots", "ufc"].includes(state.view))
     loadRoom("js/prodline.js").then((ok) => ok && window.prodLineFill && prodLineFill(state.view));
 }
 function roomCall(stub, name, js, css, args) {

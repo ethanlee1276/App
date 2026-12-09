@@ -8,15 +8,17 @@
    chance we gave its picks, the price's break-even, its units and how many settled. Best Parlays carries two, the
    game parlays and the SGPX, the Record page's two families, each "at our take price". A product down over PL_MIN
    settled says so and names the league's products that are up at the prices they were posted at (a take-price
-   family is not named there: its units are not a book's). Loaded the first time a product page opens (app.js
+   family is not named there: its units are not a book's). One under PL_MIN says how far one standard error moves its
+   units ("Not proven yet"), the UFC page's fight picks among them. Loaded the first time a product page opens (app.js
    prodLine), never on the first visit. */
 (function () {
   const PL_MIN = 100;
   //: The products each page leads with, in order.
   const PL_VIEWS = { likely: ["likely"], edge: ["edge"], reportpicks: ["report"], props: ["overunder"],
-                     potd: ["potd"], longshots: ["longshots"], bestparlays: ["parlays", "sgpx"] };
+                     potd: ["potd"], longshots: ["longshots"], bestparlays: ["parlays", "sgpx"], ufc: ["ufc"] };
   const PL_NAME = { likely: "Most Likely", edge: "Edge", report: "Game report picks", overunder: "Over/Under",
-                    potd: "Pick of the Day", longshots: "Long shots", parlays: "Game parlays", sgpx: "SGPX parlays" };
+                    potd: "Pick of the Day", longshots: "Long shots", parlays: "Game parlays", sgpx: "SGPX parlays",
+                    ufc: "Fight picks" };
 
   // A product's line in a league: {settled, win_rate, said, breakeven, net_units[, take]}, or null.
   function block(rec, product, sport) {
@@ -39,6 +41,13 @@
     const price = b.breakeven != null ? ` · the price said ${pct(b.breakeven)}` : "";
     let html = `<b>${esc(PL_NAME[product])}, ${esc(lg)}:</b> hit ${pct(b.win_rate || 0)}${said}${price} · ${
       units(b.net_units)}${b.take ? " at our take price" : ""} on ${Number(b.settled).toLocaleString()} settled.`;
+    // NOT PROVEN YET: under PL_MIN settled, how far one standard error moves the units (each pick a win at the rate
+    // it hit, paid at the price's break-even, at its average stake), so a small sample's units read as what they are.
+    if (b.settled < PL_MIN && b.breakeven && !b.take) {
+      const w = Number(b.win_rate) || 0, stake = b.staked ? Number(b.staked) / b.settled : 1;
+      const se = Math.sqrt(b.settled * w * (1 - w)) * stake / Number(b.breakeven);
+      html += ` Not proven yet: on ${Number(b.settled).toLocaleString()} settled, one standard error is ±${se.toFixed(2)}u.`;
+    }
     if (b.settled >= PL_MIN && Number(b.net_units) < 0) {
       const up = Object.keys(PL_NAME).filter((k) => k !== product)
         .map((k) => [k, block(rec, k, sport)])
@@ -57,7 +66,7 @@
     let rec = null;
     try { rec = await loadRecordOnce(); } catch (e) { return; }
     if (state.view !== view) return;
-    const html = products.map((p) => lineHTML(rec, p, state.sport)).filter(Boolean).join("<br>");
+    const html = products.map((p) => lineHTML(rec, p, p === "ufc" ? "ufc" : state.sport)).filter(Boolean).join("<br>");
     let el = sec.querySelector(":scope > .prodline");
     if (!html) { if (el) el.remove(); return; }
     if (!el) {

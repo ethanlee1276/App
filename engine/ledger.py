@@ -12881,6 +12881,14 @@ def product_lines(rec: dict) -> dict:
             continue
         put("parlays", sp, family(kinds, PRODUCT_LINE_PARLAYS))
         put("sgpx", sp, family(kinds, sorted(k for k in kinds if str(k).startswith("sgpx"))))
+    # THE UFC's FIGHT PICKS, its one book, each fight staked at the size it earns (docs/MODEL_AUDIT_UFC.md fix 3: "say
+    # on the UFC page how few fights the record holds and what its swing is"): the units staked ride beside the line,
+    # so the page can say how far one standard error moves its units.
+    ufc = ((rec.get("by_sport") or {}).get("ufc") or {}).get("overall")
+    x = line(ufc)
+    if x:
+        x["staked"] = round(float(ufc.get("units_staked") or 0.0), 2)
+        put("ufc", "ufc", x)
     return out
 
 
