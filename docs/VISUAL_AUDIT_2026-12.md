@@ -30,6 +30,18 @@ rather than looked at. This file is the record; the instrument stays in the repo
   public hockey board and record, the live files. Not reachable here: the members' Sim Game files and the
   members-only boards of the other leagues; those pages are measured on what a member's NBA board and the public
   files give, and the rows say "no board in the data folder to open it from" where nothing could be opened.
+* **The checks the first sweeps had not run** (9 December, early morning; the brief's list in full): *leaks*, a colour
+  emoji in the text or in a `::before` or `::after`'s content, markup printed as text, a value that never arrived
+  ("undefined", "NaN", "[object Object]"), the sport logos and an empty state's picture set aside as tests/test_icons.py
+  rules them illustration; *faint marks*, an inline icon, a masked icon or a picture whose paint stands under 1.5:1
+  against the first solid ground behind it (the light theme's asset errors), colours read through a canvas so oklch()
+  and color-mix() come out as sRGB; *the keyboard*, on a desktop in Chromium, every control's resting look kept and Tab
+  pressed up to 40 times: no sign of focus, focus on something no one can see once the browser brings it there, and a
+  trap (Tab stuck, or circling a few controls while the page holds more and no dialog is open); *drift*, each
+  control, heading and boxed surface at rest by its classes and how it is drawn (never colour), and each page's side
+  margins, set side by side across the pages at one shape (`sweep_drift`, its own list in sweep.md). Each check is
+  proven on a planted page beside its negative control (tests/test_the_sweep_sees_leaks_and_faint_marks.py,
+  test_the_keyboard_always_shows_where_it_is.py, test_the_sweep_sets_pages_side_by_side.py).
 * **WebKit.** iPhones render with WebKit. This container may not install it (its Playwright must keep its own
   Chromium), so the same sweep runs in WebKit every night in GitHub Actions (`.github/workflows/nightly.yml`, job
   `webkit`, `--engine webkit --strict`, in Playwright's own container image so the workflow installs nothing), red on
@@ -54,6 +66,27 @@ failed files, clipped text and layout shift; low for a small target.
 **Sweep G, the one to read** (every page at 320, 390, 844 on its side, 768 and 1440; member and signed out; real
 boards): no page wider than its screen, no table past its box, nothing under the tab bar, no crash. Two labels
 clipped (below), one file missing on the slip (below), and the layout shifts listed under Open.
+
+**Sweep H, 9 December (about 05:00Z), the new checks' first full run:** every page at 320, 390, 844 on its side, 768
+and 1440, both themes, signed in and out: 740 pages in 13.6 minutes. No high finding (nothing wider than its screen, no
+table past its box, nothing under the tab bar, no crash, no keyboard trap). What the new checks found:
+* *Faint marks:* none, in either theme. The light theme's assets are seen against their ground everywhere measured.
+* *Keyboard* (148 desktop pages): no trap and no focus on anything unseen. One control "with no sign of focus" (the
+  reset page's email field) was the instrument: the page focuses that field as it opens, so its ring had been kept as
+  its resting look. The walk now blurs the page's own focus first (fcb29e8a); clean on the re-run.
+* *Leaks:* the 🏀 beside every game line and on the Simplified view are the sport logos, which the site's rules keep
+  as illustration: set aside (fcb29e8a). "EV / unit NaN%" on an Edge card and "proj undefined" on an NFL player's pick
+  came from fixture rows without `ev_per_unit` or `projection` (engine/betting.py writes both on every row): every
+  signed percent and that projection now print a dash for a missing number (60044f7d), as an Edge row's "no price" and
+  a long shot's opportunity tile already do (f6817890). My Bets' crash note quotes the sweep's own `{}` account answer
+  (a known instrument limit, below) and is left to the error check.
+* *Drift* (the list for the eye): the Record's range buttons drew in the browser's default face, not Inter, the one
+  control on the site that did (fixed, 5c9804d0); the section titles are 11.5 px and heavier on the home and the boards
+  and 13.5 px everywhere else; the share button is 11.5 px on a player's page and 13.5 px on a game's; Bet it comes in
+  three sizes by where it sits (a row, a parlay, a player's card), which reads as deliberate. Margins compared by shape
+  and by sign-in from fca3ebd4 (the sign-up wall had set the "usual" margin every member page was measured against).
+* *Clipped:* "SEASON" in a player page's form tiles at 320, fixed (7afc6653): the label shrinks with its row below its
+  own size; clean on the re-run.
 
 ### What was clean everywhere
 
@@ -90,21 +123,23 @@ would not narrow past about 800 px) hold.
 
 | Finding | Where | Why not yet |
 |---|---|---|
-| CLS 0.14 to 0.16 signed out on the home, the board and Best Parlays | desktop | The paywall swap hides the top bar and the shell moves 64 px. Holding the bar's room risks flashing the paywall at a member before their plan is read; needs the plan read before first paint |
+| CLS 0.14 to 0.16 signed out on the home, the board and Best Parlays; in sweep H, 0.146 on every page signed out at 1440, and 1.0 with the More sheet open (also at 768 and 320 in the light theme) | desktop, and the More sheet | The paywall swap hides the top bar and the shell moves 64 px. Holding the bar's room risks flashing the paywall at a member before their plan is read; needs the plan read before first paint |
 | CLS 0.12 on a member's home at 1440 | desktop | The home's head sections insert above a subgroup as they land; needs skeletons of their height |
 | Top bar icons reach 36 px sideways under 381 px (44 from 381 up) | the smallest phones | Six controls and the mark share 320 px, the icons 2 px apart. A wider row means the freshness stamp gives way first (DESIGN_QUEUE) |
 | The calendar's day cells (35 × 46 at 320), the league buttons (38 wide at 320), the tablet's Ask pill (118 × 36) | phones, tablets | A seven-column calendar and eight flush league columns at 320; the pill clips its own sheen, so it keeps its box |
-| A large layout shift on the NHL dashboard at 1440 (0.48, member and signed out) | desktop | The league's probation notice and the block under it draw, then go, in the first 400 ms (the board carries `probation: true`); the dashboard's first and second draws disagree about it. Needs the first draw to wait for the same fact |
+| A large layout shift on the NHL dashboard at 1440 (0.48, member and signed out; 0.35 in sweep H) | desktop | Traced 9 December: the home deck appears about 400 ms in, above the probation notice already drawn, and takes the page's zones, pushing it 1,374 px down. A deck laid at boot was tried and measured on a 4× throttled CPU on the same instrument: 0.078 before and after (the deck's live section filling above its games), so it was not shipped; the 0.35 to 0.48 readings come only with three browsers loading the machine at once. Needs a measure that reproduces it before a fix can be shown to work |
 | CLS 1.0 on the NBA board signed out at 844 and 1440 | phone on its side, desktop | The paywall's swap for a signed-out reader (the same cause as the 0.14 rows above, the whole page this time); not reproduced outside the sweep's device emulation |
-| "SEASON" clipped in a player page's form tiles at 320 | the smallest phones | Five tiles share 288 px and the label does not shrink; a shorter label or four tiles at 320. Cosmetic, in the first visit's stylesheet with 6 B of its budget to spare |
 | /img/books/manifest.json missing on the slip | every shape | The book logos' list is built on the box (the sweep serves the repository's web/ folder); the slip draws its tiles without it. To confirm on the box |
 | WebKit | iPhones | Not installable in this container; the nightly job runs the same sweep in WebKit, red on a high finding. Its first result comes with the next nightly |
-| Contrast | both themes | contrast.py (APCA) measures the dark theme only, re-run 9 December: every text pair clears the large or bold UI bar (Lc 45), body text clears 75. The win and loss colours (--good Lc 56 to 59, --bad 50 to 54) carry small bold chips (the tier chips, the new FanDuel and DraftKings marks, 11 px), under APCA's guidance for text that size. The light theme is not measured by it: the tool needs its palette |
-| Focus and keyboard, emoji leaks, light-theme assets, spacing drift | everywhere | Not yet measured: the next checks the sweep takes on |
+| Contrast | both themes | contrast.py (APCA) on the dark theme, re-run 9 December: every text pair clears the large or bold UI bar (Lc 45), body text clears 75. The win and loss colours (--good Lc 56 to 59, --bad 50 to 54) carry small bold chips (the tier chips, the new FanDuel and DraftKings marks, 11 px), under APCA's guidance for text that size. The light theme, measured the same morning with `contrast.py --light` (the palette it reads was there since September; this row had said otherwise): every ink on every ground clears WCAG AA 4.5:1, the closest --brand on --panel-3 at 4.69:1 |
 | CLS 0.15 to 0.37 on the Live tab, a member's, when the report read lands (9 December, the first sweep with a live read: rendercheck serves report_live.json from its folder) | phones, a tablet in the light theme | The tab draws the journal's rows at once and redraws its report and SGPX panels when the read arrives, pushing the panels below. The read is asked ahead of the tab (reportLiveAhead), so a member who opens Live from another page rarely sees it; one who lands on Live does. Needs the report panel's frame held to the read's last height, or the panels below held until the read or a second |
 | The Live tab's "more" note toggles under each panel (17 px tall) | tablets | The note's own toggle; the "why?" reach rule covers its other uses. Low |
 
 ### Taste (DESIGN_QUEUE)
+
+* **Section titles in two sizes** (the drift check, 9 December): 11.5 px at weight 800 on the home and the boards,
+  13.5 px at 700 on Edge, a game, Live, Most Likely and tonight's picks. One of them is the house style.
+* **The share button in two sizes:** 11.5 px on a player's page, 13.5 px on a game's.
 
 * **A phone on its side spends its first screen on chrome.** At 844 × 390 the top bar, the league row, the hero
   image and the page's chips fill the first screen of Most Likely and tonight's picks before the first pick shows

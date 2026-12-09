@@ -75,6 +75,32 @@ H19 registered and its read built (`longshots`, engine/longshotread), the NBA's 
 paste of RUN_NEXT 00v and 00w, now fifteen read-only commands; every measured claim waits on it, and the fix lists go
 in the order its numbers give, H8 first.
 
+**Session 1, 9 December (about 03:50Z to 05:30Z, the owner asleep: "keep working on the audit").** Gates 1268 to 1271
+pushed and live: bcd8c28c (04:06Z), 8de7fc4c (04:28Z), e1affb9d (04:58Z; gate 1270 was stopped by a container restart
+before it pushed and its commits rode 1271). Shipped in them: H19's read (`longshots`) and every sport's Long Shots line
+on its scorecard; idea 1, every Sim Game saying how each of its picks loses (engine/losepaths; H20 `losepaths` reads
+whether a pick whose likeliest script loses it is weak); section 5.7's one-story tickets in shadow (H21, `stories`);
+H3 run here for the NFL (tackles plus assists held on a negative binomial in all ten judged seasons; receptions nine of
+ten, so not by its bar) and S5 pricing both shapes in shadow; section 7's report top line (each report opens on how its
+kinds of read have done) and the heartbeat's contradiction counts; S6, every Most Likely pick kept with its four reads
+for H6 as the brief wrote it. Then, in gate 1272: section 2's last automated checks in the sweep for good (emoji, markup
+and missing-value leaks in text and `::before`; faint icons and pictures under 1.5:1, the light theme's asset errors;
+the keyboard walk, no sign of focus, focus on something unseen, traps; drift between pages), each proven on a planted
+page beside its negative control, and their first full sweep (sweep H, 740 pages, docs/VISUAL_AUDIT_2026-12.md: no
+high finding, no faint mark in either theme, no trap; fixed from it the "Season" label at 320, the Record's range
+buttons' face and four places a missing number could print "NaN%" or "undefined"; three findings were the instrument
+and were corrected in it; the keyboard walk runs in Chromium only, so the nightly WebKit job cannot read Safari's Tab
+setting as a trap); the UFC page's record line with its swing, and every product line under
+100 settled saying how far one standard error moves its units (MODEL_AUDIT_UFC fix 3); section 3's silent-failure sweep
+run again (73 quiet swallows, most telemetry; the kept-sim save now says when it fails, and the bug scan reads the sim
+build's log and lists fit stores not refitted in 35 days), the two season tables pinned against each other; the NFL
+audit's referee row corrected to "measured and refused". Measured and not shipped: a boot-time home deck to cut the NHL
+board's desktop layout shift (0.078 before and after on a throttled CPU; the 0.35 to 0.48 readings appear only with
+three browsers loading the box at once), reverted. MLB's per-rule switches (its fix 6) stay the off-season job. The
+night's report for the owner is docs/AUDIT_2026-12_REPORT.md. Next: the box's paste of RUN_NEXT 00v and 00w (now
+nineteen read-only commands); every measured claim waits on it, and the fix lists go in the order its numbers give, H8
+first.
+
 ---
 
 ## 0. What was in flight, and where it stopped

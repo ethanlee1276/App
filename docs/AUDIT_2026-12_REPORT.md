@@ -1,0 +1,196 @@
+# The December 2026 audit: the report (9 December, morning)
+
+The brief's "Reporting back" (docs/QELLYS_FULL_AUDIT_PROMPT.md): the numbers that went the wrong way first, then what
+shipped, WAP and units by product and sport, what waits on a box command or on the owner's decision, and the single
+next item. Every hypothesis, its pre-registered bar and its state is in docs/AUDIT_2026-12_PLAN.md; every box command
+is in docs/RUN_NEXT.md (00v and 00w). A result that has not survived a held-out read is "not proven yet" here,
+never "working".
+
+Numbers: the Record's own export (web/data/record.json `product_lines`, written 11:41 PM ET on 8 December, read from
+the live site). WAP is the hit rate less the price's break-even ("the price said"), in points, with its 95% interval.
+
+## 1. The numbers that went the wrong way
+
+| # | Product, league | Settled | Hit | We said | The price said | WAP | Units |
+|---|---|---|---|---|---|---|---|
+| 1 | Most Likely, NFL | 2,655 | 62.5% | 62.7% | 65.0% | **−2.5 ± 1.8** | **−19.33u** |
+| 2 | Most Likely, CFB | 1,472 | 60.5% | 61.7% | 63.8% | **−3.3 ± 2.5** | **−8.14u** |
+| 3 | Most Likely, NHL | 3,950 | 64.9% | 64.4% | 66.0% | −1.1 ± 1.5 | −6.05u (−5.70u at about 8 PM the same night) |
+| 4 | Long Shots, NBA (first basket) | 263 | 5.7% | 11.1% | 8.5% | −2.8 ± 2.8 | −8.71u |
+| 5 | Long Shots, MLB | 395 | 14.7% | 19.8% | 17.3% | −2.6 ± 3.5 | −5.07u |
+| 6 | Pick of the Day, all leagues | 76 | 48.7% | | 54.1% | −5.4 | −6.64u (NBA 10-13 −4.28u, NHL 1-4 −3.26u, CFB 8-9 −1.30u, CBB 3-4 −1.19u) |
+| 7 | Game report picks, CFB | 522 | 57.1% | 56.9% | 61.3% | −4.2 ± 4.2 | −3.46u |
+| 8 | SGPX, CBB (at our take price) | 17 | 11.8% (2 of 17) | 31.0% | | | −8.78u |
+| 9 | SGPX, NHL (at our take price) | 16 | 25.0% (4 of 16) | 41.6% | | | −6.75u |
+
+What they say:
+* **1 and 2 are clear of zero.** The NFL's and college football's Most Likely picks lose to their prices. Every
+  league's audit found the same cause on the public record: the picks priced above our own chance lose, the rest
+  break even or win (docs/MODEL_AUDIT_<SPORT>.md, fix 1 everywhere). That was read after the fact, so it is a
+  hypothesis (H8), read forward by `homecheck.py withinfirst` before any pick moves.
+* **4: the Long Shots claim twice what lands** (the NBA's first basket said 11.1%, landed 5.7%). H19 (`homecheck.py
+  longshots`) reads whether a haircut fitted on the nights before each pick prices them better. The NFL's long shots
+  are the one league up (+4.76u on 147).
+* **6: the Pick of the Day is the weakest product** (priced off a sharp book's fair, the model's weakest skill). The
+  Likely Pick of the Day runs beside it in shadow (S1): 2 won, 1 lost so far on the live heartbeat.
+* **8 and 9: the SGPX tickets in college basketball and hockey hit far under what they claimed** (2 of 17 against
+  31%; 4 of 16 against 42%), where the football SGPX hit over it (CFB 31.5% against 24.6% on 200; NFL 39.5% against
+  28.7% on 81). Small samples; the joint calibration by kind and league is the box's scoreboard read (00v).
+
+## 2. What is up (not proven yet: no interval clear of zero)
+
+| Product, league | Settled | Hit | The price said | WAP | Units |
+|---|---|---|---|---|---|
+| Edge, NBA | 748 | 48.9% | 46.3% | +2.6 ± 3.6 | +34.56u |
+| Edge, CFB | 302 | 57.3% | 52.3% | +4.9 ± 5.6 | +28.52u |
+| Edge, NFL | 815 | 51.2% | 50.1% | +1.1 ± 3.4 | +11.48u |
+| Most Likely, NBA | 4,574 | 64.8% | 63.8% | +1.0 ± 1.4 | +19.15u |
+| Long Shots, NFL | 147 | 15.7% | 14.6% | +1.0 ± 5.9 | +4.76u |
+
+The parlays and SGPX are graded at our own take price (our fair plus 5%), not a book's: their hit rates are real and
+their units are not money. Hit rates: NBA game parlays 38.6% against 33.4% claimed (715), NHL 30.2% against 29.8%
+(1,306), CFB 27.7% against 25.8% (509), NFL 28.7% against 27.7% (328); SGPX CFB 31.5% against 24.6% (200), NFL 39.5%
+against 28.7% (81).
+
+## 3. WAP and units by product and sport
+
+Before is the brief's baseline (read off the live site at about 4:35 PM ET on 8 December), after is the export at
+11:41 PM. **No change that moves a pick went live in the audit:** every pick-side change is registered (H1 to H21)
+and runs in shadow or waits on the box's read. So what moved between the two reads is one evening's games, not the
+audit. The brief's own read counted differently (the NHL's Most Likely book at −2.7u on about 4,200 rows, every
+category in it); on the Record's product lines the NHL's Most Likely went from −5.70u at about 8 PM to −6.05u at
+11:41 PM, and the rest moved by less than a unit or two.
+
+| Product | League | Settled | Hit | We said | The price said | WAP (95%) | Units |
+|---|---|---|---|---|---|---|---|
+| Most Likely | NBA | 4,574 | 64.8% | 61.7% | 63.8% | +1.0 ± 1.4 | +19.15u |
+| Most Likely | NHL | 3,950 | 64.9% | 64.4% | 66.0% | −1.1 ± 1.5 | −6.05u |
+| Most Likely | NFL | 2,655 | 62.5% | 62.7% | 65.0% | −2.5 ± 1.8 | −19.33u |
+| Most Likely | MLB | 1,900 | 64.2% | 62.3% | 64.0% | +0.2 ± 2.2 | +0.23u |
+| Most Likely | CFB | 1,472 | 60.5% | 61.7% | 63.8% | −3.3 ± 2.5 | −8.14u |
+| Most Likely | CBB | 148 | 64.9% | 58.6% | 63.6% | +1.3 ± 7.7 | +0.41u |
+| Edge | MLB | 849 | 47.1% | 48.7% | 47.7% | −0.6 ± 3.4 | +1.17u |
+| Edge | NFL | 815 | 51.2% | 51.2% | 50.1% | +1.1 ± 3.4 | +11.48u |
+| Edge | NBA | 748 | 48.9% | 51.5% | 46.3% | +2.6 ± 3.6 | +34.56u |
+| Edge | CFB | 302 | 57.3% | 53.2% | 52.3% | +4.9 ± 5.6 | +28.52u |
+| Game report picks | NBA | 945 | 67.1% | 63.1% | 66.7% | +0.4 ± 3.0 | +0.41u |
+| Game report picks | NHL | 825 | 66.2% | 66.8% | 67.5% | −1.3 ± 3.2 | −1.41u |
+| Game report picks | CFB | 522 | 57.1% | 56.9% | 61.3% | −4.2 ± 4.2 | −3.46u |
+| Game report picks | NFL | 256 | 61.7% | 60.6% | 63.6% | −1.9 ± 6.0 | −0.90u |
+| Game report picks | CBB | 169 | 63.3% | 57.6% | 60.4% | +2.9 ± 7.3 | +0.90u |
+| Pick of the Day | NBA | 23 | 43.5% | 55.8% | 54.1% | −10.6 ± 20.3 | −4.28u |
+| Pick of the Day | CFB | 17 | 47.1% | 53.8% | 53.9% | −6.8 ± 23.7 | −1.30u |
+| Pick of the Day | NFL | 13 | 61.5% | 54.3% | 54.7% | +6.9 ± 26.4 | +1.66u |
+| Pick of the Day | MLB | 11 | 63.6% | 54.2% | 53.4% | +10.2 ± 28.4 | +1.73u |
+| Pick of the Day | CBB | 7 | 42.9% | 54.9% | 53.3% | −10.5 ± 36.7 | −1.19u |
+| Pick of the Day | NHL | 5 | 20.0% | 58.2% | 56.4% | (1 of 5) | −3.26u |
+| Long Shots | MLB | 395 | 14.7% | 19.8% | 17.3% | −2.6 ± 3.5 | −5.07u |
+| Long Shots | NBA | 263 | 5.7% | 11.1% | 8.5% | −2.8 ± 2.8 | −8.71u |
+| Long Shots | NFL | 147 | 15.7% | 17.2% | 14.6% | +1.0 ± 5.9 | +4.76u |
+| Long Shots | CFB | 71 | 4.2% | 8.2% | 6.7% | −2.5 ± 4.7 | −1.75u |
+| Long Shots | NHL | 8 | 0 of 8 | 16.1% | 13.7% | | −0.80u |
+| Over/Under | NHL | 91 | 62.6% | 61.2% | 62.8% | −0.1 ± 9.9 | +0.02u |
+| Over/Under | NBA | 30 | 60.0% | 57.1% | 60.0% | 0.0 ± 17.5 | −0.06u |
+| Over/Under | CBB | 11 | 45.5% | 53.7% | 57.1% | −11.7 ± 29.4 | −0.22u |
+| Over/Under | NFL | 10 | 60.0% | 54.8% | 56.0% | +4.0 ± 30.4 | +0.04u |
+| Fight picks | UFC | 46 | 39.1% | 42.7% | 35.6% | +3.5 ± 14.1 | +2.03u (one standard error ±2.29u) |
+| Game parlays, take price | NHL | 1,306 | 30.2% | 29.8% | | | +109.97u, not money |
+| Game parlays, take price | NBA | 715 | 38.6% | 33.4% | | | +158.26u, not money |
+| Game parlays, take price | CFB | 509 | 27.7% | 25.8% | | | +75.82u, not money |
+| Game parlays, take price | NFL | 328 | 28.7% | 27.7% | | | +29.99u, not money |
+| Game parlays, take price | CBB | 109 | 32.1% | 31.0% | | | +11.21u, not money |
+| SGPX, take price | CFB | 200 | 31.5% | 24.6% | | | +102.56u, not money |
+| SGPX, take price | NFL | 81 | 39.5% | 28.7% | | | +35.98u, not money |
+| SGPX, take price | CBB | 17 | 11.8% | 31.0% | | | −8.78u, not money |
+| SGPX, take price | NHL | 16 | 25.0% | 41.6% | | | −6.75u, not money |
+| SGPX, take price | NBA | 3 | 1 of 3 | 30.4% | | | −0.99u, not money |
+
+## 4. What shipped
+
+Everything below is committed with its test and went through the full suite (21,489 tests and 1,562 in the browser)
+before it was pushed. Live times are the heartbeat's own.
+
+**Pushed and live overnight** (gates 1264 to 1271; 349469c3 at 03:15Z, a9ac207f 03:46Z, bcd8c28c 04:06Z,
+8de7fc4c 04:28Z, e1affb9d 04:58Z):
+* The FanDuel and DraftKings marks on the NBA parlays and SGPX fixed both ways (Your Way, a book's kinder number, the
+  NBA's same-player-unders rule, ladders the pull doesn't buy), with no NBA prop dropped; the plans and sign-up pages
+  name every product; the refusal log on the desk.
+* Section 9: idea 1 (every Sim Game says how each pick loses, the two scripts it loses in most beyond its own
+  average), idea 7 (a followed leg slipping away pushes once, saying why), idea 13 (the social kit on the desk: Pick
+  of the Day, win and week posts in Night Form, a reel cover that never shows a pick, @Zenos_props, signed Zeno),
+  and the Bet it sheet saying why a book won't take a ticket.
+* Section 5.7: every sim builds one-story tickets in shadow (H21), graded beside the posted ones.
+* Section 4.4: H3 for the NFL's counts, run here on ten held-out seasons: tackles plus assists price better on a
+  negative binomial in all ten (held); receptions in nine of ten (not by the bar written before the run); carries
+  mixed; attempts and completions stay on the normal. S5 prices tackles and receptions on both shapes in shadow.
+* Section 7: every game report opens on how its kinds of read have done this season; the heartbeat counts each
+  board's contradictions after every build; S6 keeps every Most Likely pick with its reads for the confluence test.
+* Section 10: `altitude` and `crews`, the two candidates that need nothing new, as read-only box reads; each other
+  candidate's terms written beside it.
+* H19 (the Long Shots), H20 (a pick whose likeliest script loses it) and H21 (one-story tickets) registered before
+  any data, each with its read built.
+
+**Committed since, in gate 1272** (see the plan's session note for the hashes):
+* Section 2's last automated checks, in the sweep for good: emoji and markup leaks (text and `::before`), faint marks
+  (an icon or picture under 1.5:1 against its ground, the light theme's asset errors), the keyboard (no sign of
+  focus, focus on something unseen, traps) and drift between pages (one class drawn two ways, a page off its shape's
+  margin). Each with a planted page and its negative control. Findings: section 5 below.
+* Two values that could print as "NaN%" and "undefined" now print in words (found by the new check on a fixture).
+* The UFC page leads with its record line, and every product line under 100 settled says how far one standard
+  error swings its units ("Not proven yet").
+* Section 3: the silent-failure sweep run again (the kept-sim save now says when it fails, and the bug scan reads the
+  sim build's log), the bug scan lists fit stores not refitted in 35 days, the season tables pinned.
+* The NFL audit's referee row corrected (measured and refused on 7,340 games, not "untested").
+* From the full sweep: the "Season" label fits a 320 phone, the Record's range buttons take the site's face, every
+  signed percent prints a dash for a missing number, and the keyboard walk runs in Chromium only (WebKit skips links
+  on Tab by default, which the nightly strict job would have read as a trap).
+
+## 5. The visual sweep's new checks
+
+The new checks' first full run (sweep H, about 05:00Z): every page at 320, 390, a phone on its side at 844, 768 and
+1440, both themes, signed in and out, 740 pages. Nothing high (no page wider than its screen, no table past its box,
+nothing under the tab bar, no crash, no keyboard trap). Faint marks: none in either theme, so the light theme's assets
+are clean where measured. The keyboard: no trap and no focus on anything unseen on 148 desktop pages. Fixed from it:
+the "Season" label cut off at 320; the Record's range buttons drawing in the browser's default face instead of Inter;
+two more places a missing number could print "NaN%" or "undefined". Three of its first findings were the instrument
+misreading the site (the sport logos the icon rules keep as illustration, a field the page focuses as it opens, the
+crash note quoting its own error) and were corrected in it, each with a control in its test. For the eye, not fixed:
+section titles in two sizes (11.5 px on the home and the boards, 13.5 px elsewhere) and the share button in two sizes.
+Still open, each with its cause written down: the signed-out desktop shift as the paywall swaps in (0.146 on every
+page at 1440), the NHL board's desktop shift under load, the Live tab's shift as its report read lands. The light
+theme's text contrast was measured too: every ink on every ground clears WCAG AA 4.5:1. All in
+docs/VISUAL_AUDIT_2026-12.md.
+
+## 6. What waits on the box
+
+Everything measured waits on one paste: docs/RUN_NEXT.md **00v** (four commands: `scoreboard`, `shadow`, `gaptest`,
+`ranks`) and **00w** (nineteen read-only commands: `withinfirst`, `tickets`, `signals`, `blend`, `newslag`,
+`scripts`, `shrink`, `residual`, `closes`, `ratings`, `altitude`, `crews`, `longshots`, `losepaths`, `stories`,
+`shapes` and the bug scan). Each is one line, read-only, seconds to a minute, and the owner's desk shows them with a
+Copy button under "Commands waiting for you". Every measured claim in the plan reads from them, and the fix lists go
+in the order their numbers give, H8 first.
+
+## 7. What waits on the owner's decision
+
+1. **H8, the one board re-tiered** (a pick priced above our chance read a tier down): the switch once `withinfirst`
+   reads, at 1,000 settled Top pick and Strong rows from 9 December.
+2. **The Likely Pick of the Day** (S1): switch once its 120 settled shadow picks show positive WAP and no fewer units
+   than the Pick of the Day on the same league-days.
+3. **Tackles plus assists on the negative binomial** (S5): switch once 1,000 settled rows show the count's log loss
+   below the normal's.
+4. **Section 10's fetches:** FTN's charting (CC-BY-SA 4.0 via nflverse: commercial use with credit, but its
+   share-alike reaches what is published from it; FTN's full package is paid), collegefootballdata's recruiting and
+   talent data (commercial use allowed on the free tier; built for next September), the NBA's referee assignments
+   (ask the league first, and only if `crews` says yes), the prediction markets' player props (Kalshi's developer
+   agreement limits reuse of its API: read it whole before a price is stored or shown). Each term was read by a web
+   search on 9 December, not yet from the whole page: nflreadr's load_ftn_charting reference, collegefootballdata.com's
+   terms, NBA.com's terms of use and Kalshi's Developer Agreement (docs/DATA_CANDIDATES_2026-12.md).
+5. **Idea 2, What-if Sim:** needs the box's CPU for the "if X sits" games.
+6. **The parlays' Top tier** (H9): the class check changes only after its read, in shadow first.
+7. **Taste:** a phone on its side spends its first screen on chrome (the hero could stand aside); the top bar's icon
+   row between 381 and 760 px.
+8. **MLB's rules behind a switch each** (its fix 6): an off-season job before spring.
+
+## 8. The single next item
+
+Run docs/RUN_NEXT.md 00v and 00w on the box and paste them back.

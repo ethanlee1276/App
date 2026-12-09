@@ -12,6 +12,14 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+9 December (05:30Z, newest): ONE MORE READ-ONLY COMMAND in 00w, the bug scan (`python3 -m engine.bugscan --hours 24`):
+it now lists every fit store not refitted in 35 days and reads the sim build's warnings. 00w is nineteen read-only
+commands; run them with 00v and paste them back. New on the site, nothing to run: the UFC page leads with its record
+line and says how far one standard error swings it on 46 fights, and every product line under 100 settled says the
+same ("Not proven yet: ... one standard error is ±Xu"). The visual sweep now also reads emoji and markup leaks, faint
+icons in the light theme, the keyboard's focus and traps, and drift between pages (docs/VISUAL_AUDIT_2026-12.md).
+The night's report, leading with what went the wrong way: docs/AUDIT_2026-12_REPORT.md.
+
 9 December (early morning, newest): THREE MORE READ-ONLY COMMANDS in 00w. Two are section 10's data candidates on
 what we already keep: `altitude` (NBA visitors at Denver and Utah against the market's number, by the visitor's
 rest) and `crews` (whether a basketball crew's past tells the market's total anything; refcheck.py found the NFL's
@@ -1034,6 +1042,14 @@ cached seasons so the two can be compared; read-only, seconds:
 
 ```
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py shapes > /tmp/shapes.txt 2>&1; echo "exit $?"; cat /tmp/shapes.txt
+```
+
+And the bug scan's two new lines (step 1126, the audit's section 3): every fit store in data/models not rewritten in
+35 days, oldest first ("FIT STORES NOT REWRITTEN IN 35 DAYS"), and the sim build's own warnings, which it had never
+read (a pregame sim the box could not keep now says so there). Read-only (without --mail it sends nothing), seconds:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 -m engine.bugscan --hours 24 > /tmp/bugscan.txt 2>&1; echo "exit $?"; cat /tmp/bugscan.txt
 ```
 
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)
