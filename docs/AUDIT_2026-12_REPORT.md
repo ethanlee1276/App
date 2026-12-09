@@ -63,6 +63,12 @@ their units are not money. Hit rates: NBA game parlays 38.6% against 33.4% claim
 (1,306), CFB 27.7% against 25.8% (509), NFL 28.7% against 27.7% (328); SGPX CFB 31.5% against 24.6% (200), NFL 39.5%
 against 28.7% (81).
 
+**Two reads that landed overnight, each against its bar written before it ran** (the box's Wednesday jobs, read off
+the heartbeat at 06:52Z): hockey's shots on goal from every attempt are **adopted** (z 2.75 on 28,812 judged games,
+843 skaters, bar 2.0), so the board reads the blend from this run on; hockey's line matchups are **measured, the case
+not made** (a line meets the other side's same line 1.06 to 1.13 times chance on the top three lines and 1.82 on the
+fourth, bar 2), so the Sim Games keep their units unpaired (docs/MODEL_AUDIT_NHL.md 4.3).
+
 ## 3. Wins above the price and units, by product and sport
 
 Before is the brief's baseline (read off the live site at about 4:35 PM ET on 8 December), after is the export at

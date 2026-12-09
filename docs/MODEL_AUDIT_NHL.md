@@ -69,10 +69,17 @@ CLV is negative (−0.18): the market moves against our unders after we post the
 
 ## 4.3 Rule ablation
 
-Each hockey read is measured before it moves a number (docs/NHL_LAB.md); the open verdicts are the weekly reads:
-shots from every attempt (`weekly.nhlattempts`, due Wednesday), line matchups (`weekly.nhlmatchups`, then the Sim
-Games' pairing), the ice-time width (learned 2.15, tails read on new games). Rest and travel: built 8 December, like
-basketball's; its held-out effect is the next read.
+Each hockey read is measured before it moves a number (docs/NHL_LAB.md). The two weekly reads landed on Wednesday
+9 December (the box's own run, 00:42 to 00:54 ET, read off the heartbeat):
+* **Shots from every attempt: adopted.** "w 0.8 k 400, z 2.75 on 28812 judged games (843 skaters)": the blend of the
+  attempts read and the shots read, chosen on the older half of the games and judged on the newer, beat the shots
+  read alone past its pre-set bar (ADOPT_Z 2.0). The board reads the blend from this run on.
+* **Line matchups: measured, the case not made.** 215 games of shift charts: a line meets the other side's same line
+  1.106 times chance on the first lines, 1.057 on the second, 1.126 on the third and 1.815 on the fourth (1.166 for
+  all four together). The bar written before the read was 2 or more; the fourth lines are closest. The Sim Games keep
+  drawing their units unpaired, and the read runs again every Wednesday.
+The ice-time width (learned 2.15) reads its tails on new games. Rest and travel: built 8 December, like basketball's;
+its held-out effect is the next read.
 
 ## 4.4 Distribution shape
 
