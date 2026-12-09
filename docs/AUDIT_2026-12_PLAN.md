@@ -116,7 +116,13 @@ Then the brief's landscape keyboard (gate 1279): every form field focused with a
 of a phone on its side stands in view; the pass found Bet it and a player's peek letting the keys walk the page under
 them (the More sheet's fault again), and all three sheets now hold the keys through one helper (f163171a, e6441c49);
 a player's game log, his charts and the level-up card use it too (b81d5a28, 1fd956be). The first visit's tour, the
-one left, holds them too (9b13a359); the first visit has 12 bytes to spare.
+one left, holds them too (9b13a359).
+After 10:00Z (gates 1280 and 1281): the settle pass grades only when something it reads has moved (26ed37ce; 203 of
+220 sampled passes had graded nothing, 26 to 75 s each), hockey's ice-time width read on new games (77.5% of lines
+inside the range, 246889dc), the cache sweep (nothing to fix, b1e57541), and the speed doc's second open item built:
+the football board leaves every priced player's logs out, half its bytes, and his page asks for his own (d68251b5).
+The Record's file by tab stays open, measured: a large change to the page every reader checks, not one for unattended
+hours.
 
 ---
 

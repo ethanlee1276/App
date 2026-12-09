@@ -198,7 +198,20 @@ list changes; the test now reads it, 88dd8c0a. The plan's session note carries t
   peek letting the keys walk the page under their scrims, the More sheet's fault again: all three now hold the keys
   through one helper (f163171a, e6441c49), 4 bytes lighter on the first visit than the More sheet's fix alone; a
   player's game log, his charts and the level-up card use it too (b81d5a28, 1fd956be). The first visit's tour, the
-  last sheet without it, holds them too (9b13a359), with 12 bytes of the first visit left.
+  last sheet without it, holds them too (9b13a359, gate 1281).
+
+**Pushed after 10:00Z** (gates 1280 and 1281):
+* The settle pass waits when nothing it reads has moved (26ed37ce): of 220 sampled passes, 203 graded nothing and
+  spent 26 to 75 s doing it. It grades when the date turns, a result lands, the journal moves, or every half hour,
+  and each pass says which (`grade_why`), so the box shows what it saved.
+* Hockey's ice time, read on the games played since its width was set: 77.5% of real lines inside the 10-90 range
+  (9.4% under, 13.1% over), where 54% were (246889dc).
+* Every cache without a time limit, swept: the fetchers carry theirs and the direct readers read what cannot go
+  stale; nothing to fix (b1e57541).
+* The football board stops carrying every priced player's logs (d68251b5): half of what a phone downloaded for it
+  (65 of 133 KB gzipped on the live NFL board), sent again at every rebuild, read only by one player's card. A priced
+  player's page asks for his own, with his club, and draws his other markets when they land; the board's parse at a
+  4× slower CPU, 48.5 ms before and 9.7 after.
 
 ## 5. The visual sweep's new checks
 
