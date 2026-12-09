@@ -25,6 +25,18 @@ try {
   if (m ? m === "simple" : localStorage.getItem("qb_mode") === "simple")
     document.documentElement.classList.add("simple-mode");
 } catch (e) {}
+/* THE SIGN-UP BEFORE FIRST PAINT (9 December 2026, the owner's yes): a device that has never signed in here
+   (qb_acct_v1) nor chosen to look around first (qb_welcome_v1) lands on the sign-up unless its link names a page
+   open without an account, and the wall's swap 0.75 s in hid the top bar: the whole page moved 64 px (CLS 0.146 on
+   every signed-out desktop page). The wall's classes go on <html> from the first paint; app.js hands them to <body>
+   the moment the server has answered (its boot's paywallCheck), and takes them off for anyone it does not wall. A
+   site whose account wall is off (gate.account_wall, QB_ACCOUNT_WALL=0) is remembered (qb_nowall), and the guess
+   stops: at most one late top bar a device, where it would otherwise be every visit's. */
+try {
+  if (!localStorage.getItem("qb_acct_v1") && !localStorage.getItem("qb_welcome_v1") && !localStorage.getItem("qb_nowall")
+      && !/[?&]paid\b/.test(location.search) && !/^#(account|record|friend)\b/.test(location.hash))
+    document.documentElement.classList.add("walled", "on-wall");
+} catch (e) {}
 /* An iPhone Home Screen app (Safari's own standalone flag): it wears the
    iOS capsule tab bar, like the store's iOS build (styles.css). */
 if (navigator.standalone === true) document.documentElement.classList.add("ios-home");

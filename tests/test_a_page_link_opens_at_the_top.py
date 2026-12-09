@@ -85,7 +85,10 @@ def test_in_a_browser_a_cold_link_stays_at_the_top_and_most_likely_holds_still()
     srv, port = rendercheck._serve()
     shifts = """window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__cls += e.value; })
       .observe({ type: 'layout-shift', buffered: true });
-      try { localStorage.setItem('qb-seen-intro', '1'); localStorage.setItem('qb.tour', 'done'); } catch (e) {}"""
+      // a reader who has looked around (qb_welcome_v1): with the account wall up, a device that never did opens on the
+      // sign-up instead, decided before its first paint (tests/test_the_sign_up_is_decided_before_the_first_paint.py)
+      try { localStorage.setItem('qb-seen-intro', '1'); localStorage.setItem('qb.tour', 'done');
+            localStorage.setItem('qb_welcome_v1', '1'); } catch (e) {}"""
     got = {}
     try:
         with sync_playwright() as pw:

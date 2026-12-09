@@ -61,9 +61,9 @@ def test_the_capsule_and_everything_above_it_come_down_together():
     # Nothing that reaches the bottom edge, or sits on a screen without the
     # bar, moves: the menu, the sheets, the wall's own docks.
     for keep in (".more-scrim, .more-sheet { bottom: calc(-1 * var(--vgap)); }",
-                 "body.walled.on-wall .a2hs { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }"):
+                 ".walled.on-wall .a2hs { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }"):
         assert keep in CSS, keep
-    assert "body.walled.on-wall .pw-dock { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }" in \
+    assert ".walled.on-wall .pw-dock { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }" in \
         READ("web", "css", "account.css")
 
 

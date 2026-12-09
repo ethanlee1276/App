@@ -617,7 +617,7 @@ html.vv-held .pw-dock, html.vv-held .fsu-dock { translate: 0 var(--vv-y); }
   .pw-dock .pw-dock-go { width: 100%; }
   .pw-dock .pw-dock-fine { text-align: center; font-size: var(--fs-xs); color: var(--text-mute); }
   .pw-dock.away { opacity: 0; transform: translateY(10px); pointer-events: none; }
-  body.walled.on-wall .pw-dock { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .walled.on-wall .pw-dock { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* THE FIRST SCREEN (2026-10-25, Real's: a username or a log-in before

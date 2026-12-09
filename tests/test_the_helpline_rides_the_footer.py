@@ -49,7 +49,7 @@ def test_the_pages_that_hide_the_footer_print_their_own_line():
     # Those are the pages whose footer is hidden (the wall's own screens,
     # Ask). A free reader elsewhere keeps the footer and its line, since
     # the free tier (2026-10-25).
-    assert "body.walled.on-wall .topbar, body.walled.on-wall .footer { display: none !important; }" in CSS
+    assert ".walled.on-wall .topbar, .walled.on-wall .footer { display: none !important; }" in CSS
     assert "body.ask-open .footer { display: none; }" in CSS
 
 

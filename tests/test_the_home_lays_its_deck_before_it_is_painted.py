@@ -88,8 +88,10 @@ def test_in_a_browser_the_deck_is_laid_before_the_deferred_blocks_and_the_home_h
                 # The Edge page's blocks follow Home's on a zero timer (boardNext); held back 400 ms here so a frame is
                 # always painted between, as on a busy phone. The deck's own build is stamped when it happens.
                 page.add_init_script("""
+                  // a reader who has looked around (qb_welcome_v1): with the account wall up, a device that never
+                  // did opens on the sign-up, decided before its first paint (test_the_sign_up_is_decided_before_...)
                   try { localStorage.setItem('qb-seen-intro', '1'); localStorage.setItem('qb_intro_v1', '1');
-                        localStorage.setItem('qb.tour', 'done'); } catch (e) {}
+                        localStorage.setItem('qb.tour', 'done'); localStorage.setItem('qb_welcome_v1', '1'); } catch (e) {}
                   window.__cls = 0; window.__deferred = []; window.__deck = null;
                   try { new PerformanceObserver((l) => { for (const e of l.getEntries())
                           if (!e.hadRecentInput) window.__cls += e.value; })

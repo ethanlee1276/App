@@ -6561,7 +6561,7 @@ body.has-deck #rail-live { display: none; }
     transition: transform var(--dur-base) var(--ease-out), color var(--dur-fast) var(--ease-out); }
   .sb-grip::before { content: "\22EE"; font-size: var(--fs-xl); font-weight: 800; line-height: 1; }
   .sb-grip:hover, .sb-grip:focus-visible { color: var(--text); }
-  body.two-pane .sb-grip, body.walled.on-wall .sb-grip { display: none; }
+  body.two-pane .sb-grip, .walled.on-wall .sb-grip { display: none; }
   .sidebar { transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out),
     visibility 0s linear 0s; }
   /* Its column is nothing in every shell (the right rail's too); the wall's one column is its own. */
@@ -6601,7 +6601,7 @@ body.has-deck #rail-live { display: none; }
   .footer { margin-left: calc(max(0px, (100% - 1760px) / 2) + var(--sidebar-w)); }
   html.sb-hidden .footer, body.two-pane .footer { margin-left: auto; }
   /* The wall has one column and no sidebar. */
-  body.walled.on-wall .shell > main, body.walled.on-wall .shell > #stalebar { grid-column: 1 / -1; }
+  .walled.on-wall .shell > main, .walled.on-wall .shell > #stalebar { grid-column: 1 / -1; }
 }
 
 .mc-pick.active { background: var(--grad-chip); box-shadow: inset 2px 0 0 var(--brand); }
@@ -8160,14 +8160,14 @@ body.picks-withheld :is(#potd-zone, #best-bets, #top-picks, #cards, #likely-top,
 /* THE FREE TIER (2026-10-25): only the wall's own screens (app.js
    WALL_SCREENS — the plans, checkout, sign-up, a reset) are standalone;
    everywhere else a reader without a plan keeps the app around them. */
-body.walled.on-wall .sidebar, body.walled.on-wall .tabbar,
-body.walled.on-wall .nav-btn { display: none !important; }
+.walled.on-wall .sidebar, .walled.on-wall .tabbar,
+.walled.on-wall .nav-btn { display: none !important; }
 /* AND THE LEAGUE STRIP, which used to be covered by the line above: the
    chips lived inside `.sidebar` until 2026-09-10 and moved into `<main>`,
    which the wall does not hide. The paragraph below already says why —
    "a person who has never signed in has no use for … a sport switcher" —
    it just named the topbar's copy of it. */
-body.walled.on-wall .sportbar { display: none !important; }
+.walled.on-wall .sportbar { display: none !important; }
 /* The league row leaves the pages that are not about a league (OFF_LEAGUE_VIEWS). */
 body.off-league .sportbar { display: none; }
 /* ONE LEAGUE PICKER (audit V-16, roadmap #46). Live, Tonight and the
@@ -8191,7 +8191,7 @@ body.off-league .sportbar { display: none; }
    who has never signed in has no use for a search box, a notification
    bell or a sport switcher, and every one of those was still sitting
    above the headline. */
-body.walled.on-wall .topbar, body.walled.on-wall .footer { display: none !important; }
+.walled.on-wall .topbar, .walled.on-wall .footer { display: none !important; }
 /* "Get picks" in the top bar, for a reader without a plan (markLockedNav). */
 .nav-up { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px; white-space: nowrap;
   background: var(--grad-brand); color: var(--brand-ink); font-size: var(--fs-xs); font-weight: 900; text-decoration: none; }
@@ -8202,7 +8202,7 @@ body.walled.on-wall .topbar, body.walled.on-wall .footer { display: none !import
    display:none takes the sidebar out of the flow but leaves the track, so
    main landed in the sidebar's column and the whole shop rendered as a
    narrow strip down the left. Measured at 1400px before the fix. */
-body.walled.on-wall .shell { grid-template-columns: minmax(0, 1fr); }
+.walled.on-wall .shell { grid-template-columns: minmax(0, 1fr); }
 /* THE SAFE AREA CAME OFF WITH THE TOPBAR. `.topbar` carries
    `padding: env(safe-area-inset-top) …`, and hiding it on the wall took
    that padding out of the document — so on a phone the page began at
@@ -8216,14 +8216,14 @@ body.walled.on-wall .shell { grid-template-columns: minmax(0, 1fr); }
    on one, the Record page's title on the other. Record is reachable
    while walled — it is free by design — so it inherited the same
    missing padding. */
-body.walled.on-wall main {
+.walled.on-wall main {
   padding-left: 16px; padding-right: 16px;
   padding-top: calc(10px + env(safe-area-inset-top, 0px));
 }
 /* …and the sides too, for a landscape notch. `main` already has 16px of
    its own; the inset is whatever the hardware adds on top. */
 @supports (padding: env(safe-area-inset-left)) {
-  body.walled.on-wall main {
+  .walled.on-wall main {
     padding-left: calc(16px + env(safe-area-inset-left, 0px));
     padding-right: calc(16px + env(safe-area-inset-right, 0px));
   }
@@ -8394,7 +8394,7 @@ input:-webkit-autofill:focus {
 }
 /* No tab bar on a walled page — it is hidden with the rest of the
    chrome, so the sheet would float above nothing. */
-body.walled.on-wall .a2hs { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+.walled.on-wall .a2hs { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 
 .a2hs-card { position: relative; max-width: 30rem; margin: 0 auto;
   padding: 15px 16px; border-radius: var(--radius-lg);

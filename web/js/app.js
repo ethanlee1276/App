@@ -31733,6 +31733,10 @@ function buzzOnSettle(rows) {
      and "please subscribe" for somebody whose card cleared four seconds
      ago, and it grants nothing on its own — see the function. */
   paidReturnWait().then((paid) => paywallCheck(1).then((walled) => {
+    // boot.js's guess at the sign-up (html.walled.on-wall) gives way to the server's answer, in this same task, and
+    // learns whether this site walls at all (qb_nowall)
+    document.documentElement.classList.remove("walled", "on-wall");
+    if (_pwStatus) try { localStorage[_pwStatus.account_wall ? "removeItem" : "setItem"]("qb_nowall", "1"); } catch (e) {}
     // JUST PAID, AND IN. Stripe sends them back to /?paid=1#account,
     // which is the receipt page and not a welcome. This is the moment
     // Ethan asked for — the account exists, the money has cleared, and

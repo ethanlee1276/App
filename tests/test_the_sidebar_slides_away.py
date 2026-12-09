@@ -62,7 +62,7 @@ def test_the_dots_are_where_the_sidebar_stands_beside_the_page():
 def test_the_dots_and_the_bar_hidden():
     block = _block()
     for want in (".sb-grip { display: grid; place-items: center; position: fixed; z-index: 39; width: 24px; height: 56px;",
-                 "touch-action: none;", "body.two-pane .sb-grip, body.walled.on-wall .sb-grip { display: none; }",
+                 "touch-action: none;", "body.two-pane .sb-grip, .walled.on-wall .sb-grip { display: none; }",
                  "html.sb-hidden .shell {\n    --side-col: 0px; }",
                  "html.sb-hidden .sidebar { width: var(--sidebar-w); transform: translateX(-100%); opacity: 0; visibility: hidden;",
                  "visibility 0s linear var(--dur-base);",
@@ -73,7 +73,7 @@ def test_the_dots_and_the_bar_hidden():
     assert "overflow" not in block, "the pane's scrolling is its own (tests/test_the_sidebar_holds_still.py)"
     # Every shell's first column reads it, the right rail's included; the wall's one column does not.
     assert CSS.count("grid-template-columns: var(--side-col, var(--sidebar-w)) minmax(0, 1fr)") == 3
-    assert "body.walled.on-wall .shell { grid-template-columns: minmax(0, 1fr); }" in CSS
+    assert ".walled.on-wall .shell { grid-template-columns: minmax(0, 1fr); }" in CSS
 
 
 def test_the_dots_are_a_button_beside_the_bar():

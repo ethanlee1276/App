@@ -100,9 +100,9 @@ def test_the_apps_chrome_hides_only_on_the_walls_own_screens():
     m = re.search(r"const WALL_SCREENS = \[([^\]]*)\]", APP)
     assert set(re.findall(r'"([a-z]+)"', m.group(1))) == {"paywall", "checkout", "signup", "reset"}
     assert 'document.body.classList.toggle("on-wall", WALL_SCREENS.includes(name));' in _fn(APP, "_switchViewNow")
-    assert "body.walled .sidebar" not in CSS.replace("body.walled.on-wall .sidebar", ""), \
+    assert "body.walled .sidebar" not in CSS.replace(".walled.on-wall .sidebar", ""), \
         "a free reader on Live lost the menu"
-    assert "body.walled.on-wall .sidebar, body.walled.on-wall .tabbar," in CSS
+    assert ".walled.on-wall .sidebar, .walled.on-wall .tabbar," in CSS
 
 
 def test_every_paid_tab_is_marked_locked_and_none_of_the_free_ones():
@@ -336,7 +336,7 @@ def test_a_username_is_checked_before_the_account_exists():
 
 
 def test_every_wall_screen_prints_the_helpline_the_footer_would_have():
-    """The wall's own screens hide the site footer (body.walled.on-wall),
+    """The wall's own screens hide the site footer (.walled.on-wall),
     so each prints its responsible-gambling line itself."""
     line = "21+ · Not betting advice · Gambling problem? Call <b>1-800-GAMBLER</b>"
     assert line in _fn(ACCOUNT, "signupHTML")

@@ -66,7 +66,7 @@ def test_nothing_the_page_draws_sits_under_it():
                  ".shell > #stalebar { grid-column: 2 / -1; }",
                  f".footer {{ margin-left: calc({SHELL_LEFT} + var(--sidebar-w)); }}",
                  "html.sb-hidden .footer, body.two-pane .footer { margin-left: auto; }",
-                 "body.walled.on-wall .shell > main, body.walled.on-wall .shell > #stalebar { grid-column: 1 / -1; }"):
+                 ".walled.on-wall .shell > main, .walled.on-wall .shell > #stalebar { grid-column: 1 / -1; }"):
         assert want in block, want
     # The stale bar's own rule still spans every column (tests/test_shell_grid.py) — the
     # docked override outranks it by the `.shell >`, since it comes earlier in the file.
