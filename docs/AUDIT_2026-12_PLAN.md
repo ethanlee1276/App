@@ -244,6 +244,16 @@ Harvesting prices from uploaded slips is section 5's.
   picks' on the same props. The earlier half of the dates chooses a gap floor; the later half judges it.
 * Nothing on the board changes: the safer-line and bigger-line views stay as they are until it passes.
 
+**S5. The count shape** (category `shape`; H3's live half; registered 9 December 2026, before it wrote a row).
+* Rule: every prop an NFL build prices (its `recommendations`) in tackles plus assists or receptions with a
+  projection, a width (`proj_std`) and a half-point line, before its game, once a prop a day at its first
+  sighting. Each row keeps three chances for its own side: the board's own (`hit_prob`, calibrated), the normal's
+  raw one at the board's mean and width (`edge`) and a negative binomial's raw one at the same mean and width
+  (`confidence`, engine/shapeheld).
+* Sample: 1,000 settled tackles plus assists rows; receptions read beside them as description.
+* Test: the count's log loss below the normal's, the paired 95% interval clear of zero (`homecheck.py shadow`).
+  Then the market's calibration is refitted on the count and the board switches; the owner's call.
+
 ## Found along the way: the owner's reports, and what is still open
 
 Each report is fixed the night it comes in where it can be, and listed here either way, so nothing waits in a chat.

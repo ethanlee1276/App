@@ -43,6 +43,14 @@ GAP_CATEGORY = "gap"
 POTD_CATEGORY = "potd_likely"
 #: S4, the alt rung (H17, method 7; docs/AUDIT_2026-12_PLAN.md "Shadow logs, pre-registered").
 ALT_CATEGORY = "altrung"
+#: S5, the count shape (H3; docs/AUDIT_2026-12_PLAN.md "Shadow logs, pre-registered", 9 December 2026): the NFL's
+#: tackles plus assists (held in ten seasons) and receptions (nine of ten) priced on a negative binomial of the board's
+#: own mean and width beside the normal the board prices them on.
+SHAPE_CATEGORY = "shape"
+SHAPE_MARKETS = ("tackles_ast", "receptions")
+SHAPE_SPORTS = ("nfl",)
+#: The S5 test's sample: settled tackles plus assists rows.
+SHAPE_READ_AT = 1000
 POTD_GRADE = "Likely POTD"
 
 #: The gap test's four buckets (the brief's 4.6), our chance less the market's fair, in points of chance. A row past
@@ -348,6 +356,67 @@ def log_likely_pick(sconn, result: dict, sport: str, now=None) -> int:
         flat_stake=STAKE_UNITS, depth=None, category=POTD_CATEGORY, grade_label=POTD_GRADE, clock=now) or 0
 
 
+def shape_rows(result: dict, sport: str, now=None) -> list:
+    """S5's rows from one build: every prop the board priced (its ``recommendations``) in SHAPE_MARKETS with a
+    projection, a width and a half-point line, before its game: ``[{"row", "normal", "count"}]``, each chance the raw
+    one (before the board's calibration) for the row's own side, the count's a negative binomial of the same mean and
+    width (engine/shapeheld)."""
+    if sport not in SHAPE_SPORTS:
+        return []
+    from . import ledger
+    from .shapeheld import p_over_count, p_over_normal
+    now = _clock(now)
+    kick = ledger._kickoff_map(result)
+    out, seen = [], set()
+    for r in result.get("recommendations") or []:
+        if not isinstance(r, dict) or r.get("market") not in SHAPE_MARKETS or not r.get("player"):
+            continue
+        side = str(r.get("side") or "").upper()
+        mu, sd, line = _num(r.get("projection")), _num(r.get("proj_std")), _num(r.get("line"))
+        if side not in ("OVER", "UNDER") or not mu or not sd or line is None or line != int(line) + 0.5:
+            continue
+        key = (str(r["player"]), str(r["market"]))
+        if key in seen or ledger.in_play_reason(r, kick, now=now, strict=True):
+            continue
+        seen.add(key)
+        n_over, c_over = p_over_normal(line, mu, sd * sd), p_over_count(line, mu, sd * sd)
+        out.append({"row": r, "normal": n_over if side == "OVER" else 1.0 - n_over,
+                    "count": c_over if side == "OVER" else 1.0 - c_over})
+    return out
+
+
+def log_shapes(sconn, result: dict, sport: str, now=None) -> int:
+    """Write one build's S5 rows, each prop once a day (its first sighting): ``hit_prob`` the board's own chance,
+    ``edge`` the normal's raw chance, ``confidence`` the count's, for the row's side. Returns rows written."""
+    from . import ledger
+    now = _clock(now)
+    date = str(result.get("date") or "")
+    kick = ledger._kickoff_map(result)
+    stamp = _clock().isoformat(timespec="seconds")
+    n = 0
+    for x in shape_rows(result, sport, now=now):
+        r = x["row"]
+        if sconn.execute("SELECT 1 FROM bets WHERE sport=? AND date=? AND player=? AND market=? AND category=? "
+                         "LIMIT 1", (sport, date, r["player"], r["market"], SHAPE_CATEGORY)).fetchone():
+            continue
+        try:
+            odds = int(r.get("odds"))
+        except (TypeError, ValueError):
+            odds = 0
+        cur = sconn.execute(
+            "INSERT OR IGNORE INTO bets (game_day, ts, sport, date, player, market, side, line, book, odds, "
+            "projection, hit_prob, edge, confidence, grade, stake_units, stake_dollars, lead_min, status, category, "
+            "evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'open', ?, ?)",
+            (ledger.game_day_for(r, date), stamp, sport, date, r["player"], r["market"], str(r["side"]).upper(),
+             float(r["line"]), r.get("book", ""), odds, r.get("projection"), _num(r.get("hit_prob")),
+             round(x["normal"], 4), round(x["count"], 4), "count shape", STAKE_UNITS, 0.0,
+             ledger._lead_min(r, kick, now=now), SHAPE_CATEGORY, f"sd {r.get('proj_std')}"))
+        ledger._stamp_team(sconn, cur, r)
+        n += cur.rowcount
+    sconn.commit()
+    return n
+
+
 def journal(result: dict, sport: str, date: str = "", now=None) -> dict:
     """Both logs for one build, in their own file. Never raises: a shadow log must not cost a board its journal.
     ``date`` is the slate's label, as the build journals it (the payload's own when not given).
@@ -363,7 +432,8 @@ def journal(result: dict, sport: str, date: str = "", now=None) -> dict:
         try:
             got = {"gap": log_gaps(sconn, result, sport, now=now),
                    "potd": log_likely_pick(sconn, result, sport, now=now),
-                   "alt": log_alts(sconn, result, sport, now=now)}
+                   "alt": log_alts(sconn, result, sport, now=now),
+                   "shape": log_shapes(sconn, result, sport, now=now)}
         finally:
             sconn.close()
         return got
@@ -375,9 +445,10 @@ def say(got: dict) -> str:
     """One line for a build's log, or "" when there is nothing to say."""
     if got.get("error"):
         return f"⚠️  shadow book skipped: {got['error']}"
-    if got.get("gap") or got.get("potd") or got.get("alt"):
+    if got.get("gap") or got.get("potd") or got.get("alt") or got.get("shape"):
         return (f"Shadow book: {got.get('gap', 0)} gap row(s)"
                 + (f", {got['alt']} alt rung(s)" if got.get("alt") else "")
+                + (f", {got['shape']} count-shape row(s)" if got.get("shape") else "")
                 + (", the Likely Pick of the Day" if got.get("potd") else "") + " on paper (engine/shadowbook).")
     return ""
 
@@ -429,8 +500,8 @@ def heartbeat(where=None) -> dict | None:
     try:
         out: dict = {}
         for cat, status, n in conn.execute("SELECT category, status, COUNT(*) FROM bets WHERE category IN "
-                                           "(?, ?, ?) GROUP BY category, status",
-                                           (GAP_CATEGORY, POTD_CATEGORY, ALT_CATEGORY)):
+                                           "(?, ?, ?, ?) GROUP BY category, status",
+                                           (GAP_CATEGORY, POTD_CATEGORY, ALT_CATEGORY, SHAPE_CATEGORY)):
             out.setdefault(cat, {})[status] = int(n)
         try:
             row = conn.execute("SELECT value FROM config WHERE key=?", (STATE_KEY,)).fetchone()
@@ -515,6 +586,49 @@ def alt_report(sconn) -> list:
     return out
 
 
+def shape_report(sconn) -> list:
+    """S5 by market: the settled rows' log loss for the row's side on the board's own chance, the normal's raw one and
+    the count's; H3's live half reads the count against the normal at SHAPE_READ_AT settled tackles plus assists."""
+    import math
+    rows = [r for r in _settled(sconn, SHAPE_CATEGORY) if r["status"] in ("won", "lost")]
+    opened = sconn.execute("SELECT COUNT(*) FROM bets WHERE category=? AND status='open'",
+                           (SHAPE_CATEGORY,)).fetchone()[0]
+    out = ["", "COUNT SHAPE (shadow book, category shape; H3): the NFL's tackles plus assists and receptions, the board's "
+           "own chance, the normal's raw one and a negative binomial's of the same mean and width, by log loss",
+           f"  settled {len(rows)}, open {opened}; the test reads at {SHAPE_READ_AT} settled tackles plus assists"]
+
+    def ll(p, won):
+        p = min(max(float(p), 1e-6), 1.0 - 1e-6)
+        return -math.log(p if won else 1.0 - p)
+
+    for market in SHAPE_MARKETS:
+        mine = [r for r in rows if r["market"] == market and r["edge"] is not None and r["confidence"] is not None]
+        if not mine:
+            out.append(f"  {market}: nothing settled yet")
+            continue
+        won = [r["status"] == "won" for r in mine]
+        d = [ll(r["edge"], w) - ll(r["confidence"], w) for r, w in zip(mine, won)]
+        n = len(d)
+        mean = sum(d) / n
+        se = math.sqrt(sum((x - mean) ** 2 for x in d) / (n - 1) / n) if n > 1 else 0.0
+        board = [r for r in mine if r["hit_prob"] is not None]
+        bl = (sum(ll(r["hit_prob"], r["status"] == "won") for r in board) / len(board)) if board else None
+        out.append(f"  {market}: n {n} · log loss the board {bl:.4f} · the normal "
+                   f"{sum(ll(r['edge'], w) for r, w in zip(mine, won)) / n:.4f} · the count "
+                   f"{sum(ll(r['confidence'], w) for r, w in zip(mine, won)) / n:.4f} · the normal less the count "
+                   f"{1000 * mean:+.2f} ({1000 * (mean - 1.96 * se):+.2f} to {1000 * (mean + 1.96 * se):+.2f}) x1000"
+                   if bl is not None else f"  {market}: n {n}")
+        if market == "tackles_ast":
+            if n < SHAPE_READ_AT:
+                out.append(f"  THE TEST: not proven yet: {n} settled, under {SHAPE_READ_AT}")
+            elif mean - 1.96 * se > 0:
+                out.append("  THE TEST: holds: the count prices the board's own tackles better than its normal; refit "
+                           "its calibration on the count and switch, the owner's call")
+            else:
+                out.append("  THE TEST: no: not better live; the normal stays")
+    return out
+
+
 def potd_report(sconn, mconn=None) -> list:
     """The Likely Pick of the Day by league, beside the Pick of the Day on the same days (from the journal)."""
     from .scoreboard import summarize
@@ -590,7 +704,7 @@ def report(sconn=None, mconn=None) -> list:
     """`homecheck.py shadow`: the gap log, the Likely Pick of the Day beside the Pick of the Day, and the replay."""
     out = []
     if sconn is not None:
-        out += gap_report(sconn) + alt_report(sconn) + potd_report(sconn, mconn)
+        out += gap_report(sconn) + alt_report(sconn) + shape_report(sconn) + potd_report(sconn, mconn)
     else:
         out += ["", f"SHADOW BOOK: {path()} is not there yet (the boards write it from this push on)"]
     if mconn is not None:
