@@ -41,6 +41,8 @@ FILE_NAME = "shadow.db"
 
 GAP_CATEGORY = "gap"
 POTD_CATEGORY = "potd_likely"
+#: S4, the alt rung (H17, method 7; docs/AUDIT_2026-12_PLAN.md "Shadow logs, pre-registered").
+ALT_CATEGORY = "altrung"
 POTD_GRADE = "Likely POTD"
 
 #: The gap test's four buckets (the brief's 4.6), our chance less the market's fair, in points of chance. A row past
@@ -231,6 +233,73 @@ def log_gaps(sconn, result: dict, sport: str, now=None) -> int:
     return n
 
 
+def alt_rows(result: dict, sport: str, now=None) -> list:
+    """S4's rows from one build: for each prop pick on the Most Likely board with bigger lines (likely.bigger_lines:
+    the rungs further out on its side at a main book, each priced by our curve, each with the rung's own de-vigged
+    chance, ``fair``), the one rung where our chance stands furthest above the rung's own, when that is above zero,
+    before its game: ``[{"row", "rung", "gap"}]``."""
+    from . import ledger
+    now = _clock(now)
+    kick = ledger._kickoff_map(result)
+    seen, out = set(), []
+    rows = list(result.get("most_likely") or []) + list((result.get("likely_board") or {}).get("rows") or [])
+    for r in rows:
+        if not isinstance(r, dict) or not r.get("player"):
+            continue
+        side = str(r.get("side") or "").upper()
+        key = (str(r["player"]), str(r.get("market") or ""), side)
+        if key in seen or side not in ("OVER", "UNDER"):
+            continue
+        best = None
+        for b in r.get("bigger_lines") or []:
+            if not isinstance(b, dict) or not _is_main(b.get("book")):
+                continue
+            p, f, line = _num(b.get("prob")), _num(b.get("fair")), _num(b.get("line"))
+            try:
+                odds = int(b.get("odds"))
+            except (TypeError, ValueError):
+                continue
+            if p is None or f is None or line is None or abs(odds) < 100:
+                continue
+            if p - f > 0 and (best is None or p - f > best[0]):
+                best = (p - f, b)
+        if best is None or ledger.in_play_reason(r, kick, now=now, strict=True):
+            continue
+        seen.add(key)
+        out.append({"row": r, "rung": best[1], "gap": best[0]})
+    return out
+
+
+def log_alts(sconn, result: dict, sport: str, now=None) -> int:
+    """Write one build's S4 rungs, each prop once a day (its first sighting). Returns rows written."""
+    from . import ledger
+    now = _clock(now)
+    date = str(result.get("date") or "")
+    kick = ledger._kickoff_map(result)
+    stamp = _clock().isoformat(timespec="seconds")
+    n = 0
+    for a in alt_rows(result, sport, now=now):
+        r, b = a["row"], a["rung"]
+        market, side = str(r["market"]), str(r.get("side")).upper()
+        row_date = date if sport == "nfl" else (str(r.get("game_date") or "").strip() or date)
+        if sconn.execute("SELECT 1 FROM bets WHERE sport=? AND date=? AND player=? AND market=? AND category=? "
+                         "LIMIT 1", (sport, row_date, r["player"], market, ALT_CATEGORY)).fetchone():
+            continue
+        fair = float(b["fair"])
+        cur = sconn.execute(
+            "INSERT OR IGNORE INTO bets (game_day, ts, sport, date, player, market, side, line, book, odds, "
+            "projection, hit_prob, edge, grade, stake_units, stake_dollars, lead_min, status, category, evidence, "
+            "fair_consensus) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'open', ?, ?, ?)",
+            (ledger.game_day_for(r, date), stamp, sport, row_date, r["player"], market, side, float(b["line"]),
+             b.get("book", ""), int(b["odds"]), r.get("projection"), round(float(b["prob"]), 4), round(a["gap"], 4),
+             "alt rung", STAKE_UNITS, 0.0, ledger._lead_min(r, kick, now=now), ALT_CATEGORY,
+             f"pick {r.get('line')} at {r.get('odds')}", round(1.0 - fair if side == "UNDER" else fair, 4)))
+        ledger._stamp_team(sconn, cur, r)
+        n += cur.rowcount
+    sconn.commit()
+    return n
+
+
 def likely_pick(result: dict, sport: str, now=None) -> tuple:
     """``(row, "")`` — the Likely Pick of the Day on this build's one board — or ``(None, why there is none)``."""
     from . import ledger, potd
@@ -293,7 +362,8 @@ def journal(result: dict, sport: str, date: str = "", now=None) -> dict:
         sconn = connect()
         try:
             got = {"gap": log_gaps(sconn, result, sport, now=now),
-                   "potd": log_likely_pick(sconn, result, sport, now=now)}
+                   "potd": log_likely_pick(sconn, result, sport, now=now),
+                   "alt": log_alts(sconn, result, sport, now=now)}
         finally:
             sconn.close()
         return got
@@ -305,8 +375,9 @@ def say(got: dict) -> str:
     """One line for a build's log, or "" when there is nothing to say."""
     if got.get("error"):
         return f"⚠️  shadow book skipped: {got['error']}"
-    if got.get("gap") or got.get("potd"):
+    if got.get("gap") or got.get("potd") or got.get("alt"):
         return (f"Shadow book: {got.get('gap', 0)} gap row(s)"
+                + (f", {got['alt']} alt rung(s)" if got.get("alt") else "")
                 + (", the Likely Pick of the Day" if got.get("potd") else "") + " on paper (engine/shadowbook).")
     return ""
 
@@ -357,8 +428,9 @@ def heartbeat(where=None) -> dict | None:
     conn = sqlite3.connect(f"file:{p}?mode=ro", uri=True)
     try:
         out: dict = {}
-        for cat, status, n in conn.execute("SELECT category, status, COUNT(*) FROM bets WHERE category IN (?, ?) "
-                                           "GROUP BY category, status", (GAP_CATEGORY, POTD_CATEGORY)):
+        for cat, status, n in conn.execute("SELECT category, status, COUNT(*) FROM bets WHERE category IN "
+                                           "(?, ?, ?) GROUP BY category, status",
+                                           (GAP_CATEGORY, POTD_CATEGORY, ALT_CATEGORY)):
             out.setdefault(cat, {})[status] = int(n)
         try:
             row = conn.execute("SELECT value FROM config WHERE key=?", (STATE_KEY,)).fetchone()
@@ -423,6 +495,23 @@ def gap_report(sconn) -> list:
             s = summarize(pos)
             if s["n"]:
                 out.append(_line(f"    0 to +10, {band}", s))
+    return out
+
+
+def alt_report(sconn) -> list:
+    """S4 by league: the rungs' record, and beside it what the market's own rung price said (WAP is the hit rate less
+    the rung's fair); H17 reads it at 300 settled, every league pooled."""
+    from .scoreboard import summarize
+    rows = _settled(sconn, ALT_CATEGORY)
+    opened = sconn.execute("SELECT COUNT(*) FROM bets WHERE category=? AND status='open'",
+                           (ALT_CATEGORY,)).fetchone()[0]
+    out = ["", "ALT RUNG (shadow book, category altrung; H17): the rung where our curve stands furthest above the "
+           "rung's own price", f"  settled {len(rows)} of the 300 H17 reads at, open {opened}"]
+    if not rows:
+        return out + ["  nothing settled yet"]
+    out.append(_line("  every league", summarize(rows)))
+    for sport in sorted({str(r["sport"]) for r in rows}):
+        out.append(_line(f"  {sport.upper()}", summarize([r for r in rows if r["sport"] == sport])))
     return out
 
 
@@ -501,7 +590,7 @@ def report(sconn=None, mconn=None) -> list:
     """`homecheck.py shadow`: the gap log, the Likely Pick of the Day beside the Pick of the Day, and the replay."""
     out = []
     if sconn is not None:
-        out += gap_report(sconn) + potd_report(sconn, mconn)
+        out += gap_report(sconn) + alt_report(sconn) + potd_report(sconn, mconn)
     else:
         out += ["", f"SHADOW BOOK: {path()} is not there yet (the boards write it from this push on)"]
     if mconn is not None:

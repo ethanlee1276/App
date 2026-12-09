@@ -36,6 +36,8 @@ units now (docs/MODEL_AUDIT_<SPORT>.md, the fix lists):
    against each OUT or DOUBTFUL filing.
 3. **Method 3, scripts**, on the sims already kept before every game (`homecheck.py signals` opens them).
 4. Methods 1, 2, 5, 7, 8 in that order.
+   Method 7 could not wait its turn: the journal never kept the rungs, so its data starts now, the shadow book's
+   S4 (the rung where our curve stands furthest above the rung's own price, once a prop a day), read at 300.
 
 ## The fix list
 

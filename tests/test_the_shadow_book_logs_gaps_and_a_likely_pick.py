@@ -116,10 +116,11 @@ def test_the_gap_log_takes_the_main_books_props_inside_ten_points():
 def test_each_prop_is_logged_once_a_day_in_the_shadow_file_and_never_in_the_journal():
     with _Sandbox() as box:
         first = _result([_rec("Jayson Tatum"), _rec("Jaylen Brown", hit=0.57, fc=0.55)])
-        assert SH.journal(first, "nba", now=NOW) == {"gap": 2, "potd": 0}
+        # The alt rung joined the book on 9 December 2026 (S4; tests/test_the_alt_rung_is_kept_in_shadow.py).
+        assert SH.journal(first, "nba", now=NOW) == {"gap": 2, "potd": 0, "alt": 0}
         # A later build re-quotes Tatum a point higher at another price: the first sighting is the row.
         later = _result([_rec("Jayson Tatum", line=21.5, odds=-105, hit=0.58, fc=0.53)])
-        assert SH.journal(later, "nba", now=NOW) == {"gap": 0, "potd": 0}
+        assert SH.journal(later, "nba", now=NOW) == {"gap": 0, "potd": 0, "alt": 0}
         sconn = SH.connect()
         rows = {r["player"]: r for r in sconn.execute("SELECT * FROM bets WHERE category='gap'")}
         t = rows["Jayson Tatum"]
@@ -151,7 +152,7 @@ def test_the_likely_pick_is_the_one_boards_first_row_in_the_band_once_a_day():
         pick, why = SH.likely_pick(_result([], board=board), "nba", now=NOW)
         assert pick["player"] == "The Pick" and not why
         got = SH.journal(_result([], board=board), "nba", now=NOW)
-        assert got == {"gap": 0, "potd": 1}, got
+        assert got == {"gap": 0, "potd": 1, "alt": 0}, got
         # A later build with a different first row the same day names nothing new.
         assert SH.journal(_result([], board=[_brow("Later Pick", -110)]), "nba", now=NOW)["potd"] == 0
         sconn = SH.connect()

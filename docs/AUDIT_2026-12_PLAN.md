@@ -38,7 +38,7 @@ masthead had said "every pick journaled at its real book price" over a total hol
 numbers, saying "Losing over this sample." where it is and naming what is up at real prices (499018af,
 engine/ledger.product_lines, js/prodline.js). The owner's Live page report was built first (c522864d, gate 1258).
 Then, the same night: method 4's first half as a read (`homecheck.py blend`, H14, 988c014e), method 6's first half
-(`homecheck.py newslag`, H16, e9f7d776), idea 12 built (Ask cuts the record by rest, side, price and book,
+(`homecheck.py newslag`, H16, e9f7d776), the alt rung logged in shadow (S4, H17), idea 12 built (Ask cuts the record by rest, side, price and book,
 f57340fc), and the NFL teammate tables refitted on the box scores re-fetched 8 December (fourteen cells, none by
 more than .008, inside their errors; a card's percent now read off the multiplier printed beside it, 00849371).
 That refit is the one change to a number a pick uses; every other pick-side change is registered (H8 to H18) and
@@ -159,7 +159,7 @@ date, WAP with a 95% interval by price band, units at real prices, and no produc
 | H14 | A per-market stack of the projection, the sim, the market's fair and the prediction markets beats the best single source (method 4) | The settled picks with each source journaled | Lower held-out log-loss against the close, per market | Registered 9 December 2026 (docs/METHODS_2026-12.md). Its first half built the same night: `homecheck.py blend` (engine/blendread), our chance and the market's fair at pick time, one weight per league and market fitted on the one board's rows before 9 December (twentieths, 100 rows at least), the better single source chosen there too; a market passes at 300 decided rows from 9 December when the blend's mean log-loss is below that source's with the paired 95% interval clear of zero; the close printed beside it. Waits on the paste (RUN_NEXT 00w) |
 | H15 | A close-movement model's side has positive CLV, and posting at its time wins above price (method 5) | linemoves' snapshots, booksharp's leads, betclv | Positive CLV held out and higher WAP at the predicted time | Registered 9 December 2026 (docs/METHODS_2026-12.md); not built |
 | H16 | Teammates' props adjust to injury news later than the player's own; picks inside the window win above price (method 6) | injurylag's table and odds_history, per market and league | A measured window and higher WAP inside it, held out | Registered 9 December 2026 (docs/METHODS_2026-12.md). Its first half built the same night: `homecheck.py newslag` (engine/newslag), the teammates' lines timed against each OUT or DOUBTFUL filing (the man's team from his own log, his teammates from the team's logs that season, one book a market), the median minutes to the first move and how often the market moved first. The WAP half is built once it shows a window. Waits on the paste (RUN_NEXT 00w) |
-| H17 | The alt rungs where our curve parts from the market's win above price (method 7) | altcurve's ladders beside the settled bigger lines | Positive WAP on those rungs, held out | Registered 9 December 2026 (docs/METHODS_2026-12.md); not built |
+| H17 | The alt rungs where our curve parts from the market's win above price (method 7) | altcurve's ladders beside the settled bigger lines | Positive WAP on those rungs, held out | Registered 9 December 2026 (docs/METHODS_2026-12.md). The journal never kept the rungs, so it logs from this push: S4 in the shadow book (below), read in `homecheck.py shadow` at 300 settled |
 | H18 | Opponent-adjusted team ratings with recency beat the market's implied margins and totals (method 8) | Each sport's ratings (teamdex, cbbratings, nhl/xg) against the closes | Lower held-out margin and total error than the market's residual | Registered 9 December 2026 (docs/METHODS_2026-12.md); not built |
 
 ## Shadow logs, pre-registered (section 1.2)
@@ -198,6 +198,18 @@ prices card (the newest open tickets with no price, each with its legs; POST /ap
 `parlayledger.record_quote` and reopens a ticket graded at our own price). The scoreboard keeps a quoted ticket's
 units apart from one graded at our take price. The by-book tax table is read once a book has 30 quoted tickets.
 Harvesting prices from uploaded slips is section 5's.
+
+**S4. The alt rung** (category `altrung`; H17, method 7; registered 9 December 2026, before it wrote a row).
+* Rule: for each prop pick on the Most Likely board with bigger lines (likely.bigger_lines: the rungs further
+  out on the pick's side at a main book, each priced by our curve and carrying the rung's own de-vigged
+  chance), the one rung where our chance stands furthest above the rung's own, when that is above zero, before
+  its game, once a prop a day at its first sighting. Each row keeps the rung's line, price and book, our
+  chance (`hit_prob`), the gap (`edge`), the rung's fair (`fair_consensus`, the over's) and the pick's own
+  line (`evidence`). One unit at its price.
+* Sample: 300 settled rungs, every league pooled; per league read as description only.
+* Test (H17): WAP on the rungs above zero with its 95% interval clear of it, and the rungs' WAP above their
+  picks' on the same props. The earlier half of the dates chooses a gap floor; the later half judges it.
+* Nothing on the board changes: the safer-line and bigger-line views stay as they are until it passes.
 
 ## Found along the way: the owner's reports, and what is still open
 
