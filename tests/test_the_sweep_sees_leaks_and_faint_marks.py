@@ -8,8 +8,9 @@ sweeps left unmeasured (docs/VISUAL_AUDIT_2026-12.md, Open). `rendercheck.py --s
   * FAINT MARKS: an inline icon, a masked icon or a picture whose paint stands under 1.5:1 against the first solid
     ground behind it (a white mark made for the dark theme, on paper).
 Each detector is shown to fire on a planted case and to stay quiet on its negative control (DESIGN_QUEUE: "a negative
-control proving the detector can fail"): a check mark, a cross and an arrow are type, not emoji; a dark icon on paper
-is seen.
+control proving the detector can fail"): a check mark, a cross and an arrow are type, not emoji; the sport logos and an
+empty state's picture are illustration, as tests/test_icons.py rules (the first full sweep flagged the 🏀 beside every
+NBA game line until they were set aside); a dark icon on paper is seen.
 
 Run directly: `python3 tests/test_the_sweep_sees_leaks_and_faint_marks.py` (QB_BROWSER_TESTS=1 for the browser half)
 """
@@ -50,7 +51,8 @@ def _pic(fill):
 
 PLANTED = f"""<!doctype html><html><head><style>
   body {{ background: #ffffff; color: #111; margin: 0; font: 16px sans-serif; }}
-  .pseudo::before {{ content: "\\1F3C0"; }}
+  .pseudo::before {{ content: "\\2705"; }}
+  .logopseudo::before {{ content: "\\1F3C0"; }}
   .typed::before {{ content: "\\2713"; }}
   .mask {{ display: inline-block; width: 20px; height: 20px; -webkit-mask-image: url("{_DOT}"); mask-image: url("{_DOT}"); }}
 </style></head><body>
@@ -58,7 +60,11 @@ PLANTED = f"""<!doctype html><html><head><style>
   <p id="markup">&lt;svg viewBox="0 0 24 24"&gt; Over 24.5</p>
   <p id="void">Line undefined</p>
   <span id="pseudo" class="pseudo">ball</span>
+  <span id="logopseudo" class="logopseudo">NBA</span>
   <p id="typed">✓ FanDuel ✗ DraftKings → 3 &amp; 4, Undefined roles, NaNa</p>
+  <p id="logo">🏀 Celtics @ Hawks · 🏈 · 🏒</p>
+  <div class="crash-note"><span><span id="apology">(Cannot read properties of undefined (reading 'tail'))</span></span></div>
+  <div class="es-icon">📭</div>
   <span id="typedpseudo" class="typed">ok</span>
   <div id="paper" style="background:#ffffff;padding:4px">
     <svg id="ghost" width="20" height="20" viewBox="0 0 20 20"><path d="M0 0h20v20H0z" fill="#fbfbfb"/></svg>
@@ -96,6 +102,9 @@ def test_in_a_browser_each_detector_fires_on_its_plant_and_not_on_its_control():
     for want in ("emoji p#emoji", "markup p#markup", "void p#void", "emoji span#pseudo.pseudo::before"):
         assert want in leaks, (want, out["leaks"])
     assert "#typed" not in leaks and "typedpseudo" not in leaks, ("type is not an emoji", out["leaks"])
+    assert "#apology" not in leaks, ("the page's crash note quotes its error; the error itself is the finding", out["leaks"])
+    assert "#logo" not in leaks and "es-icon" not in leaks and "logopseudo" not in leaks, \
+        ("the sport logos and an empty state's picture are illustration (tests/test_icons.py)", out["leaks"])
     faint = "\n".join(out["faint"])
     for want in ("svg#ghost", "i#ghostmask", "img#ghostpic", "svg#nightghost"):
         assert want in faint, (want, out["faint"])

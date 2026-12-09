@@ -81,7 +81,9 @@ PLANTED = """<!doctype html><html><head><style>
   <input id="trapA" class="ringed" value="a">
   <input id="trapB" class="ringed" value="b">
   <button id="after" class="ringed">After the trap</button>
+  <input id="opened" class="ringed" value="focused as the page opens">
   <script>
+    document.getElementById('opened').focus();
     document.getElementById('trapB').addEventListener('keydown', (e) => {
       if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); document.getElementById('trapA').focus(); }
     });
@@ -112,6 +114,7 @@ def test_in_a_browser_the_walk_finds_each_plant_and_passes_its_control():
     focus = " ".join(got["focus"])
     assert "button#bare" in focus, got
     assert "#ringed" not in focus and "#filled" not in focus, ("a ring or a fill is a sign of focus", got)
+    assert "#opened" not in focus, ("a field the page focused as it opened keeps its ring as a sign of focus", got)
     assert any("a#lost" in u for u in got["unseen_focus"]), got
     assert got["trap"].startswith("Tab circles 2 control(s) from"), got
     assert free["trap"] == "", ("without its handler the same page lets the keys go", free)

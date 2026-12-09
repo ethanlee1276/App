@@ -869,6 +869,10 @@ SWEEP_JS = r"""(touch) => {
   // a value that never arrived ("undefined", "NaN", "[object Object]"). Text nodes AND the pseudo-elements: walking the
   // text alone is how 758 leaks once rendered through a sweep that came back clean.
   const EMOJI = /\p{Emoji_Presentation}|\p{Extended_Pictographic}️/u;
+  // THE SPORT LOGOS ARE ILLUSTRATION, as tests/test_icons.py rules ("the sport logos and the large empty-state
+  // glyphs are illustration, not status marks"): set aside, with anything inside an empty state's picture.
+  const LOGOS = /[\u{1F3C8}\u26BE\u{1F3C0}\u{1F3D2}\u{1F94A}\u{1F3C6}\u{1F4C8}\u{1FA99}\u{1F916}]\uFE0F?/gu;
+  const marks = (t) => t.replace(LOGOS, '');
   const MARKUP = /<\/?(svg|span|div|path|b|i|a|br|em|strong|small|img)\b[^>]*>|&(amp|lt|gt|quot|nbsp|#\d+);/i;
   const VOID = /(^|[\s(:$])(undefined|NaN|\[object Object\]|Infinity)($|[\s),.%])/;
   out.leaks = [];
@@ -876,14 +880,15 @@ SWEEP_JS = r"""(touch) => {
   for (let n = tw.nextNode(); n && out.leaks.length < 12; n = tw.nextNode()) {
     const t = n.nodeValue, el = n.parentElement;
     if (!t || !t.trim() || !el || ['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'TEMPLATE'].includes(el.tagName)) continue;
-    const kind = EMOJI.test(t) ? 'emoji' : MARKUP.test(t) ? 'markup' : VOID.test(t) ? 'void' : '';
+    if (el.closest('.crash-note')) continue;        // the page's own apology quoting its error, already an error above
+    const kind = EMOJI.test(marks(t)) && !el.closest('.es-icon') ? 'emoji' : MARKUP.test(t) ? 'markup' : VOID.test(t) ? 'void' : '';
     if (kind && vis(el)) out.leaks.push(`${kind} ${path(el)} "${t.trim().slice(0, 40)}"`);
   }
   for (const el of all) {
     if (out.leaks.length >= 12) break;
     for (const ps of ['::before', '::after']) {
       const c = getComputedStyle(el, ps).content;
-      if (c && c !== 'none' && c !== 'normal' && EMOJI.test(c) && vis(el)) out.leaks.push(`emoji ${path(el)}${ps} ${c.slice(0, 24)}`);
+      if (c && c !== 'none' && c !== 'normal' && EMOJI.test(marks(c)) && vis(el)) out.leaks.push(`emoji ${path(el)}${ps} ${c.slice(0, 24)}`);
     }
   }
   // FAINT MARKS (the brief's "light-theme asset errors"): an icon or a picture so close to the colour of the ground
@@ -1062,6 +1067,9 @@ SWEEP_KEYS_PREP = r"""() => {
   // INSTANTLY: the site scrolls smoothly, and a control read mid-glide would read as off the screen when the browser
   // is on its way to it (the foot check's lesson). Inline, so it beats the stylesheet.
   document.documentElement.style.scrollBehavior = 'auto'; document.body.style.scrollBehavior = 'auto';
+  // UNFOCUSED FIRST: a page that focuses its own field as it opens (the sign-in, the reset) would have that field's
+  // ring kept as its resting look, and the walk would then call the ring no sign of focus (the first full sweep did).
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   for (const a of document.getAnimations()) { try { a.finish(); } catch (e) {} }
   window.__qbWas = new WeakMap();
   const sel = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, iframe, [tabindex], [contenteditable="true"]';
