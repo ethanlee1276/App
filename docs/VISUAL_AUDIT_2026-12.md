@@ -200,6 +200,11 @@ with its before and after, measured on the sweep's member boards, and each has a
 * A game page on a phone: the jump row comes straight after the hero and the markets' panels after it, in a card of
   their own: the row 1,176 → 670 px at 390 × 844 on a game with both panels. 4be435c6.
 
+**One more fix that afternoon, found measuring the new chart:** the Edge page jumped 0.26 on a throttled desktop as its
+board landed, two loads in three, with the new chart and the old alike. Its six placeholder cards stood in the grid
+(#cards) while its picks land in the box above (#best-bets, after the record), so the box landing pushed 936 px of
+placeholders off the screen. The box holds them now: 0.0008 to 0.0012 in three loads, 0.0047 on a phone (99c948fd).
+
 The list as it was found:
 
 * **Section titles in two sizes** (the drift check, 9 December): 11.5 px at weight 800 on the home and the boards,

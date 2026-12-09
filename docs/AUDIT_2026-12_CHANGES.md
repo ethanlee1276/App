@@ -71,9 +71,9 @@ last list).
    matchups (weekly); the NBA's sim total at 500 games.
 8. **Two checks scheduled in this session:** 10 December 13:40Z checks that every pick settled on 9 December names
    FanDuel or DraftKings. 11 December 14:20Z covers college basketball's 40-game read and a no-board night's grading.
-9. **Open, measured:** the Edge board's desktop layout shift under a throttled load (0.26 with the new chart, 0.26
-   with the old: the cards landing, not the chart; VISUAL_AUDIT). **Measured and left, each with its reason in its
-   doc:** the NFL sims' third-down gap and first-half field goals (SIM_DATA_AUDIT); the settle pass's parlays and
+9. **Fixed the same afternoon:** the Edge page's desktop layout shift under a throttled load (0.26, two loads in
+   three, with the new chart and the old alike): its placeholders stood in the grid while its picks land in the box
+   above it; 0.0008 to 0.0012 after (99c948fd). **Measured and left, each with its reason in its doc:** the NFL sims' third-down gap and first-half field goals (SIM_DATA_AUDIT); the settle pass's parlays and
    first-scorer phases, and the Record by tab (SPEED); a desktop NHL deck at boot (tried, measured no different,
    reverted: VISUAL_AUDIT).
 
@@ -280,7 +280,7 @@ what changed and which test holds it.
 * `555796ac` 9 Dec 13:02Z: The afternoon's two checks read early: 8 December's books, every league's sim record, college's sit draw at 18 games
 * This file's own commit, with the report's pointer to it and its after-12:40Z block
 
-### The afternoon: the owner's requests and decisions (24)
+### The afternoon: the owner's requests and decisions (25)
 
 The owner's requests (screenshots, 9 December): "everything need to match", no old chart left where the new one
 lives; the missing photos on the one board, the parlays and SGPX; drop "our 6 likeliest" from the Sim Games record;
@@ -311,6 +311,7 @@ decisions, yes ("I say yes to everything if you think everything improves the si
 * `bd9e1342` 9 Dec 15:35Z: Four of today's tests print the footer the runner counts, so run_tests.py scores their tests and not zero
 * `4bc5cc78` 9 Dec 15:43Z: A phone on its side reaches the picks: a short screen wears the board's phone layout and the art stands aside
 * `4be435c6` 9 Dec 15:46Z: A game page on a phone opens on its jump row: the markets' two panels come after it, in a card of their own
+* `99c948fd` 9 Dec 16:07Z: The Edge page's placeholders stand where its picks land: a throttled desktop load no longer jumps 0.26
 
 ### Not this session: the nightly code-health run, merged (1)
 
