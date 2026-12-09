@@ -1162,6 +1162,17 @@ def publish(payload: dict, public_path, name: str = "") -> tuple[str, str]:
     except Exception as exc:                                 # noqa: BLE001
         print(f"  ⚠️ pick results not stamped on {label}: {type(exc).__name__}: {exc}")
     _step("pick results")
+    # A FACE ON EVERY PICK AND LEG (engine/boardfaces.fill_all, 9 December 2026): the one board's picks, the
+    # game's own parlays, the SGPX tickets and the reports each draw the photo they are handed, and a pick copied
+    # off a row with none drew initials wherever it went. One pass for every board, from here. Never costs a publish.
+    try:
+        from . import boardfaces
+        sport = betlinks.FILE_SPORT.get(public.name) or (payload.get("sport") if isinstance(payload, dict) else "")
+        if sport and isinstance(payload, dict):
+            boardfaces.fill_all(payload, str(sport))
+    except Exception as exc:                                 # noqa: BLE001
+        print(f"  ⚠️ faces not filled on {label}: {type(exc).__name__}: {exc}")
+    _step("faces")
     built = _full_dir_for(public)
     built.mkdir(parents=True, exist_ok=True)
     full = built / label

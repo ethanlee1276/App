@@ -263,3 +263,116 @@ def record_faces(groups, sport: str, stored: dict | None = None) -> int:
     except Exception as exc:                                 # noqa: BLE001
         print(f"  ⚠️  record faces skipped ({sport}, {type(exc).__name__}: {exc})")
         return 0
+
+
+# ---------------------------------------------------------------------------
+# A FACE ON EVERY PICK AND LEG OF EVERY BOARD (9 December 2026). The owner, with a screenshot of the one board's
+# Our picks (Jared Goff and Tyler Raridon, each an initials chip): "Also we are missing headshots here and also on
+# the parlay page and sgpx areas too". `fill` above serves the first-scorer boards and Long Shots only. Every other
+# list took its photo off the priced row it was copied from, so a pick whose row had none (an alternate line, a row
+# a later maker added, a leg copied before its row had a face) drew initials everywhere it went: the one board, the
+# game's own parlays, the SGPX tickets, the reports. So one pass, at the one place every board is written
+# (gate.publish), walks the whole board and gives each bet on a player without a photo the face the board itself
+# already holds for that name (its club's before its name's), then the sport's stored photos: `fill`'s trust order.
+# A row is a bet when it names a player and says what is bet (PICK_KEYS); an injury list's or a box score's row
+# names a player and nothing else and is left as it is, so the free parts of a board grow no bytes. A club bet wears
+# its club's mark, not a face. A row that already has a face keeps it. Never raises.
+# ---------------------------------------------------------------------------
+
+#: What makes a row a bet on a player or a leg of one: a player's name and one of these.
+PICK_KEYS = ("market", "market_label", "pick", "line", "side", "odds", "chance", "bet")
+#: A club bet in the odds feed's words as well as the journal's (CLUB_MARKETS).
+CLUB_WORDS = CLUB_MARKETS | frozenset(("h2h", "spreads", "totals", "team_totals", "alternate_spreads",
+                                       "alternate_totals", "game_total"))
+#: How deep the walk goes: a game's report holds its cards, a card its tickets, a ticket its legs.
+DEPTH = 14
+#: Keys the walk skips: lists of numbers (a player's games, a pick's past values, every line a book hung), and the
+#: lists no page draws a face on (the market scanner's rows wear the market's mark; a census is counts and reasons).
+#: A key ending "_census" is skipped too.
+SKIP = frozenset(("logs", "recent_values", "all_lines", "game_logs", "gamelog", "market_scan", "td_census",
+                  "comps", "config", "counts"))
+
+
+def _is_club(r: dict) -> bool:
+    return (r.get("kind") == "game" or r.get("game") is True or bool(r.get("_game_leg"))
+            or str(r.get("market") or "").lower() in CLUB_WORDS
+            or str(r.get("bet_type") or "").lower() in CLUB_WORDS)
+
+
+def _bets_and_faces(result) -> tuple[list, dict, dict, set, int]:
+    """(each bet on a player without a photo, once; {(name, team): photo}; {name: photo}; the names two photos
+    claim; how many bets wear a photo) off one walk of the board. A name two photos claim is in the first map only,
+    as in `doc_faces`."""
+    need: dict = {}
+    dressed: dict = {}
+    by_team: dict = {}
+    by_name: dict = {}
+    clash: set = set()
+
+    def walk(x, depth):
+        if depth > DEPTH:
+            return
+        if isinstance(x, dict):
+            who = x.get("player")
+            if isinstance(who, str) and who.strip():
+                url = str(x.get("headshot") or "")
+                if url.startswith("http"):
+                    name = _norm(who)
+                    if name:
+                        by_team.setdefault((name, str(x.get("team") or "")), url)
+                        if by_name.get(name, url) != url:
+                            clash.add(name)
+                        by_name.setdefault(name, url)
+                    if any(k in x for k in PICK_KEYS) and not _is_club(x):
+                        dressed[id(x)] = 1
+                elif not url and any(k in x for k in PICK_KEYS) and not _is_club(x):
+                    need[id(x)] = x
+            for k, v in x.items():
+                if isinstance(v, (dict, list)) and k not in SKIP and not str(k).endswith("_census"):
+                    walk(v, depth + 1)
+        elif isinstance(x, list):
+            for v in x:
+                if isinstance(v, (dict, list)):
+                    walk(v, depth + 1)
+    walk(result, 0)
+    for name in clash:
+        by_name.pop(name, None)
+    return list(need.values()), by_team, by_name, clash, len(dressed)
+
+
+def fill_all(result: dict, sport: str, stored: dict | None = None) -> dict:
+    """A photo on every bet on a player the board carries without one: {"filled": how many got one, "left": how
+    many no photo anywhere could dress}.
+
+    ``stored``: the sport's stored photos, when the caller has them (tests); read once, read-only, off
+    `rosters.face_map` otherwise, and only if a row still needs one.
+
+    Its zeros on failure are also what a board whose bets all have faces answers, so a failure prints "board
+    faces skipped (<sport>, <error>)"; a quiet board prints nothing. A photo must never cost a board its publish."""
+    try:
+        need, by_team, by_name, clash, _ = _bets_and_faces(result)
+        n, later = 0, []
+        for r in need:
+            name = _norm(r["player"])
+            url = (by_team.get((name, str(r.get("team") or ""))) or by_name.get(name)) if name else ""
+            if url:
+                r["headshot"] = url
+                n += 1
+            elif name and name not in clash:
+                # Two players of one name on this board, and no club to say which: initials beat somebody else's
+                # face, and the stored photos know one face a name.
+                later.append((r, name))
+        left = len(need) - n
+        if later:
+            if stored is None:
+                stored = _stored_read_only(sport)
+            for r, name in later:
+                url = str((stored or {}).get(name) or "")
+                if url.startswith("http"):
+                    r["headshot"] = url
+                    n += 1
+                    left -= 1
+        return {"filled": n, "left": left}
+    except Exception as exc:                                 # noqa: BLE001
+        print(f"  ⚠️  board faces skipped ({sport}, {type(exc).__name__}: {exc})")
+        return {"filled": 0, "left": 0}

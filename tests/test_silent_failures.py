@@ -422,6 +422,11 @@ def test_no_new_whole_body_swallower_arrives_unnoticed():
         # record prints nothing (tests/test_the_record_wears_its_players_faces).
         # A photo must never cost a page its record.
         "record_faces",
+        # EVERY BOARD'S FACES (engine/boardfaces.fill_all, 9 December 2026), caught by this sweep the hour it was
+        # written. Its zeros are also what a board whose bets all have faces answers, so a failure prints "board
+        # faces skipped (<sport>, <error>)"; a quiet board prints nothing
+        # (tests/test_every_pick_and_leg_wears_its_face). A photo must never cost a board its publish.
+        "fill_all",
         # engine/maintenance: a held deep refit or Lab run that cannot be
         # started prints "⚠️  held weekly jobs not started: <error>" in the
         # chores' log; a day with nothing held prints nothing
