@@ -79,7 +79,8 @@ const gameBetId = (r) => r.pick_label;
 const rowStarted = () => false, gameBetSeries = () => null, passesGameBet = () => false,
       gameBetAttrs = () => "", leagueMark = () => "", teamMark = () => "",
       passesFilters = () => false, propAttrs = () => "", betMark = () => "",
-      teamName = (t) => t;
+      teamName = (t) => t,
+      saferLineOf = () => null;   // (9 December 2026: an Edge row's safer line, test_an_edge_pick_shows_its_safer_line)
 const state = {{ sport: "nfl", maxJuice: -10000, data: JSON.parse(process.argv[2]) }};
 {order}
 {body}

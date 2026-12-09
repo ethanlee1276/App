@@ -6021,6 +6021,8 @@ body.has-deck #rail-live { display: none; }
   padding: 10px 0; border-top: var(--hairline) solid var(--border-soft); }
 .hd-row:first-child, .hd-potd .hd-row { border-top: 0; }
 .hd-what { flex: 1; min-width: 0; }
+/* An Edge pick's safer line (js/app.js saferHTML; the December audit's idea 4). */
+.hd-what .hd-safer { display: block; font-size: var(--fs-xs); color: var(--good); }
 .hd-what b, .hd-what strong { display: block; font-size: var(--fs-sm); font-weight: 700; }
 .hd-what span { display: block; margin-top: 2px; color: var(--text-mute);
   font-family: var(--font-sans); font-size: var(--fs-xs); }

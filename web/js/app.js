@@ -16731,6 +16731,28 @@ function edgeHunterHTML(r) {
 
 /* One edge prop as an Edge-board row (edgeRowHTML) — the Edge page and the
    game page's edge section draw the same row from the same fields. */
+/* A SAFER LINE (the December audit's idea 4, docs/IDEAS.md): beside an Edge pick, the same player's same side at a
+   number that wins whenever the pick's does, taken off the Most Likely board (engine/likely: the likeliest number its
+   price cap allows, and our chance there, so both pages say one number) — nearest 75%, no heavier than −200, and at
+   least SAFER_MIN_P likely. Shown, never staked or journaled. */
+const SAFER_MIN_P = 0.65, SAFER_HEAVIEST = -200;
+function saferLineOf(r) {
+  const side = String((r && r.side) || "").toUpperCase(), line = Number(r && r.line);
+  if (!["OVER", "UNDER"].includes(side) || !Number.isFinite(line)) return null;
+  const d = state.data || {}, rows = ((d.likely_board || {}).rows || []).concat(d.most_likely || []);
+  let best = null;
+  rows.forEach((m) => {
+    if (!m || m.player !== r.player || m.market !== r.market || String(m.side || "").toUpperCase() !== side) return;
+    const ml = Number(m.line), p = Number(m.model_prob), o = Number(m.odds);
+    if (!(side === "OVER" ? ml < line : ml > line) || !(p >= SAFER_MIN_P) || !(o >= SAFER_HEAVIEST)) return;
+    if (!best || Math.abs(p - 0.75) < Math.abs(best.p - 0.75)) best = { side, line: ml, odds: o, p, book: m.book };
+  });
+  return best;
+}
+function saferHTML(c) {
+  return c ? `<span class="hd-safer">Safer: ${c.side === "OVER" ? "Over" : "Under"} ${c.line} ${oddsTxt(c.odds)}${
+    c.book ? ` ${escapeHtml(c.book)}` : ""} · we have it at ${wholePct(c.p)}</span>` : "";
+}
 function edgePropRow(r) {
   return {
       label: `${r.player} · ${r.side} ${r.line} ${r.market_label}`,
@@ -16755,7 +16777,7 @@ function edgePropRow(r) {
       // games red and its one loser green — see gamelogBars.
       line: r.line, team: r.team, side: r.side,
       book: r.book, bet_link: r.bet_link, bet_link_kind: r.bet_link_kind,
-      bet_links: r.bet_links, bet_ev: r.bet_ev,
+      bet_links: r.bet_links, bet_ev: r.bet_ev, safer: saferLineOf(r),
     };
 }
 
@@ -16807,7 +16829,7 @@ function edgeRowHTML(r, i) {
     <span class="hd-rank">${i + 1}</span>
     <span class="pick-id">${r.mark || ""}</span>
     <span class="hd-what"><b>${escapeHtml(r.label)}</b>
-      <span>${escapeHtml(r.sub)}</span>${hitChipsHTML({ recent_values: r.vals, line: r.line, side: r.side })}</span>
+      <span>${escapeHtml(r.sub)}</span>${hitChipsHTML({ recent_values: r.vals, line: r.line, side: r.side })}${saferHTML(r.safer)}</span>
     ${spark}
     <span class="hd-state"><span class="hd-num"><span class="hd-o">${oddsTxt(r.odds)}</span><span class="hd-p">+${evPct}% EV</span></span>
       <span class="hd-vs">${(r.model * 100).toFixed(0)}% vs ${(r.implied * 100).toFixed(0)}%${r.rec ? ` · ${icon('check')}` : " ·"} ${escapeHtml(r.grade || "")}</span>${betItHTML(r, "mini")}</span>
