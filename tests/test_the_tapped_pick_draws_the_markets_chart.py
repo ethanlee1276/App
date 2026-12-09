@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
 DETAIL = (ROOT / "web" / "js" / "detail.js").read_text(encoding="utf-8")
+APP = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
 PAGE = (ROOT / "web" / "js" / "playerpage.js").read_text(encoding="utf-8")
 
 
@@ -34,13 +35,17 @@ def _fn(src: str, name: str) -> str:
 
 
 def test_the_pick_chart_is_the_markets_chart_marked_as_the_picks():
-    chart = _fn(DETAIL, "pickChartHTML")
+    # the pick page hands its row to the chart every prop card draws (app.js pickChart, 9 December 2026)
+    assert "pickChart({ ...v, logs })" in _fn(DETAIL, "pickChartHTML")
+    chart = _fn(APP, "pickChart")
     assert "propAnalysis" not in chart
-    assert "formTiles([" in chart and "gamelogBars(vals, {" in chart and "line: row.line, side: row.side" in chart
+    assert "formTiles([" in chart and "gamelogBars(vals, {" in chart and "side: row.side" in chart
     assert 'data-pick="1"' in chart and "window._pickRows" in chart
     assert "row.form && row.form.last5 != null ? row.form : { last1: meanOf(vals.slice(0, 1))" in chart
-    prop = _fn(DETAIL, "renderPropPage")
-    assert 'loadRoom("js/playerpage.js", "css/playerpage.css")' in prop and "lineAdjFill(host)" in prop
+    # the slider comes with the meters, for the pick page and every board alike
+    assert "fillMeters(host)" in _fn(DETAIL, "renderPropPage")
+    meters = _fn(APP, "fillMeters")
+    assert 'loadRoom("js/playerpage.js", "css/playerpage.css")' in meters and "lineAdjFill(host)" in meters
 
 
 def test_the_slider_finds_a_picks_row_and_keys_it_apart():

@@ -802,23 +802,8 @@ function pickMetricsHTML({ r, lk }) {
    is kept apart (window._pickRows, and the slider's own key), so the market's card below, often the same market at
    the book's main number, moves on its own. */
 function pickChartHTML({ r, v }) {
-  const row = { ...v, logs: r.logs || v.logs || [], pick: true }, logs = row.logs;
-  if (!logs.length) return "";
-  // Its form as the market's card reads it, or off its own games where the row carries none (a Most Likely row
-  // alone), as a history card reads its own.
-  const vals = logs.map((l) => l.value), mkt = row.market_label || row.market || "", mlb = state.sport !== "nfl";
-  const f = row.form && row.form.last5 != null ? row.form : { last1: meanOf(vals.slice(0, 1)), last3: meanOf(vals.slice(0, 3)),
-    last5: meanOf(vals.slice(0, 5)), last10: meanOf(vals.slice(0, 10)), season: meanOf(vals) };
-  (window._pickRows || (window._pickRows = new Map())).set(`${row.player}|${mkt}`, row);
-  return `<div class="pk-chart">
-      ${formTiles([["L1", f.last1], ["L3", f.last3], ["L5", f.last5], ["L10", f.last10], ["Season", f.season]])}
-      <div class="profile-spark" data-player="${escapeAttr(row.player || "")}" data-mkt="${escapeAttr(mkt)}" data-pick="1">${
-        gamelogBars(vals, {
-          line: row.line, side: row.side, fit: true, stroke: teamPrimary(row.team), w: 320, h: 72,
-          labels: logs.map((l) => `${mlb ? (l.date ? formatGameDate(l.date) : "G " + l.week)
-            : nflWeekWord(l.week, row.sport || state.sport, l.season)} ${l.home ? "vs" : "@"} ${l.opponent}`),
-        })}</div>
-    </div>`;
+  const logs = r.logs || v.logs || [];
+  return logs.length ? pickChart({ ...v, logs }) : "";
 }
 
 /* THE PICK A TAP OPENED, AT THE TOP OF THE PLAYER'S PAGE. Ethan, asked on
@@ -1023,11 +1008,8 @@ function renderPropPage() {
   keep(host);
   const b = document.getElementById("pp-back");
   if (b) b.addEventListener("click", detailBack);
+  // The meters, and the pick's chart its slider (app.js fillMeters, js/playerpage.js lineAdjFill).
   if (typeof fillMeters === "function") fillMeters(host);
-  // The pick's chart takes the slider every market's card has (js/playerpage.js lineAdjFill), from the room that holds it.
-  if (host.querySelector(".pk-chart [data-pick]")) loadRoom("js/playerpage.js", "css/playerpage.css").then((ok) => {
-    if (ok && host.isConnected && typeof lineAdjFill === "function") lineAdjFill(host);
-  });
   // Every book's line and the steam (js/extras.js).
   // ...and the inventions' readings of this pick (js/extras.js pickLab).
   if (r.player && r.market) loadExtras().then((X) => X && (X.bookLines(document.getElementById("pp-books"), state.sport, r.player, r.market),

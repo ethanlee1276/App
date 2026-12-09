@@ -8668,6 +8668,10 @@ function fillMeters(host) {
     if (state.quiet) { el.style.transition = "none"; el.style.transform = to; }
     else requestAnimationFrame(() => (el.style.transform = to));
   });
+  // …and each pick's chart (pickChart) takes its line to move, from the room that holds the slider.
+  if (host.querySelector(".pk-chart [data-pick]")) loadRoom("js/playerpage.js", "css/playerpage.css").then((ok) => {
+    if (ok && host.isConnected && typeof lineAdjFill === "function") lineAdjFill(host);
+  });
 }
 
 /* ============================================================
@@ -10251,7 +10255,7 @@ function cardHTML(r) {
       </div>
       ${confMeter(r)}
       ${edgeHunterHTML(r)}
-      ${propAnalysis(r)}
+      ${pickChart(r)}
       <div class="chips">${r.has_market === false ? `<span class="chip">No book line — model projection only</span>` : ""}${r.doubleheader ? `<span class="chip up" title="Two games today — this prop is priced for this specific game only">${iconMark("calendar", 11)}Doubleheader · Game ${r.game_number || 1}</span>` : ""}${whenChip(r.game_date, r.game_kickoff)}${scriptChip(r)}${rippleChip(r)}${qualityChip(r)}${tierChip(r)}${trendChip(r)}${moveChip(r)}${firstMoverChip(r)}${veloChip(r)}${envChip(r)}${booksChip(r)}${stakeChip}</div>
       ${booksStripHTML(r)}
       ${tfRow(r)}${corr}${pickInjuryNote(r)}${warnings}${qbCardHTML(r.qb_card)}${mateCardHTML(r.mate_card)}${matchupCardHTML(r)}${reasons ? `<ul class="reasons">${reasons}</ul>` : ""}
@@ -12882,7 +12886,7 @@ function longShotCard(r) {
         <div class="metric"><div class="k">${oppLabel}</div><div class="v">${r.expected_opportunities ?? "—"}</div></div>
       </div>
       ${confMeter(r)}
-      ${propAnalysis(r)}
+      ${pickChart(r)}
       <div class="chips"><span class="chip stake">${stakeTxt}</span></div>
       <div class="ls-primary">${escapeHtml(r.primary_reason)}</div>
       ${qbCardHTML(r.qb_card)}${mateCardHTML(r.mate_card)}${matchupCardHTML({ ...r, side: r.side || "YES" })}
@@ -15573,6 +15577,28 @@ const tileNum = (v) => (v == null || !Number.isFinite(+v) ? "—" : Math.round(+
 const formTiles = (t) => `<div class="form-tiles">${t.map(([k, v]) =>
   `<div class="form-tile"><div class="k">${k}</div><div class="v">${tileNum(v)}</div></div>`).join("")}</div>`;
 const meanOf = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
+/* ONE CHART FOR A PICK, WHEREVER IT IS DRAWN (9 December 2026; the owner: "we should not still have old shit on the
+   site that's been replaced with new shit already"). The pick heading a player's page and every prop card on the
+   boards draw what the player page's market cards draw: the form tiles, the games as bars at the pick's line and
+   side, and a line the reader moves (js/playerpage.js lineAdjFill, loaded with the meters: fillMeters). An anytime
+   market ("1 or more") is drawn at half a unit and moves no line. Its row is kept apart (window._pickRows). */
+function pickChart(row) {
+  const logs = (row.logs || []).filter((l) => l && Number.isFinite(+l.value));
+  const vals = logs.length ? logs.map((l) => +l.value) : (row.recent_values || []).map(Number).filter(Number.isFinite);
+  if (!vals.length) return "";
+  const mkt = row.market_label || row.market || "", mlb = state.sport !== "nfl";
+  const f = row.form && row.form.last5 != null ? row.form : { last1: meanOf(vals.slice(0, 1)), last3: meanOf(vals.slice(0, 3)),
+    last5: meanOf(vals.slice(0, 5)), last10: meanOf(vals.slice(0, 10)), season: meanOf(vals) };
+  (window._pickRows || (window._pickRows = new Map())).set(`${row.player}|${mkt}`, { ...row, logs, pick: true });
+  return `<div class="pk-chart">${formTiles([["L1", f.last1], ["L3", f.last3], ["L5", f.last5], ["L10", f.last10],
+    ["Season", f.season]])}<div class="profile-spark" data-player="${escapeAttr(row.player || "")}" data-mkt="${
+    escapeAttr(mkt)}" data-pick="1">${gamelogBars(vals, {
+      line: Number.isFinite(+row.line) && row.line !== "" && row.line != null ? +row.line
+        : /anytime|home_?run|first_|to_?score/i.test(row.market || "") ? 0.5 : undefined,
+      side: row.side, fit: true, stroke: teamPrimary(row.team), w: 320, h: 72,
+      labels: logs.length ? logs.map((l) => `${mlb ? (l.date ? formatGameDate(l.date) : "G " + l.week)
+        : nflWeekWord(l.week, row.sport || state.sport, l.season)} ${l.home ? "vs" : "@"} ${l.opponent}`) : undefined })}</div></div>`;
+}
 /* A history card's Season tile: this season's games among its logs, where they
    reach the season's start (a week number going up, week 1, or a gap of 60
    days), else nothing: ten games are not a season (step AFD). */

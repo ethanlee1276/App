@@ -119,7 +119,9 @@ def test_the_card_and_the_prop_page_draw_it():
     # that board — and still above the books, above the logs.
     assert page.index("${pickChartHTML(t)}") < page.index("${booksTableHTML(r)}") < page.index("Last ${shown} game")
     # the market cards' chart since 9 December (bars at the pick's line, the slider under it), not propAnalysis
-    assert "gamelogBars(vals, {" in _fn("pickChartHTML") and "propAnalysis" not in _fn("pickChartHTML")
+    # the pick page's chart is every prop card's (app.js pickChart, 9 December 2026)
+    assert "pickChart(" in _fn("pickChartHTML") and "propAnalysis" not in _fn("pickChartHTML")
+    assert "gamelogBars(vals, {" in _fn("pickChart") and "propAnalysis" not in _fn("pickChart")
     for sel in (".bs-strip", ".bs-q.best", ".pp-books tr.best td", ".pp-books tr.bs-sep td"):
         assert sel in CSS, sel
 

@@ -249,8 +249,9 @@ def test_a_pick_with_one_or_two_games_still_draws_its_chart():
     assert "ONLY ${n} GAME${n === 1 ? \"\" : \"S\"} SO FAR vs PROP LINE" in fn
     assert "${pickChartHTML(t)}" in _fn("renderPropPage")
     chart = _fn("pickChartHTML")
-    # since 9 December the market cards' chart, which draws from one game up
-    assert 'if (!logs.length) return "";' in chart and "gamelogBars(vals, {" in chart
+    # since 9 December the market cards' chart, which draws from one game up (app.js pickChart)
+    assert 'return logs.length ? pickChart({ ...v, logs }) : "";' in chart
+    assert "if (!vals.length) return \"\";" in _fn("pickChart") and "gamelogBars(vals, {" in _fn("pickChart")
 
 
 if __name__ == "__main__":
