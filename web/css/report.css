@@ -361,5 +361,5 @@
 .bp-mb .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .gr-parlay-head:has(.bp-mains) { flex-wrap: wrap; }
 /* Your Way on FanDuel's mark, and how a book takes it under the legs (9 December 2026; js/report.js mainsWays). */
-.bp-mb .bp-yw { font-style: normal; font-weight: 800; padding-left: 4px; border-left: 1px solid currentColor; }
+.bp-mb .bp-yw { font-style: normal; font-weight: 800; }
 .gr-parlay-way { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--good); }

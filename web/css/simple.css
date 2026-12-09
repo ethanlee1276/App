@@ -101,6 +101,6 @@
 .sf-card .bp-mb { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
   font-size: var(--fs-xs); font-weight: 700; background: color-mix(in oklab, var(--text) 9%, transparent); color: var(--text-mute); }
 .sf-card .bp-mb.yes { background: color-mix(in oklab, var(--good) 16%, transparent); color: var(--good); }
-.sf-card .bp-mb .bp-yw { font-style: normal; font-weight: 800; padding-left: 4px; border-left: 1px solid currentColor; }
+.sf-card .bp-mb .bp-yw { font-style: normal; font-weight: 800; }
 .sf-card .bp-mb.no { background: color-mix(in oklab, var(--bad) 16%, transparent); color: var(--bad); }
 .sf-card .bp-mb .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

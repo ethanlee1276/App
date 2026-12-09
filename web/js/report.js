@@ -404,7 +404,7 @@
       const v = m[k], ok = v.ok === true ? "yes" : v.ok === false ? "no" : "unknown";
       return `<span class="bp-mb ${ok}" title="${escapeAttr(v.why || "")}"><b aria-hidden="true">${
         ok === "yes" ? "✓" : ok === "no" ? "✗" : "?"}</b> ${name}${v.ok === true && v.how === "yourway"
-        ? ` <i class="bp-yw">Your Way</i>` : ""}<span class="sr-only">: ${escapeHtml(v.why || "")}</span></span>`;
+        ? ` <i class="bp-yw">· Your Way</i>` : ""}<span class="sr-only">: ${escapeHtml(v.why || "")}</span></span>`;
     });
     return marks.length ? `<span class="bp-mains">${marks.join("")}</span>` : "";
   }

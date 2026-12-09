@@ -158,9 +158,9 @@ def test_the_page_wears_your_way_and_says_how():
     bp = (ROOT / "web" / "js" / "bestparlays.js").read_text(encoding="utf-8")
     assert bp.count("${bpWayHTML(t)}") == 2
     rep = (ROOT / "web" / "js" / "report.js").read_text(encoding="utf-8")
-    assert "mainsWays(t.mains)" in rep and "mainsWays(mains)" in rep and 'class="bp-yw">Your Way</i>' in rep
+    assert "mainsWays(t.mains)" in rep and "mainsWays(mains)" in rep and 'class="bp-yw">· Your Way</i>' in rep
     simple = (ROOT / "web" / "js" / "simple.js").read_text(encoding="utf-8")
-    assert 'class="bp-yw">Your Way</i>' in simple
+    assert 'class="bp-yw">· Your Way</i>' in simple
     for css in ("bestparlays.css", "report.css", "simple.css"):
         assert ".bp-yw" in (ROOT / "web" / "css" / css).read_text(encoding="utf-8"), css
     node = shutil.which("node") or "/opt/node22/bin/node"
@@ -177,7 +177,7 @@ def test_the_page_wears_your_way_and_says_how():
     out = subprocess.run([node, "-e", code], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
     marks, way, none, plain = json.loads(out.stdout)
-    assert '✓</b> FanDuel <i class="bp-yw">Your Way</i>' in marks and "DraftKings <i" not in marks, marks
+    assert '✓</b> FanDuel <i class="bp-yw">· Your Way</i>' in marks and "DraftKings <i" not in marks, marks
     assert way.startswith('<p class="bp-way">Build it in FanDuel') and "Stephon Castle under 2.5" in way, way
     assert none == "" and "bp-yw" not in plain
 
