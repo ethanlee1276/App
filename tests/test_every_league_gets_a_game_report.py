@@ -360,7 +360,9 @@ def test_every_build_hangs_it_last_of_the_game_hooks_and_the_paywall_takes_it():
     assert nba.index("_lo.attach_to_board(out, args.league)") \
         < nba.index("_lgr.attach(out, args.league, meta=_gr_meta, out=args.out)") \
         < nba.index("_potd.attach(out, args.league, lines=potd_lines)")
-    assert "_gr_meta = _gr_nba_meta(games, hist, listed, _gr_rt, _gr_last, injuries_read=bool(injuries))" in nba
+    # the board's own read flag (10 December 2026: a board that read and listed nobody is read, not a gap)
+    assert ('_gr_meta = _gr_nba_meta(games, hist, listed, _gr_rt, _gr_last,\n'
+            '                                    injuries_read=out["availability"]["injuries_read"])') in nba
     for board, name in ((_mlb_board(), "mlb_recommendations.json"), (_nhl_board(), "nhl.json"),
                         (_nba_board()[0], "nba.json")):
         L.attach(board, {"mlb_recommendations.json": "mlb", "nhl.json": "nhl", "nba.json": "nba"}[name])

@@ -381,6 +381,12 @@ OUT_STATUSES = ("out", "doubtful", "suspension", "suspended", "injured reserve",
                 "ir", "out for season", "inactive", "not with team")
 
 
+#: Why a league's injury board came back with nobody on it this run: the read's error, or "" for a board that read and
+#: lists nobody current (10 December 2026: both printed "Injury board unreadable", and the live college board said
+#: ``injuries_read: false`` beside a feed that may simply have been quiet).
+INJURY_READ_ERROR: dict = {}
+
+
 def hoops_injuries(league: str, fetch=None) -> dict:
     """``{normalized name: {"player", "status", "injury"}}`` from ESPN's injury
     board for this league — the newest filing per player, no cleared-to-play
@@ -397,8 +403,10 @@ def hoops_injuries(league: str, fetch=None) -> dict:
     from engine.sources.oddsapi import normalize_name
     try:
         rows = E.parse_injuries((fetch or (lambda: E.fetch_injuries(league)))())
-    except Exception:                                       # noqa: BLE001
+    except Exception as exc:                                # noqa: BLE001
+        INJURY_READ_ERROR[league] = f"{type(exc).__name__}: {exc}"[:160]
         return {}
+    INJURY_READ_ERROR[league] = ""
     out: dict = {}
     for r in E.drop_stale_returns(E.current_rows(rows)):
         if E.is_return(r):
@@ -1536,7 +1544,8 @@ def main() -> None:
         out["availability"] = {
             "rosters_read": bool(roster), "roster_clubs_missed": sorted(roster_missed),
             "moved": sorted(moved),
-            "injuries_read": bool(injuries),
+            # Read is read: a board that answered with nobody current is not a gap (INJURY_READ_ERROR).
+            "injuries_read": bool(injuries) or INJURY_READ_ERROR.get(args.league) == "",
             "listed": len(listed),
             "out": sum(1 for i in listed.values() if i["status"].strip().lower() in OUT_STATUSES),
         }
@@ -1550,9 +1559,12 @@ def main() -> None:
             print(f"  {len(moved)} player(s) in tonight's teams' logs play for another club now; "
                   f"their games for the old one are set aside: {', '.join(sorted(moved)[:8])}"
                   + (" …" if len(moved) > 8 else ""))
+        _inj_err = INJURY_READ_ERROR.get(args.league)
         print(f"Injuries: {len(listed)} designation(s) on tonight's players "
               f"({out['availability']['out']} out)" if injuries else
-              "⚠️  Injury board unreadable — nobody is held for it, and that is a gap")
+              "Injuries: the board read and lists nobody current" if _inj_err == "" else
+              "⚠️  Injury board unreadable" + (f" ({_inj_err})" if _inj_err else "")
+              + " — nobody is held for it, and that is a gap")
         _clock.mark("history + rosters + injuries")
         # THE GAME REPORT'S OWN FACTS (engine/leaguereport): who carries each
         # team over his last ten, the injury report's names on each game,
@@ -1566,7 +1578,8 @@ def main() -> None:
                 _gr_rt, _gr_last = _gr_dvp.board_ratings(conn, args.league, args.date)
             except Exception:                               # noqa: BLE001
                 _gr_rt, _gr_last = {}, False
-            _gr_meta = _gr_nba_meta(games, hist, listed, _gr_rt, _gr_last, injuries_read=bool(injuries))
+            _gr_meta = _gr_nba_meta(games, hist, listed, _gr_rt, _gr_last,
+                                    injuries_read=out["availability"]["injuries_read"])
         except Exception as _grx:                           # noqa: BLE001
             print(f"  ⚠️  game report facts skipped: {_grx}")
         _clock.mark("game report facts")

@@ -148,6 +148,14 @@ def test_the_injury_board_is_read_newest_filing_first_and_cleared_notices_are_no
     def dark():
         raise RuntimeError("espn 403")
     assert nba_build.hoops_injuries("nba", fetch=dark) == {}
+    assert nba_build.INJURY_READ_ERROR["nba"] == "RuntimeError: espn 403", "an unread board says why"
+    # a board that answers with nobody on it is read, not a gap (10 December 2026)
+    assert nba_build.hoops_injuries("cbb", fetch=lambda: {"injuries": []}) == {}
+    assert nba_build.INJURY_READ_ERROR["cbb"] == ""
+    with open(nba_build.__file__, encoding="utf-8") as fh:
+        src = fh.read()
+    assert '"Injuries: the board read and lists nobody current"' in src
+    assert 'INJURY_READ_ERROR.get(args.league) == ""' in src
 
 
 def _prop(**kw):
