@@ -37,9 +37,13 @@ price (01b344e4), as do the main record's total, the masthead's promise and the 
 masthead had said "every pick journaled at its real book price" over a total holding them), and every product page leads with its own line in the Record's words, from the Record's own
 numbers, saying "Losing over this sample." where it is and naming what is up at real prices (499018af,
 engine/ledger.product_lines, js/prodline.js). The owner's Live page report was built first (c522864d, gate 1258).
-Nothing that makes a pick changed this session: every pick-side change is registered (H8 to H18) and waits on its
-forward read. Next: the box's paste of RUN_NEXT 00v and 00w; then the fix lists in the order those numbers give,
-H8 first.
+Then, the same night: method 4's first half as a read (`homecheck.py blend`, H14, 988c014e), method 6's first half
+(`homecheck.py newslag`, H16, e9f7d776), idea 12 built (Ask cuts the record by rest, side, price and book,
+f57340fc), and the NFL teammate tables refitted on the box scores re-fetched 8 December (fourteen cells, none by
+more than .008, inside their errors; a card's percent now read off the multiplier printed beside it, 00849371).
+That refit is the one change to a number a pick uses; every other pick-side change is registered (H8 to H18) and
+waits on its forward read. Next: the box's paste of RUN_NEXT 00v and 00w (now seven reads: withinfirst, tickets,
+signals, blend, newslag beside the four of 00v); then the fix lists in the order those numbers give, H8 first.
 
 ---
 
