@@ -1682,21 +1682,31 @@ def shapes(conn=None, where=None) -> list:
     return _sh.report([where] if where is not None else None)
 
 
-def newslag(conn=None) -> list:
-    """NEWS LAG (H16's first half in docs/AUDIT_2026-12_PLAN.md; method 6 of docs/METHODS_2026-12.md): after each OUT
-    or DOUBTFUL filing we saw, how long until each teammate's line moved, per league and market (engine/newslag), on
-    the results database opened read-only. Its own command, not part of `all`."""
+def newslag(conn=None, journal=None) -> list:
+    """NEWS LAG (H16 in docs/AUDIT_2026-12_PLAN.md; method 6 of docs/METHODS_2026-12.md): after each OUT or DOUBTFUL
+    filing we saw, how long until each teammate's line moved, per league and market, on the results database opened
+    read-only; then its second half (registered 10 December 2026), the NBA's teammate picks posted inside that window
+    against those after it, on the bet journal opened read-only (engine/newslag). Its own command, not part of `all`."""
     from engine import newslag as _nl
     own = conn is None
     if own:
         conn, why = _history_ro()
         if conn is None:
             return [f"NEWS LAG: {why}"]
+    own_j = journal is None
+    jwhy = ""
+    if own_j:
+        journal, jwhy = _journal_ro()
     try:
-        return _nl.report(conn)
+        out = _nl.report(conn, journal=journal)
+        if journal is None:
+            out.append(f"NEWS WINDOW (H16's second half): {jwhy}")
+        return out
     finally:
         if own:
             conn.close()
+        if own_j and journal is not None:
+            journal.close()
 
 CHECKS = {
     "head": (head, "which commit this box is running", True),
@@ -1743,7 +1753,7 @@ CHECKS = {
     "blend": (blend, "BLEND: H14's first half, our chance blended with the market's fair "
                      "per league and market", False),
     "newslag": (newslag, "NEWS LAG: H16's first half, how long after a filing each teammate's "
-                         "line moved", False),
+                         "line moved, and its second, the NBA's picks inside that window", False),
     "scripts": (scripts, "SCRIPTS: H13's first half, the Sim Game's own chance at each pick's "
                          "line against ours", False),
     "shrink": (shrink, "SHRINK: H11's first half, each stat's stabilisation point and the "
