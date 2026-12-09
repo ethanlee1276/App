@@ -966,6 +966,41 @@ SWEEP_JS = r"""(touch) => {
     }
     if (solid >= 20 && near / solid >= 0.9) faint(im, `picture ${Math.round(100 * near / solid)}% of it the ground's colour (${(im.getAttribute('src') || '').slice(0, 50)})`);
   }
+  // DRIFT (the brief's "spacing, radius, type and button styles drifting between pages"): each control, heading and
+  // boxed surface at rest by its classes and how it is drawn, its colour aside; and the page's side margins.
+  // sweep_drift() sets the pages side by side: one class drawn two ways is drift. A control in its selected state
+  // (active, on, aria-pressed and the like) is drawn apart on purpose, so it is left out.
+  const SELECTED = '.active, .on, .selected, .current, [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current]:not([aria-current="false"])';
+  const kind = (el) => el.matches(SELECTED) ? '' : el.tagName.toLowerCase() + [...el.classList].sort().map((c) => '.' + c).join('');
+  const fam = (s) => s.fontFamily.split(',')[0].replace(/["']/g, '').trim();
+  const drawn = {control: {}, heading: {}, surface: {}};
+  const note = (m, k, v) => { if (k) (m[k] = m[k] || {})[v] = 1; };
+  for (const el of document.querySelectorAll('button, a.btn, [role="button"], [role="tab"], input[type="submit"], .chip')) {
+    if (Object.keys(drawn.control).length >= 120 || !vis(el)) continue;
+    const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+    const s = getComputedStyle(el);
+    note(drawn.control, kind(el), [fam(s), s.fontSize, s.fontWeight, s.textTransform, s.letterSpacing, s.borderTopLeftRadius,
+                                   s.paddingTop, s.paddingLeft].join(' '));
+  }
+  for (const el of document.querySelectorAll('h1, h2, h3, h4, .section-title')) {
+    if (!vis(el)) continue; const s = getComputedStyle(el);
+    note(drawn.heading, kind(el), [fam(s), s.fontSize, s.fontWeight, s.textTransform, s.letterSpacing].join(' '));
+  }
+  for (const el of document.querySelectorAll('.card, .tile, .metric, .panel, section, article')) {
+    if (Object.keys(drawn.surface).length >= 80 || !vis(el)) continue;
+    const s = getComputedStyle(el), r = el.getBoundingClientRect(), rr = parseFloat(s.borderTopLeftRadius) || 0;
+    if (r.width < 24 || r.height < 24 || rr >= r.height / 2 - 1) continue;
+    if (!((rgba(s.backgroundColor) || [0, 0, 0, 0])[3] > 0 || parseFloat(s.borderTopWidth) > 0 || s.boxShadow !== 'none')) continue;
+    note(drawn.surface, kind(el), `radius ${s.borderTopLeftRadius}`);
+  }
+  out.drawn = Object.fromEntries(Object.entries(drawn).map(([k, m]) => [k, Object.fromEntries(Object.entries(m).map(([c, v]) => [c, Object.keys(v)]))]));
+  const view = document.querySelector('.view.active') || document.querySelector('main') || document.body;
+  let gl = Infinity, gr = Infinity;
+  for (const el of view.querySelectorAll('h1, h2, h3, p, .card, .section-title, table')) {
+    const r = el.getBoundingClientRect(); if (r.width < 40 || r.height < 1 || r.width > vw * 0.98 || !vis(el)) continue;
+    gl = Math.min(gl, r.left); gr = Math.min(gr, vw - r.right);
+  }
+  out.gutter = Number.isFinite(gl) ? [Math.round(gl), Math.round(gr)] : null;
   return out;
 }"""
 
@@ -1342,6 +1377,40 @@ def sweep_findings(rows: list) -> list:
     return out
 
 
+#: A page whose side margin is off its shape's usual one by more than this many pixels is drift (sweep_drift).
+DRIFT_PX = 4
+
+
+def sweep_drift(rows: list) -> list:
+    """``[(what, key, [(way, [routes]), ...], [devices])]``: one class (a control, a heading or a surface) drawn more
+    than one way across the pages at one shape, and each shape's pages whose side margin is not its pages' usual one.
+    A list for the eye, not a failure: a deliberate variant reads as drift until it has a class of its own."""
+    by: dict = {}
+    for r in rows:
+        for what, m in (r.get("drawn") or {}).items():
+            for key, ways in (m or {}).items():
+                for way in ways:
+                    by.setdefault((what, key, r.get("device")), {}).setdefault(way, set()).add(r["route"])
+    merged: dict = {}
+    for (what, key, dev), ways in by.items():
+        if len(ways) > 1:
+            sig = tuple(sorted((w, tuple(sorted(rs))) for w, rs in ways.items()))
+            merged.setdefault((what, key, sig), []).append(dev)
+    out = [(what, key, [(w, list(rs)) for w, rs in sig], sorted(devs)) for (what, key, sig), devs in merged.items()]
+    gut: dict = {}
+    for r in rows:
+        if r.get("gutter"):
+            gut.setdefault(r.get("device"), {}).setdefault(tuple(r["gutter"]), set()).add(r["route"])
+    for dev, m in gut.items():
+        usual = max(m, key=lambda g: (len(m[g]), g))
+        for g, rs in m.items():
+            if abs(g[0] - usual[0]) > DRIFT_PX or abs(g[1] - usual[1]) > DRIFT_PX:
+                out.append(("margin", f"{dev}, usually {usual[0]}/{usual[1]} px", [(f"{g[0]}/{g[1]} px", sorted(rs))],
+                            [dev]))
+    out.sort(key=lambda d: (d[0] != "margin", -len(d[3]), d[0], d[1]))
+    return out
+
+
 def sweep(out_dir: str, data_dir=None, devices=None, routes=None, themes=("dark", "light"),
           auths=("visitor", "member"), motions=("no-preference",), jobs: int = 3, shots: bool = True,
           engine: str = "chromium") -> dict:
@@ -1364,10 +1433,15 @@ def sweep(out_dir: str, data_dir=None, devices=None, routes=None, themes=("dark"
         lines.append(f"- **{sev}** · {route} · {words} · {len(where)} shape(s): "
                      + "; ".join(f"{d}/{th}/{a}" for d, th, a, _ in where[:6])
                      + (" …" if len(where) > 6 else "") + f" — {where[0][3]}")
+    drift = sweep_drift(rows)
+    lines += ["", f"## Drift between pages: {len(drift)}", ""]
+    for what, key, ways, devs in drift[:80]:
+        lines.append(f"- {what} `{key}` · {', '.join(devs[:4])}{' …' if len(devs) > 4 else ''}: "
+                     + " | ".join(f"{w} on {', '.join(rs[:5])}{' …' if len(rs) > 5 else ''}" for w, rs in ways[:4]))
     (out / "sweep.md").write_text("\n".join(lines) + "\n")
     if shots_dir:
         sweep_sheets(shots_dir, str(out / "sheets"))
-    return {"pages": len(rows), "findings": found}
+    return {"pages": len(rows), "findings": found, "drift": drift}
 
 
 #: A CONTACT SHEET FOR EACH PAGE (the brief's "a contact sheet for each page"): its shots side by side, these shapes
