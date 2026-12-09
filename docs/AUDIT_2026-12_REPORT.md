@@ -26,6 +26,11 @@ above +BE, the margin. A +BE clear below zero is a product losing to its prices.
 | 8 | SGPX, CBB (at our take price) | 17 | 11.8% (2 of 17) | 31.0% | | | −8.78u |
 | 9 | SGPX, NHL (at our take price) | 16 | 25.0% (4 of 16) | 41.6% | | | −6.75u |
 
+**The night's late games, read again at 3:17 AM ET** (the Record's export of that hour): hockey's SGPX lost three more
+(4 of 19, −9.75u, row 9), hockey's Most Likely 3,961 settled at −6.34u (+BE −1.2 ± 1.5, row 3), the NBA's long shots
+270 at −8.35u (row 4); up, the NBA's Edge picks to +34.90u on 753 and its Most Likely down to +18.27u on 4,606. Every
+other line in this report stood where it was.
+
 What they say:
 * **1 and 2 are clear of zero.** The NFL's and college football's Most Likely picks lose to their prices. Every
   league's audit found the same cause on the public record: the picks priced above our own chance lose, the rest
