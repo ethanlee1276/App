@@ -201,3 +201,10 @@ data/push/
 # throwaway package.json files ignored above.
 !deploy/ios/package.json
 !deploy/ios/package-lock.json
+
+# Written on the box, never code (10 December 2026, the self-update's ".gitignore hole"): the measured base rates
+# (engine/basefit), the schools' own availability filings (engine/sources/cfbavail) and the futures finals already
+# announced (launch.py). Untracked and unignored, each one sat a `git add -A` from the repo.
+data/base_rates.json
+data/cfb_availability.json
+data/futures_finals.json

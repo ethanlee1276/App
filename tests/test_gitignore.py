@@ -66,6 +66,10 @@ MUST_IGNORE = (
     # site, which is the same leak by a slower route.
     "data/built/recommendations.json",
     "data/built/nba.json",
+    # The box's own state, 10 December 2026: the self-update named all three as untracked and not ignored.
+    "data/base_rates.json",
+    "data/cfb_availability.json",
+    "data/futures_finals.json",
 )
 
 #: …and paths that must stay tracked. An ignore rule wide enough to cover
