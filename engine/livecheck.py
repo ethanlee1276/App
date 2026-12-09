@@ -413,7 +413,7 @@ def _shadow(hb, now, ctx):
     sh = hb.get("shadow")
     if not isinstance(sh, dict):
         return []                                   # no file yet (a new box, or the book switched off): nothing to grade
-    open_ = sum(int(n) for cat, by in sh.items() if isinstance(by, dict)
+    open_ = sum(int(n) for _cat, by in sh.items() if isinstance(by, dict)
                 for status, n in by.items() if status == "open" and isinstance(n, (int, float)))
     at = sh.get("graded_at")
     if open_ and (not isinstance(at, (int, float)) or now - at > SHADOW_MAX_H * 3600):
