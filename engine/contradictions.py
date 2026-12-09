@@ -105,6 +105,57 @@ def entries(d: dict) -> list[dict]:
             if st.get("key") == "fits":
                 for r in st.get("rows") or []:
                     add("Plays that fit", r)
+    # THE GAME REPORTS, THEIR PARLAYS AND THE SGPX TICKETS (the December audit's section 7: "Make contradictions.py
+    # check that the report's picks, its parlays and the sim never disagree inside one game"). A leg's chance can be
+    # held to the book's by design (gameparlays book_capped), so a leg carries no chance here: it is checked for its
+    # side, its line and its player, never for a second number.
+    for r in d.get("report_bets") or []:
+        add("Report picks", r)
+    for g in ((d.get("game_parlays") or {}).get("games")) or []:
+        if not isinstance(g, dict):
+            continue
+        for key in ("twos", "threes", "scorers"):
+            for t in g.get(key) or []:
+                for leg in (t or {}).get("legs") or []:
+                    add("Report parlays", dict(leg, game_away=g.get("away"), game_home=g.get("home")))
+    for e in ((d.get("sgpx") or {}).get("slots")) or []:
+        if not isinstance(e, dict) or not e.get("posted_at"):
+            continue
+        for kind in ("props", "tds", "props2", "tds2"):
+            for t in e.get(kind) or []:
+                for leg in (t or {}).get("legs") or []:
+                    add("SGPX", leg)
+    return out
+
+
+#: The makers whose picks a game's sim is held against (`sim_against`).
+SIM_BOARDS = ("Report picks", "Report parlays", "SGPX")
+#: How far across the line the sim's median must sit to call it a disagreement: a tenth of the line, and at least
+#: SIM_FLOOR (a count's median sits on a whole number; one under a 4.5 line is not an argument).
+SIM_GAP = 0.10
+SIM_FLOOR = 1.0
+
+
+def sim_against(es: list, sims, day: str) -> list:
+    """``[(entry, median)]``: a report pick, report parlay leg or SGPX leg whose game's kept sim (engine/simsignature
+    Sims, by the board's day and the pick's club) puts the player's median on the other side of the line by more than
+    SIM_GAP of the line and SIM_FLOOR."""
+    from .simsignature import sim_median
+    out = []
+    for e in es:
+        if e["board"] not in SIM_BOARDS or e["line"] is None or e["side"] not in ("over", "under") \
+                or e["market"] in ("anytime_td", "anytime_goal"):
+            continue
+        # The pick's own game day where it says one (a football week's board is dated by its week), else the board's.
+        own = str(e["row"].get("game_date") or e["row"].get("kickoff") or "")[:10]
+        sim = sims.find(str(e["row"].get("sport") or "") or sims.sport, own if len(own) == 10 else day,
+                        e.get("team")) if sims else None
+        med = sim_median(sim, e["player"], str(e["market"] or "")) if sim else None
+        if med is None:
+            continue
+        gap = max(SIM_GAP * abs(e["line"]), SIM_FLOOR)
+        if (e["side"] == "over" and med <= e["line"] - gap) or (e["side"] == "under" and med >= e["line"] + gap):
+            out.append((e, med))
     return out
 
 
@@ -179,8 +230,9 @@ def _started(r: dict, now: _dt.datetime) -> bool:
     return t <= now
 
 
-def scan(d: dict, now: _dt.datetime | None = None) -> list[dict]:
-    """[{"kind", "player", "text"}] — every contradiction the board carries."""
+def scan(d: dict, now: _dt.datetime | None = None, sims=None) -> list[dict]:
+    """[{"kind", "player", "text"}] — every contradiction the board carries; with ``sims`` (engine/simsignature.Sims,
+    its ``sport`` set), the game reports' picks and parlays and the SGPX legs against their games' kept sims too."""
     now = now or _dt.datetime.now(_dt.timezone.utc)
     found: list[dict] = []
 
@@ -254,7 +306,9 @@ def scan(d: dict, now: _dt.datetime | None = None) -> list[dict]:
         st = str(e["row"].get("injury_status") or "").upper()
         if st in OUT:
             flag("NOT PLAYING", e["player"], f"{_desc(e)} — listed {st}")
-        if _started(e["row"], now):
+        # A game report's bets, its parlays and the SGPX tickets keep a started game's as they stood before the
+        # start (engine/reportkeep), on purpose: only the boards that post fresh are held to the clock.
+        if _started(e["row"], now) and e["board"] not in SIM_BOARDS:
             flag("STARTED", e["player"], f"{_desc(e)} — its game has kicked off")
 
     # 8. A PLAY THE PLAN SAYS TO AVOID, POSTED ELSEWHERE.
@@ -285,6 +339,11 @@ def scan(d: dict, now: _dt.datetime | None = None) -> list[dict]:
             if e["side"] and e["side"] != want:
                 flag("READ vs PICK", e["player"],
                      f"read “{x.get('label')}” ({want}s) but {_desc(e)}")
+
+    # 10. THE GAME'S OWN SIM AGAINST A REPORT PICK, A REPORT PARLAY'S LEG OR AN SGPX LEG.
+    if sims is not None:
+        for e, med in sim_against(es, sims, str(d.get("date") or "")[:10]):
+            flag("SIM AGAINST", e["player"], f"{_desc(e)} — the game's sim puts his median at {med:g}")
     return found
 
 
@@ -336,7 +395,14 @@ def main(argv=None) -> int:
         print(f"no board to read: {exc}", file=sys.stderr)
         return 2
     print(f"{a.sport.upper()} board built {d.get('built_at') or d.get('generated_at') or '?'}")
-    for ln in report(scan(d), limit=10**6 if a.all else 12):
+    sims = None
+    try:
+        from .simsignature import Sims
+        sims = Sims()
+        sims.sport = "nfl" if a.sport == "nfl" else a.sport
+    except Exception:                                        # noqa: BLE001
+        sims = None
+    for ln in report(scan(d, sims=sims), limit=10**6 if a.all else 12):
         print(ln)
     return 0
 

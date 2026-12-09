@@ -56,8 +56,10 @@ def _load(path: Path):
 class Sims:
     """The kept pre-game sims, found by day and club and read once each."""
 
-    def __init__(self, where=None):
+    def __init__(self, where=None, sport: str = ""):
         self.base = _sim_dir(where)
+        #: The league a caller reads one board of (engine/contradictions), for a pick that does not say its own.
+        self.sport = sport
         self._files: dict = {}
         self._docs: dict = {}
 
