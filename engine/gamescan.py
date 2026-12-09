@@ -1406,7 +1406,7 @@ def interception_facts(team: str, opp: str, *, targets: list | None, room: dict 
     if (c.get("attempts") or 0) >= 30 and rate is not None and league_iw:
         sign = 1 if rate >= league_iw + 0.01 else -1 if rate <= league_iw - 0.01 else 0
         facts.append({"text": f"Interception-worthy throws: {rate:.1%} of the attempts this season "
-                              f"(league {league_iw:.1%}) — charted by FTN, shown beside the number until a "
+                              f"(league {league_iw:.1%}) — charted by FTN Data via nflverse, shown beside the number until a "
                               f"held-out run says it belongs inside it",
                       "sign": sign, "markets": ["pass_int"], "in_number": False, "kind": "charting"})
     return facts
