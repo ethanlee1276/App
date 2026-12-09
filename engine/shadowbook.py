@@ -608,6 +608,16 @@ def heartbeat(where=None) -> dict | None:
         except sqlite3.Error:
             row = None
         out["graded_at"] = None if not row or _num(row[0]) is None else int(_num(row[0]))
+        # H24'S STATE (engine/livebar), read on this file's grade: where each registered market's test stands, in its
+        # own words ("waiting: 12 of 150 decided rows"), beside the counts it is read from. Only once it has been read.
+        try:
+            from . import livebar
+            kept = livebar.load()
+            if kept:
+                out["h24"] = {k: str(v.get("words") or v.get("state") or "") for k, v in kept.items()
+                              if isinstance(v, dict)}
+        except Exception:                                    # noqa: BLE001 — the heartbeat never fails for a read
+            pass
         return out
     finally:
         conn.close()

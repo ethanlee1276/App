@@ -58,13 +58,16 @@ class _Sandbox:
     def __enter__(self):
         self.dir = tempfile.TemporaryDirectory()
         self.keep_db, self.keep_auc = ledger.DEFAULT_DB, likely.rank_auc
-        self.keep_env = {k: os.environ.pop(k, None) for k in (SH.SWITCH, SH.PATH_ENV)}
+        self.keep_env = {k: os.environ.pop(k, None) for k in (SH.SWITCH, SH.PATH_ENV, "QB_MODELS_DIR")}
         ledger.DEFAULT_DB = Path(self.dir.name) / "ledger.db"
+        # and the models folder: the shadow book's grade reads H24 (engine/livebar) and keeps its verdict there
+        os.environ["QB_MODELS_DIR"] = str(Path(self.dir.name) / "models")
         likely.rank_auc = lambda sport, market: {"pts": 0.72, "reb": 0.64}.get(market)
         return self
 
     def __exit__(self, *exc):
         ledger.DEFAULT_DB, likely.rank_auc = self.keep_db, self.keep_auc
+        os.environ.pop("QB_MODELS_DIR", None)
         for k, v in self.keep_env.items():
             if v is not None:
                 os.environ[k] = v

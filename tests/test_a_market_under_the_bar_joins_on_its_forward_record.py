@@ -165,6 +165,24 @@ def test_the_shadow_books_own_grade_reads_it_and_the_box_can_ask():
     assert LB.REGISTERED == {("cbb", "pts"): "2026-12-10"} and LB.READ_AT == 150
 
 
+def test_the_heartbeat_says_where_the_test_stands_and_the_live_check_counts_no_picks_in_it():
+    from engine import livecheck as LC, shadowbook as SB
+    _fresh_store()
+    where = Path(tempfile.mkdtemp()) / "shadow.db"
+    c = ledger.connect(where)
+    _fill(c, 2, 1)
+    c.close()
+    hb = SB.heartbeat(where)
+    assert "h24" not in hb, "nothing read yet, nothing said"
+    LB.save({"cbb:pts": {"state": "waiting", "words": "waiting: 3 of 150 decided rows", "at": "2026-12-12"}})
+    hb = SB.heartbeat(where)
+    assert hb["h24"] == {"cbb:pts": "waiting: 3 of 150 decided rows"}, hb
+    assert hb["gap"] == {"won": 2, "lost": 1}
+    # the live check counts open picks by log: the test's words are not a log
+    assert LC._shadow({"shadow": dict(hb, graded_at=None)}, 2_000_000_000, {}) == []
+    _fresh_store()
+
+
 if __name__ == "__main__":
     import inspect
     fns = [fn for name, fn in list(globals().items()) if name.startswith("test_") and inspect.isfunction(fn)]
