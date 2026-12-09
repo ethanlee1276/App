@@ -99,7 +99,7 @@ board's desktop layout shift (0.078 before and after on a throttled CPU; the 0.3
 three browsers loading the box at once), reverted. MLB's per-rule switches (its fix 6) stay the off-season job. The
 night's report for the owner is docs/AUDIT_2026-12_REPORT.md. H22 registered (college basketball's and hockey's SGPX
 land far under their claim) and H23 with its read (`crossed`: whether the picks posted against their own projection
-win less above their price). Next: the box's paste of RUN_NEXT 00v and 00w (now twenty-one read-only commands, the
+win less above their price). Next: the box's paste of RUN_NEXT 00v and 00w (now nineteen read-only commands, the
 boards' own contradictions among them); every measured claim waits on it, and the fix lists go in the order its numbers give,
 H8 first.
 

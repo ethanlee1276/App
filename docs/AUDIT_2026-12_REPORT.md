@@ -138,7 +138,7 @@ before it was pushed. Live times are the heartbeat's own.
 * H19 (the Long Shots), H20 (a pick whose likeliest script loses it) and H21 (one-story tickets) registered before
   any data, each with its read built.
 
-**Committed since, in gate 1272** (see the plan's session note for the hashes):
+**Committed since, in gates 1272 and 1273** (the plan's session note carries the hashes):
 * Section 2's last automated checks, in the sweep for good: emoji and markup leaks (text and `::before`), faint marks
   (an icon or picture under 1.5:1 against its ground, the light theme's asset errors), the keyboard (no sign of
   focus, focus on something unseen, traps) and drift between pages (one class drawn two ways, a page off its shape's
@@ -152,6 +152,9 @@ before it was pushed. Live times are the heartbeat's own.
 * From the full sweep: the "Season" label fits a 320 phone, the Record's range buttons take the site's face, every
   signed percent prints a dash for a missing number, and the keyboard walk runs in Chromium only (WebKit skips links
   on Tab by default, which the nightly strict job would have read as a trap).
+* Two more hypotheses registered before any read, from the numbers that went the wrong way: H22 (college
+  basketball's and hockey's SGPX tickets land far under their claim) and H23 (the picks posted against their own
+  projection, the boards' commonest contradiction), H23 with its read built (`crossed`).
 
 ## 5. The visual sweep's new checks
 
@@ -172,7 +175,7 @@ docs/VISUAL_AUDIT_2026-12.md.
 ## 6. What waits on the box
 
 Everything measured waits on one paste: docs/RUN_NEXT.md **00v** (four commands: `scoreboard`, `shadow`, `gaptest`,
-`ranks`) and **00w** (twenty-one read-only commands: `withinfirst`, `tickets`, `signals`, `blend`, `newslag`,
+`ranks`) and **00w** (nineteen read-only commands: `withinfirst`, `tickets`, `signals`, `blend`, `newslag`,
 `scripts`, `shrink`, `residual`, `closes`, `ratings`, `altitude`, `crews`, `longshots`, `losepaths`, `stories`,
 `shapes`, `crossed`, the bug scan and the boards' contradictions). Each is one line, read-only, seconds to a minute, and the owner's desk shows them with a
 Copy button under "Commands waiting for you". Every measured claim in the plan reads from them, and the fix lists go
@@ -202,3 +205,33 @@ in the order their numbers give, H8 first.
 ## 8. The single next item
 
 Run docs/RUN_NEXT.md 00v and 00w on the box and paste them back.
+
+## Appendix: every box command, in one place
+
+The same lines as docs/RUN_NEXT.md 00v (the first four) and 00w (the nineteen after), each read-only, in the order to run them. Paste back what each prints.
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py scoreboard > /tmp/scoreboard.txt 2>&1; echo "exit $?"; wc -l /tmp/scoreboard.txt; cat /tmp/scoreboard.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py shadow > /tmp/shadow.txt 2>&1; echo "exit $?"; cat /tmp/shadow.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py gaptest > /tmp/gaptest.txt 2>&1; echo "exit $?"; cat /tmp/gaptest.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py ranks > /tmp/ranks.txt 2>&1; echo "exit $?"; cat /tmp/ranks.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py withinfirst > /tmp/withinfirst.txt 2>&1; echo "exit $?"; cat /tmp/withinfirst.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py tickets > /tmp/tickets.txt 2>&1; echo "exit $?"; cat /tmp/tickets.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py signals > /tmp/signals.txt 2>&1; echo "exit $?"; cat /tmp/signals.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py blend > /tmp/blend.txt 2>&1; echo "exit $?"; cat /tmp/blend.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py newslag > /tmp/newslag.txt 2>&1; echo "exit $?"; cat /tmp/newslag.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py scripts > /tmp/scripts.txt 2>&1; echo "exit $?"; cat /tmp/scripts.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py shrink > /tmp/shrink.txt 2>&1; echo "exit $?"; cat /tmp/shrink.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py residual > /tmp/residual.txt 2>&1; echo "exit $?"; cat /tmp/residual.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py closes > /tmp/closes.txt 2>&1; echo "exit $?"; cat /tmp/closes.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py ratings > /tmp/ratings.txt 2>&1; echo "exit $?"; cat /tmp/ratings.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py altitude > /tmp/altitude.txt 2>&1; echo "exit $?"; cat /tmp/altitude.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py crews > /tmp/crews.txt 2>&1; echo "exit $?"; cat /tmp/crews.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py longshots > /tmp/longshots.txt 2>&1; echo "exit $?"; cat /tmp/longshots.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py losepaths > /tmp/losepaths.txt 2>&1; echo "exit $?"; cat /tmp/losepaths.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py stories > /tmp/stories.txt 2>&1; echo "exit $?"; cat /tmp/stories.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py shapes > /tmp/shapes.txt 2>&1; echo "exit $?"; cat /tmp/shapes.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 -m engine.bugscan --hours 24 > /tmp/bugscan.txt 2>&1; echo "exit $?"; cat /tmp/bugscan.txt
+cd /srv/qellys && for lg in cbb nba nfl; do sudo -u qellys nice -n 19 python3 -m engine.contradictions --sport $lg --all; done > /tmp/contradictions.txt 2>&1; echo "exit $?"; cat /tmp/contradictions.txt
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py crossed > /tmp/crossed.txt 2>&1; echo "exit $?"; cat /tmp/crossed.txt
+```
