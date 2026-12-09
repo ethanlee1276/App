@@ -100,7 +100,9 @@ report that college basketball gets no picks (section 3's last two lists).
    holds 148 graded college Most Likely picks (96-52) and 169 report picks (107-62), every day since 23 November
    with picks (8 December: 14 Most Likely, 21 report picks, 20 parlays, 17 SGPX). What a reader can see as "none":
    the morning board (3 Most Likely picks at 7 AM), and most of the night's game reports, since only the 8 bought
-   games can carry a prop pick and the sims measured no edge on college spreads or totals. A game whose props
+   games can carry a prop pick and the sims measured no edge on college spreads or totals. Those pages said "No
+   prop prices for this game yet" and "Books usually post them on game day", a promise that never came true for
+   them; a college game still to tip and not bought now says it has no prop picks tonight and why (11a88d3d). A game whose props
    arrive after its post time still gets its parlays (a place never posted is filled by the next build before the
    tip), so the 6 PM pull costs no tickets, only freshness. Left, each the owner's call: more college games a pull
    (8 now; the plan says ten would be 91% funded in December), and an earlier evening pull for college (the 6 PM pull
@@ -347,7 +349,7 @@ decisions, yes ("I say yes to everything if you think everything improves the si
 * `4be435c6` 9 Dec 15:46Z: A game page on a phone opens on its jump row: the markets' two panels come after it, in a card of their own
 * `99c948fd` 9 Dec 16:07Z: The Edge page's placeholders stand where its picks land: a throttled desktop load no longer jumps 0.26
 
-### The evening: college basketball, the What-if Sim, MLB's switches and the talent read (8)
+### The evening: college basketball, the What-if Sim, MLB's switches and the talent read (9)
 
 The owner, 9 December: "NCAA college basketball is not getting any most likely picks or game report picks or parlays
 or any of that, so go fix that as well." Measured first (section 2, item 9), then:
@@ -360,6 +362,7 @@ or any of that, so go fix that as well." Measured first (section 2, item 9), the
 * `fe5d4ff9` 9 Dec 17:53Z: The FanDuel and DraftKings test runs baseball's book rule instead of reading it off the source
 * `2f42f90a` 9 Dec 18:33Z: H24's state rides the heartbeat's shadow line, and the shadow book's test keeps its own models folder
 * `973731a4` 9 Dec 18:48Z: H25: college football's recruiting prior, read held out on 2022-2025's first four weeks
+* `11a88d3d` 9 Dec 18:55Z: A college game whose props the pull does not buy says so, not "books usually post them"
 
 ### Not this session: the nightly code-health run, merged (1)
 
