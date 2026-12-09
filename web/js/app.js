@@ -16829,7 +16829,6 @@ function edgeBoardRows() {
 }
 
 function edgeRowHTML(r, i) {
-  const evPct = (r.ev * 100).toFixed(1);
   // Ethan, 2026-08-17: "the 'player prop' page should have the charts
   // along with the player props." Same bars the prop page draws large,
   // against the same line, from the row's own log.
@@ -16844,13 +16843,14 @@ function edgeRowHTML(r, i) {
      chart, then the price in the grey pill and the EV in the green one,
      with "ours vs the price" and the grade beneath them. Same fields,
      same door, same chart against the same line. */
+  // The EV pill signs its own number (9 Dec 2026): a held prop's "+-2.3%" and a missing one's sign-and-blank went.
   return `<div class="ls-row drow hd-row hd-edge ${r.open ? "openable" : ""}"${r.open || ""}>
     <span class="hd-rank">${i + 1}</span>
     <span class="pick-id">${r.mark || ""}</span>
     <span class="hd-what"><b>${escapeHtml(r.label)}</b>
       <span>${escapeHtml(r.sub)}</span>${hitChipsHTML({ recent_values: r.vals, line: r.line, side: r.side })}${saferHTML(r.safer)}</span>
     ${spark}
-    <span class="hd-state"><span class="hd-num"><span class="hd-o">${oddsTxt(r.odds)}</span><span class="hd-p">+${evPct}% EV</span></span>
+    <span class="hd-state"><span class="hd-num"><span class="hd-o">${oddsTxt(r.odds)}</span><span class="hd-p">${signedPct(r.ev)} EV</span></span>
       <span class="hd-vs">${(r.model * 100).toFixed(0)}% vs ${r.implied == null ? "no price" : `${(r.implied * 100).toFixed(0)}%`}${r.rec ? ` · ${icon('check')}` : " ·"} ${escapeHtml(r.grade || "")}</span>${betItHTML(r, "mini")}</span>
   </div>`;
 }

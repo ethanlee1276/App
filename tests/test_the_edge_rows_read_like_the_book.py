@@ -66,7 +66,10 @@ def test_the_edge_board_row_is_the_decks_row_with_its_chart():
     assert '<div class="ls-row drow hd-row hd-edge ${r.open ? "openable" : ""}"${r.open || ""}>' in fn
     assert '<span class="hd-rank">${i + 1}</span>' in fn and '<span class="pick-id">${r.mark || ""}</span>' in fn
     assert "${spark}" in fn and "gamelogBars(r.vals" in fn and "line: r.line" in fn, "the chart, against its line"
-    assert '<span class="hd-o">${oddsTxt(r.odds)}</span><span class="hd-p">+${evPct}% EV</span>' in fn
+    # Signed by signedPct since 9 December 2026: a held prop's negative EV and a missing one read right, not "+-2.3%"
+    # or "+NaN%" (tests/test_typography.py holds signedPct to a real minus and a dash).
+    assert '<span class="hd-o">${oddsTxt(r.odds)}</span><span class="hd-p">${signedPct(r.ev)} EV</span>' in fn
+    assert "+${evPct}%" not in fn
     assert "% vs ${r.implied == null ? \"no price\" : `${(r.implied * 100).toFixed(0)}%`}" in fn and "r.rec ?" in fn, \
         "ours against the price, and the tick the headline counts"
     # A row with no market chance says so: "74% vs NaN%" was the December sweep's first leak (a board row without
