@@ -221,6 +221,13 @@ the bottom rather than acting on it.
 
   *Found 2026-12-09, the December audit's sweep. Measured, not acted on.*
 
+- [ ] **One size for a section's title.** The sweep's drift check (rendercheck.py `sweep_drift`) found `.section-title`
+  drawn two ways at every shape: 11.5 px at weight 800 on the home and the boards, 13.5 px at weight 700 on Edge, a
+  game, Live, Most Likely and tonight's picks. One of the two is the house style; the other pages take it. A look
+  change on most pages, so here, not fixed in passing. Before and after shots of the home and a game at 390 and 1440.
+
+  *Found 2026-12-09, the December audit's sweep H. Measured, not acted on.*
+
 ---
 
 ## Blocked — needs Ethan
