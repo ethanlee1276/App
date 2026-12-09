@@ -196,13 +196,16 @@ def parlay_summary(conn, source: str, since=None, sport=None) -> dict | None:
         return None
     q = "SELECT * FROM parlays WHERE source=? AND status IN ('won','lost')"
     args: list = [source]
-    if since:
-        q += " AND date >= ?"
-        args.append(since)
     if sport:
         q += " AND lower(sport)=?"
         args.append(sport)
     tickets = conn.execute(q, args).fetchall()
+    if since:
+        # BY ITS CALENDAR DAY, NEVER ITS LABEL'S TEXT (10 December 2026): an NFL ticket filed under its week
+        # ("2026-W14") sorts after every December day as text, so `date >= since` put the NFL's whole season in the
+        # 7-day and 30-day windows (497 three-leg tickets in each, the same as the record's).
+        from .parlayledger import ticket_day
+        tickets = [t for t in tickets if ticket_day(t) >= since]
     out = {"tickets": len(tickets)}
     if not tickets:
         return out

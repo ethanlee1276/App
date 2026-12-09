@@ -73,11 +73,17 @@ def rows(conn) -> list:
     cur = conn.execute(f"SELECT {sel} FROM parlays WHERE status IN ('won','lost') AND source IN "
                        f"({','.join('?' * len(kinds))})", tuple(kinds))
     names = [d[0] for d in cur.description]
+    from .parlayledger import ticket_day
     out = []
     for r in cur.fetchall():
         d = dict(zip(names, tuple(r)))
         d["kind"] = kinds.get(d["source"])
         d["sport"] = str(d.get("sport") or "").lower()
+        # ITS CALENDAR DAY, NEVER ITS LABEL'S TEXT (10 December 2026). The NFL files a ticket under its week
+        # ("2026-W14"), which as text sorts after every December day: the forward and since-the-lock splits took the
+        # NFL's whole season, so H10 read "187 of 868 replaced" (every one an NFL ticket, most from before the lock;
+        # the other leagues 0 of 2,111) and H9's forward count carried the NFL's whole season.
+        d["day"] = ticket_day(d)
         out.append(d)
     _leads(out)
     return out
@@ -120,8 +126,19 @@ def summarize(rs: list) -> dict:
     return out
 
 
+def _day(r: dict) -> str:
+    """A ticket's calendar day: its ``day`` where `rows` set it, else `parlayledger.ticket_day` of its date and its
+    journal time (a caller's own rows)."""
+    d = r.get("day")
+    if d is None:
+        from .parlayledger import ticket_day
+        d = ticket_day({"date": r.get("date"), "ts": r.get("ts")})
+    return str(d or "")
+
+
 def forward(rs: list) -> list:
-    return [r for r in rs if str(r.get("date") or "") >= REGISTERED]
+    """The tickets of games from REGISTERED on, by their calendar day (`_day`)."""
+    return [r for r in rs if _day(r) >= REGISTERED]
 
 
 def h9(rs: list) -> tuple:
@@ -266,8 +283,8 @@ def _block(head: str, rs: list) -> list:
             if k or rep:
                 out.append(f"  {sport} {kind}: " + line("at the start", summarize(k)) + " | "
                            + line("replaced before it", summarize(rep)))
-    for label, part in (("before the lock", [r for r in rs if str(r.get("date") or "") < LOCK_SINCE]),
-                        (f"since the lock ({LOCK_SINCE})", [r for r in rs if str(r.get("date") or "") >= LOCK_SINCE])):
+    for label, part in (("before the lock", [r for r in rs if _day(r) < LOCK_SINCE]),
+                        (f"since the lock ({LOCK_SINCE})", [r for r in rs if _day(r) >= LOCK_SINCE])):
         rp = [r for r in part if r.get("at_start") == 0]
         if part:
             out.append(f"  {label}: {len(rp)} of {len(part)} replaced before their start · "
@@ -299,7 +316,7 @@ def report(conn) -> list:
     fwd = forward(rs)
     if fwd:
         out += _block(f"== forward, games from {REGISTERED}", fwd)
-    hist = [r for r in rs if str(r.get("date") or "") < REGISTERED]
+    hist = [r for r in rs if _day(r) < REGISTERED]
     if hist:
         out += _block(f"== history, before {REGISTERED} (description: where both ideas came from)", hist)
     if not rs:
