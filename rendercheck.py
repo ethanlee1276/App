@@ -1019,6 +1019,9 @@ def _sweep_page(browser, port, job, data_dir=None, shots=None, engine: str = "ch
                 return route.fulfill(status=200, content_type="application/json", body=me)
             if path.startswith("/api/owner/desk"):
                 return route.fulfill(status=200, content_type="application/json", body=json.dumps(SWEEP_DESK))
+            # The Live tab's report and SGPX bets (engine/reportlive's answer), from the folder when it holds one.
+            if path.startswith("/api/report_live") and payload("report_live.json") is not None:
+                return route.fulfill(status=200, content_type="application/json", body=payload("report_live.json"))
             name = path.rsplit("/", 1)[-1]
             body = payload(name) if path.startswith("/api/board/") else None
             # A MEMBER'S BOARD, as the app asks for it (app.js SPORT_META `api`): /api/recommendations for football,
