@@ -206,6 +206,21 @@ the bottom rather than acting on it.
   page to see, and make the layout say so. This is a composition change, not
   a token change.~~
 
+- [ ] **A phone on its side gets to the picks in its first screen.** At 844 × 390 the top bar, the league row, the
+  page's hero image and its chips fill the first screen of Most Likely and tonight's picks before the first pick
+  shows (docs/visual_audit/nba-most-likely__dark-member.jpg, the third frame; the December audit's sweep G). The
+  hero could stand aside on a short landscape screen (a height query, not a width one), and the chips fold into one
+  row; the brief asks the same of a Sim Game held sideways. Before and after shots at 844 × 390 and 932 × 430.
+
+  *Found 2026-12-09, the December audit's sweep. Measured, not acted on.*
+
+- [ ] **The phone top bar's icons get a 44 px box each.** From 381 to 760 px the icons are 34 px apart by 6, and
+  their invisible reach makes 44 sideways; under 381 px it makes 36. The freshness stamp (it says the same as the
+  Record's own "updated" line) could give way first on the smallest phones so every icon gets its full box. A look
+  change to the bar every page wears, hence here (docs/VISUAL_AUDIT_2026-12.md, Open).
+
+  *Found 2026-12-09, the December audit's sweep. Measured, not acted on.*
+
 ---
 
 ## Blocked — needs Ethan

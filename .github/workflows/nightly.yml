@@ -66,3 +66,36 @@ jobs:
             python3 -c "import importlib,sys; importlib.import_module('$m')" \
               || { echo "FAILED TO IMPORT: $f"; exit 1; }
           done
+
+  # THE VISUAL SWEEP IN WEBKIT (the December audit, docs/VISUAL_AUDIT_2026-12.md). iPhones render with WebKit, which
+  # handles 100vh/100dvh, safe areas and sticky positioning its own way, and the cloud session that wrote the sweep
+  # cannot install it (its Playwright must keep its own Chromium). So the WebKit pass runs here, once a night, on the
+  # member's board tests/_sweep_boards.py builds with no network. Not on a push: a browser install is minutes of the
+  # free allowance. It goes red on a high finding: a page wider than the phone, a table out of its box, the tab bar
+  # over the foot of a page, or a page that could not be measured.
+  webkit:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    # Playwright's own image carries Python, Playwright and its three browsers, WebKit among them, so nothing is
+    # installed here and the engine stays standard library end to end (tests/test_doctor.py holds this file to it).
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.48.0-jammy
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The sweep, in WebKit
+        run: |
+          python3 tests/_sweep_boards.py sweepdata
+          python3 rendercheck.py --sweep sweep-webkit --data sweepdata --engine webkit --jobs 2 --strict \
+            --devices phone-320,phone-390,land-844,tab-820,desk-1440 \
+            --routes home,nba-tonight,nba-most-likely,nba-game,record-overview,account,my-bets,sign-up \
+            --themes dark,light --auths member,visitor
+          cat sweep-webkit/sweep.md
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sweep-webkit
+          path: sweep-webkit/

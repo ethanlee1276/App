@@ -706,13 +706,537 @@ def contact_sheet(rows: list[dict], out_dir: Path) -> Path:
     return path
 
 
+# --- the December audit's sweep: every page, every shape ----------------------
+# docs/QELLYS_FULL_AUDIT_PROMPT.md section 2. The spec check above asks whether a
+# layout is still the one the renders drew; this asks whether any page breaks on
+# any device the site meets: run with --sweep OUTDIR. Devices are emulated, not
+# just sized (touch, mobile viewport, the installed app's safe areas), in both
+# themes, signed out and as a member, with reduced motion where asked. Each page
+# is measured where a person would notice: a page wider than the screen, a
+# control too small for a thumb, text cut off, a table that escapes its box, an
+# image that failed, the tab bar over the last of the page, layout shift as data
+# lands, and every error the page threw. Read-only; writes only OUTDIR.
+#
+# Chromium only here: this container may not install WebKit (the Playwright it
+# has must keep its own Chromium), so the WebKit pass runs where it can be
+# installed (.github/workflows/nightly.yml's webkit job, `--engine webkit`).
+
+#: name: (width, height, touch, scale, safe-area insets, query)
+SWEEP_DEVICES = {
+    "phone-320": (320, 568, True, 2, None, ""),
+    "phone-360": (360, 740, True, 3, None, ""),
+    "phone-375": (375, 667, True, 2, None, ""),
+    "phone-390": (390, 844, True, 3, None, ""),
+    "phone-393": (393, 852, True, 3, None, ""),
+    "phone-414": (414, 896, True, 2, None, ""),
+    "phone-430": (430, 932, True, 3, None, ""),
+    "land-568": (568, 320, True, 2, None, ""),
+    "land-667": (667, 375, True, 2, None, ""),
+    "land-844": (844, 390, True, 3, None, ""),
+    "land-932": (932, 430, True, 3, None, ""),
+    "tab-768": (768, 1024, True, 2, None, ""),
+    "tab-1024-wide": (1024, 768, True, 2, None, ""),
+    "tab-820": (820, 1180, True, 2, None, ""),
+    "tab-1180-wide": (1180, 820, True, 2, None, ""),
+    "tab-1024": (1024, 1366, True, 2, None, ""),
+    "tab-1366-wide": (1366, 1024, True, 2, None, ""),
+    "desk-1280": (1280, 800, False, 1, None, ""),
+    "desk-1440": (1440, 900, False, 1, None, ""),
+    "desk-1920": (1920, 1080, False, 1, None, ""),
+    "desk-2560": (2560, 1440, False, 1, None, ""),
+    # The installed app (standalone, the iPhone's notch and home bar), upright and on its side.
+    "app-390": (390, 844, True, 3, {"top": 59, "left": 0, "bottom": 34, "right": 0}, "app=ios&"),
+    "app-land-844": (844, 390, True, 3, {"top": 0, "left": 59, "bottom": 21, "right": 59}, "app=ios&"),
+}
+
+#: name: (query, hash, selectors clicked in order once the view settles). A hash's {game}, {team} and {player} are
+#: filled from the --data folder's board for the route's league (`_fill`): its first game, that game's home club,
+#: and its first pick's player, as the app writes them (app.js gameId, slugify).
+SWEEP_ROUTES = {
+    "home": ("", "", ()),
+    "nba-board": ("sport=nba", "recommended", ()),
+    "nba-most-likely": ("sport=nba", "likely", ()),
+    "nba-report-picks": ("sport=nba", "reportpicks", ()),
+    "nba-best-parlays": ("sport=nba", "bestparlays", ()),
+    "nba-long-shots": ("sport=nba", "longshots", ()),
+    "nba-potd": ("sport=nba", "potd", ()),
+    "nba-live": ("sport=nba", "live", ()),
+    "nba-sim-games": ("sport=nba", "sim", ()),
+    "nba-tonight": ("sport=nba", "tonight", ()),
+    "nba-edge": ("sport=nba", "edge", ()),
+    "nba-sim-game": ("sport=nba", "sim", ("a.sgl-card",)),
+    "nba-game": ("sport=nba", "game/{game}", ()),
+    "nba-team": ("sport=nba", "team/nba/{team}", ()),
+    "nba-player": ("sport=nba", "player/nba/{player}", ()),
+    "nhl-board": ("sport=nhl", "recommended", ()),
+    "nhl-most-likely": ("sport=nhl", "likely", ()),
+    "nhl-game": ("sport=nhl", "game/{game}", ()),
+    "nhl-sim-game": ("sport=nhl", "sim", ("a.sgl-card",)),
+    "nfl-board": ("sport=nfl", "recommended", ()),
+    "nfl-game": ("sport=nfl", "game/{game}", ()),
+    "nfl-player": ("sport=nfl", "player/nfl/{player}", ()),
+    "nfl-sim-game": ("sport=nfl", "sim", ("a.sgl-card",)),
+    "record-overview": ("", "record", ('[data-subtab="receipts"]',)),
+    "record-reports": ("", "record", ('[data-subtab="reports"]',)),
+    "record-parlays": ("", "record", ('[data-subtab="parlays"]',)),
+    "record-picks": ("", "record", ('[data-subtab="picks"]',)),
+    "record-sims": ("", "record", ('[data-subtab="sims"]',)),
+    "record-more": ("", "record", ('[data-subtab="more"]',)),
+    "my-bets": ("", "mybets", ()),
+    "slip": ("sport=nba", "recommended", ('.tp-add, [data-add-bet], .betit',)),
+    "account": ("", "account", ()),
+    "sign-up": ("", "signup", ()),
+    "reset": ("", "reset", ()),
+    "more-sheet": ("sport=nba", "recommended", ("#menu-toggle",)),
+    "owner-desk": ("", "owner", ()),
+    "simple": ("mode=simple&sport=nba", "", ()),
+}
+
+SWEEP_INIT = r"""(() => {
+  try { localStorage.setItem('qb-seen-intro', '1'); localStorage.setItem('qb_intro_v1', '1');
+        localStorage.setItem('qb.tour', 'done'); } catch (e) {}
+  window.__cls = 0;
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; })
+          .observe({type: 'layout-shift', buffered: true}); } catch (e) {}
+})();"""
+
+SWEEP_JS = r"""(touch) => {
+  const de = document.documentElement, vw = de.clientWidth, vh = innerHeight;
+  const vis = (el) => el.checkVisibility ? el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}) : true;
+  const tag = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') +
+    [...el.classList].slice(0, 2).map((c) => '.' + c).join('');
+  const path = (el) => { const p = []; for (let e = el; e && e !== document.body && p.length < 3; e = e.parentElement) p.unshift(tag(e));
+    return p.join(' > '); };
+  const clips = (el) => { for (let e = el.parentElement; e && e !== document.body && e !== de; e = e.parentElement) {
+    const s = getComputedStyle(e); if (s.overflowX !== 'visible' || s.position === 'fixed') return true; } return false; };
+  const out = {overflow: 0, wide: [], small: [], clipped: [], tables: [], images: [], cls: Math.round((window.__cls || 0) * 1000) / 1000,
+               view: (window.state && state.view) || '', walled: document.body.classList.contains('walled')};
+  out.overflow = Math.max(de.scrollWidth, document.body.scrollWidth) - vw;
+  const all = [...document.body.querySelectorAll('*')];
+  if (out.overflow > 1) for (const el of all) {
+    if (out.wide.length >= 6) break;
+    const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+    if (r.right > vw + 1 && !clips(el) && vis(el)) out.wide.push(path(el) + ' → ' + Math.round(r.right));
+  }
+  if (touch) {
+    const seen = new Map();
+    // THE TARGET A FINGER GETS: a control drawn small can reach past its box (an invisible pseudo-element), and one
+    // drawn big can be covered. Four probes 21 px out from its middle must all land on it. One below the fold is
+    // brought to the middle of the screen first (instantly, and put back after), so its reach is measured, not guessed.
+    const reaches = (el) => { const q = el.getBoundingClientRect(), cx = q.left + q.width / 2, cy = q.top + q.height / 2;
+      const probes = [[cx - 21, cy], [cx + 21, cy], [cx, cy - 21], [cx, cy + 21]];
+      return probes.every(([x, y]) => x >= 0 && y >= 0 && x < innerWidth && y < innerHeight)
+        && probes.every(([x, y]) => { const hit = document.elementFromPoint(x, y); return hit && el.contains(hit); }); };
+    const scrolled = new Map(), sx = scrollX, sy = scrollY;
+    const brought = (el) => { for (let e = el.parentElement; e && e !== de; e = e.parentElement)
+        if (!scrolled.has(e) && (e.scrollTop || e.scrollLeft || e.scrollHeight > e.clientHeight || e.scrollWidth > e.clientWidth)) scrolled.set(e, [e.scrollLeft, e.scrollTop]);
+      el.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'}); return reaches(el); };
+    for (const el of document.querySelectorAll('a[href], button, [role="button"], [role="tab"], input:not([type="hidden"]), select, summary')) {
+      if (!vis(el)) continue;
+      const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+      if (r.width >= 44 && r.height >= 44) continue;
+      if (reaches(el) || brought(el)) continue;
+      const s = getComputedStyle(el);
+      if (el.tagName === 'A' && s.display === 'inline') {
+        const host = el.parentElement; if (host && (host.textContent || '').trim().length > (el.textContent || '').trim().length + 12) continue;
+      }
+      if (el.disabled || s.pointerEvents === 'none') continue;
+      const k = path(el); const was = seen.get(k);
+      if (!was) seen.set(k, {path: k, n: 1, w: Math.round(r.width), h: Math.round(r.height), text: (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 24)});
+      else { was.n += 1; was.w = Math.min(was.w, Math.round(r.width)); was.h = Math.min(was.h, Math.round(r.height)); }
+    }
+    for (const [e, [l, t]] of scrolled) e.scrollTo({left: l, top: t, behavior: 'instant'});
+    scrollTo({left: sx, top: sy, behavior: 'instant'});
+    out.small = [...seen.values()].sort((a, b) => b.n - a.n).slice(0, 25);
+  }
+  for (const el of all) {
+    if (out.clipped.length >= 10) break;
+    if (el.children.length || !(el.textContent || '').trim()) continue;
+    const s = getComputedStyle(el);
+    if (el.clientWidth <= 2 || el.clientHeight <= 2 || (s.clip && s.clip !== 'auto') || s.clipPath.startsWith('inset(50%')) continue;
+    if ((s.overflowX === 'hidden' || s.overflowX === 'clip') && s.textOverflow !== 'ellipsis' && el.scrollWidth > el.clientWidth + 2 && vis(el))
+      out.clipped.push(path(el) + ' "' + el.textContent.trim().slice(0, 30) + '"');
+  }
+  for (const t of document.querySelectorAll('table')) {
+    if (!vis(t)) continue; const r = t.getBoundingClientRect();
+    if (r.right > vw + 1 && !clips(t)) out.tables.push(path(t));
+  }
+  for (const im of document.images) {
+    if (im.complete && im.naturalWidth === 0 && im.getAttribute('src') && vis(im)) out.images.push(im.getAttribute('src').slice(0, 80));
+  }
+  return out;
+}"""
+
+#: At the foot of the page: does the tab bar (or anything held at the bottom) cover the last of the content?
+SWEEP_FOOT = r"""async () => {
+  // INSTANTLY: the site scrolls smoothly (scroll-behavior), and a measure taken mid-glide reads the last of the page
+  // under the bar when it is about to clear it.
+  const ends = () => { window.scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'});
+    for (const el of document.querySelectorAll('.view.active, .view.active *, main, main *, #more-sheet, #more-sheet *')) {
+      const s = getComputedStyle(el);
+      if ((s.overflowY === 'auto' || s.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1)
+        el.scrollTo({top: el.scrollHeight, behavior: 'instant'});
+    } };
+  ends();
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  ends();
+  await new Promise((r) => setTimeout(r, 250));
+  const vh = innerHeight;
+  const held = [...document.body.querySelectorAll('*')].filter((el) => {
+    const s = getComputedStyle(el); if (s.position !== 'fixed' || s.visibility === 'hidden' || s.display === 'none') return false;
+    const r = el.getBoundingClientRect(); return r.height > 20 && r.height < vh / 3 && r.bottom >= vh - 2 && r.width > innerWidth / 2;
+  });
+  if (!held.length) return {foot: ''};
+  const top = Math.min(...held.map((el) => el.getBoundingClientRect().top));
+  // An open sheet is the page a reader is on; the view under it cannot be scrolled.
+  const view = document.querySelector('body.more-open #more-sheet') || document.querySelector('.view.active')
+    || document.querySelector('main') || document.body;
+  const vis = (el) => el.checkVisibility ? el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}) : true;
+  const items = [...view.querySelectorAll('a[href], button, p, li, td, h2, h3')].filter((el) => {
+    const r = el.getBoundingClientRect();
+    return r.height > 0 && r.width > 0 && r.top < vh && !held.some((h) => h.contains(el)) && vis(el);
+  });
+  if (!items.length) return {foot: ''};
+  const last = items.reduce((a, b) => (b.getBoundingClientRect().bottom > a.getBoundingClientRect().bottom ? b : a));
+  const r = last.getBoundingClientRect(), lb = r.bottom;
+  if (lb <= top + 2) return {foot: ''};
+  // UNDER IT, NOT BESIDE IT: a sheet drawn over the bar (the More sheet) holds its last row above the bar's top and
+  // still in reach. Asked at the row's middle, in the strip below the bar's top: the row itself answers, or the bar.
+  const x = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), y = Math.min(vh - 1, (Math.max(r.top, top) + lb) / 2);
+  const hit = document.elementFromPoint(x, y);
+  if (hit && last.contains(hit)) return {foot: ''};
+  return {foot: `${last.tagName.toLowerCase()} ends ${Math.round(lb - top)}px under the bar`};
+}"""
+
+SWEEP_MEMBER = {"paywall": True, "entitled": True, "signed_in": True, "email": "member@example.com",
+                "plan": "monthly", "status": "active"}
+SWEEP_VISITOR = {"paywall": True, "entitled": False, "signed_in": False}
+SWEEP_DESK = {"at": 0, "now": {"members": 3, "visitors": 7, "pages": 4},
+              "accounts": {"total": 120, "new_today": 4, "signups": [], "list": []},
+              "money": {"paying": 31, "trialing": 6, "mrr": 742.5, "by_plan": {}, "plans": {}},
+              "picks": {"open": 14, "books": [{"book": "Edge", "n": 5, "won": 2, "lost": 1, "push": 0, "open": 2,
+                                               "units": 0.85}]},
+              "tickets": {"open": [{"id": 41, "sport": "nba", "kind": "SGPX", "game": "BOS @ NYK", "date": "2026-12-08",
+                                    "take": 450, "chance": 0.22,
+                                    "legs": [{"player": "Shai Gilgeous-Alexander", "market": "pts_reb_ast",
+                                              "side": "OVER", "line": 41.5, "odds": -115}]}],
+                          "n_open": 1, "quoted": [], "n_quoted": 0},
+              "health": {}, "community": {}, "switches": [], "notice": None, "reports": {"open": [], "hidden": []}}
+
+
+SWEEP_BOARDS = {"nba": "nba.json", "nhl": "nhl.json", "nfl": "recommendations.json", "cbb": "cbb.json",
+                "wnba": "wnba.json", "mlb": "mlb_recommendations.json", "cfb": "cfb.json"}
+
+
+def _fill(hsh: str, query: str, data_dir) -> str | None:
+    """The hash with its placeholders filled from the data folder, or None when the board has nothing to fill them."""
+    import re as _re
+    import unicodedata
+    if "{" not in hsh:
+        return hsh
+    sport = (dict(kv.split("=", 1) for kv in query.split("&") if "=" in kv).get("sport") or "nba")
+    try:
+        board = json.loads((Path(data_dir) / SWEEP_BOARDS[sport]).read_text())
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    games = [g for g in board.get("games") or [] if isinstance(g, dict) and g.get("away") and g.get("home")]
+    picks = [r for r in (board.get("recommendations") or []) + (board.get("most_likely") or [])
+             if isinstance(r, dict) and r.get("player")]
+    if not games or ("{player}" in hsh and not picks):
+        return None
+    g = games[0]
+    gid = f"{g.get('date') or ''}_{g['away']}@{g['home']}" + (f"_G{g['game_number']}" if (g.get("game_number") or 1) > 1
+                                                             else "")
+    name = picks[0]["player"] if picks else ""
+    slug = _re.sub(r"[^A-Za-z0-9]+", "-", unicodedata.normalize("NFD", name).encode("ascii", "ignore")
+                   .decode()).strip("-").lower()
+    return hsh.replace("{game}", gid).replace("{team}", g["home"]).replace("{player}", slug)
+
+
+def sweep_jobs(devices=None, routes=None, themes=("dark", "light"), auths=("visitor", "member"),
+               motions=("no-preference",)) -> list:
+    """Every (route, device, theme, auth, motion) the sweep will open, in a stable order."""
+    return [{"route": r, "device": d, "theme": th, "auth": a, "motion": m}
+            for r in (routes or list(SWEEP_ROUTES)) for d in (devices or list(SWEEP_DEVICES))
+            for th in themes for a in auths for m in motions]
+
+
+def _sweep_page(browser, port, job, data_dir=None, shots=None, engine: str = "chromium") -> dict:
+    """Open one page in one shape and measure it."""
+    import re as _re
+    w, h, touch, scale, insets, q = SWEEP_DEVICES[job["device"]]
+    query, hsh, clicks = SWEEP_ROUTES[job["route"]]
+    base = f"http://127.0.0.1:{port}"
+    hsh = _fill(hsh, query, data_dir)
+    if hsh is None:
+        return dict(job, errors=[], failed=[], missing="no board in the data folder to open it from")
+    # WebKit has no mobile-viewport switch in Playwright (`is_mobile` is Chromium's and Firefox's); touch it has.
+    ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=scale,
+                              **({} if engine == "webkit" else {"is_mobile": touch}), has_touch=touch,
+                              reduced_motion=job["motion"], service_workers="block")
+    page = ctx.new_page()
+    row = dict(job, errors=[], failed=[], engine=engine)
+    page.on("pageerror", lambda e: row["errors"].append(str(e)[:200]))
+    page.on("console", lambda m: (m.type == "error" and not m.text.startswith("Failed to load resource")
+                                  and row["errors"].append(("console: " + m.text)[:200])))
+    page.on("response", lambda r: (r.status >= 400 and r.url.startswith(base) and "/api/" not in r.url
+                                   and not (data_dir and "/data/" in r.url)
+                                   and row["failed"].append(f"{r.status} {r.url[len(base):][:80]}")))
+    try:
+        if insets and engine == "chromium":
+            ctx.new_cdp_session(page).send("Emulation.setSafeAreaInsetsOverride", {"insets": insets})
+        page.add_init_script(SWEEP_INIT)
+        member = job["auth"] == "member"
+        status = json.dumps(SWEEP_MEMBER if member else SWEEP_VISITOR)
+        me = json.dumps({"signed_in": True, "email": "member@example.com", "handle": "Member", "name": "Member"}
+                        if member else {"signed_in": False})
+        data = Path(data_dir) if data_dir else None
+
+        def payload(name):
+            # A BOARD'S LIGHT COPY (engine/lightboard): the app asks for `<board>_picks.json` first and draws from it;
+            # a folder holding only the full board serves the copy the server would, cut by the same code. Before
+            # this the sweep answered it with an empty board, so a member's board pages were measured empty.
+            if not data:
+                return None
+            p = data / name
+            if p.exists():
+                return p.read_text()
+            from engine import lightboard as _lb
+            tail = _lb.SUFFIX + ".json"
+            full = data / (name[:-len(tail)] + ".json") if name.endswith(tail) else None
+            if full is not None and full.exists():
+                try:
+                    return json.dumps(_lb.light(json.loads(full.read_text())))
+                except (ValueError, TypeError):
+                    return None
+            return None
+
+        def api(route):
+            path = route.request.url[len(base):].split("?")[0]
+            if path.startswith("/api/billing/status"):
+                return route.fulfill(status=200, content_type="application/json", body=status)
+            if path.startswith("/api/account/me"):
+                return route.fulfill(status=200, content_type="application/json", body=me)
+            if path.startswith("/api/owner/desk"):
+                return route.fulfill(status=200, content_type="application/json", body=json.dumps(SWEEP_DESK))
+            name = path.rsplit("/", 1)[-1]
+            body = payload(name) if path.startswith("/api/board/") else None
+            # A MEMBER'S BOARD, as the app asks for it (app.js SPORT_META `api`): /api/recommendations for football,
+            # /api/<league>/recommendations for the rest, the league's full board. Answered "{}" before this, so every
+            # member's board page was measured on an empty board.
+            lg = _re.fullmatch(r"/api/(?:(\w+)/)?recommendations", path)
+            if body is None and lg:
+                body = payload(SWEEP_BOARDS.get(lg.group(1) or "nfl", ""))
+            if body is not None:
+                return route.fulfill(status=200, content_type="application/json", body=body)
+            return route.fulfill(status=200, content_type="application/json", body="{}")
+
+        def board(route):
+            name = route.request.url[len(base):].split("?")[0].rsplit("/", 1)[-1]
+            body = payload(name)
+            if body is not None:
+                return route.fulfill(status=200, content_type="application/json", body=body)
+            return route.continue_()
+
+        page.route(lambda u: not u.startswith(base + "/"), lambda r: r.abort())
+        page.route(_re.compile(r".*/api/.*"), api)
+        page.route(_re.compile(r".*/data/[^/]+\.json.*"), board)
+        sep = "&" if (q or query) else ""
+        page.goto(f"{base}/index.html?{q}{query}{sep}theme={job['theme']}" + (f"#{hsh}" if hsh else ""),
+                  wait_until="load", timeout=30000)
+        page.wait_for_function("() => typeof switchView === 'function'", timeout=20000)
+        page.wait_for_timeout(1800)
+        for sel in clicks:
+            el = next((e for e in page.query_selector_all(sel) if e.is_visible()), None)
+            if el is None:
+                row["missing"] = sel
+                break
+            el.click(timeout=5000)
+            page.wait_for_timeout(1200)
+        row.update(page.evaluate(SWEEP_JS, touch))
+        if shots:
+            slot = Path(shots) / job["route"]
+            slot.mkdir(parents=True, exist_ok=True)
+            page.evaluate("window.scrollTo(0, 0)")
+            page.screenshot(path=str(slot / f"{job['device']}-{job['theme']}-{job['auth']}.jpg"), type="jpeg",
+                            quality=55, scale="css")
+        row.update(page.evaluate(SWEEP_FOOT))
+    except Exception as exc:                                   # noqa: BLE001
+        row["crash"] = f"{type(exc).__name__}: {exc}"[:200]
+    finally:
+        ctx.close()
+    return row
+
+
+def _sweep_worker(arg) -> list:
+    jobs, data_dir, shots, engine = arg
+    from playwright.sync_api import sync_playwright
+    srv, port = _serve()
+    rows = []
+    try:
+        with sync_playwright() as pw:
+            browser = (pw.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"])
+                       if engine == "chromium" else getattr(pw, engine).launch())
+            try:
+                for job in jobs:
+                    rows.append(_sweep_page(browser, port, job, data_dir, shots, engine))
+            finally:
+                browser.close()
+    finally:
+        srv.shutdown()
+    return rows
+
+
+#: What counts as a finding, and how bad: (key, severity, words).
+SWEEP_FINDINGS = (
+    ("crash", "high", "the page could not be measured"),
+    ("overflow", "high", "the page is wider than the screen"),
+    ("tables", "high", "a table runs past the screen with no scroller of its own"),
+    ("foot", "high", "the tab bar covers the last of the page"),
+    ("images", "medium", "an image failed to load"),
+    ("errors", "medium", "the page threw an error"),
+    ("failed", "medium", "a file the page asked for is missing"),
+    ("clipped", "medium", "text is cut off with no ellipsis"),
+    ("cls", "medium", "the layout shifts as data lands (CLS over 0.1)"),
+    ("small", "low", "a control smaller than 44 x 44 on a touch screen"),
+    ("missing", "info", "the way in was not on this page (no data for it here)"),
+)
+
+
+def sweep_findings(rows: list) -> list:
+    """``[(key, severity, words, route, [(device, theme, auth, detail)])]``, worst first."""
+    order = {k: i for i, (k, _s, _w) in enumerate(SWEEP_FINDINGS)}
+    found: dict = {}
+    for r in rows:
+        for key, sev, words in SWEEP_FINDINGS:
+            v = r.get(key)
+            if key == "overflow":
+                hit = (v or 0) > 1
+                detail = f"{v}px; {'; '.join(r.get('wide') or [])}"
+            elif key == "cls":
+                hit = (v or 0) > 0.1
+                detail = str(v)
+            elif key == "small":
+                hit = bool(v)
+                detail = "; ".join(f"{s['path']} {s['w']}x{s['h']} ×{s['n']}" for s in (v or [])[:4])
+            else:
+                hit = bool(v)
+                detail = v if isinstance(v, str) else "; ".join(map(str, (v or [])[:3]))
+            if hit:
+                found.setdefault((key, r["route"]), []).append((r["device"], r["theme"], r["auth"], detail))
+    out = []
+    for (key, route), where in found.items():
+        sev, words = next((s, w) for k, s, w in SWEEP_FINDINGS if k == key)
+        out.append((key, sev, words, route, where))
+    out.sort(key=lambda f: (order[f[0]], f[3]))
+    return out
+
+
+def sweep(out_dir: str, data_dir=None, devices=None, routes=None, themes=("dark", "light"),
+          auths=("visitor", "member"), motions=("no-preference",), jobs: int = 3, shots: bool = True,
+          engine: str = "chromium") -> dict:
+    """Run the matrix in ``jobs`` browsers at once; write OUTDIR/sweep.json and OUTDIR/sweep.md."""
+    from concurrent.futures import ProcessPoolExecutor
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    plan = sweep_jobs(devices, routes, themes, auths, motions)
+    n = max(1, int(jobs))
+    chunks = [plan[i::n] for i in range(n)]
+    shots_dir = str(out / "shots") if shots else None
+    rows: list = []
+    with ProcessPoolExecutor(max_workers=n) as ex:
+        for got in ex.map(_sweep_worker, [(c, data_dir, shots_dir, engine) for c in chunks if c]):
+            rows += got
+    (out / "sweep.json").write_text(json.dumps(rows, indent=1))
+    found = sweep_findings(rows)
+    lines = [f"# Sweep ({engine}): {len(rows)} pages measured", ""]
+    for _key, sev, words, route, where in found:
+        lines.append(f"- **{sev}** · {route} · {words} · {len(where)} shape(s): "
+                     + "; ".join(f"{d}/{th}/{a}" for d, th, a, _ in where[:6])
+                     + (" …" if len(where) > 6 else "") + f" — {where[0][3]}")
+    (out / "sweep.md").write_text("\n".join(lines) + "\n")
+    if shots_dir:
+        sweep_sheets(shots_dir, str(out / "sheets"))
+    return {"pages": len(rows), "findings": found}
+
+
+#: A CONTACT SHEET FOR EACH PAGE (the brief's "a contact sheet for each page"): its shots side by side, these shapes
+#: in this order where the sweep shot them (else every shape it shot), each scaled to one height and cut at the top
+#: screen's worth. One JPEG a page, theme and sign-in.
+SHEET_DEVICES = ("phone-320", "phone-390", "land-844", "tab-768", "desk-1440")
+SHEET_H = 420
+
+
+def sweep_sheets(shots_dir: str, out_dir: str, devices=SHEET_DEVICES, height: int = SHEET_H) -> list:
+    """Write OUTDIR/<page>__<theme>-<auth>.jpg for each page's shots; [] without Pillow (the sheets are a convenience,
+    never the measure). Returns the files written."""
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return []
+    src, out = Path(shots_dir), Path(out_dir)
+    if not src.is_dir():
+        return []
+    out.mkdir(parents=True, exist_ok=True)
+    made = []
+    for page in sorted(p for p in src.iterdir() if p.is_dir()):
+        groups: dict = {}
+        for f in sorted(page.glob("*.jpg")):
+            dev = next((d for d in SWEEP_DEVICES if f.stem.startswith(d + "-")), None)
+            if dev:
+                groups.setdefault(f.stem[len(dev) + 1:], {})[dev] = f
+        for variant, by in sorted(groups.items()):
+            order = [d for d in devices if d in by] or sorted(by)
+            tiles = []
+            for d in order:
+                with Image.open(by[d]) as im:
+                    w, h = im.size
+                    vw, vh = SWEEP_DEVICES[d][0], SWEEP_DEVICES[d][1]
+                    top = im.crop((0, 0, w, min(h, int(w * vh / vw))))            # the first screen
+                    scale = height / top.size[1]
+                    tiles.append((d, top.resize((max(1, int(top.size[0] * scale)), height))))
+            gap, label = 12, 18
+            sheet = Image.new("RGB", (sum(t.size[0] for _, t in tiles) + gap * (len(tiles) + 1), height + label + gap * 2),
+                              (16, 16, 18))
+            draw, x = ImageDraw.Draw(sheet), gap
+            for d, t in tiles:
+                sheet.paste(t, (x, gap + label))
+                draw.text((x, gap - 2), d, fill=(220, 200, 150))
+                x += t.size[0] + gap
+            path = out / f"{page.name}__{variant}.jpg"
+            sheet.save(path, quality=72, optimize=True)
+            made.append(str(path))
+    return made
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--width", type=int, action="append",
                     help="only this width (repeatable); default 1280 and 390")
     ap.add_argument("--shots", default="",
                     help="write screenshots + a contact sheet into this dir")
+    ap.add_argument("--sweep", default="",
+                    help="the December audit's sweep: every page in every shape, findings into this dir")
+    ap.add_argument("--data", default="", help="--sweep: a folder of board files served in place of web/data")
+    ap.add_argument("--devices", default="", help="--sweep: comma list of SWEEP_DEVICES (default all)")
+    ap.add_argument("--routes", default="", help="--sweep: comma list of SWEEP_ROUTES (default all)")
+    ap.add_argument("--themes", default="dark,light")
+    ap.add_argument("--auths", default="visitor,member")
+    ap.add_argument("--motion", default="no-preference", help="--sweep: no-preference, reduce, or both")
+    ap.add_argument("--jobs", type=int, default=3, help="--sweep: browsers at once")
+    ap.add_argument("--engine", default="chromium", choices=("chromium", "webkit", "firefox"),
+                    help="--sweep: the browser engine (iPhones render with WebKit)")
+    ap.add_argument("--no-shots", action="store_true", help="--sweep: measure only, no screenshots")
+    ap.add_argument("--strict", action="store_true", help="--sweep: exit 2 on any high-severity finding")
     a = ap.parse_args(argv)
+    if a.sweep:
+        motions = ("no-preference", "reduce") if a.motion == "both" else (a.motion,)
+        got = sweep(a.sweep, a.data or None, [d for d in a.devices.split(",") if d] or None,
+                    [r for r in a.routes.split(",") if r] or None, tuple(a.themes.split(",")),
+                    tuple(a.auths.split(",")), motions, a.jobs, not a.no_shots, a.engine)
+        print(f"\n  {got['pages']} pages measured; {len(got['findings'])} finding(s): {a.sweep}/sweep.md\n")
+        high = [f for f in got["findings"] if f[1] == "high"]
+        return 2 if (a.strict and high) else 0
     widths = a.width or list(WIDTHS)
 
     if not _have_node():
