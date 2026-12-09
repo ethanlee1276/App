@@ -18,7 +18,7 @@ Ethan's NFL v2 set, rule by rule (docs/NFL_MODEL.md, `python3 mapcheck.py --summ
 not), the movement engine, the 45/35/20 recency split (re-fitted off a walk-forward test, so the weights differ on
 purpose), coordinator profiles and alignment-level matchups (the data exists in nflverse participation; the
 tendency is measured, not yet priced), the injury ripple (two sources), fractional Kelly and the bankroll caps.
-Parked: referee crews (the data exists; nothing priced yet) and live betting.
+Parked: referee crews (measured against the close and refused, 17 October: docs/IDEAS.md "Referees") and live betting.
 
 ## 4.2 The scorecard
 
@@ -93,7 +93,7 @@ which says the volume itself was over-read, not the price. Anytime touchdowns hi
 | Weather | keep | the wind and cold reads in the totals and passing props (wxfit) |
 | Injury cascade (depth chart) | keep | two sources since 7 September |
 | Coordinator tendencies | not priced | measured, not yet in a number |
-| Referee crews | not priced | the data exists (nflverse officials); untested against closing totals |
+| Referee crews | retire (measured and refused) | 7,340 games, 2015 to 2026: a referee's past against the closing total and spread, held out by season, correlation -0.02 and -0.01, worse than nothing in 8 to 10 of 11 seasons (docs/IDEAS.md, "Referees", 17 October); the close already has it, and nflverse names the referee only after the game. Not to be re-run. The game page shows the crew's flags as a watch, not a price |
 
 The held-out board-with against board-without comparison for each needs the graded history on the box; the
 scoreboard's per-market rows say which ones to ablate first (the volume overs).
