@@ -62,6 +62,25 @@
      the game it was chosen on (`game`: another game starts its run again). */
   const S = { view: "live", shots: "both", ice: "all", run: null, replay: false, flowBy: "att", game: "" };
 
+  /* FULL SCREEN THAT HOLDS (9 December 2026), as basketball's arena (js/hoopscast.js): the rink is drawn again at
+     every play and every poll, and its own full screen left with it; an iPhone has none for a page's element. The
+     press marks the rink's host and the rink fills the window over the page (css/rinkcast.css); the browser's full
+     screen, where it has one, is the whole document's. Out: the same button, Escape, the browser's way, another page. */
+  let BIG = false;
+  function bigOff() {
+    if (!BIG) return;
+    BIG = false;
+    document.querySelectorAll(".rc-big").forEach((el) => el.classList.remove("rc-big"));
+    document.documentElement.classList.remove("rc-big-page");
+    document.querySelectorAll(".rc-full").forEach((b) => b.setAttribute("aria-pressed", "false"));
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  }
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) bigOff(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") bigOff(); });
+  }
+  if (typeof addEventListener === "function") addEventListener("hashchange", bigOff);
+
   /* ---------------- the clock ---------------- */
   const PERIOD_S = 1200;
   function secs(c) {
@@ -782,7 +801,7 @@
       ${chipsHTML(d, k)}
       ${pane ? `<div class="rc-pane" data-gp-scroll="rc-${view}">${pane}</div>` : ""}</div>
       <div class="rc-views" role="toolbar" aria-label="What the arena shows">${tabs}
-        ${replay}<button type="button" class="rc-full" data-rc-full aria-label="Full screen">${EXPAND}</button></div>`);
+        ${replay}<button type="button" class="rc-full" data-rc-full aria-label="Full screen" aria-pressed="${BIG}">${EXPAND}</button></div>`);
   }
 
   /* ---------------- the play right now ----------------
@@ -975,8 +994,13 @@
       const t = e.target.closest("[data-rc-view],[data-rc-shots],[data-rc-ice],[data-rc-full],[data-rc-replay],[data-rc-flow]");
       if (!t || !host.contains(t)) return;
       if (t.hasAttribute("data-rc-full")) {
-        const st = host.querySelector(".rc-stage");
-        if (st && st.requestFullscreen) st.requestFullscreen().catch(() => {});
+        if (BIG) { bigOff(); return; }
+        BIG = true;
+        host.classList.add("rc-big");
+        document.documentElement.classList.add("rc-big-page");
+        t.setAttribute("aria-pressed", "true");
+        const de = document.documentElement;
+        if (de.requestFullscreen && !document.fullscreenElement) de.requestFullscreen().catch(() => {});
         return;
       }
       const ds = t.dataset;

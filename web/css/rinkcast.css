@@ -123,8 +123,20 @@
 .rc-vs { display: none; }
 .rc-full { margin-left: auto; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--radius-sm);
   color: var(--text); background: var(--panel-2); border: var(--hairline) solid transparent; cursor: pointer; }
-.rc-stage:fullscreen { display: flex; flex-direction: column; justify-content: center; background: var(--bg); }
-.rc-stage:fullscreen .rc-scene { width: min(100vw, calc((100vh - 72px) * 1672 / 900)); margin: 0 auto; }
+/* FULL SCREEN THAT HOLDS (js/rinkcast.js BIG, 9 December 2026), as basketball's arena (css/hoopscast.css): the
+   rink's host keeps its .rc-big through every redraw, and the whole rink fills the window over the page above its
+   views, centred where there is room and scrolled where there is not; the page under it does not scroll. */
+.rc-big .rc-stage { position: fixed; inset: 0; z-index: 65; width: auto; max-width: none; margin: 0; border: 0; transform: none;
+  border-radius: 0; box-shadow: none; display: flex; flex-direction: column; align-items: center; overflow: auto; background: var(--bg);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.rc-big .rc-stage > * { flex: none; max-width: 100%; }
+.rc-big .rc-stage > :first-child { margin-top: auto; }
+.rc-big .rc-stage > :last-child { margin-bottom: auto; }
+.rc-big .rc-stage .rc-scene {
+  width: min(100%, calc((100vh - 72px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * 1672 / 900));
+  width: min(100%, calc((100dvh - 72px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * 1672 / 900)); }
+.rc-big .rc-stage .rc-art { --crop-x: 0; --crop-y: 20; --crop-w: 1672; --crop-h: 900; aspect-ratio: 1672 / 900; }
+.rc-big-page { overflow: hidden; }
 
 /* ---------------- in the Stats room ----------------
    The shot chart and the trends (js/rinkcast.js statsExtraHTML), each one of

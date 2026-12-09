@@ -118,8 +118,20 @@
 .hc-vs { display: none; }
 .hc-full { margin-left: auto; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--radius-sm);
   color: var(--text); background: color-mix(in oklab, var(--bg) 70%, transparent); border: var(--hairline) solid transparent; cursor: pointer; }
-.hc-stage:fullscreen { display: grid; place-items: center; background: var(--bg); }
-.hc-stage:fullscreen .hc-art { width: min(100vw, calc(100vh * 1672 / 700)); }
+/* FULL SCREEN THAT HOLDS (js/hoopscast.js BIG, 9 December 2026): the arena's host keeps its .hc-big through every
+   redraw, and the arena fills the window over the page: the whole floor, as large as the window lets it stand above
+   its views, centred where there is room and scrolled where there is not, so the way out is never cut off; the
+   page under it (.hc-big-page, on the document) does not scroll. */
+.hc-big .hc-stage { position: fixed; inset: 0; z-index: 65; width: auto; max-width: none; margin: 0; border: 0; transform: none;
+  border-radius: 0; box-shadow: none; display: flex; flex-direction: column; align-items: center; overflow: auto; background: var(--bg);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.hc-big .hc-stage > * { flex: none; max-width: 100%; }
+.hc-big .hc-stage > :first-child { margin-top: auto; }
+.hc-big .hc-stage > :last-child { margin-bottom: auto; }
+.hc-big .hc-stage .hc-art { --crop-x: 0; --crop-y: 230; --crop-w: 1672; --crop-h: 700; aspect-ratio: 1672 / 700;
+  width: min(100%, calc((100vh - 64px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * 1672 / 700));
+  width: min(100%, calc((100dvh - 64px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * 1672 / 700)); }
+.hc-big-page { overflow: hidden; }
 
 /* ---------------- in the Stats room ----------------
    The shot chart and the trends (js/hoopscast.js statsExtraHTML), each one

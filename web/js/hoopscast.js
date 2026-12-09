@@ -70,6 +70,28 @@
      the game it was chosen on (`game`: another game starts its run again). */
   const S = { view: "live", shots: "both", run: null, replay: false, game: "" };
 
+  /* FULL SCREEN THAT HOLDS (9 December 2026). The arena is drawn again at every play on a Sim Game and at every
+     poll on the live page, and an element that leaves the page takes the browser's full screen with it: Chromium's
+     went 0.12 s after the press on a Sim Game. An iPhone has no full screen for a page's element at all, so there
+     the button did nothing, on the phone most often turned sideways to watch. The press now marks the arena's host,
+     which is never drawn again, and the arena fills the window over the page (css/hoopscast.css); the browser's own
+     full screen, where it has one, is the whole document's, never drawn again either. Out: the same button,
+     Escape, the browser's own way out, or another page. */
+  let BIG = false;
+  function bigOff() {
+    if (!BIG) return;
+    BIG = false;
+    document.querySelectorAll(".hc-big").forEach((el) => el.classList.remove("hc-big"));
+    document.documentElement.classList.remove("hc-big-page");
+    document.querySelectorAll(".hc-full").forEach((b) => b.setAttribute("aria-pressed", "false"));
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  }
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) bigOff(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") bigOff(); });
+  }
+  if (typeof addEventListener === "function") addEventListener("hashchange", bigOff);
+
   /* ---------------- the clock ---------------- */
   /* A regulation period's seconds: the NBA's and the WNBA's quarters, and
      college's halves (2026-11-13: two of twenty minutes, five-minute
@@ -586,7 +608,7 @@
       ${legend}
       ${pane ? `<div class="hc-pane" data-gp-scroll="hc-${view}">${pane}</div>` : ""}
       <div class="hc-views" role="toolbar" aria-label="What the arena shows">${tabs}
-        ${view === "live" && last ? `<button type="button" class="hc-replay" data-hc-replay aria-label="Replay the last shots">${REPLAY}<span>Replay</span></button>` : ""}<button type="button" class="hc-full" data-hc-full aria-label="Full screen">${EXPAND}</button></div>`);
+        ${view === "live" && last ? `<button type="button" class="hc-replay" data-hc-replay aria-label="Replay the last shots">${REPLAY}<span>Replay</span></button>` : ""}<button type="button" class="hc-full" data-hc-full aria-label="Full screen" aria-pressed="${BIG}">${EXPAND}</button></div>`);
   }
   function shotLegendHTML(d, league, k) {
     const tally = (side) => { const s = k.shots.filter((r) => r.side === side); return `${s.filter((r) => r.made).length}/${s.length}`; };
@@ -895,8 +917,13 @@
       const t = e.target.closest("[data-hc-view],[data-hc-shots],[data-hc-full],[data-hc-replay]");
       if (!t || !host.contains(t)) return;
       if (t.hasAttribute("data-hc-full")) {
-        const st = host.querySelector(".hc-stage");
-        if (st && st.requestFullscreen) st.requestFullscreen().catch(() => {});
+        if (BIG) { bigOff(); return; }
+        BIG = true;
+        host.classList.add("hc-big");
+        document.documentElement.classList.add("hc-big-page");
+        t.setAttribute("aria-pressed", "true");
+        const de = document.documentElement;
+        if (de.requestFullscreen && !document.fullscreenElement) de.requestFullscreen().catch(() => {});
         return;
       }
       if (t.hasAttribute("data-hc-replay")) S.replay = true;
