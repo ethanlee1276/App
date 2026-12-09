@@ -97,9 +97,10 @@ build's log and lists fit stores not refitted in 35 days), the two season tables
 audit's referee row corrected to "measured and refused". Measured and not shipped: a boot-time home deck to cut the NHL
 board's desktop layout shift (0.078 before and after on a throttled CPU; the 0.35 to 0.48 readings appear only with
 three browsers loading the box at once), reverted. MLB's per-rule switches (its fix 6) stay the off-season job. The
-night's report for the owner is docs/AUDIT_2026-12_REPORT.md. Next: the box's paste of RUN_NEXT 00v and 00w (now
-nineteen read-only commands); every measured claim waits on it, and the fix lists go in the order its numbers give, H8
-first.
+night's report for the owner is docs/AUDIT_2026-12_REPORT.md. H22 registered (college basketball's and hockey's SGPX
+land far under their claim). Next: the box's paste of RUN_NEXT 00v and 00w (now twenty read-only commands, the boards'
+own contradictions among them); every measured claim waits on it, and the fix lists go in the order its numbers give,
+H8 first.
 
 ---
 

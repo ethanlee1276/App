@@ -12,9 +12,10 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (05:30Z, newest): ONE MORE READ-ONLY COMMAND in 00w, the bug scan (`python3 -m engine.bugscan --hours 24`):
-it now lists every fit store not refitted in 35 days and reads the sim build's warnings. 00w is nineteen read-only
-commands; run them with 00v and paste them back. New on the site, nothing to run: the UFC page leads with its record
+9 December (05:30Z, newest): TWO MORE READ-ONLY COMMANDS in 00w, the bug scan (`python3 -m engine.bugscan --hours
+24`: every fit store not refitted in 35 days, and the sim build's warnings) and the boards against themselves
+(`engine.contradictions` for college basketball, the NBA and the NFL: the picks the heartbeat counts as contradicting
+the board's own numbers). 00w is twenty read-only commands; run them with 00v and paste them back. New on the site, nothing to run: the UFC page leads with its record
 line and says how far one standard error swings it on 46 fights, and every product line under 100 settled says the
 same ("Not proven yet: ... one standard error is ±Xu"). The visual sweep now also reads emoji and markup leaks, faint
 icons in the light theme, the keyboard's focus and traps, and drift between pages (docs/VISUAL_AUDIT_2026-12.md).
@@ -1050,6 +1051,15 @@ read (a pregame sim the box could not keep now says so there). Read-only (withou
 
 ```
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 -m engine.bugscan --hours 24 > /tmp/bugscan.txt 2>&1; echo "exit $?"; cat /tmp/bugscan.txt
+```
+
+And the boards against themselves (step 1127): the heartbeat's new count read, on the first build after it went live
+(12:08 AM ET, 9 December), college basketball 12 picks whose own projection sits on the other side of their line and 5
+laid at minus money that our chance puts under even, the NBA 5 props carrying two chances (one bet, two numbers) and 4
+under even, the NFL 2 report reads arguing with a pick. This names every one of them, by league. Read-only, seconds:
+
+```
+cd /srv/qellys && for lg in cbb nba nfl; do sudo -u qellys nice -n 19 python3 -m engine.contradictions --sport $lg --all; done > /tmp/contradictions.txt 2>&1; echo "exit $?"; cat /tmp/contradictions.txt
 ```
 
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)

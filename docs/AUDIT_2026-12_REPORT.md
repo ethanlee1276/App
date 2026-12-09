@@ -38,6 +38,12 @@ What they say:
   28.7% on 81). Small samples, so registered as H22 before anything moves: read forward at 60 decided tickets on the
   box's scoreboard (00v), then those leagues' SGPX joint as independent legs in shadow first.
 
+**The boards against themselves.** The heartbeat's new contradiction count (live since 12:08 AM ET) read, on its
+first build: college basketball 12 picks whose own projection sits on the other side of their line and 5 laid at
+minus money that our chance puts under even; the NBA 5 props carrying two chances for one bet and 4 under even; the
+NFL 2 report reads arguing with a pick. Each is a thing a reader sees the site say against itself. The command that
+names them is in 00w (step 1127).
+
 ## 2. What is up (not proven yet: no interval clear of zero)
 
 | Product, league | Settled | Hit | The price said | WAP | Units |
@@ -165,9 +171,9 @@ docs/VISUAL_AUDIT_2026-12.md.
 ## 6. What waits on the box
 
 Everything measured waits on one paste: docs/RUN_NEXT.md **00v** (four commands: `scoreboard`, `shadow`, `gaptest`,
-`ranks`) and **00w** (nineteen read-only commands: `withinfirst`, `tickets`, `signals`, `blend`, `newslag`,
+`ranks`) and **00w** (twenty read-only commands: `withinfirst`, `tickets`, `signals`, `blend`, `newslag`,
 `scripts`, `shrink`, `residual`, `closes`, `ratings`, `altitude`, `crews`, `longshots`, `losepaths`, `stories`,
-`shapes` and the bug scan). Each is one line, read-only, seconds to a minute, and the owner's desk shows them with a
+`shapes`, the bug scan and the boards' contradictions). Each is one line, read-only, seconds to a minute, and the owner's desk shows them with a
 Copy button under "Commands waiting for you". Every measured claim in the plan reads from them, and the fix lists go
 in the order their numbers give, H8 first.
 
