@@ -12,9 +12,9 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-9 December (night, latest): TWO MORE READ-ONLY COMMANDS, section 00w: every league's Most Likely picks priced
-above our own chance, read a tier down (H8), and the game reports' tickets by tier and by version (H9, H10). Paste
-them back with the 00v files; run them again weekly.
+9 December (night, latest): THREE MORE READ-ONLY COMMANDS, section 00w: every league's Most Likely picks priced
+above our own chance, read a tier down (H8), the game reports' tickets by tier and by version (H9, H10), and the
+Smith-Njigba signature and confluence (H5, H6). Paste them back with the 00v files; run them again weekly.
 
 8 December (night, latest): THE AUDIT'S SCOREBOARD, SHADOW BOOK, GAP TEST AND RANKS, FOUR COMMANDS
 (docs/QELLYS_FULL_AUDIT_PROMPT.md sections 1, 4.6 and 4.7; the plan is docs/AUDIT_2026-12_PLAN.md). Once this push is
@@ -861,6 +861,15 @@ three-leg versions lost; both are tested on games from 9 December on. Read-only,
 
 ```
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py tickets > /tmp/tickets.txt 2>&1; echo "exit $?"; cat /tmp/tickets.txt
+```
+
+And the Smith-Njigba signature and confluence (step 1112, H5 and H6): every settled prop pick whose game's Sim Game
+was kept before it, read for whether it followed the sim against the market (the receptions under you named) and for
+how many of the projection, the sim and the market agreed with it, each by wins above price. Read-only; a minute or
+two (it opens each kept sim once):
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py signals > /tmp/signals.txt 2>&1; echo "exit $?"; cat /tmp/signals.txt
 ```
 
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)

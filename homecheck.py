@@ -1376,6 +1376,23 @@ def tickets(conn=None) -> list:
             conn.close()
 
 
+def signals(conn=None, where=None) -> list:
+    """SIGNALS (H5 and H6 in docs/AUDIT_2026-12_PLAN.md; the brief's section 7): the Smith-Njigba signature (the Sim
+    Game's side of the line against the market's) and confluence (the projection, the sim and the market agreeing),
+    on every settled prop pick with its game's pre-game sim kept (engine/simsignature). Read-only; not part of `all`."""
+    from engine import simsignature as _ss
+    own = conn is None
+    if own:
+        conn, why = _journal_ro()
+        if conn is None:
+            return [f"SIGNALS: {why}"]
+    try:
+        return _ss.report(conn, where)
+    finally:
+        if own:
+            conn.close()
+
+
 CHECKS = {
     "head": (head, "which commit this box is running", True),
     "filler": (filler, "FILLER: game rows at -110 with no book", True),
@@ -1416,6 +1433,8 @@ CHECKS = {
                                  "pick priced above our chance a tier down", False),
     "tickets": (tickets, "TICKETS: H9 and H10, the report tickets by Best Parlays tier "
                          "and by version", False),
+    "signals": (signals, "SIGNALS: H5 and H6, the Smith-Njigba signature and confluence "
+                         "on settled picks with their sims", False),
 }
 
 
