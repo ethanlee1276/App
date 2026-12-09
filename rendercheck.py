@@ -864,6 +864,108 @@ SWEEP_JS = r"""(touch) => {
   for (const im of document.images) {
     if (im.complete && im.naturalWidth === 0 && im.getAttribute('src') && vis(im)) out.images.push(im.getAttribute('src').slice(0, 80));
   }
+  // LEAKS (docs/DESIGN_QUEUE.md's two rules): a colour emoji in the page's text or in a ::before or ::after's content
+  // (Night Form draws its marks; it never prints an emoji), markup printed as text (an icon handed to escapeHtml), and
+  // a value that never arrived ("undefined", "NaN", "[object Object]"). Text nodes AND the pseudo-elements: walking the
+  // text alone is how 758 leaks once rendered through a sweep that came back clean.
+  const EMOJI = /\p{Emoji_Presentation}|\p{Extended_Pictographic}️/u;
+  const MARKUP = /<\/?(svg|span|div|path|b|i|a|br|em|strong|small|img)\b[^>]*>|&(amp|lt|gt|quot|nbsp|#\d+);/i;
+  const VOID = /(^|[\s(:$])(undefined|NaN|\[object Object\]|Infinity)($|[\s),.%])/;
+  out.leaks = [];
+  const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = tw.nextNode(); n && out.leaks.length < 12; n = tw.nextNode()) {
+    const t = n.nodeValue, el = n.parentElement;
+    if (!t || !t.trim() || !el || ['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'TEMPLATE'].includes(el.tagName)) continue;
+    const kind = EMOJI.test(t) ? 'emoji' : MARKUP.test(t) ? 'markup' : VOID.test(t) ? 'void' : '';
+    if (kind && vis(el)) out.leaks.push(`${kind} ${path(el)} "${t.trim().slice(0, 40)}"`);
+  }
+  for (const el of all) {
+    if (out.leaks.length >= 12) break;
+    for (const ps of ['::before', '::after']) {
+      const c = getComputedStyle(el, ps).content;
+      if (c && c !== 'none' && c !== 'normal' && EMOJI.test(c) && vis(el)) out.leaks.push(`emoji ${path(el)}${ps} ${c.slice(0, 24)}`);
+    }
+  }
+  // FAINT MARKS (the brief's "light-theme asset errors"): an icon or a picture so close to the colour of the ground
+  // under it that it vanishes, as a white mark made for the dark theme does on paper. WCAG's ratio between the mark's
+  // paint and the first solid ground behind it (an inline icon's fills and strokes, a masked icon's paint, a picture's
+  // own pixels); under 1.5 nobody sees it. A mark over a picture or a gradient is not judged. Colours go through a
+  // canvas, so oklch(), color-mix() and every other way the stylesheet writes one come out as sRGB.
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', {willReadFrequently: true}), memo = new Map();
+  const rgba = (s) => {
+    if (!s || s === 'none' || s === 'transparent') return [0, 0, 0, 0];
+    if (memo.has(s)) return memo.get(s);
+    cx.fillStyle = 'rgb(1, 2, 3)'; cx.fillStyle = s;
+    let v = null;
+    if (cx.fillStyle !== '#010203' || /^rgb\(\s*1,\s*2,\s*3\s*\)$/.test(s)) {
+      cx.clearRect(0, 0, 1, 1); cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data;
+      v = [d[0], d[1], d[2], d[3] / 255];
+    }
+    memo.set(s, v); return v;
+  };
+  const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat([1]);
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const ground = (el) => {
+    const tints = [];
+    for (let e = el; e; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.backgroundImage && s.backgroundImage !== 'none') return null;
+      const c = rgba(s.backgroundColor);
+      if (c && c[3] > 0.01) { if (c[3] >= 0.99) return tints.reduceRight((g, t) => over(t, g), c); tints.push(c); }
+    }
+    return tints.reduceRight((g, t) => over(t, g), [255, 255, 255, 1]);
+  };
+  const fade = (el) => { let o = 1; for (let e = el; e && e !== document.body; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity) || 0; return o; };
+  const sized = (el) => { const r = el.getBoundingClientRect(); return r.width >= 8 && r.height >= 8; };
+  out.faint = [];
+  const faint = (el, why) => { if (out.faint.length < 10) out.faint.push(`${path(el)} ${why}`); };
+  for (const svg of document.querySelectorAll('svg')) {
+    if (out.faint.length >= 10) break;
+    if (svg.parentElement && svg.parentElement.closest('svg') || !sized(svg) || !vis(svg)) continue;
+    const g = ground(svg.parentElement); if (!g) continue;
+    const o = fade(svg), inks = [];
+    for (const sh of svg.querySelectorAll('path, circle, rect, ellipse, line, polyline, polygon, text, use')) {
+      const s = getComputedStyle(sh);
+      if (s.display === 'none' || s.visibility === 'hidden') continue;
+      for (const [k, ko] of [['fill', 'fillOpacity'], ['stroke', 'strokeOpacity']]) {
+        const v = s[k]; if (!v || v === 'none' || v.startsWith('url(')) continue;
+        if (k === 'stroke' && !(parseFloat(s.strokeWidth) > 0)) continue;
+        const c = rgba(v); if (c) inks.push([c[0], c[1], c[2], c[3] * o * (parseFloat(s.opacity) || 0) * (parseFloat(s[ko]) || 0)]);
+      }
+    }
+    const best = Math.max(0, ...inks.map((c) => ratio(over(c, g), g)));
+    if (inks.length && best < 1.5) faint(svg, `icon ${best.toFixed(2)}:1`);
+  }
+  for (const el of all) {
+    if (out.faint.length >= 10) break;
+    // AN ICON drawn through a mask (its paint is its background colour): a picture for a mask, icon-sized. A container
+    // faded at its edge by a gradient mask is not a mark.
+    const s = getComputedStyle(el), m = s.maskImage || s.webkitMaskImage, q = el.getBoundingClientRect();
+    if (!m || !m.includes('url(') || q.width > 96 || q.height > 96 || !sized(el) || !vis(el)) continue;
+    const g = ground(el.parentElement), c = rgba(s.backgroundColor); if (!g || !c || c[3] === 0) continue;
+    const r = ratio(over([c[0], c[1], c[2], c[3] * fade(el)], g), g);
+    if (r < 1.5) faint(el, `masked icon ${r.toFixed(2)}:1`);
+  }
+  const pc = document.createElement('canvas'); pc.width = pc.height = 32;
+  const px = pc.getContext('2d', {willReadFrequently: true});
+  for (const im of document.images) {
+    if (out.faint.length >= 10) break;
+    if (!im.complete || !im.naturalWidth || !sized(im) || !vis(im)) continue;
+    const g = ground(im.parentElement); if (!g) continue;
+    let d;
+    try { px.clearRect(0, 0, 32, 32); px.drawImage(im, 0, 0, 32, 32); d = px.getImageData(0, 0, 32, 32).data; } catch (e) { continue; }
+    let solid = 0, near = 0;
+    const o = fade(im);
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128) continue;
+      solid += 1;
+      if (ratio(over([d[i], d[i + 1], d[i + 2], (d[i + 3] / 255) * o], g), g) < 1.5) near += 1;
+    }
+    if (solid >= 20 && near / solid >= 0.9) faint(im, `picture ${Math.round(100 * near / solid)}% of it the ground's colour (${(im.getAttribute('src') || '').slice(0, 50)})`);
+  }
   return out;
 }"""
 
@@ -1100,6 +1202,8 @@ SWEEP_FINDINGS = (
     ("errors", "medium", "the page threw an error"),
     ("failed", "medium", "a file the page asked for is missing"),
     ("clipped", "medium", "text is cut off with no ellipsis"),
+    ("leaks", "medium", "an emoji, markup or a value that never arrived is printed on the page"),
+    ("faint", "medium", "an icon or picture is nearly the colour of its ground (under 1.5:1)"),
     ("cls", "medium", "the layout shifts as data lands (CLS over 0.1)"),
     ("small", "low", "a control smaller than 44 x 44 on a touch screen"),
     ("missing", "info", "the way in was not on this page (no data for it here)"),
