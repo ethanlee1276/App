@@ -6858,7 +6858,7 @@ body.has-deck #rail-live { display: none; }
 .ra-ranges { float: right; display: inline-flex; gap: 4px; }
 .ra-range { background: var(--fill-tone); color: var(--text-mute);
   border: var(--hairline) solid transparent; border-radius: var(--radius-sm);
-  padding: 3px 9px; font-size: var(--fs-xs); font-weight: 700; cursor: pointer;
+  padding: 3px 9px; font-family: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer;
   /* 24px: the smallest target a thumb should be asked to hit (WCAG 2.5.8);
      these measured 20 (the site audit, 2026-09-24). */
   min-height: 24px; }

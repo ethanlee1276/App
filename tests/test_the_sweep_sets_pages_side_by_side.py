@@ -53,6 +53,15 @@ def test_a_margin_off_its_shapes_usual_one_is_named():
     assert RC.DRIFT_PX == 4
 
 
+def test_the_first_drift_found_is_fixed_the_records_range_buttons_take_the_sites_face():
+    # The first full sweep's drift list (9 December): every control on the site draws in Inter but the Record's range
+    # buttons, which drew in the browser's default face (Arial in the sweep, the system font on a phone): a button does
+    # not inherit its font unless told to.
+    css = (ROOT / "web" / "css" / "styles.css").read_text(encoding="utf-8")
+    i = css.index(".ra-range { background:")
+    assert "font-family: inherit;" in css[i:css.index("}", i)]
+
+
 def test_the_sweep_writes_the_drift_beside_its_findings():
     src = (ROOT / "rendercheck.py").read_text(encoding="utf-8")
     body = src[src.index("def sweep(out_dir"):src.index("\nSHEET_DEVICES")]
