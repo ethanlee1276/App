@@ -914,6 +914,10 @@ def test_the_slate_cap_covers_every_sport_that_can_publish_a_parlay():
 #: sentence beside it is how the last three bypasses stayed invisible.
 NOT_A_BOARD_WRITER = {
     "engine/gate.py": "it IS the gate",
+    "rendercheck.py": "a measuring tool: it names the boards only to SERVE them, from a fixture or a copy it reads, "
+                      "to its own headless browser from memory (payload(), the light copies made in memory by "
+                      "engine/lightboard); its only writes are its report files (contact.html, sweep.json, sweep.md) "
+                      "in the output folder it is given, never web/data",
     "engine/ledger.py": "names predmarkets.json in a comment about why "
                         "prediction-market flags are NOT in this P&L",
     "live_build.py": "names the model board in the comment explaining why "
