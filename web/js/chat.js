@@ -23,6 +23,10 @@
    thread. The server is engine/gamechat; this file draws, polls and posts.
    Loaded with css/chat.css the first time a game page mounts it. */
 
+/* A game's chat room key: its league and its feed's own id (MOVED FROM js/app.js, 9 December 2026: only the chat reads
+   it). */
+const pfRoom = (sport, g) => ((g.event_id || g.game_pk) ? `${sport}_${g.event_id || g.game_pk}` : "");
+
 const CHAT_POLL_MS = 3000;          // while the sheet is open
 const CHAT_IDLE_MS = 12000;         // while it is closed: the badge and the play bubbles
 const CHAT_RULES_KEY = "qb_chat_rules_v1";

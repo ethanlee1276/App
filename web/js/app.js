@@ -29081,11 +29081,7 @@ function pbpCalloutBox(L, cw, ch) {
  * the 30, it lands every painted line from there to forty yards on within
  * 0.6 of a unit, so a ten-yard gain ends on the painted ten. The passer's
  * hands are at (117.6, 131), the ball's line x 117.6, in all four frames. */
-const PBP_FIELD = {
-  qb: [117.6, 131],          // where the passer takes the snap, in the same grid
-  los: 115.4, goal: 61,
-  A: 37.775, B: -2279.86, C: 29.37,
-};
+/* PBP_FIELD, the numbers this note gives, is in js/detail.js since 9 December 2026: only the game page reads it. */
 
 
 /* The stadium photograph: this league's field, with the side that has
@@ -29162,7 +29158,7 @@ function pbpFieldHTML(d, league, play) {
  * downfield and does not describe the backfield, so drawing a loss would
  * be extrapolating past the anchors. The mark sits at the line and the
  * caption says "-3 YDS", which is the honest version of that play. */
-const PBP_PLAY_HUE = { score: "#ffd24a", turnover: "#ff8a5c", normal: "#ffd24a" };
+/* PBP_PLAY_HUE, the numbers this note gives, is in js/detail.js since 9 December 2026: only the game page reads it. */
 /* pbpPlaySVG, the play itself, is in js/detail.js since 8 December 2026: only the game page draws it, and the
    main record's parts joined the boot path (tests/test_the_first_paint_has_a_budget.py). */
 
@@ -29201,7 +29197,7 @@ const PBP_PLAY_HUE = { score: "#ffd24a", turnover: "#ff8a5c", normal: "#ffd24a" 
 // of the bag. The midpoint of first and third is 119 against home at
 // 118 and second at 120, which is the symmetry check that says these
 // three were read off the same picture.
-const PBP_BASES = {1: [184, 99], 2: [120, 82.5], 3: [54, 99]};
+/* PBP_BASES, the numbers this note gives, is in js/detail.js since 9 December 2026: only the game page reads it. */
 
 
 /* THE CARD'S OWN HEADER (Ethan's render, 2026-09-06).
@@ -29228,7 +29224,7 @@ const PBP_BASES = {1: [184, 99], 2: [120, 82.5], 3: [54, 99]};
    Note what is NOT here: their render also carries "From CF". We hold the
    wind's relation to the park, not the compass sector it comes from, so
    that line would have to be invented and it isn't drawn. */
-const PBP_WIND = {out: "blowing out", in: "blowing in", cross: "crosswind"};
+/* PBP_WIND, the numbers this note gives, is in js/detail.js since 9 December 2026: only the game page reads it. */
 
 
 
@@ -29926,7 +29922,7 @@ function liveTickArm(games) {
    (playFeedMount), loaded the first time it is chosen. */
 const LIVE_VIEW_KEY = "qb_live_view";
 let _liveView = (() => { try { return localStorage.getItem(LIVE_VIEW_KEY) === "feed" ? "feed" : "games"; } catch (e) { return "games"; } })();
-const pfRoom = (sport, g) => ((g.event_id || g.game_pk) ? `${sport}_${g.event_id || g.game_pk}` : "");
+/* pfRoom, a game's chat room key, is in js/chat.js since 9 December 2026: only the chat reads it. */
 
 /* YOUR PLAYERS, LIVE: the strip under "Live now" (js/chat.js ypHTML), for a
    signed-in reader, with games on or not — a finished game's lines stay on

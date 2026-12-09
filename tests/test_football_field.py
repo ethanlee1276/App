@@ -59,9 +59,12 @@ def _fn(name):
 
 
 def _const(name):
-    i = APP.index(f"const {name}")
-    first = APP[i:APP.index("\n", i)]
-    return first if first.rstrip().endswith(";") else APP[i:APP.index("\n};", i) + 3]
+    # app.js, or js/detail.js for the play-by-play's numbers only the game page reads (since 9 December 2026)
+    at = re.compile(r"const " + re.escape(name) + r"\b")
+    src = APP if at.search(APP) else DETAIL
+    i = at.search(src).start()
+    first = src[i:src.index("\n", i)]
+    return first if first.rstrip().endswith(";") else src[i:src.index("\n};", i) + 3]
 
 
 def _node(js):

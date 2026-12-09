@@ -204,7 +204,7 @@ def test_the_header_wears_our_mark_and_boxes_the_venue():
 def test_the_wind_is_spelled_the_way_a_person_says_it():
     """`wind_dir` ships "out" | "in" | "cross". "12 mph in" is not a
     sentence; their render says "Blowing In"."""
-    assert "const PBP_WIND = {out:" in APP
+    assert "const PBP_WIND = {out:" in DETAIL, "read only by the game page, so it lives there (9 December 2026)"
     # RE-ANCHORED 2026-09-07: the lookup moved into pbpWindWord when
     # football arrived, because the two leagues ship different things in
     # the same field — a park-relative word for baseball, a compass

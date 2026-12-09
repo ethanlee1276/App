@@ -446,6 +446,10 @@ APP_JS_BUDGET_KB = 290
 #: 384 kept on 2026-12-09 again, TRIMMED UNDER IT (the Live tab's every bet in the owner's order: its SGPX parlays and
 #: long shots panels, 211 B over): the ball's spot on the football field (pbpFieldPosHTML) moved to js/detail.js, the
 #: only file that draws it. The first visit went 393,427 -> 392,586 B.
+#: 384 kept on 2026-12-09 a third time, ROOM MADE FOR EVERY PROP CARD'S CHART (the boards' cards draw the chart the
+#: player page's market cards draw, with its line to move: app.js pickChart): the play-by-play's numbers only the game
+#: page reads (PBP_FIELD, PBP_PLAY_HUE, PBP_BASES, PBP_WIND) moved to js/detail.js and the chat's room key (pfRoom) to
+#: js/chat.js. The first visit went 392,772 -> 392,563 B.
 BOOT_BUDGET_KB = 384
 
 

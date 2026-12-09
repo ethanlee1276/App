@@ -4575,7 +4575,7 @@ function pbpRailHTML(d, league, o) {
    like it's a real mlb score board").
 
    THE SCREEN IS MEASURED OFF THE PHOTOGRAPH, like the wall marks and the
-   bags (app.js PBP_PHOTO, PBP_BASES): the inside of the board's white
+   bags (app.js PBP_PHOTO, PBP_BASES above): the inside of the board's white
    frame, corner by corner, read off a half-unit grid in the same 240x150
    box at twelve times zoom, then drawn back over the picture to check it
    sits on the frame. The board faces a little to the right, so its left
@@ -7504,6 +7504,19 @@ function pbpParkFactsHTML(park, boardGame) {
         <div class="k">${escapeHtml(k)}</div><b>${v} ft</b></div>`).join("")}</div></div>` : ""}
   </div>`;
 }
+
+/* MOVED FROM js/app.js (9 December 2026, the first visit's budget, when every prop card's chart joined the boot
+   path): the play-by-play's numbers, read only here. Each one's measurement is told where it sat, in app.js, beside
+   the note that names it: the football field's camera fit (PBP_FIELD), the play's colours (PBP_PLAY_HUE), the
+   bags on the park photograph (PBP_BASES) and the wind in words (PBP_WIND). */
+const PBP_FIELD = {
+  qb: [117.6, 131],          // where the passer takes the snap, in the same grid
+  los: 115.4, goal: 61,
+  A: 37.775, B: -2279.86, C: 29.37,
+};
+const PBP_PLAY_HUE = { score: "#ffd24a", turnover: "#ff8a5c", normal: "#ffd24a" };
+const PBP_BASES = {1: [184, 99], 2: [120, 82.5], 3: [54, 99]};
+const PBP_WIND = {out: "blowing out", in: "blowing in", cross: "crosswind"};
 
 /* The runners on base, on the park photograph's own bags (app.js PBP_BASES): only the baseball page draws them,
    so they travel with it (moved off the boot path on 8 December 2026, tests/test_the_first_paint_has_a_budget.py). */
