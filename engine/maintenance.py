@@ -709,6 +709,39 @@ DESK_EVERY_S = 900
 # chores handle anything older (and reach CATCH_UP_DAYS), so this only has
 # to cover "tonight, and last night if the launcher was closed".
 SETTLE_LOOKBACK_DAYS = 3
+#: NOTHING NEW, NOTHING TO GRADE (9 December 2026; docs/SPEED_2026-12.md, "Build and settle wall time"). Of 220
+#: passes the public heartbeat kept from 21 November to 9 December, 203 graded nothing, and spent a median 26 s
+#: grading all the same (42 to 75 s a pass on 8 December, with 655 to 1,365 picks open) on the box's one CPU, five
+#: minutes apart. A grade reads the open bets and the history (ledger.grade_inputs), so a pass whose history and date
+#: match the last full grade's, with no journal row moved by its own prep, grades nothing the last one did not.
+#: A pick journaled since is for a game still to come, or waits at most GRADE_FULL_EVERY_S, the longest any pass
+#: goes without a full grade; a hand-run --settle always grades.
+GRADE_FULL_EVERY_S = 1800
+
+
+def grade_due(state: dict, inputs, now: float, force: bool = False, moved: int = 0) -> str | None:
+    """Why this pass grades the journal, or None when it need not: ``"forced"`` (by hand), ``"inputs unread"`` (the
+    history could not be read: grade, never guess), ``"first"`` (no full grade on record), ``"journal moved"`` (the
+    pass's own prep placed or re-filed a row), ``"new date"``, ``"new results"`` (a stat row, a box value or a final
+    since the last full grade), ``"half hour"`` (the last full grade is GRADE_FULL_EVERY_S old)."""
+    if force:
+        return "forced"
+    if not inputs:
+        return "inputs unread"
+    last, at = state.get("grade_inputs"), state.get("grade_full_ts")
+    if not isinstance(last, list) or not isinstance(at, (int, float)):
+        return "first"
+    if moved:
+        return "journal moved"
+    if last[:1] != list(inputs[:1]):
+        return "new date"
+    if list(last) != list(inputs):
+        return "new results"
+    if now - at >= GRADE_FULL_EVERY_S:
+        return "half hour"
+    return None
+
+
 #: THE LEARNING STEPS, AT MOST HOURLY (2026-11-07). On every pass that graded
 #: anything, the settle pass refitted its learners in line: the loss
 #: patterns, the journal fitters, the selection haircut and its bands, the
@@ -1754,10 +1787,12 @@ def settle_open(log=print, state_path: Path | None = None,
         # cannot unsettle anything; it scans `game_day IS NULL` and is
         # cheap when there is nothing to do.
         t0 = _time.monotonic()
+        moved_rows = 0              # journal rows this pass's prep placed or re-filed (grade_due: they grade at once)
         try:
             # A week that would not place a row is asked again twelve hours on, five rows a pass (steps AHL, AHN: this
             # was 573 s of every pass's prep on the box). Its counts ride the heartbeat with the prep's parts.
             bf = ledger.backfill_game_days(lconn, hconn, retry_after=ledger.GAME_DAY_RETRY_S)
+            moved_rows += int(bf.get("filled") or 0)
             phases["game_days"] = {k: bf.get(k, 0) for k in ("filled", "unresolved", "retried", "waiting")}
             if bf.get("filled"):
                 log(f"  placed {bf['filled']} journal row(s) on their game "
@@ -1806,6 +1841,7 @@ def settle_open(log=print, state_path: Path | None = None,
         t0 = _time.monotonic()
         try:
             moved = ledger.relabel_cross_league(lconn, hconn)
+            moved_rows += int(moved or 0)
             if moved:
                 log(f"  re-filed {moved} hoops bet(s) under the league "
                     f"that actually played them")
@@ -1820,6 +1856,7 @@ def settle_open(log=print, state_path: Path | None = None,
         t0 = _time.monotonic()
         try:
             refiled = ledger.repair_football_filed_as_baseball(lconn)
+            moved_rows += int(refiled or 0)
             if refiled:
                 log(f"  re-filed {refiled} football bet(s) out of the "
                     f"baseball book")
@@ -1833,6 +1870,7 @@ def settle_open(log=print, state_path: Path | None = None,
         t0 = _time.monotonic()
         try:
             strays = ledger.move_longshots_out_of_main(lconn)
+            moved_rows += int(strays or 0)
             if strays:
                 log(f"  re-filed {strays} long-shot bet(s) out of the "
                     f"headline record into their own bucket")
@@ -1847,13 +1885,22 @@ def settle_open(log=print, state_path: Path | None = None,
         if isinstance(res, dict) and res.get("box_parts"):
             phases["box_parts"] = res["box_parts"]
         # Each day's stat file read once for the pass's name lookups
-        # (ledger.name_index), not once per open prop.
-        with ledger.name_index():
-            settled = ledger.settle_from_history(lconn, hconn)
+        # (ledger.name_index), not once per open prop. Only when something it
+        # reads has moved since the last full grade (grade_due), or half an
+        # hour on: the heartbeat says which (`grade_why`), or that it waited.
+        inputs = ledger.grade_inputs(hconn, today)
+        why = grade_due(state, inputs, now, force=force, moved=moved_rows)
+        if why:
+            with ledger.name_index():
+                settled = ledger.settle_from_history(lconn, hconn)
+            state["grade_inputs"], state["grade_full_ts"] = inputs, now
+        else:
+            settled = 0
+        phases["grade_why"] = why or "nothing new"
         lap("grade")
         # And where inside the grade (ledger.take_grade_parts): the closes,
         # the snapshot file's streams, the no-show sweep, the rest.
-        phases["grade_parts"] = ledger.take_grade_parts()
+        phases["grade_parts"] = ledger.take_grade_parts() if why else {}
         # FIRST TOUCHDOWN (2026-10-31): no stat row says who scored first, so
         # these grade off the play-by-play's first scorer (engine/firsttd).
         # ESPN's scoring plays first, the night of the game (2026-11-01: a

@@ -6862,6 +6862,27 @@ def reopen_boxless_voids(conn, hist_conn, never=()) -> int:
     return len(ids)
 
 
+def grade_inputs(hist_conn, today=None) -> list | None:
+    """WHAT A GRADE READS THAT CAN TURN AN OPEN BET GRADABLE (9 December 2026; docs/SPEED_2026-12.md, "Build and settle
+    wall time"): today's date (the strict window for today's and yesterday's bets, `_too_early_to_grade`, and the play
+    file's days count from it), the stat rows (every ingest writes them by INSERT OR REPLACE, so each lands past the
+    highest rowid), the college box values (`boxsettle`), and the games (a final is a new row or a score written into
+    one). Cheap on the box's history: two highest-rowid lookups and one pass over the games. `settle_from_history` is a
+    function of these and the open bets, so a pass whose inputs match the last full grade's, with the journal unmoved,
+    can grade nothing new (maintenance.grade_due decides). None when any of it cannot be read: the pass then grades."""
+    try:
+        logs = hist_conn.execute("SELECT max(rowid) FROM player_game_logs").fetchone()[0]
+        g = hist_conn.execute("SELECT max(rowid), count(*), total(home_score IS NOT NULL AND away_score IS NOT NULL) "
+                              "FROM games").fetchone()
+        try:
+            box = hist_conn.execute("SELECT max(rowid) FROM box_values").fetchone()[0]
+        except sqlite3.OperationalError:
+            box = None                                   # a history from before the table
+        return [str(today or datetime.date.today()), logs, box, g[0], g[1], int(g[2] or 0)]
+    except Exception:                                    # noqa: BLE001 — unread means the pass grades, never guesses
+        return None
+
+
 @_audited("settle")
 def settle_from_history(conn, hist_conn, sport: str | None = None) -> int:
     """Auto-settle open bets straight from the history database.
