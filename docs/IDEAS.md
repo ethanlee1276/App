@@ -11,6 +11,30 @@ Ordered by *value per unit of work*, not by size.
 
 ---
 
+## 2026-12-09: the December audit's ideas (docs/QELLYS_FULL_AUDIT_PROMPT.md, section 9), scored
+
+Each scored value (1 to 5: how much it helps a member win or trust the site) over work (1 to 5), checked first against
+what the site already has. Ideas that touch picks are built behind flags and measured before they move one.
+
+| # | Idea | Already in the site | Built from | Value | Work | Score | Next |
+|---|---|---|---|---|---|---|---|
+| 9 | Beat-the-close receipts | **Built:** the Record's settled rows say "closed" with the closing price where captured, and a CLV chip, "beat close" on a loss that beat it | ledger `closing_odds`, `clv`, `process` | 3 | 1 | done | none |
+| 5 | Confluence meter | the reads are on each pick; no count | H6 (`homecheck.py signals`) | 4 | 2 | 2.0 once H6 holds | waits on H6's read |
+| 12 | Ask the record | **Partly built:** Ask's `our_record` answers the headline, windows, markets and settled bets; no splits by situation (back-to-backs, home/away) | askbot, the journal | 4 | 2 | 2.0 | add templated splits (rest, home/away, price band) to `our_record` |
+| 4 | Safer line | **Partly built:** Most Likely shows the low line and the bigger lines under each pick (`likely.bigger_lines`); no rung chosen for about 75% at -200 or shorter | the alt ladders on each pick | 3 | 2 | 1.5 | a "safer line" chip under an Edge pick, read only |
+| 11 | What the model learned this week | the changelog (What's new) and the audit docs; no weekly note | the commits the record drove, the scoreboard's week | 3 | 2 | 1.5 | a templated Monday note from the week's measured changes |
+| 6 | Live parlay sweat and hedge helper | **Partly built:** a saved ticket's legs live with their chances (engine/sweat, proplive, livewp) | sweat; the hedge's fair value is arithmetic on the live chances | 4 | 3 | 1.33 | the hedge and cash-out fair value on the Live tab's saved tickets |
+| 1 | How this loses | the sims play every game; the losing paths are not drawn | the kept sims (engine/simrecord) | 5 | 4 | 1.25 | after H5 and H6 read; its filter use is a hypothesis of its own |
+| 7 | Live alerts that matter | **Partly built:** big moments, kickoffs, finals and lineup pushes | livewp, proplive | 3 | 3 | 1.0 | a push when a pregame pick's live chance swings past a bar |
+| 10 | Your edge map | My Bets keeps a member's tails and fades | the member's own record | 3 | 3 | 1.0 | |
+| 13 | Social kit for the owner | Night Form renders and share cards exist | og-card, the record | 3 | 3 | 1.0 | branded Qellys Book, signed Zeno; never the picks on a reel cover |
+| 2 | What-if Sim | the sims and the scenario engines (qbscenario, the NBA's vacancy) | simgame, qbscenario, engine/nba/vacancy | 4 | 5 | 0.8 | precompute "if X sits" for each game's top three players first |
+| 8 | Bet now or wait | the line history and CLV | H15 (close movement) | 3 | 4 | 0.75 | waits on H15 |
+| 3 | Watch the pick hit | | the sims' plays | 2 | 4 | 0.5 | |
+| 14 | Found while doing the work | the Live tab carries every bet in the owner's order (built 9 December); a member's slip prices its posted ticket (built 9 December) | | | | | |
+
+---
+
 ## 2026-11-14: knowing what a user bet elsewhere — what is possible, and what is not
 
 Ethan: *"I want to see if we can track what apps they use on their phone
