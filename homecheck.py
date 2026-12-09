@@ -1359,6 +1359,23 @@ def withinfirst(conn=None) -> list:
             conn.close()
 
 
+def tickets(conn=None) -> list:
+    """TICKETS (H9 and H10 in docs/AUDIT_2026-12_PLAN.md; docs/PARLAY_AUDIT_2026-12.md): the game reports' tickets by
+    Best Parlays tier and by version (kept at the start, or replaced before it, and how long before), forward and as
+    history, with each registered test's state (engine/ticketaudit). Read-only; its own command, not part of `all`."""
+    from engine import ticketaudit as _ta
+    own = conn is None
+    if own:
+        conn, why = _journal_ro()
+        if conn is None:
+            return [f"TICKETS: {why}"]
+    try:
+        return _ta.report(conn)
+    finally:
+        if own:
+            conn.close()
+
+
 CHECKS = {
     "head": (head, "which commit this box is running", True),
     "filler": (filler, "FILLER: game rows at -110 with no book", True),
@@ -1397,6 +1414,8 @@ CHECKS = {
                      "Most Likely funnel", False),
     "withinfirst": (withinfirst, "WITHIN FIRST: H8, the one board re-tiered with every "
                                  "pick priced above our chance a tier down", False),
+    "tickets": (tickets, "TICKETS: H9 and H10, the report tickets by Best Parlays tier "
+                         "and by version", False),
 }
 
 

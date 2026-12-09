@@ -29536,6 +29536,7 @@ Each prints what it measured and changes nothing. Run on the box as
 - `python3 homecheck.py gaptest` — GAP TEST: the Most Likely picks by our chance less the market's fair, held out by date (step 1108, docs/RUN_NEXT.md 00v)
 - `python3 homecheck.py ranks` — RANKS: each market's measured ranking AUC beside tonight's Most Likely funnel (step 1109, docs/RUN_NEXT.md 00v)
 - `python3 homecheck.py withinfirst` — WITHIN FIRST: H8, the one board re-tiered with every pick priced above our chance a tier down; the pre-registered forward test and history's later half (step 1110, docs/RUN_NEXT.md 00w)
+- `python3 homecheck.py tickets` — TICKETS: H9 and H10, the game reports' tickets by Best Parlays tier and by version (kept at the start or replaced before it); the registered tests' state (step 1111, docs/RUN_NEXT.md 00w)
 
 Only if `homecheck.py nba` finds wrong season labels (this one changes the
 history database; run it once without `--apply` first, it prints what it
