@@ -59,9 +59,10 @@ PLANTED = f"""<!doctype html><html><head><style>
   <p id="emoji">Tonight's pick 🔥</p>
   <p id="markup">&lt;svg viewBox="0 0 24 24"&gt; Over 24.5</p>
   <p id="void">Line undefined</p>
+  <p id="signed">−160 +NaN% EV</p>
   <span id="pseudo" class="pseudo">ball</span>
   <span id="logopseudo" class="logopseudo">NBA</span>
-  <p id="typed">✓ FanDuel ✗ DraftKings → 3 &amp; 4, Undefined roles, NaNa</p>
+  <p id="typed">✓ FanDuel ✗ DraftKings → 3 &amp; 4, Undefined roles, NaNa, Nana Akufo, BANANA +4.0% EV</p>
   <p id="logo">🏀 Celtics @ Hawks · 🏈 · 🏒</p>
   <div class="crash-note"><span><span id="apology">(Cannot read properties of undefined (reading 'tail'))</span></span></div>
   <div class="es-icon">📭</div>
@@ -99,7 +100,9 @@ def test_in_a_browser_each_detector_fires_on_its_plant_and_not_on_its_control():
         finally:
             browser.close()
     leaks = "\n".join(out["leaks"])
-    for want in ("emoji p#emoji", "markup p#markup", "void p#void", "emoji span#pseudo.pseudo::before"):
+    # A sign before it is still a number that never arrived: the game page's Edge picks printed "+NaN% EV" on every row
+    # and the first pattern, wanting a space or a bracket before it, passed them by (9 December 2026).
+    for want in ("emoji p#emoji", "markup p#markup", "void p#void", "void p#signed", "emoji span#pseudo.pseudo::before"):
         assert want in leaks, (want, out["leaks"])
     assert "#typed" not in leaks and "typedpseudo" not in leaks, ("type is not an emoji", out["leaks"])
     assert "#apology" not in leaks, ("the page's crash note quotes its error; the error itself is the finding", out["leaks"])

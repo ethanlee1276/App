@@ -884,7 +884,8 @@ SWEEP_JS = r"""(touch) => {
   const LOGOS = /[\u{1F3C8}\u26BE\u{1F3C0}\u{1F3D2}\u{1F94A}\u{1F3C6}\u{1F4C8}\u{1FA99}\u{1F916}]\uFE0F?/gu;
   const marks = (t) => t.replace(LOGOS, '');
   const MARKUP = /<\/?(svg|span|div|path|b|i|a|br|em|strong|small|img)\b[^>]*>|&(amp|lt|gt|quot|nbsp|#\d+);/i;
-  const VOID = /(^|[\s(:$])(undefined|NaN|\[object Object\]|Infinity)($|[\s),.%])/;
+  // A sign or a multiplier before it is still nothing arrived ("+NaN% EV" on a game's Edge picks, 9 December 2026).
+  const VOID = /(^|[\s(:$+\-−×\/])(undefined|NaN|\[object Object\]|Infinity)($|[\s),.%x×])/;
   out.leaks = [];
   const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = tw.nextNode(); n && out.leaks.length < 12; n = tw.nextNode()) {
