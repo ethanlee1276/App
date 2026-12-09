@@ -276,7 +276,7 @@ def log_likely_pick(sconn, result: dict, sport: str, now=None) -> int:
     return ledger.log_most_likely(
         sconn, {"sport": sport, "date": result.get("date") or "", "games": result.get("games") or [],
                 "most_likely": [row]},
-        flat_stake=STAKE_UNITS, depth=None, category=POTD_CATEGORY, grade_label=POTD_GRADE) or 0
+        flat_stake=STAKE_UNITS, depth=None, category=POTD_CATEGORY, grade_label=POTD_GRADE, clock=now) or 0
 
 
 def journal(result: dict, sport: str, date: str = "", now=None) -> dict:

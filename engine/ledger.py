@@ -1887,8 +1887,12 @@ def covers_price(prob, odds) -> bool | None:
 
 def log_most_likely(conn, result: dict, flat_stake: float = 0.1,
                     depth=LIKELY_JOURNAL_DEPTH, category: str = "likely",
-                    grade_label: str = "Likely") -> int:
+                    grade_label: str = "Likely", clock=None) -> int:
     """Journal the top of the likelihood board to its own bucket.
+
+    ``clock`` is the moment the in-play check judges a row's start against (``in_play_reason``'s ``now``): None, the
+    real clock, for every build; a caller that chose its rows at a given moment (engine/shadowbook's Likely Pick of the
+    Day) passes that moment, so the choice and the check agree.
 
     ``category='likely'``, a small flat stake and ZERO dollar exposure —
     the same shape as the long-shot bucket, and for the same reason. This
@@ -2009,7 +2013,7 @@ def log_most_likely(conn, result: dict, flat_stake: float = 0.1,
         # Broncos-Chiefs. The row's own kickoff is the witness that needs
         # no feed. In the Most Likely books, any time past it
         # (STRICT_START_CATEGORIES, step AEF).
-        if in_play_reason(r, kick, strict=category in STRICT_START_CATEGORIES):
+        if in_play_reason(r, kick, now=clock, strict=category in STRICT_START_CATEGORIES):
             continue
         player = r["player"]
         if r.get("kind") == "game" or market in GAME_MARKETS:
