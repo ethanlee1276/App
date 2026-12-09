@@ -167,6 +167,14 @@ BOOK_SCHOOL_ALIASES = {
     "southern mississippi": "southern miss",
     "citadel": "the citadel",
     "ut rio grande valley": "utrgv",
+    # COLLEGE BASKETBALL'S FOUR (9 December 2026, the board's own odds_drops): the book's names for four schools
+    # ESPN calls otherwise, and every one of their games dropped from the night's lines and its props pull. UMKC is
+    # ESPN's Kansas City, Fort Wayne its Purdue Fort Wayne, Tenn-Martin its UT Martin, Cal Baptist its California
+    # Baptist.
+    "umkc": "kansas city",
+    "fort wayne": "purdue fort wayne",
+    "tenn martin": "ut martin",
+    "cal baptist": "california baptist",
 }
 
 
@@ -189,11 +197,13 @@ def resolve_team(name: str, lookup: dict[str, str]) -> str:
             return hit
     # THE BOOK'S LONG FORM OF A NAME ESPN SHORTENS. Tried last, so an
     # alias can never shadow a school the lookup already knows.
+    # NEVER INTO THE SCHOOL'S OWN WORDS (9 December 2026): a swapped name is peeled back to ESPN's spelling of the
+    # school and no further, or "kansas city kangaroos" would end at "kansas", Kansas, on a night it plays.
     for book, espn in BOOK_SCHOOL_ALIASES.items():
         if key == book or key.startswith(book + " "):
             swapped = espn + key[len(book):]
             w = swapped.split()
-            for cut in range(0, min(2, len(w) - 1) + 1):
+            for cut in range(0, min(2, len(w) - len(espn.split())) + 1):
                 hit = lookup.get(" ".join(w[:len(w) - cut]))
                 if hit:
                     return hit
