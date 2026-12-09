@@ -443,6 +443,13 @@ built; the club rate stands.
    time, so its width may now go as far as its record asks (engine/simfit SHOWN_ONLY, SHOWN_BOUNDS to 2.5); every
    priced stat keeps BOUNDS. The line matchups above are the engine's way to the same spread, and wait on the box's
    shift charts. Goalies' saves (55 lines, 20% under and 24% over) move inside BOUNDS once 150 lines are in.
+   Read on 9 December on the games played since (the heartbeat's saved reads, each `learned.tails.toi` an exact
+   count): the width went from the 1.25 cap to 2.125 by 15:25Z on 8 December (2.15 by the evening), and every game
+   is played again on a new width (engine/simgame_build keys a game on the widths it is played with). The ten games
+   graded since added 359 real lines, 9.4% under the range and 13.1% over it: 77.5% inside, where eight in ten is
+   right and 54% was before. The top is still a little short (a man's overtime, a penalty kill's extra shifts), and
+   the learner keeps reading it in its steps. Saves are at 63 lines (24% under, 6% over), short of the 150 they move
+   at.
    Read on 8 December before they do: the sims' sides' shots and saves already spread as the league's (the suite's
    match at three prices: a side's shots 5.7-6.1 about their mean, its saves 18 to 33 between the 10th and the 90th;
    the league's 2025-26 shots 6.1 about a pre-game expectation, saves 17 to 33; scratch nhlshots/league.py, sims.py).

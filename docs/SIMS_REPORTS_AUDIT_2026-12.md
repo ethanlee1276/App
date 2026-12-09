@@ -15,7 +15,7 @@ the win and total chances' Brier against the market, and the sims' picks. Where 
 | NFL | VERSION 32 live (third down's sack, catch and throw to the sticks, the league's); every miss measured since 2 December fixed as a VERSION bump, each graded before the next | 14 graded games: too few to tune more (the brief's own warning); the 6-12 third-down catch touchdown (42% against 52%) and the first half's field goal attempts (0.82 against 0.75) are measured and left until the record can tell |
 | NBA | the defence by zone behind its held-out gate (engine/courtfit) | the zone verdicts on the heartbeat (`zones`); the total read at 500 games |
 | College basketball | VERSION 8: who sits drawn each night (the low lean's likeliest cause) | its roles and tails at 40 games on version 8 |
-| NHL | ice time's width learned (2.15); goalie grading fixed; the defence map behind its gate (engine/rinkfit) | line matchups, measured weekly from 8 December (engine/nhlmatchups); saves' tails at 150 lines |
+| NHL | ice time's width learned (2.15): the ten games played on it since land 77.5% of real ice times inside the 10-90 range (54% before; eight in ten is right); goalie grading fixed; the defence map behind its gate (engine/rinkfit) | line matchups, measured weekly from 8 December (engine/nhlmatchups); saves' tails at 150 lines |
 | MLB, WNBA | off season | spring |
 
 The items "in our database already, not yet in the sims" are each listed there with why they wait (basketball's
