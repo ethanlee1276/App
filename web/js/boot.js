@@ -16,6 +16,15 @@ try {
    styles.css reveals the page on its own after a few seconds, so a script
    that never arrives can never leave it blank. */
 document.documentElement.classList.add("booting");
+/* THE SIMPLIFIED VIEW BEFORE FIRST PAINT (the December audit's sweep): app.js applies the view once it runs, so on a
+   desktop the sidebar drew and then stepped aside, a layout shift of 0.28 on every Simple visit. A link's ?mode= wins,
+   as app.js adoptViewMode reads it, then the choice kept on this device (qb_mode). On <html>, there being no body yet;
+   app.js applyViewMode keeps the two in step. */
+try {
+  const m = new URLSearchParams(location.search).get("mode");
+  if (m ? m === "simple" : localStorage.getItem("qb_mode") === "simple")
+    document.documentElement.classList.add("simple-mode");
+} catch (e) {}
 /* An iPhone Home Screen app (Safari's own standalone flag): it wears the
    iOS capsule tab bar, like the store's iOS build (styles.css). */
 if (navigator.standalone === true) document.documentElement.classList.add("ios-home");

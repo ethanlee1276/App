@@ -9525,12 +9525,14 @@ a.ask-chip.web:hover { color: var(--text); border-color: transparent; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .sb-mode-btn:hover { color: var(--text); }
 .sb-mode-btn[aria-pressed="true"] { background: color-mix(in oklab, var(--brand) 18%, transparent); color: var(--text); }
-body.simple-mode .sidebar, body.simple-mode .sb-grip, body.simple-mode .tabbar, body.simple-mode .sportbar,
-body.simple-mode #menu-toggle, body.simple-mode .ns-field, body.simple-mode #nav-ask, body.simple-mode #nav-bell,
-body.simple-mode #nav-msg, body.simple-mode #data-source, body.simple-mode #live-refresh,
-body.simple-mode #slate-date { display: none !important; }
-body.simple-mode .shell { --side-col: 0px; }
-body.simple-mode .footer { margin-left: auto; }
+/* `.simple-mode`, on <html> from js/boot.js before the first paint and on <body> from app.js: the chrome steps aside
+   before it is drawn, not after (the December audit's sweep measured a 0.28 shift on a desktop). */
+.simple-mode .sidebar, .simple-mode .sb-grip, .simple-mode .tabbar, .simple-mode .sportbar,
+.simple-mode #menu-toggle, .simple-mode .ns-field, .simple-mode #nav-ask, .simple-mode #nav-bell,
+.simple-mode #nav-msg, .simple-mode #data-source, .simple-mode #live-refresh,
+.simple-mode #slate-date { display: none !important; }
+.simple-mode .shell { --side-col: 0px; }
+.simple-mode .footer { margin-left: auto; }
 
 /* A Most Likely pick, explained (whyLikelyHTML, 2026-09-23) — the card
    that leads the pick page when the reader came from that board. */

@@ -26543,6 +26543,7 @@ function viewMode() {
 function applyViewMode() {
   const simple = viewMode() === "simple";
   document.body.classList.toggle("simple-mode", simple);
+  document.documentElement.classList.toggle("simple-mode", simple);
   const b = document.getElementById("mode-switch");
   if (b) {
     const words = simple ? "Switch to Qellys Book Advanced View: every page, board and tool"
@@ -26983,14 +26984,6 @@ function showHeader() {
   const bar = document.querySelector(".topbar");
   if (bar) bar.style.transform = "";
 }
-
-/* Phones and tablets in either orientation — never a desktop with a mouse,
-   where a 177px header on a 900px window is not in the way. This has to be
-   kept identical to the media query at the end of styles.css; the transform
-   is written inline, so nothing else stops it running on a laptop.
-   tests/test_headertuck.py asserts the two stay in sync. */
-const HEADER_TUCK_MQ =
-  "(max-width: 760px), (pointer: coarse) and (max-width: 1024px)";
 
 /* EVERY OPEN FOLDABLE, by its shape (styles.css, "THE OPEN iPHONE DUO"
    and "EVERY FOLD AND FLIP"): on its side, upright on a screen no phone

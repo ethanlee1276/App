@@ -237,7 +237,7 @@ def test_one_app_two_views():
     # the menu's pair is one small row of two words, no lines saying what each is (Ethan, 8 December 2026)
     assert 'title="Simplified View">Simple</button>' in html and 'title="Advanced View">Advanced</button>' in html
     assert "One feed of the best picks and parlays, every sport" not in html and "Every page, board and tool" not in html
-    sb = css[css.index(".sb-mode {"):css.index("body.simple-mode .sidebar")]
+    sb = css[css.index(".sb-mode {"):css.index(".simple-mode .sidebar")]
     assert ".sb-mode-btn span" not in sb and "white-space: nowrap" in sb and "min-height: 30px" in sb
     assert '<section class="view" id="view-simple"></section>' in html
     assert 'id="mode-feed" href="#simple" hidden' in html
@@ -265,9 +265,13 @@ def test_one_app_two_views():
     t = app.index("function tourMaybe()")
     assert 'if (viewMode() === "simple") return;' in app[t:t + 300]
     # the chrome steps aside
-    assert ("body.simple-mode .sidebar, body.simple-mode .sb-grip, body.simple-mode .tabbar, "
-            "body.simple-mode .sportbar") in css
-    assert "body.simple-mode .shell { --side-col: 0px; }" in css
+    assert (".simple-mode .sidebar, .simple-mode .sb-grip, .simple-mode .tabbar, "
+            ".simple-mode .sportbar") in css
+    assert ".simple-mode .shell { --side-col: 0px; }" in css
+    # …decided before the first paint (js/boot.js), so a desktop does not draw the sidebar and then drop it
+    boot = _read("web", "js", "boot.js")
+    assert 'document.documentElement.classList.add("simple-mode");' in boot and 'localStorage.getItem("qb_mode")' in boot
+    assert 'document.documentElement.classList.toggle("simple-mode", simple);' in _read("web", "js", "app.js")
     # past a phone's width the Advanced View's bar is full: its switch is the menu's (the Simplified View keeps it)
     assert "@media (min-width: 761px) {\n  body:not(.simple-mode) #mode-switch { display: none; }\n}" in css
 

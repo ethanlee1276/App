@@ -440,6 +440,9 @@ APP_JS_BUDGET_KB = 290
 #: overrode went (its old padding and reach, and the retired dagger), the play's height up the field (pbpFieldY) and
 #: the wind's words (pbpWindWord) moved to js/detail.js and the board's props for Ask (propsRows) to js/ask.js, the
 #: only files that use them. The first visit went 393,558 -> 393,190 B.
+#: 384 kept on 2026-12-09, TRIMMED UNDER IT (the Simplified View decided in js/boot.js before the first paint, 37 B
+#: over): the header tuck's media query (HEADER_TUCK_MQ), unread since its code went on 7 December, went. The first
+#: visit went 393,253 -> 393,210 B.
 BOOT_BUDGET_KB = 384
 
 
