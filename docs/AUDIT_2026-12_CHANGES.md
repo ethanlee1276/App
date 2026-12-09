@@ -84,9 +84,15 @@ report that college basketball gets no picks (section 3's last two lists).
    parlays and SGPX post 90 minutes before each tip, by design. Built: H24 (5bc470e6) puts college points on Most
    Likely by itself once their own forward record at the books' prices beats the break-even, at 150 decided rows from
    10 December (`homecheck.py livebar`); the board now counts each bought game's props quoted on both sides and on one,
-   by book, and names the games the pull dropped (57b8a5bb). Left, each the owner's call: more college games a pull
-   (8 now; the plan says ten would be 91% funded in December), and an earlier evening pull for college (the 6 PM pull
-   lands after a 7 PM tip's tickets post at 5:30).
+   by book, and names the games the pull dropped (57b8a5bb). Its first read (12:46 ET): the one-sided quotes are the
+   books', not our pairing's. Fliff quotes college props over only (31 to 37 a game), Caesars both ways (7 to 12) and
+   over only (14 to 17); FanDuel quotes 7 to 12 a game, every one both ways; DraftKings had none. So under the
+   FanDuel-or-DraftKings rule FanDuel's few are the supply. And four of the night's games dropped on school names the
+   books spell otherwise (UMKC, Fort Wayne, Tenn-Martin, Cal Baptist: ESPN's Kansas City, Purdue Fort Wayne, UT Martin,
+   California Baptist), losing their lines and, for one, its props: they resolve now, and an alias can no longer peel
+   a name into another school's (a55e2397). Left, each the owner's call: more college games a pull (8 now; the plan
+   says ten would be 91% funded in December), and an earlier evening pull for college (the 6 PM pull lands after a
+   7 PM tip's tickets post at 5:30).
 10. **Fixed the same afternoon:** the Edge page's desktop layout shift under a throttled load (0.26, two loads in
    three, with the new chart and the old alike): its placeholders stood in the grid while its picks land in the box
    above it; 0.0008 to 0.0012 after (99c948fd). **Measured and left, each with its reason in its doc:** the NFL sims' third-down gap and first-half field goals (SIM_DATA_AUDIT); the settle pass's parlays and
@@ -329,7 +335,7 @@ decisions, yes ("I say yes to everything if you think everything improves the si
 * `4be435c6` 9 Dec 15:46Z: A game page on a phone opens on its jump row: the markets' two panels come after it, in a card of their own
 * `99c948fd` 9 Dec 16:07Z: The Edge page's placeholders stand where its picks land: a throttled desktop load no longer jumps 0.26
 
-### The evening: college basketball, the What-if Sim and MLB's switches (4)
+### The evening: college basketball, the What-if Sim and MLB's switches (6)
 
 The owner, 9 December: "NCAA college basketball is not getting any most likely picks or game report picks or parlays
 or any of that, so go fix that as well." Measured first (section 2, item 9), then:
@@ -337,7 +343,9 @@ or any of that, so go fix that as well." Measured first (section 2, item 9), the
 * `57b8a5bb` 9 Dec 17:15Z: Each bought game's prop menu counts its props quoted on both sides and on one, and the board names the events the pull dropped
 * `5bc470e6` 9 Dec 17:23Z: H24: college basketball's points join Most Likely when their own forward record beats the price
 * `9cc45302` 9 Dec 17:26Z: The What-if Sim's first number: what the close does to a basketball team when one of its top three sits
-* `1fa60f37` 9 Dec 17:33Z: Each MLB rule behind its own switch, and the read that says which earn their place on 2026's second half
+* `1fa60f37` 9 Dec 17:32Z: Each MLB rule behind its own switch, and the read that says which earn their place on 2026's second half
+* `a55e2397` 9 Dec 17:52Z: Four college basketball schools resolve by the books' names, and an alias never peels into a school's own name
+* `fe5d4ff9` 9 Dec 17:53Z: The FanDuel and DraftKings test runs baseball's book rule instead of reading it off the source
 
 ### Not this session: the nightly code-health run, merged (1)
 

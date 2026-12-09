@@ -19,7 +19,9 @@ thin. Every pick there comes from a player prop the books price both ways; the p
 had 15 such props (3 Most Likely picks), at noon 55 (12 Most Likely, 5 Edge), and every college points prop is turned
 down for its market's rank. H24 now puts college points on Most Likely by itself once their own record at the books'
 prices beats break-even over 150 decided rows from 10 December (livebar shows where it stands). The board also counts
-each bought game's props quoted on one side and on both, by book. `sits` is the What-if Sim's first number: what the
+each bought game's props quoted on one side and on both, by book: Fliff quotes college props over only, FanDuel both
+ways (7 to 12 a game), DraftKings had none at noon. Four schools the books spell otherwise (UMKC, Fort Wayne,
+Tenn-Martin, Cal Baptist) now resolve, so their games keep their lines. `sits` is the What-if Sim's first number: what the
 close does to a team the first night one of its top three sits; the games are built once it reads.
 
 9 December (15:50Z): ONE MORE READ-ONLY COMMAND, 00y: why the season's ten open MLB picks are still open, before you void them. 00v, 00w and 00x stand as below. Your eleven yeses, as built:

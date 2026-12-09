@@ -294,7 +294,10 @@ the site"). Where each stands at 15:50Z:
   prop priced both ways, the pull buys 8 games, and the books post college props through the day: 15 such props at
   7 AM, 55 at noon (12 Most Likely, 5 Edge). Every points prop is turned down for its market's rank; H24 (5bc470e6)
   lets college points onto Most Likely by itself once 150 decided rows from 10 December beat their prices
-  (`homecheck.py livebar`). More games a pull and an earlier evening pull are the owner's (credits and timing).
+  (`homecheck.py livebar`). The board's new count of sides says the one-sided quotes are the books' (Fliff over only,
+  Caesars partly; FanDuel both ways, 7 to 12 a game; DraftKings none at noon), and four schools the books spell
+  otherwise (UMKC, Fort Wayne, Tenn-Martin, Cal Baptist) now resolve, so their games keep their lines (a55e2397).
+  More games a pull and an earlier evening pull are the owner's (credits and timing).
 * H9: its new class check runs in shadow from 9 December (4420f8fc) and switches the page when its test passes.
 * The five taste items: done (4f426081, 46c96372, 87a6807f, 4bc5cc78, 4be435c6; DESIGN_QUEUE has each one's numbers).
 * MLB's per-rule switches: built (1fa60f37), every rule on unless named (QB_MLB_RULES_OFF); `homecheck.py mlbrules` says which earn their place on 2026's second half.
