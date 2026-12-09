@@ -7,17 +7,19 @@ Two things the public record showed after the fact, each registered before this 
     they claimed 48%, while Strong and Worth a look hit above their claims. The tier a ticket wore when its game
     started is journaled (`parlays.tier`, parlayledger TIER_KINDS), so the read is: each tier's hit against the
     chance we gave it, at the start, by kind.
-  * H10, THE REPLACED VERSIONS LOSE. A game's tickets are rebuilt as lines and news move; the record counts the set
-    standing at the start (`at_start = 1`) and keeps every earlier version (`at_start = 0`). In the NBA the replaced
-    three-leg versions hit 17% where we said about 30%. The read is: kept against replaced, by league and kind, and
-    the replaced ones by how long before their game's last kept version they were journaled (a stand-in for the
-    start, which the table does not keep).
+  * H10, THE LOCK HOLDS. Before 21 November a game's tickets were rebuilt as lines and news moved; the record counts
+    the set standing at the start (`at_start = 1`) and keeps every earlier version (`at_start = 0`), and in the NBA
+    the replaced three-leg versions hit 17% where we said about 30%. Since that evening a posted ticket is posted
+    again exactly as posted until its game starts (gameparlays.hold_posted, step ABB: the lock), so the versions a
+    reader could bet and lose on should be gone. The read is: kept against replaced, by league and kind, before and
+    after the lock, and the replaced ones by how long before their game's last kept version they were journaled (a
+    stand-in for the start, which the table does not keep).
 
 THE TESTS, as registered: forward rows only (games from REGISTERED on). H9 reads once the Top tier holds FORWARD_TOP
 decided tickets, every league and kind pooled: it holds when Top's hit less what we said is below zero with its 95%
-interval clear of it, and Strong's is above Top's. H10 reads once the NBA's and the NFL's replaced versions hold
-FORWARD_REPLACED: it holds when their hit less what we said is below zero with its interval clear of it. History is
-printed as description: it is where both ideas came from.
+interval clear of it, and Strong's is above Top's. H10 reads once FORWARD_ALL tickets are decided: it holds when the
+replaced versions are under MAX_REPLACED_SHARE of them (the lock keeps what was posted). History is printed as
+description: it is where both ideas came from, split at the lock.
 
 Units are at our take price unless a book's quote was logged (`quoted_dec`), and the read says how many were. Read-
 only (every query a SELECT); `python3 homecheck.py tickets` prints it on the box. Standard library only.
@@ -29,7 +31,11 @@ import math
 
 REGISTERED = "2026-12-09"
 FORWARD_TOP = 150
-FORWARD_REPLACED = 300
+#: Decided tickets from REGISTERED on before H10 reads, and the share of them replaced before their start it allows.
+FORWARD_ALL = 300
+MAX_REPLACED_SHARE = 0.05
+#: The first whole day under the lock (gameparlays.hold_posted, step ABB, the evening of 21 November 2026).
+LOCK_SINCE = "2026-11-22"
 #: The game reports' own kinds (engine/gameparlays.SOURCES), in the page's order.
 KINDS = (("two", "game_two"), ("three", "game_three"), ("scorers", "game_td"))
 TIERS = (("top", "Top"), ("strong", "Strong"), ("look", "Worth a look"))
@@ -127,17 +133,16 @@ def h9(rs: list) -> tuple:
 
 
 def h10(rs: list) -> tuple:
-    """``(state, words)`` for H10 on the forward NBA and NFL versions replaced before their start."""
-    rep = [r for r in forward(rs) if r.get("at_start") == 0 and r["sport"] in ("nba", "nfl")]
-    s = summarize(rep)
-    if s["n"] < FORWARD_REPLACED:
-        return "waiting", f"waiting: {s['n']} of {FORWARD_REPLACED} decided replaced NBA and NFL versions from {REGISTERED}"
-    if s.get("gap") is None:
-        return "waiting", "waiting: no chance journaled on the tickets"
-    if s["gap"] + s["ci"] < 0:
-        return "holds", (f"holds on {s['n']}: hit {_pct(s['hit'])} against {_pct(s['said'])} said "
-                         f"({_pts(s['gap'], s['ci'])}). Posting later is the owner's call")
-    return "fails", f"fails on {s['n']}: {_pts(s['gap'], s['ci'])}"
+    """``(state, words)`` for H10 on the forward tickets: is what was posted what was kept?"""
+    fwd = forward(rs)
+    rep = [r for r in fwd if r.get("at_start") == 0]
+    if len(fwd) < FORWARD_ALL:
+        return "waiting", f"waiting: {len(fwd)} of {FORWARD_ALL} decided tickets from {REGISTERED} ({len(rep)} replaced)"
+    share = len(rep) / len(fwd)
+    if share < MAX_REPLACED_SHARE:
+        return "holds", f"holds: {len(rep)} of {len(fwd)} replaced before their start ({share:.1%}); the lock keeps what was posted"
+    return "fails", (f"fails: {len(rep)} of {len(fwd)} replaced before their start ({share:.1%}): the lock is not keeping "
+                     "what was posted")
 
 
 def _pct(x) -> str:
@@ -178,6 +183,12 @@ def _block(head: str, rs: list) -> list:
             if k or rep:
                 out.append(f"  {sport} {kind}: " + line("at the start", summarize(k)) + " | "
                            + line("replaced before it", summarize(rep)))
+    for label, part in (("before the lock", [r for r in rs if str(r.get("date") or "") < LOCK_SINCE]),
+                        (f"since the lock ({LOCK_SINCE})", [r for r in rs if str(r.get("date") or "") >= LOCK_SINCE])):
+        rp = [r for r in part if r.get("at_start") == 0]
+        if part:
+            out.append(f"  {label}: {len(rp)} of {len(part)} replaced before their start · "
+                       + line("replaced", summarize(rp)))
     rep = [r for r in rs if r.get("at_start") == 0 and r.get("lead_h") is not None]
     if rep:
         parts = []
@@ -198,7 +209,7 @@ def report(conn) -> list:
            "version. Hit less said: the hit rate less the chance we gave, ±95%. Units at our take price (not money) "
            "unless a book's quote was logged.",
            f"  H9, the Top tier over-claims: {w9}",
-           f"  H10, the replaced versions lose: {w10}"]
+           f"  H10, the lock keeps what was posted: {w10}"]
     fwd = forward(rs)
     if fwd:
         out += _block(f"== forward, games from {REGISTERED}", fwd)

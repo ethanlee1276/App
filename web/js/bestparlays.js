@@ -301,7 +301,7 @@ async function renderBestParlays() {
       escapeHtml(label)} <span>${n}</span></button>`).join("");
   const props = twos.length || threes.length
     ? `<div class="bp-size-row" role="group" aria-label="Parlay size">${sizeChips}</div>
-       <p class="bp-lead">Tier first, as on Most Likely, then our chance of the whole ticket. The checks: its class, one book has every leg, every leg is the report’s pick, the price can pay it, and it needs the same game as the other tickets. A game’s tickets can change until it starts, as lines and news move; the Record counts the ones standing at the start.</p>
+       <p class="bp-lead">Tier first, as on Most Likely, then our chance of the whole ticket. The checks: its class, one book has every leg, every leg is the report’s pick, the price can pay it, and it needs the same game as the other tickets. Once a game’s tickets post, they stay as posted until it starts, and the Record counts them as posted.</p>
        ${bpSectionHTML(size === "twos" ? twos : threes, size, sport, "props")}`
     : "";
   const scorers = pairs.length
@@ -349,7 +349,7 @@ async function renderBestParlays() {
   const kindWords = kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")} and ${kinds[kinds.length - 1]}` : kinds[0] || "";
   const all = al.length
     ? `<div class="bp-size-row" role="group" aria-label="Parlay size, every kind">${alChips}</div>
-       <p class="bp-lead">Every kind on one list: ${escapeHtml(kindWords)}, the two-leg and the three-leg tickets each ranked on their own. A ticket one book has whole first, then our chance of the whole ticket; each card says its kind, and a report ticket its tier. A game’s tickets can change until it starts; the Record counts the ones standing at the start.</p>
+       <p class="bp-lead">Every kind on one list: ${escapeHtml(kindWords)}, the two-leg and the three-leg tickets each ranked on their own. A ticket one book has whole first, then our chance of the whole ticket; each card says its kind, and a report ticket its tier. Once a game’s tickets post, they stay as posted until it starts.</p>
        ${alShown.map((x, i) => x.type === "sgpx" ? bpSgpxCardHTML(x.r, i + 1) : bpCardHTML(x.r, i + 1, x.type, sport)).join("")}
        ${alShown.length < al.length ? `<button type="button" class="btn more-picks bp-more" data-bp-all="${escapeAttr(alKey)}">Show all ${
          al.length}</button>` : ""}`

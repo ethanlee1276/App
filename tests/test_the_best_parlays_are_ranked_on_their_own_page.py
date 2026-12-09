@@ -427,13 +427,14 @@ def test_in_a_browser_a_cards_bet_it_puts_the_whole_ticket_on_one_slip():
         srv.shutdown()
 
 
-def test_the_page_says_a_games_tickets_can_change_until_it_starts():
-    """The December audit (docs/PARLAY_AUDIT_2026-12.md, 5.2): a game's tickets are rebuilt as lines and news move,
-    and the versions replaced before the start lost where the ones standing at it won. The page says so where it
-    ranks them, on the report tickets and on every kind together."""
+def test_the_page_says_a_games_tickets_stay_as_posted():
+    """The December audit (docs/PARLAY_AUDIT_2026-12.md, 5.2): before 21 November a game's tickets were rebuilt as
+    lines and news moved, and the versions replaced before the start lost; since then a posted ticket is posted again
+    exactly as posted until its game starts (gameparlays.hold_posted, step ABB). The page says so where it ranks
+    them, on the report tickets and on every kind together, so a reader knows the ticket they bet is the one graded."""
     js = (ROOT / "web" / "js" / "bestparlays.js").read_text(encoding="utf-8")
-    assert js.count("A game’s tickets can change until it starts") == 2
-    assert js.count("the Record counts the ones standing at the start.") == 2
+    assert js.count("Once a game’s tickets post, they stay as posted until it starts") == 2
+    assert "can change until it starts" not in js
 
 
 if __name__ == "__main__":

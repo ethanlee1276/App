@@ -41,12 +41,17 @@ step ABB). The difference is the finding of this section.
 \* at our take price, not money.
 
 **Three-leg tickets replaced before their game lost 239 units on 1,412 (the NBA, NFL and college football's lost 305
-on 1,015; hockey's won 66 on 397); the ones standing at the start won 176 on 1,011.** In the NBA the replaced three-leg versions hit 17.0% where we said about
-29.5% (323 tickets, about five standard errors under); the NFL's posted a week early hit 20.5%. Hockey's replaced
-versions did as well as its kept ones. A reader who bets a ticket when it first posts gets the version that may be
-replaced; the record's headline counts the version standing at the start. Both are true; the page should say which a
-reader is looking at (fix #2), and the board should post its tickets when the news that replaces them has landed
-(fix #3, measured first).
+on 1,015; hockey's won 66 on 397); the ones standing at the start won 176 on 1,011.** In the NBA the replaced
+three-leg versions hit 17.0% where we said about 29.5% (323 tickets, about five standard errors under); the NFL's
+posted a week early hit 20.5%. Hockey's replaced versions did as well as its kept ones.
+
+**These are, almost all, the weeks before the lock.** Since the evening of 21 November a posted ticket is posted
+again exactly as posted until its game starts (gameparlays.hold_posted, step ABB: Ethan, that evening, "You can't
+keep changing shit ... I put in a bet that is no longer being recorded"), and the Record's own line says so ("since
+then a posted parlay stays as it was posted"). So the losing versions were the ones a reader could bet before 21
+November and see replaced; the lock is the fix, already live. What this audit adds is the check that it holds (H10,
+`homecheck.py tickets`: replaced versions before and since the lock, and forward) and a line on Best Parlays saying
+a posted ticket stays as posted (fix #2).
 
 ## 5.3 Fewer, stronger, shorter
 
@@ -129,8 +134,8 @@ Registered as an experiment for after section 7.
 | # | Fix | Expected gain | Evidence | Cost |
 |---|---|---|---|---|
 | 1 | H9: read the Best Parlays tiers forward; if Top keeps hitting under what it claims, its class check stops asking for the likeliest legs (shadow first) | the Top tier's ten points of over-claim on the tickets members bet first | 50 of 131 Top two-leg tickets against 48% said | low |
-| 2 | Say on every ticket that it can change until its game starts, and when the set is kept | readers stop betting versions that get replaced without knowing | 1,412 replaced three-leg versions, −239u at take price | low |
-| 3 | H10: measure the replaced versions by how long before the start they were posted; post NBA and NFL tickets after the injury reports if the early ones keep losing | the replaced versions' gap (NBA 17% against 30% said) | 5.2 | medium |
+| 2 | Say on Best Parlays that a posted ticket stays as posted until its game starts (done, with the correction of a first draft that said the opposite) | a reader knows the ticket they bet is the one graded | the lock since 21 November | done |
+| 3 | H10: check the lock holds (replaced versions under 5% of tickets, forward) | no reader bets a version that disappears | 1,412 replaced three-leg versions before the lock, -239u at take price | low |
 | 4 | The SGPX touchdown joint: under-claimed (27.5% hit against 10.2% said, CFB 51) | honest chances on the SGPX TD tickets | 5.3 | low |
 | 5 | Harvest the book's printed price from uploaded slips that match a posted ticket into `quoted_dec` (built, 0eb5d13c) | real units, and the by-book tax table starts filling | 5.1 | done |
 | 6 | The box's held-out joint calibration by kind and league (the scoreboard's independent-legs line), before any `corrfit` refit | whether any correlation credit is real | 5.4 | low |

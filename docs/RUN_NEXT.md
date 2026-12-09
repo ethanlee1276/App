@@ -855,9 +855,10 @@ cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py withinfirst > /
 ```
 
 And the game reports' tickets (step 1111, H9 and H10, docs/PARLAY_AUDIT_2026-12.md): each Best Parlays tier's hits
-against what we said, and the tickets kept at the start against the versions replaced before it, with how long
-before. The public record says the Top tier claims the most and hits the least, and the NBA's and NFL's replaced
-three-leg versions lost; both are tested on games from 9 December on. Read-only, seconds:
+against what we said, and the tickets kept at the start against the versions replaced before it, before and since the
+lock of 21 November (a posted ticket stays as posted). The public record says the Top tier claims the most and hits
+the least (tested on games from 9 December on), and the replaced three-leg versions lost, almost all before the lock
+(the read checks the lock holds). Read-only, seconds:
 
 ```
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py tickets > /tmp/tickets.txt 2>&1; echo "exit $?"; cat /tmp/tickets.txt

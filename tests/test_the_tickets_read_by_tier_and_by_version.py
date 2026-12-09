@@ -2,9 +2,10 @@
 
 9 December 2026, the audit's section 5 (docs/PARLAY_AUDIT_2026-12.md): on the public record the Best Parlays page's
 Top tier claimed the most and hit the least (50 of 131 two-leg tickets against 48% said), and the NBA's and NFL's
-ticket versions replaced before their game lost (the NBA's three-leg ones hit 17% against about 30% said). Both were
-read after the fact, so each is registered first (H9, H10 in docs/AUDIT_2026-12_PLAN.md) and `python3 homecheck.py
-tickets` (engine/ticketaudit) is the read. What is held here:
+ticket versions replaced before their game lost (the NBA's three-leg ones hit 17% against about 30% said), almost all
+before the lock of 21 November that keeps a posted ticket as posted. Both are registered (H9, H10 in
+docs/AUDIT_2026-12_PLAN.md) and `python3 homecheck.py tickets` (engine/ticketaudit) is the read; H10 checks the lock
+holds. What is held here:
   * a tier's line is the tickets that stood at the start and wore it; hit less what we said, with its interval;
   * a replaced version is measured by how long before its game's last kept version it was journaled;
   * each test reads forward games only and waits for its registered sample, then says holds or fails;
@@ -76,7 +77,13 @@ def test_each_test_waits_for_its_sample_then_reads_forward_games_only():
         conn = _journal(d, forward=40)
         rs = TA.rows(conn)
         assert TA.h9(rs)[0] == "waiting" and "20 of 150" in TA.h9(rs)[1]
-        assert TA.h10(rs)[0] == "waiting" and "0 of 300" in TA.h10(rs)[1], "history's replaced version is not forward"
+        assert TA.h10(rs)[0] == "waiting" and "40 of 300 decided tickets" in TA.h10(rs)[1] and "(0 replaced)" in TA.h10(rs)[1]
+        keep10 = TA.FORWARD_ALL
+        try:
+            TA.FORWARD_ALL = 40
+            assert TA.h10(rs)[0] == "holds", "none of the forward tickets replaced: the lock holds"
+        finally:
+            TA.FORWARD_ALL = keep10
         keep = TA.FORWARD_TOP
         try:
             TA.FORWARD_TOP = 20
@@ -108,6 +115,9 @@ def test_the_command_writes_nothing_and_is_not_in_all():
         assert "== forward, games from 2026-12-09" in text and "== history, before 2026-12-09" in text
         assert "Top, every kind: n 1 · hit 0.0% · we said 48.0%" in text
         assert "replaced versions by how long before the game's last kept one: 3 to 12 hours n1" in text
+        # Every fixture game is after the lock (21 November): one of history's three was replaced, none forward.
+        assert "since the lock (2026-11-22): 1 of 3 replaced" in text and "before the lock" not in text
+        assert "since the lock (2026-11-22): 0 of 4 replaced" in text
         assert "at our take price" in text
         conn.close()
     assert homecheck.CHECKS["tickets"][2] is False
