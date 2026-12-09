@@ -58,7 +58,7 @@ def test_two_draws_share_one_ask_for_the_players_logs():
         print("      (skipped: no node)")
         return
     fn = _fn(APP, "function oneAsk(key, make) {") + _fn(APP, "async function leagueLogs(player, sport) {")
-    prog = ("let calls = 0; const state = { sport: 'nfl' };\n"
+    prog = ("let calls = 0; const state = { sport: 'nfl' }, _profRows = new Map();\n"
             "const fetch = async (u) => { calls++; await new Promise((r) => setTimeout(r, 20));"
             " return { ok: true, json: async () => ({ stats: { Receptions: [{ week: 12, value: 7 }] } }) }; };\n"
             + fn +

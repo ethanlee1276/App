@@ -1948,8 +1948,9 @@ def settle_open(log=print, state_path: Path | None = None,
         # when the bout ended. Its lookups are cached; asking every pass
         # while a pick is open costs disk reads, not requests.
         try:
+            # Only once a card's day has come (ledger.settle_ufc: a card still ahead can neither grade nor void).
             if lconn.execute("SELECT 1 FROM bets WHERE status='open' "
-                             "AND sport='ufc' LIMIT 1").fetchone():
+                             "AND sport='ufc' AND date <= ? LIMIT 1", (str(today),)).fetchone():
                 n_ufc = ledger.settle_ufc(lconn)
                 if n_ufc:
                     log(f"  UFC: {n_ufc} fight pick(s) graded")
@@ -1979,10 +1980,15 @@ def settle_open(log=print, state_path: Path | None = None,
         # Self-healing: any bet ever graded off a partial stat line gets
         # re-graded once the real final number is in. The last week here
         # (RESETTLE_RECENT_DAYS); the daily chores audit the whole journal.
-        with ledger.name_index():
-            fixed = ledger.resettle_mismatches(
-                lconn, hconn,
-                since=(today - _dt.timedelta(days=RESETTLE_RECENT_DAYS - 1)).isoformat())
+        # Only when the grade ran (9 December 2026: 11.1 s a pass on the box with nothing new). With nothing the grade
+        # reads moved since the last full grade, which re-read these too, no stat line can disagree with a bet now that
+        # did not then: a changed row goes in under a new highest rowid (db.upsert_player_logs), which grade_due reads.
+        fixed = []
+        if why:
+            with ledger.name_index():
+                fixed = ledger.resettle_mismatches(
+                    lconn, hconn,
+                    since=(today - _dt.timedelta(days=RESETTLE_RECENT_DAYS - 1)).isoformat())
         lap("resettle")
         if fixed:
             log(f"  ⚠️  corrected {len(fixed)} bet(s) graded off partial "

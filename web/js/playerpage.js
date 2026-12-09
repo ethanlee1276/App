@@ -28,6 +28,8 @@
    assume who the player is: the WNBA's players have pages too. */
 
 const PLR_SPORTS = ["nfl", "cfb", "nba", "wnba", "cbb", "nhl", "mlb", "ufc"];
+//: The leagues whose boards carried every priced player's logs until 9 December 2026 (statlogs.for_board's callers).
+const PLR_APART = ["nfl", "cfb", "mlb"];
 const PLR_TABS = [["overview", "Overview"], ["news", "News"], ["stats", "Stats"], ["bio", "Bio"],
   ["splits", "Splits"], ["log", "Game Log"]];
 //: A fighter's menus (engine/ufc/fighterpage): a fight has no season or game log, so its history is Fights.
@@ -847,6 +849,18 @@ function renderPlayerPage(host, player, sport) {
   plrTappedInto(page);
   plrMarkets(page, kept);
   plrFrameOn(sport, team);
+  // HIS OTHER MARKETS' LOGS (9 December 2026). The football and baseball boards carried every priced player's logs,
+  // half the NFL board's bytes, read only by his card here (engine/served.py APART); they are sent apart now. His page
+  // asks for his alone, with his club, beside its numbers, and the Players page draws again when they land: his other
+  // markets join his priced ones on the card, handed to this page as a searched player's cards are (step AGX). Only
+  // in the leagues whose boards carried them, only for a priced player (the league's way asks for itself), and never
+  // once he has them.
+  if (PLR_APART.includes(sport) && r0.market_label && typeof playerStats === "function" && !playerStats(player))
+    leagueLogs(player, sport).then((st) => {
+      if (!Object.keys(st).length || playerStats(player)) return;
+      _searchStats[player] = st;
+      if (_plrLive && _plrLive.page === page && page.isConnected && typeof renderPlayers === "function") renderPlayers();
+    });
   // Drawn, so Home's waiting blocks may go on (app.js boardHeld, step AFK).
   // ...and so may its market cards' charts (app.js mountCharts, step AFN): the page's own numbers first.
   const fill = (d) => {

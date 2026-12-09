@@ -14907,17 +14907,11 @@ document.addEventListener("click", (e) => {
     mountEChartsPanels(fresh.parentElement || fresh);
 });
 
-//: Logs fetched for a SEARCHED player, held outside the board payload.
-//:
-//: `state.data.player_stats` was the only home, and it is null until the
-//: board answers — so the Players page could not cache anything during a
-//: cold open, and writing to it threw. Search needs no board at all: it
-//: reads the history DB directly. This is where its answers live, and
-//: `playerStats` merges the two so a card cannot tell them apart.
+//: Each player's logs as /api/players/logs sends them. The football board carried every priced player's, half its
+//: bytes, until 9 December 2026 (engine/served.py APART).
 const _searchStats = {};
 function playerStats(name) {
-  return ((state.data || {}).player_stats || {})[name]
-    || _searchStats[name] || null;
+  return _searchStats[name];
 }
 
 //: The chosen market per player. Outlives renders on purpose: flipping
@@ -15026,7 +15020,8 @@ async function leagueSearchAfterPause(q, seq, host) {
    the exact shape of "search found him but the page has nothing". */
 async function leagueLogs(player, sport) {
   const lg = sport || state.sport;
-  return oneAsk(`l|${lg}|${player}`, () => fetch(`/api/players/logs?sport=${encodeURIComponent(lg)}&player=${encodeURIComponent(player)}`)
+  // With his club, as his page asks his game log: one name, two men (statlogs.other_clubs).
+  return oneAsk(`l|${lg}|${player}`, () => fetch(`/api/players/logs?sport=${encodeURIComponent(lg)}&player=${encodeURIComponent(player)}&team=${encodeURIComponent(((_profRows.get(player) || [])[0] || {}).team || "")}`)
     .then((r) => (r.ok ? r.json() : {})).then((d) => (d && d.stats) || {}, () => ({})));
 }
 
@@ -30247,6 +30242,7 @@ function tourHide() {
   _tourTimer = null;
   const ov = document.getElementById("tour-overlay");
   if (!ov) return;
+  if (ov._let) ov._let();
   ov.remove();
   document.removeEventListener("keydown", tourKey);
   lockScroll(false);
@@ -30280,6 +30276,9 @@ function tourOpen(step) {
     });
     document.addEventListener("keydown", tourKey);
     lockScroll(true);
+    // The keys stay in the tour and the page under it is out of their reach, as in every sheet (keysHold,
+    // 9 December 2026); each step starts them on its own button below.
+    ov._let = keysHold(ov);
   }
   const s = steps[i];
   ov.innerHTML = `<div class="tour-card" role="dialog" aria-modal="true" aria-label="${escapeAttr(s.title)}">

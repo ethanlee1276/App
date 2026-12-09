@@ -127,6 +127,13 @@ category in it); on the Record's product lines the NHL's Most Likely went from �
 | SGPX, take price | NHL | 16 | 25.0% | 41.6% | | | −6.75u, not money |
 | SGPX, take price | NBA | 3 | 1 of 3 | 30.4% | | | −0.99u, not money |
 
+Read again from the Record at 05:41 ET on 9 December, one more night (8 December's late games): the NHL's game
+parlays −10.00u on 10 more tickets (+99.97u in all, take price, not money) and its SGPX −3.00u on 3 (−9.75u on 19);
+the NBA's Most Likely −0.88u on 32 (+18.27u on 4,606) and the NHL's −0.29u on 11 (−6.34u on 3,961); the NHL's game
+report picks −0.55u on 7. Up: the NBA's game parlays +6.70u on 6, its SGPX +5.38u on 3, its Long Shots +0.36u on 7,
+its Edge +0.34u on 5, its game report picks +0.27u on 9; the Over/Under +0.07u on 34 NBA and +0.15u on 7 NHL. Every
+other line stood where the table has it.
+
 ## 4. What shipped
 
 Everything below is committed with its test and went through the full suite before it was pushed (gate 1273:
@@ -197,8 +204,24 @@ list changes; the test now reads it, 88dd8c0a. The plan's session note carries t
   taking the foot of a phone on its side stands in view, none under the top bar. The pass found Bet it and a player's
   peek letting the keys walk the page under their scrims, the More sheet's fault again: all three now hold the keys
   through one helper (f163171a, e6441c49), 4 bytes lighter on the first visit than the More sheet's fix alone; a
-  player's game log, his charts and the level-up card use it too (b81d5a28, 1fd956be). Left, low: the first visit's
-  tour starts the keys on its own button but does not hold them (once a reader; its file has 34 bytes left).
+  player's game log, his charts and the level-up card use it too (b81d5a28, 1fd956be). The first visit's tour, the
+  last sheet without it, holds them too (9b13a359, gate 1281).
+
+**Pushed after 10:00Z** (gates 1280 to 1283; 1281 stopped on a test that still fed the board's old table, fixed):
+* The settle pass waits when nothing it reads has moved (26ed37ce): of 220 sampled passes, 203 graded nothing and
+  spent 26 to 75 s doing it. It grades when the date turns, a result lands, the journal moves, or every half hour,
+  and each pass says which (`grade_why`). Live at 10:56Z: the first pass graded in 68.0 s, the next ones found
+  "nothing new" and took 0.5 and 2.0 s. Two of the idle pass's other costs follow it: a fight pick is asked about
+  from its card's day (308954c5; 17.5 s a pass looking up next Saturday's card), and the week's re-settle waits
+  with the grade (9c467a64; 11.1 s).
+* Hockey's ice time, read on the games played since its width was set: 77.5% of real lines inside the 10-90 range
+  (9.4% under, 13.1% over), where 54% were (246889dc).
+* Every cache without a time limit, swept: the fetchers carry theirs and the direct readers read what cannot go
+  stale; nothing to fix (b1e57541).
+* The football board stops carrying every priced player's logs (d68251b5): half of what a phone downloaded for it
+  (65 of 133 KB gzipped on the live NFL board), sent again at every rebuild, read only by one player's card. A priced
+  player's page asks for his own, with his club, and draws his other markets when they land; the board's parse at a
+  4× slower CPU, 48.5 ms before and 9.7 after.
 
 ## 5. The visual sweep's new checks
 

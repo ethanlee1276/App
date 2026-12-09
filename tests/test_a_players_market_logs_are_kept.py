@@ -43,7 +43,7 @@ def test_the_logs_are_kept_read_behind_and_read_again_for_a_new_game():
     real_made, real_stamp = server._player_logs_made, server._player_games_stamp
     made, stamp, slow = [], [("Jalen Brunson", 240, 900)], threading.Event()
 
-    def stand_in(sport, player):
+    def stand_in(sport, player, club=""):
         made.append(player)
         if len(made) == 2:
             slow.wait(5)                                  # the read behind is slow; the reader must not wait
@@ -84,7 +84,7 @@ def test_the_answer_is_the_one_it_was_and_the_kept_stay_under_their_count():
     import server
     from engine import statlogs
     real_for, real_stamp = statlogs.for_player, server._player_games_stamp
-    statlogs.for_player = lambda sport, player: {"Points": [{"opponent": "IND", "value": 22.0}]}
+    statlogs.for_player = lambda sport, player, team="": {"Points": [{"opponent": "IND", "value": 22.0}]}
     server._player_games_stamp = lambda sport, body_or_name: None
     server._PLAYER_LOGS.clear()
     keep = server.PLAYER_LOGS_KEEP

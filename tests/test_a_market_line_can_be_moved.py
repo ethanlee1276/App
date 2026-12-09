@@ -157,6 +157,21 @@ def _board():
             "player_stats": {"Chuba Hubbard": {"Carries": carries}}}
 
 
+def _apart(board):
+    """The board as a browser gets it since 9 December 2026 (engine/served.py APART: no `player_stats`), and a route
+    handler answering /api/players/logs with what that table held for the player asked about, as
+    statlogs.for_player answers on the box. One argument: Playwright hands a handler of two the request."""
+    from urllib.parse import parse_qs, urlparse
+    stats = board.get("player_stats") or {}
+    body = json.dumps({k: v for k, v in board.items() if k != "player_stats"})
+
+    def logs(route):
+        who = (parse_qs(urlparse(route.request.url).query).get("player") or [""])[0]
+        route.fulfill(status=200, content_type="application/json",
+                      body=json.dumps({"player": who, "stats": stats.get(who, {})}))
+    return body, logs
+
+
 def _ladder():
     """What /api/lines/ladder answers for the card (engine/sliplive.ladder_prices' shape)."""
     def side(books, fair):
@@ -267,7 +282,7 @@ def test_in_a_browser_the_line_moves_and_every_reading_moves_with_it():
         print("      (skipped: no Playwright)")
         return
     import rendercheck
-    body = json.dumps(_board())
+    body, logs = _apart(_board())
     srv, port = rendercheck._serve()
     got = {}
     try:
@@ -286,6 +301,7 @@ def test_in_a_browser_the_line_moves_and_every_reading_moves_with_it():
                                      " localStorage.setItem('qb.tour', 'done'); } catch (e) {}")
                 page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
                 page.route("**/api/**", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+                page.route("**/api/players/logs*", logs)
                 for pat in ("**/api/recommendations*", "**/data/recommendations*.json*"):
                     page.route(pat, lambda r: r.fulfill(status=200, content_type="application/json", body=body))
                 asked = []

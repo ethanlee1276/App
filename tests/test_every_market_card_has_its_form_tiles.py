@@ -90,7 +90,7 @@ def test_in_a_browser_a_history_card_wears_the_priced_cards_row():
         return
     import rendercheck
     ML = __import__("test_a_market_line_can_be_moved")
-    body = json.dumps(ML._board())
+    body, logs = ML._apart(ML._board())
     srv, port = rendercheck._serve()
     got = {}
     try:
@@ -109,6 +109,7 @@ def test_in_a_browser_a_history_card_wears_the_priced_cards_row():
                                      " localStorage.setItem('qb.tour', 'done'); } catch (e) {}")
                 page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
                 page.route("**/api/**", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+                page.route("**/api/players/logs*", logs)
                 for pat in ("**/api/recommendations*", "**/data/recommendations*.json*"):
                     page.route(pat, lambda r: r.fulfill(status=200, content_type="application/json", body=body))
                 page.goto(f"http://127.0.0.1:{port}/index.html?sport=nfl", wait_until="load")
