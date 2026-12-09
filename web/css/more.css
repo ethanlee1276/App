@@ -969,3 +969,7 @@ html.club-page:not([data-theme="light"]) .tm-head.tm-band { background: none; pa
 .gloss-row dt { font-weight: 700; }
 .gloss-row dd { margin: 0; color: var(--text-mute); }
 @media (max-width: 600px) { .gloss-row { grid-template-columns: 1fr; } }
+/* This week in the models, above the change log (js/more.js weekNoteHTML; the December audit's idea 11). */
+.cl-week { padding: 10px 0 12px; font-size: var(--fs-sm); }
+.cl-week ul { margin: 6px 0 0; padding-left: 18px; }
+.cl-week li { margin: 2px 0; color: var(--text-dim); }

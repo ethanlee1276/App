@@ -5855,6 +5855,37 @@ async function renderMethodology() {
   renderChangelog();
 }
 
+/* WHAT THE MODEL LEARNED THIS WEEK (the December audit's idea 11, docs/IDEAS.md): a note written from the change log
+   itself, above it — the seven days to its newest entry, how often the numbers moved and in which league, what was
+   fixed and what was measured and refused, and each model change by its title. Templated from the entries, so it says
+   nothing the entries don't. */
+const WEEK_LEAGUES = [["NFL", /\bNFL\b/], ["college football", /college football|\bCFB\b/i], ["WNBA", /\bWNBA\b/],
+  ["NBA", /\bNBA\b/], ["college basketball", /college basketball|\bCBB\b|NCAAB/i], ["NHL", /\bNHL\b|hockey/i],
+  ["MLB", /\bMLB\b|baseball/i], ["UFC", /\bUFC\b/]];
+function weekNoteHTML(entries) {
+  const dated = (entries || []).filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || "")));
+  if (!dated.length) return "";
+  const last = dated.map((e) => e.date).sort().pop();
+  const start = new Date(`${last}T12:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - 6);
+  const from = start.toISOString().slice(0, 10);
+  const week = dated.filter((e) => e.date >= from && e.date <= last);
+  const model = week.filter((e) => e.kind === "model");
+  if (!week.length) return "";
+  const league = (e) => (WEEK_LEAGUES.find(([, re]) => re.test(`${e.title || ""}`)) || ["the site"])[0];
+  const by = {};
+  model.forEach((e) => { by[league(e)] = (by[league(e)] || 0) + 1; });
+  const where = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(", ");
+  const n = (k) => week.filter((e) => e.kind === k).length;
+  const said = [model.length ? `the numbers moved ${model.length === 1 ? "once" : `${model.length} times`} (${where})` : "",
+    n("fix") ? `${n("fix")} fixed` : "", n("refuse") ? `${n("refuse")} measured and refused` : "",
+    n("ship") ? `${n("ship")} shipped` : ""].filter(Boolean);
+  return `<div class="cl-week"><b>This week in the models, ${escapeHtml(formatGameDate(from) || from)} to ${
+    escapeHtml(formatGameDate(last) || last)}:</b> ${escapeHtml(said.join("; "))}.${model.length ? `<ul>${model.slice(0, 8)
+    .map((e) => `<li>${escapeHtml(e.title || "")}</li>`).join("")}${model.length > 8 ? `<li>and ${model.length - 8} more below</li>` : ""}</ul>`
+    : ""}</div>`;
+}
+
 /* The written half of the what's-new feed. A static file in web/ rather
    than web/data/ — that directory is generated and gitignored, and this
    is a record somebody wrote, not an output something produced. */
@@ -5875,6 +5906,7 @@ async function renderChangelog() {
   }
   const LABEL = { ship: "Shipped", model: "The numbers moved",
                   fix: "Fixed", refuse: "Measured and refused" };
+  const note = weekNoteHTML(entries);
   const rows = entries.slice(0, 40).map((e) => `
     <div class="cl-row">
       <div class="cl-when">${escapeHtml(formatGameDate(e.date) || e.date || "")}
@@ -5887,7 +5919,7 @@ async function renderChangelog() {
      crowded pages"). Forty changes ran 16,000 px down the Methodology page on a phone, four fifths of it; the newest
      eight are drawn, the rest behind one button. */
   const shown = 8;
-  host.innerHTML = rows.slice(0, shown).join("") + (rows.length > shown
+  host.innerHTML = note + rows.slice(0, shown).join("") + (rows.length > shown
     ? `<div class="cl-more" hidden>${rows.slice(shown).join("")}</div>
       <button type="button" class="btn more-picks cl-more-btn" style="margin-top:10px">Show ${rows.length - shown} earlier changes</button>` : "");
   const more = host.querySelector(".cl-more-btn");
