@@ -152,7 +152,9 @@ before it was pushed. Live times are the heartbeat's own.
 * Section 3: the silent-failure sweep run again (the kept-sim save now says when it fails, and the bug scan reads the
   sim build's log), the bug scan lists fit stores not refitted in 35 days, the season tables pinned.
 * The NFL audit's referee row corrected (measured and refused on 7,340 games, not "untested").
-* The Live tab no longer jumps as its panels are drawn again (0.09 to 0.11 on a phone before, 0.002 at most after): each redraw folds its long headings before it is painted, where the page's fold pass came a frame late.
+* The Live tab no longer jumps as its panels are drawn again (0.09 to 0.11 on a phone before, 0.002 at most
+  after): each redraw folds its long headings before it is painted, where the page's fold pass came a
+  frame late.
 * The NHL dashboard no longer jumps 1,100 px as it loads on a busy machine (0.33 to 0.49 at 1440 before, 0.004
   after): the home deck is drawn with the home again, not deferred with the Edge page's block (gate 1274).
 * From the full sweep: the "Season" label fits a 320 phone, the Record's range buttons take the site's face, every
@@ -183,11 +185,11 @@ docs/VISUAL_AUDIT_2026-12.md.
 ## 6. What waits on the box
 
 Everything measured waits on one paste: docs/RUN_NEXT.md **00v** (four commands: `scoreboard`, `shadow`, `gaptest`,
-`ranks`) and **00w** (nineteen read-only commands: `withinfirst`, `tickets`, `signals`, `blend`, `newslag`,
-`scripts`, `shrink`, `residual`, `closes`, `ratings`, `altitude`, `crews`, `longshots`, `losepaths`, `stories`,
-`shapes`, `crossed`, the bug scan and the boards' contradictions). Each is one line, read-only, seconds to a minute, and the owner's desk shows them with a
-Copy button under "Commands waiting for you". Every measured claim in the plan reads from them, and the fix lists go
-in the order their numbers give, H8 first.
+`ranks`) and **00w** (nineteen read-only commands: `withinfirst`, `tickets`, `signals`, `blend`, `newslag`, `scripts`,
+`shrink`, `residual`, `closes`, `ratings`, `altitude`, `crews`, `longshots`, `losepaths`, `stories`, `shapes`,
+`crossed`, the bug scan and the boards' contradictions). Each is one line, read-only, seconds to a minute, and the
+owner's desk shows them with a Copy button under "Commands waiting for you". Every measured claim in the plan reads
+from them, and the fix lists go in the order their numbers give, H8 first.
 
 ## 7. What waits on the owner's decision
 
@@ -206,8 +208,9 @@ in the order their numbers give, H8 first.
    terms, NBA.com's terms of use and Kalshi's Developer Agreement (docs/DATA_CANDIDATES_2026-12.md).
 5. **Idea 2, What-if Sim:** needs the box's CPU for the "if X sits" games.
 6. **The parlays' Top tier** (H9): the class check changes only after its read, in shadow first.
-7. **Taste:** a phone on its side spends its first screen on chrome (the hero could stand aside); the top bar's icon
-   row between 381 and 760 px.
+7. **Taste** (docs/DESIGN_QUEUE.md, four items, each measured and not acted on): a phone on its side spends its first
+   screen on chrome (the hero could stand aside); the top bar's icon row between 381 and 760 px; a section's title in
+   one size (11.5 px at 800 on the home and the boards, 13.5 px at 700 elsewhere); the share button in one size.
 8. **MLB's rules behind a switch each** (its fix 6): an off-season job before spring.
 9. **The signed-out layout shift** (0.146 on every signed-out desktop page, the last one on the site): about
    0.75 s in, the paywall hides the 64 px top bar and the page moves up. Two ways, both the paywall's look and so
