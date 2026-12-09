@@ -744,6 +744,11 @@ SWEEP_DEVICES = {
     "desk-1440": (1440, 900, False, 1, None, ""),
     "desk-1920": (1920, 1080, False, 1, None, ""),
     "desk-2560": (2560, 1440, False, 1, None, ""),
+    # 200% PAGE ZOOM on a desktop (the brief's "200% text zoom", its page-zoom half): the page laid out at half the width
+    # in CSS pixels and twice the density, the way a desktop browser zooms; a mouse, not a finger (9 December 2026).
+    "desk-zoom-1280": (640, 400, False, 2, None, ""),
+    "desk-zoom-1440": (720, 450, False, 2, None, ""),
+    "desk-zoom-1920": (960, 540, False, 2, None, ""),
     # The installed app (standalone, the iPhone's notch and home bar), upright and on its side.
     "app-390": (390, 844, True, 3, {"top": 59, "left": 0, "bottom": 34, "right": 0}, "app=ios&"),
     "app-land-844": (844, 390, True, 3, {"top": 0, "left": 59, "bottom": 21, "right": 59}, "app=ios&"),
@@ -856,6 +861,11 @@ SWEEP_JS = r"""(touch) => {
     if (el.clientWidth <= 2 || el.clientHeight <= 2 || (s.clip && s.clip !== 'auto') || s.clipPath.startsWith('inset(50%')) continue;
     if ((s.overflowX === 'hidden' || s.overflowX === 'clip') && s.textOverflow !== 'ellipsis' && el.scrollWidth > el.clientWidth + 2 && vis(el))
       out.clipped.push(path(el) + ' "' + el.textContent.trim().slice(0, 30) + '"');
+    // Cut at the foot: a box of fixed height whose own text runs past it (9 December 2026, for 200% text). A line
+    // clamp folds on purpose and ends in its own ellipsis.
+    else if ((s.overflowY === 'hidden' || s.overflowY === 'clip') && (s.webkitLineClamp || 'none') === 'none'
+             && el.scrollHeight > el.clientHeight + 2 && vis(el))
+      out.clipped.push(path(el) + ' (foot) "' + el.textContent.trim().slice(0, 30) + '"');
   }
   for (const t of document.querySelectorAll('table')) {
     if (!vis(t)) continue; const r = t.getBoundingClientRect();
@@ -1197,11 +1207,12 @@ def _fill(hsh: str, query: str, data_dir) -> str | None:
 
 
 def sweep_jobs(devices=None, routes=None, themes=("dark", "light"), auths=("visitor", "member"),
-               motions=("no-preference",)) -> list:
-    """Every (route, device, theme, auth, motion) the sweep will open, in a stable order."""
-    return [{"route": r, "device": d, "theme": th, "auth": a, "motion": m}
+               motions=("no-preference",), texts=(1,)) -> list:
+    """Every (route, device, theme, auth, motion, text zoom) the sweep will open, in a stable order. A job at the
+    page's own text size carries no ``text`` key, as before."""
+    return [{"route": r, "device": d, "theme": th, "auth": a, "motion": m, **({"text": t} if t != 1 else {})}
             for r in (routes or list(SWEEP_ROUTES)) for d in (devices or list(SWEEP_DEVICES))
-            for th in themes for a in auths for m in motions]
+            for th in themes for a in auths for m in motions for t in texts]
 
 
 def _sweep_page(browser, port, job, data_dir=None, shots=None, engine: str = "chromium") -> dict:
@@ -1299,9 +1310,14 @@ def _sweep_page(browser, port, job, data_dir=None, shots=None, engine: str = "ch
                 break
             el.click(timeout=5000)
             page.wait_for_timeout(1200)
+        if job.get("text", 1) != 1:
+            page.evaluate(SWEEP_TEXT_ZOOM, job["text"])
+            page.wait_for_timeout(400)
+            page.evaluate("window.__cls = 0")      # the zoom's own reflow is not the page's shift
         row.update(page.evaluate(SWEEP_JS, touch))
         if shots:
-            slot = Path(shots) / job["route"]
+            # A page at 200% text keeps its own shots beside the page's, so neither overwrites the other.
+            slot = Path(shots) / (job["route"] + (f"@text{int(job['text'] * 100)}" if job.get("text", 1) != 1 else ""))
             slot.mkdir(parents=True, exist_ok=True)
             page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(path=str(slot / f"{job['device']}-{job['theme']}-{job['auth']}.jpg"), type="jpeg",
@@ -1336,6 +1352,18 @@ def _sweep_worker(arg) -> list:
     finally:
         srv.shutdown()
     return rows
+
+
+#: TEXT ZOOM (the brief's "200% text zoom", its text-only half: Firefox's "Zoom text only", Android's text scaling): every
+#: element's font size times the factor, every size read from the page as drawn before any is written, so each is its
+#: own drawn size times the factor however it was inherited; widths, heights and px line heights stay, as they do
+#: in a browser's text zoom. Applied once the page has settled, then measured as any page is.
+SWEEP_TEXT_ZOOM = r"""(k) => {
+  const els = [document.documentElement, ...document.querySelectorAll('body, body *')];
+  const sizes = els.map((el) => parseFloat(getComputedStyle(el).fontSize) || 0);
+  els.forEach((el, i) => { if (sizes[i]) el.style.setProperty('font-size', (sizes[i] * k) + 'px', 'important'); });
+  return els.length;
+}"""
 
 
 #: What counts as a finding, and how bad: (key, severity, words).
@@ -1379,7 +1407,8 @@ def sweep_findings(rows: list) -> list:
                 hit = bool(v)
                 detail = v if isinstance(v, str) else "; ".join(map(str, (v or [])[:3]))
             if hit:
-                found.setdefault((key, r["route"]), []).append((r["device"], r["theme"], r["auth"], detail))
+                dev = r["device"] + (f" text {int(r['text'] * 100)}%" if r.get("text", 1) != 1 else "")
+                found.setdefault((key, r["route"]), []).append((dev, r["theme"], r["auth"], detail))
     out = []
     for (key, route), where in found.items():
         sev, words = next((s, w) for k, s, w in SWEEP_FINDINGS if k == key)
@@ -1396,6 +1425,9 @@ def sweep_drift(rows: list) -> list:
     """``[(what, key, [(way, [routes]), ...], [devices])]``: one class (a control, a heading or a surface) drawn more
     than one way across the pages at one shape, and each shape's pages whose side margin is not its pages' usual one.
     A list for the eye, not a failure: a deliberate variant reads as drift until it has a class of its own."""
+    # A page read at 200% text had every size written over it (SWEEP_TEXT_ZOOM): it says nothing about how the site
+    # draws a class or holds its margins, so it is left out of both.
+    rows = [r for r in rows if r.get("text", 1) == 1]
     by: dict = {}
     for r in rows:
         for what, m in (r.get("drawn") or {}).items():
@@ -1427,12 +1459,12 @@ def sweep_drift(rows: list) -> list:
 
 def sweep(out_dir: str, data_dir=None, devices=None, routes=None, themes=("dark", "light"),
           auths=("visitor", "member"), motions=("no-preference",), jobs: int = 3, shots: bool = True,
-          engine: str = "chromium") -> dict:
+          engine: str = "chromium", texts=(1,)) -> dict:
     """Run the matrix in ``jobs`` browsers at once; write OUTDIR/sweep.json and OUTDIR/sweep.md."""
     from concurrent.futures import ProcessPoolExecutor
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    plan = sweep_jobs(devices, routes, themes, auths, motions)
+    plan = sweep_jobs(devices, routes, themes, auths, motions, texts)
     n = max(1, int(jobs))
     chunks = [plan[i::n] for i in range(n)]
     shots_dir = str(out / "shots") if shots else None
@@ -1521,6 +1553,7 @@ def main(argv=None) -> int:
     ap.add_argument("--themes", default="dark,light")
     ap.add_argument("--auths", default="visitor,member")
     ap.add_argument("--motion", default="no-preference", help="--sweep: no-preference, reduce, or both")
+    ap.add_argument("--text", default="1", help="--sweep: text zoom factors, e.g. 1,2 (2 is the brief's 200%% text)")
     ap.add_argument("--jobs", type=int, default=3, help="--sweep: browsers at once")
     ap.add_argument("--engine", default="chromium", choices=("chromium", "webkit", "firefox"),
                     help="--sweep: the browser engine (iPhones render with WebKit)")
@@ -1531,7 +1564,8 @@ def main(argv=None) -> int:
         motions = ("no-preference", "reduce") if a.motion == "both" else (a.motion,)
         got = sweep(a.sweep, a.data or None, [d for d in a.devices.split(",") if d] or None,
                     [r for r in a.routes.split(",") if r] or None, tuple(a.themes.split(",")),
-                    tuple(a.auths.split(",")), motions, a.jobs, not a.no_shots, a.engine)
+                    tuple(a.auths.split(",")), motions, a.jobs, not a.no_shots, a.engine,
+                    tuple(float(t) for t in a.text.split(",") if t))
         print(f"\n  {got['pages']} pages measured; {len(got['findings'])} finding(s): {a.sweep}/sweep.md\n")
         high = [f for f in got["findings"] if f[1] == "high"]
         return 2 if (a.strict and high) else 0
