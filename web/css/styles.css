@@ -11467,7 +11467,7 @@ body.two-pane .view :is(.picks-switch, .subnav-wrap) { position: static; }
 @media (pointer: coarse) {
   html .subnav-btn, html .rec-win, html .rec-bf, html .rec-scope, html .lb-chip, html .scope-chip,
   html .set-seg button, html .ps-btn, html .es-door, html .btn.ghost, html .sb-mode-btn, html .sb-item,
-  html .sb-fold, html .fd-btn { min-height: 44px; }
+  html .sb-fold, html .fd-btn, html .member-lock-go { min-height: 44px; }
   html .rec-also > summary, html .lv-more > summary, html .lv-done > summary { padding-block: 13px; }
   html .rec-claims > summary { padding-block: 11px; }
   html .ra-ranges .ra-range { min-width: 40px; min-height: 32px; }

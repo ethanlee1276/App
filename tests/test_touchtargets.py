@@ -250,6 +250,15 @@ def test_the_touch_rules_stay_inside_the_phone_block():
         assert sel not in outside, f"{sel!r} also applies on desktop"
 
 
+
+def test_the_plans_door_on_a_members_page_takes_a_thumb():
+    """"See the plans" on a members' page (app.js memberLockHTML, the Best Parlays lock among them) measured 128 x 37
+    on a 390 phone (the December audit's sweep, 9 December 2026). On a touch screen it is 44 tall with the audit's
+    other controls, in the block a room's own sheet cannot undo."""
+    i = CSS.index("A THUMB'S TARGET ON A TOUCH SCREEN")
+    rule = CSS[CSS.index("html .subnav-btn", i):CSS.index("}", CSS.index("html .subnav-btn", i))]
+    assert "html .member-lock-go" in rule and "min-height: 44px" in rule, rule
+
 if __name__ == "__main__":
     fails = ran = 0
     for name, fn in sorted(globals().items()):
