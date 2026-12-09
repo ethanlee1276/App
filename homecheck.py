@@ -1610,6 +1610,23 @@ def sits(conn=None) -> list:
             conn.close()
 
 
+def mlbrules(conn=None) -> list:
+    """MLB RULES (engine/mlb/ablate; the December audit's MLB fix #6): each of MLB's rules switched off alone, on the
+    props priced at a real book line from the second half of 2026, one unit a pick, against the rules as written.
+    The history database read-only; a few minutes (one walk a market)."""
+    from engine.mlb import ablate as _ab
+    own = conn is None
+    if own:
+        conn, why = _history_ro()
+        if conn is None:
+            return ["MLB RULES — " + why]
+    try:
+        return ["MLB RULES — each rule switched off alone, on 2026's second half"] + _ab.report(conn)
+    finally:
+        if own and conn is not None:
+            conn.close()
+
+
 def crossed(conn=None) -> list:
     """CROSSED (H23 in docs/AUDIT_2026-12_PLAN.md): the settled picks whose own projection sits on the other side of
     their line (the board's PROJECTION contradiction, engine/contradictions) against the rest, the pre-registered
@@ -1726,6 +1743,8 @@ CHECKS = {
                          "prices, and the switch's kept verdict", False),
     "sits": (sits, "SITS: the What-if Sim's line move, a basketball team's implied points the first night one of its "
                    "top three sits, against a control", False),
+    "mlbrules": (mlbrules, "MLB RULES: each of MLB's rules switched off alone on 2026's second half, at real prices, "
+                           "one unit a pick (minutes)", False),
 }
 
 

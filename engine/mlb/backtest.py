@@ -58,7 +58,8 @@ def settled_props_from_logs(entries: list[dict], market: str,
                             real_lines: dict | None = None,
                             form_weights: dict | None = None,
                             player_adjust=None, player_record=None,
-                            game_for_index=None
+                            game_for_index=None, checks: list | None = None,
+                            off=None
                             ) -> tuple[list[SettledProp], int]:
     """The walk-forward itself, returning the per-prop settled rows.
 
@@ -85,6 +86,11 @@ def settled_props_from_logs(entries: list[dict], market: str,
     weather is unknowable historically, and a context walk exists to be
     COMPARED against neutral, not to replace it silently — see
     rankfit.context_report for the A/B that decides.
+
+    ``checks`` (a list), when given, gets each settled row's rule checks beside it, in the same order (the rules'
+    ablation, engine/mlb/ablate, scores every rule switched off from one walk); ``off`` names the rules switched off
+    for this walk (engine/mlb/rules.RULE_KEYS), none by default here whatever the box's own switch says, so a replay
+    is the rules as written. Each row's ``key`` is its game's day and the player ("2026-07-04|Aaron Judge").
     """
     config = config or RuleConfig()
     game = _neutral_game()
@@ -149,14 +155,16 @@ def settled_props_from_logs(entries: list[dict], market: str,
             # The naive line above IS the baseline we're measuring against, so
             # the live "placeholder line" guard doesn't apply here.
             rec = evaluate_mlb_prop(prop, proj, allow_synthetic_line=True)
-            decision = apply_mlb_rules(rec, prop, g, proj, config)
+            decision = apply_mlb_rules(rec, prop, g, proj, config, off=off if off is not None else ())
+            if checks is not None:
+                checks.append(decision.checks)
             settled.append(SettledProp(
                 player=e["name"], market=market, line=line, odds=rec.odds,
                 hit_prob=rec.hit_prob, raw_prob=rec.raw_prob,
                 projection=rec.projection, actual=actual,
                 recommended=decision.recommend, stake_units=rec.stake_units,
                 side=rec.side, basis="book" if quote else "naive",
-                grade=rec.grade,
+                grade=rec.grade, key=f"{date}|{e['name']}",
             ))
 
     return settled, real_used

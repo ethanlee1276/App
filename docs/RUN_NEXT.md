@@ -1155,6 +1155,16 @@ college and the WNBA. Read-only, seconds:
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py sits > /tmp/sits.txt 2>&1; echo "exit $?"; cat /tmp/sits.txt
 ```
 
+And MLB's rules, each switched off alone (step 1131; the audit's MLB fix #6, your yes: the off-season job). Every rule
+in engine/mlb/rules.py has a name and a switch now, and this replays the second half of 2026 at the real book lines
+the box harvested, one unit a pick, the rules as written beside each one set aside: what each rule refused and what
+those picks would have done. Nothing switches itself; a rule that costs money is turned off by name
+(QB_MLB_RULES_OFF="edge,juice", in the service's environment). Read-only, a few minutes (one walk a market):
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py mlbrules > /tmp/mlbrules.txt 2>&1; echo "exit $?"; cat /tmp/mlbrules.txt
+```
+
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)
 
 The December audit (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1) starts from one table, and nothing is tuned before
