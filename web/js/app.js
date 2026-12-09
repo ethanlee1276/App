@@ -1154,7 +1154,7 @@ const pct0 = (x) => `${(x * 100).toFixed(0)}%`;                     // 0.571 →
 const pct0Or = (x) => (x == null ? "—" : pct0(x));
 const pctRound = (x) => `${Math.round(x * 100)}%`;                  // Math.round, not toFixed: they differ on −0.5
 const pctRoundOr = (x) => (x == null ? "—" : pctRound(x));
-const signedPct = (x) => trueMinus(`${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`);
+const signedPct = (x) => x == null || isNaN(x) ? "—" : trueMinus(`${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`);
 /* A STAMP'S INSTANT (audit P1-5). A stamp with a zone (`Z`, `+00:00`,
    `-04:00`) is read as written. One without is a legacy Python
    `datetime.now()` from the box, whose clock is US Eastern — reading it as
@@ -15628,7 +15628,7 @@ function pricedProfileHTML(r, chips, tail = "", deep = false, inPage = false) {
             and Ask on it (profileActsHTML). The peek keeps the door. */""}
       <div class="profile-pick"${door}>
         <div class="lbl">${escapeHtml(r.side)} ${r.line} ${escapeHtml(r.market_label)}
-          <small>${escapeHtml(r.book)} ${american(r.odds)} · proj ${r.projection}
+          <small>${escapeHtml(r.book)} ${american(r.odds)} · proj ${r.projection ?? "—"}
             · <span title="Probability the ${escapeHtml(r.side)} hits. Can side against the raw projection: baseball stats are right-skewed, so a few big games pull the AVERAGE above the line while MOST games still land under it.">${pct(shrinkArtefact(r) ? r.raw_prob : r.hit_prob)} to hit${
               shrinkArtefact(r) ? " (before the shrink)" : ""}</span>
             · edge ${signedPct(r.edge)}</small></div>

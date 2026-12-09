@@ -72,6 +72,10 @@ def test_the_edge_board_row_is_the_decks_row_with_its_chart():
     # A row with no market chance says so: "74% vs NaN%" was the December sweep's first leak (a board row without
     # `fair_prob`; engine/betting.py writes it on every row it builds, so the fallback is for anything that does not).
     assert "NaN" not in fn
+    # …and so does every signed percent and a player card's projection (the full sweep's "EV / unit NaN%" and
+    # "proj undefined", on fixture rows without them): a missing number prints as a dash, never NaN or undefined.
+    assert 'const signedPct = (x) => x == null || isNaN(x) ? "—" : trueMinus(' in APP
+    assert 'proj ${r.projection ?? "—"}' in APP
     assert "style=" not in fn.split("return `")[1], "no inline styles left on the row"
 
 
