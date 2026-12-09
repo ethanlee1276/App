@@ -4955,6 +4955,12 @@ const BOARD_BLOCKS = [
   ["likely-top", () => { renderLikelyTop(); }],
   ["scan-top", () => { renderScanTop(); }],
   ["quick-tools", () => { renderQuickTools(); }],
+  /* THE HOME'S DECK, WITH THE HOME (9 December 2026, the visual audit's layout shift on the NHL dashboard). It was
+     drawn from renderRecommended, the Edge page's block, and since the page on screen draws first (SU1) a load on
+     Home deferred it to a later task: Home was painted with its zones in the board's rooms, then the deck adopted
+     them above the probation notice and pushed the page 1,100 px down (0.33 to 0.49 at 1440 on a busy machine). Its
+     own block, on Home, before the grouping's first pass, which leaves an adopted zone in the deck (subtabbedDOM). */
+  ["home-deck", () => { renderHomeDeck(); }],
   // AFTER the renderers, always. Which rooms exist is decided by what
   // they just wrote — grouping first would judge every block empty and
   // draw a single tab.
@@ -9311,7 +9317,6 @@ function quietBoardEcho() {
 }
 function renderRecommended() {
   renderDayCard();
-  renderHomeDeck();
   const host = document.getElementById("cards");
   // When the whole slate is empty, the empty-slate banner already explains it.
   if (!(state.data.games || []).length && !(state.data.recommendations || []).length) {

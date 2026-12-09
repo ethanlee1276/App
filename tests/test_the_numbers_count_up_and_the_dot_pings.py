@@ -161,9 +161,8 @@ def test_the_live_clock_redraws_the_deck_in_place():
     arm = _fn("armDeckLive")
     assert "if (now !== _deckStamp) { renderHomeDeck({ still: true }); return; }" in arm
     assert ".hd-still .hd-row, .hd-still .hd-ribbon, .hd-still .hd-form i { animation: none; }" in CSS
-    # a visit is the full render
-    rec = _fn("renderRecommended")
-    assert "renderHomeDeck();" in rec
+    # a visit is the full render: the home's own block (BOARD_BLOCKS), once a draw
+    assert '["home-deck", () => { renderHomeDeck(); }],' in APP
 
 
 def test_the_rows_and_game_cards_answer_a_press():

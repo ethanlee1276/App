@@ -120,8 +120,12 @@ def test_the_deck_is_the_first_thing_on_the_home_view_and_adopts_the_board():
         "an adopted section with nothing drawn takes no room"
     phone = CSS[CSS.index("@media (max-width: 760px) {", CSS.index(".tabbar { display: none; }")):]
     assert "#home-deck { display: block;" in phone
-    home = _fn("renderRecommended")
-    assert "renderHomeDeck();" in home[:300], "drawn before the zones below it"
+    # Drawn with the home's own blocks, before the grouping's first pass (since 9 December 2026 its own block: from the
+    # Edge page's it was deferred on a load on Home, and laid after the home was painted;
+    # tests/test_the_home_lays_its_deck_before_it_is_painted.py).
+    blocks = APP[APP.index("const BOARD_BLOCKS = ["):APP.index("let _boardQueue")]
+    assert blocks.index('["home-deck", () => { renderHomeDeck(); }],') \
+        < blocks.index('["view-recommended", () => { groupRecommended(); }],'), "drawn before the zones below it"
 
 
 def test_the_order_is_hero_live_riding_tonight_record_zeno():
