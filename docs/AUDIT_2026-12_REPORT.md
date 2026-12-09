@@ -222,6 +222,10 @@ list changes; the test now reads it, 88dd8c0a. The plan's session note carries t
   (65 of 133 KB gzipped on the live NFL board), sent again at every rebuild, read only by one player's card. A priced
   player's page asks for his own, with his club, and draws his other markets when they land; the board's parse at a
   4× slower CPU, 48.5 ms before and 9.7 after.
+* Live at 12:04Z (8a750a34). The NFL board rebuilt at 12:08Z at 354 KB (1.47 MB before), 67 KB gzipped (133 KB); the
+  served app.js and player page carry the club and the ask; the settle pass's re-settle took 0.0 s on its first
+  idle passes (5 to 14 s before). The nightly code-health run pushed its own fix at 12:05Z (an empty board says
+  which kind of empty it is; a browser sweep with no browser is red, b3e25f5d); merged here and gated with the rest.
 
 ## 5. The visual sweep's new checks
 

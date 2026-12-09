@@ -124,7 +124,11 @@ the football board leaves every priced player's logs out, half its bytes, and hi
 The Record's file by tab stays open, measured: a large change to the page every reader checks, not one for unattended
 hours. The settle wait read live (68.0 s for its first pass, then 0.5 and 2.0 s), and two of an idle pass's other
 costs follow it: a fight pick asked about from its card's day (308954c5) and the week's re-settle with the grade
-(9c467a64); the parlays and the first scorers left, each with its reason in the speed doc.
+(9c467a64); the parlays and the first scorers left, each with its reason in the speed doc. All live at 12:04Z
+(8a750a34): the NFL board 354 KB where it was 1.47 MB, the re-settle 0.0 s on idle passes. The nightly code-health
+run pushed b3e25f5d to the same branch at 12:05Z; gate 1284 refused to push over it, and it was merged (e7cf356f) and
+gated again (1285). Two writers share this branch while the nightly runs: a gate's ancestry check is what keeps them
+from overwriting each other.
 
 ---
 
