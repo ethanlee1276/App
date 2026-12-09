@@ -16808,18 +16808,8 @@ function edgeRowHTML(r, i) {
    and then, of its old board of every prop's two sides side by side
    (2026-09-23): "Also remove this over under page since we have the new
    one now". Drawn by js/overunder.js, loaded the first time the page
-   opens. The board's rows below are Ask Qellys's now: it reads the props
-   we price from them. */
-function propsRows(d) {
-  const seen = new Set();
-  return ((d || {}).recommendations || []).filter((r) => {
-    if (!r || !r.player || r.line == null || r.has_market === false) return false;
-    const k = `${r.player}|${r.market}|${r.line}`;
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  }).sort((a, b) => (Number(b.hit_prob) || 0) - (Number(a.hit_prob) || 0));
-}
+   opens. The board's rows are Ask Qellys's now: it reads the props we
+   price from them (propsRows, js/ask.js, the only file that reads them). */
 
 // THE PAGE ITSELF (js/overunder.js): drawn when opened (OFFSCREEN_PAGES' onVisit), never in the background.
 function renderProps(...a) { return roomCall(renderProps, "renderProps", "js/overunder.js", "css/overunder.css", a); }
@@ -29053,14 +29043,6 @@ const PBP_FIELD = {
   A: 37.775, B: -2279.86, C: 29.37,
 };
 
-/* How far up the picture a play of `yards` reaches. */
-function pbpFieldY(yards) {
-  const d = Math.max(0, Number(yards) || 0);
-  const y = PBP_FIELD.A - PBP_FIELD.B / (d + PBP_FIELD.C);
-  // Never past the back of the end zone, however long the play was — the
-  // caption carries the real number, the picture only has so much grass.
-  return Math.max(PBP_FIELD.goal - 4, y);
-}
 
 /* The stadium photograph: this league's field, with the side that has
  * the ball on offence.
@@ -29300,24 +29282,6 @@ const PBP_BASES = {1: [184, 99], 2: [120, 82.5], 3: [54, 99]};
    that line would have to be invented and it isn't drawn. */
 const PBP_WIND = {out: "blowing out", in: "blowing in", cross: "crosswind"};
 
-/* The wind's direction as a phrase, or nothing.
- *
- * Two leagues ship two different things in the same field. Baseball's is
- * the wind's relation to the PARK — "out", "in", "cross" — because that
- * is what changes a home-run price. Football's is a compass bearing,
- * because a crosswind at Ford Field is not a thing and a 15 mph
- * northwester in Buffalo is. Both are real; neither is the other.
- *
- * Anything that is neither a known relation nor a bearing prints
- * nothing. That is the rule the raw-token bug taught: a card that says
- * "12 mph in" because a token went through unread is worse than a card
- * that says "12 mph". */
-function pbpWindWord(dir) {
-  if (!dir) return "";
-  const d = String(dir).trim();
-  if (PBP_WIND[d.toLowerCase()]) return " " + PBP_WIND[d.toLowerCase()];
-  return /^[NSEW]{1,3}$/i.test(d) ? " " + d.toUpperCase() : "";
-}
 
 
 

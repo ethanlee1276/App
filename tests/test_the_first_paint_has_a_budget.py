@@ -435,6 +435,11 @@ APP_JS_BUDGET_KB = 290
 #: 384 kept on 2026-12-08 again, TRIMMED UNDER IT (the main record's parts: everythingTotals and its tile on the
 #: Record page, Home and the masthead, 524 B over): the play on the field (pbpPlaySVG) and the batted ball's flight
 #: (pbpArcSVG) moved to js/detail.js, the only file that draws them. The first visit went 393,740 -> 392,609 B.
+#: 384 kept on 2026-12-08 once more, TRIMMED UNDER IT (the December audit's thumb reach on a touch screen, the
+#: signed-out desktop bar's fit and the page's floor at every width, 342 B over): three "why?" rules a later one
+#: overrode went (its old padding and reach, and the retired dagger), the play's height up the field (pbpFieldY) and
+#: the wind's words (pbpWindWord) moved to js/detail.js and the board's props for Ask (propsRows) to js/ask.js, the
+#: only files that use them. The first visit went 393,558 -> 393,190 B.
 BOOT_BUDGET_KB = 384
 
 

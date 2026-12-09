@@ -2537,8 +2537,6 @@ select.calc-in { width: auto; font-weight: 600; }
   letter-spacing: .06em; text-transform: lowercase; cursor: pointer;
   line-height: var(--lh-snug); opacity: 1;
 }
-.why-toggle::after { content: "\2020"; font-size: .85em; vertical-align: super;
-  margin-left: 1px; }
 .why-toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 /* Expanded copy drops onto its own line so it never squeezes the title. */
 .section-title { flex-wrap: wrap; }
@@ -3907,20 +3905,8 @@ body.pk-open { overflow: hidden; }
      right-hand numbers: the EV, the grade, the gap. Let them wrap and let
      the fixed widths collapse — a wrapped number is readable, a clipped
      one is invisible. */
-  /* Thumb-sized tap targets. The pill toggles were 21px tall — under
-     every mobile guideline and a real miss-rate on a moving bus. This
-     block sits AFTER the base .why-toggle rule, so it actually wins. */
-  .why-toggle { padding: 8px 14px; line-height: var(--lh-body); position: relative; }
-  /* …and the pill is still only ~34px of ink. Rather than inflate a 10px
-     label into a 44px lozenge, the REACH grows without the pill growing:
-     an invisible child stretches the hit area to Apple's 44px minimum.
-     Its siblings in .section-title are plain text, so the few pixels of
-     overhang can't steal a tap from another control. */
-  .why-toggle::after {
-    content: ""; position: absolute; left: 0; right: 0;
-    top: 50%; transform: translateY(-50%);
-    height: 44px; min-width: 44px;
-  }
+  /* (The "why?" pill's thumb reach is set with its look, under APP CONTROLS, which comes after this block and
+     overrode the padding and reach that sat here; the December audit's sweep measured the pill at 21 px.) */
   .drow { flex-wrap: wrap; row-gap: 4px; }
   .drow > *, .drow > .drow-num { min-width: 0; }
   /* The label column gets its OWN line. Sharing one with the numeric
@@ -4008,12 +3994,6 @@ body.pk-open { overflow: hidden; }
    21px "why?" pill and the 29px sport buttons — the fingers did not get
    any smaller. Width decides which LAYOUT; pointer decides which HAND. */
 @media (pointer: coarse) and (min-width: 761px) {
-  .why-toggle { padding: 8px 14px; line-height: var(--lh-body); position: relative; }
-  .why-toggle::after {
-    content: ""; position: absolute; left: 0; right: 0;
-    top: 50%; transform: translateY(-50%);
-    height: 44px; min-width: 44px;
-  }
   .sport-btn, .nav-btn { min-height: 36px; }
 }
 
@@ -11460,3 +11440,41 @@ html.team-wash body:not(.gp-on) :is(.picks-switch, .subnav-wrap).pinned::before 
    inside the pane (a pane counts its own top from its padding), over the first cards, with the list running past
    above it. */
 body.two-pane .view :is(.picks-switch, .subnav-wrap) { position: static; }
+
+/* A THUMB'S TARGET ON A TOUCH SCREEN (the December audit's sweep, docs/VISUAL_AUDIT_2026-12.md). Measured on every
+   page at every phone and tablet shape, by the target a finger gets: the tab rows (31 px), the Record's windows and
+   filters (30), its scopes (42), the board's league chips (33), the search scopes (28), the settings' segments (30),
+   the drawer's rows on a phone held sideways (38), the folded lists' heads (18) and a handful of 37-40 px buttons. On
+   a touch screen only, so a mouse's denser rows stay as they are; `html` in front so a room's own sheet, loaded later,
+   cannot undo it. What cannot grow without moving its line reaches past its box instead, by an invisible margin, up
+   and down where there is room and sideways only into half the gap beside it, so no control takes its neighbour's
+   tap: a section's door ("Live →"), the chip rows, Bet it on a feed card, the verified link; the "why?" toggle's reach
+   is set with its look (APP CONTROLS). */
+@media (pointer: coarse) {
+  html .subnav-btn, html .rec-win, html .rec-bf, html .rec-scope, html .lb-chip, html .scope-chip,
+  html .set-seg button, html .ps-btn, html .es-door, html .btn.ghost, html .sb-mode-btn, html .sb-item,
+  html .sb-fold, html .fd-btn { min-height: 44px; }
+  html .rec-also > summary { padding-block: 13px; }
+  html .rec-claims > summary { padding-block: 11px; }
+  html .ra-ranges .ra-range { min-width: 40px; min-height: 32px; }
+  :is(.hd-head a, .ra-range, .sf-k, .rec-disclose > summary, .sf-acts .betit-box:not(.btn) .betit, .pk-verified) {
+    position: relative; }
+  :is(.ra-range, .sf-k, .rec-disclose > summary)::after { content: ""; position: absolute; inset: -7px -2px; }
+  :is(.hd-head a, .sf-acts .betit-box:not(.btn) .betit, .pk-verified)::after { content: ""; position: absolute; inset: -13px -4px; }
+  /* The top bar's doors, the menu, the way home, its icons, the view switch and the theme: a thumb's height on a
+     bar 64 tall, and sideways 5 px into the gap beside each, never into a neighbour's box (the icon row's gap is 6,
+     the bar's 10; below 381 px, where six controls and the mark share 320, the bar's is 6 and the icon row's 2, so 3
+     there, a pixel over an icon's neighbour). The icons are 34 px apart by 6, so sideways they reach 44, their
+     neighbours' reach meeting in the gap (36 under 381 px; DESIGN_QUEUE has the wider row). The icon row clips its
+     overflow on a phone, so its box reaches the bar's edge. (The tablet's Ask pill, 118 x 36, clips its own sheen,
+     so it keeps its box.) */
+  .topbar :is(.menu-toggle, .brand-home, .meta-ico, .mode-pill, .theme-toggle) { position: relative; }
+  .topbar :is(.menu-toggle, .brand-home, .meta-ico, .mode-pill, .theme-toggle)::after {
+    content: ""; position: absolute; left: -5px; right: -5px; top: 50%; height: max(100%, 44px); transform: translateY(-50%); }
+}
+@media (pointer: coarse) and (max-width: 760px) {
+  .topbar .slate-meta { padding-inline: 5px; margin-inline: -5px; }
+}
+@media (pointer: coarse) and (max-width: 380px) {
+  .topbar :is(.menu-toggle, .brand-home, .meta-ico, .mode-pill)::after { left: -3px; right: -3px; }
+}

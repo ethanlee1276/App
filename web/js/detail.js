@@ -7706,3 +7706,34 @@ function pbpParkHTML(d, league, boardGame, hitRow, opts) {
     ${isFootball ? "" : pbpBattedHTML(hitRow)}
     ${pbpParkFactsHTML(park, boardGame)}`;
 }
+
+/* MOVED FROM js/app.js (8 December 2026, the first visit's budget): drawn only here. PBP_FIELD and PBP_WIND stay
+   in app.js, read by both. */
+/* How far up the picture a play of `yards` reaches. */
+function pbpFieldY(yards) {
+  const d = Math.max(0, Number(yards) || 0);
+  const y = PBP_FIELD.A - PBP_FIELD.B / (d + PBP_FIELD.C);
+  // Never past the back of the end zone, however long the play was — the
+  // caption carries the real number, the picture only has so much grass.
+  return Math.max(PBP_FIELD.goal - 4, y);
+}
+
+/* The wind's direction as a phrase, or nothing.
+ *
+ * Two leagues ship two different things in the same field. Baseball's is
+ * the wind's relation to the PARK — "out", "in", "cross" — because that
+ * is what changes a home-run price. Football's is a compass bearing,
+ * because a crosswind at Ford Field is not a thing and a 15 mph
+ * northwester in Buffalo is. Both are real; neither is the other.
+ *
+ * Anything that is neither a known relation nor a bearing prints
+ * nothing. That is the rule the raw-token bug taught: a card that says
+ * "12 mph in" because a token went through unread is worse than a card
+ * that says "12 mph". */
+function pbpWindWord(dir) {
+  if (!dir) return "";
+  const d = String(dir).trim();
+  if (PBP_WIND[d.toLowerCase()]) return " " + PBP_WIND[d.toLowerCase()];
+  return /^[NSEW]{1,3}$/i.test(d) ? " " + d.toUpperCase() : "";
+}
+

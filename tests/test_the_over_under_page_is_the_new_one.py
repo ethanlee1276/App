@@ -175,7 +175,7 @@ def test_the_page_is_a_real_destination():
 
 
 def test_ask_still_reads_the_props():
-    assert "function propsRows(d) {" in APP, "Ask Qellys reads the board's props from it"
+    assert "function propsRows(d) {" in ASK, "Ask Qellys reads the board's props from it (moved out of app.js)"
     assert "return propsRows(state.data).slice(0, 12).map((r) => ({" in ASK
 
 

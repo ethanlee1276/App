@@ -990,3 +990,17 @@ function askStepsPaint() {
   const log = document.getElementById("ask-log");
   if (log) log.scrollTop = log.scrollHeight;
 }
+
+/* The board's player props, one row a player's line, best first: what Ask Qellys reads of the props we price. Moved
+   from js/app.js (8 December 2026, the first visit's budget): read only here. */
+function propsRows(d) {
+  const seen = new Set();
+  return ((d || {}).recommendations || []).filter((r) => {
+    if (!r || !r.player || r.line == null || r.has_market === false) return false;
+    const k = `${r.player}|${r.market}|${r.line}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  }).sort((a, b) => (Number(b.hit_prob) || 0) - (Number(a.hit_prob) || 0));
+}
+
