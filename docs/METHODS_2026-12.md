@@ -32,6 +32,8 @@ units now (docs/MODEL_AUDIT_<SPORT>.md, the fix lists):
    fitted on the one board's history and judged on the picks from 9 December on (H14's first half).
 2. **Method 6, the lag clock**, on `injurylag`'s table: the NBA's replaced ticket versions (docs/PARLAY_AUDIT_2026-12.md,
    H10) are the same question asked of tickets.
+   Its first half built the same night: `homecheck.py newslag` (engine/newslag), the teammates' lines timed
+   against each OUT or DOUBTFUL filing.
 3. **Method 3, scripts**, on the sims already kept before every game (`homecheck.py signals` opens them).
 4. Methods 1, 2, 5, 7, 8 in that order.
 

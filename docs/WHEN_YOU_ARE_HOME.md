@@ -29539,6 +29539,7 @@ Each prints what it measured and changes nothing. Run on the box as
 - `python3 homecheck.py tickets` — TICKETS: H9 and H10, the game reports' tickets by Best Parlays tier and by version (kept at the start or replaced before it); the registered tests' state (step 1111, docs/RUN_NEXT.md 00w)
 - `python3 homecheck.py signals` — SIGNALS: H5 and H6, the Smith-Njigba signature (the sim's side against the market's) and confluence (projection, sim, market agreeing) on settled picks with their sims (step 1112, docs/RUN_NEXT.md 00w)
 - `python3 homecheck.py blend` — BLEND: H14's first half, our chance blended with the market's fair at pick time, one weight per league and market fitted on the one board's history and judged on the picks since 9 December, beside the close (step 1113, docs/RUN_NEXT.md 00w)
+- `python3 homecheck.py newslag` — NEWS LAG: H16's first half, after each OUT or DOUBTFUL filing we saw, how long until each teammate's line moved, per league and market, and how often the market moved first (step 1114, docs/RUN_NEXT.md 00w)
 
 Only if `homecheck.py nba` finds wrong season labels (this one changes the
 history database; run it once without `--apply` first, it prints what it

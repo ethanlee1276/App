@@ -1411,6 +1411,23 @@ def blend(conn=None) -> list:
         if own:
             conn.close()
 
+
+def newslag(conn=None) -> list:
+    """NEWS LAG (H16's first half in docs/AUDIT_2026-12_PLAN.md; method 6 of docs/METHODS_2026-12.md): after each OUT
+    or DOUBTFUL filing we saw, how long until each teammate's line moved, per league and market (engine/newslag), on
+    the results database opened read-only. Its own command, not part of `all`."""
+    from engine import newslag as _nl
+    own = conn is None
+    if own:
+        conn, why = _history_ro()
+        if conn is None:
+            return [f"NEWS LAG: {why}"]
+    try:
+        return _nl.report(conn)
+    finally:
+        if own:
+            conn.close()
+
 CHECKS = {
     "head": (head, "which commit this box is running", True),
     "filler": (filler, "FILLER: game rows at -110 with no book", True),
@@ -1455,6 +1472,8 @@ CHECKS = {
                          "on settled picks with their sims", False),
     "blend": (blend, "BLEND: H14's first half, our chance blended with the market's fair "
                      "per league and market", False),
+    "newslag": (newslag, "NEWS LAG: H16's first half, how long after a filing each teammate's "
+                         "line moved", False),
 }
 
 

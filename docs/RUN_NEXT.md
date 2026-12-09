@@ -889,6 +889,15 @@ board changes. Read-only, seconds:
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py blend > /tmp/blend.txt 2>&1; echo "exit $?"; cat /tmp/blend.txt
 ```
 
+And the news lag clock for teammates (step 1114, H16's first half, method 6): after each OUT or DOUBTFUL filing we
+saw, how long until each teammate's line moved half a point, per league and market, and how often the market moved
+before we saw the news. engine/injurylag already times a player's own line; this times the lines his absence moves.
+Read-only, on the results database; a few minutes (one indexed read a teammate a filing):
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py newslag > /tmp/newslag.txt 2>&1; echo "exit $?"; cat /tmp/newslag.txt
+```
+
 ## 00v. Once this push is on the box: the audit's scoreboard, shadow book, gap test and ranks (steps 1106-1109)
 
 The December audit (docs/QELLYS_FULL_AUDIT_PROMPT.md section 1) starts from one table, and nothing is tuned before
