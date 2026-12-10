@@ -404,7 +404,11 @@ def build(boards: dict, now=None, overunder: dict | None = None) -> dict:
     page's last copy (``overunder``: its Strong picks join each league's picks, see OU_PER_LEAGUE)."""
     now = now or dt.datetime.now(dt.timezone.utc)
     out = {"generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "leagues": [], "parlays": [], "picks": [],
-           "missing": []}
+           "missing": [],
+           # EVERY LEAGUE THE PASS WAS HANDED, whether anything came of it (see overunder.build): a league listed
+           # below only once it has a parlay, a pick or a game still to come, so once its last game starts it drops
+           # off, and without this the heartbeat reads that late hour as a board that never arrived.
+           "weighed": [s for s in LEAGUES if s in boards]}
     for sport in LEAGUES:
         if sport not in boards:
             continue
@@ -451,11 +455,14 @@ def summary(feed: dict) -> str:
 
 
 def census(feed: dict) -> dict:
-    """The feed counted for the heartbeat: when it was written, each league's [parlays, picks], and the leagues
-    whose board could not be read (with the error's name where building one raised). No picks, no names."""
+    """The feed counted for the heartbeat: when it was written, each league's [parlays, picks], every league the
+    pass was handed a board for, and the leagues whose board could not be read (with the error's name where building
+    one raised). No picks, no names."""
     feed = feed or {}
     out = {"at": feed.get("generated_at"),
            "leagues": {x["sport"]: [x["n_parlays"], x["n_picks"]] for x in feed.get("leagues") or []}}
+    if feed.get("weighed"):
+        out["weighed"] = list(feed["weighed"])
     if feed.get("missing"):
         out["missing"] = list(feed["missing"])
     if feed.get("errors"):

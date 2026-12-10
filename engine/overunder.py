@@ -765,7 +765,10 @@ def build(boards: dict, now=None, full_dir=None, prev: dict | None = None) -> di
     folder the Sim Games files are kept in, and the last file (``prev``: its picks stay on their sides)."""
     now = now or dt.datetime.now(dt.timezone.utc)
     out = {"generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "leagues": [], "picks": [], "lines": [],
-           "pulled": [], "missing": []}
+           "pulled": [], "missing": [],
+           # EVERY LEAGUE THE PASS WAS HANDED, whether anything came of it: without this a league weighed and found
+           # empty and a league whose board never arrived look identical on the heartbeat (see `leagues` below).
+           "weighed": [s for s in LEAGUES if s in boards]}
     for sport in LEAGUES:
         if sport not in boards:
             continue
@@ -779,11 +782,21 @@ def build(boards: dict, now=None, full_dir=None, prev: dict | None = None) -> di
             out["missing"].append(sport)
             out.setdefault("errors", {})[sport] = f"{type(exc).__name__}: {exc}"[:200]
             continue
-        if got["picks"] or got["lines"]:
+        # A LEAGUE WAITING ON ITS PRICES IS STILL ON THE PAGE (10 December 2026): a board carries its whole slate
+        # hours before a book quotes one player line — college basketball's and hockey's land through the afternoon,
+        # long after the 06:00 build — and dropping the league here cost two things. The reader's empty tab lost the
+        # one sentence it was written to say, because `renderProps` reads `lg.next_game` off this list and no league
+        # with nothing to show was ever in it ("The next game starts … Its lines land here, read and called, as the
+        # board prices them."). And the heartbeat could not tell a league weighed and empty from one whose board
+        # never reached the page, so the nightly live check read every quiet morning as "the Over/Under page has no
+        # cbb, nhl board in it" — the report that cries wolf is the one Ethan stops reading. The Simplified View's
+        # feed has listed a league on its next game since it was written (simplefeed.build); this page does the same.
+        nxt = SF._next_game(board, now)
+        if got["picks"] or got["lines"] or nxt:
             out["leagues"].append({"sport": sport, "label": LABEL[sport], "short": SHORT[sport],
                                    "n_picks": len(got["picks"]), "n_lines": got["n_lines"],
                                    "n_strong": sum(1 for p in got["picks"] if p["tier"] == "strong"),
-                                   "games": got["games"], "next_game": SF._next_game(board, now),
+                                   "games": got["games"], "next_game": nxt,
                                    # the board's own day, the key its book settles on (a week label in the NFL)
                                    "board_date": str(board.get("date") or "")})
         out["picks"].extend(got["picks"])
@@ -803,11 +816,13 @@ def summary(page: dict) -> str:
 
 
 def census(page: dict) -> dict:
-    """The page counted for the heartbeat: when it was written, each league's [picks, lines], the leagues whose board
-    could not be read. No picks, no names."""
+    """The page counted for the heartbeat: when it was written, each league's [picks, lines], every league the pass
+    was handed a board for, and the leagues whose board could not be read. No picks, no names."""
     page = page or {}
     out = {"at": page.get("generated_at"),
            "leagues": {x["sport"]: [x["n_picks"], x["n_lines"]] for x in page.get("leagues") or []}}
+    if page.get("weighed"):
+        out["weighed"] = list(page["weighed"])
     if page.get("missing"):
         out["missing"] = list(page["missing"])
     if page.get("errors"):

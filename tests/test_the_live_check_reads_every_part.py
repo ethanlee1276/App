@@ -149,6 +149,41 @@ def test_the_weekly_jobs_and_the_deep_refit_round():
     assert deep[0]["level"] == L.BAD
 
 
+def test_a_deep_refit_stopped_inside_a_piece_is_bad_and_not_a_slow_round():
+    """10 December 2026, the live site: the deep refit ended after 25 minutes of its 50 with no exit code, not cut
+    off at its ceiling, and its last word was "deep refit: nfl_props — starting (4 left in this round)". Every check
+    was quiet about it: `DIED` had no traceback to catch, `cut_off` was false, and the round's own line called it a
+    budget too small for the fitters — blaming 50 minutes for 25 the run never got to spend. `run_round` always ends
+    on a line of its own, so a last word that is a piece starting is a run the box stopped mid-piece, and on one
+    processor at load 4.5 with every weekly child first in line for the OOM killer that is the kernel."""
+    killed = {"deepfit": {"started": "2026-12-08T00:54:51", "ended": "2026-12-08T01:19:47", "minutes": 25,
+                          "exit": None, "cut_off": False, "running": False,
+                          "last": "deep refit: nfl_props — starting (4 left in this round)",
+                          "round": {"round": "2026-12-08", "left": ["cfb", "nba", "cbb", "nfl_props"]}}}
+    bad = [p for p in L.problems(_hb(weekly=killed), now=NOW) if p["part"] == "weekly.deepfit"]
+    assert len(bad) == 1 and bad[0]["level"] == L.BAD, bad
+    assert "stopped inside a piece after 25 minutes" in bad[0]["what"], bad[0]["what"]
+    assert "out of memory" in bad[0]["what"] and "nfl_props" in bad[0]["what"], bad[0]["what"]
+    assert "childproc.below_server" in bad[0]["look"], bad[0]["look"]
+    # a run that reached its own end is no such thing, whoever reaped it and whatever the round still owes
+    for word in ("deep refit: round of 2026-12-08: nfl done this run; left for the next: cfb, nba",
+                 "deep refit: round of 2026-12-08 complete — nfl, ladder this run"):
+        done = {"deepfit": dict(killed["deepfit"], last=word)}
+        said = [p for p in L.problems(_hb(weekly=done), now=NOW) if p["part"] == "weekly.deepfit"]
+        assert not [p for p in said if "stopped inside a piece" in p["what"]], word
+    # nor is one still running, nor one the ceiling cut off: each of those is already said in its own words
+    for extra in ({"running": True}, {"cut_off": True}):
+        on = {"deepfit": dict(killed["deepfit"], **extra)}
+        said = [p for p in L.problems(_hb(weekly=on), now=NOW) if p["part"] == "weekly.deepfit"]
+        assert not [p for p in said if "stopped inside a piece" in p["what"]], extra
+    # and `run_round` really does always say a last line of its own, which is what makes the test above sound
+    src = (ROOT / "engine" / "deepfit.py").read_text(encoding="utf-8")
+    i = src.index("def run_round(")
+    body = src[i:src.index("\nif __name__", i)]
+    assert 'emit(f"deep refit: {p} — starting ({len(left)} left in this round)")' in body
+    assert body.count('emit(f"deep refit: round of {start}') == 2, "a round closes on its own line, either way"
+
+
 def test_espn_the_sims_the_disk_and_the_box():
     hb = _hb(espn_doors={"site.api.espn.com": {"status": 403}, "site.web.api.espn.com": {"status": 403}},
              simgame_nba={"at": "2026-12-07T06:50:13", "result": "played", "outs": 2, "out_left": 1,
@@ -186,6 +221,43 @@ def test_a_league_that_is_not_playing_tonight_is_not_a_page_with_a_board_missing
     gone["boards"] = dict(dark["boards"], nba={"ok": True, "at_epoch": NOW - 600, "status": "slate"})
     said = [p for p in L.problems(gone, now=NOW) if p["part"] == "over_under"]
     assert len(said) == 1 and said[0]["level"] == L.WARN and "no nba board in it" in said[0]["what"], said
+
+
+def test_a_league_still_waiting_on_its_prices_is_not_a_page_with_a_board_missing():
+    """10 December 2026, the live site: "The Over/Under page has no cbb, nhl board in it" at 06:30, with both boards
+    built, fresh and carrying a full slate — 19 college basketball games and 11 hockey games — because at that hour
+    not one player line in either league was quoted (college basketball's prop inputs took 0 s, the hockey scorers
+    had 0 quoted). The same wolf as 9 December's dark night, cried from the other side: a page lists a league once it
+    has a line to show, so a league weighed and empty left the census and read as a board gone missing. Each page now
+    says which leagues it was handed a board for (`weighed`: overunder.build, simplefeed.build) and the check reports
+    the one hole that is real — a league playing tonight whose board never reached the page."""
+    waiting = _hb(boards={"nfl": {"ok": True, "at_epoch": NOW - 600, "status": "slate"},
+                          "nba": {"ok": True, "at_epoch": NOW - 600, "status": "slate"},
+                          "cbb": {"ok": True, "at_epoch": NOW - 600, "status": "slate"},
+                          "nhl": {"ok": True, "at_epoch": NOW - 600, "status": "slate"},
+                          "cfb": {"ok": True, "at_epoch": NOW - 600, "status": "slate"}},
+                  over_under={"at": "2026-12-08T12:55:55Z", "leagues": {"nfl": [1, 2], "cfb": [1, 1], "nba": [1, 1]},
+                              "weighed": ["nfl", "cfb", "nba", "cbb", "nhl"]},
+                  simple_feed={"at": "2026-12-08T12:55:55Z", "leagues": {"nfl": [0, 2], "cfb": [0, 1], "nba": [0, 1]},
+                               "weighed": ["nfl", "cfb", "nba", "cbb", "nhl"]})
+    assert not [p for p in L.problems(waiting, now=NOW) if p["part"] in ("over_under", "simple_feed")], \
+        L.problems(waiting, now=NOW)
+    # a league playing tonight whose board never reached the page at all is still said, on both pages
+    never = dict(waiting)
+    never["over_under"] = dict(waiting["over_under"], weighed=["nfl", "cfb", "nba", "cbb"])
+    never["simple_feed"] = dict(waiting["simple_feed"], weighed=["nfl", "cfb", "nba", "cbb"])
+    said = [p for p in L.problems(never, now=NOW) if p["part"] in ("over_under", "simple_feed")]
+    assert len(said) == 2 and all(x["level"] == L.WARN and "no nhl board in it" in x["what"] for x in said), said
+    # a board handed and unreadable is the page's own `missing`, not a league gone from it
+    unread = dict(waiting)
+    unread["over_under"] = dict(waiting["over_under"], weighed=["nfl", "cfb", "nba", "cbb"], missing=["nhl"])
+    assert not [p for p in L.problems(unread, now=NOW) if p["part"] == "over_under"], L.problems(unread, now=NOW)
+    # and a heartbeat written before `weighed` existed is read off `leagues`, exactly as it was
+    old = _hb(boards=waiting["boards"],
+              over_under={"at": "2026-12-08T12:55:55Z", "leagues": {"nfl": [1, 2], "cfb": [1, 1], "nba": [1, 1]}},
+              simple_feed={"at": "2026-12-08T12:55:55Z", "leagues": {"nfl": [0, 2], "cfb": [0, 1], "nba": [0, 1]}})
+    was = [p for p in L.problems(old, now=NOW) if p["part"] == "over_under"]
+    assert len(was) == 1 and "no cbb, nhl board in it" in was[0]["what"], was
 
 
 def test_a_schedule_the_board_could_not_read_is_bad_and_says_so():

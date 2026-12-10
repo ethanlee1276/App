@@ -212,7 +212,11 @@ def test_the_feed_takes_the_boards_the_top_pick_just_read():
 def test_the_heartbeat_counts_the_feed():
     import launch
     c = SF.census(_feed())
-    assert c == {"at": "2099-12-07T18:00:00Z", "leagues": {"nba": [0, 12], "nhl": [4, 1]}, "missing": ["cbb"]}, c
+    # `weighed` is every league the pass was handed a board for whatever came of it (10 December 2026): the feed
+    # lists a league only once it has a parlay, a pick or a game still to come, so without it the live check reads a
+    # league waiting on its prices — or one whose last game has started — as a board that never reached the feed.
+    assert c == {"at": "2099-12-07T18:00:00Z", "leagues": {"nba": [0, 12], "nhl": [4, 1]},
+                 "weighed": ["nba", "cbb", "nhl"], "missing": ["cbb"]}, c
     broke = SF.census({"generated_at": "x", "leagues": [], "missing": ["nhl"], "errors": {"nhl": "KeyError: 'away'"}})
     assert broke["errors"] == {"nhl": "KeyError"}, "the error's name only"
     assert SF.census({}) == {"at": None, "leagues": {}}

@@ -296,6 +296,28 @@ def _weekly(hb, now, ctx):
             out.append(_problem(f"weekly.{job}", BAD if job.startswith("backup") else WARN,
                                 f"The {job} job last ended {_age_words(age)} ago, past its week.",
                                 "engine/maintenance, the day it is due"))
+        # A WEEKLY JOB THAT NEVER SAID ITS LAST WORD (10 December 2026). The deep refit of 10 December ended after
+        # 25 minutes of its 50 with no exit code, not cut off at its ceiling, and its last line was "deep refit:
+        # nfl_props — starting (4 left in this round)": a piece beginning, not a round closing. `deepfit.run_round`
+        # always ends on a line of its own ("round of <date>: … left for the next: …", or "… complete"), and the log
+        # is written as the job speaks, so a last word that is a piece's start means the run was stopped inside that
+        # piece — with no traceback for `DIED` to catch, no ceiling for `cut_off`, and no exit code, because an
+        # earlier process was its parent (maintenance._reap_pid_files records exit None there for a clean finish
+        # too, which is why the last line is the only witness). On one processor at load 4.5, with every weekly child
+        # nice'd and put first in line for the OOM killer (childproc.below_server), the kernel is what stops it.
+        # Nothing read this, so a round that is being killed every night looked merely slow and the round's own line
+        # below blamed a 50-minute budget for time the run never got to spend.
+        if (job == "deepfit" and e.get("exit") is None and not e.get("running") and not e.get("cut_off")
+                and " — starting (" in str(e.get("last") or "")):
+            mins = e.get("minutes")
+            out.append(_problem("weekly.deepfit", BAD, "The deep refit was stopped inside a piece"
+                                + (f" after {mins} minutes" if isinstance(mins, (int, float)) else "")
+                                + f" and never finished its run: its last word is {str(e.get('last'))!r}, a piece "
+                                "starting, where a run that reaches its own end says which pieces it did and which "
+                                "it leaves. Nothing cut it off at its ceiling and it left no exit code, so the box "
+                                "stopped it — out of memory, most likely.",
+                                "engine/maintenance._reap_pid_files, engine/childproc.below_server; the box's free "
+                                "memory while the refit runs beside the builds"))
         rnd = e.get("round") or {}
         if job == "deepfit" and isinstance(rnd, dict) and rnd.get("left"):
             try:
@@ -403,8 +425,17 @@ def _pages(hb, now, ctx):
         # December the check said "The Over/Under page has no nba board in it" on an NBA Cup knockout night, when
         # the league itself was not playing. `boards.<lg>.status` is the board's own word for that, and a board
         # that says "schedule unknown" is reported by `_boards` as the schedule read it is, not twice as a page.
-        missing = sorted(live - set((v.get("leagues") or {}).keys()) - set(v.get("missing") or []) - ctx["dark"])
-        if v.get("leagues") and missing:
+        # NOR IS A LEAGUE STILL WAITING ON ITS PRICES (10 December 2026): the same wolf, cried from the other side.
+        # On 10 December this said "The Over/Under page has no cbb, nhl board in it" at 06:30, with both boards
+        # built, fresh and carrying a full slate — 19 college games and 11 hockey games — because at that hour not
+        # one player line in either league was quoted yet (cbb's prop inputs 0 s, the hockey scorers 0 quoted), and
+        # a page that lists a league only once it has a line to show had nothing to list. `weighed` is each page's
+        # own word for every league it was handed a board for, so the one hole left to report is the real one: a
+        # league in season, playing tonight, whose board never reached the page at all. Read off `leagues` where a
+        # heartbeat predates `weighed` (the box runs the branch's head, but never mid-deploy).
+        held = set(v.get("weighed") or (v.get("leagues") or {}).keys()) | set(v.get("missing") or [])
+        missing = sorted(live - held - ctx["dark"])
+        if held and missing:
             out.append(_problem(key, WARN, f"The {label} has no {', '.join(missing)} board in it.", "launch.py"))
     r = hb.get("report_live") or {}
     if r:

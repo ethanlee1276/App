@@ -294,6 +294,31 @@ def test_a_board_it_cannot_read_is_named_and_costs_the_rest_nothing():
     json.dumps(page)
 
 
+def test_a_league_waiting_on_its_prices_stays_on_the_page_empty():
+    """10 December 2026, the live site: "The Over/Under page has no cbb, nhl board in it" at 06:30, with both boards
+    built, fresh, and carrying a full slate — 19 college basketball games and 11 hockey games — because at that hour
+    not one player line in either league was quoted yet. A league was listed only once it had a line to show, so it
+    left the page's census altogether: neither in `leagues` nor in `missing`, indistinguishable from a board that
+    never arrived, and the nightly report cried wolf every quiet morning. It is listed now, on its next game, with
+    the zeros it has, and `weighed` names every league the pass was handed whatever came of it."""
+    slate = {"date": DAY, "games": GAMES, "recommendations": []}
+    page = OU.build({"nba": slate}, NOW)
+    lg = {x["sport"]: x for x in page["leagues"]}
+    assert set(lg) == {"nba"} and page.get("missing") is None, page["leagues"]
+    assert lg["nba"]["n_picks"] == 0 and lg["nba"]["n_lines"] == 0 and lg["nba"]["games"] == 0, lg["nba"]
+    assert lg["nba"]["next_game"] == "2099-12-08T00:00:00Z", "the sentence the empty tab says reads this"
+    assert OU.census(page)["leagues"] == {"nba": [0, 0]} and OU.census(page)["weighed"] == ["nba"]
+    # …and once every game of that slate has started there is nothing left to play: the league drops off the list,
+    # and `weighed` is what still says the page was handed its board
+    over = OU.build({"nba": slate}, dt.datetime(2099, 12, 8, 4, 0, tzinfo=dt.timezone.utc))
+    assert over["leagues"] == [] and over["weighed"] == ["nba"], over
+    # a board handed but unreadable is named as missing, as it always was, and never counted as weighed-and-empty
+    gone = OU.build({"nba": slate, "cbb": None}, NOW)
+    assert gone["missing"] == ["cbb"] and gone["weighed"] == ["nba", "cbb"], gone
+    assert OU.census(gone)["weighed"] == ["nba", "cbb"]
+    json.dumps(page)
+
+
 def test_the_file_is_mixed_counts_free_and_picks_paid():
     assert "over_under.json" in gate.KNOWN_BOARDS and "over_under.json" in gate.MIXED_FILES
     assert not gate.is_free("over_under.json") and not gate.is_wholly_paid("over_under.json")
@@ -561,6 +586,28 @@ def test_in_a_browser_a_reader_without_a_plan_sees_how_many():
         assert s["rows"] == 0 and s["tabs"] == 0 and s["old"] == 0, s
         assert s["sub"].endswith("on 9 player lines, our call on each"), s["sub"]
     _browse(gate.redact(_page(), "over_under.json"), checks)
+
+
+def test_in_a_browser_a_league_waiting_on_its_prices_says_when_its_lines_land():
+    """The reader's half of the same fix: the empty tab was written to say when the league's first game starts and
+    that its lines land there as the board prices them, and it reads that off the league's own row in the file
+    (`renderProps`: `lg.next_game`). No league with nothing to show was ever in that list, so the sentence could
+    never draw and a college basketball or hockey tab at breakfast was a bare "no market" panel with an empty line
+    under it."""
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    waiting = OU.build({"nba": {"date": DAY, "games": GAMES, "recommendations": []}}, NOW)
+    assert waiting["picks"] == [] and waiting["lines"] == [] and waiting["leagues"][0]["next_game"]
+
+    def checks(page):
+        s = page.evaluate("""() => ({empty: document.querySelectorAll('#props-body .empty-slate').length,
+          words: (document.querySelector('#props-body .empty-slate') || {}).textContent || '',
+          rows: document.querySelectorAll('#props-body .ovu-row, #props-body .ovu-card').length})""")
+        assert s["empty"] == 1 and s["rows"] == 0, s
+        assert "Its lines land here, read and called, as the board prices them." in s["words"], s["words"]
+        assert "The next game starts" in s["words"], s["words"]
+    _browse(gate.redact(waiting, "over_under.json"), checks)
 
 
 if __name__ == "__main__":

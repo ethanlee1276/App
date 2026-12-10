@@ -392,3 +392,30 @@ and RUN_NEXT 00z, and H16's second half, built because its first half showed a w
 ### Not this session: the nightly code-health run, merged (1)
 
 * `b3e25f5d` 9 Dec 12:05Z: An empty board says which kind of empty it is, so the check stops guessing; a browser sweep with no browser is red
+
+### Not this session: the nightly code-health run of 10 December (1)
+
+The suite (21,675 tests), the browser checks (1,638) and the import sweep were green; the live check found one bad
+thing nothing had been reading, and one of its five warnings was the check's own fault:
+
+* 10 Dec: The deep refit's run is read by its last word, and a page says which leagues it weighed — two checks that
+  were wrong in opposite directions. The refit of 10 December ended after 25 minutes of its 50 with no exit code,
+  not cut off, its last line a piece *starting*: it was stopped inside `nfl_props` and every check stayed quiet
+  while the round's own line blamed a budget the run never spent (one processor at load 4.5, every weekly child
+  first in line for the OOM killer). And the Over/Under page dropped a league with a full slate but no quoted line,
+  so "no cbb, nhl board in it" was said of two boards that were built, fresh and carrying 19 and 11 games — the
+  same morning the page's empty tab could not say when those lines land, because the sentence reads the league row
+  that was never written. Both pages now name every league they were handed (`weighed`), so the warning means what
+  it says: a board that never reached the page.
+
+**Lighthouse, 10 December: the first screen shifts, and the commit is known.** Median of three on the mobile preset:
+performance 75 (baseline 81, within slack), largest paint 5.2 s, blocked 187 ms, **layout shift 0.105 against a
+baseline of 0.0** — the one number past its bar, and past it on three runs in a row. It is `b701d37d` (9 December,
+"The sign-up wall is decided before the first paint"), working as written: `boot.js` puts `walled on-wall` on
+`<html>` from the first paint, the wall hides the top bar, and on a device the server then does *not* wall the bar
+arrives late and moves the page 64 px. Measured three ways — a fresh profile shifts (0.078, and 1.000 under load),
+a device carrying `qb_welcome_v1` or `qb_nowall` never does. That commit traded a 64 px jump on every signed-out
+visit for one on a device's first visit, which is the better trade and is why the baseline is not being rewritten.
+What it also means is that Lighthouse, which always runs on a fresh profile, will call the first screen SLOWER every
+night until the wall reserves the bar's height instead of hiding it — the owner's call, since it changes the
+landing page.
