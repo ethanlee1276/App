@@ -130,7 +130,7 @@ def test_in_a_browser_sign_in_and_sign_out_show_at_once():
                 page.wait_for_selector('#nav-acct.nav-acct-out', timeout=15000)
                 assert st["logouts"] == 1, st
                 page.wait_for_function(
-                    "() => /You've been signed out/.test(document.body.innerText)", timeout=15000)
+                    "() => /You’ve been signed out/.test(document.body.innerText)", timeout=15000)
                 assert page.evaluate("location.hash") == "#account"
                 assert "Sign in" in page.inner_text("#nav-acct")
                 print("      signed out: reloaded, chip", repr(page.inner_text("#nav-acct").strip()),

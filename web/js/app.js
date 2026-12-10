@@ -18916,7 +18916,7 @@ window.acctSignOutAll = async function (btn) {
     if (!r.ok) throw new Error(said.error || r.status);
     // This session went with the rest, so the page has to stop believing
     // it is signed in. A reload is the honest version of that.
-    acctLeave(`You've been signed out of ${said.ended || "all"} session${
+    acctLeave(`You’ve been signed out of ${said.ended || "all"} session${
       said.ended === 1 ? "" : "s"}, this one included.`);
   } catch (e) {
     btn.disabled = false;
@@ -20269,7 +20269,7 @@ window.acctDelete = async function (btn) {
       if (note) note.textContent = msg;
       return;
     }
-    acctLeave("Account deleted, and you've been signed out. Anything on this device is still here.");
+    acctLeave("Account deleted, and you’ve been signed out. Anything on this device is still here.");
   } catch (e) {}
 };
 
@@ -20427,7 +20427,7 @@ window.acctSignOut = async function () {
   // The iPhone widget's key leaves the phone with the account (account.js).
   try { window.Capacitor.Plugins.WidgetKey.clear(); } catch (e) {}
   pushRelink();
-  acctLeave("You've been signed out. Everything stays on this device; sign back in anytime.");
+  acctLeave("You’ve been signed out. Everything stays on this device; sign back in anytime.");
 };
 
 /* Boot: adopt anything newer from the server shortly after first paint,
