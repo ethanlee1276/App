@@ -135,8 +135,12 @@ def test_the_browser_stops_believing_it_is_signed_in():
     code = _code()
     i = code.index("window.acctSignOutAll = async function")
     body = code[i:code.index("\n};", i)]
-    assert "location.reload()" in body
-    assert "signed_in: false" in body
+    # The reload is acctLeave's: every way out goes through it.
+    assert "acctLeave(" in body
+    j = code.index("function acctLeave(")
+    leave = code[j:code.index("\n}", j)]
+    assert "location.reload()" in leave
+    assert "signed_in: false" in leave
 
 
 def test_the_cookie_is_cleared_by_the_server_too():

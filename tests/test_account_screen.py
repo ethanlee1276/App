@@ -58,11 +58,14 @@ def test_the_topbar_chip_says_sign_in_rather_than_showing_a_glyph():
     """A bare person mark reads as "settings". What sits behind it is the
     only route to paying for anything."""
     assert "nav-acct-out" in APP and "nav-acct-out" in CSS
-    i = APP.index("const acctBtn")
+    # Drawn by acctChipPaint, which boot and every sign-in and sign-out call.
+    i = APP.index("function acctChipPaint(")
     block = APP[i:i + 1800]
+    assert "acctChipPaint()" in APP[APP.index("const acctBtn"):APP.index("const acctBtn") + 1800]
     assert ">Sign in</span>" in block or "Sign in</span>" in block, \
         "the signed-out chip has no words on it"
-    assert 'switchView("account", true)' in block, \
+    boot = APP[APP.index("const acctBtn"):APP.index("const acctBtn") + 1800]
+    assert 'switchView("account", true)' in boot, \
         "the chip still lands somewhere other than the account screen"
 
 

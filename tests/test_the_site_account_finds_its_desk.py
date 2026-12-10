@@ -65,6 +65,7 @@ def test_every_sign_in_on_the_page_asks_who_this_is():
       const state = { view: "account" };
       let repainted = 0;
       const setRepaint = () => { repainted++; };
+      const acctChipPaint = () => {};
       let answer;
       global.fetch = async () => answer();
     """ + _fn(APP, "acctMeAgain") + """

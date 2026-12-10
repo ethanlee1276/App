@@ -18748,10 +18748,26 @@ function acctMark(u) {
   return { ini: ((u && u.email) || "?").trim().slice(0, 2).toUpperCase(), st: "", name: "" };
 }
 
+/* THE CHIP FOLLOWS THE ACCOUNT, BOTH WAYS (the owner, 10 Dec: "when you
+   create an account … it doesn't have you logged in"). It used to be drawn
+   once, at boot. A sign-up or sign-in that did not reload the page left
+   "Sign in" in the top bar over an account that WAS signed in — the server
+   answered as that account (a code typed on the plans page was checked
+   against it) while the bar said otherwise. Every sign-in now repaints it
+   (acctMeAgain), and signed out it draws the words, not a stale initial. */
 function acctChipPaint() {
   const btn = document.getElementById("nav-acct");
   const u = _acctUser;
-  if (!btn || !(u && u.signed_in)) return;
+  if (!btn) return;
+  if (!(u && u.signed_in)) {
+    btn.classList.add("nav-acct-out");
+    btn.innerHTML =
+      `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/>
+         <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Sign in</span>`;
+    btn.title = "Sign in or create an account";
+    return;
+  }
   const m = acctMark(u);
   btn.classList.remove("nav-acct-out");
   btn.innerHTML = `<span class="nav-acct-init"${m.st}>${escapeHtml(m.ini)}</span>`;
@@ -18782,6 +18798,7 @@ async function acctMeAgain() {
     const me = r.ok ? await r.json() : null;
     if (me && me.signed_in) _acctUser = me;
   } catch (e) { /* the sign-in's own answer stands */ }
+  acctChipPaint();
   if (state.view === "account" && typeof setRepaint === "function") setRepaint();
   return _acctUser;
 }
@@ -18856,6 +18873,35 @@ window.acctSearchClear = function () {
    and gives up, and this site asks for ten characters or more. Toggling
    the input type is the whole mechanism; the value never leaves the
    field, so nothing is logged and nothing is sent anywhere. */
+/* SIGNED OUT MEANS SIGNED OUT, AT ONCE (the owner, 10 Dec: "it logs you
+   out, but then you have to back out of the page and then it logs you out.
+   It should log you out immediately and tell you that you've been logged
+   out"). Signing out used to clear the account in memory and redraw two
+   pages; the top bar, the page on screen and every board this tab fetched
+   as the member stayed as they were. A reload is the only honest redraw —
+   it fetches everything again as a stranger — and the sentence rides over
+   it in sessionStorage, said on the sign-in screen and as a toast. Every
+   way out goes through here: sign out, sign out everywhere, a password
+   change (it ends every session) and deleting the account. */
+const ACCT_OUT_KEY = "qb_signed_out_note";
+function acctLeave(note) {
+  _acctUser = { signed_in: false };
+  _acctNote = note;
+  try { sessionStorage.setItem(ACCT_OUT_KEY, note); } catch (e) {}
+  acctChipPaint();
+  location.hash = "#account";
+  location.reload();
+}
+function acctLeftNote() {
+  let note = "";
+  try { note = sessionStorage.getItem(ACCT_OUT_KEY) || ""; sessionStorage.removeItem(ACCT_OUT_KEY); } catch (e) {}
+  if (!note) return "";
+  _acctNote = note;
+  acctPaintNote();
+  tfToast(note);
+  return note;
+}
+
 window.acctSignOutAll = async function (btn) {
   const was = btn.textContent;
   btn.disabled = true;
@@ -18870,11 +18916,8 @@ window.acctSignOutAll = async function (btn) {
     if (!r.ok) throw new Error(said.error || r.status);
     // This session went with the rest, so the page has to stop believing
     // it is signed in. A reload is the honest version of that.
-    _acctUser = { signed_in: false };
-    _acctNote = `Signed out of ${said.ended || "all"} session${
-      said.ended === 1 ? "" : "s"}.`;
-    location.hash = "#account";
-    location.reload();
+    acctLeave(`You've been signed out of ${said.ended || "all"} session${
+      said.ended === 1 ? "" : "s"}, this one included.`);
   } catch (e) {
     btn.disabled = false;
     btn.textContent = was;
@@ -20183,12 +20226,8 @@ window.acctChangePassword = async function (btn) {
     });
     const body = await r.json().catch(() => null);
     if (!r.ok) return say((body && body.error) || `Failed (${r.status}).`);
-    _acctUser = { signed_in: false };
-    _acctNote = "Password changed. Every device is signed out, including "
-              + "this one — sign in with the new one.";
-    if (state.view === "mybets") renderMyBets();
-    else if (state.view === "fantasy") renderFantasy();
-    else if (state.view === "account") renderAccount();
+    acctLeave("Password changed. Every device is signed out, including "
+              + "this one — sign in with the new one.");
   } catch (e) { say("Server not reachable."); }
 };
 
@@ -20230,11 +20269,7 @@ window.acctDelete = async function (btn) {
       if (note) note.textContent = msg;
       return;
     }
-    _acctUser = { signed_in: false };
-    _acctNote = "Account deleted. Anything on this device is still here.";
-    if (state.view === "mybets") renderMyBets();
-    else if (state.view === "fantasy") renderFantasy();
-    else if (state.view === "account") renderAccount();
+    acctLeave("Account deleted, and you've been signed out. Anything on this device is still here.");
   } catch (e) {}
 };
 
@@ -20392,10 +20427,7 @@ window.acctSignOut = async function () {
   // The iPhone widget's key leaves the phone with the account (account.js).
   try { window.Capacitor.Plugins.WidgetKey.clear(); } catch (e) {}
   pushRelink();
-  if (typeof renderGreeting === "function") renderGreeting();
-  _acctNote = "Signed out — everything stays on this device; sign back in anytime.";
-  if (state.view === "mybets") renderMyBets();
-  else if (state.view === "fantasy") renderFantasy();
+  acctLeave("You've been signed out. Everything stays on this device; sign back in anytime.");
 };
 
 /* Boot: adopt anything newer from the server shortly after first paint,
@@ -31565,6 +31597,8 @@ function buzzOnSettle(rows) {
     socFetch(true).then(msgBadge);
   }, 120000);
   tourMaybe();
+  // A sign-out that reloaded the page says so here (acctLeave).
+  acctLeftNote();
   // The avatar chip: initials for a signed-in account, never a fake name.
   const acctBtn = document.getElementById("nav-acct");
   if (acctBtn) {
@@ -31583,17 +31617,8 @@ function buzzOnSettle(rows) {
     // smaller error than the reverse.
     (async () => {
       try {
-        const u = await acctWho();
-        if (u && u.signed_in) {
-          acctChipPaint();
-        } else {
-          acctBtn.classList.add("nav-acct-out");
-          acctBtn.innerHTML =
-            `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/>
-               <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Sign in</span>`;
-          acctBtn.title = "Sign in or create an account";
-        }
+        await acctWho();
+        acctChipPaint();
       } catch (e) { /* the glyph on its own is the honest fallback */ }
     })();
   }
