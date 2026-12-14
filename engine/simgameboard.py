@@ -940,6 +940,9 @@ STATE_KEYS = ("at", "result", "played", "kept", "under_way", "left", "missing", 
               # the record's headline scores (engine/simrecord.scores): the sims' Brier beside ours on the same graded
               # picks, posted parlays and linked pairs — numbers only
               "score",
+              # who the sims run off his own nights and the positions whose stats lean (engine/simrecord.off_counts,
+              # 14 December 2026) — numbers only
+              "off",
               # what the pass held and why it played what it did (simgame_build.order, 2026-12-02): the games whose
               # inputs had only drifted, kept as they stand, and the games played by reason ({"new": 2, "drift": 1})
               "held", "why",

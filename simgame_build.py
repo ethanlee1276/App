@@ -563,6 +563,11 @@ def note_players(path, rosters: dict) -> None:
         pass
 
 
+def _off(rec: dict) -> dict:
+    """The record pass's `off` counts (engine/simrecord.off_counts) for a pass's note, {} when it has none."""
+    return {"off": rec["off"]} if (rec or {}).get("off") else {}
+
+
 def note_pass(path, **counts) -> None:
     """The pass's counts for the heartbeat (simgameboard.STATE), atomically. Never raises."""
     if not path:
@@ -595,6 +600,10 @@ def record_only(full_dir: Path, league: str, state) -> int:
         for key in ("learned", "score"):
             if graded.get(key) is not None:
                 prev[key] = graded[key]
+        if graded:
+            prev.pop("off", None)
+            if graded.get("off"):
+                prev["off"] = graded["off"]
         try:
             tmp = Path(state).with_name(Path(state).name + ".tmp")
             tmp.write_text(json.dumps(prev))
@@ -655,6 +664,11 @@ def record_pass(full_dir: Path, league: str = "nfl") -> dict:
         write(full_dir, SR.record_name(league), doc)
         counts["record"] = doc["summary"].get("games", 0)
         counts["score"] = SR.scores(doc["summary"])
+        # who the sims run off his own nights, and which positions' stats lean (engine/simrecord.off_counts, 14
+        # December 2026): numbers only, the names stay on the members' record
+        off = SR.off_counts(doc["summary"])
+        if off:
+            counts["off"] = off
         return counts
     except Exception as exc:                                  # noqa: BLE001
         print(f"  Sim Game: the record pass failed ({type(exc).__name__}: {exc})")
@@ -702,7 +716,7 @@ def main(argv=None) -> int:
         rec = record_pass(full_dir, league)
         print(f"  Sim Game: no {name} board with games — nothing to play")
         note_pass(state, result="no board", graded=rec.get("graded", 0), record=rec.get("record", 0),
-                  learned=rec.get("learned"), score=rec.get("score"))
+                  learned=rec.get("learned"), score=rec.get("score"), **_off(rec))
         return 0
     hockey = league == "nhl"
     hoops = league in ("nba", "cbb", "wnba")
@@ -727,7 +741,7 @@ def main(argv=None) -> int:
         rec = record_pass(full_dir, league)
         print(f"  Sim Game: no priced games on the board (removed {removed} old file(s))")
         note_pass(state, result="no games", removed=removed, graded=rec.get("graded", 0), record=rec.get("record", 0),
-                  learned=rec.get("learned"), score=rec.get("score"))
+                  learned=rec.get("learned"), score=rec.get("score"), **_off(rec))
         return 0
     engine = R if hockey else C if hoops else Dm if diamond else S
     # WHAT THE RECORD TAUGHT THE SIMS (engine/simfit, 2026-12-02): each learned stat's stretch, from the league's last
@@ -1040,7 +1054,7 @@ def main(argv=None) -> int:
               graded=rec.get("graded", 0), record=rec.get("record", 0), read_s=round(read_s, 1),
               game_s=round(sum(game_s) / len(game_s), 1) if game_s else None, next=nxt or None, new=new,
               moved=moved, cpu_s=round(time.process_time() - args.cpu0, 1), learned=rec.get("learned"),
-              score=rec.get("score"), held=held, why=why_n, read_parts=read_parts, budget=budget,
+              score=rec.get("score"), **_off(rec), held=held, why=why_n, read_parts=read_parts, budget=budget,
               outs=len(out_games), out_left=out_left, out_kept_n=len(set(out_kept)),
               **({"sits": sits_played, "sits_left": sits_left, "sits_files": sum(map(len, sits_now.values()))}
                  if league == "nfl" else {}),

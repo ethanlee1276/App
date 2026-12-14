@@ -401,6 +401,20 @@ def _sims(hb, now, ctx):
         if lg in ("nba", "cbb", "nhl") and v.get("zones") == "unmeasured":
             out.append(_problem(key, WARN, f"The {lg} sims' defence map has never been measured.",
                                 "engine/maintenance.maybe_sim_maps, engine/inventionfit"))
+        # WHO THE SIMS RUN OFF HIS OWN NIGHTS (14 December 2026; the owner, of a Lions passer the sims ran six times a
+        # game: "figure out where any other issues like that could be popping up for all sports"): the record's
+        # counts (engine/simrecord.off_counts), the names on the members' Sim Games record.
+        off = v.get("off") if isinstance(v.get("off"), dict) else {}
+        if off.get("players") or off.get("roles"):
+            bits = []
+            if off.get("players"):
+                bits.append(f"{off['players']} player{'s' if off['players'] != 1 else ''}' lines run off their own "
+                            "games over three or more of them")
+            if off.get("roles"):
+                bits.append(f"{off['roles']} position stat{'s' if off['roles'] != 1 else ''} lean off the real ones")
+            out.append(_problem(key, WARN, f"The {lg} sims: {' and '.join(bits)} (the Sim Games record names them).",
+                                "engine/simrecord.players_off and lean_by_role; the inputs (engine/simgameboard) "
+                                "or the engine"))
     return out
 
 

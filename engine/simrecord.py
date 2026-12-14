@@ -842,6 +842,126 @@ def summary(rows: list, league: str = "nfl") -> dict:
         out["defense"] = {"n": len(dfs), "expect": _mean([d["expect"] for d in dfs]),
                           "actual": _mean([d["actual"] for d in dfs]),
                           "abs_err": _mean([abs(d["expect"] - d["actual"]) for d in dfs])}
+    if players:
+        roles = lean_by_role(players)
+        if roles:
+            out["lean_by_role"] = roles
+        off = players_off(games)
+        if off:
+            out["players_off"] = off
+    return out
+
+
+#: WHERE THE SIMS RUN OFF A MAN'S OWN NIGHTS (14 December 2026). The owner: "there's been multiple Lions sim games
+#: where it's had Jared Goff at like 6 rush attempts with like 30 rushing yards. But if you look at any of his games,
+#: he's not running like that ... figure out where any other issues like that could be popping up for all sports".
+#: The record graded every player's range against his real line, and rolled the lines up by stat alone: a passer's
+#: carries counted in with every back's, so the stat read about right (the NFL's carries: 8.8% under the range and
+#: 9.5% over it on 147 lines, 14 December) while one kind of man could run far off his own. Two readings now:
+#:   * `lean_by_role`: each band stat's lean (real less simulated, the average) by position, read from ROLE_MIN_N lines;
+#:   * `players_off`: each man whose simulated line ran off his real one in OFF_MIN_GAMES graded games or more, by
+#:     at least his stat's OFF_FLOOR and OFF_SHARE of his line, and by OFF_Z of its own game-to-game spread.
+#: Numbers for the record (members') and counts for the heartbeat (`off_counts`); the live check says when there are
+#: any (engine/livecheck._sims). Nothing here moves a simulation.
+ROLE_MIN_N = 20
+OFF_MIN_GAMES = 3
+OFF_SHARE = 0.3
+OFF_Z = 2.0
+OFF_KEEP = 12
+#: The least gap worth a name, a stat at a time (about a third of a typical man's game-to-game spread).
+OFF_FLOOR = {"pass_att": 4.0, "pass_cmp": 3.0, "pass_yds": 30.0, "rush_att": 1.5, "rush_yds": 10.0, "targets": 1.5,
+             "receptions": 1.2, "rec_yds": 12.0, "sog": 0.8, "blocks": 0.6, "saves": 4.0, "shots_against": 4.0,
+             "toi": 2.5, "min": 4.0, "pts": 3.0, "reb": 1.5, "ast": 1.2, "total_bases": 0.6, "pa": 0.6, "outs": 2.0,
+             "strikeouts_pitched": 1.0}
+
+
+def _sim_of(p: dict):
+    """A graded line's simulated middle: its average, else its median."""
+    v = p.get("mean") if p.get("mean") is not None else p.get("p50")
+    try:
+        return None if v is None else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def lean_by_role(players: list) -> dict:
+    """``{stat: {position: {"n", "sim", "real", "lean"}}}`` over the graded lines of the band stats, a position read
+    from ROLE_MIN_N lines or more: the simulated and real averages and the real less the simulated."""
+    acc: dict = {}
+    for p in players or []:
+        st = p.get("stat")
+        sim = _sim_of(p)
+        if st not in OFF_FLOOR or sim is None:
+            continue
+        try:
+            real = float(p.get("actual"))
+        except (TypeError, ValueError):
+            continue
+        a = acc.setdefault(st, {}).setdefault(str(p.get("pos") or "?"), [0, 0.0, 0.0])
+        a[0] += 1
+        a[1] += sim
+        a[2] += real
+    out: dict = {}
+    for st, by in sorted(acc.items()):
+        rows = {pos: {"n": n, "sim": round(s / n, 2), "real": round(r / n, 2), "lean": round((r - s) / n, 2)}
+                for pos, (n, s, r) in sorted(by.items()) if n >= ROLE_MIN_N}
+        if rows:
+            out[st] = rows
+    return out
+
+
+def players_off(games: list) -> list:
+    """The men the sims run off: ``[{"name", "pos", "stat", "games", "sim", "real", "lean", "z", "last"}]``, the
+    largest by its spread first, OFF_KEEP of them (see OFF_FLOOR)."""
+    acc: dict = {}
+    for r in games or []:
+        for p in r.get("players") or []:
+            st, sim = p.get("stat"), _sim_of(p)
+            if st not in OFF_FLOOR or sim is None or not p.get("name"):
+                continue
+            try:
+                real = float(p.get("actual"))
+            except (TypeError, ValueError):
+                continue
+            a = acc.setdefault((name_key(p["name"]), st), {"name": p["name"], "pos": p.get("pos"), "d": [],
+                                                           "sim": [], "real": [], "last": ""})
+            a["d"].append(real - sim)
+            a["sim"].append(sim)
+            a["real"].append(real)
+            a["last"] = max(a["last"], str(r.get("date") or ""))
+    out = []
+    for (_k, st), a in acc.items():
+        n = len(a["d"])
+        if n < OFF_MIN_GAMES:
+            continue
+        lean = sum(a["d"]) / n
+        sim, real = sum(a["sim"]) / n, sum(a["real"]) / n
+        floor = OFF_FLOOR[st]
+        sd = max((sum((d - lean) ** 2 for d in a["d"]) / (n - 1)) ** 0.5, floor / 2.0)
+        z = lean / (sd / n ** 0.5)
+        if abs(lean) < floor or abs(lean) < OFF_SHARE * max(abs(sim), abs(real), floor) or abs(z) < OFF_Z:
+            continue
+        out.append({"name": a["name"], "pos": a["pos"], "stat": st, "games": n, "sim": round(sim, 2),
+                    "real": round(real, 2), "lean": round(lean, 2), "z": round(z, 2), "last": a["last"]})
+    out.sort(key=lambda x: (-abs(x["z"]), x["name"], x["stat"]))
+    return out[:OFF_KEEP]
+
+
+def off_counts(summary_doc: dict | None) -> dict:
+    """For the heartbeat, numbers only: how many men the sims run off (`players_off`) and how many positions' stats
+    lean past their floor by OFF_SHARE of the line (`lean_by_role`). {} when neither has any."""
+    s = summary_doc or {}
+    roles = 0
+    for st, by in (s.get("lean_by_role") or {}).items():
+        floor = OFF_FLOOR.get(st, 0.0)
+        for row in by.values():
+            if abs(row["lean"]) >= max(floor / 2.0, OFF_SHARE * max(abs(row["sim"]), abs(row["real"]))):
+                roles += 1
+    out = {}
+    if s.get("players_off"):
+        out["players"] = len(s["players_off"])
+    if roles:
+        out["roles"] = roles
     return out
 
 
