@@ -66,7 +66,7 @@ DEFAULT_STAT = {
 }
 #: The summed markets, and their parts as the box score stores them.
 SUMS = {"pra": ("pts", "reb", "ast"), "pts_reb": ("pts", "reb"), "pts_ast": ("pts", "ast"),
-        "reb_ast": ("reb", "ast"), "rush_rec_yds": ("rush_yds", "rec_yds"),
+        "reb_ast": ("reb", "ast"), "stl_blk": ("stl", "blk"), "rush_rec_yds": ("rush_yds", "rec_yds"),
         "pass_rush_yds": ("pass_yds", "rush_yds", "rec_yds")}
 #: A yes-or-no market is a read's last choice: a count says more.
 YES_NO = ("anytime_td", "anytime_goal", "first_td", "first_basket")
@@ -84,6 +84,8 @@ STAT_WORDS = {
     "pts_reb": ("point and rebound", "points and rebounds"), "pts_ast": ("point and assist", "points and assists"),
     "reb_ast": ("rebound and assist", "rebounds and assists"), "stl": ("steal", "steals"),
     "blk": ("block", "blocks"), "tov": ("turnover", "turnovers"),
+    "fgm": ("field goal", "field goals"), "ftm": ("free throw", "free throws"),
+    "stl_blk": ("steal or block", "steals and blocks"),
     "sog": ("shot on goal", "shots on goal"), "points": ("point", "points"), "goals": ("goal", "goals"),
     "assists": ("assist", "assists"), "saves": ("save", "saves"), "anytime_goal": ("goal", "goals"),
     "hits": ("hit", "hits"), "total_bases": ("total base", "total bases"), "strikeouts": ("strikeout",

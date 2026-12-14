@@ -338,7 +338,7 @@ BASEBALL_SHELVES = (
 #: _shelf_auc asks likely.rank_auc with the sport, so a WNBA shelf shows
 #: the WNBA's own fitted figure and an NBA one the NBA's, or nothing.
 HOOPS_SHELVES = (
-    ("scoring", "Points", ("pts", "pra", "pts_reb", "pts_ast"),
+    ("scoring", "Points", ("pts", "pra", "pts_reb", "pts_ast", "fgm", "ftm"),
      "Scoring volume — points alone and the combos with points in them, "
      "PRA the one the books headline."),
     ("glass", "Rebounds & assists", ("reb", "ast", "reb_ast"),
@@ -347,7 +347,7 @@ HOOPS_SHELVES = (
     ("threes", "Three-pointers", ("fg3m",),
      "Makes from deep — the highest-variance market on this board, "
      "and labelled by its own measurement rather than the shelf above."),
-    ("counts", "Steals, blocks & turnovers", ("stl", "blk", "tov"),
+    ("counts", "Steals, blocks & turnovers", ("stl", "blk", "tov", "stl_blk"),
      "The low counts: one more steal, block or turnover decides the bet, "
      "so they shelve apart from the volume markets."),
 )

@@ -114,6 +114,7 @@ TRACKER_LABELS = {
     "pts_reb": "Pts + Reb", "pts_ast": "Pts + Ast", "reb_ast": "Reb + Ast",
     "double_double": "Double-Double", "triple_double": "Triple-Double",
     "stl": "Steals", "blk": "Blocks", "tov": "Turnovers",
+    "fgm": "Field Goals Made", "ftm": "Free Throws Made", "stl_blk": "Steals + Blocks",
 }
 
 

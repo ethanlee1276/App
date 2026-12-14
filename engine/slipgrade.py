@@ -80,6 +80,7 @@ MARKETS = (
     "kick_pts", "fg_made", "tackles_ast",
     # basketball (NBA, WNBA)
     "pts", "reb", "ast", "pra", "pts_reb", "pts_ast", "reb_ast", "fg3m", "stl", "blk", "tov",
+    "fgm", "ftm", "stl_blk",
     # baseball
     "hits", "total_bases", "home_runs", "strikeouts", "outs",
     # hockey
@@ -101,7 +102,8 @@ MARKET_WORDS = {
     "fg_made": "field goals", "tackles_ast": "tackles + assists", "pts": "points", "reb": "rebounds",
     "ast": "assists", "pra": "pts + reb + ast", "pts_reb": "pts + reb", "pts_ast": "pts + ast",
     "reb_ast": "reb + ast", "fg3m": "threes", "stl": "steals", "blk": "blocks",
-    "tov": "turnovers", "hits": "hits", "total_bases": "total bases",
+    "tov": "turnovers", "fgm": "field goals made", "ftm": "free throws made", "stl_blk": "steals + blocks",
+    "hits": "hits", "total_bases": "total bases",
     "home_runs": "home runs", "strikeouts": "strikeouts", "outs": "outs", "sog": "shots on goal",
     "points": "points", "goals": "goals", "assists": "assists", "blocks": "blocks", "saves": "saves",
     "fight_distance": "goes the distance", "fight_rounds": "rounds", "fight_round": "ends in round",
@@ -178,7 +180,7 @@ For every leg of the ticket give:
   rush_att, rec_yds, receptions, rush_rec_yds, pass_rush_yds, anytime_td, kick_pts, fg_made, tackles_ast.
   Basketball: pts, reb, ast, pra (points+rebounds+assists), pts_reb (points+rebounds), pts_ast
   (points+assists), reb_ast (rebounds+assists), fg3m (made threes), stl (steals), blk (blocks),
-  tov (turnovers). Baseball: hits,
+  tov (turnovers), fgm (field goals made), ftm (free throws made), stl_blk (steals + blocks). Baseball: hits,
   total_bases, home_runs, strikeouts (a pitcher's), outs. Hockey: sog (shots on goal), points, goals,
   assists, blocks, anytime_goal, saves. Game lines: moneyline, spread, total. UFC: moneyline (a fighter
   to win), fight_distance (the fight goes the distance), fight_rounds (total rounds), fight_round (the

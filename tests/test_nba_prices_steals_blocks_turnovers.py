@@ -273,7 +273,8 @@ def test_every_reader_knows_the_three_by_name():
         assert slipread.LEAGUES_FOR[m] == ("nba", "wnba", "cbb"), m
     assert [markets.label(m) for m in COUNTS] == ["Steals", "Blocks", "Turnovers"]
     shelf = {s[0]: s[2] for s in boards.HOOPS_SHELVES}
-    assert shelf["counts"] == COUNTS
+    # 14 December 2026: steals + blocks, a market on trial, shelves beside them (engine/livebar.WIRED).
+    assert shelf["counts"] == COUNTS + ("stl_blk",)
     src = (ROOT / "engine" / "slipgrade.py").read_text(encoding="utf-8")
     assert "stl (steals), blk (blocks)," in src and "tov (turnovers)" in src
     for js, needle in (("slip.js", 'stl: "Steals", blk: "Blocks", tov: "Turnovers"'),

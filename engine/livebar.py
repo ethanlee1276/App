@@ -58,9 +58,12 @@ REGISTERED.update({k: TRIAL_SINCE for k in sorted(TRIAL)})
 #: THE MARKETS ON TRIAL THAT EVERY TABLE DOWNSTREAM KNOWS: the parlay builder's families, tiers and clash rules (a
 #: steals + blocks under beside a steals under is one bet twice), the over/under page's parts, the live tracker and
 #: the slip reader. A pass admits only a market named here; one that passes before it is wired waits, said so on the
-#: read (`report`), rather than reach a ticket whose rules have never heard of it. Empty on 14 December 2026: no
-#: verdict can come before 150 decided rows, and the wiring is its own change.
-WIRED: frozenset = frozenset()
+#: read (`report`), rather than reach a ticket whose rules have never heard of it. All three since 14 December 2026,
+#: the night they were registered (tests/test_the_nba_trial_markets_are_wired_before_they_are_admitted.py): the
+#: parlay families, tiers and refused pairs (engine/parlays), Most Likely's shelves (engine/boards), the over/under
+#: page's parts (engine/overunder), the live tracker (engine/livepicks, proplive, sliplive), the slip reader and
+#: grader (engine/slipread, slipgrade), the report's words (engine/reportgrade) and the looser-gates book (ledger).
+WIRED: frozenset = TRIAL
 #: ONE SIDE OF A FAMILY OF MARKETS, READ AS ONE TEST: the key its verdict is kept under, its league, its markets, the
 #: side (the gap log's ``side``) and the first game day it reads.
 #:

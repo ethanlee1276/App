@@ -99,7 +99,8 @@ FOOTBALL_LOGS = {
 HOOPS_LOGS = {"pts": (("pts",),), "reb": (("reb",),), "ast": (("ast",),), "fg3m": (("fg3m",),),
               "pra": (("pts", "reb", "ast"),), "pts_reb": (("pts", "reb"),),
               "pts_ast": (("pts", "ast"),), "reb_ast": (("reb", "ast"),),
-              "stl": (("stl",),), "blk": (("blk",),), "tov": (("tov",),)}
+              "stl": (("stl",),), "blk": (("blk",),), "tov": (("tov",),),
+              "fgm": (("fgm",),), "ftm": (("ftm",),), "stl_blk": (("stl", "blk"),)}
 HOCKEY_MARKETS = ("sog", "points", "goals", "assists", "blocks", "saves", "anytime_goal")
 BASEBALL_LOGS = {"hits": (("hits",),), "total_bases": (("total_bases",),), "home_runs": (("home_runs",),),
                  "strikeouts": (("strikeouts",),), "outs": (("outs",),)}

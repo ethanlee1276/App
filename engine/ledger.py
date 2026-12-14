@@ -3062,6 +3062,7 @@ NEAR_PROP_MARKETS = frozenset({
     "receptions", "rec_yds", "rush_yds", "rush_att", "pass_yds", "pass_att", "pass_cmp", "pass_td", "pass_int",
     "rush_rec_yds", "tackles_ast", "kick_pts",
     "pts", "reb", "ast", "fg3m", "stl", "blk", "reb_ast", "pra", "pts_reb", "pts_ast",
+    "fgm", "ftm", "stl_blk",
     "sog", "points", "assists", "goals", "saves", "blocks"})
 #: How far below break-even a prop's value per unit may sit and still count as a near-miss: three cents a unit, about
 #: a point and a half of chance at an even price.

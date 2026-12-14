@@ -103,6 +103,7 @@
     pts: "Points", reb: "Rebounds", ast: "Assists", pra: "Pts + Reb + Ast", fg3m: "Threes",
     pts_reb: "Pts + Reb", pts_ast: "Pts + Ast", reb_ast: "Reb + Ast",
     stl: "Steals", blk: "Blocks", tov: "Turnovers",
+    fgm: "FG Made", ftm: "FT Made", stl_blk: "Steals + Blocks",
     hits: "Hits", total_bases: "Total Bases", home_runs: "Home Runs", strikeouts: "Strikeouts",
     outs: "Outs", sog: "Shots on Goal", points: "Points", goals: "Goals", assists: "Assists",
     blocks: "Blocks", saves: "Saves",

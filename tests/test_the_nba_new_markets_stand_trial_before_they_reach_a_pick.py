@@ -15,7 +15,8 @@ Pinned here:
     them) and hands them to the shadow book's gap log, which journals them unranked;
   * each is its own forward test (engine/livebar): 150 decided rows at the board's floor and under its price cap,
     their hit rate past their prices' break-even with the interval clear of zero; a pass admits it once every table
-    downstream knows it (`livebar.WIRED`, empty tonight), a fail keeps it off and stops its pull;
+    downstream knows it (`livebar.WIRED`, all three since the night they were registered), a fail keeps it off and
+    stops its pull;
   * a journaled steals + blocks settles off both parts of his box, and a game missing a part is not graded short.
 
 Run directly: `python3 tests/test_the_nba_new_markets_stand_trial_before_they_reach_a_pick.py`
@@ -235,9 +236,10 @@ def test_each_is_priced_as_a_count_and_the_edge_gate_holds_it_on_trial():
     _kept({"nba:stl_blk": {"state": "pass", "words": "passes", "at": "2026-12-30"}})
     keep_wired = LB.WIRED
     try:
-        assert LB.WIRED == frozenset(), "nothing is wired on the first night"
+        assert LB.WIRED == LB.TRIAL, "all three wired the night they were registered"
+        LB.WIRED = frozenset()
         assert LB.admitted("nba", "stl_blk") and LB.on_trial("nba", "stl_blk"), "passed, not wired: held"
-        LB.WIRED = frozenset({("nba", "stl_blk")})
+        LB.WIRED = keep_wired
         assert not LB.on_trial("nba", "stl_blk") and LB.on_trial("nba", "fgm")
         r2 = pipeline.evaluate_prop(_prop("stl_blk", [2.0] * 15, line=1.5))
         assert r2["p_final"] == r["p_final"], "the trial never moves a number"
@@ -379,18 +381,19 @@ def test_each_market_is_its_own_forward_test_from_the_fifteenth():
         assert kept["nba:fgm"]["state"] == "fail", kept["nba:fgm"]
         assert kept["nba:ftm"]["state"] == "waiting" and "40 of 150" in kept["nba:ftm"]["words"], kept["nba:ftm"]
         LB._CACHE.update(mtime=None, doc={})
-        assert LB.on_trial("nba", "stl_blk") and LB.on_trial("nba", "fgm") and LB.on_trial("nba", "ftm"), \
-            "a pass waits for the wiring (LB.WIRED)"
         assert LB.failed("nba", "fgm") and oa._late_props("nba", oa.SPORT_CONFIG["nba"]) == {
             "player_frees_made": "ftm", "player_blocks_steals": "stl_blk"}
+        # Wired (all three are): the pass admits, the fail never does, the one still waiting stays on trial.
+        assert not LB.on_trial("nba", "stl_blk") and LB.on_trial("nba", "fgm") and LB.on_trial("nba", "ftm")
+        assert likely.rankable("stl_blk", "nba") and not likely.rankable("fgm", "nba")
         lines = "\n".join(LB.report(c))
         assert "H24 nba stl_blk (rows from 2026-12-15): pass" in lines and "H24 nba fgm (rows from 2026-12-15): fail" in lines
-        assert "held: not yet wired" in lines
-        keep_wired, LB.WIRED = LB.WIRED, frozenset({("nba", "stl_blk"), ("nba", "fgm")})
+        assert "held: not yet wired" not in lines
+        # A pass before the wiring waits, and says so on the read.
+        keep_wired, LB.WIRED = LB.WIRED, frozenset()
         try:
-            assert not LB.on_trial("nba", "stl_blk") and LB.on_trial("nba", "fgm"), "wired: the pass admits, the fail never"
-            assert likely.rankable("stl_blk", "nba") and not likely.rankable("fgm", "nba")
-            assert "held: not yet wired" not in "\n".join(LB.report(c))
+            assert LB.on_trial("nba", "stl_blk"), "a pass waits for the wiring (LB.WIRED)"
+            assert "held: not yet wired" in "\n".join(LB.report(c))
         finally:
             LB.WIRED = keep_wired
     finally:

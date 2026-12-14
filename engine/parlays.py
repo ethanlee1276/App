@@ -433,6 +433,9 @@ FAMILY = {
     "fg3m": "three", "stl": "stops", "blk": "stops",
     # A turnover competes with nothing else a slip carries (2026-10-14).
     "tov": "giveaway",
+    # The NBA's markets on trial (14 December 2026, engine/livebar.TRIAL): field goals and free throws made are his
+    # scoring, steals + blocks his stops.
+    "fgm": "score", "ftm": "score", "stl_blk": "stops",
     # Hockey: shots, the scoring chain (a goal is a point for up to three
     # skaters), blocks and the goalie's saves.
     "sog": "nhlshot", "points": "nhlpoint", "assists": "nhlpoint",
@@ -451,6 +454,7 @@ TIER = {
     "pass_rush_yds": 2, "rush_rec_yds": 2, "kick_pts": 1, "tackles_ast": 1, "fg_made": 3,
     "strikeouts": 1, "outs": 1, "total_bases": 2, "hits": 2, "home_runs": 3,
     "reb": 1, "ast": 1, "pra": 1, "pts": 2, "fg3m": 3, "stl": 3, "blk": 3, "tov": 3,
+    "fgm": 2, "ftm": 3, "stl_blk": 3,
     "pts_reb": 1, "pts_ast": 1, "reb_ast": 1,
     "sog": 1, "saves": 1, "blocks": 2, "points": 2, "assists": 2, "goals": 3, "anytime_goal": 3,
     # Sides and totals are the most modelable markets on the board and the
@@ -466,7 +470,9 @@ HITTER_FAMILIES = {"bat"}
 # slates carry a `volatility` field, but a leg missing it must not slip
 # through — the whole point of the ban is that these are the legs that turn a
 # process into a lottery ticket.
-EXTREME_MARKETS = {"anytime_td", "home_runs", "fg3m", "stl", "blk", "tov", "goals", "anytime_goal"}
+EXTREME_MARKETS = {"anytime_td", "home_runs", "fg3m", "stl", "blk", "tov", "goals", "anytime_goal",
+                   # The NBA's markets on trial (14 December 2026): the two low counts.
+                   "ftm", "stl_blk"}
 #: TWO LEGS A BOOK WILL NOT TAKE ON ONE TICKET (8 December 2026). Each row: the two legs as (market, side), the books
 #: that refuse them (None: every book), whether they clash only inside one game, and the words a card says. Every
 #: place a ticket is built, suggested or checked asks `books_refuse` (every book refuses: none is built or
@@ -481,8 +487,13 @@ EXTREME_MARKETS = {"anytime_td", "home_runs", "fg3m", "stl", "blk", "tov", "goal
 REFUSED_PAIRS = (
     (("stl", "under"), ("blk", "under"), None, False, "a steals under and a blocks under"),
     (("ast", "over"), ("stl", "under"), frozenset({"draftkings"}), True, "an over on assists beside an under on steals"),
+    # Steals + blocks (a market on trial, 14 December 2026) is the two at once: its under beside either one's, or
+    # beside another, is the pair the books refuse.
+    (("stl_blk", "under"), ("stl", "under"), None, False, "a steals + blocks under beside a steals under"),
+    (("stl_blk", "under"), ("blk", "under"), None, False, "a steals + blocks under beside a blocks under"),
+    (("stl_blk", "under"), ("stl_blk", "under"), None, False, "two steals + blocks unders"),
 )
-NO_UNDER_PAIR = frozenset({"stl", "blk"})
+NO_UNDER_PAIR = frozenset({"stl", "blk", "stl_blk"})
 #: A book's key as REFUSED_PAIRS and the quote index file it ("DraftKings", "draft_kings" and "DK" are one book).
 BOOK_SHORT = {"dk": "draftkings", "fd": "fanduel"}
 HOCKEY_SCORING = {"nhlpoint", "nhlgoal"}
@@ -828,7 +839,7 @@ def _one_game(a: dict, b: dict) -> bool:
 #: gameparlays.pair_link); a reader's builder can, and the books' marks say it (gameparlays.main_books).
 SAME_PLAYER_UNDERS = "two unders on one player (an NBA rule since October 2026)"
 HOOPS_PROP_MARKETS = frozenset({"pts", "reb", "ast", "fg3m", "pra", "pts_reb", "pts_ast", "reb_ast", "stl", "blk",
-                                "tov"})
+                                "tov", "fgm", "ftm", "stl_blk"})
 
 
 def _same_player_unders(a: dict, b: dict) -> bool:

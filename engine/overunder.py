@@ -129,9 +129,14 @@ PARTS = {
     "rush_rec_yds": ("rush", "rec"), "pass_rush_yds": ("pass", "rush"),
     "kick_pts": ("kick",), "fg_made": ("kick",),
     "tackles_ast": ("tackles",), "tackles_solo": ("tackles",),
-    "pts": ("pts2", "fg3"), "fg3m": ("fg3",), "reb": ("reb",), "ast": ("ast",),
-    "pra": ("pts2", "fg3", "reb", "ast"), "pts_reb": ("pts2", "fg3", "reb"), "pts_ast": ("pts2", "fg3", "ast"),
+    # A point's three makings since 14 December 2026: two-point makes, threes, and free throws ("ft"), so field goals
+    # made sit inside points as threes do, and free throws made too (the NBA's markets on trial). Every pair of the
+    # markets before them relates as it did: "ft" joins each market holding points, and none of them alone.
+    "pts": ("pts2", "fg3", "ft"), "fg3m": ("fg3",), "reb": ("reb",), "ast": ("ast",),
+    "pra": ("pts2", "fg3", "ft", "reb", "ast"), "pts_reb": ("pts2", "fg3", "ft", "reb"),
+    "pts_ast": ("pts2", "fg3", "ft", "ast"),
     "reb_ast": ("reb", "ast"), "stl": ("stl",), "blk": ("blk",), "stocks": ("stl", "blk"), "tov": ("tov",),
+    "fgm": ("pts2", "fg3"), "ftm": ("ft",), "stl_blk": ("stl", "blk"),
     "goals": ("goals",), "assists": ("assists",), "points": ("goals", "assists"), "sog": ("sog",),
     "shots": ("sog",), "blocks": ("blocks",), "saves": ("saves",),
     "hits": ("h",), "home_runs": ("xb",), "total_bases": ("h", "xb"), "runs": ("r",), "rbis": ("rbi",),

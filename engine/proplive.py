@@ -84,6 +84,8 @@ FALLBACK_D = {
     "pts": 2.1, "reb": 1.1, "ast": 1.15, "fg3m": 1.0, "pra": 2.0,
     "pts_reb": 1.9, "pts_ast": 1.9, "reb_ast": 1.2,
     "stl": 1.0, "blk": 1.2, "tov": 1.0,
+    # the NBA's markets on trial (14 December 2026): makes close to Poisson, free throws clumpier
+    "fgm": 1.1, "ftm": 1.5, "stl_blk": 1.1,
     # hockey
     "sog": 1.0, "points": 1.0, "goals": 1.0, "assists": 1.0, "blocks": 1.1,
     "saves": 1.4, "anytime_goal": 1.0,

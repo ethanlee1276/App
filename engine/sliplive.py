@@ -83,6 +83,7 @@ BOX_STAT = {
     "pts": ("pts",), "reb": ("reb",), "ast": ("ast",), "fg3m": ("fg3m",),
     "pra": ("pts", "reb", "ast"), "pts_reb": ("pts", "reb"), "pts_ast": ("pts", "ast"),
     "reb_ast": ("reb", "ast"), "stl": ("stl",), "blk": ("blk",), "tov": ("tov",),
+    "fgm": ("fgm",), "ftm": ("ftm",), "stl_blk": ("stl", "blk"),
     # Hockey: engine/sources/nhldata.parse_boxscore's keys. A goalie's
     # saves are his own row's.
     "sog": ("sog",), "points": ("points",), "goals": ("goals",), "assists": ("assists",),

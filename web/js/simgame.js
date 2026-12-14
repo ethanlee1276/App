@@ -3282,7 +3282,8 @@
      scorer's leg is a yes or a no there. */
   const SLIP_MARKETS = new Set(["pass_yds", "pass_td", "pass_att", "pass_cmp", "pass_int", "rush_yds", "rush_att",
     "rec_yds", "receptions", "rush_rec_yds", "pass_rush_yds", "anytime_td", "pts", "reb", "ast", "pra", "pts_reb",
-    "pts_ast", "reb_ast", "fg3m", "stl", "blk", "tov", "hits", "total_bases", "home_runs", "strikeouts", "outs", "sog",
+    "pts_ast", "reb_ast", "fg3m", "stl", "blk", "tov", "fgm", "ftm", "stl_blk", "hits", "total_bases", "home_runs",
+    "strikeouts", "outs", "sog",
     "points", "goals", "assists", "blocks", "anytime_goal", "saves", "moneyline", "spread", "total"]);
   const myBets = () => (typeof mbLoad === "function" && typeof mbSave === "function" ? { load: mbLoad, save: mbSave } : null);
   const keyOf = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return `sg${h.toString(36)}`; };
