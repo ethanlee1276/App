@@ -555,6 +555,29 @@ def one_play_leg(sport: str, leg: dict) -> bool:
         return False
 
 
+#: THE RECORD KEEPS IT OFF THE TICKETS, AND BEHIND ON A REPORT'S CARD (14 December 2026; the owner, of the NBA's game
+#: reports and parlays: "we do a lot of under assists and under rebounds that are not hitting"). Of every NBA report
+#: pick since 15 November, the rebounds-plus-assists unders went 15-26 (37%, -1.51u on 41 picks: the worst market and
+#: side the reports post, where their other picks hit 66%); as game parlay legs that market hit 14 of 30 where we said
+#: 55%; and on the whole Most Likely book its unders hit 56.5% where we said 57.5% (649, -1.3%). So in the NBA an under
+#: on rebounds plus assists rides no ticket (`off_parlays`) and goes behind every other bet on a report's card
+#: (gamereport._card_doubted). An assists under alone is kept: those hit 64.7% where we said 59.9% (320, +5.7%), the
+#: best side of any NBA market on the book. (market, side). Switch: QB_RECORD_OFF_LEGS=off.
+RECORD_OFF_LEGS = {"nba": (("reb_ast", "UNDER"),)}
+
+
+def record_off_leg(sport: str, leg: dict) -> bool:
+    """True for a leg RECORD_OFF_LEGS keeps off the tickets. Never raises."""
+    try:
+        if os.environ.get("QB_RECORD_OFF_LEGS", "on").strip().lower() in ("off", "0", "no", "false"):
+            return False
+        side = str(leg.get("side") or "").upper()
+        side = "OVER" if side in ("OVER",) + _YES else "UNDER" if side in ("UNDER", "NO", "N") else side
+        return (str(leg.get("market") or "").lower(), side) in RECORD_OFF_LEGS.get(str(sport or "").lower(), ())
+    except (TypeError, ValueError, AttributeError):
+        return False
+
+
 #: A QUARTERBACK'S PASS-ATTEMPT OVER RIDES NO TICKET (step AAQ, 21 November 2026; Ethan:
 #: "dial in the 3-leg parlays ... look at all the data"). On the record of every settled
 #: Most Likely pick, an NFL quarterback's pass-attempt over that we and the book both
@@ -706,7 +729,8 @@ OFF_PARLAY_WORDS = {"qb_rush_over": "a quarterback's rushing over that leans on 
                     "backup_back": "a backup running back's yardage",
                     "new_qb": "a pass catcher behind a new starting quarterback with too few passes to rate",
                     "one_play": "a prop one play settles (over 1.5 rebounds, over 0.5 threes, under 0.5 blocks)",
-                    "qb_volume_over": "a quarterback's pass-attempt over"}
+                    "qb_volume_over": "a quarterback's pass-attempt over",
+                    "record_off": "a leg the record keeps off the tickets (an NBA under on rebounds plus assists)"}
 
 
 def _lead_carry(reads: dict | None) -> dict:
@@ -756,6 +780,9 @@ def off_parlays(sport: str, leg: dict, reads: dict | None = None, lead: dict | N
     # An NBA prop one play settles (ONE_PLAY_LEGS, step AAM).
     if one_play_leg(sport, leg):
         return "one_play"
+    # A market and side the record keeps off (RECORD_OFF_LEGS, 14 December 2026).
+    if record_off_leg(sport, leg):
+        return "record_off"
     if sport not in OFF_PARLAY_SPORTS:
         return ""
     # A quarterback's pass-attempt over (QB_VOLUME_LEGS, step AAQ).

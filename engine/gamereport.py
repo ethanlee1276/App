@@ -4693,7 +4693,8 @@ def _card_doubted(sport: str, r: dict) -> bool:
     from .twoleg import _fair_line_of
     # Each reader below never raises (one_play_leg, qb_volume_leg, book_fair, _fair_line_of, _f).
     # A quarterback's pass-attempt over goes behind too (gameparlays.QB_VOLUME_LEGS, step AAQ).
-    if _gp.one_play_leg(sport, r) or _gp.qb_volume_leg(sport, r):
+    # An NBA under on rebounds plus assists too (gameparlays.RECORD_OFF_LEGS, 14 December 2026).
+    if _gp.one_play_leg(sport, r) or _gp.qb_volume_leg(sport, r) or _gp.record_off_leg(sport, r):
         return True
     if str(sport or "").lower() not in CARD_DOUBT_SPORTS:
         return False
