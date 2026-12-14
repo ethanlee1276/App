@@ -576,3 +576,6 @@ why we are not offering other picks too not just take those picks off the game r
   from 15 December (150 decided rows, the interval clear of their prices). A pass admits the unders alone, main line
   or rung, to Most Likely and from there to the tickets and reports where a leg clears its floor; the overs stay under
   the bar. Nothing changes until a pass; `homecheck.py livebar` reads where it stands
+* `43f40b68`: The board's prop menu counts, market by market, the players the books quoted on both sides and on one
+  side only, so where the threes stop reads from the public board after the next NBA build (counts, never a number
+  or a price)
