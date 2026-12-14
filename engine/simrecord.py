@@ -846,9 +846,13 @@ def summary(rows: list, league: str = "nfl") -> dict:
         roles = lean_by_role(players)
         if roles:
             out["lean_by_role"] = roles
-        off = players_off(games)
+        off = _players_off_all(games)
         if off:
-            out["players_off"] = off
+            out["players_off"] = off[:OFF_KEEP]
+            # how many in all, past the OFF_KEEP named, and each stat's split (`off_by_stat`): what the heartbeat can
+            # carry without a name (`off_counts`)
+            out["players_off_n"] = len(off)
+            out["players_off_by_stat"] = off_by_stat(off)
     return out
 
 
@@ -913,6 +917,26 @@ def lean_by_role(players: list) -> dict:
 def players_off(games: list) -> list:
     """The men the sims run off: ``[{"name", "pos", "stat", "games", "sim", "real", "lean", "z", "last"}]``, the
     largest by its spread first, OFF_KEEP of them (see OFF_FLOOR)."""
+    return _players_off_all(games)[:OFF_KEEP]
+
+
+def off_by_stat(off: list) -> dict:
+    """``{stat: {"low": n, "high": n}}`` over the men the sims run off: ``low`` where the sims' line sat under his real
+    one (the lean real less simulated above zero), ``high`` over it.
+
+    A COUNT THAT CAN SAY WHERE (14 December 2026). The heartbeat's first reading had hockey and college basketball at
+    twelve men off each, OFF_KEEP's twelve: how many more, and in which stat, only the members' record could say."""
+    out: dict = {}
+    for row in off or []:
+        st = str(row.get("stat") or "?")
+        side = "low" if float(row.get("lean") or 0.0) > 0 else "high"
+        e = out.setdefault(st, {"low": 0, "high": 0})
+        e[side] += 1
+    return dict(sorted(out.items()))
+
+
+def _players_off_all(games: list) -> list:
+    """Every man the sims run off (`players_off`), the largest by its spread first, none left out."""
     acc: dict = {}
     for r in games or []:
         for p in r.get("players") or []:
@@ -944,7 +968,7 @@ def players_off(games: list) -> list:
         out.append({"name": a["name"], "pos": a["pos"], "stat": st, "games": n, "sim": round(sim, 2),
                     "real": round(real, 2), "lean": round(lean, 2), "z": round(z, 2), "last": a["last"]})
     out.sort(key=lambda x: (-abs(x["z"]), x["name"], x["stat"]))
-    return out[:OFF_KEEP]
+    return out
 
 
 def off_counts(summary_doc: dict | None) -> dict:
@@ -959,7 +983,16 @@ def off_counts(summary_doc: dict | None) -> dict:
                 roles += 1
     out = {}
     if s.get("players_off"):
-        out["players"] = len(s["players_off"])
+        try:
+            found = int(s.get("players_off_n") or 0)
+        except (TypeError, ValueError):
+            found = 0
+        out["players"] = max(found, len(s["players_off"]))
+        by = s.get("players_off_by_stat")
+        if isinstance(by, dict) and by:
+            # each stat's men, under and over their real lines: a count, never a name
+            out["by_stat"] = {str(st): {"low": int((v or {}).get("low") or 0), "high": int((v or {}).get("high") or 0)}
+                              for st, v in sorted(by.items()) if isinstance(v, dict)}
     if roles:
         out["roles"] = roles
     return out

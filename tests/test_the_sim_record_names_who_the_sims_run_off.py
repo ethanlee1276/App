@@ -68,7 +68,7 @@ def test_the_summary_carries_both_and_the_heartbeat_gets_numbers_only():
     s = SR.summary(_games(n=24), "nfl")
     assert s["players_off"][0]["name"] == "Pocket Passer" and "rush_att" in s["lean_by_role"]
     counts = SR.off_counts(s)
-    assert counts == {"players": 1, "roles": 1}, counts
+    assert counts == {"players": 1, "roles": 1, "by_stat": {"rush_att": {"low": 0, "high": 1}}}, counts
     assert "Pocket" not in repr(counts)
     assert SR.off_counts(SR.summary(_games(n=24, passer=(2.0, (2, 2, 2, 2))), "nfl")) == {}
 

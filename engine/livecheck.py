@@ -410,6 +410,13 @@ def _sims(hb, now, ctx):
             if off.get("players"):
                 bits.append(f"{off['players']} player{'s' if off['players'] != 1 else ''}' lines run off their own "
                             "games over three or more of them")
+                # which stats, the most first (simrecord.off_by_stat): under = the sims' line below the real one
+                by = off.get("by_stat") if isinstance(off.get("by_stat"), dict) else {}
+                most = sorted(((st, d) for st, d in by.items() if isinstance(d, dict)),
+                              key=lambda sd: (-(int(sd[1].get("low") or 0) + int(sd[1].get("high") or 0)), sd[0]))[:3]
+                if most:
+                    bits[-1] += " (" + "; ".join(f"{st}: {int(d.get('low') or 0)} under, {int(d.get('high') or 0)} over"
+                                                  for st, d in most) + ")"
             if off.get("roles"):
                 bits.append(f"{off['roles']} position stat{'s' if off['roles'] != 1 else ''} lean off the real ones")
             out.append(_problem(key, WARN, f"The {lg} sims: {' and '.join(bits)} (the Sim Games record names them).",
