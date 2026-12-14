@@ -51,7 +51,9 @@ def test_the_counts_dict_is_merged_not_replaced():
 
 def test_props_built_is_still_written_before_it():
     src = _src("nba_build.py")
-    assert 'out["counts"]["props_built"] = len(slate.props)' in src
+    # 14 December 2026: the NBA's markets on trial, bought near tip only, are not counted as built (hoops.TRIAL;
+    # tests/test_the_nba_new_markets_stand_trial_before_they_reach_a_pick.py).
+    assert 'out["counts"]["props_built"] = sum(1 for pr in slate.props if pr.market not in _TRIAL)' in src
 
 
 def test_the_write_comes_before_the_merge():
