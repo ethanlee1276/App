@@ -631,3 +631,17 @@ picks possible and look at ALL markets".
   the rung": `rung_probs` leaves out a rung the clamp kills, and an NBA row has nothing else to price it. On the
   12:37 ET board that was 298 rebounds rungs, 57 assists and 32 threes, where 101, 67 and 11 were priced. The
   15 December check-in reads both counts again after the refit.
+
+### 14 December: the checks read what the threes and the sims showed (2)
+
+* `181d6bce`: The live check warns when a league in season has gone three weeks without its calibration being
+  refitted. It reads each league's newest and oldest fit day, which `deepfit.temperature_ages` puts on the
+  heartbeat's weekly deep refit. It counts calibrate.py's own entries only: not the journal fitter's, the book
+  fitter's or the alternate rungs' keys. The bug scan's fit ages could not see the NBA's 17 October calibration: they
+  read each store's file date, and this store is shared, rewritten every week by college's fit and the NFL's.
+  The nightly check's instructions read it too (4 tests, all fail before).
+* `370e4f50`: The sims' count of men run off their own games says how many in all and in which stat. The record
+  names twelve at most (`OFF_KEEP`), and the heartbeat's first reading had hockey and college basketball at exactly
+  twelve, so it could not say how many more there were, or where. The record now keeps the full count and each
+  stat's split (`low`: the sims' line under the real one; `high`: over it). The heartbeat carries both as numbers,
+  never a name, and the live check names the stats with the most men (4 tests, all fail before).
