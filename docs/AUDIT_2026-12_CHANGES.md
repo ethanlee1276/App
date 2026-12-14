@@ -705,3 +705,20 @@ The owner: "Yes turn on NFL raises".
 * Measured, not changed: when a season's rows move, the box pays about 70 µs a row to read them again. Here it is
   about 1 µs. College's `hoops_values` read took 49.2 s at 3:32 PM ET for one season. The box's disk is the cost
   left, not the reads' shape: they already walk one season at a time.
+
+### 14 December, night: the parlays get a name and a tab, and the first-basket picks stop
+
+* `49a31d2c`: "Best Parlays" is "Parlays" everywhere a reader sees it: the menu, the page's title, the phone's More
+  sheet, the plans and sign-up lists, and the Record's line by parlay tier. The page's key stays `bestparlays`, so
+  every old link still opens it.
+* `a4c2414e`: On a phone the parlays have a tab of their own on the bottom bar, which now reads Picks, Parlays, Live,
+  Record and Ask. Home left the bar to make room: the logo at the top of every page still takes you home, and the
+  More sheet lists it as Dashboard, ahead of the picks. The parlays left the More sheet, as the Record did when it got
+  its tab. At 390 px the five tabs are 76 px each, with nothing past the edge. Every page a link opens still has a
+  way back (the browser test now goes home through the menu's Dashboard, as the old Home tab did).
+* `76707a8b`: What's new says so, in one line.
+* `66021ad7`: The NBA's first-basket picks stop. They landed 16 of 265 (6.0%) where their prices needed 8.6%. The
+  board still works out who scores first, with the best price, and the game reports keep that table, as information:
+  its "Our call" column leaves and its note says why. Nothing first-basket is posted as a Long Shot, journaled, or
+  called a pick. The switch is `QB_NBA_FIRST_BASKET_PICKS`, off unless set on (3 tests; all three fail before).
+* `ad4b45f0`: Two older tests still pinned the More sheet's old order. They follow the parlays to the bar.
