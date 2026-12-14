@@ -198,11 +198,12 @@ def test_every_file_is_played_once_more_from_the_same_seeds():
     # tests/test_the_nfl_sims_end_close_games_like_the_league; its 31 for first down's call by the field and a back's
     # projected carries: tests/test_the_nfl_sims_run_more_near_the_goal_on_first_down and
     # tests/test_the_nfl_sims_give_each_back_his_projected_carries; its 32 for third down's sack, catch and throw to
-    # the sticks: tests/test_the_nfl_sims_play_third_down_like_the_league)
-    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (32, 3, 3, 1)
+    # the sticks: tests/test_the_nfl_sims_play_third_down_like_the_league; its 33 for a passer's designed runs his
+    # own: tests/test_the_nfl_sims_keep_a_passers_designed_runs_his_own)
+    assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (33, 3, 3, 1)
     # college's 8: who sits tonight (tests/test_college_sims_draw_who_sits)
     assert C.league_version("nba") == 7 and C.league_version("cbb") == 8 and C.league_version("wnba") == 3
-    assert S.league_version("cfb") == 22 and S.league_version("nfl") == 32
+    assert S.league_version("cfb") == 22 and S.league_version("nfl") == 33
 
 
 if __name__ == "__main__":

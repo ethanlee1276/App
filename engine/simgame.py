@@ -108,8 +108,9 @@ CAL_SECANT_STEP, CAL_SECANT_RANGE = 0.02, (1.6, 4.0)
 #: DAY_SD; 29: fourth down from 30 to 40 out, GO_MID; 30: the try for two's chart refitted on 2024-26's calls,
 #: TWO_CHART; 31: first down's call by the field, FIRST_ZONE, the plain throw inside the 5, ODDS_GOAL_LINE, and the
 #: calls' start and a projected back's carries, DROP_START and RUN_GAP; 32: third down as the league plays it, its sack
-#: and its catch by the down and its throw to the sticks, SACK_DOWN, CATCH_DOWN and STICKS3).
-VERSION = 32
+#: and its catch by the down and its throw to the sticks, SACK_DOWN, CATCH_DOWN and STICKS3; 33: the runs the
+#: projected backs leave go to the backs, not the passer, RUN_FILL_GROW).
+VERSION = 33
 #: A league's own VERSION where its games moved apart from the engine's: college football's 19, its own air and day
 #: (CFB_ENV_SD, CFB_DAY_SD), the NFL's kept games untouched by it; 20, the starter's early exit (the NFL's 19); 22, a
 #: back's early exit (SKILL_EXIT's college back, its receivers none). The NFL's 21 left college's games as they were
@@ -117,7 +118,8 @@ VERSION = 32
 #: (LATE_LEAN and the NFL's clock are the NFL's), and its 25 and 26 (the late game and the plain catch's stop), and its
 #: 27 (GO_LONG and GO_SCORE are the NFL's) and its 28 (GO_GOAL, OWN_END, PLAIN_FROM and DAY_SD are the NFL's) and
 #: its 29 (GO_MID) and its 30 (TWO_CHART) and its 31 (FIRST_ZONE, ODDS_GOAL_LINE, DROP_START and RUN_GAP) and its 32
-#: (SACK_DOWN, CATCH_DOWN and STICKS3).
+#: (SACK_DOWN, CATCH_DOWN and STICKS3) and its 33 (RUN_FILL_GROW is the NFL's: college's passers run far more, and
+#: their fill waits on its own measurement).
 LEAGUE_VERSION = {"cfb": 22}
 
 
@@ -1230,6 +1232,8 @@ class Match:
         self.kick_shift = [0.0, 0.0]
         self.rec = [[], []]                        # [player index, share, catch, ypc, rz]
         self.rush = [[], []]                       # [player index, share, ypr, rz]
+        # each carrier's own share of the runs, as the team was first read (`_fill_runs`)
+        self.rush_own: list = [{}, {}]
         self.lean = [0.0, 0.0]
         self.eff = [1.0, 1.0]
         self.int_rate = [lg["int"], lg["int"]]
@@ -1340,6 +1344,7 @@ class Match:
             if not self.rec[o]:
                 self.rec[o].append([self._player(f"{code} WR", o, "WR"), 0.9, CATCH_PRIOR, 11.0, 1.0])
             self._normalise(o, grow=True)
+            self.rush_own[o] = {u[0]: u[1] for u in self.rush[o]}
         self._seat_coverage(inputs)
         # each side's second passer (a starter's early exit, QB_EXIT): the depth chart's, else a stand-in, seated last
         for o, code in enumerate(self.codes):
@@ -2859,8 +2864,60 @@ def _pull_players(match: Match, o: int, runs: Runs, damp: float = 0.9) -> None:
             u[2] *= f
             fixed.add(u[0])
         _pull_td(match, o, u, 3)
-    _fill(match.rush[o], fixed, 1.0)
+    _fill_runs(match, o, fixed)
     match._normalise(o)
+
+
+#: THE RUNS THE PROJECTED BACKS LEAVE GO TO THE BACKS, NOT THE PASSER (14 December 2026; the NFL's VERSION 33;
+#: college's fill stays `_fill` until it is measured on its own passers, who run far more). The owner: "there's been
+#: multiple Lions sim games where it's had Jared Goff at like 6 rush attempts with like 30 rushing yards. But if you
+#: look at any of his games, he's not running like that." When the board projects fewer carries for a side's backs
+#: than it runs, the room they leave was handed to every man it does not price, the passer's designed runs among them,
+#: with no ceiling (`_fill` at a total of one). Played on the fixture's Lions (a passer of 2.0 carries and 1.8 yards a
+#: carry; 33 throws and 27 runs; 1,500 games at -6.5), backs projected for 15.5 and 9.5 carries left him 2.63 carries a
+#: game (6 or more in 6.7% of games); for 12.5 and 6.5, his share of the designed runs went from 0.024 to 0.098 and he
+#: carried 4.68 times a game, 6 or more in 34.7% of games, and with a profile's 3.5 yards a carry, 25 yards or more in
+#: 13.3% of them. A passer's designed runs are his own (`Match._normalise`); a back the board does not price takes at
+#: most RUN_FILL_GROW times his own share (the team as first read, Match.rush_own), as a receiving room's unpriced men
+#: take at most twice theirs (`_fill`, `_normalise`); what is left goes to the projected backs by their shares. Under
+#: it the same games gave him 2.59 carries (6 or more in 6.3%) and 4.69 yards, and the backs 14.7 and 7.8. None plays
+#: as before.
+RUN_FILL_GROW = 2.0
+
+
+def _fill_runs(match: "Match", o: int, fixed: set) -> None:
+    """The runs the board's projected backs leave (`_pull_players`), filled as RUN_FILL_GROW says."""
+    rows = match.rush[o]
+    if RUN_FILL_GROW is None or match.league == "cfb":
+        _fill(rows, fixed, 1.0)
+        return
+    passers = {match.qb[o], match.qb2[o]}
+    own = match.rush_own[o] or {}
+    # the passers' designed runs, unpriced, are their own: counted with the fixed, never scaled up
+    held = fixed | {r[0] for r in rows if r[0] in passers}
+    have = sum(r[1] for r in rows if r[0] in held)
+    if have >= 0.95:
+        f = 0.95 / have
+        for r in rows:
+            if r[0] in held:
+                r[1] *= f
+        have = 0.95
+    room = 1.0 - have
+    rest = [r for r in rows if r[0] not in held]
+    s = sum(r[1] for r in rest)
+    if s > 0:
+        f = room / s
+        for r in rest:
+            # down when they overfill the room; up to RUN_FILL_GROW times his own share when they leave it short
+            r[1] = r[1] * f if f <= 1.0 else min(r[1] * f, max(r[1], RUN_FILL_GROW * own.get(r[0], r[1])))
+    # what the ceilings leave goes to the projected backs by their shares, here, so `_normalise` (which moves every
+    # back alike) has nothing left to move and no unpriced man creeps past his ceiling round by round
+    left = 1.0 - sum(r[1] for r in rows)
+    backs = [r for r in rows if r[0] in fixed and r[0] not in passers]
+    sb = sum(r[1] for r in backs)
+    if left > 1e-9 and sb > 0:
+        for r in backs:
+            r[1] *= (sb + left) / sb
 
 
 def _fill(rows: list, fixed: set, total: float, grow: float = 1.0) -> None:
