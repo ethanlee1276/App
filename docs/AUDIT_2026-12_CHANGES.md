@@ -541,7 +541,7 @@ spots and it's kind of hard to find them".
 * The nightly and the weekly scheduled tasks now run the record check, read the sims' counts, lead their reports
   with what costs money or wins, and say "the owner"
 
-### 14 December: why the NBA's picks are rebounds, assists and steals, and a door for the points unders (1)
+### 14 December: why the NBA's picks are rebounds, assists and steals, and a door for the points unders (3)
 
 The owner: "I don't want too just remove the rebounds and assist legs if they are still doing good, it just seems like
 every game report and all parlays and all picks is either just rebounds or assists or steals so we need too figure out
@@ -579,3 +579,7 @@ why we are not offering other picks too not just take those picks off the game r
 * `43f40b68`: The board's prop menu counts, market by market, the players the books quoted on both sides and on one
   side only, so where the threes stop reads from the public board after the next NBA build (counts, never a number
   or a price)
+* `ba7458c3`: The record check holds a report side already answered at the count it had then (the rebounds-plus-
+  assists unders, 15-26 when they came off every ticket) as a note, and reads the picks graded since on their own:
+  run live after the push it exits clean, with three warnings (the NBA's Most Likely assists and rebounds overs, and
+  the NFL's anytime touchdowns, hit more often than we said) and the note
