@@ -315,7 +315,8 @@ def evaluate_prop(prop: dict, tune: LeagueTuning = NBA) -> dict:
     label = MARKET_LABELS.get(stat, stat)
     pj = project(prop, tune)
     if "skip" in pj:
-        out = {"kind": "skip", "why": pj["skip"]}
+        # ``stat``: which market it was, for the skips' census by market (`_skips_by_market`); never shown per prop.
+        out = {"kind": "skip", "why": pj["skip"], "stat": stat}
         if pj.get("named"):
             out.update(player=prop["player"], market=label)
         return out
@@ -364,8 +365,10 @@ def evaluate_prop(prop: dict, tune: LeagueTuning = NBA) -> dict:
         float(prop.get("clamp_w", CLAMP_W_DEFAULT))
     p_final, clamp_note = humility_clamp(p_model, p_market, w)
     if p_final is None:
+        # ``gap_over``: our over less the market's, for the census by market (`_skips_by_market`): which way the
+        # model leans where the gap kills it. Counted, never shown per prop.
         return {"kind": "skip", "why": clamp_note, "player": prop["player"],
-                "market": label}
+                "market": label, "stat": stat, "gap_over": round(p_model_over - mkt_over, 4)}
     # THE SELECTION HAIRCUT (engine/selectionfit; 2026-11-14): what our own
     # settled picks in this league have landed against what we said, the
     # correction every other board's pricer applies after its market shrink
@@ -631,6 +634,10 @@ def run_nba_slate(props: list[dict], meta: dict | None = None,
         # near-misses carry the gate they failed — both were computed and
         # then thrown away.
         "gate_census": _census(skips, misses),
+        # …and the skips by market (14 December 2026): on the NBA board of that day the books quoted 114 players'
+        # threes on both sides and 15 reached Most Likely, every other market keeping most of its quotes, while all
+        # 187 of the board's skips were "model and market disagree". Counts and one mean, never a prop.
+        "skips_by_market": _skips_by_market(skips),
         "meta": meta or {},
     }
 
@@ -644,6 +651,26 @@ def _reason_key(text: str) -> str:
     for why the digits come out."""
     from ..census import reason_key
     return reason_key(text)
+
+
+def _skips_by_market(skips: list) -> dict:
+    """``{stat: {"skipped", "disagree", "over_gap"}}``: each market's skipped props, how many of them the model and
+    market gap killed (`humility_clamp`), and that gap's mean on the over (our over's chance less the market's), so
+    a market the board loses to one way of being wrong says which way. ``over_gap`` is None with none killed so."""
+    out: dict = {}
+    for r in skips:
+        st = r.get("stat")
+        if not st:
+            continue
+        e = out.setdefault(st, {"skipped": 0, "disagree": 0, "over_gap": 0.0})
+        e["skipped"] += 1
+        g = r.get("gap_over")
+        if g is not None:
+            e["disagree"] += 1
+            e["over_gap"] += float(g)
+    for e in out.values():
+        e["over_gap"] = round(e["over_gap"] / e["disagree"], 3) if e["disagree"] else None
+    return dict(sorted(out.items()))
 
 
 def _census(skips: list, misses: list) -> dict:

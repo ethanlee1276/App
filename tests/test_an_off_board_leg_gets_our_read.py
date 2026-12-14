@@ -521,7 +521,8 @@ def test_the_projection_split_left_scalpys_card_as_it_was():
     assert card["kind"] in ("pick", "near_miss") and card["projection"] == pj["projection"]
     assert card["proj_minutes"] == pj["proj_min"] and card["base_minutes"] == pj["base"]
     thin = dict(prop, minutes=[30, 31], values=[20, 22])
-    assert evaluate_prop(thin, tune) == {"kind": "skip", "why": "thin sample — under 3 usable games"}
+    # its market rides along for the skips' census by market (engine/nba/pipeline._skips_by_market, 14 December)
+    assert evaluate_prop(thin, tune) == {"kind": "skip", "why": "thin sample — under 3 usable games", "stat": "pts"}
     assert project(thin, tune) == {"skip": "thin sample — under 3 usable games"}
 
 
