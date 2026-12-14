@@ -565,7 +565,8 @@ why we are not offering other picks too not just take those picks off the game r
   * Threes reach the board thin, and it is ours, not the books': the afternoon board's own menu count (`43f40b68`)
     had 114 players' threes quoted on both sides and 15 offered to Most Likely, where every other market kept most of
     its quotes (points 119 of 136, rebounds 126 of 133). All 187 of that board's skips were "model and market
-    disagree" (past 12 points apart, an input is wrong), about a hundred of them threes. The NBA's threes are priced on
+    disagree" (past 12 points apart, an input is wrong): at least 72 of them threes by the counts (the 1,134 two-sided
+    quotes less the 1,107 analyzed or skipped leaves 27 lost before the clamp). The NBA's threes are priced on
     a count curve as wide as the league's fitted game-to-game spread (1.07 of a man's average), measured on 1 December
     to read far worse around our own number, which already knows his minutes, than half that width; the narrower
     curve is built and waits on the deep refit to fit the NBA's calibration on it (the heartbeat: the count switch
