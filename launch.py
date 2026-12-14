@@ -6893,7 +6893,20 @@ def _weekly_jobs_public(now: float | None = None) -> dict:
     rnd = _deep_round_public(now)
     if rnd and isinstance(jobs.get("deepfit"), dict):
         jobs["deepfit"]["round"] = rnd
+    temps = _temperatures_public()
+    if temps and isinstance(jobs.get("deepfit"), dict):
+        jobs["deepfit"]["temperatures"] = temps
     return jobs
+
+
+def _temperatures_public() -> dict:
+    """Each league's calibration fit days and counts (`deepfit.temperature_ages`), for the live check to read when a
+    league in season has gone weeks without one: dates and counts only."""
+    try:
+        from engine import deepfit as D
+        return D.temperature_ages()
+    except Exception:  # noqa: BLE001 — the heartbeat never fails for a side read
+        return {}
 
 
 def _deep_round_public(now: float | None = None) -> dict:

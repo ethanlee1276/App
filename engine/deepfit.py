@@ -375,6 +375,36 @@ def _json_by_mtime(path) -> dict:
     return data
 
 
+#: THE TEMPERATURE STEP'S OWN DATES, LEAGUE BY LEAGUE (14 December 2026). The NBA's threes went missing from its
+#: board with the clamp killing 97 of 114 quoted both ways, and the calibration under them was the one fitted on 17
+#: October: the league's refit had finished round after round while its temperature step wrote none of its eleven
+#: markets. Nothing said so. The bug scan's fit ages read each store's file date (bugscan.stale_fits), and this store
+#: is shared, rewritten every week by college's fit and the NFL's. Each league's own entries carry their day.
+def temperature_ages(cal_path=None) -> dict:
+    """``{sport: {"markets": n, "newest": day, "oldest": day, "undated": k}}``: the days each league's calibrations
+    were fitted by calibrate.py (basis "history", or none on an entry from before the field), the alternate rungs'
+    keys left out; a day is None when no entry of the league carries one. {} when the store will not read."""
+    from . import calibrate as cal
+    stored = _json_by_mtime(cal_path or cal.DEFAULT_PATH)
+    got: dict = {}
+    for key, e in stored.items():
+        if not isinstance(key, str) or ":" not in key or cal.LADDER in key or not isinstance(e, dict):
+            continue
+        if str(e.get("basis") or cal.BASIS_HISTORY) != cal.BASIS_HISTORY:
+            continue
+        mine = got.setdefault(key.split(":", 1)[0], {"days": [], "undated": 0})
+        day = str(e.get("fitted_at") or "")[:10]
+        try:
+            _dt.date.fromisoformat(day)
+        except ValueError:
+            mine["undated"] += 1
+            continue
+        mine["days"].append(day)
+    return {sp: {"markets": len(v["days"]) + v["undated"], "newest": max(v["days"]) if v["days"] else None,
+                 "oldest": min(v["days"]) if v["days"] else None, "undated": v["undated"]}
+            for sp, v in sorted(got.items())}
+
+
 def count_store(sport: str, state_path=None, cal_path=None) -> dict:
     """What the box keeps that says why a league's count switch is where it is (step AKN), for the heartbeat: the day
     the league's weekly refit last finished (``refit_done``, the round's record), each day its count markets' stored

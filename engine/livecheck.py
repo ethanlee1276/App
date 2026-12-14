@@ -68,6 +68,9 @@ DIED = re.compile(r"Traceback|\b\w*Error\b|Exception|Killed|No space left|out of
 #: The deep refit's round: past this many days owing pieces it is behind; past the second, stuck (deepfit carries a
 #: round at most ROUND_CARRY_MAX_DAYS).
 ROUND_WARN_DAYS, ROUND_BAD_DAYS = 7, 14
+#: A league in season whose newest calibration (`deepfit.temperature_ages`) is older than this many days: three weekly
+#: rounds have gone by without its temperature step writing one market.
+TEMPS_STALE_DAYS = 21
 #: An in-season league's injury board older than this is a stale board (hours): the fetchers ask every few minutes
 #: before games and every fifteen otherwise (espninjuries.ttl_for).
 INJURY_MAX_H = 6.0
@@ -333,6 +336,22 @@ def _weekly(hb, now, ctx):
                                     + ". One run a night of 50 minutes is not enough for a sport whose fitters take "
                                     "longer, so what waits on the round waits with it.",
                                     "engine/deepfit DEEP_BUDGET_S, run_round"))
+        # A LEAGUE'S CALIBRATION NOBODY REWRITES (14 December 2026): the NBA's was 58 days old, from 17 October, under
+        # a board whose threes the clamp then killed nearly all of (`deepfit.temperature_ages`). In season only.
+        temps = e.get("temperatures") if job == "deepfit" else None
+        for sp in sorted(ctx.get("season") or ()) if isinstance(temps, dict) else ():
+            t = temps.get(sp) if isinstance(temps.get(sp), dict) else {}
+            try:
+                days = (_dt.date.fromtimestamp(now) - _dt.date.fromisoformat(str(t.get("newest") or "")[:10])).days
+            except ValueError:
+                continue
+            if days > TEMPS_STALE_DAYS:
+                out.append(_problem("weekly.deepfit", WARN,
+                                    f"The {sp.upper()}'s calibration was last fitted on {t['newest']}, {days} days "
+                                    f"ago: none of its {t.get('markets')} markets since. The weekly refit's "
+                                    "temperature step has not written it, so the board corrects today's model with "
+                                    "an old fit.",
+                                    "engine/deepfit _refit_sport (temperatures) and COUNT_FITS; calibrate.py"))
     return out
 
 
