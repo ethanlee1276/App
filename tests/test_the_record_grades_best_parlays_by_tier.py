@@ -184,7 +184,7 @@ def test_the_record_page_draws_each_tier_under_its_card():
     line = re.search(r"<p class=\"rec-gp-close\" data-rec-tiers>(.*?)</p>", got["html"], re.S)
     assert line, got["html"]
     words = " ".join(line.group(1).split())
-    assert words == ("By Best Parlays tier: Top parlays 3 of 8 hit (we gave 41%) · Strong 2 of 9 hit (we gave 33%)"
+    assert words == ("By parlay tier: Top parlays 3 of 8 hit (we gave 41%) · Strong 2 of 9 hit (we gave 33%)"
                      " · Worth a look none graded yet · 3 waiting on their games. Each ticket’s tier is the one it had"
                      " when its game started; games before the page went up on Sat, Nov 21 are tiered by the same"
                      " checks."), words

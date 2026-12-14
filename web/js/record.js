@@ -1302,7 +1302,7 @@ function gpBlockHTML(b, kind, sport, opts) {
   const bt = b.by_tier || null;
   const tierKeys = bt ? GP_TIERS.filter(([k]) => bt[k] && (bt[k].graded || bt[k].open)) : [];
   const tierWait = tierKeys.reduce((n, [k]) => n + (bt[k].open || 0), 0);
-  const byTier = tierKeys.length ? `<p class="rec-gp-close" data-rec-tiers>By Best Parlays tier: ${tierKeys.map(([k, w]) =>
+  const byTier = tierKeys.length ? `<p class="rec-gp-close" data-rec-tiers>By parlay tier: ${tierKeys.map(([k, w]) =>
     `${w} ${bt[k].graded ? `${bt[k].wins} of ${bt[k].graded} hit${bt[k].chance != null
       ? ` (we gave ${Math.round(bt[k].chance * 100)}%)` : ""}` : "none graded yet"}`).join(" · ")}${
     tierWait ? ` · ${tierWait} waiting on ${tierWait === 1 ? "its game" : "their games"}` : ""}. Each ticket’s tier is the one it

@@ -52,7 +52,9 @@ def test_the_nightly_six_lead_and_nothing_else_does():
     # Over/Under joined it after Best Parlays on 2026-12-07 — Ethan: "add a new page called the "over/under page" where we find picks where we think it will hit either the player lines over or under".
     # One Over / Under page from 2026-12-08 (Ethan: "we already have an over/under page so we should be utizing that
     # page"): the original page's row took the second page's place here, under its own name.
-    assert _labels(TIER1) == ["Dashboard", "Most Likely", "Ask Qellys", "Long Shots", "Report Picks", "Best Parlays",
+    # "Best Parlays" is "Parlays" from 2026-12-14 (the owner, answering "Should Best Parlays be renamed to just
+    # Parlays everywhere it appears?": "yes to anything else").
+    assert _labels(TIER1) == ["Dashboard", "Most Likely", "Ask Qellys", "Long Shots", "Report Picks", "Parlays",
                               "Over / Under", "Edge Picks", "Live Now", "Sim Games", "My Bets", "Record"], _labels(TIER1)
 
 

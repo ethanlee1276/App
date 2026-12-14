@@ -535,7 +535,7 @@ def test_in_a_browser_the_page_draws_each_pick_and_every_line_on_a_phone():
         # each pick's name is a door to his page, as a name is on the game and team pages
         assert "jalen-brunson" in s["doors"] and len(s["doors"]) == len(s["cards"]), s["doors"]
         assert any(c[0] == "Josh Hart" and c[1] == "Under" for c in s["cards"]), s["cards"]
-        assert s["sw"] == ["Most Likely", "Report Picks", "Best Parlays", "Over/Under"] and s["rows"] == 1, s
+        assert s["sw"] == ["Most Likely", "Report Picks", "Parlays", "Over/Under"] and s["rows"] == 1, s
         assert s["on"] == "Over/Under", s
         assert s["wide"] <= 0, "nothing runs off a phone's screen"
         assert s["tabs"] == ["picks", "lines"], "a Pulled tab only when a pick was pulled: " + str(s["tabs"])

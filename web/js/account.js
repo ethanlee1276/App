@@ -1867,8 +1867,8 @@ function paywallHTML(rec, status) {
         "Every pick on one board, tiered by its chance — Top pick, Strong, Worth a look — with the price each one needs.")}
       ${feature("⚖️", "Over/Under",
         "Our side of every game total and player line, the chance behind it and the book that has it, a page per league.")}
-      ${feature("📋", "Game reports and Best Parlays",
-        "A report on every game — the matchup, our picks and its parlays — with every report’s tickets ranked best to worst on Best Parlays.")}
+      ${feature("📋", "Game reports and Parlays",
+        "A report on every game — the matchup, our picks and its parlays — with every report’s tickets ranked best to worst on the Parlays page.")}
       ${feature("🧩", "SGPX parlays",
         "Tickets that join the best legs across games, each marked for whether FanDuel and DraftKings take it.")}
       ${feature("🎲", "Sim Games",
@@ -2342,7 +2342,7 @@ const PW_WHY = {
   futures: ["Futures are for members", "Season-long prices, with our number against the book’s."],
   alerts: ["Alerts are for members", "Line moves, injuries and your players on tonight’s board, on your phone."],
   reportpicks: ["Game reports are for members", "A full report before every game, its picks and the parlays made of them — and how every one did, free on the Record."],
-  bestparlays: ["Best Parlays is for members", "Every parlay our game reports post, ranked best to worst — and how every one did, free on the Record."],
+  bestparlays: ["Parlays are for members", "Every parlay our game reports post, ranked best to worst — and how every one did, free on the Record."],
 };
 
 /* TWO WAYS IN, BEFORE ANYTHING ELSE (Ethan, 2026-10-26: "the paywall page
@@ -3075,7 +3075,7 @@ const FL_ROWS = [
   // EVERY PRODUCT BY ITS NAME (Ethan, 9 December 2026: "include all the new shit like over under pages and sim
   // games"). Each a page the wall closes (app.js WALL_OPEN) or keys the gate keeps for members (engine/gate).
   ["Over/Under — our side of every total and player line", 0],
-  ["Game reports — each game’s picks and parlays, Best Parlays ranked", 0],
+  ["Game reports — each game’s picks and parlays, every parlay ranked", 0],
   ["SGPX — parlays built from the best legs across games", 0],
   ["Sim Games — every game played 10,000 times before it starts", 0],
   ["Long shots — touchdowns, first baskets, double-doubles, goal scorers", 0],

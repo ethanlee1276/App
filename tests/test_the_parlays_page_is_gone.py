@@ -189,6 +189,7 @@ def test_in_a_browser_the_menu_has_no_parlays_and_an_old_link_lands_on_the_best_
         page.wait_for_selector("#view-bestparlays .bp-card", timeout=30000)
         out = {"hash": page.evaluate("location.hash"),
                "menu": page.evaluate("[...document.querySelectorAll('.nav-btn')].map((b) => b.textContent.trim())"),
+               "views": page.evaluate("[...document.querySelectorAll('.nav-btn')].map((b) => b.dataset.view)"),
                "game": page.inner_text("#view-bestparlays .bp-card .bp-game")}
         # And a click on an old link inside the app, not only a cold load.
         page.evaluate("location.hash = '#recommended'")
@@ -203,7 +204,11 @@ def test_in_a_browser_the_menu_has_no_parlays_and_an_old_link_lands_on_the_best_
     if got is None:
         return
     assert got["hash"] == "#bestparlays" and got["hash2"] == "#bestparlays", got
-    assert "Parlays" not in got["menu"] and "Report Picks" in got["menu"] and "Best Parlays" in got["menu"], got["menu"]
+    # The ranked page is called "Parlays" from 14 December 2026 (the owner, asked whether "Best Parlays" should be
+    # renamed to just "Parlays": "yes to anything else"), so the page that left on 16 November is read gone by its
+    # view, not by the label the ranked page now wears.
+    assert "parlays" not in got["views"] and "bestparlays" in got["views"], got["views"]
+    assert "Report Picks" in got["menu"] and "Parlays" in got["menu"] and "Best Parlays" not in got["menu"], got["menu"]
     assert "BUF" in got["game"] or "Bills" in got["game"], got["game"]
     assert not got["errors"], got["errors"]
 

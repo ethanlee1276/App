@@ -50,7 +50,8 @@ def test_each_picks_page_opens_on_the_same_switch_its_own_page_filled():
         assert sec.index('<nav class="picks-switch"') < sec.index('class="section-title"'), f"{view}: at its top"
         assert re.findall(r'data-picks-go="(\w+)"', nav) == list(PAGES), view
         assert re.findall(r'class="ps-btn active" data-picks-go="(\w+)" aria-current="page"', nav) == [view], view
-        assert ">Most Likely<" in nav and ">Report Picks<" in nav and ">Best Parlays<" in nav and ">Over/Under<" in nav
+        # "Best Parlays" is "Parlays" from 14 December 2026 (the owner: "yes to anything else").
+        assert ">Most Likely<" in nav and ">Report Picks<" in nav and ">Parlays<" in nav and ">Over/Under<" in nav
 
 
 def test_a_tap_opens_it_the_tab_stays_lit_and_a_league_without_reports_hides_it():

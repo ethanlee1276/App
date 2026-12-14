@@ -19534,7 +19534,7 @@ const PLAN_FEATURES = [
   // pages and sim games"). Each line a page the wall closes (app.js WALL_OPEN) or a key the gate keeps for members
   // (engine/gate PAID_KEYS); the free side's own list is account.js FL_ROWS.
   "Every pick: Most Likely, Edge, Over/Under and the long shots, every league",
-  "A report on every game, its parlays ranked on Best Parlays, and SGPX tickets across games",
+  "A report on every game, its parlays ranked on the Parlays page, and SGPX tickets across games",
   "Sim Games: every game played 10,000 times before it starts",
   "Every bet we post followed live, leg by leg",
   "Player pages, matchups and game scripts",
