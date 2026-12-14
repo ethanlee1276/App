@@ -147,6 +147,8 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
     lines = []
     finished = True
     clean = clean_before
+    #: what made this run not clean, for a count switch's wait (`_count_waits`)
+    bad: list = []
     tell = on_done or (lambda *_a: None)
     note = say or (lambda _l: None)
     # THE NBA FITS ON WHAT ITS OWN CHECK DECIDED (engine/nba/switches): the
@@ -231,6 +233,7 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
                              f"round, its last fit stands")
                 note(lines[-1])
                 clean = False
+                bad.append(f"{label} set aside as too long")
                 tell(label, ran, "too_long")
                 continue
             lines.append(f"⚠️  {sport} {label}: still running after "
@@ -245,6 +248,7 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
                     or ["no output"])[-1]
             lines.append(f"⚠️  {sport} {label} failed: {tail}")
             clean = False
+            bad.append(f"{label} failed")
             tell(label, _time.monotonic() - t0, "failed")
             continue
         tell(label, _time.monotonic() - t0, "ok")
@@ -287,11 +291,38 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
                     why = ("its calibration was fitted earlier this round" if "temperatures" in skip
                            else "no calibration fitted today on the narrower curve for " + ", ".join(unfit))
                     lines.append(f"deep refit: {sport} {name} switch waits — {why}")
+                    _count_waits(switches, name, why)
                     continue
             thrown = switches.apply_target(name)
             if thrown:
                 lines.append(thrown)
+    elif env is not None:
+        # A COUNT SWITCH THAT WAITS SAYS WHY, WHERE IT CAN BE READ (14 December 2026). The count curves were measured
+        # on 1 December and both leagues' switches were still off two weeks later: the leagues' refits had finished
+        # (the NBA on the 11th, college on the 10th) and the heartbeat could not say why neither threw its switch.
+        # The refit's own log is written over every night, and a run that was cut off or not clean said nothing of
+        # the switch at all. Each wait is now kept beside the switch (switches.note_wait) and shown on the heartbeat.
+        for name in held:
+            if name == "spread":
+                continue
+            why = ("the refit was cut off before its fitters were done; the next run resumes it" if not finished
+                   else "not a clean refit: " + ("; ".join(bad) if bad else
+                                                 "a fitter failed or was set aside earlier in this round"))
+            lines.append(f"deep refit: {sport} {name} switch waits — {why}")
+            _count_waits(switches, name, why)
     return lines, finished
+
+
+def _count_waits(switches, name: str, why: str) -> None:
+    """Keep why a count switch was left where it was (`switches.note_wait`), only while it is not where its verdict
+    asks: a switch already thrown, or one the box's setting decides, has nothing to wait for."""
+    want = switches.target(name)
+    if want is None or switches.is_on(name) == want:
+        return
+    try:
+        switches.note_wait(name, why)
+    except OSError:
+        pass                                       # a note never stops a refit
 
 
 def _not_fitted_narrow(sport: str, markets: dict) -> list:
@@ -316,6 +347,62 @@ def _not_fitted_narrow(sport: str, markets: dict) -> list:
         except (TypeError, ValueError):
             return False
     return [m for m in markets if not fitted(m)]
+
+
+#: The stores `count_store` read, by path: ``{path: ((path, mtime, size), data)}``. The heartbeat asks every cycle;
+#: the stores change once a week.
+_STORE_SEEN: dict = {}
+
+
+def _json_by_mtime(path) -> dict:
+    """A JSON object off disk, read again only when the file changes; {} when it is missing or unreadable."""
+    p = str(path)
+    try:
+        st = os.stat(p)
+    except OSError:
+        return {}
+    key = (p, st.st_mtime_ns, st.st_size)
+    hit = _STORE_SEEN.get(p)
+    if hit and hit[0] == key:
+        return hit[1]
+    try:
+        with open(p, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        data = {}
+    data = data if isinstance(data, dict) else {}
+    _STORE_SEEN[p] = (key, data)
+    return data
+
+
+def count_store(sport: str, state_path=None, cal_path=None) -> dict:
+    """What the box keeps that says why a league's count switch is where it is (step AKN), for the heartbeat: the day
+    the league's weekly refit last finished (``refit_done``, the round's record), each day its count markets' stored
+    calibration was fitted (``fitted``; null for a market never fitted), and the count markets whose stored
+    calibration was not fitted on the narrower curve (``off_curve``: no stamp, or another share). A switch follows only
+    the refit that fitted every count market on the narrow curve the day it finished the league, clean
+    (`_refit_sport`), so these three say which of its waits held it. Read-only; {} for a league with no count curve."""
+    from .nba.prob import COUNT_SPREAD
+    from . import calibrate as cal
+    markets = COUNT_SPREAD.get(sport) or {}
+    if not markets:
+        return {}
+    st = _json_by_mtime(state_path or STATE_PATH)
+    stored = _json_by_mtime(cal_path or cal.DEFAULT_PATH)
+    piece = (st.get("pieces") or {}).get(sport) or {}
+    fitted, off = set(), []
+    for m, k in markets.items():
+        e = stored.get(f"{sport}:{m}") or {}
+        e = e if isinstance(e, dict) else {}
+        fitted.add(str(e.get("fitted_at") or "")[:10] or None)
+        try:
+            narrow = abs(float(e.get("count_share") or 0.0) - float(k)) < 1e-9
+        except (TypeError, ValueError):
+            narrow = False
+        if not narrow:
+            off.append(m)
+    return {"refit_done": str((piece if isinstance(piece, dict) else {}).get("done") or "")[:10] or None,
+            "fitted": sorted(fitted, key=lambda d: d or ""), "off_curve": off}
 
 
 def refit_nfl_props(db: str = "data/history.db") -> list[str]:

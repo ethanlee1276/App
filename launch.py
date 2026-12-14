@@ -6958,7 +6958,19 @@ def _nba_switches_public() -> dict:
         for name in ("spread", "rotation", "rates", "starters", "count", "count_cbb"):
             e = switches.entry(name)
             out[name] = {"on": switches.is_on(name), "set_on_box": switches.env_says(name) is not None,
-                         **{k: e.get(k) for k in ("verdict", "checked", "since") if e.get(k) is not None}}
+                         **{k: e.get(k) for k in ("verdict", "checked", "since", "waits", "waited")
+                            if e.get(k) is not None}}
+        # THE COUNT CURVES' EVIDENCE (14 December 2026): both switches were off two weeks after the curves were
+        # measured, and the refit's log, the only place that said why, is written over every night. The league's last
+        # finished refit, its count markets' fit days and any not fitted on the narrow curve say which wait held it.
+        from engine import deepfit as _deep
+        for sport, name in (("nba", "count"), ("cbb", "count_cbb")):
+            try:
+                kept = _deep.count_store(sport)
+            except Exception:  # noqa: BLE001 — the heartbeat never fails for a side read
+                kept = {}
+            if kept:
+                out[name]["store"] = kept
         v = _vacancy("nba")
         out["vacancy"] = {"holds": bool(v.get("holds")), **({"k": v.get("k")} if v.get("holds") else {})}
         return out

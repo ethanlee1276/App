@@ -150,6 +150,18 @@ def record_check(name: str, ready: bool, why: str, follow: bool = False, today: 
     return _write(data)
 
 
+def note_wait(name: str, why: str, today: str | None = None) -> str:
+    """Keep why the weekly refit left this switch where it was (the count curves, step AKN; engine/deepfit): the
+    refit's own log is written over every night, so the reason is kept beside the switch, for the heartbeat
+    (launch._nba_switches_public) and the owner's desk. Changes nothing the board reads (`is_on` reads ``on``);
+    `apply_target` clears it when the switch is thrown."""
+    data = dict(load())
+    e = dict(data.get(name) or {})
+    e.update(waits=str(why or ""), waited=today or _today())
+    data[name] = e
+    return _write(data)
+
+
 def target(name: str):
     """What the verdict on file asks the switch to be, or None when there is
     no verdict, or the environment decides (the refit then fits as the
@@ -174,6 +186,9 @@ def apply_target(name: str, today: str | None = None) -> str:
     if was == want and "on" in e:
         return ""
     e.update(on=want, since=today or _today())
+    # thrown: whatever it was waiting for is over (`note_wait`)
+    e.pop("waits", None)
+    e.pop("waited", None)
     data[name] = e
     _write(data)
     if e.get("verdict") not in ("ready", "not yet") and name in MEASURED:
