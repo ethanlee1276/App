@@ -762,3 +762,48 @@ point of our game reports is to give our winning bets and parlays".
     All 8,464 pairs and sides of the older markets relate as before.
   * The live tracker, the slip reader and grader, the report's words and the looser-gates book know all three.
   * 6 tests, all failing on the unwired code.
+
+### 15 December, early: the parlays' missing markets — receiving yards, and points unders once they pass
+
+The owner: "the point of today ... was just to continue working on game report bets, figure out why we were missing
+some markets, and add those markets. Not remove any markets, not remove any bets ... the game report parlays, the same
+game parlays, like the same game X parlays. Those is where all the profit is coming from".
+
+Why the NFL's tickets carried no yards. Every NFL ticket (three-leg, two-leg, scorers, SGPX) is built from its game
+report's picks, and SGPX from the games' posted tickets. None of the 914 graded NFL legs was receiving or rushing
+yards. No rule refused them: a test board's rushing-yards and receiving-yards legs made tickets. The card seats one
+pick a player, best chance first, and a receptions ladder's last rung inside the -250 gate sits nearer the gate than a
+yards ladder's, so a pass catcher's catches took his seat. The NFL's reports picked receptions 124 times and
+receiving yards 6. Christian Watson on 14 December: 3.5 catches at -250, our 61.7%, over 59.5 yards at -204, our
+60.3%.
+
+What the record says of the two, read from the public record on 14 December:
+
+| Book | Receiving yards | Receptions |
+|---|---|---|
+| Most Likely overs | 342 of 509, 67.2% (we said 65.8%) | 264 of 410, 64.4% (we said 65.6%) |
+| Loose shadow | 67-40, +18% | 38-42, +4% |
+| Stale shadow | +3% | +6% |
+
+Rushing yards lose in every book: Most Likely -7%, loose -13%, stale -6%.
+
+* `4f404cb6`: On an NFL report card a player's seat goes to the pick our record backs.
+  * Among his prop picks of the tier and matchup backing his first one has, the one whose chance stands highest once
+    moved toward what its kind hits on our record takes his seat, in his first one's place. The record is the row's
+    own `record_seen`, the one board's record check. The move is shrunk by n / (n + 100) and never more than 5
+    points.
+  * Nothing is added to or taken off the board, and no market is ruled in or out. The record chooses which of a
+    player's picks sits, so receiving yards gain seats only where the record backs them.
+  * Switch: `QB_RECORD_SEAT=off`.
+  * `python3 homecheck.py seats` prints each market's record cell and every seat moved on the built board. The first
+    paste after the deploy says how many seats it moves.
+  * 9 tests, 7 failing before. Two older pins followed the card's kept list and the new failure path's name
+    (`f04979de` names the seat read's).
+* `12bc04c1`: A forward test's pass puts a benched market's side back on the tickets.
+  * The stakes bench keeps the NBA's points off every ticket on its Edge singles (63-71, -10.2u, every side as one).
+  * The points-family unders' forward test, registered 14 December, admits them to Most Likely and the reports when
+    it passes. Under the bench alone a passed points under would still have ridden no ticket.
+  * Now a leg whose market or side its own forward test has passed is a leg again. Every other benched leg stays off,
+    and the Edge stakes read the bench as before.
+  * Switch: `QB_FORWARD_OVER_BENCH=off`.
+  * 6 tests, 4 failing before.
