@@ -740,9 +740,17 @@ NBA_CHECK_GUESS_S = {"nba_rules": 10 * 60, "nba_vacancy": 35 * 60, "nba_rates": 
 #: (engine/nba/prob.count_share), so every other market prices as it did until its own is fitted.
 COUNT_FITS = {"nba_count": ("nba", ("fg3m", "reb", "ast", "stl", "blk", "reb_ast", "tov",
                                      "pra", "pts_reb", "pts_ast", "pts"))}
-#: The most one market's child may run: the NBA's whole temperature fit, every market, took 17 minutes on the box in
-#: October; one market is a share of that.
-COUNT_FIT_TIMEOUT_S = 20 * 60
+#: The most one market's child may run: a fitter's own bound (TIMEOUT_S), so a market that cannot finish in it cannot
+#: finish in any run and is set aside for the round; a run's own time left bounds it first.
+#:
+#: NOT A SHARE OF OCTOBER'S 17 MINUTES (14 December 2026). The NBA's whole temperature fit took 17 minutes on the box
+#: in October. From 4 November its walk also prices four alternate rungs a game and reads shot volume for points and
+#: threes, and the history kept growing: about an hour now by the walk's own cost (timed here per market on a
+#: synthetic history, linear in player-games), so the one child outran its 45 minutes and was set aside, its October
+#: fit standing. A market is about a ninth of that, threes and points a little more, so 20 minutes would be a margin
+#: of three on a box this loaded, and a market set aside waits a week. Threes go first, so the first market of a run
+#: may take the run.
+COUNT_FIT_TIMEOUT_S = TIMEOUT_S
 #: The piece's time before a run of it has said (`run_round`'s need of a piece).
 COUNT_FIT_GUESS_S = 10 * 60
 #: The markets each piece tried this round and could not fit (calibrate.py wrote no narrow stamp, or one market ran

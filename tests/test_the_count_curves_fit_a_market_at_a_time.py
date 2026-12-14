@@ -83,7 +83,7 @@ class _Box:
         league, m = cmd[cmd.index("--sport") + 1], cmd[cmd.index("--market") + 1]
         assert cmd[1] == "calibrate.py" and "--from-db" in cmd, cmd
         self.seen.append((league, m, (env or {}).get(W.ENV["count"]), timeout))
-        took = 30 * self.each if m in self.slow else self.each
+        took = 50 * self.each if m in self.slow else self.each
         if took > timeout:
             self.t += timeout
             raise subprocess.TimeoutExpired(cmd, timeout)
@@ -131,7 +131,7 @@ def test_a_market_it_cannot_fit_is_tried_once_a_round_and_one_too_long_is_set_as
     assert finished, lines
     assert any(ln.startswith("⚠️  nba_count: tov — no calibration written on the narrow curve (tov") and
                "skipped — no player history" in ln for ln in lines), lines
-    assert any("blk ran the whole 20 min a market may have and did not finish" in ln for ln in lines), lines
+    assert any("blk ran the whole 45 min a market may have and did not finish" in ln for ln in lines), lines
     assert set(D.count_store("nba")["off_curve"]) == {"tov", "blk"}
     box.seen.clear()
     lines, finished = D._run_count_fit("nba_count", "x.db", round_of=ROUND, run=box.run, clock=box.clock)
