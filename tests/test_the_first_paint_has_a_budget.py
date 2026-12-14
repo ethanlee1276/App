@@ -450,6 +450,10 @@ APP_JS_BUDGET_KB = 290
 #: player page's market cards draw, with its line to move: app.js pickChart): the play-by-play's numbers only the game
 #: page reads (PBP_FIELD, PBP_PLAY_HUE, PBP_BASES, PBP_WIND) moved to js/detail.js and the chat's room key (pfRoom) to
 #: js/chat.js. The first visit went 392,772 -> 392,563 B.
+#: 384 kept on 2026-12-14, TRIMMED UNDER IT (the open Duo's list pane wearing a phone's blocks, its chat a button
+#: and its page clear of the strip, 485 B over): the Sleeper league's fetch and its two panels (sleeperGet,
+#: renderSleeperZone, renderSleeperPanel) moved to js/fantasy.js, the only file that calls them. The first visit
+#: went 393,701 -> 391,442 B.
 BOOT_BUDGET_KB = 384
 
 

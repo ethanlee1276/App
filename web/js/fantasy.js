@@ -4574,3 +4574,203 @@ function renderEspnZone() {
   renderLeagueDesk(league, localStorage.getItem(ESPN_TEAM_KEY) || "",
                    "espn", "espn-desk");
 }
+
+/* ---------------- Sleeper league sync (free, read-only, no key) ---------- */
+/* MOVED FROM APP.JS (14 December 2026): the league's fetch and its two panels, which only this page calls, so
+   the first visit stays inside its budget (tests/test_the_first_paint_has_a_budget.py). ffNorm, mkt and the
+   rest of the section stay in app.js, where other pages read them. */
+async function sleeperGet(path) {
+  const r = await fetch("/api/sleeper/" + path);
+  const body = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((body && body.error) || `Sleeper request failed (${r.status})`);
+  return body;
+}
+
+async function renderSleeperZone(d, errMsg) {
+  const zone = document.getElementById("sleeper-zone");
+  if (!zone) return;
+  const username = localStorage.getItem("ff_user");
+  if (!username) {
+    /* The form moved to the Account page. What still belongs here is the
+       error the sync raised, because it is about a username this page
+       just cleared — going silent would look like nothing happened. */
+    zone.innerHTML = errMsg ? `<div class="card" style="margin-bottom:16px">
+      <div class="card-head"><div><div class="player">Sleeper sync stopped</div>
+        <div class="subtitle">The link was cleared. Reconnect on the Account
+          page.</div></div>
+        <button class="btn" data-act="toAccount">Account</button></div>
+      <div class="warning" style="margin-top:10px">${icon('warn')} ${escapeHtml(errMsg)}</div>
+    </div>` : "";
+    return;
+  }
+  zone.innerHTML = `<p class="loading">Syncing ${escapeHtml(username)}'s Sleeper leagues…</p>`;
+  try {
+    const user = await sleeperGet(`user/${encodeURIComponent(username)}`);
+    if (!user || !user.user_id) throw new Error(`No Sleeper user named “${username}”`);
+    let seasonTried = new Date().getFullYear();
+    let leagues = await sleeperGet(`user/${user.user_id}/leagues/nfl/${seasonTried}`) || [];
+    if (!leagues.length) {
+      seasonTried -= 1;
+      leagues = await sleeperGet(`user/${user.user_id}/leagues/nfl/${seasonTried}`) || [];
+    }
+    if (!leagues.length) throw new Error("No NFL leagues found on that account");
+    let leagueId = localStorage.getItem("ff_league");
+    if (!leagues.some((l) => l.league_id === leagueId)) leagueId = leagues[0].league_id;
+    const [rosters, lgUsers] = await Promise.all([
+      sleeperGet(`league/${leagueId}/rosters`),
+      sleeperGet(`league/${leagueId}/users`),
+    ]);
+    if (!window._slPlayers) window._slPlayers = await sleeperGet("players/nfl");
+    // Stashed for the draft room: the advice endpoint needs the user id
+    // to find your SEAT, and without it the panel correctly says it is
+    // watching rather than inventing advice for somebody else's team.
+    window._slUser = user;
+    renderSleeperPanel(d, { username, user, leagues, leagueId, rosters,
+                            lgUsers, seasonTried });
+    // The lineup and the trades both need the league's OWN scoring and
+    // slots, which only exist once a league is chosen.
+    renderLeagueDesk(leagueId, user.user_id);
+  } catch (e) {
+    localStorage.removeItem("ff_user");
+    renderSleeperZone(d, String(e.message || e));
+  }
+}
+
+function renderSleeperPanel(d, ctx) {
+  const zone = document.getElementById("sleeper-zone");
+  const players = window._slPlayers || {};
+  const usageByName = {};
+  (d.usage || []).forEach((u) => { usageByName[ffNorm(u.player)] = u; });
+  const flagByName = {};
+  ((d.buy_sell || {}).buy_low || []).forEach((r) => { flagByName[ffNorm(r.player)] = "BUY LOW"; });
+  ((d.buy_sell || {}).sell_high || []).forEach((r) => { flagByName[ffNorm(r.player)] = "SELL HIGH"; });
+
+  const mine = (ctx.rosters || []).find((r) => r.owner_id === ctx.user.user_id
+    || (r.co_owners || []).includes(ctx.user.user_id));
+  const takenNames = new Set();
+  (ctx.rosters || []).forEach((r) => (r.players || []).forEach((pid) => {
+    const p = players[pid];
+    if (p) takenNames.add(ffNorm(`${p.first_name} ${p.last_name}`));
+  }));
+
+  const pct = pct0Or;
+  const POS_ORDER = { QB: 0, RB: 1, WR: 2, TE: 3, K: 4, DEF: 5 };
+  const myRows = (mine ? (mine.players || []) : []).map((pid) => {
+    const p = players[pid];
+    if (!p || !["QB", "RB", "WR", "TE"].includes(p.position)) return null;
+    const name = `${p.first_name} ${p.last_name}`;
+    const u = usageByName[ffNorm(name)];
+    const flag = flagByName[ffNorm(name)];
+    return { name, pos: p.position, team: p.team || "", u, flag,
+             starter: (mine.starters || []).includes(pid) };
+  }).filter(Boolean).sort((a, b) =>
+    (POS_ORDER[a.pos] ?? 9) - (POS_ORDER[b.pos] ?? 9)
+    || (b.u ? b.u.fp_pg : 0) - (a.u ? a.u.fp_pg : 0));
+
+  /* THE ROW IS A DOOR. Ethan, 2026-09-09, with their own Sleeper roster on
+     screen: "when you click on a player, it will show you weekly fantasy
+     projections, and trade targets and if you should bench them for that
+     week." Every other player on this page already opens the dossier —
+     the kit board, the calendar cards, the usage rows — and this list,
+     the one list that is HIS, was the only place a name was inert.
+
+     Nothing new is fetched: `_ffDossierInfo` joins by name across the
+     kit, usage, buy/sell, rankings, camp and the offseason moves, and a
+     player none of them know gets the dossier's own "no fantasy read on
+     him this season" rather than an empty panel.
+
+     role=button with tabindex and NO key handler is worse than no role
+     at all — it tells a screen reader this is operable and then ignores
+     Enter. The delegated keydown below makes that true, and picks up the
+     calendar cells that have been claiming the same role since August. */
+  const rowHTML = (r) => `
+    <div class="drow ffrow-door rec-row mid nowrap" data-dossier="${escapeAttr(r.name)}" role="button" tabindex="0">
+      <span class="drow-lead">${playerAvatar(r.name, r.team, { map: nflMap(), headshot: (r.u || {}).headshot || _ffDossierInfo(r.name).headshot })}</span>
+      <span class="drow-label">
+        <strong>${escapeHtml(r.name)}</strong>${injTag("nfl", r.name)}
+        <span class="drow-sub"> ${escapeHtml(r.pos)} · ${escapeHtml(r.team || "FA")}${r.starter ? " · starter" : ""}</span>
+        ${r.flag ? `<span class="chip ${r.flag === "BUY LOW" ? "up" : "down"}" style="margin-left:6px">${r.flag}</span>` : ""}</span>
+      ${r.u ? `<span class="drow-num drow-usage"
+          title="season · 4-week · last week ${r.u.metric}">${pct(r.u.season)} → ${pct(r.u.l4)} → <b>${pct(r.u.last)}</b></span>
+        <span class="drow-num drow-ppg">${r.u.fp_pg} ppg</span>`
+      : `<span class="drow-num drow-none">not among the top usage movers</span>`}
+    </div>`;
+
+  const waivers = (d.usage || []).filter((u) =>
+    (u.delta || 0) >= 0.03 && !takenNames.has(ffNorm(u.player))).slice(0, 8);
+
+  const leagueOpts = ctx.leagues.map((l) =>
+    `<option value="${escapeHtml(l.league_id)}" ${l.league_id === ctx.leagueId ? "selected" : ""}>
+       ${escapeHtml(l.name || l.league_id)}</option>`).join("");
+
+  /* ALL OF THEM, VISIBLE. Ethan, 2026-09-10: "see all the leagues".
+     A <select> answers "which one am I looking at" and hides "how many
+     do I have" — a manager in four leagues could not see that he was in
+     four without opening the menu. The chips say it at a glance and
+     switch on a tap; the select stays because it is the better control
+     once the list is long, and both write the same key. */
+  const leagueChips = ctx.leagues.length < 2 ? "" : `
+    <div class="ffleagues">${ctx.leagues.map((l) => `
+      <button class="ffleague${l.league_id === ctx.leagueId ? " on" : ""}"
+              type="button" data-league="${escapeAttr(l.league_id)}">
+        <span class="ffleague-n">${escapeHtml(l.name || l.league_id)}</span>
+        <span class="ffleague-m">${escapeHtml(String(
+          (l.settings || {}).num_teams || l.total_rosters || "?"))}-team${
+          l.scoring_settings && l.scoring_settings.rec
+            ? ` · ${l.scoring_settings.rec >= 1 ? "PPR" : "half-PPR"}` : ""}</span>
+      </button>`).join("")}</div>`;
+
+  zone.innerHTML = `<div class="card" style="margin-bottom:16px;padding-bottom:6px">
+    <div class="card-head">
+      <div><div class="player">My league — ${escapeHtml(ctx.username)}</div>
+        <div class="subtitle">Sleeper · season ${ctx.seasonTried} · roster read-only</div></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <select id="sleeper-league" style="background:var(--panel-2);color:inherit;
+          border:1px solid var(--border);border-radius:var(--radius);padding:7px 10px;font-family:inherit">${leagueOpts}</select>
+      </div>
+    </div>
+    ${leagueChips}
+    <details class="ffz-fold"><summary>Your roster’s usage <span class="ffz-n">${myRows.length}</span></summary>
+    <p class="rank-help">Usage trend (season → 4-week → last) and trade flags for your players.</p>
+    ${(() => {
+      // The one line a manager checks first. Names, not a count — a
+      // count sends him hunting through his own list.
+      const hurt = myRows.map((r) => ({ r, inj: injFind("nfl", r.name) }))
+        .filter((x) => x.inj);
+      return hurt.length ? `<p class="rank-help" style="margin-top:0">
+        ${icon("warn")} Carrying a designation:
+        ${hurt.map((x) => `<b>${escapeHtml(x.r.name)}</b>
+          <span style="color:${injTone(x.inj.status)}">${escapeHtml(injShort(x.inj.status))}</span>`).join(", ")}
+        — details on the Injuries page.</p>` : "";
+    })()}
+    <div style="margin:0 -18px">${myRows.map(rowHTML).join("") ||
+      `${panelEmpty("Couldn’t match a roster you own in this league.")}`}</div></details>
+    <details class="ffz-fold"><summary>Waiver watch <span class="ffz-n">${waivers.length}</span></summary>
+    <p class="rank-help">Usage risers nobody in this league rosters.</p>
+    <div style="margin:0 -18px">${waivers.map((u) => rowHTML({
+        name: u.player, pos: u.position, team: u.team, u, flag: flagByName[ffNorm(u.player)] })).join("") ||
+      `${panelEmpty("Every notable riser is already rostered here.")}`}</div></details>
+    <p style="color:var(--text-mute);font-size:var(--fs-sm);margin:10px 2px 8px">Boards use PPR scoring;
+      custom-scoring recompute lands with the in-season update.</p>
+  </div>`;
+
+  /* ONE SWITCH, TWO CONTROLS. The chips and the select both change
+     which league is being read, so both write the same key and take
+     the same path — a second copy of "remember it, touch the account,
+     re-render" is a second place for the three steps to fall out of
+     step. */
+  const pickLeague = (id) => {
+    if (!id) return;
+    localStorage.setItem("ff_league", id);
+    acctTouch("fantasy");
+    renderSleeperZone(d);
+  };
+  const sel = document.getElementById("sleeper-league");
+  if (sel) sel.addEventListener("change", () => pickLeague(sel.value));
+  zone.querySelectorAll("[data-league]").forEach((b) =>
+    b.addEventListener("click", () => pickLeague(b.dataset.league)));
+  /* No Disconnect here on purpose — it is on the Account page with the
+     form that made the link. WHICH of your leagues you are looking at is
+     a viewing choice and stays: the list only exists once Sleeper has
+     answered, which is here. */
+}

@@ -33,6 +33,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 APP = open(os.path.join(ROOT, "web", "js", "app.js"), encoding="utf-8").read()
+#: The Sleeper panel's rows (renderSleeperPanel and its rowHTML) live in js/fantasy.js since 14 December 2026, the
+#: only file that calls them; the keydown handlers below stay in app.js.
+FANTASY = open(os.path.join(ROOT, "web", "js", "fantasy.js"), encoding="utf-8").read()
 
 
 def _block(needle):
@@ -60,8 +63,8 @@ def _block(needle):
 # ---------------------------------------------------------------- the door
 
 def test_the_roster_row_carries_the_door():
-    i = APP.index("const rowHTML = (r) => `")
-    row = APP[i:APP.index("</div>`;", i)]
+    i = FANTASY.index("const rowHTML = (r) => `")
+    row = FANTASY[i:FANTASY.index("</div>`;", i)]
     assert 'data-dossier="${escapeAttr(r.name)}"' in row, \
         "the row a manager taps first still opens nothing"
     assert 'role="button"' in row and 'tabindex="0"' in row
@@ -72,8 +75,8 @@ def test_the_waiver_watch_gets_the_same_door_for_free():
     """One `rowHTML` draws the roster and the waiver watch. Pinning that
     they share it is the point — a second copy is how the two lists start
     behaving differently."""
-    i = APP.index("function renderSleeperPanel(")
-    body = APP[i:APP.index("\n/* ============", i)]
+    i = FANTASY.index("function renderSleeperPanel(")
+    body = FANTASY[i:FANTASY.index("\n}\n", i) + 2]
     assert body.count("const rowHTML = (r) => `") == 1
     assert body.count("waivers.map((u) => rowHTML(") == 1
     assert body.count("myRows.map(rowHTML)") == 1
