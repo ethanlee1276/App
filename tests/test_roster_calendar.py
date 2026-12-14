@@ -330,8 +330,11 @@ def test_the_desk_draws_it_and_the_sleeper_card_no_longer_does():
     i = APP.index("async function renderLeagueDesk(")
     body = APP[i:APP.index("\n/* ---------------- The team you are", i)]
     assert "ffRosterCalendarHTML(_ffData || {}, ffDeskRoster(d))" in body
-    j = APP.index("function renderSleeperPanel(")
-    panel = APP[j:APP.index("\n/* ============", j)]
+    # The Sleeper panel lives in js/fantasy.js since 14 December 2026, the only file that calls it.
+    fan = open(os.path.join(ROOT, "web", "js", "fantasy.js"), encoding="utf-8").read()
+    j = fan.index("function renderSleeperPanel(")
+    panel = fan[j:fan.index("\n}\n", j) + 2]
+    assert "rowHTML" in panel, "the panel's own body, not a stub"
     assert "ffRosterCalendarHTML" not in panel
 
 if __name__ == "__main__":
