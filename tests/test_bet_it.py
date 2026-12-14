@@ -108,8 +108,9 @@ def test_the_links_leave_the_paid_cache_for_their_own_small_file():
     assert '"link"' in body and '"link"' not in out, "the odds cache keeps the body WITHOUT the links"
     back = json.loads(out)
     assert back["bookmakers"][0]["markets"][0]["outcomes"][0]["price"] == -110, "prices untouched"
-    side = tmp / "betlinks_event_nfl_ev1_abcd1234.json"
-    assert side.exists()
+    # In their own folder since 14 December 2026, not beside the paid files (betlinks.SIDE_DIR).
+    side = tmp / "betlinks" / "betlinks_event_nfl_ev1_abcd1234.json"
+    assert side.exists() and not (tmp / side.name).exists()
     ev = json.loads(side.read_text())["events"]["ev1"]
     assert ev["slip"]["draftkings|player_pass_yds|josh allen|over|249.5"] == DK + "allen-o"
     assert ev["slip"]["draftkings|player_anytime_td|keon coleman|yes|"] == DK + "coleman-td"
@@ -125,7 +126,7 @@ def test_the_links_leave_the_paid_cache_for_their_own_small_file():
 def test_old_link_files_are_pruned_and_never_read():
     tmp = Path(tempfile.mkdtemp())
     _banked(tmp)
-    old = tmp / "betlinks_event_nfl_old_1.json"
+    old = tmp / "betlinks" / "betlinks_event_nfl_old_1.json"
     old.write_text(json.dumps({"events": {"old": {"slip": {"x": "https://x"}, "page": {}}}}))
     stale = time.time() - B.KEEP_S - 60
     os.utime(old, (stale, stale))

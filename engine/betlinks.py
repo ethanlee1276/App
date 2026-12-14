@@ -15,10 +15,23 @@ QB_BET_STATE (default "mi", Michigan).
 WHERE THEY ARE KEPT. Not in the odds cache. Those files are never pruned
 (they are paid for), and the links would roughly double them. On every
 fresh pull that asked for links, `bank` writes the links to a small
-sidecar (data/cache/betlinks_*.json) and hands `oddsapi._request` the
-body back WITHOUT them, so the paid cache stays the size it always was.
+sidecar (data/cache/betlinks/betlinks_*.json) and hands `oddsapi._request`
+the body back WITHOUT them, so the paid cache stays the size it always was.
 Sidecars older than three days are deleted here, and they are on the
 maintenance prune list as well.
+
+IN A FOLDER OF THEIR OWN (14 December 2026). The sidecars sat beside the
+paid files in data/cache until then, and finding them meant listing that
+whole folder: every odds file ever bought, and every other cached fetch.
+On the box at 4:28 PM ET on 14 December that listing was 21.2 of the NFL
+board's 21.4 seconds of reading links, 17.5 of college football's 17.5
+(its slowest part), 5.7 of the NBA's; the files themselves took 0.2. And
+`prune` listed the same folder again after every odds pull that banked
+links. They live in data/cache/betlinks/ now (`side_dir`), where a listing
+is a few hundred names. The first pull to bank links after the change
+moves the ones left at the top level across (`settle`) and leaves a mark
+(`MOVED`), so it happens once a box; until then `load` reads both places,
+so no link goes missing for a cycle.
 
 HOW A PICK GETS ITS LINK. `gate.publish` calls `stamp` on the six sports
 boards just before writing them. Every pick row that names a book is
@@ -46,6 +59,9 @@ from pathlib import Path
 
 PREFIX = "betlinks_"
 KEEP_S = 3 * 86400
+#: The sidecars' own folder inside the fetch cache, and the mark the one-time move leaves in it.
+SIDE_DIR = "betlinks"
+MOVED = ".moved"
 #: The six sports boards a pick can be on, by published file name.
 FILE_SPORT = {"recommendations.json": "nfl", "cfb.json": "cfb", "mlb_recommendations.json": "mlb",
               "nba.json": "nba", "wnba.json": "wnba", "nhl.json": "nhl", "cbb.json": "cbb"}
@@ -201,8 +217,13 @@ def bank(body: str, cache_name: str, cache_dir: Path | None = None, now: float |
         return body
     root = Path(cache_dir) if cache_dir else _cache_dir()
     try:
-        root.mkdir(parents=True, exist_ok=True)
-        side = root / sidecar_name(cache_name)
+        folder = side_dir(root)
+        folder.mkdir(parents=True, exist_ok=True)
+        # The links banked at the top level before they had a folder move across first, once a box, so a
+        # fresher file written just below is never overwritten by an older one.
+        if not (folder / MOVED).exists():
+            settle(root)
+        side = folder / sidecar_name(cache_name)
         tmp = side.with_name(side.name + ".tmp")
         tmp.write_text(json.dumps({"sport": sport_of(cache_name), "events": found}, separators=(",", ":")))
         os.replace(tmp, side)
@@ -212,8 +233,62 @@ def bank(body: str, cache_name: str, cache_dir: Path | None = None, now: float |
     return json.dumps(strip(payload), separators=(",", ":"))
 
 
-def prune(cache_dir: Path | None = None, now: float | None = None) -> int:
+def side_dir(cache_dir: Path | None = None) -> Path:
+    """The sidecars' own folder inside the fetch cache (`cache_dir`, the fetch cache by default)."""
+    return (Path(cache_dir) if cache_dir else _cache_dir()) / SIDE_DIR
+
+
+def _link_dirs(root: Path) -> list:
+    """Where banked links are read from: their own folder, and the top level too until the move is done."""
+    folder = root / SIDE_DIR
+    return [folder] if (folder / MOVED).exists() else [folder, root]
+
+
+def settle(cache_dir: Path | None = None) -> int:
+    """Move the sidecars banked at the top level of the fetch cache into their own folder, then leave the
+    mark that says it is done. Returns how many moved. One listing of the big folder, once a box.
+
+    Safe beside another process doing the same or banking at the same time: a file is hard-linked into
+    the folder, which fails rather than overwrite one already there (banked since, so newer), and only
+    then removed from the top level. Never raises."""
     root = Path(cache_dir) if cache_dir else _cache_dir()
+    folder = root / SIDE_DIR
+    n = 0
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        with os.scandir(root) as it:
+            names = [e.name for e in it if e.name.startswith(PREFIX) and e.name.endswith(".json")]
+    except OSError:
+        return 0
+    for name in names:
+        src, dst = root / name, folder / name
+        try:
+            os.link(src, dst)
+            n += 1
+        except FileExistsError:
+            pass                    # banked since: the folder's copy is the newer one
+        except OSError:
+            # No hard links on this disk: a plain move, and only into an empty place.
+            try:
+                if not dst.exists():
+                    os.replace(src, dst)
+                    n += 1
+                    continue
+            except OSError:
+                continue
+        try:
+            src.unlink()
+        except OSError:
+            continue
+    try:
+        (folder / MOVED).write_text(json.dumps({"moved": n, "at": round(time.time())}))
+    except OSError:
+        pass
+    return n
+
+
+def prune(cache_dir: Path | None = None, now: float | None = None) -> int:
+    root = side_dir(cache_dir)
     cutoff = (now or time.time()) - KEEP_S
     n = 0
     for f in root.glob(PREFIX + "*.json"):
@@ -237,14 +312,15 @@ def load(sport: str, cache_dir: Path | None = None, now: float | None = None) ->
     # publishing seconds at 8:30 PM on 24 November, and nothing said whether listing the folder or reading the
     # files was it. LAST carries the scan, the read, how many files and how many megabytes.
     _t0 = time.monotonic()
-    for pat in (f"{PREFIX}event_{sport}_*.json", f"{PREFIX}board_{sport}.json", f"{PREFIX}board_{sport}_*.json"):
-        for f in root.glob(pat):
-            try:
-                st = f.stat()
-            except OSError:
-                continue
-            if st.st_mtime >= cutoff:
-                files.append((st.st_mtime, st.st_size, f))
+    for folder in _link_dirs(root):
+        for pat in (f"{PREFIX}event_{sport}_*.json", f"{PREFIX}board_{sport}.json", f"{PREFIX}board_{sport}_*.json"):
+            for f in folder.glob(pat):
+                try:
+                    st = f.stat()
+                except OSError:
+                    continue
+                if st.st_mtime >= cutoff:
+                    files.append((st.st_mtime, st.st_size, f))
     LAST.update(scan_s=round(time.monotonic() - _t0, 2), files=len(files),
                 mb=round(sum(sz for _m, sz, _f in files) / 1e6, 1))
     _t0, parsed = time.monotonic(), 0
@@ -598,9 +674,9 @@ def props_report(sport: str = "nfl", cache_dir: Path | None = None, now: float |
     root = Path(cache_dir) if cache_dir else _cache_dir()
     now = now or time.time()
 
-    def _files(pat):
-        return sorted(root.glob(pat), key=lambda f: f.stat().st_mtime)
-    side = _files(f"{PREFIX}event_{sport}_*.json")
+    def _files(pat, folders=(root,)):
+        return sorted((f for d in folders for f in d.glob(pat)), key=lambda f: f.stat().st_mtime)
+    side = _files(f"{PREFIX}event_{sport}_*.json", _link_dirs(root))
     odds = _files(f"odds_event_{sport}_*.json")
     age = lambda fs: f"{(now - fs[-1].stat().st_mtime) / 3600:.1f} h old" if fs else "none"   # noqa: E731
     props, books = 0, set()

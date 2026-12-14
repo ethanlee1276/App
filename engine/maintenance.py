@@ -920,6 +920,10 @@ PRUNABLE_CACHE_PREFIXES = (
     # Bet-slip links (engine/betlinks): banked on each odds pull, read
     # back for three days, and re-banked by the next pull. betlinks
     # prunes its own after three days; this is the backstop.
+    # Since 14 December 2026 they live in their own folder,
+    # data/cache/betlinks/, which this top-level prune does not walk
+    # (betlinks.prune lists that folder after every pull); the prefix
+    # stays for any left at the top level.
     "betlinks_",
     # The public betting splits (engine/splits): ten minutes old at most
     # when read, refetched by the next build; the history is kept below.
