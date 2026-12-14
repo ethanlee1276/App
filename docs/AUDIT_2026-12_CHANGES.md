@@ -722,3 +722,33 @@ The owner: "Yes turn on NFL raises".
   its "Our call" column leaves and its note says why. Nothing first-basket is posted as a Long Shot, journaled, or
   called a pick. The switch is `QB_NBA_FIRST_BASKET_PICKS`, off unless set on (3 tests; all three fail before).
 * `ad4b45f0`: Two older tests still pinned the More sheet's old order. They follow the parlays to the bar.
+
+### 14 December, night: three new NBA markets, on trial before they reach a pick
+
+The owner: "Add new markets like I've told u before ... Just make sure we are still selecting winning bets. The whole
+point of our game reports is to give our winning bets and parlays".
+
+* `2a7055f3`: Field goals made, free throws made and steals + blocks join the NBA board, on trial. The box scores
+  have stored the first two since 20 October and the parts of the third since 13 October; nothing priced them.
+  * The odds pull asks for them only on a game's pulls inside its last six hours, as the double-doubles ride: about
+    one pull a game, and the feed bills a market only where a book posted it. The NBA's price a game stays at twenty
+    against a measured 19.6. The keys are the feed's documented ones, unproven from here, so they sit behind the
+    drop-and-retry guard, and a refusal that names nothing drops them before the doubles or the first basket. A
+    refusal is remembered under the league: the feed's field-goals key is the NFL kickers' too, and a test caught the
+    first version of this change dropping the kickers' market from an NFL request.
+  * Each is priced as an exact count on the high-hold bar, from starting spreads near the Poisson floor. A missing box
+    row is never a zero, and steals + blocks counts only games with both parts on file.
+  * Kept off everything a reader sees until it has earned it. The build takes their props off the board's list
+    before anything reads it: the slate (its picks, near misses, census and counts), Most Likely, the game reports,
+    the parlays and the tickets. It prices them in a pass of their own, and the Edge gate refuses them too ("on
+    trial"). Nothing the page counts moves: they are not "built" or "without a price" through the day. The shadow
+    book's gap log journals them, unranked, at FanDuel's or DraftKings' price, and settles them off his box score
+    (steals + blocks from both parts).
+  * Each one is its own forward test, registered tonight for games from 15 December on, on H24's rows and bar: 150
+    decided rows at the board's floor and under its price cap, the hit rate past their prices' break-even with the 95%
+    interval clear of zero. Three tests, so about one time in fourteen one of three markets that only break even
+    would pass. A pass admits that market only once the parlay families and clash rules, the over/under page and the
+    live tracker know it (`livebar.WIRED`, empty tonight). A fail keeps it off, and the pull stops buying it.
+  * 10 tests, all failing before. Nine older pins followed the lines they named (the slate's market list, the late
+    pull's line, the sharp lines' map, the shadow book's call, the registered tests, the built count, the refused
+    keys' memory).
