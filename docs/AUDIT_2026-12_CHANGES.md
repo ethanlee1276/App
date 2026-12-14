@@ -595,3 +595,25 @@ why we are not offering other picks too not just take those picks off the game r
 * `11671a9e`: The basketball boards publish their skipped props by market (`skips_by_market`): each market's
   skips, how many the model and market gap killed, and which way the model leans there, so the threes' cost reads
   build by build until the count switch is on
+
+### 14 December: threes back on the NBA board, a market at a time (1)
+
+The owner: "we also don't have player 3 points made on the game report either so fix that and figure out why bets
+and shit r missing and add them and make sure they are winning good pick. The game reports need to have the best
+picks possible and look at ALL markets".
+
+* Threes were never more than one to four a day on the NBA's reports (the public day records, 28 November to 13
+  December), and on 14 December's board the books quoted 114 players' threes on both sides where 15 reached Most
+  Likely. Where threes did reach a pick they held up: Most Likely's threes hit 63.8% (overs, 406) and 64.7%
+  (unders, 371) where we said 62.0% and 61.7%; the reports' went 58-36 (-0.6u at their prices); as ticket legs
+  34 of 58 (three-leg) and 24 of 36 (two-leg).
+* Every market the books post on the NBA reaches the board's door: points, rebounds, assists, threes, steals,
+  blocks and the four combos (turnovers are bought and not posted). What stops each: threes the wide count curve
+  (this entry); points and its combos the rank bar and the ticket's leg floor (H24's sided test, `5f8b0f56`); the
+  rest flow.
+
+* `238931e1`: A new piece of the deep refit round fits each NBA count market's calibration on the narrow count
+  curve in its own child, threes first, keeping what it fitted when a run ends part-way; the first market fitted
+  throws the count switch, and the board prices each market on the narrow curve only where its own calibration
+  carries the stamp. It joins the round under way ahead of the NBA's own fitters, so the box's next run (and the
+  round's catch-up run, the round being five days old) starts with threes
