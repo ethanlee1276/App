@@ -3898,6 +3898,15 @@ body.pk-open { overflow: hidden; }
   .controls { gap: 16px; padding: 14px; }
   .control { min-width: 100%; }
 }
+/* The open Duo's list pane (body.two-pane, 900px and over) takes the phone's lead figure over three too. These rules sit
+   beside the phone's; the pane's own block is at THE LIST PANE IS A PHONE'S WIDTH. */
+body.two-pane .pane-list #stats { grid-template-columns: repeat(3, 1fr); gap: 10px 0; }
+body.two-pane .pane-list #stats > .tile.lead .v { font-size: var(--fs-3xl); }
+body.two-pane .pane-list #stats > .tile:not(.lead) .v { font-size: var(--fs-lg); }
+body.two-pane .pane-list #stats > .tile.lead { grid-column: 1 / -1; border-left: 0; padding-left: 0;
+  padding-bottom: 12px; border-bottom: var(--hairline) solid var(--border-soft); }
+body.two-pane .pane-list #stats > .tile.lead + .tile { border-left: 0; padding-left: 0; }
+body.two-pane .pane-list #stats > .tile:not(.lead) .k { min-height: 2.9em; }
 
 /* ============================================================
    Touch targets, keyed to the INPUT DEVICE rather than the viewport
@@ -9375,6 +9384,14 @@ a.ask-chip.web:hover { color: var(--text); border-color: transparent; }
   .potd-hero[data-art="ball"] .potd-call-why { font-size: var(--fs-xs); }
   .potd-hero[data-art="ball"] #potd-top-pick { font-size: var(--fs-xs); }
 }
+/* The open Duo's list pane (body.two-pane, 900px and over) takes the phone's four door tiles too. These rules sit
+   beside the phone's; the pane's own block is at THE LIST PANE IS A PHONE'S WIDTH. */
+body.two-pane .pane-list #quick-tools .qt-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+body.two-pane .pane-list #quick-tools .qt-chip { flex-direction: column; justify-content: flex-start; align-items: center;
+  gap: 6px; padding: 10px 4px; text-align: center; }
+body.two-pane .pane-list #quick-tools .qt-t { flex: none; align-items: center; }
+body.two-pane .pane-list #quick-tools .qt-t b { font-size: var(--fs-xs); line-height: var(--lh-tight); }
+body.two-pane .pane-list #quick-tools .qt-t .k, body.two-pane .pane-list #quick-tools .qt-go { display: none; }
 
 /* THE TOP BAR, TO ETHAN'S DASHBOARD RENDER (2026-09-26). On a wide
    screen: the name with its line under it over the sidebar's column, the
@@ -10322,8 +10339,8 @@ body.two-pane .pane-list .ob-checkcol { flex-direction: row; flex-wrap: wrap; al
 body.two-pane .pane-list .ob-door, body.two-pane .pane-list .ob-view { display: none; }
 body.two-pane .pane-list .ob-ring { width: 44px; height: 44px; }
 body.two-pane .pane-list .ob-ring small { display: none; }
-/* THE LIST PANE IS A PHONE'S WIDTH, ALL OF IT (14 December 2026; Ethan, three screenshots from his open iPhone Duo on
-   its side, a live Spurs-Celtics game beside the NBA board: "fix how glitch this view is"). The rules above gave the
+/* THE LIST PANE IS A PHONE'S WIDTH, ALL OF IT (14 December 2026; the owner, three screenshots from their open iPhone Duo
+   on its side, a live Spurs-Celtics game beside the NBA board: "fix how glitch this view is"). The rules above gave the
    pick cards a phone's shape, but every other block on the boards still took the shape the SCREEN's width asks for, a
    desktop's, inside a pane of 364px. Measured at 1000 x 703 (tests/test_the_open_duo_holds_its_two_panes.py): the
    slate's strip reached 8px past the pane's left edge (its desktop bleed into the gutter) and its live card wore a
@@ -10332,18 +10349,13 @@ body.two-pane .pane-list .ob-ring small { display: none; }
    across with "Suggested exposure" running out of the pane; and the board's four doors kept a desktop's arrow over
    their names. Each now takes what a phone takes, and a pane never moves sideways: an iPhone lets a box wider than
    its pane be dragged and spring back, the page sliding under the finger, which is the jumping column in the
-   screenshots. */
+   screenshots. The four doors' and the Edge page's figures name their blocks by id, so their rules sit higher up,
+   beside the phone's own ("The open Duo's list pane"): this end of the sheet is tokens and classes only. */
 body.two-pane .view.pane-list, body.two-pane .view.active { overflow-x: hidden; }
 body.two-pane .pane-list .games-scroller { padding-inline: 18px; margin-inline: -18px; scroll-padding-inline: 18px; }
 body.two-pane .pane-list .hero-games .game-card,
 body.two-pane .pane-list .hero-games .skeleton-game { min-width: min(300px, 100%); }
 body.two-pane .pane-list .strip-arrow { display: none !important; }
-body.two-pane .pane-list #quick-tools .qt-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-body.two-pane .pane-list #quick-tools .qt-chip { flex-direction: column; justify-content: flex-start; align-items: center;
-  gap: 6px; padding: 10px 4px; text-align: center; }
-body.two-pane .pane-list #quick-tools .qt-t { flex: none; align-items: center; }
-body.two-pane .pane-list #quick-tools .qt-t b { font-size: var(--fs-xs); line-height: var(--lh-tight); }
-body.two-pane .pane-list #quick-tools .qt-t .k, body.two-pane .pane-list #quick-tools .qt-go { display: none; }
 body.two-pane .pane-list .potd-hero[data-art="ball"] { padding: 14px 14px 12px; }
 /* The Pick of the Day's heading reads as one line that wraps: as a row of flex items its words and its "every league"
    were two boxes side by side, two lines each, in a pane this narrow. */
@@ -10351,13 +10363,6 @@ body.two-pane .pane-list .potd-hero[data-art="ball"] .player { display: block; f
 body.two-pane .pane-list .potd-hero[data-art="ball"] .player > .ico-mark { margin-right: 8px; vertical-align: -0.1em; }
 body.two-pane .pane-list .stats { grid-template-columns: repeat(2, 1fr); gap: 10px; }
 body.two-pane .pane-list .tile .v { font-size: var(--fs-2xl); }
-body.two-pane .pane-list #stats { grid-template-columns: repeat(3, 1fr); gap: 10px 0; }
-body.two-pane .pane-list #stats > .tile.lead .v { font-size: var(--fs-3xl); }
-body.two-pane .pane-list #stats > .tile:not(.lead) .v { font-size: var(--fs-lg); }
-body.two-pane .pane-list #stats > .tile.lead { grid-column: 1 / -1; border-left: 0; padding-left: 0;
-  padding-bottom: 12px; border-bottom: var(--hairline) solid var(--border-soft); }
-body.two-pane .pane-list #stats > .tile.lead + .tile { border-left: 0; padding-left: 0; }
-body.two-pane .pane-list #stats > .tile:not(.lead) .k { min-height: 2.9em; }
 body.two-pane .pane-list .lb-card { display: block; }
 body.two-pane .pane-list .lb-card .lb-table { min-width: 0; margin-top: 10px; padding-top: 9px;
   border-top: var(--hairline) solid var(--border); }
@@ -10691,7 +10696,7 @@ main { min-height: calc(100svh - var(--topbar-h)); }
      way the bar is drawn on a phone, in the strip beside the clock too. */
   html.field-up .tabbar, html.field-up .riding-tray { display: none !important; }
 }
-/* …AND OPEN, THE PAGE KEEPS CLEAR OF THE STRIP TOO (14 December 2026; Ethan's open iPhone Duo on its side, the clock,
+/* …AND OPEN, THE PAGE KEEPS CLEAR OF THE STRIP TOO (14 December 2026; the owner's open iPhone Duo on its side, the clock,
    the battery and a game's live activity standing over the game's "Our pick" tab and its menu). Opened on its side the
    Duo gives the App Store app the same strip, beside the clock and the camera, and boot.js marks it the same way; but
    the rules above are a phone's, under 761px, and the open Duo is 1000 wide, so nothing kept out of it: the game's

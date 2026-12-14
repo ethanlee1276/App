@@ -1,6 +1,6 @@
 """The open iPhone Duo on its side holds its two panes (14 December 2026).
 
-Ethan, three screenshots from his open iPhone Duo on its side, a live Spurs-Celtics game opened beside the NBA board:
+The owner, three screenshots from their open iPhone Duo on its side, a live Spurs-Celtics game opened beside the NBA board:
 "fix how glitch this view is". At 1000 x 703 with the App Store app's strip beside the clock (80px on the right),
 measured with the board on the left and the game on the right (styles.css "LIST BESIDE DETAIL", app.js paneSplit):
 
@@ -48,12 +48,19 @@ def test_the_list_pane_wears_a_phones_blocks_and_never_moves_sideways():
                  "body.two-pane .pane-list .games-scroller { padding-inline: 18px; margin-inline: -18px;",
                  "body.two-pane .pane-list .hero-games .skeleton-game { min-width: min(300px, 100%); }",
                  "body.two-pane .pane-list .strip-arrow { display: none !important; }",
-                 "body.two-pane .pane-list #quick-tools .qt-t .k, body.two-pane .pane-list #quick-tools .qt-go "
-                 "{ display: none; }",
-                 "body.two-pane .pane-list #stats { grid-template-columns: repeat(3, 1fr); gap: 10px 0; }",
                  "body.two-pane .pane-list .lb-card { display: block; }",
                  'body.two-pane .pane-list .potd-hero[data-art="ball"] .player { display: block;'):
         assert rule in b, rule
+    # The four doors' and the Edge page's figures are named by id, so their rules sit beside the phone's own, ahead of
+    # the sheet's tokens-only end (tests/test_most_likely_opens_its_own_page.py): the phone's rule, then the pane's.
+    for phone, pane in (("  #stats > .tile:not(.lead) .k { min-height: 2.9em; }",
+                         "body.two-pane .pane-list #stats { grid-template-columns: repeat(3, 1fr); gap: 10px 0; }"),
+                        ("  #quick-tools .qt-t .k, #quick-tools .qt-go { display: none; }",
+                         "body.two-pane .pane-list #quick-tools .qt-t .k, body.two-pane .pane-list #quick-tools .qt-go "
+                         "{ display: none; }")):
+        assert phone in CSS and pane in CSS, pane
+        assert 0 < CSS.index(pane) - CSS.index(phone) < 4000, "the pane's rules sit beside the phone's"
+        assert "#" not in b, "the pane's own block is tokens and classes only"
     # The pane's 18px is the strip's bleed (styles.css: the desktop's 26px gutter, a phone's 12px).
     assert "body.two-pane .view.pane-list, body.two-pane .view.active { position: sticky;" in CSS
     assert "overflow-y: auto; overscroll-behavior: contain; padding-left: 18px; padding-right: 18px; }" in CSS

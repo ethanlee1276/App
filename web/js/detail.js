@@ -6525,7 +6525,7 @@ function gpWire(host) {
   // screen): only gone up past it is out. Watching the screen alone, a
   // jump from below it to above it in one go (the place a page puts back,
   // a tab picked in the bar) never crosses anything, and nothing fires.
-  // BESIDE ITS LIST THE LINE IS THE PANE'S (14 December 2026; Ethan's open iPhone Duo on its side, the game's tabs
+  // BESIDE ITS LIST THE LINE IS THE PANE'S (14 December 2026; the owner's open iPhone Duo on its side, the game's tabs
   // half drawn under its bar). The two lines are 96px and 84px down the screen, which is where a window that scrolls
   // puts the bar. Beside a list the page scrolls in its own pane, whose top is 113px down (the top bar and the league
   // row), with the bar pinned there: the page's own row of tabs went up under the bar, out of sight but still "in"
