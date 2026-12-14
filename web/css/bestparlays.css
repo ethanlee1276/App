@@ -21,6 +21,9 @@
 .bp-tier-sec.tier-top .bp-tier-h { color: var(--good); }
 .bp-tier-sec.tier-strong .bp-tier-h { color: var(--gold); }
 .bp-tier-words { margin: 2px 0 10px; color: var(--text-dim); font-size: var(--fs-sm); }
+.bp-game-sec { margin: 16px 0 6px; }
+.bp-game-h { margin: 0 0 8px; font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
+.bp-game-h span { margin-left: 6px; font-weight: 500; color: var(--text-dim); }
 .bp-card { margin: 0 0 10px; padding: 12px 14px; border-radius: var(--radius); background-color: var(--panel); }
 .bp-card.tier-top { --tone: var(--good); }
 .bp-card.tier-strong { --tone: var(--gold); }

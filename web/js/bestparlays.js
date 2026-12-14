@@ -260,6 +260,45 @@ function bpAllRows(d, size) {
   return rows.sort((a, b) => a.whole - b.whole || b.joint - a.joint);
 }
 
+/* GAME BY GAME (14 December 2026; the owner: "It feels like the game parlays are kind of in a bunch of different spots
+   and it's kind of hard to find them"). The ranked tabs answer "what's best tonight"; this one answers "what do we have
+   on this game": every report ticket still to play, the three-leg, the two-leg and the scorer pairs, under its game,
+   the games in the order they start, each game's tickets by size (three-leg first, as its report lists them) and then
+   our chance of the whole ticket. The cards are the ranked tabs' own, so each keeps its tier, its book marks and its
+   Bet it button; the SGPX tickets span games and keep their own tab. */
+const BP_GAME_KINDS = [["threes", 0], ["twos", 1], ["scorers", 2]];
+function bpStartOf(g) {
+  const k = String((g || {}).kickoff || "");
+  const t = Date.parse(k.includes("T") ? k : `${String((g || {}).date || "").slice(0, 10)}T${k || "00:00"}`);
+  return Number.isFinite(t) ? t : Infinity;
+}
+function bpGameRows(d) {
+  const by = new Map();
+  BP_GAME_KINDS.forEach(([kind, order]) => bpRows(d, kind).forEach((r) => {
+    const key = `${r.e.game}|${(r.g && r.g.date) || ""}`;
+    if (!by.has(key)) by.set(key, { game: r.e.game, g: r.g, rows: [] });
+    by.get(key).rows.push({ kind, order, r });
+  }));
+  return [...by.values()]
+    .map((x) => Object.assign(x, { rows: x.rows.sort((a, b) => a.order - b.order || (Number(b.r.t.joint) || 0) - (Number(a.r.t.joint) || 0)) }))
+    .sort((a, b) => bpStartOf(a.g) - bpStartOf(b.g) || a.game.localeCompare(b.game));
+}
+function bpByGameHTML(d, sport) {
+  const games = bpGameRows(d);
+  if (!games.length) return "";
+  return `<p class="bp-lead">Every game’s parlays under its game, in the order the games start: the three-leg tickets, then the two-leg, then the ${
+    escapeHtml(bpPairWords(sport)[0].toLowerCase())}, each best first by our chance of the whole ticket. The same cards as the ranked tabs, with the same Bet it button.</p>
+    ${games.map((x) => {
+      const [away, home] = x.game.split("@");
+      const name = `${teamName(away)} at ${teamName(home)}`;
+      const when = x.g ? whenLabel(x.g.date, x.g.kickoff) : "";
+      return `<section class="bp-game-sec" aria-label="${escapeAttr(name)}">
+        <h3 class="bp-game-h">${escapeHtml(name)} <span>${escapeHtml([when, plural(x.rows.length, "parlay")].filter(Boolean).join(" · "))}</span></h3>
+        ${x.rows.map((y, i) => bpCardHTML(y.r, i + 1, y.kind, sport)).join("")}
+      </section>`;
+    }).join("")}`;
+}
+
 /* One section: its tier chips, then each tier's tickets best to worst, numbered down the whole list. */
 function bpSectionHTML(rows, kind, sport, section) {
   if (!rows.length) return "";
@@ -370,6 +409,7 @@ async function renderBestParlays() {
     : "";
   const body = subtabbedHTML("bestparlays", [
     ["all", "All parlays", "Every kind, ranked together", all],
+    ["games", "By game", "Every game’s parlays under its game", bpByGameHTML(d, sport)],
     ["props", "Player prop parlays", "Two-leg and three-leg tickets", props],
     ["scorers", pairTitle, pairHint, scorers],
     ["sgpx", "SGPX parlays", "Our strongest picks from different games, combined", sgpx]]);

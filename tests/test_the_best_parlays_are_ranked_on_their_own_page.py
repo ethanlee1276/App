@@ -351,7 +351,7 @@ def test_in_a_browser_the_page_ranks_both_sections():
                 assert got["hash"] == "#bestparlays" and got["active"] == "view-bestparlays", got
                 # Every kind on one list first (step AIZ): the two-leg tickets and the pairs together, one book
                 # whole first, then our chance, numbered down the list.
-                assert got["tabs"] == ["all", "props", "scorers"] and got["sizes"] == ["twos", "threes"], got
+                assert got["tabs"] == ["all", "games", "props", "scorers"] and got["sizes"] == ["twos", "threes"], got
                 assert got["allOpen"] and len(got["all"]) == want["twos"] + want["scorers"], (got, want)
                 assert [r for _w, _p, r in got["all"]] == list(range(1, len(got["all"]) + 1))
                 keys = [(w, -p) for w, p, _r in got["all"]]
