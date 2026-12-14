@@ -164,6 +164,10 @@ def test_no_new_whole_body_swallower_arrives_unnoticed():
         # ITS SEATS ON THE BOX (engine/gamereport.record_seat_report, homecheck ``seats``): a line that says the seats
         # could not be read, which no board that reads produces.
         "record_seat_report",
+        # A FORWARD TEST'S PASS FOR A BENCHED LEG (engine/gameparlays.forward_admitted, 15 December 2026): False on a
+        # failure, as on a day no test has passed, so the bench holds (the safe side) and the failure prints its own
+        # line ("a forward test's verdict could not be read for the parlay legs"), kept in FORWARD_ERROR.
+        "forward_admitted",
         # WHAT ONE GAME REALLY COSTS (engine/oddsbudget.event_bills, step AEM): {} on a failure, as on a day with no
         # game calls, so a failure prints its own line ("the odds bill was not read"); the heartbeat carries {}.
         "event_bills",

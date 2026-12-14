@@ -826,6 +826,44 @@ def off_parlays(sport: str, leg: dict, reads: dict | None = None, lead: dict | N
     return ""
 
 
+#: A FORWARD TEST'S PASS OUTRANKS THE STAKES BENCH FOR A LEG (15 December 2026; the owner, 14 December: "add more
+#: markets ... if we know they're going to win, like how our other shit is winning ... the game report parlays, the
+#: same game parlays ... that's where all the profit is coming from"). The bench (stakeplan.MARKET_BENCH) keeps a
+#: market off every ticket on its Edge singles' record: the NBA's points since 18 November (63-71, -10.2u, every side
+#: as one). The NBA's points-family unders stand a forward test of their own from 15 December (engine/livebar SIDED
+#: "nba:points_unders": the rank bar's refusals at their prices, 150 decided, a pass only with its interval clear of
+#: break-even), and a pass admits them to the Most Likely board and from there to the reports. Under the bench alone
+#: a passed points under would still have ridden no ticket: its report pick posted, its leg dropped here. So a leg
+#: whose market, or whose side of it, its own forward test has passed (livebar `admitted`, `admitted_sides`) is a leg
+#: again; every other benched leg stays off, and the Edge stakes read the bench as before. With livebar's switch off
+#: nothing is admitted, so nothing changes. Switch: QB_FORWARD_OVER_BENCH=off.
+FORWARD_OVER_BENCH_ENV = "QB_FORWARD_OVER_BENCH"
+#: Why a forward test's verdict could not be read for the legs, in this process; None when it was.
+FORWARD_ERROR: str | None = None
+
+
+def forward_admitted(sport: str, leg: dict) -> bool:
+    """True when a forward test has passed this leg's market or its side (engine/livebar `admitted`,
+    `admitted_sides`), so the stakes bench no longer keeps it off a ticket (FORWARD_OVER_BENCH_ENV). Never raises: a
+    verdict it cannot read is no pass (the bench holds, as on a day no test has passed), so the failure is SAID,
+    printed once a process and kept in FORWARD_ERROR."""
+    global FORWARD_ERROR
+    try:
+        if os.environ.get(FORWARD_OVER_BENCH_ENV, "on").strip().lower() in ("off", "0", "no", "false"):
+            return False
+        from . import livebar
+        market = str((leg or {}).get("market") or "").lower()
+        raw = str((leg or {}).get("side") or "").strip().upper()
+        side = "OVER" if raw in ("OVER", "O") + _YES else "UNDER" if raw in ("UNDER", "U", "NO", "N") else raw
+        return bool(market) and (livebar.admitted(sport, market) or side in livebar.admitted_sides(sport, market))
+    except Exception as exc:                                 # noqa: BLE001
+        why = f"{type(exc).__name__}: {exc}"
+        if FORWARD_ERROR != why:
+            print(f"  ⚠️ a forward test's verdict could not be read for the parlay legs ({why}); the bench holds")
+        FORWARD_ERROR = why
+        return False
+
+
 def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> list[dict]:
     """The board's priced picks as legs — Most Likely, Edge, the Most Likely
     rows its seat caps dropped (`pool_legs`) and every other prop it priced
@@ -878,7 +916,8 @@ def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> lis
             # NBA's points, benched 18 November at 44-53 and 63-71): a bet the
             # record will not stake is no leg to stake a ticket on. Once the
             # record stakes it again, it is a leg again (`stake_plan`).
-            if market_benched(sport, leg.get("market"), plan):
+            # …UNLESS ITS OWN FORWARD TEST HAS SINCE PASSED IT (`forward_admitted`, 15 December 2026).
+            if market_benched(sport, leg.get("market"), plan) and not forward_admitted(sport, leg):
                 continue
             # KEPT OFF PARLAYS BY THEIR RULES (`off_parlays`, v3.1).
             if off_parlays(sport, leg, reads, lead, scrambles):
