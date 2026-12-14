@@ -10368,11 +10368,14 @@ body.two-pane .pane-list .lb-card .lb-table { min-width: 0; margin-top: 10px; pa
   border-top: var(--hairline) solid var(--border); }
 /* The game chat beside a list is its button, not the bar (the same screenshots: the 360px bar lay across two thirds of
    the game's pane, over the plays). Its name and what is new stay on the button for a screen reader (chat.js chatFab's
-   label), the count of new messages rides it, and the pane keeps room under its last line for it. */
-body.two-pane .gch-fab { width: auto; gap: 0; padding: 8px; border-radius: 999px; }
+   label), and the count of new messages rides it. It sits at the right end of the league row, which is empty beside a
+   list (the eight leagues end some 400px short of it) and never scrolls: at the foot of the game's pane the button
+   covered two thirds of the court's Full screen button on the game's first view (measured at 1000 x 703), and would
+   sit on whatever the plays put under it after. */
+body.two-pane .gch-fab { width: auto; gap: 0; padding: 4px; border-radius: 999px; top: calc(var(--topbar-h) + 4px);
+  bottom: auto; }
 body.two-pane .gch-fab .gch-fab-main, body.two-pane .gch-fab .gch-fab-go { display: none; }
 body.two-pane .gch-fab .gch-fab-new { position: absolute; top: -4px; right: -4px; }
-body.two-pane.gch-fab-on .view.active { padding-bottom: 84px; }
 /* …and folded like a book, the two panes meet at the hinge. */
 @media (horizontal-viewport-segments: 2) {
   body.two-pane main {

@@ -13,13 +13,15 @@ measured with the board on the left and the game on the right (styles.css "LIST 
     card's name and bet stood a word a line in 130px beside its price;
   * the game's pane, its bar of the score, the chat bar and the top bar's last buttons ran on under the clock: the
     strip's rules were a phone's, under 761px;
-  * the game chat's 360px bar lay across two thirds of the game's pane, over the plays;
+  * the game chat's 360px bar lay across two thirds of the game's pane, over the plays (and once a button, at the
+    pane's foot it still covered two thirds of the court's Full screen button on the game's first view);
   * scrolling the game, its row of tabs went up under the bar of the score while the bar still showed none, only the
     row's foot peeking out: the bar's two watchers drew their lines 84px and 96px down the SCREEN, and the pane's top
     is 113px down.
 
 These hold: the list pane is a phone's width in everything it holds, and neither pane scrolls sideways; the page
-stops at the strip; the chat beside a list is its button; and the bar's watchers draw their lines from the pane.
+stops at the strip; the chat beside a list is its button, at the empty end of the league row, over nothing that can
+be tapped; and the bar's watchers draw their lines from the pane.
 
 Run directly: `python3 tests/test_the_open_duo_holds_its_two_panes.py` (QB_BROWSER_TESTS=1 for the browser check).
 """
@@ -75,7 +77,10 @@ def test_the_list_pane_wears_a_phones_blocks_and_never_moves_sideways():
 def test_the_chat_beside_a_list_is_its_button():
     b = _block("/* The game chat beside a list is its button", "/* …and folded like a book")
     assert "body.two-pane .gch-fab .gch-fab-main, body.two-pane .gch-fab .gch-fab-go { display: none; }" in b
-    assert "body.two-pane.gch-fab-on .view.active { padding-bottom: 84px; }" in b
+    # At the right end of the league row, which never scrolls, not at the foot of the game's pane.
+    assert ("body.two-pane .gch-fab { width: auto; gap: 0; padding: 4px; border-radius: 999px; "
+            "top: calc(var(--topbar-h) + 4px);\n  bottom: auto; }") in b
+    assert "padding-bottom" not in b, "the pane keeps no room at its foot for a button that is not there"
     # Its name stays for a screen reader: the button carries it whole.
     chat = (ROOT / "web" / "js" / "chat.js").read_text(encoding="utf-8")
     assert 'f.setAttribute("aria-label", `Open the game chat${n ? `, ${n} new` : ""}' in chat
@@ -123,9 +128,27 @@ PROBE = r"""() => {
     const e = q(sel); if (!e || getComputedStyle(e).display === 'none') continue;
     const r = e.getBoundingClientRect(); if (r.width && r.right > edge + 1) under.push(sel + ' ' + Math.round(r.right)); }
   const fab = q('.gch-fab');
+  // What the chat button sits on: anything that can be tapped, on the game's page (as much of it as its pane shows),
+  // in the league row or in the top bar.
+  const fr = fab && getComputedStyle(fab).display !== 'none' ? fab.getBoundingClientRect() : null;
+  const fabOver = [], ar = act && act.getBoundingClientRect(), row = q('main > .sportbar');
+  if (fr) for (const el of document.querySelectorAll('#view-pbp :is(button, a, [role=button], [tabindex], input, select), '
+                                                     + 'main > .sportbar :is(button, a), .topbar :is(button, a)')) {
+    if (el === fab || fab.contains(el) || getComputedStyle(el).visibility === 'hidden') continue;
+    let r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    if (act && act.contains(el)) r = {left: Math.max(r.left, ar.left), right: Math.min(r.right, ar.right),
+                                      top: Math.max(r.top, ar.top), bottom: Math.min(r.bottom, ar.bottom)};
+    const ox = Math.min(r.right, fr.right) - Math.max(r.left, fr.left), oy = Math.min(r.bottom, fr.bottom) - Math.max(r.top, fr.top);
+    if (ox > 2 && oy > 2) fabOver.push((el.getAttribute('aria-label') || el.innerText || String(el.className)).slice(0, 30));
+  }
+  let rowEnd = 0; if (row) for (const el of row.querySelectorAll('button, a')) { const r = el.getBoundingClientRect();
+    if (r.width && r.height) rowEnd = Math.max(rowEnd, r.right); }
+  const rr = row ? row.getBoundingClientRect() : null;
   return {two: document.body.classList.contains('two-pane'), list: list && list.id, act: act && act.id, strip,
           listW: list && [list.scrollWidth, list.clientWidth], actW: act && [act.scrollWidth, act.clientWidth],
-          listSpill: list ? spill(list) : null, under, fabW: fab ? Math.round(fab.getBoundingClientRect().width) : null};
+          listSpill: list ? spill(list) : null, under, fabW: fr ? Math.round(fr.width) : null, fabOver,
+          fab: fr && [Math.round(fr.left), Math.round(fr.top), Math.round(fr.right), Math.round(fr.bottom)],
+          row: rr && [Math.round(rr.top), Math.round(rr.bottom), Math.round(rowEnd)]};
 }"""
 
 #: The page's own tab row brought up under the bar of the score, its foot 10px above the bar's: the bar shows its tabs.
@@ -208,6 +231,12 @@ def _browser_rows(lists=("recommended", "live", "edge")):
                                       f"if (l) l.scrollTop = {top}; }})()")
                         page.wait_for_timeout(250)
                         got.append(page.evaluate(PROBE))
+                    # the game's pane scrolled too: its first view, part way down, and its foot
+                    for top in (700, 100000, 0):
+                        page.evaluate(f"(() => {{ const a = document.querySelector('.view.active'); "
+                                      f"if (a) a.scrollTop = {top}; }})()")
+                        page.wait_for_timeout(300)
+                        got.append(page.evaluate(PROBE))
                     rows[name] = {"probes": got, "under_bar": page.evaluate(UNDER_BAR), "errors": errors}
                     ctx.close()
             finally:
@@ -235,6 +264,11 @@ def test_in_a_browser_the_open_duo_on_its_side_holds_its_two_panes():
             assert not p["listSpill"], (name, p)
             assert not p["under"], (name, p)
             assert p["fabW"] is None or p["fabW"] <= 64, (name, p)
+            # the chat button covers nothing that can be tapped, and sits in the league row past its last league
+            assert not p["fabOver"], (name, p["fabOver"], p["fab"])
+            if p["fab"]:
+                assert p["row"][0] <= p["fab"][1] and p["fab"][3] <= p["row"][1], (name, p["fab"], p["row"])
+                assert p["fab"][0] > p["row"][2], (name, p["fab"], p["row"])
         ub = row["under_bar"]
         assert "err" not in ub, (name, ub)
         # The row's foot is under the bar's score row, so the bar shows its own tabs.
@@ -242,7 +276,8 @@ def test_in_a_browser_the_open_duo_on_its_side_holds_its_two_panes():
         assert ub["tabsOn"], (name, ub)
         assert not row["errors"], (name, row["errors"])
     print("      " + "; ".join(f"{n}: list {r['probes'][0]['listW'][0]}px in {r['probes'][0]['listW'][1]}, "
-                                f"chat {r['probes'][0]['fabW']}px, tabs under the bar shown {r['under_bar']['tabsOn']}"
+                                f"chat {r['probes'][0]['fabW']}px at {r['probes'][0]['fab']} over nothing, "
+                                f"tabs under the bar shown {r['under_bar']['tabsOn']}"
                                 for n, r in rows.items()))
 
 
