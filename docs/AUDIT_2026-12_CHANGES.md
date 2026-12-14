@@ -679,3 +679,29 @@ The owner: "Yes turn on NFL raises".
   it has newly graded picks, so the first NFL fit that may raise comes after Monday night's game is graded, and the
   board shows it from the next NFL build. College football stays lowering only. The tests that used the NFL as the
   league held to lowering now use college football (3 new tests, all fail before).
+
+### 14 December, evening: two reads every board paid for
+
+* `7a960c15`: The bet-slip links get a folder of their own. The links banked from each odds pull sat beside the paid
+  odds files in `data/cache`, so every board's publish listed that whole folder to find them. On the 4:28 PM ET
+  heartbeat that listing was 21.2 of the NFL board's 21.4 seconds of reading links, all 17.5 of college football's
+  (its slowest part) and 5.7 of the NBA's; reading the files themselves took 0.2. And the pruner listed the folder
+  again after every odds pull that banked links. They live in `data/cache/betlinks/` now. The first pull to bank
+  links after the deploy moves the old ones across once, keeping their age so they still leave at three days, and
+  leaves a mark. Until then a read looks in both places, so no pick loses its link for a cycle. A file banked into
+  the new folder meanwhile is never overwritten by an older one moving in. Here, beside 200,000 other files: the read
+  went from 210 ms to 1.0 ms and the prune from 105 ms to 0.9 ms (4 tests; three fail before on where a pull banks
+  and what a read lists, the fourth on the new move).
+* `18458e96`: The basketball defence reads are kept until their rows change. "Matchup ratings" was 41.4 of the
+  college build's seconds at 4:36 PM ET and 4.4 of the NBA's. Every build read the whole season's box scores again
+  for tonight's defence ratings and, in college, for the points and threes allowed against the offenses faced. The
+  arena read in the same step was already kept (0.18 s, by the heartbeat's own notes). Both reads now go through the
+  same store as the others. The same rows, the same day and the same threes switch give the same read, so a build
+  between two box-score pulls loads the stored copy. On the heartbeat they show under `logcache` as `dvp_board` and
+  `dvp_faced`. When the rows have moved, the read is smaller: the ratings read only the eight markets they rate,
+  not all fourteen, and both reads stay on the season's own range of the table's key. On a full synthetic college
+  season here: ratings 2.0 s to 1.3 s, faced 0.68 s to 0.45 s, the same numbers out (3 tests; two fail before on
+  nothing being kept, the third on the new loader).
+* Measured, not changed: when a season's rows move, the box pays about 70 µs a row to read them again. Here it is
+  about 1 µs. College's `hoops_values` read took 49.2 s at 3:32 PM ET for one season. The box's disk is the cost
+  left, not the reads' shape: they already walk one season at a time.
