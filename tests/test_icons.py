@@ -312,10 +312,16 @@ def test_a_string_that_carries_an_icon_is_never_escaped_as_text():
     assert "esc(" in block, "the data parts inside sub stopped being escaped"
     assert "esc(g.attention_tier)" in block, "g.attention_tier goes in unescaped"
     # park_name moved out of `sub` and onto the card's venue line in the
-    # 2026-08-11 fidelity pass — the escape obligation moved with it.
+    # 2026-08-11 fidelity pass — the escape obligation moved with it. Since
+    # 14 December 2026 the venue line's parts (the park, a neutral floor and
+    # its town, the home side's town) come from cardVenueBits as plain words,
+    # and every one is escaped as it goes on the card.
     card = src[src.index("function gameCard("):]
     card = card[:card.index("\n}")]
-    assert "esc(g.park_name)" in card, "g.park_name goes in unescaped"
+    assert "cardVenueBits(g, mlb, homeTeam).map(esc)" in card, "the venue line's parts go in unescaped"
+    bits = src[src.index("function cardVenueBits("):]
+    bits = bits[:bits.index("\n}")]
+    assert "String(g.park_name)" in bits and "<" not in bits, "the venue line's parts are words, not markup"
 
 
 def test_the_icon_helper_is_not_shadowed_by_a_parameter():

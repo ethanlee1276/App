@@ -1363,9 +1363,14 @@ def main() -> None:
     # as though they had not started. The feed knew — `gameStatus` is 1
     # scheduled, 2 live, 3 final, and `parse_schedule_day` has always
     # returned it. Nothing carried it the last two inches.
+    # A NEUTRAL FLOOR IS NAMED (14 December 2026): the NBA Cup final, a global game, college's tournaments. The card
+    # read the home side's city for every game; a neutral game carries the scoreboard's word and its arena.
     out["games"] = [{"home": g["home"], "away": g["away"], "date": args.date,
                      "kickoff": g.get("kickoff", ""),
-                     "live": _live_block(g)} for g in games]
+                     "live": _live_block(g),
+                     **({"neutral": True} if g.get("neutral") else {}),
+                     **({"venue": dict(g["venue"])} if g.get("neutral") and g.get("venue") else {})}
+                    for g in games]
     # COLLEGE: EVERY DIVISION I GAME ON THE SCOREBOARD, THE PLAYERS ON THE
     # GAMES WORTH BUYING. The night's whole slate is the page's scoreboard
     # and its game lines (one three-credit request prices all of it); the

@@ -8564,9 +8564,7 @@ function gameCard(g, i) {
   // row retired: the whole card is the door, the picks count rides the
   // art as a chip, and hover says clickable.
   const homeTeam = (window.ACTIVE_TEAMS || {})[g.home] || {};
-  const venueBits = [];
-  if (mlb && g.park_name) venueBits.push(esc(g.park_name));
-  if (homeTeam.loc) venueBits.push(esc(homeTeam.loc));
+  const venueBits = cardVenueBits(g, mlb, homeTeam).map(esc);
   const venue = venueBits.length
     ? `<div class="gc-venue">${venueBits.join(" · ")}</div>` : "";
   const picksChip = n
@@ -8640,6 +8638,29 @@ function gameCard(g, i) {
    the game page itself shows everything analyzed. */
 function gameBetCount(g) {
   return gamePickCounts(g).total;
+}
+
+/* WHERE A GAME IS PLAYED, as its card says it: the park's name for baseball, then the home side's town; on a neutral
+   floor (the NBA Cup final, a global game, a college tournament), the floor and its town, as the scoreboard names them
+   (engine/sources/espnhoops `venue`). 14 December 2026: the Cup final's Spurs-Celtics read "Boston" on its card while
+   its own game page stood it in Hinkle Fieldhouse, Indianapolis. */
+function cardVenueBits(g, mlb, homeTeam) {
+  const out = [];
+  if (mlb && g.park_name) out.push(String(g.park_name));
+  if (g.neutral) {
+    const at = venueWords(g.venue);
+    out.push(at || "Neutral site");
+    return out;
+  }
+  if (homeTeam && homeTeam.loc) out.push(String(homeTeam.loc));
+  return out;
+}
+/* A venue as words: the scoreboard's {name, city, state} ("Hinkle Fieldhouse · Indianapolis") or a name already
+   written out; "" for none. */
+function venueWords(v) {
+  if (!v) return "";
+  if (typeof v === "string") return v;
+  return [v.name, v.city].filter(Boolean).join(" · ");
 }
 
 /* EVERY PICK WE HAVE ON THE GAME, BOTH BOARDS (Ethan, 2026-09-25, circling

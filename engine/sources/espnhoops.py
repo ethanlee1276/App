@@ -180,6 +180,16 @@ def _num(raw) -> float | None:
         return None
 
 
+def _venue(raw) -> dict:
+    """The scoreboard's venue as ``{"name", "city", "state"}`` (only the parts it names); {} when it has none."""
+    if not isinstance(raw, dict):
+        return {}
+    addr = raw.get("address") if isinstance(raw.get("address"), dict) else {}
+    out = {"name": str(raw.get("fullName") or raw.get("name") or "").strip(),
+           "city": str(addr.get("city") or "").strip(), "state": str(addr.get("state") or "").strip()}
+    return {k: v for k, v in out.items() if v}
+
+
 def parse_scoreboard(payload: dict, league: str = "") -> list[dict]:
     """One day's games: ids, teams, finals.
 
@@ -281,6 +291,10 @@ def parse_scoreboard(payload: dict, league: str = "") -> list[dict]:
             "home_conf": home["conf"], "away_conf": away["conf"],
             "home_info": home["info"], "away_info": away["info"],
             "neutral": bool(comp.get("neutralSite")),
+            # WHERE IT IS PLAYED (14 December 2026): the arena and its town, so a game on a neutral floor names its
+            # floor (the NBA Cup final's Spurs-Celtics read "Boston" on its card from the home side's city while the
+            # game page, off the summary, put it at Hinkle Fieldhouse, Indianapolis). {} when the feed has none.
+            "venue": _venue(comp.get("venue")),
             "conference_game": bool(comp.get("conferenceCompetition")),
             "broadcast": " · ".join(
                 str(n) for b in (comp.get("broadcasts") or []) if isinstance(b, dict)
@@ -737,6 +751,8 @@ def parse_schedule_day(_schedule: dict, date: str,
              "home_conf": g.get("home_conf", ""), "away_conf": g.get("away_conf", ""),
              "home_info": g.get("home_info") or {}, "away_info": g.get("away_info") or {},
              "neutral": bool(g.get("neutral")),
+             # Where it is played (14 December 2026): a neutral floor's card names it (nba_build `venue`).
+             "venue": dict(g.get("venue") or {}),
              "conference_game": bool(g.get("conference_game")),
              "broadcast": g.get("broadcast", ""),
              "home_score": g["home_score"], "away_score": g["away_score"],

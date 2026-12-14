@@ -6858,7 +6858,7 @@ function gpInfoHTML(d, league, g) {
   if (tv.length) rows.push(["TV", tv.join(", ")]);
   const v = d.venue || {}, park = (g || {}).stadium || (g || {}).park || {};
   const where = v.name ? [v.name, [v.city, v.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")
-    : (park.name || (g || {}).venue || "");
+    : (park.name || (typeof venueWords === "function" ? venueWords((g || {}).venue) : "") || "");
   if (where) rows.push(["Location", where]);
   const wx = (g || {}).weather || {};
   if (wx.dome) rows.push(["Weather", "Indoors"]);
