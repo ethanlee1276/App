@@ -1860,6 +1860,10 @@ def board_best(result: dict, now=None) -> tuple:
     """
     today = slate_day(now)
     staked = []
+    # The bench as the record left it, read once (gameparlays.stake_plan): a bench the record has lifted
+    # (stakeplan.MARKET_RELEASE_N graded since, making money; the NBA's points on 10 December) lifts here too.
+    from .gameparlays import stake_plan
+    plan = stake_plan()
     for key in ("recommendations", "game_bets"):
         for r in result.get(key) or []:
             if not isinstance(r, dict) or not r.get("recommended") \
@@ -1877,7 +1881,7 @@ def board_best(result: dict, now=None) -> tuple:
             # staked. The NFL's board is the one that names no league.
             if stake > 0 and abs(odds) >= 100 and not priced_out("edge", odds) \
                     and not (key == "recommendations"
-                             and market_benched(result.get("sport") or "nfl", r.get("market"))) \
+                             and market_benched(result.get("sport") or "nfl", r.get("market"), plan)) \
                     and not _started(r, now):
                 staked.append(r)
     if not staked:
