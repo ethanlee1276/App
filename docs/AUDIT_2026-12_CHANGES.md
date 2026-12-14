@@ -419,3 +419,19 @@ visit for one on a device's first visit, which is the better trade and is why th
 What it also means is that Lighthouse, which always runs on a fresh profile, will call the first screen SLOWER every
 night until the wall reserves the bar's height instead of hiding it — the owner's call, since it changes the
 landing page.
+
+### 10 to 14 December: the owner's sign-in report and two scheduled checks (4)
+
+The owner, 10 December: a new account "doesn't have you logged in", and signing out took effect only after backing
+out of the page. Both were the page, not the server: the top bar's account chip was drawn once at boot, and signing
+out redrew two pages and left the rest showing the member.
+
+* `033fbda1` 10 Dec 22:33Z: Signing in shows in the top bar at once; signing out is immediate and says so (every way out reloads onto the account screen with "You’ve been signed out"; browser test with a control)
+* `9bd30d06` 10 Dec 22:52Z: The sign-out sentences use the site's typographic apostrophe (live 23:45:52Z with gate 1306)
+* `5dfb4c33` 14 Dec: College sims' bench lean read at 156 games on version 8: the grading's floor, not the men who sat; nothing changed (SIM_DATA_AUDIT 2)
+* `fcde13ac` 14 Dec: A count switch that waits says why, and the heartbeat shows what held it — the count curves (step AKN) were measured on 1 December and both leagues' switches were still off two weeks later, with nothing public to say which of the refit's waits held them
+
+The promo code the owner reported the same night is not code: the site answered "not valid" to a signed-in account,
+so the code is not set on the box as the running service reads it (or is malformed, used up, or added without a
+restart). It is set in the box's environment file; a read-only check was handed over, and no code name is written
+in this repository.
