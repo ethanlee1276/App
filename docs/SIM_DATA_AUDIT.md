@@ -506,6 +506,38 @@ built; the club rate stands.
    grading's own floor (a bench man's range starts at the nights the sims sat him, so his p10 is 0 and a real line
    can never fall under it). Points split the same way (starters 9.7% and 9.7%, the median 1.0 under; the bench
    1.0% and 10.8%, 1.0 over). The scheduled check re-reads it on 11 December.
+   **Read at 156 games on version 8 (the heartbeat of 08:11 ET, 14 December; the check fired on 11 December and
+   was read on the 14th, past the registered 40).** 11,262 graded lines. Minutes: 2,980 lines, 5.5% under the
+   range and 11.6% over, the width drawn in to 0.85 (BOUNDS' floor). Split as the record splits its men
+   (`roles`: lines, under, over, the median miss):
+
+   | stat | starters | the bench |
+   |---|---|---|
+   | minutes | 1,454: 9.1% under, 12.3% over, 0.0 | 1,663: 1.9% under, 11.7% over, +1.9 |
+   | points | 1,454: 9.0%, 10.8%, 0.0 | 1,663: 0.4%, 10.9%, 0.0 |
+   | rebounds | 1,454: 5.8%, 9.7%, 0.0 | 1,663: 0.4%, 9.4%, 0.0 |
+   | assists | 1,454: 1.1%, 10.3%, 0.0 | 1,663: 0.0%, 9.1%, 0.0 |
+
+   The minutes given men who then sat: 2.25 men and 14.15 minutes a team-game on 310 team-games (the replay's
+   11.7; 16.0 at 18 games).
+   **The bench's lean is the grading's floor, not the men who sat.** Three things say so. Its top tail is where a
+   range's should be and no worse than the starters' (11.7% over against 12.3%): minutes given men who sat come
+   off the men who played, so had they run the bench low its real lines would land over the top, as every man's
+   did before the draw (15.8% over on all minutes, 8 December). Its unders are what a range that starts at 0 allows
+   (1.9% minutes, 0.4% points, 0.4% rebounds, none of assists), and the same floor shows wherever a p10 of 0 is
+   common, the starters' assists among them (1.1%). And the stats a price reads sit on the sims' median for both
+   groups (points, rebounds and assists all 0.0) with 9.1% to 10.9% over, one in ten as a range should. The
+   minutes' +1.9 is the range holding the nights the sims sat him: graded only on the nights he played, a reserve
+   lands above a median that counts the nights he did not (the replay put that at +1.0). The one number off its
+   replay is the men who sat: 2.45 minutes a team-game more than 11.7, about 1% of a side's 200, and it shows only
+   in minutes, which no price reads here (the starters at their median rather than the replay's 0.7 short, the
+   bench +1.9 rather than +1.0). This record is the season's first two months, non-conference and lopsided games
+   where deep benches play; the replay was all of 2025-26. **Nothing changed.** A man the board prices is never
+   drawn out (simcourtboard.team_inputs: "a man the board prices tonight plays"), so the floor touches no prop.
+   The minutes' width at 0.85 is the floor too (one width for both tails, and a reserve's under side can never
+   miss), on a range only shown and graded. Look again if points or rebounds lean (a median miss off 0.0 for
+   either group, or either tail past 12%): the first suspect is then the draw not knowing the score, a deep
+   reserve's share counting the routs he plays in.
 2b. The NFL's winners hold the ball longer than the league's. With the tempo by the score now the league's
    (3 December) a sim winner still runs more plays (plays and the margin +0.21-0.23, the league's +0.07): its
    possession tracks the margin +0.56 (the league's +0.31) and its snaps a drive +0.27 (+0.11), though the
