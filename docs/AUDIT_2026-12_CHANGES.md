@@ -654,3 +654,15 @@ picks possible and look at ALL markets".
   fit stamped all eleven markets and their alternate-rung keys, with no error. So a market that cannot finish is
   the risk, not a market that fails. Twenty minutes was a margin of about three, and a market set aside waits a
   week, so threes, first in tonight's run, may take the run (2 tests, both fail before).
+* `98342021`: Gate 1322 failed on `test_against_a_real_file_a_held_lock_no_longer_fails_the_waiting_write`: all
+  three of the waiting write's tries met "database is locked". The holder had let go on a 0.3 s timer in another
+  thread, inside the tries' 0.6 s, and with eight test files running at once that thread woke late. The waiter's
+  own connection now lets the holder go the moment its first try has waited out SQLite's timeout and failed. The
+  write still survives a lock held past one timeout, the retry still saves it, and the test asserts exactly one
+  failed try. The old test could not be made to fail here: 24 of 24 runs passed, eight at a time beside two CPU
+  hogs. The gate's traceback is the evidence.
+* `5ae53e68`: The heartbeat names which positions' stats the sims lean off. College football's first reading was
+  "9 position stats lean off the real ones", and only the members' record said which. Each leaning position stat
+  now goes up as its lines and its simulated and real averages, never a name. The live check names the three that
+  lean furthest, as "QB rush_att: sims 6, real 2.5 over 24 lines" would read for a passer the sims run too often
+  (3 tests, the first two fail before).
