@@ -138,9 +138,10 @@ def test_where_agreeing_picks_win_what_the_two_say_nothing_is_saved():
 
 
 def test_it_runs_only_where_the_record_may_raise_a_chance_and_the_switches_hold_it():
-    assert LC.agree_on("nba") and LC.agree_on("nhl")
-    assert not LC.agree_on("nfl") and not LC.agree_on("cfb") and not LC.agree_on("cbb")
-    res = LC.fit_agree(None, "nfl", rows=_rows(_picks()))
+    # the NFL joined the leagues that may raise a chance on 14 December (the owner: "Yes turn on NFL raises")
+    assert LC.agree_on("nba") and LC.agree_on("nhl") and LC.agree_on("nfl")
+    assert not LC.agree_on("cfb") and not LC.agree_on("cbb")
+    res = LC.fit_agree(None, "cfb", rows=_rows(_picks()))
     assert not res["passed"] and res["groups"] == {} and not res["on"]
     for var in ("QB_RECORD_AGREE", "QB_RECORD_RAISES"):
         os.environ[var] = "off"
@@ -175,8 +176,10 @@ def test_the_board_shows_the_agreement_number_and_says_why():
     assert rows[1]["model_prob"] == 0.60 and "cal_note" not in rows[1], "a plus price disagrees: left to the k"
     assert rows[2]["model_prob"] == r["model_prob"], "the list's unders read the same fit"
     assert rows[3]["model_prob"] == 0.60, "no matchup fit saved: nothing moves"
-    nfl = [_row()]
-    assert LC.apply(nfl, "nfl", {}, {"nfl": AGREE["nba"]}) == 0 and nfl[0]["model_prob"] == 0.60
+    # a league that may only lower a chance reads no agreement store, even one handed to it (the NFL may raise
+    # since 14 December)
+    cfb = [_row()]
+    assert LC.apply(cfb, "cfb", {}, {"cfb": AGREE["nba"]}) == 0 and cfb[0]["model_prob"] == 0.60
 
 
 def test_the_agreement_number_replaces_the_k_and_keeps_what_the_k_would_show():
@@ -210,7 +213,7 @@ def test_the_scout_stacks_on_the_number_the_board_shows():
     q2 = LC.price_chance(-250)
     assert CTX._cal_base(r, q2, cal, "nba") == LC.shrink(0.60, q2, 0.5, up=True) > 0.60, \
         "the NBA's raise toward the price, as the board shows it"
-    assert CTX._cal_base(r, q2, cal, "nfl") == 0.60, "elsewhere only lowered"
+    assert CTX._cal_base(r, q2, cal, "cfb") == 0.60, "elsewhere only lowered (college football; the NFL raises since 14 December)"
 
 
 # --- the nightly learning and the Record page ---------------------------------------------------
@@ -226,8 +229,9 @@ def test_the_nightly_learning_adopts_it_and_removes_it_when_it_stops_holding():
     B.refresh(_ledger(_picks(truth="average")), None, log=lines.append, sports=("nba",), path=rep, force=True)
     assert "nba" not in LC.load_agree(), "the store holds what the record supports today"
     assert any("no longer proves its agreement correction" in ln for ln in lines), lines
-    nfl = B.refresh(_ledger(_picks(), sport="nfl"), None, log=lambda *_: None, sports=("nfl",), path=rep)
-    assert "agree" not in nfl["nfl"] and "nfl" not in LC.load_agree()
+    # a league that may only lower a chance fits no agreement (college football; the NFL raises since 14 December)
+    cfb = B.refresh(_ledger(_picks(), sport="cfb"), None, log=lambda *_: None, sports=("cfb",), path=rep)
+    assert "agree" not in cfb["cfb"] and "cfb" not in LC.load_agree()
     # Switched off, a saved fit is neither refitted nor removed, and nothing says it was.
     LC.save_agree({"sport": "nba", "groups": {"list|both": {"w": W}}, "held_out": {}, "fitted_at": "x"})
     os.environ["QB_RECORD_AGREE"] = "off"

@@ -87,10 +87,12 @@ def test_the_board_lowers_the_chance_and_keeps_every_pick():
 
 
 def test_a_correction_never_raises_a_chance():
-    store = {"nfl": {"groups": {"list|under": {"k": 0.5, "n": 80, "hit": 0.5, "claimed": 0.6}}}}
+    # where the record may only lower one: college football (the NFL may raise since 14 December,
+    # tests/test_the_nfl_may_raise_a_chance_on_its_record.py)
+    store = {"cfb": {"groups": {"list|under": {"k": 0.5, "n": 80, "hit": 0.5, "claimed": 0.6}}}}
     rows = [{"player": "C", "market": "rec_yds", "side": "under", "odds": -300, "model_prob": 0.55,
              "sources": ["likely"]}]
-    LC.apply(rows, "nfl", store)
+    LC.apply(rows, "cfb", store)
     assert rows[0]["model_prob"] == 0.55, "a price above our chance does not lift it"
 
 

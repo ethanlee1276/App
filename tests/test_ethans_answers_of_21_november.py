@@ -10,7 +10,8 @@ tests/test_football_matchup_counts_the_models_own_step.py and 7
 tests/test_the_nfl_board_is_tightened.py. Here: 3, a parlay one book prices
 whole is chosen first; 6, v3.1's "no pass-catcher legs behind a new
 quarterback too green to rate" reaches college; 8, the record may raise an
-NBA or NHL chance toward its price.
+NBA or NHL chance toward its price (and the NFL's since 14 December:
+tests/test_the_nfl_may_raise_a_chance_on_its_record.py).
 """
 from __future__ import annotations
 
@@ -135,7 +136,7 @@ def test_the_shrink_raises_toward_the_price_only_where_allowed():
     assert abs(LC.shrink(0.57, 0.66, 0.5, up=True) - 0.615) < 1e-9
     assert LC.shrink(0.57, 0.66, 0.5) == 0.57, "elsewhere only ever lowered"
     assert abs(LC.shrink(0.72, 0.60, 0.5, up=True) - 0.66) < 1e-9, "above the price it still only lowers"
-    assert LC.raises("nba") and LC.raises("nhl") and not LC.raises("nfl") and not LC.raises("cfb")
+    assert LC.raises("nba") and LC.raises("nhl") and not LC.raises("cfb")
     os.environ["QB_RECORD_RAISES"] = "off"
     try:
         assert not LC.raises("nba")
@@ -154,15 +155,15 @@ def test_a_fit_learns_to_raise_where_picks_beat_what_we_said():
     assert LC.shrink(0.57, 0.66, flat["k"]) == 0.57, "lowering only: nothing to learn here"
 
 
-def test_apply_raises_an_nba_pick_and_says_so_and_leaves_the_nfl_alone():
-    store = {s: {"groups": {"list|over": {"k": 0.5, "n": 80, "hit": 0.67, "claimed": 0.57}}} for s in ("nba", "nfl")}
+def test_apply_raises_an_nba_pick_and_says_so_and_leaves_college_football_alone():
+    store = {s: {"groups": {"list|over": {"k": 0.5, "n": 80, "hit": 0.67, "claimed": 0.57}}} for s in ("nba", "cfb")}
     row = lambda: {"player": "X", "market": "pts", "side": "OVER", "odds": -200, "model_prob": 0.57,  # noqa: E731
                    "sources": ["likely"]}
-    nba, nfl = [row()], [row()]
+    nba, cfb = [row()], [row()]
     assert LC.apply(nba, "nba", store) == 1
     assert nba[0]["model_prob"] > 0.57 and nba[0]["board_raw_prob"] == 0.57
     assert "have hit 67% of 80 where we said 57%" in nba[0]["cal_note"]
-    assert LC.apply(nfl, "nfl", store) == 0 and nfl[0]["model_prob"] == 0.57
+    assert LC.apply(cfb, "cfb", store) == 0 and cfb[0]["model_prob"] == 0.57
 
 
 # --- 9. Saturday's college slate bought from Friday ----------------------------------------------

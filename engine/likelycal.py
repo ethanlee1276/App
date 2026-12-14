@@ -28,7 +28,8 @@ bold rows) and the same side — have earned in the journal:
 k = 1 leaves a group's number alone (its record backs it); k = 0 says its
 record is no better than the price. A chance is only ever lowered, never
 raised, except in the NBA and the NHL since 21 November, where a pick priced
-above our number may rise toward the price (`RAISE_SPORTS`, Ethan: "8. Yes").
+above our number may rise toward the price (`RAISE_SPORTS`, Ethan: "8. Yes"),
+and in the NFL since 14 December (the owner: "Yes turn on NFL raises").
 The tiers, the ranking and the card then read the honest number, so
 a pick that hit 30% stops wearing "Top pick" and one that holds up rises.
 The price's chance is the American price's implied chance with an average
@@ -131,7 +132,13 @@ def source_of_row(r: dict) -> str:
 #: is the higher), by as much as the group's record has earned on the same
 #: held-out folds and the same bar as a lowering. Everywhere else a chance is
 #: only lowered, as before. `QB_RECORD_RAISES=off` holds every league to lowering.
-RAISE_SPORTS = ("nba", "nhl")
+#:
+#: THE NFL TOO (the owner, 14 December 2026: "Yes turn on NFL raises"). The NFL's Most Likely anytime-touchdown picks
+#: went 53-17 (75.7%) where we said 60.1%, +17% at their prices, over 70 picks and two weeks, and a correction that
+#: could only lower a chance could never show it. The NFL's picks now may rise toward the price, and its agreement
+#: correction runs (`agree_on`), each saved only when its held-out bar passes on the NFL's own record, as in the NBA
+#: and hockey. College football stays lowering only.
+RAISE_SPORTS = ("nba", "nhl", "nfl")
 
 
 def raises(sport: str) -> bool:
