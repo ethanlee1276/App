@@ -77,6 +77,7 @@ connection, and `w_for` / `apply` never raise.
 from __future__ import annotations
 
 import math
+import os
 
 FILE = "leg_fit.json"
 #: The journal's ticket sources (engine/gameparlays.SOURCES), by kind.
@@ -87,6 +88,17 @@ SOURCE_KIND = {"game_three": "three", "game_two": "three", "game_td": "scorers"}
 #: Graded legs built the current way a market needs before it learns a shift
 #: of its own (`_market_fits`).
 MARKET_MIN_N = 40
+#: EACH SIDE OF A MARKET LEARNS APART (SIDE_CELLS, 14 December 2026; the owner, of the NBA's game reports and parlays:
+#: "we do a lot of under assists and under rebounds that are not hitting", and why so few overs). A market's one shift
+#: moved its overs and its unders alike, and they do not miss alike: on the Most Likely book the NBA's rebound overs
+#: hit 66.5% where we said 62.7% (1,060) and its rebound unders 56.7% where we said 59.0% (351); on the game parlays
+#: the NBA's assists legs, nearly all overs, hit 71.2% where we said 63.5% (528) and its steals legs, nearly all
+#: unders, 64.5% where we said 66.0% (409); and on the tickets of 10 to 13 December the unders went 26-38 while the
+#: overs went 42-13. So where a market's legs ride both sides, each side learns its own shift the way the market does
+#: (MARKET_MIN_N legs of that side, kept only when it scores that side's newest legs better), under "market|SIDE", and
+#: a leg takes its side's where it has one, else its market's (`cell_shift`). A ticket built on the chances corrected
+#: so then leans on the legs that hit. Switch: QB_LEG_SIDES=off (every leg takes its market's, as before).
+SIDE_ENV = "QB_LEG_SIDES"
 #: Graded legs, each bet once and with the book's fair chance, a league and
 #: kind needs before it learns anything.
 MIN_N = 60
@@ -152,7 +164,7 @@ def _best_shift(rows, w: float) -> float:
 
 
 def graded_legs(conn, own_line: bool = False) -> dict:
-    """{(league, kind): [(date, id, p, fair, won, pool, market)]}: every graded leg of
+    """{(league, kind): [(date, id, p, fair, won, pool, market, side)]}: every graded leg of
     the game parlays with the book's chance (`anchor`) and the pool it came
     from ("" before the journal named pools), each bet once (its game's day,
     the game, the player, the market, the side and the line: the first copy
@@ -190,7 +202,7 @@ def graded_legs(conn, own_line: bool = False) -> dict:
         if not 0 < p < 1:
             continue
         out.setdefault((str(sport), kind_of[source]), []).append(
-            (str(date or ""), lid, p, fair, status == "won", str(from_pool or ""), str(market or "")))
+            (str(date or ""), lid, p, fair, status == "won", str(from_pool or ""), str(market or ""), side_of(side)))
     return out
 
 
@@ -233,7 +245,7 @@ def _fit_one(legs: list) -> dict:
     # are hit what they claim (62.2% said, 61.7% hit, 2,036 picks). On the
     # Thursday the Sunday props were bought, eight games' reports had 11
     # picks priced as legs and 5 still at 50% once pulled: no ticket.
-    rows = [(p, f, won) for _d, _i, p, f, won, pool, _m in legs if pool]
+    rows = [(p, f, won) for _d, _i, p, f, won, pool, *_mkt in legs if pool]
     current = rows
     n = len(rows)
     said = {"n": n, "n_all": len(legs)}
@@ -265,13 +277,13 @@ def _fit_one(legs: list) -> dict:
     return both
 
 
-def _predict(f: dict, p: float, fair: float, market) -> float:
+def _predict(f: dict, p: float, fair: float, market, side=None) -> float:
     """A leg's chance under the fit ``f``, as `apply` makes it: pulled toward
-    ``fair`` by the share in force, then moved by the shift and its market's own."""
+    ``fair`` by the share in force, then moved by the shift and its market's own
+    (its market and side's, where that side learned one: `cell_shift`)."""
     w = min(max(float(f.get("w") or 0.0), 0.0), 1.0) if f.get("fitted") else 0.0
     clamp = lambda v: min(max(float(v or 0.0), SHIFT_GRID[0]), SHIFT_GRID[-1])   # noqa: E731
-    m = ((f.get("markets") or {}).get(str(market or "")) or {}).get("shift")
-    return shifted(p - w * (p - fair), clamp(f.get("shift")) + clamp(m))
+    return shifted(p - w * (p - fair), clamp(f.get("shift")) + cell_shift(f.get("markets"), market, side))
 
 
 #: WHICH BOOK'S CHANCE A LEAGUE'S CORRECTION IS ANCHORED ON (step AAU, 21
@@ -317,8 +329,8 @@ def _anchor_choice(legs: list, line_legs: list) -> dict:
 
     def loss(f, rows):
         tot = 0.0
-        for _d, _i, p, a, won, _pool, market in rows:
-            q = min(max(_predict(f, p, a, market), EPS), 1 - EPS)
+        for _d, _i, p, a, won, _pool, market, *side in rows:
+            q = min(max(_predict(f, p, a, market, side[0] if side else None), EPS), 1 - EPS)
             tot -= math.log(q if won else 1 - q)
         return tot / len(rows)
     l_fair, l_line = loss(f_fair, [by_id[l[1]] for l in test]), loss(f_line, test)
@@ -363,10 +375,22 @@ def _market_fits(legs, w: float, s: float) -> dict:
     with MARKET_MIN_N graded legs built the current way (``legs``: graded_legs'
     rows, oldest first). A shift is kept only when it scores the market's
     newest legs (TEST_SHARE) better than none; a market that scores no better
-    is listed at 0, so the page can say it was read."""
+    is listed at 0, so the page can say it was read. And each side of a market
+    whose legs ride both sides learns its own the same way, under the key
+    "market|SIDE" (SIDE_CELLS, 14 December 2026), with MARKET_MIN_N legs of
+    that side."""
     by: dict = {}
-    for _d, _i, p, f, won, _pool, market in legs:
+    sides: dict = {}
+    for _d, _i, p, f, won, _pool, market, *side in legs:
         by.setdefault(market or "", []).append((p, f, won))
+        sd = side_of(side[0]) if side else ""
+        if market and sd in ("OVER", "UNDER"):
+            sides.setdefault((market, sd), []).append((p, f, won))
+    # A side learns apart only where its market's legs ride both sides: a market one side of is its side already.
+    two_sided = {m for (m, _sd) in sides} & {m for (m, sd) in sides if sd == "OVER"} & {m for (m, sd) in sides if sd == "UNDER"}
+    for (market, sd), rows in sorted(sides.items()):
+        if market in two_sided:
+            by[f"{market}|{sd}"] = rows
     out: dict = {}
     for market, rows in sorted(by.items()):
         n = len(rows)
@@ -447,13 +471,34 @@ def shift_for(sport: str, kind: str) -> float:
         return 0.0
 
 
-def market_shift_for(sport: str, kind: str, market) -> float:
-    """A market's own shift in force on top of its league's (`_market_fits`),
-    0 when it has none. Never raises."""
+def side_of(side) -> str:
+    """A leg's side as the journal's cells key it: "OVER" (a yes too), "UNDER" (a no too), else as given, upper."""
+    s = str(side or "").strip().upper()
+    return "OVER" if s in ("OVER", "YES", "Y") else "UNDER" if s in ("UNDER", "NO", "N") else s
+
+
+def cell_shift(markets, market, side=None) -> float:
+    """A leg's own shift from a fit's ``markets`` (`_market_fits`): its market and side's cell ("market|SIDE") where
+    that side learned one, else its market's, else 0; inside SHIFT_GRID. Never raises."""
     try:
-        m = (((fits().get(f"{sport}:{kind}") or {}).get("markets") or {}).get(str(market or "")) or {})
-        return min(max(float(m.get("shift") or 0.0), SHIFT_GRID[0]), SHIFT_GRID[-1])
-    except (TypeError, ValueError):
+        cells = markets if isinstance(markets, dict) else {}
+        m = str(market or "")
+        apart = os.environ.get(SIDE_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+        cell = cells.get(f"{m}|{side_of(side)}") if side and apart else None
+        if not isinstance(cell, dict):
+            cell = cells.get(m)
+        return min(max(float((cell or {}).get("shift") or 0.0), SHIFT_GRID[0]), SHIFT_GRID[-1])
+    except (TypeError, ValueError, AttributeError):
+        return 0.0
+
+
+def market_shift_for(sport: str, kind: str, market, side=None) -> float:
+    """A market's own shift in force on top of its league's (`_market_fits`),
+    its side's where that side learned one (SIDE_CELLS), 0 when it has none.
+    Never raises."""
+    try:
+        return cell_shift((fits().get(f"{sport}:{kind}") or {}).get("markets"), market, side)
+    except (TypeError, ValueError, AttributeError):
         return 0.0
 
 
@@ -475,7 +520,7 @@ def apply(leg: dict, sport: str, kind: str, w: float | None = None, shift: float
     try:
         w = w_for(sport, kind) if w is None else w
         s = shift_for(sport, kind) if shift is None else shift
-        s = s + market_shift_for(sport, kind, leg.get("market"))
+        s = s + market_shift_for(sport, kind, leg.get("market"), leg.get("side"))
         if leg.get("p") is None or leg.get("p_raw") is not None:
             return leg
         p = q = float(leg["p"])
