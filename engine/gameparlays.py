@@ -578,6 +578,24 @@ def record_off_leg(sport: str, leg: dict) -> bool:
         return False
 
 
+def stake_plan() -> dict:
+    """The stake plan the record's last export stored (ledger.stake_plan), {} when there is none. Never raises.
+
+    A BENCH LIFTS WHEN THE RECORD SAYS SO, AND THE TICKETS HAVE TO HEAR IT (14 December 2026). A benched market
+    (stakeplan.MARKET_BENCH) is staked again by itself once MARKET_RELEASE_N of its picks graded since make money,
+    and the stored plan is the only place that says so: `stakeplan.market_benched` read without it keeps every
+    bench for good. The tickets read it without one, so the NBA's points, released on 10 December (61 graded since,
+    +10.8% at flat stakes, as the record's stake plan says), stayed off every ticket, and so off every NBA report's
+    picks, which have been the tickets' legs since 3 December. The owner, of the NBA's reports: "I'm kind of
+    wondering why we haven't been doing over points for certain players". Read once a build, beside the bench."""
+    try:
+        from . import ledger as L
+        got = L.stake_plan()
+        return got if isinstance(got, dict) else {}
+    except Exception:                                        # noqa: BLE001
+        return {}
+
+
 #: A QUARTERBACK'S PASS-ATTEMPT OVER RIDES NO TICKET (step AAQ, 21 November 2026; Ethan:
 #: "dial in the 3-leg parlays ... look at all the data"). On the record of every settled
 #: Most Likely pick, an NFL quarterback's pass-attempt over that we and the book both
@@ -819,6 +837,8 @@ def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> lis
     from . import legfit
     from . import twoleg as T
     from .stakeplan import market_benched
+    # The bench as the record left it (`stake_plan`): read once, for every leg below.
+    plan = stake_plan()
     got: dict = {}
     # THE LEAGUE'S LEARNED CORRECTION (engine/legfit, 2026-11-16; Ethan:
     # "yes"): each leg's chance pulled toward the book's by the share its
@@ -856,8 +876,9 @@ def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> lis
             # A MARKET BENCHED FOR LOSING MONEY IS NO PARLAY LEG (PARLAYWIN1;
             # stakeplan.MARKET_BENCH: the NFL's quarterback completions and the
             # NBA's points, benched 18 November at 44-53 and 63-71): a bet the
-            # record will not stake is no leg to stake a ticket on.
-            if market_benched(sport, leg.get("market")):
+            # record will not stake is no leg to stake a ticket on. Once the
+            # record stakes it again, it is a leg again (`stake_plan`).
+            if market_benched(sport, leg.get("market"), plan):
                 continue
             # KEPT OFF PARLAYS BY THEIR RULES (`off_parlays`, v3.1).
             if off_parlays(sport, leg, reads, lead, scrambles):
@@ -4248,6 +4269,7 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
         from .parlays import parlay_market
         from .potd import POOL_KEY
         from .stakeplan import market_benched
+        plan = stake_plan()
         want = {_pick_key(b) for b in picks or [] if _player_pick(b)}
         want.discard(("", "", "", None))
         reads = {_pick_key(b) for b in picks or [] if _player_pick(b) and b.get("read_only")}
@@ -4297,7 +4319,7 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
                         else "fill" if legs[k] >= FILL_LEG_FLOOR else "low")
             elif not parlay_market(k[1]):
                 fate = "no_parlay"
-            elif market_benched(sport, k[1]):
+            elif market_benched(sport, k[1], plan):
                 fate = "benched"
             elif k in ruled:
                 fate = "our_rule"
