@@ -167,6 +167,34 @@ OURS_PER_GAME = _ftd.OURS_PER_GAME
 MARKET = "first_basket"
 LABEL = "First Basket"
 
+#: THE PICKS ARE OFF (14 December 2026). The owner, asked "Should we stop posting the NBA's first-basket Long Shots?":
+#: yes, and of the game reports, "The whole point of our game reports is to give our winning bets". They landed 16
+#: of 265 (6.0%) where their prices needed 8.6% and we said 11.1% (-7.85u), and no correction fitted on the nights
+#: before each pick priced them better (H19, 9 December). `board` still works out the picks its rule would make;
+#: the NBA build holds them back (`picks_on`): not posted on Long Shots, not journaled, not called a pick in a game
+#: report. Every quoted scorer's chance against the best price stays on the page and in the report, as information.
+#: Back on without a deploy: ``sudo ./deploy/setenv.sh QB_NBA_FIRST_BASKET_PICKS on``.
+PICKS_ENV = "QB_NBA_FIRST_BASKET_PICKS"
+PICKS_OFF_WHY = ("First-basket picks stopped on 14 December 2026: they landed 16 of 265 (6.0%) where their prices "
+                 "needed 8.6%. Below is who scores first by our numbers, with the best price: information, not picks.")
+
+
+def picks_on(env=None) -> bool:
+    """Are the NBA's first-basket picks posted (`PICKS_ENV`, off unless set on)?"""
+    import os
+    e = os.environ if env is None else env
+    return str(e.get(PICKS_ENV, "off")).strip().lower() in ("on", "1", "yes", "true")
+
+
+def hold(fb: dict, env=None) -> dict:
+    """The board as the build posts it: with the picks off (`picks_on`), its picks move to ``held`` (worked out, never
+    posted or journaled) and ``picks_off`` says why; on, it is returned as it was."""
+    if picks_on(env) or not isinstance(fb, dict):
+        return fb
+    fb["held"], fb["picks"] = list(fb.get("picks") or []), []
+    fb["picks_off"] = PICKS_OFF_WHY
+    return fb
+
 
 def _logit(p: float) -> float:
     p = min(max(float(p), 1e-6), 1 - 1e-6)

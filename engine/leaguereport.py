@@ -1205,6 +1205,12 @@ NBA_FIRST_NOTE = ("Ours is our chance the player scores the game's first points:
                   "shorter than fair asks for more than our number. The best price is the best any book posts. A "
                   "pick is a price from +250 to +2500 our chance beats by a tenth of the stake or more: it is on the "
                   "Long Shots page and on our record.")
+#: The table's note while the picks are off (engine/firstbasket.PICKS_ENV): what each column is, and that none is a pick.
+NBA_FIRST_OFF_NOTE = ("Ours is our chance the player scores the game's first points: the team's chance to score first, "
+                      "from both teams' records on the opening tip and the first shot, times the player's share of the "
+                      "team's shots in the first three minutes of its games. Fair is that chance as a price. The best "
+                      "price is the best any book posts. These are not picks: first-basket picks stopped on 14 December "
+                      "2026, after they landed 16 of 265 (6.0%) where their prices needed 8.6%.")
 NBA_FIRST_WAIT = ("No first-basket prices are on file for this game yet; books post them the day of the game. Who "
                   "scores first by our numbers, and the price that would make each a pick:")
 
@@ -1241,16 +1247,20 @@ def nba_first_basket(c: Ctx) -> dict | None:
                              for r in picks]))
     if rows:
         picked = {str(r["player"]) for r in picks}
+        # THE PICKS ARE OFF (14 December 2026, engine/firstbasket.PICKS_OFF_WHY): the table stays, as information,
+        # without a column that could only say no.
+        off = bool(fb.get("picks_off"))
         cells = [[f"{r['player']} ({r.get('team') or ''})", _pct(r.get("prob")),
                   _pct(r.get("share")) if _f(r.get("share")) is not None else "—",
                   _odds(r.get("fair_odds")) or "—",
-                  f"{_odds(r.get('odds'))}{' ' + str(r['book']) if r.get('book') else ''}",
-                  "Pick" if str(r["player"]) in picked else "—"]
+                  f"{_odds(r.get('odds'))}{' ' + str(r['book']) if r.get('book') else ''}"]
+                 + ([] if off else ["Pick" if str(r["player"]) in picked else "—"])
                  for r in sorted(rows, key=lambda r: -(_f(r.get("prob")) or 0.0))[:NBA_FIRST_ROWS]]
         blocks.append({"type": "table", "title": "The first-basket board",
-                       "head": ["Scorer", "Ours", "Early shots", "Fair", "Best price", "Our call"], "rows": cells,
-                       "note": NBA_FIRST_NOTE + " Early shots is the player's share of the team's shots in the "
-                                                "first three minutes."})
+                       "head": ["Scorer", "Ours", "Early shots", "Fair", "Best price"] + ([] if off else ["Our call"]),
+                       "rows": cells,
+                       "note": (NBA_FIRST_OFF_NOTE if off else NBA_FIRST_NOTE)
+                       + " Early shots is the player's share of the team's shots in the first three minutes."})
     else:
         blocks.append({"type": "note", "text": NBA_FIRST_WAIT})
         blocks.append(_list([f"{r['player']} ({r.get('team') or ''}): {_pct(r.get('prob'))} by our numbers"

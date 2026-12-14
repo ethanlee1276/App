@@ -2496,6 +2496,9 @@ def main() -> None:
                     _fb = _fbk.board(first_basket_quotes, out.get("games") or [], date=args.date,
                                      why=odds_note, out=_fb_out,
                                      plays={pp.player: pp.team for pp in slate.props if pp.team})
+                    # The picks are off since 14 December 2026 (engine/firstbasket.PICKS_ENV): held on the board,
+                    # never posted, journaled or called a pick in a report.
+                    _fb = _fbk.hold(_fb)
                     out["first_basket"] = _fb
                     out["long_shots"] = _fb["picks"]
                     print(_fbk.report(_fb))

@@ -12670,10 +12670,13 @@ function renderLongShots() {
     host.innerHTML = picks.map(longShotCard).join("") + list + ours
       + (state.data.doubles ? `<div id="ls-doubles" style="grid-column:1/-1;min-width:0"></div>` : "");
     if (state.data.doubles) renderDoubles();
-    note.innerHTML = `<div class="ls-note">${picks.length
+    // THE NBA'S FIRST-BASKET PICKS ARE OFF (14 December 2026, engine/firstbasket.PICKS_OFF_WHY): the board's own
+    // sentence, in place of a night's "no price beats our chance", which would not be the reason.
+    const off = fs.b.picks_off;
+    note.innerHTML = `<div class="ls-note">${off ? escapeHtml(off) : picks.length
       ? "Ranked by how far our chance beats the price, never by the price. The likeliest scorer is rarely the pick."
       : watch.length ? `No price beats our chance by 10% tonight (${win}). Below: ${anytime ? "who scores" : "who scores first"} by our numbers.`
-      : escapeHtml(fs.b.why || `${fs.what[0].toUpperCase()}${fs.what.slice(1)} prices post on game day.`)} Tracked on paper.</div>`;
+      : escapeHtml(fs.b.why || `${fs.what[0].toUpperCase()}${fs.what.slice(1)} prices post on game day.`)}${off ? "" : " Tracked on paper."}</div>`;
     fillMeters(host);
     revealChildren(host);
     return;
