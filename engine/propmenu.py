@@ -95,7 +95,8 @@ def census(sport: str, now: float | None = None, cache_dir: str | None = None) -
 def sides(books: list, mains: set) -> dict:
     """How many of a game's standard player props the books quoted on BOTH sides (an Over and an Under at one
     number, at one book) and how many on one side only, and each book's own count: ``{"both_sides": n,
-    "one_side": n, "by_book": {book: {"both": n, "over_only": n, "under_only": n}}}``.
+    "one_side": n, "by_book": {book: {"both": n, "over_only": n, "under_only": n}},
+    "by_market": {market: {"both": n, "one_side": n}}}``.
 
     WHY (9 December 2026, the owner: college basketball "is not getting any most likely picks or game report
     picks or parlays"). The 7am pull matched 113 of the college board's props to a book's quote and 15 of them
@@ -126,8 +127,17 @@ def sides(books: list, mains: set) -> dict:
                 tally["both" if two else "over_only" if "over" in got else "under_only"] += 1
                 props[(who, market)] = props.get((who, market), False) or two
     both = sum(1 for v in props.values() if v)
+    # PER MARKET (14 December 2026, the owner: "every game report and all parlays and all picks is either just
+    # rebounds or assists or steals"): 18 of the NBA's three-point props reached the board on 11 games, where every
+    # rostered man's threes are projected. Whether the books quoted the rest on one side only, or not at all, is this
+    # count's to say, market by market, from the public board.
+    by_market: dict = {}
+    for (_who, market), two in props.items():
+        t = by_market.setdefault(market, {"both": 0, "one_side": 0})
+        t["both" if two else "one_side"] += 1
     return {"both_sides": both, "one_side": len(props) - both,
-            "by_book": {k: v for k, v in sorted(by_book.items()) if any(v.values())}}
+            "by_book": {k: v for k, v in sorted(by_book.items()) if any(v.values())},
+            "by_market": dict(sorted(by_market.items()))}
 
 
 def summary(rows: list[dict]) -> str:
