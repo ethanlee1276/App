@@ -666,3 +666,16 @@ picks possible and look at ALL markets".
   now goes up as its lines and its simulated and real averages, never a name. The live check names the three that
   lean furthest, as "QB rush_att: sims 6, real 2.5 over 24 lines" would read for a passer the sims run too often
   (3 tests, the first two fail before).
+
+### 14 December: the owner's answer on NFL raises
+
+The owner: "Yes turn on NFL raises".
+
+* `1e261078`: The record may raise an NFL Most Likely chance toward its price. The NFL's anytime-touchdown picks went
+  53-17 (75.7%) where we said 60.1%, +17% at their prices, over 70 picks and two weeks. A correction that could
+  only lower an NFL chance could never show that. The NFL now joins the NBA and hockey (21 November): its picks may
+  rise toward the price, never above it, and its agreement correction runs. Each is saved only when its held-out
+  bar passes on the NFL's own record. The board learner refits a league at most every three hours, and only once
+  it has newly graded picks, so the first NFL fit that may raise comes after Monday night's game is graded, and the
+  board shows it from the next NFL build. College football stays lowering only. The tests that used the NFL as the
+  league held to lowering now use college football (3 new tests, all fail before).
