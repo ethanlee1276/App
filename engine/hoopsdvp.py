@@ -386,6 +386,17 @@ def load(conn, sport: str, season: int) -> list:
         "WHERE sport=? AND season=?", (sport, season)).fetchall()]
 
 
+def load_rated(conn, sport: str, season: int) -> list:
+    """`load`, only the markets `ratings` reads (MARKETS and ALSO): the other six of a basketball box score's
+    fourteen (minutes, the field goals, the free throws, the offensive glass) were read and thrown away. The
+    market is kept off the index (``+market``) so the read stays the season's range of the key in the key's
+    order; on the market index it walked every season's rows (14 December 2026, measured: 2.6 s against 2.0)."""
+    want = tuple(MARKETS) + tuple(m for m in ALSO if m not in MARKETS)
+    return [tuple(r) for r in conn.execute(
+        "SELECT period, team, opponent, market, value FROM player_game_logs WHERE sport=? AND season=? "
+        f"AND +market IN ({','.join('?' * len(want))})", (sport, season, *want)).fetchall()]
+
+
 def load_with_players(conn, sport: str, seasons) -> list:
     """The log rows with the player's name as a sixth column — what
     `measure` needs to keep one baseline per player."""
@@ -402,11 +413,22 @@ def board_ratings(conn, sport: str, date: str) -> tuple[dict, bool]:
     from .seasons import season_of
     season = season_of(sport, date)
     tries = tries_on(sport)
-    now = ratings(load(conn, sport, season), before=date, threes_from_tries=tries)
-    games = max((c["games"] for d in now.values() for c in d.values()), default=0)
-    if games >= SEASON_MIN_GAMES:
-        return now, False
-    return ratings(load(conn, sport, season - 1), threes_from_tries=tries), True
+
+    def _compute():
+        now = ratings(load_rated(conn, sport, season), before=date, threes_from_tries=tries)
+        games = max((c["games"] for d in now.values() for c in d.values()), default=0)
+        if games >= SEASON_MIN_GAMES:
+            return now, False
+        return ratings(load_rated(conn, sport, season - 1), threes_from_tries=tries), True
+    # KEPT UNTIL THE ROWS CHANGE (14 December 2026). Every build read the whole season's box scores again for
+    # this: "matchup ratings" was 41.4 of the college build's seconds at 4:36 PM ET on 14 December (with the
+    # faced read below; the arena read beside them was kept, 0.18 s), 4.4 of the NBA's. The same rows, the same
+    # day and the same switch give the same ratings, so a build between two box-score pulls reads the stored
+    # copy (engine/logcache; on the heartbeat under logcache, "dvp_board").
+    from . import logcache
+    got = logcache.memo(conn, "dvp_board", sport, (season - 1, season), _compute, code=__file__,
+                        extra={"before": str(date), "tries": bool(tries)})
+    return got[0], got[1]
 
 
 #: THE POINTS A DEFENCE ALLOWED, READ AGAINST THE OFFENSES IT FACED (step AKY, 1 December 2026). A college defence's
@@ -539,11 +561,19 @@ def board_faced(conn, sport: str, date: str, last_season: bool) -> dict:
         return {}
     season = season_of(sport, date) - (1 if last_season else 0)
     source = tuple(dict.fromkeys(FACED_SOURCE.get(m, m) for m in markets))
-    rows = [tuple(r) for r in conn.execute(
-        "SELECT period, team, opponent, market, value FROM player_game_logs WHERE sport=? AND season=? "
-        f"AND market IN ({','.join('?' * len(source))})", (sport, season, *source)).fetchall()]
-    out = ratings_faced(rows, source, before=None if last_season else date)
-    return _faced_keyed(out, markets)
+    before = None if last_season else date
+
+    def _compute():
+        # The season's range of the key, the market kept off the index (``+market``): on the market index the
+        # read walked every season's rows of the two markets (14 December 2026, measured: 0.68 s against 0.45).
+        rows = [tuple(r) for r in conn.execute(
+            "SELECT period, team, opponent, market, value FROM player_game_logs WHERE sport=? AND season=? "
+            f"AND +market IN ({','.join('?' * len(source))})", (sport, season, *source)).fetchall()]
+        return _faced_keyed(ratings_faced(rows, source, before=before), markets)
+    # Kept until the rows change, as `board_ratings` (on the heartbeat under logcache, "dvp_faced").
+    from . import logcache
+    return logcache.memo(conn, "dvp_faced", sport, (season,), _compute, code=__file__,
+                         extra={"before": None if before is None else str(before), "markets": list(markets)})
 
 
 def _faced_keyed(out: dict, markets) -> dict:
