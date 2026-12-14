@@ -12,6 +12,8 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+15 December (01:00Z, newest): ONE READ-ONLY COMMAND, 01a, once the morning's push is on the box (commit a4e7b1c3 or later): `homecheck.py seats`. The NFL's parlays never carried a yards leg: a report card seats one pick a player, and a pass catcher's catches took his seat on our chance alone. From this push a player's seat goes to the pick our record backs. The read prints each NFL market's record and every seat it moves on the built board, so we see what it does before Thursday's game posts.
+
 9 December (23:50Z, newest): YOUR 00v TO 00y PASTE, READ, AND ONE READ-ONLY RUN, 00z, once this push is on the box.
 Every line was read against the bar written before it ran (docs/AUDIT_2026-12_REPORT.md, section 0). Four reads
 were measuring the wrong thing and are fixed: the ratings and altitude reads compared our numbers with a 0.0 that
@@ -954,6 +956,18 @@ Or the race check through the catch-up:
 
 ```
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
+```
+
+## 01a. Once the 15 December push is on the box (commit a4e7b1c3 or later): the NFL card seats the record moves
+
+The NFL's report cards seat one pick a player, and its tickets and SGPX are built from those picks. To 14 December
+none of the 914 graded NFL legs was receiving or rushing yards: a pass catcher's catches took his seat on our chance
+alone. Now his seat goes to the pick our record backs (engine/gamereport.record_backed; switch QB_RECORD_SEAT). This
+prints the record each market and side carries on the one board (settled, hit against what we said) and every
+player whose seat it moves, with both chances. Read-only, seconds. Paste back /tmp/01a.txt:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py seats > /tmp/01a.txt 2>&1; echo "exit $?" >> /tmp/01a.txt; cat /tmp/01a.txt
 ```
 
 ## 00z. Once this push is on the box (the heartbeat's commit 0a0486ee or later): the corrected reads, and the four 00w left unpasted (step 1133)
