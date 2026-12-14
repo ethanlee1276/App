@@ -182,11 +182,20 @@ def test_in_a_browser_the_page_is_asked_at_once_and_draws_before_the_injury_file
                 page.route("**/api/players/page*", lambda r: (asked.append(len(held["logs"])), r.fulfill(
                     status=200, content_type="application/json", body=json.dumps(ANSWER))))
                 page.route("**/data/injuries.json*", lambda r: held["inj"].append(r))
-                page.goto(f"http://127.0.0.1:{port}/index.html?sport=nfl", wait_until="load")
+                # TO THE DOCUMENT, NOT "load" (14 December 2026): this test holds files the page asks for (the injury
+                # file here, js/playerpage.js below), and a held file asked before the load event holds the load
+                # event with it: three copies at once timed out on it in two rounds of three. The app's own
+                # readiness is waited for on the next line.
+                page.goto(f"http://127.0.0.1:{port}/index.html?sport=nfl", wait_until="domcontentloaded")
                 page.wait_for_function("() => typeof openPlayerRoute === 'function' && state.data", timeout=20000)
                 page.evaluate("openPlayerRoute('amon-ra-st-brown', 'Amon-Ra St. Brown')")
                 got["asked_with_logs_held"] = _wait(page, lambda: bool(asked) and bool(held["logs"]))
-                got["drawn_before_logs"] = page.evaluate("() => !!window._plrDrawn")
+                # WAITED FOR WHILE THE LOGS ARE STILL HELD, NOT READ AT ONCE (14 December 2026): the page's answer is
+                # given the moment it is asked, and the draw comes a beat after both asks are seen. Read at once, the
+                # gate's browser run (three Chromiums at a time) failed it twice though the page drew; the logs are
+                # not let go until after this, so a draw seen here is still a draw without them.
+                got["drawn_before_logs"] = _wait(page, lambda: page.evaluate("() => !!window._plrDrawn"))
+                assert held["logs"], "the market logs are still held while the draw is read"
                 for r in held["logs"]:
                     r.fulfill(status=200, content_type="application/json", body=json.dumps({"stats": {}}))
                 held["logs"] = []
@@ -241,7 +250,8 @@ def test_in_a_browser_two_draws_before_the_page_script_lands_draw_one_page():
                 page.on("pageerror", lambda e: errs.append(str(e)))
                 _ready(page, port, board)
                 page.route("**/js/playerpage.js*", lambda r: room.append(r))
-                page.goto(f"http://127.0.0.1:{port}/index.html?sport=nfl", wait_until="load")
+                # to the document, as above: js/playerpage.js is held here
+                page.goto(f"http://127.0.0.1:{port}/index.html?sport=nfl", wait_until="domcontentloaded")
                 page.wait_for_function("() => typeof openPlayerRoute === 'function' && state.data", timeout=20000)
                 page.evaluate("openPlayerRoute('chuba-hubbard', 'Chuba Hubbard'); setTimeout(() => renderPlayers(), 50);")
                 _wait(page, lambda: bool(room))
