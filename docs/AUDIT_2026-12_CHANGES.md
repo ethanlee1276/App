@@ -458,3 +458,29 @@ narrower curve), college's finished on 10 December with its calibration from 29 
 calibrate step has not written either league since. The 14 December deep refit spent its 45 minutes on `nba_spread`
 (set aside as too long), and the round of 9 December still owes nfl, cfb, nba, cbb and nfl_props; the reason each
 switch waits is recorded on the heartbeat by the next refit that reaches the league. Nothing was set on the box.
+
+### 14 December: the NBA's game report picks and parlays, read against the record (2)
+
+The owner: the NFL's reports, parlays and SGPX did very well over the weekend; the NBA's reports and parlays carry
+too many unders on assists and rebounds that miss, and too few overs on points and rebounds. Read on the public
+record (record.json, 14 December):
+
+* The NBA report picks since 15 November: 1,207 settled, 793-414 (65.7%, said 63.2%), -1.98u. Overs 494-232
+  (+0.33u), unders 299-182 (-2.31u). The worst market and side: rebounds-plus-assists unders, 15-26 (-1.51u).
+  Assists unders went 34-13 (+0.69u).
+* The whole NBA Most Likely book (4,953): assists unders hit 64.7% where we said 59.9% (+5.7%) and overs 66.9%
+  where we said 61.6%; rebound unders 56.7% where we said 59.0% (-2.8%), rebound overs 66.5% where we said 62.7%
+  (-1.7% at their prices); rebounds-plus-assists overs +9.9%, blocks overs +21% (42).
+* The game parlays (+72.1u three-leg, +56.5u two-leg since mid-November): assists legs hit 71.2% where we said 63.5%,
+  rebounds 66.5% where 63.3%, steals 64.5% where 66.0%, rebounds-plus-assists 46.7% where 55.0%. On 10 to 13
+  December the tickets' unders went 26-38 (steals unders 22-30) and their overs 42-13; the NBA's report calendar
+  read -27.2u on 12 December and -10.9u on 13 December.
+* Points: every NBA points prop is refused by the Most Likely board ("this market ranks under the bar": the box's
+  weekly held-out ranking of our points chances falls under the 0.60 the board asks), and the points market has been
+  benched from the parlays since 18 November (63-71). Points overs the reports did post went 45-24 (-0.34u).
+
+* `e7694637`: An NBA under on rebounds plus assists rides no ticket (three-leg, two-leg or SGPX) and goes behind
+  every other bet on a report's card; the board keeps it as a single (switch QB_RECORD_OFF_LEGS=off)
+* `97b6d4c3`: Parlay legs learn each market's overs and unders apart (engine/legfit "market|SIDE" cells, learned on
+  the box after each settle pass, held out on the newest legs): the record's over-claimed unders are pulled down and
+  its under-claimed overs up, so the tickets lean on the legs that hit (switch QB_LEG_SIDES=off)
