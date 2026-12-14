@@ -540,3 +540,39 @@ spots and it's kind of hard to find them".
   start, three-leg, two-leg and the scorer pairs, best first, with the ranked tabs' own cards and Bet it buttons
 * The nightly and the weekly scheduled tasks now run the record check, read the sims' counts, lead their reports
   with what costs money or wins, and say "the owner"
+
+### 14 December: why the NBA's picks are rebounds, assists and steals, and a door for the points unders (1)
+
+The owner: "I don't want too just remove the rebounds and assist legs if they are still doing good, it just seems like
+every game report and all parlays and all picks is either just rebounds or assists or steals so we need too figure out
+why we are not offering other picks too not just take those picks off the game reports".
+
+* Nothing was taken off but one market and side: the rebounds-plus-assists under (15-26 on the reports, `e7694637`),
+  which the board keeps as a single. Rebounds legs and assists legs ride as before, and the leg learner (`97b6d4c3`)
+  moves each side by its own record.
+* Why the mix, on the NBA board of 14 December (its Most Likely census, nba.json):
+  * Every points, points-rebounds-assists, points-rebounds and points-assists prop is refused for the rank alone,
+    416 of the 881 offered, and the refusal comes before a ladder is priced, so their alternate lines (115 points
+    props and all 103 PRA props carried one) are never looked at. The 50 shown were rebounds 19, assists 10, threes
+    10, rebounds-plus-assists 8 and blocks 3.
+  * A ticket leg has to be 60% likely at the lower of our chance and the book's own (`book_capped`, since
+    21 November: the legs the market did not rate that likely hit 57% and 59%). A points or PRA main line is hung at
+    the player's median, near even at the book on both sides, so it is never a full leg. Steals, blocks, a big man's
+    assists and a guard's rebounds are counts hung at a half (0.5, 1.5), where one side is priced -160 to -250: those
+    are the legs the tickets are made of, and a report's picks are its tickets' legs (since 3 December).
+  * Points were benched from the legs on 18 November; the record lifted the bench on 10 December and the tickets did
+    not hear it until `5a8b513c` (pushed with gate 1313).
+  * Threes reach the board thin: 18 three-point props of the 11 games came to Most Likely (12 kept). Where the rest
+    stop, at the books' menu or in the projection's skips, is not traced yet.
+* What the record says of the picks the board is not offering (the looser-gates book: main lines the board priced and
+  did not post, graded at the books' prices, as record.json read on 14 December). The NBA's overs went 675-683
+  (-2.6%, 1,358) and its unders 333-271 (+8.0%, 604). Points overs 175-180 (-4.5%), PRA overs 103-96 (-0.0%),
+  points-rebounds overs 116-122 (-7.2%), points-assists overs 93-100 (-7.9%); the same four's unders 92-52 together
+  (+15.7% to +28.8%). Threes 37-26 (+11.8%), blocks unders 24-21 (+12.2%), assists unders 45-38 (+12.8%), rebounds
+  overs 69-69 (+2.1%). So an over on points is the one pick the record says not to add as the model stands, and an
+  under on points the one it says may pay.
+
+* `5f8b0f56`: H24's second registration: the four points markets' unders, read as ONE forward test on the gap log
+  from 15 December (150 decided rows, the interval clear of their prices). A pass admits the unders alone, main line
+  or rung, to Most Likely and from there to the tickets and reports where a leg clears its floor; the overs stay under
+  the bar. Nothing changes until a pass; `homecheck.py livebar` reads where it stands
