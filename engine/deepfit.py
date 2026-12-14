@@ -694,6 +694,31 @@ NBA_CHECK_GUESS_S = {"nba_rules": 10 * 60, "nba_vacancy": 35 * 60, "nba_rates": 
 # so they were cut off and owed again every run. Their guess is the rules'
 # time now, and the spread's (the heaviest: four replays) a whole run.
 
+#: THE COUNT CURVES, FITTED A MARKET AT A TIME (14 December 2026). The owner: "we also don't have player 3 points
+#: made on the game report either so fix that". On the NBA board of 14 December the books quoted 114 players' threes
+#: on both sides and 15 reached Most Likely: all 187 of the board's skips were "model and market disagree" (past 12
+#: points apart), the threes priced on the count curve at the league's fitted game-to-game spread (1.07 of a man's
+#: average), which step AKN measured (1 December) to read threes 0.85% to 1.31% of the Brier score worse around our
+#: own number than half that width, every season. The narrower curve waits on a calibration fitted on it, and the
+#: NBA's own refit, whose temperatures fit every market in one child behind its dial and its player memory, finished
+#: on 11 December without one (every count market's calibration still dated 17 October) and waits behind the NFL's
+#: on the box's one CPU. This piece fits the count markets' calibration on the narrow curve a market at a time, a
+#: child each (calibrate.py --market, which merges into the store), in the order below, threes first. A market
+#: whose stored calibration already carries the narrow stamp is passed; a market fitted stays fitted when a run ends
+#: part-way, and the next run picks up the rest. The first market it fits throws the league's count switch: the
+#: board prices each market on the narrow curve only where its own loaded calibration carries the stamp
+#: (engine/nba/prob.count_share), so every other market prices as it did until its own is fitted.
+COUNT_FITS = {"nba_count": ("nba", ("fg3m", "reb", "ast", "stl", "blk", "reb_ast", "tov",
+                                     "pra", "pts_reb", "pts_ast", "pts"))}
+#: The most one market's child may run: the NBA's whole temperature fit, every market, took 17 minutes on the box in
+#: October; one market is a share of that.
+COUNT_FIT_TIMEOUT_S = 20 * 60
+#: The piece's time before a run of it has said (`run_round`'s need of a piece).
+COUNT_FIT_GUESS_S = 10 * 60
+#: The markets each piece tried this round and could not fit (calibrate.py wrote no narrow stamp, or one market ran
+#: the whole of its time): tried once a round, not every run.
+COUNT_FIT_STATE = os.path.join(ROOT, "data", "cache", "countfit_state.json")
+
 #: TOO LONG FOR A RUN (2026-11-06). A piece or a fitter that was given this
 #: share of the most a run can give and still did not finish cannot finish
 #: in any run: it is set aside for the round, its last result stands, and
@@ -811,7 +836,7 @@ def dial_progress(sport: str, round_of: str | None, path=None, partial_path=None
 #: stale: the sports first (football leads in the autumn; the NBA's checks
 #: right before its fitters), then the extras in the order refit_all always
 #: ran them.
-PIECE_ORDER = ("nfl", "cfb", *NBA_CHECKS, "nba", "cbb", "mlb", "wnba",
+PIECE_ORDER = ("nfl", "cfb", *NBA_CHECKS, *COUNT_FITS, "nba", "cbb", "mlb", "wnba",
                "yardage_mixture", "td_scale", "touchdowns", "cfb_touchdowns",
                "nfl_props", "ladder")
 
@@ -820,7 +845,7 @@ PIECE_ORDER = ("nfl", "cfb", *NBA_CHECKS, "nba", "cbb", "mlb", "wnba",
 #: book-line fit must be the last word over the NFL's own temperatures, and
 #: the NBA's fitters fit on what the NBA's checks decided.
 PREREQS = {"touchdowns": ("td_scale",), "cfb_touchdowns": ("td_scale",),
-           "nfl_props": ("nfl",), "nba": tuple(NBA_CHECKS)}
+           "nfl_props": ("nfl",), "nba": tuple(NBA_CHECKS), "nba_count": tuple(NBA_CHECKS)}
 
 
 def _ladder(db: str = "data/history.db") -> list[str]:
@@ -856,6 +881,8 @@ def _piece_sports(piece: str) -> tuple:
     """The leagues a piece of the round serves (none: it never rests)."""
     if piece in NBA_CHECKS:
         return ("nba",)
+    if piece in COUNT_FITS:
+        return (COUNT_FITS[piece][0],)
     if piece in EXTRA_SPORTS:
         return EXTRA_SPORTS[piece]
     if piece in EXTRAS:
@@ -966,6 +993,12 @@ def round_pieces(state: dict, rows: dict, today: _dt.date | None = None) -> list
         # The NBA's checks come with its fitters, right before them.
         i = out.index("nba")
         out[i:i] = list(NBA_CHECKS)
+    for piece, (league, _markets) in COUNT_FITS.items():
+        # A league with history whose count markets are off the narrow curve: before its own fitters when it owes
+        # them, else at the end of the sports (`COUNT_FITS`).
+        if league in rows and _count_owed(league):
+            at = out.index(league) if league in out else len(out)
+            out.insert(at, piece)
     if rows:
         out.extend(EXTRAS)
     if today is not None:
@@ -993,6 +1026,124 @@ def _late_checks(st: dict, start: str) -> bool:
     i = left.index("nba")
     st["left"] = left[:i] + missing + left[i:]
     return True
+
+
+def _count_owed(league: str) -> bool:
+    """Does any of the league's count markets carry a stored calibration fitted on the wide curve (no narrow stamp,
+    `count_store`)? A market never fitted at all is its league's own refit's to fit. Never raises: the store's read
+    gives {} for a file missing or unreadable, and a stamp that will not read is no stamp."""
+    from . import calibrate as cal
+    from .nba.prob import COUNT_SPREAD
+    stored = _json_by_mtime(cal.DEFAULT_PATH)
+    for m, k in (COUNT_SPREAD.get(league) or {}).items():
+        e = stored.get(f"{league}:{m}")
+        if not isinstance(e, dict) or not e.get("fitted_at"):
+            continue
+        try:
+            share = float(e.get("count_share") or 0.0)
+        except (TypeError, ValueError):
+            share = 0.0
+        if abs(share - float(k)) >= 1e-9:
+            return True
+    return False
+
+
+def _late_count_fits(st: dict, start: str) -> bool:
+    """A round already under way when `COUNT_FITS` joined (14 December 2026) takes each count piece its league owes,
+    ahead of the league's own fitters (or first, when the league owes none), so the narrow curve does not wait for the
+    next round. Not one done or set aside this round. True when the round's list changed."""
+    left = list(st.get("left") or [])
+    pieces = st.get("pieces") or {}
+    changed = False
+    for piece, (league, _markets) in COUNT_FITS.items():
+        e = pieces.get(piece) or {}
+        if (piece in left or str(e.get("done") or "") >= str(start)
+                or (e.get("too_long") or {}).get("round") == start or not _count_owed(league)):
+            continue
+        at = left.index(league) if league in left else 0
+        left.insert(at, piece)
+        changed = True
+    if changed:
+        st["left"] = left
+    return changed
+
+
+def _run_count_fit(piece: str, db: str, deadline: float | None = None, say=None, round_of: str | None = None,
+                   run=None, clock=None) -> tuple[list[str], bool]:
+    """A count piece (`COUNT_FITS`): (its lines, whether every market it owes was fitted or tried this round). Each
+    market a child of its own, ``calibrate.py --market`` with the league's count setting on, bounded by
+    COUNT_FIT_TIMEOUT_S and the run's time; the first market whose stored calibration then carries the narrow stamp
+    throws the league's count switch (`switches.apply_target`). ``run``/``clock`` stand in for the tests."""
+    import time as _time
+    run = run or subprocess.run
+    clock = clock or _time.monotonic
+    league, order = COUNT_FITS[piece]
+    from .nba import switches
+    from .nba.prob import COUNT_SPREAD, COUNT_SWITCH
+    name = COUNT_SWITCH[league]
+    lines: list[str] = []
+
+    def note(line: str) -> None:
+        lines.append(line)
+        if say:
+            say(line)
+
+    if switches.target(name) is not True:
+        note(f"deep refit: {piece} — the {league} count curve is the box's own setting, or its verdict is off: "
+             f"nothing to fit")
+        return lines, True
+    shares = COUNT_SPREAD.get(league) or {}
+    mem = _read_state(COUNT_FIT_STATE)
+    mine = mem.get(piece) if isinstance(mem.get(piece), dict) else {}
+    if mine.get("round") != round_of:
+        mine = {"round": round_of, "tried": []}
+    tried = [m for m in (mine.get("tried") or []) if isinstance(m, str)]
+
+    def keep() -> None:
+        mem[piece] = {"round": round_of, "tried": tried}
+        _write_state(COUNT_FIT_STATE, mem)
+
+    off = set(count_store(league).get("off_curve") or [])
+    owed = [m for m in order if m in shares and m in off and m not in tried]
+    if not owed:
+        note(f"deep refit: {piece} — each {league} count market's calibration carries the narrow curve's stamp"
+             + (f", or was tried this round ({', '.join(tried)})" if tried else ""))
+        return lines, True
+    env = dict(os.environ, **{switches.ENV[name]: "1"})
+    for i, m in enumerate(owed):
+        t0 = clock()
+        bound = COUNT_FIT_TIMEOUT_S if deadline is None else min(COUNT_FIT_TIMEOUT_S, deadline - t0)
+        if bound < 60:
+            note(f"deep refit: {piece} — no time left in this run; {', '.join(owed[i:])} left for the next")
+            return lines, False
+        cmd = [sys.executable, "calibrate.py", "--from-db", db, "--sport", league, "--market", m]
+        try:
+            r = run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=bound, env=env)
+        except subprocess.TimeoutExpired:
+            ran = clock() - t0
+            if bound >= TOO_LONG_SHARE * COUNT_FIT_TIMEOUT_S and ran >= TOO_LONG_SHARE * COUNT_FIT_TIMEOUT_S:
+                tried.append(m)
+                keep()
+                note(f"⚠️  {piece}: {m} ran the whole {bound / 60:.0f} min a market may have and did not finish — "
+                     f"set aside for this round, its last fit stands")
+                continue
+            note(f"deep refit: {piece} — {m} still running after {bound / 60:.0f} min; "
+                 f"{', '.join(owed[i:])} left for the next run")
+            return lines, False
+        took = clock() - t0
+        if m in set(count_store(league).get("off_curve") or []):
+            out = str(getattr(r, "stdout", "") or "")
+            said = [ln.strip() for ln in out.splitlines() if "skipped" in ln]
+            tail = said or ((str(getattr(r, "stderr", "") or "") or out).strip().splitlines() or ["no output"])[-1:]
+            tried.append(m)
+            keep()
+            note(f"⚠️  {piece}: {m} — no calibration written on the narrow curve ({tail[0]}); tried once this round")
+            continue
+        note(f"deep refit: {piece} — {m} fitted on the narrow curve in {max(took, 0) / 60:.1f} min")
+        thrown = switches.apply_target(name)
+        if thrown:
+            note(thrown)
+    return lines, True
 
 
 def _first_on_new_code(piece: str, pieces: dict) -> bool:
@@ -1069,6 +1220,8 @@ def _run_piece(piece: str, db: str, deadline: float, say=None, skip=(), on_done=
     fitters (`_refit_sport`)."""
     if piece in NBA_CHECKS:
         return _run_check(piece, deadline, say)
+    if piece in COUNT_FITS:
+        return _run_count_fit(piece, db, deadline, say, round_of=round_of)
     if piece in EXTRAS:
         try:
             return list(EXTRAS[piece](db) or []), True
@@ -1145,7 +1298,7 @@ def run_round(db: str = "data/history.db", state_path=None, today: _dt.date | No
         # keeping what each sport has done in it (ROUND_CARRY_MAX_DAYS).
         emit(f"deep refit: the round of {start} carries on — {len(st['left'])} piece(s) still owed "
              f"({', '.join(st['left'])}); this week's begins when it is done")
-        if _late_checks(st, start):
+        if _late_checks(st, start) | _late_count_fits(st, start):
             _write_state(path, st)
     elif start != week:
         start = week
@@ -1155,9 +1308,13 @@ def run_round(db: str = "data/history.db", state_path=None, today: _dt.date | No
         emit(f"deep refit: the round of {start} owes {len(st['left'])} piece(s): "
              f"{', '.join(st['left']) or 'none'}")
     elif _late_checks(st, start):
+        _late_count_fits(st, start)
         _write_state(path, st)
         emit(f"deep refit: the NBA's own checks join this round before its fitters: "
              f"{', '.join(st['left'])}")
+    elif _late_count_fits(st, start):
+        _write_state(path, st)
+        emit(f"deep refit: the count curves join this round, a market at a time: {', '.join(st['left'])}")
     left = list(st.get("left") or [])
     deadline = clock() + budget_s
     done_now: list[str] = []
@@ -1220,7 +1377,8 @@ def run_round(db: str = "data/history.db", state_path=None, today: _dt.date | No
         # has one, and never less than it has already been seen to run
         # without finishing (``min_s``).
         e0 = pieces.get(p) or {}
-        took = max(float(e0.get("seconds") or 0) or float(NBA_CHECK_GUESS_S.get(p, 0)),
+        took = max(float(e0.get("seconds") or 0)
+                   or float(NBA_CHECK_GUESS_S.get(p, 0) or (COUNT_FIT_GUESS_S if p in COUNT_FITS else 0)),
                    float(e0.get("min_s") or 0))
         return min(budget_s * 0.9, max(MIN_PIECE_LEFT_S, 1.2 * took))
 
@@ -1256,9 +1414,10 @@ def run_round(db: str = "data/history.db", state_path=None, today: _dt.date | No
             emit(f"  {ln}")
         if not finished:
             ran = clock() - t0
-            if p not in rows:
+            if p not in rows and p not in COUNT_FITS:
                 # A check or an extra is all or nothing: what it ran is the
-                # least it needs, so it is not started again with less.
+                # least it needs, so it is not started again with less. (A
+                # count piece keeps each market it fitted, `_run_count_fit`.)
                 entry["min_s"] = max(int(entry.get("min_s") or 0), int(round(ran)))
                 if ran >= TOO_LONG_SHARE * min(TIMEOUT_S, budget_s):
                     entry["too_long"] = {"round": start, "after_s": int(round(ran)),
