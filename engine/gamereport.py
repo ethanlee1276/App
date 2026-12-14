@@ -4705,18 +4705,155 @@ def _card_doubted(sport: str, r: dict) -> bool:
     return p is not None and fair is not None and p - fair > CARD_BOOK_GAP
 
 
+#: A PLAYER'S SEAT GOES TO THE PICK OUR RECORD BACKS (15 December 2026; the owner, 14 December: "add more markets
+#: ... if we know they're going to win, like how our other shit is winning ... the game report parlays, the same game
+#: parlays ... that's where all the profit is coming from"). A card seats one pick a player, and its order (tier, then
+#: the matchup's backing, then our chance) gave a pass catcher's seat to his receptions over ahead of his
+#: receiving-yards over on our chance alone. A receptions ladder steps a catch at a time, so its last rung inside the
+#: -250 gate (CARD_PRICE_GATE) sits near the gate; a yards ladder steps ten yards, so its last rung inside sits
+#: lighter, at a lower chance (Christian Watson, 14 December: 3.5 catches at -250, our 61.7%, took the seat from 59.5
+#: yards at -204, our 60.3%). To 14 December the NFL's reports picked receptions 124 times and receiving yards 6, and
+#: of the 914 graded legs on every NFL ticket built from those picks (three-leg, two-leg, scorers, SGPX) not one was
+#: receiving or rushing yards. On the Record the Most Likely list's receiving-yards overs hit 67.2% of 509 where we
+#: said 65.8%, its receptions overs 64.4% of 410 where we said 65.6%, and the loose shadow book went 67-40 (+18%) on
+#: receiving yards, 38-42 (+4%) on receptions. Now, in the NFL, among a player's prop picks of the tier and matchup
+#: backing his first one has, the one whose chance stands highest once moved toward what its kind has hit on our
+#: record (`record_backed`: the row's own `record_seen`, the one board's record check by market, side and chance
+#: band, shrunk by RECORD_SEAT_K, never more than RECORD_SEAT_MAX) takes his seat, in his first one's place; the
+#: other stays on the board. Nothing is added to or taken off the board, and no market is ruled in or out: the record
+#: chooses which of a player's picks sits, so a market that hits where we say competes with one that hits under it.
+#: Switch: QB_RECORD_SEAT=off.
+RECORD_SEAT_SPORTS = ("nfl",)
+RECORD_SEAT_ENV = "QB_RECORD_SEAT"
+#: A record cell of n settled picks moves our chance by n / (n + RECORD_SEAT_K) of its gap (hit less claimed).
+RECORD_SEAT_K = 100
+#: …and by no more than this either way: a gap wider than the record check's own miss (likelyboard.RECORD_MISS)
+#: already moves a pick's tier, which comes first.
+RECORD_SEAT_MAX = 0.05
+
+
+def record_seat_on(sport) -> bool:
+    """The record-backed seat's switch, in its leagues (RECORD_SEAT_SPORTS; QB_RECORD_SEAT=off: chance alone)."""
+    import os as _os
+    return (str(sport or "").lower() in RECORD_SEAT_SPORTS
+            and _os.environ.get(RECORD_SEAT_ENV, "on").strip().lower() not in ("off", "0", "no", "false"))
+
+
+def record_backed(r: dict):
+    """A pick's chance moved toward what its kind has hit on our record (RECORD_SEAT_K, RECORD_SEAT_MAX): the row's
+    own ``record_seen`` (the one board's record check: its market, side and chance band). Our chance where the
+    record has not spoken (fewer settled than it needs), None where the row carries none. Never raises."""
+    p = _f((r or {}).get("model_prob")) if isinstance(r, dict) else None
+    if p is None:
+        return None
+    seen = r.get("record_seen")
+    if not isinstance(seen, dict):
+        return p
+    try:
+        n, need = int(seen.get("n") or 0), int(seen.get("need") or 0)
+        rate, claimed = _f(seen.get("rate")), _f(seen.get("claimed"))
+    except (TypeError, ValueError):
+        return p
+    if n <= 0 or n < need or rate is None or claimed is None:
+        return p
+    move = (rate - claimed) * n / (n + RECORD_SEAT_K)
+    return p + max(-RECORD_SEAT_MAX, min(RECORD_SEAT_MAX, move))
+
+
+def _record_seated(bets: list) -> list:
+    """``bets`` in the card's order with each player's seat taken by `record_backed`'s pick among his prop picks of
+    the tier and matchup backing his first one has, in his first one's place; every other row where it was. A
+    player's first row that is no prop (a touchdown scorer, a game's line) keeps his seat. Never raises."""
+    try:
+        first: dict = {}
+        mates: dict = {}
+        for i, r in enumerate(bets):
+            who = str(r.get("player") or "") if isinstance(r, dict) else ""
+            if not who or game_side(r) is not None:
+                continue
+            if who not in first:
+                first[who] = i
+                mates[who] = [i] if str(r.get("lane") or "prop") == "prop" else []
+                continue
+            f = bets[first[who]]
+            if (mates[who] and str(r.get("lane") or "prop") == "prop"
+                    and str(r.get("tier") or "") == str(f.get("tier") or "")
+                    and r.get("matchup_strength") == f.get("matchup_strength")):
+                mates[who].append(i)
+        out = list(bets)
+        for idx in mates.values():
+            if len(idx) < 2:
+                continue
+            score = {i: record_backed(bets[i]) for i in idx}
+            best = max(idx, key=lambda i: (score[i] if score[i] is not None else -1.0, -i))
+            if best != idx[0]:
+                out[idx[0]], out[best] = bets[best], bets[idx[0]]
+        return out
+    except Exception as exc:                                 # noqa: BLE001
+        print(f"  ⚠️ the card's record-backed seats not read ({type(exc).__name__}: {exc}); the card's order stands")
+        return bets
+
+
+def record_seat_report(board: dict, sport: str = "nfl") -> list:
+    """What the record-backed seat reads on a built board (homecheck ``seats``): each market and side's record cell
+    the one board's prop rows carry (settled, hit, said), and each player whose seat the record moves, his first pick
+    and the one that sits. Read-only; lines to print. Never raises."""
+    try:
+        rows = [r for r in ((board or {}).get("likely_board") or {}).get("rows") or []
+                if isinstance(r, dict) and r.get("model_prob") is not None and r.get("tier") != "held"]
+        cells: dict = {}
+        for r in rows:
+            seen = r.get("record_seen") or {}
+            if str(r.get("lane") or "prop") == "prop" and seen.get("n"):
+                k = (str(r.get("market") or ""), str(r.get("side") or "").upper(), seen.get("claimed"), seen.get("rate"))
+                cells.setdefault(k, [int(seen.get("n") or 0), int(seen.get("need") or 0), 0])[2] += 1
+        out = [f"  switch {'on' if record_seat_on(sport) else 'OFF'} for {sport}; {len(rows)} rows on the one board"]
+        out.append("  the record the seats read (market, side: settled, hit vs said, rows carrying it):")
+        for (m, sd, claimed, rate), (n, need, k) in sorted(cells.items()):
+            said = f"hit {rate:.1%} vs said {claimed:.1%} ({rate - claimed:+.1%})" if rate is not None else \
+                f"too short ({n} of {need})"
+            out.append(f"    {m:14s} {sd:5s} n {n:5d}  {said}  rows {k}")
+        games: dict = {}
+        for r in rows:
+            games.setdefault(frozenset((str(r.get("team") or ""), str(r.get("opponent") or ""))), []).append(r)
+        moved = 0
+        for key in sorted(games, key=lambda g: sorted(g)):
+            # As the card reads them (`_card_rows`): the bets the record does not doubt, no read.
+            got = [r for r in games[key] if not read_only(r) and not _card_doubted(sport, r)]
+            after = _record_seated(got)
+            firsts: dict = {}
+            for before_r, after_r in zip(got, after):
+                if before_r is not after_r:
+                    who = str(before_r.get("player") or "")
+                    if who and who not in firsts and str(after_r.get("player") or "") == who:
+                        firsts[who] = (before_r, after_r)
+            for who, (a, b) in firsts.items():
+                moved += 1
+                out.append(f"    {who}: {a.get('market')} {a.get('side')} {a.get('line')} our {float(a['model_prob']):.1%} "
+                           f"(backed {record_backed(a):.1%}) -> {b.get('market')} {b.get('side')} {b.get('line')} "
+                           f"our {float(b['model_prob']):.1%} (backed {record_backed(b):.1%})")
+        out.insert(2 + len(cells), f"  seats the record moves on this board: {moved}")
+        return out
+    except Exception as exc:                                 # noqa: BLE001
+        return [f"  the seats could not be read ({type(exc).__name__}: {exc})"]
+
+
 def _card_rows(c: Ctx) -> list:
     """The card's picks: one a player, at most CARD_MAX (a featured game's
     CARD_MAX_FEATURED), best first, every bet ahead of any read (READ_ONLY): a
     market we cannot price never takes a bet's place on the card, and so on
     the record (ZT: 19 of the NFL's 47 report picks on 20 November were reads).
-    A bet the record doubts (`_card_doubted`, step AAO) goes behind the other bets."""
+    A bet the record doubts (`_card_doubted`, step AAO) goes behind the other bets.
+    In the NFL a player's seat goes to his pick our record backs (`_record_seated`)."""
     most = CARD_MAX_FEATURED if c.featured else CARD_MAX
     pool = _card_pool(c)
     out, seen, sides = [], set(), {}
     bets = [r for r in pool if not read_only(r)]
     doubted = [r for r in bets if _card_doubted(getattr(c, "sport", ""), r)]
-    ordered = [r for r in bets if r not in doubted] + doubted + [r for r in pool if read_only(r)]
+    kept = [r for r in bets if r not in doubted]
+    if record_seat_on(getattr(c, "sport", "")):
+        kept = _record_seated(kept)
+    ordered = kept + doubted + [r for r in pool if read_only(r)]
     for r in ordered:
         who = str(r.get("player") or "")
         if not who or who in seen:

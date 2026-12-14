@@ -75,8 +75,10 @@ def test_on_a_reports_card_it_goes_behind_every_other_bet():
     assert not GR._card_doubted("nba", _nba_row("Stretch Big", "reb_ast", "Over", 8.5, 0.66))
     card = (ROOT / "engine" / "gamereport.py").read_text(encoding="utf-8")
     assert "or _gp.record_off_leg(sport, r)" in card
-    # The card puts the doubted bets behind the rest (its order, unchanged by this rule).
-    assert "ordered = [r for r in bets if r not in doubted] + doubted" in card
+    # The card puts the doubted bets behind the rest (its order, unchanged by this rule). Since 15 December the bets
+    # it does not doubt are `kept`, an NFL card's seats taken by the pick our record backs (`_record_seated`).
+    assert "kept = [r for r in bets if r not in doubted]" in card
+    assert "ordered = kept + doubted" in card
 
 
 def test_the_record_behind_the_rule_is_in_its_words():

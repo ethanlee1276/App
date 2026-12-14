@@ -157,6 +157,10 @@ def test_no_new_whole_body_swallower_arrives_unnoticed():
         # THE CARD'S OTHER TEAM (engine/gamereport._balance_card, step AEH): the card as built on a failure, so a
         # failure prints its own line in the build log ("card's other team not read") and the card loses no pick.
         "_balance_card",
+        # A PLAYER'S SEAT BY OUR RECORD (engine/gamereport._record_seated, 15 December 2026): the card's own order on
+        # a failure, as on a card where no seat moves, so a failure prints its own line in the build log ("the card's
+        # record-backed seats not read") and the card seats every pick it would have on our chance alone.
+        "_record_seated",
         # WHAT ONE GAME REALLY COSTS (engine/oddsbudget.event_bills, step AEM): {} on a failure, as on a day with no
         # game calls, so a failure prints its own line ("the odds bill was not read"); the heartbeat carries {}.
         "event_bills",

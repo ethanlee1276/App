@@ -1621,6 +1621,15 @@ def sits(conn=None) -> list:
             conn.close()
 
 
+def seats(board=None) -> list:
+    """SEATS (engine/gamereport.record_seat_report, 15 December 2026): on the NFL's built board, the record each
+    market and side's picks carry and each player whose report-card seat the record moves to another of his picks.
+    Read-only (the full board as built)."""
+    from engine import gamereport as _gr
+    b = board if board is not None else _board("nfl", full=True)
+    return ["SEATS — an NFL player's card seat goes to the pick our record backs"] + _gr.record_seat_report(b, "nfl")
+
+
 def mlbrules(conn=None) -> list:
     """MLB RULES (engine/mlb/ablate; the December audit's MLB fix #6): each of MLB's rules switched off alone, on the
     props priced at a real book line from the second half of 2026, one unit a pick, against the rules as written.
@@ -1782,6 +1791,8 @@ CHECKS = {
                          "bar refuses, against their prices, and each test's kept verdict", False),
     "sits": (sits, "SITS: the What-if Sim's line move, a basketball team's implied points the first night one of its "
                    "top three sits, against a control", False),
+    "seats": (seats, "SEATS: the NFL report cards' seats, each market's record beside the seats it moves to "
+                     "another of a player's picks", False),
     "mlbrules": (mlbrules, "MLB RULES: each of MLB's rules switched off alone on 2026's second half, at real prices, "
                            "one unit a pick (minutes)", False),
     "talent": (talent, "TALENT: H25, college football's margin error in weeks 1 to 4 of 2022 to 2025 without the "
