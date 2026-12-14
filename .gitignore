@@ -208,3 +208,6 @@ data/push/
 data/base_rates.json
 data/cfb_availability.json
 data/futures_finals.json
+
+# A history database the deep refit tests open by the name "unused" when run from the repo root
+/unused
