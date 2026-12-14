@@ -503,3 +503,40 @@ record (record.json, 14 December):
   census read the stored stake plan once a build (gameparlays.stake_plan), so the NBA's points ride again, and with
   them a report's points picks; the NFL's quarterback completions, still benched, do not
 * `9e4c0c6e`: The board's best bet (the card on a day the Pick of the Day sits out) hears the same lifted bench
+
+### 14 December: the sims against real players, the checks that read the picks, and the parlays by game (6)
+
+The owner: the NFL's reports, parlays and SGPX did very well; the NBA's should too; "multiple Lions sim games" gave
+Jared Goff "like 6 rush attempts with like 30 rushing yards" though "he's not running like that"; "the nightly checks
+aren't doing much and the weekly checks aren't doing much"; and "the game parlays are kind of in a bunch of different
+spots and it's kind of hard to find them".
+
+* The NFL sims, measured on a Lions-like side played locally (a passer of 2.0 carries a game at 1.8 yards): with his
+  backs projected in full he carried 2.3 to 2.6 times a game, six or more in 4% to 7% of games. When the board
+  projects fewer carries for the backs than the side runs (12.5 and 6.5), the calibration handed the room they left
+  to every man it does not price, the passer's designed runs among them, with no ceiling: his share went from 0.021
+  to 0.101 and he carried 4.67 times a game, six or more in 35% of games; a slot receiver's carries went up five
+  times; the lead back fell under his projection.
+* The Sim Games record graded every man's range by stat alone, so a passer's carries were read with every back's
+  (the NFL's carries: 8.8% under the range and 9.5% over it, about right, on 147 lines on 14 December). The
+  heartbeat's learned roles already showed the NBA's bench players playing about 3 minutes more than the sims'
+  middle (some of it the box score's: only a man who played is graded), and nothing read the middles at all.
+* The scheduled checks: the nightly ran the tests, the browser checks, Lighthouse and the heartbeat's jobs, and
+  never read whether a pick, a parlay or a sim was any good; the weekly sweep of 13 December never started (the
+  account's usage limit). Run by hand on 14 December's public record, the new record check names exactly what was
+  found by hand that day, and the NFL's anytime touchdowns on Most Likely (75.7% where we said 60.1%, 70 picks).
+* The gate's player-page browser test failed in the full run twice and passed alone: two races in the test (a draw
+  read the instant two asks were seen; a load event held by the files the test holds).
+
+* `b112a4c2`: NFL sims, VERSION 33: the runs the projected backs leave go to the backs; a passer's designed runs are
+  his own and an unpriced back takes at most twice his own share. The same Lions game: 2.44 carries a game, six or
+  more in 4.7%, and the lead back over his projection. College keeps its fill until its own passers are measured
+* `28a7bacc`: The Sim Games record reads each stat's lean by position and names the men the sims run off their own
+  games over three or more graded ones; the heartbeat carries the counts (`off`), the live check warns on them
+* `1147e172`: engine/recordcheck: a released bench still counted benched, report markets and parlay legs far under
+  what they should hit, and Most Likely sides whose chance is too high or too low, from the public record
+* `646e990f`: The player page's browser test holds under the gate's load (twelve of twelve with three at once)
+* `bd761fdd`: Best Parlays has a "By game" tab, second: every game's tickets under its game in the order the games
+  start, three-leg, two-leg and the scorer pairs, best first, with the ranked tabs' own cards and Bet it buttons
+* The nightly and the weekly scheduled tasks now run the record check, read the sims' counts, lead their reports
+  with what costs money or wins, and say "the owner"
