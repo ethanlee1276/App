@@ -203,7 +203,10 @@ def test_the_page_is_its_own_with_two_sections_and_most_likelys_tiers():
             '"js/bestparlays.js", "css/bestparlays.css", a); }') in APP
     assert 'if (name === "bestparlays") renderBestParlays();' in APP
     assert 'const MOVED_VIEWS = { parlays: "bestparlays", overunder: "props" };' in APP
-    assert '"view:reportpicks", "view:bestparlays"' in APP
+    # 14 December 2026: the page left the More sheet for a tab of its own on the phone's bar (Home's old slot).
+    assert '"view:reportpicks", "view:props"' in APP and '"view:bestparlays"' not in APP
+    bar = HTML[HTML.index('<nav class="tabbar" id="tabbar"'):HTML.index("</nav>", HTML.index('<nav class="tabbar" id="tabbar"'))]
+    assert 'data-view="bestparlays"' in bar
     for lst in ("const BOARD_VIEWS = [", "const VIEW_ORDER = [", "const SWIPE_VIEWS = ["):
         i = APP.index(lst)
         assert '"bestparlays"' in APP[i:APP.index("]", i)], lst
