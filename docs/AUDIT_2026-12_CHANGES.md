@@ -459,7 +459,7 @@ calibrate step has not written either league since. The 14 December deep refit s
 (set aside as too long), and the round of 9 December still owes nfl, cfb, nba, cbb and nfl_props; the reason each
 switch waits is recorded on the heartbeat by the next refit that reaches the league. Nothing was set on the box.
 
-### 14 December: the NBA's game report picks and parlays, read against the record (2)
+### 14 December: the NBA's game report picks and parlays, read against the record (4)
 
 The owner: the NFL's reports, parlays and SGPX did very well over the weekend; the NBA's reports and parlays carry
 too many unders on assists and rebounds that miss, and too few overs on points and rebounds. Read on the public
@@ -472,15 +472,34 @@ record (record.json, 14 December):
   where we said 61.6%; rebound unders 56.7% where we said 59.0% (-2.8%), rebound overs 66.5% where we said 62.7%
   (-1.7% at their prices); rebounds-plus-assists overs +9.9%, blocks overs +21% (42).
 * The game parlays (+72.1u three-leg, +56.5u two-leg since mid-November): assists legs hit 71.2% where we said 63.5%,
-  rebounds 66.5% where 63.3%, steals 64.5% where 66.0%, rebounds-plus-assists 46.7% where 55.0%. On 10 to 13
-  December the tickets' unders went 26-38 (steals unders 22-30) and their overs 42-13; the NBA's report calendar
-  read -27.2u on 12 December and -10.9u on 13 December.
+  rebounds 66.5% where 63.3%, steals 64.5% where 66.0%, rebounds-plus-assists 46.7% where 55.0%. On the 48 newest
+  tickets the record lists (most of them 12 and 13 December) the unders' legs went 26-38 (steals unders 22-30) and the
+  overs' 42-13; over every ticket of 10 to 13 December (/api/record/day, book=report) the unders' legs hit 58%
+  (131-93; steals 96-55) and the overs' 64% (230-128). The NBA's report calendar read -27.2u on 12 December and
+  -10.9u on 13 December.
 * Points: every NBA points prop is refused by the Most Likely board ("this market ranks under the bar": the box's
   weekly held-out ranking of our points chances falls under the 0.60 the board asks), and the points market has been
   benched from the parlays since 18 November (63-71). Points overs the reports did post went 45-24 (-0.34u).
+* Read again on every settled report pick of 27 November to 13 December (/api/record/day, book=report, 17 days):
+  * Assists unders went 19-7 (73%, priced at 63%); in the last week alone 6-7, where we said 60%. Blocks unders went
+    3-7 in the last week (four starting centers' 1.5s lost on 12 December alone), 26-14 over the 17 days.
+  * The unders that lose to their prices: steals at 1.5, the most posted under (116, hit 62.9% where the price asked
+    68.3%), rebounds plus assists (7-10) and threes (4-5). Rebound overs, the most posted pick (207), hit 69.1% at
+    68.0%; assists overs 69.6% at 67.7%.
+  * No NBA report has posted a points pick since 2 December. On 3 December a report's picks became its tickets' legs
+    (the owner: "make the 'picks' in the game report just all the props we use for the 2 and 3 leg parlays"), and
+    points were benched from the legs. The record's stake plan released the NBA's points on 10 December (61 graded
+    since, +10.8% at flat stakes; a bench lifts by itself once 60 graded since make money), but the tickets read the
+    bench without the stored plan, so for them it never lifted: the live board's pick census counted 4 of 40 report
+    picks "benched" on 14 December. The 30 points overs posted from 27 November to 2 December hit 63.3% where their
+    prices asked 68.2%, so the leg learner (`97b6d4c3`) is the check on them once they ride.
 
 * `e7694637`: An NBA under on rebounds plus assists rides no ticket (three-leg, two-leg or SGPX) and goes behind
   every other bet on a report's card; the board keeps it as a single (switch QB_RECORD_OFF_LEGS=off)
 * `97b6d4c3`: Parlay legs learn each market's overs and unders apart (engine/legfit "market|SIDE" cells, learned on
   the box after each settle pass, held out on the newest legs): the record's over-claimed unders are pulled down and
   its under-claimed overs up, so the tickets lean on the legs that hit (switch QB_LEG_SIDES=off)
+* `5a8b513c`: A bench the record has lifted puts its market back on the tickets: the legs and the heartbeat's pick
+  census read the stored stake plan once a build (gameparlays.stake_plan), so the NBA's points ride again, and with
+  them a report's points picks; the NFL's quarterback completions, still benched, do not
+* `9e4c0c6e`: The board's best bet (the card on a day the Pick of the Day sits out) hears the same lifted bench
