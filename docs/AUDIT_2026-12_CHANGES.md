@@ -435,3 +435,26 @@ The promo code the owner reported the same night is not code: the site answered 
 so the code is not set on the box as the running service reads it (or is malformed, used up, or added without a
 restart). It is set in the box's environment file; a read-only check was handed over, and no code name is written
 in this repository.
+
+### 14 December: the open iPhone Duo on its side (6)
+
+The owner, three screenshots from their open iPhone Duo on its side in the App Store app (1000 x 703, the strip
+beside the clock 80px on the right), the NBA board on the left and a live Spurs-Celtics game beside it: "fix how
+glitch this view is". Measured at that size before any change: the list pane was wider than itself on every list
+(406, 598 and 420px of content in 399), the top bar's last buttons, the score bar and the game's pane ran under the
+strip, the game chat was a 360px bar over the plays, the game's row of tabs went half under the score bar, and the
+card for the NBA Cup final (Hinkle Fieldhouse, Indianapolis) said "Boston".
+
+* `31572e6e`: The open Duo on its side holds its two panes: the list pane wears a phone's blocks and never moves sideways (367px of content in 367 on all eight lists), the page stops at the strip, the chat beside a list is a button, and the score bar's watchers draw their lines from the pane (browser test with a control)
+* `77185caa`: The pane's rules that name a block by id sit beside the phone's own, ahead of the sheet's tokens-only end; the comments name the owner as the owner
+* `a1eb0a59`: The first visit back under its 384 KB budget (it had gone 485 B over): the Sleeper league's fetch and panels moved to js/fantasy.js, the only file that calls them (393,701 -> 391,442 B)
+* `d90f6938`: A neutral floor is named on its game card: the scoreboard's arena is kept, an NBA board's neutral game carries it, and the card reads "Hinkle Fieldhouse · Indianapolis" (or "Neutral site"), every other game its home side's town (4 tests, all 4 fail before)
+* `2bfe860a`: test_roster_calendar reads the Sleeper panel where it lives now (gate 1309 caught it)
+* `1086955f`: Beside a list the game chat's button sits at the empty end of the league row, over nothing: at the foot of the game's pane it still covered two thirds of the court's Full screen button
+
+The count switches, read on the heartbeat once `fcde13ac` was live (14 December 14:09Z): the NBA's league refit last
+finished on 11 December but its count markets' calibration is still the one fitted on 17 October (all eleven off the
+narrower curve), college's finished on 10 December with its calibration from 29 November (four markets); the
+calibrate step has not written either league since. The 14 December deep refit spent its 45 minutes on `nba_spread`
+(set aside as too long), and the round of 9 December still owes nfl, cfb, nba, cbb and nfl_props; the reason each
+switch waits is recorded on the heartbeat by the next refit that reaches the league. Nothing was set on the box.
