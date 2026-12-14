@@ -617,3 +617,17 @@ picks possible and look at ALL markets".
   throws the count switch, and the board prices each market on the narrow curve only where its own calibration
   carries the stamp. It joins the round under way ahead of the NBA's own fitters, so the box's next run (and the
   round's catch-up run, the round being five days old) starts with threes
+* Read again on the board of 14 December, 13:03 ET, once `11671a9e` was live: the clamp skipped 186 props, 97 of them
+  threes (of the 114 quoted both ways), and on those threes our over was 22 points above the market's on average
+  (`over_gap` +0.222); next were points-plus-rebounds 24, points-plus-assists 15, points 14 and PRA 13, the rest 7
+  or fewer. The curve's width alone cannot put the over that high: a wider curve lowers the over below a player's
+  mean. What the board applies to threes is a correction fitted on 17 October, on a projection it no longer makes:
+  threes read shot volume from 4 November (`1b63d45a`) and lean to the newest games from 30 November (`85f30b05`).
+  The NBA's calibration step has written none of its eleven markets since then (above). The new piece refits all
+  eleven, threes first, on today's projection and the narrow curve. `calibrate.py` fits each market's
+  alternate-rung key (`<market>@ladder`) beside it, with the same stamp. If threes still sit more than 12 points
+  from the market after the refit, the clamp keeps them off, and the threes projection is the next thing to read.
+* The same clamp cost NBA alternate rungs their number. The likely census counts these under "no number to price
+  the rung": `rung_probs` leaves out a rung the clamp kills, and an NBA row has nothing else to price it. On the
+  12:37 ET board that was 298 rebounds rungs, 57 assists and 32 threes, where 101, 67 and 11 were priced. The
+  15 December check-in reads both counts again after the refit.
