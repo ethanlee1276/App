@@ -1063,6 +1063,15 @@ def rankable(market: str, sport: str = "nfl") -> bool:
     return admitted(sport, market)
 
 
+def side_ranks(market: str, sport: str = "nfl", side=None) -> bool:
+    """`rankable`, or this one SIDE of the market admitted by H24's sided test (engine/livebar.SIDED): what the board
+    would show of a row on ``side`` but for its other bars."""
+    if rankable(market, sport):
+        return True
+    from .livebar import admitted_sides
+    return str(side or "").upper() in admitted_sides(sport, market)
+
+
 def measured_auc(sport: str, market: str):
     """The measured figure for a GAME market whether or not it cleared
     the floor: the box's own store first (gamerank --save writes
@@ -1331,7 +1340,8 @@ def _tally(ladder, why: str) -> None:
 
 
 def _best_rung(row: dict, market: str, fits=None, floor=None,
-               ladder: dict | None = None, prefer=None, lean=None, band=None) -> dict | None:
+               ladder: dict | None = None, prefer=None, lean=None, band=None,
+               sides=None) -> dict | None:
     """The likeliest priced number on the prop's alternate ladder, or None.
 
     THE CHOICE, over `rungs` below, which is the derivation. This board
@@ -1346,7 +1356,7 @@ def _best_rung(row: dict, market: str, fits=None, floor=None,
     the rungs clearing every bar, it is the answer, whatever its
     neighbour did to its price.
     """
-    got = rungs(row, market, fits, floor=floor, ladder=ladder, band=band)
+    got = rungs(row, market, fits, floor=floor, ladder=ladder, band=band, sides=sides)
     if not got:
         return None
     held = _held_choice(row, got, prefer, main_ok=False)
@@ -1545,7 +1555,7 @@ def _held_choice(row: dict, got: list, prefer, main_ok: bool):
 
 
 def rungs(row: dict, market: str, fits=None, floor=None,
-          ladder: dict | None = None, band=None) -> list:
+          ladder: dict | None = None, band=None, sides=None) -> list:
     """EVERY priced number on the prop's alternate ladder that clears the
     floor and its own credibility bar, best price per (line, side).
 
@@ -1592,6 +1602,9 @@ def rungs(row: dict, market: str, fits=None, floor=None,
         if not book or book.lower() == "proxy" or is_sharp_book(book) or not takes_main(book):
             continue
         for side, key in (("over", "over_odds"), ("under", "under_odds")):
+            # ONE SIDE ADMITTED (``sides``, H24's sided test, `from_prop`): the other side's rungs are never priced.
+            if sides is not None and side not in sides:
+                continue
             try:
                 odds = int(ln.get(key) or 0)
             except (TypeError, ValueError):
@@ -1691,7 +1704,9 @@ def rungs(row: dict, market: str, fits=None, floor=None,
     # candidate like any rung, at its own best bettable price, held to the
     # same floor, the same -250 cap and the same credibility bar against
     # its own side of the market.
-    other = _main_other_side(row, market, fits, floor=floor, ladder=ladder, band=band)
+    flip = "under" if _side(row.get("side")) == "over" else "over"
+    other = (_main_other_side(row, market, fits, floor=floor, ladder=ladder, band=band)
+             if sides is None or flip in sides else None)
     if other is not None and not any(
             _same_number(c["side"], c["line"], (other["side"], other["line"])) for c in out):
         out.append(other)
@@ -1790,11 +1805,19 @@ def from_prop(row: dict, bettable, fits=None, sport: str = "nfl",
     tick on a neighbouring rung does not move the pick (HOLD_MARGIN).
     """
     market = row.get("market") or ""
+    # ONE SIDE ADMITTED (H24's sided test, engine/livebar.SIDED; 14 December 2026): a market under the bar whose side
+    # has passed its own forward record shows that side alone, main line or rung, and is refused on the other as
+    # before. None: the whole market ranks.
+    sides = None
     if not rankable(market, sport):
-        # NEVER MEASURED AND MEASURED UNDER THE BAR ARE TWO FACTS (the December audit's 4.7: "Of the 177 NBA rows
-        # turned down today, 95 were for 'no measured ranking for this market yet'"). One line said both, so the
-        # census could not say whether a market needs measuring or was measured and failed.
-        return _refuse(census, UNMEASURED if rank_auc(sport, market) is None else UNDER_BAR)
+        from .livebar import admitted_sides
+        sides = frozenset(s.lower() for s in admitted_sides(sport, market)) or None
+        if sides is None:
+            # NEVER MEASURED AND MEASURED UNDER THE BAR ARE TWO FACTS (the December audit's 4.7: "Of the 177 NBA rows
+            # turned down today, 95 were for 'no measured ranking for this market yet'"). One line said both, so the
+            # census could not say whether a market needs measuring or was measured and failed.
+            return _refuse(census, UNMEASURED if rank_auc(sport, market) is None else UNDER_BAR)
+    main_side_ok = sides is None or _side(row.get("side")) in sides
     prob = row.get("hit_prob")
     # A SHARP-ANCHORED CARD'S `hit_prob` IS THE SHARP BOOK'S FAIR, and
     # a sharp line is hung where that book thinks the coin is fair, so
@@ -1828,7 +1851,7 @@ def from_prop(row: dict, bettable, fits=None, sport: str = "nfl",
         # by the model's own curve, or by a sharp book hanging the same
         # alternate, needs neither (2026-09-15).
         rung = (_best_rung(row, market, fits, floor=floor, ladder=ladder,
-                           prefer=prefer, lean=lean)
+                           prefer=prefer, lean=lean, sides=sides)
                 if row.get("has_market") else None)
         if rung is not None:
             return _row_from(row, market, sport, bettable, prob, rung=rung)
@@ -1888,13 +1911,13 @@ def from_prop(row: dict, bettable, fits=None, sport: str = "nfl",
     # bars — is what the row shows; the main number stays on the row
     # as `main_line` so the card can say which book number the rung
     # stands beside. See `_best_rung`.
-    got = rungs(row, market, fits, floor=floor, ladder=ladder)
+    got = rungs(row, market, fits, floor=floor, ladder=ladder, sides=sides)
     # FAR FROM THE BOOKS: A DATA ERROR, OR A REAL FIND? (engine/boldcheck;
     # Ethan, 2026-09-27). A main line the credibility bar would refuse is
     # asked first; a "found" row stands past the bar, labelled.
     bold = _bold_verdict(row, shown)
     found = bool(bold and bold.get("verdict") == "found")
-    main_ok = shown >= _floor(floor) and (_credible(shown, row.get("fair_prob")) or found)
+    main_ok = main_side_ok and shown >= _floor(floor) and (_credible(shown, row.get("fair_prob")) or found)
     # THE HELD NUMBER FIRST (HOLD_MARGIN, `_held_choice`): the main line or
     # the rung the board held, while it still clears; only then the
     # likeliest of the two.
@@ -1909,6 +1932,8 @@ def from_prop(row: dict, bettable, fits=None, sport: str = "nfl",
     if rung is not None and held != "main" and leaned != "main" and (
             not main_ok or rung["prob"] > shown):
         return _row_from(row, market, sport, bettable, prob, rung=rung)
+    if not main_side_ok:
+        return _refuse(census, UNDER_BAR)                    # the main line's side is the one still under the bar
     if shown < _floor(floor):
         return _refuse(census, "under the likelihood floor after calibration")
     # CREDIBILITY, AND THIS BOARD HAD NONE. Every other pick path refuses

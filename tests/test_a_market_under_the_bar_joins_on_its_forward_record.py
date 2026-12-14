@@ -161,7 +161,7 @@ def test_the_shadow_books_own_grade_reads_it_and_the_box_can_ask():
     hc = (ROOT / "homecheck.py").read_text(encoding="utf-8")
     assert '"livebar": (livebar, ' in hc and "_lb.report(sconn)" in hc
     assert "homecheck.py livebar" in (ROOT / "docs" / "RUN_NEXT.md").read_text(encoding="utf-8")
-    assert "else PASSED if likely.rankable(market, sport) else UNRANKED)" in sb
+    assert "else PASSED if likely.side_ranks(market, sport, side) else UNRANKED)" in sb   # one side: H24's sided test
     assert LB.REGISTERED == {("cbb", "pts"): "2026-12-10"} and LB.READ_AT == 150
 
 

@@ -1778,8 +1778,8 @@ CHECKS = {
                        "held out by season", False),
     "crossed": (crossed, "CROSSED: H23, the picks whose own projection sits on the other side of their line, "
                          "against the rest", False),
-    "livebar": (livebar, "LIVE BAR: H24, college basketball's points rows the rank bar refuses, against their "
-                         "prices, and the switch's kept verdict", False),
+    "livebar": (livebar, "LIVE BAR: H24, college basketball's points rows and the NBA's points-family unders the rank "
+                         "bar refuses, against their prices, and each test's kept verdict", False),
     "sits": (sits, "SITS: the What-if Sim's line move, a basketball team's implied points the first night one of its "
                    "top three sits, against a control", False),
     "mlbrules": (mlbrules, "MLB RULES: each of MLB's rules switched off alone on 2026's second half, at real prices, "

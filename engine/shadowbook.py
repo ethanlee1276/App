@@ -214,9 +214,10 @@ def gap_rows(result: dict, sport: str, now=None) -> list:
         if market not in aucs:
             aucs[market] = likely.rank_auc(sport, market)
         auc = aucs[market]
-        # the board's own rank bar (likely.rankable: measured at the bar, or admitted by H24's forward record)
+        # the board's own rank bar (likely.rankable: measured at the bar, or admitted by H24's forward record; and since
+        # 14 December one side alone, likely.side_ranks, where H24's sided test has admitted it)
         status = (SHOWN if (str(r["player"]), market) in shown
-                  else PASSED if likely.rankable(market, sport) else UNRANKED)
+                  else PASSED if likely.side_ranks(market, sport, side) else UNRANKED)
         out.append({"row": r, "ours": p, "fair_over": fo, "book_fair": book_fair, "gap": gap, "bucket": label,
                     "auc": auc, "status": status})
     return out
