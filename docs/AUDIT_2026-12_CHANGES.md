@@ -752,3 +752,13 @@ point of our game reports is to give our winning bets and parlays".
   * 10 tests, all failing before. Nine older pins followed the lines they named (the slate's market list, the late
     pull's line, the sharp lines' map, the shadow book's call, the registered tests, the built count, the refused
     keys' memory).
+* `13a8754c`: One more older pin, on the built count, followed the markets on trial. The validation gate caught it.
+* `da823054`: Later the same night, the three were wired into every table a market reaches, so a pass goes straight
+  to the board. `livebar.WIRED` names all three from tonight, where the bullet above has it empty.
+  * The parlays know each one's family and tier. The low counts stay off compounding tickets. A steals + blocks under
+    is refused beside a steals, blocks or steals + blocks under, as the steals and blocks unders are.
+  * Most Likely shelves field goals and free throws with points, and steals + blocks with the low counts.
+  * The over/under page counts free throws as a part of points, so field goals made sit inside points as threes do.
+    All 8,464 pairs and sides of the older markets relate as before.
+  * The live tracker, the slip reader and grader, the report's words and the looser-gates book know all three.
+  * 6 tests, all failing on the unwired code.
