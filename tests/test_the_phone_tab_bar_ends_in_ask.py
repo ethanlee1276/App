@@ -122,7 +122,10 @@ def test_five_tabs_and_the_fifth_is_ask():
     items = re.findall(r'<button class="tb-item[^"]*"', bar)
     assert len(items) == 5, items
     views = re.findall(r'data-view="([a-z]+)"', bar)
-    assert views == ["recommended", "likely", "live", "ask"], views
+    # PARLAYS ON THE BAR (14 December 2026; the owner: "yes to anything else"): the parlays took Home's slot,
+    # beside Picks; the logo opens Home, and the menu lists it as Dashboard.
+    assert views == ["likely", "bestparlays", "live", "ask"], views
+    assert "Parlays</button>" in bar and "Home</button>" not in bar
     assert bar.rstrip().endswith("Ask</button>"), "Ask is the fifth slot, where More was"
     assert 'data-sport="record" data-kind="tool"' in bar
     assert 'id="tb-more"' not in bar and "More</button>" not in bar, "the menu is the hamburger's now"
@@ -185,7 +188,7 @@ def test_a_pill_is_the_sidebar_button_it_stands_for():
     assert 'pill.addEventListener("click", () => { moreSheetOpen(false); src.click(); });' in body
     lab = _fn("morePillLabel")
     assert 'querySelectorAll("svg, .sb-badge")' in lab
-    assert tab_bar(HTML) == (["recommended", "likely", "live", "ask"], ["record"]), tab_bar(HTML)
+    assert tab_bar(HTML) == (["likely", "bestparlays", "live", "ask"], ["record"]), tab_bar(HTML)
     assert "TAB_BAR_VIEWS" not in APP and "function sidebarDestinations(" not in APP, \
         "the bar's spec is its markup; the copy in the shipped script nothing read is gone"
 

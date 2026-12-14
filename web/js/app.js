@@ -24422,8 +24422,9 @@ function _switchViewNow(name, push, dir) {
     : name === "pbp" ? "live" : name;
   document.querySelectorAll(".nav-btn").forEach((b) => setSelected(b, b.dataset.view === lit));
   // THE PICKS TAB, LIT ON EACH PICKS PAGE (step ABR): Most Likely, Report Picks and Best Parlays are one place on
-  // the phone's tab bar, the switch at their top choosing between them.
-  if (PICKS_PAGES.includes(lit)) {
+  // the phone's tab bar, the switch at their top choosing between them. The parlays have their own tab since
+  // 14 December 2026 (index.html PARLAYS ON THE BAR), lit by the line above; the rest light Picks.
+  if (PICKS_PAGES.includes(lit) && lit !== "bestparlays") {
     document.querySelectorAll('.tabbar .nav-btn[data-view="likely"]').forEach((b) => setSelected(b, true));
   }
   syncNavHint(lit);
@@ -30348,7 +30349,9 @@ const MORE_GROUPS = [
   // Over / Under after Best Parlays, as in the sidebar, since 8 December 2026: the one page is the new one, and the
   // old page's place under Odds left with its side-by-side board (Ethan: "remove this over under page since we have
   // the new one now").
-  ["Picks", ["view:likely", "view:longshots", "view:reportpicks", "view:bestparlays", "view:props", "view:sim",
+  // 14 December 2026: the parlays took Home's slot on the tab bar (index.html PARLAYS ON THE BAR), so they leave
+  // this list as the Record did, and the Dashboard joins it, ahead of the picks.
+  ["Picks", ["view:recommended", "view:likely", "view:longshots", "view:reportpicks", "view:props", "view:sim",
              "view:zeno", "view:feed"]],
   ["Odds", ["view:edge", "subtab:gamebets", "view:scanner", "view:futures", "view:race"]],
   ["Research", ["view:injuries", "view:players", "view:rosters", "view:standings",

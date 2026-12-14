@@ -396,7 +396,8 @@ def test_the_page_shows_where_each_answer_came_from():
     # The tab bar's fifth slot (Ethan, 2026-09-23: "It should be where the menu button is").
     import re as _re
     tabs = _re.findall(r'data-(?:view|sport)="([^"]+)"', HTML[HTML.index('<nav class="tabbar"'):].split("</nav>")[0])
-    assert tabs == ["recommended", "likely", "live", "record", "ask"], tabs
+    # Parlays took Home's slot on 14 December 2026 (index.html PARLAYS ON THE BAR); Ask is still the fifth.
+    assert tabs == ["likely", "bestparlays", "live", "record", "ask"], tabs
     bar = HTML[HTML.index('<nav class="tabbar"'):]
     bar = bar[:bar.index("</nav>")]
     assert bar.rstrip().endswith("Ask</button>") and 'data-view="ask"' in bar

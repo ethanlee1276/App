@@ -234,7 +234,9 @@ def test_in_a_browser_a_link_opens_a_page_with_a_way_back():
                 page.wait_for_function("state.view === 'likely'", timeout=5000)
 
                 # The search to a player and back: the words come back.
-                page.click(".tabbar [data-view='recommended']")
+                # Home left the phone's tab bar on 14 December 2026 (index.html PARLAYS ON THE BAR): the menu's Dashboard
+                # is the same button the tab was (the sheet's pill clicks the sidebar's), the logo the other way in.
+                page.evaluate("document.querySelector(\"#sidebar [data-view='recommended']\").click()")
                 page.wait_for_function("state.view === 'recommended'", timeout=5000)
                 page.evaluate("switchView('players', true)")
                 page.wait_for_function("state.view === 'players'", timeout=5000)

@@ -151,7 +151,9 @@ def test_one_page_in_one_place():
     # the phone's More sheet: the same place, and not under Odds
     block = APP[APP.index("const MORE_GROUPS = ["):]
     block = block[:block.index("];")]
-    assert '"view:bestparlays", "view:props", "view:sim",' in block
+    # The parlays sit on the tab bar since 14 December 2026 (index.html PARLAYS ON THE BAR), so the sheet runs
+    # Report Picks, then Over / Under.
+    assert '"view:reportpicks", "view:props", "view:sim",' in block and '"view:bestparlays"' not in block
     odds = block[block.index('["Odds", ['):]
     odds = odds[:odds.index("]]")]
     assert '"view:props"' not in odds and odds.startswith('["Odds", ["view:edge", "subtab:gamebets",'), odds

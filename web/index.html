@@ -1602,15 +1602,21 @@
   <div id="riding-tray" class="riding-tray" hidden role="region" aria-label="Bets riding"></div>
 
   <nav class="tabbar" id="tabbar" aria-label="Quick navigation">
-    <button class="tb-item nav-btn" data-view="recommended" data-hint="tonight’s picks">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
-      Home</button>
+    <!-- PARLAYS ON THE BAR (14 December 2026). The owner: the game parlays "are kind of in a bunch of different
+         spots and it's kind of hard to find them"; asked whether Parlays should get its own slot on the phone's bar,
+         and which of Home, Picks, Live, Record or Ask it should take the place of: "yes to anything else". Home gave
+         up its slot: the logo at the top of every page opens it in one tap, and the menu lists it as Dashboard. The
+         Record keeps its own, the free side's proof (it opens without a plan), and Picks and Ask are the slots the
+         owner chose (28 and 23 September). Picks leads, the parlays beside it. -->
     <!-- PICKS OPENS MOST LIKELY. Ethan, 2026-09-28, circling this tab:
          "it should take you straight to" the Most Likely page — every pick,
          tiered. It opened Tonight's bets before. -->
     <button class="tb-item nav-btn" data-view="likely" data-hint="most likely to hit — every pick, tiered">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15v-4M12 15V9M16 15v-7"/></svg>
       Picks</button>
+    <button class="tb-item nav-btn" data-view="bestparlays" data-hint="every game’s parlays, ranked best to worst">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>
+      Parlays</button>
     <button class="tb-item tb-center nav-btn" data-view="live" data-hint="live scores and open bets"
             title="What’s happening right now">
       <span class="tb-center-disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12h4l2.5-6 3.5 12 2.5-6H22"/></svg>

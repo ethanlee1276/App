@@ -330,7 +330,8 @@ def _browser():
                     page.goto(f"http://127.0.0.1:{port}/index.html#live", wait_until="load")
                     page.wait_for_timeout(3000)
                     if who == "free":
-                        page.evaluate("document.querySelector('.tabbar .nav-btn[data-view=\"recommended\"]').click()")
+                        # Home's way in on a phone is the logo since 14 December 2026 (index.html PARLAYS ON THE BAR).
+                        page.evaluate("document.getElementById('brand-home').click()")
                     else:
                         page.evaluate("location.hash = '#potd'")
                     page.wait_for_timeout(2500)

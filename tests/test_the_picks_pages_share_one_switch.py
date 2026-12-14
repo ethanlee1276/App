@@ -57,7 +57,8 @@ def test_each_picks_page_opens_on_the_same_switch_its_own_page_filled():
 def test_a_tap_opens_it_the_tab_stays_lit_and_a_league_without_reports_hides_it():
     assert 'const PICKS_PAGES = ["likely", "reportpicks", "bestparlays", "props"];' in APP
     assert "switchView(b.dataset.picksGo, true);" in APP
-    assert ("if (PICKS_PAGES.includes(lit)) {\n"
+    # The parlays have their own tab from 14 December 2026 (index.html PARLAYS ON THE BAR): lit by their own view.
+    assert ("if (PICKS_PAGES.includes(lit) && lit !== \"bestparlays\") {\n"
             "    document.querySelectorAll('.tabbar .nav-btn[data-view=\"likely\"]').forEach((b) => setSelected(b, true));") in APP
     assert "function markOffRows(hidden) {\n  markPicksSwitch(hidden);" in APP
     # as many columns as the league has pages (a hidden button takes none)
