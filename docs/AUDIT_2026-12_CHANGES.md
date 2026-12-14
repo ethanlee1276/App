@@ -541,7 +541,7 @@ spots and it's kind of hard to find them".
 * The nightly and the weekly scheduled tasks now run the record check, read the sims' counts, lead their reports
   with what costs money or wins, and say "the owner"
 
-### 14 December: why the NBA's picks are rebounds, assists and steals, and a door for the points unders (3)
+### 14 December: why the NBA's picks are rebounds, assists and steals, and a door for the points unders (4)
 
 The owner: "I don't want too just remove the rebounds and assist legs if they are still doing good, it just seems like
 every game report and all parlays and all picks is either just rebounds or assists or steals so we need too figure out
@@ -562,8 +562,16 @@ why we are not offering other picks too not just take those picks off the game r
     are the legs the tickets are made of, and a report's picks are its tickets' legs (since 3 December).
   * Points were benched from the legs on 18 November; the record lifted the bench on 10 December and the tickets did
     not hear it until `5a8b513c` (pushed with gate 1313).
-  * Threes reach the board thin: 18 three-point props of the 11 games came to Most Likely (12 kept). Where the rest
-    stop, at the books' menu or in the projection's skips, is not traced yet.
+  * Threes reach the board thin, and it is ours, not the books': the afternoon board's own menu count (`43f40b68`)
+    had 114 players' threes quoted on both sides and 15 offered to Most Likely, where every other market kept most of
+    its quotes (points 119 of 136, rebounds 126 of 133). All 187 of that board's skips were "model and market
+    disagree" (past 12 points apart, an input is wrong), about a hundred of them threes. The NBA's threes are priced on
+    a count curve as wide as the league's fitted game-to-game spread (1.07 of a man's average), measured on 1 December
+    to read far worse around our own number, which already knows his minutes, than half that width; the narrower
+    curve is built and waits on the deep refit to fit the NBA's calibration on it (the heartbeat: the count switch
+    off, every NBA market's calibration still fitted on 17 October). The refit's round of 9 December still owes the
+    NBA: on 14 December's run the NFL's player memory took the time and nothing finished. The box's one CPU is the
+    owner's call.
 * What the record says of the picks the board is not offering (the looser-gates book: main lines the board priced and
   did not post, graded at the books' prices, as record.json read on 14 December). The NBA's overs went 675-683
   (-2.6%, 1,358) and its unders 333-271 (+8.0%, 604). Points overs 175-180 (-4.5%), PRA overs 103-96 (-0.0%),
@@ -583,3 +591,6 @@ why we are not offering other picks too not just take those picks off the game r
   assists unders, 15-26 when they came off every ticket) as a note, and reads the picks graded since on their own:
   run live after the push it exits clean, with three warnings (the NBA's Most Likely assists and rebounds overs, and
   the NFL's anytime touchdowns, hit more often than we said) and the note
+* `11671a9e`: The basketball boards publish their skipped props by market (`skips_by_market`): each market's
+  skips, how many the model and market gap killed, and which way the model leans there, so the threes' cost reads
+  build by build until the count switch is on
