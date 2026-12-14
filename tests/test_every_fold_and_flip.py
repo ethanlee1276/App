@@ -60,7 +60,7 @@ def test_the_list_stays_beside_the_pick_it_opened():
     assert 'if (_paneList && !split.matches) paneSplit(state.view, "");' in APP, "folding shut drops the split"
     for rule in ("body.two-pane main { display: grid;", "body.two-pane .view.pane-list { display: block;",
                  "body.two-pane .sidebar, body.two-pane .rail { display: none; }",
-                 'grid-template-areas: "who odds ring" "checks checks checks"'):
+                 'grid-template-areas: "who ring" "odds ring" "checks checks"'):
         assert rule in SECTION, rule
 
 

@@ -10309,14 +10309,65 @@ body.two-pane .view.pane-list, body.two-pane .view.active { position: sticky; to
   max-height: calc(100vh - var(--topbar-h)); max-height: calc(100dvh - var(--topbar-h));
   overflow-y: auto; overscroll-behavior: contain; padding-left: 18px; padding-right: 18px; }
 /* The list pane is a phone's width, so its picks wear the phone's card. */
-body.two-pane .pane-list .ob-card { position: relative; padding: 10px 10px 8px 12px; gap: 6px 8px;
-  grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "who odds ring" "checks checks checks"; }
+/* …the phone's card as a phone draws it now: the price a pill under the name, so the name and the bet keep the card's
+   width (beside the price, as a phone once had it, the name and the bet stood one word a line in 130px: 14 December
+   2026, measured at 1000 x 703). */
+body.two-pane .pane-list .ob-card { position: relative; padding: 10px 10px 8px 12px; gap: 6px 8px; row-gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who ring" "odds ring" "checks checks"; }
+body.two-pane .pane-list .ob-odds { flex-direction: row; justify-self: start; align-items: center; gap: 10px;
+  padding: 6px 6px 6px 12px; border-radius: 999px; }
 body.two-pane .pane-list .ob-card .ob-rank { grid-area: auto; position: absolute; top: 7px; left: 7px; z-index: 1;
   height: 20px; padding: 0 6px; font-size: var(--fs-2xs); }
 body.two-pane .pane-list .ob-checkcol { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
 body.two-pane .pane-list .ob-door, body.two-pane .pane-list .ob-view { display: none; }
 body.two-pane .pane-list .ob-ring { width: 44px; height: 44px; }
 body.two-pane .pane-list .ob-ring small { display: none; }
+/* THE LIST PANE IS A PHONE'S WIDTH, ALL OF IT (14 December 2026; Ethan, three screenshots from his open iPhone Duo on
+   its side, a live Spurs-Celtics game beside the NBA board: "fix how glitch this view is"). The rules above gave the
+   pick cards a phone's shape, but every other block on the boards still took the shape the SCREEN's width asks for, a
+   desktop's, inside a pane of 364px. Measured at 1000 x 703 (tests/test_the_open_duo_holds_its_two_panes.py): the
+   slate's strip reached 8px past the pane's left edge (its desktop bleed into the gutter) and its live card wore a
+   desktop's 380px minimum, so the pane could be dragged sideways and the card's totals were cut at its edge; the
+   Live list's game cards were the desktop's two-column rows, 580px wide; the Edge page's four figures stood four
+   across with "Suggested exposure" running out of the pane; and the board's four doors kept a desktop's arrow over
+   their names. Each now takes what a phone takes, and a pane never moves sideways: an iPhone lets a box wider than
+   its pane be dragged and spring back, the page sliding under the finger, which is the jumping column in the
+   screenshots. */
+body.two-pane .view.pane-list, body.two-pane .view.active { overflow-x: hidden; }
+body.two-pane .pane-list .games-scroller { padding-inline: 18px; margin-inline: -18px; scroll-padding-inline: 18px; }
+body.two-pane .pane-list .hero-games .game-card,
+body.two-pane .pane-list .hero-games .skeleton-game { min-width: min(300px, 100%); }
+body.two-pane .pane-list .strip-arrow { display: none !important; }
+body.two-pane .pane-list #quick-tools .qt-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+body.two-pane .pane-list #quick-tools .qt-chip { flex-direction: column; justify-content: flex-start; align-items: center;
+  gap: 6px; padding: 10px 4px; text-align: center; }
+body.two-pane .pane-list #quick-tools .qt-t { flex: none; align-items: center; }
+body.two-pane .pane-list #quick-tools .qt-t b { font-size: var(--fs-xs); line-height: var(--lh-tight); }
+body.two-pane .pane-list #quick-tools .qt-t .k, body.two-pane .pane-list #quick-tools .qt-go { display: none; }
+body.two-pane .pane-list .potd-hero[data-art="ball"] { padding: 14px 14px 12px; }
+/* The Pick of the Day's heading reads as one line that wraps: as a row of flex items its words and its "every league"
+   were two boxes side by side, two lines each, in a pane this narrow. */
+body.two-pane .pane-list .potd-hero[data-art="ball"] .player { display: block; font-size: var(--fs-lg); }
+body.two-pane .pane-list .potd-hero[data-art="ball"] .player > .ico-mark { margin-right: 8px; vertical-align: -0.1em; }
+body.two-pane .pane-list .stats { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+body.two-pane .pane-list .tile .v { font-size: var(--fs-2xl); }
+body.two-pane .pane-list #stats { grid-template-columns: repeat(3, 1fr); gap: 10px 0; }
+body.two-pane .pane-list #stats > .tile.lead .v { font-size: var(--fs-3xl); }
+body.two-pane .pane-list #stats > .tile:not(.lead) .v { font-size: var(--fs-lg); }
+body.two-pane .pane-list #stats > .tile.lead { grid-column: 1 / -1; border-left: 0; padding-left: 0;
+  padding-bottom: 12px; border-bottom: var(--hairline) solid var(--border-soft); }
+body.two-pane .pane-list #stats > .tile.lead + .tile { border-left: 0; padding-left: 0; }
+body.two-pane .pane-list #stats > .tile:not(.lead) .k { min-height: 2.9em; }
+body.two-pane .pane-list .lb-card { display: block; }
+body.two-pane .pane-list .lb-card .lb-table { min-width: 0; margin-top: 10px; padding-top: 9px;
+  border-top: var(--hairline) solid var(--border); }
+/* The game chat beside a list is its button, not the bar (the same screenshots: the 360px bar lay across two thirds of
+   the game's pane, over the plays). Its name and what is new stay on the button for a screen reader (chat.js chatFab's
+   label), the count of new messages rides it, and the pane keeps room under its last line for it. */
+body.two-pane .gch-fab { width: auto; gap: 0; padding: 8px; border-radius: 999px; }
+body.two-pane .gch-fab .gch-fab-main, body.two-pane .gch-fab .gch-fab-go { display: none; }
+body.two-pane .gch-fab .gch-fab-new { position: absolute; top: -4px; right: -4px; }
+body.two-pane.gch-fab-on .view.active { padding-bottom: 84px; }
 /* …and folded like a book, the two panes meet at the hinge. */
 @media (horizontal-viewport-segments: 2) {
   body.two-pane main {
@@ -10639,6 +10690,23 @@ main { min-height: calc(100svh - var(--topbar-h)); }
      phone app's do; when the field lets go they come back at the foot. Every
      way the bar is drawn on a phone, in the strip beside the clock too. */
   html.field-up .tabbar, html.field-up .riding-tray { display: none !important; }
+}
+/* …AND OPEN, THE PAGE KEEPS CLEAR OF THE STRIP TOO (14 December 2026; Ethan's open iPhone Duo on its side, the clock,
+   the battery and a game's live activity standing over the game's "Our pick" tab and its menu). Opened on its side the
+   Duo gives the App Store app the same strip, beside the clock and the camera, and boot.js marks it the same way; but
+   the rules above are a phone's, under 761px, and the open Duo is 1000 wide, so nothing kept out of it: the game's
+   pane, its bar of the score, the chat button and the top bar's last buttons ran on under the clock. Here the bar
+   does not move into the strip (the open Duo keeps its sidebar, "THE SIDEBAR SLIDES AWAY"); the page only stops at
+   it, and what floats at the strip's side comes in by its width. */
+@media (min-width: 761px) {
+  html.side-rail body { padding-right: var(--strip-w); }
+  html.side-rail-left body { padding-right: 0; padding-left: var(--strip-w); }
+  html.side-rail .gch-fab { right: calc(var(--strip-w) + 18px); }
+  html.side-rail .kr-notes { right: calc(var(--strip-w) + 16px); }
+  html.side-rail .crash-note { right: calc(var(--strip-w) + 12px); }
+  html.side-rail-left .crash-note { right: 12px; left: calc(var(--strip-w) + 12px); }
+  html.side-rail .tf-toast { left: calc(50% - var(--strip-w) / 2); }
+  html.side-rail-left .tf-toast { left: calc(50% + var(--strip-w) / 2); }
 }
 /* THE BAR STAYS ON THE SCREEN'S FOOT AS YOU SCROLL (TABBAR1; Ethan,
    2026-11-17, their iPhone Duo with the tab bar circled halfway up over the
