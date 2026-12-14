@@ -216,6 +216,93 @@ Never put a model identifier in a commit message or any file in the repo.
 
 ---
 
+## Amendment after the run of 14 December 2026 — two steps of Routine 1 that cannot be carried out as written
+
+The prompt above is still what the trigger holds, verbatim. Two of its
+steps asked for something that does not exist in the container the run
+lands in, and a run that follows them literally burns the step and reports
+"could not run" — the exact failure Ethan named on 8 December. Neither can
+be fixed from inside a session: the trigger's stored prompt is edited where
+it was created. They are written down here so the next run recognises them
+in one read instead of rediscovering them, and so the wording can be
+corrected at the source.
+
+**Step 3, the browser checks — `/usr/bin/python3` is not the fallback.** The
+step says "if python3 cannot import playwright, use /usr/bin/python3". A
+fresh cloud container has Chromium at `/opt/pw-browsers` and Playwright for
+**node**, and no `playwright` for python under *either* interpreter —
+`/usr/local/bin/python3` or `/usr/bin/python3`. `run_tests.py` already says
+so in the comment above `_playwright_missing` (9 December) and already
+prints the command that does work, which is the pinned library, not a
+browser download:
+
+    /usr/local/bin/python3 -m pip install 'playwright==1.63.0'
+
+On 14 December that install took about twenty seconds and the browser gate
+then ran all 1,646 of its checks green. The gate itself behaved correctly
+throughout: it refused the run rather than print a green it had not earned.
+The step's wording is the only thing wrong. **What to do:** replace the
+parenthesis in step 3 with the pip line above, and keep "never run
+`playwright install`", which is still right and still the trap.
+
+**Step 4, Lighthouse — there is no commit to find.** The step says that a
+second SLOWER verdict should be traced to "the commit since the baseline's
+date that made the first screen heavier (git log on web/)". The baseline in
+`tools/lighthouse_baseline.json` is dated **2026-10-25**. This repository's
+root commit is `8dea3c2`, dated **2026-12-09**, and it carries all 3,527
+files, `web/` entire. There is no commit from before the baseline, so there
+is nothing to bisect: a run that follows the step either reports an innocent
+commit or reports that it could not comply. **What to do:** either take a
+baseline against the tree that is actually in the history, or change the
+step to ask for the cause rather than the commit.
+
+### What the SLOWER verdict of 14 December actually is
+
+Measured, so the next run need not re-derive it. Median of three, mobile
+preset, two separate invocations: score 51 then 73 (baseline 81), blocked
+262 ms then 242 ms (baseline 97 ms), layout shift **1.000 then 0.105**
+(baseline 0.000). Accessibility 100, SEO 100, best practices 96 — all at
+baseline.
+
+The shift is `boot.js`'s sign-up guess, and it is the guess being **wrong**
+that costs the page, not the guess itself. A device that has never signed
+in here gets `html.walled.on-wall` before the first paint, and
+`styles.css` hides `.topbar` under those classes; when the server answers
+"not walled", `app.js` (the `paywallCheck` handler) takes the classes off
+and the 43–64 px top bar drops in, pushing `.shell` down. Measured on a
+throttled phone viewport against the same server the gate uses:
+
+| the device | layout shift |
+|---|---|
+| never been here (what Lighthouse always is) | 0.1045 — 0.078 the top bar, 0.027 `#rail` collapsing |
+| has learned this site does not wall (`qb_nowall`) | 0.0000 |
+| signed in (`qb_acct_v1`) | 0.0000 |
+
+**No visitor to the live box is in the first row.** `engine.gate
+.account_wall` stands wherever the paywall does, so a signed-out visitor
+keeps the wall and never sees the swap, and a member has `qb_acct_v1` and
+never guesses. Lighthouse is the only reader that takes the wrong-guess
+path, and it takes it every run because its Chrome profile is always fresh.
+Whether that makes the number a false alarm or a real first-visit cost is
+the decision below, and it is Ethan's: it is a judgement about how the
+sign-up screen looks, which no run should make on its own.
+
+**The choices, as the code actually constrains them.** Reserving the top
+bar's box while the guess is up (`visibility` rather than `display`) would
+cost nothing on either path, but it leaves a 64 px empty band above the
+sign-up, which is a change to how that screen looks. Teaching the gate to
+measure a device that has been here before is the honest alternative, but
+Lighthouse's CLI cannot seed `localStorage`, so it would mean the harness
+serving something the page would not otherwise get — and it would retire
+the only measurement of the first visit anyone takes. Moving the baseline
+deliberately, with `--write-baseline`, is the third, and a Routine may not
+do it.
+
+Until one of those is chosen, this verdict will repeat every night, which
+is itself the thing to weigh: a gate that cries the same wolf every morning
+is read once and then never again.
+---
+
 ## Routine 2 — Weekly deep sweep
 
 **Schedule:** `0 12 * * 0` (UTC; 8:00 AM Eastern, Sundays)
