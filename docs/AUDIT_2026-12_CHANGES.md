@@ -645,3 +645,12 @@ picks possible and look at ALL markets".
   twelve, so it could not say how many more there were, or where. The record now keeps the full count and each
   stat's split (`low`: the sims' line under the real one; `high`: over it). The heartbeat carries both as numbers,
   never a name, and the live check names the stats with the most men (4 tests, all fail before).
+* `f4ceed53`: A count market's calibration child now gets a fitter's whole 45 minutes, not 20. The walk was timed
+  per market here on a synthetic NBA history: 1.6 to 2.6 seconds a market for 9,000 player-games, linear in
+  player-games, threes and points the heaviest. The same history with three times as many games a player took 28.7
+  seconds, against 24.3. The real history is seven to fifteen times larger, so the whole fit runs about an hour on
+  the box, which explains the October calibration: the one child outran its 45 minutes and was set aside.
+  Run on a history with zero-minute games, centres who never make a three and three-game careers, the one-market
+  fit stamped all eleven markets and their alternate-rung keys, with no error. So a market that cannot finish is
+  the risk, not a market that fails. Twenty minutes was a margin of about three, and a market set aside waits a
+  week, so threes, first in tonight's run, may take the run (2 tests, both fail before).
