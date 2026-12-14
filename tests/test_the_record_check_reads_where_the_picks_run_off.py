@@ -30,13 +30,16 @@ sys.path.insert(0, str(ROOT))
 from engine import recordcheck as RC   # noqa: E402
 
 
-def _record(bench_released="2026-12-10", rb_ast=(15, 26), legs=(20, 50), ast_side=(0.60, 0.50, 200)):
+def _record(bench_released="2026-12-10", rb_ast=(15, 26), legs=(20, 50), ast_side=(0.60, 0.50, 200),
+            rb_key="pra|UNDER"):
+    """``rb_key`` is the report side read: rebounds-plus-assists unders since their fix are recordcheck.HANDLED
+    (tests/test_the_record_check_holds_an_answered_side_at_its_count.py), so the plain reading uses another side."""
     said, hit, n = ast_side
     return {
         "staked": {"plan": {"nba": {"benched_markets": {"pts": {"since": "2026-11-18", "released": bench_released}}}}},
         "report_by_sport": {"nba": {"by_market_side": {
             "reb|OVER": {"w": 400, "l": 190, "net_u": 0.4}, "ast|OVER": {"w": 300, "l": 140, "net_u": 0.5},
-            "reb_ast|UNDER": {"w": rb_ast[0], "l": rb_ast[1], "net_u": -1.51},
+            rb_key: {"w": rb_ast[0], "l": rb_ast[1], "net_u": -1.51},
             "blk|OVER": {"w": 2, "l": 1, "net_u": 0.1}}}},
         "game_parlay_record": {"nba": {
             "three": {"markets": [{"market": "reb", "won": 230, "graded": 356, "chance": 0.631},
@@ -67,7 +70,7 @@ def test_a_released_bench_still_counted_benched_is_bad_and_nothing_else_is():
 
 def test_a_report_side_far_under_the_others_is_named():
     got = RC.report_sides(_record())
-    assert _parts(got) == {"report.nba.reb_ast|UNDER"} and got[0]["level"] == RC.BAD, got
+    assert _parts(got) == {"report.nba.pra|UNDER"} and got[0]["level"] == RC.BAD, got
     assert "went 15-26" in got[0]["what"]
     # closer to the rest: a warning, then nothing; a side of three picks never
     mid = RC.report_sides(_record(rb_ast=(20, 21)))

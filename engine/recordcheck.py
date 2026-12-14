@@ -12,7 +12,8 @@ the same public files the site publishes and says so, part by part, in the shape
     (record.json likely_by_sport ... by_market ... sides): too high is the one that costs, too low leaves wins on
     the table;
   * `report_sides`: a game report market and side whose picks hit far under the league's other report picks
-    (report_by_sport ... by_market_side);
+    (report_by_sport ... by_market_side); one already answered (`HANDLED`) is a note at the count it had then, and
+    the picks graded since are read on their own;
   * `parlay_legs`: a market whose game parlay legs hit far under the chance the tickets were priced on
     (game_parlay_record ... markets);
   * `bench`: a market the record's stake plan released whose picks the tickets still count as benched (the
@@ -37,7 +38,7 @@ import sys
 RECORD_URL = "https://qellysbook.com/data/record.json"
 HEARTBEAT_URL = "https://qellysbook.com/data/heartbeat.json"
 AGENT = "qellys-check/1.0"
-BAD, WARN = "bad", "warn"
+BAD, WARN, NOTE = "bad", "warn", "note"
 #: A finding needs this many graded picks and a gap this many of its own spreads wide.
 DRIFT_MIN_N = 60
 DRIFT_Z = 2.5
@@ -47,6 +48,13 @@ REPORT_MIN_N = 25
 REPORT_BAD_Z = 3.0
 #: A market's parlay legs, from this many graded.
 LEGS_MIN_N = 40
+#: WHAT THE RECORD HAS ALREADY BEEN ANSWERED ON. The record keeps one count a report market and side since mid-November,
+#: so a side taken off the tickets would read bad every night until its old picks aged out, and a check that cries wolf
+#: nightly is skimmed. Each is held at its count the day the fix went in: while the count stands it is a note, and the
+#: picks graded after it are read on their own, by the same bars as any side (`report_sides`).
+HANDLED = {"report.nba.reb_ast|UNDER": {"w": 15, "l": 26, "since": "2026-12-14",
+                                        "by": "kept off every ticket (gameparlays.RECORD_OFF_LEGS)"}}
+_REPORT_LOOK = "engine/gameparlays (RECORD_OFF_LEGS, off_parlays) and gamereport._card_doubted"
 
 
 def _problem(part: str, level: str, what: str, look: str = "") -> dict:
@@ -97,23 +105,41 @@ def report_sides(record: dict) -> list:
         l_all = sum(int(v.get("l") or 0) for v in rows.values())
         for key, v in sorted(rows.items()):
             w, l = int(v.get("w") or 0), int(v.get("l") or 0)
-            n = w + l
-            rest_n = w_all + l_all - n
-            if n < REPORT_MIN_N or rest_n < REPORT_MIN_N * 4:
-                continue
-            p_rest = (w_all - w) / rest_n
-            z = _z(w / n, p_rest, n)
-            if z > -DRIFT_Z:
-                continue
             market, _, side = key.partition("|")
-            # read beside the league's other report picks, not its own price (the book keeps none): a side priced
-            # lower than the rest is expected some way under them, so only a wide gap is bad
-            out.append(_problem(f"report.{sport}.{key}", BAD if z <= -REPORT_BAD_Z else WARN,
-                                f"{sport.upper()} game report {market} {side.lower()}s went {w}-{l} ({w / n:.0%}, "
-                                f"{float(v.get('net_u') or 0):+.2f}u) where the league's other report picks hit "
-                                f"{p_rest:.0%} (z {z:+.1f}).",
-                                "engine/gameparlays (RECORD_OFF_LEGS, off_parlays) and gamereport._card_doubted"))
+            part = f"report.{sport}.{key}"
+            rest_w, rest_n = w_all - w, w_all + l_all - (w + l)
+            done = HANDLED.get(part)
+            if done and w >= int(done["w"]) and l >= int(done["l"]):
+                # answered already: its old picks are a note, the ones graded since are read on their own
+                w, l = w - int(done["w"]), l - int(done["l"])
+                said = (f"{sport.upper()} game report {market} {side.lower()}s, {done['w']}-{done['l']} when they were "
+                        f"{done['by']} on {done['since']}")
+                if not _report_gap(out, part, sport, market, side, w, l, rest_w, rest_n, v, since=done["since"]):
+                    out.append(_problem(part, NOTE, said + (f"; {w}-{l} graded since." if w + l else
+                                                            "; none graded since.")))
+                continue
+            _report_gap(out, part, sport, market, side, w, l, rest_w, rest_n, v)
     return out
+
+
+def _report_gap(out: list, part: str, sport: str, market: str, side: str, w: int, l: int, rest_w: int, rest_n: int,
+                v: dict, since: str | None = None) -> bool:
+    """A report side's picks far under the league's other report picks, added to ``out``; True when it was."""
+    n = w + l
+    if n < REPORT_MIN_N or rest_n < REPORT_MIN_N * 4:
+        return False
+    p_rest = rest_w / rest_n
+    z = _z(w / n, p_rest, n)
+    if z > -DRIFT_Z:
+        return False
+    # read beside the league's other report picks, not its own price (the book keeps none): a side priced lower than
+    # the rest is expected some way under them, so only a wide gap is bad
+    went = (f"went {w}-{l} since {since} ({w / n:.0%})" if since else
+            f"went {w}-{l} ({w / n:.0%}, {float(v.get('net_u') or 0):+.2f}u)")
+    out.append(_problem(part, BAD if z <= -REPORT_BAD_Z else WARN,
+                        f"{sport.upper()} game report {market} {side.lower()}s {went} where the league's other report "
+                        f"picks hit {p_rest:.0%} (z {z:+.1f}).", _REPORT_LOOK))
+    return True
 
 
 def parlay_legs(record: dict) -> list:
@@ -177,7 +203,7 @@ def check(record: dict, heartbeat: dict | None = None) -> list:
         except Exception as exc:                                    # noqa: BLE001
             out.append(_problem(fn.__name__, WARN, f"could not read the record ({type(exc).__name__}: {exc})",
                                 "engine/recordcheck"))
-    return sorted(out, key=lambda p: (p["level"] != BAD, p["part"]))
+    return sorted(out, key=lambda p: ({BAD: 0, WARN: 1}.get(p["level"], 2), p["part"]))
 
 
 def _get(url: str) -> dict:
@@ -199,11 +225,11 @@ def main(argv=None) -> int:
     found = check(record, heartbeat)
     if "--json" in argv:
         print(json.dumps(found, indent=1))
-    elif not found:
-        print("The record: nothing runs off what we said.")
     else:
+        if not [p for p in found if p["level"] != NOTE]:
+            print("The record: nothing runs off what we said.")
         for p in found:
-            mark = "❌" if p["level"] == BAD else "⚠️ "
+            mark = {BAD: "❌", WARN: "⚠️ "}.get(p["level"], "✓ ")
             print(f"  {mark} {p['what']}" + (f"\n      look: {p['look']}" if p.get("look") else ""))
     return 1 if any(p["level"] == BAD for p in found) else 0
 
