@@ -105,6 +105,11 @@ CREDITS_PER_EVENT = 8
 #: pulls inside its last six hours (`oddsapi.LATE_HOURS`), about one pull a game, two credits on it. Averaged over the
 #: day's pulls that is half a credit a game, and the month's plan at 20.5 funds every league as at 20 (measured on
 #: December to March); at 22 on every pull December's college basketball would have fallen to 88% of its plan.
+#: The NBA's three markets on trial (2026-12-14, `oddsapi.HOOPS_TRIAL_ODDS_TO_MARKET`: field goals made, free throws
+#: made, steals + blocks) ride the same near-tip pulls and are not in the twenty either: up to three credits on about
+#: one pull a game, billed only where a book posted them, against a measured bill of 19.6 a call (the heartbeat's
+#: `odds_bill`, 14 December: 746 credits on 38 NBA calls, the doubles included). Read the bill again after their first
+#: week; a market FanDuel and DraftKings do not post goes, as a failed one does (`livebar.failed`).
 #: College basketball's is thirteen (2026-11-13): the WNBA's request — five
 #: player markets, their five ladders and the three game markets — under
 #: the NCAA's key (`oddsapi.SPORT_CONFIG["cbb"]`). A college night is 60 to

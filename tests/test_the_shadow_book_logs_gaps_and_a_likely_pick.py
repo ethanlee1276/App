@@ -297,7 +297,8 @@ def test_the_live_check_says_when_the_shadow_book_stops_grading():
 
 
 def test_every_league_build_journals_the_shadow_book():
-    for name, call in (("nba_build.py", "_shadow.journal(out, args.league, args.date)"),
+    # 14 December 2026: the NBA's markets on trial ride along for the gap log alone (engine/livebar.on_trial).
+    for name, call in (("nba_build.py", "_shadow.journal(dict(out, trial_rows=trial_rows), args.league, args.date)"),
                        ("cfb_build.py", '_shadow.journal(out, "cfb", args.date)'),
                        ("mlb_build.py", '_shadow.journal(result, "mlb", args.date)'),
                        ("nfl_build.py", '_shadow.journal(result, "nfl", result.get("date", ""))'),

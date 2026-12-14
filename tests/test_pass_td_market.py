@@ -117,7 +117,9 @@ def test_one_unusable_market_must_not_be_able_to_empty_the_board():
         "the request no longer joins its markets — re-read this note"
     # The guard: a refused key is dropped, remembered, and the event
     # retried without it. tests/test_tolerant_odds_request.py drives it.
-    assert "REJECTED_MARKETS.update(bad)" in body
+    # 14 December 2026: a market on trial is remembered under its league (the NBA's field-goals key is the NFL
+    # kickers' too; tests/test_the_nba_new_markets_stand_trial_before_they_reach_a_pick.py).
+    assert "REJECTED_MARKETS.update(_trial_key(sport, m) if m in trial else m for m in bad)" in body
     assert "return fetch_event_odds(event_id, api_key, markets=kept" in body
     assert "TO PUT IT BACK" in src, "the re-enable conditions are gone"
 

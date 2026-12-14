@@ -62,7 +62,8 @@ def test_the_nba_buys_the_three_and_the_wnba_does_not():
 
 def test_the_build_prices_them_for_the_nba_only():
     # The three counts follow the combos since 2026-10-14 (hoops.COUNTS).
-    assert nba_build.slate_markets("nba") == nba_build.SLATE_MARKETS + tuple(COMBOS) + hoops.COUNTS
+    # 14 December 2026: the markets on trial close the list (hoops.TRIAL).
+    assert nba_build.slate_markets("nba") == nba_build.SLATE_MARKETS + tuple(COMBOS) + hoops.COUNTS + hoops.TRIAL
     assert nba_build.slate_markets("wnba") == nba_build.SLATE_MARKETS
     src = (ROOT / "nba_build.py").read_text(encoding="utf-8")
     assert "for stat in slate_markets(args.league):" in src

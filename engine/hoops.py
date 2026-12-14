@@ -69,7 +69,17 @@ class LeagueTuning:
         # a little overdispersed. Steals and blocks sit below their
         # Poisson CVs; the pricer never prices a count tighter than
         # Poisson (`prob.p_over_negbin`), so a low one costs nothing.
-        "tov": 0.60})
+        "tov": 0.60,
+        # THE MARKETS ON TRIAL (14 December 2026, see TRIAL): starting
+        # values, not fits, and `hoops_fit` does not measure them. Its CV is
+        # each player's spread around his AVERAGE, about twice the spread
+        # around our number (prob.COUNT_SPREAD measured the counts' at half),
+        # so these sit near the Poisson floor at a typical line and widen
+        # only for the heaviest: field goals made at six a game price as
+        # Poisson, at nine about half again; free throws, the clumpiest
+        # (and-ones, the bonus, the late fouls), wider from four a game;
+        # steals + blocks, two near-Poisson counts, Poisson to four a game.
+        "fgm": 0.38, "ftm": 0.55, "stl_blk": 0.55})
     # THE SPREAD THAT FOLLOWS THE PROJECTION (2026-11-04, the NBA lab):
     # variance = a × mean^c per stat, so a 5-point bench line and a
     # 28-point star line no longer share one width (one CV per stat made
@@ -196,6 +206,18 @@ COUNTS = ("stl", "blk", "tov")
 
 #: The summed markets and their parts: PRA, and the NBA's two-stat combos.
 SUMS = {"pra": ("pts", "reb", "ast"), **COMBOS}
+
+#: THE MARKETS ON TRIAL (the owner, 14 December 2026: "Add new markets like I've told u before ... Just make sure we
+#: are still selecting winning bets. The whole point of our game reports is to give our winning bets and parlays").
+#: Field goals made and free throws made, stored by both NBA ingests since 2026-10-20 (`nbadata.NBA_MARKETS`,
+#: `espnhoops.STAT_MAP`) and never priced; and steals + blocks, the sum of two counts stored since 2026-10-13. The
+#: NBA only. Priced like the counts (a missing row is not a zero, `carried`), and kept off every pick, report and
+#: parlay until each one's own forward record at real prices passes (engine/livebar.TRIAL): until then the board
+#: journals them in the shadow book's gap log and nowhere else. Not in SUMS: the season tile and the rank walk read
+#: SUMS, and a missing part there reads as a zero.
+TRIAL_COUNTS = ("fgm", "ftm")
+TRIAL_SUMS = {"stl_blk": ("stl", "blk")}
+TRIAL = TRIAL_COUNTS + tuple(TRIAL_SUMS)
 
 
 def carried(games, stat: str) -> int:

@@ -37,8 +37,10 @@ def slate_markets(league: str) -> tuple:
     2026-10-13) and steals, blocks and turnovers (`hoops.COUNTS`,
     2026-10-14). The WNBA keeps its five — its odds request is its own
     (`oddsapi.SPORT_CONFIG`), and both calls were the NBA's."""
-    from engine.hoops import COMBOS, COUNTS
-    return SLATE_MARKETS + (tuple(COMBOS) + COUNTS if league == "nba" else ())
+    from engine.hoops import COMBOS, COUNTS, TRIAL
+    # And the markets on trial (`hoops.TRIAL`, 14 December 2026): priced, and kept off the board's rows until each
+    # one's own record passes (engine/livebar.on_trial).
+    return SLATE_MARKETS + (tuple(COMBOS) + COUNTS + TRIAL if league == "nba" else ())
 
 
 class _Game:
@@ -251,6 +253,14 @@ def player_history(conn, teams: set[str], sport: str = "nba",
             games = [p["by_week"][w] for w in weeks]
             for stat in COUNTS:
                 p[stat] = [games[i][stat] for i in range(carried(games, stat))]
+            # The markets on trial, the same way (`hoops.TRIAL`): field goals and free throws made off the run of
+            # his newest boxes that stored them, steals + blocks only where both parts are on file.
+            from engine.hoops import TRIAL_COUNTS, TRIAL_SUMS
+            for stat in TRIAL_COUNTS:
+                p[stat] = [games[i][stat] for i in range(carried(games, stat))]
+            for summed, parts in TRIAL_SUMS.items():
+                n = min(carried(games, part) for part in parts)
+                p[summed] = [round(sum(games[i][part] for part in parts), 1) for i in range(n)]
         p["season_means"] = season_means(sport, p["by_week"], max(seasons) if seasons else None)
     return hist
 
@@ -1448,6 +1458,10 @@ def main() -> None:
 
     _clock.mark("schedule")
     picks_result = None
+    # The markets on trial's priced rows, for the shadow book's gap log alone (engine/livebar.on_trial; set where the
+    # board's rows are made). Empty on every path that makes none, so the journal below never misses the name.
+    trial_rows: list = []
+    trial_props: list = []
     # The slate's gate misses, for the looser-gates book (step AJN); empty on a night with no slate.
     near_rows: list = []
     # The slate's game lines for the Pick of the Day (`potd.game_lines`),
@@ -1603,15 +1617,23 @@ def main() -> None:
             slate.night_pairs = [(g["home"], g["away"]) for g in all_games
                                  if g.get("home") and g.get("away")]
         thin_counts = 0
+        from engine.hoops import TRIAL as _TRIAL
+        thin_trial = 0
         for player, h in hist.items():
             if len(h["minutes"]) >= 3:
                 for stat in slate_markets(args.league):
                     # A count his newest three boxes did not store has no
                     # rate to price (`hoops.carried`): no prop, counted.
                     if len(h.get(stat) or ()) < 3:
-                        thin_counts += 1
+                        if stat in _TRIAL:
+                            thin_trial += 1
+                        else:
+                            thin_counts += 1
                         continue
                     slate.props.append(_Prop(player, stat, h["team"]))
+        if thin_trial:
+            print(f"Markets on trial: {thin_trial} prop(s) not built — fewer than 3 of the player's newest games "
+                  f"stored them.")
         if thin_counts:
             print(f"Steals, blocks, turnovers: {thin_counts} prop(s) not built — fewer than 3 of the "
                   f"player's newest games stored them. Last season's: "
@@ -1939,7 +1961,10 @@ def main() -> None:
                 census["no_history"] += 1
                 continue
             if not two:
-                census["no_real_price"] += 1
+                # A market on trial is bought near tip only (oddsapi.LATE_HOURS), so no price is its norm through the
+                # day: not counted, or the board's "no real book price yet" would count it all day.
+                if prop.market not in _TRIAL:
+                    census["no_real_price"] += 1
                 continue
             line, over_odds, under_odds, book, under_book = two
             # THE FIELD'S FAIR AT THIS NUMBER, every book quoting it
@@ -2129,6 +2154,15 @@ def main() -> None:
         # implied minutes must approach 200. A menu that fails either is
         # named, with the unmoved players the missing production sits on.
         _clock.mark("prop inputs")
+        # THE MARKETS ON TRIAL ARE PRICED APART (engine/livebar.on_trial, 14 December 2026). Every pick, report,
+        # parlay, ticket and Most Likely row is read off this board's own slate and rows, and so are its census and
+        # its counts, so a market whose own record at real prices has not passed leaves the list here: the board is
+        # the board it was. Its props are priced on their own below, after the board's rows, for the shadow book's
+        # gap log alone. The owner: "Just make sure we are still selecting winning bets."
+        from engine.livebar import on_trial as _on_trial
+        trial_props = [p for p in props if _on_trial(args.league, p.get("market"))]
+        if trial_props:
+            props = [p for p in props if not _on_trial(args.league, p.get("market"))]
         try:
             from engine.nba.coherence import menu_audit
             out["menu_audit"] = menu_audit(
@@ -2162,7 +2196,9 @@ def main() -> None:
         # first two rows an empty board reads as "the model hated everything"
         # when the truth is usually "no book had priced any of it yet".
         out["gate_census"] = {**census, **(picks_result.get("gate_census") or {})}
-        out["counts"]["props_built"] = len(slate.props)
+        # The markets on trial are not counted as built (see `no_real_price` above): the page's "of N built from
+        # history" reads the board's own markets.
+        out["counts"]["props_built"] = sum(1 for pr in slate.props if pr.market not in _TRIAL)
         _clock.mark("menu audit + pricing")
 
         # Shared-schema layer: the same slate shape NFL/MLB emit, so the
@@ -2258,6 +2294,18 @@ def main() -> None:
                       + ("" if _fj["got"] else
                          "  ← none joined; check the name spellings in "
                          "player_assets"))
+            # The markets on trial, priced the board's way (`trial_props`, above) into rows the board never carries:
+            # the shadow book's gap log journals them below, the test's one instrument (engine/livebar).
+            if trial_props:
+                try:
+                    trial_rows = shared_recommendations(trial_props, lines_map, dates_map, tune=tune,
+                                                        assets=board_assets(conn, args.league, cbb_ids),
+                                                        alt_map=alt_map, alt_sharp_map=alt_sharp_map)
+                    print(f"  Markets on trial: {len(trial_props)} priced prop(s) kept off the board, "
+                          f"{len(trial_rows)} row(s) for the shadow book's gap log alone.")
+                except Exception as _tx:                     # noqa: BLE001
+                    trial_rows = []
+                    print(f"  ⚠️  markets on trial unpriced: {_tx}")
             # MERGED, NOT REPLACED. This assigned a fresh dict and threw
             # away `props_built`, set sixty lines above — the one number
             # that separates "we only had four players' worth of history"
@@ -2632,7 +2680,8 @@ def main() -> None:
             # THE AUDIT'S SHADOW BOOK (engine/shadowbook): the gap log and the Likely Pick of the Day, in their own
             # file beside the journal, so nothing shown, staked or fitted reads them.
             from engine import shadowbook as _shadow
-            _sh_said = _shadow.say(_shadow.journal(out, args.league, args.date))
+            # The markets on trial ride along for the gap log alone (`trial_rows`, above); the board never carries them.
+            _sh_said = _shadow.say(_shadow.journal(dict(out, trial_rows=trial_rows), args.league, args.date))
             if _sh_said:
                 print(_sh_said)
             # NOT THE PICK OF THE DAY: it is not on the board yet. It is

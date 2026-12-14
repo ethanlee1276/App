@@ -110,7 +110,8 @@ def test_a_missing_row_is_not_a_zero():
 
 
 def test_the_build_prices_them_for_the_nba_only_and_never_from_a_thin_history():
-    assert nba_build.slate_markets("nba")[-3:] == COUNTS
+    # 14 December 2026: the markets on trial follow them (hoops.TRIAL).
+    assert nba_build.slate_markets("nba")[-6:-3] == COUNTS and nba_build.slate_markets("nba")[-3:] == hoops.TRIAL
     assert not set(COUNTS) & set(nba_build.slate_markets("wnba"))
     src = (ROOT / "nba_build.py").read_text(encoding="utf-8")
     loop = src[src.index("for stat in slate_markets(args.league):"):]

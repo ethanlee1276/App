@@ -105,7 +105,8 @@ def test_the_build_counts_the_props_it_drops_before_the_model():
 
 def test_both_layers_end_up_in_one_table():
     assert 'out["gate_census"] = {**census' in BUILD
-    assert 'out["counts"]["props_built"] = len(slate.props)' in BUILD, \
+    # 14 December 2026: the markets on trial, bought near tip only, are not counted as built (hoops.TRIAL).
+    assert 'out["counts"]["props_built"] = sum(1 for pr in slate.props if pr.market not in _TRIAL)' in BUILD, \
         "nothing records how many props existed before pricing"
 
 

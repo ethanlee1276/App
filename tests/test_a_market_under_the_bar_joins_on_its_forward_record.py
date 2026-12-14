@@ -162,7 +162,10 @@ def test_the_shadow_books_own_grade_reads_it_and_the_box_can_ask():
     assert '"livebar": (livebar, ' in hc and "_lb.report(sconn)" in hc
     assert "homecheck.py livebar" in (ROOT / "docs" / "RUN_NEXT.md").read_text(encoding="utf-8")
     assert "else PASSED if likely.side_ranks(market, sport, side) else UNRANKED)" in sb   # one side: H24's sided test
-    assert LB.REGISTERED == {("cbb", "pts"): "2026-12-10"} and LB.READ_AT == 150
+    # 14 December 2026: the NBA's markets on trial registered beside it (LB.TRIAL; tests/test_the_nba_new_markets_
+    # stand_trial_before_they_reach_a_pick.py).
+    assert {k: v for k, v in LB.REGISTERED.items() if k not in LB.TRIAL} == {("cbb", "pts"): "2026-12-10"}
+    assert LB.READ_AT == 150
 
 
 def test_the_heartbeat_says_where_the_test_stands_and_the_live_check_counts_no_picks_in_it():

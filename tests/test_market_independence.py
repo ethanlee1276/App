@@ -81,7 +81,9 @@ def test_the_attach_step_reaches_for_the_newest_payload_after_both_names_miss():
 # --- 2. a refused key costs one call, never the event ------------------------------
 def test_a_refused_key_is_dropped_and_the_event_retried_without_it():
     src = inspect.getsource(oa.fetch_event_odds)
-    assert "REJECTED_MARKETS.update(bad)" in src
+    # 14 December 2026: a market on trial is remembered under its league (the NBA's field-goals key is the NFL
+    # kickers' too; tests/test_the_nba_new_markets_stand_trial_before_they_reach_a_pick.py).
+    assert "REJECTED_MARKETS.update(_trial_key(sport, m) if m in trial else m for m in bad)" in src
     assert "return fetch_event_odds(event_id, api_key, markets=kept" in src
     # Every key bought on the strength of documentation is marked, so a
     # refusal that names nothing drops those and keeps the proven rest.

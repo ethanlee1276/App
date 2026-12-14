@@ -619,6 +619,19 @@ UNPROVEN_MARKETS = UNPROVEN_MARKETS | frozenset(FIRST_BASKET_ODDS_TO_MARKET)
 NEWEST_ODDS_KEYS = NEWEST_ODDS_KEYS | frozenset(FIRST_BASKET_ODDS_TO_MARKET)
 UNPROVEN_MARKETS = UNPROVEN_MARKETS | frozenset(DOUBLES_ODDS_TO_MARKET)
 NEWEST_ODDS_KEYS = NEWEST_ODDS_KEYS | frozenset(DOUBLES_ODDS_TO_MARKET)
+#: THE NBA'S MARKETS ON TRIAL (14 December 2026, engine/hoops.TRIAL; the owner: "Add new markets like I've told u
+#: before ... Just make sure we are still selecting winning bets"). Field goals made, free throws made and steals +
+#: blocks, over/under, asked on a game's pulls inside its last six hours only (LATE_HOURS), as the doubles are:
+#: about one pull a game where every pull would have been five or six, and the odds feed bills a market only where a
+#: book posted it. The board prices them and keeps them off every pick until each one's own record at real prices
+#: passes (engine/livebar.on_trial); a market whose test fails is not asked for again (`late_props`). The keys are
+#: the feed's documented ones, unproven against it from here, so they ride behind the drop-and-retry guard, and an
+#: unnamed refusal of an NBA request drops them before anything else: never the doubles' or first basket's. A refusal
+#: is remembered under the league (`_trial_key`): "player_field_goals" is the NFL kickers' field goals too.
+HOOPS_TRIAL_ODDS_TO_MARKET = {"player_field_goals": "fgm", "player_frees_made": "ftm",
+                              "player_blocks_steals": "stl_blk"}
+TRIAL_ODDS_KEYS = frozenset(HOOPS_TRIAL_ODDS_TO_MARKET)
+UNPROVEN_MARKETS = UNPROVEN_MARKETS | TRIAL_ODDS_KEYS
 NBA_TEAM_ABBR = {
     "Atlanta Hawks": "ATL", "Boston Celtics": "BOS", "Brooklyn Nets": "BKN",
     "Charlotte Hornets": "CHA", "Chicago Bulls": "CHI",
@@ -674,6 +687,8 @@ SPORT_CONFIG = {
             # The double-double and triple-double (engine/nbadoubles), near tip
             # only (LATE_HOURS).
             "late": DOUBLES_ODDS_TO_MARKET,
+            # The markets on trial, over/under, near tip only (HOOPS_TRIAL_ODDS_TO_MARKET).
+            "late_props": HOOPS_TRIAL_ODDS_TO_MARKET,
             "alternates": HOOPS_ALT_ODDS_TO_MARKET},
     # Same markets and the same book keys; only the league and the team
     # names differ. The WNBA expanded twice in two years, so this map is
@@ -1318,6 +1333,12 @@ def _futures_abbr(name: str, teams: dict) -> str:
     return ""
 
 
+def _trial_key(sport: str, key: str) -> str:
+    """How a refused market on trial is remembered (`REJECTED_MARKETS`): under its league, since a key can name a
+    different market in another (the NBA's field goals made and the NFL kickers' field goals share one)."""
+    return f"{sport}:{key}"
+
+
 def fetch_event_odds(event_id: str, api_key: str | None = None,
                      markets: list[str] | None = None,
                      books: list[str] | None = None,
@@ -1326,8 +1347,12 @@ def fetch_event_odds(event_id: str, api_key: str | None = None,
     key = _key_for(api_key, cache_only)
     cfg = SPORT_CONFIG[sport]
     asked = list(markets or cfg["markets"])
-    # A key this process has already seen refused is not asked for again.
-    markets = [m for m in asked if m not in REJECTED_MARKETS] or asked
+    # A key this process has already seen refused is not asked for again. A market on trial is remembered under its
+    # league (`_trial_key`): the NBA's field-goals key is the NFL kickers' too, and one league's refusal must never
+    # cost the other its market.
+    trial = set(cfg.get("late_props") or {})
+    markets = [m for m in asked
+               if (_trial_key(sport, m) if m in trial else m) not in REJECTED_MARKETS] or asked
     books = books or DEFAULT_BOOKS
     params = {
         "apiKey": key,
@@ -1384,11 +1409,12 @@ def fetch_event_odds(event_id: str, api_key: str | None = None,
             # request still fails without them. The NFL's three new ladders
             # (2026-10-12) join that group rather than going first on their
             # own: one refused call, not one per generation of keys.
-            bad = ([m for m in markets if m in NEWEST_ODDS_KEYS]
+            bad = ([m for m in markets if m in trial]
+                   or [m for m in markets if m in NEWEST_ODDS_KEYS]
                    or [m for m in markets if m in UNPROVEN_MARKETS])
         if not bad or len(bad) >= len(markets):
             raise
-        REJECTED_MARKETS.update(bad)
+        REJECTED_MARKETS.update(_trial_key(sport, m) if m in trial else m for m in bad)
         kept = [m for m in markets if m not in bad]
         return fetch_event_odds(event_id, api_key, markets=kept, books=books,
                                 ttl=ttl, sport=sport, cache_only=cache_only, lane=lane)
@@ -2910,6 +2936,19 @@ def _wrong_game(prop, pair) -> bool:
     return team not in (home, away)
 
 
+def _late_props(sport: str, cfg: dict) -> dict:
+    """The league's over/under markets asked near tip only (``late_props``): its markets on trial
+    (engine/livebar.TRIAL), less any whose test has failed (`livebar.failed`), which the pull stops buying."""
+    got = dict(cfg.get("late_props") or {})
+    if not got:
+        return {}
+    try:
+        from ..livebar import failed
+    except Exception:                                                # noqa: BLE001
+        return got
+    return {k: m for k, m in got.items() if not failed(sport, m)}
+
+
 def apply_odds_to_slate(slate, api_key: str | None = None,
                         books: list[str] | None = None,
                         ttl: int = 300, sport: str = "nfl",
@@ -2994,6 +3033,11 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
     # carries them (a near-tip pull's payload served again by a cached rebuild).
     late_map = cfg.get("late") or {}
     read_map = {**scorer_map, **late_map}
+    # THE OVER/UNDER MARKETS ASKED NEAR TIP ONLY (`late_props`: the NBA's markets on trial), read with the player
+    # markets off any payload that carries them; one whose test has failed (engine/livebar.failed) is not asked.
+    late_props = _late_props(sport, cfg)
+    prop_map = {**cfg["markets"], **late_props}
+    late_keys = list(late_map) + list(late_props)
     markets = (list(cfg["markets"]) + list(scorer_map) + list(alt_map)
                + ["h2h", "totals", "spreads"])
     # The request as it was before the ladders — the payload a cached
@@ -3005,6 +3049,8 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
     alt_index: dict[tuple[str, str], list[SportsbookLine]] = {}
     alt_sharp_index: dict[tuple[str, str], list[SportsbookLine]] = {}
     menu: dict[tuple[str, str], dict] = {}
+    # Which game priced each over/under asked near tip only (`late_props`), for the own-game check below.
+    late_menu: dict[tuple[str, str], dict] = {}
     # Yes/No scorer quotes, indexed the same way — parsed by their own
     # parser because the over/under one requires a point and these have
     # none (see SCORER_ODDS_TO_MARKET).
@@ -3114,7 +3160,7 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
         # name instead answers None — "nothing cached", current by
         # construction — for a payload that may be days old. That is the
         # any-age hole opened back up in one corner.
-        ev_markets = markets + (list(late_map) if late_map and starts_within(ev, LATE_HOURS) else [])
+        ev_markets = markets + (late_keys if late_keys and starts_within(ev, LATE_HOURS) else [])
         _age_markets = ev_markets
         _age_path = None
         # TONIGHT'S GAMES ARE BOUGHT; A LATER ONE IS READ (``until``).
@@ -3197,12 +3243,17 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
                                           float(_age or 0.0))
             props_ok = False
         if props_ok:
-            for k, lines in parse_event_lines(payload, cfg["markets"]).items():
+            for k, lines in parse_event_lines(payload, prop_map).items():
                 index.setdefault(k, []).extend(lines)
             # The sharp book's own pairs, kept apart from the shopped
             # field — see `parse_event_sharp_lines`.
-            for k, lines in parse_event_sharp_lines(payload, cfg["markets"]).items():
+            for k, lines in parse_event_sharp_lines(payload, prop_map).items():
                 sharp_index.setdefault(k, []).extend(lines)
+            # A market asked near tip only (`late_props`) lands on its game the way a main line does (`menu`); the
+            # menu's census and the pulled-players memory below still read the player markets alone.
+            if late_props:
+                for k, disp in parse_event_players(payload, late_props).items():
+                    late_menu.setdefault(k, {"player": disp, "home": home, "away": away})
             # THE LADDERS, parsed with their own map so a rung never lands
             # in the shopped field. Absent from a payload bought before
             # they shipped, or from a book that hangs none: empty, and
@@ -3373,6 +3424,7 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
             normalize_name(_p.player))
 
     scorer_markets = set(scorer_map.values())
+    late_prop_markets = set((cfg.get("late_props") or {}).values())
     for prop in slate.props:
         if prop.market in scorer_markets:
             # Yes/No quotes become lines at 0.5 — "over half a touchdown"
@@ -3402,7 +3454,7 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
             cands = loose.get(lk)
             if cands and len(cands) == 1 and len(slate_loose.get(lk, ())) == 1:
                 lines = index.get(cands[0])
-                _info = menu.get(cands[0]) or {}
+                _info = menu.get(cands[0]) or late_menu.get(cands[0]) or {}
                 if lines and not _own_game_proven(prop, (_info.get("home"), _info.get("away"))):
                     result.loose_refused += 1
                     lines = None
@@ -3419,7 +3471,7 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
         # event priced each key; a pair that does not contain the
         # prop's team is refused, counted, and the prop stays proxy.
         if lines:
-            info = menu.get(hit_key) or {}
+            info = menu.get(hit_key) or late_menu.get(hit_key) or {}
             if _wrong_game(prop, (info.get("home"), info.get("away"))
                            if info else None):
                 result.wrong_game += 1
@@ -3429,7 +3481,8 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
             result.matched += 1
             prop.sharp_lines = list(sharp_index.get(
                 (normalize_name(prop.player), prop.market)) or [])
-        else:
+        elif prop.market not in late_prop_markets:
+            # A market asked near tip only has no price through the day by design, never a name miss.
             result.unmatched.append(f"{prop.player} ({prop.market})")
         # The ladder rides whether or not a main line matched: a rung is
         # a real price with its own probability, and the Most Likely

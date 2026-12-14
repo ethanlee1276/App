@@ -42,6 +42,25 @@ import os
 
 #: The registered markets and the first game day each one's test reads (Eastern, the gap log's ``date``).
 REGISTERED = {("cbb", "pts"): "2026-12-10"}
+#: THE NBA'S NEW MARKETS, ON TRIAL FROM THEIR FIRST NIGHT (registered 14 December 2026, read from 15 December on).
+#: The owner: "Add new markets like I've told u before ... Just make sure we are still selecting winning bets. The
+#: whole point of our game reports is to give our winning bets and parlays". Field goals made, free throws made and
+#: steals + blocks (engine/hoops.TRIAL): bought on a game's pull inside its last six hours (oddsapi.LATE_HOURS),
+#: priced by the board, and held off every pick, report and parlay (`on_trial`); the board's gap log journals each
+#: one, unranked, at FanDuel's or DraftKings' price. Each market is its own test on the rows and bar above, three
+#: questions where H24's points asked one: a market that only hits at its prices passes about one time in forty, so
+#: about one time in fourteen one of the three would. A pass admits that market everywhere a market goes from the next
+#: build, once every table downstream knows it (`WIRED`); a fail keeps it off for good, and its pull stops buying it
+#: (`failed`). Nothing was in view when these were registered: the board has never priced them.
+TRIAL_SINCE = "2026-12-15"
+TRIAL = frozenset({("nba", "fgm"), ("nba", "ftm"), ("nba", "stl_blk")})
+REGISTERED.update({k: TRIAL_SINCE for k in sorted(TRIAL)})
+#: THE MARKETS ON TRIAL THAT EVERY TABLE DOWNSTREAM KNOWS: the parlay builder's families, tiers and clash rules (a
+#: steals + blocks under beside a steals under is one bet twice), the over/under page's parts, the live tracker and
+#: the slip reader. A pass admits only a market named here; one that passes before it is wired waits, said so on the
+#: read (`report`), rather than reach a ticket whose rules have never heard of it. Empty on 14 December 2026: no
+#: verdict can come before 150 decided rows, and the wiring is its own change.
+WIRED: frozenset = frozenset()
 #: ONE SIDE OF A FAMILY OF MARKETS, READ AS ONE TEST: the key its verdict is kept under, its league, its markets, the
 #: side (the gap log's ``side``) and the first game day it reads.
 #:
@@ -200,6 +219,22 @@ def admitted(sport: str, market: str) -> bool:
     return (_kept().get(key(sport, market)) or {}).get("state") == "pass"
 
 
+def on_trial(sport: str, market: str) -> bool:
+    """True for a market on trial (`TRIAL`) whose test has not passed: the build keeps its priced rows off the board's
+    rows (every pick, report, parlay and Most Likely row reads those) and hands them to the shadow book's gap log
+    alone, and the Edge board's gate refuses it. With the switch off nothing is admitted, so every one stays on trial;
+    and a pass admits only a market every table downstream knows (`WIRED`)."""
+    k = (str(sport or "").lower(), str(market or "").lower())
+    return k in TRIAL and not (k in WIRED and admitted(*k))
+
+
+def failed(sport: str, market: str) -> bool:
+    """True when a registered market's kept verdict is a fail: for a market on trial, the odds pull stops buying it."""
+    if (str(sport or "").lower(), str(market or "").lower()) not in REGISTERED:
+        return False
+    return (_kept().get(key(sport, market)) or {}).get("state") == "fail"
+
+
 def admitted_sides(sport: str, market: str) -> frozenset:
     """The sides of a market that a `SIDED` test has admitted ({"UNDER"}): empty while none has passed, for a market
     no sided test reads, and with the switch off. Asked, as `admitted` is, of a market the rank bar refuses."""
@@ -247,6 +282,9 @@ def report(sconn=None) -> list:
         line = f"H24 {sport} {what} (rows from {since}): {v.get('state') or 'not read yet'}"
         if v.get("words"):
             line += f" — {v['words']}"
+        if v.get("state") == "pass" and side is None and (sport, markets[0]) in TRIAL \
+                and (sport, markets[0]) not in WIRED:
+            line += " — held: not yet wired into the parlays, the over/under page and the live tracker (livebar.WIRED)"
         out.append(line)
         if sconn is not None:
             s = summarize(rows(sconn, sport, markets, since, side=side))

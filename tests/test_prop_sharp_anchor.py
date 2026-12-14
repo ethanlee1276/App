@@ -59,7 +59,9 @@ def test_the_sharp_pair_is_read_apart_from_the_shopped_field():
 
 def test_the_attach_step_carries_the_pair_onto_the_prop():
     src = inspect.getsource(oddsapi.apply_odds_to_slate)
-    assert "parse_event_sharp_lines(payload, cfg[\"markets\"])" in src
+    # 14 December 2026: the map is the player markets and the ones asked near tip only (`late_props`).
+    assert "parse_event_sharp_lines(payload, prop_map)" in src
+    assert "prop_map = {**cfg[\"markets\"], **late_props}" in src
     assert "sharp_index.setdefault(k, []).extend(lines)" in src
     assert "prop.sharp_lines = list(sharp_index.get(" in src
     # …and only beside real lines: a prop with no soft quote has nothing

@@ -92,9 +92,13 @@ PROP = {"market": "pts", "player": "Player Y", "team": "DET", "opponent": "BKN",
 
 def test_registered_as_one_test_of_one_side_from_the_fifteenth():
     assert LB.SIDED == {KEY: {"sport": "nba", "markets": FOUR, "side": "UNDER", "since": "2026-12-15"}}, LB.SIDED
-    assert LB.REGISTERED == {("cbb", "pts"): "2026-12-10"}, "the NBA's points are not registered whole"
+    # 14 December 2026: the NBA's new markets registered beside it (LB.TRIAL), none of them a points market.
+    assert {k: v for k, v in LB.REGISTERED.items() if k not in LB.TRIAL} == {("cbb", "pts"): "2026-12-10"}, \
+        "the NBA's points are not registered whole"
+    assert ("nba", "pts") not in LB.REGISTERED
     assert LB.READ_AT == 150
-    assert [t[0] for t in LB._tests()] == ["cbb:pts", KEY]
+    # The NBA's markets on trial (14 December 2026) read between the two, each its own test.
+    assert [t[0] for t in LB._tests()] == ["cbb:pts", "nba:fgm", "nba:ftm", "nba:stl_blk", KEY]
 
 
 def test_the_rows_are_the_four_markets_unders_the_board_would_have_shown_forward_only():

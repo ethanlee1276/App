@@ -271,8 +271,10 @@ def test_the_pull_buys_the_two_markets_near_tip_only_and_keeps_them_apart():
     assert oddsapi.starts_within(ev(7), oddsapi.LATE_HOURS, now) is False, "the noon pull of a 7pm game does not buy"
     assert oddsapi.starts_within({"commence_time": ""}, 6, now) is False, "never for a game that cannot be dated"
     src = (ROOT / "engine" / "sources" / "oddsapi.py").read_text(encoding="utf-8")
-    assert ("ev_markets = markets + (list(late_map) if late_map and starts_within(ev, LATE_HOURS) else [])"
-            in src)
+    # 14 December 2026: the NBA's markets on trial ride the same near-tip pulls (`late_props`), so the late keys are
+    # the doubles' and theirs (tests/test_the_nba_new_markets_stand_trial_before_they_reach_a_pick.py).
+    assert "late_keys = list(late_map) + list(late_props)" in src
+    assert "ev_markets = markets + (late_keys if late_keys and starts_within(ev, LATE_HOURS) else [])" in src
     assert "payload, quota = fetch_event_odds(ev[\"id\"], key, markets=ev_markets," in src
     assert "for k, quotes in parse_event_scorers(payload, read_map).items():" in src
     assert "elif k[1] in DOUBLES_MARKETS and quotes:" in src

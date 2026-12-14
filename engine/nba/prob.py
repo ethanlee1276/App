@@ -11,7 +11,8 @@ P(cross the line), computed from the right shape for the stat:
   the tails, and on a .5 line the difference IS the edge;
 * threes — wide (CV ~0.5) and computed exactly for low counts;
 * steals, blocks, turnovers — the same exact count, never tighter than
-  Poisson (`hoops.COUNTS`, 2026-10-14);
+  Poisson (`hoops.COUNTS`, 2026-10-14), and so the markets on trial: field
+  goals made, free throws made, steals + blocks (`hoops.TRIAL`, 2026-12-14);
 * every count curve at the narrower spread measured around our number
   (`COUNT_SPREAD`, step AKN), and the NBA's points and combos and college's
   points on that count curve too (step AKO), once a league's refit has
@@ -42,8 +43,10 @@ from ..hoops import NBA, LeagueTuning
 
 SD_CV = {"pts": 0.30, "reb": 0.40, "ast": 0.43, "pra": 0.24,
          "pts_reb": 0.26, "pts_ast": 0.27, "reb_ast": 0.32,    # hoops.COMBOS
-         "fg3m": 0.50, "stl": 0.90, "blk": 0.90, "tov": 0.60}
-DISCRETE = {"reb", "ast", "fg3m", "stl", "blk", "tov"}
+         "fg3m": 0.50, "stl": 0.90, "blk": 0.90, "tov": 0.60,
+         # The markets on trial (hoops.TRIAL, 14 December 2026): hoops.LeagueTuning's starting values.
+         "fgm": 0.38, "ftm": 0.55, "stl_blk": 0.55}
+DISCRETE = {"reb", "ast", "fg3m", "stl", "blk", "tov", "fgm", "ftm", "stl_blk"}
 
 #: A NIGHT'S POINTS ARE SKEWED (step AKK, 1 December 2026). Points and the combos holding them were priced on a
 #: normal curve (sd = CV x mean), which is symmetric: it gives a 12-point scorer's 5-point night and his 19-point night

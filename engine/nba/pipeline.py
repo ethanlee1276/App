@@ -29,13 +29,20 @@ CLAMP_W_THIN = 0.15
 MARKET_LABELS = {"pts": "Points", "reb": "Rebounds", "ast": "Assists",
                  "fg3m": "3-Pointers Made", "pra": "Pts+Reb+Ast",
                  "pts_reb": "Pts+Reb", "pts_ast": "Pts+Ast", "reb_ast": "Reb+Ast",
-                 "stl": "Steals", "blk": "Blocks", "tov": "Turnovers"}
+                 "stl": "Steals", "blk": "Blocks", "tov": "Turnovers",
+                 # The markets on trial (`hoops.TRIAL`, 14 December 2026).
+                 "fgm": "Field Goals Made", "ftm": "Free Throws Made", "stl_blk": "Steals+Blocks"}
 
 #: Markets held to the high-hold bar whatever their hold reads: threes,
 #: and since 2026-10-14 steals, blocks and turnovers (`hoops.COUNTS`) —
 #: low counts where one more decides the bet, which the books hang at a
-#: heavier hold than the volume markets.
-HIGH_HOLD_MARKETS = ("fg3m", "stl", "blk", "tov")
+#: heavier hold than the volume markets. The markets on trial too (14
+#: December 2026): counts the books hang where they please, and none of
+#: them has a record here yet.
+HIGH_HOLD_MARKETS = ("fg3m", "stl", "blk", "tov", "fgm", "ftm", "stl_blk")
+
+#: The Edge gate's words for a market on trial (engine/livebar.on_trial): never a pick until its forward record passes.
+ON_TRIAL = "on trial — a new market, kept off every pick, report and parlay until its own record at real prices beats them"
 
 
 def _rate_per_min(minutes: list[float], values: list[float], half_life: float | None = None) -> float | None:
@@ -431,6 +438,11 @@ def evaluate_prop(prop: dict, tune: LeagueTuning = NBA) -> dict:
     from ..odds import takes_main, NOT_MAIN
     if not takes_main(book):
         fails = fails + [f"{NOT_MAIN} — {book}'s price"]
+    # A MARKET ON TRIAL IS NEVER A PICK (engine/livebar.TRIAL, 14 December 2026): the owner's "make sure we are still
+    # selecting winning bets". Its row may clear every bar above; it waits for its own record at real prices.
+    from ..livebar import on_trial
+    if on_trial(tune.key, stat):
+        fails = fails + [ON_TRIAL]
     need = required_edge(stat, hold, tune, high_hold_market=stat in HIGH_HOLD_MARKETS)
     # §7 — the star tax. Marquee overs must clear an extra point of
     # required edge (the public's shade is already in the price); a

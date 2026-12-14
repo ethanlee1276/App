@@ -6640,7 +6640,9 @@ DERIVED_MARKETS = {("nba", "pra"): ("pts", "reb", "ast"),
                    # The NBA's two-stat combos (2026-10-13, hoops.COMBOS).
                    ("nba", "pts_reb"): ("pts", "reb"),
                    ("nba", "pts_ast"): ("pts", "ast"),
-                   ("nba", "reb_ast"): ("reb", "ast")}
+                   ("nba", "reb_ast"): ("reb", "ast"),
+                   # Steals + blocks, a market on trial (14 December 2026, hoops.TRIAL_SUMS).
+                   ("nba", "stl_blk"): ("stl", "blk")}
 
 
 #: MARKETS GRADED BY COUNTING (engine/nbadoubles, 7 December 2026): his stats at 10 or more out of COUNTED_PARTS,

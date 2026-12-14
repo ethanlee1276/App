@@ -187,7 +187,9 @@ def gap_rows(result: dict, sport: str, now=None) -> list:
     kick = ledger._kickoff_map(result)
     aucs: dict = {}
     out = []
-    for r in result.get("recommendations") or []:
+    # THE MARKETS ON TRIAL (engine/livebar.TRIAL, 14 December 2026) come in beside the board's rows (``trial_rows``):
+    # the build keeps them off the board, and this log is their test's one instrument.
+    for r in list(result.get("recommendations") or []) + list(result.get("trial_rows") or []):
         if not isinstance(r, dict) or not r.get("player"):
             continue
         market = str(r.get("market") or "")
