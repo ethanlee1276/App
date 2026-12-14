@@ -33,7 +33,6 @@ import os
 import sqlite3
 import sys
 import tempfile
-import threading
 import time
 from pathlib import Path
 
@@ -131,6 +130,29 @@ def _game(gid):
     return {"sport": "cfb", "season": 2026, "period": "1", "game_id": gid, "home": "OHIO", "away": "BGSU"}
 
 
+class _LetGoAfterTheFirstWait:
+    """The waiting writer's connection, which lets the holder go the moment the first try has waited out SQLite's own
+    timeout and failed. The holder used to let go on a timer 0.3 s out in another thread, inside the three tries'
+    0.6 s. With eight test files running at once the timer woke late and every try failed (gate 1322, 14 December
+    2026), though the write's retry was never at fault. Here the holder holds through the whole first try, so what
+    the write survives is still a lock held past one timeout, and the retry is what saves it."""
+
+    def __init__(self, conn, let_go):
+        self._conn, self._let_go, self.failed = conn, let_go, 0
+
+    def executemany(self, sql, rows):
+        try:
+            return self._conn.executemany(sql, rows)
+        except sqlite3.OperationalError:
+            self.failed += 1
+            if self.failed == 1:
+                self._let_go()
+            raise
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+
 def test_against_a_real_file_a_held_lock_no_longer_fails_the_waiting_write():
     path = _file()
     holder = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
@@ -138,16 +160,13 @@ def test_against_a_real_file_a_held_lock_no_longer_fails_the_waiting_write():
     holder.execute("INSERT INTO games (sport, season, period, game_id) VALUES ('cfb', 2026, '1', 'h')")
     waiter = db.connect(path)
     waiter.execute("PRAGMA busy_timeout=200")          # the box's 30 s, scaled down
-    t = threading.Timer(0.3, lambda: holder.execute("COMMIT"))
-    t.start()
+    door = _LetGoAfterTheFirstWait(waiter, lambda: holder.execute("COMMIT"))
     t0 = time.time()
-    try:
-        n = db.upsert_games(waiter, [_game("w")])
-    finally:
-        t.join()
-    assert n == 1 and time.time() - t0 >= 0.25, "it waited out the holder, then wrote"
+    n = db.upsert_games(door, [_game("w")])
+    assert n == 1 and door.failed == 1, (n, door.failed)
+    assert time.time() - t0 >= 0.15, "the first try waited out SQLite's own timeout before it failed"
     got = waiter.execute("SELECT game_id FROM games WHERE sport='cfb' ORDER BY game_id").fetchall()
-    assert [r[0] for r in got] == ["h", "w"]
+    assert [r[0] for r in got] == ["h", "w"], "it waited out the holder, then wrote"
     holder.close()
     waiter.close()
 
