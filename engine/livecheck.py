@@ -438,6 +438,20 @@ def _sims(hb, now, ctx):
                                                   for st, d in most) + ")"
             if off.get("roles"):
                 bits.append(f"{off['roles']} position stat{'s' if off['roles'] != 1 else ''} lean off the real ones")
+                # which, the furthest first (simrecord.off_counts ``roles_by``: [lines, simulated, real] averages)
+                rb = off.get("roles_by") if isinstance(off.get("roles_by"), dict) else {}
+                far = []
+                for st, by in rb.items():
+                    for pos, v in (by.items() if isinstance(by, dict) else ()):
+                        try:
+                            n, sim, real = int(v[0]), float(v[1]), float(v[2])
+                        except (TypeError, ValueError, IndexError):
+                            continue
+                        far.append((abs(real - sim) / max(abs(sim), abs(real), 1e-9), st, pos, n, sim, real))
+                far.sort(key=lambda x: (-x[0], x[1], x[2]))
+                if far:
+                    bits[-1] += " (" + "; ".join(f"{pos} {st}: sims {sim:g}, real {real:g} over {n} lines"
+                                                  for _r, st, pos, n, sim, real in far[:3]) + ")"
             out.append(_problem(key, WARN, f"The {lg} sims: {' and '.join(bits)} (the Sim Games record names them).",
                                 "engine/simrecord.players_off and lean_by_role; the inputs (engine/simgameboard) "
                                 "or the engine"))

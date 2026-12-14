@@ -976,11 +976,17 @@ def off_counts(summary_doc: dict | None) -> dict:
     lean past their floor by OFF_SHARE of the line (`lean_by_role`). {} when neither has any."""
     s = summary_doc or {}
     roles = 0
+    # WHICH POSITIONS (14 December 2026): college football's first reading was "9 position stats lean", and only the
+    # members' record said which. Each leaning one goes up as ``{stat: {position: [lines, simulated, real]}}``, the
+    # averages its lean is read from: numbers and a position, never a name (a passer's carries, say, as the owner
+    # found the Lions' sims running theirs).
+    leaning: dict = {}
     for st, by in (s.get("lean_by_role") or {}).items():
         floor = OFF_FLOOR.get(st, 0.0)
-        for row in by.values():
+        for pos, row in by.items():
             if abs(row["lean"]) >= max(floor / 2.0, OFF_SHARE * max(abs(row["sim"]), abs(row["real"]))):
                 roles += 1
+                leaning.setdefault(str(st), {})[str(pos)] = [int(row.get("n") or 0), row.get("sim"), row.get("real")]
     out = {}
     if s.get("players_off"):
         try:
@@ -995,6 +1001,7 @@ def off_counts(summary_doc: dict | None) -> dict:
                               for st, v in sorted(by.items()) if isinstance(v, dict)}
     if roles:
         out["roles"] = roles
+        out["roles_by"] = {st: dict(sorted(by.items())) for st, by in sorted(leaning.items())}
     return out
 
 
