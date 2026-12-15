@@ -1195,3 +1195,33 @@ Its threes are the other way: 17 of 36 (47%) where we said about 61%.
   the refit runs: the heartbeat's deep refit lines say "cbb_count — ast fitted on the narrow curve", and
   `nba_switches.count_cbb` reads on, with ast off the off_curve list. Then college assists unders on the tickets,
   read against what we said, as the NBA's were.
+
+### 15 December, late morning: the game parlays at the books' own prices
+
+The owner: "we wanna make sure the game reports and parlays and sgpx are elite and winning and returning positive roi".
+The Record grades a game's ticket at our take price, our fair price for the whole ticket plus 5% (parlayledger's
+`assumed_dec`, said on the page under the table). Read first, the 327 newest graded tickets in the record's own lists
+(each kind's eight; 08:01 ET export): the take price was above the legs' own prices multiplied on 284 of them, every
+NBA and college football ticket, 87 of the NFL's 88, 50 of hockey's 56 and 12 of college basketball's 48. A book pays
+a same-game parlay less than that product. In the NFL, college football and the NBA it cannot be otherwise: a leg
+counts at no more than the book's chance there (gameparlays.BOOK_AGREE_SPORTS), so our fair price for a ticket is
+never better than the book's.
+
+* Two estimates for the whole record, neither exact. Carrying each kind's newest tickets' gap between the take price
+  and the legs' product over all 4,318 graded tickets: +662u at the take price (+15%), about -89u at the legs' own
+  prices (-2%), about -390u after the best case of a book's same-game cut (-9%). Read the other way, each leg against
+  the book's own chance at its line (the record's legs once, `fair`): the legs beat the books by a few points a leg
+  (NFL three- and two-leg +5.2 and +4.9 points, hockey +4.4 and +3.5, the NBA +2.6 and +3.6, college basketball +8.9
+  and +5.5, college football +1.8 and +2.5; football's SGPX prop legs +10 to +21 in the NFL, -1 to -12 in college),
+  which over three legs is about the books' margin on them. Told the owner both, and that neither is the answer.
+* `dff2baeb`: each league's kind on the record (three, two, scorers and every SGPX kind) now carries `at_book`, the
+  same graded tickets at the legs' own prices multiplied (`at_legs`), at that product less the best case of a book's
+  same-game cut (`after_cut`, parlays.BEST_CASE_SGP_TAX) and at the take price (`at_take`), a won ticket repriced on
+  the legs that stood when one voided; `playable` is the tickets whose product less that cut still reached the take
+  price when posted (the card's own `playable`), `take_above_legs` how many had a take price over the legs' product,
+  `unpriced` the ones left out for a leg with no price. Each market's legs carry the book's own chance at their lines
+  (`fair`, `fair_n`) beside ours. Data only: the page draws nothing new until the owner chooses. The new test
+  (tests/test_the_parlay_record_reads_the_tickets_at_the_books_prices.py) fails on the code before.
+* Next: read `at_book` league by league once the record is next written after the deploy (the first grades of the
+  night), then put to the owner which tickets beat the books' prices and a rule to steer the reports' parlays to
+  them. That changes which tickets post, so it waits on the owner's word.
