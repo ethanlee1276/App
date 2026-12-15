@@ -109,8 +109,9 @@ def test_a_scorer_or_a_games_line_keeps_its_seat():
     assert card[0] == ("GB -3", "spread") and ("Christian Watson", "rec_yds") in card, card
 
 
-def test_only_the_nfl_for_now():
-    for sport in ("nba", "cfb", "nhl"):
+def test_not_in_hockey_or_college_basketball():
+    # The NBA and college football joined on 15 December (tests/test_the_record_seat_reaches_the_nba_and_college_football.py).
+    for sport in ("nhl", "cbb"):
         assert not R.record_seat_on(sport), sport
         card = _card(_watson_board(), sport=sport)
         assert ("Christian Watson", "receptions") in card, (sport, card)
@@ -153,12 +154,12 @@ def test_the_box_reads_what_the_record_moves():
     assert "Held Man" not in text, "a held pick is no seat"
     assert R.record_seat_report(None) and "could not be read" not in R.record_seat_report({})[0]
     # Another league's board reads what the rule WOULD move there, the rule not in force.
-    other = "\n".join(R.record_seat_report(board, "nba"))
-    assert "NOT in force (what it would move) for nba" in other and "would move on this board: 1" in other, other
+    other = "\n".join(R.record_seat_report(board, "nhl"))
+    assert "NOT in force (what it would move) for nhl" in other and "would move on this board: 1" in other, other
     import homecheck
     assert "seats" in homecheck.CHECKS and homecheck.CHECKS["seats"][2] is False, "read on request, not in `all`"
     got = homecheck.seats({"nfl": board, "nba": board, "nhl": None})
-    assert got[0].startswith("SEATS") and "(in force: nfl)" in got[0], got[0]
+    assert got[0].startswith("SEATS") and "(in force: nfl, nba, cfb)" in got[0], got[0]
     assert "nfl:" in got and "nba:" in got and "nhl:" not in got, got
     assert set(homecheck.SEAT_LEAGUES) >= {"nfl", "nba", "nhl", "cbb", "cfb"}
 

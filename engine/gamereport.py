@@ -4740,7 +4740,15 @@ def _card_doubted(sport: str, r: dict) -> bool:
 #: other stays on the board. Nothing is added to or taken off the board, and no market is ruled in or out: the record
 #: chooses which of a player's picks sits, so a market that hits where we say competes with one that hits under it.
 #: Switch: QB_RECORD_SEAT=off.
-RECORD_SEAT_SPORTS = ("nfl",)
+#: …AND IN THE NBA AND COLLEGE FOOTBALL (15 December 2026; the owner: "we should add those if it makes money and see
+#: what other markets all other sports are missing and if they make money then add them to the game report bets and
+#: parlays"). The public record (read 15 December) shows each league's winning markets that the cards' seats keep out:
+#: college football's receiving-yards overs hit 65.4% on the Most Likely book (123-65, +0.28u) where its receptions
+#: overs hit 61.4% (121-76, -2.30u), yet the receptions rode 335 legs and the yards 4; the NBA's rebounds-plus-assists
+#: overs went 98-56 (+3.82u at 0.1u a pick) and sat on 9 report cards, its blocks overs 31-11 (+2.21u), its threes
+#: unders 240-131 (+3.07u). Hockey and college basketball show no winning market the cards keep out (hockey's points
+#: overs win on the board and lose on the reports, 78-46), so they keep chance alone until their own read says more.
+RECORD_SEAT_SPORTS = ("nfl", "nba", "cfb")
 RECORD_SEAT_ENV = "QB_RECORD_SEAT"
 #: A record cell of n settled picks moves our chance by n / (n + RECORD_SEAT_K) of its gap (hit less claimed).
 RECORD_SEAT_K = 100
@@ -4864,7 +4872,7 @@ def _card_rows(c: Ctx) -> list:
     the record (ZT: 19 of the NFL's 47 report picks on 20 November were reads).
     A bet the record doubts (`_card_doubted`, step AAO) goes behind the other bets, and so does a passing or
     receiving over in harsh weather (engine/gameparlays.harsh_over, 15 December 2026).
-    In the NFL a player's seat goes to his pick our record backs (`_record_seated`)."""
+    In the NFL, the NBA and college football a player's seat goes to his pick our record backs (`_record_seated`)."""
     from . import gameparlays as _gp
     most = CARD_MAX_FEATURED if c.featured else CARD_MAX
     pool = _card_pool(c)
