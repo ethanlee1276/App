@@ -872,3 +872,69 @@ each one before anything in an engine moves, and fixes what the reading itself h
   legs 12 of 38 against about 70% said, where the same market on the three- and two-leg tickets hits 65% against 66%.
   The SGPX legs are the games' own posted legs, the likeliest first, mostly shots over 1.5, and one losing leg counts
   once a kind it rides. NHL SGPX stands +5.4u across its kinds. Watched, not changed.
+
+### 15 December, early: the weather in the picks — how hard it rains, and what it keeps off
+
+The owner, 15 December: "it doesn't really seem like weather is being looked into when selecting game report picks
+and parlays for nfl and other sports where weather affects. We have had a lot of games recently where we recommend
+passing yards or something when it's a super rainy game so maybe we need too use a better and more in depth way of
+finding weather and seeing how hard it's actually raining or wind".
+
+Measured first, on nflverse's play-by-play for the 2016-2026 regular seasons: 5,692 team-games, each team's passing
+yards against what its own form and the weather layer expected, the game's weather read off the schedule and the game
+book's kickoff sky.
+
+* The layer's average cuts hold up: rain games came in at ×1.003 of what it expected (284 team-games) and wind at
+  ×1.013. Against plain form, passing in rain ran ×0.872 (lower in all 11 seasons), in 18 mph or more of dry wind
+  ×0.900, in snow ×0.795 (42).
+* The bad games do not. A team's passing finished under 70% of what the layer expected in 24.3% of rain games at 15
+  mph or more or at 40°F or colder (70 team-games) and 31.0% of snow games (42), against 14.7% in roofed and calm dry
+  games (4,554); under 60% in 14.3% of the harsh rain games against 7.2%. Mild rain ran 15.9%, near a fair day's.
+* So a passing or receiving over in harsh weather is a coin with a much worse tail, which a parlay leg cannot afford,
+  while the single's average number is about right. That is what was built.
+* The game book's words for how hard it rained ("steady rain" and the like) are too rare to read (4 games), so the
+  forecast's rain amount is what the guard reads ahead.
+
+The commits:
+
+* `7929517a`, `af449934`, `f4d0bbc3`: the QB seats read (RUN_NEXT 01c), finished.
+  * Each college side's last eight logged games before the sim, as the board's profile reads them (the side's
+    attempts and carries, and every man who threw), so a volume handed in short shows where it went.
+  * Every passer in each logged game, not only the leader, so a starter split across two spellings shows as two men.
+  * A side whose box has no passing line yet stays out of the box's average instead of counting as zero.
+* `2a647266`: the reading says how hard it rains and gusts, and is fresher near kickoff.
+  * The kickoff reading carried only the chance of rain and the sustained wind, from a forecast up to three hours old
+    when a pick posted. Open-Meteo is now asked for the rain amount and the gusts; the NWS's grid data gives the same
+    (its six-hour amounts spread evenly over their hours).
+  * The reading keeps the game's hardest hour of rain and strongest gust over its first three hours. Within six hours
+    of kickoff the forecast is read again after 45 minutes.
+  * The NFL's weather and every board's game carry both, and the game report says the gusts (when they run 5 mph or
+    more over the wind) and how hard it rains, in the NWS's words (light, moderate, heavy).
+  * 6 tests, all failing before.
+* `0b3f95f6`: harsh weather keeps passing and receiving overs off the parlays.
+  * Harsh is snow likely, or rain likely (60% or the forecast's rain flag) with 15 mph or more of wind, at 40°F or
+    colder, or at 0.30 in. an hour or more (the NWS's heavy rain).
+  * In such a game a passer's or pass catcher's over (passing yards, completions, passing touchdowns, receiving
+    yards, receptions) rides no game parlay, so no SGPX; the parlay census names it "weather"; the report card seats
+    the player's other pick ahead of it. Its single keeps its number.
+  * The report's weather section says why, with the measured tail. NFL and college. Switch: QB_WEATHER_LEGS=off. A
+    weather it cannot read keeps nothing off, and says so once.
+  * 6 tests, all failing before.
+* `066b7dd4`: a passer's snow is his receivers'.
+  * A quarterback's 22 snow starts were too few for the weather fit to measure alone, so his yards and completions
+    took no cut in snow while his pass catchers took ×0.834 and ×0.805: the same throws, cut on one side of the ball.
+  * His cut is now theirs at their share of a team's receiving (wide receivers and tight ends: 85.9% of the yards and
+    79.0% of the catches, nflverse 2023-2024): ×0.857 yards, ×0.845 completions, at the snow's chance. Milder than
+    whole teams ran (×0.795). Derived, not fitted, so the fit's comparison leaves it out.
+  * 2 tests, failing before; the sims' snow pin updated.
+* `a026a8b9`: our NFL picks read by the weather each game was played in (homecheck `wetpicks`, RUN_NEXT 01d).
+  * Every graded NFL report pick and every leg of a game's parlays and SGPX tickets, put in the weather its game was
+    played in (roof, fair, windy, rain, harsh rain, snow) off the schedule and the game book's kickoff sky in the
+    play-by-play the box already keeps. Passing and receiving overs apart from their unders and the rest, with what
+    we said; the tickets that carried such an over through rain or snow against the rest; the wet games we had picks
+    in. It will not judge on fewer than 20 wet overs.
+  * 2026's play-by-play names 21 games played in rain through week 14, 5 of them harsh (Kansas City at Buffalo,
+    33°F and 19 mph; New Orleans at Cincinnati, 21 mph; Cincinnati at Cleveland, 20 mph; Denver at Pittsburgh, 37°F;
+    Houston at Jacksonville, 16 mph).
+  * Read-only, nothing fetched: the 72 MB season file reads in under a second. 6 tests (new module).
+* College's played weather is not kept anywhere on the box, so college gets the guard and not the look back.
