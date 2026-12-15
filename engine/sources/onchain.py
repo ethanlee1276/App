@@ -5,8 +5,9 @@ The owner, 15 December 2026: "there's so many websites like Chart Inspect and li
 have so many metrics and data we can access for our own site and use and put on the site as well".
 
   DefiLlama (api.llama.fi, stablecoins.llama.fi): the value locked on every chain and how it moved over a day and a
-    week; every stablecoin's supply and how it moved over a day, a week and a month (new dollars arriving on-chain is
-    the market's fuel); the decentralised exchanges' volume, in all and chain by chain. Open data, no key; the page
+    week; the value locked in every app (lending, exchanges, staking — a DeFi token's own fundamentals); every
+    stablecoin's supply and how it moved over a day, a week and a month (new dollars arriving on-chain is the
+    market's fuel); the decentralised exchanges' volume, in all and chain by chain. Open data, no key; the page
     credits DefiLlama.
   mempool.space: Bitcoin's own network — the fee to get into the next block, the hash rate, the next difficulty
     adjustment and the block height.
@@ -52,6 +53,11 @@ def fetch_stablecoins(ttl: int = 3600):
 def fetch_dexs(ttl: int = 3600):
     return fetch_json(f"{LLAMA}/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
                       "llama_dexs.json", ttl=ttl, timeout=TIMEOUT)
+
+
+def fetch_protocols(ttl: int = 6 * 3600):
+    """Every app DefiLlama tracks, with its value locked (a few megabytes: asked four times a day)."""
+    return fetch_json(f"{LLAMA}/protocols", "llama_protocols.json", ttl=ttl, timeout=TIMEOUT)
 
 
 def fetch_btc_fees(ttl: int = 600):
@@ -139,6 +145,32 @@ def parse_stablecoins(data, keep: int = 8) -> dict:
         return round((tot["now"] / then - 1) * 100, 2) if then else None
     return {"total": tot["now"], "chg_1d": pct(tot["day"]), "chg_7d": pct(tot["week"]), "chg_30d": pct(tot["month"]),
             "coins": rows[:keep]}
+
+
+#: DefiLlama lists exchanges' own wallets and whole chains among its "protocols"; the apps are the rest.
+NOT_APPS = {"CEX", "Chain"}
+
+
+def parse_protocols(data, keep: int = 400) -> list:
+    """DefiLlama /protocols → the apps by value locked, largest first: [{name, sym, gecko_id, tvl, chg_1d, chg_7d,
+    category, chains}] (exchanges' wallets and chains left out; `gecko_id` ties an app to its token's page)."""
+    out = []
+    for p in data if isinstance(data, list) else []:
+        if not isinstance(p, dict) or str(p.get("category") or "") in NOT_APPS:
+            continue
+        tvl = _pos(p.get("tvl"))
+        name = _text(p.get("name"), 40)
+        if tvl is None or not name:
+            continue
+        gid = str(p.get("gecko_id") or "")
+        sym = _text(p.get("symbol"), 12)
+        out.append({"name": name, "sym": sym if sym and sym != "-" else None,
+                    "gecko_id": gid if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,79}", gid) else None, "tvl": tvl,
+                    "chg_1d": _num(p.get("change_1d")), "chg_7d": _num(p.get("change_7d")),
+                    "category": _text(p.get("category"), 30) or None,
+                    "chains": [_text(c, 30) for c in (p.get("chains") or []) if isinstance(c, str)][:3]})
+    out.sort(key=lambda r: -r["tvl"])
+    return out[:keep]
 
 
 def parse_dexs(data, keep: int = 10) -> dict:

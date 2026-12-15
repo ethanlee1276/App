@@ -530,13 +530,13 @@ def fng_year(fng: list) -> list:
 
 # --- on-chain and DeFi ---------------------------------------------------------------------------------------------
 def gather_onchain(state: dict, errors: dict, fetchers: dict | None = None) -> dict:
-    """DefiLlama's chains, stablecoins and DEX volume, and mempool.space's Bitcoin network, each on its own and inside
-    ONCHAIN_TIME_S: {"chains", "stables", "dexs", "btc"}. A chain's day, week and month come from its value-locked
+    """DefiLlama's chains, apps, stablecoins and DEX volume, and mempool.space's Bitcoin network, each on its own and
+    inside ONCHAIN_TIME_S: {"chains", "stables", "dexs", "btc", "protocols"}. A chain's day, week and month come from its value-locked
     history, asked for a few chains a run (each kept six hours); the last good answer of each part is kept in the
     state, so a feed that fails one run leaves the page as it was rather than empty."""
     f = dict(chains=OC.fetch_chains, history=OC.fetch_chain_history, stables=OC.fetch_stablecoins,
-             dexs=OC.fetch_dexs, fees=OC.fetch_btc_fees, difficulty=OC.fetch_btc_difficulty,
-             hashrate=OC.fetch_btc_hashrate)
+             dexs=OC.fetch_dexs, protocols=OC.fetch_protocols, fees=OC.fetch_btc_fees,
+             difficulty=OC.fetch_btc_difficulty, hashrate=OC.fetch_btc_hashrate)
     f.update(fetchers or {})
     kept = state.setdefault("onchain", {})
     rest, why = kept.setdefault("rest_until", {}), kept.setdefault("why_resting", {})
@@ -585,6 +585,7 @@ def gather_onchain(state: dict, errors: dict, fetchers: dict | None = None) -> d
         changes[c["name"]] = dict(got, at=time.time())
     part("stables", lambda: OC.parse_stablecoins(f["stables"]()))
     part("dexs", lambda: OC.parse_dexs(f["dexs"]()))
+    part("protocols", lambda: OC.parse_protocols(f["protocols"]()))
     raw = {key: ask(key, f[key]) for key in ("fees", "difficulty", "hashrate")}
     part("btc", lambda: OC.parse_btc_network(raw["fees"], raw["difficulty"], raw["hashrate"]))
     if errs:
@@ -592,7 +593,35 @@ def gather_onchain(state: dict, errors: dict, fetchers: dict | None = None) -> d
     chains = [dict(c, **{k: v for k, v in (changes.get(c["name"]) or {}).items() if k != "at"})
               for c in kept.get("chains") or []]
     return {"chains": chains, "stables": kept.get("stables") or {}, "dexs": kept.get("dexs") or {},
-            "btc": kept.get("btc") or {}}
+            "btc": kept.get("btc") or {}, "protocols": kept.get("protocols") or []}
+
+
+def onchain_board(oc: dict, coin_ids: list, apps_shown: int = 12) -> dict:
+    """The on-chain block as the list page carries it: the largest apps for the On-chain tab, and for each listed coin
+    that is an app's token, the value locked in its apps — every version of it summed (Aave V3 and V2 share AAVE),
+    with the day's and week's moves worked back from each app's own."""
+    apps = oc.get("protocols") or []
+    out = {k: v for k, v in oc.items() if k != "protocols"}
+    out["apps"] = [{k: a.get(k) for k in ("name", "sym", "tvl", "chg_1d", "chg_7d", "category", "chains")}
+                   for a in apps[:apps_shown]]
+    listed = set(coin_ids)
+    by_coin: dict = {}
+    for rank, a in enumerate(apps, 1):
+        gid = a.get("gecko_id")
+        if gid not in listed:
+            continue
+        acc = by_coin.setdefault(gid, {"tvl": 0.0, "names": [], "rank": rank, "then_1d": 0.0, "then_7d": 0.0})
+        tvl = a["tvl"]
+        acc["tvl"] += tvl
+        acc["names"].append(a["name"])
+        for key, chg in (("then_1d", a.get("chg_1d")), ("then_7d", a.get("chg_7d"))):
+            acc[key] += tvl / (1 + chg / 100) if chg is not None and chg > -100 else tvl
+    out["app_by_coin"] = {gid: {"tvl": round(acc["tvl"]), "apps": acc["names"][:3], "more": max(0, len(acc["names"]) - 3),
+                                "rank": acc["rank"],
+                                "chg_1d": round((acc["tvl"] / acc["then_1d"] - 1) * 100, 2) if acc["then_1d"] else None,
+                                "chg_7d": round((acc["tvl"] / acc["then_7d"] - 1) * 100, 2) if acc["then_7d"] else None}
+                          for gid, acc in by_coin.items()}
+    return out
 
 
 # --- networks and sectors, and the search index -------------------------------------------------------------------
@@ -824,6 +853,7 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
     onchain = {}
     if list_rows is None or fetch_onchain is not None:
         onchain = _guarded(errors, "onchain_all", lambda: gather_onchain(state, errors, fetch_onchain), {})
+        onchain = onchain_board(onchain, [c["id"] for c in coins])
     N.tag_coins(side.get("news") or [], coins)
     _write(STATE_PATH, state, compact=False)
     g = side.get("global") or {}
@@ -852,7 +882,8 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
                                for s in stores.values() if s.get("source") in ("coinbase", "coingecko")}),
             "fng": "Alternative.me" if side.get("fng") else None,
             "onchain": [n for n, on in (("DefiLlama", onchain.get("chains") or onchain.get("stables")
-                                         or onchain.get("dexs")), ("mempool.space", onchain.get("btc"))) if on],
+                                         or onchain.get("dexs") or onchain.get("apps")),
+                                        ("mempool.space", onchain.get("btc"))) if on],
         },
         "global": g,
         "market": market,

@@ -1401,3 +1401,6 @@ possible ... the most advanced crypto guide and tool possible".
   200-day, the week leaning higher or lower, strong up- or downtrends — over the reads the list already carries.
 * A coin's networks and sectors open the list filtered to them, and its sector's five largest other coins are named
   under them: one tap from a coin to its neighbours.
+* The apps, from DefiLlama: the On-chain tab lists the largest by value locked (exchanges' own wallets and whole
+  chains left out), and a DeFi token's page shows the value locked in its own apps — every version summed (Aave V3
+  and V2 share AAVE), with the day's and week's moves worked back from each version's own.

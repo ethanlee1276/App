@@ -225,7 +225,11 @@ def test_the_onchain_tab_draws_the_feeds_numbers_and_escapes_their_names():
                                {"difficultyChange": 2.37, "estimatedRetargetDate": 1766100000123, "remainingBlocks": 778},
                                {"currentHashrate": 1.31e21, "currentDifficulty": 1.49e14,
                                 "hashrates": [{"avgHashrate": 1e21 + i * 1e19} for i in range(30)]})
-    full = {"onchain": {"chains": chains, "stables": stables, "dexs": dexs, "btc": btc}}
+    apps = [{"name": "Aave V3", "sym": "AAVE", "tvl": 3e10, "chg_1d": 1.0, "chg_7d": 10.0, "category": "Lending",
+             "chains": ["Ethereum", "Base"]},
+            {"name": "Sly <script>x</script> Swap", "sym": None, "tvl": 1e9, "chg_1d": None, "chg_7d": None,
+             "category": "Dexs", "chains": []}]
+    full = {"onchain": {"chains": chains, "stables": stables, "dexs": dexs, "btc": btc, "apps": apps}}
     calls = f"""
 process.stdout.write(JSON.stringify({{
   full: cxOnchainHTML({json.dumps(full)}),
@@ -241,6 +245,8 @@ process.stdout.write(JSON.stringify({{
     assert "Sly &lt;img" in full_html and "<img" not in full_html          # a feed's name is never markup
     assert "Bitcoin’s network" in full_html and "1,310" in full_html and "sat/vB" in full_html
     assert "Decentralised exchanges" in full_html and "Uniswap V3" in full_html
+    assert "The largest apps" in full_html and "Aave V3" in full_html and "Lending · Ethereum, Base" in full_html
+    assert "Sly &lt;script&gt;" in full_html
     assert "defillama.com" in full_html and "mempool.space" in full_html
     assert "Where the money sits" not in got["btcOnly"] and "Bitcoin’s network" in got["btcOnly"]
     assert "have not answered yet" in got["none"]
@@ -256,7 +262,9 @@ def test_how_it_moves_and_a_coins_own_onchain_card_draw_what_the_engine_wrote():
     onchain = {"chains": [{"name": "Ethereum", "tvl": 6.1e10, "sym": "ETH", "gecko_id": "ethereum", "chg_7d": 5.3, "chg_30d": -2.0}],
                "stables": {"total": 3e11, "coins": [{"name": "Tether", "sym": "USDT", "gecko_id": "tether", "supply": 1.86e11,
                                                       "chg_7d": 1.64, "chg_30d": 3.33}]},
-               "btc": {"fee_fast": 4.0, "hashrate_eh": 1310.0}}
+               "btc": {"fee_fast": 4.0, "hashrate_eh": 1310.0},
+               "app_by_coin": {"aave": {"tvl": 31e9, "apps": ["Aave V3", "Aave <b>V2</b>"], "more": 2, "rank": 1,
+                                        "chg_1d": 0.9, "chg_7d": 6.1}}}
     coin = lambda cid, kind="coin": {"id": cid, "sym": cid[:3].upper(), "name": cid.title(), "kind": kind}
     calls = f"""
 const d = {{ onchain: {json.dumps(onchain)} }};
@@ -269,6 +277,7 @@ process.stdout.write(JSON.stringify({{
   ocBtc: cxCoinOnchainHTML(d, {json.dumps(coin("bitcoin"))}),
   ocUsdt: cxCoinOnchainHTML(d, {json.dumps(coin("tether", "stable"))}),
   ocOther: cxCoinOnchainHTML(d, {json.dumps(coin("dogecoin"))}),
+  ocAave: cxCoinOnchainHTML(d, {json.dumps(coin("aave"))}),
   corr: cxSigned(-0.42, 2),
 }}));
 """
@@ -285,6 +294,8 @@ process.stdout.write(JSON.stringify({{
     assert "Value locked on Ethereum" in got["ocEth"] and "#1 of the chains" in got["ocEth"]
     assert "Fee for the next block" in got["ocBtc"] and "mempool.space" in got["ocBtc"]
     assert "Supply on-chain" in got["ocUsdt"] and got["ocOther"] == ""
+    assert "Value locked in its apps" in got["ocAave"] and "#1 of the apps" in got["ocAave"]
+    assert "Aave &lt;b&gt;V2&lt;/b&gt; and 2 more" in got["ocAave"]
     assert got["corr"] == "−0.42"
 
 

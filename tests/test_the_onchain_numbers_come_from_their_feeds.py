@@ -67,6 +67,18 @@ DEXS = {"totalDataChart": [], "totalDataChartBreakdown": [], "total24h": 1.9e10,
                        "change_1d": -1.0, "chains": ["BSC"]},
                       {"name": "dead-dex", "displayName": "Dead DEX", "total24h": None, "chains": ["Ethereum"]}]}
 
+PROTOCOLS = [
+    {"id": "2269", "name": "Binance CEX", "symbol": "-", "category": "CEX", "tvl": 1.5e11, "gecko_id": None},
+    {"id": "1599", "name": "Aave V3", "symbol": "AAVE", "category": "Lending", "tvl": 3.0e10, "gecko_id": "aave",
+     "change_1d": 1.0, "change_7d": 10.0, "chains": ["Ethereum", "Arbitrum", "Base", "Polygon"], "slug": "aave-v3"},
+    {"id": "1", "name": "Lido", "symbol": "LDO", "category": "Liquid Staking", "tvl": 2.5e10, "gecko_id": "lido-dao",
+     "change_1d": -0.5, "change_7d": 2.0, "chains": ["Ethereum"]},
+    {"id": "111", "name": "Aave V2", "symbol": "AAVE", "category": "Lending", "tvl": 1.0e9, "gecko_id": "aave",
+     "change_1d": None, "change_7d": -50.0, "chains": ["Ethereum"]},
+    {"id": "9", "name": "Ethereum", "category": "Chain", "tvl": 6e10},
+    {"id": "77", "name": "Odd <b>App</b>", "symbol": "ODD", "category": "Dexs", "tvl": 5e8, "gecko_id": "NOT VALID"},
+    {"id": "78", "name": "Empty", "category": "Dexs", "tvl": 0}]
+
 FEES = {"fastestFee": 4, "halfHourFee": 3, "hourFee": 2, "economyFee": 1, "minimumFee": 1}
 DIFFICULTY = {"progressPercent": 61.4, "difficultyChange": 2.37, "estimatedRetargetDate": 1766100000123,
               "remainingBlocks": 778, "remainingTime": 466800000, "previousRetarget": -1.2, "nextRetargetHeight": 927360}
@@ -141,6 +153,24 @@ SLOW_TAKES = B.ONCHAIN_SLOW_S + 1
 CAP = 2 * SLOW_TAKES - 1
 
 
+def test_the_apps_are_the_apps_and_a_tokens_versions_add_up():
+    apps = OC.parse_protocols(PROTOCOLS)
+    # An exchange's own wallets and a whole chain are not apps; an app with nothing locked is not listed.
+    assert [a["name"] for a in apps] == ["Aave V3", "Lido", "Aave V2", "Odd <b>App</b>"], apps
+    assert apps[0]["sym"] == "AAVE" and apps[0]["chains"] == ["Ethereum", "Arbitrum", "Base"]
+    assert apps[3]["gecko_id"] is None                               # an id CoinGecko could never have
+    assert OC.parse_protocols({"error": 1}) == []
+    board = B.onchain_board({"chains": [], "protocols": apps}, ["aave", "lido-dao", "bitcoin"], apps_shown=2)
+    assert [a["name"] for a in board["apps"]] == ["Aave V3", "Lido"] and "protocols" not in board
+    aave = board["app_by_coin"]["aave"]
+    # Aave V3 and V2 share the AAVE token: summed, and the week's move worked back from each version's own.
+    then_7d = 3.0e10 / 1.10 + 1.0e9 / 0.50
+    assert aave["tvl"] == 31_000_000_000 and aave["apps"] == ["Aave V3", "Aave V2"] and aave["rank"] == 1
+    assert aave["chg_7d"] == round((3.1e10 / then_7d - 1) * 100, 2)
+    assert aave["chg_1d"] == round((3.1e10 / (3.0e10 / 1.01 + 1.0e9) - 1) * 100, 2)   # V2 had no day's move
+    assert board["app_by_coin"]["lido-dao"]["rank"] == 2 and "bitcoin" not in board["app_by_coin"]
+
+
 class _Clock:
     """A clock the gather reads, so resting and the time cap are tested without waiting."""
 
@@ -153,7 +183,7 @@ class _Clock:
 
 def _fetchers(asked, fail=(), slow=(), clock=None):
     answers = {"chains": CHAINS, "stables": STABLES, "dexs": DEXS, "fees": FEES, "difficulty": DIFFICULTY,
-               "hashrate": HASHRATE}
+               "hashrate": HASHRATE, "protocols": PROTOCOLS}
 
     def make(key):
         def fetch(*args):
@@ -164,7 +194,7 @@ def _fetchers(asked, fail=(), slow=(), clock=None):
                 raise DataUnavailable(f"{key}: 503")
             return _history(40) if key == "history" else answers[key]
         return fetch
-    return {k: make(k) for k in ("chains", "history", "stables", "dexs", "fees", "difficulty", "hashrate")}
+    return {k: make(k) for k in ("chains", "history", "stables", "dexs", "fees", "difficulty", "hashrate", "protocols")}
 
 
 def test_each_feed_keeps_its_last_good_copy_and_a_failing_one_rests():
@@ -253,6 +283,7 @@ def test_the_board_carries_the_onchain_block_and_credits_its_sources():
             B.STATE_DIR, B.DAILY_DIR, B.STATE_PATH, B.RECORD_PATH = saved
     oc = board["onchain"]
     assert oc["chains"][0]["name"] == "Ethereum" and oc["btc"]["hashrate_eh"] == 1310.0
+    assert oc["apps"][0]["name"] == "Aave V3" and "protocols" not in oc and oc["app_by_coin"] == {}   # no coins listed
     assert board["attribution"]["onchain"] == ["DefiLlama", "mempool.space"], board["attribution"]
     assert "onchain" not in board["errors"], board["errors"]
 

@@ -796,7 +796,7 @@ const CX_GUIDE = [
     ["Month by month", "Each calendar month’s return, from the last close of the month before to its own last close, with each month’s average, middle and how often it rose. The month under way is marked. Months are few — a decade is ten Januaries — so read the table as history, not as a calendar to trade."],
   ]],
   ["On-chain", [
-    ["Value locked", "The dollars deposited in each chain’s apps — lending, exchanges, staking — from DefiLlama. Money arriving on a chain is activity; money leaving is the reverse."],
+    ["Value locked", "The dollars deposited in each chain’s apps — lending, exchanges, staking — from DefiLlama, chain by chain and app by app; a DeFi token’s page shows its own apps’. Money arriving is activity; money leaving is the reverse."],
     ["Stablecoin supply", "Every dollar coin’s supply, from DefiLlama. New dollars arriving on-chain have tended to come before buying; dollars leaving, before selling."],
     ["DEX volume", "What changed hands on the decentralised exchanges over a day and a week, in all and by exchange."],
     ["Bitcoin’s network", "From mempool.space: the fee to get into the next block (satoshis per virtual byte), the hash rate (the computing power securing the chain, in exahashes a second) and the next difficulty change (every 2,016 blocks, about two weeks, so that blocks keep coming about ten minutes apart)."],
@@ -842,6 +842,14 @@ function cxCoinOnchainHTML(d, c) {
     const ch = chains[i];
     rows.push(kv(`Value locked on ${cxEsc(ch.name)}`, `${cxBig(ch.tvl)} <small>#${i + 1} of the chains</small>`));
     if (ch.chg_7d != null || ch.chg_30d != null) rows.push(kv("Over a week · a month", `${cxPct(ch.chg_7d, 1)} · ${cxPct(ch.chg_30d, 1)}`));
+    from.push("DefiLlama");
+  }
+  const app = (o.app_by_coin || {})[c.id];
+  if (app) {
+    const names = (app.apps || []).map(cxEsc).join(", ") + (app.more ? ` and ${app.more} more` : "");
+    rows.push(kv("Value locked in its apps", `${cxBig(app.tvl)} <small>#${app.rank} of the apps</small>`));
+    rows.push(kv("Over a day · a week", `${cxPct(app.chg_1d, 1)} · ${cxPct(app.chg_7d, 1)}`));
+    rows.push(`<p class="cx-note">${names}</p>`);
     from.push("DefiLlama");
   }
   const st = ((o.stables || {}).coins || []).find((x) => x.gecko_id && x.gecko_id === c.id);
@@ -944,8 +952,8 @@ function cxMonthsHTML(m) {
    the decentralised exchanges' volume, and Bitcoin's own network (fees, hash rate, the next difficulty change). */
 function cxOnchainHTML(d) {
   const o = d.onchain || {};
-  const chains = o.chains || [], st = o.stables || {}, dx = o.dexs || {}, b = o.btc || {};
-  if (!chains.length && !st.total && !dx.total_24h && !Object.keys(b).length) {
+  const chains = o.chains || [], st = o.stables || {}, dx = o.dexs || {}, b = o.btc || {}, apps = o.apps || [];
+  if (!chains.length && !st.total && !dx.total_24h && !Object.keys(b).length && !apps.length) {
     return `<div class="cx-empty">The on-chain feeds have not answered yet: DefiLlama and mempool.space are asked every few minutes.</div>`;
   }
   const kv = (k, v) => `<div class="cx-kv"><span>${k}</span><b>${v}</b></div>`;
@@ -954,12 +962,18 @@ function cxOnchainHTML(d) {
     <td class="cx-num">${cxPct(c.chg_1d, 1)}</td><td class="cx-num">${cxPct(c.chg_7d, 1)}</td><td class="cx-num">${cxPct(c.chg_30d, 1)}</td></tr>`).join("");
   const stables = (st.coins || []).map((c) => `<tr><td>${cxEsc(c.name)} <span class="cx-sym">${cxEsc(c.sym)}</span></td>
     <td class="cx-num">${cxBig(c.supply)}</td><td class="cx-num">${cxPct(c.chg_7d, 2)}</td><td class="cx-num">${cxPct(c.chg_30d, 2)}</td></tr>`).join("");
+  const appRows = apps.map((a, i) => `<tr><td class="cx-oc-rank">${i + 1}</td>
+    <td>${cxEsc(a.name)}${a.sym ? ` <span class="cx-sym">${cxEsc(a.sym)}</span>` : ""}<br><small class="cx-oc-cat">${cxEsc(a.category || "")}${(a.chains || []).length ? ` · ${cxEsc(a.chains.join(", "))}` : ""}</small></td>
+    <td class="cx-num">${cxBig(a.tvl)}</td><td class="cx-num">${cxPct(a.chg_1d, 1)}</td><td class="cx-num">${cxPct(a.chg_7d, 1)}</td></tr>`).join("");
   const dexRows = (dx.protocols || []).slice(0, 8).map((p) => `<tr><td>${cxEsc(p.name)} <span class="cx-sym">${cxEsc((p.chains || []).join(", "))}</span></td>
     <td class="cx-num">${cxBig(p.vol_24h)}</td><td class="cx-num">${cxPct(p.chg_1d, 1)}</td></tr>`).join("");
   return `<div class="cx-onchain">
     ${chainRows ? `<div class="card cx-oc"><h3 class="cx-h3">Where the money sits <span class="cx-asof">value locked in each chain’s apps</span></h3>
       <div class="cx-rec-wrap"><table class="cx-rec-t"><thead><tr><th scope="col" class="cx-oc-rank">#</th><th scope="col">Chain</th><th scope="col">Value locked</th>
       <th scope="col">1d</th><th scope="col">7d</th><th scope="col">30d</th></tr></thead><tbody>${chainRows}</tbody></table></div></div>` : ""}
+    ${appRows ? `<div class="card cx-oc"><h3 class="cx-h3">The largest apps <span class="cx-asof">value locked: lending, exchanges, staking</span></h3>
+      <div class="cx-rec-wrap"><table class="cx-rec-t"><thead><tr><th scope="col" class="cx-oc-rank">#</th><th scope="col">App</th>
+      <th scope="col">Value locked</th><th scope="col">1d</th><th scope="col">7d</th></tr></thead><tbody>${appRows}</tbody></table></div></div>` : ""}
     ${st.total ? `<div class="card cx-oc"><h3 class="cx-h3">The dollars on-chain <span class="cx-asof">stablecoin supply</span></h3>
       ${kv("All dollar stablecoins", `${cxBig(st.total)} <small>${cxPct(st.chg_7d, 2)} this week</small>`)}
       ${kv("Over a day · a month", `${cxPct(st.chg_1d, 2)} · ${cxPct(st.chg_30d, 2)}`)}
