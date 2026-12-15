@@ -2292,7 +2292,7 @@ function recRegrades(r, a, heads) {
     const ch = Object.entries(x.changes || {}).map(([k, [o, n]]) =>
       `${escapeHtml(k)} ${escapeHtml(fmt(o))} → ${escapeHtml(fmt(n))}`).join(" · ");
     return `<li><span class="mono">${escapeHtml(String(x.ts || "").slice(0, 10))}</span>
-      ${escapeHtml(x.player || "")} ${escapeHtml(x.market || "")} — ${ch}
+      ${escapeHtml(x.player || "")} ${escapeHtml(x.market ? marketWord(x.market) : "")} — ${ch}
       <span style="opacity:.6">(${escapeHtml(x.reason || "unlabelled")})</span></li>`;
   }).join("");
   return `<div class="card" style="padding:12px 14px;margin-top:12px">
@@ -2533,7 +2533,7 @@ function recSelfTuningSection(st, sport) {
   const weightRows = weights.map((w) => `
     <div class="rec-row">
       <span class="chip">${escapeHtml(recLg(w.sport))}</span>
-      <span style="flex:1;min-width:120px">${escapeHtml(w.market || "")}</span>
+      <span style="flex:1;min-width:120px">${escapeHtml(w.market ? recTunedMarket(w.market) : "")}</span>
       <span style="font-variant-numeric:tabular-nums" title="The recency dial: 0 is the hand-tuned spec curve, positive leans on recent form, negative on the long run. ±1.0 is the end of the family, not the end of a search range. Moves only when the record beats the spec by a real margin.">dial ${(w.r ?? 0) >= 0 ? "+" : ""}${(w.r ?? 0).toFixed(1)}</span>
       <span style="color:${dialTone(w)}">${escapeHtml(w.reading || "")}</span>
       ${dialNote(w)}
@@ -2573,7 +2573,7 @@ function recSelfTuningSection(st, sport) {
   const playerRows = players.map((p) => `
     <div class="rec-row">
       <span class="chip">${escapeHtml(recLg(p.sport))}</span>
-      <span style="min-width:100px">${escapeHtml(p.market || "")}</span>
+      <span style="min-width:100px">${escapeHtml(p.market ? recTunedMarket(p.market) : "")}</span>
       <span style="flex:1;min-width:140px;color:${p.adopted ? "var(--warn)" : "var(--good)"}">${escapeHtml(p.reading || "")}</span>
       ${(p.top || []).length ? `<span style="opacity:.75">${(p.top || [])
         .map((t) => `${escapeHtml(t.player)} ×${(t.mult ?? 1).toFixed(2)}`)
@@ -3234,7 +3234,7 @@ function recLooseSection(lo) {
       <span class="rl-icon">${push ? icon('dash') : won ? icon('check') : icon('cross')}</span>
       <span class="rl-date">${escapeHtml(b.date || "")}</span>
       <span class="rl-main"><strong>${escapeHtml(b.player)}</strong>
-        <span class="rl-bet">${escapeHtml(b.side || "")} ${b.line ?? ""} ${escapeHtml(b.market)}</span></span>
+        <span class="rl-bet">${escapeHtml(b.side || "")} ${b.line ?? ""} ${escapeHtml(marketWord(b.market))}</span></span>
       <span class="rl-proc">${b.hit_prob != null ? `model ${(b.hit_prob * 100).toFixed(0)}%` : ""}</span>
       <span class="rl-odds">${american(b.odds)}</span>
       <span class="rl-pnl ${toneOf(pnl)}">${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}u</span>
@@ -3654,7 +3654,7 @@ function recPotdClaims(days, scope) {
   })).filter((d) => d.claims.length);
   if (!rows.length) return "";
   const what = (c) => c.player
-    ? `${escapeHtml(c.player)} ${escapeHtml(String(c.side || ""))} ${c.line != null ? escapeHtml(String(c.line)) : ""} ${escapeHtml(String(c.market || ""))}`
+    ? `${escapeHtml(c.player)} ${escapeHtml(String(c.side || ""))} ${c.line != null ? escapeHtml(String(c.line)) : ""} ${escapeHtml(c.market ? marketWord(c.market) : "")}`
     : "no top pick";
   return `<details class="card rec-claims" style="margin-top:8px">
     <summary>Every headline pick, as it was shown — last ${rows.length} day${rows.length === 1 ? "" : "s"}</summary>
@@ -4835,7 +4835,7 @@ function recStaleSection(st) {
       <span class="rl-icon">${push ? icon('dash') : won ? icon('check') : icon('cross')}</span>
       <span class="rl-date">${escapeHtml(b.date || "")}</span>
       <span class="rl-main"><strong>${escapeHtml(b.player)}</strong>
-        <span class="rl-bet">${escapeHtml(b.side || "")} ${b.line ?? ""} ${escapeHtml(b.market)}</span></span>
+        <span class="rl-bet">${escapeHtml(b.side || "")} ${b.line ?? ""} ${escapeHtml(marketWord(b.market))}</span></span>
       <span class="rl-proc">${b.hit_prob != null ? `field said ${(b.hit_prob * 100).toFixed(0)}%` : ""}</span>
       <span class="rl-odds">${american(b.odds)}</span>
       <span class="rl-pnl ${toneOf(pnl)}">${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}u</span>
