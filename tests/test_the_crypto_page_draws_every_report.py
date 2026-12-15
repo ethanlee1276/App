@@ -301,6 +301,30 @@ def test_the_guide_explains_every_measure_the_pages_show():
     assert "'" not in got["guide"].replace("&#39;", ""), "a straight apostrophe in the guide"
 
 
+def test_bitcoins_chart_can_draw_its_power_law_from_the_long_views_fit():
+    if not shutil.which("node"):
+        return
+    btc = _walk(1, 1800, JAN_2015)
+    pl = Y.cycle(btc, "bitcoin")["power_law"]
+    a, b, sd = pl["fit"]
+    ts = [btc[0][0], btc[900][0], btc[-1][0]]
+    want = [10 ** (a + b * math.log10((t - pl["genesis"]) / DAY)) for t in ts]
+    calls = f"""
+const pl = {json.dumps(pl)};
+process.stdout.write(JSON.stringify({{
+  at: {json.dumps(ts)}.map((t) => cxPowerLaw(pl, t, 0)),
+  up: cxPowerLaw(pl, {ts[-1]}, 1), down: cxPowerLaw(pl, {ts[-1]}, -1), early: cxPowerLaw(pl, pl.genesis, 0),
+  btcBar: cxChartBarHTML({{ id: "bitcoin", name: "Bitcoin" }}),
+  ethBar: cxChartBarHTML({{ id: "ethereum", name: "Ethereum" }}),
+}}));
+"""
+    got = _run(calls)
+    assert all(abs(g / w - 1) < 1e-9 for g, w in zip(got["at"], want)), (got["at"], want)
+    assert abs(got["up"] / want[-1] - 10 ** sd) < 1e-6 and abs(want[-1] / got["down"] - 10 ** sd) < 1e-6
+    assert got["early"] is None                                       # no line before the first block's day
+    assert 'data-cx-ind="pl"' in got["btcBar"] and 'data-cx-ind="pl"' not in got["ethBar"]
+
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

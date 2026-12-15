@@ -766,7 +766,7 @@ const CX_GUIDE = [
     ["2-year average × 1 and × 5", "Below the 2-year average has been Bitcoin’s historically cheap zone; above five times it, its historically dear one."],
     ["Golden-ratio levels", "The 350-day average times 1.6, 2, 3 and 5: levels where Bitcoin’s past runs have stalled."],
     ["Bull-market support band", "The 20-week simple and 21-week exponential averages. Bitcoin has held above the band through its bull runs and lost it in its bear markets."],
-    ["Power-law fair value", "Bitcoin’s price against the time since its first block, both on log scales, has run close to a straight line. The site fits that line to the closes it holds and shows the fair value with a band one standard deviation either side — a fit of the past, not a law the future must keep."],
+    ["Power-law fair value", "Bitcoin’s price against the time since its first block, both on log scales, has run close to a straight line. The site fits that line to the closes it holds and shows the fair value with a band one standard deviation either side; the Power law button draws them over Bitcoin’s chart. A fit of the past, not a law the future must keep."],
     ["Halving clock", "Every 210,000 blocks — about four years — the new bitcoins paid per block halve. The page shows the days since the last halving, the days to the next (estimated), and where each cycle’s highest close came."],
     ["Altcoin season index", "Of the 50 largest coins (Bitcoin, dollar coins and wrapped coins aside), how many beat Bitcoin over the last 90 days: 75 or more is altcoin season, 25 or under Bitcoin season."],
   ]],
@@ -1540,6 +1540,8 @@ function cxChartBarHTML(c) {
     ? [["ma", "MA 20·50·200 weeks"], ["hma", "Hull 9"], ["band", "Bull band"], ["bb", "Bollinger"], ["vol", "Volume"], ["rsi", "RSI"], ["macd", "MACD"]]
     : [["ma", "MA 20·50·200"], ["hma", "Hull 9"], ["w200", "200-week MA"], ["bb", "Bollinger"], ["vol", "Volume"], ["rsi", "RSI"], ["macd", "MACD"]]
       .concat(cxCalls(null, c) ? [["calls", "Read’s calls"]] : []);
+  // Bitcoin's own: the power law fitted to its closes (the long view's fair value), drawn over every day shown.
+  if (c.id === "bitcoin") inds.push(["pl", "Power law"]);
   const btn = (attr, val, on, label, title = "") => `<button type="button" class="cx-rng${on ? " on" : ""}" ${attr}="${val}" aria-pressed="${on}"${title ? ` title="${escapeAttr(title)}"` : ""}>${label}</button>`;
   return `<div class="cx-ranges" role="group" aria-label="Candles and scale">
       ${btn("data-cx-interval", "D", !weekly, "Days", "A candle a day")}${btn("data-cx-interval", "W", weekly, "Weeks", "A candle a week, Monday to Sunday")}
@@ -1627,6 +1629,15 @@ async function cxLoadCoin(host, c) {
   cxDraw(host, c);
 }
 
+/* Bitcoin's power law at time t (seconds): 10 ^ (a + b · log10 days since the genesis block), k standard deviations
+   of the fit's residuals above (k > 0) or below. pl is the long view's {fit: [a, b, sd], genesis}. */
+function cxPowerLaw(pl, t, k) {
+  const days = (t - pl.genesis) / 86400;
+  if (!(days > 1)) return null;
+  const [a, b, sd] = pl.fit;
+  return 10 ** (a + b * Math.log10(days) + k * sd);
+}
+
 /* The series a range shows: daily candles for a month and up (indicators worked out over the whole history first,
    so a 200-day line starts where it should), the hourly seven-day line for a day or a week. */
 function cxSeries(doc, c, range) {
@@ -1644,17 +1655,18 @@ function cxSeries(doc, c, range) {
     return { hourly: true, t, close: v };
   }
   // Weekly candles: the whole history (the 200-week line needs four years of them), spans of one to four years.
+  const pl = doc && doc.cycle && doc.cycle.power_law && doc.cycle.power_law.fit ? doc.cycle.power_law : null;
   if (CX.interval === "W") {
     const weeks = (doc && doc.weekly) || [];
     const n = { "1Y": 52, "2Y": 104, "4Y": 208, ALL: weeks.length }[range] || 104;
     return { hourly: false, weekly: true, daily: weeks, t: weeks.map((r) => r[0]), close: weeks.map((r) => r[4]),
-      from: Math.max(0, weeks.length - n), ohlc: !!(doc && doc.ohlc) };
+      from: Math.max(0, weeks.length - n), ohlc: !!(doc && doc.ohlc), pl };
   }
   const daily = (doc && doc.daily) || [];
   const t = daily.map((r) => r[0]), close = daily.map((r) => r[4]);
   const n = { "1M": 30, "3M": 90, "1Y": 365, ALL: daily.length }[range] || 90;
   return { hourly: false, daily, t, close, from: Math.max(0, daily.length - n), ohlc: !!(doc && doc.ohlc),
-    weeks: (doc && doc.weekly) || [] };
+    weeks: (doc && doc.weekly) || [], pl };
 }
 
 /* A weekly line drawn on daily candles: each day takes its own week's value (weeks start on Monday, UTC), so the
@@ -1808,6 +1820,11 @@ function cxOption(ec, s) {
   if (!s.weekly && CX.ind.w200 && (s.weeks || []).length >= 200) {
     const wk = s.weeks.map((r) => r[4]);
     line("200-week MA", sl(cxWeeklyOnDays(s.t, s.weeks, cxSma(wk, 200))), "#ef6f9a");
+  }
+  if (CX.ind.pl && s.pl) {
+    line("Power law", sl(s.t.map((tt) => cxPowerLaw(s.pl, tt, 0))), "#f2c14e");
+    line("Power law +1 sd", sl(s.t.map((tt) => cxPowerLaw(s.pl, tt, 1))), "#f2c14e", pi, true);
+    line("Power law −1 sd", sl(s.t.map((tt) => cxPowerLaw(s.pl, tt, -1))), "#f2c14e", pi, true);
   }
   if (CX.ind.bb) {
     const b = cxBollinger(cl);

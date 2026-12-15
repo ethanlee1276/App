@@ -171,6 +171,11 @@ def test_a_power_law_fitted_to_a_power_law_gives_back_its_slope():
     out = Y.cycle(rows, "bitcoin")
     assert 0.8 < out["power_law"]["x"] < 1.25 and out["power_law"]["low"] < out["power_law"]["fair"] < out["power_law"]["high"]
     assert out["halving"]["last"] == max(h for h in Y.HALVINGS if h <= rows[-1][0])
+    # The fit rides along, so the chart can draw the line over every day: it gives back today's fair value.
+    fa, fb, fsd = out["power_law"]["fit"]
+    days = (rows[-1][0] - out["power_law"]["genesis"]) / DAY
+    assert abs(10 ** (fa + fb * math.log10(days)) / out["power_law"]["fair"] - 1) < 0.002
+    assert abs(fb - b) < 1e-5 and abs(fsd - sd) < 1e-5
 
 
 def test_each_halving_cycles_high_is_measured_on_the_closes_held():

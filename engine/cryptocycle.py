@@ -175,8 +175,11 @@ def cycle(rows: list, coin_id: str = "") -> dict:
             b, a, sd = fit
             x = math.log10((t - GENESIS) / DAY)
             fair = 10 ** (a + b * x)
+            # The fit itself rides along (log10 price = a + b · log10 days since the genesis block, sd of the
+            # residuals), so the chart can draw the line and its band over every day shown, not today's point only.
             out["power_law"] = {"fair": _p(fair), "low": _p(10 ** (a + b * x - sd)), "high": _p(10 ** (a + b * x + sd)),
-                                "x": round(c / fair, 3), "slope": round(b, 3), "fit_days": len(closes)}
+                                "x": round(c / fair, 3), "slope": round(b, 3), "fit_days": len(closes),
+                                "fit": [round(a, 6), round(b, 6), round(sd, 6)], "genesis": GENESIS}
         last = max(h for h in HALVINGS if h <= t)
         out["halving"] = {"since_days": (t - last) // DAY, "next_days": max(0, (NEXT_HALVING_EST - t) // DAY),
                           "last": last, "cycles": halving_highs(rows)}

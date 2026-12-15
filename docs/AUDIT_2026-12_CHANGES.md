@@ -1388,3 +1388,5 @@ possible ... the most advanced crypto guide and tool possible".
 * A Guide tab: every measure the crypto pages show, in plain words — what it is, how the site works it out and how
   it has been read (the list, the chart, the indicator board, the long view, how a coin moves, on-chain, fear and
   greed) — and how the members' daily report is made, when it is allowed to lean, and how it is graded.
+* Bitcoin's chart can draw its power law: the long view's fitted line and its band one standard deviation either
+  side, over every day or week shown (a Power law button on Bitcoin's chart; best read on the log scale).
