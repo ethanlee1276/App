@@ -1424,3 +1424,9 @@ possible ... the most advanced crypto guide and tool possible".
   card's edge, where they were cut off — four of six lines on every coin page at 390 pixels. The colours that keep
   a move like "↗ 2.41%" on one line were set on each whole reason; the reasons wrap again. Every crypto view was
   then swept at 390 and 320 pixels for any other text past the screen: none.
+* Any coin priced in Bitcoin: an In BTC switch on each coin's chart (not on Bitcoin's, a dollar coin's or a wrapped
+  coin's) draws the coin's close each day over Bitcoin's close that day — the ETH/BTC kind of chart — paired by
+  the day itself, so a day either coin lacks is left out rather than slid against the next; weekly candles the
+  same way by their week. A line, since the two coins' highs and lows came at different moments; every indicator
+  then reads that line. The hourly spans stay in dollars and are not offered while it is on. The Guide says how to
+  read it.

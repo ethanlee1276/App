@@ -582,6 +582,62 @@ process.stdout.write(JSON.stringify({{ p, none, empty, blank, card, watchIds, wa
     assert got["corrupt"] == {} and got["arr"] == {}
 
 
+def test_a_coin_priced_in_bitcoin_pairs_the_same_days():
+    """The chart's In BTC switch: each close over Bitcoin's close on the same UTC day (or week), paired by the day so a
+    day either coin lacks is left out rather than slid against the next; a line, with no power law; the hourly spans
+    stay in dollars; Bitcoin itself, dollar coins, wrapped coins and coins without candles get no switch."""
+    if not shutil.which("node"):
+        return
+    base = 20000 * DAY
+    coin_days = [[base + k * DAY, 9.0, 99.0, 1.0, 10.0 + k, 100.0 + k] for k in range(6)]
+    # Bitcoin from day 1 to day 6: day 2 has no price (0), and day 3's row is stamped an hour into the day.
+    btc_closes = {1: 100.0, 2: 0.0, 3: 120.0, 4: 130.0, 5: 140.0, 6: 150.0}
+    btc_days = [[base + k * DAY + (3600 if k == 3 else 0), 1.0, 1.0, 1.0, v, 5.0] for k, v in btc_closes.items()]
+    coin_weeks = [[base + k * 7 * DAY, 1.0, 1.0, 1.0, 20.0 * (k + 1), 7.0] for k in range(3)]
+    btc_weeks = [[base + k * 7 * DAY, 1.0, 1.0, 1.0, 200.0, 7.0] for k in range(1, 4)]
+    eth = {"id": "eth", "sym": "ETH", "name": "Ether", "kind": "coin", "chart": True}
+    doc = {"daily": coin_days, "weekly": coin_weeks, "ohlc": True, "spark7": [1, 2, 3], "spark_end": base,
+           "cycle": {"power_law": {"fit": [1, 2, 0.1], "genesis": 0}}}
+    btc_doc = {"daily": btc_days, "weekly": btc_weeks, "ohlc": True}
+    others = {"btc": {"id": "bitcoin", "kind": "coin", "chart": True}, "usdt": {"id": "tether", "kind": "stable", "chart": True},
+              "wbtc": {"id": "wbtc", "kind": "wrapped", "chart": True}, "bare": {"id": "new", "kind": "coin", "chart": False}}
+    got = _run(f"""const eth = {json.dumps(eth)}, doc = {json.dumps(doc)}, others = {json.dumps(others)};
+const pairs = cxInBtc(doc.daily, {json.dumps(btc_days)});
+CX.file.bitcoin = {{ at: Date.now(), doc: {json.dumps(btc_doc)} }};
+CX.quote = "BTC"; CX.interval = "D";
+const day = cxSeries(doc, eth, "ALL"), hourly = cxSeries(doc, eth, "1D"), own = cxSeries(CX.file.bitcoin.doc, others.btc, "ALL");
+CX.interval = "W";
+const week = cxSeries(doc, eth, "ALL");
+CX.interval = "D";
+const barBtc = cxChartBarHTML(eth);
+const barsOthers = Object.fromEntries(Object.entries(others).map(([k, c]) => [k, cxChartBarHTML(c).includes("data-cx-quote")]));
+CX.quote = "USD";
+const barUsd = cxChartBarHTML(eth), usd = cxSeries(doc, eth, "ALL");
+CX.quote = "BTC"; CX.file = {{}};
+const missing = cxSeries(doc, eth, "ALL");
+process.stdout.write(JSON.stringify({{ pairs, day, hourly, own, week, barBtc, barsOthers, barUsd, usd, missing }}));""")
+    # Paired by the day: day 0 (no Bitcoin) and day 2 (Bitcoin at 0) are left out; day 3 pairs despite its hour.
+    assert [r[0] for r in got["pairs"]] == [base + k * DAY for k in (1, 3, 4, 5)], got["pairs"]
+    want = [11 / 100, 13 / 120, 14 / 130, 15 / 140]
+    assert all(abs(r[4] - w) < 1e-12 and r[1] == r[2] == r[3] == r[4] for r, w in zip(got["pairs"], want))
+    assert [r[5] for r in got["pairs"]] == [101.0, 103.0, 104.0, 105.0]                      # the coin's own volume
+    day = got["day"]
+    assert day["inBtc"] and not day["ohlc"] and day["pl"] is None, day                         # a line, no power law
+    assert all(abs(a - w) < 1e-12 for a, w in zip(day["close"], want)) and len(day["close"]) == 4
+    assert [r[4] for r in day["weeks"]] == [0.2, 0.3], day["weeks"]                            # weeks 1 and 2 paired
+    assert got["week"]["weekly"] and got["week"]["inBtc"] and got["week"]["close"] == [0.2, 0.3]
+    assert got["hourly"]["hourly"] and got["hourly"]["inBtc"] is False                         # hourly: dollars
+    assert not got["own"]["inBtc"] and got["own"]["ohlc"]                                      # Bitcoin in itself
+    assert not got["usd"]["inBtc"] and got["usd"]["ohlc"] and got["usd"]["close"][0] == 10.0
+    assert not got["missing"]["inBtc"] and got["missing"]["ohlc"]                              # no file: dollars
+    # The switch: on a coin with candles; pressed in Bitcoin, where the hourly spans are not offered.
+    assert 'data-cx-quote="BTC" aria-pressed="true"' in got["barBtc"].replace("\n", " ")
+    assert 'data-cx-range="1D"' not in got["barBtc"] and 'data-cx-range="1W"' not in got["barBtc"]
+    assert 'data-cx-range="1M"' in got["barBtc"]
+    assert 'data-cx-quote="BTC" aria-pressed="false"' in got["barUsd"] and 'data-cx-range="1D"' in got["barUsd"]
+    assert got["barsOthers"] == {"btc": False, "usdt": False, "wbtc": False, "bare": False}, got["barsOthers"]
+
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

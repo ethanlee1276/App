@@ -256,6 +256,8 @@ const CX = {
   cmp: null, cmpRange: "1Y", cmpChart: null,
   // The chart's candles (D daily, W weekly) and scale; the members' reads and reports; the search index.
   interval: "D", log: false, deep: null, index: null,
+  // The chart's quote: dollars, or Bitcoin (the pair the charting sites call ETH/BTC).
+  quote: "USD",
 };
 
 /* The members' half (cryptoreads.json, paid whole): every coin's read, the outlook and the day's report. Fetched when
@@ -990,6 +992,7 @@ const CX_GUIDE = [
   ["The chart", [
     ["Candles", "Each bar is a day (or a week): the body runs from the open to the close, the wicks to the high and low. Green closed higher, red lower."],
     ["Log scale", "Equal steps are equal percentages, so a move from $1 to $2 looks the same as one from $50,000 to $100,000 — the way to read a long history."],
+    ["Priced in Bitcoin (In BTC)", "The coin’s close each day divided by Bitcoin’s close that day — the pair traders call ETH/BTC or SOL/BTC. A rising line means the coin beat Bitcoin, a falling one that holding Bitcoin did better, whatever the dollar price did. Drawn as a line, and the indicators read that line."],
     ["Moving averages", "The 50- and 200-day simple averages: the price above a rising 200-day is the textbook uptrend. The Hull average weighs recent days more heavily to follow turns with less lag. The 200-week average is the long anchor (see the long view)."],
     ["Bollinger bands", "The 20-day average with bands two standard deviations either side. Narrow bands — a squeeze — have often come before a big move, in either direction."],
     ["RSI (14)", "Relative Strength Index, 0 to 100: the size of up days against down days over 14 days. Above 70 is stretched up, below 30 stretched down; strong trends can stay stretched for weeks."],
@@ -1873,17 +1876,19 @@ function cxAboutHTML(c) {
 /* The chart's controls: the candles (days or weeks), the scale, the span, and the indicators each interval offers. */
 function cxChartBarHTML(c) {
   const weekly = CX.interval === "W";
-  const ranges = weekly ? ["1Y", "2Y", "4Y", "ALL"] : ["1D", "1W", "1M", "3M", "1Y", "ALL"];
+  const inBtc = CX.quote === "BTC" && cxCanBtc(c);
+  const ranges = weekly ? ["1Y", "2Y", "4Y", "ALL"] : inBtc ? ["1M", "3M", "1Y", "ALL"] : ["1D", "1W", "1M", "3M", "1Y", "ALL"];
   const inds = weekly
     ? [["ma", "MA 20·50·200 weeks"], ["hma", "Hull 9"], ["band", "Bull band"], ["bb", "Bollinger"], ["vol", "Volume"], ["rsi", "RSI"], ["macd", "MACD"]]
     : [["ma", "MA 20·50·200"], ["hma", "Hull 9"], ["w200", "200-week MA"], ["bb", "Bollinger"], ["vol", "Volume"], ["rsi", "RSI"], ["macd", "MACD"]]
-      .concat(cxCalls(null, c) ? [["calls", "Read’s calls"]] : []);
+      .concat(cxCalls(null, c) && !inBtc ? [["calls", "Read’s calls"]] : []);
   // Bitcoin's own: the power law fitted to its closes (the long view's fair value), drawn over every day shown.
   if (c.id === "bitcoin") inds.push(["pl", "Power law"]);
   const btn = (attr, val, on, label, title = "") => `<button type="button" class="cx-rng${on ? " on" : ""}" ${attr}="${val}" aria-pressed="${on}"${title ? ` title="${escapeAttr(title)}"` : ""}>${label}</button>`;
   return `<div class="cx-ranges" role="group" aria-label="Candles and scale">
       ${btn("data-cx-interval", "D", !weekly, "Days", "A candle a day")}${btn("data-cx-interval", "W", weekly, "Weeks", "A candle a week, Monday to Sunday")}
-      ${btn("data-cx-log", "1", CX.log, "Log", "Log scale: the same move in percent is the same height")}</div>
+      ${btn("data-cx-log", "1", CX.log, "Log", "Log scale: the same move in percent is the same height")}${cxCanBtc(c)
+        ? btn("data-cx-quote", "BTC", inBtc, "In BTC", "Priced in Bitcoin: each close over Bitcoin’s close that day") : ""}</div>
     <div class="cx-ranges" role="group" aria-label="Chart range">${ranges.map((r) => btn("data-cx-range", r, CX.range === r, r)).join("")}</div>
     <div class="cx-inds" role="group" aria-label="Indicators">${inds.map(([k, l]) => `<button type="button" class="cx-ind${CX.ind[k] ? " on" : ""}"
       data-cx-ind="${k}" aria-pressed="${!!CX.ind[k]}">${l}</button>`).join("")}</div>`;
@@ -1920,6 +1925,12 @@ function cxWireCoin(host, d, c) {
       if (!ok.includes(CX.range)) CX.range = CX.interval === "W" ? "2Y" : "3M";
     } else if (b.dataset.cxLog) {
       CX.log = !CX.log;
+    } else if (b.dataset.cxQuote) {
+      CX.quote = CX.quote === "BTC" ? "USD" : "BTC";
+      if (CX.quote === "BTC" && (CX.range === "1D" || CX.range === "1W")) CX.range = "3M";
+      bar.innerHTML = cxChartBarHTML(c);
+      (CX.quote === "BTC" ? cxEnsureFile("bitcoin") : Promise.resolve()).then(() => cxDraw(host, c));
+      return;
     } else if (b.dataset.cxRange) {
       CX.range = b.dataset.cxRange;
     } else if (b.dataset.cxInd) {
@@ -1972,13 +1983,11 @@ async function cxLoadCoin(host, c) {
   if (!c.chart) {
     const box = host.querySelector("[data-cx-chart]");
     if (box) box.innerHTML = `<div class="cx-chart-wait">No daily candles for ${cxEsc(c.name)} yet: the site asks for a few coins’ candles each run, so this fills within the hour.</div>`;
-  } else if (!CX.file[c.id] || Date.now() - CX.file[c.id].at > 600000) {
-    try {
-      const res = await boardFetch(`data/crypto/${encodeURIComponent(c.id)}.json`, { cache: "no-cache" });
-      if (res.ok) CX.file[c.id] = { at: Date.now(), doc: await res.json() };
-    } catch (e) { /* the chart says so below */ }
+  } else {
+    await cxEnsureFile(c.id);                       // a file that did not come: the chart says so below
   }
   if (deepAsk) await deepAsk;
+  if (CX.quote === "BTC" && cxCanBtc(c)) await cxEnsureFile("bitcoin");
   if (state.cryptoCoin !== c.id) return;            // the reader moved on while it loaded
   const doc = CX.file[c.id] && CX.file[c.id].doc;
   const fill = (sel, html) => { const el = host.querySelector(sel); if (el) el.innerHTML = html; };
@@ -2002,7 +2011,53 @@ function cxPowerLaw(pl, t, k) {
 
 /* The series a range shows: daily candles for a month and up (indicators worked out over the whole history first,
    so a 200-day line starts where it should), the hourly seven-day line for a day or a week. */
+/* A coin priced in Bitcoin: each candle's close over Bitcoin's close on the same UTC day (weekly candles: the same
+   week, both keyed by their Monday), paired by the day itself, so a day either coin is missing is left out rather
+   than slid against the next. A line, not candles: the two coins' highs and lows came at different moments, so
+   their ratio has no true high or low. The coin's own volume is kept. */
+function cxInBtc(rows, btcRows) {
+  const day = (t) => Math.floor(t / 86400);
+  const btc = new Map((btcRows || []).filter((r) => r[4] > 0).map((r) => [day(r[0]), r[4]]));
+  const out = [];
+  for (const r of rows || []) {
+    const b = btc.get(day(r[0]));
+    if (!(b > 0) || !(r[4] > 0)) continue;
+    const v = r[4] / b;
+    out.push([r[0], v, v, v, v, r[5]]);
+  }
+  return out;
+}
+
+/* Which coins can be priced in Bitcoin: a listed coin with candles of its own — not Bitcoin, a dollar coin or a
+   wrapped coin (each is a constant against Bitcoin or against the dollar). */
+function cxCanBtc(c) {
+  return !!(c && c.id !== "bitcoin" && c.kind === "coin" && c.chart && !c.offList);
+}
+
+/* A coin's file with its daily and weekly closes priced in Bitcoin; no power law (Bitcoin's own). */
+function cxBtcDoc(doc, btcDoc) {
+  if (!doc || !btcDoc || !(btcDoc.daily || []).length) return null;
+  return Object.assign({}, doc, { daily: cxInBtc(doc.daily, btcDoc.daily), weekly: cxInBtc(doc.weekly, btcDoc.weekly),
+    ohlc: false, cycle: null, inBtc: true });
+}
+
+/* A coin's file, fetched once and kept ten minutes (Bitcoin's, for a chart priced in it). */
+async function cxEnsureFile(id) {
+  if (CX.file[id] && Date.now() - CX.file[id].at <= 600000) return CX.file[id].doc;
+  try {
+    const res = await boardFetch(`data/crypto/${encodeURIComponent(id)}.json`, { cache: "no-cache" });
+    if (res.ok) CX.file[id] = { at: Date.now(), doc: await res.json() };
+  } catch (e) { /* the chart's note says it stayed in dollars */ }
+  return CX.file[id] ? CX.file[id].doc : null;
+}
+
 function cxSeries(doc, c, range) {
+  // Priced in Bitcoin: the daily or weekly closes over Bitcoin's (the hourly spans have no pair: they stay in dollars).
+  if (CX.quote === "BTC" && cxCanBtc(c) && range !== "1D" && range !== "1W") {
+    const paired = cxBtcDoc(doc, CX.file.bitcoin && CX.file.bitcoin.doc);
+    if (paired) doc = paired;
+  }
+  const inBtc = !!(doc && doc.inBtc);
   if (range === "1D" || range === "1W") {
     const pts = (doc && doc.spark7 && doc.spark7.length ? doc.spark7 : c.spark) || [];
     const end = (doc && doc.spark_end) || c.updated || Math.floor(Date.now() / 1000);
@@ -2014,7 +2069,7 @@ function cxSeries(doc, c, range) {
       t = t.slice(Math.max(0, from));
       v = v.slice(Math.max(0, from));
     }
-    return { hourly: true, t, close: v };
+    return { hourly: true, t, close: v, inBtc };
   }
   // Weekly candles: the whole history (the 200-week line needs four years of them), spans of one to four years.
   const pl = doc && doc.cycle && doc.cycle.power_law && doc.cycle.power_law.fit ? doc.cycle.power_law : null;
@@ -2022,13 +2077,13 @@ function cxSeries(doc, c, range) {
     const weeks = (doc && doc.weekly) || [];
     const n = { "1Y": 52, "2Y": 104, "4Y": 208, ALL: weeks.length }[range] || 104;
     return { hourly: false, weekly: true, daily: weeks, t: weeks.map((r) => r[0]), close: weeks.map((r) => r[4]),
-      from: Math.max(0, weeks.length - n), ohlc: !!(doc && doc.ohlc), pl };
+      from: Math.max(0, weeks.length - n), ohlc: !!(doc && doc.ohlc), pl, inBtc };
   }
   const daily = (doc && doc.daily) || [];
   const t = daily.map((r) => r[0]), close = daily.map((r) => r[4]);
   const n = { "1M": 30, "3M": 90, "1Y": 365, ALL: daily.length }[range] || 90;
   return { hourly: false, daily, t, close, from: Math.max(0, daily.length - n), ohlc: !!(doc && doc.ohlc),
-    weeks: (doc && doc.weekly) || [], pl };
+    weeks: (doc && doc.weekly) || [], pl, inBtc };
 }
 
 /* A weekly line drawn on daily candles: each day takes its own week's value (weeks start on Monday, UTC), so the
@@ -2049,7 +2104,7 @@ async function cxDraw(host, c) {
   const doc = CX.file[c.id] && CX.file[c.id].doc;
   const s = cxSeries(doc, c, CX.range);
   const hist = cxCalls(CX.board, c);
-  s.calls = hist ? hist.calls : null;
+  s.calls = hist && !s.inBtc ? hist.calls : null;
   if ((s.close || []).length < 2) {
     if (s.hourly || !c.chart) {
       box.innerHTML = `<div class="cx-chart-wait">No price line for this range yet.</div>`;
@@ -2060,9 +2115,13 @@ async function cxDraw(host, c) {
   }
   const src = doc && doc.source ? `Candles: ${cxEsc(doc.source)}${doc.ohlc ? "" : " daily closes (no open, high or low, so a line)"}` : "";
   const unit = s.weekly ? "weeks" : "days";
+  const one = s.weekly ? "week" : "day";
+  const quote = s.inBtc
+    ? `Priced in Bitcoin: each ${one}’s close over Bitcoin’s close that ${one}, ${s.close.length.toLocaleString("en-US")} ${unit} paired, drawn as a line (the two coins’ highs and lows came at different moments). A rising line is ${cxEsc(c.sym)} beating Bitcoin`
+    : CX.quote === "BTC" && cxCanBtc(c) && !s.hourly ? "Bitcoin’s candles did not load, so this is in dollars" : "";
   if (note) note.innerHTML = s.hourly
     ? `Hourly prices over the last ${CX.range === "1D" ? "day" : "week"} (CoinGecko). The indicators read daily candles: pick 1M or longer to see them.`
-    : `${src}. ${s.weekly ? "Weekly candles, Monday to Sunday (UTC). " : ""}Indicators at their textbook settings: moving averages 20, 50 and 200 ${unit}, Hull 9, Bollinger 20 × 2, RSI 14, MACD 12/26/9${s.weekly ? "; the bull-market band is the 20-week simple and 21-week exponential averages" : "; the 200-week average from the weekly closes"}${CX.log ? ". Log scale" : ""}.`;
+    : `${quote || src}. ${s.weekly ? "Weekly candles, Monday to Sunday (UTC). " : ""}Indicators at their textbook settings: moving averages 20, 50 and 200 ${unit}, Hull 9, Bollinger 20 × 2, RSI 14, MACD 12/26/9${s.weekly ? "; the bull-market band is the 20-week simple and 21-week exponential averages" : "; the 200-week average from the weekly closes"}${CX.log ? ". Log scale" : ""}.`;
   const ec = typeof loadECharts === "function" ? await loadECharts() : null;
   if (!ec) { box.innerHTML = cxSvgChart(s); return; }
   if (CX.chart) { try { CX.chart.dispose(); } catch (e) {} CX.chart = null; }
@@ -2166,7 +2225,7 @@ function cxOption(ec, s) {
       data: sl(s.daily).map((r) => [r[1], r[4], r[3], r[2]]),
       itemStyle: { color: up, color0: down, borderColor: up, borderColor0: down } });
   } else {
-    series.push({ type: "line", name: "Price", xAxisIndex: pi, yAxisIndex: pi, data: sl(cl), showSymbol: false,
+    series.push({ type: "line", name: s.inBtc ? "Price in BTC" : "Price", xAxisIndex: pi, yAxisIndex: pi, data: sl(cl), showSymbol: false,
       lineStyle: { width: 2, color: text } });
   }
   const line = (name, data, color, idx = pi, dashed = false) => series.push({ type: "line", name, data, xAxisIndex: idx,
