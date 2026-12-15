@@ -395,6 +395,7 @@ function cxMarketHTML(d) {
       <h2 class="cx-title">Crypto market</h2>
       <div class="cx-stats">${tiles}${fngTile}${altTile}${trendTile}</div>
     </div>
+    ${cxMarketReportHTML(d)}
     ${cxStripHTML("Today’s most traded", cxMostTraded(d))}
     ${cxStripHTML("Top movers", cxTopMovers(d))}
     <div class="cx-bar">
@@ -412,6 +413,45 @@ function cxMarketHTML(d) {
     ${rec ? `<div class="cx-record-line">${rec}</div>` : ""}
     ${cxNewsHTML((d.news || []).slice(0, 8), "Latest headlines", true)}
     ${cxFootHTML(d)}`;
+}
+
+/* THE MARKET'S DAY (the owner's "game report", for the whole market): where the market stands — its fear or greed,
+   Bitcoin's trend, whose season it is — how many coins rate bullish or bearish on the indicator board and moved up
+   or down today, and, for members, which coins the daily reports lean on for the week ahead. Every line counts
+   what the page already holds; nothing here is a new number. */
+function cxMarketReportHTML(d) {
+  const coins = (d.coins || []).filter((c) => c.kind === "coin");
+  if (coins.length < 10) return "";
+  const m = d.market || {};
+  const fng = (d.fng || []).slice(-1)[0];
+  const parts = [];
+  if (m.btc_up != null) parts.push(`Bitcoin ${m.btc_up ? "above" : "below"} its 200-day average`);
+  if (fng) parts.push(`Fear &amp; Greed ${fng.value} (${cxEsc(fng.label)})`);
+  if (m.altseason) parts.push(`${cxEsc(m.altseason.label)} (altcoin index ${m.altseason.index})`);
+  const bull = coins.filter((c) => /bullish/i.test(c.tech || "")).length;
+  const bear = coins.filter((c) => /bearish/i.test(c.tech || "")).length;
+  const rated = coins.filter((c) => c.tech).length;
+  const up = coins.filter((c) => c.chg_24h > 0).length, down = coins.filter((c) => c.chg_24h < 0).length;
+  const reads = d.reads || {};
+  const by = new Map(coins.map((c) => [c.id, c]));
+  const leaning = (way) => Object.entries(reads).filter(([id, r]) => r.o7 === way && by.has(id))
+    .sort(([, a], [, b]) => (way === "up" ? b.o["7"] - a.o["7"] : a.o["7"] - b.o["7"]))
+    .map(([id]) => by.get(id));
+  const names = (list) => list.slice(0, 5).map((c) => `<a href="#crypto/${encodeURIComponent(c.id)}">${cxEsc(c.name)}</a>`).join(", ");
+  const ups = leaning("up"), downs = leaning("down");
+  const members = Object.keys(reads).length
+    ? `<li>${ups.length || downs.length
+        ? `The week ahead: the daily reports lean higher on ${ups.length} coin${ups.length === 1 ? "" : "s"}${ups.length ? ` (${names(ups)})` : ""} and lower on ${downs.length}${downs.length ? ` (${names(downs)})` : ""}; every other coin’s week is about the usual.`
+        : "The week ahead: no coin’s daily report leans either way — every week reads about the usual."}</li>`
+    : d.locked && d.locked.reads ? `<li class="cx-note">Members see which coins the daily reports lean on for the week ahead.</li>` : "";
+  return `<section class="card cx-mreport" aria-label="The market today">
+    <h3 class="cx-h3">The market today</h3>
+    ${parts.length ? `<p class="cx-mreport-head">${parts.join(" · ")}</p>` : ""}
+    <ul class="cx-report-lines">
+      ${rated ? `<li>The indicator board rates ${bull} of ${rated} coins bullish and ${bear} bearish.</li>` : ""}
+      <li>Over the last day ${up} coins rose and ${down} fell.</li>
+      ${members}
+    </ul></section>`;
 }
 
 /* The rows a list shows. Gainers and losers are the top 25 either way over the day, real coins only: a dollar coin

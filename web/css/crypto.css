@@ -376,3 +376,8 @@ p.cx-more-coins { margin: 10px 12px; }
 .cx-addr code { font-size: var(--fs-xs); color: var(--text-dim); word-break: break-all; white-space: normal; }
 .cx-about-links { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; font-size: var(--fs-sm); }
 .cx-about-links a { color: var(--text); font-weight: 600; }
+
+/* The market's day, above the strips. */
+.cx-mreport { margin: 12px 0 4px; }
+.cx-mreport-head { font-size: var(--fs-md); font-weight: 700; margin: 0 0 8px; color: var(--text); }
+.cx-mreport a { color: var(--text); font-weight: 600; }
