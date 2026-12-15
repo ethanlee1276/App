@@ -1476,3 +1476,10 @@ possible ... the most advanced crypto guide and tool possible".
   standard errors no reliable edge, whichever way it leans. The Performance columns carry each coin's three weeks
   (sortable, the top and bottom fifths marked) and a coin's How it moves card its place among the list. The coins
   are today's list, so the past leans toward coins that lasted; the page says so.
+* The range ahead on every coin's chart (members). The daily outlook already said where the price ended half the
+  time and nine times in ten a day, a week and a month after days set up like today; the chart now draws those
+  ranges forward from the close the outlook read — two shaded bands and a dashed middle line, straight in log price
+  between the horizons — with the days ahead added to every pane's axis so the volume and RSI panes stay lined up.
+  The tooltip over a day ahead says the middle and both ranges in dollars; the note under the chart says how often
+  the live record has seen the ranges hold (the record began 16 December, so it says so until enough are graded).
+  Daily candles in dollars only; a toggle turns it off; free readers see the chart as before.

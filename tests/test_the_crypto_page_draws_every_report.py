@@ -497,6 +497,79 @@ process.stdout.write(JSON.stringify({{
     assert got["ticks"] == ["116,851", "2.46", "0.0000123"], got["ticks"]
 
 
+def test_the_range_ahead_draws_the_outlooks_own_ranges_forward():
+    """The range ahead (members): the daily outlook's own ranges a day, a week and a month on (engine/cryptooutlook),
+    drawn forward from the close it read — every bound at that close on day 0, each horizon's bounds exactly the
+    outlook's, straight in log price between them; the days past the last candle join every pane's axis; the bands
+    stack from their lows and stay out of the tooltip, whose middle line says the ranges in dollars; off, no cone and
+    no extra days; on daily candles in dollars only, and its toggle only where the member's outlook carries ranges."""
+    node = shutil.which("node")
+    if not node:
+        return
+    outlook = _engine_docs()[4]
+    assert outlook and all(outlook["h"][h].get("lo90") for h in ("1", "7", "30")), outlook
+    day0 = int(outlook["as_of"])
+    rows = [[day0 + k * DAY, 100.0, 101.0, 99.0, 100.0 + k / 10, 5.0] for k in range(-38, 2)]    # to the day after
+    src = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    page = STUBS.replace("const window = undefined, document = undefined;",
+                         "const window = undefined, document = { documentElement: {} };\n"
+                         "const getComputedStyle = () => ({ getPropertyValue: () => \"\" });")
+    calls = f"""
+const o = {json.dumps(outlook)}, rows = {json.dumps(rows)};
+const c = {{ id: "c1", sym: "EVL", name: "Evil", kind: "coin", price: 1, chart: true }};
+CX.deep = {{ doc: {{ reads: {{ c1: {{ outlook: o }} }} }} }};
+CX.ind = {{ vol: true, rsi: false, macd: false, ahead: true }}; CX.range = "1M"; CX.log = false; CX.interval = "D"; CX.quote = "USD";
+const doc = {{ daily: rows, weekly: [], ohlc: true }};
+const s = cxSeries(doc, c, "1M");
+const opt = cxOption({{ graphic: {{}} }}, s);
+const names = opt.series.map((x) => x.name);
+const bands = opt.series.filter((x) => /^Range ahead/.test(x.name)).map((x) => ({{ name: x.name, stack: x.stack || null,
+  last: x.data[x.data.length - 1], area: !!x.areaStyle }}));
+const mid = opt.series.find((x) => x.name === "Range ahead");
+const tip = opt.tooltip.formatter(opt.series.filter((x) => /^Range ahead/.test(x.name)).map((x) => ({{
+  seriesName: x.name, seriesType: "line", marker: "", value: x.data[x.data.length - 1] && x.data[x.data.length - 1].value !== undefined
+    ? x.data[x.data.length - 1].value : x.data[x.data.length - 1], data: x.data[x.data.length - 1], axisValueLabel: "the last day" }})));
+CX.ind.ahead = false; const off = cxOption({{ graphic: {{}} }}, s);
+const bar = cxChartBarHTML(c);
+CX.interval = "W"; const weeklyBar = cxChartBarHTML(c); CX.interval = "D";
+CX.deep = {{ doc: {{ reads: {{ c1: {{ outlook: {{ as_of: o.as_of, price: o.price, h: {{ "365": {{ p: 0.5 }} }} }} }} }} }} }};
+const bareBar = cxChartBarHTML(c), bareSeries = cxSeries(doc, c, "1M").ahead;
+process.stdout.write(JSON.stringify({{ cone: s.ahead, axes: opt.xAxis.map((x) => x.data.length), offAxes: off.xAxis.map((x) => x.data.length),
+  names, offNames: off.series.map((x) => x.name), bands, mid: mid.data.filter((v) => v != null), tip, bar, weeklyBar, bareBar,
+  bareSeries, none: cxAhead(null) }}));
+"""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "h.js"
+        f.write_text(page + src + "\n;" + calls, encoding="utf-8")
+        out = subprocess.run([node, str(f)], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    got = json.loads(out.stdout)
+    cone = got["cone"]
+    assert len(cone) == 31 and cone[0] == [day0] + [outlook["price"]] * 5
+    for h in (1, 7, 30):
+        r = outlook["h"][str(h)]
+        want = [r["lo90"], r["lo50"], r["mid"], r["hi50"], r["hi90"]]
+        assert cone[h][0] == day0 + h * DAY and all(abs(a / b - 1) < 1e-9 for a, b in zip(cone[h][1:], want)), (h, cone[h])
+    b1, b7 = cone[1], cone[7]
+    for k in range(1, 6):                                           # day 4: halfway from day 1 to day 7, in log price
+        assert abs(math.log(cone[4][k]) - (math.log(b1[k]) + 0.5 * (math.log(b7[k]) - math.log(b1[k])))) < 1e-9
+    # The axis: the month's 30 days, then the 29 cone days past the last candle (the day after the close read), on
+    # every pane; off, the month alone.
+    assert got["axes"] == [59, 59] and got["offAxes"] == [30, 30]
+    assert not [n for n in got["offNames"] if n.startswith("Range ahead")]
+    bands = {b["name"]: b for b in got["bands"]}
+    r30 = outlook["h"]["30"]
+    assert bands["Range ahead 90% ·"]["stack"] == bands["Range ahead 90%"]["stack"] == "Range ahead 90%"
+    assert abs(bands["Range ahead 90% ·"]["last"] - r30["lo90"]) < 1e-6 and bands["Range ahead 90%"]["area"]
+    assert abs(bands["Range ahead 90%"]["last"] - (r30["hi90"] - r30["lo90"])) < 1e-6
+    assert abs(bands["Range ahead 50%"]["last"] - (r30["hi50"] - r30["lo50"])) < 1e-6
+    assert len(got["mid"]) == 31 and abs(got["mid"][-1]["value"] - r30["mid"]) < 1e-6
+    tip = got["tip"]
+    assert "Range ahead <b>middle " in tip and "nine in ten" in tip and "Range ahead 90%" not in tip and "Range ahead 50%" not in tip
+    assert 'data-cx-ind="ahead"' in got["bar"] and 'data-cx-ind="ahead"' not in got["weeklyBar"]
+    assert 'data-cx-ind="ahead"' not in got["bareBar"] and got["bareSeries"] is None and got["none"] is None
+
+
 def test_holdings_add_up_at_todays_prices_and_stay_in_this_browser():
     """The Watchlist's holdings: each line at today's price, the day's move in dollars from the 24-hour change, the
     gain or loss only where a price paid was given, coins off the list (or priced at nothing) left out; the names

@@ -248,7 +248,7 @@ function cxSpark(pts, w = 120, h = 36) {
 const CX_WATCH_KEY = "qb_crypto_watch";
 const CX = {
   board: null, file: {}, tab: "all", sort: { key: "rank", dir: 1 }, q: "", range: "3M",
-  ind: { ma: true, bb: false, vol: true, rsi: true, macd: false, calls: true, hma: false, w200: true, band: false },
+  ind: { ma: true, bb: false, vol: true, rsi: true, macd: false, calls: true, hma: false, w200: true, band: false, ahead: true },
   chart: null, polled: 0,
   // The screener (the owner: "look at TradingView ... how those lists work"): which columns, and the filters.
   view: "overview", net: "", sector: "", cap: "", techf: "", sig: "", moodf: "",
@@ -1070,6 +1070,7 @@ const CX_GUIDE = [
     ["Candles", "Each bar is a day (or a week): the body runs from the open to the close, the wicks to the high and low. Green closed higher, red lower."],
     ["Log scale", "Equal steps are equal percentages, so a move from $1 to $2 looks the same as one from $50,000 to $100,000 — the way to read a long history."],
     ["Priced in Bitcoin (In BTC)", "The coin’s close each day divided by Bitcoin’s close that day — the pair traders call ETH/BTC or SOL/BTC. A rising line means the coin beat Bitcoin, a falling one that holding Bitcoin did better, whatever the dollar price did. Drawn as a line, and the indicators read that line."],
+    ["Range ahead (members)", "The daily outlook’s own ranges drawn forward from the last close it read: a day, a week and a month on, the inner band is where half the past days set up like today ended and the outer where nine in ten did, sized to the coin’s own recent swings; the dashed line is the middle. Every day’s ranges are logged and graded as each horizon passes, and the note under the chart says how often they have held."],
     ["Moving averages", "The 50- and 200-day simple averages: the price above a rising 200-day is the textbook uptrend. The Hull average weighs recent days more heavily to follow turns with less lag. The 200-week average is the long anchor (see the long view)."],
     ["Bollinger bands", "The 20-day average with bands two standard deviations either side. Narrow bands — a squeeze — have often come before a big move, in either direction."],
     ["RSI (14)", "Relative Strength Index, 0 to 100: the size of up days against down days over 14 days. Above 70 is stretched up, below 30 stretched down; strong trends can stay stretched for weeks."],
@@ -2307,6 +2308,9 @@ function cxChartBarHTML(c) {
       .concat(cxCalls(null, c) && !inBtc ? [["calls", "Read’s calls"]] : []);
   // Bitcoin's own: the power law fitted to its closes (the long view's fair value), drawn over every day shown.
   if (c.id === "bitcoin") inds.push(["pl", "Power law"]);
+  // A member's own: the daily outlook's ranges drawn forward from the last close it read (daily candles, in dollars).
+  const deep = cxDeepRead(c);
+  if (!weekly && !inBtc && deep && cxAhead(deep.outlook)) inds.push(["ahead", "Range ahead"]);
   const btn = (attr, val, on, label, title = "") => `<button type="button" class="cx-rng${on ? " on" : ""}" ${attr}="${val}" aria-pressed="${on}"${title ? ` title="${escapeAttr(title)}"` : ""}>${label}</button>`;
   return `<div class="cx-ranges" role="group" aria-label="Candles and scale">
       ${btn("data-cx-interval", "D", !weekly, "Days", "A candle a day")}${btn("data-cx-interval", "W", weekly, "Weeks", "A candle a week, Monday to Sunday")}
@@ -2532,8 +2536,32 @@ function cxSeries(doc, c, range) {
   const daily = (doc && doc.daily) || [];
   const t = daily.map((r) => r[0]), close = daily.map((r) => r[4]);
   const n = { "1M": 30, "3M": 90, "1Y": 365, ALL: daily.length }[range] || 90;
+  const deep = inBtc ? null : cxDeepRead(c);
   return { hourly: false, daily, t, close, from: Math.max(0, daily.length - n), ohlc: !!(doc && doc.ohlc),
-    weeks: (doc && doc.weekly) || [], pl, inBtc };
+    weeks: (doc && doc.weekly) || [], pl, inBtc, ahead: deep ? cxAhead(deep.outlook) : null };
+}
+
+/* THE RANGE AHEAD (members): the daily outlook's own ranges a day, a week and a month on — half the past days set up
+   like today ended inside the inner band, nine in ten inside the outer — drawn forward from the close it read. Between
+   the horizons each bound runs straight in log price. [[t, lo90, lo50, mid, hi50, hi90]] a day from the close read
+   (day 0, every bound at that close) to the furthest horizon with a range; null without two horizons to draw. */
+function cxAhead(o) {
+  if (!o || !o.h || !(o.price > 0) || o.as_of == null) return null;
+  const pts = [[0, o.price, o.price, o.price, o.price, o.price]];
+  for (const h of ["1", "7", "30"]) {
+    const r = o.h[h];
+    if (r && [r.lo90, r.lo50, r.hi50, r.hi90].every((v) => v > 0)) pts.push([Number(h), r.lo90, r.lo50, r.mid > 0 ? r.mid : null, r.hi50, r.hi90]);
+  }
+  if (pts.length < 2) return null;
+  const out = [];
+  for (let d = 0, k = 1; d <= pts[pts.length - 1][0]; d += 1) {
+    while (pts[k][0] < d) k += 1;
+    const a = pts[k - 1], b = pts[k];
+    const f = (d - a[0]) / (b[0] - a[0]);
+    out.push([o.as_of + d * 86400].concat([1, 2, 3, 4, 5].map((i) => (a[i] > 0 && b[i] > 0
+      ? Math.exp(Math.log(a[i]) + f * (Math.log(b[i]) - Math.log(a[i]))) : null))));
+  }
+  return out;
 }
 
 /* A weekly line drawn on daily candles: each day takes its own week's value (weeks start on Monday, UTC), so the
@@ -2572,6 +2600,15 @@ async function cxDraw(host, c) {
   if (note) note.innerHTML = s.hourly
     ? `Hourly prices over the last ${CX.range === "1D" ? "day" : "week"} (CoinGecko). The indicators read daily candles: pick 1M or longer to see them.`
     : `${quote || src}. ${s.weekly ? "Weekly candles, Monday to Sunday (UTC). " : ""}Indicators at their textbook settings: moving averages 20, 50 and 200 ${unit}, Hull 9, Bollinger 20 × 2, RSI 14, MACD 12/26/9${s.weekly ? "; the bull-market band is the 20-week simple and 21-week exponential averages" : "; the 200-week average from the weekly closes"}${CX.log ? ". Log scale" : ""}.`;
+  if (note && !s.hourly && !s.weekly && CX.ind.ahead && s.ahead) {
+    const lr = ((CX.board && CX.board.live_record) || {}).by_h || {};
+    const held = ["7", "30"].map((h) => lr[h] && lr[h].held50 != null && lr[h].held90 != null
+      ? `${h === "7" ? "a week" : "a month"} on, ${Math.round(lr[h].held50 * 100)}% and ${Math.round(lr[h].held90 * 100)}% over ${lr[h].n.toLocaleString("en-US")} graded`
+      : "").filter(Boolean);
+    note.innerHTML += ` The shaded cone is the daily outlook’s range ahead, a day, a week and a month on: half the past days
+      set up like today ended inside the inner band, nine in ten inside the outer (the dashed line is the middle). The live
+      record grades it as each horizon passes${held.length ? ` — held so far: ${held.join("; ")}` : " — too few graded yet to say how it holds"}.`;
+  }
   const ec = typeof loadECharts === "function" ? await loadECharts() : null;
   if (!ec) { box.innerHTML = cxSvgChart(s); return; }
   if (CX.chart) { try { CX.chart.dispose(); } catch (e) {} CX.chart = null; }
@@ -2606,13 +2643,14 @@ function cxOption(ec, s) {
   const priceTick = (v) => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("en-US") : Math.abs(v) >= 1 ? v.toFixed(2) : Number(v.toPrecision(3)).toString());
   const compact = (v) => (Math.abs(v) >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1)}M`
     : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : Math.abs(v) >= 1 ? String(Math.round(v * 100) / 100) : v.toPrecision(2));
+  const quiet = new Set();                        // series the tooltip leaves out (a band's stacked parts)
   const base = { animation: false, textStyle: { fontFamily: font, color: mute },
     /* One tooltip for every pane: the day, then a line a series — the candle as open, high, low and close, a call
        as what the read said and how the week went. ECharts' own lists each pane apart under its own date. */
     tooltip: { trigger: "axis", confine: true, axisPointer: { type: "cross", link: [{ xAxisIndex: "all" }] },
       backgroundColor: tok("--panel-2", "#22201d"), borderColor: grid, textStyle: { color: text, fontSize: 12 },
       formatter: (params) => {
-        const list = (Array.isArray(params) ? params : [params]).filter((p) => p && p.value != null);
+        const list = (Array.isArray(params) ? params : [params]).filter((p) => p && p.value != null && !quiet.has(p.seriesName));
         if (!list.length) return "";
         const num = (v) => (v == null || !isFinite(v) ? "—" : Math.abs(v) >= 1
           ? Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 }) : Number(v).toPrecision(4));
@@ -2622,7 +2660,7 @@ function cxOption(ec, s) {
           if (p.seriesType === "candlestick") {
             const [o, c2, l, h] = (Array.isArray(v) ? v : []).slice(-4);
             shown = `O ${num(o)} · H ${num(h)} · L ${num(l)} · C ${num(c2)}`;
-          } else if (p.seriesType === "scatter") {
+          } else if (p.seriesType === "scatter" || (p.data && p.data.cxTip)) {
             shown = (p.data && p.data.cxTip) || "";
           } else {
             shown = num(Array.isArray(v) ? v[v.length - 1] : (v && typeof v === "object" ? v.value : v));
@@ -2644,7 +2682,12 @@ function cxOption(ec, s) {
         areaStyle: { color: new ec.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: col + "55" }, { offset: 1, color: col + "00" }]) } }],
     });
   }
-  const from = s.from, cl = s.close, t = s.t.slice(from).map(label);
+  const from = s.from, cl = s.close;
+  // The range ahead's days past the last candle join every pane's axis, so the panes stay lined up under it.
+  const ahead = !s.weekly && CX.ind.ahead && s.ahead ? s.ahead : null;
+  const lastT = s.t[s.t.length - 1];
+  const future = ahead ? ahead.filter((r) => r[0] > lastT).map((r) => r[0]) : [];
+  const t = s.t.slice(from).concat(future).map(label);
   const sl = (arr) => arr.slice(from);
   const panes = ["price"].concat(CX.ind.vol ? ["vol"] : [], CX.ind.rsi ? ["rsi"] : [], CX.ind.macd ? ["macd"] : []);
   const extra = panes.length - 1;
@@ -2705,6 +2748,34 @@ function cxOption(ec, s) {
     line("Bollinger upper", sl(b.up), mute, pi, true);
     line("Bollinger mid", sl(b.mid), mute, pi, true);
     line("Bollinger lower", sl(b.lo), mute, pi, true);
+  }
+  if (ahead) {
+    const at = new Map(s.t.concat(future).map((tt, j) => [tt, j - from]));
+    const col = (k) => {
+      const a = new Array(t.length).fill(null);
+      for (const r of ahead) {
+        const j = at.get(r[0]);
+        if (j != null && j >= 0 && r[k] != null) a[j] = r[k];
+      }
+      return a;
+    };
+    const lo90 = col(1), lo50 = col(2), mid = col(3), hi50 = col(4), hi90 = col(5);
+    const brand = tok("--brand", "#f2a93b");
+    const band = (name, lo, hi, alpha) => {
+      quiet.add(`${name} ·`).add(name);
+      series.push({ type: "line", name: `${name} ·`, data: lo, stack: name, xAxisIndex: pi, yAxisIndex: pi, showSymbol: false,
+        silent: true, lineStyle: { opacity: 0 }, z: 1 });
+      series.push({ type: "line", name, stack: name, xAxisIndex: pi, yAxisIndex: pi, showSymbol: false, silent: true,
+        data: hi.map((v, j) => (v == null || lo[j] == null ? null : v - lo[j])), lineStyle: { opacity: 0 },
+        areaStyle: { color: brand + alpha }, z: 1 });
+    };
+    band("Range ahead 90%", lo90, hi90, "22");
+    band("Range ahead 50%", lo50, hi50, "44");
+    const usd = (v) => cxUsd(v);
+    series.push({ type: "line", name: "Range ahead", xAxisIndex: pi, yAxisIndex: pi, showSymbol: false, z: 2,
+      lineStyle: { width: 1.3, color: brand, type: "dashed" },
+      data: mid.map((v, j) => (v == null ? null : { value: v,
+        cxTip: `middle ${usd(v)} · half the time ${usd(lo50[j])}–${usd(hi50[j])} · nine in ten ${usd(lo90[j])}–${usd(hi90[j])}` })) });
   }
   if (CX.ind.calls && s.calls && !s.weekly) {
     const at = new Map(s.t.map((t, j) => [t, j]));
