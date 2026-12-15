@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from engine import maintenance  # noqa: E402
+from _no_children import no_children, watch_popen  # noqa: E402
 
 
 def _stub(mp, calls, ingest_ok=True):
@@ -33,6 +34,9 @@ def _stub(mp, calls, ingest_ok=True):
     mp.setattr(db, "connect", lambda path=None: None)
     mp.setattr(maintenance, "_wnba_day", None)
     mp.setattr(maintenance, "_maybe_harvest", lambda day, log, **k: calls.append("harvest"))
+    # No weekly child starts from here (tests/_no_children.py): in a fresh checkout these chores started the real
+    # bug scan, the quarterbacks' re-read and the Sim Games maps.
+    no_children(mp)
 
 
 def test_a_second_runner_returns_at_once(mp):
@@ -49,6 +53,16 @@ def test_a_second_runner_returns_at_once(mp):
         maintenance._release(held)
     assert maintenance.run_if_due(harvest=True, log=logs.append, state_path=state,
                                   today=dt.date(2026, 7, 25)) is True
+
+
+def test_the_chores_here_start_no_process(mp):
+    """A chores run in this file asks for the weekly children and starts none (`_stub`, 15 December 2026)."""
+    started = watch_popen(mp)
+    _stub(mp, [])
+    state = Path(tempfile.mkdtemp()) / "m.json"
+    assert maintenance.run_if_due(harvest=True, log=lambda *_: None, state_path=state,
+                                  today=dt.date(2026, 7, 25)) is True
+    assert started == [], f"a chore started {started}"
 
 
 def test_a_failed_ingest_reruns_the_chores_but_never_the_harvest(mp):
