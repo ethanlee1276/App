@@ -1420,3 +1420,7 @@ possible ... the most advanced crypto guide and tool possible".
   The Watchlist then keeps every held coin and adds them up at the list's prices — what they are worth now, the
   day's move in dollars (from each coin's 24-hour change), and the gain or loss, claimed only on coins given a
   price paid. Nothing is sent to the site; a bad copy in the browser's storage reads as no holdings.
+* Fixed (live since the first crypto page): on a phone, a coin's direction read ran its longer reasons past the
+  card's edge, where they were cut off — four of six lines on every coin page at 390 pixels. The colours that keep
+  a move like "↗ 2.41%" on one line were set on each whole reason; the reasons wrap again. Every crypto view was
+  then swept at 390 and 320 pixels for any other text past the screen: none.

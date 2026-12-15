@@ -169,8 +169,9 @@
 .cx-read-label { display: block; font-size: var(--fs-lg); }
 .cx-read-sub { color: var(--text-mute); font-size: var(--fs-sm); }
 .cx-reasons { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+/* A reason wears its colour on the whole line, and the colours keep a move unbroken (nowrap): the line wraps again. */
 .cx-reasons li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 8px; font-size: var(--fs-sm); line-height: var(--lh-snug);
-  font-weight: 500; }
+  font-weight: 500; white-space: normal; }
 .cx-reasons li > span:nth-child(2) { color: var(--text-dim); }
 .cx-caution { color: var(--warn); font-size: var(--fs-sm); margin: 10px 0 0; display: flex; gap: 6px; align-items: flex-start; }
 .cx-band { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--panel-2); display: grid; gap: 2px; }
