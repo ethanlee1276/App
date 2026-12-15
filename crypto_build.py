@@ -38,6 +38,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from engine import cryptocycle as Y                                   # noqa: E402
+from engine import cryptomood as MD                                   # noqa: E402
 from engine import cryptooutlook as O                                 # noqa: E402
 from engine import cryptoread as R                                    # noqa: E402
 from engine import cryptoreport as P                                  # noqa: E402
@@ -386,6 +387,21 @@ def tables_for(stores: dict, kinds: dict, now: float) -> tuple:
     return tables, rec
 
 
+def mood_record_for(stores: dict, kinds: dict, now: float) -> dict:
+    """What followed each band of the coins' own Fear & Greed, 7 and 30 days on, pooled over every coin's complete
+    history (engine/cryptomood.record) — worked out once a UTC day and when the history held moves on, and kept."""
+    path = STATE_DIR / "moodrecord.json"
+    key = hashlib.sha1(json.dumps([_today(now), _history_key(stores, kinds)]).encode()).hexdigest()
+    old = _load(path, {})
+    if old.get("key") == key and old.get("record"):
+        return old["record"]
+    coins = {cid: complete(s.get("rows") or [], now) for cid, s in stores.items() if kinds.get(cid) == "coin"}
+    rec = MD.record(coins)
+    rec["built_at"] = int(now)
+    _write(path, {"key": key, "record": rec})
+    return rec
+
+
 def market_context(coins: list, stores: dict, kinds: dict, side: dict, now: float) -> dict:
     """The market around every coin, for the reports and the page's header: today's Fear & Greed, Bitcoin above or
     below its 200-day average, and the altcoin season index over the list's own coins."""
@@ -418,8 +434,8 @@ def market_context(coins: list, stores: dict, kinds: dict, side: dict, now: floa
 
 def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, record: dict, market: dict,
                 now: float) -> dict:
-    """{coin: {"day", "tech", "cycle", "risk", "outlook", "report"}}, worked out when a coin's newest complete day
-    changes — PARTS_BUDGET coins a run, those longest without first — and kept in data/crypto/parts.json between
+    """{coin: {"day", "tech", "cycle", "risk", "mood", "outlook", "report"}}, worked out when a coin's newest complete
+    day changes — PARTS_BUDGET coins a run, those longest without first — and kept in data/crypto/parts.json between
     runs. The report remembers yesterday's when the days follow on, so it can say what moved."""
     path = STATE_DIR / "parts.json"
     parts = _load(path, {})
@@ -431,7 +447,8 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
         held = parts.get(c["id"]) or {}
         # Due on a new day, and when older history has come in since (a backfilled page): the 200-week average and
         # the cycles need the whole history, and a coin's first day would otherwise wait a day for them.
-        if rows and (held.get("day") != rows[-1][0] or held.get("n") != len(rows) // PARTS_STEP):
+        if rows and (held.get("day") != rows[-1][0] or held.get("n") != len(rows) // PARTS_STEP
+                     or "mood" not in held):
             due.append((held.get("day") or 0, c, rows))
     due.sort(key=lambda x: x[0])
     changed = False
@@ -442,7 +459,7 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
         if kinds.get(cid) != "coin":
             # A dollar coin or a wrapped copy: no board, no outlook, no report — its chart is the whole story.
             parts[cid] = {"day": rows[-1][0], "n": len(rows) // PARTS_STEP, "tech": None, "cycle": None,
-                          "risk": None, "outlook": None, "report": None}
+                          "risk": None, "mood": None, "outlook": None, "report": None}
             changed = True
             continue
         tech = T.summary(recent)
@@ -460,8 +477,10 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
         if rep is not None:
             rep["yesterday"] = yesterday
         risk = RK.summary(rows, btc, is_btc=cid == "bitcoin")
+        # The coin's own Fear & Greed (engine/cryptomood): its parts judged against its own last year.
+        mood = MD.summary(rows)
         parts[cid] = {"day": rows[-1][0], "n": len(rows) // PARTS_STEP, "tech": tech, "cycle": cyc, "risk": risk,
-                      "outlook": outlook, "report": rep}
+                      "mood": mood, "outlook": outlook, "report": rep}
         changed = True
     listed = {c["id"] for c in coins}
     for cid in [k for k in parts if k not in listed]:
@@ -793,6 +812,7 @@ def coin_file(c: dict, store: dict | None, now: float, part: dict | None = None)
         "weekly": [_round_row(r) for r in weekly_rows(rows)],
         "spark7": c.get("spark") or [], "spark_end": c.get("updated") or int(now),
         "tech": (part or {}).get("tech"), "cycle": (part or {}).get("cycle"), "risk": (part or {}).get("risk"),
+        "mood": (part or {}).get("mood"),
         "updated": int(now),
     }
 
@@ -872,6 +892,7 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
     tables, outlook_record = _guarded(errors, "outlook", lambda: tables_for(stores, kinds, now), (None, {})) \
         if stores else (None, {})
     market = _guarded(errors, "market", lambda: market_context(coins, stores, kinds, side, now), {})
+    mood_record = _guarded(errors, "mood_record", lambda: mood_record_for(stores, kinds, now), {}) if stores else {}
     parts = _guarded(errors, "daily_parts", lambda: daily_parts(coins, stores, kinds, reads, tables, outlook_record,
                                                                  market, now), {})
     live = _guarded(errors, "live_record", lambda: log_and_grade(parts, stores, now, state), {})
@@ -899,6 +920,9 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
         for key in ("vol_30", "btc_corr", "btc_beta"):
             row[key] = risk.get(key)
         row["fall_365"] = (risk.get("fall_365") or {}).get("pct")
+        # The coin's own Fear & Greed on the list: its score and band, for the screener and the page's lists.
+        mood = (parts.get(c["id"]) or {}).get("mood") or {}
+        row["mood"], row["mood_b"] = mood.get("score"), mood.get("band")
         rows_out.append(row)
     counts: dict = {}
     for c in coins:
@@ -929,6 +953,7 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
         "news": side.get("news") or [],
         "read_record": record,
         "outlook_record": outlook_record,
+        "mood_record": mood_record,
         "live_record": live,
         "reads": {cid: _screen_read(r, parts.get(cid)) for cid, r in reads.items()},
         "errors": errors,

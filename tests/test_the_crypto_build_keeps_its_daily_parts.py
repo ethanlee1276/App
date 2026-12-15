@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import crypto_build as B                              # noqa: E402
+from engine import cryptomood as MD                   # noqa: E402
 from engine.sources import coins as C                 # noqa: E402
 from engine.sources.fetch import DataUnavailable      # noqa: E402
 
@@ -175,7 +176,13 @@ def test_the_daily_parts_are_worked_out_once_per_new_day_and_logged_once():
         assert market["fng"] == {"value": 40, "label": "Fear"} and "btc_up" in market
         parts = B.daily_parts(coins, stores, kinds, reads, tables, rec, market, now)
         assert parts["tether"] == {"day": today - DAY, "n": 400 // B.PARTS_STEP, "tech": None, "cycle": None,
-                                   "risk": None, "outlook": None, "report": None}
+                                   "risk": None, "mood": None, "outlook": None, "report": None}
+        # Each coin's own Fear & Greed rides its part: the day's score out of 100, its band, the parts it was made
+        # of, and its last 90 days.
+        for cid in ("bitcoin", "ethereum"):
+            mood = parts[cid]["mood"]
+            assert mood["day"] == today - DAY and 0 <= mood["score"] <= 100 and len(mood["hist"]) == MD.HIST_DAYS
+            assert mood["band"] == MD.band(mood["score"])[0] and {"mom", "rsi", "vol"} <= set(mood["parts"])
         assert parts["bitcoin"]["tech"]["label"] and parts["bitcoin"]["outlook"]["h"]["7"]["p"] > 0
         # How each coin moves: Bitcoin is not measured against itself; Ethereum is, over the same days.
         assert parts["bitcoin"]["risk"]["btc_corr"] is None and parts["bitcoin"]["risk"]["vol_30"] > 0
@@ -191,6 +198,14 @@ def test_the_daily_parts_are_worked_out_once_per_new_day_and_logged_once():
         assert B.log_and_grade(parts2, stores, now + 300, state)["logged"] == 2
         log = (B.STATE_DIR / "outlook_log.jsonl").read_text().splitlines()
         assert len(log) == 2 and {json.loads(x)["c"] for x in log} == {"bitcoin", "ethereum"}
+        # A part kept from before the coins' own Fear & Greed came in: worked out again once, the same day, then left.
+        kept = json.loads((B.STATE_DIR / "parts.json").read_text())
+        kept["bitcoin"].pop("mood")
+        (B.STATE_DIR / "parts.json").write_text(json.dumps(kept))
+        assert B.daily_parts(coins, stores, kinds, reads, tables, rec, market, now + 400) == parts
+        stamp = (B.STATE_DIR / "parts.json").stat().st_mtime_ns
+        assert B.daily_parts(coins, stores, kinds, reads, tables, rec, market, now + 500) == parts
+        assert (B.STATE_DIR / "parts.json").stat().st_mtime_ns == stamp
         # A new day's candle: worked out again, and the report knows what it said yesterday.
         nxt = {cid: {"rows": s["rows"] + [[today, 1.0, 1.0, 1.0, s["rows"][-1][4] * 1.01, 1.0]]}
                for cid, s in stores.items()}

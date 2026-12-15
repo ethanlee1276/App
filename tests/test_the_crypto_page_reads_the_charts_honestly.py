@@ -28,6 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from engine import cryptomood as MD                   # noqa: E402
 from engine import cryptoread as R                    # noqa: E402
 from engine import gate                               # noqa: E402
 from engine.sources import coins as C                 # noqa: E402
@@ -388,6 +389,13 @@ def test_one_build_writes_the_board_and_each_coin_and_keeps_the_read_for_members
     assert btc_file["weekly"] and all((w[0] // DAY + 3) % 7 == 0 for w in btc_file["weekly"])
     assert btc_file["tech"]["label"] and btc_file["cycle"]["mayer"] > 0
     assert not {"reasons", "outlook", "report", "lean"} & set(btc_file)
+    # Each coin's own Fear & Greed, free like its indicator board: the list carries the day's score and band, the
+    # coin's file its parts and last 90 days, and the board what followed each band over every coin's history.
+    moods = {c["id"]: (c["mood"], c["mood_b"]) for c in public["coins"]}
+    assert moods["tether"] == (None, None) and moods["bitcoin"][1] == MD.band(moods["bitcoin"][0])[0]
+    assert btc_file["mood"]["score"] == moods["bitcoin"][0] and len(btc_file["mood"]["hist"]) == MD.HIST_DAYS
+    scored = sum(1 for m, _ in moods.values() if m is not None)
+    assert public["mood_record"]["coins"] == scored >= 2 and {"7", "30"} <= set(public["mood_record"])
     # Free: the list, the news, the record. The record is measured, and says against what.
     assert public["read_record"]["calls"] > 0 and public["read_record"]["fixed_guess"] in ("up", "down")
     assert public["news"][0]["coins"] == ["bitcoin"] and public["fng"][0]["value"] == 60
@@ -423,7 +431,7 @@ def test_a_coin_file_holds_market_data_and_nothing_of_ours():
     c = C.parse_markets([_cg_row("bitcoin", "btc", "Bitcoin", 70000.0, 1)])[0]
     doc = B.coin_file(c, {"source": "coinbase", "product": "BTC-USD", "rows": _line(800, start=1000.0)}, T0)
     assert set(doc) == {"id", "sym", "name", "source", "product", "ohlc", "daily", "weekly", "spark7", "spark_end",
-                        "tech", "cycle", "risk", "updated"}
+                        "tech", "cycle", "risk", "mood", "updated"}
     assert doc["source"] == "Coinbase" and doc["ohlc"] and len(doc["daily"]) == B.SHIP_DAYS
     # Every week of the 800 days (the first and last partial), Monday to Sunday, each the week's own high and low.
     weeks = doc["weekly"]
@@ -432,7 +440,7 @@ def test_a_coin_file_holds_market_data_and_nothing_of_ours():
     wk = [r for r in days if weeks[3][0] <= r[0] < weeks[3][0] + 7 * DAY]
     assert len(wk) == 7 and weeks[3][2] == R._round_price(max(r[2] for r in wk))
     assert weeks[3][4] == R._round_price(wk[-1][4]) and weeks[3][1] == R._round_price(wk[0][1])
-    assert doc["tech"] is None and doc["cycle"] is None       # no day's parts handed in: none invented
+    assert doc["tech"] is None and doc["cycle"] is None and doc["mood"] is None   # no day's parts: none invented
     gecko = B.coin_file(c, {"source": "coingecko", "rows": [[T0, None, None, None, 5.0, 1.0]] * 40}, T0)
     assert gecko["source"] == "CoinGecko" and gecko["ohlc"] is False
 
