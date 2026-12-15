@@ -140,11 +140,22 @@ function cxBig(v, dollar = true) {
   return `${p}${v.toFixed(dollar ? 2 : 0)}`;
 }
 
+/* A big number the way the exchange's list writes it: three figures and the unit — $378B, $15.1B, $828M. */
+function cxShort(v) {
+  if (v == null || !isFinite(v)) return "—";
+  const a = Math.abs(v);
+  const unit = a >= 1e12 ? [1e12, "T"] : a >= 1e9 ? [1e9, "B"] : a >= 1e6 ? [1e6, "M"] : a >= 1e3 ? [1e3, "K"] : [1, ""];
+  const n = v / unit[0];
+  const digits = Math.abs(n) >= 100 ? 0 : Math.abs(n) >= 10 ? 1 : 2;
+  return `$${n.toFixed(digits)}${unit[1]}`;
+}
+
 function cxPct(v, digits = 2) {
   if (v == null || !isFinite(v)) return `<span class="cx-flat">—</span>`;
   const cls = v > 0 ? "cx-up" : v < 0 ? "cx-down" : "cx-flat";
-  const arrow = v > 0 ? "▲" : v < 0 ? "▼" : "";
-  return `<span class="${cls}">${arrow}${arrow ? " " : ""}${Math.abs(v).toFixed(digits)}%</span>`;
+  // The exchanges' own arrows (the owner's Coinbase screenshot, 15 December): a slant up, a slant down.
+  const arrow = v > 0 ? "↗" : v < 0 ? "↘" : "";
+  return `<span class="${cls}">${arrow ? `<i class="cx-arrow" aria-hidden="true">${arrow}</i>` : ""}${Math.abs(v).toFixed(digits)}%</span>`;
 }
 
 function cxAgo(epoch) {
@@ -302,6 +313,8 @@ function cxMarketHTML(d) {
       <h2 class="cx-title">Crypto market</h2>
       <div class="cx-stats">${tiles}${fngTile}</div>
     </div>
+    ${cxStripHTML("Today’s most traded", cxMostTraded(d))}
+    ${cxStripHTML("Top movers", cxTopMovers(d))}
     <div class="cx-bar">
       <div class="cx-filters" role="tablist" aria-label="Which coins">
         ${[["all", "All coins"], ["heatmap", "Heatmap"], ["signals", "Signals"], ["gainers", "Top gainers"], ["losers", "Top losers"],
@@ -386,7 +399,41 @@ function cxTableHTML(d) {
       ${th("name", "Coin", "cx-coin")}${th("price", "Price", "cx-num cx-price")}${th("chg_1h", "1h", "cx-num cx-h1")}
       ${th("chg_24h", "24h", "cx-num cx-h24")}${th("chg_7d", "7d", "cx-num cx-d7")}${th("mcap", "Market cap", "cx-num cx-mcap")}
       ${th("vol", "Volume (24h)", "cx-num cx-vol")}<th class="cx-sparkc" scope="col">Last 7 days</th></tr></thead>
-    <tbody>${body}</tbody></table>`;
+    <tbody>${body}</tbody></table>${cxPhoneListHTML(rows)}`;
+}
+
+/* THE STRIPS, the way the owner's screenshot of Coinbase's Crypto tab leads with them: a row of cards to swipe,
+   each a coin's mark, its seven-day line, its name, its price and its day. "Today's most traded" is the day's
+   volume; "Top movers" the biggest moves either way. Real coins only: a dollar coin is always among the most traded
+   and never moves, and a wrapped coin is its underlying coin twice. */
+function cxMostTraded(d) {
+  return (d.coins || []).filter((c) => c.kind === "coin" && c.vol).sort((a, b) => b.vol - a.vol).slice(0, 10);
+}
+
+function cxTopMovers(d) {
+  return (d.coins || []).filter((c) => c.kind === "coin" && c.chg_24h != null)
+    .sort((a, b) => Math.abs(b.chg_24h) - Math.abs(a.chg_24h)).slice(0, 10);
+}
+
+function cxStripHTML(title, coins) {
+  if (!coins.length) return "";
+  return `<section class="cx-strip-sec" aria-label="${escapeAttr(title)}"><h3 class="cx-sec-title">${cxEsc(title)}</h3>
+    <div class="cx-strip">${coins.map((c) => `<a class="cx-tcard" href="#crypto/${encodeURIComponent(c.id)}">
+      ${cxIcon(c, 40)}${cxSpark(c.spark, 180, 46)}<span class="cx-tcard-n">${cxEsc(c.name)}</span>
+      <span class="cx-tcard-p"><b>${cxUsd(c.price)}</b>${cxPct(c.chg_24h)}</span></a>`).join("")}</div></section>`;
+}
+
+/* A phone's list, the way Coinbase's reads: the coin's mark, its name with "market cap · volume" under it, and its
+   price with its day on the right. The table's columns do not fit a phone; this is drawn beside the table and each
+   screen shows one (crypto.css). The star lives on the coin's own page here. */
+function cxPhoneListHTML(rows) {
+  return `<ul class="cx-plist">${rows.map((c) => {
+    const sub = [c.mcap ? `${cxShort(c.mcap)} mcap` : "", c.vol ? `${cxShort(c.vol)} vol` : ""].filter(Boolean).join(" · ");
+    const name = `${cxIcon(c, 40)}<span class="cx-prow-l"><b>${cxEsc(c.name)}</b><span>${sub || cxEsc(c.sym)}</span></span>
+      <span class="cx-prow-r"><b>${cxUsd(c.price)}</b>${cxPct(c.chg_24h)}</span>`;
+    return `<li>${c.trendingOnly ? `<div class="cx-prow">${name}</div>`
+      : `<a class="cx-prow" href="#crypto/${encodeURIComponent(c.id)}">${name}</a>`}</li>`;
+  }).join("")}</ul>`;
 }
 
 /* What the list area shows for the chosen tab: the table, the heatmap's frame, or the members' signals. */

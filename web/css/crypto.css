@@ -222,3 +222,39 @@
 .cx-sig-t { color: var(--text-mute); font-size: var(--fs-xs); white-space: nowrap; }
 .cx-sig-foot { margin: 0 12px 12px; }
 .cx-search[hidden] { display: none; }
+
+/* THE COINBASE LOOK (the owner's screenshot of its Crypto tab, 15 December): cards to swipe, then a clean list. */
+.cx-arrow { font-style: normal; margin-right: 2px; }
+.cx-sec-title { font-size: var(--fs-xl); font-weight: 800; margin: 18px 0 10px; }
+.cx-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 232px); gap: 12px; overflow-x: auto;
+  scroll-snap-type: x mandatory; padding-bottom: 4px; scrollbar-width: none; }
+.cx-strip::-webkit-scrollbar { display: none; }
+.cx-tcard { scroll-snap-align: start; background: var(--panel); border-radius: var(--radius-lg); padding: 16px;
+  display: grid; gap: 10px; color: inherit; text-decoration: none; min-width: 0; }
+.cx-tcard:hover { background: var(--panel-2); }
+.cx-tcard .cx-spark { width: 100%; height: 46px; }
+.cx-tcard-n { font-size: var(--fs-lg); font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.cx-tcard-p { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-variant-numeric: tabular-nums;
+  font-size: var(--fs-md); }
+.cx-tcard-p b { font-weight: 600; color: var(--text); }
+
+.cx-plist { display: none; list-style: none; margin: 0; padding: 4px 0; }
+.cx-prow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  padding: 12px 14px; color: inherit; text-decoration: none; }
+.cx-prow:hover { background: var(--fill-hover); }
+.cx-prow-l { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cx-prow-l b { font-size: var(--fs-lg); font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.cx-prow-l span { color: var(--text-mute); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-prow-r { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-variant-numeric: tabular-nums; }
+.cx-prow-r b { font-size: var(--fs-lg); font-weight: 600; color: var(--text); white-space: nowrap; }
+@media (max-width: 760px) {
+  .cx-table { display: none; }
+  .cx-plist { display: block; }
+  /* The market's totals in one row to swipe, so the coins are on the first screen. */
+  .cx-stats { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); overflow-x: auto;
+    scrollbar-width: none; }
+  .cx-stats::-webkit-scrollbar { display: none; }
+  .cx-strip { grid-auto-columns: minmax(176px, 64vw); }
+}

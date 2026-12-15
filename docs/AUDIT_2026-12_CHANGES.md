@@ -1307,7 +1307,15 @@ go look and have a general idea of where a coin might be heading and what direct
 * Members' only: the read, as the radar's coins are (gate.PAID_KEYS_BY_FILE `crypto.json: reads`); the list, the
   charts, the news and the read's record are facts and free in the file. The page itself sits behind the plans like
   the radar (not in WALL_OPEN); opening it to free readers is one line. The store apps skip it, as they skip the radar.
+* The look follows the owner's screenshot of Coinbase's Crypto tab (sent the same afternoon): "Today's most traded"
+  and "Top movers" as rows of cards to swipe (the coin's mark, its seven-day line, its name, its price and its day),
+  then on a phone the list as Coinbase draws it — the name with "market cap · volume" under it, the price with its
+  day on the right, ↗ and ↘. The desktop keeps the sortable table.
+* More than the screenshot: a Heatmap tab (every coin a tile, area by the square root of market cap, colour by the
+  day); a members' Signals tab (strongest uptrends and downtrends, fresh golden and death crosses, back above or below
+  the 200-day this week, oversold and overbought); and on each coin's chart the read's own weekly calls for the last
+  half-year, green where the week went the read's way, with the coin's own count ("right in 43 of 89 weekly calls").
 * The chart's indicators are computed in the browser from the same candles and held to the engine's numbers to nine
-  significant figures by tests/test_the_crypto_page_reads_the_charts_honestly.py (10 tests; node runs the page's own
+  significant figures by tests/test_the_crypto_page_reads_the_charts_honestly.py (11 tests; node runs the page's own
   functions). Pins that named every page moved with it: the drawer's first tier (Crypto after Sim Games), the store
   app's skipped pages, the early-return pages that write their own address (six), the phone sheet's Research group.
