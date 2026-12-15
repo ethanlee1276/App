@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from engine import maintenance
+from _no_children import SPAWNED, no_children, watch_popen  # noqa: E402
 
 
 def _no_feeds(monkeypatch):
@@ -129,6 +130,14 @@ def _no_feeds(monkeypatch):
     # The inventions' Thursday re-measure (2026-10-22), likewise: a test's
     # Thursday must never start the real measurements.
     monkeypatch.setattr(maintenance, "_run_inventions", lambda log: [])
+    _no_children(monkeypatch)
+
+
+def _no_children(monkeypatch):
+    """No weekly child starts from this file (tests/_no_children.py, 15 December 2026): a chores run here
+    started the real Lab, bug scan, board learning and quarterbacks' re-read in a fresh checkout, and the Lab's
+    pid file held the Wednesday refit test behind it."""
+    no_children(monkeypatch)
 
 
 def _stub_chores(monkeypatch, calls):
@@ -427,6 +436,8 @@ def _ledger_with(open_days, settled=3):
 
 def _stub_settle(monkeypatch, calls, lconn, settled=3):
     from engine import ingest, ledger, db
+    # Board learning starts on the settle pass's own clock (`_no_children`).
+    _no_children(monkeypatch)
     monkeypatch.setattr(ledger, "connect", lambda path=None: lconn)
     monkeypatch.setattr(db, "connect", lambda path=None: None)
 
@@ -738,6 +749,11 @@ def test_the_deep_refit_is_attempted_once_a_day_even_if_it_dies(monkeypatch):
     restart ran it again: 223 kills. The attempt is recorded BEFORE the
     work now, so a job that dies takes one day off, not every cycle."""
     _quiet(monkeypatch)
+    # The refit is held while the Lab runs or the box's updater waits
+    # (`heavy_running`, `updater_waiting`). This test is about the day's one
+    # attempt, so neither may hold it, whatever else is running beside it.
+    monkeypatch.setattr(maintenance, "heavy_running", lambda but="": "")
+    monkeypatch.setattr(maintenance, "updater_waiting", lambda now=None: "")
     calls = []
 
     def dies(log):
@@ -935,6 +951,55 @@ def test_the_chores_in_this_file_reach_no_feed(monkeypatch):
                                today=dt.date(2026, 1, 14))
     assert reached == [], \
         f"a chore reached {sorted(set(reached))} — stub it in _no_feeds"
+
+
+def test_the_chores_in_this_file_start_no_process(monkeypatch):
+    """The fifth recurrence, pinned like the fourth (15 December 2026).
+
+    A chores run here started the real weekly children in a fresh checkout
+    (the quarterbacks' re-read in any run, the Lab and the bug scan in a
+    direct run of this file), and the Lab's pid file then held the deep
+    refit in the next test. `_no_feeds` now notes each start and makes none;
+    a chore that reaches `subprocess.Popen` for an engine module any other
+    way fails here. The quarterbacks' doc reads as an older shape, as in any
+    fresh checkout, so its re-read is asked for whatever this checkout
+    holds, and the date is the one above: a Wednesday, the refit's fitters
+    asked for too."""
+    from engine import qblean
+
+    started = _watch_popen(monkeypatch)
+    _quiet(monkeypatch)
+    monkeypatch.setattr(qblean, "on", lambda: True)
+    monkeypatch.setattr(qblean, "load", lambda path=None: {})
+    maintenance._CHILDREN.clear()
+    with tempfile.TemporaryDirectory() as td:
+        maintenance.run_if_due(harvest=False, log=lambda *_: None,
+                               state_path=Path(td) / "m.json",
+                               today=dt.date(2026, 1, 14))
+    assert started == [], f"a chore started {started} — stub it in _no_feeds"
+    assert "engine.qblean" in SPAWNED and "engine.deepfit" in SPAWNED, SPAWNED
+    assert not maintenance._CHILDREN
+    # …and the running jobs' pid files and the updater's notes are this test's own, never the checkout's.
+    assert maintenance._child_dir() != maintenance.ROOT / "data" / "cache"
+
+
+def test_the_settle_pass_in_this_file_starts_no_process(monkeypatch):
+    """The settle pass's board learning (`_run_board_learning`, at most every
+    BOARDLEARN_EVERY_S) starts a child as well outside the suite's sandbox,
+    and the settle tests set up apart from the chores': `_stub_settle` keeps
+    it from starting one too."""
+    started = _watch_popen(monkeypatch)
+    today = dt.date(2026, 7, 27)
+    _stub_settle(monkeypatch, [], _ledger_with([today.isoformat()]))
+    with tempfile.TemporaryDirectory() as td:
+        maintenance.settle_open(log=lambda *_: None, state_path=Path(td) / "m.json",
+                                today=today, now=1000.0)
+    assert started == [], f"the settle pass started {started} — stub it in _stub_settle"
+    assert maintenance._child_dir() != maintenance.ROOT / "data" / "cache"
+
+
+def _watch_popen(monkeypatch) -> list:
+    return watch_popen(monkeypatch)
 
 
 if __name__ == "__main__":
