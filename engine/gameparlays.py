@@ -563,7 +563,12 @@ def one_play_leg(sport: str, leg: dict) -> bool:
 #: on rebounds plus assists rides no ticket (`off_parlays`) and goes behind every other bet on a report's card
 #: (gamereport._card_doubted). An assists under alone is kept: those hit 64.7% where we said 59.9% (320, +5.7%), the
 #: best side of any NBA market on the book. (market, side). Switch: QB_RECORD_OFF_LEGS=off.
-RECORD_OFF_LEGS = {"nba": (("reb_ast", "UNDER"),)}
+#: …AND AN NBA UNDER ON STEALS (15 December 2026; the owner: "the nba game reports are losing a lot of parlays due too
+#: under steal picks. We need to remove those"). On the public record (read 15 December) the steals legs of every NBA
+#: ticket kind hit 266 of 411 (64.7%) where we said about 66%, 109 of 173 (63.0%) on the three-leg tickets: the
+#: weakest of the frequent NBA legs, where rebounds hit 66.5% and assists 71.1%. As report picks the steals unders went
+#: 144-75 (-0.78u), and on the Most Likely book 379-175 (+2.08u at 0.1u a pick): the single stays on the board.
+RECORD_OFF_LEGS = {"nba": (("reb_ast", "UNDER"), ("stl", "UNDER"))}
 
 
 def record_off_leg(sport: str, leg: dict) -> bool:
@@ -748,7 +753,7 @@ OFF_PARLAY_WORDS = {"qb_rush_over": "a quarterback's rushing over that leans on 
                     "new_qb": "a pass catcher behind a new starting quarterback with too few passes to rate",
                     "one_play": "a prop one play settles (over 1.5 rebounds, over 0.5 threes, under 0.5 blocks)",
                     "qb_volume_over": "a quarterback's pass-attempt over",
-                    "record_off": "a leg the record keeps off the tickets (an NBA under on rebounds plus assists)"}
+                    "record_off": "a leg the record keeps off the tickets (an NBA under on rebounds plus assists, or on steals)"}
 
 
 def _lead_carry(reads: dict | None) -> dict:

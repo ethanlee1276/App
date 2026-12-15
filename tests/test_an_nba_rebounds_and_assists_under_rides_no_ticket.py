@@ -40,7 +40,8 @@ def test_the_rule_names_the_nba_under_on_rebounds_plus_assists_alone():
     for side in ("UNDER", "Under", "under", "NO"):
         assert off("nba", {"market": "reb_ast", "side": side, "line": 9.5}), side
         assert GP.off_parlays("nba", {"market": "reb_ast", "side": side, "line": 9.5}) == "record_off"
-    for m, s in (("reb_ast", "OVER"), ("ast", "UNDER"), ("reb", "UNDER"), ("reb", "OVER"), ("stl", "UNDER"),
+    # A steals under joined it on 15 December (tests/test_an_nba_steals_under_rides_no_ticket.py).
+    for m, s in (("reb_ast", "OVER"), ("ast", "UNDER"), ("reb", "UNDER"), ("reb", "OVER"), ("stl", "OVER"),
                  ("pra", "UNDER")):
         assert not off("nba", {"market": m, "side": s, "line": 5.5}), (m, s)
     for league in ("nhl", "wnba", "cbb", "nfl"):
@@ -82,7 +83,7 @@ def test_on_a_reports_card_it_goes_behind_every_other_bet():
 
 
 def test_the_record_behind_the_rule_is_in_its_words():
-    assert GP.RECORD_OFF_LEGS == {"nba": (("reb_ast", "UNDER"),)}
+    assert GP.RECORD_OFF_LEGS["nba"][0] == ("reb_ast", "UNDER")
     for words in ("went 15-26 (37%, -1.51u on 41 picks", "hit 14 of 30 where we said", "hit 56.5% where we said 57.5%",
                   "hit 64.7% where we said 59.9% (320, +5.7%)", "Switch: QB_RECORD_OFF_LEGS=off"):
         assert words in SRC, words
