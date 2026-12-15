@@ -1008,29 +1008,39 @@ The commits:
 
 The owner's answer to the legs put to them at the end of the section above: "Yes to the weak legs".
 
-`6c6fcf7d` adds each to gameparlays.RECORD_OFF_LEGS, the rule the steals unders joined: it rides no ticket (three-leg,
-two-leg, and so no SGPX, which only combines the legs each game posted), goes behind the player's other picks on a
-report's card so a pick that can ride takes his seat, and stays a single on the board. The legs carry no side on the
-record, so each side was read from the report picks the tickets are made of, and the Most Likely list:
+Before building, the legs were read again by ticket kind, and two of the numbers put to the owner were wrong in kind.
+Each had taken a market's legs over every ticket kind together. On the three- and two-leg tickets (the reports' own
+picks, which SGPX only combines; hockey's made +102.35u and +38.29u to 14 December), hockey's shots on goal hit 385 of
+594 (64.8%) where we said 65.7%, and college passing yards 36 of 57 (63.2%) where we said 64.1%: what we said. Their
+misses were the SGPX tickets' (shots 12 of 38, passing yards 22 of 41, where one leg on several tickets counts once a
+ticket). Hockey's goals had the goal-scorer tickets' goal overs (26 of 83) mixed in; the unders alone hit 148 of 214
+(69.2%, said 71.0%). Shots on goal are a fifth of hockey's stat-ticket legs, so both shots and passing yards ride
+(`68da4fcb`); the first commit tonight (`6c6fcf7d`) had taken them off, and neither was pushed. The goals unders' gap
+(1.8 points) is the threes' the owner was shown, and they come off.
 
-| League | Market | Legs hit (we said) | Off | Kept |
+What comes off, in gameparlays.RECORD_OFF_LEGS (`6c6fcf7d`, `68da4fcb`): it rides no ticket (three-leg, two-leg, and so
+no SGPX), goes behind the player's other picks on a report's card so a pick that can ride takes his seat, and stays a
+single on the board. The legs carry no side on the record, so each side was read from the report picks the tickets are
+made of, and the Most Likely list:
+
+| League | Market | Three- and two-leg legs hit (we said) | Off | Kept |
 |---|---|---|---|---|
-| NHL | shots on goal | 397 of 632, 62.8% (66.0%) | overs (197-103, -0.35u), unders (25-16, -0.12u) | — |
-| NHL | goals | 174 of 297, 58.6% (61.2%) | unders (67-33, -0.41u) | — |
-| NFL | passing touchdowns | 26 of 48, 54.2% (62.9%) | overs (4-3), unders (7-5) | — |
-| CFB | rushing yards | 83 of 142, 58.5% (64.4%) | overs (38-20) | unders (11-5, +0.76u on Most Likely) |
-| CFB | passing yards | 58 of 98, 59.2% (64.6%) | overs (21-15, -0.56u) | — |
-| NBA | blocks | 64 of 101, 63.4% (65.5%) | unders (47-26, -0.33u) | overs (31-11, +2.21u on Most Likely) |
+| NFL | passing touchdowns | 19 of 37, 51.4% (62.0%) | overs (4-3), unders (7-5) | — |
+| CFB | rushing yards | 48 of 82, 58.5% (64.0%) | overs (38-20) | unders (11-5, +0.76u on Most Likely) |
+| NBA | blocks | 61 of 98, 62.2% (65.5%) | unders (47-26, -0.33u) | overs (31-11, +2.21u on Most Likely) |
 | NBA | threes | 58 of 94, 61.7% (63.5%) | overs (31-18, -0.24u) | unders (240-131, +3.07u on Most Likely) |
+| NHL | goals | 148 of 214, 69.2% (71.0%) | unders (67-33, -0.41u) | — |
+| NHL | shots on goal | 385 of 594, 64.8% (65.7%) | — | both sides |
+| CFB | passing yards | 36 of 57, 63.2% (64.1%) | — | both sides |
 
 The threes unders lost a little as report picks (27-18, -0.32u) and stay all the same: they are the side that wins on
 the book, as the blocks overs are, the owner asked for threes on the reports (14 December), and the message that put
 these legs to the owner said the threes unders win. Switch: QB_RECORD_OFF_LEGS=off puts every one back. 4 tests in
-tests/test_the_weak_legs_ride_no_ticket.py, all failing before; three older tests that used these markets as filler
-legs now use ones that still ride. The nightly record check (engine/recordcheck) flags none of these sides on the
-record of 15 December, 03:00Z, so it holds no count for them.
+tests/test_the_weak_legs_ride_no_ticket.py, failing on the code before any of this and on `6c6fcf7d`; three older
+tests that used these markets as filler legs now use ones that still ride. The nightly record check (engine/recordcheck)
+flags none of these sides on the record of 15 December, 03:00Z, so it holds no count for them.
 
-These gaps are small against their counts: in its own spreads the widest is hockey's shots on goal (3.2 points under
-on 632 legs, 1.7 spreads), then college rushing yards (1.5) and the NFL's passing touchdowns (8.7 points on 48 legs,
-1.25); the NBA's blocks and threes sit under half a spread. The change follows the owner's word, and the record will say
-whether the tickets do better without them.
+These gaps are small against their counts: in its own spreads the widest is the NFL's passing touchdowns (10.6 points
+on 37 legs, 1.3 spreads), then college rushing yards (5.5 points on 82, 1.0); the NBA's blocks and threes and hockey's
+goals unders sit under one spread. The change follows the owner's word, and the record will say whether the tickets do
+better without them. Watched, not changed: hockey's and college's SGPX legs above (task #470).
