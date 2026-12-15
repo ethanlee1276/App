@@ -192,6 +192,8 @@ def apply_target(name: str, today: str | None = None) -> str:
     data[name] = e
     _write(data)
     if e.get("verdict") not in ("ready", "not yet") and name in MEASURED:
-        return (f"NBA {name}: switched {'ON' if want else 'OFF'} — the refit fitted its calibration on the "
+        # count_cbb is college basketball's switch, kept here beside the NBA's (step AKN): its log line says so.
+        who = "College basketball" if name == "count_cbb" else "NBA"
+        return (f"{who} {name}: switched {'ON' if want else 'OFF'} — the refit fitted its calibration on the "
                 f"narrower count curve (measured, step AKN)")
     return f"NBA {name}: switched {'ON' if want else 'OFF'} by the box's own check — {e.get('why', '')}"

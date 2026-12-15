@@ -154,6 +154,10 @@ def test_a_setting_on_the_box_decides_and_nothing_is_fitted():
 
 def test_the_round_under_way_takes_it_before_the_nbas_fitters_once():
     _fresh()
+    # College's count markets already on the narrow curve: this reads the NBA's piece alone (college's own,
+    # cbb_count, has tests/test_college_count_curves_fit_a_market_at_a_time.py).
+    for m in P.COUNT_SPREAD["cbb"]:
+        _stamp("cbb", m)
     st = {"round": ROUND, "left": ["nfl", "cfb", "nba", "cbb", "nfl_props"], "pieces": {}}
     assert D._late_count_fits(st, ROUND) is True
     assert st["left"] == ["nfl", "cfb", "nba_count", "nba", "cbb", "nfl_props"], st["left"]

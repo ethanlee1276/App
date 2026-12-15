@@ -738,8 +738,18 @@ NBA_CHECK_GUESS_S = {"nba_rules": 10 * 60, "nba_vacancy": 35 * 60, "nba_rates": 
 #: part-way, and the next run picks up the rest. The first market it fits throws the league's count switch: the
 #: board prices each market on the narrow curve only where its own loaded calibration carries the stamp
 #: (engine/nba/prob.count_share), so every other market prices as it did until its own is fitted.
+#:
+#: COLLEGE'S THE SAME WAY, ASSISTS FIRST (15 December 2026). The owner: "we wanna make sure the game reports and
+#: parlays and sgpx are elite and winning". College basketball's count switch never went on: every college market's
+#: calibration was still dated 29 November on 15 December (the heartbeat's temperatures), the refit of 10 December
+#: wrote none, and its assists, threes, points and PRA sat off the narrow curve (count_store's off_curve), so the
+#: switch waited on a whole college refit that has not written a calibration since. On the record of 15 December
+#: college assists were the report tickets' best legs and the ones we under-said most: 42 of 49 hit on the three- and
+#: two-leg tickets (86%) against about 59% said, and 8 of 8 on SGPX. They go first; threes, the legs we over-said
+#: (17 of 36 against 61%), next.
 COUNT_FITS = {"nba_count": ("nba", ("fg3m", "reb", "ast", "stl", "blk", "reb_ast", "tov",
-                                     "pra", "pts_reb", "pts_ast", "pts"))}
+                                     "pra", "pts_reb", "pts_ast", "pts")),
+              "cbb_count": ("cbb", ("ast", "fg3m", "pts", "pra"))}
 #: The most one market's child may run: a fitter's own bound (TIMEOUT_S), so a market that cannot finish in it cannot
 #: finish in any run and is set aside for the round; a run's own time left bounds it first.
 #:
@@ -874,7 +884,7 @@ def dial_progress(sport: str, round_of: str | None, path=None, partial_path=None
 #: stale: the sports first (football leads in the autumn; the NBA's checks
 #: right before its fitters), then the extras in the order refit_all always
 #: ran them.
-PIECE_ORDER = ("nfl", "cfb", *NBA_CHECKS, *COUNT_FITS, "nba", "cbb", "mlb", "wnba",
+PIECE_ORDER = ("nfl", "cfb", *NBA_CHECKS, "nba_count", "nba", "cbb_count", "cbb", "mlb", "wnba",
                "yardage_mixture", "td_scale", "touchdowns", "cfb_touchdowns",
                "nfl_props", "ladder")
 
