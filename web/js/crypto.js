@@ -1731,6 +1731,8 @@ function cxOption(ec, s) {
   const label = (t) => new Date(t * 1000).toLocaleDateString("en-US", s.hourly
     ? { hour: "numeric", month: "short", day: "numeric" }
     : CX.range === "ALL" || s.weekly ? { month: "short", year: "numeric", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" });
+  // The price axis's own labels: whole dollars from $1,000 up (a log axis labels its exact bounds, 116,851.44).
+  const priceTick = (v) => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("en-US") : Math.abs(v) >= 1 ? v.toFixed(2) : Number(v.toPrecision(3)).toString());
   const compact = (v) => (Math.abs(v) >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1)}M`
     : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : Math.abs(v) >= 1 ? String(Math.round(v * 100) / 100) : v.toPrecision(2));
   const base = { animation: false, textStyle: { fontFamily: font, color: mute },
@@ -1788,12 +1790,13 @@ function cxOption(ec, s) {
     yAxes.push({ scale: p !== "rsi", gridIndex: i, position: "right", splitNumber: p === "price" ? 5 : 2,
       // A log scale's own bounds run to the next powers of ten (10,000 to 1,000,000 for Bitcoin): the price would
       // sit in a band across the middle. Bound it to the prices shown instead.
+      // (One key each: a later `min: undefined` would quietly undo these, as it once did.)
       type: logged ? "log" : "value", logBase: 10,
-      ...(logged ? { min: (v) => v.min / 1.08, max: (v) => v.max * 1.08 } : {}),
-      min: p === "rsi" ? 0 : undefined, max: p === "rsi" ? 100 : undefined,
+      min: p === "rsi" ? 0 : logged ? (v) => v.min / 1.08 : undefined,
+      max: p === "rsi" ? 100 : logged ? (v) => v.max * 1.08 : undefined,
       splitLine: { lineStyle: { color: grid } },
       axisLabel: { color: mute, fontSize: 10, showMaxLabel: p === "price" || p === "rsi",
-        formatter: p === "vol" || p === "macd" ? compact : undefined } });
+        formatter: p === "vol" || p === "macd" ? compact : p === "price" ? priceTick : undefined } });
   });
   const pi = 0;
   if (s.ohlc) {

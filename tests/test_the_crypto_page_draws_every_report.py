@@ -325,6 +325,44 @@ process.stdout.write(JSON.stringify({{
     assert 'data-cx-ind="pl"' in got["btcBar"] and 'data-cx-ind="pl"' not in got["ethBar"]
 
 
+def test_the_log_scale_hugs_the_prices_shown():
+    """A log axis left to itself runs from one power of ten to the next (10,000 to 1,000,000 for Bitcoin): the price
+    sits in a band across the middle. The price axis is bounded to the prices shown; RSI keeps 0 to 100."""
+    node = shutil.which("node")
+    if not node:
+        return
+    src = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    page = STUBS.replace("const window = undefined, document = undefined;",
+                         "const window = undefined, document = { documentElement: {} };\n"
+                         "const getComputedStyle = () => ({ getPropertyValue: () => \"\" });")
+    rows = [[1700000000 + k * 604800, 100.0 + k, 101.0 + k, 99.0 + k, 100.5 + k, 10.0] for k in range(60)]
+    calls = f"""
+const rows = {json.dumps(rows)};
+const s = {{ hourly: false, weekly: true, daily: rows, t: rows.map((r) => r[0]), close: rows.map((r) => r[4]), from: 0, ohlc: true }};
+CX.ind = {{ rsi: true }}; CX.range = "ALL";
+CX.log = true; const logged = cxOption({{ graphic: {{}} }}, s);
+CX.log = false; const plain = cxOption({{ graphic: {{}} }}, s);
+const y = logged.yAxis[0];
+process.stdout.write(JSON.stringify({{
+  type: y.type, minFn: typeof y.min, maxFn: typeof y.max,
+  lo: typeof y.min === "function" ? y.min({{ min: 100, max: 200 }}) : null,
+  hi: typeof y.max === "function" ? y.max({{ min: 100, max: 200 }}) : null,
+  rsi: [logged.yAxis[1].min, logged.yAxis[1].max], plainMin: plain.yAxis[0].min === undefined, plainType: plain.yAxis[0].type,
+  ticks: [116851.44, 2.456, 0.000012345].map((v) => y.axisLabel.formatter(v)),
+}}));
+"""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "h.js"
+        f.write_text(page + src + "\n;" + calls, encoding="utf-8")
+        out = subprocess.run([node, str(f)], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    got = json.loads(out.stdout)
+    assert got["type"] == "log" and got["minFn"] == "function" and got["maxFn"] == "function", got
+    assert abs(got["lo"] - 100 / 1.08) < 1e-9 and abs(got["hi"] - 200 * 1.08) < 1e-9
+    assert got["rsi"] == [0, 100] and got["plainMin"] and got["plainType"] == "value"
+    assert got["ticks"] == ["116,851", "2.46", "0.0000123"], got["ticks"]
+
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

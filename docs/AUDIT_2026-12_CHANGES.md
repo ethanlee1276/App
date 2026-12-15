@@ -1390,3 +1390,7 @@ possible ... the most advanced crypto guide and tool possible".
   greed) — and how the members' daily report is made, when it is allowed to lean, and how it is graded.
 * Bitcoin's chart can draw its power law: the long view's fitted line and its band one standard deviation either
   side, over every day or week shown (a Power law button on Bitcoin's chart; best read on the log scale).
+* The log scale now hugs the prices shown. It had been meant to since the first deep pages, but a later key in the
+  axis's settings undid the bounds, so a log chart ran from one power of ten to the next with the price squeezed
+  into the middle; a test now builds the chart's settings and checks them. The price axis labels whole dollars from
+  $1,000 up.
