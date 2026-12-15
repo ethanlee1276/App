@@ -12,10 +12,13 @@ What is held here:
   * one budget for the box: a read that does not fit is Busy and asks nothing; an answer is kept two minutes, in
     memory, for the same address however it was typed; an explorer's unreadable answer is an outage, not the
     reader's mistake;
-  * the door is members' only, its own rate bucket, says what went wrong, and logs the chain, never the address.
+  * the door is members' only, its own rate bucket, says what went wrong, and logs the chain, never the address;
+  * the address rides in a POST body and never in a URL: Caddy's access log and the server's journal both keep the
+    request line, so no GET route reads one.
 """
 from __future__ import annotations
 
+import io
 import json
 import sys
 import types
@@ -196,11 +199,11 @@ def test_the_door_is_members_only_and_logs_no_address():
     server._acct = lambda: types.SimpleNamespace(connect=lambda: types.SimpleNamespace(close=lambda: None))
     server._seclog = lambda *a, **k: logged.append((a, k))
     try:
-        H(None, False)._crypto_wallet({"address": [EVM]})
-        H({"id": 1}, False)._crypto_wallet({"address": [EVM]})
+        H(None, False)._crypto_wallet({"address": EVM})
+        H({"id": 1}, False)._crypto_wallet({"address": EVM})
         assert [c for c, _ in sent] == [401, 402] and all(b["locked"] for _, b in sent) and reads == []
         sent.clear()
-        H({"id": 1}, True)._crypto_wallet({"address": [EVM]})
+        H({"id": 1}, True)._crypto_wallet({"address": EVM})
         assert sent == [(200, {"chain": "evm", "assets": []})] and reads == [EVM]
         for exc, code in ((W.Busy("x"), 503), (ValueError("not an address"), 400), (OSError("down"), 502)):
             sent.clear()
@@ -208,12 +211,50 @@ def test_the_door_is_members_only_and_logs_no_address():
             def boom(address, fetch=None, now=None, exc=exc):
                 raise exc
             W.read = boom
-            H({"id": 1}, True)._crypto_wallet({"address": [EVM]})
+            H({"id": 1}, True)._crypto_wallet({"address": EVM})
             assert sent[0][0] == code, (exc, sent)
         assert logged and all(EVM not in json.dumps([list(a), k], default=str) for a, k in logged)
         assert logged[-1][1].get("chain") == "evm"
     finally:
         W.read, server._acct, server._seclog = saved
+
+
+def test_the_address_rides_in_a_post_body_never_a_url():
+    """The page POSTs {"address": ...}; the real dispatcher hands the body to the door. A URL is written down
+    (Caddy's access log, the server's own journal), so the GET dispatcher has no wallet route at all."""
+    import server
+    got, sent = [], []
+
+    class H(server.Handler):
+        def __init__(self, raw: bytes):
+            self.path = "/api/crypto/wallet"
+            self.headers = {"Content-Length": str(len(raw)), "Content-Type": "application/json"}
+            self.rfile = io.BytesIO(raw)
+
+        def _rate_limited(self, limit, bucket="read"):
+            return False
+
+        def _crypto_wallet(self, body):
+            got.append(body)
+
+        def _send(self, code, body, suffix, *a, **k):
+            sent.append(code)
+
+    H(json.dumps({"address": EVM}).encode()).do_POST()
+    assert got == [{"address": EVM}] and sent == []
+    H(b"not json").do_POST()
+    assert got == [{"address": EVM}] and sent == [400]        # a body that is not a JSON object never reaches it
+
+    class G(H):
+        def __init__(self):
+            self.path = "/api/crypto/wallet?address=" + EVM
+            self.headers = {}
+
+        def _static(self, path):
+            sent.append(("static", path))
+
+    G().do_GET()                                               # an address in a URL is read by nothing
+    assert got == [{"address": EVM}] and sent[-1] == ("static", "/api/crypto/wallet")
 
 
 if __name__ == "__main__":

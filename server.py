@@ -255,8 +255,8 @@ RATE_GAME_ALL_PER_MIN = 300
 #: keystroke pause and a coin per tap. CoinGecko itself is guarded by the engine's own budget for the whole box;
 #: this keeps one reader from spending all of it.
 RATE_CRYPTO_PER_MIN = 20
-#: A member's wallet read (/api/crypto/wallet, engine/cryptowallet): an address pasted or shared by the reader's
-#: browser wallet, read from public explorers. A refresh of the Watchlist asks once a wallet; the engine keeps each
+#: A member's wallet read (POST /api/crypto/wallet, engine/cryptowallet): an address pasted or shared by the
+#: reader's browser wallet, read from public explorers. A refresh of the Watchlist asks once a wallet; the engine keeps each
 #: answer two minutes and has its own budget for the whole box on top.
 RATE_WALLET_PER_MIN = 12
 #: Auth is different: nobody legitimately signs in twenty times a minute.
@@ -1791,8 +1791,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._crypto_lookup("search", parse_qs(parsed.query))
         if parsed.path in ("/api/crypto/coin", "/api/crypto/coin/"):
             return self._crypto_lookup("coin", parse_qs(parsed.query))
-        if parsed.path in ("/api/crypto/wallet", "/api/crypto/wallet/"):
-            return self._crypto_wallet(parse_qs(parsed.query))
         if parsed.path in ("/api/players/logs", "/api/players/logs/"):
             return self._players_logs(parse_qs(parsed.query))
         if parsed.path in ("/api/players/gamelog", "/api/players/gamelog/"):
@@ -2084,7 +2082,8 @@ class Handler(BaseHTTPRequestHandler):
                 or parsed.path in ("/api/parlay/build", "/api/parlay/build/")
                 or parsed.path in ("/api/mybets/closes", "/api/mybets/closes/")
                 or parsed.path in ("/api/mybets/risk", "/api/mybets/risk/")
-                or parsed.path in ("/api/draftplan", "/api/draftplan/")):
+                or parsed.path in ("/api/draftplan", "/api/draftplan/")
+                or parsed.path in ("/api/crypto/wallet", "/api/crypto/wallet/")):
             try:
                 length = int(self.headers.get("Content-Length") or 0)
             except ValueError:
@@ -2119,6 +2118,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._mybets_risk(body)
             if parsed.path.startswith("/api/draftplan"):
                 return self._draft_plan(body)
+            if parsed.path.startswith("/api/crypto/wallet"):
+                return self._crypto_wallet(body)
             if parsed.path.startswith("/api/feed/"):
                 return self._feed_post(
                     parsed.path[len("/api/feed/"):].strip("/"), body)
@@ -6060,12 +6061,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(502, b'{"error":"CoinGecko did not answer; try again shortly"}', ".json")
         return self._send(200, json.dumps(body, separators=(",", ":")).encode(), ".json")
 
-    def _crypto_wallet(self, q: dict):
+    def _crypto_wallet(self, body: dict):
         """A WALLET'S COINS (engine/cryptowallet, 15 December 2026): a member's public address — pasted, or shared by
         their own browser wallet — read from the public explorers, by the server, so the page still talks to this
         site alone (connect-src 'self'). Read-only: an address is all it takes; nothing here signs or sends. Members'
         only, entitlement first, as the coin lookup; its own rate bucket; the engine's budget for the whole box past
-        that (503, try again in a minute). The error log names the chain, never the address."""
+        that (503, try again in a minute).
+
+        POSTED, NEVER A GET: the address rides in the body because a URL is written down — Caddy's access log and
+        this server's own journal both keep the request line, query string and all, and a wallet's address ties a
+        reader to everything it ever held. No GET route exists for it. The error log names the chain, never the
+        address."""
         if self._rate_limited(RATE_WALLET_PER_MIN, bucket="wallet"):
             return
         A = _acct()
@@ -6078,7 +6084,7 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
         from engine import cryptowallet as W
-        address = (q.get("address") or [""])[0][:120]
+        address = str(body.get("address") or "")[:120]
         try:
             body = W.read(address)
         except W.Busy:
