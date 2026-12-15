@@ -1689,6 +1689,33 @@ def qbseats(conn=None, where=None) -> list:
             conn.close()
 
 
+def wetpicks(jconn=None, hconn=None, cache_dir=None) -> list:
+    """WET PICKS (engine/wetpicks, 15 December 2026): our NFL report picks and the legs of each game's parlays and SGPX
+    tickets the record graded, by the weather each game was PLAYED in (the schedule's roof, wind and temperature and
+    the game book's kickoff sky off the cached play-by-play), and the tickets that carried a passing or receiving over
+    through rain or snow. The journal and the history database read-only, the cached files read, nothing fetched;
+    seconds (a season's play-by-play is read a row at a time: 2026's 72 MB in under a second on a laptop)."""
+    from engine import wetpicks as _wp
+    from engine.sources import fetch as _fetch
+    own_j, own_h = jconn is None, hconn is None
+    if own_j:
+        jconn, why = _journal_ro()
+        if jconn is None:
+            return ["WET PICKS — " + why]
+    try:
+        if own_h:
+            hconn, why = _history_ro()
+            if hconn is None:
+                return ["WET PICKS — " + why]
+        return (["WET PICKS — our NFL picks and parlay legs by the weather each game was played in"]
+                + _wp.report(jconn, hconn, _fetch.CACHE_DIR if cache_dir is None else cache_dir))
+    finally:
+        if own_j and jconn is not None:
+            jconn.close()
+        if own_h and hconn is not None:
+            hconn.close()
+
+
 def mlbrules(conn=None) -> list:
     """MLB RULES (engine/mlb/ablate; the December audit's MLB fix #6): each of MLB's rules switched off alone, on the
     props priced at a real book line from the second half of 2026, one unit a pick, against the rules as written.
@@ -1856,6 +1883,8 @@ CHECKS = {
                          "the unpriced men's miss), against its bar, before the NBA draws anything", False),
     "qbseats": (qbseats, "QB SEATS: who the football sims seated to throw against who threw, college's (throws read at "
                          "half the real) and the NFL's beside it, a side at a time", False),
+    "wetpicks": (wetpicks, "WET PICKS: our NFL report picks and parlay legs by the weather each game was played in, "
+                           "and the tickets that carried a passing or receiving over through rain or snow", False),
     "mlbrules": (mlbrules, "MLB RULES: each of MLB's rules switched off alone on 2026's second half, at real prices, "
                            "one unit a pick (minutes)", False),
     "talent": (talent, "TALENT: H25, college football's margin error in weeks 1 to 4 of 2022 to 2025 without the "

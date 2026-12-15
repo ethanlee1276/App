@@ -12,6 +12,8 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+15 December (03:00Z, newest): ONE MORE READ-ONLY COMMAND, 01d, with the others: `homecheck.py wetpicks`. You said we kept recommending passing yards in games that were pouring. From the morning's push the game reports say how hard it will rain and gust, and in harsh weather (rain with wind or cold, or snow) passing and receiving overs ride none of the game's parlays or SGPX. This read looks back: every NFL report pick and parlay leg we graded, by the weather its game was actually played in, and what the tickets carrying a passing or receiving over through the rain did.
+
 15 December (02:30Z, newest): ONE MORE READ-ONLY COMMAND, 01c, with 01a and 01b: `homecheck.py qbseats`. College football's sims gave its quarterbacks about half their real throws (12.4 attempts a game against 23.6, on the 23 graded lines so far). The engine itself plays a starter at his team's full volume, so the read says which it is: the sims seating the wrong man to start, or the volume handed in. Bowl games start this week; nothing in the college sims moves until it is read.
 
 15 December (02:00Z): ONE MORE READ-ONLY COMMAND, 01b, with 01a once the morning's push is on the box: `homecheck.py nbasits`. The NBA's sims give about 13 minutes a side to men who then sit, and leave the bench men who play about 3 short. College's fix for the same leak (its sit draw) is replayed on the NBA's own graded games first, and the read says FOR or AGAINST by a bar written before it ran. Nothing changes in the NBA's sims until it says FOR.
@@ -960,6 +962,20 @@ Or the race check through the catch-up:
 
 ```
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
+```
+
+## 01d. Once the 15 December push is on the box: our NFL picks by the weather they were played in
+
+Every NFL report pick and every leg of a game's parlays and SGPX tickets the record graded, put in the weather its
+game was played in: under a roof, fair, windy and dry, rain, harsh rain (with 15 mph or more, or at 40°F or
+colder) and snow, read off the schedule's wind and temperature and the game book's kickoff sky in the play-by-play
+the box already keeps. Passing and receiving overs (the markets the new guard keeps off harsh games' parlays) are
+shown apart from their unders and from everything else, each with its record and what we said; then the tickets
+that carried such an over through rain or snow against the rest, and the wet games we had picks in. Read-only,
+nothing fetched, seconds. Paste back /tmp/01d.txt:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py wetpicks > /tmp/01d.txt 2>&1; echo "exit $?" >> /tmp/01d.txt; cat /tmp/01d.txt
 ```
 
 ## 01c. Once the 15 December push is on the box: who the football sims seat to throw, against who threw
