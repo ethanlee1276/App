@@ -1399,3 +1399,5 @@ possible ... the most advanced crypto guide and tool possible".
   build now keeps a year and a bit of the index (Alternative.me's daily readings, one a day, compact on the board).
 * The screener's Signals filter, for members: overbought (RSI 70+), oversold (30 or under), above or below the
   200-day, the week leaning higher or lower, strong up- or downtrends — over the reads the list already carries.
+* A coin's networks and sectors open the list filtered to them, and its sector's five largest other coins are named
+  under them: one tap from a coin to its neighbours.

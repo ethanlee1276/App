@@ -438,3 +438,10 @@ p.cx-more-coins { margin: 10px 12px; }
 .cx-mood-line { width: 100%; height: 70px; margin-top: 10px; display: block; }
 .cx-mood-line polyline { fill: none; stroke: var(--brand); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
 .cx-mood-mark { stroke: var(--text-mute); opacity: .45; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+
+/* A coin's categories open the list filtered to them; its sector's largest other coins follow by name. */
+.cx-chip-go { cursor: pointer; border: 0; font-family: inherit; line-height: inherit; }
+.cx-chip-go:hover { color: var(--text); }
+.cx-chip-go:focus-visible { outline: var(--focus-w) solid var(--brand); outline-offset: 2px; }
+.cx-peers { margin: 8px 0 0; font-size: var(--fs-xs); color: var(--text-mute); line-height: 1.6; }
+.cx-peers a { color: var(--text-dim); }

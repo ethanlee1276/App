@@ -331,6 +331,29 @@ process.stdout.write(JSON.stringify({{
     assert 'data-cx-ind="pl"' in got["btcBar"] and 'data-cx-ind="pl"' not in got["ethBar"]
 
 
+def test_a_coins_categories_open_the_list_and_name_its_neighbours():
+    if not shutil.which("node"):
+        return
+    coins = [{"id": "eth", "name": "Ethereum", "rank": 2, "cats": ["Ethereum", "Layer 1"]},
+             {"id": "uni", "name": "Uni <i>swap</i>", "rank": 20, "cats": ["Ethereum", "DeFi"]},
+             {"id": "sol", "name": "Solana", "rank": 5, "cats": ["Solana", "Layer 1"]},
+             {"id": "ada", "name": "Cardano <b>ADA</b>", "rank": 9, "cats": ["Layer 1"]},
+             {"id": "btc", "name": "Bitcoin", "rank": 1, "cats": ["Bitcoin", "Layer 1"]}]
+    d = {"coins": coins, "categories": [["Ethereum", "network", 2], ["Solana", "network", 1], ["Bitcoin", "network", 1],
+                                        ["Layer 1", "sector", 4], ["DeFi", "sector", 1]]}
+    got = _run(f"""const d = {json.dumps(d)};
+process.stdout.write(JSON.stringify({{ eth: cxCatsHTML(d, d.coins[0]), uni: cxCatsHTML(d, d.coins[1]), none: cxCatsHTML(d, {{ id: "x" }}) }}));""")
+    _clean(got["eth"], "eth")
+    # Ethereum's sector is Layer 1 (its network chip is not the neighbours' list); its neighbours come by rank.
+    assert 'data-cx-cat="Ethereum" data-cx-cat-kind="net"' in got["eth"].replace("\n    ", " ")
+    assert 'data-cx-cat-kind="sector"' in got["eth"] and "Also in Layer 1:" in got["eth"]
+    order = [got["eth"].find(n) for n in ("Bitcoin", "Solana", "Cardano")]
+    assert -1 not in order and order == sorted(order) and "Ethereum</a>" not in got["eth"]
+    assert "Cardano &lt;b&gt;ADA&lt;/b&gt;" in got["eth"] and "<b>ADA" not in got["eth"]           # names are escaped
+    assert "Uni" not in got["eth"] and "Also in DeFi" not in got["uni"]                              # alone in DeFi
+    assert got["none"] == ""
+
+
 def test_the_markets_mood_reads_the_feeds_own_labels_a_day_a_week_a_month_and_a_year_back():
     if not shutil.which("node"):
         return

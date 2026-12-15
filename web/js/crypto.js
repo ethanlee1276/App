@@ -1239,7 +1239,7 @@ function cxCoinHTML(d, c) {
         ${stat("Max supply", c.max ? supplyOf(c.max) : "No cap")}
         ${stat("All-time high", c.ath != null ? `${cxUsd(c.ath)} <small>${cxPct(c.ath_chg, 1)}${c.ath_at ? ` · ${cxDay(c.ath_at)}` : ""}</small>` : "—")}
         ${stat("All-time low", c.atl != null ? `${cxUsd(c.atl)} <small>${cxPct(c.atl_chg, 0)}${c.atl_at ? ` · ${cxDay(c.atl_at)}` : ""}</small>` : "—")}
-        ${(c.cats || []).length ? `<div class="cx-cats">${c.cats.map((l) => `<span class="cx-chip cx-chip-flat">${cxEsc(l)}</span>`).join("")}</div>` : ""}
+        ${cxCatsHTML(d, c)}
       </div>
       <div class="cx-read-slot" data-cx-read>${cxReadHTML(d, c)}</div>
       <div class="cx-cycle-slot" data-cx-cycle>${cxCycleHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
@@ -1248,6 +1248,21 @@ function cxCoinHTML(d, c) {
     </div>
     ${cxNewsHTML(news, `Headlines about ${c.name}`, false, `No headline in the crypto press names ${c.name} right now.`)}
     ${cxFootHTML(d)}`;
+}
+
+/* A coin's networks and sectors as buttons that open the list filtered to them, and the sector's five largest other
+   coins by name: one tap from a coin to its neighbours. */
+function cxCatsHTML(d, c) {
+  const cats = c.cats || [];
+  if (!cats.length) return "";
+  const kinds = new Map((d.categories || []).map(([label, kind]) => [label, kind]));
+  const chips = cats.map((l) => `<button type="button" class="cx-chip cx-chip-flat cx-chip-go" data-cx-cat="${escapeAttr(l)}"
+    data-cx-cat-kind="${kinds.get(l) === "network" ? "net" : "sector"}" title="Every coin in ${escapeAttr(l)}">${cxEsc(l)}</button>`).join("");
+  const sector = cats.find((l) => kinds.get(l) === "sector") || cats[0];
+  const peers = (d.coins || []).filter((x) => x.id !== c.id && (x.cats || []).includes(sector))
+    .sort((a, b) => (a.rank || 1e9) - (b.rank || 1e9)).slice(0, 5);
+  return `<div class="cx-cats">${chips}</div>${peers.length ? `<p class="cx-peers">Also in ${cxEsc(sector)}:
+    ${peers.map((x) => `<a href="#crypto/${encodeURIComponent(x.id)}">${cxEsc(x.name)}</a>`).join(" · ")}</p>` : ""}`;
 }
 
 /* The read's past weekly calls on this coin, when the members' file carries them: [day, lean, move %, right]. */
@@ -1648,6 +1663,15 @@ function cxWireCoin(host, d, c) {
     star.classList.toggle("on", on);
     star.setAttribute("aria-pressed", String(on));
   });
+  // A network or sector chip opens the whole list filtered to it (the other filter cleared, so the list is its).
+  host.querySelectorAll("[data-cx-cat]").forEach((b) => b.addEventListener("click", () => {
+    const net = b.dataset.cxCatKind === "net";
+    CX.net = net ? b.dataset.cxCat : "";
+    CX.sector = net ? "" : b.dataset.cxCat;
+    CX.tab = "all";
+    CX.q = "";
+    location.hash = "#crypto";
+  }));
 }
 
 /* A coin's chart file is fetched when its page opens and kept ten minutes: the build rewrites a coin's file at most
