@@ -837,6 +837,10 @@ def off_parlays(sport: str, leg: dict, reads: dict | None = None, lead: dict | N
 #: whose market, or whose side of it, its own forward test has passed (livebar `admitted`, `admitted_sides`) is a leg
 #: again; every other benched leg stays off, and the Edge stakes read the bench as before. With livebar's switch off
 #: nothing is admitted, so nothing changes. Switch: QB_FORWARD_OVER_BENCH=off.
+#: CORRECTED THE SAME NIGHT: the NBA's points bench is not in force. The record lifted it on 10 December (61 Edge
+#: picks graded since, +10.8% at flat stakes), and since 14 December the legs read that lift (`stake_plan`,
+#: 5a8b513c), so NBA points legs, both sides, already ride. This rule matters only where a bench is in force when a
+#: forward test passes: today none of the four benched markets has one, and it is kept for the next that does.
 FORWARD_OVER_BENCH_ENV = "QB_FORWARD_OVER_BENCH"
 #: Why a forward test's verdict could not be read for the legs, in this process; None when it was.
 FORWARD_ERROR: str | None = None

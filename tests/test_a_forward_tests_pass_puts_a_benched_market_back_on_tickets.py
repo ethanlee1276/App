@@ -9,6 +9,10 @@ the bench alone a passed points under still rode no ticket. Now a leg whose mark
 test has passed is a leg again (engine/gameparlays.forward_admitted); every other benched leg stays off, and the Edge
 stakes read the bench as before. Switch: QB_FORWARD_OVER_BENCH=off.
 
+Corrected the same night: on the box the NBA's points bench is lifted (the record released it on 10 December, 61
+graded since at +10.8%, and the legs read that since 5a8b513c, 14 December), so NBA points legs already ride. These
+tests run with no stored plan, where the bench is in force, which is the case the rule is for.
+
 Run directly: `python3 tests/test_a_forward_tests_pass_puts_a_benched_market_back_on_tickets.py`
 """
 from __future__ import annotations
