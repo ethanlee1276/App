@@ -229,7 +229,9 @@ def test_the_onchain_tab_draws_the_feeds_numbers_and_escapes_their_names():
              "chains": ["Ethereum", "Base"]},
             {"name": "Sly <script>x</script> Swap", "sym": None, "tvl": 1e9, "chg_1d": None, "chg_7d": None,
              "category": "Dexs", "chains": []}]
-    full = {"onchain": {"chains": chains, "stables": stables, "dexs": dexs, "btc": btc, "apps": apps}}
+    perps = [{"sym": "BTC", "funding_apr": 10.95, "oi_usd": 2.7e9, "vol_24h": 2e9},
+             {"sym": "ETH", "funding_apr": -17.52, "oi_usd": 1.5e9, "vol_24h": None}]
+    full = {"onchain": {"chains": chains, "stables": stables, "dexs": dexs, "btc": btc, "apps": apps, "perps": perps}}
     calls = f"""
 process.stdout.write(JSON.stringify({{
   full: cxOnchainHTML({json.dumps(full)}),
@@ -247,6 +249,8 @@ process.stdout.write(JSON.stringify({{
     assert "Decentralised exchanges" in full_html and "Uniswap V3" in full_html
     assert "The largest apps" in full_html and "Aave V3" in full_html and "Lending · Ethereum, Base" in full_html
     assert "Sly &lt;script&gt;" in full_html
+    assert "Leverage" in full_html and '<span class="cx-up">+10.9%</span>' in full_html     # 10.95 a year, to one place
+    assert '<span class="cx-down">−17.5%</span>' in full_html and "hyperliquid.xyz" in full_html
     assert "defillama.com" in full_html and "mempool.space" in full_html
     assert "Where the money sits" not in got["btcOnly"] and "Bitcoin’s network" in got["btcOnly"]
     assert "have not answered yet" in got["none"]
@@ -264,7 +268,9 @@ def test_how_it_moves_and_a_coins_own_onchain_card_draw_what_the_engine_wrote():
                                                       "chg_7d": 1.64, "chg_30d": 3.33}]},
                "btc": {"fee_fast": 4.0, "hashrate_eh": 1310.0},
                "app_by_coin": {"aave": {"tvl": 31e9, "apps": ["Aave V3", "Aave <b>V2</b>"], "more": 2, "rank": 1,
-                                        "chg_1d": 0.9, "chg_7d": 6.1}}}
+                                        "chg_1d": 0.9, "chg_7d": 6.1}},
+               "perp_by_coin": {"bitcoin": {"funding_apr": 10.95, "oi_usd": 2.7e9, "vol_24h": 2e9},
+                                "ethereum": {"funding_apr": -17.52, "oi_usd": 1.5e9, "vol_24h": None}}}
     coin = lambda cid, kind="coin": {"id": cid, "sym": cid[:3].upper(), "name": cid.title(), "kind": kind}
     calls = f"""
 const d = {{ onchain: {json.dumps(onchain)} }};
@@ -293,6 +299,8 @@ process.stdout.write(JSON.stringify({{
     assert got["stable"] == "" and got["none"] == ""
     assert "Value locked on Ethereum" in got["ocEth"] and "#1 of the chains" in got["ocEth"]
     assert "Fee for the next block" in got["ocBtc"] and "mempool.space" in got["ocBtc"]
+    assert "Funding, a year" in got["ocBtc"] and "the longs pay" in got["ocBtc"] and "Hyperliquid" in got["ocBtc"]
+    assert "the shorts pay" in got["ocEth"] and "Open interest" in got["ocEth"]
     assert "Supply on-chain" in got["ocUsdt"] and got["ocOther"] == ""
     assert "Value locked in its apps" in got["ocAave"] and "#1 of the apps" in got["ocAave"]
     assert "Aave &lt;b&gt;V2&lt;/b&gt; and 2 more" in got["ocAave"]

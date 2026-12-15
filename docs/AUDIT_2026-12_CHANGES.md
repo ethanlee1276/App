@@ -1408,6 +1408,11 @@ possible ... the most advanced crypto guide and tool possible".
   exchanges, six for the apps, ten minutes for Bitcoin's network — rather than re-reading a cached answer of a few
   megabytes every five minutes on a one-CPU box. One of Bitcoin's three feeds resting keeps its last numbers for
   two hours, then they drop off the page rather than stand as if fresh.
+* Leverage, from Hyperliquid (the largest on-chain futures exchange, its public info endpoint): the On-chain tab
+  lists the fifteen markets with the most open interest, with each one's funding as a yearly rate and the day's
+  volume, and a coin's page shows its own (matched by ticker among the 150 largest coins only, the larger coin
+  first, so a small coin sharing a big one's ticker is never handed its numbers). The endpoint answers a POST, so
+  the feed carries its own small cached POST: parse first, cache second, the last copy when the host is down.
 * Compare, a tab of its own: up to four coins as one line each, rebased to 100 where the span starts (a month to two
   years, from each coin's own daily closes), with each one's return, volatility and worst fall over the span and how
   closely each pair's daily moves went together, paired day by day.

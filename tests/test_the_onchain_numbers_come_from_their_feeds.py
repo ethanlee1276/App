@@ -79,6 +79,16 @@ PROTOCOLS = [
     {"id": "77", "name": "Odd <b>App</b>", "symbol": "ODD", "category": "Dexs", "tvl": 5e8, "gecko_id": "NOT VALID"},
     {"id": "78", "name": "Empty", "category": "Dexs", "tvl": 0}]
 
+PERPS = [{"universe": [{"name": "ETH", "szDecimals": 4, "maxLeverage": 25}, {"name": "BTC", "szDecimals": 5},
+                        {"name": "kPEPE", "szDecimals": 0}, {"name": "OLD", "isDelisted": True},
+                        {"name": "bad name"}, {"name": "NOPX"}]},
+         [{"funding": "-0.00002", "openInterest": "500000", "markPx": "3000", "dayNtlVlm": "1500000000"},
+          {"funding": "0.0000125", "openInterest": "30000", "markPx": "90000", "dayNtlVlm": "2000000000"},
+          {"funding": "0.00005", "openInterest": "40000000000", "markPx": "0.01", "dayNtlVlm": "90000000"},
+          {"funding": "0.001", "openInterest": "1", "markPx": "1"},
+          {"funding": "0", "openInterest": "1", "markPx": "1"},
+          {"funding": "0", "openInterest": "10", "markPx": None}]]
+
 FEES = {"fastestFee": 4, "halfHourFee": 3, "hourFee": 2, "economyFee": 1, "minimumFee": 1}
 DIFFICULTY = {"progressPercent": 61.4, "difficultyChange": 2.37, "estimatedRetargetDate": 1766100000123,
               "remainingBlocks": 778, "remainingTime": 466800000, "previousRetarget": -1.2, "nextRetargetHeight": 927360}
@@ -171,6 +181,75 @@ def test_the_apps_are_the_apps_and_a_tokens_versions_add_up():
     assert board["app_by_coin"]["lido-dao"]["rank"] == 2 and "bitcoin" not in board["app_by_coin"]
 
 
+def test_leverage_is_read_market_by_market_and_matched_to_the_larger_coin():
+    perps = OC.parse_perps(PERPS)
+    # By open interest in dollars: BTC 30,000 × $90,000, ETH 500,000 × $3,000, a thousand-PEPE market as PEPE.
+    assert [p["sym"] for p in perps] == ["BTC", "ETH", "PEPE"], perps
+    assert perps[0] == {"sym": "BTC", "funding_apr": 10.95, "oi_usd": 2_700_000_000, "vol_24h": 2e9}
+    assert perps[1]["funding_apr"] == -17.52 and perps[2]["oi_usd"] == 400_000_000
+    assert OC.parse_perps({"universe": []}) == [] and OC.parse_perps([{}, "x"]) == []
+    coins = [{"id": "fake-btc", "sym": "btc", "rank": 900}, {"id": "bitcoin", "sym": "btc", "rank": 1},
+             {"id": "pepe", "sym": "pepe", "rank": 40}, {"id": "small-eth", "sym": "eth", "rank": 300}]
+    board = B.onchain_board({"perps": perps}, [c["id"] for c in coins], coins=coins)
+    # The larger coin owns its ticker; a coin past the top 150 is never matched by symbol alone.
+    assert set(board["perp_by_coin"]) == {"bitcoin", "pepe"}, board["perp_by_coin"]
+    assert board["perp_by_coin"]["bitcoin"] == {"funding_apr": 10.95, "oi_usd": 2_700_000_000, "vol_24h": 2e9}
+    assert [p["sym"] for p in board["perps"]] == ["BTC", "ETH", "PEPE"]
+
+
+def test_a_post_is_cached_and_a_dead_host_answers_with_the_last_copy():
+    import urllib.error
+    calls = []
+
+    class _Resp:
+        def __init__(self, text):
+            self.text = text
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return self.text.encode()
+
+    def opener(answer):
+        def urlopen(req, timeout=None):
+            calls.append((req.full_url, req.data))
+            if isinstance(answer, Exception):
+                raise answer
+            return _Resp(answer)
+        return urlopen
+
+    saved = (OC.CACHE_DIR, OC.urllib.request.urlopen)
+    with tempfile.TemporaryDirectory() as d:
+        OC.CACHE_DIR = Path(d)
+        try:
+            OC.urllib.request.urlopen = opener('[{"universe": []}, []]')
+            assert OC.fetch_perps() == [{"universe": []}, []] and calls[0][1] == b'{"type": "metaAndAssetCtxs"}'
+            assert OC.fetch_perps() == [{"universe": []}, []] and len(calls) == 1          # fresh: no second call
+            OC.urllib.request.urlopen = opener(urllib.error.URLError("refused"))
+            assert OC.fetch_perps(ttl=0) == [{"universe": []}, []] and len(calls) == 2     # dead host: last copy
+            (Path(d) / "hl_perps.json").unlink()
+            try:
+                OC.fetch_perps(ttl=0)
+            except DataUnavailable:
+                pass
+            else:
+                raise AssertionError("no copy and no answer, yet no error")
+            OC.urllib.request.urlopen = opener("<html>busy</html>")
+            try:
+                OC.fetch_perps(ttl=0)
+            except DataUnavailable:
+                pass
+            else:
+                raise AssertionError("a page that is not JSON was taken as the answer")
+            assert not (Path(d) / "hl_perps.json").exists()                               # and never cached
+        finally:
+            OC.CACHE_DIR, OC.urllib.request.urlopen = saved
+
+
 class _Clock:
     """A clock the gather reads, so resting and the time cap are tested without waiting."""
 
@@ -183,7 +262,7 @@ class _Clock:
 
 def _fetchers(asked, fail=(), slow=(), clock=None):
     answers = {"chains": CHAINS, "stables": STABLES, "dexs": DEXS, "fees": FEES, "difficulty": DIFFICULTY,
-               "hashrate": HASHRATE, "protocols": PROTOCOLS}
+               "hashrate": HASHRATE, "protocols": PROTOCOLS, "perps": PERPS}
 
     def make(key):
         def fetch(*args):
@@ -194,7 +273,8 @@ def _fetchers(asked, fail=(), slow=(), clock=None):
                 raise DataUnavailable(f"{key}: 503")
             return _history(40) if key == "history" else answers[key]
         return fetch
-    return {k: make(k) for k in ("chains", "history", "stables", "dexs", "fees", "difficulty", "hashrate", "protocols")}
+    return {k: make(k) for k in ("chains", "history", "stables", "dexs", "fees", "difficulty", "hashrate", "protocols",
+                                 "perps")}
 
 
 def test_each_feed_keeps_its_last_good_copy_and_a_failing_one_rests():
@@ -297,7 +377,8 @@ def test_the_board_carries_the_onchain_block_and_credits_its_sources():
     oc = board["onchain"]
     assert oc["chains"][0]["name"] == "Ethereum" and oc["btc"]["hashrate_eh"] == 1310.0
     assert oc["apps"][0]["name"] == "Aave V3" and "protocols" not in oc and oc["app_by_coin"] == {}   # no coins listed
-    assert board["attribution"]["onchain"] == ["DefiLlama", "mempool.space"], board["attribution"]
+    assert oc["perps"][0]["sym"] == "BTC" and oc["perp_by_coin"] == {}
+    assert board["attribution"]["onchain"] == ["DefiLlama", "mempool.space", "Hyperliquid"], board["attribution"]
     assert "onchain" not in board["errors"], board["errors"]
 
 

@@ -932,6 +932,7 @@ const CX_GUIDE = [
     ["Value locked", "The dollars deposited in each chain’s apps — lending, exchanges, staking — from DefiLlama, chain by chain and app by app; a DeFi token’s page shows its own apps’. Money arriving is activity; money leaving is the reverse."],
     ["Stablecoin supply", "Every dollar coin’s supply, from DefiLlama. New dollars arriving on-chain have tended to come before buying; dollars leaving, before selling."],
     ["DEX volume", "What changed hands on the decentralised exchanges over a day and a week, in all and by exchange."],
+    ["Leverage", "Perpetual futures on Hyperliquid, the largest on-chain futures exchange: each coin’s open interest (the dollars riding on bets either way) and its funding — what the side with more bets pays the other every hour, shown as a yearly rate. Positive, the longs pay: the crowd leans higher. Funding running hot has tended to come near short-term tops, deeply negative near bottoms."],
     ["Bitcoin’s network", "From mempool.space: the fee to get into the next block (satoshis per virtual byte), the hash rate (the computing power securing the chain, in exahashes a second) and the next difficulty change (every 2,016 blocks, about two weeks, so that blocks keep coming about ten minutes apart)."],
   ]],
   ["Fear & Greed", [
@@ -963,6 +964,12 @@ function cxBtcNetRows(b, kv) {
   ].join("");
 }
 
+/* A yearly funding rate in words' colours: positive (the longs pay) green-ish up, negative down, with its sign. */
+function cxFunding(apr) {
+  if (apr == null) return "—";
+  return `<span class="${apr > 0 ? "cx-up" : apr < 0 ? "cx-down" : ""}">${apr > 0 ? "+" : ""}${cxSigned(apr, 1)}%</span>`;
+}
+
 /* A coin's own on-chain numbers, when the On-chain tab carries them: a chain's token (the value locked in its chain's
    apps), a dollar coin (its supply), Bitcoin (its network). Most coins have none, and get no card. */
 function cxCoinOnchainHTML(d, c) {
@@ -990,6 +997,12 @@ function cxCoinOnchainHTML(d, c) {
     rows.push(kv("Supply on-chain", cxBig(st.supply)));
     rows.push(kv("Over a week · a month", `${cxPct(st.chg_7d, 2)} · ${cxPct(st.chg_30d, 2)}`));
     from.push("DefiLlama");
+  }
+  const perp = (o.perp_by_coin || {})[c.id];
+  if (perp) {
+    rows.push(kv("Funding, a year", `${cxFunding(perp.funding_apr)} <small>${perp.funding_apr > 0 ? "the longs pay" : perp.funding_apr < 0 ? "the shorts pay" : "even"}</small>`));
+    rows.push(kv("Open interest", `${cxBig(perp.oi_usd)} <small>perpetual futures on Hyperliquid</small>`));
+    from.push("Hyperliquid");
   }
   if (c.id === "bitcoin" && Object.keys(o.btc || {}).length) {
     rows.push(cxBtcNetRows(o.btc, kv));
@@ -1086,7 +1099,8 @@ function cxMonthsHTML(m) {
 function cxOnchainHTML(d) {
   const o = d.onchain || {};
   const chains = o.chains || [], st = o.stables || {}, dx = o.dexs || {}, b = o.btc || {}, apps = o.apps || [];
-  if (!chains.length && !st.total && !dx.total_24h && !Object.keys(b).length && !apps.length) {
+  const perps = o.perps || [];
+  if (!chains.length && !st.total && !dx.total_24h && !Object.keys(b).length && !apps.length && !perps.length) {
     return `<div class="cx-empty">The on-chain feeds have not answered yet: DefiLlama and mempool.space are asked every few minutes.</div>`;
   }
   const kv = (k, v) => `<div class="cx-kv"><span>${k}</span><b>${v}</b></div>`;
@@ -1098,6 +1112,8 @@ function cxOnchainHTML(d) {
   const appRows = apps.map((a, i) => `<tr><td class="cx-oc-rank">${i + 1}</td>
     <td>${cxEsc(a.name)}${a.sym ? ` <span class="cx-sym">${cxEsc(a.sym)}</span>` : ""}<br><small class="cx-oc-cat">${cxEsc(a.category || "")}${(a.chains || []).length ? ` · ${cxEsc(a.chains.join(", "))}` : ""}</small></td>
     <td class="cx-num">${cxBig(a.tvl)}</td><td class="cx-num">${cxPct(a.chg_1d, 1)}</td><td class="cx-num">${cxPct(a.chg_7d, 1)}</td></tr>`).join("");
+  const perpRows = perps.map((p) => `<tr><td>${cxEsc(p.sym)}</td><td class="cx-num">${cxBig(p.oi_usd)}</td>
+    <td class="cx-num">${cxFunding(p.funding_apr)}</td><td class="cx-num">${p.vol_24h != null ? cxBig(p.vol_24h) : "—"}</td></tr>`).join("");
   const dexRows = (dx.protocols || []).slice(0, 8).map((p) => `<tr><td>${cxEsc(p.name)} <span class="cx-sym">${cxEsc((p.chains || []).join(", "))}</span></td>
     <td class="cx-num">${cxBig(p.vol_24h)}</td><td class="cx-num">${cxPct(p.chg_1d, 1)}</td></tr>`).join("");
   return `<div class="cx-onchain">
@@ -1118,11 +1134,16 @@ function cxOnchainHTML(d) {
       ${dx.total_7d ? kv("The last week", cxBig(dx.total_7d)) : ""}
       ${dexRows ? `<div class="cx-rec-wrap"><table class="cx-rec-t"><thead><tr><th scope="col">Exchange</th><th scope="col">24h</th>
         <th scope="col">1d</th></tr></thead><tbody>${dexRows}</tbody></table></div>` : ""}</div>` : ""}
+    ${perpRows ? `<div class="card cx-oc"><h3 class="cx-h3">Leverage <span class="cx-asof">perpetual futures on Hyperliquid</span></h3>
+      <div class="cx-rec-wrap"><table class="cx-rec-t"><thead><tr><th scope="col">Coin</th><th scope="col">Open interest</th>
+      <th scope="col">Funding, a year</th><th scope="col">24h volume</th></tr></thead><tbody>${perpRows}</tbody></table></div>
+      <p class="cx-note">Funding is what the side with more bets pays the other, every hour: positive, the longs pay — the crowd leans higher. Funding running hot has tended to come near short-term tops, deeply negative near bottoms.</p></div>` : ""}
     ${Object.keys(b).length ? `<div class="card cx-oc"><h3 class="cx-h3">Bitcoin’s network</h3>${cxBtcNetRows(b, kv)}
       <p class="cx-note">The miners’ side: a rising hash rate is more machines securing the chain; fees climb when blocks are full.</p></div>` : ""}
   </div>
-  <p class="cx-note cx-sig-foot">On-chain data from <a href="https://defillama.com" target="_blank" rel="noopener noreferrer">DefiLlama</a>
-    and <a href="https://mempool.space" target="_blank" rel="noopener noreferrer">mempool.space</a>, kept an hour; facts about the market’s plumbing, not forecasts.</p>`;
+  <p class="cx-note cx-sig-foot">On-chain data from <a href="https://defillama.com" target="_blank" rel="noopener noreferrer">DefiLlama</a>,
+    <a href="https://mempool.space" target="_blank" rel="noopener noreferrer">mempool.space</a> and
+    <a href="https://hyperliquid.xyz" target="_blank" rel="noopener noreferrer">Hyperliquid</a>; facts about the market’s plumbing, not forecasts.</p>`;
 }
 
 /* THE HEATMAP: the market at a glance, the way the exchanges' own heatmaps draw it — area for size, colour for the
@@ -2134,7 +2155,8 @@ function cxNewsHTML(list, title, compact = false, empty = "") {
 function cxFootHTML(d) {
   const a = d.attribution || {};
   const cand = (a.candles || []).join(" and ");
-  return `<p class="cx-foot">Market data <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">provided by CoinGecko</a>${a.market && a.market !== "CoinGecko" ? ` (this copy from ${cxEsc(a.market)})` : ""}${cand ? ` · daily candles from ${cxEsc(cand)}` : ""}${a.fng ? ` · Fear &amp; Greed Index from <a href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noopener noreferrer">Alternative.me</a>` : ""}${(a.onchain || []).length ? ` · on-chain data from ${a.onchain.map((n) => n === "DefiLlama" ? `<a href="https://defillama.com" target="_blank" rel="noopener noreferrer">DefiLlama</a>` : n === "mempool.space" ? `<a href="https://mempool.space" target="_blank" rel="noopener noreferrer">mempool.space</a>` : cxEsc(n)).join(" and ")}` : ""}.
+  return `<p class="cx-foot">Market data <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">provided by CoinGecko</a>${a.market && a.market !== "CoinGecko" ? ` (this copy from ${cxEsc(a.market)})` : ""}${cand ? ` · daily candles from ${cxEsc(cand)}` : ""}${a.fng ? ` · Fear &amp; Greed Index from <a href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noopener noreferrer">Alternative.me</a>` : ""}${(a.onchain || []).length ? ` · on-chain data from ${a.onchain.map((n) => n === "DefiLlama" ? `<a href="https://defillama.com" target="_blank" rel="noopener noreferrer">DefiLlama</a>` : n === "mempool.space" ? `<a href="https://mempool.space" target="_blank" rel="noopener noreferrer">mempool.space</a>`
+      : n === "Hyperliquid" ? `<a href="https://hyperliquid.xyz" target="_blank" rel="noopener noreferrer">Hyperliquid</a>` : cxEsc(n)).join(" and ")}` : ""}.
     Prices refresh about every five minutes; updated ${cxAgo(d.updated)}. Nothing here is financial advice: every number describes the past.</p>`;
 }
 

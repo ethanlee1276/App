@@ -11,6 +11,11 @@ have so many metrics and data we can access for our own site and use and put on 
     credits DefiLlama.
   mempool.space: Bitcoin's own network — the fee to get into the next block, the hash rate, the next difficulty
     adjustment and the block height.
+  Hyperliquid (api.hyperliquid.xyz): the largest on-chain perpetual-futures exchange — each market's funding rate
+    (what the side with more bets pays the other, hourly) and its open interest. Leverage, in a word: the crowd's
+    lean and how much rides on it. Its public info endpoint answers a POST, which the shared GET-only fetch layer
+    does not carry, so `_post_json` below does it with the same discipline (parse first, cache second, the last
+    copy when the host does not answer).
 
 Every parser here is PURE and takes the decoded JSON, so the fixtures test them without a network; a field that is
 missing stays None and the page shows a dash. The hosts are reached from the box only: the first run there is where
@@ -19,11 +24,15 @@ these parsers meet the real answers, and the board's `errors` says what any of t
 
 from __future__ import annotations
 
+import json
 import re
+import time
+import urllib.request
 
 from .coins import _num, _pos, _text
-from .fetch import fetch_json
+from .fetch import CACHE_DIR, USER_AGENT, DataUnavailable, fetch_json
 
+HYPERLIQUID = "https://api.hyperliquid.xyz/info"
 LLAMA = "https://api.llama.fi"
 LLAMA_STABLES = "https://stablecoins.llama.fi"
 MEMPOOL = "https://mempool.space/api"
@@ -58,6 +67,38 @@ def fetch_dexs(ttl: int = 3600):
 def fetch_protocols(ttl: int = 6 * 3600):
     """Every app DefiLlama tracks, with its value locked (a few megabytes: asked four times a day)."""
     return fetch_json(f"{LLAMA}/protocols", "llama_protocols.json", ttl=ttl, timeout=TIMEOUT)
+
+
+def _post_json(url: str, body: dict, cache_name: str, ttl: int, timeout: int = TIMEOUT):
+    """POST `body` as JSON and return the decoded answer, cached `ttl` seconds under data/cache/`cache_name`; on a
+    failure the last copy, else DataUnavailable. A cached copy that does not parse is dropped, not served."""
+    path = CACHE_DIR / cache_name
+    if path.exists() and time.time() - path.stat().st_mtime < ttl:
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            path.unlink(missing_ok=True)
+    req = urllib.request.Request(url, data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json", "User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            text = resp.read().decode("utf-8", errors="replace")
+        data = json.loads(text)
+    except Exception as exc:                                       # noqa: BLE001 — the last copy beats no answer
+        if path.exists():
+            try:
+                return json.loads(path.read_text(encoding="utf-8"))
+            except ValueError:
+                path.unlink(missing_ok=True)
+        raise DataUnavailable(f"{url}: {exc}", status=getattr(exc, "code", None)) from exc
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return data
+
+
+def fetch_perps(ttl: int = 900):
+    """Every Hyperliquid perpetual market's context: funding, open interest, mark price, the day's volume."""
+    return _post_json(HYPERLIQUID, {"type": "metaAndAssetCtxs"}, "hl_perps.json", ttl)
 
 
 def fetch_btc_fees(ttl: int = 600):
@@ -170,6 +211,29 @@ def parse_protocols(data, keep: int = 400) -> list:
                     "category": _text(p.get("category"), 30) or None,
                     "chains": [_text(c, 30) for c in (p.get("chains") or []) if isinstance(c, str)][:3]})
     out.sort(key=lambda r: -r["tvl"])
+    return out[:keep]
+
+
+def parse_perps(data, keep: int = 80) -> list:
+    """Hyperliquid's metaAndAssetCtxs ([meta, contexts], one context a market in the meta's order) → the markets by
+    open interest in dollars: [{sym, funding_apr, oi_usd, vol_24h}]. Funding is paid every hour, so a year is
+    24 × 365 of it. A "k" market (kPEPE) is a thousand of the coin a contract: its symbol is the coin's."""
+    if not (isinstance(data, list) and len(data) == 2 and isinstance(data[0], dict) and isinstance(data[1], list)):
+        return []
+    universe = data[0].get("universe")
+    out = []
+    for u, c in zip(universe if isinstance(universe, list) else [], data[1]):
+        if not isinstance(u, dict) or not isinstance(c, dict) or u.get("isDelisted"):
+            continue
+        name = _text(u.get("name"), 20)
+        mark, oi = _pos(c.get("markPx")), _pos(c.get("openInterest"))
+        if not name or mark is None or oi is None or not re.fullmatch(r"k?[A-Z0-9]{1,15}", name):
+            continue
+        funding = _num(c.get("funding"))
+        out.append({"sym": name[1:] if name.startswith("k") and len(name) > 1 else name,
+                    "funding_apr": round(funding * 24 * 365 * 100, 2) if funding is not None else None,
+                    "oi_usd": round(oi * mark), "vol_24h": _pos(c.get("dayNtlVlm"))})
+    out.sort(key=lambda r: -r["oi_usd"])
     return out[:keep]
 
 

@@ -96,7 +96,7 @@ ONCHAIN_SLOW_S = 8
 ONCHAIN_REST_S = 1800
 #: How long a part's last good answer stands before it is asked again — each feed's own refresh: re-reading a cached
 #: answer of a few megabytes every five minutes is work for nothing on a one-CPU box.
-ONCHAIN_EVERY_S = {"chains": 3600, "stables": 3600, "dexs": 3600, "protocols": 6 * 3600, "btc": 600}
+ONCHAIN_EVERY_S = {"chains": 3600, "stables": 3600, "dexs": 3600, "protocols": 6 * 3600, "btc": 600, "perps": 900}
 #: Seconds between two requests to the same host in one run.
 PACE_S = 0.25
 #: Seconds a run may spend asking for candles. The launcher stops the whole build at 280 seconds; candles that did
@@ -539,7 +539,7 @@ def gather_onchain(state: dict, errors: dict, fetchers: dict | None = None) -> d
     state, so a feed that fails one run leaves the page as it was rather than empty."""
     f = dict(chains=OC.fetch_chains, history=OC.fetch_chain_history, stables=OC.fetch_stablecoins,
              dexs=OC.fetch_dexs, protocols=OC.fetch_protocols, fees=OC.fetch_btc_fees,
-             difficulty=OC.fetch_btc_difficulty, hashrate=OC.fetch_btc_hashrate)
+             difficulty=OC.fetch_btc_difficulty, hashrate=OC.fetch_btc_hashrate, perps=OC.fetch_perps)
     f.update(fetchers or {})
     kept = state.setdefault("onchain", {})
     rest, why = kept.setdefault("rest_until", {}), kept.setdefault("why_resting", {})
@@ -597,6 +597,7 @@ def gather_onchain(state: dict, errors: dict, fetchers: dict | None = None) -> d
     part("stables", lambda: OC.parse_stablecoins(f["stables"]()))
     part("dexs", lambda: OC.parse_dexs(f["dexs"]()))
     part("protocols", lambda: OC.parse_protocols(f["protocols"]()))
+    part("perps", lambda: OC.parse_perps(f["perps"]()))
     if not fresh("btc"):
         raw = {key: ask(key, f[key]) for key in ("fees", "difficulty", "hashrate")}
         # A sub-feed that is resting keeps its last numbers for two hours; past that its fields drop off the page.
@@ -607,15 +608,32 @@ def gather_onchain(state: dict, errors: dict, fetchers: dict | None = None) -> d
     chains = [dict(c, **{k: v for k, v in (changes.get(c["name"]) or {}).items() if k != "at"})
               for c in kept.get("chains") or []]
     return {"chains": chains, "stables": kept.get("stables") or {}, "dexs": kept.get("dexs") or {},
-            "btc": kept.get("btc") or {}, "protocols": kept.get("protocols") or []}
+            "btc": kept.get("btc") or {}, "protocols": kept.get("protocols") or [], "perps": kept.get("perps") or []}
 
 
-def onchain_board(oc: dict, coin_ids: list, apps_shown: int = 12) -> dict:
+#: The leverage card's markets, and how far down the list a coin is matched to a market by its symbol alone (a
+#: small coin sharing a large one's ticker is not the same coin).
+PERPS_SHOWN = 15
+PERPS_MATCH_RANK = 150
+
+
+def onchain_board(oc: dict, coin_ids: list, apps_shown: int = 12, coins: list | None = None) -> dict:
     """The on-chain block as the list page carries it: the largest apps for the On-chain tab, and for each listed coin
     that is an app's token, the value locked in its apps — every version of it summed (Aave V3 and V2 share AAVE),
     with the day's and week's moves worked back from each app's own."""
     apps = oc.get("protocols") or []
-    out = {k: v for k, v in oc.items() if k != "protocols"}
+    out = {k: v for k, v in oc.items() if k not in ("protocols", "perps")}
+    perps = oc.get("perps") or []
+    out["perps"] = perps[:PERPS_SHOWN]
+    # A listed coin's own market, matched by symbol among the larger coins only, the larger coin first.
+    by_sym = {p["sym"]: p for p in perps}
+    out["perp_by_coin"] = {}
+    for c in sorted(coins or [], key=lambda c: c.get("rank") or 10 ** 9):
+        sym = str(c.get("sym") or "").upper()
+        if (c.get("rank") or 10 ** 9) <= PERPS_MATCH_RANK and sym in by_sym and sym not in out["perp_by_coin"].values():
+            out["perp_by_coin"][c["id"]] = sym
+    out["perp_by_coin"] = {cid: {k: by_sym[sym][k] for k in ("funding_apr", "oi_usd", "vol_24h")}
+                           for cid, sym in out["perp_by_coin"].items()}
     out["apps"] = [{k: a.get(k) for k in ("name", "sym", "tvl", "chg_1d", "chg_7d", "category", "chains")}
                    for a in apps[:apps_shown]]
     listed = set(coin_ids)
@@ -867,7 +885,7 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
     onchain = {}
     if list_rows is None or fetch_onchain is not None:
         onchain = _guarded(errors, "onchain_all", lambda: gather_onchain(state, errors, fetch_onchain), {})
-        onchain = onchain_board(onchain, [c["id"] for c in coins])
+        onchain = onchain_board(onchain, [c["id"] for c in coins], coins=coins)
     N.tag_coins(side.get("news") or [], coins)
     _write(STATE_PATH, state, compact=False)
     g = side.get("global") or {}
@@ -897,7 +915,8 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
             "fng": "Alternative.me" if side.get("fng") else None,
             "onchain": [n for n, on in (("DefiLlama", onchain.get("chains") or onchain.get("stables")
                                          or onchain.get("dexs") or onchain.get("apps")),
-                                        ("mempool.space", onchain.get("btc"))) if on],
+                                        ("mempool.space", onchain.get("btc")), ("Hyperliquid", onchain.get("perps")))
+                         if on],
         },
         "global": g,
         "market": market,
