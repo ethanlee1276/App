@@ -435,6 +435,22 @@ def build_day(sport: str, d: dict, result: dict, memo: dict | None = None, books
     return out
 
 
+def _on_slate(e: dict, board_games: list) -> bool:
+    """Is a kept entry this board's own: one of its games on the board's list (started or not) in its own window, or
+    on its own Eastern day for the day's tickets? A window two clubs played another day is not. Never raises."""
+    try:
+        from .gameparlays import game_start
+        labels = set(e.get("games") or [])
+        key = str(e.get("key") or "")
+        mine = [s for g in board_games if _label(g) in labels and (s := game_start(g)) is not None]
+        if key.startswith("day:"):
+            return any(_et_day(s) == key[4:] for s in mine)
+        start = dt.datetime.strptime(key, "%Y-%m-%dT%H:%MZ").replace(tzinfo=dt.timezone.utc)
+        return any(start <= s <= start + dt.timedelta(minutes=SLOT_SPAN_MIN) for s in mine)
+    except (TypeError, ValueError, AttributeError):
+        return False
+
+
 def _posted(x: dict) -> bool:
     """A game that posted its picks: no post time still ahead of it (gameparlays.hold_until_post)."""
     return not x.get("post_at")
@@ -562,6 +578,20 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
                 kept[s["key"]] = e
                 made += 1
             entries.append(dict(e, posted=True))
+        # A POSTED WINDOW STAYS ON THE BOARD THROUGH ITS GAMES (15 December 2026). The windows above are the board's
+        # game parlays', and a game leaves those at its start (gameparlays.attach; a started game's entry comes back
+        # with the kept reports, after this step), so a window posted before its tip left the board when its games
+        # started, and the day's tickets once fewer than two windows were left to come. The Live tab follows the
+        # board's SGPX (reportlive.sgpx_tickets) and the owner's screenshot of it, 14 December at 9:06 PM ET, read
+        # "No NBA SGPX parlays posted on today's card": the NBA's had posted (a window's and the day's, both on the
+        # 8:45 PM heartbeat) and were gone by 9:19. Every kept entry of this board's own slate is shown as posted.
+        shown = {e.get("key") for e in entries}
+        board_games = [g for g in result.get("games") or [] if isinstance(g, dict)]
+        for k in sorted(kept):
+            if k not in shown and _on_slate(kept[k], board_games):
+                entries.append(as_now(kept[k]))
+        # The day's tickets first, then each window by its start, as they post.
+        entries.sort(key=lambda e: (0 if e.get("day") else 1, str(e.get("key") or "")))
         if made and path:
             write_kept(path, kept, now)
         # Each slot as a report draws it (`section`), for the Report Picks page's SGPX tab, in its league's words
