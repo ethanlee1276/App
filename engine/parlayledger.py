@@ -965,6 +965,78 @@ def tickets_on(conn, day: str, sport: str | None = None) -> list:
     return out
 
 
+def _dec_of(odds) -> float | None:
+    """An American price as a decimal one, or None when it will not read as one."""
+    try:
+        o = float(odds)
+    except (TypeError, ValueError):
+        return None
+    if o <= -100:
+        return 1.0 + 100.0 / -o
+    if o >= 100:
+        return 1.0 + o / 100.0
+    return None
+
+
+def _sgp_cut(n: int) -> float:
+    """The best case of a book's same-game cut on ``n`` legs (parlays.BEST_CASE_SGP_TAX; past its longest ticket,
+    the longest's)."""
+    from .parlays import BEST_CASE_SGP_TAX
+    top = max(BEST_CASE_SGP_TAX)
+    return float(BEST_CASE_SGP_TAX.get(min(max(int(n), min(BEST_CASE_SGP_TAX)), top)))
+
+
+def at_book(graded: list, legs: list) -> dict | None:
+    """THE SAME TICKETS AT THE BOOKS' OWN PRICES (15 December 2026). The owner: "we wanna make sure the game reports
+    and parlays and sgpx are elite and winning and returning positive roi". A game's tickets are graded at our take
+    price (our fair price for the whole ticket, plus 5%: `journal_game_parlays`'s ``assumed_dec``), which the Record
+    page says; in the record of 15 December that price was above the legs' own prices multiplied on 284 of the 327
+    newest tickets (every NBA and college football one, where a leg counts at no more than the book's chance), and a
+    book pays a same-game parlay less than that product.
+
+    Each graded ticket of ``graded`` (``legs``: their legs' journal rows) once more: at the legs' own prices
+    multiplied (``at_legs``), at that product less the best case of a book's same-game cut (parlays.BEST_CASE_SGP_TAX,
+    ``after_cut``), and at the take price it was graded at (``at_take``), a won ticket repriced on the legs that
+    stood where one voided. ``all`` is every ticket with a price for each leg; ``playable`` the ones whose product
+    less that cut still reached the take price when posted (what the card's own ``playable`` asks).
+    ``take_above_legs`` counts the tickets whose take price was over the legs' product; ``unpriced`` the ones left
+    out, a leg with no price in the journal. None when no ticket carries a price for every leg."""
+    mine: dict = {}
+    for l in legs:
+        mine.setdefault(l["parlay_id"], []).append(l)
+    cells = {k: {"graded": 0, "wins": 0, "at_take": 0.0, "at_legs": 0.0, "after_cut": 0.0}
+             for k in ("all", "playable")}
+    unpriced = above = 0
+    for t in graded:
+        ls = mine.get(t["id"]) or []
+        decs = [_dec_of(l["odds"]) for l in ls]
+        take = float(t["assumed_dec"] or 0.0)
+        if len(ls) < 2 or any(d is None for d in decs) or take <= 1.0:
+            unpriced += 1
+            continue
+        posted = math.prod(decs)
+        stood = [d for d, l in zip(decs, ls) if l["status"] in ("won", "lost")] or decs
+        notional = float(t["notional_units"] or NOTIONAL_UNITS)
+        won = t["status"] == "won"
+        product = math.prod(stood)
+        above += take > posted
+        for key in ("all", "playable"):
+            if key == "playable" and posted * (1.0 - _sgp_cut(len(ls))) < take:
+                continue
+            c = cells[key]
+            c["graded"] += 1
+            c["wins"] += won
+            c["at_take"] += float(t["pnl_units"] or 0.0)
+            c["at_legs"] += notional * (product - 1.0) if won else -notional
+            c["after_cut"] += notional * (product * (1.0 - _sgp_cut(len(stood))) - 1.0) if won else -notional
+    if not cells["all"]["graded"]:
+        return None
+    return {**{k: {"graded": c["graded"], "wins": c["wins"], "at_take": round(c["at_take"], 2),
+                   "at_legs": round(c["at_legs"], 2), "after_cut": round(c["after_cut"], 2)}
+               for k, c in cells.items()},
+            "take_above_legs": above, "unpriced": unpriced}
+
+
 def game_parlay_record(conn, recent: int = GAME_RECORD_RECENT, sources: dict | None = None) -> dict:
     """THE GAME REPORTS' PARLAYS, LEAGUE BY LEAGUE (2026-11-16). Ethan: "you did
     not put the 'parlays for this game' on the record page. We wanna see if the
@@ -1037,18 +1109,23 @@ def game_parlay_record(conn, recent: int = GAME_RECORD_RECENT, sources: dict | N
             # By market, each bet once, as the legs' own line above them counts
             # them (18 November 2026: "109 of 180 legs" over "Rebounds 110 of
             # 202", the market rows counting every ticket a leg rode).
+            # Each market's legs beside the book's own chance at each leg's line where the journal keeps it
+            # (``fair``, step AAU; `at_book`, 15 December 2026): a market's legs beat the books where they hit more.
             markets: dict = {}
             for l in unique_legs(graded, done):
                 m = markets.setdefault(str(l["market"] or ""), {"market": str(l["market"] or ""), "won": 0,
-                                                                 "graded": 0, "_p": []})
+                                                                 "graded": 0, "_p": [], "_f": []})
                 m["graded"] += 1
                 m["won"] += l["status"] == "won"
                 if l["p_final"] is not None:
                     m["_p"].append(float(l["p_final"]))
+                if l["fair"] is not None:
+                    m["_f"].append(float(l["fair"]))
             mk = []
             for m in sorted(markets.values(), key=lambda m: (-m["graded"], m["market"])):
-                ps = m.pop("_p")
-                mk.append(dict(m, chance=round(sum(ps) / len(ps), 3) if ps else None))
+                ps, fs = m.pop("_p"), m.pop("_f")
+                mk.append(dict(m, chance=round(sum(ps) / len(ps), 3) if ps else None,
+                               **({"fair": round(sum(fs) / len(fs), 3), "fair_n": len(fs)} if fs else {})))
             legs_of: dict = {}
             for l in legs:
                 legs_of.setdefault(l["parlay_id"], []).append(
@@ -1079,6 +1156,10 @@ def game_parlay_record(conn, recent: int = GAME_RECORD_RECENT, sources: dict | N
                          "chance": round(sum(leg_p) / len(leg_p), 3) if leg_p else None,
                          "once": once, "by_pool": by_pool},
                 "markets": mk, "recent": news}
+            # The same tickets at the books' own prices (`at_book`): what they paid where a book pays the legs.
+            priced = at_book(graded, legs)
+            if priced:
+                out[sp][kind]["at_book"] = priced
             ev = every_rows.get(sp)
             if ev and int(before.get(sp) or 0) > 0:
                 n_all, w_all, j_all, u_all = ev

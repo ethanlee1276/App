@@ -1,0 +1,122 @@
+"""The game parlays' record reads each ticket at the books' own prices too (engine/parlayledger.at_book,
+15 December 2026).
+
+The owner: "we wanna make sure the game reports and parlays and sgpx are elite and winning and returning positive
+roi". A game's tickets are graded at our take price (our fair price for the whole ticket, plus 5%), which the Record
+page says; on the record of 15 December that price was above the legs' own prices multiplied on 284 of the 327
+newest tickets, and a book pays a same-game parlay less than that product. Each league's kind now carries the same
+tickets at the legs' own prices multiplied, at that product less the best case of a book's same-game cut, and at the
+take price, with the tickets whose product still reached the take price apart; each market's legs carry the book's
+own chance at their lines beside ours.
+
+    python3 tests/test_the_parlay_record_reads_the_tickets_at_the_books_prices.py
+"""
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault("QB_MODELS_DIR", tempfile.mkdtemp())
+os.environ.setdefault("QB_FEEDSTATE_DIR", tempfile.mkdtemp())
+
+from engine import ledger, parlayledger, parlays                        # noqa: E402
+
+THREE = "game_three"
+
+
+def _ticket(conn, sport, date, game, status, joint, take, legs):
+    """One journaled ticket at the start of its game, graded at ``take`` as the journal does: (player, market,
+    side, line, odds, our chance, status, the book's chance at the leg's line)."""
+    pnl = round(take - 1.0, 4) if status == "won" else -1.0
+    n = conn.execute("SELECT COUNT(*) FROM parlays").fetchone()[0]
+    cur = conn.execute(
+        "INSERT INTO parlays (sport, date, legs_key, parlay_type, n_legs, grade, source, modeled_joint, "
+        "assumed_dec, status, pnl_units, legs_won, legs_lost, legs_void, at_start) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)",
+        (sport, date, f"{game}|{n}", "same_game", len(legs), game, THREE, joint, take, status, pnl,
+         sum(1 for l in legs if l[6] == "won"), sum(1 for l in legs if l[6] == "lost"),
+         sum(1 for l in legs if l[6] == "void")))
+    for i, (player, market, side, line, odds, p, st, fair) in enumerate(legs, 1):
+        conn.execute("INSERT INTO parlay_legs (parlay_id, leg_no, player, market, side, line, odds, p_final, "
+                     "status, fair_line) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                     (cur.lastrowid, i, player, market, side, line, odds, p, st, fair))
+    return cur.lastrowid
+
+
+def _journal():
+    conn = ledger.connect(os.path.join(tempfile.mkdtemp(), "l.db"))
+    parlayledger.ensure_schema(conn)
+    # Won: -200, -200, -150 multiply to 3.75; graded at our take price 4.2.
+    _ticket(conn, "nba", "2026-12-10", "BOS@NYK", "won", 0.25, 4.2, [
+        ("A", "reb", "UNDER", 8.5, -200, 0.62, "won", 0.64),
+        ("B", "ast", "UNDER", 5.5, -200, 0.63, "won", 0.65),
+        ("C", "reb", "OVER", 6.5, -150, 0.58, "won", 0.58)])
+    # Lost: one unit at every price (-180, -190, -140 multiply to 4.07, under its take price of 4.3).
+    _ticket(conn, "nba", "2026-12-10", "BOS@NYK", "lost", 0.26, 4.3, [
+        ("D", "ast", "OVER", 4.5, -180, 0.62, "lost", 0.62),
+        ("E", "reb", "UNDER", 9.5, -190, 0.62, "won", 0.63),
+        ("F", "pts", "OVER", 14.5, -140, 0.57, "won", 0.56)])
+    # Won with a leg voided: paid on the two that stood (+120 and +100: 4.4), and it was playable when posted
+    # (+120, +100, -110 multiply to 8.4; less the best-case cut, 7.39, over its take price of 7.0).
+    _ticket(conn, "nba", "2026-12-11", "LAL@DEN", "won", 0.15, 7.0, [
+        ("G", "pts", "OVER", 20.5, 120, 0.48, "won", 0.45),
+        ("H", "reb", "OVER", 7.5, 100, 0.52, "won", 0.50),
+        ("I", "ast", "OVER", 6.5, -110, 0.50, "void", 0.50)])
+    # A leg with no price in the journal: left out of the books' read, still on the record.
+    _ticket(conn, "nba", "2026-12-11", "LAL@DEN", "lost", 0.30, 3.5, [
+        ("J", "reb", "OVER", 5.5, None, 0.66, "lost", None),
+        ("K", "ast", "UNDER", 3.5, -150, 0.60, "won", 0.60)])
+    conn.commit()
+    return conn
+
+
+def test_each_kind_reads_its_tickets_at_the_legs_prices_beside_the_take_price():
+    rec = parlayledger.game_parlay_record(_journal())
+    k = rec["nba"]["three"]
+    assert k["graded"] == 4 and round(k["net_units"], 2) == round(3.2 - 1.0 + 6.0 - 1.0, 2), k["net_units"]
+    b = k["at_book"]
+    assert b["unpriced"] == 1, b
+    a = b["all"]
+    assert (a["graded"], a["wins"]) == (3, 2), a
+    cut3, cut2 = parlays.BEST_CASE_SGP_TAX[3], parlays.BEST_CASE_SGP_TAX[2]
+    assert a["at_take"] == round(3.2 - 1.0 + 6.0, 2), a
+    legs_won = 1.5 * 1.5 * (1 + 100 / 150)
+    assert a["at_legs"] == round((legs_won - 1.0) - 1.0 + (2.2 * 2.0 - 1.0), 2), a
+    assert a["after_cut"] == round((legs_won * (1 - cut3) - 1.0) - 1.0 + (2.2 * 2.0 * (1 - cut2) - 1.0), 2), a
+    assert a["after_cut"] < a["at_legs"] < a["at_take"], "the books pay less than the take price"
+    # The take price was over the legs' product on the two -200/-150 tickets, under it on the +120 one.
+    assert b["take_above_legs"] == 2, b
+    p = b["playable"]
+    assert (p["graded"], p["wins"]) == (1, 1) and p["at_legs"] == round(2.2 * 2.0 - 1.0, 2), p
+
+
+def test_each_market_carries_the_books_own_chance_beside_ours():
+    rec = parlayledger.game_parlay_record(_journal())
+    rows = {m["market"]: m for m in rec["nba"]["three"]["markets"]}
+    reb = rows["reb"]
+    assert reb["fair_n"] == 4 and reb["fair"] == round((0.64 + 0.58 + 0.63 + 0.50) / 4, 3), reb
+    ast = rows["ast"]
+    assert ast["graded"] == 3 and ast["fair_n"] == 3 and ast["fair"] == round((0.65 + 0.62 + 0.60) / 3, 3), \
+        "the voided leg is no graded leg"
+
+
+def test_a_ticket_with_no_priced_leg_leaves_no_books_read():
+    conn = ledger.connect(os.path.join(tempfile.mkdtemp(), "l.db"))
+    parlayledger.ensure_schema(conn)
+    _ticket(conn, "nhl", "2026-12-12", "BOS@TOR", "won", 0.3, 3.5, [
+        ("A", "points", "OVER", 0.5, None, 0.6, "won", None), ("B", "sog", "OVER", 1.5, None, 0.7, "won", None)])
+    conn.commit()
+    k = parlayledger.game_parlay_record(conn)["nhl"]["three"]
+    assert k["graded"] == 1 and "at_book" not in k, k
+    assert "fair" not in k["markets"][0], "no book chance kept: none said"
+
+
+if __name__ == "__main__":
+    import inspect
+    fns = [fn for name, fn in list(globals().items()) if name.startswith("test_") and inspect.isfunction(fn)]
+    for fn in fns:
+        fn()
+        print(f"  ok  {fn.__name__}")
+    print(f"\n{len(fns)} tests passed.")
