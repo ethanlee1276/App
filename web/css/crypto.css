@@ -194,3 +194,31 @@
 /* A move is one unit: its arrow never parts from its number. */
 .cx-up, .cx-down, .cx-flat, .cx-num { white-space: nowrap; }
 .cx-coin-rec { font-size: var(--fs-sm); color: var(--text-dim); line-height: var(--lh-snug); margin: 10px 0 0; }
+
+/* Phones: the list's tabs scroll sideways in one row rather than stacking three deep. */
+@media (max-width: 760px) {
+  .cx-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; padding-bottom: 2px; }
+  .cx-filters::-webkit-scrollbar { display: none; }
+  .cx-filter { flex: 0 0 auto; }
+}
+
+/* The heatmap. */
+.cx-heat { width: 100%; height: 520px; }
+.cx-heat-note { margin: 8px 12px 12px; }
+.cx-heat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 4px; padding: 8px; }
+.cx-heat-tile { display: grid; place-items: center; gap: 2px; padding: 12px 4px; border-radius: var(--radius-sm); color: #fff;
+  text-decoration: none; font-size: var(--fs-sm); text-align: center; }
+.cx-heat-tile .cx-up, .cx-heat-tile .cx-down, .cx-heat-tile .cx-flat { color: #fff; font-weight: 600; }
+
+/* The signals. */
+.cx-sigs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 10px; padding: 10px; }
+.cx-sig { margin: 0; }
+.cx-sig-sub { margin: -6px 0 8px; }
+.cx-sig-list { list-style: none; margin: 0; padding: 0; }
+.cx-sig-a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 7px 0;
+  border-bottom: 1px solid var(--border); color: inherit; text-decoration: none; font-size: var(--fs-sm); }
+.cx-sig-list li:last-child .cx-sig-a { border-bottom: 0; }
+.cx-sig-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-sig-t { color: var(--text-mute); font-size: var(--fs-xs); white-space: nowrap; }
+.cx-sig-foot { margin: 0 12px 12px; }
+.cx-search[hidden] { display: none; }

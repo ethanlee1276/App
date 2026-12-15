@@ -304,14 +304,15 @@ function cxMarketHTML(d) {
     </div>
     <div class="cx-bar">
       <div class="cx-filters" role="tablist" aria-label="Which coins">
-        ${[["all", "All coins"], ["gainers", "Top gainers"], ["losers", "Top losers"], ["trending", "Trending"], ["watch", "Watchlist"]]
+        ${[["all", "All coins"], ["heatmap", "Heatmap"], ["signals", "Signals"], ["gainers", "Top gainers"], ["losers", "Top losers"],
+           ["trending", "Trending"], ["watch", "Watchlist"]]
           .map(([k, l]) => `<button type="button" class="cx-filter${CX.tab === k ? " on" : ""}" data-cx-tab="${k}" role="tab"
             aria-selected="${CX.tab === k}">${l}</button>`).join("")}
       </div>
-      <label class="cx-search">${icon("search", 14)}<input type="search" placeholder="Search coins" aria-label="Search coins"
+      <label class="cx-search"${CX.tab === "heatmap" || CX.tab === "signals" ? " hidden" : ""}>${icon("search", 14)}<input type="search" placeholder="Search coins" aria-label="Search coins"
         value="${escapeAttr(CX.q)}" data-cx-q autocomplete="off" spellcheck="false"></label>
     </div>
-    <div class="cx-table-wrap" data-cx-table>${cxTableHTML(d)}</div>
+    <div class="cx-table-wrap" data-cx-table>${cxListHTML(d)}</div>
     ${rec ? `<div class="cx-record-line">${rec}</div>` : ""}
     ${cxNewsHTML((d.news || []).slice(0, 8), "Latest headlines", true)}
     ${cxFootHTML(d)}`;
@@ -388,15 +389,144 @@ function cxTableHTML(d) {
     <tbody>${body}</tbody></table>`;
 }
 
+/* What the list area shows for the chosen tab: the table, the heatmap's frame, or the members' signals. */
+function cxListHTML(d) {
+  if (CX.tab === "heatmap") {
+    return `<div class="cx-heat" data-cx-heat role="img" aria-label="The top coins as tiles sized by market cap and coloured by the day's move"></div>
+      <p class="cx-note cx-heat-note">Each tile is a coin, sized by its market cap (by its square root, so the smaller
+      coins stay readable) and coloured by its move over 24 hours,
+      green up and red down, deepest at 8% or more. Dollar coins and wrapped coins are left off: they would be the
+      biggest tiles and never move. Tap a tile for the coin.</p>`;
+  }
+  if (CX.tab === "signals") return cxSignalsHTML(d);
+  return cxTableHTML(d);
+}
+
+/* THE HEATMAP: the market at a glance, the way the exchanges' own heatmaps draw it — area for size, colour for the
+   day. Drawn with the chart library when it loads, and as a plain grid of the same tiles when it does not. */
+function cxHeatColor(v, up, down, flat) {
+  const t = Math.max(-1, Math.min(1, (v || 0) / 8));
+  const hex = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c).trim()); return m ? parseInt(m[1], 16) : 0x777777; };
+  const mix = (a, b, k) => {
+    const A = hex(a), B = hex(b);
+    const ch = (sh) => Math.round(((A >> sh) & 255) * (1 - k) + ((B >> sh) & 255) * k);
+    return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+  };
+  return t >= 0 ? mix(flat, up, Math.sqrt(t)) : mix(flat, down, Math.sqrt(-t));
+}
+
+async function cxDrawHeatmap(el, d) {
+  if (!el) return;
+  const coins = (d.coins || []).filter((c) => c.kind === "coin" && c.mcap);
+  const total = coins.reduce((a, c) => a + Math.sqrt(c.mcap), 0) || 1;
+  const css = getComputedStyle(document.documentElement);
+  const tok = (n, f) => (css.getPropertyValue(n) || "").trim() || f;
+  const up = tok("--good", "#4ec577"), down = tok("--bad", "#fe7f7a"), flat = tok("--panel-3", "#2b2927");
+  const ec = typeof loadECharts === "function" ? await loadECharts() : null;
+  if (!ec || !el.isConnected) {
+    el.innerHTML = `<div class="cx-heat-grid">${coins.slice(0, 60).map((c) => `<a href="#crypto/${encodeURIComponent(c.id)}"
+      class="cx-heat-tile" style="background:${cxHeatColor(c.chg_24h, up, down, flat)}"><b>${cxEsc(c.sym)}</b>${cxPct(c.chg_24h, 1)}</a>`).join("")}</div>`;
+    return;
+  }
+  if (CX.heat) { try { CX.heat.dispose(); } catch (e) {} }
+  el.innerHTML = "";
+  el.style.height = `${window.innerWidth < 640 ? 420 : 520}px`;
+  CX.heat = ec.init(el, null, { renderer: "canvas" });
+  CX.heat.setOption({
+    animation: false,
+    tooltip: { confine: true, backgroundColor: tok("--panel-2", "#22201d"), borderColor: tok("--border", "#252321"),
+      textStyle: { color: tok("--text", "#e6dccb"), fontSize: 12 },
+      formatter: (p) => { const c = p.data && p.data.coin; return c ? `<b>${escapeHtml(c.name)}</b> ${escapeHtml(c.sym)}<br>
+        ${escapeHtml(cxBig(c.mcap))} market cap · ${c.chg_24h == null ? "—" : `${c.chg_24h > 0 ? "+" : ""}${c.chg_24h.toFixed(2)}%`} today` : ""; } },
+    series: [{
+      type: "treemap", roam: false, nodeClick: false, breadcrumb: { show: false }, width: "100%", height: "100%",
+      top: 0, left: 0, right: 0, bottom: 0, squareRatio: 0.9,
+      itemStyle: { borderColor: tok("--bg", "#0c0b0a"), borderWidth: 2, gapWidth: 2 },
+      label: { show: true, color: "#fff", fontFamily: tok("--font-sans", "sans-serif"), fontWeight: 700, overflow: "truncate",
+        formatter: (p) => { const c = p.data.coin; return `${c.sym}\n${c.chg_24h == null ? "" : `${c.chg_24h > 0 ? "+" : ""}${c.chg_24h.toFixed(1)}%`}`; } },
+      upperLabel: { show: false },
+      // Area by the square root of market cap: by cap itself Bitcoin takes over half the map and most of the top
+      // hundred are slivers too thin to read. The order is the same either way; the note under the map says so.
+      data: coins.map((c) => {
+        const share = Math.sqrt(c.mcap) / total;
+        return { name: c.sym, value: Math.sqrt(c.mcap), coin: c,
+          label: { fontSize: Math.round(Math.max(10, Math.min(22, 9 + 60 * share))) },
+          itemStyle: { color: cxHeatColor(c.chg_24h, up, down, flat) } };
+      }),
+    }],
+  });
+  CX.heat.on("click", (p) => { if (p.data && p.data.coin) location.hash = `#crypto/${encodeURIComponent(p.data.coin.id)}`; });
+}
+
+/* THE SIGNALS: the members' read, turned into a screener — the coins whose six signals all point one way, the fresh
+   golden and death crosses, the coins that just crossed their 200-day average, and the stretched ones at either end
+   of RSI. Every list is the same read the coin's own page gives, so a coin here says the same thing there. */
+function cxSignalsHTML(d) {
+  const reads = d.reads || {};
+  const ids = Object.keys(reads);
+  if (!ids.length) {
+    if (d.locked && d.locked.reads) {
+      return memberLockHTML("Signals", "A screener over our read on every coin: the strongest uptrends and downtrends, "
+        + "fresh golden and death crosses, coins that just crossed their 200-day average, and the overbought and "
+        + "oversold. Members only.");
+    }
+    return `<div class="cx-empty">No reads yet: they wait for two months of each coin's daily candles.</div>`;
+  }
+  const by = new Map((d.coins || []).map((c) => [c.id, c]));
+  const pick = (test, order) => ids.map((id) => [by.get(id), reads[id]]).filter(([c, r]) => c && test(r, c))
+    .sort(order).slice(0, 8);
+  const byAgree = ([ca, a], [cb, b]) => (b.agree - a.agree) || ((cb.chg_30d || 0) - (ca.chg_30d || 0));
+  const fresh = (k) => ([, a], [, b]) => (a[k] || 0) - (b[k] || 0);
+  const groups = [
+    ["Strongest uptrends", "five or six of the six signals point up", pick((r) => r.lean === "up" && r.strong, byAgree),
+      (r) => `${r.agree} of ${r.of} up`],
+    ["Strongest downtrends", "five or six of the six point down", pick((r) => r.lean === "down" && r.strong, byAgree),
+      (r) => `${r.agree} of ${r.of} down`],
+    ["Fresh golden crosses", "the 50-day average crossed above the 200-day in the last two weeks",
+      pick((r) => r.golden === true && r.days_cross <= 14, fresh("days_cross")), (r) => cxCrossAgo(r.days_cross)],
+    ["Fresh death crosses", "the 50-day crossed below the 200-day in the last two weeks",
+      pick((r) => r.golden === false && r.days_cross <= 14, fresh("days_cross")), (r) => cxCrossAgo(r.days_cross)],
+    ["Back above the 200-day", "the price crossed above its 200-day average this week",
+      pick((r) => r.above_200 === true && r.days_200 <= 7, fresh("days_200")), (r) => cxCrossAgo(r.days_200)],
+    ["Fell below the 200-day", "the price crossed below its 200-day average this week",
+      pick((r) => r.above_200 === false && r.days_200 <= 7, fresh("days_200")), (r) => cxCrossAgo(r.days_200)],
+    ["Oversold", "RSI at 30 or under: a fall stretched far, where bounces are common",
+      pick((r) => r.rsi != null && r.rsi <= 30, ([, a], [, b]) => a.rsi - b.rsi), (r) => `RSI ${Math.round(r.rsi)}`],
+    ["Overbought", "RSI at 70 or over: a rise stretched far, where pullbacks are common",
+      pick((r) => r.rsi != null && r.rsi >= 70, ([, a], [, b]) => b.rsi - a.rsi), (r) => `RSI ${Math.round(r.rsi)}`],
+  ];
+  const card = ([title, sub, rows, tag]) => `<div class="card cx-sig">
+    <h3 class="cx-h3">${title}</h3><p class="cx-note cx-sig-sub">${sub}</p>
+    ${rows.length ? `<ul class="cx-sig-list">${rows.map(([c, r]) => `<li><a href="#crypto/${encodeURIComponent(c.id)}" class="cx-sig-a">
+      ${cxIcon(c, 22)}<span class="cx-sig-n"><b>${cxEsc(c.name)}</b> <span class="cx-sym">${cxEsc(c.sym)}</span></span>
+      <span class="cx-sig-t">${cxEsc(tag(r))}</span><span class="cx-num">${cxPct(c.chg_24h, 1)}</span></a></li>`).join("")}</ul>`
+      : `<p class="cx-note">None today.</p>`}</div>`;
+  return `<div class="cx-sigs">${groups.map(card).join("")}</div>
+    <p class="cx-note cx-sig-foot">From the daily close: the read is taken once a day, after midnight UTC. A screener
+    finds where to look, not what to do.</p>`;
+}
+
+function cxCrossAgo(days) {
+  if (days == null) return "";
+  return days <= 1 ? "today" : `${days - 1} day${days === 2 ? "" : "s"} ago`;
+}
+
 /* One listener on the table rather than one per row: the table is redrawn on every sort, filter and search, and a
    hundred rows of listeners rebuilt on every keystroke is exactly the jank this site's speed tests exist to catch.
    The star and the sort buttons are real buttons (keyboard and screen readers reach them); a row's coin name is a
    real link, so a long-press or a middle-click opens the coin in a new tab the way a reader expects. */
 function cxWireMarket(host) {
   const table = host.querySelector("[data-cx-table]");
-  const redraw = () => { if (table) table.innerHTML = cxTableHTML(CX.board); };
+  const redraw = () => {
+    if (!table) return;
+    table.innerHTML = cxListHTML(CX.board);
+    if (CX.tab === "heatmap") cxDrawHeatmap(table.querySelector("[data-cx-heat]"), CX.board);
+  };
+  if (CX.tab === "heatmap") cxDrawHeatmap(table && table.querySelector("[data-cx-heat]"), CX.board);
   host.querySelectorAll("[data-cx-tab]").forEach((b) => b.addEventListener("click", () => {
     CX.tab = b.dataset.cxTab;
+    const search = host.querySelector(".cx-search");
+    if (search) search.hidden = CX.tab === "heatmap" || CX.tab === "signals";
     host.querySelectorAll("[data-cx-tab]").forEach((x) => {
       x.classList.toggle("on", x === b);
       x.setAttribute("aria-selected", String(x === b));
@@ -424,6 +554,7 @@ function cxWireMarket(host) {
       return;
     }
     if (ev.target.closest("a")) return;            // the link does its own work
+    if (CX.tab === "heatmap" || CX.tab === "signals") return;
     const row = ev.target.closest("[data-cx-go]");
     if (row) location.hash = `#crypto/${encodeURIComponent(row.dataset.cxGo)}`;
   });

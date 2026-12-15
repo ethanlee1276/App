@@ -128,6 +128,10 @@ def test_the_read_says_which_way_and_why():
     up = R.read(_grow(260))
     assert up["lean"] == "up" and up["label"] == "Trending up" and up["agree"] == 6 and up["of"] == 6, up
     assert all(r["up"] for r in up["reasons"]) and len(up["reasons"]) == 6
+    # The screener's facts ride with the read: RSI, and how long the price and the 50-day have held their side of
+    # the 200-day (1 = crossed today).
+    assert up["rsi"] > 70 and up["above_200"] is True and up["golden"] is True
+    assert up["days_200"] >= 1 and up["days_cross"] >= 1
     assert any("200-day average" in r["text"] for r in up["reasons"])
     last = _grow(260)[-1][4]
     assert up["band7"][0] <= up["band7"][1] and abs(up["band7"][0] / last - 1) < 1e-3   # a smooth climb: no spread

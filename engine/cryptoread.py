@@ -306,6 +306,15 @@ def read(rows: list, kind: str = "coin") -> dict | None:
     out["levels"] = {k: _round_price(v) for k, v in levels_at(s, i).items()}
     out["as_of"] = s.t[i]
     out["short_history"] = len(s) < FULL_HISTORY
+    # The screener's facts (the page's Signals tab): where RSI sits, and how long ago the price and the 50-day last
+    # crossed the 200-day, so "a fresh golden cross" is a lookup and not a second read.
+    out["rsi"] = None if s.rsi14[i] is None else round(s.rsi14[i], 1)
+    if s.sma200[i] is not None:
+        out["above_200"] = s.close[i] > s.sma200[i]
+        out["days_200"] = s.run_200[i]
+        if s.sma50[i] is not None:
+            out["golden"] = s.sma50[i] > s.sma200[i]
+            out["days_cross"] = s.run_cross[i]
     r = s.rsi14[i]
     if r is not None and (r >= 70 or r <= 30):
         out["caution"] = ("RSI is overbought" if r >= 70 else "RSI is oversold") + \
