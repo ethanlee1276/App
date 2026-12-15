@@ -1108,3 +1108,23 @@ badge at its top with a record of its own.
   at +28.51u (+28% a ticket) against 110-228 at +63.85u (+19%). The weak spot was the three-leg tickets on Thursday
   and Monday nights, 3-21 over ten games, while the Lions' went 4-3 (+11.00u). The next week's record says what the
   deeper cards do on every game.
+* Read next, before the deploy, on the public record's game parlays by how each ticket was made up (by_fill, since
+  20 November, every league): the three- and two-leg tickets made of the report's own picks alone hit what we said
+  for them, 365 of 931 where we said 366 (+60.33u, +6.5% a ticket), and those with a leg the report did not pick beat
+  it, 603 of 1,635 where we said 535 (+305.73u, +18.7% a ticket; one other prop beside the report's picks, the Most
+  Likely board's picks standing in, the game's best props). The difference is about two standard errors, read after
+  the fact. A deeper card gives a game's tickets more of the report's own picks to take, so fewer of them fill. Part
+  of the gap is legs the record has since taken off every ticket (the NBA's steals and rebounds-plus-assists unders,
+  NFL passing touchdowns, college rushing-yards overs, all in this deploy). Hockey's, the biggest sample, shows no
+  gap (three-leg own picks +0.14u a ticket, one other prop +0.17u). On the NFL's featured games the three-leg tickets
+  went 7-24 (−0.70u) and the two-leg 15-19 (+7.21u), against the rest's 33-66 (+37.52u) and 54-65 (+19.33u), most of
+  that gap on Thursday and Monday nights.
+* `443d44b1`: so the record answers it directly, a ticket of the report's own picks that rides a pick only a fifth
+  or sixth seat gave the report says so (gameparlays.mark_deep, `fill` "deep", journaled with the ticket;
+  gamereport.deep_seat_keys: the card's seats past the first four, a pick the report also shows as a read, a
+  breakout or a fade left out). No leg, caveat or ticket changes, and nothing on a ticket's card says it. The
+  Record's "By how they were made up" line reads them as "with a fifth or sixth pick" beside the report's own picks,
+  and the public record's game_parlay_record.<league>.three/two.by_fill.deep carries them. Read after a week, league
+  by league: if the deep tickets hit under the first four's by more than noise, the switch is QB_CARD_DEEP=off. The
+  new test (tests/test_a_deeper_cards_tickets_read_apart.py) fails on the code before; the pinned fill kinds in
+  tests/test_every_game_posts_three_and_three.py now include "deep".
