@@ -1044,3 +1044,35 @@ These gaps are small against their counts: in its own spreads the widest is the 
 on 37 legs, 1.3 spreads), then college rushing yards (5.5 points on 82, 1.0); the NBA's blocks and threes and hockey's
 goals unders sit under one spread. The change follows the owner's word, and the record will say whether the tickets do
 better without them. Watched, not changed: hockey's and college's SGPX legs above (task #470).
+
+### 15 December, morning: the box's weather path pinned, and the Record's tuned markets in words
+
+The owner, after the weak legs: "Ok keep going" (hockey's shots on goal stay on the tickets).
+
+* `bd9e193d`: a test runs the NFL's weather path as the box runs it (the National Weather Service since 6 November,
+  QB_WEATHER_SOURCE=nws), the NWS's replies stubbed, into the harsh-weather guard: snow showers at 27°F read "snow
+  likely", cold rain at 36°F with an 18 mph wind is harsh, a mild night is not, and a dome reads no forecast. The
+  guard had been tested on Open-Meteo's shape only. Week 15 opens Thursday 17 December in a dome (San Francisco at
+  the Chargers); its first outdoor night games are Saturday's, Seattle at Philadelphia and Chicago at Buffalo.
+* `d715d2d3`: the Record's self-tuning rows printed the journal's key ("pts", "fg3m", "kalshi_ml", a ladder's "ast ·
+  alternate lines"); they name the market in the engine's words now, a ladder's keeping "alternate lines". And
+  engine/markets names the four markets the record carried without a word: the NBA's double-double long shots and
+  the prediction desk's Kalshi game-winner and weather books.
+* Read, not changed:
+  * The NFL's games off the usual days (25 November, a Wednesday; Black Friday) posted 3 and 6 parlays where a
+    Thursday or Monday night posts 9. Not the weekday: those nights are featured (the owner's three: Lions games,
+    Thursday nights, Monday nights, 19 November), and a featured report's deeper card gives its parlays more legs.
+    Featuring Saturday's and Christmas's games was weighed and not put to the owner: on the featured record
+    (/api/report_record, 15 December) Thursday nights' three- and two-leg tickets went 3-18 (-10.61u) over five
+    games and Monday nights' 6-19 (-6.64u), while Lions games' went 13-6 (+23.76u); all featured tickets together
+    34-68, +28.51u, the rest of the NFL's 110-228, +63.85u.
+  * The game parlays' "every version" losses (the NBA's three-leg versions replaced before their start, 55 of 323,
+    -134u; the NFL's 82 of 400, -119u) are the weeks before the lock of 21 November: H10 found none replaced since
+    outside the NFL's week-dated tickets, fixed 9 December (a9547601).
+  * The NBA's Top tier on Parlays went 10-40 (-22.47u) to 14 December, where Strong made +101.54u: H9's shadow has
+    journaled the other class check beside every ticket since 9 December, and the page switches at 150 forward Top
+    tickets if H9 holds.
+  * Hockey's SGPX shots legs (12 of 38) grade as the same leg does on a three-leg ticket where the record's recent
+    tickets show one on both (Brayden Point's shots over 1.5, 13 December: 2 on each), and a leg on several SGPX
+    tickets counts once a ticket. Most Likely's shots picks are calibrated (813 of 1,278, 63.6%, said 63.2%).
+    Watched (task #470).
