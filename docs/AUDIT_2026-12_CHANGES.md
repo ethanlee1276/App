@@ -1137,3 +1137,34 @@ badge at its top with a record of its own.
   and engine/featured.tags still names those games for it and for the QB_CARD_DEEP=off fallback. The rewritten test
   (tests/test_the_featured_games_keep_their_own_record.py, no game wears the badge) fails on the code before; three
   more tests that pinned the badge's code now read it gone.
+
+### 15 December, mid-morning: hockey's likeliest shots off the tickets, SGPX included
+
+The owner: "we wanna make sure the game reports and parlays and sgpx are elite and winning and returning positive roi".
+Read first, the public record's game parlays by league and kind (08:01 ET export): every league's three-leg, two-leg
+and scorer tickets are in profit (hockey +102.95u, +35.93u, +83.32u; the NBA +52.49u, +49.23u; the NFL +32.82u,
++25.22u, +33.16u; college football +21.83u, +16.03u, +37.96u; college basketball +8.74u, +17.60u), and so are the
+NFL's SGPX (+54.45u over 125) and college football's (+102.56u over 200). Basketball's and hockey's SGPX were not:
+the NBA's -7.44u over 108 tickets, hockey's -6.59u over 107, both near what we said for them (37 won where about 39
+were expected; 40 where about 43), the prices they were taken at turning that into a loss.
+
+* Hockey's SGPX tickets lost on their shots legs: 13 of 48 across its four kinds where we said about 70%, every one
+  a shots over 1.5 at -235 to -250, while the same market on the three- and two-leg tickets hit 396 of 613 (64.6%,
+  said 65.7%). SGPX takes the games' posted legs likeliest first (engine/sgpx.build_slot: the 14 likeliest, then the
+  likeliest tickets), so it took the top of our shots numbers first. The box's own loss-pattern finder (the record's
+  loss_patterns, 15 December, 88,573 graded rows) shows that top end on its own: hockey's shots we put at 70% or more,
+  435 of them (the board's singles, Most Likely's, the tickets' legs and the reports' picks), hit 61.1% where we said
+  71.9% (z -5.0). Taken whole, hockey's shots hit what we say (Most Likely 821 of 1,298, 63.3%, said 63.2%), so the
+  ones under 70% hit better than we say.
+* `7bde06a6`: gameparlays.RECORD_OFF_BANDS keeps a hockey shots leg we put at 70% or more, either side, off every
+  ticket (three-leg, two-leg, SGPX) and behind on a report's card, as the weak legs are (census fate `record_off`);
+  the single stays on the board. engine/sgpx.legs_of skips every leg the record keeps off, so a game's ticket posted
+  before a rule cannot hand one to SGPX. Switch: QB_RECORD_OFF_LEGS=off, with the weak legs. The new test
+  (tests/test_hockeys_likeliest_shots_ride_no_ticket.py) fails on the code before; the weak legs' test now allows
+  their words to name shots at 70% or more.
+* Read, not changed: the finder names more markets at 70%+, all football's (receptions and the yardages, said 76-80%,
+  hit 51-62%), but those are the board's singles, 0-15% of them legs or report picks, and football's SGPX legs at
+  those chances hit (the NFL's two-leg SGPX passing yards 12 of 12). They are the board's to answer (its Most Likely
+  calibration at the top), put to the owner, not the tickets'.
+* The NBA's SGPX lost most on steals legs (58 of 97 across its kinds, said about 68%), which no ticket or SGPX carries
+  since 35c50014 (in this morning's deploy); its assists legs hit 45 of 57.
