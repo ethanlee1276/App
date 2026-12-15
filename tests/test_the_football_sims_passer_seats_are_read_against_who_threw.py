@@ -75,7 +75,9 @@ def _college(where, c):
     # the hosts' two games before: the real starter threw the first, the hurt one the second
     before = [("2026-11-22", "g1", "Real Starter", "QB", "pass_att", 28.0), ("2026-11-22", "g1", "Home Back", "RB",
               "rush_att", 20.0), ("2026-11-29", "g2", "Hurt Starter", "QB", "pass_att", 25.0),
-              ("2026-11-29", "g2", "Home Back", "RB", "carries", 18.0)]
+              ("2026-11-29", "g2", "Home Back", "RB", "carries", 18.0),
+              # a second feed's spelling of the same passer, filed under the same day
+              ("2026-11-29", "g2x", "R. Starter", "QB", "pass_att", 3.0)]
     c.executemany("INSERT INTO player_game_logs VALUES ('cfb', 2026, ?, ?, ?, 'HOM', 'OPP', ?, 1, ?, ?)", before)
 
 
@@ -94,8 +96,8 @@ def test_each_man_who_threw_reads_with_the_seat_the_sims_gave_him():
         assert home["throwers"][1]["seat"] == "none" and home["throwers"][1]["sim"] is None
         assert home["start_real"] == 0.0 and home["proj_yds"] == 241.5 and home["proj_att"] is None
         assert home["team_real"] == 34.0 and home["team_sim"] == 33.0 and home["pa"] == 32.0
-        assert home["logs"] == [("11-22", 28.0, 20.0, "Real Starter", 28.0), ("11-29", 25.0, 18.0, "Hurt Starter",
-                                                                             25.0)], home["logs"]
+        assert home["logs"] == [("11-22", 28.0, 20.0, [("Real Starter", 28.0)]),
+                                ("11-29", 28.0, 18.0, [("Hurt Starter", 25.0), ("R. Starter", 3.0)])], home["logs"]
         assert away["logs"] == [], "the visitors' only logged game is the one simulated"
 
 
@@ -113,8 +115,8 @@ def test_the_sums_and_the_reading_name_the_seat():
         text = "\n".join(lines)
         assert "1 graded games read, 2 sides" in text, text
         assert "threw: Real Starter 33 (seat second, sims 2.0)" in text, text
-        assert "logs before: 11-22 28/20 Real Starter 28; 11-29 25/18 Hurt Starter 25" in text, text
-        assert "the logged games before each sim (as the board's profile reads them): 26.5 attempts a game, 0 " \
+        assert "logs before: 11-22 28/20 Real Starter 28; 11-29 28/18 Hurt Starter 25, R. Starter 3" in text, text
+        assert "the logged games before each sim (as the board's profile reads them): 28.0 attempts a game, 0 " \
                "game(s) with no passing line" in text, text
 
 

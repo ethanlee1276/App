@@ -85,8 +85,8 @@ def passers(conn, final: dict, home: str, away: str, league: str = "cfb") -> dic
 
 def logs_before(conn, code: str, day: str, league: str = "cfb") -> list:
     """College's: the side's last playsim.LOOKBACK logged games before ``day``, as the board's team profile reads
-    them: [(day, team attempts, team carries, top passer, his attempts)], oldest first. [] for another league or no
-    logs."""
+    them: [(day, team attempts, team carries, [(passer, attempts), ...])], oldest first, each game's passers most
+    attempts first (a man whose name two feeds spell two ways shows twice). [] for another league or no logs."""
     if league != "cfb":
         return []
     from . import playsim
@@ -99,10 +99,9 @@ def logs_before(conn, code: str, day: str, league: str = "cfb") -> list:
     for _s, w, g in [x for x in games if int(x[1]) < cut][-playsim.LOOKBACK:]:
         pa = sum(float(st.get("pass_att", 0.0) or 0.0) for st in g.values())
         ra = sum(float(st.get("rush_att", 0.0) or 0.0) for st in g.values())
-        threw = {n: float(st.get("pass_att", 0.0) or 0.0) for n, st in g.items()}
-        top = max(threw, key=lambda n: (threw[n], n)) if threw and max(threw.values()) > 0 else ""
-        out.append((f"{str(w)[4:6]}-{str(w)[6:8]}", round(pa, 1), round(ra, 1), top,
-                    round(threw.get(top, 0.0), 1)))
+        threw = sorted(((n, round(float(st.get("pass_att", 0.0) or 0.0), 1)) for n, st in g.items()
+                        if float(st.get("pass_att", 0.0) or 0.0) > 0), key=lambda t: (-t[1], t[0]))
+        out.append((f"{str(w)[4:6]}-{str(w)[6:8]}", round(pa, 1), round(ra, 1), threw))
     return out
 
 
@@ -273,6 +272,7 @@ def report(conn, where, league: str = "cfb") -> list:
         for t in sd["throwers"]:
             out.append(f"        threw: {t['name']} {_f(t['real'], 0)} (seat {t['seat']}, sims {_f(t['sim'])})")
         if sd.get("logs"):
-            out.append("        logs before: " + "; ".join(f"{d} {_f(pa, 0)}/{_f(ra, 0)} {top or '-'} {_f(att, 0)}"
-                                                    for d, pa, ra, top, att in sd["logs"]))
+            out.append("        logs before: " + "; ".join(
+                f"{d} {_f(pa, 0)}/{_f(ra, 0)} " + (", ".join(f"{n} {_f(a, 0)}" for n, a in threw) or "-")
+                for d, pa, ra, threw in sd["logs"]))
     return out
