@@ -1404,3 +1404,6 @@ possible ... the most advanced crypto guide and tool possible".
 * The apps, from DefiLlama: the On-chain tab lists the largest by value locked (exchanges' own wallets and whole
   chains left out), and a DeFi token's page shows the value locked in its own apps — every version summed (Aave V3
   and V2 share AAVE), with the day's and week's moves worked back from each version's own.
+* Compare, a tab of its own: up to four coins as one line each, rebased to 100 where the span starts (a month to two
+  years, from each coin's own daily closes), with each one's return, volatility and worst fall over the span and how
+  closely each pair's daily moves went together, paired day by day.

@@ -446,3 +446,17 @@ p.cx-more-coins { margin: 10px 12px; }
 .cx-peers { margin: 8px 0 0; font-size: var(--fs-xs); color: var(--text-mute); line-height: 1.6; }
 .cx-peers a { color: var(--text-dim); }
 .cx-oc-cat { color: var(--text-mute); font-size: var(--fs-xs); white-space: normal; }
+
+/* Compare: four pickers and the span over one chart, then each coin's numbers. */
+.cx-cmp { padding: 10px; }
+.cx-cmp-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 10px; }
+.cx-cmp-card { margin: 0; }
+.cx-cmp-chart { width: 100%; min-height: 260px; }
+.cx-cmp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; margin-right: 6px; vertical-align: middle; }
+.cx-cmp-pair { white-space: nowrap; margin-right: 12px; }
+.cx-cmp-pair b { margin-left: 4px; font-variant-numeric: tabular-nums; }
+/* A phone takes the four pickers two to a row, so the chart starts within the first screen. */
+@media (max-width: 640px) {
+  .cx-cmp-bar .cx-sel { flex: 1 1 calc(50% - 10px); min-width: 0; }
+  .cx-cmp-bar .cx-sel select { width: 100%; min-width: 0; }
+}

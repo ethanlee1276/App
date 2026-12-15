@@ -392,6 +392,65 @@ process.stdout.write(JSON.stringify({{ mood: cxMoodHTML(d), none: cxMoodHTML({{}
     assert got["none"] == "" and "member-lock" in got["locked"] and "The market’s mood" in got["locked"]
 
 
+def test_compare_rebases_each_coin_and_pairs_the_same_days():
+    if not shutil.which("node"):
+        return
+    a = _walk(4, 500, 20000)
+    b = [r for k, r in enumerate(_walk(5, 500, 20000)) if k != 480]      # b is missing a day near the end
+    b[-1] = list(b[-1]); b[-1][0] -= 0                                     # (same last day as a)
+    days = 90
+    end = min(a[-1][0], b[-1][0]) // DAY
+    start = end - days
+
+    def cut(rows):
+        return {r[0] // DAY: r[4] for r in rows if start <= r[0] // DAY <= end}
+
+    def moves(by):
+        return {d: math.log(by[d] / by[d - 1]) for d in by if d - 1 in by}
+
+    def vol(by):
+        xs = list(moves(by).values())
+        m = sum(xs) / len(xs)
+        return math.sqrt(sum((x - m) ** 2 for x in xs) / (len(xs) - 1)) * math.sqrt(365) * 100
+
+    def fall(by):
+        peak, worst = None, 0.0
+        for d in sorted(by):
+            peak = by[d] if peak is None or by[d] > peak else peak
+            worst = min(worst, by[d] / peak - 1)
+        return worst * 100
+
+    ca, cb = cut(a), cut(b)
+    ma, mb = moves(ca), moves(cb)
+    both = [d for d in ma if d in mb]
+    xa, xb = [ma[d] for d in both], [mb[d] for d in both]
+    mxa, mxb = sum(xa) / len(xa), sum(xb) / len(xb)
+    cov = sum((x - mxa) * (y - mxb) for x, y in zip(xa, xb))
+    want_corr = cov / math.sqrt(sum((x - mxa) ** 2 for x in xa) * sum((y - mxb) ** 2 for y in xb))
+    first_a = ca[min(ca)]
+    calls = f"""
+const res = cxCompareStats([{{ id: "a", name: "Alpha", rows: {json.dumps(a)} }}, {{ id: "b", name: "Beta <i>B</i>", rows: {json.dumps(b)} }},
+  {{ id: "c", name: "Empty", rows: [] }}], {days});
+CX.cmp = ["a", "b"];
+process.stdout.write(JSON.stringify({{ res, html: cxCompareStatsHTML(res),
+  panel: cxCompareHTML({{ coins: [1, 2, 3, 4, 5].map((k) => ({{ id: "c" + k, name: "Coin " + k, sym: "C" + k, kind: "coin", chart: k !== 2 }})) }}),
+  firstPick: (() => {{ CX.cmp = null; cxCompareHTML({{ coins: [{{ id: "x", name: "X", sym: "X", kind: "coin", chart: true }}, {{ id: "y", name: "Y", sym: "Y", kind: "stable", chart: true }}] }}); return CX.cmp; }})() }}));
+"""
+    got = _run(calls)
+    res = got["res"]
+    sa, sb = res["stats"]
+    assert [s["id"] for s in res["stats"]] == ["a", "b"] and len(res["lines"]) == 2       # the empty coin is left out
+    assert abs(sa["ret"] - (ca[max(ca)] / first_a - 1) * 100) < 1e-9
+    assert abs(sa["vol"] - vol(ca)) < 1e-9 and abs(sb["vol"] - vol(cb)) < 1e-9
+    assert abs(sa["fall"] - fall(ca)) < 1e-9
+    assert abs(res["corr"][0][2] - want_corr) < 1e-9 and res["corr"][0][:2] == [0, 1]
+    assert res["lines"][0]["pts"][0][1] == 100 and abs(res["lines"][0]["pts"][-1][1] - ca[max(ca)] / first_a * 100) < 1e-9
+    _clean(got["html"], "compare stats")
+    assert "Beta &lt;i&gt;B&lt;/i&gt;" in got["html"] and "<i>B" not in got["html"]
+    assert got["panel"].count("data-cx-cmp=") == 4 and 'value="c2"' not in got["panel"]      # no chart, no pick
+    assert got["firstPick"] == ["x"]                                                          # coins only, largest first
+
+
 def test_the_log_scale_hugs_the_prices_shown():
     """A log axis left to itself runs from one power of ten to the next (10,000 to 1,000,000 for Bitcoin): the price
     sits in a band across the middle. The price axis is bounded to the prices shown; RSI keeps 0 to 100."""

@@ -252,6 +252,8 @@ const CX = {
   chart: null, polled: 0,
   // The screener (the owner: "look at TradingView ... how those lists work"): which columns, and the filters.
   view: "overview", net: "", sector: "", cap: "", techf: "", sig: "",
+  // Compare: up to four coins (filled with the four largest on first use) and the span.
+  cmp: null, cmpRange: "1Y", cmpChart: null,
   // The chart's candles (D daily, W weekly) and scale; the members' reads and reports; the search index.
   interval: "D", log: false, deep: null, index: null,
 };
@@ -400,12 +402,12 @@ function cxMarketHTML(d) {
     ${cxStripHTML("Top movers", cxTopMovers(d))}
     <div class="cx-bar">
       <div class="cx-filters" role="tablist" aria-label="Which coins">
-        ${[["all", "All coins"], ["heatmap", "Heatmap"], ["signals", "Signals"], ["onchain", "On-chain"], ["gainers", "Top gainers"], ["losers", "Top losers"],
+        ${[["all", "All coins"], ["heatmap", "Heatmap"], ["signals", "Signals"], ["onchain", "On-chain"], ["compare", "Compare"], ["gainers", "Top gainers"], ["losers", "Top losers"],
            ["trending", "Trending"], ["watch", "Watchlist"], ["guide", "Guide"]]
           .map(([k, l]) => `<button type="button" class="cx-filter${CX.tab === k ? " on" : ""}" data-cx-tab="${k}" role="tab"
             aria-selected="${CX.tab === k}">${l}</button>`).join("")}
       </div>
-      <label class="cx-search"${["heatmap", "signals", "onchain", "guide"].includes(CX.tab) ? " hidden" : ""}>${icon("search", 14)}<input type="search" placeholder="Search any coin" aria-label="Search any coin"
+      <label class="cx-search"${CX_PANEL_TABS.includes(CX.tab) ? " hidden" : ""}>${icon("search", 14)}<input type="search" placeholder="Search any coin" aria-label="Search any coin"
         value="${escapeAttr(CX.q)}" data-cx-q autocomplete="off" spellcheck="false"></label>
     </div>
     ${cxScreenHTML(d)}
@@ -616,6 +618,135 @@ function cxScreen(rows) {
   return out;
 }
 
+/* COMPARE (free): up to four coins as one line each, rebased to 100 where the span starts, from their own daily
+   closes; beside the chart each one's return, volatility and worst fall over the span, and how closely each pair
+   moved (the correlation of their daily moves on the same days). */
+const CX_CMP_RANGES = { "1M": 30, "3M": 90, "6M": 182, "1Y": 365, "2Y": 730 };
+const CX_CMP_COLORS = ["#f2a93b", "#5aa9e6", "#c879e0", "#4fc1b0"];
+
+function cxCompareHTML(d) {
+  const coins = (d.coins || []).filter((c) => c.chart && c.kind === "coin").slice(0, 100);
+  if (!CX.cmp) CX.cmp = coins.slice(0, 4).map((c) => c.id);
+  const pick = (i) => `<label class="cx-sel"><span><i class="cx-cmp-dot" style="background:${CX_CMP_COLORS[i]}"></i>Coin ${i + 1}</span>
+    <select data-cx-cmp="${i}"><option value="">None</option>${coins.map((c) => `<option value="${escapeAttr(c.id)}"${CX.cmp[i] === c.id ? " selected" : ""}>${cxEsc(c.name)} (${cxEsc(c.sym)})</option>`).join("")}</select></label>`;
+  return `<div class="cx-cmp">
+    <div class="cx-cmp-bar">${[0, 1, 2, 3].map(pick).join("")}
+      <div class="cx-ranges" role="group" aria-label="Span">${Object.keys(CX_CMP_RANGES).map((r) => `<button type="button"
+        class="cx-rng${CX.cmpRange === r ? " on" : ""}" data-cx-cmp-range="${r}" aria-pressed="${CX.cmpRange === r}">${r}</button>`).join("")}</div></div>
+    <div class="card cx-cmp-card"><div class="cx-cmp-chart" data-cx-cmp-box><div class="cx-chart-wait">Loading the coins…</div></div>
+      <div data-cx-cmp-stats></div></div>
+    <p class="cx-note cx-sig-foot">Each line starts at 100 where the span starts: 150 is half as much again, 50 is half gone. From each coin’s own daily closes — what happened, not what will.</p></div>`;
+}
+
+/* The numbers behind Compare, from each coin's daily rows ([t, o, h, l, c, v]) over the last `days` days they all
+   share: the lines rebased to 100, each coin's return, volatility (a 365-day year) and worst fall, and each pair's
+   correlation over the days both hold. Pure, so the page and the test read the same arithmetic. */
+function cxCompareStats(list, days) {
+  const usable = list.filter((x) => (x.rows || []).length > 1);
+  if (!usable.length) return { lines: [], stats: [], corr: [] };
+  const DAY = 86400;
+  const end = Math.min(...usable.map((x) => Math.floor(x.rows[x.rows.length - 1][0] / DAY)));
+  const start = end - days;
+  const cut = usable.map((x) => {
+    const by = new Map();
+    for (const r of x.rows) {
+      const day = Math.floor(r[0] / DAY);
+      if (day >= start && day <= end && r[4] > 0) by.set(day, r[4]);
+    }
+    return { id: x.id, name: x.name, by, days: [...by.keys()].sort((a, b) => a - b) };
+  }).filter((x) => x.days.length > 1);
+  const rets = (x) => {
+    const m = new Map();
+    for (const day of x.days) if (x.by.has(day - 1)) m.set(day, Math.log(x.by.get(day) / x.by.get(day - 1)));
+    return m;
+  };
+  const lines = [], stats = [], moves = [];
+  for (const x of cut) {
+    const first = x.by.get(x.days[0]), last = x.by.get(x.days[x.days.length - 1]);
+    lines.push({ id: x.id, name: x.name, pts: x.days.map((day) => [day * DAY, (x.by.get(day) / first) * 100]) });
+    const r = rets(x), xs = [...r.values()];
+    const m = xs.reduce((a, v) => a + v, 0) / (xs.length || 1);
+    const sd = xs.length > 1 ? Math.sqrt(xs.reduce((a, v) => a + (v - m) ** 2, 0) / (xs.length - 1)) : null;
+    let peak = first, fall = 0;
+    for (const day of x.days) {
+      const v = x.by.get(day);
+      if (v > peak) peak = v;
+      fall = Math.min(fall, v / peak - 1);
+    }
+    stats.push({ id: x.id, name: x.name, ret: (last / first - 1) * 100, vol: sd == null ? null : sd * Math.sqrt(365) * 100,
+      fall: fall * 100 });
+    moves.push(r);
+  }
+  const corr = [];
+  for (let i = 0; i < moves.length; i += 1) {
+    for (let j = i + 1; j < moves.length; j += 1) {
+      const both = [...moves[i].keys()].filter((day) => moves[j].has(day));
+      if (both.length < 10) { corr.push([i, j, null]); continue; }
+      const a = both.map((day) => moves[i].get(day)), b = both.map((day) => moves[j].get(day));
+      const ma = a.reduce((s2, v) => s2 + v, 0) / a.length, mb = b.reduce((s2, v) => s2 + v, 0) / b.length;
+      let cov = 0, va = 0, vb = 0;
+      for (let k = 0; k < a.length; k += 1) { cov += (a[k] - ma) * (b[k] - mb); va += (a[k] - ma) ** 2; vb += (b[k] - mb) ** 2; }
+      corr.push([i, j, va > 0 && vb > 0 ? cov / Math.sqrt(va * vb) : null]);
+    }
+  }
+  return { lines, stats, corr };
+}
+
+function cxCompareStatsHTML(res) {
+  if (!res.stats.length) return "";
+  const color = (id) => CX_CMP_COLORS[Math.max(0, (CX.cmp || []).indexOf(id))];
+  const rows = res.stats.map((x) => `<tr><td><i class="cx-cmp-dot" style="background:${color(x.id)}"></i>${cxEsc(x.name)}</td>
+    <td class="cx-num">${cxPct(x.ret, 1)}</td><td class="cx-num">${x.vol == null ? "—" : `${Math.round(x.vol)}%`}</td>
+    <td class="cx-num">${cxPct(x.fall, 1)}</td></tr>`).join("");
+  const pairs = res.corr.filter((p) => p[2] != null).map(([i, j, r]) => `<span class="cx-cmp-pair">${cxEsc(res.stats[i].name)} · ${cxEsc(res.stats[j].name)}
+    <b>${cxSigned(r, 2)}</b></span>`).join(" ");
+  return `<div class="cx-rec-wrap"><table class="cx-rec-t"><thead><tr><th scope="col">Coin</th><th scope="col">Return</th>
+    <th scope="col">Volatility</th><th scope="col">Worst fall</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${pairs ? `<p class="cx-note">How closely their daily moves went together (1 in step, 0 no tie): ${pairs}</p>` : ""}`;
+}
+
+async function cxDrawCompare(table, d) {
+  const box = table.querySelector("[data-cx-cmp-box]"), statsBox = table.querySelector("[data-cx-cmp-stats]");
+  if (!box) return;
+  const ids = (CX.cmp || []).filter(Boolean);
+  const byId = new Map((d.coins || []).map((c) => [c.id, c]));
+  await Promise.all(ids.filter((id) => !CX.file[id] || Date.now() - CX.file[id].at > 600000).map(async (id) => {
+    try {
+      const res = await boardFetch(`data/crypto/${encodeURIComponent(id)}.json`, { cache: "no-cache" });
+      if (res.ok) CX.file[id] = { at: Date.now(), doc: await res.json() };
+    } catch (e) { /* that coin is left out below */ }
+  }));
+  if (!box.isConnected) return;                    // the reader moved on while the files loaded
+  const list = ids.map((id) => ({ id, name: (byId.get(id) || {}).name || id, rows: ((CX.file[id] || {}).doc || {}).daily || [] }));
+  const res = cxCompareStats(list, CX_CMP_RANGES[CX.cmpRange] || 365);
+  if (statsBox) statsBox.innerHTML = cxCompareStatsHTML(res);
+  if (!res.lines.length) { box.innerHTML = `<div class="cx-chart-wait">Pick a coin with a chart to compare.</div>`; return; }
+  const ec = typeof loadECharts === "function" ? await loadECharts() : null;
+  if (!ec || !box.isConnected) { box.innerHTML = ""; return; }
+  const css = getComputedStyle(document.documentElement);
+  const tok = (n, f) => (css.getPropertyValue(n) || "").trim() || f;
+  if (CX.cmpChart) { try { CX.cmpChart.dispose(); } catch (e) {} }
+  box.innerHTML = "";
+  box.style.height = `${window.innerWidth < 640 ? 260 : 340}px`;
+  CX.cmpChart = ec.init(box, null, { renderer: "canvas" });
+  const mute = tok("--text-mute", "#8a8375"), grid = tok("--border", "#252321");
+  CX.cmpChart.setOption({
+    animation: false,
+    grid: { left: 8, right: 52, top: 16, bottom: 28 },
+    tooltip: { trigger: "axis", confine: true, backgroundColor: tok("--panel-2", "#22201d"), borderColor: grid,
+      textStyle: { color: tok("--text", "#e6dccb"), fontSize: 12 },
+      valueFormatter: (v) => (v == null ? "—" : Number(v).toFixed(1)) },
+    xAxis: { type: "time", axisLine: { lineStyle: { color: grid } }, axisLabel: { color: mute, hideOverlap: true } },
+    yAxis: { type: "value", scale: true, position: "right", splitLine: { lineStyle: { color: grid } }, axisLabel: { color: mute } },
+    series: res.lines.map((l) => ({ type: "line", name: l.name, showSymbol: false, data: l.pts.map(([t, v]) => [t * 1000, v]),
+      lineStyle: { width: 1.8, color: CX_CMP_COLORS[Math.max(0, ids.indexOf(l.id))] },
+      itemStyle: { color: CX_CMP_COLORS[Math.max(0, ids.indexOf(l.id))] } })),
+  });
+}
+
+/* The tabs that are a panel of their own rather than the coin list: no search box, no screener, no row links. */
+const CX_PANEL_TABS = ["heatmap", "signals", "onchain", "guide", "compare"];
+
 /* The members' signal filters, over the compact reads the list page carries: [label, test]. */
 const CX_SIGNALS = {
   overbought: ["Overbought (RSI 70+)", (r) => r.rsi != null && r.rsi >= 70],
@@ -752,6 +883,7 @@ function cxListHTML(d) {
   if (CX.tab === "signals") return cxSignalsHTML(d);
   if (CX.tab === "onchain") return cxOnchainHTML(d);
   if (CX.tab === "guide") return cxGuideHTML();
+  if (CX.tab === "compare") return cxCompareHTML(d);
   return cxTableHTML(d);
 }
 
@@ -764,6 +896,7 @@ const CX_GUIDE = [
     ["Volume (24h)", "How much of the coin changed hands in a day, in dollars. Volume ÷ market cap is the share that traded: a high share is a busy market, a very low one a thin market where prices can jump."],
     ["Networks and sectors", "CoinGecko’s own categories — which chains a coin lives on (Ethereum, Solana, BNB Chain, Base, Bitcoin, …) and what it is for (layer 1, memes, DeFi, AI, real-world assets, …)."],
     ["The four views", "Overview (price and moves), Performance (a day to a year, and how far below its high), Technicals (the indicator board’s verdict; members add RSI, the 200-day, the chart read and the week ahead) and Risk (how each coin moves)."],
+    ["Compare", "Up to four coins as one line each, all starting at 100 where the span starts, with each one’s return, volatility and worst fall over the span, and how closely each pair’s daily moves went together."],
   ]],
   ["The chart", [
     ["Candles", "Each bar is a day (or a week): the body runs from the open to the close, the wicks to the high and low. Green closed higher, red lower."],
@@ -1159,12 +1292,21 @@ function cxWireMarket(host) {
     if (!table) return;
     table.innerHTML = cxListHTML(CX.board);
     if (CX.tab === "heatmap") cxDrawHeatmap(table.querySelector("[data-cx-heat]"), CX.board);
+    if (CX.tab === "compare") cxDrawCompare(table, CX.board);
   };
   if (CX.tab === "heatmap") cxDrawHeatmap(table && table.querySelector("[data-cx-heat]"), CX.board);
+  if (CX.tab === "compare" && table) cxDrawCompare(table, CX.board);
+  // Compare's own controls live inside the panel, which is redrawn: listen on the panel's host instead.
+  if (table) table.addEventListener("change", (ev) => {
+    const pick = ev.target.closest("[data-cx-cmp]");
+    if (!pick) return;
+    CX.cmp[Number(pick.dataset.cxCmp)] = pick.value;
+    redraw();
+  });
   host.querySelectorAll("[data-cx-tab]").forEach((b) => b.addEventListener("click", () => {
     CX.tab = b.dataset.cxTab;
     const search = host.querySelector(".cx-search");
-    if (search) search.hidden = ["heatmap", "signals", "onchain", "guide"].includes(CX.tab);
+    if (search) search.hidden = CX_PANEL_TABS.includes(CX.tab);
     const screen = host.querySelector("[data-cx-screen]");
     if (screen) screen.hidden = !["all", "watch", "gainers", "losers"].includes(CX.tab);
     host.querySelectorAll("[data-cx-tab]").forEach((x) => {
@@ -1207,8 +1349,14 @@ function cxWireMarket(host) {
       redraw();
       return;
     }
+    const rng = ev.target.closest("[data-cx-cmp-range]");
+    if (rng) {
+      CX.cmpRange = rng.dataset.cxCmpRange;
+      redraw();
+      return;
+    }
     if (ev.target.closest("a")) return;            // the link does its own work
-    if (["heatmap", "signals", "onchain", "guide"].includes(CX.tab)) return;
+    if (CX_PANEL_TABS.includes(CX.tab)) return;
     const row = ev.target.closest("[data-cx-go]");
     if (row) location.hash = `#crypto/${encodeURIComponent(row.dataset.cxGo)}`;
   });
