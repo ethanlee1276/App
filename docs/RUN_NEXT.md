@@ -12,6 +12,8 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+15 December (20:30Z, newest): ONE MORE READ-ONLY COMMAND, 01g, once the 16 December push is on the box: `homecheck.py legsatbook`. Our game parlays and SGPX count their units at our take price, which sits above what a book pays for the same legs: on the record of 15 December the tickets came to +662 units at the take price and -122 at the legs' own book quotes multiplied. This read asks which legs earn their place at a book's price, and whether tickets made only of those would have paid, judged a day at a time on the days before. It changes no ticket; what it says goes to you before anything does.
+
 15 December (15:10Z, newest): TWO MORE, 01f, once the billing push is on the box (commit a735daa7 or later). The first is read-only: `homecheck.py paidaccess` lists every account let into the paid side now and why, the ones the new billing rules drop to free (a paid row nothing from Stripe has confirmed in two days past its date, Stripe saying it has no such subscription, paid collection paused, a chargeback), and the free access you have given (codes, your grants, the comp list) apart. The second is a ONE-TIME SETUP STEP, not a read: `launch.py --stripe-webhook` tells Stripe to send the two chargeback events too. It changes only which events Stripe sends; the signing secret stays the same.
 
 15 December (14:00Z): ONE MORE READ-ONLY COMMAND, 01e, with the others: `homecheck.py threes`. After this morning's refit the NBA board still keeps almost every threes prop off: our over sits about 40 points above the market's, so the board's 12-point check skips them. That gap is our number for how many threes a man makes, not the curve around it. This read puts our number beside what each man made on every settled threes pick, so we know how far off it runs and where. Read-only, seconds.
@@ -966,6 +968,21 @@ Or the race check through the catch-up:
 
 ```
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
+```
+
+## 01g. Once the 16 December push is on the box: the parlay legs at their books' own prices, walked forward
+
+Our game parlays and SGPX count their units at our take price: our fair price for the whole ticket, plus 5%. That
+price sits above what a book pays for the same legs. On the record of 15 December the tickets came to +662 units at the
+take price, -122 at each leg's own book quote multiplied, and -374 after a book's usual cut for legs from one game. A
+ticket pays at a book where its legs do, so this read asks it of the legs. First every leg we graded, each bet once,
+beside what its own quote paid as a single, by league, market and side. Then the tickets walked forward a day at a
+time, each leg judged only on the legs graded before that day: the tickets whose legs were all beating their prices
+against the rest, at the books' prices, against a bar written before it runs (money after the cut, and more than two
+standard errors ahead of the rest). Read-only, nothing fetched, changes no ticket, seconds. Paste back /tmp/01g.txt:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py legsatbook > /tmp/01g.txt 2>&1; echo "exit $?" >> /tmp/01g.txt; cat /tmp/01g.txt
 ```
 
 ## 01f. Once the billing push is on the box (a735daa7 or later): who has paid access, and Stripe's chargeback events

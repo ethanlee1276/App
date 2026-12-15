@@ -1,0 +1,267 @@
+"""THE LEGS AT THEIR BOOKS' OWN PRICES, WALKED FORWARD (15 December 2026).
+
+The game reports' parlays and SGPX tickets are graded at our take price: our fair price for the whole ticket, plus 5%.
+In the NFL, college football and the NBA a leg's chance there is never more than the book's own fair chance
+(engine/gameparlays.book_capped), so that price stands above what a book pays for the same legs. On the record of 15
+December (14:43Z) the 4,318 tickets came to +662 units at the take price, -122 at each leg's own book quote multiplied
+and -374 after a book's usual cut for legs from one game (engine/parlayledger.at_book), and 253 of them were on offer
+at the take price or better. The owner: "we wanna make sure the game reports and parlays and sgpx are elite and
+winning and returning positive roi".
+
+A ticket pays at a book where its legs do: a leg whose kind hits more often than its price says adds to it, and one
+whose kind hits less takes from it, however the other legs do. This read asks it of every leg the record graded on
+those tickets, each bet once (its day, player, market, side and line), on the journal opened read-only:
+
+  * CELLS: by league, market and side, how often the legs hit, at what average price, and what they returned as
+    singles at their own quotes, one unit each, with a standard error. Every leg to date: what a rule would judge on
+    tomorrow, not a test of it.
+  * WALKED FORWARD, the test: each ticket the record counts judged on the days before its own. A leg passes while the
+    legs of its league, market and side graded on earlier days returned more than they cost as singles (MIN_PRIOR of
+    them at least; fewer and it is unjudged, and passes). The tickets whose every leg passed against the ones with a
+    leg that did not, at the legs' own quotes multiplied, after a book's usual same-game cut (none on the SGPX, legs
+    from different games) and at our take price, game parlays and SGPX apart, then by league.
+
+THE BAR, registered 15 December 2026 before the read was run: the rule is put to the owner where, walked forward, the
+passing tickets made money after the cut (game parlays and SGPX together) and their return a ticket beat the others'
+by more than two standard errors. A game's tickets share legs, so that error is smaller than the truth, and the bar is
+the least it takes. The tickets with the rule on would not be these: the builder would put other legs in the failing
+ones' place, which no replay of the posted tickets can price.
+
+Read-only (homecheck `legsatbook`); it changes no ticket. A journal it cannot read is one line saying so.
+"""
+from __future__ import annotations
+
+import math
+
+#: The legs of a league, market and side graded on earlier days a leg needs before the walk judges it.
+MIN_PRIOR = 30
+#: The legs a cell needs to be listed among the CELLS.
+MIN_CELL = 20
+#: (name, which tickets, legs from one game): each game's own parlays (gameparlays.SOURCES, None here) and the SGPX
+#: tickets across games (parlayledger.SGPX_SOURCES).
+PARTS = (("game parlays", None, True), ("SGPX", "sgpx", False))
+#: The return a ticket must beat the others' by, in standard errors (the BAR).
+BAR_Z = 2.0
+
+_SIDES = {"O": "OVER", "U": "UNDER", "Y": "YES", "N": "NO"}
+
+
+def _side(raw) -> str:
+    s = str(raw or "").strip().upper()
+    return _SIDES.get(s, s)
+
+
+def _cell(sp: str, leg: dict) -> tuple:
+    """A leg's league, market and side."""
+    return (str(sp or "").lower(), str(leg["market"] or "").lower(), _side(leg["side"]))
+
+
+def _bet(day: str, leg: dict) -> tuple:
+    """One bet, however many tickets it rode: its day, player, market, side and line."""
+    return (day, str(leg["player"] or "").strip().lower(), str(leg["market"] or "").lower(), _side(leg["side"]),
+            leg["line"])
+
+
+def _single(leg: dict) -> float | None:
+    """What a graded leg returned as a single at its own quote, one unit; None when it has no price or no result."""
+    from .parlayledger import _dec_of
+    dec = _dec_of(leg["odds"])
+    if dec is None or leg["status"] not in ("won", "lost"):
+        return None
+    return dec - 1.0 if leg["status"] == "won" else -1.0
+
+
+def load(conn) -> list:
+    """[(part, legs from one game, tickets, legs)] for each of PARTS: the graded tickets the record counts
+    (parlayledger._graded_tickets, each with its league ``sp`` and calendar ``day``) and their legs' journal rows."""
+    from . import parlayledger as PL
+    out = []
+    for name, which, same_game in PARTS:
+        tickets = PL._graded_tickets(conn, None if which is None else PL.SGPX_SOURCES)
+        ids = [t["id"] for t in tickets]
+        legs: list = []
+        for i in range(0, len(ids), 500):
+            chunk = ids[i:i + 500]
+            legs += [dict(r) for r in conn.execute(
+                f"SELECT parlay_id, leg_no, player, market, side, line, odds, status FROM parlay_legs "
+                f"WHERE parlay_id IN ({','.join('?' * len(chunk))}) ORDER BY parlay_id, leg_no", chunk).fetchall()]
+        out.append((name, same_game, tickets, legs))
+    return out
+
+
+def cells(parts: list) -> dict:
+    """{(league, market, side): {"n", "won", "dec", "ret", "se"}} over every graded, priced leg of ``parts`` (`load`),
+    each bet once: legs, wins, the average decimal price, the return a unit as singles and its standard error."""
+    from .parlayledger import _dec_of
+    seen: set = set()
+    acc: dict = {}
+    for _name, _same, tickets, legs in parts:
+        day_of = {t["id"]: (t["sp"], t["day"]) for t in tickets}
+        for leg in legs:
+            sp, day = day_of.get(leg["parlay_id"], ("", ""))
+            r = _single(leg)
+            if r is None or not sp:
+                continue
+            k = (sp, *_bet(day, leg))
+            if k in seen:
+                continue
+            seen.add(k)
+            a = acc.setdefault(_cell(sp, leg), {"n": 0, "won": 0, "decs": [], "rets": []})
+            a["n"] += 1
+            a["won"] += leg["status"] == "won"
+            a["decs"].append(_dec_of(leg["odds"]))
+            a["rets"].append(r)
+    return {k: {"n": a["n"], "won": a["won"], "dec": sum(a["decs"]) / a["n"], "ret": sum(a["rets"]) / a["n"],
+                "se": _se(a["rets"])} for k, a in acc.items()}
+
+
+def _se(xs: list) -> float | None:
+    if len(xs) < 2:
+        return None
+    m = sum(xs) / len(xs)
+    return math.sqrt(sum((x - m) ** 2 for x in xs) / (len(xs) - 1) / len(xs))
+
+
+def walk(parts: list, min_prior: int = MIN_PRIOR) -> dict:
+    """Each ticket of ``parts`` (`load`) judged on the days before its own (see the module's words):
+    {part: {"pass": [ticket ids], "fail": [ticket ids], "undated": n}}. A leg passes while the legs of its league,
+    market and side graded on earlier days, each bet once, returned more than they cost as singles at their own
+    quotes, ``min_prior`` of them at least; under that it is unjudged and passes."""
+    by_day: dict = {}
+    for name, _same, tickets, legs in parts:
+        legs_of: dict = {}
+        for leg in legs:
+            legs_of.setdefault(leg["parlay_id"], []).append(leg)
+        for t in tickets:
+            by_day.setdefault(str(t["day"] or ""), []).append((name, t, legs_of.get(t["id"], [])))
+    out = {name: {"pass": [], "fail": [], "undated": 0} for name, *_ in parts}
+    prior: dict = {}
+    seen: set = set()
+    for day in sorted(by_day):
+        rows = by_day[day]
+        if not day:
+            for name, _t, _legs in rows:
+                out[name]["undated"] += 1
+            continue
+        # Judged on the days before this one only: the day's own legs join the record once all its tickets are judged.
+        for name, t, legs in rows:
+            ok = True
+            for leg in legs:
+                n, total = prior.get(_cell(t["sp"], leg), (0, 0.0))
+                if n >= min_prior and total / n <= 0.0:
+                    ok = False
+            out[name]["pass" if ok else "fail"].append(t["id"])
+        for _name, t, legs in rows:
+            for leg in legs:
+                r = _single(leg)
+                k = (t["sp"], *_bet(day, leg))
+                if r is None or k in seen:
+                    continue
+                seen.add(k)
+                c = _cell(t["sp"], leg)
+                n, total = prior.get(c, (0, 0.0))
+                prior[c] = (n + 1, total + r)
+    return out
+
+
+def priced(tickets: list, legs: list, same_game: bool) -> list:
+    """[(ticket, {"at_legs", "after_cut", "at_take"})] for each ticket a price can be put on, each at the record's
+    own arithmetic (parlayledger.at_book, one ticket at a time)."""
+    from .parlayledger import at_book
+    legs_of: dict = {}
+    for leg in legs:
+        legs_of.setdefault(leg["parlay_id"], []).append(leg)
+    out = []
+    for t in tickets:
+        got = at_book([t], legs_of.get(t["id"], []), same_game)
+        if got:
+            a = got["all"]
+            out.append((t, {"at_legs": a["at_legs"], "after_cut": a["after_cut"], "at_take": a["at_take"]}))
+    return out
+
+
+def tally(rows: list) -> dict:
+    """``rows`` of (ticket, returns) as {"n", "won", "at_legs", "after_cut", "at_take", "mean", "se"}: the
+    after-cut return a ticket and its standard error."""
+    cut = [r["after_cut"] for _t, r in rows]
+    return {"n": len(rows), "won": sum(1 for t, _r in rows if t["status"] == "won"),
+            "at_legs": round(sum(r["at_legs"] for _t, r in rows), 2), "after_cut": round(sum(cut), 2),
+            "at_take": round(sum(r["at_take"] for _t, r in rows), 2),
+            "mean": sum(cut) / len(cut) if cut else None, "se": _se(cut)}
+
+
+def _units(u: float) -> str:
+    return f"{u:+.1f}u"
+
+
+def _group_words(label: str, g: dict) -> str:
+    if not g["n"]:
+        return f"{label}: none"
+    return (f"{label}: {g['n']:,} ticket{'' if g['n'] == 1 else 's'}, {g['won']:,} won; at the legs' quotes "
+            f"{_units(g['at_legs'])} "
+            f"({100 * g['at_legs'] / g['n']:+.1f}%), after the cut {_units(g['after_cut'])} "
+            f"({100 * g['after_cut'] / g['n']:+.1f}%), at our take price {_units(g['at_take'])}")
+
+
+def verdict(passing: dict, failing: dict, z: float = BAR_Z) -> tuple:
+    """(holds, words) against the BAR: the passing tickets made money after the cut and their return a ticket beat the
+    failing ones' by more than ``z`` standard errors."""
+    if not passing["n"] or not failing["n"] or passing["se"] is None or failing["se"] is None:
+        return False, "not judged: too few tickets on one side"
+    gap = passing["mean"] - failing["mean"]
+    se = math.sqrt(passing["se"] ** 2 + failing["se"] ** 2)
+    zz = gap / se if se else 0.0
+    holds = passing["after_cut"] > 0 and zz > z
+    return holds, (f"{'HOLDS' if holds else 'DOES NOT HOLD'}: the passing tickets {_units(passing['after_cut'])} "
+                   f"after the cut; a ticket returned {100 * gap:+.1f} points more than the others' "
+                   f"(z {zz:.2f}; the bar asks money after the cut and z over {z:g})")
+
+
+def report(conn, min_prior: int = MIN_PRIOR, min_cell: int = MIN_CELL) -> list:
+    """The read's lines (see the module's words)."""
+    head = ("LEGS AT THEIR BOOKS' PRICES: the legs of the game reports' parlays and SGPX tickets the record graded, "
+            "each bet once, against their own quotes")
+    try:
+        parts = load(conn)
+    except Exception as exc:                                 # noqa: BLE001
+        return [head, f"  the journal could not be read ({type(exc).__name__}: {exc})"]
+    if not any(tickets for _n, _s, tickets, _l in parts):
+        return [head, "  no graded tickets"]
+    out = [head, f"  CELLS, every leg to date ({min_cell} or more legs): as singles at their own quotes, one unit "
+                 "each (+ beats its price by more than an error, - loses by more)"]
+    for (sp, market, side), c in sorted(cells(parts).items(), key=lambda kv: (kv[0][0], -kv[1]["n"], kv[0][1:])):
+        if c["n"] < min_cell:
+            continue
+        se = c["se"] or 0.0
+        mark = " +" if c["ret"] - se > 0 else " -" if c["ret"] + se < 0 else ""
+        out.append(f"    {sp:4} {market:12} {side:5} {c['n']:5,} legs, hit {100 * c['won'] / c['n']:5.1f}% at "
+                   f"{c['dec']:.2f} on average: {100 * c['ret']:+6.1f}% ±{100 * se:4.1f}{mark}")
+    out.append(f"  WALKED FORWARD: each ticket judged on the days before its own; a leg passes while its league, "
+               f"market and side returned more than they cost ({min_prior} legs or more, else unjudged and passing)")
+    judged = walk(parts, min_prior)
+    every_pass, every_fail = [], []
+    by_league: dict = {}
+    for name, same_game, tickets, legs in parts:
+        sides = judged[name]
+        rows = priced(tickets, legs, same_game)
+        ok = set(sides["pass"])
+        p = [r for r in rows if r[0]["id"] in ok]
+        f = [r for r in rows if r[0]["id"] not in ok and r[0]["day"]]
+        every_pass += p
+        every_fail += f
+        out.append(f"    {name}:")
+        out.append("      " + _group_words("every leg passing", tally(p)))
+        out.append("      " + _group_words("a leg not passing", tally(f)))
+        for r in p:
+            by_league.setdefault(r[0]["sp"], ([], []))[0].append(r)
+        for r in f:
+            by_league.setdefault(r[0]["sp"], ([], []))[1].append(r)
+    out.append("    by league, game parlays and SGPX together:")
+    for sp in sorted(by_league):
+        p, f = by_league[sp]
+        out.append(f"      {sp}: " + _group_words("passing", tally(p)) + "; " + _group_words("not", tally(f)))
+    _holds, words = verdict(tally(every_pass), tally(every_fail))
+    out.append("  BAR (registered 15 December 2026): " + words)
+    out.append("  (These are the tickets the builder made. With the rule on it would put other legs in the failing "
+               "ones' place, which this cannot price.)")
+    return out

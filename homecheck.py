@@ -1733,6 +1733,25 @@ def threes(conn=None) -> list:
             conn.close()
 
 
+def legsatbook(conn=None) -> list:
+    """LEGS AT THEIR BOOKS' PRICES (15 December 2026): every leg of the game reports' parlays and SGPX tickets the
+    record graded, each bet once, by league, market and side as singles at their own quotes; then each ticket judged
+    on the days before its own, the tickets whose legs all beat their prices against the rest, at the legs' quotes
+    multiplied, after a book's usual same-game cut and at our take price, against a registered bar
+    (engine/legsatbook). The bet journal read-only; changes no ticket. Its own command, not part of `all`."""
+    from engine import legsatbook as _lb
+    own = conn is None
+    if own:
+        conn, why = _journal_ro()
+        if conn is None:
+            return [f"LEGS AT THEIR BOOKS' PRICES: {why}"]
+    try:
+        return _lb.report(conn)
+    finally:
+        if own:
+            conn.close()
+
+
 def _accounts_ro():
     """The accounts database, opened READ-ONLY, or ``(None, why)`` (as `_journal_ro`: no schema, no lock)."""
     import sqlite3
@@ -1939,6 +1958,9 @@ CHECKS = {
                                "rules of 15 December wall, and the free access given apart", False),
     "threes": (threes, "THREES: the NBA's settled threes picks, our projection against what each man made, by side, "
                        "by how high we put him and before and after the narrower count curve", False),
+    "legsatbook": (legsatbook, "LEGS AT THEIR BOOKS' PRICES: each leg of the reports' parlays and SGPX as a single at "
+                               "its own quote, then the tickets whose legs all beat their prices, walked forward "
+                               "against the rest", False),
     "mlbrules": (mlbrules, "MLB RULES: each of MLB's rules switched off alone on 2026's second half, at real prices, "
                            "one unit a pick (minutes)", False),
     "talent": (talent, "TALENT: H25, college football's margin error in weeks 1 to 4 of 2022 to 2025 without the "

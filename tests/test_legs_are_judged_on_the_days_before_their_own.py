@@ -1,0 +1,147 @@
+"""The legs at their books' own prices, walked forward (engine/legsatbook, homecheck `legsatbook`, 15 December 2026).
+
+The game reports' parlays and SGPX tickets are graded at our take price, which stands above what a book pays for the
+same legs; at each leg's own quote, multiplied, the record's tickets lost money where the take price says they made
+it. Whether a rule that lets a leg ride only while legs like it beat their prices would have paid is a question for
+the posted tickets, judged honestly: each ticket only on the legs graded on the days BEFORE its own, each bet once
+however many tickets it rode. What these hold:
+
+  * a ticket is judged on earlier days' legs only, never its own day's (a look-ahead would sink a ticket the walk
+    must pass), and a leg under the least record a cell needs is unjudged and passes;
+  * a bet that rode three tickets counts once, in the cells and in the walk;
+  * the passing and failing tickets are priced at the record's own arithmetic (parlayledger.at_book): the legs'
+    quotes multiplied, a book's same-game cut on a game's own parlays and none on the SGPX, and our take price;
+  * the bar holds only where the passing tickets made money after the cut AND beat the others by more than two
+    standard errors;
+  * the read is homecheck's `legsatbook`, read-only and apart from `all`, and a journal it cannot read is one line.
+
+Run directly: python3 tests/test_legs_are_judged_on_the_days_before_their_own.py
+"""
+import sqlite3
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from engine import legsatbook as LB          # noqa: E402
+from engine import parlayledger as PL        # noqa: E402
+
+MIN = 4                                      # the least record a cell needs, in the fixture
+GOOD, BAD = ("ast", "UNDER", -150), ("stl", "UNDER", -200)   # 1.667 and 1.5 as decimals
+
+
+def _journal():
+    c = sqlite3.connect(":memory:")
+    c.row_factory = sqlite3.Row
+    PL.ensure_schema(c)
+    ids = {}
+
+    def ticket(name, day, legs, source="game_two", take=4.0):
+        won = all(st == "won" for _p, _k, st in legs)
+        cur = c.execute(
+            "INSERT INTO parlays (ts, sport, date, legs_key, parlay_type, n_legs, source, at_start, status, "
+            "pnl_units, assumed_dec, notional_units) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            ((day + "T12:00:00") if day[:2] == "20" and len(day) == 10 else "", "nba", day, name, "game", len(legs),
+             source, 1, "won" if won else "lost", (take - 1.0) if won else -1.0, take, 1.0))
+        for i, (player, (market, side, odds), st) in enumerate(legs):
+            c.execute("INSERT INTO parlay_legs (parlay_id, leg_no, player, market, side, line, odds, status) "
+                      "VALUES (?,?,?,?,?,?,?,?)", (cur.lastrowid, i, player, market, side, 1.5, odds, st))
+        ids[name] = cur.lastrowid
+
+    d1, d2, d3 = "2026-12-01", "2026-12-02", "2026-12-03"
+    # Day 1: nothing before it, every ticket unjudged. Steals bet S1 rides two tickets: one bet.
+    ticket("T1", d1, [("A1", GOOD, "won"), ("S1", BAD, "lost")])
+    ticket("T2", d1, [("A2", GOOD, "won"), ("S1", BAD, "lost")])
+    ticket("T3", d1, [("A3", GOOD, "won"), ("S2", BAD, "lost")])
+    ticket("T4", d1, [("A4", GOOD, "lost"), ("S3", BAD, "won")])
+    # Day 2: assists have 4 legs before it (3 won: +25% at -150) and pass; steals have 3 (S1 once), unjudged.
+    ticket("T5", d2, [("A5", GOOD, "won"), ("S4", BAD, "lost")])
+    ticket("T6", d2, [("A6", GOOD, "won"), ("A7", GOOD, "won")])
+    # Day 3: steals have 4 legs before it, 1 won at -200 (-62.5%): a steals leg fails its ticket, even one that won.
+    ticket("T7", d3, [("A8", GOOD, "won"), ("S5", BAD, "won")])
+    ticket("T8", d3, [("A9", GOOD, "won"), ("A10", GOOD, "lost")])
+    ticket("T9", d3, [("A11", GOOD, "won"), ("A12", GOOD, "won")], source="sgpx_props")
+    # A week-labelled ticket with no day it can be put on: neither side of the walk.
+    ticket("T10", "2026-W49", [("A13", GOOD, "lost"), ("A14", GOOD, "won")])
+    c.commit()
+    return c, ids
+
+
+def test_each_ticket_is_judged_on_the_days_before_its_own():
+    c, ids = _journal()
+    w = LB.walk(LB.load(c), MIN)
+    gp, sg = w["game parlays"], w["SGPX"]
+    # T5 passes: its steals leg had three bets behind it (S1 once), and day 2's own legs are not yet the record.
+    assert sorted(gp["pass"]) == sorted(ids[k] for k in ("T1", "T2", "T3", "T4", "T5", "T6", "T8")), gp
+    assert gp["fail"] == [ids["T7"]], gp
+    assert gp["undated"] == 1 and ids["T10"] not in gp["pass"] + gp["fail"]
+    assert sg["pass"] == [ids["T9"]] and not sg["fail"], sg
+
+
+def test_a_bet_counts_once_however_many_tickets_it_rode():
+    c, _ids = _journal()
+    cells = LB.cells(LB.load(c))
+    st, ast = cells[("nba", "stl", "UNDER")], cells[("nba", "ast", "UNDER")]
+    assert (st["n"], st["won"]) == (5, 2), st                       # S1 to S5, S1 on two tickets
+    assert abs(st["ret"] - (2 * 0.5 - 3) / 5) < 1e-9 and abs(st["dec"] - 1.5) < 1e-9, st
+    # A1 to A12 and the undated ticket's two: 14 bets, 11 won, at -150.
+    assert (ast["n"], ast["won"]) == (14, 11), ast
+    assert abs(ast["ret"] - (11 * (2 / 3) - 3) / 14) < 1e-9, ast
+
+
+def test_the_sides_are_priced_as_the_record_prices_them():
+    c, ids = _journal()
+    lines = LB.report(c, min_prior=MIN, min_cell=1)
+    text = "\n".join(lines)
+    # Passing game parlays: T6 won at the legs' 1.667 x 1.667 = 2.78 (+1.78u; 2.78 x 0.96 - 1 = +1.67u after a
+    # book's two-leg cut; +3.0u at our 4.0 take price), the other six lost a unit each.
+    assert ("every leg passing: 7 tickets, 1 won; at the legs' quotes -4.2u (-60.3%), after the cut -4.3u (-61.9%), "
+            "at our take price -3.0u") in text, text
+    # T7, the steals ticket that won anyway: 1.667 x 1.5 = 2.5 (+1.5u; 2.5 x 0.96 - 1 = +1.4u).
+    assert ("a leg not passing: 1 ticket, 1 won; at the legs' quotes +1.5u (+150.0%), after the cut +1.4u "
+            "(+140.0%), at our take price +3.0u") in text, text
+    # The SGPX ticket, legs from different games: no same-game cut.
+    sgpx = text[text.index("    SGPX:"):]
+    assert ("every leg passing: 1 ticket, 1 won; at the legs' quotes +1.8u (+178.0%), after the cut +1.8u "
+            "(+178.0%), at our take price +3.0u") in sgpx, sgpx
+    assert "nba  stl          UNDER     5 legs, hit  40.0% at 1.50 on average:  -40.0%" in text, text
+    assert "BAR (registered 15 December 2026): " in text and "(These are the tickets the builder made." in text
+
+
+def test_the_bar_asks_money_after_the_cut_and_two_errors():
+    up = {"n": 400, "after_cut": 12.0, "mean": 0.03, "se": 0.02}
+    down = {"n": 900, "after_cut": -90.0, "mean": -0.10, "se": 0.015}
+    holds, words = LB.verdict(up, down)
+    assert holds and words.startswith("HOLDS") and "z 5.20" in words, words
+    # Ahead of the rest by far, still losing after the cut: no.
+    holds, words = LB.verdict(dict(up, after_cut=-1.0), down)
+    assert not holds and words.startswith("DOES NOT HOLD"), words
+    # Making money, not two errors clear of the rest: no.
+    holds, words = LB.verdict(up, dict(down, mean=0.0))
+    assert not holds and "z 1.20" in words, words
+    holds, words = LB.verdict(up, {"n": 0, "after_cut": 0.0, "mean": None, "se": None})
+    assert not holds and words.startswith("not judged"), words
+
+
+def test_it_is_homechecks_own_read_and_says_when_it_cannot_read():
+    import homecheck
+    assert "legsatbook" in homecheck.CHECKS and homecheck.CHECKS["legsatbook"][2] is False
+    c, _ids = _journal()
+    assert homecheck.legsatbook(c)[0].startswith("LEGS AT THEIR BOOKS' PRICES")
+    empty = sqlite3.connect(":memory:")
+    empty.row_factory = sqlite3.Row
+    PL.ensure_schema(empty)
+    assert LB.report(empty)[1] == "  no graded tickets"
+    gone = sqlite3.connect(":memory:")
+    gone.close()
+    got = LB.report(gone)
+    assert len(got) == 2 and got[1].startswith("  the journal could not be read (ProgrammingError"), got
+
+
+if __name__ == "__main__":
+    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
+    for t in tests:
+        t()
+        print("  ok ", t.__name__)
+    print(f"\n{len(tests)} tests passed.")
