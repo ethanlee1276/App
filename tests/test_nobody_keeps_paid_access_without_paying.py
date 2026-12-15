@@ -240,6 +240,37 @@ def test_the_webhook_setup_adds_the_dispute_events_in_place():
     assert b"charge.dispute.created" in posted[0][1] and b"url=" not in posted[0][1], "events only; URL and secret kept"
 
 
+def test_the_paywall_says_why_for_each_new_wall():
+    """A member walled by these rules sees the server's sentence on the plans page, and for a plan Stripe has not
+    confirmed or has no record of, Stripe's billing page one tap away (web/js/account.js pwLapseHTML)."""
+    import json
+    import subprocess
+    acct = open(os.path.join(ROOT, "web", "js", "account.js"), encoding="utf-8").read()
+
+    def fn(name):
+        i = acct.index(f"function {name}(")
+        return acct[i:acct.index("\n}\n", i) + 3]
+
+    def run(expr):
+        js = (f"const escapeHtml = (s) => String(s), icon = () => '', tzOpts = (o) => o;\n{fn('pwSinceHTML')}\n"
+              f"{fn('pwLapseHTML')}\nconsole.log(JSON.stringify({expr}));")
+        out = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+        assert out.returncode == 0, out.stderr
+        return json.loads(out.stdout)
+    base = "signed_in: true, entitled: false, period_end: 1791072000"
+    unconf = run(f"pwLapseHTML({{ {base}, status: 'active', unconfirmed: true, note: 'Not confirmed.' }}, null)")
+    assert "Not confirmed." in unconf and 'data-act="billPortal">Manage billing</button>' in unconf, unconf
+    gone = run(f"pwLapseHTML({{ {base}, status: 'not_found', note: 'Not found.' }}, null)")
+    assert "Not found." in gone and "Manage billing" in gone, gone
+    paused = run(f"pwLapseHTML({{ {base}, status: 'paused', note: 'Paused.' }}, null)")
+    assert "Paused." in paused and "billPortal" not in paused, paused
+    disputed = run(f"pwLapseHTML({{ {base}, status: 'active', disputed: true, note: 'Disputed.' }}, null)")
+    assert "Disputed." in disputed and "billPortal" not in disputed, disputed
+    card = run(f"pwLapseHTML({{ {base}, status: 'past_due', note: 'Card declined.' }}, null)")
+    assert 'data-act="billPortal">Update card</button>' in card, "a failed card keeps its own button"
+    assert run(f"pwLapseHTML({{ signed_in: true, entitled: true, status: 'active', note: 'Active.' }}, null)") == ""
+
+
 if __name__ == "__main__":
     import inspect
     fns = [fn for name, fn in list(globals().items()) if name.startswith("test_") and inspect.isfunction(fn)]

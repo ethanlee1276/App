@@ -1564,9 +1564,15 @@ function pwAskHTML() {
 function pwLapseHTML(s, rec) {
   const st = s && s.signed_in && !s.entitled && s.note ? s.status : "";
   const fix = st === "past_due" || st === "unpaid";
-  return fix || st === "canceled" || (st && s.cancel_at_end) ? `
-    <div class="card pw-lapse" role="status"><p>${escapeHtml(s.note)}</p>${pwSinceHTML(rec, s)}${fix
-      ? `<button class="btn primary" data-act="billPortal">Update card</button>
+  /* WALLED BY THE BILLING RULES OF 15 DECEMBER (engine/billing.paid_now): a paid plan Stripe has not confirmed
+     lately, one Stripe has no record of, payment collection paused, or a payment disputed at the bank. The server's
+     sentence says which; Stripe's billing page settles the first two, so they get its button too. No "since your
+     plan ended" line for those: the plan may not have. */
+  const check = !!st && (!!s.unconfirmed || st === "not_found");
+  const told = fix || check || st === "canceled" || st === "paused" || (st && (s.cancel_at_end || s.disputed));
+  return told ? `
+    <div class="card pw-lapse" role="status"><p>${escapeHtml(s.note)}</p>${check ? "" : pwSinceHTML(rec, s)}${fix || check
+      ? `<button class="btn primary" data-act="billPortal">${fix ? "Update card" : "Manage billing"}</button>
          <p class="pw-lapse-note"></p>` : ""}</div>` : "";
 }
 
