@@ -566,6 +566,14 @@ p.cx-more-coins { margin: 10px 12px; }
 /* A coin page's jump row (the game page's): chips that scroll to each section, landing clear of the site's bar. */
 .cx-jump { margin: 10px 0 12px; }
 .cx-jump .chip { cursor: pointer; font-family: inherit; }
+/* A phone keeps the twelve sections on one line that swipes (as the site's own tab rows do on narrow screens), so
+   the report starts under the price instead of five rows of chips further down. */
+@media (max-width: 640px) {
+  .cx-jump { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x proximity;
+    max-width: 100%; padding-bottom: 2px; }
+  .cx-jump::-webkit-scrollbar { display: none; }
+  .cx-jump .chip { flex: 0 0 auto; scroll-snap-align: start; }
+}
 [id^="cx-sec-"], [id^="cx-sec-"] > .card { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 
 /* Buying a little at a time: three inputs in a row (stacked on a phone), the sums under them. */
