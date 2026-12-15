@@ -12,7 +12,9 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-15 December (02:00Z, newest): ONE MORE READ-ONLY COMMAND, 01b, with 01a once the morning's push is on the box: `homecheck.py nbasits`. The NBA's sims give about 13 minutes a side to men who then sit, and leave the bench men who play about 3 short. College's fix for the same leak (its sit draw) is replayed on the NBA's own graded games first, and the read says FOR or AGAINST by a bar written before it ran. Nothing changes in the NBA's sims until it says FOR.
+15 December (02:30Z, newest): ONE MORE READ-ONLY COMMAND, 01c, with 01a and 01b: `homecheck.py qbseats`. College football's sims gave its quarterbacks about half their real throws (12.4 attempts a game against 23.6, on the 23 graded lines so far). The engine itself plays a starter at his team's full volume, so the read says which it is: the sims seating the wrong man to start, or the volume handed in. Bowl games start this week; nothing in the college sims moves until it is read.
+
+15 December (02:00Z): ONE MORE READ-ONLY COMMAND, 01b, with 01a once the morning's push is on the box: `homecheck.py nbasits`. The NBA's sims give about 13 minutes a side to men who then sit, and leave the bench men who play about 3 short. College's fix for the same leak (its sit draw) is replayed on the NBA's own graded games first, and the read says FOR or AGAINST by a bar written before it ran. Nothing changes in the NBA's sims until it says FOR.
 
 15 December (01:00Z, newest): ONE READ-ONLY COMMAND, 01a, once the morning's push is on the box (commit a4e7b1c3 or later): `homecheck.py seats`. The NFL's parlays never carried a yards leg: a report card seats one pick a player, and a pass catcher's catches took his seat on our chance alone. From this push a player's seat goes to the pick our record backs. The read prints each NFL market's record and every seat it moves on the built board, so we see what it does before Thursday's game posts, and what it would do in every other league.
 
@@ -958,6 +960,19 @@ Or the race check through the catch-up:
 
 ```
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
+```
+
+## 01c. Once the 15 December push is on the box: who the football sims seat to throw, against who threw
+
+College football's Sim Games record reads its quarterbacks at about half their real throws: 12.4 attempts a game
+simulated against 23.6 real (and completions, yards and carries the same way), over the 23 lines graded so far. The
+engine plays a seated starter at his team's full volume, so either the sims seated the wrong man to start or the
+volume handed to them was low. This lists every graded college game (and the NFL's beside it, as a control), a side
+at a time: who the sims seated to start and as the second passer, what they were handed, and each man who really
+threw with the sims' number beside his. Read-only, seconds. Paste back /tmp/01c.txt:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py qbseats > /tmp/01c.txt 2>&1; echo "exit $?" >> /tmp/01c.txt; cat /tmp/01c.txt
 ```
 
 ## 01b. Once the 15 December push is on the box: college's sit draw replayed on the NBA's graded games

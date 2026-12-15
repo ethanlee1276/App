@@ -1666,6 +1666,29 @@ def nbasits(conn=None, where=None) -> list:
             conn.close()
 
 
+def qbseats(conn=None, where=None) -> list:
+    """QB SEATS (engine/simseatread, 15 December 2026): who the football sims seated to throw against who threw, on
+    every graded game on file, college's (whose passers' throws the record reads at half the real ones) and the NFL's
+    beside it: each side's seated starter and second passer, the volume the inputs handed it, the board's projection,
+    and each man who threw with the sims' attempts and his seat. The history database read-only and the record's
+    files read; seconds."""
+    from engine import gate as _gate, simseatread as _ss
+    own = conn is None
+    if own:
+        conn, why = _history_ro()
+        if conn is None:
+            return ["QB SEATS — " + why]
+    try:
+        where = where if where is not None else _gate.FULL_DIR
+        out = ["QB SEATS — who the football sims seated to throw, against who threw", " college football:"]
+        out += _ss.report(conn, where, "cfb")
+        out += [" the NFL (the control):"] + _ss.report(conn, where, "nfl")
+        return out
+    finally:
+        if own and conn is not None:
+            conn.close()
+
+
 def mlbrules(conn=None) -> list:
     """MLB RULES (engine/mlb/ablate; the December audit's MLB fix #6): each of MLB's rules switched off alone, on the
     props priced at a real book line from the second half of 2026, one unit a pick, against the rules as written.
@@ -1831,6 +1854,8 @@ CHECKS = {
                      "a player's picks (in force in the NFL; what it would move in each other league)", False),
     "nbasits": (nbasits, "NBA SITS: college's sit draw replayed on the NBA's own graded games (minutes to men who sat, "
                          "the unpriced men's miss), against its bar, before the NBA draws anything", False),
+    "qbseats": (qbseats, "QB SEATS: who the football sims seated to throw against who threw, college's (throws read at "
+                         "half the real) and the NFL's beside it, a side at a time", False),
     "mlbrules": (mlbrules, "MLB RULES: each of MLB's rules switched off alone on 2026's second half, at real prices, "
                            "one unit a pick (minutes)", False),
     "talent": (talent, "TALENT: H25, college football's margin error in weeks 1 to 4 of 2022 to 2025 without the "
