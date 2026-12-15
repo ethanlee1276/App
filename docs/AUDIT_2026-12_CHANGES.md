@@ -1230,3 +1230,46 @@ never better than the book's.
   and takes its cut off a same-game piece only, which the journal's legs do not name, so their best case is the
   legs' product itself and a ticket counts as playable where that product reaches the take price. The game reports'
   own tickets keep the best case of the cut. Both went out in the same deploy.
+
+### 15 December, late morning: nobody keeps paid access without paying
+
+The owner: "go through our renewal shit for the site and how people still might have access if they've been paying
+for a subscription for a while and they stop paying it, but they still have access or they're not getting charged
+... They should automatically be downgraded to the free account and only have access to the free features if they
+don't have an active subscription. And make sure there's no way that they could say they have an active subscription
+but they're actually not paying and still have access to the site."
+
+Read first. The paywall is on and Stripe is live (/api/billing/status, 09:50 ET: paywall true, configured true, live
+true). The public boards carry no paid picks: hockey's /data/nhl.json says 925 recommendations, 61 Most Likely, 12
+game parlays and 11 game reports locked, every paid list empty. Paid boards go out only from /api/board, behind the
+server's check (server `_entitled`), and the browser stores none of them (the service worker never touches /api/).
+Access is moved only by Stripe's signed webhook or a read of Stripe, never by the browser; a failed card walls after
+its day of grace, a cancellation at the period's end, a cancelled trial at once. Redeemed codes, gifts and the
+owner's grants each carry an end date; the comp list (QB_COMP_EMAILS) is the owner's own and has none.
+
+* What let a row say paid while nobody was paying, each closed in `a735daa7`:
+  * An `active` row nothing backed. `entitled` let an active row in whatever its date said, and `refresh` could not
+    settle a row Stripe refused to read, one whose id is not Stripe's, or one Stripe never spoke for, so it stayed
+    paid for good. A paid row now walls once its paid-through date is two days behind with nothing from Stripe
+    since, or (no date, or no Stripe subscription id to read one from) once Stripe's last word on it is two days old
+    (billing.unconfirmed, paid_now, last_word). A day late stays in, as before.
+  * Stripe answering "no such subscription" (404) was dropped as a read that failed; the row kept `active`. It is now
+    `not_found`, which walls and is not final: a later read that finds the subscription puts back what Stripe says.
+  * Payment collection paused at Stripe leaves the subscription `active` while nothing is charged: read as `paused`.
+  * A chargeback left the subscription `active`: `charge.dispute.created` walls the row until the dispute closes in
+    our favour (won), and a new subscription starts clean. Stripe sends only the events the endpoint lists, so
+    `launch.py --stripe-webhook` now brings the endpoint's list up to date in place (RUN_NEXT 01f), signing secret
+    unchanged.
+  * A one-time Checkout read as a subscription's would be a plan with no end (gifts are answered before it, so none
+    has been): only a subscription's Checkout grants.
+* A paying member is never walled by a late word: before the server walls a row for want of Stripe's word it asks
+  Stripe (status_for confirm=True), at most once a minute an account. The owner's desk counts paying members by the
+  same rule. New test (tests/test_nobody_keeps_paid_access_without_paying.py) fails on the code before, nine of ten;
+  the tenth guards that a read that merely fails changes nothing.
+* `35fe7c9d`, RUN_NEXT 01f: `homecheck.py paidaccess` lists every account let into the paid side now and why, the
+  accounts these rules drop and the reason for each, and the free access the owner has given apart (codes, grants,
+  the comp list), each account by number and a masked address.
+* Not built, put to the owner: the Discord. Its invite goes only to a paid account, but nothing takes a lapsed
+  member out of the server, and its members' channel posts the Pick of the Day (free since 30 October), the day's
+  counts and long shots that already cashed, so nothing paid leaks there; removing lapsed members needs a Discord
+  bot with the server's role permissions.
