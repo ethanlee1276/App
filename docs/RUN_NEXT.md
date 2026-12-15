@@ -12,7 +12,9 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-15 December (14:00Z, newest): ONE MORE READ-ONLY COMMAND, 01e, with the others: `homecheck.py threes`. After this morning's refit the NBA board still keeps almost every threes prop off: our over sits about 40 points above the market's, so the board's 12-point check skips them. That gap is our number for how many threes a man makes, not the curve around it. This read puts our number beside what each man made on every settled threes pick, so we know how far off it runs and where. Read-only, seconds.
+15 December (15:10Z, newest): TWO MORE, 01f, once the billing push is on the box (commit a735daa7 or later). The first is read-only: `homecheck.py paidaccess` lists every account let into the paid side now and why, the ones the new billing rules drop to free (a paid row nothing from Stripe has confirmed in two days past its date, Stripe saying it has no such subscription, paid collection paused, a chargeback), and the free access you have given (codes, your grants, the comp list) apart. The second is a ONE-TIME SETUP STEP, not a read: `launch.py --stripe-webhook` tells Stripe to send the two chargeback events too. It changes only which events Stripe sends; the signing secret stays the same.
+
+15 December (14:00Z): ONE MORE READ-ONLY COMMAND, 01e, with the others: `homecheck.py threes`. After this morning's refit the NBA board still keeps almost every threes prop off: our over sits about 40 points above the market's, so the board's 12-point check skips them. That gap is our number for how many threes a man makes, not the curve around it. This read puts our number beside what each man made on every settled threes pick, so we know how far off it runs and where. Read-only, seconds.
 
 15 December (03:00Z, newest): ONE MORE READ-ONLY COMMAND, 01d, with the others: `homecheck.py wetpicks`. You said we kept recommending passing yards in games that were pouring. From the morning's push the game reports say how hard it will rain and gust, and in harsh weather (rain with wind or cold, or snow) passing and receiving overs ride none of the game's parlays or SGPX. This read looks back: every NFL report pick and parlay leg we graded, by the weather its game was actually played in, and what the tickets carrying a passing or receiving over through the rain did.
 
@@ -964,6 +966,30 @@ Or the race check through the catch-up:
 
 ```
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
+```
+
+## 01f. Once the billing push is on the box (a735daa7 or later): who has paid access, and Stripe's chargeback events
+
+You asked that nobody who stopped paying keeps the paid side. From this push a paid row whose paid-through date is two
+days gone with nothing from Stripe since (or with no date or Stripe id to read one from, and nothing from Stripe in
+two days) drops to free until Stripe says otherwise; so does a subscription Stripe says it has no record of, one whose
+payment collection is paused, and an account with a payment disputed at its bank. A paying member is never dropped by
+a late word: the site asks Stripe again at once, at most once a minute an account. This read lists who is in now and
+why, the accounts these rules drop and the reason for each, and the free access you have given (codes, your grants,
+the comp list) apart. Accounts by number and a masked address. Read-only, nothing fetched, seconds. Paste back
+/tmp/01f.txt:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py paidaccess > /tmp/01f.txt 2>&1; echo "exit $?" >> /tmp/01f.txt; cat /tmp/01f.txt
+```
+
+Then the ONE-TIME SETUP STEP (it writes to Stripe, not a read): Stripe only sends the events its webhook endpoint is
+subscribed to, and ours was made before the two chargeback events were listed. This brings the endpoint's event list
+up to date in place; the signing secret and the URL stay as they are. It prints "its events brought up to date (7
+subscribed); the signing secret is unchanged":
+
+```
+cd /srv/qellys && sudo -u qellys env $(sudo grep -E '^(STRIPE_SECRET_KEY|QB_SITE_URL)=' /etc/qellys/env | xargs) python3 launch.py --stripe-webhook
 ```
 
 ## 01e. Once the 15 December push is on the box: the NBA's threes, our number against the makes

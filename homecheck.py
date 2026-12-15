@@ -1733,6 +1733,39 @@ def threes(conn=None) -> list:
             conn.close()
 
 
+def _accounts_ro():
+    """The accounts database, opened READ-ONLY, or ``(None, why)`` (as `_journal_ro`: no schema, no lock)."""
+    import sqlite3
+    from engine import accounts
+    path = accounts.DB_PATH
+    try:
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    except Exception as exc:                                  # noqa: BLE001
+        return None, f"cannot open {path} read-only — {type(exc).__name__}: {exc}"
+    return conn, ""
+
+
+def paidaccess(conn=None) -> list:
+    """PAID ACCESS (15 December 2026): every account let into the paid side now and why, the ones the billing rules
+    of 15 December wall named with their reason, and the free access the owner has given (codes, grants, the comp
+    list) counted apart (engine/paidaudit), on the accounts database opened read-only. Accounts by number and a
+    masked address. Its own command, not part of `all`."""
+    from engine import paidaudit as _pa
+    from engine import secrets as _s
+    own = conn is None
+    if own:
+        conn, why = _accounts_ro()
+        if conn is None:
+            return [f"PAID ACCESS: {why}"]
+    try:
+        _s.load_local_secrets()
+        comps = None if _s.system_env_hidden() else os.environ.get("QB_COMP_EMAILS", "").split(",")
+        return _pa.report(conn, comp_emails=comps)
+    finally:
+        if own:
+            conn.close()
+
+
 def mlbrules(conn=None) -> list:
     """MLB RULES (engine/mlb/ablate; the December audit's MLB fix #6): each of MLB's rules switched off alone, on the
     props priced at a real book line from the second half of 2026, one unit a pick, against the rules as written.
@@ -1902,6 +1935,8 @@ CHECKS = {
                          "half the real) and the NFL's beside it, a side at a time", False),
     "wetpicks": (wetpicks, "WET PICKS: our NFL report picks and parlay legs by the weather each game was played in, "
                            "and the tickets that carried a passing or receiving over through rain or snow", False),
+    "paidaccess": (paidaccess, "PAID ACCESS: every account let into the paid side now and why, the ones the billing "
+                               "rules of 15 December wall, and the free access given apart", False),
     "threes": (threes, "THREES: the NBA's settled threes picks, our projection against what each man made, by side, "
                        "by how high we put him and before and after the narrower count curve", False),
     "mlbrules": (mlbrules, "MLB RULES: each of MLB's rules switched off alone on 2026's second half, at real prices, "
