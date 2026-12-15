@@ -938,3 +938,33 @@ The commits:
     Houston at Jacksonville, 16 mph).
   * Read-only, nothing fetched: the 72 MB season file reads in under a second. 6 tests (new module).
 * College's played weather is not kept anywhere on the box, so college gets the guard and not the look back.
+
+### 15 December, early: the owner's Live tab screenshot — SGPX gone mid-game, a raw market key, a half line
+
+The owner sent a screenshot of the Live tab, 14 December at 9:06 PM ET, eight NBA games under way, with no words.
+It showed three things wrong.
+
+* `9f60c013`: a posted SGPX window stays on the board through its games.
+  * The panel read "No NBA SGPX parlays posted on today's card". They had posted: the saved heartbeats read the NBA's
+    window and day tickets at 8:45 PM ET (3 three-leg and 3 two-leg each) and none at 9:19; hockey's day tickets from
+    1:12 PM to 8:49 PM, then none. The 9 December evening read showed the same drop.
+  * A game leaves the board's game parlays at its start and comes back with the kept reports after the SGPX step,
+    and the windows were read off that list. So a window left the board, the Live tab and the Simple view when its
+    games started, and the day's tickets once fewer than two windows were left to come.
+  * Every kept window and day of the board's own slate (one of its games on the board's list, in that window or on
+    that day) is now shown as posted, started or not. A window the same clubs played on another day is not.
+  * The record was never short: each SGPX ticket is journaled when it posts, once.
+  * 3 tests; two fail on the old code (only the late window was left), the third holds what must not change.
+* `d9ccaaff`: every market the journal keeps reads in words on the Live tab.
+  * The card read "Alex Sarr OVER 0.5 fg3m". A started game's row has lost its board object, so its label came from
+    the live feed's own table, which knew "threes" but not the NBA journal's `fg3m`, nor `pts`, `reb`, `ast`, nor
+    hockey's `sog`, `goals`, `saves`, `blocks`.
+  * It now falls back to the site's one vocabulary (engine/markets) before the key. Labels that already read in words
+    read as before.
+  * 3 tests; two fail on the old code.
+* `d2ff3270`: a folded note shows its two lines and no half of a third.
+  * Under the "11 games followed" note's two folded lines, the top of its third line showed. A clamped box clips at
+    its padding edge, and the Live tab's notes carry 12px of bottom padding inline: measured in Chromium, the fold was
+    48.25px tall for 18.1px lines.
+  * A folded note now has no bottom padding; the "more" control under it keeps the gap.
+  * 2 tests, one in the browser leg; both fail on the old CSS.
