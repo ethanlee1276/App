@@ -39,6 +39,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from engine import carries as CR, chartfill as CF, db as D, maintenance as M, passes as PS, targets as TG  # noqa: E402
+from _no_children import no_children, watch_popen  # noqa: E402
 
 TODAY = dt.date(2026, 10, 13)
 CC_JS = (ROOT / "web" / "js" / "carrychart.js").read_text(encoding="utf-8")
@@ -278,6 +279,21 @@ def test_the_check_never_raises():
                                  spawn=lambda *a: ["started"]) == []
 
 
+class _Undo:
+    """A monkeypatch for the one test here that needs one: each setattr, undone in reverse."""
+
+    def __init__(self):
+        self._undo = []
+
+    def setattr(self, obj, name, val):
+        self._undo.append((obj, name, getattr(obj, name)))
+        setattr(obj, name, val)
+
+    def undo(self):
+        for obj, name, val in reversed(self._undo):
+            setattr(obj, name, val)
+
+
 def test_run_if_due_asks_every_cycle_once_the_days_chores_are_done():
     """The pass that returns "already done today" asks — the day the charts
     shipped, those passes were the only ones left. A pass whose chores are
@@ -288,6 +304,11 @@ def test_run_if_due_asks_every_cycle_once_the_days_chores_are_done():
     asked = []
     keep = M.fill_charts_if_owed
     M.fill_charts_if_owed = lambda log=print, **kw: asked.append(kw.get("today")) or []
+    # No weekly child starts from here (tests/_no_children.py): the pass that finds the day done also looks at the
+    # Sim Games maps, which started the real engine.inventionfit in a fresh checkout.
+    mp = _Undo()
+    started = watch_popen(mp)
+    no_children(mp)
     td = tempfile.mkdtemp()
     try:
         state = Path(td) / "m.json"
@@ -303,7 +324,9 @@ def test_run_if_due_asks_every_cycle_once_the_days_chores_are_done():
         assert asked == [TODAY], "never beside the chores' own read"
     finally:
         M.fill_charts_if_owed = keep
+        mp.undo()
         shutil.rmtree(td, ignore_errors=True)
+    assert started == [], f"a chore started {started}"
     src = inspect.getsource(M.run_if_due)
     done = src.index('state.get("last_done") == today.isoformat()')
     assert done < src.index("fill_charts_if_owed(") < src.index("return False", done)
