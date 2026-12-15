@@ -465,7 +465,7 @@ p.cx-more-coins { margin: 10px 12px; }
 .cx-guide-sec[open] > summary::before { content: "▾"; }
 .cx-guide-sec dl { margin: 8px 0 0; }
 .cx-guide-sec dt { font-weight: 700; margin-top: 10px; }
-.cx-guide-sec dd { margin: 3px 0 0; color: var(--text-dim); line-height: 1.5; max-width: 75ch; }
+.cx-guide-sec dd { margin: 3px 0 0; color: var(--text-dim); line-height: var(--lh-body); max-width: var(--measure-wide); }
 
 /* The market's mood: five readings in a row, then the year as one line between the fear and greed marks. */
 .cx-mood { margin: 10px; }
@@ -482,7 +482,7 @@ p.cx-more-coins { margin: 10px 12px; }
 .cx-chip-go { cursor: pointer; border: 0; font-family: inherit; line-height: inherit; }
 .cx-chip-go:hover { color: var(--text); }
 .cx-chip-go:focus-visible { outline: var(--focus-w) solid var(--brand); outline-offset: 2px; }
-.cx-peers { margin: 8px 0 0; font-size: var(--fs-xs); color: var(--text-mute); line-height: 1.6; }
+.cx-peers { margin: 8px 0 0; font-size: var(--fs-xs); color: var(--text-mute); line-height: var(--lh-body); }
 .cx-peers a { color: var(--text-dim); }
 .cx-oc-cat { color: var(--text-mute); font-size: var(--fs-xs); white-space: normal; }
 
@@ -606,7 +606,7 @@ p.cx-more-coins { margin: 10px 12px; }
 .cx-mg-hub { fill: var(--text); stroke: var(--panel); stroke-width: 3; }
 @keyframes cx-sweep { from { transform: rotate(-90deg); } }
 .cx-cmood-read { display: grid; justify-items: center; margin-top: -10px; color: var(--mc); }
-.cx-cmood-read b { font-size: var(--fs-3xl); font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.cx-cmood-read b { font-size: var(--fs-3xl); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .cx-cmood-read span { font-weight: 700; font-size: var(--fs-sm); }
 .cx-cmood-week { color: var(--text-mute); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .cx-mparts { display: grid; gap: 8px; }
@@ -659,7 +659,7 @@ p.cx-more-coins { margin: 10px 12px; }
 /* Momentum across coins (the Signals tab): the leaders and laggards, the record in a sentence, then year by year. */
 .cx-mom { margin: 10px; display: grid; gap: 10px; }
 .cx-mom .cx-h3 { margin-bottom: 0; }
-.cx-mom-rec { margin: 0; line-height: 1.55; color: var(--text-dim); font-size: var(--fs-sm); }
+.cx-mom-rec { margin: 0; line-height: var(--lh-body); color: var(--text-dim); font-size: var(--fs-sm); }
 .cx-mom-rec b { color: var(--text); font-variant-numeric: tabular-nums; }
 .cx-mom-years { width: 100%; max-width: 640px; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .cx-mom-years caption { text-align: left; color: var(--text-dim); font-size: var(--fs-xs); padding-bottom: 4px; }
