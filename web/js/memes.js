@@ -476,6 +476,9 @@ function memeRecordHTML(rec) {
 async function renderMemes() {
   const host = document.getElementById("memes-body");
   if (!host) return;
+  // The Crypto page's tab row over the board: Rocket Radar is that page's third tab (15 December 2026). Its room
+  // brings crypto.js (app.js ROOM_WITH); without it the board still draws.
+  const tabs = typeof cxNavHTML === "function" ? cxNavHTML("radar") : "";
   // paidFetch: `coins`, `rocket` and `exits` are gated, so the public
   // file carries the counts and none of the scan. The record below
   // stays on boardFetch — it is free and it is the evidence.
@@ -519,11 +522,11 @@ async function renderMemes() {
 
   if (!d && gotMc.failed) {
     setStandaloneSource("DexScreener + GeckoTerminal free feeds", "Meme coins", false);
-    host.innerHTML = honesty + outageHTML("the meme-coin board", "memecoins");
+    host.innerHTML = tabs + honesty + outageHTML("the meme-coin board", "memecoins");
     return;
   }
   if (!d || !(d.coins || []).length) {
-    host.innerHTML = honesty + `
+    host.innerHTML = tabs + honesty + `
       <div class="empty-slate"><div class="es-icon">${icon("signal", 30)}</div>
       <div class="es-title">No meme-coin data yet</div>
       <div class="es-sub">The launcher polls GeckoTerminal’s new + trending Solana pools and
@@ -730,7 +733,7 @@ async function renderMemes() {
         <th>Momentum</th><th>Risk</th><th></th>
       </tr></thead><tbody>${rows}</tbody></table></div>`;
 
-  host.innerHTML = hero + honesty + subtabbedHTML("memes", [
+  host.innerHTML = tabs + hero + honesty + subtabbedHTML("memes", [
     ["charts", "Radar",
      "the watchlist and the live chart — where you actually sit", chartsRoom],
     ["rocket", "Rockets",

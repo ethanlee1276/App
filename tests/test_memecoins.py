@@ -375,7 +375,14 @@ def test_the_page_is_wired_end_to_end():
     router line and the renderer must all exist and agree on the name —
     any one missing renders as a blank page with no error anywhere."""
     html = open(os.path.join(ROOT, "web/index.html"), encoding="utf-8").read()
-    assert 'data-sport="memes"' in html
+    # The page's door is the Crypto page's Rocket Radar tab from 15 December 2026 (the owner: "its own page on the
+    # crypto page"): the drawer's Crypto tile opens that page, its tab row names #crypto/rocket-radar, and the router
+    # sends that address (and the old #memes) to this view.
+    assert 'data-sport="crypto"' in html
+    cx = open(os.path.join(ROOT, "web/js/crypto.js"), encoding="utf-8").read()
+    assert 'tab("radar", "Rocket Radar", "#crypto/rocket-radar")' in cx
+    app = open(os.path.join(ROOT, "web/js/app.js"), encoding="utf-8").read()
+    assert app.count('if (h === "crypto/rocket-radar") { enterStandaloneMode("memes"); return; }') == 2
     assert 'id="view-memes"' in html
     assert 'id="memes-body"' in html
     js = _page_js()

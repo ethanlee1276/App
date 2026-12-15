@@ -102,7 +102,9 @@ def test_every_destination_survived_the_redesign():
     # leagues, and nine chips at 390px wrapped to two rows of 11.5px type
     # (Ethan: "They're too small"). Still one tap from the chrome, which
     # is the guarantee this test is actually about.
-    for sport in ("intel", "fantasy", "memes"):
+    # Rocket Radar's tile became the Crypto tile on 2026-12-15 (the owner: the Rocket Radar page becomes the crypto
+    # page, and Rocket Radar "its own page on the crypto page") — Crypto is the drawer's door to both.
+    for sport in ("intel", "fantasy", "crypto"):
         assert f'data-sport="{sport}"' in sb, f"{sport} fell out of the drawer"
     for sport in ("record", "lab", "mybets", "why", "about"):
         assert f'data-sport="{sport}"' in sb, f"{sport} fell out of the sidebar"

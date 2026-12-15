@@ -69,7 +69,7 @@ const VIEWS = [['board',null],['scanner','[data-view="scanner"]'],['longshots','
   ['trending','[data-view="trending"]'],['rosters','[data-view="rosters"]'],['standings','[data-view="standings"]'],
   ['bankroll','[data-view="bankroll"]'],['alerts','[data-view="alerts"]'],['likely','[data-view="likely"]'],
   ['record','[data-sport="record"]'],['intel','[data-sport="intel"]'],['fantasy','[data-sport="fantasy"]'],
-  ['memes','[data-sport="memes"]'],['mybets','[data-sport="mybets"]'],['lab','[data-sport="lab"]'],
+  ['crypto','[data-sport="crypto"]'],['memes','hash:crypto/rocket-radar'],['mybets','[data-sport="mybets"]'],['lab','[data-sport="lab"]'],
   ['about','[data-sport="about"]'],['why','[data-sport="why"]']];
 // A missed fake button is cheaper than a wiped ledger.
 const SKIP = 'delete|remove|clear|sign out|log out|reset|cancel|unsubscribe|import|export|upload|save|submit|pay|upgrade';
@@ -81,7 +81,12 @@ for (const [view, sel] of VIEWS) {
   p.on('pageerror', e => errs.push({ view, msg: e.message.slice(0, 130) }));
   await p.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'domcontentloaded' });
   await p.waitForTimeout(1800);
-  if (sel) {
+  // A page with no button of its own is opened by its address (Rocket Radar, the Crypto page's third tab since
+  // 15 December 2026, is reached by a tab drawn with that page).
+  if (sel && sel.startsWith('hash:')) {
+    await p.evaluate(h => { location.hash = h; }, sel.slice(5));
+    await p.waitForTimeout(1500);
+  } else if (sel) {
     const ok = await p.evaluate(s => { const e = document.querySelector(s);
                                        if (!e) return false; e.click(); return true; }, sel);
     if (!ok) { missing.push(view); await p.close(); continue; }

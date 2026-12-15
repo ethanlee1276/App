@@ -1451,3 +1451,8 @@ possible ... the most advanced crypto guide and tool possible".
   that close; the buys keep a fixed calendar (a day with no close buys on the next one held, and the dates after it
   stay put); past the daily closes held, buys a week or more apart run on the weekly closes, which reach years
   further back, and the card says so. A sum of the past, with no fees, not a forecast.
+* Rocket Radar moved inside the Crypto page (the owner, the same evening: the Rocket Radar page becomes "the crypto
+  page, and then the [Rocket Radar] area will just be like its own page on the crypto page"). The drawer's Radar
+  tile is the Crypto tile now, and the list's own Crypto row left with it, so there is one door to one page. The
+  Crypto page has three tabs — Markets, News and Rocket Radar — and Rocket Radar's board sits under the same tab row
+  at #crypto/rocket-radar; old #memes links still open it. The phone's sheet lists Crypto only.

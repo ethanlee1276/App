@@ -62,8 +62,11 @@ def test_the_phone_sheet_uses_the_same_groups():
     assert titles == ["Picks", "Odds", "Research", "My Book", "Proof"], titles
     for ref in ("view:likely", "view:longshots", "view:reportpicks", "view:zeno", "view:edge", "subtab:gamebets",
                 "view:scanner", "view:futures", "sport:mybets", "view:alerts", "view:streak", "view:bankroll",
-                "sport:fantasy", "sport:intel", "sport:memes", "sport:lab"):
+                "sport:fantasy", "sport:intel", "sport:crypto", "sport:lab"):
         assert f'"{ref}"' in block, f"{ref} fell out of the sheet"
+    # Rocket Radar is the Crypto page's third tab from 15 December 2026 (the owner: "its own page on the crypto
+    # page"): the sheet's Crypto row is its door, and a row of its own would be the same page twice.
+    assert '"sport:memes"' not in block, "Rocket Radar has a row of its own again; it is reached through Crypto"
     # The Parlays page left every league 2026-11-16 (the game report parlays replaced it).
     assert '"view:parlays"' not in block, "the Parlays page is back in the sheet"
 

@@ -17081,8 +17081,10 @@ const STANDALONE_MODES = ["intel", "fantasy", "memes", "crypto", "ufc", "why", "
    with baseball — and removing the line removes the bug outright. */
 
 function enterStandaloneMode(name) {
+  // Rocket Radar is a tab of the Crypto page (15 December 2026): the Crypto tile stays lit on it.
+  const lit = name === "memes" ? "crypto" : name;
   document.querySelectorAll(".sport-btn").forEach((x) =>
-    setSelected(x, !!x.dataset.sport && x.dataset.sport === name));
+    setSelected(x, !!x.dataset.sport && x.dataset.sport === lit));
   // The top nav stays: it is global chrome in the new shell, and the
   // sidebar (not the bar) carries the page context on standalone views.
   // The masthead's Running ROI is the SPORTS model's record. Above the
@@ -18370,7 +18372,9 @@ function renderStreak(...a) { return roomCall(renderStreak, "renderStreak", "js/
    css/settled.css), are drawn by Report Picks and the Record, and by the game's report (loadReport). A
    companion that cannot arrive never holds its room back: the room draws without it, as it did before. */
 const ROOM_WITH = { "js/reportpicks.js": ["js/settled.js", "css/settled.css"],
-                    "js/record.js": ["js/settled.js", "css/settled.css"] };
+                    "js/record.js": ["js/settled.js", "css/settled.css"],
+                    // Rocket Radar is a tab of the Crypto page (15 December 2026): its tab row is crypto.js's own.
+                    "js/memes.js": ["js/crypto.js", "css/crypto.css"] };
 function loadRoom(js, css) {
   const rooms = window._qbRooms || (window._qbRooms = new Map());
   if (!rooms.has(js)) {
@@ -24492,6 +24496,14 @@ function _switchViewNow(name, push, dir) {
     _landScroll(name, leaving);
     return;
   }
+  // Rocket Radar is the Crypto page's third tab (15 December 2026), and its address says so; #memes still opens it.
+  if (name === "memes") {
+    renderMemes();
+    writeDetail("#crypto/rocket-radar");
+    if (!booting) moveIndicator();
+    _landScroll(name, leaving);
+    return;
+  }
   if (name === "sim" && state.simGame) {
     renderSim();
     writeDetail(`#sim/${state.simGame.split("/").map(encodeURIComponent).join("/")}`);
@@ -26057,6 +26069,7 @@ function initialView() {
   if (h.startsWith("sim/")) { openSim(decodeURIComponent(h.slice(4))); return; }
   if (h === "sim") state.simGame = "";
   if (h === "crypto/news") { openCryptoNews(); return; }
+  if (h === "crypto/rocket-radar") { enterStandaloneMode("memes"); return; }
   if (h.startsWith("crypto/")) { openCoin(decodeURIComponent(h.slice(7))); return; }
   if (h.startsWith("prop/")) { openProp(decodeURIComponent(h.slice(5))); return; }
   // #nba used to be handled here on its own, from when NBA was a
@@ -27224,6 +27237,7 @@ function bind() {
     if (h === "sim") state.simGame = "";
     // The crypto area's three screens share one view: a coin, the news, and back to the market.
     if (h === "crypto/news") { openCryptoNews(); return; }
+    if (h === "crypto/rocket-radar") { enterStandaloneMode("memes"); return; }
     if (h.startsWith("crypto/")) { openCoin(decodeURIComponent(h.slice(7))); return; }
     if (h === "crypto") {
       const back = state.view === "crypto" && (state.cryptoCoin || state.cryptoTab);
@@ -30394,7 +30408,7 @@ const MORE_GROUPS = [
   ["Odds", ["view:edge", "subtab:gamebets", "view:scanner", "view:futures", "view:race"]],
   ["Research", ["view:injuries", "view:players", "view:rosters", "view:standings",
                 "view:weather", "view:trending", "sport:fantasy", "sport:intel",
-                "sport:crypto", "sport:memes"]],
+                "sport:crypto"]],
   ["My Book", ["sport:mybets", "view:tools", "view:alerts", "view:streak", "view:bankroll"]],
   // Record is the tab bar's Results; listing it here too was one of
   // the repeats Ethan photographed (2026-09-22).

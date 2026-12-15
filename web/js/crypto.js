@@ -426,12 +426,13 @@ async function renderCrypto() {
   cxPoll();
 }
 
+/* The Crypto page's tabs: the market, the news, and Rocket Radar — its own page on the Crypto page since 15 December
+   2026 (the owner), drawn by memes.js under this same row (memes.js calls this; its room brings this file). */
 function cxNavHTML(on = "markets") {
   const tab = (key, label, href) => `<a class="cx-tab${on === key ? " on" : ""}" href="${href}"
     ${on === key ? 'aria-current="page"' : ""}>${label}</a>`;
   return `<nav class="cx-tabs" aria-label="Crypto">
-    ${tab("markets", "Markets", "#crypto")}${tab("news", "News", "#crypto/news")}
-    <a class="cx-tab cx-tab-out" href="#memes">Rocket Radar <span aria-hidden="true">→</span></a></nav>`;
+    ${tab("markets", "Markets", "#crypto")}${tab("news", "News", "#crypto/news")}${tab("radar", "Rocket Radar", "#crypto/rocket-radar")}</nav>`;
 }
 
 /* Every five minutes while the page is on screen: the list moves, a coin's page keeps its chart. The build itself

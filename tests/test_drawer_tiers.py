@@ -55,9 +55,12 @@ def test_the_nightly_six_lead_and_nothing_else_does():
     # "Best Parlays" is "Parlays" from 2026-12-14 (the owner, answering "Should Best Parlays be renamed to just
     # Parlays everywhere it appears?": "yes to anything else").
     # Crypto joined it after Sim Games on 2026-12-15 — the owner: "I then want to go focus on our crypto area on the site.
-    # We need to have something kind of like how Coinbase looks". Rocket Radar keeps its tile above.
+    # We need to have something kind of like how Coinbase looks". Rocket Radar kept its tile above.
+    # The same evening Crypto took Rocket Radar's tile instead (the owner: the Rocket Radar page becomes "the crypto
+    # page, and then the [Rocket Radar] area will just be like its own page on the crypto page"), so it left this list:
+    # one door to one page, and Rocket Radar is the Crypto page's third tab.
     assert _labels(TIER1) == ["Dashboard", "Most Likely", "Ask Qellys", "Long Shots", "Report Picks", "Parlays",
-                              "Over / Under", "Edge Picks", "Live Now", "Sim Games", "Crypto", "My Bets", "Record"], \
+                              "Over / Under", "Edge Picks", "Live Now", "Sim Games", "My Bets", "Record"], \
         _labels(TIER1)
 
 

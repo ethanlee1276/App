@@ -163,7 +163,7 @@ const FEATURES = [
     ["Informed flow", "Polymarket’s public tape — who is betting, scored for anomalies, with receipts on every chip. Kalshi does not publish this.", null],
     ["Top traders", "Who is actually winning on that tape, by realised profit.", null],
     ["Crypto markets", "The top 100 coins the way an exchange lists them — price, moves, market cap, volume — each with a chart that draws its indicators, our direction read, and the crypto press’s headlines.", "crypto"],
-    ["Rocket Radar", "Solana meme-coin momentum and danger, on its own fast clock.", "memes"],
+    ["Rocket Radar", "A tab of the Crypto page: Solana meme-coin momentum and danger, on its own fast clock.", "memes"],
     ["UFC", "The fight model — the card, the styles, a written report for every fight, a page for every fighter with the fights, the face and the facts, and the live bout feed.", "ufc"]]],
 
   ["Finding the wrong price", "Where the market disagrees with itself",
