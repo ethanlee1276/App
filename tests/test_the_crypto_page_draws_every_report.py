@@ -638,6 +638,56 @@ process.stdout.write(JSON.stringify({{ pairs, day, hourly, own, week, barBtc, ba
     assert got["barsOthers"] == {"btc": False, "usdt": False, "wbtc": False, "bare": False}, got["barsOthers"]
 
 
+def test_sectors_move_with_their_total_market_cap():
+    """Sectors and networks under the heatmap: a group's move is its total market cap's (today's total over what the
+    same coins were worth then), real coins only, three of them at least; networks apart from sectors; sorted by
+    the column chosen; the feed's group names escaped."""
+    if not shutil.which("node"):
+        return
+    def coin(i, mcap, d1, d7, d30, cats, kind="coin", name=None):
+        return {"id": i, "sym": i.upper(), "name": name or i, "kind": kind, "mcap": mcap, "chg_24h": d1, "chg_7d": d7,
+                "chg_30d": d30, "cats": cats}
+    coins = [coin("a", 100, 10, -10, None, ["Memes", "Solana"]), coin("b", 300, -20, 5, 2, ["Memes"]),
+             coin("c", 50, 0, None, 1, ["Memes", "Solana"]), coin("usd", 1000, 0.01, 0, 0, ["Memes"], kind="stable"),
+             coin("d", 10, 50, 1, 1, ["Solana"]), coin("e", 20, 5, 1, 1, ["DeFi", "Ethereum"]),
+             coin("z", 0, 99, 99, 99, ["Memes"]),
+             coin("g1", 10, 1, None, None, ["A&B <i>"]), coin("g2", 10, 2, None, None, ["A&B <i>"]),
+             coin("g3", 10, 3, None, None, ["A&B <i>"])]
+    cats = [["Memes", "sector", 5], ["Solana", "network", 3], ["DeFi", "sector", 1], ["Ethereum", "network", 1],
+            ["A&B <i>", "sector", 3]]
+    got = _run(f"""const d = {{ coins: {json.dumps(coins)}, categories: {json.dumps(cats)} }};
+const day = cxSectors(d), html = cxSectorsHTML(d);
+CX.secSort = "mcap"; const cap = cxSectors(d);
+CX.secSort = "chg_7d"; const week = cxSectors(d);
+CX.secSort = "chg_24h";
+const none = cxSectorsHTML({{ coins: d.coins.slice(0, 2), categories: d.categories }});
+process.stdout.write(JSON.stringify({{ day, html, cap, week, none }}));""")
+    day = got["day"]
+    assert [r["name"] for r in day["sector"]] == ["A&B <i>", "Memes"], day["sector"]   # DeFi has one coin: not shown
+    assert [r["name"] for r in day["net"]] == ["Solana"], day["net"]                   # Ethereum: one coin
+    memes = day["sector"][1]
+    # Memes: a 100 (+10%), b 300 (−20%), c 50 (0%); the dollar coin and the coin worth nothing left out.
+    assert memes["n"] == 3 and memes["mcap"] == 450
+    then = 100 / 1.1 + 300 / 0.8 + 50
+    assert abs(memes["chg_24h"] - (450 / then - 1) * 100) < 1e-9                       # −12.8%, not −3.3% or −11.1%
+    assert abs(memes["chg_7d"] - (400 / (100 / 0.9 + 300 / 1.05) - 1) * 100) < 1e-9     # c has no week: left out
+    assert abs(memes["chg_30d"] - (350 / (300 / 1.02 + 50 / 1.01) - 1) * 100) < 1e-9
+    assert (memes["up"], memes["of"]) == (1, 3) and memes["best"]["id"] == "a" and memes["worst"]["id"] == "b"
+    sol = day["net"][0]
+    assert abs(sol["chg_24h"] - (160 / (100 / 1.1 + 50 + 10 / 1.5) - 1) * 100) < 1e-9 and sol["kind"] == "net"
+    assert (sol["up"], sol["best"]["id"], sol["worst"]["id"]) == (2, "d", "c")
+    # Sorted by the column chosen; a group with no week's move sorts last on the week.
+    assert [r["name"] for r in got["cap"]["sector"]] == ["Memes", "A&B <i>"]
+    assert [r["name"] for r in got["week"]["sector"]] == ["Memes", "A&B <i>"] and got["week"]["sector"][1]["chg_7d"] is None
+    html = got["html"]
+    _clean(html, "sectors")
+    assert "A&amp;B &lt;i&gt;" in html and "<i>" not in html.replace('<i class="cx-arrow"', "")
+    assert 'data-cx-cat="Solana"\n      data-cx-cat-kind="net"' in html or 'data-cx-cat-kind="net"' in html
+    assert 'aria-sort="descending"><button type="button"\n    class="cx-sort on" data-cx-sec-sort="chg_24h"' in html
+    assert "1 of 3" in html and "usd" not in html.lower().replace("cx-up", "")
+    assert got["none"] == ""                                                           # no group of three: no card
+
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

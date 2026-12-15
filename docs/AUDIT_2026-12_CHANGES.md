@@ -1430,3 +1430,9 @@ possible ... the most advanced crypto guide and tool possible".
   same way by their week. A line, since the two coins' highs and lows came at different moments; every indicator
   then reads that line. The hourly spans stay in dollars and are not offered while it is on. The Guide says how to
   read it.
+* Sectors and networks, under the heatmap: each of CoinGecko's groups among the list's coins (memes, layer 1s,
+  DeFi, AI, …, and the chains: Ethereum, Solana, Base, …) with its move over a day, a week and a month, how many
+  of its coins rose today, and its best and weakest coin. A group's move is its total market cap's — today's total
+  over what the same coins were worth then — so its biggest coins count the most, as in the market; dollar and
+  wrapped coins are left out and a group needs three coins to be shown. Each column sorts it; a group's name opens
+  the list filtered to its coins.

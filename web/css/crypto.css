@@ -481,3 +481,15 @@ p.cx-more-coins { margin: 10px 12px; }
   .cx-hold .cx-rec-t th:nth-child(4), .cx-hold .cx-rec-t td:nth-child(4), .cx-hold .cx-sym { display: none; }
   .cx-hold .cx-rec-t th, .cx-hold .cx-rec-t td { padding: 6px 4px; }
 }
+
+/* Sectors and networks: two quiet tables under the heatmap; a group's name is a button that opens its coins. */
+.cx-sec { margin: 12px 0 0; }
+.cx-sec .cx-h4 { margin: 12px 0 4px; }
+.cx-sec-go { font-family: inherit; font-size: inherit; font-weight: 600; color: var(--text); background: none; border: 0;
+  padding: 0; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--border);
+  text-underline-offset: 3px; }
+.cx-sec-go:hover { text-decoration-color: currentColor; }
+.cx-sec-go:focus-visible { outline: var(--focus-w) solid var(--brand); outline-offset: 2px; }
+@media (max-width: 560px) {
+  .cx-sec .cx-sec-cap, .cx-sec .cx-sec-30, .cx-sec .cx-sec-worst, .cx-sec .cx-sec-n, .cx-sec .cx-sec-up { display: none; }
+}

@@ -258,6 +258,8 @@ const CX = {
   interval: "D", log: false, deep: null, index: null,
   // The chart's quote: dollars, or Bitcoin (the pair the charting sites call ETH/BTC).
   quote: "USD",
+  // The sectors table under the heatmap: the column it is sorted by (largest first).
+  secSort: "chg_24h",
 };
 
 /* The members' half (cryptoreads.json, paid whole): every coin's read, the outlook and the day's report. Fetched when
@@ -918,6 +920,67 @@ function cxRemoteSearch(q) {
   }, 450);
 }
 
+/* SECTORS AND NETWORKS: how each of CoinGecko's groups moved, the way the data sites rank their narratives. A
+   group's move is its total market cap's: today's total over what the same coins were worth then (each coin's
+   cap ÷ (1 + its move)), so a big coin counts for more, as it does in the market. Real coins only — a dollar coin
+   never moves and a wrapped coin is its underlying coin twice — and a group needs three of them to be shown. */
+const CX_SEC_MIN = 3;
+
+function cxSectors(d, min = CX_SEC_MIN) {
+  const kinds = new Map(((d && d.categories) || []).map(([name, kind]) => [name, kind === "network" ? "net" : "sector"]));
+  const groups = new Map();
+  for (const c of (d && d.coins) || []) {
+    if (c.kind !== "coin" || !(c.mcap > 0)) continue;
+    for (const name of c.cats || []) {
+      if (!kinds.has(name)) continue;
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push(c);
+    }
+  }
+  const move = (coins, key) => {
+    let now = 0, then = 0;
+    for (const c of coins) {
+      const v = c[key];
+      if (v == null || !(v > -100)) continue;
+      now += c.mcap;
+      then += c.mcap / (1 + v / 100);
+    }
+    return then > 0 ? (now / then - 1) * 100 : null;
+  };
+  const out = { sector: [], net: [] };
+  for (const [name, coins] of groups) {
+    if (coins.length < min) continue;
+    const day = coins.filter((c) => c.chg_24h != null).sort((a, b) => b.chg_24h - a.chg_24h);
+    out[kinds.get(name)].push({ name, kind: kinds.get(name), n: coins.length, mcap: coins.reduce((t, c) => t + c.mcap, 0),
+      chg_24h: move(coins, "chg_24h"), chg_7d: move(coins, "chg_7d"), chg_30d: move(coins, "chg_30d"),
+      up: day.filter((c) => c.chg_24h > 0).length, of: day.length,
+      best: day.length ? day[0] : null, worst: day.length ? day[day.length - 1] : null });
+  }
+  const key = ["chg_24h", "chg_7d", "chg_30d", "mcap"].includes(CX.secSort) ? CX.secSort : "chg_24h";
+  for (const k of ["sector", "net"]) out[k].sort((a, b) => (b[key] == null ? -Infinity : b[key]) - (a[key] == null ? -Infinity : a[key]));
+  return out;
+}
+
+function cxSectorsHTML(d) {
+  const g = cxSectors(d);
+  if (!g.sector.length && !g.net.length) return "";
+  const th = (key, label, cls) => `<th scope="col" class="${cls}"${CX.secSort === key ? ` aria-sort="descending"` : ""}><button type="button"
+    class="cx-sort${CX.secSort === key ? " on" : ""}" data-cx-sec-sort="${key}">${label}</button></th>`;
+  const coin = (c) => (c ? `<a href="#crypto/${encodeURIComponent(c.id)}">${cxEsc(c.sym)}</a> ${cxPct(c.chg_24h, 1)}` : "—");
+  const table = (rows, title) => (rows.length ? `<h4 class="cx-h4">${title}</h4><div class="cx-rec-wrap"><table class="cx-rec-t cx-sec-t">
+    <thead><tr><th scope="col">${title === "Sectors" ? "Sector" : "Network"}</th><th scope="col" class="cx-num cx-sec-n">Coins</th>
+      ${th("mcap", "Market cap", "cx-num cx-sec-cap")}${th("chg_24h", "24h", "cx-num")}${th("chg_7d", "7d", "cx-num")}${th("chg_30d", "30d", "cx-num cx-sec-30")}
+      <th scope="col" class="cx-num cx-sec-up">Up today</th><th scope="col">Best today</th><th scope="col" class="cx-sec-worst">Weakest today</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr><td><button type="button" class="cx-sec-go" data-cx-cat="${escapeAttr(r.name)}"
+      data-cx-cat-kind="${r.kind}">${cxEsc(r.name)}</button></td><td class="cx-num cx-sec-n">${r.n}</td><td class="cx-num cx-sec-cap">${cxShort(r.mcap)}</td>
+      <td class="cx-num">${cxPct(r.chg_24h, 1)}</td><td class="cx-num">${cxPct(r.chg_7d, 1)}</td><td class="cx-num cx-sec-30">${cxPct(r.chg_30d, 1)}</td>
+      <td class="cx-num cx-sec-up">${r.up} of ${r.of}</td><td>${coin(r.best)}</td><td class="cx-sec-worst">${coin(r.worst)}</td></tr>`).join("")}</tbody></table></div>` : "");
+  return `<div class="card cx-sec" data-cx-sectors><h3 class="cx-h3">Sectors and networks <span class="cx-asof">the list’s top coins, by CoinGecko’s groups</span></h3>
+    ${table(g.sector, "Sectors")}${table(g.net, "Networks")}
+    <p class="cx-note">A group’s move is its total market cap’s, so its biggest coins count the most; dollar and wrapped
+      coins are left out, and a group needs ${CX_SEC_MIN} coins on the list to be shown. Tap a group for its coins.</p></div>`;
+}
+
 function cxRedrawList() {
   if (typeof document === "undefined" || !document) return;      // a node harness drawing the page's pieces
   const table = document.querySelector("#crypto-body [data-cx-table]");
@@ -969,7 +1032,7 @@ function cxListHTML(d) {
       <p class="cx-note cx-heat-note">Each tile is a coin, sized by its market cap (by its square root, so the smaller
       coins stay readable) and coloured by its move over 24 hours,
       green up and red down, deepest at 8% or more. Dollar coins and wrapped coins are left off: they would be the
-      biggest tiles and never move. Tap a tile for the coin.</p>`;
+      biggest tiles and never move. Tap a tile for the coin.</p>${cxSectorsHTML(d)}`;
   }
   if (CX.tab === "signals") return cxSignalsHTML(d);
   if (CX.tab === "onchain") return cxOnchainHTML(d);
@@ -1466,6 +1529,29 @@ function cxWireMarket(host) {
     if (rng) {
       CX.cmpRange = rng.dataset.cxCmpRange;
       redraw();
+      return;
+    }
+    // The sectors card: a column re-sorts it in place (the heatmap above it is left as drawn).
+    const secSort = ev.target.closest("[data-cx-sec-sort]");
+    if (secSort) {
+      CX.secSort = secSort.dataset.cxSecSort;
+      const box = table.querySelector("[data-cx-sectors]");
+      if (box) box.outerHTML = cxSectorsHTML(CX.board);
+      return;
+    }
+    // A group opens the whole list filtered to it, the same as a coin page's chips (the other filter cleared).
+    const cat = ev.target.closest("[data-cx-cat]");
+    if (cat) {
+      const net = cat.dataset.cxCatKind === "net";
+      CX.net = net ? cat.dataset.cxCat : "";
+      CX.sector = net ? "" : cat.dataset.cxCat;
+      CX.q = "";
+      for (const k of ["net", "sector"]) {
+        const sel = host.querySelector(`[data-cx-sel="${k}"]`);
+        if (sel) sel.value = CX[k];
+      }
+      const all = host.querySelector('[data-cx-tab="all"]');
+      if (all) all.click();
       return;
     }
     if (ev.target.closest("a")) return;            // the link does its own work
