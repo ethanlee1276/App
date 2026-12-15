@@ -967,7 +967,7 @@ function cxSectorsHTML(d) {
   const th = (key, label, cls) => `<th scope="col" class="${cls}"${CX.secSort === key ? ` aria-sort="descending"` : ""}><button type="button"
     class="cx-sort${CX.secSort === key ? " on" : ""}" data-cx-sec-sort="${key}">${label}</button></th>`;
   const coin = (c) => (c ? `<a href="#crypto/${encodeURIComponent(c.id)}">${cxEsc(c.sym)}</a> ${cxPct(c.chg_24h, 1)}` : "—");
-  const table = (rows, title) => (rows.length ? `<h4 class="cx-h4">${title}</h4><div class="cx-rec-wrap"><table class="cx-rec-t cx-sec-t">
+  const table = (rows, title) => (rows.length ? `<h4 class="cx-h4">${title}</h4><div class="cx-rec-wrap"><table class="cx-rec-t">
     <thead><tr><th scope="col">${title === "Sectors" ? "Sector" : "Network"}</th><th scope="col" class="cx-num cx-sec-n">Coins</th>
       ${th("mcap", "Market cap", "cx-num cx-sec-cap")}${th("chg_24h", "24h", "cx-num")}${th("chg_7d", "7d", "cx-num")}${th("chg_30d", "30d", "cx-num cx-sec-30")}
       <th scope="col" class="cx-num cx-sec-up">Up today</th><th scope="col">Best today</th><th scope="col" class="cx-sec-worst">Weakest today</th></tr></thead>
