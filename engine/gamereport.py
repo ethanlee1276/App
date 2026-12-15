@@ -6216,6 +6216,21 @@ def _sgpx(result: dict, reports: list, sport: str, out, now=None) -> None:
         print(f"  ⚠️ the SGPX parlays not added to the reports ({type(exc).__name__}: {exc})")
 
 
+def deep_seat_keys(rows, picks) -> set:
+    """The picks (engine/gameparlays._pick_key) only a deeper card's seats past CARD_MAX gave the report: ``rows``
+    are the card's (`_card_rows`, best first), ``picks`` the report's bets (reportbets.bets_of, with ``sources``).
+    A pick the report also shows as a read, a breakout or a fade is the report's whatever its seat, and is left
+    out. Their tickets read apart on the record (gameparlays.mark_deep). Never raises."""
+    try:
+        from .gameparlays import _pick_key
+        only_card = {_pick_key(b) for b in picks or []
+                     if isinstance(b, dict) and list(b.get("sources") or []) == ["card"]}
+        deeper = [r for r in list(rows or [])[CARD_MAX:] if isinstance(r, dict)]
+        return {k for k in (_pick_key(r) for r in deeper) if k in only_card}
+    except Exception:                                        # noqa: BLE001
+        return set()
+
+
 def _parlays_from_picks(c: Ctx, built: dict) -> None:
     """The game's three-leg tickets rebuilt from the picks this report shows
     (engine/gameparlays.from_report): its card's, read here the way the card
@@ -6229,9 +6244,9 @@ def _parlays_from_picks(c: Ctx, built: dict) -> None:
             card = sec_card(c, {k: v for k, v in built.items() if v})
         except Exception:                                    # noqa: BLE001
             card = None
-        picks = reportbets.bets_of(([card] if card else []) + written,
-                                   reportbets.pool(_card_rows(c), c.reads))
-        x = gameparlays.from_report(c.result, c.sport, c.g, picks)
+        rows = _card_rows(c)
+        picks = reportbets.bets_of(([card] if card else []) + written, reportbets.pool(rows, c.reads))
+        x = gameparlays.from_report(c.result, c.sport, c.g, picks, deep=deep_seat_keys(rows, picks))
         # …and as the board will post them, before this report writes them (step ABH): the tickets the game
         # posted stand (the lock), and a game still before its post time says when they post.
         gameparlays.as_posted(c.result, c.sport, x)

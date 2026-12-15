@@ -153,7 +153,8 @@ def test_a_filled_ticket_is_journaled_with_how_it_was_made_up():
     assert PL.log_game_parlays(c, gp, "nfl", "2026-W12") == 5
     got = [r["fill"] for r in c.execute("SELECT fill FROM parlays ORDER BY id")]
     assert got == [None, "one", "props", "stand_in", None], got
-    assert set(GP.FILL_KINDS) == {"one", "board", "props", "stand_in"}
+    # "deep" (15 December 2026, gameparlays.mark_deep): a ticket of the report's picks riding a fifth or sixth seat's.
+    assert set(GP.FILL_KINDS) == {"one", "board", "props", "stand_in", "deep"}
 
 
 def test_the_heartbeat_counts_the_short_and_the_filled():

@@ -1158,10 +1158,11 @@ const GP_TIERS = [["top", "Top parlays"], ["strong", "Strong"], ["look", "Worth 
 //: The day the Best Parlays page went up (step AAL): a game before it was tiered from its starting set.
 const GP_TIERS_SINCE = "2026-11-21";
 const GP_FILL_WORDS = {
-  three: { report: "the report’s own picks", one: "two picks and one other prop",
-           board: "Most Likely picks standing in", props: "the game’s best props" },
-  two: { report: "the report’s own picks", one: "a pick and one other prop",
-         board: "Most Likely picks standing in", props: "the game’s best props" },
+  // "deep": the report's own picks, one from a deeper card's fifth or sixth seat (gameparlays.mark_deep, 15 December).
+  three: { report: "the report’s own picks", deep: "with a fifth or sixth pick",
+           one: "two picks and one other prop", board: "Most Likely picks standing in", props: "the game’s best props" },
+  two: { report: "the report’s own picks", deep: "with a fifth or sixth pick",
+         one: "a pick and one other prop", board: "Most Likely picks standing in", props: "the game’s best props" },
   scorers: { report: "our researched scorers", stand_in: "with a stand-in scorer" },
 };
 function gpKindWord(kind, sport) {

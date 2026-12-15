@@ -141,7 +141,8 @@ def test_a_started_games_kept_entry_and_a_bad_board_are_left_alone():
 def test_every_leagues_report_rebuild_runs_it_and_the_page_says_the_readers_time():
     src = (ROOT / "engine" / "gamereport.py").read_text(encoding="utf-8")
     fn = src[src.index("def _parlays_from_picks("):src.index("def finish(")]
-    assert fn.index("x = gameparlays.from_report(c.result, c.sport, c.g, picks)") < \
+    # The rebuild hands its tickets the card's deeper seats (15 December 2026, gameparlays.mark_deep).
+    assert fn.index("x = gameparlays.from_report(c.result, c.sport, c.g, picks, deep=deep_seat_keys(rows, picks))") < \
         fn.index("gameparlays.as_posted(c.result, c.sport, x)")
     assert "return finish(c, fns, short)" in (ROOT / "engine" / "leaguereport.py").read_text(encoding="utf-8")
     js = (ROOT / "web" / "js" / "report.js").read_text(encoding="utf-8")

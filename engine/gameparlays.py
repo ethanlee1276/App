@@ -3548,8 +3548,38 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
 #: one prop the report did not pick beside two of its picks ("one"), the Most
 #: Likely board's picks standing in ("board"), the game's best props, last
 #: ("props"), and a scorer pair with a stand-in scorer ("stand_in"). A ticket
-#: of the report's own picks carries none.
-FILL_KINDS = ("one", "board", "props", "stand_in")
+#: of the report's own picks carries none, unless it rides a pick from a deeper card's fifth or sixth seat
+#: ("deep", `mark_deep`).
+FILL_KINDS = ("one", "board", "props", "stand_in", "deep")
+
+#: A TICKET ON A DEEPER CARD'S PICK, READ APART (15 December 2026). Every game's card ranks six picks since
+#: 15 December, where a featured game's alone did (engine/gamereport.card_deep_on), so a game's tickets take more of
+#: the report's own picks and fill less. Read first on the public record (to 15 December, since 20 November): the
+#: three- and two-leg tickets made of the report's own picks alone hit what we said for them (365 of 931 where we
+#: said 366), and those with a leg the report did not pick beat it (one other prop, the Most Likely board's picks,
+#: the game's best props: 603 of 1,635 where we said 535), +6.5% against +18.7% a ticket. Part of that is legs the
+#: record has since taken off every ticket (RECORD_OFF_LEGS); the rest is what the deeper cards will say. A ticket
+#: of the report's own picks that rides a pick only a fifth or sixth seat gave it says so (`fill` "deep",
+#: journaled), so the record reads those tickets beside the ones the first four seats make, from the first night.
+DEEP_FILL = "deep"
+
+
+def mark_deep(tickets, deep) -> int:
+    """Mark each ticket of the report's own picks (no `fill`) that rides a leg in ``deep`` (`_pick_key`s of the
+    card's seats past its first four, engine/gamereport._parlays_from_picks) with ``fill`` DEEP_FILL; how many.
+    Nothing else on a ticket changes. Never raises."""
+    if not deep:
+        return 0
+    n = 0
+    for t in tickets or []:
+        try:
+            if isinstance(t, dict) and not t.get("fill") and any(
+                    isinstance(l, dict) and _pick_key(l) in deep for l in t.get("legs") or []):
+                t["fill"] = DEEP_FILL
+                n += 1
+        except Exception:                                    # noqa: BLE001
+            continue
+    return n
 
 
 def board_pick(leg: dict) -> bool:
@@ -4645,7 +4675,7 @@ def _report_note(n_ok: int, n_picks: int, made: dict) -> str:
             f"that reaches {spec['long'] * 100:g}% by our numbers{_uses_words(made)}")
 
 
-def from_report(board: dict, sport: str, game: dict, picks: list, now=None) -> dict | None:
+def from_report(board: dict, sport: str, game: dict, picks: list, now=None, deep=None) -> dict | None:
     """Rebuild one game's three-leg tickets on the board from its report's own
     picks (``picks``: engine/reportbets.bets_of, what the report shows), in
     place, and return the game's entry; None where the board has none. A
@@ -4658,7 +4688,8 @@ def from_report(board: dict, sport: str, game: dict, picks: list, now=None) -> d
     not pick: one other prop a ticket beside two of the report's picks; where
     the report has too few picks a parlay can use, the Most Likely board's
     picks for the game in their place (`board_pick`, BOARDFILL1); and last the
-    game's best props, around whatever picks it has."""
+    game's best props, around whatever picks it has. ``deep``: the `_pick_key`s of the picks only a deeper card's
+    fifth or sixth seat gave the report; a ticket of the report's picks riding one says so (`mark_deep`)."""
     sp = str(sport or "").lower()
     if sp not in SPORTS or not isinstance(board.get("game_parlays"), dict):
         return None
@@ -4685,6 +4716,7 @@ def from_report(board: dict, sport: str, game: dict, picks: list, now=None) -> d
     books = book_ranker(quote_index(board), carried_picks(board), sp)
     made = tickets_of(sp, game, legs, extra=extra, picks=picked, posted=posted_for(board, game), books=books)
     chosen, n_threes, n_pool = made["threes"], made["threes_fit"], made["pool"]
+    mark_deep(chosen, deep)
     x["threes"] = chosen
     x.pop("paper_threes", None)
     x.pop("threes_paper", None)
@@ -4749,6 +4781,7 @@ def from_report(board: dict, sport: str, game: dict, picks: list, now=None) -> d
         # says so once, under its three-leg tickets.
         made2 = tickets_of(sp, game, legs, extra=extra, picks=picked, posted=posted_for(board, game), size=2,
                            books=books, prior_uses=_cap_prior(board, game, sp, chosen))
+        mark_deep(made2["twos"], deep)
         x["twos"] = made2["twos"]
         if made2["filled"]:
             x["twos_filled"] = made2["filled"]
