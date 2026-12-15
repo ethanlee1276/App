@@ -291,7 +291,11 @@ def test_the_store_keeps_the_pregame_game_and_grades_it_once_the_final_is_in():
         assert R.grade_pass(c, d, today)["graded"] == 0
         # the box score lands (provisional first): graded again with the players
         rows = [("nfl", 2026, "13", "HOM-13-box", "Hom Passer", "HOM", "AWY", "QB", 1, "pass_yds", 250.0),
-                ("nfl", 2026, "13", "AWY-13-box", "Awy Runner", "AWY", "HOM", "RB", 0, "rush_yds", 44.0)]
+                ("nfl", 2026, "13", "AWY-13-box", "Awy Runner", "AWY", "HOM", "RB", 0, "rush_yds", 44.0),
+                # the box carries attempts and carries (others' lines here): 15 December 2026, a stat no line in the
+                # game carries is not graded (test_a_stat_the_box_score_never_carries_is_not_a_zero)
+                ("nfl", 2026, "13", "AWY-13-box", "Awy Thrower", "AWY", "HOM", "QB", 0, "pass_att", 31.0),
+                ("nfl", 2026, "13", "HOM-13-box", "Hom Back", "HOM", "AWY", "RB", 1, "rush_att", 14.0)]
         c.executemany("INSERT INTO player_game_logs VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows)
         assert R.grade_pass(c, d, today) == {"graded": 1, "players": 1, "waiting": 0}
         g = json.loads(gzip.open(p, "rt").read())["graded"]

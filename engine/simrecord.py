@@ -176,6 +176,11 @@ def grade_players(sim: dict, lines: dict) -> tuple[list, list]:
     rows, tds = [], []
     mlb = sim.get("league") == "mlb"
     graded = MLB_GRADED if mlb else GRADED
+    # A STAT THE GAME'S BOX SCORE DOES NOT CARRY IS NOT A ZERO (15 December 2026): college football's box scores carry
+    # no targets, so every college receiver graded "0 targets" and the live check read its sims as leaning off the
+    # real ones (WR targets: sims 3.39, real 0 over 71 lines). A stat no player's line in this game carries is left
+    # out; one some lines carry and his does not is his zero, as before.
+    carried = {k for got in (lines or {}).values() if isinstance(got, dict) for k in got}
     for p in sim.get("players") or []:
         got = lines.get(name_key(p.get("name")))
         if got is None:
@@ -187,6 +192,8 @@ def grade_players(sim: dict, lines: dict) -> tuple[list, list]:
                 continue
             if mlb and LOG_NAME.get(st, st) not in got:
                 # a baseball player's logs carry the markets his props were built on: one not on file is not a zero
+                continue
+            if LOG_NAME.get(st, st) not in carried:
                 continue
             row = {"name": p["name"], "side": p.get("side"), "pos": p.get("pos"), "stat": st,
                    "p10": q.get("p10"), "p50": q.get("p50"), "p90": q.get("p90"), "mean": q.get("mean"),
@@ -770,10 +777,12 @@ def summary(rows: list, league: str = "nfl") -> dict:
             out.setdefault("pit", {})[k] = {"n": len(pits), "deciles": deciles,
                                            "inside_80": round(sum(1 for p in pits if 0.1 <= p <= 0.9) / len(pits), 4)}
     players = [p for r in games for p in r.get("players") or []]
+    # a stat the box scores never carried (`uncarried`) has no band, leans nowhere and runs no man off
+    skip = uncarried(players)
     if players:
         by: dict = {}
         for p in players:
-            if p["stat"] not in BAND_STATS or p.get("p10") is None:
+            if p["stat"] not in BAND_STATS or p.get("p10") is None or p["stat"] in skip:
                 continue
             b = by.setdefault(p["stat"], {"n": 0, "inside": 0, "below": 0, "above": 0, "err50": 0.0, "bias": 0.0})
             b["n"] += 1
@@ -843,10 +852,10 @@ def summary(rows: list, league: str = "nfl") -> dict:
                           "actual": _mean([d["actual"] for d in dfs]),
                           "abs_err": _mean([abs(d["expect"] - d["actual"]) for d in dfs])}
     if players:
-        roles = lean_by_role(players)
+        roles = lean_by_role([p for p in players if p.get("stat") not in skip])
         if roles:
             out["lean_by_role"] = roles
-        off = _players_off_all(games)
+        off = [x for x in _players_off_all(games) if x.get("stat") not in skip]
         if off:
             out["players_off"] = off[:OFF_KEEP]
             # how many in all, past the OFF_KEEP named, and each stat's split (`off_by_stat`): what the heartbeat can
@@ -868,6 +877,7 @@ def summary(rows: list, league: str = "nfl") -> dict:
 #: Numbers for the record (members') and counts for the heartbeat (`off_counts`); the live check says when there are
 #: any (engine/livecheck._sims). Nothing here moves a simulation.
 ROLE_MIN_N = 20
+
 OFF_MIN_GAMES = 3
 OFF_SHARE = 0.3
 OFF_Z = 2.0
@@ -877,6 +887,36 @@ OFF_FLOOR = {"pass_att": 4.0, "pass_cmp": 3.0, "pass_yds": 30.0, "rush_att": 1.5
              "receptions": 1.2, "rec_yds": 12.0, "sog": 0.8, "blocks": 0.6, "saves": 4.0, "shots_against": 4.0,
              "toi": 2.5, "min": 4.0, "pts": 3.0, "reb": 1.5, "ast": 1.2, "total_bases": 0.6, "pa": 0.6, "outs": 2.0,
              "strikeouts_pitched": 1.0}
+
+
+#: A stat whose every graded line (ROLE_MIN_N of them or more) came out zero while the sims put it at UNCARRIED_SIM or
+#: more a line on average is one the league's box scores do not carry (college football's targets), not a real run of
+#: zeros: a sim right at one a line sees a zero line about a third of the time, twenty in a row about one in a billion.
+#: A stat that is mostly zero in the sims as well (a power-play goal) is never read as uncarried.
+UNCARRIED_SIM = 1.0
+
+
+def uncarried(players: list, min_n: int = ROLE_MIN_N) -> set:
+    """The stats the league's box scores do not carry, read off graded lines (UNCARRIED_SIM): graded as a zero before
+    `grade_players` left such a stat out (15 December 2026: college football's targets). The record's bands, its
+    leans, its men off, its page and the learned ranges (engine/simfit) leave them out. Never raises."""
+    seen: dict = {}
+    for p in players or []:
+        if not isinstance(p, dict):
+            continue
+        try:
+            v = float(p.get("actual"))
+        except (TypeError, ValueError):
+            continue
+        sim = _sim_of(p)
+        n = seen.setdefault(str(p.get("stat") or ""), [0, 0, 0.0, 0])
+        n[0] += 1
+        n[1] += 1 if v != 0 else 0
+        if sim is not None:
+            n[2] += sim
+            n[3] += 1
+    return {st for st, (n, nonzero, total, k) in seen.items()
+            if st and n >= min_n and not nonzero and k and total / k >= UNCARRIED_SIM}
 
 
 def _sim_of(p: dict):
@@ -1343,6 +1383,7 @@ def record_doc(where, league: str = "nfl", today=None) -> dict:
     import datetime as _dt
     today = today or _dt.date.today()
     got = rows(where, league)
+    skip = uncarried([p for r in got for p in r.get("players") or []])
     games = []
     for r in got[:PAGE_GAMES]:
         line = public_row(r, league)
@@ -1351,7 +1392,8 @@ def record_doc(where, league: str = "nfl", today=None) -> dict:
             kept = (today - _dt.date.fromisoformat(str(r.get("date") or "")[:10])).days <= LINE_DAYS
         except ValueError:
             kept = False
-        bands = [p for p in r.get("players") or [] if p["stat"] in BAND_STATS and p.get("p10") is not None]
+        bands = [p for p in r.get("players") or [] if p["stat"] in BAND_STATS and p.get("p10") is not None
+                 and p["stat"] not in skip]
         if bands:
             line["inside"] = [sum(1 for p in bands if p["p10"] <= p["actual"] <= p["p90"]), len(bands)]
             if kept:

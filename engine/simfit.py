@@ -142,8 +142,12 @@ def fit_league(rows: list, league: str, version=None) -> dict:
     "width"}}}``. ``inside``: the share of real lines inside the range as it was shown (after any stretch), ``below``
     and ``above`` the shares under its 10th and over its 90th; ``raw`` the stretch the
     lines asked for, ``width`` the one applied from here."""
-    want = stats_for(league)
     use = [r for r in rows or [] if version is None or r.get("version") == version]
+    # a stat the league's box scores do not carry (every graded line a zero: college football's targets) learns no
+    # range (engine/simrecord.uncarried, 15 December 2026)
+    from .simrecord import uncarried
+    skip = uncarried([p for r in use for p in r.get("players") or []])
+    want = tuple(s for s in stats_for(league) if s not in skip)
     zs: dict = {s: [] for s in want}
     # each stat's real lines against the range as shown: [inside, of, below the 10th, above the 90th]
     shown_in: dict = {s: [0, 0, 0, 0] for s in want}

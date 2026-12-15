@@ -603,6 +603,9 @@ def test_the_record_grades_a_hockey_game_off_its_day():
               " 'AWY', 'goals', 2)")
     c.execute("INSERT INTO player_game_logs VALUES ('nhl', 2026, '2026-12-07', '2026020400', 'HOM Forward 1C', 'HOM',"
               " 'AWY', 'sog', 5)")
+    # his ice time: the box carries it for every skater (a stat no line carries is not graded, 15 December 2026)
+    c.execute("INSERT INTO player_game_logs VALUES ('nhl', 2026, '2026-12-07', '2026020400', 'HOM Forward 1C', 'HOM',"
+              " 'AWY', 'toi', 17.5)")
     c.execute("INSERT INTO player_game_logs VALUES ('nhl', 2026, '2026-12-09', '2026020420', 'HOM Forward 1C', 'HOM',"
               " 'AWY', 'goals', 0)")
     sim = {"date": "2026-12-06", "home": "HOM", "away": "AWY"}
@@ -610,7 +613,7 @@ def test_the_record_grades_a_hockey_game_off_its_day():
     assert final == {"away": 2, "home": 4, "season": 2026, "period": "2026-12-06"}
     assert REC.final_for(c, sim, "nfl") is None, "the NFL's own games only"
     lines = REC.lines_for(c, final, "HOM", "AWY", "nhl")
-    assert lines == {REC.name_key("HOM Forward 1C"): {"goals": 2.0, "sog": 5.0}}, lines
+    assert lines == {REC.name_key("HOM Forward 1C"): {"goals": 2.0, "sog": 5.0, "toi": 17.5}}, lines
     out = R.run(_inputs(), trials=600, date="2026-12-06", cal_trials=200,
                 props=[{"player": "HOM Forward 1C", "market": "anytime_goal", "side": "over", "line": 0.5}])
     row = REC.grade_game(out, final, lines, key="k")
