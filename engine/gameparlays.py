@@ -592,15 +592,54 @@ RECORD_OFF_LEGS = {"nba": (("reb_ast", "UNDER"), ("stl", "UNDER"), ("blk", "UNDE
                    "nfl": (("pass_td", "OVER"), ("pass_td", "UNDER")),
                    "cfb": (("rush_yds", "OVER"),)}
 
+#: …AND A MARKET'S LIKELIEST LEGS WHERE WE RUN HOT THERE (15 December 2026; the owner: "we wanna make sure the game
+#: reports and parlays and sgpx are elite and winning and returning positive roi"). The box's own loss-pattern finder
+#: (the public record's loss_patterns, 15 December 04:50 ET, over 88,573 graded rows): hockey's shots on goal we put
+#: at 70% or more, 435 of them (the board's and Most Likely's singles, the tickets' legs, the reports' picks: 38% of
+#: them legs and report picks), hit 61.1% where we said 71.9% (z -5.0). They sit at -235 to -250, where a bet needs
+#: about 70% to break even. Taken whole, hockey's shots hit what we say (the Most Likely book's 821 of 1,298, 63.3%
+#: where we said 63.2%; the three- and two-leg tickets' shots legs 396 of 613, 64.6% where we said 65.7%, those at
+#: 70%+ among them), so the ones under 70% hit better than we say, and those stay. SGPX takes
+#: the games' posted legs likeliest first (engine/sgpx), so its hockey tickets took these first: their shots legs
+#: graded 13 of 48 since 8 December where we said about 70%, and hockey's SGPX legs as a whole (each once a kind) 146
+#: of 229 (63.8%) where we said 70.5% and the books' fair price 66%; hockey's SGPX stood -6.59u over 107 tickets while
+#: its three-leg tickets made +102.95u. A leg at or above a market's mark here rides no ticket (three-leg, two-leg or
+#: SGPX) and goes behind on a report's card, as RECORD_OFF_LEGS's; the single stays on the board. Not the football
+#: markets the finder names at 70%+ (receptions and the yardages, said 76-80%, hit 51-62%): those are the board's
+#: singles, 0-15% of them legs, and football's SGPX legs at those chances hit (the NFL's two-leg SGPX passing yards
+#: 12 of 12). {league: ((market, lowest chance), ...)}, either side. Switch: QB_RECORD_OFF_LEGS=off, with the rest.
+RECORD_OFF_BANDS = {"nhl": (("sog", 0.70),)}
+
+
+def _leg_chance(leg: dict):
+    """A leg's chance as we said it: a ticket leg's ``p``, a board row's ``model_prob``; None where neither reads."""
+    for k in ("p", "model_prob"):
+        try:
+            v = leg.get(k)
+            if v is not None:
+                return float(v)
+        except (TypeError, ValueError):
+            continue
+    return None
+
 
 def record_off_leg(sport: str, leg: dict) -> bool:
-    """True for a leg RECORD_OFF_LEGS keeps off the tickets. Never raises."""
+    """True for a leg RECORD_OFF_LEGS keeps off the tickets, or one at or above its market's mark in
+    RECORD_OFF_BANDS. Never raises."""
     try:
         if os.environ.get("QB_RECORD_OFF_LEGS", "on").strip().lower() in ("off", "0", "no", "false"):
             return False
+        sp = str(sport or "").lower()
         side = str(leg.get("side") or "").upper()
         side = "OVER" if side in ("OVER",) + _YES else "UNDER" if side in ("UNDER", "NO", "N") else side
-        return (str(leg.get("market") or "").lower(), side) in RECORD_OFF_LEGS.get(str(sport or "").lower(), ())
+        market = str(leg.get("market") or "").lower()
+        if (market, side) in RECORD_OFF_LEGS.get(sp, ()):
+            return True
+        bands = [lo for m, lo in RECORD_OFF_BANDS.get(sp, ()) if m == market]
+        if not bands:
+            return False
+        p = _leg_chance(leg)
+        return p is not None and p >= min(bands) - 1e-9
     except (TypeError, ValueError, AttributeError):
         return False
 
@@ -775,7 +814,7 @@ OFF_PARLAY_WORDS = {"qb_rush_over": "a quarterback's rushing over that leans on 
                     "new_qb": "a pass catcher behind a new starting quarterback with too few passes to rate",
                     "one_play": "a prop one play settles (over 1.5 rebounds, over 0.5 threes, under 0.5 blocks)",
                     "qb_volume_over": "a quarterback's pass-attempt over",
-                    "record_off": "a leg the record keeps off the tickets (an NBA under on rebounds plus assists, or on steals or blocks; NBA threes overs; hockey goals unders; NFL passing touchdowns; college rushing yards overs)"}
+                    "record_off": "a leg the record keeps off the tickets (an NBA under on rebounds plus assists, or on steals or blocks; NBA threes overs; hockey goals unders, and hockey shots on goal we put at 70% or more; NFL passing touchdowns; college rushing yards overs)"}
 
 
 def _lead_carry(reads: dict | None) -> dict:

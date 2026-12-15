@@ -68,7 +68,10 @@ def test_each_weak_leg_is_kept_off_and_the_rest_ride():
     words = GP.OFF_PARLAY_WORDS["record_off"]
     for w in ("hockey goals unders", "NFL passing touchdowns", "college rushing yards overs", "NBA threes overs"):
         assert w in words, w
-    assert "shots on goal" not in words and "passing yards" not in words, words
+    # Shots on goal are named only at 70% or more (RECORD_OFF_BANDS, 15 December 2026:
+    # tests/test_hockeys_likeliest_shots_ride_no_ticket.py); under that they ride, as KEPT says.
+    assert "shots on goal" not in words.replace("hockey shots on goal we put at 70% or more", "")
+    assert "passing yards" not in words, words
     os.environ["QB_RECORD_OFF_LEGS"] = "off"
     try:
         assert not any(GP.record_off_leg(sp, {"market": m, "side": s}) for sp, ps in OFF.items() for m, s in ps)

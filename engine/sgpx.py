@@ -182,7 +182,7 @@ def _said(game: str) -> str:
 def legs_of(x: dict, kind: str, sport: str = "nfl", game: str | None = None) -> list[dict]:
     """One game's posted legs of ``kind`` ("props": its three-leg and two-leg parlays' player props; "tds": its
     touchdown pairs' scorers), each once, each with its game (``sgpx_game``: ``game``, else the entry's own)."""
-    from .gameparlays import GAME_LINE_MARKETS, SCORER_MARKETS, _leg_id
+    from .gameparlays import GAME_LINE_MARKETS, SCORER_MARKETS, _leg_id, record_off_leg
     scorer = set(SCORER_MARKETS.get(sport, ()))
     lists = ("threes", "twos") if kind == "props" else ("scorers",)
     seen, out = set(), []
@@ -195,6 +195,11 @@ def legs_of(x: dict, kind: str, sport: str = "nfl", game: str | None = None) -> 
                 if kind == "props" and (leg.get("_game_leg") or market in GAME_LINE_MARKETS or market in scorer):
                     continue
                 if kind == "tds" and market not in scorer:
+                    continue
+                if record_off_leg(sport, leg):
+                    # A leg the record keeps off every ticket (gameparlays.RECORD_OFF_LEGS and RECORD_OFF_BANDS:
+                    # hockey's shots on goal we put at 70% or more since 15 December) rides no SGPX either, though
+                    # a game's ticket posted before the rule carries it, as posted.
                     continue
                 i = _leg_id(leg)
                 if i in seen:
