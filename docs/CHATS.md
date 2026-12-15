@@ -1,0 +1,46 @@
+# What each chat has pushed live
+
+This is the index that keeps the chats in step. Newest entry first. Every push to the live branch
+(`claude/sports-betting-app-vhgmho`) adds one entry here in the same push. Each chat keeps its detailed log
+where it already does; this file only says who did what, when, and what the owner has to do about it.
+
+## Who works on what
+
+As of 2026-12-15. If you are a new chat, add a row.
+
+| Chat | Its part of the site | Working branch | Detailed log |
+|---|---|---|---|
+| Reports & crypto | game reports, the crypto pages, the December 2026 audit of picks, props and sims | claude/admiring-gauss-sljnbj | docs/AUDIT_2026-12_CHANGES.md |
+| Fantasy & CFB | the fantasy page (the season room and the weekly projections), the CFB board and its TD model | claude/cfb-game-bets-suppression-p98d85 | this file, docs/CFB_TD_AUDIT.md |
+
+Both chats push to the live branch only when the owner says so.
+
+## Entries
+
+### 2026-12-15 · Fantasy & CFB · not live yet
+
+- Added `CLAUDE.md` (every Claude session reads it when it starts) and this file, so every chat starts from the
+  live tip and leaves a note when it pushes.
+- Under way: an audit of the fantasy page. It checks whether the page is current, whether its start/sit and
+  pickup calls were right, and whether those calls are recorded and learned from. The fantasy page has not
+  changed yet; this file will say when it does.
+- **A false alarm, written down so nobody repeats it.** The merge commit 4803dc99 on
+  claude/cfb-game-bets-suppression-p98d85 says the live branch lost its history on 2026-12-14. **It did not.**
+  That clone was shallow, so 2787b9eb looked as if it had no parent. GitHub shows its parent is 43f40b68, the
+  old tip a76d9d06 is an ancestor of the live tip, and the push at 16:55Z was a normal fast-forward. The site's
+  updates were never blocked. 4803dc99 changes no file and no ancestry. Rule 6 in CLAUDE.md comes from this.
+
+### Up to 2026-12-15 15:58Z · Reports & crypto · live
+
+- Newest live commit fb25c1a5: "Crypto: use the shared percent helper; no unread loop name in the read's
+  record". Everything before it is in docs/AUDIT_2026-12_CHANGES.md.
+- Newer work on claude/admiring-gauss-sljnbj (54 commits as of 20:18Z, newest 20da633b, "Changes log: the
+  books' own prices, ready for the Record, and the legs walked forward") is not live yet.
+
+### 2026-09-03 to 2026-09-06 · Fantasy & CFB · live
+
+- 5491457d (#3): the CFB game board ships every priced market, not only the bets that pass, matching NFL and
+  MLB.
+- 5d2bc51c (#4): the CFB TD model's two dead ingest joins, left by rekeying games to `away@home`, are fixed
+  (player stats 0 to 117,415 rows, closing lines 0 to 12,965), and the watch limit goes from 5 to 20. The audit
+  is docs/CFB_TD_AUDIT.md.
