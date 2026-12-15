@@ -246,6 +246,32 @@ def votes_at(s: Series, i: int) -> list:
     return out
 
 
+def score_at(s: Series, i: int) -> tuple:
+    """The six votes as numbers only — (ups less downs, how many voted) — for the outlook model, which reads every
+    day of every coin's history and has no use for the words `votes_at` writes."""
+    c = s.close[i]
+    n = net = 0
+    if s.sma200[i] is not None:
+        n += 1
+        net += 1 if c > s.sma200[i] else -1
+        if s.sma50[i] is not None:
+            n += 1
+            net += 1 if s.sma50[i] > s.sma200[i] else -1
+    if s.sma20[i] is not None:
+        n += 1
+        net += 1 if c > s.sma20[i] else -1
+    if s.hist[i] is not None:
+        n += 1
+        net += 1 if s.hist[i] > 0 else -1
+    if s.rsi14[i] is not None:
+        n += 1
+        net += 1 if s.rsi14[i] > 50 else -1
+    if i >= 30 and s.close[i - 30] > 0:
+        n += 1
+        net += 1 if c > s.close[i - 30] else -1
+    return net, n
+
+
 def lean_of(votes: list) -> dict:
     """The votes as a lean: which way, how many agree, and a label."""
     n = len(votes)
