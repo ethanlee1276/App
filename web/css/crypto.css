@@ -504,3 +504,77 @@ p.cx-more-coins { margin: 10px 12px; }
 .cx-dca-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 4px 0 10px; }
 .cx-dca-form label { display: grid; gap: 4px; font-size: var(--fs-xs); color: var(--text-mute); }
 .cx-dca-form input, .cx-dca-form select { width: 100%; }
+
+/* A COIN'S OWN FEAR & GREED. Each band's colour is --mc, from the site's tokens (red fear through amber to green
+   greed), so the dial, the chips, the bars, the strip and the tables agree and follow the light and dark themes. */
+.cx-m-EF { --mc: var(--bad); }
+.cx-m-F { --mc: color-mix(in oklab, var(--bad) 55%, var(--warn)); }
+.cx-m-N { --mc: var(--warn); }
+.cx-m-G { --mc: color-mix(in oklab, var(--good) 55%, var(--warn)); }
+.cx-m-EG { --mc: var(--good); }
+.cx-mchip { display: inline-flex; align-items: baseline; gap: 4px; border-radius: 999px; padding: 2px 9px; font-size: var(--fs-xs);
+  font-weight: 700; white-space: nowrap; color: var(--mc); background: color-mix(in oklab, var(--mc) 16%, transparent); }
+.cx-mchip b { font-variant-numeric: tabular-nums; }
+.cx-mdot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; background: var(--mc); margin-right: 6px; }
+/* The coin's card: the dial and the parts side by side where the card is wide enough, stacked where it is not. */
+.cx-cmood { display: grid; gap: 12px; align-content: start; }
+.cx-cmood .cx-h3 { margin-bottom: 0; }
+.cx-cmood-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 18px; align-items: center; }
+.cx-cmood-dial { display: grid; justify-items: center; gap: 2px; }
+.cx-mg { width: 100%; max-width: 230px; height: auto; display: block; overflow: visible; }
+.cx-mg-arc { fill: none; stroke: var(--mc); stroke-width: 18; }
+/* The needle sweeps in from extreme fear: one quick arc on arrival (the site's reduced-motion rule stills it). */
+.cx-mg-needle { fill: var(--text); transform-box: view-box; transform-origin: 110px 108px; transform: rotate(var(--a));
+  animation: cx-sweep calc(var(--dur-slow) * 3) var(--ease-out) both; }
+.cx-mg-hub { fill: var(--text); stroke: var(--panel); stroke-width: 3; }
+@keyframes cx-sweep { from { transform: rotate(-90deg); } }
+.cx-cmood-read { display: grid; justify-items: center; margin-top: -10px; color: var(--mc); }
+.cx-cmood-read b { font-size: var(--fs-3xl); font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.cx-cmood-read span { font-weight: 700; font-size: var(--fs-sm); }
+.cx-cmood-week { color: var(--text-mute); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.cx-mparts { display: grid; gap: 8px; }
+.cx-mp { display: grid; grid-template-columns: 96px minmax(0, 1fr) 26px; gap: 8px; align-items: center; font-size: var(--fs-sm); }
+.cx-mp-k { color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cx-mp-bar { height: 8px; border-radius: 999px; background: var(--panel-3); overflow: hidden; }
+.cx-mp-bar i { display: block; height: 100%; border-radius: 999px; background: var(--mc); transform-origin: left center;
+  animation: cx-grow calc(var(--dur-slow) * 3) var(--ease-out) both; }
+@keyframes cx-grow { from { transform: scaleX(0); } }
+.cx-mp-v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.cx-cmood-still .cx-mg-needle, .cx-cmood-still .cx-mp-bar i { animation: none; }
+/* The 90 days over the five bands' stripes. */
+.cx-ms { width: 100%; height: 64px; display: block; border-radius: var(--radius-sm); }
+.cx-ms-zone { fill: var(--mc); opacity: .16; }
+.cx-ms polyline { fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.cx-ms-ax { display: flex; justify-content: space-between; gap: 8px; color: var(--text-mute); font-size: var(--fs-xs); margin-top: 3px; }
+/* What followed each band: the coin's own band lit, the rest quiet. */
+.cx-mood-rec { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.cx-mood-rec caption { text-align: left; color: var(--text-dim); font-size: var(--fs-xs); padding-bottom: 4px; }
+.cx-mood-rec th, .cx-mood-rec td { padding: 6px; border-bottom: var(--hairline) solid var(--border-soft); text-align: right;
+  white-space: nowrap; vertical-align: top; }
+.cx-mood-rec thead th { color: var(--text-mute); font-size: var(--fs-xs); font-weight: 600; white-space: normal; }
+.cx-mood-rec th[scope="row"], .cx-mood-rec thead th:first-child { text-align: left; }
+.cx-mood-rec small { display: block; color: var(--text-mute); font-size: var(--fs-xs); font-weight: 400; }
+.cx-mood-rec tr.on { background: color-mix(in oklab, var(--mc) 10%, transparent); }
+.cx-mood-rec tr.on th { color: var(--mc); }
+/* Every coin's own mood (the Signals tab): the coins across the bands as one bar, then the two ends. */
+.cx-mboard { margin: 10px; display: grid; gap: 12px; }
+.cx-mboard .cx-h3 { margin-bottom: 0; }
+.cx-mb-mid { margin: 0; color: var(--text-dim); }
+.cx-mb-bar { display: flex; gap: 3px; height: 26px; transform-origin: left center;
+  animation: cx-grow calc(var(--dur-slow) * 3) var(--ease-out) both; }
+.cx-mb-seg { flex: 1 1 0; min-width: 8px; border: 0; padding: 0; cursor: pointer; background: var(--mc); border-radius: var(--radius-sm);
+  transition: filter var(--dur-fast) var(--ease-out); }
+.cx-mb-seg:hover { filter: brightness(1.12); }
+.cx-mb-seg:focus-visible { outline: var(--focus-w) solid var(--brand); outline-offset: 2px; }
+.cx-mb-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--fs-xs); color: var(--text-dim); }
+.cx-mb-l { white-space: nowrap; }
+.cx-mb-l i { display: inline-block; width: 9px; height: 9px; border-radius: 999px; background: var(--mc); margin-right: 5px; }
+.cx-mb-l b { color: var(--text); font-variant-numeric: tabular-nums; }
+.cx-mb-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 6px 20px; }
+.cx-mb-cols .cx-h4 { margin: 0 0 2px; }
+.cx-mboard .cx-mood-rec { max-width: 760px; }
+/* A phone drops the days column: the two moves are what the table is for. */
+@media (max-width: 560px) {
+  .cx-mood-rec th:nth-child(2), .cx-mood-rec td:nth-child(2) { display: none; }
+  .cx-mood-rec th, .cx-mood-rec td { padding: 6px 4px; }
+}

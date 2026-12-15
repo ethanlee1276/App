@@ -251,7 +251,7 @@ const CX = {
   ind: { ma: true, bb: false, vol: true, rsi: true, macd: false, calls: true, hma: false, w200: true, band: false },
   chart: null, polled: 0,
   // The screener (the owner: "look at TradingView ... how those lists work"): which columns, and the filters.
-  view: "overview", net: "", sector: "", cap: "", techf: "", sig: "",
+  view: "overview", net: "", sector: "", cap: "", techf: "", sig: "", moodf: "",
   // Compare: up to four coins (filled with the four largest on first use) and the span.
   cmp: null, cmpRange: "1Y", cmpChart: null,
   // The chart's candles (D daily, W weekly) and scale; the members' reads and reports; the search index.
@@ -587,7 +587,7 @@ function cxTableRowsHTML(d) {
   const rows = cxRows(d);
   const w = cxWatch();
   if (!rows.length) {
-    const filtered = CX.net || CX.sector || CX.cap || CX.techf || CX.sig;
+    const filtered = CX.net || CX.sector || CX.cap || CX.techf || CX.sig || CX.moodf;
     const why = CX.tab === "watch" ? "Star a coin, or add a holding on its page, to keep it here (on this device)." :
       CX.q ? `No coin on the list matches “${cxEsc(CX.q)}”.` :
       filtered ? "No coin on the list passes these filters." : "Nothing to show right now.";
@@ -648,6 +648,7 @@ const CX_VIEWS = {
   technicals: [
     { label: "Price", sort: "price", cls: "cx-num cx-price", cell: (c) => cxUsd(c.price) },
     { label: "Technicals", sort: "tech_r", cls: "cx-tc", cell: (c) => cxTechChip(c.tech) },
+    { label: "Mood", sort: "mood", cls: "cx-tc", cell: (c) => cxMoodChip(c.mood, c.mood_b, true) },
     { label: "RSI 14", sort: "rsi", cls: "cx-num", members: true, cell: (c, r) => (r && r.rsi != null ? String(Math.round(r.rsi)) : "—") },
     { label: "200-day", sort: "d200", cls: "cx-tc", members: true,
       cell: (c, r) => (r && r.above_200 != null ? `<span class="${r.above_200 ? "cx-up" : "cx-down"}">${r.above_200 ? "Above" : "Below"}</span> <small>${r.days_200}d</small>` : "—") },
@@ -697,7 +698,8 @@ function cxWeekCell(r) {
 const CX_CAPS = { mega: [1e11, Infinity, "Over $100B"], large: [1e10, 1e11, "$10B–$100B"], mid: [1e9, 1e10, "$1B–$10B"],
   small: [1e8, 1e9, "$100M–$1B"], micro: [0, 1e8, "Under $100M"] };
 
-/* The screener's filters on the list's rows: a network, a sector, a market-cap band, the indicator board's verdict. */
+/* The screener's filters on the list's rows: a network, a sector, a market-cap band, the indicator board's verdict,
+   the coin's own Fear & Greed band, and (members) a signal. */
 function cxScreen(rows) {
   let out = rows;
   if (CX.net) out = out.filter((c) => (c.cats || []).includes(CX.net));
@@ -707,6 +709,7 @@ function cxScreen(rows) {
     out = out.filter((c) => c.mcap != null && c.mcap >= lo && c.mcap < hi);
   }
   if (CX.techf) out = out.filter((c) => c.tech === CX.techf);
+  if (CX.moodf) out = out.filter((c) => c.mood != null && (c.mood_b || cxMoodBand(c.mood)) === CX.moodf);
   if (CX.sig && CX_SIGNALS[CX.sig]) {
     const reads = (CX.board && CX.board.reads) || {};
     out = out.filter((c) => reads[c.id] && CX_SIGNALS[CX.sig][1](reads[c.id]));
@@ -872,6 +875,8 @@ function cxScreenHTML(d) {
     ${secs.length ? sel("sector", "Sector", opt("", "Any sector", !CX.sector) + secs.map(([l, , n]) => opt(l, `${l} (${n})`, CX.sector === l)).join("")) : ""}
     ${sel("cap", "Market cap", opt("", "Any size", !CX.cap) + Object.entries(CX_CAPS).map(([k, v]) => opt(k, v[2], CX.cap === k)).join(""))}
     ${sel("techf", "Technicals", opt("", "Any rating", !CX.techf) + techs.map((t) => opt(t, t, CX.techf === t)).join(""))}
+    ${(d.coins || []).some((c) => c.mood != null) ? sel("moodf", "Fear &amp; Greed", opt("", "Any mood", !CX.moodf)
+      + CX_MOOD_BANDS.map((b) => opt(b, CX_FNG_WORDS[b], CX.moodf === b)).join("")) : ""}
     ${Object.keys(d.reads || {}).length ? sel("sig", "Signals", opt("", "Any signal", !CX.sig)
       + Object.entries(CX_SIGNALS).map(([k, [l]]) => opt(k, l, CX.sig === k)).join("")) : ""}
   </div>`;
@@ -1020,7 +1025,9 @@ function cxPhoneListHTML(rows) {
     // The line under the name follows the screener's columns: size, every span's move, or the indicator board.
     let sub = [c.mcap ? `${cxShort(c.mcap)} mcap` : "", c.vol ? `${cxShort(c.vol)} vol` : ""].filter(Boolean).join(" · ");
     if (CX.view === "performance") sub = `7d ${plain(c.chg_7d)} · 30d ${plain(c.chg_30d)} · 1y ${plain(c.chg_1y)}`;
-    else if (CX.view === "technicals" && c.tech) sub = cxTechChip(c.tech);
+    else if (CX.view === "technicals" && (c.tech || c.mood != null)) {
+      sub = [c.tech ? cxTechChip(c.tech) : "", c.mood != null ? cxMoodChip(c.mood, c.mood_b, true) : ""].filter(Boolean).join(" ");
+    }
     const name = `${cxIcon(c, 40)}<span class="cx-prow-l"><b>${cxEsc(c.name)}</b><span>${sub || cxEsc(c.sym)}</span></span>
       <span class="cx-prow-r"><b>${cxUsd(c.price)}</b>${cxPct(c.chg_24h)}</span>`;
     return `<li>${c.trendingOnly ? `<div class="cx-prow">${name}</div>`
@@ -1098,6 +1105,8 @@ const CX_GUIDE = [
   ]],
   ["Fear & Greed", [
     ["The index", "Alternative.me’s daily reading of the crypto market’s mood, 0 to 100, from volatility, momentum and volume, social media, Bitcoin’s dominance and search trends. Extreme fear has tended to come near lows and extreme greed near highs — but the market can sit at an extreme for weeks."],
+    ["A coin’s own index", "The same idea for one coin, from its own daily candles: momentum (the close against its 30-day average), RSI, calm (the last two weeks’ swings — wild swings are fear), volume (the week’s against the month’s, signed by the week’s move) and how near the close is to its year’s high. Each part is judged against the coin’s own last year, so a coin that always swings hard is not in fear for swinging hard, and the parts are averaged into one score in the market index’s bands. It needs about five months of a coin’s candles."],
+    ["What followed", "Every day of every coin’s history is put in its band, and the price a week and a month later counted: how often it was higher, and the middle move, beside the same over any day. The days overlap and cluster — a market-wide fright lands on many coins at once — so the gaps between bands say more than the decimals. A record of the past, not a forecast."],
   ]],
   ["The daily report (members)", [
     ["What it says", "For every coin on the list, every day: the chance of a higher price by tomorrow, in a week, a month and a year, beside the plain base rate (how often any coin was higher over that span), with the ranges the price stayed inside half the time and nine times in ten. Then what the chart, the board and the long view say, the levels to watch, the market around it, and what changed since yesterday."],
@@ -1471,7 +1480,150 @@ function cxMoodHTML(d) {
 }
 
 function cxSignalsHTML(d) {
-  return cxMoodHTML(d) + cxSignalListsHTML(d);
+  return cxMoodHTML(d) + cxMoodBoardHTML(d) + cxSignalListsHTML(d);
+}
+
+/* A COIN'S OWN FEAR & GREED (engine/cryptomood.py — free, like the indicator board): five parts, each judged against
+   the coin's own last year, as one score in the market index's own bands; the parts as bars; the last 90 days; and
+   what followed each band, pooled over every coin the site follows (the board's mood_record). */
+const CX_MOOD_BANDS = ["EF", "F", "N", "G", "EG"];
+const CX_MOOD_EDGES = [[0, 24, "EF"], [24, 46, "F"], [46, 54, "N"], [54, 75, "G"], [75, 100, "EG"]];
+const CX_MOOD_PARTS = [
+  ["mom", "Momentum", "The close against its 30-day average, against where the coin usually sits"],
+  ["rsi", "RSI 14", "The 14-day relative strength index itself: 70 and up overbought, 30 and under oversold"],
+  ["vol", "Calm", "The last 14 days’ swings against the year’s: wild swings read as fear, calm as confidence"],
+  ["volu", "Volume", "The week’s volume against the month’s, signed by the week’s move: buying on a surge is greed"],
+  ["high", "Near its high", "How close the close sits to its 365-day high, against how close it usually sits"],
+];
+
+/* A score's band, at the engine's own edges (24, 46, 54, 75). */
+function cxMoodBand(v) {
+  return v <= 24 ? "EF" : v <= 46 ? "F" : v <= 54 ? "N" : v <= 75 ? "G" : "EG";
+}
+
+/* A mood as a chip in its band's colour: the score, and the band's words unless `short`. */
+function cxMoodChip(score, band, short = false) {
+  if (score == null) return `<span class="cx-flat">—</span>`;
+  const b = band || cxMoodBand(score);
+  const words = CX_FNG_WORDS[b] || "";
+  return `<span class="cx-mchip cx-m-${b}" title="${escapeAttr(words)}"><b>${Math.round(score)}</b>${short ? "" : ` ${cxEsc(words)}`}</span>`;
+}
+
+/* The dial: the five bands as arcs, the needle swept in from extreme fear to the score (CSS, and still for a reader
+   who asks for less motion). The site's colour tokens, so it follows the light and dark themes. */
+function cxMoodGauge(score) {
+  const cx = 110, cy = 108, r = 88;
+  const pt = (v) => {
+    const a = Math.PI * (1 - v / 100);
+    return [cx + r * Math.cos(a), cy - r * Math.sin(a)];
+  };
+  const arcs = CX_MOOD_EDGES.map(([a, b, code]) => {
+    const [x1, y1] = pt(a + 0.7), [x2, y2] = pt(b - 0.7);
+    return `<path class="cx-mg-arc cx-m-${code}" d="M${x1.toFixed(1)} ${y1.toFixed(1)} A${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}"/>`;
+  }).join("");
+  const deg = ((Math.max(0, Math.min(100, score)) - 50) * 1.8).toFixed(1);
+  return `<svg class="cx-mg" viewBox="0 0 220 120" aria-hidden="true">${arcs}
+    <g class="cx-mg-needle" style="--a:${deg}deg"><path d="M${cx - 5} ${cy} L${cx} ${cy - r + 14} L${cx + 5} ${cy} Z"/></g>
+    <circle class="cx-mg-hub" cx="${cx}" cy="${cy}" r="7"/></svg>`;
+}
+
+/* The last 90 days of the score over the five bands' stripes, placed by day (a missing day leaves its gap). */
+function cxMoodStripHTML(hist, name) {
+  if (!hist || hist.length < 2) return "";
+  const W = 600, H = 80;
+  const t0 = hist[0][0], t1 = hist[hist.length - 1][0];
+  const x = (t) => ((t - t0) / Math.max(1, t1 - t0) * W).toFixed(1);
+  const y = (v) => (H - v / 100 * H).toFixed(1);
+  const zones = CX_MOOD_EDGES.map(([a, b, code]) => `<rect class="cx-ms-zone cx-m-${code}" x="0" width="${W}" y="${y(b)}" height="${((b - a) / 100 * H).toFixed(1)}"/>`).join("");
+  return `<div class="cx-ms-wrap"><svg class="cx-ms" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"
+    aria-label="${escapeAttr(`${name}’s own Fear and Greed over the last ${hist.length} days`)}">${zones}<polyline points="${hist.map(([t, v]) => `${x(t)},${y(v)}`).join(" ")}"/></svg>
+    <div class="cx-ms-ax"><span>${cxDay(t0)}</span><span>The last ${hist.length} days</span><span>${cxDay(t1)}</span></div></div>`;
+}
+
+/* What followed each band, 7 and 30 days on, pooled over every coin's history (engine/cryptomood.record): how often
+   the price was higher and the middle move, beside the same over any day. `only` keeps one band (a coin's page). */
+function cxMoodRecordHTML(rec, only) {
+  if (!rec || !rec["7"] || !rec["30"]) return "";
+  const mv = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`;
+  const cell = (s) => (s && s.up != null ? `${Math.round(s.up * 100)}%<small>middle ${mv(s.mid)}</small>`
+    : `<span class="cx-flat">${s && s.n ? "too few days" : "—"}</span>`);
+  const bands = only ? [only, "all"] : CX_MOOD_BANDS.concat("all");
+  const rows = bands.map((b) => {
+    const w = rec["7"][b], m = rec["30"][b];
+    const name = b === "all" ? "Any day" : `<i class="cx-mdot cx-m-${b}"></i>${cxEsc(CX_FNG_WORDS[b])}`;
+    return `<tr class="${b === only ? `on cx-m-${b}` : ""}"><th scope="row">${name}</th><td>${w && w.n != null ? w.n.toLocaleString("en-US") : "—"}</td>
+      <td>${cell(w)}</td><td>${cell(m)}</td></tr>`;
+  }).join("");
+  return `<table class="cx-mood-rec"><caption>What followed, over every day of ${rec.coins} coins’ own history</caption>
+    <thead><tr><th scope="col">The coin’s own index</th><th scope="col">Days</th><th scope="col">Higher a week on</th>
+    <th scope="col">Higher a month on</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+/* The coin page's card. `doc` is the coin's own file (its parts and 90 days); before it comes, the list's score
+   alone. `still` draws it without the sweep (the card redrawn when the file lands, after a first draw). */
+function cxCoinMoodHTML(doc, c, d, still = false) {
+  if (c.kind !== "coin") return "";
+  const m = doc && doc.mood;
+  const score = m ? m.score : c.mood;
+  const title = `<h3 class="cx-h3">Fear &amp; Greed <span class="cx-asof">${cxEsc(c.name)}’s own, against its own year${m ? ` · the ${cxDay(m.day)} close` : ""}</span></h3>`;
+  if (score == null) {
+    if (!doc && c.chart) return `<div class="card cx-cmood">${title}<p class="cx-note">Loading…</p></div>`;
+    return `<div class="card cx-cmood">${title}<p class="cx-note">${cxEsc(c.name)}’s own index waits for about five months
+      of its daily candles: each part is judged against the coin’s own history.</p></div>`;
+  }
+  const band = (m && m.band) || c.mood_b || cxMoodBand(score);
+  const week = m && m.week_ago != null ? m.week_ago : null;
+  const delta = week != null ? Math.round(score) - Math.round(week) : null;
+  const parts = (m && m.parts) || null;
+  const bars = parts ? CX_MOOD_PARTS.map(([k, label, tip]) => {
+    const v = parts[k];
+    return `<div class="cx-mp" title="${escapeAttr(tip)}"><span class="cx-mp-k">${label}</span>${v == null
+      ? `<span class="cx-mp-bar"></span><span class="cx-mp-v cx-flat">—</span>`
+      : `<span class="cx-mp-bar"><i class="cx-m-${cxMoodBand(v)}" style="width:${Math.max(3, Math.min(100, v)).toFixed(0)}%"></i></span><span class="cx-mp-v">${Math.round(v)}</span>`}</div>`;
+  }).join("") : "";
+  return `<div class="card cx-cmood${still ? " cx-cmood-still" : ""}">${title}
+    <div class="cx-cmood-top">
+      <div class="cx-cmood-dial">${cxMoodGauge(score)}
+        <div class="cx-cmood-read cx-m-${band}"><b>${Math.round(score)}</b><span>${cxEsc(CX_FNG_WORDS[band] || "")}</span></div>
+        ${delta != null ? `<div class="cx-cmood-week">${delta > 0 ? "▲" : delta < 0 ? "▼" : "•"} ${Math.abs(delta)} from a week ago (${Math.round(week)})</div>` : ""}
+      </div>
+      ${bars ? `<div class="cx-mparts">${bars}</div>` : ""}
+    </div>
+    ${m ? cxMoodStripHTML(m.hist, c.name) : ""}
+    ${cxMoodRecordHTML(d && d.mood_record, band)}
+    <p class="cx-note">Each part is judged against ${cxEsc(c.name)}’s own last year, so a coin that always swings hard is
+    not in fear for swinging hard. It describes the chart; the table says what followed before, not what will.</p></div>`;
+}
+
+/* EVERY COIN'S OWN MOOD (the Signals tab, free): how the list's coins spread over the five bands — a band opens the
+   list filtered to it — the middle coin's score, the most fearful and the greediest, and the record by band. */
+function cxMoodBoardHTML(d) {
+  const coins = (d.coins || []).filter((c) => c.kind === "coin" && c.mood != null);
+  if (coins.length < 5) return "";
+  const bandOf = (c) => c.mood_b || cxMoodBand(c.mood);
+  const count = Object.fromEntries(CX_MOOD_BANDS.map((b) => [b, 0]));
+  coins.forEach((c) => { count[bandOf(c)] += 1; });
+  const sorted = coins.slice().sort((a, b) => a.mood - b.mood);
+  const mid = sorted[Math.floor((sorted.length - 1) / 2)].mood;
+  const ends = Math.min(6, Math.floor(sorted.length / 2));        // a short list: no coin at both ends
+  const seg = CX_MOOD_BANDS.filter((b) => count[b]).map((b) => `<button type="button" class="cx-mb-seg cx-m-${b}"
+    style="flex-grow:${count[b]}" data-cx-mood-band="${b}" title="${escapeAttr(`${CX_FNG_WORDS[b]}: ${count[b]} coins`)}"
+    aria-label="${escapeAttr(`${CX_FNG_WORDS[b]}: ${count[b]} coins — show them`)}"></button>`).join("");
+  const legend = CX_MOOD_BANDS.map((b) => `<span class="cx-mb-l"><i class="cx-m-${b}"></i>${cxEsc(CX_FNG_WORDS[b])} <b>${count[b]}</b></span>`).join("");
+  const list = (rows) => `<ul class="cx-sig-list">${rows.map((c) => `<li><a href="#crypto/${encodeURIComponent(c.id)}" class="cx-sig-a">
+      ${cxIcon(c, 22)}<span class="cx-sig-n"><b>${cxEsc(c.name)}</b> <span class="cx-sym">${cxEsc(c.sym)}</span></span>
+      ${cxMoodChip(c.mood, c.mood_b, true)}<span class="cx-num">${cxPct(c.chg_7d, 1)}</span></a></li>`).join("")}</ul>`;
+  return `<div class="card cx-mboard">
+    <h3 class="cx-h3">Every coin’s own mood <span class="cx-asof">${coins.length} coins, each against its own year</span></h3>
+    <p class="cx-mb-mid">The middle coin reads ${cxMoodChip(mid, null)}. Tap a band for its coins.</p>
+    <div class="cx-mb-bar" role="group" aria-label="The coins by their own Fear and Greed band">${seg}</div>
+    <div class="cx-mb-legend">${legend}</div>
+    <div class="cx-mb-cols"><div><h4 class="cx-h4">Most fearful</h4>${list(sorted.slice(0, ends))}</div>
+      <div><h4 class="cx-h4">Greediest</h4>${list(sorted.slice(-ends).reverse())}</div></div>
+    ${cxMoodRecordHTML(d.mood_record)}
+    <p class="cx-note">The market’s index above is one number for all of crypto; these are each coin’s own, from its own
+    candles, so a calm coin’s jump and a wild coin’s fall read alike. The days in the table overlap and cluster — a
+    market-wide fright lands on many coins at once — so read the gaps between the bands, not the decimals.</p></div>`;
 }
 
 function cxSignalListsHTML(d) {
@@ -1614,6 +1766,22 @@ function cxWireMarket(host) {
       if (box) box.outerHTML = cxSectorsHTML(CX.board);
       return;
     }
+    // A band of the coins' own mood opens the whole list filtered to it, on the Technicals columns (the score's).
+    const moodBand = ev.target.closest("[data-cx-mood-band]");
+    if (moodBand) {
+      CX.moodf = moodBand.dataset.cxMoodBand;
+      CX.view = "technicals";
+      CX.q = "";
+      const sel = host.querySelector('[data-cx-sel="moodf"]');
+      if (sel) sel.value = CX.moodf;
+      host.querySelectorAll("[data-cx-view]").forEach((x) => {
+        x.classList.toggle("on", x.dataset.cxView === CX.view);
+        x.setAttribute("aria-pressed", String(x.dataset.cxView === CX.view));
+      });
+      const all = host.querySelector('[data-cx-tab="all"]');
+      if (all) all.click();
+      return;
+    }
     // A group opens the whole list filtered to it, the same as a coin page's chips (the other filter cleared).
     const cat = ev.target.closest("[data-cx-cat]");
     if (cat) {
@@ -1665,6 +1833,7 @@ function cxCoinHTML(d, c) {
     </div>
     <div class="cx-coin-grid">
       <div class="cx-tech-slot" id="cx-sec-tech" data-cx-tech>${cxTechHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
+      <div class="cx-cmood-slot" id="cx-sec-mood" data-cx-mood>${cxCoinMoodHTML(CX.file[c.id] && CX.file[c.id].doc, c, d)}</div>
       <div class="card cx-stats-card" id="cx-sec-market">
         <h3 class="cx-h3">Market</h3>
         ${range24}
@@ -1696,7 +1865,7 @@ function cxCoinHTML(d, c) {
 function cxJumpHTML(c, has = {}) {
   const coin = c.kind === "coin";
   const jumps = [["cx-sec-report", "Report"], ["cx-sec-chart", "Chart"], ["cx-sec-tech", "Indicators"],
-    ["cx-sec-market", "Market"], c.price > 0 && ["cx-sec-hold", "Your holding"], ["cx-sec-read", "Direction read"],
+    coin && ["cx-sec-mood", "Fear &amp; Greed"], ["cx-sec-market", "Market"], c.price > 0 && ["cx-sec-hold", "Your holding"], ["cx-sec-read", "Direction read"],
     coin && ["cx-sec-cycle", "Long view"], has.onchain && ["cx-sec-onchain", "On-chain"], coin && ["cx-sec-moves", "How it moves"],
     coin && ["cx-sec-dca", "Buy over time"], has.news && ["cx-sec-news", "News"]].filter(Boolean);
   return `<nav class="std-chips cx-jump" aria-label="Sections of this coin">${jumps.map(([id, label]) =>
@@ -2207,6 +2376,8 @@ async function cxLoadCoin(host, c) {
   fill("[data-cx-report]", cxReportHTML(d, c, CX.deep && CX.deep.doc));
   fill("[data-cx-read]", cxReadHTML(d, c));
   fill("[data-cx-tech]", cxTechHTML(doc || (c.chart ? null : {}), c));
+  // The list's score drew the dial already: the file adds the parts and the 90 days without sweeping the needle twice.
+  fill("[data-cx-mood]", cxCoinMoodHTML(doc || (c.chart ? null : {}), c, d, !!host.querySelector("[data-cx-mood] .cx-mg")));
   fill("[data-cx-cycle]", cxCycleHTML(doc, c));
   fill("[data-cx-moves]", cxMovesHTML(doc, c));
   fill("[data-cx-dca]", cxDcaHTML(doc, c));

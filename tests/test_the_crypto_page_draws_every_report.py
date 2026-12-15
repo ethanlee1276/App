@@ -740,15 +740,108 @@ process.stdout.write(JSON.stringify(Object.fromEntries(d.coins.map((c) => [c.id,
         for target, label in jumps(html):
             assert html.count(f'id="{target}"') == 1, (cid, target)           # each chip lands on one anchor
     order = [t for t, _ in jumps(got["eth"])]
-    assert order == ["cx-sec-report", "cx-sec-chart", "cx-sec-tech", "cx-sec-market", "cx-sec-hold", "cx-sec-read",
-                     "cx-sec-cycle", "cx-sec-onchain", "cx-sec-moves", "cx-sec-dca", "cx-sec-news"], order
+    assert order == ["cx-sec-report", "cx-sec-chart", "cx-sec-tech", "cx-sec-mood", "cx-sec-market", "cx-sec-hold",
+                     "cx-sec-read", "cx-sec-cycle", "cx-sec-onchain", "cx-sec-moves", "cx-sec-dca", "cx-sec-news"], order
     for cid, html in got.items():                                              # the row follows each page down
         pos = [html.find(f'id="{t}"') for t, _ in jumps(html)]
         assert pos == sorted(pos), (cid, pos)
     stable = [t for t, _ in jumps(got["usdt"])]
     assert "cx-sec-cycle" not in stable and "cx-sec-moves" not in stable       # a dollar coin has no long view
+    assert "cx-sec-mood" not in stable                                         # nor a mood of its own
     assert "cx-sec-onchain" not in stable and "cx-sec-news" not in stable      # nothing drawn: no chip
     assert "cx-sec-hold" not in [t for t, _ in jumps(got["new"])]              # no price: no holding form
+
+
+
+def _js_round(x):
+    return math.floor(x + 0.5)                       # Math.round: halves go up, as on the page
+
+
+def test_a_coins_own_fear_and_greed_draws_the_engines_reading():
+    """A coin's own Fear & Greed, drawn from engine/cryptomood's own output: on its page the score and its band's
+    words, the needle at the score, each part as a bar in its own band's colour (a part the coin cannot give, a dash),
+    the last 90 days placed by day, and what followed the coin's band beside any day. Before the coin's file comes,
+    the list's score alone; a dollar coin has none; a coin too young says so. The screener sorts and filters by it;
+    the Signals tab spreads the list's coins over the bands (each band a button that opens the list), names the
+    middle coin and the two ends (no coin at both), and gives the record band by band."""
+    if not shutil.which("node"):
+        return
+    from engine import cryptomood as MD
+    rows = _walk(7, 700, JAN_2015)                      # a flat volume: the volume part cannot be worked out
+    mood = MD.summary(rows)
+    rec = MD.record({"a": rows, "b": _walk(8, 700, JAN_2015, drift=-0.001), "c": _walk(9, 700, JAN_2015, vol=0.06)})
+    score, band = mood["score"], mood["band"]
+    coin = {"id": "c1", "sym": "EVL", "name": "Evil <script>alert(1)</script> Coin", "kind": "coin", "price": 1.0,
+            "mood": score, "mood_b": band}
+    spread = [("e1", 10.0), ("f1", 30.0), ("f2", 40.0), ("n1", 50.0), ("g1", 60.0), ("x1", 80.0), ("x2", 90.0)]
+    coins = [{"id": i, "sym": i.upper(), "name": f"Coin {i}", "kind": "coin", "rank": k + 1, "price": 1.0, "mcap": 1e9,
+              "chg_7d": 1.0, "mood": v, "mood_b": MD.band(v)[0]} for k, (i, v) in enumerate(spread)]
+    coins.append({"id": "usd", "sym": "USD", "name": "Dollar", "kind": "stable", "rank": 9, "price": 1.0, "mcap": 1e9})
+    got = _run(f"""const coin = {json.dumps(coin)}, mood = {json.dumps(mood)};
+const d = {{ coins: {json.dumps(coins)}, mood_record: {json.dumps(rec)} }};
+const ids = (rows) => rows.map((c) => c.id);
+const out = {{}};
+out.card = cxCoinMoodHTML({{ mood }}, coin, d);
+out.early = cxCoinMoodHTML(null, Object.assign({{}}, coin, {{ chart: true }}), d);
+out.loading = cxCoinMoodHTML(null, Object.assign({{}}, coin, {{ chart: true, mood: null }}), d);
+out.young = cxCoinMoodHTML({{}}, Object.assign({{}}, coin, {{ mood: null, mood_b: null }}), d);
+out.stable = cxCoinMoodHTML({{ mood }}, Object.assign({{}}, coin, {{ kind: "stable" }}), d);
+out.still = cxCoinMoodHTML({{ mood }}, coin, d, true);
+out.board = cxMoodBoardHTML(d);
+out.few = cxMoodBoardHTML({{ coins: d.coins.slice(0, 4) }});
+CX.board = d; CX.view = "technicals";
+CX.sort = {{ key: "mood", dir: -1 }}; out.byMood = ids(cxRows(d));
+CX.moodf = "EG"; out.eg = ids(cxScreen(d.coins)); CX.moodf = "F"; out.f = ids(cxScreen(d.coins)); CX.moodf = "";
+CX.sort = {{ key: "rank", dir: 1 }};
+out.table = cxTableHTML(d); out.screen = cxScreenHTML(d); out.bare = cxScreenHTML({{ coins: [coin].map((c) => Object.assign({{}}, c, {{ mood: null }})) }});
+out.guide = cxGuideHTML();
+process.stdout.write(JSON.stringify(out));""")
+    card = got["card"]
+    for k in ("card", "early", "loading", "young", "still", "board", "table", "screen"):
+        _clean(got[k], k)
+    assert f"<b>{_js_round(score)}</b><span>{MD.band(score)[1]}</span>" in card and f"cx-cmood-read cx-m-{band}" in card
+    assert f'style="--a:{(max(0, min(100, score)) - 50) * 1.8:.1f}deg"' in card            # the needle at the score
+    assert "Evil &lt;script&gt;" in card                                                    # the feed's name escaped
+    for key, value in mood["parts"].items():                                                # each part: its bar, its band
+        assert f'<i class="cx-m-{MD.band(value)[0]}" style="width:{max(3, min(100, value)):.0f}%"></i></span><span class="cx-mp-v">{_js_round(value)}</span>' in card, key
+    assert "volu" not in mood["parts"] and '<span class="cx-mp-k">Volume</span><span class="cx-mp-bar"></span><span class="cx-mp-v cx-flat">—</span>' in card
+    week = mood["week_ago"]
+    delta = _js_round(score) - _js_round(week)
+    assert f"{abs(delta)} from a week ago ({_js_round(week)})" in card and ("▲" if delta > 0 else "▼" if delta < 0 else "•") in card
+    import re as _re
+    pts = _re.search(r'<polyline points="([^"]+)"', card).group(1).split(" ")
+    assert len(pts) == len(mood["hist"]) == MD.HIST_DAYS and pts[0].startswith("0.0,") and pts[-1].startswith("600.0,")
+    assert pts[-1] == f"600.0,{80 - mood['hist'][-1][1] / 100 * 80:.1f}"
+    # What followed the coin's own band, beside any day: the counts and the moves as the record has them.
+    lit = _re.search(r'<tr class="on cx-m-' + band + r'">(.*?)</tr>', card, _re.S).group(1)
+    for h in ("7", "30"):
+        r = rec[h][band]
+        assert (f"{_js_round(r['up'] * 100)}%<small>middle " in lit) if "up" in r else ("too few days" in lit), (h, r)
+    assert f"<td>{rec['7'][band]['n']:,}</td>" in lit and "Any day" in card and f"{rec['coins']} coins" in card
+    assert card.count("<tr class=") == 2 and "cx-cmood-still" not in card and "cx-cmood-still" in got["still"]
+    # Before the file: the list's score on the dial, no parts, no strip. No score yet: loading, or too young.
+    assert "cx-mg" in got["early"] and f"<b>{_js_round(score)}</b>" in got["early"] and "cx-mp" not in got["early"]
+    assert "cx-ms" not in got["early"] and "Loading" in got["loading"] and "about five months" in got["young"]
+    assert got["stable"] == ""
+    # The screener: sorted by mood, the coin with none last; a band filter keeps its own coins only.
+    assert got["byMood"] == ["x2", "x1", "g1", "n1", "f2", "f1", "e1", "usd"], got["byMood"]
+    assert got["eg"] == ["x1", "x2"] and got["f"] == ["f1", "f2"]
+    assert 'data-cx-sort="mood">Mood</button>' in got["table"] and '<span class="cx-mchip cx-m-EF" title="Extreme fear"><b>10</b></span>' in got["table"]
+    assert 'data-cx-sel="moodf"' in got["screen"] and '<option value="EG">Extreme greed</option>' in got["screen"]
+    assert 'data-cx-sel="moodf"' not in got["bare"]                     # no coin has a score yet: no filter
+    # The Signals tab: the coins over the bands, each band a button; the middle coin; three at each end, none twice.
+    board = got["board"]
+    for b, n in (("EF", 1), ("F", 2), ("N", 1), ("G", 1), ("EG", 2)):
+        assert f'style="flex-grow:{n}" data-cx-mood-band="{b}"' in board, b
+        assert f"{MD.band({'EF': 10, 'F': 30, 'N': 50, 'G': 60, 'EG': 90}[b])[1]} <b>{n}</b>" in board, b
+    assert "The middle coin reads <span class=\"cx-mchip cx-m-N\" title=\"Neutral\"><b>50</b> Neutral</span>" in board
+    fearful, greedy = board.split("Most fearful")[1].split("Greediest")
+    order = lambda html: _re.findall(r'href="#crypto/([^"]+)"', html)
+    assert order(fearful) == ["e1", "f1", "f2"] and order(greedy) == ["x2", "x1", "g1"]
+    assert board.count("<tr class=") == 6 and "Dollar" not in board and "7 coins" in board
+    assert got["few"] == ""                                                  # under five scored coins: no card
+    guide = got["guide"]
+    assert "A coin’s own index" in guide and "What followed" in guide and "'" not in guide.replace("&#39;", "")
 
 
 def test_buying_a_little_at_a_time_sums_the_coins_each_close_bought():

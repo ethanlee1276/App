@@ -1456,3 +1456,14 @@ possible ... the most advanced crypto guide and tool possible".
   tile is the Crypto tile now, and the list's own Crypto row left with it, so there is one door to one page. The
   Crypto page has three tabs — Markets, News and Rocket Radar — and Rocket Radar's board sits under the same tab row
   at #crypto/rocket-radar; old #memes links still open it. The phone's sheet lists Crypto only.
+* Each coin's own Fear & Greed (the owner: "There should be a fear and greed index for coins"). The market's index
+  is one number for all of crypto; this is the same idea for one coin, from its own daily candles: momentum, RSI,
+  calm (the last two weeks' swings), volume signed by the week's move, and how near the close sits to its year's
+  high — each judged against the coin's own last year, so a coin that always swings hard is not "in fear" for
+  swinging hard — averaged into one score in the market index's bands (engine/cryptomood.py). On every coin's page
+  beside the indicator board: a dial whose needle sweeps in to the score, the five parts as bars, the last 90 days
+  over the bands, and what followed that band over every day of every coin's history, a week and a month on, beside
+  any day. The screener's Technicals columns carry it (sortable) and a Fear & Greed filter keeps one band; the
+  Signals tab shows how the list's coins spread over the bands (a band opens the list filtered to it), the middle
+  coin, the most fearful and the greediest, and the record band by band. Free, like the indicator board; it needs
+  about five months of a coin's candles. A record of the past, not a forecast: the days overlap and cluster.
