@@ -83,7 +83,9 @@ def _sports(block):
 
 # The NHL joined 2026-10-03, after the WNBA.
 LEAGUES = ["nfl", "cfb", "mlb", "nba", "cbb", "wnba", "nhl", "ufc"]
-MARKETS = ["intel", "fantasy", "memes"]
+# The third tile was Rocket Radar's (memes) until 15 December 2026, when it became the Crypto tile and Rocket Radar the
+# Crypto page's third tab (the owner: Rocket Radar "its own page on the crypto page").
+MARKETS = ["intel", "fantasy", "crypto"]
 
 
 def test_the_league_chips_are_out_of_the_drawer():

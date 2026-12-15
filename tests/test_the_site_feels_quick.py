@@ -505,8 +505,9 @@ def test_the_boot_reads_no_geometry_before_its_first_frame():
     assert "y: booting ? 0 : window.scrollY" in sw
     # four, and the Sim Games page's own game since 2026-12-01 (its address written as the game page's is)
     # Six since 2026-12-15: the crypto market's coin page and news return early with their own address, as the
-    # game, play-by-play, team and sim game pages do.
-    assert sw.count("moveIndicator();") == sw.count("if (!booting) moveIndicator();") == 6, \
+    # game, play-by-play, team and sim game pages do. Seven that evening: Rocket Radar, the Crypto page's third tab
+    # (#crypto/rocket-radar).
+    assert sw.count("moveIndicator();") == sw.count("if (!booting) moveIndicator();") == 7, \
         "the underline is measured on the boot's first frame, never in its switch"
     land = _fn("_landScroll")
     assert land.index('if (!y && document.documentElement.classList.contains("booting")) return;') \

@@ -89,8 +89,9 @@ def test_every_view_change_sets_a_position():
     # the tail, covering every view that does not return early. FIVE since
     # 2026-12-01: a Sim Games game's own page (#sim/nfl/dal-sea-1207) writes
     # its own address too, and lands its own scroll. SIX since 2026-12-15: a coin's own page on the crypto market
-    # (#crypto/bitcoin) and the crypto news (#crypto/news) do the same.
-    assert body.count("_landScroll(") == 6, (
+    # (#crypto/bitcoin) and the crypto news (#crypto/news) do the same. SEVEN that evening: Rocket Radar, the Crypto
+    # page's third tab, writes #crypto/rocket-radar and lands its own scroll too.
+    assert body.count("_landScroll(") == 7, (
         "the game, play-by-play, team and sim game pages return early, so each "
         "needs its own call — and the tail needs the one that covers "
         "every other view")
