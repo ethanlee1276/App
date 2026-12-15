@@ -206,7 +206,11 @@ def test_a_rung_takes_the_ladder_key_and_the_main_line_keeps_its_own():
 
 def test_the_record_page_names_the_key_in_words():
     js = (ROOT / "web" / "js" / "record.js").read_text(encoding="utf-8")
-    assert 'replace(/@ladder$/, " · alternate lines")' in js
+    # Since 15 December the row names the market itself in words as well (`recTunedMarket`; "ast@ladder" reads
+    # "Assists · alternate lines", run under node in tests/test_the_record_names_every_tuned_market.py).
+    i = js.index("function recTunedMarket(")
+    fn = js[i:js.index("\n}\n", i)]
+    assert 'replace(/@ladder$/, "")' in fn and '" · alternate lines"' in fn, fn
 
 
 if __name__ == "__main__":

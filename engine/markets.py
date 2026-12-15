@@ -61,6 +61,14 @@ EXTRA = {
     "first_td": "First Touchdown",
     # The NBA's Long Shots market since 2026-10-31 (engine/firstbasket).
     "first_basket": "First Basket",
+    # The NBA's second Long Shots market since 2026-12-07 (engine/nbadoubles), spelled as its own panel
+    # (web/js/doubles.js) and the sim pages spell it.
+    "double_double": "Double-double",
+    "triple_double": "Triple-double",
+    # The prediction desk's two books (engine/ledger, category 'predmarket'): Kalshi's game-winner contracts and
+    # its weather contracts, as the Record's shadow-book table and self-tuning rows name them.
+    "kalshi_ml": "Kalshi Game Winner",
+    "kalshi_wx": "Kalshi Weather",
     "first_3_innings": "First 3 Innings",
     "min": "Minutes",
 }

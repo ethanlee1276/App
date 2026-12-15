@@ -2458,6 +2458,15 @@ function learningCoverageHTML(cov, sport) {
   return `<div style="padding:4px 0 2px"><div class="mini" style="padding:6px 14px 2px;opacity:.75">Where each sport stands — the same floors for every league</div>${lines.join("")}</div>`;
 }
 
+/* A tuned market in the reader's words (15 December 2026): the row printed the journal's own key, so it read "pts",
+   "fg3m" or "kalshi_ml", and a ladder's key "ast · alternate lines". The word is the engine's (`marketWord`,
+   engine/markets via record.json's market_words); a ladder's key keeps its "alternate lines". */
+function recTunedMarket(key) {
+  const k = String(key || "");
+  const ladder = /@ladder$/.test(k);
+  return marketWord(k.replace(/@ladder$/, "")) + (ladder ? " · alternate lines" : "");
+}
+
 function recSelfTuningSection(st, sport) {
   // `sport` scopes the section to one league's own learning — the ladder
   // fits every sport separately, so each sport's record page shows ITS
@@ -2489,7 +2498,7 @@ function recSelfTuningSection(st, sport) {
   const rows = markets.map((m) => `
     <div class="rec-row">
       <span class="chip">${escapeHtml(recLg(m.sport))}</span>
-      <span style="flex:1;min-width:120px">${escapeHtml(String(m.market || "").replace(/@ladder$/, " · alternate lines"))}</span>
+      <span style="flex:1;min-width:120px">${escapeHtml(recTunedMarket(m.market))}</span>
       <span style="font-variant-numeric:tabular-nums" title="Temperature: >1 pulls probabilities toward 50% (the model ran hot), <1 pushes them out (it ran shy)">T ${(m.temperature ?? 1).toFixed(2)}</span>
       <span style="color:${tone(m)}">${escapeHtml(m.reading || "")}</span>
       <span style="opacity:.5;font-variant-numeric:tabular-nums">n=${(m.samples ?? 0).toLocaleString()}</span>
