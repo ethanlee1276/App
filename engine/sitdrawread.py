@@ -175,7 +175,7 @@ def read(conn, where, league: str = "nba") -> dict:
     since = str(dt.date.fromisoformat(games[0][0]) - dt.timedelta(days=150))
     club_days, played, minutes = logs(conn, league, since)
     total = SIDE_MINUTES.get(league, 240.0)
-    for day, away, home, inputs in games:
+    for day, _away, _home, inputs in games:
         took = False
         for code, team_in in (inputs.get("teams") or {}).items():
             box = _box(minutes, day, code)
