@@ -1503,3 +1503,19 @@ possible ... the most advanced crypto guide and tool possible".
   writes nothing down. A chain's own coin is valued at the list's price; a token only at the explorer's price, never
   by its symbol (spam tokens borrow real ones), so the unpriced are folded apart with a warning never to follow a
   token's link. One budget for the whole box keeps a script from making the site hammer the explorers.
+* The charts, for reading and for history (the owner: "the charts are hard to read ... you should be able to see the
+  history"): every candle held is now on a coin's chart and the span only opens the window on it — drag, pinch or
+  scroll back through all of it, with a navigator under the chart showing the whole history in miniature. Days gain
+  2Y, ALL on days opens the weekly candles over the whole history, the dates take their years once the window is wide,
+  and a window the reader moved to survives switching an indicator. A readout over the chart replaces the box that
+  covered the candles: the candle under the pointer or finger (or the last one) as open, high, low, close and the move
+  from the day before, then each line's value in its colour, a read's call on its day, the range ahead's ranges on
+  its days. The last price sits on its axis in the day's colour, the short panes name themselves, volume's axis no
+  longer crowds RSI's, and RSI is marked at 30 and 70.
+* Compare reaches back past two years: 4Y and ALL from each coin's weekly closes, every line from the first week all
+  the coins picked hold, on a log scale, with weekly volatility and ties.
+* The look (the owner: "better graphics, better animations"): the cards at the top draw their lines in with a soft
+  fill when the page opens, say the line's own span and move beside it ("7d") and label the day's move 24h, and rise
+  in one after another; a refreshed price that moved flashes green or red for a moment on the table, a phone's list
+  and a coin's page; on a phone a coin page's twelve section chips are one swiping line. The site's reduced-motion
+  rule ends every animation at once.
