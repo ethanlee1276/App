@@ -482,6 +482,37 @@ p.cx-more-coins { margin: 10px 12px; }
   .cx-hold .cx-rec-t th, .cx-hold .cx-rec-t td { padding: 6px 4px; }
 }
 
+/* Wallets (members'): the address form like the holding form, then each wallet as a quiet block (its chain, a short
+   address, its worth and a Remove) over its coins, the unpriced tokens folded under it. A wallet rises in as its
+   answer arrives; the site's reduced-motion rule stills it. */
+.cx-wals { margin: 10px; }
+.cx-wal-form { display: grid; gap: 8px; margin: 6px 0 4px; }
+.cx-wal-form label { display: grid; gap: 4px; font-size: var(--fs-xs); color: var(--text-mute); }
+.cx-wal-form input { width: 100%; max-width: 520px; font-family: var(--font-mono); }
+.cx-wal-say { min-height: 1.4em; margin: 0; font-size: var(--fs-xs); color: var(--text-mute); }
+.cx-wal { padding: 10px 0 4px; border-top: 1px solid var(--border); animation: cx-rise var(--dur-base) var(--ease-out) both; }
+.cx-wal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
+.cx-wal-chain { font-size: var(--fs-xs); color: var(--text-mute); }
+.cx-wal-addr { font-family: var(--font-mono); font-size: var(--fs-sm); }
+/* The worth and its Remove keep together, at the right, when a narrow screen wraps the head. */
+.cx-wal-end { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.cx-wal-worth { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.cx-wal-net { display: none; color: var(--text-mute); font-size: var(--fs-xs); }
+.cx-wal-pend { display: block; color: var(--text-mute); font-size: var(--fs-xs); }
+.cx-wal-more { margin: 6px 0; }
+.cx-wal-more summary { cursor: pointer; font-size: var(--fs-xs); color: var(--text-mute); }
+.cx-wal-more ul { margin: 6px 0; padding-left: 18px; font-size: var(--fs-xs); overflow-wrap: anywhere; }
+@keyframes cx-rise { from { opacity: 0; transform: translateY(4px); } }
+/* A phone keeps three columns: the coin (its network folded under its name), the amount and its worth; the price
+   and the share wait for a wider screen. */
+@media (max-width: 560px) {
+  .cx-wal .cx-rec-t th:nth-child(2), .cx-wal .cx-rec-t td:nth-child(2),
+  .cx-wal .cx-rec-t th:nth-child(4), .cx-wal .cx-rec-t td:nth-child(4),
+  .cx-wal .cx-rec-t th:nth-child(6), .cx-wal .cx-rec-t td:nth-child(6) { display: none; }
+  .cx-wal .cx-rec-t th, .cx-wal .cx-rec-t td { padding: 6px 4px; }
+  .cx-wal-net { display: block; }
+}
+
 /* Sectors and networks: two quiet tables under the heatmap; a group's name is a button that opens its coins. */
 .cx-sec { margin: 12px 0 0; }
 .cx-sec .cx-h4 { margin: 12px 0 4px; }

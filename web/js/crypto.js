@@ -262,6 +262,8 @@ const CX = {
   secSort: "chg_24h",
   // The buy-over-time calculator: dollars a buy, days between buys, days back to start.
   dca: { amt: 100, every: 7, span: 365 },
+  // Wallets: each address's answer (in memory only), the form's draft and its last sentence.
+  wal: {}, walDraft: "", walSay: "",
 };
 
 /* The members' half (cryptoreads.json, paid whole): every coin's read, the outlook and the day's report. Fetched when
@@ -375,6 +377,258 @@ function cxHoldingHTML(c) {
     <div class="cx-hold-act"><button type="submit" class="cx-rng on">Save</button>${h ? `<button type="button" class="cx-rng" data-cx-hold-clear>Remove</button>` : ""}</div>
     ${worth != null ? `<p class="cx-note">Worth ${cxMoney(worth)} now${h.cost ? `; ${worth - h.amt * h.cost >= 0 ? "up" : "down"} ${cxMoney(Math.abs(worth - h.amt * h.cost))} on what you paid` : ""}.</p>` : ""}
   </form>`;
+}
+
+/* WALLETS (members'; engine/cryptowallet behind POST /api/crypto/wallet). The owner, 15 December 2026: "add a feature
+   where users can connect there crypto wallets so they can see there holdings". READ-ONLY BY CONSTRUCTION: a wallet's
+   address is public, and it is all this ever asks for — pasted, or shared by the reader's own browser wallet (which
+   hands over the address and nothing else). Nothing here can sign or send, and nothing asks for a key or a recovery
+   phrase. The address goes to this site's server in a POST body (a URL is written to access logs), and the server
+   reads the public explorers; the list of addresses is kept in this browser only. */
+const CX_WALLET_KEY = "qb_cx_wallets";
+const CX_WALLET_MAX = 8;
+// The server keeps each answer two minutes: a read sooner than that would only get the same answer back.
+const CX_WALLET_FRESH_MS = 120000;
+/* The list's coin that prices each chain's own coin, so a wallet's ETH is worth what the list says ETH is worth;
+   Solana's wrapped SOL (known by its mint, never by its symbol) is the same coin. */
+const CX_WALLET_NATIVE = { BTC: "bitcoin", ETH: "ethereum", SOL: "solana", POL: "polygon-ecosystem-token" };
+const CX_WSOL_MINT = "So11111111111111111111111111111111111111112";
+const CX_CHAIN_NAME = { btc: "Bitcoin", evm: "Ethereum-style", sol: "Solana" };
+const CX_NET_NAME = { bitcoin: "Bitcoin", ethereum: "Ethereum", base: "Base", arbitrum: "Arbitrum",
+  optimism: "Optimism", polygon: "Polygon", solana: "Solana", "solana tokens": "Solana’s tokens" };
+
+/* An address's chain by its shape alone — the server's own rule (engine/cryptowallet.detect) — so a typo is caught
+   here before anything is asked: "evm", "btc", "sol", or "" for anything else. */
+function cxWalletShape(address) {
+  const a = String(address || "").trim(), low = a.toLowerCase();
+  if (/^0x[0-9a-fA-F]{40}$/.test(a)) return "evm";
+  if (low.startsWith("bc1") && /^bc1[02-9ac-hj-np-z]{11,71}$/.test(low)) return "btc";
+  if (/^[13]/.test(a) && a.length <= 34 && /^[13][1-9A-HJ-NP-Za-km-z]{25,34}$/.test(a)) return "btc";
+  if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a)) return "sol";
+  return "";
+}
+
+/* The same wallet however it was typed: Ethereum-style and bc1 addresses are blind to case (the server folds them the
+   same way); the older Bitcoin and Solana forms are not, and are kept as given. */
+function cxWalletKey(address) {
+  const a = String(address || "").trim();
+  return cxWalletShape(a) === "evm" || a.toLowerCase().startsWith("bc1") ? a.toLowerCase() : a;
+}
+
+/* The saved addresses. A bad copy (an old shape, a hand edit, another tab's) cannot break the page: only well-formed
+   addresses pass. Where this browser keeps nothing (private mode), the list lasts the visit. */
+function cxWallets() {
+  let w = null;
+  try { w = JSON.parse(localStorage.getItem(CX_WALLET_KEY) || "null"); } catch (e) { w = null; }
+  if (!Array.isArray(w)) w = CX.walList || [];
+  return w.filter((a) => typeof a === "string" && cxWalletShape(a)).slice(0, CX_WALLET_MAX);
+}
+
+function cxSaveWallets(list) {
+  CX.walList = list;
+  try { localStorage.setItem(CX_WALLET_KEY, JSON.stringify(list)); } catch (e) { /* private mode: this visit only */ }
+}
+
+/* Add an address: "" when it was added, else the sentence that says why not. */
+function cxAddWallet(address) {
+  const key = cxWalletKey(address);
+  if (!cxWalletShape(key)) return "That is not a Bitcoin, Ethereum-style or Solana address.";
+  const list = cxWallets();
+  if (list.includes(key)) return "That wallet is already on your list.";
+  if (list.length >= CX_WALLET_MAX) return `Up to ${CX_WALLET_MAX} wallets; remove one to add another.`;
+  cxSaveWallets(list.concat([key]));
+  return "";
+}
+
+function cxRemoveWallet(address) {
+  cxSaveWallets(cxWallets().filter((a) => a !== address));
+  Reflect.deleteProperty(CX.wal, address);
+}
+
+/* A wallet's answer valued (pure). A chain's own coin takes the list's price (the price the page shows everywhere),
+   else the explorer's; a token takes the explorer's price or none. A token is NEVER priced by its symbol: spam
+   tokens borrow real symbols ("USDC") to look like money, so one the explorer cannot price is kept apart, unvalued. */
+function cxWalletValue(read, coins) {
+  const by = new Map((coins || []).map((c) => [c.id, c]));
+  const priced = [], unpriced = [];
+  for (const a of (read && read.assets) || []) {
+    const amount = Number(a && a.amount);
+    if (!(amount > 0)) continue;
+    const own = a.native === true || (a.net === "solana" && a.contract === CX_WSOL_MINT);
+    const listed = own ? by.get(CX_WALLET_NATIVE[a.sym]) : null;
+    const price = listed && listed.price > 0 ? listed.price : Number(a.usd) > 0 ? Number(a.usd) : null;
+    const row = Object.assign({}, a, { amount, price, worth: price != null ? amount * price : null, coin: listed ? listed.id : "" });
+    (price != null ? priced : unpriced).push(row);
+  }
+  priced.sort((x, y) => y.worth - x.worth);
+  const total = priced.reduce((s2, r) => s2 + r.worth, 0);
+  return { priced: priced.map((r) => Object.assign(r, { share: total ? r.worth / total : 0 })), unpriced, total,
+    missing: ((read && read.missing) || []).filter((m) => typeof m === "string") };
+}
+
+/* An amount the way a wallet shows one: up to eight places under one coin, four over it, and the absurd amounts that
+   spam tokens carry (a trillion of something) in short form so they cannot stretch the page. */
+function cxWalletAmt(x) {
+  if (!(x > 0)) return "0";
+  if (x >= 1e9) return x.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 2 });
+  return x.toLocaleString("en-US", { maximumFractionDigits: x >= 1 ? 4 : 8 });
+}
+
+/* One wallet: its chain, a short address (the whole one on hover), its worth and a Remove, over its coins. Before its
+   answer arrives, or when none came, a sentence in place of the coins. */
+function cxWalletHTML(addr, st, coins) {
+  const chain = cxWalletShape(addr);
+  const short = addr.length > 14 ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr;
+  const v = st && st.data ? cxWalletValue(st.data, coins) : null;
+  const head = `<div class="cx-wal-head"><span class="cx-wal-chain">${CX_CHAIN_NAME[chain] || ""}</span>
+    <code class="cx-wal-addr" title="${escapeAttr(addr)}">${cxEsc(short)}</code>
+    <span class="cx-wal-end"><b class="cx-wal-worth">${v ? cxMoney(v.total) : ""}</b>
+    <button type="button" class="cx-rng" data-cx-wal-rm="${escapeAttr(addr)}" aria-label="Remove wallet ${escapeAttr(short)}">Remove</button></span></div>`;
+  if (!v) {
+    const state = (st && st.state) || "reading";
+    const say = {
+      reading: "Reading the chain…",
+      busy: "The explorers are at this minute’s limit for the site; try again shortly.",
+      failed: "The explorer did not answer just now; try again shortly.",
+      bad: "The server did not take this address.",
+      locked: "Reading a wallet is for members; sign in again if you are one.",
+    }[state] || "Reading the chain…";
+    const again = state === "busy" || state === "failed"
+      ? ` <button type="button" class="cx-rng" data-cx-wal-again="${escapeAttr(addr)}">Try again</button>` : "";
+    return `<div class="cx-wal">${head}<p class="cx-note">${say}${again}</p></div>`;
+  }
+  const net = (n) => CX_NET_NAME[n] || cxEsc(n);
+  const rows = v.priced.map((r) => {
+    const name = `<b>${cxEsc(r.name)}</b> <span class="cx-sym">${cxEsc(r.sym)}</span>`;
+    const pending = r.pending > 0 ? ` <small class="cx-wal-pend">incl. ${cxWalletAmt(r.pending)} pending</small>` : "";
+    return `<tr><td>${r.coin ? `<a href="#crypto/${encodeURIComponent(r.coin)}">${name}</a>` : name}<small class="cx-wal-net">${net(r.net)}</small></td>
+      <td>${net(r.net)}</td><td class="cx-num">${cxWalletAmt(r.amount)}${pending}</td>
+      <td class="cx-num">${cxUsd(r.price)}</td><td class="cx-num">${cxMoney(r.worth)}</td>
+      <td class="cx-num"><span class="cx-hold-bar" style="--w:${(r.share * 100).toFixed(1)}%"></span>${Math.round(r.share * 100)}%</td></tr>`;
+  }).join("");
+  const table = rows ? `<div class="cx-rec-wrap"><table class="cx-rec-t"><thead><tr><th scope="col">Coin</th>
+      <th scope="col">Network</th><th scope="col">Amount</th><th scope="col">Price</th><th scope="col">Worth</th>
+      <th scope="col">Share</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : `<p class="cx-note">${v.unpriced.length ? "Nothing on this wallet has a price." : "This wallet holds nothing the chain shows."}</p>`;
+  // The tokens nobody prices, folded: most are unsolicited airdrops, named to lure the reader to a site.
+  const fold = v.unpriced.length ? `<details class="cx-wal-more"><summary>${v.unpriced.length} token${v.unpriced.length === 1 ? "" : "s"}
+      without a price</summary><ul>${v.unpriced.map((r) => `<li>${cxEsc(r.name)} <span class="cx-sym">${cxEsc(r.sym)}</span>
+      · ${cxWalletAmt(r.amount)} · ${net(r.net)}</li>`).join("")}</ul>
+      <p class="cx-note">Tokens no explorer prices are often unsolicited airdrops, named to look like money or to send
+      you to a site: never open a link a token’s name gives, and never sign anything it asks.</p></details>` : "";
+  const missing = v.missing.length ? `<p class="cx-note">${v.missing.map(net).join(", ")} did not answer just now;
+      ${v.missing.length === 1 ? "its" : "their"} coins are not counted.</p>` : "";
+  return `<div class="cx-wal">${head}${table}${fold}${missing}</div>`;
+}
+
+/* Every saved wallet, with their sum over them once more than one has been read. */
+function cxWalletListHTML(d) {
+  const list = cxWallets(), coins = (d && d.coins) || [];
+  if (!list.length) {
+    return `<p class="cx-note">Add a Bitcoin, Ethereum-style or Solana address to see what it holds at today’s prices —
+      an Ethereum-style address is read on Ethereum, Base, Arbitrum, Optimism and Polygon at once.</p>`;
+  }
+  const read = list.map((a) => CX.wal[a]).filter((st) => st && st.data);
+  const sum = read.reduce((s2, st) => s2 + cxWalletValue(st.data, coins).total, 0);
+  const all = read.length > 1 ? `<div class="cx-hold-top"><div><span class="cx-hold-k">All ${read.length} wallets</span>
+    <b>${cxMoney(sum)}</b></div></div>` : "";
+  return all + list.map((a) => cxWalletHTML(a, CX.wal[a], coins)).join("");
+}
+
+/* The Watchlist's wallets card: the form (an address, or the reader's own browser wallet where one is installed), the
+   wallets, and what is and is not shared. A free reader sees what members get instead. */
+function cxWalletsHTML(d) {
+  if (d && d.locked && d.locked.reads) {
+    return `<div class="cx-wals">${memberLockHTML("Your wallets, read from the chain", "Members can add a Bitcoin, "
+      + "Ethereum-style or Solana wallet by its public address and see what it holds at today’s prices, an "
+      + "Ethereum-style address across Ethereum, Base, Arbitrum, Optimism and Polygon at once. Read-only: an address "
+      + "is all it takes.")}</div>`;
+  }
+  const w = typeof window !== "undefined" && window ? window : {};
+  return `<div class="card cx-wals" data-cx-wals>
+    <h3 class="cx-h3">Your wallets <span class="cx-asof">read-only, by public address</span></h3>
+    <form class="cx-wal-form" data-cx-wal-form novalidate>
+      <label><span>A Bitcoin, Ethereum-style or Solana address</span><input name="address" type="text" maxlength="120"
+        autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste an address" value="${escapeAttr(CX.walDraft || "")}"></label>
+      <div class="cx-hold-act"><button type="submit" class="cx-rng on">Add wallet</button>
+        ${w.ethereum ? `<button type="button" class="cx-rng" data-cx-wal-from="eth">Use my browser wallet</button>` : ""}
+        ${w.solana ? `<button type="button" class="cx-rng" data-cx-wal-from="sol">Use my Solana wallet</button>` : ""}</div>
+      <p class="cx-wal-say" data-cx-wal-say role="status" aria-live="polite">${cxEsc(CX.walSay || "")}</p>
+    </form>
+    <div data-cx-wal-list>${cxWalletListHTML(d)}</div>
+    <p class="cx-note">Read-only. A wallet’s address is public: it shows what the wallet holds and nothing else. The
+      browser-wallet button asks your wallet for its address only — never a signature, a transaction or your recovery
+      phrase, and nobody from this site will ever ask for those. The address goes to this site’s server, which reads
+      the public explorers (mempool.space, Blockscout, Solana’s public RPC) and writes nothing down; your list of
+      wallets stays in this browser.</p></div>`;
+}
+
+/* A wallet is read when it has no answer yet, or its answer is older than the server would keep. A wallet that
+   failed waits for its Try again: a search typed on the Watchlist redraws it on every key and must not re-ask. */
+function cxWalletDue(st) {
+  return !st || (st.state === "ok" && Date.now() - st.at >= CX_WALLET_FRESH_MS);
+}
+
+/* One read: the address in a POST body, the answer or what went wrong. A wallet removed while it was being read is
+   not put back. */
+async function cxReadWallet(addr) {
+  let st;
+  try {
+    const res = await fetch("/api/crypto/wallet", { method: "POST", credentials: "same-origin", cache: "no-store",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address: addr }) });
+    st = res.ok ? { state: "ok", data: await res.json() }
+      : { state: res.status === 401 || res.status === 402 ? "locked" : res.status === 503 ? "busy"
+        : res.status === 400 ? "bad" : "failed" };
+  } catch (e) { st = { state: "failed" }; }
+  if (cxWallets().includes(addr)) CX.wal[addr] = Object.assign(st, { at: Date.now() });
+}
+
+/* Read the wallets that are due, one at a time (the site's limit is a dozen a minute), redrawing the list in place
+   after each so the form keeps the reader's typing and focus. One reader loop at a time. */
+async function cxWalletsLoad(host) {
+  CX.walHost = host;
+  if (CX.walBusy) return;
+  CX.walBusy = true;
+  try {
+    for (;;) {
+      const next = cxWallets().find((a) => cxWalletDue(CX.wal[a]));
+      if (!next) break;
+      CX.wal[next] = { state: "reading" };
+      cxWalletsPaint(CX.walHost);
+      await cxReadWallet(next);
+      cxWalletsPaint(CX.walHost);
+    }
+  } finally { CX.walBusy = false; }
+}
+
+function cxWalletsPaint(host) {
+  const box = host && host.querySelector("[data-cx-wal-list]");
+  if (box) box.innerHTML = cxWalletListHTML(CX.board);
+}
+
+function cxWalletSay(host, words) {
+  CX.walSay = words;
+  const say = host && host.querySelector("[data-cx-wal-say]");
+  if (say) say.textContent = words;
+}
+
+/* The reader's own browser wallet shares its address: eth_requestAccounts for an Ethereum-style wallet (MetaMask,
+   Coinbase Wallet, Rabby and the rest), connect() for a Solana one. Either hands over addresses only — no signature
+   is asked for, and nothing could be signed from here. */
+async function cxWalletFromBrowser(host, kind) {
+  let got = [];
+  try {
+    if (kind === "eth" && window.ethereum) got = await window.ethereum.request({ method: "eth_requestAccounts" });
+    else if (kind === "sol" && window.solana) {
+      const r = await window.solana.connect();
+      const pk = (r && r.publicKey) || window.solana.publicKey;
+      got = pk ? [pk.toString()] : [];
+    }
+  } catch (e) { got = []; }
+  const why = (Array.isArray(got) ? got : []).slice(0, CX_WALLET_MAX).map((a) => cxAddWallet(String(a)));
+  cxWalletSay(host, why.includes("") ? "" : why[0] || "Your wallet did not share an address.");
+  cxWalletsPaint(host);
+  cxWalletsLoad(host);
 }
 
 function cxToggleWatch(id) {
@@ -579,7 +833,7 @@ function cxRows(d) {
 }
 
 function cxTableHTML(d) {
-  if (CX.tab === "watch") return cxPortfolioHTML(d) + cxTableRowsHTML(d);
+  if (CX.tab === "watch") return cxPortfolioHTML(d) + cxWalletsHTML(d) + cxTableRowsHTML(d);
   return cxTableRowsHTML(d);
 }
 
@@ -1065,6 +1319,7 @@ const CX_GUIDE = [
     ["Compare", "Up to four coins as one line each, all starting at 100 where the span starts, with each one’s return, volatility and worst fall over the span, and how closely each pair’s daily moves went together."],
     ["Sectors and networks", "Under the heatmap: each of CoinGecko’s groups among the list’s coins, with its move over a day, a week and a month. A group’s move is its total market cap’s, so its biggest coins count the most — the way the market itself moves. Tap a group for its coins."],
     ["Your holdings", "Enter what you hold and what you paid on a coin’s page; the Watchlist adds it up at today’s prices — worth, the day’s move and the gain or loss. Kept in this browser only; nothing is sent to the site."],
+    ["Your wallets (members)", "On the Watchlist: add a Bitcoin, Ethereum-style or Solana wallet by its public address — pasted, or shared by your browser wallet — and see what it holds at today’s prices. An Ethereum-style address is read on Ethereum, Base, Arbitrum, Optimism and Polygon at once. Read-only: an address shows what a wallet holds and can move nothing; the site never asks for a signature or a recovery phrase. Tokens no explorer prices are listed apart — most are unsolicited airdrops."],
     ["Buying a little at a time", "On each coin’s page: the same dollars every week or month from a year or more back, each buy at that day’s close — what it cost, what it bought and what it is worth now, against spending it all on the first day. Steady buying averages the price paid; it does not promise a better result than buying at once, and the card shows which did better over the span chosen."],
   ]],
   ["The chart", [
@@ -1791,9 +2046,29 @@ function cxWireMarket(host) {
     table.innerHTML = cxListHTML(CX.board);
     if (CX.tab === "heatmap") cxDrawHeatmap(table.querySelector("[data-cx-heat]"), CX.board);
     if (CX.tab === "compare") cxDrawCompare(table, CX.board);
+    if (CX.tab === "watch") cxWalletsLoad(table);
   };
   if (CX.tab === "heatmap") cxDrawHeatmap(table && table.querySelector("[data-cx-heat]"), CX.board);
   if (CX.tab === "compare" && table) cxDrawCompare(table, CX.board);
+  if (CX.tab === "watch" && table) cxWalletsLoad(table);
+  // The wallets card's form: an address typed or pasted is added and read; the draft outlives the list's redraws.
+  if (table) table.addEventListener("submit", (ev) => {
+    const form = ev.target.closest("[data-cx-wal-form]");
+    if (!form) return;
+    ev.preventDefault();
+    const input = form.querySelector('input[name="address"]');
+    const why = cxAddWallet(input ? input.value : "");
+    cxWalletSay(table, why);
+    if (!why) {
+      CX.walDraft = "";
+      if (input) input.value = "";
+    }
+    cxWalletsPaint(table);
+    cxWalletsLoad(table);
+  });
+  if (table) table.addEventListener("input", (ev) => {
+    if (ev.target.closest("[data-cx-wal-form]")) CX.walDraft = String(ev.target.value || "").slice(0, 120);
+  });
   // Compare's own controls live inside the panel, which is redrawn: listen on the panel's host instead.
   if (table) table.addEventListener("change", (ev) => {
     const pick = ev.target.closest("[data-cx-cmp]");
@@ -1838,6 +2113,24 @@ function cxWireMarket(host) {
       star.classList.toggle("on", on);
       star.setAttribute("aria-pressed", String(on));
       if (CX.tab === "watch") redraw();
+      return;
+    }
+    // The wallets card: remove one, read one again, or ask the reader's own browser wallet for its address.
+    const walRm = ev.target.closest("[data-cx-wal-rm]");
+    if (walRm) {
+      cxRemoveWallet(walRm.dataset.cxWalRm);
+      cxWalletsPaint(table);
+      return;
+    }
+    const walAgain = ev.target.closest("[data-cx-wal-again]");
+    if (walAgain) {
+      Reflect.deleteProperty(CX.wal, walAgain.dataset.cxWalAgain);
+      cxWalletsLoad(table);
+      return;
+    }
+    const walFrom = ev.target.closest("[data-cx-wal-from]");
+    if (walFrom) {
+      cxWalletFromBrowser(table, walFrom.dataset.cxWalFrom);
       return;
     }
     const sort = ev.target.closest("[data-cx-sort]");

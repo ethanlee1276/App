@@ -1118,6 +1118,126 @@ process.stdout.write(JSON.stringify({{ all, late, holes, long, z, none, card, st
     assert got["monthly"]["buys"] == 5, got["monthly"]
 
 
+def test_a_wallet_is_valued_from_the_list_and_the_explorer_never_by_a_symbol():
+    """Your wallets (members'): a chain's own coin at the list's price (the explorer's where the list has none), a
+    token at the explorer's price or none — never by its symbol, since spam borrows real ones — the unpriced folded
+    and escaped, a network that did not answer named; the address POSTed, never put in a URL; a wallet that failed
+    waits for its Try again; the saved list in this browser, folded by case, eight at most; a free reader sees the
+    lock."""
+    if not shutil.which("node"):
+        return
+    evm = "0x52908400098527886E0F7030069857D2E4169EE7"
+    btc, sol = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM"
+    coins = [{"id": "bitcoin", "sym": "BTC", "name": "Bitcoin", "kind": "coin", "rank": 1, "price": 50000.0},
+             {"id": "ethereum", "sym": "ETH", "name": "Ethereum", "kind": "coin", "rank": 2, "price": 3000.0},
+             {"id": "solana", "sym": "SOL", "name": "Solana", "kind": "coin", "rank": 5, "price": 100.0},
+             {"id": "usd-coin", "sym": "USDC", "name": "USDC", "kind": "stable", "rank": 6, "price": 1.0}]
+    a = lambda net, sym, name, amount, usd, native=False, contract=None, **k: dict(
+        net=net, sym=sym, name=name, amount=amount, usd=usd, native=native, contract=contract, **k)
+    reads = {
+        evm.lower(): {"chain": "evm", "missing": ["arbitrum"], "assets": [
+            a("ethereum", "ETH", "Ether", 2, 2900.0, True), a("base", "ETH", "Ether on Base", 0.5, None, True),
+            a("polygon", "POL", "Polygon", 100, 0.5, True),
+            a("ethereum", "USDC", "USD Coin", 250, 1.0, contract="0xa0b8"),
+            a("ethereum", "USDC", "Visit <b>claim</b> now", 1e12, None, contract="0xbad"),
+            a("ethereum", "ZERO", "Empty", 0, 5.0, contract="0x0")]},
+        btc: {"chain": "btc", "missing": [], "assets": [a("bitcoin", "BTC", "Bitcoin", 0.5, None, True, pending=0.1)]},
+        sol: {"chain": "sol", "missing": [], "assets": [
+            a("solana", "SOL", "Solana", 3, None, True),
+            a("solana", "SOL", "Wrapped SOL", 1, None, contract="So11111111111111111111111111111111111111112"),
+            a("solana", "USDC", "USD Coin", 10, 1.0, contract="EPjF"),
+            a("solana", "7xKX…", "Token 7xKX…gAsU", 4, None, contract="7xKXtg2C")]},
+    }
+    got = _run(f"""const mem = {{}};
+Object.defineProperty(globalThis, "localStorage", {{ configurable: true, writable: true,
+  value: {{ getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => {{ mem[k] = String(v); }} }} }});
+const d = {{ coins: {json.dumps(coins)} }}, reads = {json.dumps(reads)};
+const asked = [];
+let answer = (addr) => ({{ ok: true, status: 200, json: async () => reads[addr] }});
+globalThis.fetch = async (url, opts) => {{ asked.push({{ url, method: opts.method, body: opts.body }});
+  return answer(JSON.parse(opts.body).address); }};
+(async () => {{
+  const out = {{}};
+  out.value = cxWalletValue(reads[{json.dumps(evm.lower())}], d.coins);
+  out.bad = cxAddWallet("0x123");
+  out.add1 = cxAddWallet({json.dumps(evm)});
+  out.dupe = cxAddWallet({json.dumps(evm.lower())});
+  out.add2 = cxAddWallet("  " + {json.dumps(btc.upper())} + " ");
+  out.add3 = cxAddWallet({json.dumps(sol)});
+  out.saved = JSON.parse(mem.qb_cx_wallets);
+  out.empty = cxWalletListHTML(d);
+  out.pending = cxWalletHTML({json.dumps(evm.lower())}, {{ state: "reading" }}, d.coins);
+  for (const addr of out.saved) await cxReadWallet(addr);
+  out.states = out.saved.map((x) => CX.wal[x].state);
+  out.list = cxWalletListHTML(d);
+  out.card = cxWalletsHTML(d);
+  CX.tab = "watch";
+  out.watch = cxTableHTML(d);
+  out.locked = cxWalletsHTML({{ coins: d.coins, locked: {{ reads: true }} }});
+  for (const [code, want] of [[503, "busy"], [402, "locked"], [401, "locked"], [400, "bad"], [500, "failed"]]) {{
+    answer = () => ({{ ok: false, status: code, json: async () => ({{}}) }});
+    await cxReadWallet({json.dumps(sol)});
+    out["s" + code] = CX.wal[{json.dumps(sol)}].state === want;
+  }}
+  answer = () => {{ throw new Error("offline"); }};
+  await cxReadWallet({json.dumps(sol)});
+  out.thrown = CX.wal[{json.dumps(sol)}].state;
+  out.busyHTML = cxWalletHTML({json.dumps(sol)}, {{ state: "busy" }}, d.coins);
+  out.due = [cxWalletDue(undefined), cxWalletDue({{ state: "busy", at: 0 }}), cxWalletDue({{ state: "failed", at: 0 }}),
+    cxWalletDue({{ state: "ok", at: Date.now() }}), cxWalletDue({{ state: "ok", at: Date.now() - 121000 }})];
+  out.asked = asked;
+  cxRemoveWallet({json.dumps(sol)});
+  out.afterRm = JSON.parse(mem.qb_cx_wallets);
+  out.gone = {json.dumps(sol)} in CX.wal;
+  for (let i = 0; i < 6; i++) cxAddWallet("0x" + String(i + 1).repeat(40));
+  out.full = cxAddWallet("0x" + "a".repeat(40));
+  out.count = JSON.parse(mem.qb_cx_wallets).length;
+  mem.qb_cx_wallets = JSON.stringify(["junk", {json.dumps(btc)}, 5]);
+  out.filtered = cxWallets();
+  CX.walList = undefined;
+  mem.qb_cx_wallets = "not json";
+  out.corrupt = cxWallets();
+  out.guide = cxGuideHTML();
+  process.stdout.write(JSON.stringify(out));
+}})();""")
+    v = got["value"]
+    # The list's ETH price ($3,000) over the explorer's ($2,900); Base's ETH the same coin; POL off the list, so the
+    # explorer's $0.50; the real USDC at its explorer price; the spam "USDC" and the empty row never priced.
+    assert [(r["net"], r["sym"], r["worth"]) for r in v["priced"]] == [
+        ("ethereum", "ETH", 6000), ("base", "ETH", 1500), ("ethereum", "USDC", 250), ("polygon", "POL", 50)], v
+    assert v["total"] == 7800 and [r["name"] for r in v["unpriced"]] == ["Visit <b>claim</b> now"]
+    assert v["missing"] == ["arbitrum"] and abs(sum(r["share"] for r in v["priced"]) - 1) < 1e-9
+    assert got["bad"] == "That is not a Bitcoin, Ethereum-style or Solana address."
+    assert got["add1"] == "" and got["dupe"] == "That wallet is already on your list." and got["add2"] == ""
+    assert got["saved"] == [evm.lower(), btc, sol]                               # folded by case, trimmed
+    assert "Add a Bitcoin, Ethereum-style or Solana address" not in got["empty"]  # three saved: no empty word
+    assert "Reading the chain…" in got["pending"] and "data-cx-wal-again" not in got["pending"]
+    assert got["states"] == ["ok", "ok", "ok"]
+    for k in ("list", "card", "watch", "busyHTML", "locked"):
+        _clean(got[k], k)
+    lst = got["list"]
+    # 7,800 + 0.5 BTC at the list's 50,000 + Solana's 3 SOL, 1 wrapped SOL at the list's 100 and 10 USDC = 33,210.
+    assert "All 3 wallets" in lst and "<b>$33,210</b>" in lst and "<b class=\"cx-wal-worth\">$410.00</b>" in lst
+    assert "Visit &lt;b&gt;claim&lt;/b&gt; now" in lst and "<b>claim</b>" not in lst and "1T" in lst
+    assert "2 tokens without a price" not in lst and "1 token\n      without a price" in lst
+    assert "Arbitrum did not answer just now;\n      its coins are not counted." in lst
+    assert "incl. 0.1 pending" in lst and 'href="#crypto/ethereum"' in lst and 'href="#crypto/usd-coin"' not in lst
+    assert lst.count('data-cx-wal-rm="') == 3 and "0x5290…9ee7" in lst
+    card = got["card"]
+    assert "data-cx-wal-form" in card and "never a signature, a transaction or your recovery" in card
+    assert "data-cx-wal-from" not in card                                          # no browser wallet here
+    assert "data-cx-wal-form" in got["watch"] and "member-lock" in got["locked"] and "data-cx-wal-form" not in got["locked"]
+    assert all(got["s" + str(c)] for c in (503, 402, 401, 400, 500)) and got["thrown"] == "failed"
+    assert "data-cx-wal-again" in got["busyHTML"]
+    assert got["due"] == [True, False, False, False, True]                         # a failure waits for Try again
+    assert got["asked"] and all(q["url"] == "/api/crypto/wallet" and q["method"] == "POST" for q in got["asked"])
+    assert all(json.loads(q["body"])["address"] in reads for q in got["asked"][:3])
+    assert got["afterRm"] == [evm.lower(), btc] and got["gone"] is False
+    assert got["full"] == "Up to 8 wallets; remove one to add another." and got["count"] == 8
+    assert got["filtered"] == [btc] and got["corrupt"] == []
+    assert "Your wallets (members)" in got["guide"]
+
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0
