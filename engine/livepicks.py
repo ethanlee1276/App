@@ -129,7 +129,11 @@ def market_label(market: str, sport: str | None = None) -> str:
     m = str(market or "")
     if m == "spread" and sport == "mlb":
         return "Run Line"
-    return MARKET_LABELS.get(m) or TRACKER_LABELS.get(m) or m
+    # …and then the site's one vocabulary (engine/markets), which names what the basketball and hockey journals keep
+    # (`pts`, `fg3m`, `sog`). The owner's Live tab, 14 December: "Alex Sarr OVER 0.5 fg3m", a started game's row
+    # whose board object had gone, so its label came from here, and here knew "threes" but not the journal's key.
+    from .markets import WORDS
+    return MARKET_LABELS.get(m) or TRACKER_LABELS.get(m) or WORDS.get(m) or m
 
 
 def _live_prob(bet, market, side, line, current, game, live, progress,
