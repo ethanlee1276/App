@@ -74,6 +74,8 @@ SHIP_DAYS = 730
 READ_DAYS = 1000
 #: Coins whose daily parts (board, long view, outlook, report) may be worked out in one run; the rest wait a run.
 PARTS_BUDGET = 125
+#: A coin's parts are worked out again when its history grows by this many days (a backfilled page is 300).
+PARTS_STEP = 250
 #: Category answers and search-index pages asked for per run, and how long each is kept.
 CAT_BUDGET = 2
 INDEX_BUDGET = 1
@@ -428,8 +430,11 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
     due = []
     for c in coins:
         rows = complete((stores.get(c["id"]) or {}).get("rows") or [], now)
-        if rows and (parts.get(c["id"]) or {}).get("day") != rows[-1][0]:
-            due.append(((parts.get(c["id"]) or {}).get("day") or 0, c, rows))
+        held = parts.get(c["id"]) or {}
+        # Due on a new day, and when older history has come in since (a backfilled page): the 200-week average and
+        # the cycles need the whole history, and a coin's first day would otherwise wait a day for them.
+        if rows and (held.get("day") != rows[-1][0] or held.get("n") != len(rows) // PARTS_STEP):
+            due.append((held.get("day") or 0, c, rows))
     due.sort(key=lambda x: x[0])
     changed = False
     for _, c, rows in due[:PARTS_BUDGET]:
@@ -438,15 +443,26 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
         recent = rows[-READ_DAYS:]
         if kinds.get(cid) != "coin":
             # A dollar coin or a wrapped copy: no board, no outlook, no report — its chart is the whole story.
-            parts[cid] = {"day": rows[-1][0], "tech": None, "cycle": None, "outlook": None, "report": None}
+            parts[cid] = {"day": rows[-1][0], "n": len(rows) // PARTS_STEP, "tech": None, "cycle": None,
+                          "outlook": None, "report": None}
             changed = True
             continue
         tech = T.summary(recent)
         cyc = Y.cycle(rows, cid)
         outlook = tables.outlook(recent, regime) if tables is not None else None
-        yesterday = (prev.get("report") or {}).get("snap") if prev.get("day") == rows[-1][0] - C.DAY else None
+        # Yesterday's report, when the days follow on — or today's own, when this is the same day reworked on a
+        # longer history (its "since yesterday" stays yesterday's).
+        if prev.get("day") == rows[-1][0] - C.DAY:
+            yesterday = (prev.get("report") or {}).get("snap")
+        elif prev.get("day") == rows[-1][0]:
+            yesterday = (prev.get("report") or {}).get("yesterday")
+        else:
+            yesterday = None
         rep = P.report(c, reads.get(cid), tech, cyc, outlook, record, market, yesterday)
-        parts[cid] = {"day": rows[-1][0], "tech": tech, "cycle": cyc, "outlook": outlook, "report": rep}
+        if rep is not None:
+            rep["yesterday"] = yesterday
+        parts[cid] = {"day": rows[-1][0], "n": len(rows) // PARTS_STEP, "tech": tech, "cycle": cyc,
+                      "outlook": outlook, "report": rep}
         changed = True
     listed = {c["id"] for c in coins}
     for cid in [k for k in parts if k not in listed]:

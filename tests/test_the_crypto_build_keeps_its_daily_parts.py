@@ -9,8 +9,8 @@ What is held here, offline, with CoinGecko's answers as fixtures:
     with no coin twice;
   * weeks run Monday to Sunday, and a coin with closes only keeps no invented open, high or low;
   * history that stopped at the old 900-day cap goes on back once the cap is raised;
-  * a coin's board, long view, outlook and report are worked out once per new day, not every run, and each
-    outlook is logged once per candle it read;
+  * a coin's board, long view, outlook and report are worked out once per new day and when backfilled history
+    arrives, not every run, and each outlook is logged once per candle it read;
   * the altcoin season index is the list's own coins against Bitcoin over 90 clean days.
 """
 
@@ -174,7 +174,8 @@ def test_the_daily_parts_are_worked_out_once_per_new_day_and_logged_once():
         market = B.market_context(coins, stores, kinds, {"fng": [{"t": 1, "value": 40, "label": "Fear"}]}, now)
         assert market["fng"] == {"value": 40, "label": "Fear"} and "btc_up" in market
         parts = B.daily_parts(coins, stores, kinds, reads, tables, rec, market, now)
-        assert parts["tether"] == {"day": today - DAY, "tech": None, "cycle": None, "outlook": None, "report": None}
+        assert parts["tether"] == {"day": today - DAY, "n": 400 // B.PARTS_STEP, "tech": None, "cycle": None,
+                                   "outlook": None, "report": None}
         assert parts["bitcoin"]["tech"]["label"] and parts["bitcoin"]["outlook"]["h"]["7"]["p"] > 0
         assert parts["bitcoin"]["report"]["date"] == B.dt.datetime.utcfromtimestamp(today).strftime("%Y-%m-%d")
         state = {}
@@ -193,6 +194,14 @@ def test_the_daily_parts_are_worked_out_once_per_new_day_and_logged_once():
         parts3 = B.daily_parts(coins, nxt, kinds, reads, tables, rec, market, now + DAY)
         assert parts3["bitcoin"]["day"] == today and parts3["bitcoin"]["report"]["changed"]
         assert B.log_and_grade(parts3, nxt, now + DAY, state)["logged"] == 4
+        # Older history backfilled the same day: worked out again (the long view needs it), and "since yesterday"
+        # still speaks of yesterday's report, not of this morning's first pass.
+        longer = dict(nxt, bitcoin={"rows": _rows(300, 0.0, nxt["bitcoin"]["rows"][0][0], seed=9) + nxt["bitcoin"]["rows"]})
+        first_changed = parts3["bitcoin"]["report"]["changed"]
+        parts4 = B.daily_parts(coins, longer, kinds, reads, tables, rec, market, now + DAY + 300)
+        assert parts4["bitcoin"]["n"] == len(longer["bitcoin"]["rows"]) // B.PARTS_STEP != parts3["bitcoin"]["n"]
+        assert parts4["bitcoin"]["cycle"]["days"] == parts3["bitcoin"]["cycle"]["days"] + 300
+        assert parts4["bitcoin"]["report"]["changed"] == first_changed
         # A coin off the list leaves the parts with it.
         assert set(B.daily_parts(coins[:1], nxt, kinds, reads, tables, rec, market, now + DAY)) == {"bitcoin"}
 
