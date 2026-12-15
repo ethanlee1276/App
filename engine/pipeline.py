@@ -1780,6 +1780,9 @@ def _game_to_dict(g, results: list[dict] | None = None) -> dict:
             # MET Norway's forecast for a game abroad, credited on the page
             # (engine/sources/metno); absent for every other reading.
             **({"source": w.source} if getattr(w, "source", "") else {}),
+            # How hard (15 December 2026): the game's hardest hour of rain and strongest gust, where read.
+            **({"precip_in": w.precip_in} if getattr(w, "precip_in", None) is not None else {}),
+            **({"gust_mph": w.gust_mph} if getattr(w, "gust_mph", None) is not None else {}),
         },
         # §5.1's encoding contract, computed rather than assumed.
         "conditions": _conditions(g, results),

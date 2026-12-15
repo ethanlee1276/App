@@ -183,6 +183,13 @@ class Weather:
     #: Whose forecast it is when not the boards' usual one: "met-norway"
     #: for a game abroad (engine/sources/metno), credited on the page.
     source: str = ""
+    #: HOW HARD, NOT ONLY HOW LIKELY (15 December 2026; the owner: "seeing
+    #: how hard it's actually raining or wind"). The forecast's liquid
+    #: precipitation over the kickoff hour in inches, and its strongest
+    #: gust in mph; None where the source gave none. Shown on the game's
+    #: report; a heavy rate makes a wet game harsh (engine/weather.harsh).
+    precip_in: float | None = None
+    gust_mph: float | None = None
 
 
 @dataclass

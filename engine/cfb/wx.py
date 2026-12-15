@@ -38,6 +38,25 @@ import datetime as _dt
 
 VENUES_TTL = 30 * 24 * 3600      # stadiums do not move
 FORECAST_TTL = 3 * 3600
+#: FRESHER NEAR KICKOFF (15 December 2026). A pick posts 75 to 90 minutes before kickoff, and a forecast read three
+#: hours before that is the one it was made on. Within NEAR_KICKOFF_S of kickoff the forecast is read again after
+#: NEAR_TTL.
+NEAR_KICKOFF_S = 6 * 3600
+NEAR_TTL = 45 * 60
+#: The game's first hours read for the hardest rain and the strongest gust (`pick_hour`): kickoff's and the next two.
+GAME_HOURS = 3
+
+
+def ttl_for(kickoff_iso: str, now=None) -> int:
+    """How long a forecast for this kickoff may be kept: NEAR_TTL within NEAR_KICKOFF_S of it, else FORECAST_TTL."""
+    try:
+        ko = _dt.datetime.fromisoformat(str(kickoff_iso).replace("Z", "+00:00"))
+        if ko.tzinfo is None:
+            ko = ko.replace(tzinfo=_dt.timezone.utc)
+        now = now or _dt.datetime.now(_dt.timezone.utc)
+        return NEAR_TTL if -3600 <= (ko - now).total_seconds() <= NEAR_KICKOFF_S else FORECAST_TTL
+    except (TypeError, ValueError):
+        return FORECAST_TTL
 
 #: Eight-way compass from a bearing, for the card's "12mph NW".
 _COMPASS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
@@ -74,7 +93,7 @@ def venue_index(rows: list) -> dict:
     return out
 
 
-def fetch_forecast(lat: float, lon: float, date: str) -> dict:
+def fetch_forecast(lat: float, lon: float, date: str, ttl: int = FORECAST_TTL) -> dict:
     """The hourly board for one place and day, from the source the boards
     read (`engine.sources.nws.source`, 2026-11-06): the National Weather
     Service's (US venues; public domain, commercial use allowed), or
@@ -83,16 +102,17 @@ def fetch_forecast(lat: float, lon: float, date: str) -> dict:
     reading comes through here too (`engine.nflwx`)."""
     from ..sources import nws
     if nws.source() == "nws":
-        return nws.forecast(lat, lon, ttl=FORECAST_TTL)
+        return nws.forecast(lat, lon, ttl=ttl)
     from ..sources.fetch import fetch_json
+    # The rain amount and the gusts beside the chance and the wind (15 December 2026): how hard, not only how likely.
     url = ("https://api.open-meteo.com/v1/forecast"
            f"?latitude={lat:.4f}&longitude={lon:.4f}"
            "&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,"
-           "precipitation_probability"
-           "&temperature_unit=fahrenheit&wind_speed_unit=mph"
+           "precipitation_probability,precipitation,wind_gusts_10m"
+           "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch"
            f"&timezone=UTC&start_date={date}&end_date={date}")
     return fetch_json(url, f"cfb_wx_{lat:.2f}_{lon:.2f}_{date}.json",
-                      ttl=FORECAST_TTL)
+                      ttl=ttl)
 
 
 def nearest_hour(payload: dict, kickoff_iso: str) -> int | None:
@@ -158,6 +178,15 @@ def pick_hour(payload: dict, kickoff_iso: str) -> dict | None:
         "precip_chance": round(float(col("precipitation_probability") or 0)
                                / 100.0, 2),
     }
+    # HOW HARD (15 December 2026): the hardest hour of rain and the strongest gust over the game's first GAME_HOURS,
+    # where the source gives them (Open-Meteo's own columns; the NWS's grid data, engine/sources/nws.grid_extras).
+    for key, name, nd in (("precipitation", "precip_in", 2), ("wind_gusts_10m", "gust_mph", 0)):
+        vals = [v for v in (hourly.get(key) or [])[best:best + GAME_HOURS] if v is not None]
+        try:
+            if vals:
+                out[name] = round(max(float(v) for v in vals), nd) if nd else int(round(max(float(v) for v in vals)))
+        except (TypeError, ValueError):
+            pass
     # A reading from MET Norway (a venue abroad, engine/sources/metno) says
     # so, for its credit on the page; every other reading is as it was.
     if (payload or {}).get("source") == "met-norway":
@@ -175,7 +204,7 @@ def attach(games: list, vidx: dict, forecast=None) -> int:
     from ..sources.cfbdata import name_key
 
     def _default(lat, lon, date, kickoff):
-        return pick_hour(fetch_forecast(lat, lon, date), kickoff)
+        return pick_hour(fetch_forecast(lat, lon, date, ttl=ttl_for(kickoff)), kickoff)
 
     fc = forecast or _default
     stamped = 0

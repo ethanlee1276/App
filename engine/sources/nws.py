@@ -140,25 +140,98 @@ def _get(url: str, cache_name: str, ttl: int):
     return fetch_json(url, cache_name, ttl=ttl, user_agent=USER_AGENT)
 
 
-def forecast_url(lat: float, lon: float, fetch=None) -> str | None:
-    """The hourly forecast's address for a place, from the points lookup;
-    None outside the US or when the lookup will not answer."""
+def _points(lat: float, lon: float, fetch=None) -> dict:
+    """The points lookup's properties for a place; {} outside the US or when it will not answer."""
     get = fetch or _get
     try:
         pt = get(POINTS_URL.format(lat=lat, lon=lon), f"nws_grid_{lat:.4f}_{lon:.4f}.json", GRID_TTL)
     except Exception:                                     # noqa: BLE001
+        return {}
+    return (pt or {}).get("properties") or {}
+
+
+def forecast_url(lat: float, lon: float, fetch=None) -> str | None:
+    """The hourly forecast's address for a place, from the points lookup;
+    None outside the US or when the lookup will not answer."""
+    return _points(lat, lon, fetch=fetch).get("forecastHourly") or None
+
+
+#: HOW HARD IT WILL RAIN, AND THE GUSTS (15 December 2026; the owner: "seeing how hard it's actually raining or
+#: wind"). The hourly forecast says how LIKELY rain is and the sustained wind, never how much rain or how hard it
+#: gusts; the same grid's raw data does: ``quantitativePrecipitation`` (millimetres over each of its periods, mostly
+#: six hours) and ``windGust`` (km/h), each value over an ISO 8601 interval ("2026-12-14T18:00:00+00:00/PT6H").
+#: Read into the hourly table's own columns, in the boards' units: ``precipitation`` (inches in the hour, a period's
+#: amount spread evenly over its hours) and ``wind_gusts_10m`` (mph), as Open-Meteo's own carry them. A six-hour
+#: amount spread evenly reads a downpour's hardest hour lower than Open-Meteo's hour-by-hour amount does.
+MM_PER_IN = 25.4
+KMH_PER_MPH = 1.609344
+_DURATION = re.compile(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$")
+
+
+def _interval(valid: str):
+    """(start as a UTC datetime, hours) from an ISO 8601 interval; None when unreadable."""
+    try:
+        start, dur = str(valid).split("/", 1)
+        t = _dt.datetime.fromisoformat(start.replace("Z", "+00:00"))
+        m = _DURATION.match(dur)
+        if t.tzinfo is None or not m:
+            return None
+        hours = int(m.group(1) or 0) * 24 + int(m.group(2) or 0) + (1 if int(m.group(3) or 0) >= 30 else 0)
+        return (t.astimezone(_dt.timezone.utc), max(1, hours))
+    except (ValueError, AttributeError):
         return None
-    url = ((pt or {}).get("properties") or {}).get("forecastHourly") or ""
-    return url or None
+
+
+def grid_extras(payload: dict) -> dict:
+    """{UTC hour "YYYY-MM-DDTHH:MM": {"precipitation": inches, "wind_gusts_10m": mph}} from a grid's raw data.
+    Pure. A value with no reading is left out."""
+    props = (payload or {}).get("properties") or {}
+    out: dict = {}
+    for field, col in (("quantitativePrecipitation", "precipitation"), ("windGust", "wind_gusts_10m")):
+        layer = props.get(field) or {}
+        unit = str(layer.get("uom") or "")
+        for v in layer.get("values") or []:
+            iv = _interval((v or {}).get("validTime"))
+            val = (v or {}).get("value")
+            if iv is None or val is None:
+                continue
+            try:
+                val = float(val)
+            except (TypeError, ValueError):
+                continue
+            start, hours = iv
+            if col == "precipitation":
+                each = (val / MM_PER_IN if "mm" in unit or not unit else val) / hours
+            else:
+                each = val / KMH_PER_MPH if "km_h" in unit or not unit else val
+            for h in range(hours):
+                at = (start + _dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M")
+                out.setdefault(at, {})[col] = round(each, 3) if col == "precipitation" else round(each, 1)
+    return out
+
+
+def with_extras(table: dict, extras: dict) -> dict:
+    """The hourly table with the grid's rain amount and gusts beside its hours (`grid_extras`); unchanged when the
+    grid gave neither."""
+    hourly = (table or {}).get("hourly") or {}
+    times = hourly.get("time") or []
+    if not extras or not times:
+        return table
+    for col in ("precipitation", "wind_gusts_10m"):
+        hourly[col] = [(extras.get(t) or {}).get(col) for t in times]
+    return table
 
 
 def forecast(lat: float, lon: float, ttl: int = 3 * 3600, fetch=None) -> dict:
     """The next six and a half days at one place, hour by hour, as
-    Open-Meteo's hourly table (`hourly_table`). An empty table when the NWS
-    has no forecast for the place: the reader then finds no hour near
-    kickoff, which is the miss every weather reader already handles."""
+    Open-Meteo's hourly table (`hourly_table`), with the grid's rain amount
+    and gusts beside it where the NWS names its grid data (`grid_extras`).
+    An empty table when the NWS has no forecast for the place: the reader
+    then finds no hour near kickoff, which is the miss every weather reader
+    already handles."""
     get = fetch or _get
-    url = forecast_url(lat, lon, fetch=get)
+    props = _points(lat, lon, fetch=get)
+    url = props.get("forecastHourly") or None
     if not url:
         # NOT A US PLACE (or the NWS will not say where it is): MET Norway's
         # forecast, credited (`engine.sources.metno`). A caller that handed
@@ -168,7 +241,14 @@ def forecast(lat: float, lon: float, ttl: int = 3 * 3600, fetch=None) -> dict:
         payload = get(url, f"nws_hourly_{lat:.4f}_{lon:.4f}.json", ttl)
     except Exception:                                     # noqa: BLE001
         return {"hourly": {}, "source": "nws"}
-    return hourly_table(payload)
+    table = hourly_table(payload)
+    grid = props.get("forecastGridData") or ""
+    if grid:
+        try:
+            table = with_extras(table, grid_extras(get(grid, f"nws_griddata_{lat:.4f}_{lon:.4f}.json", ttl)))
+        except Exception:                                 # noqa: BLE001 — the amounts are extra: a miss keeps the hour
+            pass
+    return table
 
 
 def _abroad(lat: float, lon: float, ttl: int, injected: bool = False) -> dict:

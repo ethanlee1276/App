@@ -3341,8 +3341,16 @@ def sec_weather(c: Ctx) -> dict | None:
         # A forecast only: the build's placeholder (measured False) and
         # today's conditions are never the game's (engine/weather, #92).
         bits = _air_words(w)
+        if _f(w.get("gust_mph")) is not None and _f(w.get("wind_mph")) is not None \
+                and float(w["gust_mph"]) >= float(w["wind_mph"]) + 5:
+            bits.append(f"gusts to {_num(w['gust_mph'], 0)} mph")
         if _f(w.get("precip_chance")) is not None and w["precip_chance"] > 0:
             bits.append(f"{_pct(w['precip_chance'])} chance of rain")
+        if _f(w.get("precip_in")) is not None and float(w["precip_in"]) >= 0.01:
+            # how hard (15 December 2026): the game's hardest hour, in the words the National Weather Service uses
+            amt = float(w["precip_in"])
+            how = "heavy" if amt >= 0.30 else "moderate" if amt >= 0.10 else "light"
+            bits.append(f"{how} at its hardest, about {amt:.2f} in. an hour")
         if w.get("snow"):
             bits.append("snow")
         elif w.get("rain"):

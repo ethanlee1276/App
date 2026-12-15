@@ -81,8 +81,8 @@ FREEZING_F = 32.0
 
 
 def _default_forecast(lat, lon, date, kickoff):
-    from .cfb.wx import fetch_forecast, pick_hour
-    return pick_hour(fetch_forecast(lat, lon, date), kickoff)
+    from .cfb.wx import fetch_forecast, pick_hour, ttl_for
+    return pick_hour(fetch_forecast(lat, lon, date, ttl=ttl_for(kickoff)), kickoff)
 
 
 def utc_day(instant: str) -> str:
@@ -235,6 +235,9 @@ def attach(games, forecast=None) -> int:
             measured=True,
             forecast=True,
             source=str(got.get("source") or ""),
+            # how hard: the game's hardest hour of rain (inches) and its strongest gust (mph), where read
+            precip_in=got.get("precip_in"),
+            gust_mph=got.get("gust_mph"),
         )
         stamped += 1
     return stamped
