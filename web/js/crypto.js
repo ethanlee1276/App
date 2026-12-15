@@ -1026,7 +1026,39 @@ async function cxDrawHeatmap(el, d) {
 /* THE SIGNALS: the members' read, turned into a screener — the coins whose six signals all point one way, the fresh
    golden and death crosses, the coins that just crossed their 200-day average, and the stretched ones at either end
    of RSI. Every list is the same read the coin's own page gives, so a coin here says the same thing there. */
+/* THE MARKET'S MOOD (free): Alternative.me's Fear & Greed now against a day, a week, a month and a year ago, with
+   the feed's own label for each, and the year as a line between the fear (25) and greed (75) marks. */
+const CX_FNG_WORDS = { EF: "Extreme fear", F: "Fear", N: "Neutral", G: "Greed", EG: "Extreme greed" };
+
+function cxMoodHTML(d) {
+  const year = d.fng_year || [];
+  if (year.length < 2) return "";
+  const byDay = new Map(year.map((r) => [r[0], r]));
+  const last = year[year.length - 1];
+  const at = (back) => {
+    for (let k = 0; k <= 3; k += 1) {                  // the feed skips a day now and then: take the nearest before
+      const r = byDay.get(last[0] - back - k);
+      if (r) return r;
+    }
+    return null;
+  };
+  const cell = (label, r) => (r ? `<div class="cx-mood-c"><span>${label}</span><b class="${/G/.test(r[2]) ? "cx-up" : /F/.test(r[2]) ? "cx-down" : ""}">${r[1]}</b>
+    <small>${cxEsc(CX_FNG_WORDS[r[2]] || "")}</small></div>` : "");
+  const W = 600, H = 70;
+  const pts = year.map((r, i) => `${(i / (year.length - 1) * W).toFixed(1)},${(H - r[1] / 100 * H).toFixed(1)}`).join(" ");
+  const mark = (v) => `<line x1="0" x2="${W}" y1="${H - v / 100 * H}" y2="${H - v / 100 * H}" class="cx-mood-mark"/>`;
+  return `<div class="card cx-mood"><h3 class="cx-h3">The market’s mood <span class="cx-asof">Fear &amp; Greed, Alternative.me</span></h3>
+    <div class="cx-mood-row">${cell("Today", last)}${cell("Yesterday", at(1))}${cell("A week ago", at(7))}${cell("A month ago", at(30))}${cell("A year ago", at(365))}</div>
+    <svg class="cx-mood-line" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"
+      aria-label="The Fear and Greed index over the last ${year.length} days">${mark(25)}${mark(75)}<polyline points="${pts}"/></svg>
+    <p class="cx-note">Under the lower line is fear, over the upper one greed. Extreme fear has tended to come near lows and extreme greed near highs — but the mood can sit at an extreme for weeks.</p></div>`;
+}
+
 function cxSignalsHTML(d) {
+  return cxMoodHTML(d) + cxSignalListsHTML(d);
+}
+
+function cxSignalListsHTML(d) {
   const reads = d.reads || {};
   const ids = Object.keys(reads);
   if (!ids.length) {

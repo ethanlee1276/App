@@ -29,7 +29,8 @@ CG_FREE = "https://api.coingecko.com/api/v3"
 CG_PRO = "https://pro-api.coingecko.com/api/v3"
 CB_BASE = "https://api.exchange.coinbase.com"
 CP_BASE = "https://api.coinpaprika.com/v1"
-FNG_URL = "https://api.alternative.me/fng/?limit=31"
+#: A year and a bit of the index, daily: the page shows today's against a day, a week, a month and a year ago.
+FNG_URL = "https://api.alternative.me/fng/?limit=400"
 
 #: A coin id names a file under web/data/crypto/: CoinGecko's own ids are lower-case words and hyphens.
 ID_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,79}")

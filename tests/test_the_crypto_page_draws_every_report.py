@@ -325,6 +325,33 @@ process.stdout.write(JSON.stringify({{
     assert 'data-cx-ind="pl"' in got["btcBar"] and 'data-cx-ind="pl"' not in got["ethBar"]
 
 
+def test_the_markets_mood_reads_the_feeds_own_labels_a_day_a_week_a_month_and_a_year_back():
+    if not shutil.which("node"):
+        return
+    import crypto_build as B
+    labels = ["Extreme Fear", "Fear", "Neutral", "Greed", "Extreme Greed"]
+    day0 = 20000
+    feed = [{"t": (day0 + k) * DAY + 3600, "value": (k * 7) % 101, "label": labels[((k * 7) % 101) // 21]}
+            for k in range(400) if k != 399 - 7]          # the feed skipped the day a week back
+    feed.append({"t": (day0 + 399) * DAY + 7200, "value": 12, "label": "Extreme Fear"})   # a later reading that day
+    year = B.fng_year(feed)
+    # 399 days held (one skipped); the last 366 of them run from day 33; the day's later reading is the one kept.
+    assert len(year) == 366 and year[0][0] == day0 + 33 and year[-1] == [day0 + 399, 12, "EF"], (year[0], year[-1])
+    calls = f"""
+const d = {{ fng_year: {json.dumps(year)} }};
+process.stdout.write(JSON.stringify({{ mood: cxMoodHTML(d), none: cxMoodHTML({{}}),
+  locked: cxSignalsHTML({{ fng_year: d.fng_year, reads: {{}}, locked: {{ reads: 3 }} }}) }}));
+"""
+    got = _run(calls)
+    _clean(got["mood"], "mood")
+    by = {r[0]: r for r in year}
+    week_back = by.get(day0 + 399 - 8)                  # the skipped day's neighbour before it stands in
+    assert ">12</b>" in got["mood"] and "Extreme fear" in got["mood"]
+    assert f">{by[day0 + 398][1]}</b>" in got["mood"] and f">{week_back[1]}</b>" in got["mood"]
+    assert f">{by[day0 + 399 - 30][1]}</b>" in got["mood"] and f">{by[day0 + 399 - 365][1]}</b>" in got["mood"]
+    assert got["none"] == "" and "member-lock" in got["locked"] and "The market’s mood" in got["locked"]
+
+
 def test_the_log_scale_hugs_the_prices_shown():
     """A log axis left to itself runs from one power of ten to the next (10,000 to 1,000,000 for Bitcoin): the price
     sits in a band across the middle. The price axis is bounded to the prices shown; RSI keeps 0 to 100."""

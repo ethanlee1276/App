@@ -511,6 +511,23 @@ def log_and_grade(parts: dict, stores: dict, now: float, state: dict) -> dict:
     return live
 
 
+# --- the market's mood ---------------------------------------------------------------------------------------------
+FNG_CODES = {"Extreme Fear": "EF", "Fear": "F", "Neutral": "N", "Greed": "G", "Extreme Greed": "EG"}
+
+
+def fng_year(fng: list) -> list:
+    """The Fear & Greed index's last 366 days, compact for the list page: [[UTC day, value, the feed's own label as a
+    code (EF, F, N, G, EG)]], oldest first; one reading a day (the latest of the day)."""
+    by_day = {}
+    for r in fng:
+        try:
+            by_day[int(r["t"]) // C.DAY] = [int(r["value"]), FNG_CODES.get(r.get("label") or "", "")]
+        except (KeyError, TypeError, ValueError):
+            continue
+    days = sorted(by_day)[-366:]
+    return [[d] + by_day[d] for d in days]
+
+
 # --- on-chain and DeFi ---------------------------------------------------------------------------------------------
 def gather_onchain(state: dict, errors: dict, fetchers: dict | None = None) -> dict:
     """DefiLlama's chains, stablecoins and DEX volume, and mempool.space's Bitcoin network, each on its own and inside
@@ -840,7 +857,8 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
         "global": g,
         "market": market,
         "onchain": onchain,
-        "fng": side.get("fng") or [],
+        "fng": (side.get("fng") or [])[-31:],
+        "fng_year": fng_year(side.get("fng") or []),
         "coins": rows_out,
         "categories": [[label, kind, counts[label]] for label, kind, _ids in CATEGORIES if counts.get(label)],
         "trending": side.get("trending") or [],

@@ -1394,3 +1394,6 @@ possible ... the most advanced crypto guide and tool possible".
   axis's settings undid the bounds, so a log chart ran from one power of ten to the next with the price squeezed
   into the middle; a test now builds the chart's settings and checks them. The price axis labels whole dollars from
   $1,000 up.
+* The market's mood, at the top of Signals for everyone: the Fear & Greed index today against a day, a week, a month
+  and a year ago, each with the feed's own label, and the year as one line between the fear and greed marks. The
+  build now keeps a year and a bit of the index (Alternative.me's daily readings, one a day, compact on the board).
