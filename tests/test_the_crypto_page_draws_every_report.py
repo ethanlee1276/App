@@ -19,6 +19,7 @@ What is held here:
 from __future__ import annotations
 
 import json
+import re
 import math
 import random
 import shutil
@@ -700,6 +701,42 @@ process.stdout.write(JSON.stringify({{
     assert got["titles"] == ["Volume", "RSI 14"] and got["volLabels"] is False
     assert got["rsiLabels"] == ["", "30", "", "70", ""]
     assert got["mark"] == [last_close, got["down"], f"{last_close:.2f}"], got["mark"]
+
+
+def test_the_cards_lines_fill_draw_once_and_say_their_span():
+    """The cards at the top (the owner: "better graphics, better animations"): each line gets a soft fill under it with
+    its own gradient, draws in when the page first opens and not on every five-minute refresh, and takes the colour of
+    the seven-day move printed beside it; the day's move is labelled 24h. The list's hundred lines get neither. A
+    refresh flashes the prices that moved, and only those."""
+    if not shutil.which("node"):
+        return
+    coins = [{"id": "a", "name": "Alpha <b>", "sym": "AAA", "price": 2.0, "chg_24h": 2.5, "chg_7d": 4.0, "kind": "coin",
+              "spark": [10, 9, 8, 7, 6]},                       # a line that ends lower, beside a week that rose
+             {"id": "b", "name": "Beta", "sym": "BBB", "price": 3.0, "chg_24h": -1.0, "chg_7d": -2.0, "kind": "coin",
+              "spark": [1, 2, 3]}]
+    got = _run(f"""const coins = {json.dumps(coins)};
+CX.stripDrawn = false;
+const first = cxStripHTML("Today’s most traded", coins);
+CX.stripDrawn = true;
+const later = cxStripHTML("Today’s most traded", coins);
+const plain = cxSpark([1, 2, 3]), own = cxSpark([3, 2, 1], 120, 36, {{ area: true }}), forced = cxSpark([3, 2, 1], 120, 36, {{ up: true }});
+const moves = cxMoves(new Map([["a", 2.0], ["b", 3.5], ["c", 1.0], ["d", 0]]), [{{ id: "a", price: 2.0 }}, {{ id: "b", price: 3.0 }},
+  {{ id: "c", price: 1.25 }}, {{ id: "d", price: 5 }}, {{ id: "e", price: 1 }}]);
+process.stdout.write(JSON.stringify({{ first, later, plain, own, forced, moves }}));""")
+    first, later = got["first"], got["later"]
+    _clean(first, "cards")
+    ids = re.findall(r'<linearGradient id="([^"]+)"', first)
+    assert len(ids) == 2 and len(set(ids)) == 2 and all(f'fill="url(#{i})"' in first for i in ids)
+    assert first.count("cx-spark-draw") == 2 and first.count('pathLength="1"') == 2
+    assert "cx-spark-draw" not in later and "pathLength" not in later and "linearGradient" in later
+    # Alpha's line ends lower, but its week rose: the card's line is green, as the 7d figure beside it.
+    a_card = first.split('href="#crypto/b"')[0]
+    assert "cx-spark-up" in a_card and "cx-spark-down" not in a_card and "7d <span class=\"cx-up\">" in a_card
+    assert '<span class="cx-tcard-k">24h</span><span class="cx-up">' in a_card and 'style="--i:0"' in a_card
+    assert "Alpha &lt;b&gt;" in first and "<b>Alpha" not in first
+    assert "linearGradient" not in got["plain"] and "cx-spark-draw" not in got["plain"] and "cx-spark-up" in got["plain"]
+    assert "cx-spark-down" in got["own"] and "cx-spark-up" in got["forced"]
+    assert got["moves"] == {"b": "down", "c": "up"}           # unchanged, unpriced before and new coins: no flash
 
 
 def test_bitcoins_halving_cycles_line_up_from_each_halving_week():

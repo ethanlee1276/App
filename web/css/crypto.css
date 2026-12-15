@@ -70,6 +70,22 @@
 .cx-spark { width: 120px; height: 36px; display: block; }
 .cx-spark-up polyline { stroke: var(--good); }
 .cx-spark-down polyline { stroke: var(--bad); }
+/* The cards' line: a soft fill in the line's own colour, and a draw-in on the page's first opening (the site's
+   reduced-motion rule ends it at once, the line drawn). */
+.cx-spark-up { color: var(--good); }
+.cx-spark-down { color: var(--bad); }
+.cx-spark-fill { stroke: none; }
+.cx-spark-draw polyline { stroke-dasharray: 1; stroke-dashoffset: 1; animation: cx-draw calc(var(--dur-slow) * 3) var(--ease-out) forwards; }
+.cx-spark-draw .cx-spark-fill { animation: cx-fade calc(var(--dur-slow) * 3) var(--ease-out) both; }
+@keyframes cx-draw { to { stroke-dashoffset: 0; } }
+@keyframes cx-fade { from { opacity: 0; } }
+/* A price that moved when the list refreshed flashes for a moment in its direction, the way an exchange's ticks. */
+.cx-tick-up .cx-price, .cx-tick-up .cx-prow-r b, .cx-coin-price.cx-tick-up {
+  animation: cx-tick-up calc(var(--dur-slow) * 5) var(--ease-out) both; border-radius: var(--radius-sm); }
+.cx-tick-down .cx-price, .cx-tick-down .cx-prow-r b, .cx-coin-price.cx-tick-down {
+  animation: cx-tick-down calc(var(--dur-slow) * 5) var(--ease-out) both; border-radius: var(--radius-sm); }
+@keyframes cx-tick-up { from { background: color-mix(in srgb, var(--good) 28%, transparent); } }
+@keyframes cx-tick-down { from { background: color-mix(in srgb, var(--bad) 28%, transparent); } }
 .cx-spark-none { color: var(--text-mute); }
 .cx-star-c { width: 34px; padding-left: 10px !important; padding-right: 0 !important; }
 .cx-star { background: none; border: 0; color: var(--text-mute); opacity: .5; cursor: pointer; font-size: 16px; line-height: 1;
@@ -241,13 +257,25 @@
   scroll-snap-type: x mandatory; padding-bottom: 4px; scrollbar-width: none; }
 .cx-strip::-webkit-scrollbar { display: none; }
 .cx-tcard { scroll-snap-align: start; background: var(--panel); border-radius: var(--radius-lg); padding: 16px;
-  display: grid; gap: 10px; color: inherit; text-decoration: none; min-width: 0; }
-.cx-tcard:hover { background: var(--panel-2); }
+  display: grid; gap: 10px; color: inherit; text-decoration: none; min-width: 0;
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+  /* The cards rise in one after another as the page opens. */
+  animation: cx-rise var(--dur-base) var(--ease-out) both; animation-delay: calc(var(--i, 0) * var(--dur-fast) / 3); }
+.cx-tcard:hover { background: var(--panel-2); transform: translateY(-2px); }
 .cx-tcard .cx-spark { width: 100%; height: 46px; }
+/* The card's head: the coin's mark, and the line's own span and move at the right, so a red line beside a green day
+   reads as what it is (a week down, a day up). */
+.cx-tcard-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cx-tcard-7d { font-size: var(--fs-xs); color: var(--text-mute); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cx-tcard-k { font-size: var(--fs-xs); color: var(--text-mute); }
+@media (prefers-reduced-motion: reduce) {
+  .cx-tcard { animation-delay: 0s; }
+}
 .cx-tcard-n { font-size: var(--fs-lg); font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; }
-.cx-tcard-p { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-variant-numeric: tabular-nums;
-  font-size: var(--fs-md); }
+/* The price, then the day's move on its own line under it: the same two lines on every card. */
+.cx-tcard-p { display: grid; gap: 2px; font-variant-numeric: tabular-nums; font-size: var(--fs-md); }
+.cx-tcard-d { display: flex; gap: 6px; align-items: baseline; }
 .cx-tcard-p b { font-weight: 600; color: var(--text); }
 
 .cx-plist { display: none; list-style: none; margin: 0; padding: 4px 0; }

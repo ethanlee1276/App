@@ -219,18 +219,42 @@ function cxIcon(c, size = 28) {
   return `<span class="cx-ico" style="--cx-ico:${size}px" aria-hidden="true"><span>${letter}</span>${img}</span>`;
 }
 
-/* The seven-day line beside each coin: drawn here, no library, green or red by where the week ended. */
-function cxSpark(pts, w = 120, h = 36) {
+/* The seven-day line beside each coin: drawn here, no library, green or red by where the week ended. The cards at
+   the top add a soft fill under the line (`area`) and draw it in once when the page first opens (`draw`); a list of a
+   hundred rows redrawn on every keystroke does neither. Each fill has its own gradient id. */
+let cxSparkN = 0;
+function cxSpark(pts, w = 120, h = 36, opt = {}) {
   const ys = (pts || []).filter((v) => v != null && isFinite(v));
   if (ys.length < 2) return `<span class="cx-spark-none">—</span>`;
   const lo = Math.min(...ys), hi = Math.max(...ys);
   const sx = (i) => (i / (ys.length - 1)) * (w - 2) + 1;
   const sy = (v) => (hi === lo ? h / 2 : h - 2 - ((v - lo) / (hi - lo)) * (h - 4));
-  const d = ys.map((v, i) => `${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(" ");
-  const up = ys[ys.length - 1] >= ys[0];
-  return `<svg class="cx-spark ${up ? "cx-spark-up" : "cx-spark-down"}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"
-    role="img" aria-label="price over the last seven days, ${up ? "up" : "down"}"><polyline points="${d}" fill="none"
-    stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+  const xy = ys.map((v, i) => `${sx(i).toFixed(1)},${sy(v).toFixed(1)}`);
+  // A card prints the week's move beside its line: the line takes that move's colour (`up`), so the two never
+  // disagree where the sampled line's ends and the exchange's own seven-day figure differ by a hair.
+  const up = typeof opt.up === "boolean" ? opt.up : ys[ys.length - 1] >= ys[0];
+  let fill = "";
+  if (opt.area) {
+    cxSparkN += 1;
+    const id = `cx-sg-${cxSparkN}`;
+    fill = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor"
+      stop-opacity=".3"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+      <path class="cx-spark-fill" d="M${xy.join(" L")} L${sx(ys.length - 1).toFixed(1)},${h} L${sx(0).toFixed(1)},${h} Z" fill="url(#${id})"/>`;
+  }
+  return `<svg class="cx-spark ${up ? "cx-spark-up" : "cx-spark-down"}${opt.draw ? " cx-spark-draw" : ""}" viewBox="0 0 ${w} ${h}"
+    preserveAspectRatio="none" role="img" aria-label="price over the last seven days, ${up ? "up" : "down"}">${fill}<polyline
+    points="${xy.join(" ")}" fill="none" stroke-width="1.6" vector-effect="non-scaling-stroke"${opt.draw ? ' pathLength="1"' : ""}/></svg>`;
+}
+
+/* Which prices moved between two copies of the list (pure): each coin's id with "up" or "down". The exchanges flash a
+   price as it ticks; the list does the same for a moment after it refreshes. */
+function cxMoves(before, coins) {
+  const out = {};
+  for (const c of coins || []) {
+    const a = before && before.get(c.id), b = c.price;
+    if (a > 0 && b > 0 && a !== b) out[c.id] = b > a ? "up" : "down";
+  }
+  return out;
 }
 
 /* ---------- state ----------
@@ -700,16 +724,29 @@ function cxPoll() {
     if (state.cryptoCoin) {
       const got = await fetchJSON(() => paidFetch("crypto.json"), "crypto");
       if (!got.data) return;
+      const was = new Map(((CX.board && CX.board.coins) || []).map((x) => [x.id, x.price]));
       CX.board = got.data;
       const c = (got.data.coins || []).find((x) => x.id === state.cryptoCoin);
       const el = document.querySelector(".cx-coin-price");
-      if (c && el) el.innerHTML = `${cxUsd(c.price)} ${cxPct(c.chg_24h)}`;
+      if (c && el) {
+        el.innerHTML = `${cxUsd(c.price)} ${cxPct(c.chg_24h)}`;
+        const mv = cxMoves(was, [c])[c.id];
+        el.classList.remove("cx-tick-up", "cx-tick-down");
+        if (mv) { void el.offsetWidth; el.classList.add(`cx-tick-${mv}`); }
+      }
       return;
     }
     const y = window.scrollY, q = CX.q;
+    const was = new Map(((CX.board && CX.board.coins) || []).map((x) => [x.id, x.price]));
+    CX.stripDrawn = true;
     await renderCrypto();
     CX.q = q;
     window.scrollTo(0, y);
+    const moved = cxMoves(was, (CX.board && CX.board.coins) || []);
+    document.querySelectorAll("[data-cx-go]").forEach((row) => {
+      const mv = moved[row.dataset.cxGo];
+      if (mv) row.classList.add(`cx-tick-${mv}`);
+    });
   }, 300000);
 }
 
@@ -1267,9 +1304,10 @@ function cxTopMovers(d) {
 function cxStripHTML(title, coins) {
   if (!coins.length) return "";
   return `<section class="cx-strip-sec" aria-label="${escapeAttr(title)}"><h3 class="cx-sec-title">${cxEsc(title)}</h3>
-    <div class="cx-strip">${coins.map((c) => `<a class="cx-tcard" href="#crypto/${encodeURIComponent(c.id)}">
-      ${cxIcon(c, 40)}${cxSpark(c.spark, 180, 46)}<span class="cx-tcard-n">${cxEsc(c.name)}</span>
-      <span class="cx-tcard-p"><b>${cxUsd(c.price)}</b>${cxPct(c.chg_24h)}</span></a>`).join("")}</div></section>`;
+    <div class="cx-strip">${coins.map((c, i) => `<a class="cx-tcard" href="#crypto/${encodeURIComponent(c.id)}" style="--i:${i}">
+      <span class="cx-tcard-top">${cxIcon(c, 40)}${c.chg_7d != null ? `<span class="cx-tcard-7d" title="The line is the last seven days">7d ${cxPct(c.chg_7d, 1)}</span>` : ""}</span>
+      ${cxSpark(c.spark, 180, 46, { area: true, draw: !CX.stripDrawn, up: c.chg_7d != null ? c.chg_7d >= 0 : undefined })}<span class="cx-tcard-n">${cxEsc(c.name)}</span>
+      <span class="cx-tcard-p"><b>${cxUsd(c.price)}</b><span class="cx-tcard-d"><span class="cx-tcard-k">24h</span>${cxPct(c.chg_24h)}</span></span></a>`).join("")}</div></section>`;
 }
 
 /* A phone's list, the way Coinbase's reads: the coin's mark, its name with "market cap · volume" under it, and its
