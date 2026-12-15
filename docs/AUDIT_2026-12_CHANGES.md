@@ -1404,6 +1404,10 @@ possible ... the most advanced crypto guide and tool possible".
 * The apps, from DefiLlama: the On-chain tab lists the largest by value locked (exchanges' own wallets and whole
   chains left out), and a DeFi token's page shows the value locked in its own apps — every version summed (Aave V3
   and V2 share AAVE), with the day's and week's moves worked back from each version's own.
+* Each on-chain feed is asked only when its last answer is due — an hour for DefiLlama's chains, dollars and
+  exchanges, six for the apps, ten minutes for Bitcoin's network — rather than re-reading a cached answer of a few
+  megabytes every five minutes on a one-CPU box. One of Bitcoin's three feeds resting keeps its last numbers for
+  two hours, then they drop off the page rather than stand as if fresh.
 * Compare, a tab of its own: up to four coins as one line each, rebased to 100 where the span starts (a month to two
   years, from each coin's own daily closes), with each one's return, volatility and worst fall over the span and how
   closely each pair's daily moves went together, paired day by day.

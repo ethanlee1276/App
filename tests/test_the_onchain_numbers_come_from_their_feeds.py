@@ -211,15 +211,21 @@ def test_each_feed_keeps_its_last_good_copy_and_a_failing_one_rests():
         assert sum(a.startswith("history ") for a in asked) == B.ONCHAIN_HISTORY_BUDGET
         assert got["stables"]["total"] > 0 and got["dexs"]["total_24h"] == 1.9e10 and got["btc"]["fee_fast"] == 4.0
 
-        # Next run, DefiLlama's stablecoins fail: the page keeps the last copy, the error is on the board, the feed
-        # rests, and the remaining chains' histories are asked (the first three are kept six hours).
+        # Five minutes on, every answer is still fresh: nothing is asked again but the histories still due.
         clock.t += 300
+        asked.clear()
+        B.gather_onchain(state, {}, _fetchers(asked))
+        assert all(a.startswith("history ") for a in asked), asked
+
+        # An hour on, DefiLlama's stablecoins fail: the page keeps the last copy, the error is on the board, the feed
+        # rests, and the remaining chains' histories are asked (the first three are kept six hours).
+        clock.t += 3600
         asked.clear()
         errors = {}
         got = B.gather_onchain(state, errors, _fetchers(asked, fail=("stables",)))
         assert got["stables"].get("total") == 1.86e11 + 7.6e10 + 1e9, got["stables"]
         assert "503" in errors.get("onchain", {}).get("stables", ""), errors
-        assert [a for a in asked if a.startswith("history ")] == ["history OP Mainnet", "history Tiny"], asked
+        assert not any(a.startswith("history ") for a in asked), asked     # all five read an hour ago
 
         # Five minutes on, it is resting: not asked, and the board still says why.
         clock.t += 300
@@ -246,14 +252,21 @@ def test_a_slow_feed_rests_and_the_gather_stops_at_its_time_cap():
     B.time = clock
     try:
         state, asked, errors = {}, [], {}
-        B.gather_onchain(state, errors, _fetchers(asked, slow=("dexs",), clock=clock))
-        assert "dexs" in asked and errors == {}
-        clock.t += 300
+        B.gather_onchain(state, errors, _fetchers(asked, slow=("fees",), clock=clock))
+        assert "fees" in asked and errors == {}
+        # Bitcoin's block is due again after ten minutes; mempool.space's fees answered slowly and rest half an
+        # hour: not asked, the board says why, and the last fee stays on the page beside the fresh numbers.
+        clock.t += 700
         asked.clear()
         errors = {}
         B.gather_onchain(state, errors, _fetchers(asked, clock=clock))
-        assert "dexs" not in asked and "answered in 9 s" in errors.get("onchain", {}).get("dexs", ""), errors
-        assert state["onchain"]["dexs"]["total_24h"] == 1.9e10          # its last answer still on the page
+        assert "fees" not in asked and "difficulty" in asked, asked
+        assert "answered in 9 s" in errors.get("onchain", {}).get("fees", ""), errors
+        assert state["onchain"]["btc"].get("fee_fast") == 4.0 and state["onchain"]["btc"]["hashrate_eh"] == 1310.0
+        # Past two hours without a fee, the fee drops off rather than standing as if fresh.
+        clock.t += 7200
+        B.gather_onchain(state, {}, {**_fetchers([], clock=clock), "fees": lambda: (_ for _ in ()).throw(OSError("down"))})
+        assert "fee_fast" not in state["onchain"]["btc"] and state["onchain"]["btc"]["hashrate_eh"] == 1310.0
 
         # A run whose first feeds take the whole cap asks nothing after them.
         state, asked, errors = {}, [], {}

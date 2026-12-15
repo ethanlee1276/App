@@ -94,6 +94,9 @@ ONCHAIN_HISTORY_BUDGET = 3
 #: again: a host that hangs costs one run a wait, not every run every five minutes (its last copy stands meanwhile).
 ONCHAIN_SLOW_S = 8
 ONCHAIN_REST_S = 1800
+#: How long a part's last good answer stands before it is asked again — each feed's own refresh: re-reading a cached
+#: answer of a few megabytes every five minutes is work for nothing on a one-CPU box.
+ONCHAIN_EVERY_S = {"chains": 3600, "stables": 3600, "dexs": 3600, "protocols": 6 * 3600, "btc": 600}
 #: Seconds between two requests to the same host in one run.
 PACE_S = 0.25
 #: Seconds a run may spend asking for candles. The launcher stops the whole build at 280 seconds; candles that did
@@ -564,10 +567,18 @@ def gather_onchain(state: dict, errors: dict, fetchers: dict | None = None) -> d
                 rest[key] = time.time() + ONCHAIN_REST_S
                 why[key] = errs.get(key) or f"answered in {took:.0f} s"
 
+    asked_at = kept.setdefault("asked_at", {})
+
+    def fresh(key):
+        return bool(kept.get(key)) and time.time() - float(asked_at.get(key) or 0) < ONCHAIN_EVERY_S.get(key, 0)
+
     def part(key, fn):
+        if fresh(key):
+            return
         got = ask(key, fn)
         if got:
             kept[key] = got
+            asked_at[key] = time.time()
 
     part("chains", lambda: OC.parse_chains(f["chains"]()))
     changes = kept.setdefault("chain_changes", {})
@@ -586,8 +597,11 @@ def gather_onchain(state: dict, errors: dict, fetchers: dict | None = None) -> d
     part("stables", lambda: OC.parse_stablecoins(f["stables"]()))
     part("dexs", lambda: OC.parse_dexs(f["dexs"]()))
     part("protocols", lambda: OC.parse_protocols(f["protocols"]()))
-    raw = {key: ask(key, f[key]) for key in ("fees", "difficulty", "hashrate")}
-    part("btc", lambda: OC.parse_btc_network(raw["fees"], raw["difficulty"], raw["hashrate"]))
+    if not fresh("btc"):
+        raw = {key: ask(key, f[key]) for key in ("fees", "difficulty", "hashrate")}
+        # A sub-feed that is resting keeps its last numbers for two hours; past that its fields drop off the page.
+        prev = (kept.get("btc") or {}) if time.time() - float(asked_at.get("btc") or 0) < 7200 else {}
+        part("btc", lambda: {**prev, **OC.parse_btc_network(raw["fees"], raw["difficulty"], raw["hashrate"])})
     if errs:
         errors["onchain"] = dict(list(errs.items())[:8])
     chains = [dict(c, **{k: v for k, v in (changes.get(c["name"]) or {}).items() if k != "at"})
