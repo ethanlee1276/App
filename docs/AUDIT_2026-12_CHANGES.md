@@ -1145,8 +1145,8 @@ Read first, the public record's game parlays by league and kind (08:01 ET export
 and scorer tickets are in profit (hockey +102.95u, +35.93u, +83.32u; the NBA +52.49u, +49.23u; the NFL +32.82u,
 +25.22u, +33.16u; college football +21.83u, +16.03u, +37.96u; college basketball +8.74u, +17.60u), and so are the
 NFL's SGPX (+54.45u over 125) and college football's (+102.56u over 200). Basketball's and hockey's SGPX were not:
-the NBA's -7.44u over 108 tickets, hockey's -6.59u over 107, both near what we said for them (37 won where about 39
-were expected; 40 where about 43), the prices they were taken at turning that into a loss.
+the NBA's -7.44u over 108 tickets, hockey's -6.59u over 107, both a little under what we said for them (37 won where
+about 40 were expected at our chances; 40 where about 45), the prices they were taken at turning that into a loss.
 
 * Hockey's SGPX tickets lost on their shots legs: 13 of 48 across its four kinds where we said about 70%, every one
   a shots over 1.5 at -235 to -250, while the same market on the three- and two-leg tickets hit 396 of 613 (64.6%,
