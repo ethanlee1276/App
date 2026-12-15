@@ -24,7 +24,7 @@ sys.path.insert(0, ROOT)
 
 HTML = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
 #: Pages reached other than through a nav button's data-view.
-EXTRA = ["record", "mybets", "fantasy", "intel", "account", "memes", "ufc", "methodology", "about"]
+EXTRA = ["record", "mybets", "fantasy", "intel", "account", "memes", "crypto", "ufc", "methodology", "about"]
 SCREENS = {"phone": (390, 844, True), "flip cover": (360, 374, True), "fold inner": (750, 832, True),
            "duo open": (951, 543, True), "desktop": (1280, 800, False),
            # The Play build (web/js/boot.js QB_STORE_APP): no sportsbook, no league art.

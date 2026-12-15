@@ -455,6 +455,12 @@
         <button class="nav-btn sb-item" data-view="sim" id="sim-tab" data-hint="every game, played 10,000 times">
           <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M12 5v14M10 10l3 2-3 2z"/></svg>
           Sim Games</button>
+        <!-- CRYPTO (the owner, 2026-12-15: "something kind of like how Coinbase looks"): the market's top coins,
+             each coin's chart with its indicators, the read, the news. Rocket Radar is one tab inside it and keeps
+             its own tile above. -->
+        <button class="sport-btn sb-item" data-sport="crypto" data-kind="tool" title="Crypto — the top coins, their charts and indicators, the news">
+          <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zM9.5 12h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M11.5 6.5V8M11.5 16v1.5"/></svg>
+          Crypto</button>
         <button class="sport-btn sb-item" data-sport="mybets" data-kind="tool" title="Your own sportsbook P&amp;L — synced with your account">
           <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M4 9h16M8 13h5"/></svg>
           My Bets</button>
@@ -1226,6 +1232,16 @@
         projected return where one exists.</span>
       </div>
       <div id="injuries-body"></div>
+    </section>
+
+    <!-- Crypto markets (js/crypto.js, 2026-12-15): the top coins, each coin's chart and read, the news -->
+    <section class="view" id="view-crypto">
+      <div class="section-title">Crypto
+        <span class="sub">— the top 100 coins by market cap, each with a chart that draws its indicators for you:
+        moving averages, Bollinger bands, RSI, MACD and volume. Members get our direction read on every coin and the
+        read’s own record. Market data, not advice: every number describes the past.</span>
+      </div>
+      <div id="crypto-body"></div>
     </section>
 
     <!-- Rocket Radar (Solana meme coins) -->

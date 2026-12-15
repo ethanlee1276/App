@@ -10420,6 +10420,7 @@ body.two-pane .gch-fab .gch-fab-new { position: absolute; top: -4px; right: -4px
    ========================================================================== */
 .store-app .sb-app[data-sport="intel"], .store-app .sb-app[data-sport="memes"],
 .store-app [data-view="intel"], .store-app [data-view="memes"],
+.store-app .sport-btn[data-sport="crypto"], .store-app [data-view="crypto"],
 .store-nobuy .pw-buy, .store-nobuy .pw-unlock-go[data-act="coStart"] { display: none !important; }
 
 /* ==========================================================================

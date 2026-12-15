@@ -359,6 +359,9 @@ PAID_KEYS_BY_FILE = {
     # player line still to play and the picks it pulled are as much the
     # product as its picks (`picks`, already paid everywhere).
     "over_under.json": ("lines", "pulled"),
+    # THE CRYPTO PAGE (crypto_build.py, 2026-12-15): the market list, the charts, the headlines and the read's own
+    # record are facts anyone can look up, free; the direction read on each coin is ours, members' as the radar's is.
+    "crypto.json": ("reads",),
 }
 
 
@@ -574,7 +577,7 @@ KNOWN_BOARDS = (
     "futures_nfl.json", "futures_cbb.json", "futures_nhl.json", "backtest.json", "kalshi.json",
     "predmarkets.json",
     "record.json", "record_head.json", "injuries.json", "news.json", "fantasy.json",
-    "memecoins.json", "report_watch.json", "inactives_watch.json", "cfb_availability_probe.json",
+    "memecoins.json", "crypto.json", "report_watch.json", "inactives_watch.json", "cfb_availability_probe.json",
     "cfb_availability_read.json",
     # The races, written by cfb_build, nba_build and nfl_build
     # (engine/cfprace, engine/nbacup, engine/nflrace), and the NCAA
@@ -629,7 +632,7 @@ MIXED_FILES = (
     # PAID_KEYS_BY_FILE rather than in PAID_KEYS, because `coins` and
     # `ranks` are ordinary words and a global entry would strip them off
     # any future board that happened to use the name.
-    "fantasy.json", "memecoins.json",
+    "fantasy.json", "memecoins.json", "crypto.json",
     # The College Football Playoff race, the NBA Cup, the NFL's race, the
     # NCAA tournament's and the NBA's and the NHL's playoff races: free
     # standings, a paid model half (PAID_KEYS_BY_FILE).
@@ -767,7 +770,9 @@ def comped(email: str) -> bool:
 #: contents are what live_*.json already publishes free, in full:
 #: scores and plays, nothing priced. tests/test_pbp_files.py asserts
 #: that the files carry no paid key rather than taking this on trust.
-FREE_DIRS = ("pbp",)
+FREE_DIRS = ("pbp",
+             # Each coin's daily candles and seven-day line (crypto_build.py): market data, no read in them.
+             "crypto")
 
 
 def is_free(name: str) -> bool:

@@ -158,10 +158,11 @@ const FEATURES = [
     ["Start or bench", "A dossier that answers the lineup call from your own league’s settings — on Sleeper and on ESPN.", null],
     ["Around the league", "Camp, the offseason, the waiver wire and the draft kit in one room.", null]]],
 
-  ["Beyond sport", "Two markets that are not games",
+  ["Beyond sport", "The markets that are not games",
    [["Prediction market", "Every live market on Kalshi and Polymarket in one table, plus the desk’s own picks.", "intel"],
     ["Informed flow", "Polymarket’s public tape — who is betting, scored for anomalies, with receipts on every chip. Kalshi does not publish this.", null],
     ["Top traders", "Who is actually winning on that tape, by realised profit.", null],
+    ["Crypto markets", "The top 100 coins the way an exchange lists them — price, moves, market cap, volume — each with a chart that draws its indicators, our direction read, and the crypto press’s headlines.", "crypto"],
     ["Rocket Radar", "Solana meme-coin momentum and danger, on its own fast clock.", "memes"],
     ["UFC", "The fight model — the card, the styles, a written report for every fight, a page for every fighter with the fights, the face and the facts, and the live bout feed.", "ufc"]]],
 
@@ -5068,7 +5069,7 @@ function renderAbout() {
   revealChildren(host);
 }
 //: Their rows on the Features page, which the store app leaves off too.
-const STORE_APP_ROWS = new Set(["Prediction market", "Informed flow", "Top traders", "Rocket Radar"]);
+const STORE_APP_ROWS = new Set(["Prediction market", "Informed flow", "Top traders", "Crypto markets", "Rocket Radar"]);
 
 /* ============================================================
    Market Scanner — arbitrage / middles / low holds / sharp money

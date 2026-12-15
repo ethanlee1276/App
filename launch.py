@@ -7352,6 +7352,24 @@ def _live_memes_refresher() -> None:
         time.sleep(MEMES_LIVE_S)
 
 
+#: The crypto page's clock (crypto_build.py; the owner, 15 December 2026: "something kind of like how Coinbase looks").
+#: Five minutes is CoinGecko's own: its free market list is itself only refreshed every few minutes, and a key-less
+#: caller that asks faster is turned away. Candles and news ride their own longer clocks inside the build.
+CRYPTO_LIVE_S = 300
+
+
+def _live_crypto_refresher() -> None:
+    """Rebuild the crypto page on its own clock: the market list, a few coins' candles, the read, the news. A
+    dedicated thread like the meme board's, because the sports cycle takes ten minutes and a market list that
+    waits on it reads as stale; never stops the site."""
+    while True:
+        try:
+            _run_build(["crypto_build.py", "--out", "web/data/crypto.json"], timeout=280)
+        except Exception:  # noqa: BLE001 — never let this stop the site
+            pass
+        time.sleep(CRYPTO_LIVE_S)
+
+
 def _live_mlb_refresher() -> None:
     """Poll the MLB scoreboard fast while a game is on, slowly otherwise.
 
@@ -11125,6 +11143,17 @@ def show_standings() -> None:
           "games,\n  which is a weaker claim and now says so on the page.")
 
 
+def show_crypto() -> None:
+    """The crypto page's probe: gather everything now and say what came back, writing nothing to the site.
+
+        python3 launch.py --crypto
+
+    The sandbox that wrote the parsers cannot reach CoinGecko, Coinbase or the feeds, so this is where the
+    fixtures meet the real answers: a source that fails says why, a parser that reads nothing shows as zero."""
+    import crypto_build
+    crypto_build.main(["--check"])
+
+
 def show_memes() -> None:
     """Rocket Radar probe: pull the free feeds NOW and show the board.
 
@@ -13066,7 +13095,7 @@ KNOWN_FLAGS = frozenset({
     "--card-venue", "--check", "--chore", "--clean-cache", "--confirm-qb",
     "--coverage", "--data-audit", "--data-use", "--desk", "--desk-probe",
     "--doctor", "--epoch", "--fill-game-closes", "--gates", "--haircut", "--injuries",
-    "--inspect-pick", "--learning", "--likely", "--matchup", "--memes",
+    "--inspect-pick", "--learning", "--likely", "--matchup", "--memes", "--crypto",
     "--nfl-baseline", "--nightly", "--odds-audit", "--odds-doctor",
     "--ml-doctor", "--bet-audit",
     "--odds-only", "--onoff", "--out", "--paper", "--parlay-report",
@@ -13382,6 +13411,9 @@ def main() -> None:
         return
     if "--memes" in argv:
         show_memes()
+        return
+    if "--crypto" in argv:
+        show_crypto()
         return
     if "--booksharp" in argv:
         show_booksharp()
@@ -13995,6 +14027,10 @@ def main() -> None:
         threading.Thread(target=_live_memes_refresher, daemon=True).start()
         print(f"  Meme coins: every {MEMES_LIVE_S}s (discovery ~25s — the "
               f"free tier's honest ceiling).")
+        # …and the crypto page's: the market list, candles, the read and the news.
+        threading.Thread(target=_live_crypto_refresher, daemon=True, name="crypto").start()
+        print(f"  Crypto markets: every {CRYPTO_LIVE_S // 60} min (the top 100 coins, a few coins' candles a run, "
+              f"the news every 30 min).")
         try:
             from engine.oddsbudget import summary as _bsum
             if _with_odds():

@@ -1,0 +1,195 @@
+/* THE CRYPTO PAGE's own styles (2026-12-15), loaded with js/crypto.js the first time the page opens. Every rule here
+   names only classes the page draws (cx-*). The look follows the exchanges' own market pages: a quiet table, the
+   price and its moves in green and red, the chart the widest thing on a coin's page. */
+
+.cx-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.cx-up { color: var(--good); font-weight: 600; }
+.cx-down { color: var(--bad); font-weight: 600; }
+.cx-flat { color: var(--text-mute); }
+
+/* The area's own tabs: Markets, News, and the way to Rocket Radar. */
+.cx-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.cx-tab { padding: 6px 12px; border-radius: 999px; background: var(--panel); color: var(--text-dim);
+  font-size: var(--fs-sm); font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+.cx-tab.on { background: var(--panel-3); color: var(--text); }
+.cx-tab:focus-visible, .cx-filter:focus-visible, .cx-rng:focus-visible, .cx-ind:focus-visible,
+.cx-sort:focus-visible, .cx-star:focus-visible { outline: var(--focus-w) solid var(--brand); outline-offset: 2px; }
+.cx-tab-out { margin-left: auto; }
+
+/* The market's totals. */
+.cx-hero { margin-bottom: 12px; }
+.cx-title { font-size: var(--fs-xl); font-weight: 800; margin: 0 0 10px; }
+.cx-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 8px; }
+.cx-stat { background: var(--panel); border-radius: var(--radius-sm); padding: 9px 12px;
+  display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cx-stat-k { font-size: var(--fs-xs); color: var(--text-mute); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.cx-stat-v { font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; display: flex; align-items: center;
+  gap: 6px; flex-wrap: wrap; }
+.cx-stat-v .cx-up, .cx-stat-v .cx-down, .cx-stat-v .cx-flat { font-size: var(--fs-sm); }
+.cx-gauge { width: 34px; height: 19px; flex: 0 0 auto; }
+.cx-fng-l { font-size: var(--fs-sm); color: var(--text-dim); font-weight: 600; }
+
+/* Filters and search. */
+.cx-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin: 6px 0 10px; }
+.cx-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.cx-filter { border: 0; background: var(--panel-2); color: var(--text-dim); border-radius: 999px;
+  padding: 6px 12px; font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; min-height: 32px; }
+.cx-filter.on { background: var(--text); color: var(--bg); }
+.cx-search { display: flex; align-items: center; gap: 6px; background: var(--panel-2);
+  border-radius: 999px; padding: 0 12px; color: var(--text-mute); min-height: 34px; flex: 1 1 200px; max-width: 320px; }
+.cx-search input { border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-md); outline: none;
+  width: 100%; min-width: 0; padding: 6px 0; }
+
+/* The table. */
+.cx-table-wrap { background: var(--panel); border-radius: var(--radius); overflow: hidden; }
+.cx-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; table-layout: auto; }
+.cx-table th { font-size: var(--fs-xs); color: var(--text-mute); font-weight: 700; text-align: left; padding: 10px 8px;
+  border-bottom: 1px solid var(--border); white-space: nowrap; }
+.cx-table th.cx-num, .cx-table td.cx-num { text-align: right; }
+.cx-sort { background: none; border: 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
+.cx-sort.on { color: var(--text); }
+.cx-table td { padding: 10px 8px; border-bottom: 1px solid var(--border); font-size: var(--fs-md); vertical-align: middle; }
+.cx-table tbody tr:last-child td { border-bottom: 0; }
+.cx-row { cursor: pointer; }
+.cx-row:hover td { background: var(--fill-hover); }
+.cx-row-off { cursor: default; }
+.cx-rank { color: var(--text-mute); width: 32px; text-align: right; }
+.cx-coin-a { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; min-width: 0; }
+.cx-coin { min-width: 0; }
+.cx-coin > .cx-ico + .cx-name, .cx-coin > .cx-ico { vertical-align: middle; }
+.cx-name { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.cx-name b { font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.cx-sym { color: var(--text-mute); font-size: var(--fs-sm); font-weight: 600; }
+.cx-kind { font-size: 10.5px; color: var(--text-mute); background: var(--panel-3); border-radius: 999px; padding: 1px 7px;
+  margin-left: 4px; white-space: nowrap; }
+.cx-price { font-weight: 700; color: var(--text); white-space: nowrap; }
+.cx-price sub, .cx-coin-price sub { font-size: .7em; }
+.cx-sparkc { width: 128px; padding-right: 12px !important; }
+.cx-spark { width: 120px; height: 36px; display: block; }
+.cx-spark-up polyline { stroke: var(--good); }
+.cx-spark-down polyline { stroke: var(--bad); }
+.cx-spark-none { color: var(--text-mute); }
+.cx-star-c { width: 34px; padding-left: 10px !important; padding-right: 0 !important; }
+.cx-star { background: none; border: 0; color: var(--text-mute); opacity: .5; cursor: pointer; font-size: 16px; line-height: 1;
+  padding: 6px; min-width: 32px; min-height: 32px; }
+.cx-star.on { color: var(--brand); opacity: 1; }
+.cx-empty { padding: 28px 16px; text-align: center; color: var(--text-mute); }
+
+/* The coin's mark: its letter, under its logo when the logo loads. */
+.cx-ico { position: relative; display: inline-grid; place-items: center; width: var(--cx-ico); height: var(--cx-ico);
+  flex: 0 0 auto; border-radius: 50%; background: var(--panel-3); color: var(--text-dim); font-weight: 800;
+  font-size: calc(var(--cx-ico) * .45); overflow: hidden; vertical-align: middle; }
+.cx-ico img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+
+/* Phones: the coin, its line, its price and its day — the exchanges' own phone list. */
+@media (max-width: 760px) {
+  .cx-h1, .cx-d7, .cx-mcap, .cx-vol, .cx-rank { display: none; }
+  .cx-sparkc { width: 84px; }
+  .cx-spark { width: 80px; height: 30px; }
+  .cx-table td, .cx-table th { padding: 10px 6px; }
+  .cx-name { flex-direction: column; gap: 1px; }
+  .cx-kind { margin-left: 0; }
+}
+@media (max-width: 420px) {
+  .cx-sparkc { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .cx-vol { display: none; }
+}
+
+.cx-record-line { font-size: var(--fs-sm); color: var(--text-dim); line-height: var(--lh-snug); margin: 12px 2px; }
+.cx-record-line .cx-note { display: block; margin-top: 4px; }
+.cx-note { color: var(--text-mute); font-size: var(--fs-xs); line-height: var(--lh-snug); margin: 8px 0 0; }
+.cx-foot { color: var(--text-mute); font-size: var(--fs-xs); line-height: var(--lh-snug); margin: 18px 2px 8px; }
+.cx-foot a { color: inherit; }
+
+/* One coin. */
+.cx-coin-head { margin-bottom: 12px; }
+.cx-back { display: inline-flex; align-items: center; gap: 5px; color: var(--text-dim); text-decoration: none;
+  font-size: var(--fs-sm); font-weight: 600; margin-bottom: 10px; min-height: 32px; }
+.cx-coin-id { display: flex; align-items: center; gap: 12px; }
+.cx-coin-id > div { min-width: 0; }
+.cx-coin-name { margin: 0; font-size: var(--fs-xl); font-weight: 800; }
+.cx-rank-chip { font-size: var(--fs-xs); color: var(--text-mute); background: var(--panel-3); border-radius: 999px;
+  padding: 1px 8px; font-weight: 700; }
+.cx-star-big { margin-left: auto; font-size: 22px; }
+.cx-coin-price { font-size: var(--fs-price); font-weight: 800; font-variant-numeric: tabular-nums; margin: 10px 0 4px;
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.cx-coin-price .cx-up, .cx-coin-price .cx-down, .cx-coin-price .cx-flat { font-size: var(--fs-lg); }
+.cx-coin-moves { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: var(--fs-sm); }
+.cx-coin-moves em { font-style: normal; color: var(--text-mute); margin-right: 3px; }
+
+.cx-chart-card { padding: 10px 10px 8px; margin-bottom: 12px; }
+.cx-chart-bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-bottom: 6px; }
+.cx-ranges, .cx-inds { display: flex; gap: 4px; flex-wrap: wrap; }
+.cx-rng, .cx-ind { border: 0; background: transparent; color: var(--text-mute); border-radius: var(--radius-sm);
+  padding: 5px 9px; font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; min-height: 30px; }
+.cx-rng.on { background: var(--panel-3); color: var(--text); }
+.cx-ind { background: var(--panel-2); }
+.cx-ind.on { color: var(--bg); background: var(--text-dim); }
+.cx-chart { width: 100%; height: 340px; position: relative; }
+.cx-chart-wait { display: grid; place-items: center; height: 100%; min-height: 200px; color: var(--text-mute);
+  font-size: var(--fs-sm); text-align: center; padding: 0 16px; }
+.cx-chart-note { color: var(--text-mute); font-size: var(--fs-xs); margin: 6px 2px 0; line-height: var(--lh-snug); }
+.cx-svg-chart .cx-spark { width: 100%; height: 220px; }
+
+.cx-coin-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; margin-bottom: 12px;
+  align-items: start; }
+@media (max-width: 900px) { .cx-coin-grid { grid-template-columns: minmax(0, 1fr); } }
+.cx-h3 { font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .06em; color: var(--text-mute); font-weight: 800;
+  margin: 0 0 10px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.cx-asof { text-transform: none; letter-spacing: 0; font-weight: 600; font-size: var(--fs-xs); }
+.cx-kv { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm); }
+.cx-kv:last-child { border-bottom: 0; }
+.cx-kv span { color: var(--text-mute); }
+.cx-kv b { font-variant-numeric: tabular-nums; text-align: right; }
+.cx-kv small { font-weight: 600; margin-left: 4px; }
+.cx-range { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: var(--fs-xs);
+  color: var(--text-mute); margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.cx-range-bar { position: relative; height: 4px; border-radius: 4px; background: var(--grad-range); }
+.cx-range-bar i { position: absolute; top: -4px; width: 3px; height: 12px; border-radius: 2px; background: var(--text);
+  transform: translateX(-50%); }
+
+/* The read. */
+/* The read's lean as a wash of its colour from the left, the way the radar's honesty card carries its tone. */
+.cx-read { --tone: var(--text-mute);
+  --grad-tone: linear-gradient(90deg, color-mix(in oklab, var(--tone) 13%, transparent), transparent 55%);
+  background-image: var(--grad-tone); }
+.cx-read-up { --tone: var(--good); }
+.cx-read-down { --tone: var(--bad); }
+.cx-read-mixed { --tone: var(--warn); }
+.cx-read-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.cx-read-arrow { font-size: 26px; line-height: 1; }
+.cx-read-up .cx-read-arrow { color: var(--good); }
+.cx-read-down .cx-read-arrow { color: var(--bad); }
+.cx-read-mixed .cx-read-arrow { color: var(--warn); }
+.cx-read-label { display: block; font-size: var(--fs-lg); }
+.cx-read-sub { color: var(--text-mute); font-size: var(--fs-sm); }
+.cx-reasons { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cx-reasons li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 8px; font-size: var(--fs-sm); line-height: var(--lh-snug);
+  font-weight: 500; }
+.cx-reasons li > span:nth-child(2) { color: var(--text-dim); }
+.cx-caution { color: var(--warn); font-size: var(--fs-sm); margin: 10px 0 0; display: flex; gap: 6px; align-items: flex-start; }
+.cx-band { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--panel-2); display: grid; gap: 2px; }
+.cx-band span { color: var(--text-mute); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.cx-band b { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.cx-band small { color: var(--text-mute); font-size: var(--fs-xs); }
+.cx-levels { margin-top: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.cx-read-none p { color: var(--text-dim); font-size: var(--fs-sm); margin: 0; }
+
+/* News. */
+.cx-news { margin-top: 12px; }
+.cx-more { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: var(--fs-xs); color: var(--text-dim);
+  text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.cx-news-list { list-style: none; margin: 0; padding: 0; }
+.cx-news-i { padding: 9px 0; border-bottom: 1px solid var(--border); display: grid; gap: 3px; }
+.cx-news-i:last-child { border-bottom: 0; }
+.cx-news-i a { color: var(--text); text-decoration: none; font-weight: 600; font-size: var(--fs-md); line-height: var(--lh-snug); }
+.cx-news-i a:hover { text-decoration: underline; }
+.cx-news-m { color: var(--text-mute); font-size: var(--fs-xs); }
+
+/* A move is one unit: its arrow never parts from its number. */
+.cx-up, .cx-down, .cx-flat, .cx-num { white-space: nowrap; }

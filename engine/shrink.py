@@ -52,6 +52,8 @@ FILES = ("js/app.js", "js/visuals.js", "css/styles.css", "index.html",
          "js/boot.js", "js/register-sw.js",
          # The pages split out of app.js (2026-10-24), trimmed the same way.
          "js/fantasy.js", "js/memes.js",
+         # The crypto market page (2026-12-15).
+         "js/crypto.js", "css/crypto.css",
          "js/record.js", "js/detail.js", "js/account.js", "js/more.js",
          # The races (2026-10-29): the playoff race and the NBA Cup.
          "js/race.js", "css/race.css",

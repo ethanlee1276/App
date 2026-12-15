@@ -3300,7 +3300,7 @@ const REFERENCE_VIEWS = ["why", "about", "methodology", "features"];
    bets and your messages are the same page whichever league is lit, and a
    store app shows no sport tabs above its account screens. */
 const OFF_LEAGUE_VIEWS = ["intel", "memes", "feed", "account", "signup", "paywall", "checkout", "reset",
-  "mybets", "messages",
+  "mybets", "messages", "crypto",
   // The Simplified View's feed is every league at once (js/simple.js).
   "simple"];
 
@@ -17071,7 +17071,7 @@ function traderLabel(b) {
 /* Rosters used to live here, which put "who is on this team" behind a
    tools menu and made it mean the NFL and only the NFL. It is a tab
    inside each sport now. */
-const STANDALONE_MODES = ["intel", "fantasy", "memes", "ufc", "why", "about", "features",
+const STANDALONE_MODES = ["intel", "fantasy", "memes", "crypto", "ufc", "why", "about", "features",
                           "methodology", "status",
                           "record", "lab", "mybets"];
 
@@ -17090,7 +17090,7 @@ function enterStandaloneMode(name) {
   // red directly over the coins), and My Bets is the user's own ledger
   // — on both pages the strip is a category error and a third of the
   // header's height. Everywhere else it stays: it is the site's pitch.
-  const noRec = name === "memes" || name === "mybets";
+  const noRec = name === "memes" || name === "crypto" || name === "mybets";
   const rec = document.getElementById("standing-record");
   if (rec) rec.style.display = noRec ? "none" : "";
   const mbrec = document.getElementById("mb-rec");
@@ -18437,6 +18437,21 @@ function roomFailed() {
   }
 }
 function renderMemes(...a) { return roomCall(renderMemes, "renderMemes", "js/memes.js", "css/memes.css", a); }
+/* The crypto market page (js/crypto.js, 2026-12-15): the top coins, each coin's chart and read, the news. */
+function renderCrypto(...a) { return roomCall(renderCrypto, "renderCrypto", "js/crypto.js", "css/crypto.css", a); }
+/* A coin's own page (#crypto/<id>) and the area's news (#crypto/news), opened from a link or the address. */
+function openCoin(id) {
+  state.cryptoCoin = String(id || "").slice(0, 80);
+  state.cryptoTab = "";
+  if (state.view === "crypto") { renderCrypto(); window.scrollTo(0, 0); return; }
+  enterStandaloneMode("crypto");
+}
+function openCryptoNews() {
+  state.cryptoCoin = "";
+  state.cryptoTab = "news";
+  if (state.view === "crypto") { renderCrypto(); window.scrollTo(0, 0); return; }
+  enterStandaloneMode("crypto");
+}
 function renderFantasy(...a) { return roomCall(renderFantasy, "renderFantasy", "js/fantasy.js", "css/fantasy.css", a); }
 
 /* The Fantasy page is ALWAYS football, whatever sport tab the user
@@ -23678,7 +23693,7 @@ function watchSectionSubs() {
    and the test is right to insist every one of them is named. The note
    sits above rather than inline because that test parses this literal by
    splitting on commas, and a comment inside it stops being a flat list. */
-const VIEW_ORDER = ["recommended", "prop", "game", "pbp", "tonight", "live", "props", "edge", "ask", "scanner", "likely", "longshots", "reportpicks", "bestparlays", "sim", "futures", "race", "potd", "trending", "players", "rosters", "injuries", "weather", "alerts", "messages", "streak", "standings", "team", "bankroll", "mybets", "tools", "account", "record", "zeno", "lab", "intel", "fantasy", "memes", "ufc", "why", "about", "features", "methodology", "status", "verify", "owner", "discord", "feed", "signup", "reset", "paywall", "checkout", "simple"];
+const VIEW_ORDER = ["recommended", "prop", "game", "pbp", "tonight", "live", "props", "edge", "ask", "scanner", "likely", "longshots", "reportpicks", "bestparlays", "sim", "futures", "race", "potd", "trending", "players", "rosters", "injuries", "weather", "alerts", "messages", "streak", "standings", "team", "bankroll", "mybets", "tools", "account", "record", "zeno", "lab", "intel", "fantasy", "memes", "crypto", "ufc", "why", "about", "features", "methodology", "status", "verify", "owner", "discord", "feed", "signup", "reset", "paywall", "checkout", "simple"];
 
 /* Tab changes go through the browser's own View Transitions API (Ethan,
    2026-08-19: "add more animations"). Worth knowing what this is NOT: no
@@ -24300,14 +24315,15 @@ function switchView(name, push = false) {
    allow-list on purpose: a page left off it keeps the full notice, so a
    new betting page can never lose it by being forgotten here. */
 const QUIET_FOOTER_VIEWS = new Set(["team", "standings", "rosters", "injuries", "weather",
-  "fantasy", "account", "messages", "memes", "discord", "status", "verify", "features", "about",
+  "fantasy", "account", "messages", "memes", "crypto", "discord", "status", "verify", "features", "about",
   "methodology", "why"]);
 
 /* Pages the store app does not open (boot.js): the meme-coin radar and
    the prediction markets (real-money venues, one of them on crypto —
-   Apple 5.3.4 and 3.1.5, Play's gambling and financial policies), and
-   checkout where that store's build sells nothing (QB_STORE_CHECKOUT). */
-const STORE_APP_SKIPS = new Set(["memes", "intel"]);
+   Apple 5.3.4 and 3.1.5, Play's gambling and financial policies), the
+   crypto market page with them (2026-12-15: the same stores' crypto rules),
+   and checkout where that store's build sells nothing (QB_STORE_CHECKOUT). */
+const STORE_APP_SKIPS = new Set(["memes", "intel", "crypto"]);
 function storeSells() {
   const a = storeApp();
   return !a || !(typeof QB_STORE_CHECKOUT !== "undefined" && !QB_STORE_CHECKOUT[a]);
@@ -24469,6 +24485,13 @@ function _switchViewNow(name, push, dir) {
     _landScroll(name, leaving);
     return;
   }
+  if (name === "crypto" && (state.cryptoCoin || state.cryptoTab === "news")) {
+    renderCrypto();
+    writeDetail(state.cryptoCoin ? `#crypto/${encodeURIComponent(state.cryptoCoin)}` : "#crypto/news");
+    if (!booting) moveIndicator();
+    _landScroll(name, leaving);
+    return;
+  }
   if (name === "sim" && state.simGame) {
     renderSim();
     writeDetail(`#sim/${state.simGame.split("/").map(encodeURIComponent).join("/")}`);
@@ -24507,6 +24530,7 @@ function _switchViewNow(name, push, dir) {
   if (name === "intel") renderIntel();
   if (name === "fantasy") renderFantasy();
   if (name === "memes") renderMemes();
+  if (name === "crypto") renderCrypto();
   if (name === "mybets") renderMyBets();
   if (name === "tools") renderTools();
   if (name === "scanner") renderScanner();
@@ -26032,6 +26056,8 @@ function initialView() {
   if (h.startsWith("game/")) { openGame(decodeURIComponent(h.slice(5))); return; }
   if (h.startsWith("sim/")) { openSim(decodeURIComponent(h.slice(4))); return; }
   if (h === "sim") state.simGame = "";
+  if (h === "crypto/news") { openCryptoNews(); return; }
+  if (h.startsWith("crypto/")) { openCoin(decodeURIComponent(h.slice(7))); return; }
   if (h.startsWith("prop/")) { openProp(decodeURIComponent(h.slice(5))); return; }
   // #nba used to be handled here on its own, from when NBA was a
   // standalone page. The league branch above covers it and four more
@@ -27196,6 +27222,15 @@ function bind() {
     // Back from a game's own page to the list: the same view, so it is drawn here (the step below returns on it).
     if (h === "sim" && state.view === "sim" && state.simGame) { state.simGame = ""; renderSim(); return; }
     if (h === "sim") state.simGame = "";
+    // The crypto area's three screens share one view: a coin, the news, and back to the market.
+    if (h === "crypto/news") { openCryptoNews(); return; }
+    if (h.startsWith("crypto/")) { openCoin(decodeURIComponent(h.slice(7))); return; }
+    if (h === "crypto") {
+      const back = state.view === "crypto" && (state.cryptoCoin || state.cryptoTab);
+      state.cryptoCoin = "";
+      state.cryptoTab = "";
+      if (back) { renderCrypto(); return; }
+    }
   if (h.startsWith("prop/")) { openProp(decodeURIComponent(h.slice(5))); return; }
     // An EMPTY hash is a destination, not a no-op: it is the entry the
     // first tab tap pushed on top of, so backing all the way out landed on
@@ -27246,6 +27281,7 @@ function bind() {
       // active test because undefined === undefined — so opening the menu
       // marked itself as the current league and un-marked the real one.
       if (!b.dataset.sport) return;
+      if (b.dataset.sport === "crypto") { state.cryptoCoin = ""; state.cryptoTab = ""; }
       if (STANDALONE_MODES.includes(b.dataset.sport)) { enterStandaloneMode(b.dataset.sport); return; }
       exitStandaloneMode();
       // On a game page, another league's button opens that league's game (pbpHop).
@@ -30358,7 +30394,7 @@ const MORE_GROUPS = [
   ["Odds", ["view:edge", "subtab:gamebets", "view:scanner", "view:futures", "view:race"]],
   ["Research", ["view:injuries", "view:players", "view:rosters", "view:standings",
                 "view:weather", "view:trending", "sport:fantasy", "sport:intel",
-                "sport:memes"]],
+                "sport:crypto", "sport:memes"]],
   ["My Book", ["sport:mybets", "view:tools", "view:alerts", "view:streak", "view:bankroll"]],
   // Record is the tab bar's Results; listing it here too was one of
   // the repeats Ethan photographed (2026-09-22).
