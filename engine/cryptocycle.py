@@ -157,7 +157,24 @@ def cycle(rows: list, coin_id: str = "") -> dict:
                                 "x": round(c / fair, 3), "slope": round(b, 3), "fit_days": len(closes)}
         last = max(h for h in HALVINGS if h <= t)
         out["halving"] = {"since_days": (t - last) // DAY, "next_days": max(0, (NEXT_HALVING_EST - t) // DAY),
-                          "last": last}
+                          "last": last, "cycles": halving_highs(rows)}
+    return out
+
+
+def halving_highs(rows: list) -> list:
+    """Where each halving cycle's highest close came, measured on the closes held (Coinbase's begin in 2015, so the
+    2012 cycle is not among them): [{halving, days, price, done}], `done` False for the cycle still running."""
+    out = []
+    bounds = list(HALVINGS) + [None]
+    for k, h in enumerate(HALVINGS):
+        nxt = bounds[k + 1]
+        span = [r for r in rows if r[0] >= h and (nxt is None or r[0] < nxt)]
+        # A cycle counts only when the closes held start within a month of its halving.
+        if not span or span[0][0] - h > 31 * DAY:
+            continue
+        top = max(span, key=lambda r: r[4])
+        out.append({"halving": h, "days": int((top[0] - h) // DAY), "price": _p(float(top[4])),
+                    "done": nxt is not None and span[-1][0] >= nxt - 2 * DAY})
     return out
 
 

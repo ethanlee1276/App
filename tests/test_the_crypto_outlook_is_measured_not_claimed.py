@@ -173,6 +173,18 @@ def test_a_power_law_fitted_to_a_power_law_gives_back_its_slope():
     assert out["halving"]["last"] == max(h for h in Y.HALVINGS if h <= rows[-1][0])
 
 
+def test_each_halving_cycles_high_is_measured_on_the_closes_held():
+    h16, h20, h24 = Y.HALVINGS[1:]
+    peaks = {h16 + 526 * DAY: 2.0, h20 + 547 * DAY: 3.0, h24 + 200 * DAY: 4.0}
+    start, end = h16 - 10 * DAY, h24 + 300 * DAY
+    rows = [[t, None, None, None, peaks.get(t, 1.0), None] for t in range(start, end, DAY)]
+    got = Y.halving_highs(rows)
+    # The 2012 cycle is not held, so it is not claimed; the 2024 cycle is still running.
+    assert [(c["halving"], c["days"], c["done"]) for c in got] == [(h16, 526, True), (h20, 547, True), (h24, 200, False)]
+    late = [r for r in rows if r[0] >= h16 + 40 * DAY]                       # closes that start after the halving
+    assert [c["halving"] for c in Y.halving_highs(late)] == [h20, h24]
+
+
 def test_the_altcoin_season_index_counts_the_coins_that_beat_bitcoin():
     moves = {f"c{k}": (0.5 if k < 40 else -0.5) for k in range(50)}
     got = Y.altseason(moves, 0.0)

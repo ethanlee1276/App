@@ -298,3 +298,69 @@ def from_json(doc: dict) -> Tables:
             t.hist[int(h)] = {int(y): c for y, c in by.items()}
     t.coins = set(doc.get("coins") or [])
     return t
+
+
+# --- the live record: every day's outlooks kept, and graded when their horizon has passed ------------------------
+def log_lines(date: str, views: dict) -> list:
+    """The day's outlooks as log lines, one a coin: {"d": date, "c": coin, "t": the candle day it read, "x": its
+    close, "h": {horizon: [chance, base rate, the report's lean, lo90, lo50, hi50, hi90]}}. `views` is {coin:
+    (outlook, the report's horizon tiles)}."""
+    out = []
+    for cid, (o, tiles) in sorted(views.items()):
+        if not o:
+            continue
+        leans = {t["h"]: t.get("lean") for t in tiles or []}
+        h = {}
+        for key, row in (o.get("h") or {}).items():
+            h[key] = [row.get("p"), row.get("base"), leans.get(key), row.get("lo90"), row.get("lo50"),
+                      row.get("hi50"), row.get("hi90")]
+        out.append({"d": date, "c": cid, "t": int(o["as_of"]), "x": o["price"], "h": h})
+    return out
+
+
+def live_record(lines: list, closes: dict) -> dict:
+    """Grade every logged outlook whose horizon has passed: `closes` is {coin: {unix day: close}}. A day's outlook
+    at horizon h is graded on the close h days after the candle it read. Only what was logged is graded — nothing
+    is back-filled — so the live record starts the day the log did."""
+    by_h: dict = {}
+    first = None
+    for ln in lines:
+        cc = closes.get(ln.get("c")) or {}
+        day0 = int(ln["t"]) // DAY
+        for key, row in (ln.get("h") or {}).items():
+            p, base, lean, lo90, lo50, hi50, hi90 = (list(row) + [None] * 7)[:7]
+            end = cc.get(day0 + int(key))
+            if end is None or p is None or not ln.get("x"):
+                continue
+            up = end > ln["x"]
+            if end == ln["x"]:
+                continue
+            first = ln["d"] if first is None or ln["d"] < first else first
+            g = by_h.setdefault(key, {"n": 0, "brier": 0.0, "brier_base": 0.0, "right": 0, "called": 0,
+                                      "leans": 0, "lean_right": 0, "r50": 0, "in50": 0, "r90": 0, "in90": 0})
+            g["n"] += 1
+            g["brier"] += (p - up) ** 2
+            g["brier_base"] += ((base if base is not None else 0.5) - up) ** 2
+            if p != 0.5:
+                g["called"] += 1
+                g["right"] += (p > 0.5) == up
+            if lean in ("up", "down"):
+                g["leans"] += 1
+                g["lean_right"] += (lean == "up") == up
+            if lo50 is not None and hi50 is not None:
+                g["r50"] += 1
+                g["in50"] += lo50 <= end <= hi50
+            if lo90 is not None and hi90 is not None:
+                g["r90"] += 1
+                g["in90"] += lo90 <= end <= hi90
+    out = {"since": first, "by_h": {}}
+    for key, g in by_h.items():
+        out["by_h"][key] = {
+            "n": g["n"], "brier": round(g["brier"] / g["n"], 5), "brier_base": round(g["brier_base"] / g["n"], 5),
+            "skill": round(1 - g["brier"] / g["brier_base"], 4) if g["brier_base"] else None,
+            "hit_rate": round(g["right"] / g["called"], 4) if g["called"] else None,
+            "leans": g["leans"], "lean_right": round(g["lean_right"] / g["leans"], 4) if g["leans"] else None,
+            "held50": round(g["in50"] / g["r50"], 4) if g["r50"] else None,
+            "held90": round(g["in90"] / g["r90"], 4) if g["r90"] else None,
+        }
+    return out
