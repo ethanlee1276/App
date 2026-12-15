@@ -1018,6 +1018,8 @@ NBA, hockey and college, so a league joins on its own numbers. Read-only, second
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py seats > /tmp/01a.txt 2>&1; echo "exit $?" >> /tmp/01a.txt; cat /tmp/01a.txt
 ```
 
+Later the same night (15 December, 04:00Z): the seat rule is now in force in the NBA and college football too (commit 0d7e2154), so the read prints "in force" for those leagues as well, and hockey and college basketball still read "would move".
+
 ## 00z. Once this push is on the box (the heartbeat's commit 0a0486ee or later): the corrected reads, and the four 00w left unpasted (step 1133)
 
 Your 00v to 00y paste was read line by line (docs/AUDIT_2026-12_REPORT.md section 0). Five reads come back here:

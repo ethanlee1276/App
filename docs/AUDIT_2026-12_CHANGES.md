@@ -968,3 +968,38 @@ It showed three things wrong.
     48.25px tall for 18.1px lines.
   * A folded note now has no bottom padding; the "more" control under it keeps the gap.
   * 2 tests, one in the browser leg; both fail on the old CSS.
+
+### 15 December, early: steals unders off the NBA tickets, and the record's seat in the NBA and college football
+
+The owner, 15 December: "the nba game reports are losing a lot of parlays due too under steal picks. We need to remove
+those. We also haven't had receiving yards in the game reports at all so I'm wondering why on that and we should add
+those if it makes money and see what other markets all other sports are missing and if they make money then add them
+to the game report bets and parlays".
+
+Read first, on the public record (exported 14 December, 9:46 PM ET), each league's markets on the Most Likely book, the
+report picks, the Over/Under page and every ticket kind's legs:
+
+* NBA steals: the legs hit 266 of 411 (64.7%) where we said about 66%, 109 of 173 (63.0%) on the three-leg tickets,
+  the weakest of the frequent NBA legs (rebounds 66.5%, assists 71.1%). The unders as report picks 144-75 (-0.78u); on
+  the Most Likely book 379-175 (+2.08u at 0.1u a pick).
+* Receiving yards: in the NFL the Most Likely list's receiving-yards overs hit 67.2% of 509, its receptions overs 64.4%
+  of 410, and not one leg on any NFL ticket was receiving yards. The reason is the card's seat (one pick a player, by
+  our chance), which `4f404cb6` gives to the pick our record backs from this morning's push. College football has the
+  same shape: receiving-yards overs 123-65 (+0.28u) and 4 legs, receptions overs 121-76 (-2.30u) and 335 legs.
+* Other leagues' winning markets the cards keep out: the NBA's rebounds-plus-assists overs 98-56 (+3.82u) on 9 report
+  cards, its blocks overs 31-11 (+2.21u), its threes unders 240-131 (+3.07u). Hockey and college basketball show none
+  (hockey's points overs win on the board, 374-194, and lose on the reports, 78-46).
+
+The commits:
+
+* `35c50014`: an NBA under on steals rides no ticket (three-leg, two-leg or SGPX) and goes behind on a report's card,
+  beside the rebounds-plus-assists under (gameparlays.RECORD_OFF_LEGS). The single stays on the board. Switch:
+  QB_RECORD_OFF_LEGS=off. 4 tests, all failing before.
+* `0d7e2154`: the record-backed seat (a player's seat goes to his pick whose chance, moved toward what its kind hits on
+  our record, stands highest) holds in the NBA and college football as well as the NFL. Hockey and college basketball
+  keep chance alone until their own read says more. Switch: QB_RECORD_SEAT=off. 4 tests, three failing before.
+* Read, not changed (the owner asked for markets added, none removed, but steals): the legs that hit furthest under
+  what we said are hockey's shots on goal (397 of 632, 62.8% vs 66.0%) and goals unders (174 of 297, 58.6% vs 61.2%),
+  the NFL's passing touchdowns (26 of 48, 54.2% vs 62.9%), college football's rushing yards (83 of 142, 58.5% vs
+  64.4%) and passing yards (58 of 98, 59.2% vs 64.6%), and the NBA's blocks (64 of 101, 63.4% vs 65.5%) and threes
+  (58 of 94, 61.7% vs 63.5%). Put to the owner.
