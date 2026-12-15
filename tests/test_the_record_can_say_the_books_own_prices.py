@@ -4,7 +4,7 @@
 The units on the Record's game-parlay cards are at our take price: our fair price for the whole ticket plus 5%. In
 the NFL, college football and the NBA a leg's chance there is never more than the book's own fair chance
 (gameparlays.book_capped), so the take price stands above what a book pays for the same legs. On the record of 15
-December (14:43Z) it stood above the legs' own quotes multiplied on 3,856 of 4,318 tickets, 253 were on offer at it or
+December (14:43 ET) it stood above the legs' own quotes multiplied on 3,856 of 4,318 tickets, 253 were on offer at it or
 better after a book's usual cut for legs from one game, and the same tickets came to -122 units at each leg's own book
 quote where the take price says +662. The record already carries those numbers (parlayledger at_book); whether the
 page shows them is the owner's call. What these hold:

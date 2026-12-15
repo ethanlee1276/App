@@ -3,7 +3,7 @@
 The game reports' parlays and SGPX tickets are graded at our take price: our fair price for the whole ticket, plus 5%.
 In the NFL, college football and the NBA a leg's chance there is never more than the book's own fair chance
 (engine/gameparlays.book_capped), so that price stands above what a book pays for the same legs. On the record of 15
-December (14:43Z) the 4,318 tickets came to +662 units at the take price, -122 at each leg's own book quote multiplied
+December (14:43 ET) the 4,318 tickets came to +662 units at the take price, -122 at each leg's own book quote multiplied
 and -374 after a book's usual cut for legs from one game (engine/parlayledger.at_book), and 253 of them were on offer
 at the take price or better. The owner: "we wanna make sure the game reports and parlays and sgpx are elite and
 winning and returning positive roi".

@@ -1257,7 +1257,7 @@ function recShowFirst(rows, n, words) {
 /* AT THE BOOKS' OWN PRICES (parlayledger at_book, 15 December 2026). The units on these cards are at our take price:
    our fair price for the whole ticket plus 5%. In the NFL, college football and the NBA a leg's chance there is never
    more than the book's own fair chance (gameparlays.book_capped), so the take price stands above what a book pays for
-   the same legs; on the record of 15 December (14:43Z) it stood above the legs' own quotes multiplied on 3,856 of
+   the same legs; on the record of 15 December (14:43 ET) it stood above the legs' own quotes multiplied on 3,856 of
    4,318 tickets, and 253 were on offer at it or better after a book's usual cut for legs from one game. What the same
    tickets came to at each leg's own book quote, multiplied, and after that cut, is ready to show beside the take
    price; the owner decides whether the Record shows it, and until then GP_AT_BOOK keeps it off. */

@@ -1523,7 +1523,7 @@ possible ... the most advanced crypto guide and tool possible".
 ### 15 December, evening: the books' own prices, ready for the Record, and a read that walks the legs forward
 
 The exact numbers are now in the record (parlayledger `at_book`, every ticket, live since the afternoon push). On the
-record of 15 December (14:43Z) the 4,318 graded tickets came to +662u at the take price, -122u at each leg's own book
+record of 15 December (14:43 ET) the 4,318 graded tickets came to +662u at the take price, -122u at each leg's own book
 quote multiplied and -374u after the best case of a book's same-game cut; 253 of them were on offer at the take price
 or better. Of the estimates above, the one after the cut was close (about -390u against -374u); the one at the
 legs' quotes was 33 units too kind (about -89u against -122u).
