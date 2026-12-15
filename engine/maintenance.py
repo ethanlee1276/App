@@ -939,6 +939,8 @@ PRUNABLE_CACHE_PREFIXES = (
     "news_crypto_",
     # …and its networks and sectors (CoinGecko's categories, a day old at most) and the search index's pages.
     "cg_categories", "cg_cat_", "cg_index_",
+    # …and members' lookups of any coin (engine/cryptolookup): a search kept an hour, a coin half an hour.
+    "cg_search_", "cg_coin_",
 )
 
 #: DELIBERATELY KEPT, each for a reason that costs something to ignore.

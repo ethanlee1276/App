@@ -1360,3 +1360,10 @@ possible ... the most advanced crypto guide and tool possible".
 * Files: the per-coin file adds its weekly candles, the board and the long view; the members' reads, outlooks and
   reports move to cryptoreads.json (paid whole, loaded when a coin opens) so the list page stays light; the search
   index is crypto_index.json (free). History is kept to 4,400 days a coin, backfilled a page a run.
+* Any coin at all, for members (engine/cryptolookup; /api/crypto/search and /api/crypto/coin): past the index, the
+  search asks CoinGecko's own (every coin it lists), and a coin past the list opens a full page built when asked — a
+  year of CoinGecko's daily closes with the indicators drawn on them, the indicator board on closes, the long view a
+  year allows, every network it lives on with its contract address, its categories, links (https only) and
+  description (plain text). One budget for the whole box (8 CoinGecko calls a minute across every member) so lookups
+  never take the crypto build's own allowance; past it a lookup answers from its last copy or says to try again in a
+  minute. Members' only, entitlement checked before anything is fetched.

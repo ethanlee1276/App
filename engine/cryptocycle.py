@@ -50,6 +50,28 @@ def weekly_closes(rows: list) -> list:
     return sorted(weeks.items())
 
 
+def weekly_candles(rows: list) -> list:
+    """Daily rows → Monday-to-Sunday weekly candles [week start, open, high, low, close, volume], this week as it
+    stands. A coin with closes only (CoinGecko's) keeps its weeks' open, high and low None, as its days are."""
+    out: list = []
+    cur = None
+    for r in rows:
+        t = int(r[0])
+        monday = t - ((t // DAY + 3) % 7) * DAY                    # 1 January 1970 was a Thursday
+        if cur is None or cur[0] != monday:
+            if cur is not None:
+                out.append(cur)
+            cur = [monday, r[1], r[2], r[3], r[4], r[5]]
+            continue
+        cur[2] = None if cur[2] is None or r[2] is None else max(cur[2], r[2])
+        cur[3] = None if cur[3] is None or r[3] is None else min(cur[3], r[3])
+        cur[4] = r[4]
+        cur[5] = None if cur[5] is None or r[5] is None else cur[5] + r[5]
+    if cur is not None:
+        out.append(cur)
+    return out
+
+
 def wma200(rows: list):
     """(the 200-week moving average now, the weekly series [(t, value)] for the chart), or (None, []) without four
     years of weeks."""

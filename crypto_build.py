@@ -347,25 +347,9 @@ def coin_calls(samples: list) -> dict:
 
 # --- the daily parts: the board, the long view, the outlook and the report, once a coin's day turns -----------------
 def weekly_rows(rows: list) -> list:
-    """Daily rows → Monday-to-Sunday weekly candles [week start, open, high, low, close, volume], this week as it
-    stands. A coin with closes only (CoinGecko's) keeps its weeks' open, high and low None, as its days are."""
-    out: list = []
-    cur = None
-    for r in rows:
-        t = int(r[0])
-        monday = t - ((t // C.DAY + 3) % 7) * C.DAY                   # 1 January 1970 was a Thursday
-        if cur is None or cur[0] != monday:
-            if cur is not None:
-                out.append(cur)
-            cur = [monday, r[1], r[2], r[3], r[4], r[5]]
-            continue
-        cur[2] = None if cur[2] is None or r[2] is None else max(cur[2], r[2])
-        cur[3] = None if cur[3] is None or r[3] is None else min(cur[3], r[3])
-        cur[4] = r[4]
-        cur[5] = None if cur[5] is None or r[5] is None else cur[5] + r[5]
-    if cur is not None:
-        out.append(cur)
-    return out
+    """Daily rows → Monday-to-Sunday weekly candles (engine/cryptocycle.weekly_candles: the members' lookups of
+    coins past the list draw the same weeks)."""
+    return Y.weekly_candles(rows)
 
 
 def tables_for(stores: dict, kinds: dict, now: float) -> tuple:

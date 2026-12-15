@@ -251,6 +251,10 @@ RATE_SEASON_PER_MIN = 6
 #: feed they poll. A final already kept costs a file read either way.
 RATE_GAME_PER_MIN = 30
 RATE_GAME_ALL_PER_MIN = 300
+#: A member's lookup of any coin (/api/crypto/search and /api/crypto/coin, engine/cryptolookup): a search per
+#: keystroke pause and a coin per tap. CoinGecko itself is guarded by the engine's own budget for the whole box;
+#: this keeps one reader from spending all of it.
+RATE_CRYPTO_PER_MIN = 20
 #: Auth is different: nobody legitimately signs in twenty times a minute.
 #: This sits ON TOP of the per-email throttle in `engine.accounts` — that
 #: one stops guessing at one account, this one stops spraying across many.
@@ -1770,6 +1774,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._draft_advice(parse_qs(parsed.query))
         if parsed.path in ("/api/players/search", "/api/players/search/"):
             return self._players_search(parse_qs(parsed.query))
+        if parsed.path in ("/api/crypto/search", "/api/crypto/search/"):
+            return self._crypto_lookup("search", parse_qs(parsed.query))
+        if parsed.path in ("/api/crypto/coin", "/api/crypto/coin/"):
+            return self._crypto_lookup("coin", parse_qs(parsed.query))
         if parsed.path in ("/api/players/logs", "/api/players/logs/"):
             return self._players_logs(parse_qs(parsed.query))
         if parsed.path in ("/api/players/gamelog", "/api/players/gamelog/"):
@@ -6001,6 +6009,41 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, body, ".json", mtime=mtime,
                           headers=([("ETag", etag)] if etag else [])
                           + stale_headers(public.name, mtime))
+
+    def _crypto_lookup(self, what: str, q: dict):
+        """ANY COIN, ON DEMAND (engine/cryptolookup, 16 December 2026): a member's search across every coin CoinGecko
+        knows, and the page of any one of them. Members' only, entitlement first (the board endpoint's order): an
+        answer not already kept spends the box's shared CoinGecko budget, which a stranger must not be able to
+        spend. Its own rate bucket on top; past the shared budget the engine answers from its last copy or says
+        busy (503, try again in a minute) — never a made-up answer."""
+        if self._rate_limited(RATE_CRYPTO_PER_MIN, bucket="crypto"):
+            return
+        A = _acct()
+        conn = A.connect()
+        try:
+            who = self._account(conn)
+            if not self._entitled(conn, who):
+                locked = {"error": "Looking up any coin is for members.", "signed_in": bool(who), "locked": True}
+                return self._send(401 if not who else 402, json.dumps(locked).encode(), ".json")
+        finally:
+            conn.close()
+        from engine import cryptolookup as CL
+        from engine.sources.fetch import DataUnavailable as _Unavailable
+        try:
+            if what == "search":
+                body = CL.search((q.get("q") or [""])[0])
+            else:
+                body = CL.coin((q.get("id") or [""])[0])
+        except CL.Busy:
+            return self._send(503, b'{"error":"busy","retry_in":60}', ".json")
+        except ValueError as exc:
+            return self._send(400, json.dumps({"error": str(exc)}).encode(), ".json")
+        except CL.NoSuchCoin:
+            return self._send(404, b'{"error":"no such coin"}', ".json")
+        except (_Unavailable, OSError) as exc:
+            _seclog("crypto_lookup", "upstream", self._client_ip(), what=what, why=type(exc).__name__)
+            return self._send(502, b'{"error":"CoinGecko did not answer; try again shortly"}', ".json")
+        return self._send(200, json.dumps(body, separators=(",", ":")).encode(), ".json")
 
     def _api_board(self, name: str):
         """The subscriber's copy of a board, read from outside the web root.

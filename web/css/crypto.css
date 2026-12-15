@@ -369,3 +369,10 @@ p.cx-more-coins { margin: 10px 12px; }
   .cx-hz-r b { text-align: left; }
 }
 .cx-report-rec .cx-rec { margin-top: 0; }
+
+/* A coin past the list, in full (members'): where it lives, its links, CoinGecko's description. */
+.cx-about-d { color: var(--text-dim); font-size: var(--fs-sm); line-height: var(--lh-snug); margin: 0 0 10px; }
+.cx-addr { min-width: 0; overflow: hidden; }
+.cx-addr code { font-size: var(--fs-xs); color: var(--text-dim); word-break: break-all; white-space: normal; }
+.cx-about-links { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; font-size: var(--fs-sm); }
+.cx-about-links a { color: var(--text); font-weight: 600; }

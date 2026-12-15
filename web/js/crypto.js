@@ -321,8 +321,9 @@ async function renderCrypto() {
     host.innerHTML = cxNavHTML("markets") + cxCoinHTML(d, coin);
     cxWireCoin(host, d, coin);
     cxLoadCoin(host, coin);
-  } else if (lite) {
-    host.innerHTML = cxNavHTML("markets") + cxLiteHTML(lite);
+  } else if (state.cryptoCoin && !coin) {
+    host.innerHTML = cxNavHTML("markets") + (lite ? cxLiteHTML(lite) : cxLiteWaitHTML());
+    cxLoadOffList(host, state.cryptoCoin, lite, d);
   } else if (state.cryptoTab === "news") {
     host.innerHTML = cxNavHTML("news") + cxNewsHTML(d.news || [], "The crypto press, newest first");
   } else {
@@ -595,15 +596,40 @@ function cxMoreCoinsHTML(rows) {
   const listed = new Set(((CX.board && CX.board.coins) || []).map((c) => c.id));
   const hits = CX.index.rows.filter((c) => !shown.has(c.id) && !listed.has(c.id)
     && ((c.name || "").toLowerCase().includes(q) || (c.sym || "").toLowerCase().startsWith(q))).slice(0, 20);
-  if (!hits.length) return "";
+  // Past the index, CoinGecko's own search (members'): every coin it lists, asked once the typing pauses.
+  const member = !(CX.board && CX.board.locked && CX.board.locked.reads);
+  const remote = CX.remote && CX.remote.q === q ? CX.remote.got : null;
+  if (member && !remote && hits.length < 8) cxRemoteSearch(q);
+  const seen = new Set([...shown, ...listed, ...hits.map((c) => c.id)]);
+  const far = remote && remote.data ? (remote.data.coins || []).filter((c) => !seen.has(c.id)).slice(0, 15) : [];
+  const row = (c, img, sub, right) => `<li><a class="cx-prow" href="#crypto/${encodeURIComponent(c.id)}">
+      ${cxIcon({ sym: c.sym, name: c.name, img }, 32)}
+      <span class="cx-prow-l"><b>${cxEsc(c.name)}</b><span>${sub}</span></span>${right}</a></li>`;
+  const near = hits.map((c) => row(c, c.img ? CX.index.base + c.img : null,
+    `#${c.rank} · ${cxEsc(c.sym)}${c.mcap ? ` · ${cxShort(c.mcap)} mcap` : ""}`,
+    `<span class="cx-prow-r"><b>${cxUsd(c.price)}</b>${cxPct(c.chg_24h)}</span>`)).join("");
+  const farRows = far.map((c) => row(c, c.img, `${c.rank ? `#${c.rank} · ` : ""}${cxEsc(c.sym)} · on CoinGecko`, "")).join("");
+  const note = !member ? `<p class="cx-note">Members can look up any coin CoinGecko lists, past the top 2,500.</p>`
+    : remote && remote.busy ? `<p class="cx-note">CoinGecko lookups are at their limit for this minute; try again shortly.</p>`
+    : !remote && hits.length < 8 ? `<p class="cx-note">Searching CoinGecko…</p>` : "";
+  if (!near && !farRows && !note) return "";
   return `<div class="card cx-more-coins"><h3 class="cx-h3">More coins matching “${cxEsc(CX.q.trim())}”</h3>
-    <ul class="cx-plist cx-plist-all">${hits.map((c) => `<li><a class="cx-prow" href="#crypto/${encodeURIComponent(c.id)}">
-      ${cxIcon({ sym: c.sym, name: c.name, img: c.img ? CX.index.base + c.img : null }, 32)}
-      <span class="cx-prow-l"><b>${cxEsc(c.name)}</b><span>#${c.rank} · ${cxEsc(c.sym)}${c.mcap ? ` · ${cxShort(c.mcap)} mcap` : ""}</span></span>
-      <span class="cx-prow-r"><b>${cxUsd(c.price)}</b>${cxPct(c.chg_24h)}</span></a></li>`).join("")}</ul></div>`;
+    ${near || farRows ? `<ul class="cx-plist cx-plist-all">${near}${farRows}</ul>` : ""}${note}</div>`;
+}
+
+/* CoinGecko's search for the typed words, once the typing has paused; the list redraws when it answers. */
+function cxRemoteSearch(q) {
+  if (!/^[a-z0-9 .\-]{2,40}$/.test(q)) return;
+  clearTimeout(CX.remoteTimer);
+  CX.remoteTimer = setTimeout(async () => {
+    const got = await cxLookup(`/api/crypto/search?q=${encodeURIComponent(q)}`);
+    CX.remote = { q, got };
+    if (CX.q.trim().toLowerCase() === q) cxRedrawList();
+  }, 450);
 }
 
 function cxRedrawList() {
+  if (typeof document === "undefined" || !document) return;      // a node harness drawing the page's pieces
   const table = document.querySelector("#crypto-body [data-cx-table]");
   if (table && CX.board && !state.cryptoCoin) table.innerHTML = cxListHTML(CX.board);
 }
@@ -917,6 +943,7 @@ function cxDeepLocked() {
 
 /* The direction read: members'. Free readers get what it is and its record — never the read itself. */
 function cxReadHTML(d, c) {
+  if (c.offList) return c.networks || c.desc || c.links ? cxAboutHTML(c) : "";
   if (c.kind === "stable") return `<div class="card cx-read cx-read-none"><h3 class="cx-h3">Direction read</h3>
     <p>${cxEsc(c.name)} is built to hold a dollar, so there is no direction to read. Its chart is how well it held.</p></div>`;
   if (c.kind === "wrapped") {
@@ -972,6 +999,12 @@ function cxReadHTML(d, c) {
    the outlook beat the plain base rate on years it never saw. The record itself is free, under it. */
 function cxReportHTML(d, c, deep) {
   if (c.kind !== "coin") return "";
+  if (c.offList) {
+    return `<div class="card cx-report"><h3 class="cx-h3">Today’s report</h3><p class="cx-note">The daily report
+      covers the ${((d && d.coins) || []).length || 250} coins the site keeps every day’s history for. This page is
+      CoinGecko’s, built when you opened it: a year of daily closes, the indicator board on closes, the long view a
+      year allows, and where the coin lives.</p></div>`;
+  }
   const recHTML = cxOutlookRecordHTML(d);
   if (cxDeepLocked() || (!deep && d.locked && d.locked.reads)) {
     return memberLockHTML("Today’s report",
@@ -1109,8 +1142,9 @@ function cxCycleHTML(doc, c) {
   const kv = (k, v, tip) => `<div class="cx-kv"${tip ? ` title="${escapeAttr(tip)}"` : ""}><span>${k}</span><b>${v}</b></div>`;
   const x = (v) => (v == null ? "—" : `${v.toFixed(2)}×`);
   const rows = [];
-  rows.push(kv("200-week average", y.wma200 != null ? `${cxUsd(y.wma200)} <small>price ${x(y.wma200_x)}</small>`
-    : `<small>needs four years of weekly closes (${Math.floor((y.days || 0) / 7)} weeks held)</small>`,
+  // The 200-week average needs four years of weekly closes; a younger coin (or one looked up with a year of
+  // CoinGecko's closes) simply has no such row, rather than a row that says it cannot be worked out.
+  if (y.wma200 != null) rows.push(kv("200-week average", `${cxUsd(y.wma200)} <small>price ${x(y.wma200_x)}</small>`,
     "The average of the last 200 weekly closes. Bitcoin’s cycle lows have sat on or near it"));
   rows.push(kv("Mayer multiple", `${y.mayer.toFixed(2)} <small>higher than on ${Math.round((y.mayer_pct || 0) * 100)}% of days held</small>`,
     "The price over its 200-day average"));
@@ -1154,7 +1188,71 @@ function cxLiteHTML(c) {
       coins, where the daily candles and the history behind the outlook are held; this page shows what CoinGecko’s
       market list says about it, refreshed daily.</p>
       <p><a href="https://www.coingecko.com/en/coins/${encodeURIComponent(c.id)}" target="_blank" rel="noopener noreferrer">${cxEsc(c.name)} on CoinGecko <span aria-hidden="true">→</span></a></p></div>
+    <div data-cx-lookup></div>
     ${cxFootHTML(CX.board || {})}`;
+}
+
+/* A coin known to neither the list nor the index (a CoinGecko search hit): a frame while its page is fetched. */
+function cxLiteWaitHTML() {
+  return `<div class="cx-coin-head"><a class="cx-back" href="#crypto"><span aria-hidden="true">←</span> All coins</a></div>
+    <div data-cx-lookup><div class="card cx-lite"><p class="cx-note">Looking the coin up on CoinGecko…</p></div></div>`;
+}
+
+/* ANY COIN, ON DEMAND (members'; engine/cryptolookup behind /api/crypto/...): one call, its answer or why not. */
+async function cxLookup(path) {
+  try {
+    const res = await boardFetch(path, { cache: "no-cache" });
+    if (res.status === 401 || res.status === 402) return { locked: true };
+    if (res.status === 503) return { busy: true };
+    if (res.status === 404) return { missing: true };
+    if (!res.ok) return { failed: true };
+    return { data: await res.json() };
+  } catch (e) { return { failed: true }; }
+}
+
+/* A coin past the list: a member gets its whole page, built from CoinGecko when asked (a year of closes, the
+   indicator board on closes, the long view a year allows, the networks it lives on, its links); a free reader keeps
+   the short page and a word on what members see. Nothing is invented when CoinGecko is busy or silent: the page
+   says which. */
+async function cxLoadOffList(host, id, lite, d) {
+  const slot = () => host.querySelector("[data-cx-lookup]");
+  const say = (html) => { const el = slot(); if (el) el.innerHTML = html; };
+  if (d.locked && d.locked.reads) {
+    say(memberLockHTML("Any coin, in full", "Members can open any coin CoinGecko lists: a year of its prices with "
+      + "the indicators drawn on it, the indicator board, the networks it lives on with each contract address, and its "
+      + "links. Members only."));
+    return;
+  }
+  const got = await cxLookup(`/api/crypto/coin?id=${encodeURIComponent(id)}`);
+  if (state.cryptoCoin !== id) return;                 // the reader moved on while it loaded
+  if (got.data) {
+    const doc = got.data;
+    CX.file[id] = { at: Date.now(), doc: Object.assign({ source: "CoinGecko", ohlc: false }, doc) };
+    const c = Object.assign({}, doc, { chart: (doc.daily || []).length > 1, offList: true });
+    host.innerHTML = cxNavHTML("markets") + cxCoinHTML(d, c);
+    cxWireCoin(host, d, c);
+    cxLoadCoin(host, c);
+    return;
+  }
+  say(`<div class="card cx-lite"><p class="cx-note">${got.locked ? "Looking up any coin is for members."
+    : got.busy ? "CoinGecko lookups are at their limit for this minute; try again shortly."
+    : got.missing ? "CoinGecko lists no coin by this name." : "CoinGecko did not answer just now; try again shortly."}</p></div>`);
+}
+
+/* A coin past the list, in full: the networks it lives on (with each contract address), its categories, its links
+   and CoinGecko's own description, as plain text. */
+function cxAboutHTML(c) {
+  const nets = (c.networks || []).map(([net, addr]) => `<div class="cx-kv"><span>${cxEsc(net)}</span>
+    <b class="cx-addr">${addr ? `<code>${cxEsc(addr)}</code>` : "its own chain"}</b></div>`).join("");
+  const links = Object.entries(c.links || {}).map(([k, u]) => {
+    const href = cxSafeLink(u);
+    return href ? `<a href="${safeHref(href)}" target="_blank" rel="noopener noreferrer">${{ home: "Website", explorer: "Explorer", code: "Code" }[k] || "Link"} <span aria-hidden="true">→</span></a>` : "";
+  }).filter(Boolean).join("");
+  return `<div class="card cx-about"><h3 class="cx-h3">About ${cxEsc(c.name)} <span class="cx-asof">from CoinGecko</span></h3>
+    ${c.desc ? `<p class="cx-about-d">${cxEsc(c.desc)}</p>` : ""}
+    ${nets ? `<h4 class="cx-h4">Networks</h4>${nets}` : ""}
+    ${(c.cats || []).length ? `<div class="cx-cats">${c.cats.map((l) => `<span class="cx-chip cx-chip-flat">${cxEsc(l)}</span>`).join("")}</div>` : ""}
+    ${links ? `<div class="cx-about-links">${links}</div>` : ""}</div>`;
 }
 
 /* The chart's controls: the candles (days or weeks), the scale, the span, and the indicators each interval offers. */

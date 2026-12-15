@@ -43,6 +43,7 @@ const icon = (name) => `<i data-icon="${name}"></i>`;
 const memberLockHTML = (title, body) => `<div class="member-lock"><b>${escapeHtml(title)}</b><p>${escapeHtml(body)}</p></div>`;
 const pct = (x) => `${(x * 100).toFixed(1)}%`;
 const safeHref = (u) => u;
+const boardFetch = async () => ({ ok: false, status: 503 });     // CoinGecko's search, busy: no network here
 """
 
 
