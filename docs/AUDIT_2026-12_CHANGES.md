@@ -1225,3 +1225,8 @@ never better than the book's.
 * Next: read `at_book` league by league once the record is next written after the deploy (the first grades of the
   night), then put to the owner which tickets beat the books' prices and a rule to steer the reports' parlays to
   them. That changes which tickets post, so it waits on the owner's word.
+* Later the same morning, `a7a23052`: the SGPX kinds read at the books' prices with no same-game cut. Their legs come
+  from different games (engine/sgpx: at most two a game), a book prices legs from different games at their product
+  and takes its cut off a same-game piece only, which the journal's legs do not name, so their best case is the
+  legs' product itself and a ticket counts as playable where that product reaches the take price. The game reports'
+  own tickets keep the best case of the cut. Both went out in the same deploy.
