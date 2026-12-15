@@ -255,6 +255,10 @@ RATE_GAME_ALL_PER_MIN = 300
 #: keystroke pause and a coin per tap. CoinGecko itself is guarded by the engine's own budget for the whole box;
 #: this keeps one reader from spending all of it.
 RATE_CRYPTO_PER_MIN = 20
+#: A member's wallet read (/api/crypto/wallet, engine/cryptowallet): an address pasted or shared by the reader's
+#: browser wallet, read from public explorers. A refresh of the Watchlist asks once a wallet; the engine keeps each
+#: answer two minutes and has its own budget for the whole box on top.
+RATE_WALLET_PER_MIN = 12
 #: Auth is different: nobody legitimately signs in twenty times a minute.
 #: This sits ON TOP of the per-email throttle in `engine.accounts` — that
 #: one stops guessing at one account, this one stops spraying across many.
@@ -271,6 +275,15 @@ _RATE_SWEEP_EVERY = 30.0
 #: upward without limit on a 1 GB box.
 _RATE_MAX_KEYS = 50_000
 _RATE_SWEPT_AT = 0.0
+
+
+def _wallet_chain(address: str) -> str:
+    """The chain a wallet address looks like, for the error log (never the address itself); "" when none."""
+    from engine import cryptowallet as W
+    try:
+        return W.detect(address)
+    except ValueError:
+        return ""
 
 
 def _rate_sweep(now: float) -> None:
@@ -1778,6 +1791,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._crypto_lookup("search", parse_qs(parsed.query))
         if parsed.path in ("/api/crypto/coin", "/api/crypto/coin/"):
             return self._crypto_lookup("coin", parse_qs(parsed.query))
+        if parsed.path in ("/api/crypto/wallet", "/api/crypto/wallet/"):
+            return self._crypto_wallet(parse_qs(parsed.query))
         if parsed.path in ("/api/players/logs", "/api/players/logs/"):
             return self._players_logs(parse_qs(parsed.query))
         if parsed.path in ("/api/players/gamelog", "/api/players/gamelog/"):
@@ -6043,6 +6058,37 @@ class Handler(BaseHTTPRequestHandler):
         except (_Unavailable, OSError) as exc:
             _seclog("crypto_lookup", "upstream", self._client_ip(), what=what, why=type(exc).__name__)
             return self._send(502, b'{"error":"CoinGecko did not answer; try again shortly"}', ".json")
+        return self._send(200, json.dumps(body, separators=(",", ":")).encode(), ".json")
+
+    def _crypto_wallet(self, q: dict):
+        """A WALLET'S COINS (engine/cryptowallet, 15 December 2026): a member's public address — pasted, or shared by
+        their own browser wallet — read from the public explorers, by the server, so the page still talks to this
+        site alone (connect-src 'self'). Read-only: an address is all it takes; nothing here signs or sends. Members'
+        only, entitlement first, as the coin lookup; its own rate bucket; the engine's budget for the whole box past
+        that (503, try again in a minute). The error log names the chain, never the address."""
+        if self._rate_limited(RATE_WALLET_PER_MIN, bucket="wallet"):
+            return
+        A = _acct()
+        conn = A.connect()
+        try:
+            who = self._account(conn)
+            if not self._entitled(conn, who):
+                locked = {"error": "Reading a wallet is for members.", "signed_in": bool(who), "locked": True}
+                return self._send(401 if not who else 402, json.dumps(locked).encode(), ".json")
+        finally:
+            conn.close()
+        from engine import cryptowallet as W
+        address = (q.get("address") or [""])[0][:120]
+        try:
+            body = W.read(address)
+        except W.Busy:
+            return self._send(503, b'{"error":"busy","retry_in":60}', ".json")
+        except ValueError as exc:
+            return self._send(400, json.dumps({"error": str(exc)}).encode(), ".json")
+        except (OSError, KeyError, TypeError, AttributeError) as exc:
+            _seclog("crypto_wallet", "upstream", self._client_ip(),
+                    chain=_wallet_chain(address) or "?", why=type(exc).__name__)
+            return self._send(502, b'{"error":"The explorer did not answer; try again shortly"}', ".json")
         return self._send(200, json.dumps(body, separators=(",", ":")).encode(), ".json")
 
     def _api_board(self, name: str):
