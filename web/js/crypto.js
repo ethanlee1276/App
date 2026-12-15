@@ -3087,7 +3087,10 @@ async function cxDraw(host, c) {
   // The readout follows the crosshair across every pane and rests on the last candle when nothing is pointed at.
   const ro = host.querySelector("[data-cx-readout]");
   if (ro) {
-    const show = (j) => { ro.innerHTML = s.hourly ? "" : cxReadoutHTML(opt, s, j); };
+    // A new drawing starts the readout's height afresh; from there it only grows (cxReadoutShow).
+    ro.dataset.cxTall = "0";
+    ro.style.minHeight = "";
+    const show = (j) => cxReadoutShow(ro, s.hourly ? "" : cxReadoutHTML(opt, s, j));
     show(null);
     if (!s.hourly) {
       CX.chart.on("updateAxisPointer", (e) => {
@@ -3359,6 +3362,20 @@ function cxOption(ec, s, H = 420) {
   });
 }
 
+/* The readout's height only ever grows while a chart is drawn: a readout that shrank as the pointer crossed a quieter
+   day would move the chart under the pointer (measured before this: a layout shift of 0.06 on an iPad and 0.10 on a
+   phone, past the line where a page counts as poor). Returns the height it now keeps. */
+function cxReadoutShow(ro, html) {
+  ro.innerHTML = html;
+  const h = ro.offsetHeight, kept = Number(ro.dataset.cxTall || 0);
+  if (h > kept) {
+    ro.dataset.cxTall = String(h);
+    ro.style.minHeight = `${h}px`;
+    return h;
+  }
+  return kept;
+}
+
 /* THE READOUT (the charting sites' legend): the candle under the crosshair, or the last one when nothing is pointed
    at — its date, open, high, low and close and the move from the close before — then every line drawn, with its value,
    in its own colour; a read's call on that day says what it called and how the week went; a day of the range ahead
@@ -3368,7 +3385,9 @@ function cxReadoutHTML(opt, s, j) {
   if (!axis.length) return "";
   const at = Math.max(0, Math.min(axis.length - 1, j == null || !isFinite(j) ? s.t.length - 1 : Math.round(j)));
   const quiet = s.cxQuiet || new Set();
-  const num = (v) => (Math.abs(v) >= 1 ? Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 }) : Number(v).toPrecision(4));
+  // Whole dollars from $1,000 up (a bitcoin's cents are noise in a line this busy), cents from $1, four figures under.
+  const num = (v) => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("en-US")
+    : Math.abs(v) >= 1 ? Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 }) : Number(v).toPrecision(4));
   const big = (v) => (Math.abs(v) >= 1e9 ? `${(v / 1e9).toFixed(2)}B` : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(2)}M`
     : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : num(v));
   const move = (now, before) => {
