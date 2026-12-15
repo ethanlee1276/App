@@ -864,6 +864,121 @@ def forward_admitted(sport: str, leg: dict) -> bool:
         return False
 
 
+#: THE NBA'S POINTS OVERS RIDE THE TICKETS WHILE THEY ARE WINNING (15 December 2026). The owner, asked whether the
+#: NBA reports' points overs should ride the parlays and SGPX: "Yes if they are winning". They have ridden since 14
+#: December (5a8b513c: the legs read the bench as the record left it, and the record lifted the NBA's points on 10
+#: December, 61 Edge picks graded since at +10.8% at flat stakes), and a lift is for good: stakeplan's replay never
+#: benches a market twice. So the condition is read here, every build, on the reports' own picks
+#: (engine/reportbets.CATEGORY): a market and side in WINNING_LEGS is a leg while its last WINNING_LAST settled report
+#: picks hit at least as often as the league's other report picks over the same days, less WINNING_SLACK. Behind
+#: that it rides no ticket until it catches up, and the report still shows it as a single. Under WINNING_MIN settled
+#: the record is too short to judge and the bench's word stands. On 14 December the NBA reports' points overs were
+#: 45-24 (65.2%) and the league's report picks 793-414 (65.7%). A record that cannot be read leaves the leg as the
+#: bench leaves it, and says so once (WINNING_ERROR). Switch: QB_WINNING_LEGS=off.
+WINNING_LEGS = {"nba": (("pts", "OVER"),)}
+WINNING_LAST = 60
+WINNING_MIN = 30
+WINNING_SLACK = 0.05
+WINNING_ENV = "QB_WINNING_LEGS"
+#: The record is read again after this many seconds (a build reads it once; a long-lived process does not keep it).
+WINNING_TTL_S = 600
+#: Why the reports' record could not be read for the legs, in this process; None when it was.
+WINNING_ERROR: str | None = None
+_WINNING: dict = {"at": 0.0, "path": None, "book": {}}
+_SIDE_WORDS = {"OVER": ("OVER", "O", "YES", "Y"), "UNDER": ("UNDER", "U", "NO", "N")}
+
+
+def winning_on() -> bool:
+    return os.environ.get(WINNING_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def _winning_cells(conn) -> dict:
+    """Each WINNING_LEGS cell's report record off one ledger connection (see `winning_book`)."""
+    from .reportbets import CATEGORY
+    out: dict = {}
+    for sport, cells in WINNING_LEGS.items():
+        for market, side in cells:
+            words = _SIDE_WORDS.get(side, (side,))
+            marks = ",".join("?" * len(words))
+            rows = conn.execute(
+                f"SELECT date, status FROM bets WHERE sport=? AND category=? AND LOWER(market)=? "
+                f"AND UPPER(COALESCE(side, '')) IN ({marks}) AND status IN ('won', 'lost') "
+                f"ORDER BY date DESC, id DESC LIMIT ?", (sport, CATEGORY, market, *words, WINNING_LAST)).fetchall()
+            n, won = len(rows), sum(1 for r in rows if r[1] == "won")
+            cell = {"n": n, "won": won, "rate": round(won / n, 4) if n else None,
+                    "others_n": 0, "others_won": 0, "others": None, "rides": True}
+            if n:
+                start = min(str(r[0] or "") for r in rows)
+                got = dict(conn.execute(
+                    f"SELECT status, COUNT(*) FROM bets WHERE sport=? AND category=? AND status IN ('won', 'lost') "
+                    f"AND date >= ? AND NOT (LOWER(market)=? AND UPPER(COALESCE(side, '')) IN ({marks})) "
+                    f"GROUP BY status", (sport, CATEGORY, start, market, *words)).fetchall())
+                on, ow = int(got.get("won", 0)) + int(got.get("lost", 0)), int(got.get("won", 0))
+                cell.update(others_n=on, others_won=ow, others=round(ow / on, 4) if on else None, since=start)
+                if n >= WINNING_MIN and on:
+                    cell["rides"] = won / n >= ow / on - WINNING_SLACK - 1e-9
+            out[(sport, market, side)] = cell
+    return out
+
+
+def winning_book(conn=None) -> dict:
+    """{(sport, market, SIDE): {"n", "won", "rate", "others_n", "others_won", "others", "since", "rides"}} for each
+    WINNING_LEGS cell, from the ledger's settled report picks; read again after WINNING_TTL_S. {} with the switch off
+    or no ledger on file (every cell rides as the bench leaves it). A ledger that cannot be read gives {} too, so the
+    failure is SAID: printed once a process and kept in WINNING_ERROR. Never raises."""
+    global WINNING_ERROR
+    if not winning_on():
+        return {}
+    if conn is not None:
+        try:
+            return _winning_cells(conn)
+        except Exception as exc:                             # noqa: BLE001
+            WINNING_ERROR = f"{type(exc).__name__}: {exc}"
+            return {}
+    try:
+        import sqlite3
+        import time as _time
+        from pathlib import Path as _Path
+        from . import ledger as L
+        path = _Path(L.DEFAULT_DB)
+        now = _time.time()
+        if _WINNING["path"] == str(path) and now - float(_WINNING["at"]) < WINNING_TTL_S:
+            return _WINNING["book"]
+        book: dict = {}
+        if path.exists():
+            ro = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+            try:
+                book = _winning_cells(ro)
+            finally:
+                ro.close()
+        _WINNING.update(at=now, path=str(path), book=book)
+        WINNING_ERROR = None
+        return book
+    except Exception as exc:                                 # noqa: BLE001
+        why = f"{type(exc).__name__}: {exc}"
+        if WINNING_ERROR != why:
+            print(f"  ⚠️ the reports' record could not be read for the winning legs ({why}); each rides as the bench "
+                  "leaves it")
+        WINNING_ERROR = why
+        return {}
+
+
+def winning_rides(sport: str, leg: dict, book: dict | None) -> bool:
+    """False only for a leg in a WINNING_LEGS cell whose report record says it has fallen behind
+    (`winning_book`); True for every other leg, and for every leg when the record is not on hand. Never raises."""
+    try:
+        cells = WINNING_LEGS.get(str(sport or "").lower())
+        if not cells or not book:
+            return True
+        market = str((leg or {}).get("market") or "").lower()
+        raw = str((leg or {}).get("side") or "").strip().upper()
+        side = next((k for k, words in _SIDE_WORDS.items() if raw in words), raw)
+        cell = book.get((str(sport).lower(), market, side))
+        return True if not isinstance(cell, dict) else bool(cell.get("rides", True))
+    except (TypeError, ValueError, AttributeError):
+        return True
+
+
 def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> list[dict]:
     """The board's priced picks as legs — Most Likely, Edge, the Most Likely
     rows its seat caps dropped (`pool_legs`) and every other prop it priced
@@ -877,6 +992,8 @@ def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> lis
     from .stakeplan import market_benched
     # The bench as the record left it (`stake_plan`): read once, for every leg below.
     plan = stake_plan()
+    # …and the reports' own record of the markets that ride while they win (WINNING_LEGS): read once, every leg below.
+    winning = winning_book() if str(sport or "").lower() in WINNING_LEGS else {}
     got: dict = {}
     # THE LEAGUE'S LEARNED CORRECTION (engine/legfit, 2026-11-16; Ethan:
     # "yes"): each leg's chance pulled toward the book's by the share its
@@ -918,6 +1035,9 @@ def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> lis
             # record stakes it again, it is a leg again (`stake_plan`).
             # …UNLESS ITS OWN FORWARD TEST HAS SINCE PASSED IT (`forward_admitted`, 15 December 2026).
             if market_benched(sport, leg.get("market"), plan) and not forward_admitted(sport, leg):
+                continue
+            # …AND ONE THAT RIDES WHILE IT WINS RIDES NO TICKET ONCE ITS REPORTS FALL BEHIND (`winning_rides`).
+            if not winning_rides(sport, leg, winning):
                 continue
             # KEPT OFF PARLAYS BY THEIR RULES (`off_parlays`, v3.1).
             if off_parlays(sport, leg, reads, lead, scrambles):
@@ -4181,7 +4301,8 @@ def _picks_priced(board: dict, sport: str, game: dict, want: set, now=None) -> i
 
 
 #: What became of a report's player pick as a parlay leg (`_picks_census`).
-PICK_FATES = ("read", "td_apart", "strong", "fill", "low", "unlisted", "no_parlay", "benched", "our_rule",
+PICK_FATES = ("read", "td_apart", "strong", "fill", "low", "unlisted", "no_parlay", "benched", "not_winning",
+              "our_rule",
               "other_line",
               "matchup_only",
               "scorer_only",
@@ -4277,6 +4398,8 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
                     posted keeps it (step AAE);
       no_parlay     a market no parlay carries (tackles, sacks, kicking);
       benched       a market benched from stakes (stakeplan.MARKET_BENCH);
+      not_winning   a market that rides while it wins whose reports have fallen
+                    behind (WINNING_LEGS, `winning_rides`);
       our_rule      a pick their rules keep off parlays (`off_parlays`, v3.1: a
                     quarterback's scramble-dependent rushing over or his
                     rush-attempt under, a backup back's yardage, a pass
@@ -4309,6 +4432,7 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
         from .potd import POOL_KEY
         from .stakeplan import market_benched
         plan = stake_plan()
+        winning = winning_book() if str(sport or "").lower() in WINNING_LEGS else {}
         want = {_pick_key(b) for b in picks or [] if _player_pick(b)}
         want.discard(("", "", "", None))
         reads = {_pick_key(b) for b in picks or [] if _player_pick(b) and b.get("read_only")}
@@ -4360,6 +4484,8 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
                 fate = "no_parlay"
             elif market_benched(sport, k[1], plan):
                 fate = "benched"
+            elif not winning_rides(sport, {"market": k[1], "side": k[2]}, winning):
+                fate = "not_winning"
             elif k in ruled:
                 fate = "our_rule"
             elif k[:3] in loose:
