@@ -743,8 +743,8 @@ function cxPoll() {
     CX.q = q;
     window.scrollTo(0, y);
     const moved = cxMoves(was, (CX.board && CX.board.coins) || []);
-    document.querySelectorAll("[data-cx-go]").forEach((row) => {
-      const mv = moved[row.dataset.cxGo];
+    document.querySelectorAll("[data-cx-tick]").forEach((row) => {
+      const mv = moved[row.dataset.cxTick];
       if (mv) row.classList.add(`cx-tick-${mv}`);
     });
   }, 300000);
@@ -897,7 +897,7 @@ function cxTableRowsHTML(d) {
     const kind = c.kind === "stable" ? `<span class="cx-kind">Stablecoin</span>` : c.kind === "wrapped" ? `<span class="cx-kind">Wrapped</span>` : "";
     const href = c.trendingOnly ? "" : `#crypto/${encodeURIComponent(c.id)}`;
     const name = `${cxIcon(c)}<span class="cx-name"><b>${cxEsc(c.name)}</b><span class="cx-sym">${cxEsc(c.sym)}</span>${kind}</span>`;
-    return `<tr class="cx-row${href ? "" : " cx-row-off"}"${href ? ` data-cx-go="${escapeAttr(c.id)}"` : ""}>
+    return `<tr class="cx-row${href ? "" : " cx-row-off"}"${href ? ` data-cx-go="${escapeAttr(c.id)}"` : ""} data-cx-tick="${escapeAttr(c.id)}">
       <td class="cx-star-c"><button type="button" class="cx-star${w.has(c.id) ? " on" : ""}" data-cx-star="${escapeAttr(c.id)}"
         aria-pressed="${w.has(c.id)}" aria-label="${w.has(c.id) ? "Remove from" : "Add to"} watchlist: ${escapeAttr(c.name || "")}">★</button></td>
       <td class="cx-rank">${c.rank || ""}</td>
@@ -1324,7 +1324,7 @@ function cxPhoneListHTML(rows) {
     }
     const name = `${cxIcon(c, 40)}<span class="cx-prow-l"><b>${cxEsc(c.name)}</b><span>${sub || cxEsc(c.sym)}</span></span>
       <span class="cx-prow-r"><b>${cxUsd(c.price)}</b>${cxPct(c.chg_24h)}</span>`;
-    return `<li>${c.trendingOnly ? `<div class="cx-prow">${name}</div>`
+    return `<li data-cx-tick="${escapeAttr(c.id)}">${c.trendingOnly ? `<div class="cx-prow">${name}</div>`
       : `<a class="cx-prow" href="#crypto/${encodeURIComponent(c.id)}">${name}</a>`}</li>`;
   }).join("")}</ul>`;
 }

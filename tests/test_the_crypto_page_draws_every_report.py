@@ -722,7 +722,9 @@ const later = cxStripHTML("Today’s most traded", coins);
 const plain = cxSpark([1, 2, 3]), own = cxSpark([3, 2, 1], 120, 36, {{ area: true }}), forced = cxSpark([3, 2, 1], 120, 36, {{ up: true }});
 const moves = cxMoves(new Map([["a", 2.0], ["b", 3.5], ["c", 1.0], ["d", 0]]), [{{ id: "a", price: 2.0 }}, {{ id: "b", price: 3.0 }},
   {{ id: "c", price: 1.25 }}, {{ id: "d", price: 5 }}, {{ id: "e", price: 1 }}]);
-process.stdout.write(JSON.stringify({{ first, later, plain, own, forced, moves }}));""")
+CX.tab = "all"; CX.view = "overview"; CX.q = ""; CX.sort = {{ key: "rank", dir: 1 }};
+const rowsHTML = cxTableRowsHTML({{ coins }}), phone = cxPhoneListHTML(coins);
+process.stdout.write(JSON.stringify({{ first, later, plain, own, forced, moves, rowsHTML, phone }}));""")
     first, later = got["first"], got["later"]
     _clean(first, "cards")
     ids = re.findall(r'<linearGradient id="([^"]+)"', first)
@@ -737,6 +739,9 @@ process.stdout.write(JSON.stringify({{ first, later, plain, own, forced, moves }
     assert "linearGradient" not in got["plain"] and "cx-spark-draw" not in got["plain"] and "cx-spark-up" in got["plain"]
     assert "cx-spark-down" in got["own"] and "cx-spark-up" in got["forced"]
     assert got["moves"] == {"b": "down", "c": "up"}           # unchanged, unpriced before and new coins: no flash
+    # The flash finds each coin's row on the table and on a phone's list alike (the list's HTML carries both; each
+    # screen shows one).
+    assert got["rowsHTML"].count('data-cx-tick="') == 4 and got["phone"].count('data-cx-tick="') == 2
 
 
 def test_bitcoins_halving_cycles_line_up_from_each_halving_week():
