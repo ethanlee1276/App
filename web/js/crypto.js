@@ -1324,6 +1324,7 @@ const CX_GUIDE = [
   ]],
   ["The chart", [
     ["Candles", "Each bar is a day (or a week): the body runs from the open to the close, the wicks to the high and low. Green closed higher, red lower."],
+    ["Moving through the history", "Every candle held is on the chart; the span buttons only choose where it opens. Drag the chart, or the bar under it, to go back in time; pinch or scroll to zoom. Days go back two years; ALL opens the weekly candles over the whole history. The line over the chart reads out the candle under your finger or pointer — open, high, low, close, the move from the day before — and each line drawn, in its own colour; the tag on the right edge is the last price."],
     ["Log scale", "Equal steps are equal percentages, so a move from $1 to $2 looks the same as one from $50,000 to $100,000 — the way to read a long history."],
     ["Priced in Bitcoin (In BTC)", "The coin’s close each day divided by Bitcoin’s close that day — the pair traders call ETH/BTC or SOL/BTC. A rising line means the coin beat Bitcoin, a falling one that holding Bitcoin did better, whatever the dollar price did. Drawn as a line, and the indicators read that line."],
     ["Range ahead (members)", "The daily outlook’s own ranges drawn forward from the last close it read: a day, a week and a month on, the inner band is where half the past days set up like today ended and the outer where nine in ten did, sized to the coin’s own recent swings; the dashed line is the middle. Every day’s ranges are logged and graded as each horizon passes, and the note under the chart says how often they have held."],
@@ -2216,6 +2217,7 @@ function cxCoinHTML(d, c) {
     <div class="cx-report-slot" id="cx-sec-report" data-cx-report>${cxReportHTML(d, c, CX.deep && CX.deep.doc)}</div>
     <div class="card cx-chart-card" id="cx-sec-chart">
       <div class="cx-chart-bar" data-cx-chart-bar>${cxChartBarHTML(c)}</div>
+      <div class="cx-readout" data-cx-readout></div>
       <div class="cx-chart" data-cx-chart><div class="cx-chart-wait">Loading the chart…</div></div>
       <div class="cx-chart-note" data-cx-chart-note></div>
     </div>
@@ -3023,7 +3025,21 @@ async function cxDraw(host, c) {
   const H = (window.innerWidth < 640 ? 300 : 380) + (panes - 1) * CX_PANE_STEP;
   box.style.height = `${H}px`;
   CX.chart = ec.init(box, null, { renderer: "canvas" });
-  CX.chart.setOption(cxOption(ec, s, H), true);
+  const opt = cxOption(ec, s, H);
+  CX.chart.setOption(opt, true);
+  // The readout follows the crosshair across every pane and rests on the last candle when nothing is pointed at.
+  const ro = host.querySelector("[data-cx-readout]");
+  if (ro) {
+    const show = (j) => { ro.innerHTML = s.hourly ? "" : cxReadoutHTML(opt, s, j); };
+    show(null);
+    if (!s.hourly) {
+      CX.chart.on("updateAxisPointer", (e) => {
+        const x = ((e && e.axesInfo) || []).find((a) => a.axisDim === "x");
+        show(x && x.value != null ? Number(x.value) : null);
+      });
+      CX.chart.getZr().on("globalout", () => show(null));
+    }
+  }
   // The window the reader drags, pinches or slides to: kept (by its first and last candle's dates) so switching an
   // indicator or the scale redraws the same stretch; a new span, interval or quote opens its own window.
   if (!s.hourly) {
@@ -3108,6 +3124,8 @@ function cxOption(ec, s, H = 420) {
   // the reader drags (or pinches, or works the navigator under the chart) back through all of it, the way the
   // charting sites work. `from` stays 0 so every series lines up with the axis; `open` is where the window starts.
   const from = 0, cl = s.close;
+  base.tooltip.showContent = false;
+  s.cxQuiet = quiet;
   // The range ahead's days past the last candle join every pane's axis, so the panes stay lined up under it.
   const ahead = !s.weekly && CX.ind.ahead && s.ahead ? s.ahead : null;
   const lastT = s.t[s.t.length - 1];
@@ -3141,19 +3159,23 @@ function cxOption(ec, s, H = 420) {
     grids.push({ left: 8, right: 64, top, height: h });
     top += h + CX_PANE_GAP;
     xAxes.push({ type: "category", data: t, gridIndex: i, boundaryGap: true, axisLine: { lineStyle: { color: grid } },
-      axisTick: { show: false }, axisPointer: { label: { formatter: (pt) => xFull(pt.value) } },
+      axisTick: { show: false }, axisPointer: { label: { show: i === panes.length - 1, formatter: (pt) => xFull(pt.value) } },
       axisLabel: { show: i === panes.length - 1, color: mute, hideOverlap: true, showMinLabel: false, formatter: xLabel } });
     const logged = p === "price" && CX.log;
+    const yFmt = p === "price" ? priceTick : p === "rsi" ? (v) => String(Math.round(v)) : compact;
     yAxes.push({ scale: p !== "rsi", gridIndex: i, position: "right", splitNumber: p === "price" ? 5 : 2,
+      axisPointer: { label: { formatter: (pt) => yFmt(Number(pt.value)) } },
       // A log scale's own bounds run to the next powers of ten (10,000 to 1,000,000 for Bitcoin): the price would
       // sit in a band across the middle. Bound it to the prices shown instead.
       // (One key each: a later `min: undefined` would quietly undo these, as it once did.)
       type: logged ? "log" : "value", logBase: 10,
       min: p === "rsi" ? 0 : logged ? (v) => v.min / 1.08 : undefined,
       max: p === "rsi" ? 100 : logged ? (v) => v.max * 1.08 : undefined,
-      splitLine: { lineStyle: { color: grid } },
-      axisLabel: { color: mute, fontSize: 10, showMaxLabel: p === "price" || p === "rsi",
-        formatter: p === "vol" || p === "macd" ? compact : p === "price" ? priceTick : undefined } });
+      interval: p === "rsi" ? 10 : undefined,
+      splitLine: { show: p !== "rsi" && p !== "vol", lineStyle: { color: grid } },
+      axisLabel: { show: p !== "vol", color: mute, fontSize: 10, showMaxLabel: p === "price",
+        formatter: p === "rsi" ? (v) => (v === 30 || v === 70 ? String(v) : "") : p === "macd" ? (v) => (v === 0 ? "0" : "")
+          : priceTick } });
   });
   const pi = 0;
   if (s.ohlc) {
@@ -3163,6 +3185,14 @@ function cxOption(ec, s, H = 420) {
   } else {
     series.push({ type: "line", name: s.inBtc ? "Price in BTC" : "Price", xAxisIndex: pi, yAxisIndex: pi, data: sl(cl), showSymbol: false,
       lineStyle: { width: 2, color: text } });
+  }
+  const last = cl[cl.length - 1], before = cl[cl.length - 2];
+  if (last > 0) {
+    const col = before > 0 && last < before ? down : up;
+    series[0].markLine = { silent: true, symbol: "none", animation: false, precision: 12, data: [{ yAxis: last }],
+      lineStyle: { color: col, type: "dotted", width: 1 },
+      label: { position: "end", formatter: () => priceTick(last), color: tok("--bg", "#0c0b0a"), backgroundColor: col,
+        padding: [2, 4], borderRadius: 3, fontSize: 10, fontWeight: 600, fontFamily: font } };
   }
   const line = (name, data, color, idx = pi, dashed = false) => series.push({ type: "line", name, data, xAxisIndex: idx,
     yAxisIndex: idx, showSymbol: false, connectNulls: false, lineStyle: { width: 1.3, color, type: dashed ? "dashed" : "solid" } });
@@ -3253,8 +3283,11 @@ function cxOption(ec, s, H = 420) {
   });
   const all = panes.map((_, i) => i);
   const brandC = tok("--brand", "#f2a93b");
+  const paneName = { vol: "Volume", rsi: "RSI 14", macd: "MACD 12 · 26 · 9" };
+  const title = panes.map((p, i) => (paneName[p] ? { text: paneName[p], left: 14, top: grids[i].top + 2,
+    textStyle: { fontSize: 10, fontWeight: 600, color: mute, fontFamily: font } } : null)).filter(Boolean);
   return Object.assign(base, {
-    grid: grids, xAxis: xAxes, yAxis: yAxes, series,
+    grid: grids, xAxis: xAxes, yAxis: yAxes, series, title,
     dataZoom: [
       { type: "inside", xAxisIndex: all, startValue: open, endValue: shut, minValueSpan: 10 },
       // The navigator: the whole history in miniature under the chart, the window on it to drag or stretch.
@@ -3267,6 +3300,48 @@ function cxOption(ec, s, H = 420) {
         brushSelect: false },
     ],
   });
+}
+
+/* THE READOUT (the charting sites' legend): the candle under the crosshair, or the last one when nothing is pointed
+   at — its date, open, high, low and close and the move from the close before — then every line drawn, with its value,
+   in its own colour; a read's call on that day says what it called and how the week went; a day of the range ahead
+   says its ranges. One line over the chart instead of a box over the candles it is about. */
+function cxReadoutHTML(opt, s, j) {
+  const axis = (s && s.cxAxis) || [];
+  if (!axis.length) return "";
+  const at = Math.max(0, Math.min(axis.length - 1, j == null || !isFinite(j) ? s.t.length - 1 : Math.round(j)));
+  const quiet = s.cxQuiet || new Set();
+  const num = (v) => (Math.abs(v) >= 1 ? Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 }) : Number(v).toPrecision(4));
+  const big = (v) => (Math.abs(v) >= 1e9 ? `${(v / 1e9).toFixed(2)}B` : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(2)}M`
+    : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : num(v));
+  const move = (now, before) => {
+    if (!(now > 0) || !(before > 0)) return "";
+    const pctMove = (now / before - 1) * 100;
+    return `<span class="${pctMove >= 0 ? "cx-up" : "cx-down"}">${pctMove >= 0 ? "+" : "−"}${Math.abs(pctMove).toFixed(2)}%</span>`;
+  };
+  const day = new Date(axis[at] * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const out = [`<span class="cx-ro-d">${s.weekly ? "Week of " : ""}${day}</span>`];
+  for (const se of (opt && opt.series) || []) {
+    if (quiet.has(se.name)) continue;
+    const raw = (se.data || [])[at];
+    if (se.type === "candlestick") {
+      if (!Array.isArray(raw)) continue;
+      const prev = at > 0 && Array.isArray(se.data[at - 1]) ? se.data[at - 1][1] : null;
+      out.push(`<span class="cx-ro-ohlc">O <b>${num(raw[0])}</b> H <b>${num(raw[3])}</b> L <b>${num(raw[2])}</b> C <b>${num(raw[1])}</b></span>${move(raw[1], prev)}`);
+    } else if (se.type === "scatter") {
+      const mark = (se.data || []).find((m) => m && m.value && m.value[0] === at);
+      if (mark && mark.cxTip) out.push(`<span class="cx-ro-call">${escapeHtml(mark.cxTip)}</span>`);
+    } else {
+      const v = raw != null && typeof raw === "object" ? raw.value : raw;
+      if (v == null || !isFinite(v)) continue;
+      const tip = raw && typeof raw === "object" && raw.cxTip;
+      const col = (se.lineStyle && se.lineStyle.color) || (raw && raw.itemStyle && raw.itemStyle.color) || "";
+      const prev = /^Price/.test(se.name) && at > 0 ? se.data[at - 1] : null;
+      out.push(`<span class="cx-ro-i"${col ? ` style="--c:${escapeAttr(String(col).slice(0, 7))}"` : ""}>${escapeHtml(se.name)}
+        <b>${escapeHtml(tip || (se.type === "bar" ? big(v) : num(v)))}</b></span>${prev != null ? move(v, prev) : ""}`);
+    }
+  }
+  return out.join(" ");
 }
 
 /* No chart library (a blocked script, an old phone): the closes as a plain line, so the page still says where the

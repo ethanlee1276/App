@@ -634,6 +634,74 @@ process.stdout.write(JSON.stringify(out));
     assert pt == 10 and vh == 70 and vt == pt + ph + 12 and vt + vh + 58 == 500
 
 
+def test_the_readout_reads_the_candle_under_the_crosshair():
+    """The readout over the chart (the charting sites' legend), in place of a box over the candles: the candle pointed
+    at — or the last, at rest — as its date, open, high, low and close and the move from the close before, then each
+    line's value with its colour, volume in short form, a read's call on its own day, the range ahead's ranges on its
+    days, never the bands' stacked parts. The candle chart drops the floating box (the hourly line keeps it); the
+    short panes say what they are, volume keeps its size for the readout, RSI is marked at 30 and 70; the last price
+    sits on its axis in the day's colour."""
+    node = shutil.which("node")
+    if not node:
+        return
+    outlook = _engine_docs()[4]
+    day0 = int(outlook["as_of"])
+    rows = [[day0 + k * DAY, 100.5 + k, 103.0 + k, 98.0 + k, 101.0 + k, 2.5e6 + k] for k in range(-59, 1)]
+    rows[-1][4] = rows[-2][4] - 3.0                                         # the last day closed down
+    src = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    page = STUBS.replace("const window = undefined, document = undefined;",
+                         "const window = undefined, document = { documentElement: {} };\n"
+                         "const getComputedStyle = () => ({ getPropertyValue: () => \"\" });")
+    calls = f"""
+const o = {json.dumps(outlook)}, rows = {json.dumps(rows)};
+const c = {{ id: "c1", sym: "EVL", name: "Evil", kind: "coin", price: 1, chart: true }};
+CX.deep = {{ doc: {{ reads: {{ c1: {{ outlook: o }} }} }} }};
+CX.ind = {{ ma: true, vol: true, rsi: true, macd: false, ahead: true, calls: true }}; CX.range = "1M"; CX.log = false;
+CX.interval = "D"; CX.quote = "USD"; CX.win = null;
+const s = cxSeries({{ daily: rows, weekly: [], ohlc: true }}, c, "1M");
+s.calls = [[rows[50][0], "up", 4.2, true]];
+const opt = cxOption({{ graphic: {{}} }}, s, 500);
+const hourly = cxOption({{ graphic: {{ LinearGradient: function () {{}} }} }}, {{ hourly: true, t: [1, 2, 3], close: [1, 2, 3] }}, 300);
+const price = opt.series[0], yr = opt.yAxis[2], yv = opt.yAxis[1];
+process.stdout.write(JSON.stringify({{
+  rest: cxReadoutHTML(opt, s, null), mid: cxReadoutHTML(opt, s, 50), first: cxReadoutHTML(opt, s, 0),
+  cone: cxReadoutHTML(opt, s, 70), wild: cxReadoutHTML(opt, s, 9999),
+  box: opt.tooltip.showContent, hourlyBox: hourly.tooltip.showContent === false,
+  titles: (opt.title || []).map((x) => x.text), volLabels: yv.axisLabel.show,
+  rsiLabels: [0, 30, 50, 70, 100].map((v) => yr.axisLabel.formatter(v)),
+  mark: price.markLine && [price.markLine.data[0].yAxis, price.markLine.lineStyle.color, price.markLine.label.formatter()],
+  down: (getComputedStyle().getPropertyValue("--bad") || "").trim() || "#f6465d",
+}}));
+"""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "h.js"
+        f.write_text(page + src + "\n;" + calls, encoding="utf-8")
+        out = subprocess.run([node, str(f)], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    got = json.loads(out.stdout)
+    for k in ("rest", "mid", "first", "cone"):
+        _clean(got[k], k)
+    mid = got["mid"]
+    # Day 50: open 91.5, high 94, low 89, close 92; the move is from the close before (91), +1.10%, not the open's.
+    assert '<span class="cx-ro-ohlc">O <b>91.5</b> H <b>94</b> L <b>89</b> C <b>92</b></span><span class="cx-up">+1.10%</span>' in mid, mid
+    assert "Read: up · the next week +4.2% · went its way" in mid and ">Volume\n        <b>2.50M</b>" in mid
+    assert 'style="--c:#e0b14a">MA 20' in mid and "RSI 14" in mid and "Range ahead 90%" not in mid
+    rest = got["rest"]
+    # At rest, the last candle: it closed 3 under the day before (97 against 100).
+    last_close, before = rows[-1][4], rows[-2][4]
+    assert f"C <b>{last_close:g}</b></span><span class=\"cx-down\">−{abs(last_close / before - 1) * 100:.2f}%</span>" in rest, rest
+    assert "Range ahead\n        <b>middle $" in rest and "Read:" not in rest and "Range ahead 90%" not in rest
+    assert "cx-up" not in got["first"].split("</span>")[1]                # the first day has no close before it
+    cone = got["cone"]
+    assert "Range ahead\n        <b>middle $" in cone and "nine in ten" in cone and "cx-ro-ohlc" not in cone
+    assert "Range ahead 50%" not in cone and "Range ahead 90%" not in cone             # the bands' stacked parts
+    assert got["wild"] == got["cone"] or "Range ahead" in got["wild"]      # past the end: the axis's last day
+    assert got["box"] is False and got["hourlyBox"] is False
+    assert got["titles"] == ["Volume", "RSI 14"] and got["volLabels"] is False
+    assert got["rsiLabels"] == ["", "30", "", "70", ""]
+    assert got["mark"] == [last_close, got["down"], f"{last_close:.2f}"], got["mark"]
+
+
 def test_bitcoins_halving_cycles_line_up_from_each_halving_week():
     """Bitcoin's halving cycles side by side (the long view): each cycle's weekly closes from the week its halving fell
     in, as a multiple of that week's close, against the days since; a cycle ends where the next one's week begins; a
