@@ -986,7 +986,7 @@ def _sgp_cut(n: int) -> float:
     return float(BEST_CASE_SGP_TAX.get(min(max(int(n), min(BEST_CASE_SGP_TAX)), top)))
 
 
-def at_book(graded: list, legs: list) -> dict | None:
+def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
     """THE SAME TICKETS AT THE BOOKS' OWN PRICES (15 December 2026). The owner: "we wanna make sure the game reports
     and parlays and sgpx are elite and winning and returning positive roi". A game's tickets are graded at our take
     price (our fair price for the whole ticket, plus 5%: `journal_game_parlays`'s ``assumed_dec``), which the Record
@@ -1000,7 +1000,12 @@ def at_book(graded: list, legs: list) -> dict | None:
     stood where one voided. ``all`` is every ticket with a price for each leg; ``playable`` the ones whose product
     less that cut still reached the take price when posted (what the card's own ``playable`` asks).
     ``take_above_legs`` counts the tickets whose take price was over the legs' product; ``unpriced`` the ones left
-    out, a leg with no price in the journal. None when no ticket carries a price for every leg."""
+    out, a leg with no price in the journal. None when no ticket carries a price for every leg.
+
+    ``same_game`` False (the SGPX, legs from different games, engine/sgpx): a book prices legs from different games
+    at their product, and takes its same-game cut off a same-game piece only, which the journal's legs do not name,
+    so the best case, its product, is ``after_cut`` as well, and a ticket is ``playable`` where its product reaches
+    the take price."""
     mine: dict = {}
     for l in legs:
         mine.setdefault(l["parlay_id"], []).append(l)
@@ -1020,15 +1025,17 @@ def at_book(graded: list, legs: list) -> dict | None:
         won = t["status"] == "won"
         product = math.prod(stood)
         above += take > posted
+        cut_posted = _sgp_cut(len(ls)) if same_game else 0.0
+        cut_stood = _sgp_cut(len(stood)) if same_game else 0.0
         for key in ("all", "playable"):
-            if key == "playable" and posted * (1.0 - _sgp_cut(len(ls))) < take:
+            if key == "playable" and posted * (1.0 - cut_posted) < take:
                 continue
             c = cells[key]
             c["graded"] += 1
             c["wins"] += won
             c["at_take"] += float(t["pnl_units"] or 0.0)
             c["at_legs"] += notional * (product - 1.0) if won else -notional
-            c["after_cut"] += notional * (product * (1.0 - _sgp_cut(len(stood))) - 1.0) if won else -notional
+            c["after_cut"] += notional * (product * (1.0 - cut_stood) - 1.0) if won else -notional
     if not cells["all"]["graded"]:
         return None
     return {**{k: {"graded": c["graded"], "wins": c["wins"], "at_take": round(c["at_take"], 2),
@@ -1157,7 +1164,7 @@ def game_parlay_record(conn, recent: int = GAME_RECORD_RECENT, sources: dict | N
                          "once": once, "by_pool": by_pool},
                 "markets": mk, "recent": news}
             # The same tickets at the books' own prices (`at_book`): what they paid where a book pays the legs.
-            priced = at_book(graded, legs)
+            priced = at_book(graded, legs, same_game=sources is None)
             if priced:
                 out[sp][kind]["at_book"] = priced
             ev = every_rows.get(sp)

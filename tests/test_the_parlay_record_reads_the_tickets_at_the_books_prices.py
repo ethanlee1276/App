@@ -102,6 +102,21 @@ def test_each_market_carries_the_books_own_chance_beside_ours():
         "the voided leg is no graded leg"
 
 
+def test_an_sgpx_ticket_across_games_takes_no_same_game_cut():
+    """Legs from different games: a book pays their product, so its best case is the product itself."""
+    conn = _journal()
+    rows = conn.execute("SELECT * FROM parlays WHERE status IN ('won','lost') ORDER BY id").fetchall()
+    legs = conn.execute("SELECT parlay_id, odds, status FROM parlay_legs ORDER BY parlay_id, leg_no").fetchall()
+    same = parlayledger.at_book(rows, legs)
+    apart = parlayledger.at_book(rows, legs, same_game=False)
+    assert apart["all"]["after_cut"] == apart["all"]["at_legs"] == same["all"]["at_legs"], apart
+    assert same["all"]["after_cut"] < apart["all"]["after_cut"]
+    # Playable across games: the product reaches the take price (3.75 under 4.2; 4.07 under 4.3; 8.4 over 7.0).
+    assert apart["playable"]["graded"] == 1 and apart["take_above_legs"] == same["take_above_legs"] == 2, apart
+    src = (ROOT / "engine" / "parlayledger.py").read_text(encoding="utf-8")
+    assert "priced = at_book(graded, legs, same_game=sources is None)" in src, "the SGPX read as across games"
+
+
 def test_a_ticket_with_no_priced_leg_leaves_no_books_read():
     conn = ledger.connect(os.path.join(tempfile.mkdtemp(), "l.db"))
     parlayledger.ensure_schema(conn)
