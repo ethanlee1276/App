@@ -224,6 +224,34 @@ def test_the_daily_parts_are_worked_out_once_per_new_day_and_logged_once():
         assert set(B.daily_parts(coins[:1], nxt, kinds, reads, tables, rec, market, now + DAY)) == {"bitcoin"}
 
 
+def test_momentum_is_ranked_over_the_lists_own_coins_once_a_day():
+    """The momentum rule (engine/cryptomomentum) over the list's real coins only, worked out once a UTC day and kept:
+    the record over their complete days, and each coin's place now; a dollar coin, or a coin off the list, takes no
+    place. The next day it is worked out again."""
+    now = 1_765_000_000 - 1_765_000_000 % DAY + 15 * 3600
+    today = now - now % DAY
+    stores = {f"c{i:02d}": {"rows": _rows(400, -0.004 + 0.0008 * i, today + DAY, vol=0.01, seed=i)} for i in range(12)}
+    stores["usd"] = {"rows": [[today - (400 - k) * DAY, 1.0, 1.0, 1.0, 1.0, 1.0] for k in range(400)]}
+    stores["gone"] = {"rows": _rows(400, 0.01, today + DAY, seed=99)}             # held, but off today's list
+    kinds = dict({f"c{i:02d}": "coin" for i in range(12)}, usd="stable")
+    with _State():
+        got = B.momentum_for(stores, kinds, now)
+        ranks, rec = got["ranks"], got["record"]
+        assert set(ranks) == {f"c{i:02d}" for i in range(12)}                     # no dollar coin, no coin off the list
+        assert rec["weeks"] > 40 and rec["coins"] == 12.0 and rec["built_at"] == int(now)
+        # Ranked on the complete days: today's partial candle (the store's last row) is not read.
+        c11 = [r for r in stores["c11"]["rows"] if r[0] < today]
+        assert ranks["c11"]["r"] == round((c11[-1][4] / c11[-22][4] - 1) * 100, 2)
+        stamp = (B.STATE_DIR / "momentum.json").stat().st_mtime_ns
+        assert B.momentum_for(stores, kinds, now + 600) == got                     # the same day: kept, not redone
+        assert (B.STATE_DIR / "momentum.json").stat().st_mtime_ns == stamp
+        nxt = {cid: {"rows": s["rows"] + [[today + DAY, 1.0, 1.0, 1.0, s["rows"][-1][4] * 1.02, 1.0]]}
+               for cid, s in stores.items()}
+        again = B.momentum_for(nxt, kinds, now + DAY)
+        assert again["record"]["built_at"] == int(now + DAY)                       # a new day: worked out again
+        assert B.momentum_for({}, {}, now + 2 * DAY) == {"record": None, "ranks": {}}
+
+
 def test_the_altcoin_season_index_is_the_lists_own_coins_against_bitcoin():
     now = 1_765_000_000
     today = now - now % DAY

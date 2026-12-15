@@ -38,6 +38,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from engine import cryptocycle as Y                                   # noqa: E402
+from engine import cryptomomentum as MM                               # noqa: E402
 from engine import cryptomood as MD                                   # noqa: E402
 from engine import cryptooutlook as O                                 # noqa: E402
 from engine import cryptoread as R                                    # noqa: E402
@@ -400,6 +401,24 @@ def mood_record_for(stores: dict, kinds: dict, now: float) -> dict:
     rec["built_at"] = int(now)
     _write(path, {"key": key, "record": rec})
     return rec
+
+
+def momentum_for(stores: dict, kinds: dict, now: float) -> dict:
+    """Momentum across the list's coins (engine/cryptomomentum): the published three-week rule's walk-forward record
+    over every coin's complete history, and each coin's place now — worked out once a UTC day and when the history
+    held moves on, and kept. {"record": ..., "ranks": {coin: {"r", "pct", "fifth"}}}."""
+    path = STATE_DIR / "momentum.json"
+    key = hashlib.sha1(json.dumps([_today(now), _history_key(stores, kinds)]).encode()).hexdigest()
+    old = _load(path, {})
+    if old.get("key") == key and isinstance(old.get("ranks"), dict):
+        return {"record": old.get("record"), "ranks": old["ranks"]}
+    coins = {cid: complete(s.get("rows") or [], now) for cid, s in stores.items() if kinds.get(cid) == "coin"}
+    rec = MM.record(coins)
+    if rec is not None:
+        rec["built_at"] = int(now)
+    out = {"record": rec, "ranks": MM.ranks_now(coins)}
+    _write(path, {"key": key, **out})
+    return out
 
 
 def market_context(coins: list, stores: dict, kinds: dict, side: dict, now: float) -> dict:
@@ -893,6 +912,7 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
         if stores else (None, {})
     market = _guarded(errors, "market", lambda: market_context(coins, stores, kinds, side, now), {})
     mood_record = _guarded(errors, "mood_record", lambda: mood_record_for(stores, kinds, now), {}) if stores else {}
+    momentum = _guarded(errors, "momentum", lambda: momentum_for(stores, kinds, now), {}) if stores else {}
     parts = _guarded(errors, "daily_parts", lambda: daily_parts(coins, stores, kinds, reads, tables, outlook_record,
                                                                  market, now), {})
     live = _guarded(errors, "live_record", lambda: log_and_grade(parts, stores, now, state), {})
@@ -923,6 +943,9 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
         # The coin's own Fear & Greed on the list: its score and band, for the screener and the page's lists.
         mood = (parts.get(c["id"]) or {}).get("mood") or {}
         row["mood"], row["mood_b"] = mood.get("score"), mood.get("band")
+        # Its three weeks' return and its place among the list's coins on it (the momentum rule's ranking).
+        mom = (momentum.get("ranks") or {}).get(c["id"]) or {}
+        row["mom3"], row["mom_p"], row["mom_f"] = mom.get("r"), mom.get("pct"), mom.get("fifth")
         rows_out.append(row)
     counts: dict = {}
     for c in coins:
@@ -954,6 +977,7 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
         "read_record": record,
         "outlook_record": outlook_record,
         "mood_record": mood_record,
+        "momentum_record": momentum.get("record"),
         "live_record": live,
         "reads": {cid: _screen_read(r, parts.get(cid)) for cid, r in reads.items()},
         "errors": errors,
