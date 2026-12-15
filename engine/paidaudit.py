@@ -104,8 +104,8 @@ def report(conn, now: float | None = None, comp_emails=None) -> list:
     # Every way in that is not a payment.
     free: list = []
     if _has(conn, "code_redemptions"):
-        for uid, until, code_n in conn.execute(
-                "SELECT user_id, MAX(granted_to), COUNT(*) FROM code_redemptions GROUP BY user_id").fetchall():
+        for uid, until in conn.execute(
+                "SELECT user_id, MAX(granted_to) FROM code_redemptions GROUP BY user_id").fetchall():
             if until and float(until) > t:
                 free.append((int(uid), f"redeemed code(s) until {_day(until)}"))
     if _has(conn, "owner_grants"):
