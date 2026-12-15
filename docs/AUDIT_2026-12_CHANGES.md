@@ -825,3 +825,50 @@ Rushing yards lose in every book: Most Likely -7%, loose -13%, stale -6%.
   * The ledger is read read-only. No ledger, one that will not read, or `QB_WINNING_LEGS=off` leaves every leg as the
     bench leaves it, and says so.
   * 7 tests, all failing before.
+
+### 15 December, early: the sims, read where they run off, and a ruled-out man's replay first
+
+The owner, 15 December: "Keep working on sims and game reports and data sources and data finding and tools and
+insider info". The public heartbeat named where each league's sims run off their real games; tonight's work reads
+each one before anything in an engine moves, and fixes what the reading itself had wrong.
+
+* `a0eddc3e`: The NBA's sit draw, replayed on its own graded games before anything is built (homecheck `nbasits`,
+  RUN_NEXT 01b).
+  * The NBA's sims gave 13.3 minutes a side to men who then sat, and left its bench men who played 3.0 minutes
+    short. College's sit draw fixed that leak there.
+  * The read replays college's rule on every graded NBA game the box keeps, with what each was played from, and says
+    FOR or AGAINST by a bar written before it runs. Nothing in the NBA's sims changes until it says FOR.
+  * Read-only. 5 tests (new module).
+* `faac93c7`: A stat the game's box score never carries is not a zero.
+  * College football's box scores carry no targets. Every college receiver graded "0 targets", and the heartbeat's
+    college check read "RB targets: sims 1.08, real 0 over 52 lines; TE targets: sims 1.64, real 0 over 28 lines; WR
+    targets: sims 3.39, real 0 over 71 lines". Those zeros also fed the learned ranges.
+  * A stat no line in the game's box carries is now left out of the grading. A man without a stat others in his game
+    carry still grades a zero, as before.
+  * Lines graded before (every one a zero, the sims putting the stat at one or more a line, 20 lines or more) leave
+    the record's bands, its leans by position, its men off, the Sim Games page and the learned ranges. A stat the sims
+    keep near zero too (a power-play goal) is never read that way.
+  * Two older fixtures carried fewer stats than any real box score; each now carries what its league's box does.
+  * 6 tests, 5 failing before (the sixth holds what must not change).
+* `7d7d5987`: Two names the sit-draw read unpacked and never read, which the codebase sweep fails on, marked
+  discarded. Found before the validation gate on `faac93c7` finished; that gate was stopped and run again.
+* `31842166`: Who the football sims seat to throw, read against who threw (homecheck `qbseats`, RUN_NEXT 01c).
+  * College's record reads its passers at about half their real throws: 12.39 attempts a line simulated against
+    23.61 real over 23 lines, and completions, yards and carries the same way.
+  * The engine plays a seated starter at his side's own volume (the college fixture's 30 attempts a game came back
+    28.1 and 28.6), so the gap is the seat the inputs gave or the volume they handed in.
+  * The read lists every graded game, a side at a time: the seated starter and second passer, the volume handed in,
+    the board's projection, and each man who threw with the sims' number beside his and the seat he had. College
+    first, the NFL beside it as the control. Bowl games start this week; the college passers wait on this.
+  * Read-only. 4 tests (new module).
+* `330350d9`: A sim played again for a man ruled out goes first, in its pass and in the lane.
+  * The heartbeat's live check read "The nba sims still play a man ruled out (outs 2, left 2, kept 0)" on the 14
+    December evening slate. On the one-processor box a pass plays about one game in its budget, and the two replays
+    waited behind sooner games.
+  * Such a replay now goes before every other game of its tier, and a league whose last pass left one goes first in
+    the lane, after only a stale league.
+  * 2 tests, both failing before.
+* Read, not built: NHL SGPX shots legs. The public record's NHL SGPX kinds (since 8 December) graded their shots
+  legs 12 of 38 against about 70% said, where the same market on the three- and two-leg tickets hits 65% against 66%.
+  The SGPX legs are the games' own posted legs, the likeliest first, mostly shots over 1.5, and one losing leg counts
+  once a kind it rides. NHL SGPX stands +5.4u across its kinds. Watched, not changed.
