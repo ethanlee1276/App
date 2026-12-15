@@ -1003,3 +1003,34 @@ The commits:
   the NFL's passing touchdowns (26 of 48, 54.2% vs 62.9%), college football's rushing yards (83 of 142, 58.5% vs
   64.4%) and passing yards (58 of 98, 59.2% vs 64.6%), and the NBA's blocks (64 of 101, 63.4% vs 65.5%) and threes
   (58 of 94, 61.7% vs 63.5%). Put to the owner.
+
+### 15 December, early: the weak legs off the tickets
+
+The owner's answer to the legs put to them at the end of the section above: "Yes to the weak legs".
+
+`6c6fcf7d` adds each to gameparlays.RECORD_OFF_LEGS, the rule the steals unders joined: it rides no ticket (three-leg,
+two-leg, and so no SGPX, which only combines the legs each game posted), goes behind the player's other picks on a
+report's card so a pick that can ride takes his seat, and stays a single on the board. The legs carry no side on the
+record, so each side was read from the report picks the tickets are made of, and the Most Likely list:
+
+| League | Market | Legs hit (we said) | Off | Kept |
+|---|---|---|---|---|
+| NHL | shots on goal | 397 of 632, 62.8% (66.0%) | overs (197-103, -0.35u), unders (25-16, -0.12u) | — |
+| NHL | goals | 174 of 297, 58.6% (61.2%) | unders (67-33, -0.41u) | — |
+| NFL | passing touchdowns | 26 of 48, 54.2% (62.9%) | overs (4-3), unders (7-5) | — |
+| CFB | rushing yards | 83 of 142, 58.5% (64.4%) | overs (38-20) | unders (11-5, +0.76u on Most Likely) |
+| CFB | passing yards | 58 of 98, 59.2% (64.6%) | overs (21-15, -0.56u) | — |
+| NBA | blocks | 64 of 101, 63.4% (65.5%) | unders (47-26, -0.33u) | overs (31-11, +2.21u on Most Likely) |
+| NBA | threes | 58 of 94, 61.7% (63.5%) | overs (31-18, -0.24u) | unders (240-131, +3.07u on Most Likely) |
+
+The threes unders lost a little as report picks (27-18, -0.32u) and stay all the same: they are the side that wins on
+the book, as the blocks overs are, the owner asked for threes on the reports (14 December), and the message that put
+these legs to the owner said the threes unders win. Switch: QB_RECORD_OFF_LEGS=off puts every one back. 4 tests in
+tests/test_the_weak_legs_ride_no_ticket.py, all failing before; three older tests that used these markets as filler
+legs now use ones that still ride. The nightly record check (engine/recordcheck) flags none of these sides on the
+record of 15 December, 03:00Z, so it holds no count for them.
+
+These gaps are small against their counts: in its own spreads the widest is hockey's shots on goal (3.2 points under
+on 632 legs, 1.7 spreads), then college rushing yards (1.5) and the NFL's passing touchdowns (8.7 points on 48 legs,
+1.25); the NBA's blocks and threes sit under half a spread. The change follows the owner's word, and the record will say
+whether the tickets do better without them.
