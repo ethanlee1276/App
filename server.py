@@ -5428,7 +5428,7 @@ class Handler(BaseHTTPRequestHandler):
             pass
         try:
             BI.init(conn)
-            st = BI.status_for(conn, who["id"])
+            st = BI.status_for(conn, who["id"], confirm=True)
         except Exception:                                    # noqa: BLE001
             # A billing lookup that breaks must not become a lockout. The
             # failure everybody notices is a paying customer refused; the

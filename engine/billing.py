@@ -84,10 +84,17 @@ ENTITLED = ("active", "trialing")
 #: moves forward whether or not it was paid. A row with no failure time (one
 #: from before the mark existed) has no grace.
 GRACE_S = 24 * 3600
+#: STRIPE HAS NO SUCH SUBSCRIPTION (15 December 2026). The owner: "There should be no users that used to pay have
+#: access to a paid account if they're not paying." A read of a subscription Stripe answers with "no such
+#: subscription" (HTTP 404: one deleted from the account, one made with the other mode's key, one that was never
+#: Stripe's) was dropped by `refresh` as a read that failed, and the row kept saying `active`, with nothing to end
+#: it. It now says this, which walls. It is not final: the next read that finds the subscription (a key put right,
+#: say) writes what Stripe says again, so a paying member walled by our own mistake is let back in on the next page.
+NOT_FOUND = "not_found"
 #: …and the ones that end it. `incomplete` is a Checkout that was never
 #: finished, which is not a subscription at all.
 NOT_ENTITLED = ("past_due", "canceled", "unpaid", "incomplete",
-                "incomplete_expired", "paused", "none")
+                "incomplete_expired", "paused", "none", NOT_FOUND)
 #: STILL OPEN AT STRIPE, entitled or not. A walled `past_due` card is still
 #: being retried there and an `unpaid` one still opens an invoice every
 #: period, so deleting the account (server `_live_subscription`) and buying
@@ -118,7 +125,16 @@ HANDLED = (
     "customer.subscription.updated",
     "customer.subscription.deleted",
     "invoice.payment_failed",
+    # A PAYMENT TAKEN BACK AT THE MEMBER'S BANK (15 December 2026, `apply_dispute`): walled from the dispute until
+    # it closes in our favour. An endpoint made before these were listed is brought up to date in place by
+    # `python3 launch.py --stripe-webhook` (engine/stripeset.ensure_webhook), its signing secret unchanged.
+    "charge.dispute.created",
+    "charge.dispute.closed",
 )
+#: The dispute events (`apply_dispute`), read apart from the subscription's.
+DISPUTE_EVENTS = ("charge.dispute.created", "charge.dispute.closed")
+#: A closed dispute that gives the money back to us: the wall comes down. Lost (or anything else), it stays up.
+DISPUTE_CLEARED = ("won", "warning_closed")
 
 
 class BillingUnavailable(RuntimeError):
@@ -623,6 +639,70 @@ def entitled(status: str, period_end: float | None = None,
     return True
 
 
+#: A PAID-THROUGH DATE THAT HAS PASSED WITH NOTHING FROM STRIPE SINCE (15 December 2026). The owner: "make sure
+#: everyone's getting charged and that they don't have access and are downgraded to a free account when their
+#: subscription is up ... make sure there's no way that they could say they have an active subscription but they're
+#: actually not paying". `entitled` let an `active` row in whatever its date said ("the renewal's webhook may simply
+#: be late; refresh settles it"), so a row `refresh` could not settle (a read Stripe refused, a subscription id
+#: that is not Stripe's, a row Stripe never spoke for) stayed paid for good. A renewal moves Stripe's period end the
+#: moment it opens the invoice, paid or not, and says so (the webhook, or the next read: hourly on a page, six-hourly
+#: by the sweep), so a date this far behind with nothing since means nothing backs the row: it walls until Stripe
+#: says otherwise. A day late stays in, as before.
+LAPSE_MARGIN_S = 2 * 86400
+#: A ROW STRIPE HAS NOT SPOKEN FOR LATELY: no paid-through date, or no Stripe subscription id to read one from (a
+#: Checkout whose subscription event has not landed yet; a row from before either was kept). Paid while Stripe's
+#: last word on it (`event_at`: an event's own time, or a read of Stripe) is this recent, then walled until a read
+#: writes the date.
+FRESH_S = 2 * 86400
+
+
+def unconfirmed(status: str, period_end=None, subscription_id=None, confirmed_at=None,
+                now: float | None = None) -> bool:
+    """An `active` or `trialing` row nothing from Stripe backs any more (LAPSE_MARGIN_S, FRESH_S): its paid-through
+    date LAPSE_MARGIN_S behind, or with no date or no Stripe subscription id to read one from, Stripe's last word on
+    it (``confirmed_at``) FRESH_S old or missing. False for every other status, which `entitled` already decides."""
+    st = str(status or "none").lower()
+    if st not in ENTITLED:
+        return False
+    t = time.time() if now is None else float(now)
+    if period_end and _SUB_ID.fullmatch(str(subscription_id or "")):
+        try:
+            return t >= float(period_end) + LAPSE_MARGIN_S
+        except (TypeError, ValueError):
+            pass
+    try:
+        return confirmed_at is None or t - float(confirmed_at) >= FRESH_S
+    except (TypeError, ValueError):
+        return True
+
+
+def last_word(event_at=None, updated_at=None) -> float | None:
+    """When Stripe last spoke for a row: the later of the newest event it reflects (`event_at`) and when it was last
+    written (`updated_at`, which only `apply_event` writes, and only with Stripe's word: a webhook, a read of
+    Stripe, a Checkout's return trip). None when it has neither."""
+    got = []
+    for v in (event_at, updated_at):
+        try:
+            if v is not None:
+                got.append(float(v))
+        except (TypeError, ValueError):
+            pass
+    return max(got) if got else None
+
+
+def paid_now(status: str, period_end=None, now: float | None = None, cancel_at_end: bool = False,
+             started_at=None, failed_at=None, subscription_id=None, confirmed_at=None,
+             disputed_at=None) -> bool:
+    """THE WHOLE RULE for a stored row (`status_for`, the owner's desk): what its status grants (`entitled`), less a
+    row nothing from Stripe backs any more (`unconfirmed`) and one whose payment the member has taken back at their
+    bank (``disputed_at``, `apply_dispute`)."""
+    if disputed_at:
+        return False
+    return (entitled(status, period_end, now=now, cancel_at_end=cancel_at_end, started_at=started_at,
+                     failed_at=failed_at)
+            and not unconfirmed(status, period_end, subscription_id, confirmed_at, now))
+
+
 #: The account page's sentence for a trial cancelled because its card had
 #: already had one (engine/trialguard).
 TRIAL_REFUSED = ("Free trial cancelled — this card has already had a free "
@@ -692,7 +772,19 @@ def describe(status: str, period_end: float | None = None,
     if st == "paused":
         return ("Paused — billing is suspended and access is off until you "
                 "resume it. Nothing has been cancelled.")
+    if st == NOT_FOUND:
+        return ("We could not find this subscription at Stripe, so access is off. "
+                "If your card is still being charged, open Manage billing or contact "
+                "us and we will put it right.")
     return "No subscription."
+
+
+#: The account page's sentence for a paid row nothing from Stripe has confirmed lately (`unconfirmed`), and for one
+#: whose payment is disputed at the member's bank (`apply_dispute`).
+UNCONFIRMED_NOTE = ("We could not confirm this subscription with Stripe, so access is paused. "
+                    "Opening the site checks again; if your card is being charged, open Manage billing.")
+DISPUTED_NOTE = ("A payment on this account is disputed with your bank, so access is paused "
+                 "until the dispute is settled.")
 
 
 # --- request shapes (pure, so they can be tested without the network) --------
@@ -866,9 +958,12 @@ def _get(url: str, secret_key: str, timeout: int = 20,
             detail = str((said.get("error") or {}).get("message") or "")
         except Exception:                                # noqa: BLE001
             detail = ""
-        raise BillingUnavailable(
+        err = BillingUnavailable(
             f"Stripe refused the request (HTTP {exc.code})."
-            f"{' ' + detail if detail else ''}") from exc
+            f"{' ' + detail if detail else ''}")
+        # The code, for a reader that must tell "no such thing" (404) from "could not check" (`refresh`).
+        err.http = exc.code
+        raise err from exc
     except Exception as exc:                             # noqa: BLE001
         raise BillingUnavailable(f"Could not reach Stripe: {exc}") from exc
 
@@ -1105,7 +1200,20 @@ def read_event(payload: dict) -> dict | None:
         got = str(meta.get("plan") or "")
         out["plan"] = got if got in PLANS else None
 
+    if kind in DISPUTE_EVENTS:
+        # The dispute names its charge, not its customer (`apply_dispute` asks Stripe whose charge it is).
+        out["dispute_charge"] = (obj.get("charge") if isinstance(obj.get("charge"), str)
+                                 else (obj.get("charge") or {}).get("id"))
+        out["dispute_status"] = str(obj.get("status") or "")
+        out["customer_id"] = (obj.get("customer") if isinstance(obj.get("customer"), str) else None)
+        return out
+
     if kind == "checkout.session.completed":
+        # A SUBSCRIPTION'S CHECKOUT ONLY (15 December 2026). A paid one-time Checkout (a gift, engine/gifts) is
+        # answered before this is reached (server `_billing_webhook`); any other one-time payment read here would
+        # be written up as an `active` plan with no subscription and no end.
+        if str(obj.get("mode") or "subscription") != "subscription":
+            return None
         ref = obj.get("client_reference_id")
         try:
             out["user_id"] = int(ref) if ref is not None else None
@@ -1141,6 +1249,11 @@ def read_event(payload: dict) -> dict | None:
             out["plan"] = None
     out["status"] = ("canceled" if kind.endswith(".deleted")
                      else str(obj.get("status") or "none"))
+    # PAYMENT COLLECTION PAUSED (15 December 2026). Stripe's "pause payment collection" leaves the subscription
+    # `active` and bills nothing (its invoices voided or left unpaid until it resumes), so a member nobody is
+    # charging read as a paying one. Paused is how this side says it, and `paused` walls.
+    if obj.get("pause_collection") and out["status"] in ENTITLED:
+        out["status"] = "paused"
     out["period_end"] = _period_end(obj)
     # CANCELLED, BUT PAID THROUGH A DATE. Stripe's portal cancels at the
     # period's end by default: the subscription stays `active` and carries
@@ -1264,7 +1377,9 @@ def init(conn) -> None:
                       # One trial per person (engine/trialguard, 2026-11-02):
                       # when the trial's card was looked at, and when a trial
                       # started with a card that had one was cancelled.
-                      ("card_checked", "REAL"), ("trial_refused", "REAL")):
+                      ("card_checked", "REAL"), ("trial_refused", "REAL"),
+                      # A payment taken back at the member's bank (`apply_dispute`, 15 December 2026).
+                      ("disputed_at", "REAL")):
         if col not in have:
             try:
                 conn.execute(f"ALTER TABLE subscriptions ADD COLUMN {col} {kind}")
@@ -1312,6 +1427,9 @@ def apply_event(conn, event: dict) -> bool:
     """
     if not event:
         return False
+    if event.get("event") in DISPUTE_EVENTS:
+        # A dispute is no subscription state: it walls or unwalls the row beside its status (`apply_dispute`).
+        return apply_dispute(conn, event)
     uid = event.get("user_id")
     if uid is None:
         uid = user_for_customer(conn, event.get("customer_id"))
@@ -1354,6 +1472,8 @@ def apply_event(conn, event: dict) -> bool:
         f"  cancel_at_end=CASE WHEN {fresh} THEN excluded.cancel_at_end "
         "    ELSE COALESCE(excluded.cancel_at_end, cancel_at_end) END, "
         "  event_at=COALESCE(excluded.event_at, event_at), "
+        # A new subscription is paid by a new charge: an old one's dispute is not its own.
+        f"  disputed_at=CASE WHEN {fresh} THEN NULL ELSE disputed_at END, "
         "  updated_at=excluded.updated_at",
         (int(uid), event.get("customer_id"), event.get("subscription_id"),
          str(event.get("status") or "none"), event.get("period_end"),
@@ -1396,6 +1516,45 @@ def apply_event(conn, event: dict) -> bool:
                 settle_referrals(conn)
         except Exception:                                    # noqa: BLE001
             pass
+    return True
+
+
+#: A Charge id as Stripe issues them (ch_…, or py_… for some payment methods). The whole shape: it goes in a URL.
+_CHARGE_ID = re.compile(r"(ch|py)_[A-Za-z0-9]{1,190}")
+
+
+def apply_dispute(conn, event: dict, fetch=None, now: float | None = None) -> bool:
+    """A PAYMENT TAKEN BACK AT THE MEMBER'S BANK (15 December 2026). The owner: "make sure there's no way that they
+    could say they have an active subscription but they're actually not paying". A chargeback leaves the
+    subscription `active` at Stripe, so the account kept paid access on money it had taken back. A dispute opened
+    on one of its charges walls the row (``disputed_at``, read by `paid_now`) until the dispute closes in our favour
+    (DISPUTE_CLEARED); lost, the wall stays. A new subscription starts clean (`apply_event`).
+
+    The dispute names its charge, not its customer, so Stripe is asked whose charge it is (``fetch(charge_id)``
+    replaces the call in tests). True when a row was walled or unwalled. Never raises for Stripe's sake."""
+    cust = event.get("customer_id")
+    if not cust:
+        ch = str(event.get("dispute_charge") or "")
+        if not _CHARGE_ID.fullmatch(ch):
+            return False
+        try:
+            charge = fetch(ch) if fetch is not None else _get(f"{API}/charges/{ch}", keys()[0], timeout=5)
+        except Exception:                                    # noqa: BLE001
+            return False
+        got = (charge or {}).get("customer")
+        cust = got if isinstance(got, str) else (got or {}).get("id")
+    uid = user_for_customer(conn, cust)
+    if uid is None:
+        return False
+    if event.get("event") == "charge.dispute.created":
+        at = event.get("at")
+        conn.execute("UPDATE subscriptions SET disputed_at=? WHERE user_id=?",
+                     (float(at) if at is not None else (time.time() if now is None else float(now)), int(uid)))
+    elif str(event.get("dispute_status") or "") in DISPUTE_CLEARED:
+        conn.execute("UPDATE subscriptions SET disputed_at=NULL WHERE user_id=?", (int(uid),))
+    else:
+        return False
+    conn.commit()
     return True
 
 
@@ -1509,8 +1668,12 @@ def reconcile_session(conn, user_id: int, session_id: str) -> dict:
     return status_for(conn, user_id)
 
 
-def status_for(conn, user_id: int, describe_with=None, now: float | None = None) -> dict:
+def status_for(conn, user_id: int, describe_with=None, now: float | None = None, confirm: bool = False) -> dict:
     """What the page shows. Never a promise the database cannot back.
+
+    ``confirm`` (the server's paid-access check, 15 December 2026): a paid row walled for want of Stripe's word
+    (`unconfirmed`) is read from Stripe first, at most once a minute an account (RECHECK_LOCKED_S), so a paying
+    member whose renewal's word was merely late is let in on this request, not the next.
 
     ``now``: the clock `entitled` reads (None, the default, is the real
     one). A test that fixes its own "now" passes it, or it reads tomorrow's
@@ -1525,15 +1688,21 @@ def status_for(conn, user_id: int, describe_with=None, now: float | None = None)
     who deliberately paused that they have nothing, which is both wrong
     and the kind of wrong that generates a support email.
     """
+    if confirm:
+        got = status_for(conn, user_id, describe_with, now)
+        if got.get("unconfirmed") and refresh(conn, user_id, every=RECHECK_LOCKED_S):
+            got = status_for(conn, user_id, describe_with, now)
+        return got
     say = describe_with or describe
     row = conn.execute(
         "SELECT customer_id, subscription_id, status, period_end, plan, "
-        "cancel_at_end, started_at, trial_refused, failed_at FROM subscriptions WHERE user_id=?",
+        "cancel_at_end, started_at, trial_refused, failed_at, event_at, disputed_at, updated_at "
+        "FROM subscriptions WHERE user_id=?",
         (int(user_id),)).fetchone()
     if row is None:
         return {"status": "none", "entitled": False, "plan": None,
                 "plan_name": None, "note": say("none"), "customer_id": None,
-                "open": False, "cancel_at_end": False}
+                "open": False, "cancel_at_end": False, "unconfirmed": False, "disputed": False}
     st, end = row["status"], row["period_end"]
     plan = row["plan"] if "plan" in row.keys() else None
     cancel = bool(row["cancel_at_end"])
@@ -1549,9 +1718,19 @@ def status_for(conn, user_id: int, describe_with=None, now: float | None = None)
     # as it is, while no plan has replaced it.
     if row["trial_refused"] and str(st or "").lower() not in ENTITLED:
         note = TRIAL_REFUSED
+    # THE WHOLE RULE (`paid_now`, 15 December 2026): what the status grants, less a paid row nothing from Stripe has
+    # confirmed lately and one whose payment is disputed at the member's bank, each said as it is.
+    ok = entitled(st, end, now=now, cancel_at_end=cancel, started_at=began, failed_at=failed)
+    lapse = ok and unconfirmed(st, end, row["subscription_id"], last_word(row["event_at"], row["updated_at"]), now)
+    disputed = bool(row["disputed_at"])
+    if disputed:
+        note = DISPUTED_NOTE
+    elif lapse:
+        note = UNCONFIRMED_NOTE
     return {"status": st, "period_end": end, "plan": plan,
             "plan_name": (PLANS[plan]["name"] if plan in PLANS else None),
-            "entitled": entitled(st, end, now=now, cancel_at_end=cancel, started_at=began, failed_at=failed),
+            "entitled": ok and not lapse and not disputed,
+            "unconfirmed": lapse, "disputed": disputed,
             "note": note,
             "customer_id": row["customer_id"],
             # Not `live`: /api/billing/status already says `live` for
@@ -1610,7 +1789,7 @@ def refresh(conn, user_id: int, now: float | None = None, fetch=None,
     """
     now = time.time() if now is None else now
     row = conn.execute(
-        "SELECT status, subscription_id, checked_at FROM subscriptions "
+        "SELECT status, subscription_id, checked_at, period_end, event_at, updated_at FROM subscriptions "
         "WHERE user_id=?", (int(user_id),)).fetchone()
     if row is None:
         return False
@@ -1618,7 +1797,9 @@ def refresh(conn, user_id: int, now: float | None = None, fetch=None,
     if st in FINAL or not _SUB_ID.fullmatch(sid):
         return False
     if every is None:
-        every = RECHECK_S if st in ENTITLED else RECHECK_LOCKED_S
+        # A paid row nothing from Stripe has confirmed lately (`unconfirmed`) is walled: read as often as one.
+        every = (RECHECK_S if st in ENTITLED and not unconfirmed(st, row[3], sid, last_word(row[4], row[5]), now)
+                 else RECHECK_LOCKED_S)
     if last is not None and now - float(last) < every:
         return False
     if fetch is None and not configured():
@@ -1631,6 +1812,12 @@ def refresh(conn, user_id: int, now: float | None = None, fetch=None,
     try:
         sub = (fetch(sid) if fetch is not None else
                _get(f"{API}/subscriptions/{sid}", keys()[0], timeout=5))
+    except BillingUnavailable as exc:
+        if getattr(exc, "http", None) != 404:
+            return False
+        # STRIPE HAS NO SUCH SUBSCRIPTION (NOT_FOUND): the end of it, as of this read. Not final, so a later read
+        # that finds it (the key put right) writes what Stripe says again.
+        return apply_event(conn, {"user_id": int(user_id), "status": NOT_FOUND, "at": now})
     except Exception:                                    # noqa: BLE001
         return False
     if not isinstance(sub, dict) or sub.get("id") != sid:

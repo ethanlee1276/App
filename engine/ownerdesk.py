@@ -148,7 +148,8 @@ def money(conn, now: float | None = None) -> dict:
     have = {r[1] for r in conn.execute("PRAGMA table_info(subscriptions)")}
     col = lambda c: c if c in have else "NULL"  # noqa: E731
     rows = conn.execute(f"SELECT status, period_end, {col('plan')} AS plan, {col('cancel_at_end')} AS cae, "
-                        f"{col('started_at')} AS started, updated_at FROM subscriptions").fetchall()
+                        f"{col('started_at')} AS started, updated_at, subscription_id, {col('event_at')} AS conf, "
+                        f"{col('failed_at')} AS failed, {col('disputed_at')} AS disp FROM subscriptions").fetchall()
     out = {"paying": 0, "trialing": 0, "cancelling": 0, "past_due": 0, "by_plan": {}, "mrr": 0.0,
            "new_7d": 0, "lapsed_30d": 0, "renewing_7d": 0, "statuses": {}}
     # The way to paying: subscriptions started this month and where they
@@ -156,12 +157,15 @@ def money(conn, now: float | None = None) -> dict:
     # over, a day's grace past it), how many are paying now.
     out["started_30d"] = {"n": 0, "paying": 0, "trialing": 0}
     out["ended_trials"] = {"n": 0, "paying": 0, "days": COHORT_DAYS}
-    for st, end, plan, cae, started, updated in rows:
+    for st, end, plan, cae, started, updated, sub_id, conf, failed, disp in rows:
         status = str(st or "none").lower()
         out["statuses"][status] = out["statuses"].get(status, 0) + 1
         # A trial its member cancelled is walled at once (billing.trial_cancel_walls):
-        # not a trial on the desk any more, and not a member.
-        live = B.entitled(status, end, t, bool(cae), started)
+        # not a trial on the desk any more, and not a member. THE SITE'S OWN WHOLE RULE (billing.paid_now, 15
+        # December 2026): a paid row nothing from Stripe has confirmed lately, or one disputed at the member's bank,
+        # is walled on the site and so is no member here either.
+        live = B.paid_now(status, end, t, bool(cae), started, failed_at=failed, subscription_id=sub_id,
+                          confirmed_at=B.last_word(conf, updated), disputed_at=disp)
         if status == "past_due":
             out["past_due"] += 1
         if live:
@@ -869,11 +873,13 @@ def retention(conn, now: float | None = None) -> dict:
     if _has(conn, "subscriptions"):
         have = {r[1] for r in conn.execute("PRAGMA table_info(subscriptions)")}
         col = lambda c: c if c in have else "NULL"  # noqa: E731
-        for uid, st, end, cae, started, updated in conn.execute(
-                f"SELECT user_id, status, period_end, {col('cancel_at_end')}, {col('started_at')}, updated_at "
+        for uid, st, end, cae, started, updated, sub_id, conf, failed, disp in conn.execute(
+                f"SELECT user_id, status, period_end, {col('cancel_at_end')}, {col('started_at')}, updated_at, "
+                f"subscription_id, {col('event_at')}, {col('failed_at')}, {col('disputed_at')} "
                 f"FROM subscriptions").fetchall():
             status = str(st or "none").lower()
-            if B.entitled(status, end, t, bool(cae), started) and status != "trialing":
+            if B.paid_now(status, end, t, bool(cae), started, failed_at=failed, subscription_id=sub_id,
+                          confirmed_at=B.last_word(conf, updated), disputed_at=disp) and status != "trialing":
                 paying.add(int(uid))
             if status in ("canceled", "cancelled", "unpaid") and updated and float(updated) >= t - 90 * DAY_S:
                 trial_only = (started is not None and end is not None

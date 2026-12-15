@@ -14080,6 +14080,11 @@ def _stripe_webhook_cli(recreate: bool = False, print_env: bool = False) -> None
                   "returned at creation.", file=out)
         return
 
+    if got.get("updated"):
+        # Its events brought up to date in place (stripeset.ensure_webhook): the secret on the box still signs.
+        print(f"Webhook endpoint for {url}: {got['note']}.", file=out)
+        return
+
     # It exists and we cannot read its secret back.
     print(f"An endpoint already exists for {url}", file=out)
     print(f"  {got['note']}", file=out)

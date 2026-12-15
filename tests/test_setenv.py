@@ -346,7 +346,10 @@ def test_the_webhook_is_created_by_the_api_not_by_hand():
     assert "BI.HANDLED" in fn, \
         "the webhook's event list is typed out separately from the one " \
         "read_event acts on, so the two can drift"
-    assert len(billing.HANDLED) == 5
+    # Five subscription events, and since 15 December 2026 the two dispute events that wall a payment taken
+    # back at the member's bank (billing.apply_dispute).
+    assert len(billing.HANDLED) == 7
+    assert {"charge.dispute.created", "charge.dispute.closed"} <= set(billing.HANDLED)
 
 
 def test_a_pasted_key_is_checked_against_stripe_immediately():

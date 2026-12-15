@@ -588,6 +588,14 @@ def create_webhook(secret_key: str, url: str) -> dict:
     return BI._post(f"{API}/webhook_endpoints", headers, BI._form(pairs))
 
 
+def update_webhook_events(secret_key: str, endpoint_id: str) -> dict:
+    """Set an existing endpoint's events to exactly billing.HANDLED; its URL and signing secret stay as they are."""
+    pairs = {f"enabled_events[{i}]": event for i, event in enumerate(BI.HANDLED)}
+    headers = {"Authorization": f"Bearer {secret_key}",
+               "Content-Type": "application/x-www-form-urlencoded"}
+    return BI._post(f"{API}/webhook_endpoints/{endpoint_id}", headers, BI._form(pairs))
+
+
 def delete_webhook(secret_key: str, endpoint_id: str) -> None:
     req = urllib.request.Request(
         f"{API}/webhook_endpoints/{endpoint_id}",
@@ -616,6 +624,15 @@ def ensure_webhook(secret_key: str, url: str, recreate: bool = False) -> dict:
     """
     found = find_webhook(secret_key, url)
     if found and not recreate:
+        # ITS EVENTS BROUGHT UP TO DATE IN PLACE (15 December 2026). An endpoint made before billing.HANDLED listed
+        # an event (the disputes) is never sent it, and the row it would wall stays paid. Stripe updates an
+        # endpoint's events without touching its signing secret, so nothing on this side changes.
+        have = set(found.get("enabled_events") or [])
+        if "*" not in have and not set(BI.HANDLED) <= have:
+            update_webhook_events(secret_key, str(found.get("id")))
+            return {"secret": None, "created": False, "updated": True, "id": found.get("id"),
+                    "note": f"its events brought up to date ({len(BI.HANDLED)} subscribed); the signing "
+                            f"secret is unchanged"}
         return {"secret": None, "created": False, "id": found.get("id"),
                 "note": "an endpoint for this URL already exists, and Stripe "
                         "only reveals a signing secret at creation. Recreate "
