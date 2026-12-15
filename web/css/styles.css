@@ -2549,6 +2549,10 @@ select.calc-in { width: auto; font-weight: 600; }
 /* `.mb-safety.note-folded` too: the safety card's own `display: block`
    is declared later in this sheet and would beat the clamp. */
 .note-folded, .mb-safety.note-folded { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* NO HALF LINE UNDER THE FOLD (15 December 2026; the owner's Live tab screenshot: the "11 games followed" note showed
+   half its third line under the "…"). A clamped box clips at its padding edge, so padding below the text shows the
+   next line through it, and the Live tab's notes carry 12px of it inline. The "more" control below keeps the gap. */
+.note-folded, .mb-safety.note-folded { padding-bottom: 0 !important; }
 .note-more { display: inline-block; margin: 2px 0 10px; }
 /* A SHORT SUBTITLE IS A LINE, NOT A QUOTATION (2026-10-27, the visual
    pass; Ethan: "it doesn't feel like a professionally built app"). Every
