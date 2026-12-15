@@ -146,15 +146,21 @@ def test_the_box_reads_what_the_record_moves():
         _row("Held Man", "rec_yds", 0.7, 40.5, tier="held", seen=YARDS)]}}
     lines = R.record_seat_report(board, "nfl")
     text = "\n".join(lines)
-    assert "switch on for nfl" in text and "seats the record moves on this board: 1" in text, text
+    assert "in force for nfl" in text and "seats the record moves on this board: 1" in text, text
     assert "Christian Watson: receptions OVER 3.5 our 61.7% (backed 59.5%) -> rec_yds OVER 59.5 our 60.3% " \
            "(backed 61.8%)" in text, text
     assert "rec_yds        OVER  n   300  hit 68.0% vs said 66.0% (+2.0%)" in text, text
     assert "Held Man" not in text, "a held pick is no seat"
     assert R.record_seat_report(None) and "could not be read" not in R.record_seat_report({})[0]
+    # Another league's board reads what the rule WOULD move there, the rule not in force.
+    other = "\n".join(R.record_seat_report(board, "nba"))
+    assert "NOT in force (what it would move) for nba" in other and "would move on this board: 1" in other, other
     import homecheck
     assert "seats" in homecheck.CHECKS and homecheck.CHECKS["seats"][2] is False, "read on request, not in `all`"
-    assert homecheck.seats(board)[0].startswith("SEATS")
+    got = homecheck.seats({"nfl": board, "nba": board, "nhl": None})
+    assert got[0].startswith("SEATS") and "(in force: nfl)" in got[0], got[0]
+    assert "nfl:" in got and "nba:" in got and "nhl:" not in got, got
+    assert set(homecheck.SEAT_LEAGUES) >= {"nfl", "nba", "nhl", "cbb", "cfb"}
 
 
 def test_the_board_rows_carry_the_record_it_reads():

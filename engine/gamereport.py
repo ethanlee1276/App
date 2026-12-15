@@ -4807,7 +4807,9 @@ def record_seat_report(board: dict, sport: str = "nfl") -> list:
             if str(r.get("lane") or "prop") == "prop" and seen.get("n"):
                 k = (str(r.get("market") or ""), str(r.get("side") or "").upper(), seen.get("claimed"), seen.get("rate"))
                 cells.setdefault(k, [int(seen.get("n") or 0), int(seen.get("need") or 0), 0])[2] += 1
-        out = [f"  switch {'on' if record_seat_on(sport) else 'OFF'} for {sport}; {len(rows)} rows on the one board"]
+        on = record_seat_on(sport)
+        out = [f"  {'in force' if on else 'NOT in force (what it would move)'} for {sport}; {len(rows)} rows on the "
+               "one board"]
         out.append("  the record the seats read (market, side: settled, hit vs said, rows carrying it):")
         for (m, sd, claimed, rate), (n, need, k) in sorted(cells.items()):
             said = f"hit {rate:.1%} vs said {claimed:.1%} ({rate - claimed:+.1%})" if rate is not None else \
@@ -4832,7 +4834,7 @@ def record_seat_report(board: dict, sport: str = "nfl") -> list:
                 out.append(f"    {who}: {a.get('market')} {a.get('side')} {a.get('line')} our {float(a['model_prob']):.1%} "
                            f"(backed {record_backed(a):.1%}) -> {b.get('market')} {b.get('side')} {b.get('line')} "
                            f"our {float(b['model_prob']):.1%} (backed {record_backed(b):.1%})")
-        out.insert(2 + len(cells), f"  seats the record moves on this board: {moved}")
+        out.insert(2 + len(cells), f"  seats the record {'moves' if on else 'would move'} on this board: {moved}")
         return out
     except Exception as exc:                                 # noqa: BLE001
         return [f"  the seats could not be read ({type(exc).__name__}: {exc})"]

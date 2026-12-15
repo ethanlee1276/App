@@ -1621,13 +1621,30 @@ def sits(conn=None) -> list:
             conn.close()
 
 
-def seats(board=None) -> list:
-    """SEATS (engine/gamereport.record_seat_report, 15 December 2026): on the NFL's built board, the record each
-    market and side's picks carry and each player whose report-card seat the record moves to another of his picks.
-    Read-only (the full board as built)."""
+#: The leagues `seats` reads: the NFL's, where the rule is in force, and the others' it would move were it on
+#: (engine/gamereport.RECORD_SEAT_SPORTS), so a league joins it on its own numbers.
+SEAT_LEAGUES = ("nfl", "nba", "nhl", "cbb", "cfb")
+
+
+def seats(boards=None) -> list:
+    """SEATS (engine/gamereport.record_seat_report, 15 December 2026): on each league's built board, the record each
+    market and side's picks carry and each player whose report-card seat the record moves to another of his picks:
+    in force in the NFL, what it would move elsewhere. Read-only (the full boards as built). ``boards``: {league:
+    board} for a test; a board that cannot be read says so and the rest still print."""
     from engine import gamereport as _gr
-    b = board if board is not None else _board("nfl", full=True)
-    return ["SEATS — an NFL player's card seat goes to the pick our record backs"] + _gr.record_seat_report(b, "nfl")
+    out = ["SEATS — a player's card seat goes to the pick our record backs (in force: "
+           + ", ".join(_gr.RECORD_SEAT_SPORTS) + ")"]
+    for sport in SEAT_LEAGUES:
+        try:
+            b = boards.get(sport) if boards is not None else _board(sport, full=True)
+        except Exception as exc:                              # noqa: BLE001
+            out.append(f"{sport}: no board read ({type(exc).__name__}: {exc})")
+            continue
+        if b is None:
+            continue
+        out.append(f"{sport}:")
+        out += _gr.record_seat_report(b, sport)
+    return out
 
 
 def mlbrules(conn=None) -> list:
@@ -1791,8 +1808,8 @@ CHECKS = {
                          "bar refuses, against their prices, and each test's kept verdict", False),
     "sits": (sits, "SITS: the What-if Sim's line move, a basketball team's implied points the first night one of its "
                    "top three sits, against a control", False),
-    "seats": (seats, "SEATS: the NFL report cards' seats, each market's record beside the seats it moves to "
-                     "another of a player's picks", False),
+    "seats": (seats, "SEATS: the report cards' seats, each market's record beside the seats it moves to another of "
+                     "a player's picks (in force in the NFL; what it would move in each other league)", False),
     "mlbrules": (mlbrules, "MLB RULES: each of MLB's rules switched off alone on 2026's second half, at real prices, "
                            "one unit a pick (minutes)", False),
     "talent": (talent, "TALENT: H25, college football's margin error in weeks 1 to 4 of 2022 to 2025 without the "
