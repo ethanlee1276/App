@@ -393,3 +393,26 @@ p.cx-more-coins { margin: 10px 12px; }
   .cx-oc .cx-rec-t th, .cx-oc .cx-rec-t td { padding: 6px 4px; }
   .cx-oc .cx-oc-rank, .cx-oc .cx-rec-t .cx-sym { display: none; }
 }
+
+/* How it moves: the measures beside each other, then the months' table across the whole grid. */
+.cx-moves { grid-column: 1 / -1; min-width: 0; }
+.cx-moves-kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); column-gap: 24px; }
+.cx-moves-slot { display: contents; }
+.cx-months-wrap { margin-top: 12px; }
+.cx-months { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.cx-months th, .cx-months td { padding: 5px 4px; text-align: center; white-space: nowrap; }
+.cx-months thead th { color: var(--text-mute); font-weight: 700; }
+.cx-months tbody th, .cx-months tfoot th { text-align: left; color: var(--text-mute); font-weight: 700; padding-right: 8px; }
+.cx-mo { border-radius: var(--radius-sm); min-width: 40px; }
+.cx-mo-y { font-weight: 800; }
+.cx-mo-n { color: var(--text-mute); }
+.cx-mo-u1 { background: color-mix(in srgb, var(--good) 14%, transparent); }
+.cx-mo-u2 { background: color-mix(in srgb, var(--good) 28%, transparent); }
+.cx-mo-u3 { background: color-mix(in srgb, var(--good) 44%, transparent); }
+.cx-mo-u4 { background: color-mix(in srgb, var(--good) 60%, transparent); }
+.cx-mo-d1 { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.cx-mo-d2 { background: color-mix(in srgb, var(--bad) 28%, transparent); }
+.cx-mo-d3 { background: color-mix(in srgb, var(--bad) 44%, transparent); }
+.cx-mo-d4 { background: color-mix(in srgb, var(--bad) 60%, transparent); }
+.cx-months sup { font-size: .75em; margin-left: 1px; }
+.cx-oc-coin { min-width: 0; }

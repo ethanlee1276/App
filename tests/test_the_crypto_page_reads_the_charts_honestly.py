@@ -423,7 +423,7 @@ def test_a_coin_file_holds_market_data_and_nothing_of_ours():
     c = C.parse_markets([_cg_row("bitcoin", "btc", "Bitcoin", 70000.0, 1)])[0]
     doc = B.coin_file(c, {"source": "coinbase", "product": "BTC-USD", "rows": _line(800, start=1000.0)}, T0)
     assert set(doc) == {"id", "sym", "name", "source", "product", "ohlc", "daily", "weekly", "spark7", "spark_end",
-                        "tech", "cycle", "updated"}
+                        "tech", "cycle", "risk", "updated"}
     assert doc["source"] == "Coinbase" and doc["ohlc"] and len(doc["daily"]) == B.SHIP_DAYS
     # Every week of the 800 days (the first and last partial), Monday to Sunday, each the week's own high and low.
     weeks = doc["weekly"]

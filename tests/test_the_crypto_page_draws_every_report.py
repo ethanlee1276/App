@@ -9,7 +9,10 @@ What is held here:
   * the screener's filters and its members' columns sort and cut the rows the way their labels say;
   * a search past the list finds coins in the index and links them by id;
   * the On-chain tab draws DefiLlama's and mempool.space's numbers as the parsers left them, escapes a feed's names,
-    and says plainly when the feeds have not answered yet.
+    and says plainly when the feeds have not answered yet;
+  * a coin's "How it moves" card draws engine/cryptorisk's own summary — Bitcoin not against itself, a dollar coin
+    not at all — with a row a year in the months' table and the month under way marked; a coin's own on-chain card
+    appears only for a chain's token, a dollar coin the feed lists, or Bitcoin.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from engine import cryptocycle as Y                   # noqa: E402
 from engine import cryptooutlook as O                 # noqa: E402
 from engine import cryptoread as R                    # noqa: E402
 from engine import cryptoreport as P                  # noqa: E402
+from engine import cryptorisk as K                    # noqa: E402
 from engine import cryptotech as T                    # noqa: E402
 from engine.sources import onchain as OC              # noqa: E402
 
@@ -152,8 +156,10 @@ def test_the_screener_cuts_and_sorts_the_way_its_labels_say():
     if not shutil.which("node"):
         return
     coins = [
-        {"id": "a", "sym": "A", "name": "Alpha", "kind": "coin", "rank": 1, "price": 10, "mcap": 2e11, "cats": ["Ethereum", "Layer 1"], "tech": "Bullish", "tech_r": 0.3},
-        {"id": "b", "sym": "B", "name": "Beta", "kind": "coin", "rank": 2, "price": 5, "mcap": 5e9, "cats": ["Solana", "Memes"], "tech": "Strongly bearish", "tech_r": -0.7},
+        {"id": "a", "sym": "A", "name": "Alpha", "kind": "coin", "rank": 1, "price": 10, "mcap": 2e11, "cats": ["Ethereum", "Layer 1"], "tech": "Bullish", "tech_r": 0.3,
+         "vol_30": 40.2, "btc_corr": 0.81, "btc_beta": 1.2, "fall_365": -30.5},
+        {"id": "b", "sym": "B", "name": "Beta", "kind": "coin", "rank": 2, "price": 5, "mcap": 5e9, "cats": ["Solana", "Memes"], "tech": "Strongly bearish", "tech_r": -0.7,
+         "vol_30": 95.0, "btc_corr": -0.12, "btc_beta": -0.2, "fall_365": -70.1},
         {"id": "c", "sym": "C", "name": "Gamma", "kind": "coin", "rank": 3, "price": 1, "mcap": 5e8, "cats": ["Ethereum", "Memes"], "tech": "Neutral", "tech_r": 0.0},
     ]
     reads = {"a": {"rsi": 71, "o": {"7": 0.56}, "o7": "up"}, "b": {"rsi": 22, "o": {"7": 0.44}, "o7": "down"},
@@ -175,6 +181,8 @@ CX.sort = {{ key: "o7", dir: -1 }}; out.byWeek = ids(cxRows(CX.board));
 CX.sort = {{ key: "tech_r", dir: -1 }}; out.byTech = ids(cxRows(CX.board));
 CX.view = "technicals"; CX.sort = {{ key: "rank", dir: 1 }};
 out.table = cxTableHTML(CX.board);
+CX.view = "risk"; out.risk = cxTableHTML(CX.board); CX.sort = {{ key: "vol_30", dir: -1 }}; out.byVol = ids(cxRows(CX.board));
+CX.view = "technicals"; CX.sort = {{ key: "rank", dir: 1 }};
 CX.q = "far"; out.more = cxMoreCoinsHTML([]);
 process.stdout.write(JSON.stringify(out));
 """
@@ -184,6 +192,9 @@ process.stdout.write(JSON.stringify(out));
     _clean(got["table"], "table")
     assert "Strongly bearish" in got["table"] and '<span class="cx-up">56%</span>' in got["table"]
     assert '<span class="">51%</span>' in got["table"]                # a number the record has not earned stays plain
+    _clean(got["risk"], "risk")
+    assert "Volatility 30d" in got["risk"] and "95%" in got["risk"] and "−0.12" in got["risk"] and "−0.20×" in got["risk"]
+    assert got["byVol"][:2] == ["b", "a"]                          # a coin with no number sorts after the ones with
     _clean(got["more"], "more")
     assert 'href="#crypto/far-coin"' in got["more"] and "Far &lt;b&gt;Coin&lt;/b&gt;" in got["more"]
 
@@ -226,6 +237,48 @@ process.stdout.write(JSON.stringify({{
     assert "defillama.com" in full_html and "mempool.space" in full_html
     assert "Where the money sits" not in got["btcOnly"] and "Bitcoin’s network" in got["btcOnly"]
     assert "have not answered yet" in got["none"]
+
+
+def test_how_it_moves_and_a_coins_own_onchain_card_draw_what_the_engine_wrote():
+    if not shutil.which("node"):
+        return
+    btc = _walk(1, 800, JAN_2015 + 3000)
+    eth = _walk(2, 800, JAN_2015 + 3000)
+    risk_eth, risk_btc = K.summary(eth, btc), K.summary(btc, btc, is_btc=True)
+    years = sorted({m[0] for m in risk_eth["monthly"]["months"]})
+    onchain = {"chains": [{"name": "Ethereum", "tvl": 6.1e10, "sym": "ETH", "gecko_id": "ethereum", "chg_7d": 5.3, "chg_30d": -2.0}],
+               "stables": {"total": 3e11, "coins": [{"name": "Tether", "sym": "USDT", "gecko_id": "tether", "supply": 1.86e11,
+                                                      "chg_7d": 1.64, "chg_30d": 3.33}]},
+               "btc": {"fee_fast": 4.0, "hashrate_eh": 1310.0}}
+    coin = lambda cid, kind="coin": {"id": cid, "sym": cid[:3].upper(), "name": cid.title(), "kind": kind}
+    calls = f"""
+const d = {{ onchain: {json.dumps(onchain)} }};
+process.stdout.write(JSON.stringify({{
+  eth: cxMovesHTML({{ risk: {json.dumps(risk_eth)} }}, {json.dumps(coin("ethereum"))}),
+  btc: cxMovesHTML({{ risk: {json.dumps(risk_btc)} }}, {json.dumps(coin("bitcoin"))}),
+  stable: cxMovesHTML({{ risk: {json.dumps(risk_eth)} }}, {json.dumps(coin("tether", "stable"))}),
+  none: cxMovesHTML(null, {json.dumps(coin("ethereum"))}),
+  ocEth: cxCoinOnchainHTML(d, {json.dumps(coin("ethereum"))}),
+  ocBtc: cxCoinOnchainHTML(d, {json.dumps(coin("bitcoin"))}),
+  ocUsdt: cxCoinOnchainHTML(d, {json.dumps(coin("tether", "stable"))}),
+  ocOther: cxCoinOnchainHTML(d, {json.dumps(coin("dogecoin"))}),
+  corr: cxSigned(-0.42, 2),
+}}));
+"""
+    got = _run(calls)
+    for k, html in got.items():
+        _clean(html, k)
+    eth_html = got["eth"]
+    assert "How it moves" in eth_html and "Moves with Bitcoin" in eth_html and "Beta to Bitcoin" in eth_html
+    assert all(f'<th scope="row">{y}</th>' in eth_html for y in years) and "Rose" in eth_html
+    assert risk_eth["monthly"]["to_date"]                          # the walk ends inside a month: it is under way
+    assert eth_html.count('%<sup>*</sup></td>') == 1 and "So far this month" in eth_html
+    assert "Moves with Bitcoin" not in got["btc"] and "Volatility, 30 days" in got["btc"]
+    assert got["stable"] == "" and got["none"] == ""
+    assert "Value locked on Ethereum" in got["ocEth"] and "#1 of the chains" in got["ocEth"]
+    assert "Fee for the next block" in got["ocBtc"] and "mempool.space" in got["ocBtc"]
+    assert "Supply on-chain" in got["ocUsdt"] and got["ocOther"] == ""
+    assert got["corr"] == "−0.42"
 
 
 if __name__ == "__main__":

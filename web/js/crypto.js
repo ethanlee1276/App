@@ -557,6 +557,16 @@ const CX_VIEWS = {
     { label: "Week ahead", sort: "o7", cls: "cx-num", members: true, cell: (c, r) => cxWeekCell(r) },
     { label: "Market cap", sort: "mcap", cls: "cx-num cx-mcap", cell: (c) => cxBig(c.mcap) },
   ],
+  // How each coin moves (engine/cryptorisk), worked out once a day from its closes: free, like the board's verdict.
+  risk: [
+    { label: "Price", sort: "price", cls: "cx-num cx-price", cell: (c) => cxUsd(c.price) },
+    { label: "Volatility 30d", sort: "vol_30", cls: "cx-num", cell: (c) => (c.vol_30 != null ? `${Math.round(c.vol_30)}%` : "—") },
+    { label: "With Bitcoin", sort: "btc_corr", cls: "cx-num", cell: (c) => (c.btc_corr != null ? cxSigned(c.btc_corr, 2) : "—") },
+    { label: "Beta", sort: "btc_beta", cls: "cx-num", cell: (c) => (c.btc_beta != null ? `${cxSigned(c.btc_beta, 2)}×` : "—") },
+    { label: "Worst fall 1y", sort: "fall_365", cls: "cx-num", cell: (c) => cxPct(c.fall_365, 0) },
+    { label: "From its high", sort: "ath_chg", cls: "cx-num", cell: (c) => cxPct(c.ath_chg, 0) },
+    { label: "Market cap", sort: "mcap", cls: "cx-num cx-mcap", cell: (c) => cxBig(c.mcap) },
+  ],
 };
 
 /* A coin's value for a sort key: its own field, or the members' read's (RSI, the 200-day, the read, the week). */
@@ -608,7 +618,7 @@ function cxScreenHTML(d) {
   const cats = d.categories || [];
   const opt = (v, label, on) => `<option value="${escapeAttr(v)}"${on ? " selected" : ""}>${cxEsc(label)}</option>`;
   const sel = (key, label, opts) => `<label class="cx-sel"><span>${label}</span><select data-cx-sel="${key}">${opts}</select></label>`;
-  const views = [["overview", "Overview"], ["performance", "Performance"], ["technicals", "Technicals"]];
+  const views = [["overview", "Overview"], ["performance", "Performance"], ["technicals", "Technicals"], ["risk", "Risk"]];
   const nets = cats.filter((c) => c[1] === "network"), secs = cats.filter((c) => c[1] === "sector");
   const techs = ["Strongly bullish", "Bullish", "Neutral", "Bearish", "Strongly bearish"];
   const hide = !["all", "watch", "gainers", "losers"].includes(CX.tab);
@@ -726,6 +736,125 @@ function cxListHTML(d) {
   return cxTableHTML(d);
 }
 
+/* Bitcoin's network from mempool.space, as rows: the fee for the next block, the hash rate, the next difficulty change. */
+function cxBtcNetRows(b, kv) {
+  const eta = b.diff_eta ? new Date(b.diff_eta * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : null;
+  return [
+    b.fee_fast != null ? kv("Fee for the next block", `${b.fee_fast} sat/vB <small>within the hour ${b.fee_hour ?? "—"} · least ${b.fee_min ?? "—"}</small>`) : "",
+    b.hashrate_eh != null ? kv("Hash rate", `${b.hashrate_eh.toLocaleString("en-US")} EH/s${b.hashrate_chg_30d != null ? ` <small>${cxPct(b.hashrate_chg_30d, 1)} in a month</small>` : ""}`) : "",
+    b.diff_change != null ? kv("Next difficulty change", `${cxPct(b.diff_change, 2)}${eta ? ` <small>about ${cxEsc(eta)}${b.diff_blocks_left != null ? `, ${Math.round(b.diff_blocks_left)} blocks away` : ""}</small>` : ""}`) : "",
+  ].join("");
+}
+
+/* A coin's own on-chain numbers, when the On-chain tab carries them: a chain's token (the value locked in its chain's
+   apps), a dollar coin (its supply), Bitcoin (its network). Most coins have none, and get no card. */
+function cxCoinOnchainHTML(d, c) {
+  const o = d.onchain || {};
+  const kv = (k, v) => `<div class="cx-kv"><span>${k}</span><b>${v}</b></div>`;
+  const rows = [], from = [];
+  const chains = o.chains || [];
+  const i = chains.findIndex((ch) => ch.gecko_id && ch.gecko_id === c.id);
+  if (i >= 0) {
+    const ch = chains[i];
+    rows.push(kv(`Value locked on ${cxEsc(ch.name)}`, `${cxBig(ch.tvl)} <small>#${i + 1} of the chains</small>`));
+    if (ch.chg_7d != null || ch.chg_30d != null) rows.push(kv("Over a week · a month", `${cxPct(ch.chg_7d, 1)} · ${cxPct(ch.chg_30d, 1)}`));
+    from.push("DefiLlama");
+  }
+  const st = ((o.stables || {}).coins || []).find((x) => x.gecko_id && x.gecko_id === c.id);
+  if (st) {
+    rows.push(kv("Supply on-chain", cxBig(st.supply)));
+    rows.push(kv("Over a week · a month", `${cxPct(st.chg_7d, 2)} · ${cxPct(st.chg_30d, 2)}`));
+    from.push("DefiLlama");
+  }
+  if (c.id === "bitcoin" && Object.keys(o.btc || {}).length) {
+    rows.push(cxBtcNetRows(o.btc, kv));
+    from.push("mempool.space");
+  }
+  if (!rows.length) return "";
+  return `<div class="card cx-oc-coin"><h3 class="cx-h3">On-chain <span class="cx-asof">${[...new Set(from)].join(" · ")}</span></h3>${rows.join("")}</div>`;
+}
+
+/* HOW IT MOVES (engine/cryptorisk, free): how much the coin swings, how closely and how far it has followed Bitcoin,
+   its worst fall in a year, and each calendar month's return — what the price did, never what it will do. */
+function cxMovesHTML(doc, c) {
+  const k = doc && doc.risk;
+  if (c.kind !== "coin" || !k) return "";
+  const kv = (label, v, tip) => `<div class="cx-kv"${tip ? ` title="${escapeAttr(tip)}"` : ""}><span>${label}</span><b>${v}</b></div>`;
+  const rows = [];
+  if (k.vol_30 != null) {
+    rows.push(kv("Volatility, 30 days", `${Math.round(k.vol_30)}% a year <small>about ${(k.vol_30 / Math.sqrt(365)).toFixed(1)}% a day</small>`,
+      "How far the daily closes have swung, scaled to a year: the higher, the wilder the ride"));
+  }
+  if (k.vol_90 != null) rows.push(kv("Volatility, 90 days", `${Math.round(k.vol_90)}% a year`));
+  if (k.btc_corr != null) {
+    rows.push(kv("Moves with Bitcoin", `${cxSigned(k.btc_corr, 2)} <small>${cxCorrWords(k.btc_corr)}</small>`,
+      "The correlation of the daily moves over 90 days: 1 is in step, 0 is no tie, −1 is the opposite way"));
+  }
+  if (k.btc_beta != null) {
+    rows.push(kv("Beta to Bitcoin", `${cxSigned(k.btc_beta, 2)}× <small>a 1% move in Bitcoin has come with ${cxSigned(k.btc_beta, 1)}% here</small>`,
+      "Over 90 days, on average: above 1 swings harder than Bitcoin, below 1 softer"));
+  }
+  const f = k.fall_365;
+  if (f && f.pct != null) rows.push(kv("Worst fall in a year", `${cxPct(f.pct, 1)}${f.pct < 0 ? ` <small>${cxDay(f.from)} → ${cxDay(f.to)}</small>` : ""}`));
+  const months = cxMonthsHTML(k.monthly);
+  if (!rows.length && !months) return "";
+  return `<div class="card cx-moves"><h3 class="cx-h3">How it moves</h3><div class="cx-moves-kv">${rows.join("")}</div>${months}
+    <p class="cx-note">What the price has done, from its own closes; none of it says what it will do.</p></div>`;
+}
+
+/* A plain number with a true minus sign, as the months' table writes them. */
+function cxSigned(v, d) { return `${v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}`; }
+
+function cxCorrWords(r) {
+  if (r >= 0.8) return "closely in step";
+  if (r >= 0.5) return "mostly in step";
+  if (r >= 0.2) return "loosely";
+  if (r > -0.2) return "barely tied";
+  return "the other way";
+}
+
+/* Each calendar month's return, a row a year (newest first) and a column a month, shaded by size; the year's own
+   figure compounds the months shown, and the foot gives each month's average, middle and how often it rose. */
+function cxMonthsHTML(m) {
+  const done = (m && m.months) || [];
+  if (done.length < 6) return "";
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const byYear = {};
+  for (const [y, mo, p] of done) (byYear[y] = byYear[y] || {})[mo] = p;
+  const now = m.to_date;
+  if (now) (byYear[now[0]] = byYear[now[0]] || {})[now[1]] = now[2];
+  const shade = (p) => {
+    const a = Math.abs(p), side = p > 0 ? "u" : "d";
+    if (p === 0) return "";
+    return `cx-mo-${side}${a >= 30 ? 4 : a >= 15 ? 3 : a >= 5 ? 2 : 1}`;
+  };
+  const fmt = (p) => `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p).toFixed(0)}%`;
+  const cell = (p, partial) => (p == null ? `<td class="cx-mo"></td>`
+    : `<td class="cx-mo ${shade(p)}"${partial ? ` title="So far this month"` : ""}>${fmt(p)}${partial ? "<sup>*</sup>" : ""}</td>`);
+  const years = Object.keys(byYear).map(Number).sort((a, b) => b - a);
+  const body = years.map((y) => {
+    const row = byYear[y];
+    let total = 1;
+    for (let i = 1; i <= 12; i += 1) if (row[i] != null) total *= 1 + row[i] / 100;
+    const yp = (total - 1) * 100;
+    return `<tr><th scope="row">${y}</th>${names.map((_, i) => cell(row[i + 1], now && now[0] === y && now[1] === i + 1)).join("")}
+      <td class="cx-mo cx-mo-y ${shade(yp)}">${fmt(yp)}</td></tr>`;
+  }).join("");
+  const col = (i) => done.filter((x) => x[1] === i + 1).map((x) => x[2]).sort((a, b) => a - b);
+  const mid = (xs) => (xs.length % 2 ? xs[(xs.length - 1) / 2] : (xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2);
+  const foot = (label, fn) => `<tr><th scope="row">${label}</th>${names.map((_, i) => {
+    const xs = col(i);
+    return xs.length ? fn(xs) : "<td></td>";
+  }).join("")}<td></td></tr>`;
+  const avgRow = foot("Average", (xs) => { const a = xs.reduce((s, x) => s + x, 0) / xs.length; return `<td class="cx-mo ${shade(a)}">${fmt(a)}</td>`; });
+  const midRow = foot("Middle", (xs) => { const a = mid(xs); return `<td class="cx-mo ${shade(a)}">${fmt(a)}</td>`; });
+  const upRow = foot("Rose", (xs) => `<td class="cx-mo-n">${xs.filter((x) => x > 0).length}/${xs.length}</td>`);
+  return `<div class="cx-rec-wrap cx-months-wrap"><table class="cx-months" aria-label="Each month’s return, by year">
+    <thead><tr><th scope="col">Year</th>${names.map((n) => `<th scope="col">${n}</th>`).join("")}<th scope="col">Year</th></tr></thead>
+    <tbody>${body}</tbody><tfoot>${avgRow}${midRow}${upRow}</tfoot></table></div>
+    ${now ? `<p class="cx-note"><sup>*</sup> The month under way, to the last close.</p>` : ""}`;
+}
+
 /* ON-CHAIN (engine/sources/onchain, free): the measures the chain-data sites chart — where the money sits (value
    locked in each chain's apps), the dollars on-chain (stablecoin supply: new dollars arriving is the market's fuel),
    the decentralised exchanges' volume, and Bitcoin's own network (fees, hash rate, the next difficulty change). */
@@ -743,7 +872,6 @@ function cxOnchainHTML(d) {
     <td class="cx-num">${cxBig(c.supply)}</td><td class="cx-num">${cxPct(c.chg_7d, 2)}</td><td class="cx-num">${cxPct(c.chg_30d, 2)}</td></tr>`).join("");
   const dexRows = (dx.protocols || []).slice(0, 8).map((p) => `<tr><td>${cxEsc(p.name)} <span class="cx-sym">${cxEsc((p.chains || []).join(", "))}</span></td>
     <td class="cx-num">${cxBig(p.vol_24h)}</td><td class="cx-num">${cxPct(p.chg_1d, 1)}</td></tr>`).join("");
-  const eta = b.diff_eta ? new Date(b.diff_eta * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : null;
   return `<div class="cx-onchain">
     ${chainRows ? `<div class="card cx-oc"><h3 class="cx-h3">Where the money sits <span class="cx-asof">value locked in each chain’s apps</span></h3>
       <div class="cx-rec-wrap"><table class="cx-rec-t"><thead><tr><th scope="col" class="cx-oc-rank">#</th><th scope="col">Chain</th><th scope="col">Value locked</th>
@@ -759,10 +887,7 @@ function cxOnchainHTML(d) {
       ${dx.total_7d ? kv("The last week", cxBig(dx.total_7d)) : ""}
       ${dexRows ? `<div class="cx-rec-wrap"><table class="cx-rec-t"><thead><tr><th scope="col">Exchange</th><th scope="col">24h</th>
         <th scope="col">1d</th></tr></thead><tbody>${dexRows}</tbody></table></div>` : ""}</div>` : ""}
-    ${Object.keys(b).length ? `<div class="card cx-oc"><h3 class="cx-h3">Bitcoin’s network</h3>
-      ${b.fee_fast != null ? kv("Fee for the next block", `${b.fee_fast} sat/vB <small>within the hour ${b.fee_hour ?? "—"} · least ${b.fee_min ?? "—"}</small>`) : ""}
-      ${b.hashrate_eh != null ? kv("Hash rate", `${b.hashrate_eh.toLocaleString("en-US")} EH/s${b.hashrate_chg_30d != null ? ` <small>${cxPct(b.hashrate_chg_30d, 1)} in a month</small>` : ""}`) : ""}
-      ${b.diff_change != null ? kv("Next difficulty change", `${cxPct(b.diff_change, 2)}${eta ? ` <small>about ${cxEsc(eta)}${b.diff_blocks_left != null ? `, ${Math.round(b.diff_blocks_left)} blocks away` : ""}</small>` : ""}`) : ""}
+    ${Object.keys(b).length ? `<div class="card cx-oc"><h3 class="cx-h3">Bitcoin’s network</h3>${cxBtcNetRows(b, kv)}
       <p class="cx-note">The miners’ side: a rising hash rate is more machines securing the chain; fees climb when blocks are full.</p></div>` : ""}
   </div>
   <p class="cx-note cx-sig-foot">On-chain data from <a href="https://defillama.com" target="_blank" rel="noopener noreferrer">DefiLlama</a>
@@ -1002,6 +1127,8 @@ function cxCoinHTML(d, c) {
       </div>
       <div class="cx-read-slot" data-cx-read>${cxReadHTML(d, c)}</div>
       <div class="cx-cycle-slot" data-cx-cycle>${cxCycleHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
+      ${cxCoinOnchainHTML(d, c)}
+      <div class="cx-moves-slot" data-cx-moves>${cxMovesHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
     </div>
     ${cxNewsHTML(news, `Headlines about ${c.name}`, false, `No headline in the crypto press names ${c.name} right now.`)}
     ${cxFootHTML(d)}`;
@@ -1429,6 +1556,7 @@ async function cxLoadCoin(host, c) {
   fill("[data-cx-read]", cxReadHTML(d, c));
   fill("[data-cx-tech]", cxTechHTML(doc || (c.chart ? null : {}), c));
   fill("[data-cx-cycle]", cxCycleHTML(doc, c));
+  fill("[data-cx-moves]", cxMovesHTML(doc, c));
   fill("[data-cx-chart-bar]", cxChartBarHTML(c));
   cxDraw(host, c);
 }

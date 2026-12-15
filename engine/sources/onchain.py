@@ -106,8 +106,8 @@ def chain_changes(history) -> dict:
 
 
 def parse_stablecoins(data, keep: int = 8) -> dict:
-    """DefiLlama /stablecoins → {total, chg_1d, chg_7d, chg_30d, coins: [{name, sym, supply, chg_7d, chg_30d}]},
-    the dollar-pegged ones only (their supply is in dollars)."""
+    """DefiLlama /stablecoins → {total, chg_1d, chg_7d, chg_30d, coins: [{name, sym, supply, gecko_id, chg_7d,
+    chg_30d}]}, the dollar-pegged ones only (their supply is in dollars); `gecko_id` ties a coin to its page."""
     assets = data.get("peggedAssets") if isinstance(data, dict) else None
     rows = []
     tot = {"now": 0.0, "day": 0.0, "week": 0.0, "month": 0.0}
@@ -126,7 +126,9 @@ def parse_stablecoins(data, keep: int = 8) -> dict:
         tot["day"] += day or now
         tot["week"] += week or now
         tot["month"] += month or now
+        gid = str(a.get("gecko_id") or "")
         rows.append({"name": _text(a.get("name"), 40), "sym": _text(a.get("symbol"), 12).upper(), "supply": now,
+                     "gecko_id": gid if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,79}", gid) else None,
                      "chg_7d": round((now / week - 1) * 100, 2) if week else None,
                      "chg_30d": round((now / month - 1) * 100, 2) if month else None})
     if not rows:

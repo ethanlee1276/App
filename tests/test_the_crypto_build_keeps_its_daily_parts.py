@@ -175,8 +175,11 @@ def test_the_daily_parts_are_worked_out_once_per_new_day_and_logged_once():
         assert market["fng"] == {"value": 40, "label": "Fear"} and "btc_up" in market
         parts = B.daily_parts(coins, stores, kinds, reads, tables, rec, market, now)
         assert parts["tether"] == {"day": today - DAY, "n": 400 // B.PARTS_STEP, "tech": None, "cycle": None,
-                                   "outlook": None, "report": None}
+                                   "risk": None, "outlook": None, "report": None}
         assert parts["bitcoin"]["tech"]["label"] and parts["bitcoin"]["outlook"]["h"]["7"]["p"] > 0
+        # How each coin moves: Bitcoin is not measured against itself; Ethereum is, over the same days.
+        assert parts["bitcoin"]["risk"]["btc_corr"] is None and parts["bitcoin"]["risk"]["vol_30"] > 0
+        assert -1 <= parts["ethereum"]["risk"]["btc_corr"] <= 1 and parts["ethereum"]["risk"]["monthly"]["months"]
         assert parts["bitcoin"]["report"]["date"] == B.dt.datetime.utcfromtimestamp(today).strftime("%Y-%m-%d")
         state = {}
         live = B.log_and_grade(parts, stores, now, state)

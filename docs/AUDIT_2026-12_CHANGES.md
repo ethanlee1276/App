@@ -1377,4 +1377,11 @@ possible ... the most advanced crypto guide and tool possible".
   difficulty change. Credited on the page. Each feed stands alone: its last good copy stays up, a feed that fails or
   answers slowly rests half an hour (the board's errors say so every run it rests), and the whole gather stops at 40
   seconds, so the list never waits on it. Not the licensed measures above (realised price, MVRV): these are the
-  market's plumbing, published openly.
+  market's plumbing, published openly. A chain's token, a dollar coin and Bitcoin also show their own on-chain rows
+  on their pages.
+* How a coin moves (engine/cryptorisk), free, from the closes already held: volatility over 30 and 90 days, how
+  closely and how far it has followed Bitcoin over 90 (correlation and beta, each day paired with Bitcoin's same
+  day), its worst fall in a year (from a high to a later low), and a table of every calendar month's return since
+  its history began, with each month's average, middle and how often it rose. A Risk view in the screener sorts the
+  list by them. A month whose closes are not at the months' ends is left out rather than stretched over the gap, and
+  the month under way is marked as such.

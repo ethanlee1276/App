@@ -41,6 +41,7 @@ from engine import cryptocycle as Y                                   # noqa: E4
 from engine import cryptooutlook as O                                 # noqa: E402
 from engine import cryptoread as R                                    # noqa: E402
 from engine import cryptoreport as P                                  # noqa: E402
+from engine import cryptorisk as RK                                   # noqa: E402
 from engine import cryptotech as T                                    # noqa: E402
 from engine.sources import coins as C                                 # noqa: E402
 from engine.sources import cryptonews as N                            # noqa: E402
@@ -414,9 +415,9 @@ def market_context(coins: list, stores: dict, kinds: dict, side: dict, now: floa
 
 def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, record: dict, market: dict,
                 now: float) -> dict:
-    """{coin: {"day", "tech", "cycle", "outlook", "report"}}, worked out when a coin's newest complete day changes —
-    PARTS_BUDGET coins a run, those longest without first — and kept in data/crypto/parts.json between runs. The
-    report remembers yesterday's when the days follow on, so it can say what moved."""
+    """{coin: {"day", "tech", "cycle", "risk", "outlook", "report"}}, worked out when a coin's newest complete day
+    changes — PARTS_BUDGET coins a run, those longest without first — and kept in data/crypto/parts.json between
+    runs. The report remembers yesterday's when the days follow on, so it can say what moved."""
     path = STATE_DIR / "parts.json"
     parts = _load(path, {})
     btc = complete((stores.get("bitcoin") or {}).get("rows") or [], now)
@@ -438,7 +439,7 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
         if kinds.get(cid) != "coin":
             # A dollar coin or a wrapped copy: no board, no outlook, no report — its chart is the whole story.
             parts[cid] = {"day": rows[-1][0], "n": len(rows) // PARTS_STEP, "tech": None, "cycle": None,
-                          "outlook": None, "report": None}
+                          "risk": None, "outlook": None, "report": None}
             changed = True
             continue
         tech = T.summary(recent)
@@ -455,7 +456,8 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
         rep = P.report(c, reads.get(cid), tech, cyc, outlook, record, market, yesterday)
         if rep is not None:
             rep["yesterday"] = yesterday
-        parts[cid] = {"day": rows[-1][0], "n": len(rows) // PARTS_STEP, "tech": tech, "cycle": cyc,
+        risk = RK.summary(rows, btc, is_btc=cid == "bitcoin")
+        parts[cid] = {"day": rows[-1][0], "n": len(rows) // PARTS_STEP, "tech": tech, "cycle": cyc, "risk": risk,
                       "outlook": outlook, "report": rep}
         changed = True
     listed = {c["id"] for c in coins}
@@ -531,7 +533,8 @@ def gather_onchain(state: dict, errors: dict, fetchers: dict | None = None) -> d
         if t0 > stop_at:
             return None
         if t0 < float(rest.get(key) or 0):
-            errs.setdefault(key, f"resting {int((float(rest[key]) - t0 + 59) // 60)} min more: {why.get(key, '')}"[:160])
+            mins = int((float(rest[key]) - t0 + 59) // 60)
+            errs.setdefault(key, f"resting {mins} min more: {why.get(key, '')}"[:160])
             return None
         try:
             return fn()
@@ -711,7 +714,7 @@ def coin_file(c: dict, store: dict | None, now: float, part: dict | None = None)
         "daily": [_round_row(r) for r in rows[-SHIP_DAYS:]],
         "weekly": [_round_row(r) for r in weekly_rows(rows)],
         "spark7": c.get("spark") or [], "spark_end": c.get("updated") or int(now),
-        "tech": (part or {}).get("tech"), "cycle": (part or {}).get("cycle"),
+        "tech": (part or {}).get("tech"), "cycle": (part or {}).get("cycle"), "risk": (part or {}).get("risk"),
         "updated": int(now),
     }
 
@@ -812,6 +815,11 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
         row = _list_row(c, kinds.get(c["id"], "coin"), c["id"] in stores, cats.get(c["id"]))
         tech = (parts.get(c["id"]) or {}).get("tech") or {}
         row["tech"], row["tech_r"] = tech.get("label"), tech.get("rating")
+        risk = (parts.get(c["id"]) or {}).get("risk") or {}
+        # The screener's Risk columns: the day's numbers only, not the months' table (that is the coin file's).
+        for key in ("vol_30", "btc_corr", "btc_beta"):
+            row[key] = risk.get(key)
+        row["fall_365"] = (risk.get("fall_365") or {}).get("pct")
         rows_out.append(row)
     counts: dict = {}
     for c in coins:

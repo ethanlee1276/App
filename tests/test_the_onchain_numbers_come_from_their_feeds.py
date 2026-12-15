@@ -115,6 +115,8 @@ def test_the_stablecoin_supply_is_dollars_only_and_new_coins_add_no_move():
     assert got["chg_7d"] == round(((1.86e11 + 7.6e10 + 1e9) / week - 1) * 100, 2)
     assert got["coins"][0]["chg_30d"] == round((1.86e11 / 1.80e11 - 1) * 100, 2)
     assert got["coins"][2]["chg_7d"] is None and got["coins"][2]["chg_30d"] is None
+    # CoinGecko's id ties a dollar coin to its own page; a coin the feed gives none for has none.
+    assert got["coins"][0]["gecko_id"] == "tether" and got["coins"][1]["gecko_id"] is None
     assert OC.parse_stablecoins({"peggedAssets": []}) == {} and OC.parse_stablecoins([]) == {}
 
 
