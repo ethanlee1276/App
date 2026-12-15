@@ -1254,6 +1254,35 @@ function recShowFirst(rows, n, words) {
     <button type="button" class="btn more-picks rec-show-btn" data-rec-show>Show ${more} more ${
       more === 1 ? words[0] : words[1]}</button>`;
 }
+/* AT THE BOOKS' OWN PRICES (parlayledger at_book, 15 December 2026). The units on these cards are at our take price:
+   our fair price for the whole ticket plus 5%. In the NFL, college football and the NBA a leg's chance there is never
+   more than the book's own fair chance (gameparlays.book_capped), so the take price stands above what a book pays for
+   the same legs; on the record of 15 December (14:43Z) it stood above the legs' own quotes multiplied on 3,856 of
+   4,318 tickets, and 253 were on offer at it or better after a book's usual cut for legs from one game. What the same
+   tickets came to at each leg's own book quote, multiplied, and after that cut, is ready to show beside the take
+   price; the owner decides whether the Record shows it, and until then GP_AT_BOOK keeps it off. */
+const GP_AT_BOOK = false;
+function gpAtBookHTML(b) {
+  const ab = (b && b.at_book) || null, a = ab && ab.all;
+  if (!GP_AT_BOOK || !a || !a.graded) return "";
+  const p = ab.playable || {};
+  const cut = Number(a.after_cut) !== Number(a.at_legs)
+    ? ` (${gpUnits1(a.after_cut)} after a book’s usual cut for legs from one game)` : "";
+  return `<p class="rec-gp-close rec-gp-book">At each leg’s own book quote, multiplied: <b class="${toneOf(a.at_legs)}">${
+    gpUnits1(a.at_legs)}</b>${cut}, against ${gpUnits1(a.at_take)} at our take price. ${p.graded
+    ? `${p.graded} of the ${a.graded} tickets were on offer at our take price or better: ${gpUnits1(p.at_legs)} at the books’ prices.`
+    : "None was on offer at our take price."}</p>`;
+}
+// The same, every kind of a list together, under the list's note on the take price.
+function gpAtBookSum(blocks) {
+  if (!GP_AT_BOOK) return "";
+  const as = blocks.map((b) => b && b.at_book && b.at_book.all).filter((a) => a && a.graded);
+  if (!as.length) return "";
+  const add = (f) => as.reduce((sum, a) => sum + Number(a[f] || 0), 0);
+  return ` At each leg’s own book quote the same tickets came to <b class="${toneOf(add("at_legs"))}">${gpUnits1(add("at_legs"))}</b>, ${
+    gpUnits1(add("after_cut"))} after a book’s usual cut for legs from one game.`;
+}
+
 function gpBlockHTML(b, kind, sport, opts) {
   const legs = b.legs || {};
   const one = legs.once && legs.once.graded ? legs.once : null;
@@ -1274,10 +1303,10 @@ function gpBlockHTML(b, kind, sport, opts) {
         L.fair != null ? `, the books ${Math.round(L.fair * 100)}%` : ""}${
         one && one.graded < (legs.graded || 0) ? ` · each leg once (${legs.graded} across the tickets)` : ""}` : "");
   // The near misses, said once under the tiles: a third tile wraps alone on a phone.
-  // One lost ticket reads as a sentence about it, not "1 of the 1".
-  const close = !lostN ? "" : `<p class="rec-gp-close">${lostN === 1
+  // One lost ticket reads as a sentence about it, not "1 of the 1". The books' own prices come first (GP_AT_BOOK).
+  const close = gpAtBookHTML(b) + (!lostN ? "" : `<p class="rec-gp-close">${lostN === 1
     ? `The one ticket that lost missed by ${(b.one_away || 0) ? "a single leg" : "more than one leg"}.`
-    : `${b.one_away || 0} of the ${lostN} tickets that lost missed by a single leg.`}</p>`;
+    : `${b.one_away || 0} of the ${lostN} tickets that lost missed by a single leg.`}</p>`);
   // BUILT TO WIN, APART (engine/parlayledger.since_rules, 2026-11-20): the tickets built since the
   // parlays were rebuilt on the report's strongest picks at honest chances, so the change reads on its own.
   const nr = b.since_rules;
@@ -1420,7 +1449,8 @@ function gpKindsHTML(id, groups) {
     </div>
     <p class="rec-gp-close">Tap a kind for its newest tickets, its legs by market and how each was made up.</p>
     <p class="rec-gp-close" data-rec-take>Units here are at our take price (our fair price for the whole ticket, plus
-      5%), not a book’s quote: the hits are real; the units are what the tickets earn where a book pays that price.</p>`;
+      5%), not a book’s quote: the hits are real; the units are what the tickets earn where a book pays that price.${
+      gpAtBookSum(groups.flatMap((g) => g[2].map((row) => row[2])))}</p>`;
 }
 /* A tap on a kind opens its card and closes the one open before it; a tap on the open one closes it. The row stays
    under the finger: a card closing above it would otherwise pull it up the page. And a list's rows past its first

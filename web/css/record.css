@@ -452,6 +452,9 @@
 .rec-gp-recent { display: grid; gap: 4px; }
 .rec-gp-recent .rl-row { padding-left: 0; padding-right: 0; border-bottom: none; border-radius: var(--radius-sm); }
 .rec-gp-close { margin: 2px 0 0; font-size: var(--fs-sm); color: var(--text-dim); }
+/* The books' own prices (record.js gpAtBookHTML, GP_AT_BOOK): their units in the day's colours, as the tiles' are. */
+.rec-gp-close b.pos { color: var(--good); }
+.rec-gp-close b.neg { color: var(--bad); }
 /* The Game Report Picks and Parlays (record.js recReportBook): on All, each
    league table under a heading of its own, the cards' heading type outside them. */
 .rec-rp-head { margin: 14px 2px 6px; color: var(--text-mute); font-size: var(--fs-xs); font-weight: 700;

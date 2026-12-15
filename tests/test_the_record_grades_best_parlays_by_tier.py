@@ -148,7 +148,10 @@ def _node(js):
     # the first rows of a list, the rest behind a button (8 December 2026)
     j = REC.index("function recShowFirst(")
     block = REC[j:REC.index("\n}\n", j) + 3] + block
-    consts = "\n".join(REC[REC.index(f"const {n} = "):REC.index(";\n", REC.index(f"const {n} = ")) + 2]
+    # the books' own prices on a kind's card, switched off until the owner says (GP_AT_BOOK, 15 December 2026)
+    k = REC.index("const GP_AT_BOOK = ")
+    block = REC[k:REC.index("\n}\n", REC.index("function gpAtBookHTML(", k)) + 3] + block
+    consts ="\n".join(REC[REC.index(f"const {n} = "):REC.index(";\n", REC.index(f"const {n} = ")) + 2]
                        for n in ("GP_CLASSES", "GP_TIERS", "GP_TIERS_SINCE", "GP_FILL_WORDS", "GP_TIX_SHOWN"))
     prog = f"""
       const escapeHtml = (s) => String(s);
