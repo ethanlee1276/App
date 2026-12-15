@@ -401,11 +401,11 @@ function cxMarketHTML(d) {
     <div class="cx-bar">
       <div class="cx-filters" role="tablist" aria-label="Which coins">
         ${[["all", "All coins"], ["heatmap", "Heatmap"], ["signals", "Signals"], ["onchain", "On-chain"], ["gainers", "Top gainers"], ["losers", "Top losers"],
-           ["trending", "Trending"], ["watch", "Watchlist"]]
+           ["trending", "Trending"], ["watch", "Watchlist"], ["guide", "Guide"]]
           .map(([k, l]) => `<button type="button" class="cx-filter${CX.tab === k ? " on" : ""}" data-cx-tab="${k}" role="tab"
             aria-selected="${CX.tab === k}">${l}</button>`).join("")}
       </div>
-      <label class="cx-search"${["heatmap", "signals", "onchain"].includes(CX.tab) ? " hidden" : ""}>${icon("search", 14)}<input type="search" placeholder="Search any coin" aria-label="Search any coin"
+      <label class="cx-search"${["heatmap", "signals", "onchain", "guide"].includes(CX.tab) ? " hidden" : ""}>${icon("search", 14)}<input type="search" placeholder="Search any coin" aria-label="Search any coin"
         value="${escapeAttr(CX.q)}" data-cx-q autocomplete="off" spellcheck="false"></label>
     </div>
     ${cxScreenHTML(d)}
@@ -733,7 +733,73 @@ function cxListHTML(d) {
   }
   if (CX.tab === "signals") return cxSignalsHTML(d);
   if (CX.tab === "onchain") return cxOnchainHTML(d);
+  if (CX.tab === "guide") return cxGuideHTML();
   return cxTableHTML(d);
+}
+
+/* THE GUIDE: every measure on these pages in plain words — what it is, how the site works it out, and how it has
+   been read — and how the members' daily report is made and graded. Static text: nothing here is fetched. */
+const CX_GUIDE = [
+  ["The list and the screener", [
+    ["Market cap", "The price times the coins already out. The list ranks by it: the biggest coins first."],
+    ["Fully diluted value", "The price times every coin there will ever be. Far above the market cap, it means many coins are still to come out — unlocks and rewards that add supply."],
+    ["Volume (24h)", "How much of the coin changed hands in a day, in dollars. Volume ÷ market cap is the share that traded: a high share is a busy market, a very low one a thin market where prices can jump."],
+    ["Networks and sectors", "CoinGecko’s own categories — which chains a coin lives on (Ethereum, Solana, BNB Chain, Base, Bitcoin, …) and what it is for (layer 1, memes, DeFi, AI, real-world assets, …)."],
+    ["The four views", "Overview (price and moves), Performance (a day to a year, and how far below its high), Technicals (the indicator board’s verdict; members add RSI, the 200-day, the chart read and the week ahead) and Risk (how each coin moves)."],
+  ]],
+  ["The chart", [
+    ["Candles", "Each bar is a day (or a week): the body runs from the open to the close, the wicks to the high and low. Green closed higher, red lower."],
+    ["Log scale", "Equal steps are equal percentages, so a move from $1 to $2 looks the same as one from $50,000 to $100,000 — the way to read a long history."],
+    ["Moving averages", "The 50- and 200-day simple averages: the price above a rising 200-day is the textbook uptrend. The Hull average weighs recent days more heavily to follow turns with less lag. The 200-week average is the long anchor (see the long view)."],
+    ["Bollinger bands", "The 20-day average with bands two standard deviations either side. Narrow bands — a squeeze — have often come before a big move, in either direction."],
+    ["RSI (14)", "Relative Strength Index, 0 to 100: the size of up days against down days over 14 days. Above 70 is stretched up, below 30 stretched down; strong trends can stay stretched for weeks."],
+    ["MACD (12-26-9)", "The gap between the 12- and 26-day exponential averages, with its own 9-day signal line. The line crossing its signal marks momentum turning; the bars show the gap between them."],
+  ]],
+  ["The indicator board", [
+    ["How it votes", "TradingView’s published method. Fifteen moving averages each vote by where the price sits against them; ten oscillators (RSI, Stochastic, CCI, ADX, Awesome, Momentum, MACD, Stochastic RSI, Williams %R, Ultimate) each vote only at their own extreme or on their own turn, so most read neutral most days."],
+    ["The verdict", "Each group’s rating is (bullish votes − bearish votes) ÷ the indicators counted, and the board is the two groups’ average: past ±0.5 it is “strongly”, inside ±0.1 neutral. It describes the chart as it stands; it is not a forecast."],
+  ]],
+  ["The long view", [
+    ["200-week average", "The average of the last 200 weekly closes, about four years. Bitcoin’s cycle lows have sat on or near it."],
+    ["Mayer multiple", "The price ÷ its 200-day average, with where today’s reading sits among every day held. High readings have come late in run-ups, low ones near lows."],
+    ["Pi cycle lines", "The 111-day average against twice the 350-day average. The faster line crossing above has come within days of several of Bitcoin’s past tops (2013, 2017, April 2021) — and missed the November 2021 high."],
+    ["2-year average × 1 and × 5", "Below the 2-year average has been Bitcoin’s historically cheap zone; above five times it, its historically dear one."],
+    ["Golden-ratio levels", "The 350-day average times 1.6, 2, 3 and 5: levels where Bitcoin’s past runs have stalled."],
+    ["Bull-market support band", "The 20-week simple and 21-week exponential averages. Bitcoin has held above the band through its bull runs and lost it in its bear markets."],
+    ["Power-law fair value", "Bitcoin’s price against the time since its first block, both on log scales, has run close to a straight line. The site fits that line to the closes it holds and shows the fair value with a band one standard deviation either side — a fit of the past, not a law the future must keep."],
+    ["Halving clock", "Every 210,000 blocks — about four years — the new bitcoins paid per block halve. The page shows the days since the last halving, the days to the next (estimated), and where each cycle’s highest close came."],
+    ["Altcoin season index", "Of the 50 largest coins (Bitcoin, dollar coins and wrapped coins aside), how many beat Bitcoin over the last 90 days: 75 or more is altcoin season, 25 or under Bitcoin season."],
+  ]],
+  ["How a coin moves", [
+    ["Volatility", "How far the daily closes have swung, scaled to a year (crypto trades every day, so a year is 365 of them). Divide by about 19 for a typical day’s move."],
+    ["Moves with Bitcoin", "The correlation of the coin’s daily moves with Bitcoin’s on the same days over 90 days: 1 is in step, 0 no tie, −1 the opposite way."],
+    ["Beta to Bitcoin", "How far the coin has moved, on average, for a 1% move in Bitcoin over the same 90 days: above 1 it swings harder than Bitcoin, below 1 softer."],
+    ["Worst fall in a year", "The deepest drop from a close to a later, lower close within the last 365 days."],
+    ["Month by month", "Each calendar month’s return, from the last close of the month before to its own last close, with each month’s average, middle and how often it rose. The month under way is marked. Months are few — a decade is ten Januaries — so read the table as history, not as a calendar to trade."],
+  ]],
+  ["On-chain", [
+    ["Value locked", "The dollars deposited in each chain’s apps — lending, exchanges, staking — from DefiLlama. Money arriving on a chain is activity; money leaving is the reverse."],
+    ["Stablecoin supply", "Every dollar coin’s supply, from DefiLlama. New dollars arriving on-chain have tended to come before buying; dollars leaving, before selling."],
+    ["DEX volume", "What changed hands on the decentralised exchanges over a day and a week, in all and by exchange."],
+    ["Bitcoin’s network", "From mempool.space: the fee to get into the next block (satoshis per virtual byte), the hash rate (the computing power securing the chain, in exahashes a second) and the next difficulty change (every 2,016 blocks, about two weeks, so that blocks keep coming about ten minutes apart)."],
+  ]],
+  ["Fear & Greed", [
+    ["The index", "Alternative.me’s daily reading of the crypto market’s mood, 0 to 100, from volatility, momentum and volume, social media, Bitcoin’s dominance and search trends. Extreme fear has tended to come near lows and extreme greed near highs — but the market can sit at an extreme for weeks."],
+  ]],
+  ["The daily report (members)", [
+    ["What it says", "For every coin on the list, every day: the chance of a higher price by tomorrow, in a week, a month and a year, beside the plain base rate (how often any coin was higher over that span), with the ranges the price stayed inside half the time and nine times in ten. Then what the chart, the board and the long view say, the levels to watch, the market around it, and what changed since yesterday."],
+    ["Where the chances come from", "How often days set up like today — the six chart signals, and the market on the same side of Bitcoin’s 200-day average — were followed by a higher price, pooled over every coin and pulled toward the base rate when the history is thin."],
+    ["When it leans", "A horizon only says “likelier higher” or “likelier lower” where the outlook beat the base rate on years it had never seen, and by at least three points. Otherwise it says “about the usual” or “not yet proven”. The year never leans: a decade of Bitcoin is only about ten independent looks at a year."],
+    ["How it is graded", "Its record is walk-forward — each year predicted from the years before it only — and free to read on every coin’s report. Every day’s outlook is also logged and graded as each horizon passes: the live record, from 16 December 2026."],
+  ]],
+  ["What none of this is", [
+    ["Not advice", "Every number here describes the past. Crypto prices can fall a long way, fast, and nothing on this page can promise otherwise. Never put in more than you can afford to lose."],
+  ]],
+];
+
+function cxGuideHTML() {
+  return `<div class="cx-guide">${CX_GUIDE.map(([title, items], i) => `<details class="card cx-guide-sec"${i === 0 ? " open" : ""}>
+    <summary>${cxEsc(title)}</summary><dl>${items.map(([k, v]) => `<dt>${cxEsc(k)}</dt><dd>${cxEsc(v)}</dd>`).join("")}</dl></details>`).join("")}</div>`;
 }
 
 /* Bitcoin's network from mempool.space, as rows: the fee for the next block, the hash rate, the next difficulty change. */
@@ -1034,7 +1100,7 @@ function cxWireMarket(host) {
   host.querySelectorAll("[data-cx-tab]").forEach((b) => b.addEventListener("click", () => {
     CX.tab = b.dataset.cxTab;
     const search = host.querySelector(".cx-search");
-    if (search) search.hidden = ["heatmap", "signals", "onchain"].includes(CX.tab);
+    if (search) search.hidden = ["heatmap", "signals", "onchain", "guide"].includes(CX.tab);
     const screen = host.querySelector("[data-cx-screen]");
     if (screen) screen.hidden = !["all", "watch", "gainers", "losers"].includes(CX.tab);
     host.querySelectorAll("[data-cx-tab]").forEach((x) => {
@@ -1078,7 +1144,7 @@ function cxWireMarket(host) {
       return;
     }
     if (ev.target.closest("a")) return;            // the link does its own work
-    if (["heatmap", "signals", "onchain"].includes(CX.tab)) return;
+    if (["heatmap", "signals", "onchain", "guide"].includes(CX.tab)) return;
     const row = ev.target.closest("[data-cx-go]");
     if (row) location.hash = `#crypto/${encodeURIComponent(row.dataset.cxGo)}`;
   });

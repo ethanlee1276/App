@@ -12,7 +12,8 @@ What is held here:
     and says plainly when the feeds have not answered yet;
   * a coin's "How it moves" card draws engine/cryptorisk's own summary — Bitcoin not against itself, a dollar coin
     not at all — with a row a year in the months' table and the month under way marked; a coin's own on-chain card
-    appears only for a chain's token, a dollar coin the feed lists, or Bitcoin.
+    appears only for a chain's token, a dollar coin the feed lists, or Bitcoin;
+  * the Guide has an entry for every measure the pages name, one folding card a subject, curly apostrophes only.
 """
 
 from __future__ import annotations
@@ -279,6 +280,25 @@ process.stdout.write(JSON.stringify({{
     assert "Fee for the next block" in got["ocBtc"] and "mempool.space" in got["ocBtc"]
     assert "Supply on-chain" in got["ocUsdt"] and got["ocOther"] == ""
     assert got["corr"] == "−0.42"
+
+
+def test_the_guide_explains_every_measure_the_pages_show():
+    if not shutil.which("node"):
+        return
+    got = _run("""process.stdout.write(JSON.stringify({ guide: cxGuideHTML(), sections: CX_GUIDE.map((s) => s[0]),
+      terms: CX_GUIDE.flatMap((s) => s[1].map((t) => t[0])) }));""")
+    _clean(got["guide"], "guide")
+    terms = set(got["terms"])
+    # Every measure a coin's page or the market page names has its entry.
+    for t in ("Market cap", "Fully diluted value", "RSI (14)", "MACD (12-26-9)", "Bollinger bands", "Mayer multiple",
+              "Pi cycle lines", "Power-law fair value", "Halving clock", "Altcoin season index", "Volatility",
+              "Moves with Bitcoin", "Beta to Bitcoin", "Value locked", "Stablecoin supply", "The index",
+              "When it leans", "How it is graded", "Not advice"):
+        assert t in terms, t
+    assert got["sections"][0] == "The list and the screener" and got["sections"][-1] == "What none of this is"
+    assert got["guide"].count("<details") == len(got["sections"]) and got["guide"].count(" open>") == 1
+    # The site's apostrophes are the curly ones.
+    assert "'" not in got["guide"].replace("&#39;", ""), "a straight apostrophe in the guide"
 
 
 if __name__ == "__main__":

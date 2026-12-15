@@ -1385,3 +1385,6 @@ possible ... the most advanced crypto guide and tool possible".
   its history began, with each month's average, middle and how often it rose. A Risk view in the screener sorts the
   list by them. A month whose closes are not at the months' ends is left out rather than stretched over the gap, and
   the month under way is marked as such.
+* A Guide tab: every measure the crypto pages show, in plain words — what it is, how the site works it out and how
+  it has been read (the list, the chart, the indicator board, the long view, how a coin moves, on-chain, fear and
+  greed) — and how the members' daily report is made, when it is allowed to lean, and how it is graded.

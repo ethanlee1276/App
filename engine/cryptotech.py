@@ -9,7 +9,7 @@ with the indicators' standard settings, in plain words rather than "buy" and "se
   MOVING AVERAGES (15): simple and exponential 10, 20, 30, 50, 100 and 200 days, the Hull average (9), the
     volume-weighted average (20) and Ichimoku's base line (26). Price above the average is a bullish vote, below a
     bearish one.
-  OSCILLATORS (9): RSI 14, Stochastic 14-3-3, CCI 20, ADX 14 with its directional lines, Awesome Oscillator, Momentum
+  OSCILLATORS (10): RSI 14, Stochastic 14-3-3, CCI 20, ADX 14 with its directional lines, Awesome Oscillator, Momentum
     10, MACD 12-26-9, Stochastic RSI 3-3-14-14, Williams %R 14 and the Ultimate Oscillator 7-14-28. Each votes only
     at its own extreme or on its own turn, so most read neutral most days — which is how the oscillators are meant
     to be read.

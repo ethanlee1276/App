@@ -416,3 +416,14 @@ p.cx-more-coins { margin: 10px 12px; }
 .cx-mo-d4 { background: color-mix(in srgb, var(--bad) 60%, transparent); }
 .cx-months sup { font-size: .75em; margin-left: 1px; }
 .cx-oc-coin { min-width: 0; }
+
+/* The guide: one folding card a subject, each term bold over its plain-words meaning. */
+.cx-guide { display: grid; gap: 8px; padding: 10px; }
+.cx-guide-sec { margin: 0; }
+.cx-guide-sec summary { cursor: pointer; font-weight: 800; min-height: 32px; display: flex; align-items: center; }
+.cx-guide-sec summary:focus-visible { outline: var(--focus-w) solid var(--brand); outline-offset: 2px; }
+.cx-guide-sec > summary::before { content: "▸"; color: var(--brand-2); margin-right: 8px; }
+.cx-guide-sec[open] > summary::before { content: "▾"; }
+.cx-guide-sec dl { margin: 8px 0 0; }
+.cx-guide-sec dt { font-weight: 700; margin-top: 10px; }
+.cx-guide-sec dd { margin: 3px 0 0; color: var(--text-dim); line-height: 1.5; max-width: 75ch; }
