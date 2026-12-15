@@ -80,7 +80,7 @@ def test_each_hint_is_read_off_the_sections_own_blocks():
 
 def test_every_leagues_report_gets_them_in_one_place():
     src = (ROOT / "engine" / "gamereport.py").read_text(encoding="utf-8")
-    finish = src[src.index("def finish("):src.index("def _featured_badge(")]
+    finish = src[src.index("def finish("):src.index("def ideas_for(")]
     assert "hint = section_hint(c, sec)" in finish and 'sec["hint"] = hint' in finish
     league = (ROOT / "engine" / "leaguereport.py").read_text(encoding="utf-8")
     assert "return finish(c, fns, short)" in league, "baseball, hockey and basketball end in the same finish"

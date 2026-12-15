@@ -11,7 +11,8 @@ the deeper card (CARD_MAX_FEATURED picks against CARD_MAX). These hold:
     NBA steals under, a pick far above the book) or a read takes one of the first CARD_MAX seats where a game has
     too few bets, as before, never a deeper one, and a featured game's card is held to the same;
   * QB_CARD_DEEP=off puts every card back as it was (featured games deep, doubted picks last; the rest CARD_MAX);
-  * a featured game keeps its badge (the tags are the owner's three alone).
+  * the featured tags stay the owner's three, for their own record and the switch's fallback (no game wears a
+    badge since 15 December: tests/test_the_featured_games_keep_their_own_record.py).
 
 Run directly: `python3 tests/test_every_game_gets_the_featured_card.py`
 """
@@ -86,7 +87,7 @@ def test_the_switch_puts_every_card_back_as_it_was():
 
 def test_the_featured_tags_stay_the_owners_three():
     assert featured.TAGS == ("lions", "thursday", "monday")
-    assert featured.tags("nfl", "2026-12-20", "13:00", "CAR", "CIN") == [], "a Sunday game has no badge"
+    assert featured.tags("nfl", "2026-12-20", "13:00", "CAR", "CIN") == [], "a Sunday game is no featured game"
     assert featured.tags("nfl", "2026-12-21", "20:15", "KC", "NE") == ["monday"]
     for words in ("I feel like every NFL game should get", "the feature treatment", "55 of 85 (64.7%)",
                   "155 of 238 (65.1%)", "34-68 at\n#: +28.51u", "Switch: QB_CARD_DEEP=off"):

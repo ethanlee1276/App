@@ -880,16 +880,10 @@
     </div>`;
   }
 
-  /* A FEATURED GAME SAYS SO AT ITS TOP (engine/featured.badge, FEATURED1, 2026-11-19). Ethan: "the main game
-     reports that I want to focus on is any game reports that has to do with a Lions game, any game reports on a
-     Thursday night, or any game reports on a Monday night". Its kinds, and how the reports on games like it have
-     done so far; their whole record is on the Record and Report Picks pages. */
-  function featuredHTML(f) {
-    if (!f || !f.words) return "";
-    const lines = (f.lines || []).map((l) => `<p class="gr-featured-line">${escapeHtml(l)}</p>`).join("");
-    return `<div class="gr-featured"><span class="gr-featured-tag"><span aria-hidden="true">★</span>Featured · ${
-      escapeHtml(f.words)}</span>${lines}</div>`;
-  }
+  /* NO FEATURED BADGE (15 December 2026; the owner: "we don't need to have the featured badge ... the featured
+     treatment ... is just going to be the normal treatment for all game reports"). A Lions game's, a Thursday
+     night's or a Monday night's report said so at its top from 19 November (FEATURED1); every game's report gets
+     that treatment now (engine/gamereport.card_deep_on), and their own record stays on Report Picks. */
 
   function html(r, extras) {
     // A UFC fight's report (engine/ufc/report, 2026-11-16; Ethan: "Yes" to a
@@ -965,7 +959,7 @@
     const wx = !solo && extras && extras.wxAlert ? extras.wxAlert : "";
     // How its kinds of read have done this season, the report's first line (engine/reportrecord.top_line).
     const top = r.track_top ? `<p class="gr-track gr-track-top">${escapeHtml(r.track_top)}</p>` : "";
-    return `<div${solo ? "" : ' id="gp-sec-report"'} class="gr">${head}${wx}${featuredHTML(r.featured)}${tools}${watch}<div class="card gr-card">${top}${colourKey(body)}${body}</div></div>`;
+    return `<div${solo ? "" : ' id="gp-sec-report"'} class="gr">${head}${wx}${tools}${watch}<div class="card gr-card">${top}${colourKey(body)}${body}</div></div>`;
   }
 
   /* EACH GAME'S PARLAYS, AS THE REPORT'S OWN CARDS (gameTickets, drawn on the

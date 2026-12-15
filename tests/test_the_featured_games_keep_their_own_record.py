@@ -6,13 +6,17 @@ or any game reports on a Monday night. Those are the three main ones that we
 need to have dialed in completely and have a separate record for."
 
 engine/featured says which NFL games are featured (the Lions in it; a kickoff
-on a Thursday or a Monday night, Eastern, from 6 PM), gives a featured game's
-report a deeper card (six picks against four) and a line at its top saying how
-games like it have done, and keeps the featured games' own record apart: the
-report's picks at one unit a pick, the tickets its report carried at kickoff,
-and who we said would win, for all of them, each kind and each game. The
-league's record serves it (/api/report_record) and the Report Picks and Record
-pages draw it, with a chip that lists only the featured games.
+on a Thursday or a Monday night, Eastern, from 6 PM) and keeps the featured
+games' own record apart: the report's picks at one unit a pick, the tickets its
+report carried at kickoff, and who we said would win, for all of them, each
+kind and each game. The league's record serves it (/api/report_record) and the
+Report Picks and Record pages draw it, with a chip that lists only the featured
+games. Until 15 December 2026 a featured game's report alone ranked the deeper
+card and said at its top what it was; every game's card goes as deep since
+(engine/gamereport.card_deep_on), and the owner: "we don't need to have the
+featured badge ... the featured treatment ... is just going to be the normal
+treatment for all game reports". No report, game card or Report Picks row
+wears it since.
 
 Run directly: `python3 tests/test_the_featured_games_keep_their_own_record.py`
 (the browser check with QB_BROWSER_TESTS=1 and /usr/bin/python3).
@@ -196,18 +200,6 @@ def test_the_record_is_read_again_only_when_its_sources_move():
     assert again is not first and again["all"]["picks"][0] == first["all"]["picks"][0] + 1 and again["all"]["open"] == 0
 
 
-def test_a_featured_report_says_what_it_is_and_how_games_like_it_have_done():
-    path, where = _journal(), _archive()
-    b = F.badge("nfl", {"date": "2026-11-23", "kickoff": "20:15", "home": "PHI", "away": "DAL"}, where, path)
-    assert b["kinds"] == ["monday"] and b["words"] == "Monday night"
-    assert b["lines"] == [F.line(F.record(where, "nfl", path)["kinds"]["monday"], "monday")]
-    assert F.badge("nfl", {"date": "2026-11-22", "kickoff": "13:00", "home": "BUF", "away": "KC"}, where, path) is None
-    # A featured game with nothing finished like it yet: its kinds, no line.
-    empty = Path(tempfile.mkdtemp())
-    assert F.badge("nfl", {"date": "2026-11-19", "kickoff": "20:15", "home": "HOU", "away": "IND"}, empty, path) == {
-        "kinds": ["thursday"], "words": "Thursday night", "lines": []}
-
-
 def test_the_league_s_record_serves_it_and_any_other_league_s_does_not():
     from engine import ledger
     path, where = _journal(), _archive()
@@ -222,20 +214,27 @@ def test_the_league_s_record_serves_it_and_any_other_league_s_does_not():
     assert F.record(where, "nba", path) == {}
 
 
-def test_the_board_marks_its_featured_games_and_their_reports_say_so():
-    # The board's own rows carry it (public: who plays and when), for the game cards; each report its badge.
+def test_no_game_wears_a_featured_badge_since_every_game_gets_the_treatment():
+    # The owner, 15 December 2026: "we don't need to have the featured badge so every single sport and every single
+    # game for the game reports is getting the featured treatment." No board row is marked (an older build's mark is
+    # taken off), no report carries the badge and no page draws it; the featured games' own record stays.
     result = {"date": "2026-W12", "likely_board": {"rows": []},
               "games": [{"home": "HOU", "away": "IND", "date": "2026-11-19", "kickoff": "20:15", "scan": {}},
                         {"home": "BUF", "away": "KC", "date": "2026-11-22", "kickoff": "13:00", "scan": {},
                          "featured": ["thursday"]}]}
     line = GR.attach(result, sport="nfl", conn=sqlite3.connect(":memory:"))
     assert line.startswith("Game reports: 2 game(s)"), line
-    assert [g.get("featured") for g in result["games"]] == [["thursday"], None], "a stale mark is taken off"
+    assert [g.get("featured") for g in result["games"]] == [None, None], "no game is marked; an old mark is taken off"
     reps = {r["game"]: r for r in result["game_reports"]}
-    assert reps["IND@HOU"]["featured"]["words"] == "Thursday night" and "featured" not in reps["KC@BUF"]
+    assert set(reps) == {"IND@HOU", "KC@BUF"} and not any("featured" in r for r in reps.values()), "no badge"
+    assert F.tags("nfl", "2026-11-19", "20:15", "HOU", "IND") == ["thursday"], "their own record still knows them"
     app = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
-    assert '(g.featured || []).length ? `<span class="top-game-tag">Featured</span>`' in app, "the game card says so"
-    assert 'g && (g.featured || []).length ? ` <span class="rpk-fx-tag">Featured</span>`' in RP, "and Report Picks' game"
+    assert ">Featured<" not in app and "g.featured" not in app, "no game card says it"
+    assert ">Featured<" not in RP and "g.featured" not in RP, "nor a Report Picks row"
+    assert "featuredHTML" not in REPORT_JS and "gr-featured" not in REPORT_JS, "nor a report's top"
+    assert "gr-featured" not in (ROOT / "web" / "css" / "report.css").read_text(encoding="utf-8")
+    assert not hasattr(F, "badge")
+    assert "_featured_badge" not in (ROOT / "engine" / "gamereport.py").read_text(encoding="utf-8")
 
 
 def test_ask_says_how_the_featured_games_have_done():
@@ -259,7 +258,8 @@ def test_the_pages_draw_the_featured_record_and_list_only_those_games():
     assert 'data-rpk-list="featured"' in RP and "fxKeys.has(" in RP, "the list's own chip: the featured games alone"
     # Its heading reads the league's own kinds (step AAW): the NFL's three, college's Thursday nights.
     assert "Featured games: ${escapeHtml(rpFxKinds(fx))}" in RP and "function rpFxKinds(fx)" in RP
-    assert "function featuredHTML(f)" in REPORT_JS and "${featuredHTML(r.featured)}" in REPORT_JS
+    # A report's top no longer says it is featured (15 December 2026): the record is these pages' alone.
+    assert "featuredHTML" not in REPORT_JS
 
 
 def test_in_a_browser_the_featured_record_draws_and_its_chip_lists_only_its_games():

@@ -186,7 +186,8 @@ def test_it_sits_at_the_top_of_the_game_and_its_report():
     assert 'const wxa = results ? "" : wxAlertHTML(g, state.sport);' in rep
     assert "if (wxa) extras = Object.assign({}, extras, { wxAlert: wxa });" in rep
     assert "const wx = !solo && extras && extras.wxAlert ? extras.wxAlert : \"\";" in REPORT
-    assert 'class="gr">${head}${wx}${featuredHTML(r.featured)}' in REPORT, "first thing under the report's heading"
+    # (No featured badge after it since 15 December 2026: every game's report gets that treatment.)
+    assert 'class="gr">${head}${wx}${tools}' in REPORT, "first thing under the report's heading"
     block = CSS[CSS.index(".wx-alert {"):CSS.index(".wx-alert-does")]
     assert "var(--bad)" in block and ".wx-alert-head { color: var(--bad);" in CSS, "red, in both themes"
     assert "border:" not in block, "a red tint, not an outline (tests/test_no_hard_lines.py)"

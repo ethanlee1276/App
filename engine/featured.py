@@ -11,11 +11,17 @@ clock from NIGHT_FROM on, so Thanksgiving's day games are not Thursday nights
 (the Lions' Thanksgiving game is a Lions game all the same). One game can be
 two of them: the Lions on a Monday night is both, and counts in both.
 
-DIALED IN (engine/gamereport). A featured game's report ranks a deeper card
-(gamereport.CARD_MAX_FEATURED picks, against four), so its picks cover more of
-the game and its parlays have more of the report's own picks to be built from;
-and it says at its top what it is and how the reports on games like it have
-done (`badge`).
+DIALED IN (engine/gamereport). A featured game's report ranked a deeper card
+(gamereport.CARD_MAX_FEATURED picks, against four), so its picks covered more
+of the game and its parlays had more of the report's own picks to be built
+from; and it said at its top what it was and how the reports on games like it
+had done (its badge). EVERY GAME SINCE 15 DECEMBER 2026: the owner, "every NFL
+game should get the feature treatment ... every other sport should also get
+the featured treatment", and then "we don't need to have the featured badge ...
+the featured treatment ... is just going to be the normal treatment for all
+game reports". Every game's card goes as deep (gamereport.card_deep_on; with
+QB_CARD_DEEP=off a featured game's alone, as before, which `tags` still says),
+and no report, game card or Report Picks row wears the badge.
 
 THEIR OWN RECORD (`record`). Every finished featured game the archive holds
 (engine/reportarchive), counted apart from the rest:
@@ -370,15 +376,3 @@ def line(block: dict, kind: str | None = None) -> str:
         return ""
     n = block["games"]
     return f"{who} so far, {n} finished game{'s' if n != 1 else ''}: " + "; ".join(parts) + "."
-
-
-def badge(sport: str, g: dict, where=None, path=None) -> dict | None:
-    """What a featured game's report says at its top: {"kinds", "words",
-    "lines"}: its kinds, in words, and how the reports on each kind of game
-    have done so far (`line`). None for a game that is not featured."""
-    kinds = of_game(g, sport)
-    if not kinds:
-        return None
-    rec = record(where, sport, path)
-    lines = [x for x in (line((rec.get("kinds") or {}).get(k) or {}, k) for k in kinds) if x]
-    return {"kinds": kinds, "words": words(kinds), "lines": lines}

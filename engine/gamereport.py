@@ -6494,21 +6494,12 @@ def finish(c: Ctx, sections_fns, short_fn) -> dict:
             # The league's size, for the page to colour a rank in a sentence
             # ("the Patriots' big plays (3rd in the league)") by its third.
             "rank_of": TEXT_RANK_OF.get(c.sport) or c.n_teams,
-            # A featured game says so at its top, with how games like it have
-            # done (engine/featured.badge; FEATURED1).
-            **({"featured": _featured_badge(c)} if c.featured else {}),
+            # NO FEATURED BADGE (15 December 2026; the owner: "we don't need to have the featured badge so every
+            # single sport and every single game for the game reports is getting the featured treatment. Since the
+            # featured treatment ... is just going to be the normal treatment for all game reports"). A featured
+            # game's report said so at its top from 19 November (FEATURED1); every game's card goes as deep since
+            # 1bcc9762 (card_deep_on), so none does. Their own record stays (engine/featured.record).
             "sections": sections}
-
-
-def _featured_badge(c: Ctx) -> dict:
-    """engine/featured.badge for the report's game; its kinds alone where the
-    record cannot be read."""
-    from . import featured
-    try:
-        return featured.badge(c.sport, c.g) or {}
-    except Exception as exc:                                 # noqa: BLE001
-        print(f"  ⚠️ the featured record not read for {c.away}@{c.home} ({exc})")
-        return {"kinds": c.featured, "words": featured.words(c.featured), "lines": []}
 
 
 def ideas_for(data: dict | None, home: str, away: str) -> dict:
@@ -6659,18 +6650,13 @@ def attach(result: dict, *, allowed: dict | None = None, season: int | None = No
                 _kp = None
         _t = _clock.lap("game reports", "ideas + kicking fit", _t)
         prepared = []
-        from .featured import of_game as _featured
         for g in result.get("games") or []:
             if not isinstance(g, dict):
                 continue
             home, away = str(g.get("home") or ""), str(g.get("away") or "")
-            # Ethan's featured games, marked on the board's own row (public: who
-            # plays and when), so the game cards can say so (js/app.js gameCard).
-            kinds = _featured(g, sport)
-            if kinds:
-                g["featured"] = kinds
-            else:
-                g.pop("featured", None)
+            # No game is marked featured on the board's own row since 15 December 2026 (the report's badge above,
+            # and the game cards' and Report Picks' "Featured" tags with it); a mark an older build left is taken off.
+            g.pop("featured", None)
             extra = ideas_for(ideas, home, away) if sport == "nfl" else {}
             if _kp is not None:
                 try:

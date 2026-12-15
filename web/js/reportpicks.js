@@ -138,10 +138,7 @@ function rpGameHTML(d, key, bets, tix, open) {
     date: g.date })).join("") : "";
   return `<details class="rpk-game" id="rpk-${escapeAttr(away)}-${escapeAttr(home)}"${open ? " open" : ""}>
     <summary class="rpk-head">
-      <span class="rpk-title"><b>${escapeHtml(teamName(away))} at ${escapeHtml(teamName(home))}</b>${
-        // Ethan's featured games (engine/featured: the Lions, a Thursday or a Monday night; college's Thursday
-        // nights since step AAW), as on their cards.
-        g && (g.featured || []).length ? ` <span class="rpk-fx-tag">Featured</span>` : ""}
+      <span class="rpk-title"><b>${escapeHtml(teamName(away))} at ${escapeHtml(teamName(home))}</b>
         <span>${escapeHtml([when, counts.join(" · ")].filter(Boolean).join(" · "))}</span>${
         tally ? `<span class="rpk-tally">${escapeHtml(tally)}</span>` : ""}</span>
       <span class="row-fold-chev" aria-hidden="true"></span>
