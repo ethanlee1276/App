@@ -32,6 +32,17 @@ GRADED = ("pass_att", "pass_cmp", "pass_yds", "pass_td", "pass_int", "rush_att",
 #: The volumes and yards the summary reads a player's band on (the touchdowns and turnovers are counts of
 #: a few, whose 10th-90th band is mostly a single number and says little about its width).
 BAND_STATS = ("pass_att", "pass_cmp", "pass_yds", "rush_att", "rush_yds", "targets", "receptions", "rec_yds")
+#: STATS A LEAGUE'S GAME LOGS DO NOT CARRY, SO A LINE IN THEM IS NOT A ZERO (15 December 2026). College box scores
+#: name no targets (engine/cfb/lineup: "with NFL targets and snap counts, and college logs neither"), which is why
+#: the board's own college inputs take them from the route chart's table instead, or from a man's catches over the
+#: league's catch rate (engine/simgameboard._cfb_rows, CFB_CATCH). The record graded them against a log holding
+#: none, so `float(got.get("targets") or 0.0)` made every college receiver's real targets a nought: on 15 December
+#: the live site's check read the CFB sims "leaning off" on RB, TE and WR targets over 151 lines — sims 1.08, 1.64
+#: and 3.39 against a real 0.00 no receiver has ever had — and that noise sat on top of the finding under it, the
+#: league's passing volume running at about half the real. A stat named here is left ungraded for that league, as
+#: baseball's are by the rule below (`mlb`: its logs carry the markets a man's props were built on).
+NO_LOG = {"cfb": ("targets",)}
+
 #: A board market's stats, summed (engine/simgame PROP_STATS), by the names the logs carry.
 MARKET_STATS = {"pass_yds": ("pass_yds",), "pass_att": ("pass_att",), "pass_cmp": ("pass_cmp",),
                 "pass_td": ("pass_td",), "pass_int": ("pass_int",), "receptions": ("receptions",),
@@ -172,10 +183,12 @@ GOALIE_STARTS_MIN = 0.5
 def grade_players(sim: dict, lines: dict) -> tuple[list, list]:
     """Each played player's simulated lines beside his real ones, and each touchdown chance beside whether he
     scored. A player with no line in the box score did not play and is left out, and so is a goalie the sims did not
-    start (GOALIE_STARTS_MIN)."""
+    start (GOALIE_STARTS_MIN), and so is a stat the league's own logs never carry (`NO_LOG`)."""
     rows, tds = [], []
-    mlb = sim.get("league") == "mlb"
+    league = str(sim.get("league") or "nfl")
+    mlb = league == "mlb"
     graded = MLB_GRADED if mlb else GRADED
+    unlogged = NO_LOG.get(league) or ()
     for p in sim.get("players") or []:
         got = lines.get(name_key(p.get("name")))
         if got is None:
@@ -187,6 +200,9 @@ def grade_players(sim: dict, lines: dict) -> tuple[list, list]:
                 continue
             if mlb and LOG_NAME.get(st, st) not in got:
                 # a baseball player's logs carry the markets his props were built on: one not on file is not a zero
+                continue
+            if LOG_NAME.get(st, st) in unlogged:
+                # a stat this league's logs never carry (`NO_LOG`): an absent line is not a real nought
                 continue
             row = {"name": p["name"], "side": p.get("side"), "pos": p.get("pos"), "stat": st,
                    "p10": q.get("p10"), "p50": q.get("p50"), "p90": q.get("p90"), "mean": q.get("mean"),
