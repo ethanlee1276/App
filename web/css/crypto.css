@@ -460,3 +460,23 @@ p.cx-more-coins { margin: 10px 12px; }
   .cx-cmp-bar .cx-sel { flex: 1 1 calc(50% - 10px); min-width: 0; }
   .cx-cmp-bar .cx-sel select { width: 100%; min-width: 0; }
 }
+
+/* Holdings: three totals over the lines, each with its share as a thin bar; the coin page's small form. */
+.cx-hold { margin: 10px; }
+.cx-hold-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px 14px; margin: 6px 0 10px; }
+.cx-hold-k { display: block; margin-bottom: 2px; color: var(--text-mute); font-size: var(--fs-xs); }
+.cx-hold-top b { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.cx-hold-top small { white-space: nowrap; }
+.cx-hold-bar { display: inline-block; height: 6px; width: calc(var(--w) * .6); max-width: 60px; min-width: 2px; margin-right: 6px;
+  border-radius: 999px; background: var(--brand); vertical-align: middle; }
+.cx-hold-form { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
+.cx-hold-form label { display: grid; gap: 4px; font-size: var(--fs-xs); color: var(--text-mute); }
+/* The fields take the site's own input (filled, 44px tall, the brand ring on focus); only their width is set here. */
+.cx-hold-form input { width: 100%; max-width: 260px; }
+.cx-hold-act { display: flex; gap: 8px; }
+/* A phone keeps four columns: the coin, its worth, the day and the gain (the amount and share are on the coin's page). */
+@media (max-width: 560px) {
+  .cx-hold .cx-rec-t th:nth-child(2), .cx-hold .cx-rec-t td:nth-child(2),
+  .cx-hold .cx-rec-t th:nth-child(4), .cx-hold .cx-rec-t td:nth-child(4), .cx-hold .cx-sym { display: none; }
+  .cx-hold .cx-rec-t th, .cx-hold .cx-rec-t td { padding: 6px 4px; }
+}

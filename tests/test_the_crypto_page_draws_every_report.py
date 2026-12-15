@@ -497,6 +497,91 @@ process.stdout.write(JSON.stringify({{
     assert got["ticks"] == ["116,851", "2.46", "0.0000123"], got["ticks"]
 
 
+def test_holdings_add_up_at_todays_prices_and_stay_in_this_browser():
+    """The Watchlist's holdings: each line at today's price, the day's move in dollars from the 24-hour change, the
+    gain or loss only where a price paid was given, coins off the list (or priced at nothing) left out; the names
+    escaped; the coin page's form; and the store in this browser that a bad copy cannot break."""
+    if not shutil.which("node"):
+        return
+    coins = [{"id": "a", "name": "Alpha", "sym": "AAA", "price": 2.0, "chg_24h": 10.0, "rank": 1, "kind": "coin"},
+             {"id": "b", "name": "Evil <script>alert(1)</script>", "sym": "B<i>", "price": 50.0, "chg_24h": -20.0,
+              "rank": 2, "kind": "coin"},
+             {"id": "e", "name": "Echo", "sym": "EEE", "price": 10.0, "chg_24h": None, "rank": 3, "kind": "coin"},
+             {"id": "z", "name": "Zero", "sym": "ZZZ", "price": 0, "chg_24h": 1.0, "rank": 4, "kind": "coin"},
+             {"id": "w", "name": "Watched", "sym": "WWW", "price": 1.0, "chg_24h": 0.0, "rank": 5, "kind": "coin"},
+             {"id": "n", "name": "Neither", "sym": "NNN", "price": 1.0, "chg_24h": 0.0, "rank": 6, "kind": "coin"}]
+    held = {"a": {"amt": 100, "cost": 1.5}, "b": {"amt": 1, "cost": None}, "e": {"amt": 6, "cost": 12},
+            "gone": {"amt": 3, "cost": 1}, "z": {"amt": 5, "cost": 1}}
+    got = _run(f"""const mem = {{}};
+Object.defineProperty(globalThis, "localStorage", {{ configurable: true, writable: true,
+  value: {{ getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => {{ mem[k] = String(v); }} }} }});
+const d = {{ coins: {json.dumps(coins)} }};
+const held = {json.dumps(held)};
+const p = cxPortfolio(held, d.coins);
+const none = cxPortfolio({{ a: {{ amt: 1 }} }}, d.coins);
+const empty = cxPortfolio({{}}, d.coins);
+const blank = cxPortfolioHTML(d);
+mem.qb_cx_holdings = JSON.stringify(held);
+mem.qb_crypto_watch = JSON.stringify(["w"]);
+const card = cxPortfolioHTML(d);
+CX.tab = "watch";
+const watchIds = cxRows(d).map((c) => c.id);
+const watchHTML = cxTableHTML(d);
+const formA = cxHoldingHTML(d.coins[0]), formN = cxHoldingHTML(d.coins[5]), formZ = cxHoldingHTML(d.coins[3]);
+cxSetHolding("n", 4, NaN);
+const setN = JSON.parse(mem.qb_cx_holdings).n;
+cxSetHolding("a", 0, 0);
+cxSetHolding("e", NaN, 5);
+const after = Object.keys(JSON.parse(mem.qb_cx_holdings)).sort();
+mem.qb_cx_holdings = "not json";
+const corrupt = cxHoldings();
+mem.qb_cx_holdings = "[1,2]";
+const arr = cxHoldings();
+process.stdout.write(JSON.stringify({{ p, none, empty, blank, card, watchIds, watchHTML, formA, formN, formZ, setN, after,
+  corrupt, arr }}));""")
+    p = got["p"]
+    # Alpha 100 × $2 = $200, up 10% on the day: yesterday's $200 / 1.1, so the day made $18.18 (not 10% of today's).
+    # Echo 6 × $10 = $60 with no 24-hour change (no day), paid $12 → −$12; the evil coin 1 × $50, down 20%: −$12.50.
+    assert [ln["id"] for ln in p["lines"]] == ["a", "e", "b"], p["lines"]            # by worth; gone and z left out
+    a, e, b = p["lines"]
+    assert abs(a["value"] - 200) < 1e-9 and abs(a["day"] - (200 - 200 / 1.1)) < 1e-9
+    assert abs(a["cost"] - 150) < 1e-9 and abs(a["pl"] - 50) < 1e-9
+    assert e["day"] is None and abs(e["cost"] - 72) < 1e-9 and abs(e["pl"] + 12) < 1e-9
+    assert abs(b["day"] + 12.5) < 1e-9 and b["cost"] is None and b["pl"] is None
+    assert abs(p["total"] - 310) < 1e-9 and abs(sum(ln["share"] for ln in p["lines"]) - 1) < 1e-12
+    assert abs(a["share"] - 200 / 310) < 1e-12
+    day = (200 - 200 / 1.1) - 12.5
+    assert abs(p["day"] - day) < 1e-9 and abs(p["dayPct"] - day / (310 - day) * 100) < 1e-9
+    assert abs(p["cost"] - 222) < 1e-9 and abs(p["pl"] - 38) < 1e-9 and abs(p["plPct"] - 38 / 222 * 100) < 1e-9
+    # No price paid anywhere: no gain or loss claimed; nothing held: nothing to add up, and no card drawn.
+    assert got["none"]["cost"] is None and got["none"]["pl"] is None and got["none"]["plPct"] is None
+    assert got["empty"]["lines"] == [] and got["empty"]["total"] == 0 and got["empty"]["dayPct"] is None
+    assert got["blank"] == ""
+    card = got["card"]
+    _clean(card, "holdings card")
+    assert "kept on this device only" in card and "$310.00" in card
+    assert "counts only the coins given a price paid" in card                    # the evil coin was saved without one
+    assert "+$5.68" in card and "+$38.00" in card and "−$12.00" in card and "−$12.50" in card
+    assert "Evil &lt;script&gt;" in card and "B&lt;i&gt;" in card
+    assert card.find('href="#crypto/a"') < card.find('href="#crypto/e"') < card.find('href="#crypto/b"')
+    # The Watchlist keeps the starred coin and every held one on the list (by rank), with the holdings above it.
+    assert got["watchIds"] == ["a", "b", "e", "z", "w"], got["watchIds"]
+    assert got["watchHTML"].startswith(card) and 'data-cx-go="w"' in got["watchHTML"]
+    assert 'data-cx-go="n"' not in got["watchHTML"]
+    # The coin page's form: filled from the store, with what it is worth and the gain on the price paid.
+    fa, fn = got["formA"], got["formN"]
+    _clean(fa, "form a")
+    _clean(fn, "form n")
+    assert 'name="amt" value="100"' in fa and 'name="cost" value="1.5"' in fa and "data-cx-hold-clear" in fa
+    assert "Worth $200.00 now; up $50.00 on what you paid." in fa
+    assert 'name="amt" value=""' in fn and "data-cx-hold-clear" not in fn and "Worth" not in fn
+    assert got["formZ"] == ""                                                             # no price, no form
+    # Saved: an amount with no price paid keeps none; a zero or unreadable amount removes the coin.
+    assert got["setN"] == {"amt": 4, "cost": None}
+    assert got["after"] == ["b", "gone", "n", "z"], got["after"]
+    assert got["corrupt"] == {} and got["arr"] == {}
+
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

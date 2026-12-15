@@ -287,6 +287,90 @@ function cxWatch() {
   try { return new Set(JSON.parse(localStorage.getItem(CX_WATCH_KEY) || "[]")); } catch (e) { return new Set(); }
 }
 
+/* HOLDINGS (this browser only): how much of a coin the reader holds and what they paid on average, kept in this
+   device's storage and nowhere else — never sent to the site. The Watchlist adds them up at today's prices. */
+const CX_HOLD_KEY = "qb_cx_holdings";
+
+function cxHoldings() {
+  try {
+    const h = JSON.parse(localStorage.getItem(CX_HOLD_KEY) || "{}");
+    return h && typeof h === "object" && !Array.isArray(h) ? h : {};
+  } catch (e) { return {}; }
+}
+
+function cxSetHolding(id, amt, cost) {
+  const h = cxHoldings();
+  if (amt > 0 && Number.isFinite(amt)) h[id] = { amt, cost: cost > 0 && Number.isFinite(cost) ? cost : null };
+  else Reflect.deleteProperty(h, id);
+  try { localStorage.setItem(CX_HOLD_KEY, JSON.stringify(h)); } catch (e) { /* private mode: held this visit only */ }
+  return h;
+}
+
+/* The holdings added up at today's prices (pure): each line's value and share, the day's move in dollars, and what
+   it gained or lost against the price paid where one was given. A coin off the list has no price here: left out. */
+function cxPortfolio(holdings, coins) {
+  const by = new Map((coins || []).map((c) => [c.id, c]));
+  const lines = [];
+  for (const [id, h] of Object.entries(holdings || {})) {
+    const c = by.get(id), amt = Number(h && h.amt);
+    if (!c || !(amt > 0) || !(c.price > 0)) continue;
+    const value = amt * c.price;
+    // Yesterday's worth is today's over (1 + the day's change); a change of −100% or worse has no yesterday to read.
+    const day = c.chg_24h != null && c.chg_24h > -100 ? value - value / (1 + c.chg_24h / 100) : null;
+    const cost = Number(h.cost) > 0 ? amt * Number(h.cost) : null;
+    lines.push({ id, name: c.name, sym: c.sym, amt, value, day, cost, pl: cost != null ? value - cost : null });
+  }
+  lines.sort((a, b) => b.value - a.value);
+  const total = lines.reduce((s2, l) => s2 + l.value, 0);
+  const day = lines.reduce((s2, l) => s2 + (l.day || 0), 0);
+  const paid = lines.filter((l) => l.cost != null);
+  const cost = paid.reduce((s2, l) => s2 + l.cost, 0);
+  const pl = paid.reduce((s2, l) => s2 + l.pl, 0);
+  return { lines: lines.map((l) => Object.assign(l, { share: total ? l.value / total : 0 })), total, day,
+    dayPct: total - day > 0 ? (day / (total - day)) * 100 : null,
+    cost: paid.length ? cost : null, pl: paid.length ? pl : null, plPct: paid.length && cost > 0 ? (pl / cost) * 100 : null };
+}
+
+/* A sum of money, signed with a true minus: whole dollars from $1,000 up, the exchange's own way under that. */
+function cxMoney(v) {
+  if (v == null || !Number.isFinite(v)) return "—";
+  return (v < 0 ? "−" : "") + cxUsdR(Math.abs(v));
+}
+
+function cxPortfolioHTML(d) {
+  const p = cxPortfolio(cxHoldings(), d.coins);
+  if (!p.lines.length) return "";
+  // A gain or loss is only claimed on what was paid: say so when some coins were saved without a price.
+  const unpaid = p.cost != null && p.lines.some((l) => l.cost == null);
+  const signed = (v) => (v == null ? "—" : `<span class="${v > 0 ? "cx-up" : v < 0 ? "cx-down" : ""}">${v > 0 ? "+" : ""}${cxMoney(v)}</span>`);
+  const rows = p.lines.map((l) => `<tr><td><a href="#crypto/${encodeURIComponent(l.id)}">${cxEsc(l.name)}</a> <span class="cx-sym">${cxEsc(l.sym)}</span></td>
+    <td class="cx-num">${l.amt.toLocaleString("en-US", { maximumFractionDigits: 8 })}</td><td class="cx-num">${cxMoney(l.value)}</td>
+    <td class="cx-num"><span class="cx-hold-bar" style="--w:${(l.share * 100).toFixed(1)}%"></span>${Math.round(l.share * 100)}%</td>
+    <td class="cx-num">${signed(l.day)}</td><td class="cx-num">${signed(l.pl)}</td></tr>`).join("");
+  return `<div class="card cx-hold"><h3 class="cx-h3">Your holdings <span class="cx-asof">kept on this device only</span></h3>
+    <div class="cx-hold-top"><div><span class="cx-hold-k">Worth now</span><b>${cxMoney(p.total)}</b></div>
+      <div><span class="cx-hold-k">Today</span><b>${signed(p.day)}</b>${p.dayPct != null ? ` <small>${cxPct(p.dayPct, 2)}</small>` : ""}</div>
+      <div><span class="cx-hold-k">Against what you paid</span><b>${signed(p.pl)}</b>${p.plPct != null ? ` <small>${cxPct(p.plPct, 1)}</small>` : ""}</div></div>
+    <div class="cx-rec-wrap"><table class="cx-rec-t"><thead><tr><th scope="col">Coin</th><th scope="col">Amount</th><th scope="col">Worth</th>
+      <th scope="col">Share</th><th scope="col">Today</th><th scope="col">Gain or loss</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="cx-note">${unpaid ? "The gain or loss counts only the coins given a price paid. " : ""}Add or change a holding on the
+      coin’s own page. Prices are the list’s, every few minutes; nothing here leaves this browser.</p></div>`;
+}
+
+/* A coin page's holding form: the amount held and the average price paid, saved in this browser. */
+function cxHoldingHTML(c) {
+  if (!(c.price > 0)) return "";
+  const h = cxHoldings()[c.id];
+  const worth = h ? h.amt * c.price : null;
+  return `<form class="cx-hold-form" data-cx-hold-form novalidate>
+    <h3 class="cx-h3">Your holding <span class="cx-asof">this device only</span></h3>
+    <label><span>Amount of ${cxEsc(c.sym)}</span><input type="number" inputmode="decimal" step="any" min="0" name="amt" value="${h ? h.amt : ""}"></label>
+    <label><span>Average price paid ($)</span><input type="number" inputmode="decimal" step="any" min="0" name="cost" value="${h && h.cost ? h.cost : ""}"></label>
+    <div class="cx-hold-act"><button type="submit" class="cx-rng on">Save</button>${h ? `<button type="button" class="cx-rng" data-cx-hold-clear>Remove</button>` : ""}</div>
+    ${worth != null ? `<p class="cx-note">Worth ${cxMoney(worth)} now${h.cost ? `; ${worth - h.amt * h.cost >= 0 ? "up" : "down"} ${cxMoney(Math.abs(worth - h.amt * h.cost))} on what you paid` : ""}.</p>` : ""}
+  </form>`;
+}
+
 function cxToggleWatch(id) {
   const w = cxWatch();
   if (w.has(id)) w.delete(id); else w.add(id);
@@ -467,7 +551,7 @@ function cxRows(d) {
   const q = CX.q.trim().toLowerCase();
   if (CX.tab === "gainers") rows = rows.filter((c) => c.kind === "coin" && c.chg_24h != null).sort((a, b) => b.chg_24h - a.chg_24h).slice(0, 25);
   else if (CX.tab === "losers") rows = rows.filter((c) => c.kind === "coin" && c.chg_24h != null).sort((a, b) => a.chg_24h - b.chg_24h).slice(0, 25);
-  else if (CX.tab === "watch") { const w = cxWatch(); rows = rows.filter((c) => w.has(c.id)); }
+  else if (CX.tab === "watch") { const w = cxWatch(), h = cxHoldings(); rows = rows.filter((c) => w.has(c.id) || h[c.id]); }
   else if (CX.tab === "trending") {
     const by = new Map(rows.map((c) => [c.id, c]));
     rows = (d.trending || []).map((t) => by.get(t.id) || Object.assign({ kind: "coin", spark: [], trendingOnly: true }, t));
@@ -488,11 +572,16 @@ function cxRows(d) {
 }
 
 function cxTableHTML(d) {
+  if (CX.tab === "watch") return cxPortfolioHTML(d) + cxTableRowsHTML(d);
+  return cxTableRowsHTML(d);
+}
+
+function cxTableRowsHTML(d) {
   const rows = cxRows(d);
   const w = cxWatch();
   if (!rows.length) {
-    const filtered = CX.net || CX.sector || CX.cap || CX.techf;
-    const why = CX.tab === "watch" ? "Star a coin to keep it here (on this device)." :
+    const filtered = CX.net || CX.sector || CX.cap || CX.techf || CX.sig;
+    const why = CX.tab === "watch" ? "Star a coin, or add a holding on its page, to keep it here (on this device)." :
       CX.q ? `No coin on the list matches “${cxEsc(CX.q)}”.` :
       filtered ? "No coin on the list passes these filters." : "Nothing to show right now.";
     return `<div class="cx-empty">${why}</div>${cxMoreCoinsHTML(rows)}`;
@@ -1423,6 +1512,7 @@ function cxCoinHTML(d, c) {
         ${stat("All-time high", c.ath != null ? `${cxUsd(c.ath)} <small>${cxPct(c.ath_chg, 1)}${c.ath_at ? ` · ${cxDay(c.ath_at)}` : ""}</small>` : "—")}
         ${stat("All-time low", c.atl != null ? `${cxUsd(c.atl)} <small>${cxPct(c.atl_chg, 0)}${c.atl_at ? ` · ${cxDay(c.atl_at)}` : ""}</small>` : "—")}
         ${cxCatsHTML(d, c)}
+        <div data-cx-hold>${cxHoldingHTML(c)}</div>
       </div>
       <div class="cx-read-slot" data-cx-read>${cxReadHTML(d, c)}</div>
       <div class="cx-cycle-slot" data-cx-cycle>${cxCycleHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
@@ -1846,6 +1936,21 @@ function cxWireCoin(host, d, c) {
     star.classList.toggle("on", on);
     star.setAttribute("aria-pressed", String(on));
   });
+  // The holding form: saved in this browser; the block redraws with what it is worth now.
+  const hold = host.querySelector("[data-cx-hold]");
+  if (hold) {
+    hold.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const f = ev.target;
+      cxSetHolding(c.id, parseFloat(f.amt.value), parseFloat(f.cost.value));
+      hold.innerHTML = cxHoldingHTML(c);
+    });
+    hold.addEventListener("click", (ev) => {
+      if (!ev.target.closest("[data-cx-hold-clear]")) return;
+      cxSetHolding(c.id, 0, 0);
+      hold.innerHTML = cxHoldingHTML(c);
+    });
+  }
   // A network or sector chip opens the whole list filtered to it (the other filter cleared, so the list is its).
   host.querySelectorAll("[data-cx-cat]").forEach((b) => b.addEventListener("click", () => {
     const net = b.dataset.cxCatKind === "net";

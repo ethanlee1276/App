@@ -1416,3 +1416,7 @@ possible ... the most advanced crypto guide and tool possible".
 * Compare, a tab of its own: up to four coins as one line each, rebased to 100 where the span starts (a month to two
   years, from each coin's own daily closes), with each one's return, volatility and worst fall over the span and how
   closely each pair's daily moves went together, paired day by day.
+* Your holdings, kept in the browser only: on any coin's page, enter the amount held and the average price paid.
+  The Watchlist then keeps every held coin and adds them up at the list's prices — what they are worth now, the
+  day's move in dollars (from each coin's 24-hour change), and the gain or loss, claimed only on coins given a
+  price paid. Nothing is sent to the site; a bad copy in the browser's storage reads as no holdings.
