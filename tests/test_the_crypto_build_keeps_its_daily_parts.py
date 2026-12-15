@@ -1,0 +1,233 @@
+"""The crypto build's daily work (crypto_build.py): the owner, 15 December 2026 — "rank them by market cap ... let
+people filter through that ... any coin they want to, whether it's on the Ethereum network, Solana network, Bitcoin
+... a report for each coin that can refresh every single day".
+
+What is held here, offline, with CoinGecko's answers as fixtures:
+  * each coin's networks and sectors come from CoinGecko's own categories — only ids its list carries are asked
+    for, two a run, each kept a day, and a refusal keeps yesterday's members and asks again in half a day;
+  * the search index is the list's own coins and then CoinGecko's next pages, one page a run, each kept a day,
+    with no coin twice;
+  * weeks run Monday to Sunday, and a coin with closes only keeps no invented open, high or low;
+  * history that stopped at the old 900-day cap goes on back once the cap is raised;
+  * a coin's board, long view, outlook and report are worked out once per new day, not every run, and each
+    outlook is logged once per candle it read;
+  * the altcoin season index is the list's own coins against Bitcoin over 90 clean days.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import crypto_build as B                              # noqa: E402
+from engine.sources import coins as C                 # noqa: E402
+from engine.sources.fetch import DataUnavailable      # noqa: E402
+
+DAY = 86400
+MONDAY = 1704067200                                   # Monday 1 January 2024
+
+
+class _State:
+    """Point the build's private store at a temporary folder for one test."""
+
+    def __enter__(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        d = Path(self.tmp.name)
+        self.saved = (B.STATE_DIR, B.DAILY_DIR, B.STATE_PATH, B.RECORD_PATH)
+        B.STATE_DIR, B.DAILY_DIR = d / "state", d / "state" / "daily"
+        B.STATE_PATH, B.RECORD_PATH = B.STATE_DIR / "state.json", B.STATE_DIR / "record.json"
+        B.STATE_DIR.mkdir(parents=True)
+        return d
+
+    def __exit__(self, *exc):
+        B.STATE_DIR, B.DAILY_DIR, B.STATE_PATH, B.RECORD_PATH = self.saved
+        self.tmp.cleanup()
+
+
+def _market(cid, rank, img=True):
+    return {"id": cid, "symbol": cid[:4], "name": cid.title(), "current_price": 1.0 + rank,
+            "market_cap": 1e9 / rank, "market_cap_rank": rank,
+            "image": f"https://coin-images.coingecko.com/coins/images/{rank}/large/{cid}.png?1" if img else "",
+            "price_change_percentage_24h_in_currency": 1.234, "price_change_percentage_7d_in_currency": -2.5}
+
+
+def test_networks_and_sectors_come_from_coingeckos_own_categories():
+    asked = []
+    listing = [{"category_id": "ethereum-ecosystem", "name": "Ethereum Ecosystem"},
+               {"category_id": "solana-ecosystem", "name": "Solana Ecosystem"},
+               {"category_id": "bnb-chain-ecosystem", "name": "BNB Chain Ecosystem"},
+               {"category_id": "meme-token", "name": "Meme"}]
+
+    def fetch_cat(cat_id):
+        asked.append(cat_id)
+        if cat_id == "meme-token":
+            raise DataUnavailable("429 too many requests")
+        return [_market({"ethereum-ecosystem": "uniswap", "solana-ecosystem": "jupiter",
+                         "bnb-chain-ecosystem": "pancakeswap"}[cat_id], 5)] + [_market("tether", 3)]
+    with _State():
+        state, errors = {}, {}
+        now = 1_765_000_000
+        got = {}
+        for run in range(3):
+            got = B.refresh_categories(state, errors, now + run * 300, lambda: listing, fetch_cat)
+        # Only ids CoinGecko's list carries were asked for — BNB Chain by its second candidate id — two a run.
+        assert asked == ["ethereum-ecosystem", "solana-ecosystem", "bnb-chain-ecosystem", "meme-token"], asked
+        assert got["uniswap"] == ["Ethereum"] and got["jupiter"] == ["Solana"] and got["pancakeswap"] == ["BNB Chain"]
+        assert got["tether"] == ["Ethereum", "Solana", "BNB Chain"]
+        assert "Memes" in errors["categories"]
+        # Kept a day: the next run asks for nothing; the refused one is asked again half a day on.
+        asked.clear()
+        B.refresh_categories(state, {}, now + 1200, lambda: listing, fetch_cat)
+        assert asked == []
+        B.refresh_categories(state, {}, now + 600 + B.CAT_EVERY_S / 2, lambda: listing, fetch_cat)
+        assert asked == ["meme-token"]
+
+
+def test_the_search_index_reaches_past_the_list_one_page_a_run():
+    pages = {2: [_market("coin-a", 251), _market("coin-b", 252, img=False)], 3: [_market("coin-c", 501)]}
+    asked = []
+
+    def fetch_page(page):
+        asked.append(page)
+        if page not in pages:
+            raise DataUnavailable("no page")
+        return pages[page]
+    listed = C.parse_markets([_market("bitcoin", 1), _market("ethereum", 2)])
+    saved = B.INDEX_PAGES
+    B.INDEX_PAGES = 3                                    # pages 2 and 3 past the list, for the fixture
+    try:
+        _index_runs(listed, pages, asked, fetch_page)
+    finally:
+        B.INDEX_PAGES = saved
+
+
+def _index_runs(listed, pages, asked, fetch_page):
+    with _State():
+        now = 1_765_000_000
+        idx = None
+        for run in range(2):
+            idx = B.refresh_index(listed, {}, now + run * 300, fetch_page)
+        assert asked == [2, 3] and idx["fresh"]
+        ids = [r[0] for r in idx["coins"]]
+        assert ids == ["bitcoin", "ethereum", "coin-a", "coin-b", "coin-c"]
+        a = dict(zip(idx["fields"], idx["coins"][2]))
+        assert a["img"] == "251/large/coin-a.png?1" and idx["img_base"] + a["img"] == pages[2][0]["image"]
+        assert dict(zip(idx["fields"], idx["coins"][3]))["img"] is None
+        assert a["chg_24h"] == 1.23 and a["rank"] == 251
+        # The same day: no page asked for again, and the document says nothing came in.
+        again = B.refresh_index(listed, {}, now + 900, lambda p: (_ for _ in ()).throw(AssertionError(p)))
+        assert again["fresh"] is False and [r[0] for r in again["coins"]] == [r[0] for r in idx["coins"]]
+        # A day on, the oldest page first.
+        asked.clear()
+        B.refresh_index(listed, {}, now + B.INDEX_EVERY_S + 1, fetch_page)
+        assert asked == [2]
+
+
+def test_weeks_run_monday_to_sunday_and_closes_stay_closes():
+    rows = [[MONDAY + k * DAY, 10.0 + k, 12.0 + k, 9.0 + k, 11.0 + k, 100.0] for k in range(10)]
+    wk = B.weekly_rows(rows)
+    assert [w[0] for w in wk] == [MONDAY, MONDAY + 7 * DAY]
+    assert wk[0] == [MONDAY, 10.0, 18.0, 9.0, 17.0, 700.0] and wk[1][4] == 20.0
+    bare = B.weekly_rows([[MONDAY + k * DAY, None, None, None, 5.0 + k, None] for k in range(9)])
+    assert bare[0] == [MONDAY, None, None, None, 11.0, None]
+
+
+def test_history_cut_at_the_old_cap_goes_on_back():
+    with _State():
+        state = {"candles": {"bitcoin": {"source": "coinbase", "full_page": True, "deep_done": True, "at": 0}},
+                 "products": {}}
+        B.refresh_candles([], state, {}, 1_765_000_000)
+        assert "deep_done" not in state["candles"]["bitcoin"] and state["deep_v"] == B.DEEP_VERSION
+        state["candles"]["bitcoin"]["deep_done"] = True
+        B.refresh_candles([], state, {}, 1_765_000_300)
+        assert state["candles"]["bitcoin"]["deep_done"] is True          # once only
+
+
+def _rows(n, drift, t_end, vol=0.02, seed=1):
+    import random
+    rnd = random.Random(seed)
+    p, out = 100.0, []
+    for k in range(n):
+        o = p
+        p *= math.exp(drift + rnd.gauss(0, vol))
+        out.append([t_end - (n - k) * DAY, o, max(o, p) * 1.01, min(o, p) * 0.99, p, 1000.0])
+    return out
+
+
+def test_the_daily_parts_are_worked_out_once_per_new_day_and_logged_once():
+    now = 1_765_000_000 - 1_765_000_000 % DAY + 15 * 3600
+    today = now - now % DAY
+    stores = {"bitcoin": {"rows": _rows(700, 0.001, today + DAY)}, "ethereum": {"rows": _rows(700, -0.001, today + DAY, seed=2)},
+              "tether": {"rows": [[today - (400 - k) * DAY, 1.0, 1.0, 1.0, 1.0, 1.0] for k in range(400)]}}
+    coins = [{"id": "bitcoin", "sym": "BTC", "name": "Bitcoin"}, {"id": "ethereum", "sym": "ETH", "name": "Ethereum"},
+             {"id": "tether", "sym": "USDT", "name": "Tether"}]
+    kinds = {"bitcoin": "coin", "ethereum": "coin", "tether": "stable"}
+    with _State():
+        reads = {}
+        tables, rec = B.tables_for(stores, kinds, now)
+        market = B.market_context(coins, stores, kinds, {"fng": [{"t": 1, "value": 40, "label": "Fear"}]}, now)
+        assert market["fng"] == {"value": 40, "label": "Fear"} and "btc_up" in market
+        parts = B.daily_parts(coins, stores, kinds, reads, tables, rec, market, now)
+        assert parts["tether"] == {"day": today - DAY, "tech": None, "cycle": None, "outlook": None, "report": None}
+        assert parts["bitcoin"]["tech"]["label"] and parts["bitcoin"]["outlook"]["h"]["7"]["p"] > 0
+        assert parts["bitcoin"]["report"]["date"] == B.dt.datetime.utcfromtimestamp(today).strftime("%Y-%m-%d")
+        state = {}
+        live = B.log_and_grade(parts, stores, now, state)
+        assert live["logged"] == 2 and state["logged_t"] == {"bitcoin": today - DAY, "ethereum": today - DAY}
+        # The next run, the same day: nothing worked out again, nothing logged twice.
+        stamp = (B.STATE_DIR / "parts.json").stat().st_mtime_ns
+        parts2 = B.daily_parts(coins, stores, kinds, reads, tables, rec, market, now + 300)
+        assert (B.STATE_DIR / "parts.json").stat().st_mtime_ns == stamp and parts2 == parts
+        assert B.log_and_grade(parts2, stores, now + 300, state)["logged"] == 2
+        log = (B.STATE_DIR / "outlook_log.jsonl").read_text().splitlines()
+        assert len(log) == 2 and {json.loads(x)["c"] for x in log} == {"bitcoin", "ethereum"}
+        # A new day's candle: worked out again, and the report knows what it said yesterday.
+        nxt = {cid: {"rows": s["rows"] + [[today, 1.0, 1.0, 1.0, s["rows"][-1][4] * 1.01, 1.0]]}
+               for cid, s in stores.items()}
+        parts3 = B.daily_parts(coins, nxt, kinds, reads, tables, rec, market, now + DAY)
+        assert parts3["bitcoin"]["day"] == today and parts3["bitcoin"]["report"]["changed"]
+        assert B.log_and_grade(parts3, nxt, now + DAY, state)["logged"] == 4
+        # A coin off the list leaves the parts with it.
+        assert set(B.daily_parts(coins[:1], nxt, kinds, reads, tables, rec, market, now + DAY)) == {"bitcoin"}
+
+
+def test_the_altcoin_season_index_is_the_lists_own_coins_against_bitcoin():
+    now = 1_765_000_000
+    today = now - now % DAY
+    stores = {"bitcoin": {"rows": _rows(120, 0.0, today, vol=0.0)}}
+    coins = [{"id": "bitcoin"}]
+    kinds = {"bitcoin": "coin"}
+    for k in range(30):
+        cid = f"c{k}"
+        stores[cid] = {"rows": _rows(120, 0.002 if k < 24 else -0.002, today, vol=0.0)}
+        coins.append({"id": cid})
+        kinds[cid] = "coin"
+    stores["gappy"] = {"rows": _rows(120, 0.01, today, vol=0.0)[::2]}         # a gap: no clean 90-day move
+    coins.append({"id": "gappy"})
+    kinds["gappy"] = "coin"
+    alt = B.market_context(coins, stores, kinds, {}, now)["altseason"]
+    assert alt["of"] == 30 and alt["beat"] == 24 and alt["index"] == 80 and alt["label"] == "Altcoin season"
+
+
+if __name__ == "__main__":
+    fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
+    failed = 0
+    for name, fn in fns:
+        try:
+            fn()
+            print(f"  ok  {name}")
+        except Exception as exc:                             # noqa: BLE001
+            failed += 1
+            import traceback
+            print(f"  FAIL {name}: {type(exc).__name__}: {exc}")
+            traceback.print_exc()
+    if failed:
+        print(f"\n{failed} failed")
+        raise SystemExit(1)
+    print(f"\n{len(fns)} tests passed.")

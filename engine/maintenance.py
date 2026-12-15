@@ -937,6 +937,8 @@ PRUNABLE_CACHE_PREFIXES = (
     # store of every candle it has read (data/crypto/daily), so nothing here is the only copy of anything.
     "cg_markets_", "cg_global", "cg_trending", "cg_daily_", "cp_tickers", "cb_products", "cb_daily_", "fng",
     "news_crypto_",
+    # …and its networks and sectors (CoinGecko's categories, a day old at most) and the search index's pages.
+    "cg_categories", "cg_cat_", "cg_index_",
 )
 
 #: DELIBERATELY KEPT, each for a reason that costs something to ignore.

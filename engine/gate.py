@@ -408,6 +408,9 @@ PAID_FILES = (
     # His TOTALS stay free in record.json: they are the proof, these are
     # the product.
     "zeno.json",
+    # THE CRYPTO PAGE'S MEMBERS' HALF (crypto_build.py, 16 December 2026): every coin's read, the outlook's
+    # chances and ranges, and the day's report — the model's output, loaded when a member opens a coin.
+    "cryptoreads.json",
 )
 
 #: PAID FIELDS ON THE ROWS OF A FREE LIST, by file: {file: (list key, fields)}.
@@ -478,6 +481,9 @@ ROW_PAID_KEYS_BY_FILE = {
 #: and the model's output inside them is stripped. See PAID_KEYS_BY_FILE.
 FREE_FILES = (
     "record.json", "memerecord.json", "injuries.json",
+    # The crypto page's search index (crypto_build.refresh_index, 16 December 2026): each of the top ~2,500 coins'
+    # name, symbol, logo, rank, price, market cap and moves — CoinGecko's market data, nothing of the model's.
+    "crypto_index.json",
     # record.json without the sections only the Record page reads
     # (ledger.RECORD_PAGE_ONLY): a strict subset of a free file, written
     # beside it for the first screen (the speed pass, 2026-10-09).
@@ -579,6 +585,9 @@ KNOWN_BOARDS = (
     "record.json", "record_head.json", "injuries.json", "news.json", "fantasy.json",
     "memecoins.json", "crypto.json", "report_watch.json", "inactives_watch.json", "cfb_availability_probe.json",
     "cfb_availability_read.json",
+    # The crypto page's members' reads and reports (PAID_FILES), and its search index of the top ~2,500 coins
+    # (FREE_FILES: names, prices and market caps, CoinGecko's own market data).
+    "cryptoreads.json", "crypto_index.json",
     # The races, written by cfb_build, nba_build and nfl_build
     # (engine/cfprace, engine/nbacup, engine/nflrace), and the NCAA
     # tournament's by nba_build for college (engine/ncaarace). Mixed: see

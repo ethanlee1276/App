@@ -342,7 +342,10 @@ def test_one_build_writes_the_board_and_each_coin_and_keeps_the_read_for_members
                 B.write_files(board, out)
             public = json.loads(out.read_text())
             full = json.loads((d / "data" / "built" / "crypto.json").read_text())
+            members = json.loads((d / "data" / "built" / "cryptoreads.json").read_text())
+            sealed = json.loads((out.parent / "cryptoreads.json").read_text())
             files = sorted(p.name for p in (out.parent / "crypto").glob("*.json"))
+            btc_file = json.loads((out.parent / "crypto" / "bitcoin.json").read_text())
             st = json.loads(B.STATE_PATH.read_text())
         finally:
             B.STATE_DIR, B.DAILY_DIR, B.STATE_PATH, B.RECORD_PATH = saved
@@ -354,13 +357,34 @@ def test_one_build_writes_the_board_and_each_coin_and_keeps_the_read_for_members
     assert kinds == {"bitcoin": "coin", "ethereum": "coin", "tether": "stable", "binancecoin": "coin",
                      "fake-token": "coin"}, kinds
     # The members' copy reads every coin with a direction; the public copy reads none and says how many it holds.
+    # In the list's own file the read is cut to what the screener sorts on; the whole of it — the reasons, the
+    # calls on the chart, the outlook and the day's report — is in cryptoreads.json, paid whole.
     assert set(full["reads"]) == {"bitcoin", "ethereum", "binancecoin", "fake-token"}, sorted(full["reads"])
     assert full["reads"]["bitcoin"]["lean"] == "up" and full["reads"]["ethereum"]["lean"] == "down"
-    hist = full["reads"]["bitcoin"]["history"]
+    assert "reasons" not in full["reads"]["bitcoin"] and "history" not in full["reads"]["bitcoin"]
+    assert set(full["reads"]["bitcoin"]["o"]) == {"1", "7", "30"}          # 400 days: no year ahead to count
+    deep_read = members["reads"]["bitcoin"]
+    hist = deep_read["history"]
     assert hist["n"] >= 30 and 0 <= hist["right"] <= hist["n"] and len(hist["calls"]) == B.CALLS_SHOWN
     assert all(c[0] % (7 * DAY) == 0 and c[1] in ("up", "down") for c in hist["calls"])
+    assert deep_read["reasons"] and set(deep_read["outlook"]["h"]) == {"1", "7", "30"}
+    assert deep_read["report"]["headline"].startswith("Bitcoin: ") and len(deep_read["report"]["horizons"]) == 3
+    assert "tether" not in members["reads"]                   # a dollar coin gets no read and no report
+    assert sealed.get("locked", {}).get("whole_board") and "reads" not in sealed
     assert public["reads"] == {} and public["locked"]["reads"] == 4 and public["locked_reason"] == "subscription"
     assert gate.leaks(public, "crypto.json") == [] and gate.unsealed(d / "web" / "data") == []
+    # Free: the market around the coins, the outlook's two records, each coin's indicator board label.
+    assert public["market"]["fng"]["value"] == 60 and public["market"]["btc_up"] is True
+    # One calendar year of setups (the fixture's days 200-400 fall in 2024): no year before it to test it on, so
+    # the walk-forward record is empty rather than scored on the days it was built from.
+    assert public["outlook_record"]["coins"] == 4 and public["outlook_record"]["by_h"] == {}
+    assert public["live_record"]["logged"] == 4
+    assert {c["id"]: c["tech"] for c in public["coins"]}["bitcoin"] in ("Bullish", "Strongly bullish")
+    assert {c["id"]: c["tech"] for c in public["coins"]}["tether"] is None
+    # A coin's own file: every week of its history, the indicator board and the long view; no read, no outlook.
+    assert btc_file["weekly"] and all((w[0] // DAY + 3) % 7 == 0 for w in btc_file["weekly"])
+    assert btc_file["tech"]["label"] and btc_file["cycle"]["mayer"] > 0
+    assert not {"reasons", "outlook", "report", "lean"} & set(btc_file)
     # Free: the list, the news, the record. The record is measured, and says against what.
     assert public["read_record"]["calls"] > 0 and public["read_record"]["fixed_guess"] in ("up", "down")
     assert public["news"][0]["coins"] == ["bitcoin"] and public["fng"][0]["value"] == 60
@@ -395,8 +419,17 @@ def test_a_coin_file_holds_market_data_and_nothing_of_ours():
     import crypto_build as B
     c = C.parse_markets([_cg_row("bitcoin", "btc", "Bitcoin", 70000.0, 1)])[0]
     doc = B.coin_file(c, {"source": "coinbase", "product": "BTC-USD", "rows": _line(800, start=1000.0)}, T0)
-    assert set(doc) == {"id", "sym", "name", "source", "product", "ohlc", "daily", "spark7", "spark_end", "updated"}
+    assert set(doc) == {"id", "sym", "name", "source", "product", "ohlc", "daily", "weekly", "spark7", "spark_end",
+                        "tech", "cycle", "updated"}
     assert doc["source"] == "Coinbase" and doc["ohlc"] and len(doc["daily"]) == B.SHIP_DAYS
+    # Every week of the 800 days (the first and last partial), Monday to Sunday, each the week's own high and low.
+    weeks = doc["weekly"]
+    assert 114 <= len(weeks) <= 116 and all((w[0] // DAY + 3) % 7 == 0 for w in weeks)
+    days = _line(800, start=1000.0)
+    wk = [r for r in days if weeks[3][0] <= r[0] < weeks[3][0] + 7 * DAY]
+    assert len(wk) == 7 and weeks[3][2] == R._round_price(max(r[2] for r in wk))
+    assert weeks[3][4] == R._round_price(wk[-1][4]) and weeks[3][1] == R._round_price(wk[0][1])
+    assert doc["tech"] is None and doc["cycle"] is None       # no day's parts handed in: none invented
     gecko = B.coin_file(c, {"source": "coingecko", "rows": [[T0, None, None, None, 5.0, 1.0]] * 40}, T0)
     assert gecko["source"] == "CoinGecko" and gecko["ohlc"] is False
 

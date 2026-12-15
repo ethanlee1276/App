@@ -37,6 +37,10 @@ ID_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,79}")
 PRODUCT_RE = re.compile(r"[A-Z0-9]{1,15}-USD")
 #: Logos are CoinGecko's own, from its own image hosts, over https.
 IMAGE_RE = re.compile(r"https://(?:coin-images|assets)\.coingecko\.com/[A-Za-z0-9_./%-]{1,300}(?:\?[0-9]{1,15})?")
+#: A CoinGecko category id names a cache file and goes in a query string: lower-case words and hyphens only.
+CAT_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,79}")
+#: The logo host every index row shares; the index keeps only what follows it, and the page puts it back.
+IMG_PREFIX = "https://coin-images.coingecko.com/coins/images/"
 #: Coinbase answers at most this many candles a request.
 CB_MAX = 300
 #: Seconds any one request may take. The build runs under the launcher's own time limit, and one host that hangs
@@ -110,6 +114,28 @@ def fetch_cb_daily(product: str, start: int | None = None, end: int | None = Non
 
 def fetch_fng(ttl: int = 3600):
     return fetch_json(FNG_URL, "fng.json", ttl=ttl, timeout=TIMEOUT)
+
+
+def fetch_categories_list(ttl: int = 7 * 86400):
+    """CoinGecko's category ids and names (networks and sectors), asked for once a week."""
+    return fetch_json(f"{cg_base()}/coins/categories/list", "cg_categories.json", ttl=ttl, headers=cg_headers(),
+                      timeout=TIMEOUT)
+
+
+def fetch_category(cat_id: str, ttl: int = 86400):
+    """The largest 250 coins in one CoinGecko category, by market cap: which coins are on a network or in a sector."""
+    if not CAT_RE.fullmatch(cat_id or ""):
+        raise DataUnavailable(f"not a category id: {cat_id!r}")
+    url = (f"{cg_base()}/coins/markets?vs_currency=usd&category={cat_id}&order=market_cap_desc&per_page=250"
+           f"&page=1&sparkline=false")
+    return fetch_json(url, f"cg_cat_{cat_id}.json", ttl=ttl, headers=cg_headers(), timeout=TIMEOUT)
+
+
+def fetch_index_page(page: int, ttl: int = 86400):
+    """One page of 250 coins by market cap, without the seven-day line: the search index past the page's own list."""
+    url = (f"{cg_base()}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page={int(page)}"
+           f"&sparkline=false&price_change_percentage=24h,7d")
+    return fetch_json(url, f"cg_index_{int(page)}.json", ttl=ttl, headers=cg_headers(), timeout=TIMEOUT)
 
 
 def _iso(epoch: int) -> str:
@@ -200,6 +226,43 @@ def parse_markets(data) -> list:
             "spark": _spark(spark),
         })
     out.sort(key=lambda r: r["rank"])
+    return out
+
+
+def parse_categories_list(data) -> dict:
+    """CoinGecko /coins/categories/list → {category id: its name}."""
+    out = {}
+    for c in data if isinstance(data, list) else []:
+        if isinstance(c, dict) and CAT_RE.fullmatch(str(c.get("category_id") or "")):
+            out[str(c["category_id"])] = _text(c.get("name"), 80)
+    return out
+
+
+def parse_ids(data) -> list:
+    """The coin ids in a /coins/markets answer, in its order (a category's members)."""
+    return [str(c["id"]) for c in (data if isinstance(data, list) else [])
+            if isinstance(c, dict) and ID_RE.fullmatch(str(c.get("id") or ""))]
+
+
+def parse_index(data) -> list:
+    """One /coins/markets page as the search index's compact rows: [id, symbol, name, logo (the part after
+    IMG_PREFIX, or None), rank, price, market cap, 24h move %, 7d move %]."""
+    out = []
+    for c in data if isinstance(data, list) else []:
+        if not isinstance(c, dict):
+            continue
+        cid = str(c.get("id") or "")
+        rank = _pos(c.get("market_cap_rank"))
+        if not ID_RE.fullmatch(cid) or rank is None:
+            continue
+        img = str(c.get("image") or "")
+        tail = img[len(IMG_PREFIX):] if img.startswith(IMG_PREFIX) and IMAGE_RE.fullmatch(img) else None
+        chg24 = _num(c.get("price_change_percentage_24h_in_currency", c.get("price_change_percentage_24h")))
+        chg7 = _num(c.get("price_change_percentage_7d_in_currency"))
+        price = _pos(c.get("current_price"))
+        out.append([cid, _text(c.get("symbol"), 15).upper(), _text(c.get("name")), tail, int(rank),
+                    _sig(price) if price else None, _sig(_pos(c.get("market_cap")), 4) if _pos(c.get("market_cap")) else None,
+                    None if chg24 is None else round(chg24, 2), None if chg7 is None else round(chg7, 2)])
     return out
 
 

@@ -13,6 +13,14 @@ The candles are kept in data/crypto/daily/<coin>.json and only the days that can
 a few coins a run, so a run costs a handful of requests however many coins the page lists. The read
 (engine/cryptoread) is members'; the list, the charts, the news and the read's own record are free — `reads` is the
 only paid key in the file (engine/gate.PAID_KEYS_BY_FILE).
+
+ONCE A DAY PER COIN (the owner, 15 December 2026: "a report for each coin that can refresh every single day"), when
+a coin's newest complete day changes: the indicator board (engine/cryptotech) and the long view (engine/cryptocycle),
+free, in the coin's own file; the outlook (engine/cryptooutlook) and the day's report (engine/cryptoreport),
+members', in web/data/cryptoreads.json — a wholly paid board, loaded only when a member opens a coin. Each day's
+outlooks are logged and graded when their horizons pass (the live record, free). The networks and sectors each coin
+belongs to (CoinGecko's categories) and a search index of the top ~2,500 coins (web/data/crypto_index.json, free)
+are asked for a page or two a run and kept a day.
 """
 
 from __future__ import annotations
@@ -29,7 +37,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+from engine import cryptocycle as Y                                   # noqa: E402
+from engine import cryptooutlook as O                                 # noqa: E402
 from engine import cryptoread as R                                    # noqa: E402
+from engine import cryptoreport as P                                  # noqa: E402
+from engine import cryptotech as T                                    # noqa: E402
 from engine.sources import coins as C                                 # noqa: E402
 from engine.sources import cryptonews as N                            # noqa: E402
 from engine.sources.fetch import DataUnavailable                      # noqa: E402
@@ -40,21 +52,35 @@ STATE_PATH = STATE_DIR / "state.json"
 RECORD_PATH = STATE_DIR / "record.json"
 COIN_DIR_NAME = "crypto"
 
-#: Coins on the page, by market cap.
-TOP = 100
+#: Coins on the page, by market cap (CoinGecko's largest page).
+TOP = 250
 #: Candles asked for per run: the stalest coins first. A run every five minutes refreshes every coin's last 300
 #: days about once an hour.
-CANDLE_BUDGET = 12
+CANDLE_BUDGET = 25
 #: Older pages of history per run (once per coin, ever: old candles do not change).
-DEEP_BUDGET = 6
+DEEP_BUDGET = 10
+#: Bumped when KEEP_DAYS grows, so coins whose history stopped at the old cap carry on back.
+DEEP_VERSION = 2
 #: CoinGecko's daily closes per run, for coins Coinbase does not list (CoinGecko's free tiers are the tight ones).
 CG_DAILY_BUDGET = 2
 #: How old a coin's candles may get before it is due again, from each source.
 CANDLE_EVERY_S = 3600
 CG_DAILY_EVERY_S = 12 * 3600
-#: Days of history kept per coin, and shipped in its page file.
-KEEP_DAYS = 900
+#: Days of history kept per coin (Coinbase's Bitcoin goes back to July 2015: the 200-week average and the cycles
+#: need all of it), and the daily candles shipped in its page file — its weekly candles ship whole.
+KEEP_DAYS = 4400
 SHIP_DAYS = 730
+#: Days the read and the indicator board look back over: the 200-day average and EMA 200 settle well inside it.
+READ_DAYS = 1000
+#: Coins whose daily parts (board, long view, outlook, report) may be worked out in one run; the rest wait a run.
+PARTS_BUDGET = 125
+#: Category answers and search-index pages asked for per run, and how long each is kept.
+CAT_BUDGET = 2
+INDEX_BUDGET = 1
+CAT_EVERY_S = 86400
+INDEX_EVERY_S = 86400
+#: Search-index pages of 250 past the list's own: the top 2,500 coins by market cap.
+INDEX_PAGES = 10
 #: Seconds between two requests to the same host in one run.
 PACE_S = 0.25
 #: Seconds a run may spend asking for candles. The launcher stops the whole build at 280 seconds; candles that did
@@ -176,6 +202,12 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
     fetch_cg = fetch_cg or C.fetch_cg_daily
     prods = state.get("products") or {}
     meta = state.setdefault("candles", {})
+    if state.get("deep_v") != DEEP_VERSION:
+        # History used to stop at 900 days; coins marked done at that cap go on back to their first candle.
+        for m in meta.values():
+            if isinstance(m, dict):
+                m.pop("deep_done", None)
+        state["deep_v"] = DEEP_VERSION
     out: dict = {}
     due_cb, due_cg = [], []
     for c in coins:
@@ -278,11 +310,18 @@ def complete(rows: list, now: float) -> list:
 CALLS_SHOWN = 26
 
 
+def _history_key(stores: dict, kinds: dict) -> list:
+    """What the daily records are worked out over: the coins, and their history in steps of 20,000 days. Once a day
+    and when that moves — not every time a store grows by a day or a page: while a new coin's history backfills, a
+    page of old candles lands every run, and the records are a day's work, not five minutes'."""
+    ids = sorted(cid for cid in stores if kinds.get(cid) == "coin")
+    days = sum(len(stores[cid].get("rows") or []) for cid in ids)
+    return [ids, days // 20000]
+
+
 def record_for(stores: dict, kinds: dict, now: float) -> tuple:
     """(the read's record over every coin, {coin: its own calls}), worked out once a day and kept between runs."""
-    key_src = sorted((cid, (s.get("rows") or [[0]])[-1][0], len(s.get("rows") or []))
-                     for cid, s in stores.items() if kinds.get(cid) == "coin")
-    key = hashlib.sha1(json.dumps([_today(now), key_src]).encode()).hexdigest()
+    key = hashlib.sha1(json.dumps([_today(now), _history_key(stores, kinds)]).encode()).hexdigest()
     old = _load(RECORD_PATH, {})
     if old.get("key") == key and old.get("record") and isinstance(old.get("calls"), dict):
         return old["record"], old["calls"]
@@ -304,6 +343,277 @@ def coin_calls(samples: list) -> dict:
     return {"n": len(made), "right": right, "calls": shown}
 
 
+# --- the daily parts: the board, the long view, the outlook and the report, once a coin's day turns -----------------
+def weekly_rows(rows: list) -> list:
+    """Daily rows → Monday-to-Sunday weekly candles [week start, open, high, low, close, volume], this week as it
+    stands. A coin with closes only (CoinGecko's) keeps its weeks' open, high and low None, as its days are."""
+    out: list = []
+    cur = None
+    for r in rows:
+        t = int(r[0])
+        monday = t - ((t // C.DAY + 3) % 7) * C.DAY                   # 1 January 1970 was a Thursday
+        if cur is None or cur[0] != monday:
+            if cur is not None:
+                out.append(cur)
+            cur = [monday, r[1], r[2], r[3], r[4], r[5]]
+            continue
+        cur[2] = None if cur[2] is None or r[2] is None else max(cur[2], r[2])
+        cur[3] = None if cur[3] is None or r[3] is None else min(cur[3], r[3])
+        cur[4] = r[4]
+        cur[5] = None if cur[5] is None or r[5] is None else cur[5] + r[5]
+    if cur is not None:
+        out.append(cur)
+    return out
+
+
+def tables_for(stores: dict, kinds: dict, now: float) -> tuple:
+    """(the outlook's tables, their walk-forward record), worked out over every coin's complete history once a UTC
+    day and when the history held moves on (`_history_key`), and kept between runs. (None, {}) without Bitcoin's
+    201 days: the market's trend is part of every setup the tables count."""
+    path = STATE_DIR / "outlook.json"
+    key = hashlib.sha1(json.dumps([_today(now), _history_key(stores, kinds)]).encode()).hexdigest()
+    old = _load(path, {})
+    if old.get("key") == key and old.get("tables"):
+        return O.from_json(old["tables"]), old.get("record") or {}
+    btc = complete((stores.get("bitcoin") or {}).get("rows") or [], now)
+    if len(btc) < R.FULL_HISTORY:
+        return None, {}
+    coins = {cid: complete(s.get("rows") or [], now) for cid, s in stores.items() if kinds.get(cid) == "coin"}
+    tables = O.build(coins, btc)
+    rec = tables.record()
+    rec["built_at"] = int(now)
+    _write(path, {"key": key, "tables": O.to_json(tables), "record": rec})
+    return tables, rec
+
+
+def market_context(coins: list, stores: dict, kinds: dict, side: dict, now: float) -> dict:
+    """The market around every coin, for the reports and the page's header: today's Fear & Greed, Bitcoin above or
+    below its 200-day average, and the altcoin season index over the list's own coins."""
+    out: dict = {}
+    fng = side.get("fng") or []
+    if fng:
+        out["fng"] = {"value": fng[-1].get("value"), "label": fng[-1].get("label")}
+    btc = complete((stores.get("bitcoin") or {}).get("rows") or [], now)
+    if len(btc) >= 200:
+        out["btc_up"] = btc[-1][4] > sum(r[4] for r in btc[-200:]) / 200
+    moves: dict = {}
+    btc_move = None
+    for c in coins:
+        if kinds.get(c["id"]) != "coin":
+            continue
+        rows = complete((stores.get(c["id"]) or {}).get("rows") or [], now)
+        k = len(rows) - 1 - Y.ALT_DAYS
+        if k < 0 or rows[-1][0] - rows[k][0] != Y.ALT_DAYS * C.DAY or not rows[k][4]:
+            continue                                     # under 90 days, or a gap: no clean 90-day move
+        move = rows[-1][4] / rows[k][4] - 1
+        if c["id"] == "bitcoin":
+            btc_move = move
+        else:
+            moves[c["id"]] = move
+    alt = Y.altseason(moves, btc_move)
+    if alt:
+        out["altseason"] = alt
+    return out
+
+
+def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, record: dict, market: dict,
+                now: float) -> dict:
+    """{coin: {"day", "tech", "cycle", "outlook", "report"}}, worked out when a coin's newest complete day changes —
+    PARTS_BUDGET coins a run, those longest without first — and kept in data/crypto/parts.json between runs. The
+    report remembers yesterday's when the days follow on, so it can say what moved."""
+    path = STATE_DIR / "parts.json"
+    parts = _load(path, {})
+    btc = complete((stores.get("bitcoin") or {}).get("rows") or [], now)
+    regime = O.regime_by_day(btc) if tables is not None else {}
+    due = []
+    for c in coins:
+        rows = complete((stores.get(c["id"]) or {}).get("rows") or [], now)
+        if rows and (parts.get(c["id"]) or {}).get("day") != rows[-1][0]:
+            due.append(((parts.get(c["id"]) or {}).get("day") or 0, c, rows))
+    due.sort(key=lambda x: x[0])
+    changed = False
+    for _, c, rows in due[:PARTS_BUDGET]:
+        cid = c["id"]
+        prev = parts.get(cid) or {}
+        recent = rows[-READ_DAYS:]
+        if kinds.get(cid) != "coin":
+            # A dollar coin or a wrapped copy: no board, no outlook, no report — its chart is the whole story.
+            parts[cid] = {"day": rows[-1][0], "tech": None, "cycle": None, "outlook": None, "report": None}
+            changed = True
+            continue
+        tech = T.summary(recent)
+        cyc = Y.cycle(rows, cid)
+        outlook = tables.outlook(recent, regime) if tables is not None else None
+        yesterday = (prev.get("report") or {}).get("snap") if prev.get("day") == rows[-1][0] - C.DAY else None
+        rep = P.report(c, reads.get(cid), tech, cyc, outlook, record, market, yesterday)
+        parts[cid] = {"day": rows[-1][0], "tech": tech, "cycle": cyc, "outlook": outlook, "report": rep}
+        changed = True
+    listed = {c["id"] for c in coins}
+    for cid in [k for k in parts if k not in listed]:
+        parts.pop(cid)
+        changed = True
+    if changed:
+        _write(path, parts)
+    return parts
+
+
+def log_and_grade(parts: dict, stores: dict, now: float, state: dict) -> dict:
+    """Log each coin's outlook once per candle it read (data/crypto/outlook_log.jsonl, append-only), and grade the
+    whole log against the closes held when a line was added or a day passed: the outlook's live record, from the
+    day the log began."""
+    path = STATE_DIR / "outlook_log.jsonl"
+    logged = state.setdefault("logged_t", {})
+    fresh = {}
+    for cid, part in parts.items():
+        o = part.get("outlook")
+        if o and int(o["as_of"]) > int(logged.get(cid) or 0):
+            fresh[cid] = (o, (part.get("report") or {}).get("horizons") or [])
+    if fresh:
+        lines = []
+        for cid, (o, tiles) in fresh.items():
+            day = dt.datetime.fromtimestamp(int(o["as_of"]) + C.DAY, dt.timezone.utc).strftime("%Y-%m-%d")
+            lines += O.log_lines(day, {cid: (o, tiles)})
+            logged[cid] = int(o["as_of"])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8") as fh:
+            for ln in lines:
+                fh.write(json.dumps(ln, separators=(",", ":")) + "\n")
+    today = _today(now)
+    if not fresh and state.get("live_day") == today and isinstance(state.get("live_record"), dict):
+        return state["live_record"]                     # nothing logged and no day passed since the last grading
+    log = []
+    try:
+        with open(path, encoding="utf-8") as fh:
+            for raw in fh:
+                try:
+                    log.append(json.loads(raw))
+                except ValueError:
+                    continue                             # a line cut short by a crash: the rest still count
+    except OSError:
+        pass
+    closes = {cid: {int(r[0]) // C.DAY: r[4] for r in complete(s.get("rows") or [], now)}
+              for cid, s in stores.items()}
+    live = O.live_record(log, closes)
+    live["logged"] = len(log)
+    state["live_day"], state["live_record"] = today, live
+    return live
+
+
+# --- networks and sectors, and the search index -------------------------------------------------------------------
+#: What the screener filters by: (label, "network" or "sector", CoinGecko category ids to try, in order). An id
+#: CoinGecko's own list does not carry is never asked for.
+CATEGORIES = (
+    ("Bitcoin", "network", ("bitcoin-ecosystem",)),
+    ("Ethereum", "network", ("ethereum-ecosystem",)),
+    ("Solana", "network", ("solana-ecosystem",)),
+    ("BNB Chain", "network", ("binance-smart-chain", "bnb-chain-ecosystem")),
+    ("Base", "network", ("base-ecosystem",)),
+    ("Arbitrum", "network", ("arbitrum-ecosystem",)),
+    ("Polygon", "network", ("polygon-ecosystem",)),
+    ("Avalanche", "network", ("avalanche-ecosystem",)),
+    ("Tron", "network", ("tron-ecosystem",)),
+    ("Sui", "network", ("sui-ecosystem",)),
+    ("TON", "network", ("ton-ecosystem", "the-open-network-ecosystem")),
+    ("Cosmos", "network", ("cosmos-ecosystem",)),
+    ("Optimism", "network", ("optimism-ecosystem",)),
+    ("Layer 1", "sector", ("layer-1",)),
+    ("Layer 2", "sector", ("layer-2",)),
+    ("Memes", "sector", ("meme-token",)),
+    ("DeFi", "sector", ("decentralized-finance-defi",)),
+    ("AI", "sector", ("artificial-intelligence",)),
+    ("Real-world assets", "sector", ("real-world-assets-rwa",)),
+    ("Gaming", "sector", ("gaming",)),
+    ("Exchange tokens", "sector", ("exchange-based-tokens",)),
+    ("Privacy", "sector", ("privacy-coins",)),
+    ("DePIN", "sector", ("depin",)),
+    ("Stablecoins", "sector", ("stablecoins",)),
+)
+
+
+def refresh_categories(state: dict, errors: dict, now: float, fetch_list=None, fetch_cat=None) -> dict:
+    """{coin: [labels]}: each category's largest 250 coins, CAT_BUDGET categories asked for a run, each kept a day.
+    CoinGecko's list of category ids is asked for once a week; until it has answered once, only each label's first
+    id is tried."""
+    fetch_list = fetch_list or C.fetch_categories_list
+    fetch_cat = fetch_cat or C.fetch_category
+    cats = state.setdefault("cats", {})
+    known = state.get("cat_ids") or {}
+    if not known or now - float(state.get("cat_ids_at") or 0) >= 7 * 86400:
+        try:
+            got = C.parse_categories_list(fetch_list())
+            if got:
+                state["cat_ids"], state["cat_ids_at"] = got, now
+                known = got
+        except DataUnavailable as exc:
+            errors["categories_list"] = str(exc)[:200]
+    asked = 0
+    cat_errors: dict = {}
+    for label, _kind, ids in CATEGORIES:
+        cat_id = next((i for i in ids if i in known), None) if known else ids[0]
+        if cat_id is None:
+            continue
+        rec = cats.get(label) or {}
+        if rec.get("id") == cat_id and now - float(rec.get("at") or 0) < CAT_EVERY_S:
+            continue
+        if asked >= CAT_BUDGET:
+            break
+        asked += 1
+        try:
+            cats[label] = {"id": cat_id, "at": now, "coins": C.parse_ids(fetch_cat(cat_id))}
+        except DataUnavailable as exc:
+            cat_errors[label] = str(exc)[:160]
+            cats[label] = dict(rec, id=cat_id, at=now - CAT_EVERY_S / 2)    # again in half a day
+    if cat_errors:
+        errors["categories"] = cat_errors
+    out: dict = {}
+    for label, _kind, _ids in CATEGORIES:
+        for coin in (cats.get(label) or {}).get("coins") or []:
+            out.setdefault(coin, []).append(label)
+    return out
+
+
+def refresh_index(coins: list, errors: dict, now: float, fetch_page=None) -> dict:
+    """The search index: the list's own coins, then CoinGecko's next pages of 250 by market cap, INDEX_BUDGET
+    pages asked for a run and each kept a day (data/crypto/index_pages.json). Returns the index document, `fresh`
+    when a page came in this run (`write_files` rewrites the file then, or when it is an hour old)."""
+    fetch_page = fetch_page or C.fetch_index_page
+    path = STATE_DIR / "index_pages.json"
+    pages = _load(path, {})
+    asked = 0
+    page_errors: dict = {}
+    for page in range(2, INDEX_PAGES + 1):
+        rec = pages.get(str(page)) or {}
+        if now - float(rec.get("at") or 0) < INDEX_EVERY_S:
+            continue
+        if asked >= INDEX_BUDGET:
+            break
+        asked += 1
+        try:
+            pages[str(page)] = {"at": now, "rows": C.parse_index(fetch_page(page))}
+        except DataUnavailable as exc:
+            page_errors[str(page)] = str(exc)[:160]
+            pages[str(page)] = dict(rec, at=now - INDEX_EVERY_S / 2)
+    if page_errors:
+        errors["index"] = page_errors
+    if asked:
+        _write(path, pages)
+    seen = set()
+    rows = []
+    for c in coins:
+        img = c.get("img") or ""
+        rows.append([c["id"], c["sym"], c["name"], img[len(C.IMG_PREFIX):] if img.startswith(C.IMG_PREFIX) else None,
+                     c["rank"], c.get("price"), c.get("mcap"), c.get("chg_24h"), c.get("chg_7d")])
+        seen.add(c["id"])
+    for page in range(2, INDEX_PAGES + 1):
+        for r in (pages.get(str(page)) or {}).get("rows") or []:
+            if r[0] not in seen:
+                seen.add(r[0])
+                rows.append(r)
+    rows.sort(key=lambda r: r[4] or 10 ** 9)
+    return {"updated": int(now), "img_base": C.IMG_PREFIX, "listed": len(coins), "fresh": bool(asked),
+            "fields": ["id", "sym", "name", "img", "rank", "price", "mcap", "chg_24h", "chg_7d"], "coins": rows}
+
+
 # --- the files -----------------------------------------------------------------------------------------------------
 def _round_row(r: list) -> list:
     t, o, h, lo, c, v = r[:6]
@@ -311,8 +621,11 @@ def _round_row(r: list) -> list:
             None if v is None else round(v, 2)]
 
 
-def coin_file(c: dict, store: dict | None, now: float) -> dict:
-    """One coin's page file: its daily candles (the last two years), its seven-day line, where they came from."""
+def coin_file(c: dict, store: dict | None, now: float, part: dict | None = None) -> dict:
+    """One coin's page file: its daily candles (the last two years) and weekly candles (all of them, for the
+    200-week average and the cycles), its seven-day line, where they came from — and, worked out once a day from
+    those prices, the indicator board and the long view. Market data and arithmetic on it: the read, the outlook
+    and the report are members' and live in cryptoreads.json."""
     rows = (store or {}).get("rows") or []
     ohlc = bool(rows) and all(r[1] is not None for r in rows[-30:])
     return {
@@ -320,12 +633,14 @@ def coin_file(c: dict, store: dict | None, now: float) -> dict:
         "source": {"coinbase": "Coinbase", "coingecko": "CoinGecko"}.get((store or {}).get("source"), None),
         "product": (store or {}).get("product"), "ohlc": ohlc,
         "daily": [_round_row(r) for r in rows[-SHIP_DAYS:]],
+        "weekly": [_round_row(r) for r in weekly_rows(rows)],
         "spark7": c.get("spark") or [], "spark_end": c.get("updated") or int(now),
+        "tech": (part or {}).get("tech"), "cycle": (part or {}).get("cycle"),
         "updated": int(now),
     }
 
 
-def _list_row(c: dict, kind: str, has_chart: bool) -> dict:
+def _list_row(c: dict, kind: str, has_chart: bool, cats: list | None = None) -> dict:
     row = {k: c.get(k) for k in ("id", "sym", "name", "img", "rank", "price", "mcap", "fdv", "vol", "high_24h",
                                  "low_24h", "chg_1h", "chg_24h", "chg_7d", "chg_30d", "chg_1y", "mcap_chg_24h",
                                  "circ", "total", "max", "ath", "ath_chg", "ath_at", "atl", "atl_chg", "atl_at",
@@ -337,14 +652,41 @@ def _list_row(c: dict, kind: str, has_chart: bool) -> dict:
     row["spark"] = spark
     row["kind"] = kind
     row["chart"] = has_chart
+    row["cats"] = cats or []
     if kind == "wrapped":
         row["wraps"] = R.wraps(c.get("sym"))
     return row
 
 
+def _guarded(errors: dict, key: str, fn, default):
+    """Run one of the daily parts; a failure is that part's, written into the board's `errors`, never the run's."""
+    try:
+        return fn()
+    except Exception as exc:                                       # noqa: BLE001 — the list and charts still ship
+        errors[key] = f"{type(exc).__name__}: {exc}"[:200]
+        return default
+
+
+def _screen_read(r: dict, part: dict | None) -> dict:
+    """The members' read cut to what the screener filters and sorts on, for every coin in the one file the list
+    page loads; the whole read, the outlook and the report wait in cryptoreads.json for a coin's own page."""
+    out = {k: r[k] for k in ("lean", "label", "strong", "score", "agree", "of", "rsi", "above_200", "days_200",
+                             "golden", "days_cross") if k in r}
+    o = (part or {}).get("outlook") or {}
+    if o.get("h"):
+        out["o"] = {h: v.get("p") for h, v in o["h"].items()}
+    tiles = {t["h"]: t for t in ((part or {}).get("report") or {}).get("horizons") or []}
+    if "7" in tiles:
+        out["o7"] = tiles["7"]["lean"]                   # the week's lean as the report words it (earned or "even")
+    return out
+
+
 def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fetch_cg=None,
-          web_dir: Path | None = None) -> dict:
-    """One run: gather, refresh what is due, read, and return the board (the files are written by `main`)."""
+          web_dir: Path | None = None, fetch_cats=None, fetch_index=None) -> dict:
+    """One run: gather, refresh what is due, read, and return the board (the files are written by `main`).
+
+    `fetch_cats` ((list fetch, category fetch)) and `fetch_index` stand in for CoinGecko in tests; a run handed its
+    list (`list_rows`) and neither asks for no categories and no index pages."""
     now = _now() if now is None else now
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     state = _load(STATE_PATH, {})
@@ -360,19 +702,42 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
     prices = {c["sym"]: c["price"] for c in coins if c.get("price")}
     kinds, reads = {}, {}
     for c in coins:
-        rows = (stores.get(c["id"]) or {}).get("rows") or []
-        kinds[c["id"]] = R.kind_of(c["sym"], c["name"], c.get("price"), prices, complete(rows, now) or None)
+        rows = complete((stores.get(c["id"]) or {}).get("rows") or [], now)
+        kinds[c["id"]] = R.kind_of(c["sym"], c["name"], c.get("price"), prices, rows[-READ_DAYS:] or None)
         if kinds[c["id"]] == "coin" and rows:
-            r = R.read(complete(rows, now))
+            r = R.read(rows[-READ_DAYS:])
             if r:
                 reads[c["id"]] = r
     record, calls = record_for(stores, kinds, now) if stores else ({"calls": 0}, {})
     for cid, r in reads.items():
         if (calls.get(cid) or {}).get("n"):
             r["history"] = calls[cid]
+    tables, outlook_record = _guarded(errors, "outlook", lambda: tables_for(stores, kinds, now), (None, {})) \
+        if stores else (None, {})
+    market = _guarded(errors, "market", lambda: market_context(coins, stores, kinds, side, now), {})
+    parts = _guarded(errors, "daily_parts", lambda: daily_parts(coins, stores, kinds, reads, tables, outlook_record,
+                                                                 market, now), {})
+    live = _guarded(errors, "live_record", lambda: log_and_grade(parts, stores, now, state), {})
+    cats: dict = {}
+    index = None
+    if list_rows is None or fetch_cats is not None:
+        fl, fc = fetch_cats or (None, None)
+        cats = _guarded(errors, "categories", lambda: refresh_categories(state, errors, now, fl, fc), {})
+    if list_rows is None or fetch_index is not None:
+        index = _guarded(errors, "index", lambda: refresh_index(coins, errors, now, fetch_index), None)
     N.tag_coins(side.get("news") or [], coins)
     _write(STATE_PATH, state, compact=False)
     g = side.get("global") or {}
+    rows_out = []
+    for c in coins:
+        row = _list_row(c, kinds.get(c["id"], "coin"), c["id"] in stores, cats.get(c["id"]))
+        tech = (parts.get(c["id"]) or {}).get("tech") or {}
+        row["tech"], row["tech_r"] = tech.get("label"), tech.get("rating")
+        rows_out.append(row)
+    counts: dict = {}
+    for c in coins:
+        for label in cats.get(c["id"]) or []:
+            counts[label] = counts.get(label, 0) + 1
     board = {
         "generated_at": dt.datetime.now().isoformat(timespec="seconds"),
         "updated": int(now),
@@ -384,23 +749,59 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
             "fng": "Alternative.me" if side.get("fng") else None,
         },
         "global": g,
+        "market": market,
         "fng": side.get("fng") or [],
-        "coins": [_list_row(c, kinds.get(c["id"], "coin"), c["id"] in stores) for c in coins],
+        "coins": rows_out,
+        "categories": [[label, kind, counts[label]] for label, kind, _ids in CATEGORIES if counts.get(label)],
         "trending": side.get("trending") or [],
         "news": side.get("news") or [],
         "read_record": record,
-        "reads": reads,
+        "outlook_record": outlook_record,
+        "live_record": live,
+        "reads": {cid: _screen_read(r, parts.get(cid)) for cid, r in reads.items()},
         "errors": errors,
     }
-    board["_files"] = {c["id"]: coin_file(c, stores.get(c["id"]), now) for c in coins if c["id"] in stores}
+    full = {}
+    for c in coins:
+        part = parts.get(c["id"]) or {}
+        r = reads.get(c["id"])
+        if r or part.get("report"):
+            full[c["id"]] = dict(r or {}, outlook=part.get("outlook"), report=part.get("report"))
+    board["_reads_full"] = {"updated": int(now), "reads": full}
+    board["_index"] = index
+    board["_files"] = {c["id"]: coin_file(c, stores.get(c["id"]), now, parts.get(c["id"]))
+                       for c in coins if c["id"] in stores}
     return board
 
 
 def write_files(board: dict, out: Path) -> dict:
-    """Each coin's page file (only when it changed), the coins that left the list removed after three days, then
-    the board itself through the gate (its `reads` members' only)."""
+    """Each coin's page file (only when it changed), the coins that left the list removed after three days, the
+    members' reads and reports (cryptoreads.json, paid whole, only when they changed), the search index (when a
+    page came in or it is an hour old), then the board itself through the gate (its `reads` members' only)."""
     from engine import gate
     files = board.pop("_files", {})
+    reads_full = board.pop("_reads_full", None)
+    index = board.pop("_index", None)
+    if reads_full is not None:
+        # The reports change once a day per coin; the file is published when its content moved, not every run.
+        body = json.dumps(reads_full.get("reads") or {}, sort_keys=True, separators=(",", ":"))
+        digest = hashlib.sha1(body.encode()).hexdigest()
+        mark = STATE_DIR / "reads_digest.txt"
+        try:
+            last = mark.read_text(encoding="utf-8").strip()
+        except OSError:
+            last = ""
+        target = out.parent / "cryptoreads.json"
+        if digest != last or not target.exists():
+            gate.publish(reads_full, target, target.name)
+            mark.parent.mkdir(parents=True, exist_ok=True)
+            mark.write_text(digest, encoding="utf-8")
+    if index is not None:
+        target = out.parent / "crypto_index.json"
+        fresh = index.pop("fresh", False)
+        stale = not target.exists() or time.time() - target.stat().st_mtime > 3600
+        if fresh or stale:
+            gate.publish(index, target, target.name)
     coin_dir = out.parent / COIN_DIR_NAME
     wrote = 0
     for cid, doc in files.items():
@@ -434,9 +835,16 @@ def main(argv=None) -> int:
     t0 = time.time()
     board = build()
     files = board.get("_files") or {}
+    deep = (board.get("_reads_full") or {}).get("reads") or {}
+    index = board.get("_index") or {}
     summary = (f"crypto: {len(board['coins'])} coins from {board['list_source'] or 'nowhere'}, "
-               f"{len(files)} with candles, {len(board['reads'])} reads, {len(board['news'])} headlines, "
-               f"record {board['read_record'].get('calls', 0)} calls, {time.time() - t0:.1f}s")
+               f"{len(files)} with candles, {len(board['reads'])} reads, "
+               f"{sum(1 for r in deep.values() if r.get('report'))} reports, {len(board['news'])} headlines, "
+               f"record {board['read_record'].get('calls', 0)} calls, "
+               f"outlook tested on {len((board.get('outlook_record') or {}).get('by_h') or {})} horizons, "
+               f"{(board.get('live_record') or {}).get('logged', 0)} outlooks logged, "
+               f"{len(board.get('categories') or [])} categories, {len(index.get('coins') or [])} coins indexed, "
+               f"{time.time() - t0:.1f}s")
     if args.check:
         print(summary)
         print("errors:", json.dumps(board["errors"], indent=1)[:3000])
