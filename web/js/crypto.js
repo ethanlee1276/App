@@ -642,6 +642,7 @@ const CX_VIEWS = {
     { label: "7d", sort: "chg_7d", cls: "cx-num", cell: (c) => cxPct(c.chg_7d) },
     { label: "30d", sort: "chg_30d", cls: "cx-num", cell: (c) => cxPct(c.chg_30d) },
     { label: "1y", sort: "chg_1y", cls: "cx-num", cell: (c) => cxPct(c.chg_1y, 0) },
+    { label: "3 weeks", sort: "mom3", cls: "cx-num", cell: (c) => cxMomCell(c) },
     { label: "From its high", sort: "ath_chg", cls: "cx-num", cell: (c) => cxPct(c.ath_chg, 1) },
     { label: "Market cap", sort: "mcap", cls: "cx-num cx-mcap", cell: (c) => cxBig(c.mcap) },
   ],
@@ -1092,6 +1093,7 @@ const CX_GUIDE = [
   ["How a coin moves", [
     ["Volatility", "How far the daily closes have swung, scaled to a year (crypto trades every day, so a year is 365 of them). Divide by about 19 for a typical day’s move."],
     ["Moves with Bitcoin", "The correlation of the coin’s daily moves with Bitcoin’s on the same days over 90 days: 1 is in step, 0 no tie, −1 the opposite way."],
+    ["Momentum (three weeks)", "A coin’s return over the last three weeks, ranked among the list’s coins. Researchers built crypto’s momentum factor this way (Liu, Tsyvinski and Wu, 2022): the past three weeks’ winners, held a week. The Signals tab measures that rule on these coins every week, walk-forward — the top fifth against the bottom fifth the week after, year by year — and says when the gap is inside the noise."],
     ["Beta to Bitcoin", "How far the coin has moved, on average, for a 1% move in Bitcoin over the same 90 days: above 1 it swings harder than Bitcoin, below 1 softer."],
     ["Worst fall in a year", "The deepest drop from a close to a later, lower close within the last 365 days."],
     ["Month by month", "Each calendar month’s return, from the last close of the month before to its own last close, with each month’s average, middle and how often it rose. The month under way is marked. Months are few — a decade is ten Januaries — so read the table as history, not as a calendar to trade."],
@@ -1258,6 +1260,10 @@ function cxMovesHTML(doc, c) {
   if (c.kind !== "coin" || !k) return "";
   const kv = (label, v, tip) => `<div class="cx-kv"${tip ? ` title="${escapeAttr(tip)}"` : ""}><span>${label}</span><b>${v}</b></div>`;
   const rows = [];
+  if (c.mom3 != null && c.mom_p != null) {
+    rows.push(kv("Momentum, 3 weeks", `${cxPct(c.mom3, 1)} <small>beat ${c.mom_p}% of the list’s other coins${c.mom_f ? ` · ${cxEsc(CX_MOM_WORDS[c.mom_f] || "").toLowerCase()}` : ""}</small>`,
+      "Its return over the last three weeks, ranked among the list’s coins (the Signals tab has the rule’s record)"));
+  }
   if (k.vol_30 != null) {
     rows.push(kv("Volatility, 30 days", `${Math.round(k.vol_30)}% a year <small>about ${(k.vol_30 / Math.sqrt(365)).toFixed(1)}% a day</small>`,
       "How far the daily closes have swung, scaled to a year: the higher, the wilder the ride"));
@@ -1480,7 +1486,65 @@ function cxMoodHTML(d) {
 }
 
 function cxSignalsHTML(d) {
-  return cxMoodHTML(d) + cxMoodBoardHTML(d) + cxSignalListsHTML(d);
+  return cxMoodHTML(d) + cxMoodBoardHTML(d) + cxMomentumHTML(d) + cxSignalListsHTML(d);
+}
+
+/* MOMENTUM ACROSS COINS (engine/cryptomomentum.py — free): each Sunday the list's coins ranked on their last three
+   weeks' return, each fifth followed through the week after — the rule Liu, Tsyvinski and Wu published (2022),
+   measured on the site's own coins, walk-forward. The page says what the record shows, the noise included: a gap
+   inside two standard errors is called no reliable edge, whichever way it leans. */
+const CX_MOM_WORDS = { 5: "Top fifth", 4: "Upper middle", 3: "Middle", 2: "Lower middle", 1: "Bottom fifth" };
+
+/* A coin's three weeks in a cell: the return, the top and bottom fifths marked. */
+function cxMomCell(c) {
+  if (c.mom3 == null) return "—";
+  const tag = c.mom_f === 5 ? ` <span class="cx-momtag cx-mom-top" title="Top fifth of the list on three weeks">▲</span>`
+    : c.mom_f === 1 ? ` <span class="cx-momtag cx-mom-bot" title="Bottom fifth of the list on three weeks">▼</span>` : "";
+  return `${cxPct(c.mom3, 1)}${tag}`;
+}
+
+/* What the record says, in words: which way the gap leans, and whether it is more than the weeks' noise. */
+function cxMomVerdict(r) {
+  if (!r || !r.weeks || r.se == null) return "";
+  if (Math.abs(r.gap) < 2 * r.se) return "inside the noise of these weeks: no reliable edge from momentum alone";
+  return r.gap > 0 ? "the past three weeks’ winners have tended to keep winning the week after"
+    : "the past three weeks’ winners have tended to give some back the week after";
+}
+
+function cxMomentumHTML(d) {
+  const coins = (d.coins || []).filter((c) => c.kind === "coin" && c.mom3 != null);
+  const r = d.momentum_record;
+  if (coins.length < 10 && !(r && r.weeks)) return "";
+  const pt = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}%`;
+  const sorted = coins.slice().sort((a, b) => b.mom3 - a.mom3);
+  const ends = Math.min(6, Math.floor(sorted.length / 2));
+  const list = (rows) => `<ul class="cx-sig-list">${rows.map((c) => `<li><a href="#crypto/${encodeURIComponent(c.id)}" class="cx-sig-a">
+      ${cxIcon(c, 22)}<span class="cx-sig-n"><b>${cxEsc(c.name)}</b> <span class="cx-sym">${cxEsc(c.sym)}</span></span>
+      <span class="cx-num">${cxPct(c.mom3, 1)}</span></a></li>`).join("")}</ul>`;
+  const lists = ends ? `<div class="cx-mb-cols"><div><h4 class="cx-h4">Leaders</h4>${list(sorted.slice(0, ends))}</div>
+      <div><h4 class="cx-h4">Laggards</h4>${list(sorted.slice(-ends).reverse())}</div></div>` : "";
+  let rec = `<p class="cx-note">The record waits for ten coins with three weeks of closes on the same Sundays.</p>`;
+  if (r && r.weeks) {
+    const years = Object.entries(r.years || {}).map(([y, s]) => `<tr><th scope="row">${cxEsc(y)}</th><td>${s.weeks}</td>
+      <td>${pt(s.top)}</td><td>${pt(s.bottom)}</td><td class="${s.gap > 0 ? "cx-up" : s.gap < 0 ? "cx-down" : ""}">${pt(s.gap)}</td>
+      <td>${Math.round(s.led * 100)}%</td></tr>`).join("");
+    const recent = r.recent && r.recent.weeks ? `<p class="cx-note">The last ${r.recent.weeks} weeks: the top fifth ${pt(r.recent.top)} a week,
+      the bottom ${pt(r.recent.bottom)}; the top led in ${Math.round(r.recent.led * 100)}% of them — ${cxMomVerdict(r.recent)}.</p>` : "";
+    rec = `<p class="cx-mom-rec">Over ${r.weeks.toLocaleString("en-US")} weeks since ${cxDay(r.since)}, about ${Math.round(r.coins)} coins
+      a week: the top fifth averaged <b>${pt(r.top)}</b> the week after, the bottom fifth <b>${pt(r.bottom)}</b>, every ranked
+      coin ${pt(r.all)}. The top led in ${Math.round(r.led * 100)}% of the weeks, by ${pt(r.gap)} a week on average
+      (± ${r.se != null ? r.se.toFixed(2) : "—"}, the middle week ${pt(r.mid_gap)}): ${cxMomVerdict(r)}.</p>${recent}
+      <table class="cx-mom-years"><caption>Year by year</caption><thead><tr><th scope="col">Year</th><th scope="col">Weeks</th>
+      <th scope="col">Top fifth</th><th scope="col">Bottom fifth</th><th scope="col">Gap</th><th scope="col">Top led</th></tr></thead>
+      <tbody>${years}</tbody></table>`;
+  }
+  return `<div class="card cx-mom">
+    <h3 class="cx-h3">Momentum <span class="cx-asof">the last three weeks’ winners, and what came next</span></h3>
+    ${lists}${rec}
+    <p class="cx-note">Each Sunday the list’s coins are ranked on their return over the last three weeks and each fifth is
+    followed through the next week — the rule crypto researchers published, measured here on these coins and never
+    fitted to them. The coins are today’s list, so coins that died or fell off it are missing from the past, which
+    flatters what lasted. A record of the past, not a forecast.</p></div>`;
 }
 
 /* A COIN'S OWN FEAR & GREED (engine/cryptomood.py — free, like the indicator board): five parts, each judged against

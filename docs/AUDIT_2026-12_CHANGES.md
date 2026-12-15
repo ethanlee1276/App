@@ -1467,3 +1467,12 @@ possible ... the most advanced crypto guide and tool possible".
   Signals tab shows how the list's coins spread over the bands (a band opens the list filtered to it), the middle
   coin, the most fearful and the greediest, and the record band by band. Free, like the indicator board; it needs
   about five months of a coin's candles. A record of the past, not a forecast: the days overlap and cluster.
+* Momentum across coins (the owner: "our models for crypto should be trying too see where the coins will be
+  going"). Each Sunday the list's coins are ranked on their last three weeks' return and each fifth is followed
+  through the week after: the rule Liu, Tsyvinski and Wu published for crypto's momentum factor (2022), measured on
+  the site's own coins and never fitted to them, walk-forward by its construction (engine/cryptomomentum.py). The
+  Signals tab shows the leaders and laggards and the record — the top and bottom fifths' week after, the weeks the
+  top led, the gap with its standard error, year by year and the last 26 weeks — and calls a gap inside two
+  standard errors no reliable edge, whichever way it leans. The Performance columns carry each coin's three weeks
+  (sortable, the top and bottom fifths marked) and a coin's How it moves card its place among the list. The coins
+  are today's list, so the past leans toward coins that lasted; the page says so.

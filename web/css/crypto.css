@@ -578,3 +578,21 @@ p.cx-more-coins { margin: 10px 12px; }
   .cx-mood-rec th:nth-child(2), .cx-mood-rec td:nth-child(2) { display: none; }
   .cx-mood-rec th, .cx-mood-rec td { padding: 6px 4px; }
 }
+
+/* Momentum across coins (the Signals tab): the leaders and laggards, the record in a sentence, then year by year. */
+.cx-mom { margin: 10px; display: grid; gap: 10px; }
+.cx-mom .cx-h3 { margin-bottom: 0; }
+.cx-mom-rec { margin: 0; line-height: 1.55; color: var(--text-dim); font-size: var(--fs-sm); }
+.cx-mom-rec b { color: var(--text); font-variant-numeric: tabular-nums; }
+.cx-mom-years { width: 100%; max-width: 640px; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.cx-mom-years caption { text-align: left; color: var(--text-dim); font-size: var(--fs-xs); padding-bottom: 4px; }
+.cx-mom-years th, .cx-mom-years td { padding: 5px 6px; border-bottom: var(--hairline) solid var(--border-soft); text-align: right; white-space: nowrap; }
+.cx-mom-years thead th { color: var(--text-mute); font-size: var(--fs-xs); font-weight: 600; }
+.cx-mom-years th[scope="row"], .cx-mom-years thead th:first-child { text-align: left; }
+.cx-momtag { font-size: var(--fs-2xs); }
+.cx-mom-top { color: var(--good); }
+.cx-mom-bot { color: var(--bad); }
+@media (max-width: 560px) {
+  .cx-mom-years th:nth-child(2), .cx-mom-years td:nth-child(2) { display: none; }
+  .cx-mom-years th, .cx-mom-years td { padding: 5px 4px; }
+}

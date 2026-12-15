@@ -844,6 +844,78 @@ process.stdout.write(JSON.stringify(out));""")
     assert "A coin’s own index" in guide and "What followed" in guide and "'" not in guide.replace("&#39;", "")
 
 
+def test_momentum_ranks_the_lists_coins_and_says_what_its_record_shows():
+    """Momentum across coins, drawn from engine/cryptomomentum's own output: the leaders and laggards on their three
+    weeks (no coin at both ends of a short list), the record in a sentence — the fifths' week after, the weeks led,
+    the gap and its standard error — whose verdict calls a gap inside two standard errors no reliable edge, which
+    ever way it leans; year by year; the Performance columns' three weeks with the top and bottom fifths marked; a
+    coin's own line under How it moves; the Guide's entry."""
+    if not shutil.which("node"):
+        return
+    from engine import cryptomomentum as MM
+    def world(kind, n=12, days=500, seed=1):
+        rnd = random.Random(seed)
+        out = {}
+        for i in range(n):
+            p, rows = 100.0, []
+            for k in range(days):
+                day = 19000 + k
+                if kind == "trend":
+                    p *= math.exp(-0.006 + 0.012 * i / (n - 1) + rnd.gauss(0, 0.003))
+                elif kind == "turn" and (day + 3) % 7 == 0:          # Mondays: up and down weeks out of step
+                    p *= 1.08 if ((day // 7) + i % 2) % 2 == 0 else 1 / 1.08
+                elif kind == "noise":
+                    p *= math.exp(rnd.gauss(0, 0.04))
+                rows.append([day * DAY, p, p, p, p, 1.0])
+            out[f"m{i:02d}"] = rows
+        return out
+    trend, turn, noise = world("trend"), world("turn"), world("noise", n=30, seed=4)
+    recs = {k: MM.record(w) for k, w in (("trend", trend), ("turn", turn), ("noise", noise))}
+    ranks = MM.ranks_now(trend)
+    coins = [dict({"id": cid, "sym": cid.upper(), "name": f"Coin <i>{cid}</i>", "kind": "coin", "rank": k + 1,
+                   "price": 1.0, "mcap": 1e9, "chg_24h": 1.0}, mom3=r["r"], mom_p=r["pct"], mom_f=r["fifth"])
+             for k, (cid, r) in enumerate(sorted(ranks.items()))]
+    coins.append({"id": "usd", "sym": "USD", "name": "Dollar", "kind": "stable", "rank": 99, "price": 1.0, "mcap": 1e9})
+    top = max(coins[:-1], key=lambda c: c["mom3"])
+    got = _run(f"""const recs = {json.dumps(recs)};
+const d = {{ coins: {json.dumps(coins)}, momentum_record: recs.trend }};
+const out = {{ card: cxMomentumHTML(d), none: cxMomentumHTML({{ coins: [] }}),
+  bare: cxMomentumHTML({{ coins: [], momentum_record: recs.noise }}),
+  verdicts: Object.fromEntries(Object.entries(recs).map(([k, r]) => [k, cxMomVerdict(r)])),
+  moves: cxMovesHTML({{ risk: {{ vol_30: 50 }} }}, d.coins.find((c) => c.id === {json.dumps(top["id"])})),
+  guide: cxGuideHTML() }};
+CX.board = d; CX.view = "performance"; CX.tab = "all"; CX.sort = {{ key: "mom3", dir: -1 }};
+out.order = cxRows(d).map((c) => c.id); out.table = cxTableHTML(d);
+process.stdout.write(JSON.stringify(out));""")
+    for k in ("card", "bare", "moves", "table"):
+        _clean(got[k], k)
+    import re as _re
+    # Each world's verdict, from its own record: the trend keeps winning, the turn gives back, the noise is noise.
+    assert recs["trend"]["gap"] > 2 * recs["trend"]["se"] and recs["turn"]["gap"] < -2 * recs["turn"]["se"]
+    assert abs(recs["noise"]["gap"]) < 2 * recs["noise"]["se"]
+    assert "keep winning" in got["verdicts"]["trend"] and "give some back" in got["verdicts"]["turn"]
+    assert got["verdicts"]["noise"].startswith("inside the noise")
+    card = got["card"]
+    rec = recs["trend"]
+    pt = lambda v: f"{'+' if v > 0 else '−' if v < 0 else ''}{abs(v):.2f}%"
+    assert f"Over {rec['weeks']:,} weeks since" in card and f"<b>{pt(rec['top'])}</b>" in card and f"<b>{pt(rec['bottom'])}</b>" in card
+    assert f"led in {round(rec['led'] * 100)}% of the weeks, by {pt(rec['gap'])} a week" in card and f"(± {rec['se']:.2f}" in card
+    assert card.count('<tr><th scope="row">') == len(rec["years"]) >= 2
+    leaders, laggards = card.split(">Leaders<")[1].split(">Laggards<")
+    by = sorted(coins[:-1], key=lambda c: -c["mom3"])
+    assert _re.findall(r'href="#crypto/([^"]+)"', leaders) == [c["id"] for c in by[:6]]
+    assert _re.findall(r'href="#crypto/([^"]+)"', laggards.split("</ul>")[0]) == [c["id"] for c in by[::-1][:6]]
+    assert "Coin &lt;i&gt;" in card and "Dollar" not in card
+    assert got["none"] == "" and ">Leaders<" not in got["bare"] and "Over " in got["bare"]   # a record, no list yet
+    # The Performance columns: sorted on the three weeks, the dollar coin last, the fifths' marks.
+    assert got["order"] == [c["id"] for c in by] + ["usd"]
+    assert 'data-cx-sort="mom3">3 weeks</button>' in got["table"]
+    assert got["table"].count("cx-mom-top") == sum(1 for c in coins if c.get("mom_f") == 5) == 2
+    assert got["table"].count("cx-mom-bot") == sum(1 for c in coins if c.get("mom_f") == 1) == 3
+    assert "Momentum, 3 weeks" in got["moves"] and "beat 100% of the list’s other coins · top fifth" in got["moves"]
+    assert "Momentum (three weeks)" in got["guide"]
+
+
 def test_buying_a_little_at_a_time_sums_the_coins_each_close_bought():
     """The buy-over-time calculator: the same dollars every few days at each day's close from the span's start (or
     the first close held), a buy on a missing day landing on the next day held; the coins' worth at the latest close,
