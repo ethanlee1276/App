@@ -1080,3 +1080,31 @@ The owner, after the weak legs: "Ok keep going" (hockey's shots on goal stay on 
     tickets show one on both (Brayden Point's shots over 1.5, 13 December: 2 on each), and a leg on several SGPX
     tickets counts once a ticket. Most Likely's shots picks are calibrated (813 of 1,278, 63.6%, said 63.2%).
     Watched (task #470).
+
+### 15 December, morning: every game's card as deep as a featured game's, in every league
+
+The owner: "I feel like every NFL game should get the feature treatment because we're just kind of limiting all the
+other games and not limiting the Lions game and Thursday nights and Monday nights. I feel like we should go hard on
+Sundays too on all games ... every other sport should also get the featured treatment where they all get a deeper
+research, like you're saying, and bigger reports ... The game reports are the biggest thing with the same game parlays
+and the same game parlay X's ... make sure those are elite."
+
+What the featured treatment was, read off the code: the research every report reads (its sims, matchups, injuries,
+weather, angles) was already the same for every game. A featured game (the owner's three since 19 November: Lions
+games, Thursday nights, Monday nights) had the deeper card, six picks against four (gamereport.CARD_MAX_FEATURED), so
+its report covered more of the game and its parlays had more of the report's own picks to be built from, and the
+badge at its top with a record of its own.
+
+* `1bcc9762`: every game in every league ranks the six-pick card (gamereport.card_deep_on): every NFL Sunday game,
+  college football, the NBA, hockey and college basketball. The two deeper seats go to bets the record trusts only. A
+  doubted pick (the record's weak legs, a quarterback's pass-attempt over, a pick far above the book's chance), a
+  harsh-weather passing or receiving over, or a read can still take one of the first four seats where a game has too
+  few bets, as before, never a deeper one. Featured cards had filled their deeper seats with those too, and are held
+  to the same now. Featured games keep their badge and their own record. Switch: QB_CARD_DEEP=off (featured games
+  alone, as before). The new test (tests/test_every_game_gets_the_featured_card.py) fails on the code before; eight
+  older tests that pinned the four-pick card, or a featured card's doubted pick shown last, now read the deep card.
+* Read first, on the NFL's featured record (/api/report_record, 15 December): the deeper cards did no worse than the
+  standard ones. Their picks hit 55 of 85 (64.7%) against the rest's 155 of 238 (65.1%), and their tickets went 34-68
+  at +28.51u (+28% a ticket) against 110-228 at +63.85u (+19%). The weak spot was the three-leg tickets on Thursday
+  and Monday nights, 3-21 over ten games, while the Lions' went 4-3 (+11.00u). The next week's record says what the
+  deeper cards do on every game.
