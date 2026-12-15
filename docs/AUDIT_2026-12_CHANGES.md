@@ -807,3 +807,21 @@ Rushing yards lose in every book: Most Likely -7%, loose -13%, stale -6%.
     and the Edge stakes read the bench as before.
   * Switch: `QB_FORWARD_OVER_BENCH=off`.
   * 6 tests, 4 failing before.
+* Later the same night, a correction to the `12bc04c1` bullet above. The stakes bench does not keep the NBA's points
+  off the tickets. The record lifted it on 10 December: 61 Edge picks graded since, +10.8% at flat stakes. The legs
+  have read that lift since `5a8b513c` (14 December), so NBA points legs, both sides, already ride. `12bc04c1`'s rule
+  matters only where a bench is in force when a forward test passes; none of today's four benched markets has one
+  (`6c1667f4` says so in the code and its test).
+* `5b676399`: The NBA's points overs ride the tickets while they are winning. The owner, asked whether the reports'
+  points overs should ride the parlays and SGPX: "Yes if they are winning".
+  * They already ride (above), and a lift is for good: the stakes replay never benches a market twice.
+  * The condition is now read every build on the reports' own picks. A points over is a leg while its last 60
+    settled report picks hit at least as often as the league's other report picks over the same days, less five
+    points.
+  * Behind that it rides no ticket until it catches up. The report still shows it as a single, and the heartbeat's
+    census says `not_winning`.
+  * Under 30 settled, the bench's word stands.
+  * On 14 December: 45-24 (65.2%), against the league's report picks at 793-414 (65.7%).
+  * The ledger is read read-only. No ledger, one that will not read, or `QB_WINNING_LEGS=off` leaves every leg as the
+    bench leaves it, and says so.
+  * 7 tests, all failing before.
