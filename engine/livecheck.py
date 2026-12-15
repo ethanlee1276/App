@@ -69,7 +69,8 @@ DIED = re.compile(r"Traceback|\b\w*Error\b|Exception|Killed|No space left|out of
 #: round at most ROUND_CARRY_MAX_DAYS).
 ROUND_WARN_DAYS, ROUND_BAD_DAYS = 7, 14
 #: A league in season whose newest calibration (`deepfit.temperature_ages`) is older than this many days: three weekly
-#: rounds have gone by without its temperature step writing one market.
+#: rounds have gone by without its temperature step writing one market. Its OLDEST is read against the same bar, so a
+#: league whose step writes a market or two and leaves the rest on an old fit is not silent (15 December 2026).
 TEMPS_STALE_DAYS = 21
 #: An in-season league's injury board older than this is a stale board (hours): the fetchers ask every few minutes
 #: before games and every fifteen otherwise (espninjuries.ttl_for).
@@ -351,6 +352,25 @@ def _weekly(hb, now, ctx):
                                     f"ago: none of its {t.get('markets')} markets since. The weekly refit's "
                                     "temperature step has not written it, so the board corrects today's model with "
                                     "an old fit.",
+                                    "engine/deepfit _refit_sport (temperatures) and COUNT_FITS; calibrate.py"))
+                continue
+            # THE MARKETS THE STEP LEAVES BEHIND (15 December 2026): the rule above reads the league's NEWEST fit, so
+            # it falls silent the moment one market is written — and on 15 December the NBA's newest was that very
+            # day while its oldest was still 17 October, the fit the owner's complaint of 14 December named. Eleven
+            # markets, four of them refitted and seven still carrying October's (the heartbeat's own
+            # nba_switches.count.store off_curve). A league whose oldest fit is weeks old is correcting today's model
+            # with an old one in those markets, whatever its newest says.
+            try:
+                old_days = (_dt.date.fromtimestamp(now) - _dt.date.fromisoformat(str(t.get("oldest") or "")[:10])).days
+            except ValueError:
+                continue
+            if old_days > TEMPS_STALE_DAYS:
+                out.append(_problem("weekly.deepfit", WARN,
+                                    f"The {sp.upper()}'s calibration was refitted on {t['newest']}, but the oldest "
+                                    f"of its {t.get('markets')} markets is still the fit of {t['oldest']}, "
+                                    f"{old_days} days old: the temperature step is writing some of the league's "
+                                    "markets and leaving the rest on an old fit, so the board corrects today's "
+                                    "model with it in those.",
                                     "engine/deepfit _refit_sport (temperatures) and COUNT_FITS; calibrate.py"))
     return out
 
