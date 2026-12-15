@@ -432,6 +432,12 @@ async function cxDrawHeatmap(el, d) {
   el.innerHTML = "";
   el.style.height = `${window.innerWidth < 640 ? 420 : 520}px`;
   CX.heat = ec.init(el, null, { renderer: "canvas" });
+  if (!CX._resize) {
+    CX._resize = true;
+    window.addEventListener("resize", () => {
+      for (const ch of [CX.chart, CX.heat]) { if (ch) { try { ch.resize(); } catch (e) {} } }
+    });
+  }
   CX.heat.setOption({
     animation: false,
     tooltip: { confine: true, backgroundColor: tok("--panel-2", "#22201d"), borderColor: tok("--border", "#252321"),
@@ -778,7 +784,9 @@ async function cxDraw(host, c) {
   CX.chart.setOption(cxOption(ec, s), true);
   if (!CX._resize) {
     CX._resize = true;
-    window.addEventListener("resize", () => { if (CX.chart) { try { CX.chart.resize(); } catch (e) {} } });
+    window.addEventListener("resize", () => {
+      for (const ch of [CX.chart, CX.heat]) { if (ch) { try { ch.resize(); } catch (e) {} } }
+    });
   }
 }
 
