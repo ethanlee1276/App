@@ -352,6 +352,9 @@ def test_one_build_writes_the_board_and_each_coin_and_keeps_the_read_for_members
     # The members' copy reads every coin with a direction; the public copy reads none and says how many it holds.
     assert set(full["reads"]) == {"bitcoin", "ethereum", "binancecoin", "fake-token"}, sorted(full["reads"])
     assert full["reads"]["bitcoin"]["lean"] == "up" and full["reads"]["ethereum"]["lean"] == "down"
+    hist = full["reads"]["bitcoin"]["history"]
+    assert hist["n"] >= 30 and 0 <= hist["right"] <= hist["n"] and len(hist["calls"]) == B.CALLS_SHOWN
+    assert all(c[0] % (7 * DAY) == 0 and c[1] in ("up", "down") for c in hist["calls"])
     assert public["reads"] == {} and public["locked"]["reads"] == 4 and public["locked_reason"] == "subscription"
     assert gate.leaks(public, "crypto.json") == [] and gate.unsealed(d / "web" / "data") == []
     # Free: the list, the news, the record. The record is measured, and says against what.
@@ -367,6 +370,21 @@ def test_one_build_writes_the_board_and_each_coin_and_keeps_the_read_for_members
     # History behind the first page was asked for once, and only where the first page was full.
     deep = [c for c in calls if c[1] is not None]
     assert deep and {c[0] for c in deep} <= {"BTC-USD", "ETH-USD", "USDT-USD"}
+
+
+def test_each_coin_carries_its_own_calls_for_the_chart():
+    """A coin's read carries its own weekly record — how many calls went its way — and the last half-year of calls
+    for the chart to mark: the day, the way it pointed, the week's move and whether it went that way. Mixed weeks
+    and flat weeks are not calls."""
+    import crypto_build as B
+    samples = [(20000, "up", True, 0.05, True), (20007, "down", False, 0.02, True), (20014, "mixed", False, 0.03, None),
+               (20021, "down", True, -0.04, False), (20028, "up", False, 0.0, True)]
+    got = B.coin_calls(samples)
+    assert got["n"] == 3 and got["right"] == 2
+    assert got["calls"] == [[20000 * DAY, "up", 5.0, True], [20007 * DAY, "down", 2.0, False],
+                            [20021 * DAY, "down", -4.0, True]]
+    many = [(20000 + 7 * k, "up", False, 0.01, True) for k in range(40)]
+    assert len(B.coin_calls(many)["calls"]) == B.CALLS_SHOWN and B.coin_calls(many)["n"] == 40
 
 
 def test_a_coin_file_holds_market_data_and_nothing_of_ours():

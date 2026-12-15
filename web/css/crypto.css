@@ -193,3 +193,4 @@
 
 /* A move is one unit: its arrow never parts from its number. */
 .cx-up, .cx-down, .cx-flat, .cx-num { white-space: nowrap; }
+.cx-coin-rec { font-size: var(--fs-sm); color: var(--text-dim); line-height: var(--lh-snug); margin: 10px 0 0; }

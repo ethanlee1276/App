@@ -198,7 +198,7 @@ function cxSpark(pts, w = 120, h = 36) {
 const CX_WATCH_KEY = "qb_crypto_watch";
 const CX = {
   board: null, file: {}, tab: "all", sort: { key: "rank", dir: 1 }, q: "", range: "3M",
-  ind: { ma: true, bb: false, vol: true, rsi: true, macd: false }, chart: null, polled: 0,
+  ind: { ma: true, bb: false, vol: true, rsi: true, macd: false, calls: true }, chart: null, polled: 0,
 };
 
 function cxWatch() {
@@ -453,6 +453,7 @@ function cxCoinHTML(d, c) {
         <div class="cx-ranges" role="group" aria-label="Chart range">${["1D", "1W", "1M", "3M", "1Y", "ALL"]
           .map((r) => `<button type="button" class="cx-rng${CX.range === r ? " on" : ""}" data-cx-range="${r}" aria-pressed="${CX.range === r}">${r}</button>`).join("")}</div>
         <div class="cx-inds" role="group" aria-label="Indicators">${[["ma", "MA 20·50·200"], ["bb", "Bollinger"], ["vol", "Volume"], ["rsi", "RSI"], ["macd", "MACD"]]
+          .concat(cxCalls(d, c) ? [["calls", "Read’s calls"]] : [])
           .map(([k, l]) => `<button type="button" class="cx-ind${CX.ind[k] ? " on" : ""}" data-cx-ind="${k}" aria-pressed="${!!CX.ind[k]}">${l}</button>`).join("")}</div>
       </div>
       <div class="cx-chart" data-cx-chart><div class="cx-chart-wait">Loading the chart…</div></div>
@@ -476,6 +477,12 @@ function cxCoinHTML(d, c) {
     </div>
     ${cxNewsHTML(news, `Headlines about ${c.name}`, false, `No headline in the crypto press names ${c.name} right now.`)}
     ${cxFootHTML(d)}`;
+}
+
+/* The read's past weekly calls on this coin, when the members' copy carries them: [day, lean, move %, right]. */
+function cxCalls(d, c) {
+  const r = ((d && d.reads) || {})[c.id];
+  return r && r.history && (r.history.calls || []).length ? r.history : null;
 }
 
 /* The direction read: members'. Free readers get what it is and its record — never the read itself. */
@@ -517,6 +524,9 @@ function cxReadHTML(d, c) {
     ${r.band7 ? `<div class="cx-band"><span>A typical week from here</span><b>${cxUsd(r.band7[0])} – ${cxUsd(r.band7[1])}</b>
       <small>one standard deviation of the last 30 days’ moves, stretched over seven days — about two weeks in three land inside it</small></div>` : ""}
     ${levels ? `<div class="cx-levels">${levels}</div>` : ""}
+    ${r.history && r.history.n ? `<p class="cx-coin-rec"><b>On ${cxEsc(c.name)}:</b> the price went the read’s way in
+      ${r.history.right} of ${r.history.n} weekly calls (${(r.history.right / r.history.n * 100).toFixed(0)}%) — the last
+      ${(r.history.calls || []).length} are marked on the chart, green where the week went its way.</p>` : ""}
     ${r.short_history ? `<p class="cx-note">Less than 200 days of candles: the 200-day signals are left out.</p>` : ""}
     ${recLine ? `<div class="cx-record-line">${recLine}</div>` : ""}
     <p class="cx-note">A summary of the chart, not advice: these signals describe where the price has been.</p>
@@ -613,6 +623,8 @@ async function cxDraw(host, c) {
   if (!box) return;
   const doc = CX.file[c.id] && CX.file[c.id].doc;
   const s = cxSeries(doc, c, CX.range);
+  const hist = cxCalls(CX.board, c);
+  s.calls = hist ? hist.calls : null;
   if ((s.close || []).length < 2) {
     if (s.hourly || !c.chart) {
       box.innerHTML = `<div class="cx-chart-wait">No price line for this range yet.</div>`;
@@ -656,9 +668,30 @@ function cxOption(ec, s) {
   const compact = (v) => (Math.abs(v) >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1)}M`
     : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : Math.abs(v) >= 1 ? String(Math.round(v * 100) / 100) : v.toPrecision(2));
   const base = { animation: false, textStyle: { fontFamily: font, color: mute },
-    tooltip: { trigger: "axis", axisPointer: { type: "cross", link: [{ xAxisIndex: "all" }] },
+    /* One tooltip for every pane: the day, then a line a series — the candle as open, high, low and close, a call
+       as what the read said and how the week went. ECharts' own lists each pane apart under its own date. */
+    tooltip: { trigger: "axis", confine: true, axisPointer: { type: "cross", link: [{ xAxisIndex: "all" }] },
       backgroundColor: tok("--panel-2", "#22201d"), borderColor: grid, textStyle: { color: text, fontSize: 12 },
-      valueFormatter: (v) => (v == null ? "—" : typeof v === "number" ? (Math.abs(v) >= 1 ? v.toLocaleString("en-US", { maximumFractionDigits: 2 }) : v.toPrecision(4)) : v) },
+      formatter: (params) => {
+        const list = (Array.isArray(params) ? params : [params]).filter((p) => p && p.value != null);
+        if (!list.length) return "";
+        const num = (v) => (v == null || !isFinite(v) ? "—" : Math.abs(v) >= 1
+          ? Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 }) : Number(v).toPrecision(4));
+        const rows = list.map((p) => {
+          const v = p.value;
+          let shown;
+          if (p.seriesType === "candlestick") {
+            const [o, c2, l, h] = (Array.isArray(v) ? v : []).slice(-4);
+            shown = `O ${num(o)} · H ${num(h)} · L ${num(l)} · C ${num(c2)}`;
+          } else if (p.seriesType === "scatter") {
+            shown = (p.data && p.data.cxTip) || "";
+          } else {
+            shown = num(Array.isArray(v) ? v[v.length - 1] : (v && typeof v === "object" ? v.value : v));
+          }
+          return `${p.marker}${escapeHtml(p.seriesName)} <b>${escapeHtml(shown)}</b>`;
+        });
+        return `<b>${escapeHtml(list[0].axisValueLabel || list[0].name || "")}</b><br>${rows.join("<br>")}`;
+      } },
     axisPointer: { link: [{ xAxisIndex: "all" }] } };
   if (s.hourly) {
     const first = s.close[0], last = s.close[s.close.length - 1];
@@ -713,6 +746,20 @@ function cxOption(ec, s) {
     line("Bollinger mid", sl(b.mid), mute, pi, true);
     line("Bollinger lower", sl(b.lo), mute, pi, true);
   }
+  if (CX.ind.calls && s.calls) {
+    const at = new Map(s.t.map((t, j) => [t, j]));
+    const marks = [];
+    for (const [t, lean, move, right] of s.calls) {
+      const j = at.get(t);
+      if (j == null || j < from) continue;
+      marks.push({ value: [j - from, cl[j]], symbolRotate: lean === "up" ? 0 : 180,
+        itemStyle: { color: right ? up : down, borderColor: tok("--bg", "#0c0b0a"), borderWidth: 1 },
+        cxTip: `Read: ${lean} · the next week ${move > 0 ? "+" : ""}${move.toFixed(1)}% · ${right ? "went its way" : "went the other way"}` });
+    }
+    if (marks.length) series.push({ type: "scatter", name: "Read’s calls", xAxisIndex: pi, yAxisIndex: pi, data: marks,
+      symbol: "triangle", symbolSize: 10, z: 5,
+      tooltip: { trigger: "item", formatter: (pt) => (pt.data && pt.data.cxTip) || "" } });
+  }
   panes.forEach((p, i) => {
     if (p === "vol") {
       series.push({ type: "bar", name: "Volume", xAxisIndex: i, yAxisIndex: i,
@@ -749,7 +796,7 @@ function cxNewsHTML(list, title, compact = false, empty = "") {
   const rows = (list || []).map((h) => {
     const link = cxSafeLink(h.link);
     if (!link) return "";
-    return `<li class="cx-news-i"><a href="${escapeAttr(link)}" target="_blank" rel="noopener noreferrer">${cxEsc(h.title)}</a>
+    return `<li class="cx-news-i"><a href="${safeHref(link)}" target="_blank" rel="noopener noreferrer">${cxEsc(h.title)}</a>
       <span class="cx-news-m">${cxEsc(h.source)}${h.epoch ? ` · ${cxAgo(h.epoch)}` : ""}</span></li>`;
   }).join("");
   if (!rows) return empty ? `<div class="card cx-news"><h3 class="cx-h3">${cxEsc(title)}</h3><p class="cx-note">${cxEsc(empty)}</p></div>` : "";

@@ -931,6 +931,12 @@ PRUNABLE_CACHE_PREFIXES = (
     # Football Zebras' weekly assignments post (engine/nflrefs): six hours,
     # one small file a week.
     "fz_assignments_",
+    # The crypto page's feeds (engine/sources/coins, cryptonews; 2026-12-15): CoinGecko's market list, totals,
+    # trending list and daily closes, CoinPaprika's list, Coinbase's products and candles, the Fear & Greed Index,
+    # the crypto press's headlines. Minutes to hours old when read, keyless refetch, and crypto_build keeps its own
+    # store of every candle it has read (data/crypto/daily), so nothing here is the only copy of anything.
+    "cg_markets_", "cg_global", "cg_trending", "cg_daily_", "cp_tickers", "cb_products", "cb_daily_", "fng",
+    "news_crypto_",
 )
 
 #: DELIBERATELY KEPT, each for a reason that costs something to ignore.

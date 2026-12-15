@@ -274,18 +274,34 @@ def complete(rows: list, now: float) -> list:
 
 
 # --- the read's record, worked out once a day ----------------------------------------------------------------------
-def record_for(stores: dict, kinds: dict, now: float) -> dict:
+#: Weekly calls a coin's chart marks: half a year of them.
+CALLS_SHOWN = 26
+
+
+def record_for(stores: dict, kinds: dict, now: float) -> tuple:
+    """(the read's record over every coin, {coin: its own calls}), worked out once a day and kept between runs."""
     key_src = sorted((cid, (s.get("rows") or [[0]])[-1][0], len(s.get("rows") or []))
                      for cid, s in stores.items() if kinds.get(cid) == "coin")
     key = hashlib.sha1(json.dumps([_today(now), key_src]).encode()).hexdigest()
     old = _load(RECORD_PATH, {})
-    if old.get("key") == key and old.get("record"):
-        return old["record"]
+    if old.get("key") == key and old.get("record") and isinstance(old.get("calls"), dict):
+        return old["record"], old["calls"]
     by_coin = {cid: R.samples(complete(s["rows"], now)) for cid, s in stores.items() if kinds.get(cid) == "coin"}
     rec = R.record(by_coin)
     rec["built_at"] = int(now)
-    _write(RECORD_PATH, {"key": key, "record": rec})
-    return rec
+    calls = {cid: coin_calls(samples) for cid, samples in by_coin.items()}
+    _write(RECORD_PATH, {"key": key, "record": rec, "calls": calls})
+    return rec, calls
+
+
+def coin_calls(samples: list) -> dict:
+    """One coin's own record: every weekly call with a direction, how many went its way, and the last half-year of
+    them to mark on its chart — [day, "up"/"down", the week's move in percent, right]."""
+    made = [(day, lean, move) for day, lean, _strong, move, _inside in samples if lean != "mixed" and move != 0]
+    right = sum(1 for _day, lean, move in made if (move > 0) == (lean == "up"))
+    shown = [[day * C.DAY, lean, round(move * 100, 2), (move > 0) == (lean == "up")]
+             for day, lean, move in made[-CALLS_SHOWN:]]
+    return {"n": len(made), "right": right, "calls": shown}
 
 
 # --- the files -----------------------------------------------------------------------------------------------------
@@ -350,7 +366,10 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
             r = R.read(complete(rows, now))
             if r:
                 reads[c["id"]] = r
-    record = record_for(stores, kinds, now) if stores else {"calls": 0}
+    record, calls = record_for(stores, kinds, now) if stores else ({"calls": 0}, {})
+    for cid, r in reads.items():
+        if (calls.get(cid) or {}).get("n"):
+            r["history"] = calls[cid]
     N.tag_coins(side.get("news") or [], coins)
     _write(STATE_PATH, state, compact=False)
     g = side.get("global") or {}
