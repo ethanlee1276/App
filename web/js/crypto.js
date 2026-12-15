@@ -1013,7 +1013,10 @@ function cxScreen(rows) {
 /* COMPARE (free): up to four coins as one line each, rebased to 100 where the span starts, from their own daily
    closes; beside the chart each one's return, volatility and worst fall over the span, and how closely each pair
    moved (the correlation of their daily moves on the same days). */
-const CX_CMP_RANGES = { "1M": 30, "3M": 90, "6M": 182, "1Y": 365, "2Y": 730 };
+const CX_CMP_RANGES = { "1M": 30, "3M": 90, "6M": 182, "1Y": 365, "2Y": 730, "4Y": 1461, ALL: 0 };
+/* Past two years Compare reads each coin's weekly closes, which reach back to its start (the daily ones stop at two
+   years); ALL runs from the first week every coin picked holds. */
+const CX_CMP_WEEKLY = new Set(["4Y", "ALL"]);
 const CX_CMP_COLORS = ["#f2a93b", "#5aa9e6", "#c879e0", "#4fc1b0"];
 
 function cxCompareHTML(d) {
@@ -1027,25 +1030,27 @@ function cxCompareHTML(d) {
         class="cx-rng${CX.cmpRange === r ? " on" : ""}" data-cx-cmp-range="${r}" aria-pressed="${CX.cmpRange === r}">${r}</button>`).join("")}</div></div>
     <div class="card cx-cmp-card"><div class="cx-cmp-chart" data-cx-cmp-box><div class="cx-chart-wait">Loading the coins…</div></div>
       <div data-cx-cmp-stats></div></div>
-    <p class="cx-note cx-sig-foot">Each line starts at 100 where the span starts: 150 is half as much again, 50 is half gone. From each coin’s own daily closes — what happened, not what will.</p></div>`;
+    <p class="cx-note cx-sig-foot" data-cx-cmp-note>Each line starts at 100 where the span starts: 150 is half as much again, 50 is half gone. From each coin’s own daily closes — what happened, not what will.</p></div>`;
 }
 
-/* The numbers behind Compare, from each coin's daily rows ([t, o, h, l, c, v]) over the last `days` days they all
-   share: the lines rebased to 100, each coin's return, volatility (a 365-day year) and worst fall, and each pair's
-   correlation over the days both hold. Pure, so the page and the test read the same arithmetic. */
-function cxCompareStats(list, days) {
+/* The numbers behind Compare, from each coin's rows ([t, o, h, l, c, v]) over the last `days` days they all share
+   (0: from the first step every coin holds): the lines rebased to 100, each coin's return, volatility (a year of 365
+   days, or 52 weeks) and worst fall, and each pair's correlation over the steps both hold. `step` is the rows' own:
+   1 for daily rows, 7 for weekly ones. Pure, so the page and the test read the same arithmetic. */
+function cxCompareStats(list, days, step = 1) {
   const usable = list.filter((x) => (x.rows || []).length > 1);
   if (!usable.length) return { lines: [], stats: [], corr: [] };
-  const DAY = 86400;
+  const DAY = 86400 * step;
   const end = Math.min(...usable.map((x) => Math.floor(x.rows[x.rows.length - 1][0] / DAY)));
-  const start = end - days;
+  const start = days > 0 ? end - Math.ceil(days / step) : Math.max(...usable.map((x) => Math.floor(x.rows[0][0] / DAY)));
   const cut = usable.map((x) => {
-    const by = new Map();
+    // Each step's close, and the row's own date (a week's Monday, not the step's start on the calendar).
+    const by = new Map(), when = new Map();
     for (const r of x.rows) {
       const day = Math.floor(r[0] / DAY);
-      if (day >= start && day <= end && r[4] > 0) by.set(day, r[4]);
+      if (day >= start && day <= end && r[4] > 0) { by.set(day, r[4]); when.set(day, r[0]); }
     }
-    return { id: x.id, name: x.name, by, days: [...by.keys()].sort((a, b) => a - b) };
+    return { id: x.id, name: x.name, by, when, days: [...by.keys()].sort((a, b) => a - b) };
   }).filter((x) => x.days.length > 1);
   const rets = (x) => {
     const m = new Map();
@@ -1055,7 +1060,7 @@ function cxCompareStats(list, days) {
   const lines = [], stats = [], moves = [];
   for (const x of cut) {
     const first = x.by.get(x.days[0]), last = x.by.get(x.days[x.days.length - 1]);
-    lines.push({ id: x.id, name: x.name, pts: x.days.map((day) => [day * DAY, (x.by.get(day) / first) * 100]) });
+    lines.push({ id: x.id, name: x.name, pts: x.days.map((day) => [x.when.get(day), (x.by.get(day) / first) * 100]) });
     const r = rets(x), xs = [...r.values()];
     const m = xs.reduce((a, v) => a + v, 0) / (xs.length || 1);
     const sd = xs.length > 1 ? Math.sqrt(xs.reduce((a, v) => a + (v - m) ** 2, 0) / (xs.length - 1)) : null;
@@ -1065,7 +1070,7 @@ function cxCompareStats(list, days) {
       if (v > peak) peak = v;
       fall = Math.min(fall, v / peak - 1);
     }
-    stats.push({ id: x.id, name: x.name, ret: (last / first - 1) * 100, vol: sd == null ? null : sd * Math.sqrt(365) * 100,
+    stats.push({ id: x.id, name: x.name, ret: (last / first - 1) * 100, vol: sd == null ? null : sd * Math.sqrt(365 / step) * 100,
       fall: fall * 100 });
     moves.push(r);
   }
@@ -1081,7 +1086,8 @@ function cxCompareStats(list, days) {
       corr.push([i, j, va > 0 && vb > 0 ? cov / Math.sqrt(va * vb) : null]);
     }
   }
-  return { lines, stats, corr };
+  // Where the lines start: the latest of their first points (for ALL, the week every coin holds).
+  return { lines, stats, corr, step, from: lines.length ? Math.max(...lines.map((l) => l.pts[0][0])) : null };
 }
 
 function cxCompareStatsHTML(res) {
@@ -1094,7 +1100,7 @@ function cxCompareStatsHTML(res) {
     <b>${cxSigned(r, 2)}</b></span>`).join(" ");
   return `<div class="cx-rec-wrap"><table class="cx-rec-t"><thead><tr><th scope="col">Coin</th><th scope="col">Return</th>
     <th scope="col">Volatility</th><th scope="col">Worst fall</th></tr></thead><tbody>${rows}</tbody></table></div>
-    ${pairs ? `<p class="cx-note">How closely their daily moves went together (1 in step, 0 no tie): ${pairs}</p>` : ""}`;
+    ${pairs ? `<p class="cx-note">How closely their ${res.step === 7 ? "weekly" : "daily"} moves went together (1 in step, 0 no tie): ${pairs}</p>` : ""}`;
 }
 
 async function cxDrawCompare(table, d) {
@@ -1109,8 +1115,17 @@ async function cxDrawCompare(table, d) {
     } catch (e) { /* that coin is left out below */ }
   }));
   if (!box.isConnected) return;                    // the reader moved on while the files loaded
-  const list = ids.map((id) => ({ id, name: (byId.get(id) || {}).name || id, rows: ((CX.file[id] || {}).doc || {}).daily || [] }));
-  const res = cxCompareStats(list, CX_CMP_RANGES[CX.cmpRange] || 365);
+  const weekly = CX_CMP_WEEKLY.has(CX.cmpRange);
+  const list = ids.map((id) => ({ id, name: (byId.get(id) || {}).name || id, rows: ((CX.file[id] || {}).doc || {})[weekly ? "weekly" : "daily"] || [] }));
+  const span = CX_CMP_RANGES[CX.cmpRange];
+  const res = cxCompareStats(list, span == null ? 365 : span, weekly ? 7 : 1);
+  const note = table.querySelector("[data-cx-cmp-note]");
+  if (note) {
+    const since = res.from ? ` (${new Date(res.from * 1000).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" })})` : "";
+    note.textContent = weekly
+      ? `${CX.cmpRange === "ALL" ? `Each line starts at 100 in the first week every coin here holds${since}: a younger coin holds the others’ start back` : "Each line starts at 100 four years back, or in a younger coin’s first week"}. From each coin’s weekly closes, on a log scale: the same step up or down is the same move in percent. What happened, not what will.`
+      : "Each line starts at 100 where the span starts: 150 is half as much again, 50 is half gone. From each coin’s own daily closes — what happened, not what will.";
+  }
   if (statsBox) statsBox.innerHTML = cxCompareStatsHTML(res);
   if (!res.lines.length) { box.innerHTML = `<div class="cx-chart-wait">Pick a coin with a chart to compare.</div>`; return; }
   const ec = typeof loadECharts === "function" ? await loadECharts() : null;
@@ -1129,7 +1144,11 @@ async function cxDrawCompare(table, d) {
       textStyle: { color: tok("--text", "#e6dccb"), fontSize: 12 },
       valueFormatter: (v) => (v == null ? "—" : Number(v).toFixed(1)) },
     xAxis: { type: "time", axisLine: { lineStyle: { color: grid } }, axisLabel: { color: mute, hideOverlap: true } },
-    yAxis: { type: "value", scale: true, position: "right", splitLine: { lineStyle: { color: grid } }, axisLabel: { color: mute } },
+    // Years of weekly closes run from a halving to a hundredfold: a log axis keeps both readable.
+    yAxis: weekly ? { type: "log", logBase: 10, position: "right", min: (v) => v.min / 1.1, max: (v) => v.max * 1.1,
+      splitLine: { lineStyle: { color: grid } }, axisLabel: { color: mute, formatter: (v) => Number(v.toPrecision(3)).toLocaleString("en-US") } }
+      : { type: "value", scale: true, position: "right", splitLine: { lineStyle: { color: grid } }, axisLabel: { color: mute } },
+    dataZoom: [{ type: "inside", minValueSpan: 7 * 86400 * 1000 * 4 }],
     series: res.lines.map((l) => ({ type: "line", name: l.name, showSymbol: false, data: l.pts.map(([t, v]) => [t * 1000, v]),
       lineStyle: { width: 1.8, color: CX_CMP_COLORS[Math.max(0, ids.indexOf(l.id))] },
       itemStyle: { color: CX_CMP_COLORS[Math.max(0, ids.indexOf(l.id))] } })),

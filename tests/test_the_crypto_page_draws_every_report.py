@@ -744,6 +744,46 @@ process.stdout.write(JSON.stringify({{ first, later, plain, own, forced, moves, 
     assert got["rowsHTML"].count('data-cx-tick="') == 4 and got["phone"].count('data-cx-tick="') == 2
 
 
+def test_compare_reaches_back_through_each_coins_weekly_closes():
+    """Compare past two years (the owner: "see the history with all coins"): 4Y and ALL read each coin's weekly closes,
+    which reach back to its start; ALL starts every line in the first week all the coins picked hold, at 100; the
+    volatility is a year's of weeks (365/7 of them, as the daily one is 365 days), the pairs' tie is over weekly moves
+    and says so; the daily spans are unchanged."""
+    if not shutil.which("node"):
+        return
+    monday = 1437350400                                              # 20 July 2015, a Monday
+    wk = 7 * DAY
+    a = [[monday + k * wk, 1, 1, 1, 100.0 * math.exp(0.02 * (1 if k % 2 else -1) + 0.004 * k), 1] for k in range(300)]
+    b = [[monday + k * wk, 1, 1, 1, 50.0 * math.exp(0.01 * (k % 3)), 1] for k in range(100, 300)]
+    got = _run(f"""const a = {json.dumps(a)}, b = {json.dumps(b)};
+const list = [{{ id: "a", name: "Alpha", rows: a }}, {{ id: "b", name: "Beta <i>", rows: b }}];
+const all = cxCompareStats(list, 0, 7), four = cxCompareStats(list, 1461, 7), daily = cxCompareStats(list, 365);
+CX.cmp = ["a", "b"]; CX.cmpRange = "ALL";
+process.stdout.write(JSON.stringify({{ all, four: four.lines.map((l) => [l.id, l.pts[0][0], l.pts.length]),
+  html: cxCompareStatsHTML(all), dailyHTML: cxCompareStatsHTML(daily), bar: cxCompareHTML({{ coins: [] }}) }}));""")
+    res = got["all"]
+    first_b = b[0][0]
+    # ALL: both lines start in Beta's first week, at 100, and run to the last week both hold.
+    assert [ln["pts"][0] for ln in res["lines"]] == [[first_b, 100], [first_b, 100]], [ln["pts"][0] for ln in res["lines"]]
+    assert [len(ln["pts"]) for ln in res["lines"]] == [200, 200] and res["step"] == 7 and res["from"] == first_b
+    # Alpha's weekly log moves alternate ±0.04 around 0.004: a year of weeks' volatility, not a 365-day one.
+    import statistics
+    closes = [r[4] for r in a[100:]]
+    moves = [math.log(y / x) for x, y in zip(closes, closes[1:])]
+    want = statistics.stdev(moves) * math.sqrt(365 / 7) * 100
+    alpha = next(x for x in res["stats"] if x["id"] == "a")
+    assert abs(alpha["vol"] - want) < 1e-6, (alpha["vol"], want)
+    assert abs(alpha["ret"] - (closes[-1] / closes[0] - 1) * 100) < 1e-9
+    assert res["corr"] and res["corr"][0][2] is not None
+    # 4Y: 1,461 days back is 209 weeks, both ends counted as the daily spans count theirs — Alpha from week 90 (210
+    # closes), Beta from its own first week.
+    assert got["four"] == [["a", a[90][0], 210], ["b", first_b, 200]], got["four"]
+    _clean(got["html"], "compare weekly")
+    assert "How closely their weekly moves went together" in got["html"] and "Beta &lt;i&gt;" in got["html"]
+    assert "How closely their daily moves" in got["dailyHTML"] or "weekly" not in got["dailyHTML"]
+    assert 'data-cx-cmp-range="4Y"' in got["bar"] and 'data-cx-cmp-range="ALL"' in got["bar"] and "data-cx-cmp-note" in got["bar"]
+
+
 def test_bitcoins_halving_cycles_line_up_from_each_halving_week():
     """Bitcoin's halving cycles side by side (the long view): each cycle's weekly closes from the week its halving fell
     in, as a multiple of that week's close, against the days since; a cycle ends where the next one's week begins; a
