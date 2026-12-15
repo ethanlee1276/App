@@ -177,6 +177,9 @@ CX.net = "Ethereum"; out.eth = ids(cxScreen(CX.board.coins)); CX.net = "";
 CX.sector = "Memes"; out.memes = ids(cxScreen(CX.board.coins)); CX.sector = "";
 CX.cap = "mid"; out.mid = ids(cxScreen(CX.board.coins)); CX.cap = "";
 CX.techf = "Strongly bearish"; out.bear = ids(cxScreen(CX.board.coins)); CX.techf = "";
+CX.sig = "overbought"; out.hot = ids(cxScreen(CX.board.coins)); CX.sig = "oversold"; out.cold = ids(cxScreen(CX.board.coins));
+CX.sig = "weekdown"; out.wkdown = ids(cxScreen(CX.board.coins)); CX.sig = "";
+out.screen = cxScreenHTML(CX.board); out.freeScreen = cxScreenHTML({{ coins: CX.board.coins, reads: {{}} }});
 CX.sort = {{ key: "rsi", dir: -1 }}; out.byRsi = ids(cxRows(CX.board));
 CX.sort = {{ key: "o7", dir: -1 }}; out.byWeek = ids(cxRows(CX.board));
 CX.sort = {{ key: "tech_r", dir: -1 }}; out.byTech = ids(cxRows(CX.board));
@@ -189,6 +192,9 @@ process.stdout.write(JSON.stringify(out));
 """
     got = _run(calls)
     assert got["eth"] == ["a", "c"] and got["memes"] == ["b", "c"] and got["mid"] == ["b"] and got["bear"] == ["b"]
+    # The members' signal filters read the compact reads; a free reader's list has no Signals filter at all.
+    assert got["hot"] == ["a"] and got["cold"] == ["b"] and got["wkdown"] == ["b"]
+    assert 'data-cx-sel="sig"' in got["screen"] and 'data-cx-sel="sig"' not in got["freeScreen"]
     assert got["byRsi"] == ["a", "c", "b"] and got["byWeek"] == ["a", "c", "b"] and got["byTech"] == ["a", "c", "b"]
     _clean(got["table"], "table")
     assert "Strongly bearish" in got["table"] and '<span class="cx-up">56%</span>' in got["table"]

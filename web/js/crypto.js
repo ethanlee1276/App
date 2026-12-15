@@ -251,7 +251,7 @@ const CX = {
   ind: { ma: true, bb: false, vol: true, rsi: true, macd: false, calls: true, hma: false, w200: true, band: false },
   chart: null, polled: 0,
   // The screener (the owner: "look at TradingView ... how those lists work"): which columns, and the filters.
-  view: "overview", net: "", sector: "", cap: "", techf: "",
+  view: "overview", net: "", sector: "", cap: "", techf: "", sig: "",
   // The chart's candles (D daily, W weekly) and scale; the members' reads and reports; the search index.
   interval: "D", log: false, deep: null, index: null,
 };
@@ -609,8 +609,24 @@ function cxScreen(rows) {
     out = out.filter((c) => c.mcap != null && c.mcap >= lo && c.mcap < hi);
   }
   if (CX.techf) out = out.filter((c) => c.tech === CX.techf);
+  if (CX.sig && CX_SIGNALS[CX.sig]) {
+    const reads = (CX.board && CX.board.reads) || {};
+    out = out.filter((c) => reads[c.id] && CX_SIGNALS[CX.sig][1](reads[c.id]));
+  }
   return out;
 }
+
+/* The members' signal filters, over the compact reads the list page carries: [label, test]. */
+const CX_SIGNALS = {
+  overbought: ["Overbought (RSI 70+)", (r) => r.rsi != null && r.rsi >= 70],
+  oversold: ["Oversold (RSI 30 or under)", (r) => r.rsi != null && r.rsi <= 30],
+  above200: ["Above the 200-day", (r) => r.above_200 === true],
+  below200: ["Below the 200-day", (r) => r.above_200 === false],
+  weekup: ["Week leans higher", (r) => r.o7 === "up"],
+  weekdown: ["Week leans lower", (r) => r.o7 === "down"],
+  strongup: ["Strong uptrend", (r) => r.lean === "up" && r.strong],
+  strongdown: ["Strong downtrend", (r) => r.lean === "down" && r.strong],
+};
 
 /* The screener's row: which columns, and the filters. Networks and sectors are CoinGecko's own categories, as many as
    the build has heard back about (d.categories: [label, "network" or "sector", how many listed coins are in it]). */
@@ -629,6 +645,8 @@ function cxScreenHTML(d) {
     ${secs.length ? sel("sector", "Sector", opt("", "Any sector", !CX.sector) + secs.map(([l, , n]) => opt(l, `${l} (${n})`, CX.sector === l)).join("")) : ""}
     ${sel("cap", "Market cap", opt("", "Any size", !CX.cap) + Object.entries(CX_CAPS).map(([k, v]) => opt(k, v[2], CX.cap === k)).join(""))}
     ${sel("techf", "Technicals", opt("", "Any rating", !CX.techf) + techs.map((t) => opt(t, t, CX.techf === t)).join(""))}
+    ${Object.keys(d.reads || {}).length ? sel("sig", "Signals", opt("", "Any signal", !CX.sig)
+      + Object.entries(CX_SIGNALS).map(([k, [l]]) => opt(k, l, CX.sig === k)).join("")) : ""}
   </div>`;
 }
 

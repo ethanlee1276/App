@@ -1397,3 +1397,5 @@ possible ... the most advanced crypto guide and tool possible".
 * The market's mood, at the top of Signals for everyone: the Fear & Greed index today against a day, a week, a month
   and a year ago, each with the feed's own label, and the year as one line between the fear and greed marks. The
   build now keeps a year and a bit of the index (Alternative.me's daily readings, one a day, compact on the board).
+* The screener's Signals filter, for members: overbought (RSI 70+), oversold (30 or under), above or below the
+  200-day, the week leaning higher or lower, strong up- or downtrends — over the reads the list already carries.
