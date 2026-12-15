@@ -83,8 +83,10 @@ def _row(player, p, odds, market="receptions", side="OVER", line=3.5):
 
 
 def test_on_a_reports_card_it_goes_behind_the_other_bets():
+    # The back's pick is his carries: a college rushing-yards over goes behind as well since 15 December
+    # (gameparlays.RECORD_OFF_LEGS; tests/test_the_weak_legs_ride_no_ticket.py).
     rows = [_row("Volume Arm", 0.68, -230, market="pass_att", line=32.5), _row("Wideout", 0.66, -200),
-            _row("Lead Back", 0.65, -200, market="rush_yds", line=55.5), _row("Tight End", 0.64, -190),
+            _row("Lead Back", 0.65, -200, market="rush_att", line=14.5), _row("Tight End", 0.64, -190),
             _row("Slot", 0.63, -180)]
     for sport in ("nfl", "cfb"):
         c = SimpleNamespace(result={"likely_board": {"rows": rows}}, teams=("NYG", "WAS"), featured=False, sport=sport)

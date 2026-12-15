@@ -40,7 +40,8 @@ def test_an_nba_steals_under_is_kept_off_and_nothing_else_new_is():
     for side in ("UNDER", "Under", "under", "NO"):
         leg = {"market": "stl", "side": side, "line": 1.5}
         assert GP.record_off_leg("nba", leg) and GP.off_parlays("nba", leg) == "record_off", side
-    for m, s in (("stl", "OVER"), ("blk", "UNDER"), ("ast", "UNDER"), ("reb", "OVER"), ("stl_blk", "UNDER")):
+    # A blocks under joined on 15 December (tests/test_the_weak_legs_ride_no_ticket.py).
+    for m, s in (("stl", "OVER"), ("blk", "OVER"), ("ast", "UNDER"), ("reb", "OVER"), ("stl_blk", "UNDER")):
         assert not GP.record_off_leg("nba", {"market": m, "side": s, "line": 1.5}), (m, s)
     for league in ("cbb", "wnba", "nhl"):
         assert not GP.record_off_leg(league, {"market": "stl", "side": "UNDER", "line": 1.5}), league

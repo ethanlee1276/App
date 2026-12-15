@@ -568,7 +568,23 @@ def one_play_leg(sport: str, leg: dict) -> bool:
 #: ticket kind hit 266 of 411 (64.7%) where we said about 66%, 109 of 173 (63.0%) on the three-leg tickets: the
 #: weakest of the frequent NBA legs, where rebounds hit 66.5% and assists 71.1%. As report picks the steals unders went
 #: 144-75 (-0.78u), and on the Most Likely book 379-175 (+2.08u at 0.1u a pick): the single stays on the board.
-RECORD_OFF_LEGS = {"nba": (("reb_ast", "UNDER"), ("stl", "UNDER"))}
+#: …AND THE OTHER WEAK LEGS (15 December 2026; shown the legs that hit furthest under what we said, the owner: "Yes to
+#: the weak legs"). Each market's legs across every ticket kind on the public record (read 15 December), hit against
+#: what we said, and each side's report picks (the tickets are made of them, so their sides are the legs' sides):
+#:   hockey shots on goal 397 of 632 (62.8%, said 66.0%): overs 197-103 as report picks (-0.35u), unders 25-16
+#:     (-0.12u), both off; goals 174 of 297 (58.6%, said 61.2%), every one an under (67-33, -0.41u);
+#:   the NFL's passing touchdowns 26 of 48 (54.2%, said 62.9%): unders 7-5, overs 4-3, both off;
+#:   college football's rushing yards 83 of 142 (58.5%, said 64.4%), overs 38-20, and passing yards 58 of 98 (59.2%,
+#:     said 64.6%), overs 21-15 (-0.56u): the overs off; the rushing unders (11-5, +0.76u on Most Likely) stay;
+#:   the NBA's blocks 64 of 101 (63.4%, said 65.5%), unders 47-26 (-0.33u) off, the overs (31-11 on Most Likely,
+#:     +2.21u) staying; its threes 58 of 94 (61.7%, said 63.5%), overs 31-18 (-0.24u) off; the unders, 27-18 (-0.32u)
+#:     as report picks and 240-131 (+3.07u) on Most Likely, the side that wins on the book as the blocks overs do, stay
+#:     (the owner asked for threes on the reports, 14 December, and was told the unders win).
+#: Each goes behind the player's other picks on a report's card as well, so a pick that can ride takes his seat.
+RECORD_OFF_LEGS = {"nba": (("reb_ast", "UNDER"), ("stl", "UNDER"), ("blk", "UNDER"), ("fg3m", "OVER")),
+                   "nhl": (("sog", "OVER"), ("sog", "UNDER"), ("goals", "UNDER")),
+                   "nfl": (("pass_td", "OVER"), ("pass_td", "UNDER")),
+                   "cfb": (("rush_yds", "OVER"), ("pass_yds", "OVER"))}
 
 
 def record_off_leg(sport: str, leg: dict) -> bool:
@@ -753,7 +769,7 @@ OFF_PARLAY_WORDS = {"qb_rush_over": "a quarterback's rushing over that leans on 
                     "new_qb": "a pass catcher behind a new starting quarterback with too few passes to rate",
                     "one_play": "a prop one play settles (over 1.5 rebounds, over 0.5 threes, under 0.5 blocks)",
                     "qb_volume_over": "a quarterback's pass-attempt over",
-                    "record_off": "a leg the record keeps off the tickets (an NBA under on rebounds plus assists, or on steals)"}
+                    "record_off": "a leg the record keeps off the tickets (an NBA under on rebounds plus assists, or on steals or blocks; NBA threes overs; hockey shots on goal and goals unders; NFL passing touchdowns; college rushing and passing yards overs)"}
 
 
 def _lead_carry(reads: dict | None) -> dict:

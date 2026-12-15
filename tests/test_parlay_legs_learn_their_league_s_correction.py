@@ -151,7 +151,9 @@ def test_the_legs_are_corrected_before_their_floor():
     keep = (T.likely_legs, T.edge_legs, GP.pool_legs, GP.priced_legs, LF.w_for)
     hot = {"player": "Hot Leg", "team": "DET", "market": "receptions", "side": "Over", "line": 3.5, "p": 0.66,
            "fair": 0.50, "pool": "likely"}
-    sure = {"player": "Sure Leg", "team": "DET", "market": "rush_yds", "side": "Over", "line": 40.5, "p": 0.80,
+    # A receiving-yards over: a college rushing-yards over rides no ticket since 15 December
+    # (gameparlays.RECORD_OFF_LEGS; tests/test_the_weak_legs_ride_no_ticket.py).
+    sure = {"player": "Sure Leg", "team": "DET", "market": "rec_yds", "side": "Over", "line": 40.5, "p": 0.80,
             "fair": 0.76, "pool": "likely"}
     # The pull alone: since step AAM a football leg is also held to the book's own chance
     # (gameparlays.book_capped), its own test's (tests/test_the_parlay_legs_need_the_book_to_agree.py).
@@ -227,8 +229,8 @@ def test_the_shift_moves_a_leg_before_its_floor_and_the_ticket_keeps_it():
     keep = (T.likely_legs, T.edge_legs, GP.pool_legs, GP.priced_legs, LF.w_for, LF.shift_for)
     legs = [{"player": "Even", "team": "DET", "market": "receptions", "side": "Over", "line": 3.5, "p": 0.66,
              "fair": 0.66, "pool": "likely"},
-            {"player": "Sure", "team": "DET", "market": "rush_yds", "side": "Over", "line": 40.5, "p": 0.80,
-             "fair": 0.78, "pool": "likely"}]
+            {"player": "Sure", "team": "DET", "market": "rec_yds", "side": "Over", "line": 40.5, "p": 0.80,
+             "fair": 0.78, "pool": "likely"}]                # rec_yds: see the "Sure Leg" above
     try:
         T.likely_legs = lambda board, sport, now=None: [dict(x) for x in legs]
         T.edge_legs = GP.pool_legs = GP.priced_legs = lambda board, sport, now=None: []

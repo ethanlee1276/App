@@ -75,9 +75,12 @@ def test_in_football_a_touchdown_scorer_is_no_stat_leg():
         assert legs and not _markets(legs) & {"anytime_td", "first_td"}, (sport, _markets(legs))
     assert GP.SCORERS_APART == ("nfl", "cfb") == GP.OFF_PARLAY_SPORTS
     assert GP._TD == ("anytime_td", "first_td", "anytime_scorer")
-    # A quarterback's passing touchdowns are a stat, not a scorer.
+    # A quarterback's passing touchdowns are a stat, not a scorer. The NFL's ride no ticket since 15 December
+    # on their record (gameparlays.RECORD_OFF_LEGS; tests/test_the_weak_legs_ride_no_ticket.py): that rule,
+    # not this one, so college football's still ride.
     qb = EG._ml("Jayden Daniels", "WAS", "QB", "pass_td", "Over", 0.5, 0.71, -230, "Passing TDs")
-    assert "pass_td" in _markets(GP.legs_for(_board(qb), "nfl"))
+    assert "pass_td" in _markets(GP.legs_for(_board(qb), "cfb"))
+    assert GP.off_parlays("nfl", {"market": "pass_td", "side": "OVER", "line": 0.5}) == "record_off"
 
 
 def test_a_game_line_is_no_stat_leg_in_any_league():
