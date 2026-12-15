@@ -87,6 +87,7 @@ def test_bitcoins_history_is_said_of_bitcoin_only():
                  "far above it, where its cycle tops have come"):
         assert said in btc and said not in alt, said
     assert "the high came 526 and 547 days after the halving" in btc
+    assert "this cycle’s highest close so far came on day 534" in btc
     assert "Mayer multiple 2.60" in alt and "higher than on 97% of the days held" in alt
     assert "Above the bull-market support band" in alt
 

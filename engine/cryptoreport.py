@@ -142,8 +142,11 @@ def _cycle_lines(coin_id: str, cyc: dict | None) -> list:
     hv = cyc.get("halving")
     if hv:
         done = [c for c in hv.get("cycles") or [] if c.get("done")]
+        now = next((c for c in hv.get("cycles") or [] if not c.get("done")), None)
         past = " and ".join(f"{c['days']}" for c in done)
         tail = f"; in the cycles held, the high came {past} days after the halving" if done else ""
+        if now:
+            tail += f"; this cycle’s highest close so far came on day {now['days']}"
         out.append(f"Day {hv['since_days']} since the {_date(hv['last'])} halving{tail}.")
     pc = cyc.get("pi_cycle")
     if btc and pc and pc.get("crossed"):
