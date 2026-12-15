@@ -1273,3 +1273,41 @@ owner's grants each carry an end date; the comp list (QB_COMP_EMAILS) is the own
   member out of the server, and its members' channel posts the Pick of the Day (free since 30 October), the day's
   counts and long shots that already cashed, so nothing paid leaks there; removing lapsed members needs a Discord
   bot with the server's role permissions.
+* Later the same morning, `2ed40487`: the gate caught `report()` counting each member's redeemed codes and printing
+  only the last end date; the count is gone, the read unchanged. Gate 1332 green (21,925 + 1,655 browser), pushed
+  15:29:11Z.
+
+### 15 December, afternoon: the crypto market page
+
+The owner: "something kind of like how Coinbase looks, where you can go through and see the top coins at the market
+and look at cap space ... include crypto news ... indicators and shit on the charts automatically there, so users can
+go look and have a general idea of where a coin might be heading and what direction".
+
+* A Crypto page (menu: Crypto, after Sim Games; Rocket Radar keeps its tile and is a tab inside the page). The market:
+  the top 100 coins by market cap, sortable and searchable, with price, 1h/24h/7d moves, market cap, a day's volume
+  and a seven-day line; tabs for top gainers, top losers, CoinGecko's trending list and a watchlist kept on the
+  reader's device; the whole market's cap, volume and Bitcoin and Ether dominance; the Fear & Greed Index. A coin's
+  page: its chart (1D 1W 1M 3M 1Y ALL) with moving averages 20/50/200, Bollinger bands, volume, RSI and MACD drawn on
+  it, today's range, supply, all-time high and low, and the headlines that name it. News: the crypto press's own
+  feeds, headlines and links only (the league news's rules).
+* The data (crypto_build.py, every five minutes on its own launcher thread): CoinGecko's market list (CoinPaprika's
+  when CoinGecko turns the box away), Coinbase's daily candles where Coinbase lists the coin (CoinGecko's daily
+  closes otherwise, drawn as a line: no invented open, high or low), Alternative.me's index, six publisher feeds.
+  Candles are kept per coin and only the days that can change are asked for again, a dozen coins a run. Not one of
+  these hosts is reachable from the session that built this, so every parser is tested on the feeds' documented
+  shapes; the first box run is where they meet the real answers, and crypto.json's `errors` says what any source
+  answered.
+* The direction read (engine/cryptoread): six textbook signals on the last daily close — price against its 200- and
+  20-day averages, the 50-day against the 200-day, the MACD histogram, RSI over 50, the month's move — how many
+  agree, which way, and why in words; a week-ahead range (one standard deviation of the last 30 days' moves); the
+  30- and 90-day highs and lows. None for a dollar coin or a wrapped one. Its record is measured on every coin's
+  history a week at a time, using only the candles up to each day, against the best fixed guess on the same weeks
+  ("up" every week or "down" every week), with the margin worked out across weeks because coins move together. On
+  coins that drift nowhere it says "within noise" (tested), and it is drawn on the page whatever it says.
+* Members' only: the read, as the radar's coins are (gate.PAID_KEYS_BY_FILE `crypto.json: reads`); the list, the
+  charts, the news and the read's record are facts and free in the file. The page itself sits behind the plans like
+  the radar (not in WALL_OPEN); opening it to free readers is one line. The store apps skip it, as they skip the radar.
+* The chart's indicators are computed in the browser from the same candles and held to the engine's numbers to nine
+  significant figures by tests/test_the_crypto_page_reads_the_charts_honestly.py (10 tests; node runs the page's own
+  functions). Pins that named every page moved with it: the drawer's first tier (Crypto after Sim Games), the store
+  app's skipped pages, the early-return pages that write their own address (six), the phone sheet's Research group.
