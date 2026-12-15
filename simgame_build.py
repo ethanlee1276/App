@@ -319,10 +319,17 @@ def tier_of(why: str, to_start) -> int:
 
 def order(rows) -> list:
     """The pass's games to play, in the order it plays them: ``rows`` are (tier, start, built_at, i, why), tiers 0
-    and 1 soonest first, tier 2 oldest file first, tier 3 soonest first, each in the board's order on a tie."""
+    and 1 soonest first, tier 2 oldest file first, tier 3 soonest first, each in the board's order on a tie.
+
+    A GAME PLAYED AGAIN FOR A MAN RULED OUT SINCE ITS FILE (why "out") GOES FIRST OF ALL (15 December 2026). The
+    heartbeat's live check read "The nba sims still play a man ruled out (outs 2, left 2, kept 0)" on the 14 December
+    evening slate: on the one-processor box a pass plays about one game in its budget, and the two replays waited
+    behind games starting sooner. A game with no file shows no sim; a game whose file plays a man who will not play
+    shows a wrong one, which the owner has asked never to see ("I see Puka Nacua in the rams vs chiefs sim but he's
+    out for mcl surgery")."""
     def sort_key(r):
-        tier, start, built, i, _why = r
-        return (tier, (built or "") if tier == 2 else (start or "~"), i)
+        tier, start, built, i, why = r
+        return (tier, 0 if why == "out" else 1, (built or "") if tier == 2 else (start or "~"), i)
     return sorted(rows, key=sort_key)
 
 

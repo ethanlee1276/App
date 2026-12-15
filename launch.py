@@ -2333,9 +2333,11 @@ def _sim_record_due(league, now: float | None = None) -> bool:
 
 
 def _sim_order(leagues, now: float | None = None) -> list:
-    """The order the sim lane reads ``leagues`` in: a league whose last pass is older than SIM_STALE_S first, then the
-    league whose soonest game left for later starts first (its pass's ``next``), then the rest, longest since their
-    last pass first. Never raises."""
+    """The order the sim lane reads ``leagues`` in: a league whose last pass is older than SIM_STALE_S first, then a
+    league whose last pass left a game to play again for a man ruled out since its file (``out_left``: its page shows
+    a man who will not play; 15 December 2026, the NBA's two such games waited behind other leagues' sooner games on
+    the 14 December slate), then the league whose soonest game left for later starts first (its pass's ``next``),
+    then the rest, longest since their last pass first. Never raises."""
     now = time.time() if now is None else float(now)
 
     def key(league):
@@ -2350,7 +2352,11 @@ def _sim_order(leagues, now: float | None = None) -> list:
                 nxt = _dt.datetime.fromisoformat(str(st["next"]).replace("Z", "+00:00")).timestamp()
             except (TypeError, ValueError):
                 pass
-        return (0 if age > SIM_STALE_S else 1, nxt, -age)
+        try:
+            out = 0 if int(st.get("out_left") or 0) > 0 else 1
+        except (TypeError, ValueError):
+            out = 1
+        return (0 if age > SIM_STALE_S else 1, out, nxt, -age)
     return sorted(leagues, key=key)
 
 
