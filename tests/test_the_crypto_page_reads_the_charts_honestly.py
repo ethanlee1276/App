@@ -104,16 +104,19 @@ def test_the_page_draws_the_same_numbers_the_read_uses():
         "const m = cxMacd(C);\nconst b = cxBollinger(C);\n" + \
         "process.stdout.write(JSON.stringify({sma20: cxSma(C, 20), sma200: cxSma(C, 200), ema12: cxEma(C, 12), " + \
         "rsi: cxRsi(C, 14), macd: m.line, signal: m.signal, hist: m.hist, mid: b.mid, up: b.up, lo: b.lo, " + \
-        "atr: cxAtr(H, L, C, 14)}));\n"
+        "atr: cxAtr(H, L, C, 14), wma10: cxWma(C, 10), hma9: cxHma(C, 9), hma20: cxHma(C, 20)}));\n"
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "h.js"
         p.write_text("const window = undefined, document = undefined;\n" + harness, encoding="utf-8")
         got = json.loads(subprocess.run([node, str(p)], capture_output=True, text=True, check=True).stdout)
     line, sig, hist = R.macd(closes)
     mid, up, lo = R.bollinger(closes)
+    from engine import cryptotech as T
     want = {"sma20": R.sma(closes, 20), "sma200": R.sma(closes, 200), "ema12": R.ema(closes, 12),
             "rsi": R.rsi(closes, 14), "macd": line, "signal": sig, "hist": hist, "mid": mid, "up": up, "lo": lo,
-            "atr": R.atr([r[2] for r in rows], [r[3] for r in rows], closes, 14)}
+            "atr": R.atr([r[2] for r in rows], [r[3] for r in rows], closes, 14),
+            # The chart's Hull line is the indicator board's (engine/cryptotech), step for step.
+            "wma10": T.wma(closes, 10), "hma9": T.hma(closes, 9), "hma20": T.hma(closes, 20)}
     for k, series in want.items():
         assert len(got[k]) == len(series), k
         for i, (a, b) in enumerate(zip(series, got[k])):

@@ -258,3 +258,114 @@
   .cx-stats::-webkit-scrollbar { display: none; }
   .cx-strip { grid-auto-columns: minmax(176px, 64vw); }
 }
+
+/* THE SCREENER (16 December): the column sets and the filters, the charting sites' way. */
+.cx-screen { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 0 0 10px; }
+.cx-screen[hidden] { display: none; }
+.cx-views { display: flex; gap: 2px; background: var(--panel-2); border-radius: 999px; padding: 3px; }
+.cx-view { border: 0; background: transparent; color: var(--text-dim); border-radius: 999px; padding: 5px 12px; font: inherit;
+  font-size: var(--fs-sm); font-weight: 600; cursor: pointer; min-height: 30px; }
+.cx-view.on { background: var(--panel-3); color: var(--text); }
+.cx-view:focus-visible, .cx-sel select:focus-visible { outline: var(--focus-w) solid var(--brand); outline-offset: 2px; }
+.cx-sel { display: grid; gap: 2px; font-size: var(--fs-xs); color: var(--text-mute); font-weight: 700; }
+.cx-sel select { background: var(--panel-2); color: var(--text); border: 0; border-radius: var(--radius-sm); font: inherit;
+  font-size: var(--fs-sm); font-weight: 600; padding: 6px 8px; min-height: 32px; max-width: 220px; }
+.cx-screen-lock { margin: 10px 12px 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cx-screen-lock a { color: var(--text-dim); }
+.cx-tc { white-space: nowrap; }
+.cx-tc small { color: var(--text-mute); font-weight: 600; }
+.cx-chip { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: var(--fs-xs); font-weight: 700;
+  white-space: nowrap; background: var(--panel-3); color: var(--text-dim); }
+.cx-chip-up { background: color-mix(in oklab, var(--good) 16%, transparent); color: var(--good); }
+.cx-chip-down { background: color-mix(in oklab, var(--bad) 16%, transparent); color: var(--bad); }
+.cx-chip-strong.cx-chip-up { background: color-mix(in oklab, var(--good) 30%, transparent); }
+.cx-chip-strong.cx-chip-down { background: color-mix(in oklab, var(--bad) 30%, transparent); }
+.cx-cats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.cx-more-coins { margin: 12px; }
+.cx-more-coins .cx-plist-all { display: block; padding: 0; }
+.cx-more-coins .cx-prow { padding: 10px 0; }
+p.cx-more-coins { margin: 10px 12px; }
+@media (max-width: 760px) {
+  .cx-screen { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .cx-screen::-webkit-scrollbar { display: none; }
+  .cx-views, .cx-sel { flex: 0 0 auto; }
+}
+
+/* THE DAY'S REPORT: the headline, four horizons, then what drives it. The tiles carry the lean's colour; the card
+   stays plain, so the four tiles read alike wherever they sit in it. */
+.cx-report-slot, .cx-tech-slot, .cx-read-slot, .cx-cycle-slot { min-width: 0; }
+.cx-report-slot { margin-bottom: 12px; }
+.cx-report-head { font-size: var(--fs-lg); font-weight: 700; margin: 0 0 12px; line-height: var(--lh-snug); color: var(--text); }
+.cx-report-up .cx-report-head { color: var(--good); }
+.cx-report-down .cx-report-head { color: var(--bad); }
+.cx-hz { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 8px; margin-bottom: 12px; }
+.cx-hz-t { background: var(--panel-2); border-radius: var(--radius-sm); padding: 10px 12px; display: grid; gap: 6px; min-width: 0; }
+.cx-hz-l { font-size: var(--fs-xs); color: var(--text-mute); text-transform: uppercase; letter-spacing: .05em; font-weight: 800; }
+.cx-hz-w { font-size: var(--fs-md); font-weight: 700; color: var(--text); line-height: var(--lh-snug); }
+.cx-hz-up .cx-hz-w { color: var(--good); }
+.cx-hz-down .cx-hz-w { color: var(--bad); }
+.cx-hz-bar { position: relative; height: 6px; border-radius: 999px; background: var(--panel-3); }
+.cx-hz-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--text-mute); }
+.cx-hz-up .cx-hz-bar i { background: var(--good); }
+.cx-hz-down .cx-hz-bar i { background: var(--bad); }
+.cx-hz-bar em { position: absolute; top: -3px; width: 2px; height: 12px; border-radius: 1px; background: var(--text); transform: translateX(-50%); }
+.cx-hz-r { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-xs); }
+.cx-hz-r span { color: var(--text-mute); }
+.cx-hz-r b { font-variant-numeric: tabular-nums; color: var(--text-dim); text-align: right; }
+.cx-hz-t small { color: var(--text-mute); font-size: var(--fs-xs); }
+.cx-report-lines { margin: 0; padding: 0 0 0 18px; display: grid; gap: 6px; font-size: var(--fs-sm); line-height: var(--lh-snug);
+  color: var(--text-dim); }
+.cx-report-changed { font-size: var(--fs-sm); font-weight: 600; color: var(--text); margin: 12px 0 0; }
+.cx-report-rec { margin-top: 12px; }
+.cx-rec { margin-top: 12px; }
+.cx-rec summary { cursor: pointer; font-size: var(--fs-sm); font-weight: 700; color: var(--text-dim); min-height: 32px;
+  display: flex; align-items: center; }
+.cx-rec summary:focus-visible { outline: var(--focus-w) solid var(--brand); outline-offset: 2px; }
+.cx-rec-wrap { overflow-x: auto; }
+.cx-rec-t { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.cx-rec-t th, .cx-rec-t td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.cx-rec-t thead th { color: var(--text-mute); font-weight: 700; }
+.cx-rec-t td.cx-num { text-align: right; }
+
+/* THE INDICATOR BOARD: a dial in TradingView's five bands, the two groups, every indicator a tap away. */
+.cx-tech-top { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+.cx-dial { width: 120px; height: 70px; flex: 0 0 auto; }
+.cx-dial path { stroke-linecap: butt; }
+.cx-dial-sb { stroke: var(--bad); }
+.cx-dial-b { stroke: color-mix(in oklab, var(--bad) 55%, transparent); }
+.cx-dial-n { stroke: var(--panel-3); }
+.cx-dial-u { stroke: color-mix(in oklab, var(--good) 55%, transparent); }
+.cx-dial-su { stroke: var(--good); }
+.cx-dial-needle { stroke: var(--text); }
+.cx-dial-hub { fill: var(--text); }
+.cx-tech-sum { display: grid; gap: 4px; justify-items: start; }
+.cx-tech-k { font-size: var(--fs-xs); color: var(--text-mute); text-transform: uppercase; letter-spacing: .05em; font-weight: 800; }
+.cx-tech-sum .cx-chip { font-size: var(--fs-md); padding: 4px 12px; }
+.cx-tech-g { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 0;
+  border-bottom: 1px solid var(--border); }
+.cx-tech-gn { font-size: var(--fs-sm); font-weight: 700; }
+.cx-tech-n { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--text-mute); }
+.cx-tech-n .cx-up, .cx-tech-n .cx-down { font-weight: 600; }
+.cx-tech-more { margin-top: 8px; }
+.cx-tech-more summary { cursor: pointer; font-size: var(--fs-sm); font-weight: 700; color: var(--text-dim); min-height: 32px;
+  display: flex; align-items: center; }
+.cx-tech-more summary:focus-visible { outline: var(--focus-w) solid var(--brand); outline-offset: 2px; }
+.cx-tech-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+.cx-h4 { font-size: var(--fs-xs); color: var(--text-mute); text-transform: uppercase; letter-spacing: .05em; margin: 6px 0 4px; }
+.cx-tech-t { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.cx-tech-t th, .cx-tech-t td { padding: 5px 4px; border-bottom: 1px solid var(--border); text-align: left; }
+.cx-tech-t th { font-weight: 600; color: var(--text-dim); }
+.cx-tech-t td.cx-num { text-align: right; }
+
+/* The long view and a coin past the list. */
+.cx-cycle .cx-kv b small { color: var(--text-mute); }
+.cx-lite p { color: var(--text-dim); font-size: var(--fs-sm); line-height: var(--lh-snug); margin: 0 0 8px; }
+.cx-lite a { color: var(--text); font-weight: 600; }
+@media (max-width: 760px) {
+  /* The four horizons two by two, so the report's first screen holds all of them. */
+  .cx-hz { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .cx-hz-t { padding: 9px 10px; }
+  .cx-hz-r { flex-wrap: wrap; gap: 0 6px; }
+  .cx-hz-r b { text-align: left; }
+}
+.cx-report-rec .cx-rec { margin-top: 0; }

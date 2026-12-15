@@ -1,0 +1,202 @@
+"""The crypto page draws what the engine wrote (web/js/crypto.js, run under node on the engine's own output): the
+daily report, the indicator board, the long view, the outlook's record and the screener.
+
+What is held here:
+  * every piece renders from a real engine document — cryptoreport.report, cryptotech.summary, cryptocycle.cycle,
+    cryptooutlook's walk-forward record — with no "undefined", "NaN" or "null" leaking into the page;
+  * a coin's name from a feed is escaped wherever it is drawn (a name is other people's string);
+  * a free reader sees the report's lock and the outlook's record, never the report;
+  * the screener's filters and its members' columns sort and cut the rows the way their labels say;
+  * a search past the list finds coins in the index and links them by id.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from engine import cryptocycle as Y                   # noqa: E402
+from engine import cryptooutlook as O                 # noqa: E402
+from engine import cryptoread as R                    # noqa: E402
+from engine import cryptoreport as P                  # noqa: E402
+from engine import cryptotech as T                    # noqa: E402
+
+DAY = 86400
+JAN_2015 = 16436
+
+# The page's globals crypto.js leans on (app.js's), as thin stand-ins: enough to draw, nothing to hide behind.
+STUBS = r"""
+const window = undefined, document = undefined;
+const state = { view: "crypto", cryptoCoin: "" };
+const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const escapeAttr = escapeHtml;
+const icon = (name) => `<i data-icon="${name}"></i>`;
+const memberLockHTML = (title, body) => `<div class="member-lock"><b>${escapeHtml(title)}</b><p>${escapeHtml(body)}</p></div>`;
+const pct = (x) => `${(x * 100).toFixed(1)}%`;
+const safeHref = (u) => u;
+"""
+
+
+def _walk(seed, n, start_day, vol=0.03, drift=0.0005):
+    rnd = random.Random(seed)
+    p, rows = 100.0, []
+    for k in range(n):
+        o = p
+        p *= math.exp(drift + rnd.gauss(0, vol))
+        rows.append([(start_day + k) * DAY, o, max(o, p) * 1.01, min(o, p) * 0.99, p, 1000.0])
+    return rows
+
+
+def _engine_docs():
+    btc = _walk(1, 1800, JAN_2015)
+    stores = {"bitcoin": btc, "c1": _walk(2, 1500, JAN_2015 + 300), "c2": _walk(3, 1500, JAN_2015 + 300, drift=-0.0005)}
+    tables = O.build(stores, btc)
+    record = tables.record()
+    regime = O.regime_by_day(btc)
+    coin = {"id": "c1", "sym": "EVL", "name": "Evil <script>alert(1)</script> Coin", "kind": "coin", "price": 1.0}
+    read = R.read(stores["c1"][-1000:])
+    tech = T.summary(stores["c1"][-1000:])
+    cyc = Y.cycle(stores["c1"], "c1")
+    outlook = tables.outlook(stores["c1"][-1000:], regime)
+    rep = P.report(coin, read, tech, cyc, outlook, record,
+                   market={"fng": {"value": 20, "label": "Fear"}, "btc_up": True})
+    btc_cycle = Y.cycle(btc, "bitcoin")
+    return coin, read, tech, cyc, outlook, rep, record, btc_cycle
+
+
+def _run(js_calls: str) -> dict:
+    node = shutil.which("node")
+    if not node:
+        return {}
+    src = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "h.js"
+        p.write_text(STUBS + src + "\n;" + js_calls, encoding="utf-8")
+        out = subprocess.run([node, str(p)], capture_output=True, text=True, timeout=120)
+        assert out.returncode == 0, out.stderr[-2000:]
+        return json.loads(out.stdout)
+
+
+def _clean(html: str, where: str):
+    for bad in ("undefined", "NaN", ">null<", " null ", "[object Object]"):
+        assert bad not in html, (where, bad, html[max(0, html.find(bad) - 200):html.find(bad) + 100])
+    assert "<script>" not in html, (where, "a feed's name was drawn as markup")
+
+
+def test_the_report_the_board_and_the_long_view_draw_from_the_engines_own_output():
+    if not shutil.which("node"):
+        print("  (node not installed here — the page's render runs where it is)")
+        return
+    coin, read, tech, cyc, outlook, rep, record, btc_cycle = _engine_docs()
+    deep = {"reads": {"c1": dict(read, outlook=outlook, report=rep)}}
+    board = {"coins": [coin], "outlook_record": record, "live_record": {"since": "2026-12-16", "by_h": {
+        "1": {"n": 40, "hit_rate": 0.55}}}, "reads": {"c1": {"lean": read["lean"]}}}
+    calls = f"""
+const d = {json.dumps(board)}, c = {json.dumps(coin)}, deep = {json.dumps(deep)};
+CX.deep = {{ at: Date.now(), doc: deep }};
+CX.index = null;
+const btc = Object.assign({{}}, c, {{ id: "bitcoin", name: "Bitcoin" }});
+process.stdout.write(JSON.stringify({{
+  report: cxReportHTML(d, c, deep),
+  tech: cxTechHTML({{ tech: {json.dumps(tech)} }}, c),
+  cycle: cxCycleHTML({{ cycle: {json.dumps(cyc)} }}, c),
+  btcCycle: cxCycleHTML({{ cycle: {json.dumps(btc_cycle)} }}, btc),
+  read: cxReadHTML(d, c),
+  record: cxOutlookRecordHTML(d),
+}}));
+"""
+    got = _run(calls)
+    for k, html in got.items():
+        _clean(html, k)
+    assert got["report"].count('class="cx-hz-t') == len(rep["horizons"]) >= 3
+    assert "Evil &lt;script&gt;" in got["report"]
+    assert "How this outlook has done" in got["report"] and "Live: days · right" in got["record"]
+    assert "cx-dial" in got["tech"] and tech["label"] in got["tech"]
+    assert "Mayer multiple" in got["cycle"] and "Halving clock" not in got["cycle"]
+    assert "Halving clock" in got["btcCycle"] and "Power-law fair value" in got["btcCycle"]
+    assert "Evil &lt;script&gt;" in got["read"] or read["label"] in got["read"]
+
+
+def test_a_free_reader_sees_the_lock_and_the_record_never_the_report():
+    if not shutil.which("node"):
+        return
+    coin, read, tech, cyc, outlook, rep, record, _ = _engine_docs()
+    board = {"coins": [coin], "outlook_record": record, "locked": {"reads": 3}, "reads": {}}
+    sealed = {"locked": {"whole_board": 3}, "locked_reason": "subscription"}
+    calls = f"""
+const d = {json.dumps(board)}, c = {json.dumps(coin)};
+CX.deep = {{ at: Date.now(), doc: {json.dumps(sealed)} }};
+process.stdout.write(JSON.stringify({{ report: cxReportHTML(d, c, CX.deep.doc), read: cxReadHTML(d, c) }}));
+"""
+    got = _run(calls)
+    _clean(got["report"], "report")
+    assert "member-lock" in got["report"] and "How this outlook has done" in got["report"]
+    assert "cx-hz-t" not in got["report"]                      # no horizon tile: the report itself is members'
+    assert "member-lock" in got["read"]
+
+
+def test_the_screener_cuts_and_sorts_the_way_its_labels_say():
+    if not shutil.which("node"):
+        return
+    coins = [
+        {"id": "a", "sym": "A", "name": "Alpha", "kind": "coin", "rank": 1, "price": 10, "mcap": 2e11, "cats": ["Ethereum", "Layer 1"], "tech": "Bullish", "tech_r": 0.3},
+        {"id": "b", "sym": "B", "name": "Beta", "kind": "coin", "rank": 2, "price": 5, "mcap": 5e9, "cats": ["Solana", "Memes"], "tech": "Strongly bearish", "tech_r": -0.7},
+        {"id": "c", "sym": "C", "name": "Gamma", "kind": "coin", "rank": 3, "price": 1, "mcap": 5e8, "cats": ["Ethereum", "Memes"], "tech": "Neutral", "tech_r": 0.0},
+    ]
+    reads = {"a": {"rsi": 71, "o": {"7": 0.56}, "o7": "up"}, "b": {"rsi": 22, "o": {"7": 0.44}, "o7": "down"},
+             "c": {"rsi": 50, "o": {"7": 0.51}, "o7": "even"}}
+    index = {"base": "https://coin-images.coingecko.com/coins/images/",
+             "rows": [{"id": "far-coin", "sym": "FAR", "name": "Far <b>Coin</b>", "img": "9/large/far.png", "rank": 900,
+                       "price": 0.2, "mcap": 3e7, "chg_24h": 4.2, "chg_7d": -1.0}]}
+    calls = f"""
+CX.board = {{ coins: {json.dumps(coins)}, reads: {json.dumps(reads)} }};
+CX.index = {json.dumps(index)};
+const ids = (rows) => rows.map((c) => c.id);
+const out = {{}};
+CX.net = "Ethereum"; out.eth = ids(cxScreen(CX.board.coins)); CX.net = "";
+CX.sector = "Memes"; out.memes = ids(cxScreen(CX.board.coins)); CX.sector = "";
+CX.cap = "mid"; out.mid = ids(cxScreen(CX.board.coins)); CX.cap = "";
+CX.techf = "Strongly bearish"; out.bear = ids(cxScreen(CX.board.coins)); CX.techf = "";
+CX.sort = {{ key: "rsi", dir: -1 }}; out.byRsi = ids(cxRows(CX.board));
+CX.sort = {{ key: "o7", dir: -1 }}; out.byWeek = ids(cxRows(CX.board));
+CX.sort = {{ key: "tech_r", dir: -1 }}; out.byTech = ids(cxRows(CX.board));
+CX.view = "technicals"; CX.sort = {{ key: "rank", dir: 1 }};
+out.table = cxTableHTML(CX.board);
+CX.q = "far"; out.more = cxMoreCoinsHTML([]);
+process.stdout.write(JSON.stringify(out));
+"""
+    got = _run(calls)
+    assert got["eth"] == ["a", "c"] and got["memes"] == ["b", "c"] and got["mid"] == ["b"] and got["bear"] == ["b"]
+    assert got["byRsi"] == ["a", "c", "b"] and got["byWeek"] == ["a", "c", "b"] and got["byTech"] == ["a", "c", "b"]
+    _clean(got["table"], "table")
+    assert "Strongly bearish" in got["table"] and '<span class="cx-up">56%</span>' in got["table"]
+    assert '<span class="">51%</span>' in got["table"]                # a number the record has not earned stays plain
+    _clean(got["more"], "more")
+    assert 'href="#crypto/far-coin"' in got["more"] and "Far &lt;b&gt;Coin&lt;/b&gt;" in got["more"]
+
+
+if __name__ == "__main__":
+    fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
+    failed = 0
+    for name, fn in fns:
+        try:
+            fn()
+            print(f"  ok  {name}")
+        except Exception as exc:                             # noqa: BLE001
+            failed += 1
+            import traceback
+            print(f"  FAIL {name}: {type(exc).__name__}: {exc}")
+            traceback.print_exc()
+    if failed:
+        print(f"\n{failed} failed")
+        raise SystemExit(1)
+    print(f"\n{len(fns)} tests passed.")

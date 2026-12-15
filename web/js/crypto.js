@@ -6,10 +6,16 @@
    market and look at cap space ... crypto news ... indicators and shit on the charts automatically there, so users
    can go look and have a general idea of where a coin might be heading and what direction".
 
-   Three screens in one room: the market (the top 100 coins, sortable and searchable, with the whole market's
-   totals and the Fear & Greed Index), one coin (its chart with the indicators drawn on it, its numbers, the
-   direction read and its record, its headlines), and the news. The data is crypto_build.py's: web/data/crypto.json
-   and web/data/crypto/<coin>.json.
+   Three screens in one room: the market (the top 250 coins as a screener — column sets, networks, sectors, size and
+   the indicator board's verdict — with the whole market's totals, Fear & Greed and the altcoin season index, and a
+   search that reaches the top 2,500), one coin (its daily report, its chart in day or week candles with the
+   indicators drawn on it, the indicator board, the long view, its numbers, the read and its record, its headlines),
+   and the news. The data is crypto_build.py's: web/data/crypto.json (the list), web/data/crypto/<coin>.json (each
+   coin's candles, indicator board and long view), web/data/cryptoreads.json (the members' reads, outlooks and daily
+   reports, paid whole) and web/data/crypto_index.json (the search index).
+
+   The owner, 15 December 2026: "look at TradingView ... how those lists work ... a report for each coin that can
+   refresh every single day ... that day, that week, that month, that year".
 
    The indicator functions below (cxSma … cxAtr) are engine/cryptoread.py's, step for step, so the lines on the chart
    are the numbers the read was taken on; tests/test_the_crypto_page_reads_the_charts_honestly.py runs both on the
@@ -113,6 +119,33 @@ function cxAtr(highs, lows, closes, n = 14) {
   return out;
 }
 
+/* The weighted and Hull averages (mirrors engine/cryptotech.py wma and hma): the newest day weighs n, the oldest 1;
+   Hull is WMA(2·WMA(n/2) − WMA(n), √n) — quick to turn, slow to wobble. */
+function cxWma(xs, n) {
+  const out = new Array(xs.length).fill(null);
+  if (n <= 0) return out;
+  const den = n * (n + 1) / 2;
+  for (let i = n - 1; i < xs.length; i++) {
+    let sum = 0, ok = true;
+    for (let k = 0; k < n; k++) {
+      const v = xs[i - n + 1 + k];
+      if (v == null) { ok = false; break; }
+      sum += v * (k + 1);
+    }
+    if (ok) out[i] = sum / den;
+  }
+  return out;
+}
+
+function cxHma(xs, n = 9) {
+  const half = Math.max(1, Math.floor(n / 2)), root = Math.max(1, Math.round(Math.sqrt(n)));
+  const a = cxWma(xs, half), b = cxWma(xs, n);
+  const diff = a.map((x, i) => (x == null || b[i] == null ? null : 2 * x - b[i]));
+  let first = diff.findIndex((v) => v != null);
+  if (first < 0) first = diff.length;
+  return new Array(first).fill(null).concat(cxWma(diff.slice(first), root));
+}
+
 /* ---------- formatting ---------- */
 function cxEsc(s) { return escapeHtml(String(s == null ? "" : s)); }
 
@@ -128,6 +161,12 @@ function cxUsd(v) {
   const digits = Math.round(a * Math.pow(10, zeros + 3));
   return zeros > 5 ? `$0.0<sub>${zeros}</sub>${String(digits).replace(/0+$/, "") || "0"}`
     : "$" + a.toFixed(zeros + 3).replace(/0+$/, "");
+}
+
+/* A range's ends: whole dollars from $1,000 up (a range's cents are noise), the exchange's own way under that. */
+function cxUsdR(v) {
+  if (v == null || !isFinite(v)) return "—";
+  return Math.abs(v) >= 1000 ? "$" + Math.round(v).toLocaleString("en-US") : cxUsd(v);
 }
 
 function cxBig(v, dollar = true) {
@@ -209,8 +248,38 @@ function cxSpark(pts, w = 120, h = 36) {
 const CX_WATCH_KEY = "qb_crypto_watch";
 const CX = {
   board: null, file: {}, tab: "all", sort: { key: "rank", dir: 1 }, q: "", range: "3M",
-  ind: { ma: true, bb: false, vol: true, rsi: true, macd: false, calls: true }, chart: null, polled: 0,
+  ind: { ma: true, bb: false, vol: true, rsi: true, macd: false, calls: true, hma: false, w200: true, band: false },
+  chart: null, polled: 0,
+  // The screener (the owner: "look at TradingView ... how those lists work"): which columns, and the filters.
+  view: "overview", net: "", sector: "", cap: "", techf: "",
+  // The chart's candles (D daily, W weekly) and scale; the members' reads and reports; the search index.
+  interval: "D", log: false, deep: null, index: null,
 };
+
+/* The members' half (cryptoreads.json, paid whole): every coin's read, the outlook and the day's report. Fetched when
+   a coin's page first opens and kept ten minutes — the reports change once a day, the reads once a day too. A free
+   reader gets the sealed copy (`locked.whole_board`) and the page shows the lock instead. */
+async function cxLoadDeep() {
+  if (CX.deep && Date.now() - CX.deep.at < 600000) return CX.deep.doc;
+  const got = await fetchJSON(() => paidFetch("cryptoreads.json"), "cryptoreads");
+  if (got.data) CX.deep = { at: Date.now(), doc: got.data };
+  return CX.deep ? CX.deep.doc : null;
+}
+
+/* The search index (crypto_index.json, free): the top ~2,500 coins' names, logos, ranks, prices and moves, fetched the
+   first time a search is typed and kept for the visit. Rows are arrays in the order of its `fields`. */
+async function cxLoadIndex() {
+  if (CX.index) return CX.index;
+  try {
+    const res = await boardFetch("data/crypto_index.json", { cache: "no-cache" });
+    if (res.ok) {
+      const doc = await res.json();
+      const f = doc.fields || [];
+      CX.index = { base: doc.img_base || "", rows: (doc.coins || []).map((r) => Object.fromEntries(f.map((k, i) => [k, r[i]]))) };
+    }
+  } catch (e) { /* the list's own search still works */ }
+  return CX.index;
+}
 
 function cxWatch() {
   try { return new Set(JSON.parse(localStorage.getItem(CX_WATCH_KEY) || "[]")); } catch (e) { return new Set(); }
@@ -246,10 +315,14 @@ async function renderCrypto() {
   setStandaloneSource(`Prices: ${d.list_source || "CoinGecko"} · candles: ${(d.attribution && d.attribution.candles || []).join(", ") || "—"}`,
                       `Crypto · ${cxAgo(d.updated)}`);
   const coin = state.cryptoCoin ? (d.coins || []).find((c) => c.id === state.cryptoCoin) : null;
+  // A coin past the list (a search hit from the index): its short page, when the index knows it.
+  const lite = state.cryptoCoin && !coin ? ((await cxLoadIndex()) || { rows: [] }).rows.find((r) => r.id === state.cryptoCoin) : null;
   if (state.cryptoCoin && coin) {
     host.innerHTML = cxNavHTML("markets") + cxCoinHTML(d, coin);
     cxWireCoin(host, d, coin);
     cxLoadCoin(host, coin);
+  } else if (lite) {
+    host.innerHTML = cxNavHTML("markets") + cxLiteHTML(lite);
   } else if (state.cryptoTab === "news") {
     host.innerHTML = cxNavHTML("news") + cxNewsHTML(d.news || [], "The crypto press, newest first");
   } else {
@@ -307,11 +380,19 @@ function cxMarketHTML(d) {
   const fngTile = fng ? `<div class="cx-stat cx-fng" title="Alternative.me’s Crypto Fear &amp; Greed Index: 0 is extreme fear, 100 extreme greed, from volatility, momentum, social posts and Bitcoin's dominance">
       <span class="cx-stat-k">Fear &amp; Greed</span>
       <span class="cx-stat-v">${cxGauge(fng.value)} <b>${fng.value}</b> <span class="cx-fng-l">${cxEsc(fng.label)}</span></span></div>` : "";
+  const m = d.market || {};
+  const alt = m.altseason;
+  const altTile = alt ? `<div class="cx-stat" title="How many of the ${alt.of} largest coins beat Bitcoin over the last ${alt.days} days: 75 or more is an altcoin season, 25 or under is Bitcoin’s">
+      <span class="cx-stat-k">Altcoin season</span>
+      <span class="cx-stat-v"><b>${alt.index}</b> <span class="cx-fng-l">${cxEsc(alt.label)}</span></span></div>` : "";
+  const trendTile = m.btc_up == null ? "" : `<div class="cx-stat" title="Where Bitcoin closed against its 200-day average: the market’s long trend, which the outlook reads every coin against">
+      <span class="cx-stat-k">Bitcoin’s trend</span>
+      <span class="cx-stat-v ${m.btc_up ? "cx-up" : "cx-down"}">${m.btc_up ? "Above" : "Below"} its 200-day</span></div>`;
   const rec = cxRecordLine(d.read_record);
   return `
     <div class="cx-hero">
       <h2 class="cx-title">Crypto market</h2>
-      <div class="cx-stats">${tiles}${fngTile}</div>
+      <div class="cx-stats">${tiles}${fngTile}${altTile}${trendTile}</div>
     </div>
     ${cxStripHTML("Today’s most traded", cxMostTraded(d))}
     ${cxStripHTML("Top movers", cxTopMovers(d))}
@@ -322,9 +403,10 @@ function cxMarketHTML(d) {
           .map(([k, l]) => `<button type="button" class="cx-filter${CX.tab === k ? " on" : ""}" data-cx-tab="${k}" role="tab"
             aria-selected="${CX.tab === k}">${l}</button>`).join("")}
       </div>
-      <label class="cx-search"${CX.tab === "heatmap" || CX.tab === "signals" ? " hidden" : ""}>${icon("search", 14)}<input type="search" placeholder="Search coins" aria-label="Search coins"
+      <label class="cx-search"${CX.tab === "heatmap" || CX.tab === "signals" ? " hidden" : ""}>${icon("search", 14)}<input type="search" placeholder="Search any coin" aria-label="Search any coin"
         value="${escapeAttr(CX.q)}" data-cx-q autocomplete="off" spellcheck="false"></label>
     </div>
+    ${cxScreenHTML(d)}
     <div class="cx-table-wrap" data-cx-table>${cxListHTML(d)}</div>
     ${rec ? `<div class="cx-record-line">${rec}</div>` : ""}
     ${cxNewsHTML((d.news || []).slice(0, 8), "Latest headlines", true)}
@@ -333,8 +415,8 @@ function cxMarketHTML(d) {
 
 /* The rows a list shows. Gainers and losers are the top 25 either way over the day, real coins only: a dollar coin
    that slipped a tenth of a cent is not a loser, and a wrapped coin is its underlying coin twice. Trending is
-   CoinGecko's own list of what is being searched for; a trending coin outside the top 100 is shown from what that
-   list says about it and has no page of its own here (the build keeps chart files for the top 100 only). Search
+   CoinGecko's own list of what is being searched for; a trending coin outside the list is shown from what that
+   list says about it and has no page of its own here (the build keeps chart files for the list's coins only). Search
    matches the name anywhere and the ticker from its start, so "eth" finds Ethereum and not every coin with "eth"
    in its ticker's middle. */
 function cxRows(d) {
@@ -348,10 +430,11 @@ function cxRows(d) {
     rows = (d.trending || []).map((t) => by.get(t.id) || Object.assign({ kind: "coin", spark: [], trendingOnly: true }, t));
   }
   if (q) rows = rows.filter((c) => (c.name || "").toLowerCase().includes(q) || (c.sym || "").toLowerCase().startsWith(q));
+  if (CX.tab !== "trending") rows = cxScreen(rows);
   if (CX.tab === "all" || CX.tab === "watch") {
     const { key, dir } = CX.sort;
     rows.sort((a, b) => {
-      const x = a[key], y = b[key];
+      const x = cxVal(a, key), y = cxVal(b, key);
       if (x == null && y == null) return 0;
       if (x == null) return 1;
       if (y == null) return -1;
@@ -365,16 +448,21 @@ function cxTableHTML(d) {
   const rows = cxRows(d);
   const w = cxWatch();
   if (!rows.length) {
+    const filtered = CX.net || CX.sector || CX.cap || CX.techf;
     const why = CX.tab === "watch" ? "Star a coin to keep it here (on this device)." :
-      CX.q ? `No coin in the top 100 matches “${cxEsc(CX.q)}”.` : "Nothing to show right now.";
-    return `<div class="cx-empty">${why}</div>`;
+      CX.q ? `No coin on the list matches “${cxEsc(CX.q)}”.` :
+      filtered ? "No coin on the list passes these filters." : "Nothing to show right now.";
+    return `<div class="cx-empty">${why}</div>${cxMoreCoinsHTML(rows)}`;
   }
+  // The sorted column's arrow is the site's own (styles.css draws it from aria-sort), so the label carries none.
   const th = (key, label, cls = "") => {
     const on = CX.sort.key === key;
     const sortable = CX.tab === "all" || CX.tab === "watch";
     return `<th class="${cls}" scope="col"${on ? ` aria-sort="${CX.sort.dir > 0 ? "ascending" : "descending"}"` : ""}>${sortable
-      ? `<button type="button" class="cx-sort${on ? " on" : ""}" data-cx-sort="${key}">${label}${on ? (CX.sort.dir > 0 ? " ↑" : " ↓") : ""}</button>` : label}</th>`;
+      ? `<button type="button" class="cx-sort${on ? " on" : ""}" data-cx-sort="${key}">${label}</button>` : label}</th>`;
   };
+  const cols = CX_VIEWS[CX.view] || CX_VIEWS.overview;
+  const reads = (d && d.reads) || {};
   const body = rows.map((c) => {
     const kind = c.kind === "stable" ? `<span class="cx-kind">Stablecoin</span>` : c.kind === "wrapped" ? `<span class="cx-kind">Wrapped</span>` : "";
     const href = c.trendingOnly ? "" : `#crypto/${encodeURIComponent(c.id)}`;
@@ -384,22 +472,140 @@ function cxTableHTML(d) {
         aria-pressed="${w.has(c.id)}" aria-label="${w.has(c.id) ? "Remove from" : "Add to"} watchlist: ${escapeAttr(c.name || "")}">★</button></td>
       <td class="cx-rank">${c.rank || ""}</td>
       <td class="cx-coin">${href ? `<a href="${href}" class="cx-coin-a">${name}</a>` : name}</td>
-      <td class="cx-num cx-price">${cxUsd(c.price)}</td>
-      <td class="cx-num cx-h1">${cxPct(c.chg_1h)}</td>
-      <td class="cx-num cx-h24">${cxPct(c.chg_24h)}</td>
-      <td class="cx-num cx-d7">${cxPct(c.chg_7d)}</td>
-      <td class="cx-num cx-mcap">${cxBig(c.mcap)}</td>
-      <td class="cx-num cx-vol">${cxBig(c.vol)}</td>
-      <td class="cx-sparkc">${cxSpark(c.spark)}</td>
+      ${cols.map((col) => `<td class="${col.cls}">${col.cell(c, reads[c.id])}</td>`).join("")}
     </tr>`;
   }).join("");
-  return `<table class="cx-table">
-    <caption class="cx-sr">Top coins by market cap: price, change over an hour, a day and a week, market cap, a day’s volume</caption>
+  const lockNote = cols.some((col) => col.members) && !Object.keys(reads).length && d && d.locked && d.locked.reads
+    ? `<p class="cx-note cx-screen-lock">${icon("lock", 12)} The RSI, trend, chart-read and outlook columns are members’. <a href="#paywall" data-view="paywall">See the plans</a></p>` : "";
+  return `${lockNote}<table class="cx-table cx-view-${escapeAttr(CX.view)}">
+    <caption class="cx-sr">Top coins by market cap: ${cxEsc(cols.map((col) => col.label).join(", "))}</caption>
     <thead><tr><th class="cx-star-c" scope="col"><span class="cx-sr">Watchlist</span></th>${th("rank", "#", "cx-rank")}
-      ${th("name", "Coin", "cx-coin")}${th("price", "Price", "cx-num cx-price")}${th("chg_1h", "1h", "cx-num cx-h1")}
-      ${th("chg_24h", "24h", "cx-num cx-h24")}${th("chg_7d", "7d", "cx-num cx-d7")}${th("mcap", "Market cap", "cx-num cx-mcap")}
-      ${th("vol", "Volume (24h)", "cx-num cx-vol")}<th class="cx-sparkc" scope="col">Last 7 days</th></tr></thead>
-    <tbody>${body}</tbody></table>${cxPhoneListHTML(rows)}`;
+      ${th("name", "Coin", "cx-coin")}${cols.map((col) => col.sort ? th(col.sort, col.label, col.cls) : `<th class="${col.cls}" scope="col">${col.label}</th>`).join("")}</tr></thead>
+    <tbody>${body}</tbody></table>${cxPhoneListHTML(rows)}${cxMoreCoinsHTML(rows)}`;
+}
+
+/* THE SCREENER'S COLUMN SETS, the way the charting sites' screeners switch between them: the market at a glance, how
+   each coin has moved over every span, and what the charts and the outlook say. Each column is its label, the key it
+   sorts by (cxVal), its cell, and whether it is members' (the read and the outlook are; the indicator board is not). */
+const CX_VIEWS = {
+  overview: [
+    { label: "Price", sort: "price", cls: "cx-num cx-price", cell: (c) => cxUsd(c.price) },
+    { label: "1h", sort: "chg_1h", cls: "cx-num cx-h1", cell: (c) => cxPct(c.chg_1h) },
+    { label: "24h", sort: "chg_24h", cls: "cx-num cx-h24", cell: (c) => cxPct(c.chg_24h) },
+    { label: "7d", sort: "chg_7d", cls: "cx-num cx-d7", cell: (c) => cxPct(c.chg_7d) },
+    { label: "Market cap", sort: "mcap", cls: "cx-num cx-mcap", cell: (c) => cxBig(c.mcap) },
+    { label: "Volume (24h)", sort: "vol", cls: "cx-num cx-vol", cell: (c) => cxBig(c.vol) },
+    { label: "Last 7 days", cls: "cx-sparkc", cell: (c) => cxSpark(c.spark) },
+  ],
+  performance: [
+    { label: "Price", sort: "price", cls: "cx-num cx-price", cell: (c) => cxUsd(c.price) },
+    { label: "24h", sort: "chg_24h", cls: "cx-num", cell: (c) => cxPct(c.chg_24h) },
+    { label: "7d", sort: "chg_7d", cls: "cx-num", cell: (c) => cxPct(c.chg_7d) },
+    { label: "30d", sort: "chg_30d", cls: "cx-num", cell: (c) => cxPct(c.chg_30d) },
+    { label: "1y", sort: "chg_1y", cls: "cx-num", cell: (c) => cxPct(c.chg_1y, 0) },
+    { label: "From its high", sort: "ath_chg", cls: "cx-num", cell: (c) => cxPct(c.ath_chg, 1) },
+    { label: "Market cap", sort: "mcap", cls: "cx-num cx-mcap", cell: (c) => cxBig(c.mcap) },
+  ],
+  technicals: [
+    { label: "Price", sort: "price", cls: "cx-num cx-price", cell: (c) => cxUsd(c.price) },
+    { label: "Technicals", sort: "tech_r", cls: "cx-tc", cell: (c) => cxTechChip(c.tech) },
+    { label: "RSI 14", sort: "rsi", cls: "cx-num", members: true, cell: (c, r) => (r && r.rsi != null ? String(Math.round(r.rsi)) : "—") },
+    { label: "200-day", sort: "d200", cls: "cx-tc", members: true,
+      cell: (c, r) => (r && r.above_200 != null ? `<span class="${r.above_200 ? "cx-up" : "cx-down"}">${r.above_200 ? "Above" : "Below"}</span> <small>${r.days_200}d</small>` : "—") },
+    { label: "Chart read", sort: "lean", cls: "cx-tc", members: true, cell: (c, r) => (r && r.label ? cxEsc(r.label) : "—") },
+    { label: "Week ahead", sort: "o7", cls: "cx-num", members: true, cell: (c, r) => cxWeekCell(r) },
+    { label: "Market cap", sort: "mcap", cls: "cx-num cx-mcap", cell: (c) => cxBig(c.mcap) },
+  ],
+};
+
+/* A coin's value for a sort key: its own field, or the members' read's (RSI, the 200-day, the read, the week). */
+function cxVal(c, key) {
+  const r = ((CX.board && CX.board.reads) || {})[c.id] || {};
+  if (key === "rsi") return r.rsi;
+  if (key === "o7") return r.o ? r.o["7"] : null;
+  if (key === "lean") return r.score;
+  if (key === "d200") return r.above_200 == null ? null : (r.above_200 ? 1 : -1) * (1000 - Math.min(999, r.days_200 || 0));
+  return c[key];
+}
+
+/* The indicator board's verdict as a chip, in its own colour: TradingView's five bands in plain words. */
+function cxTechChip(label) {
+  if (!label) return `<span class="cx-flat">—</span>`;
+  const tone = /bullish/i.test(label) ? "up" : /bearish/i.test(label) ? "down" : "flat";
+  return `<span class="cx-chip cx-chip-${tone}${/strongly/i.test(label) ? " cx-chip-strong" : ""}">${cxEsc(label)}</span>`;
+}
+
+/* The week ahead in a cell: the chance of a higher price, coloured only where the report leans (its record earned
+   it); otherwise plain, because a number off the usual that the record has not earned is not a lean. */
+function cxWeekCell(r) {
+  const p = r && r.o ? r.o["7"] : null;
+  if (p == null) return "—";
+  const cls = r.o7 === "up" ? "cx-up" : r.o7 === "down" ? "cx-down" : "";
+  return `<span class="${cls}">${Math.round(p * 100)}%</span>`;
+}
+
+/* The market-cap bands of the screener's filter, the way the charting sites cut them. */
+const CX_CAPS = { mega: [1e11, Infinity, "Over $100B"], large: [1e10, 1e11, "$10B–$100B"], mid: [1e9, 1e10, "$1B–$10B"],
+  small: [1e8, 1e9, "$100M–$1B"], micro: [0, 1e8, "Under $100M"] };
+
+/* The screener's filters on the list's rows: a network, a sector, a market-cap band, the indicator board's verdict. */
+function cxScreen(rows) {
+  let out = rows;
+  if (CX.net) out = out.filter((c) => (c.cats || []).includes(CX.net));
+  if (CX.sector) out = out.filter((c) => (c.cats || []).includes(CX.sector));
+  if (CX.cap && CX_CAPS[CX.cap]) {
+    const [lo, hi] = CX_CAPS[CX.cap];
+    out = out.filter((c) => c.mcap != null && c.mcap >= lo && c.mcap < hi);
+  }
+  if (CX.techf) out = out.filter((c) => c.tech === CX.techf);
+  return out;
+}
+
+/* The screener's row: which columns, and the filters. Networks and sectors are CoinGecko's own categories, as many as
+   the build has heard back about (d.categories: [label, "network" or "sector", how many listed coins are in it]). */
+function cxScreenHTML(d) {
+  const cats = d.categories || [];
+  const opt = (v, label, on) => `<option value="${escapeAttr(v)}"${on ? " selected" : ""}>${cxEsc(label)}</option>`;
+  const sel = (key, label, opts) => `<label class="cx-sel"><span>${label}</span><select data-cx-sel="${key}">${opts}</select></label>`;
+  const views = [["overview", "Overview"], ["performance", "Performance"], ["technicals", "Technicals"]];
+  const nets = cats.filter((c) => c[1] === "network"), secs = cats.filter((c) => c[1] === "sector");
+  const techs = ["Strongly bullish", "Bullish", "Neutral", "Bearish", "Strongly bearish"];
+  const hide = !["all", "watch", "gainers", "losers"].includes(CX.tab);
+  return `<div class="cx-screen" data-cx-screen${hide ? " hidden" : ""}>
+    <div class="cx-views" role="group" aria-label="Columns">${views.map(([k, l]) => `<button type="button" class="cx-view${CX.view === k ? " on" : ""}"
+      data-cx-view="${k}" aria-pressed="${CX.view === k}">${l}</button>`).join("")}</div>
+    ${nets.length ? sel("net", "Network", opt("", "Any network", !CX.net) + nets.map(([l, , n]) => opt(l, `${l} (${n})`, CX.net === l)).join("")) : ""}
+    ${secs.length ? sel("sector", "Sector", opt("", "Any sector", !CX.sector) + secs.map(([l, , n]) => opt(l, `${l} (${n})`, CX.sector === l)).join("")) : ""}
+    ${sel("cap", "Market cap", opt("", "Any size", !CX.cap) + Object.entries(CX_CAPS).map(([k, v]) => opt(k, v[2], CX.cap === k)).join(""))}
+    ${sel("techf", "Technicals", opt("", "Any rating", !CX.techf) + techs.map((t) => opt(t, t, CX.techf === t)).join(""))}
+  </div>`;
+}
+
+/* SEARCH PAST THE LIST: the top ~2,500 coins by market cap (crypto_index.json), loaded the first time a search is
+   typed. A coin outside the list opens a short page of its own (cxLiteHTML) — its price, rank, moves and market cap;
+   the charts, the indicator board and the daily report cover the list's coins. */
+function cxMoreCoinsHTML(rows) {
+  const q = CX.q.trim().toLowerCase();
+  if (q.length < 2 || CX.tab === "trending" || CX.tab === "watch") return "";
+  if (!CX.index) {
+    cxLoadIndex().then((idx) => { if (idx && CX.q.trim().toLowerCase() === q) cxRedrawList(); });
+    return `<p class="cx-note cx-more-coins">Searching the top 2,500 coins…</p>`;
+  }
+  const shown = new Set(rows.map((c) => c.id));
+  const listed = new Set(((CX.board && CX.board.coins) || []).map((c) => c.id));
+  const hits = CX.index.rows.filter((c) => !shown.has(c.id) && !listed.has(c.id)
+    && ((c.name || "").toLowerCase().includes(q) || (c.sym || "").toLowerCase().startsWith(q))).slice(0, 20);
+  if (!hits.length) return "";
+  return `<div class="card cx-more-coins"><h3 class="cx-h3">More coins matching “${cxEsc(CX.q.trim())}”</h3>
+    <ul class="cx-plist cx-plist-all">${hits.map((c) => `<li><a class="cx-prow" href="#crypto/${encodeURIComponent(c.id)}">
+      ${cxIcon({ sym: c.sym, name: c.name, img: c.img ? CX.index.base + c.img : null }, 32)}
+      <span class="cx-prow-l"><b>${cxEsc(c.name)}</b><span>#${c.rank} · ${cxEsc(c.sym)}${c.mcap ? ` · ${cxShort(c.mcap)} mcap` : ""}</span></span>
+      <span class="cx-prow-r"><b>${cxUsd(c.price)}</b>${cxPct(c.chg_24h)}</span></a></li>`).join("")}</ul></div>`;
+}
+
+function cxRedrawList() {
+  const table = document.querySelector("#crypto-body [data-cx-table]");
+  if (table && CX.board && !state.cryptoCoin) table.innerHTML = cxListHTML(CX.board);
 }
 
 /* THE STRIPS, the way the owner's screenshot of Coinbase's Crypto tab leads with them: a row of cards to swipe,
@@ -427,8 +633,12 @@ function cxStripHTML(title, coins) {
    price with its day on the right. The table's columns do not fit a phone; this is drawn beside the table and each
    screen shows one (crypto.css). The star lives on the coin's own page here. */
 function cxPhoneListHTML(rows) {
+  const plain = (v) => (v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`);
   return `<ul class="cx-plist">${rows.map((c) => {
-    const sub = [c.mcap ? `${cxShort(c.mcap)} mcap` : "", c.vol ? `${cxShort(c.vol)} vol` : ""].filter(Boolean).join(" · ");
+    // The line under the name follows the screener's columns: size, every span's move, or the indicator board.
+    let sub = [c.mcap ? `${cxShort(c.mcap)} mcap` : "", c.vol ? `${cxShort(c.vol)} vol` : ""].filter(Boolean).join(" · ");
+    if (CX.view === "performance") sub = `7d ${plain(c.chg_7d)} · 30d ${plain(c.chg_30d)} · 1y ${plain(c.chg_1y)}`;
+    else if (CX.view === "technicals" && c.tech) sub = cxTechChip(c.tech);
     const name = `${cxIcon(c, 40)}<span class="cx-prow-l"><b>${cxEsc(c.name)}</b><span>${sub || cxEsc(c.sym)}</span></span>
       <span class="cx-prow-r"><b>${cxUsd(c.price)}</b>${cxPct(c.chg_24h)}</span>`;
     return `<li>${c.trendingOnly ? `<div class="cx-prow">${name}</div>`
@@ -439,7 +649,7 @@ function cxPhoneListHTML(rows) {
 /* What the list area shows for the chosen tab: the table, the heatmap's frame, or the members' signals. */
 function cxListHTML(d) {
   if (CX.tab === "heatmap") {
-    return `<div class="cx-heat" data-cx-heat role="img" aria-label="The top coins as tiles sized by market cap and coloured by the day's move"></div>
+    return `<div class="cx-heat" data-cx-heat role="img" aria-label="The top hundred coins as tiles sized by market cap and coloured by the day’s move"></div>
       <p class="cx-note cx-heat-note">Each tile is a coin, sized by its market cap (by its square root, so the smaller
       coins stay readable) and coloured by its move over 24 hours,
       green up and red down, deepest at 8% or more. Dollar coins and wrapped coins are left off: they would be the
@@ -464,7 +674,8 @@ function cxHeatColor(v, up, down, flat) {
 
 async function cxDrawHeatmap(el, d) {
   if (!el) return;
-  const coins = (d.coins || []).filter((c) => c.kind === "coin" && c.mcap);
+  // The top hundred real coins: past that the tiles are too small to read at any screen size.
+  const coins = (d.coins || []).filter((c) => c.kind === "coin" && c.mcap).slice(0, 100);
   const total = coins.reduce((a, c) => a + Math.sqrt(c.mcap), 0) || 1;
   const css = getComputedStyle(document.documentElement);
   const tok = (n, f) => (css.getPropertyValue(n) || "").trim() || f;
@@ -530,7 +741,16 @@ function cxSignalsHTML(d) {
     .sort(order).slice(0, 8);
   const byAgree = ([ca, a], [cb, b]) => (b.agree - a.agree) || ((cb.chg_30d || 0) - (ca.chg_30d || 0));
   const fresh = (k) => ([, a], [, b]) => (a[k] || 0) - (b[k] || 0);
+  const week = (r) => (r.o ? r.o["7"] : null);
   const groups = [
+    ["Likelier higher this week", "the daily report leans higher a week out — only where the outlook’s record earned a lean",
+      pick((r) => r.o7 === "up", ([, a], [, b]) => week(b) - week(a)), (r) => `${Math.round(week(r) * 100)}% higher`],
+    ["Likelier lower this week", "the daily report leans lower a week out",
+      pick((r) => r.o7 === "down", ([, a], [, b]) => week(a) - week(b)), (r) => `${Math.round((1 - week(r)) * 100)}% lower`],
+    ["Indicator board: strongly bullish", "TradingView’s method: most moving averages and oscillators agree up",
+      pick((r, c) => c.tech === "Strongly bullish", ([ca], [cb]) => (cb.tech_r || 0) - (ca.tech_r || 0)), (r) => "Strongly bullish"],
+    ["Indicator board: strongly bearish", "most moving averages and oscillators agree down",
+      pick((r, c) => c.tech === "Strongly bearish", ([ca], [cb]) => (ca.tech_r || 0) - (cb.tech_r || 0)), (r) => "Strongly bearish"],
     ["Strongest uptrends", "five or six of the six signals point up", pick((r) => r.lean === "up" && r.strong, byAgree),
       (r) => `${r.agree} of ${r.of} up`],
     ["Strongest downtrends", "five or six of the six point down", pick((r) => r.lean === "down" && r.strong, byAgree),
@@ -580,6 +800,8 @@ function cxWireMarket(host) {
     CX.tab = b.dataset.cxTab;
     const search = host.querySelector(".cx-search");
     if (search) search.hidden = CX.tab === "heatmap" || CX.tab === "signals";
+    const screen = host.querySelector("[data-cx-screen]");
+    if (screen) screen.hidden = !["all", "watch", "gainers", "losers"].includes(CX.tab);
     host.querySelectorAll("[data-cx-tab]").forEach((x) => {
       x.classList.toggle("on", x === b);
       x.setAttribute("aria-selected", String(x === b));
@@ -588,6 +810,20 @@ function cxWireMarket(host) {
   }));
   const q = host.querySelector("[data-cx-q]");
   if (q) q.addEventListener("input", () => { CX.q = q.value.slice(0, 40); redraw(); });
+  // The screener: the column sets and the filters redraw the list in place; the controls stay put, so a reader
+  // working down the filters never loses their place or their focus.
+  host.querySelectorAll("[data-cx-view]").forEach((b) => b.addEventListener("click", () => {
+    CX.view = b.dataset.cxView;
+    host.querySelectorAll("[data-cx-view]").forEach((x) => {
+      x.classList.toggle("on", x === b);
+      x.setAttribute("aria-pressed", String(x === b));
+    });
+    redraw();
+  }));
+  host.querySelectorAll("[data-cx-sel]").forEach((el) => el.addEventListener("change", () => {
+    CX[el.dataset.cxSel] = el.value;
+    redraw();
+  }));
   if (table) table.addEventListener("click", (ev) => {
     const star = ev.target.closest("[data-cx-star]");
     if (star) {
@@ -632,19 +868,14 @@ function cxCoinHTML(d, c) {
       <div class="cx-coin-moves">${[["1h", c.chg_1h], ["24h", c.chg_24h], ["7d", c.chg_7d], ["30d", c.chg_30d], ["1y", c.chg_1y]]
         .map(([k, v]) => `<span><em>${k}</em> ${cxPct(v, 1)}</span>`).join("")}</div>
     </div>
+    <div class="cx-report-slot" data-cx-report>${cxReportHTML(d, c, CX.deep && CX.deep.doc)}</div>
     <div class="card cx-chart-card">
-      <div class="cx-chart-bar">
-        <div class="cx-ranges" role="group" aria-label="Chart range">${["1D", "1W", "1M", "3M", "1Y", "ALL"]
-          .map((r) => `<button type="button" class="cx-rng${CX.range === r ? " on" : ""}" data-cx-range="${r}" aria-pressed="${CX.range === r}">${r}</button>`).join("")}</div>
-        <div class="cx-inds" role="group" aria-label="Indicators">${[["ma", "MA 20·50·200"], ["bb", "Bollinger"], ["vol", "Volume"], ["rsi", "RSI"], ["macd", "MACD"]]
-          .concat(cxCalls(d, c) ? [["calls", "Read’s calls"]] : [])
-          .map(([k, l]) => `<button type="button" class="cx-ind${CX.ind[k] ? " on" : ""}" data-cx-ind="${k}" aria-pressed="${!!CX.ind[k]}">${l}</button>`).join("")}</div>
-      </div>
+      <div class="cx-chart-bar" data-cx-chart-bar>${cxChartBarHTML(c)}</div>
       <div class="cx-chart" data-cx-chart><div class="cx-chart-wait">Loading the chart…</div></div>
       <div class="cx-chart-note" data-cx-chart-note></div>
     </div>
     <div class="cx-coin-grid">
-      <div class="cx-read-slot" data-cx-read>${cxReadHTML(d, c)}</div>
+      <div class="cx-tech-slot" data-cx-tech>${cxTechHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
       <div class="card cx-stats-card">
         <h3 class="cx-h3">Market</h3>
         ${range24}
@@ -657,16 +888,31 @@ function cxCoinHTML(d, c) {
         ${stat("Max supply", c.max ? supplyOf(c.max) : "No cap")}
         ${stat("All-time high", c.ath != null ? `${cxUsd(c.ath)} <small>${cxPct(c.ath_chg, 1)}${c.ath_at ? ` · ${cxDay(c.ath_at)}` : ""}</small>` : "—")}
         ${stat("All-time low", c.atl != null ? `${cxUsd(c.atl)} <small>${cxPct(c.atl_chg, 0)}${c.atl_at ? ` · ${cxDay(c.atl_at)}` : ""}</small>` : "—")}
+        ${(c.cats || []).length ? `<div class="cx-cats">${c.cats.map((l) => `<span class="cx-chip cx-chip-flat">${cxEsc(l)}</span>`).join("")}</div>` : ""}
       </div>
+      <div class="cx-read-slot" data-cx-read>${cxReadHTML(d, c)}</div>
+      <div class="cx-cycle-slot" data-cx-cycle>${cxCycleHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
     </div>
     ${cxNewsHTML(news, `Headlines about ${c.name}`, false, `No headline in the crypto press names ${c.name} right now.`)}
     ${cxFootHTML(d)}`;
 }
 
-/* The read's past weekly calls on this coin, when the members' copy carries them: [day, lean, move %, right]. */
+/* The read's past weekly calls on this coin, when the members' file carries them: [day, lean, move %, right]. */
 function cxCalls(d, c) {
-  const r = ((d && d.reads) || {})[c.id];
+  const r = cxDeepRead(c);
   return r && r.history && (r.history.calls || []).length ? r.history : null;
+}
+
+/* A coin's whole read (reasons, levels, the week's range, its calls), its outlook and its report: the members' file. */
+function cxDeepRead(c) {
+  const doc = CX.deep && CX.deep.doc;
+  return doc && doc.reads ? doc.reads[c.id] || null : null;
+}
+
+/* The members' file came back sealed: a free reader, or a lapsed one. */
+function cxDeepLocked() {
+  const doc = CX.deep && CX.deep.doc;
+  return !!(doc && !doc.reads && doc.locked);
 }
 
 /* The direction read: members'. Free readers get what it is and its record — never the read itself. */
@@ -679,10 +925,13 @@ function cxReadHTML(d, c) {
       <p>${cxEsc(c.name)} follows ${base ? `<a href="#crypto/${encodeURIComponent(base.id)}">${cxEsc(base.name)}</a>` : "the coin it wraps"}
       — its direction is that coin’s, and so is its read.</p></div>`;
   }
-  const r = (d.reads || {})[c.id];
+  const r = cxDeepRead(c);
   const recLine = cxRecordLine(d.read_record);
   if (!r) {
-    const held = d.locked && d.locked.reads;
+    const held = (d.locked && d.locked.reads) || cxDeepLocked();
+    if (!held && !CX.deep && (d.reads || {})[c.id]) {
+      return `<div class="card cx-read"><h3 class="cx-h3">Direction read</h3><p class="cx-note">Loading the read…</p></div>`;
+    }
     if (held) {
       return memberLockHTML("The direction read",
         "Six chart signals on every coin — trend, crosses, momentum, RSI, the month — how many agree and why, "
@@ -717,6 +966,214 @@ function cxReadHTML(d, c) {
   </div>`;
 }
 
+/* THE DAY'S REPORT (engine/cryptoreport.py, members'): the headline, the chance of a higher price a day, a week, a
+   month and a year out with the ranges it is likely to trade in, what drives it, and what moved since yesterday —
+   the owner's "game report" for every coin. Its words were chosen by its own record: a horizon leans only where
+   the outlook beat the plain base rate on years it never saw. The record itself is free, under it. */
+function cxReportHTML(d, c, deep) {
+  if (c.kind !== "coin") return "";
+  const recHTML = cxOutlookRecordHTML(d);
+  if (cxDeepLocked() || (!deep && d.locked && d.locked.reads)) {
+    return memberLockHTML("Today’s report",
+      "Every coin, every day: the chance it is higher by tomorrow, in a week, a month and a year, the ranges it is "
+      + "likely to trade in, what the charts, the indicator board and the cycles say, the levels to watch and what "
+      + "changed since yesterday — every number measured on the coins’ own history and tested on years it never "
+      + "saw. Members only.") + (recHTML ? `<div class="card cx-report cx-report-rec">${recHTML}</div>` : "");
+  }
+  if (!deep) return `<div class="card cx-report"><h3 class="cx-h3">Today’s report</h3><p class="cx-note">Loading today’s report…</p></div>`;
+  const r = cxDeepRead(c);
+  const rep = r && r.report;
+  if (!rep) {
+    return `<div class="card cx-report"><h3 class="cx-h3">Today’s report</h3>
+      <p class="cx-note">No report for ${cxEsc(c.name)} yet: the report waits for 201 days of its daily candles and the
+      market’s own trend, and is written once a day after the daily close.</p>${recHTML}</div>`;
+  }
+  const week = (rep.horizons || []).find((t) => t.h === "7");
+  const tone = week && week.lean === "up" ? "up" : week && week.lean === "down" ? "down" : "flat";
+  const day = rep.date ? cxDay(Date.parse(rep.date + "T12:00:00Z") / 1000) : "";
+  return `<div class="card cx-report cx-report-${tone}">
+    <h3 class="cx-h3">Today’s report <span class="cx-asof">${cxEsc(day)} · from the ${cxDay(rep.as_of)} close</span></h3>
+    <p class="cx-report-head">${cxEsc(rep.headline)}</p>
+    <div class="cx-hz">${(rep.horizons || []).map(cxHorizonHTML).join("")}</div>
+    <ul class="cx-report-lines">${(rep.lines || []).map((l) => `<li>${cxEsc(l)}</li>`).join("")}</ul>
+    ${rep.changed ? `<p class="cx-report-changed">${cxEsc(rep.changed)}</p>` : ""}
+    ${recHTML}
+    <p class="cx-note">How to read it: each chance is how often past days set up like today — the same chart signals,
+    the market on the same side of its long trend — were followed by a higher price that far ahead, across every coin
+    the site holds; the ranges are where those moves landed, sized to this coin’s own recent swings. A summary of
+    history, not advice.</p>
+  </div>`;
+}
+
+/* One horizon's tile: the words (a lean only where earned), a bar of the chance against the usual, the ranges. */
+function cxHorizonHTML(t) {
+  const tone = t.lean === "up" ? "up" : t.lean === "down" ? "down" : "flat";
+  const range = t.lo50 != null ? `<div class="cx-hz-r" title="Half of the past days like today ended inside this range"><span>50% range</span><b>${cxUsdR(t.lo50)} – ${cxUsdR(t.hi50)}</b></div>
+    <div class="cx-hz-r" title="Nine in ten ended inside this one"><span>90% range</span><b>${cxUsdR(t.lo90)} – ${cxUsdR(t.hi90)}</b></div>` : "";
+  const foot = t.h === "365" ? `${t.years || 0} year${t.years === 1 ? "" : "s"} of history behind it`
+    : `${(t.n || 0).toLocaleString("en-US")} past days like today`;
+  const p = Math.round(t.p * 100), base = Math.round(t.base * 100);
+  return `<div class="cx-hz-t cx-hz-${tone}">
+    <span class="cx-hz-l">${cxEsc(t.label)}</span>
+    <b class="cx-hz-w">${cxEsc(t.words)}</b>
+    <div class="cx-hz-bar" role="img" aria-label="${p}% chance of a higher price; usually ${base}%"><i style="width:${p}%"></i><em style="left:${base}%"></em></div>
+    ${range}<small>${foot}</small></div>`;
+}
+
+/* The outlook's own record, free: every year predicted from the years before it only (walk-forward), and the live
+   record of every day's outlook since the log began, graded as each horizon passes. */
+function cxOutlookRecordHTML(d) {
+  const rec = ((d && d.outlook_record) || {}).by_h || {};
+  const live = ((d && d.live_record) || {}).by_h || {};
+  const names = { 1: "A day", 7: "A week", 30: "A month", 365: "A year" };
+  const signed = (v) => (v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(1)}%`);
+  const rows = ["1", "7", "30", "365"].filter((h) => rec[h]).map((h) => {
+    const r = rec[h], l = live[h];
+    return `<tr><th scope="row">${names[h]}${r.thin ? " <small>(thin)</small>" : ""}</th>
+      <td class="cx-num">${(r.days || 0).toLocaleString("en-US")}</td>
+      <td class="cx-num">${r.hit_rate == null ? "—" : pct(r.hit_rate)}</td>
+      <td class="cx-num">${r.fixed_rate == null ? "—" : pct(r.fixed_rate)}</td>
+      <td class="cx-num ${r.skill > 0 ? "cx-up" : "cx-down"}">${signed(r.skill)}</td>
+      <td class="cx-num">${r.held50 != null ? `${pct(r.held50)} · ${pct(r.held90)}` : "—"}</td>
+      <td class="cx-num">${l ? `${l.n.toLocaleString("en-US")} · ${l.hit_rate == null ? "—" : pct(l.hit_rate)}` : "—"}</td></tr>`;
+  }).join("");
+  if (!rows) return "";
+  const yrs = (rec["7"] || rec["1"] || {}).years;
+  const since = (d.live_record || {}).since;
+  return `<details class="cx-rec"><summary>How this outlook has done</summary>
+    <div class="cx-rec-wrap"><table class="cx-rec-t">
+      <thead><tr><th scope="col">Ahead</th><th scope="col">Days tested</th><th scope="col">Right</th>
+        <th scope="col">Best fixed guess</th><th scope="col">Skill</th><th scope="col">Ranges held (50% · 90%)</th>
+        <th scope="col">Live: days · right</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="cx-note">${yrs ? `Every year from ${yrs[0]} to ${yrs[1]}` : "Every year"} was predicted from the years
+    before it only. “Right” counts the days the chance leaned a way and the price went that way; the fixed guess is
+    the one direction the earlier years favoured, every day. Skill is how much closer the chances came than the plain
+    base rate’s (0 is no better). Overlapping days are not independent calls, and the year has about one independent
+    look a year. Live: ${since ? `every day’s outlook since ${cxEsc(since)}` : "every day’s outlook from the first one logged"},
+    graded as its horizon passes.</p></details>`;
+}
+
+/* THE INDICATOR BOARD (engine/cryptotech.py, from the coin's own file — free): TradingView's method in plain words.
+   Each moving average votes by which side of it the price closed on; each oscillator only at its own extremes or
+   on its own turn. The dial is the two groups' average, in TradingView's bands. */
+function cxTechHTML(doc, c) {
+  if (c.kind !== "coin") return "";
+  if (!doc) return `<div class="card cx-tech"><h3 class="cx-h3">Technicals</h3><p class="cx-note">Loading the indicator board…</p></div>`;
+  const t = doc.tech;
+  if (!t) return `<div class="card cx-tech"><h3 class="cx-h3">Technicals</h3><p class="cx-note">The indicator board waits for 30 days of ${cxEsc(c.name)}’s daily candles.</p></div>`;
+  const grp = (g, name) => (g && g.label ? `<div class="cx-tech-g"><span class="cx-tech-gn">${name}</span>${cxTechChip(g.label)}
+    <span class="cx-tech-n"><span class="cx-down">${g.bear} bearish</span> · ${g.neutral} neutral · <span class="cx-up">${g.bull} bullish</span></span></div>` : "");
+  const table = (rows) => `<table class="cx-tech-t"><tbody>${(rows || []).map((r) => `<tr><th scope="row">${cxEsc(r.name)}</th>
+    <td class="cx-num">${cxNum(r.value)}</td><td class="${r.vote > 0 ? "cx-up" : r.vote < 0 ? "cx-down" : "cx-flat"}">${r.vote > 0 ? "Bullish" : r.vote < 0 ? "Bearish" : "Neutral"}</td></tr>`).join("")}</tbody></table>`;
+  return `<div class="card cx-tech"><h3 class="cx-h3">Technicals <span class="cx-asof">daily, as of the ${cxDay(t.as_of)} close</span></h3>
+    <div class="cx-tech-top">${cxDial(t.rating)}<div class="cx-tech-sum"><span class="cx-tech-k">Summary</span>${cxTechChip(t.label)}</div></div>
+    ${grp(t.osc, "Oscillators")}${grp(t.ma, "Moving averages")}
+    <details class="cx-tech-more"><summary>Every indicator</summary><div class="cx-tech-cols">
+      <div><h4 class="cx-h4">Oscillators</h4>${table(t.osc && t.osc.rows)}</div>
+      <div><h4 class="cx-h4">Moving averages</h4>${table(t.ma && t.ma.rows)}</div></div></details>
+    <p class="cx-note">Each moving average votes by which side of it the price closed on; each oscillator votes only at
+    its own extreme or turn, so most read neutral most days.${t.ohlc ? "" : " This coin has daily closes only (no high or low), so the board is what a close alone can give."}</p>
+  </div>`;
+}
+
+/* An indicator's value: a price-sized number to its price's places, a small one to four figures. */
+function cxNum(v) {
+  if (v == null || !isFinite(v)) return "—";
+  const a = Math.abs(v);
+  return a >= 1000 ? Math.round(v).toLocaleString("en-US") : a >= 1 ? v.toFixed(2) : v.toPrecision(3);
+}
+
+/* The board's dial: a half circle in TradingView's five bands (their own edges, ±0.1 and ±0.5), the needle at the
+   rating. Tinted fills from the site's tokens, so it follows the light and dark themes. */
+function cxDial(rating) {
+  const r = Math.max(-1, Math.min(1, rating || 0));
+  const ang = (v) => Math.PI * (1 - (v + 1) / 2);
+  const pt = (v, rad) => [50 + rad * Math.cos(ang(v)), 52 - rad * Math.sin(ang(v))];
+  const arc = (a, b, cls) => {
+    const [x1, y1] = pt(a, 40), [x2, y2] = pt(b, 40);
+    return `<path class="${cls}" d="M${x1.toFixed(1)} ${y1.toFixed(1)} A40 40 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke-width="9"/>`;
+  };
+  const [nx, ny] = pt(r, 33);
+  return `<svg class="cx-dial" viewBox="0 0 100 58" aria-hidden="true">
+    ${arc(-1, -0.5, "cx-dial-sb")}${arc(-0.5, -0.1, "cx-dial-b")}${arc(-0.1, 0.1, "cx-dial-n")}${arc(0.1, 0.5, "cx-dial-u")}${arc(0.5, 1, "cx-dial-su")}
+    <line x1="50" y1="52" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" class="cx-dial-needle" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="50" cy="52" r="4" class="cx-dial-hub"/></svg>`;
+}
+
+/* THE LONG VIEW (engine/cryptocycle.py, from the coin's own file — free): the measures the cycle-chart sites made
+   famous that need nothing but prices. Bitcoin's own history (its halvings, its power law) is said of Bitcoin only. */
+function cxCycleHTML(doc, c) {
+  const y = doc && doc.cycle;
+  if (c.kind !== "coin" || !y || y.mayer == null) return "";
+  const btc = c.id === "bitcoin";
+  const kv = (k, v, tip) => `<div class="cx-kv"${tip ? ` title="${escapeAttr(tip)}"` : ""}><span>${k}</span><b>${v}</b></div>`;
+  const x = (v) => (v == null ? "—" : `${v.toFixed(2)}×`);
+  const rows = [];
+  rows.push(kv("200-week average", y.wma200 != null ? `${cxUsd(y.wma200)} <small>price ${x(y.wma200_x)}</small>`
+    : `<small>needs four years of weekly closes (${Math.floor((y.days || 0) / 7)} weeks held)</small>`,
+    "The average of the last 200 weekly closes. Bitcoin’s cycle lows have sat on or near it"));
+  rows.push(kv("Mayer multiple", `${y.mayer.toFixed(2)} <small>higher than on ${Math.round((y.mayer_pct || 0) * 100)}% of days held</small>`,
+    "The price over its 200-day average"));
+  if (y.bull_band) rows.push(kv("Bull-market support band", `${cxUsd(y.bull_band.sma20w)} – ${cxUsd(y.bull_band.ema21w)} <small>price ${cxEsc(y.bull_band.where)}</small>`,
+    "The 20-week simple and 21-week exponential averages: held through bull runs, lost in bear markets"));
+  if (y.ma2y) rows.push(kv("2-year average × 1 and × 5", `${cxUsd(y.ma2y.low)} – ${cxUsd(y.ma2y.high)} <small>price ${x(y.ma2y.x)} the average</small>`,
+    "The band Bitcoin has spent most of its life inside"));
+  if (y.pi_cycle) rows.push(kv("Pi cycle lines", `${y.pi_cycle.crossed ? "Crossed" : `${Math.abs(y.pi_cycle.gap * 100).toFixed(1)}% apart`}`,
+    "The 111-day average against twice the 350-day: their crossing marked Bitcoin’s past cycle tops within days"));
+  if (y.golden_ratio) rows.push(kv("Golden-ratio levels", `${cxUsd(y.golden_ratio["x1.6"])} · ${cxUsd(y.golden_ratio.x2)} · ${cxUsd(y.golden_ratio.x3)}`,
+    "The 350-day average times 1.6, 2 and 3: where past rallies stalled"));
+  if (btc && y.power_law) rows.push(kv("Power-law fair value", `${cxUsd(y.power_law.fair)} <small>price ${x(y.power_law.x)}; usual band ${cxUsd(y.power_law.low)} – ${cxUsd(y.power_law.high)}</small>`,
+    "Log price against log days since the genesis block, fitted to the closes held"));
+  if (btc && y.halving) {
+    const done = (y.halving.cycles || []).filter((cy) => cy.done).map((cy) => cy.days);
+    const now = (y.halving.cycles || []).find((cy) => !cy.done);
+    rows.push(kv("Halving clock", `Day ${y.halving.since_days} <small>next in about ${y.halving.next_days} days${done.length ? ` · past cycles peaked on days ${done.join(" and ")}` : ""}${now ? ` · this cycle’s high so far on day ${now.days}` : ""}</small>`,
+      "Days since the last halving; where the cycles held peaked"));
+  }
+  return `<div class="card cx-cycle"><h3 class="cx-h3">The long view <span class="cx-asof">as of the ${cxDay(y.as_of)} close</span></h3>
+    ${rows.join("")}
+    <p class="cx-note">Facts about the past, from the closes this site holds${btc ? " (Coinbase’s, from July 2015)" : ""}: each rests on a
+    handful of cycles. The on-chain measures (realised price, MVRV) need data this site has no licence to republish,
+    and are left out rather than guessed.</p></div>`;
+}
+
+/* A coin past the list, found in the search index: what the index knows, and where the deeper tools stop. */
+function cxLiteHTML(c) {
+  const img = c.img && CX.index ? CX.index.base + c.img : null;
+  return `
+    <div class="cx-coin-head">
+      <a class="cx-back" href="#crypto"><span aria-hidden="true">←</span> All coins</a>
+      <div class="cx-coin-id">${cxIcon({ sym: c.sym, name: c.name, img }, 40)}<div><h2 class="cx-coin-name">${cxEsc(c.name)} <span class="cx-sym">${cxEsc(c.sym)}</span></h2>
+        <span class="cx-rank-chip">#${c.rank || "—"}</span></div></div>
+      <div class="cx-coin-price">${cxUsd(c.price)} ${cxPct(c.chg_24h)}</div>
+      <div class="cx-coin-moves"><span><em>24h</em> ${cxPct(c.chg_24h, 1)}</span><span><em>7d</em> ${cxPct(c.chg_7d, 1)}</span>
+        <span><em>Market cap</em> ${cxBig(c.mcap)}</span></div>
+    </div>
+    <div class="card cx-lite"><p>${cxEsc(c.name)} is number ${c.rank || "—"} by market cap. The charts, the indicator
+      board, the long view and the daily report cover the ${(CX.board && CX.board.coins || []).length || 250} largest
+      coins, where the daily candles and the history behind the outlook are held; this page shows what CoinGecko’s
+      market list says about it, refreshed daily.</p>
+      <p><a href="https://www.coingecko.com/en/coins/${encodeURIComponent(c.id)}" target="_blank" rel="noopener noreferrer">${cxEsc(c.name)} on CoinGecko <span aria-hidden="true">→</span></a></p></div>
+    ${cxFootHTML(CX.board || {})}`;
+}
+
+/* The chart's controls: the candles (days or weeks), the scale, the span, and the indicators each interval offers. */
+function cxChartBarHTML(c) {
+  const weekly = CX.interval === "W";
+  const ranges = weekly ? ["1Y", "2Y", "4Y", "ALL"] : ["1D", "1W", "1M", "3M", "1Y", "ALL"];
+  const inds = weekly
+    ? [["ma", "MA 20·50·200 weeks"], ["hma", "Hull 9"], ["band", "Bull band"], ["bb", "Bollinger"], ["vol", "Volume"], ["rsi", "RSI"], ["macd", "MACD"]]
+    : [["ma", "MA 20·50·200"], ["hma", "Hull 9"], ["w200", "200-week MA"], ["bb", "Bollinger"], ["vol", "Volume"], ["rsi", "RSI"], ["macd", "MACD"]]
+      .concat(cxCalls(null, c) ? [["calls", "Read’s calls"]] : []);
+  const btn = (attr, val, on, label, title = "") => `<button type="button" class="cx-rng${on ? " on" : ""}" ${attr}="${val}" aria-pressed="${on}"${title ? ` title="${escapeAttr(title)}"` : ""}>${label}</button>`;
+  return `<div class="cx-ranges" role="group" aria-label="Candles and scale">
+      ${btn("data-cx-interval", "D", !weekly, "Days", "A candle a day")}${btn("data-cx-interval", "W", weekly, "Weeks", "A candle a week, Monday to Sunday")}
+      ${btn("data-cx-log", "1", CX.log, "Log", "Log scale: the same move in percent is the same height")}</div>
+    <div class="cx-ranges" role="group" aria-label="Chart range">${ranges.map((r) => btn("data-cx-range", r, CX.range === r, r)).join("")}</div>
+    <div class="cx-inds" role="group" aria-label="Indicators">${inds.map(([k, l]) => `<button type="button" class="cx-ind${CX.ind[k] ? " on" : ""}"
+      data-cx-ind="${k}" aria-pressed="${!!CX.ind[k]}">${l}</button>`).join("")}</div>`;
+}
+
 /* The read's own record, in one sentence, with what it is measured against. */
 function cxRecordLine(rec) {
   if (!rec || !rec.calls) return "";
@@ -736,21 +1193,28 @@ function cxRecordLine(rec) {
 }
 
 function cxWireCoin(host, d, c) {
-  host.querySelectorAll("[data-cx-range]").forEach((b) => b.addEventListener("click", () => {
-    CX.range = b.dataset.cxRange;
-    host.querySelectorAll("[data-cx-range]").forEach((x) => {
-      x.classList.toggle("on", x === b);
-      x.setAttribute("aria-pressed", String(x === b));
-    });
+  // One listener on the chart's bar: it is redrawn when the candles switch between days and weeks (each has its own
+  // spans and its own indicators), and listeners on its buttons would go with it.
+  const bar = host.querySelector("[data-cx-chart-bar]");
+  if (bar) bar.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    if (b.dataset.cxInterval) {
+      CX.interval = b.dataset.cxInterval;
+      const ok = CX.interval === "W" ? ["1Y", "2Y", "4Y", "ALL"] : ["1D", "1W", "1M", "3M", "1Y", "ALL"];
+      if (!ok.includes(CX.range)) CX.range = CX.interval === "W" ? "2Y" : "3M";
+    } else if (b.dataset.cxLog) {
+      CX.log = !CX.log;
+    } else if (b.dataset.cxRange) {
+      CX.range = b.dataset.cxRange;
+    } else if (b.dataset.cxInd) {
+      CX.ind[b.dataset.cxInd] = !CX.ind[b.dataset.cxInd];
+    } else {
+      return;
+    }
+    bar.innerHTML = cxChartBarHTML(c);
     cxDraw(host, c);
-  }));
-  host.querySelectorAll("[data-cx-ind]").forEach((b) => b.addEventListener("click", () => {
-    const k = b.dataset.cxInd;
-    CX.ind[k] = !CX.ind[k];
-    b.classList.toggle("on", CX.ind[k]);
-    b.setAttribute("aria-pressed", String(CX.ind[k]));
-    cxDraw(host, c);
-  }));
+  });
   const star = host.querySelector(".cx-coin-head [data-cx-star]");
   if (star) star.addEventListener("click", () => {
     const on = cxToggleWatch(c.id);
@@ -763,19 +1227,27 @@ function cxWireCoin(host, d, c) {
    about once an hour, so asking more often only costs the reader's data. A coin with no candles yet (the build
    fills a few coins a run, stalest first) says so instead of drawing an empty frame. */
 async function cxLoadCoin(host, c) {
+  const d = CX.board || {};
+  // The members' file first (a free reader's board already says it is sealed: no need to ask), then the coin's own.
+  const deepAsk = d.locked && d.locked.reads ? null : cxLoadDeep();
   if (!c.chart) {
     const box = host.querySelector("[data-cx-chart]");
     if (box) box.innerHTML = `<div class="cx-chart-wait">No daily candles for ${cxEsc(c.name)} yet: the site asks for a few coins’ candles each run, so this fills within the hour.</div>`;
-    cxDraw(host, c);
-    return;
-  }
-  if (!CX.file[c.id] || Date.now() - CX.file[c.id].at > 600000) {
+  } else if (!CX.file[c.id] || Date.now() - CX.file[c.id].at > 600000) {
     try {
       const res = await boardFetch(`data/crypto/${encodeURIComponent(c.id)}.json`, { cache: "no-cache" });
       if (res.ok) CX.file[c.id] = { at: Date.now(), doc: await res.json() };
     } catch (e) { /* the chart says so below */ }
   }
+  if (deepAsk) await deepAsk;
   if (state.cryptoCoin !== c.id) return;            // the reader moved on while it loaded
+  const doc = CX.file[c.id] && CX.file[c.id].doc;
+  const fill = (sel, html) => { const el = host.querySelector(sel); if (el) el.innerHTML = html; };
+  fill("[data-cx-report]", cxReportHTML(d, c, CX.deep && CX.deep.doc));
+  fill("[data-cx-read]", cxReadHTML(d, c));
+  fill("[data-cx-tech]", cxTechHTML(doc || (c.chart ? null : {}), c));
+  fill("[data-cx-cycle]", cxCycleHTML(doc, c));
+  fill("[data-cx-chart-bar]", cxChartBarHTML(c));
   cxDraw(host, c);
 }
 
@@ -795,10 +1267,29 @@ function cxSeries(doc, c, range) {
     }
     return { hourly: true, t, close: v };
   }
+  // Weekly candles: the whole history (the 200-week line needs four years of them), spans of one to four years.
+  if (CX.interval === "W") {
+    const weeks = (doc && doc.weekly) || [];
+    const n = { "1Y": 52, "2Y": 104, "4Y": 208, ALL: weeks.length }[range] || 104;
+    return { hourly: false, weekly: true, daily: weeks, t: weeks.map((r) => r[0]), close: weeks.map((r) => r[4]),
+      from: Math.max(0, weeks.length - n), ohlc: !!(doc && doc.ohlc) };
+  }
   const daily = (doc && doc.daily) || [];
   const t = daily.map((r) => r[0]), close = daily.map((r) => r[4]);
   const n = { "1M": 30, "3M": 90, "1Y": 365, ALL: daily.length }[range] || 90;
-  return { hourly: false, daily, t, close, from: Math.max(0, daily.length - n), ohlc: !!(doc && doc.ohlc) };
+  return { hourly: false, daily, t, close, from: Math.max(0, daily.length - n), ohlc: !!(doc && doc.ohlc),
+    weeks: (doc && doc.weekly) || [] };
+}
+
+/* A weekly line drawn on daily candles: each day takes its own week's value (weeks start on Monday, UTC), so the
+   200-week average on a daily chart is the real 200-week average, not 1,400 days of one. */
+function cxWeeklyOnDays(days, weeks, values) {
+  const byWeek = new Map(weeks.map((w, i) => [w[0], values[i]]));
+  return days.map((t) => {
+    const monday = t - (((Math.floor(t / 86400) + 3) % 7) * 86400);
+    const v = byWeek.get(monday);
+    return v == null ? null : v;
+  });
 }
 
 async function cxDraw(host, c) {
@@ -818,9 +1309,10 @@ async function cxDraw(host, c) {
     return;
   }
   const src = doc && doc.source ? `Candles: ${cxEsc(doc.source)}${doc.ohlc ? "" : " daily closes (no open, high or low, so a line)"}` : "";
+  const unit = s.weekly ? "weeks" : "days";
   if (note) note.innerHTML = s.hourly
     ? `Hourly prices over the last ${CX.range === "1D" ? "day" : "week"} (CoinGecko). The indicators read daily candles: pick 1M or longer to see them.`
-    : `${src}. Indicators at their textbook settings: moving averages 20, 50 and 200 days, Bollinger 20 × 2, RSI 14, MACD 12/26/9.`;
+    : `${src}. ${s.weekly ? "Weekly candles, Monday to Sunday (UTC). " : ""}Indicators at their textbook settings: moving averages 20, 50 and 200 ${unit}, Hull 9, Bollinger 20 × 2, RSI 14, MACD 12/26/9${s.weekly ? "; the bull-market band is the 20-week simple and 21-week exponential averages" : "; the 200-week average from the weekly closes"}${CX.log ? ". Log scale" : ""}.`;
   const ec = typeof loadECharts === "function" ? await loadECharts() : null;
   if (!ec) { box.innerHTML = cxSvgChart(s); return; }
   if (CX.chart) { try { CX.chart.dispose(); } catch (e) {} CX.chart = null; }
@@ -850,7 +1342,7 @@ function cxOption(ec, s) {
   const grid = tok("--border", "#252321"), text = tok("--text", "#e6dccb"), font = tok("--font-sans", "sans-serif");
   const label = (t) => new Date(t * 1000).toLocaleDateString("en-US", s.hourly
     ? { hour: "numeric", month: "short", day: "numeric" }
-    : CX.range === "ALL" ? { month: "short", year: "numeric", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" });
+    : CX.range === "ALL" || s.weekly ? { month: "short", year: "numeric", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" });
   const compact = (v) => (Math.abs(v) >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1)}M`
     : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : Math.abs(v) >= 1 ? String(Math.round(v * 100) / 100) : v.toPrecision(2));
   const base = { animation: false, textStyle: { fontFamily: font, color: mute },
@@ -904,7 +1396,12 @@ function cxOption(ec, s) {
     top += h + 4;
     xAxes.push({ type: "category", data: t, gridIndex: i, boundaryGap: true, axisLine: { lineStyle: { color: grid } },
       axisTick: { show: false }, axisLabel: { show: i === panes.length - 1, color: mute, hideOverlap: true, showMinLabel: false } });
+    const logged = p === "price" && CX.log;
     yAxes.push({ scale: p !== "rsi", gridIndex: i, position: "right", splitNumber: p === "price" ? 5 : 2,
+      // A log scale's own bounds run to the next powers of ten (10,000 to 1,000,000 for Bitcoin): the price would
+      // sit in a band across the middle. Bound it to the prices shown instead.
+      type: logged ? "log" : "value", logBase: 10,
+      ...(logged ? { min: (v) => v.min / 1.08, max: (v) => v.max * 1.08 } : {}),
       min: p === "rsi" ? 0 : undefined, max: p === "rsi" ? 100 : undefined,
       splitLine: { lineStyle: { color: grid } },
       axisLabel: { color: mute, fontSize: 10, showMaxLabel: p === "price" || p === "rsi",
@@ -921,10 +1418,20 @@ function cxOption(ec, s) {
   }
   const line = (name, data, color, idx = pi, dashed = false) => series.push({ type: "line", name, data, xAxisIndex: idx,
     yAxisIndex: idx, showSymbol: false, connectNulls: false, lineStyle: { width: 1.3, color, type: dashed ? "dashed" : "solid" } });
+  const u = s.weekly ? "W" : "";
   if (CX.ind.ma) {
-    line("MA 20", sl(cxSma(cl, 20)), "#e0b14a");
-    line("MA 50", sl(cxSma(cl, 50)), "#5aa9e6");
-    line("MA 200", sl(cxSma(cl, 200)), "#c879e0");
+    line(`MA 20${u}`, sl(cxSma(cl, 20)), "#e0b14a");
+    line(`MA 50${u}`, sl(cxSma(cl, 50)), "#5aa9e6");
+    line(`MA 200${u}`, sl(cxSma(cl, 200)), "#c879e0");
+  }
+  if (CX.ind.hma) line(`Hull 9${u}`, sl(cxHma(cl, 9)), "#4fc1b0");
+  if (s.weekly && CX.ind.band) {
+    line("Bull band 20W SMA", sl(cxSma(cl, 20)), "#e58b5a");
+    line("Bull band 21W EMA", sl(cxEma(cl, 21)), "#e58b5a", pi, true);
+  }
+  if (!s.weekly && CX.ind.w200 && (s.weeks || []).length >= 200) {
+    const wk = s.weeks.map((r) => r[4]);
+    line("200-week MA", sl(cxWeeklyOnDays(s.t, s.weeks, cxSma(wk, 200))), "#ef6f9a");
   }
   if (CX.ind.bb) {
     const b = cxBollinger(cl);
@@ -932,7 +1439,7 @@ function cxOption(ec, s) {
     line("Bollinger mid", sl(b.mid), mute, pi, true);
     line("Bollinger lower", sl(b.lo), mute, pi, true);
   }
-  if (CX.ind.calls && s.calls) {
+  if (CX.ind.calls && s.calls && !s.weekly) {
     const at = new Map(s.t.map((t, j) => [t, j]));
     const marks = [];
     for (const [t, lean, move, right] of s.calls) {

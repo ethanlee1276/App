@@ -1319,3 +1319,44 @@ go look and have a general idea of where a coin might be heading and what direct
   significant figures by tests/test_the_crypto_page_reads_the_charts_honestly.py (11 tests; node runs the page's own
   functions). Pins that named every page moved with it: the drawer's first tier (Crypto after Sim Games), the store
   app's skipped pages, the early-return pages that write their own address (six), the phone sheet's Research group.
+* Later the same afternoon: live with fb25c1a5 at 16:31:58Z. The box's first runs answered from every source
+  (`errors` empty): CoinGecko's list of 100 coins, candles from both Coinbase and CoinGecko (14 charts in the first
+  minutes, the rest filling a dozen coins a run), Alternative.me's index (5, Extreme Fear), 60 headlines, CoinGecko's
+  trending ten. The read's record on its first 521 weekly calls across 11 coins: within the noise of the fixed guess.
+
+### 15–16 December: the crypto page goes deep — a report for every coin, every day
+
+The owner, after the first page: "look at TradingView ... how those lists work, and then dive deeper into just a
+crypto model for all the coins ... HMA's 200-week moving average ... ChartInspect ... a quote-unquote game report or
+report for each coin that can refresh every single day ... that day, that week, that month, that year ... any coin
+possible ... the most advanced crypto guide and tool possible".
+
+* The list grows to CoinGecko's largest page, 250 coins, and becomes a screener: three column sets (Overview;
+  Performance — 24h, 7d, 30d, 1y, from its high; Technicals — the indicator board's verdict, RSI, the 200-day, the
+  chart read, the week ahead), filters for network (Ethereum, Solana, BNB Chain, Base, Bitcoin and more) and sector
+  (layer 1, layer 2, memes, DeFi, AI, real-world assets, …) from CoinGecko's own categories, market-cap bands and the
+  board's verdict. Search reaches the top 2,500 coins; a coin past the 250 opens a short page of what CoinGecko's list
+  says about it.
+* Each coin's daily report (engine/cryptoreport), members': the chance of a higher price by tomorrow, in a week, a
+  month and a year, beside the plain base rate, with the 50% and 90% ranges; what the chart signals, the indicator
+  board and the long view say; the levels to watch; the market around it; what changed since yesterday. Written from
+  numbers only, as the sports reports are. How sure it sounds is measured, not chosen: a horizon leans ("likelier
+  higher") only where the outlook beat the base rate on years it never saw, and by three points; otherwise "about the
+  usual" or "not yet proven"; the year never leans (a decade of Bitcoin is about ten independent looks).
+* The outlook (engine/cryptooutlook): how often days set up like today — the six chart signals, and the market on the
+  same side of Bitcoin's 200-day average — were followed by a higher price, pooled over every coin and shrunk toward
+  the base rate; ranges from the coins' own volatility-scaled moves. Its record is walk-forward (each year predicted
+  from the years before it only) and free: right against the best fixed guess, Brier skill, how often the ranges held.
+  Every day's outlook is also logged and graded as each horizon passes — the live record, from 16 December. Tested:
+  on pure noise it claims no edge and its ranges hold at the rates they state; where trends persist it finds one.
+* The indicator board (engine/cryptotech), free: TradingView's published method — fifteen moving averages and ten
+  oscillators, each a vote by its own rule — in plain words, with a dial and every indicator's value.
+* The long view (engine/cryptocycle), free: the 200-week average, the Mayer multiple, the Pi cycle lines, the 2-year
+  multiplier, the golden-ratio levels, the bull-market support band, and for Bitcoin its power law (fitted to the
+  closes held) and the halving clock with where each cycle held peaked; the altcoin season index across the list. The
+  on-chain measures (realised price, MVRV) need data the site has no licence to republish, and are left out.
+* The chart: day or week candles (the weekly chart carries the whole history, Bitcoin's from July 2015), a log scale,
+  the Hull average, the 200-week average on the daily chart, the bull-market band on the weekly one.
+* Files: the per-coin file adds its weekly candles, the board and the long view; the members' reads, outlooks and
+  reports move to cryptoreads.json (paid whole, loaded when a coin opens) so the list page stays light; the search
+  index is crypto_index.json (free). History is kept to 4,400 days a coin, backfilled a page a run.
