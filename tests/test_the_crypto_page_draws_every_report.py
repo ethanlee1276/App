@@ -716,6 +716,41 @@ process.stdout.write(JSON.stringify({{ rows, bare, own, chain, past }}));""")
     assert "next in about 999 days" in got["past"]                               # an estimate already past: not used
 
 
+def test_a_coin_page_jumps_to_each_of_its_sections():
+    """A coin page's jump row, the game page's: a chip for each section the page drew, in the page's order, each
+    pointing at an anchor that is on the page exactly once; the long view and the moves for real coins only, the
+    on-chain card and the headlines only when drawn, the holding form only for a coin with a price."""
+    if not shutil.which("node"):
+        return
+    eth = {"id": "eth", "sym": "ETH", "name": "Ether", "kind": "coin", "price": 3000.0, "rank": 2, "mcap": 3e11, "chg_24h": 1.0}
+    usdt = {"id": "usdt", "sym": "USDT", "name": "Tether", "kind": "stable", "price": 1.0, "rank": 3, "mcap": 1e11}
+    bare = {"id": "new", "sym": "NEW", "name": "New", "kind": "coin", "price": None, "rank": 900}
+    d = {"coins": [eth, usdt, bare], "categories": [],
+         "news": [{"title": "Ether rises", "link": "https://example.com/a", "source": "Desk", "coins": ["eth"]}],
+         "onchain": {"chains": [{"name": "Ethereum", "gecko_id": "eth", "tvl": 5e10}]}}
+    got = _run(f"""const d = {json.dumps(d)};
+process.stdout.write(JSON.stringify(Object.fromEntries(d.coins.map((c) => [c.id, cxCoinHTML(d, c)]))));""")
+    import re as _re
+    def jumps(html):
+        row = _re.search(r'<nav class="std-chips cx-jump"[^>]*>(.*?)</nav>', html, _re.S)
+        assert row, html[:400]
+        return _re.findall(r'data-jump="([^"]+)">([^<]+)</button>', row.group(1))
+    for cid, html in got.items():
+        _clean(html, cid)
+        for target, label in jumps(html):
+            assert html.count(f'id="{target}"') == 1, (cid, target)           # each chip lands on one anchor
+    order = [t for t, _ in jumps(got["eth"])]
+    assert order == ["cx-sec-report", "cx-sec-chart", "cx-sec-tech", "cx-sec-market", "cx-sec-hold", "cx-sec-read",
+                     "cx-sec-cycle", "cx-sec-onchain", "cx-sec-moves", "cx-sec-news"], order
+    for cid, html in got.items():                                              # the row follows each page down
+        pos = [html.find(f'id="{t}"') for t, _ in jumps(html)]
+        assert pos == sorted(pos), (cid, pos)
+    stable = [t for t, _ in jumps(got["usdt"])]
+    assert "cx-sec-cycle" not in stable and "cx-sec-moves" not in stable       # a dollar coin has no long view
+    assert "cx-sec-onchain" not in stable and "cx-sec-news" not in stable      # nothing drawn: no chip
+    assert "cx-sec-hold" not in [t for t, _ in jumps(got["new"])]              # no price: no holding form
+
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

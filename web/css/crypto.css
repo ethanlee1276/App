@@ -493,3 +493,8 @@ p.cx-more-coins { margin: 10px 12px; }
 @media (max-width: 560px) {
   .cx-sec .cx-sec-cap, .cx-sec .cx-sec-30, .cx-sec .cx-sec-worst, .cx-sec .cx-sec-n, .cx-sec .cx-sec-up { display: none; }
 }
+
+/* A coin page's jump row (the game page's): chips that scroll to each section, landing clear of the site's bar. */
+.cx-jump { margin: 10px 0 12px; }
+.cx-jump .chip { cursor: pointer; font-family: inherit; }
+[id^="cx-sec-"], [id^="cx-sec-"] > .card { scroll-margin-top: calc(var(--topbar-h) + 12px); }

@@ -1441,3 +1441,7 @@ possible ... the most advanced crypto guide and tool possible".
   210,000 above it, and its date the retarget's date plus the blocks from there at the recent time a block. The
   network card names the block, the blocks to go and the month; the long view's halving clock counts its days from
   it, and from its own four-year estimate when the feed is down.
+* A coin page's jump row, the game page's: chips under the coin's name for each section the page drew (report,
+  chart, indicators, market, the holding form, the direction read, the long view, on-chain, how it moves,
+  headlines), in the page's order, each landing its section just under the site's bar. A chip whose section came up
+  empty is hidden, and shows once it fills; a dollar coin's page has no long view to jump to.

@@ -1572,6 +1572,7 @@ function cxCoinHTML(d, c) {
   const range24 = c.low_24h != null && c.high_24h != null && c.high_24h > c.low_24h
     ? `<div class="cx-range" aria-label="today’s range"><span>${cxUsd(c.low_24h)}</span><span class="cx-range-bar"><i style="left:${Math.max(0, Math.min(100, (c.price - c.low_24h) / (c.high_24h - c.low_24h) * 100)).toFixed(1)}%"></i></span><span>${cxUsd(c.high_24h)}</span></div>` : "";
   const news = (d.news || []).filter((h) => (h.coins || []).includes(c.id));
+  const onchain = cxCoinOnchainHTML(d, c);
   return `
     <div class="cx-coin-head">
       <a class="cx-back" href="#crypto"><span aria-hidden="true">←</span> All coins</a>
@@ -1583,15 +1584,16 @@ function cxCoinHTML(d, c) {
       <div class="cx-coin-moves">${[["1h", c.chg_1h], ["24h", c.chg_24h], ["7d", c.chg_7d], ["30d", c.chg_30d], ["1y", c.chg_1y]]
         .map(([k, v]) => `<span><em>${k}</em> ${cxPct(v, 1)}</span>`).join("")}</div>
     </div>
-    <div class="cx-report-slot" data-cx-report>${cxReportHTML(d, c, CX.deep && CX.deep.doc)}</div>
-    <div class="card cx-chart-card">
+    ${cxJumpHTML(c, { onchain: !!onchain, news: news.length > 0 })}
+    <div class="cx-report-slot" id="cx-sec-report" data-cx-report>${cxReportHTML(d, c, CX.deep && CX.deep.doc)}</div>
+    <div class="card cx-chart-card" id="cx-sec-chart">
       <div class="cx-chart-bar" data-cx-chart-bar>${cxChartBarHTML(c)}</div>
       <div class="cx-chart" data-cx-chart><div class="cx-chart-wait">Loading the chart…</div></div>
       <div class="cx-chart-note" data-cx-chart-note></div>
     </div>
     <div class="cx-coin-grid">
-      <div class="cx-tech-slot" data-cx-tech>${cxTechHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
-      <div class="card cx-stats-card">
+      <div class="cx-tech-slot" id="cx-sec-tech" data-cx-tech>${cxTechHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
+      <div class="card cx-stats-card" id="cx-sec-market">
         <h3 class="cx-h3">Market</h3>
         ${range24}
         ${stat("Market cap", cxBig(c.mcap))}
@@ -1604,15 +1606,37 @@ function cxCoinHTML(d, c) {
         ${stat("All-time high", c.ath != null ? `${cxUsd(c.ath)} <small>${cxPct(c.ath_chg, 1)}${c.ath_at ? ` · ${cxDay(c.ath_at)}` : ""}</small>` : "—")}
         ${stat("All-time low", c.atl != null ? `${cxUsd(c.atl)} <small>${cxPct(c.atl_chg, 0)}${c.atl_at ? ` · ${cxDay(c.atl_at)}` : ""}</small>` : "—")}
         ${cxCatsHTML(d, c)}
-        <div data-cx-hold>${cxHoldingHTML(c)}</div>
+        <div id="cx-sec-hold" data-cx-hold>${cxHoldingHTML(c)}</div>
       </div>
-      <div class="cx-read-slot" data-cx-read>${cxReadHTML(d, c)}</div>
-      <div class="cx-cycle-slot" data-cx-cycle>${cxCycleHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
-      ${cxCoinOnchainHTML(d, c)}
-      <div class="cx-moves-slot" data-cx-moves>${cxMovesHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
+      <div class="cx-read-slot" id="cx-sec-read" data-cx-read>${cxReadHTML(d, c)}</div>
+      <div class="cx-cycle-slot" id="cx-sec-cycle" data-cx-cycle>${cxCycleHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
+      ${onchain ? `<div id="cx-sec-onchain">${onchain}</div>` : ""}
+      <div class="cx-moves-slot" id="cx-sec-moves" data-cx-moves>${cxMovesHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
     </div>
-    ${cxNewsHTML(news, `Headlines about ${c.name}`, false, `No headline in the crypto press names ${c.name} right now.`)}
+    <div id="cx-sec-news">${cxNewsHTML(news, `Headlines about ${c.name}`, false, `No headline in the crypto press names ${c.name} right now.`)}</div>
     ${cxFootHTML(d)}`;
+}
+
+/* A COIN PAGE'S SECTIONS as a chip row that scrolls to each, the game page's way (its jumps rather than tabs, so
+   nothing hides behind a tab nobody opens). The long view and the moves are a real coin's; the on-chain card and the
+   headlines only when the page drew them; the holding form only for a coin with a price. */
+function cxJumpHTML(c, has = {}) {
+  const coin = c.kind === "coin";
+  const jumps = [["cx-sec-report", "Report"], ["cx-sec-chart", "Chart"], ["cx-sec-tech", "Indicators"],
+    ["cx-sec-market", "Market"], c.price > 0 && ["cx-sec-hold", "Your holding"], ["cx-sec-read", "Direction read"],
+    coin && ["cx-sec-cycle", "Long view"], has.onchain && ["cx-sec-onchain", "On-chain"], coin && ["cx-sec-moves", "How it moves"],
+    has.news && ["cx-sec-news", "News"]].filter(Boolean);
+  return `<nav class="std-chips cx-jump" aria-label="Sections of this coin">${jumps.map(([id, label]) =>
+    `<button type="button" class="chip" data-jump="${id}">${label}</button>`).join("")}</nav>`;
+}
+
+/* The jump row against what the page holds now: a chip whose section is empty (a coin whose file has not come, or
+   carries no long view) is hidden, and shows again once its section fills. */
+function cxSyncJump(host) {
+  host.querySelectorAll(".cx-jump [data-jump]").forEach((b) => {
+    const el = document.getElementById(b.dataset.jump);
+    b.hidden = !el || !el.innerHTML.trim();
+  });
 }
 
 /* A coin's networks and sectors as buttons that open the list filtered to them, and the sector's five largest other
@@ -2040,6 +2064,14 @@ function cxWireCoin(host, d, c) {
     star.classList.toggle("on", on);
     star.setAttribute("aria-pressed", String(on));
   });
+  // The jump row: each chip scrolls its section to the top, under the site's bar (scroll-margin in the sheet). A
+  // slot laid out as display: contents (the moves card spans the grid) has no box of its own: its card is the target.
+  host.querySelectorAll(".cx-jump [data-jump]").forEach((b) => b.addEventListener("click", () => {
+    const el = document.getElementById(b.dataset.jump);
+    const to = el && (el.getClientRects().length ? el : el.firstElementChild);
+    if (to) to.scrollIntoView({ behavior: state.quiet ? "auto" : "smooth", block: "start" });
+  }));
+  cxSyncJump(host);
   // The holding form: saved in this browser; the block redraws with what it is worth now.
   const hold = host.querySelector("[data-cx-hold]");
   if (hold) {
@@ -2090,6 +2122,7 @@ async function cxLoadCoin(host, c) {
   fill("[data-cx-cycle]", cxCycleHTML(doc, c));
   fill("[data-cx-moves]", cxMovesHTML(doc, c));
   fill("[data-cx-chart-bar]", cxChartBarHTML(c));
+  cxSyncJump(host);
   cxDraw(host, c);
 }
 
