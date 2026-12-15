@@ -133,6 +133,8 @@ def test_the_nfl_reads_off_its_weeks_and_homecheck_prints_both():
         res = SS.read(c, d, "nfl")
         assert res["games"] == 1, res
         assert [s["real_starter_seat"] for s in res["sides"]] == [None, "start"], res["sides"]
+        # the visitors' box holds no passing line: their side says nothing of the box's volume
+        assert SS.summary(res)["volume"]["box"] == 36.0, SS.summary(res)["volume"]
         out = HC.qbseats(c, d)
         text = "\n".join(out)
         assert out[0].startswith("QB SEATS") and " college football:" in out and " the NFL (the control):" in out

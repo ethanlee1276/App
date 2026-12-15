@@ -206,7 +206,8 @@ def summary(res: dict) -> dict:
     logged = [g[1] for s in sides for g in s.get("logs") or []]
     return {"seats": seats, "real_start": real_start,
             "volume": {"inputs": _avg([s["pa"] for s in sides]), "sims": _avg([s["team_sim"] for s in sides]),
-                       "box": _avg([s["team_real"] for s in sides]), "logs": _avg(logged),
+                       # a side whose box holds no passing line yet says nothing of its volume
+                       "box": _avg([s["team_real"] for s in sides if s["team_real"] > 0]), "logs": _avg(logged),
                        "logs_empty": sum(1 for a in logged if a <= 0)},
             "starters_sat": sum(1 for s in sides if s["start_real"] <= 0),
             "priced": sum(1 for s in sides if s["proj_att"] is not None or s["proj_yds"] is not None)}
