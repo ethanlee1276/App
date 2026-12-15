@@ -720,7 +720,7 @@ function cxReadHTML(d, c) {
 /* The read's own record, in one sentence, with what it is measured against. */
 function cxRecordLine(rec) {
   if (!rec || !rec.calls) return "";
-  const pct = (v) => `${(v * 100).toFixed(1)}%`;
+  // pct() is the shared one-decimal percent from app.js.
   const verdict = {
     beats_fixed_guess: "better than that guess, by more than the noise",
     within_noise: "inside the noise of that guess — treat it as a summary of the chart, not a forecast",

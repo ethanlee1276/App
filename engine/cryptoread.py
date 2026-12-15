@@ -361,7 +361,7 @@ def record(by_coin: dict, horizon: int = HORIZON) -> dict:
     band_n = band_in = 0
     after_up: list = []
     after_down: list = []
-    for coin, rows in by_coin.items():
+    for rows in by_coin.values():
         for day, lean, strong, move, inside in rows:
             if inside is not None:
                 band_n += 1
