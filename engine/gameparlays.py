@@ -967,6 +967,75 @@ def winning_book(conn=None) -> dict:
         return {}
 
 
+#: A PASSING OR RECEIVING OVER IN HARSH WEATHER RIDES NO TICKET (15 December 2026; the owner: "we recommend passing
+#: yards or something when it's a super rainy game"). In snow, or in rain that is likely and cold (40°F or colder),
+#: windy (15 mph or more) or heavy (engine/weather.harsh), a passer's or a pass catcher's over (weather.HARSH_MARKETS)
+#: lands in a bad tail the weather's average cut does not price: on the 2016-2026 regular seasons a team's passing
+#: finished under 70% of what the weather layer expected in 24.3% of such rain games and 31.0% of snow games, against
+#: 14.7% of roofed and calm dry ones (engine/weather's HARSH note). Such a leg rides no game parlay, so no SGPX either,
+#: and the report card seats the player's other pick ahead of it (engine/gamereport `_card_rows`); its single keeps its
+#: number. Unders and the running game ride as before. Football only, the weather layer's leagues.
+#: Switch: QB_WEATHER_LEGS=off.
+WEATHER_LEGS_SPORTS = ("nfl", "cfb")
+WEATHER_LEGS_ENV = "QB_WEATHER_LEGS"
+
+
+def weather_on() -> bool:
+    import os as _os
+    return _os.environ.get(WEATHER_LEGS_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
+def weather_by_game(board: dict) -> dict:
+    """{frozenset of the two clubs: the game's weather} off the board's games, for `weather_leg`. Never raises."""
+    out: dict = {}
+    try:
+        for g in (board or {}).get("games") or []:
+            if isinstance(g, dict) and isinstance(g.get("weather"), dict):
+                pair = frozenset(x for x in (g.get("home"), g.get("away")) if x)
+                if len(pair) == 2:
+                    out[pair] = g["weather"]
+    except (TypeError, AttributeError):
+        return {}
+    return out
+
+
+WEATHER_ERROR: str | None = None
+
+
+def harsh_over(sport: str, leg: dict, weather) -> str | None:
+    """Why ``leg`` is a passing or receiving over in harsh weather (engine/weather.harsh), in words, or None: another
+    league, side or market, a fair or indoor game, or the switch off. Never raises: a weather it cannot read keeps
+    nothing off (every leg rides as on a fair day), so the failure is SAID, printed once a process and kept in
+    WEATHER_ERROR."""
+    global WEATHER_ERROR
+    try:
+        from .weather import HARSH_MARKETS, harsh
+        if str(sport or "").lower() not in WEATHER_LEGS_SPORTS or not weather_on() or not isinstance(leg, dict):
+            return None
+        if str(leg.get("market") or "").lower() not in HARSH_MARKETS:
+            return None
+        if not str(leg.get("side") or "").strip().upper().startswith("O"):
+            return None
+        return harsh(weather)
+    except Exception as exc:                                 # noqa: BLE001
+        why = f"{type(exc).__name__}: {exc}"
+        if WEATHER_ERROR != why:
+            print(f"  ⚠️ a game's weather could not be read for the parlay legs ({why}); every leg rides as on a "
+                  "fair day")
+        WEATHER_ERROR = why
+        return None
+
+
+def weather_leg(sport: str, leg: dict, by_game: dict | None) -> str | None:
+    """`harsh_over` for a leg of the board, its game's weather found by its two clubs (`weather_by_game`)."""
+    if not by_game or not isinstance(leg, dict):
+        return None
+    pair = frozenset(x for x in (leg.get("home"), leg.get("away")) if x)
+    if len(pair) != 2:
+        pair = frozenset(x for x in (leg.get("team"), leg.get("opponent")) if x)
+    return harsh_over(sport, leg, by_game.get(pair)) if len(pair) == 2 else None
+
+
 def winning_rides(sport: str, leg: dict, book: dict | None) -> bool:
     """False only for a leg in a WINNING_LEGS cell whose report record says it has fallen behind
     (`winning_book`); True for every other leg, and for every leg when the record is not on hand. Never raises."""
@@ -998,6 +1067,8 @@ def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> lis
     plan = stake_plan()
     # …and the reports' own record of the markets that ride while they win (WINNING_LEGS): read once, every leg below.
     winning = winning_book() if str(sport or "").lower() in WINNING_LEGS else {}
+    # …and each game's weather, for the passing and receiving overs harsh weather keeps off (`weather_leg`).
+    wx = weather_by_game(board) if str(sport or "").lower() in WEATHER_LEGS_SPORTS else {}
     got: dict = {}
     # THE LEAGUE'S LEARNED CORRECTION (engine/legfit, 2026-11-16; Ethan:
     # "yes"): each leg's chance pulled toward the book's by the share its
@@ -1042,6 +1113,9 @@ def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> lis
                 continue
             # …AND ONE THAT RIDES WHILE IT WINS RIDES NO TICKET ONCE ITS REPORTS FALL BEHIND (`winning_rides`).
             if not winning_rides(sport, leg, winning):
+                continue
+            # …NOR A PASSING OR RECEIVING OVER IN HARSH WEATHER (`weather_leg`, 15 December 2026).
+            if weather_leg(sport, leg, wx):
                 continue
             # KEPT OFF PARLAYS BY THEIR RULES (`off_parlays`, v3.1).
             if off_parlays(sport, leg, reads, lead, scrambles):
@@ -4305,7 +4379,7 @@ def _picks_priced(board: dict, sport: str, game: dict, want: set, now=None) -> i
 
 
 #: What became of a report's player pick as a parlay leg (`_picks_census`).
-PICK_FATES = ("read", "td_apart", "strong", "fill", "low", "unlisted", "no_parlay", "benched", "not_winning",
+PICK_FATES = ("read", "td_apart", "strong", "fill", "low", "unlisted", "no_parlay", "benched", "not_winning", "weather",
               "our_rule",
               "other_line",
               "matchup_only",
@@ -4404,6 +4478,7 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
       benched       a market benched from stakes (stakeplan.MARKET_BENCH);
       not_winning   a market that rides while it wins whose reports have fallen
                     behind (WINNING_LEGS, `winning_rides`);
+      weather       a passing or receiving over in harsh weather (`harsh_over`);
       our_rule      a pick their rules keep off parlays (`off_parlays`, v3.1: a
                     quarterback's scramble-dependent rushing over or his
                     rush-attempt under, a backup back's yardage, a pass
@@ -4490,6 +4565,8 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
                 fate = "benched"
             elif not winning_rides(sport, {"market": k[1], "side": k[2]}, winning):
                 fate = "not_winning"
+            elif harsh_over(sport, {"market": k[1], "side": k[2]}, (game or {}).get("weather")):
+                fate = "weather"
             elif k in ruled:
                 fate = "our_rule"
             elif k[:3] in loose:

@@ -168,6 +168,10 @@ def test_no_new_whole_body_swallower_arrives_unnoticed():
         # failure, as on a day no test has passed, so the bench holds (the safe side) and the failure prints its own
         # line ("a forward test's verdict could not be read for the parlay legs"), kept in FORWARD_ERROR.
         "forward_admitted",
+        # HARSH WEATHER OVER A LEG (engine/gameparlays.harsh_over, 15 December 2026): None on a failure, as on a fair
+        # day, so every leg rides as before (the build's own side) and the failure prints its own line ("a game's
+        # weather could not be read for the parlay legs"), kept in WEATHER_ERROR.
+        "harsh_over",
         # WHAT ONE GAME REALLY COSTS (engine/oddsbudget.event_bills, step AEM): {} on a failure, as on a day with no
         # game calls, so a failure prints its own line ("the odds bill was not read"); the heartbeat carries {}.
         "event_bills",

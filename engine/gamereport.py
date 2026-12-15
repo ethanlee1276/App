@@ -3359,6 +3359,15 @@ def sec_weather(c: Ctx) -> dict | None:
             lines.append("Forecast for kickoff: " + ", ".join(bits))
     if not indoors and st.get("plays"):
         lines.append(st["plays"])
+    if not indoors:
+        # HARSH WEATHER, SAID WHERE IT ACTS (engine/gameparlays.harsh_over, 15 December 2026)
+        from . import gameparlays as _gp
+        hard = _gp.harsh_over(getattr(c, "sport", ""), {"market": "pass_yds", "side": "Over"}, w)
+        if hard:
+            lines.append(f"Harsh weather ({hard}): passing and receiving overs here ride none of the game's parlays "
+                         "and give their card seat to the player's other pick. In games like this a team's passing "
+                         "came in under 70% of what the weather cut expects a quarter to a third of the time, "
+                         "against about one in seven in fair weather")
     for why in cond.get("why") or []:
         # Indoors is said once (the venue's own line), never twice.
         if why and why not in lines and not (indoors and ("dome" in str(why).lower() or "indoor" in str(why).lower())):
@@ -4853,13 +4862,17 @@ def _card_rows(c: Ctx) -> list:
     CARD_MAX_FEATURED), best first, every bet ahead of any read (READ_ONLY): a
     market we cannot price never takes a bet's place on the card, and so on
     the record (ZT: 19 of the NFL's 47 report picks on 20 November were reads).
-    A bet the record doubts (`_card_doubted`, step AAO) goes behind the other bets.
+    A bet the record doubts (`_card_doubted`, step AAO) goes behind the other bets, and so does a passing or
+    receiving over in harsh weather (engine/gameparlays.harsh_over, 15 December 2026).
     In the NFL a player's seat goes to his pick our record backs (`_record_seated`)."""
+    from . import gameparlays as _gp
     most = CARD_MAX_FEATURED if c.featured else CARD_MAX
     pool = _card_pool(c)
     out, seen, sides = [], set(), {}
     bets = [r for r in pool if not read_only(r)]
-    doubted = [r for r in bets if _card_doubted(getattr(c, "sport", ""), r)]
+    wx = (getattr(c, "g", None) or {}).get("weather")
+    doubted = [r for r in bets if _card_doubted(getattr(c, "sport", ""), r)
+               or _gp.harsh_over(getattr(c, "sport", ""), r, wx)]
     kept = [r for r in bets if r not in doubted]
     if record_seat_on(getattr(c, "sport", "")):
         kept = _record_seated(kept)

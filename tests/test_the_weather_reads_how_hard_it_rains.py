@@ -124,6 +124,7 @@ def test_the_nfl_game_carries_both_and_the_report_says_them():
                               kickoff="13:00", date="2026-12-13")
     n = nflwx.attach([g], forecast=lambda lat, lon, date, when: wx.pick_hour(OPEN_METEO, "2026-12-13T13:00:00-05:00"))
     assert n == 1 and g.weather.precip_in == 0.33 and g.weather.gust_mph == 31, g.weather
+    assert W.harsh(g.weather) == "rain likely with 39°F and about 0.33 in. an hour"
     w = {"dome": False, "temp_f": 39.0, "wind_mph": 14.0, "precip_chance": 0.85, "rain": True, "measured": True,
          "forecast": True, "precip_in": 0.33, "gust_mph": 31}
     c = types.SimpleNamespace(sport="nfl", g={"weather": w, "conditions": {}, "stadium": {}}, ideas={})

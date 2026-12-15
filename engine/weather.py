@@ -381,6 +381,65 @@ def evaluate_weather(w: Weather, position: str | None = None) -> WeatherEffect:
     return WeatherEffect(mult, reasons, avoid_deep=avoid_deep, by_kind=by_kind)
 
 
+#: HARSH WEATHER: WHERE THE AVERAGE CUT IS RIGHT AND THE BAD GAMES ARE NOT (15 December 2026; the owner: "we
+#: recommend passing yards or something when it's a super rainy game ... seeing how hard it's actually raining or
+#: wind"). Measured on the 2016-2026 regular seasons (nflverse play-by-play, 5,692 team-games; each team's passing
+#: yards against its own roofed and calm dry games that season, the kickoff sky from the game book): the cuts above
+#: land on average — rain games came in at x1.003 of what this module expects (284 team-games), windy dry ones at
+#: x1.013 (796) — but the bad games are not where a dry day's are. A team's passing finished under 70% of what this
+#: module expected in 14.7% of roofed and calm dry games (4,554), 15.9% of mild rain (214), 24.3% of rain at 15 mph
+#: or more or at 40°F or colder (70; under 60%: 14.3% against 7.2%) and 31.0% of snow (42; this module leaves a
+#: passer's yards alone in snow, its receivers measured x0.834). A passing or receiving over at -200 and worse, what
+#: the report cards and the game parlays carry, lives in that tail, so in such a game it rides no parlay and gives a
+#: player's report-card seat to his other pick (engine/gameparlays.weather_leg, the card's doubted picks); its single
+#: keeps its number and its weather sentence. A heavy rate (HEAVY_RAIN_IN, the National Weather Service's heavy rain)
+#: is harsh on its own: the game books name too few downpours to measure one (4 team-games said "steady rain").
+HARSH_LIKELY = 0.6
+HARSH_WIND_MPH = 15.0
+HARSH_TEMP_F = 40.0
+HEAVY_RAIN_IN = 0.30
+#: The markets the weather's bad tail lands on: a passer's and a pass catcher's.
+HARSH_MARKETS = (PASS_YDS, PASS_CMP, PASS_TD, REC_YDS, RECEPTIONS)
+
+
+def harsh(w) -> str | None:
+    """The harsh condition a game's weather is in, in words ("snow likely", "rain likely with wind 17 mph and
+    38°F"), or None: indoors, no reading, or a dry or mild day. ``w`` is a Weather or a board's game weather dict
+    (the NFL's carries ``measured``, ``rain`` and ``snow``; college's is the forecast hour alone). Never raises."""
+    try:
+        if w is None:
+            return None
+        if isinstance(w, dict):
+            def get(k):
+                return w.get(k)
+            measured = w.get("measured") if "measured" in w else (
+                w.get("temp_f") is not None or w.get("wind_mph") is not None)
+        else:
+            def get(k):
+                return getattr(w, k, None)
+            measured = getattr(w, "measured", False)
+        if get("dome") or not measured:
+            return None
+        p = float(get("precip_chance") or 0.0)
+        temp, wind, amt = get("temp_f"), get("wind_mph"), get("precip_in")
+        temp = None if temp is None else float(temp)
+        likely = p >= HARSH_LIKELY or bool(get("rain")) or bool(get("snow"))
+        if not likely:
+            return None
+        if get("snow") or (temp is not None and temp <= FREEZE_F):
+            return "snow likely"
+        bits = []
+        if wind is not None and float(wind) >= HARSH_WIND_MPH:
+            bits.append(f"wind {float(wind):.0f} mph")
+        if temp is not None and temp <= HARSH_TEMP_F:
+            bits.append(f"{temp:.0f}°F")
+        if amt is not None and float(amt) >= HEAVY_RAIN_IN:
+            bits.append(f"about {float(amt):.2f} in. an hour")
+        return "rain likely with " + " and ".join(bits) if bits else None
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
 def td_multiplier(w: Weather | None, position: str) -> tuple[float, list[str]]:
     """The weather's multiplier on an anytime-touchdown RATE that starts from
     the book's implied team total (touchdowns.py, engine/cfb/tds.py)."""
