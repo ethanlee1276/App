@@ -1053,6 +1053,9 @@ const CX_GUIDE = [
     ["Networks and sectors", "CoinGecko’s own categories — which chains a coin lives on (Ethereum, Solana, BNB Chain, Base, Bitcoin, …) and what it is for (layer 1, memes, DeFi, AI, real-world assets, …)."],
     ["The four views", "Overview (price and moves), Performance (a day to a year, and how far below its high), Technicals (the indicator board’s verdict; members add RSI, the 200-day, the chart read and the week ahead) and Risk (how each coin moves)."],
     ["Compare", "Up to four coins as one line each, all starting at 100 where the span starts, with each one’s return, volatility and worst fall over the span, and how closely each pair’s daily moves went together."],
+    ["Sectors and networks", "Under the heatmap: each of CoinGecko’s groups among the list’s coins, with its move over a day, a week and a month. A group’s move is its total market cap’s, so its biggest coins count the most — the way the market itself moves. Tap a group for its coins."],
+    ["Your holdings", "Enter what you hold and what you paid on a coin’s page; the Watchlist adds it up at today’s prices — worth, the day’s move and the gain or loss. Kept in this browser only; nothing is sent to the site."],
+    ["Buying a little at a time", "On each coin’s page: the same dollars every week or month from a year or more back, each buy at that day’s close — what it cost, what it bought and what it is worth now, against spending it all on the first day. Steady buying averages the price paid; it does not promise a better result than buying at once, and the card shows which did better over the span chosen."],
   ]],
   ["The chart", [
     ["Candles", "Each bar is a day (or a week): the body runs from the open to the close, the wicks to the high and low. Green closed higher, red lower."],
@@ -1075,7 +1078,7 @@ const CX_GUIDE = [
     ["Golden-ratio levels", "The 350-day average times 1.6, 2, 3 and 5: levels where Bitcoin’s past runs have stalled."],
     ["Bull-market support band", "The 20-week simple and 21-week exponential averages. Bitcoin has held above the band through its bull runs and lost it in its bear markets."],
     ["Power-law fair value", "Bitcoin’s price against the time since its first block, both on log scales, has run close to a straight line. The site fits that line to the closes it holds and shows the fair value with a band one standard deviation either side; the Power law button draws them over Bitcoin’s chart. A fit of the past, not a law the future must keep."],
-    ["Halving clock", "Every 210,000 blocks — about four years — the new bitcoins paid per block halve. The page shows the days since the last halving, the days to the next (estimated), and where each cycle’s highest close came."],
+    ["Halving clock", "Every 210,000 blocks — about four years — the new bitcoins paid per block halve. The page shows the days since the last halving, the days to the next — counted from the chain’s own height and its recent pace of blocks — and where each cycle’s highest close came."],
     ["Altcoin season index", "Of the 50 largest coins (Bitcoin, dollar coins and wrapped coins aside), how many beat Bitcoin over the last 90 days: 75 or more is altcoin season, 25 or under Bitcoin season."],
   ]],
   ["How a coin moves", [
