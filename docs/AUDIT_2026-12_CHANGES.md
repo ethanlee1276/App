@@ -1168,3 +1168,30 @@ about 40 were expected at our chances; 40 where about 45), the prices they were 
   calibration at the top), put to the owner, not the tickets'.
 * The NBA's SGPX lost most on steals legs (58 of 97 across its kinds, said about 68%), which no ticket or SGPX carries
   since 35c50014 (in this morning's deploy); its assists legs hit 45 of 57.
+
+### 15 December, late morning: college basketball's count curves, a market at a time
+
+The owner: "we wanna make sure the game reports and parlays and sgpx are elite and winning and returning positive roi".
+Read first, the record's legs by market (08:01 ET export). College basketball's tickets are in profit (three-leg
++8.74u over 55, two-leg +17.60u over 100, SGPX +2.01u over 35), and its assists are their best legs and the ones we
+under-say most: 42 of 49 hit on the three- and two-leg tickets (86%) where we said about 59%, and 8 of 8 on SGPX.
+Its threes are the other way: 17 of 36 (47%) where we said about 61%.
+
+* Why: college's count switch has never gone on. The heartbeat of 09:13 ET says every college market's calibration was
+  fitted on 29 November (`weekly.deepfit.temperatures.cbb`), the round's college refit finished on 10 December and
+  wrote none, and assists, threes, points and PRA sit off the narrow count curve (`nba_switches.count_cbb.store`
+  off_curve), so `count_cbb` waits on a whole college refit that has not written a calibration since. The NBA had the
+  same wait until 238931e1 fitted its count markets one at a time (its threes, rebounds, assists and steals fitted
+  overnight, switch on since 15 December).
+* `69c1307e`: a college piece of the deep refit round, `cbb_count`, fits each college count market's calibration on
+  the narrow curve in its own child, assists first, then threes, points and PRA. It throws college's switch with its
+  first market (the NBA's is left where it is), and the board prices each college market narrow only where its own
+  calibration carries the stamp, so the rest price as before until their own fit. It joins the round under way before
+  college's own fitters; never tried, it goes first in the next run (stalest first). The switch's log line now names
+  college. Switch: `QB_CBB_COUNT_SPREAD=0` on the box keeps the wide curve and fits nothing. The new test
+  (tests/test_college_count_curves_fit_a_market_at_a_time.py) fails on the code before; the NBA's own test now stamps
+  college's markets so it reads the NBA's piece alone.
+* Not yet live: it rides the next deploy, after tonight's games and outside the day's refit window. To check after
+  the refit runs: the heartbeat's deep refit lines say "cbb_count — ast fitted on the narrow curve", and
+  `nba_switches.count_cbb` reads on, with ast off the off_curve list. Then college assists unders on the tickets,
+  read against what we said, as the NBA's were.
