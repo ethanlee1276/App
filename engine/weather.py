@@ -132,6 +132,18 @@ SNOW = {
     ("rec_yds", "WRTE"): 0.834,
     ("receptions", "WRTE"): 0.805,
 }
+#: A PASSER'S SNOW IS HIS RECEIVERS' (15 December 2026). A quarterback's 22 snow starts are too few to measure alone,
+#: so the fit left his yards and completions untouched in snow while his pass catchers' measured x0.834 and x0.805 —
+#: the same throws, cut on one side of the ball only. His yards are their yards: wide receivers and tight ends catch
+#: 85.9% of a team's receiving yards and 79.0% of its catches (nflverse player stats, 2023-2024 regular seasons) and
+#: the backs' receiving in snow was never measured, so his cut is theirs at their share and none on the backs' (0.859
+#: x 0.834 + 0.141 = x0.857; 0.790 x 0.805 + 0.210 = x0.845). Milder than what whole teams did: in the 42 snow
+#: team-games of 2016-2026 (nflverse play-by-play) passing yards came in at x0.795 and completions at x0.792 of each
+#: team's roofed and calm dry games. Derived, not fitted: engine/wxfit never produces it, so `shipped` leaves it out.
+SNOW_PASSER = {
+    ("pass_yds", "QB"): 0.857,
+    ("pass_cmp", "QB"): 0.845,
+}
 #: Touchdowns PER IMPLIED POINT — on top of the book's total, which
 #: already carries part of the weather (touchdowns.py starts from it).
 #: "pass" is a receiver's or tight end's score, "rush" a back's or a
@@ -342,7 +354,7 @@ def evaluate_weather(w: Weather, position: str | None = None) -> WeatherEffect:
 
     kind, p = precip(w)
     if kind:
-        table = RAIN if kind == "rain" else SNOW
+        table = RAIN if kind == "rain" else {**SNOW, **SNOW_PASSER}
         cuts, now = [], []
         for m in markets:
             f = table.get((m, _group(m, position)))

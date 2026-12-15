@@ -1502,7 +1502,9 @@ def test_the_sims_take_the_board_s_weather_step():
     gale = S.board_weather(S.weather_of({"temp_f": 39, "wind_mph": 26, "precip_chance": 0.1}))
     assert gale == (W.WIND_FORECAST[("pass_cmp", "QB")]["13+"], 1.0), gale
     snow = S.board_weather(S.weather_of({"temp_f": 27, "wind_mph": 14, "precip_chance": 0.85, "snow": True}))
-    assert snow == gale, snow
+    # snow's catches since 15 December 2026: a passer's snow is his receivers' (engine/weather.SNOW_PASSER), on top
+    # of its wind; the backs' carries still move nothing in snow
+    assert abs(snow[0] - gale[0] * W.at_chance(W.SNOW_PASSER[("pass_cmp", "QB")], 0.85)) < 1e-9 and snow[1] == 1.0, snow
     assert S.board_weather(S.weather_of({"temp_f": 60, "wind_mph": 2, "precip_chance": 0.2}))[1] == 1.0
     # the match: designed runs in for dropbacks, the snaps the same; the passer's attempts pulled to that much less
     dry, wet = S.Match(_inputs()), S.Match(dict(_inputs(), weather=rain))
