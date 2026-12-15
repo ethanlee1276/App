@@ -398,6 +398,8 @@ def test_one_build_writes_the_board_and_each_coin_and_keeps_the_read_for_members
     assert public["mood_record"]["coins"] == scored >= 2 and {"7", "30"} <= set(public["mood_record"])
     # Momentum needs ten coins a week: four real coins rank none, and say so with nothing rather than a guess.
     assert public["momentum_record"] is None and all(c["mom3"] is None and c["mom_f"] is None for c in public["coins"])
+    # The day's volume against its month, on each coin's list row (the fixture's volume is flat: a usual day).
+    assert {c["id"]: c["vol_x"] for c in public["coins"]}["bitcoin"] == 1.0
     # Free: the list, the news, the record. The record is measured, and says against what.
     assert public["read_record"]["calls"] > 0 and public["read_record"]["fixed_guess"] in ("up", "down")
     assert public["news"][0]["coins"] == ["bitcoin"] and public["fng"][0]["value"] == 60

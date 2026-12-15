@@ -140,10 +140,38 @@ def monthly_returns(rows) -> dict | None:
     return {"months": months, "to_date": to_date}
 
 
+#: The window a day's volume is set against: the month before it.
+SURGE_DAYS = 30
+
+
+def volume_surge(rows, days: int = SURGE_DAYS) -> float | None:
+    """The newest complete day's volume over the average of the `days` days before it, on the coin's own series (the
+    candles' own source, Coinbase's or CoinGecko's, so the units always match): 3.0 is three times a usual day. None
+    with no volume that day, or without most of the window held (MIN_SHARE), or a window of no volume at all."""
+    vols = {}
+    for r in rows or []:
+        try:
+            t, v = int(r[0]), float(r[5])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if v >= 0 and math.isfinite(v):
+            vols[t // DAY] = v
+    if not vols:
+        return None
+    end = max(vols)
+    if not vols[end] > 0:
+        return None
+    window = [vols[d] for d in range(end - days, end) if d in vols]
+    if not _enough(len(window), days) or not sum(window) > 0:
+        return None
+    return round(vols[end] / (sum(window) / len(window)), 2)
+
+
 def summary(rows, btc_rows=None, is_btc: bool = False) -> dict:
     """The coin page's "How it moves" block, worked out once a day: volatility over 30 and 90 days, the correlation
-    and beta to Bitcoin over 90 (not for Bitcoin itself), the worst fall within a year, and the months' table."""
+    and beta to Bitcoin over 90 (not for Bitcoin itself), the worst fall within a year, the months' table, and the
+    newest day's volume against the month before it."""
     vs = None if is_btc or not btc_rows else versus(rows, btc_rows)
     return {"vol_30": volatility(rows, 30), "vol_90": volatility(rows, 90),
             "btc_corr": vs["corr"] if vs else None, "btc_beta": vs["beta"] if vs else None,
-            "fall_365": worst_fall(rows), "monthly": monthly_returns(rows)}
+            "fall_365": worst_fall(rows), "monthly": monthly_returns(rows), "vol_x": volume_surge(rows)}

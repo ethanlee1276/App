@@ -937,7 +937,7 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
         row["tech"], row["tech_r"] = tech.get("label"), tech.get("rating")
         risk = (parts.get(c["id"]) or {}).get("risk") or {}
         # The screener's Risk columns: the day's numbers only, not the months' table (that is the coin file's).
-        for key in ("vol_30", "btc_corr", "btc_beta"):
+        for key in ("vol_30", "btc_corr", "btc_beta", "vol_x"):
             row[key] = risk.get(key)
         row["fall_365"] = (risk.get("fall_365") or {}).get("pct")
         # The coin's own Fear & Greed on the list: its score and band, for the screener and the page's lists.

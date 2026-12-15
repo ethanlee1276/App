@@ -183,6 +183,7 @@ def test_the_daily_parts_are_worked_out_once_per_new_day_and_logged_once():
             mood = parts[cid]["mood"]
             assert mood["day"] == today - DAY and 0 <= mood["score"] <= 100 and len(mood["hist"]) == MD.HIST_DAYS
             assert mood["band"] == MD.band(mood["score"])[0] and {"mom", "rsi", "vol"} <= set(mood["parts"])
+            assert parts[cid]["risk"]["vol_x"] == 1.0                   # a flat volume: the day is a usual day
         assert parts["bitcoin"]["tech"]["label"] and parts["bitcoin"]["outlook"]["h"]["7"]["p"] > 0
         # How each coin moves: Bitcoin is not measured against itself; Ethereum is, over the same days.
         assert parts["bitcoin"]["risk"]["btc_corr"] is None and parts["bitcoin"]["risk"]["vol_30"] > 0

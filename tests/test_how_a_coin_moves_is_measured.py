@@ -121,6 +121,29 @@ def test_each_month_runs_from_the_last_close_before_it_to_its_own():
     assert K.monthly_returns(rows[:30]) is None
 
 
+
+def test_a_days_volume_is_set_against_its_own_month():
+    """The newest day's volume over the average of the thirty days before it, on the coin's own series; a day with
+    no volume, a window mostly missing, or a month of no volume at all gives nothing rather than a number."""
+    t0 = 20000 * DAY
+    rows = [[t0 + k * DAY, 1.0, 1.0, 1.0, 1.0, 100.0 + (k % 3)] for k in range(40)]
+    rows[-1][5] = 303.0                                             # three times the month's average (101)
+    assert K.volume_surge(rows) == 3.0
+    month = [r[5] for r in rows[-31:-1]]
+    assert K.volume_surge(rows) == round(303.0 / (sum(month) / len(month)), 2)
+    # The window is the thirty days before: an older spike outside it moves nothing.
+    spiked = [list(r) for r in rows]
+    spiked[0][5] = 1e9
+    assert K.volume_surge(spiked) == K.volume_surge(rows)
+    quiet = [list(r) for r in rows]
+    quiet[-1][5] = 0.0
+    assert K.volume_surge(quiet) is None                            # no volume on the day
+    holes = [r for k, r in enumerate(rows) if k == len(rows) - 1 or k % 2]
+    assert K.volume_surge(holes) is None                            # half the month missing
+    flat = [[r[0], 1, 1, 1, 1, 0.0] for r in rows[:-1]] + [rows[-1]]
+    assert K.volume_surge(flat) is None and K.volume_surge([]) is None
+    assert K.summary(rows)["vol_x"] == 3.0
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for t in tests:
