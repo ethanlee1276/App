@@ -1647,6 +1647,25 @@ def seats(boards=None) -> list:
     return out
 
 
+def nbasits(conn=None, where=None) -> list:
+    """NBA SITS (engine/sitdrawread, 15 December 2026): college's sit draw replayed on the NBA's own graded games
+    (each game's kept inputs, each unpriced man's share of his club's games that morning, the box score's minutes):
+    the minutes given to men who then sat and the unpriced men's miss, now and under the draw, against the bar written
+    before the read. The history database read-only and the record's files read; seconds."""
+    from engine import gate as _gate, sitdrawread as _sd
+    own = conn is None
+    if own:
+        conn, why = _history_ro()
+        if conn is None:
+            return ["NBA SITS — " + why]
+    try:
+        return (["NBA SITS — college's sit draw replayed on the NBA's graded games before the NBA draws anything"]
+                + _sd.report(conn, where if where is not None else _gate.FULL_DIR, "nba"))
+    finally:
+        if own and conn is not None:
+            conn.close()
+
+
 def mlbrules(conn=None) -> list:
     """MLB RULES (engine/mlb/ablate; the December audit's MLB fix #6): each of MLB's rules switched off alone, on the
     props priced at a real book line from the second half of 2026, one unit a pick, against the rules as written.
@@ -1810,6 +1829,8 @@ CHECKS = {
                    "top three sits, against a control", False),
     "seats": (seats, "SEATS: the report cards' seats, each market's record beside the seats it moves to another of "
                      "a player's picks (in force in the NFL; what it would move in each other league)", False),
+    "nbasits": (nbasits, "NBA SITS: college's sit draw replayed on the NBA's own graded games (minutes to men who sat, "
+                         "the unpriced men's miss), against its bar, before the NBA draws anything", False),
     "mlbrules": (mlbrules, "MLB RULES: each of MLB's rules switched off alone on 2026's second half, at real prices, "
                            "one unit a pick (minutes)", False),
     "talent": (talent, "TALENT: H25, college football's margin error in weeks 1 to 4 of 2022 to 2025 without the "

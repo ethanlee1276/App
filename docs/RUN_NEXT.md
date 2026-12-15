@@ -12,6 +12,8 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+15 December (02:00Z, newest): ONE MORE READ-ONLY COMMAND, 01b, with 01a once the morning's push is on the box: `homecheck.py nbasits`. The NBA's sims give about 13 minutes a side to men who then sit, and leave the bench men who play about 3 short. College's fix for the same leak (its sit draw) is replayed on the NBA's own graded games first, and the read says FOR or AGAINST by a bar written before it ran. Nothing changes in the NBA's sims until it says FOR.
+
 15 December (01:00Z, newest): ONE READ-ONLY COMMAND, 01a, once the morning's push is on the box (commit a4e7b1c3 or later): `homecheck.py seats`. The NFL's parlays never carried a yards leg: a report card seats one pick a player, and a pass catcher's catches took his seat on our chance alone. From this push a player's seat goes to the pick our record backs. The read prints each NFL market's record and every seat it moves on the built board, so we see what it does before Thursday's game posts, and what it would do in every other league.
 
 9 December (23:50Z, newest): YOUR 00v TO 00y PASTE, READ, AND ONE READ-ONLY RUN, 00z, once this push is on the box.
@@ -956,6 +958,19 @@ Or the race check through the catch-up:
 
 ```
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
+```
+
+## 01b. Once the 15 December push is on the box: college's sit draw replayed on the NBA's graded games
+
+The NBA's sims gave 13.3 minutes a side to men who then sat and left its bench men who played 3.0 minutes short
+(the Sim Games record, 14 December). College's sit draw fixed that leak there. Before the NBA draws anything, this
+replays the rule on every graded NBA game the box keeps, with what each was really played from (the board's priced
+minutes, every other man's own, each man's share of his club's games that morning) against the box scores. It
+prints the minutes to men who sat and the bench men's miss, now and under the draw, and FOR or AGAINST by the bar
+written before it ran. Read-only, seconds. Paste back /tmp/01b.txt:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py nbasits > /tmp/01b.txt 2>&1; echo "exit $?" >> /tmp/01b.txt; cat /tmp/01b.txt
 ```
 
 ## 01a. Once the 15 December push is on the box (commit a4e7b1c3 or later): the NFL card seats the record moves
