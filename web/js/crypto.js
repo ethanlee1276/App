@@ -260,6 +260,8 @@ const CX = {
   quote: "USD",
   // The sectors table under the heatmap: the column it is sorted by (largest first).
   secSort: "chg_24h",
+  // The buy-over-time calculator: dollars a buy, days between buys, days back to start.
+  dca: { amt: 100, every: 7, span: 365 },
 };
 
 /* The members' half (cryptoreads.json, paid whole): every coin's read, the outlook and the day's report. Fetched when
@@ -1172,6 +1174,72 @@ function cxCoinOnchainHTML(d, c) {
 
 /* HOW IT MOVES (engine/cryptorisk, free): how much the coin swings, how closely and how far it has followed Bitcoin,
    its worst fall in a year, and each calendar month's return — what the price did, never what it will do. */
+/* BUYING A LITTLE AT A TIME (dollar-cost averaging), worked out on the coin's own closes: the same dollars every
+   `every` days from `span` days back (or from the first close held, if the history is shorter), each buy at that
+   close, and what the coins bought are worth at the latest close — against the same total spent at once on the
+   first day. The buys keep a fixed calendar from the start: a date with no close buys on the next one held, and the
+   dates after it stay where they were. Pure: closes in, sums out. */
+function cxDca(daily, amt, every, span) {
+  const rows = (daily || []).filter((r) => r[4] > 0);
+  if (rows.length < 2 || !(amt > 0) || !(every >= 1)) return null;
+  const last = rows[rows.length - 1];
+  const start = Math.max(rows[0][0], last[0] - span * 86400);
+  let k = 0, coins = 0, buys = 0, first = null;
+  for (const r of rows) {
+    if (r[0] < start + k * every * 86400) continue;
+    if (!first) first = r;
+    coins += amt / r[4];
+    buys += 1;
+    while (start + k * every * 86400 <= r[0]) k += 1;          // the next date on the calendar after this close
+  }
+  if (!buys) return null;
+  const spent = buys * amt, worth = coins * last[4];
+  const lump = (spent / first[4]) * last[4];
+  return { buys, spent, coins, avg: spent / coins, worth, gain: worth - spent, gainPct: (worth / spent - 1) * 100,
+    from: first[0], to: last[0], lump, lumpPct: (lump / spent - 1) * 100, short: rows[0][0] > last[0] - span * 86400 };
+}
+
+const CX_DCA_EVERY = [[7, "Every week"], [14, "Every two weeks"], [30, "Every month"]];
+const CX_DCA_SPAN = [[365, "A year"], [730, "Two years"], [1461, "Four years"], [36500, "All the closes held"]];
+
+/* Which closes the calculator reads: the daily ones, unless the span reaches back past them and the buys are a week
+   or more apart — then the weekly closes, which go back years further. */
+function cxDcaRows(doc, span, every) {
+  const daily = (doc && doc.daily) || [], weekly = (doc && doc.weekly) || [];
+  if (!daily.length) return { rows: weekly, weekly: weekly.length > 0, from: null };
+  const from = daily[0][0], want = daily[daily.length - 1][0] - span * 86400;
+  if (want < from && every >= 7 && weekly.length > 1 && weekly[0][0] < from) return { rows: weekly, weekly: true, from };
+  return { rows: daily, weekly: false, from };
+}
+
+function cxDcaOutHTML(doc, c) {
+  const src = cxDcaRows(doc, CX.dca.span, CX.dca.every);
+  const r = cxDca(src.rows, CX.dca.amt, CX.dca.every, CX.dca.span);
+  if (!r) return `<p class="cx-note">Not enough daily closes yet to work this out.</p>`;
+  const kv = (k, v) => `<div class="cx-kv"><span>${k}</span><b>${v}</b></div>`;
+  const signed = (v) => `<span class="${v > 0 ? "cx-up" : v < 0 ? "cx-down" : ""}">${v > 0 ? "+" : ""}${cxMoney(v)}</span>`;
+  const amount = r.coins.toLocaleString("en-US", { maximumFractionDigits: r.coins >= 100 ? 2 : 6 });
+  return `${kv("Spent", `${cxMoney(r.spent)} <small>${r.buys} buys, ${cxDay(r.from)} to ${cxDay(r.to)}</small>`)}
+    ${kv(`${cxEsc(c.sym)} bought`, `${amount} <small>an average of ${cxUsd(r.avg)} each</small>`)}
+    ${kv("Worth now", `${cxMoney(r.worth)} <small>${signed(r.gain)} · ${cxPct(r.gainPct, 1)}</small>`)}
+    ${kv("All at once instead", `${cxMoney(r.lump)} <small>the same ${cxMoney(r.spent)} on ${cxDay(r.from)}: ${cxPct(r.lumpPct, 1)}</small>`)}
+    ${src.weekly ? `<p class="cx-note">Worked on weekly closes, which reach further back than the daily ones held${src.from ? ` (from ${cxDay(src.from)})` : ""}.</p>` : ""}
+    ${r.short ? `<p class="cx-note">The closes held start ${cxDay(r.from)}, so the span starts there.</p>` : ""}`;
+}
+
+function cxDcaHTML(doc, c) {
+  if (c.kind !== "coin" || !(doc && ((doc.daily || []).length > 1 || (doc.weekly || []).length > 1))) return "";
+  const opt = (list, v) => list.map(([k, l]) => `<option value="${k}"${k === v ? " selected" : ""}>${l}</option>`).join("");
+  return `<div class="card cx-dca"><h3 class="cx-h3">Buying a little at a time <span class="cx-asof">from ${cxEsc(c.name)}’s own closes</span></h3>
+    <form class="cx-dca-form" data-cx-dca-form novalidate>
+      <label><span>Dollars each time</span><input type="number" inputmode="decimal" min="1" step="any" name="amt" value="${CX.dca.amt}"></label>
+      <label><span>How often</span><select name="every">${opt(CX_DCA_EVERY, CX.dca.every)}</select></label>
+      <label><span>Starting</span><select name="span">${opt(CX_DCA_SPAN, CX.dca.span)}</select></label>
+    </form>
+    <div data-cx-dca-out>${cxDcaOutHTML(doc, c)}</div>
+    <p class="cx-note">Each buy at that day’s close, with no fees or spread; a sum of the past, not a forecast.</p></div>`;
+}
+
 function cxMovesHTML(doc, c) {
   const k = doc && doc.risk;
   if (c.kind !== "coin" || !k) return "";
@@ -1612,6 +1680,7 @@ function cxCoinHTML(d, c) {
       <div class="cx-cycle-slot" id="cx-sec-cycle" data-cx-cycle>${cxCycleHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
       ${onchain ? `<div id="cx-sec-onchain">${onchain}</div>` : ""}
       <div class="cx-moves-slot" id="cx-sec-moves" data-cx-moves>${cxMovesHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
+      <div class="cx-dca-slot" id="cx-sec-dca" data-cx-dca>${cxDcaHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
     </div>
     <div id="cx-sec-news">${cxNewsHTML(news, `Headlines about ${c.name}`, false, `No headline in the crypto press names ${c.name} right now.`)}</div>
     ${cxFootHTML(d)}`;
@@ -1625,7 +1694,7 @@ function cxJumpHTML(c, has = {}) {
   const jumps = [["cx-sec-report", "Report"], ["cx-sec-chart", "Chart"], ["cx-sec-tech", "Indicators"],
     ["cx-sec-market", "Market"], c.price > 0 && ["cx-sec-hold", "Your holding"], ["cx-sec-read", "Direction read"],
     coin && ["cx-sec-cycle", "Long view"], has.onchain && ["cx-sec-onchain", "On-chain"], coin && ["cx-sec-moves", "How it moves"],
-    has.news && ["cx-sec-news", "News"]].filter(Boolean);
+    coin && ["cx-sec-dca", "Buy over time"], has.news && ["cx-sec-news", "News"]].filter(Boolean);
   return `<nav class="std-chips cx-jump" aria-label="Sections of this coin">${jumps.map(([id, label]) =>
     `<button type="button" class="chip" data-jump="${id}">${label}</button>`).join("")}</nav>`;
 }
@@ -2072,6 +2141,21 @@ function cxWireCoin(host, d, c) {
     if (to) to.scrollIntoView({ behavior: state.quiet ? "auto" : "smooth", block: "start" });
   }));
   cxSyncJump(host);
+  // The buy-over-time calculator: each input re-works the sums under the form, which keeps its focus.
+  const dca = host.querySelector("[data-cx-dca]");
+  if (dca) {
+    const redo = (ev) => {
+      const f = ev.target.closest("[data-cx-dca-form]");
+      if (!f) return;
+      const amt = parseFloat(f.amt.value);
+      CX.dca = { amt: amt > 0 && amt < 1e9 ? amt : CX.dca.amt, every: Number(f.every.value) || 7, span: Number(f.span.value) || 365 };
+      const out = dca.querySelector("[data-cx-dca-out]");
+      if (out) out.innerHTML = cxDcaOutHTML(CX.file[c.id] && CX.file[c.id].doc, c);
+    };
+    dca.addEventListener("input", redo);
+    dca.addEventListener("change", redo);
+    dca.addEventListener("submit", (ev) => ev.preventDefault());
+  }
   // The holding form: saved in this browser; the block redraws with what it is worth now.
   const hold = host.querySelector("[data-cx-hold]");
   if (hold) {
@@ -2121,6 +2205,7 @@ async function cxLoadCoin(host, c) {
   fill("[data-cx-tech]", cxTechHTML(doc || (c.chart ? null : {}), c));
   fill("[data-cx-cycle]", cxCycleHTML(doc, c));
   fill("[data-cx-moves]", cxMovesHTML(doc, c));
+  fill("[data-cx-dca]", cxDcaHTML(doc, c));
   fill("[data-cx-chart-bar]", cxChartBarHTML(c));
   cxSyncJump(host);
   cxDraw(host, c);

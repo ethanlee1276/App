@@ -498,3 +498,9 @@ p.cx-more-coins { margin: 10px 12px; }
 .cx-jump { margin: 10px 0 12px; }
 .cx-jump .chip { cursor: pointer; font-family: inherit; }
 [id^="cx-sec-"], [id^="cx-sec-"] > .card { scroll-margin-top: calc(var(--topbar-h) + 12px); }
+
+/* Buying a little at a time: three inputs in a row (stacked on a phone), the sums under them. */
+.cx-dca { grid-column: 1 / -1; min-width: 0; }
+.cx-dca-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 4px 0 10px; }
+.cx-dca-form label { display: grid; gap: 4px; font-size: var(--fs-xs); color: var(--text-mute); }
+.cx-dca-form input, .cx-dca-form select { width: 100%; }

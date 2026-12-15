@@ -741,7 +741,7 @@ process.stdout.write(JSON.stringify(Object.fromEntries(d.coins.map((c) => [c.id,
             assert html.count(f'id="{target}"') == 1, (cid, target)           # each chip lands on one anchor
     order = [t for t, _ in jumps(got["eth"])]
     assert order == ["cx-sec-report", "cx-sec-chart", "cx-sec-tech", "cx-sec-market", "cx-sec-hold", "cx-sec-read",
-                     "cx-sec-cycle", "cx-sec-onchain", "cx-sec-moves", "cx-sec-news"], order
+                     "cx-sec-cycle", "cx-sec-onchain", "cx-sec-moves", "cx-sec-dca", "cx-sec-news"], order
     for cid, html in got.items():                                              # the row follows each page down
         pos = [html.find(f'id="{t}"') for t, _ in jumps(html)]
         assert pos == sorted(pos), (cid, pos)
@@ -749,6 +749,56 @@ process.stdout.write(JSON.stringify(Object.fromEntries(d.coins.map((c) => [c.id,
     assert "cx-sec-cycle" not in stable and "cx-sec-moves" not in stable       # a dollar coin has no long view
     assert "cx-sec-onchain" not in stable and "cx-sec-news" not in stable      # nothing drawn: no chip
     assert "cx-sec-hold" not in [t for t, _ in jumps(got["new"])]              # no price: no holding form
+
+
+def test_buying_a_little_at_a_time_sums_the_coins_each_close_bought():
+    """The buy-over-time calculator: the same dollars every few days at each day's close from the span's start (or
+    the first close held), a buy on a missing day landing on the next day held; the coins' worth at the latest close,
+    their average price (dollars over coins, not the average of the prices), and the same total spent at once."""
+    if not shutil.which("node"):
+        return
+    base = 20000 * DAY
+    px = [10, 20, 40, 20, 10, 10, 20, 40, 80, 100]
+    rows = [[base + k * DAY, 1, 1, 1, v, 5] for k, v in enumerate(px)]
+    gap = [r for r in rows if r[0] != base + 3 * DAY]
+    zero = rows[:2] + [[base + 2 * DAY, 1, 1, 1, 0, 5]] + rows[3:]
+    eth = {"id": "eth", "sym": "ETH", "name": "Ether", "kind": "coin"}
+    got = _run(f"""const rows = {json.dumps(rows)}, gap = {json.dumps(gap)}, zero = {json.dumps(zero)};
+const all = cxDca(rows, 100, 3, 9), late = cxDca(rows, 100, 3, 6), holes = cxDca(gap, 100, 3, 9), long = cxDca(rows, 50, 7, 36500);
+const z = cxDca(zero, 100, 1, 9), none = [cxDca(rows, 0, 7, 365), cxDca(rows, 100, 0, 365), cxDca(rows.slice(0, 1), 100, 7, 365)];
+const weeks = Array.from({{ length: 20 }}, (_, k) => [{base} - (19 - k) * 7 * 86400, 1, 1, 1, 10 + k, 5]);
+const pickLong = cxDcaRows({{ daily: rows.slice(-3), weekly: weeks }}, 36500, 7), pickDaily = cxDcaRows({{ daily: rows.slice(-3), weekly: weeks }}, 36500, 1);
+const pickShort = cxDcaRows({{ daily: rows, weekly: weeks }}, 9, 7);
+const monthly = cxDca(weeks, 100, 30, 36500);
+CX.dca = {{ amt: 100, every: 3, span: 9 }};
+const card = cxDcaHTML({{ daily: rows }}, {json.dumps(eth)}), stable = cxDcaHTML({{ daily: rows }}, {{ kind: "stable", name: "T" }});
+process.stdout.write(JSON.stringify({{ all, late, holes, long, z, none, card, stable, pickLong: pickLong.weekly, pickDaily: pickDaily.weekly,
+  pickShort: pickShort.weekly, monthly }}));""")
+    a = got["all"]
+    # Days 0, 3, 6 and 9 at 10, 20, 20 and 100: 10 + 5 + 5 + 1 = 21 coins for $400, worth 21 × 100 now.
+    assert (a["buys"], a["spent"], a["coins"]) == (4, 400, 21) and a["worth"] == 2100 and a["gain"] == 1700
+    assert abs(a["avg"] - 400 / 21) < 1e-9                        # $19.05, not the prices' mean ($37.50)
+    assert a["lump"] == 400 / 10 * 100 and abs(a["lumpPct"] - 900) < 1e-9 and a["short"] is False
+    assert a["from"] == base and a["to"] == base + 9 * DAY
+    late = got["late"]                                              # six days back: days 3, 6, 9
+    assert (late["buys"], late["coins"], late["from"]) == (3, 11, base + 3 * DAY)
+    holes = got["holes"]                                            # day 3 missing: day 4 buys for it; 6 and 9 kept
+    assert (holes["buys"], holes["coins"]) == (4, 10 + 10 + 5 + 1), holes
+    lg = got["long"]                                                # longer than the history: from day 0, said so
+    assert lg["short"] is True and lg["from"] == base and lg["buys"] == 2
+    assert got["z"]["buys"] == 9                                    # a close of 0 is no price: that day is skipped
+    assert got["none"] == [None, None, None]
+    card = got["card"]
+    _clean(card, "dca")
+    assert "Buying a little at a time" in card and "data-cx-dca-form" in card
+    assert "$400.00" in card and "4 buys" in card and "$2,100" in card and "+$1,700" in card and "$4,000" in card
+    assert '<option value="3"' not in card and '<option value="9"' not in card   # odd values: no false selection
+    assert got["stable"] == ""
+    # Past the daily closes with weekly buys: the weekly closes; daily buys, or a span the daily closes cover: daily.
+    assert got["pickLong"] is True and got["pickDaily"] is False and got["pickShort"] is False
+    # Monthly on weekly closes keeps the calendar: 19 weeks hold dates 0, 30, …, 120 — five buys, not one every
+    # fifth week drifting later.
+    assert got["monthly"]["buys"] == 5, got["monthly"]
 
 
 if __name__ == "__main__":

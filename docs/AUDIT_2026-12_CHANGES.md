@@ -1445,3 +1445,9 @@ possible ... the most advanced crypto guide and tool possible".
   chart, indicators, market, the holding form, the direction read, the long view, on-chain, how it moves,
   headlines), in the page's order, each landing its section just under the site's bar. A chip whose section came up
   empty is hidden, and shows once it fills; a dollar coin's page has no long view to jump to.
+* Buying a little at a time, on every coin's page: the same dollars every week, two weeks or month over a year,
+  two, four or all the closes held — what was spent, the coins bought and their average price (dollars over coins),
+  what they are worth at the latest close, and the same total spent at once on the first day instead. Each buy at
+  that close; the buys keep a fixed calendar (a day with no close buys on the next one held, and the dates after it
+  stay put); past the daily closes held, buys a week or more apart run on the weekly closes, which reach years
+  further back, and the card says so. A sum of the past, with no fees, not a forecast.
