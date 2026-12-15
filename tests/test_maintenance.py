@@ -129,6 +129,34 @@ def _no_feeds(monkeypatch):
     # The inventions' Thursday re-measure (2026-10-22), likewise: a test's
     # Thursday must never start the real measurements.
     monkeypatch.setattr(maintenance, "_run_inventions", lambda log: [])
+    _no_children(monkeypatch)
+
+
+#: The weekly children a chores or settle run in this file asked for
+#: (`_no_children`); none of them is started.
+SPAWNED: list = []
+
+
+def _no_children(monkeypatch):
+    """NO WEEKLY CHILD STARTS FROM THIS FILE (15 December 2026).
+
+    A chores run here reached `_spawn_module` for real in a fresh checkout:
+    the quarterbacks' re-read starts whenever data/cache/qb_lean.json is
+    missing or of an older shape, and a direct run of this file has no suite
+    sandbox, so the Lab (due whenever web/data/backtest.json is missing), the
+    bug scan and the settle pass's board learning started too. The Lab
+    replayed every sport into the checkout's backtest.json, and while it ran
+    the chores held the deep refit behind it (`heavy_running`): the Wednesday
+    refit test failed run beside other files in a fresh worktree and passed
+    alone. Now each start is only noted (SPAWNED), and the pid files, the
+    updater's notes and the jobs' outcomes are read and written in a folder
+    of the test's own."""
+    SPAWNED.clear()
+    monkeypatch.setattr(maintenance, "_spawn_module",
+                        lambda module, log, args=(): SPAWNED.append(module)
+                        or [f"{module}: not started in a test"])
+    child = Path(tempfile.mkdtemp(prefix="qb-maint-"))
+    monkeypatch.setattr(maintenance, "_child_dir", lambda: child)
 
 
 def _stub_chores(monkeypatch, calls):
@@ -427,6 +455,8 @@ def _ledger_with(open_days, settled=3):
 
 def _stub_settle(monkeypatch, calls, lconn, settled=3):
     from engine import ingest, ledger, db
+    # Board learning starts on the settle pass's own clock (`_no_children`).
+    _no_children(monkeypatch)
     monkeypatch.setattr(ledger, "connect", lambda path=None: lconn)
     monkeypatch.setattr(db, "connect", lambda path=None: None)
 
@@ -738,6 +768,11 @@ def test_the_deep_refit_is_attempted_once_a_day_even_if_it_dies(monkeypatch):
     restart ran it again: 223 kills. The attempt is recorded BEFORE the
     work now, so a job that dies takes one day off, not every cycle."""
     _quiet(monkeypatch)
+    # The refit is held while the Lab runs or the box's updater waits
+    # (`heavy_running`, `updater_waiting`). This test is about the day's one
+    # attempt, so neither may hold it, whatever else is running beside it.
+    monkeypatch.setattr(maintenance, "heavy_running", lambda but="": "")
+    monkeypatch.setattr(maintenance, "updater_waiting", lambda now=None: "")
     calls = []
 
     def dies(log):
@@ -935,6 +970,69 @@ def test_the_chores_in_this_file_reach_no_feed(monkeypatch):
                                today=dt.date(2026, 1, 14))
     assert reached == [], \
         f"a chore reached {sorted(set(reached))} — stub it in _no_feeds"
+
+
+def test_the_chores_in_this_file_start_no_process(monkeypatch):
+    """The fifth recurrence, pinned like the fourth (15 December 2026).
+
+    A chores run here started the real weekly children in a fresh checkout
+    (the quarterbacks' re-read in any run, the Lab and the bug scan in a
+    direct run of this file), and the Lab's pid file then held the deep
+    refit in the next test. `_no_feeds` now notes each start and makes none;
+    a chore that reaches `subprocess.Popen` for an engine module any other
+    way fails here. The quarterbacks' doc reads as an older shape, as in any
+    fresh checkout, so its re-read is asked for whatever this checkout
+    holds, and the date is the one above: a Wednesday, the refit's fitters
+    asked for too."""
+    from engine import qblean
+
+    started = _watch_popen(monkeypatch)
+    _quiet(monkeypatch)
+    monkeypatch.setattr(qblean, "on", lambda: True)
+    monkeypatch.setattr(qblean, "load", lambda path=None: {})
+    maintenance._CHILDREN.clear()
+    with tempfile.TemporaryDirectory() as td:
+        maintenance.run_if_due(harvest=False, log=lambda *_: None,
+                               state_path=Path(td) / "m.json",
+                               today=dt.date(2026, 1, 14))
+    assert started == [], f"a chore started {started} — stub it in _no_feeds"
+    assert "engine.qblean" in SPAWNED and "engine.deepfit" in SPAWNED, SPAWNED
+    assert not maintenance._CHILDREN
+    # …and the running jobs' pid files and the updater's notes are this test's own, never the checkout's.
+    assert maintenance._child_dir() != maintenance.ROOT / "data" / "cache"
+
+
+def test_the_settle_pass_in_this_file_starts_no_process(monkeypatch):
+    """The settle pass's board learning (`_run_board_learning`, at most every
+    BOARDLEARN_EVERY_S) starts a child as well outside the suite's sandbox,
+    and the settle tests set up apart from the chores': `_stub_settle` keeps
+    it from starting one too."""
+    started = _watch_popen(monkeypatch)
+    today = dt.date(2026, 7, 27)
+    _stub_settle(monkeypatch, [], _ledger_with([today.isoformat()]))
+    with tempfile.TemporaryDirectory() as td:
+        maintenance.settle_open(log=lambda *_: None, state_path=Path(td) / "m.json",
+                                today=today, now=1000.0)
+    assert started == [], f"the settle pass started {started} — stub it in _stub_settle"
+    assert maintenance._child_dir() != maintenance.ROOT / "data" / "cache"
+
+
+def _watch_popen(monkeypatch) -> list:
+    """`subprocess.Popen`, watched: an engine module started as a process is
+    noted in the list returned and refused; anything else starts as before."""
+    import subprocess
+    started = []
+    real = subprocess.Popen
+
+    def popen(args, *a, **kw):
+        argv = [str(x) for x in (args if isinstance(args, (list, tuple)) else [args])]
+        if "-m" in argv and any(x.startswith("engine.") for x in argv):
+            started.append(argv[argv.index("-m") + 1])
+            raise OSError("no weekly child may start in a test")
+        return real(args, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    return started
 
 
 if __name__ == "__main__":
