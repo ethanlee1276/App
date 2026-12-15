@@ -618,3 +618,8 @@ p.cx-more-coins { margin: 10px 12px; }
 .cx-hc-key { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--fs-xs); color: var(--text-dim); }
 .cx-hc-key i { display: inline-block; width: 14px; height: 3px; border-radius: 999px; margin-right: 7px; vertical-align: middle; }
 .cx-hc-key b { color: var(--text); }
+
+/* Volume surges: the card on Signals, and a surge marked wherever the multiple is shown. */
+.cx-surges { margin: 10px; display: grid; gap: 8px; }
+.cx-surges .cx-h3 { margin-bottom: 0; }
+.cx-surge { color: var(--brand); font-weight: 700; }

@@ -1489,3 +1489,7 @@ possible ... the most advanced crypto guide and tool possible".
   week is not held is left out rather than started late). The cycle under way is drawn over the finished ones with
   today marked; the key gives each cycle's high and its day, and the note says the highs have shrunk only where the
   closes show it.
+* Volume surges: each coin's newest complete day of volume against the average of the thirty days before, from its
+  own candles (so the units always match). The Signals tab lists the coins trading twice their usual day or more,
+  most first, beside the day's move — a surge says the market noticed something, not which way; the Risk columns
+  sort on it and mark a surge; a coin's How it moves card says its own.

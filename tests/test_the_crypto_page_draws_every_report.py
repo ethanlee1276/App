@@ -616,6 +616,39 @@ process.stdout.write(JSON.stringify({{ paths, late: late.map((p) => p.year), htm
     assert "Halving cycles, side by side" in got["card"] and "Halving cycles" not in got["other"]
 
 
+def test_volume_surges_list_the_coins_trading_twice_their_usual_day():
+    """Volume surges (free): the coins whose newest day traded twice their month's average day or more, most first,
+    eight at most, beside the day's move; a quiet day says so; under ten coins with a number, no card. The Risk
+    columns sort on it and mark a surge; a coin's How it moves card says its own; the Guide explains it."""
+    if not shutil.which("node"):
+        return
+    xs = [0.6, 0.9, 1.0, 1.1, 1.4, 1.9, 2.0, 2.4, 3.1, 4.8, 7.2, 12.5, 2.2, 2.9, 2.6]          # nine surges: eight shown
+    coins = [{"id": f"v{i:02d}", "sym": f"V{i}", "name": f"Vol <b>{i}</b>", "kind": "coin", "rank": i + 1, "price": 1.0,
+              "mcap": 1e9, "chg_24h": 1.5, "vol_x": x} for i, x in enumerate(xs)]
+    coins.append({"id": "usd", "sym": "USD", "name": "Dollar", "kind": "stable", "rank": 99, "price": 1.0, "mcap": 1e9, "vol_x": 9.0})
+    got = _run(f"""const d = {{ coins: {json.dumps(coins)} }};
+const out = {{ card: cxVolSurgeHTML(d), calm: cxVolSurgeHTML({{ coins: d.coins.map((c) => Object.assign({{}}, c, {{ vol_x: 1.2 }})) }}),
+  few: cxVolSurgeHTML({{ coins: d.coins.slice(0, 9) }}), moves: cxMovesHTML({{ risk: {{ vol_x: 2.5 }} }}, d.coins[0]),
+  guide: cxGuideHTML() }};
+CX.board = d; CX.view = "risk"; CX.tab = "all"; CX.sort = {{ key: "vol_x", dir: -1 }};
+out.order = cxRows(d).map((c) => c.id); out.table = cxTableHTML(d);
+process.stdout.write(JSON.stringify(out));""")
+    for k in ("card", "calm", "moves", "table"):
+        _clean(got[k], k)
+    import re as _re
+    listed = _re.findall(r'href="#crypto/([^"]+)"', got["card"])
+    want = [c["id"] for c in sorted(coins[:-1], key=lambda c: -c["vol_x"]) if c["vol_x"] >= 2][:8]
+    assert listed == want and len(want) == 8 and "usd" not in listed               # a dollar coin is no surge
+    assert sum(1 for x in xs if x >= 2) == 9 and "v06" not in listed              # the ninth, 2.0×, left off
+    assert '<span class="cx-surge">13×</span> a usual day' in got["card"] and "Vol &lt;b&gt;" in got["card"]
+    assert "No coin on the list traded twice" in got["calm"] and got["few"] == ""
+    assert got["order"][:3] == ["v11", "usd", "v10"]                               # the Risk columns sort on it
+    assert 'data-cx-sort="vol_x">Volume vs month</button>' in got["table"]
+    assert '<span class="cx-surge">4.8×</span>' in got["table"] and '<span class="">1.4×</span>' in got["table"]
+    assert "Volume, newest day" in got["moves"] and '<span class="cx-surge">2.5×</span>' in got["moves"]
+    assert "Volume against its month" in got["guide"]
+
+
 def test_holdings_add_up_at_todays_prices_and_stay_in_this_browser():
     """The Watchlist's holdings: each line at today's price, the day's move in dollars from the 24-hour change, the
     gain or loss only where a price paid was given, coins off the list (or priced at nothing) left out; the names

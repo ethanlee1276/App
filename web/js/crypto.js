@@ -664,6 +664,7 @@ const CX_VIEWS = {
     { label: "With Bitcoin", sort: "btc_corr", cls: "cx-num", cell: (c) => (c.btc_corr != null ? cxSigned(c.btc_corr, 2) : "—") },
     { label: "Beta", sort: "btc_beta", cls: "cx-num", cell: (c) => (c.btc_beta != null ? `${cxSigned(c.btc_beta, 2)}×` : "—") },
     { label: "Worst fall 1y", sort: "fall_365", cls: "cx-num", cell: (c) => cxPct(c.fall_365, 0) },
+    { label: "Volume vs month", sort: "vol_x", cls: "cx-num", cell: (c) => cxVolX(c.vol_x) },
     { label: "From its high", sort: "ath_chg", cls: "cx-num", cell: (c) => cxPct(c.ath_chg, 0) },
     { label: "Market cap", sort: "mcap", cls: "cx-num cx-mcap", cell: (c) => cxBig(c.mcap) },
   ],
@@ -1095,6 +1096,7 @@ const CX_GUIDE = [
   ["How a coin moves", [
     ["Volatility", "How far the daily closes have swung, scaled to a year (crypto trades every day, so a year is 365 of them). Divide by about 19 for a typical day’s move."],
     ["Moves with Bitcoin", "The correlation of the coin’s daily moves with Bitcoin’s on the same days over 90 days: 1 is in step, 0 no tie, −1 the opposite way."],
+    ["Volume against its month", "A coin’s volume on its newest complete day over the average of the thirty days before, from its own candles (so the units always match). Twice a usual day or more is a surge, listed on the Signals tab: the market noticed something, but volume alone does not say which way."],
     ["Momentum (three weeks)", "A coin’s return over the last three weeks, ranked among the list’s coins. Researchers built crypto’s momentum factor this way (Liu, Tsyvinski and Wu, 2022): the past three weeks’ winners, held a week. The Signals tab measures that rule on these coins every week, walk-forward — the top fifth against the bottom fifth the week after, year by year — and says when the gap is inside the noise."],
     ["Beta to Bitcoin", "How far the coin has moved, on average, for a 1% move in Bitcoin over the same 90 days: above 1 it swings harder than Bitcoin, below 1 softer."],
     ["Worst fall in a year", "The deepest drop from a close to a later, lower close within the last 365 days."],
@@ -1265,6 +1267,10 @@ function cxMovesHTML(doc, c) {
   if (c.mom3 != null && c.mom_p != null) {
     rows.push(kv("Momentum, 3 weeks", `${cxPct(c.mom3, 1)} <small>beat ${c.mom_p}% of the list’s other coins${c.mom_f ? ` · ${cxEsc(CX_MOM_WORDS[c.mom_f] || "").toLowerCase()}` : ""}</small>`,
       "Its return over the last three weeks, ranked among the list’s coins (the Signals tab has the rule’s record)"));
+  }
+  if (k.vol_x != null) {
+    rows.push(kv("Volume, newest day", `${cxVolX(k.vol_x)} <small>its average day over the month before</small>`,
+      "The newest complete day’s volume over the average of the thirty days before it, from its own candles"));
   }
   if (k.vol_30 != null) {
     rows.push(kv("Volatility, 30 days", `${Math.round(k.vol_30)}% a year <small>about ${(k.vol_30 / Math.sqrt(365)).toFixed(1)}% a day</small>`,
@@ -1488,7 +1494,30 @@ function cxMoodHTML(d) {
 }
 
 function cxSignalsHTML(d) {
-  return cxMoodHTML(d) + cxMoodBoardHTML(d) + cxMomentumHTML(d) + cxSignalListsHTML(d);
+  return cxMoodHTML(d) + cxMoodBoardHTML(d) + cxMomentumHTML(d) + cxVolSurgeHTML(d) + cxSignalListsHTML(d);
+}
+
+/* VOLUME SURGES (engine/cryptorisk.volume_surge — free): each coin's newest complete day of volume against the month
+   before it, on its own candles' series. A surge says the market noticed something; it does not say which way. */
+const CX_SURGE = 2;                               // twice a usual day: the list's line
+
+function cxVolX(x) {
+  if (x == null) return "—";
+  return `<span class="${x >= CX_SURGE ? "cx-surge" : ""}">${x >= 10 ? Math.round(x) : x.toFixed(1)}×</span>`;
+}
+
+function cxVolSurgeHTML(d) {
+  const all = (d.coins || []).filter((c) => c.kind === "coin" && c.vol_x != null);
+  if (all.length < 10) return "";
+  const hot = all.filter((c) => c.vol_x >= CX_SURGE).sort((a, b) => b.vol_x - a.vol_x).slice(0, 8);
+  const rows = hot.map((c) => `<li><a href="#crypto/${encodeURIComponent(c.id)}" class="cx-sig-a">
+      ${cxIcon(c, 22)}<span class="cx-sig-n"><b>${cxEsc(c.name)}</b> <span class="cx-sym">${cxEsc(c.sym)}</span></span>
+      <span class="cx-sig-t">${cxVolX(c.vol_x)} a usual day</span><span class="cx-num">${cxPct(c.chg_24h, 1)}</span></a></li>`).join("");
+  return `<div class="card cx-surges"><h3 class="cx-h3">Volume surges <span class="cx-asof">the newest day against its month</span></h3>
+    ${hot.length ? `<ul class="cx-sig-list">${rows}</ul>` : `<p class="cx-note">No coin on the list traded twice its usual day on the newest close.</p>`}
+    <p class="cx-note">Each coin’s volume on its newest complete day over the average of the thirty days before, from
+    its own candles. A surge says the market noticed something; it does not say which way — the day’s move beside it
+    does.</p></div>`;
 }
 
 /* MOMENTUM ACROSS COINS (engine/cryptomomentum.py — free): each Sunday the list's coins ranked on their last three
