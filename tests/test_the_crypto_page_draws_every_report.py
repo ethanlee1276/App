@@ -688,6 +688,34 @@ process.stdout.write(JSON.stringify({{ day, html, cap, week, none }}));""")
     assert got["none"] == ""                                                           # no group of three: no card
 
 
+def test_the_next_halving_reads_the_chains_count_of_blocks():
+    """Bitcoin's network rows name the next halving's block, the blocks to go and its month at the recent pace; the
+    long view's halving clock counts its days from that same estimate when the network feed has one, and from its
+    own four-year estimate when not."""
+    if not shutil.which("node"):
+        return
+    net = {"halving_height": 1050000, "halving_blocks_left": 123418, "halving_eta": 1839438720}
+    btc = {"id": "bitcoin", "kind": "coin", "name": "Bitcoin", "sym": "BTC"}
+    doc = {"cycle": {"mayer": 1.1, "mayer_pct": 0.5, "as_of": 1765670400,
+                     "halving": {"since_days": 600, "next_days": 999, "cycles": []}}}
+    got = _run(f"""const kv = (k, v) => `<div class="cx-kv"><span>${{k}}</span><b>${{v}}</b></div>`;
+const rows = cxBtcNetRows({json.dumps(net)}, kv), bare = cxBtcNetRows({{ fee_fast: 4 }}, kv);
+const doc = {json.dumps(doc)}, btc = {json.dumps(btc)};
+const own = cxCycleHTML(doc, btc);
+CX.board = {{ onchain: {{ btc: {{ halving_eta: Math.floor(Date.now() / 1000) + 100 * 86400 + 3600 }} }} }};
+const chain = cxCycleHTML(doc, btc);
+CX.board = {{ onchain: {{ btc: {{ halving_eta: Math.floor(Date.now() / 1000) - 86400 }} }} }};
+const past = cxCycleHTML(doc, btc);
+process.stdout.write(JSON.stringify({{ rows, bare, own, chain, past }}));""")
+    _clean(got["rows"], "halving row")
+    assert "Next halving" in got["rows"] and "block 1,050,000" in got["rows"]
+    assert "123,418 blocks to go" in got["rows"] and "about Apr 2028 at the recent pace" in got["rows"]
+    assert "Next halving" not in got["bare"]                                     # no height from the feed: no row
+    assert "next in about 999 days" in got["own"]                                # no network feed: the long view's
+    assert "next in about 100 days" in got["chain"], got["chain"][-600:]         # the chain's count, in days
+    assert "next in about 999 days" in got["past"]                               # an estimate already past: not used
+
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

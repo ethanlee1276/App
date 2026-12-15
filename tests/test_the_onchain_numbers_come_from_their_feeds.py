@@ -91,7 +91,8 @@ PERPS = [{"universe": [{"name": "ETH", "szDecimals": 4, "maxLeverage": 25}, {"na
 
 FEES = {"fastestFee": 4, "halfHourFee": 3, "hourFee": 2, "economyFee": 1, "minimumFee": 1}
 DIFFICULTY = {"progressPercent": 61.4, "difficultyChange": 2.37, "estimatedRetargetDate": 1766100000123,
-              "remainingBlocks": 778, "remainingTime": 466800000, "previousRetarget": -1.2, "nextRetargetHeight": 927360}
+              "remainingBlocks": 778, "remainingTime": 466800000, "previousRetarget": -1.2, "nextRetargetHeight": 927360,
+              "timeAvg": 598000}
 HASHRATE = {"hashrates": [{"timestamp": MIDNIGHT - (29 - i) * DAY, "avgHashrate": 1.0e21 + i * 1e19}
                           for i in range(30)],
             "difficulty": [], "currentHashrate": 1.31e21, "currentDifficulty": 1.49e14}
@@ -151,10 +152,32 @@ def test_dex_volume_and_bitcoins_network_are_read_field_by_field():
     btc = OC.parse_btc_network(FEES, DIFFICULTY, HASHRATE)
     assert btc == {"fee_fast": 4.0, "fee_hour": 2.0, "fee_min": 1.0, "diff_change": 2.37, "diff_progress": 61.4,
                    "diff_blocks_left": 778.0, "diff_eta": 1766100000, "hashrate_eh": 1310.0, "difficulty_t": 149.0,
-                   "hashrate_chg_30d": round((1.29e21 / 1.0e21 - 1) * 100, 1)}, btc
+                   "hashrate_chg_30d": round((1.29e21 / 1.0e21 - 1) * 100, 1),
+                   "height": 926582, "halving_height": 1050000, "halving_blocks_left": 123418,
+                   "halving_eta": 1766100000 + (1050000 - 927360) * 598}, btc
     # A feed that did not answer leaves its fields out; nothing is filled in.
     part = OC.parse_btc_network(None, {"difficultyChange": -3.1, "estimatedRetargetDate": 1766100000}, None)
     assert part == {"diff_change": -3.1, "diff_eta": 1766100000}, part
+
+
+def test_the_next_halving_is_counted_from_the_chains_own_height():
+    """The height is the next retarget's less the blocks left to it; the next halving is the next multiple of 210,000
+    ABOVE it (on a halving's own block, that halving is done); its date is the retarget's date plus the blocks from
+    there at the feed's recent time a block. Without those fields nothing is guessed."""
+    def net(**kw):
+        return OC.parse_btc_network(None, dict({"difficultyChange": 1.0, "estimatedRetargetDate": 1766100000,
+                                                "remainingBlocks": 100, "nextRetargetHeight": 840100, "timeAvg": 600000},
+                                               **kw), None)
+    on = net()                                                     # height 840,000: the 2024 halving's own block
+    assert on["height"] == 840000 and on["halving_height"] == 1050000 and on["halving_blocks_left"] == 210000
+    assert on["halving_eta"] == 1766100000 + (1050000 - 840100) * 600
+    just = net(nextRetargetHeight=1050099)                         # one block short of 1,050,000
+    assert just["height"] == 1049999 and just["halving_height"] == 1050000 and just["halving_blocks_left"] == 1
+    assert "halving_eta" not in net(timeAvg=None) and net(timeAvg=None)["halving_height"] == 1050000
+    assert "halving_eta" not in net(timeAvg=5000)                  # five seconds a block is not a pace to trust
+    bare = net(nextRetargetHeight=None)
+    assert "height" not in bare and "halving_height" not in bare and bare["diff_blocks_left"] == 100.0
+    assert "height" not in net(remainingBlocks=900000)             # more blocks left than the height: nonsense
 
 
 #: How long a slow feed takes in these tests: just over what the build calls slow.

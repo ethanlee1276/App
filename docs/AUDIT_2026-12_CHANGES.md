@@ -1436,3 +1436,8 @@ possible ... the most advanced crypto guide and tool possible".
   over what the same coins were worth then — so its biggest coins count the most, as in the market; dollar and
   wrapped coins are left out and a group needs three coins to be shown. Each column sorts it; a group's name opens
   the list filtered to its coins.
+* The next halving, counted by the chain: mempool.space's difficulty answer already gave the next retarget's height
+  and the blocks left to it, so Bitcoin's height is their difference, the next halving is the next multiple of
+  210,000 above it, and its date the retarget's date plus the blocks from there at the recent time a block. The
+  network card names the block, the blocks to go and the month; the long view's halving clock counts its days from
+  it, and from its own four-year estimate when the feed is down.

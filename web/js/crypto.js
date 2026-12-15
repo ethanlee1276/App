@@ -1116,6 +1116,9 @@ function cxBtcNetRows(b, kv) {
     b.fee_fast != null ? kv("Fee for the next block", `${b.fee_fast} sat/vB <small>within the hour ${b.fee_hour ?? "—"} · least ${b.fee_min ?? "—"}</small>`) : "",
     b.hashrate_eh != null ? kv("Hash rate", `${b.hashrate_eh.toLocaleString("en-US")} EH/s${b.hashrate_chg_30d != null ? ` <small>${cxPct(b.hashrate_chg_30d, 1)} in a month</small>` : ""}`) : "",
     b.diff_change != null ? kv("Next difficulty change", `${cxPct(b.diff_change, 2)}${eta ? ` <small>about ${cxEsc(eta)}${b.diff_blocks_left != null ? `, ${Math.round(b.diff_blocks_left)} blocks away` : ""}</small>` : ""}`) : "",
+    // The next halving, counted in blocks from the chain's height; its month from the recent pace of blocks.
+    b.halving_height ? kv("Next halving", `block ${b.halving_height.toLocaleString("en-US")} <small>${Math.round(b.halving_blocks_left).toLocaleString("en-US")} blocks to go${b.halving_eta
+      ? ` · about ${new Date(b.halving_eta * 1000).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" })} at the recent pace` : ""}</small>`) : "",
   ].join("");
 }
 
@@ -1865,7 +1868,11 @@ function cxCycleHTML(doc, c) {
   if (btc && y.halving) {
     const done = (y.halving.cycles || []).filter((cy) => cy.done).map((cy) => cy.days);
     const now = (y.halving.cycles || []).find((cy) => !cy.done);
-    rows.push(kv("Halving clock", `Day ${y.halving.since_days} <small>next in about ${y.halving.next_days} days${done.length ? ` · past cycles peaked on days ${done.join(" and ")}` : ""}${now ? ` · this cycle’s high so far on day ${now.days}` : ""}</small>`,
+    // The days to the next halving: the chain's own count of blocks at their recent pace when the network feed has
+    // it, else the long view's estimate (four years of blocks from the last halving).
+    const net = CX.board && CX.board.onchain && CX.board.onchain.btc;
+    const ahead = net && net.halving_eta > Date.now() / 1000 ? Math.round((net.halving_eta - Date.now() / 1000) / 86400) : y.halving.next_days;
+    rows.push(kv("Halving clock", `Day ${y.halving.since_days} <small>next in about ${ahead} days${done.length ? ` · past cycles peaked on days ${done.join(" and ")}` : ""}${now ? ` · this cycle’s high so far on day ${now.days}` : ""}</small>`,
       "Days since the last halving; where the cycles held peaked"));
   }
   return `<div class="card cx-cycle"><h3 class="cx-h3">The long view <span class="cx-asof">as of the ${cxDay(y.as_of)} close</span></h3>

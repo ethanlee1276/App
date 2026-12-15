@@ -257,8 +257,17 @@ def parse_dexs(data, keep: int = 10) -> dict:
     return out if out["total_24h"] else {}
 
 
+#: Bitcoin halves its block reward every 210,000 blocks (the protocol's own constant).
+HALVING_BLOCKS = 210_000
+
+
 def parse_btc_network(fees, difficulty, hashrate) -> dict:
-    """mempool.space's fees, difficulty adjustment and hash rate → one block of Bitcoin's network numbers."""
+    """mempool.space's fees, difficulty adjustment and hash rate → one block of Bitcoin's network numbers.
+
+    The difficulty adjustment also gives the height of the next retarget and the blocks left to it, so the chain's
+    height is their difference — and with it the next halving's block (the next multiple of 210,000 above it) and the
+    blocks still to mine. Its date is estimated from the feed's own retarget date and recent time per block: the
+    blocks from the retarget to the halving at that pace. No clock is read here, so the same answer parses the same."""
     out = {}
     if isinstance(fees, dict):
         out["fee_fast"] = _num(fees.get("fastestFee"))
@@ -270,6 +279,16 @@ def parse_btc_network(fees, difficulty, hashrate) -> dict:
         out["diff_blocks_left"] = _num(difficulty.get("remainingBlocks"))
         eta = _num(difficulty.get("estimatedRetargetDate"))
         out["diff_eta"] = int(eta / 1000) if eta and eta > 1e12 else (int(eta) if eta else None)
+        nxt, left = _num(difficulty.get("nextRetargetHeight")), out.get("diff_blocks_left")
+        if nxt and left is not None and nxt > left >= 0:
+            height = int(nxt - left)
+            halving = (height // HALVING_BLOCKS + 1) * HALVING_BLOCKS
+            out["height"] = height
+            out["halving_height"] = halving
+            out["halving_blocks_left"] = halving - height
+            per = _num(difficulty.get("timeAvg"))          # milliseconds a block, lately
+            if out.get("diff_eta") and per and per > 60_000:
+                out["halving_eta"] = int(out["diff_eta"] + (halving - nxt) * per / 1000)
     if isinstance(hashrate, dict):
         hr = _pos(hashrate.get("currentHashrate"))
         out["hashrate_eh"] = round(hr / 1e18, 1) if hr else None
