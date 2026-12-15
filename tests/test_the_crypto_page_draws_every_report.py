@@ -535,6 +535,7 @@ CX.interval = "W"; const weeklyBar = cxChartBarHTML(c); CX.interval = "D";
 CX.deep = {{ doc: {{ reads: {{ c1: {{ outlook: {{ as_of: o.as_of, price: o.price, h: {{ "365": {{ p: 0.5 }} }} }} }} }} }} }};
 const bareBar = cxChartBarHTML(c), bareSeries = cxSeries(doc, c, "1M").ahead;
 process.stdout.write(JSON.stringify({{ cone: s.ahead, axes: opt.xAxis.map((x) => x.data.length), offAxes: off.xAxis.map((x) => x.data.length),
+  zoom: opt.dataZoom.map((z) => [z.type, z.startValue, z.endValue]), offZoom: off.dataZoom.map((z) => [z.type, z.startValue, z.endValue]),
   names, offNames: off.series.map((x) => x.name), bands, mid: mid.data.filter((v) => v != null), tip, bar, weeklyBar, bareBar,
   bareSeries, none: cxAhead(null) }}));
 """
@@ -553,9 +554,10 @@ process.stdout.write(JSON.stringify({{ cone: s.ahead, axes: opt.xAxis.map((x) =>
     b1, b7 = cone[1], cone[7]
     for k in range(1, 6):                                           # day 4: halfway from day 1 to day 7, in log price
         assert abs(math.log(cone[4][k]) - (math.log(b1[k]) + 0.5 * (math.log(b7[k]) - math.log(b1[k])))) < 1e-9
-    # The axis: the month's 30 days, then the 29 cone days past the last candle (the day after the close read), on
-    # every pane; off, the month alone.
-    assert got["axes"] == [59, 59] and got["offAxes"] == [30, 30]
+    # The axis: every day held (40), then the 29 cone days past the last candle (the day after the close read), on
+    # every pane; the window opens on the month and runs to the cone's end. Off, the days alone, the month open.
+    assert got["axes"] == [69, 69] and got["offAxes"] == [40, 40]
+    assert got["zoom"] == [["inside", 10, 68], ["slider", 10, 68]] and got["offZoom"] == [["inside", 10, 39], ["slider", 10, 39]]
     assert not [n for n in got["offNames"] if n.startswith("Range ahead")]
     bands = {b["name"]: b for b in got["bands"]}
     r30 = outlook["h"]["30"]
@@ -568,6 +570,68 @@ process.stdout.write(JSON.stringify({{ cone: s.ahead, axes: opt.xAxis.map((x) =>
     assert "Range ahead <b>middle " in tip and "nine in ten" in tip and "Range ahead 90%" not in tip and "Range ahead 50%" not in tip
     assert 'data-cx-ind="ahead"' in got["bar"] and 'data-cx-ind="ahead"' not in got["weeklyBar"]
     assert 'data-cx-ind="ahead"' not in got["bareBar"] and got["bareSeries"] is None and got["none"] is None
+
+
+def test_the_chart_holds_the_whole_history_and_opens_on_the_span():
+    """The chart (the owner: "you should be able to see the history"): every candle held is on the axis and the span
+    picked only opens the window on it, so the reader drags back through all of it, the navigator under the chart on
+    the same window; a window the reader dragged to is kept for the same coin, candles and quote and dropped for any
+    other; days gain 2Y, and ALL on days opens the weekly candles where they reach further back; the dates take their
+    years once the window spans more than about seven months."""
+    node = shutil.which("node")
+    if not node:
+        return
+    src = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    page = STUBS.replace("const window = undefined, document = undefined;",
+                         "const window = undefined, document = { documentElement: {} };\n"
+                         "const getComputedStyle = () => ({ getPropertyValue: () => \"\" });")
+    start = 1700006400                                                # 15 November 2023, midnight UTC
+    days = [[start + k * DAY, 100.0 + k, 102.0 + k, 99.0 + k, 101.0 + k, 7.0] for k in range(800)]
+    weeks = [[start - 400 * 7 * DAY + k * 7 * DAY, 50.0, 52.0, 49.0, 51.0 + k / 10, 9.0] for k in range(514)]
+    calls = f"""
+const days = {json.dumps(days)}, weeks = {json.dumps(weeks)};
+const c = {{ id: "c1", sym: "EVL", name: "Evil", kind: "coin", price: 1, chart: true }};
+const doc = {{ daily: days, weekly: weeks, ohlc: true }};
+CX.ind = {{ ma: true, vol: true, rsi: false, macd: false }}; CX.log = false; CX.quote = "USD"; CX.interval = "D"; CX.win = null;
+const s = cxSeries(doc, c, "3M"), opt = cxOption({{ graphic: {{}} }}, s, 500);
+const out = {{ axis: opt.xAxis.map((x) => x.data.length), zoom: opt.dataZoom.map((z) => [z.type, z.startValue, z.endValue]),
+  candles: opt.series.find((x) => x.type === "candlestick").data.length, ma200: opt.series.find((x) => x.name === "MA 200").data.length,
+  short: opt.xAxis[1].axisLabel.formatter(String(days[799][0])), full: opt.xAxis[0].axisPointer.label.formatter({{ value: String(days[799][0]) }}),
+  grids: opt.grid.map((g) => [g.top, g.height]) }};
+CX.win = {{ key: s.cxKey, a: days[100][0], b: days[500][0] }};
+const kept = cxOption({{ graphic: {{}} }}, cxSeries(doc, c, "3M"), 500);
+out.kept = kept.dataZoom.map((z) => [z.startValue, z.endValue]);
+out.long = kept.xAxis[1].axisLabel.formatter(String(days[200][0]));
+CX.win = {{ key: "W|USD|1", a: days[100][0], b: days[300][0] }};
+out.other = cxOption({{ graphic: {{}} }}, cxSeries(doc, c, "3M"), 500).dataZoom[0].startValue;
+CX.win = null; CX.interval = "W";
+const w = cxOption({{ graphic: {{}} }}, cxSeries(doc, c, "ALL"), 500);
+out.weekly = [w.xAxis[0].data.length, w.dataZoom[0].startValue, w.dataZoom[0].endValue];
+CX.interval = "D";
+out.pick = [cxIntervalFor("ALL", "D", "USD", doc), cxIntervalFor("2Y", "D", "USD", doc), cxIntervalFor("ALL", "D", "BTC", doc),
+  cxIntervalFor("ALL", "D", "USD", {{ daily: days, weekly: weeks.slice(-114) }}), cxIntervalFor("ALL", "D", "USD", null)];
+out.bar = cxChartBarHTML(c);
+out.two = cxSeries(doc, c, "2Y").from;
+process.stdout.write(JSON.stringify(out));
+"""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "h.js"
+        f.write_text(page + src + "\n;" + calls, encoding="utf-8")
+        out = subprocess.run([node, str(f)], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    got = json.loads(out.stdout)
+    # Every candle on the axis (both panes), every line over all of them; the window on the last 90.
+    assert got["axis"] == [800, 800] and got["candles"] == 800 and got["ma200"] == 800
+    assert got["zoom"] == [["inside", 710, 799], ["slider", 710, 799]], got["zoom"]
+    # Three months on screen: day and month; the pointer's date in full; past seven months, month and year.
+    assert got["short"] == "Jan 22" and got["full"] == "Jan 22, 2026" and got["long"] == "Jun 2024", got
+    assert got["kept"] == [[100, 500], [100, 500]] and got["other"] == 710
+    assert got["weekly"] == [514, 0, 513]
+    assert got["pick"] == ["W", "D", "D", "D", "D"]                   # 114 weeks start inside the daily candles
+    assert 'data-cx-range="2Y"' in got["bar"] and got["two"] == 70
+    # The price pane takes what the volume pane, the dates and the navigator leave, in pixels.
+    (pt, ph), (vt, vh) = got["grids"]
+    assert pt == 10 and vh == 70 and vt == pt + ph + 12 and vt + vh + 58 == 500
 
 
 def test_bitcoins_halving_cycles_line_up_from_each_halving_week():

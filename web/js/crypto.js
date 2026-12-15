@@ -2682,7 +2682,7 @@ function cxAboutHTML(c) {
 function cxChartBarHTML(c) {
   const weekly = CX.interval === "W";
   const inBtc = CX.quote === "BTC" && cxCanBtc(c);
-  const ranges = weekly ? ["1Y", "2Y", "4Y", "ALL"] : inBtc ? ["1M", "3M", "1Y", "ALL"] : ["1D", "1W", "1M", "3M", "1Y", "ALL"];
+  const ranges = weekly ? ["1Y", "2Y", "4Y", "ALL"] : inBtc ? ["1M", "3M", "1Y", "ALL"] : ["1D", "1W", "1M", "3M", "1Y", "2Y", "ALL"];
   const inds = weekly
     ? [["ma", "MA 20·50·200 weeks"], ["hma", "Hull 9"], ["band", "Bull band"], ["bb", "Bollinger"], ["vol", "Volume"], ["rsi", "RSI"], ["macd", "MACD"]]
     : [["ma", "MA 20·50·200"], ["hma", "Hull 9"], ["w200", "200-week MA"], ["bb", "Bollinger"], ["vol", "Volume"], ["rsi", "RSI"], ["macd", "MACD"]]
@@ -2729,18 +2729,22 @@ function cxWireCoin(host, d, c) {
     if (!b) return;
     if (b.dataset.cxInterval) {
       CX.interval = b.dataset.cxInterval;
-      const ok = CX.interval === "W" ? ["1Y", "2Y", "4Y", "ALL"] : ["1D", "1W", "1M", "3M", "1Y", "ALL"];
+      const ok = CX.interval === "W" ? ["1Y", "2Y", "4Y", "ALL"] : ["1D", "1W", "1M", "3M", "1Y", "2Y", "ALL"];
       if (!ok.includes(CX.range)) CX.range = CX.interval === "W" ? "2Y" : "3M";
+      CX.win = null;
     } else if (b.dataset.cxLog) {
       CX.log = !CX.log;
     } else if (b.dataset.cxQuote) {
       CX.quote = CX.quote === "BTC" ? "USD" : "BTC";
-      if (CX.quote === "BTC" && (CX.range === "1D" || CX.range === "1W")) CX.range = "3M";
+      if (CX.quote === "BTC" && (CX.range === "1D" || CX.range === "1W" || CX.range === "2Y")) CX.range = "3M";
+      CX.win = null;
       bar.innerHTML = cxChartBarHTML(c);
       (CX.quote === "BTC" ? cxEnsureFile("bitcoin") : Promise.resolve()).then(() => cxDraw(host, c));
       return;
     } else if (b.dataset.cxRange) {
       CX.range = b.dataset.cxRange;
+      CX.win = null;
+      CX.interval = cxIntervalFor(CX.range, CX.interval, CX.quote, CX.file[c.id] && CX.file[c.id].doc);
     } else if (b.dataset.cxInd) {
       CX.ind[b.dataset.cxInd] = !CX.ind[b.dataset.cxInd];
     } else {
@@ -2916,11 +2920,17 @@ function cxSeries(doc, c, range) {
   }
   const daily = (doc && doc.daily) || [];
   const t = daily.map((r) => r[0]), close = daily.map((r) => r[4]);
-  const n = { "1M": 30, "3M": 90, "1Y": 365, ALL: daily.length }[range] || 90;
+  const n = { "1M": 30, "3M": 90, "1Y": 365, "2Y": 730, ALL: daily.length }[range] || 90;
   const deep = inBtc ? null : cxDeepRead(c);
   return { hourly: false, daily, t, close, from: Math.max(0, daily.length - n), ohlc: !!(doc && doc.ohlc),
     weeks: (doc && doc.weekly) || [], pl, inBtc, ahead: deep ? cxAhead(deep.outlook) : null };
 }
+
+/* The chart's short panes (volume, RSI, MACD): each this many pixels with the gap above it; the time axis's labels
+   take their years once the window spans more than this many days. */
+const CX_PANE_STEP = 82;
+const CX_PANE_GAP = 12;
+const CX_YEARS_PAST = 210;
 
 /* THE RANGE AHEAD (members): the daily outlook's own ranges a day, a week and a month on — half the past days set up
    like today ended inside the inner band, nine in ten inside the outer — drawn forward from the close it read. Between
@@ -2945,6 +2955,19 @@ function cxAhead(o) {
   return out;
 }
 
+/* Whether the weekly candles start well before the daily ones (the daily file carries two years): then the whole
+   history is the weekly one. */
+function cxWeeksReachFurther(doc) {
+  const d = (doc && doc.daily) || [], w = (doc && doc.weekly) || [];
+  return d.length > 0 && w.length > 0 && w[0][0] < d[0][0] - 8 * 86400;
+}
+
+/* The candles a span opens. ALL is the whole history: the daily candles here go back two years, so where the
+   weekly ones reach further back, ALL on days opens those (as the charting sites do when zoomed all the way out). */
+function cxIntervalFor(range, interval, quote, doc) {
+  return range === "ALL" && interval === "D" && quote !== "BTC" && cxWeeksReachFurther(doc) ? "W" : interval;
+}
+
 /* A weekly line drawn on daily candles: each day takes its own week's value (weeks start on Monday, UTC), so the
    200-week average on a daily chart is the real 200-week average, not 1,400 days of one. */
 function cxWeeklyOnDays(days, weeks, values) {
@@ -2961,6 +2984,8 @@ async function cxDraw(host, c) {
   const note = host.querySelector("[data-cx-chart-note]");
   if (!box) return;
   const doc = CX.file[c.id] && CX.file[c.id].doc;
+  // A window the reader dragged to belongs to its coin: another coin opens on its own span.
+  if (CX.winCoin !== c.id) { CX.win = null; CX.winCoin = c.id; }
   const s = cxSeries(doc, c, CX.range);
   const hist = cxCalls(CX.board, c);
   s.calls = hist && !s.inBtc ? hist.calls : null;
@@ -2980,7 +3005,7 @@ async function cxDraw(host, c) {
     : CX.quote === "BTC" && cxCanBtc(c) && !s.hourly ? "Bitcoin’s candles did not load, so this is in dollars" : "";
   if (note) note.innerHTML = s.hourly
     ? `Hourly prices over the last ${CX.range === "1D" ? "day" : "week"} (CoinGecko). The indicators read daily candles: pick 1M or longer to see them.`
-    : `${quote || src}. ${s.weekly ? "Weekly candles, Monday to Sunday (UTC). " : ""}Indicators at their textbook settings: moving averages 20, 50 and 200 ${unit}, Hull 9, Bollinger 20 × 2, RSI 14, MACD 12/26/9${s.weekly ? "; the bull-market band is the 20-week simple and 21-week exponential averages" : "; the 200-week average from the weekly closes"}${CX.log ? ". Log scale" : ""}.`;
+    : `${quote || src}. ${s.weekly ? "Weekly candles, Monday to Sunday (UTC), over the whole history held. " : "Daily candles, two years of them. "}Drag the chart, or the bar under it, to go back in time; pinch or scroll to zoom. Indicators at their textbook settings: moving averages 20, 50 and 200 ${unit}, Hull 9, Bollinger 20 × 2, RSI 14, MACD 12/26/9${s.weekly ? "; the bull-market band is the 20-week simple and 21-week exponential averages" : "; the 200-week average from the weekly closes"}${CX.log ? ". Log scale" : ""}.`;
   if (note && !s.hourly && !s.weekly && CX.ind.ahead && s.ahead) {
     const lr = ((CX.board && CX.board.live_record) || {}).by_h || {};
     const held = ["7", "30"].map((h) => lr[h] && lr[h].held50 != null && lr[h].held90 != null
@@ -2995,9 +3020,25 @@ async function cxDraw(host, c) {
   if (CX.chart) { try { CX.chart.dispose(); } catch (e) {} CX.chart = null; }
   box.innerHTML = "";
   const panes = 1 + (s.hourly ? 0 : (CX.ind.vol ? 1 : 0) + (CX.ind.rsi ? 1 : 0) + (CX.ind.macd ? 1 : 0));
-  box.style.height = `${(window.innerWidth < 640 ? 260 : 340) + (panes - 1) * 92}px`;
+  const H = (window.innerWidth < 640 ? 300 : 380) + (panes - 1) * CX_PANE_STEP;
+  box.style.height = `${H}px`;
   CX.chart = ec.init(box, null, { renderer: "canvas" });
-  CX.chart.setOption(cxOption(ec, s), true);
+  CX.chart.setOption(cxOption(ec, s, H), true);
+  // The window the reader drags, pinches or slides to: kept (by its first and last candle's dates) so switching an
+  // indicator or the scale redraws the same stretch; a new span, interval or quote opens its own window.
+  if (!s.hourly) {
+    const axis = s.cxAxis || [];
+    CX.chart.on("datazoom", (e) => {
+      const z = (e && e.batch && e.batch[0]) || e || {};
+      if (z.start == null || z.end == null || axis.length < 2) return;
+      const a = Math.round((z.start / 100) * (axis.length - 1)), b = Math.round((z.end / 100) * (axis.length - 1));
+      const wide = CX.winDays > CX_YEARS_PAST;
+      CX.win = { key: s.cxKey, a: axis[a], b: axis[b] };
+      CX.winDays = (axis[b] - axis[a]) / 86400;
+      // The time axis's labels change form past about seven months on screen (the years come in): redraw them.
+      if ((CX.winDays > CX_YEARS_PAST) !== wide) CX.chart.setOption({ xAxis: axis.length ? CX.chart.getOption().xAxis.map(() => ({})) : [] });
+    });
+  }
   if (!CX._resize) {
     CX._resize = true;
     window.addEventListener("resize", () => {
@@ -3012,7 +3053,7 @@ async function cxDraw(host, c) {
    coin's WHOLE history and only then cut to the range on screen, so the 200-day line on a three-month chart is the
    real 200-day line and not an average of the ninety days that happen to be visible. Colours come from the site's
    own tokens, so the chart follows the light and dark themes like everything around it. */
-function cxOption(ec, s) {
+function cxOption(ec, s, H = 420) {
   const css = getComputedStyle(document.documentElement);
   const tok = (n, f) => (css.getPropertyValue(n) || "").trim() || f;
   const up = tok("--good", "#2ebd85"), down = tok("--bad", "#f6465d"), mute = tok("--text-mute", "#8a8375");
@@ -3063,24 +3104,45 @@ function cxOption(ec, s) {
         areaStyle: { color: new ec.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: col + "55" }, { offset: 1, color: col + "00" }]) } }],
     });
   }
-  const from = s.from, cl = s.close;
+  // THE WHOLE HISTORY ON THE AXIS. Every candle held is drawn and the span picked only opens the window on its stretch:
+  // the reader drags (or pinches, or works the navigator under the chart) back through all of it, the way the
+  // charting sites work. `from` stays 0 so every series lines up with the axis; `open` is where the window starts.
+  const from = 0, cl = s.close;
   // The range ahead's days past the last candle join every pane's axis, so the panes stay lined up under it.
   const ahead = !s.weekly && CX.ind.ahead && s.ahead ? s.ahead : null;
   const lastT = s.t[s.t.length - 1];
   const future = ahead ? ahead.filter((r) => r[0] > lastT).map((r) => r[0]) : [];
-  const t = s.t.slice(from).concat(future).map(label);
+  const axis = s.t.concat(future);
+  const t = axis.map(String);
   const sl = (arr) => arr.slice(from);
+  // The window: the reader's own where it is this chart's (same coin, candles and quote), else the span's.
+  const key = `${s.weekly ? "W" : "D"}|${s.inBtc ? "BTC" : "USD"}|${s.t[0]}`;
+  const kept = CX.win && CX.win.key === key ? CX.win : null;
+  const near = (tt) => { let j = axis.findIndex((x) => x >= tt); return j < 0 ? axis.length - 1 : j; };
+  const open = kept ? near(kept.a) : Math.max(0, Math.min(s.from, axis.length - 2));
+  const shut = kept ? Math.max(open + 1, near(kept.b)) : axis.length - 1;
+  s.cxAxis = axis;
+  s.cxKey = key;
+  CX.winDays = (axis[shut] - axis[open]) / 86400;
+  // The time axis's labels follow the window on screen: day and month over a few months; month and year once it
+  // spans more than about seven months (a three-month chart dragged back two years needs its years).
+  const xLabel = (v) => new Date(Number(v) * 1000).toLocaleDateString("en-US", s.weekly || CX.winDays > CX_YEARS_PAST
+    ? { month: "short", year: "numeric", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" });
+  const xFull = (v) => new Date(Number(v) * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   const panes = ["price"].concat(CX.ind.vol ? ["vol"] : [], CX.ind.rsi ? ["rsi"] : [], CX.ind.macd ? ["macd"] : []);
   const extra = panes.length - 1;
-  const priceH = extra ? 100 - 9 - extra * 18 - 6 : 84;
+  // The layout in pixels: the price pane takes what the short panes, the dates and the navigator leave.
+  const TOP = 10, LOW = CX_PANE_STEP - CX_PANE_GAP, FOOT = 58;
+  const priceH = Math.max(120, H - TOP - FOOT - extra * CX_PANE_STEP);
   const grids = [], xAxes = [], yAxes = [], series = [];
-  let top = 4;
+  let top = TOP;
   panes.forEach((p, i) => {
-    const h = p === "price" ? priceH : 14;
-    grids.push({ left: 8, right: 64, top: `${top}%`, height: `${h}%` });
-    top += h + 4;
+    const h = p === "price" ? priceH : LOW;
+    grids.push({ left: 8, right: 64, top, height: h });
+    top += h + CX_PANE_GAP;
     xAxes.push({ type: "category", data: t, gridIndex: i, boundaryGap: true, axisLine: { lineStyle: { color: grid } },
-      axisTick: { show: false }, axisLabel: { show: i === panes.length - 1, color: mute, hideOverlap: true, showMinLabel: false } });
+      axisTick: { show: false }, axisPointer: { label: { formatter: (pt) => xFull(pt.value) } },
+      axisLabel: { show: i === panes.length - 1, color: mute, hideOverlap: true, showMinLabel: false, formatter: xLabel } });
     const logged = p === "price" && CX.log;
     yAxes.push({ scale: p !== "rsi", gridIndex: i, position: "right", splitNumber: p === "price" ? 5 : 2,
       // A log scale's own bounds run to the next powers of ten (10,000 to 1,000,000 for Bitcoin): the price would
@@ -3189,9 +3251,21 @@ function cxOption(ec, s) {
       line("Signal", sl(m.signal), "#e0b14a", i);
     }
   });
+  const all = panes.map((_, i) => i);
+  const brandC = tok("--brand", "#f2a93b");
   return Object.assign(base, {
     grid: grids, xAxis: xAxes, yAxis: yAxes, series,
-    dataZoom: [{ type: "inside", xAxisIndex: panes.map((_, i) => i), start: 0, end: 100, minValueSpan: 10 }],
+    dataZoom: [
+      { type: "inside", xAxisIndex: all, startValue: open, endValue: shut, minValueSpan: 10 },
+      // The navigator: the whole history in miniature under the chart, the window on it to drag or stretch.
+      { type: "slider", xAxisIndex: all, startValue: open, endValue: shut, minValueSpan: 10, height: 20, bottom: 6,
+        left: 8, right: 64, borderColor: grid, backgroundColor: "transparent", fillerColor: brandC + "26",
+        dataBackground: { lineStyle: { color: mute, width: 1 }, areaStyle: { color: mute + "22" } },
+        selectedDataBackground: { lineStyle: { color: brandC, width: 1 }, areaStyle: { color: brandC + "33" } },
+        handleStyle: { color: brandC, borderColor: brandC }, moveHandleStyle: { color: brandC + "66" },
+        textStyle: { color: mute, fontSize: 10, fontFamily: font }, labelFormatter: (v, str) => xFull(str || t[v]),
+        brushSelect: false },
+    ],
   });
 }
 
