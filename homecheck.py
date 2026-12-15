@@ -1716,6 +1716,23 @@ def wetpicks(jconn=None, hconn=None, cache_dir=None) -> list:
             hconn.close()
 
 
+def threes(conn=None) -> list:
+    """THREES (15 December 2026): the NBA's settled threes picks, each once, our projection against what each man made,
+    by side, by how high we put him and before and after the narrower count curve went on, with what we said against
+    what hit (engine/threesread), on the bet journal opened read-only. Its own command, not part of `all`."""
+    from engine import threesread as _tr
+    own = conn is None
+    if own:
+        conn, why = _journal_ro()
+        if conn is None:
+            return [f"THREES: {why}"]
+    try:
+        return _tr.report(conn)
+    finally:
+        if own:
+            conn.close()
+
+
 def mlbrules(conn=None) -> list:
     """MLB RULES (engine/mlb/ablate; the December audit's MLB fix #6): each of MLB's rules switched off alone, on the
     props priced at a real book line from the second half of 2026, one unit a pick, against the rules as written.
@@ -1885,6 +1902,8 @@ CHECKS = {
                          "half the real) and the NFL's beside it, a side at a time", False),
     "wetpicks": (wetpicks, "WET PICKS: our NFL report picks and parlay legs by the weather each game was played in, "
                            "and the tickets that carried a passing or receiving over through rain or snow", False),
+    "threes": (threes, "THREES: the NBA's settled threes picks, our projection against what each man made, by side, "
+                       "by how high we put him and before and after the narrower count curve", False),
     "mlbrules": (mlbrules, "MLB RULES: each of MLB's rules switched off alone on 2026's second half, at real prices, "
                            "one unit a pick (minutes)", False),
     "talent": (talent, "TALENT: H25, college football's margin error in weeks 1 to 4 of 2022 to 2025 without the "

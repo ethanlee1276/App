@@ -12,6 +12,8 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+15 December (14:00Z, newest): ONE MORE READ-ONLY COMMAND, 01e, with the others: `homecheck.py threes`. After this morning's refit the NBA board still keeps almost every threes prop off: our over sits about 40 points above the market's, so the board's 12-point check skips them. That gap is our number for how many threes a man makes, not the curve around it. This read puts our number beside what each man made on every settled threes pick, so we know how far off it runs and where. Read-only, seconds.
+
 15 December (03:00Z, newest): ONE MORE READ-ONLY COMMAND, 01d, with the others: `homecheck.py wetpicks`. You said we kept recommending passing yards in games that were pouring. From the morning's push the game reports say how hard it will rain and gust, and in harsh weather (rain with wind or cold, or snow) passing and receiving overs ride none of the game's parlays or SGPX. This read looks back: every NFL report pick and parlay leg we graded, by the weather its game was actually played in, and what the tickets carrying a passing or receiving over through the rain did.
 
 15 December (02:30Z, newest): ONE MORE READ-ONLY COMMAND, 01c, with 01a and 01b: `homecheck.py qbseats`. College football's sims gave its quarterbacks about half their real throws (12.4 attempts a game against 23.6, on the 23 graded lines so far). The engine itself plays a starter at his team's full volume, so the read says which it is: the sims seating the wrong man to start, or the volume handed in. Bowl games start this week; nothing in the college sims moves until it is read.
@@ -962,6 +964,20 @@ Or the race check through the catch-up:
 
 ```
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
+```
+
+## 01e. Once the 15 December push is on the box: the NBA's threes, our number against the makes
+
+The NBA's count markets were refitted on the narrower curve overnight (15 December), and the board still keeps almost
+every threes prop off: on the 8:30 AM ET board the 12-point check skipped 21 of them, our over on average 39.7 points
+above the market's (22.2 on the 14th). A curve that narrow puts an over 1.5 at about 54% for a man we make 1.8 threes;
+85% takes about 3.0. So the gap is our number for his threes, not the curve. This reads every settled NBA threes pick
+in the bet journal, each once: our number beside what he made, overs and unders apart, by how high we put him and
+before and after the narrower curve, with what we said beside what hit. Read-only, nothing fetched, seconds. Paste
+back /tmp/01e.txt:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py threes > /tmp/01e.txt 2>&1; echo "exit $?" >> /tmp/01e.txt; cat /tmp/01e.txt
 ```
 
 ## 01d. Once the 15 December push is on the box: our NFL picks by the weather they were played in
