@@ -1089,6 +1089,7 @@ const CX_GUIDE = [
     ["Bull-market support band", "The 20-week simple and 21-week exponential averages. Bitcoin has held above the band through its bull runs and lost it in its bear markets."],
     ["Power-law fair value", "Bitcoin’s price against the time since its first block, both on log scales, has run close to a straight line. The site fits that line to the closes it holds and shows the fair value with a band one standard deviation either side; the Power law button draws them over Bitcoin’s chart. A fit of the past, not a law the future must keep."],
     ["Halving clock", "Every 210,000 blocks — about four years — the new bitcoins paid per block halve. The page shows the days since the last halving, the days to the next — counted from the chain’s own height and its recent pace of blocks — and where each cycle’s highest close came."],
+    ["Halving cycles, side by side", "On Bitcoin’s page: each halving cycle’s weekly closes from the week its halving fell in, as a multiple of that week’s close, drawn against the days since, so the cycle under way can be laid over the finished ones. The closes held begin in 2015, so the 2012 cycle is not among them; three cycles are a small sample, and the chart shows them rather than predicting the fourth."],
     ["Altcoin season index", "Of the 50 largest coins (Bitcoin, dollar coins and wrapped coins aside), how many beat Bitcoin over the last 90 days: 75 or more is altcoin season, 25 or under Bitcoin season."],
   ]],
   ["How a coin moves", [
@@ -2208,9 +2209,67 @@ function cxCycleHTML(doc, c) {
   }
   return `<div class="card cx-cycle"><h3 class="cx-h3">The long view <span class="cx-asof">as of the ${cxDay(y.as_of)} close</span></h3>
     ${rows.join("")}
+    ${btc && y.halving ? cxHalvingChartHTML(cxHalvingPaths(doc.weekly, y.halving.cycles)) : ""}
     <p class="cx-note">Facts about the past, from the closes this site holds${btc ? " (Coinbase’s, from July 2015)" : ""}: each rests on a
     handful of cycles. The on-chain measures (realised price, MVRV) need data this site has no licence to republish,
     and are left out rather than guessed.</p></div>`;
+}
+
+/* BITCOIN'S HALVING CYCLES SIDE BY SIDE (free): each cycle's weekly closes from the week its halving fell in, as a
+   multiple of that week's close, against the days since — the cycle-chart sites' best-known picture, from the closes
+   held (Coinbase's begin in 2015, so the 2012 cycle is not among them). `cycles` is the long view's
+   ({halving: epoch}); a cycle whose halving week is not held is left out rather than started late.
+   [{halving, year, pts: [[days, multiple]], top, last, done}] oldest first. */
+function cxHalvingPaths(weekly, cycles) {
+  const hs = (cycles || []).map((cy) => cy && cy.halving).filter((h) => h > 0).sort((a, b) => a - b);
+  const rows = weekly || [];
+  const out = [];
+  hs.forEach((h, i) => {
+    const next = hs[i + 1] || Infinity;
+    const start = rows.findIndex((r) => r[0] + 7 * 86400 > h);
+    if (start < 0 || rows[start][0] > h || !(rows[start][4] > 0)) return;        // the halving's own week, held
+    const base = rows[start][4];
+    const pts = [];
+    for (let k = start; k < rows.length && rows[k][0] < next; k += 1) {
+      if (rows[k][4] > 0) pts.push([Math.max(0, Math.round((rows[k][0] + 6 * 86400 - h) / 86400)), rows[k][4] / base]);
+    }
+    if (pts.length < 2) return;
+    const top = pts.reduce((a, b) => (b[1] > a[1] ? b : a));
+    out.push({ halving: h, year: new Date(h * 1000).getUTCFullYear(), pts, top, last: pts[pts.length - 1], done: next !== Infinity });
+  });
+  return out;
+}
+
+/* The cycles drawn: lines in SVG stretched to the card (their strokes kept thin), labels in HTML so they stay
+   readable on a phone; a log scale, so a doubling is the same height in every cycle. */
+function cxHalvingChartHTML(paths) {
+  if (!paths || paths.length < 2) return "";
+  const W = 1000, H = 300, X = 1460;
+  const ms = paths.flatMap((p) => p.pts.map((q) => q[1]));
+  const lo = Math.log10(Math.min(...ms) * 0.85), hi = Math.log10(Math.max(...ms) * 1.15);
+  const xp = (d) => Math.min(d, X) / X * 100;
+  const yp = (m) => (1 - (Math.log10(m) - lo) / (hi - lo)) * 100;
+  const ticks = [0.25, 0.5, 1, 2, 3, 5, 10, 20, 30, 50, 100].filter((m) => Math.log10(m) > lo && Math.log10(m) < hi);
+  const grid = ticks.map((m) => `<line x1="0" x2="${W}" y1="${(yp(m) / 100 * H).toFixed(1)}" y2="${(yp(m) / 100 * H).toFixed(1)}" class="cx-hc-grid${m === 1 ? " cx-hc-one" : ""}"/>`).join("");
+  const lines = paths.map((p, i) => `<polyline class="cx-hc-l${p.done ? i % 2 : "now"}" points="${p.pts.map(([d, m]) => `${(xp(d) / 100 * W).toFixed(1)},${(yp(m) / 100 * H).toFixed(1)}`).join(" ")}"/>`).join("");
+  const yl = ticks.map((m) => `<span class="cx-hc-y" style="top:${yp(m).toFixed(2)}%">×${m}</span>`).join("");
+  const xl = [1, 2, 3, 4].map((yr) => `<span class="cx-hc-x" style="left:${xp(yr * 365).toFixed(2)}%">Year ${yr}</span>`).join("");
+  const now = paths.find((p) => !p.done);
+  const dot = now ? `<span class="cx-hc-dot" style="left:${xp(now.last[0]).toFixed(2)}%;top:${yp(now.last[1]).toFixed(2)}%"></span>` : "";
+  const xs = (m) => `×${m >= 10 ? m.toFixed(0) : m.toFixed(1)}`;
+  // Said only where the closes held show it: every finished cycle's high under the one before.
+  const done = paths.filter((p) => p.done);
+  const shrinking = done.length >= 2 && done.every((p, i) => i === 0 || p.top[1] < done[i - 1].top[1]);
+  const key = paths.map((p, i) => `<li><i class="cx-hc-k${p.done ? i % 2 : "now"}"></i>${p.year} halving: ${p.done
+    ? `high ${xs(p.top[1])} on day ${p.top[0]}`
+    : `<b>now ${xs(p.last[1])} on day ${p.last[0]}</b>, high so far ${xs(p.top[1])} on day ${p.top[0]}`}</li>`).join("");
+  return `<div class="cx-hc"><h4 class="cx-h4">Halving cycles, side by side</h4>
+    <div class="cx-hc-plot" role="img" aria-label="${escapeAttr(`Bitcoin's price as a multiple of its halving week's close, for the ${paths.map((p) => p.year).join(", ")} halvings`)}">
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${grid}${lines}</svg>${yl}${xl}${dot}</div>
+    <ul class="cx-hc-key">${key}</ul>
+    <p class="cx-note">Each line is a cycle’s weekly closes over its halving week’s close, on a log scale.${shrinking
+      ? ` Each finished cycle’s high has been lower than the one before (${done.map((p) => xs(p.top[1])).join(", then ")}).` : ""}
+    A few cycles are all there is; where this one goes is not written in them.</p></div>`;
 }
 
 /* A coin past the list, found in the search index: what the index knows, and where the deeper tools stop. */

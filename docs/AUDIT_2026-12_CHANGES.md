@@ -1483,3 +1483,9 @@ possible ... the most advanced crypto guide and tool possible".
   The tooltip over a day ahead says the middle and both ranges in dollars; the note under the chart says how often
   the live record has seen the ranges hold (the record began 16 December, so it says so until enough are graded).
   Daily candles in dollars only; a toggle turns it off; free readers see the chart as before.
+* Bitcoin's halving cycles, side by side (the long view, free): each cycle's weekly closes from the week its halving
+  fell in, as a multiple of that week's close, against the days since — the cycle-chart sites' best-known picture,
+  drawn from the closes held (Coinbase's begin in 2015, so the 2012 cycle is not among them; a cycle whose halving
+  week is not held is left out rather than started late). The cycle under way is drawn over the finished ones with
+  today marked; the key gives each cycle's high and its day, and the note says the highs have shrunk only where the
+  closes show it.

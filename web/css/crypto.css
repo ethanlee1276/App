@@ -596,3 +596,25 @@ p.cx-more-coins { margin: 10px 12px; }
   .cx-mom-years th:nth-child(2), .cx-mom-years td:nth-child(2) { display: none; }
   .cx-mom-years th, .cx-mom-years td { padding: 5px 4px; }
 }
+
+/* Bitcoin's halving cycles side by side: the lines stretch to the card, the labels and the dot stay their own size. */
+.cx-hc { margin-top: 14px; }
+.cx-hc .cx-h4 { margin: 0 0 6px; }
+.cx-hc-plot { position: relative; height: 210px; margin: 4px 0 26px 34px; }
+.cx-hc-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.cx-hc-plot polyline { fill: none; stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.cx-hc-grid { stroke: var(--border-soft); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.cx-hc-one { stroke: var(--text-mute); stroke-dasharray: 4 4; }
+.cx-hc-l0, .cx-hc-k0 { stroke: #5aa9e6; background: #5aa9e6; }
+.cx-hc-l1, .cx-hc-k1 { stroke: #c879e0; background: #c879e0; }
+.cx-hc-lnow, .cx-hc-know { stroke: var(--brand); background: var(--brand); }
+.cx-hc-plot .cx-hc-lnow { stroke-width: 2.6; }
+.cx-hc-y { position: absolute; left: -34px; transform: translateY(-50%); font-size: var(--fs-2xs); color: var(--text-mute);
+  font-variant-numeric: tabular-nums; }
+.cx-hc-x { position: absolute; bottom: -20px; transform: translateX(-50%); font-size: var(--fs-2xs); color: var(--text-mute);
+  white-space: nowrap; }
+.cx-hc-dot { position: absolute; width: 9px; height: 9px; border-radius: 999px; background: var(--brand);
+  transform: translate(-50%, -50%); outline: 3px solid color-mix(in oklab, var(--brand) 30%, transparent); }
+.cx-hc-key { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--fs-xs); color: var(--text-dim); }
+.cx-hc-key i { display: inline-block; width: 14px; height: 3px; border-radius: 999px; margin-right: 7px; vertical-align: middle; }
+.cx-hc-key b { color: var(--text); }

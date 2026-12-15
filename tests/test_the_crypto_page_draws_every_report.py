@@ -570,6 +570,52 @@ process.stdout.write(JSON.stringify({{ cone: s.ahead, axes: opt.xAxis.map((x) =>
     assert 'data-cx-ind="ahead"' not in got["bareBar"] and got["bareSeries"] is None and got["none"] is None
 
 
+def test_bitcoins_halving_cycles_line_up_from_each_halving_week():
+    """Bitcoin's halving cycles side by side (the long view): each cycle's weekly closes from the week its halving fell
+    in, as a multiple of that week's close, against the days since; a cycle ends where the next one's week begins; a
+    cycle whose halving week is not held is left out, not started late; the cycle under way is marked and dotted;
+    the note says the highs have shrunk only where they have."""
+    if not shutil.which("node"):
+        return
+    halvings = [1468022400, 1589155200, 1713571200]                 # 9 Jul 2016, 11 May 2020, 20 Apr 2024
+    monday = 1437350400                                              # 20 Jul 2015, a Monday
+    # The 2016 cycle climbs four times as steeply as the rest, so its high is the higher: the note's shrinking highs.
+    weeks = [[monday + k * 7 * DAY, 1.0, 1.0, 1.0,
+              100.0 * math.exp((0.012 * k if k < 251 else 3.012 + 0.003 * (k - 251)) + 0.3 * math.sin(k / 20)), 1.0]
+             for k in range(595)]
+    cycles = [{"halving": h, "done": i < 2} for i, h in enumerate(halvings)]
+    rising = [[r[0], 1.0, 1.0, 1.0, 100.0 * math.exp(0.01 * k), 1.0] for k, r in enumerate(weeks)]
+    got = _run(f"""const weeks = {json.dumps(weeks)}, cycles = {json.dumps(cycles)}, rising = {json.dumps(rising)};
+const paths = cxHalvingPaths(weeks, cycles);
+const late = cxHalvingPaths(weeks.filter((r) => r[0] >= 1546300800), cycles);       // from January 2019 only
+const doc = {{ weekly: weeks, cycle: {{ as_of: weeks[weeks.length - 1][0], mayer: 1.2, mayer_pct: 0.5,
+  halving: {{ since_days: 900, next_days: 500, last: cycles[2].halving, cycles }} }} }};
+process.stdout.write(JSON.stringify({{ paths, late: late.map((p) => p.year), html: cxHalvingChartHTML(paths),
+  one: cxHalvingChartHTML(paths.slice(0, 1)), up: cxHalvingChartHTML(cxHalvingPaths(rising, cycles)),
+  card: cxCycleHTML(doc, {{ id: "bitcoin", kind: "coin", name: "Bitcoin" }}),
+  other: cxCycleHTML(doc, {{ id: "litecoin", kind: "coin", name: "Litecoin" }}) }}));""")
+    paths = got["paths"]
+    assert [p["year"] for p in paths] == [2016, 2020, 2024] and [p["done"] for p in paths] == [True, True, False]
+    by_t = {r[0]: r[4] for r in weeks}
+    for p, h in zip(paths, halvings):
+        wk = max(t for t in by_t if t <= h)                         # the week the halving fell in
+        assert p["pts"][0] == [round((wk + 6 * DAY - h) / DAY), 1.0], (p["year"], p["pts"][0])
+        nxt = next((x for x in halvings if x > h), None)
+        held = [t for t in sorted(by_t) if t >= wk and (nxt is None or t < nxt)]
+        assert len(p["pts"]) == len(held)                           # to the week before the next one's own week
+        assert all(abs(m - by_t[t] / by_t[wk]) < 1e-9 for (d, m), t in zip(p["pts"], held))
+        assert p["top"][1] == max(m for _, m in p["pts"]) and p["last"] == p["pts"][-1]
+    assert got["late"] == [2020, 2024]                              # 2016's halving week not held: left out
+    html = got["html"]
+    _clean(html, "halving cycles")
+    assert html.count("<polyline") == 3 and 'class="cx-hc-l0"' in html and 'class="cx-hc-l1"' in html and 'class="cx-hc-lnow"' in html
+    assert html.count('class="cx-hc-dot"') == 1 and ">×1<" in html and "2024 halving: <b>now ×" in html
+    tops = [p["top"][1] for p in paths[:2]]
+    assert tops[1] < tops[0] and "lower than the one before" in html
+    assert "lower than the one before" not in got["up"] and got["one"] == ""
+    assert "Halving cycles, side by side" in got["card"] and "Halving cycles" not in got["other"]
+
+
 def test_holdings_add_up_at_todays_prices_and_stay_in_this_browser():
     """The Watchlist's holdings: each line at today's price, the day's move in dollars from the 24-hour change, the
     gain or loss only where a price paid was given, coins off the list (or priced at nothing) left out; the names
