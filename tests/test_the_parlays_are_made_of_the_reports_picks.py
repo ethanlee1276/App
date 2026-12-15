@@ -240,7 +240,9 @@ def _priced(player, team, market, line, p, odds, pos):
 
 def _nfl_result():
     rows = [_row("Amon-Ra St. Brown", "DET", "receptions", "Receptions", 5.5, 0.72, "top", -220, "WR"),
-            _row("Tucker Kraft", "GB", "receptions", "Receptions", 3.5, 0.78, "top", -240, "TE"),
+            # Within ten points of his book's chance: one far above it is a doubted pick, which since 15 December
+            # sits in no deeper seat of a card (tests/test_every_game_gets_the_featured_card.py).
+            _row("Tucker Kraft", "GB", "receptions", "Receptions", 3.5, 0.74, "top", -240, "TE"),
             _row("Jahmyr Gibbs", "DET", "rush_yds", "Rushing Yards", 59.5, 0.66, "strong", -180, "RB"),
             _row("Romeo Doubs", "GB", "receptions", "Receptions", 2.5, 0.68, "strong", -200, "WR"),
             _row("Sam LaPorta", "DET", "receptions", "Receptions", 2.5, 0.70, "strong", -210, "TE")]

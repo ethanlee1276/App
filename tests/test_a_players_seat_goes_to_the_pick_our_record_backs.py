@@ -123,7 +123,9 @@ def test_one_pick_a_player_and_the_cards_size_hold():
                               _row("Jordan Love", "pass_yds", 0.616, 224.5, seen=CATCHES)]
     card = _card(rows)
     players = [p for p, _m in card]
-    assert len(players) == len(set(players)) and len(card) == R.CARD_MAX, card
+    # Every game's card goes as deep as a featured one's since 15 December (gamereport.card_deep_on): all five
+    # players here have a seat, one pick each.
+    assert len(players) == len(set(players)) == len(card) == 5 <= R.CARD_MAX_FEATURED, card
     assert card[1] == ("Christian Watson", "rec_yds"), "the seat is taken in his first one's place"
 
 

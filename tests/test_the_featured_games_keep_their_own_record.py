@@ -80,8 +80,15 @@ def test_a_featured_game_s_card_goes_to_six():
         c = SimpleNamespace(featured=kinds, teams=("IND", "HOU"), result={"likely_board": {"rows": _rows(9)}})
         return [r["player"] for r in GR._card_rows(c)]
     assert len(card(["thursday"])) == GR.CARD_MAX_FEATURED == 6
-    assert len(card([])) == GR.CARD_MAX == 4
-    assert card(["thursday"])[:4] == card([]), "the same picks first, best first: two more behind them"
+    # Every game's card goes as deep since 15 December (gamereport.card_deep_on): the same six; with the switch
+    # off, any other game's card is the standard four, the same picks first.
+    assert card([]) == card(["thursday"])
+    os.environ[GR.CARD_DEEP_ENV] = "off"
+    try:
+        assert len(card([])) == GR.CARD_MAX == 4
+        assert card(["thursday"])[:4] == card([]), "the same picks first, best first: two more behind them"
+    finally:
+        os.environ.pop(GR.CARD_DEEP_ENV, None)
 
 
 # --- the record --------------------------------------------------------------------------------

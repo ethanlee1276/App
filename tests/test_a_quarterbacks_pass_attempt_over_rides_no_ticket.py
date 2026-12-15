@@ -92,7 +92,9 @@ def test_on_a_reports_card_it_goes_behind_the_other_bets():
         c = SimpleNamespace(result={"likely_board": {"rows": rows}}, teams=("NYG", "WAS"), featured=False, sport=sport)
         assert [r["player"] for r in GR._card_rows(c)] == ["Wideout", "Lead Back", "Tight End", "Slot"], sport
     c = SimpleNamespace(result={"likely_board": {"rows": rows}}, teams=("NYG", "WAS"), featured=True, sport="nfl")
-    assert [r["player"] for r in GR._card_rows(c)][-1] == "Volume Arm", "a featured card still shows it, last"
+    # Since 15 December a card's seats past CARD_MAX go to bets the record trusts only, a featured card's too
+    # (gamereport.card_deep_on; tests/test_every_game_gets_the_featured_card.py): it no longer sits last there.
+    assert "Volume Arm" not in [r["player"] for r in GR._card_rows(c)], "no deeper seat for a doubted pick"
 
 
 def test_the_record_behind_it_is_in_its_words():

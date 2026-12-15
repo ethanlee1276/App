@@ -111,9 +111,16 @@ def test_the_card_comes_first_and_ranks_the_games_posted_picks():
     assert picks == ["Tucker Kraft over 3.5 receptions", "Jordan Love over 21.5 pass completions", "DET ML",
                      "Jahmyr Gibbs to score a touchdown", "Sam LaPorta over 2.5 receptions"], picks
     assert not any("Bijan" in p for p in picks)
-    # Any other game's card: at most four. The same board with the Bears for the Lions.
+    # Any other game's card goes as deep since 15 December (gamereport.card_deep_on): the same board with the Bears
+    # for the Lions ranks the same five; with the switch off, the standard four.
     regular = _card(_report_as("CHI"))["blocks"][0]["items"]
-    assert [x["pick"] for x in regular] == picks[:2] + ["CHI ML"] + picks[3:4], [x["pick"] for x in regular]
+    assert [x["pick"] for x in regular] == picks[:2] + ["CHI ML"] + picks[3:], [x["pick"] for x in regular]
+    os.environ["QB_CARD_DEEP"] = "off"
+    try:
+        regular = _card(_report_as("CHI"))["blocks"][0]["items"]
+        assert [x["pick"] for x in regular] == picks[:2] + ["CHI ML"] + picks[3:4], [x["pick"] for x in regular]
+    finally:
+        os.environ.pop("QB_CARD_DEEP", None)
 
 
 def test_each_pick_carries_what_the_research_carried():

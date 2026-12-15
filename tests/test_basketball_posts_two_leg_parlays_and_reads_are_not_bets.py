@@ -258,8 +258,10 @@ def test_a_read_never_takes_a_bets_place_on_the_card():
     c = SimpleNamespace(result={"likely_board": {"rows": reads + bets}}, teams=("NYG", "WAS"), featured=False)
     got = [r["player"] for r in GR._card_rows(c)]
     assert got == ["Bet 0", "Bet 1", "Bet 2", "Read 0"], got
+    # A deeper seat (every game's since 15 December, gamereport.card_deep_on) goes to a bet the record trusts only:
+    # a read never takes one, a featured game's card as every other.
     c.featured = True
-    assert [r["player"] for r in GR._card_rows(c)] == ["Bet 0", "Bet 1", "Bet 2", "Read 0", "Read 1", "Read 2"]
+    assert [r["player"] for r in GR._card_rows(c)] == ["Bet 0", "Bet 1", "Bet 2", "Read 0"]
 
 
 def _sections(*bets):

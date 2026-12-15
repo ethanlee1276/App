@@ -198,10 +198,12 @@ def _card(rows):
 
 
 def test_a_one_team_card_seats_the_other_teams_pick_when_it_is_as_good():
+    # Six of one team's picks fill a card: every game's card goes six deep since 15 December (gamereport.card_deep_on).
     bears = [_pick("Caleb Williams", "CHI", 0.70, "top"), _pick("Rome Odunze", "CHI", 0.68),
-             _pick("Colston Loveland", "CHI", 0.64), _pick("D'Andre Swift", "CHI", 0.62)]
+             _pick("Colston Loveland", "CHI", 0.64), _pick("D'Andre Swift", "CHI", 0.63),
+             _pick("Cole Kmet", "CHI", 0.625), _pick("DJ Moore", "CHI", 0.62)]
     assert _card(bears + [_pick("Jahmyr Gibbs", "DET", 0.63)]) == \
-        ["Caleb Williams", "Rome Odunze", "Colston Loveland", "Jahmyr Gibbs"], "the Lions' pick, as good, is seated"
+        [r["player"] for r in bears[:5]] + ["Jahmyr Gibbs"], "the Lions' pick, as good, is seated"
     assert _card(bears + [_pick("Jahmyr Gibbs", "DET", 0.61)]) == [r["player"] for r in bears], \
         "a lower chance never takes the seat"
     assert _card(bears + [_pick("Jahmyr Gibbs", "DET", 0.66, "look")]) == [r["player"] for r in bears], \
@@ -209,8 +211,8 @@ def test_a_one_team_card_seats_the_other_teams_pick_when_it_is_as_good():
     assert _card(bears + [_pick("Jahmyr Gibbs", "DET", 0.66, bettable=False)]) == [r["player"] for r in bears], \
         "nor a read we cannot price"
     mixed = [bears[0], _pick("Amon-Ra St. Brown", "DET", 0.67), bears[1], bears[2], _pick("Jahmyr Gibbs", "DET", 0.66)]
-    assert _card(mixed) == ["Caleb Williams", "Amon-Ra St. Brown", "Rome Odunze", "Colston Loveland"], \
-        "a card with both teams already is left as it is"
+    assert _card(mixed) == ["Caleb Williams", "Amon-Ra St. Brown", "Rome Odunze", "Colston Loveland",
+                            "Jahmyr Gibbs"], "a card with both teams already is left as it is"
 
 
 def test_a_doubted_pick_never_takes_the_seat():
@@ -271,7 +273,9 @@ def test_a_seated_card_is_noted():
     finally:
         R._card_pool = was
     assert getattr(c, "_both_counts", {}) == {}, "a card with room seats the pick without a swap"
+    # A full card is six of one team's picks since 15 December (gamereport.card_deep_on).
     full = bears + [_pick("Colston Loveland", "CHI", 0.66), _pick("D'Andre Swift", "CHI", 0.65),
+                    _pick("Cole Kmet", "CHI", 0.645), _pick("DJ Moore", "CHI", 0.64),
                     _pick("Jahmyr Gibbs", "DET", 0.65)]
     R._card_pool = lambda _c, key="rows": list(full)
     try:

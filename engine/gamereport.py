@@ -4636,6 +4636,30 @@ CARD_MAX = 4
 #: from (tonight's Thursday game had no three-leg ticket because its four
 #: picks clashed with one another).
 CARD_MAX_FEATURED = 6
+#: EVERY GAME'S CARD GOES AS DEEP AS A FEATURED ONE (15 December 2026; the owner: "I feel like every NFL game should get
+#: the feature treatment because we're just kind of limiting all the other games ... go hard on Sundays too on all
+#: games ... every other sport should also get the featured treatment where they all get a deeper research ... and
+#: bigger reports"). The research a report reads (its sims, matchups, injuries, weather) was already the same for
+#: every game; what a featured game had was the deeper card, CARD_MAX_FEATURED picks against CARD_MAX, so its report
+#: covered more of the game and its parlays had more of its own picks to be built from. Every game in every league
+#: now ranks that deep. The seats past CARD_MAX go to bets the record trusts only: a doubted pick (`_card_doubted`:
+#: the record's weak legs, a quarterback's pass-attempt over, a pick far above the book's chance) or a harsh-weather
+#: passing or receiving over, and a read, can still take one of the first CARD_MAX seats where a game has too few
+#: bets, as before, never a deeper one. Before this a featured card filled its deeper seats with them as well.
+#: Read first on the NFL's featured record (/api/report_record, 15 December): the deeper cards' games did no worse than
+#: the rest. Their picks hit 55 of 85 (64.7%) against the rest's 155 of 238 (65.1%), and their tickets went 34-68 at
+#: +28.51u (+28% a ticket) against 110-228 at +63.85u (+19%). The weak spot was Thursday's and Monday's three-leg
+#: tickets, 3-21. Featured games keep their badge and their own record. Switch: QB_CARD_DEEP=off (featured games
+#: alone, as before).
+CARD_DEEP_ENV = "QB_CARD_DEEP"
+
+
+def card_deep_on() -> bool:
+    """Every game's card as deep as a featured one's (QB_CARD_DEEP=off: featured games alone, as before)."""
+    import os as _os
+    return _os.environ.get(CARD_DEEP_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
+
+
 #: The project's price gate: never a leg worse than this (NFL Bet checking §0).
 CARD_PRICE_GATE = -250
 #: The closest picks a card with nothing to post names, and what they need.
@@ -4866,15 +4890,17 @@ def record_seat_report(board: dict, sport: str = "nfl") -> list:
 
 
 def _card_rows(c: Ctx) -> list:
-    """The card's picks: one a player, at most CARD_MAX (a featured game's
-    CARD_MAX_FEATURED), best first, every bet ahead of any read (READ_ONLY): a
+    """The card's picks: one a player, at most CARD_MAX_FEATURED in every game since 15 December (CARD_DEEP; with
+    QB_CARD_DEEP=off a featured game's alone, the rest CARD_MAX), best first, every bet ahead of any read (READ_ONLY): a
     market we cannot price never takes a bet's place on the card, and so on
     the record (ZT: 19 of the NFL's 47 report picks on 20 November were reads).
     A bet the record doubts (`_card_doubted`, step AAO) goes behind the other bets, and so does a passing or
-    receiving over in harsh weather (engine/gameparlays.harsh_over, 15 December 2026).
+    receiving over in harsh weather (engine/gameparlays.harsh_over, 15 December 2026); past CARD_MAX seats only a bet
+    the record trusts sits.
     In the NFL, the NBA and college football a player's seat goes to his pick our record backs (`_record_seated`)."""
     from . import gameparlays as _gp
-    most = CARD_MAX_FEATURED if c.featured else CARD_MAX
+    deep = card_deep_on()
+    most = CARD_MAX_FEATURED if (deep or c.featured) else CARD_MAX
     pool = _card_pool(c)
     out, seen, sides = [], set(), {}
     bets = [r for r in pool if not read_only(r)]
@@ -4884,8 +4910,12 @@ def _card_rows(c: Ctx) -> list:
     kept = [r for r in bets if r not in doubted]
     if record_seat_on(getattr(c, "sport", "")):
         kept = _record_seated(kept)
+    trusted = {id(r) for r in kept}
     ordered = kept + doubted + [r for r in pool if read_only(r)]
     for r in ordered:
+        if deep and len(out) >= CARD_MAX and id(r) not in trusted:
+            # A seat past the standard card's goes to a bet the record trusts (CARD_DEEP): never a doubted pick or a read.
+            continue
         who = str(r.get("player") or "")
         if not who or who in seen:
             continue

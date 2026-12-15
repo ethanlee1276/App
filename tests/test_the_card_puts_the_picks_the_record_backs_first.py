@@ -36,7 +36,9 @@ def test_an_nfl_pick_far_over_the_books_chance_goes_behind_the_others():
     rows = [_row("Far Over", 0.86, -110), _row("Backed A", 0.66, -220), _row("Backed B", 0.64, -200),
             _row("Backed C", 0.62, -180), _row("Backed D", 0.61, -170), _row("A Read", 0.70, -150, bettable=False)]
     assert _card(rows, "nfl") == ["Backed A", "Backed B", "Backed C", "Backed D"], "a full card leaves it off"
-    assert _card(rows, "nfl", featured=True) == ["Backed A", "Backed B", "Backed C", "Backed D", "Far Over", "A Read"]
+    # The seats past CARD_MAX go to bets the record trusts only since 15 December, a featured card's too
+    # (gamereport.card_deep_on; tests/test_every_game_gets_the_featured_card.py): no deeper seat for it or the read.
+    assert _card(rows, "nfl", featured=True) == ["Backed A", "Backed B", "Backed C", "Backed D"]
     # The book's own fair chance speaks where the row has one; within ten points is no doubt.
     near = [_row("Near", 0.70, -110, implied_prob=0.62)] + rows[1:5]
     assert _card(near, "nfl")[0] == "Near"
