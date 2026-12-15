@@ -968,8 +968,9 @@ College football's Sim Games record reads its quarterbacks at about half their r
 simulated against 23.6 real (and completions, yards and carries the same way), over the 23 lines graded so far. The
 engine plays a seated starter at his team's full volume, so either the sims seated the wrong man to start or the
 volume handed to them was low. This lists every graded college game (and the NFL's beside it, as a control), a side
-at a time: who the sims seated to start and as the second passer, what they were handed, and each man who really
-threw with the sims' number beside his. Read-only, seconds. Paste back /tmp/01c.txt:
+at a time: who the sims seated to start and as the second passer, what they were handed, each man who really
+threw with the sims' number beside his, and each college side's last eight games as the sims read them. Read-only,
+seconds. Paste back /tmp/01c.txt:
 
 ```
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py qbseats > /tmp/01c.txt 2>&1; echo "exit $?" >> /tmp/01c.txt; cat /tmp/01c.txt

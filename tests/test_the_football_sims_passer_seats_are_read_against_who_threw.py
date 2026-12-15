@@ -10,6 +10,8 @@ kept inputs, the simulation's lines and the box score. These hold:
     seated starter counts among those who threw no pass, and the reading names the seat;
   * a man who threw and was never seated reads "none";
   * the official rows win over the provisional box's, as the record reads them;
+  * a college side's logged games before the sim's day read as the board's profile reads them (attempts, carries,
+    who threw most), and the game itself and later ones never;
   * the NFL's games read the same way, off their weeks; the homecheck command prints both, read-only.
 
 Run directly: `python3 tests/test_the_football_sims_passer_seats_are_read_against_who_threw.py`
@@ -70,6 +72,11 @@ def _college(where, c):
             ("Real Starter", "HOM", "AWY", 12.0, "401-box")]
     c.executemany("INSERT INTO player_game_logs VALUES ('cfb', 2026, '2026-12-07', ?, ?, ?, ?, 'QB', 0, 'pass_att', ?)",
                   [(g, p, t, o, v) for p, t, o, v, g in rows])
+    # the hosts' two games before: the real starter threw the first, the hurt one the second
+    before = [("2026-11-22", "g1", "Real Starter", "QB", "pass_att", 28.0), ("2026-11-22", "g1", "Home Back", "RB",
+              "rush_att", 20.0), ("2026-11-29", "g2", "Hurt Starter", "QB", "pass_att", 25.0),
+              ("2026-11-29", "g2", "Home Back", "RB", "carries", 18.0)]
+    c.executemany("INSERT INTO player_game_logs VALUES ('cfb', 2026, ?, ?, ?, 'HOM', 'OPP', ?, 1, ?, ?)", before)
 
 
 def test_each_man_who_threw_reads_with_the_seat_the_sims_gave_him():
@@ -87,6 +94,9 @@ def test_each_man_who_threw_reads_with_the_seat_the_sims_gave_him():
         assert home["throwers"][1]["seat"] == "none" and home["throwers"][1]["sim"] is None
         assert home["start_real"] == 0.0 and home["proj_yds"] == 241.5 and home["proj_att"] is None
         assert home["team_real"] == 34.0 and home["team_sim"] == 33.0 and home["pa"] == 32.0
+        assert home["logs"] == [("11-22", 28.0, 20.0, "Real Starter", 28.0), ("11-29", 25.0, 18.0, "Hurt Starter",
+                                                                             25.0)], home["logs"]
+        assert away["logs"] == [], "the visitors' only logged game is the one simulated"
 
 
 def test_the_sums_and_the_reading_name_the_seat():
@@ -103,6 +113,9 @@ def test_the_sums_and_the_reading_name_the_seat():
         text = "\n".join(lines)
         assert "1 graded games read, 2 sides" in text, text
         assert "threw: Real Starter 33 (seat second, sims 2.0)" in text, text
+        assert "logs before: 11-22 28/20 Real Starter 28; 11-29 25/18 Hurt Starter 25" in text, text
+        assert "the logged games before each sim (as the board's profile reads them): 26.5 attempts a game, 0 " \
+               "game(s) with no passing line" in text, text
 
 
 def test_the_nfl_reads_off_its_weeks_and_homecheck_prints_both():

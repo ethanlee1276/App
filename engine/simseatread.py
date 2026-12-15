@@ -15,7 +15,10 @@ time:
   * the side's throws: the inputs', the sims' and the box score's.
 
 Then the lines summed by seat, and how many sides' real starters (the side's most attempts) the sims seated to start.
-Read-only: every query a SELECT, the record's files read, nothing written. The NFL reads the same way (a control).
+For college, each side's last LOOKBACK logged games before the sim's day too (engine/simgameboard.team_logs, as the
+board reads them): each game's team attempts and carries and who threw most, so a volume handed in short shows where
+it went (a game split across two days' files, a game with no passing line). Read-only: every query a SELECT, the
+record's files read, nothing written. The NFL reads the same way (a control).
 """
 
 from __future__ import annotations
@@ -77,6 +80,29 @@ def passers(conn, final: dict, home: str, away: str, league: str = "cfb") -> dic
         if official and str(gid or "").endswith("-box"):
             continue
         out.setdefault(str(team), {})[_key(player)] = (str(player), float(value or 0.0))
+    return out
+
+
+def logs_before(conn, code: str, day: str, league: str = "cfb") -> list:
+    """College's: the side's last playsim.LOOKBACK logged games before ``day``, as the board's team profile reads
+    them: [(day, team attempts, team carries, top passer, his attempts)], oldest first. [] for another league or no
+    logs."""
+    if league != "cfb":
+        return []
+    from . import playsim
+    from . import simgameboard as SB
+    y, m = int(day[:4]), int(day[5:7])
+    season = y if m > 2 else y - 1
+    games = ((SB.team_logs(conn, [code], (season - 1, season), "cfb").get(code) or {}).get("games") or [])
+    cut = int(day.replace("-", ""))
+    out = []
+    for _s, w, g in [x for x in games if int(x[1]) < cut][-playsim.LOOKBACK:]:
+        pa = sum(float(st.get("pass_att", 0.0) or 0.0) for st in g.values())
+        ra = sum(float(st.get("rush_att", 0.0) or 0.0) for st in g.values())
+        threw = {n: float(st.get("pass_att", 0.0) or 0.0) for n, st in g.items()}
+        top = max(threw, key=lambda n: (threw[n], n)) if threw and max(threw.values()) > 0 else ""
+        out.append((f"{str(w)[4:6]}-{str(w)[6:8]}", round(pa, 1), round(ra, 1), top,
+                    round(threw.get(top, 0.0), 1)))
     return out
 
 
@@ -151,6 +177,7 @@ def read(conn, where, league: str = "cfb") -> dict:
         for o, code in enumerate((away, home)):
             got = side(code, o, sim, inputs, box.get(code) or {})
             got["day"] = day
+            got["logs"] = logs_before(conn, code, day, league)
             res["sides"].append(got)
     return res
 
@@ -177,9 +204,11 @@ def summary(res: dict) -> dict:
         if sd.get("real_starter_seat"):
             real_start[sd["real_starter_seat"]] += 1
     sides = res.get("sides") or []
+    logged = [g[1] for s in sides for g in s.get("logs") or []]
     return {"seats": seats, "real_start": real_start,
             "volume": {"inputs": _avg([s["pa"] for s in sides]), "sims": _avg([s["team_sim"] for s in sides]),
-                       "box": _avg([s["team_real"] for s in sides])},
+                       "box": _avg([s["team_real"] for s in sides]), "logs": _avg(logged),
+                       "logs_empty": sum(1 for a in logged if a <= 0)},
             "starters_sat": sum(1 for s in sides if s["start_real"] <= 0),
             "priced": sum(1 for s in sides if s["proj_att"] is not None or s["proj_yds"] is not None)}
 
@@ -221,6 +250,9 @@ def report(conn, where, league: str = "cfb") -> list:
     vol = s["volume"]
     out.append(f"  a side's throws: the inputs {_f(vol['inputs'])}, the sims {_f(vol['sims'])}, "
                f"the box {_f(vol['box'])} (attempts a side)")
+    if vol.get("logs") is not None:
+        out.append(f"  the logged games before each sim (as the board's profile reads them): {_f(vol['logs'])} "
+                   f"attempts a game, {vol['logs_empty']} game(s) with no passing line")
     rs = s["real_start"]
     out.append(f"  the side's real starter (most attempts) seated: to start {rs['start']}, as the second passer "
                f"{rs['second']}, in another seat {rs['other']}, never {rs['none']}")
@@ -240,4 +272,7 @@ def report(conn, where, league: str = "cfb") -> list:
                    f"{_f(sd['proj_yds'])} yds; side sims {_f(sd['team_sim'])}, box {_f(sd['team_real'], 0)}")
         for t in sd["throwers"]:
             out.append(f"        threw: {t['name']} {_f(t['real'], 0)} (seat {t['seat']}, sims {_f(t['sim'])})")
+        if sd.get("logs"):
+            out.append("        logs before: " + "; ".join(f"{d} {_f(pa, 0)}/{_f(ra, 0)} {top or '-'} {_f(att, 0)}"
+                                                    for d, pa, ra, top, att in sd["logs"]))
     return out
