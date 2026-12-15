@@ -1367,3 +1367,14 @@ possible ... the most advanced crypto guide and tool possible".
   description (plain text). One budget for the whole box (8 CoinGecko calls a minute across every member) so lookups
   never take the crypto build's own allowance; past it a lookup answers from its last copy or says to try again in a
   minute. Members' only, entitlement checked before anything is fetched.
+* The market's day, above the strips: Bitcoin's trend, fear and greed and the altcoin season in one line; how many of
+  the list's coins the indicator board calls bullish or bearish and how many rose in the last day; for members, the
+  coins whose week leans either way, by name.
+* On-chain, a tab of its own, free (engine/sources/onchain): where the money sits — the value locked in each chain's
+  apps and its move over a day, a week and a month; the dollars on-chain — every dollar stablecoin's supply and its
+  moves; the decentralised exchanges' volume, in all and by exchange (all three from DefiLlama's open data); and
+  Bitcoin's own network from mempool.space — the fee for the next block, the hash rate and its month, the next
+  difficulty change. Credited on the page. Each feed stands alone: its last good copy stays up, a feed that fails or
+  answers slowly rests half an hour (the board's errors say so every run it rests), and the whole gather stops at 40
+  seconds, so the list never waits on it. Not the licensed measures above (realised price, MVRV): these are the
+  market's plumbing, published openly.

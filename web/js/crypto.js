@@ -400,12 +400,12 @@ function cxMarketHTML(d) {
     ${cxStripHTML("Top movers", cxTopMovers(d))}
     <div class="cx-bar">
       <div class="cx-filters" role="tablist" aria-label="Which coins">
-        ${[["all", "All coins"], ["heatmap", "Heatmap"], ["signals", "Signals"], ["gainers", "Top gainers"], ["losers", "Top losers"],
+        ${[["all", "All coins"], ["heatmap", "Heatmap"], ["signals", "Signals"], ["onchain", "On-chain"], ["gainers", "Top gainers"], ["losers", "Top losers"],
            ["trending", "Trending"], ["watch", "Watchlist"]]
           .map(([k, l]) => `<button type="button" class="cx-filter${CX.tab === k ? " on" : ""}" data-cx-tab="${k}" role="tab"
             aria-selected="${CX.tab === k}">${l}</button>`).join("")}
       </div>
-      <label class="cx-search"${CX.tab === "heatmap" || CX.tab === "signals" ? " hidden" : ""}>${icon("search", 14)}<input type="search" placeholder="Search any coin" aria-label="Search any coin"
+      <label class="cx-search"${["heatmap", "signals", "onchain"].includes(CX.tab) ? " hidden" : ""}>${icon("search", 14)}<input type="search" placeholder="Search any coin" aria-label="Search any coin"
         value="${escapeAttr(CX.q)}" data-cx-q autocomplete="off" spellcheck="false"></label>
     </div>
     ${cxScreenHTML(d)}
@@ -722,7 +722,51 @@ function cxListHTML(d) {
       biggest tiles and never move. Tap a tile for the coin.</p>`;
   }
   if (CX.tab === "signals") return cxSignalsHTML(d);
+  if (CX.tab === "onchain") return cxOnchainHTML(d);
   return cxTableHTML(d);
+}
+
+/* ON-CHAIN (engine/sources/onchain, free): the measures the chain-data sites chart — where the money sits (value
+   locked in each chain's apps), the dollars on-chain (stablecoin supply: new dollars arriving is the market's fuel),
+   the decentralised exchanges' volume, and Bitcoin's own network (fees, hash rate, the next difficulty change). */
+function cxOnchainHTML(d) {
+  const o = d.onchain || {};
+  const chains = o.chains || [], st = o.stables || {}, dx = o.dexs || {}, b = o.btc || {};
+  if (!chains.length && !st.total && !dx.total_24h && !Object.keys(b).length) {
+    return `<div class="cx-empty">The on-chain feeds have not answered yet: DefiLlama and mempool.space are asked every few minutes.</div>`;
+  }
+  const kv = (k, v) => `<div class="cx-kv"><span>${k}</span><b>${v}</b></div>`;
+  const chainRows = chains.slice(0, 15).map((c, i) => `<tr><td class="cx-oc-rank">${i + 1}</td>
+    <td>${cxEsc(c.name)}${c.sym ? ` <span class="cx-sym">${cxEsc(c.sym)}</span>` : ""}</td><td class="cx-num">${cxBig(c.tvl)}</td>
+    <td class="cx-num">${cxPct(c.chg_1d, 1)}</td><td class="cx-num">${cxPct(c.chg_7d, 1)}</td><td class="cx-num">${cxPct(c.chg_30d, 1)}</td></tr>`).join("");
+  const stables = (st.coins || []).map((c) => `<tr><td>${cxEsc(c.name)} <span class="cx-sym">${cxEsc(c.sym)}</span></td>
+    <td class="cx-num">${cxBig(c.supply)}</td><td class="cx-num">${cxPct(c.chg_7d, 2)}</td><td class="cx-num">${cxPct(c.chg_30d, 2)}</td></tr>`).join("");
+  const dexRows = (dx.protocols || []).slice(0, 8).map((p) => `<tr><td>${cxEsc(p.name)} <span class="cx-sym">${cxEsc((p.chains || []).join(", "))}</span></td>
+    <td class="cx-num">${cxBig(p.vol_24h)}</td><td class="cx-num">${cxPct(p.chg_1d, 1)}</td></tr>`).join("");
+  const eta = b.diff_eta ? new Date(b.diff_eta * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : null;
+  return `<div class="cx-onchain">
+    ${chainRows ? `<div class="card cx-oc"><h3 class="cx-h3">Where the money sits <span class="cx-asof">value locked in each chain’s apps</span></h3>
+      <div class="cx-rec-wrap"><table class="cx-rec-t"><thead><tr><th scope="col" class="cx-oc-rank">#</th><th scope="col">Chain</th><th scope="col">Value locked</th>
+      <th scope="col">1d</th><th scope="col">7d</th><th scope="col">30d</th></tr></thead><tbody>${chainRows}</tbody></table></div></div>` : ""}
+    ${st.total ? `<div class="card cx-oc"><h3 class="cx-h3">The dollars on-chain <span class="cx-asof">stablecoin supply</span></h3>
+      ${kv("All dollar stablecoins", `${cxBig(st.total)} <small>${cxPct(st.chg_7d, 2)} this week</small>`)}
+      ${kv("Over a day · a month", `${cxPct(st.chg_1d, 2)} · ${cxPct(st.chg_30d, 2)}`)}
+      ${stables ? `<div class="cx-rec-wrap"><table class="cx-rec-t"><thead><tr><th scope="col">Coin</th><th scope="col">Supply</th>
+        <th scope="col">7d</th><th scope="col">30d</th></tr></thead><tbody>${stables}</tbody></table></div>` : ""}
+      <p class="cx-note">New dollars arriving on-chain have tended to come before buying; dollars leaving, before selling.</p></div>` : ""}
+    ${dx.total_24h ? `<div class="card cx-oc"><h3 class="cx-h3">Decentralised exchanges <span class="cx-asof">volume</span></h3>
+      ${kv("The last day", `${cxBig(dx.total_24h)} <small>${cxPct(dx.chg_1d, 1)}</small>`)}
+      ${dx.total_7d ? kv("The last week", cxBig(dx.total_7d)) : ""}
+      ${dexRows ? `<div class="cx-rec-wrap"><table class="cx-rec-t"><thead><tr><th scope="col">Exchange</th><th scope="col">24h</th>
+        <th scope="col">1d</th></tr></thead><tbody>${dexRows}</tbody></table></div>` : ""}</div>` : ""}
+    ${Object.keys(b).length ? `<div class="card cx-oc"><h3 class="cx-h3">Bitcoin’s network</h3>
+      ${b.fee_fast != null ? kv("Fee for the next block", `${b.fee_fast} sat/vB <small>within the hour ${b.fee_hour ?? "—"} · least ${b.fee_min ?? "—"}</small>`) : ""}
+      ${b.hashrate_eh != null ? kv("Hash rate", `${b.hashrate_eh.toLocaleString("en-US")} EH/s${b.hashrate_chg_30d != null ? ` <small>${cxPct(b.hashrate_chg_30d, 1)} in a month</small>` : ""}`) : ""}
+      ${b.diff_change != null ? kv("Next difficulty change", `${cxPct(b.diff_change, 2)}${eta ? ` <small>about ${cxEsc(eta)}${b.diff_blocks_left != null ? `, ${Math.round(b.diff_blocks_left)} blocks away` : ""}</small>` : ""}`) : ""}
+      <p class="cx-note">The miners’ side: a rising hash rate is more machines securing the chain; fees climb when blocks are full.</p></div>` : ""}
+  </div>
+  <p class="cx-note cx-sig-foot">On-chain data from <a href="https://defillama.com" target="_blank" rel="noopener noreferrer">DefiLlama</a>
+    and <a href="https://mempool.space" target="_blank" rel="noopener noreferrer">mempool.space</a>, kept an hour; facts about the market’s plumbing, not forecasts.</p>`;
 }
 
 /* THE HEATMAP: the market at a glance, the way the exchanges' own heatmaps draw it — area for size, colour for the
@@ -865,7 +909,7 @@ function cxWireMarket(host) {
   host.querySelectorAll("[data-cx-tab]").forEach((b) => b.addEventListener("click", () => {
     CX.tab = b.dataset.cxTab;
     const search = host.querySelector(".cx-search");
-    if (search) search.hidden = CX.tab === "heatmap" || CX.tab === "signals";
+    if (search) search.hidden = ["heatmap", "signals", "onchain"].includes(CX.tab);
     const screen = host.querySelector("[data-cx-screen]");
     if (screen) screen.hidden = !["all", "watch", "gainers", "losers"].includes(CX.tab);
     host.querySelectorAll("[data-cx-tab]").forEach((x) => {
@@ -909,7 +953,7 @@ function cxWireMarket(host) {
       return;
     }
     if (ev.target.closest("a")) return;            // the link does its own work
-    if (CX.tab === "heatmap" || CX.tab === "signals") return;
+    if (["heatmap", "signals", "onchain"].includes(CX.tab)) return;
     const row = ev.target.closest("[data-cx-go]");
     if (row) location.hash = `#crypto/${encodeURIComponent(row.dataset.cxGo)}`;
   });
@@ -1640,7 +1684,7 @@ function cxNewsHTML(list, title, compact = false, empty = "") {
 function cxFootHTML(d) {
   const a = d.attribution || {};
   const cand = (a.candles || []).join(" and ");
-  return `<p class="cx-foot">Market data <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">provided by CoinGecko</a>${a.market && a.market !== "CoinGecko" ? ` (this copy from ${cxEsc(a.market)})` : ""}${cand ? ` · daily candles from ${cxEsc(cand)}` : ""}${a.fng ? ` · Fear &amp; Greed Index from <a href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noopener noreferrer">Alternative.me</a>` : ""}.
+  return `<p class="cx-foot">Market data <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">provided by CoinGecko</a>${a.market && a.market !== "CoinGecko" ? ` (this copy from ${cxEsc(a.market)})` : ""}${cand ? ` · daily candles from ${cxEsc(cand)}` : ""}${a.fng ? ` · Fear &amp; Greed Index from <a href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noopener noreferrer">Alternative.me</a>` : ""}${(a.onchain || []).length ? ` · on-chain data from ${a.onchain.map((n) => n === "DefiLlama" ? `<a href="https://defillama.com" target="_blank" rel="noopener noreferrer">DefiLlama</a>` : n === "mempool.space" ? `<a href="https://mempool.space" target="_blank" rel="noopener noreferrer">mempool.space</a>` : cxEsc(n)).join(" and ")}` : ""}.
     Prices refresh about every five minutes; updated ${cxAgo(d.updated)}. Nothing here is financial advice: every number describes the past.</p>`;
 }
 

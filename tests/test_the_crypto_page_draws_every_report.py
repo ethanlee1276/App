@@ -7,7 +7,9 @@ What is held here:
   * a coin's name from a feed is escaped wherever it is drawn (a name is other people's string);
   * a free reader sees the report's lock and the outlook's record, never the report;
   * the screener's filters and its members' columns sort and cut the rows the way their labels say;
-  * a search past the list finds coins in the index and links them by id.
+  * a search past the list finds coins in the index and links them by id;
+  * the On-chain tab draws DefiLlama's and mempool.space's numbers as the parsers left them, escapes a feed's names,
+    and says plainly when the feeds have not answered yet.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ from engine import cryptooutlook as O                 # noqa: E402
 from engine import cryptoread as R                    # noqa: E402
 from engine import cryptoreport as P                  # noqa: E402
 from engine import cryptotech as T                    # noqa: E402
+from engine.sources import onchain as OC              # noqa: E402
 
 DAY = 86400
 JAN_2015 = 16436
@@ -183,6 +186,46 @@ process.stdout.write(JSON.stringify(out));
     assert '<span class="">51%</span>' in got["table"]                # a number the record has not earned stays plain
     _clean(got["more"], "more")
     assert 'href="#crypto/far-coin"' in got["more"] and "Far &lt;b&gt;Coin&lt;/b&gt;" in got["more"]
+
+
+def test_the_onchain_tab_draws_the_feeds_numbers_and_escapes_their_names():
+    if not shutil.which("node"):
+        return
+    chains = OC.parse_chains([{"name": "Ethereum", "tvl": 6.1e10, "tokenSymbol": "ETH", "gecko_id": "ethereum"},
+                              {"name": "OP Mainnet", "tvl": 2.2e9}])
+    chains[0].update(chg_1d=-1.25, chg_7d=3.5, chg_30d=-12.0)          # OP Mainnet's history not read yet
+    stables = OC.parse_stablecoins({"peggedAssets": [
+        {"name": "Tether", "symbol": "USDT", "pegType": "peggedUSD", "circulating": {"peggedUSD": 1.86e11},
+         "circulatingPrevDay": {"peggedUSD": 1.85e11}, "circulatingPrevWeek": {"peggedUSD": 1.83e11},
+         "circulatingPrevMonth": {"peggedUSD": 1.8e11}},
+        {"name": "Sly <img src=x onerror=alert(1)> Dollar", "symbol": "sly", "pegType": "peggedUSD",
+         "circulating": {"peggedUSD": 1e9}}]})
+    dexs = OC.parse_dexs({"total24h": 1.9e10, "total7d": 1.2e11, "change_1d": -4.2,
+                          "protocols": [{"displayName": "Uniswap V3", "total24h": 2.1e9, "change_1d": 3.3,
+                                         "chains": ["Ethereum", "Base"]}]})
+    btc = OC.parse_btc_network({"fastestFee": 4, "hourFee": 2, "minimumFee": 1},
+                               {"difficultyChange": 2.37, "estimatedRetargetDate": 1766100000123, "remainingBlocks": 778},
+                               {"currentHashrate": 1.31e21, "currentDifficulty": 1.49e14,
+                                "hashrates": [{"avgHashrate": 1e21 + i * 1e19} for i in range(30)]})
+    full = {"onchain": {"chains": chains, "stables": stables, "dexs": dexs, "btc": btc}}
+    calls = f"""
+process.stdout.write(JSON.stringify({{
+  full: cxOnchainHTML({json.dumps(full)}),
+  btcOnly: cxOnchainHTML({json.dumps({"onchain": {"chains": [], "stables": {}, "dexs": {}, "btc": btc}})}),
+  none: cxOnchainHTML({{}}),
+}}));
+"""
+    got = _run(calls)
+    for k, html in got.items():
+        _clean(html, k)
+    full_html = got["full"]
+    assert "Where the money sits" in full_html and "Ethereum" in full_html and "OP Mainnet" in full_html
+    assert "Sly &lt;img" in full_html and "<img" not in full_html          # a feed's name is never markup
+    assert "Bitcoin’s network" in full_html and "1,310" in full_html and "sat/vB" in full_html
+    assert "Decentralised exchanges" in full_html and "Uniswap V3" in full_html
+    assert "defillama.com" in full_html and "mempool.space" in full_html
+    assert "Where the money sits" not in got["btcOnly"] and "Bitcoin’s network" in got["btcOnly"]
+    assert "have not answered yet" in got["none"]
 
 
 if __name__ == "__main__":

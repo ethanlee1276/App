@@ -941,6 +941,8 @@ PRUNABLE_CACHE_PREFIXES = (
     "cg_categories", "cg_cat_", "cg_index_",
     # …and members' lookups of any coin (engine/cryptolookup): a search kept an hour, a coin half an hour.
     "cg_search_", "cg_coin_",
+    # …and the on-chain page's feeds (engine/sources/onchain): DefiLlama's and mempool.space's answers, an hour old.
+    "llama_", "mempool_",
 )
 
 #: DELIBERATELY KEPT, each for a reason that costs something to ignore.

@@ -381,3 +381,15 @@ p.cx-more-coins { margin: 10px 12px; }
 .cx-mreport { margin: 12px 0 4px; }
 .cx-mreport-head { font-size: var(--fs-md); font-weight: 700; margin: 0 0 8px; color: var(--text); }
 .cx-mreport a { color: var(--text); font-weight: 600; }
+
+/* On-chain: the cards the chain-data sites chart, two to a row on a wide screen. */
+.cx-onchain { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 10px; padding: 10px; }
+.cx-oc { margin: 0; min-width: 0; }
+.cx-oc .cx-rec-wrap { margin-top: 8px; }
+.cx-oc-rank { color: var(--text-mute); }
+/* A phone keeps every number in view: the rank and the symbols (a chain's token, an exchange's chains) give way. */
+@media (max-width: 520px) {
+  .cx-onchain { padding: 8px 0; }
+  .cx-oc .cx-rec-t th, .cx-oc .cx-rec-t td { padding: 6px 4px; }
+  .cx-oc .cx-oc-rank, .cx-oc .cx-rec-t .cx-sym { display: none; }
+}

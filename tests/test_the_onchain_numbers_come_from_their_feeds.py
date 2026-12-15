@@ -1,0 +1,262 @@
+"""The crypto page's on-chain numbers (engine/sources/onchain.py, crypto_build.gather_onchain): the owner, 15 December
+2026 — "there's so many websites like Chart Inspect and like a bunch of different websites that have so many metrics
+and data we can access for our own site and use and put on the site as well".
+
+What is held here, offline, with DefiLlama's and mempool.space's answers in their own shapes as fixtures:
+  * the chains come largest first, and a name that could not go into DefiLlama's path is dropped;
+  * a chain's day, week and month are read by UTC day, so a last point stamped mid-day still finds yesterday;
+  * the stablecoin supply counts dollar-pegged coins only, and a coin with no earlier supply adds nothing to a move;
+  * the DEX volume and Bitcoin's network are read field by field, a missing one left out rather than invented;
+  * a feed that fails keeps its last good copy on the page, a failing or slow feed rests half an hour (and the board's
+    errors say so every run it rests), the value-locked histories are asked a few a run, and the whole gather stops
+    at its time cap.
+"""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import crypto_build as B                              # noqa: E402
+from engine.sources import onchain as OC              # noqa: E402
+from engine.sources.fetch import DataUnavailable      # noqa: E402
+
+DAY = 86400
+MIDNIGHT = 1765584000                                 # 13 December 2025, 00:00 UTC
+
+CHAINS = [{"gecko_id": "ethereum", "tvl": 6.1e10, "tokenSymbol": "ETH", "cmcId": "1027", "name": "Ethereum",
+           "chainId": 1},
+          {"gecko_id": "solana", "tvl": 9.5e9, "tokenSymbol": "SOL", "cmcId": "5426", "name": "Solana"},
+          {"gecko_id": None, "tvl": 2.2e9, "tokenSymbol": None, "name": "OP Mainnet", "chainId": 10},
+          {"gecko_id": "binancecoin", "tvl": 6.0e9, "tokenSymbol": "BNB", "name": "BSC", "chainId": 56},
+          {"gecko_id": "x", "tvl": 5e8, "name": "Bad/Name"},            # cannot go into the path
+          {"gecko_id": "y", "tvl": 0, "name": "Empty"},                  # nothing locked
+          {"gecko_id": "Not An Id!", "tvl": 1e8, "tokenSymbol": "T", "name": "Tiny"}]
+
+
+def _history(days, last_offset=0, start=1e9, step=1e7):
+    pts = [{"date": MIDNIGHT - (days - 1 - i) * DAY, "tvl": start + i * step} for i in range(days)]
+    if last_offset:
+        pts[-1]["date"] += last_offset
+    return pts
+
+
+STABLES = {"peggedAssets": [
+    {"id": "1", "name": "Tether", "symbol": "USDT", "gecko_id": "tether", "pegType": "peggedUSD",
+     "circulating": {"peggedUSD": 1.86e11}, "circulatingPrevDay": {"peggedUSD": 1.85e11},
+     "circulatingPrevWeek": {"peggedUSD": 1.83e11}, "circulatingPrevMonth": {"peggedUSD": 1.80e11},
+     "chainCirculating": {"Ethereum": {"current": {"peggedUSD": 9e10}}}},
+    {"id": "2", "name": "USD Coin", "symbol": "usdc", "pegType": "peggedUSD",
+     "circulating": {"peggedUSD": 7.6e10}, "circulatingPrevDay": {"peggedUSD": 7.6e10},
+     "circulatingPrevWeek": {"peggedUSD": 7.7e10}, "circulatingPrevMonth": {"peggedUSD": 7.5e10}},
+    {"id": "3", "name": "New Dollar", "symbol": "NUSD", "pegType": "peggedUSD",
+     "circulating": {"peggedUSD": 1e9}},                              # launched this week: no earlier supply
+    {"id": "4", "name": "Euro Coin", "symbol": "EURC", "pegType": "peggedEUR",
+     "circulating": {"peggedEUR": 2e8}}]}
+
+DEXS = {"totalDataChart": [], "totalDataChartBreakdown": [], "total24h": 1.9e10, "total7d": 1.2e11,
+        "change_1d": -4.2, "allChains": ["Ethereum", "Solana"],
+        "protocols": [{"name": "uniswap-v3", "displayName": "Uniswap V3", "total24h": 2.1e9, "change_1d": 3.3,
+                       "chains": ["Ethereum", "Arbitrum", "Base", "Polygon", "BSC", "Optimism"]},
+                      {"name": "pancakeswap-amm-v3", "displayName": "PancakeSwap AMM V3", "total24h": 4.4e9,
+                       "change_1d": -1.0, "chains": ["BSC"]},
+                      {"name": "dead-dex", "displayName": "Dead DEX", "total24h": None, "chains": ["Ethereum"]}]}
+
+FEES = {"fastestFee": 4, "halfHourFee": 3, "hourFee": 2, "economyFee": 1, "minimumFee": 1}
+DIFFICULTY = {"progressPercent": 61.4, "difficultyChange": 2.37, "estimatedRetargetDate": 1766100000123,
+              "remainingBlocks": 778, "remainingTime": 466800000, "previousRetarget": -1.2, "nextRetargetHeight": 927360}
+HASHRATE = {"hashrates": [{"timestamp": MIDNIGHT - (29 - i) * DAY, "avgHashrate": 1.0e21 + i * 1e19}
+                          for i in range(30)],
+            "difficulty": [], "currentHashrate": 1.31e21, "currentDifficulty": 1.49e14}
+
+
+def test_chains_come_largest_first_and_only_names_the_path_can_carry():
+    got = OC.parse_chains(CHAINS)
+    assert [c["name"] for c in got] == ["Ethereum", "Solana", "BSC", "OP Mainnet", "Tiny"], got
+    assert got[0] == {"name": "Ethereum", "tvl": 6.1e10, "sym": "ETH", "gecko_id": "ethereum"}
+    assert got[3]["sym"] is None and got[3]["gecko_id"] is None
+    assert got[4]["gecko_id"] is None                  # an id CoinGecko could never have is not passed on
+    assert len(OC.parse_chains(CHAINS, keep=2)) == 2
+    assert OC.parse_chains({"error": "rate limited"}) == [] and OC.parse_chains(None) == []
+    try:
+        OC.fetch_chain_history("../v2/protocols")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a path in place of a chain's name was asked for")
+
+
+def test_a_chains_day_week_and_month_are_read_by_utc_day():
+    hist = _history(40)
+    got = OC.chain_changes(hist)
+    last = hist[-1]["tvl"]
+    assert got == {"chg_1d": round((last / hist[-2]["tvl"] - 1) * 100, 2),
+                   "chg_7d": round((last / hist[-8]["tvl"] - 1) * 100, 2),
+                   "chg_30d": round((last / hist[-31]["tvl"] - 1) * 100, 2)}, got
+    # DefiLlama can stamp the newest point at the hour it was taken: yesterday is still yesterday.
+    assert OC.chain_changes(_history(40, last_offset=14 * 3600)) == got
+    short = _history(5)
+    assert OC.chain_changes(short) == {"chg_1d": round((short[-1]["tvl"] / short[-2]["tvl"] - 1) * 100, 2)}
+    assert OC.chain_changes(_history(1)) == {} and OC.chain_changes("nope") == {}
+    assert OC.chain_changes([{"date": "x", "tvl": 1}, {"date": MIDNIGHT, "tvl": None}]) == {}
+
+
+def test_the_stablecoin_supply_is_dollars_only_and_new_coins_add_no_move():
+    got = OC.parse_stablecoins(STABLES)
+    assert [c["sym"] for c in got["coins"]] == ["USDT", "USDC", "NUSD"], got["coins"]
+    assert got["total"] == 1.86e11 + 7.6e10 + 1e9
+    # The new coin's supply counts in the total but not as a week's growth: its earlier supply stands in as now.
+    week = 1.83e11 + 7.7e10 + 1e9
+    assert got["chg_7d"] == round(((1.86e11 + 7.6e10 + 1e9) / week - 1) * 100, 2)
+    assert got["coins"][0]["chg_30d"] == round((1.86e11 / 1.80e11 - 1) * 100, 2)
+    assert got["coins"][2]["chg_7d"] is None and got["coins"][2]["chg_30d"] is None
+    assert OC.parse_stablecoins({"peggedAssets": []}) == {} and OC.parse_stablecoins([]) == {}
+
+
+def test_dex_volume_and_bitcoins_network_are_read_field_by_field():
+    dx = OC.parse_dexs(DEXS)
+    assert dx["total_24h"] == 1.9e10 and dx["total_7d"] == 1.2e11 and dx["chg_1d"] == -4.2
+    assert [p["name"] for p in dx["protocols"]] == ["PancakeSwap AMM V3", "Uniswap V3"]
+    assert dx["protocols"][1]["chains"] == ["Ethereum", "Arbitrum", "Base", "Polygon"]
+    assert OC.parse_dexs({"protocols": DEXS["protocols"]}) == {}      # no total: nothing to say
+    btc = OC.parse_btc_network(FEES, DIFFICULTY, HASHRATE)
+    assert btc == {"fee_fast": 4.0, "fee_hour": 2.0, "fee_min": 1.0, "diff_change": 2.37, "diff_progress": 61.4,
+                   "diff_blocks_left": 778.0, "diff_eta": 1766100000, "hashrate_eh": 1310.0, "difficulty_t": 149.0,
+                   "hashrate_chg_30d": round((1.29e21 / 1.0e21 - 1) * 100, 1)}, btc
+    # A feed that did not answer leaves its fields out; nothing is filled in.
+    part = OC.parse_btc_network(None, {"difficultyChange": -3.1, "estimatedRetargetDate": 1766100000}, None)
+    assert part == {"diff_change": -3.1, "diff_eta": 1766100000}, part
+
+
+#: How long a slow feed takes in these tests: just over what the build calls slow.
+SLOW_TAKES = B.ONCHAIN_SLOW_S + 1
+#: A time cap the first two slow feeds use up.
+CAP = 2 * SLOW_TAKES - 1
+
+
+class _Clock:
+    """A clock the gather reads, so resting and the time cap are tested without waiting."""
+
+    def __init__(self, t):
+        self.t = t
+
+    def time(self):
+        return self.t
+
+
+def _fetchers(asked, fail=(), slow=(), clock=None):
+    answers = {"chains": CHAINS, "stables": STABLES, "dexs": DEXS, "fees": FEES, "difficulty": DIFFICULTY,
+               "hashrate": HASHRATE}
+
+    def make(key):
+        def fetch(*args):
+            asked.append(key if not args else f"{key} {args[0]}")
+            if clock is not None and key in slow:
+                clock.t += SLOW_TAKES
+            if key in fail:
+                raise DataUnavailable(f"{key}: 503")
+            return _history(40) if key == "history" else answers[key]
+        return fetch
+    return {k: make(k) for k in ("chains", "history", "stables", "dexs", "fees", "difficulty", "hashrate")}
+
+
+def test_each_feed_keeps_its_last_good_copy_and_a_failing_one_rests():
+    clock = _Clock(1_766_000_000.0)
+    real = B.time
+    B.time = clock
+    try:
+        state, asked = {}, []
+        errors = {}
+        got = B.gather_onchain(state, errors, _fetchers(asked))
+        assert errors == {}, errors
+        assert [c["name"] for c in got["chains"]][:3] == ["Ethereum", "Solana", "BSC"]
+        assert got["chains"][0]["chg_7d"] is not None                 # the history read joined its chain
+        assert sum(a.startswith("history ") for a in asked) == B.ONCHAIN_HISTORY_BUDGET
+        assert got["stables"]["total"] > 0 and got["dexs"]["total_24h"] == 1.9e10 and got["btc"]["fee_fast"] == 4.0
+
+        # Next run, DefiLlama's stablecoins fail: the page keeps the last copy, the error is on the board, the feed
+        # rests, and the remaining chains' histories are asked (the first three are kept six hours).
+        clock.t += 300
+        asked.clear()
+        errors = {}
+        got = B.gather_onchain(state, errors, _fetchers(asked, fail=("stables",)))
+        assert got["stables"].get("total") == 1.86e11 + 7.6e10 + 1e9, got["stables"]
+        assert "503" in errors.get("onchain", {}).get("stables", ""), errors
+        assert [a for a in asked if a.startswith("history ")] == ["history OP Mainnet", "history Tiny"], asked
+
+        # Five minutes on, it is resting: not asked, and the board still says why.
+        clock.t += 300
+        asked.clear()
+        errors = {}
+        B.gather_onchain(state, errors, _fetchers(asked))
+        assert "stables" not in asked, asked
+        assert errors.get("onchain", {}).get("stables", "").startswith("resting 25 min more: DataUnavailable"), errors
+        assert not any(a.startswith("history ") for a in asked)       # every chain read within six hours
+
+        # Half an hour after the failure it is asked again.
+        clock.t += B.ONCHAIN_REST_S
+        asked.clear()
+        errors = {}
+        B.gather_onchain(state, errors, _fetchers(asked))
+        assert "stables" in asked and errors == {}, (asked, errors)
+    finally:
+        B.time = real
+
+
+def test_a_slow_feed_rests_and_the_gather_stops_at_its_time_cap():
+    clock = _Clock(1_766_000_000.0)
+    real = B.time
+    B.time = clock
+    try:
+        state, asked, errors = {}, [], {}
+        B.gather_onchain(state, errors, _fetchers(asked, slow=("dexs",), clock=clock))
+        assert "dexs" in asked and errors == {}
+        clock.t += 300
+        asked.clear()
+        errors = {}
+        B.gather_onchain(state, errors, _fetchers(asked, clock=clock))
+        assert "dexs" not in asked and "answered in 9 s" in errors.get("onchain", {}).get("dexs", ""), errors
+        assert state["onchain"]["dexs"]["total_24h"] == 1.9e10          # its last answer still on the page
+
+        # A run whose first feeds take the whole cap asks nothing after them.
+        state, asked, errors = {}, [], {}
+        saved = B.ONCHAIN_TIME_S
+        B.ONCHAIN_TIME_S = CAP
+        try:
+            got = B.gather_onchain(state, errors, _fetchers(asked, slow=("chains", "history"), clock=clock))
+        finally:
+            B.ONCHAIN_TIME_S = saved
+        assert asked == ["chains", "history Ethereum"], asked
+        assert got["stables"] == {} and got["btc"] == {}
+    finally:
+        B.time = real
+
+
+def test_the_board_carries_the_onchain_block_and_credits_its_sources():
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        saved = (B.STATE_DIR, B.DAILY_DIR, B.STATE_PATH, B.RECORD_PATH)
+        B.STATE_DIR, B.DAILY_DIR = d / "state", d / "state" / "daily"
+        B.STATE_PATH, B.RECORD_PATH = B.STATE_DIR / "state.json", B.STATE_DIR / "record.json"
+        B.STATE_DIR.mkdir(parents=True)
+        try:
+            board = B.build(now=time.time(), list_rows=[], side={"global": {}, "trending": [], "fng": [], "news": []},
+                            fetch_cb=lambda *a, **k: [], fetch_cg=lambda *a, **k: {}, fetch_onchain=_fetchers([]))
+        finally:
+            B.STATE_DIR, B.DAILY_DIR, B.STATE_PATH, B.RECORD_PATH = saved
+    oc = board["onchain"]
+    assert oc["chains"][0]["name"] == "Ethereum" and oc["btc"]["hashrate_eh"] == 1310.0
+    assert board["attribution"]["onchain"] == ["DefiLlama", "mempool.space"], board["attribution"]
+    assert "onchain" not in board["errors"], board["errors"]
+
+
+if __name__ == "__main__":
+    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
+    for t in tests:
+        t()
+    print(f"{len(tests)} tests passed.")

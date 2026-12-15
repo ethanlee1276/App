@@ -44,6 +44,7 @@ from engine import cryptoreport as P                                  # noqa: E4
 from engine import cryptotech as T                                    # noqa: E402
 from engine.sources import coins as C                                 # noqa: E402
 from engine.sources import cryptonews as N                            # noqa: E402
+from engine.sources import onchain as OC                              # noqa: E402
 from engine.sources.fetch import DataUnavailable                      # noqa: E402
 
 STATE_DIR = ROOT / "data" / "crypto"
@@ -83,6 +84,15 @@ CAT_EVERY_S = 86400
 INDEX_EVERY_S = 86400
 #: Search-index pages of 250 past the list's own: the top 2,500 coins by market cap.
 INDEX_PAGES = 10
+#: Seconds a run may spend on the on-chain and DeFi feeds (each answer is kept an hour or more, so most runs spend
+#: none), and the chains whose value-locked history is asked for, a few a run.
+ONCHAIN_TIME_S = 40
+ONCHAIN_HISTORY_CHAINS = 10
+ONCHAIN_HISTORY_BUDGET = 3
+#: An on-chain feed that fails, or takes longer than ONCHAIN_SLOW_S to answer, rests ONCHAIN_REST_S before it is asked
+#: again: a host that hangs costs one run a wait, not every run every five minutes (its last copy stands meanwhile).
+ONCHAIN_SLOW_S = 8
+ONCHAIN_REST_S = 1800
 #: Seconds between two requests to the same host in one run.
 PACE_S = 0.25
 #: Seconds a run may spend asking for candles. The launcher stops the whole build at 280 seconds; candles that did
@@ -499,6 +509,72 @@ def log_and_grade(parts: dict, stores: dict, now: float, state: dict) -> dict:
     return live
 
 
+# --- on-chain and DeFi ---------------------------------------------------------------------------------------------
+def gather_onchain(state: dict, errors: dict, fetchers: dict | None = None) -> dict:
+    """DefiLlama's chains, stablecoins and DEX volume, and mempool.space's Bitcoin network, each on its own and inside
+    ONCHAIN_TIME_S: {"chains", "stables", "dexs", "btc"}. A chain's day, week and month come from its value-locked
+    history, asked for a few chains a run (each kept six hours); the last good answer of each part is kept in the
+    state, so a feed that fails one run leaves the page as it was rather than empty."""
+    f = dict(chains=OC.fetch_chains, history=OC.fetch_chain_history, stables=OC.fetch_stablecoins,
+             dexs=OC.fetch_dexs, fees=OC.fetch_btc_fees, difficulty=OC.fetch_btc_difficulty,
+             hashrate=OC.fetch_btc_hashrate)
+    f.update(fetchers or {})
+    kept = state.setdefault("onchain", {})
+    rest, why = kept.setdefault("rest_until", {}), kept.setdefault("why_resting", {})
+    stop_at = time.time() + ONCHAIN_TIME_S
+    errs: dict = {}
+
+    def ask(key, fn):
+        """fn() for one feed, or None when the run is out of time or the feed is resting; a failure or a slow answer
+        rests it, and the board's errors say so every run it rests (the first run's error is not the only trace)."""
+        t0 = time.time()
+        if t0 > stop_at:
+            return None
+        if t0 < float(rest.get(key) or 0):
+            errs.setdefault(key, f"resting {int((float(rest[key]) - t0 + 59) // 60)} min more: {why.get(key, '')}"[:160])
+            return None
+        try:
+            return fn()
+        except Exception as exc:                                   # noqa: BLE001 — that feed's, not the page's
+            errs[key] = f"{type(exc).__name__}: {exc}"[:160]
+            return None
+        finally:
+            took = time.time() - t0
+            if key in errs or took > ONCHAIN_SLOW_S:
+                rest[key] = time.time() + ONCHAIN_REST_S
+                why[key] = errs.get(key) or f"answered in {took:.0f} s"
+
+    def part(key, fn):
+        got = ask(key, fn)
+        if got:
+            kept[key] = got
+
+    part("chains", lambda: OC.parse_chains(f["chains"]()))
+    changes = kept.setdefault("chain_changes", {})
+    asked = 0
+    for c in (kept.get("chains") or [])[:ONCHAIN_HISTORY_CHAINS]:
+        held = changes.get(c["name"]) or {}
+        if time.time() - float(held.get("at") or 0) < 6 * 3600:
+            continue
+        if asked >= ONCHAIN_HISTORY_BUDGET:
+            break
+        asked += 1
+        got = ask("history", lambda name=c["name"]: OC.chain_changes(f["history"](name)))
+        if got is None:
+            break                                                  # out of time, resting, or it just failed
+        changes[c["name"]] = dict(got, at=time.time())
+    part("stables", lambda: OC.parse_stablecoins(f["stables"]()))
+    part("dexs", lambda: OC.parse_dexs(f["dexs"]()))
+    raw = {key: ask(key, f[key]) for key in ("fees", "difficulty", "hashrate")}
+    part("btc", lambda: OC.parse_btc_network(raw["fees"], raw["difficulty"], raw["hashrate"]))
+    if errs:
+        errors["onchain"] = dict(list(errs.items())[:8])
+    chains = [dict(c, **{k: v for k, v in (changes.get(c["name"]) or {}).items() if k != "at"})
+              for c in kept.get("chains") or []]
+    return {"chains": chains, "stables": kept.get("stables") or {}, "dexs": kept.get("dexs") or {},
+            "btc": kept.get("btc") or {}}
+
+
 # --- networks and sectors, and the search index -------------------------------------------------------------------
 #: What the screener filters by: (label, "network" or "sector", CoinGecko category ids to try, in order). An id
 #: CoinGecko's own list does not carry is never asked for.
@@ -682,7 +758,7 @@ def _screen_read(r: dict, part: dict | None) -> dict:
 
 
 def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fetch_cg=None,
-          web_dir: Path | None = None, fetch_cats=None, fetch_index=None) -> dict:
+          web_dir: Path | None = None, fetch_cats=None, fetch_index=None, fetch_onchain=None) -> dict:
     """One run: gather, refresh what is due, read, and return the board (the files are written by `main`).
 
     `fetch_cats` ((list fetch, category fetch)) and `fetch_index` stand in for CoinGecko in tests; a run handed its
@@ -725,6 +801,9 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
         cats = _guarded(errors, "categories", lambda: refresh_categories(state, errors, now, fl, fc), {})
     if list_rows is None or fetch_index is not None:
         index = _guarded(errors, "index", lambda: refresh_index(coins, errors, now, fetch_index), None)
+    onchain = {}
+    if list_rows is None or fetch_onchain is not None:
+        onchain = _guarded(errors, "onchain_all", lambda: gather_onchain(state, errors, fetch_onchain), {})
     N.tag_coins(side.get("news") or [], coins)
     _write(STATE_PATH, state, compact=False)
     g = side.get("global") or {}
@@ -747,9 +826,12 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
             "candles": sorted({{"coinbase": "Coinbase", "coingecko": "CoinGecko"}[s.get("source")]
                                for s in stores.values() if s.get("source") in ("coinbase", "coingecko")}),
             "fng": "Alternative.me" if side.get("fng") else None,
+            "onchain": [n for n, on in (("DefiLlama", onchain.get("chains") or onchain.get("stables")
+                                         or onchain.get("dexs")), ("mempool.space", onchain.get("btc"))) if on],
         },
         "global": g,
         "market": market,
+        "onchain": onchain,
         "fng": side.get("fng") or [],
         "coins": rows_out,
         "categories": [[label, kind, counts[label]] for label, kind, _ids in CATEGORIES if counts.get(label)],
