@@ -1493,3 +1493,13 @@ possible ... the most advanced crypto guide and tool possible".
   own candles (so the units always match). The Signals tab lists the coins trading twice their usual day or more,
   most first, beside the day's move — a surge says the market noticed something, not which way; the Risk columns
   sort on it and mark a surge; a coin's How it moves card says its own.
+* Your wallets (members, on the Watchlist): add a Bitcoin, Ethereum-style or Solana wallet by its public address —
+  pasted, or shared by your own browser wallet, which hands over the address and nothing else — and see what it holds
+  at today's prices, every wallet summed. An Ethereum-style address is read on Ethereum, Base, Arbitrum, Optimism and
+  Polygon at once (Blockscout), Bitcoin from mempool.space (pending included), Solana from its public RPC. Read-only by
+  construction: nothing asks for a signature, a transaction or a recovery phrase, and nothing could be signed. The
+  server does the reading, so the page still talks to this site alone, and the address travels in the body of the
+  request, never in a URL, because access logs write URLs down; the server keeps answers two minutes in memory and
+  writes nothing down. A chain's own coin is valued at the list's price; a token only at the explorer's price, never
+  by its symbol (spam tokens borrow real ones), so the unpriced are folded apart with a warning never to follow a
+  token's link. One budget for the whole box keeps a script from making the site hammer the explorers.
