@@ -1058,6 +1058,10 @@ The owner, after the weak legs: "Ok keep going" (hockey's shots on goal stay on 
   alternate lines"); they name the market in the engine's words now, a ladder's keeping "alternate lines". And
   engine/markets names the four markets the record carried without a word: the NBA's double-double long shots and
   the prediction desk's Kalshi game-winner and weather books.
+* `274c6252`: six more Record rows printed the key: the looser-gates and stale-line books' recent bets ("UNDER 8.5
+  tackles_ast", "kick_pts"), the regrade log, the self-tuning dials ("pass_yds") and players ("fg3m"), and the Pick of
+  the Day's claims ("spread"). Each names it in the engine's words now, and a test scans record.js for any row that
+  prints a market raw. The Polymarket desk's row keeps Polymarket's own question.
 * Read, not changed:
   * The NFL's games off the usual days (25 November, a Wednesday; Black Friday) posted 3 and 6 parlays where a
     Thursday or Monday night posts 9. Not the weekday: those nights are featured (the owner's three: Lions games,
