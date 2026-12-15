@@ -1,15 +1,19 @@
 """The weak legs ride no ticket and go behind on a report's card (engine/gameparlays.RECORD_OFF_LEGS, 15 December 2026).
 
 Shown the parlay legs that hit furthest under what we said on the public record (read 15 December), the owner: "Yes to
-the weak legs". Each market's legs over every ticket kind, and the sides its report picks (the tickets' legs) take:
+the weak legs". Read by ticket kind, the three- and two-leg tickets (made of the reports' own picks; SGPX only combines
+the legs they posted), and the sides each market's report picks (the tickets' legs) take:
 
-  * hockey's shots on goal 397 of 632 (62.8%, said 66.0%), both sides off; its goals 174 of 297 (58.6%, said 61.2%),
-    every one an under, off;
-  * the NFL's passing touchdowns 26 of 48 (54.2%, said 62.9%), both sides off;
-  * college football's rushing yards 83 of 142 (58.5%, said 64.4%) and passing yards 58 of 98 (59.2%, said 64.6%): the
-    overs off, the rushing unders (11-5 on Most Likely) kept;
-  * the NBA's blocks 64 of 101 (63.4%, said 65.5%): the unders off, the overs (31-11 on Most Likely) kept; its threes
-    58 of 94 (61.7%, said 63.5%): the overs off, the unders (240-131 on Most Likely) kept.
+  * the NFL's passing touchdowns 19 of 37 (51.4%, said 62.0%), both sides off;
+  * college football's rushing yards 48 of 82 (58.5%, said 64.0%): the overs off, the unders (11-5 on Most Likely) kept;
+  * the NBA's blocks 61 of 98 (62.2%, said 65.5%): the unders off, the overs (31-11 on Most Likely) kept; its threes
+    58 of 94 (61.7%, said 63.5%): the overs off, the unders (240-131 on Most Likely) kept;
+  * hockey's goals 148 of 214 (69.2%, said 71.0%), every one an under, off.
+
+NOT off, though put to the owner as weak: hockey's shots on goal (385 of 594, 64.8%, said 65.7%) and college passing
+yards (36 of 57, 63.2%, said 64.1%) hit what we said on those tickets. The numbers put to the owner took every ticket
+kind together, and the misses were the SGPX tickets'; hockey's goals were put with the goal-scorer tickets' goal overs
+mixed in.
 
 These hold: each is kept off every ticket (`off_parlays`), the board keeps the pick as a single, each goes behind the
 player's other picks on a report's card, the kept sides and every other league ride as before, and
@@ -31,13 +35,15 @@ from engine import gamereport as GR           # noqa: E402
 
 SRC = (ROOT / "engine" / "gameparlays.py").read_text(encoding="utf-8")
 
-OFF = {"nhl": (("sog", "OVER"), ("sog", "UNDER"), ("goals", "UNDER")),
+OFF = {"nhl": (("goals", "UNDER"),),
        "nfl": (("pass_td", "OVER"), ("pass_td", "UNDER")),
-       "cfb": (("rush_yds", "OVER"), ("pass_yds", "OVER")),
+       "cfb": (("rush_yds", "OVER"),),
        "nba": (("blk", "UNDER"), ("fg3m", "OVER"))}
-KEPT = {"nhl": (("goals", "OVER"), ("points", "UNDER"), ("assists", "UNDER"), ("saves", "OVER")),
+KEPT = {"nhl": (("sog", "OVER"), ("sog", "UNDER"), ("goals", "OVER"), ("points", "UNDER"), ("assists", "UNDER"),
+                ("saves", "OVER")),
         "nfl": (("pass_yds", "OVER"), ("receptions", "OVER"), ("rec_yds", "OVER")),
-        "cfb": (("rush_yds", "UNDER"), ("pass_yds", "UNDER"), ("receptions", "OVER"), ("rec_yds", "OVER")),
+        "cfb": (("rush_yds", "UNDER"), ("pass_yds", "OVER"), ("pass_yds", "UNDER"), ("receptions", "OVER"),
+                ("rec_yds", "OVER")),
         "nba": (("blk", "OVER"), ("fg3m", "UNDER"), ("reb", "OVER"), ("ast", "OVER"), ("pts", "OVER"))}
 
 
@@ -60,9 +66,9 @@ def test_each_weak_leg_is_kept_off_and_the_rest_ride():
         for m in ("blk", "fg3m", "sog", "goals", "pass_td", "rush_yds", "pass_yds"):
             assert not GP.record_off_leg(league, {"market": m, "side": "UNDER", "line": 1.5}), (league, m)
     words = GP.OFF_PARLAY_WORDS["record_off"]
-    for w in ("hockey shots on goal", "NFL passing touchdowns", "college rushing and passing yards overs",
-              "NBA threes overs"):
+    for w in ("hockey goals unders", "NFL passing touchdowns", "college rushing yards overs", "NBA threes overs"):
         assert w in words, w
+    assert "shots on goal" not in words and "passing yards" not in words, words
     os.environ["QB_RECORD_OFF_LEGS"] = "off"
     try:
         assert not any(GP.record_off_leg(sp, {"market": m, "side": s}) for sp, ps in OFF.items() for m, s in ps)
@@ -76,7 +82,7 @@ def test_the_board_keeps_them_and_no_ticket_takes_them():
             _row("Two Way", "points", "Under"), _row("Setter", "assists", "Under")]
     board = {"date": "2099-11-12", "games": [game], "most_likely": rows, "recommendations": []}
     legs = {l["player"] for l in GP.legs_for(board, "nhl")}
-    assert legs == {"Two Way", "Setter"}, legs
+    assert legs == {"Shooter", "Two Way", "Setter"}, "a shots leg rides; a goals under does not: %s" % legs
     assert len(board["most_likely"]) == 4, "nothing is taken off the board"
 
 
@@ -85,15 +91,19 @@ def test_on_a_reports_card_each_goes_behind_the_others():
         for m, s in pairs:
             assert GR._card_doubted(sport, _row("Weak Leg", m, s)), (sport, m, s)
     assert not GR._card_doubted("nhl", _row("Two Way", "points", "Under"))
+    assert not GR._card_doubted("nhl", _row("Shooter", "sog", "Over")), "a shots leg keeps its seat"
+    assert not GR._card_doubted("cfb", _row("Pocket Passer", "pass_yds", "Over")), "a passing-yards over keeps it"
     assert not GR._card_doubted("nba", _row("Rim Guard", "blk", "Over"))
     assert not GR._card_doubted("nba", _row("Cold Hand", "fg3m", "Under")), "a threes under keeps its seat"
 
 
 def test_the_record_behind_them_is_in_their_words():
-    for words in ('"Yes to', "397 of 632 (62.8%, said 66.0%)", "174 of 297 (58.6%, said 61.2%)",
-                  "26 of 48 (54.2%, said 62.9%)", "83 of 142 (58.5%, said 64.4%)", "58 of 98 (59.2%",
-                  "64 of 101 (63.4%, said 65.5%)", "58 of 94 (61.7%, said 63.5%)", "the rushing unders (11-5",
-                  "the overs (31-11 on Most Likely", "240-131 (+3.07u) on Most Likely"):
+    for words in ('"Yes to', "19 of 37 (51.4%, said 62.0%)", "48 of 82 (58.5%, said 64.0%;",
+                  "61 of 98 (62.2%, said 65.5%)", "58 of 94 (61.7%, said 63.5%)", "148 of 214 (69.2%, said 71.0%)",
+                  "the rushing unders (11-5", "the overs (31-11 on Most Likely", "240-131 (+3.07u) on Most Likely",
+                  # Why the shots and passing yards ride, and what the owner was first shown.
+                  "385 of 594 (64.8%, said 65.7%)", "36 of 57 (63.2%, said 64.1%)", "397 of 632, 62.8%",
+                  "58 of 98, 59.2%", "shots 12 of 38", "174 of 297 (58.6%, said 61.2%)"):
         assert words in SRC, words
 
 
