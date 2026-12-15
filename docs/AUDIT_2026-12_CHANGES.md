@@ -1128,3 +1128,12 @@ badge at its top with a record of its own.
   by league: if the deep tickets hit under the first four's by more than noise, the switch is QB_CARD_DEEP=off. The
   new test (tests/test_a_deeper_cards_tickets_read_apart.py) fails on the code before; the pinned fill kinds in
   tests/test_every_game_posts_three_and_three.py now include "deep".
+* Later the same morning, the owner: "we don't need to have the featured badge so every single sport and every single
+  game for the game reports is getting the featured treatment. Since the featured treatment, quote unquote, is just
+  going to be the normal treatment for all game reports." So the first bullet's "featured games keep their badge" no
+  longer holds: `dfa42f9e` takes it off every report's top, every game card ("Featured") and every Report Picks row,
+  and no board row is marked featured (an older build's mark is taken off; engine/featured.badge and its styles go).
+  The Lions games', Thursday and Monday nights' own record stays where it was (Report Picks' block and its chip, Ask),
+  and engine/featured.tags still names those games for it and for the QB_CARD_DEEP=off fallback. The rewritten test
+  (tests/test_the_featured_games_keep_their_own_record.py, no game wears the badge) fails on the code before; three
+  more tests that pinned the badge's code now read it gone.
