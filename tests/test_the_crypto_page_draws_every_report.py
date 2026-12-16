@@ -1568,6 +1568,8 @@ def test_the_charts_span_fits_the_candles_and_the_price_it_is_drawn_in():
     base = 20000 * DAY
     days = [[base + k * DAY, 1.0, 1.0, 1.0, 100.0 + k, 1.0] for k in range(730)]
     weeks = [[base - 400 * 7 * DAY + k * 7 * DAY, 1.0, 1.0, 1.0, 50.0 + k, 7.0] for k in range(500)]
+    young_days = [[base + k * DAY, 1.0, 1.0, 1.0, 5.0 + k, 1.0] for k in range(40)]
+    young_weeks = [[base + k * 7 * DAY, 1.0, 1.0, 1.0, 5.0 + k, 7.0] for k in range(6)]
     got = _run(f"""
 cxDraw = async () => {{}};                     // the chart itself is ECharts'; what is held here is the state it reads
 let handler = null;
@@ -1617,6 +1619,30 @@ out.onBitcoin = CX.range;                                 // Bitcoin's own page 
   state.cryptoCoin = "bitcoin";
   await cxLoadCoin(page, btc);
   out.daysKept = [CX.interval, CX.range, CX.daysAtAll];
+  // Weeks that ALL chose, not the reader, are asked again from days. In BTC switched off and on again at ALL...
+  CX.quote = "BTC"; CX.interval = "D"; CX.range = "ALL"; CX.daysAtAll = false; CX.allWeeks = false;
+  state.cryptoCoin = "eth";
+  cxWireCoin(host, {{}}, eth);
+  tap({{ cxQuote: "BTC" }});
+  tap({{ cxQuote: "BTC" }});
+  out.offAndOn = [CX.quote, CX.interval, CX.range];
+  // ...Bitcoin's page (weeks) between two coins in BTC...
+  state.cryptoCoin = "bitcoin";
+  await cxLoadCoin(page, btc);
+  out.detour = CX.interval;
+  state.cryptoCoin = "eth";
+  await cxLoadCoin(page, eth);
+  out.backInBtc = [CX.quote, CX.interval, CX.range];
+  // ...and, in dollars after Bitcoin's page, a coin whose weeks reach no further back than its days.
+  CX.quote = "USD";
+  state.cryptoCoin = "bitcoin";
+  await cxLoadCoin(page, btc);
+  out.detourUsd = CX.interval;
+  const young = {{ id: "young", sym: "YNG", name: "Young", kind: "coin", chart: true, price: 1 }};
+  CX.file.young = {{ at: Date.now(), doc: {{ daily: {json.dumps(young_days)}, weekly: {json.dumps(young_weeks)}, ohlc: true }} }};
+  state.cryptoCoin = "young";
+  await cxLoadCoin(page, young);
+  out.young = [CX.quote, CX.interval, CX.range];
   process.stdout.write(JSON.stringify(out));
 }})();""")
     if not got:
@@ -1630,6 +1656,10 @@ out.onBitcoin = CX.range;                                 // Bitcoin's own page 
     assert got["allCarried"] == ["W", "ALL"], got              # Bitcoin's page: the whole weekly history
     assert got["inBtcOff"] == ["USD", "W", "ALL"], got
     assert got["daysKept"] == ["D", "ALL", True], got
+    assert got["offAndOn"] == ["BTC", "D", "ALL"], got           # off showed the weeks; on again, back to days
+    assert got["detour"] == "W" and got["detourUsd"] == "W", got
+    assert got["backInBtc"] == ["BTC", "D", "ALL"], got
+    assert got["young"] == ["USD", "D", "ALL"], got
 
 
 def _run_with_a_window(js_calls: str) -> dict:

@@ -284,6 +284,7 @@ const CX = {
   quote: "USD",
   // Days picked by the reader at ALL: kept as they are, where ALL otherwise opens the weekly history (cxFitAll).
   daysAtAll: false,
+  allWeeks: false,
   // The sectors table under the heatmap: the column it is sorted by (largest first).
   secSort: "chg_24h",
   // The buy-over-time calculator: dollars a buy, days between buys, days back to start.
@@ -2833,12 +2834,16 @@ function cxRangesFor(c) {
 }
 
 /* ALL is the whole history: on days it opens the weekly candles where they reach further back (cxIntervalFor). A
-   span carried to another coin, or the price switched under it, asks again once the coin's file is in — unless the
-   reader picked Days at ALL themselves. A Bitcoin's page opened at ALL after In BTC on another coin used to keep two
-   years of days under a lit ALL. */
+   span tapped, carried to another coin, or the price switched under it, asks again once the coin's file is in —
+   unless the reader picked Days at ALL themselves. Weeks that ALL chose (not the reader) are asked again from days,
+   so they go back to days where weeks reach no further or the chart is in Bitcoin: In BTC switched off and on at
+   ALL, or Bitcoin's page between two coins in BTC, used to leave a coin in BTC, or a coin of a few days, on weeks. */
 function cxFitAll(c) {
   if (CX.range === "ALL" && !CX.daysAtAll) {
-    CX.interval = cxIntervalFor("ALL", CX.interval, cxQuoteOf(c), CX.file[c.id] && CX.file[c.id].doc);
+    const from = CX.allWeeks ? "D" : CX.interval;
+    const to = cxIntervalFor("ALL", from, cxQuoteOf(c), CX.file[c.id] && CX.file[c.id].doc);
+    CX.allWeeks = from === "D" && to === "W";
+    CX.interval = to;
   }
 }
 
@@ -2902,6 +2907,7 @@ function cxWireCoin(host, d, c) {
       CX.interval = b.dataset.cxInterval;
       cxFitRange(c);
       CX.daysAtAll = CX.interval === "D" && CX.range === "ALL";
+      CX.allWeeks = false;                         // the reader's own candles, kept at ALL
       CX.win = null;
     } else if (b.dataset.cxLog) {
       CX.log = !CX.log;
@@ -2917,7 +2923,7 @@ function cxWireCoin(host, d, c) {
       CX.range = b.dataset.cxRange;
       CX.win = null;
       CX.daysAtAll = false;
-      CX.interval = cxIntervalFor(CX.range, CX.interval, cxQuoteOf(c), CX.file[c.id] && CX.file[c.id].doc);
+      cxFitAll(c);
     } else if (b.dataset.cxInd) {
       CX.ind[b.dataset.cxInd] = !CX.ind[b.dataset.cxInd];
     } else {
