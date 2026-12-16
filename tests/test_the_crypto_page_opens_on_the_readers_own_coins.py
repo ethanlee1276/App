@@ -102,6 +102,8 @@ process.stdout.write(JSON.stringify({{ p, none }}));""")
     assert abs(eth["value"] - 2000) < 1e-9 and abs(eth["day"] - (2000 - 2000 / 1.1)) < 1e-6
     assert usdc["cash"] is True and btc["cash"] is False and abs(usdc["value"] - 60) < 1e-9 and usdc["day"] == 0
     assert evil["day"] is None and evil["chg"] is None and abs(evil["value"] - 20) < 1e-9
+    # How much of each the wallets hold (typed amounts are added to it, and the card says so).
+    assert [ln["wal"] for ln in p["lines"]] == [0.05, 1, 10, 0]
     # The tokens the explorer prices: in the total, apart, and not the cash, even the one called USDC on a contract
     # that is not USDC's ($10 of Chainlink, $1,000 of it); the spam token nobody prices: nowhere.
     assert abs(p["other"] - 1010) < 1e-9 and p["otherN"] == 2
@@ -544,7 +546,9 @@ def test_the_top_of_the_markets_tab_is_the_readers_own_coins():
     assert re.search(r"<summary><span>Crypto</span><b>\$9,030\.00</b></summary>", h)
     assert re.search(r"<summary><span>Cash <small>stablecoins</small></span><b>\$60\.00</b></summary>", h)
     assert h.index('href="#crypto/bitcoin"') < h.index('href="#crypto/ethereum"') < h.index('href="#crypto/usd-coin"')
-    assert "0.15 BTC" in h and "Evil &lt;script&gt;" in h and "E&lt;i&gt;" in h
+    assert "0.15 BTC · 0.05 in your wallets</small>" in h and "1 ETH</small>" in h               # all of it in one
+    assert "60 USDC · 10 in your wallets</small>" in h
+    assert "Evil &lt;script&gt;" in h and "E&lt;i&gt;" in h
     assert "2 tokens in your wallets, priced by the explorer</span><b>$1,010.00</b>" in h
     assert "Claim at scam.example" not in h
     assert "Your wallets (2)" in h and 'data-cx-home-add aria-expanded="false"' in h
@@ -553,7 +557,12 @@ def test_the_top_of_the_markets_tab_is_the_readers_own_coins():
     assert " hidden>" in form.split("\n")[0]
     assert 'value="wbtc"' not in form and 'value="zero"' not in form
     assert form.index('value="bitcoin"') < form.index('value="ethereum"') < form.index('value="evil"')
-    assert "Bitcoin (BTC) · held" in form and "Ethereum (ETH)</option>" in form
+    # A coin the wallets hold says so, and the picked one says what typing adds to (found by the review of 16
+    # December: a coin typed in and held in a wallet was counted twice, and nothing said so).
+    assert "Bitcoin (BTC) · held · in your wallets</option>" in form and "Ethereum (ETH) · in your wallets</option>" in form
+    assert "USDC (USDC) · held · in your wallets</option>" in form and "Evil &lt;script&gt;alert(1)&lt;/script&gt; (E&lt;i&gt;) · held</option>" in form
+    flat = " ".join(form.split())
+    assert "Your wallets hold 0.05 BTC, counted already: an amount typed here is added to it" in flat
     assert 'name="amt" value="0.1"' in form and 'name="cost" value="30000"' in form and "Remove BTC" in form
     # The foot credits TradingView on the page whose chart it draws, and only there.
     tv = full["footTv"]

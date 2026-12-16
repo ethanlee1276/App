@@ -775,15 +775,17 @@ function cxHomeReads() {
    home screen into crypto and cash. The day's move is the list's 24-hour change on each line. */
 function cxHomeCoins(holdings, reads, coins) {
   const by = new Map((coins || []).map((c) => [c.id, c]));
-  const amt = new Map();
-  const add = (id, a) => {
-    if (by.has(id) && a > 0 && Number.isFinite(a)) amt.set(id, (amt.get(id) || 0) + a);
+  const amt = new Map(), inWal = new Map();
+  const add = (id, a, wal) => {
+    if (!(by.has(id) && a > 0 && Number.isFinite(a))) return;
+    amt.set(id, (amt.get(id) || 0) + a);
+    if (wal) inWal.set(id, (inWal.get(id) || 0) + a);
   };
-  for (const [id, h] of Object.entries(holdings || {})) add(id, Number(h && h.amt));
+  for (const [id, h] of Object.entries(holdings || {})) add(id, Number(h && h.amt), false);
   let other = 0, otherN = 0;
   for (const read of reads || []) {
     for (const r of cxWalletValue(read, coins).priced) {
-      if (r.coin) add(r.coin, r.amount);
+      if (r.coin) add(r.coin, r.amount, true);
       else if (r.worth > 0) { other += r.worth; otherN += 1; }
     }
   }
@@ -794,7 +796,8 @@ function cxHomeCoins(holdings, reads, coins) {
     const value = a * c.price;
     const chg = c.chg_24h != null && c.chg_24h > -100 ? c.chg_24h : null;
     lines.push({ id, name: c.name, sym: c.sym, img: c.img, amt: a, price: c.price, value, chg,
-      day: chg != null ? value - value / (1 + chg / 100) : null, cash: c.kind === "stable", chart: c.chart !== false });
+      day: chg != null ? value - value / (1 + chg / 100) : null, cash: c.kind === "stable", chart: c.chart !== false,
+      wal: inWal.get(id) || 0 });
   }
   lines.sort((x, y) => y.value - x.value);
   const sum = (f) => lines.reduce((s2, l) => s2 + f(l), 0);
@@ -946,13 +949,22 @@ function cxHomeNoteHTML(p, s, range, unread = 0) {
   return parts.join(" ");
 }
 
+/* What the saved wallets hold of each coin of the list, as this visit read them. */
+function cxHomeWalletAmts(coins) {
+  const m = new Map();
+  for (const read of cxHomeReads()) {
+    for (const r of cxWalletValue(read, coins).priced) if (r.coin && r.amount > 0) m.set(r.coin, (m.get(r.coin) || 0) + r.amount);
+  }
+  return m;
+}
+
 /* The add-a-coin form: a coin of the list (wrapped coins left out, as the strips leave them out), the amount held and,
    if the reader likes, the average price paid. A coin already held fills in what was saved for it. */
 function cxHomeFormHTML(d, open) {
   const coins = ((d && d.coins) || []).filter((c) => c.kind !== "wrapped" && c.price > 0)
     .slice().sort((a, b) => (a.rank || 1e9) - (b.rank || 1e9));
   if (!coins.length) return "";
-  const held = cxHoldings(), f = CX.homeForm;
+  const held = cxHoldings(), f = CX.homeForm, inWal = cxHomeWalletAmts((d && d.coins) || []);
   const pick = coins.some((c) => c.id === f.coin) ? f.coin : coins[0].id;
   const h = held[pick], mine = f.coin === pick;
   // A draft is what the reader typed, an emptied box included (""); null is no draft, and the saved holding fills in.
@@ -961,9 +973,14 @@ function cxHomeFormHTML(d, open) {
   const amt = mine && f.amt != null ? f.amt : h ? String(h.amt) : "";
   const cost = mine && f.cost != null ? f.cost : h && h.cost ? String(h.cost) : "";
   const sym = (coins.find((c) => c.id === pick) || {}).sym;
+  // A coin the wallets hold is counted already: what is typed is added to it (found by the review of 16 December, a
+  // reader recording what they paid for a wallet's coins counted them twice and was not told).
+  const w = inWal.get(pick);
+  const wal = w ? `<p class="cx-note cx-home-hint">Your wallets hold ${cxWalletAmt(w)} ${cxEsc(sym)}, counted already: an
+      amount typed here is added to it, for coins held elsewhere (on an exchange, say).</p>` : "";
   return `<form class="cx-home-form" id="cx-home-form" data-cx-home-form novalidate${open ? "" : " hidden"}>
-    <label><span>Coin</span><select name="coin">${coins.map((c) => `<option value="${escapeAttr(c.id)}"${c.id === pick ? " selected" : ""}>${cxEsc(c.name)} (${cxEsc(c.sym)})${held[c.id] ? " · held" : ""}</option>`).join("")}</select></label>
-    <label><span>Amount held</span><input type="number" inputmode="decimal" step="any" min="0" name="amt" value="${escapeAttr(amt)}" placeholder="0.00"></label>
+    <label><span>Coin</span><select name="coin">${coins.map((c) => `<option value="${escapeAttr(c.id)}"${c.id === pick ? " selected" : ""}>${cxEsc(c.name)} (${cxEsc(c.sym)})${held[c.id] ? " · held" : ""}${inWal.get(c.id) ? " · in your wallets" : ""}</option>`).join("")}</select></label>
+    <label><span>Amount held</span><input type="number" inputmode="decimal" step="any" min="0" name="amt" value="${escapeAttr(amt)}" placeholder="0.00"></label>${wal}
     <label><span>Average price paid, in dollars (optional)</span><input type="number" inputmode="decimal" step="any" min="0" name="cost" value="${escapeAttr(cost)}"></label>
     <div class="cx-hold-act"><button type="submit" class="cx-rng on">Save</button>${h ? `<button type="button" class="cx-rng" data-cx-home-rm>Remove ${cxEsc(sym)}</button>` : ""}</div>
     <p class="cx-note" data-cx-home-say role="status" aria-live="polite">${cxEsc(CX.homeSay || "")}</p>
@@ -992,7 +1009,7 @@ function cxHomeHTML(d) {
       <div class="cx-home-act">${wallets}</div>${cxHomeFormHTML(d, true)}</section>`;
   }
   const li = (l) => `<li><a href="#crypto/${encodeURIComponent(l.id)}">${cxIcon(l, 24)}
-      <span class="cx-home-name"><b>${cxEsc(l.name)}</b><small>${cxWalletAmt(l.amt)} ${cxEsc(l.sym)}</small></span>
+      <span class="cx-home-name"><b>${cxEsc(l.name)}</b><small>${cxWalletAmt(l.amt)} ${cxEsc(l.sym)}${l.wal > 0 && l.amt - l.wal > 1e-12 ? ` · ${cxWalletAmt(l.wal)} in your wallets` : ""}</small></span>
       <span class="cx-home-val"><b>${cxCents(l.value)}</b>${cxPct(l.chg)}</span></a></li>`;
   const crypto = p.lines.filter((l) => !l.cash), cash = p.lines.filter((l) => l.cash);
   const other = p.other > 0 ? `<li class="cx-home-other"><span>${p.otherN === 1 ? "One token" : `${p.otherN} tokens`} in your wallets, priced by the explorer</span><b>${cxCents(p.other)}</b></li>` : "";
