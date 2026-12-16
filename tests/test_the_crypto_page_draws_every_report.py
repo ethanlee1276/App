@@ -1488,6 +1488,40 @@ def test_a_sealed_copy_is_kept_briefly_and_a_failed_read_says_so():
     assert "Loading today’s report" in got["waiting"]
 
 
+
+def test_a_searchs_late_answer_leaves_a_panel_tab_alone():
+    """16 December 2026: a search typed on the list and a panel tab opened before its answer came (the index's first
+    load, or CoinGecko's lookup) had the answer redraw the list into the panel's box: a blank heatmap, or Compare
+    stuck on "Loading the coins…", until the next tap. The list tabs still redraw with the answer."""
+    node = shutil.which("node")
+    if not node:
+        print("  (node not installed here — the page's render runs where it is)")
+        return
+    fake = """const window = undefined;
+const box = { html: "PANEL" };
+const document = { querySelector: (sel) => sel === "#crypto-body [data-cx-table]"
+  ? { set innerHTML(v) { box.html = v; }, get innerHTML() { return box.html; } } : null };"""
+    harness = STUBS.replace("const window = undefined, document = undefined;", fake)
+    assert harness != STUBS
+    src = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    calls = """
+CX.board = { coins: [{ id: "c1", sym: "ONE", name: "One", kind: "coin", rank: 1, price: 2.0, mcap: 1e9 }] };
+const out = {};
+for (const tab of ["heatmap", "compare", "all"]) {
+  box.html = "PANEL"; CX.tab = tab;
+  cxRedrawList();
+  out[tab] = box.html;
+}
+console.log(JSON.stringify(out));"""
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "h.js"
+        p.write_text(harness + src + "\n;" + calls, encoding="utf-8")
+        run = subprocess.run([node, str(p)], capture_output=True, text=True, timeout=120)
+    assert run.returncode == 0, run.stderr[-2000:]
+    got = json.loads(run.stdout)
+    assert got["heatmap"] == "PANEL" and got["compare"] == "PANEL", got
+    assert got["all"] != "PANEL" and "One" in got["all"], got["all"][:300]
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

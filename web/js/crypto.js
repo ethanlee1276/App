@@ -1315,6 +1315,9 @@ function cxSectorsHTML(d) {
 
 function cxRedrawList() {
   if (typeof document === "undefined" || !document) return;      // a node harness drawing the page's pieces
+  // A panel tab (the heatmap, Compare…) draws its own chart in the same box and shows no search results: a search's
+  // late answer redrawing the list there left an empty box, or Compare stuck on "Loading the coins…".
+  if (CX_PANEL_TABS.includes(CX.tab)) return;
   const table = document.querySelector("#crypto-body [data-cx-table]");
   if (table && CX.board && !state.cryptoCoin) table.innerHTML = cxListHTML(CX.board);
 }
