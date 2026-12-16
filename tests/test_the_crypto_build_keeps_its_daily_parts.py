@@ -725,6 +725,11 @@ def test_a_coingecko_answer_keeps_the_days_the_coins_file_holds():
         assert gecko == [held[0]] + year and len(gecko) == 367, "a year and a day: the day the answer dropped is kept"
         older = got["older"]["rows"]
         assert older == year and got["older"]["filing"] == B.CG_FILING, "a day behind: replaced, once"
+        # The moved coin's next answer, a day on: its candles stay, and the answer's closes go after them.
+        B.refresh_candles(coins, state, {}, now + DAY, fetch_cg=answer)
+        again = B._load(B._store_path("moved"), {})["rows"]
+        assert [r for r in again if r[1] is not None] == [r for r in candles if r[0] < yesterday]
+        assert again[-2:] == year[-2:] and len(again) == 1800, "no candle under a close"
 
 
 def test_a_coin_back_on_coinbase_keeps_the_candles_it_held():

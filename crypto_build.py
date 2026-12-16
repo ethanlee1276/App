@@ -220,7 +220,10 @@ def _gecko_rows(held: dict, rows: list, now: float) -> list:
         cut = _today(min(now, float(held.get("at") or now)))
         return _merge([r for r in old if r[0] < cut], [r for r in rows if r[0] >= cut])
     if held.get("source") == "coingecko" and held.get("filing") == CG_FILING:
-        return _merge([r for r in old if r[0] < rows[0][0]], rows)
+        # The candles a file kept from Coinbase stay through every answer after: closes are not put over them.
+        candles = {r[0] for r in old if r[1] is not None}
+        return _merge([r for r in old if r[0] < rows[0][0] or r[0] in candles],
+                      [r for r in rows if r[0] not in candles])
     return rows[-KEEP_DAYS:]
 
 
