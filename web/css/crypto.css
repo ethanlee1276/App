@@ -213,8 +213,9 @@
 .cx-chart-note { color: var(--text-mute); font-size: var(--fs-xs); margin: 6px 2px 0; line-height: var(--lh-snug); }
 /* The coin's chart is TradingView's (16 December 2026): a button back to the latest candle shows once the chart is
    dragged back in time. */
+/* A tint, as every pill on the site is (tests/test_no_hard_lines.py): no outline round it. */
 .cx-latest { position: absolute; right: 64px; bottom: 34px; z-index: 4; min-height: 32px; padding: 0 12px;
-  border: 1px solid var(--border); border-radius: 999px; background: var(--panel-2); color: var(--text);
+  border: 0; border-radius: 999px; background: var(--panel-2); color: var(--text);
   font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
 .cx-latest[hidden] { display: none; }
 .cx-latest:focus-visible { outline: var(--focus-w) solid var(--brand); outline-offset: 2px; }
