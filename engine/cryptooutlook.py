@@ -75,6 +75,9 @@ class Tables:
     def __init__(self):
         self.cells = {h: {} for h in HORIZONS}          # h -> year -> cell -> [n, ups]
         self.hist = {h: {} for h in RANGED}              # h -> year -> [bin counts]
+        # The same, for the windows that close in the year after the one they start in (the record's seam, below).
+        self.spill = {h: {} for h in HORIZONS}          # h -> start year -> cell -> [n, ups]
+        self.hspill = {h: {} for h in RANGED}            # h -> start year -> [bin counts]
         self.coins = set()
 
     def add_coin(self, cid: str, rows: list, regime: dict) -> None:
@@ -105,6 +108,11 @@ class Tables:
                 c = self.cells[h].setdefault(yr, {}).setdefault(cell, [0, 0])
                 c[0] += 1
                 c[1] += move > 0
+                late = _year(s.t[j]) > yr                    # closes in the next year: not known on its 1 January
+                if late:
+                    c = self.spill[h].setdefault(yr, {}).setdefault(cell, [0, 0])
+                    c[0] += 1
+                    c[1] += move > 0
                 used = True
                 if h in RANGED:
                     if sd is None:
@@ -113,6 +121,8 @@ class Tables:
                         z = math.log(closes[j] / closes[i]) / (sd * math.sqrt(h))
                         hy = self.hist[h].setdefault(yr, [0] * NBINS)
                         hy[_bin(z)] += 1
+                        if late:
+                            self.hspill[h].setdefault(yr, [0] * NBINS)[_bin(z)] += 1
         if used:
             self.coins.add(cid)
 
@@ -139,6 +149,30 @@ class Tables:
                 continue
             for k, v in enumerate(counts):
                 out[k] += v
+        return out
+
+    def _known(self, h: int, yr: int) -> tuple:
+        """_pool as it stood on 1 January of `yr`: the windows that had closed by then. Those that started before it
+        less the last h days of the year before, whose close falls inside `yr`.
+
+        THE WALK-FORWARD'S SEAM (16 December 2026): the record predicted each year from every window that STARTED
+        before it, whenever it closed. For the year ahead that is the whole of the year before, every one of its
+        windows closing inside the year being scored; for the month, its last 30 days. On synthetic data the year
+        row's "right" read 58% where the strict count read 43%. The page says each year was predicted from the years
+        before it only, and now it is."""
+        cells, base = self._pool(h, before=yr)
+        for cell, (n, u) in (self.spill[h].get(yr - 1) or {}).items():
+            c = cells.setdefault(cell, [0, 0])
+            c[0] -= n
+            c[1] -= u
+            base[0] -= n
+            base[1] -= u
+        return cells, base
+
+    def _known_hist(self, h: int, yr: int) -> list:
+        out = self._hist(h, before=yr)
+        for k, v in enumerate(self.hspill[h].get(yr - 1) or []):
+            out[k] -= v
         return out
 
     @staticmethod
@@ -212,7 +246,7 @@ class Tables:
             cal: dict = {}
             tested = []
             for yr in years[1:]:
-                prior, base = self._pool(h, before=yr)
+                prior, base = self._known(h, yr)
                 if not base[0]:
                     continue
                 p0 = base[1] / base[0]
@@ -251,7 +285,7 @@ class Tables:
             if h in RANGED:
                 inside50 = inside90 = total = 0
                 for yr in years[1:]:
-                    q = self.quantiles(self._hist(h, before=yr))
+                    q = self.quantiles(self._known_hist(h, yr))
                     cur = self.hist[h].get(yr)
                     if not q or not cur:
                         continue
@@ -285,6 +319,8 @@ def build(stores: dict, btc_rows: list) -> Tables:
 def to_json(t: Tables) -> dict:
     return {"cells": {str(h): {str(y): c for y, c in by.items()} for h, by in t.cells.items()},
             "hist": {str(h): {str(y): c for y, c in by.items()} for h, by in t.hist.items()},
+            "spill": {str(h): {str(y): c for y, c in by.items()} for h, by in t.spill.items()},
+            "hspill": {str(h): {str(y): c for y, c in by.items()} for h, by in t.hspill.items()},
             "coins": sorted(t.coins)}
 
 
@@ -296,6 +332,10 @@ def from_json(doc: dict) -> Tables:
     for h, by in (doc.get("hist") or {}).items():
         if int(h) in t.hist:
             t.hist[int(h)] = {int(y): c for y, c in by.items()}
+    for key, into in (("spill", t.spill), ("hspill", t.hspill)):        # absent in a copy cached before them
+        for h, by in (doc.get(key) or {}).items():
+            if int(h) in into:
+                into[int(h)] = {int(y): c for y, c in by.items()}
     t.coins = set(doc.get("coins") or [])
     return t
 

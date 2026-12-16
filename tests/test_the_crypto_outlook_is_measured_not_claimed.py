@@ -21,6 +21,7 @@ import json
 import math
 import random
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -264,6 +265,44 @@ def test_where_trends_persist_it_finds_the_edge():
     assert tables.outlook(stores["c3"][:150], O.regime_by_day(btc)) is None      # too little history
     assert tables.outlook(stores["c3"], {}) is None                               # no market regime to read
 
+
+
+def test_each_year_is_scored_only_on_what_had_closed_by_its_first_day():
+    """16 December 2026: the walk-forward record predicted each year from every window that STARTED before it,
+    whenever it closed. For the year ahead that was the whole year before, every window of it closing inside the year
+    being scored; for the month, its last 30 days. The page says each year was predicted from the years before it
+    only. What these hold, against tables built from the history cut at each 1 January (which can only hold the
+    windows closed by then): the prior and the ranges' shape each year is scored on are exactly those, and the
+    record scores the year ahead on them."""
+    btc = _regime_walk(1, 1700, JAN_2015)
+    stores = {"bitcoin": btc, "c1": _regime_walk(7, 1500, JAN_2015 + 200), "c2": _regime_walk(9, 1500, JAN_2015 + 200)}
+    full = O.build(stores, btc)
+    rec = full.record()["by_h"]
+    years = sorted(full.cells[365])
+    checked = 0
+    for yr in years[1:]:
+        cut = int(datetime(yr, 1, 1, tzinfo=timezone.utc).timestamp())
+        known = O.build({cid: [r for r in rows if r[0] < cut] for cid, rows in stores.items()},
+                        [r for r in btc if r[0] < cut])
+        for h in (7, 30, 365):
+            want_cells, want_base = known._pool(h)
+            got_cells, got_base = full._known(h, yr)
+            assert got_base == want_base, (yr, h, got_base, want_base)
+            assert {c: v for c, v in got_cells.items() if v[0]} == want_cells, (yr, h)
+        for h in (7, 30):
+            assert full._known_hist(h, yr) == known._hist(h), (yr, h)
+        checked += 1
+    assert checked >= 3
+    # The year ahead, scored the strict way: a year whose prior was all still open is not scored at all, and every
+    # year that is uses only what had closed.
+    strict = {"days": 0, "years": []}
+    for yr in years[1:]:
+        prior, base = full._known(365, yr)
+        if base[0]:
+            strict["years"].append(yr)
+            strict["days"] += sum(n for n, _ in full.cells[365][yr].values())
+    assert rec["365"]["days"] == strict["days"] and rec["365"]["years"] == [strict["years"][0], strict["years"][-1]]
+    assert strict["years"][0] > years[1], (strict, years)          # the first year after the start: nothing closed
 
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
