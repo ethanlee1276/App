@@ -671,6 +671,13 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
                     made += 1
                 entries.append(dict(e, posted=True))
                 continue
+            if left and early_windows(sp) and first is not None and first is not s:
+                entries.append({"key": s["key"], "label": s["label"], "games": [_label(x) for x in s["games"]],
+                                "post_note": (f"These SGPX parlays post with the {first['label']} window's, once its "
+                                              f"games have posted their own picks and before the first of them "
+                                              f"starts; a game here still to post gives its legs as built then, "
+                                              f"and its tickets say so")})
+                continue
             if left:
                 entries.append({"key": s["key"], "label": s["label"], "games": [_label(x) for x in s["games"]],
                                 "post_note": (f"These SGPX parlays post once all {len(s['games'])} games kicking "

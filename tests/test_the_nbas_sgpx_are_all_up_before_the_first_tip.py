@@ -7,7 +7,7 @@ before this change, the 7 PM window (seven games) posted at 6:05, the 8 PM windo
 first tips, and once the 7 PM games tipped the windows were drawn again from the games left: a 7:30 window of the
 7:30 and 8 PM games posted at 7:05, those legs a second time, and the day's tickets with it. What these hold:
 
-  * at 6:05 PM both windows have posted: the 8 PM window's games still to post give their legs as built, each
+  * before then the 8 PM window says it posts with the 7 PM window's; at 6:05 PM both windows have posted: the 8 PM window's games still to post give their legs as built, each
     marked and its ticket saying it was picked before that game posted its own;
   * after the 7 PM tips no window is drawn again: the posted windows are the only ones, and no new one posts;
   * that holds in a league whose later windows wait for their own games (college basketball): no window is drawn
@@ -97,7 +97,10 @@ def _legs(e):
 def test_both_windows_post_before_the_first_tip():
     out = _out()
     for h, m in ((17, 0), (17, 45)):
-        assert not any(e.get("posted_at") for e in _build("nba", out, _et(h, m))), (h, m)
+        waiting = _build("nba", out, _et(h, m))
+        assert not any(e.get("posted_at") for e in waiting), (h, m)
+    note = _windows(waiting)["2030-12-17T01:00Z"]["post_note"]
+    assert note.startswith("These SGPX parlays post with the Mon 7:00 PM ET window's"), note
     w = _windows(_build("nba", out, _et(18, 5)))
     assert sorted(w) == ["2030-12-17T00:00Z", "2030-12-17T01:00Z"], sorted(w)
     late = w["2030-12-17T01:00Z"]
