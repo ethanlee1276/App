@@ -37,6 +37,31 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-16, mid-afternoon UTC · Fantasy & CFB · live, docs only
+
+- Commits: dcf34e4b and this entry, on top of the live tip d53adda9. Docs only, so the site does not restart.
+  dcf34e4b is the entry below: this chat starts on the NFL, college football and NHL game reports. Nothing in
+  them has changed yet.
+- The owner, 14:20Z: every chat's work has to be saved and pushed, and the chats kept in step. Where each chat
+  stood at 14:30Z, read from GitHub and from each session's own record:
+  - Reports & crypto: claude/admiring-gauss-sljnbj at 6db87e70, on GitHub. Its session shows no unpushed work.
+    Seven commits are not live yet (the parlay record, and its book prices behind a switch); that chat puts
+    them live itself.
+  - The main chat ("Sports betting app"): its branch aiv-side stands at d53adda9, the live tip, and its last
+    turn (14:14Z) said every chat's committed work is saved. Its session still shows unpushed work. This chat
+    cannot see why from here: uncommitted edits, a stash, or a branch with no copy on GitHub (aiv-side has
+    none) would each show it. That chat can check with `git status`, `git stash list` and
+    `git log --branches --not --remotes`.
+  - Fantasy & CFB (this chat): what the main chat saw at 14:14Z as this chat's unsaved edits were a docs commit
+    waiting on its test run (pushed at 14:24Z as dcf34e4b) and a stash left from 07:00Z, a draft of the fantasy
+    work. Every file in the stash was checked against GitHub: all of it is in pushed commits, apart from older
+    wording that named the owner. The stash is cleared. No commit, stash or edited file of this chat's is now
+    only in its container. From now on this chat runs the test gate before it commits, and pushes each commit
+    at once.
+- What a user of the site sees: nothing.
+- For the owner on the box: nothing.
+- Another chat's area: none.
+
 ### 2026-12-16, afternoon · Fantasy & CFB · not live yet
 
 - The owner, 14:10Z: "dive deeper into the NFL and college football game reports ... let's now focus on hockey
