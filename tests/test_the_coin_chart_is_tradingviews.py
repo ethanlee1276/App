@@ -556,6 +556,37 @@ def test_in_a_browser_latest_sits_left_of_a_wide_price_scale():
     assert not errors, errors
 
 
+def test_in_a_browser_latest_pressed_from_the_keyboard_leaves_the_focus_on_the_chart():
+    """Found by the review of 16 December: pressed from the keyboard, "Latest \u2192" hid itself once the chart was
+    back at the latest candle and the focus fell to the page's body (no focus ring, nothing for a screen reader to
+    say). It goes to the chart the button moved now: the chart's box takes focus, though it is not in the tab order."""
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    with sync_playwright() as pw:
+        browser, page, errors = _dragged_back_tiny_coin(pw, {"width": 1280, "height": 900})
+        try:
+            page.focus(".cx-latest")
+            page.keyboard.press("Enter")
+            page.wait_for_timeout(1500)
+            got = page.evaluate("""() => { const a = document.activeElement, box = document.querySelector("[data-cx-chart]");
+              const r = window.__cx.CX.chart.timeScale().getVisibleLogicalRange();
+              return { hidden: document.querySelector(".cx-latest").hidden, onChart: a === box, tag: a.tagName,
+                       tabindex: box.getAttribute("tabindex"), role: box.getAttribute("role"), label: box.getAttribute("aria-label"),
+                       to: r.to }; }""")
+        finally:
+            browser.close()
+    assert got["hidden"] is True and got["to"] >= 729, got
+    assert got["onChart"] is True and got["tabindex"] == "-1", got
+    assert got["role"] == "group" and got["label"] == "Tiny chart", got
+    assert not errors, errors
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for t in tests:

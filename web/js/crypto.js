@@ -2952,7 +2952,7 @@ function cxCoinHTML(d, c) {
     <div class="card cx-chart-card" id="cx-sec-chart">
       <div class="cx-chart-bar" data-cx-chart-bar>${cxChartBarHTML(c)}</div>
       <div class="cx-readout" data-cx-readout></div>
-      <div class="cx-chart" data-cx-chart><div class="cx-chart-wait">Loading the chart…</div></div>
+      <div class="cx-chart" data-cx-chart tabindex="-1" role="group" aria-label="${cxEsc(c.name)} chart"><div class="cx-chart-wait">Loading the chart…</div></div>
       <div class="cx-chart-note" data-cx-chart-note></div>
     </div>
     <div class="cx-coin-grid">
@@ -4265,7 +4265,12 @@ function cxDrawLwc(lwc, box, m, hooks = {}) {
   ts.subscribeSizeChange(place);
   ts.subscribeVisibleLogicalRangeChange((r) => {
     if (!r) return;
-    go.hidden = r.to >= n - 1.5;
+    const end = r.to >= n - 1.5;
+    // Pressed from the keyboard, the button hides once the chart is back at the latest candle: the focus goes to the
+    // chart it moved (its box takes focus, though not a place in the tab order), rather than falling to the page
+    // (found by the review of 16 December: it fell to the page's body, and a screen reader said nothing).
+    if (end && !go.hidden && document.activeElement === go) box.focus({ preventScroll: true });
+    go.hidden = end;
     if (!go.hidden) place();
     const a = Math.max(0, Math.min(n - 1, Math.round(r.from + 0.5)));
     const b = Math.max(a, Math.min(n - 1, Math.round(r.to - 0.5)));
