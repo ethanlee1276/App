@@ -1669,6 +1669,49 @@ cxDrawCompare(table, d).then(() => {
         return
     assert got == {"listening": True, "sized": 1}, got
 
+
+def test_a_search_coingecko_cannot_take_is_cleaned_or_not_promised():
+    """16 December 2026: a member's search with a "$" cashtag, brackets ("pepe (sol)"), an apostrophe, an accent or a
+    name in another script, with fewer than eight matches in the index, showed "Searching CoinGecko…" for good: the
+    lookup quietly declined to ask for anything outside letters, digits, spaces, dots and dashes. What it can take is
+    asked for ("$pepe" asks for "pepe"), and what leaves nothing to ask promises no search."""
+    got = _run("""
+(async () => {
+  const asked = [];
+  const realRemote = cxRemoteSearch;
+  cxRemoteSearch = (q) => { asked.push(q); };
+  CX.board = { coins: [] }; CX.tab = "all";
+  CX.index = { base: "", rows: [{ id: "bitcoin", sym: "BTC", name: "Bitcoin", rank: 1, price: 1, chg_24h: 0 }] };
+  const out = {};
+  for (const typed of ["$pepe", "pepe (sol)", "日本の猫"]) {
+    CX.q = typed; CX.remote = null;
+    out[typed] = cxMoreCoinsHTML([]);
+  }
+  out.asked = asked.slice();
+  CX.q = "$pepe";
+  CX.remote = { q: "pepe", got: { data: { coins: [{ id: "pepe", sym: "PEPE", name: "Pepe", rank: 30 }] } } };
+  out.answered = cxMoreCoinsHTML([]);
+  // The answer for the cleaned words redraws the list the "$pepe" search is on.
+  cxRemoteSearch = realRemote;
+  let redrawn = 0;
+  cxRedrawList = () => { redrawn += 1; };
+  cxLookup = async () => ({ data: { coins: [] } });
+  const realTimeout = setTimeout;
+  globalThis.setTimeout = (fn) => { fn(); return 0; };
+  cxRemoteSearch("pepe");
+  await new Promise((r) => realTimeout(r, 0));
+  out.redrawn = redrawn;
+  out.remoteQ = CX.remote && CX.remote.q;
+  console.log(JSON.stringify(out));
+})();""")
+    if not got:
+        return
+    assert got["asked"] == ["pepe", "pepe sol"], got["asked"]
+    assert "Searching CoinGecko" in got["$pepe"] and "Searching CoinGecko" in got["pepe (sol)"]
+    assert "Searching CoinGecko" not in got["日本の猫"], got["日本の猫"]
+    assert "Pepe" in got["answered"] and "Searching CoinGecko" not in got["answered"], got["answered"]
+    assert got["redrawn"] == 1 and got["remoteQ"] == "pepe", got
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

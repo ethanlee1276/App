@@ -1233,10 +1233,13 @@ function cxMoreCoinsHTML(rows) {
   const listed = new Set(((CX.board && CX.board.coins) || []).map((c) => c.id));
   const hits = CX.index.rows.filter((c) => !shown.has(c.id) && !listed.has(c.id)
     && ((c.name || "").toLowerCase().includes(q) || (c.sym || "").toLowerCase().startsWith(q))).slice(0, 20);
-  // Past the index, CoinGecko's own search (members'): every coin it lists, asked once the typing pauses.
+  // Past the index, CoinGecko's own search (members'): every coin it lists, asked once the typing pauses — for the
+  // words it can take (cxAskable), and only then said to be searching: a "$" or a bracket used to leave "Searching
+  // CoinGecko…" up for good, the lookup having quietly declined to ask.
   const member = !(CX.board && CX.board.locked && CX.board.locked.reads);
-  const remote = CX.remote && CX.remote.q === q ? CX.remote.got : null;
-  if (member && !remote && hits.length < 8) cxRemoteSearch(q);
+  const ask = cxAskable(q);
+  const remote = ask && CX.remote && CX.remote.q === ask ? CX.remote.got : null;
+  if (member && ask && !remote && hits.length < 8) cxRemoteSearch(ask);
   const seen = new Set([...shown, ...listed, ...hits.map((c) => c.id)]);
   const far = remote && remote.data ? (remote.data.coins || []).filter((c) => !seen.has(c.id)).slice(0, 15) : [];
   const row = (c, img, sub, right) => `<li><a class="cx-prow" href="#crypto/${encodeURIComponent(c.id)}">
@@ -1248,10 +1251,18 @@ function cxMoreCoinsHTML(rows) {
   const farRows = far.map((c) => row(c, c.img, `${c.rank ? `#${c.rank} · ` : ""}${cxEsc(c.sym)} · on CoinGecko`, "")).join("");
   const note = !member ? `<p class="cx-note">Members can look up any coin CoinGecko lists, past the top 2,500.</p>`
     : remote && remote.busy ? `<p class="cx-note">CoinGecko lookups are at their limit for this minute; try again shortly.</p>`
-    : !remote && hits.length < 8 ? `<p class="cx-note">Searching CoinGecko…</p>` : "";
+    : ask && !remote && hits.length < 8 ? `<p class="cx-note">Searching CoinGecko…</p>` : "";
   if (!near && !farRows && !note) return "";
   return `<div class="card cx-more-coins"><h3 class="cx-h3">More coins matching “${cxEsc(CX.q.trim())}”</h3>
     ${near || farRows ? `<ul class="cx-plist cx-plist-all">${near}${farRows}</ul>` : ""}${note}</div>`;
+}
+
+/* What CoinGecko's search is asked for a typed search: letters, digits, spaces, dots and dashes, 2 to 40 of them (the
+   server's own rule, engine/cryptolookup Q_RE), so "$pepe" asks for "pepe" and "pepe (sol)" for "pepe sol"; "" when
+   nothing it can take is left (a name in another script). */
+function cxAskable(typed) {
+  const q = String(typed || "").toLowerCase().replace(/[^a-z0-9 .\-]+/g, " ").replace(/\s+/g, " ").trim();
+  return q.length >= 2 && q.length <= 40 ? q : "";
 }
 
 /* CoinGecko's search for the typed words, once the typing has paused; the list redraws when it answers. */
@@ -1261,7 +1272,7 @@ function cxRemoteSearch(q) {
   CX.remoteTimer = setTimeout(async () => {
     const got = await cxLookup(`/api/crypto/search?q=${encodeURIComponent(q)}`);
     CX.remote = { q, got };
-    if (CX.q.trim().toLowerCase() === q) cxRedrawList();
+    if (cxAskable(CX.q) === q) cxRedrawList();
   }, 450);
 }
 
