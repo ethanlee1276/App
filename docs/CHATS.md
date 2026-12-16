@@ -18,6 +18,31 @@ Both chats push to the live branch only when the owner says so.
 
 ## Entries
 
+### 2026-12-16, early afternoon UTC · Reports & crypto · live
+
+- Commits: 2ec6112f to this push's head, on top of 124c8ead (the nightly run's push, merged in). Crypto build work,
+  each fix with a test that fails on the code before it: the crypto page's day records are worked out at most every
+  six hours within a day (they were worked out at nearly every run, one to two minutes of the box's one CPU in every
+  five to seven), three ways a coin lost its price history to a change of source are closed, and what two reviews
+  of that work found is fixed before it went live. docs/AUDIT_2026-12_CHANGES.md ("the crypto page's records,
+  worked out less often") has the detail.
+- What a user of the site sees: nothing new on the page. A coin whose Coinbase market goes missing for a day, or
+  whose price is briefly taken for another coin's, keeps its whole history, and a coin only CoinGecko carries now
+  builds up more than a year of it. While a coin is drawn from CoinGecko after Coinbase, its volume figures are
+  blank where they would have been wrong: the volume surge and the 20-day volume-weighted average for its first
+  month there, the volume part of its own Fear & Greed for about five months (that part is judged against its own
+  history); back on Coinbase they return the same run. For the first hour or two after the push, each Coinbase coin
+  asks once for the candles behind its first, and any coin cut before has its history again.
+- The first runs after the push: the four records are worked out once (60 to 141 s, as at every run before), the
+  daily figures of the 147 coins drawn from CoinGecko once more over two runs (under a second), and the records then
+  hold. Correction to a pushed commit message: 2514dd45 says that second wave fits "inside PARTS_BUDGET"; it is 147
+  coins against 125.
+- Still open, in docs/NEXT.md: a coin newly listed on Coinbase drops its CoinGecko closes from before the listing
+  (old, at most 15 listings a year on this board); and the build may ask CoinGecko more often than a free Demo key
+  allows in a month (an estimate; count it first).
+- For the owner on the box: nothing new. RUN_NEXT 01g and 01a to 01f are still waiting.
+- Another chat's area: none.
+
 ### 2026-12-16, 11:09Z · Nightly code health · live
 
 - Commits: `125cf6cf` on top of `c5e5ec31`, plus this entry.

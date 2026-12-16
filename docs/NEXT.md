@@ -112,17 +112,54 @@ droplet reaches it every day for college.
   back onto the droplet.
 * Two service stop/start pairs on 2026-08-16 at 16:15 and 16:33 were never
   explained. If they recur, find out what is restarting the live site.
-* Crypto (2026-12-16, from the review of the history fixes): a coin's
-  Coinbase page is its last 300 days (CB_MAX). A coin on CoinGecko longer
-  than that, back on Coinbase, keeps its old candles and the page with a
-  hole between them that nothing asks for; a coin only CoinGecko carried,
-  newly listed on Coinbase, drops its closes from before the page. Both
-  are rare today (CoinGecko files held at most a year until the history
-  fixes), and grow as CoinGecko files grow. The fix: keep those closes
-  and ask Coinbase once for the stretch behind the page. Keeping closes
-  inside a coin's last 1,000 days turns its high/low indicators off
-  (engine/cryptotech: `ohlc` needs every row of READ_DAYS), so do both
-  together, or make `ohlc` look at the rows each indicator reads.
+* Crypto (2026-12-16, from the reviews of the history fixes): two ways a
+  coin new to, or back on, Coinbase loses days. Neither is new with those
+  fixes. (1) A coin only CoinGecko carried, newly listed on Coinbase, keeps
+  only Coinbase's page and drops every close from before the listing, at
+  every listing of a board coin (15 of the board's 103 Coinbase coins hold
+  under a year of candles: at most 15 listings in the year, fewer for the
+  coins that are new themselves), and has no technical read or mood until
+  its candles fill their windows. Coinbase has nothing earlier to ask for,
+  so the fix is to keep those closes when the page is not full (fewer than
+  CB_MAX - 1 rows). (2) A coin on CoinGecko longer than CB_MAX (300) days, back on
+  Coinbase, keeps its old candles and the page with a hole between them
+  that nothing asks for: ask Coinbase once for that stretch. Closes kept
+  inside a coin's last 1,000 days turn its high/low indicators off
+  (engine/cryptotech: `ohlc` needs every row of READ_DAYS), so make `ohlc`
+  look at the rows each indicator reads in the same change.
+* Crypto (2026-12-16): another coin's Coinbase market of the same ticker
+  is still taken at a coin's very first ask, when the coin has no file to
+  set it against, and read as the coin's until the two prices part by more
+  than a tenth; since today the coin's next CoinGecko answer then replaces
+  it. The review's suggestion: before a coin with no file takes a page,
+  set the page's last complete days against the list row's seven-day
+  sparkline at each midnight (_same_coin). Coinbase's close and
+  CoinGecko's price at the same midnight agreed within 4.7% on all 721
+  live coin-days the review measured, so no coin of today's would be set
+  aside.
+* Crypto (2026-12-16, from a review; an estimate, not a count): the build
+  may ask CoinGecko about 490 to 545 times a day (15,000 to 16,500 a
+  month), from the code's cache lifetimes and the runs' spacing: the list,
+  totals and trending about 165 to 216, two closes a day for each of the
+  147 coins drawn from CoinGecko (294), 24 categories, 9 index pages, and
+  members' lookups on top. CoinGecko's free Demo plan allows 10,000 a
+  month (CoinGecko's pricing, 16 December 2026). If the box sends a Demo
+  key (QB_COINGECKO_KEY without QB_COINGECKO_PLAN=pro), that runs out
+  before the month does, and a refused ask serves the list's last copy,
+  whose old prices set Coinbase markets aside. None of it is new with the
+  history fixes. Count first (the key's usage on CoinGecko's dashboard),
+  then cut where it costs least: a coin's closes once a day rather than
+  twice saves about 147 a day; the list every 15 minutes rather than 10,
+  about 35 to 48.
+* Crypto (2026-12-16): a coin drawn from CoinGecko after Coinbase reads
+  its volumes from CoinGecko's closes only (crypto_build._one_volume: the
+  two sources count volume in different units), so its volume surge and
+  20-day volume-weighted average are blank for its first month there and
+  its mood's volume part for about five months. CoinGecko's answer carries
+  a year of volumes, the days the file keeps as candles included, and
+  _gecko_rows drops them. Keeping them beside the candles (not in the
+  candles' own volume field, which must stay Coinbase's for a coin that
+  moves back) would close the gap at once.
 
 ### Three found while fixing the props build — ALL FIXED 2026-08-20
 
