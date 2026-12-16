@@ -74,6 +74,15 @@ from never carries one), and the record files them in the report book under thei
 Record shows them beside the legs. It changes which bets post, so it waits for the owner's yes: `QB_VALUE_PICK=on`.
 Tests: tests/test_a_report_names_its_games_value_picks.py.
 
+Added 16 December, evening: the owner said yes ("Turn on the value picks as long as the game reports don't change and
+the roi or rate the picks hit goes down"), and they are on, with one change from the above: a value pick is no report
+bet, so the record does not file it with the report's picks. It is not on Report Picks, not in the report book and in
+no count of a report's picks, whose record is as it was; it stays an Edge pick, in the Edge book. A whole NFL report
+built with them on and with them off has the same picks, bets, parlays and tickets; the card gains the value block,
+and the page its words (tests/test_a_report_names_its_games_value_picks.py). A review before they went on found a
+value pick could go against the report's read on the same player; none does now (ONE VERDICT A PLAYER: a breakout
+candidate gets no under). Off: `sudo ./deploy/setenv.sh QB_VALUE_PICK off`, then `sudo systemctl restart qellys`.
+
 ## 4. Hockey: the Red-priced picks
 
 Hockey's picks carry a price grade (engine/pricegrade): Red where the price's break-even sits more than 2 points over
@@ -134,3 +143,17 @@ change.
   our college chances forecast no better than the price (Brier 0.2393 against the de-vigged price's 0.2391).
 - Dropping a league's losing markets: the NFL's November losers won in December (receptions overs went from -12.6%
   to +11.0% across every book), so the rule cost 0.48u out of sample.
+
+## 8. The price now (added 16 December, evening)
+
+The owner, with the Parlays page beside a book's screen: "We state 1 line the books offer the other so we need to be
+showing the updated book prices. We will take the picks at the price we get them then never remove the picks and just
+update the prices for the user." A posted pick or parlay leg keeps the price it posted at, which the record grades. Each
+build it also carries the best price a book in the latest pull lists at its own number and side (FanDuel's or
+DraftKings' first, else another book a reader can bet, never a sharp book), and the game report and the Parlays page
+show that price first, with the posted one beside it. Where no book lists its number any more, the page says so and
+names the nearest number a book has. Once its game is under way it shows the posted price only: a book's price then is
+an in-game one. Code: gameparlays.price_now and price_legs, sgpx._now_off_under_way, gamereport.price_card_now, and the
+pages (web/js/report.js, web/js/bestparlays.js). Tests: tests/test_a_posted_legs_price_is_the_books_price_now.py,
+tests/test_a_posted_picks_price_is_the_books_price_now.py and
+tests/test_a_posted_pick_shows_the_books_price_now_on_the_page.py.
