@@ -56,10 +56,10 @@ report that college basketball gets no picks (section 3's last two lists).
    120 settled on 9 December, 2 won; it would make the Pick of the Day a player prop from the one board, so its card,
    lock and page change with it), and S5, tackles plus assists on the count's shape (0 of 1,000 settled; the refit
    runs on the box).
-   *Added 16 December 2026:* S1's switch is now written ahead of its test, switched off (engine/likelypotd,
-   `potd.build_likely`, and the cards' "our chance" line; commits 164ad110, dfec5b7b, d75865ab). It switches itself
-   on when the test passes, or earlier if the owner says so. Its verdict is not on the heartbeat;
-   `homecheck.py shadow` prints it.
+   *Added 16 December 2026:* S1 is the Pick of the Day in every league but the fight card from that evening, at the
+   owner's word, ahead of its test (engine/likelypotd, `potd.build_likely`, the cards' "our chance" line, the
+   journal's own grade "Likely Pick of the Day"). The test still reads, as description; `homecheck.py shadow` prints
+   it.
 4. **Approved, not built today:** the prediction markets' player props (a listing read, Kalshi's developer agreement
    read whole first); the NBA's referee crews (after `crews` in 00w says yes); idea 2's What-if Sim on the box's idle
    lane (NBA first), whose first number is now a box read (`homecheck.py sits`, 00w step 1130: what the close does
