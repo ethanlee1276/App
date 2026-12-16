@@ -1866,8 +1866,8 @@ fails on the code before it:
 The owner, with a picture of Coinbase's home screen beside one of this page: the Crypto page should open the way that
 app does (the balance, how it moved, a chart of it), with charts like TradingView's that drag back through a coin's
 history with the dates along the bottom, "not just one static view". This push does the charts and the top of the
-Markets tab. A read-only Coinbase link comes next, built switched off, because it needs the owner to register an app
-with Coinbase first.
+Markets tab, and the coin chart's day and week in candles. A read-only Coinbase link comes next, built switched off,
+because it needs the owner to register an app with Coinbase first.
 
 * **Your crypto, at the top of the Markets tab** (web/js/crypto.js cxHomeHTML, cxHomeCoins; ad006361). The balance
   adds the holdings typed into this browser and, for members, the wallets read from the chain: one line per coin of
@@ -1919,9 +1919,27 @@ with Coinbase first.
 * **Compare is TradingView's too** (cxDrawCompare): a line per coin in its slot's colour, a log scale on the weekly
   span, and a line over the chart with the date and each coin's value under the pointer (the last values at rest). It
   sizes itself to its box rather than listening to the window.
+* **The day and the week in candles** (crypto_build.py refresh_hourly and engine/sources/coins.py fetch_cb_hourly,
+  384fed84; web/js/crypto.js cxHourCandles, cxSeries and cxChartModel, 406ba2d6; the Guide, fea97117). The owner, with
+  pictures of the day and week charts beside the month's: "the week and day charts should look how the month charts
+  look with the nice candles and not just straight lines". The day and the week were CoinGecko's seven-day line, a
+  price an hour with no open, high or low, and the page never invents those. The builder now asks Coinbase for each
+  listed coin's hourly candles, one request for the last 300 hours, every half hour, stalest first and the larger coin
+  first among equals. Measured on the live files of 16 December, 10 of 18 sampled coins are drawn from Coinbase, about
+  140 of the 250: about 23 requests a run, under a budget of 30 and 30 seconds, beside the daily candles' 25. Only a
+  coin whose daily candles come from Coinbase is asked, with the same market; an hour whose close is not within 10% of
+  the list's price is kept out; a refusal is asked again in a quarter of an hour. The file keeps two weeks, so the
+  200-hour average covers the whole week, and ships nothing once its candles are three hours old. On the page 1D opens
+  on the last 24 candles and 1W on the last 168, in the reader's own time, with two weeks to drag back through. The
+  moving averages, Hull, Bollinger, volume, RSI and MACD are worked out over the hours and named so (MA 20H); the
+  200-week average, the power law, the range ahead and the read's calls stay on 1M and longer, and the note under the
+  chart says which is which and when the candles were fetched. The night the clocks go back, the repeated hour is one
+  candle, the first hour's open and the second's close. A coin Coinbase does not list keeps CoinGecko's line there.
 * **Fixed before this push:** the balance's leading and the intro's measure take the site's tokens (8be45161;
   tests/test_measure.py failed on ad006361); the Guide's chart help no longer tells the reader to drag a zoom bar that
-  went with ECharts (ac96c964; test_the_guide_describes_the_chart_the_reader_has fails on f555a1c5).
+  went with ECharts (ac96c964; test_the_guide_describes_the_chart_the_reader_has fails on f555a1c5); "Latest →" is a
+  tint without a border, as every pill on the site is (238bc71b; the full gate on d2f20f43 failed
+  tests/test_no_hard_lines.py on it).
 * **Fixed after a review, before this push.** On 16 December one reviewer read the top of the Markets tab and a second
   tried to refute each finding; all fourteen held. Thirteen are fixed, one commit and one test each (two of them share
   a commit), and each test fails on the commit before its fix and passes on Python 3.9:
@@ -1965,3 +1983,11 @@ against the $0.06 wick, and holds a finger on the chart with touch, then swipes)
 tests/test_the_crypto_page_draws_every_report.py (37 tests, rewritten for the chart's model). On the code before
 (8be45161) the rewritten tests fail (cxChartModel is not defined) and so does the browser test; with the floor taken
 out, the log test and the browser test fail (the scale's low is $0.06). Both files pass on Python 3.9.
+
+Tests for the day and the week: tests/test_the_day_and_week_are_coinbases_hourly_candles.py (5 tests: the hourly
+reading, who is asked and when, a refusal and a price that disagrees, the store's two weeks and its staleness, one build
+shipping the hours) and tests/test_the_coin_charts_day_and_week_are_drawn_in_candles.py (5 tests: the reader's clock
+and the night the clocks go back, the span's window and the hours' indicators, the note and the panes, the Guide, and
+in a browser 1D and 1W as TradingView's candles, dragged back to "Latest →"). Every test fails on the code before it.
+Each rule also fails its test when it alone is taken out: the price check, the staleness, the daily source, the
+shipping, the repeated hour, the daily overlays, the window. Both files pass on Python 3.9.
