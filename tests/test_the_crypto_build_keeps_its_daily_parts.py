@@ -365,7 +365,8 @@ class _Spy:
                                                                       _btc=newest(btc))),
             (B.MD, "record", "mood", lambda coins, *a, **k: {c: newest(r) for c, r in coins.items()}),
             (B.MM, "record", "momentum", lambda coins, *a, **k: {c: newest(r) for c, r in coins.items()}),
-            (B.Y, "altseason", "market", lambda moves, btc_move, *a, **k: {"btc_move": btc_move}),
+            (B.Y, "altseason", "market", lambda moves, btc_move, *a, **k: {"btc_move": btc_move,
+                                                                            "moves": dict(moves)}),
         ]
         for mod, name, label, pick in spies:
             fn = getattr(mod, name)
@@ -409,7 +410,12 @@ def test_the_lists_momentum_and_the_days_records_read_real_closes_after_midnight
         snap[cid] = [list(r) for r in rows]
         snap[cid][-1][4] *= 1.04 if i % 2 else 1 / 1.04
     stores = {cid: {"rows": rows, "at": midnight - 1800} for cid, rows in snap.items()}
+    # One coin's candles came in at 00:02, with D's real close: its own reads take D, and the records still stop at
+    # D - 1 with every other coin's.
+    stores["c00"] = {"rows": full["c00"], "at": midnight + 120}
+    newest = {cid: -1 if cid == "c00" else -2 for cid in ids}
     three_weeks = lambda rows, k: round((rows[k][4] / rows[k - 21][4] - 1) * 100, 2)
+    ninety = lambda rows, k: rows[k][4] / rows[k - B.Y.ALT_DAYS][4] - 1
     with _State(), _Spy() as spy:
         now = midnight + 300                                        # 00:05: no candles fetched since 23:30
         B.record_for(stores, kinds, now)
@@ -423,10 +429,11 @@ def test_the_lists_momentum_and_the_days_records_read_real_closes_after_midnight
             assert len(spy.seen[label]) == 1 and set(spy.seen[label][0].values()) == {d - DAY}, label
         assert spy.seen["tables"][0]["_btc"] == d - DAY
         # The list's momentum and the market: each coin's newest closed day, D - 1, not 23:30's price.
-        assert {cid: r["r"] for cid, r in got["ranks"].items()} == {cid: three_weeks(full[cid], -2) for cid in ids}
-        btc = full["bitcoin"][:-1]
+        assert {cid: r["r"] for cid, r in got["ranks"].items()} == {cid: three_weeks(full[cid], newest[cid])
+                                                                    for cid in ids}
         assert market["btc_up"] is True
-        assert spy.seen["market"][-1]["btc_move"] == btc[-1][4] / btc[-1 - B.Y.ALT_DAYS][4] - 1
+        assert spy.seen["market"][-1]["btc_move"] == ninety(full["bitcoin"], -2)
+        assert spy.seen["market"][-1]["moves"] == {cid: ninety(full[cid], newest[cid]) for cid in ids[1:]}
         # 00:20: the candles come in with D's real close. The list's momentum moves to it at once; the records
         # are not worked out again that day.
         stamp = (B.STATE_DIR / "momentum.json").stat().st_mtime_ns
