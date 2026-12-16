@@ -21314,6 +21314,9 @@ function ffTradesHTML(d) {
           <button class="btn ghost" data-logtrade="${i}"
             data-trade="${escapeHtml(JSON.stringify(t))}">Log as sent</button>
         </div>`).join("")
+        : sum.closed_after_week ? `<p class="rank-help">Your league\u2019s trade deadline
+           was Week ${escapeHtml(String(sum.closed_after_week))}, so no trades are
+           suggested.</p>`
         : `<p class="rank-help">No trade improves both starting lineups right
            now. That is a real answer \u2014 a deal that only helps you is a
            request, not a trade.</p>`}

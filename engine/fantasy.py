@@ -76,12 +76,33 @@ def _weekly(conn, season: int) -> dict:
         wk = r["period"]
         p = players.setdefault(r["player"], {"team": r["team"],
                                              "position": r["position"],
-                                             "weeks": {}})
-        p["team"] = r["team"] or p["team"]
+                                             "weeks": {}, "_team_wk": ""})
+        # HIS TEAM IS HIS LATEST GAME'S (2026-12-15). The rows come in no
+        # order, so "the last row read" was any week's team, and a man traded
+        # in October could be filed under the club he left.
+        if r["team"] and str(wk) >= p["_team_wk"]:
+            p["team"], p["_team_wk"] = r["team"], str(wk)
         p["weeks"].setdefault(wk, {})[r["market"]] = float(r["value"])
         t = teams.setdefault((r["team"], wk), {})
         t[r["market"]] = t.get(r["market"], 0.0) + float(r["value"])
     return {"players": players, "teams": teams}
+
+
+def club_last_week(data: dict) -> dict:
+    """{club: the latest week it has a game logged}, from `_weekly`'s rows."""
+    out: dict = {}
+    for team, wk in data["teams"]:
+        if team and str(wk) > out.get(team, ""):
+            out[team] = str(wk)
+    return out
+
+
+def _int_week(period) -> int | None:
+    """"014" → 14; None when the period is not a week number."""
+    try:
+        return int(str(period))
+    except (TypeError, ValueError):
+        return None
 
 
 def _share(part: float, whole: float) -> float | None:
@@ -189,10 +210,20 @@ def usage_board(conn, season: int, limit: int = BOARD_LIMIT) -> list[dict]:
     data = _weekly(conn, season)
     pbp = _pbp_weekly(conn, season)
     floor = week_floor(data)
+    club_last = club_last_week(data)
     out = []
     for player, p in data["players"].items():
         weeks = sorted(p["weeks"])
         if len(weeks) < floor:
+            continue
+        # ONLY MEN WHO PLAYED THEIR TEAM'S LATEST GAME (2026-12-15). "Last
+        # week's share" was his own last game's, however long ago: the
+        # fantasy audit found 17 of the 60 rows belonging to men whose team
+        # had played Week 14 without them, Tyquan Thornton (last game Week
+        # 4) among the risers and Terry McLaurin (Week 6) named heir to a
+        # job twice. This board feeds the risers, the heirs, the streamers
+        # and the waiver watch, so it is filtered here, once.
+        if weeks[-1] < club_last.get(p["team"], ""):
             continue
         share_key = "carries" if p["position"] == "RB" else "targets"
 
@@ -226,6 +257,7 @@ def usage_board(conn, season: int, limit: int = BOARD_LIMIT) -> list[dict]:
             "rz_pg": round(sum(rz_vals) / len(rz_vals), 1) if rz_vals else None,
             "rz_label": "i5 car/g" if rz_key == "i5_car" else "RZ tgt/g",
             "weeks": len(weeks),
+            "last_week": _int_week(weeks[-1]),
         })
     # Real usage first, biggest movement on top of it.
     out.sort(key=lambda r: (-abs(r["delta"]), -r["season"]))

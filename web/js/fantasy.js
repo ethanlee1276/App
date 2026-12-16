@@ -293,6 +293,7 @@ async function renderFantasy() {
       The delta column is the money — a riser at 42% beats a flat 60%.</div>
     <div class="section-title">Usage movers
       <span class="sub">— season vs 4-week vs last week, biggest role changes first</span></div>
+    ${ffThroughHTML(d)}
     ${d.weeks_in && d.weeks_in < 4 ? `<div class="ls-note">${d.weeks_in === 1
         ? "One week in: every share is one game’s volume, so nothing here is a role yet."
         : `${d.weeks_in} weeks in: shares are ${d.weeks_in} games of volume; the four-week trend fills in from Week 4.`}</div>` : ""}
@@ -376,7 +377,7 @@ async function renderFantasy() {
      _ffUsage],
     ["waivers", "Waivers & starts",
      "who to pick up and stream",
-     waiverBoardHTML(d.waivers) + streamerHTML(d.streamers)
+     ffThroughHTML(d) + waiverBoardHTML(d.waivers) + streamerHTML(d.streamers)
      + waiverPulseHTML(d.trending)],
     ["trade", "Trade targets",
      "buy low, sell high",
@@ -683,6 +684,17 @@ function waiverRowHTML(r) {
   return ffRow({ player: r.player, team: r.team, position: r.position, headshot: r.headshot,
                  meta: nflName(r.team), why: r.why, bar: ffShareBar(r.share, before),
                  num: pct0Or(r.share), unit: "share", tone: (r.delta || 0) > 0 ? "pos" : "" });
+}
+
+/* WHICH WEEK THESE PANELS ARE ABOUT (2026-12-15). The usage, waiver and
+   streamer panels carried no week, and their only stamp was the build
+   time, which moves every fifteen minutes whether or not a game was added
+   (fantasy audit). `usage_through_week` is the last week of games read. */
+function ffThroughHTML(d) {
+  const wk = (d || {}).usage_through_week;
+  if (!wk) return "";
+  return `<div class="ls-note">Games through Week ${escapeHtml(String(wk))}. A player who missed
+    his team’s latest game is left off these lists until he plays again.</div>`;
 }
 
 function waiverBoardHTML(w) {
@@ -4606,7 +4618,11 @@ async function renderSleeperZone(d, errMsg) {
   zone.innerHTML = `<p class="loading">Syncing ${escapeHtml(username)}'s Sleeper leagues…</p>`;
   try {
     const user = await sleeperGet(`user/${encodeURIComponent(username)}`);
-    if (!user || !user.user_id) throw new Error(`No Sleeper user named “${username}”`);
+    if (!user || !user.user_id) {
+      const gone = new Error(`No Sleeper user named “${username}”`);
+      gone.noSuchUser = true;
+      throw gone;
+    }
     let seasonTried = new Date().getFullYear();
     let leagues = await sleeperGet(`user/${user.user_id}/leagues/nfl/${seasonTried}`) || [];
     if (!leagues.length) {
@@ -4631,8 +4647,22 @@ async function renderSleeperZone(d, errMsg) {
     // slots, which only exist once a league is chosen.
     renderLeagueDesk(leagueId, user.user_id);
   } catch (e) {
-    localStorage.removeItem("ff_user");
-    renderSleeperZone(d, String(e.message || e));
+    /* ONLY A USERNAME SLEEPER SAYS DOES NOT EXIST UNLINKS (2026-12-15).
+       Every error used to clear the link, so one 502 from Sleeper ("Sleeper
+       did not answer. Try again in a minute.") unlinked the league and the
+       next visit opened on the generic week room (fantasy audit). A slow or
+       failing Sleeper, an empty season or a drawing error keeps the link. */
+    if (e && e.noSuchUser) {
+      localStorage.removeItem("ff_user");
+      renderSleeperZone(d, String(e.message || e));
+      return;
+    }
+    zone.innerHTML = `<div class="card" style="margin-bottom:16px">
+      <div class="card-head"><div><div class="player">Sleeper didn’t load</div>
+        <div class="subtitle">Your league is still linked. Reload the page in a minute
+          to try again.</div></div></div>
+      <div class="warning" style="margin-top:10px">${icon('warn')} ${escapeHtml(String(e.message || e))}</div>
+    </div>`;
   }
 }
 

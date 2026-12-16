@@ -111,6 +111,13 @@ def vacancies(injuries: list[dict], usage: list[dict],
     for u in usage or []:
         key = (team_key(u.get("team")), str(u.get("position") or "").upper())
         by_team.setdefault(key, []).append(u)
+    # AN HEIR WHO IS HIMSELF OUT INHERITS NOTHING (2026-12-15): the fantasy
+    # audit found a WAS receiver with no game since Week 6 named heir twice.
+    # The usage board now carries only men who played their team's latest
+    # game; this drops the ones the injury report has ruled out since.
+    out_now = {(team_key(i.get("team")), str(i.get("player") or ""))
+               for i in injuries or [] if _norm_status(i.get("status")) in VACATING}
+    seen: dict = {}
     for inj in injuries or []:
         status = _norm_status(inj.get("status"))
         pos = str(inj.get("position") or "").upper()
@@ -121,21 +128,42 @@ def vacancies(injuries: list[dict], usage: list[dict],
         # see team_key for why the naive match silently found nothing.
         mates = by_team.get((team_key(inj.get("team")), pos), [])
         for m in mates:
-            if str(m.get("player") or "") == hurt:
+            name = str(m.get("player") or "")
+            if name == hurt or (team_key(m.get("team")), name) in out_now:
                 continue
-            out.append({
+            # ONE ROW PER HEIR: a man next in line behind two hurt teammates
+            # is one pickup, and the second name joins the first.
+            if (team_key(m.get("team")), name) in seen:
+                row = seen[(team_key(m.get("team")), name)]
+                row.setdefault("hurt_also", []).append(hurt)
+                names = [row["hurt"]] + row["hurt_also"]
+                row["why"] = (f"{', '.join(names[:-1])} and {names[-1]} are out — that "
+                              f"{pos} work has to go somewhere, and this player already "
+                              f"holds {(row.get('share') or 0):.0%} of it")
+                continue
+            # HIS SHARE ON ONE BASIS (2026-12-15): the bar draws "before" as
+            # share minus delta, and delta is his last game against his four
+            # before it. With the SEASON share in `share` the two mixed, and
+            # the bar showed a "before" no week ever had (0% for a back who
+            # went from 8% to 63%). So `share` is his last game's, and
+            # `share_season` keeps the season's.
+            now = m.get("last") if m.get("last") is not None else m.get("season")
+            row = {
                 "player": m.get("player"), "team": m.get("team"),
                 "position": pos, "kind": "vacancy",
                 # Who vacated it, by name and status, so a page can group
                 # the heirs under the man who went down (the injuries
                 # page does, since 2026-09-05).
                 "hurt": hurt, "hurt_status": status.title(),
-                "share": m.get("season"), "delta": m.get("delta"),
+                "share": now, "delta": m.get("delta") if m.get("last") is not None else 0.0,
+                "share_season": m.get("season"), "last_week": m.get("last_week"),
                 "fp_pg": m.get("fp_pg"), "headshot": m.get("headshot", ""),
                 "why": f"{hurt} is {status.title()} — that {pos} work has to "
                        f"go somewhere, and this player already holds "
-                       f"{(m.get('season') or 0):.0%} of it",
-            })
+                       f"{(now or 0):.0%} of it",
+            }
+            seen[(team_key(m.get("team")), name)] = row
+            out.append(row)
     # The man already second in line inherits the job, so the share he
     # HOLDS ranks this list, not the size of the name that vacated it.
     out.sort(key=lambda r: -(r.get("share") or 0))

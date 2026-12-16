@@ -2803,11 +2803,13 @@ class Handler(BaseHTTPRequestHandler):
         from engine import dstproj, fantasyweek
         week_doc, week_meta = self._fantasy_week()
         league_names = [r["player"] for rows in by_roster.values() for r in rows]
-        means = (fantasyweek.with_week(season_means, week_doc, league_names, teams=team_of,
-                                       statuses=status_of,
-                                       dst_scoring=dstproj.scoring_from_sleeper(
-                                           league.get("scoring_settings")))
-                 if week_doc else season_means)
+        # Called with or without a week file: the league's own injury
+        # statuses and the games a man has missed stand either way
+        # (fantasyweek.with_week; fantasy audit, 2026-12-15).
+        means = fantasyweek.with_week(season_means, week_doc, league_names, teams=team_of,
+                                      statuses=status_of,
+                                      dst_scoring=dstproj.scoring_from_sleeper(
+                                          league.get("scoring_settings")))
 
         scoring = league.get("scoring_settings") or {}
         slots = fantasy_lineup.starting_slots(league.get("roster_positions"))
@@ -2821,11 +2823,20 @@ class Handler(BaseHTTPRequestHandler):
             "free_agents": (fantasyweek.free_agents(week_doc, league_names)
                             if week_doc else {}),
         }
-        # The Live tab's ask (live_only) builds no trades.
-        trades = (fantasy_trade.generate(mine, rivals, slots, scoring, season_means)
+        # The Live tab's ask (live_only) builds no trades. Nor does a league
+        # past its trade deadline, and a man out for weeks (IR, PUP, a
+        # suspension) is worth nothing to a trade (fantasy audit, 2026-12-15).
+        lset = league.get("settings") or {}
+        closed = fantasy_trade.deadline_passed(lset.get("leg"), lset.get("trade_deadline"))
+        trades = (fantasy_trade.generate(mine, rivals, slots, scoring, season_means,
+                                         statuses=status_of)
                   if mine and rivals else []) if not live_only else []
+        if closed:
+            trades = []
         out["trades"] = trades[:12]
         out["trade_summary"] = fantasy_trade.summary(trades)
+        if closed:
+            out["trade_summary"]["closed_after_week"] = closed
 
         # EVERY ROSTER IN THE LEAGUE, PUBLISHED. Ethan, 2026-09-10: "I
         # wanna be able too link accounts and leagues and see all the
@@ -2997,9 +3008,14 @@ class Handler(BaseHTTPRequestHandler):
         week_doc, week_meta = self._fantasy_week()
         league_names = [r["player"] for r in mine] + [r["player"] for rows in rosters.values()
                                                       for r in rows]
-        means = (fantasyweek.with_week(season_means, week_doc, league_names)
-                 if week_doc else season_means)
-        trades = (fantasy_trade.generate(mine, rosters, slots, scoring, season_means)
+        # ESPN's own injury statuses (OUT, INJURY_RESERVE, QUESTIONABLE),
+        # applied with or without a week file; never passed before 2026-12-15.
+        statuses = {r["player"]: r["status"] for r in mine if r.get("status")}
+        statuses.update({r["player"]: r["status"] for rows in rosters.values() for r in rows
+                         if r.get("status")})
+        means = fantasyweek.with_week(season_means, week_doc, league_names, statuses=statuses)
+        trades = (fantasy_trade.generate(mine, rosters, slots, scoring, season_means,
+                                         statuses=statuses)
                   if mine and rosters else [])
         out = {
             "platform": "espn", "league": lg.get("name"),
@@ -3025,7 +3041,7 @@ class Handler(BaseHTTPRequestHandler):
         out["teams"] = _ff_team_rows(rosters, mine, mine_label)
         self._desk_extras(out, mine=mine, slots=slots, scoring=scoring, means=means,
                           season_means=season_means, week_doc=week_doc, league_names=league_names,
-                          trades=trades)
+                          statuses=statuses, trades=trades)
         self._send(200, json.dumps(out).encode(), ".json")
 
     # --- accounts: email and password, ours ---------------------------------
@@ -6762,9 +6778,14 @@ class Handler(BaseHTTPRequestHandler):
         week_doc, week_meta = self._fantasy_week()
         league_names = [r["player"] for r in mine] + [r["player"] for rows in rosters.values()
                                                       for r in rows]
-        means = (fantasyweek.with_week(season_means, week_doc, league_names)
-                 if week_doc else season_means)
-        trades = (fantasy_trade.generate(mine, rosters, slots, scoring, season_means)
+        # Yahoo's own injury statuses (O, IR, PUP-R, Q), applied with or
+        # without a week file; never passed before 2026-12-15.
+        statuses = {r["player"]: r["status"] for r in mine if r.get("status")}
+        statuses.update({r["player"]: r["status"] for rows in rosters.values() for r in rows
+                         if r.get("status")})
+        means = fantasyweek.with_week(season_means, week_doc, league_names, statuses=statuses)
+        trades = (fantasy_trade.generate(mine, rosters, slots, scoring, season_means,
+                                         statuses=statuses)
                   if mine and rosters else [])
         out = {
             "platform": "yahoo", "league": lg.get("name"),
@@ -6787,7 +6808,7 @@ class Handler(BaseHTTPRequestHandler):
         }
         self._desk_extras(out, mine=mine, slots=slots, scoring=scoring, means=means,
                           season_means=season_means, week_doc=week_doc, league_names=league_names,
-                          trades=trades)
+                          statuses=statuses, trades=trades)
         self._send(200, json.dumps(out).encode(), ".json")
 
     # --- Yahoo's connection, which is the only credential this app holds ----

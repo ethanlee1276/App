@@ -531,7 +531,16 @@ def parse_rosters(payload: dict) -> dict:
                    or find_first(p, "primary_position") or "")
             pos = str(pos).upper().split(",")[0].strip()
             if full and pos in ("QB", "RB", "WR", "TE", "K", "DEF"):
-                rows.append({"player": str(full), "position": pos})
+                row = {"player": str(full), "position": pos}
+                # HIS INJURY STATUS ON YAHOO ("O", "IR", "PUP-R", "Q"), for
+                # the desk's week (fantasyweek.is_out); dropped before
+                # 2026-12-15.
+                status = p.get("status") if isinstance(p, dict) else None
+                if status is None:
+                    status = find_first(p, "status")
+                if isinstance(status, str) and status.strip():
+                    row["status"] = status.strip()
+                rows.append(row)
         # A team dict appears more than once across a nested payload; the
         # richest copy wins rather than the first, or a roster read from a
         # summary block would overwrite the real one with nothing.

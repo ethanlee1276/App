@@ -254,6 +254,7 @@
     return `
       <div class="section-title">Week ${escapeHtml(String(w.week || ""))} in fantasy points
         <span class="sub">— every player on the NFL board, PPR, at the chance each plays</span></div>
+      ${builtLine(w)}
       ${w.locked && w.locked["players[].fields"] ? `<p class="rank-help">${icon("lock", 12)} Members also see each
         player’s stat line, touchdown chance and game script, and the reasons behind the number —
         <a href="#paywall">the plans</a>.</p>` : ""}
@@ -1012,6 +1013,21 @@
     return listed(nightCurrent(docs).map((d) => word[d.sport])).replace(" and ", " & ") + " tonight";
   }
 
+  /* HOW OLD THIS WEEK'S NUMBERS ARE (2026-12-15). The file is rewritten by
+     each NFL build; when a build fails the last one stays up, and the room
+     served it as this week's with no age shown (fantasy audit). Past a day
+     old it says what that means. */
+  function builtLine(w) {
+    const t = Date.parse((w || {}).built_at || "");
+    if (!Number.isFinite(t)) return "";
+    const h = (Date.now() - t) / 3600000;
+    if (h < 0) return "";
+    const ago = h < 1.5 ? `${Math.max(1, Math.round(h * 60))} min ago`
+      : h < 48 ? `${Math.round(h)} hours ago` : `${Math.round(h / 24)} days ago`;
+    return `<p class="rank-help">Projections built ${ago}${h > 24
+      ? " — injury news since then is not in them" : ""}.</p>`;
+  }
+
   /* What the desk's lineup was scored on, said once under it. */
   function basis(d) {
     const pw = (d || {}).projection_week || {};
@@ -1033,6 +1049,20 @@
   function seat(wk) {
     if (!wk || wk.season_average) return { chips: "", vs: "", why: "" };
     if (wk.bye) return { chips: `<span class="hd-chip bad">bye</span>`, vs: "on a bye", why: "" };
+    /* NOT IN HIS TEAM'S LAST GAME(S), and not on this week's board
+       (engine/fantasyweek.ABSENT_SHARE, 2026-12-15): counted at what such
+       players scored the next week, not at his full average. */
+    if (wk.absent) {
+      const n = wk.missed || 1;
+      const pct = Math.round((wk.play || 0) * 100);
+      const word = n === 1 ? "missed his team’s last game" : `missed his team’s last ${n} games`;
+      return {
+        chips: `<span class="hd-chip warn" title="${escapeAttr(`Players in his spot played ${pct}% of the time the next week (2023-25).`)}">${
+          escapeHtml(wk.status ? `${wk.status} · ` : "")}${n === 1 ? "missed last game" : `missed ${n} games`} · ${pct}% to play</span>`,
+        vs: "",
+        why: `He ${word}, so he counts at ${escapeHtml(String(wk.expected))} points: what players who had missed as much scored the next week.`,
+      };
+    }
     if (wk.play === 0 && wk.status) {
       return { chips: `<span class="hd-chip bad">${escapeHtml(wk.status)}</span>`, vs: "", why: "" };
     }

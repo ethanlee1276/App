@@ -115,14 +115,20 @@ def evaluate(mine: list[dict], theirs: list[dict], give: tuple, get: tuple,
 
 def generate(mine: list[dict], rosters: dict, slots, scoring: dict,
              means: dict, max_per_side: int = MAX_PER_SIDE,
-             per_team: int = PER_TEAM) -> list[dict]:
+             per_team: int = PER_TEAM, statuses: dict | None = None) -> list[dict]:
     """Every trade worth proposing, best first, across every rival roster.
 
     ``rosters`` is ``{team label: [{player, position}]}``. Only deals
     where BOTH starting lineups improve are returned — a trade that helps
     one side is a request, and sending those is how a league stops
     reading your messages.
+
+    ``statuses`` are the league's injury statuses by name. A man out for
+    weeks (`long_out`) is in no trade on either side (2026-12-15).
     """
+    if statuses:
+        mine = tradeable(mine, statuses)
+        rosters = {label: tradeable(rows, statuses) for label, rows in (rosters or {}).items()}
     out = []
     for label, theirs in (rosters or {}).items():
         found = []
@@ -139,6 +145,43 @@ def generate(mine: list[dict], rosters: dict, slots, scoring: dict,
         out.extend(found[:per_team])
     out.sort(key=lambda t: -(t["my_gain"] + t["their_gain"]))
     return out
+
+
+#: League statuses that put a man out for weeks, not for one game. A trade
+#: is the rest of the season's question, so he is worth nothing to it: the
+#: 2026-12-15 audit found the desk proposing deals built on a rival's
+#: injured-reserve back at his full season average.
+LONG_OUT_HEADS = ("IR", "PUP", "NFI", "SUS", "SUSP", "SUSPENSION", "SUSPENDED",
+                  "INJURY", "INJURED")
+
+
+def long_out(status) -> bool:
+    """True for injured reserve, PUP, NFI or a suspension, on any platform's
+    spelling (Sleeper "IR", ESPN "INJURY_RESERVE", Yahoo "IR-R", "SUSP")."""
+    s = str(status or "").strip().upper().replace("-", "_").replace(" ", "_")
+    return bool(s) and s.split("_")[0] in LONG_OUT_HEADS
+
+
+def tradeable(rows: list, statuses: dict | None) -> list:
+    """The roster rows a trade may name: nobody out for weeks. Left out
+    rather than valued at zero, or he rides along as a free throw-in."""
+    return [r for r in rows or [] if not long_out((statuses or {}).get(r.get("player")))]
+
+
+def deadline_passed(week, deadline) -> int | None:
+    """The league's trade-deadline week when the league is past it, else None.
+
+    ``deadline`` is Sleeper's ``settings.trade_deadline``, a week number
+    (99, or nothing, for a league without one). Trades close once the week
+    being played is past it. Before 2026-12-15 nothing read it, and the desk
+    kept proposing trades through the playoffs."""
+    try:
+        week, deadline = int(week or 0), int(deadline or 0)
+    except (TypeError, ValueError):
+        return None
+    if 1 <= deadline < 18 and week > deadline:
+        return deadline
+    return None
 
 
 def summary(trades: list[dict]) -> dict:

@@ -617,7 +617,9 @@ def from_board(result: dict, tds: dict | None = None, *, ideas: dict | None = No
     return {
         "season": season, "week": week,
         "date": (result or {}).get("date"),
-        "built_at": built_at or _dt.datetime.now().isoformat(timespec="seconds"),
+        # With the box's UTC offset (2026-12-15), so the page can say how old
+        # the numbers are in the reader's own time; current() reads either.
+        "built_at": built_at or _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
         "players": players,
         "teams": teams,
         "byes": byes,
@@ -894,6 +896,98 @@ def _defenses(doc: dict) -> dict:
             if r.get("position") == "DEF" and r.get("team")}
 
 
+#: Platform injury statuses that mean he will not play this week, beyond
+#: the plain ones in OUT_STATUSES: ESPN's "INJURY_RESERVE" and
+#: "SUSPENSION", Yahoo's "O", "IR-R", "PUP-P", "NFI-R", "SUSP" and the like.
+#: The 2026-12-15 audit found the ESPN and Yahoo desks never passing a
+#: status at all, and these spellings would not have matched one if they had.
+_OUT_WORDS = {"O", "INJURY_RESERVE", "INJURED_RESERVE", "SUSPENSION", "SUSPENDED"}
+_OUT_HEADS = {"IR", "PUP", "NFI", "SUSP", "SUS"}
+
+
+def is_out(status) -> bool:
+    """True when a platform's injury status rules him out this week."""
+    s = str(status or "").strip().upper().replace("-", "_").replace(" ", "_")
+    if not s:
+        return False
+    return s in OUT_STATUSES or s in _OUT_WORDS or s.split("_")[0] in _OUT_HEADS
+
+
+def listing(status) -> str:
+    """"Questionable" or "Doubtful" from any platform's spelling ("Q",
+    "QUESTIONABLE", "Doubtful"), else ""."""
+    s = str(status or "").strip().upper()
+    return {"Q": "Questionable", "QUESTIONABLE": "Questionable",
+            "D": "Doubtful", "DOUBTFUL": "Doubtful"}.get(s, "")
+
+
+#: WHAT A MAN WHO HAS MISSED HIS TEAM'S LAST GAMES IS WORTH THIS WEEK, as a
+#: share of his season average, with the chance he plays at all:
+#: ``{(listing, missed 1 or 2+): (play, share)}``.
+#:
+#: Measured on nflverse 2023-2025 (player stats and the weekly injury
+#: reports): QB/RB/WR/TE averaging 5+ PPR over 3+ games, whose team played
+#: that week without having him in its last game(s), and who were not
+#: listed Out (the desks zero those already). Unlisted, missed 1: 329
+#: player-weeks, 48.3% played, 39.5% of his average scored; missed 2+: 710,
+#: 19.2%, 14.4%. Questionable, missed 1: 80, 63.7%, 50.6%; missed 2+: 82,
+#: 57.3%, 36.6%. Doubtful: 0 of 27 played, so the Doubtful play chance
+#: (FALLBACK_PLAY) applies instead.
+#:
+#: HELD OUT ON 2026 weeks 3-18 (scratch absent/fit.py): missed 1, 111
+#: player-weeks, error 7.18 points a week at the season average (+5.27
+#: too high on average) and 4.76 at this share (-0.25); missed 2+, 192,
+#: 8.87 (+7.70) and 2.86 (-0.53). Zero errs less on the median (4.18 and
+#: 2.28) but sits 4.18 and 2.28 too low on average, and a lineup is a sum,
+#: so the unbiased share is the value used.
+ABSENT_SHARE = {
+    ("", 1): (0.483, 0.395), ("", 2): (0.192, 0.144),
+    ("Questionable", 1): (0.637, 0.506), ("Questionable", 2): (0.573, 0.366),
+}
+#: The positions the share was measured on.
+ABSENT_POSITIONS = ("QB", "RB", "WR", "TE")
+
+
+def _scaled(base: dict, play: float, share: float, week: dict) -> dict:
+    """His season average at ``share`` of itself this week: points and
+    every component, and the spread of a man who plays with chance
+    ``play`` and scores ``share / play`` of his average when he does."""
+    out = {**base, "_week": week}
+    for key in ("fp_ppr", "receptions", "rec_yds", "rush_yds", "pass_yds", "pass_td",
+                "pass_int", "rush_td", "rec_td"):
+        if key in out and out[key] is not None:
+            out[key] = round(float(out[key]) * share, 3)
+    sd = base.get("_sd")
+    if sd is not None and play > 0:
+        when = float(base.get("fp_ppr") or 0.0) * share / play
+        out["_sd"] = round(math.sqrt(play * float(sd) ** 2 + play * (1.0 - play) * when * when), 3)
+    elif play <= 0:
+        out["_sd"], out["_sd_basis"] = 0.0, "zero"
+    return out
+
+
+def _off_board(base: dict, lst: str) -> dict:
+    """A man the week's board does not carry, who is not on a bye and not
+    ruled out: his season average, unless he has missed his team's last
+    game(s) (`ABSENT_SHARE`) or is listed Questionable or Doubtful (the
+    designation's measured chance to play, as the board's own rows use)."""
+    missed = int(base.get("_missed") or 0)
+    avg = float(base.get("fp_ppr") or 0.0)
+    if lst == "Doubtful" or (lst and not missed):
+        play = play_chance(lst)[0]
+        return _scaled(base, play, play, {"status": lst, "play": round(play, 3),
+                                          "expected": round(avg * play, 2),
+                                          "source": "listed"})
+    if missed and (base.get("position") or "").upper() in ABSENT_POSITIONS:
+        play, share = ABSENT_SHARE[(lst, min(missed, 2))]
+        week = {"absent": True, "missed": missed, "play": play,
+                "expected": round(avg * share, 2)}
+        if lst:
+            week["status"] = lst
+        return _scaled(base, play, share, week)
+    return {**base, "_week": {"season_average": True}}
+
+
 def with_week(means: dict, doc: dict, roster_names=None, teams: dict | None = None,
               statuses: dict | None = None, dst_scoring: dict | None = None) -> dict:
     """`means` with THIS WEEK in place of the season average, for every
@@ -924,24 +1018,34 @@ def with_week(means: dict, doc: dict, roster_names=None, teams: dict | None = No
     from .backtest import _norm
     from .divisions import canonical
     from . import dstproj
-    if not doc or not doc.get("players"):
-        return dict(means or {})
     out = dict(means or {})
-    idx = index(doc)
-    defs = _defenses(doc)
-    byes = {canonical("nfl", t) for t in doc.get("byes") or []}
-    listed = {_norm(k): v for k, v in (doc.get("listed") or {}).items()}
+    # WITH NO WEEK FILE (stale or missing: Tuesday morning until the next
+    # board), the league's own injury statuses and the games a man has
+    # missed still stand. Before 2026-12-15 this returned the season
+    # averages untouched, and the Sleeper desk started an IR player at his
+    # full average all that window (fantasy audit, 2026-12-15).
+    has_week = bool(doc and doc.get("players"))
+    idx = index(doc) if has_week else {}
+    defs = _defenses(doc) if has_week else {}
+    byes = {canonical("nfl", t) for t in (doc or {}).get("byes") or []} if has_week else set()
+    listed = {_norm(k): v for k, v in ((doc or {}).get("listed") or {}).items()} if has_week else {}
     names = list(roster_names) if roster_names is not None else list(out)
     for name in names:
         base = out.get(name) or {}
         k = _norm(name)
         own = str((statuses or {}).get(name) or "").strip()
-        if own.upper() in OUT_STATUSES:
+        if is_out(own):
             out[name] = _zeroed(base, {"status": own, "expected": 0.0, "play": 0.0,
                                        "source": "league"})
             continue
+        if not has_week:
+            # No week: only what the league and the logs say changes a row.
+            measured = base.get("_missed") and (base.get("position") or "").upper() in ABSENT_POSITIONS
+            if base and (listing(own) or measured):
+                out[name] = _off_board(base, listing(own))
+            continue
         row = idx.get(k)
-        if row is None or row.get("position") == "DEF":
+        if has_week and (row is None or row.get("position") == "DEF"):
             club = dstproj.team_of(name, (teams or {}).get(name))
             if club in defs:
                 row = dstproj.with_scoring(defs[club], dst_scoring)
@@ -952,10 +1056,10 @@ def with_week(means: dict, doc: dict, roster_names=None, teams: dict | None = No
         status = (listed.get(k) or {}).get("status", "")
         if team and team in byes:
             out[name] = _zeroed(base, {"bye": True, "expected": 0.0})
-        elif status.upper() in OUT_STATUSES:
+        elif is_out(status):
             out[name] = _zeroed(base, {"status": status, "expected": 0.0, "play": 0.0})
         elif base:
-            out[name] = {**base, "_week": {"season_average": True}}
+            out[name] = _off_board(base, listing(status) or listing(own))
     return out
 
 

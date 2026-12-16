@@ -52,9 +52,12 @@ TTL = 600
 #: ESPN's lineup slot ids. These are stable and long-documented; the
 #: SCORING ids are the ones this file refuses to guess at.
 SLOT_IDS = {
-    0: "QB", 2: "RB", 4: "WR", 6: "TE", 16: "DEF", 17: "K",
-    20: "BN", 21: "IR", 23: "FLEX",
+    0: "QB", 2: "RB", 3: "WRRB_FLEX", 4: "WR", 5: "REC_FLEX", 6: "TE",
+    7: "SUPER_FLEX", 16: "DEF", 17: "K", 20: "BN", 21: "IR", 23: "FLEX",
 }
+# 3 (RB/WR), 5 (WR/TE) and 7 (OP, ESPN's superflex) added 2026-12-15: the
+# fantasy audit found a superflex ESPN league read one starting seat short,
+# its second quarterback benched. The ids are ESPN's public slot map.
 #: ESPN position ids for a player's actual position.
 POSITION_IDS = {1: "QB", 2: "RB", 3: "WR", 4: "TE", 5: "K", 16: "DEF"}
 
@@ -208,9 +211,17 @@ def parse_rosters(payload: dict) -> dict:
             pos = POSITION_IDS.get(p.get("defaultPositionId"))
             slot = entry.get("lineupSlotId")
             if name and pos:
-                rows.append({"player": name, "position": pos,
-                             "starting": (slot is not None
-                                          and int(slot) not in BENCH_SLOT_IDS)})
+                row = {"player": name, "position": pos,
+                       "starting": (slot is not None
+                                    and int(slot) not in BENCH_SLOT_IDS)}
+                # HIS INJURY STATUS ON ESPN ("OUT", "INJURY_RESERVE",
+                # "QUESTIONABLE"), for the desk's week (fantasyweek.is_out).
+                # Dropped before 2026-12-15, so an IR man off the week's
+                # board started at his season average.
+                status = p.get("injuryStatus") or entry.get("injuryStatus")
+                if status and str(status).upper() not in ("ACTIVE", "NORMAL"):
+                    row["status"] = str(status)
+                rows.append(row)
         out[label] = rows
     return out
 

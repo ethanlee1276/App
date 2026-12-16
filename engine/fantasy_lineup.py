@@ -162,16 +162,53 @@ def per_game(conn, season: int, markets=None, *, strict: bool = False) -> dict:
     # (engine/fantasyweek.with_week) that he is on a bye. A season average
     # carries no calendar, so without it a player whose team is off was
     # worth his average, and the optimiser started him.
+    #
+    # AND WHETHER HE HAS BEEN PLAYING (2026-12-15): `_missed` is how many of
+    # his team's games have been played since his last one. A season average
+    # is an average over the games he played, so it says nothing about the
+    # four his club has just played without him. The fantasy audit of
+    # 2026-12-15 found the desks starting such men at their full average:
+    # Puka Nacua at 24.8 a game with no game since Week 9. engine/fantasyweek
+    # .with_week reads `_missed` for anyone the week's board does not carry.
+    # Not set once the regular season's logs are complete (Week 18 on), so
+    # a man rested in Week 18 is not marked absent all offseason.
     try:
+        last: dict = {}
+        club_weeks: dict = {}
         for r in conn.execute(
-                "SELECT player, team FROM player_game_logs WHERE sport='nfl' AND season=? "
+                "SELECT player, team, period FROM player_game_logs WHERE sport='nfl' AND season=? "
                 "AND market='fp_ppr' AND team IS NOT NULL ORDER BY period", [int(season)]):
-            if r["player"] in out and r["team"]:
+            if not r["team"]:
+                continue
+            wk = _week_no(r["period"])
+            if wk is not None:
+                club_weeks.setdefault(r["team"], set()).add(wk)
+            if r["player"] in out:
                 out[r["player"]]["team"] = r["team"]
+                if wk is not None:
+                    last[r["player"]] = wk
+        through = max((max(w) for w in club_weeks.values() if w), default=0)
+        if through < SEASON_LAST_WEEK:
+            for name, wk in last.items():
+                played = club_weeks.get(out[name].get("team")) or ()
+                out[name]["_missed"] = sum(1 for w in played if w > wk)
     except Exception:                                         # noqa: BLE001
         if strict:
             raise
     return out
+
+
+#: The regular season's last week. Once a season's logs reach it, nobody
+#: is "absent" any more: the season is over, not his availability.
+SEASON_LAST_WEEK = 18
+
+
+def _week_no(period) -> int | None:
+    """The week number of an NFL log's period ("015" → 15), or None."""
+    try:
+        return int(str(period).strip())
+    except (TypeError, ValueError):
+        return None
 
 
 def season_means(conn, season: int) -> dict:
@@ -435,11 +472,8 @@ def lineup(roster: list[dict], roster_positions, scoring: dict,
         base = _total(have)
         current = {"players": sorted(have), "total": base}
         slot_of = {p["player"]: slots[si] for si, p in seated.items()}
-        outs = sorted((r for r in rows
-                       if r.get("starting") and r["player"] not in started),
-                      key=lambda r: r["points"])
-        ins = sorted((p for p in seated.values() if p["player"] not in have),
-                     key=lambda p: -p["points"])
+        outs = [r for r in rows if r.get("starting") and r["player"] not in started]
+        ins = [p for p in seated.values() if p["player"] not in have]
         # EACH GAIN IS THAT ONE CHANGE, RE-SCORED, and the first draft of
         # this got it wrong in a way worth remembering. Subtracting the
         # benched man's points from the started man's gave 17.0 for a
@@ -452,15 +486,46 @@ def lineup(roster: list[dict], roster_positions, scoring: dict,
         # So these do not sum to `gain_total`, and should not: two moves
         # can compete for the same seat. Each row is true on its own; the
         # header total is true about all of them together.
-        for i, inp in enumerate(ins):
-            outp = outs[i] if i < len(outs) else None
-            after = set(have) | {inp["player"]}
-            if outp:
-                after.discard(outp["player"])
+        #
+        # WHO COMES OUT FOR WHOM (2026-12-15). The pairs used to be made by
+        # sort order — the weakest starter out for the best bench man in —
+        # with no look at positions, so a manager whose quarterback was
+        # ruled out read "QB One is out: start WR B", then "start QB Two
+        # over WR A" (the fantasy audit found a quarterback paired with a
+        # skill player in 1,675 of 6,000 swap rows on random rosters). Now
+        # every pairing is scored as that one move re-seated, and the
+        # largest is taken first, each player used once: the incoming man
+        # replaces the starter whose seat he really takes. A tie goes to the
+        # starter at his own position, then to the one scoring less.
+        pos_of = {r["player"]: (r.get("position") or "") for r in rows}
+        pts_of = {r["player"]: float(r.get("points") or 0.0) for r in rows}
+        moves = []
+        for inp in ins:
+            for outp in outs:
+                after = (set(have) | {inp["player"]}) - {outp["player"]}
+                moves.append((-round(_total(after) - base, 2),
+                              pos_of.get(outp["player"]) != pos_of.get(inp["player"]),
+                              pts_of.get(outp["player"], 0.0), -pts_of.get(inp["player"], 0.0),
+                              inp["player"], outp["player"]))
+        moves.sort()
+        paired: dict = {}
+        used = set()
+        for neg_gain, _pos, _pts, _ipts, i_name, o_name in moves:
+            if i_name in paired or o_name in used:
+                continue
+            paired[i_name] = (o_name, -neg_gain)
+            used.add(o_name)
+        # An incoming man with no starter left to replace fills a seat that
+        # stood empty: "out: null".
+        for inp in ins:
+            if inp["player"] not in paired:
+                paired[inp["player"]] = (None, round(_total(set(have) | {inp["player"]}) - base, 2))
+        for inp in sorted(ins, key=lambda p: (-paired[p["player"]][1], -float(p.get("points") or 0.0))):
+            out_name, gain = paired[inp["player"]]
             swaps.append({"slot": slot_of.get(inp["player"], ""),
-                          "out": outp["player"] if outp else None,
+                          "out": out_name,
                           "in": inp["player"],
-                          "gain": round(_total(after) - base, 2)})
+                          "gain": gain})
     return {
         "slots": slots,
         "starters": starters,
