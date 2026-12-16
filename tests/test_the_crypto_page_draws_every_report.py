@@ -1700,6 +1700,7 @@ _FAKE_CHARTS = """
 const made = [];
 globalThis.loadLightweightCharts = async () => ({
   CrosshairMode: { Normal: 0 }, PriceScaleMode: { Normal: 0, Logarithmic: 1 }, LineSeries: "Line",
+  TrackingModeExitMode: { OnTouchEnd: 0, OnNextTap: 1 },
   createChart: (box, opts) => {
     const ch = { box, opts, series: [], removed: 0, moves: [],
       addSeries(type, o) { const se = { type, o, data: null, setData(d) { this.data = d; } }; this.series.push(se); return se; },

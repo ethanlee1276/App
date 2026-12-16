@@ -988,6 +988,9 @@ async function cxDrawHome(el) {
     handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
     handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true, axisDoubleClickReset: true },
     kineticScroll: { touch: true, mouse: false },
+    // A finger held on the chart reads it; once lifted, a swipe scrolls the page again (the library's default keeps
+    // the crosshair until the next tap, and the page will not scroll over the chart until then).
+    trackingMode: { exitMode: lwc.TrackingModeExitMode.OnTouchEnd },
     localization: { locale: "en-US", priceFormatter: (v) => cxUsdR(v) },
   });
   CX.homeChart = chart;
@@ -1632,6 +1635,9 @@ async function cxDrawCompare(table, d) {
     handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
     handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true, axisDoubleClickReset: true },
     kineticScroll: { touch: true, mouse: false },
+    // A finger held on the chart reads it; once lifted, a swipe scrolls the page again (the library's default keeps
+    // the crosshair until the next tap, and the page will not scroll over the chart until then).
+    trackingMode: { exitMode: lwc.TrackingModeExitMode.OnTouchEnd },
     localization: { locale: "en-US", timeFormatter: (t) => cxChartWhen(t, false) },
   });
   CX.cmpChart = chart;
@@ -3965,6 +3971,9 @@ function cxDrawLwc(lwc, box, m, hooks = {}) {
     handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
     handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true, axisDoubleClickReset: true },
     kineticScroll: { touch: true, mouse: false },
+    // A finger held on the chart reads it; once lifted, a swipe scrolls the page again (the library's default keeps
+    // the crosshair until the next tap, and the page will not scroll over the chart until then).
+    trackingMode: { exitMode: lwc.TrackingModeExitMode.OnTouchEnd },
     localization: { locale: "en-US", timeFormatter: (t) => cxChartWhen(t, m.hourly) },
   });
   const fmtOf = (se) => (se.fmt === "volume" ? { type: "volume" }

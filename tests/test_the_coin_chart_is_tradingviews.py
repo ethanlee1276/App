@@ -72,6 +72,18 @@ def test_the_guide_describes_the_chart_the_reader_has():
     assert "drag the dates under it" in entry and "axisPressedMouseMove: true" in lwc
     assert "drag the line between two panes" in entry and "enableResize: true" in lwc
 
+def test_every_chart_lets_go_of_the_page_when_the_finger_lifts():
+    # TradingView's library keeps a held finger's crosshair until the next tap (its default trackingMode), and until
+    # then a swipe that starts on the chart does not scroll the page: found by the review of 16 December on a phone,
+    # where the top of the Markets tab is the chart. Every chart on the Crypto page ends it when the finger lifts.
+    for start, end in (("async function cxDrawHome(", "function cxHomeRedraw("),
+                       ("async function cxDrawCompare(", "/* The tabs that are a panel of their own"),
+                       ("function cxDrawLwc(", "/* THE READOUT")):
+        body = _body(start, end)
+        assert body.count("lwc.createChart(box,") == 1, start
+        assert "trackingMode: { exitMode: lwc.TrackingModeExitMode.OnTouchEnd }" in body, start
+    assert JS.count("lwc.createChart(") == 3
+
 def test_the_range_aheads_band_fills_between_its_bounds_across_the_window():
     """TradingView's library draws lines, areas down to the axis and candles, not a band between two lines; the range
     ahead's band is a series of its own (cxBandView). It fills from the low bound forward and back along the high
@@ -247,6 +259,98 @@ def test_in_a_browser_the_coin_chart_drags_back_comes_back_and_keeps_its_window(
             hourly = page.evaluate("""() => ({ panes: window.__cx.CX.chart.panes().length,
               ro: document.querySelector('[data-cx-readout]').textContent.trim() })""")
             assert hourly == {"panes": 1, "ro": ""}, hourly
+        finally:
+            browser.close()
+    assert not errors, errors
+
+
+def test_in_a_browser_a_finger_held_on_the_chart_lets_go_of_the_page():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    import time
+    end = 1797379200
+    closes = [20000 + 40 * k for k in range(730)]
+    daily = [[end - (729 - k) * DAY, c - 50, c + 300, c - 300, c, 1000 + k] for k, c in enumerate(closes)]
+    coin = {"id": "bitcoin", "sym": "BTC", "name": "Bitcoin", "kind": "coin", "price": closes[-1], "chart": True,
+            "rank": 1, "chg_24h": 1.0, "chg_7d": 2.0, "spark": [1, 2, 3]}
+    doc = {"daily": daily, "weekly": [], "ohlc": True, "source": "Coinbase", "spark7": [], "spark_end": end}
+    board = {"coins": [coin], "updated": end + 15 * 3600, "categories": [], "news": []}
+    css = lambda n: (ROOT / "web" / "css" / n).read_text(encoding="utf-8")   # noqa: E731
+    html = (f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
+            f"<style>{css('styles.css')}</style><style>{css('crypto.css')}</style>"
+            f"<style>html {{ scroll-behavior: auto !important; }} body {{ padding-bottom: 3000px; }}</style></head>"
+            f"<body><div style='margin:0 16px'><div id='crypto-body'></div></div></body></html>")
+    with sync_playwright() as pw:
+        kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage"]}
+        if os.path.exists("/opt/pw-browsers/chromium"):
+            kw["executable_path"] = "/opt/pw-browsers/chromium"
+        browser = pw.chromium.launch(**kw)
+        try:
+            ctx = browser.new_context(viewport={"width": 390, "height": 700}, has_touch=True, is_mobile=True)
+            page = ctx.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.set_content(html)
+            page.add_script_tag(content=(ROOT / "web/vendor/lightweight-charts.standalone.production.js").read_text(encoding="utf-8"))
+            page.add_script_tag(content=BROWSER_STUBS + JS + "\n;window.__cx = { CX, cxCoinHTML, cxWireCoin, cxLoadCoin };")
+            page.evaluate("""async ([board, doc]) => {
+              const { CX, cxCoinHTML, cxWireCoin, cxLoadCoin } = window.__cx;
+              CX.board = board;
+              CX.file.bitcoin = { at: Date.now(), doc };
+              state.cryptoCoin = "bitcoin";
+              CX.ind = { ma: false, vol: false, rsi: false, macd: false, bb: false };
+              CX.range = "3M"; CX.interval = "D"; CX.quote = "USD"; CX.log = false; CX.win = null;
+              const host = document.getElementById("crypto-body");
+              host.innerHTML = cxCoinHTML(board, board.coins[0]);
+              cxWireCoin(host, board, board.coins[0]);
+              await cxLoadCoin(host, board.coins[0]);
+              await new Promise((r) => setTimeout(r, 400));
+            }""", [board, doc])
+            cdp = ctx.new_cdp_session(page)
+
+            def touch(kind, x=None, y=None):
+                pts = [] if x is None else [{"x": x, "y": y}]
+                cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": pts})
+
+            def swipe_up(x, y):
+                touch("touchStart", x, y)
+                for k in range(1, 11):
+                    touch("touchMove", x, y - 12 * k)
+                    time.sleep(0.016)
+                touch("touchEnd")
+                time.sleep(0.4)
+
+            def spot():                                              # the chart's top 100 pixels down the screen
+                page.evaluate("""() => { const b = document.querySelector("[data-cx-chart]").getBoundingClientRect();
+                  window.scrollTo(0, scrollY + b.top - 100); }""")
+                time.sleep(0.2)
+                r = page.evaluate("""() => { const b = document.querySelector("[data-cx-chart]").getBoundingClientRect();
+                  return [b.left + b.width * 0.5, b.top + b.height * 0.6, scrollY]; }""")
+                assert 100 < r[1] < 600, r
+                return r[0], r[1], r[2]
+
+            readout = "() => document.querySelector('[data-cx-readout]').textContent.replace(/\\s+/g, ' ').trim()"
+            rest = page.evaluate(readout)
+            moved = lambda y0: page.evaluate("() => scrollY") - y0   # noqa: E731
+            x, y, top = spot()
+            swipe_up(x, y)
+            assert moved(top) > 40, moved(top)                         # a swipe on the chart scrolls the page
+            x, y, top = spot()
+            touch("touchStart", x, y)                                  # a finger held still reads the chart...
+            time.sleep(0.5)
+            held = page.evaluate(readout)
+            touch("touchEnd")
+            time.sleep(0.3)
+            assert held != rest, (held, rest)
+            assert page.evaluate(readout) == rest                      # ...and, lifted, lets go of it
+            swipe_up(x, y)
+            assert moved(top) > 40, moved(top)                         # the next swipe scrolls the page again
         finally:
             browser.close()
     assert not errors, errors
