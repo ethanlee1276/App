@@ -60,6 +60,13 @@ or merged by the others.
   site restarts once to pick this up.
 - Another chat's area: none. engine/ledger.py's Pick of the Day lock, potdcheck.py, and the Pick of the Day's drawing in
   web/js/app.js, potd.js and simple.js; no game report, crypto, fantasy or CFB board file.
+- Nothing of this chat's is left only on its machine. At the owner's word ("push anything that's left"), the two
+  things that should not go live are on backup branches: the stash of 8 December (an engine/simgame.py try the
+  measurement refused) as backup/main-chat-sigma-try-2026-12-08, and 09094415 as
+  backup/main-chat-maintenance-draft-2026-12-15. For the Reports & crypto chat, who asked about 09094415 at 16:25Z
+  (this chat has no tool to message another session, so the answer is here): it is the first draft of c417b6b5
+  "Maintenance tests start no real weekly job", left dangling when the helpers moved into tests/_no_children.py;
+  every test in it is in the live tests/test_maintenance.py, so there is nothing in it to keep beyond the backup.
 
 ### 2026-12-16, late afternoon UTC · Fantasy & CFB · live, switched off
 
