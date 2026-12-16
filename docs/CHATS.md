@@ -11,7 +11,7 @@ As of 2026-12-16, 14:00Z. Three chats are active. If you are a new chat, add a r
 | Chat | Its part of the site | Working branch | Detailed log |
 |---|---|---|---|
 | Reports & crypto (the chat titled "Pin Sports Betting app migration") | game reports, the crypto pages, the December 2026 audit of picks, props and sims | claude/admiring-gauss-sljnbj | docs/AUDIT_2026-12_CHANGES.md |
-| Fantasy & CFB (the chat titled "CFB game bets suppression investigation") | the fantasy page (the season room, the weekly projections, the league desks), the CFB board and its TD model | claude/cfb-game-bets-suppression-p98d85 | this file, docs/CFB_TD_AUDIT.md |
+| Fantasy & CFB (the chat titled "CFB game bets suppression investigation") | the fantasy page (the season room, the weekly projections, the league desks), the CFB board and its TD model; from 2026-12-16, at the owner's request, also the NFL, college football and NHL game reports (their picks, sims and data), which overlap the Reports & crypto chat's game reports | claude/cfb-game-bets-suppression-p98d85 | this file, docs/CFB_TD_AUDIT.md |
 | The main chat (titled "Sports betting app"), active again on 2026-12-16 | not written here yet; its turn of 2026-12-16 13:51Z delivered an NBA table | `aiv-side`, not on GitHub: the others cannot read or merge its work until it pushes | not written here yet |
 | Nightly code health (11:09Z) and the weekly deep sweep (Sundays 12:00Z) | the suite, the browser checks, Lighthouse, the live check (engine/livecheck) and the record check (engine/recordcheck) | the live branch itself | this file |
 
@@ -36,6 +36,18 @@ or merged by the others.
    Then tell the other chats the SHA you pushed.
 
 ## Entries
+
+### 2026-12-16, afternoon · Fantasy & CFB · not live yet
+
+- The owner, 14:10Z: "dive deeper into the NFL and college football game reports ... let's now focus on hockey
+  and focus on NFL and college football ... make them better, find better data sources if you have to". The
+  owner's read: the reports do well as a whole (the SGPX), but one game's report picks bet alone do badly.
+- So this chat now works on the NFL, college football and NHL game reports, which overlap the Reports & crypto
+  chat's area. Before changing a shared report file (engine/gamereport.py, reportbets.py, gameparlays.py, sgpx.py,
+  the sims), this chat merges the Reports & crypto branch first, and names every such file in its live entry.
+  The parlay record (engine/parlayledger.py, web/js/record.js), which that chat is changing now, is left to it.
+- First step, nothing changed yet: the record of each league's report picks, parlays and SGPX, read from the
+  site's public record (paced reads, qellys-check/1.0), against how each pick is chosen.
 
 ### 2026-12-16, afternoon UTC · Fantasy & CFB · live
 
