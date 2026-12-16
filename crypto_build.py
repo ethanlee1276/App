@@ -405,13 +405,20 @@ RECORDS_NEW_SHARE = 0.1
 def _still_good(old: dict, key: str, now: float, ids) -> bool:
     """Whether a kept record stands this run: kept under this run's key; or worked out this UTC day, by this reading
     of the history, within RECORDS_EVERY_S, over all but RECORDS_NEW_SHARE of the coins held now (`ids`). A file
-    kept before its day and time were stored is judged by its key."""
+    kept before its day and time were stored is judged by its key. A file the build did not write so (a time that is
+    not a number, a list) is not: the record is worked out again and the file written as it should be, where the
+    build stopped at it every run, the read's record being the one not guarded."""
+    if not isinstance(old, dict):
+        return False
     if old.get("key") == key:
         return True
     if old.get("day") != _today(now) or old.get("read") != RECORDS_READ:
         return False
-    new = set(ids) - set(old.get("ids") or ())
-    return now - float(old.get("at") or 0) < RECORDS_EVERY_S and len(new) <= RECORDS_NEW_SHARE * len(set(ids))
+    try:
+        new = set(ids) - set(old.get("ids") or ())
+        return now - float(old.get("at") or 0) < RECORDS_EVERY_S and len(new) <= RECORDS_NEW_SHARE * len(set(ids))
+    except (TypeError, ValueError):
+        return False
 
 
 def _kept(key: str, now: float, ids, **parts) -> dict:

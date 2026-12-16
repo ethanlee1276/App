@@ -600,6 +600,40 @@ def test_no_momentum_record_is_held_once_the_history_moves():
         assert sum(1 for r in got["ranks"].values() if r["r"] is not None) >= 10
 
 
+def test_a_kept_record_the_build_did_not_write_so_is_worked_out_again_and_does_not_stop_the_build():
+    """A kept record is judged by the day, reading, time and coins stored with it. One whose time is not a number,
+    whose coins are not a list, or that is not a record at all, stopped the build at every run: the read's record is
+    the one not guarded. It is worked out again, and written as the build writes it."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    ids = ["bitcoin"] + [f"c{i:02d}" for i in range(11)]
+    kinds = {cid: "coin" for cid in ids}
+    stores = {cid: {"rows": _rows(700, -0.003 + 0.0006 * i, midnight, vol=0.01, seed=i + 1), "at": midnight + 600}
+              for i, cid in enumerate(ids)}
+    first = midnight + 9 * 3600
+    names = ("record.json", "outlook.json", "moodrecord.json", "momentum.json")
+    with _State():
+        B.record_for(stores, kinds, first)
+        B.tables_for(stores, kinds, first)
+        B.mood_record_for(stores, kinds, first)
+        B.momentum_for(stores, kinds, first)
+        moved = dict(stores, c99={"rows": _rows(400, 0.001, midnight, seed=99), "at": midnight + 600})
+        kinds2 = dict(kinds, c99="coin")
+        for bad in ({"at": "noon"}, {"ids": 5}, None):
+            for name in names:
+                path = B.STATE_DIR / name
+                doc = json.loads(path.read_text())
+                doc["key"] = "an older key"                     # the history moved since: judged by day, time, coins
+                path.write_text(json.dumps(["not a record"] if bad is None else dict(doc, **bad)))
+            now = first + 600
+            got = [B.record_for(moved, kinds2, now)[0], B.tables_for(moved, kinds2, now)[1],
+                   B.mood_record_for(moved, kinds2, now), B.momentum_for(moved, kinds2, now)["record"]]
+            assert [r["built_at"] for r in got] == [now] * 4, bad
+            for name in names:
+                doc = json.loads((B.STATE_DIR / name).read_text())
+                assert doc["at"] == now and doc["ids"] == sorted(kinds2), (bad, name)
+            first = now
+
+
 def test_a_candle_store_carries_the_time_its_candles_were_taken():
     """A store's "at" is when its candles were fetched, and a day counts as closed once they were fetched after it
     ended (closed()). Two answers stamped a store after midnight with candles from before it (16 December 2026):
