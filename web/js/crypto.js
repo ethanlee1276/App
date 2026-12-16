@@ -297,7 +297,7 @@ const CX = {
   // The top of the Markets tab, the reader's own coins (cxHomeHTML): the span picked under its chart, the window the
   // reader dragged the chart to (kept through the page's five-minute redraw), the add-a-coin form's draft, which of
   // its rows are open, and the chart itself with the number of the drawing in hand.
-  homeRange: "24H", homeWin: null, homeForm: { open: false, coin: "", amt: "", cost: "" }, homeOpen: {},
+  homeRange: "24H", homeWin: null, homeForm: { open: false, coin: "", amt: null, cost: null }, homeOpen: {},
   homeChart: null, homeDraw: 0, homeSoon: 0,
 };
 
@@ -947,8 +947,11 @@ function cxHomeFormHTML(d, open) {
   const held = cxHoldings(), f = CX.homeForm;
   const pick = coins.some((c) => c.id === f.coin) ? f.coin : coins[0].id;
   const h = held[pick], mine = f.coin === pick;
-  const amt = mine && f.amt !== "" ? f.amt : h ? String(h.amt) : "";
-  const cost = mine && f.cost !== "" ? f.cost : h && h.cost ? String(h.cost) : "";
+  // A draft is what the reader typed, an emptied box included (""); null is no draft, and the saved holding fills in.
+  // Found by the review of 16 December: "" stood for no draft, so a cost the reader had cleared came back on the next
+  // redraw (a wallet read, the poll) and Save kept it.
+  const amt = mine && f.amt != null ? f.amt : h ? String(h.amt) : "";
+  const cost = mine && f.cost != null ? f.cost : h && h.cost ? String(h.cost) : "";
   const sym = (coins.find((c) => c.id === pick) || {}).sym;
   return `<form class="cx-home-form" id="cx-home-form" data-cx-home-form novalidate${open ? "" : " hidden"}>
     <label><span>Coin</span><select name="coin">${coins.map((c) => `<option value="${escapeAttr(c.id)}"${c.id === pick ? " selected" : ""}>${cxEsc(c.name)} (${cxEsc(c.sym)})${held[c.id] ? " · held" : ""}</option>`).join("")}</select></label>
@@ -1155,7 +1158,7 @@ function cxWireHome(el) {
       const form = el.querySelector("[data-cx-home-form]");
       if (!form) return;
       cxSetHolding(form.coin.value, 0, 0);
-      CX.homeForm = { open: true, coin: form.coin.value, amt: "", cost: "" };
+      CX.homeForm = { open: true, coin: form.coin.value, amt: null, cost: null };
       CX.homeSay = "";
       cxHomeRedraw();
       if (CX.tab === "watch") cxRedrawList();
@@ -1173,7 +1176,7 @@ function cxWireHome(el) {
   el.addEventListener("change", (ev) => {
     const sel = ev.target.closest("[data-cx-home-form] select");
     if (!sel) return;
-    CX.homeForm = { open: true, coin: sel.value, amt: "", cost: "" };
+    CX.homeForm = { open: true, coin: sel.value, amt: null, cost: null };
     const form = el.querySelector("[data-cx-home-form]");
     if (!form) return;
     const wrap = document.createElement("div");
@@ -1201,7 +1204,7 @@ function cxWireHome(el) {
       return;
     }
     cxSetHolding(form.coin.value, amt, cost);
-    CX.homeForm = { open: false, coin: "", amt: "", cost: "" };
+    CX.homeForm = { open: false, coin: "", amt: null, cost: null };
     CX.homeSay = "";
     cxHomeRedraw();
     if (CX.tab === "watch") cxRedrawList();

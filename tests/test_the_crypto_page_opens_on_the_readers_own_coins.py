@@ -451,6 +451,27 @@ process.stdout.write(JSON.stringify({{ first, again, note: CX.homeNote }}));""")
     draw = js[js.index("async function cxDrawHome("):js.index("function cxHomeRedraw(")]
     assert "note.innerHTML = CX.homeNote = cxHomeNoteHTML(" in draw
 
+def test_a_box_the_reader_emptied_stays_empty_through_a_redraw():
+    # Found by the review of 16 December: the form's draft used "" for "nothing typed", so a cost the reader had
+    # cleared was filled in again from the saved holding on the next redraw (a wallet read, the poll), and Save kept
+    # it. null is "nothing typed" now; an emptied box is "".
+    if not _node():
+        return
+    got = _cx._run(STORE + f"""mem.qb_cx_holdings = {json.dumps(json.dumps({"bitcoin": {"amt": 0.1, "cost": 30000}}))};
+const d = {{ coins: {json.dumps(COINS[:3])} }};
+const box = (h, name) => (new RegExp(`name="${{name}}" value="([^"]*)"`).exec(h) || [])[1];
+const out = [];
+for (const f of [{{ amt: null, cost: null }}, {{ amt: null, cost: "" }}, {{ amt: "", cost: null }}, {{ amt: "0.25", cost: "" }}]) {{
+  CX.homeForm = Object.assign({{ open: true, coin: "bitcoin" }}, f);
+  const h = cxHomeFormHTML(d, true);
+  out.push([box(h, "amt"), box(h, "cost")]);
+}}
+CX.homeForm = {{ open: true, coin: "ethereum", amt: null, cost: null }};
+const eth = cxHomeFormHTML(d, true);
+out.push([box(eth, "amt"), box(eth, "cost")]);
+process.stdout.write(JSON.stringify(out));""")
+    assert got == [["0.1", "30000"], ["0.1", ""], ["", "30000"], ["0.25", ""], ["", ""]], got
+
 
 def _home(js_setup: str, board: dict):
     return _cx._run(STORE + js_setup + f"""
@@ -482,7 +503,7 @@ def test_the_top_of_the_markets_tab_is_the_readers_own_coins():
              f"mem.qb_cx_wallets = {json.dumps(json.dumps([BTC_WALLET, EVM_WALLET]))};\n"
              f"CX.wal[{json.dumps(BTC_WALLET)}] = {{ state: \"ok\", at: Date.now(), data: {json.dumps(READS[BTC_WALLET])} }};\n"
              f"CX.wal[{json.dumps(EVM_WALLET)}] = {{ state: \"ok\", at: Date.now(), data: {json.dumps(READS[EVM_WALLET])} }};\n"
-             "CX.homeForm = { open: false, coin: \"bitcoin\", amt: \"\", cost: \"\" };\n")
+             "CX.homeForm = { open: false, coin: \"bitcoin\", amt: null, cost: null };\n")
     full = _home(setup, member)
     h = full["html"]
     _cx._clean(h, "held top")
