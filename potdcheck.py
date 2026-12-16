@@ -129,6 +129,42 @@ def report(conn, cards: dict, record=None, day: str | None = None) -> list[str]:
     return out
 
 
+def evening_lines(conn) -> list[str]:
+    """The record's Picks of the Day by when each was written (16 December 2026).
+
+    Until that day the journal kept one pick a league per UTC date, and the site's day is the Eastern one: a pick
+    written after midnight UTC (7 PM Eastern) for one of the evening's late games took the next day's place, and
+    the next day's card pick could not be recorded (`ledger.log_pick_of_the_day`). These lines say how much of the
+    record that touched: per league, the picks written on their game's own day and the picks written after it (by
+    the UTC date), each with W-L-P and units, and the game days holding more than one pick."""
+    from engine import ledger
+    rows = conn.execute("SELECT sport, ts, game_day, status, pnl_units FROM bets WHERE category=? ORDER BY ts",
+                        (ledger.POTD_CATEGORY,)).fetchall()
+    by: dict = {}
+    days: dict = {}
+    for sport, ts, gday, status, pnl in rows:
+        gday, written = str(gday or "")[:10], str(ts or "")[:10]
+        kind = "after" if gday and written > gday else "own"
+        t = by.setdefault(sport, {"own": [0, 0, 0, 0, 0.0], "after": [0, 0, 0, 0, 0.0]})[kind]
+        t[0] += 1
+        if status in ("won", "lost", "push"):
+            t[{"won": 1, "lost": 2, "push": 3}[status]] += 1
+            t[4] += float(pnl or 0)
+        if gday:
+            days[(sport, gday)] = days.get((sport, gday), 0) + 1
+    if not by:
+        return ["when the picks were written: none journaled"]
+
+    def said(t):
+        return f"{t[0]} ({t[1]}-{t[2]}-{t[3]}, {t[4]:+.2f}u)"
+    out = ["when the picks were written (UTC date against the game's day; the lock counted UTC dates until 16 Dec):"]
+    for sport in sorted(by):
+        two = sum(1 for (s, _), n in days.items() if s == sport and n > 1)
+        out.append(f"  {sport:<5} on the game's day {said(by[sport]['own'])} · after it {said(by[sport]['after'])}"
+                   f" · game days with two picks {two}")
+    return out
+
+
 def _load(path: Path):
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -148,7 +184,7 @@ def main(argv=None) -> int:
         for sport, rel in BOARDS.items():
             board = _load(gate.board_source(ROOT / rel))
             cards[sport] = (board or {}).get("pick_of_the_day")
-        for line in report(conn, cards, _load(ROOT / "web/data/record.json")):
+        for line in report(conn, cards, _load(ROOT / "web/data/record.json")) + evening_lines(conn):
             print(line)
     finally:
         conn.close()
