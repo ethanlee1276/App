@@ -1595,7 +1595,30 @@ out.carried = [CX.range, cxChartBarHTML(eth).includes('aria-pressed="true">3M')]
 CX.range = "1D";
 cxCoinHTML({{ coins: [btc], categories: [], news: [] }}, btc);
 out.onBitcoin = CX.range;                                 // Bitcoin's own page offers 1D: kept
-process.stdout.write(JSON.stringify(out));""")
+(async () => {{
+  // ALL tapped on Ether in BTC stays on days; Bitcoin's page, opened next, asks again once its file is in.
+  const page = {{ querySelector: () => ({{ innerHTML: "" }}), querySelectorAll: () => [] }};
+  CX.board = {{ locked: {{ reads: 1 }} }};
+  CX.quote = "BTC"; CX.interval = "D"; CX.range = "3M"; CX.daysAtAll = false;
+  cxWireCoin(host, {{}}, eth);
+  tap({{ cxRange: "ALL" }});
+  out.allInBtc = [CX.interval, CX.range];
+  state.cryptoCoin = "bitcoin";
+  cxCoinHTML({{ coins: [btc], categories: [], news: [] }}, btc);
+  await cxLoadCoin(page, btc);
+  out.allCarried = [CX.interval, CX.range];
+  // In BTC switched off at ALL on days: the dollar chart's ALL is the weekly history.
+  CX.quote = "BTC"; CX.interval = "D"; CX.range = "ALL";
+  cxWireCoin(host, {{}}, eth);
+  tap({{ cxQuote: "BTC" }});
+  out.inBtcOff = [CX.quote, CX.interval, CX.range];
+  // Days picked at ALL by the reader: kept on the next coin.
+  tap({{ cxInterval: "D" }});
+  state.cryptoCoin = "bitcoin";
+  await cxLoadCoin(page, btc);
+  out.daysKept = [CX.interval, CX.range, CX.daysAtAll];
+  process.stdout.write(JSON.stringify(out));
+}})();""")
     if not got:
         return
     assert got["allOnBitcoin"] == ["W", "ALL"], got
@@ -1603,6 +1626,10 @@ process.stdout.write(JSON.stringify(out));""")
     assert got["daysInBtc"] == ["D", "3M", True], got
     assert got["carried"] == ["3M", True], got
     assert got["onBitcoin"] == "1D", got
+    assert got["allInBtc"] == ["D", "ALL"], got                # ALL in Bitcoin stays on days, as before
+    assert got["allCarried"] == ["W", "ALL"], got              # Bitcoin's page: the whole weekly history
+    assert got["inBtcOff"] == ["USD", "W", "ALL"], got
+    assert got["daysKept"] == ["D", "ALL", True], got
 
 
 def _run_with_a_window(js_calls: str) -> dict:

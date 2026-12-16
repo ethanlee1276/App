@@ -282,6 +282,8 @@ const CX = {
   interval: "D", log: false, deep: null, deepFailed: 0, index: null,
   // The chart's quote: dollars, or Bitcoin (the pair the charting sites call ETH/BTC).
   quote: "USD",
+  // Days picked by the reader at ALL: kept as they are, where ALL otherwise opens the weekly history (cxFitAll).
+  daysAtAll: false,
   // The sectors table under the heatmap: the column it is sorted by (largest first).
   secSort: "chg_24h",
   // The buy-over-time calculator: dollars a buy, days between buys, days back to start.
@@ -2820,6 +2822,16 @@ function cxRangesFor(c) {
     : cxQuoteOf(c) === "BTC" ? ["1M", "3M", "1Y", "ALL"] : ["1D", "1W", "1M", "3M", "1Y", "2Y", "ALL"];
 }
 
+/* ALL is the whole history: on days it opens the weekly candles where they reach further back (cxIntervalFor). A
+   span carried to another coin, or the price switched under it, asks again once the coin's file is in — unless the
+   reader picked Days at ALL themselves. A Bitcoin's page opened at ALL after In BTC on another coin used to keep two
+   years of days under a lit ALL. */
+function cxFitAll(c) {
+  if (CX.range === "ALL" && !CX.daysAtAll) {
+    CX.interval = cxIntervalFor("ALL", CX.interval, cxQuoteOf(c), CX.file[c.id] && CX.file[c.id].doc);
+  }
+}
+
 /* A span the chart does not offer now moves to the candles' usual one, so one span is always lit and the chart shows
    it: In BTC turned on at 2Y on weekly candles keeps 2Y (weeks offer it), Days after Weeks at 2Y in Bitcoin goes to
    3M, and a 1D picked on Bitcoin's own page does not carry an hourly dollar line onto the next coin's chart in BTC. */
@@ -2879,12 +2891,14 @@ function cxWireCoin(host, d, c) {
     if (b.dataset.cxInterval) {
       CX.interval = b.dataset.cxInterval;
       cxFitRange(c);
+      CX.daysAtAll = CX.interval === "D" && CX.range === "ALL";
       CX.win = null;
     } else if (b.dataset.cxLog) {
       CX.log = !CX.log;
     } else if (b.dataset.cxQuote) {
       CX.quote = CX.quote === "BTC" ? "USD" : "BTC";
       cxFitRange(c);
+      cxFitAll(c);
       CX.win = null;
       bar.innerHTML = cxChartBarHTML(c);
       (CX.quote === "BTC" ? cxEnsureFile("bitcoin") : Promise.resolve()).then(() => cxDraw(host, c));
@@ -2892,6 +2906,7 @@ function cxWireCoin(host, d, c) {
     } else if (b.dataset.cxRange) {
       CX.range = b.dataset.cxRange;
       CX.win = null;
+      CX.daysAtAll = false;
       CX.interval = cxIntervalFor(CX.range, CX.interval, cxQuoteOf(c), CX.file[c.id] && CX.file[c.id].doc);
     } else if (b.dataset.cxInd) {
       CX.ind[b.dataset.cxInd] = !CX.ind[b.dataset.cxInd];
@@ -2982,6 +2997,7 @@ async function cxLoadCoin(host, c) {
   fill("[data-cx-cycle]", cxCycleHTML(doc, c));
   fill("[data-cx-moves]", cxMovesHTML(doc, c));
   fill("[data-cx-dca]", cxDcaHTML(doc, c));
+  cxFitAll(c);                                      // ALL carried from another coin: this coin's candles
   fill("[data-cx-chart-bar]", cxChartBarHTML(c));
   cxSyncJump(host);
   cxDraw(host, c);
