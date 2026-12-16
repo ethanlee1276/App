@@ -3870,7 +3870,7 @@ async function cxDraw(host, c) {
   }
   // The window the reader drags, pinches or zooms to: kept (by its first and last candle's dates) so switching an
   // indicator or the scale redraws the same stretch; a new span, interval or quote opens its own window.
-  CX.chart = cxDrawLwc(lwc, box, m, { show, keep: (a, b) => { CX.win = { key: m.key, a: m.axis[a], b: m.axis[b] }; } });
+  CX.chart = cxDrawLwc(lwc, box, m, { show, keep: (a, b, end) => { CX.win = { key: m.key, a: m.axis[a], b: m.axis[b], end: !!end }; } });
 }
 
 /* The time axis's height in pixels, which the price pane leaves for the dates under it. */
@@ -3936,7 +3936,10 @@ function cxChartModel(s, H = 420) {
   const kept = CX.win && CX.win.key === key ? CX.win : null;
   const near = (tt) => { const j = axis.findIndex((x) => x >= tt); return j < 0 ? axis.length - 1 : j; };
   const open = kept ? near(kept.a) : Math.max(0, Math.min(s.from, axis.length - 2));
-  const shut = kept ? Math.max(open + 1, near(kept.b)) : axis.length - 1;
+  // A window that reached the last place reaches the last place again: a candle come in since, or the range ahead
+  // switched back on, is shown, not left past the right edge (the review of 16 December; the top of the Markets tab
+  // keeps its window the same way).
+  const shut = kept ? (kept.end ? axis.length - 1 : Math.max(open + 1, near(kept.b))) : axis.length - 1;
   // The panes in pixels: each short pane its own, the price pane what they and the dates leave.
   const ids = ["price"].concat(CX.ind.vol ? ["vol"] : [], CX.ind.rsi ? ["rsi"] : [], CX.ind.macd ? ["macd"] : []);
   const LOW = CX_PANE_STEP - CX_PANE_GAP;
@@ -4235,7 +4238,7 @@ function cxDrawLwc(lwc, box, m, hooks = {}) {
     go.hidden = r.to >= n - 1.5;
     const a = Math.max(0, Math.min(n - 1, Math.round(r.from + 0.5)));
     const b = Math.max(a, Math.min(n - 1, Math.round(r.to - 0.5)));
-    if (hooks.keep) hooks.keep(a, b);
+    if (hooks.keep) hooks.keep(a, b, r.to >= n - 1.5);
   });
   if (hooks.show) {
     chart.subscribeCrosshairMove((p) => hooks.show(p && p.point && p.logical != null ? p.logical : null));

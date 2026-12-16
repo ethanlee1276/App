@@ -137,6 +137,50 @@ const loadLightweightCharts = async () => window.LightweightCharts || null;
 """
 
 
+def test_a_window_at_the_last_candle_stays_at_the_last_candle():
+    """Found by the review of 16 December: the window the chart opens on was kept as if the reader had dragged to it,
+    so a redraw after a new candle (or the range ahead switched off and on) opened with the newest places past the
+    right edge and "Latest \u2192" showing. A window that reached the last place now reaches it again; one the reader
+    dragged back stays where it was."""
+    if not shutil.which("node"):
+        print("      (skipped: no node)")
+        return
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_cxdraw", ROOT / "tests" / "test_the_crypto_page_draws_every_report.py")
+    cx = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cx)
+    page = cx.STUBS.replace("const window = undefined, document = undefined;",
+                            "const window = undefined, document = { documentElement: {} };\n"
+                            "const getComputedStyle = () => ({ getPropertyValue: () => \"\" });")
+    rows = [[1790000000 + k * DAY, 100 + k, 102 + k, 99 + k, 101 + k, 10] for k in range(101)]
+    calls = f"""
+const rows = {json.dumps(rows)};
+const series = (n) => {{ const d = rows.slice(0, n); return {{ hourly: false, daily: d, t: d.map((r) => r[0]),
+  close: d.map((r) => r[4]), from: Math.max(0, n - 30), ohlc: true }}; }};
+CX.ind = {{}}; CX.log = false; CX.win = null;
+const first = cxChartModel(series(100), 500);
+CX.win = {{ key: first.key, a: first.axis[first.open], b: first.axis[first.shut], end: true }};
+const grown = cxChartModel(series(101), 500);
+CX.win = {{ key: first.key, a: first.axis[40], b: first.axis[60], end: false }};
+const back = cxChartModel(series(101), 500);
+process.stdout.write(JSON.stringify({{ first: [first.open, first.shut], grown: [grown.open, grown.shut, grown.axis.length],
+  back: [back.open, back.shut] }}));
+"""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "h.js"
+        f.write_text(page + JS + "\n;" + calls, encoding="utf-8")
+        out = subprocess.run([shutil.which("node"), str(f)], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    got = json.loads(out.stdout)
+    assert got["first"] == [70, 99], got
+    assert got["grown"] == [70, 100, 101], got                         # the new candle is on screen
+    assert got["back"] == [40, 60], got                                # a window dragged back stays where it was
+    draw = _body("async function cxDraw(", "/* The time axis's height in pixels")
+    assert "keep: (a, b, end) => { CX.win = { key: m.key, a: m.axis[a], b: m.axis[b], end: !!end }; }" in draw
+    lwc = _body("function cxDrawLwc(", "/* THE READOUT")
+    assert "hooks.keep(a, b, r.to >= n - 1.5)" in lwc
+
+
 def test_in_a_browser_the_coin_chart_drags_back_comes_back_and_keeps_its_window():
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("      (skipped: set QB_BROWSER_TESTS=1)")
