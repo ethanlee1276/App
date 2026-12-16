@@ -181,6 +181,41 @@ process.stdout.write(JSON.stringify({{ first: [first.open, first.shut], grown: [
     assert "hooks.keep(a, b, r.to >= n - 1.5)" in lwc
 
 
+def test_a_dollar_coins_axis_reads_its_cents_of_a_cent():
+    """Found by the review of 16 December: the price axis, the last-price tag and the crosshair's label printed a price
+    under a dollar to three figures, so USD Coin's day (0.999505 to 0.999676) read "1" on every label. They print as
+    many decimals as the chart's smallest step has now; whole dollars from $1,000 up, cents for a coin over a dollar."""
+    if not shutil.which("node"):
+        print("      (skipped: no node)")
+        return
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_cxdraw", ROOT / "tests" / "test_the_crypto_page_draws_every_report.py")
+    cx = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cx)
+    calls = """
+const usdc = cxMinMove([0.999505, 0.999676, 0.999569]), tiny = cxMinMove([0.0000123, 0.0000131]), xrp = cxMinMove([2.1, 2.4]);
+process.stdout.write(JSON.stringify({ steps: [usdc, tiny, xrp],
+  usdc: [0.9995, 0.999569, 0.9996, 0.9997, 1].map((v) => cxTick(v, usdc)),
+  tiny: [0.0000123, 0.0000125].map((v) => cxTick(v, tiny)),
+  xrp: [2.1, 2.345].map((v) => cxTick(v, xrp)),
+  btc: [116851.44, 99999.6].map((v) => cxTick(v, 0.01)),
+  plain: cxTick(5.678) }));
+"""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "h.js"
+        f.write_text(cx.STUBS + JS + "\n;" + calls, encoding="utf-8")
+        out = subprocess.run([shutil.which("node"), str(f)], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    got = json.loads(out.stdout)
+    assert all(abs(a - b) <= b * 1e-9 for a, b in zip(got["steps"], [1e-4, 1e-8, 0.01])), got["steps"]
+    assert got["usdc"] == ["0.9995", "0.9996", "0.9996", "0.9997", "1.0000"], got["usdc"]
+    assert got["tiny"] == ["0.00001230", "0.00001250"], got["tiny"]
+    assert got["xrp"] == ["2.10", "2.35"] and got["btc"] == ["116,851", "100,000"] and got["plain"] == "5.68", got
+    # The chart hands its own step to the label, for every price series it draws.
+    lwc = _body("function cxDrawLwc(", "/* THE READOUT")
+    assert '{ type: "custom", formatter: (v) => cxTick(v, m.minMove), minMove: m.minMove }' in lwc
+
+
 def test_in_a_browser_the_coin_chart_drags_back_comes_back_and_keeps_its_window():
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("      (skipped: set QB_BROWSER_TESTS=1)")

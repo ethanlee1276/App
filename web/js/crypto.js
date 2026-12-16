@@ -3876,11 +3876,15 @@ async function cxDraw(host, c) {
 /* The time axis's height in pixels, which the price pane leaves for the dates under it. */
 const CX_AXIS_H = 28;
 
-/* A price on the chart's own axis and readout: whole dollars from $1,000 up (a log axis labels its exact bounds,
-   116,851.44), cents from $1, three figures under a dollar. */
-function cxTick(v) {
-  return Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("en-US") : Math.abs(v) >= 1 ? v.toFixed(2)
-    : Number(v.toPrecision(3)).toString();
+/* A price on the chart's own axis, its last-price tag and the crosshair's label: whole dollars from $1,000 up (a log
+   axis labels its exact bounds, 116,851.44), and under that as many decimals as the chart's smallest step has
+   (cxMinMove), two at least: cents for a coin over a dollar, four figures for one under. A dollar coin's axis reads
+   0.9995, 0.9996, 0.9997 (found by the review of 16 December: three figures printed every one of them, and the
+   last price, as "1"); a coin at $0.0000123 reads 0.00001230. */
+function cxTick(v, minMove = 0.01) {
+  if (Math.abs(v) >= 1000) return Math.round(v).toLocaleString("en-US");
+  const dp = Math.max(2, Math.min(12, Math.round(-Math.log10(minMove > 0 ? minMove : 0.01))));
+  return v.toFixed(dp);
 }
 
 /* A big number in short form, for the MACD pane's axis. */
@@ -4141,7 +4145,7 @@ function cxDrawLwc(lwc, box, m, hooks = {}) {
   const fmtOf = (se) => (se.fmt === "volume" ? { type: "volume" }
     : se.fmt === "whole" ? { type: "price", precision: 0, minMove: 1 }
       : se.fmt === "compact" ? { type: "custom", formatter: cxCompact, minMove: Math.max(1e-12, m.minMove / 100) }
-        : { type: "custom", formatter: cxTick, minMove: m.minMove });
+        : { type: "custom", formatter: (v) => cxTick(v, m.minMove), minMove: m.minMove });
   const style = (se) => (se.dashed ? lwc.LineStyle.Dashed : lwc.LineStyle.Solid);
   // The price pane's scale on a log axis: never under the model's floor (a third of the lowest close).
   const floored = m.floor > 0 ? (base) => {
