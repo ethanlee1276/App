@@ -44,9 +44,12 @@ or merged by the others.
   its club cannot place is cut by the label's count of games (fd7781ab); an SGPX bet riding tickets of different
   games counts once (2f64f9d4); the Record's line at the books' prices, still switched off, says both ends of the
   band and the tickets whose legs' best prices came from more than one book (b0d74523, 6db87e70); 01g says the same,
-  and its bar is worked out exactly as registered on 15 December (04d920ec, d880c86a); then the docs. Each change has
-  a test that fails on the code before it. Two reviews before the fixes and one check of the fixes. The detail is in
-  docs/AUDIT_2026-12_CHANGES.md ("16 December, afternoon: the parlays at the books' prices").
+  and its bar is worked out with the arithmetic registered on 15 December (04d920ec, d880c86a); then the docs
+  (b5a3ce87). A third review, of the fixes, found three more things, fixed here too: where the label counts an SGPX
+  ticket's pairs the placed legs' clubs still count (b918f093), 01g's bar is that arithmetic bit for bit (11d7fc83),
+  and the Record line's words agree in number (ae20f246). Each change has a test that fails on the code before it.
+  The detail is in docs/AUDIT_2026-12_CHANGES.md ("16 December, afternoon: the parlays at the books' prices", and
+  its correction of 15:00Z).
 - Also in this push: the Fantasy & CFB chat's not-live log entry (dcf34e4b, merged at 759cf23c), because this entry
   edits the same file. It changes no code.
 - What a user of the site sees: on the Record page the SGPX card's legs, overall and by market, count each bet once,

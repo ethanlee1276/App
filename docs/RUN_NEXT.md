@@ -1004,6 +1004,10 @@ The -374 above was worked out before the SGPX pairs were cut; on the record of 1
 -354.1u after the smallest cut and -866.1u after the largest, both still a few units too kind on the SGPX
 (docs/AUDIT_2026-12_CHANGES.md, 16 December, afternoon).
 
+16 December (15:00Z), the same push: the BAR line repeats 15 December's arithmetic bit for bit, so a ticket left with
+one leg standing is cut as two legs there, as that day's arithmetic did. The line beside it carries both of 16
+December's corrections: an SGPX ticket's legs of one game cut, and a lone leg paid as a single.
+
 ## 01f. Once the billing push is on the box (a735daa7 or later): who has paid access, and Stripe's chargeback events
 
 You asked that nobody who stopped paying keeps the paid side. From this push a paid row whose paid-through date is two

@@ -1842,3 +1842,21 @@ tests/test_each_league_records_its_game_parlays.py, tests/test_the_record_can_sa
 tests/test_legs_are_judged_on_the_days_before_their_own.py). Two reviews before the push: one broke the commits
 (fuzzed at_book and unique_legs against the old code, 3,000 and 4,000 batches, every difference the intended one), one
 ran them on the saved record of 16 December (41 cards with the switch on, 132 sentences, no bad number or sign).
+
+Correction, 16 December 15:00Z. A third review, of the fixes the first two asked for, found one more fault in them and
+two places where the words said more than the code did. All three are fixed in the same push, each with a test that
+fails on the code before it:
+
+* **Where the label counts an SGPX ticket's pairs, the placed legs' clubs still count** (b918f093). The count alone
+  (fd7781ab, above) was right with no void, but with one it widened the band past what the clubs and the label allow:
+  on a three-leg ticket over two games with one leg unplaced and one void, the clubs settle which pair stood in 30 of
+  the shape's 54 cases, and the count was off at one end in all 30. The pairs are now counted over every placement the
+  clubs and the label both allow. Every leg of the 223 newest SGPX tickets was placed by its club, so those figures do
+  not move.
+* **01g's bar is the registered arithmetic bit for bit** (11d7fc83). "Worked out exactly as registered" was not yet
+  true: the arithmetic of 15 December also cut a game's ticket left with one leg standing as two legs, which that
+  morning's correction stopped (a lone leg is a single). The BAR line now repeats that cut too; the line beside it
+  carries both of 16 December's corrections. On 20,000 random tickets the bar's figure now matches the 15 December
+  arithmetic on every one (1,563 differed before).
+* **The Record's line says its tickets in the number they count** (ae20f246, still switched off): "that ticket" for
+  one, "was on offer" for one, and "all of them" when every ticket on offer was on offer only leg by leg.
