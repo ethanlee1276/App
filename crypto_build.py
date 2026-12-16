@@ -292,7 +292,13 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             meta[cid]["mismatch"] = product                     # same ticker, different coin: use CoinGecko's
             meta[cid]["at"] = 0
             continue
-        old = _load(_store_path(cid), {}).get("rows") or [] if meta[cid].get("source") == "coinbase" else []
+        held = _load(_store_path(cid), {})
+        old = (held.get("rows") or []) if isinstance(held, dict) else []
+        if old and held.get("source") != "coinbase":
+            # Back on Coinbase: the candles the file kept through its CoinGecko days go on (a CoinGecko answer keeps
+            # them), and the page's candles take the days CoinGecko's closes held, so a chart is candles or closes.
+            # The file was dropped, and an old coin started again from one page, its history marked done.
+            old = [r for r in old if r[1] is not None]
         merged = _merge(old, rows)
         _write(_store_path(cid), {"source": "coinbase", "product": product, "rows": merged, "at": now})
         meta[cid].update({"at": now, "source": "coinbase", "full_page": len(rows) >= C.CB_MAX - 1})

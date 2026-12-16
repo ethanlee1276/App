@@ -727,6 +727,47 @@ def test_a_coingecko_answer_keeps_the_days_the_coins_file_holds():
         assert older == year and got["older"]["filing"] == B.CG_FILING, "a day behind: replaced, once"
 
 
+def test_a_coin_back_on_coinbase_keeps_the_candles_it_held():
+    """A coin whose Coinbase market was missing from one day's list of markets is drawn from CoinGecko until it is
+    back, and its file keeps its candles through those days (a CoinGecko answer keeps them). Back on Coinbase, the
+    file was dropped: an old coin started again from one page of 300 days, its history marked done, and never asked
+    for more (16 December 2026). The page now goes in over the candles kept, and takes the days CoinGecko's closes
+    held. A coin only CoinGecko carried until Coinbase listed it starts from the page: its closes are not candles."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    now = midnight + 14 * 3600
+    truth = _rows(1800, 0.001, midnight + DAY)                       # the coin's Coinbase candles, today's last
+    cut = midnight - 3 * DAY
+    closes = [[r[0], None, None, None, r[4] * 1.001, 1e6] for r in truth if r[0] >= cut]
+    page = truth[-300:]
+
+    asked = []
+
+    def fetch_cb(product, start=None, end=None):
+        asked.append((product, start is not None))
+        if start is not None:
+            return []                                           # nothing behind the page: Coinbase's first day
+        return [[r[0], r[3], r[2], r[1], r[4], r[5]] for r in reversed(page)]
+
+    coins = [{"id": "back", "sym": "BACK", "name": "Back", "price": page[-1][4]},
+             {"id": "listed", "sym": "LIST", "name": "Listed", "price": page[-1][4]}]
+    with _State():
+        B._write(B._store_path("back"), {"source": "coingecko", "product": None, "filing": B.CG_FILING,
+                                         "rows": [r for r in truth if r[0] < cut] + closes, "at": now - 13 * 3600})
+        B._write(B._store_path("listed"), {"source": "coingecko", "product": None, "filing": B.CG_FILING,
+                                           "rows": [[r[0], None, None, None, r[4], 1e6] for r in truth[-400:]],
+                                           "at": now - 13 * 3600})
+        state = {"products": {"BACK": "BACK-USD", "LIST": "LIST-USD"}, "deep_v": B.DEEP_VERSION, "candles": {
+            "back": {"at": now - 13 * 3600, "source": "coingecko", "full_page": True, "deep_done": True},
+            "listed": {"at": now - 13 * 3600, "source": "coingecko", "full_page": False}}}
+        got = B.refresh_candles(coins, state, {}, now, fetch_cb=fetch_cb)
+        back = got["back"]["rows"]
+        assert len(back) == 1800 and all(r[1] is not None for r in back), "candles throughout, no day lost"
+        assert [r[4] for r in back] == [r[4] for r in truth] and got["back"]["source"] == "coinbase"
+        assert ("BACK-USD", True) not in asked, "its history is in the file: nothing behind the page is asked for"
+        listed = got["listed"]["rows"]
+        assert len(listed) == 300 and all(r[1] is not None for r in listed)
+
+
 def test_a_candle_store_carries_the_time_its_candles_were_taken():
     """A store's "at" is when its candles were fetched, and a day counts as closed once they were fetched after it
     ended (closed()). Two answers stamped a store after midnight with candles from before it (16 December 2026):
