@@ -1332,7 +1332,7 @@ def shadow(sconn=None, mconn=None) -> list:
     Likely Pick of the Day beside the Pick of the Day; and that rule replayed on the journal's Most Likely history.
     Both files read-only. Its own command, not part of `all`."""
     import sqlite3
-    from engine import shadowbook as _sh
+    from engine import likelypotd as _lp, shadowbook as _sh
     own_s, own_m = sconn is None, mconn is None
     if own_m:
         mconn, _why = _journal_ro()
@@ -1344,7 +1344,7 @@ def shadow(sconn=None, mconn=None) -> list:
             sconn = None
     try:
         return ["SHADOW — the audit's shadow book (gap log, Likely Pick of the Day) and the replay"] + \
-            _sh.report(sconn, mconn)
+            _sh.report(sconn, mconn) + _lp.report(sconn, mconn)
     finally:
         if own_s and sconn is not None:
             sconn.close()
