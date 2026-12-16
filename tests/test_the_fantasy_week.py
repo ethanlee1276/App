@@ -346,13 +346,21 @@ def test_a_season_average_desk_becomes_this_week_s():
 
 
 def test_a_league_s_own_status_does_not_sit_a_questionable_man():
+    """Not sat (zero), and not his full average either: off the board, a
+    questionable man counts at the designation's measured chance to play,
+    as the board's own rows do (2026-12-15)."""
     got = FW.with_week(_means(), _doc(), ["Bench Guy"], statuses={"Bench Guy": "Questionable"})
-    assert got["Bench Guy"]["fp_ppr"] == 6.0
+    play = FW.play_chance("Questionable")[0]
+    assert 0 < got["Bench Guy"]["fp_ppr"] < 6.0
+    assert abs(got["Bench Guy"]["fp_ppr"] - 6.0 * play) < 0.01
+    assert got["Bench Guy"]["_week"]["status"] == "Questionable"
     got = FW.with_week(_means(), _doc(), ["Bench Guy"], statuses={"Bench Guy": "Sus"})
     assert got["Bench Guy"]["fp_ppr"] == 0.0, "Sleeper spells suspended 'Sus'"
 
 
 def test_no_week_leaves_the_season_desk_as_it_was():
+    """With no week file, nobody changes but the men the league or the logs
+    speak for (`test_with_no_week_the_league_and_the_logs_still_stand`)."""
     means = _means()
     assert FW.with_week(means, {}, list(means)) == means
     assert FW.with_week(means, {"players": []}, list(means)) == means
@@ -464,7 +472,11 @@ def test_every_desk_scores_this_week_and_trades_on_the_season():
         assert "fantasyweek.with_week(season_means, week_doc" in body, name
         assert "fantasy_lineup.lineup(mine, slots, scoring, means)" in body, name
         call = body[body.index("fantasy_trade.generate("):]
-        assert call[:call.index(")") + 1].endswith("season_means)"), \
+        # The season's means, never this week's; the league's statuses
+        # leave a man out for weeks out of every trade (2026-12-15).
+        args = call[:call.index(")") + 1]
+        own = "statuses=status_of)" if name == "_league_desk" else "statuses=statuses)"
+        assert "scoring, season_means," in args and args.endswith(own), \
             f"{name}: a trade is the rest of the season's question"
         assert '"projection_week": week_meta' in body, name
         assert "fantasyweek.free_agents(week_doc, league_names)" in body, name

@@ -293,6 +293,7 @@ async function renderFantasy() {
       The delta column is the money — a riser at 42% beats a flat 60%.</div>
     <div class="section-title">Usage movers
       <span class="sub">— season vs 4-week vs last week, biggest role changes first</span></div>
+    ${ffThroughHTML(d)}
     ${d.weeks_in && d.weeks_in < 4 ? `<div class="ls-note">${d.weeks_in === 1
         ? "One week in: every share is one game’s volume, so nothing here is a role yet."
         : `${d.weeks_in} weeks in: shares are ${d.weeks_in} games of volume; the four-week trend fills in from Week 4.`}</div>` : ""}
@@ -376,7 +377,7 @@ async function renderFantasy() {
      _ffUsage],
     ["waivers", "Waivers & starts",
      "who to pick up and stream",
-     waiverBoardHTML(d.waivers) + streamerHTML(d.streamers)
+     ffThroughHTML(d) + waiverBoardHTML(d.waivers) + streamerHTML(d.streamers)
      + waiverPulseHTML(d.trending)],
     ["trade", "Trade targets",
      "buy low, sell high",
@@ -683,6 +684,22 @@ function waiverRowHTML(r) {
   return ffRow({ player: r.player, team: r.team, position: r.position, headshot: r.headshot,
                  meta: nflName(r.team), why: r.why, bar: ffShareBar(r.share, before),
                  num: pct0Or(r.share), unit: "share", tone: (r.delta || 0) > 0 ? "pos" : "" });
+}
+
+/* WHICH WEEK THESE PANELS ARE ABOUT (2026-12-15). The usage, waiver and
+   streamer panels carried no week, and their only stamp was the build
+   time, which moves every fifteen minutes whether or not a game was added
+   (fantasy audit). `usage_through_week` is the last week of games read. */
+function ffThroughHTML(d) {
+  const wk = (d || {}).usage_through_week;
+  if (!wk) return "";
+  /* The week half the clubs have played, and the next week's games already
+     in, Thursday's from Friday on (2026-12-16). */
+  const ahead = Number((d || {}).usage_games_ahead) || 0;
+  const more = ahead ? `, and ${ahead === 1 ? "one" : escapeHtml(String(ahead))} Week ${
+    escapeHtml(String(Number(wk) + 1))} game${ahead === 1 ? "" : "s"}` : "";
+  return `<div class="ls-note">Games through Week ${escapeHtml(String(wk))}${more}. A player who missed
+    his team’s latest game is left off these lists until he plays again.</div>`;
 }
 
 function waiverBoardHTML(w) {
@@ -4579,6 +4596,9 @@ function renderEspnZone() {
 /* MOVED FROM APP.JS (14 December 2026): the league's fetch and its two panels, which only this page calls, so
    the first visit stays inside its budget (tests/test_the_first_paint_has_a_budget.py). ffNorm, mkt and the
    rest of the section stay in app.js, where other pages read them. */
+/* What a Sleeper username is: server.py's _SLEEPER_OK reads no other. */
+const SLEEPER_NAME = /^[A-Za-z0-9_]{1,40}$/;
+
 async function sleeperGet(path) {
   const r = await fetch("/api/sleeper/" + path);
   const body = await r.json().catch(() => null);
@@ -4605,15 +4625,34 @@ async function renderSleeperZone(d, errMsg) {
   }
   zone.innerHTML = `<p class="loading">Syncing ${escapeHtml(username)}'s Sleeper leagues…</p>`;
   try {
+    /* A NAME THAT CAN NEVER BE LOOKED UP UNLINKS, LIKE ONE SLEEPER DOES NOT
+       KNOW (2026-12-16). server.py reads only letters, numbers and
+       underscores (_SLEEPER_OK), so a display name with a space or an email
+       came back "unsupported sleeper path", and the card below kept it
+       linked and said "reload in a minute" on every visit. */
+    if (!SLEEPER_NAME.test(username)) {
+      const bad = new Error(`“${username}” isn’t a Sleeper username. Those are letters, numbers and `
+                            + "underscores: the name you sign in to Sleeper with, not your email or display name.");
+      bad.noSuchUser = true;
+      throw bad;
+    }
     const user = await sleeperGet(`user/${encodeURIComponent(username)}`);
-    if (!user || !user.user_id) throw new Error(`No Sleeper user named “${username}”`);
+    if (!user || !user.user_id) {
+      const gone = new Error(`No Sleeper user named “${username}”`);
+      gone.noSuchUser = true;
+      throw gone;
+    }
     let seasonTried = new Date().getFullYear();
     let leagues = await sleeperGet(`user/${user.user_id}/leagues/nfl/${seasonTried}`) || [];
     if (!leagues.length) {
       seasonTried -= 1;
       leagues = await sleeperGet(`user/${user.user_id}/leagues/nfl/${seasonTried}`) || [];
     }
-    if (!leagues.length) throw new Error("No NFL leagues found on that account");
+    if (!leagues.length) {
+      const none = new Error(`No NFL league on ${username}’s Sleeper account this season or last.`);
+      none.noLeagues = true;
+      throw none;
+    }
     let leagueId = localStorage.getItem("ff_league");
     if (!leagues.some((l) => l.league_id === leagueId)) leagueId = leagues[0].league_id;
     const [rosters, lgUsers] = await Promise.all([
@@ -4631,8 +4670,33 @@ async function renderSleeperZone(d, errMsg) {
     // slots, which only exist once a league is chosen.
     renderLeagueDesk(leagueId, user.user_id);
   } catch (e) {
-    localStorage.removeItem("ff_user");
-    renderSleeperZone(d, String(e.message || e));
+    /* ONLY A USERNAME SLEEPER SAYS DOES NOT EXIST UNLINKS (2026-12-15).
+       Every error used to clear the link, so one 502 from Sleeper ("Sleeper
+       did not answer. Try again in a minute.") unlinked the league and the
+       next visit opened on the generic week room (fantasy audit). A slow or
+       failing Sleeper, an empty season or a drawing error keeps the link. */
+    if (e && e.noSuchUser) {
+      localStorage.removeItem("ff_user");
+      renderSleeperZone(d, String(e.message || e));
+      return;
+    }
+    /* An account with no league keeps its link, but no reload will find one:
+       it says so, and where to link another (2026-12-16). */
+    if (e && e.noLeagues) {
+      zone.innerHTML = `<div class="card" style="margin-bottom:16px">
+        <div class="card-head"><div><div class="player">No league to sync</div>
+          <div class="subtitle">${escapeHtml(String(e.message || e))} It shows here once you join one,
+            or link another account on the Account page.</div></div>
+          <button class="btn" data-act="toAccount">Account</button></div>
+      </div>`;
+      return;
+    }
+    zone.innerHTML = `<div class="card" style="margin-bottom:16px">
+      <div class="card-head"><div><div class="player">Sleeper didn’t load</div>
+        <div class="subtitle">Your league is still linked. Reload the page in a minute
+          to try again.</div></div></div>
+      <div class="warning" style="margin-top:10px">${icon('warn')} ${escapeHtml(String(e.message || e))}</div>
+    </div>`;
   }
 }
 

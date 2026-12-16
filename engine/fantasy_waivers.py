@@ -49,8 +49,24 @@ FULL_WEEKS = 8
 IR_STATUSES = {"IR", "INJURED RESERVE", "PUP"}
 
 
+def _on_ir(status) -> bool:
+    """IR or PUP in any platform's spelling: Sleeper "IR", ESPN
+    "INJURY_RESERVE", Yahoo "IR-R" or "PUP-P"."""
+    s = str(status or "").strip().upper().replace("_", " ").replace("-", " ")
+    return bool(s) and (s in IR_STATUSES or s == "INJURY RESERVE"
+                        or s.split()[0] in ("IR", "PUP"))
+
+
 def _weeks_left(week: int | None, playoff_start: int | None) -> int | None:
+    """Weeks before the playoffs, or None for "bid at full scale".
+
+    IN THE PLAYOFFS, None: budget left over when the season ends buys
+    nothing, so a pickup who helps this week is worth his full bid. Before
+    2026-12-15 the bid kept shrinking into the playoffs and a +7-point back
+    got the minimum ($2 of $40) in Weeks 15, 16 and 17 (fantasy audit)."""
     if not week or not playoff_start:
+        return None
+    if int(week) >= int(playoff_start):
         return None
     return max(0, int(playoff_start) - int(week))
 
@@ -84,7 +100,7 @@ def drop_candidate(mine: list, best: dict, season_means: dict, slots: list, stat
         name, pos = r.get("player"), r.get("position")
         if name in started:
             continue
-        if str((statuses or {}).get(name) or "").upper() in IR_STATUSES:
+        if _on_ir(((statuses or {}).get(name))):
             continue
         if pos in needs and len(by_pos.get(pos) or []) <= 1:
             continue

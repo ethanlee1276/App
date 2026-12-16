@@ -1414,7 +1414,27 @@ def main() -> None:
         if args.out:
             _fw.publish(_fw_doc, args.out)
         print("  " + _fw.summary_line(_fw_doc))
-        _lap("fantasy week", "publish", _fw_t)
+        _fw_t = _lap("fantasy week", "publish", _fw_t)
+        # WHAT THE PAGE TOLD PEOPLE, KEPT (engine/fantasyrecord, 2026-12-15).
+        # The owner: "we want to make sure that's all been recorded and we've
+        # been making the correct selections." The file above is written
+        # over by every build, so nothing kept a week once it was played.
+        # Each player's row in history.db's fantasy_calls is replaced until
+        # his own kickoff and frozen from then on; the nightly chores grade
+        # the kept rows on what was scored. Its own guard: a failure here
+        # never costs the published week.
+        if args.out:
+            try:
+                from engine import fantasyrecord as _fr
+                from engine.db import connect as _fr_connect
+                _fr_conn = _fr_connect()
+                try:
+                    print("  " + _fr.say(_fr.record(_fr_conn, _fw_doc)))
+                finally:
+                    _fr_conn.close()
+            except Exception as _frexc:                       # noqa: BLE001
+                print(f"  ⚠️  fantasy record skipped: {_frexc}")
+        _lap("fantasy week", "record", _fw_t)
     except Exception as _fexc:                                # noqa: BLE001
         print(f"  ⚠️  fantasy week skipped: {_fexc}")
     _mem("fantasy week", args.memtrace)

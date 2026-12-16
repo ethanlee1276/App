@@ -272,6 +272,68 @@ def test_the_sleeper_read_actually_carries_the_lineup_through():
     # keeps that true.
     assert "str(x) for x in" in rows_for
 
+
+# ------------------------------------------- who comes out for whom (2026-12-15)
+
+def test_a_ruled_out_quarterback_is_replaced_by_the_quarterback():
+    """The fantasy audit's case. The pairs used to be made by sort order, so the zero-point quarterback came out
+    for the best bench man, a receiver, and the to-do list read "QB One is out: start WR B"."""
+    L = FL.lineup([{"player": "QB One", "position": "QB", "starting": True},
+                   {"player": "QB Two", "position": "QB", "starting": False},
+                   {"player": "WR A", "position": "WR", "starting": True},
+                   {"player": "WR B", "position": "WR", "starting": False}],
+                  ["QB", "WR"], {},
+                  {"QB One": {"position": "QB", "fp_ppr": 0.0}, "QB Two": {"position": "QB", "fp_ppr": 10.0},
+                   "WR A": {"position": "WR", "fp_ppr": 8.0}, "WR B": {"position": "WR", "fp_ppr": 13.0}})
+    got = [(s["out"], s["in"], s["gain"]) for s in L["swaps"]]
+    assert got == [("QB One", "QB Two", 10.0), ("WR A", "WR B", 5.0)], got
+    assert L["gain_total"] == 15.0
+
+
+def test_every_row_is_its_own_move_re_seated_and_each_man_moves_once():
+    random.seed(15)
+    slots = ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX", "SUPER_FLEX"]
+    rows = 0
+    for _ in range(400):
+        spec = [(f"P{i}", random.choice(["QB", "RB", "WR", "TE"]), round(random.uniform(0, 25), 1),
+                 random.random() < 0.55) for i in range(14)]
+        roster, means = _roster(*spec)
+        L = FL.lineup(roster, slots, {}, means)
+        if L["current"] is None:
+            continue
+        have = set(L["current"]["players"])
+        outs = [s["out"] for s in L["swaps"] if s["out"]]
+        ins = [s["in"] for s in L["swaps"]]
+        assert len(outs) == len(set(outs)) and len(ins) == len(set(ins)), L["swaps"]
+
+        def total(names):
+            seat = FL.assign([{"player": n, "position": means[n]["position"], "points": means[n]["fp_ppr"]}
+                              for n in names], slots)
+            return round(sum(p["points"] for p in seat.values()), 2)
+
+        base = total(have)
+        for s in L["swaps"]:
+            after = (have | {s["in"]}) - ({s["out"]} if s["out"] else set())
+            assert abs(s["gain"] - round(total(after) - base, 2)) < 1e-6, (s, L["swaps"])
+            rows += 1
+        gains = [s["gain"] for s in L["swaps"]]
+        assert gains == sorted(gains, reverse=True), "the biggest move first"
+    assert rows > 200, rows
+
+
+def test_a_tie_goes_to_the_starter_at_his_own_position():
+    L = _lineup(*_MISSET)
+    assert [(s["out"], s["in"]) for s in L["swaps"]] == [("Wr4", "Wr1")], \
+        "benching Wr4 or the 9-point Flex back gains the same 12: the receiver comes out for the receiver"
+    # The same tie with the receiver scoring MORE than the back (8 to 6), so
+    # only the position rule picks him: "then the one scoring less" alone
+    # would bench the back.
+    spec = [s if s[0] not in ("Wr4", "Flex") else (s[0], s[1], {"Wr4": 8, "Flex": 6}[s[0]], s[3])
+            for s in _MISSET]
+    L = _lineup(*spec)
+    assert [(s["out"], s["in"], s["gain"]) for s in L["swaps"]] == [("Wr4", "Wr1", 13.0)], L["swaps"]
+
+
 if __name__ == "__main__":
     import shutil
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]

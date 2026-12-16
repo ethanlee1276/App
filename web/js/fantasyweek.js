@@ -198,10 +198,20 @@
 
   /* The measurement, in the page's words: what the switch from season
      averages bought, and what it does not count. */
-  function measuredHTML(m) {
+  function measuredHTML(m, live) {
     const a = ((m || {}).score || {}).ALL;
-    if (!a || a.pairs_week == null) return "";
-    return `<p class="rank-help">Measured on ${escapeHtml(m.seasons || "past seasons")}, weeks ${
+    const l = ((live || {}).score || {}).ALL;
+    // GRADED LIVE (engine/fantasyrecord, 2026-12-15): the projections this page showed before each
+    // kickoff, kept and scored on what was scored, beside the backtest's replay of past seasons.
+    const liveLine = l && l.pairs_week != null ? `<p class="rank-help">Graded live, ${
+      escapeHtml(String(live.season || ""))} weeks ${escapeHtml(String(live.weeks || ""))} (${
+      Number(l.n).toLocaleString()} player-weeks, the projections shown here before each kickoff): the higher
+      scorer was ahead ${(l.pairs_week * 100).toFixed(1)}% of the time to the season average’s ${
+      (l.pairs_season * 100).toFixed(1)}%, and the miss was ${Number(l.mae_week).toFixed(1)} points a week to ${
+      Number(l.mae_season).toFixed(1)}.${(live.n_weeks || 0) < 8 ? ` Still too few weeks to call either one
+      better: a gap this size takes most of a season to show.` : ""}</p>` : "";
+    if (!a || a.pairs_week == null) return liveLine;
+    return `${liveLine}<p class="rank-help">Measured on ${escapeHtml(m.seasons || "past seasons")}, weeks ${
       escapeHtml(m.weeks || "")} (${Number(a.n).toLocaleString()} player-weeks): of every two players
       at a position, this week’s projection had the higher scorer ahead ${(a.pairs_week * 100).toFixed(1)}%
       of the time to the season average’s ${(a.pairs_season * 100).toFixed(1)}%, and missed by
@@ -244,6 +254,7 @@
     return `
       <div class="section-title">Week ${escapeHtml(String(w.week || ""))} in fantasy points
         <span class="sub">— every player on the NFL board, PPR, at the chance each plays</span></div>
+      ${builtLine(w)}
       ${w.locked && w.locked["players[].fields"] ? `<p class="rank-help">${icon("lock", 12)} Members also see each
         player’s stat line, touchdown chance and game script, and the reasons behind the number —
         <a href="#paywall">the plans</a>.</p>` : ""}
@@ -266,7 +277,7 @@
           touchdown model’s. A questionable player counts at the chance to play; tap any name for
           the player’s whole week. Your league desk (My team) scores your lineup on these numbers under your
           league’s own scoring.</p>
-        ${byesNote(w)}${measuredHTML(w.measured)}
+        ${byesNote(w)}${measuredHTML(w.measured, w.measured_live)}
       </details>`;
   }
 
@@ -1002,6 +1013,21 @@
     return listed(nightCurrent(docs).map((d) => word[d.sport])).replace(" and ", " & ") + " tonight";
   }
 
+  /* HOW OLD THIS WEEK'S NUMBERS ARE (2026-12-15). The file is rewritten by
+     each NFL build; when a build fails the last one stays up, and the room
+     served it as this week's with no age shown (fantasy audit). Past a day
+     old it says what that means. */
+  function builtLine(w) {
+    const t = Date.parse((w || {}).built_at || "");
+    if (!Number.isFinite(t)) return "";
+    const h = (Date.now() - t) / 3600000;
+    if (h < 0) return "";
+    const ago = h < 1.5 ? `${Math.max(1, Math.round(h * 60))} min ago`
+      : h < 48 ? `${Math.round(h)} hours ago` : `${Math.round(h / 24)} days ago`;
+    return `<p class="rank-help">Projections built ${ago}${h > 24
+      ? " — injury news since then is not in them" : ""}.</p>`;
+  }
+
   /* What the desk's lineup was scored on, said once under it. */
   function basis(d) {
     const pw = (d || {}).projection_week || {};
@@ -1019,10 +1045,27 @@
   }
 
   /* A starter's week, as the lineup row shows it: chips on his name, the
-     game under it, and the biggest reason. */
-  function seat(wk) {
+     game under it, and the biggest reason. `points` is the row's own
+     number, scored under the league's settings; the week's `expected` is
+     PPR, and quoted that number in every league before 2026-12-16 (7.9 by a
+     half-PPR row of 6.71). */
+  function seat(wk, points) {
     if (!wk || wk.season_average) return { chips: "", vs: "", why: "" };
     if (wk.bye) return { chips: `<span class="hd-chip bad">bye</span>`, vs: "on a bye", why: "" };
+    /* NOT IN HIS TEAM'S LAST GAME(S), and not on this week's board
+       (engine/fantasyweek.ABSENT_SHARE, 2026-12-15): counted at what such
+       players scored the next week, not at his full average. */
+    if (wk.absent) {
+      const n = wk.missed || 1;
+      const pct = Math.round((wk.play || 0) * 100);
+      const word = n === 1 ? "missed his team’s last game" : `missed his team’s last ${n} games`;
+      return {
+        chips: `<span class="hd-chip warn" title="${escapeAttr(`Players in his spot played ${pct}% of the time the next week (2023-25).`)}">${
+          escapeHtml(wk.status ? `${wk.status} · ` : "")}${n === 1 ? "missed last game" : `missed ${n} games`} · ${pct}% to play</span>`,
+        vs: "",
+        why: `He ${word}, so he counts at ${escapeHtml(String(points ?? wk.expected))} points: what players who had missed as much scored the next week.`,
+      };
+    }
     if (wk.play === 0 && wk.status) {
       return { chips: `<span class="hd-chip bad">${escapeHtml(wk.status)}</span>`, vs: "", why: "" };
     }

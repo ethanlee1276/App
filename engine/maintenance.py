@@ -3895,6 +3895,22 @@ def _run_chores(state: dict, state_path: Path, today: _dt.date, harvest: bool, l
                 log(f"  ⚠️  {s}")
         except Exception as exc:  # noqa: BLE001
             log(f"  ⚠️  nfl results ingest failed: {exc}")
+        # THE FANTASY PAGE'S KEPT CALLS, GRADED (engine/fantasyrecord,
+        # 2026-12-15): each kept week against the box scores the ingest
+        # above just stored, once every team's are in. The grade is saved
+        # for the page's "graded live" line; it moves no number the page
+        # projects.
+        try:
+            from . import db as _fdb
+            from . import fantasyrecord as _frec
+            season = today.year if today.month >= 8 else today.year - 1
+            _fconn = _fdb.connect()
+            try:
+                log("  " + _frec.summary(_frec.run(_fconn, season)))
+            finally:
+                _fconn.close()
+        except Exception as exc:  # noqa: BLE001
+            log(f"  ⚠️  fantasy record grade failed: {exc}")
         # WHERE EACH STORED GAME WAS PLAYED (engine/ingest.nfl_set_home): the
         # seasons written before the rows took their side from the schedule
         # all say home. One season a night, newest first, until none is left.

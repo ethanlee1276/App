@@ -21235,7 +21235,7 @@ function ffLineupHTML(d) {
           /* HIS WEEK, when the desk scored on it (engine/fantasyweek):
              the matchup and the chance he plays on his name, the game
              under it, and the biggest reason his number moved. */
-          const wk = W ? W.seat(s.week) : { chips: "", vs: "", why: "" };
+          const wk = W ? W.seat(s.week, s.points) : { chips: "", vs: "", why: "" };
           return `<div class="hd-row ff-row">
           <span class="ld-slot${s.position ? ` ffpos ffpos-${escapeHtml(s.position.toLowerCase())}` : ""}">${escapeHtml(MOCK_SLEEPER_SLOT[s.slot] || s.slot)}</span>
           <span class="hd-what"><b>${s.player ? escapeHtml(s.player)
@@ -21314,6 +21314,9 @@ function ffTradesHTML(d) {
           <button class="btn ghost" data-logtrade="${i}"
             data-trade="${escapeHtml(JSON.stringify(t))}">Log as sent</button>
         </div>`).join("")
+        : sum.closed_after_week ? `<p class="rank-help">Your league\u2019s trade deadline
+           was Week ${escapeHtml(String(sum.closed_after_week))}, so no trades are
+           suggested.</p>`
         : `<p class="rank-help">No trade improves both starting lineups right
            now. That is a real answer \u2014 a deal that only helps you is a
            request, not a trade.</p>`}

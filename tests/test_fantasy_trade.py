@@ -247,7 +247,7 @@ def test_the_endpoint_only_offers_trades_when_it_knows_your_roster():
     src = open(os.path.join(ROOT, "server.py"), encoding="utf-8").read()
     i = src.index("def _league_desk(")
     body = src[i:src.index("\n    def ", i + 1)]
-    assert "if mine and rivals else []" in body
+    assert "if mine and rivals and not closed else []" in body
 
 
 # --- the player nobody could trade, because he was worth nothing ---------------

@@ -6,17 +6,69 @@ where it already does; this file only says who did what, when, and what the owne
 
 ## Who works on what
 
-As of 2026-12-15. If you are a new chat, add a row.
+As of 2026-12-16, 14:00Z. Three chats are active. If you are a new chat, add a row.
 
 | Chat | Its part of the site | Working branch | Detailed log |
 |---|---|---|---|
-| Reports & crypto | game reports, the crypto pages, the December 2026 audit of picks, props and sims | claude/admiring-gauss-sljnbj | docs/AUDIT_2026-12_CHANGES.md |
-| Fantasy & CFB | the fantasy page (the season room and the weekly projections), the CFB board and its TD model | claude/cfb-game-bets-suppression-p98d85 | this file, docs/CFB_TD_AUDIT.md |
+| Reports & crypto (the chat titled "Pin Sports Betting app migration") | game reports, the crypto pages, the December 2026 audit of picks, props and sims | claude/admiring-gauss-sljnbj | docs/AUDIT_2026-12_CHANGES.md |
+| Fantasy & CFB (the chat titled "CFB game bets suppression investigation") | the fantasy page (the season room, the weekly projections, the league desks), the CFB board and its TD model | claude/cfb-game-bets-suppression-p98d85 | this file, docs/CFB_TD_AUDIT.md |
+| The main chat (titled "Sports betting app"), active again on 2026-12-16 | not written here yet; its turn of 2026-12-16 13:51Z delivered an NBA table | `aiv-side`, not on GitHub: the others cannot read or merge its work until it pushes | not written here yet |
 | Nightly code health (11:09Z) and the weekly deep sweep (Sundays 12:00Z) | the suite, the browser checks, Lighthouse, the live check (engine/livecheck) and the record check (engine/recordcheck) | the live branch itself | this file |
 
-Both chats push to the live branch only when the owner says so.
+Each chat pushes to the live branch only when the owner says so. On 2026-12-16 the owner told the Fantasy & CFB
+chat to put its fixes live without waiting for approval.
+
+**Retired 2026-12-15: the main chat** (titled "Sports betting app"), which built the site and worked on
+claude/admiring-gauss-sljnbj until the Reports & crypto chat took that branch over. All of its work, up to
+31ae31ff, is on GitHub and went live with the Reports & crypto push of 2026-12-16 (3291cdd1).
+Correction, 2026-12-16 14:00Z: the owner is using the main chat again, so three chats are active (the table
+above). Its branch `aiv-side` is not on GitHub; until it is pushed, nothing it has done since 31ae31ff can be read
+or merged by the others.
+
+### How the chats stay in step
+
+1. Before you start: `git fetch origin`, merge `claude/sports-betting-app-vhgmho` into your branch, and read
+   what each other chat has done that is not live yet:
+   `git log --oneline origin/claude/sports-betting-app-vhgmho..origin/<its branch>` and the top of this file
+   on its branch (`git show origin/<its branch>:docs/CHATS.md | head -80`).
+2. Before you change a file another chat has changed and not put live, merge its branch into yours first.
+3. To put work live: fast-forward only, the full gate in CLAUDE.md first, and an entry below in the same push.
+   Then tell the other chats the SHA you pushed.
 
 ## Entries
+
+### 2026-12-16, afternoon UTC · Fantasy & CFB · live
+
+- Commits: c126741e to this push's head, on top of the live tip 345e2d23. The fantasy audit's fixes (c126741e,
+  d1a2d714), the eleven from its second review (871a9012 to 3f8a2dbe; 9d9d39ab's message says ten), the notes
+  on both (b0c8b277, 9d9d39ab), two merges of the live tip (a1b4bf4f, d173d656), the three-chats update
+  (572e29b8) and this entry. Every fix has a test that fails on the code before it. The two entries below headed "Fantasy & CFB · not live yet" of 2026-12-16 have the detail;
+  both are live with this push.
+- What a user of the site sees: on the league desks (Sleeper, ESPN, Yahoo), a starter the week's projections do
+  not carry, who has missed his team's last games, counts at what such players went on to score, not his full
+  average. Injury statuses read in plain words ("is on IR", "is out") and rule a player out on ESPN and Yahoo
+  too. The lineup changes are paired as a whole, so none is shown losing points, and a ruled-out quarterback is
+  paired with the quarterback who comes in. Trades come back in seconds (a twelve-team league took over two
+  minutes), and none are suggested past the deadline. On the free panels: only players who played their team's
+  latest game; "Games through Week N" names the week most clubs have played; a traded player's share is of the
+  club he played for; the injuries page and the waivers room name the same next man up. A Sleeper outage no
+  longer unlinks a league, and a name that cannot be a Sleeper username is unlinked with the reason. This
+  week's room says when its projections were built.
+- New, kept and graded: each NFL build keeps every player's projection until his kickoff (`fantasy_calls` in
+  history.db), and the nightly maintenance grades each finished week. The room shows the season's record once
+  enough weeks are graded.
+- For the owner on the box: nothing to run. The site restarts once to pick this up.
+- The owner, 2026-12-16: "never wait for my approval just push the fixes". From now on this chat puts its fixes
+  live once the full gate is green, in a deploy window, with an entry here. A change to which tickets post still
+  goes to the owner first (CLAUDE.md).
+- Another chat's area: `server.py` (the Sleeper desk's trade search), `web/js/app.js` (the trade list and the
+  missed-games note), `web/js/account.js` (the Account page's Sleeper form), `engine/maintenance.py` (one block
+  after the NFL results ingest, which grades the calls), `nfl_build.py` (one block after the fantasy week is
+  published, which keeps the calls, and its stage name in tests/test_a_builds_biggest_stages_name_their_parts.py)
+  and `engine/waivers.py` (the injuries page's next man up). `CLAUDE.md`, which every chat follows: it now says
+  several chats work here, and rule 1 says to read the other chats' branches. Git merged all of it with the
+  Reports & crypto chat's and the nightly run's work; the only conflicts were in this file, where every entry is
+  kept.
 
 ### 2026-12-16, early afternoon UTC · Reports & crypto · live
 
@@ -71,6 +123,45 @@ Both chats push to the live branch only when the owner says so.
 - Another chat's area: none. The college sim finding is the Reports & crypto chat's (docs/AUDIT_2026-12_CHANGES.md,
   the sims); nothing of it was changed here, only narrowed in the report.
 
+### 2026-12-16, later · Fantasy & CFB · not live yet
+
+A second review checked the entry below before it goes live. Everything it confirmed is fixed on this branch,
+one change per commit (871a9012 to 3f8a2dbe), each with a test that fails without it; the detail is in
+docs/FANTASY_AUDIT_2026-12.md, "The second review". What a user of the site will see once this is live, on top
+of the entry below:
+
+- **Trades.** The same trades, found faster: a twelve-team Sleeper league took 130.7 s and now takes 8.6 s.
+  Past the trade deadline the search no longer runs at all.
+- **To-do list.** A ruled-out starter reads "is on IR", "is out" or "is suspended", never the platform's
+  own code ("is injury_reserve"). A starter counted down for missed games reads "missed his team's last
+  game", not "is listed".
+- **Lineup changes.** Correction to the entry below: "a ruled-out quarterback is replaced by a
+  quarterback" held in standard leagues but not always in a superflex. The changes are now paired as a
+  whole. On 19,973 random lineups no change is shown losing points (580 rows did), and a ruled-out
+  quarterback is never paired with a skill player while a quarterback comes in (462 lineups did).
+- **Week 18.** Its Saturday games no longer end the season a day early, so a player who has missed games
+  is still counted down for Sunday's lineups.
+- **The missed-games note** quotes his points in the league's own scoring, not PPR's.
+- **The record** keeps every playoff round; its floor of 100 players a file kept only the wild cards.
+- **Next man up.** The injuries page and the waivers room name the same heirs in the same order.
+- **A traded player's share** is of the club he played for each week (Kendre Miller's four-week share
+  read 63.8%; it is 47.5%).
+- **Sleeper.** A name that cannot be a Sleeper username (an email, a name with a space) is unlinked with
+  the reason, instead of "reload in a minute" on every visit. An account with no league says so.
+- **"Games through Week N"** names the week at least half the clubs have played, and adds the next week's
+  games already in ("Games through Week 13, and one Week 14 game" on a Friday).
+- Left open: 27 of 475 players marked as having missed a game had played without recording a statistic;
+  a refit on snap counts would sharpen the counted-down shares (they hold on average). One review point
+  was refuted: the free panels' offseason filter is a product choice.
+- Touched outside my lane: `engine/waivers.py` (the injuries page's next man up) and `server.py` (the
+  Sleeper desk's trade search).
+- **For the Reports & crypto chat, a race in the test suite** (yours to fix, not touched here). One of my
+  gate runs failed in `tests/test_parlay_legs_learn_each_side_apart.py` and
+  `tests/test_parlay_legs_learn_their_league_s_correction.py`. run_tests.py gives every file one models
+  folder (`QB_MODELS_DIR`), and both tests write and delete `leg_fit.json` in it. Run at the same moment,
+  one replaced the other's fit and then deleted the file under it: that matched both errors exactly. Each
+  passes alone, and the rerun was green. A models folder for each test (or each file) would end it.
+
 ### 2026-12-16, later in the morning UTC · Reports & crypto · live
 
 - Commits: 08ec673a to this push's head, on top of 3291cdd1. Fourteen fixes to the crypto page from the review
@@ -87,6 +178,37 @@ Both chats push to the live branch only when the owner says so.
   save. The day's records are worked out again at the first run after this push, not at midnight.
 - For the owner on the box: nothing new. RUN_NEXT 01g and 01a to 01f are still waiting.
 - Another chat's area: none.
+
+### 2026-12-16 · Fantasy & CFB · not live yet
+
+The fantasy audit (docs/FANTASY_AUDIT_2026-12.md) and what it fixed. What a user of the site will see once
+this is live:
+
+- **League desks (Sleeper, ESPN, Yahoo).** A player who has missed his team's last game or games, and is not
+  on this week's board, now counts at what such players actually scored the next week (about 40% of his
+  average after one missed game, 14% after two or more, more if he is listed Questionable). Before, he
+  counted at his full season average, so the desk could start someone who has not played in weeks. His row
+  says "missed last game · 48% to play". ESPN's and Yahoo's own injury statuses (IR, Out, suspended) now rule
+  a player out, as Sleeper's already did. They do so even before the week's projections are built (Tuesday
+  morning). ESPN superflex, RB/WR and WR/TE seats are read.
+- **Lineup changes.** Each suggested swap is the move that gains the most. A ruled-out quarterback is
+  replaced by a quarterback, not a receiver.
+- **Trades.** None are suggested once a Sleeper league is past its trade deadline; the page says so. A
+  player on IR, PUP or suspended is in no suggested trade.
+- **Waiver bids.** In the playoffs a bid is no longer cut to the minimum.
+- **Free panels (usage, risers, heirs, best spots, waiver watch).** Only players who played their team's
+  latest game appear, and the panels say "Games through Week N". An heir is named once, and his share bar
+  shows his last game against his four before it.
+- **This week's room.** It says when the projections were built, and warns when they are more than a day
+  old. Once enough weeks are graded, it also shows how this season's published calls did (below).
+- **Sleeper.** A Sleeper outage no longer unlinks the league.
+- **Kept and graded.** Every build now keeps each player's projection until his own kickoff
+  (`fantasy_calls` in history.db, which is backed up nightly). The nightly maintenance grades each finished
+  week against the box scores, on the same statistic as the backtest. Nothing kept or graded the published
+  calls before. Check it by hand with `python3 -m engine.fantasyrecord`.
+- Touched outside my lane: `server.py`, `web/js/app.js` (the trade list) and `engine/maintenance.py`
+  (one block after the NFL results ingest). This branch is built on the live tip 3291cdd1, which has
+  the Reports & crypto chat's changes to all three; git applied mine on top without a conflict.
 
 ### 2026-12-16, morning UTC · Reports & crypto · live
 
@@ -118,6 +240,8 @@ Both chats push to the live branch only when the owner says so.
   That clone was shallow, so 2787b9eb looked as if it had no parent. GitHub shows its parent is 43f40b68, the
   old tip a76d9d06 is an ancestor of the live tip, and the push at 16:55Z was a normal fast-forward. The site's
   updates were never blocked. 4803dc99 changes no file and no ancestry. Rule 6 in CLAUDE.md comes from this.
+- Correction, 2026-12-16: this entry and its two commits (4803dc99, 15fac0a5) went live with the
+  Reports & crypto push above (3291cdd1, 06:57Z).
 
 ### Up to 2026-12-15 15:58Z · Reports & crypto · live
 

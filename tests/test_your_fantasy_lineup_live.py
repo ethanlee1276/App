@@ -94,7 +94,7 @@ def test_the_desk_s_live_mode_is_the_matchup_and_nothing_else():
     assert 'live_only = (query.get("live") or [""])[0] == "1"' in desk
     assert 'if not re.fullmatch(r"[A-Za-z0-9_]{1,40}", user_id):' in desk, "a username is checked before it is read"
     assert 'grab(f"user/{user_id}", ttl=86400)' in desk, "the sync's own cached read"
-    assert "if mine and rivals else []) if not live_only else []" in desk, "no trades for the Live tab"
+    assert "if mine and rivals and not closed else []) if not live_only else []" in desk, "no trades for the Live tab"
     stop = desk.index("        if live_only:\n            return self._send(200")
     assert desk.index("out[\"live\"] = live") < stop < desk.index("self._desk_extras(") \
         < desk.index("self._remember_lineup_league(league_id, user_id)"), \

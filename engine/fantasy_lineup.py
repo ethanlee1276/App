@@ -162,16 +162,61 @@ def per_game(conn, season: int, markets=None, *, strict: bool = False) -> dict:
     # (engine/fantasyweek.with_week) that he is on a bye. A season average
     # carries no calendar, so without it a player whose team is off was
     # worth his average, and the optimiser started him.
+    #
+    # AND WHETHER HE HAS BEEN PLAYING (2026-12-15): `_missed` is how many of
+    # his team's games have been played since his last one. A season average
+    # is an average over the games he played, so it says nothing about the
+    # four his club has just played without him. The fantasy audit of
+    # 2026-12-15 found the desks starting such men at their full average:
+    # Puka Nacua at 24.8 a game with no game since Week 9. engine/fantasyweek
+    # .with_week reads `_missed` for anyone the week's board does not carry.
+    # Not set once the regular season's logs are complete (Week 18 on), so
+    # a man rested in Week 18 is not marked absent all offseason. COMPLETE
+    # MEANS EVERY CLUB THAT PLAYED WEEK 17 HAS PLAYED WEEK 18, not that the
+    # first one has (2026-12-16). Week 18 has Saturday games (2025: CAR-TB
+    # and SEA-SF on 3 January), and with the latest week any club had logged
+    # taken for the season's, those two ended it a day early and every mark
+    # came off for Sunday's lineups: on 2025's logs, 247 men marked at Week
+    # 17's end, none that Saturday. Week 17's clubs rather than every club
+    # in the logs: no club has a bye in Week 17, and a code seen only early
+    # in a season would otherwise keep it open all offseason.
     try:
+        last: dict = {}
+        club_weeks: dict = {}
         for r in conn.execute(
-                "SELECT player, team FROM player_game_logs WHERE sport='nfl' AND season=? "
+                "SELECT player, team, period FROM player_game_logs WHERE sport='nfl' AND season=? "
                 "AND market='fp_ppr' AND team IS NOT NULL ORDER BY period", [int(season)]):
-            if r["player"] in out and r["team"]:
+            if not r["team"]:
+                continue
+            wk = _week_no(r["period"])
+            if wk is not None:
+                club_weeks.setdefault(r["team"], set()).add(wk)
+            if r["player"] in out:
                 out[r["player"]]["team"] = r["team"]
+                if wk is not None:
+                    last[r["player"]] = wk
+        finishing = [w for w in club_weeks.values() if SEASON_LAST_WEEK - 1 in w]
+        if not (finishing and all(SEASON_LAST_WEEK in w for w in finishing)):
+            for name, wk in last.items():
+                played = club_weeks.get(out[name].get("team")) or ()
+                out[name]["_missed"] = sum(1 for w in played if w > wk)
     except Exception:                                         # noqa: BLE001
         if strict:
             raise
     return out
+
+
+#: The regular season's last week. Once a season's logs reach it, nobody
+#: is "absent" any more: the season is over, not his availability.
+SEASON_LAST_WEEK = 18
+
+
+def _week_no(period) -> int | None:
+    """The week number of an NFL log's period ("015" → 15), or None."""
+    try:
+        return int(str(period).strip())
+    except (TypeError, ValueError):
+        return None
 
 
 def season_means(conn, season: int) -> dict:
@@ -351,6 +396,65 @@ def assign(players: list[dict], slots: list[str]) -> dict:
     return {si: players[pi] for si, pi in seat.items()}
 
 
+def _pairing(n: int, k: int, score) -> list:
+    """Each of ``n`` newcomers matched to one of ``k`` starters, or to no
+    one, each starter used at most once, so that the summed
+    ``score(i, j)`` is the largest it can be (``j`` is None for no one).
+    Returns, by newcomer, the starter's index or None.
+
+    The Hungarian method (Kuhn-Munkres, with potentials), on whole
+    numbers so it is exact. Every newcomer has a column of his own for
+    "no one", so a match always exists. Its work grows as the cube of
+    the number of changes; trying every pairing grows as its factorial.
+    Twelve changes each way take at most 1,872 column scans (24 columns,
+    78 steps; 1,080 at worst on 300 random cases), against 479,001,600
+    ways to match twelve starters to twelve newcomers.
+    `tests/test_a_ruled_out_starter_is_paired_with_his_own_man.py`
+    checks it against every pairing on small cases.
+    """
+    m = k + n
+    cost = [[-score(i, j if j < k else None) for j in range(m)] for i in range(n)]
+    inf = float("inf")
+    u = [0] * (n + 1)
+    v = [0] * (m + 1)
+    p = [0] * (m + 1)            # column -> the row holding it, 0 for none
+    way = [0] * (m + 1)
+    for i in range(1, n + 1):
+        p[0] = i
+        j0 = 0
+        minv = [inf] * (m + 1)
+        used = [False] * (m + 1)
+        while True:
+            used[j0] = True
+            i0 = p[j0]
+            delta, j1 = inf, 0
+            for j in range(1, m + 1):
+                if not used[j]:
+                    cur = cost[i0 - 1][j - 1] - u[i0] - v[j]
+                    if cur < minv[j]:
+                        minv[j], way[j] = cur, j0
+                    if minv[j] < delta:
+                        delta, j1 = minv[j], j
+            for j in range(m + 1):
+                if used[j]:
+                    u[p[j]] += delta
+                    v[j] -= delta
+                else:
+                    minv[j] -= delta
+            j0 = j1
+            if p[j0] == 0:
+                break
+        while j0:
+            j1 = way[j0]
+            p[j0] = p[j1]
+            j0 = j1
+    got: list = [None] * n
+    for j in range(1, k + 1):
+        if p[j]:
+            got[p[j] - 1] = j - 1
+    return got
+
+
 def lineup(roster: list[dict], roster_positions, scoring: dict,
            means: dict, min_games: int = MIN_GAMES) -> dict:
     """The whole answer: starters, bench, and what each swap is worth.
@@ -435,11 +539,8 @@ def lineup(roster: list[dict], roster_positions, scoring: dict,
         base = _total(have)
         current = {"players": sorted(have), "total": base}
         slot_of = {p["player"]: slots[si] for si, p in seated.items()}
-        outs = sorted((r for r in rows
-                       if r.get("starting") and r["player"] not in started),
-                      key=lambda r: r["points"])
-        ins = sorted((p for p in seated.values() if p["player"] not in have),
-                     key=lambda p: -p["points"])
+        outs = [r for r in rows if r.get("starting") and r["player"] not in started]
+        ins = [p for p in seated.values() if p["player"] not in have]
         # EACH GAIN IS THAT ONE CHANGE, RE-SCORED, and the first draft of
         # this got it wrong in a way worth remembering. Subtracting the
         # benched man's points from the started man's gave 17.0 for a
@@ -452,15 +553,86 @@ def lineup(roster: list[dict], roster_positions, scoring: dict,
         # So these do not sum to `gain_total`, and should not: two moves
         # can compete for the same seat. Each row is true on its own; the
         # header total is true about all of them together.
-        for i, inp in enumerate(ins):
-            outp = outs[i] if i < len(outs) else None
-            after = set(have) | {inp["player"]}
-            if outp:
-                after.discard(outp["player"])
+        #
+        # WHO COMES OUT FOR WHOM (2026-12-15). The pairs used to be made by
+        # sort order — the weakest starter out for the best bench man in —
+        # with no look at positions, so a manager whose quarterback was
+        # ruled out read "QB One is out: start WR B", then "start QB Two
+        # over WR A" (the fantasy audit found a quarterback paired with a
+        # skill player in 1,675 of 6,000 swap rows on random rosters). Now
+        # every pairing is scored as that one move re-seated, and the
+        # largest is taken first, each player used once: the incoming man
+        # replaces the starter whose seat he really takes. A tie goes to the
+        # starter at his own position, then to the one scoring less.
+        #
+        # THE PAIRING AS A WHOLE, NOT ONE MOVE AT A TIME (2026-12-16). Taking
+        # the largest move first can take the starter another newcomer needs,
+        # most often when moves tie, and in a superflex they tie often: a
+        # starter at 0.0 can be swapped for anyone. On 3,997 random lineups (the second fantasy review) it
+        # wrote 112 rows that LOSE points — "start WR5 over TE0, -11.3"
+        # beside "start RB4 over WR1, +9.4", where RB4 over TE0 and WR5 over
+        # WR1 are +9.4 and +0.8 — and in 96 lineups it paired a ruled-out
+        # quarterback with a skill player while the quarterback coming in
+        # replaced someone else. Chosen whole, on those lineups and 15,976
+        # more, no row loses points (580 did) and no ruled-out quarterback
+        # is left to a skill player that way (462 were). The order:
+        #   1. every starter who is not in the best lineup is paired with
+        #      someone (an incoming man is left on "no one" only when there
+        #      are more of them than starters to replace: he fills an empty
+        #      seat);
+        #   2. no row loses points, when a pairing can manage that (the
+        #      least lost, summed over the rows that lose);
+        #   3. then the rows add up to the most points;
+        #   4. then the most men replaced at their own position;
+        #   5. then, among those, the best newcomer at a position for the
+        #      weakest starter at it: with two quarterbacks coming out and
+        #      one going in, he replaces the ruled-out one (the smallest sum
+        #      of his points times the starter's; the rearrangement rule
+        #      makes that "best for weakest");
+        #   6. then the big moves as big as they can be and the small ones
+        #      small (the largest sum of the rows' squares), so a change
+        #      worth 0.7 is shown as 0.7, not hidden inside two moves of
+        #      12.3 and 11.0.
+        # Each is a whole number, weighted far apart (`weight` below, sized
+        # for twenty rows of three hundred points), so the sum ranks them in
+        # that order and the Hungarian method finds the best exactly.
+        pos_of = {r["player"]: (r.get("position") or "") for r in rows}
+        pts_of = {r["player"]: float(r.get("points") or 0.0) for r in rows}
+        in_names = [p["player"] for p in ins]
+        out_names = [o["player"] for o in outs]
+        gain_of = {}
+        for i_name in in_names:
+            for o_name in out_names + [None]:
+                after = set(have) | {i_name}
+                if o_name is not None:
+                    after.discard(o_name)
+                gain_of[(i_name, o_name)] = round(_total(after) - base, 2)
+        weight = 10 ** 12
+
+        def _score(i, j):
+            i_name = in_names[i]
+            o_name = out_names[j] if j is not None else None
+            cents = round(gain_of[(i_name, o_name)] * 100)
+            kept = min(cents, 0) * weight ** 4 + cents * weight ** 3 + cents * cents
+            if o_name is None:
+                return kept
+            same = int(pos_of.get(o_name) == pos_of.get(i_name))
+            spread = -round(pts_of.get(i_name, 0.0) * 100) * round(pts_of.get(o_name, 0.0) * 100)
+            return weight ** 5 + kept + same * weight ** 2 + same * spread * weight
+
+        took = _pairing(len(in_names), len(out_names), _score)
+        paired: dict = {}
+        for i_name, j in zip(in_names, took):
+            o_name = out_names[j] if j is not None else None
+            # An incoming man with no starter to replace fills a seat that
+            # stood empty: "out: null".
+            paired[i_name] = (o_name, gain_of[(i_name, o_name)])
+        for inp in sorted(ins, key=lambda p: (-paired[p["player"]][1], -float(p.get("points") or 0.0))):
+            out_name, gain = paired[inp["player"]]
             swaps.append({"slot": slot_of.get(inp["player"], ""),
-                          "out": outp["player"] if outp else None,
+                          "out": out_name,
                           "in": inp["player"],
-                          "gain": round(_total(after) - base, 2)})
+                          "gain": gain})
     return {
         "slots": slots,
         "starters": starters,
