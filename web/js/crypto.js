@@ -3346,7 +3346,10 @@ function cxOption(ec, s, H = 420) {
   panes.forEach((p, i) => {
     if (p === "vol") {
       series.push({ type: "bar", name: "Volume", xAxisIndex: i, yAxisIndex: i,
-        data: sl(s.daily).map((r, j) => ({ value: r[5], itemStyle: { color: (r[1] != null ? r[4] >= r[1] : j === 0 || r[4] >= s.daily[from + j - 1][4]) ? up + "99" : down + "99" } })) });
+        // Coloured by the day's own open and close; a close-only line — CoinGecko's closes, or a coin priced in Bitcoin,
+        // whose ratio rows carry the close in every place — by its close against the day before.
+        data: sl(s.daily).map((r, j) => ({ value: r[5], itemStyle: { color: (r[1] != null && !s.inBtc ? r[4] >= r[1]
+          : from + j === 0 || r[4] >= s.daily[from + j - 1][4]) ? up + "99" : down + "99" } })) });
     } else if (p === "rsi") {
       series.push({ type: "line", name: "RSI 14", xAxisIndex: i, yAxisIndex: i, data: sl(cxRsi(cl, 14)), showSymbol: false,
         lineStyle: { width: 1.3, color: "#e0b14a" },

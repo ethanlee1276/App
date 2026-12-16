@@ -1522,6 +1522,40 @@ console.log(JSON.stringify(out));"""
     assert got["heatmap"] == "PANEL" and got["compare"] == "PANEL", got
     assert got["all"] != "PANEL" and "One" in got["all"], got["all"][:300]
 
+
+def test_volume_in_bitcoin_is_coloured_by_the_close_against_the_day_before():
+    """16 December 2026: a coin priced in Bitcoin carries its ratio as open, high, low and close alike, and the volume
+    bars were coloured by close against open — every bar green, the pane no longer saying which days the coin lost
+    ground to Bitcoin. A ratio's bar is coloured by its close against the day before, as close-only coins are."""
+    node = shutil.which("node")
+    if not node:
+        return
+    src = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    page = STUBS.replace("const window = undefined, document = undefined;",
+                         "const window = undefined, document = { documentElement: {} };\n"
+                         "const getComputedStyle = () => ({ getPropertyValue: () => \"\" });")
+    closes = [0.050, 0.052, 0.049, 0.049, 0.051, 0.047]
+    ratio = [[1700000000 + k * 86400, v, v, v, v, 1000.0 + k] for k, v in enumerate(closes)]
+    candles = [[1700000000 + k * 86400, 10.0, 11.0, 9.0, 10.5 if k % 2 else 9.5, 50.0] for k in range(6)]
+    calls = f"""
+const mk = (rows, inBtc) => ({{ hourly: false, weekly: false, daily: rows, t: rows.map((r) => r[0]),
+  close: rows.map((r) => r[4]), from: 0, ohlc: !inBtc, inBtc }});
+CX.ind = {{ vol: true }}; CX.range = "3M"; CX.log = false;
+const colours = (s) => cxOption({{ graphic: {{}} }}, s).series.find((x) => x.name === "Volume").data.map((b) => b.itemStyle.color);
+process.stdout.write(JSON.stringify({{ btc: colours(mk({json.dumps(ratio)}, true)), usd: colours(mk({json.dumps(candles)}, false)) }}));
+"""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "h.js"
+        f.write_text(page + src + "\n;" + calls, encoding="utf-8")
+        out = subprocess.run([node, str(f)], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    got = json.loads(out.stdout)
+    up, down = "#2ebd8599", "#f6465d99"
+    # The first day has none before it; then up (0.052 > 0.050), down, level (counts as up), up, down.
+    assert got["btc"] == [up, up, down, up, up, down], got["btc"]
+    # Dollar candles keep their own open and close: down on even days, up on odd ones.
+    assert got["usd"] == [down, up, down, up, down, up], got["usd"]
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0
