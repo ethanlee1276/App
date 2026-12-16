@@ -330,14 +330,20 @@ def test_in_a_browser_the_coin_chart_drags_back_comes_back_and_keeps_its_window(
             # The lowest close is $300, so nothing pulls the scale under $100; the margin under it is a few dollars,
             # and the wick runs off the foot of the pane instead of taking the scale down to cents.
             assert 50 < weekly_on["low"] < 300 and weekly_on["high"] > 100000, weekly_on
-            # 1D: the hourly line, on the reader's clock, no candles in the readout.
+            # 1D: the hourly line (no hourly candles in this file), on the reader's clock; the readout reads its last
+            # hour at rest and the hour under the crosshair, with its price.
             page.click('[data-cx-interval="D"]')
             page.wait_for_timeout(400)
             page.click('[data-cx-range="1D"]')
             page.wait_for_timeout(600)
             hourly = page.evaluate("""() => ({ panes: window.__cx.CX.chart.panes().length,
-              ro: document.querySelector('[data-cx-readout]').textContent.trim() })""")
-            assert hourly == {"panes": 1, "ro": ""}, hourly
+              ro: document.querySelector('[data-cx-readout]').textContent.replace(/\\s+/g, ' ').trim() })""")
+            assert hourly["panes"] == 1 and hourly["ro"].startswith("Dec 16, 3:00 PM Price "), hourly
+            bb = chart.bounding_box()
+            page.mouse.move(bb["x"] + bb["width"] * 0.25, bb["y"] + 40)
+            page.wait_for_timeout(200)
+            under = page.evaluate(readout)
+            assert under != hourly["ro"] and " Price " in under and under.startswith("Dec 1"), under
         finally:
             browser.close()
     assert not errors, errors

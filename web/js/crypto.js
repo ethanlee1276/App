@@ -3865,7 +3865,7 @@ async function cxDraw(host, c) {
     // A new drawing starts the readout's height afresh; from there it only grows (cxReadoutShow).
     ro.dataset.cxTall = "0";
     ro.style.minHeight = "";
-    show = (j) => cxReadoutShow(ro, s.hourly && !s.candles ? "" : cxReadoutHTML(m, s, j));
+    show = (j) => cxReadoutShow(ro, cxReadoutHTML(m, s, j));
     show(null);
   }
   // The window the reader drags, pinches or zooms to: kept (by its first and last candle's dates) so switching an
@@ -3925,10 +3925,21 @@ function cxChartModel(s, H = 420) {
   const text = tok("--text", "#e6dccb"), brand = tok("--brand", "#f2a93b");
   const cl = s.close;
   if (s.hourly && !s.candles) {
-    const first = cl[0], last = cl[cl.length - 1];
-    return { hourly: true, fit: true, axis: s.t.slice(), open: 0, shut: s.t.length - 1, key: "", log: false, up, down, mute,
-      minMove: cxMinMove(cl), last: null, panes: [{ id: "price", h: H - CX_AXIS_H, title: "" }],
-      series: [{ name: "Price", kind: "area", main: true, pane: 0, data: cl.slice(), color: last >= first ? up : down }] };
+    // CoinGecko's hourly line on the reader's own clock (the library draws every time as UTC, and the readout reads
+    // the hour back from the axis). The night the clocks go back, two hours read the same: the later one stands, as
+    // it may be the price now (the top of the Markets tab keeps it the same way, cxHomeData).
+    const axis = [], data = [];
+    s.t.forEach((t, i) => {
+      if (cl[i] == null) return;
+      const time = t - new Date(t * 1000).getTimezoneOffset() * 60, k = axis.length - 1;
+      if (k >= 0 && time <= axis[k]) { if (time === axis[k]) data[k] = cl[i]; return; }
+      axis.push(time);
+      data.push(cl[i]);
+    });
+    const first = data[0], last = data[data.length - 1];
+    return { hourly: true, fit: true, axis, open: 0, shut: axis.length - 1, key: "", log: false, up, down, mute,
+      minMove: cxMinMove(data), last: null, panes: [{ id: "price", h: H - CX_AXIS_H, title: "" }],
+      series: [{ name: "Price", kind: "area", main: true, pane: 0, data, color: last >= first ? up : down }] };
   }
   // The range ahead's days past the last candle join the axis, so every pane stays lined up under the cone.
   const ahead = !s.weekly && !s.hourly && CX.ind.ahead && s.ahead ? s.ahead : null;
@@ -4121,8 +4132,6 @@ function cxDrawLwc(lwc, box, m, hooks = {}) {
   const css = getComputedStyle(document.documentElement);
   const tok = (n, f) => (css.getPropertyValue(n) || "").trim() || f;
   const soft = tok("--border-soft", "#1d1b19"), brand = tok("--brand", "#f2a93b");
-  // The hourly line's times move to the reader's own clock (the library draws times as UTC).
-  const shift = (t) => (m.hourly ? t - new Date(t * 1000).getTimezoneOffset() * 60 : t);
   const chart = lwc.createChart(box, {
     autoSize: true,
     layout: { background: { type: "solid", color: "transparent" }, textColor: m.mute, fontFamily: tok("--font-sans", "sans-serif"),
@@ -4173,17 +4182,8 @@ function cxDrawLwc(lwc, box, m, hooks = {}) {
     } else if (se.kind === "area") {
       price = chart.addSeries(lwc.AreaSeries, { lineColor: se.color, lineWidth: 2, topColor: cxAlpha(se.color, 0.33),
         bottomColor: cxAlpha(se.color, 0), priceFormat: fmtOf(se), priceLineVisible: false, lastValueVisible: true }, pane);
-      const data = [];
-      m.axis.forEach((t, j) => {
-        const time = shift(t), last = data[data.length - 1];
-        if (se.data[j] == null) return;
-        // A clock going back an hour repeats one, and the library takes each time once: the later hour stands, as it
-        // may be the price now (the review of 16 December: the earlier one stood, so a day drawn in the hour after
-        // the change ended an hour stale; cxHomeData keeps the later one on the top of the Markets tab).
-        if (last && time <= last.time) { if (time === last.time) last.value = se.data[j]; return; }
-        data.push({ time, value: se.data[j] });
-      });
-      price.setData(data);
+      // The hourly line's places are on the reader's clock already, each hour once (cxChartModel).
+      price.setData(points(se, (v, j) => ({ time: m.axis[j], value: v })));
     } else if (se.kind === "line") {
       const ln = chart.addSeries(lwc.LineSeries, { color: se.color, lineWidth: se.width || 1, lineStyle: style(se),
         priceFormat: fmtOf(se), priceLineVisible: !!(se.main && m.last), priceLineColor: se.main && m.last ? m.last.color : "",
@@ -4225,6 +4225,11 @@ function cxDrawLwc(lwc, box, m, hooks = {}) {
     pane.setStretchFactor(p.h);
     if (p.title && typeof pane.attachPrimitive === "function") pane.attachPrimitive(cxPaneName(p.title, m.mute, font));
   });
+  // The readout hears the crosshair on every chart, the hourly line's too (found by the review of 16 December: the
+  // line had no readout, and the crosshair's label is the price at the pointer's height, not the line's).
+  if (hooks.show) {
+    chart.subscribeCrosshairMove((p) => hooks.show(p && p.point && p.logical != null ? p.logical : null));
+  }
   const ts = chart.timeScale();
   if (m.fit) {
     ts.fitContent();
@@ -4248,9 +4253,6 @@ function cxDrawLwc(lwc, box, m, hooks = {}) {
     const b = Math.max(a, Math.min(n - 1, Math.round(r.to - 0.5)));
     if (hooks.keep) hooks.keep(a, b, r.to >= n - 1.5);
   });
-  if (hooks.show) {
-    chart.subscribeCrosshairMove((p) => hooks.show(p && p.point && p.logical != null ? p.logical : null));
-  }
   return chart;
 }
 

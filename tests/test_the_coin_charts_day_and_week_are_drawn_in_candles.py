@@ -183,12 +183,44 @@ process.stdout.write(JSON.stringify({{ n: area.length, last: area[area.length - 
     assert got["tail"] == [local(-1), local(0), local(1)], got["tail"]
 
 
+def test_the_days_line_reads_the_hour_and_its_price_under_the_crosshair():
+    """Found by the review of 16 December: on CoinGecko's hourly line (a coin Coinbase does not list) nothing read the
+    price at an hour. The readout was left empty, the drawing returned before it heard the crosshair, and the
+    crosshair's own label is the price at the pointer's height. The line has the readout now: the hour, on the
+    reader's clock, its price and the move from the hour before; at rest, the last hour."""
+    if not shutil.which("node"):
+        print("      (skipped: no node)")
+        return
+    got = _model_run(DRAW_STUB + f"""process.env.TZ = "America/New_York";
+const doc = {{ spark7: Array.from({{ length: 168 }}, (_, i) => 44000 + 10 * i), spark_end: {END + 35 * 60} }};
+const c = {{ id: "kaspa", sym: "KAS", chart: true, spark: [1, 2, 3] }};
+CX.quote = "USD"; CX.interval = "D"; CX.log = false; CX.win = null; CX.ind = {{}};
+const s = cxSeries(doc, c, "1D"), m = cxChartModel(s, 400);
+const heard = [];
+stubChart.subscribeCrosshairMove = (fn) => heard.push(fn);
+const shown = [];
+cxDrawLwc(stubLwc, {{}}, m, {{ show: (j) => shown.push(j) }});
+heard.forEach((fn) => fn({{ point: {{ x: 5, y: 5 }}, logical: 3 }}));
+heard.forEach((fn) => fn({{}}));
+process.stdout.write(JSON.stringify({{ heard: heard.length, shown, rest: cxReadoutHTML(m, s, null), at3: cxReadoutHTML(m, s, 3),
+  first: m.axis[0] }}));""")
+    if not got:
+        return
+    assert got["heard"] == 1 and got["shown"] == [3, None], got
+    # 15:35 UTC is 10:35 AM in New York: the last of 168 hours, 44,000 + 10 * 167, up from 45,660 the hour before. The
+    # day is the last 25 hours, so its fourth place is 15:35 + 3 hours the day before, 45,460.
+    rest = got["rest"]
+    assert rest.startswith('<span class="cx-ro-d">Dec 16, 10:35 AM</span>'), rest[:120]
+    assert "Price\n        <b>45,670</b>" in rest and '<span class="cx-up">+0.02%</span>' in rest, rest
+    assert got["at3"].startswith('<span class="cx-ro-d">Dec 15, 1:35 PM</span>') and "<b>45,460</b>" in got["at3"], got["at3"]
+
+
 def test_the_note_says_whose_candles_and_the_draw_gives_them_their_panes():
     draw = _tv._body("async function cxDraw(", "/* The time axis's height in pixels")
     assert "s.candles\n    ? `Candles: ${cxEsc((doc && doc.source) || \"Coinbase\")}, an hour each, in your own time" in draw
     assert "a line, since they carry no open, high or low" in draw
     assert "1 + (s.hourly && !s.candles ? 0 :" in draw
-    assert "cxReadoutShow(ro, s.hourly && !s.candles ? \"\" : cxReadoutHTML(m, s, j))" in draw
+    assert "cxReadoutShow(ro, cxReadoutHTML(m, s, j))" in draw
     lwc = _tv._body("function cxDrawLwc(", "/* THE READOUT")
     assert "if (m.fit) {\n    ts.fitContent();" in lwc and "if (m.hourly) {\n    ts.fitContent();" not in lwc
 
