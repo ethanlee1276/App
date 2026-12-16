@@ -234,6 +234,20 @@ def _gecko_rows(held: dict, rows: list, now: float) -> list:
     return rows[-KEEP_DAYS:]
 
 
+def _one_volume(store: dict) -> dict:
+    """A coin's store as the build reads it: the volumes of its newest row's kind only. A file can hold one source's
+    candles beside the other's closes (a coin moved between Coinbase and CoinGecko keeps the days it held), and the
+    two count volume differently: a Coinbase candle the coins traded on Coinbase, a CoinGecko close the dollars traded
+    on every exchange. Read together, a day's volume came out at 2,283 times its month where the truth was 1.6 (16
+    December 2026, the review's run). The other kind's volumes read as missing; the file keeps them for a coin that
+    moves back."""
+    rows = store.get("rows") or []
+    close = bool(rows) and rows[-1][1] is None
+    if all((r[1] is None) == close for r in rows):
+        return store
+    return dict(store, rows=[r if (r[1] is None) == close else list(r[:5]) + [None] for r in rows])
+
+
 def products(state: dict, errors: dict, now: float) -> dict:
     """{SYMBOL: product} for Coinbase's dollar markets, asked once a day."""
     try:
@@ -247,8 +261,8 @@ def products(state: dict, errors: dict, now: float) -> dict:
 
 
 def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb=None, fetch_cg=None) -> dict:
-    """Ask for the candles that are due, stalest first, inside this run's budgets. Returns {id: rows} for every coin
-    on the list that has a store (fresh or kept)."""
+    """Ask for the candles that are due, stalest first, inside this run's budgets. Returns {id: store} for every coin
+    on the list that has one (fresh or kept), its volumes read from one source (`_one_volume`)."""
     fetch_cb = fetch_cb or C.fetch_cb_daily
     # ttl 0, as Coinbase's: the builder keeps its own store and decides when a coin is due. A copy kept under the same
     # name (a member's lookup keeps one six hours) can be from before midnight, and a store stamped now would take its
@@ -380,7 +394,7 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
     for c in coins:
         store = _load(_store_path(c["id"]), None)
         if store and store.get("rows"):
-            out[c["id"]] = store
+            out[c["id"]] = _one_volume(store)
     return out
 
 
