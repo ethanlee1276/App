@@ -9,6 +9,11 @@ tickets at the legs' own prices multiplied, at that product less the best case o
 take price, with the tickets whose product still reached the take price apart; each market's legs carry the book's
 own chance at their lines beside ours.
 
+16 December 2026: that cut is the smallest a book takes (parlays.BEST_CASE_SGP_TAX), so each cell carries the same
+tickets at the largest beside it (``after_worst``, WORST_CASE_SGP_TAX); a leg left standing alone is paid as a single,
+with no same-game cut; and a ticket whose legs name more than one book is counted (``mixed_books``), since one book
+prices the whole ticket and the legs' product was on offer at none.
+
     python3 tests/test_the_parlay_record_reads_the_tickets_at_the_books_prices.py
 """
 import os
@@ -126,6 +131,53 @@ def test_a_ticket_with_no_priced_leg_leaves_no_books_read():
     k = parlayledger.game_parlay_record(conn)["nhl"]["three"]
     assert k["graded"] == 1 and "at_book" not in k, k
     assert "fair" not in k["markets"][0], "no book chance kept: none said"
+
+
+def test_each_cell_carries_the_band_to_the_largest_cut():
+    rec = parlayledger.game_parlay_record(_journal())
+    a = rec["nba"]["three"]["at_book"]["all"]
+    worst3, worst2 = parlays.WORST_CASE_SGP_TAX[3], parlays.WORST_CASE_SGP_TAX[2]
+    legs_won = 1.5 * 1.5 * (1 + 100 / 150)
+    assert a["after_worst"] == round((legs_won * (1 - worst3) - 1.0) - 1.0 + (2.2 * 2.0 * (1 - worst2) - 1.0), 2), a
+    assert a["after_worst"] < a["after_cut"] < a["at_legs"], "the largest cut pays least"
+    p = rec["nba"]["three"]["at_book"]["playable"]
+    assert p["after_worst"] == round(2.2 * 2.0 * (1 - worst2) - 1.0, 2), p
+    # Across games (the SGPX) no cut is taken at either end: the journal names no same-game piece.
+    conn = _journal()
+    rows = conn.execute("SELECT * FROM parlays WHERE status IN ('won','lost') ORDER BY id").fetchall()
+    legs = conn.execute("SELECT parlay_id, odds, status FROM parlay_legs ORDER BY parlay_id, leg_no").fetchall()
+    apart = parlayledger.at_book(rows, legs, same_game=False)["all"]
+    assert apart["after_worst"] == apart["after_cut"] == apart["at_legs"], apart
+
+
+def test_a_leg_left_standing_alone_is_paid_as_a_single():
+    """Two legs, one voided: a book pays the other at its own price, with no same-game cut at either end."""
+    conn = ledger.connect(os.path.join(tempfile.mkdtemp(), "l.db"))
+    parlayledger.ensure_schema(conn)
+    _ticket(conn, "nba", "2026-12-12", "MIA@ORL", "won", 0.4, 2.6, [
+        ("A", "reb", "OVER", 6.5, 120, 0.55, "won", 0.5), ("B", "ast", "OVER", 4.5, -110, 0.6, "void", 0.55)])
+    conn.commit()
+    b = parlayledger.game_parlay_record(conn)["nba"]["three"]["at_book"]["all"]
+    assert b["at_legs"] == 1.2 and b["after_cut"] == 1.2 and b["after_worst"] == 1.2, b
+    assert parlayledger._sgp_cut(1) == parlayledger._sgp_cut(1, worst=True) == 0.0
+    assert parlayledger._sgp_cut(2) == parlays.BEST_CASE_SGP_TAX[2]
+    assert parlayledger._sgp_cut(5, worst=True) == parlays.WORST_CASE_SGP_TAX[3], "past the longest, the longest's"
+
+
+def test_a_ticket_whose_legs_name_more_than_one_book_is_counted():
+    conn = _journal()
+    ids = [r[0] for r in conn.execute("SELECT id FROM parlays ORDER BY id")]
+    # The first ticket's legs at two books; the second's at one; the third's legs name none.
+    for leg_no, book in ((1, "fanduel"), (2, "draftkings"), (3, "fanduel")):
+        conn.execute("UPDATE parlay_legs SET book=? WHERE parlay_id=? AND leg_no=?", (book, ids[0], leg_no))
+    conn.execute("UPDATE parlay_legs SET book='FanDuel' WHERE parlay_id=?", (ids[1],))
+    conn.commit()
+    b = parlayledger.game_parlay_record(conn)["nba"]["three"]["at_book"]
+    assert b["mixed_books"] == 1, b
+    # A leg row without a book column at all (an older reader's select) counts as naming none.
+    rows = conn.execute("SELECT * FROM parlays WHERE status IN ('won','lost') ORDER BY id").fetchall()
+    legs = conn.execute("SELECT parlay_id, odds, status FROM parlay_legs ORDER BY parlay_id, leg_no").fetchall()
+    assert parlayledger.at_book(rows, legs)["mixed_books"] == 0
 
 
 if __name__ == "__main__":

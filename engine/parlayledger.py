@@ -978,12 +978,25 @@ def _dec_of(odds) -> float | None:
     return None
 
 
-def _sgp_cut(n: int) -> float:
-    """The best case of a book's same-game cut on ``n`` legs (parlays.BEST_CASE_SGP_TAX; past its longest ticket,
-    the longest's)."""
-    from .parlays import BEST_CASE_SGP_TAX
-    top = max(BEST_CASE_SGP_TAX)
-    return float(BEST_CASE_SGP_TAX.get(min(max(int(n), min(BEST_CASE_SGP_TAX)), top)))
+def _sgp_cut(n: int, worst: bool = False) -> float:
+    """A book's same-game cut on ``n`` legs: its smallest (parlays.BEST_CASE_SGP_TAX) or, ``worst``, its largest
+    (parlays.WORST_CASE_SGP_TAX); past a table's longest ticket, the longest's.
+
+    One leg is no same-game parlay (16 December 2026): a book that voids the rest of a ticket pays the leg left
+    standing at its own price, so it takes no cut. The clamp here charged that leg the two-leg cut."""
+    from .parlays import BEST_CASE_SGP_TAX, WORST_CASE_SGP_TAX
+    table = WORST_CASE_SGP_TAX if worst else BEST_CASE_SGP_TAX
+    if int(n) < 2:
+        return 0.0
+    return float(table[min(int(n), max(table))])
+
+
+def _col(row, name: str):
+    """``row[name]``, or None where the row (a journal row or a dict) has no such column."""
+    try:
+        return row[name]
+    except (KeyError, IndexError):
+        return None
 
 
 def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
@@ -1005,13 +1018,20 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
     ``same_game`` False (the SGPX, legs from different games, engine/sgpx): a book prices legs from different games
     at their product, and takes its same-game cut off a same-game piece only, which the journal's legs do not name,
     so the best case, its product, is ``after_cut`` as well, and a ticket is ``playable`` where its product reaches
-    the take price."""
+    the take price.
+
+    THE BAND AND THE BOOKS (16 December 2026). ``after_cut`` is the smallest cut a book takes (BEST_CASE_SGP_TAX: 4%
+    on two legs, 12% on three); each cell now carries ``after_worst`` beside it, the same tickets at the largest
+    (WORST_CASE_SGP_TAX: 15% and 30%), so what the tickets paid reads as a band and not as the best case alone (on
+    the SGPX no cut at either end, as above). And each leg's quote is its own book's: a ticket whose legs name more
+    than one book (``mixed_books``) was never on offer at that product anywhere, since one book prices the whole
+    ticket, so its ``at_legs`` is the shopped best and no book's price."""
     mine: dict = {}
     for l in legs:
         mine.setdefault(l["parlay_id"], []).append(l)
-    cells = {k: {"graded": 0, "wins": 0, "at_take": 0.0, "at_legs": 0.0, "after_cut": 0.0}
+    cells = {k: {"graded": 0, "wins": 0, "at_take": 0.0, "at_legs": 0.0, "after_cut": 0.0, "after_worst": 0.0}
              for k in ("all", "playable")}
-    unpriced = above = 0
+    unpriced = above = mixed = 0
     for t in graded:
         ls = mine.get(t["id"]) or []
         decs = [_dec_of(l["odds"]) for l in ls]
@@ -1025,8 +1045,10 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
         won = t["status"] == "won"
         product = math.prod(stood)
         above += take > posted
+        mixed += len({str(_col(l, "book") or "").strip().lower() for l in ls} - {""}) > 1
         cut_posted = _sgp_cut(len(ls)) if same_game else 0.0
         cut_stood = _sgp_cut(len(stood)) if same_game else 0.0
+        worst_stood = _sgp_cut(len(stood), worst=True) if same_game else 0.0
         for key in ("all", "playable"):
             if key == "playable" and posted * (1.0 - cut_posted) < take:
                 continue
@@ -1036,12 +1058,14 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
             c["at_take"] += float(t["pnl_units"] or 0.0)
             c["at_legs"] += notional * (product - 1.0) if won else -notional
             c["after_cut"] += notional * (product * (1.0 - cut_stood) - 1.0) if won else -notional
+            c["after_worst"] += notional * (product * (1.0 - worst_stood) - 1.0) if won else -notional
     if not cells["all"]["graded"]:
         return None
     return {**{k: {"graded": c["graded"], "wins": c["wins"], "at_take": round(c["at_take"], 2),
-                   "at_legs": round(c["at_legs"], 2), "after_cut": round(c["after_cut"], 2)}
+                   "at_legs": round(c["at_legs"], 2), "after_cut": round(c["after_cut"], 2),
+                   "after_worst": round(c["after_worst"], 2)}
                for k, c in cells.items()},
-            "take_above_legs": above, "unpriced": unpriced}
+            "take_above_legs": above, "unpriced": unpriced, "mixed_books": mixed}
 
 
 def game_parlay_record(conn, recent: int = GAME_RECORD_RECENT, sources: dict | None = None) -> dict:
@@ -1105,8 +1129,8 @@ def game_parlay_record(conn, recent: int = GAME_RECORD_RECENT, sources: dict | N
                 chunk = ids[i:i + 500]
                 legs += conn.execute(
                     # The book's chance at each leg's own line where the journal keeps it (step AAU).
-                    f"SELECT parlay_id, leg_no, player, team, market, side, line, odds, p_final, status, actual, pool, "
-                    f"COALESCE(fair_line, fair) AS fair "
+                    f"SELECT parlay_id, leg_no, player, team, market, side, line, odds, book, p_final, status, actual, "
+                    f"pool, COALESCE(fair_line, fair) AS fair "
                     f"FROM parlay_legs WHERE parlay_id IN ({','.join('?' * len(chunk))}) ORDER BY parlay_id, leg_no",
                     chunk).fetchall()
             done = [l for l in legs if l["status"] in ("won", "lost")]
