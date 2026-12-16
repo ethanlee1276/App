@@ -37,6 +37,39 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-16, afternoon UTC · Fantasy & CFB · live
+
+- Commits: c126741e to this push's head, on top of the live tip 345e2d23. The fantasy audit's fixes (c126741e,
+  d1a2d714), the eleven from its second review (871a9012 to 3f8a2dbe; 9d9d39ab's message says ten), the notes
+  on both (b0c8b277, 9d9d39ab), two merges of the live tip (a1b4bf4f, d173d656), the three-chats update
+  (572e29b8) and this entry. Every fix has a test that fails on the code before it. The two entries below headed "Fantasy & CFB · not live yet" of 2026-12-16 have the detail;
+  both are live with this push.
+- What a user of the site sees: on the league desks (Sleeper, ESPN, Yahoo), a starter the week's projections do
+  not carry, who has missed his team's last games, counts at what such players went on to score, not his full
+  average. Injury statuses read in plain words ("is on IR", "is out") and rule a player out on ESPN and Yahoo
+  too. The lineup changes are paired as a whole, so none is shown losing points, and a ruled-out quarterback is
+  paired with the quarterback who comes in. Trades come back in seconds (a twelve-team league took over two
+  minutes), and none are suggested past the deadline. On the free panels: only players who played their team's
+  latest game; "Games through Week N" names the week most clubs have played; a traded player's share is of the
+  club he played for; the injuries page and the waivers room name the same next man up. A Sleeper outage no
+  longer unlinks a league, and a name that cannot be a Sleeper username is unlinked with the reason. This
+  week's room says when its projections were built.
+- New, kept and graded: each NFL build keeps every player's projection until his kickoff (`fantasy_calls` in
+  history.db), and the nightly maintenance grades each finished week. The room shows the season's record once
+  enough weeks are graded.
+- For the owner on the box: nothing to run. The site restarts once to pick this up.
+- The owner, 2026-12-16: "never wait for my approval just push the fixes". From now on this chat puts its fixes
+  live once the full gate is green, in a deploy window, with an entry here. A change to which tickets post still
+  goes to the owner first (CLAUDE.md).
+- Another chat's area: `server.py` (the Sleeper desk's trade search), `web/js/app.js` (the trade list and the
+  missed-games note), `web/js/account.js` (the Account page's Sleeper form), `engine/maintenance.py` (one block
+  after the NFL results ingest, which grades the calls), `nfl_build.py` (one block after the fantasy week is
+  published, which keeps the calls, and its stage name in tests/test_a_builds_biggest_stages_name_their_parts.py)
+  and `engine/waivers.py` (the injuries page's next man up). `CLAUDE.md`, which every chat follows: it now says
+  several chats work here, and rule 1 says to read the other chats' branches. Git merged all of it with the
+  Reports & crypto chat's and the nightly run's work; the only conflicts were in this file, where every entry is
+  kept.
+
 ### 2026-12-16, early afternoon UTC · Reports & crypto · live
 
 - Commits: 2ec6112f to this push's head, on top of 124c8ead (the nightly run's push, merged in). Crypto build work,
