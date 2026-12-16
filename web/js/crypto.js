@@ -4246,7 +4246,10 @@ function cxDrawLwc(lwc, box, m, hooks = {}) {
   }
   ts.setVisibleLogicalRange({ from: m.open - 0.5, to: m.shut + 0.5 });
   const n = m.axis.length;
-  // Dragged back in time, a button returns to the latest candle, as TradingView's does.
+  // Dragged back in time, a button returns to the latest candle, as TradingView's does. It sits just left of the
+  // price scale, which is as wide as its labels: 66 pixels for Bitcoin, 80 to 88 for a coin at $0.0000123, where a
+  // fixed place covered the first digits of its prices (found by the review of 16 December). The scale's width is
+  // read whenever the button shows and whenever the plot's width changes (a new width of the scale changes it too).
   const go = document.createElement("button");
   go.type = "button";
   go.className = "cx-latest";
@@ -4255,9 +4258,15 @@ function cxDrawLwc(lwc, box, m, hooks = {}) {
   go.setAttribute("aria-label", "Back to the latest candle");
   go.addEventListener("click", () => ts.scrollToRealTime());
   box.appendChild(go);
+  const place = () => {
+    const w = chart.priceScale("right", 0).width();
+    if (w > 0) go.style.right = `${Math.round(w) + 8}px`;
+  };
+  ts.subscribeSizeChange(place);
   ts.subscribeVisibleLogicalRangeChange((r) => {
     if (!r) return;
     go.hidden = r.to >= n - 1.5;
+    if (!go.hidden) place();
     const a = Math.max(0, Math.min(n - 1, Math.round(r.from + 0.5)));
     const b = Math.max(a, Math.min(n - 1, Math.round(r.to - 0.5)));
     if (hooks.keep) hooks.keep(a, b, r.to >= n - 1.5);

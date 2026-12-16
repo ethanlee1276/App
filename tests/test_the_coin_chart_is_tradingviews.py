@@ -479,6 +479,83 @@ def test_in_a_browser_a_finger_held_on_the_chart_lets_go_of_the_page():
     assert not errors, errors
 
 
+def _dragged_back_tiny_coin(pw, viewport):
+    """A phone's chart of a coin priced around $0.0000123 (its price scale is wide: 80 to 88 pixels), three months,
+    dragged back in time so "Latest \u2192" shows. Returns the page and its errors."""
+    end = 1797379200
+    closes = [0.0000123 * (1 + 0.3 * ((k % 40) / 40)) for k in range(730)]
+    daily = [[end - (729 - k) * DAY, c * 0.99, c * 1.02, c * 0.97, c, 1000 + k] for k, c in enumerate(closes)]
+    coin = {"id": "tiny", "sym": "TINY", "name": "Tiny", "kind": "coin", "price": closes[-1], "chart": True,
+            "rank": 90, "chg_24h": 1.0, "chg_7d": 2.0, "spark": [1, 2, 3]}
+    doc = {"daily": daily, "weekly": [], "ohlc": True, "source": "Coinbase", "spark7": [], "spark_end": end}
+    board = {"coins": [coin], "updated": end + 15 * 3600, "categories": [], "news": []}
+    css = lambda n: (ROOT / "web" / "css" / n).read_text(encoding="utf-8")   # noqa: E731
+    html = (f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
+            f"<style>{css('styles.css')}</style><style>{css('crypto.css')}</style>"
+            f"<style>html {{ scroll-behavior: auto !important; }}</style></head><body>"
+            f"<div style='margin:0 16px'><div id='crypto-body'></div></div></body></html>")
+    kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage"]}
+    if os.path.exists("/opt/pw-browsers/chromium"):
+        kw["executable_path"] = "/opt/pw-browsers/chromium"
+    browser = pw.chromium.launch(**kw)
+    page = browser.new_page(viewport=viewport)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.set_content(html)
+    page.add_script_tag(content=(ROOT / "web/vendor/lightweight-charts.standalone.production.js").read_text(encoding="utf-8"))
+    page.add_script_tag(content=BROWSER_STUBS + JS + "\n;window.__cx = { CX, cxCoinHTML, cxWireCoin, cxLoadCoin };")
+    page.evaluate("""async ([board, doc]) => {
+      const { CX, cxCoinHTML, cxWireCoin, cxLoadCoin } = window.__cx;
+      CX.board = board;
+      CX.file.tiny = { at: Date.now(), doc };
+      state.cryptoCoin = "tiny";
+      CX.ind = { ma: false, vol: false, rsi: false, macd: false, bb: false };
+      CX.range = "3M"; CX.interval = "D"; CX.quote = "USD"; CX.log = false; CX.win = null;
+      const host = document.getElementById("crypto-body");
+      host.innerHTML = cxCoinHTML(board, board.coins[0]);
+      cxWireCoin(host, board, board.coins[0]);
+      await cxLoadCoin(host, board.coins[0]);
+      await new Promise((r) => setTimeout(r, 500));
+    }""", [board, doc])
+    chart = page.locator("[data-cx-chart]")
+    chart.scroll_into_view_if_needed()
+    bb = chart.bounding_box()
+    page.mouse.move(bb["x"] + bb["width"] * 0.2, bb["y"] + 60)
+    page.mouse.down()
+    for k in range(1, 15):
+        page.mouse.move(bb["x"] + bb["width"] * (0.2 + 0.04 * k), bb["y"] + 60)
+        page.wait_for_timeout(15)
+    page.mouse.up()
+    page.wait_for_timeout(400)
+    return browser, page, errors
+
+
+def test_in_a_browser_latest_sits_left_of_a_wide_price_scale():
+    """Found by the review of 16 December: "Latest \u2192" sat a fixed 64 pixels from the chart's right edge, but the
+    price scale is as wide as its labels, 80 to 88 pixels for a coin at $0.0000123, so on a phone the button covered
+    the first digits of a price. It sits 8 pixels left of the scale's own width now."""
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    with sync_playwright() as pw:
+        browser, page, errors = _dragged_back_tiny_coin(pw, {"width": 360, "height": 740})
+        try:
+            got = page.evaluate("""() => { const box = document.querySelector("[data-cx-chart]"), go = box.querySelector(".cx-latest");
+              const b = box.getBoundingClientRect(), g = go.getBoundingClientRect();
+              return { hidden: go.hidden, scale: window.__cx.CX.chart.priceScale("right", 0).width(), boxRight: b.right,
+                       goRight: g.right, goLeft: g.left }; }""")
+        finally:
+            browser.close()
+    assert got["hidden"] is False and got["scale"] >= 70, got
+    assert got["goRight"] <= got["boxRight"] - got["scale"] - 7.5 and got["goLeft"] > 0, got
+    assert not errors, errors
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for t in tests:
