@@ -12,10 +12,39 @@ As of 2026-12-15. If you are a new chat, add a row.
 |---|---|---|---|
 | Reports & crypto | game reports, the crypto pages, the December 2026 audit of picks, props and sims | claude/admiring-gauss-sljnbj | docs/AUDIT_2026-12_CHANGES.md |
 | Fantasy & CFB | the fantasy page (the season room and the weekly projections), the CFB board and its TD model | claude/cfb-game-bets-suppression-p98d85 | this file, docs/CFB_TD_AUDIT.md |
+| Nightly code health (11:09Z) and the weekly deep sweep (Sundays 12:00Z) | the suite, the browser checks, Lighthouse, the live check (engine/livecheck) and the record check (engine/recordcheck) | the live branch itself | this file |
 
 Both chats push to the live branch only when the owner says so.
 
 ## Entries
+
+### 2026-12-16, 11:09Z · Nightly code health · live
+
+- Commits: `125cf6cf` on top of `c5e5ec31`, plus this entry.
+- The gates: the suite green (22,080 tests, 2,271 files), the browser checks green (1,664 tests, 212 files) —
+  a fresh container has Playwright for node only, so the gate refuses until `python3 -m pip install
+  'playwright==1.63.0'`, which is the run's first step and not a finding. Lighthouse says SLOWER on layout
+  shift (0.105 and 1.000 on two runs of three against a baseline of 0.0): that is `b701d37d`'s account-wall
+  guess, which a fresh browser profile meets on every Lighthouse run and a real device meets at most once
+  (`qb_nowall`). The baseline of 25 October predates it. The baseline was NOT rewritten; the owner's call is
+  below.
+- What a user of the site sees: nothing. The one code change is to the nightly check.
+- The change: the live check now reads a deep refit that was given its whole night and finished no piece. This
+  morning's heartbeat said so in its own words ("round of 2026-12-09: nothing done this run", 51 minutes) and
+  no rule read it, which is how the round of 9 December still owes seven pieces and the NBA's count markets
+  still carry the calibration of 17 October. One test, and it fails on the code before it.
+- For the owner on the box: nothing new to run. The reads already waiting answer tonight's two worst findings —
+  01c `homecheck.py qbseats` (college football's sims at half their real volume, unchanged since 15 December)
+  and 01b `homecheck.py nbasits` (the NBA's sim minutes). 01g and 01a to 01f are still waiting.
+- Three things waiting on the owner's word, none of them touched here: whether college football's game-report
+  anytime-touchdown OVERS come off the tickets (77-76, 50%, -1.55u, where the league's other report picks hit
+  61%, z -2.6 — the same treatment as its rushing overs in `gameparlays.RECORD_OFF_LEGS`); whether the count
+  pieces (`deepfit.COUNT_FITS`, the only pieces that bank each market they fit) go to the front of the refit's
+  queue until the NBA's eleven markets are written, since on one 50-minute run a night each piece's turn comes
+  about weekly; and whether the nightly Lighthouse gate should keep reading the account-wall guess as a layout
+  shift every night, or measure a device that has been here before, as the 25 October baseline did.
+- Another chat's area: none. The college sim finding is the Reports & crypto chat's (docs/AUDIT_2026-12_CHANGES.md,
+  the sims); nothing of it was changed here, only narrowed in the report.
 
 ### 2026-12-16, later in the morning UTC · Reports & crypto · live
 

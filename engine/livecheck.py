@@ -68,6 +68,13 @@ DIED = re.compile(r"Traceback|\b\w*Error\b|Exception|Killed|No space left|out of
 #: The deep refit's round: past this many days owing pieces it is behind; past the second, stuck (deepfit carries a
 #: round at most ROUND_CARRY_MAX_DAYS).
 ROUND_WARN_DAYS, ROUND_BAD_DAYS = 7, 14
+#: A DEEP REFIT RUN THAT FINISHED NOTHING (16 December 2026). A run that reaches its own end says which pieces it did
+#: ("round of <date>: nothing done this run; left for the next: ..." when none finished), so a night spent whole on a
+#: piece that did not finish is written in plain words on the heartbeat and nothing read it: the round's own rule
+#: above waits for ROUND_WARN_DAYS and then blames the budget, and the NBA's calibration sat at 17 October while run
+#: after run ended this way. A run given at least this many minutes (deepfit.DEEP_BUDGET_S is fifty) that completed
+#: no piece is the warning; a shorter run that did nothing was stopped, which the rules above already say.
+REFIT_NOTHING_MIN = 40
 #: A league in season whose newest calibration (`deepfit.temperature_ages`) is older than this many days: three weekly
 #: rounds have gone by without its temperature step writing one market. Its OLDEST is read against the same bar, so a
 #: league whose step writes a market or two and leaves the rest on an old fit is not silent (15 December 2026).
@@ -323,6 +330,27 @@ def _weekly(hb, now, ctx):
                                 "engine/maintenance._reap_pid_files, engine/childproc.below_server; the box's free "
                                 "memory while the refit runs beside the builds"))
         rnd = e.get("round") or {}
+        # A NIGHT SPENT AND NO PIECE FINISHED (16 December 2026, REFIT_NOTHING_MIN). The run of this morning took 51 of
+        # its 50 minutes and its own last word was "round of 2026-12-09: nothing done this run": the first piece in
+        # line ran the whole budget, did not finish, and went to the back of the queue, which is how the round of
+        # 9 December still owed seven pieces a week later and the NBA's count markets still carried October's
+        # calibration. Nothing read that line. The round's rule below only counts the round's days and then blames
+        # the fifty minutes, and a run killed inside a piece is the rule above; this is the run that was given its
+        # whole night, ended properly, and wrote nothing.
+        if (job == "deepfit" and not e.get("running")
+                and re.search(r"round of \S+: nothing done this run", str(e.get("last") or ""))
+                and float(e.get("minutes") or 0) >= REFIT_NOTHING_MIN):
+            part = "; ".join(rnd.get("part_way") or []) if isinstance(rnd, dict) else ""
+            left = ", ".join(rnd.get("left") or []) if isinstance(rnd, dict) else ""
+            out.append(_problem("weekly.deepfit", WARN,
+                                f"The deep refit ran {float(e.get('minutes') or 0):.0f} minutes and finished no piece"
+                                + (f": the round of {rnd.get('round')} still owes {left}" if left else "")
+                                + (f" (part-way: {part})" if part else "")
+                                + ". A run spends its night on the first piece in line that fits the time left, and a "
+                                "piece that does not finish keeps nothing but what its resuming fitters wrote, so a "
+                                "league whose fitters outlast one run is refitted by no run at all.",
+                                "engine/deepfit run_round (need_of, the piece that did not finish) and "
+                                "DEEP_BUDGET_S; the piece named part-way"))
         if job == "deepfit" and isinstance(rnd, dict) and rnd.get("left"):
             try:
                 days = (_dt.date.fromtimestamp(now) - _dt.date.fromisoformat(str(rnd.get("round"))[:10])).days
