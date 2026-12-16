@@ -2239,6 +2239,10 @@ OVERUNDER_CATEGORY = "overunder"
 #: edge board owns dollar exposure and mixing the two would put a
 #: showcase pick inside the bankroll's own curve.
 POTD_STAKE = 1.0
+#: THE LIKELY PICK OF THE DAY'S GRADE (engine/likelypotd; the owner switched the Pick of the Day to it on 16 December
+#: 2026). The same book (category ``potd``), its own grade, so the record shows the two eras apart and a card held to a
+#: lock can tell a Likely pick from a game line journaled before the switch reached the box (`potd.relock`).
+LIKELY_POTD_GRADE = "Likely Pick of the Day"
 
 #: How far back the Pick of the Day's sit-out count looks, in calendar days.
 POTD_DAYS_WINDOW = 28
@@ -2376,7 +2380,8 @@ def log_pick_of_the_day(conn, payload: dict) -> int:
          pick.get("projection"), claim,
          None if pick.get("implied_prob") is None or pick.get("model_prob") is None
          else round(float(pick["model_prob"]) - float(pick["implied_prob"]), 4),
-         None, "Pick of the Day", POTD_STAKE, 0.0,
+         None, LIKELY_POTD_GRADE if "likely" in (pick.get("source"), payload.get("source")) else "Pick of the Day",
+         POTD_STAKE, 0.0,
          _lead_min(pick, _kickoff_map(payload)), POTD_CATEGORY,
          # The witness behind the fair this pick was priced
          # against. `potd.evidence` chose the tier the card
@@ -2759,7 +2764,7 @@ def locked_potd_picks(conn, day: str, strict: bool = False) -> dict:
         # the East is journaled after midnight UTC, and read by that UTC date it was taken for the next day's.
         rows = conn.execute(
             "SELECT sport, player, market, side, line, book, odds, "
-            "hit_prob, edge, projection, date, ts, game_day FROM bets "
+            "hit_prob, edge, projection, date, ts, game_day, grade FROM bets "
             f"WHERE category=? AND {POTD_DAY_SQL}=? ORDER BY ts",
             (POTD_CATEGORY, str(day or "")[:10])).fetchall()
     except Exception:                                         # noqa: BLE001
@@ -2767,7 +2772,7 @@ def locked_potd_picks(conn, day: str, strict: bool = False) -> dict:
         try:
             rows = conn.execute(
                 "SELECT sport, player, market, side, line, book, odds, "
-                "hit_prob, edge, projection, date, ts, NULL FROM bets "
+                "hit_prob, edge, projection, date, ts, NULL, grade FROM bets "
                 "WHERE category=? AND substr(ts,1,10)=? ORDER BY ts",
                 (POTD_CATEGORY, str(day or "")[:10])).fetchall()
         except Exception:                                     # noqa: BLE001
@@ -2796,6 +2801,8 @@ def locked_potd_picks(conn, day: str, strict: bool = False) -> dict:
             "projection": g("projection", 9),
             "game_date": str(g("date", 10) or ""),
             "locked_at": str(g("ts", 11) or ""),
+            # Its grade: a Likely pick's own (LIKELY_POTD_GRADE) or the Pick of the Day's (`potd.relock`).
+            "locked_grade": str(g("grade", 13) or ""),
             # The calendar day the GAME is played (Eastern) — `date` is a
             # week label for football. `relock_potd` shows a lock only on
             # its game's day.

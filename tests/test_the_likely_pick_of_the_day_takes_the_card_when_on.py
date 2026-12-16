@@ -51,6 +51,7 @@ class _Switch:
 
     def __enter__(self):
         os.environ["QB_MODELS_DIR"] = tempfile.mkdtemp()
+        os.environ.pop("QB_LIKELY_POTD", None)
         self.was = likelypotd.OWNER_SWITCH
         likelypotd.OWNER_SWITCH = self.on
         return self
@@ -118,8 +119,48 @@ def test_the_journal_records_it_as_the_days_pick_of_the_day():
         conn = ledger.connect(os.path.join(tempfile.mkdtemp(), "ledger.db"))
         assert ledger.log_pick_of_the_day(conn, res["pick_of_the_day"]) == 1
         row = conn.execute("SELECT player, market, odds, hit_prob, grade, category, game_day FROM bets").fetchone()
-        assert tuple(row) == ("The Pick", "pts", 110, 0.62, "Pick of the Day", ledger.POTD_CATEGORY, "2026-12-08"), \
-            tuple(row)
+        assert tuple(row) == ("The Pick", "pts", 110, 0.62, "Likely Pick of the Day", ledger.POTD_CATEGORY,
+                              "2026-12-08"), tuple(row)
+        assert ledger.LIKELY_POTD_GRADE == "Likely Pick of the Day"
+
+
+GAME_LINE = {"player": "IND", "team": "IND", "opponent": "BOS", "market": "moneyline", "side": "OVER", "line": 0.5,
+             "odds": -138, "book": "fanduel", "fair_prob": 0.61, "evidence": "sharp", "game_date": "2026-12-08",
+             "kickoff": TIP}
+
+
+def _journal_with(card):
+    conn = ledger.connect(os.path.join(tempfile.mkdtemp(), "ledger.db"))
+    assert ledger.log_pick_of_the_day(conn, card) == 1
+    return conn
+
+
+def test_a_lock_from_before_the_switch_keeps_its_own_card():
+    """The switch day: the NBA journaled its game line before the switch reached the box. The Likely card the next
+    build makes is held to that lock, and shows it as what it is: the Pick of the Day's own band, no Likely mark."""
+    conn = _journal_with({"sport": "nba", "date": "2026-12-08", "pick": dict(GAME_LINE, below_bar="")})
+    assert conn.execute("SELECT grade FROM bets").fetchone()[0] == "Pick of the Day"
+    with _Switch(True):
+        res = _result()
+        potd.attach(res, "nba", now=NOW, prev={})
+        assert res["pick_of_the_day"]["source"] == "likely"
+        out = ledger.relock_potd(res["pick_of_the_day"], res["most_likely"] + [dict(GAME_LINE)], conn=conn,
+                                 day="2026-12-08")
+    assert out["pick"]["player"] == "IND" and out["pick"]["locked"], out["pick"]
+    assert "source" not in out and "source" not in out["pick"] and "tier_label" not in out["pick"], out
+    assert out["band"] == [potd.MIN_ODDS, potd.effective_max_odds()] and out["verdict"]["call"] == "bet", out
+
+
+def test_a_likely_lock_stays_a_likely_pick_when_the_board_moves_on():
+    with _Switch(True):
+        res = _result()
+        potd.attach(res, "nba", now=NOW, prev={})
+        conn = _journal_with(res["pick_of_the_day"])
+        moved = _result(board=[_brow("New First", -120)] + BOARD)
+        potd.attach(moved, "nba", now=NOW, prev={})
+        out = ledger.relock_potd(moved["pick_of_the_day"], moved["most_likely"], conn=conn, day="2026-12-08")
+    assert out["pick"]["player"] == "The Pick" and out["pick"]["source"] == "likely", out["pick"]
+    assert out["source"] == "likely" and out["band"] == [-200, 120], out
 
 
 if __name__ == "__main__":

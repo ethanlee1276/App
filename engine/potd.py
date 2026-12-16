@@ -1231,9 +1231,19 @@ def relock(payload: dict, most_likely, locked_key, journal_pick=None) -> dict:
     """
     out = _repoint(payload, most_likely, locked_key, journal_pick)
     # A LIKELY PICK RE-POINTED IS STILL ONE (engine/likelypotd): `_repoint` rebuilds the card from the board's row or
-    # the journal's, neither of which knows whose rule chose it; the card does.
+    # the journal's, neither of which knows whose rule chose it; the card does. EXCEPT A LOCK FROM BEFORE THE SWITCH
+    # (16 December 2026): a league that journaled its game-line pick that day before the switch reached the box keeps
+    # it for the day, and the card is that pick's own (its band, no Likely mark), not a Likely card wearing it. The
+    # journal's grade says which (ledger.LIKELY_POTD_GRADE).
     if out.get("source") == LIKELY_SOURCE and isinstance(out.get("pick"), dict):
-        out["pick"] = {**out["pick"], "source": LIKELY_SOURCE}
+        from .ledger import LIKELY_POTD_GRADE
+        grade = str((journal_pick or {}).get("locked_grade") or "")
+        if grade and grade != LIKELY_POTD_GRADE:
+            out.pop("source", None)
+            out["band"] = [MIN_ODDS, effective_max_odds()]
+            out["pick"] = {k: v for k, v in out["pick"].items() if k not in ("source", "tier_label")}
+        else:
+            out["pick"] = {**out["pick"], "source": LIKELY_SOURCE}
     out["verdict"] = verdict(out)
     # The board's best bet is for a day this sport names no pick
     # (`board_best`); a card re-pointed at today's lock has one.
