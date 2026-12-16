@@ -59,6 +59,19 @@ def test_the_coin_chart_and_compare_are_drawn_with_tradingviews_library():
     assert ".cx-latest {" in css and ".cx-latest[hidden] { display: none; }" in css
 
 
+
+def test_the_guide_describes_the_chart_the_reader_has():
+    # The Guide's "Moving through the history" was written for ECharts' zoom bar under the chart. The bar went with
+    # ECharts; on TradingView's chart the dates under it zoom, "Latest \u2192" comes back to the last candle, and the
+    # line between two panes can be dragged.
+    start = JS.index('["Moving through the history", "')
+    entry = JS[start:JS.index('"],', start)]
+    assert "the bar under it" not in entry
+    lwc = _body("function cxDrawLwc(", "/* THE READOUT")
+    assert 'go.textContent = "Latest \u2192";' in lwc and "\u201cLatest \u2192\u201d to come back" in entry
+    assert "drag the dates under it" in entry and "axisPressedMouseMove: true" in lwc
+    assert "drag the line between two panes" in entry and "enableResize: true" in lwc
+
 def test_the_range_aheads_band_fills_between_its_bounds_across_the_window():
     """TradingView's library draws lines, areas down to the axis and candles, not a band between two lines; the range
     ahead's band is a series of its own (cxBandView). It fills from the low bound forward and back along the high
