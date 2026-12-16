@@ -1264,18 +1264,42 @@ function recShowFirst(rows, n, words) {
    THE CUT AT ITS SMALLEST (16 December 2026). at_book takes parlays.BEST_CASE_SGP_TAX off: 4% on two legs, 12% on
    three, the generous end of a band whose other end is 15% and 30% (WORST_CASE_SGP_TAX). The card called it a book's
    "usual" one; it is the smallest, so the card says so, and the tickets on offer at the take price read at the books'
-   prices after that cut, the price a book pays them (the playable cell's after_cut, where it read at_legs). */
+   prices after that cut, the price a book pays them (the playable cell's after_cut, where it read at_legs).
+   THE WHOLE BAND, AND THE BOOKS (16 December 2026). The smallest cut is the kind end of a band nobody has measured
+   (parlays.BEST_CASE_SGP_TAX to WORST_CASE_SGP_TAX); on the record of 16 December the same 4,489 tickets came to
+   -354u after the smallest and -866u after the largest. The card says both where the record carries the largest
+   (after_worst), and how many tickets took their legs' quotes from more than one book (mixed_books: 2,903 of the
+   4,489), a product no one book offered. (That record was built before an SGPX ticket's legs of one game were cut,
+   which a review put at about 7u and 28u more.) A ticket of mixed books "on offer at our take price or better" was on
+   offer only leg by leg, each leg at its own best book (the playable cell's mixed, 16 December, later): said, not
+   hidden. */
 const GP_AT_BOOK = false;
+// ", −866.1u after the largest": the band's other end, where the record carries it and it differs.
+function gpWorst(c) {
+  return c && c.after_worst != null && Number(c.after_worst) !== Number(c.after_cut)
+    ? `, ${gpUnits1(c.after_worst)} after the largest` : "";
+}
 function gpAtBookHTML(b) {
   const ab = (b && b.at_book) || null, a = ab && ab.all;
   if (!GP_AT_BOOK || !a || !a.graded) return "";
   const p = ab.playable || {};
   const cut = Number(a.after_cut) !== Number(a.at_legs)
-    ? ` (${gpUnits1(a.after_cut)} after the smallest cut a book takes on a same-game parlay)` : "";
+    ? ` (${gpUnits1(a.after_cut)} after the smallest cut a book takes on a same-game parlay${gpWorst(a)})` : "";
+  // Said in the number they count (16 December, 15:00Z: a review read "On 1 of them ... those tickets"): one
+  // ticket is "that ticket", one on offer "was", and every one of them on offer leg by leg is "all of them".
+  const nMixed = Number(ab.mixed_books) || 0, onOffer = Number(p.graded) || 0, offMixed = Number(p.mixed) || 0;
+  const mixed = nMixed > 0
+    ? ` On ${nMixed} of them the legs’ best prices came from more than one book, so no one book offered ${
+      nMixed === 1 ? "that ticket" : "those tickets"} at that price.`
+    : "";
+  const pMixed = offMixed <= 0 ? ""
+    : offMixed >= onOffer ? ` (${onOffer === 1 ? "only" : "all of them only"} with each leg at its own best book)`
+      : ` (${offMixed} of them only with each leg at its own best book)`;
+  const pWorst = cut && gpWorst(p) ? ` (${gpWorst(p).slice(2)})` : "";
   return `<p class="rec-gp-close rec-gp-book">At each leg’s own book quote, multiplied: <b class="${toneOf(a.at_legs)}">${
-    gpUnits1(a.at_legs)}</b>${cut}, against ${gpUnits1(a.at_take)} at our take price. ${p.graded
-    ? `${p.graded} of the ${a.graded} tickets were on offer at our take price or better: ${gpUnits1(p.after_cut)} at the books’ prices${
-      cut ? " after that cut" : ""}.`
+    gpUnits1(a.at_legs)}</b>${cut}, against ${gpUnits1(a.at_take)} at our take price.${mixed} ${p.graded
+    ? `${p.graded} of the ${a.graded} tickets ${onOffer === 1 ? "was" : "were"} on offer at our take price or better${pMixed}: ${gpUnits1(p.after_cut)} at the books’ prices${
+      cut ? " after that cut" : ""}${pWorst}.`
     : "None was on offer at our take price."}</p>`;
 }
 // The same, every kind of a list together, under the list's note on the take price.
@@ -1284,8 +1308,10 @@ function gpAtBookSum(blocks) {
   const as = blocks.map((b) => b && b.at_book && b.at_book.all).filter((a) => a && a.graded);
   if (!as.length) return "";
   const add = (f) => as.reduce((sum, a) => sum + Number(a[f] || 0), 0);
+  const worst = as.every((a) => a.after_worst != null)
+    ? gpWorst({ after_cut: add("after_cut"), after_worst: add("after_worst") }) : "";
   return ` At each leg’s own book quote the same tickets came to <b class="${toneOf(add("at_legs"))}">${gpUnits1(add("at_legs"))}</b>, ${
-    gpUnits1(add("after_cut"))} after the smallest cut a book takes on a same-game parlay.`;
+    gpUnits1(add("after_cut"))} after the smallest cut a book takes on a same-game parlay${worst}.`;
 }
 
 function gpBlockHTML(b, kind, sport, opts) {

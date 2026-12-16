@@ -14,6 +14,9 @@ tickets at the largest beside it (``after_worst``, WORST_CASE_SGP_TAX); a leg le
 with no same-game cut; and a ticket whose legs name more than one book is counted (``mixed_books``), since one book
 prices the whole ticket and the legs' product was on offer at none.
 
+16 December, 15:00Z: where the label's count decides an SGPX ticket's pairs, the legs its clubs place still count
+(``_placements``): the count alone was off at one end when a leg voided.
+
     python3 tests/test_the_parlay_record_reads_the_tickets_at_the_books_prices.py
 """
 import os
@@ -27,6 +30,7 @@ os.environ.setdefault("QB_MODELS_DIR", tempfile.mkdtemp())
 os.environ.setdefault("QB_FEEDSTATE_DIR", tempfile.mkdtemp())
 
 from engine import ledger, parlayledger, parlays                        # noqa: E402
+from engine import sgpx as sgpx_mod                                     # noqa: E402
 
 THREE = "game_three"
 
@@ -142,7 +146,7 @@ def test_each_cell_carries_the_band_to_the_largest_cut():
     assert a["after_worst"] < a["after_cut"] < a["at_legs"], "the largest cut pays least"
     p = rec["nba"]["three"]["at_book"]["playable"]
     assert p["after_worst"] == round(2.2 * 2.0 * (1 - worst2) - 1.0, 2), p
-    # Across games (the SGPX) no cut is taken at either end: the journal names no same-game piece.
+    # Across games (the SGPX) with no leg's club to tell its game by, no cut is taken at either end.
     conn = _journal()
     rows = conn.execute("SELECT * FROM parlays WHERE status IN ('won','lost') ORDER BY id").fetchall()
     legs = conn.execute("SELECT parlay_id, odds, status FROM parlay_legs ORDER BY parlay_id, leg_no").fetchall()
@@ -164,6 +168,106 @@ def test_a_leg_left_standing_alone_is_paid_as_a_single():
     assert parlayledger._sgp_cut(5, worst=True) == parlays.WORST_CASE_SGP_TAX[3], "past the longest, the longest's"
 
 
+def test_an_sgpx_tickets_legs_of_one_game_take_that_games_cut():
+    """An SGPX ticket takes up to two legs from one game; a book cuts those two as a same-game parlay and multiplies
+    the rest. The journal keeps the ticket's games and each leg's club: the legs of one game are found by both."""
+    conn = ledger.connect(os.path.join(tempfile.mkdtemp(), "l.db"))
+    parlayledger.ensure_schema(conn)
+
+    def sgpx(label, status, take, legs):
+        n = conn.execute("SELECT COUNT(*) FROM parlays").fetchone()[0]
+        cur = conn.execute(
+            "INSERT INTO parlays (sport, date, legs_key, parlay_type, n_legs, grade, source, assumed_dec, status, "
+            "pnl_units, at_start) VALUES ('nhl','2026-12-15',?,'sgpx',?,?,'sgpx',?,?,?,1)",
+            (f"k{n}", len(legs), label, take, status, round(take - 1.0, 4) if status == "won" else -1.0))
+        for i, (team, odds, st) in enumerate(legs, 1):
+            conn.execute("INSERT INTO parlay_legs (parlay_id, leg_no, player, team, market, side, line, odds, "
+                         "status) VALUES (?,?,?,?,'assists','UNDER',0.5,?,?)", (cur.lastrowid, i, f"P{n}{i}", team,
+                                                                               odds, st))
+
+    # Two Washington legs (one game) and one Utah leg: 1.5 x 1.5 x 1.6667 = 3.75, the pair cut as two legs.
+    sgpx("SGPX NYI@UTA, WSH@DAL", "won", 3.7, [("WSH", -200, "won"), ("WSH", -200, "won"), ("UTA", -150, "won")])
+    # A day's ticket, three legs of three games: no piece to cut.
+    sgpx("SGPX day LAK@DET, SEA@NSH, TBL@PIT", "won", 3.6,
+         [("LAK", -200, "won"), ("SEA", -200, "won"), ("TBL", -150, "won")])
+    # A club in none of the ticket's games cannot be placed, but three legs over two games hold one pair whatever
+    # the clubs say (two legs at most from one game): the label's count decides (16 December, later).
+    sgpx("SGPX NYI@UTA, WSH@DAL", "won", 3.6, [("XYZ", -200, "won"), ("WSH", -200, "won"), ("UTA", -150, "won")])
+    # Three legs over three games, one of them unplaced: no pair.
+    sgpx("SGPX NYI@UTA, WSH@DAL, LAK@DET", "won", 3.6, [("", -200, "won"), ("WSH", -200, "won"), ("UTA", -150, "won")])
+    # Four legs over three games (one pair), one unplaced and one void: the three that stood may hold the pair or
+    # not, so the smallest cut takes none and the largest takes it.
+    sgpx("SGPX NYI@UTA, WSH@DAL, LAK@DET", "won", 3.6,
+         [("", -200, "won"), ("WSH", -200, "void"), ("UTA", -150, "won"), ("LAK", -200, "won")])
+    conn.commit()
+    rows = conn.execute("SELECT * FROM parlays ORDER BY id").fetchall()
+    legs = conn.execute("SELECT parlay_id, team, odds, status, book FROM parlay_legs ORDER BY parlay_id, leg_no"
+                        ).fetchall()
+    one = parlayledger.at_book(rows[:1], legs, same_game=False)["all"]
+    best2, worst2 = parlays.BEST_CASE_SGP_TAX[2], parlays.WORST_CASE_SGP_TAX[2]
+    assert one["at_legs"] == 2.75, one
+    assert one["after_cut"] == round(3.75 * (1 - best2) - 1.0, 2), one
+    assert one["after_worst"] == round(3.75 * (1 - worst2) - 1.0, 2), one
+    # Not on offer at its take price of 3.7: 3.75 less the pair's smallest cut is 3.6.
+    assert parlayledger.at_book(rows[:1], legs, same_game=False)["playable"]["graded"] == 0
+    for t in (rows[1], rows[3]):
+        b = parlayledger.at_book([t], legs, same_game=False)["all"]
+        assert b["after_cut"] == b["after_worst"] == b["at_legs"] == 2.75, (t["grade"], b)
+    counted = parlayledger.at_book([rows[2]], legs, same_game=False)["all"]
+    assert (counted["at_legs"], counted["after_cut"], counted["after_worst"]) == (
+        2.75, one["after_cut"], one["after_worst"]), counted
+    voided = parlayledger.at_book([rows[4]], legs, same_game=False)["all"]
+    assert (voided["at_legs"], voided["after_cut"], voided["after_worst"]) == (
+        2.75, 2.75, round(3.75 * (1 - worst2) - 1.0, 2)), voided
+    # The count rests on the builder's own limit: two legs at most from one game.
+    assert parlayledger._SGPX_MOST_A_GAME == sgpx_mod.MAX_PER_GAME
+    assert parlayledger._label_games("SGPX day LAK@DET, SEA@NSH") == ["LAK@DET", "SEA@NSH"]
+    assert parlayledger._leg_game("SGPX day LAK@DET, SEA@NSH", "nsh") == "SEA@NSH"
+    assert parlayledger._leg_game("WSH@DAL", "DAL") == "WSH@DAL"
+    assert parlayledger._leg_game("SGPX NYI@UTA, WSH@DAL", "") is None
+    assert parlayledger._leg_game("SGPX NYI@UTA, WSH@DAL", "BOS") is None
+
+
+def test_where_the_label_counts_the_pairs_the_placed_legs_clubs_still_count():
+    """16 December, 15:00Z. Where a leg cannot be placed and one voided, the legs the clubs do place settle which
+    pair stood: the band is taken over the placements the clubs and the label both allow, not the count alone."""
+    conn = ledger.connect(os.path.join(tempfile.mkdtemp(), "l.db"))
+    parlayledger.ensure_schema(conn)
+    for n, legs in enumerate((
+            # The two that stood are both Washington's: one game's pair, cut at both ends.
+            [("WSH", -200, "won"), ("WSH", -200, "won"), ("XYZ", -150, "void")],
+            # The two that stood are in different games: no pair at either end.
+            [("WSH", -200, "won"), ("UTA", -150, "won"), ("XYZ", -200, "void")],
+            # Three legs the clubs put in one game, which the builder never makes: the label's count alone.
+            [("WSH", -200, "won"), ("DAL", -200, "won"), ("WSH", -200, "won"), ("XYZ", -200, "won")])):
+        cur = conn.execute(
+            "INSERT INTO parlays (sport, date, legs_key, parlay_type, n_legs, grade, source, assumed_dec, status, "
+            "pnl_units, at_start) VALUES ('nhl','2026-12-15',?,'sgpx',?,'SGPX NYI@UTA, WSH@DAL','sgpx',3.6,'won',"
+            "2.6,1)", (f"k{n}", len(legs)))
+        for i, (team, odds, st) in enumerate(legs, 1):
+            conn.execute("INSERT INTO parlay_legs (parlay_id, leg_no, player, team, market, side, line, odds, "
+                         "status) VALUES (?,?,?,?,'assists','UNDER',0.5,?,?)", (cur.lastrowid, i, f"P{n}{i}", team,
+                                                                               odds, st))
+    conn.commit()
+    rows = conn.execute("SELECT * FROM parlays ORDER BY id").fetchall()
+    legs = conn.execute("SELECT parlay_id, team, odds, status, book FROM parlay_legs ORDER BY parlay_id, leg_no"
+                        ).fetchall()
+    best2, worst2 = parlays.BEST_CASE_SGP_TAX[2], parlays.WORST_CASE_SGP_TAX[2]
+    pair = parlayledger.at_book(rows[:1], legs, same_game=False)["all"]
+    assert (pair["at_legs"], pair["after_cut"], pair["after_worst"]) == (
+        1.25, round(2.25 * (1 - best2) - 1.0, 2), round(2.25 * (1 - worst2) - 1.0, 2)), pair
+    apart = parlayledger.at_book(rows[1:2], legs, same_game=False)["all"]
+    assert (apart["at_legs"], apart["after_cut"], apart["after_worst"]) == (1.5, 1.5, 1.5), apart
+    odd = parlayledger.at_book(rows[2:3], legs, same_game=False)["all"]
+    assert odd["after_cut"] == round(1.5 ** 4 * (1 - best2) ** 2 - 1.0, 2), odd
+    assert odd["after_worst"] == round(1.5 ** 4 * (1 - worst2) ** 2 - 1.0, 2), odd
+    # The placements themselves: every game used, two legs at most in one, the placed legs where their clubs say.
+    assert parlayledger._placements(2, {0: 1, 1: 1}, 3) == [(1, 1, 0)]
+    assert parlayledger._placements(2, {0: 1, 1: 0}, 3) == [(1, 0, 0), (1, 0, 1)]
+    assert parlayledger._placements(2, {0: 1, 1: 1, 2: 1}, 4) == []
+    assert parlayledger._placements(2, {}, 13) == [], "more than _PLACEMENTS_MOST to try: the count decides"
+
+
 def test_a_ticket_whose_legs_name_more_than_one_book_is_counted():
     conn = _journal()
     ids = [r[0] for r in conn.execute("SELECT id FROM parlays ORDER BY id")]
@@ -174,6 +278,13 @@ def test_a_ticket_whose_legs_name_more_than_one_book_is_counted():
     conn.commit()
     b = parlayledger.game_parlay_record(conn)["nba"]["three"]["at_book"]
     assert b["mixed_books"] == 1, b
+    # Each cell counts its own (16 December, later): the third ticket, on offer at its take price when posted, takes
+    # its legs from two books too, so it was on offer only leg by leg, each at its own best book.
+    for leg_no, book in ((1, "fanduel"), (2, "draftkings")):
+        conn.execute("UPDATE parlay_legs SET book=? WHERE parlay_id=? AND leg_no=?", (book, ids[2], leg_no))
+    conn.commit()
+    b = parlayledger.game_parlay_record(conn)["nba"]["three"]["at_book"]
+    assert (b["mixed_books"], b["all"]["mixed"], b["playable"]["graded"], b["playable"]["mixed"]) == (2, 2, 1, 1), b
     # A leg row without a book column at all (an older reader's select) counts as naming none.
     rows = conn.execute("SELECT * FROM parlays WHERE status IN ('won','lost') ORDER BY id").fetchall()
     legs = conn.execute("SELECT parlay_id, odds, status FROM parlay_legs ORDER BY parlay_id, leg_no").fetchall()

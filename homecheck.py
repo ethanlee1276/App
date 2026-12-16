@@ -1737,8 +1737,12 @@ def legsatbook(conn=None) -> list:
     """LEGS AT THEIR BOOKS' PRICES (15 December 2026): every leg of the game reports' parlays and SGPX tickets the
     record graded, each bet once, by league, market and side as singles at their own quotes; then each ticket judged
     on the days before its own, the tickets whose legs all beat their prices against the rest, at the legs' quotes
-    multiplied, after the smallest same-game cut a book takes and at our take price, against a registered bar
-    (engine/legsatbook). The bet journal read-only; changes no ticket. Its own command, not part of `all`."""
+    multiplied, after the smallest and the largest same-game cut a book takes and at our take price, with how many of
+    each side's tickets took their legs' best prices from more than one book. It ends on the bar, worked out with the
+    arithmetic it was registered with (after the smallest cut, none on the SGPX), and beside it, not the bar, the same
+    test with 16 December's corrections (an SGPX ticket's two legs of one game cut, a ticket left with one leg paid as
+    a single) and the same after the largest cut (engine/legsatbook). The bet journal read-only; changes no ticket.
+    Its own command, not part of `all`."""
     from engine import legsatbook as _lb
     own = conn is None
     if own:
