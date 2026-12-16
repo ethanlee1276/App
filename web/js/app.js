@@ -4183,6 +4183,23 @@ function potdInPlayHTML(pick, d, sport) {
   return `<p class="potd-inplay" role="status"><span class="live-dot" aria-hidden="true"></span>${words}</p>`;
 }
 
+/* THE LIKELY PICK OF THE DAY'S REASON LINE (16 December 2026; engine/likelypotd). Once the Likely Pick of the Day is
+   each league's Pick of the Day, the card's pick is the one board's first row priced -200 to +120 at FanDuel or
+   DraftKings, and the chance it stands on is ours: the board's, measured on its own record, not a sharp book's fair.
+   So the line leads with our chance and says where the pick came from, the price's own chance beside it. The model
+   line below it ("We do not name a day after our own number alone") is for a game line no sharp book quotes, and a
+   Likely pick never reads it. "" for any other pick. */
+function potdLikelyWhy(pick, card, bStyle) {
+  if (!pick || (pick.source !== "likely" && (card || {}).source !== "likely")) return "";
+  const ours = pick.model_prob == null ? NaN : Math.round(Number(pick.model_prob) * 100);
+  if (!isFinite(ours)) return "";
+  const theirs = pick.price_implied == null ? NaN : Math.round(Number(pick.price_implied) * 100);
+  const tier = String(pick.tier_label || "").trim();
+  return `<b${bStyle ? ` style="${bStyle}"` : ""}>${ours}%</b> our chance · ${
+    tier ? `${escapeHtml(tier)} on the Most Likely board` : "the Most Likely board’s pick"}${
+    isFinite(theirs) ? ` · this price implies ${theirs}%` : ""}`;
+}
+
 /* The live strip on the dashboard card: the pulse, the score, the clock,
    and where the bet stands. Deliberately quieter than the call strip
    above it — the call is still the lead, and this says the call is in
@@ -4516,6 +4533,8 @@ async function renderPickOfTheDay() {
     : (pick.implied_prob == null ? null : Math.round(pick.implied_prob * 100));
   const ev = pick.ev_units == null ? null : Number(pick.ev_units);
   const pays = pick.payout_units == null ? null : Number(pick.payout_units).toFixed(2);
+  // A Likely Pick of the Day's own line (potdLikelyWhy): our chance and the board it came from.
+  const likelyWhy = typeof potdLikelyWhy === "function" ? potdLikelyWhy(pick, got, "color:var(--text)") : "";
   const matchup = pick.opponent
     ? `${teamName(pick.team)} vs ${teamName(pick.opponent)}` : "";
   /* THE CARD'S OWN COLOUR SAYS IT TOO, for a reader who takes in the
@@ -4600,7 +4619,10 @@ async function renderPickOfTheDay() {
             the deck's hero already had one; the home card did not. And
             none once its game has started (2026-12-07, `potdPhase`). */
         started ? "" : betItHTML(pick, "btn primary potd-betit")}
-      ${fair != null ? (pick.evidence === "model" ? `
+      ${likelyWhy ? `
+      <div style="margin-top:6px;font-size:var(--fs-sm);color:var(--text-mute)">
+        ${likelyWhy} · one pick a league a day, priced between ${
+          american(band[0])} and ${american(band[1])} at FanDuel or DraftKings</div>` : fair != null ? (pick.evidence === "model" ? `
       <div style="margin-top:6px;font-size:var(--fs-sm);color:var(--text-mute)">
         <!-- A MODEL-ONLY ROW NEVER LEADS WITH ITS OWN NUMBER. Ethan,
              2026-09-15, on the MLB card: "it seems like it’s not

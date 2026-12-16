@@ -171,7 +171,10 @@ function pdBetHTML(card, sport) {
   const theirs = pick.price_implied != null ? Math.round(pick.price_implied * 100) : null;
   // Our own number never leads (the home card's rule): a model-only pick is
   // refused by the engine, and the fair shown is whoever priced it.
-  const why = fair == null || pick.evidence === "model" ? ""
+  // A Likely Pick of the Day leads with our chance and the board it came from (app.js potdLikelyWhy).
+  const likelyWhy = typeof potdLikelyWhy === "function" ? potdLikelyWhy(pick, card) : "";
+  const why = likelyWhy ? `<p class="pd-fair">${likelyWhy}</p>`
+    : fair == null || pick.evidence === "model" ? ""
     : `<p class="pd-fair"><b>${fair}%</b> ${PD_WITNESS[pick.evidence] || "the market’s fair"}${
         theirs != null ? ` · this price implies ${theirs}%` : ""}</p>`;
   // A graded pick has nothing left to bet, and nor has one whose game has started (2026-12-07: the home card's
@@ -219,7 +222,9 @@ function pdShareData(card, sport, rec) {
   const when = /^\d{4}-\d{2}-\d{2}$/.test(day)
     ? new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
   const facts = [];
-  if (pick.fair_prob != null && pick.evidence !== "model") facts.push(["Fair", `${Math.round(pick.fair_prob * 100)}%`]);
+  const likely = pick.source === "likely" || (card || {}).source === "likely";
+  if (likely && pick.model_prob != null) facts.push(["Our chance", `${Math.round(pick.model_prob * 100)}%`]);
+  else if (pick.fair_prob != null && pick.evidence !== "model") facts.push(["Fair", `${Math.round(pick.fair_prob * 100)}%`]);
   if (pick.price_implied != null) facts.push(["Implied", `${Math.round(pick.price_implied * 100)}%`]);
   const res = card.result;
   if (res && ["won", "lost", "push"].includes(res.status)) {
