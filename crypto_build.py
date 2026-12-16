@@ -385,17 +385,39 @@ def _daily_key(stores: dict, kinds: dict, now: float) -> str:
     return hashlib.sha1(json.dumps([RECORDS_READ, _today(now), _history_key(stores, kinds)]).encode()).hexdigest()
 
 
+#: Within a UTC day, the records are worked out again when the history held moves on, at most this often. Measured on
+#: the live site on 16 December 2026, the key moved at 7 of 8 runs between 09:42 and 10:29 UTC (coins joining or
+#: leaving the list at only two of them), and a run that worked the four records out took 60 to 141 seconds against
+#: 33 for the run that kept them: about four hours of the box's one CPU a day, for records that read the same settled
+#: days all day. A new UTC day, or a new way of reading the history (RECORDS_READ), is worked out at once.
+RECORDS_EVERY_S = 6 * 3600
+
+
+def _still_good(old: dict, key: str, now: float) -> bool:
+    """Whether a kept record stands this run: kept under this run's key, or worked out this UTC day, by this reading
+    of the history, within RECORDS_EVERY_S. A file kept before its day and time were stored is judged by its key."""
+    if old.get("key") == key:
+        return True
+    return (old.get("day") == _today(now) and old.get("read") == RECORDS_READ
+            and now - float(old.get("at") or 0) < RECORDS_EVERY_S)
+
+
+def _kept(key: str, now: float, **parts) -> dict:
+    """A record's file: its key, the UTC day, the reading and the time it was worked out (`_still_good`), its parts."""
+    return dict({"key": key, "day": _today(now), "read": RECORDS_READ, "at": int(now)}, **parts)
+
+
 def record_for(stores: dict, kinds: dict, now: float) -> tuple:
     """(the read's record over every coin, {coin: its own calls}), worked out once a day and kept between runs."""
     key = _daily_key(stores, kinds, now)
     old = _load(RECORD_PATH, {})
-    if old.get("key") == key and old.get("record") and isinstance(old.get("calls"), dict):
+    if _still_good(old, key, now) and old.get("record") and isinstance(old.get("calls"), dict):
         return old["record"], old["calls"]
     by_coin = {cid: R.samples(settled(s, now)) for cid, s in stores.items() if kinds.get(cid) == "coin"}
     rec = R.record(by_coin)
     rec["built_at"] = int(now)
     calls = {cid: coin_calls(samples) for cid, samples in by_coin.items()}
-    _write(RECORD_PATH, {"key": key, "record": rec, "calls": calls})
+    _write(RECORD_PATH, _kept(key, now, record=rec, calls=calls))
     return rec, calls
 
 
@@ -423,7 +445,7 @@ def tables_for(stores: dict, kinds: dict, now: float) -> tuple:
     path = STATE_DIR / "outlook.json"
     key = _daily_key(stores, kinds, now)
     old = _load(path, {})
-    if old.get("key") == key and old.get("tables"):
+    if _still_good(old, key, now) and old.get("tables"):
         return O.from_json(old["tables"]), old.get("record") or {}
     btc = settled(stores.get("bitcoin"), now)
     if len(btc) < R.FULL_HISTORY:
@@ -432,7 +454,7 @@ def tables_for(stores: dict, kinds: dict, now: float) -> tuple:
     tables = O.build(coins, btc)
     rec = tables.record()
     rec["built_at"] = int(now)
-    _write(path, {"key": key, "tables": O.to_json(tables), "record": rec})
+    _write(path, _kept(key, now, tables=O.to_json(tables), record=rec))
     return tables, rec
 
 
@@ -442,12 +464,12 @@ def mood_record_for(stores: dict, kinds: dict, now: float) -> dict:
     path = STATE_DIR / "moodrecord.json"
     key = _daily_key(stores, kinds, now)
     old = _load(path, {})
-    if old.get("key") == key and old.get("record"):
+    if _still_good(old, key, now) and old.get("record"):
         return old["record"]
     coins = {cid: settled(s, now) for cid, s in stores.items() if kinds.get(cid) == "coin"}
     rec = MD.record(coins)
     rec["built_at"] = int(now)
-    _write(path, {"key": key, "record": rec})
+    _write(path, _kept(key, now, record=rec))
     return rec
 
 
@@ -462,13 +484,13 @@ def momentum_for(stores: dict, kinds: dict, now: float) -> dict:
     key = _daily_key(stores, kinds, now)
     old = _load(path, {})
     ids = [cid for cid in stores if kinds.get(cid) == "coin"]
-    if old.get("key") == key and "record" in old:
+    if _still_good(old, key, now) and "record" in old:
         rec = old["record"]
     else:
         rec = MM.record({cid: settled(stores[cid], now) for cid in ids})
         if rec is not None:
             rec["built_at"] = int(now)
-        _write(path, {"key": key, "record": rec})
+        _write(path, _kept(key, now, record=rec))
     # Each coin's three weeks to its newest close: its last LOOKBACK + 1 rows hold the close LOOKBACK days before it,
     # if it has one (a gap in between only shortens the stretch), so the ranking reads no more than that.
     recent = {cid: closed(stores[cid], now)[-(MM.LOOKBACK + 1):] for cid in ids}

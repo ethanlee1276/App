@@ -484,6 +484,49 @@ def test_the_days_records_kept_by_the_old_reading_are_worked_out_again_at_the_fi
                 B.mood_record_for(stores, kinds, later), B.momentum_for(stores, kinds, later)["record"]]
         assert [r["built_at"] for r in kept] == [int(deploy)] * 4
 
+def test_the_days_records_are_worked_out_again_at_most_every_six_hours_when_the_history_moves():
+    """The once-a-day records are kept under a key of the UTC day and the history held (the coins, their history in
+    steps of 20,000 days), and worked out again whenever the key moves. On the live site on 16 December 2026 it moved
+    at 7 of 8 runs between 09:42 and 10:29 UTC, and a run that worked the four records out took 60 to 141 seconds
+    against 33 for the run that kept them. Within a UTC day they are now worked out again at most every six hours
+    (RECORDS_EVERY_S); a new day, or a new way of reading the history (RECORDS_READ), is worked out at once."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    ids = ["bitcoin"] + [f"c{i:02d}" for i in range(11)]
+    kinds = {cid: "coin" for cid in ids}
+    stores = {cid: {"rows": _rows(700, -0.003 + 0.0006 * i, midnight, vol=0.01, seed=i + 1), "at": midnight + 600}
+              for i, cid in enumerate(ids)}
+
+    def built(stores, kinds, now):
+        return [B.record_for(stores, kinds, now)[0]["built_at"], B.tables_for(stores, kinds, now)[1]["built_at"],
+                B.mood_record_for(stores, kinds, now)["built_at"],
+                B.momentum_for(stores, kinds, now)["record"]["built_at"]]
+
+    saved = B.RECORDS_READ
+    with _State():
+        try:
+            first = midnight + 16 * 3600
+            assert built(stores, kinds, first) == [first] * 4
+            # A coin joins the list: the history held moves, and the key with it.
+            moved = dict(stores, c99={"rows": _rows(400, 0.001, midnight, seed=99), "at": midnight + 600})
+            kinds2 = dict(kinds, c99="coin")
+            assert B._daily_key(moved, kinds2, first) != B._daily_key(stores, kinds, first)
+            assert built(moved, kinds2, first + 600) == [first] * 4                   # kept within six hours
+            assert built(moved, kinds2, first + B.RECORDS_EVERY_S - 60) == [first] * 4
+            later = first + B.RECORDS_EVERY_S + 60
+            assert built(moved, kinds2, later) == [later] * 4                         # then worked out again
+            # The next UTC day's first run, two hours on: at once.
+            day2 = midnight + DAY + 300
+            assert day2 - later < B.RECORDS_EVERY_S
+            assert built(moved, kinds2, day2) == [day2] * 4
+            # A new reading of the history, deployed later that day: at once.
+            B.RECORDS_READ = "a new reading"
+            deploy = day2 + 3600
+            assert built(moved, kinds2, deploy) == [deploy] * 4
+            # And kept for the next run, the key unmoved.
+            assert built(moved, kinds2, deploy + 300) == [deploy] * 4
+        finally:
+            B.RECORDS_READ = saved
+
 def test_a_candle_store_carries_the_time_its_candles_were_taken():
     """A store's "at" is when its candles were fetched, and a day counts as closed once they were fetched after it
     ended (closed()). Two answers stamped a store after midnight with candles from before it (16 December 2026):
