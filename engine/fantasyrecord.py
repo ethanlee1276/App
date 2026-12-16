@@ -38,9 +38,12 @@ SWITCH = "QB_FANTASY_RECORD"
 STORE = "fantasy_record.json"
 #: Positions scored for the ordering: the ones the backtest scores.
 POSITIONS = ("QB", "RB", "WR", "TE")
-#: A week's file with fewer skill players than this is a broken build, not a week: it is not recorded, so it
-#: cannot replace good rows (a full week has 400 to 500).
-MIN_PLAYERS = 100
+#: A week's file with fewer skill players than this for each club on it is a broken build, not a week: it is not
+#: recorded, so it cannot replace good rows. A full week carries 14 to 16 a club (400 to 500 in all), a playoff
+#: round about 12. Until 2026-12-16 the floor was 100 for the whole file, which no round after the wild cards
+#: reaches (the review that day measured 46 to 54 skill players on a conference round's file, 22 to 26 on a Super
+#: Bowl's and 92 to 97 on a divisional round's), so three of the four playoff rounds would never have been kept.
+MIN_PER_CLUB = 3
 #: The page shows the live grade once it rests on this many scored player-weeks (about one week).
 MIN_SHOWN = 150
 #: A week is graded once every team recorded for it has box scores, or this many days after its last game.
@@ -155,10 +158,11 @@ def record(conn, doc: dict, now=None) -> dict:
         return out
     players = [p for p in doc.get("players") or [] if isinstance(p, dict) and p.get("player") and p.get("team")]
     skill = sum(1 for p in players if (p.get("position") or "").upper() in POSITIONS)
-    if skill < MIN_PLAYERS:
-        out["skipped"] = f"only {skill} skill players on the file, so the record keeps what it had"
-        return out
     teams = doc.get("teams") or {}
+    if skill < MIN_PER_CLUB * max(len(teams), 1):
+        out["skipped"] = (f"only {skill} skill players on the file for {len(teams)} clubs, so the record keeps "
+                          "what it had")
+        return out
     clock = _clock(now)
     open_teams = sorted(t for t, g in teams.items() if not kicked_off(g, clock))
     out["open"], out["frozen"] = len(open_teams), len(teams) - len(open_teams)

@@ -87,8 +87,8 @@ def test_every_column_the_grade_needs_is_kept():
 def test_a_broken_build_or_the_switch_writes_nothing():
     c = _conn()
     R.record(c, _doc(), now=dt.datetime(2026, 12, 16, 12, 0))
-    thin = R.record(c, _doc(bump=9.0, n=10), now=dt.datetime(2026, 12, 16, 13, 0))
-    assert thin["written"] == 0 and "only 20 skill players" in thin["skipped"], thin
+    thin = R.record(c, _doc(bump=9.0, n=2), now=dt.datetime(2026, 12, 16, 13, 0))
+    assert thin["written"] == 0 and "only 4 skill players" in thin["skipped"], thin
     assert _calls(c, "KC")["KC Player 1"] == 6.0, "a broken build cannot replace good rows"
     os.environ[R.SWITCH] = "off"
     try:
