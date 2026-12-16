@@ -216,7 +216,12 @@ def _same_coin(rows: list, other: list) -> bool:
     in common it does not. With no day in common, nothing sets them apart."""
     theirs = {r[0]: r[4] for r in other if r[4]}
     ratios = sorted(r[4] / theirs[r[0]] for r in rows if r[4] and r[0] in theirs)
-    return not ratios or abs(ratios[len(ratios) // 2] - 1) <= AGREE
+    if not ratios:
+        return True
+    # The middle of an even count is the mean of the two middle ratios: the upper of the two passed half the days a
+    # tenth too low and failed them a tenth too high (the review's table, 16 December 2026).
+    mid = (ratios[(len(ratios) - 1) // 2] + ratios[len(ratios) // 2]) / 2
+    return abs(mid - 1) <= AGREE
 
 
 #: How a CoinGecko file's days are filed: 2 since a point at midnight is filed under the day it closes (16 December

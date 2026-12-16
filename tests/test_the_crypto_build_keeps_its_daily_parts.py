@@ -975,6 +975,22 @@ def test_a_market_of_another_coin_is_not_taken_back_on_one_days_price():
         assert "mismatch" not in state["candles"]["own"]
 
 
+def test_two_runs_of_closes_are_one_coin_when_the_middle_of_their_ratios_is_within_agree():
+    """_same_coin sets a page of closes against a coin's own on the days both hold: the middle of the ratios within
+    AGREE is one coin. Of an even count the middle is the mean of the two middle ratios; the upper of the two called
+    half the days at half the price one coin and half the days at twice it another."""
+    def pair(ratios):
+        days = [1_700_000_000 - 1_700_000_000 % DAY + k * DAY for k in range(len(ratios))]
+        return [[t, 1, 1, 1, 10.0 * x, 1] for t, x in zip(days, ratios)], [[t, None, None, None, 10.0, 1] for t in days]
+
+    for ratios, same in (([], True), ([1.0], True), ([1.2], False), ([1.0, 1.15], True), ([1.0, 1.3], False),
+                         ([0.5, 0.5, 1.0, 1.0], False), ([1.0, 1.0, 2.0, 2.0], False), ([1.0, 1.0, 1.0, 2.0], True),
+                         ([0.95, 1.2, 2.0], False), ([0.95, 1.05, 3.0], True)):
+        assert B._same_coin(*pair(ratios)) is same, (ratios, same)
+    rows, other = pair([1.0, 1.0])
+    assert B._same_coin(rows, other + [[rows[0][0] - DAY, None, None, None, 99.0, 1]]), "a day only one holds: not set"
+
+
 def test_a_coin_back_on_coinbase_on_a_fast_day_is_taken_back():
     """A market is taken back from CoinGecko only if its page agrees with the closes the coin's file holds for the
     same days (_same_coin). Today's rows are not closes: the page's is the price now, the file's the price at its last
