@@ -12,6 +12,8 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+16 December (afternoon, newest): 01g WAITS FOR THE AFTERNOON'S PUSH (commit 6db87e70 or later). Run on an older commit it says only the smallest cut a book takes on legs of one game, and takes no cut on an SGPX ticket that holds two legs of one game. From this push it says both ends of the cut, and how many tickets took their legs' best prices from more than one book. The verdict is still the BAR line's, worked out exactly as registered on 15 December. The 01g section below has the detail.
+
 15 December (20:30Z, newest): ONE MORE READ-ONLY COMMAND, 01g, once the 16 December push is on the box: `homecheck.py legsatbook`. Our game parlays and SGPX count their units at our take price, which sits above what a book pays for the same legs: on the record of 15 December the tickets came to +662 units at the take price and -122 at the legs' own book quotes multiplied. This read asks which legs earn their place at a book's price, and whether tickets made only of those would have paid, judged a day at a time on the days before. It changes no ticket; what it says goes to you before anything does.
 
 15 December (15:10Z, newest): TWO MORE, 01f, once the billing push is on the box (commit a735daa7 or later). The first is read-only: `homecheck.py paidaccess` lists every account let into the paid side now and why, the ones the new billing rules drop to free (a paid row nothing from Stripe has confirmed in two days past its date, Stripe saying it has no such subscription, paid collection paused, a chargeback), and the free access you have given (codes, your grants, the comp list) apart. The second is a ONE-TIME SETUP STEP, not a read: `launch.py --stripe-webhook` tells Stripe to send the two chargeback events too. It changes only which events Stripe sends; the signing secret stays the same.
@@ -985,6 +987,22 @@ more than two standard errors ahead of the rest). Read-only, nothing fetched, ch
 ```
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py legsatbook > /tmp/01g.txt 2>&1; echo "exit $?" >> /tmp/01g.txt; cat /tmp/01g.txt
 ```
+
+16 December (afternoon): run it once the afternoon's push is on the box (commit 6db87e70 or later). From that
+push the read says each side twice: after the smallest cut a book takes on legs of one game (4% on two, 12% on three
+or more) and after the largest (15% and 30%). Neither cut is measured; they are the two ends of what books are said
+to take. It also says how many of each side's tickets took their legs' best prices from more than one book, since
+no one book offered those tickets at that price. It ends on three lines:
+
+* **BAR**: the test registered on 15 December, worked out exactly as registered (after the smallest cut, none on
+  the SGPX). Its verdict is the read's verdict.
+* Said beside it, not the bar: the same test with an SGPX ticket's two legs of one game cut as one game's legs. The
+  builder allows two a game, and 69 of the record's 223 newest SGPX tickets held such a pair.
+* Said beside it, not the bar: the same test after the largest cut.
+
+The -374 above was worked out before the SGPX pairs were cut; on the record of 16 December the tickets came to
+-354.1u after the smallest cut and -866.1u after the largest, both still a few units too kind on the SGPX
+(docs/AUDIT_2026-12_CHANGES.md, 16 December, afternoon).
 
 ## 01f. Once the billing push is on the box (a735daa7 or later): who has paid access, and Stripe's chargeback events
 

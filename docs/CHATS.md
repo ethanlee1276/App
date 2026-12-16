@@ -37,6 +37,27 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-16, afternoon UTC · Reports & crypto · live
+
+- Commits: 75448e2c to this push's head, on top of the live tip d53adda9 (merged in at de7f5316). The parlay record
+  at the books' prices: an SGPX ticket's two legs of one game take that game's same-game cut (75448e2c), and a leg
+  its club cannot place is cut by the label's count of games (fd7781ab); an SGPX bet riding tickets of different
+  games counts once (2f64f9d4); the Record's line at the books' prices, still switched off, says both ends of the
+  band and the tickets whose legs' best prices came from more than one book (b0d74523, 6db87e70); 01g says the same,
+  and its bar is worked out exactly as registered on 15 December (04d920ec, d880c86a); then the docs. Each change has
+  a test that fails on the code before it. Two reviews before the fixes and one check of the fixes. The detail is in
+  docs/AUDIT_2026-12_CHANGES.md ("16 December, afternoon: the parlays at the books' prices").
+- Also in this push: the Fantasy & CFB chat's not-live log entry (dcf34e4b, merged at 759cf23c), because this entry
+  edits the same file. It changes no code.
+- What a user of the site sees: on the Record page the SGPX card's legs, overall and by market, count each bet once,
+  so its leg counts drop (in a sample of the newest tickets, 480 rows were 387 bets) and its hit rates can move a
+  little. The line at the books' prices stays off. No ticket changes.
+- For the owner on the box: run 01g (`homecheck.py legsatbook`, docs/RUN_NEXT.md) on this push or later. On an
+  older commit it says only the smallest cut. The site restarts once to pick this up.
+- Another chat's area: none. From 14:10Z the NFL, college football and NHL game reports are shared with the Fantasy &
+  CFB chat; this push changes only the parlay record and 01g (engine/parlayledger.py, engine/legsatbook.py,
+  web/js/record.js, homecheck.py), which that chat leaves to this one.
+
 ### 2026-12-16, afternoon · Fantasy & CFB · not live yet
 
 - The owner, 14:10Z: "dive deeper into the NFL and college football game reports ... let's now focus on hockey

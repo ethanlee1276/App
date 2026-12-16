@@ -1797,3 +1797,48 @@ not: 147 coins against a budget of 125, so the last 22 wait one run.
 
 Not in this push, for the owner: tokenized stocks (xStocks), yen stablecoins and dollar tokens that pay a yield count
 as coins in the records and get a read. Whether they should is a call for the owner.
+
+### 16 December, afternoon: the parlays at the books' prices, SGPX pairs cut, each bet once, the whole band said
+
+The record prices each game parlay and SGPX ticket three ways beside our take price: at its legs' own book quotes
+multiplied, after the smallest cut a book takes on legs from one game (4% on two, 12% on three or more), and after the
+largest (15% and 30%). Neither cut is measured; they are the two ends of what books are said to take. On the record of
+16 December (07:56 Eastern time) the 4,489 graded tickets came to +715.5u at our take price, -91.1u at the legs'
+quotes, -354.1u after the smallest cut and -866.1u after the largest. The morning's read and the 01g read the owner
+is to run both spoke of the smallest end only. None of these changes which tickets post:
+
+* **An SGPX ticket's two legs of one game take that game's cut** (engine/parlayledger.py, 75448e2c). SGPX tickets took
+  no cut at all, but the builder allows two legs from one game (sgpx.MAX_PER_GAME), and 69 of the 223 newest SGPX
+  tickets in the record held such a pair. Each leg is placed in its game by its club and the ticket's label. On those
+  223 tickets the change is -2.4u after the smallest cut and -9.1u after the largest; scaled to the record's 616 graded
+  SGPX tickets, about -7u and -27u (an estimate: the record keeps legs only for its newest tickets). So the -354.1u and
+  -866.1u above, built before this, are that much too kind on the SGPX.
+* **A leg its club cannot place** no longer stands alone (fd7781ab): n legs over g games hold n - g pairs, two legs at
+  most a game, so the label's count decides. Every leg of the 223 newest SGPX tickets was placed by its club; older
+  tickets were not measured. Where a leg voided it is not known which pair it left, so the smallest cut takes the
+  fewest pairs the legs that stood can hold and the largest the most.
+* **An SGPX bet riding tickets of different games counts once** in the markets table (2f64f9d4). The table keyed a leg
+  by its ticket's label, and an SGPX label names two or more games, so one bet on two tickets was two rows: 93 of the
+  480 SGPX market rows in the record repeated a bet (480 rows become 387).
+* **The Record's line at the books' prices** (still switched off, `GP_AT_BOOK` in web/js/record.js; b0d74523, 6db87e70)
+  says both ends of the band, and how many tickets took their legs' best prices from more than one book: 2,903 of the
+  4,489, so no one book offered those tickets at that price. Of the tickets it calls on offer at our take price or
+  better, it says how many were on offer only leg by leg (each cell of at_book now counts its own, `mixed`).
+* **01g** (`homecheck.py legsatbook`; 04d920ec, d880c86a) says each side after the smallest cut and after the largest,
+  and how many of its tickets mixed books. Its bar was registered on 15 December with no cut on the SGPX, and the
+  first version of this change cut the SGPX pairs inside it while saying the bar stood as registered (a review caught
+  it: on the record's 327 newest tickets the passing tickets' figure moved from +27.7u to +25.3u). The BAR line is now
+  worked out exactly as registered; under it, and not the bar, the same test with the SGPX pairs cut, and the same
+  after the largest cut.
+
+What a member sees: on the Record page the SGPX card's legs, overall and by market, count each bet once, so its
+leg counts drop (in the sample above 480 rows were 387 bets) and its hit rates can move a little. The line at the
+books' prices is still off, and no ticket changes. What the owner sees: 01g's lines read both ends, and its last
+three lines are the bar as registered and the two said beside it.
+
+Each change has a test that fails on the code before it
+(tests/test_the_parlay_record_reads_the_tickets_at_the_books_prices.py,
+tests/test_each_league_records_its_game_parlays.py, tests/test_the_record_can_say_the_books_own_prices.py,
+tests/test_legs_are_judged_on_the_days_before_their_own.py). Two reviews before the push: one broke the commits
+(fuzzed at_book and unique_legs against the old code, 3,000 and 4,000 batches, every difference the intended one), one
+ran them on the saved record of 16 December (41 cards with the switch on, 132 sentences, no bad number or sign).
