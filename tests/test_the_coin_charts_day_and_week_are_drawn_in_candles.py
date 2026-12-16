@@ -142,6 +142,47 @@ process.stdout.write(JSON.stringify({{
     assert f"C <b>{rows[-1][4]:,.0f}</b>" in ro, ro
 
 
+# TradingView's library as far as the chart's drawing needs it in node: every series records what it is handed.
+DRAW_STUB = r"""
+const drawn = [], noop = () => {};
+const stubSeries = (kind) => ({ setData: (d) => drawn.push({ kind, d }), createPriceLine: noop, applyOptions: noop });
+const stubTs = { fitContent: noop, setVisibleLogicalRange: noop, subscribeVisibleLogicalRangeChange: noop,
+  scrollToRealTime: noop, subscribeSizeChange: noop, getVisibleLogicalRange: () => null };
+const stubChart = { addSeries: (k) => stubSeries(k), addCustomSeries: () => stubSeries("Custom"), panes: () => [],
+  priceScale: () => ({ applyOptions: noop, width: () => 60 }), timeScale: () => stubTs, subscribeCrosshairMove: noop,
+  remove: noop };
+const stubLwc = { createChart: () => stubChart, AreaSeries: "Area", LineSeries: "Line", CandlestickSeries: "Candlestick",
+  HistogramSeries: "Histogram", LineStyle: { Solid: 0, Dashed: 2 }, CrosshairMode: { Normal: 0, Magnet: 1 },
+  TrackingModeExitMode: { OnTouchEnd: 0 }, PriceScaleMode: { Logarithmic: 1 } };
+"""
+
+
+def test_the_night_the_clocks_go_back_the_days_line_ends_on_the_price_now():
+    """Found by the review of 16 December: on CoinGecko's hourly line (a coin Coinbase does not list) the two hours
+    that read the same the night the clocks go back kept the earlier, so a day drawn in the hour after the change
+    ended on the price an hour before. The later one stands now, as on the top of the Markets tab (cxHomeData)."""
+    if not shutil.which("node"):
+        print("      (skipped: no node)")
+        return
+    end = 1793491200 + 6 * HOUR + 35 * 60            # 1 November 2026, 06:35 UTC: 1:35 AM in New York, now EST
+    got = _model_run(DRAW_STUB + f"""process.env.TZ = "America/New_York";
+const doc = {{ spark7: Array.from({{ length: 168 }}, (_, i) => 70000 + 10 * i), spark_end: {end} }};
+const c = {{ id: "kaspa", sym: "KAS", chart: true, spark: [1, 2, 3] }};
+CX.quote = "USD"; CX.interval = "D"; CX.log = false; CX.win = null; CX.ind = {{}};
+const s = cxSeries(doc, c, "1D");
+cxDrawLwc(stubLwc, {{}}, cxChartModel(s, 400));
+const area = drawn.find((x) => x.kind === "Area").d;
+process.stdout.write(JSON.stringify({{ n: area.length, last: area[area.length - 1], tail: area.slice(-3).map((p) => p.time),
+  rising: area.every((p, i) => i === 0 || p.time > area[i - 1].time) }}));""")
+    if not got:
+        return
+    local = lambda h, mins=35: 1793491200 + h * HOUR + mins * 60   # noqa: E731  (1 November, as the library reads it)
+    # 25 hours back from the end, two of them 1:35 AM: 24 points, the last the price now at 1:35 AM.
+    assert got["n"] == 24 and got["rising"] is True, got
+    assert got["last"] == {"time": local(1), "value": 71670}, got["last"]
+    assert got["tail"] == [local(-1), local(0), local(1)], got["tail"]
+
+
 def test_the_note_says_whose_candles_and_the_draw_gives_them_their_panes():
     draw = _tv._body("async function cxDraw(", "/* The time axis's height in pixels")
     assert "s.candles\n    ? `Candles: ${cxEsc((doc && doc.source) || \"Coinbase\")}, an hour each, in your own time" in draw

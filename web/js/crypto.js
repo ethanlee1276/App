@@ -4175,9 +4175,13 @@ function cxDrawLwc(lwc, box, m, hooks = {}) {
         bottomColor: cxAlpha(se.color, 0), priceFormat: fmtOf(se), priceLineVisible: false, lastValueVisible: true }, pane);
       const data = [];
       m.axis.forEach((t, j) => {
-        const time = shift(t);
-        // A clock going back an hour repeats one: the library takes each time once.
-        if (se.data[j] != null && (!data.length || time > data[data.length - 1].time)) data.push({ time, value: se.data[j] });
+        const time = shift(t), last = data[data.length - 1];
+        if (se.data[j] == null) return;
+        // A clock going back an hour repeats one, and the library takes each time once: the later hour stands, as it
+        // may be the price now (the review of 16 December: the earlier one stood, so a day drawn in the hour after
+        // the change ended an hour stale; cxHomeData keeps the later one on the top of the Markets tab).
+        if (last && time <= last.time) { if (time === last.time) last.value = se.data[j]; return; }
+        data.push({ time, value: se.data[j] });
       });
       price.setData(data);
     } else if (se.kind === "line") {
