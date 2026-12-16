@@ -23,11 +23,16 @@ from engine import ledger, likelypotd                         # noqa: E402
 from engine.shadowbook import POTD_CATEGORY                   # noqa: E402
 
 SPORTS = ("nba", "nhl", "cbb")
+#: The switch as committed, read before any test moves it.
+COMMITTED = likelypotd.OWNER_SWITCH
 
 
 def _fresh_state():
-    """Each test keeps its verdict in its own models folder."""
+    """Each test keeps its verdict in its own models folder, and reads the test as it runs with the owner's switch off
+    (the switch itself is `test_the_owner_switched_it_on`'s)."""
     os.environ["QB_MODELS_DIR"] = tempfile.mkdtemp()
+    os.environ.pop("QB_LIKELY_POTD", None)
+    likelypotd.OWNER_SWITCH = False
 
 
 def _day(i: int) -> tuple:
@@ -183,9 +188,35 @@ def test_the_files_are_read_read_only_and_the_verdict_kept():
             os.environ["QB_SHADOW_DB"] = was_env
 
 
-def test_it_is_off_as_committed():
-    """Nothing switches until the test passes or the owner says so."""
-    assert likelypotd.OWNER_SWITCH is False
+def test_the_owner_switched_it_on():
+    """The owner, 16 December 2026: "Yeah switch too the likley picks and update any picks of the day too show those
+    instead". On as committed; every league but the fight card."""
+    assert COMMITTED is True
+    likelypotd.OWNER_SWITCH = COMMITTED
+    _was = os.environ.get("QB_MODELS_DIR")
+    os.environ["QB_MODELS_DIR"] = tempfile.mkdtemp()
+    try:
+        assert all(likelypotd.on(s) for s in likelypotd.LEAGUES) and not likelypotd.on("ufc")
+    finally:
+        if _was is not None:
+            os.environ["QB_MODELS_DIR"] = _was
+
+
+def test_the_environment_says_off_or_on_before_the_switch():
+    """QB_LIKELY_POTD: "off" runs the game-line path whatever is committed (a test of that path, a build it runs as
+    its own process, or the box if the owner wants it off before a push); "on" the Likely one; unset, the switch."""
+    _fresh_state()
+    try:
+        likelypotd.OWNER_SWITCH = True
+        os.environ["QB_LIKELY_POTD"] = "off"
+        assert not likelypotd.on("nba")
+        likelypotd.OWNER_SWITCH = False
+        os.environ["QB_LIKELY_POTD"] = "on"
+        assert likelypotd.on("nba") and not likelypotd.on("ufc"), "the fight card never switches"
+        os.environ.pop("QB_LIKELY_POTD")
+        assert not likelypotd.on("nba")
+    finally:
+        os.environ.pop("QB_LIKELY_POTD", None)
 
 
 if __name__ == "__main__":

@@ -22,8 +22,9 @@ every league's Pick of the Day from the next build (engine/potd.attach), "fail" 
 and either stands without being read again. Until then the state is "waiting" and nothing a reader sees moves.
 
 THE OWNER'S SWITCH. OWNER_SWITCH puts it on before the test reads, for the owner to decide on the forward record and
-the replay. It is False until the owner says so; turning it on is a one-line commit. With it on, the test still reads,
-as description: the Pick of the Day on the same days is then the Likely pick itself.
+the replay. The owner turned it on on 16 December 2026 (below). With it on, the test still reads, as description: the
+Pick of the Day on the same days is then the Likely pick itself. The Likely picks are journaled in the Pick of the
+Day's book under their own grade (ledger.LIKELY_POTD_GRADE), so the record shows the two eras apart.
 
 The fight card keeps its own Pick of the Day (LEAGUES): it has no one board for the rule to read.
 
@@ -35,7 +36,11 @@ from __future__ import annotations
 import math
 
 #: The owner's switch: True makes the Likely Pick of the Day every league's Pick of the Day before its test reads.
-OWNER_SWITCH = False
+#: ON SINCE 16 DECEMBER 2026, the owner, shown the forward record (20-7, 3 riding) and the replay: "Yeah switch too
+#: the likley picks and update any picks of the day too show those instead". A league that journaled its pick for the
+#: day before the switch reached the box keeps that pick for that day (`potd.relock`): the record holds it, and the
+#: owner's standing rule is that a Pick of the Day stays once it is made.
+OWNER_SWITCH = True
 #: Settled shadow picks, every league pooled, before the test reads (S1's registered sample).
 READ_AT = 120
 #: The leagues the switch changes: every league with a one board (engine/likelyboard). The fight card has none.
@@ -76,10 +81,22 @@ def adopted() -> bool:
     return load().get("state") == PASS
 
 
+#: The environment's word, read before the switch and the verdict: "off" runs the game-line Pick of the Day, "on" the
+#: Likely one. For a process that must run one path whatever is committed: a test of the game-line path (and any build
+#: it runs as its own process), or the box, if the owner ever wants the switch off without waiting for a push.
+SWITCH_ENV = "QB_LIKELY_POTD"
+
+
 def on(sport: str | None = None) -> bool:
     """Is the Likely Pick of the Day the Pick of the Day (for ``sport``, when given)? Never raises."""
+    import os
     if sport is not None and str(sport or "").strip().lower() not in LEAGUES:
         return False
+    said = os.environ.get(SWITCH_ENV, "").strip().lower()
+    if said in ("off", "0", "false", "no"):
+        return False
+    if said in ("on", "1", "true", "yes"):
+        return True
     try:
         return bool(OWNER_SWITCH) or adopted()
     except Exception:                                          # noqa: BLE001
