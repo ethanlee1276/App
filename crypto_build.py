@@ -52,6 +52,7 @@ from engine.sources.fetch import DataUnavailable                      # noqa: E4
 
 STATE_DIR = ROOT / "data" / "crypto"
 DAILY_DIR = STATE_DIR / "daily"
+HOURLY_DIR = STATE_DIR / "hourly"
 STATE_PATH = STATE_DIR / "state.json"
 RECORD_PATH = STATE_DIR / "record.json"
 COIN_DIR_NAME = "crypto"
@@ -116,6 +117,18 @@ AGREE = 0.10
 #: this long. It was taken for good on one disagreement: a list kept from before CoinGecko refused, or a fast move,
 #: put a coin on CoinGecko for ever (16 December 2026). Another coin's market disagrees again, and stays set aside.
 MISMATCH_RECHECK_S = 86400
+#: THE DAY AND THE WEEK IN CANDLES (the owner, 16 December 2026: "the week and day charts should look how the month
+#: charts look with the nice candles and not just straight lines"). CoinGecko's seven-day line is a price an hour, with
+#: no open, high or low, so those spans were a line. Each coin Coinbase lists now has its hourly candles too, one
+#: request for the last 300 hours, asked again every HOURLY_EVERY_S: about 140 of the 250 coins (a sample of the live
+#: files on 16 December: 10 of 18 drawn from Coinbase) is about 23 requests a run, under HOURLY_BUDGET, beside the
+#: daily candles' 25. KEEP_HOURS is two weeks, so the 200-hour average covers the whole week; a store not refreshed
+#: for HOURLY_STALE_S ships nothing, and the page draws CoinGecko's hourly line rather than a day that ended hours ago.
+HOURLY_EVERY_S = 1800
+HOURLY_BUDGET = 30
+HOURLY_TIME_S = 30
+KEEP_HOURS = 336
+HOURLY_STALE_S = 3 * 3600
 
 
 def _now() -> float:
@@ -198,6 +211,10 @@ def gather_side(errors: dict) -> dict:
 
 
 # --- candles -------------------------------------------------------------------------------------------------------
+def _hourly_path(cid: str) -> Path:
+    return HOURLY_DIR / f"{cid}.json"
+
+
 def _store_path(cid: str) -> Path:
     return DAILY_DIR / f"{cid}.json"
 
@@ -440,6 +457,73 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
         store = _load(_store_path(c["id"]), None)
         if store and store.get("rows"):
             out[c["id"]] = _one_volume(store, now)
+    return out
+
+
+def refresh_hourly(coins: list, state: dict, errors: dict, now: float, fetch=None) -> dict:
+    """Ask Coinbase for the hourly candles that are due, stalest first (the larger coin first among equals), inside
+    HOURLY_BUDGET and HOURLY_TIME_S. Only a coin whose daily candles come from Coinbase this run is asked, with the
+    market the daily candles use (refresh_candles sets a market another coin's aside). Returns {id: store} for every
+    coin whose hourly candles are its market's and fresh (HOURLY_STALE_S)."""
+    fetch = fetch or C.fetch_cb_hourly
+    daily = state.get("candles") or {}
+    meta = state.setdefault("hourly", {})
+    due = []
+    for c in coins:
+        d = daily.get(c["id"]) or {}
+        product = d.get("product") if d.get("source") == "coinbase" else None
+        if not product:
+            continue
+        m = meta.setdefault(c["id"], {})
+        last = float(m.get("at") or 0) if m.get("product") == product else 0.0
+        if now - last >= HOURLY_EVERY_S:
+            due.append((last, c.get("rank") or 10 ** 9, c, product))
+    due.sort(key=lambda x: (x[0], x[1]))
+    bad: dict = {}
+    stop_at = time.time() + HOURLY_TIME_S
+    for _, _, c, product in due[:HOURLY_BUDGET]:
+        if time.time() > stop_at:
+            break
+        cid = c["id"]
+        try:
+            rows = C.parse_cb_candles(fetch(product), step=C.HOUR)
+        except DataUnavailable as exc:
+            bad[cid] = str(exc)[:160]
+            meta[cid].update({"product": product, "at": now - HOURLY_EVERY_S / 2})     # again in a quarter of an hour
+            continue
+        finally:
+            time.sleep(PACE_S if fetch is C.fetch_cb_hourly else 0)
+        if not rows:
+            bad[cid] = "no candles in the answer"
+            meta[cid].update({"product": product, "at": now - HOURLY_EVERY_S / 2})
+            continue
+        if c.get("price") and abs(rows[-1][4] / c["price"] - 1) > AGREE:
+            # The daily candles agreed and the hour does not: kept out, and asked again at the usual time.
+            bad[cid] = "the last hour's close is not the list's price"
+            meta[cid].update({"product": product, "at": now})
+            continue
+        held = _load(_hourly_path(cid), {})
+        old = (held.get("rows") or []) if isinstance(held, dict) and held.get("product") == product else []
+        by_t = {r[0]: r for r in old}
+        for r in rows:
+            by_t[r[0]] = r
+        start = rows[-1][0] - (KEEP_HOURS - 1) * C.HOUR
+        merged = [by_t[t] for t in sorted(by_t) if t >= start]
+        HOURLY_DIR.mkdir(parents=True, exist_ok=True)
+        _write(_hourly_path(cid), {"product": product, "rows": merged, "at": now})
+        meta[cid].update({"product": product, "at": now})
+    if bad:
+        errors["coinbase_hourly"] = dict(list(bad.items())[:8])
+    out: dict = {}
+    for c in coins:
+        d = daily.get(c["id"]) or {}
+        product = d.get("product") if d.get("source") == "coinbase" else None
+        if not product:
+            continue
+        store = _load(_hourly_path(c["id"]), None)
+        if isinstance(store, dict) and store.get("product") == product and store.get("rows") \
+                and now - float(store.get("at") or 0) <= HOURLY_STALE_S:
+            out[c["id"]] = store
     return out
 
 
@@ -1150,11 +1234,12 @@ def _round_row(r: list) -> list:
             None if v is None else round(v, 2)]
 
 
-def coin_file(c: dict, store: dict | None, now: float, part: dict | None = None) -> dict:
+def coin_file(c: dict, store: dict | None, now: float, part: dict | None = None, hourly: dict | None = None) -> dict:
     """One coin's page file: its daily candles (the last two years) and weekly candles (all of them, for the
-    200-week average and the cycles), its seven-day line, where they came from — and, worked out once a day from
-    those prices, the indicator board and the long view. Market data and arithmetic on it: the read, the outlook
-    and the report are members' and live in cryptoreads.json."""
+    200-week average and the cycles), its hourly candles (two weeks, where Coinbase lists it: the day and the week),
+    its seven-day line, where they came from — and, worked out once a day from those prices, the indicator board and
+    the long view. Market data and arithmetic on it: the read, the outlook and the report are members' and live in
+    cryptoreads.json."""
     rows = (store or {}).get("rows") or []
     ohlc = bool(rows) and all(r[1] is not None for r in rows[-30:])
     return {
@@ -1164,6 +1249,10 @@ def coin_file(c: dict, store: dict | None, now: float, part: dict | None = None)
         "daily": [_round_row(r) for r in rows[-SHIP_DAYS:]],
         "weekly": [_round_row(r) for r in weekly_rows(rows)],
         "spark7": c.get("spark") or [], "spark_end": c.get("updated") or int(now),
+        # Coinbase's hourly candles and when they were fetched (refresh_hourly): none where it does not list the coin,
+        # or where they were last fetched more than HOURLY_STALE_S ago.
+        "hourly": [_round_row(r) for r in ((hourly or {}).get("rows") or [])[-KEEP_HOURS:]],
+        "hourly_at": int((hourly or {}).get("at") or 0) or None,
         "tech": (part or {}).get("tech"), "cycle": (part or {}).get("cycle"), "risk": (part or {}).get("risk"),
         "mood": (part or {}).get("mood"),
         # When the candles were fetched: a day counts for the board once they were fetched after it ended (closed()),
@@ -1215,11 +1304,12 @@ def _screen_read(r: dict, part: dict | None) -> dict:
 
 
 def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fetch_cg=None,
-          web_dir: Path | None = None, fetch_cats=None, fetch_index=None, fetch_onchain=None) -> dict:
+          web_dir: Path | None = None, fetch_cats=None, fetch_index=None, fetch_onchain=None, fetch_cbh=None) -> dict:
     """One run: gather, refresh what is due, read, and return the board (the files are written by `main`).
 
     `fetch_cats` ((list fetch, category fetch)) and `fetch_index` stand in for CoinGecko in tests; a run handed its
-    list (`list_rows`) and neither asks for no categories and no index pages."""
+    list (`list_rows`) and neither asks for no categories and no index pages. `fetch_cbh` stands in for Coinbase's
+    hourly candles; a run handed its own daily fetch (`fetch_cb`) and not this one asks for no hourly candles."""
     now = _now() if now is None else now
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     state = _load(STATE_PATH, {})
@@ -1232,6 +1322,10 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
     if fetch_cb is None and now - float(state.get("products_at") or 0) >= 86400:
         products(state, errors, now)
     stores = refresh_candles(coins, state, errors, now, fetch_cb=fetch_cb, fetch_cg=fetch_cg) if coins else {}
+    if fetch_cbh is None and fetch_cb is None:
+        fetch_cbh = C.fetch_cb_hourly
+    hourly = _guarded(errors, "hourly", lambda: refresh_hourly(coins, state, errors, now, fetch_cbh), {}) \
+        if coins and fetch_cbh else {}
     prices = {c["sym"]: c["price"] for c in coins if c.get("price")}
     kinds, reads = {}, {}
     for c in coins:
@@ -1327,7 +1421,7 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
             full[c["id"]] = dict(r or {}, outlook=part.get("outlook"), report=part.get("report"))
     board["_reads_full"] = {"updated": int(now), "reads": full}
     board["_index"] = index
-    board["_files"] = {c["id"]: coin_file(c, stores.get(c["id"]), now, parts.get(c["id"]))
+    board["_files"] = {c["id"]: coin_file(c, stores.get(c["id"]), now, parts.get(c["id"]), hourly.get(c["id"]))
                        for c in coins if c["id"] in stores}
     return board
 

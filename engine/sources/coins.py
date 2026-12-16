@@ -7,7 +7,9 @@
     own header. CoinGecko asks every page that shows its data to credit it, and the page does.
   Coinbase Exchange (api.exchange.coinbase.com): daily candles — open, high, low, close and volume — for every coin
     it lists against the dollar, up to 300 a request, no key. A coin Coinbase does not list takes CoinGecko's daily
-    closes instead, and its chart is a line, not candles: we never invent an open, a high or a low.
+    closes instead, and its chart is a line, not candles: we never invent an open, a high or a low. The same coins'
+    hourly candles (the last 300 hours, one request) draw the chart's day and week; a coin Coinbase does not list
+    keeps CoinGecko's hourly line there.
   CoinPaprika (api.coinpaprika.com): the list again, for when CoinGecko turns the box away.
   Alternative.me: the Crypto Fear & Greed Index, 0-100, one value a day.
 
@@ -48,6 +50,7 @@ CB_MAX = 300
 #: for the fetch layer's default 45 seconds, a few times over, would cost the whole run and write nothing.
 TIMEOUT = 20
 DAY = 86400
+HOUR = 3600
 
 
 def key() -> str:
@@ -111,6 +114,15 @@ def fetch_cb_daily(product: str, start: int | None = None, end: int | None = Non
     # ttl 0: the builder keeps its own store and decides when a coin is due; a refusal must say so (stale_ok
     # False) rather than hand back the last copy as if it were new.
     return fetch_json(url, name + ".json", ttl=0, stale_ok=False, timeout=TIMEOUT)
+
+
+def fetch_cb_hourly(product: str):
+    """Coinbase's hourly candles for one product: the latest 300 hours, the hour still running among them."""
+    if not PRODUCT_RE.fullmatch(product or ""):
+        raise DataUnavailable(f"not a Coinbase dollar product: {product!r}")
+    # ttl 0 and no stale copy, as the daily candles: the builder keeps its own store and decides when a coin is due.
+    return fetch_json(f"{CB_BASE}/products/{product}/candles?granularity={HOUR}", f"cb_hourly_{product}.json", ttl=0,
+                      stale_ok=False, timeout=TIMEOUT)
 
 
 def fetch_fng(ttl: int = 3600):
@@ -360,9 +372,9 @@ def parse_cb_products(data) -> dict:
     return out
 
 
-def parse_cb_candles(data) -> list:
+def parse_cb_candles(data, step: int = DAY) -> list:
     """Coinbase candles ([time, low, high, open, close, volume], newest first) → [[t, o, h, l, c, v]] oldest first,
-    one per day, a malformed one dropped rather than drawn."""
+    one per day (one per hour with `step` HOUR), a malformed one dropped rather than drawn."""
     by_t = {}
     for row in data if isinstance(data, list) else []:
         if not isinstance(row, (list, tuple)) or len(row) < 6:
@@ -372,7 +384,7 @@ def parse_cb_candles(data) -> list:
             continue
         if hi < max(op, cl, lo) or lo > min(op, cl, hi):
             continue
-        t = int(t) - int(t) % DAY
+        t = int(t) - int(t) % step
         by_t[t] = [t, op, hi, lo, cl, vol if vol is not None and vol >= 0 else None]
     return [by_t[t] for t in sorted(by_t)]
 
