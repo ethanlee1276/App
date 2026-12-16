@@ -125,6 +125,36 @@ def test_the_tickets_on_offer_read_after_the_cut():
         alone[:900]
 
 
+def test_switched_on_a_card_says_the_whole_band_and_the_tickets_that_mix_books():
+    """16 December 2026: the smallest cut is one end of a band nobody has measured. Where the record carries the
+    largest (after_worst) the card says both ends, and how many tickets took their legs from more than one book."""
+    three = dict(THREE, at_book=dict(THREE["at_book"], mixed_books=446,
+                                     all=dict(THREE["at_book"]["all"], after_worst=-177.77),
+                                     playable=dict(THREE["at_book"]["playable"], after_worst=-10.41)))
+    sgpx = dict(SGPX, at_book=dict(SGPX["at_book"], all=dict(SGPX["at_book"]["all"], after_worst=-12.08)))
+    got = _node(f"const three = {json.dumps(three)}, sgpx = {json.dumps(sgpx)};"
+                "return { three: gpBlockHTML(three, 'three', 'nba', {}), sgpx: gpBlockHTML(sgpx, 'sgpx_props', 'nba', {}),"
+                "  list: gpKindsHTML('nba', [['Game parlays', null, [['nba', 'three', three]]],"
+                "                           ['SGPX parlays', null, [['nba', 'sgpx_props', sgpx]]]]) };", on=True)
+    if got is None:
+        print("      (skipped: no node)")
+        return
+    assert ('multiplied: <b class="neg">−44.2u</b> (−96.7u after the smallest cut a book takes on a same-game parlay, '
+            '−177.8u after the largest), against +52.5u at our take price.') in got["three"], got["three"][:700]
+    assert ("On 446 of them the legs’ quotes came from more than one book, and no one book offered that ticket."
+            ) in got["three"], got["three"][:900]
+    assert ("13 of the 489 tickets were on offer at our take price or better: −9.7u at the books’ prices after that "
+            "cut (−10.4u after the largest).") in got["three"], got["three"][:1100]
+    # No cut to speak of on the SGPX here: no band, and no tickets across books named.
+    assert "after the largest" not in got["sgpx"] and "more than one book" not in got["sgpx"], got["sgpx"][:700]
+    # The list adds both ends: -96.70 - 12.08 = -108.8, -177.77 - 12.08 = -189.9.
+    assert ("−108.8u after the smallest cut a book takes on a same-game parlay, −189.9u after the largest."
+            ) in got["list"], got["list"][-700:]
+    # A record from before the band: as it read, with no largest end to name.
+    old = _node(CALLS, on=True)
+    assert "after the largest" not in old["three"] + old["list"], old["three"][:700]
+
+
 def test_its_units_wear_their_colours():
     # The site colours units per component; in the card's notes nothing did, so -3.8u read in the notes' grey.
     import re
