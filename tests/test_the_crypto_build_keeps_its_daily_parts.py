@@ -447,6 +447,43 @@ def test_the_lists_momentum_and_the_days_records_read_real_closes_after_midnight
         assert spy.seen["market"][-1]["btc_move"] == full["bitcoin"][-1][4] / full["bitcoin"][-1 - B.Y.ALT_DAYS][4] - 1
 
 
+def test_the_days_records_kept_by_the_old_reading_are_worked_out_again_at_the_first_run_after_the_deploy():
+    """The once-a-day records are kept under a key of the UTC day and the history held. The change to how they read
+    the history (`settled`, 16 December 2026) left that key as it was, so a deploy during the day kept the records
+    the old reading had worked out that morning until midnight, the outlook's tables with them. How the records read
+    the history is part of the key now (RECORDS_READ): the first run after the deploy works them out again, and they
+    are kept for the rest of the day as before."""
+    import hashlib
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    ids = ["bitcoin"] + [f"c{i:02d}" for i in range(11)]
+    kinds = {cid: "coin" for cid in ids}
+    stores = {cid: {"rows": _rows(700, -0.003 + 0.0006 * i, midnight, vol=0.01, seed=i + 1), "at": midnight + 600}
+              for i, cid in enumerate(ids)}
+    now = midnight + 9 * 3600
+    with _State():
+        B.record_for(stores, kinds, now)
+        B.tables_for(stores, kinds, now)
+        B.mood_record_for(stores, kinds, now)
+        B.momentum_for(stores, kinds, now)
+        # The files as the old reading left them that morning: its key, and its own records.
+        before = hashlib.sha1(json.dumps([B._today(now), B._history_key(stores, kinds)]).encode()).hexdigest()
+        names = ("record.json", "outlook.json", "moodrecord.json", "momentum.json")
+        for name in names:
+            path = B.STATE_DIR / name
+            doc = json.loads(path.read_text())
+            assert doc["record"] and doc["key"] != before, name
+            doc["key"], doc["record"]["built_at"] = before, 1
+            path.write_text(json.dumps(doc))
+        deploy = now + 600
+        built = [B.record_for(stores, kinds, deploy)[0], B.tables_for(stores, kinds, deploy)[1],
+                 B.mood_record_for(stores, kinds, deploy), B.momentum_for(stores, kinds, deploy)["record"]]
+        assert [r["built_at"] for r in built] == [int(deploy)] * 4
+        # Kept for the rest of the day.
+        later = deploy + 3600
+        kept = [B.record_for(stores, kinds, later)[0], B.tables_for(stores, kinds, later)[1],
+                B.mood_record_for(stores, kinds, later), B.momentum_for(stores, kinds, later)["record"]]
+        assert [r["built_at"] for r in kept] == [int(deploy)] * 4
+
 def test_a_candle_store_carries_the_time_its_candles_were_taken():
     """A store's "at" is when its candles were fetched, and a day counts as closed once they were fetched after it
     ended (closed()). Two answers stamped a store after midnight with candles from before it (16 December 2026):

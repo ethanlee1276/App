@@ -374,9 +374,20 @@ def _history_key(stores: dict, kinds: dict) -> list:
     return [ids, days // 20000]
 
 
+#: How the once-a-day records read the coins' history; part of the key they are kept under, so a change to it is
+#: worked out at the first run after the deploy rather than at the next midnight. "settled": the days every coin's
+#: candles have closed (`settled`, 16 December 2026), where the clock's days were read before.
+RECORDS_READ = "settled"
+
+
+def _daily_key(stores: dict, kinds: dict, now: float) -> str:
+    """The key a once-a-day record is kept under: how it reads the history, the UTC day, the history held."""
+    return hashlib.sha1(json.dumps([RECORDS_READ, _today(now), _history_key(stores, kinds)]).encode()).hexdigest()
+
+
 def record_for(stores: dict, kinds: dict, now: float) -> tuple:
     """(the read's record over every coin, {coin: its own calls}), worked out once a day and kept between runs."""
-    key = hashlib.sha1(json.dumps([_today(now), _history_key(stores, kinds)]).encode()).hexdigest()
+    key = _daily_key(stores, kinds, now)
     old = _load(RECORD_PATH, {})
     if old.get("key") == key and old.get("record") and isinstance(old.get("calls"), dict):
         return old["record"], old["calls"]
@@ -410,7 +421,7 @@ def tables_for(stores: dict, kinds: dict, now: float) -> tuple:
     once a UTC day and when the history held moves on (`_history_key`), and kept between runs. (None, {}) without
     Bitcoin's 201 days: the market's trend is part of every setup the tables count."""
     path = STATE_DIR / "outlook.json"
-    key = hashlib.sha1(json.dumps([_today(now), _history_key(stores, kinds)]).encode()).hexdigest()
+    key = _daily_key(stores, kinds, now)
     old = _load(path, {})
     if old.get("key") == key and old.get("tables"):
         return O.from_json(old["tables"]), old.get("record") or {}
@@ -429,7 +440,7 @@ def mood_record_for(stores: dict, kinds: dict, now: float) -> dict:
     """What followed each band of the coins' own Fear & Greed, 7 and 30 days on, pooled over every coin's complete
     history (engine/cryptomood.record) — worked out once a UTC day and when the history held moves on, and kept."""
     path = STATE_DIR / "moodrecord.json"
-    key = hashlib.sha1(json.dumps([_today(now), _history_key(stores, kinds)]).encode()).hexdigest()
+    key = _daily_key(stores, kinds, now)
     old = _load(path, {})
     if old.get("key") == key and old.get("record"):
         return old["record"]
@@ -448,7 +459,7 @@ def momentum_for(stores: dict, kinds: dict, now: float) -> dict:
     the ranking read each coin's last price before midnight as the day's close all day: up to twelve hours early for
     a CoinGecko coin. {"record": ..., "ranks": {coin: {"r", "pct", "fifth"}}}."""
     path = STATE_DIR / "momentum.json"
-    key = hashlib.sha1(json.dumps([_today(now), _history_key(stores, kinds)]).encode()).hexdigest()
+    key = _daily_key(stores, kinds, now)
     old = _load(path, {})
     ids = [cid for cid in stores if kinds.get(cid) == "coin"]
     if old.get("key") == key and "record" in old:
