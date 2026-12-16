@@ -11,7 +11,9 @@ What is held here, offline, with CoinGecko's answers as fixtures:
   * history that stopped at the old 900-day cap goes on back once the cap is raised;
   * a coin's board, long view, outlook and report are worked out once per new day and when backfilled history
     arrives, not every run, and each outlook is logged once per candle it read;
-  * the altcoin season index is the list's own coins against Bitcoin over 90 clean days.
+  * the altcoin season index is the list's own coins against Bitcoin over 90 clean days;
+  * after midnight nothing reads a coin's 23:30 price as the day's close: the day's records stop at the day before
+    yesterday, and the list's momentum moves to each coin's real close as its candles come in.
 """
 
 from __future__ import annotations
@@ -347,6 +349,95 @@ def test_an_outlook_is_logged_and_graded_once_however_the_run_ends():
                                             for k in range(0, 9)]} for cid, s in stores.items()}
         live = B.log_and_grade({}, later, now + 9 * DAY, {})
         assert live["logged"] == 2 and live["by_h"]["7"]["n"] == 2 and live["by_h"]["1"]["n"] == 2
+
+
+class _Spy:
+    """Record what the build hands each of the records' engines: each coin's newest day."""
+
+    def __init__(self):
+        self.seen, self.saved = {}, []
+
+    def __enter__(self):
+        newest = lambda rows: int(rows[-1][0]) if rows else None
+        spies = [
+            (B.R, "samples", "read", lambda rows, *a, **k: {"one": newest(rows)}),
+            (B.O, "build", "tables", lambda coins, btc, *a, **k: dict({c: newest(r) for c, r in coins.items()},
+                                                                      _btc=newest(btc))),
+            (B.MD, "record", "mood", lambda coins, *a, **k: {c: newest(r) for c, r in coins.items()}),
+            (B.MM, "record", "momentum", lambda coins, *a, **k: {c: newest(r) for c, r in coins.items()}),
+            (B.Y, "altseason", "market", lambda moves, btc_move, *a, **k: {"btc_move": btc_move}),
+        ]
+        for mod, name, label, pick in spies:
+            fn = getattr(mod, name)
+            self.saved.append((mod, name, fn))
+
+            def wrapped(*a, _fn=fn, _label=label, _pick=pick, **k):
+                self.seen.setdefault(_label, []).append(_pick(*a, **k))
+                return _fn(*a, **k)
+            setattr(mod, name, wrapped)
+        return self
+
+    def __exit__(self, *exc):
+        for mod, name, fn in self.saved:
+            setattr(mod, name, fn)
+
+
+def test_the_lists_momentum_and_the_days_records_read_real_closes_after_midnight():
+    """The first run after midnight works out the day's records (the read's record, the outlook's tables, the coins'
+    own Fear & Greed record, momentum's record and the list's momentum ranking) and kept them all day, when most
+    coins' candles had not been fetched since midnight: their newest row is the day's candle as it stood at 23:30.
+    That price was read as the day's close all day, up to twelve hours early for a CoinGecko coin, and the market
+    read took it until each coin's fetch (16 December 2026). The records now stop at the day before yesterday, which
+    every coin has closed; the market read takes each coin's closed days; and the list's momentum is ranked every
+    run on each coin's newest closed day, so it moves to the real close when the candles come in."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY                  # 00:00, the day after D
+    d = midnight - DAY                                              # D, the day that just ended
+    ids = ["bitcoin"] + [f"c{i:02d}" for i in range(11)]
+    kinds = {cid: "coin" for cid in ids}
+    coins = [{"id": cid} for cid in ids]
+    full = {cid: _rows(700, -0.003 + 0.0006 * i, midnight, vol=0.01, seed=i + 1) for i, cid in enumerate(ids)}
+    assert all(rows[-1][0] == d for rows in full.values())
+    # Bitcoin's closes sit at 100 for 200 days, then 101 on D - 1 and 102 on D: above its 200-day average on either
+    # close, below it on its 23:30 price (98.08).
+    for r in full["bitcoin"][-201:]:
+        r[1:5] = [100.0, 100.0, 100.0, 100.0]
+    full["bitcoin"][-2][2:5] = [101.0, 100.0, 101.0]
+    full["bitcoin"][-1][2:5] = [102.0, 100.0, 102.0]
+    # At 23:30 on D, each coin's newest candle was 4% off where D closed, some above and some below.
+    snap = {}
+    for i, (cid, rows) in enumerate(full.items()):
+        snap[cid] = [list(r) for r in rows]
+        snap[cid][-1][4] *= 1.04 if i % 2 else 1 / 1.04
+    stores = {cid: {"rows": rows, "at": midnight - 1800} for cid, rows in snap.items()}
+    three_weeks = lambda rows, k: round((rows[k][4] / rows[k - 21][4] - 1) * 100, 2)
+    with _State(), _Spy() as spy:
+        now = midnight + 300                                        # 00:05: no candles fetched since 23:30
+        B.record_for(stores, kinds, now)
+        B.tables_for(stores, kinds, now)
+        B.mood_record_for(stores, kinds, now)
+        got = B.momentum_for(stores, kinds, now)
+        market = B.market_context(coins, stores, kinds, {}, now)
+        # The records: every coin's history stops at the day before yesterday, Bitcoin's too.
+        assert spy.seen["read"] and all(x["one"] == d - DAY for x in spy.seen["read"])
+        for label in ("tables", "mood", "momentum"):
+            assert len(spy.seen[label]) == 1 and set(spy.seen[label][0].values()) == {d - DAY}, label
+        assert spy.seen["tables"][0]["_btc"] == d - DAY
+        # The list's momentum and the market: each coin's newest closed day, D - 1, not 23:30's price.
+        assert {cid: r["r"] for cid, r in got["ranks"].items()} == {cid: three_weeks(full[cid], -2) for cid in ids}
+        btc = full["bitcoin"][:-1]
+        assert market["btc_up"] is True
+        assert spy.seen["market"][-1]["btc_move"] == btc[-1][4] / btc[-1 - B.Y.ALT_DAYS][4] - 1
+        # 00:20: the candles come in with D's real close. The list's momentum moves to it at once; the records
+        # are not worked out again that day.
+        stamp = (B.STATE_DIR / "momentum.json").stat().st_mtime_ns
+        fresh = {cid: {"rows": rows, "at": midnight + 1200} for cid, rows in full.items()}
+        now = midnight + 1500
+        again = B.momentum_for(fresh, kinds, now)
+        assert {cid: r["r"] for cid, r in again["ranks"].items()} == {cid: three_weeks(full[cid], -1) for cid in ids}
+        assert again["record"] == got["record"] and len(spy.seen["momentum"]) == 1
+        assert (B.STATE_DIR / "momentum.json").stat().st_mtime_ns == stamp
+        B.market_context(coins, fresh, kinds, {}, now)
+        assert spy.seen["market"][-1]["btc_move"] == full["bitcoin"][-1][4] / full["bitcoin"][-1 - B.Y.ALT_DAYS][4] - 1
 
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]

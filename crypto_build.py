@@ -333,6 +333,18 @@ def closed(store: dict | None, now: float) -> list:
     return complete(store.get("rows") or [], min(now, float(store.get("at") or now)))
 
 
+def settled(store: dict | None, now: float) -> list:
+    """A coin's days as the once-a-day records read them (the read's record, the outlook's tables, the coins' own Fear
+    & Greed record, momentum's record): the days its candles have closed (`closed`), up to the day before yesterday.
+    The records are worked out at the first run of each UTC day and kept all day, when most coins' candles have not
+    been fetched since midnight yet. Read by the clock (`complete`), they took the price at each coin's last fetch
+    before midnight as the day's close and kept it all day (16 December 2026); read through `closed` alone, each
+    coin's history would stop at whichever day its last fetch had closed. Every coin has closed the day before
+    yesterday by then (a Coinbase coin is fetched hourly, a CoinGecko one twice a day), so every history stops at
+    the same day, on real closes."""
+    return closed(store, now - C.DAY)
+
+
 # --- the read's record, worked out once a day ----------------------------------------------------------------------
 #: Weekly calls a coin's chart marks: half a year of them.
 CALLS_SHOWN = 26
@@ -353,7 +365,7 @@ def record_for(stores: dict, kinds: dict, now: float) -> tuple:
     old = _load(RECORD_PATH, {})
     if old.get("key") == key and old.get("record") and isinstance(old.get("calls"), dict):
         return old["record"], old["calls"]
-    by_coin = {cid: R.samples(complete(s["rows"], now)) for cid, s in stores.items() if kinds.get(cid) == "coin"}
+    by_coin = {cid: R.samples(settled(s, now)) for cid, s in stores.items() if kinds.get(cid) == "coin"}
     rec = R.record(by_coin)
     rec["built_at"] = int(now)
     calls = {cid: coin_calls(samples) for cid, samples in by_coin.items()}
@@ -379,18 +391,18 @@ def weekly_rows(rows: list) -> list:
 
 
 def tables_for(stores: dict, kinds: dict, now: float) -> tuple:
-    """(the outlook's tables, their walk-forward record), worked out over every coin's complete history once a UTC
-    day and when the history held moves on (`_history_key`), and kept between runs. (None, {}) without Bitcoin's
-    201 days: the market's trend is part of every setup the tables count."""
+    """(the outlook's tables, their walk-forward record), worked out over every coin's settled history (`settled`)
+    once a UTC day and when the history held moves on (`_history_key`), and kept between runs. (None, {}) without
+    Bitcoin's 201 days: the market's trend is part of every setup the tables count."""
     path = STATE_DIR / "outlook.json"
     key = hashlib.sha1(json.dumps([_today(now), _history_key(stores, kinds)]).encode()).hexdigest()
     old = _load(path, {})
     if old.get("key") == key and old.get("tables"):
         return O.from_json(old["tables"]), old.get("record") or {}
-    btc = complete((stores.get("bitcoin") or {}).get("rows") or [], now)
+    btc = settled(stores.get("bitcoin"), now)
     if len(btc) < R.FULL_HISTORY:
         return None, {}
-    coins = {cid: complete(s.get("rows") or [], now) for cid, s in stores.items() if kinds.get(cid) == "coin"}
+    coins = {cid: settled(s, now) for cid, s in stores.items() if kinds.get(cid) == "coin"}
     tables = O.build(coins, btc)
     rec = tables.record()
     rec["built_at"] = int(now)
@@ -406,7 +418,7 @@ def mood_record_for(stores: dict, kinds: dict, now: float) -> dict:
     old = _load(path, {})
     if old.get("key") == key and old.get("record"):
         return old["record"]
-    coins = {cid: complete(s.get("rows") or [], now) for cid, s in stores.items() if kinds.get(cid) == "coin"}
+    coins = {cid: settled(s, now) for cid, s in stores.items() if kinds.get(cid) == "coin"}
     rec = MD.record(coins)
     rec["built_at"] = int(now)
     _write(path, {"key": key, "record": rec})
@@ -415,30 +427,37 @@ def mood_record_for(stores: dict, kinds: dict, now: float) -> dict:
 
 def momentum_for(stores: dict, kinds: dict, now: float) -> dict:
     """Momentum across the list's coins (engine/cryptomomentum): the published three-week rule's walk-forward record
-    over every coin's complete history, and each coin's place now — worked out once a UTC day and when the history
-    held moves on, and kept. {"record": ..., "ranks": {coin: {"r", "pct", "fifth"}}}."""
+    over every coin's settled history (`settled`), worked out once a UTC day and when the history held moves on, and
+    kept; and each coin's place now, ranked every run on its own newest closed day, so its three weeks move to the
+    day's real close as its candles come in after midnight. Kept with the record, as it was until 16 December 2026,
+    the ranking read each coin's last price before midnight as the day's close all day: up to twelve hours early for
+    a CoinGecko coin. {"record": ..., "ranks": {coin: {"r", "pct", "fifth"}}}."""
     path = STATE_DIR / "momentum.json"
     key = hashlib.sha1(json.dumps([_today(now), _history_key(stores, kinds)]).encode()).hexdigest()
     old = _load(path, {})
-    if old.get("key") == key and isinstance(old.get("ranks"), dict):
-        return {"record": old.get("record"), "ranks": old["ranks"]}
-    coins = {cid: complete(s.get("rows") or [], now) for cid, s in stores.items() if kinds.get(cid) == "coin"}
-    rec = MM.record(coins)
-    if rec is not None:
-        rec["built_at"] = int(now)
-    out = {"record": rec, "ranks": MM.ranks_now(coins)}
-    _write(path, {"key": key, **out})
-    return out
+    ids = [cid for cid in stores if kinds.get(cid) == "coin"]
+    if old.get("key") == key and "record" in old:
+        rec = old["record"]
+    else:
+        rec = MM.record({cid: settled(stores[cid], now) for cid in ids})
+        if rec is not None:
+            rec["built_at"] = int(now)
+        _write(path, {"key": key, "record": rec})
+    # Each coin's three weeks to its newest close: its last LOOKBACK + 1 rows hold the close LOOKBACK days before it,
+    # if it has one (a gap in between only shortens the stretch), so the ranking reads no more than that.
+    recent = {cid: closed(stores[cid], now)[-(MM.LOOKBACK + 1):] for cid in ids}
+    return {"record": rec, "ranks": MM.ranks_now(recent)}
 
 
 def market_context(coins: list, stores: dict, kinds: dict, side: dict, now: float) -> dict:
     """The market around every coin, for the reports and the page's header: today's Fear & Greed, Bitcoin above or
-    below its 200-day average, and the altcoin season index over the list's own coins."""
+    below its 200-day average, and the altcoin season index over the list's own coins — on each coin's closed days
+    (`closed`), not on the price its last fetch before midnight held."""
     out: dict = {}
     fng = side.get("fng") or []
     if fng:
         out["fng"] = {"value": fng[-1].get("value"), "label": fng[-1].get("label")}
-    btc = complete((stores.get("bitcoin") or {}).get("rows") or [], now)
+    btc = closed(stores.get("bitcoin"), now)
     if len(btc) >= 200:
         out["btc_up"] = btc[-1][4] > sum(r[4] for r in btc[-200:]) / 200
     moves: dict = {}
@@ -446,7 +465,7 @@ def market_context(coins: list, stores: dict, kinds: dict, side: dict, now: floa
     for c in coins:
         if kinds.get(c["id"]) != "coin":
             continue
-        rows = complete((stores.get(c["id"]) or {}).get("rows") or [], now)
+        rows = closed(stores.get(c["id"]), now)
         k = len(rows) - 1 - Y.ALT_DAYS
         if k < 0 or rows[-1][0] - rows[k][0] != Y.ALT_DAYS * C.DAY or not rows[k][4]:
             continue                                     # under 90 days, or a gap: no clean 90-day move
