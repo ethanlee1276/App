@@ -152,6 +152,14 @@ def test_the_note_says_whose_candles_and_the_draw_gives_them_their_panes():
     assert "if (m.fit) {\n    ts.fitContent();" in lwc and "if (m.hourly) {\n    ts.fitContent();" not in lwc
 
 
+def test_the_guide_says_the_day_and_week_are_an_hours_candles():
+    # The Guide's "Moving through the history" said only days and weeks; it reads the hours too now, and whose they are.
+    start = JS.index('["Moving through the history", "')
+    entry = JS[start:JS.index('"],', start)]
+    assert "1D and 1W are candles an hour each, two weeks of them, where Coinbase lists the coin" in entry, entry
+    assert "CoinGecko’s hourly line where it does not" in entry and "the move from the candle before" in entry
+
+
 def test_in_a_browser_the_day_is_candles_with_the_hours_under_them():
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("      (skipped: set QB_BROWSER_TESTS=1)")
