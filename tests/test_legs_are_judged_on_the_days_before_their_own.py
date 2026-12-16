@@ -96,17 +96,18 @@ def test_the_sides_are_priced_as_the_record_prices_them():
     text = "\n".join(lines)
     # Passing game parlays: T6 won at the legs' 1.667 x 1.667 = 2.78 (+1.78u; 2.78 x 0.96 - 1 = +1.67u after a
     # book's two-leg cut; +3.0u at our 4.0 take price), the other six lost a unit each.
-    assert ("every leg passing: 7 tickets, 1 won; at the legs' quotes -4.2u (-60.3%), after the cut -4.3u (-61.9%), "
-            "at our take price -3.0u") in text, text
+    assert ("every leg passing: 7 tickets, 1 won; at the legs' quotes -4.2u (-60.3%), after the smallest cut -4.3u "
+            "(-61.9%), after the largest -4.6u (-66.3%), at our take price -3.0u") in text, text
     # T7, the steals ticket that won anyway: 1.667 x 1.5 = 2.5 (+1.5u; 2.5 x 0.96 - 1 = +1.4u).
-    assert ("a leg not passing: 1 ticket, 1 won; at the legs' quotes +1.5u (+150.0%), after the cut +1.4u "
-            "(+140.0%), at our take price +3.0u") in text, text
+    assert ("a leg not passing: 1 ticket, 1 won; at the legs' quotes +1.5u (+150.0%), after the smallest cut +1.4u "
+            "(+140.0%), after the largest +1.1u (+112.0%), at our take price +3.0u") in text, text
     # The SGPX ticket, legs from different games: no same-game cut.
     sgpx = text[text.index("    SGPX:"):]
-    assert ("every leg passing: 1 ticket, 1 won; at the legs' quotes +1.8u (+178.0%), after the cut +1.8u "
-            "(+178.0%), at our take price +3.0u") in sgpx, sgpx
+    assert ("every leg passing: 1 ticket, 1 won; at the legs' quotes +1.8u (+178.0%), after the smallest cut +1.8u "
+            "(+178.0%), after the largest +1.8u (+178.0%), at our take price +3.0u") in sgpx, sgpx
     assert "nba  stl          UNDER     5 legs, hit  40.0% at 1.50 on average:  -40.0%" in text, text
-    assert "BAR (registered 15 December 2026): " in text and "(These are the tickets the builder made." in text
+    assert "BAR (registered 15 December 2026, after the smallest cut a book takes): " in text, text
+    assert "(These are the tickets the builder made." in text
 
 
 def test_the_bar_asks_money_after_the_cut_and_two_errors():
@@ -122,6 +123,43 @@ def test_the_bar_asks_money_after_the_cut_and_two_errors():
     assert not holds and "z 1.20" in words, words
     holds, words = LB.verdict(up, {"n": 0, "after_cut": 0.0, "mean": None, "se": None})
     assert not holds and words.startswith("not judged"), words
+
+
+def test_each_side_says_both_ends_of_the_cut_and_the_tickets_that_mix_books():
+    """16 December 2026: "after the cut" was the smallest cut a book takes, the kind end of a band nobody has measured.
+    Each side says the largest beside it and how many tickets took their legs from more than one book; an SGPX
+    ticket's two legs of one game take that game's cut (the legs' clubs are read); the bar stands as registered, and
+    the same test at the largest cut is said beside it."""
+    c = sqlite3.connect(":memory:")
+    c.row_factory = sqlite3.Row
+    PL.ensure_schema(c)
+    cur = c.execute(
+        "INSERT INTO parlays (ts, sport, date, legs_key, parlay_type, n_legs, grade, source, at_start, status, "
+        "pnl_units, assumed_dec, notional_units) VALUES ('2026-12-15T12:00:00','nhl','2026-12-15','k','sgpx',3,"
+        "'SGPX NYI@UTA, WSH@DAL','sgpx_props',1,'won',2.6,3.6,1.0)")
+    for i, (team, odds, book) in enumerate((("WSH", -200, "fanduel"), ("WSH", -200, "draftkings"),
+                                            ("UTA", -150, "fanduel"))):
+        c.execute("INSERT INTO parlay_legs (parlay_id, leg_no, player, team, market, side, line, odds, book, status) "
+                  "VALUES (?,?,?,?,'assists','UNDER',0.5,?,?,'won')", (cur.lastrowid, i, f"P{i}", team, odds, book))
+    c.commit()
+    (_n, same, tickets, legs), = [p for p in LB.load(c) if p[0] == "SGPX"]
+    g = LB.tally(LB.priced(tickets, legs, same))
+    # 1.5 x 1.5 x 1.667 = 3.75; the two Washington legs are one game's: 3.75 x 0.96 - 1 and 3.75 x 0.85 - 1.
+    assert (g["at_legs"], g["after_cut"], g["after_worst"], g["mixed"]) == (2.75, 2.6, 2.19, 1), g
+    text = "\n".join(LB.report(c, min_prior=MIN, min_cell=1))
+    assert ("every leg passing: 1 ticket, 1 won; at the legs' quotes +2.8u (+275.0%), after the smallest cut +2.6u "
+            "(+260.0%), after the largest +2.2u (+219.0%), at our take price +2.6u; 1 with legs at more than one book"
+            ) in text, text
+    assert "The same after the largest cut (not the bar, said beside it): " in text, text
+    # The bar stands at the smallest cut; at the largest the same tickets can fail it.
+    up = {"n": 400, "after_cut": 12.0, "mean": 0.03, "se": 0.02, "after_worst": -20.0, "mean_worst": -0.05,
+          "se_worst": 0.02}
+    down = {"n": 900, "after_cut": -90.0, "mean": -0.10, "se": 0.015, "after_worst": -150.0, "mean_worst": -0.17,
+            "se_worst": 0.015}
+    holds, words = LB.verdict(up, down)
+    assert holds and "after the smallest cut" in words and "z 5.20" in words, words
+    holds, words = LB.verdict(up, down, worst=True)
+    assert not holds and "-20.0u after the largest cut" in words and "z 4.80" in words, words
 
 
 def test_it_is_homechecks_own_read_and_says_when_it_cannot_read():

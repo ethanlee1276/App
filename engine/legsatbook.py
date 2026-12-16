@@ -27,6 +27,14 @@ by more than two standard errors. A game's tickets share legs, so that error is 
 the least it takes. The tickets with the rule on would not be these: the builder would put other legs in the failing
 ones' place, which no replay of the posted tickets can price.
 
+THE WHOLE BAND, AND THE BOOKS (16 December 2026). "After the cut" here was the smallest cut a book takes
+(parlays.BEST_CASE_SGP_TAX), the kind end of a band nobody has measured; on the record of 16 December the 4,489
+tickets came to -354u after it and -866u after the largest (WORST_CASE_SGP_TAX). Each group now says both, and how
+many of its tickets took their legs' quotes from more than one book (a product no one book offered; 2,903 of the
+4,489); the legs' clubs are read, so an SGPX ticket's two legs of one game take that game's cut
+(parlayledger._leg_game). The BAR stands as registered, after the smallest cut; beside it, not the bar, the same test
+at the largest.
+
 Read-only (homecheck `legsatbook`); it changes no ticket. A journal it cannot read is one line saying so.
 """
 from __future__ import annotations
@@ -83,7 +91,7 @@ def load(conn) -> list:
         for i in range(0, len(ids), 500):
             chunk = ids[i:i + 500]
             legs += [dict(r) for r in conn.execute(
-                f"SELECT parlay_id, leg_no, player, market, side, line, odds, status FROM parlay_legs "
+                f"SELECT parlay_id, leg_no, player, team, market, side, line, odds, book, status FROM parlay_legs "
                 f"WHERE parlay_id IN ({','.join('?' * len(chunk))}) ORDER BY parlay_id, leg_no", chunk).fetchall()]
         out.append((name, same_game, tickets, legs))
     return out
@@ -165,8 +173,9 @@ def walk(parts: list, min_prior: int = MIN_PRIOR) -> dict:
 
 
 def priced(tickets: list, legs: list, same_game: bool) -> list:
-    """[(ticket, {"at_legs", "after_cut", "at_take"})] for each ticket a price can be put on, each at the record's
-    own arithmetic (parlayledger.at_book, one ticket at a time)."""
+    """[(ticket, {"at_legs", "after_cut", "after_worst", "at_take", "mixed"})] for each ticket a price can be put on,
+    each at the record's own arithmetic (parlayledger.at_book, one ticket at a time): ``after_cut`` after the smallest
+    same-game cut, ``after_worst`` after the largest, ``mixed`` 1 where its legs' quotes name more than one book."""
     from .parlayledger import at_book
     legs_of: dict = {}
     for leg in legs:
@@ -176,18 +185,23 @@ def priced(tickets: list, legs: list, same_game: bool) -> list:
         got = at_book([t], legs_of.get(t["id"], []), same_game)
         if got:
             a = got["all"]
-            out.append((t, {"at_legs": a["at_legs"], "after_cut": a["after_cut"], "at_take": a["at_take"]}))
+            out.append((t, {"at_legs": a["at_legs"], "after_cut": a["after_cut"], "after_worst": a["after_worst"],
+                            "at_take": a["at_take"], "mixed": got["mixed_books"]}))
     return out
 
 
 def tally(rows: list) -> dict:
-    """``rows`` of (ticket, returns) as {"n", "won", "at_legs", "after_cut", "at_take", "mean", "se"}: the
-    after-cut return a ticket and its standard error."""
+    """``rows`` of (ticket, returns) as {"n", "won", "at_legs", "after_cut", "after_worst", "at_take", "mixed",
+    "mean", "se", "mean_worst", "se_worst"}: the return a ticket after the smallest cut and its standard error, and
+    the same after the largest."""
     cut = [r["after_cut"] for _t, r in rows]
+    worst = [r.get("after_worst", r["after_cut"]) for _t, r in rows]
     return {"n": len(rows), "won": sum(1 for t, _r in rows if t["status"] == "won"),
             "at_legs": round(sum(r["at_legs"] for _t, r in rows), 2), "after_cut": round(sum(cut), 2),
-            "at_take": round(sum(r["at_take"] for _t, r in rows), 2),
-            "mean": sum(cut) / len(cut) if cut else None, "se": _se(cut)}
+            "after_worst": round(sum(worst), 2), "at_take": round(sum(r["at_take"] for _t, r in rows), 2),
+            "mixed": sum(int(r.get("mixed") or 0) for _t, r in rows),
+            "mean": sum(cut) / len(cut) if cut else None, "se": _se(cut),
+            "mean_worst": sum(worst) / len(worst) if worst else None, "se_worst": _se(worst)}
 
 
 def _units(u: float) -> str:
@@ -197,23 +211,29 @@ def _units(u: float) -> str:
 def _group_words(label: str, g: dict) -> str:
     if not g["n"]:
         return f"{label}: none"
+    worst = g.get("after_worst", g["after_cut"])
     return (f"{label}: {g['n']:,} ticket{'' if g['n'] == 1 else 's'}, {g['won']:,} won; at the legs' quotes "
             f"{_units(g['at_legs'])} "
-            f"({100 * g['at_legs'] / g['n']:+.1f}%), after the cut {_units(g['after_cut'])} "
-            f"({100 * g['after_cut'] / g['n']:+.1f}%), at our take price {_units(g['at_take'])}")
+            f"({100 * g['at_legs'] / g['n']:+.1f}%), after the smallest cut {_units(g['after_cut'])} "
+            f"({100 * g['after_cut'] / g['n']:+.1f}%), after the largest {_units(worst)} "
+            f"({100 * worst / g['n']:+.1f}%), at our take price {_units(g['at_take'])}"
+            + (f"; {g['mixed']:,} with legs at more than one book" if g.get("mixed") else ""))
 
 
-def verdict(passing: dict, failing: dict, z: float = BAR_Z) -> tuple:
-    """(holds, words) against the BAR: the passing tickets made money after the cut and their return a ticket beat the
-    failing ones' by more than ``z`` standard errors."""
-    if not passing["n"] or not failing["n"] or passing["se"] is None or failing["se"] is None:
+def verdict(passing: dict, failing: dict, z: float = BAR_Z, worst: bool = False) -> tuple:
+    """(holds, words) against the BAR: the passing tickets made money after the smallest cut and their return a
+    ticket beat the failing ones' by more than ``z`` standard errors. ``worst``: the same test after the largest cut,
+    which is not the bar (it was registered at the smallest) and is said beside it."""
+    field, mean, se_k, words = (("after_worst", "mean_worst", "se_worst", "the largest")
+                                if worst else ("after_cut", "mean", "se", "the smallest"))
+    if not passing["n"] or not failing["n"] or passing.get(se_k) is None or failing.get(se_k) is None:
         return False, "not judged: too few tickets on one side"
-    gap = passing["mean"] - failing["mean"]
-    se = math.sqrt(passing["se"] ** 2 + failing["se"] ** 2)
+    gap = passing[mean] - failing[mean]
+    se = math.sqrt(passing[se_k] ** 2 + failing[se_k] ** 2)
     zz = gap / se if se else 0.0
-    holds = passing["after_cut"] > 0 and zz > z
-    return holds, (f"{'HOLDS' if holds else 'DOES NOT HOLD'}: the passing tickets {_units(passing['after_cut'])} "
-                   f"after the cut; a ticket returned {100 * gap:+.1f} points more than the others' "
+    holds = passing[field] > 0 and zz > z
+    return holds, (f"{'HOLDS' if holds else 'DOES NOT HOLD'}: the passing tickets {_units(passing[field])} "
+                   f"after {words} cut; a ticket returned {100 * gap:+.1f} points more than the others' "
                    f"(z {zz:.2f}; the bar asks money after the cut and z over {z:g})")
 
 
@@ -261,7 +281,9 @@ def report(conn, min_prior: int = MIN_PRIOR, min_cell: int = MIN_CELL) -> list:
         p, f = by_league[sp]
         out.append(f"      {sp}: " + _group_words("passing", tally(p)) + "; " + _group_words("not", tally(f)))
     _holds, words = verdict(tally(every_pass), tally(every_fail))
-    out.append("  BAR (registered 15 December 2026): " + words)
+    out.append("  BAR (registered 15 December 2026, after the smallest cut a book takes): " + words)
+    _holds, words = verdict(tally(every_pass), tally(every_fail), worst=True)
+    out.append("  The same after the largest cut (not the bar, said beside it): " + words)
     out.append("  (These are the tickets the builder made. With the rule on it would put other legs in the failing "
                "ones' place, which this cannot price.)")
     return out
