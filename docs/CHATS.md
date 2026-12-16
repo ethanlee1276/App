@@ -39,19 +39,19 @@ or merged by the others.
 
 ### 2026-12-17, morning UTC · Reports & crypto · live
 
-- Commits: b9f85247 to 5759a5bc and this entry, on top of the live tip e24c3172 (merged in: the main chat's Pick of
-  the Day push and the Fantasy & CFB chat's value picks; no file of either is touched here). TradingView's Lightweight
-  Charts 5.4.0 is vendored under web/vendor with its licence and notice, and loads only when a chart draws with it
-  (b9f85247). The Markets tab of the Crypto page opens on "Your crypto" (ad006361, 8be45161). Every coin's chart and
-  Compare are TradingView's (f555a1c5), and the Guide says how to move through them (ac96c964). The day and the week
-  are Coinbase's hourly candles where it lists the coin: the builder asks for each listed coin's last 300 hours every
-  half hour, about 23 requests a run (384fed84), and the page draws them (406ba2d6, fea97117). A review of the top
-  found fourteen things; thirteen are fixed (0063ddb8 to 08c86e44) and the fourteenth, the mouse wheel zooming a
-  chart, is how the library works. A review of the coin chart's move to TradingView found seven things, and all seven
-  are fixed (db7c7fcb to 5a260cf8); five more, found on USD Coin's charts and by the full gate, are fixed too
-  (b7c311ce to fb0fa81a), and two found by a second review of the candles: each hourly fetch reaches the page in its
-  own run (7687337c), and three weeks of hours are kept, so the 200-hour average spans the week (5759a5bc). Each
-  change has a test that fails on the code before it. The detail is in
+- Commits: b9f85247 to 5759a5bc and this entry, on top of the live tip 6c5cdde5 (merged in: the main chat's two Pick
+  of the Day pushes, the Likely pick's switch among them, and the Fantasy & CFB chat's value picks; no file of either
+  is touched here). TradingView's Lightweight Charts 5.4.0 is vendored under web/vendor with its licence and notice,
+  and loads only when a chart draws with it (b9f85247). The Markets tab of the Crypto page opens on "Your crypto"
+  (ad006361, 8be45161). Every coin's chart and Compare are TradingView's (f555a1c5), and the Guide says how to move
+  through them (ac96c964). The day and the week are Coinbase's hourly candles where it lists the coin: the builder
+  asks for each listed coin's last 300 hours every half hour, about 23 requests a run (384fed84), and the page draws
+  them (406ba2d6, fea97117). A review of the top found fourteen things; thirteen are fixed (0063ddb8 to 08c86e44) and
+  the fourteenth, the mouse wheel zooming a chart, is how the library works. A review of the coin chart's move to
+  TradingView found seven things, and all seven are fixed (db7c7fcb to 5a260cf8); five more, found on USD Coin's
+  charts and by the full gate, are fixed too (b7c311ce to fb0fa81a), and two found by a second review of the candles:
+  each hourly fetch reaches the page in its own run (7687337c), and three weeks of hours are kept, so the 200-hour
+  average spans the week (5759a5bc). Each change has a test that fails on the code before it. The detail is in
   docs/AUDIT_2026-12_CHANGES.md ("16 December, evening: the Crypto page opens on the reader's own coins, on
   TradingView's charts").
 - What a user of the site sees: the Markets tab starts with "Your crypto": the coins typed into this browser and, for
@@ -69,6 +69,32 @@ or merged by the others.
 - Another chat's area: none. The files: web/js/crypto.js, web/css/crypto.css, web/js/visuals.js, web/vendor,
   crypto_build.py, engine/sources/coins.py, their tests, and one line in engine/maintenance.py's list of prunable
   caches (cb_hourly_, beside cb_daily_).
+
+### 2026-12-16, 22:55 UTC · Main chat (Pick of the Day) · live
+
+- Commits: 164ad110, dfec5b7b, d75865ab, c0c6b265, 033ec101, 283e270e and this entry, merged with the live tip e24c3172 (the
+  Fantasy & CFB chat's second push, entry below), on top of bff93ec8 (this chat's push at 17:51Z, further below). Each has a test that fails on the code before it.
+- What it is: the Likely Pick of the Day (S1, the audit's shadow book) is now every league's Pick of the Day but the
+  fight card's, at the owner's word at 18:07Z ("Yeah switch too the likley picks and update any picks of the day too
+  show those instead"), ahead of its registered 120-pick test, which still reads as description. Each league's pick
+  is the one board's first row priced -200 to +120 at FanDuel or DraftKings. The journal keeps these under their own
+  grade, "Likely Pick of the Day", in the Pick of the Day's book.
+- Why: the owner asked for Picks of the Day that hit more. The Pick of the Day took game lines priced near even: its
+  claims averaged 55.1% at an average price of -118 on the public record, 39-40, -6.17u, closing-line value -0.34
+  points on 22 picks. The Likely pick was 20-7 with 3 riding on paper (heartbeat, 16 December), and it beat the Pick
+  of the Day on the same days in six of seven leagues in the audit's replay (no interval clear of zero).
+- What a user of the site sees: each league's card names that pick, with "our chance" and its tier on the Most Likely
+  board where a sharp book's fair stood. Tonight's NBA pick (the Pacers moneyline) was journaled at 18:15Z, before
+  the switch reached the box, and stays tonight: a card is held to its day's lock, and shows a lock from before the
+  switch as the pick it is. The Pick of the Day is free, so each league's top Most Likely pick is now free to see.
+- For the owner on the box: nothing new to run. RUN_NEXT 01i's `homecheck.py shadow` ends with the switch's lines.
+  QB_LIKELY_POTD=off in the environment turns it off without a push. The site restarts once to pick this up.
+- Other chats: seven game-line Pick of the Day tests now pin QB_LIKELY_POTD=off, since the
+  path they hold is the fight card's and the fallback. launch.py's settle chore reads the test after the shadow book
+  grades, opening both files read-only; homecheck.py's shadow read prints its lines; engine/shadowbook is unchanged.
+  The parlays' area: two leg-fit tests (tests/test_parlay_legs_learn_*.py) now keep their fit in a models folder of
+  their own (283e270e); the gate at 22:41Z ran them side by side in the run's shared folder and one removed the
+  other's file mid-test. Nothing they test changes.
 
 ### 2026-12-16, evening UTC (second push) · Fantasy & CFB · live
 

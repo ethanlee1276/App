@@ -1230,6 +1230,20 @@ def relock(payload: dict, most_likely, locked_key, journal_pick=None) -> dict:
     rather than five inside `_repoint`’s branches.
     """
     out = _repoint(payload, most_likely, locked_key, journal_pick)
+    # A LIKELY PICK RE-POINTED IS STILL ONE (engine/likelypotd): `_repoint` rebuilds the card from the board's row or
+    # the journal's, neither of which knows whose rule chose it; the card does. EXCEPT A LOCK FROM BEFORE THE SWITCH
+    # (16 December 2026): a league that journaled its game-line pick that day before the switch reached the box keeps
+    # it for the day, and the card is that pick's own (its band, no Likely mark), not a Likely card wearing it. The
+    # journal's grade says which (ledger.LIKELY_POTD_GRADE).
+    if out.get("source") == LIKELY_SOURCE and isinstance(out.get("pick"), dict):
+        from .ledger import LIKELY_POTD_GRADE
+        grade = str((journal_pick or {}).get("locked_grade") or "")
+        if grade and grade != LIKELY_POTD_GRADE:
+            out.pop("source", None)
+            out["band"] = [MIN_ODDS, effective_max_odds()]
+            out["pick"] = {k: v for k, v in out["pick"].items() if k not in ("source", "tier_label")}
+        else:
+            out["pick"] = {**out["pick"], "source": LIKELY_SOURCE}
     out["verdict"] = verdict(out)
     # The board's best bet is for a day this sport names no pick
     # (`board_best`); a card re-pointed at today's lock has one.
@@ -1408,6 +1422,65 @@ def build(most_likely, sport: str, date: str, now=None) -> dict:
     # ONE EXIT, so the call cannot be attached to two of the three
     # outcomes and forgotten on the third — which is how a page ends up
     # leading with "BET" on a day the engine declined.
+    out["verdict"] = verdict(out)
+    return out
+
+
+#: What a card from the Likely Pick of the Day says it is (engine/likelypotd), on the card and on its pick, so the
+#: page can say whose pick it is and `relock` can keep saying it.
+LIKELY_SOURCE = "likely"
+
+
+def build_likely(result: dict, sport: str, date: str, now=None) -> dict:
+    """The day's card from the Likely Pick of the Day's rule, in `build`'s own shape (engine/likelypotd; S1).
+
+    THE RULE IS THE SHADOW BOOK'S, CALLED, NOT COPIED (`shadowbook.likely_pick`): each league's first row on the one
+    board, in the board's own order, priced -200 to +120 at FanDuel or DraftKings, before its game, for a game on the
+    day it is chosen, on a day the league names a pick. So the pick a reader is shown is the pick whose record made
+    the case for it, and it cannot drift from the log it is measured against.
+
+    ITS CHANCE IS OURS, AND THE CARD SAYS SO. These are player props the one board ranks; few have a sharp book's two-way
+    quote, so the number on the card is the board's own chance (`model_prob`) with the price's beside it. It is a bet
+    because the rule passed its test (or the owner switched it on), not because a sharp book disagrees with the price,
+    and the page words it that way (js/app.js, js/potd.js: "our chance").
+
+    A DAY WITH NOTHING IN THE BAND SAYS WHY, as `build` does, and names no lean: the rule picks a row or it does not.
+    """
+    from . import shadowbook
+    rows = [r for r in ((result or {}).get("likely_board") or {}).get("rows") or [] if isinstance(r, dict)]
+    # ONE CLOCK, THE RULE'S OWN: naive UTC, as `shadowbook.likely_pick` reads it, so the day, the starts counted
+    # here and the row it chooses are judged at the same moment.
+    clock = shadowbook._clock(now)
+    today = slate_day(clock)
+    closed = off_day(sport, today)
+    stamp = clock.strftime("%Y-%m-%dT%H:%M:%SZ")
+    out = {
+        "sport": sport,
+        "date": date,
+        "generated_at": stamp,
+        "considered": len(rows),
+        "census": {},
+        "band": [shadowbook.POTD_MIN_ODDS, shadowbook.POTD_MAX_ODDS],
+        "payout_band": [round(payout(shadowbook.POTD_MIN_ODDS) or 0.0, 3),
+                        round(payout(shadowbook.POTD_MAX_ODDS) or 0.0, 3)],
+        "min_ev": None,
+        "decided_at": stamp,
+        "open_candidates": sum(1 for r in rows if not _started(r, clock)),
+        "source": LIKELY_SOURCE,
+    }
+    if closed:
+        out.update({"pick": None, "off_day": True, "next_day": closed["next_day"], "note": closed["note"]})
+    else:
+        row, why = shadowbook.likely_pick(result, sport, clock)
+        if row is not None:
+            card = _card(row)
+            card["source"] = LIKELY_SOURCE
+            from .likelyboard import TIER_LABEL
+            card["tier_label"] = row.get("tier_label") or TIER_LABEL.get(row.get("tier"), "")
+            out["pick"] = card
+        else:
+            out["pick"] = None
+            out["note"] = "No pick today: " + (why or "nothing on the one board in the band")
     out["verdict"] = verdict(out)
     return out
 
@@ -1956,14 +2029,19 @@ def attach(result: dict, sport: str, now=None, cut=None,
         cut = pool_key
     try:
         seated = result.get("most_likely") or []
-        pool = list(seated) + [r for r in (cut or []) if isinstance(r, dict)]
+        # THE LIKELY PICK OF THE DAY, ONCE IT IS ON (engine/likelypotd: its registered test passed, or the owner
+        # switched it on; 16 December 2026). Every league with a one board takes its pick from the one board's rule
+        # (`build_likely`) instead of the pool below; the fight card keeps its own. Off, nothing changes here.
+        from . import likelypotd
+        likely = likelypotd.on(sport)
+        pool = [] if likely else list(seated) + [r for r in (cut or []) if isinstance(r, dict)]
         # THE GAME LINES (`game_lines`), for a league whose board carries
         # none. Selected over and NEVER SEATED on the Most Likely board —
         # the seating below walks `cut` only — because that board holds
         # measured markets and these are not; the build hands them to the
         # relock beside it instead. A line the board already holds is the
         # board's row.
-        if lines:
+        if lines and not likely:
             from .ledger import potd_row_key
             held = {potd_row_key(r) for r in pool}
             pool += [r for r in lines
@@ -1973,7 +2051,8 @@ def attach(result: dict, sport: str, now=None, cut=None,
         # taken when more of the slate was open — see its docstring for
         # the college Saturday that prompted it.
         result["pick_of_the_day"] = carry(
-            build(pool, sport, _board_date(result), now=now),
+            build_likely(result, sport, _board_date(result), now=now) if likely
+            else build(pool, sport, _board_date(result), now=now),
             prev if prev is not None else previous_card(sport, built_dir))
     except Exception as exc:                                  # noqa: BLE001
         result["pick_of_the_day_error"] = str(exc)
@@ -2092,6 +2171,13 @@ def attach(result: dict, sport: str, now=None, cut=None,
     # missing number formatted here would raise out of a function whose
     # docstring promises it never does — taking down a board that had
     # already priced everything else, to garnish a log line.
+    if got.get("source") == LIKELY_SOURCE:
+        try:
+            return (f"pick of the day: BET {STAKE_UNITS:g}u on {where} at {pick.get('odds')} — the Likely Pick of "
+                    f"the Day ({pick.get('tier_label') or 'one board'}, our chance "
+                    f"{round(float(pick.get('model_prob') or 0) * 100)}%)")
+        except Exception:                                     # noqa: BLE001
+            return f"pick of the day: BET {where} at {pick.get('odds')} (the Likely Pick of the Day)"
     try:
         return (f"pick of the day: BET "
                 f"{got.get('verdict', {}).get('stake', STAKE_UNITS):g}u on "

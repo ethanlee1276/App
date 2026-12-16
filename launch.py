@@ -3883,6 +3883,13 @@ def _run_autosettle(force: bool = False) -> None:
         _n = _shadow.settle_due(force=force)
         if _n:
             print(f"  Shadow book: {_n} row(s) graded (engine/shadowbook).")
+            # S1'S TEST, ON THE GRADES JUST WRITTEN (engine/likelypotd, 16 December 2026; the owner's yes of 9
+            # December): the Likely Pick of the Day becomes each league's Pick of the Day when it passes. Read-only on
+            # both files; the verdict is kept and the builds read it.
+            from engine import likelypotd as _lp
+            _v = _lp.refresh_files()
+            if _v:
+                print(f"  Likely Pick of the Day test: {_v.get('words')}")
     except Exception as exc:  # noqa: BLE001 — chores must never take the site down
         print(f"  ⚠️  shadow book grade skipped: {exc}")
 

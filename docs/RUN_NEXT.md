@@ -12,7 +12,9 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-16 December (evening, newest): TWO READ-ONLY COMMANDS, 01i, once the Pick of the Day push is on the box. The first, `potdcheck.py`, says whether each league's Pick of the Day reaches the record now that its lock counts the game's own day (until today it counted UTC dates, so an evening pick took the next day's place and the next day's card pick was never recorded), and ends with how much of the record was written after its game's day. The second, `homecheck.py shadow`, is where the Likely Pick of the Day stands: you approved switching to it on 9 December once 120 of its shadow picks are settled with a win rate above its prices and no fewer units than the Pick of the Day (20-7 with 3 riding on the heartbeat this afternoon). The 01i section below has the detail.
+16 December (18:30Z, newest): THE PICK OF THE DAY IS NOW THE LIKELY PICK in every league but the fight card, at your word ("Yeah switch too the likley picks"): each league's first pick on the Most Likely board priced -200 to +120 at FanDuel or DraftKings, its card saying our chance and its tier. Tonight's NBA pick, the Pacers moneyline, was recorded at 18:15Z before the switch reached the box, so it stays tonight (a pick stays once it is made); the NBA's is a Likely pick from tomorrow. The record keeps the new picks under their own grade, "Likely Pick of the Day". `homecheck.py shadow` in 01i ends with the switch's lines. To turn it off without waiting for a push: QB_LIKELY_POTD=off in the site's environment, then a restart (a one-time step that writes; tell the main chat first).
+
+16 December (evening): TWO READ-ONLY COMMANDS, 01i, once the Pick of the Day push is on the box. The first, `potdcheck.py`, says whether each league's Pick of the Day reaches the record now that its lock counts the game's own day (until today it counted UTC dates, so an evening pick took the next day's place and the next day's card pick was never recorded), and ends with how much of the record was written after its game's day. The second, `homecheck.py shadow`, is where the Likely Pick of the Day stands: you approved switching to it on 9 December once 120 of its shadow picks are settled with a win rate above its prices and no fewer units than the Pick of the Day (20-7 with 3 riding on the heartbeat this afternoon). The 01i section below has the detail.
 
 16 December (17:30Z): ONE MORE READ-ONLY COMMAND, 01h, once this chat's evening push is on the box: `python3 -m engine.redlegs`. Each league's game tickets split by the legs that lost as singles (hockey's Red-priced ones, college football's priced past -180), at our take price and at the legs' own prices, and hockey's Edge picks on paper by grade. It says whether keeping those legs off the tickets is worth building. It changes nothing. Corrected at 18:10Z before it ran (01h says how): if you ran it before that push was on the box, run it again.
 
@@ -995,6 +997,11 @@ cd /srv/qellys && { sudo -u qellys python3 potdcheck.py; sudo -u qellys nice -n 
   the Pick of the Day to it on 9 December once its test passes at 120 settled picks (a win rate above its prices, and no
   fewer units than the Pick of the Day on the same days). The heartbeat this afternoon had it at 20 won, 7 lost, 3
   riding; this read says the units, the win rate against the prices, and the same days' Pick of the Day beside it.
+* **The switch** (engine/likelypotd, added the same day): on since 18:30Z by your word, every league but the fight
+  card. The shadow read ends with "THE LIKELY PICK OF THE DAY AS THE PICK OF THE DAY": that it is on by your switch,
+  and the registered test read as description ("waiting: N of 120 settled Likely picks" until there are 120; once
+  the Pick of the Day is the Likely pick, the same-days comparison is the pick against itself). The record keeps the
+  Likely picks under their own grade, so the Pick of the Day's record shows the two eras apart.
 
 ## 01h. Once the 16 December evening push is on the box: the tickets with and without the legs that lost as singles
 

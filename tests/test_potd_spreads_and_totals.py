@@ -45,6 +45,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _slate_clock import kickoff as _kickoff                 # noqa: E402  (path set above)
 
 from engine import likely, potd                               # noqa: E402
+import os as _likely_os                                            # noqa: E402
+# THE GAME-LINE PICK OF THE DAY (engine/potd.build), held here with the Likely Pick of the Day off. The owner switched
+# every league but the fight card to the Likely pick on 16 December 2026 (engine/likelypotd); this path is still the
+# fight card's, and every league's again if that switch goes off. Through the environment, so a build this file runs
+# as its own process takes the same path. The Likely path's own tests are tests/test_the_likely_pick_of_the_day_*.py.
+_likely_os.environ["QB_LIKELY_POTD"] = "off"
 
 # These tests use the NFL as a stand-in league for the selector, with games
 # dated on whatever day the suite runs (or a fixed Wednesday). Which days
