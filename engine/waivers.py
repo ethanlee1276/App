@@ -97,6 +97,19 @@ def team_key(name: str) -> str:
     return raw.upper()
 
 
+def _held(m: dict):
+    """The share of his position's work a man holds now: his last game's,
+    or his season's where the board has no last game for him. One basis
+    for the waivers room and the injuries page (2026-12-16)."""
+    return m.get("last") if m.get("last") is not None else m.get("season")
+
+
+def _ruled_out(injuries: list[dict] | None) -> set:
+    """(team, player) of every man the injury report has ruled out."""
+    return {(team_key(i.get("team")), str(i.get("player") or ""))
+            for i in injuries or [] if _norm_status(i.get("status")) in VACATING}
+
+
 def vacancies(injuries: list[dict], usage: list[dict],
               limit: int = LIMIT) -> list[dict]:
     """``[{player, team, position, why, ...}]`` — who inherits a job.
@@ -115,8 +128,7 @@ def vacancies(injuries: list[dict], usage: list[dict],
     # audit found a WAS receiver with no game since Week 6 named heir twice.
     # The usage board now carries only men who played their team's latest
     # game; this drops the ones the injury report has ruled out since.
-    out_now = {(team_key(i.get("team")), str(i.get("player") or ""))
-               for i in injuries or [] if _norm_status(i.get("status")) in VACATING}
+    out_now = _ruled_out(injuries)
     seen: dict = {}
     for inj in injuries or []:
         status = _norm_status(inj.get("status"))
@@ -147,7 +159,7 @@ def vacancies(injuries: list[dict], usage: list[dict],
             # the bar showed a "before" no week ever had (0% for a back who
             # went from 8% to 63%). So `share` is his last game's, and
             # `share_season` keeps the season's.
-            now = m.get("last") if m.get("last") is not None else m.get("season")
+            now = _held(m)
             row = {
                 "player": m.get("player"), "team": m.get("team"),
                 "position": pos, "kind": "vacancy",
@@ -231,6 +243,7 @@ def next_up(injuries: list[dict], usage: list[dict],
         key = (team_key(u.get("team")), str(u.get("position") or "").upper())
         by_team.setdefault(key, []).append(u)
     seen = set()
+    out_now = _ruled_out(injuries)
     for inj in injuries or []:
         status = _norm_status(inj.get("status"))
         pos = str(inj.get("position") or "").upper()
@@ -241,16 +254,24 @@ def next_up(injuries: list[dict], usage: list[dict],
         if not hurt or (hurt, team) in seen:
             continue
         seen.add((hurt, team))
+        # THE SAME HEIRS, IN THE SAME ORDER, AS THE WAIVERS ROOM (2026-12-16).
+        # `vacancies` moved to each heir's last game's share and left out an
+        # heir the report has ruled out himself (2026-12-15); this kept the
+        # season's share and every heir, and the two pages named the next man
+        # in opposite orders: under Ollie Gordon II, the injuries page read
+        # "Jaylen Wright 16% · Kaytron Allen 14%" and the waivers room
+        # Kaytron Allen at 50%, then Wright at 30%.
         mates = [m for m in by_team.get((team_key(team), pos), [])
-                 if str(m.get("player") or "") != hurt]
-        mates.sort(key=lambda m: -(m.get("season") or 0))
+                 if str(m.get("player") or "") != hurt
+                 and (team_key(m.get("team")), str(m.get("player") or "")) not in out_now]
+        mates.sort(key=lambda m: -(_held(m) or 0))
         if not mates:
             continue
         out.append({
             "hurt": hurt, "team": team, "position": pos,
             "status": status.title(),
             "heirs": [{"player": m.get("player"),
-                       "share": m.get("season"),
+                       "share": _held(m), "share_season": m.get("season"),
                        "headshot": m.get("headshot", "")}
                       for m in mates[:heirs]],
         })
