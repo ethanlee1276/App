@@ -1554,7 +1554,7 @@ and what `at_book` carries.
 * Labels only: the record of 15 December was read at 14:43 Eastern time, not UTC.
 
 The crypto page's two members' lookups go live with this push, and five holes found by review before they did were
-closed first (engine/cryptowallet.py, engine/cryptolookup.py):
+closed first (engine/cryptowallet.py, engine/cryptolookup.py), and one bug that touches the whole page:
 
 * A wallet read had one explorer budget for the whole box, 60 calls a minute, and an EVM address costs ten, so one
   member's six EVM reads in a minute (or a Watchlist of six EVM wallets refreshing) left every other reader busy. Each
@@ -1568,6 +1568,14 @@ closed first (engine/cryptowallet.py, engine/cryptolookup.py):
   the whole box's lookup budget with one made-up id. CoinGecko's "no such coin" is now believed for an hour.
 * A coin drawn from a copy kept days before said it was updated now, and the page ends the coin's 7-day line there.
   `updated` is now the copy's own time.
+
+* One more, from the same review, in every coin drawn from CoinGecko (any coin past Coinbase's list, and every coin
+  looked up): CoinGecko's point at midnight is the close of the day that has just ended, and it was filed under the
+  day that starts there. Those coins ran a day behind the coins drawn from Coinbase: a finished day's own close was
+  overwritten by the day's price so far, and the correlation and beta with Bitcoin (drawn from Coinbase) paired each
+  day's move with the next day's. A coin priced exactly as Bitcoin came out at a correlation of -0.02; it now comes
+  out at 1. The box rewrites each such coin's file every 12 hours, so all of them line up within half a day of this
+  push.
 
 Still open from that review: one member can still spend the lookup budget with searches that are all different, and
 nothing caps the lookups' CoinGecko calls a day. Both need a member's own account to do, and are noted for the crypto

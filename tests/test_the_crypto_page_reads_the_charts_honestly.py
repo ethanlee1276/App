@@ -229,6 +229,28 @@ def test_a_feed_can_never_name_a_file_or_a_logo_of_its_own():
     assert all(not C.ID_RE.fullmatch(bad) for bad in ("..", "../x", "a/b", "A", "", "x" * 81, "a.json"))
 
 
+def test_a_coin_drawn_from_coingecko_lines_up_with_bitcoin_drawn_from_coinbase():
+    """16 December 2026: CoinGecko's point at midnight (the close of the day just ended) was filed under the day that
+    starts there, so a coin drawn from CoinGecko ran a day behind Bitcoin, which is drawn from Coinbase: its
+    correlation and beta with Bitcoin paired each day's move with the next day's. A coin whose price is Bitcoin's,
+    read at the same moments, must come out tied to it all the way (correlation 1, beta 1)."""
+    import random
+    from engine import cryptorisk as K
+    rnd = random.Random(7)
+    n = 130
+    price = [30000.0]
+    for _ in range(n):
+        price.append(price[-1] * math.exp(rnd.gauss(0.0, 0.03)))
+    # Coinbase: the candle that opens at midnight k closes at midnight k + 1, at price[k + 1].
+    btc = [[T0 + k * DAY, price[k], max(price[k], price[k + 1]), min(price[k], price[k + 1]), price[k + 1], 1.0]
+           for k in range(n)]
+    # CoinGecko: the price at each midnight, then "now", an hour into the day still being made.
+    cg = {"prices": [[(T0 + k * DAY) * 1000, price[k]] for k in range(n + 1)] + [[(T0 + n * DAY + 3600) * 1000, price[n]]]}
+    coin = C.parse_cg_daily(cg)
+    assert {r[0]: r[4] for r in coin}[T0 + 5 * DAY] == {r[0]: r[4] for r in btc}[T0 + 5 * DAY]   # the same close
+    got = K.versus(coin, btc)
+    assert got and got["corr"] == 1.0 and got["beta"] == 1.0, got
+
 def test_each_feed_reads_its_own_answer():
     cb = C.parse_cb_candles([[T0 + DAY, 9.0, 11.0, 10.0, 10.5, 100.0], [T0, 8.0, 10.0, 9.0, 9.5, 90.0],
                              [T0 + 2 * DAY, 9.0, 8.0, 10.0, 10.5, 1.0],           # high under low: dropped
@@ -238,7 +260,9 @@ def test_each_feed_reads_its_own_answer():
     assert cb[2][5] is None
     cg = C.parse_cg_daily({"prices": [[T0 * 1000, 5.0], [(T0 + DAY) * 1000, 6.0], [(T0 + DAY + 3600) * 1000, 6.5]],
                            "total_volumes": [[T0 * 1000, 10.0], [(T0 + DAY) * 1000, 11.0]]})
-    assert cg == [[T0, None, None, None, 5.0, 10.0], [T0 + DAY, None, None, None, 6.5, 11.0]]
+    # A point at midnight closes the day before (its own close kept, never overwritten by "now"); "now" is today's.
+    assert cg == [[T0 - DAY, None, None, None, 5.0, 10.0], [T0, None, None, None, 6.0, 11.0],
+                  [T0 + DAY, None, None, None, 6.5, None]]
     g = C.parse_global({"data": {"total_market_cap": {"usd": 3.1e12}, "total_volume": {"usd": 1.2e11},
                                  "market_cap_percentage": {"btc": 57.1, "eth": 11.9},
                                  "market_cap_change_percentage_24h_usd": -1.2, "active_cryptocurrencies": 17000,

@@ -19,9 +19,9 @@ Both chats push to the live branch only when the owner says so.
 
 ### 2026-12-16, morning UTC · Reports & crypto · live
 
-- Commits: everything from fb25c1a5 to the commit that adds this entry. That is 62 of this chat's commits (54 of
-  them made on 15 December in the old main chat, which the owner has retired; this chat took its work over) and the
-  Fantasy & CFB chat's two, merged as they were (CLAUDE.md and this file).
+- Commits: everything after fb25c1a5 up to this push's head. That is this chat's work since 15 December (54 of the
+  commits were made that day in the old main chat, which the owner has retired; this chat took its work over) and
+  the Fantasy & CFB chat's two, merged as they were (CLAUDE.md and this file).
 - What a user of the site sees: the crypto page rebuilt. 250 coins with their whole history, a report for each coin
   every day (members), the indicator board, the long view (the 200-week average, the cycles, Bitcoin's power law),
   a screener with Signals, Compare (up to four coins), on-chain numbers, leverage, each coin's own Fear & Greed,

@@ -381,14 +381,24 @@ def parse_cg_daily(data) -> list:
     """CoinGecko market_chart (interval=daily) → [[t, None, None, None, close, volume]] oldest first, one per day.
 
     CoinGecko gives a close and a volume a day, nothing else — so the open, high and low stay None, and the page
-    draws a line. Its last point is "now", not a midnight: it becomes today's row, the day still being made."""
+    draws a line. Its last point is "now", not a midnight: it becomes today's row, the day still being made.
+
+    A POINT AT MIDNIGHT CLOSES THE DAY BEFORE (16 December 2026). CoinGecko's point at 00:00 UTC is the price at that
+    moment, the close of the day that has just ended, and its volume is that day's. It was filed under the day that
+    starts there, so every coin drawn from CoinGecko ran a day behind the coins drawn from Coinbase (a Coinbase candle
+    at t closes at t plus a day): a finished day's own close was overwritten by today's price, and the correlation
+    and beta with Bitcoin, which is drawn from Coinbase, paired each day's move with the next day's, near nothing for
+    a coin that moves with it. A point at midnight is now filed under the day it closes; "now" stays today's row."""
     if not isinstance(data, dict):
         return []
+
+    def day_of(t: int) -> int:
+        return t - DAY if t % DAY == 0 else t - t % DAY
+
     vols = {}
     for p in data.get("total_volumes") or []:
         if isinstance(p, (list, tuple)) and len(p) >= 2 and _num(p[0]) is not None:
-            t = int(_num(p[0]) // 1000)
-            vols[t - t % DAY] = _num(p[1])
+            vols[day_of(int(_num(p[0]) // 1000))] = _num(p[1])
     by_t = {}
     for p in data.get("prices") or []:
         if not isinstance(p, (list, tuple)) or len(p) < 2:
@@ -396,8 +406,7 @@ def parse_cg_daily(data) -> list:
         ms, price = _num(p[0]), _pos(p[1])
         if ms is None or price is None:
             continue
-        t = int(ms // 1000)
-        t -= t % DAY
+        t = day_of(int(ms // 1000))
         by_t[t] = [t, None, None, None, price, vols.get(t)]
     return [by_t[t] for t in sorted(by_t)]
 
