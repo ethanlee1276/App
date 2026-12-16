@@ -624,6 +624,34 @@ def test_the_live_record_is_graded_once_a_day_and_at_most_hourly_as_lines_come_i
         assert B._read_tail(path, len(text.encode())) == B._read_log(path) != []
         assert B._read_tail(B.STATE_DIR / "none.jsonl") == []
 
+def test_a_line_a_stopped_run_appended_is_counted_within_the_hour():
+    """A run stopped after appending its lines and before saving its state (the launcher's 280-second limit) leaves
+    the lines in the log and the state as it was. The next run finds the same outlooks fresh and their lines already
+    in the log, and appends nothing: it counted nothing either, and the live record's count of logged outlooks stayed
+    short until the next day's grading (16 December 2026). Fresh outlooks mark the record for a grading within the
+    hour, whether or not their lines were appended by this run."""
+    now = 1_765_000_000 - 1_765_000_000 % DAY + 15 * 3600
+    today = now - now % DAY
+    stores = {"bitcoin": {"rows": _rows(700, 0.001, today + DAY)},
+              "ethereum": {"rows": _rows(700, -0.001, today + DAY, seed=2)}}
+    coins = [{"id": "bitcoin", "sym": "BTC", "name": "Bitcoin"}, {"id": "ethereum", "sym": "ETH", "name": "Ethereum"}]
+    kinds = {"bitcoin": "coin", "ethereum": "coin"}
+    with _State():
+        tables, rec = B.tables_for(stores, kinds, now)
+        parts = B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, now)
+        state = {}
+        assert B.log_and_grade({"bitcoin": parts["bitcoin"]}, stores, now, state)["logged"] == 1     # 15:00
+        saved = json.loads(json.dumps(state))                         # state.json as the 15:00 run left it
+        B.log_and_grade(parts, stores, now + 1200, state)              # 15:20: Ethereum's line, and the run stops
+        assert len((B.STATE_DIR / "outlook_log.jsonl").read_text().splitlines()) == 2
+        state = saved
+        again = B.log_and_grade(parts, stores, now + 1500, state)      # 15:25: nothing appended twice
+        assert len((B.STATE_DIR / "outlook_log.jsonl").read_text().splitlines()) == 2
+        assert again["logged"] == 1 and state.get("live_dirty") is True
+        later = B.log_and_grade(parts, stores, now + 3900, state)      # 16:05, an hour after the last grading
+        assert later["logged"] == 2 and not state.get("live_dirty")
+
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

@@ -649,8 +649,11 @@ def log_and_grade(parts: dict, stores: dict, now: float, state: dict) -> dict:
                     fh.write(json.dumps(ln, separators=(",", ":")) + "\n")
     kept = state.get("live_record")
     if isinstance(kept, dict) and state.get("live_day") == today:
-        if lines:
+        if fresh:
+            # Graded within the hour: a line appended now, or one a run stopped before saving its state had
+            # appended (found in the log, so not appended or counted again here).
             state["live_dirty"] = True
+        if lines:
             kept["logged"] = int(kept.get("logged") or 0) + len(lines)
         if not state.get("live_dirty") or now - float(state.get("live_at") or 0) < LIVE_EVERY_S:
             return kept                                 # nothing new to grade, or graded within the hour
