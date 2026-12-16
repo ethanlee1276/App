@@ -60,6 +60,13 @@
 /* Words for a screen reader that the page shows another way (an arrow's direction). */
 .cx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 640px) { .cx-home-chart { height: 210px; } }
+/* On a phone the span's words take a line of their own, at rest and under a finger alike: the move's line is two lines
+   high whatever it says, so the chart under it never moves while it is scrubbed (the review of 16 December: "since the
+   week of Apr 14, 2025" wrapped at 360 to 414 pixels and moved the chart 17 pixels down and back). */
+@media (max-width: 559px) {
+  .cx-home-chg { min-height: 2lh; }
+  .cx-home-span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 
 /* The market's totals. */
 .cx-hero { margin-bottom: 12px; }

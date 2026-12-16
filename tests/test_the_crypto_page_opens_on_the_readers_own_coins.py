@@ -634,6 +634,42 @@ def test_in_a_browser_the_chart_draws_drags_back_through_time_and_switches_span(
     assert not errors, errors
 
 
+def test_in_a_browser_the_moves_line_keeps_its_height_whatever_it_says():
+    # Found by the review of 16 December: on All, the crosshair's "since the week of Apr 14, 2025" wrapped at 360 to
+    # 414 pixels, so the line under the balance grew while a finger scrubbed the chart and moved the chart down and
+    # back. On a phone the span's words take a line of their own whatever they say; wider, all of it fits on one.
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    css = lambda n: (ROOT / "web" / "css" / n).read_text(encoding="utf-8")   # noqa: E731
+    got = _cx._run(f"""process.env.TZ = "UTC";
+process.stdout.write(JSON.stringify([
+  cxHomeChgHTML(123.45, 1.37, "24H"), cxHomeChgHTML(4620, 194.12, "since the week of Apr 14, 2025"),
+  cxHomeChgHTML(123456.78, 1234.56, "since the week of Apr 14, 2025"), cxHomeChgHTML(-12345.67, -12.34, "since Dec 16, 11:00 PM"),
+  cxHomeChgHTML(null, null, "24H"), ""]));""")
+    with sync_playwright() as pw:
+        kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage"]}
+        if os.path.exists("/opt/pw-browsers/chromium"):
+            kw["executable_path"] = "/opt/pw-browsers/chromium"
+        browser = pw.chromium.launch(**kw)
+        try:
+            for width in (360, 390, 414, 540, 560, 1000):
+                page = browser.new_page(viewport={"width": width, "height": 800})
+                rows = "".join(f'<div class="cx-home-chg">{h}</div>' for h in got)
+                page.set_content(f"<!doctype html><html><head><style>{css('styles.css')}</style><style>{css('crypto.css')}</style>"
+                                 f"</head><body><div style='margin:0 16px'><section class='card cx-home'>{rows}</section></div></body></html>")
+                hs = page.evaluate("() => [...document.querySelectorAll('.cx-home-chg')].map((e) => e.getBoundingClientRect().height)")
+                assert max(hs) - min(hs) < 0.5, (width, hs)
+                page.close()
+        finally:
+            browser.close()
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for t in tests:
