@@ -1538,3 +1538,37 @@ legs' quotes was 33 units too kind (about -89u against -122u).
   cost, 30 of them at least): the tickets whose legs were all beating their prices against the rest, at the books'
   prices, against a bar registered before it runs (money after the cut, and more than two standard errors ahead of the
   rest). It changes no ticket. A rule built on it would change which tickets post, and that waits for the owner.
+
+### 16 December, morning: the cut at its smallest, the band to its largest, and the crypto lookups safe to share
+
+The Record's at-book line is still switched off (record.js `GP_AT_BOOK`); these change what it will say when it is on,
+and what `at_book` carries.
+
+* It called the same-game cut a book's "usual" one. The cut it takes (4% on two legs from one game, 12% on three or
+  more) is the smallest a book takes, so the card and the docs say so, and the tickets on offer at the take price or
+  better now read after that cut too, not before it.
+* `at_book` carries the other end of the band: every kind's units after the largest cut (15% and 30%), as
+  `after_worst`. A ticket left with one leg standing (the others pushed or void) is paid as a single at that leg's
+  quote, with no same-game cut. And it counts the tickets whose legs name more than one book (`mixed_books`), because
+  those cannot be placed at one book's prices at all.
+* Labels only: the record of 15 December was read at 14:43 Eastern time, not UTC.
+
+The crypto page's two members' lookups go live with this push, and five holes found by review before they did were
+closed first (engine/cryptowallet.py, engine/cryptolookup.py):
+
+* A wallet read had one explorer budget for the whole box, 60 calls a minute, and an EVM address costs ten, so one
+  member's six EVM reads in a minute (or a Watchlist of six EVM wallets refreshing) left every other reader busy. Each
+  explorer now has its own minute, and one member may hold at most half of any explorer's.
+* A wallet answer was shared by every reader, so its time told a second reader that somebody had read that address in
+  the last two minutes. It is now kept for the member who asked, and dropped two minutes after it was read (it used
+  to stay in memory until 400 more addresses came).
+* An explorer's answer was read and parsed whole, five networks at once, on the box that serves the whole site. An
+  answer past 2 MB is now refused as it arrives, and that network is named as missing.
+* A coin CoinGecko does not know spent a call every time it was asked (a 404 keeps no copy), so one member could hold
+  the whole box's lookup budget with one made-up id. CoinGecko's "no such coin" is now believed for an hour.
+* A coin drawn from a copy kept days before said it was updated now, and the page ends the coin's 7-day line there.
+  `updated` is now the copy's own time.
+
+Still open from that review: one member can still spend the lookup budget with searches that are all different, and
+nothing caps the lookups' CoinGecko calls a day. Both need a member's own account to do, and are noted for the crypto
+work that comes next.

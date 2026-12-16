@@ -17,6 +17,24 @@ Both chats push to the live branch only when the owner says so.
 
 ## Entries
 
+### 2026-12-16, morning UTC · Reports & crypto · live
+
+- Commits: everything from fb25c1a5 to the commit that adds this entry. That is 62 of this chat's commits (54 of
+  them made on 15 December in the old main chat, which the owner has retired; this chat took its work over) and the
+  Fantasy & CFB chat's two, merged as they were (CLAUDE.md and this file).
+- What a user of the site sees: the crypto page rebuilt. 250 coins with their whole history, a report for each coin
+  every day (members), the indicator board, the long view (the 200-week average, the cycles, Bitcoin's power law),
+  a screener with Signals, Compare (up to four coins), on-chain numbers, leverage, each coin's own Fear & Greed,
+  momentum, volume surges and a Guide. The Radar tile now opens the Crypto page. Members can look up any coin
+  CoinGecko lists, and read a wallet's holdings from its public address (read-only: an address is all it
+  takes, and nothing can be signed or sent).
+  The Record looks the same: its line at the books' own prices is built and switched off until the owner says yes.
+- For the owner on the box: RUN_NEXT 01g, `homecheck.py legsatbook` (read-only, seconds). 01a to 01f from 15 December
+  are still waiting.
+- Another chat's area: CLAUDE.md. A second section, "More, from the Reports & crypto chat", adds the rules this chat
+  sent to the Fantasy & CFB chat at 00:10Z, which the usage limit stopped it from adding. The first six rules are
+  unchanged.
+
 ### 2026-12-15 · Fantasy & CFB · not live yet
 
 - Added `CLAUDE.md` (every Claude session reads it when it starts) and this file, so every chat starts from the

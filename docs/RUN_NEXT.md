@@ -973,13 +973,14 @@ cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
 ## 01g. Once the 16 December push is on the box: the parlay legs at their books' own prices, walked forward
 
 Our game parlays and SGPX count their units at our take price: our fair price for the whole ticket, plus 5%. That
-price sits above what a book pays for the same legs. On the record of 15 December the tickets came to +662 units at the
-take price, -122 at each leg's own book quote multiplied, and -374 after a book's usual cut for legs from one game. A
-ticket pays at a book where its legs do, so this read asks it of the legs. First every leg we graded, each bet once,
-beside what its own quote paid as a single, by league, market and side. Then the tickets walked forward a day at a
-time, each leg judged only on the legs graded before that day: the tickets whose legs were all beating their prices
-against the rest, at the books' prices, against a bar written before it runs (money after the cut, and more than two
-standard errors ahead of the rest). Read-only, nothing fetched, changes no ticket, seconds. Paste back /tmp/01g.txt:
+price sits above what a book pays for the same legs. On the record of 15 December the tickets came to +662 units at
+the take price, -122 at each leg's own book quote multiplied, and -374 after the smallest cut a book takes for legs
+from one game. A ticket pays at a book where its legs do, so this read asks it of the legs. First every leg we graded,
+each bet once, beside what its own quote paid as a single, by league, market and side. Then the tickets walked forward
+a day at a time, each leg judged only on the legs graded before that day: the tickets whose legs were all beating
+their prices against the rest, at the books' prices, against a bar written before it runs (money after the cut, and
+more than two standard errors ahead of the rest). Read-only, nothing fetched, changes no ticket, seconds. Paste back
+/tmp/01g.txt:
 
 ```
 cd /srv/qellys && sudo -u qellys nice -n 19 python3 homecheck.py legsatbook > /tmp/01g.txt 2>&1; echo "exit $?" >> /tmp/01g.txt; cat /tmp/01g.txt
