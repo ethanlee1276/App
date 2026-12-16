@@ -913,6 +913,26 @@ def is_out(status) -> bool:
     return s in OUT_STATUSES or s in _OUT_WORDS or s.split("_")[0] in _OUT_HEADS
 
 
+#: A ruled-out status as a person reads it, from any platform's spelling.
+#: Before 2026-12-16 the desks showed the platform's own code: the to-do list
+#: read "Ja'Marr Chase is injury_reserve" and "is o", and the lineup's chip
+#: "IR-R". Each label still reads as out to `is_out`.
+_OUT_LABELS = {"O": "Out", "OUT": "Out", "INJURY_RESERVE": "IR", "INJURED_RESERVE": "IR",
+               "SUSPENSION": "Suspended", "SUSPENDED": "Suspended", "INACTIVE": "Inactive",
+               "RESERVE": "Reserve"}
+_OUT_HEAD_LABELS = {"IR": "IR", "PUP": "PUP list", "NFI": "NFI list", "SUS": "Suspended",
+                    "SUSP": "Suspended"}
+
+
+def out_label(status) -> str:
+    """"Out", "IR", "PUP list", "NFI list", "Suspended", "Inactive" or
+    "Reserve" for a status that rules him out, on any platform's spelling
+    (ESPN "INJURY_RESERVE", Yahoo "O", "IR-R", "PUP-P", "SUSP", Sleeper
+    "Sus"); "Out" for one `is_out` reads as out that none of these name."""
+    s = str(status or "").strip().upper().replace("-", "_").replace(" ", "_")
+    return _OUT_LABELS.get(s) or _OUT_HEAD_LABELS.get(s.split("_")[0]) or "Out"
+
+
 def listing(status) -> str:
     """"Questionable" or "Doubtful" from any platform's spelling ("Q",
     "QUESTIONABLE", "Doubtful"), else ""."""
@@ -1035,8 +1055,8 @@ def with_week(means: dict, doc: dict, roster_names=None, teams: dict | None = No
         k = _norm(name)
         own = str((statuses or {}).get(name) or "").strip()
         if is_out(own):
-            out[name] = _zeroed(base, {"status": own, "expected": 0.0, "play": 0.0,
-                                       "source": "league"})
+            out[name] = _zeroed(base, {"status": out_label(own), "league_status": own,
+                                       "expected": 0.0, "play": 0.0, "source": "league"})
             continue
         if not has_week:
             # No week: only what the league and the logs say changes a row.
@@ -1057,7 +1077,7 @@ def with_week(means: dict, doc: dict, roster_names=None, teams: dict | None = No
         if team and team in byes:
             out[name] = _zeroed(base, {"bye": True, "expected": 0.0})
         elif is_out(status):
-            out[name] = _zeroed(base, {"status": status, "expected": 0.0, "play": 0.0})
+            out[name] = _zeroed(base, {"status": out_label(status), "expected": 0.0, "play": 0.0})
         elif base:
             out[name] = _off_board(base, listing(status) or listing(own))
     return out

@@ -44,6 +44,21 @@ def _week(lineup: dict, name: str) -> dict:
 #: How a status reads after "is": "is out", "is on IR".
 STATUS_WORDS = {"OUT": "out", "IR": "on IR", "PUP": "on the PUP list", "SUSPENDED": "suspended",
                 "SUS": "suspended", "NFI": "on the NFI list", "INACTIVE": "inactive"}
+#: The same, for the rest of the spellings a league hands over (ESPN's
+#: "INJURY_RESERVE", Yahoo's "O", "IR-R", "PUP-P", "SUSP") and the desk's own
+#: labels ("PUP list"). Before 2026-12-16 any of these was printed as it
+#: came: "Ja'Marr Chase is injury_reserve: start Tee Higgins".
+_MORE_WORDS = {"O": "out", "INJURY_RESERVE": "on IR", "INJURED_RESERVE": "on IR",
+               "SUSPENSION": "suspended", "SUSP": "suspended", "RESERVE": "on a reserve list"}
+
+
+def _status_words(status) -> str:
+    """A ruled-out status after "is", on any spelling; "out" for one this
+    does not know, rather than the platform's code."""
+    s = str(status or "").strip().upper().replace("-", "_").replace(" ", "_")
+    head = s.split("_")[0]
+    return (STATUS_WORDS.get(s) or _MORE_WORDS.get(s) or STATUS_WORDS.get(head)
+            or _MORE_WORDS.get(head) or "out")
 
 
 def _why_out(wk: dict) -> str:
@@ -51,8 +66,21 @@ def _why_out(wk: dict) -> str:
         return "on a bye"
     st = str(wk.get("status") or "").strip()
     if wk.get("play") == 0 and st:
-        return STATUS_WORDS.get(st.upper(), st.lower())
+        return _status_words(st)
     return ""
+
+
+def _why_unsure(wk: dict) -> str:
+    """Why a starter may not play, after his name: "is questionable", "missed
+    his team's last 2 games", or both. A man the desk counts down for the
+    games he has missed has no listing, and was said to be "listed" before
+    2026-12-16."""
+    st = str(wk.get("status") or "").strip()
+    said = [f"is {({'Q': 'questionable', 'D': 'doubtful'}).get(st.upper(), st.lower())}"] if st else []
+    n = int(wk.get("missed") or 0) if wk.get("absent") else 0
+    if n:
+        said.append("missed his team's last game" if n == 1 else f"missed his team's last {n} games")
+    return " and ".join(said) or "is on the injury report"
 
 
 def _clock(hhmm: str) -> str:
@@ -111,8 +139,7 @@ def build(*, lineup: dict | None = None, h2h: dict | None = None, pickups: dict 
         if s.get("player") and p is not None and 0 < float(p) < 1:
             when = _when(kickoffs, wk.get("team"))
             out.append({"kind": "risk", "tone": "warn",
-                        "title": f"{s['player']} is {str(wk.get('status') or 'listed').lower()}: "
-                                 f"{round(float(p) * 100)}% to play",
+                        "title": f"{s['player']} {_why_unsure(wk)}: {round(float(p) * 100)}% to play",
                         "detail": (f"The game kicks off {when}; " if when else "")
                         + "have a bench player who plays later ready to swap in.",
                         "gain": None, "section": "lineup"})
