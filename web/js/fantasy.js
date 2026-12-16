@@ -4591,6 +4591,9 @@ function renderEspnZone() {
 /* MOVED FROM APP.JS (14 December 2026): the league's fetch and its two panels, which only this page calls, so
    the first visit stays inside its budget (tests/test_the_first_paint_has_a_budget.py). ffNorm, mkt and the
    rest of the section stay in app.js, where other pages read them. */
+/* What a Sleeper username is: server.py's _SLEEPER_OK reads no other. */
+const SLEEPER_NAME = /^[A-Za-z0-9_]{1,40}$/;
+
 async function sleeperGet(path) {
   const r = await fetch("/api/sleeper/" + path);
   const body = await r.json().catch(() => null);
@@ -4617,6 +4620,17 @@ async function renderSleeperZone(d, errMsg) {
   }
   zone.innerHTML = `<p class="loading">Syncing ${escapeHtml(username)}'s Sleeper leagues…</p>`;
   try {
+    /* A NAME THAT CAN NEVER BE LOOKED UP UNLINKS, LIKE ONE SLEEPER DOES NOT
+       KNOW (2026-12-16). server.py reads only letters, numbers and
+       underscores (_SLEEPER_OK), so a display name with a space or an email
+       came back "unsupported sleeper path", and the card below kept it
+       linked and said "reload in a minute" on every visit. */
+    if (!SLEEPER_NAME.test(username)) {
+      const bad = new Error(`“${username}” isn’t a Sleeper username. Those are letters, numbers and `
+                            + "underscores: the name you sign in to Sleeper with, not your email or display name.");
+      bad.noSuchUser = true;
+      throw bad;
+    }
     const user = await sleeperGet(`user/${encodeURIComponent(username)}`);
     if (!user || !user.user_id) {
       const gone = new Error(`No Sleeper user named “${username}”`);
@@ -4629,7 +4643,11 @@ async function renderSleeperZone(d, errMsg) {
       seasonTried -= 1;
       leagues = await sleeperGet(`user/${user.user_id}/leagues/nfl/${seasonTried}`) || [];
     }
-    if (!leagues.length) throw new Error("No NFL leagues found on that account");
+    if (!leagues.length) {
+      const none = new Error(`No NFL league on ${username}’s Sleeper account this season or last.`);
+      none.noLeagues = true;
+      throw none;
+    }
     let leagueId = localStorage.getItem("ff_league");
     if (!leagues.some((l) => l.league_id === leagueId)) leagueId = leagues[0].league_id;
     const [rosters, lgUsers] = await Promise.all([
@@ -4655,6 +4673,17 @@ async function renderSleeperZone(d, errMsg) {
     if (e && e.noSuchUser) {
       localStorage.removeItem("ff_user");
       renderSleeperZone(d, String(e.message || e));
+      return;
+    }
+    /* An account with no league keeps its link, but no reload will find one:
+       it says so, and where to link another (2026-12-16). */
+    if (e && e.noLeagues) {
+      zone.innerHTML = `<div class="card" style="margin-bottom:16px">
+        <div class="card-head"><div><div class="player">No league to sync</div>
+          <div class="subtitle">${escapeHtml(String(e.message || e))} It shows here once you join one,
+            or link another account on the Account page.</div></div>
+          <button class="btn" data-act="toAccount">Account</button></div>
+      </div>`;
       return;
     }
     zone.innerHTML = `<div class="card" style="margin-bottom:16px">

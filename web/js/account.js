@@ -4773,6 +4773,11 @@ function renderFflSleeper(errMsg) {
       const v = (document.getElementById("sleeper-username").value || "").trim();
       if (!v) return renderFflSleeper("Your Sleeper username — the one you "
                                       + "sign in to Sleeper with.");
+      /* Letters, numbers and underscores, as server.py's _SLEEPER_OK reads
+         them: any other name could never be looked up (2026-12-16). */
+      if (!/^[A-Za-z0-9_]{1,40}$/.test(v)) return renderFflSleeper(
+        `“${v}” isn’t a Sleeper username. Those are letters, numbers and underscores: `
+        + "the name you sign in to Sleeper with, not your email or display name.");
       localStorage.setItem("ff_user", v);
       acctTouch("fantasy");
       renderFflSleeper();
