@@ -634,6 +634,50 @@ def test_a_kept_record_the_build_did_not_write_so_is_worked_out_again_and_does_n
             first = now
 
 
+def test_new_code_for_the_days_records_is_worked_out_at_the_first_run_after_the_deploy():
+    """The records are kept for the day, and within it held for up to six hours as the history moves. A change to
+    the code they are worked out by (this build, the crypto engines) waited for the next midnight unless the reading
+    of the history (RECORDS_READ) was changed with it. The code's hash is part of how they are worked out now
+    (`_records_version`): the first run after a deploy that changes it works them out again."""
+    import shutil
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    ids = ["bitcoin"] + [f"c{i:02d}" for i in range(11)]
+    kinds = {cid: "coin" for cid in ids}
+    stores = {cid: {"rows": _rows(700, -0.003 + 0.0006 * i, midnight, vol=0.01, seed=i + 1), "at": midnight + 600}
+              for i, cid in enumerate(ids)}
+
+    def built(now):
+        return [B.record_for(stores, kinds, now)[0]["built_at"], B.tables_for(stores, kinds, now)[1]["built_at"],
+                B.mood_record_for(stores, kinds, now)["built_at"],
+                B.momentum_for(stores, kinds, now)["record"]["built_at"]]
+
+    first = midnight + 9 * 3600
+    saved = B.RECORDS_CODE
+    with _State() as d:
+        try:
+            assert built(first) == [first] * 4 and built(first + 300) == [first] * 4
+            B.RECORDS_CODE = "the next deploy's"
+            assert built(first + 600) == [first + 600] * 4
+            assert built(first + 900) == [first + 600] * 4
+        finally:
+            B.RECORDS_CODE = saved
+        # The hash reads the build and every crypto engine: a change to one, or a new one, changes it.
+        root = d / "code"
+        (root / "engine").mkdir(parents=True)
+        shutil.copy(B.ROOT / "crypto_build.py", root)
+        for path in (B.ROOT / "engine").glob("crypto*.py"):
+            shutil.copy(path, root / "engine")
+        assert B._code_hash(root) == B.RECORDS_CODE
+        with open(root / "engine" / "cryptomood.py", "a") as f:
+            f.write("\n# a change\n")
+        changed = B._code_hash(root)
+        (root / "engine" / "cryptonew.py").write_text("X = 1\n")
+        added = B._code_hash(root)
+        assert len({B.RECORDS_CODE, changed, added}) == 3
+        (root / "engine" / "games.py").write_text("Y = 2\n")             # not a crypto engine: the same
+        assert B._code_hash(root) == added
+
+
 def test_a_candle_store_carries_the_time_its_candles_were_taken():
     """A store's "at" is when its candles were fetched, and a day counts as closed once they were fetched after it
     ended (closed()). Two answers stamped a store after midnight with candles from before it (16 December 2026):

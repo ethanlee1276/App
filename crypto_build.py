@@ -381,9 +381,32 @@ def _history_key(stores: dict, kinds: dict) -> list:
 RECORDS_READ = "settled"
 
 
+def _code_hash(root: Path = ROOT) -> str:
+    """A hash of the code the records are worked out by: this file and the crypto engines (engine/crypto*.py)."""
+    h = hashlib.sha1()
+    for path in [root / "crypto_build.py"] + sorted((root / "engine").glob("crypto*.py")):
+        h.update(path.name.encode() + b"\0")
+        try:
+            h.update(path.read_bytes())
+        except OSError:
+            pass
+    return h.hexdigest()[:12]
+
+
+#: The code the records were worked out by, as this run found it (`_code_hash`).
+RECORDS_CODE = _code_hash()
+
+
+def _records_version() -> str:
+    """How the records are worked out: the reading of the history (RECORDS_READ) and the code (RECORDS_CODE). Part of
+    the key they are kept under and stored with them, so a deploy that changes either is worked out at its first run.
+    A change to a record's code showed at the next midnight unless RECORDS_READ was changed with it."""
+    return f"{RECORDS_READ}:{RECORDS_CODE}"
+
+
 def _daily_key(stores: dict, kinds: dict, now: float) -> str:
-    """The key a once-a-day record is kept under: how it reads the history, the UTC day, the history held."""
-    return hashlib.sha1(json.dumps([RECORDS_READ, _today(now), _history_key(stores, kinds)]).encode()).hexdigest()
+    """The key a once-a-day record is kept under: how it is worked out, the UTC day, the history held."""
+    return hashlib.sha1(json.dumps([_records_version(), _today(now), _history_key(stores, kinds)]).encode()).hexdigest()
 
 
 #: Within a UTC day, the records are worked out again when the history held moves on, at most this often. On the live
@@ -391,8 +414,8 @@ def _daily_key(stores: dict, kinds: dict, now: float) -> str:
 #: worked the four out took 60 to 141 seconds against 33 for one that kept them. What moved the key was the coins
 #: held, not the days: the list had grown from 100 coins to 250 that morning, and the coins only CoinGecko carries
 #: took their first candles two a run (CG_DAILY_BUDGET), each one a coin more in the key; and a coin crossing the
-#: list's last places (about 250th) moves it too. A new UTC day, or a new way of reading the history (RECORDS_READ),
-#: is worked out at once.
+#: list's last places (about 250th) moves it too. A new UTC day, a new way of reading the history (RECORDS_READ),
+#: or new code for them (`_records_version`), is worked out at once.
 RECORDS_EVERY_S = 6 * 3600
 
 #: ... and at once when more than this share of the coins held are new to the kept record. Two a run from the
@@ -412,7 +435,7 @@ def _still_good(old: dict, key: str, now: float, ids) -> bool:
         return False
     if old.get("key") == key:
         return True
-    if old.get("day") != _today(now) or old.get("read") != RECORDS_READ:
+    if old.get("day") != _today(now) or old.get("read") != _records_version():
         return False
     try:
         new = set(ids) - set(old.get("ids") or ())
@@ -424,7 +447,8 @@ def _still_good(old: dict, key: str, now: float, ids) -> bool:
 def _kept(key: str, now: float, ids, **parts) -> dict:
     """A record's file: its key, the UTC day, the reading, the time it was worked out and the coins it was worked
     out over (`_still_good`), its parts."""
-    return dict({"key": key, "day": _today(now), "read": RECORDS_READ, "at": int(now), "ids": sorted(ids)}, **parts)
+    return dict({"key": key, "day": _today(now), "read": _records_version(), "at": int(now), "ids": sorted(ids)},
+                **parts)
 
 
 def record_for(stores: dict, kinds: dict, now: float) -> tuple:
