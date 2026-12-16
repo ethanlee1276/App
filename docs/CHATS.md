@@ -37,6 +37,36 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-17, morning UTC · Reports & crypto · live
+
+- Commits: b9f85247 to cf7abbcd and this entry, on top of the live tip e24c3172 (merged in: the main chat's Pick of
+  the Day push and the Fantasy & CFB chat's value picks; no file of either is touched here). TradingView's Lightweight
+  Charts 5.4.0 is vendored under web/vendor with its licence and notice, and loads only when a chart draws with it
+  (b9f85247). The Markets tab of the Crypto page opens on "Your crypto" (ad006361, 8be45161). Every coin's chart and
+  Compare are TradingView's (f555a1c5), and the Guide says how to move through them (ac96c964). The day and the week
+  are Coinbase's hourly candles where it lists the coin: the builder asks for each listed coin's last 300 hours every
+  half hour, about 23 requests a run (384fed84), and the page draws them (406ba2d6, fea97117). A review of the top
+  found fourteen things; thirteen are fixed (0063ddb8 to 08c86e44) and the fourteenth, the mouse wheel zooming a
+  chart, is how the library works. A review of the coin chart's move to TradingView found seven things, and all seven
+  are fixed (db7c7fcb to 5a260cf8); five more, found on USD Coin's charts and by the full gate, are fixed too
+  (b7c311ce to fb0fa81a). Each change has a test that fails on the code before it. The detail is in
+  docs/AUDIT_2026-12_CHANGES.md ("16 December, evening: the Crypto page opens on the reader's own coins, on
+  TradingView's charts").
+- What a user of the site sees: the Markets tab starts with "Your crypto": the coins typed into this browser and, for
+  a member, the saved wallets, added up to the cent, the move over the span picked (24H, 1W, 1M, 1Y, All), and a chart
+  of that total that drags back through time, then the Crypto and Cash rows. With nothing saved it shows $0.00 and a
+  form to add a coin. The line is today's coins at past prices, and the note under it says so. Each coin's chart now
+  drags back through its whole history with the dates along the bottom, zooms with a pinch, the wheel or the dates,
+  and has "Latest →" to come back; Volume, RSI and MACD sit in panes of their own. 1D and 1W are candles an hour each
+  for the coins Coinbase lists; for the rest, CoinGecko's line, which now reads its price under the pointer. A dollar
+  coin's axis and readout read 0.9996, not 1. The hourly charts follow the time zone picked in Settings, as every
+  other time on the site does. TradingView is credited in each chart's corner and at the foot of the page.
+- For the owner on the box: nothing to run. The site restarts once to pick this up. The crypto build asks Coinbase for
+  about 23 more requests a run (its hourly candles), inside a 30-second budget; data/crypto/hourly/ is new.
+- Another chat's area: none. The files: web/js/crypto.js, web/css/crypto.css, web/js/visuals.js, web/vendor,
+  crypto_build.py, engine/sources/coins.py, their tests, and one line in engine/maintenance.py's list of prunable
+  caches (cb_hourly_, beside cb_daily_).
+
 ### 2026-12-16, evening UTC (second push) · Fantasy & CFB · live
 
 - Commits: a9176d08 (the box read grades our own chance, leaves football out and dates NFL weeks by their days),
