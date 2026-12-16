@@ -272,6 +272,56 @@ def test_the_altcoin_season_index_is_the_lists_own_coins_against_bitcoin():
 
 
 
+def test_a_day_counts_as_closed_once_its_candles_were_fetched_after_it_ended():
+    """A store fetched at 23:30 holds that day's candle as it stood at 23:30. The first run after midnight used to
+    take it as the close: most coins' day-D board, outlook and report — and the day's line in the live log — read a
+    price from before the day ended, and were never worked out again that day (16 December 2026). Now a coin's day
+    is closed for it only once its candles were fetched after the day ended, and a coin whose close lands before
+    Bitcoin's waits for Bitcoin's, so its outlook still reads the market's trend that day."""
+    now = 1_765_000_000 - 1_765_000_000 % DAY + 15 * 3600
+    today = now - now % DAY
+    late = today + DAY - 1800                                # 23:30, the day still being made
+    coins = [{"id": "bitcoin", "sym": "BTC", "name": "Bitcoin"}, {"id": "ethereum", "sym": "ETH", "name": "Ethereum"}]
+    kinds = {"bitcoin": "coin", "ethereum": "coin"}
+    full = {"bitcoin": _rows(701, 0.001, today + DAY), "ethereum": _rows(701, -0.001, today + DAY, seed=2)}
+    # At 23:30: every day to yesterday closed, and today's candle 2% short of where it will close.
+    at_2330 = {cid: [list(r) for r in rows] for cid, rows in full.items()}
+    for rows in at_2330.values():
+        rows[-1][4] = rows[-1][4] / 1.02
+    stores = {cid: {"rows": rows, "at": late} for cid, rows in at_2330.items()}
+    with _State():
+        tables, rec = B.tables_for(stores, kinds, now)
+        market = {"fng": {"value": 40, "label": "Fear"}}
+        parts = B.daily_parts(coins, stores, kinds, {}, tables, rec, market, late)
+        assert parts["ethereum"]["day"] == today - DAY
+        state = {}
+        B.log_and_grade(parts, stores, late, state)
+        # Ten past midnight, nothing fetched since 23:30: the coins stay on yesterday, nothing is logged for today.
+        after = today + DAY + 600
+        assert B.daily_parts(coins, stores, kinds, {}, tables, rec, market, after) == parts
+        assert B.closed(stores["ethereum"], after)[-1][0] == today - DAY
+        B.log_and_grade(parts, stores, after, state)
+        assert state["logged_t"] == {"bitcoin": today - DAY, "ethereum": today - DAY}
+        # Ethereum's candles come in at 00:20, Bitcoin's not yet: Ethereum waits for Bitcoin's close.
+        stores["ethereum"] = {"rows": full["ethereum"], "at": today + DAY + 1200}
+        parts2 = B.daily_parts(coins, stores, kinds, {}, tables, rec, market, today + DAY + 1200)
+        assert parts2["ethereum"]["day"] == today - DAY
+        # Bitcoin's come in at 00:25: both move to the day just ended, on its real close, with an outlook each.
+        stores["bitcoin"] = {"rows": full["bitcoin"], "at": today + DAY + 1500}
+        parts3 = B.daily_parts(coins, stores, kinds, {}, tables, rec, market, today + DAY + 1500)
+        for cid in ("bitcoin", "ethereum"):
+            assert parts3[cid]["day"] == today, cid
+            assert parts3[cid]["outlook"]["price"] == full[cid][-1][4], cid
+        B.log_and_grade(parts3, stores, today + DAY + 1500, state)
+        log = [json.loads(x) for x in (B.STATE_DIR / "outlook_log.jsonl").read_text().splitlines()]
+        today_lines = [ln for ln in log if ln["t"] == today]
+        assert sorted(ln["c"] for ln in today_lines) == ["bitcoin", "ethereum"]
+        assert {ln["c"]: ln["x"] for ln in today_lines} == {cid: full[cid][-1][4] for cid in full}
+        # A store written before the stamp (no "at") is read by the clock, as it always was.
+        assert B.closed({"rows": full["bitcoin"]}, today + DAY + 60)[-1][0] == today
+        assert B.closed(None, now) == []
+
+
 def test_an_outlook_is_logged_and_graded_once_however_the_run_ends():
     """The day's outlooks are appended before the state that says so is saved, at the end of the run. A run stopped
     in between (the launcher's 280-second limit, a feed that throws later on) or a second build alongside found the

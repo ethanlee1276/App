@@ -262,7 +262,7 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             continue
         old = _load(_store_path(cid), {}).get("rows") or [] if meta[cid].get("source") == "coinbase" else []
         merged = _merge(old, rows)
-        _write(_store_path(cid), {"source": "coinbase", "product": product, "rows": merged})
+        _write(_store_path(cid), {"source": "coinbase", "product": product, "rows": merged, "at": now})
         meta[cid].update({"at": now, "source": "coinbase", "full_page": len(rows) >= C.CB_MAX - 1})
     # Older pages, once per coin: a coin whose first page was full may have more behind it.
     deep = 0
@@ -306,7 +306,7 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             meta[cid]["at"] = now - CG_DAILY_EVERY_S / 2
             continue
         if rows:
-            _write(_store_path(cid), {"source": "coingecko", "product": None, "rows": rows[-KEEP_DAYS:]})
+            _write(_store_path(cid), {"source": "coingecko", "product": None, "rows": rows[-KEEP_DAYS:], "at": now})
             meta[cid].update({"at": now, "source": "coingecko", "full_page": False})
     if cg_errors:
         errors["coingecko_daily"] = dict(list(cg_errors.items())[:8])
@@ -321,6 +321,16 @@ def complete(rows: list, now: float) -> list:
     """The days that are over: today's candle is still being made, and the read and its record use closes only."""
     today = _today(now)
     return [r for r in rows if r[0] < today]
+
+
+def closed(store: dict | None, now: float) -> list:
+    """A coin's days that are over AS ITS CANDLES KNOW THEM: a day counts once the candles were fetched after it
+    ended (the store's "at", stamped by refresh_candles). A store fetched at 23:30 holds that day's candle as it stood
+    at 23:30, and the clock passing midnight does not make it the close. Until the coin's first fetch after midnight
+    its report stays on the day before, then reads the real close — within the hour for a Coinbase coin, within
+    CG_DAILY_EVERY_S for a CoinGecko one. A store from before the stamp (no "at") is read by the clock, as it was."""
+    store = store or {}
+    return complete(store.get("rows") or [], min(now, float(store.get("at") or now)))
 
 
 # --- the read's record, worked out once a day ----------------------------------------------------------------------
@@ -458,11 +468,16 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
     runs. The report remembers yesterday's when the days follow on, so it can say what moved."""
     path = STATE_DIR / "parts.json"
     parts = _load(path, {})
-    btc = complete((stores.get("bitcoin") or {}).get("rows") or [], now)
+    btc = closed(stores.get("bitcoin"), now)
     regime = O.regime_by_day(btc) if tables is not None else {}
     due = []
     for c in coins:
-        rows = complete((stores.get(c["id"]) or {}).get("rows") or [], now)
+        rows = closed(stores.get(c["id"]), now)
+        # A coin whose close landed before Bitcoin's waits for it, a run or a few: its outlook reads the market's
+        # trend that day, and a day worked out without it would keep no outlook until the next day. Only a day
+        # behind: a Bitcoin store stuck for days does not hold every coin back with it.
+        if btc and rows and rows[-1][0] - btc[-1][0] == C.DAY:
+            rows = rows[:-1]
         held = parts.get(c["id"]) or {}
         # Due on a new day, and when older history has come in since (a backfilled page): the 200-week average and
         # the cycles need the whole history, and a coin's first day would otherwise wait a day for them.
@@ -564,8 +579,7 @@ def log_and_grade(parts: dict, stores: dict, now: float, state: dict) -> dict:
         if key not in seen:
             seen.add(key)
             once.append(ln)
-    closes = {cid: {int(r[0]) // C.DAY: r[4] for r in complete(s.get("rows") or [], now)}
-              for cid, s in stores.items()}
+    closes = {cid: {int(r[0]) // C.DAY: r[4] for r in closed(s, now)} for cid, s in stores.items()}
     live = O.live_record(once, closes)
     live["logged"] = len(once)
     state["live_day"], state["live_record"] = today, live
@@ -918,7 +932,7 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
     prices = {c["sym"]: c["price"] for c in coins if c.get("price")}
     kinds, reads = {}, {}
     for c in coins:
-        rows = complete((stores.get(c["id"]) or {}).get("rows") or [], now)
+        rows = closed(stores.get(c["id"]), now)
         kinds[c["id"]] = R.kind_of(c["sym"], c["name"], c.get("price"), prices, rows[-READ_DAYS:] or None)
         if kinds[c["id"]] == "coin" and rows:
             r = R.read(rows[-READ_DAYS:])
