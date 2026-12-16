@@ -1,0 +1,120 @@
+# The NFL, college football and NHL game reports: what their picks did, and what changes
+
+Fantasy & CFB chat, 16 December 2026. The owner asked this chat to make the NFL, college football and hockey game
+reports better: "if you want to bet just one certain game, it feels like they do bad compared to ... the same game
+parlays, X's ... focus more on making those reports better ... find better data sources if you have to, or better ways
+of using our tools, or making and inventing new tools".
+
+Every number below comes from the public record, downloaded on 16 December 2026 at 14:12Z: `/api/record/receipts.csv`
+(every settled pick of every book), `/data/record.json` and `/api/report_record?league=nfl|cfb|nhl`. A pick counts at
+one flat stake ("a bet" below), its ROI with one standard error (se). A slice under 30 picks is an anecdote.
+
+## 1. The report's picks, bet alone
+
+| League | Window | Picks | Won-lost | A bet | Our chance under the price's break-even |
+|---|---|---|---|---|---|
+| NFL | 12 Nov - 14 Dec | 329 | 213-116 | +0.1% (se 4.1) | 294 of 329 |
+| College football | 17 Nov - 15 Dec | 529 | 305-224 | -5.8% (se 3.6) | 472 of 529 |
+| NHL | 16 Nov - 15 Dec | 1,146 | 773-373 | -0.0% (se 2.1) | 721 of 1,146 (at or under) |
+
+Why they cannot win much: since 3 December, at the owner's request, a game's picks are exactly its parlays' legs
+(gamereport.PICKS_ARE_LEGS). A parlay needs its likeliest legs, so the picks are mostly alternate lines priced -180 to
+-250 (the NFL's mean price -178, hockey's median -220). At those prices a single needs 61-68% to break even, and our
+own chance said less than that on 89% of the NFL's and college's picks and 63% of hockey's. The card ranks picks by
+tier, the matchup and our chance; nothing on it compares our chance with the price (gamereport._card_rows;
+CARD_PRICE_GATE -250 is its only price rule).
+
+The record's line CLV for these picks (NFL +5.8, college +8.4, NHL +0.33 line points) mostly measures the alternate
+line against the main closing line, not the market moving our way: every NFL passing-yards pick sat 7 to 44 yards
+under the main line, and no NHL pick ever "lost" to the close. The process grade that reads that CLV
+(ledger.process_grade) rates every ladder rung "good" for the same reason. That is the Record's to fix, and is left to
+the Reports & crypto chat.
+
+## 2. The parlays
+
+The Record grades each game ticket at our take price, our own fair price plus 5% (gameparlays.TAKE_EDGE), and that
+price sat above the legs' book prices multiplied on almost every ticket (NFL 286 of 291 three- and two-leg tickets,
+college 504 of 518, NHL 459 of 607 three-leg). At the legs' own prices:
+
+| League | Kind | Tickets | At our take price | At the legs' prices | After a book's smallest same-game cut |
+|---|---|---|---|---|---|
+| NFL | three + two legs | 291 | +58.0u (+19.9%) | -8.5u (-2.9%) | -30.2u (-10.4%) |
+| NFL | scorer pairs | 160 | +33.2u | +18.1u (+11.3%) | +11.0u (+6.9%) |
+| College | all game tickets | 518 | +89.9u (+17.4%) | -68.9u (-13.3%) | -95.1u (-18.4%) |
+| NHL | three legs | 607 | +130.4u (+21.5%) | +80.3u (+13.2%) | -1.3u (-0.2%) |
+| NHL | scorer pairs | 593 | +68.0u | -93.9u (-15.8%) | -113.9u |
+
+No feed we read carries a real same-game price, so the true payout sits somewhere in that band. The Reports & crypto
+chat is putting the record at the books' prices (engine/parlayledger.at_book, switched off on its branch); the tickets
+themselves are unchanged here.
+
+## 3. What does win: the Edge book's picks
+
+The Edge book ('main') posts props priced near even money, taken because our number beats the line:
+
+| League | Picks | Won-lost | A bet | In the reports' weeks | Unders | Overs |
+|---|---|---|---|---|---|---|
+| NFL | 801 (season) | 419-382 | +4.8% (se 3.6) | 242: +11.5% | 470: +6.9% | 331: +1.9% |
+| College football | 301 | 171-130 | +8.7% (se 5.5) | 191: +12.1% | 174: +19.4% | 127: -5.9% |
+| NBA, for comparison | 585 | 297-288 | +5.7% (se 4.3) | | 346: +10.3% | 239: -1.0% |
+
+(MLB's Edge book lost, 984 picks at -5.2%, so this is no law of nature; hockey has no Edge book on the record, its
+Edge picks go on paper, ledger.PAPER_SPORTS.) The reports carried 7 of the NFL's Edge picks and 14 of college's. Each
+NFL pick's game was read off the season's box scores (data/history.db, all 801 matched): the season's 193 games had 1
+to 12 Edge picks each. Kept to the two with the most edge (our chance less the price's break-even) a game: 364 picks,
+191-173, +6.8% a bet (se 5.4); in the reports' weeks 135, 74-61, +11.9%. College football averaged 1.3 a game.
+
+### The value picks (engine/valuepick, built 16 December, switched off)
+
+Each NFL and college football report names its game's Edge picks as its value picks, under its picks and apart from
+them: the recommendations the journal files in the Edge book itself (`valuepick.book_of` applies the journal's own
+rules: the stake rule, the price cap, a benched market, the shared-side bench, the record's hold), at most two a game,
+the most edge first, never on a player the card seats. They are never a parlay's leg (the card the tickets are built
+from never carries one), and the record files them in the report book under their own label, "Value pick", so the
+Record shows them beside the legs. It changes which bets post, so it waits for the owner's yes: `QB_VALUE_PICK=on`.
+Tests: tests/test_a_report_names_its_games_value_picks.py.
+
+## 4. Hockey: the Red-priced picks
+
+Hockey's picks carry a price grade (engine/pricegrade): Red where the price's break-even sits more than 2 points over
+our chance. Red picks lost in every sample there is:
+
+| Sample | Red | Green and Yellow |
+|---|---|---|
+| The report's picks, 16 Nov - 15 Dec | 380, -4.6% (se 3.7) | 766, +2.3% |
+| One copy of each pick across the report, parlay-leg, Most Likely, board, near-miss and over/under books | 2,857, -3.6% (se 1.6): October -3.4%, November -1.0%, December -6.5% | Green 3,280, -0.3%; Yellow 1,787, -1.6% |
+| pricegrade's own read to 20 November | 744, -2.6% | |
+| The parlay-leg book (every ticket's legs as singles, goal scorers among them) | 1,073, -1.4% (se 3.3) | Green 699, -0.5%; Yellow 642, -3.8% |
+
+The Red picks' loss sits at -181 to -250 (report: 308, -7.0%). The parlay-leg book shows no clean split (its Yellow
+legs did worse than its Red), so the case is the singles', not yet the tickets'. Since the picks are the parlays'
+legs, keeping Red legs off the hockey tickets changes the tickets too; it is the next change to build switched off and
+replay before asking the owner.
+
+## 5. College football: the price band
+
+Props priced -181 to -250 lost in every college book all season (board 670, -8.2% se 2.7; Most Likely 494, -7.0%;
+parlay legs 226, -8.5%; the report 192, -13.2%), and touchdown scorers at -180 to +100 lost on the report (90,
+-16.6%), as did the board's at -130 to +100 (173, -13.9%). Since 3 December the college picks are the parlays' legs
+and carry no touchdowns, but 84% and 71% of the picks in the two December weeks were priced shorter than -180. Only
+the bowls and the playoff remain this season, so any rule here is measured on few games; it waits for the hockey
+change.
+
+## 6. Data the reports lack (measured on the fact checks)
+
+- College football: the simulation's pick is graded on 2 of 151 games and the injury report on 8 of 151 (NFL 72 of
+  72 each). The box reads the conferences' availability reports (engine/cfbavailread, laid over ESPN's college
+  injuries by engine/sources/cfbavail); why so few college games get graded is not found yet.
+- NHL: the injury report was right on 1,447 of 1,630 players and missed 155 regulars; the winner call is right 61.6%
+  (133 of 216) and is never bet.
+- The receipts carry no game, no closing price and no de-vigged fair price, so a pick's game, its price CLV and the
+  book's margin on it cannot be measured from the public record. The Edge replay above maps each NFL pick to its
+  game through the box scores; college's cannot be mapped offline.
+
+## 7. What was tried and did not hold
+
+- Keeping only picks whose chance beats the price: NFL +10.1% on 35, but the same rule lost in other books (board
+  -6.0% on 773, parlay legs -21.9% on 122); college reversed after its first week (+10.4% on 26, then -16.6% on 30);
+  our college chances forecast no better than the price (Brier 0.2393 against the de-vigged price's 0.2391).
+- Dropping a league's losing markets: the NFL's November losers won in December (receptions overs went from -12.6%
+  to +11.0% across every book), so the rule cost 0.48u out of sample.

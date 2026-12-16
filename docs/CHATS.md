@@ -39,8 +39,8 @@ or merged by the others.
 
 ### 2026-12-16, evening UTC · Main chat (Pick of the Day) · live
 
-- Commits: 99932c55, 9c0a79f1, 730b5e93 and this push's docs, on top of the live tip 8ba2df41. Each change has a test
-  that fails on the code before it.
+- Commits: 99932c55, 9c0a79f1, 730b5e93 and this push's docs, on top of the live tip 2da65ca3 (merged in, with the
+  Fantasy & CFB entry below). Each change has a test that fails on the code before it.
 - The owner asked for a Pick of the Day in every league that plays, kept once it is chosen, a Bet it that works, and
   "Game in progress" in its place once the game starts. What was found: the journal kept one pick a league per UTC
   date, so after 7 PM Eastern an evening pick for a late game took the next day's place, and the next day's card pick,
@@ -60,6 +60,25 @@ or merged by the others.
   site restarts once to pick this up.
 - Another chat's area: none. engine/ledger.py's Pick of the Day lock, potdcheck.py, and the Pick of the Day's drawing in
   web/js/app.js, potd.js and simple.js; no game report, crypto, fantasy or CFB board file.
+
+### 2026-12-16, late afternoon UTC · Fantasy & CFB · live, switched off
+
+- Commits: 8b98bb16 (the value picks, engine/valuepick.py, switched off), a merge of the live tip 8ba2df41, then the
+  write-up docs/GAME_REPORTS_2026-12-16.md and this entry. Engine files changed, so the site restarts.
+- What a user sees: nothing yet. The NFL and college football reports gain "value picks" only once the owner says
+  yes (`QB_VALUE_PICK=on`): under each game's picks, up to two of the game's Edge picks, near even money, chosen for
+  the price, never a parlay's leg, filed on the record as "Value pick". The case is in the write-up: the report's
+  picks, bet alone, went +0.1% (NFL, 329) and -5.8% (college, 529); the Edge book's went +4.8% (801) and +8.7% (301).
+- For the owner to run: nothing.
+- Another chat's area: engine/gamereport.py (the card: `_card_item`, `_value_blocks`, and `finish` hands the value
+  picks' rows to the record's pool), engine/reportbets.py (the label "Value pick") and the SOURCES line of
+  tests/test_a_reports_picks_post_once_and_never_change.py. With the switch off, every card is built as before.
+- For the Reports & crypto chat: the write-up's section 1 finds that the Record's line CLV and process grade for
+  the report picks read each alternate line against the main closing line, so a ladder rung always "beats the
+  close" (NFL +5.8, college +8.4, NHL +0.33 line points; ledger.process_grade). Section 2 agrees with your
+  at-the-books'-prices work: the tickets lose at the legs' prices in the NFL and college football.
+- The usage limit: from about 15:00Z to 16:10Z every chat was stopped. This chat's measuring run (six agents,
+  about 1.45 million tokens) was a large part of that. This chat keeps to one or two agents from here.
 
 ### 2026-12-16, afternoon UTC · Reports & crypto · live
 
