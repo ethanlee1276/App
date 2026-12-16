@@ -45,10 +45,12 @@ and a zero real stake so the account does not move.
 from __future__ import annotations
 
 import datetime
+import itertools
 import json
 import math
 import re
 import sqlite3
+from collections import Counter
 from pathlib import Path
 
 from .db import column_exists_or_raise
@@ -1022,6 +1024,30 @@ def _label_games(label) -> list:
     return [g.strip() for g in _SGPX_HEAD.sub("", str(label or "")).split(",") if "@" in g]
 
 
+#: The most ways of placing an SGPX ticket's legs that `_placements` tries. A real ticket has at most eight (three
+#: legs over two games, none placed); past this the label's count alone decides.
+_PLACEMENTS_MOST = 4096
+
+
+def _placements(g: int, fixed: dict, n: int) -> list:
+    """Every way to put a ticket's ``n`` legs in its label's ``g`` games that its legs' clubs allow, each a tuple of
+    a game's index for each leg: a leg of ``fixed`` ({leg: game's index}) where its club puts it, the others in any
+    game, each game holding one leg to _SGPX_MOST_A_GAME and none of them left out (the only tickets engine/sgpx
+    builds). [] where none fits (the clubs and the label disagree), or where there are more than _PLACEMENTS_MOST
+    to try."""
+    free = [i for i in range(n) if i not in fixed]
+    if g < 1 or g ** len(free) > _PLACEMENTS_MOST:
+        return []
+    out = []
+    for assign in itertools.product(range(g), repeat=len(free)):
+        place = dict(fixed)
+        place.update(zip(free, assign))
+        held = Counter(place.values())
+        if len(held) == g and max(held.values()) <= _SGPX_MOST_A_GAME:
+            out.append(tuple(place[i] for i in range(n)))
+    return out
+
+
 def _leg_game(label, team) -> str | None:
     """The game of a ticket's ``label`` whose two clubs include the leg's ``team``: a game's tickets name one game
     ("WSH@DAL"), an SGPX ticket several ("SGPX NYI@UTA, WSH@DAL"). None where ``team`` is empty or in none of them.
@@ -1072,7 +1098,14 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
     name more than one book (``mixed_books``) was never on offer at that product anywhere, since one book prices the
     whole ticket, so its ``at_legs`` is the shopped best and no book's price. Each cell counts its own (``mixed``,
     16 December, later): a ``playable`` ticket among them was on offer at the take price only leg by leg, each leg
-    at its best book, and the card says how many."""
+    at its best book, and the card says how many.
+
+    THE CLUBS AND THE LABEL TOGETHER (16 December 2026, 15:00Z). Where the label's count decides, the legs its clubs
+    do place still count: the pairs are taken over every placement of the legs the clubs and the label both allow
+    (`_placements`), the smallest cut on the fewest among the legs that stood and the largest on the most. The count
+    alone was off at one end on a three-leg ticket over two games with one leg unplaced and one void (a review: the
+    clubs settled the answer in 30 of that shape's 54 cases, and the count missed it in all 30). Where no placement
+    fits, the count alone, as before."""
     mine: dict = {}
     for l in legs:
         mine.setdefault(l["parlay_id"], []).append(l)
@@ -1096,7 +1129,7 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
         mixed += mixes
         # The pieces a book cuts as same-game parlays: a game's ticket is one; an SGPX ticket's legs of one game
         # are one each (`_leg_game`), and a leg whose game is not known stands alone.
-        named = 0
+        named, options = 0, []
         if same_game:
             pieces = [range(len(ls))]
         else:
@@ -1105,18 +1138,27 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
                 games.setdefault(_leg_game(_col(t, "grade"), _col(l, "team")) or i, []).append(i)
             pieces = list(games.values())
             # A leg its club cannot place (no club, or one the label does not name): the label still says how many of
-            # the ticket's legs share a game, n legs over g games being n - g pairs (_SGPX_MOST_A_GAME), so the count
-            # decides and not the clubs. Where a leg voided it is not known which pair it left: the smallest cut takes
-            # the fewest pairs the legs that stood can hold, the largest the most.
+            # the ticket's legs share a game, n legs over g games being n - g pairs (_SGPX_MOST_A_GAME), and the clubs
+            # say where the placed legs are. The pairs among the legs that stood are counted over every placement both
+            # allow (`_placements`): the smallest cut takes the fewest, the largest the most. Where no placement fits,
+            # the count alone: the fewest pairs the legs that stood can hold, and the most.
             if any(isinstance(k, int) for k in games):
-                g = len(_label_games(_col(t, "grade")))
+                names = _label_games(_col(t, "grade"))
+                g = len(names)
                 named = g if g and g <= len(ls) <= _SGPX_MOST_A_GAME * g else 0
+                if named:
+                    options = _placements(g, {i: names.index(k) for k, at in games.items()
+                                              if not isinstance(k, int) and k in names for i in at}, len(ls))
 
         def kept(among, worst: bool = False) -> float:
             """What a book pays of the legs' product: each piece less its same-game cut on its legs among ``among``."""
             if named:
-                n = sum(1 for i in range(len(ls)) if i in among)
-                pairs = min(len(ls) - named, n // 2) if worst else max(0, n - named)
+                if options:
+                    held = [sum(1 for k in Counter(pl[i] for i in among).values() if k > 1) for pl in options]
+                    pairs = max(held) if worst else min(held)
+                else:
+                    n = sum(1 for i in range(len(ls)) if i in among)
+                    pairs = min(len(ls) - named, n // 2) if worst else max(0, n - named)
                 return (1.0 - _sgp_cut(2, worst=worst)) ** pairs
             return math.prod(1.0 - _sgp_cut(sum(1 for i in p if i in among), worst=worst) for p in pieces)
 
