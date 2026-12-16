@@ -624,6 +624,7 @@ def test_the_live_record_is_graded_once_a_day_and_at_most_hourly_as_lines_come_i
         assert B._read_tail(path, len(text.encode())) == B._read_log(path) != []
         assert B._read_tail(B.STATE_DIR / "none.jsonl") == []
 
+
 def test_a_line_a_stopped_run_appended_is_counted_within_the_hour():
     """A run stopped after appending its lines and before saving its state (the launcher's 280-second limit) leaves
     the lines in the log and the state as it was. The next run finds the same outlooks fresh and their lines already
@@ -651,6 +652,40 @@ def test_a_line_a_stopped_run_appended_is_counted_within_the_hour():
         later = B.log_and_grade(parts, stores, now + 3900, state)      # 16:05, an hour after the last grading
         assert later["logged"] == 2 and not state.get("live_dirty")
 
+
+def test_an_answer_from_coingecko_with_no_prices_waits_six_hours_and_leaves_the_others_their_turn():
+    """A coin drawn from CoinGecko is asked for every twelve hours, two coins a run, the stalest first. An answer
+    with no prices in it left the coin's stamp as it was (16 December 2026): the coin stayed the stalest due and was
+    asked again at every run, every five minutes, taking one of the run's two asks. It is handled as Coinbase's empty
+    answer is: the store stays as it was, and the coin is asked again in six hours."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    now = midnight + 10 * 3600
+
+    def chart(cid):
+        if cid == "empty":
+            return {"prices": [], "total_volumes": []}
+        pts = [[(midnight - (40 - i) * DAY) * 1000, 10.0 + i] for i in range(40)]
+        return {"prices": pts, "total_volumes": [[p[0], 1e6] for p in pts]}
+
+    with _State():
+        kept = _rows(60, 0.001, midnight - 2 * DAY)
+        B._write(B._store_path("empty"), {"source": "coingecko", "product": None, "rows": kept, "at": now - 2 * DAY})
+        coins = [{"id": cid, "sym": cid.upper(), "name": cid} for cid in ("empty", "one", "two", "three")]
+        state = {"products": {}, "candles": {"empty": {"at": now - 2 * DAY, "source": "coingecko"},
+                                             "one": {"at": now - DAY}, "two": {"at": now - DAY + 60},
+                                             "three": {"at": now - DAY + 120}}}
+        asked, errors = [], {}
+        fetch = lambda cid: (asked.append(cid), chart(cid))[1]       # noqa: E731
+        got = B.refresh_candles(coins, state, errors, now, fetch_cg=fetch)
+        assert asked == ["empty", "one"], asked
+        assert got["empty"]["rows"] == kept and got["empty"]["at"] == now - 2 * DAY
+        assert state["candles"]["empty"]["at"] == now - B.CG_DAILY_EVERY_S / 2
+        assert errors["coingecko_daily"] == {"empty": "no prices in the answer"}
+        # The next runs ask for the others; the empty coin waits its six hours.
+        B.refresh_candles(coins, state, {}, now + 300, fetch_cg=fetch)
+        assert asked == ["empty", "one", "two", "three"], asked
+        B.refresh_candles(coins, state, {}, now + B.CG_DAILY_EVERY_S / 2 + 60, fetch_cg=fetch)
+        assert asked == ["empty", "one", "two", "three", "empty"], asked
 
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]

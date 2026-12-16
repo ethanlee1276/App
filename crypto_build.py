@@ -314,9 +314,15 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             cg_errors[cid] = str(exc)[:160]
             meta[cid]["at"] = now - CG_DAILY_EVERY_S / 2
             continue
-        if rows:
-            _write(_store_path(cid), {"source": "coingecko", "product": None, "rows": rows[-KEEP_DAYS:], "at": now})
-            meta[cid].update({"at": now, "source": "coingecko", "full_page": False})
+        if not rows:
+            # An answer with no prices in it, as Coinbase's with no candles: the store stays as it was, and the coin is
+            # asked again in six hours. Left stale, it was the stalest coin due at every run after, and took one of
+            # the run's two asks every five minutes.
+            cg_errors[cid] = "no prices in the answer"
+            meta[cid]["at"] = now - CG_DAILY_EVERY_S / 2
+            continue
+        _write(_store_path(cid), {"source": "coingecko", "product": None, "rows": rows[-KEEP_DAYS:], "at": now})
+        meta[cid].update({"at": now, "source": "coingecko", "full_page": False})
     if cg_errors:
         errors["coingecko_daily"] = dict(list(cg_errors.items())[:8])
     for c in coins:
