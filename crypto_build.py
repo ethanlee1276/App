@@ -1464,7 +1464,13 @@ def write_files(board: dict, out: Path) -> dict:
         # store's newest day or length moved) or the line is more than an hour old — not every five minutes.
         same_days = (prev.get("daily") or [[None]])[-1] == (doc["daily"] or [[None]])[-1] and \
             len(prev.get("daily") or []) == len(doc["daily"])
-        if same_days and int(doc["updated"]) - int(prev.get("updated") or 0) < 3600:
+        # The hourly candles are asked for every HOURLY_EVERY_S, twice as often as the days: a fetch goes out in the
+        # run that made it, and a store gone stale (refresh_hourly ships none after HOURLY_STALE_S) leaves the file
+        # in the run that found it so. Waiting for the days, half the fetches never reached the page and the day's
+        # candles read up to 95 minutes old; a stale store's stayed up to four hours (the review, 16 December 2026).
+        same_hours = prev.get("hourly_at") == doc.get("hourly_at") and \
+            len(prev.get("hourly") or []) == len(doc.get("hourly") or [])
+        if same_days and same_hours and int(doc["updated"]) - int(prev.get("updated") or 0) < 3600:
             continue
         wrote += _write(coin_dir / f"{cid}.json", doc)
     keep = set(files)

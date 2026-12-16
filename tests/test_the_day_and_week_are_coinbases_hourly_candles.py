@@ -11,7 +11,9 @@ inventing them, which the page never does. What is held here, offline:
   * a refusal is asked again in a quarter of an hour; an hour that disagrees with the list's price is kept out;
   * the store keeps two weeks, the newest answer winning an hour both hold; a market changed starts afresh;
   * a store older than HOURLY_STALE_S, or another market's, ships nothing (the page then draws CoinGecko's line);
-  * one build ships the hourly candles in a Coinbase coin's file and none in a CoinGecko coin's.
+  * one build ships the hourly candles in a Coinbase coin's file and none in a CoinGecko coin's;
+  * each hourly answer reaches the coin's file in the run that fetched it, and a store gone stale leaves the file in
+    the run that finds it so, though the days have not moved and the file is not an hour old.
 """
 
 from __future__ import annotations
@@ -276,6 +278,72 @@ def test_one_build_ships_a_coinbase_coins_hours_and_none_for_a_coingecko_coin():
     assert all(len(r) == 6 and None not in r[:5] for r in btc["hourly"])
     assert bnb["hourly"] == [] and bnb["hourly_at"] is None
     assert quiet["_files"]["bitcoin"]["hourly"] == [] and "coinbase_hourly" not in board["errors"], board["errors"]
+
+
+def test_each_hourly_answer_reaches_the_file_in_its_own_run_and_a_stale_store_leaves_it_in_its_own():
+    """A coin's file was rewritten only when its days moved or it was an hour old. The hours are asked for twice as
+    often as the days, so an answer that came between two daily fetches waited for the next one (the day's candles up
+    to 95 minutes old, half the answers never shown), and a store gone stale stayed on the page up to four hours (the
+    review, 16 December 2026). The days here never move, so only the hours can have a file written inside the hour."""
+    import crypto_build as B
+    from engine.sources.fetch import DataUnavailable
+    days = 400
+    t0 = NOW - NOW % DAY - days * DAY
+    btc_days = []
+    for i in range(days + 1):
+        c = 30000.0 + 10.0 * i
+        btc_days.append([t0 + i * DAY, c - 5.0, c + 1.0, c - 6.0, c, 1e6])
+    btc_price = btc_days[-1][4]
+
+    def fetch_cb(product, start=None, end=None):
+        rows = [r for r in btc_days if start <= r[0] <= end] if start is not None else btc_days[-300:]
+        return _cb_answer(rows)
+
+    answers = []                                  # Coinbase's hourly answers, in turn; none left, it refuses
+
+    def fetch_cbh(product):
+        if not answers:
+            raise DataUnavailable("502")
+        return _cb_answer(answers.pop(0))
+
+    coins = C.parse_markets([{
+        "id": "bitcoin", "symbol": "btc", "name": "Bitcoin", "current_price": btc_price, "market_cap_rank": 1,
+        "market_cap": btc_price * 1e6, "total_volume": btc_price * 1e5,
+        "image": "https://coin-images.coingecko.com/coins/images/1/large/bitcoin.png?1696501400",
+        "last_updated": "2026-12-15T15:00:00.000Z",
+        "sparkline_in_7d": {"price": [btc_price * (1 + 0.001 * i) for i in range(168)]}}])
+    side = {"global": {}, "trending": [], "fng": [], "news": []}
+    first = _hours(300, end=NOW, start=btc_price - 0.5 * 299)
+    again = [r[:] for r in first]
+    again[-1][4] += 0.5                           # the hour running, half an hour further on
+    again[-1][2] = max(again[-1][2], again[-1][4])
+    answers[:] = [first, again]
+    with tempfile.TemporaryDirectory() as d, _Dirs(B, Path(d)):
+        B.STATE_PATH.write_text(json.dumps({"products": {"BTC": "BTC-USD"}, "products_at": NOW}))
+        out = Path(d) / "web" / "data" / "crypto.json"
+
+        def run(at):
+            board = B.build(now=at, list_rows=coins, side=side, fetch_cb=fetch_cb, fetch_cg=lambda cid: {},
+                            fetch_cbh=fetch_cbh)
+            wrote = B.write_files(board, out)["coin_files_written"]
+            return wrote, json.loads((out.parent / "crypto" / "bitcoin.json").read_text())
+
+        wrote, f = run(NOW)
+        assert wrote == 1 and f["hourly_at"] == NOW and len(f["hourly"]) == 300, (wrote, f["hourly_at"])
+        # Half an hour on the hours are asked again and the days are not: the answer is in the file at once.
+        wrote, f = run(NOW + B.HOURLY_EVERY_S)
+        assert wrote == 1 and f["hourly_at"] == NOW + B.HOURLY_EVERY_S, (wrote, f["hourly_at"] - NOW)
+        assert f["hourly"][-1][4] == round(again[-1][4], 2), (f["hourly"][-1], again[-1])
+        # Five minutes later nothing came in: the file is left alone, as it was before the hours.
+        wrote, _ = run(NOW + B.HOURLY_EVERY_S + 300)
+        assert wrote == 0
+        # Coinbase refuses from here on. Five minutes short of three hours after the last answer, its hours ship ...
+        last = NOW + B.HOURLY_EVERY_S
+        wrote, f = run(last + B.HOURLY_STALE_S - 300)
+        assert f["hourly_at"] == last and len(f["hourly"]) == 300, (f["hourly_at"] - NOW, len(f["hourly"]))
+        # ... and the first run past three hours takes them out of the file (the page draws CoinGecko's line).
+        wrote, f = run(last + B.HOURLY_STALE_S + 60)
+        assert wrote == 1 and f["hourly"] == [] and f["hourly_at"] is None, (wrote, len(f["hourly"]), f["hourly_at"])
 
 
 if __name__ == "__main__":
