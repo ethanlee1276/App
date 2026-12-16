@@ -94,7 +94,7 @@ def test_the_range_aheads_band_fills_between_its_bounds_across_the_window():
         return
     calls = r"""
 const view = cxBandView({ customSeriesDefaultOptions: { color: "#000" } });
-const bars = [0, 1, 2, 3, 4, 5].map((i) => ({ x: 10 * i, originalData: { time: i, lo: 100 - i, hi: 110 + i } }));
+const bars = [0, 1, 2, 3, 4, 5].map((i) => ({ x: 10 * i, time: i, originalData: { time: i, lo: 100 - i, hi: 110 + i } }));
 view.update({ bars, visibleRange: { from: 2, to: 4 }, barSpacing: 10 }, { fill: "rgba(1, 2, 3, 0.5)" });
 const ops = [];
 const ctx = { beginPath: () => ops.push(["begin"]), moveTo: (x, y) => ops.push(["move", x, y]), lineTo: (x, y) => ops.push(["line", x, y]),
@@ -120,6 +120,44 @@ process.stdout.write(JSON.stringify({ ops, built: view.priceValueBuilder({ lo: 5
     assert ops == want, ops
     assert got["built"] == [5, 9, 9] and got["empty"] == [True, True, False]
     assert got["defaults"]["color"] == "#000" and got["defaults"]["fill"].startswith("rgba(")
+
+
+def test_the_bands_edge_points_are_placed_from_the_bars_on_screen():
+    """Found by the review of 16 December: TradingView's library places a custom series' bars only inside the window,
+    and the band's two points past its edges kept no x, or the one from the last frame they were on screen, so after a
+    drag the fill folded back short of the edge. Those two are placed from the nearest bar on screen now, a bar's width
+    for each place along the time axis (each bar's `time` is its place there)."""
+    node = shutil.which("node")
+    if not node:
+        return
+    calls = r"""
+const view = cxBandView({ customSeriesDefaultOptions: {} });
+// The cone's bars at places 700 to 705 on the axis; 701's place is empty (no x), 704's left from an earlier frame.
+const at = [700, 701, 702, 703, 705, 706];
+const bars = at.map((t, i) => ({ time: t, x: i === 1 ? NaN : i === 4 ? 999 : 50 + 7 * (t - 702),
+  originalData: { lo: 10, hi: 20 } }));
+view.update({ bars, visibleRange: { from: 2, to: 4 }, barSpacing: 7 }, { fill: "#000" });
+const xs = (r) => { const ops = [];
+  const ctx = { beginPath() {}, moveTo: (x) => ops.push(x), lineTo: (x) => ops.push(x), closePath() {}, fill() {} };
+  view.renderer().draw({ useBitmapCoordinateSpace: (fn) => fn({ context: ctx, horizontalPixelRatio: 1, verticalPixelRatio: 1 }) },
+    (p) => p);
+  return ops; };
+const shown = xs();
+view.update({ bars, visibleRange: { from: 3, to: 3 }, barSpacing: 7 }, { fill: "#000" });
+process.stdout.write(JSON.stringify({ shown, none: xs() }));
+"""
+    stubs = BROWSER_STUBS.replace("const loadLightweightCharts = async () => window.LightweightCharts || null;", "")
+    stubs = "const window = undefined, document = undefined;\n" + stubs
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "h.js"
+        f.write_text(stubs + JS + "\n;" + calls, encoding="utf-8")
+        out = subprocess.run([node, str(f)], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-2000:]
+    got = json.loads(out.stdout)
+    # Forward along the high bound (places 701, 702, 703, 705), back along the low one. On screen: 702 at x 50, 703 at
+    # 57; past the left edge, one place back from 702: 43; past the right, two places on from 703 (704 holds no bar): 71.
+    assert got["shown"] == [43, 50, 57, 71, 71, 57, 50, 43], got["shown"]
+    assert got["none"] == [], got["none"]                              # no bar on screen: nothing to place from
 
 
 BROWSER_STUBS = r"""

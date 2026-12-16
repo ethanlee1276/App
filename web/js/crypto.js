@@ -4075,18 +4075,27 @@ function cxChartModel(s, H = 420) {
    library draws lines, areas to the axis and candles, not a band between two lines). Its points are {time, lo, hi};
    the chart's own price scale fits them, so the cone is never cut off. */
 function cxBandView(lwc) {
-  let bars = [], range = null, opts = {};
+  let bars = [], range = null, opts = {}, spacing = 0;
   const renderer = {
     draw(target, toY) {
       if (!range || bars.length < 2) return;
+      // The bars on screen are [first, last]; the library places only those (each bar's `time` is its place on the
+      // time axis).
+      const first = Math.max(0, range.from), last = Math.min(bars.length, range.to) - 1;
+      if (last < first) return;
+      // One point past each edge of the window, so the fill runs to the edge instead of stopping a day short. The
+      // library leaves those two unplaced (no x, or the one from the last frame they were on screen: found by the
+      // review of 16 December, a fill that folded back short of the edge after a drag), so they are placed from the
+      // nearest bar on screen, a bar's width for each place along the axis.
+      const xOf = (i) => (i < first ? bars[first].x - (bars[first].time - bars[i].time) * spacing
+        : i > last ? bars[last].x + (bars[i].time - bars[last].time) * spacing : bars[i].x);
       target.useBitmapCoordinateSpace((sc) => {
         const hr = sc.horizontalPixelRatio, vr = sc.verticalPixelRatio, pts = [];
-        // One point past each edge of the window, so the fill runs to the edge instead of stopping a day short.
-        for (let i = Math.max(0, range.from - 1); i < Math.min(bars.length, range.to + 1); i += 1) {
+        for (let i = Math.max(0, first - 1); i <= Math.min(bars.length - 1, last + 1); i += 1) {
           const d = bars[i].originalData;
           const lo = toY(d.lo), hi = toY(d.hi);
           if (lo == null || hi == null) continue;
-          pts.push([bars[i].x * hr, lo * vr, hi * vr]);
+          pts.push([xOf(i) * hr, lo * vr, hi * vr]);
         }
         if (pts.length < 2) return;
         const ctx = sc.context;
@@ -4101,7 +4110,7 @@ function cxBandView(lwc) {
   };
   return {
     renderer: () => renderer,
-    update: (data, o) => { bars = data.bars || []; range = data.visibleRange; opts = o || {}; },
+    update: (data, o) => { bars = data.bars || []; range = data.visibleRange; spacing = data.barSpacing || 0; opts = o || {}; },
     priceValueBuilder: (row) => [row.lo, row.hi, row.hi],
     isWhitespace: (row) => row.lo == null || row.hi == null,
     defaultOptions: () => Object.assign({}, lwc.customSeriesDefaultOptions || {}, { fill: "rgba(245, 185, 59, 0.2)" }),
