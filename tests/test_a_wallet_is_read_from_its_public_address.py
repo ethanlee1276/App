@@ -261,14 +261,6 @@ def test_the_address_rides_in_a_post_body_never_a_url():
     assert got == [{"address": EVM}] and sent[-1] == ("static", "/api/crypto/wallet")
 
 
-if __name__ == "__main__":
-    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
-    for fn in tests:
-        fn()
-        print("  ok ", fn.__name__)
-    print(f"\n{len(tests)} tests passed.")
-
-
 # --- 16 December 2026: what one reader can do to the others, and to the box ------------------------------------------
 
 def _quiet_fetch(calls):
@@ -391,3 +383,11 @@ def test_an_explorers_answer_past_the_cap_is_refused_unread():
         if saved[1] is not None:
             W.MAX_BODY = saved[1]
         _fresh()
+
+
+if __name__ == "__main__":
+    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
+    for fn in tests:
+        fn()
+        print("  ok ", fn.__name__)
+    print(f"\n{len(tests)} tests passed.")
