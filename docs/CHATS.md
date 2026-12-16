@@ -20,14 +20,15 @@ Both chats push to the live branch only when the owner says so.
 ### 2026-12-16, later in the morning UTC · Reports & crypto · live
 
 - Commits: 08ec673a to this push's head, on top of 3291cdd1. Fourteen fixes to the crypto page from the review
-  of 15 December, each with its own commit and test. docs/AUDIT_2026-12_CHANGES.md ("the review's other fourteen")
-  has the list.
-- What a user of the site sees: each coin's daily report is worked out from the day's real close (it used to read
-  the last price fetched before midnight). The page also says what the outlook's ranges are, and the outlook's
-  record of past years is scored only on what had closed by each year's first day, so the year-ahead row reads
-  lower and starts a year later. Smaller page fixes: hidden section chips, Compare's colours and resizing, the
-  chart's spans in Bitcoin, volume colours in Bitcoin, searches with a "$", and holdings where the browser refuses
-  to save.
+  of 15 December, and ten more from reviewing those fixes before they went live (five on the page, five in the
+  build), each with its own commit and test. docs/AUDIT_2026-12_CHANGES.md ("the review's other fourteen") has the
+  list.
+- What a user of the site sees: each coin's daily report, the coin list's momentum and the market read are worked
+  out from the day's real close (they used to read the last price fetched before midnight, and the list kept it all
+  day). The page also says what the outlook's ranges are, and the outlook's record of past years is scored only on
+  what had closed by each year's first day, so the year-ahead row reads lower and starts a year later. Smaller page
+  fixes: hidden section chips, Compare's colours and resizing, the chart's spans in Bitcoin and at ALL, volume
+  colours in Bitcoin, searches with a "$" or an accent, and holdings where the browser refuses to save.
 - For the owner on the box: nothing new. RUN_NEXT 01g and 01a to 01f are still waiting.
 - Another chat's area: none.
 
