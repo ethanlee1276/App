@@ -773,6 +773,61 @@ def test_a_coin_back_on_coinbase_keeps_the_candles_it_held():
         assert len(listed) == 300 and all(r[1] is not None for r in listed)
 
 
+def test_a_coinbase_market_set_aside_as_another_coins_is_asked_again_after_a_day():
+    """A Coinbase market whose close is more than AGREE from the list's price is taken for another coin of the same
+    ticker, and the coin is drawn from CoinGecko. One disagreement set it aside for good (16 December 2026): a list
+    kept from before CoinGecko refused, or a fast move, put a coin on CoinGecko for ever. It is asked again after
+    MISMATCH_RECHECK_S: a coin whose prices agree again is back on Coinbase with its candles; another coin's market
+    disagrees again and stays aside, and the coin keeps its turn at CoinGecko."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    t0 = midnight + 10 * 3600
+    truth = _rows(1800, 0.001, midnight + 3 * DAY)                    # the coin's candles, two days past t0's
+
+    def upto(t):
+        return [r for r in truth if r[0] <= t - t % DAY]
+
+    clock, asked = [t0], []
+
+    def fetch_cb(product, start=None, end=None):
+        asked.append(product)
+        if product == "OTHER-USD":                                 # another coin's market: ten times the price
+            return [[r[0], r[3] * 10, r[2] * 10, r[1] * 10, r[4] * 10, r[5]] for r in reversed(upto(clock[0])[-300:])]
+        return [[r[0], r[3], r[2], r[1], r[4], r[5]] for r in reversed(upto(clock[0])[-300:])]
+
+    def fetch_cg(cid):
+        rows = upto(clock[0])[-366:]
+        pts = [[(r[0] + DAY) * 1000, r[4]] for r in rows[:-1]] + [[clock[0] * 1000, rows[-1][4]]]
+        return {"prices": pts, "total_volumes": [[p[0], 1e6] for p in pts]}
+
+    def run(t, price_off=1.0):
+        clock[0] = t
+        coins = [{"id": "lag", "sym": "LAG", "name": "Lag", "price": upto(t)[-1][4] * price_off},
+                 {"id": "twin", "sym": "TWIN", "name": "Twin", "price": upto(t)[-1][4]}]
+        return B.refresh_candles(coins, state, {}, t, fetch_cb=fetch_cb, fetch_cg=fetch_cg)
+
+    with _State():
+        held = [r for r in truth if r[0] < midnight]
+        B._write(B._store_path("lag"), {"source": "coinbase", "product": "LAG-USD", "rows": held, "at": t0 - 3600})
+        state = {"products": {"LAG": "LAG-USD", "TWIN": "OTHER-USD"}, "deep_v": B.DEEP_VERSION, "candles": {
+            "lag": {"at": t0 - 3600, "source": "coinbase", "product": "LAG-USD", "full_page": True, "deep_done": True}}}
+        run(t0, price_off=1.2)                                     # the list's price a fifth off: set aside
+        lag, twin = state["candles"]["lag"], state["candles"]["twin"]
+        assert lag["mismatch"] == "LAG-USD" and twin["mismatch"] == "OTHER-USD"
+        got = run(t0 + 300)                                        # drawn from CoinGecko, its candles kept
+        assert got["lag"]["source"] == "coingecko" and got["twin"]["source"] == "coingecko"
+        asked.clear()
+        run(t0 + B.MISMATCH_RECHECK_S - 300)
+        assert asked == [], "still set aside within the day"
+        twin_turn = twin["at"]                                    # its last CoinGecko answer, just now
+        later = t0 + B.MISMATCH_RECHECK_S + B.CANDLE_EVERY_S        # a day on, and an hour since that answer
+        got = run(later)
+        assert asked == ["LAG-USD", "OTHER-USD"], asked
+        assert "mismatch" not in lag and got["lag"]["source"] == "coinbase"
+        assert len(got["lag"]["rows"]) == len(upto(later)) and all(r[1] is not None for r in got["lag"]["rows"])
+        assert twin["mismatch"] == "OTHER-USD" and twin["mismatch_at"] == later and twin["at"] == twin_turn
+        assert got["twin"]["source"] == "coingecko"
+
+
 def test_a_candle_store_carries_the_time_its_candles_were_taken():
     """A store's "at" is when its candles were fetched, and a day counts as closed once they were fetched after it
     ended (closed()). Two answers stamped a store after midnight with candles from before it (16 December 2026):

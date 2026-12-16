@@ -107,6 +107,10 @@ CANDLE_TIME_S = 100
 #: Coinbase's price and CoinGecko's must agree this closely, or the Coinbase market is another coin of the same
 #: ticker and is not used.
 AGREE = 0.10
+#: A Coinbase market taken for another coin's (its close more than AGREE from the list's price) is asked again after
+#: this long. It was taken for good on one disagreement: a list kept from before CoinGecko refused, or a fast move,
+#: put a coin on CoinGecko for ever (16 December 2026). Another coin's market disagrees again, and stays set aside.
+MISMATCH_RECHECK_S = 86400
 
 
 def _now() -> float:
@@ -262,7 +266,10 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
         m = meta.setdefault(cid, {})
         product = prods.get(c["sym"])
         if product and m.get("mismatch") == product:
-            product = None                           # Coinbase's market of this ticker is another coin
+            if now - float(m.get("mismatch_at") or 0) < MISMATCH_RECHECK_S:
+                product = None                       # Coinbase's market of this ticker is another coin
+            else:
+                m.pop("mismatch", None)              # asked again (MISMATCH_RECHECK_S)
         m["product"] = product
         last = float(m.get("at") or 0)
         if product and now - last >= CANDLE_EVERY_S:
@@ -291,12 +298,16 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             cb_errors[cid] = "no candles in the answer"
             meta[cid]["at"] = now - CANDLE_EVERY_S / 2           # as after a refusal
             continue
+        held = _load(_store_path(cid), {})
+        if not isinstance(held, dict):
+            held = {}
         if c.get("price") and abs(rows[-1][4] / c["price"] - 1) > AGREE:
             meta[cid]["mismatch"] = product                     # same ticker, different coin: use CoinGecko's
-            meta[cid]["at"] = 0
+            meta[cid]["mismatch_at"] = now
+            if held.get("source") != "coingecko":
+                meta[cid]["at"] = 0                             # due from CoinGecko now; one drawn from it keeps its turn
             continue
-        held = _load(_store_path(cid), {})
-        old = (held.get("rows") or []) if isinstance(held, dict) else []
+        old = held.get("rows") or []
         if old and held.get("source") != "coinbase":
             # Back on Coinbase: the candles the file kept through its CoinGecko days go on (a CoinGecko answer keeps
             # them), and the page's candles take the days CoinGecko's closes held, so a chart is candles or closes.
