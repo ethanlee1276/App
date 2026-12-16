@@ -1763,6 +1763,23 @@ process.stdout.write(JSON.stringify({{
     for html in got.values():
         _clean(html, "waiting")
 
+
+def test_the_ranges_are_described_as_what_they_are():
+    """16 December 2026: the outlook's ranges come from one shape of every past day's move, across every coin and any
+    setup, sized by the coin's own recent swings (engine/cryptooutlook keeps no shape per setup), so a coin at a 41%
+    week chance gets the same band, centred the same way, as one at 59%. The page said they were where past days set
+    up like today ended, and called the dashed line the middle. Nowhere on the page is a range said to be the setup's
+    own, and the middle is the typical move, not a lean."""
+    js = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    one_shape = "self.hist = {h: {} for h in RANGED}              # h -> year -> [bin counts]"
+    assert one_shape in (ROOT / "engine" / "cryptooutlook.py").read_text(encoding="utf-8"), \
+        "the ranges became the setup's own: say so on the page, and change this test"
+    for said in ("half the past days set up like today ended", "the ranges are where those moves landed",
+                 "Half of the past days like today ended", "the dashed line is the middle"):
+        assert said not in js, said
+    flat = re.sub(r"\s+", " ", js)                     # the page's own line breaks fall inside sentences
+    assert flat.count("all past days’ moves") >= 4 and flat.count("not a lean") >= 2
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

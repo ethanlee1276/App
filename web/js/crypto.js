@@ -1429,7 +1429,7 @@ const CX_GUIDE = [
     ["Moving through the history", "Every candle held is on the chart; the span buttons only choose where it opens. Drag the chart, or the bar under it, to go back in time; pinch or scroll to zoom. Days go back two years; ALL opens the weekly candles over the whole history. The line over the chart reads out the candle under your finger or pointer — open, high, low, close, the move from the day before — and each line drawn, in its own colour; the tag on the right edge is the last price."],
     ["Log scale", "Equal steps are equal percentages, so a move from $1 to $2 looks the same as one from $50,000 to $100,000 — the way to read a long history."],
     ["Priced in Bitcoin (In BTC)", "The coin’s close each day divided by Bitcoin’s close that day — the pair traders call ETH/BTC or SOL/BTC. A rising line means the coin beat Bitcoin, a falling one that holding Bitcoin did better, whatever the dollar price did. Drawn as a line, and the indicators read that line."],
-    ["Range ahead (members)", "The daily outlook’s own ranges drawn forward from the last close it read: a day, a week and a month on, the inner band is where half the past days set up like today ended and the outer where nine in ten did, sized to the coin’s own recent swings; the dashed line is the middle. Every day’s ranges are logged and graded as each horizon passes, and the note under the chart says how often they have held."],
+    ["Range ahead (members)", "The daily outlook’s ranges drawn forward from the last close it read: a day, a week and a month on, the inner band is where half of all past days’ moves ended and the outer where nine in ten did — across every coin and every setup, not only days set up like today — sized to this coin’s own recent swings. The dashed line is the typical move, not a lean: the chances say which way history leans. Every day’s ranges are logged and graded as each horizon passes, and the note under the chart says how often they have held."],
     ["Moving averages", "The 50- and 200-day simple averages: the price above a rising 200-day is the textbook uptrend. The Hull average weighs recent days more heavily to follow turns with less lag. The 200-week average is the long anchor (see the long view)."],
     ["Bollinger bands", "The 20-day average with bands two standard deviations either side. Narrow bands — a squeeze — have often come before a big move, in either direction."],
     ["RSI (14)", "Relative Strength Index, 0 to 100: the size of up days against down days over 14 days. Above 70 is stretched up, below 30 stretched down; strong trends can stay stretched for weeks."],
@@ -2502,15 +2502,15 @@ function cxReportHTML(d, c, deep) {
     ${recHTML}
     <p class="cx-note">How to read it: each chance is how often past days set up like today — the same chart signals,
     the market on the same side of its long trend — were followed by a higher price that far ahead, across every coin
-    the site holds; the ranges are where those moves landed, sized to this coin’s own recent swings. A summary of
-    history, not advice.</p>
+    the site holds. The ranges are where all past days’ moves landed, whatever the setup, sized to this coin’s own
+    recent swings: they say how far, the chances which way. A summary of history, not advice.</p>
   </div>`;
 }
 
 /* One horizon's tile: the words (a lean only where earned), a bar of the chance against the usual, the ranges. */
 function cxHorizonHTML(t) {
   const tone = t.lean === "up" ? "up" : t.lean === "down" ? "down" : "flat";
-  const range = t.lo50 != null ? `<div class="cx-hz-r" title="Half of the past days like today ended inside this range"><span>50% range</span><b>${cxUsdR(t.lo50)} – ${cxUsdR(t.hi50)}</b></div>
+  const range = t.lo50 != null ? `<div class="cx-hz-r" title="Half of all past days’ moves, sized to this coin’s swings, ended inside this range"><span>50% range</span><b>${cxUsdR(t.lo50)} – ${cxUsdR(t.hi50)}</b></div>
     <div class="cx-hz-r" title="Nine in ten ended inside this one"><span>90% range</span><b>${cxUsdR(t.lo90)} – ${cxUsdR(t.hi90)}</b></div>` : "";
   const foot = t.h === "365" ? `${t.years || 0} year${t.years === 1 ? "" : "s"} of history behind it`
     : `${(t.n || 0).toLocaleString("en-US")} past days like today`;
@@ -3060,8 +3060,9 @@ const CX_PANE_STEP = 82;
 const CX_PANE_GAP = 12;
 const CX_YEARS_PAST = 210;
 
-/* THE RANGE AHEAD (members): the daily outlook's own ranges a day, a week and a month on — half the past days set up
-   like today ended inside the inner band, nine in ten inside the outer — drawn forward from the close it read. Between
+/* THE RANGE AHEAD (members): the daily outlook's ranges a day, a week and a month on — half of all past days' moves
+   (every coin, any setup: engine/cryptooutlook keeps one shape, not one per setup) ended inside the inner band, nine
+   in ten inside the outer, sized to the coin's own recent swings — drawn forward from the close it read. Between
    the horizons each bound runs straight in log price. [[t, lo90, lo50, mid, hi50, hi90]] a day from the close read
    (day 0, every bound at that close) to the furthest horizon with a range; null without two horizons to draw. */
 function cxAhead(o) {
@@ -3139,9 +3140,9 @@ async function cxDraw(host, c) {
     const held = ["7", "30"].map((h) => lr[h] && lr[h].held50 != null && lr[h].held90 != null
       ? `${h === "7" ? "a week" : "a month"} on, ${Math.round(lr[h].held50 * 100)}% and ${Math.round(lr[h].held90 * 100)}% over ${lr[h].n.toLocaleString("en-US")} graded`
       : "").filter(Boolean);
-    note.innerHTML += ` The shaded cone is the daily outlook’s range ahead, a day, a week and a month on: half the past days
-      set up like today ended inside the inner band, nine in ten inside the outer (the dashed line is the middle). The live
-      record grades it as each horizon passes${held.length ? ` — held so far: ${held.join("; ")}` : " — too few graded yet to say how it holds"}.`;
+    note.innerHTML += ` The shaded cone is the daily outlook’s range ahead, a day, a week and a month on: half of all past
+      days’ moves — every coin, any setup, sized to this coin’s recent swings — ended inside the inner band, nine in ten
+      inside the outer (the dashed line is the typical move, not a lean). The live record grades it as each horizon passes${held.length ? ` — held so far: ${held.join("; ")}` : " — too few graded yet to say how it holds"}.`;
   }
   const ec = typeof loadECharts === "function" ? await loadECharts() : null;
   if (!ec) { box.innerHTML = cxSvgChart(s); return; }
