@@ -2826,13 +2826,14 @@ class Handler(BaseHTTPRequestHandler):
         # The Live tab's ask (live_only) builds no trades. Nor does a league
         # past its trade deadline, and a man out for weeks (IR, PUP, a
         # suspension) is worth nothing to a trade (fantasy audit, 2026-12-15).
+        # Past the deadline the search is not run at all (2026-12-16). It used
+        # to run and be dropped: two minutes' work on a twelve-team league,
+        # before the search was made faster that day.
         lset = league.get("settings") or {}
         closed = fantasy_trade.deadline_passed(lset.get("leg"), lset.get("trade_deadline"))
         trades = (fantasy_trade.generate(mine, rivals, slots, scoring, season_means,
                                          statuses=status_of)
-                  if mine and rivals else []) if not live_only else []
-        if closed:
-            trades = []
+                  if mine and rivals and not closed else []) if not live_only else []
         out["trades"] = trades[:12]
         out["trade_summary"] = fantasy_trade.summary(trades)
         if closed:
