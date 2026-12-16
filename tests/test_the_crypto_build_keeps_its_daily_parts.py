@@ -678,6 +678,55 @@ def test_new_code_for_the_days_records_is_worked_out_at_the_first_run_after_the_
         assert B._code_hash(root) == added
 
 
+def test_a_coingecko_answer_keeps_the_days_the_coins_file_holds():
+    """CoinGecko answers with a year of closes on the keyless plan, and each answer replaced the coin's file. A coin
+    moved off Coinbase (its market missing from one day's list of markets, or its price taken for another coin's) lost
+    its Coinbase history, years for an old coin, and a coin only CoinGecko carries never held more than a year (16
+    December 2026). An answer now keeps the file's days it does not give: a Coinbase file's candles for the days that
+    had closed when they were fetched, and a CoinGecko file's days before the answer's first. A CoinGecko file written
+    before its days were filed by their close runs a day behind, and the next answer replaces it once."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    now = midnight + 14 * 3600
+
+    def answer(cid):
+        # A year of points at midnight (each the close of the day before it) and the price now.
+        pts = [[(midnight - (364 - i) * DAY) * 1000, 100.0 + i] for i in range(365)] + [[now * 1000, 999.0]]
+        return {"prices": pts, "total_volumes": [[p[0], 1e6] for p in pts]}
+
+    year = B.C.parse_cg_daily(answer("x"))
+    assert len(year) == 366 and year[0][0] == midnight - 365 * DAY and year[-1] == [midnight, None, None, None,
+                                                                                     999.0, 1e6]
+    coins = [{"id": cid, "sym": cid.upper(), "name": cid} for cid in ("moved", "gecko", "older")]
+    with _State():
+        # A Coinbase coin, its candles last fetched yesterday at 20:00, its market gone from the day's list.
+        candles = _rows(1800, 0.001, midnight + DAY)                        # its last row today's, still being made
+        cb_at = midnight - DAY + 20 * 3600
+        B._write(B._store_path("moved"), {"source": "coinbase", "product": "MOVED-USD", "rows": candles, "at": cb_at})
+        # A CoinGecko coin, filed by close, answered yesterday; one written before the filing, a day behind.
+        held = [[t - DAY, None, None, None, c, v] for t, _o, _h, _l, c, v in year]
+        B._write(B._store_path("gecko"), {"source": "coingecko", "product": None, "filing": B.CG_FILING,
+                                          "rows": held, "at": now - DAY})
+        B._write(B._store_path("older"), {"source": "coingecko", "product": None, "rows": held, "at": now - DAY})
+        state = {"products": {}, "candles": {
+            "moved": {"at": cb_at, "source": "coinbase", "product": "MOVED-USD", "full_page": True, "deep_done": True},
+            "gecko": {"at": now - DAY, "source": "coingecko"}, "older": {"at": now - DAY + 60, "source": "coingecko"}}}
+        saved = B.CG_DAILY_BUDGET
+        B.CG_DAILY_BUDGET = 3
+        try:
+            got = B.refresh_candles(coins, state, {}, now, fetch_cg=answer)
+        finally:
+            B.CG_DAILY_BUDGET = saved
+        yesterday = midnight - DAY
+        moved = got["moved"]["rows"]
+        assert moved[:-2] == [r for r in candles if r[0] < yesterday], "the candles closed when fetched are kept"
+        assert moved[-2:] == year[-2:] and len(moved) == 1800, "yesterday and today from the answer"
+        assert got["moved"]["source"] == "coingecko" and got["moved"]["filing"] == B.CG_FILING
+        gecko = got["gecko"]["rows"]
+        assert gecko == [held[0]] + year and len(gecko) == 367, "a year and a day: the day the answer dropped is kept"
+        older = got["older"]["rows"]
+        assert older == year and got["older"]["filing"] == B.CG_FILING, "a day behind: replaced, once"
+
+
 def test_a_candle_store_carries_the_time_its_candles_were_taken():
     """A store's "at" is when its candles were fetched, and a day counts as closed once they were fetched after it
     ended (closed()). Two answers stamped a store after midnight with candles from before it (16 December 2026):

@@ -201,6 +201,29 @@ def _merge(old: list, new: list) -> list:
     return rows[-KEEP_DAYS:]
 
 
+#: How a CoinGecko file's days are filed: 2 since a point at midnight is filed under the day it closes (16 December
+#: 2026, engine/sources/coins.parse_cg_daily), as a Coinbase candle is. A file written before then runs a day behind:
+#: the next answer replaces it rather than being kept with it.
+CG_FILING = 2
+
+
+def _gecko_rows(held: dict, rows: list, now: float) -> list:
+    """A CoinGecko answer (a year of closes on the keyless plan) into a coin's file, with the days the file holds that
+    the answer does not replace: a Coinbase file's candles for the days that had closed when they were fetched (the
+    answer gives the days after them, so a coin back on Coinbase has candles again under its next page); a CoinGecko
+    file's days before the answer's first. Each answer used to replace the file: a coin moved to CoinGecko lost its
+    Coinbase history (years, for an old coin) and a CoinGecko coin never held more than a year (16 December 2026)."""
+    old = (held.get("rows") if isinstance(held, dict) else None) or []
+    if not old or not rows:
+        return rows[-KEEP_DAYS:]
+    if held.get("source") == "coinbase":
+        cut = _today(min(now, float(held.get("at") or now)))
+        return _merge([r for r in old if r[0] < cut], [r for r in rows if r[0] >= cut])
+    if held.get("source") == "coingecko" and held.get("filing") == CG_FILING:
+        return _merge([r for r in old if r[0] < rows[0][0]], rows)
+    return rows[-KEEP_DAYS:]
+
+
 def products(state: dict, errors: dict, now: float) -> dict:
     """{SYMBOL: product} for Coinbase's dollar markets, asked once a day."""
     try:
@@ -321,7 +344,8 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             cg_errors[cid] = "no prices in the answer"
             meta[cid]["at"] = now - CG_DAILY_EVERY_S / 2
             continue
-        _write(_store_path(cid), {"source": "coingecko", "product": None, "rows": rows[-KEEP_DAYS:], "at": now})
+        _write(_store_path(cid), {"source": "coingecko", "product": None, "filing": CG_FILING,
+                                  "rows": _gecko_rows(_load(_store_path(cid), {}), rows, now), "at": now})
         meta[cid].update({"at": now, "source": "coingecko", "full_page": False})
     if cg_errors:
         errors["coingecko_daily"] = dict(list(cg_errors.items())[:8])
