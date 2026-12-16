@@ -558,6 +558,36 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
     return parts
 
 
+#: Grading the outlook log reads every line of it: once at the first run of each UTC day, then at most once an hour
+#: while lines are being added. The coins' closes come in one fetch at a time over the morning, and grading on each
+#: (about 70 runs a day) cost a second a run on a year of log (16 December 2026, measured: reading it 0.62 s,
+#: grading 0.47 s).
+LIVE_EVERY_S = 3600
+#: What is read of the log's end before appending: the lines a stopped run or a second build may have appended
+#: already are the last ones. A day's lines are about 65 KB (250 coins), so this holds the last two weeks.
+LOG_TAIL = 1 << 20
+
+
+def _read_tail(path: Path, size: int = LOG_TAIL) -> list:
+    """The lines within the log's last `size` bytes. One byte more is read, and what comes before its first newline
+    left out: a line cut by the stretch, or nothing when the stretch starts on a line."""
+    try:
+        with open(path, "rb") as fh:
+            end = fh.seek(0, os.SEEK_END)
+            start = max(0, end - size - 1)
+            fh.seek(start)
+            raw = fh.read()
+    except OSError:
+        return []
+    out = []
+    for b in raw.split(b"\n")[1 if start else 0:]:
+        try:
+            out.append(json.loads(b))
+        except ValueError:
+            continue                                     # a line cut short by a crash, or the empty end
+    return out
+
+
 def _read_log(path: Path) -> list:
     log = []
     try:
@@ -574,14 +604,18 @@ def _read_log(path: Path) -> list:
 
 def log_and_grade(parts: dict, stores: dict, now: float, state: dict) -> dict:
     """Log each coin's outlook once per candle it read (data/crypto/outlook_log.jsonl, append-only), and grade the
-    whole log against the closes held when a line was added or a day passed: the outlook's live record, from the
-    day the log began.
+    whole log against the closes held (when: the last paragraph): the outlook's live record, from the day the log
+    began.
 
     ONCE PER COIN AND CANDLE, WHATEVER STOPS A RUN (16 December 2026): `logged_t` reaches state.json only at the end
     of the run, after the append. A run stopped in between (the launcher's 280-second limit, a feed that throws
     later in the run) or a second build alongside (`launch.py --crypto`) found the same outlooks fresh and logged
     them again, and the live record counted those days twice. An outlook already in the log is not appended again,
-    and the grading reads one line per coin and candle — the first, what was said first."""
+    and the grading reads one line per coin and candle — the first, what was said first.
+
+    Graded at the first run of each UTC day, and then at most once an hour (LIVE_EVERY_S) while lines are being
+    added; a line appended in between is counted at once. A line appended today cannot be graded today anyway: its
+    horizons end a day on at the soonest."""
     path = STATE_DIR / "outlook_log.jsonl"
     logged = state.setdefault("logged_t", {})
     fresh = {}
@@ -590,12 +624,9 @@ def log_and_grade(parts: dict, stores: dict, now: float, state: dict) -> dict:
         if o and int(o["as_of"]) > int(logged.get(cid) or 0):
             fresh[cid] = (o, (part.get("report") or {}).get("horizons") or [])
     today = _today(now)
-    if not fresh and state.get("live_day") == today and isinstance(state.get("live_record"), dict):
-        return state["live_record"]                     # nothing logged and no day passed since the last grading
-    log = _read_log(path)
+    lines = []
     if fresh:
-        held = {(ln.get("c"), ln.get("t")) for ln in log}
-        lines = []
+        held = {(ln.get("c"), ln.get("t")) for ln in _read_tail(path)}
         for cid, (o, tiles) in fresh.items():
             day = dt.datetime.fromtimestamp(int(o["as_of"]) + C.DAY, dt.timezone.utc).strftime("%Y-%m-%d")
             lines += [ln for ln in O.log_lines(day, {cid: (o, tiles)}) if (ln["c"], ln["t"]) not in held]
@@ -616,7 +647,14 @@ def log_and_grade(parts: dict, stores: dict, now: float, state: dict) -> dict:
                     fh.write("\n")
                 for ln in lines:
                     fh.write(json.dumps(ln, separators=(",", ":")) + "\n")
-            log += lines
+    kept = state.get("live_record")
+    if isinstance(kept, dict) and state.get("live_day") == today:
+        if lines:
+            state["live_dirty"] = True
+            kept["logged"] = int(kept.get("logged") or 0) + len(lines)
+        if not state.get("live_dirty") or now - float(state.get("live_at") or 0) < LIVE_EVERY_S:
+            return kept                                 # nothing new to grade, or graded within the hour
+    log = _read_log(path)
     once, seen = [], set()
     for ln in log:
         key = (ln.get("c"), ln.get("t"))
@@ -626,7 +664,8 @@ def log_and_grade(parts: dict, stores: dict, now: float, state: dict) -> dict:
     closes = {cid: {int(r[0]) // C.DAY: r[4] for r in closed(s, now)} for cid, s in stores.items()}
     live = O.live_record(once, closes)
     live["logged"] = len(once)
-    state["live_day"], state["live_record"] = today, live
+    state["live_day"], state["live_at"], state["live_record"] = today, now, live
+    state.pop("live_dirty", None)
     return live
 
 

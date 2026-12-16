@@ -575,6 +575,55 @@ def test_a_coin_that_moved_on_without_bitcoins_close_gets_its_outlook_when_bitco
         assert B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, midnight + DAY + 8700) == parts
         assert (B.STATE_DIR / "parts.json").stat().st_mtime_ns == stamp
 
+
+def test_the_live_record_is_graded_once_a_day_and_at_most_hourly_as_lines_come_in():
+    """The live record is graded over the whole outlook log. The coins' closes come in one fetch at a time over the
+    morning, and every run that logged a line read and graded the whole log again: about 70 runs a day, a second a
+    run on a year of log (16 December 2026). It is graded at the first run of each UTC day, then at most once an
+    hour while lines come in; a line appended in between is counted at once, and appending reads only the log's
+    end."""
+    now = 1_765_000_000 - 1_765_000_000 % DAY + 15 * 3600
+    today = now - now % DAY
+    stores = {"bitcoin": {"rows": _rows(700, 0.001, today + DAY)},
+              "ethereum": {"rows": _rows(700, -0.001, today + DAY, seed=2)}}
+    coins = [{"id": "bitcoin", "sym": "BTC", "name": "Bitcoin"}, {"id": "ethereum", "sym": "ETH", "name": "Ethereum"}]
+    kinds = {"bitcoin": "coin", "ethereum": "coin"}
+    graded, read = [], []
+    with _State():
+        tables, rec = B.tables_for(stores, kinds, now)
+        parts = B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, now)
+        saved = B.O.live_record, B._read_log
+        B.O.live_record = lambda *a, **k: (graded.append(1), saved[0](*a, **k))[1]
+        B._read_log = lambda *a, **k: (read.append(1), saved[1](*a, **k))[1]
+        try:
+            state = {}
+            first = B.log_and_grade({"bitcoin": parts["bitcoin"]}, stores, now, state)      # 15:00
+            assert first["logged"] == 1 and (len(graded), len(read)) == (1, 1)
+            # 15:20: Ethereum's line is appended and counted; the log is not read whole or graded again.
+            second = B.log_and_grade(parts, stores, now + 1200, state)
+            assert second["logged"] == 2 and (len(graded), len(read)) == (1, 1)
+            assert len((B.STATE_DIR / "outlook_log.jsonl").read_text().splitlines()) == 2
+            # 15:40: nothing new, and graded within the hour: left as it is.
+            assert B.log_and_grade(parts, stores, now + 2400, state) is second and len(graded) == 1
+            # 16:05, an hour after the last grading: graded again, as a grading from nothing would grade it.
+            third = B.log_and_grade(parts, stores, now + 3900, state)
+            assert (len(graded), len(read)) == (2, 2)
+            # 16:30: nothing new since: left as it is. The next day's first run grades again.
+            assert B.log_and_grade(parts, stores, now + 5400, state) is third and len(graded) == 2
+            B.log_and_grade(parts, stores, now + DAY, state)
+            assert len(graded) == 3
+            assert third == B.log_and_grade(parts, stores, now + 3900, {}) and third["logged"] == 2
+        finally:
+            B.O.live_record, B._read_log = saved
+        # The end read: the lines inside the last `size` bytes, a line the stretch cuts left out.
+        path = B.STATE_DIR / "outlook_log.jsonl"
+        text = path.read_text()
+        last = json.loads(text.splitlines()[-1])
+        n = len(text.splitlines()[-1].encode()) + 1                     # the last line and its newline
+        assert B._read_tail(path, n) == [last] and B._read_tail(path, n + 4) == [last]
+        assert B._read_tail(path, len(text.encode())) == B._read_log(path) != []
+        assert B._read_tail(B.STATE_DIR / "none.jsonl") == []
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0
