@@ -208,6 +208,15 @@ def _merge(old: list, new: list) -> list:
     return rows[-KEEP_DAYS:]
 
 
+def _same_coin(rows: list, other: list) -> bool:
+    """Whether two runs of rows price the same coin: on the days both hold, the middle of the ratios of their closes
+    is within AGREE. Another coin of the same ticker can come within AGREE of a coin's price on a day; over the days
+    in common it does not. With no day in common, nothing sets them apart."""
+    theirs = {r[0]: r[4] for r in other if r[4]}
+    ratios = sorted(r[4] / theirs[r[0]] for r in rows if r[4] and r[0] in theirs)
+    return not ratios or abs(ratios[len(ratios) // 2] - 1) <= AGREE
+
+
 #: How a CoinGecko file's days are filed: 2 since a point at midnight is filed under the day it closes (16 December
 #: 2026, engine/sources/coins.parse_cg_daily), as a Coinbase candle is. A file written before then runs a day behind:
 #: the next answer replaces it rather than being kept with it.
@@ -323,14 +332,20 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
         held = _load(_store_path(cid), {})
         if not isinstance(held, dict):
             held = {}
-        if c.get("price") and abs(rows[-1][4] / c["price"] - 1) > AGREE:
-            meta[cid]["mismatch"] = product                     # same ticker, different coin: use CoinGecko's
+        old = held.get("rows") or []
+        moved = bool(old) and held.get("source") != "coinbase"
+        # Same ticker, different coin: use CoinGecko's. A coin drawn from CoinGecko is taken back only if the page
+        # agrees with the closes the file holds for the same days (_same_coin). Asked again every day
+        # (MISMATCH_RECHECK_S), another coin's market was taken on the first day its price came within AGREE of the
+        # list's, its history backfilled behind it and kept when the prices parted (the review's run, 16 December 2026).
+        if (c.get("price") and abs(rows[-1][4] / c["price"] - 1) > AGREE) or \
+                (moved and not _same_coin(rows, [r for r in old if r[1] is None])):
+            meta[cid]["mismatch"] = product
             meta[cid]["mismatch_at"] = now
             if held.get("source") != "coingecko":
                 meta[cid]["at"] = 0                 # due from CoinGecko now; a coin drawn from it keeps its turn
             continue
-        old = held.get("rows") or []
-        if old and held.get("source") != "coinbase":
+        if moved:
             # Back on Coinbase: the candles the file kept through its CoinGecko days go on (a CoinGecko answer keeps
             # them), and the page's candles take the days CoinGecko's closes held, so a chart is candles or closes.
             # The file was dropped, and an old coin started again from one page, its history marked done.

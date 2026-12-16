@@ -895,6 +895,44 @@ def test_a_coinbase_market_set_aside_as_another_coins_is_asked_again_after_a_day
         assert got["twin"]["source"] == "coingecko"
 
 
+def test_a_market_of_another_coin_is_not_taken_back_on_one_days_price():
+    """A coin set aside from its ticker's Coinbase market (another coin's: its close more than AGREE from the list's
+    price) is drawn from CoinGecko and its market asked again every day. One day's price decided: on the first day
+    the other coin's came within AGREE of the list's, the coin's closes gave way to the other coin's candles and the
+    history behind them, kept when the prices parted again (16 December 2026, the review's run). A coin drawn from
+    CoinGecko is taken back only if the page agrees with the closes its file holds for the same days; its own
+    market, back after a day away, does."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    now = midnight + 10 * 3600
+    days = [midnight - (365 - k) * DAY for k in range(366)]               # a year to today, still being made
+    closes = [[t, None, None, None, 1.0 + 0.02 * math.sin(k), 1e6] for k, t in enumerate(days)]
+    other = [[t, 3.0 - 1.95 * k / 299, 3.1, 1.0, 3.0 - 1.95 * (k + 1) / 299, 50.0] for k, t in enumerate(days[-300:])]
+    own = [[r[0], r[4], r[4] * 1.01, r[4] * 0.99, r[4] * 1.003, 70.0] for r in closes[-300:]]
+    pages = {"TWIN-USD": other, "OWN-USD": own}
+    assert abs(other[-1][4] / closes[-1][4] - 1) < B.AGREE, "the other coin's price within AGREE today"
+
+    def fetch_cb(product, start=None, end=None):
+        if start is not None:
+            return []
+        return [[r[0], r[3], r[2], r[1], r[4], r[5]] for r in reversed(pages[product])]
+
+    coins = [{"id": "twin", "sym": "TWIN", "name": "Twin", "price": closes[-1][4]},
+             {"id": "own", "sym": "OWN", "name": "Own", "price": closes[-1][4]}]
+    with _State():
+        for cid in ("twin", "own"):
+            B._write(B._store_path(cid), {"source": "coingecko", "product": None, "filing": B.CG_FILING,
+                                          "rows": closes, "at": now - 7200})
+        state = {"products": {"TWIN": "TWIN-USD", "OWN": "OWN-USD"}, "deep_v": B.DEEP_VERSION,
+                 "candles": {cid: {"at": now - 7200, "source": "coingecko", "mismatch": f"{cid.upper()}-USD",
+                                   "mismatch_at": now - B.MISMATCH_RECHECK_S - 60} for cid in ("twin", "own")}}
+        got = B.refresh_candles(coins, state, {}, now, fetch_cb=fetch_cb)
+        twin = state["candles"]["twin"]
+        assert got["twin"]["source"] == "coingecko" and got["twin"]["rows"] == closes, "the coin's own closes stay"
+        assert twin["mismatch"] == "TWIN-USD" and twin["mismatch_at"] == now and twin["at"] == now - 7200
+        assert got["own"]["source"] == "coinbase" and got["own"]["rows"][-300:] == own
+        assert "mismatch" not in state["candles"]["own"]
+
+
 def test_a_coingecko_coin_already_held_is_asked_while_new_coins_wait_their_turn():
     """A coin never asked for its closes sorts first in CoinGecko's queue, and while a backlog of them drained, no
     coin already held was asked: the list grown from 100 coins to 250 on 16 December 2026 took more than four hours, and
