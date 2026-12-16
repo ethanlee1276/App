@@ -508,9 +508,12 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
             rows = rows[:-1]
         held = parts.get(c["id"]) or {}
         # Due on a new day, and when older history has come in since (a backfilled page): the 200-week average and
-        # the cycles need the whole history, and a coin's first day would otherwise wait a day for them.
+        # the cycles need the whole history, and a coin's first day would otherwise wait a day for them. Due again
+        # once Bitcoin's close comes in for a day worked out without it (Bitcoin's store stuck past the day's wait):
+        # that day's outlook could not be made then, and was not made at all until 16 December 2026.
         if rows and (held.get("day") != rows[-1][0] or held.get("n") != len(rows) // PARTS_STEP
-                     or "mood" not in held):
+                     or "mood" not in held
+                     or (held.get("btc_behind") and int(rows[-1][0] // C.DAY) in regime)):
             due.append((held.get("day") or 0, c, rows))
     due.sort(key=lambda x: x[0])
     changed = False
@@ -543,6 +546,8 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
         mood = MD.summary(rows)
         parts[cid] = {"day": rows[-1][0], "n": len(rows) // PARTS_STEP, "tech": tech, "cycle": cyc, "risk": risk,
                       "mood": mood, "outlook": outlook, "report": rep}
+        if tables is not None and int(rows[-1][0] // C.DAY) not in regime:
+            parts[cid]["btc_behind"] = True                 # worked out before Bitcoin's close for its day was in
         changed = True
     listed = {c["id"] for c in coins}
     for cid in [k for k in parts if k not in listed]:

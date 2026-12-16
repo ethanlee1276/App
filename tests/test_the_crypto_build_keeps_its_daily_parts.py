@@ -542,6 +542,39 @@ def test_a_log_line_cut_short_by_a_crash_does_not_take_the_next_one_with_it():
         B.log_and_grade(parts2, stores, now + DAY, state)
         assert "" not in path.read_text().splitlines()[3:] and len(B._read_log(path)) == 4
 
+
+def test_a_coin_that_moved_on_without_bitcoins_close_gets_its_outlook_when_bitcoin_catches_up():
+    """A coin waits a day at most for Bitcoin's close, so a Bitcoin store stuck for days does not hold every coin
+    back. Past that day, the coin's day was worked out without Bitcoin's trend for it, kept no outlook, and was not
+    worked out again when Bitcoin's candles came back: that day's outlook was never made or logged (16 December
+    2026). The day is worked out again once Bitcoin's close for it is in, and only then."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY                  # 00:00, the day after D
+    full = {"bitcoin": _rows(702, 0.001, midnight + 2 * DAY), "ethereum": _rows(702, -0.001, midnight + 2 * DAY, seed=2)}
+    assert full["ethereum"][-2][0] == midnight                     # D + 1's candle; the last is D + 2's, unfinished
+    coins = [{"id": "bitcoin", "sym": "BTC", "name": "Bitcoin"}, {"id": "ethereum", "sym": "ETH", "name": "Ethereum"}]
+    kinds = {"bitcoin": "coin", "ethereum": "coin"}
+    # Bitcoin's candles were last fetched at 23:30 on D; Ethereum's at 00:10 two days on.
+    stores = {"bitcoin": {"rows": full["bitcoin"][:-2], "at": midnight - 1800},
+              "ethereum": {"rows": full["ethereum"], "at": midnight + DAY + 600}}
+    with _State():
+        tables, rec = B.tables_for(stores, kinds, midnight + DAY + 900)
+        parts = B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, midnight + DAY + 900)
+        assert parts["ethereum"]["day"] == midnight and parts["ethereum"]["outlook"] is None
+        assert parts["bitcoin"]["day"] == midnight - 2 * DAY
+        # 02:15: Bitcoin's candles come back. Ethereum's D + 1 is worked out again, with its outlook, and logged.
+        stores["bitcoin"] = {"rows": full["bitcoin"], "at": midnight + DAY + 8100}
+        parts = B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, midnight + DAY + 8400)
+        for cid in ("bitcoin", "ethereum"):
+            assert parts[cid]["day"] == midnight and parts[cid]["outlook"]["as_of"] == midnight, cid
+            assert parts[cid]["outlook"]["price"] == full[cid][-2][4] and "btc_behind" not in parts[cid], cid
+        B.log_and_grade(parts, stores, midnight + DAY + 8400, {})
+        log = B._read_log(B.STATE_DIR / "outlook_log.jsonl")
+        assert sorted(ln["c"] for ln in log if ln["t"] == midnight) == ["bitcoin", "ethereum"]
+        # Then left alone: not worked out again every run.
+        stamp = (B.STATE_DIR / "parts.json").stat().st_mtime_ns
+        assert B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, midnight + DAY + 8700) == parts
+        assert (B.STATE_DIR / "parts.json").stat().st_mtime_ns == stamp
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0
