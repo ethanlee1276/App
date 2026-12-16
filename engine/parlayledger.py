@@ -1066,7 +1066,7 @@ def _leg_game(label, team) -> str | None:
     return None
 
 
-def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
+def at_book(graded: list, legs: list, same_game: bool = True, registered: bool = False) -> dict | None:
     """THE SAME TICKETS AT THE BOOKS' OWN PRICES (15 December 2026). The owner: "we wanna make sure the game reports
     and parlays and sgpx are elite and winning and returning positive roi". A game's tickets are graded at our take
     price (our fair price for the whole ticket, plus 5%: `journal_game_parlays`'s ``assumed_dec``), which the Record
@@ -1105,7 +1105,11 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
     (`_placements`), the smallest cut on the fewest among the legs that stood and the largest on the most. The count
     alone was off at one end on a three-leg ticket over two games with one leg unplaced and one void (a review: the
     clubs settled the answer in 30 of that shape's 54 cases, and the count missed it in all 30). Where no placement
-    fits, the count alone, as before."""
+    fits, the count alone, as before.
+
+    ``registered`` (01g's bar, engine/legsatbook): the arithmetic the bar was registered with on 15 December, bit
+    for bit. An SGPX ticket takes no cut at all, and a game's ticket left with one leg standing takes the two-leg
+    cut, as `_sgp_cut`'s clamp charged it then."""
     mine: dict = {}
     for l in legs:
         mine.setdefault(l["parlay_id"], []).append(l)
@@ -1132,6 +1136,8 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
         named, options = 0, []
         if same_game:
             pieces = [range(len(ls))]
+        elif registered:
+            pieces = [[i] for i in range(len(ls))]
         else:
             games: dict = {}
             for i, l in enumerate(ls):
@@ -1150,6 +1156,10 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
                     options = _placements(g, {i: names.index(k) for k, at in games.items()
                                               if not isinstance(k, int) and k in names for i in at}, len(ls))
 
+        def cut(n: int, worst: bool) -> float:
+            """The cut on ``n`` legs of one piece; as registered, a game's lone standing leg took the two-leg cut."""
+            return _sgp_cut(2 if registered and same_game and n == 1 else n, worst=worst)
+
         def kept(among, worst: bool = False) -> float:
             """What a book pays of the legs' product: each piece less its same-game cut on its legs among ``among``."""
             if named:
@@ -1160,7 +1170,7 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
                     n = sum(1 for i in range(len(ls)) if i in among)
                     pairs = min(len(ls) - named, n // 2) if worst else max(0, n - named)
                 return (1.0 - _sgp_cut(2, worst=worst)) ** pairs
-            return math.prod(1.0 - _sgp_cut(sum(1 for i in p if i in among), worst=worst) for p in pieces)
+            return math.prod(1.0 - cut(sum(1 for i in p if i in among), worst) for p in pieces)
 
         posted_kept = kept(range(len(ls)))
         cut_kept, worst_kept = kept(stood_at), kept(stood_at, worst=True)

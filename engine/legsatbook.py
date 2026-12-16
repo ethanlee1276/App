@@ -38,6 +38,10 @@ many of its tickets took their legs' quotes from more than one book (a product n
 BAR line is worked out exactly as registered (``as_registered``: the smallest cut, none on the SGPX); beside it, and
 not the bar, the same test with an SGPX ticket's legs of one game cut, and the same after the largest cut. A review on
 the record's 327 newest tickets moved the passing tickets' figure from +27.7u to +25.3u with those legs cut.
+(16 December, 15:00Z: "exactly" was not yet true. The arithmetic of 15 December also charged a game's ticket left
+with one leg standing the two-leg cut, which that morning's correction stopped (313e152f: a lone leg is a single).
+The BAR line now repeats that charge too, through parlayledger.at_book's ``registered``, so it is the registered
+arithmetic bit for bit; the line beside it carries both of 16 December's corrections.)
 
 Read-only (homecheck `legsatbook`); it changes no ticket. A journal it cannot read is one line saying so.
 """
@@ -180,8 +184,9 @@ def priced(tickets: list, legs: list, same_game: bool) -> list:
     """[(ticket, {"at_legs", "after_cut", "after_worst", "as_registered", "at_take", "mixed"})] for each ticket a
     price can be put on, each at the record's own arithmetic (parlayledger.at_book, one ticket at a time):
     ``after_cut`` after the smallest same-game cut, ``after_worst`` after the largest, ``as_registered`` as the BAR
-    was registered on 15 December (the smallest cut, and none on the SGPX: the ticket read with no games and its legs
-    with no club, each leg its own piece), ``mixed`` 1 where its legs' quotes name more than one book."""
+    was registered on 15 December (at_book's ``registered``: the smallest cut, none on the SGPX, and a game's ticket
+    left with one leg standing cut as two legs, as the arithmetic of that day did), ``mixed`` 1 where its legs'
+    quotes name more than one book."""
     from .parlayledger import at_book
     legs_of: dict = {}
     for leg in legs:
@@ -192,8 +197,7 @@ def priced(tickets: list, legs: list, same_game: bool) -> list:
         got = at_book([t], mine, same_game)
         if got:
             a = got["all"]
-            bare = [dict(leg, team=None) for leg in mine]
-            reg = a["after_cut"] if same_game else at_book([dict(t, grade=None)], bare, same_game)["all"]["after_cut"]
+            reg = at_book([t], mine, same_game, registered=True)["all"]["after_cut"]
             out.append((t, {"at_legs": a["at_legs"], "after_cut": a["after_cut"], "after_worst": a["after_worst"],
                             "as_registered": reg, "at_take": a["at_take"], "mixed": got["mixed_books"]}))
     return out
@@ -235,8 +239,8 @@ def _group_words(label: str, g: dict) -> str:
 def verdict(passing: dict, failing: dict, z: float = BAR_Z, worst: bool = False, registered: bool = False) -> tuple:
     """(holds, words) against the BAR: the passing tickets made money after the smallest cut and their return a
     ticket beat the failing ones' by more than ``z`` standard errors. ``registered``: the BAR as registered on 15
-    December, with no cut on the SGPX; ``worst``: the same test after the largest cut. Only the registered one is the
-    bar; the others are said beside it."""
+    December, with that day's arithmetic (no cut on the SGPX; a game's lone standing leg cut as two); ``worst``: the
+    same test after the largest cut. Only the registered one is the bar; the others are said beside it."""
     field, mean, se_k, words = (("after_worst", "mean_worst", "se_worst", "the largest") if worst
                                 else ("as_registered", "mean_reg", "se_reg", "the smallest") if registered
                                 else ("after_cut", "mean", "se", "the smallest"))
@@ -296,10 +300,11 @@ def report(conn, min_prior: int = MIN_PRIOR, min_cell: int = MIN_CELL) -> list:
         out.append(f"      {sp}: " + _group_words("passing", tally(p)) + "; " + _group_words("not", tally(f)))
     passing, failing = tally(every_pass), tally(every_fail)
     _holds, words = verdict(passing, failing, registered=True)
-    out.append("  BAR (registered 15 December 2026: after the smallest cut a book takes, none on the SGPX): " + words)
+    out.append("  BAR (registered 15 December 2026, with that day's arithmetic: after the smallest cut a book takes, "
+               "none on the SGPX): " + words)
     _holds, words = verdict(passing, failing)
-    out.append("  The same with an SGPX ticket's legs of one game cut (16 December; not the bar, said beside it): "
-               + words)
+    out.append("  The same with 16 December's corrections (an SGPX ticket's legs of one game cut, a ticket left with "
+               "one leg paid as a single; not the bar, said beside it): " + words)
     _holds, words = verdict(passing, failing, worst=True)
     out.append("  The same after the largest cut (not the bar, said beside it): " + words)
     out.append("  (These are the tickets the builder made. With the rule on it would put other legs in the failing "

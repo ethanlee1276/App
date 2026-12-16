@@ -13,7 +13,9 @@ however many tickets it rode. What these hold:
     quotes multiplied, a book's same-game cut on a game's own parlays and none on the SGPX, and our take price
     (16 December: an SGPX ticket's legs of one game take that game's cut, at both ends of the band);
   * the BAR is worked out as it was registered on 15 December (the smallest cut, none on the SGPX), and the same
-    test with those legs cut and after the largest cut is said beside it, not as the bar;
+    test with those legs cut and after the largest cut is said beside it, not as the bar (16 December, 15:00Z: bit
+    for bit, so a game's ticket left with one leg standing is cut as two legs there, as that day's arithmetic did;
+    the line beside it pays that leg as a single);
   * the bar holds only where the passing tickets made money after the cut AND beat the others by more than two
     standard errors;
   * the read is homecheck's `legsatbook`, read-only and apart from `all`, and a journal it cannot read is one line.
@@ -109,7 +111,8 @@ def test_the_sides_are_priced_as_the_record_prices_them():
     assert ("every leg passing: 1 ticket, 1 won; at the legs' quotes +1.8u (+178.0%), after the smallest cut +1.8u "
             "(+178.0%), after the largest +1.8u (+178.0%), at our take price +3.0u") in sgpx, sgpx
     assert "nba  stl          UNDER     5 legs, hit  40.0% at 1.50 on average:  -40.0%" in text, text
-    assert "BAR (registered 15 December 2026: after the smallest cut a book takes, none on the SGPX): " in text, text
+    assert ("BAR (registered 15 December 2026, with that day's arithmetic: after the smallest cut a book takes, none on "
+            "the SGPX): ") in text, text
     assert "(These are the tickets the builder made." in text
 
 
@@ -186,10 +189,27 @@ def test_the_bar_is_worked_out_as_registered_and_the_corrections_beside_it():
     assert (r["as_registered"], r["after_cut"], r["after_worst"]) == (2.75, 2.6, 2.19), r
     g = LB.tally([(_t, r)])
     assert (g["as_registered"], g["mean_reg"], g["se_reg"]) == (2.75, 2.75, None), g
-    # A game's own tickets read the same either way: their cut was always taken.
+    # A game's own tickets read the same either way, their cut always taken...
     c2, _ids = _journal()
     (_n2, same2, tickets2, legs2), = [p for p in LB.load(c2) if p[0] == "game parlays"]
     assert all(row["as_registered"] == row["after_cut"] for _t2, row in LB.priced(tickets2, legs2, same2))
+    # ...but one left with a single leg standing: 15 December's arithmetic cut it as two legs (_sgp_cut's clamp),
+    # 16 December's pays it as a single. Won at +120 with the other leg void: 2.2 x 0.96 - 1 as registered.
+    c3 = sqlite3.connect(":memory:")
+    c3.row_factory = sqlite3.Row
+    PL.ensure_schema(c3)
+    cur = c3.execute(
+        "INSERT INTO parlays (ts, sport, date, legs_key, parlay_type, n_legs, grade, source, at_start, status, "
+        "pnl_units, assumed_dec, notional_units) VALUES ('2026-12-15T12:00:00','nba','2026-12-15','k1','game',2,"
+        "'MIA@ORL','game_two',1,'won',1.6,2.6,1.0)")
+    for i, (odds, st) in enumerate(((120, "won"), (-110, "void"))):
+        c3.execute("INSERT INTO parlay_legs (parlay_id, leg_no, player, team, market, side, line, odds, status) "
+                   "VALUES (?,?,?,'MIA','reb','OVER',6.5,?,?)", (cur.lastrowid, i, f"L{i}", odds, st))
+    c3.commit()
+    (_n3, same3, tickets3, legs3), = [p for p in LB.load(c3) if p[0] == "game parlays"]
+    (_t3, lone), = LB.priced(tickets3, legs3, same3)
+    assert (lone["as_registered"], lone["after_cut"], lone["after_worst"]) == (
+        round(2.2 * (1 - PL._sgp_cut(2)) - 1.0, 2), 1.2, 1.2), lone
     # The bar reads the registered figure, and only the registered one is called the bar.
     up = {"n": 400, "after_cut": -2.0, "mean": 0.01, "se": 0.02, "as_registered": 12.0, "mean_reg": 0.03,
           "se_reg": 0.02, "after_worst": -20.0, "mean_worst": -0.05, "se_worst": 0.02}
@@ -220,8 +240,9 @@ def test_the_bar_is_worked_out_as_registered_and_the_corrections_beside_it():
     text = "\n".join(LB.report(c2, min_prior=MIN, min_cell=1))
     lines = [ln for ln in text.splitlines() if ln.startswith("  BAR") or ln.startswith("  The same")]
     assert [ln.split(":")[0] for ln in lines] == [
-        "  BAR (registered 15 December 2026",
-        "  The same with an SGPX ticket's legs of one game cut (16 December; not the bar, said beside it)",
+        "  BAR (registered 15 December 2026, with that day's arithmetic",
+        "  The same with 16 December's corrections (an SGPX ticket's legs of one game cut, a ticket left with one "
+        "leg paid as a single; not the bar, said beside it)",
         "  The same after the largest cut (not the bar, said beside it)"], lines
     figure = [float(ln.split("the passing tickets ")[1].split("u ")[0]) for ln in lines]
     # The bar's figure is the registered one: the pair's cut (3.63 - 3.45 = 0.18u) is in the line beside it only.
