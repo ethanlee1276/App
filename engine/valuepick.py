@@ -54,6 +54,57 @@ GROUP = "value"
 EDGE_BOOK = "main"
 
 
+#: THE PAUSE (16 December 2026; the owner, asked whether value picks should go off by themselves if they start
+#: losing: "Yes"). A league's value picks stand down while its Edge book's last PAUSE["n"] graded props lose at a
+#: flat-stake z of PAUSE["z"] or under, and come back once those picks climb above it. Built switched off
+#: (QB_VALUE_PAUSE=on turns it on). Replayed on the public record (/api/record/receipts.csv, 16 December, every Edge
+#: book prop before each slate day): NFL 801 picks, college 301 and NBA 585 never reach it this season, so it would
+#: have hidden none of theirs; MLB's losing Edge book (942 picks, -4.8% flat) reaches it on 9 days, and the 144
+#: picks it would have hidden went -14.1% (-20.2 units flat), the rest -3.1%. A looser bar, z -1.0, fires on noise:
+#: it would have hidden an NFL week whose 35 picks went +17.0% and a college day whose 36 went +8.8%. The stake rule's
+#: own stop (engine/stakeplan EDGE_STOP: the season's book, 100 graded at z -2.0) already takes a league's value
+#: picks away, since a value pick must journal to the Edge book itself (EDGE_BOOK); this is the quicker of the two.
+PAUSE = {"n": 100, "z": -1.5}
+PAUSE_ENV = "QB_VALUE_PAUSE"
+#: A game line in the Edge book is no prop, and no value pick is a game line.
+LINE_MARKETS = ("spread", "moneyline", "total")
+
+
+def pause_on() -> bool:
+    """The pause's switch (QB_VALUE_PAUSE: off until the owner turns it on)."""
+    return os.environ.get(PAUSE_ENV, "off").strip().lower() in ("on", "1", "yes", "true")
+
+
+def _flat(odds, status) -> float:
+    if status == "push":
+        return 0.0
+    o = float(odds)
+    return (o / 100 if o > 0 else 100 / -o) if status == "won" else -1.0
+
+
+def paused(conn, sport: str) -> dict | None:
+    """{"n", "roi", "z"} of the league's last PAUSE["n"] graded Edge book props when they stand at or under the
+    pause's bar, else None (fewer graded, above the bar, or a ledger that cannot be read)."""
+    import math
+    try:
+        rows = conn.execute(
+            "SELECT odds, status FROM bets WHERE sport=? AND category=? AND status IN ('won','lost','push')"
+            " AND stake_units > 0 AND COALESCE(player,'') != '' AND market NOT IN (?,?,?)"
+            " ORDER BY date DESC, id DESC LIMIT ?",
+            (str(sport or "").lower(), EDGE_BOOK, *LINE_MARKETS, int(PAUSE["n"]))).fetchall()
+        xs = [_flat(r[0], r[1]) for r in rows if r[0] is not None]
+    except Exception:                                        # noqa: BLE001 — a ledger we cannot read pauses nothing
+        return None
+    n = len(xs)
+    if n < PAUSE["n"]:
+        return None
+    m = sum(xs) / n
+    var = sum((x - m) ** 2 for x in xs) / (n - 1)
+    # Every pick the same result has no spread: all lost is as far under the bar as it goes, all won as far over.
+    z = m / math.sqrt(var / n) if var > 0 else (-math.inf if m < 0 else math.inf if m > 0 else 0.0)
+    return {"n": n, "roi": round(m, 4), "z": max(round(z, 2), -99.0)} if z <= PAUSE["z"] else None
+
+
 def on(sport) -> bool:
     """Value picks on this league's reports (in VALUE_SPORTS, unless QB_VALUE_PICK=off)."""
     return (str(sport or "").lower() in VALUE_SPORTS
@@ -139,6 +190,11 @@ def for_game(result: dict, teams, sport: str, seated=(), conn=None, leans=None) 
         if own:
             conn = L.connect()
         try:
+            stop = paused(conn, sport) if pause_on() else None
+            if stop:
+                print(f"  value picks paused for {sport}: the Edge book's last {stop['n']} props at "
+                      f"{stop['roi']:+.1%} (z {stop['z']:+.2f})")
+                return []
             likely = likely_sides(result.get("most_likely"))
             kick = L._kickoff_map(result)
             paper = str(L.get_cfg(conn, "paper_mode") or "0") == "1"

@@ -157,3 +157,24 @@ an in-game one. Code: gameparlays.price_now and price_legs, sgpx._now_off_under_
 pages (web/js/report.js, web/js/bestparlays.js). Tests: tests/test_a_posted_legs_price_is_the_books_price_now.py,
 tests/test_a_posted_picks_price_is_the_books_price_now.py and
 tests/test_a_posted_pick_shows_the_books_price_now_on_the_page.py.
+
+## 9. The value picks' pause (added 16 December, night; switched off)
+
+The owner, asked whether the value picks should go off by themselves if they start losing: "Yes". Two things already
+take them away: a value pick must be one the journal files in the Edge book itself, so the stake rule's stop (the
+season's Edge book, 100 graded at z -2.0, engine/stakeplan EDGE_STOP) and a benched market both remove them. The new
+pause is quicker: a league's value picks stand down while its Edge book's last 100 graded props lose at a flat-stake
+z of -1.5 or under, and come back once those last 100 climb above it (engine/valuepick.paused). Replayed on the public
+record (/api/record/receipts.csv, every Edge book prop before each slate day):
+
+| League | Edge props | Flat | Days paused | Picks it would have hidden | They went |
+|---|---|---|---|---|---|
+| NFL | 801 | +4.8% | 0 | 0 | |
+| College football | 301 | +8.7% | 0 | 0 | |
+| NBA | 585 | +5.7% | 0 | 0 | |
+| MLB | 942 | -4.8% | 9 | 144 | -14.1% (-20.2u flat) |
+
+So on this season's record it would have changed nothing in football and spared a losing book like MLB's its worst
+stretches. A looser bar, z -1.0, fires on noise: it would have hidden an NFL week whose 35 picks went +17.0%. Built
+switched off; on: `sudo ./deploy/setenv.sh QB_VALUE_PAUSE on`, then `sudo systemctl restart qellys`. Tests:
+tests/test_value_picks_stand_down_while_the_edge_book_loses.py.
