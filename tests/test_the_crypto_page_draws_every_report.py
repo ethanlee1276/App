@@ -1556,6 +1556,54 @@ process.stdout.write(JSON.stringify({{ btc: colours(mk({json.dumps(ratio)}, true
     # Dollar candles keep their own open and close: down on even days, up on odd ones.
     assert got["usd"] == [down, up, down, up, down, up], got["usd"]
 
+
+def test_the_charts_span_fits_the_candles_and_the_price_it_is_drawn_in():
+    """16 December 2026: In BTC is sticky across coins, and the span buttons followed the switch rather than the
+    price the chart is drawn in. After In BTC on any altcoin, ALL on Bitcoin's own page (which has no switch) kept the
+    two years of daily candles instead of the whole weekly history; In BTC turned on at 2Y on weekly candles unlit
+    every span; Days after Weeks at 2Y in Bitcoin lit none; a 1D picked on Bitcoin's page carried onto the next coin
+    in BTC lit none over an hourly dollar line. One rule now names the spans offered, and every switch fits to it."""
+    if not shutil.which("node"):
+        return
+    base = 20000 * DAY
+    days = [[base + k * DAY, 1.0, 1.0, 1.0, 100.0 + k, 1.0] for k in range(730)]
+    weeks = [[base - 400 * 7 * DAY + k * 7 * DAY, 1.0, 1.0, 1.0, 50.0 + k, 7.0] for k in range(500)]
+    got = _run(f"""
+cxDraw = async () => {{}};                     // the chart itself is ECharts'; what is held here is the state it reads
+let handler = null;
+const bar = {{ innerHTML: "", addEventListener: (ev, fn) => {{ handler = fn; }} }};
+const host = {{ querySelector: (sel) => (sel === "[data-cx-chart-bar]" ? bar : null), querySelectorAll: () => [] }};
+const tap = (dataset) => handler({{ target: {{ closest: () => ({{ dataset }}) }} }});
+const btc = {{ id: "bitcoin", sym: "BTC", name: "Bitcoin", kind: "coin", chart: true, price: 1 }};
+const eth = {{ id: "eth", sym: "ETH", name: "Ether", kind: "coin", chart: true, price: 1 }};
+CX.file.bitcoin = {{ at: Date.now(), doc: {{ daily: {json.dumps(days)}, weekly: {json.dumps(weeks)}, ohlc: true }} }};
+CX.file.eth = CX.file.bitcoin;
+const out = {{}};
+CX.quote = "BTC"; CX.interval = "D"; CX.range = "3M";      // In BTC was on, on an altcoin
+cxWireCoin(host, {{}}, btc);
+tap({{ cxRange: "ALL" }});
+out.allOnBitcoin = [CX.interval, CX.range];
+CX.quote = "USD"; CX.interval = "W"; CX.range = "2Y";
+cxWireCoin(host, {{}}, eth);
+tap({{ cxQuote: "BTC" }});
+out.weeklyInBtc = [CX.interval, CX.range, bar.innerHTML.includes('data-cx-range="2Y" aria-pressed="true"')];
+tap({{ cxInterval: "D" }});
+out.daysInBtc = [CX.interval, CX.range, bar.innerHTML.includes('data-cx-range="3M" aria-pressed="true"')];
+CX.quote = "BTC"; CX.interval = "D"; CX.range = "1D";      // picked on Bitcoin's page, In BTC still on
+cxCoinHTML({{ coins: [eth], categories: [], news: [] }}, eth);
+out.carried = [CX.range, cxChartBarHTML(eth).includes('aria-pressed="true">3M')];
+CX.range = "1D";
+cxCoinHTML({{ coins: [btc], categories: [], news: [] }}, btc);
+out.onBitcoin = CX.range;                                 // Bitcoin's own page offers 1D: kept
+process.stdout.write(JSON.stringify(out));""")
+    if not got:
+        return
+    assert got["allOnBitcoin"] == ["W", "ALL"], got
+    assert got["weeklyInBtc"] == ["W", "2Y", True], got
+    assert got["daysInBtc"] == ["D", "3M", True], got
+    assert got["carried"] == ["3M", True], got
+    assert got["onBitcoin"] == "1D", got
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

@@ -2267,6 +2267,7 @@ function cxWireMarket(host) {
 
 /* ---------- one coin ---------- */
 function cxCoinHTML(d, c) {
+  cxFitRange(c);                                    // the span carried from the last coin, fitted to this one's chart
   const w = cxWatch();
   const stat = (k, v, tip) => `<div class="cx-kv"${tip ? ` title="${escapeAttr(tip)}"` : ""}><span>${k}</span><b>${v}</b></div>`;
   const supplyOf = (v) => (v == null ? "—" : `${cxBig(v, false)} ${cxEsc(c.sym)}`);
@@ -2756,11 +2757,30 @@ function cxAboutHTML(c) {
     ${links ? `<div class="cx-about-links">${links}</div>` : ""}</div>`;
 }
 
+/* The price a coin's chart is drawn in: Bitcoin only where the coin can be priced in it — the switch is sticky across
+   coins, and Bitcoin's own page, a dollar coin's or a wrapped coin's has no switch to undo it with. */
+function cxQuoteOf(c) {
+  return CX.quote === "BTC" && cxCanBtc(c) ? "BTC" : "USD";
+}
+
+/* The spans the chart offers for the candles and the price shown. */
+function cxRangesFor(c) {
+  return CX.interval === "W" ? ["1Y", "2Y", "4Y", "ALL"]
+    : cxQuoteOf(c) === "BTC" ? ["1M", "3M", "1Y", "ALL"] : ["1D", "1W", "1M", "3M", "1Y", "2Y", "ALL"];
+}
+
+/* A span the chart does not offer now moves to the candles' usual one, so one span is always lit and the chart shows
+   it: In BTC turned on at 2Y on weekly candles keeps 2Y (weeks offer it), Days after Weeks at 2Y in Bitcoin goes to
+   3M, and a 1D picked on Bitcoin's own page does not carry an hourly dollar line onto the next coin's chart in BTC. */
+function cxFitRange(c) {
+  if (!cxRangesFor(c).includes(CX.range)) CX.range = CX.interval === "W" ? "2Y" : "3M";
+}
+
 /* The chart's controls: the candles (days or weeks), the scale, the span, and the indicators each interval offers. */
 function cxChartBarHTML(c) {
   const weekly = CX.interval === "W";
-  const inBtc = CX.quote === "BTC" && cxCanBtc(c);
-  const ranges = weekly ? ["1Y", "2Y", "4Y", "ALL"] : inBtc ? ["1M", "3M", "1Y", "ALL"] : ["1D", "1W", "1M", "3M", "1Y", "2Y", "ALL"];
+  const inBtc = cxQuoteOf(c) === "BTC";
+  const ranges = cxRangesFor(c);
   const inds = weekly
     ? [["ma", "MA 20·50·200 weeks"], ["hma", "Hull 9"], ["band", "Bull band"], ["bb", "Bollinger"], ["vol", "Volume"], ["rsi", "RSI"], ["macd", "MACD"]]
     : [["ma", "MA 20·50·200"], ["hma", "Hull 9"], ["w200", "200-week MA"], ["bb", "Bollinger"], ["vol", "Volume"], ["rsi", "RSI"], ["macd", "MACD"]]
@@ -2807,14 +2827,13 @@ function cxWireCoin(host, d, c) {
     if (!b) return;
     if (b.dataset.cxInterval) {
       CX.interval = b.dataset.cxInterval;
-      const ok = CX.interval === "W" ? ["1Y", "2Y", "4Y", "ALL"] : ["1D", "1W", "1M", "3M", "1Y", "2Y", "ALL"];
-      if (!ok.includes(CX.range)) CX.range = CX.interval === "W" ? "2Y" : "3M";
+      cxFitRange(c);
       CX.win = null;
     } else if (b.dataset.cxLog) {
       CX.log = !CX.log;
     } else if (b.dataset.cxQuote) {
       CX.quote = CX.quote === "BTC" ? "USD" : "BTC";
-      if (CX.quote === "BTC" && (CX.range === "1D" || CX.range === "1W" || CX.range === "2Y")) CX.range = "3M";
+      cxFitRange(c);
       CX.win = null;
       bar.innerHTML = cxChartBarHTML(c);
       (CX.quote === "BTC" ? cxEnsureFile("bitcoin") : Promise.resolve()).then(() => cxDraw(host, c));
@@ -2822,7 +2841,7 @@ function cxWireCoin(host, d, c) {
     } else if (b.dataset.cxRange) {
       CX.range = b.dataset.cxRange;
       CX.win = null;
-      CX.interval = cxIntervalFor(CX.range, CX.interval, CX.quote, CX.file[c.id] && CX.file[c.id].doc);
+      CX.interval = cxIntervalFor(CX.range, CX.interval, cxQuoteOf(c), CX.file[c.id] && CX.file[c.id].doc);
     } else if (b.dataset.cxInd) {
       CX.ind[b.dataset.cxInd] = !CX.ind[b.dataset.cxInd];
     } else {
