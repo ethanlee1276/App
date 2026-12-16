@@ -1285,14 +1285,20 @@ function gpAtBookHTML(b) {
   const p = ab.playable || {};
   const cut = Number(a.after_cut) !== Number(a.at_legs)
     ? ` (${gpUnits1(a.after_cut)} after the smallest cut a book takes on a same-game parlay${gpWorst(a)})` : "";
-  const mixed = Number(ab.mixed_books) > 0
-    ? ` On ${ab.mixed_books} of them the legs’ best prices came from more than one book, so no one book offered those tickets at that price.`
+  // Said in the number they count (16 December, 15:00Z: a review read "On 1 of them ... those tickets"): one
+  // ticket is "that ticket", one on offer "was", and every one of them on offer leg by leg is "all of them".
+  const nMixed = Number(ab.mixed_books) || 0, onOffer = Number(p.graded) || 0, offMixed = Number(p.mixed) || 0;
+  const mixed = nMixed > 0
+    ? ` On ${nMixed} of them the legs’ best prices came from more than one book, so no one book offered ${
+      nMixed === 1 ? "that ticket" : "those tickets"} at that price.`
     : "";
-  const pMixed = Number(p.mixed) > 0 ? ` (${p.mixed} of them only with each leg at its own best book)` : "";
+  const pMixed = offMixed <= 0 ? ""
+    : offMixed >= onOffer ? ` (${onOffer === 1 ? "only" : "all of them only"} with each leg at its own best book)`
+      : ` (${offMixed} of them only with each leg at its own best book)`;
   const pWorst = cut && gpWorst(p) ? ` (${gpWorst(p).slice(2)})` : "";
   return `<p class="rec-gp-close rec-gp-book">At each leg’s own book quote, multiplied: <b class="${toneOf(a.at_legs)}">${
     gpUnits1(a.at_legs)}</b>${cut}, against ${gpUnits1(a.at_take)} at our take price.${mixed} ${p.graded
-    ? `${p.graded} of the ${a.graded} tickets were on offer at our take price or better${pMixed}: ${gpUnits1(p.after_cut)} at the books’ prices${
+    ? `${p.graded} of the ${a.graded} tickets ${onOffer === 1 ? "was" : "were"} on offer at our take price or better${pMixed}: ${gpUnits1(p.after_cut)} at the books’ prices${
       cut ? " after that cut" : ""}${pWorst}.`
     : "None was on offer at our take price."}</p>`;
 }

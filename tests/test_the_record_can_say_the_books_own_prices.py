@@ -160,6 +160,34 @@ def test_switched_on_a_card_says_the_whole_band_and_the_tickets_that_mix_books()
     assert "after the largest" not in old["three"] + old["list"], old["three"][:700]
 
 
+def test_the_tickets_are_said_in_the_number_they_count():
+    """16 December, 15:00Z (a review): one ticket of mixed books is "that ticket", one ticket on offer "was", and when
+    every ticket on offer was on offer only leg by leg the card says so, not "13 of them"."""
+    def card(mixed_books, graded, mixed):
+        three = dict(THREE, at_book=dict(THREE["at_book"], mixed_books=mixed_books,
+                                         all=dict(THREE["at_book"]["all"], mixed=mixed_books),
+                                         playable=dict(THREE["at_book"]["playable"], graded=graded, mixed=mixed)))
+        got = _node(f"const three = {json.dumps(three)}; return gpBlockHTML(three, 'three', 'nba', {{}});", on=True)
+        return None if got is None else got
+    one = card(1, 1, 1)
+    if one is None:
+        print("      (skipped: no node)")
+        return
+    assert "On 1 of them the legs’ best prices came from more than one book, so no one book offered that ticket " \
+           "at that price." in one, one[:900]
+    assert "1 of the 489 tickets was on offer at our take price or better (only with each leg at its own best " \
+           "book): −9.7u" in one, one[:1100]
+    every = card(446, 13, 13)
+    assert "no one book offered those tickets at that price." in every, every[:900]
+    assert "13 of the 489 tickets were on offer at our take price or better (all of them only with each leg at its " \
+           "own best book): −9.7u" in every, every[:1100]
+    some = card(446, 13, 5)
+    assert "(5 of them only with each leg at its own best book)" in some, some[:1100]
+    none = card(0, 13, 0)
+    assert "more than one book" not in none and "best book" not in none, none[:1100]
+    assert "13 of the 489 tickets were on offer at our take price or better: −9.7u" in none, none[:1100]
+
+
 def test_its_units_wear_their_colours():
     # The site colours units per component; in the card's notes nothing did, so -3.8u read in the notes' grey.
     import re
