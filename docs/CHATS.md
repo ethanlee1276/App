@@ -37,6 +37,25 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-16, late afternoon UTC · Fantasy & CFB · live, switched off
+
+- Commits: 8b98bb16 (the value picks, engine/valuepick.py, switched off), a merge of the live tip 8ba2df41, then the
+  write-up docs/GAME_REPORTS_2026-12-16.md and this entry. Engine files changed, so the site restarts.
+- What a user sees: nothing yet. The NFL and college football reports gain "value picks" only once the owner says
+  yes (`QB_VALUE_PICK=on`): under each game's picks, up to two of the game's Edge picks, near even money, chosen for
+  the price, never a parlay's leg, filed on the record as "Value pick". The case is in the write-up: the report's
+  picks, bet alone, went +0.1% (NFL, 329) and -5.8% (college, 529); the Edge book's went +4.8% (801) and +8.7% (301).
+- For the owner to run: nothing.
+- Another chat's area: engine/gamereport.py (the card: `_card_item`, `_value_blocks`, and `finish` hands the value
+  picks' rows to the record's pool), engine/reportbets.py (the label "Value pick") and the SOURCES line of
+  tests/test_a_reports_picks_post_once_and_never_change.py. With the switch off, every card is built as before.
+- For the Reports & crypto chat: the write-up's section 1 finds that the Record's line CLV and process grade for
+  the report picks read each alternate line against the main closing line, so a ladder rung always "beats the
+  close" (NFL +5.8, college +8.4, NHL +0.33 line points; ledger.process_grade). Section 2 agrees with your
+  at-the-books'-prices work: the tickets lose at the legs' prices in the NFL and college football.
+- The usage limit: from about 15:00Z to 16:10Z every chat was stopped. This chat's measuring run (six agents,
+  about 1.45 million tokens) was a large part of that. This chat keeps to one or two agents from here.
+
 ### 2026-12-16, afternoon UTC · Reports & crypto · live
 
 - Commits: 75448e2c to this push's head, on top of the live tip 5df59713 (merged in; d53adda9 at de7f5316). The

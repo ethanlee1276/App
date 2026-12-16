@@ -5365,6 +5365,45 @@ def _leg_rows(c: Ctx) -> list | None:
         return None
 
 
+def _card_item(c: Ctx, i: int, r: dict, angles: dict) -> dict:
+    """One pick on the card as the page draws it: its rank, the pick in words, its book and price, our chance, its
+    numbers, form and why, and the bet the page and the record grade it by."""
+    from .gameparlays import pick_words
+    leg = dict(r, _game_leg=r.get("kind") == "game")
+    return {"rank": i, "player": r.get("player") if r.get("kind") != "game" else "",
+            # A read wears no tier: "Top pick" beside "Read, not a bet" said two things at once.
+            "team": r.get("team") or "", "tier": "" if read_only(r) else str(r.get("tier_label") or ""),
+            "pick": pick_words(leg),
+            "price": " ".join(x for x in (str(r.get("book") or ""), _odds_word(r.get("odds"))) if x),
+            "chance": round(float(r["model_prob"]), 4), "numbers": card_numbers(r),
+            "form": card_form(c, r), "why": card_why(c, r, angles), "kind": card_kind(c, r),
+            # A read, not a bet, said on the pick (READ_ONLY).
+            **({"read_only": READ_ONLY} if read_only(r) else {}),
+            # Green, Yellow or Red: the price against our number, where the league
+            # grades it (engine/pricegrade; the board stamps its rows).
+            **({"price_grade": {k: r["price_grade"].get(k) for k in ("grade", "label", "words")}}
+               if isinstance(r.get("price_grade"), dict) and not read_only(r) else {}),
+            # Graded on the page once the game is over (engine/gameresults).
+            **({"bet": _bet_of(r)} if _bet_of(r) else {})}
+
+
+#: What the card says over the game's value picks (engine/valuepick) and under them.
+VALUE_HEAD = "Value picks: chosen for the price, not parlay legs"
+VALUE_NOTE = ("Each value pick is one of this game's Edge picks: near even money, taken because our number beats the "
+              "price, and a bet on its own, never a parlay's leg. Each is graded on the record as a value pick.")
+
+
+def _value_blocks(c: Ctx, value: list, angles: dict) -> list:
+    """The card's value picks (engine/valuepick) under its picks: a heading, the picks and a note; [] with none."""
+    if not value:
+        return []
+    from .valuepick import GROUP
+    return [_h(VALUE_HEAD),
+            {"type": "picks", "group": GROUP,
+             "items": [dict(_card_item(c, i, r, angles), group=GROUP) for i, r in enumerate(value, 1)]},
+            {"type": "note", "text": VALUE_NOTE}]
+
+
 def sec_card(c: Ctx, built: dict, legs: bool = False) -> dict | None:
     """OUR PICKS FOR THIS GAME — the research card (see CARD_MAX): the board's
     posted picks for the game, best first, each with its book and price, our
@@ -5382,27 +5421,20 @@ def sec_card(c: Ctx, built: dict, legs: bool = False) -> dict | None:
                 angles[a["player"]] = (_sentence(a["text"])[:-1], a.get("points_to"))
     except Exception:                                        # noqa: BLE001
         angles = {}
-    items = []
     # The posted tickets' legs (PICKS_ARE_LEGS) on the report as it posts; the board's best picks while its
     # tickets are built from them.
     rows = _leg_rows(c) if legs else None
-    for i, r in enumerate(_card_rows(c) if rows is None else rows, 1):
-        leg = dict(r, _game_leg=r.get("kind") == "game")
-        items.append({"rank": i, "player": r.get("player") if r.get("kind") != "game" else "",
-                      # A read wears no tier: "Top pick" beside "Read, not a bet" said two things at once.
-                      "team": r.get("team") or "", "tier": "" if read_only(r) else str(r.get("tier_label") or ""),
-                      "pick": pick_words(leg),
-                      "price": " ".join(x for x in (str(r.get("book") or ""), _odds_word(r.get("odds"))) if x),
-                      "chance": round(float(r["model_prob"]), 4), "numbers": card_numbers(r),
-                      "form": card_form(c, r), "why": card_why(c, r, angles), "kind": card_kind(c, r),
-                      # A read, not a bet, said on the pick (READ_ONLY).
-                      **({"read_only": READ_ONLY} if read_only(r) else {}),
-                      # Green, Yellow or Red: the price against our number, where the league
-                      # grades it (engine/pricegrade; the board stamps its rows).
-                      **({"price_grade": {k: r["price_grade"].get(k) for k in ("grade", "label", "words")}}
-                         if isinstance(r.get("price_grade"), dict) and not read_only(r) else {}),
-                      # Graded on the page once the game is over (engine/gameresults).
-                      **({"bet": _bet_of(r)} if _bet_of(r) else {})})
+    card = _card_rows(c) if rows is None else rows
+    items = [_card_item(c, i, r, angles) for i, r in enumerate(card, 1)]
+    # THE GAME'S VALUE PICKS (engine/valuepick, switched off until the owner says yes): its Edge picks, chosen for
+    # their price, under the picks and apart from them; never on a player the card seats. On the report's own card
+    # only (``legs``, the one `finish` posts): the card the tickets are built from (`_parlays_from_picks`) never
+    # carries one, so a value pick is never a parlay's leg.
+    from . import valuepick
+    value = valuepick.for_game(c.result, c.teams, c.sport, seated=[r.get("player") for r in card]) \
+        if legs and items and valuepick.on(getattr(c, "sport", "")) else []
+    if legs:
+        c._value_rows = value
     blocks = []
     if items:
         blocks.append({"type": "picks", "items": items})
@@ -5423,6 +5455,7 @@ def sec_card(c: Ctx, built: dict, legs: bool = False) -> dict | None:
             "Our picks are the legs of this game's two- and three-leg parlays, each once, in the order the parlays "
             "ride them. Play to is the most to pay for one — its fair price at our chance, never past −250. "
             "Every pick is graded on the record.")})
+        blocks += _value_blocks(c, value, angles)
         return dict(_section("card", "Our picks for this game", blocks), legs=True)
     blocks.append({"type": "note", "text": (
         "Ranked best to worst: the board's tier, then how hard the matchup backs the pick, then our chance"
@@ -5430,6 +5463,7 @@ def sec_card(c: Ctx, built: dict, legs: bool = False) -> dict | None:
         "Play to is the most to pay for it — its fair price at our chance, never past −250. "
         "Every pick is graded on the record." + (" A read is graded on this page only."
                                                  if any(it.get("read_only") for it in items) else ""))})
+    blocks += _value_blocks(c, value, angles)
     return _section("card", "Our picks for this game", blocks)
 
 
@@ -6471,9 +6505,10 @@ def finish(c: Ctx, sections_fns, short_fn) -> dict:
         # The picks are the tickets' legs (PICKS_ARE_LEGS): only a legs card's are the report's bets then (a
         # card posted before keeps the picks it posted with, its reads' among them).
         legs_card = next((x for x in sections if x.get("key") == "card" and x.get("legs")), None)
+        # …and the card's value picks (engine/valuepick) with their own rows: their price, book and our chance.
         bets = reportbets.bets_of(sections if legs_card is None else [legs_card],
-                                  reportbets.pool(_card_rows(c) + ((_leg_rows(c) or []) if legs_card else []),
-                                                  c.reads))
+                                  reportbets.pool(_card_rows(c) + ((_leg_rows(c) or []) if legs_card else [])
+                                                  + list(getattr(c, "_value_rows", None) or []), c.reads))
     except Exception as exc:                                 # noqa: BLE001
         print(f"  ⚠️ the report's bets not listed for {c.away}@{c.home} ({exc})")
         bets = []
