@@ -63,8 +63,13 @@ TOP = 250
 CANDLE_BUDGET = 25
 #: Older pages of history per run (once per coin, ever: old candles do not change).
 DEEP_BUDGET = 10
-#: Bumped when KEEP_DAYS grows, so coins whose history stopped at the old cap carry on back.
-DEEP_VERSION = 2
+#: A coin whose older page could not be fetched is asked again after this long, not at every run.
+DEEP_RETRY_S = 86400
+#: Bumped when KEEP_DAYS grows, so coins whose history stopped at the old cap carry on back; and to 3 on 16 December
+#: 2026, once: a coin moved to CoinGecko for a day (its market missing from one day's list of markets, or set aside as
+#: another coin's) came back on Coinbase from a single page, its history marked done. Each Coinbase coin asks once
+#: for the candles behind its first, and a coin cut so has them again. A whole history answers with none.
+DEEP_VERSION = 3
 #: CoinGecko's daily closes per run, for coins Coinbase does not list (CoinGecko's free tiers are the tight ones).
 CG_DAILY_BUDGET = 2
 #: How old a coin's candles may get before it is due again, from each source.
@@ -107,6 +112,10 @@ CANDLE_TIME_S = 100
 #: Coinbase's price and CoinGecko's must agree this closely, or the Coinbase market is another coin of the same
 #: ticker and is not used.
 AGREE = 0.10
+#: A Coinbase market taken for another coin's (its close more than AGREE from the list's price) is asked again after
+#: this long. It was taken for good on one disagreement: a list kept from before CoinGecko refused, or a fast move,
+#: put a coin on CoinGecko for ever (16 December 2026). Another coin's market disagrees again, and stays set aside.
+MISMATCH_RECHECK_S = 86400
 
 
 def _now() -> float:
@@ -201,6 +210,73 @@ def _merge(old: list, new: list) -> list:
     return rows[-KEEP_DAYS:]
 
 
+def _same_coin(rows: list, other: list) -> bool:
+    """Whether two runs of rows price the same coin: on the days both hold, the middle of the ratios of their closes
+    is within AGREE. Callers pass days that are over: a day still being made is a price at the time it was fetched,
+    not a close. Another coin of the same ticker can come within AGREE of a coin's price on a day; over enough days in
+    common it does not, but with a day or two in common it can pass. One coin's closes from the two sources sit well
+    inside AGREE: 0.957 to 1.047 over 721 coin-days of the live board's 103 Coinbase coins (the review of 16 December
+    2026). With no day in common, nothing sets them apart."""
+    theirs = {r[0]: r[4] for r in other if r[4]}
+    ratios = sorted(r[4] / theirs[r[0]] for r in rows if r[4] and r[0] in theirs)
+    if not ratios:
+        return True
+    # The middle of an even count is the mean of the two middle ratios: the upper of the two passed half the days a
+    # tenth too low and failed them a tenth too high (the review's table, 16 December 2026).
+    mid = (ratios[(len(ratios) - 1) // 2] + ratios[len(ratios) // 2]) / 2
+    return abs(mid - 1) <= AGREE
+
+
+#: How a CoinGecko file's days are filed: 2 since a point at midnight is filed under the day it closes (16 December
+#: 2026, engine/sources/coins.parse_cg_daily), as a Coinbase candle is. A file written before then runs a day behind:
+#: the next answer replaces it rather than being kept with it.
+CG_FILING = 2
+
+
+def _gecko_rows(held: dict, rows: list, now: float) -> list:
+    """A CoinGecko answer (a year of closes on the keyless plan) into a coin's file, with the days the file holds that
+    the answer does not replace: a Coinbase file's candles for the days that had closed when they were fetched (the
+    answer gives the days after them, so a coin back on Coinbase has candles again under its next page); a CoinGecko
+    file's days before the answer's first. Each answer used to replace the file: a coin moved to CoinGecko lost its
+    Coinbase history (years, for an old coin) and a CoinGecko coin never held more than a year (16 December 2026).
+    A Coinbase file whose candles do not price the coin the answer does (_same_coin: another coin's market of the
+    ticker, taken at the coin's first ask when the two prices happened to agree) is replaced, as every file was."""
+    old = (held.get("rows") if isinstance(held, dict) else None) or []
+    if not old or not rows:
+        return rows[-KEEP_DAYS:]
+    if held.get("source") == "coinbase":
+        # A file from before stores carried the time their candles were fetched (a6b90110, 16 December 2026) can end
+        # on a day as it stood then: its last day is left to the answer, not kept as that day's close for good.
+        cut = _today(min(now, float(held["at"]))) if held.get("at") else old[-1][0]
+        kept = [r for r in old if r[0] < cut]
+        if not _same_coin(kept, rows):
+            return rows[-KEEP_DAYS:]
+        return _merge(kept, [r for r in rows if r[0] >= cut])
+    if held.get("source") == "coingecko" and held.get("filing") == CG_FILING:
+        # The candles a file kept from Coinbase stay through every answer after: closes are not put over them.
+        candles = {r[0] for r in old if r[1] is not None}
+        return _merge([r for r in old if r[0] < rows[0][0] or r[0] in candles],
+                      [r for r in rows if r[0] not in candles])
+    return rows[-KEEP_DAYS:]
+
+
+def _one_volume(store: dict, now: float) -> dict:
+    """A coin's store as the build reads it: the volumes of one source only, that of its newest day that is over
+    (`closed`). A file can hold one source's candles beside the other's closes (a coin moved between Coinbase and
+    CoinGecko keeps the days it held), and the two count volume differently: a Coinbase candle the coins traded on
+    Coinbase, a CoinGecko close the dollars traded on every exchange. Read together, a day's volume came out at 2,283
+    times its month where the truth was 1.6 (16 December 2026, the review's run). The other source's volumes read as
+    missing; the file keeps them for a coin that moves back. The newest day that is over, not today's row: a coin
+    moved to CoinGecko this morning has candles for every day that is over, and is read on them until its first
+    CoinGecko close is in."""
+    rows = store.get("rows") or []
+    done = closed(store, now) or rows
+    close = bool(done) and done[-1][1] is None
+    if all((r[1] is None) == close for r in rows):
+        return store
+    return dict(store, rows=[r if (r[1] is None) == close else list(r[:5]) + [None] for r in rows])
+
+
 def products(state: dict, errors: dict, now: float) -> dict:
     """{SYMBOL: product} for Coinbase's dollar markets, asked once a day."""
     try:
@@ -214,8 +290,8 @@ def products(state: dict, errors: dict, now: float) -> dict:
 
 
 def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb=None, fetch_cg=None) -> dict:
-    """Ask for the candles that are due, stalest first, inside this run's budgets. Returns {id: rows} for every coin
-    on the list that has a store (fresh or kept)."""
+    """Ask for the candles that are due, stalest first, inside this run's budgets. Returns {id: store} for every coin
+    on the list that has one (fresh or kept), its volumes read from one source (`_one_volume`)."""
     fetch_cb = fetch_cb or C.fetch_cb_daily
     # ttl 0, as Coinbase's: the builder keeps its own store and decides when a coin is due. A copy kept under the same
     # name (a member's lookup keeps one six hours) can be from before midnight, and a store stamped now would take its
@@ -236,7 +312,10 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
         m = meta.setdefault(cid, {})
         product = prods.get(c["sym"])
         if product and m.get("mismatch") == product:
-            product = None                           # Coinbase's market of this ticker is another coin
+            if now - float(m.get("mismatch_at") or 0) < MISMATCH_RECHECK_S:
+                product = None                       # Coinbase's market of this ticker is another coin
+            else:
+                m.pop("mismatch", None)              # asked again (MISMATCH_RECHECK_S)
         m["product"] = product
         last = float(m.get("at") or 0)
         if product and now - last >= CANDLE_EVERY_S:
@@ -245,6 +324,11 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             due_cg.append((last, c))
     due_cb.sort(key=lambda x: x[0])
     due_cg.sort(key=lambda x: x[0])
+    # A coin never asked (time 0) sorts first, and while a backlog of them drained no coin already held was asked: the
+    # list grown from 100 coins to 250 (16 December 2026) took more than four hours, every CoinGecko coin's twice a day
+    # waiting behind it. One of the run's asks goes to the stalest held coin that is due.
+    held_due = [x for x in due_cg if x[0] > 0][:1]
+    due_cg = held_due + [x for x in due_cg if not (held_due and x is held_due[0])]
     cb_errors: dict = {}
     stop_at = time.time() + CANDLE_TIME_S
     for _, c in due_cb[:CANDLE_BUDGET]:
@@ -265,11 +349,31 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             cb_errors[cid] = "no candles in the answer"
             meta[cid]["at"] = now - CANDLE_EVERY_S / 2           # as after a refusal
             continue
-        if c.get("price") and abs(rows[-1][4] / c["price"] - 1) > AGREE:
-            meta[cid]["mismatch"] = product                     # same ticker, different coin: use CoinGecko's
-            meta[cid]["at"] = 0
+        held = _load(_store_path(cid), {})
+        if not isinstance(held, dict):
+            held = {}
+        old = held.get("rows") or []
+        moved = bool(old) and held.get("source") != "coinbase"
+        # Same ticker, different coin: use CoinGecko's. A coin drawn from CoinGecko is taken back only if the page
+        # agrees with the closes the file holds for the same days (_same_coin). Asked again every day
+        # (MISMATCH_RECHECK_S), another coin's market was taken on the first day its price came within AGREE of the
+        # list's, its history backfilled behind it and kept when the prices parted (the review's run, 16 December 2026).
+        # Days that are over only: today's candle is the price now, and the file's today the price at its last answer,
+        # up to CG_DAILY_EVERY_S before; a fast day would set the coin's own market aside.
+        if (c.get("price") and abs(rows[-1][4] / c["price"] - 1) > AGREE) or \
+                (moved and not _same_coin(complete(rows, now), [r for r in closed(held, now) if r[1] is None])):
+            meta[cid]["mismatch"] = product
+            meta[cid]["mismatch_at"] = now
+            if held.get("source") != "coingecko":
+                meta[cid]["at"] = 0                 # due from CoinGecko now; a coin drawn from it keeps its turn
             continue
-        old = _load(_store_path(cid), {}).get("rows") or [] if meta[cid].get("source") == "coinbase" else []
+        if moved:
+            # Back on Coinbase: the candles the file kept through its CoinGecko days go on (a CoinGecko answer keeps
+            # them), and the page's candles take the days CoinGecko's closes held, so a chart is candles or closes.
+            # The file was dropped, and an old coin started again from one page, its history marked done. The page is
+            # the last CB_MAX days: a coin on CoinGecko longer than that has a hole between its kept candles and the
+            # page, and a coin new to Coinbase loses its closes before the page (not yet fixed: docs/NEXT.md).
+            old = [r for r in old if r[1] is not None]
         merged = _merge(old, rows)
         _write(_store_path(cid), {"source": "coinbase", "product": product, "rows": merged, "at": now})
         meta[cid].update({"at": now, "source": "coinbase", "full_page": len(rows) >= C.CB_MAX - 1})
@@ -280,6 +384,11 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             break
         m = meta.get(c["id"]) or {}
         if m.get("source") != "coinbase" or not m.get("full_page") or m.get("deep_done"):
+            continue
+        # A coin whose market has left Coinbase's list has no product to ask with, and a coin whose ask failed waits
+        # DEEP_RETRY_S: either took one of the run's asks at every run (the review of 16 December 2026: a coin off the
+        # list took one for 10.7 hours, about 94 runs, until its first CoinGecko answer).
+        if not m.get("product") or now - float(m.get("deep_failed_at") or 0) < DEEP_RETRY_S:
             continue
         store = _load(_store_path(c["id"]), {})
         rows = store.get("rows") or []
@@ -293,6 +402,7 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             older = C.parse_cb_candles(fetch_cb(m["product"], start, end))
         except DataUnavailable as exc:
             cb_errors[c["id"] + " (history)"] = str(exc)[:160]
+            m["deep_failed_at"] = now
             continue
         finally:
             time.sleep(PACE_S if fetch_cb is C.fetch_cb_daily else 0)
@@ -321,14 +431,15 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             cg_errors[cid] = "no prices in the answer"
             meta[cid]["at"] = now - CG_DAILY_EVERY_S / 2
             continue
-        _write(_store_path(cid), {"source": "coingecko", "product": None, "rows": rows[-KEEP_DAYS:], "at": now})
+        _write(_store_path(cid), {"source": "coingecko", "product": None, "filing": CG_FILING,
+                                  "rows": _gecko_rows(_load(_store_path(cid), {}), rows, now), "at": now})
         meta[cid].update({"at": now, "source": "coingecko", "full_page": False})
     if cg_errors:
         errors["coingecko_daily"] = dict(list(cg_errors.items())[:8])
     for c in coins:
         store = _load(_store_path(c["id"]), None)
         if store and store.get("rows"):
-            out[c["id"]] = store
+            out[c["id"]] = _one_volume(store, now)
     return out
 
 
@@ -366,9 +477,10 @@ CALLS_SHOWN = 26
 
 
 def _history_key(stores: dict, kinds: dict) -> list:
-    """What the daily records are worked out over: the coins, and their history in steps of 20,000 days. Once a day
-    and when that moves — not every time a store grows by a day or a page: while a new coin's history backfills, a
-    page of old candles lands every run, and the records are a day's work, not five minutes'."""
+    """What the daily records are worked out over: the coins, and their history in steps of 20,000 days. The records
+    are worked out at the first run of each UTC day and again when that moves (`_still_good`) — not every time a store
+    grows by a day or a page: while a new coin's history backfills, a page of old candles lands every run, and the
+    records are a day's work, not five minutes'."""
     ids = sorted(cid for cid in stores if kinds.get(cid) == "coin")
     days = sum(len(stores[cid].get("rows") or []) for cid in ids)
     return [ids, days // 20000]
@@ -380,22 +492,95 @@ def _history_key(stores: dict, kinds: dict) -> list:
 RECORDS_READ = "settled"
 
 
+def _code_hash(root: Path = ROOT) -> str:
+    """A hash of the code the records are worked out by: this file and the crypto engines (engine/crypto*.py)."""
+    h = hashlib.sha1()
+    for path in [root / "crypto_build.py"] + sorted((root / "engine").glob("crypto*.py")):
+        h.update(path.name.encode() + b"\0")
+        try:
+            h.update(path.read_bytes())
+        except OSError:
+            pass
+    return h.hexdigest()[:12]
+
+
+#: The code the records were worked out by, as this run found it (`_code_hash`).
+RECORDS_CODE = _code_hash()
+
+
+def _records_version() -> str:
+    """How the records are worked out: the reading of the history (RECORDS_READ) and the code (RECORDS_CODE). Part of
+    the key they are kept under and stored with them, so a deploy that changes either is worked out at its first run.
+    A change to a record's code showed at the next midnight unless RECORDS_READ was changed with it."""
+    return f"{RECORDS_READ}:{RECORDS_CODE}"
+
+
 def _daily_key(stores: dict, kinds: dict, now: float) -> str:
-    """The key a once-a-day record is kept under: how it reads the history, the UTC day, the history held."""
-    return hashlib.sha1(json.dumps([RECORDS_READ, _today(now), _history_key(stores, kinds)]).encode()).hexdigest()
+    """The key a once-a-day record is kept under: how it is worked out, the UTC day, the history held."""
+    return hashlib.sha1(json.dumps([_records_version(), _today(now), _history_key(stores, kinds)]).encode()).hexdigest()
+
+
+#: Within a UTC day, the records are worked out again when the history held moves on, at most this often. On the live
+#: site on 16 December 2026 they were worked out again at 7 of 8 runs between 09:42 and 10:29 UTC, and a run that
+#: worked the four out took 60 to 141 seconds against 33 for one that kept them. What moved the key was the coins
+#: held, not the days: the list had grown from 100 coins to 250 that morning, and the coins only CoinGecko carries
+#: took their first candles two a run (CG_DAILY_BUDGET), each one a coin more in the key; and a coin crossing the
+#: list's last places (about 250th) moves it too. A new UTC day, a new way of reading the history (RECORDS_READ),
+#: or new code for them (`_records_version`), is worked out at once.
+RECORDS_EVERY_S = 6 * 3600
+
+#: ... and at once when more than this share of the coins held are new to the kept record. Two a run from the
+#: CoinGecko backlog and one now and then from the list's tail, against about 185 coins held, stay under it for
+#: several runs; a box's first fill, up to CANDLE_BUDGET + CG_DAILY_BUDGET coins a run, crosses it at every run
+#: until the coins are nearly all in. Held for six hours, the first run's few coins would have stood for all of them.
+RECORDS_NEW_SHARE = 0.1
+
+
+def _still_good(old: dict, key: str, now: float, ids) -> bool:
+    """Whether a kept record stands this run: kept under this run's key; or worked out this UTC day, by this reading
+    of the history, within RECORDS_EVERY_S, over all but RECORDS_NEW_SHARE of the coins held now (`ids`). A file
+    kept before its day and time were stored is judged by its key. A file the build did not write so (a time that is
+    not a number, a list) is not: the record is worked out again and the file written as it should be, where the
+    build stopped at it every run, the read's record being the one not guarded."""
+    if not isinstance(old, dict):
+        return False
+    if old.get("key") == key:
+        return True
+    if old.get("day") != _today(now) or old.get("read") != _records_version():
+        return False
+    try:
+        new = set(ids) - set(old.get("ids") or ())
+        return now - float(old.get("at") or 0) < RECORDS_EVERY_S and len(new) <= RECORDS_NEW_SHARE * len(set(ids))
+    except (TypeError, ValueError):
+        return False
+
+
+def _kept(key: str, now: float, ids, **parts) -> dict:
+    """A record's file: its key, the UTC day, the reading, the time it was worked out and the coins it was worked
+    out over (`_still_good`), its parts."""
+    return dict({"key": key, "day": _today(now), "read": _records_version(), "at": int(now), "ids": sorted(ids)},
+                **parts)
 
 
 def record_for(stores: dict, kinds: dict, now: float) -> tuple:
-    """(the read's record over every coin, {coin: its own calls}), worked out once a day and kept between runs."""
+    """(the read's record over every coin, {coin: its own calls}), worked out at the first run of each UTC day and
+    when the history held moves (`_still_good`), and kept between runs. A coin new to the kept record has its own
+    calls all the same: they read its own history only, and its chart and its read's line wait for nothing."""
     key = _daily_key(stores, kinds, now)
+    ids = _history_key(stores, kinds)[0]
     old = _load(RECORD_PATH, {})
-    if old.get("key") == key and old.get("record") and isinstance(old.get("calls"), dict):
-        return old["record"], old["calls"]
+    if _still_good(old, key, now, ids) and old.get("record") and isinstance(old.get("calls"), dict):
+        calls = old["calls"]
+        new = [cid for cid in ids if cid not in calls]
+        if new:
+            calls = dict(calls, **{cid: coin_calls(R.samples(settled(stores[cid], now))) for cid in new})
+            _write(RECORD_PATH, dict(old, calls=calls))
+        return old["record"], calls
     by_coin = {cid: R.samples(settled(s, now)) for cid, s in stores.items() if kinds.get(cid) == "coin"}
     rec = R.record(by_coin)
     rec["built_at"] = int(now)
     calls = {cid: coin_calls(samples) for cid, samples in by_coin.items()}
-    _write(RECORD_PATH, {"key": key, "record": rec, "calls": calls})
+    _write(RECORD_PATH, _kept(key, now, ids, record=rec, calls=calls))
     return rec, calls
 
 
@@ -418,12 +603,13 @@ def weekly_rows(rows: list) -> list:
 
 def tables_for(stores: dict, kinds: dict, now: float) -> tuple:
     """(the outlook's tables, their walk-forward record), worked out over every coin's settled history (`settled`)
-    once a UTC day and when the history held moves on (`_history_key`), and kept between runs. (None, {}) without
-    Bitcoin's 201 days: the market's trend is part of every setup the tables count."""
+    at the first run of each UTC day and when the history held moves (`_still_good`), and kept between runs. (None,
+    {}) without Bitcoin's 201 days: the market's trend is part of every setup the tables count."""
     path = STATE_DIR / "outlook.json"
     key = _daily_key(stores, kinds, now)
+    ids = _history_key(stores, kinds)[0]
     old = _load(path, {})
-    if old.get("key") == key and old.get("tables"):
+    if _still_good(old, key, now, ids) and old.get("tables"):
         return O.from_json(old["tables"]), old.get("record") or {}
     btc = settled(stores.get("bitcoin"), now)
     if len(btc) < R.FULL_HISTORY:
@@ -432,43 +618,47 @@ def tables_for(stores: dict, kinds: dict, now: float) -> tuple:
     tables = O.build(coins, btc)
     rec = tables.record()
     rec["built_at"] = int(now)
-    _write(path, {"key": key, "tables": O.to_json(tables), "record": rec})
+    _write(path, _kept(key, now, ids, tables=O.to_json(tables), record=rec))
     return tables, rec
 
 
 def mood_record_for(stores: dict, kinds: dict, now: float) -> dict:
     """What followed each band of the coins' own Fear & Greed, 7 and 30 days on, pooled over every coin's complete
-    history (engine/cryptomood.record) — worked out once a UTC day and when the history held moves on, and kept."""
+    history (engine/cryptomood.record) — worked out at the first run of each UTC day and when the history held moves
+    (`_still_good`), and kept."""
     path = STATE_DIR / "moodrecord.json"
     key = _daily_key(stores, kinds, now)
+    ids = _history_key(stores, kinds)[0]
     old = _load(path, {})
-    if old.get("key") == key and old.get("record"):
+    if _still_good(old, key, now, ids) and old.get("record"):
         return old["record"]
     coins = {cid: settled(s, now) for cid, s in stores.items() if kinds.get(cid) == "coin"}
     rec = MD.record(coins)
     rec["built_at"] = int(now)
-    _write(path, {"key": key, "record": rec})
+    _write(path, _kept(key, now, ids, record=rec))
     return rec
 
 
 def momentum_for(stores: dict, kinds: dict, now: float) -> dict:
     """Momentum across the list's coins (engine/cryptomomentum): the published three-week rule's walk-forward record
-    over every coin's settled history (`settled`), worked out once a UTC day and when the history held moves on, and
-    kept; and each coin's place now, ranked every run on its own newest closed day, so its three weeks move to the
-    day's real close as its candles come in after midnight. Kept with the record, as it was until 16 December 2026,
-    the ranking read each coin's last price before midnight as the day's close all day: up to twelve hours early for
-    a CoinGecko coin. {"record": ..., "ranks": {coin: {"r", "pct", "fifth"}}}."""
+    over every coin's settled history (`settled`), worked out at the first run of each UTC day and when the history
+    held moves (`_still_good`), and kept; and each coin's place now, ranked every run on its own newest closed day,
+    so its three weeks move to the day's real close as its candles come in after midnight. Kept with the record, as
+    it was until 16 December 2026, the ranking read each coin's last price before midnight as the day's close all
+    day: up to twelve hours early for a CoinGecko coin. {"record": ..., "ranks": {coin: {"r", "pct", "fifth"}}}."""
     path = STATE_DIR / "momentum.json"
     key = _daily_key(stores, kinds, now)
     old = _load(path, {})
     ids = [cid for cid in stores if kinds.get(cid) == "coin"]
-    if old.get("key") == key and "record" in old:
+    # No record (None: fewer than ten coins with three weeks on the same Sundays) stands for the history it was
+    # worked out over only. Held while a coin joined, the card ranked ten coins and said the record waited for ten.
+    if "record" in old and (old["record"] is not None or old.get("key") == key) and _still_good(old, key, now, ids):
         rec = old["record"]
     else:
         rec = MM.record({cid: settled(stores[cid], now) for cid in ids})
         if rec is not None:
             rec["built_at"] = int(now)
-        _write(path, {"key": key, "record": rec})
+        _write(path, _kept(key, now, ids, record=rec))
     # Each coin's three weeks to its newest close: its last LOOKBACK + 1 rows hold the close LOOKBACK days before it,
     # if it has one (a gap in between only shortens the stretch), so the ranking reads no more than that.
     recent = {cid: closed(stores[cid], now)[-(MM.LOOKBACK + 1):] for cid in ids}
@@ -528,8 +718,11 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
         # the cycles need the whole history, and a coin's first day would otherwise wait a day for them. Due again
         # once Bitcoin's close comes in for a day worked out without it (Bitcoin's store stuck past the day's wait):
         # that day's outlook could not be made then, and was not made at all until 16 December 2026.
+        # Due again, too, when the newest day changes source: a coin back on Coinbase the day its newest day was a
+        # CoinGecko close has that day as a candle, and its volumes are the candles' again (_one_volume). Kept, its
+        # parts would read the close, with no volume figures, until the next day.
         if rows and (held.get("day") != rows[-1][0] or held.get("n") != len(rows) // PARTS_STEP
-                     or "mood" not in held
+                     or "mood" not in held or bool(held.get("close")) != (rows[-1][1] is None)
                      or (held.get("btc_behind") and int(rows[-1][0] // C.DAY) in regime)):
             due.append((held.get("day") or 0, c, rows))
     due.sort(key=lambda x: x[0])
@@ -542,6 +735,8 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
             # A dollar coin or a wrapped copy: no board, no outlook, no report — its chart is the whole story.
             parts[cid] = {"day": rows[-1][0], "n": len(rows) // PARTS_STEP, "tech": None, "cycle": None,
                           "risk": None, "mood": None, "outlook": None, "report": None}
+            if rows[-1][1] is None:
+                parts[cid]["close"] = True              # its newest day a CoinGecko close, not a Coinbase candle
             changed = True
             continue
         tech = T.summary(recent)
@@ -563,6 +758,8 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
         mood = MD.summary(rows)
         parts[cid] = {"day": rows[-1][0], "n": len(rows) // PARTS_STEP, "tech": tech, "cycle": cyc, "risk": risk,
                       "mood": mood, "outlook": outlook, "report": rep}
+        if rows[-1][1] is None:
+            parts[cid]["close"] = True
         if tables is not None and int(rows[-1][0] // C.DAY) not in regime:
             parts[cid]["btc_behind"] = True                 # worked out before Bitcoin's close for its day was in
         changed = True

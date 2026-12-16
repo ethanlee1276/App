@@ -12,6 +12,7 @@ As of 2026-12-16. Two chats are active. If you are a new chat, add a row.
 |---|---|---|---|
 | Reports & crypto (the chat titled "Pin Sports Betting app migration") | game reports, the crypto pages, the December 2026 audit of picks, props and sims | claude/admiring-gauss-sljnbj | docs/AUDIT_2026-12_CHANGES.md |
 | Fantasy & CFB (the chat titled "CFB game bets suppression investigation") | the fantasy page (the season room, the weekly projections, the league desks), the CFB board and its TD model | claude/cfb-game-bets-suppression-p98d85 | this file, docs/CFB_TD_AUDIT.md |
+| Nightly code health (11:09Z) and the weekly deep sweep (Sundays 12:00Z) | the suite, the browser checks, Lighthouse, the live check (engine/livecheck) and the record check (engine/recordcheck) | the live branch itself | this file |
 
 Both chats push to the live branch only when the owner says so.
 
@@ -30,6 +31,59 @@ claude/admiring-gauss-sljnbj until the Reports & crypto chat took that branch ov
    Then tell the other chat the SHA you pushed.
 
 ## Entries
+
+### 2026-12-16, early afternoon UTC · Reports & crypto · live
+
+- Commits: 2ec6112f to this push's head, on top of 124c8ead (the nightly run's push, merged in). Crypto build work,
+  each fix with a test that fails on the code before it: the crypto page's day records are worked out at most every
+  six hours within a day (they were worked out at nearly every run, one to two minutes of the box's one CPU in every
+  five to seven), three ways a coin lost its price history to a change of source are closed, and what two reviews
+  of that work found is fixed before it went live. docs/AUDIT_2026-12_CHANGES.md ("the crypto page's records,
+  worked out less often") has the detail.
+- What a user of the site sees: nothing new on the page. A coin whose Coinbase market goes missing for a day, or
+  whose price is briefly taken for another coin's, keeps its whole history, and a coin only CoinGecko carries now
+  builds up more than a year of it. While a coin is drawn from CoinGecko after Coinbase, its volume figures are
+  blank where they would have been wrong: the volume surge and the 20-day volume-weighted average for its first
+  month there, the volume part of its own Fear & Greed for about five months (that part is judged against its own
+  history); back on Coinbase they return the same run. For the first hour or two after the push, each Coinbase coin
+  asks once for the candles behind its first, and any coin cut before has its history again.
+- The first runs after the push: the four records are worked out once (60 to 141 s, as at every run before), the
+  daily figures of the 147 coins drawn from CoinGecko once more over two runs (under a second), and the records then
+  hold. Correction to a pushed commit message: 2514dd45 says that second wave fits "inside PARTS_BUDGET"; it is 147
+  coins against 125.
+- Still open, in docs/NEXT.md: a coin newly listed on Coinbase drops its CoinGecko closes from before the listing
+  (old, at most 15 listings a year on this board); and the build may ask CoinGecko more often than a free Demo key
+  allows in a month (an estimate; count it first).
+- For the owner on the box: nothing new. RUN_NEXT 01g and 01a to 01f are still waiting.
+- Another chat's area: none.
+
+### 2026-12-16, 11:09Z · Nightly code health · live
+
+- Commits: `125cf6cf` on top of `c5e5ec31`, plus this entry.
+- The gates: the suite green (22,080 tests, 2,271 files), the browser checks green (1,664 tests, 212 files) —
+  a fresh container has Playwright for node only, so the gate refuses until `python3 -m pip install
+  'playwright==1.63.0'`, which is the run's first step and not a finding. Lighthouse says SLOWER on layout
+  shift (0.105 and 1.000 on two runs of three against a baseline of 0.0): that is `b701d37d`'s account-wall
+  guess, which a fresh browser profile meets on every Lighthouse run and a real device meets at most once
+  (`qb_nowall`). The baseline of 25 October predates it. The baseline was NOT rewritten; the owner's call is
+  below.
+- What a user of the site sees: nothing. The one code change is to the nightly check.
+- The change: the live check now reads a deep refit that was given its whole night and finished no piece. This
+  morning's heartbeat said so in its own words ("round of 2026-12-09: nothing done this run", 51 minutes) and
+  no rule read it, which is how the round of 9 December still owes seven pieces and the NBA's count markets
+  still carry the calibration of 17 October. One test, and it fails on the code before it.
+- For the owner on the box: nothing new to run. The reads already waiting answer tonight's two worst findings —
+  01c `homecheck.py qbseats` (college football's sims at half their real volume, unchanged since 15 December)
+  and 01b `homecheck.py nbasits` (the NBA's sim minutes). 01g and 01a to 01f are still waiting.
+- Three things waiting on the owner's word, none of them touched here: whether college football's game-report
+  anytime-touchdown OVERS come off the tickets (77-76, 50%, -1.55u, where the league's other report picks hit
+  61%, z -2.6 — the same treatment as its rushing overs in `gameparlays.RECORD_OFF_LEGS`); whether the count
+  pieces (`deepfit.COUNT_FITS`, the only pieces that bank each market they fit) go to the front of the refit's
+  queue until the NBA's eleven markets are written, since on one 50-minute run a night each piece's turn comes
+  about weekly; and whether the nightly Lighthouse gate should keep reading the account-wall guess as a layout
+  shift every night, or measure a device that has been here before, as the 25 October baseline did.
+- Another chat's area: none. The college sim finding is the Reports & crypto chat's (docs/AUDIT_2026-12_CHANGES.md,
+  the sims); nothing of it was changed here, only narrowed in the report.
 
 ### 2026-12-16, later · Fantasy & CFB · not live yet
 

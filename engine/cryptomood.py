@@ -104,22 +104,31 @@ def _rsi(closes: list, n: int = 14) -> list:
 def raw_parts(rows: list) -> list:
     """The five raw measures at every day ({part: value or None}), before they are judged against the coin's year."""
     closes = [float(r[4]) for r in rows]
-    vols = [float(r[5] or 0) for r in rows]
+    # A day with no volume is missing, not a day of none traded: a month holding one has no volume part. Read as 0 (to
+    # 16 December 2026), a month with a single week of volume in it put that week at 4.3 times its month (30 / 7).
+    vols = [None if r[5] is None else float(r[5]) for r in rows]
     rsi = _rsi(closes)
     out = []
     s30 = 0.0
     v7 = v30 = 0.0
+    gaps = 0                                       # days with no volume in the last 30 (the week is inside them)
     peak = deque()                                 # indices of a falling run of closes: the 365-day high in front
     for i, c in enumerate(closes):
         s30 += c
         if i >= 30:
             s30 -= closes[i - 30]
-        v7 += vols[i]
-        v30 += vols[i]
-        if i >= 7:
+        if vols[i] is None:
+            gaps += 1
+        else:
+            v7 += vols[i]
+            v30 += vols[i]
+        if i >= 7 and vols[i - 7] is not None:
             v7 -= vols[i - 7]
         if i >= 30:
-            v30 -= vols[i - 30]
+            if vols[i - 30] is None:
+                gaps -= 1
+            else:
+                v30 -= vols[i - 30]
         while peak and closes[peak[-1]] <= c:
             peak.pop()
         peak.append(i)
@@ -132,7 +141,7 @@ def raw_parts(rows: list) -> list:
             rets = [math.log(closes[k] / closes[k - 1]) for k in range(i - 13, i + 1)]
             m = sum(rets) / 14
             p["vol"] = math.sqrt(sum((x - m) ** 2 for x in rets) / 14)
-        if i >= 29 and v7 > 0 and v30 > 0 and closes[i - 7] > 0:
+        if i >= 29 and not gaps and v7 > 0 and v30 > 0 and closes[i - 7] > 0:
             move = c / closes[i - 7] - 1
             sign = 1 if move > 0 else -1 if move < 0 else 0
             p["volu"] = ((v7 / 7) / (v30 / 30) - 1) * sign

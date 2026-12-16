@@ -1702,3 +1702,98 @@ In the build and the outlook:
 * **The day's records on the day this goes live.** The records are kept under the day's key, and the new reading did
   not change that key: the records the old reading worked out that morning would have stood until midnight. The key
   now names the reading, so the first run after the deploy works them out again.
+
+
+### 16 December, early afternoon: the crypto page's records, worked out less often, and no coin's history lost to a change of source
+
+The crypto page keeps four records for the day: how the read has done, the outlook's tables and their record, the
+coins' own Fear & Greed record, and momentum's record. On the live site they were worked out again at 7 of 8 runs
+between 09:42 and 10:29 UTC; a run that worked them out took 60 to 141 seconds, against 33 for one that kept them,
+on a box with one CPU.
+
+* **Why it happened.** Not a fault in the data. The records are kept under a key of the coins held and their
+  history, and the morning's longer list (250 coins, up from 100) moved that key at nearly every run: the coins only
+  CoinGecko carries got their first candles two a run, each one a coin more in the key, and a coin crossing the list's
+  last places (about 250th) moves it too. A review of the live board confirmed it: at 10:47:57 exactly the next two
+  coins in line got their candles, and the records were worked out again over 184 coins where the run before had 182.
+* **The change.** Within a UTC day the records are worked out again at most every six hours as the coins held move.
+  They are worked out at once at the first run of a new day; after a deploy that changes how they are worked out (the
+  build's and the crypto engines' code is part of their key now, so nobody has to remember to say so); and when more
+  than a tenth of the coins held are new to them, as on a new box, where the first run holds a few coins and the rest
+  come in 25 a run. A coin new to the kept records has its own calls at once (the read's marks on its chart and the
+  line under its read), worked out over its own history.
+* **Fixed before it went live.** The first version held the first run's records for six hours (the build's own test
+  caught it: its outlook's record counted 3 coins of 4); held momentum's "no record yet" while ten coins or more were
+  ranked beside it; stopped every run at a kept file the build had not written so; and kept a change to the records'
+  code until midnight. A review found the last three. Each fix has a test that fails on the code before it.
+* **Measured after the backlog cleared** (11:51 UTC, the last of the new coins in): over the next 13 runs, to 13:00
+  UTC, the live code worked the records out again at 2, both for one coin leaving the list's last places and coming
+  back (12:37 and 12:49). This push holds both until six hours after the last time: one coin is far under a tenth of
+  197.
+
+The same review found three ways a coin lost its history, and all three reproduced on the code before this push:
+
+* **A Coinbase market missing from one day's list of markets** (the list leaves out a market Coinbase has halted,
+  disabled or set to cancel-only) put the coin on CoinGecko twelve hours later, and CoinGecko's answer, a year of closes, replaced the coin's
+  file: a coin of 1,795 days held 366. Back on Coinbase the next day, the file was dropped and the coin started again
+  from one page of 300 days, its history marked as complete, and never asked for more.
+* **One run where CoinGecko's price and Coinbase's differed by more than a tenth** (CoinGecko's list is served from
+  its last copy, of any age, when CoinGecko refuses; or a fast move) set Coinbase's market aside as another coin's
+  for good, with the same loss.
+* **A coin only CoinGecko carries never held more than a year**: each answer replaced the last.
+
+Now a CoinGecko answer keeps the days a coin's file holds that it does not give: a Coinbase file's candles for the
+days that had closed when they were fetched, and a CoinGecko file's days before the answer's first. A coin back on
+Coinbase keeps those candles, and its first page takes the days CoinGecko's closes held, so its file is candles
+throughout again. A market set aside as another coin's is asked again a day later; another coin's market disagrees
+again and stays aside. Every Coinbase coin asks once for the candles behind its first at the first runs after this
+push (ten a run), so a coin cut before has its history again; whether any coin on the box was cut is not known from
+here. One of each run's two CoinGecko asks now goes to the stalest coin
+already held: while the longer list's new coins took their first closes (more than four hours this morning), no coin
+already held was asked.
+
+A second review of the history work, before it went live, found what it brought in, and this push fixes it:
+
+* **Two sources' volumes in one file.** A coin's file can now hold Coinbase candles beside CoinGecko closes, and the
+  two count volume differently: a candle the coins traded on Coinbase, a close the dollars traded on every exchange.
+  In the review's run a coin's day came out at 2,283 times its month's volume where the truth was 1.6, and its mood
+  and its 20-day volume-weighted average went wrong with it, for up to a day. The build now reads a coin's volumes
+  from one source, that of its newest day that is over (a coin moved this morning is read on its candles until its
+  first CoinGecko close is in); the other source's count as missing, and the coin's mood treats a missing volume as
+  missing rather than as a day of none traded. So a coin drawn from CoinGecko shows blank volume figures
+  rather than wrong ones: the volume surge and the 20-day volume-weighted average for its first month there, the
+  volume part of its mood for about five months (the part is judged against its own last year and needs 120 days of
+  it); back on Coinbase, its figures are worked out again the same run, not the next day. A coin that leaves Coinbase
+  for good shows the same gaps; CoinGecko's answer carries its volumes for the days the file keeps as candles, and
+  keeping those would close them (docs/NEXT.md).
+* **Another coin's market, taken back.** Asked again every day, a market set aside as another coin's was taken back
+  on the first day the other coin's price came within a tenth of the list's, and with it that coin's history (the
+  review's run: 1,480 of the other coin's days in the coin's file). A market is now taken back only if it agrees with
+  the coin's own closes over the days both hold (the middle of the ratios within a tenth, days that are over only, so
+  a fast day does not set a coin's own market aside); and a coin's Coinbase candles stay under a CoinGecko answer only
+  if they price the same coin. One coin's two sources sit well inside that: Coinbase's close over CoinGecko's price
+  at the same midnight ran from 0.957 to 1.047 over 721 days of the board's 103 Coinbase coins.
+* **A coin whose older history could not be asked for** (its market gone from Coinbase's list, or an ask that
+  failed) took one of the run's ten asks for older pages at every run: a coin off the list for 10.7 hours in the
+  review's run. The asks for every Coinbase coin's older pages at the first runs after this push would have met it.
+  Such a coin now waits for a market, or a day after a failed ask.
+* **A file from before files carried the time they were fetched** (07:24 UTC this morning) leaves its last day, which
+  may be that day as it stood at the fetch, to the next CoinGecko answer.
+* **Not fixed, and logged in docs/NEXT.md, none of it new with this push**: a coin only CoinGecko carried, newly
+  listed on Coinbase, keeps only Coinbase's page and drops its closes from before the listing (15 of the board's 103
+  Coinbase coins hold under a year of candles, so at most 15 such listings in the year); a coin on CoinGecko for more
+  than 300 days, back on Coinbase, has a
+  hole between its old candles and its first page; and another coin's market of the same ticker can still be taken
+  at a coin's very first ask, when there is nothing to set it against, until the two prices part.
+
+At the first runs after this push: the four records are worked out once (their code changed); the daily figures of
+the 147 coins drawn from CoinGecko are worked out once more, the same day, over two runs (125, then 22: under a second
+in all, in the review's run on the live files); each Coinbase coin asks once for the candles behind its first, ten a
+run (about an hour and a half, by the review's run); and each CoinGecko file is replaced by its next answer once, as
+every answer did before, and kept from then on. A CoinGecko file still filed a day behind at the push (one written
+before this morning's 1d4988ec: about 45 of 147 at 12:19 UTC, fewer by the push) keeps figures worked out on it until
+midnight. The message of 2514dd45 says the coins' daily figures are worked out again "inside PARTS_BUDGET"; they are
+not: 147 coins against a budget of 125, so the last 22 wait one run.
+
+Not in this push, for the owner: tokenized stocks (xStocks), yen stablecoins and dollar tokens that pay a yield count
+as coins in the records and get a read. Whether they should is a call for the owner.

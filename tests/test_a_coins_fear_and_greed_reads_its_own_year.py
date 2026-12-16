@@ -95,6 +95,29 @@ def test_a_part_with_no_data_leaves_its_weight_and_a_short_history_scores_nothin
     assert M.summary(_walk(_noise(100, 0.02, 6))) is None          # under MIN_WINDOW days behind every part
 
 
+def test_a_day_with_no_volume_is_missing_and_a_month_holding_one_has_no_volume_part():
+    """A day with no volume read as a day of none traded: a month holding 23 such days and a week of volume put that
+    week at 4.3 times its month (16 December 2026). The build reads a coin's other source's volumes as missing (a
+    Coinbase candle counts coins, a CoinGecko close dollars), so such months come with every coin that moves between
+    them. A month holding a missing day has no volume part; with every day's volume it is as before."""
+    rows = _walk(_noise(400, 0.02, 8), [1000.0 + 50 * math.sin(k) for k in range(400)])
+    full = M.raw_parts(rows)
+    closes, vols = [r[4] for r in rows], [r[5] for r in rows]
+    for i in range(29, 400):
+        move = closes[i] / closes[i - 7] - 1
+        want = (sum(vols[i - 6:i + 1]) / 7 / (sum(vols[i - 29:i + 1]) / 30) - 1) * (1 if move > 0 else -1)
+        assert abs(full[i]["volu"] - want) < 1e-9, (i, full[i]["volu"], want)
+    holed = [list(r) for r in rows]
+    for r in holed[300:323]:
+        r[5] = None                                    # 23 days without a volume, then a week with
+    parts = M.raw_parts(holed)
+    assert all(parts[i]["volu"] is None for i in range(300, 352)), "a month holding a missing day"
+    for i in list(range(270, 300)) + list(range(352, 400)):
+        assert abs(parts[i]["volu"] - full[i]["volu"]) < 1e-9, i
+    assert all(parts[i][k] == full[i][k] for i in range(400) for k in ("mom", "rsi", "vol", "high"))
+    assert "volu" in M.summary(holed)["parts"], "the month behind the newest day is whole again"
+
+
 def test_the_record_pools_every_coin_by_band_and_skips_a_gap():
     coins = {}
     for k in range(4):
