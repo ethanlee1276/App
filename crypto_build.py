@@ -508,7 +508,9 @@ def momentum_for(stores: dict, kinds: dict, now: float) -> dict:
     key = _daily_key(stores, kinds, now)
     old = _load(path, {})
     ids = [cid for cid in stores if kinds.get(cid) == "coin"]
-    if _still_good(old, key, now, ids) and "record" in old:
+    # No record (None: fewer than ten coins with three weeks on the same Sundays) stands for the history it was
+    # worked out over only. Held while a coin joined, the card ranked ten coins and said the record waited for ten.
+    if "record" in old and (old["record"] is not None or old.get("key") == key) and _still_good(old, key, now, ids):
         rec = old["record"]
     else:
         rec = MM.record({cid: settled(stores[cid], now) for cid in ids})

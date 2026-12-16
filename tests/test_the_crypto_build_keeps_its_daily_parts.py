@@ -575,6 +575,31 @@ def test_a_first_fill_is_worked_out_at_every_run_and_a_coin_new_to_the_kept_reco
         assert built(34, first + 1500) == [first + 1500] * 4
 
 
+def test_no_momentum_record_is_held_once_the_history_moves():
+    """Momentum's record needs ten coins with three weeks of closes on the same Sundays, and is None without them.
+    A None held while the history moved (a coin joining, under a tenth of the coins: held) left the card ranking ten
+    coins beside the line that its record waits for ten. None is held under its own key only: the history it was
+    worked out over."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    ids = ["bitcoin"] + [f"c{i:02d}" for i in range(10)]
+    every = {cid: {"rows": _rows(700, -0.003 + 0.0006 * i, midnight, vol=0.01, seed=i + 1), "at": midnight + 600}
+             for i, cid in enumerate(ids)}
+    every["c08"] = {"rows": _rows(10, 0.001, midnight, seed=50), "at": midnight + 600}      # ten days: no three weeks
+    first = midnight + 9 * 3600
+    with _State():
+        stores = {cid: every[cid] for cid in ids[:10]}                  # bitcoin, c00 to c07 and the young c08
+        kinds = {cid: "coin" for cid in stores}
+        assert B.momentum_for(stores, kinds, first)["record"] is None
+        assert B.momentum_for(stores, kinds, first + 300)["record"] is None       # the same history: held
+        stores = dict(stores, c09=every["c09"])                          # one in eleven new: under a tenth
+        kinds = dict(kinds, c09="coin")
+        assert B._still_good(json.loads((B.STATE_DIR / "momentum.json").read_text()),
+                             B._daily_key(stores, kinds, first + 600), first + 600, list(stores))
+        got = B.momentum_for(stores, kinds, first + 600)
+        assert got["record"] is not None and got["record"]["built_at"] == first + 600
+        assert sum(1 for r in got["ranks"].values() if r["r"] is not None) >= 10
+
+
 def test_a_candle_store_carries_the_time_its_candles_were_taken():
     """A store's "at" is when its candles were fetched, and a day counts as closed once they were fetched after it
     ended (closed()). Two answers stamped a store after midnight with candles from before it (16 December 2026):
