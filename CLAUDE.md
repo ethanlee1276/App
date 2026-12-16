@@ -1,16 +1,16 @@
 # Read this before you change anything
 
-Two Claude chats work on this repo at the same time, and the owner moves between them. The table at the top of
-`docs/CHATS.md` names them and their branches. Every chat should be able to say what is live, what changed and
+Several Claude chats work on this repo at the same time, and the owner moves between them. The table at the top
+of `docs/CHATS.md` names them and their branches. Every chat should be able to say what is live, what changed and
 what is still waiting, without the owner re-explaining it.
 
-1. **Start from the live tip, and read the other chat's branch.** `claude/sports-betting-app-vhgmho` is the
+1. **Start from the live tip, and read the other chats' branches.** `claude/sports-betting-app-vhgmho` is the
    site: the droplet pulls it every 5 minutes with `git pull --ff-only` (deploy/autoupdate.py,
    deploy/qellys-update.timer), so a push there is live within about 5 minutes. Before you edit,
-   `git fetch origin` and merge that branch into yours. Then see what the other chat has done that is not live
+   `git fetch origin` and merge that branch into yours. Then see what each other chat has done that is not live
    yet: `git log --oneline origin/claude/sports-betting-app-vhgmho..origin/<its branch>`. If you are about to
-   change a file it has changed there, merge its branch into yours first, so nothing you put live undoes its
-   work. Each chat puts its own work live, when the owner says so.
+   change a file one of them has changed there, merge its branch into yours first, so nothing you put live undoes
+   its work. Each chat puts its own work live, when the owner says so.
 2. **Read the log first.** The top of `docs/CHATS.md` says what each chat pushed live, newest first, and which
    chat owns which part of the site. Detailed logs stay where they are (docs/AUDIT_2026-12_CHANGES.md and the
    other audit docs).

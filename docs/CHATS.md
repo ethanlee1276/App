@@ -6,29 +6,34 @@ where it already does; this file only says who did what, when, and what the owne
 
 ## Who works on what
 
-As of 2026-12-16. Two chats are active. If you are a new chat, add a row.
+As of 2026-12-16, 14:00Z. Three chats are active. If you are a new chat, add a row.
 
 | Chat | Its part of the site | Working branch | Detailed log |
 |---|---|---|---|
 | Reports & crypto (the chat titled "Pin Sports Betting app migration") | game reports, the crypto pages, the December 2026 audit of picks, props and sims | claude/admiring-gauss-sljnbj | docs/AUDIT_2026-12_CHANGES.md |
 | Fantasy & CFB (the chat titled "CFB game bets suppression investigation") | the fantasy page (the season room, the weekly projections, the league desks), the CFB board and its TD model | claude/cfb-game-bets-suppression-p98d85 | this file, docs/CFB_TD_AUDIT.md |
+| The main chat (titled "Sports betting app"), active again on 2026-12-16 | not written here yet; its turn of 2026-12-16 13:51Z delivered an NBA table | `aiv-side`, not on GitHub: the others cannot read or merge its work until it pushes | not written here yet |
 | Nightly code health (11:09Z) and the weekly deep sweep (Sundays 12:00Z) | the suite, the browser checks, Lighthouse, the live check (engine/livecheck) and the record check (engine/recordcheck) | the live branch itself | this file |
 
-Both chats push to the live branch only when the owner says so.
+Each chat pushes to the live branch only when the owner says so. On 2026-12-16 the owner told the Fantasy & CFB
+chat to put its fixes live without waiting for approval.
 
 **Retired 2026-12-15: the main chat** (titled "Sports betting app"), which built the site and worked on
 claude/admiring-gauss-sljnbj until the Reports & crypto chat took that branch over. All of its work, up to
 31ae31ff, is on GitHub and went live with the Reports & crypto push of 2026-12-16 (3291cdd1).
+Correction, 2026-12-16 14:00Z: the owner is using the main chat again, so three chats are active (the table
+above). Its branch `aiv-side` is not on GitHub; until it is pushed, nothing it has done since 31ae31ff can be read
+or merged by the others.
 
-### How the two chats stay in step
+### How the chats stay in step
 
 1. Before you start: `git fetch origin`, merge `claude/sports-betting-app-vhgmho` into your branch, and read
-   what the other chat has done that is not live yet:
+   what each other chat has done that is not live yet:
    `git log --oneline origin/claude/sports-betting-app-vhgmho..origin/<its branch>` and the top of this file
    on its branch (`git show origin/<its branch>:docs/CHATS.md | head -80`).
-2. Before you change a file the other chat has changed and not put live, merge its branch into yours first.
+2. Before you change a file another chat has changed and not put live, merge its branch into yours first.
 3. To put work live: fast-forward only, the full gate in CLAUDE.md first, and an entry below in the same push.
-   Then tell the other chat the SHA you pushed.
+   Then tell the other chats the SHA you pushed.
 
 ## Entries
 
