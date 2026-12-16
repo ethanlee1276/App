@@ -435,6 +435,12 @@ const CX_WALLET_KEY = "qb_cx_wallets";
 const CX_WALLET_MAX = 8;
 // The server keeps each answer two minutes: a read sooner than that would only get the same answer back.
 const CX_WALLET_FRESH_MS = 120000;
+/* How old a wallet's answer may grow before the top of the Markets tab asks again: a quarter of an hour. The page polls
+   every five minutes, and at the server's two minutes every poll re-read every wallet (the review of 16 December: the
+   site's wallet limit is a dozen a minute an address, so two open pages with eight wallets each were turned away). The
+   balance prices a wallet's listed coins at the list's prices on every poll anyway; only the amounts wait. The
+   Watchlist's wallets card still asks at the server's two minutes. */
+const CX_WALLET_HOME_MS = 15 * 60 * 1000;
 /* The list's coin that prices each chain's own coin, so a wallet's ETH is worth what the list says ETH is worth;
    Solana's wrapped SOL (known by its mint, never by its symbol) is the same coin. */
 const CX_WALLET_NATIVE = { BTC: "bitcoin", ETH: "ethereum", SOL: "solana", POL: "polygon-ecosystem-token" };
@@ -564,7 +570,9 @@ function cxWalletHTML(addr, st, coins) {
       you to a site: never open a link a token’s name gives, and never sign anything it asks.</p></details>` : "";
   const missing = v.missing.length ? `<p class="cx-note">${v.missing.map(net).join(", ")} did not answer just now;
       ${v.missing.length === 1 ? "its" : "their"} coins are not counted.</p>` : "";
-  return `<div class="cx-wal">${head}${table}${fold}${missing}</div>`;
+  const stale = st.state === "failed" || st.state === "busy" ? `<p class="cx-note">Not read again just now: this is its
+      last answer. <button type="button" class="cx-rng" data-cx-wal-again="${escapeAttr(addr)}">Try again</button></p>` : "";
+  return `<div class="cx-wal">${head}${table}${fold}${missing}${stale}</div>`;
 }
 
 /* Every saved wallet, with their sum over them once more than one has been read. */
@@ -609,10 +617,15 @@ function cxWalletsHTML(d) {
       wallets stays in this browser.</p></div>`;
 }
 
-/* A wallet is read when it has no answer yet, or its answer is older than the server would keep. A wallet that
-   failed waits for its Try again: a search typed on the Watchlist redraws it on every key and must not re-ask. */
-function cxWalletDue(st) {
-  return !st || (st.state === "ok" && Date.now() - st.at >= CX_WALLET_FRESH_MS);
+/* A wallet is read when it has no answer yet, or its answer is older than `fresh` (the Watchlist: what the server would
+   keep; the top of the Markets tab: CX_WALLET_HOME_MS). One that failed or was turned away is asked again once the
+   server's two minutes have passed: not on every key a search typed on the Watchlist redraws it with, and not never,
+   which left a wallet out of the balance until the reader found Try again. */
+function cxWalletDue(st, fresh = CX_WALLET_FRESH_MS) {
+  if (!st) return true;
+  const age = Date.now() - (st.at || 0);
+  if (st.state === "ok") return age >= fresh;
+  return (st.state === "failed" || st.state === "busy") && age >= CX_WALLET_FRESH_MS;
 }
 
 /* One read: the address in a POST body, the answer or what went wrong. A wallet removed while it was being read is
@@ -623,29 +636,43 @@ async function cxReadWallet(addr) {
     const res = await fetch("/api/crypto/wallet", { method: "POST", credentials: "same-origin", cache: "no-store",
       headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address: addr }) });
     st = res.ok ? { state: "ok", data: await res.json() }
-      : { state: res.status === 401 || res.status === 402 ? "locked" : res.status === 503 ? "busy"
+      : { state: res.status === 401 || res.status === 402 ? "locked" : res.status === 503 || res.status === 429 ? "busy"
         : res.status === 400 ? "bad" : "failed" };
   } catch (e) { st = { state: "failed" }; }
+  // Not read again (the explorer slow, the site's limit, the network): its last answer stands, so the balance does not
+  // drop for a busy minute. A member's lapsed sign-in takes it away.
+  const prev = CX.wal[addr];
+  if ((st.state === "failed" || st.state === "busy") && prev && prev.data) st.data = prev.data;
   if (cxWallets().includes(addr)) CX.wal[addr] = Object.assign(st, { at: Date.now() });
 }
 
 /* Read the wallets that are due, one at a time (the site's limit is a dozen a minute), redrawing the list in place
-   after each so the form keeps the reader's typing and focus. One reader loop at a time. */
-async function cxWalletsLoad(host) {
+   after each so the form keeps the reader's typing and focus. One reader loop at a time. A wallet being read again
+   keeps its last answer meanwhile, so the balance at the top of the Markets tab never dips while it is read. The top
+   is drawn again as a wallet's first answer comes in, and once at the end of a round whose answers changed: not once a
+   wallet, which rebuilt its chart eight times a poll for eight wallets. */
+async function cxWalletsLoad(host, fresh = CX_WALLET_FRESH_MS) {
   CX.walHost = host;
   if (CX.walBusy) return;
   CX.walBusy = true;
+  let changed = false;
   try {
     for (;;) {
-      const next = cxWallets().find((a) => cxWalletDue(CX.wal[a]));
+      const next = cxWallets().find((a) => cxWalletDue(CX.wal[a], fresh));
       if (!next) break;
-      CX.wal[next] = { state: "reading" };
+      const prev = CX.wal[next];
+      CX.wal[next] = Object.assign({}, prev, { state: "reading" });
       cxWalletsPaint(CX.walHost);
       await cxReadWallet(next);
       cxWalletsPaint(CX.walHost);
-      cxHomeSoon();                                // the top of the Markets tab counts the wallet now
+      const got = CX.wal[next];
+      if (!(prev && prev.data)) { if (got && got.data) cxHomeSoon(); }
+      else if (!got || JSON.stringify(got.data) !== JSON.stringify(prev.data)) changed = true;
     }
-  } finally { CX.walBusy = false; }
+  } finally {
+    CX.walBusy = false;
+    if (changed) cxHomeSoon();
+  }
 }
 
 function cxWalletsPaint(host) {
@@ -851,13 +878,17 @@ function cxHomeChgHTML(chg, pctv, label) {
 }
 
 /* What the line under the balance is, in words, with what it leaves out: short, under a chart that says the rest. */
-function cxHomeNoteHTML(p, s, range) {
+function cxHomeNoteHTML(p, s, range, unread = 0) {
   const unit = range === "24H" || range === "1W" ? "hour" : range === "ALL" ? "week" : "day";
   const parts = [`Your coins as they are now, at each ${unit}’s prices: as if held all along, not what you held then.`];
   if (s.cut && s.start) parts.push(`It starts on ${cxDay(s.start)}, when all your coins have a price.`);
   if (p.other > 0) {
     parts.push(`${p.otherN === 1 ? "One token" : `${p.otherN} tokens`} the list does not carry (${cxCents(p.other)})
       ${p.otherN === 1 ? "counts" : "count"} at today’s worth throughout.`);
+  }
+  if (unread > 0) {
+    parts.push(`${unread === 1 ? "One of your wallets" : `${unread} of your wallets`} could not be read just now and
+      ${unread === 1 ? "is" : "are"} not counted (the Watchlist says why).`);
   }
   if (s.missing.length) {
     const names = s.missing.map((id) => (p.lines.find((l) => l.id === id) || { name: id }).name);
@@ -963,7 +994,9 @@ async function cxDrawHome(el) {
   p.lines.forEach((l) => { files[l.id] = CX.file[l.id] ? CX.file[l.id].doc : null; });
   const s = cxHomeSeries(p.lines, files, range, Number(d.updated) || Math.floor(Date.now() / 1000), p.other);
   const note = el.querySelector("[data-cx-home-note]");
-  if (note) note.innerHTML = cxHomeNoteHTML(p, s, range);
+  // A saved wallet with no answer to count (its read failed, or the server turned it away) is said, not left out quietly.
+  const unread = cxWallets().filter((a) => { const st = CX.wal[a]; return st && !st.data && st.state !== "reading"; }).length;
+  if (note) note.innerHTML = cxHomeNoteHTML(p, s, range, unread);
   const total = el.querySelector("[data-cx-home-total]"), chg = el.querySelector("[data-cx-home-chg]");
   const label = range === "ALL" ? "All" : range;
   const move = s.v.length > 1 ? cxHomeMove(s) : range === "24H" && p.dayPct != null ? { chg: p.day, pct: p.dayPct } : { chg: null, pct: null };
@@ -2677,7 +2710,7 @@ function cxWireMarket(host) {
   // since the balance counts them.
   const home = host.querySelector("[data-cx-home]");
   if (home) { cxWireHome(home); cxDrawHome(home); }
-  if (table && cxWallets().length && !(CX.board && CX.board.locked && CX.board.locked.reads)) cxWalletsLoad(table);
+  if (table && cxWallets().length && !(CX.board && CX.board.locked && CX.board.locked.reads)) cxWalletsLoad(table, CX_WALLET_HOME_MS);
   // The wallets card's form: an address typed or pasted is added and read; the draft outlives the list's redraws.
   if (table) table.addEventListener("submit", (ev) => {
     const form = ev.target.closest("[data-cx-wal-form]");
@@ -2752,7 +2785,10 @@ function cxWireMarket(host) {
     }
     const walAgain = ev.target.closest("[data-cx-wal-again]");
     if (walAgain) {
-      Reflect.deleteProperty(CX.wal, walAgain.dataset.cxWalAgain);
+      // Asked again now; a wallet with an answer keeps it while it is read.
+      const addr = walAgain.dataset.cxWalAgain, st = CX.wal[addr];
+      if (st && st.data) CX.wal[addr] = Object.assign({}, st, { at: 0 });
+      else Reflect.deleteProperty(CX.wal, addr);
       cxWalletsLoad(table);
       return;
     }

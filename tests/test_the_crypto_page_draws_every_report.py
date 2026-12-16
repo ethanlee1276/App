@@ -1351,7 +1351,8 @@ def test_a_wallet_is_valued_from_the_list_and_the_explorer_never_by_a_symbol():
     """Your wallets (members'): a chain's own coin at the list's price (the explorer's where the list has none), a
     token at the explorer's price or none — never by its symbol, since spam borrows real ones — the unpriced folded
     and escaped, a network that did not answer named; the address POSTed, never put in a URL; a wallet that failed
-    waits for its Try again; the saved list in this browser, folded by case, eight at most; a free reader sees the
+    is asked again after the server's two minutes, not on every key (16 December: it waited for Try again before, and
+    stayed out of the balance at the top of the Markets tab); the saved list in this browser, folded by case, eight at most; a free reader sees the
     lock."""
     if not shutil.which("node"):
         return
@@ -1413,7 +1414,11 @@ globalThis.fetch = async (url, opts) => {{ asked.push({{ url, method: opts.metho
   out.thrown = CX.wal[{json.dumps(sol)}].state;
   out.busyHTML = cxWalletHTML({json.dumps(sol)}, {{ state: "busy" }}, d.coins);
   out.due = [cxWalletDue(undefined), cxWalletDue({{ state: "busy", at: 0 }}), cxWalletDue({{ state: "failed", at: 0 }}),
-    cxWalletDue({{ state: "ok", at: Date.now() }}), cxWalletDue({{ state: "ok", at: Date.now() - 121000 }})];
+    cxWalletDue({{ state: "ok", at: Date.now() }}), cxWalletDue({{ state: "ok", at: Date.now() - 121000 }}),
+    cxWalletDue({{ state: "failed", at: Date.now() - 60000 }}), cxWalletDue({{ state: "busy", at: Date.now() - 60000 }}),
+    cxWalletDue({{ state: "bad", at: 0 }}), cxWalletDue({{ state: "locked", at: 0 }}), cxWalletDue({{ state: "reading", at: 0 }}),
+    cxWalletDue({{ state: "ok", at: Date.now() - 121000 }}, CX_WALLET_HOME_MS),
+    cxWalletDue({{ state: "ok", at: Date.now() - 901000 }}, CX_WALLET_HOME_MS)];
   out.asked = asked;
   cxRemoveWallet({json.dumps(sol)});
   out.afterRm = JSON.parse(mem.qb_cx_wallets);
@@ -1458,7 +1463,9 @@ globalThis.fetch = async (url, opts) => {{ asked.push({{ url, method: opts.metho
     assert "data-cx-wal-form" in got["watch"] and "member-lock" in got["locked"] and "data-cx-wal-form" not in got["locked"]
     assert all(got["s" + str(c)] for c in (503, 402, 401, 400, 500)) and got["thrown"] == "failed"
     assert "data-cx-wal-again" in got["busyHTML"]
-    assert got["due"] == [True, False, False, False, True]                         # a failure waits for Try again
+    # A failure is asked again after the server's two minutes, not on every key; the top of the Markets tab asks a
+    # wallet with an answer every quarter of an hour.
+    assert got["due"] == [True, True, True, False, True, False, False, False, False, False, False, True]
     assert got["asked"] and all(q["url"] == "/api/crypto/wallet" and q["method"] == "POST" for q in got["asked"])
     assert all(json.loads(q["body"])["address"] in reads for q in got["asked"][:3])
     assert got["afterRm"] == [evm.lower(), btc] and got["gone"] is False

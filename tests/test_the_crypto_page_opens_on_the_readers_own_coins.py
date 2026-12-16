@@ -259,6 +259,79 @@ process.stdout.write(JSON.stringify({{ noEth, usdc, onlyCash, nothing, shortCash
     assert sc["t"] == [d0 + k * DAY for k in range(5)] and sc["cut"] is False, sc
     assert [round(v, 6) for v in sc["v"][:-1]] == [30049.0, 31049.0, 32049.0, 33049.0] and abs(sc["v"][-1] - 40050) < 1e-9
 
+def test_a_wallet_read_again_keeps_its_last_answer_and_the_top_is_drawn_once_a_round():
+    # Found by the review of 16 December: a wallet being read again had its answer thrown away, so the balance at the
+    # top of the Markets tab dipped on every poll; a failed or turned-away read left it out until the reader found Try
+    # again on the Watchlist; and every poll (five minutes, against the server's two) re-read every wallet and drew the
+    # top again after each, against a site limit of a dozen reads a minute.
+    if not _node():
+        return
+    got = _cx._run(STORE + f"""const a = {json.dumps(BTC_WALLET)}, b = {json.dumps(EVM_WALLET)};
+mem.qb_cx_wallets = JSON.stringify([a, b]);
+const reads = {json.dumps(READS)}, coins = {json.dumps(COINS)};
+let gate = null, answer = (addr) => ({{ ok: true, status: 200, json: async () => reads[addr] }});
+const asked = [];
+globalThis.fetch = async (url, opts) => {{ const addr = JSON.parse(opts.body).address; asked.push(addr);
+  if (gate) await gate; return answer(addr); }};
+let soon = 0;
+cxHomeSoon = () => {{ soon += 1; }};
+const age = (ms) => {{ for (const x of [a, b]) CX.wal[x].at -= ms; }};
+(async () => {{
+  const out = {{}};
+  await cxWalletsLoad(null);
+  out.first = [soon, cxHomeReads().length, asked.length];
+  age(121000); soon = 0;
+  let open; gate = new Promise((r) => {{ open = r; }});
+  const round = cxWalletsLoad(null);
+  await new Promise((r) => setTimeout(r, 5));
+  out.during = [CX.wal[a].state, cxHomeReads().length];
+  open(); gate = null; await round;
+  out.same = [soon, CX.wal[a].state, CX.wal[b].state];
+  age(121000);
+  answer = (addr) => ({{ ok: false, status: addr === b ? 502 : 429, json: async () => ({{}}) }});
+  await cxWalletsLoad(null);
+  out.failed = [CX.wal[a].state, CX.wal[b].state, cxHomeReads().length, soon];
+  out.list = cxWalletHTML(b, CX.wal[b], coins);
+  let n = asked.length;
+  await cxWalletsLoad(null);
+  out.held = asked.length - n;
+  age(121000); n = asked.length;
+  answer = (addr) => ({{ ok: true, status: 200, json: async () => reads[addr] }});
+  await cxWalletsLoad(null);
+  out.back = [asked.length - n, CX.wal[a].state, CX.wal[b].state];
+  age(121000); n = asked.length;
+  await cxWalletsLoad(null, CX_WALLET_HOME_MS);
+  out.home = asked.length - n;
+  age(901000);
+  answer = () => ({{ ok: false, status: 401, json: async () => ({{}}) }});
+  await cxWalletsLoad(null, CX_WALLET_HOME_MS);
+  out.locked = [cxHomeReads().length, CX.wal[a].state];
+  const p = cxHomeCoins({{}}, [], coins), s = cxHomeSeries([], {{}}, "1M", {WEDNESDAY});
+  out.note1 = cxHomeNoteHTML(p, s, "1M", 1);
+  out.note2 = cxHomeNoteHTML(p, s, "1M", 2);
+  out.note0 = cxHomeNoteHTML(p, s, "1M");
+  process.stdout.write(JSON.stringify(out));
+}})();""")
+    assert got["first"] == [2, 2, 2]                        # each first answer drawn as it comes
+    assert got["during"] == ["reading", 2]                 # being read again: still counted
+    assert got["same"] == [0, "ok", "ok"]                  # the same answers again: the top is not drawn again
+    assert got["failed"] == ["busy", "failed", 2, 0]       # turned away (429) and failed (502): their answers stand
+    assert "Not read again just now: this is its" in got["list"] and "data-cx-wal-again" in got["list"]
+    assert "<b>Ether</b>" in got["list"]                   # its last answer, still listed
+    assert got["held"] == 0                                # not asked again within the server's two minutes...
+    assert got["back"] == [2, "ok", "ok"]                  # ...and asked again after them
+    assert got["home"] == 0                                # the top of the Markets tab waits a quarter of an hour
+    assert got["locked"] == [0, "locked"]                  # a lapsed sign-in takes the answers away
+    flat = lambda t: " ".join(t.split())                   # noqa: E731
+    assert "One of your wallets could not be read just now and is not counted (the Watchlist says why)." in flat(got["note1"])
+    assert "2 of your wallets could not be read just now and are not counted" in flat(got["note2"])
+    assert "wallets" not in got["note0"]
+    js = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    wire = js[js.index("function cxWireMarket("):js.index("function cxWireMarket(") + 3000]
+    assert "cxWalletsLoad(table, CX_WALLET_HOME_MS);" in wire
+    again = js[js.index('const walAgain = ev.target.closest("[data-cx-wal-again]");'):][:500]
+    assert "Object.assign({}, st, { at: 0 })" in again       # Try again keeps the answer while it is read
+
 
 def _home(js_setup: str, board: dict):
     return _cx._run(STORE + js_setup + f"""
