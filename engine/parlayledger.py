@@ -1070,12 +1070,14 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
     the SGPX no cut at either end, as above; since 16 December, later, its legs of one game are cut at both ends,
     and the words "no cut" here are the morning's). And each leg's quote is its own book's: a ticket whose legs
     name more than one book (``mixed_books``) was never on offer at that product anywhere, since one book prices the
-    whole ticket, so its ``at_legs`` is the shopped best and no book's price."""
+    whole ticket, so its ``at_legs`` is the shopped best and no book's price. Each cell counts its own (``mixed``,
+    16 December, later): a ``playable`` ticket among them was on offer at the take price only leg by leg, each leg
+    at its best book, and the card says how many."""
     mine: dict = {}
     for l in legs:
         mine.setdefault(l["parlay_id"], []).append(l)
-    cells = {k: {"graded": 0, "wins": 0, "at_take": 0.0, "at_legs": 0.0, "after_cut": 0.0, "after_worst": 0.0}
-             for k in ("all", "playable")}
+    cells = {k: {"graded": 0, "wins": 0, "at_take": 0.0, "at_legs": 0.0, "after_cut": 0.0, "after_worst": 0.0,
+                 "mixed": 0} for k in ("all", "playable")}
     unpriced = above = mixed = 0
     for t in graded:
         ls = mine.get(t["id"]) or []
@@ -1090,7 +1092,8 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
         won = t["status"] == "won"
         product = math.prod(decs[i] for i in stood_at)
         above += take > posted
-        mixed += len({str(_col(l, "book") or "").strip().lower() for l in ls} - {""}) > 1
+        mixes = len({str(_col(l, "book") or "").strip().lower() for l in ls} - {""}) > 1
+        mixed += mixes
         # The pieces a book cuts as same-game parlays: a game's ticket is one; an SGPX ticket's legs of one game
         # are one each (`_leg_game`), and a leg whose game is not known stands alone.
         named = 0
@@ -1129,11 +1132,12 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
             c["at_legs"] += notional * (product - 1.0) if won else -notional
             c["after_cut"] += notional * (product * cut_kept - 1.0) if won else -notional
             c["after_worst"] += notional * (product * worst_kept - 1.0) if won else -notional
+            c["mixed"] += mixes
     if not cells["all"]["graded"]:
         return None
     return {**{k: {"graded": c["graded"], "wins": c["wins"], "at_take": round(c["at_take"], 2),
                    "at_legs": round(c["at_legs"], 2), "after_cut": round(c["after_cut"], 2),
-                   "after_worst": round(c["after_worst"], 2)}
+                   "after_worst": round(c["after_worst"], 2), "mixed": c["mixed"]}
                for k, c in cells.items()},
             "take_above_legs": above, "unpriced": unpriced, "mixed_books": mixed}
 

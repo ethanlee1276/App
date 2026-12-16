@@ -235,6 +235,13 @@ def test_a_ticket_whose_legs_name_more_than_one_book_is_counted():
     conn.commit()
     b = parlayledger.game_parlay_record(conn)["nba"]["three"]["at_book"]
     assert b["mixed_books"] == 1, b
+    # Each cell counts its own (16 December, later): the third ticket, on offer at its take price when posted, takes
+    # its legs from two books too, so it was on offer only leg by leg, each at its own best book.
+    for leg_no, book in ((1, "fanduel"), (2, "draftkings")):
+        conn.execute("UPDATE parlay_legs SET book=? WHERE parlay_id=? AND leg_no=?", (book, ids[2], leg_no))
+    conn.commit()
+    b = parlayledger.game_parlay_record(conn)["nba"]["three"]["at_book"]
+    assert (b["mixed_books"], b["all"]["mixed"], b["playable"]["graded"], b["playable"]["mixed"]) == (2, 2, 1, 1), b
     # A leg row without a book column at all (an older reader's select) counts as naming none.
     rows = conn.execute("SELECT * FROM parlays WHERE status IN ('won','lost') ORDER BY id").fetchall()
     legs = conn.execute("SELECT parlay_id, odds, status FROM parlay_legs ORDER BY parlay_id, leg_no").fetchall()

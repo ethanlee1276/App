@@ -34,7 +34,8 @@ sys.path.insert(0, str(ROOT))
 RECORD = (ROOT / "web" / "js" / "record.js").read_text(encoding="utf-8")
 
 # Two kinds as the record carries them: three-leg tickets, mostly never offered at the take price, and SGPX, which
-# carry no same-game cut and of which none was offered at it.
+# carry no same-game cut and of which none was offered at it (16 December, later: an SGPX ticket's legs of one game
+# take that game's cut; these hold none).
 THREE = {"graded": 489, "wins": 137, "net_units": 52.49, "legs": {}, "at_book": {
     "all": {"graded": 489, "wins": 137, "at_take": 52.49, "at_legs": -44.19, "after_cut": -96.70},
     "playable": {"graded": 13, "wins": 4, "at_take": -1.2, "at_legs": -9.30, "after_cut": -9.75},
@@ -129,8 +130,8 @@ def test_switched_on_a_card_says_the_whole_band_and_the_tickets_that_mix_books()
     """16 December 2026: the smallest cut is one end of a band nobody has measured. Where the record carries the
     largest (after_worst) the card says both ends, and how many tickets took their legs from more than one book."""
     three = dict(THREE, at_book=dict(THREE["at_book"], mixed_books=446,
-                                     all=dict(THREE["at_book"]["all"], after_worst=-177.77),
-                                     playable=dict(THREE["at_book"]["playable"], after_worst=-10.41)))
+                                     all=dict(THREE["at_book"]["all"], after_worst=-177.77, mixed=446),
+                                     playable=dict(THREE["at_book"]["playable"], after_worst=-10.41, mixed=5)))
     sgpx = dict(SGPX, at_book=dict(SGPX["at_book"], all=dict(SGPX["at_book"]["all"], after_worst=-12.08)))
     got = _node(f"const three = {json.dumps(three)}, sgpx = {json.dumps(sgpx)};"
                 "return { three: gpBlockHTML(three, 'three', 'nba', {}), sgpx: gpBlockHTML(sgpx, 'sgpx_props', 'nba', {}),"
@@ -141,10 +142,14 @@ def test_switched_on_a_card_says_the_whole_band_and_the_tickets_that_mix_books()
         return
     assert ('multiplied: <b class="neg">−44.2u</b> (−96.7u after the smallest cut a book takes on a same-game parlay, '
             '−177.8u after the largest), against +52.5u at our take price.') in got["three"], got["three"][:700]
-    assert ("On 446 of them the legs’ quotes came from more than one book, and no one book offered that ticket."
-            ) in got["three"], got["three"][:900]
-    assert ("13 of the 489 tickets were on offer at our take price or better: −9.7u at the books’ prices after that "
-            "cut (−10.4u after the largest).") in got["three"], got["three"][:1100]
+    # A ticket's legs each at their best book is a price no one book is known to have offered (16 December, later:
+    # "no one book offered that ticket" said more than the journal knows).
+    assert ("On 446 of them the legs’ best prices came from more than one book, so no one book offered those tickets "
+            "at that price.") in got["three"], got["three"][:900]
+    # And the tickets "on offer" say how many of them were on offer only leg by leg.
+    assert ("13 of the 489 tickets were on offer at our take price or better (5 of them only with each leg at its own "
+            "best book): −9.7u at the books’ prices after that cut (−10.4u after the largest).") in got["three"], \
+        got["three"][:1100]
     # No cut to speak of on the SGPX here: no band, and no tickets across books named.
     assert "after the largest" not in got["sgpx"] and "more than one book" not in got["sgpx"], got["sgpx"][:700]
     # The list adds both ends: -96.70 - 12.08 = -108.8, -177.77 - 12.08 = -189.9.

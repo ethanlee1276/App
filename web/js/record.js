@@ -1269,7 +1269,10 @@ function recShowFirst(rows, n, words) {
    (parlays.BEST_CASE_SGP_TAX to WORST_CASE_SGP_TAX); on the record of 16 December the same 4,489 tickets came to
    -354u after the smallest and -866u after the largest. The card says both where the record carries the largest
    (after_worst), and how many tickets took their legs' quotes from more than one book (mixed_books: 2,903 of the
-   4,489), a product no one book offered. */
+   4,489), a product no one book offered. (That record was built before an SGPX ticket's legs of one game were cut,
+   which a review put at about 7u and 28u more.) A ticket of mixed books "on offer at our take price or better" was on
+   offer only leg by leg, each leg at its own best book (the playable cell's mixed, 16 December, later): said, not
+   hidden. */
 const GP_AT_BOOK = false;
 // ", −866.1u after the largest": the band's other end, where the record carries it and it differs.
 function gpWorst(c) {
@@ -1283,12 +1286,13 @@ function gpAtBookHTML(b) {
   const cut = Number(a.after_cut) !== Number(a.at_legs)
     ? ` (${gpUnits1(a.after_cut)} after the smallest cut a book takes on a same-game parlay${gpWorst(a)})` : "";
   const mixed = Number(ab.mixed_books) > 0
-    ? ` On ${ab.mixed_books} of them the legs’ quotes came from more than one book, and no one book offered that ticket.`
+    ? ` On ${ab.mixed_books} of them the legs’ best prices came from more than one book, so no one book offered those tickets at that price.`
     : "";
+  const pMixed = Number(p.mixed) > 0 ? ` (${p.mixed} of them only with each leg at its own best book)` : "";
   const pWorst = cut && gpWorst(p) ? ` (${gpWorst(p).slice(2)})` : "";
   return `<p class="rec-gp-close rec-gp-book">At each leg’s own book quote, multiplied: <b class="${toneOf(a.at_legs)}">${
     gpUnits1(a.at_legs)}</b>${cut}, against ${gpUnits1(a.at_take)} at our take price.${mixed} ${p.graded
-    ? `${p.graded} of the ${a.graded} tickets were on offer at our take price or better: ${gpUnits1(p.after_cut)} at the books’ prices${
+    ? `${p.graded} of the ${a.graded} tickets were on offer at our take price or better${pMixed}: ${gpUnits1(p.after_cut)} at the books’ prices${
       cut ? " after that cut" : ""}${pWorst}.`
     : "None was on offer at our take price."}</p>`;
 }
