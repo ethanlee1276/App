@@ -31,6 +31,45 @@ claude/admiring-gauss-sljnbj until the Reports & crypto chat took that branch ov
 
 ## Entries
 
+### 2026-12-16, later · Fantasy & CFB · not live yet
+
+A second review checked the entry below before it goes live. Everything it confirmed is fixed on this branch,
+one change per commit (871a9012 to 3f8a2dbe), each with a test that fails without it; the detail is in
+docs/FANTASY_AUDIT_2026-12.md, "The second review". What a user of the site will see once this is live, on top
+of the entry below:
+
+- **Trades.** The same trades, found faster: a twelve-team Sleeper league took 130.7 s and now takes 8.6 s.
+  Past the trade deadline the search no longer runs at all.
+- **To-do list.** A ruled-out starter reads "is on IR", "is out" or "is suspended", never the platform's
+  own code ("is injury_reserve"). A starter counted down for missed games reads "missed his team's last
+  game", not "is listed".
+- **Lineup changes.** Correction to the entry below: "a ruled-out quarterback is replaced by a
+  quarterback" held in standard leagues but not always in a superflex. The changes are now paired as a
+  whole. On 19,973 random lineups no change is shown losing points (580 rows did), and a ruled-out
+  quarterback is never paired with a skill player while a quarterback comes in (462 lineups did).
+- **Week 18.** Its Saturday games no longer end the season a day early, so a player who has missed games
+  is still counted down for Sunday's lineups.
+- **The missed-games note** quotes his points in the league's own scoring, not PPR's.
+- **The record** keeps every playoff round; its floor of 100 players a file kept only the wild cards.
+- **Next man up.** The injuries page and the waivers room name the same heirs in the same order.
+- **A traded player's share** is of the club he played for each week (Kendre Miller's four-week share
+  read 63.8%; it is 47.5%).
+- **Sleeper.** A name that cannot be a Sleeper username (an email, a name with a space) is unlinked with
+  the reason, instead of "reload in a minute" on every visit. An account with no league says so.
+- **"Games through Week N"** names the week at least half the clubs have played, and adds the next week's
+  games already in ("Games through Week 13, and one Week 14 game" on a Friday).
+- Left open: 27 of 475 players marked as having missed a game had played without recording a statistic;
+  a refit on snap counts would sharpen the counted-down shares (they hold on average). One review point
+  was refuted: the free panels' offseason filter is a product choice.
+- Touched outside my lane: `engine/waivers.py` (the injuries page's next man up) and `server.py` (the
+  Sleeper desk's trade search).
+- **For the Reports & crypto chat, a race in the test suite** (yours to fix, not touched here). One of my
+  gate runs failed in `tests/test_parlay_legs_learn_each_side_apart.py` and
+  `tests/test_parlay_legs_learn_their_league_s_correction.py`. run_tests.py gives every file one models
+  folder (`QB_MODELS_DIR`), and both tests write and delete `leg_fit.json` in it. Run at the same moment,
+  one replaced the other's fit and then deleted the file under it: that matched both errors exactly. Each
+  passes alone, and the rerun was green. A models folder for each test (or each file) would end it.
+
 ### 2026-12-16 · Fantasy & CFB · not live yet
 
 The fantasy audit (docs/FANTASY_AUDIT_2026-12.md) and what it fixed. What a user of the site will see once

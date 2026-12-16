@@ -90,3 +90,32 @@ journal are not in the repo; the numbers below are the ones the second reader re
 - A "toss-up" label for close calls: already there (engine/fantasy_compare.py).
 - Grading hooked inside settle_and_export: that path does not run on the box while the settle lane is
   alive. The grade runs from maintenance instead, after the NFL results ingest.
+
+## The second review (2026-12-16)
+
+A second review read the fixes above before they went live. Each finding it confirmed is fixed in a commit of its
+own, with a test that fails on the code before it.
+
+| What it found | Now | Where |
+|---|---|---|
+| The trade finder scored every deal from scratch: 130.7 s for a twelve-team Sleeper league (11 rivals) | It skips a deal only when a ceiling proves it cannot lift both lineups: the same trades on 22 leagues, 8.6 s for that league | fantasy_trade.generate |
+| Past the trade deadline the search still ran, and its result was thrown away | It does not run | server.py, the Sleeper desk |
+| The to-do list printed each platform's code ("Ja'Marr Chase is injury_reserve", "is o") and "is listed" for a man nobody had listed | "is on IR", "is out", "is suspended"; "missed his team's last game" | fantasyweek.out_label, fantasy_todo |
+| Week 18's Saturday games ended the season a day early, so the missed-games marks came off for Sunday (2025: 247 marked at Week 17's end, 0 that Saturday) | The season ends when every club that played Week 17 has played Week 18 (250 marked that Saturday) | fantasy_lineup.per_game |
+| The missed-games note quoted PPR points in every league (7.9 beside a half-PPR row of 6.71) | The row's own points, in the league's scoring | web/js/fantasyweek.js `seat` |
+| The record's floor of 100 skill players a file would have kept no playoff round after the wild cards | 3 a club on the file | fantasyrecord.MIN_PER_CLUB |
+| The injuries page ranked the next man up by season share and named heirs ruled out themselves, so it and the waivers room disagreed (under Ollie Gordon II: Jaylen Wright first on one, Kaytron Allen on the other) | Both rank on his last game's share, and neither names a ruled-out heir | waivers.next_up |
+| A traded man's weeks were divided by his new club's totals (Kendre Miller: 20 New Orleans carries over Dallas's 15 in Week 6; a four-week share of 63.8% for a true 47.5%) | Each week over the club he played for that week | fantasy._weekly, usage_board |
+| A Sleeper name the server can never look up (an email, a name with a space) stayed linked behind "reload in a minute" | It is unlinked, with the reason; an account with no league says so | web/js/fantasy.js, web/js/account.js |
+| "Games through Week N" named the latest week anyone had played, so Thursday's game moved it on before the other clubs had played | The week at least half the clubs have played, then "and one Week N+1 game" | fantasy.games_through |
+| In a superflex the change list could pair a ruled-out quarterback with a skill player while a quarterback came in, and show a change that loses points (112 of 7,637 rows) | The pairing is chosen as a whole (the Hungarian method). On 19,973 random lineups: 0 losing rows (580 before), 0 such quarterback pairings (462 before) | fantasy_lineup._pairing |
+
+Corrections to "Fixed in this change" above: the lineup-swaps row held in standard leagues but not always in a
+superflex (the last row here), and the "Games through Week N" it describes is the label as now defined.
+
+Still open: "missed his team's last game" means no statistic in it. Of 475 players the desks marked that way
+(Weeks 4 to 15, averaging 5 points or more over 3 games or more), 27 had played at least a quarter of the snaps
+without recording one. The 39.5% and 14.4% shares were fitted on the same definition, so they hold on average; a
+refit on snap counts would sharpen them, once the box is confirmed to keep snap shares.
+
+Refuted: the free panels' offseason filter is a product choice, not a bug.
