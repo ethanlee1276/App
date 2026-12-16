@@ -1774,6 +1774,21 @@ process.stdout.write(JSON.stringify({{
     assert "about five months" in got["moodYoung"], got["moodYoung"]
     for html in got.values():
         _clean(html, "waiting")
+    more = _run("""
+const today = Math.floor(Date.now() / 86400000) * 86400;
+const upTo = (n) => [...Array(n)].map((_, k) => [today - (n - 1 - k) * 86400, 1, 1, 1, 1, 1]);
+const c = { id: "young", sym: "YNG", name: "Young", kind: "coin", chart: true, mood: null };
+const far = { id: "far", sym: "FAR", name: "Far", kind: "coin", chart: true, offList: true };
+process.stdout.write(JSON.stringify({
+  thirtyRows: cxTechHTML({ daily: upTo(30) }, c),           // 29 days over, today's still being made
+  thirtyOne: cxTechHTML({ daily: upTo(31) }, c),
+  offList: cxCoinMoodHTML({ daily: upTo(366) }, far, { coins: [1, 2, 3] }),
+}));""")
+    if more:
+        assert "waits for 30 days" in more["thirtyRows"], more["thirtyRows"]
+        assert "next run" in more["thirtyOne"], more["thirtyOne"]
+        assert "next run" not in more["offList"] and "looked up past them" in more["offList"], more["offList"]
+        assert "the 3 coins on the list" in more["offList"], more["offList"]
 
 
 def test_the_ranges_are_described_as_what_they_are():

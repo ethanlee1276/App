@@ -2030,6 +2030,10 @@ function cxCoinMoodHTML(doc, c, d, still = false) {
   const title = `<h3 class="cx-h3">Fear &amp; Greed <span class="cx-asof">${cxEsc(c.name)}’s own, against its own year${m ? ` · the ${cxDay(m.day)} close` : ""}</span></h3>`;
   if (score == null) {
     if (!doc && c.chart) return `<div class="card cx-cmood">${title}<p class="cx-note">Loading…</p></div>`;
+    // A coin looked up past the list: the site's runs work the index out for the list's coins only, and the lookup
+    // has none — so nothing is coming, however long its history.
+    if (c.offList) return `<div class="card cx-cmood">${title}<p class="cx-note">A coin’s own index is worked out
+      every day for the ${((d && d.coins) || []).length || 250} coins on the list, not for a coin looked up past them.</p></div>`;
     // A file that already holds the months (one written before the index came in, after a deploy) waits for the
     // site's next run, not for months of candles the coin has had for years.
     if (doc && (doc.daily || []).length >= 150) return `<div class="card cx-cmood">${title}<p class="cx-note">${cxEsc(c.name)}’s own
@@ -2576,7 +2580,9 @@ function cxTechHTML(doc, c) {
   if (c.kind !== "coin") return "";
   if (!doc) return `<div class="card cx-tech"><h3 class="cx-h3">Technicals</h3><p class="cx-note">Loading the indicator board…</p></div>`;
   const t = doc.tech;
-  if (!t) return `<div class="card cx-tech"><h3 class="cx-h3">Technicals</h3><p class="cx-note">${(doc.daily || []).length >= 30
+  // Today's candle is in the file but not in the board's count (the board reads the days that are over).
+  const over = (doc.daily || []).filter((r) => r[0] < Math.floor(Date.now() / 86400000) * 86400).length;
+  if (!t) return `<div class="card cx-tech"><h3 class="cx-h3">Technicals</h3><p class="cx-note">${over >= 30
     ? `${cxEsc(c.name)}’s indicator board comes with the site’s next run (within the hour).`
     : `The indicator board waits for 30 days of ${cxEsc(c.name)}’s daily candles.`}</p></div>`;
   const grp = (g, name) => (g && g.label ? `<div class="cx-tech-g"><span class="cx-tech-gn">${name}</span>${cxTechChip(g.label)}
