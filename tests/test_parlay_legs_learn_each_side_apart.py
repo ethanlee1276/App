@@ -26,7 +26,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-os.environ.setdefault("QB_MODELS_DIR", tempfile.mkdtemp())
+# ITS OWN FOLDER, NOT THE RUN'S (16 December 2026): run_tests.py hands every file one shared models folder, and this
+# file and its neighbour both write and remove leg_fit.json there; run side by side, one removed the other's fit
+# mid-test. Run alone, each already had a folder of its own.
+os.environ["QB_MODELS_DIR"] = tempfile.mkdtemp()
 
 from engine import legfit as LF               # noqa: E402
 from engine import modelstate                 # noqa: E402
