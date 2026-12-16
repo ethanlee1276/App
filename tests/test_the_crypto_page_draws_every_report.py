@@ -13,7 +13,9 @@ What is held here:
   * a coin's "How it moves" card draws engine/cryptorisk's own summary — Bitcoin not against itself, a dollar coin
     not at all — with a row a year in the months' table and the month under way marked; a coin's own on-chain card
     appears only for a chain's token, a dollar coin the feed lists, or Bitcoin;
-  * the Guide has an entry for every measure the pages name, one folding card a subject, curly apostrophes only.
+  * the Guide has an entry for every measure the pages name, one folding card a subject, curly apostrophes only;
+  * the members' file is kept ten minutes, a sealed copy half a minute (a member's server error is answered with the
+    sealed public copy), and a file that never came says so instead of "Loading…" for as long as the page is open.
 """
 
 from __future__ import annotations
@@ -1118,7 +1120,6 @@ process.stdout.write(JSON.stringify(Object.fromEntries(d.coins.map((c) => [c.id,
     assert "cx-sec-hold" not in [t for t, _ in jumps(got["new"])]              # no price: no holding form
 
 
-
 def _js_round(x):
     return math.floor(x + 0.5)                       # Math.round: halves go up, as on the page
 
@@ -1450,6 +1451,41 @@ globalThis.fetch = async (url, opts) => {{ asked.push({{ url, method: opts.metho
     assert got["full"] == "Up to 8 wallets; remove one to add another." and got["count"] == 8
     assert got["filtered"] == [btc] and got["corrupt"] == []
     assert "Your wallets (members)" in got["guide"]
+
+
+def test_a_sealed_copy_is_kept_briefly_and_a_failed_read_says_so():
+    """16 December 2026: paidFetch answers a member with the sealed public copy when the server errs, and the page kept
+    whatever came for ten minutes, so a paying member saw locks for ten minutes; and a members' file that never came
+    left "Loading today's report…" up for as long as the page was open."""
+    if not shutil.which("node"):
+        print("  (node not installed here — the page's render runs where it is)")
+        return
+    got = _run("""
+(async () => {
+  const out = {};
+  globalThis.fetchJSON = async () => ({ data: { locked: { whole_board: true } }, failed: false, status: 200 });
+  await cxLoadDeep();
+  out.sealedKeep = CX.deep.keep;
+  CX.deep = null;
+  globalThis.fetchJSON = async () => ({ data: { reads: {} }, failed: false, status: 200 });
+  await cxLoadDeep();
+  out.fullKeep = CX.deep.keep;
+  CX.deep = null; CX.deepFailed = 0;
+  globalThis.fetchJSON = async () => ({ data: null, failed: true, status: 0 });
+  out.failedDoc = await cxLoadDeep();
+  out.failedFlag = CX.deepFailed > 0;
+  out.html = cxReportHTML({}, { kind: "coin", id: "c1", name: "C1" }, null);
+  CX.deepFailed = 0;
+  out.waiting = cxReportHTML({}, { kind: "coin", id: "c1", name: "C1" }, null);
+  console.log(JSON.stringify(out));
+})();
+""")
+    if not got:
+        return
+    assert got["sealedKeep"] == 30000 and got["fullKeep"] == 600000, got
+    assert got["failedDoc"] is None and got["failedFlag"] is True
+    assert "did not load" in got["html"] and "Loading" not in got["html"], got["html"]
+    assert "Loading today’s report" in got["waiting"]
 
 
 if __name__ == "__main__":

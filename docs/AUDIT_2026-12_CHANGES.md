@@ -1577,6 +1577,16 @@ closed first (engine/cryptowallet.py, engine/cryptolookup.py), and one bug that 
   out at 1. The box rewrites each such coin's file every 12 hours, so all of them line up within half a day of this
   push.
 
+Two of the review's findings on the page itself, fixed in the same push:
+
+* A coin's report kept whatever the members' file answered for ten minutes, and when the server erred a paying member
+  is answered with the sealed public copy, so they saw locks for ten minutes. A sealed copy is now kept half a minute.
+  And a members' file that never came left "Loading today's report…" up for as long as the page was open; the card
+  now says the report did not load and to open the coin again in a minute.
+* The Technicals, Risk and Performance views are wider than the list's box at a tablet's or a small laptop's width,
+  and the box clips: their right-hand columns, the members' Week ahead among them, could not be reached. The table now
+  scrolls sideways in its own box.
+
 Still open from that review: one member can still spend the lookup budget with searches that are all different, and
 nothing caps the lookups' CoinGecko calls a day. Both need a member's own account to do, and are noted for the crypto
 work that comes next.

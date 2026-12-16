@@ -279,7 +279,7 @@ const CX = {
   // Compare: up to four coins (filled with the four largest on first use) and the span.
   cmp: null, cmpRange: "1Y", cmpChart: null,
   // The chart's candles (D daily, W weekly) and scale; the members' reads and reports; the search index.
-  interval: "D", log: false, deep: null, index: null,
+  interval: "D", log: false, deep: null, deepFailed: 0, index: null,
   // The chart's quote: dollars, or Bitcoin (the pair the charting sites call ETH/BTC).
   quote: "USD",
   // The sectors table under the heatmap: the column it is sorted by (largest first).
@@ -292,11 +292,20 @@ const CX = {
 
 /* The members' half (cryptoreads.json, paid whole): every coin's read, the outlook and the day's report. Fetched when
    a coin's page first opens and kept ten minutes — the reports change once a day, the reads once a day too. A free
-   reader gets the sealed copy (`locked.whole_board`) and the page shows the lock instead. */
+   reader gets the sealed copy (`locked.whole_board`) and the page shows the lock instead.
+   A SEALED COPY IS KEPT HALF A MINUTE, NOT TEN (16 December 2026): paidFetch answers a member with the same sealed
+   public copy when the server errs, and kept ten minutes it showed a paying member locks for ten minutes. And a read
+   that never came says so (CX.deepFailed), where the report used to say "Loading…" for as long as the page was open. */
 async function cxLoadDeep() {
-  if (CX.deep && Date.now() - CX.deep.at < 600000) return CX.deep.doc;
+  if (CX.deep && Date.now() - CX.deep.at < (CX.deep.keep || 600000)) return CX.deep.doc;
   const got = await fetchJSON(() => paidFetch("cryptoreads.json"), "cryptoreads");
-  if (got.data) CX.deep = { at: Date.now(), doc: got.data };
+  if (got.data) {
+    const sealed = !got.data.reads && !!got.data.locked;
+    CX.deep = { at: Date.now(), keep: sealed ? 30000 : 600000, doc: got.data };
+    CX.deepFailed = 0;
+  } else if (!CX.deep) {
+    CX.deepFailed = Date.now();
+  }
   return CX.deep ? CX.deep.doc : null;
 }
 
@@ -907,11 +916,14 @@ function cxTableRowsHTML(d) {
   }).join("");
   const lockNote = cols.some((col) => col.members) && !Object.keys(reads).length && d && d.locked && d.locked.reads
     ? `<p class="cx-note cx-screen-lock">${icon("lock", 12)} The RSI, trend, chart-read and outlook columns are members’. <a href="#paywall" data-view="paywall">See the plans</a></p>` : "";
-  return `${lockNote}<table class="cx-table cx-view-${escapeAttr(CX.view)}">
+  // The table scrolls sideways in its own box (cx-table-scroll): the Technicals, Risk and Performance views are wider
+  // than a tablet's column, and the list's box clips (16 December 2026: their right-hand columns, the members'
+  // Week ahead among them, were cut off with no way to reach them).
+  return `${lockNote}<div class="cx-table-scroll"><table class="cx-table cx-view-${escapeAttr(CX.view)}">
     <caption class="cx-sr">Top coins by market cap: ${cxEsc(cols.map((col) => col.label).join(", "))}</caption>
     <thead><tr><th class="cx-star-c" scope="col"><span class="cx-sr">Watchlist</span></th>${th("rank", "#", "cx-rank")}
       ${th("name", "Coin", "cx-coin")}${cols.map((col) => col.sort ? th(col.sort, col.label, col.cls) : `<th class="${col.cls}" scope="col">${col.label}</th>`).join("")}</tr></thead>
-    <tbody>${body}</tbody></table>${cxPhoneListHTML(rows)}${cxMoreCoinsHTML(rows)}`;
+    <tbody>${body}</tbody></table></div>${cxPhoneListHTML(rows)}${cxMoreCoinsHTML(rows)}`;
 }
 
 /* THE SCREENER'S COLUMN SETS, the way the charting sites' screeners switch between them: the market at a glance, how
@@ -2433,7 +2445,11 @@ function cxReportHTML(d, c, deep) {
       + "changed since yesterday — every number measured on the coins’ own history and tested on years it never "
       + "saw. Members only.") + (recHTML ? `<div class="card cx-report cx-report-rec">${recHTML}</div>` : "");
   }
-  if (!deep) return `<div class="card cx-report"><h3 class="cx-h3">Today’s report</h3><p class="cx-note">Loading today’s report…</p></div>`;
+  if (!deep) {
+    return `<div class="card cx-report"><h3 class="cx-h3">Today’s report</h3><p class="cx-note">${CX.deepFailed
+      ? "Today’s report did not load: the connection or the server failed, not the report. Open the coin again in a minute to try again."
+      : "Loading today’s report…"}</p></div>`;
+  }
   const r = cxDeepRead(c);
   const rep = r && r.report;
   if (!rep) {

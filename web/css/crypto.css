@@ -44,6 +44,8 @@
 
 /* The table. */
 .cx-table-wrap { background: var(--panel); border-radius: var(--radius); overflow: hidden; }
+/* A view wider than the column scrolls sideways in its own box instead of being clipped by the list's. */
+.cx-table-scroll { overflow-x: auto; }
 .cx-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; table-layout: auto; }
 .cx-table th { font-size: var(--fs-xs); color: var(--text-mute); font-weight: 700; text-align: left; padding: 10px 8px;
   border-bottom: 1px solid var(--border); white-space: nowrap; }
