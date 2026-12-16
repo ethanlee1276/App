@@ -2016,6 +2016,10 @@ function cxCoinMoodHTML(doc, c, d, still = false) {
   const title = `<h3 class="cx-h3">Fear &amp; Greed <span class="cx-asof">${cxEsc(c.name)}’s own, against its own year${m ? ` · the ${cxDay(m.day)} close` : ""}</span></h3>`;
   if (score == null) {
     if (!doc && c.chart) return `<div class="card cx-cmood">${title}<p class="cx-note">Loading…</p></div>`;
+    // A file that already holds the months (one written before the index came in, after a deploy) waits for the
+    // site's next run, not for months of candles the coin has had for years.
+    if (doc && (doc.daily || []).length >= 150) return `<div class="card cx-cmood">${title}<p class="cx-note">${cxEsc(c.name)}’s own
+      index comes with the site’s next run (within the hour).</p></div>`;
     return `<div class="card cx-cmood">${title}<p class="cx-note">${cxEsc(c.name)}’s own index waits for about five months
       of its daily candles: each part is judged against the coin’s own history.</p></div>`;
   }
@@ -2558,7 +2562,9 @@ function cxTechHTML(doc, c) {
   if (c.kind !== "coin") return "";
   if (!doc) return `<div class="card cx-tech"><h3 class="cx-h3">Technicals</h3><p class="cx-note">Loading the indicator board…</p></div>`;
   const t = doc.tech;
-  if (!t) return `<div class="card cx-tech"><h3 class="cx-h3">Technicals</h3><p class="cx-note">The indicator board waits for 30 days of ${cxEsc(c.name)}’s daily candles.</p></div>`;
+  if (!t) return `<div class="card cx-tech"><h3 class="cx-h3">Technicals</h3><p class="cx-note">${(doc.daily || []).length >= 30
+    ? `${cxEsc(c.name)}’s indicator board comes with the site’s next run (within the hour).`
+    : `The indicator board waits for 30 days of ${cxEsc(c.name)}’s daily candles.`}</p></div>`;
   const grp = (g, name) => (g && g.label ? `<div class="cx-tech-g"><span class="cx-tech-gn">${name}</span>${cxTechChip(g.label)}
     <span class="cx-tech-n"><span class="cx-down">${g.bear} bearish</span> · ${g.neutral} neutral · <span class="cx-up">${g.bull} bullish</span></span></div>` : "");
   const table = (rows) => `<table class="cx-tech-t"><tbody>${(rows || []).map((r) => `<tr><th scope="row">${cxEsc(r.name)}</th>

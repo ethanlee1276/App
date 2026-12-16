@@ -1741,6 +1741,28 @@ console.log(JSON.stringify(out));""")
     assert got["both"] == ["eth", "sol"], got
     assert sorted(got["saved"]) == ["btc", "eth", "sol"] and got["after"] == ["btc", "eth", "sol"], got
 
+
+def test_a_file_written_before_a_new_part_says_it_comes_with_the_next_run():
+    """16 December 2026: after a deploy that adds a part to the coins' files, a file written before it has no board and
+    no index of the coin's own yet, and Bitcoin's page said its indicator board "waits for 30 days" of candles it has
+    had for years. A file that already holds the days says the part comes with the site's next run; a young coin
+    still says what it waits for."""
+    rows = lambda n: [[(20000 + k) * DAY, 1.0, 1.0, 1.0, 1.0, 1.0] for k in range(n)]
+    got = _run(f"""
+const c = {{ id: "bitcoin", sym: "BTC", name: "Bitcoin", kind: "coin", chart: true, mood: null }};
+process.stdout.write(JSON.stringify({{
+  techOld: cxTechHTML({{ daily: {json.dumps(rows(400))} }}, c), techYoung: cxTechHTML({{ daily: {json.dumps(rows(12))} }}, c),
+  moodOld: cxCoinMoodHTML({{ daily: {json.dumps(rows(400))} }}, c, {{}}), moodYoung: cxCoinMoodHTML({{ daily: {json.dumps(rows(60))} }}, c, {{}}),
+}}));""")
+    if not got:
+        return
+    assert "next run" in got["techOld"] and "waits for 30 days" not in got["techOld"], got["techOld"]
+    assert "waits for 30 days" in got["techYoung"], got["techYoung"]
+    assert "next run" in got["moodOld"] and "five months" not in got["moodOld"], got["moodOld"]
+    assert "about five months" in got["moodYoung"], got["moodYoung"]
+    for html in got.values():
+        _clean(html, "waiting")
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0
