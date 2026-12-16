@@ -174,6 +174,35 @@ process.stdout.write(JSON.stringify({{ h, w, later }}));""")
     later = got["later"]
     assert later["t"][-1] == end + 3 * 3600 and later["t"][-2] == end and abs(later["v"][-1] - 8000) < 1e-9
 
+def test_an_hours_line_puts_each_price_in_its_own_hour_and_none_in_an_hour_to_come():
+    # CoinGecko's seven-day line is a price an hour (the builder keeps at most 168). Found by the review of 16 December:
+    # a coin listed three days ago (73 points) was stretched over the whole week, so its 24H move read low; and a line
+    # read at 15:35 had its last point rounded up to 16:00, an hour still to come. The coin page reads the line the same
+    # way; the board's 42 points (the week thinned out) still spread over the week.
+    if not _node():
+        return
+    end = WEDNESDAY + 15 * 3600 + 35 * 60                                # the line read at 15:35
+    fresh = [100.0 + i for i in range(73)]                               # 72 hours old, a dollar an hour
+    lines = [{"id": "fresh", "amt": 1.0, "value": 172.0, "cash": False}]
+    thin = [float(i) for i in range(42)]
+    got = _cx._run(f"""const files = {{ fresh: {{ spark7: {json.dumps(fresh)}, spark_end: {end} }} }};
+const s = cxHomeSeries({json.dumps(lines)}, files, "24H", {end + 300});
+const coin = {{ id: "fresh", spark: {json.dumps(thin)}, updated: {end} }};
+CX.quote = "USD";
+const page = cxSeries(files.fresh, coin, "1D");
+const board = cxSeries(null, coin, "1W");
+process.stdout.write(JSON.stringify({{ s, move: cxHomeMove(s), page, board }}));""")
+    s = got["s"]
+    hour = WEDNESDAY + 15 * 3600
+    assert s["t"] == [hour - (72 - i) * 3600 for i in range(73)], (s["t"][:2], s["t"][-2:])   # nothing at 16:00
+    assert s["v"][:-1] == fresh[:-1] and s["v"][-1] == 172.0            # 15:00's hour carries the price now
+    assert s["t"][s["from"]] == hour - 24 * 3600 and s["v"][s["from"]] == 148.0
+    assert abs(got["move"]["chg"] - 24.0) < 1e-9                         # a day of a dollar an hour
+    page = got["page"]
+    assert page["t"] == [end - (24 - i) * 3600 for i in range(25)] and page["close"] == fresh[48:]
+    board = got["board"]
+    assert board["t"][0] == end - 7 * DAY and board["t"][-1] == end and len(board["t"]) == 42
+
 
 def test_the_whole_history_is_weekly_and_ends_on_this_weeks_monday():
     if not _node():

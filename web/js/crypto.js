@@ -777,9 +777,12 @@ function cxHomeSeries(lines, files, range, now, flat = 0) {
     if (hourly) {
       const sp = doc && doc.spark7, end = Number(doc && doc.spark_end);
       if (Array.isArray(sp) && sp.length > 1 && end > 0) {
-        // The coin page's own reading of the week (cxSeries): its points spread evenly over seven days to its end.
-        const gap = (7 * 86400) / (sp.length - 1);
-        pts = sp.map((v, i) => [Math.round((end - (sp.length - 1 - i) * gap) / 3600) * 3600, Number(v)]);
+        // The coin page's own reading of the week (cxSeries): CoinGecko's seven-day line is a price an hour (the
+        // builder keeps at most 168), so its points go an hour apart back from its end and each takes the hour it
+        // falls in. A coin listed this week covers its own days, not the whole week, and no point is stamped with an
+        // hour still to come (the review of 16 December: 73 hourly points stretched over seven days showed a day's
+        // 33% rise as 14%; a point rounded up to the next hour carried the price now and opened 24H 20 minutes short).
+        pts = sp.map((v, i) => [Math.floor((end - (sp.length - 1 - i) * 3600) / 3600) * 3600, Number(v)]);
       }
     } else {
       const rows = doc && (weekly ? doc.weekly : doc.daily);
@@ -3564,9 +3567,12 @@ function cxSeries(doc, c, range) {
   }
   const inBtc = !!(doc && doc.inBtc);
   if (range === "1D" || range === "1W") {
-    const pts = (doc && doc.spark7 && doc.spark7.length ? doc.spark7 : c.spark) || [];
+    const own = !!(doc && doc.spark7 && doc.spark7.length);
+    const pts = (own ? doc.spark7 : c.spark) || [];
     const end = (doc && doc.spark_end) || c.updated || Math.floor(Date.now() / 1000);
-    const step = pts.length > 1 ? (7 * 86400) / (pts.length - 1) : 3600;
+    // The coin file's line is a price an hour, back from its end (a coin listed this week has fewer than 168); the
+    // board's 42 points are the week thinned out, so they spread over it.
+    const step = own ? 3600 : pts.length > 1 ? (7 * 86400) / (pts.length - 1) : 3600;
     let t = pts.map((_, i) => end - (pts.length - 1 - i) * step);
     let v = pts.slice();
     if (range === "1D") {
