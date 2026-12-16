@@ -39,7 +39,7 @@ or merged by the others.
 
 ### 2026-12-17, morning UTC · Reports & crypto · live
 
-- Commits: b9f85247 to cf7abbcd and this entry, on top of the live tip e24c3172 (merged in: the main chat's Pick of
+- Commits: b9f85247 to 5759a5bc and this entry, on top of the live tip e24c3172 (merged in: the main chat's Pick of
   the Day push and the Fantasy & CFB chat's value picks; no file of either is touched here). TradingView's Lightweight
   Charts 5.4.0 is vendored under web/vendor with its licence and notice, and loads only when a chart draws with it
   (b9f85247). The Markets tab of the Crypto page opens on "Your crypto" (ad006361, 8be45161). Every coin's chart and
@@ -49,7 +49,9 @@ or merged by the others.
   found fourteen things; thirteen are fixed (0063ddb8 to 08c86e44) and the fourteenth, the mouse wheel zooming a
   chart, is how the library works. A review of the coin chart's move to TradingView found seven things, and all seven
   are fixed (db7c7fcb to 5a260cf8); five more, found on USD Coin's charts and by the full gate, are fixed too
-  (b7c311ce to fb0fa81a). Each change has a test that fails on the code before it. The detail is in
+  (b7c311ce to fb0fa81a), and two found by a second review of the candles: each hourly fetch reaches the page in its
+  own run (7687337c), and three weeks of hours are kept, so the 200-hour average spans the week (5759a5bc). Each
+  change has a test that fails on the code before it. The detail is in
   docs/AUDIT_2026-12_CHANGES.md ("16 December, evening: the Crypto page opens on the reader's own coins, on
   TradingView's charts").
 - What a user of the site sees: the Markets tab starts with "Your crypto": the coins typed into this browser and, for
@@ -58,7 +60,8 @@ or merged by the others.
   form to add a coin. The line is today's coins at past prices, and the note under it says so. Each coin's chart now
   drags back through its whole history with the dates along the bottom, zooms with a pinch, the wheel or the dates,
   and has "Latest →" to come back; Volume, RSI and MACD sit in panes of their own. 1D and 1W are candles an hour each
-  for the coins Coinbase lists; for the rest, CoinGecko's line, which now reads its price under the pointer. A dollar
+  for the coins Coinbase lists, up to three weeks of them to drag back through; for the rest, CoinGecko's line, which
+  now reads its price under the pointer. A dollar
   coin's axis and readout read 0.9996, not 1. The hourly charts follow the time zone picked in Settings, as every
   other time on the site does. TradingView is credited in each chart's corner and at the foot of the page.
 - For the owner on the box: nothing to run. The site restarts once to pick this up. The crypto build asks Coinbase for

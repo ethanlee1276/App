@@ -2006,6 +2006,20 @@ because it needs the owner to register an app with Coinbase first.
   * The hourly candles' cache file had no place in the site's cache rules; it is pruned with the daily candles' now,
     since the builder keeps its own store of every hour (561512b9; the gate failed tests/test_cacheclass.py).
   * A test of the readout's height still looked for the line that left the hourly line's readout empty (b7c311ce).
+* **Found by a second review of the candles, before this push.** Two more, each fixed with a test that fails on the
+  code before it:
+  * A coin's file was rewritten only when its days moved or it was an hour old, and the hours are asked for twice as
+    often as the days. Half the hourly answers never reached the page, the day's candles read up to 95 minutes old,
+    and a store gone stale stayed on the page up to four hours where three were meant. The file is rewritten when its
+    hours change now (7687337c). Its test is the sixth in tests/test_the_day_and_week_are_coinbases_hourly_candles.py:
+    test_each_hourly_answer_reaches_the_file_in_its_own_run_and_a_stale_store_leaves_it_in_its_own.
+  * Correction, 16 December 2026, to "The file keeps two weeks, so the 200-hour average covers the whole week" above:
+    it did not. The week's 168 candles need the 199 hours before them, 367 in all, and at two weeks the average began
+    31 hours into the week, with the averages on by default. The builder keeps three weeks now (Bitcoin's are 30 KB of
+    its file), and the average spans the week about 67 hours after a coin's first answer; the Guide and the chart's
+    note say "up to three weeks" (5759a5bc). Its test is the ninth in
+    tests/test_the_coin_charts_day_and_week_are_drawn_in_candles.py:
+    test_the_hours_kept_draw_the_200_hour_average_across_the_whole_week.
 
 Test: tests/test_the_crypto_page_opens_on_the_readers_own_coins.py (17 tests; its browser half draws the chart at a
 phone's width, drags it back through time, follows the crosshair, switches span, and measures the move's line at six
