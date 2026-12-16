@@ -21235,7 +21235,7 @@ function ffLineupHTML(d) {
           /* HIS WEEK, when the desk scored on it (engine/fantasyweek):
              the matchup and the chance he plays on his name, the game
              under it, and the biggest reason his number moved. */
-          const wk = W ? W.seat(s.week) : { chips: "", vs: "", why: "" };
+          const wk = W ? W.seat(s.week, s.points) : { chips: "", vs: "", why: "" };
           return `<div class="hd-row ff-row">
           <span class="ld-slot${s.position ? ` ffpos ffpos-${escapeHtml(s.position.toLowerCase())}` : ""}">${escapeHtml(MOCK_SLEEPER_SLOT[s.slot] || s.slot)}</span>
           <span class="hd-what"><b>${s.player ? escapeHtml(s.player)

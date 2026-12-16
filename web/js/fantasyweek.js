@@ -1045,8 +1045,11 @@
   }
 
   /* A starter's week, as the lineup row shows it: chips on his name, the
-     game under it, and the biggest reason. */
-  function seat(wk) {
+     game under it, and the biggest reason. `points` is the row's own
+     number, scored under the league's settings; the week's `expected` is
+     PPR, and quoted that number in every league before 2026-12-16 (7.9 by a
+     half-PPR row of 6.71). */
+  function seat(wk, points) {
     if (!wk || wk.season_average) return { chips: "", vs: "", why: "" };
     if (wk.bye) return { chips: `<span class="hd-chip bad">bye</span>`, vs: "on a bye", why: "" };
     /* NOT IN HIS TEAM'S LAST GAME(S), and not on this week's board
@@ -1060,7 +1063,7 @@
         chips: `<span class="hd-chip warn" title="${escapeAttr(`Players in his spot played ${pct}% of the time the next week (2023-25).`)}">${
           escapeHtml(wk.status ? `${wk.status} · ` : "")}${n === 1 ? "missed last game" : `missed ${n} games`} · ${pct}% to play</span>`,
         vs: "",
-        why: `He ${word}, so he counts at ${escapeHtml(String(wk.expected))} points: what players who had missed as much scored the next week.`,
+        why: `He ${word}, so he counts at ${escapeHtml(String(points ?? wk.expected))} points: what players who had missed as much scored the next week.`,
       };
     }
     if (wk.play === 0 && wk.status) {

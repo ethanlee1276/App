@@ -337,7 +337,7 @@ def test_a_failing_sleeper_keeps_the_link():
 
 def test_the_lineup_says_a_man_has_missed_games_and_the_room_says_its_age():
     week = _src("web", "js", "fantasyweek.js")
-    seat = week[week.index("  function seat(wk) {"):]
+    seat = week[week.index("  function seat(wk, points) {"):]
     seat = seat[:seat.index("\n  }\n")]
     assert "if (wk.absent) {" in seat and "missed last game" in seat
     assert "function builtLine(w)" in week and "${builtLine(w)}" in week
