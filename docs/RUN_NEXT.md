@@ -12,7 +12,9 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-16 December (evening, newest): TWO READ-ONLY COMMANDS, 01i, once the Pick of the Day push is on the box. The first, `potdcheck.py`, says whether each league's Pick of the Day reaches the record now that its lock counts the game's own day (until today it counted UTC dates, so an evening pick took the next day's place and the next day's card pick was never recorded), and ends with how much of the record was written after its game's day. The second, `homecheck.py shadow`, is where the Likely Pick of the Day stands: you approved switching to it on 9 December once 120 of its shadow picks are settled with a win rate above its prices and no fewer units than the Pick of the Day (20-7 with 3 riding on the heartbeat this afternoon). The 01i section below has the detail.
+16 December (18:00Z, newest): THE LIKELY PICK OF THE DAY CAN NOW TAKE OVER THE PICK OF THE DAY, switched off. It becomes each league's Pick of the Day (every league but the fight card) the day its test passes: 120 settled shadow picks winning above their prices and making no fewer units than the Pick of the Day on the same days, the bar you agreed on 9 December. Or sooner, if you say so; that is one line. `homecheck.py shadow` in 01i now ends with where the switch stands. Nothing a reader sees changes until it is on.
+
+16 December (evening): TWO READ-ONLY COMMANDS, 01i, once the Pick of the Day push is on the box. The first, `potdcheck.py`, says whether each league's Pick of the Day reaches the record now that its lock counts the game's own day (until today it counted UTC dates, so an evening pick took the next day's place and the next day's card pick was never recorded), and ends with how much of the record was written after its game's day. The second, `homecheck.py shadow`, is where the Likely Pick of the Day stands: you approved switching to it on 9 December once 120 of its shadow picks are settled with a win rate above its prices and no fewer units than the Pick of the Day (20-7 with 3 riding on the heartbeat this afternoon). The 01i section below has the detail.
 
 16 December (17:30Z): ONE MORE READ-ONLY COMMAND, 01h, once this chat's evening push is on the box: `python3 -m engine.redlegs`. Each league's game tickets split by the legs that lost as singles (hockey's Red-priced ones, college football's priced past -180), at our take price and at the legs' own prices, and hockey's Edge picks on paper by grade. It says whether keeping those legs off the tickets is worth building. It changes nothing.
 
@@ -995,6 +997,12 @@ cd /srv/qellys && { sudo -u qellys python3 potdcheck.py; sudo -u qellys nice -n 
   the Pick of the Day to it on 9 December once its test passes at 120 settled picks (a win rate above its prices, and no
   fewer units than the Pick of the Day on the same days). The heartbeat this afternoon had it at 20 won, 7 lost, 3
   riding; this read says the units, the win rate against the prices, and the same days' Pick of the Day beside it.
+* **The switch** (engine/likelypotd, added at 18:00Z the same day): the shadow read now ends with "THE LIKELY PICK OF
+  THE DAY AS THE PICK OF THE DAY": whether it is on, the kept verdict, and the test read now ("waiting: N of 120 settled
+  Likely picks" until there are 120). The settle chore reads the test each time it grades the shadow book. When it
+  passes, every league but the fight card takes its Pick of the Day from the Likely rule from the next build, and the
+  card says "our chance" and its tier on the Most Likely board in place of a sharp book's fair. To switch before the
+  test reads, tell the main chat; it is one line (`OWNER_SWITCH`).
 
 ## 01h. Once the 16 December evening push is on the box: the tickets with and without the legs that lost as singles
 

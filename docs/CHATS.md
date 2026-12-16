@@ -37,6 +37,28 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-16, 18:10 UTC · Main chat (Pick of the Day) · live
+
+- Commits: 164ad110, dfec5b7b, d75865ab and this entry, on top of bff93ec8 (this chat's push at 17:51Z, entry
+  below). Each has a test that fails on the code before it.
+- What it is: the Likely Pick of the Day (S1, the audit's shadow book) can now take over each league's Pick of the
+  Day, and is switched off. It switches itself on when its registered test passes: 120 settled shadow picks winning
+  above their prices and making no fewer units than the Pick of the Day on the same days, the owner's yes of 9
+  December. Or sooner, if the owner says so (`OWNER_SWITCH` in engine/likelypotd, one line). The fight card keeps its
+  own pick.
+- Why: the owner asked for Picks of the Day that hit more. The Pick of the Day takes game lines priced near even:
+  its claims average 55.1% at an average price of -118 on the public record, 39-40, -6.17u, closing-line value -0.34
+  points on 22 picks. The Likely pick was 20-7 with 3 riding on paper (heartbeat, 16 December), and it beat the Pick
+  of the Day on the same days in six of seven leagues in the audit's replay (no interval clear of zero).
+- What a user of the site sees: nothing yet. Once on, each league's card names the one board's first pick priced -200
+  to +120 at FanDuel or DraftKings, with "our chance" and its tier on the Most Likely board where a sharp book's fair
+  stood. The journal records it as the day's Pick of the Day.
+- For the owner on the box: nothing new to run. RUN_NEXT 01i's `homecheck.py shadow` now ends with where the switch
+  stands. The site restarts once to pick this up.
+- Another chat's area: two small hooks outside this chat's files. launch.py's settle chore reads the test after
+  the shadow book grades, opening both files read-only. homecheck.py's shadow read prints its lines. engine/shadowbook
+  is unchanged.
+
 ### 2026-12-16, evening UTC · Main chat (Pick of the Day) · live
 
 - Commits: 99932c55, 9c0a79f1, 730b5e93 and this push's docs, on top of the live tip a326850f (merged in, with the
