@@ -4305,6 +4305,10 @@ function cxReadoutHTML(m, s, j) {
   // Whole dollars from $1,000 up (a bitcoin's cents are noise in a line this busy), cents from $1, four figures under.
   const num = (v) => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("en-US")
     : Math.abs(v) >= 1 ? Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 }) : Number(v).toPrecision(4));
+  // A price on a chart that moves by less than a cent (a dollar coin, or a coin that has been under a dollar) reads to
+  // the chart's own step, as its axis does: USD Coin at 1.00002 read "1" beside an axis of 1.0000 and 0.9999.
+  const fine = m && m.minMove > 0 && m.minMove < 0.01;
+  const px = (v) => (fine && Math.abs(v) < 1000 ? cxTick(v, m.minMove) : num(v));
   const big = (v) => (Math.abs(v) >= 1e9 ? `${(v / 1e9).toFixed(2)}B` : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(2)}M`
     : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : num(v));
   // A move that rounds to nothing reads 0.00%, neither up nor down (a dollar coin's hour read "−0.00%" in red).
@@ -4323,7 +4327,7 @@ function cxReadoutHTML(m, s, j) {
     if (se.kind === "candle") {
       if (!Array.isArray(raw)) continue;
       const prev = at > 0 && Array.isArray(se.data[at - 1]) ? se.data[at - 1][3] : null;
-      out.push(`<span class="cx-ro-ohlc">O <b>${num(raw[0])}</b> H <b>${num(raw[1])}</b> L <b>${num(raw[2])}</b> C <b>${num(raw[3])}</b></span>${move(raw[3], prev)}`);
+      out.push(`<span class="cx-ro-ohlc">O <b>${px(raw[0])}</b> H <b>${px(raw[1])}</b> L <b>${px(raw[2])}</b> C <b>${px(raw[3])}</b></span>${move(raw[3], prev)}`);
     } else if (se.kind === "marks") {
       const mark = (se.data || []).find((k) => k && k.at === at);
       if (mark && mark.cxTip) out.push(`<span class="cx-ro-call">${escapeHtml(mark.cxTip)}</span>`);
@@ -4334,7 +4338,7 @@ function cxReadoutHTML(m, s, j) {
       const col = se.color || (raw && raw.hex) || "";
       const prev = se.main && at > 0 ? se.data[at - 1] : null;
       out.push(`<span class="cx-ro-i"${/^#[0-9a-f]{6}$/i.test(col) ? ` style="--c:${col}"` : ""}>${escapeHtml(se.name)}
-        <b>${escapeHtml(tip || (se.kind === "bars" ? big(v) : num(v)))}</b></span>${prev != null ? move(v, prev) : ""}`);
+        <b>${escapeHtml(tip || (se.kind === "bars" ? big(v) : (se.pane || 0) === 0 ? px(v) : num(v)))}</b></span>${prev != null ? move(v, prev) : ""}`);
     }
   }
   return out.join(" ");

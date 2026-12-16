@@ -509,6 +509,49 @@ process.stdout.write(JSON.stringify([1, 2, 3].map((j) => cxReadoutHTML(m, s, j).
                    '<span class="cx-up">+0.01%</span>'], got
 
 
+def test_a_dollar_coins_readout_reads_its_price_as_the_axis_does():
+    """Seen on USD Coin's three months, drawn from the live file of 16 December: the readout said "Price 1" for a close of
+    1.00002 beside an axis reading 1.0000 and 0.9999. On a chart that moves by less than a cent the readout's prices
+    (the close, the candle, the lines on the price) read to the chart's own step, as the axis does; a coin over a
+    dollar keeps its cents, and the RSI its own figures."""
+    if not shutil.which("node"):
+        print("      (skipped: no node)")
+        return
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_cxdraw", ROOT / "tests" / "test_the_crypto_page_draws_every_report.py")
+    cx = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cx)
+    page = cx.STUBS.replace("const window = undefined, document = undefined;",
+                            "const window = undefined, document = { documentElement: {} };\n"
+                            "const getComputedStyle = () => ({ getPropertyValue: () => \"\" });")
+    calls = """
+CX.log = false; CX.win = null;
+const t = Array.from({ length: 30 }, (_, k) => 1790000000 + k * 86400);
+const usd = t.map((_, k) => (k % 3 === 0 ? 0.9998 : k % 3 === 1 ? 1.00002 : 1.0001));
+CX.ind = { ma: true, rsi: true };
+const s = { hourly: false, daily: t.map((tt, k) => [tt, null, null, null, usd[k], 1]), t, close: usd, from: 0, ohlc: false };
+const m = cxChartModel(s, 500);
+const big = t.map((_, k) => 91.5 + (k % 4));
+const sb = { hourly: false, daily: t.map((tt, k) => [tt, big[k] - 0.5, big[k] + 2, big[k] - 2.5, big[k], 1]), t, close: big,
+  from: 0, ohlc: true };
+const mb = cxChartModel(sb, 500);
+process.stdout.write(JSON.stringify({ step: m.minMove, usd: cxReadoutHTML(m, s, 28), big: cxReadoutHTML(mb, sb, 28) }));
+"""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "h.js"
+        f.write_text(page + JS + "\n;" + calls, encoding="utf-8")
+        out = subprocess.run([shutil.which("node"), str(f)], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    got = json.loads(out.stdout)
+    usd = got["usd"]
+    assert abs(got["step"] - 1e-4) < 1e-12, got["step"]
+    assert ">Price\n        <b>1.0000</b>" in usd and ">MA 20\n        <b>1.0000</b>" in usd, usd
+    rsi = usd.split(">RSI 14\n        <b>")[1].split("</b>")[0]
+    assert len(rsi.split(".")[-1]) <= 2, rsi                           # the RSI keeps its own figures
+    # A coin over a dollar reads as before: day 28 opened at 91, reached 93.5 and 89, and closed at 91.5.
+    assert "O <b>91</b> H <b>93.5</b> L <b>89</b> C <b>91.5</b>" in got["big"], got["big"]
+
+
 def _dragged_back_tiny_coin(pw, viewport):
     """A phone's chart of a coin priced around $0.0000123 (its price scale is wide: 80 to 88 pixels), three months,
     dragged back in time so "Latest \u2192" shows. Returns the page and its errors."""
