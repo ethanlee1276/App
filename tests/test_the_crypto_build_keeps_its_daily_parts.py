@@ -473,6 +473,8 @@ def test_the_days_records_kept_by_the_old_reading_are_worked_out_again_at_the_fi
             doc = json.loads(path.read_text())
             assert doc["record"] and doc["key"] != before, name
             doc["key"], doc["record"]["built_at"] = before, 1
+            for field in ("day", "read", "at"):                   # written since; the old reading wrote none
+                doc.pop(field, None)
             path.write_text(json.dumps(doc))
         deploy = now + 600
         built = [B.record_for(stores, kinds, deploy)[0], B.tables_for(stores, kinds, deploy)[1],
