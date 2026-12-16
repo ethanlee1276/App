@@ -597,7 +597,18 @@ def log_and_grade(parts: dict, stores: dict, now: float, state: dict) -> dict:
             logged[cid] = int(o["as_of"])
         if lines:
             path.parent.mkdir(parents=True, exist_ok=True)
+            cut = False
+            try:
+                with open(path, "rb") as fh:
+                    fh.seek(-1, os.SEEK_END)
+                    cut = fh.read(1) != b"\n"
+            except OSError:
+                pass                                     # no log yet, or an empty one
             with open(path, "a", encoding="utf-8") as fh:
+                if cut:
+                    # A line cut short by a crash: end it, so it stays a line of its own that the reading skips. Run
+                    # on after it, the first line appended here would be lost with it, and logged as written.
+                    fh.write("\n")
                 for ln in lines:
                     fh.write(json.dumps(ln, separators=(",", ":")) + "\n")
             log += lines

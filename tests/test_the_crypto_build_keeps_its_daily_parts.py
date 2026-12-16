@@ -508,6 +508,40 @@ def test_a_candle_store_carries_the_time_its_candles_were_taken():
         assert len(asked) == 1 and "/coins/xcoin/market_chart" in asked[0]
         assert got["xcoin"]["rows"][-1][4] == 77.0 and got["xcoin"]["at"] == now
 
+
+def test_a_log_line_cut_short_by_a_crash_does_not_take_the_next_one_with_it():
+    """A run killed while appending (the launcher's 280-second limit) leaves the log's last line cut short, with no
+    newline, and never saves that it logged it. The next run appends that coin's line again, and the reading skips
+    an unreadable line. Run on straight after the cut, the appended line joined it and was skipped too, while the
+    state said the coin was logged: its outlook for that day was never graded (16 December 2026). A cut line is
+    ended first."""
+    now = 1_765_000_000 - 1_765_000_000 % DAY + 15 * 3600
+    today = now - now % DAY
+    stores = {"bitcoin": {"rows": _rows(700, 0.001, today + DAY)},
+              "ethereum": {"rows": _rows(700, -0.001, today + DAY, seed=2)}}
+    coins = [{"id": "bitcoin", "sym": "BTC", "name": "Bitcoin"}, {"id": "ethereum", "sym": "ETH", "name": "Ethereum"}]
+    kinds = {"bitcoin": "coin", "ethereum": "coin"}
+    with _State():
+        tables, rec = B.tables_for(stores, kinds, now)
+        parts = B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, now)
+        assert B.log_and_grade(parts, stores, now, {})["logged"] == 2
+        path = B.STATE_DIR / "outlook_log.jsonl"
+        text = path.read_text()
+        last = text.splitlines()[-1]
+        assert json.loads(last)["c"] == "ethereum"
+        path.write_text(text[:len(text) - len(last) // 2 - 1])         # killed halfway through Ethereum's line
+        state = {}                                                      # and the run's state never saved
+        assert B.log_and_grade(parts, stores, now + 300, state)["logged"] == 2
+        assert state["logged_t"] == {"bitcoin": today - DAY, "ethereum": today - DAY}
+        read = B._read_log(path)
+        assert sorted(ln["c"] for ln in read) == ["bitcoin", "ethereum"] and len(path.read_text().splitlines()) == 3
+        # A log that ends cleanly gets no blank line.
+        parts2 = B.daily_parts(coins, {cid: {"rows": s["rows"] + [[today + DAY, 1.0, 1.0, 1.0, s["rows"][-1][4],
+                                                                   1.0]]} for cid, s in stores.items()},
+                               kinds, {}, tables, rec, {}, now + DAY)
+        B.log_and_grade(parts2, stores, now + DAY, state)
+        assert "" not in path.read_text().splitlines()[3:] and len(B._read_log(path)) == 4
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0
