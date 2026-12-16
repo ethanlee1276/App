@@ -281,6 +281,11 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             due_cg.append((last, c))
     due_cb.sort(key=lambda x: x[0])
     due_cg.sort(key=lambda x: x[0])
+    # A coin never asked (time 0) sorts first, and while a backlog of them drained no coin already held was asked: the
+    # list grown from 100 coins to 250 (16 December 2026) took more than four hours, every CoinGecko coin's twice a day
+    # waiting behind it. One of the run's asks goes to the stalest held coin that is due.
+    held_due = [x for x in due_cg if x[0] > 0][:1]
+    due_cg = held_due + [x for x in due_cg if not (held_due and x is held_due[0])]
     cb_errors: dict = {}
     stop_at = time.time() + CANDLE_TIME_S
     for _, c in due_cb[:CANDLE_BUDGET]:
@@ -308,7 +313,7 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             meta[cid]["mismatch"] = product                     # same ticker, different coin: use CoinGecko's
             meta[cid]["mismatch_at"] = now
             if held.get("source") != "coingecko":
-                meta[cid]["at"] = 0                             # due from CoinGecko now; one drawn from it keeps its turn
+                meta[cid]["at"] = 0                 # due from CoinGecko now; a coin drawn from it keeps its turn
             continue
         old = held.get("rows") or []
         if old and held.get("source") != "coinbase":

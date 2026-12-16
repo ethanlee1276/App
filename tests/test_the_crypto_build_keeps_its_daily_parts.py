@@ -860,6 +860,30 @@ def test_a_coinbase_market_set_aside_as_another_coins_is_asked_again_after_a_day
         assert got["twin"]["source"] == "coingecko"
 
 
+def test_a_coingecko_coin_already_held_is_asked_while_new_coins_wait_their_turn():
+    """A coin never asked for its closes sorts first in CoinGecko's queue, and while a backlog of them drained, no
+    coin already held was asked: the list grown from 100 coins to 250 on 16 December 2026 took more than four hours, and
+    every CoinGecko coin's twice a day waited behind it. One of each run's asks goes to the stalest held coin that
+    is due, the other to the backlog."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    now = midnight + 10 * 3600
+
+    def chart(cid):
+        pts = [[(midnight - (40 - i) * DAY) * 1000, 10.0 + i] for i in range(40)]
+        return {"prices": pts, "total_volumes": [[p[0], 1e6] for p in pts]}
+
+    names = ("held", "new1", "new2", "new3")
+    coins = [{"id": cid, "sym": cid.upper(), "name": cid} for cid in names]
+    with _State():
+        state = {"products": {}, "candles": {"held": {"at": now - B.CG_DAILY_EVERY_S - 60, "source": "coingecko"}}}
+        asked = []
+        fetch = lambda cid: (asked.append(cid), chart(cid))[1]       # noqa: E731
+        B.refresh_candles(coins, state, {}, now, fetch_cg=fetch)
+        assert asked == ["held", "new1"], asked
+        B.refresh_candles(coins, state, {}, now + 300, fetch_cg=fetch)
+        assert asked == ["held", "new1", "new2", "new3"], "none held is due: the backlog takes both"
+
+
 def test_a_candle_store_carries_the_time_its_candles_were_taken():
     """A store's "at" is when its candles were fetched, and a day counts as closed once they were fetched after it
     ended (closed()). Two answers stamped a store after midnight with candles from before it (16 December 2026):
