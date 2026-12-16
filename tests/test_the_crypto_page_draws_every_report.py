@@ -1712,6 +1712,35 @@ def test_a_search_coingecko_cannot_take_is_cleaned_or_not_promised():
     assert "Pepe" in got["answered"] and "Searching CoinGecko" not in got["answered"], got["answered"]
     assert got["redrawn"] == 1 and got["remoteQ"] == "pepe", got
 
+
+def test_a_holding_and_a_star_are_kept_for_the_visit_when_the_browser_refuses_to_save_them():
+    """16 December 2026: where the browser refuses the page its storage (cookies off, or full), Save emptied the holding
+    form at once with no word (an edit went back to the old figure) and the Watchlist's total left the holding out;
+    a star lit and went dark again at the next redraw. What was last saved is held for the visit instead, and once the
+    browser takes a write again, storage is read as before."""
+    got = _run("""
+const store = {}; let refuse = true;
+globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null),
+  setItem: (k, v) => { if (refuse) throw new Error("QuotaExceededError"); store[k] = String(v); } };
+const out = {};
+cxSetHolding("eth", 2, 1500);
+out.held = cxHoldings();
+out.starred = cxToggleWatch("eth");
+out.watch = [...cxWatch()];
+cxSetHolding("sol", 10, null);
+out.both = Object.keys(cxHoldings()).sort();
+refuse = false;
+cxSetHolding("btc", 0.1, 60000);
+out.saved = JSON.parse(store.qb_cx_holdings);
+out.after = Object.keys(cxHoldings()).sort();
+console.log(JSON.stringify(out));""")
+    if not got:
+        return
+    assert got["held"] == {"eth": {"amt": 2, "cost": 1500}}, got
+    assert got["starred"] is True and got["watch"] == ["eth"], got
+    assert got["both"] == ["eth", "sol"], got
+    assert sorted(got["saved"]) == ["btc", "eth", "sol"] and got["after"] == ["btc", "eth", "sol"], got
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

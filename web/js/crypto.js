@@ -288,6 +288,9 @@ const CX = {
   dca: { amt: 100, every: 7, span: 365 },
   // Wallets: each address's answer (in memory only), the form's draft and its last sentence.
   wal: {}, walDraft: "", walSay: "",
+  // The watchlist and the holdings as last saved, when the browser refused to keep them (storage off, or full): held
+  // for the visit here, where they used to vanish at the next redraw.
+  mem: { watch: null, hold: null },
 };
 
 /* The members' half (cryptoreads.json, paid whole): every coin's read, the outlook and the day's report. Fetched when
@@ -325,6 +328,7 @@ async function cxLoadIndex() {
 }
 
 function cxWatch() {
+  if (CX.mem.watch) return new Set(CX.mem.watch);
   try { return new Set(JSON.parse(localStorage.getItem(CX_WATCH_KEY) || "[]")); } catch (e) { return new Set(); }
 }
 
@@ -333,6 +337,7 @@ function cxWatch() {
 const CX_HOLD_KEY = "qb_cx_holdings";
 
 function cxHoldings() {
+  if (CX.mem.hold) return Object.assign({}, CX.mem.hold);
   try {
     const h = JSON.parse(localStorage.getItem(CX_HOLD_KEY) || "{}");
     return h && typeof h === "object" && !Array.isArray(h) ? h : {};
@@ -343,7 +348,7 @@ function cxSetHolding(id, amt, cost) {
   const h = cxHoldings();
   if (amt > 0 && Number.isFinite(amt)) h[id] = { amt, cost: cost > 0 && Number.isFinite(cost) ? cost : null };
   else Reflect.deleteProperty(h, id);
-  try { localStorage.setItem(CX_HOLD_KEY, JSON.stringify(h)); } catch (e) { /* private mode: held this visit only */ }
+  try { localStorage.setItem(CX_HOLD_KEY, JSON.stringify(h)); CX.mem.hold = null; } catch (e) { CX.mem.hold = h; }
   return h;
 }
 
@@ -667,7 +672,8 @@ async function cxWalletFromBrowser(host, kind) {
 function cxToggleWatch(id) {
   const w = cxWatch();
   if (w.has(id)) w.delete(id); else w.add(id);
-  try { localStorage.setItem(CX_WATCH_KEY, JSON.stringify([...w].slice(0, 200))); } catch (e) {}
+  const list = [...w].slice(0, 200);
+  try { localStorage.setItem(CX_WATCH_KEY, JSON.stringify(list)); CX.mem.watch = null; } catch (e) { CX.mem.watch = list; }
   return w.has(id);
 }
 
