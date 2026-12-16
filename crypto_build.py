@@ -63,8 +63,11 @@ TOP = 250
 CANDLE_BUDGET = 25
 #: Older pages of history per run (once per coin, ever: old candles do not change).
 DEEP_BUDGET = 10
-#: Bumped when KEEP_DAYS grows, so coins whose history stopped at the old cap carry on back.
-DEEP_VERSION = 2
+#: Bumped when KEEP_DAYS grows, so coins whose history stopped at the old cap carry on back; and to 3 on 16 December
+#: 2026, once: a coin moved to CoinGecko for a day (its market missing from one day's list of markets, or set aside as
+#: another coin's) came back on Coinbase from a single page, its history marked done. Each Coinbase coin asks once
+#: for the candles behind its first, and a coin cut so has them again. A whole history answers with none.
+DEEP_VERSION = 3
 #: CoinGecko's daily closes per run, for coins Coinbase does not list (CoinGecko's free tiers are the tight ones).
 CG_DAILY_BUDGET = 2
 #: How old a coin's candles may get before it is due again, from each source.

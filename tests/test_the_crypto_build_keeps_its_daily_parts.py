@@ -152,6 +152,38 @@ def test_history_cut_at_the_old_cap_goes_on_back():
         assert state["candles"]["bitcoin"]["deep_done"] is True          # once only
 
 
+def test_a_history_cut_by_a_day_on_coingecko_comes_back_once_after_the_deploy():
+    """Before 16 December 2026, a coin moved to CoinGecko for a day came back on Coinbase from a single page of 300
+    days, its history marked done, and never asked for more. The box's state was written under DEEP_VERSION 2: the
+    first run after the deploy has each Coinbase coin ask once for the candles behind its first, so a coin cut so
+    has its history again, and a coin whose history is whole hears that there is none."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    now = midnight + 10 * 3600
+    truth = _rows(1800, 0.001, midnight + DAY)
+    whole = _rows(500, 0.001, midnight + DAY, seed=5)
+    asked = []
+
+    def fetch_cb(product, start=None, end=None):
+        rows = truth if product == "CUT-USD" else whole
+        asked.append((product, start is not None))
+        got = rows[-300:] if start is None else [r for r in rows if start <= r[0] <= end]
+        return [[r[0], r[3], r[2], r[1], r[4], r[5]] for r in reversed(got)]
+
+    coins = [{"id": "cut", "sym": "CUT", "name": "Cut", "price": truth[-1][4]},
+             {"id": "whole", "sym": "WHOLE", "name": "Whole", "price": whole[-1][4]}]
+    with _State():
+        B._write(B._store_path("cut"), {"source": "coinbase", "product": "CUT-USD", "rows": truth[-300:], "at": now})
+        B._write(B._store_path("whole"), {"source": "coinbase", "product": "WHOLE-USD", "rows": whole, "at": now})
+        state = {"products": {"CUT": "CUT-USD", "WHOLE": "WHOLE-USD"}, "deep_v": 2, "candles": {
+            cid: {"at": now, "source": "coinbase", "product": f"{cid.upper()}-USD", "full_page": True,
+                  "deep_done": True} for cid in ("cut", "whole")}}
+        for k in range(8):
+            got = B.refresh_candles(coins, state, {}, now + 300 * k, fetch_cb=fetch_cb)
+        assert got["cut"]["rows"] == truth, "its history is back"
+        assert got["whole"]["rows"] == whole and asked.count(("WHOLE-USD", True)) == 1, "one ask, and none behind"
+        assert state["candles"]["cut"]["deep_done"] and state["candles"]["whole"]["deep_done"]
+
+
 def _rows(n, drift, t_end, vol=0.02, seed=1):
     import random
     rnd = random.Random(seed)
