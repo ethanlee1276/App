@@ -37,6 +37,23 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-16, evening UTC · Fantasy & CFB · live
+
+- Commits: two on top of 2da65ca3: the box read of the game tickets by their legs' prices (engine/redlegs.py, its
+  test, docs/RUN_NEXT.md 01h), then this entry and two dated additions to docs/GAME_REPORTS_2026-12-16.md. A new
+  engine file, so the site restarts; nothing imports it.
+- What a user of the site sees: nothing.
+- For the owner on the box: 01h in docs/RUN_NEXT.md, read-only (`python3 -m engine.redlegs`). It splits the game
+  tickets of hockey, the NBA, the NFL and college football at their start by how many of their legs were Red-priced,
+  and by how many were priced past -180, priced with the Record's own arithmetic (parlayledger.at_book), and reads
+  hockey's Edge picks on paper by grade. Its answer decides whether keeping those legs off hockey's and college
+  football's tickets is built.
+- Another chat's area: nothing changed. The read calls parlayledger.at_book and reads the parlays tables (the Reports
+  & crypto chat's), opened read-only.
+- Found: the college reports' sim and injury checks grade so few games because the Sim Game began playing college
+  football on 2 December and the box began reading the conferences' availability reports on 23 November (the
+  write-up's section 6).
+
 ### 2026-12-16, late afternoon UTC · Fantasy & CFB · live, switched off
 
 - Commits: 8b98bb16 (the value picks, engine/valuepick.py, switched off), a merge of the live tip 8ba2df41, then the

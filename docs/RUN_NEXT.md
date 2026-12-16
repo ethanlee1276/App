@@ -12,6 +12,8 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+16 December (17:30Z, newest): ONE MORE READ-ONLY COMMAND, 01h, once this chat's evening push is on the box: `python3 -m engine.redlegs`. Each league's game tickets split by the legs that lost as singles (hockey's Red-priced ones, college football's priced past -180), at our take price and at the legs' own prices, and hockey's Edge picks on paper by grade. It says whether keeping those legs off the tickets is worth building. It changes nothing.
+
 16 December (afternoon, newest): 01g WAITS FOR THE AFTERNOON'S PUSH (commit 6db87e70 or later). Run on an older commit it says only the smallest cut a book takes on legs of one game, and takes no cut on an SGPX ticket that holds two legs of one game. From this push it says both ends of the cut, and how many tickets took their legs' best prices from more than one book. The verdict is still the BAR line's, worked out exactly as registered on 15 December. The 01g section below has the detail.
 
 15 December (20:30Z, newest): ONE MORE READ-ONLY COMMAND, 01g, once the 16 December push is on the box: `homecheck.py legsatbook`. Our game parlays and SGPX count their units at our take price, which sits above what a book pays for the same legs: on the record of 15 December the tickets came to +662 units at the take price and -122 at the legs' own book quotes multiplied. This read asks which legs earn their place at a book's price, and whether tickets made only of those would have paid, judged a day at a time on the days before. It changes no ticket; what it says goes to you before anything does.
@@ -971,6 +973,29 @@ Or the race check through the catch-up:
 ```
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
 ```
+
+## 01h. Once the 16 December evening push is on the box: the tickets with and without the legs that lost as singles
+
+A game report's picks are its tickets' legs, and two kinds of leg lost as single bets all season. Hockey's
+Red-priced picks (the price needs more than our own chance by over 2 points): the report's, 16 November to 15
+December, 380 picks at -4.6% a bet, the Green ones 426 at +4.6%. And college football's props other than touchdowns
+priced past -180 (-181 to -250): every college book lost on them (the board 670 at -8.2%, the report 192 at -13.2%;
+since 3 December college's ticket legs carry no touchdowns). What those legs do to
+the tickets the public record cannot say, because it does not list each ticket's legs; the journal on the box does.
+This read splits the tickets each hockey, NBA, NFL and college football report carried at its game's start by how many
+of each kind of leg they held (none, one, two or more), priced with the Record's own arithmetic: at our take price, at
+the legs' own prices multiplied, and after a book's same-game cut at both ends of the band, with the legs' prices
+month by month. It ends with hockey's Edge picks on paper, by grade. Read-only (it opens the journal read-only),
+nothing fetched, changes no ticket, seconds. If it says "No module named engine.redlegs", the push is not on the box
+yet. Paste back /tmp/01h.txt:
+
+```
+cd /srv/qellys && sudo -u qellys nice -n 19 python3 -m engine.redlegs > /tmp/01h.txt 2>&1; echo "exit $?" >> /tmp/01h.txt; cat /tmp/01h.txt
+```
+
+What it decides: whether keeping Red-priced legs off hockey's tickets, or legs priced past -180 off college football's
+before the bowls, is worth building (switched off, replayed, then put to you), and whether hockey's Edge picks could
+join its reports as value picks, as the NFL's and college football's can (docs/GAME_REPORTS_2026-12-16.md).
 
 ## 01g. Once the 16 December push is on the box: the parlay legs at their books' own prices, walked forward
 

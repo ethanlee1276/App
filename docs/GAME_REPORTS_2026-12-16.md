@@ -91,6 +91,10 @@ legs did worse than its Red), so the case is the singles', not yet the tickets'.
 legs, keeping Red legs off the hockey tickets changes the tickets too; it is the next change to build switched off and
 replay before asking the owner.
 
+Added 16 December, 17:30Z: what the Red legs did to the tickets needs the journal, which lists each ticket's legs;
+engine/redlegs reads it on the box (docs/RUN_NEXT.md, 01h), and its answer decides whether the change is built. The
+same read splits every league's tickets by their legs priced past -180, the college band of section 5.
+
 ## 5. College football: the price band
 
 Props priced -181 to -250 lost in every college book all season (board 670, -8.2% se 2.7; Most Likely 494, -7.0%;
@@ -105,6 +109,12 @@ change.
 - College football: the simulation's pick is graded on 2 of 151 games and the injury report on 8 of 151 (NFL 72 of
   72 each). The box reads the conferences' availability reports (engine/cfbavailread, laid over ESPN's college
   injuries by engine/sources/cfbavail); why so few college games get graded is not found yet.
+- Found since (16 December, 17:30Z): the Sim Game began playing college football on 2 December
+  (engine/simgameboard.LEAGUES), so most of the 151 games came before it; the conference championship games of 4 and
+  5 December carried no sim on their reports (why is not found yet), and the first graded were Army-Navy (12
+  December) and Kennesaw State at Tulsa (15 December). The 8 graded injury reports are all Power 4 games from 28
+  November on, one player each, after the box began reading the conferences' availability reports (23 November).
+  Both should fill in over the bowls.
 - NHL: the injury report was right on 1,447 of 1,630 players and missed 155 regulars; the winner call is right 61.6%
   (133 of 216) and is never bet.
 - The receipts carry no game, no closing price and no de-vigged fair price, so a pick's game, its price CLV and the
