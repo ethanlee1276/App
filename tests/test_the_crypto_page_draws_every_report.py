@@ -1604,6 +1604,55 @@ process.stdout.write(JSON.stringify(out));""")
     assert got["carried"] == ["3M", True], got
     assert got["onBitcoin"] == "1D", got
 
+
+def _run_with_a_window(js_calls: str) -> dict:
+    """_run with a window and a document enough for a chart to be set up (no layout: ECharts is stood in for)."""
+    node = shutil.which("node")
+    if not node:
+        return {}
+    page = STUBS.replace("const window = undefined, document = undefined;",
+                         "const window = { innerWidth: 1200, addEventListener: (ev, fn) => { (globalThis.__on = globalThis.__on || {})[ev] = fn; } };\n"
+                         "const document = { documentElement: {} };\n"
+                         "const getComputedStyle = () => ({ getPropertyValue: () => \"\" });")
+    assert page != STUBS
+    src = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "h.js"
+        f.write_text(page + src + "\n;" + js_calls, encoding="utf-8")
+        out = subprocess.run([node, str(f)], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    return json.loads(out.stdout)
+
+
+_FAKE_CHARTS = """
+const made = [];
+globalThis.loadECharts = async () => ({ init: () => { const ch = { opt: null, sized: 0, setOption(o) { this.opt = o; },
+  resize() { this.sized += 1; }, dispose() {}, on() {}, getOption() { return {}; } }; made.push(ch); return ch; } });
+const slot = (sel) => ({ innerHTML: "", textContent: "", style: {}, isConnected: true, sel });
+const boxes = { "[data-cx-cmp-box]": slot("box"), "[data-cx-cmp-stats]": slot("stats"), "[data-cx-cmp-note]": slot("note") };
+const table = { querySelector: (sel) => boxes[sel] || null };
+const rows = (k) => [...Array(400)].map((_, i) => [(20000 + i) * 86400, 1, 1, 1, 100 * Math.exp(0.001 * k * i), 1]);
+for (const [k, id] of ["a", "c", "d"].entries()) CX.file[id] = { at: Date.now(), doc: { daily: rows(k + 1), weekly: [] } };
+const d = { coins: ["a", "c", "d"].map((id) => ({ id, name: id.toUpperCase(), kind: "coin", chart: true })) };
+"""
+
+
+def test_compare_draws_each_line_in_its_slots_colour():
+    """16 December 2026: Compare coloured its lines by their place among the coins picked, the pickers' dots and the
+    table by slot: with a slot set to None, every later line took the colour of the slot before it, and the dots
+    pointed at the wrong lines. Each line is drawn in its slot's colour."""
+    got = _run_with_a_window(_FAKE_CHARTS + """
+CX.cmp = ["a", "", "c", "d"]; CX.cmpRange = "1Y";
+cxDrawCompare(table, d).then(() => {
+  const series = made[made.length - 1].opt.series;
+  process.stdout.write(JSON.stringify({ colours: Object.fromEntries(series.map((x) => [x.name, x.lineStyle.color])),
+                                        palette: CX_CMP_COLORS }));
+});""")
+    if not got:
+        return
+    pal = got["palette"]
+    assert got["colours"] == {"A": pal[0], "C": pal[2], "D": pal[3]}, got
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

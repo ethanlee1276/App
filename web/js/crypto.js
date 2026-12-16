@@ -1161,9 +1161,10 @@ async function cxDrawCompare(table, d) {
       splitLine: { lineStyle: { color: grid } }, axisLabel: { color: mute, formatter: (v) => Number(v.toPrecision(3)).toLocaleString("en-US") } }
       : { type: "value", scale: true, position: "right", splitLine: { lineStyle: { color: grid } }, axisLabel: { color: mute } },
     dataZoom: [{ type: "inside", minValueSpan: 7 * 86400 * 1000 * 4 }],
+    // Each line in its slot's colour, as the pickers' dots and the table's: a slot set to None leaves a gap, not a shift.
     series: res.lines.map((l) => ({ type: "line", name: l.name, showSymbol: false, data: l.pts.map(([t, v]) => [t * 1000, v]),
-      lineStyle: { width: 1.8, color: CX_CMP_COLORS[Math.max(0, ids.indexOf(l.id))] },
-      itemStyle: { color: CX_CMP_COLORS[Math.max(0, ids.indexOf(l.id))] } })),
+      lineStyle: { width: 1.8, color: CX_CMP_COLORS[Math.max(0, CX.cmp.indexOf(l.id))] },
+      itemStyle: { color: CX_CMP_COLORS[Math.max(0, CX.cmp.indexOf(l.id))] } })),
   });
 }
 
