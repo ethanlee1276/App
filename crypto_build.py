@@ -228,13 +228,18 @@ def _gecko_rows(held: dict, rows: list, now: float) -> list:
     the answer does not replace: a Coinbase file's candles for the days that had closed when they were fetched (the
     answer gives the days after them, so a coin back on Coinbase has candles again under its next page); a CoinGecko
     file's days before the answer's first. Each answer used to replace the file: a coin moved to CoinGecko lost its
-    Coinbase history (years, for an old coin) and a CoinGecko coin never held more than a year (16 December 2026)."""
+    Coinbase history (years, for an old coin) and a CoinGecko coin never held more than a year (16 December 2026).
+    A Coinbase file whose candles do not price the coin the answer does (_same_coin: another coin's market of the
+    ticker, taken at the coin's first ask when the two prices happened to agree) is replaced, as every file was."""
     old = (held.get("rows") if isinstance(held, dict) else None) or []
     if not old or not rows:
         return rows[-KEEP_DAYS:]
     if held.get("source") == "coinbase":
         cut = _today(min(now, float(held.get("at") or now)))
-        return _merge([r for r in old if r[0] < cut], [r for r in rows if r[0] >= cut])
+        kept = [r for r in old if r[0] < cut]
+        if not _same_coin(kept, rows):
+            return rows[-KEEP_DAYS:]
+        return _merge(kept, [r for r in rows if r[0] >= cut])
     if held.get("source") == "coingecko" and held.get("filing") == CG_FILING:
         # The candles a file kept from Coinbase stay through every answer after: closes are not put over them.
         candles = {r[0] for r in old if r[1] is not None}

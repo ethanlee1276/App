@@ -732,6 +732,9 @@ def test_a_coingecko_answer_keeps_the_days_the_coins_file_holds():
     with _State():
         # A Coinbase coin, its candles last fetched yesterday at 20:00, its market gone from the day's list.
         candles = _rows(1800, 0.001, midnight + DAY)                        # its last row today's, still being made
+        for r in candles:                                # its closes over the answer's year are the answer's: one coin
+            if midnight - 365 * DAY <= r[0] < midnight:
+                r[4] = 100.0 + (r[0] - (midnight - 365 * DAY)) // DAY
         cb_at = midnight - DAY + 20 * 3600
         B._write(B._store_path("moved"), {"source": "coinbase", "product": "MOVED-USD", "rows": candles, "at": cb_at})
         # A CoinGecko coin, filed by close, answered yesterday; one written before the filing, a day behind.
@@ -763,6 +766,25 @@ def test_a_coingecko_answer_keeps_the_days_the_coins_file_holds():
         again = B._load(B._store_path("moved"), {})["rows"]
         assert [r for r in again if r[1] is not None] == [r for r in candles if r[0] < yesterday]
         assert again[-2:] == year[-2:] and len(again) == 1800, "no candle under a close"
+
+
+def test_a_coinbase_file_of_another_coins_candles_gives_way_to_the_coins_own_closes():
+    """A CoinGecko answer keeps the candles of a coin's Coinbase file, for a coin moved off Coinbase. A file can hold
+    another coin's candles: a market of the ticker taken at the coin's first ask, when the two prices happened to
+    agree. Kept, they would stay under every answer after, the other coin's history in the coin's file for good (16
+    December 2026, the review's run). Candles that do not price the coin the answer does give way to the answer, as
+    every file did; the coin's own candles stay."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    now = midnight + 14 * 3600
+    answer = [[midnight - (365 - k) * DAY, None, None, None, 1.0 + 0.02 * math.sin(k), 1e6] for k in range(366)]
+    at = midnight - DAY + 20 * 3600                                  # its candles last fetched yesterday at 20:00
+    other = [[midnight - (1000 - k) * DAY, 3.0, 3.1, 1.0, 3.0 - 1.95 * k / 999, 50.0] for k in range(1000)]
+    own = [[r[0], r[4], r[4] * 1.01, r[4] * 0.99, r[4] * 1.003, 70.0] for r in answer[:-1]]
+    assert abs(other[-1][4] / answer[-2][4] - 1) < B.AGREE, "the two prices agree on the day"
+    taken = {"source": "coinbase", "product": "TWIN-USD", "rows": other, "at": at}
+    assert B._gecko_rows(taken, answer, now) == answer, "another coin's candles give way"
+    held = {"source": "coinbase", "product": "OWN-USD", "rows": own, "at": at}
+    assert B._gecko_rows(held, answer, now) == own[:-1] + answer[-2:], "the coin's own candles stay"
 
 
 def test_a_coin_back_on_coinbase_keeps_the_candles_it_held():
