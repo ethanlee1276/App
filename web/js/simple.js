@@ -219,25 +219,59 @@ function sfCardHTML(x) {
     : sfPickHTML(x.c, x.best);
 }
 
-/* The day's Top Pick across every league (day_top_pick.json, free since 2026-10-30): the feed's first card. */
+/* EVERY LEAGUE'S PICK OF THE DAY, the feed's first cards (day_top_pick.json, free since 2026-10-30).
+
+   16 December 2026, the owner: "I want to make sure that we can have more than one pick of the day, as in like if
+   we make a pick of the day for NBA and there's also NFL games on that day, there can be a pick of the day for NFL
+   as well. I don't want to limit to just one pick of the day." The engine names one a league (engine/potd.build)
+   and the file carries every league's card (`leagues`), but this feed drew the day's one Top Pick and none of the
+   others. Now every league whose card is a bet today has its card here: the Top Pick first and named so, then the
+   rest in the order the cross-league ranking left them (`runners_up`), then the leagues' own order.
+
+   AND THE DAY'S PICK STAYS ON THE FEED ALL DAY ("once we make that selection for the pick of the day, it needs to
+   stay like that"). Until then a card whose game had started left the feed. Now it stays: once the game starts,
+   Bet it gives way to the game's state (app.js potdInPlayHTML: in progress, with the score where the feed has it,
+   or final), and once graded the card says how it went. */
+const SF_POTD_RESULT = { won: "Won", lost: "Lost", push: "Push" };
 async function sfTopPickHTML() {
   if (typeof loadTopPickOnce !== "function") return "";
   let top = null;
   try { top = await loadTopPickOnce(); } catch (e) { top = null; }
-  const pick = top && top.pick;
-  // A pick whose game is under way has had its turn (app.js likelyStarted reads its kickoff and its live state).
-  if (!pick || pick.below_bar || (typeof likelyStarted === "function" && likelyStarted(pick))) return "";
-  const s = String(top.sport || pick.sport || "");
-  const words = typeof topPickWords === "function" ? topPickWords(pick) : escapeHtml(pick.player || "");
-  const bet = typeof betItHTML === "function" ? betItHTML(pick, "sf-betit") : "";
+  if (!top || typeof top !== "object") return "";
+  const leagues = top.leagues && typeof top.leagues === "object" ? top.leagues : {};
+  const isBet = (c) => {
+    const p = (c || {}).pick, call = String(((c || {}).verdict || {}).call || "bet");
+    return !!(c && !c.off_day && p && typeof p === "object" && !String(p.below_bar || "").trim() && call === "bet");
+  };
+  const lead = top.pick && !top.pick.below_bar ? String(top.sport || top.pick.sport || "") : "";
+  const beat = (top.runners_up || []).map((p) => p && p.sport);
+  const rank = (s) => (s === lead ? -1 : beat.includes(s) ? beat.indexOf(s) : 50 + SF_LEAGUES.indexOf(s));
+  const sports = Object.keys(leagues).filter((s) => isBet(leagues[s])).sort((a, b) => rank(a) - rank(b));
+  // An older file with no league cards: the Top Pick alone, as the feed drew it before.
+  if (!sports.length && lead) return sfPotdCardHTML(lead, { pick: top.pick, result: top.result }, true);
+  return sports.map((s) => sfPotdCardHTML(s, leagues[s], s === lead)).join("");
+}
+
+function sfPotdCardHTML(s, card, isTop) {
+  const pick = card.pick;
+  const words = typeof potdBetText === "function" ? potdBetText(pick, s, card.marks || null)
+    : escapeHtml(pick.player || "");
+  const res = card.result && SF_POTD_RESULT[card.result.status] ? card.result : null;
+  const started = !res && typeof potdStarted === "function" && potdStarted(pick, null, s);
+  const u = res ? Number(res.units || 0) : 0;
+  const state = res ? `<p class="potd-inplay done" role="status"><b>${SF_POTD_RESULT[res.status]}</b>${
+      res.status === "push" ? "" : ` ${u >= 0 ? "+" : "−"}${Math.abs(u).toFixed(2)}u`}</p>`
+    : started && typeof potdInPlayHTML === "function" ? potdInPlayHTML(pick, null, s) : "";
+  const bet = res || started || typeof betItHTML !== "function" ? "" : betItHTML(pick, "sf-betit");
   const p = pick.model_prob != null ? Number(pick.model_prob) : null;
-  return `<article class="sf-card sf-top">
+  return `<article class="sf-card sf-top" data-sf-potd="${escapeAttr(s)}">
     <header class="sf-head"><span class="sf-lg lg-${escapeAttr(s)}">${sfLogo(s) ? `<span aria-hidden="true">${sfLogo(s)}</span>` : ""}${
-      escapeHtml(sfLabel(s))}</span><span class="sf-game"><b>Today’s Top Pick</b><span>The strongest pick in any league today</span></span>${
+      escapeHtml(sfLabel(s))}</span><span class="sf-game"><b>${isTop ? "Today’s Top Pick" : "Pick of the Day"}</b><span>${
+      isTop ? "The strongest pick in any league today" : `The ${escapeHtml(sfLabel(s))} pick today`}</span></span>${
       p != null && Number.isFinite(p) ? `<span class="sf-chance"><b>${sfPct(p)}</b><span>our chance</span></span>` : ""}</header>
     <div class="sf-body sf-pick-body"><span class="sf-pick-what"><b>${words}</b>${
       pick.odds != null ? `<span class="sf-px-line">${escapeHtml([sfOdds(pick.odds), pick.book].filter(Boolean).join(" · "))}</span>` : ""}</span></div>
-    <footer class="sf-acts">${bet}<a class="btn ghost sf-open" href="#potd">Every league’s pick</a></footer>
+    <footer class="sf-acts">${state}${bet}<a class="btn ghost sf-open" href="#potd">Every league’s pick</a></footer>
   </article>`;
 }
 

@@ -176,12 +176,14 @@ function pdBetHTML(card, sport) {
         theirs != null ? ` · this price implies ${theirs}%` : ""}</p>`;
   // A graded pick has nothing left to bet, and nor has one whose game has started (2026-12-07: the home card's
   // rule, app.js potdPhase; this page loads no board, so the fast feed and its own kickoff say so); its card still
-  // shares.
+  // shares. Where the button stood, the game's state: in progress, with the score where the feed has it, or final
+  // (16 December 2026, app.js potdInPlayHTML: "It should mention that that game is ongoing").
   const started = typeof potdStarted === "function" && potdStarted(pick, null, sport);
+  const inPlay = started && !card.result && typeof potdInPlayHTML === "function" ? potdInPlayHTML(pick, null, sport) : "";
   return `<div class="pd-bet"><span class="pick-id">${pdMark(pick, sport, marks)}</span>
       <span class="pd-bet-t"><b>${potdBetText(pick, sport, marks)}</b>
         <small>${[price, pays, vs].filter(Boolean).join(" · ")}</small></span></div>
-    ${why}${started && !card.result ? `<p class="pd-fair">${icon("clock", 12)} Under way: no longer at its posted price.</p>` : ""}<div class="pd-acts">${
+    ${why}<div class="pd-acts">${inPlay}${
       card.result || started ? "" : betItHTML(pick, "btn primary potd-betit")}
       <button type="button" class="btn ghost pd-share" data-pd-share="${escapeAttr(sport)}">Share card</button></div>`;
 }

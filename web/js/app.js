@@ -4144,8 +4144,43 @@ function potdDoneStrip(ph) {
   const hs = g.home_score != null ? g.home_score : lv.home_score, as = g.away_score != null ? g.away_score : lv.away_score;
   return `<div class="potd-live-strip potd-done"><span class="potd-live-score">${ph.state === "final" ? `<b>Final</b>${
     g.home && hs != null && as != null ? ` · ${escapeHtml(teamName(g.away))} ${as}–${hs} ${escapeHtml(teamName(g.home))}` : ""}${
-    res ? ` · <b>${res}</b>, graded overnight` : ""}` : `Started at ${escapeHtml(tzTime(new Date(ph.start)))}`}${
+    res ? ` · <b>${res}</b>, graded overnight` : ""}` : `${potdClockWords(ph.start)}`}${
     " · no longer at its posted price"}</span><a class="potd-live-door" href="#live">Live tab →</a></div>`;
+}
+
+/* A game the clock alone says has started (the scoreboard unread or not yet turned): in progress while it can still
+   be, and after that only when it started (16 December 2026, the owner: "when the pick of the day is live and that
+   game is going ... It should mention that that game is ongoing"). Four hours covers a game in every league here
+   bar extra time; past it the word would be a guess. */
+const POTD_GAME_MS = 4 * 3600 * 1000;
+function potdClockWords(start) {
+  const at = escapeHtml(tzTime(new Date(start)));
+  return Date.now() - start < POTD_GAME_MS ? `<b>Game in progress</b> · started at ${at}` : `Started at ${at}`;
+}
+
+/* WHERE BET IT STOOD, ONCE THE GAME HAS STARTED (16 December 2026). The owner: "when the pick of the day is live
+   and that game is going, it should no longer show that bet it button. It should mention that that game is
+   ongoing." Every Pick of the Day card without a strip of its own (the Pick of the Day page, the Simplified View,
+   the Picks tab's hero) draws this line in the button's place: in play with the score and the period where the
+   scoreboard has them, final until the grade lands, or in progress by the clock (`potdPhase`'s witnesses, the ones
+   that took the button away). "" while the game is still to come. ``d`` and ``sport`` as `potdPhase`. */
+function potdInPlayHTML(pick, d, sport) {
+  const ph = potdPhase(pick, d, sport);
+  if (!ph.state) return "";
+  const g = ph.game || {}, lv = g.live || {}, lg = sport || state.sport;
+  const hs = g.home_score != null ? g.home_score : lv.home_score, as = g.away_score != null ? g.away_score : lv.away_score;
+  const nm = (a) => escapeHtml(teamNameIn(lg, a));
+  const score = g.home && g.away && hs != null && as != null ? ` · ${nm(g.away)} ${as}–${hs} ${nm(g.home)}` : "";
+  const per = lv.period || g.period;
+  if (ph.state === "final") {
+    return `<p class="potd-inplay done" role="status"><b>Final</b>${score} · graded overnight</p>`;
+  }
+  if (ph.state !== "live" && !(Date.now() - ph.start < POTD_GAME_MS)) {
+    return `<p class="potd-inplay done" role="status">${potdClockWords(ph.start)} · graded once it is final</p>`;
+  }
+  const words = ph.state === "live" ? `<b>Game in progress</b>${score}${per ? ` · ${escapeHtml(String(per))}` : ""}`
+    : potdClockWords(ph.start);
+  return `<p class="potd-inplay" role="status"><span class="live-dot" aria-hidden="true"></span>${words}</p>`;
 }
 
 /* The live strip on the dashboard card: the pulse, the score, the clock,
@@ -30796,13 +30831,14 @@ function potdHeroHTML(d) {
   const pick = potd && typeof potd === "object" ? potd.pick : null;
   const call = ((potd || {}).verdict || {}).call;
   if (!(pick && pick.player && (call == null || String(call) === "bet"))) return "";
-  // No Bet it once its game has started (the home card's rule: potdPhase).
+  // No Bet it once its game has started (the home card's rule: potdPhase), and the game's state in its place.
   const started = typeof potdStarted === "function" && potdStarted(pick, d);
   return `<div class="hd-card hd-potd"><span class="hd-eyebrow">Pick of the day${started ? " · under way" : ""}</span>${
     deckPickRow({ player: pick.player, side: pick.side, line: pick.line,
                   market_label: pick.market_label || pick.market, headshot: pick.headshot,
                   team: pick.team, opponent: pick.opponent, model_prob: pick.model_prob }, { result: pick })}${
-    started ? "" : betItHTML(pick, "btn primary hd-betit")}</div>`;
+    started ? "" : betItHTML(pick, "btn primary hd-betit")}${
+    started && typeof potdInPlayHTML === "function" ? potdInPlayHTML(pick, d) : ""}</div>`;
 }
 
 /* The record tiles and Zeno's open tickets. A tile prints only when the

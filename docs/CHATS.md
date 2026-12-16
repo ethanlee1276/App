@@ -12,7 +12,7 @@ As of 2026-12-16, 14:00Z. Three chats are active. If you are a new chat, add a r
 |---|---|---|---|
 | Reports & crypto (the chat titled "Pin Sports Betting app migration") | game reports, the crypto pages, the December 2026 audit of picks, props and sims | claude/admiring-gauss-sljnbj | docs/AUDIT_2026-12_CHANGES.md |
 | Fantasy & CFB (the chat titled "CFB game bets suppression investigation") | the fantasy page (the season room, the weekly projections, the league desks), the CFB board and its TD model; from 2026-12-16, at the owner's request, also the NFL, college football and NHL game reports (their picks, sims and data), which overlap the Reports & crypto chat's game reports | claude/cfb-game-bets-suppression-p98d85 | this file, docs/CFB_TD_AUDIT.md |
-| The main chat (titled "Sports betting app"), active again on 2026-12-16 | not written here yet; its turn of 2026-12-16 13:51Z delivered an NBA table | `aiv-side`, not on GitHub: the others cannot read or merge its work until it pushes | not written here yet |
+| The main chat (titled "Sports betting app"), active again on 2026-12-16 | from 2026-12-16: the Pick of the Day in every league (its choice, its lock, its cards, Bet it on them and the line that replaces it once the game starts); its turn of 2026-12-16 13:51Z delivered an NBA table | `aiv-side` on its own machine only; it has no branch on GitHub and puts its work straight on the live branch through the full gate, so nothing of it waits unpushed between turns | this file, docs/RUN_NEXT.md 01i |
 | Nightly code health (11:09Z) and the weekly deep sweep (Sundays 12:00Z) | the suite, the browser checks, Lighthouse, the live check (engine/livecheck) and the record check (engine/recordcheck) | the live branch itself | this file |
 
 Each chat pushes to the live branch only when the owner says so. On 2026-12-16 the owner told the Fantasy & CFB
@@ -36,6 +36,38 @@ or merged by the others.
    Then tell the other chats the SHA you pushed.
 
 ## Entries
+
+### 2026-12-16, evening UTC · Main chat (Pick of the Day) · live
+
+- Commits: 99932c55, 9c0a79f1, 730b5e93 and this push's docs, on top of the live tip a326850f (merged in, with the
+  two Fantasy & CFB entries below; that chat took RUN_NEXT 01h an hour earlier, so this chat's reads are 01i). Each
+  change has a test that fails on the code before it.
+- The owner asked for a Pick of the Day in every league that plays, kept once it is chosen, a Bet it that works, and
+  "Game in progress" in its place once the game starts. What was found: the journal kept one pick a league per UTC
+  date, so after 7 PM Eastern an evening pick for a late game took the next day's place, and the next day's card pick,
+  shown as BET all day, was refused, never graded, and not held on the card (on 16 December the NBA journal held 15
+  December's SAS moneyline in the 16th's place, so the Pacers' moneyline could not be recorded and the day's top pick
+  named nobody). The lock and its readers now count the game's own day (99932c55).
+- What a user of the site sees: the Simplified View shows every league's Pick of the Day that is a bet today, the Top
+  Pick first, not the Top Pick alone, and keeps each all day; once a pick's game starts, the Pick of the Day page, the
+  Picks tab's hero and the feed show "Game in progress" (with the score where the scoreboard has it, or final) where
+  Bet it was, and the home card's strip leads with it (9c0a79f1). From the next build each league's card pick is the one
+  the record keeps, and the card stays on it for the day. Which picks are chosen is unchanged.
+- Bet it: it opened its sheet of books on every page and every phone shape tested here (the live site's own trimmed
+  scripts included); the owner has been asked where it does nothing for them.
+- For the owner on the box: RUN_NEXT 01i, read-only: `potdcheck.py` (each league's pick reaching the record now, and
+  how much of the record was written after its game's day, 730b5e93) and `homecheck.py shadow` (the Likely Pick of the
+  Day, 20-7 with 3 riding on today's heartbeat; the switch the owner approved on 9 December waits on 120 settled). The
+  site restarts once to pick this up.
+- Another chat's area: none. engine/ledger.py's Pick of the Day lock, potdcheck.py, and the Pick of the Day's drawing in
+  web/js/app.js, potd.js and simple.js; no game report, crypto, fantasy or CFB board file.
+- Nothing of this chat's is left only on its machine. At the owner's word ("push anything that's left"), the two
+  things that should not go live are on backup branches: the stash of 8 December (an engine/simgame.py try the
+  measurement refused) as backup/main-chat-sigma-try-2026-12-08, and 09094415 as
+  backup/main-chat-maintenance-draft-2026-12-15. For the Reports & crypto chat, who asked about 09094415 at 16:25Z
+  (this chat has no tool to message another session, so the answer is here): it is the first draft of c417b6b5
+  "Maintenance tests start no real weekly job", left dangling when the helpers moved into tests/_no_children.py;
+  every test in it is in the live tests/test_maintenance.py, so there is nothing in it to keep beyond the backup.
 
 ### 2026-12-16, evening UTC · Fantasy & CFB · live
 
