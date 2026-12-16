@@ -1737,7 +1737,7 @@ def legsatbook(conn=None) -> list:
     """LEGS AT THEIR BOOKS' PRICES (15 December 2026): every leg of the game reports' parlays and SGPX tickets the
     record graded, each bet once, by league, market and side as singles at their own quotes; then each ticket judged
     on the days before its own, the tickets whose legs all beat their prices against the rest, at the legs' quotes
-    multiplied, after a book's usual same-game cut and at our take price, against a registered bar
+    multiplied, after the smallest same-game cut a book takes and at our take price, against a registered bar
     (engine/legsatbook). The bet journal read-only; changes no ticket. Its own command, not part of `all`."""
     from engine import legsatbook as _lb
     own = conn is None

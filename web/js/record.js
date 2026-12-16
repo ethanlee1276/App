@@ -1258,19 +1258,24 @@ function recShowFirst(rows, n, words) {
    our fair price for the whole ticket plus 5%. In the NFL, college football and the NBA a leg's chance there is never
    more than the book's own fair chance (gameparlays.book_capped), so the take price stands above what a book pays for
    the same legs; on the record of 15 December (14:43 ET) it stood above the legs' own quotes multiplied on 3,856 of
-   4,318 tickets, and 253 were on offer at it or better after a book's usual cut for legs from one game. What the same
+   4,318 tickets, and 253 were on offer at it or better after a book's cut for legs from one game. What the same
    tickets came to at each leg's own book quote, multiplied, and after that cut, is ready to show beside the take
-   price; the owner decides whether the Record shows it, and until then GP_AT_BOOK keeps it off. */
+   price; the owner decides whether the Record shows it, and until then GP_AT_BOOK keeps it off.
+   THE CUT AT ITS SMALLEST (16 December 2026). at_book takes parlays.BEST_CASE_SGP_TAX off: 4% on two legs, 12% on
+   three, the generous end of a band whose other end is 15% and 30% (WORST_CASE_SGP_TAX). The card called it a book's
+   "usual" one; it is the smallest, so the card says so, and the tickets on offer at the take price read at the books'
+   prices after that cut, the price a book pays them (the playable cell's after_cut, where it read at_legs). */
 const GP_AT_BOOK = false;
 function gpAtBookHTML(b) {
   const ab = (b && b.at_book) || null, a = ab && ab.all;
   if (!GP_AT_BOOK || !a || !a.graded) return "";
   const p = ab.playable || {};
   const cut = Number(a.after_cut) !== Number(a.at_legs)
-    ? ` (${gpUnits1(a.after_cut)} after a book’s usual cut for legs from one game)` : "";
+    ? ` (${gpUnits1(a.after_cut)} after the smallest cut a book takes on a same-game parlay)` : "";
   return `<p class="rec-gp-close rec-gp-book">At each leg’s own book quote, multiplied: <b class="${toneOf(a.at_legs)}">${
     gpUnits1(a.at_legs)}</b>${cut}, against ${gpUnits1(a.at_take)} at our take price. ${p.graded
-    ? `${p.graded} of the ${a.graded} tickets were on offer at our take price or better: ${gpUnits1(p.at_legs)} at the books’ prices.`
+    ? `${p.graded} of the ${a.graded} tickets were on offer at our take price or better: ${gpUnits1(p.after_cut)} at the books’ prices${
+      cut ? " after that cut" : ""}.`
     : "None was on offer at our take price."}</p>`;
 }
 // The same, every kind of a list together, under the list's note on the take price.
@@ -1280,7 +1285,7 @@ function gpAtBookSum(blocks) {
   if (!as.length) return "";
   const add = (f) => as.reduce((sum, a) => sum + Number(a[f] || 0), 0);
   return ` At each leg’s own book quote the same tickets came to <b class="${toneOf(add("at_legs"))}">${gpUnits1(add("at_legs"))}</b>, ${
-    gpUnits1(add("after_cut"))} after a book’s usual cut for legs from one game.`;
+    gpUnits1(add("after_cut"))} after the smallest cut a book takes on a same-game parlay.`;
 }
 
 function gpBlockHTML(b, kind, sport, opts) {

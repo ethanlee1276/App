@@ -4,8 +4,8 @@ The game reports' parlays and SGPX tickets are graded at our take price: our fai
 In the NFL, college football and the NBA a leg's chance there is never more than the book's own fair chance
 (engine/gameparlays.book_capped), so that price stands above what a book pays for the same legs. On the record of 15
 December (14:43 ET) the 4,318 tickets came to +662 units at the take price, -122 at each leg's own book quote multiplied
-and -374 after a book's usual cut for legs from one game (engine/parlayledger.at_book), and 253 of them were on offer
-at the take price or better. The owner: "we wanna make sure the game reports and parlays and sgpx are elite and
+and -374 after the smallest cut a book takes for legs from one game (engine/parlayledger.at_book), and 253 of them
+were on offer at the take price or better. The owner: "we wanna make sure the game reports and parlays and sgpx are elite and
 winning and returning positive roi".
 
 A ticket pays at a book where its legs do: a leg whose kind hits more often than its price says adds to it, and one
@@ -18,8 +18,8 @@ those tickets, each bet once (its day, player, market, side and line), on the jo
   * WALKED FORWARD, the test: each ticket the record counts judged on the days before its own. A leg passes while the
     legs of its league, market and side graded on earlier days returned more than they cost as singles (MIN_PRIOR of
     them at least; fewer and it is unjudged, and passes). The tickets whose every leg passed against the ones with a
-    leg that did not, at the legs' own quotes multiplied, after a book's usual same-game cut (none on the SGPX, legs
-    from different games) and at our take price, game parlays and SGPX apart, then by league.
+    leg that did not, at the legs' own quotes multiplied, after the smallest same-game cut a book takes (none on the
+    SGPX, legs from different games) and at our take price, game parlays and SGPX apart, then by league.
 
 THE BAR, registered 15 December 2026 before the read was run: the rule is put to the owner where, walked forward, the
 passing tickets made money after the cut (game parlays and SGPX together) and their return a ticket beat the others'

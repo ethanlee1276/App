@@ -10,9 +10,15 @@ quote where the take price says +662. The record already carries those numbers (
 page shows them is the owner's call. What these hold:
 
   * as shipped, the switch is off and no card or list says a word of it;
-  * switched on, a kind's card says the units at each leg's book quote multiplied, after a book's usual cut for legs
-    from one game where that differs, against the take price, and how many tickets were on offer at the take price
-    or better (or that none was), and a list's note on the take price adds every kind's together.
+  * switched on, a kind's card says the units at each leg's book quote multiplied, after the smallest cut a book takes
+    on a same-game parlay where that differs, against the take price, and how many tickets were on offer at the take
+    price or better (or that none was) with what they came to after that cut, and a list's note on the take price adds
+    every kind's together.
+
+16 December 2026: the cut at_book takes off is parlays.BEST_CASE_SGP_TAX, the generous end of the band (4% on two
+legs, 12% on three, where the other end is 15% and 30%), and the card called it "a book's usual cut". It says the
+smallest now, and the tickets on offer at the take price read after that cut (the playable cell's after_cut), the price
+a book pays them, where the card read them before it (at_legs).
 
 Run directly: python3 tests/test_the_record_can_say_the_books_own_prices.py
 """
@@ -85,16 +91,38 @@ def test_switched_on_a_card_says_the_books_own_prices():
         print("      (skipped: no node)")
         return
     three, sgpx = got["three"], got["sgpx"]
-    assert ('At each leg’s own book quote, multiplied: <b class="neg">−44.2u</b> (−96.7u after a book’s '
-            'usual cut for legs from one game), against +52.5u at our take price.') in three, three[:600]
-    assert "13 of the 489 tickets were on offer at our take price or better: −9.3u at the books’ prices." in three
+    assert ('At each leg’s own book quote, multiplied: <b class="neg">−44.2u</b> (−96.7u after the smallest cut a '
+            'book takes on a same-game parlay), against +52.5u at our take price.') in three, three[:600]
+    assert ("13 of the 489 tickets were on offer at our take price or better: −9.7u at the books’ prices after that "
+            "cut.") in three, three[:900]
     # SGPX: no cut to speak of, and none on offer at the take price.
     assert 'multiplied: <b class="neg">−12.1u</b>, against −6.0u at our take price.' in sgpx, sgpx[:600]
-    assert "after a book’s usual cut" not in sgpx and "None was on offer at our take price." in sgpx
+    assert "smallest cut" not in sgpx and "None was on offer at our take price." in sgpx
     assert "book quote" not in got["bare"]                     # a kind the record has no at-book numbers for
     # The list's note adds every kind's together: -44.19 - 12.08 = -56.3, -96.70 - 12.08 = -108.8.
     assert ('At each leg’s own book quote the same tickets came to <b class="neg">−56.3u</b>, −108.8u after '
-            'a book’s usual cut for legs from one game.') in got["list"], got["list"][-700:]
+            'the smallest cut a book takes on a same-game parlay.') in got["list"], got["list"][-700:]
+
+
+def test_the_card_never_calls_the_smallest_cut_usual():
+    # The cut at_book takes off is the best case of the band (parlays.BEST_CASE_SGP_TAX), not a book's usual one.
+    assert "usual cut" not in RECORD, "the Record calls the smallest same-game cut a book's usual one"
+
+
+def test_the_tickets_on_offer_read_after_the_cut():
+    # A ticket on offer at the take price is one whose legs' product, less the cut, reached it: a book pays it that.
+    got = _node(CALLS, on=True)
+    if got is None:
+        print("      (skipped: no node)")
+        return
+    assert "−9.7u at the books’ prices after that cut" in got["three"], got["three"][:900]
+    assert "−9.3u" not in got["three"], "the tickets on offer read before the cut"
+    # No cut to speak of (the SGPX's legs come from different games): no "after that cut" either.
+    one = dict(SGPX, at_book=dict(SGPX["at_book"], playable={"graded": 2, "wins": 1, "at_take": 1.0,
+                                                                "at_legs": 1.5, "after_cut": 1.5}))
+    alone = _node(f"const sgpx = {json.dumps(one)}; return gpBlockHTML(sgpx, 'sgpx_props', 'nba', {{}});", on=True)
+    assert "2 of the 41 tickets were on offer at our take price or better: +1.5u at the books’ prices." in alone, \
+        alone[:900]
 
 
 def test_its_units_wear_their_colours():
