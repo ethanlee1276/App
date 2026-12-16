@@ -2323,10 +2323,16 @@ def log_pick_of_the_day(conn, payload: dict) -> int:
     if pick.get("below_bar"):
         return 0
     now = datetime.datetime.utcnow().isoformat(timespec="seconds")
-    if conn.execute(
-            "SELECT 1 FROM bets WHERE category=? AND sport=? "
-            "AND substr(ts,1,10)=? LIMIT 1",
-            (POTD_CATEGORY, sport, now[:10])).fetchone():
+    # ONE A LEAGUE A DAY, AND THE DAY IS THE GAME'S (16 December 2026). This asked "has this league journaled a
+    # pick on today's UTC date" until then, and the site's day is the Eastern one. After 7 PM Eastern the UTC date
+    # is tomorrow's, so an evening pick for one of tonight's late games found that date empty, was journaled as a
+    # second pick for tonight, and took tomorrow's place: the next day's pick, the one its card showed as BET all
+    # day, was refused here, never graded, and the card was never held to it (relock_potd finds a lock only on
+    # its game's day). The live journal on 16 December held 15 December's SAS moneyline in the 16th's place, so
+    # the Pacers' moneyline on the NBA card could not be recorded, and the day's top pick named nobody ("the
+    # board has changed its pick since the one it locked today"). Now the lock is the pick's own game day
+    # (game_day_for, the date it is filed and settled under), and a row with no game day keeps its UTC date.
+    if potd_day_taken(conn, sport, game_day_for(pick, date) or now[:10]):
         return 0
     keys = potd_row_key(pick)
     if keys is None:
@@ -2379,6 +2385,20 @@ def log_pick_of_the_day(conn, payload: dict) -> int:
     _stamp_team(conn, cur, pick)
     conn.commit()
     return cur.rowcount or 0
+
+
+#: THE DAY A PICK OF THE DAY ROW BELONGS TO, in SQL: its game's day (Eastern, `game_day`), or for a row journaled
+#: before that column was filled, the UTC date it was written, the only day such a row has. The lock
+#: (`log_pick_of_the_day`) and every reader of it (`locked_potd_picks`, `potd_results`) ask through this one
+#: expression, so they cannot disagree about which day a row is.
+POTD_DAY_SQL = "(CASE WHEN COALESCE(game_day, '') <> '' THEN game_day ELSE substr(ts, 1, 10) END)"
+
+
+def potd_day_taken(conn, sport: str, day: str) -> bool:
+    """Has ``sport`` already journaled its Pick of the Day for ``day`` (its game's day, Eastern)?"""
+    return conn.execute(
+        f"SELECT 1 FROM bets WHERE category=? AND sport=? AND {POTD_DAY_SQL}=? LIMIT 1",
+        (POTD_CATEGORY, sport, str(day or "")[:10])).fetchone() is not None
 
 
 def journal_potd(card: dict, conn=None,
@@ -2619,23 +2639,13 @@ def relock_potd(payload: dict, most_likely=None, conn=None,
         if (payload or {}).get("off_day"):
             return dict(payload or {})
         today = str(day or _potd.slate_day())[:10]
-        try:
-            nxt = (datetime.date.fromisoformat(today)
-                   + datetime.timedelta(days=1)).isoformat()
-        except ValueError:
-            nxt = today
         sport = str((payload or {}).get("sport") or "")
-        entry = None
-        for utc_day in dict.fromkeys((today, nxt)):
-            got = locked_potd_picks(conn, utc_day, strict=True).get(sport)
-            if not got:
-                continue
-            gday = str(got.get("game_day") or "")[:10]
-            if gday and gday != today:
-                continue       # another day's pick — its game is not today
-            entry = got
-            break
-        if not entry:
+        # Since 16 December 2026 the lock and its reader are both keyed on the game's day (`POTD_DAY_SQL`), so
+        # today's lock is one question; until then this tried today's UTC date and the next. A row with no game day
+        # is read by the UTC date it was written, and is still shown only when that is today.
+        entry = locked_potd_picks(conn, today, strict=True).get(sport)
+        gday = str((entry or {}).get("game_day") or "")[:10]
+        if not entry or (gday and gday != today):
             return dict(payload or {})
         return _potd.relock(payload, most_likely, entry["_key"],
                             journal_pick={k: v for k, v in entry.items()
@@ -2689,9 +2699,10 @@ def potd_results(conn, day: str) -> dict:
     result is a nicety, never worth the file.
     """
     try:
+        # The day is the lock's own (`POTD_DAY_SQL`): the game's day, not the UTC date it was journaled on.
         rows = conn.execute(
             "SELECT sport, player, market, side, line, status, pnl_units FROM bets "
-            "WHERE category=? AND substr(ts,1,10)=? ORDER BY ts",
+            f"WHERE category=? AND {POTD_DAY_SQL}=? ORDER BY ts",
             (POTD_CATEGORY, str(day or "")[:10])).fetchall()
     except Exception:                                         # noqa: BLE001
         return {}
@@ -2744,10 +2755,12 @@ def locked_potd_picks(conn, day: str, strict: bool = False) -> dict:
     """
     out: dict = {}
     try:
+        # BY THE GAME'S DAY (16 December 2026), as the lock itself now is (`POTD_DAY_SQL`): an evening pick in
+        # the East is journaled after midnight UTC, and read by that UTC date it was taken for the next day's.
         rows = conn.execute(
             "SELECT sport, player, market, side, line, book, odds, "
             "hit_prob, edge, projection, date, ts, game_day FROM bets "
-            "WHERE category=? AND substr(ts,1,10)=? ORDER BY ts",
+            f"WHERE category=? AND {POTD_DAY_SQL}=? ORDER BY ts",
             (POTD_CATEGORY, str(day or "")[:10])).fetchall()
     except Exception:                                         # noqa: BLE001
         # A ledger from before `game_day` existed: the same query without it.

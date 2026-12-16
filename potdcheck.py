@@ -26,7 +26,6 @@ Writes nothing.
 from __future__ import annotations
 
 import argparse
-import datetime as _dt
 import json
 import sqlite3
 import sys
@@ -96,17 +95,16 @@ def _card_line(card, today_key) -> str:
 
 def _locks(conn, day: str) -> dict:
     """{sport: journal key} — the pick each league locked for ``day``
-    (Eastern), found the way `ledger.relock_potd` finds it: journaled on
-    that UTC date or the next (an evening pick in the East is written
-    after midnight UTC), and only a lock whose game is that day."""
+    (Eastern), found the way `ledger.relock_potd` finds it: the lock is
+    keyed on its game's day (`ledger.POTD_DAY_SQL`, 16 December 2026;
+    until then it tried that UTC date and the next, because an evening
+    pick in the East is written after midnight UTC)."""
     from engine import ledger
-    nxt = (_dt.date.fromisoformat(day) + _dt.timedelta(days=1)).isoformat()
     out: dict = {}
-    for utc_day in (day, nxt):
-        for sport, got in ledger.locked_potd_picks(conn, utc_day).items():
-            gday = str(got.get("game_day") or "")[:10]
-            if sport not in out and (not gday or gday == day):
-                out[sport] = got["_key"]
+    for sport, got in ledger.locked_potd_picks(conn, day).items():
+        gday = str(got.get("game_day") or "")[:10]
+        if not gday or gday == day:
+            out[sport] = got["_key"]
     return out
 
 

@@ -101,9 +101,13 @@ def test_the_lock_shows_a_pick_only_on_its_games_eastern_day():
 
 
 def test_the_lock_reader_carries_the_games_day():
+    """Since 16 December 2026 the reader is keyed on the game's day (ledger.POTD_DAY_SQL), as the lock itself is:
+    Monday night's pick, journaled 00:06 UTC Tuesday, is Monday's, and Tuesday has none. Until then the reader
+    took the UTC date, and this asked Tuesday for it (tests/test_the_days_pick_is_locked_on_its_games_day.py)."""
     conn = _ledger_with_monday_pick()
-    got = ledger.locked_potd_picks(conn, "2026-09-29")["nfl"]
+    got = ledger.locked_potd_picks(conn, "2026-09-28")["nfl"]
     assert got["game_day"] == "2026-09-28" and got["game_date"] == "2026-W03"
+    assert "nfl" not in ledger.locked_potd_picks(conn, "2026-09-29")
 
 
 def test_the_page_draws_an_off_day_as_one_line():
