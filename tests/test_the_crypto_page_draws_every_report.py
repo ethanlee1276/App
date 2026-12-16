@@ -1745,11 +1745,26 @@ const d = { coins: [{ id: "bitcoin", sym: "BTC", name: "Bitcoin", kind: "coin", 
 const rows = cxRows(d).map((c) => c.id);
 CX.q = "Pokémon";
 const folded = cxRows({ coins: [{ id: "pk", sym: "PKMN", name: "Pokemon Token", kind: "coin", rank: 99, price: 1, mcap: 1 }] }).map((c) => c.id);
-console.log(JSON.stringify({ rows, folded, asks: ["Pokémon", "café", "dogecoin’s", "$BTC"].map(cxAskable) }));""")
+// A name typed the way it is listed finds it, in any script; a letter with no accent to take off reads as its plain
+// one rather than leaving a fragment that every "Kong" answers; a lone accent mark finds nothing rather than all.
+const coin = (id, name, sym) => ({ id, sym, name, kind: "coin", rank: 50, price: 1, mcap: 1 });
+const find = (typed, coins) => { CX.q = typed; return cxRows({ coins }).map((c) => c.id); };
+const typed = {
+  hangul: find("페페", [coin("pepe-kr", "페페", "PEPEKR"), coin("bitcoin", "Bitcoin", "BTC")]),
+  kana: find("ぺぺ", [coin("pepe-jp", "ぺぺ", "PEPEJP"), coin("bitcoin", "Bitcoin", "BTC")]),
+  exact: find("Pokémon (SOL)", [coin("pks", "Pokémon (SOL)", "PKS"), coin("pk", "Pokemon Token", "PKMN")]),
+  dong: find("Đồng", [coin("dong", "Đồng", "DONG"), coin("kong", "Kong", "KONG"), coin("long", "Long", "LONG"),
+                      coin("sponge", "Sponge", "SPONGE"), coin("mongol", "Mongol", "MGL")]),
+  mark: find("\\u0301", [coin("bitcoin", "Bitcoin", "BTC"), coin("eth", "Ether", "ETH")]),
+};
+console.log(JSON.stringify({ rows, folded, typed,
+  asks: ["Pokémon", "café", "dogecoin’s", "$BTC", "Đồng", "Øre", "페페", "Pepe 페페", "\\u0301"].map(cxAskable) }));""")
     if listed:
         assert listed["rows"] == ["pepe"], listed                     # the cashtag finds the coin on the list
         assert listed["folded"] == ["pk"], listed
-        assert listed["asks"] == ["pokemon", "cafe", "dogecoins", "btc"], listed
+        assert listed["asks"] == ["pokemon", "cafe", "dogecoins", "btc", "dong", "ore", "", "", ""], listed
+        assert listed["typed"] == {"hangul": ["pepe-kr"], "kana": ["pepe-jp"], "exact": ["pks"], "dong": ["dong"],
+                                   "mark": []}, listed["typed"]
 
 
 def test_a_holding_and_a_star_are_kept_for_the_visit_when_the_browser_refuses_to_save_them():

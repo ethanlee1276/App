@@ -1269,22 +1269,32 @@ function cxMoreCoinsHTML(rows) {
    server's own rule, engine/cryptolookup Q_RE), so "$pepe" asks for "pepe" and "pepe (sol)" for "pepe sol"; "" when
    nothing it can take is left (a name in another script). */
 function cxAskable(typed) {
-  const q = cxFold(typed).replace(/[’']/g, "").replace(/[^a-z0-9 .\-]+/g, " ").replace(/\s+/g, " ").trim();
+  const f = cxFold(typed);
+  // A letter the search cannot take (another script, or one with no plain form in cxFold): what is left would be a
+  // fragment of the name ("Đồng", before its "đ" read "d", asked for "ong", and every "Kong" and "Long" answered it),
+  // so nothing is asked.
+  if (/[^\P{L}a-z]/u.test(f)) return "";
+  const q = f.replace(/[’']/g, "").replace(/[^a-z0-9 .\-]+/g, " ").replace(/\s+/g, " ").trim();
   return q.length >= 2 && q.length <= 40 ? q : "";
 }
 
-/* Lower case with the accents taken off ("Pokémon" reads "pokemon"), so a search and a name meet halfway. */
+/* Lower case with the accents taken off ("Pokémon" reads "pokemon"), and the letters that carry no accent to take
+   off read as their plain ones ("Đồng" reads "dong", "Øre" "ore"), so a search and a name meet halfway. */
+const CX_PLAIN = { "đ": "d", "ð": "d", "ø": "o", "ł": "l", "ß": "ss", "æ": "ae", "œ": "oe", "ı": "i", "þ": "th",
+  "ħ": "h", "ŧ": "t" };
 function cxFold(s) {
-  return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[đðøłßæœıþħŧ]/g, (ch) => CX_PLAIN[ch]);
 }
 
 /* Whether a coin answers a search: its name anywhere, or its ticker from its start ("eth" finds Ethereum, not every
    ticker with "eth" inside it), on the text as typed or on the words CoinGecko is asked for (cxAskable) — so "$pepe"
    finds Pepe on the list as well as past it, where CoinGecko's own answer leaves the list's coins out. */
 function cxMatches(c, q, words) {
-  const name = cxFold(c.name), sym = cxFold(c.sym);
-  if (name.includes(q) || sym.startsWith(q)) return true;
-  return !!words && words !== q && (name.includes(words) || sym.startsWith(words));
+  // Both sides folded: a name typed as listed ("Pokémon (SOL)", "비트코인") meets the listed name folded the same way.
+  const name = cxFold(c.name), sym = cxFold(c.sym), f = cxFold(q);
+  if (f && (name.includes(f) || sym.startsWith(f))) return true;
+  return !!words && words !== f && (name.includes(words) || sym.startsWith(words));
 }
 
 /* CoinGecko's search for the typed words, once the typing has paused; the list redraws when it answers. */
