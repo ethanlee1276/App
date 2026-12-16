@@ -462,9 +462,13 @@ process.stdout.write(JSON.stringify({{ res, html: cxCompareStatsHTML(res),
     assert got["firstPick"] == ["x"]                                                          # coins only, largest first
 
 
-def test_the_log_scale_hugs_the_prices_shown():
-    """A log axis left to itself runs from one power of ten to the next (10,000 to 1,000,000 for Bitcoin): the price
-    sits in a band across the middle. The price axis is bounded to the prices shown; RSI keeps 0 to 100."""
+def test_the_log_scale_fits_the_prices_and_not_a_bad_wick():
+    """The chart is TradingView's (16 December 2026), whose price scale fits the prices on screen by itself. On a log
+    scale nothing pulls it under a third of the lowest close held: measured on Bitcoin's weekly candles, Coinbase's
+    week of 10 April 2017 has a low of $0.06 and the Bollinger lower line runs below zero after the 2017 run-up, and
+    either squeezed nine years of candles into the top fifth. A line's points at zero or under are left out on a log
+    scale (kept on a plain one); RSI keeps 0 to 100 with its 70 and 30; the axis reads whole dollars from $1,000,
+    cents from $1, three figures under; a small coin's price moves by four figures, not to zero."""
     node = shutil.which("node")
     if not node:
         return
@@ -472,20 +476,23 @@ def test_the_log_scale_hugs_the_prices_shown():
     page = STUBS.replace("const window = undefined, document = undefined;",
                          "const window = undefined, document = { documentElement: {} };\n"
                          "const getComputedStyle = () => ({ getPropertyValue: () => \"\" });")
-    rows = [[1700000000 + k * 604800, 100.0 + k, 101.0 + k, 99.0 + k, 100.5 + k, 10.0] for k in range(60)]
+    closes = [100.0] * 40 + [3000.0] * 5 + [100.0] * 15               # a run-up the 20-week band cannot hold
+    rows = [[1700000000 + k * 604800, c, c * 1.01, c * 0.99, c, 10.0] for k, c in enumerate(closes)]
+    rows[30][3] = 0.06                                                 # a flash crash's wick
     calls = f"""
 const rows = {json.dumps(rows)};
 const s = {{ hourly: false, weekly: true, daily: rows, t: rows.map((r) => r[0]), close: rows.map((r) => r[4]), from: 0, ohlc: true }};
-CX.ind = {{ rsi: true }}; CX.range = "ALL";
-CX.log = true; const logged = cxOption({{ graphic: {{}} }}, s);
-CX.log = false; const plain = cxOption({{ graphic: {{}} }}, s);
-const y = logged.yAxis[0];
+CX.ind = {{ rsi: true, bb: true }}; CX.range = "ALL"; CX.win = null;
+CX.log = true; const logged = cxChartModel(s, 500);
+CX.log = false; const plain = cxChartModel(s, 500);
+const rsi = logged.series.find((x) => x.name === "RSI 14");
+const low = (m) => m.series.find((x) => x.name === "Bollinger lower").data;
 process.stdout.write(JSON.stringify({{
-  type: y.type, minFn: typeof y.min, maxFn: typeof y.max,
-  lo: typeof y.min === "function" ? y.min({{ min: 100, max: 200 }}) : null,
-  hi: typeof y.max === "function" ? y.max({{ min: 100, max: 200 }}) : null,
-  rsi: [logged.yAxis[1].min, logged.yAxis[1].max], plainMin: plain.yAxis[0].min === undefined, plainType: plain.yAxis[0].type,
-  ticks: [116851.44, 2.456, 0.000012345].map((v) => y.axisLabel.formatter(v)),
+  log: logged.log, floor: logged.floor, plainLog: plain.log, plainFloor: plain.floor,
+  rsi: [rsi.fixed, rsi.levels, rsi.pane, logged.panes.map((p) => p.id)],
+  lowLogged: low(logged), lowPlain: low(plain), wick: logged.series[0].data[30],
+  ticks: [116851.44, 2.456, 0.000012345].map(cxTick),
+  minMove: [cxMinMove([42879, 50000]), cxMinMove([0.00001234, 1]), cxMinMove([])],
 }}));
 """
     with tempfile.TemporaryDirectory() as d:
@@ -494,18 +501,26 @@ process.stdout.write(JSON.stringify({{
         out = subprocess.run([node, str(f)], capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr[-2000:]
     got = json.loads(out.stdout)
-    assert got["type"] == "log" and got["minFn"] == "function" and got["maxFn"] == "function", got
-    assert abs(got["lo"] - 100 / 1.08) < 1e-9 and abs(got["hi"] - 200 * 1.08) < 1e-9
-    assert got["rsi"] == [0, 100] and got["plainMin"] and got["plainType"] == "value"
+    assert got["log"] is True and abs(got["floor"] - 100 / 3) < 1e-9, got["floor"]
+    assert got["plainLog"] is False and got["plainFloor"] is None
+    assert got["rsi"] == [[0, 100], [70, 30], 1, ["price", "rsi"]], got["rsi"]
+    # The band's lower line: under zero after the run-up on a plain scale; left out on a log one, every point kept > 0.
+    assert any(v is not None and v <= 0 for v in got["lowPlain"])
+    assert all(v is None or v > 0 for v in got["lowLogged"])
+    kept = [a for a, b in zip(got["lowLogged"], got["lowPlain"]) if b is not None and b > 0]
+    assert kept and all(a is not None for a in kept)                  # the positive points stay
+    assert got["wick"][2] == 0.06                                     # the wick is still drawn: only the scale ignores it
     assert got["ticks"] == ["116,851", "2.46", "0.0000123"], got["ticks"]
+    assert got["minMove"] == [0.01, 1e-08, 0.01], got["minMove"]
 
 
 def test_the_range_ahead_draws_the_outlooks_own_ranges_forward():
     """The range ahead (members): the daily outlook's own ranges a day, a week and a month on (engine/cryptooutlook),
     drawn forward from the close it read — every bound at that close on day 0, each horizon's bounds exactly the
-    outlook's, straight in log price between them; the days past the last candle join every pane's axis; the bands
-    stack from their lows and stay out of the tooltip, whose middle line says the ranges in dollars; off, no cone and
-    no extra days; on daily candles in dollars only, and its toggle only where the member's outlook carries ranges."""
+    outlook's, straight in log price between them; the days past the last candle join the axis, so every pane stays
+    lined up under the cone; the bands fill between their bounds and stay out of the readout, whose middle line says
+    the ranges in dollars; off, no cone and no extra days; on daily candles in dollars only, and its toggle only where
+    the member's outlook carries ranges."""
     node = shutil.which("node")
     if not node:
         return
@@ -522,25 +537,24 @@ const o = {json.dumps(outlook)}, rows = {json.dumps(rows)};
 const c = {{ id: "c1", sym: "EVL", name: "Evil", kind: "coin", price: 1, chart: true }};
 CX.deep = {{ doc: {{ reads: {{ c1: {{ outlook: o }} }} }} }};
 CX.ind = {{ vol: true, rsi: false, macd: false, ahead: true }}; CX.range = "1M"; CX.log = false; CX.interval = "D"; CX.quote = "USD";
+CX.win = null;
 const doc = {{ daily: rows, weekly: [], ohlc: true }};
 const s = cxSeries(doc, c, "1M");
-const opt = cxOption({{ graphic: {{}} }}, s);
-const names = opt.series.map((x) => x.name);
-const bands = opt.series.filter((x) => /^Range ahead/.test(x.name)).map((x) => ({{ name: x.name, stack: x.stack || null,
-  last: x.data[x.data.length - 1], area: !!x.areaStyle }}));
-const mid = opt.series.find((x) => x.name === "Range ahead");
-const tip = opt.tooltip.formatter(opt.series.filter((x) => /^Range ahead/.test(x.name)).map((x) => ({{
-  seriesName: x.name, seriesType: "line", marker: "", value: x.data[x.data.length - 1] && x.data[x.data.length - 1].value !== undefined
-    ? x.data[x.data.length - 1].value : x.data[x.data.length - 1], data: x.data[x.data.length - 1], axisValueLabel: "the last day" }})));
-CX.ind.ahead = false; const off = cxOption({{ graphic: {{}} }}, s);
+const m = cxChartModel(s, 500);
+const names = m.series.map((x) => x.name);
+const bands = m.series.filter((x) => x.kind === "band").map((x) => ({{ name: x.name, quiet: !!x.quiet, pane: x.pane,
+  last: x.data[x.data.length - 1], first: x.data.findIndex((v) => v != null) }}));
+const mid = m.series.find((x) => x.name === "Range ahead");
+const lastRo = cxReadoutHTML(m, s, m.axis.length - 1);
+CX.ind.ahead = false; const off = cxChartModel(s, 500);
 const bar = cxChartBarHTML(c);
 CX.interval = "W"; const weeklyBar = cxChartBarHTML(c); CX.interval = "D";
 CX.deep = {{ doc: {{ reads: {{ c1: {{ outlook: {{ as_of: o.as_of, price: o.price, h: {{ "365": {{ p: 0.5 }} }} }} }} }} }} }};
 const bareBar = cxChartBarHTML(c), bareSeries = cxSeries(doc, c, "1M").ahead;
-process.stdout.write(JSON.stringify({{ cone: s.ahead, axes: opt.xAxis.map((x) => x.data.length), offAxes: off.xAxis.map((x) => x.data.length),
-  zoom: opt.dataZoom.map((z) => [z.type, z.startValue, z.endValue]), offZoom: off.dataZoom.map((z) => [z.type, z.startValue, z.endValue]),
-  names, offNames: off.series.map((x) => x.name), bands, mid: mid.data.filter((v) => v != null), tip, bar, weeklyBar, bareBar,
-  bareSeries, none: cxAhead(null) }}));
+process.stdout.write(JSON.stringify({{ cone: s.ahead, axis: m.axis.length, offAxis: off.axis.length,
+  win: [m.open, m.shut], offWin: [off.open, off.shut], vol: m.series.find((x) => x.name === "Volume").data.length,
+  names, offNames: off.series.map((x) => x.name), bands, mid: mid.data.filter((v) => v != null), lastRo, bar, weeklyBar,
+  bareBar, bareSeries, none: cxAhead(null) }}));
 """
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / "h.js"
@@ -557,30 +571,33 @@ process.stdout.write(JSON.stringify({{ cone: s.ahead, axes: opt.xAxis.map((x) =>
     b1, b7 = cone[1], cone[7]
     for k in range(1, 6):                                           # day 4: halfway from day 1 to day 7, in log price
         assert abs(math.log(cone[4][k]) - (math.log(b1[k]) + 0.5 * (math.log(b7[k]) - math.log(b1[k])))) < 1e-9
-    # The axis: every day held (40), then the 29 cone days past the last candle (the day after the close read), on
-    # every pane; the window opens on the month and runs to the cone's end. Off, the days alone, the month open.
-    assert got["axes"] == [69, 69] and got["offAxes"] == [40, 40]
-    assert got["zoom"] == [["inside", 10, 68], ["slider", 10, 68]] and got["offZoom"] == [["inside", 10, 39], ["slider", 10, 39]]
+    # The axis: every day held (40), then the 29 cone days past the last candle (the day after the close read); the
+    # window opens on the month and runs to the cone's end. Off, the days alone, the month open.
+    assert got["axis"] == 69 and got["offAxis"] == 40 and got["vol"] == 40
+    assert got["win"] == [10, 68] and got["offWin"] == [10, 39]
     assert not [n for n in got["offNames"] if n.startswith("Range ahead")]
     bands = {b["name"]: b for b in got["bands"]}
     r30 = outlook["h"]["30"]
-    assert bands["Range ahead 90% ·"]["stack"] == bands["Range ahead 90%"]["stack"] == "Range ahead 90%"
-    assert abs(bands["Range ahead 90% ·"]["last"] - r30["lo90"]) < 1e-6 and bands["Range ahead 90%"]["area"]
-    assert abs(bands["Range ahead 90%"]["last"] - (r30["hi90"] - r30["lo90"])) < 1e-6
-    assert abs(bands["Range ahead 50%"]["last"] - (r30["hi50"] - r30["lo50"])) < 1e-6
+    assert set(bands) == {"Range ahead 90%", "Range ahead 50%"} and all(b["quiet"] and b["pane"] == 0 for b in bands.values())
+    assert bands["Range ahead 90%"]["first"] == 38                   # day 0 is the 39th day held
+    lo, hi = bands["Range ahead 90%"]["last"]
+    assert abs(lo - r30["lo90"]) < 1e-6 and abs(hi - r30["hi90"]) < 1e-6
+    lo, hi = bands["Range ahead 50%"]["last"]
+    assert abs(lo - r30["lo50"]) < 1e-6 and abs(hi - r30["hi50"]) < 1e-6
     assert len(got["mid"]) == 31 and abs(got["mid"][-1]["value"] - r30["mid"]) < 1e-6
-    tip = got["tip"]
-    assert "Range ahead <b>middle " in tip and "nine in ten" in tip and "Range ahead 90%" not in tip and "Range ahead 50%" not in tip
+    ro = got["lastRo"]
+    assert "Range ahead\n        <b>middle $" in ro and "nine in ten" in ro, ro
+    assert "Range ahead 90%" not in ro and "Range ahead 50%" not in ro
     assert 'data-cx-ind="ahead"' in got["bar"] and 'data-cx-ind="ahead"' not in got["weeklyBar"]
     assert 'data-cx-ind="ahead"' not in got["bareBar"] and got["bareSeries"] is None and got["none"] is None
 
 
 def test_the_chart_holds_the_whole_history_and_opens_on_the_span():
     """The chart (the owner: "you should be able to see the history"): every candle held is on the axis and the span
-    picked only opens the window on it, so the reader drags back through all of it, the navigator under the chart on
-    the same window; a window the reader dragged to is kept for the same coin, candles and quote and dropped for any
-    other; days gain 2Y, and ALL on days opens the weekly candles where they reach further back; the dates take their
-    years once the window spans more than about seven months."""
+    picked only opens the window on it, so the reader drags back through all of it; a window the reader dragged to is
+    kept for the same coin, candles and quote and dropped for any other; days gain 2Y, and ALL on days opens the
+    weekly candles where they reach further back. The date under the crosshair is the day in full (an hour's, on the
+    reader's clock); the panes share the height, the price pane taking what the short panes and the dates leave."""
     node = shutil.which("node")
     if not node:
         return
@@ -596,20 +613,18 @@ const days = {json.dumps(days)}, weeks = {json.dumps(weeks)};
 const c = {{ id: "c1", sym: "EVL", name: "Evil", kind: "coin", price: 1, chart: true }};
 const doc = {{ daily: days, weekly: weeks, ohlc: true }};
 CX.ind = {{ ma: true, vol: true, rsi: false, macd: false }}; CX.log = false; CX.quote = "USD"; CX.interval = "D"; CX.win = null;
-const s = cxSeries(doc, c, "3M"), opt = cxOption({{ graphic: {{}} }}, s, 500);
-const out = {{ axis: opt.xAxis.map((x) => x.data.length), zoom: opt.dataZoom.map((z) => [z.type, z.startValue, z.endValue]),
-  candles: opt.series.find((x) => x.type === "candlestick").data.length, ma200: opt.series.find((x) => x.name === "MA 200").data.length,
-  short: opt.xAxis[1].axisLabel.formatter(String(days[799][0])), full: opt.xAxis[0].axisPointer.label.formatter({{ value: String(days[799][0]) }}),
-  grids: opt.grid.map((g) => [g.top, g.height]) }};
-CX.win = {{ key: s.cxKey, a: days[100][0], b: days[500][0] }};
-const kept = cxOption({{ graphic: {{}} }}, cxSeries(doc, c, "3M"), 500);
-out.kept = kept.dataZoom.map((z) => [z.startValue, z.endValue]);
-out.long = kept.xAxis[1].axisLabel.formatter(String(days[200][0]));
+const s = cxSeries(doc, c, "3M"), m = cxChartModel(s, 500);
+const out = {{ axis: m.axis.length, win: [m.open, m.shut], candles: m.series.find((x) => x.kind === "candle").data.length,
+  ma200: m.series.find((x) => x.name === "MA 200").data.length, panes: m.panes.map((p) => [p.id, p.h, p.title]),
+  full: cxChartWhen(days[799][0], false), hour: cxChartWhen(days[799][0] + 15 * 3600, true), key: m.key }};
+CX.win = {{ key: m.key, a: days[100][0], b: days[500][0] }};
+const kept = cxChartModel(cxSeries(doc, c, "3M"), 500);
+out.kept = [kept.open, kept.shut];
 CX.win = {{ key: "W|USD|1", a: days[100][0], b: days[300][0] }};
-out.other = cxOption({{ graphic: {{}} }}, cxSeries(doc, c, "3M"), 500).dataZoom[0].startValue;
+out.other = cxChartModel(cxSeries(doc, c, "3M"), 500).open;
 CX.win = null; CX.interval = "W";
-const w = cxOption({{ graphic: {{}} }}, cxSeries(doc, c, "ALL"), 500);
-out.weekly = [w.xAxis[0].data.length, w.dataZoom[0].startValue, w.dataZoom[0].endValue];
+const w = cxChartModel(cxSeries(doc, c, "ALL"), 500);
+out.weekly = [w.axis.length, w.open, w.shut, w.key.slice(0, 6)];
 CX.interval = "D";
 out.pick = [cxIntervalFor("ALL", "D", "USD", doc), cxIntervalFor("2Y", "D", "USD", doc), cxIntervalFor("ALL", "D", "BTC", doc),
   cxIntervalFor("ALL", "D", "USD", {{ daily: days, weekly: weeks.slice(-114) }}), cxIntervalFor("ALL", "D", "USD", null)];
@@ -623,27 +638,25 @@ process.stdout.write(JSON.stringify(out));
         out = subprocess.run([node, str(f)], capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr[-2000:]
     got = json.loads(out.stdout)
-    # Every candle on the axis (both panes), every line over all of them; the window on the last 90.
-    assert got["axis"] == [800, 800] and got["candles"] == 800 and got["ma200"] == 800
-    assert got["zoom"] == [["inside", 710, 799], ["slider", 710, 799]], got["zoom"]
-    # Three months on screen: day and month; the pointer's date in full; past seven months, month and year.
-    assert got["short"] == "Jan 22" and got["full"] == "Jan 22, 2026" and got["long"] == "Jun 2024", got
-    assert got["kept"] == [[100, 500], [100, 500]] and got["other"] == 710
-    assert got["weekly"] == [514, 0, 513]
+    # Every candle on the axis, every line over all of them; the window on the last 90.
+    assert got["axis"] == 800 and got["candles"] == 800 and got["ma200"] == 800
+    assert got["win"] == [710, 799], got["win"]
+    assert got["full"] == "Jan 22, 2026" and got["hour"].replace(" ", " ") == "Jan 22, 3:00 PM", got
+    assert got["key"] == f"D|USD|{start}"
+    assert got["kept"] == [100, 500] and got["other"] == 710
+    assert got["weekly"] == [514, 0, 513, "W|USD|"]
     assert got["pick"] == ["W", "D", "D", "D", "D"]                   # 114 weeks start inside the daily candles
     assert 'data-cx-range="2Y"' in got["bar"] and got["two"] == 70
-    # The price pane takes what the volume pane, the dates and the navigator leave, in pixels.
-    (pt, ph), (vt, vh) = got["grids"]
-    assert pt == 10 and vh == 70 and vt == pt + ph + 12 and vt + vh + 58 == 500
+    # The price pane takes what the volume pane and the dates leave, in pixels (shares of the height).
+    assert got["panes"] == [["price", 500 - 28 - 70, ""], ["vol", 70, "Volume"]], got["panes"]
 
 
 def test_the_readout_reads_the_candle_under_the_crosshair():
-    """The readout over the chart (the charting sites' legend), in place of a box over the candles: the candle pointed
-    at — or the last, at rest — as its date, open, high, low and close and the move from the close before, then each
-    line's value with its colour, volume in short form, a read's call on its own day, the range ahead's ranges on its
-    days, never the bands' stacked parts. The candle chart drops the floating box (the hourly line keeps it); the
-    short panes say what they are, volume keeps its size for the readout, RSI is marked at 30 and 70; the last price
-    sits on its axis in the day's colour."""
+    """The readout over the chart (TradingView's legend), in place of a box over the candles: the candle pointed at —
+    or the last, at rest — as its date, open, high, low and close and the move from the close before, then each line's
+    value with its colour, volume in short form, a read's call on its own day, the range ahead's ranges on its days,
+    never the bands. The short panes are named; RSI is held to 0–100 and marked at 30 and 70; the last price sits on
+    its axis in the day's colour; the hourly line is one filled line, with no readout of candles."""
     node = shutil.which("node")
     if not node:
         return
@@ -663,16 +676,15 @@ CX.ind = {{ ma: true, vol: true, rsi: true, macd: false, ahead: true, calls: tru
 CX.interval = "D"; CX.quote = "USD"; CX.win = null;
 const s = cxSeries({{ daily: rows, weekly: [], ohlc: true }}, c, "1M");
 s.calls = [[rows[50][0], "up", 4.2, true]];
-const opt = cxOption({{ graphic: {{}} }}, s, 500);
-const hourly = cxOption({{ graphic: {{ LinearGradient: function () {{}} }} }}, {{ hourly: true, t: [1, 2, 3], close: [1, 2, 3] }}, 300);
-const price = opt.series[0], yr = opt.yAxis[2], yv = opt.yAxis[1];
+const m = cxChartModel(s, 500);
+const hourly = cxChartModel({{ hourly: true, t: [1, 2, 3], close: [1, 2, 3] }}, 300);
+const rsi = m.series.find((x) => x.name === "RSI 14");
 process.stdout.write(JSON.stringify({{
-  rest: cxReadoutHTML(opt, s, null), mid: cxReadoutHTML(opt, s, 50), first: cxReadoutHTML(opt, s, 0),
-  cone: cxReadoutHTML(opt, s, 70), wild: cxReadoutHTML(opt, s, 9999),
-  box: opt.tooltip.showContent, hourlyBox: hourly.tooltip.showContent === false,
-  titles: (opt.title || []).map((x) => x.text), volLabels: yv.axisLabel.show,
-  rsiLabels: [0, 30, 50, 70, 100].map((v) => yr.axisLabel.formatter(v)),
-  mark: price.markLine && [price.markLine.data[0].yAxis, price.markLine.lineStyle.color, price.markLine.label.formatter()],
+  rest: cxReadoutHTML(m, s, null), mid: cxReadoutHTML(m, s, 50), first: cxReadoutHTML(m, s, 0),
+  cone: cxReadoutHTML(m, s, 70), wild: cxReadoutHTML(m, s, 9999),
+  hourly: [hourly.hourly, hourly.series.map((x) => x.kind), hourly.panes.length, hourly.last],
+  titles: m.panes.map((p) => p.title).filter(Boolean), rsi: [rsi.fixed, rsi.levels, rsi.pane],
+  marks: m.series.find((x) => x.kind === "marks").data, last: m.last,
   down: (getComputedStyle().getPropertyValue("--bad") || "").trim() || "#f6465d",
 }}));
 """
@@ -697,12 +709,14 @@ process.stdout.write(JSON.stringify({{
     assert "cx-up" not in got["first"].split("</span>")[1]                # the first day has no close before it
     cone = got["cone"]
     assert "Range ahead\n        <b>middle $" in cone and "nine in ten" in cone and "cx-ro-ohlc" not in cone
-    assert "Range ahead 50%" not in cone and "Range ahead 90%" not in cone             # the bands' stacked parts
+    assert "Range ahead 50%" not in cone and "Range ahead 90%" not in cone             # the bands themselves
     assert got["wild"] == got["cone"] or "Range ahead" in got["wild"]      # past the end: the axis's last day
-    assert got["box"] is False and got["hourlyBox"] is False
-    assert got["titles"] == ["Volume", "RSI 14"] and got["volLabels"] is False
-    assert got["rsiLabels"] == ["", "30", "", "70", ""]
-    assert got["mark"] == [last_close, got["down"], f"{last_close:.2f}"], got["mark"]
+    assert got["hourly"] == [True, ["area"], 1, None], got["hourly"]
+    assert got["titles"] == ["Volume", "RSI 14"]
+    assert got["rsi"] == [[0, 100], [70, 30], 2], got["rsi"]
+    assert got["marks"] == [{"at": 50, "lean": "up", "right": True, "color": "#2ebd85",
+                             "cxTip": "Read: up · the next week +4.2% · went its way"}], got["marks"]
+    assert got["last"] == {"value": last_close, "color": got["down"]}, got["last"]
 
 
 def test_the_cards_lines_fill_draw_once_and_say_their_span():
@@ -1540,8 +1554,8 @@ def test_volume_in_bitcoin_is_coloured_by_the_close_against_the_day_before():
     calls = f"""
 const mk = (rows, inBtc) => ({{ hourly: false, weekly: false, daily: rows, t: rows.map((r) => r[0]),
   close: rows.map((r) => r[4]), from: 0, ohlc: !inBtc, inBtc }});
-CX.ind = {{ vol: true }}; CX.range = "3M"; CX.log = false;
-const colours = (s) => cxOption({{ graphic: {{}} }}, s).series.find((x) => x.name === "Volume").data.map((b) => b.itemStyle.color);
+CX.ind = {{ vol: true }}; CX.range = "3M"; CX.log = false; CX.win = null;
+const colours = (s) => cxChartModel(s).series.find((x) => x.name === "Volume").data.map((b) => [b.hex, b.color]);
 process.stdout.write(JSON.stringify({{ btc: colours(mk({json.dumps(ratio)}, true)), usd: colours(mk({json.dumps(candles)}, false)) }}));
 """
     with tempfile.TemporaryDirectory() as d:
@@ -1550,7 +1564,7 @@ process.stdout.write(JSON.stringify({{ btc: colours(mk({json.dumps(ratio)}, true
         out = subprocess.run([node, str(f)], capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr[-2000:]
     got = json.loads(out.stdout)
-    up, down = "#2ebd8599", "#f6465d99"
+    up, down = ["#2ebd85", "rgba(46, 189, 133, 0.6)"], ["#f6465d", "rgba(246, 70, 93, 0.6)"]
     # The first day has none before it; then up (0.052 > 0.050), down, level (counts as up), up, down.
     assert got["btc"] == [up, up, down, up, up, down], got["btc"]
     # Dollar candles keep their own open and close: down on even days, up on odd ones.
@@ -1571,7 +1585,7 @@ def test_the_charts_span_fits_the_candles_and_the_price_it_is_drawn_in():
     young_days = [[base + k * DAY, 1.0, 1.0, 1.0, 5.0 + k, 1.0] for k in range(40)]
     young_weeks = [[base + k * 7 * DAY, 1.0, 1.0, 1.0, 5.0 + k, 7.0] for k in range(6)]
     got = _run(f"""
-cxDraw = async () => {{}};                     // the chart itself is ECharts'; what is held here is the state it reads
+cxDraw = async () => {{}};                     // the chart itself is TradingView's; what is held here is the state it reads
 let handler = null;
 const bar = {{ innerHTML: "", addEventListener: (ev, fn) => {{ handler = fn; }} }};
 const host = {{ querySelector: (sel) => (sel === "[data-cx-chart-bar]" ? bar : null), querySelectorAll: () => [] }};
@@ -1663,7 +1677,8 @@ out.onBitcoin = CX.range;                                 // Bitcoin's own page 
 
 
 def _run_with_a_window(js_calls: str) -> dict:
-    """_run with a window and a document enough for a chart to be set up (no layout: ECharts is stood in for)."""
+    """_run with a window and a document enough for a chart to be set up (no layout: the chart library is stood in
+    for)."""
     node = shutil.which("node")
     if not node:
         return {}
@@ -1683,10 +1698,19 @@ def _run_with_a_window(js_calls: str) -> dict:
 
 _FAKE_CHARTS = """
 const made = [];
-globalThis.loadECharts = async () => ({ init: () => { const ch = { opt: null, sized: 0, setOption(o) { this.opt = o; },
-  resize() { this.sized += 1; }, dispose() {}, on() {}, getOption() { return {}; } }; made.push(ch); return ch; } });
+globalThis.loadLightweightCharts = async () => ({
+  CrosshairMode: { Normal: 0 }, PriceScaleMode: { Normal: 0, Logarithmic: 1 }, LineSeries: "Line",
+  createChart: (box, opts) => {
+    const ch = { box, opts, series: [], removed: 0, moves: [],
+      addSeries(type, o) { const se = { type, o, data: null, setData(d) { this.data = d; } }; this.series.push(se); return se; },
+      timeScale() { return { fitContent() { ch.fitted = true; } }; },
+      subscribeCrosshairMove(fn) { ch.moves.push(fn); }, remove() { this.removed += 1; } };
+    made.push(ch);
+    return ch;
+  } });
 const slot = (sel) => ({ innerHTML: "", textContent: "", style: {}, isConnected: true, sel });
-const boxes = { "[data-cx-cmp-box]": slot("box"), "[data-cx-cmp-stats]": slot("stats"), "[data-cx-cmp-note]": slot("note") };
+const boxes = { "[data-cx-cmp-box]": slot("box"), "[data-cx-cmp-stats]": slot("stats"), "[data-cx-cmp-note]": slot("note"),
+  "[data-cx-cmp-ro]": slot("ro") };
 const table = { querySelector: (sel) => boxes[sel] || null };
 const rows = (k) => [...Array(400)].map((_, i) => [(20000 + i) * 86400, 1, 1, 1, 100 * Math.exp(0.001 * k * i), 1]);
 for (const [k, id] of ["a", "c", "d"].entries()) CX.file[id] = { at: Date.now(), doc: { daily: rows(k + 1), weekly: [] } };
@@ -1697,34 +1721,54 @@ const d = { coins: ["a", "c", "d"].map((id) => ({ id, name: id.toUpperCase(), ki
 def test_compare_draws_each_line_in_its_slots_colour():
     """16 December 2026: Compare coloured its lines by their place among the coins picked, the pickers' dots and the
     table by slot: with a slot set to None, every later line took the colour of the slot before it, and the dots
-    pointed at the wrong lines. Each line is drawn in its slot's colour."""
+    pointed at the wrong lines. Each line is drawn in its slot's colour, on TradingView's chart, and the readout over
+    it names each line in that colour with its value (the last day's, until the crosshair points at another)."""
     got = _run_with_a_window(_FAKE_CHARTS + """
 CX.cmp = ["a", "", "c", "d"]; CX.cmpRange = "1Y";
 cxDrawCompare(table, d).then(() => {
-  const series = made[made.length - 1].opt.series;
-  process.stdout.write(JSON.stringify({ colours: Object.fromEntries(series.map((x) => [x.name, x.lineStyle.color])),
-                                        palette: CX_CMP_COLORS }));
+  const ch = made[made.length - 1];
+  const ro0 = boxes["[data-cx-cmp-ro]"].innerHTML;
+  const se = ch.series[1], pt = se.data[100];
+  ch.moves[0]({ point: { x: 1, y: 1 }, time: pt.time, seriesData: new Map([[se, { value: pt.value }]]) });
+  process.stdout.write(JSON.stringify({ colours: ch.series.map((x) => x.o.color), types: ch.series.map((x) => x.type),
+    points: ch.series.map((x) => x.data.length), first: ch.series[0].data[0], ro0, ro1: boxes["[data-cx-cmp-ro]"].innerHTML,
+    want: Number(pt.value).toFixed(1), palette: CX_CMP_COLORS, log: ch.opts.rightPriceScale.mode, fitted: !!ch.fitted }));
 });""")
     if not got:
         return
     pal = got["palette"]
-    assert got["colours"] == {"A": pal[0], "C": pal[2], "D": pal[3]}, got
+    assert got["colours"] == [pal[0], pal[2], pal[3]], got
+    assert got["types"] == ["Line"] * 3 and got["points"] == [366, 366, 366] and got["fitted"], got
+    assert got["first"]["value"] == 100 and got["log"] == 0                    # rebased to 100; a year is not log
+    for name, colour in (("A", pal[0]), ("C", pal[2]), ("D", pal[3])):
+        assert f'style="--c:{colour}">{name} <b>' in got["ro0"], (name, got["ro0"])
+    # Pointed at a day: that day's value for the line the crosshair carries, the others left out.
+    assert f'--c:{pal[2]}">C <b>{got["want"]}</b>' in got["ro1"] and '">A <b>' not in got["ro1"], got["ro1"]
 
 
-def test_compare_follows_the_window_when_it_is_resized():
+def test_compare_sizes_itself_to_its_box():
     """16 December 2026: the page's one resize listener resized the coin's chart and the heatmap, not Compare's; turning
-    a phone on Compare left its chart clipped or narrow until a control was tapped. Whichever chart is drawn first sets
-    up the listener, and it resizes all three."""
+    a phone on Compare left its chart clipped or narrow until a control was tapped. Compare is TradingView's now and
+    sizes itself to its box (autoSize), as the coin's chart does; the window's resize listener is left to the
+    heatmap, the one chart still drawn with ECharts. A year is drawn on a plain scale; four years and more, which
+    read weekly closes, on a log one."""
     got = _run_with_a_window(_FAKE_CHARTS + """
 CX.cmp = ["a", "c", "", ""]; CX.cmpRange = "1Y";
-cxDrawCompare(table, d).then(() => {
+cxDrawCompare(table, d).then(async () => {
+  const year = made[made.length - 1];
+  for (const id of ["a", "c"]) CX.file[id].doc.weekly = rows(2).filter((r, i) => i % 7 === 0);
+  CX.cmpRange = "ALL";
+  await cxDrawCompare(table, d);
+  const all = made[made.length - 1];
   const on = globalThis.__on || {};
-  if (on.resize) on.resize();
-  process.stdout.write(JSON.stringify({ listening: !!on.resize, sized: made[made.length - 1].sized }));
+  process.stdout.write(JSON.stringify({ auto: [year.opts.autoSize, all.opts.autoSize], modes: [year.opts.rightPriceScale.mode,
+    all.opts.rightPriceScale.mode], removed: year.removed, listening: !!on.resize, logo: year.opts.layout.attributionLogo,
+    touch: [year.opts.handleScroll.horzTouchDrag, year.opts.handleScroll.vertTouchDrag] }));
 });""")
     if not got:
         return
-    assert got == {"listening": True, "sized": 1}, got
+    assert got["auto"] == [True, True] and got["modes"] == [0, 1] and got["removed"] == 1, got
+    assert got["listening"] is False and got["logo"] is True and got["touch"] == [True, False], got
 
 
 def test_a_search_coingecko_cannot_take_is_cleaned_or_not_promised():

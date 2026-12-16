@@ -1,0 +1,247 @@
+"""The coin's chart and Compare are TradingView's (16 December 2026).
+
+The owner, on the Crypto page: "all the charts should look like trading views charts. You should be able to go back
+into the history of the coin and like should have the scroll wheel with the dates and shit at the bottom to where you
+can scroll through the chart and it's not just one static view of the chart."
+
+The coin's chart and Compare were ECharts' line and candle charts; they are drawn with TradingView Lightweight Charts
+now (web/vendor, vendored with its licence and notice), as the top of the Markets tab already is. What is drawn is
+worked out as plain data (cxChartModel, read by tests/test_the_crypto_page_draws_every_report.py); here: that the
+drawing is TradingView's, with its logo and its credit; the band the range ahead fills; and, in a browser, that the
+chart opens on the span, drags back through the whole history, comes back to the latest candle, keeps the reader's
+window when an indicator is switched, and fits a log scale to the prices rather than to a bad wick.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+DAY = 86400
+JS = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+
+
+def _body(start: str, end: str) -> str:
+    return JS[JS.index(start):JS.index(end)]
+
+
+def test_the_coin_chart_and_compare_are_drawn_with_tradingviews_library():
+    draw = _body("async function cxDraw(", "/* The time axis's height in pixels")
+    assert "loadLightweightCharts()" in draw and "cxDrawLwc(lwc, box, m," in draw and "loadECharts" not in draw
+    assert "cxSvgChart(s)" in draw                                   # no library: a plain line, not an empty box
+    lwc = _body("function cxDrawLwc(", "/* THE READOUT")
+    assert "lwc.createChart(box," in lwc and "autoSize: true" in lwc and "attributionLogo: true" in lwc
+    # Sideways moves the chart; up and down still scroll the page on a phone.
+    assert "horzTouchDrag: true, vertTouchDrag: false" in lwc and "pressedMouseMove: true" in lwc
+    assert "handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true" in lwc
+    assert "fixLeftEdge: true" in lwc and "minBarSpacing: 0.1" in lwc
+    assert "subscribeCrosshairMove" in lwc and "subscribeVisibleLogicalRangeChange" in lwc and "scrollToRealTime()" in lwc
+    for kind in ("CandlestickSeries", "LineSeries", "AreaSeries", "HistogramSeries", "addCustomSeries(cxBandView(lwc)",
+                 "createSeriesMarkers", "PriceScaleMode.Logarithmic", "attachPrimitive(cxPaneName("):
+        assert kind in lwc, kind
+    cmp = _body("async function cxDrawCompare(", "/* The tabs that are a panel of their own")
+    assert "loadLightweightCharts()" in cmp and "lwc.createChart(box," in cmp and "loadECharts" not in cmp
+    assert "autoSize: true" in cmp and "attributionLogo: true" in cmp
+    # ECharts draws only the heatmap on the Crypto page now.
+    assert JS.count("ec.init(") == 1 and "CX.heat = ec.init(" in JS
+    # Every page that draws with the library carries its notice: the market page and the coin page; the lite page
+    # (a coin off the list, with no chart) does not.
+    coin = _body("function cxCoinHTML(", "function cxJumpHTML(")
+    assert "${cxFootHTML(d, true)}" in coin
+    lite = _body("function cxLiteHTML(", "function cxLiteWaitHTML(")
+    assert "cxFootHTML(CX.board || {})}" in lite
+    css = (ROOT / "web" / "css" / "crypto.css").read_text(encoding="utf-8")
+    assert ".cx-latest {" in css and ".cx-latest[hidden] { display: none; }" in css
+
+
+def test_the_range_aheads_band_fills_between_its_bounds_across_the_window():
+    """TradingView's library draws lines, areas down to the axis and candles, not a band between two lines; the range
+    ahead's band is a series of its own (cxBandView). It fills from the low bound forward and back along the high
+    one, over the points on screen and one past each edge (so the fill reaches the edge), in the band's own colour;
+    its prices are both bounds (the scale fits the whole cone) and a point missing a bound is empty."""
+    node = shutil.which("node")
+    if not node:
+        return
+    calls = r"""
+const view = cxBandView({ customSeriesDefaultOptions: { color: "#000" } });
+const bars = [0, 1, 2, 3, 4, 5].map((i) => ({ x: 10 * i, originalData: { time: i, lo: 100 - i, hi: 110 + i } }));
+view.update({ bars, visibleRange: { from: 2, to: 4 }, barSpacing: 10 }, { fill: "rgba(1, 2, 3, 0.5)" });
+const ops = [];
+const ctx = { beginPath: () => ops.push(["begin"]), moveTo: (x, y) => ops.push(["move", x, y]), lineTo: (x, y) => ops.push(["line", x, y]),
+  closePath: () => ops.push(["close"]), fill: () => ops.push(["fill", ctx.fillStyle]) };
+const target = { useBitmapCoordinateSpace: (fn) => fn({ context: ctx, horizontalPixelRatio: 2, verticalPixelRatio: 3 }) };
+view.renderer().draw(target, (price) => 1000 - price);
+process.stdout.write(JSON.stringify({ ops, built: view.priceValueBuilder({ lo: 5, hi: 9 }),
+  empty: [view.isWhitespace({ time: 1 }), view.isWhitespace({ time: 1, lo: 1 }), view.isWhitespace({ time: 1, lo: 1, hi: 2 })],
+  defaults: view.defaultOptions() }));
+"""
+    stubs = BROWSER_STUBS.replace("const loadLightweightCharts = async () => window.LightweightCharts || null;", "")
+    stubs = "const window = undefined, document = undefined;\n" + stubs
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "h.js"
+        f.write_text(stubs + JS + "\n;" + calls, encoding="utf-8")
+        out = subprocess.run([node, str(f)], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-2000:]
+    got = json.loads(out.stdout)
+    ops = got["ops"]
+    # Points 1 to 4: the window (2, 3) and one past each edge. Forward along the high bound, back along the low one.
+    want = ([["begin"], ["move", 20, (1000 - 111) * 3]] + [["line", 20 * i, (1000 - (110 + i)) * 3] for i in (2, 3, 4)]
+            + [["line", 20 * i, (1000 - (100 - i)) * 3] for i in (4, 3, 2, 1)] + [["close"], ["fill", "rgba(1, 2, 3, 0.5)"]])
+    assert ops == want, ops
+    assert got["built"] == [5, 9, 9] and got["empty"] == [True, True, False]
+    assert got["defaults"]["color"] == "#000" and got["defaults"]["fill"].startswith("rgba(")
+
+
+BROWSER_STUBS = r"""
+const state = { view: "crypto", cryptoCoin: "", quiet: true };
+const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const escapeAttr = escapeHtml;
+const icon = (name) => `<i data-icon="${name}"></i>`;
+const memberLockHTML = (title, body) => `<div class="member-lock"><b>${escapeHtml(title)}</b><p>${escapeHtml(body)}</p></div>`;
+const pct = (x) => `${(x * 100).toFixed(1)}%`;
+const safeHref = (u) => u;
+const boardFetch = async () => ({ ok: false, status: 503 });
+const paidFetch = boardFetch;
+const fetchJSON = async () => ({ data: null });                   // the members' file, not served here
+const loadLightweightCharts = async () => window.LightweightCharts || null;
+"""
+
+
+def test_in_a_browser_the_coin_chart_drags_back_comes_back_and_keeps_its_window():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    end = 1797379200                                                  # 16 December 2026, a Wednesday
+    monday = end - 2 * DAY
+    closes = [20000 + 40 * k + (900 if k % 9 == 0 else 0) for k in range(730)]
+    daily = [[end - (729 - k) * DAY, c - 50, c + 300, c - 300, c, 1000 + k] for k, c in enumerate(closes)]
+    weekly = [[monday - (299 - k) * 7 * DAY, 0, 0, 0, 0, 7000] for k in range(300)]
+    for k, w in enumerate(weekly):
+        c = 300 * (1.02 ** k)
+        w[1:5] = [c * 0.98, c * 1.05, c * 0.95, c]
+    weekly[40][3] = 0.06                                              # a flash crash's wick, as Coinbase's April 2017
+    coin = {"id": "bitcoin", "sym": "BTC", "name": "Bitcoin", "kind": "coin", "price": closes[-1], "chart": True,
+            "rank": 1, "chg_24h": 1.0, "chg_7d": 2.0, "spark": [1, 2, 3]}
+    doc = {"daily": daily, "weekly": weekly, "ohlc": True, "source": "Coinbase",
+           "spark7": [closes[-1] + (i % 5) * 10 for i in range(169)], "spark_end": end + 15 * 3600}
+    board = {"coins": [coin], "updated": end + 15 * 3600, "categories": [], "news": []}
+    css = lambda n: (ROOT / "web" / "css" / n).read_text(encoding="utf-8")   # noqa: E731
+    html = (f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
+            f"<style>{css('styles.css')}</style><style>{css('crypto.css')}</style>"
+            f"<style>html {{ scroll-behavior: auto !important; }}</style></head><body>"
+            f"<div style='margin:0 16px'><div id='crypto-body'></div></div></body></html>")
+    ranges = "() => { const r = window.__cx.CX.chart.timeScale().getVisibleLogicalRange(); return [r.from, r.to]; }"
+    readout = "() => document.querySelector('[data-cx-readout]').textContent.replace(/\\s+/g, ' ').trim()"
+    with sync_playwright() as pw:
+        kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage"]}
+        if os.path.exists("/opt/pw-browsers/chromium"):
+            kw["executable_path"] = "/opt/pw-browsers/chromium"
+        browser = pw.chromium.launch(**kw)
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.set_content(html)
+            page.add_script_tag(content=(ROOT / "web/vendor/lightweight-charts.standalone.production.js").read_text(encoding="utf-8"))
+            page.add_script_tag(content=BROWSER_STUBS + JS + "\n;window.__cx = { CX, cxCoinHTML, cxWireCoin, cxLoadCoin };")
+            got = page.evaluate("""async ([board, doc]) => {
+              const { CX, cxCoinHTML, cxWireCoin, cxLoadCoin } = window.__cx;
+              CX.board = board;
+              CX.file.bitcoin = { at: Date.now(), doc };
+              const c = board.coins[0];
+              state.cryptoCoin = c.id;
+              CX.ind = { ma: true, vol: true, rsi: true, macd: false, bb: true };
+              CX.range = "3M"; CX.interval = "D"; CX.quote = "USD"; CX.log = false; CX.win = null;
+              const host = document.getElementById("crypto-body");
+              host.innerHTML = cxCoinHTML(board, c);
+              cxWireCoin(host, board, c);
+              await cxLoadCoin(host, c);
+              await new Promise((r) => setTimeout(r, 500));
+              const logo = host.querySelector("[data-cx-chart] #tv-attr-logo");
+              return { canvases: host.querySelectorAll("[data-cx-chart] canvas").length, panes: CX.chart.panes().length,
+                       logo: logo ? logo.href : "", foot: host.querySelector(".cx-foot").textContent,
+                       latest: host.querySelector(".cx-latest").hidden, win: CX.win };
+            }""", [board, doc])
+            assert got["canvases"] >= 3 and got["panes"] == 3, got
+            assert got["logo"].startswith("https://www.tradingview.com/"), got["logo"]
+            assert "Charts by TradingView Lightweight Charts™" in got["foot"]
+            assert got["latest"] is True and got["win"]["a"] == daily[640][0] and got["win"]["b"] == daily[729][0], got
+            first = page.evaluate(ranges)
+            assert abs(first[0] - 639.5) < 0.01 and abs(first[1] - 729.5) < 0.01, first    # three months, to the end
+            rest = page.evaluate(readout)
+            assert rest.startswith("Dec 16, 2026 O"), rest
+            chart = page.locator("[data-cx-chart]")
+            chart.scroll_into_view_if_needed()
+            bb = chart.bounding_box()
+            # The crosshair: the readout reads the candle under it.
+            page.mouse.move(bb["x"] + bb["width"] * 0.3, bb["y"] + 60)
+            page.wait_for_timeout(200)
+            hover = page.evaluate(readout)
+            assert hover != rest and not hover.startswith("Dec 16, 2026"), hover
+            # Dragged to the right: back in time, and the way back to the latest candle shows.
+            bb = chart.bounding_box()
+            page.mouse.down()
+            for k in range(1, 15):
+                page.mouse.move(bb["x"] + bb["width"] * (0.3 + 0.04 * k), bb["y"] + 60)
+                page.wait_for_timeout(15)
+            page.mouse.up()
+            page.wait_for_timeout(300)
+            back = page.evaluate(ranges)
+            win = page.evaluate("() => window.__cx.CX.win")
+            assert back[1] < first[1] - 10 and win["b"] < daily[729][0], (back, win)
+            assert page.evaluate("() => document.querySelector('.cx-latest').hidden") is False
+            # An indicator switched on redraws the same stretch.
+            page.click('[data-cx-ind="hma"]')
+            page.wait_for_timeout(500)
+            assert page.evaluate("() => window.__cx.CX.win") == win
+            again = page.evaluate(ranges)
+            assert abs(again[0] - back[0]) < 1.01 and abs(again[1] - back[1]) < 1.01, (again, back)
+            # Back to the latest candle.
+            page.click(".cx-latest")
+            page.wait_for_timeout(1300)
+            now = page.evaluate(ranges)
+            assert now[1] >= 729 and page.evaluate("() => document.querySelector('.cx-latest').hidden") is True, now
+            # Log, then ALL: the weekly history, every week on screen at once on a phone; the scale fits the closes,
+            # not the $0.06 wick (nothing under a third of the lowest close).
+            page.click('[data-cx-log="1"]')
+            page.wait_for_timeout(400)
+            page.click('[data-cx-range="ALL"]')
+            page.wait_for_timeout(700)
+            weekly_on = page.evaluate("""() => { const CX = window.__cx.CX, r = CX.chart.timeScale().getVisibleLogicalRange();
+              const ps = CX.chart.priceScale("right", 0), shown = ps.getVisibleRange();
+              return { interval: CX.interval, from: r.from, to: r.to, mode: ps.options().mode, low: shown.from,
+                       high: shown.to }; }""")
+            assert weekly_on["interval"] == "W" and weekly_on["mode"] == 1, weekly_on
+            assert weekly_on["from"] <= 0 and weekly_on["to"] >= 299, weekly_on
+            # The lowest close is $300, so nothing pulls the scale under $100; the margin under it is a few dollars,
+            # and the wick runs off the foot of the pane instead of taking the scale down to cents.
+            assert 50 < weekly_on["low"] < 300 and weekly_on["high"] > 100000, weekly_on
+            # 1D: the hourly line, on the reader's clock, no candles in the readout.
+            page.click('[data-cx-interval="D"]')
+            page.wait_for_timeout(400)
+            page.click('[data-cx-range="1D"]')
+            page.wait_for_timeout(600)
+            hourly = page.evaluate("""() => ({ panes: window.__cx.CX.chart.panes().length,
+              ro: document.querySelector('[data-cx-readout]').textContent.trim() })""")
+            assert hourly == {"panes": 1, "ro": ""}, hourly
+        finally:
+            browser.close()
+    assert not errors, errors
+
+
+if __name__ == "__main__":
+    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
+    for t in tests:
+        t()
+        print(f"  ok  {t.__name__}")
+    print(f"\n{len(tests)} tests passed.")
