@@ -27,6 +27,7 @@ os.environ.setdefault("QB_MODELS_DIR", tempfile.mkdtemp())
 os.environ.setdefault("QB_FEEDSTATE_DIR", tempfile.mkdtemp())
 
 from engine import ledger, parlayledger, parlays                        # noqa: E402
+from engine import sgpx as sgpx_mod                                     # noqa: E402
 
 THREE = "game_three"
 
@@ -186,8 +187,15 @@ def test_an_sgpx_tickets_legs_of_one_game_take_that_games_cut():
     # A day's ticket, three legs of three games: no piece to cut.
     sgpx("SGPX day LAK@DET, SEA@NSH, TBL@PIT", "won", 3.6,
          [("LAK", -200, "won"), ("SEA", -200, "won"), ("TBL", -150, "won")])
-    # A club in none of the ticket's games stands alone; with the leg beside it, no pair.
+    # A club in none of the ticket's games cannot be placed, but three legs over two games hold one pair whatever
+    # the clubs say (two legs at most from one game): the label's count decides (16 December, later).
     sgpx("SGPX NYI@UTA, WSH@DAL", "won", 3.6, [("XYZ", -200, "won"), ("WSH", -200, "won"), ("UTA", -150, "won")])
+    # Three legs over three games, one of them unplaced: no pair.
+    sgpx("SGPX NYI@UTA, WSH@DAL, LAK@DET", "won", 3.6, [("", -200, "won"), ("WSH", -200, "won"), ("UTA", -150, "won")])
+    # Four legs over three games (one pair), one unplaced and one void: the three that stood may hold the pair or
+    # not, so the smallest cut takes none and the largest takes it.
+    sgpx("SGPX NYI@UTA, WSH@DAL, LAK@DET", "won", 3.6,
+         [("", -200, "won"), ("WSH", -200, "void"), ("UTA", -150, "won"), ("LAK", -200, "won")])
     conn.commit()
     rows = conn.execute("SELECT * FROM parlays ORDER BY id").fetchall()
     legs = conn.execute("SELECT parlay_id, team, odds, status, book FROM parlay_legs ORDER BY parlay_id, leg_no"
@@ -199,9 +207,18 @@ def test_an_sgpx_tickets_legs_of_one_game_take_that_games_cut():
     assert one["after_worst"] == round(3.75 * (1 - worst2) - 1.0, 2), one
     # Not on offer at its take price of 3.7: 3.75 less the pair's smallest cut is 3.6.
     assert parlayledger.at_book(rows[:1], legs, same_game=False)["playable"]["graded"] == 0
-    for t in rows[1:]:
+    for t in (rows[1], rows[3]):
         b = parlayledger.at_book([t], legs, same_game=False)["all"]
         assert b["after_cut"] == b["after_worst"] == b["at_legs"] == 2.75, (t["grade"], b)
+    counted = parlayledger.at_book([rows[2]], legs, same_game=False)["all"]
+    assert (counted["at_legs"], counted["after_cut"], counted["after_worst"]) == (
+        2.75, one["after_cut"], one["after_worst"]), counted
+    voided = parlayledger.at_book([rows[4]], legs, same_game=False)["all"]
+    assert (voided["at_legs"], voided["after_cut"], voided["after_worst"]) == (
+        2.75, 2.75, round(3.75 * (1 - worst2) - 1.0, 2)), voided
+    # The count rests on the builder's own limit: two legs at most from one game.
+    assert parlayledger._SGPX_MOST_A_GAME == sgpx_mod.MAX_PER_GAME
+    assert parlayledger._label_games("SGPX day LAK@DET, SEA@NSH") == ["LAK@DET", "SEA@NSH"]
     assert parlayledger._leg_game("SGPX day LAK@DET, SEA@NSH", "nsh") == "SEA@NSH"
     assert parlayledger._leg_game("WSH@DAL", "DAL") == "WSH@DAL"
     assert parlayledger._leg_game("SGPX NYI@UTA, WSH@DAL", "") is None

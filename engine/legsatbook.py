@@ -180,8 +180,8 @@ def priced(tickets: list, legs: list, same_game: bool) -> list:
     """[(ticket, {"at_legs", "after_cut", "after_worst", "as_registered", "at_take", "mixed"})] for each ticket a
     price can be put on, each at the record's own arithmetic (parlayledger.at_book, one ticket at a time):
     ``after_cut`` after the smallest same-game cut, ``after_worst`` after the largest, ``as_registered`` as the BAR
-    was registered on 15 December (the smallest cut, and none on the SGPX: its legs read with no club, each its own
-    piece), ``mixed`` 1 where its legs' quotes name more than one book."""
+    was registered on 15 December (the smallest cut, and none on the SGPX: the ticket read with no games and its legs
+    with no club, each leg its own piece), ``mixed`` 1 where its legs' quotes name more than one book."""
     from .parlayledger import at_book
     legs_of: dict = {}
     for leg in legs:
@@ -192,8 +192,8 @@ def priced(tickets: list, legs: list, same_game: bool) -> list:
         got = at_book([t], mine, same_game)
         if got:
             a = got["all"]
-            reg = a["after_cut"] if same_game else at_book([t], [dict(leg, team=None) for leg in mine],
-                                                           same_game)["all"]["after_cut"]
+            bare = [dict(leg, team=None) for leg in mine]
+            reg = a["after_cut"] if same_game else at_book([dict(t, grade=None)], bare, same_game)["all"]["after_cut"]
             out.append((t, {"at_legs": a["at_legs"], "after_cut": a["after_cut"], "after_worst": a["after_worst"],
                             "as_registered": reg, "at_take": a["at_take"], "mixed": got["mixed_books"]}))
     return out

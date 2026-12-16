@@ -1011,6 +1011,15 @@ def _col(row, name: str):
 
 #: The head of an SGPX ticket's games (engine/sgpx): "SGPX NYI@UTA, WSH@DAL", or "SGPX day ..." for a day's.
 _SGPX_HEAD = re.compile(r"^\s*SGPX(?:\s+day)?\s+", re.I)
+#: The most legs the SGPX builder puts on a ticket from one game (engine/sgpx.MAX_PER_GAME, held equal by
+#: tests/test_the_parlay_record_reads_the_tickets_at_the_books_prices.py): with two, a ticket of n legs over g games
+#: holds n - g pairs, whatever its legs' clubs say.
+_SGPX_MOST_A_GAME = 2
+
+
+def _label_games(label) -> list:
+    """The games an SGPX ticket's ``label`` names, in order ("SGPX NYI@UTA, WSH@DAL": ["NYI@UTA", "WSH@DAL"])."""
+    return [g.strip() for g in _SGPX_HEAD.sub("", str(label or "")).split(",") if "@" in g]
 
 
 def _leg_game(label, team) -> str | None:
@@ -1052,14 +1061,16 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
     the ticket's games, by each leg's club (`_leg_game`), cut at either end of the band as a same-game parlay of that
     many legs, where the record read every SGPX ticket at its product (69 of the 223 newest SGPX tickets held two
     legs of one game); a leg whose game is not known stands alone. A ticket is ``playable`` where its product, less
-    its pieces' smallest cuts, reaches the take price.
+    its pieces' smallest cuts, reaches the take price. (16 December, later: a leg whose game is not known no longer
+    stands alone where the label can count the pairs, n legs over g games being n - g of them; see `_label_games`.)
 
     THE BAND AND THE BOOKS (16 December 2026). ``after_cut`` is the smallest cut a book takes (BEST_CASE_SGP_TAX: 4%
     on two legs, 12% on three); each cell now carries ``after_worst`` beside it, the same tickets at the largest
     (WORST_CASE_SGP_TAX: 15% and 30%), so what the tickets paid reads as a band and not as the best case alone (on
-    the SGPX no cut at either end, as above). And each leg's quote is its own book's: a ticket whose legs name more
-    than one book (``mixed_books``) was never on offer at that product anywhere, since one book prices the whole
-    ticket, so its ``at_legs`` is the shopped best and no book's price."""
+    the SGPX no cut at either end, as above; since 16 December, later, its legs of one game are cut at both ends,
+    and the words "no cut" here are the morning's). And each leg's quote is its own book's: a ticket whose legs
+    name more than one book (``mixed_books``) was never on offer at that product anywhere, since one book prices the
+    whole ticket, so its ``at_legs`` is the shopped best and no book's price."""
     mine: dict = {}
     for l in legs:
         mine.setdefault(l["parlay_id"], []).append(l)
@@ -1082,6 +1093,7 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
         mixed += len({str(_col(l, "book") or "").strip().lower() for l in ls} - {""}) > 1
         # The pieces a book cuts as same-game parlays: a game's ticket is one; an SGPX ticket's legs of one game
         # are one each (`_leg_game`), and a leg whose game is not known stands alone.
+        named = 0
         if same_game:
             pieces = [range(len(ls))]
         else:
@@ -1089,9 +1101,20 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
             for i, l in enumerate(ls):
                 games.setdefault(_leg_game(_col(t, "grade"), _col(l, "team")) or i, []).append(i)
             pieces = list(games.values())
+            # A leg its club cannot place (no club, or one the label does not name): the label still says how many of
+            # the ticket's legs share a game, n legs over g games being n - g pairs (_SGPX_MOST_A_GAME), so the count
+            # decides and not the clubs. Where a leg voided it is not known which pair it left: the smallest cut takes
+            # the fewest pairs the legs that stood can hold, the largest the most.
+            if any(isinstance(k, int) for k in games):
+                g = len(_label_games(_col(t, "grade")))
+                named = g if g and g <= len(ls) <= _SGPX_MOST_A_GAME * g else 0
 
         def kept(among, worst: bool = False) -> float:
             """What a book pays of the legs' product: each piece less its same-game cut on its legs among ``among``."""
+            if named:
+                n = sum(1 for i in range(len(ls)) if i in among)
+                pairs = min(len(ls) - named, n // 2) if worst else max(0, n - named)
+                return (1.0 - _sgp_cut(2, worst=worst)) ** pairs
             return math.prod(1.0 - _sgp_cut(sum(1 for i in p if i in among), worst=worst) for p in pieces)
 
         posted_kept = kept(range(len(ls)))
