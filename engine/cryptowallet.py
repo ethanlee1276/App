@@ -20,10 +20,21 @@ WHERE IT READS (public explorers, by the server, so the page itself still talks 
             wrapped SOL are named by their mints, any other token by its mint, unpriced.
 
 PRIVACY: the address is held in memory CACHE_S seconds (a refresh costs the explorers nothing) and never written
-down; the server's error log names the chain, never the address. ONE BUDGET FOR THE BOX: UPSTREAM_PER_MIN calls a
-minute across every reader (an EVM address costs two a network), so a script walking addresses cannot make the box
-hammer the explorers: past it, Busy. Other people's strings (token names and symbols) are trimmed and stripped of
-control characters here, and escaped again where the page draws them. Standard library only.
+down; the server's error log names the chain, never the address. ONE BUDGET FOR EACH EXPLORER: UPSTREAM_PER_MIN calls
+a minute to each explorer across every reader (an EVM address costs two on each network's), so a script walking
+addresses cannot make the box hammer the explorers: past it, Busy. Other people's strings (token names and symbols)
+are trimmed and stripped of control characters here, and escaped again where the page draws them. Standard library
+only.
+
+WHAT ONE READER CAN DO TO THE OTHERS (16 December 2026). The budget was one for the whole box, 60 calls a minute, and
+an EVM read costs ten of them, so six EVM reads in a minute (half one member's rate limit, or one member's Watchlist
+of six EVM wallets refreshing) left every other reader Busy, a one-call Bitcoin read included. Now each explorer has
+its own minute (a Bitcoin read never waits on Blockscout), and one reader may hold at most 1/SHARE of any explorer's
+minute. An answer is kept for the reader who asked, not for everybody: a shared answer told a second reader, by its
+`as_of` and by how fast it came, that somebody else had read that address in the last two minutes. An answer is
+dropped CACHE_S after it was read, asked for again or not (it used to stay until 400 more addresses came). And an
+explorer's answer may run to MAX_BODY bytes and no more: an address sprayed with tens of thousands of airdropped
+tokens would otherwise be held whole in memory, five networks at once, on the box that serves the whole site.
 """
 from __future__ import annotations
 
@@ -35,10 +46,12 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-UPSTREAM_PER_MIN = 60          # explorer calls a minute, every reader together
-CACHE_S = 120                  # an answer is kept this long, in memory only
-CACHE_MAX = 400                # addresses kept at once
+UPSTREAM_PER_MIN = 60          # calls a minute to any one explorer, every reader together
+SHARE = 2                      # one reader may hold at most 1/SHARE of an explorer's minute
+CACHE_S = 120                  # an answer is kept this long, in memory only, for the reader who asked
+CACHE_MAX = 400                # answers kept at once
 TIMEOUT = 10                   # seconds a call may take
+MAX_BODY = 2_000_000           # bytes an explorer's answer may run to; a longer one is refused before it is parsed
 TOKENS_MAX = 60                # tokens a network lists, the valued ones first
 USER_AGENT = "qellys-book/0.1 (wallet read)"
 
@@ -68,7 +81,7 @@ class Busy(Exception):
 
 
 _lock = threading.Lock()
-_calls: list = []
+_calls: dict = {}                  # explorer host -> [(time, reader)], the last minute's calls
 _cache: dict = {}
 
 
@@ -92,25 +105,57 @@ def _norm(address: str, chain: str) -> str:
     return a.lower() if chain == "evm" or a.lower().startswith("bc1") else a
 
 
-def _spend(n: int, now: float | None = None) -> None:
-    """Take `n` calls from the shared minute's budget, or raise Busy (taking none) when they do not fit."""
+def _cost(chain: str) -> dict:
+    """The calls one read of `chain` makes, by the explorer that answers them."""
+    if chain == "btc":
+        return {urllib.parse.urlsplit(MEMPOOL).hostname: 1}
+    if chain == "evm":
+        return {host: 2 for _, host, *_ in EVM_NETS}
+    return {urllib.parse.urlsplit(SOLANA_RPC).hostname: 1 + len(SOL_PROGRAMS)}
+
+
+def _spend(cost: dict, now: float | None = None, reader=None) -> None:
+    """Take each explorer's calls from that explorer's minute, all of them or none: Busy (taking none) when one will
+    not fit, or when it would leave this reader holding more than 1/SHARE of an explorer's minute."""
     now = time.time() if now is None else now
     with _lock:
-        while _calls and now - _calls[0] >= 60:
-            _calls.pop(0)
-        if len(_calls) + n > UPSTREAM_PER_MIN:
-            raise Busy("the wallet budget is spent for this minute")
-        _calls.extend([now] * n)
+        for host in list(_calls):
+            _calls[host] = [c for c in _calls[host] if now - c[0] < 60]
+            if not _calls[host]:
+                del _calls[host]
+        for host, n in cost.items():
+            held = _calls.get(host, ())
+            if len(held) + n > UPSTREAM_PER_MIN:
+                raise Busy("the explorers' budget is spent for this minute")
+            if reader is not None and sum(1 for c in held if c[1] == reader) + n > UPSTREAM_PER_MIN // SHARE:
+                raise Busy("this reader's share of the explorers' minute is spent")
+        for host, n in cost.items():
+            _calls.setdefault(host, []).extend([(now, reader)] * n)
+
+
+def _capped(res, limit: int) -> bytes:
+    """An answer's body read a piece at a time, and refused (OSError) as soon as it runs past `limit` bytes."""
+    parts, size = [], 0
+    while True:
+        piece = res.read(min(65536, limit + 1 - size))
+        if not piece:
+            return b"".join(parts)
+        parts.append(piece)
+        size += len(piece)
+        if size > limit:
+            raise OSError("the explorer's answer is too large to read")
 
 
 def _wire(method: str, url: str, body=None):
-    """One call to an explorer: JSON in and out, a short timeout, a plain User-Agent, nothing cached on disk."""
+    """One call to an explorer: JSON in and out, a short timeout, a plain User-Agent, nothing cached on disk, and no
+    answer longer than MAX_BODY bytes."""
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(url, data=data, method=method,
                                  headers={"User-Agent": USER_AGENT, "Accept": "application/json",
                                           **({"Content-Type": "application/json"} if data else {})})
     with urllib.request.urlopen(req, timeout=TIMEOUT) as res:       # noqa: S310 — fixed https hosts only
-        return json.loads(res.read().decode("utf-8"))
+        raw = _capped(res, MAX_BODY)
+    return json.loads(raw.decode("utf-8"))
 
 
 def _clean(s, n: int = 40) -> str:
@@ -209,19 +254,22 @@ def _sol(address: str, fetch) -> tuple:
     return assets[:TOKENS_MAX + 1], missing
 
 
-def read(address: str, fetch=None, now: float | None = None) -> dict:
+def read(address: str, fetch=None, now: float | None = None, reader=None) -> dict:
     """The balances the chain shows for a public address (see the module's note). An answer is kept CACHE_S seconds
-    in memory; a fresh one spends the box's shared budget first (Busy when it will not fit). A chain that does not
-    answer at all is an error for the server to report; a network of several that does not answer is `missing`."""
+    in memory for `reader` (the server passes the member's account id) and dropped after that; a fresh one spends the
+    explorers' budgets first (Busy when it will not fit, or when it is past this reader's share). A chain that does
+    not answer at all is an error for the server to report; a network of several that does not answer is `missing`."""
     chain = detect(address)
     address = _norm(address, chain)
     now = time.time() if now is None else now
-    key = (chain, address)
+    key = (reader, chain, address)
     with _lock:
+        for k in [k for k, v in _cache.items() if now - v[0] >= CACHE_S]:
+            del _cache[k]                          # gone CACHE_S after it was read, asked for again or not
         hit = _cache.get(key)
-        if hit and now - hit[0] < CACHE_S:
+        if hit:
             return hit[1]
-    _spend({"btc": 1, "evm": 2 * len(EVM_NETS), "sol": 1 + len(SOL_PROGRAMS)}[chain], now)
+    _spend(_cost(chain), now, reader)
     fetch = fetch or _wire
     try:
         assets, missing = {"btc": _btc, "evm": _evm, "sol": _sol}[chain](address, fetch)

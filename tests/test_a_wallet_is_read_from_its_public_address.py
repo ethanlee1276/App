@@ -9,9 +9,10 @@ What is held here:
     others listed without one, other people's names cleaned of control characters; a network that does not answer
     is named as missing, and none answering is an outage; Solana's SOL and token accounts, summed by mint, the
     certain mints named and the rest unpriced;
-  * one budget for the box: a read that does not fit is Busy and asks nothing; an answer is kept two minutes, in
-    memory, for the same address however it was typed; an explorer's unreadable answer is an outage, not the
-    reader's mistake;
+  * a budget for each explorer: a read that does not fit is Busy and asks nothing, and one reader may hold at most
+    1/SHARE of any explorer's minute; an answer is kept two minutes, in memory, for the reader who asked, for the
+    same address however it was typed, and dropped when the two minutes are up; an explorer's unreadable answer is
+    an outage, not the reader's mistake, and one longer than MAX_BODY bytes is refused before it is read whole;
   * the door is members' only, its own rate bucket, says what went wrong, and logs the chain, never the address;
   * the address rides in a POST body and never in a URL: Caddy's access log and the server's journal both keep the
     request line, so no GET route reads one.
@@ -148,14 +149,14 @@ def test_one_budget_one_cache_and_an_unreadable_answer_is_an_outage():
     saved = W.UPSTREAM_PER_MIN
     try:
         _fresh()
-        W.UPSTREAM_PER_MIN = 2 * len(W.EVM_NETS) - 1                   # an EVM read will not fit
+        W.UPSTREAM_PER_MIN = 1                                         # two calls on each network will not fit
         try:
             W.read(EVM, fetch=fetch, now=5000)
         except W.Busy:
             pass
         else:
             raise AssertionError("over budget and it read anyway")
-        assert len(calls) == 2 and W._calls == []                      # nothing asked, nothing spent
+        assert len(calls) == 2 and not W._calls                        # nothing asked, nothing spent
     finally:
         W.UPSTREAM_PER_MIN = saved
     _fresh()
@@ -195,20 +196,23 @@ def test_the_door_is_members_only_and_logs_no_address():
 
     reads = []
     saved = (W.read, server._acct, server._seclog)
-    W.read = lambda address, fetch=None, now=None: reads.append(address) or {"chain": "evm", "assets": []}
+    W.read = lambda address, fetch=None, now=None, reader=None: reads.append((address, reader)) or {"chain": "evm",
+                                                                                                  "assets": []}
     server._acct = lambda: types.SimpleNamespace(connect=lambda: types.SimpleNamespace(close=lambda: None))
     server._seclog = lambda *a, **k: logged.append((a, k))
     try:
         H(None, False)._crypto_wallet({"address": EVM})
-        H({"id": 1}, False)._crypto_wallet({"address": EVM})
+        H({"id": 1, "email": "member@example.test"}, False)._crypto_wallet({"address": EVM})
         assert [c for c, _ in sent] == [401, 402] and all(b["locked"] for _, b in sent) and reads == []
         sent.clear()
         H({"id": 1}, True)._crypto_wallet({"address": EVM})
-        assert sent == [(200, {"chain": "evm", "assets": []})] and reads == [EVM]
+        # The engine is told who is reading by the account's id (its copy and its share are that member's), never
+        # by the email.
+        assert sent == [(200, {"chain": "evm", "assets": []})] and reads == [(EVM, 1)]
         for exc, code in ((W.Busy("x"), 503), (ValueError("not an address"), 400), (OSError("down"), 502)):
             sent.clear()
 
-            def boom(address, fetch=None, now=None, exc=exc):
+            def boom(address, fetch=None, now=None, reader=None, exc=exc):
                 raise exc
             W.read = boom
             H({"id": 1}, True)._crypto_wallet({"address": EVM})
@@ -263,3 +267,127 @@ if __name__ == "__main__":
         fn()
         print("  ok ", fn.__name__)
     print(f"\n{len(tests)} tests passed.")
+
+
+# --- 16 December 2026: what one reader can do to the others, and to the box ------------------------------------------
+
+def _quiet_fetch(calls):
+    def fetch(method, url, body):
+        calls.append(url)
+        if "mempool.space" in url:
+            return {"chain_stats": {"funded_txo_sum": 5, "spent_txo_sum": 0}, "mempool_stats": {}}
+        return [] if url.endswith("/token-balances") else {"coin_balance": "0"}
+    return fetch
+
+
+def test_each_explorer_has_its_own_minute_and_one_reader_holds_at_most_a_share():
+    """One budget for the whole box let six EVM reads (ten calls each) leave every other reader Busy, a one-call
+    Bitcoin read included. Each explorer now has its own minute, and one reader may hold at most 1/SHARE of any
+    explorer's."""
+    _fresh()
+    calls = []
+    fetch = _quiet_fetch(calls)
+    share = W.UPSTREAM_PER_MIN // W.SHARE // 2                      # EVM reads one reader may make in a minute
+    evm = ["0x" + format(k, "040x") for k in range(1, 2 * share + 3)]
+    for a in evm[:share]:
+        W.read(a, fetch=fetch, now=1000, reader="member-a")
+    try:
+        W.read(evm[share], fetch=fetch, now=1000, reader="member-a")
+    except W.Busy:
+        pass
+    else:
+        raise AssertionError("one reader took more than their share of an explorer's minute")
+    # Another member still reads their own share, and a Bitcoin read never waits on Blockscout.
+    for a in evm[share:2 * share]:
+        W.read(a, fetch=fetch, now=1001, reader="member-b")
+    assert W.read(BTC, fetch=fetch, now=1002, reader="member-c")["assets"][0]["amount"] > 0
+    # Each Blockscout's minute is full now: a third member's EVM read is Busy, and nothing is asked for it.
+    asked = len(calls)
+    try:
+        W.read(evm[-1], fetch=fetch, now=1003, reader="member-c")
+    except W.Busy:
+        pass
+    else:
+        raise AssertionError("past an explorer's minute and it read anyway")
+    assert len(calls) == asked
+    # A minute on, the first member reads again.
+    W.read(evm[share], fetch=fetch, now=1061, reader="member-a")
+    assert len(calls) == asked + 2 * len(W.EVM_NETS)
+
+
+def test_an_answer_is_kept_for_its_reader_only_and_dropped_on_time():
+    """A shared answer told a second reader, by its `as_of` and by how fast it came, that somebody else had read that
+    address in the last two minutes; and an answer stayed in memory until 400 more addresses came, whatever the
+    module said. Each reader now has their own copy, and a copy is gone CACHE_S after it was read."""
+    _fresh()
+    calls = []
+    fetch = _quiet_fetch(calls)
+    first = W.read(BTC, fetch=fetch, now=1000, reader=1)
+    assert W.read(BTC, fetch=fetch, now=1030, reader=1) is first and len(calls) == 1
+    other = W.read(BTC, fetch=fetch, now=1070, reader=2)
+    assert len(calls) == 2 and other["as_of"] == 1070                # their own read, not a sight of reader 1's
+    W.read(BTC_OLD, fetch=fetch, now=1000 + W.CACHE_S, reader=3)
+    assert sorted(k[0] for k in W._cache) == [2, 3]                  # reader 1's copy is gone at two minutes
+
+
+class _Res:
+    """A stand-in for an explorer's HTTP answer: read(n) as http.client gives it."""
+
+    def __init__(self, raw: bytes):
+        self.f = io.BytesIO(raw)
+
+    def read(self, n=-1):
+        return self.f.read(n)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def test_an_explorers_answer_past_the_cap_is_refused_unread():
+    """An address sprayed with tens of thousands of airdropped tokens: Blockscout lists every one in one answer, and
+    the whole of it was read and parsed, five networks at once, on the box that serves the whole site. An answer
+    past MAX_BODY bytes is now refused as it arrives, and that network is named as missing."""
+    import urllib.request
+    big = json.dumps([{"token": {"type": "ERC-20"}, "value": "1"}] * 2000).encode()      # valid JSON, ~70 KB
+    small = json.dumps({"ok": True}).encode()
+
+    def urlopen(req, timeout=None):
+        u = req.full_url
+        if u.endswith("/token-balances"):
+            return _Res(big if "base.blockscout.com" in u else b"[]")
+        if "example.test" in u:
+            return _Res(big if u.endswith("/big") else small)
+        return _Res(json.dumps({"coin_balance": str(10 ** 18)}).encode())
+    saved = (urllib.request.urlopen, getattr(W, "MAX_BODY", None))
+    urllib.request.urlopen = urlopen
+    try:
+        W.MAX_BODY = 10_000
+        assert W._wire("GET", "https://example.test/small") == {"ok": True}
+        try:
+            W._wire("GET", "https://example.test/big")
+        except OSError:
+            pass
+        else:
+            raise AssertionError("an answer past the cap was read whole")
+        W.MAX_BODY = len(small)                                       # exactly at the cap: read
+        assert W._wire("GET", "https://example.test/small") == {"ok": True}
+        W.MAX_BODY = len(small) - 1                                   # one byte past it: refused
+        try:
+            W._wire("GET", "https://example.test/small")
+        except OSError:
+            pass
+        else:
+            raise AssertionError("one byte past the cap was read")
+        W.MAX_BODY = 10_000
+        _fresh()
+        got = W.read(EVM, now=2000)
+        assert got["missing"] == ["base"], got["missing"]
+        assert sorted(a["net"] for a in got["assets"] if a["native"]) == ["arbitrum", "ethereum", "optimism", "polygon"]
+    finally:
+        urllib.request.urlopen = saved[0]
+        if saved[1] is not None:
+            W.MAX_BODY = saved[1]
+        _fresh()

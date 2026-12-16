@@ -257,7 +257,8 @@ RATE_GAME_ALL_PER_MIN = 300
 RATE_CRYPTO_PER_MIN = 20
 #: A member's wallet read (POST /api/crypto/wallet, engine/cryptowallet): an address pasted or shared by the
 #: reader's browser wallet, read from public explorers. A refresh of the Watchlist asks once a wallet; the engine keeps each
-#: answer two minutes and has its own budget for the whole box on top.
+#: answer two minutes for the member who asked, and has a budget for each explorer on top, of which one member may
+#: hold at most half.
 RATE_WALLET_PER_MIN = 12
 #: Auth is different: nobody legitimately signs in twenty times a minute.
 #: This sits ON TOP of the per-email throttle in `engine.accounts` — that
@@ -6086,7 +6087,9 @@ class Handler(BaseHTTPRequestHandler):
         from engine import cryptowallet as W
         address = str(body.get("address") or "")[:120]
         try:
-            body = W.read(address)
+            # The member's account id keys the engine's two-minute copy and its share of the explorers' minute
+            # (never the email: the id is all the engine needs to tell readers apart).
+            body = W.read(address, reader=who.get("id") if isinstance(who, dict) else None)
         except W.Busy:
             return self._send(503, b'{"error":"busy","retry_in":60}', ".json")
         except ValueError as exc:

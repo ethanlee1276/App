@@ -18,6 +18,13 @@ asked for twice costs CoinGecko once.
 
 Other people's strings — names, tickers, descriptions, links — are trimmed and checked here (links https only,
 descriptions as plain text) and escaped again where the page draws them. Standard library only.
+
+TWO HOLES CLOSED (16 December 2026). An id CoinGecko does not know spent a call every time it was asked, because a
+404 writes no copy: one member asking for the same made-up id eight times a minute held the whole box's budget, and
+the CoinGecko allowance behind it, every minute. CoinGecko's "no such coin" is now believed for NO_SUCH_TTL seconds,
+in memory, and asking again costs nothing. And a coin's `updated` said now even when the answer was a copy kept from
+hours or days before (the budget spent, or CoinGecko not answering): it is now the time of the copy itself, which is
+also where the page ends the coin's 7-day line.
 """
 
 from __future__ import annotations
@@ -40,6 +47,9 @@ from .sources.fetch import DataUnavailable, _cache_path, fetch_json
 UPSTREAM_PER_MIN = 8
 SEARCH_TTL = 3600
 COIN_TTL = 1800
+#: How long CoinGecko's own "no such coin" is believed, and how many such ids are remembered at once.
+NO_SUCH_TTL = 3600
+NO_SUCH_MAX = 5000
 #: A search: letters, digits, spaces, dots and hyphens, 2 to 40 of them.
 Q_RE = re.compile(r"[a-z0-9 .\-]{2,40}")
 #: A link a coin's page may carry: https, no spaces or quotes, a sane length.
@@ -56,6 +66,7 @@ class NoSuchCoin(Exception):
 
 
 _calls: list = []
+_no_such: dict = {}
 _lock = threading.Lock()
 
 
@@ -90,6 +101,15 @@ def _get(url: str, name: str, ttl: int, fetch=None):
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         raise Busy("the lookup budget is spent for this minute") from None
+
+
+def _copy_time(name: str, now: float) -> int:
+    """When the copy behind an answer was taken: the kept file's own time (a read from CoinGecko writes it; a last
+    copy keeps its age), never later than now; now when there is no file to ask."""
+    try:
+        return int(min(_cache_path(name).stat().st_mtime, now))
+    except OSError:
+        return int(now)
 
 
 def search(q: str, fetch=None) -> dict:
@@ -164,12 +184,21 @@ def coin(cid: str, fetch=None) -> dict:
     indicator board on closes, and the long view as far as a year allows."""
     if not C.ID_RE.fullmatch(str(cid or "")):
         raise ValueError("not a coin id")
+    now = time.time()
+    with _lock:
+        for k in [k for k, t in _no_such.items() if now - t >= NO_SUCH_TTL]:
+            del _no_such[k]
+        if cid in _no_such:
+            raise NoSuchCoin(cid)                  # CoinGecko said so within the hour: asking again costs nothing
     base = C.cg_base()
     try:
         info = _get(f"{base}/coins/{cid}?localization=false&tickers=false&market_data=true&community_data=false"
                     f"&developer_data=false&sparkline=true", f"cg_coin_{cid}.json", COIN_TTL, fetch)
     except DataUnavailable as exc:
         if getattr(exc, "status", None) == 404:
+            with _lock:
+                if len(_no_such) < NO_SUCH_MAX:
+                    _no_such[cid] = now
             raise NoSuchCoin(cid) from None        # CoinGecko's own "no such coin", not an outage
         raise
     if not isinstance(info, dict) or info.get("id") != cid:
@@ -184,7 +213,6 @@ def coin(cid: str, fetch=None) -> dict:
 
     img = (info.get("image") or {}).get("large") if isinstance(info.get("image"), dict) else None
     rows = C.parse_cg_daily(chart)
-    now = time.time()
     rows = [r for r in rows if r[0] < now - now % 86400]           # the days that are over
     price = usd("current_price")
     doc = {
@@ -203,7 +231,7 @@ def coin(cid: str, fetch=None) -> dict:
         "desc": _desc((info.get("description") or {}).get("en") if isinstance(info.get("description"), dict) else ""),
         "daily": [[r[0], None, None, None, R._round_price(r[4]), None if r[5] is None else round(r[5], 2)] for r in rows],
         "spark7": C._spark(((md.get("sparkline_7d") or {}).get("price")) if isinstance(md.get("sparkline_7d"), dict) else []),
-        "updated": int(now),
+        "updated": _copy_time(f"cg_coin_{cid}.json", now),
     }
     doc["weekly"] = [[w[0], None, None, None, R._round_price(w[4]), None if w[5] is None else round(w[5], 2)]
                      for w in Y.weekly_candles(rows)]

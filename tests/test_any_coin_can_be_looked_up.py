@@ -7,7 +7,8 @@ What is held here, offline, with CoinGecko's answers as fixtures:
     low), the indicator board on closes, every network it lives on with its contract address;
   * other people's strings are cleaned: a description is plain text, a link is https or nothing, a search is words;
   * one budget for the whole box: past it a lookup answers from its last copy, or says busy — never a guess;
-  * CoinGecko's own "no such coin" is a 404, not an outage;
+  * CoinGecko's own "no such coin" is a 404, not an outage, and is believed for an hour: asking again costs nothing;
+  * a coin's `updated` is the time of the copy it was drawn from, not the time it was asked for;
   * the doors are members' only (entitlement first, so a stranger cannot spend the box's CoinGecko allowance), and
     each failure has its own answer: 400 bad input, 404 no such coin, 503 busy, 502 CoinGecko silent.
 """
@@ -38,11 +39,13 @@ class _Cache:
         self.saved = F.CACHE_DIR
         F.CACHE_DIR = Path(self.tmp.name)
         L._calls.clear()
+        getattr(L, "_no_such", {}).clear()
         return self
 
     def __exit__(self, *exc):
         F.CACHE_DIR = self.saved
         L._calls.clear()
+        getattr(L, "_no_such", {}).clear()
         self.tmp.cleanup()
 
 
@@ -178,6 +181,45 @@ def test_coingeckos_own_no_such_coin_is_not_an_outage():
         except L.NoSuchCoin:
             pass
 
+
+def test_no_such_coin_is_believed_for_the_hour_and_costs_nothing_again():
+    """16 December 2026: a 404 writes no copy, so the same made-up id spent a call every time it was asked, and one
+    member asking eight times a minute held the whole box's CoinGecko budget every minute."""
+    with _Cache():
+        calls = []
+        f = _fetcher({"/coins/made-up-coin?": F.DataUnavailable("404", status=404)}, calls)
+        for _ in range(L.UPSTREAM_PER_MIN + 2):
+            try:
+                L.coin("made-up-coin", fetch=f)
+                raise AssertionError("a 404 is no such coin")
+            except L.NoSuchCoin:
+                pass
+        assert len(calls) == 1 and len(L._calls) == 1                 # one call, however often it is asked
+        # An hour on, CoinGecko is asked again (the id may have been listed since).
+        L._no_such["made-up-coin"] -= L.NO_SUCH_TTL
+        try:
+            L.coin("made-up-coin", fetch=f)
+        except L.NoSuchCoin:
+            pass
+        assert len(calls) == 2
+
+
+def test_a_last_copy_keeps_its_own_time():
+    """A coin's `updated` said now even when the page was drawn from a copy kept days before (the budget spent, or
+    CoinGecko silent), and the page ends the coin's 7-day line at `updated`. It is the copy's own time now."""
+    import os
+    with _Cache():
+        calls = []
+        f = _fetcher({"/coins/some-token?": _coin_answer(), "market_chart": _chart_answer()}, calls)
+        fresh = L.coin("some-token", fetch=f)
+        assert abs(fresh["updated"] - time.time()) < 5 and len(calls) == 2
+        stamp = int(time.time()) - 3 * DAY
+        for name in ("cg_coin_some-token.json", "cg_daily_some-token.json"):
+            os.utime(F.CACHE_DIR / name, (stamp, stamp))
+        L._calls[:] = [time.time()] * L.UPSTREAM_PER_MIN                 # the minute's budget is spent
+        old = L.coin("some-token", fetch=f)
+        assert len(calls) == 2 and old["price"] == fresh["price"]       # the last copy, and no call
+        assert old["updated"] == stamp, (old["updated"], stamp)
 
 def test_the_doors_are_members_only_and_say_what_went_wrong():
     import server
