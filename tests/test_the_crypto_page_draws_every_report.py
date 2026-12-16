@@ -467,8 +467,9 @@ def test_the_log_scale_fits_the_prices_and_not_a_bad_wick():
     scale nothing pulls it under a third of the lowest close held: measured on Bitcoin's weekly candles, Coinbase's
     week of 10 April 2017 has a low of $0.06 and the Bollinger lower line runs below zero after the 2017 run-up, and
     either squeezed nine years of candles into the top fifth. A line's points at zero or under are left out on a log
-    scale (kept on a plain one); RSI keeps 0 to 100 with its 70 and 30; the axis reads whole dollars from $1,000,
-    cents from $1, three figures under; a small coin's price moves by four figures, not to zero."""
+    scale (kept on a plain one); RSI keeps 0 to 100 with its 70 and 30; the axis reads whole dollars from $1,000, and
+    under that the decimals of the chart's own step (cents from $1); a small coin's price moves by four figures, not to
+    zero, and its axis reads them."""
     node = shutil.which("node")
     if not node:
         return
@@ -491,7 +492,7 @@ process.stdout.write(JSON.stringify({{
   log: logged.log, floor: logged.floor, plainLog: plain.log, plainFloor: plain.floor,
   rsi: [rsi.fixed, rsi.levels, rsi.pane, logged.panes.map((p) => p.id)],
   lowLogged: low(logged), lowPlain: low(plain), wick: logged.series[0].data[30],
-  ticks: [116851.44, 2.456, 0.000012345].map(cxTick),
+  ticks: [[116851.44, 0.01], [2.456, 0.01], [0.000012345, cxMinMove([0.00001234, 1])]].map(([v, step]) => cxTick(v, step)),
   minMove: [cxMinMove([42879, 50000]), cxMinMove([0.00001234, 1]), cxMinMove([])],
 }}));
 """
@@ -510,7 +511,7 @@ process.stdout.write(JSON.stringify({{
     kept = [a for a, b in zip(got["lowLogged"], got["lowPlain"]) if b is not None and b > 0]
     assert kept and all(a is not None for a in kept)                  # the positive points stay
     assert got["wick"][2] == 0.06                                     # the wick is still drawn: only the scale ignores it
-    assert got["ticks"] == ["116,851", "2.46", "0.0000123"], got["ticks"]
+    assert got["ticks"] == ["116,851", "2.46", "0.00001234"], got["ticks"]
     assert got["minMove"] == [0.01, 1e-08, 0.01], got["minMove"]
 
 
