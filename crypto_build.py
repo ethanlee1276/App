@@ -212,8 +212,11 @@ def _merge(old: list, new: list) -> list:
 
 def _same_coin(rows: list, other: list) -> bool:
     """Whether two runs of rows price the same coin: on the days both hold, the middle of the ratios of their closes
-    is within AGREE. Another coin of the same ticker can come within AGREE of a coin's price on a day; over the days
-    in common it does not. With no day in common, nothing sets them apart."""
+    is within AGREE. Callers pass days that are over: a day still being made is a price at the time it was fetched,
+    not a close. Another coin of the same ticker can come within AGREE of a coin's price on a day; over enough days in
+    common it does not, but with a day or two in common it can pass. One coin's closes from the two sources sit well
+    inside AGREE: 0.957 to 1.047 over 721 coin-days of the live board's 103 Coinbase coins (the review of 16 December
+    2026). With no day in common, nothing sets them apart."""
     theirs = {r[0]: r[4] for r in other if r[4]}
     ratios = sorted(r[4] / theirs[r[0]] for r in rows if r[4] and r[0] in theirs)
     if not ratios:
