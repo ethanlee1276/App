@@ -76,12 +76,16 @@ def _weekly(conn, season: int) -> dict:
         wk = r["period"]
         p = players.setdefault(r["player"], {"team": r["team"],
                                              "position": r["position"],
-                                             "weeks": {}, "_team_wk": ""})
+                                             "weeks": {}, "_team_wk": "", "clubs": {}})
         # HIS TEAM IS HIS LATEST GAME'S (2026-12-15). The rows come in no
         # order, so "the last row read" was any week's team, and a man traded
         # in October could be filed under the club he left.
         if r["team"] and str(wk) >= p["_team_wk"]:
             p["team"], p["_team_wk"] = r["team"], str(wk)
+        # And each week's club, so a week's share is of the club he played
+        # for that week (`usage_board`, 2026-12-16).
+        if r["team"]:
+            p["clubs"][wk] = r["team"]
         p["weeks"].setdefault(wk, {})[r["market"]] = float(r["value"])
         t = teams.setdefault((r["team"], wk), {})
         t[r["market"]] = t.get(r["market"], 0.0) + float(r["value"])
@@ -227,9 +231,16 @@ def usage_board(conn, season: int, limit: int = BOARD_LIMIT) -> list[dict]:
             continue
         share_key = "carries" if p["position"] == "RB" else "targets"
 
+        # EACH WEEK OVER THE CLUB HE PLAYED FOR THAT WEEK (2026-12-16). Every
+        # week was divided by his current club's totals, so a traded man's
+        # weeks for the club he left were over the wrong club's carries: the
+        # 2026-12-16 review found Kendre Miller's 20 New Orleans carries in
+        # Week 6 over Dallas's 15, a 133% week, and his 4-week share at 63.8%
+        # against a true 47.5%.
         def wk_share(wk):
             mine = p["weeks"][wk].get(share_key, 0.0)
-            team = data["teams"].get((p["team"], wk), {}).get(share_key, 0.0)
+            club = (p.get("clubs") or {}).get(wk) or p["team"]
+            team = data["teams"].get((club, wk), {}).get(share_key, 0.0)
             return _share(mine, team)
 
         shares = [s for s in (wk_share(w) for w in weeks) if s is not None]
