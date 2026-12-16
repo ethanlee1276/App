@@ -235,7 +235,9 @@ def _gecko_rows(held: dict, rows: list, now: float) -> list:
     if not old or not rows:
         return rows[-KEEP_DAYS:]
     if held.get("source") == "coinbase":
-        cut = _today(min(now, float(held.get("at") or now)))
+        # A file from before stores carried the time their candles were fetched (a6b90110, 16 December 2026) can end
+        # on a day as it stood then: its last day is left to the answer, not kept as that day's close for good.
+        cut = _today(min(now, float(held["at"]))) if held.get("at") else old[-1][0]
         kept = [r for r in old if r[0] < cut]
         if not _same_coin(kept, rows):
             return rows[-KEEP_DAYS:]

@@ -787,6 +787,22 @@ def test_a_coinbase_file_of_another_coins_candles_gives_way_to_the_coins_own_clo
     assert B._gecko_rows(held, answer, now) == own[:-1] + answer[-2:], "the coin's own candles stay"
 
 
+def test_a_coinbase_file_without_the_time_it_was_fetched_leaves_its_last_day_to_the_answer():
+    """A Coinbase file from before stores carried the time their candles were fetched (16 December 2026) can end on a
+    day as it stood when fetched, at 15:00, say. A CoinGecko answer keeps a Coinbase file's candles up to the day of
+    that time; with no time, every candle was kept, the unfinished one as that day's close for good (the CoinGecko
+    branch never puts a close over a candle). Its last day is now left to the answer."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    now = midnight + 14 * 3600
+    answer = [[midnight - (365 - k) * DAY, None, None, None, 1.0 + 0.02 * math.sin(k), 1e6] for k in range(366)]
+    candles = [[r[0], r[4], r[4] * 1.01, r[4] * 0.99, r[4] * 1.003, 70.0] for r in answer[:-20]]
+    candles[-1][4] = candles[-1][1] * 1.05                             # its last day as it stood at 15:00
+    old = {"source": "coinbase", "product": "OLD-USD", "rows": candles}
+    got = B._gecko_rows(old, answer, now)
+    assert got == candles[:-1] + answer[-21:], "its last day the answer's, and the days after"
+    assert B._gecko_rows(dict(old, at=candles[-1][0] + DAY + 3600), answer, now) == candles + answer[-20:]
+
+
 def test_a_coin_back_on_coinbase_keeps_the_candles_it_held():
     """A coin whose Coinbase market was missing from one day's list of markets is drawn from CoinGecko until it is
     back, and its file keeps its candles through those days (a CoinGecko answer keeps them). Back on Coinbase, the
