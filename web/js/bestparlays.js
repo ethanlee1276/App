@@ -52,6 +52,28 @@ let _bpBet = [];
 
 const bpPct = (x) => `${Math.round(100 * Number(x || 0))}%`;
 const bpOdds = (o) => { const n = Number(o); return Number.isFinite(n) && n ? (n > 0 ? `+${n}` : `${MINUS}${Math.abs(n)}`) : ""; };
+/* A POSTED LEG AT THE BOOK'S PRICE NOW (16 December 2026; the owner: "We will take the picks at the price we get them
+   then never remove the picks and just update the prices for the user"). A posted ticket is held as it posted while
+   the books move, so its legs read one price and the book another. The engine writes each leg's best price in the
+   latest pull at its own number and side (engine/gameparlays.price_legs: now_odds, now_book), and that is the price
+   shown, the one it went up at beside it; where the books have moved off its number, the leg says so under it and
+   keeps its own price. */
+function bpLegPriceHTML(l) {
+  const was = [bpOdds(l.odds), l.book || ""].filter(Boolean).join(" ");
+  if (l.now_listed !== true || l.now_odds == null) return `<span class="bp-leg-price">${escapeHtml(was)}</span>`;
+  const now = [bpOdds(l.now_odds), l.now_book || ""].filter(Boolean).join(" ");
+  return `<span class="bp-leg-price">${escapeHtml(now)}${was && was !== now
+    ? `<small class="bp-leg-was">posted ${escapeHtml(was)}</small>` : ""}</span>`;
+}
+function bpLegGoneHTML(l) {
+  if (l.now_listed !== false) return "";
+  // A scorer carries no number of his own (engine/gameparlays._SCORE_WORDS): "it".
+  const line = l.line == null || l.line === "" || ["anytime_td", "anytime_goal", "goals"].includes(String(l.market || ""))
+    ? " it" : ` ${Number(l.line)}`;
+  const near = Array.isArray(l.now_near) && l.now_near.length === 3
+    ? ` (the nearest number a book has is ${Number(l.now_near[0])}, ${l.now_near[1]} ${bpOdds(l.now_near[2])})` : "";
+  return `<span class="bp-leg-gone">No book in our latest pull lists${escapeHtml(line)} now${escapeHtml(near)}</span>`;
+}
 //: A leg as [who, what]: "Malik Nabers", "over 4.5 receptions" (or "to score a touchdown").
 function bpLegParts(l) {
   const m = String(l.market || "");
@@ -174,8 +196,8 @@ function bpCardHTML(row, n, kind, sport) {
       research != null ? `<span class="bp-research">Research ${research}</span>` : ""}${
       t.filled || t.stand_ins ? `<span class="bp-fill">A leg from beyond the report’s picks</span>` : ""}${bpMainsHTML(t)}</div>
     <ol class="bp-legs">${(t.legs || []).map((l) => `<li>
-      <span class="bp-leg-what">${bpLegWords(l)}</span>
-      <span class="bp-leg-price">${escapeHtml([bpOdds(l.odds), l.book || ""].filter(Boolean).join(" "))}</span>
+      <span class="bp-leg-what">${bpLegWords(l)}${bpLegGoneHTML(l)}</span>
+      ${bpLegPriceHTML(l)}
       <span class="bp-leg-p">${bpPct(l.p)}</span></li>`).join("")}</ol>
     <p class="bp-line">${t.take_words ? `Take it at <b>${escapeHtml(t.take_words)}</b> or better` : ""}${
       t.fair_words ? `${t.take_words ? " · " : ""}fair ${escapeHtml(t.fair_words)}` : ""}</p>
@@ -231,8 +253,8 @@ function bpSgpxCardHTML(row, n) {
     <ol class="bp-legs">${(t.legs || []).map((l) => `<li>
       <span class="bp-leg-what">${bpLegWords(l)}<span class="bp-leg-game">${escapeHtml(
         String(l.sgpx_game || "").replace("@", " at "))}${l.sgpx_early
-          ? ` · ${escapeHtml(l.sgpx_early_words || "picked before its inactives")}` : ""}</span></span>
-      <span class="bp-leg-price">${escapeHtml([bpOdds(l.odds), l.book || ""].filter(Boolean).join(" "))}</span>
+          ? ` · ${escapeHtml(l.sgpx_early_words || "picked before its inactives")}` : ""}</span>${bpLegGoneHTML(l)}</span>
+      ${bpLegPriceHTML(l)}
       <span class="bp-leg-p">${bpPct(l.p)}</span></li>`).join("")}</ol>
     <p class="bp-line">${t.take_words ? `Take it at <b>${escapeHtml(t.take_words)}</b> or better` : ""}${
       t.fair_words ? `${t.take_words ? " · " : ""}fair ${escapeHtml(t.fair_words)}` : ""}</p>

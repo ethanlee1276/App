@@ -185,6 +185,10 @@
 .gr-pick-grade.yellow { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
 .gr-pick-grade.red { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
 .gr-pick-gradewhy { margin: 2px 0 0; font-size: .84em; color: var(--text-mute); font-variant-numeric: tabular-nums; }
+/* A posted pick at the book's price now: the price it posted at, under the head; a number the books moved off, said
+   (js/report.js pickWas; engine/gamereport.price_card_now). */
+.gr-pick-was { margin: 2px 0 0; font-size: .84em; color: var(--text-mute); font-variant-numeric: tabular-nums; }
+.gr-pick-was.gone { color: var(--warn); }
 .gr-pick-num { margin: 4px 0 0; font-size: .9em; font-weight: 600; font-variant-numeric: tabular-nums; }
 .gr-pick-form { margin: 2px 0 0; font-size: .86em; color: var(--text-mute); font-variant-numeric: tabular-nums; }
 .gr-pick-kind { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--text-mute); }
@@ -231,6 +235,9 @@
 .gr-parlay-legs > li { cursor: pointer; }
 .gr-parlay-pick { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
 .gr-parlay-px { font-size: .86em; color: var(--text-mute); font-variant-numeric: tabular-nums; }
+/* A posted leg at the book's price now: the price it posted at beside it; a number the books moved off, under it. */
+.gr-parlay-was { font-size: .78em; color: var(--text-mute); font-variant-numeric: tabular-nums; }
+.gr-parlay-gone { margin: 2px 0 0; font-size: .84em; color: var(--warn); }
 /* An SGPX leg's game (engine/sgpx): each leg of a ticket across games says which game it is from. */
 .gr-parlay-game { font-size: .8em; color: var(--text-mute); white-space: nowrap; }
 .gr-parlay-p { font-size: .82em; font-weight: 600; color: var(--good); font-variant-numeric: tabular-nums; }

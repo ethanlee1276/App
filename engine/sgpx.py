@@ -333,12 +333,33 @@ def _books(result: dict, sport: str | None = None):
         return None, None, None
 
 
+def _now_off_under_way(tickets: list, board: dict | None) -> int:
+    """A kept slot shown through its games (step ACM keeps it on the board until they end): a leg whose game the
+    board says is under way says no price now (gameparlays.leg_under_way), since a book's price then is an in-game
+    one, never the price to take a posted pre-game pick at; its own price stands. Only legs priced now are read,
+    each a copy `_price_books` made, so the kept file is never written. Returns the legs cleared; never raises."""
+    from .gameparlays import NOW_KEYS, leg_under_way
+    n = 0
+    for t in tickets or []:
+        for leg in (t.get("legs") or []) if isinstance(t, dict) else []:
+            if isinstance(leg, dict) and any(k in leg for k in NOW_KEYS) and leg_under_way(leg, board):
+                for k in NOW_KEYS:
+                    leg.pop(k, None)
+                n += 1
+    return n
+
+
 def _price_books(tickets: list, books, sport: str | None = None) -> None:
     """Each chosen ticket's one book (gameparlays.one_book), where the quotes say, and FanDuel's and DraftKings' word
     on it (gameparlays.main_books, for the league: a pair one of them will not take is said with no quotes at all)."""
     index, carried, _rank = books or (None, None, None)
-    from .gameparlays import main_books, one_book
+    from .gameparlays import main_books, one_book, price_ticket
     for t in tickets:
+        # Each leg at the book's price now (gameparlays.price_ticket, 16 December 2026), on a copy of the leg: a kept
+        # ticket's legs are the kept file's, which keep the prices they went up at.
+        if isinstance(t, dict) and isinstance(t.get("legs"), list):
+            t["legs"] = [dict(leg) if isinstance(leg, dict) else leg for leg in t["legs"]]
+            price_ticket(t, index, carried)
         try:
             mains = main_books(t["legs"], index, carried, sport)
         except Exception:                                    # noqa: BLE001
@@ -531,6 +552,8 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
                         for t in e[k]:
                             t.pop("one_book", None)
                     _price_books(e[k], books, sp)
+                    # …and a leg whose game is under way says no price now (16 December 2026).
+                    _now_off_under_way(e[k], result)
             return e
         # THE DAY'S TICKETS (step ACM), first: they post with the day's first window.
         for d in days(ss):

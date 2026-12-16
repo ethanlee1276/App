@@ -37,10 +37,10 @@ or merged by the others.
 
 ## Entries
 
-### 2026-12-16, 18:40 UTC · Main chat (Pick of the Day) · live
+### 2026-12-16, 22:55 UTC · Main chat (Pick of the Day) · live
 
-- Commits: 164ad110, dfec5b7b, d75865ab, c0c6b265, 033ec101 and this entry, on top of bff93ec8 (this chat's push at 17:51Z,
-  entry below). Each has a test that fails on the code before it.
+- Commits: 164ad110, dfec5b7b, d75865ab, c0c6b265, 033ec101 and this entry, merged with the live tip e24c3172 (the
+  Fantasy & CFB chat's second push, entry below), on top of bff93ec8 (this chat's push at 17:51Z, further below). Each has a test that fails on the code before it.
 - What it is: the Likely Pick of the Day (S1, the audit's shadow book) is now every league's Pick of the Day but the
   fight card's, at the owner's word at 18:07Z ("Yeah switch too the likley picks and update any picks of the day too
   show those instead"), ahead of its registered 120-pick test, which still reads as description. Each league's pick
@@ -59,6 +59,31 @@ or merged by the others.
 - Other chats: seven game-line Pick of the Day tests now pin QB_LIKELY_POTD=off, since the
   path they hold is the fight card's and the fallback. launch.py's settle chore reads the test after the shadow book
   grades, opening both files read-only; homecheck.py's shadow read prints its lines; engine/shadowbook is unchanged.
+
+### 2026-12-16, evening UTC (second push) · Fantasy & CFB · live
+
+- Commits: a9176d08 (the box read grades our own chance, leaves football out and dates NFL weeks by their days),
+  a2797f7f (a posted ticket's legs at the books' price now), ad1ba149 (a posted report's picks at the price now), 2efafc0f
+  (the pages show it), bc70dfdb (value picks on, apart from the report's own picks), a merge of the live tip bff93ec8,
+  then this entry and two dated additions to docs/GAME_REPORTS_2026-12-16.md. Engine and page files changed, so the
+  site restarts.
+- What a user of the site sees:
+  - On a game report and the Parlays page, a posted pick or parlay leg shows the best price a book in our latest
+    pull offers at its own number now (FanDuel's or DraftKings' first), with the price it posted at beside it. Where
+    the books have moved off its number, it says so and names the nearest number a book has. Picks are never
+    removed, and the record grades each at the price it posted at. Once a game is under way its picks show the
+    posted price only (a book's price then is an in-game one).
+  - Each NFL and college football report shows up to two value picks under its picks: the game's Edge picks, near
+    even money. They are not report picks: not on Report Picks, not in the report book and in no count of a report's
+    picks, so the report's picks, its parlays, its tickets and their record are as they were (a test builds a whole
+    NFL report with them on and off). They stay in the Edge book. None goes against the report's read on its player.
+- For the owner on the box: nothing to set. If you ran 01h (`python3 -m engine.redlegs`) before this push reached
+  the box, run it again. To turn value picks off: `sudo ./deploy/setenv.sh QB_VALUE_PICK off`, then
+  `sudo systemctl restart qellys`.
+- Another chat's area: the game reports' card and parlays sections, web/js/report.js, web/js/bestparlays.js and
+  their CSS, engine/sgpx.py and engine/reportbets.py, which the Reports & crypto chat also works on; its branch had
+  not changed any of them when this was pushed. The merge with the main chat's Pick of the Day push kept its 01i line
+  as the newest in docs/RUN_NEXT.md, with this chat's corrected 01h line under it.
 
 ### 2026-12-16, evening UTC · Main chat (Pick of the Day) · live
 

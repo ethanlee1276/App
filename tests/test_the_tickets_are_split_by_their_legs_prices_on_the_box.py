@@ -27,17 +27,20 @@ from engine import ledger, parlayledger                                 # noqa: 
 from engine import redlegs as R                                         # noqa: E402
 
 
-def _ticket(conn, sport, date, game, source, status, take, legs, at_start=1):
-    """One journaled ticket, graded at ``take``: legs (odds, our chance when posted, status)."""
+def _ticket(conn, sport, date, game, source, status, take, legs, at_start=1, ts=None):
+    """One journaled ticket, graded at ``take``: legs (odds, the journal's final chance, status[, our own chance
+    before the correction and the book's cap, ``p_raw``])."""
     pnl = None if status == "open" else (round(take - 1.0, 4) if status == "won" else -1.0)
     n = conn.execute("SELECT COUNT(*) FROM parlays").fetchone()[0]
     cur = conn.execute(
-        "INSERT INTO parlays (sport, date, legs_key, parlay_type, n_legs, grade, source, assumed_dec, status, "
-        "pnl_units, at_start) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-        (sport, date, f"{game}|{n}", "same_game", len(legs), game, source, take, status, pnl, at_start))
-    for i, (odds, p, st) in enumerate(legs, 1):
-        conn.execute("INSERT INTO parlay_legs (parlay_id, leg_no, player, market, side, line, odds, p_final, status) "
-                     "VALUES (?,?,?,?,?,?,?,?,?)", (cur.lastrowid, i, f"P{n}-{i}", "sog", "OVER", 1.5, odds, p, st))
+        "INSERT INTO parlays (ts, sport, date, legs_key, parlay_type, n_legs, grade, source, assumed_dec, status, "
+        "pnl_units, at_start) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        (ts or f"{date}T12:00:00", sport, date, f"{game}|{n}", "same_game", len(legs), game, source, take, status,
+         pnl, at_start))
+    for i, (odds, p, st, *raw) in enumerate(legs, 1):
+        conn.execute("INSERT INTO parlay_legs (parlay_id, leg_no, player, market, side, line, odds, p_final, status, "
+                     "p_raw) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                     (cur.lastrowid, i, f"P{n}-{i}", "sog", "OVER", 1.5, odds, p, st, raw[0] if raw else None))
     return cur.lastrowid
 
 
@@ -165,7 +168,7 @@ def test_the_read_writes_nothing_and_says_what_it_found():
                   "NFL two-leg tickets each report carried at its game's start, graded: 0",
                   " by their Red-priced legs:", " by their legs priced past -180:",
                   "at the legs' prices by month: 2026-11 ",
-                  "NHL Edge picks on paper, graded, one unit each: 4"):
+                  "NHL Edge picks on paper, settled, one unit each: 4"):
         assert words in text, (words, text)
     try:
         R.open_ro(path).execute("DELETE FROM parlays")
@@ -175,6 +178,83 @@ def test_the_read_writes_nothing_and_says_what_it_found():
         raise AssertionError("the read's connection could write")
     with contextlib.redirect_stdout(io.StringIO()):
         assert R.main([os.path.join(tempfile.mkdtemp(), "none.db")]) == 1
+
+
+def test_red_is_our_own_number_where_the_journal_kept_it():
+    """The review of 16 December: a leg's journaled chance is held to the book's in football and the NBA
+    (gameparlays.book_capped) and corrected by the record in every league (engine/legfit), and graded on it nearly
+    every NBA leg read Red. The card graded our own number, which the journal keeps as ``p_raw``."""
+    capped = {"odds": -200, "p_final": 0.62, "p_raw": 0.70}    # needs 66.7%: ours Green, the book's cut Red
+    moved = {"odds": -250, "p_final": 0.7033, "p_raw": 0.66}   # needs 71.4%: ours Red, the corrected Yellow
+    assert R.own_chance(capped) == 0.70 and R.flagged([capped], "red") == 0
+    assert R.own_chance(moved) == 0.66 and R.flagged([moved], "red") == 1
+    assert R.own_chance({"odds": -200, "p_final": 0.62, "p_raw": None}) == 0.62, "none kept: the journal's"
+    path = _journal()
+    conn = ledger.connect(path)
+    _ticket(conn, "nba", "2026-12-10", "SAS@CLE", "game_three", "won", 3.5,
+            [(-200, 0.62, "won", 0.70), (-180, 0.60, "won", 0.68), (-150, 0.58, "won")])
+    conn.commit()
+    conn.close()
+    got = R.split(R.open_ro(path), "nba", "three", "red")
+    assert {b: c["tickets"] for b, c in got.items()} == {"none": 1}, got
+
+
+def test_football_has_no_red_split_and_the_nfls_weeks_are_read_by_their_day():
+    path = _journal()
+    conn = ledger.connect(path)
+    for date, ts, status in (("2026-W11", "2026-11-16T15:00:00", "won"), ("2026-W14", "2026-12-07T15:00:00", "lost"),
+                             ("2026-W15", "2026-12-14T15:00:00", "won")):
+        _ticket(conn, "nfl", date, f"G{date}", "game_three", status, 3.2,
+                [(-150, 0.62, status), (-160, 0.63, status), (-170, 0.64, status)], ts=ts)
+    conn.commit()
+    conn.close()
+    got = R.split(R.open_ro(path), "nfl", "three", "short")
+    assert list(got["none"]["months"]) == ["2026-11", "2026-12"], got["none"]["months"]
+    assert [c["tickets"] for c in got["none"]["months"].values()] == [1, 2]
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        assert R.main([path]) == 0
+    text = out.getvalue()
+    nfl = text[text.index("NFL three-leg"):text.index("NFL two-leg")]
+    assert " by their Red-priced legs: none, since NFL's numbers are tied to the books' prices" in nfl, nfl
+    assert "2026-W1" not in nfl and "at the legs' prices by month: 2026-11 " in nfl, nfl
+    nhl = text[text.index("NHL three-leg"):text.index("NHL two-leg")]
+    assert " by their Red-priced legs (our own chance: 0 of 15 legs carry it apart from the journal's final one):" \
+        in nhl, nhl
+    cfb = text[text.index("CFB three-leg"):text.index("CFB two-leg")]
+    assert "Red-priced legs: none" in cfb and " by their legs priced past -180:" in cfb, cfb
+
+
+def test_a_journal_path_with_a_hash_opens_read_only_and_creates_nothing():
+    src = _journal()
+    where = Path(tempfile.mkdtemp()) / "x#y?z%20"
+    where.mkdir()
+    path = where / "ledger.db"
+    path.write_bytes(Path(src).read_bytes())
+    before = sorted(p.name for p in where.parent.iterdir())
+    want = sqlite3.connect(src).execute("SELECT COUNT(*) FROM parlays").fetchone()[0]
+    conn = R.open_ro(path)
+    assert want > 0 and conn.execute("SELECT COUNT(*) FROM parlays").fetchone()[0] == want, "the file named is read"
+    try:
+        conn.execute("CREATE TABLE probe (x)")
+    except sqlite3.OperationalError:
+        pass
+    else:
+        raise AssertionError("the read's connection could write")
+    conn.close()
+    assert sorted(p.name for p in where.parent.iterdir()) == before, "no other file was opened or made"
+
+
+def test_the_paper_picks_are_said_green_to_red_one_pick_at_a_time():
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        assert R.main([_journal()]) == 0
+    text = out.getvalue()
+    tail = text[text.index("NHL Edge picks on paper"):].splitlines()
+    assert tail[0] == "NHL Edge picks on paper, settled, one unit each: 4", tail
+    assert [ln.split()[:2] for ln in tail[1:]] == [["props", "green"], ["props", "yellow"], ["props", "red"],
+                                                   ["game", "lines"]], tail
+    assert "    1 pick, " in tail[1] and " picks, " not in tail[1], tail[1]
 
 
 def test_the_box_command_waits_on_the_run_next_page():

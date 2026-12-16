@@ -14,11 +14,21 @@ What either did to the tickets the public record cannot say: it lists no ticket'
 (engine/parlayledger: parlays, parlay_legs), so this reads it, on the box. For hockey, the NBA, the NFL and college
 football, and each kind of game ticket made of player legs (three legs, two legs: gameparlays.SOURCES), the graded
 tickets each report carried at its game's start (parlayledger AT_START), split twice: by how many of their legs were
-Red when posted (the leg's chance as journaled, `p_final`, against its own price), and by how many were priced past
-SHORT_PRICE. Each group: how many, how many won, the units at our take price, at the legs' prices multiplied and after
-a book's same-game cut at either end of the band, each by parlayledger.at_book, the Record's own arithmetic, and the
-units at the legs' prices month by month. Then hockey's Edge picks, which the journal keeps on paper
+Red when posted (`own_chance`, our own chance against the leg's own price), in the leagues whose cards grade a price
+(pricegrade.GRADE_SPORTS: hockey and the NBA), and by how many were priced past SHORT_PRICE. Each group: how many,
+how many won, the units at our take price, at the legs' prices multiplied and after a book's same-game cut at either
+end of the band, each by parlayledger.at_book, the Record's own arithmetic, and the units at the legs' prices month
+by month (each ticket's day, parlayledger.ticket_day). Then hockey's Edge picks, which the journal keeps on paper
 (ledger.PAPER_SPORTS), by the same grade, at one unit a pick.
+
+OUR OWN CHANCE, NOT THE JOURNAL'S FINAL ONE (16 December 2026, from the review of this read before it ran). A leg's
+journaled chance (`p_final`) is ours after the league's learned correction (engine/legfit) and, in football and the
+NBA, no higher than the book's own chance (gameparlays.book_capped): graded on it, almost every NBA and football leg
+reads Red, since a chance held to the book's is short of its price's break-even by the book's cut, and a hockey leg
+whose market's correction moved reads another grade from its card's. The card graded our own number, which the
+journal keeps as `p_raw` wherever either changed it; the Red split reads that, and says how many legs carried it. And
+football has no Red split: its numbers are tied to the books' prices, so a grade there reads back the books' cut
+(pricegrade.GRADE_SPORTS).
 
     python3 -m engine.redlegs [journal]
 
@@ -49,7 +59,9 @@ GAME_MARKETS = ("moneyline", "side", "total", "team_total", "spread", "puckline"
 
 
 def open_ro(path) -> sqlite3.Connection:
-    conn = sqlite3.connect(f"file:{Path(path)}?mode=ro", uri=True)
+    # The path quoted: a '#', '?' or '%' in it would end SQLite's file name early and drop "mode=ro".
+    from urllib.parse import quote
+    conn = sqlite3.connect(f"file:{quote(str(Path(path).resolve()))}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -61,10 +73,20 @@ def _num(x):
         return None
 
 
+def own_chance(leg):
+    """Our own chance for a leg, as its card graded it: ``p_raw`` (ours before the learned correction and the book's
+    cap) where the journal kept it, else ``p_final``."""
+    try:
+        raw = leg["p_raw"]
+    except (KeyError, IndexError):
+        raw = None
+    return raw if raw is not None else leg["p_final"]
+
+
 def is_flagged(leg, test: str):
     """True or False for one leg under one test; None where the test cannot read it (no chance, or no price)."""
     if test == "red":
-        g = PG.grade_of(leg["p_final"], leg["odds"])
+        g = PG.grade_of(own_chance(leg), leg["odds"])
         return None if g is None else g == "red"
     o = _num(leg["odds"])
     return None if o is None or -100 < o < 100 else o < SHORT_PRICE
@@ -98,7 +120,7 @@ def tickets(conn, sport: str, kind: str) -> tuple[list, list]:
     for i in range(0, len(ids), 500):
         chunk = ids[i:i + 500]
         legs += conn.execute(
-            "SELECT parlay_id, leg_no, player, team, market, side, line, odds, book, p_final, status "
+            "SELECT parlay_id, leg_no, player, team, market, side, line, odds, book, p_final, p_raw, status "
             f"FROM parlay_legs WHERE parlay_id IN ({','.join('?' * len(chunk))}) ORDER BY parlay_id, leg_no",
             chunk).fetchall()
     return graded, legs
@@ -116,6 +138,7 @@ def _cell(ts: list, mine: dict) -> dict:
 def split(conn, sport: str, kind: str, test: str = "red", got: tuple | None = None) -> dict:
     """{bucket: cell, with ``months``: {YYYY-MM: cell}} for one league's tickets of one kind under one test
     (``got``: the tickets and legs already read)."""
+    from .parlayledger import ticket_day
     graded, legs = got if got is not None else tickets(conn, sport, kind)
     mine: dict = {}
     for l in legs:
@@ -129,7 +152,8 @@ def split(conn, sport: str, kind: str, test: str = "red", got: tuple | None = No
             continue
         months: dict = {}
         for t in ts:
-            months.setdefault(str(t["date"] or "")[:7], []).append(t)
+            # The ticket's day (a week-labelled NFL ticket, "2026-W11", by the day it was journaled).
+            months.setdefault(ticket_day(t)[:7], []).append(t)
         out[b] = dict(_cell(ts, mine), months={m: _cell(x, mine) for m, x in sorted(months.items())})
     return out
 
@@ -141,8 +165,8 @@ def _flat(odds, won: bool) -> float | None:
 
 
 def paper(conn, sport: str = "nhl") -> dict:
-    """{(kind, grade): {"picks", "wins", "units"}} for one league's Edge picks on paper, graded, at one unit each;
-    kind "props" or "game lines", grade Green, Yellow, Red or "not graded"."""
+    """{(kind, grade): {"picks", "wins", "units"}} for one league's Edge picks on paper, settled, at one unit each;
+    kind "props" or "game lines", grade Green, Yellow, Red or "not graded" (no chance or no price to grade)."""
     rows = conn.execute("SELECT market, odds, hit_prob, status FROM bets WHERE lower(sport)=? AND category='paper' "
                         "AND status IN ('won', 'lost')", (sport,)).fetchall()
     out: dict = {}
@@ -186,7 +210,16 @@ def report(conn) -> list[str]:
                          f"{len(got[0])}")
             if got[0]:
                 for test in TESTS:
-                    lines.append(f" {TEST_WORDS[test]}:")
+                    if test == "red" and sport not in PG.GRADE_SPORTS:
+                        lines.append(f" {TEST_WORDS[test]}: none, since {sport.upper()}'s numbers are tied to the "
+                                     "books' prices and a grade there reads back the books' cut")
+                        continue
+                    if test == "red":
+                        raw = sum(1 for leg in got[1] if leg["p_raw"] is not None)
+                        lines.append(f" {TEST_WORDS[test]} (our own chance: {raw} of {len(got[1])} legs carry it "
+                                     "apart from the journal's final one):")
+                    else:
+                        lines.append(f" {TEST_WORDS[test]}:")
                     for b, c in split(conn, sport, kind, test, got).items():
                         lines += _lines(b, c)
             lines.append("")
@@ -196,11 +229,13 @@ def report(conn) -> list[str]:
         pp = None
         lines.append(f"NHL Edge picks on paper: the journal could not be read ({exc}).")
     if pp is not None:
-        lines.append(f"NHL Edge picks on paper, graded, one unit each: {sum(c['picks'] for c in pp.values())}")
-        for (kind, g), c in sorted(pp.items()):
+        lines.append(f"NHL Edge picks on paper, settled, one unit each: {sum(c['picks'] for c in pp.values())}")
+        # Props first, then game lines; each by its grade, Green to Red, then the picks the grade cannot read.
+        order = {"green": 0, "yellow": 1, "red": 2}
+        for (kind, g), c in sorted(pp.items(), key=lambda kv: (kv[0][0] != "props", order.get(kv[0][1], 3))):
             n = c["picks"]
-            lines.append(f"  {kind:<10} {g:<10} {n:5d} picks, {c['wins']:4d} won, {_u(c['units'])} "
-                         f"({c['units'] / n * 100:+.1f}% a pick)")
+            lines.append(f"  {kind:<10} {g:<10} {n:5d} pick{'' if n == 1 else 's'}, {c['wins']:4d} won, "
+                         f"{_u(c['units'])} ({c['units'] / n * 100:+.1f}% a pick)")
     return lines
 
 

@@ -5083,6 +5083,58 @@ def posted_picks_from(kept_file) -> dict:
     return out
 
 
+#: A POSTED PICK AT THE BOOK'S PRICE NOW (16 December 2026; the owner: "We will take the picks at the price we get
+#: them then never remove the picks and just update the prices for the user"). Once a game's picks post, its card is
+#: the one it posted, as posted (`picks_timeline`), prices and all, while the books move. Each pick on it now also
+#: says the best price a book in the latest pull lists at its own number and side (gameparlays.price_now, as its
+#: tickets' legs do): ``now_price`` in the card's words ("FanDuel −220"), or ``now_gone`` where the books have moved
+#: off its number. The page shows the price now first and the one it posted at beside it. The pick itself, its
+#: ``price`` and its ``bet`` are as posted: the record journals each pick once, at the price it posted at
+#: (engine/reportbets.journal), and nothing here writes to it.
+CARD_NOW_KEYS = ("now_price", "now_gone")
+
+
+def price_card_now(c: Ctx, sections: list) -> int:
+    """Each pick on a posted card (its picks blocks, the value picks' too) at the book's price now: ``now_price`` or
+    ``now_gone`` (CARD_NOW_KEYS), written afresh each build, so an earlier pull's price is never said as today's; a
+    read, a game bet and a pick the pull cannot speak for say nothing new. Returns the picks priced now; never
+    raises."""
+    try:
+        from .gameparlays import carried_picks, now_words, price_now, quote_index
+        index = quote_index(getattr(c, "result", None) or {})
+        carried = carried_picks(getattr(c, "result", None) or {})
+    except Exception:                                        # noqa: BLE001
+        index, carried = {}, {}
+    n = 0
+    for s in sections or []:
+        if not isinstance(s, dict) or s.get("key") != "card":
+            continue
+        for b in s.get("blocks") or []:
+            if not isinstance(b, dict) or b.get("type") != "picks":
+                continue
+            for it in b.get("items") or []:
+                if not isinstance(it, dict):
+                    continue
+                for k in CARD_NOW_KEYS:
+                    it.pop(k, None)
+                bet = it.get("bet") if isinstance(it.get("bet"), dict) else None
+                if not bet or bet.get("game") or bet.get("read_only") or it.get("read_only") or not index:
+                    continue
+                try:
+                    now = price_now(bet, index, carried)
+                    if not now:
+                        continue
+                    if now.get("gone"):
+                        leg = dict(bet, now_listed=False, now_near=list(now["near"]) if now.get("near") else None)
+                        it["now_gone"] = now_words(leg, _odds_word)["now_gone"]
+                        continue
+                    it["now_price"] = " ".join(x for x in (str(now["book"] or ""), _odds_word(now["odds"])) if x)
+                    n += 1
+                except Exception:                            # noqa: BLE001
+                    continue
+    return n
+
+
 def picks_timeline(c: Ctx, sections: list, now=None) -> list:
     """The report's sections on its picks' timeline (step ABQ): before the post time its card says when its picks
     post and no other section carries one; once posted, the card and every section that posted a pick are the
@@ -5119,6 +5171,8 @@ def picks_timeline(c: Ctx, sections: list, now=None) -> list:
             # A posted section this build did not write (a read that went quiet) still shows what it posted.
             have = {s.get("key") for s in out}
             out += [copy.deepcopy(v) for k2, v in held.items() if k2 not in have]
+            # …each posted pick at the book's price now, the price it posted at kept (`price_card_now`).
+            price_card_now(c, out)
             return out
         import datetime as _dtm
         stamp = (now or _dtm.datetime.now(_dtm.timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -5390,7 +5444,24 @@ def _card_item(c: Ctx, i: int, r: dict, angles: dict) -> dict:
 #: What the card says over the game's value picks (engine/valuepick) and under them.
 VALUE_HEAD = "Value picks: chosen for the price, not parlay legs"
 VALUE_NOTE = ("Each value pick is one of this game's Edge picks: near even money, taken because our number beats the "
-              "price, and a bet on its own, never a parlay's leg. Each is graded on the record as a value pick.")
+              "price, and a bet on its own, never a parlay's leg. Each is recorded in the Edge book, apart from this "
+              "report's own picks.")
+
+
+def read_leans(c: Ctx) -> dict:
+    """{player: the sides the report's matchup reads on him lean} ("over" for a breakout candidate or a good spot,
+    "under" for a tough spot or a fade; matchpicks.LEAN_SIDE), a read `one_verdict` settled to neutral leaning none.
+    Never raises: {} on a fault."""
+    try:
+        from .matchpicks import LEAN_SIDE
+        out: dict = {}
+        for x in getattr(c, "reads", None) or []:
+            side = LEAN_SIDE.get(x.get("read")) if isinstance(x, dict) and not x.get("mixed") else None
+            if side and x.get("player"):
+                out.setdefault(str(x["player"]), set()).add(side)
+        return out
+    except Exception:                                        # noqa: BLE001
+        return {}
 
 
 def _value_blocks(c: Ctx, value: list, angles: dict) -> list:
@@ -5426,15 +5497,16 @@ def sec_card(c: Ctx, built: dict, legs: bool = False) -> dict | None:
     rows = _leg_rows(c) if legs else None
     card = _card_rows(c) if rows is None else rows
     items = [_card_item(c, i, r, angles) for i, r in enumerate(card, 1)]
-    # THE GAME'S VALUE PICKS (engine/valuepick, switched off until the owner says yes): its Edge picks, chosen for
-    # their price, under the picks and apart from them; never on a player the card seats. On the report's own card
-    # only (``legs``, the one `finish` posts): the card the tickets are built from (`_parlays_from_picks`) never
-    # carries one, so a value pick is never a parlay's leg.
+    # THE GAME'S VALUE PICKS (engine/valuepick, on since the owner's yes of 16 December 2026): its Edge picks, chosen
+    # for their price, under the picks and apart from them; never on a player the card seats, and never against the
+    # report's read on its player (ONE VERDICT A PLAYER: `finish` settles the reads before this card is written). On
+    # the report's own card only (``legs``, the one `finish` posts): the card the tickets are built from
+    # (`_parlays_from_picks`) never carries one, so a value pick is never a parlay's leg; and no report bet
+    # (reportbets.NOT_BETS), so the report's own picks and their record are as they were.
     from . import valuepick
-    value = valuepick.for_game(c.result, c.teams, c.sport, seated=[r.get("player") for r in card]) \
+    value = valuepick.for_game(c.result, c.teams, c.sport, seated=[r.get("player") for r in card],
+                               leans=read_leans(c)) \
         if legs and items and valuepick.on(getattr(c, "sport", "")) else []
-    if legs:
-        c._value_rows = value
     blocks = []
     if items:
         blocks.append({"type": "picks", "items": items})
@@ -6505,10 +6577,10 @@ def finish(c: Ctx, sections_fns, short_fn) -> dict:
         # The picks are the tickets' legs (PICKS_ARE_LEGS): only a legs card's are the report's bets then (a
         # card posted before keeps the picks it posted with, its reads' among them).
         legs_card = next((x for x in sections if x.get("key") == "card" and x.get("legs")), None)
-        # …and the card's value picks (engine/valuepick) with their own rows: their price, book and our chance.
+        # (The card's value picks are no report bet: reportbets.NOT_BETS.)
         bets = reportbets.bets_of(sections if legs_card is None else [legs_card],
-                                  reportbets.pool(_card_rows(c) + ((_leg_rows(c) or []) if legs_card else [])
-                                                  + list(getattr(c, "_value_rows", None) or []), c.reads))
+                                  reportbets.pool(_card_rows(c) + ((_leg_rows(c) or []) if legs_card else []),
+                                                  c.reads))
     except Exception as exc:                                 # noqa: BLE001
         print(f"  ⚠️ the report's bets not listed for {c.away}@{c.home} ({exc})")
         bets = []
