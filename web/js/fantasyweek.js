@@ -198,10 +198,20 @@
 
   /* The measurement, in the page's words: what the switch from season
      averages bought, and what it does not count. */
-  function measuredHTML(m) {
+  function measuredHTML(m, live) {
     const a = ((m || {}).score || {}).ALL;
-    if (!a || a.pairs_week == null) return "";
-    return `<p class="rank-help">Measured on ${escapeHtml(m.seasons || "past seasons")}, weeks ${
+    const l = ((live || {}).score || {}).ALL;
+    // GRADED LIVE (engine/fantasyrecord, 2026-12-15): the projections this page showed before each
+    // kickoff, kept and scored on what was scored, beside the backtest's replay of past seasons.
+    const liveLine = l && l.pairs_week != null ? `<p class="rank-help">Graded live, ${
+      escapeHtml(String(live.season || ""))} weeks ${escapeHtml(String(live.weeks || ""))} (${
+      Number(l.n).toLocaleString()} player-weeks, the projections shown here before each kickoff): the higher
+      scorer was ahead ${(l.pairs_week * 100).toFixed(1)}% of the time to the season average’s ${
+      (l.pairs_season * 100).toFixed(1)}%, and the miss was ${Number(l.mae_week).toFixed(1)} points a week to ${
+      Number(l.mae_season).toFixed(1)}.${(live.n_weeks || 0) < 8 ? ` Still too few weeks to call either one
+      better: a gap this size takes most of a season to show.` : ""}</p>` : "";
+    if (!a || a.pairs_week == null) return liveLine;
+    return `${liveLine}<p class="rank-help">Measured on ${escapeHtml(m.seasons || "past seasons")}, weeks ${
       escapeHtml(m.weeks || "")} (${Number(a.n).toLocaleString()} player-weeks): of every two players
       at a position, this week’s projection had the higher scorer ahead ${(a.pairs_week * 100).toFixed(1)}%
       of the time to the season average’s ${(a.pairs_season * 100).toFixed(1)}%, and missed by
@@ -266,7 +276,7 @@
           touchdown model’s. A questionable player counts at the chance to play; tap any name for
           the player’s whole week. Your league desk (My team) scores your lineup on these numbers under your
           league’s own scoring.</p>
-        ${byesNote(w)}${measuredHTML(w.measured)}
+        ${byesNote(w)}${measuredHTML(w.measured, w.measured_live)}
       </details>`;
   }
 

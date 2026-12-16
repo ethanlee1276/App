@@ -623,8 +623,19 @@ def from_board(result: dict, tds: dict | None = None, *, ideas: dict | None = No
         "byes": byes,
         "listed": listed,
         "measured": measured(),
+        "measured_live": _measured_live(season),
         "scoring": "PPR, with each component kept so a league's own rules apply",
     }
+
+
+def _measured_live(season) -> dict | None:
+    """This season's kept calls graded on what was scored (engine/fantasyrecord), for the page's "graded live"
+    line beside the backtest's. None until the grade rests on enough weeks, or if it cannot be read."""
+    try:
+        from .fantasyrecord import measured_live
+        return measured_live(season)
+    except Exception:                                         # noqa: BLE001 - a line of text never costs the week
+        return None
 
 
 #: WHAT THE WALK-FORWARD FOUND, for the page's "how good is this" line
