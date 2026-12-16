@@ -1,0 +1,247 @@
+"""The coin chart's day and week are drawn in candles where the coin's file has Coinbase's hourly candles
+(web/js/crypto.js cxHourCandles, cxSeries, cxChartModel; the builder's half is
+tests/test_the_day_and_week_are_coinbases_hourly_candles.py).
+
+The owner, 16 December 2026, with pictures of the day and week charts beside the month's: "the week and day charts
+should look how the month charts look with the nice candles and not just straight lines". What is held here:
+  * the hours sit on the reader's own clock, and the night the clocks go back the repeated hour is one candle, its
+    open the first hour's and its close the second's, nothing lost and no time given twice to the library;
+  * the day opens on the last 24 candles and the week on the last 168, with every candle held behind them to drag
+    back to; the moving averages, Hull, Bollinger, volume, RSI and MACD are worked out over the hours and named so;
+    the daily overlays (the 200-week average, the power law, the range ahead, the read's calls) stay off them;
+  * a coin whose file has no hourly candles (Coinbase does not list it, or they are stale) keeps CoinGecko's line;
+  * in a browser, 1D is TradingView's candles with the hours under them, the readout reads an hour's candle, and
+    dragging back shows "Latest →".
+"""
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+_spec = importlib.util.spec_from_file_location("_cxdraw", ROOT / "tests" / "test_the_crypto_page_draws_every_report.py")
+_cx = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_cx)
+_spec2 = importlib.util.spec_from_file_location("_cxtv", ROOT / "tests" / "test_the_coin_chart_is_tradingviews.py")
+_tv = importlib.util.module_from_spec(_spec2)
+_spec2.loader.exec_module(_tv)
+
+HOUR = 3600
+DAY = 86400
+JS = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+END = 1797379200 + 15 * HOUR                       # 16 December 2026, 15:00 UTC: the hour running
+
+
+def _hours(n=336, end=END, start=40000.0):
+    rows = []
+    for k in range(n):
+        c = start + 25 * k + (300 if k % 7 == 0 else 0)
+        rows.append([end - (n - 1 - k) * HOUR, c - 40, c + 90, c - 120, c, 5.0 + k % 11])
+    return rows
+
+
+def _model_run(calls: str) -> dict:
+    """The page's script in node, with a document enough for the chart's model (its colours come from the theme)."""
+    node = shutil.which("node")
+    if not node:
+        return {}
+    page = _cx.STUBS.replace("const window = undefined, document = undefined;",
+                             "const window = undefined, document = { documentElement: {} };\n"
+                             "const getComputedStyle = () => ({ getPropertyValue: () => \"\" });")
+    assert page != _cx.STUBS
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "h.js"
+        f.write_text(page + JS + "\n;" + calls, encoding="utf-8")
+        out = subprocess.run([node, str(f)], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    return json.loads(out.stdout)
+
+
+def test_the_hours_sit_on_the_readers_clock_and_the_repeated_hour_is_one_candle():
+    if not shutil.which("node"):
+        print("      (skipped: no node)")
+        return
+    t0 = 1793502000                                   # 1 November 2026, 03:00 UTC: 11 PM in New York, still EDT
+    rows = [[t0 + k * HOUR, 10.0 + k, 12.0 + k, 9.0 + k, 11.0 + k, 5.0 + k] for k in range(5)]
+    rows[3] = [t0 + 3 * HOUR, 13.0, 16.0, 8.0, 12.5, 7.0]  # 06:00 UTC: 1 AM again, now EST
+    rows.insert(1, [t0 + HOUR // 2, 0, 1, 1, 1, 1])        # a candle missing a price is left out
+    summer = [[1782907200, 5.0, 6.0, 4.0, 5.5, None]]     # 1 July 2026, 12:00 UTC: 8 AM in New York
+    got = _model_run(f"""process.env.TZ = "America/New_York";
+process.stdout.write(JSON.stringify({{ fall: cxHourCandles({json.dumps(rows)}), summer: cxHourCandles({json.dumps(summer)}),
+  none: [cxHourCandles(null), cxHourCandles([[1, null, 2, 1, 2, 3]])] }}));""")
+    if not got:
+        return
+    fall = got["fall"]
+    local = lambda h: 1793491200 + h * HOUR                # 1 November 2026 00:00, as the library will read it
+    assert [r[0] for r in fall] == [local(-1), local(0), local(1), local(2)], [r[0] for r in fall]
+    # 05:00 and 06:00 UTC both read 1 AM: one candle, the first hour's open and the second's close.
+    assert fall[2] == [local(1), 12.0, 16.0, 8.0, 12.5, 14.0], fall[2]
+    assert fall[3] == [local(2), 14.0, 16.0, 13.0, 15.0, 9.0], fall[3]
+    assert got["summer"] == [[1782907200 - 4 * HOUR, 5.0, 6.0, 4.0, 5.5, None]], got["summer"]
+    assert got["none"] == [[], []]
+
+
+def test_the_day_and_week_open_on_their_candles_with_the_hours_indicators():
+    if not shutil.which("node"):
+        print("      (skipped: no node)")
+        return
+    rows = _hours()
+    got = _model_run(f"""process.env.TZ = "UTC";
+const rows = {json.dumps(rows)};
+const doc = {{ hourly: rows, hourly_at: {END + 20 * 60}, source: "Coinbase", spark7: [1, 2, 3, 4], spark_end: {END} }};
+const c = {{ id: "bitcoin", sym: "BTC", chart: true, spark: [1, 2, 3] }};
+CX.quote = "USD"; CX.interval = "D"; CX.log = false; CX.win = null;
+CX.ind = {{ ma: true, hma: true, bb: true, vol: true, rsi: true, macd: true, w200: true, pl: true, ahead: true, calls: true }};
+const day = cxSeries(doc, c, "1D"), week = cxSeries(doc, c, "1W");
+day.calls = [[rows[300][0], "up", 2.0, true]];           // a daily call: never drawn on an hour's candle
+day.pl = {{ fit: true }};
+const m = cxChartModel(day, 500), mw = cxChartModel(week, 500);
+const line = cxSeries({{ spark7: [1, 2, 3, 4], spark_end: {END} }}, c, "1D");
+const one = cxSeries({{ hourly: [rows[0]], spark7: [1, 2, 3, 4], spark_end: {END} }}, c, "1W");
+const ml = cxChartModel(line, 500);
+const ma200 = m.series.find((x) => x.name === "MA 200H").data;
+process.stdout.write(JSON.stringify({{
+  day: {{ candles: day.candles, hourly: day.hourly, n: day.t.length, from: day.from, at: day.at, last: day.close[day.close.length - 1] }},
+  week: {{ from: week.from }},
+  m: {{ hourly: m.hourly, fit: !!m.fit, key: m.key, open: m.open, shut: m.shut, panes: m.panes.map((p) => p.id),
+        first: [m.series[0].kind, m.series[0].main, m.series[0].data[335]], names: m.series.map((x) => x.name),
+        ma200: [ma200[198], ma200[199]] }},
+  mw: {{ open: mw.open, shut: mw.shut }},
+  line: {{ candles: !!line.candles, hourly: line.hourly, fit: !!ml.fit, kind: ml.series[0].kind }},
+  one: {{ candles: !!one.candles }},
+  ro: cxReadoutHTML(m, day, null),
+}}));""")
+    if not got:
+        return
+    assert got["day"] == {"candles": True, "hourly": True, "n": 336, "from": 312, "at": END + 20 * 60,
+                          "last": rows[-1][4]}, got["day"]
+    assert got["week"]["from"] == 168
+    m = got["m"]
+    # The candles' own path: the day's last 24 candles open the window, the rest held behind it.
+    assert m["hourly"] is True and m["fit"] is False and m["key"].startswith("H|USD|"), m
+    assert (m["open"], m["shut"]) == (312, 335) and (got["mw"]["open"], got["mw"]["shut"]) == (168, 335)
+    assert m["panes"] == ["price", "vol", "rsi", "macd"], m["panes"]
+    assert m["first"] == ["candle", True, rows[-1][1:5]], m["first"]
+    for name in ("MA 20H", "MA 50H", "MA 200H", "Hull 9H", "Bollinger upper", "Volume", "RSI 14", "MACD", "Signal"):
+        assert name in m["names"], (name, m["names"])
+    for name in ("200-week MA", "Power law", "Range ahead", "Range ahead 90%", "Read’s calls", "MA 20", "MA 20W"):
+        assert name not in m["names"], (name, m["names"])
+    closes = [r[4] for r in rows]
+    assert m["ma200"][0] is None and abs(m["ma200"][1] - sum(closes[:200]) / 200) < 1e-6, m["ma200"]
+    # No hourly candles in the file, or one alone: CoinGecko's line, fitted to the box, as before.
+    assert got["line"] == {"candles": False, "hourly": True, "fit": True, "kind": "area"}, got["line"]
+    assert got["one"] == {"candles": False}
+    # At rest the readout reads the hour running: its hour, then its open, high, low and close.
+    ro = got["ro"]
+    assert ro.startswith('<span class="cx-ro-d">Dec 16, 3:00 PM</span>'), ro[:120]
+    assert f"C <b>{rows[-1][4]:,.0f}</b>" in ro, ro
+
+
+def test_the_note_says_whose_candles_and_the_draw_gives_them_their_panes():
+    draw = _tv._body("async function cxDraw(", "/* The time axis's height in pixels")
+    assert "s.candles\n    ? `Candles: ${cxEsc((doc && doc.source) || \"Coinbase\")}, an hour each, in your own time" in draw
+    assert "a line, since they carry no open, high or low" in draw
+    assert "1 + (s.hourly && !s.candles ? 0 :" in draw
+    assert "cxReadoutShow(ro, s.hourly && !s.candles ? \"\" : cxReadoutHTML(m, s, j))" in draw
+    lwc = _tv._body("function cxDrawLwc(", "/* THE READOUT")
+    assert "if (m.fit) {\n    ts.fitContent();" in lwc and "if (m.hourly) {\n    ts.fitContent();" not in lwc
+
+
+def test_in_a_browser_the_day_is_candles_with_the_hours_under_them():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    end = 1797379200
+    closes = [20000 + 40 * k for k in range(730)]
+    daily = [[end - (729 - k) * DAY, c - 50, c + 300, c - 300, c, 1000 + k] for k, c in enumerate(closes)]
+    hours = _hours(end=end + 15 * HOUR, start=closes[-1] - 25 * 335)
+    coin = {"id": "bitcoin", "sym": "BTC", "name": "Bitcoin", "kind": "coin", "price": hours[-1][4], "chart": True,
+            "rank": 1, "chg_24h": 1.0, "chg_7d": 2.0, "spark": [1, 2, 3]}
+    doc = {"daily": daily, "weekly": [], "ohlc": True, "source": "Coinbase", "hourly": hours,
+           "hourly_at": end + 15 * HOUR + 1200, "spark7": [closes[-1] + (i % 5) * 10 for i in range(169)],
+           "spark_end": end + 15 * HOUR}
+    board = {"coins": [coin], "updated": end + 15 * HOUR, "categories": [], "news": []}
+    css = lambda n: (ROOT / "web" / "css" / n).read_text(encoding="utf-8")   # noqa: E731
+    html = (f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
+            f"<style>{css('styles.css')}</style><style>{css('crypto.css')}</style>"
+            f"<style>html {{ scroll-behavior: auto !important; }}</style></head><body>"
+            f"<div style='margin:0 16px'><div id='crypto-body'></div></div></body></html>")
+    state = """() => { const CX = window.__cx.CX, ch = CX.chart, r = ch.timeScale().getVisibleLogicalRange();
+      const ps = ch.panes(), first = ps[0].getSeries()[0];
+      return { kind: first.seriesType(), panes: ps.length, from: r.from, to: r.to,
+               ro: document.querySelector('[data-cx-readout]').textContent.replace(/\\s+/g, ' ').trim(),
+               note: document.querySelector('[data-cx-chart-note]') ? document.querySelector('[data-cx-chart-note]').textContent : '',
+               latest: document.querySelector('.cx-latest') ? document.querySelector('.cx-latest').hidden : null,
+               timeVisible: ch.options().timeScale.timeVisible }; }"""
+    with sync_playwright() as pw:
+        kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage"]}
+        if os.path.exists("/opt/pw-browsers/chromium"):
+            kw["executable_path"] = "/opt/pw-browsers/chromium"
+        browser = pw.chromium.launch(**kw)
+        try:
+            ctx = browser.new_context(viewport={"width": 390, "height": 844}, timezone_id="UTC")
+            page = ctx.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.set_content(html)
+            page.add_script_tag(content=(ROOT / "web/vendor/lightweight-charts.standalone.production.js").read_text(encoding="utf-8"))
+            page.add_script_tag(content=_tv.BROWSER_STUBS + JS + "\n;window.__cx = { CX, cxCoinHTML, cxWireCoin, cxLoadCoin };")
+            page.evaluate("""async ([board, doc]) => {
+              const { CX, cxCoinHTML, cxWireCoin, cxLoadCoin } = window.__cx;
+              CX.board = board;
+              CX.file.bitcoin = { at: Date.now(), doc };
+              const c = board.coins[0];
+              state.cryptoCoin = c.id;
+              CX.ind = { ma: true, vol: true, rsi: true, macd: false, bb: false };
+              CX.range = "1D"; CX.interval = "D"; CX.quote = "USD"; CX.log = false; CX.win = null;
+              const host = document.getElementById("crypto-body");
+              host.innerHTML = cxCoinHTML(board, c);
+              cxWireCoin(host, board, c);
+              await cxLoadCoin(host, c);
+              await new Promise((r) => setTimeout(r, 600));
+            }""", [board, doc])
+            day = page.evaluate(state)
+            assert day["kind"] == "Candlestick" and day["panes"] == 3 and day["timeVisible"] is True, day
+            assert abs(day["from"] - 311.5) < 0.01 and abs(day["to"] - 335.5) < 0.01, day
+            assert day["ro"].startswith("Dec 16, 3:00 PM O"), day["ro"]
+            assert "an hour each, in your own time" in day["note"], day["note"]
+            assert day["latest"] is True, day
+            # Dragged right: back through the hours, and the way back to the latest candle shows.
+            chart = page.locator("[data-cx-chart]")
+            chart.scroll_into_view_if_needed()
+            bb = chart.bounding_box()
+            page.mouse.move(bb["x"] + bb["width"] * 0.3, bb["y"] + 60)
+            page.mouse.down()
+            for k in range(1, 15):
+                page.mouse.move(bb["x"] + bb["width"] * (0.3 + 0.04 * k), bb["y"] + 60)
+                page.wait_for_timeout(15)
+            page.mouse.up()
+            page.wait_for_timeout(300)
+            back = page.evaluate(state)
+            assert back["to"] < day["to"] - 3 and back["latest"] is False, back
+            # The week: the last 168 candles.
+            page.click('[data-cx-range="1W"]')
+            page.wait_for_timeout(600)
+            week = page.evaluate(state)
+            assert week["kind"] == "Candlestick" and abs(week["from"] - 167.5) < 0.01 and abs(week["to"] - 335.5) < 0.01, week
+        finally:
+            browser.close()
+    assert not errors, errors
+
+
+if __name__ == "__main__":
+    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
+    for t in tests:
+        t()
+        print(f"  ok  {t.__name__}")
+    print(f"{len(tests)} tests passed.")

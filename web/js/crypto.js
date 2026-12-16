@@ -3682,6 +3682,16 @@ function cxSeries(doc, c, range) {
   }
   const inBtc = !!(doc && doc.inBtc);
   if (range === "1D" || range === "1W") {
+    // Coinbase's hourly candles where it lists the coin (two weeks of them, shipped while they are fresh): the day is
+    // the last 24, the week the last 168, and the reader can drag back through the rest.
+    const hrs = inBtc ? [] : cxHourCandles(doc && doc.hourly);
+    if (hrs.length >= 2) {
+      const lastT = hrs[hrs.length - 1][0], span = range === "1D" ? 86400 : 7 * 86400;
+      return { hourly: true, candles: true, daily: hrs, t: hrs.map((r) => r[0]), close: hrs.map((r) => r[4]),
+        from: Math.max(0, hrs.findIndex((r) => r[0] > lastT - span)), ohlc: true, inBtc: false,
+        at: Number(doc.hourly_at) || null };
+    }
+    // Elsewhere CoinGecko's line: a price an hour, with no open, high or low to draw a candle from.
     const own = !!(doc && doc.spark7 && doc.spark7.length);
     const pts = (own ? doc.spark7 : c.spark) || [];
     const end = (doc && doc.spark_end) || c.updated || Math.floor(Date.now() / 1000);
@@ -3711,6 +3721,31 @@ function cxSeries(doc, c, range) {
   const deep = inBtc ? null : cxDeepRead(c);
   return { hourly: false, daily, t, close, from: Math.max(0, daily.length - n), ohlc: !!(doc && doc.ohlc),
     weeks: (doc && doc.weekly) || [], pl, inBtc, ahead: deep ? cxAhead(deep.outlook) : null };
+}
+
+/* Coinbase's hourly candles on the reader's own clock: the library draws every time as UTC, so each hour moves by the
+   reader's offset at that hour, as the hourly line's do. The night the clocks go back, two hours read the same: they
+   become one candle (the first's open, the second's close, the higher high, the lower low, both volumes) rather than
+   one of them lost or the library refusing the repeated time. A candle missing a price is left out. */
+function cxHourCandles(rows) {
+  const out = [];
+  for (const r of rows || []) {
+    if (!Array.isArray(r) || r.length < 5 || [r[1], r[2], r[3], r[4]].some((x) => !(Number(x) > 0))) continue;
+    const t = r[0] - new Date(r[0] * 1000).getTimezoneOffset() * 60;
+    const v = r[5] == null ? null : Number(r[5]);
+    const last = out[out.length - 1];
+    if (last && t <= last[0]) {
+      if (t === last[0]) {
+        last[2] = Math.max(last[2], r[2]);
+        last[3] = Math.min(last[3], r[3]);
+        last[4] = r[4];
+        last[5] = last[5] == null && v == null ? null : (last[5] || 0) + (v || 0);
+      }
+      continue;
+    }
+    out.push([t, r[1], r[2], r[3], r[4], v]);
+  }
+  return out;
 }
 
 /* The chart's short panes (volume, RSI, MACD): each adds this many pixels to the chart's height, of which the pane
@@ -3799,8 +3834,11 @@ async function cxDraw(host, c) {
   const quote = s.inBtc
     ? `Priced in Bitcoin: each ${one}’s close over Bitcoin’s close that ${one}, ${s.close.length.toLocaleString("en-US")} ${unit} paired, drawn as a line (the two coins’ highs and lows came at different moments). A rising line is ${cxEsc(c.sym)} beating Bitcoin`
     : CX.quote === "BTC" && cxCanBtc(c) && !s.hourly ? "Bitcoin’s candles did not load, so this is in dollars" : "";
-  if (note) note.innerHTML = s.hourly
-    ? `Hourly prices over the last ${CX.range === "1D" ? "day" : "week"} (CoinGecko), in your own time. The indicators read daily candles: pick 1M or longer to see them.`
+  const asOf = s.at ? new Date(s.at * 1000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+  if (note) note.innerHTML = s.candles
+    ? `Candles: ${cxEsc((doc && doc.source) || "Coinbase")}, an hour each, in your own time${asOf ? `, fetched at ${asOf}` : ""}. Drag the chart to go back up to two weeks; drag the dates under it, pinch or scroll to zoom. Moving averages 20, 50 and 200, Hull 9, Bollinger 20 × 2, RSI 14 and MACD 12/26/9 are worked out over the hours here; the 200-week average, the power law, the range ahead and the read’s calls are daily, on 1M and longer.`
+    : s.hourly
+    ? `Hourly prices over the last ${CX.range === "1D" ? "day" : "week"} (CoinGecko), in your own time: a line, since they carry no open, high or low. The indicators read daily candles: pick 1M or longer to see them.`
     : `${quote || src}. ${s.weekly ? "Weekly candles, Monday to Sunday (UTC), over the whole history held. " : "Daily candles, two years of them. "}Drag the chart to go back in time; drag the dates under it, pinch or scroll to zoom. Indicators at their textbook settings: moving averages 20, 50 and 200 ${unit}, Hull 9, Bollinger 20 × 2, RSI 14, MACD 12/26/9${s.weekly ? "; the bull-market band is the 20-week simple and 21-week exponential averages" : "; the 200-week average from the weekly closes"}${CX.log ? ". Log scale" : ""}.`;
   if (note && !s.hourly && !s.weekly && CX.ind.ahead && s.ahead) {
     const lr = ((CX.board && CX.board.live_record) || {}).by_h || {};
@@ -3816,7 +3854,7 @@ async function cxDraw(host, c) {
   drop();
   if (!lwc) { box.innerHTML = cxSvgChart(s); return; }
   box.innerHTML = "";
-  const panes = 1 + (s.hourly ? 0 : (CX.ind.vol ? 1 : 0) + (CX.ind.rsi ? 1 : 0) + (CX.ind.macd ? 1 : 0));
+  const panes = 1 + (s.hourly && !s.candles ? 0 : (CX.ind.vol ? 1 : 0) + (CX.ind.rsi ? 1 : 0) + (CX.ind.macd ? 1 : 0));
   const H = (window.innerWidth < 640 ? 300 : 380) + (panes - 1) * CX_PANE_STEP;
   box.style.height = `${H}px`;
   const m = cxChartModel(s, H);
@@ -3827,7 +3865,7 @@ async function cxDraw(host, c) {
     // A new drawing starts the readout's height afresh; from there it only grows (cxReadoutShow).
     ro.dataset.cxTall = "0";
     ro.style.minHeight = "";
-    show = (j) => cxReadoutShow(ro, s.hourly ? "" : cxReadoutHTML(m, s, j));
+    show = (j) => cxReadoutShow(ro, s.hourly && !s.candles ? "" : cxReadoutHTML(m, s, j));
     show(null);
   }
   // The window the reader drags, pinches or zooms to: kept (by its first and last candle's dates) so switching an
@@ -3882,19 +3920,19 @@ function cxChartModel(s, H = 420) {
   const up = tok("--good", "#2ebd85"), down = tok("--bad", "#f6465d"), mute = tok("--text-mute", "#8a8375");
   const text = tok("--text", "#e6dccb"), brand = tok("--brand", "#f2a93b");
   const cl = s.close;
-  if (s.hourly) {
+  if (s.hourly && !s.candles) {
     const first = cl[0], last = cl[cl.length - 1];
-    return { hourly: true, axis: s.t.slice(), open: 0, shut: s.t.length - 1, key: "", log: false, up, down, mute,
+    return { hourly: true, fit: true, axis: s.t.slice(), open: 0, shut: s.t.length - 1, key: "", log: false, up, down, mute,
       minMove: cxMinMove(cl), last: null, panes: [{ id: "price", h: H - CX_AXIS_H, title: "" }],
       series: [{ name: "Price", kind: "area", main: true, pane: 0, data: cl.slice(), color: last >= first ? up : down }] };
   }
   // The range ahead's days past the last candle join the axis, so every pane stays lined up under the cone.
-  const ahead = !s.weekly && CX.ind.ahead && s.ahead ? s.ahead : null;
+  const ahead = !s.weekly && !s.hourly && CX.ind.ahead && s.ahead ? s.ahead : null;
   const lastT = s.t[s.t.length - 1];
   const future = ahead ? ahead.filter((r) => r[0] > lastT).map((r) => r[0]) : [];
   const axis = s.t.concat(future);
   // The window: the reader's own where it is this chart's (same coin, candles and quote), else the span's.
-  const key = `${s.weekly ? "W" : "D"}|${s.inBtc ? "BTC" : "USD"}|${s.t[0]}`;
+  const key = `${s.hourly ? "H" : s.weekly ? "W" : "D"}|${s.inBtc ? "BTC" : "USD"}|${s.t[0]}`;
   const kept = CX.win && CX.win.key === key ? CX.win : null;
   const near = (tt) => { const j = axis.findIndex((x) => x >= tt); return j < 0 ? axis.length - 1 : j; };
   const open = kept ? near(kept.a) : Math.max(0, Math.min(s.from, axis.length - 2));
@@ -3916,7 +3954,7 @@ function cxChartModel(s, H = 420) {
   const lastC = cl[cl.length - 1], before = cl[cl.length - 2];
   const last = lastC > 0 ? { value: lastC, color: before > 0 && lastC < before ? down : up } : null;
   const line = (name, data, color, pane = pi, dashed = false) => series.push({ name, kind: "line", pane, data, color, dashed, width: 1 });
-  const u = s.weekly ? "W" : "";
+  const u = s.weekly ? "W" : s.hourly ? "H" : "";
   if (CX.ind.ma) {
     line(`MA 20${u}`, cxSma(cl, 20), "#e0b14a");
     line(`MA 50${u}`, cxSma(cl, 50), "#5aa9e6");
@@ -3927,11 +3965,11 @@ function cxChartModel(s, H = 420) {
     line("Bull band 20W SMA", cxSma(cl, 20), "#e58b5a");
     line("Bull band 21W EMA", cxEma(cl, 21), "#e58b5a", pi, true);
   }
-  if (!s.weekly && CX.ind.w200 && (s.weeks || []).length >= 200) {
+  if (!s.weekly && !s.hourly && CX.ind.w200 && (s.weeks || []).length >= 200) {
     const wk = s.weeks.map((r) => r[4]);
     line("200-week MA", cxWeeklyOnDays(s.t, s.weeks, cxSma(wk, 200)), "#ef6f9a");
   }
-  if (CX.ind.pl && s.pl) {
+  if (CX.ind.pl && s.pl && !s.hourly) {
     line("Power law", s.t.map((tt) => cxPowerLaw(s.pl, tt, 0)), "#f2c14e");
     line("Power law +1 sd", s.t.map((tt) => cxPowerLaw(s.pl, tt, 1)), "#f2c14e", pi, true);
     line("Power law −1 sd", s.t.map((tt) => cxPowerLaw(s.pl, tt, -1)), "#f2c14e", pi, true);
@@ -3962,7 +4000,7 @@ function cxChartModel(s, H = 420) {
       data: mid.map((v, j) => (v == null ? null : { value: v,
         cxTip: `middle ${cxUsd(v)} · half the time ${cxUsd(lo50[j])}–${cxUsd(hi50[j])} · nine in ten ${cxUsd(lo90[j])}–${cxUsd(hi90[j])}` })) });
   }
-  if (CX.ind.calls && s.calls && !s.weekly) {
+  if (CX.ind.calls && s.calls && !s.weekly && !s.hourly) {
     const at = new Map(s.t.map((tt, j) => [tt, j]));
     const marks = [];
     for (const [tt, lean, move, right] of s.calls) {
@@ -4012,7 +4050,7 @@ function cxChartModel(s, H = 420) {
     for (const v of cl) if (v > 0 && v < lo) lo = v;
     floor = isFinite(lo) ? lo / 3 : null;
   }
-  return { hourly: false, axis, open, shut, key, log: !!CX.log, floor, up, down, mute, minMove: cxMinMove(cl), last, panes, series };
+  return { hourly: !!s.hourly, axis, open, shut, key, log: !!CX.log, floor, up, down, mute, minMove: cxMinMove(cl), last, panes, series };
 }
 
 /* The range ahead's band as a series of TradingView's library: a fill between each day's low and high bound (the
@@ -4177,7 +4215,7 @@ function cxDrawLwc(lwc, box, m, hooks = {}) {
     if (p.title && typeof pane.attachPrimitive === "function") pane.attachPrimitive(cxPaneName(p.title, m.mute, font));
   });
   const ts = chart.timeScale();
-  if (m.hourly) {
+  if (m.fit) {
     ts.fitContent();
     return chart;
   }
@@ -4238,7 +4276,8 @@ function cxReadoutHTML(m, s, j) {
     const pctMove = (now / before - 1) * 100;
     return `<span class="${pctMove >= 0 ? "cx-up" : "cx-down"}">${pctMove >= 0 ? "+" : "−"}${Math.abs(pctMove).toFixed(2)}%</span>`;
   };
-  const day = new Date(axis[at] * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const day = s.hourly ? cxChartWhen(axis[at], true)
+    : new Date(axis[at] * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   const out = [`<span class="cx-ro-d">${s.weekly ? "Week of " : ""}${day}</span>`];
   for (const se of (m && m.series) || []) {
     if (se.quiet) continue;
@@ -4266,7 +4305,7 @@ function cxReadoutHTML(m, s, j) {
 /* No chart library (a blocked script, an old phone): the closes as a plain line, so the page still says where the
    price went. */
 function cxSvgChart(s) {
-  const pts = (s.hourly ? s.close : s.close.slice(s.from)).filter((v) => v != null);
+  const pts = (s.hourly && !s.candles ? s.close : s.close.slice(s.from)).filter((v) => v != null);
   if (pts.length < 2) return `<div class="cx-chart-wait">No price line for this range yet.</div>`;
   return `<div class="cx-svg-chart">${cxSpark(pts, 600, 220)}</div>`;
 }
