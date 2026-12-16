@@ -316,7 +316,7 @@ def test_an_heir_is_named_once_and_never_while_out_himself():
 
 def test_the_panels_say_which_week_they_are_about():
     build = _src("fantasy_build.py")
-    assert '"usage_through_week": max((r.get("last_week") or 0 for r in usage or []),' in build
+    assert '"usage_through_week": through["week"],' in build and "fantasy.games_through(weekly)" in build
     page = _src("web", "js", "fantasy.js")
     assert "function ffThroughHTML(d)" in page
     assert "ffThroughHTML(d) + waiverBoardHTML(d.waivers)" in page

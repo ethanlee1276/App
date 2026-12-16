@@ -247,17 +247,20 @@ def main() -> None:
                       f"{r['player']} ({r['team']} {r['position']}1"
                       + (", rookie" if r.get("rookie") else "") + ")"
                       for r in ns[:5]) if ns else ""))
+        weekly = fantasy._weekly(conn, season)
+        through = fantasy.games_through(weekly)
         out = {
             "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
             "season": season,
             # How young the season is: the page says "one game of volume"
             # instead of pretending a Week 1 share is a role.
-            "weeks_in": fantasy.weeks_ingested(fantasy._weekly(conn, season)),
-            # The last week of games the usage rows read (2026-12-15): the
-            # panels say which week they are about, not only when the file
-            # was written.
-            "usage_through_week": max((r.get("last_week") or 0 for r in usage or []),
-                                      default=0) or None,
+            "weeks_in": fantasy.weeks_ingested(weekly),
+            # The week of games the usage rows read (2026-12-15): the panels
+            # say which week they are about, not only when the file was
+            # written. The week half the clubs have played, and how many of
+            # the next week's games are in (engine/fantasy.games_through).
+            "usage_through_week": through["week"],
+            "usage_games_ahead": through["ahead"],
             "camp": camp,
             "usage": usage,
             "rates": fantasy.league_rates(conn, season),

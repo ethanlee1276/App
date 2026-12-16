@@ -101,6 +101,22 @@ def club_last_week(data: dict) -> dict:
     return out
 
 
+def games_through(data: dict) -> dict:
+    """{"week": the latest week at least half the clubs have played, "ahead":
+    how many games of the week after it are in}, from `_weekly`'s rows.
+
+    What the panels' "Games through Week N" can say. Until 2026-12-16 it was
+    the latest week of any row on the board, so from Thursday night to Sunday
+    afternoon it named a week only Thursday's two clubs had played (the
+    review that day: "Games through Week 14" over 52 rows from Week 13, 5
+    from 12 and 3 from Thursday's game)."""
+    weeks = sorted((_int_week(w) or 0 for w in club_last_week(data).values()), reverse=True)
+    if not weeks or not weeks[0]:
+        return {"week": None, "ahead": 0}
+    week = weeks[(len(weeks) - 1) // 2]
+    return {"week": week or None, "ahead": (sum(1 for w in weeks if w > week) + 1) // 2}
+
+
 def _int_week(period) -> int | None:
     """"014" → 14; None when the period is not a week number."""
     try:

@@ -693,7 +693,12 @@ function waiverRowHTML(r) {
 function ffThroughHTML(d) {
   const wk = (d || {}).usage_through_week;
   if (!wk) return "";
-  return `<div class="ls-note">Games through Week ${escapeHtml(String(wk))}. A player who missed
+  /* The week half the clubs have played, and the next week's games already
+     in, Thursday's from Friday on (2026-12-16). */
+  const ahead = Number((d || {}).usage_games_ahead) || 0;
+  const more = ahead ? `, and ${ahead === 1 ? "one" : escapeHtml(String(ahead))} Week ${
+    escapeHtml(String(Number(wk) + 1))} game${ahead === 1 ? "" : "s"}` : "";
+  return `<div class="ls-note">Games through Week ${escapeHtml(String(wk))}${more}. A player who missed
     his team’s latest game is left off these lists until he plays again.</div>`;
 }
 
