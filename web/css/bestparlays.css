@@ -59,6 +59,10 @@
 /* An SGPX leg's game, under the leg (js/bestparlays.js bpSgpxCardHTML). */
 .bp-leg-game { display: block; color: var(--text-mute); font-size: var(--fs-sm); }
 .bp-leg-p { color: var(--text); font-weight: 700; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+/* A posted leg at the book's price now, the one it went up at under it; a number the books moved off, said under the
+   leg (js/bestparlays.js bpLegPriceHTML, bpLegGoneHTML; engine/gameparlays.price_legs). */
+.bp-leg-was { display: block; color: var(--text-mute); font-size: var(--fs-xs); text-align: right; }
+.bp-leg-gone { display: block; color: var(--warn); font-size: var(--fs-sm); }
 .bp-line, .bp-book, .bp-why { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-mute); }
 .bp-line b { color: var(--text); }
 .bp-book.has { color: var(--good); }
@@ -70,6 +74,7 @@
 @media (max-width: 420px) {
   .bp-legs li { grid-template-columns: minmax(0, 1fr) auto; }
   .bp-leg-price { grid-column: 1; grid-row: 2; }
+  .bp-leg-was { display: inline; margin-left: 6px; text-align: left; }
 }
 
 /* FANDUEL AND DRAFTKINGS ON EVERY TICKET (8 December 2026; js/bestparlays.js bpMainsHTML, engine/gameparlays.main_books):

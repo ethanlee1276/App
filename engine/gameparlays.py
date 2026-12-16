@@ -3153,10 +3153,128 @@ def mark_unlisted(legs: list, board: dict) -> list:
     return legs
 
 
+#: A POSTED LEG AT THE BOOK'S PRICE NOW (16 December 2026). The owner, with the Parlays page beside a book's screen:
+#: "We state 1 line the books offer the other so we need to be showing the updated book prices. We will take the
+#: picks at the price we get them then never remove the picks and just update the prices for the user." A posted
+#: ticket is held as it posted (`hold_posted`), each leg at the price it went up at, while the books move: the
+#: owner's Spurs at Cavaliers ticket read Harden −230 FanDuel, Castle −218 DraftKings and Mitchell −250 DraftKings
+#: above "One book has every leg now: FanDuel (−230, −220, −270)". Now every leg of a game's tickets also carries the
+#: best price a book in the latest pull lists at its own number and side (`price_now`), which the pages show as its
+#: price, with the one it went up at beside it. The leg's own ``odds`` and ``book`` are never touched: they are what
+#: the record journals (`journal_rows`), and a ticket is graded at the price it said to take it at.
+NOW_LISTS = ("threes", "twos", "scorers")
+#: What `price_legs` writes on a leg, each build afresh: the price now and its book, whether a book lists the leg's
+#: number now, and the nearest number one does where none does ((line, book, price)).
+NOW_KEYS = ("now_odds", "now_book", "now_listed", "now_near")
+
+
+def price_now(leg: dict, index: dict, carried: dict | None = None) -> dict | None:
+    """A leg (or a card's pick: who, the market, the side, the line) at the book's price now: ``{"odds", "book"}``,
+    the best price a book in the latest pull lists at its number on its side, FanDuel's or DraftKings' where either
+    does (as `one_book` names a book), else another a reader can bet, its own book on a tie; ``{"gone": True,
+    "near": (line, book, price) | None}`` where its prop is on file and no book lists its number on its side while
+    one prices the side at another number (the number moved), or where it is a carried pick whose number no book
+    lists (`leg_quoted` "unlisted", as `one_book` says); None where the pull cannot say (no quotes, a game leg, a
+    prop not on file, a side no book prices). Never raises."""
+    try:
+        from .sliplive import _key as name_key
+        if not index or not isinstance(leg, dict) or (name_key(leg.get("player")), leg.get("market")) not in index:
+            return None
+        got = book_prices(leg, index)
+        if got:
+            from .odds import is_main_book, main_books_on
+            first, own = main_books_on(), str(leg.get("book") or "").strip().lower()
+            k = max(got, key=lambda b: (first and is_main_book(b), _dec(got[b][1]) or 0.0, b == own, b))
+            return {"odds": int(got[k][1]), "book": got[k][0]}
+        side = _side_quotes(leg, index)
+        if not side and not (carried and _pick_key(leg) in carried):
+            return None
+        line = _leg_line(leg)
+        near = (min(side, key=lambda q: (abs(q[0] - line), -(_dec(q[2]) or 0.0))) if side and line is not None
+                else None)
+        return {"gone": True, "near": near}
+    except Exception:                                        # noqa: BLE001
+        return None
+
+
+def leg_under_way(leg: dict, board: dict | None = None, now=None) -> bool:
+    """Is this leg's game under way or over: by the board's own games (`still_to_play`, which reads their live
+    state and kickoffs) where a board is given, else by the leg's own flags and kickoff (ledger.in_play_reason,
+    through the week after it)? A book's price then is an in-game one (a posted leg read -1165 on a book's screen
+    while its game was on), never the price to take a posted pre-game pick at. ``now``: a clock for tests (naive UTC,
+    as losspatterns.minutes_until reads one; an aware one is turned to that). Never raises: False on a fault."""
+    try:
+        if now is not None and getattr(now, "tzinfo", None) is not None:
+            import datetime as _dt
+            now = now.astimezone(_dt.timezone.utc).replace(tzinfo=None)
+        if board is not None and not still_to_play([leg], board, now=now):
+            return True
+        from .ledger import in_play_reason
+        return bool(in_play_reason(leg, now=now, strict=True))
+    except Exception:                                        # noqa: BLE001
+        return False
+
+
+def price_ticket(t: dict, index: dict | None = None, carried: dict | None = None, board: dict | None = None,
+                 now=None) -> int:
+    """Each leg of one ticket at the book's price now (`price_now`): ``now_odds`` and ``now_book`` with
+    ``now_listed``, or ``now_listed`` False with the nearest number a book lists (``now_near``); nothing where the
+    pull cannot say, or once the leg's game is under way (`leg_under_way`; ``board``, the board whose games say
+    so, and ``now``, a clock for tests). Written afresh each build, so no price from an earlier pull is said as
+    today's; a leg's own price is never touched. Returns the legs priced now; never raises."""
+    n = 0
+    for leg in (t.get("legs") or []) if isinstance(t, dict) else []:
+        if not isinstance(leg, dict):
+            continue
+        for k in NOW_KEYS:
+            leg.pop(k, None)
+        now_price = price_now(leg, index, carried) if index and not leg_under_way(leg, board, now) else None
+        if not now_price:
+            continue
+        if now_price.get("gone"):
+            leg["now_listed"] = False
+            if now_price.get("near"):
+                leg["now_near"] = list(now_price["near"])
+            continue
+        leg.update(now_odds=now_price["odds"], now_book=now_price["book"], now_listed=True)
+        n += 1
+    return n
+
+
+def price_legs(x: dict, index: dict | None = None, carried: dict | None = None) -> int:
+    """Every leg of a game's tickets (NOW_LISTS) at the book's price now (`price_ticket`). Returns the legs priced
+    now; never raises."""
+    return sum(price_ticket(t, index, carried) for key in NOW_LISTS for t in (x or {}).get(key) or [])
+
+
+def now_words(leg: dict, odds_words=None) -> dict:
+    """A leg's price now as a card says it (`price_legs`): ``{"now": "-235 FanDuel"}`` where a book lists its
+    number, ``{"now_gone": ...}`` where none in the latest pull does, with the nearest number one does; {} where
+    nothing is said. ``odds_words`` writes a price (this module's `_odds_words` unless given)."""
+    if not isinstance(leg, dict):
+        return {}
+    w = odds_words or _odds_words
+    if leg.get("now_listed") is True and leg.get("now_odds") is not None:
+        return {"now": " ".join(x for x in (w(leg["now_odds"]), str(leg.get("now_book") or "")) if x)}
+    if leg.get("now_listed") is False:
+        line = _leg_line(leg)
+        said = (f"No book in our latest pull lists {line:g} now" if line is not None and str(leg.get("market") or "")
+                not in _SCORE_WORDS else "No book in our latest pull lists it now")
+        near = leg.get("now_near")
+        if isinstance(near, (list, tuple)) and len(near) == 3:
+            try:
+                said += f" (the nearest number a book has is {float(near[0]):g}, {near[1]} {w(near[2])})"
+            except (TypeError, ValueError):
+                pass
+        return {"now_gone": said}
+    return {}
+
+
 def label_tickets(x: dict, sport: str, index: dict | None = None, carried: dict | None = None) -> dict:
     """A game's player-prop tickets, each with its class (`ticket_class`) and the one book that prices
-    it, or the leg no book lists now (`one_book`; ``carried``: `carried_picks`). Never raises: a ticket
-    it cannot label is left as it was built."""
+    it, or the leg no book lists now (`one_book`; ``carried``: `carried_picks`), and each leg at the book's
+    price now (`price_legs`). Never raises: a ticket it cannot label is left as it was built."""
+    price_legs(x, index, carried)
     for key in CLASS_LISTS:
         for t in (x or {}).get(key) or []:
             if not isinstance(t, dict):
@@ -3375,6 +3493,9 @@ def card(t: dict, n: int, kind: str, sport: str = "") -> dict:
              # The leg itself, graded on a finished game's page (engine/gameresults).
              **({"bet": bet_of(l)} if bet_of(l) else {}),
              "price": " ".join(x for x in (_odds_words(l.get("odds")), l.get("book") or "") if x),
+             # …and the book's price now, or that no book lists its number now (`price_legs`): the page shows it as
+             # the leg's price, the one above beside it.
+             **now_words(l),
              "chance": round(float(l.get("p") or 0), 4), "why": list(l.get("why") or []),
              **({"headshot": l["headshot"]} if l.get("headshot") else {}),
              # A scorer's research case, out of RESEARCH_MAX (`research_scorers`).

@@ -39,12 +39,16 @@ from __future__ import annotations
 
 KEY = "report_bets"
 CATEGORY = "report"
-#: Where a report shows a pick, in the order a reader meets them. A value pick (engine/valuepick: the game's Edge
-#: picks, under the card's, switched off until the owner says yes) is its own, so the record says how they do apart.
-SOURCES = ("card", "value", "read", "breakout", "spot", "fade")
+#: Where a report shows a pick, in the order a reader meets them.
+SOURCES = ("card", "read", "breakout", "spot", "fade")
 #: Each one in the report's own words.
-SOURCE_WORDS = {"card": "Our picks", "value": "Value pick", "read": "Matchup read", "breakout": "Breakout candidate",
-                "spot": "Good spot", "fade": "Fade"}
+SOURCE_WORDS = {"card": "Our picks", "read": "Matchup read", "breakout": "Breakout candidate", "spot": "Good spot",
+                "fade": "Fade"}
+#: A PLACE ON THE REPORT WHOSE PICKS ARE NO REPORT BET (16 December 2026): the card's value picks (engine/valuepick),
+#: the game's Edge picks under its own. The owner turned them on "as long as the game reports don't change and the roi
+#: or rate the picks hit goes down", so `bets_of` passes them by: not on Report Picks, not in the report book, in no
+#: count or tally of a report's picks. The Edge book records them, as it always has.
+NOT_BETS = ("value",)
 #: The label every report pick was journaled under before 20 November 2026, all kinds as one (`journal`).
 GRADE_BEFORE = "Report pick"
 #: The key a finished report carries its bets under until `attach` lifts them.
@@ -129,6 +133,8 @@ def bets_of(sections, rows: dict | None = None) -> list:
                 if not isinstance(b, dict) or not b.get("market"):
                     continue
                 k, src = key(b), source_of(s.get("key"), it)
+                if src in NOT_BETS:
+                    continue
                 if k in seen:
                     if src not in seen[k]["sources"]:
                         seen[k]["sources"].append(src)

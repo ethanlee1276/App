@@ -1,20 +1,25 @@
 """A game report names its game's value picks: its Edge picks, chosen for their price, apart from its parlays' legs
-(engine/valuepick, 16 December 2026; switched off until the owner says yes).
+(engine/valuepick, 16 December 2026; on since the owner's yes that evening, apart from the report's own picks).
 
 The owner, 16 December 2026: "if you want to bet just one certain game, it feels like they do bad". A report's picks
 are its parlays' legs (gamereport.PICKS_ARE_LEGS), mostly alternate lines at -180 to -250; on the public record they
 went +0.1% a bet in the NFL (329) and -5.8% in college football (529), where the Edge book's near-even picks went
 +4.8% (801) and +8.7% (301). What these hold:
 
-  * the switch is off until the owner says yes, and names only the NFL and college football;
+  * the switch is on (the owner, 16 December 2026: "Turn on the value picks as long as the game reports don't change
+    and the roi or rate the picks hit goes down"), names only the NFL and college football, and QB_VALUE_PICK=off
+    turns it off;
   * a value pick is one the Edge journal files in the Edge book itself: `book_of` says, for every rule the journal
     applies (the price cap, a benched market, the record's hold, a pick it passes by), the book
     ledger.log_recommendations writes, read back off a real journal;
   * a game names its Edge picks the most edge first, one a player, never a player its card seats, two at most, and
     none from another game or none at all with the switch off;
+  * none goes against the report's read on its player (ONE VERDICT A PLAYER): a breakout candidate gets no under;
   * the report's own card shows them under its picks with their heading and note; the card the tickets are built
     from never carries one, so a value pick is never a parlay's leg;
-  * the record files each under its own label, "Value pick".
+  * a value pick is no report bet: not on Report Picks, not in the report book, in no count of a report's picks;
+  * on or off, a whole NFL report's own picks, its bets, its parlays and its tickets are the same: the switch adds
+    the card's value block and nothing else.
 
     python3 tests/test_a_report_names_its_games_value_picks.py
 """
@@ -54,16 +59,17 @@ def _ledger():
     return L.connect(os.path.join(tempfile.mkdtemp(), "t.db"))
 
 
-def test_the_switch_is_off_until_the_owner_says_yes():
+def test_the_switch_is_on_since_the_owners_yes():
     was = _switch(None)
     try:
-        assert not V.on("nfl") and not V.on("cfb"), "off until the owner says yes"
-        os.environ[V.ENV] = "on"
-        assert V.on("nfl") and V.on("CFB")
+        assert V.on("nfl") and V.on("CFB"), "on since the owner's yes of 16 December 2026"
         for sport in ("nhl", "nba", "cbb", "mlb", "wnba", ""):
             assert not V.on(sport), sport
-        os.environ[V.ENV] = "off"
-        assert not V.on("nfl")
+        for off in ("off", "0", "no", "false", " OFF "):
+            os.environ[V.ENV] = off
+            assert not V.on("nfl") and not V.on("cfb"), off
+        os.environ[V.ENV] = "on"
+        assert V.on("nfl")
     finally:
         _switch(was)
     assert V.VALUE_SPORTS == ("nfl", "cfb") and V.VALUE_MAX == 2 and V.EDGE_BOOK == "main"
@@ -119,6 +125,43 @@ def test_a_game_names_its_edge_picks_most_edge_first_two_at_most():
         _switch(was)
 
 
+def test_a_value_pick_never_goes_against_the_reports_read_on_him():
+    """ONE VERDICT A PLAYER (gamereport.one_verdict, the owner's rule of 7 December 2026): a value pick against the
+    report's read on its player is passed by, and the next one takes its place."""
+    conn = _ledger()
+    result = {"sport": "nfl", "date": DAY, "most_likely": [], "recommendations": [
+        _rec("Breakout Man", p=0.60, odds=110),                                    # under: against his read
+        _rec("Breakout Man", market="rec_yds", side="OVER", line=40.5, p=0.56, odds=105),   # over: with it
+        _rec("Torn Man", p=0.59, odds=110),                                        # two reads, two ways: none
+        _rec("Fade Man", p=0.58, odds=110)]}                                       # under: with his read
+    was = _switch("on")
+    try:
+        leans = {"Breakout Man": {"over"}, "Torn Man": {"over", "under"}, "Fade Man": {"under"}}
+        got = V.for_game(result, ("MIN", "SF"), "nfl", conn=conn, leans=leans)
+        assert [(r["player"], r["market"], r["side"]) for r in got] == [
+            ("Fade Man", "receptions", "UNDER"), ("Breakout Man", "rec_yds", "OVER")], got
+        # The names as the reads write them: case and accents aside.
+        got = V.for_game(result, ("MIN", "SF"), "nfl", conn=conn, leans={"BREAKOUT MAN": {"over"}})
+        assert ("Breakout Man", "receptions") not in [(r["player"], r["market"]) for r in got], got
+        # No read, no lean: the most edge first, as always.
+        got = V.for_game(result, ("MIN", "SF"), "nfl", conn=conn)
+        assert [(r["player"], r["market"]) for r in got] == [("Breakout Man", "receptions"),
+                                                             ("Torn Man", "receptions")], got
+    finally:
+        _switch(was)
+    # The leans the card hands it: a read's side (matchpicks.LEAN_SIDE); a read one_verdict settled leans none.
+    c = _ctx()
+    c.reads = [{"player": "Breakout Man", "read": "breakout"}, {"player": "Good Spot", "read": "good"},
+               {"player": "Tough Spot", "read": "tough"}, {"player": "Fade Man", "read": "avoid"},
+               {"player": "Settled Man", "read": "neutral", "mixed": "his card pick goes the other way",
+                "mixed_was": "breakout"},
+               {"player": "Mixed Flag", "read": "breakout", "mixed": "a read marked mixed"},
+               {"player": "", "read": "breakout"}, "not a read"]
+    assert R.read_leans(c) == {"Breakout Man": {"over"}, "Good Spot": {"over"}, "Tough Spot": {"under"},
+                               "Fade Man": {"under"}}, R.read_leans(c)
+    assert R.read_leans(types.SimpleNamespace()) == {}
+
+
 def _ctx(sport="nfl", result=None):
     return types.SimpleNamespace(sport=sport, teams=("MIN", "SF"), home="SF", away="MIN", featured=False,
                                  result=result or {}, form={}, reads=[], angle_tables=None, g={}, season=None,
@@ -136,8 +179,14 @@ def test_the_reports_card_shows_them_under_its_picks_and_the_tickets_card_never_
     saved = (R._leg_rows, R._card_rows, V.for_game)
     R._leg_rows = lambda _c: [_card_row("Leg One"), _card_row("Leg Two", 0.64)]
     R._card_rows = lambda _c: [_card_row("Leg One"), _card_row("Leg Two", 0.64)]
-    asked = []
-    V.for_game = lambda result, teams, sport, seated=(), conn=None: asked.append(list(seated)) or list(value)
+    asked, leaned = [], []
+    c.reads = [{"player": "Value Man", "read": "tough"}]
+
+    def _for_game(result, teams, sport, seated=(), conn=None, leans=None):
+        asked.append(list(seated))
+        leaned.append(leans)
+        return list(value)
+    V.for_game = _for_game
     was = _switch("on")
     try:
         card = R.sec_card(c, {}, legs=True)
@@ -149,7 +198,8 @@ def test_the_reports_card_shows_them_under_its_picks_and_the_tickets_card_never_
         assert all(it["group"] == V.GROUP and it.get("bet") for it in picks[1]["items"])
         assert card["blocks"][-1] == {"type": "note", "text": R.VALUE_NOTE}, "its note last"
         assert asked == [["Leg One", "Leg Two"]], "never a player the card seats"
-        assert c._value_rows == value, "kept for the record's pool (finish)"
+        assert leaned == [{"Value Man": {"under"}}], "nor one against the report's read on him"
+        assert not hasattr(c, "_value_rows"), "no report bet: nothing kept for the record's pool"
         # The card the tickets are built from (`_parlays_from_picks`) carries none: never a parlay's leg.
         asked.clear()
         first = R.sec_card(c, {})
@@ -166,34 +216,88 @@ def test_the_reports_card_shows_them_under_its_picks_and_the_tickets_card_never_
         _switch(was)
 
 
-def test_the_record_files_each_under_its_own_label():
-    assert RB.SOURCE_WORDS["value"] == "Value pick" and RB.SOURCES.index("value") == 1
+def test_a_value_pick_is_no_report_bet():
+    """The owner turned them on "as long as the game reports don't change and the roi or rate the picks hit goes
+    down": a value pick is none of the report's picks, so no list, book or tally of them takes it."""
+    assert "value" not in RB.SOURCES and "value" not in RB.SOURCE_WORDS and RB.NOT_BETS == ("value",)
     item = {"player": "Value Man", "group": V.GROUP, "bet": {"market": "receptions", "side": "under", "line": 4.5,
                                                                "player": "Value Man", "team": "SF"}}
     leg = {"player": "Leg One", "bet": {"market": "receptions", "side": "over", "line": 2.5, "player": "Leg One",
                                         "team": "SF"}}
     assert RB.source_of("card", item) == "value" and RB.source_of("card", leg) == "card"
-    row = dict(_rec("Value Man"), model_prob=0.52)
+    rows = RB.pool([dict(_rec("Value Man"), model_prob=0.52), dict(_card_row("Leg One"), side="OVER")], [])
     sections = [{"key": "card", "blocks": [{"type": "picks", "items": [leg]},
                                            {"type": "picks", "group": V.GROUP, "items": [item]}]}]
-    bets = RB.bets_of(sections, RB.pool([row], []))
-    by = {b["player"]: b for b in bets}
-    assert by["Value Man"]["sources"] == ["value"] and RB.first_source(by["Value Man"]) == "value"
-    assert by["Value Man"]["odds"] == 105 and by["Value Man"]["book"] == "DraftKings" \
-        and by["Value Man"]["model_prob"] == 0.52, "its own row: the price, the book and our chance"
-    assert by["Leg One"]["sources"] == ["card"]
-    # Journaled into the report book under "Value pick", the chance the page showed.
-    conn = _ledger()
-    n = RB.journal(conn, {"date": DAY, "games": [], RB.KEY: [dict(by["Value Man"], game="MIN@SF")]}, "nfl")
-    got = conn.execute("SELECT category, grade, hit_prob, odds FROM bets WHERE player='Value Man'").fetchall()
-    assert n == 1 and [tuple(g) for g in got] == [("report", "Value pick", 0.52, 105)], [tuple(g) for g in got]
+    bets = RB.bets_of(sections, rows)
+    assert [(b["player"], b["sources"]) for b in bets] == [("Leg One", ["card"])], bets
+    # Nor does a value pick's place lend its label to a report pick on the same bet elsewhere on the page.
+    read = {"player": "Value Man", "bet": dict(item["bet"])}
+    bets = RB.bets_of(sections + [{"key": "matchups", "blocks": [{"type": "picks", "items": [read]}]}], rows)
+    assert [(b["player"], b["sources"]) for b in bets] == [("Leg One", ["card"]), ("Value Man", ["read"])], bets
 
 
-def test_finish_hands_the_value_picks_rows_to_the_records_pool():
-    src = (ROOT / "engine" / "gamereport.py").read_text(encoding="utf-8")
-    fin = src[src.index("def finish("):]
-    fin = fin[:fin.index("\ndef ")]
-    assert '+ list(getattr(c, "_value_rows", None) or [])' in fin
+def _dump(x):
+    import json
+    return json.dumps(x, sort_keys=True, default=str)
+
+
+def _nfl_report(switch, value_row):
+    """A whole NFL report (tests/test_the_parlays_are_made_of_the_reports_picks), its tickets built first, with the
+    switch as given; the value picks chosen by the real chooser on a ledger of the test's own."""
+    TP = __import__("test_the_parlays_are_made_of_the_reports_picks")
+    from engine import gameparlays as GP
+    real, conn = V.for_game, _ledger()
+
+    def _own_ledger(result, teams, sport, seated=(), conn_=None, leans=None):
+        return real(result, teams, sport, seated=seated, conn=conn, leans=leans)
+    keys = ("QB_PARLAY_POST_LATE", "QB_REPORT_PICKS_POST", V.ENV)
+    was = {k: os.environ.get(k) for k in keys}
+    os.environ["QB_PARLAY_POST_LATE"] = os.environ["QB_REPORT_PICKS_POST"] = "off"   # read as built (that test)
+    os.environ[V.ENV] = switch
+    V.for_game = _own_ledger
+    try:
+        result, _priced = TP._nfl_result()
+        result["recommendations"].append(dict(value_row))
+        result["game_parlays"] = GP.build(result, "nfl")
+        rep = R.build(TP.NFL_GAME, result, sport="nfl", names={"GB": "Packers", "DET": "Lions"})
+        return result, rep
+    finally:
+        V.for_game = real
+        for k, v in was.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def test_on_or_off_a_reports_own_picks_its_bets_and_its_tickets_are_the_same():
+    """The owner's condition, "as long as the game reports don't change": the switch adds the card's value block and
+    nothing else, on a whole NFL report built twice from one board."""
+    value_row = _rec("Value Man", team="GB", opp="DET", p=0.57, odds=105)
+    on_res, on_rep = _nfl_report("on", value_row)
+    off_res, off_rep = _nfl_report("off", value_row)
+    assert on_rep.get("_bets") and _dump(on_rep["_bets"]) == _dump(off_rep["_bets"]), "the report's own bets"
+    assert "Value Man" not in [b.get("player") for b in on_rep["_bets"]]
+    assert on_res["game_parlays"] and _dump(on_res["game_parlays"]) == _dump(off_res["game_parlays"]), "the tickets"
+    # The page's length and reading time count the value block's words; everything else the report carries is as was.
+    grew = ("sections", "words", "minutes")
+    assert _dump({k: v for k, v in on_rep.items() if k not in grew}) \
+        == _dump({k: v for k, v in off_rep.items() if k not in grew})
+    assert on_rep["words"] > off_rep["words"] and on_rep["minutes"] >= off_rep["minutes"]
+    on_secs, off_secs = ({s["key"]: s for s in r["sections"]} for r in (on_rep, off_rep))
+    assert list(on_secs) == list(off_secs)
+    for k in on_secs:
+        if k != "card":
+            assert _dump(on_secs[k]) == _dump(off_secs[k]), k
+    on_card, off_card = on_secs["card"], off_secs["card"]
+    assert on_card.get("legs") and _dump({k: v for k, v in on_card.items() if k != "blocks"}) \
+        == _dump({k: v for k, v in off_card.items() if k != "blocks"})
+    n = len(off_card["blocks"])
+    assert _dump(on_card["blocks"][:n]) == _dump(off_card["blocks"]), "the card's own picks, as they were"
+    extra = on_card["blocks"][n:]
+    assert [b.get("type") for b in extra] == ["h", "picks", "note"] and extra[1]["group"] == V.GROUP, extra
+    assert [(it["player"], it.get("price")) for it in extra[1]["items"]] == [("Value Man", "DraftKings +105")], \
+        extra[1]["items"]
 
 
 if __name__ == "__main__":

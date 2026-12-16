@@ -14,7 +14,7 @@ Copy button.
 
 16 December (evening, newest): TWO READ-ONLY COMMANDS, 01i, once the Pick of the Day push is on the box. The first, `potdcheck.py`, says whether each league's Pick of the Day reaches the record now that its lock counts the game's own day (until today it counted UTC dates, so an evening pick took the next day's place and the next day's card pick was never recorded), and ends with how much of the record was written after its game's day. The second, `homecheck.py shadow`, is where the Likely Pick of the Day stands: you approved switching to it on 9 December once 120 of its shadow picks are settled with a win rate above its prices and no fewer units than the Pick of the Day (20-7 with 3 riding on the heartbeat this afternoon). The 01i section below has the detail.
 
-16 December (17:30Z): ONE MORE READ-ONLY COMMAND, 01h, once this chat's evening push is on the box: `python3 -m engine.redlegs`. Each league's game tickets split by the legs that lost as singles (hockey's Red-priced ones, college football's priced past -180), at our take price and at the legs' own prices, and hockey's Edge picks on paper by grade. It says whether keeping those legs off the tickets is worth building. It changes nothing.
+16 December (17:30Z): ONE MORE READ-ONLY COMMAND, 01h, once this chat's evening push is on the box: `python3 -m engine.redlegs`. Each league's game tickets split by the legs that lost as singles (hockey's Red-priced ones, college football's priced past -180), at our take price and at the legs' own prices, and hockey's Edge picks on paper by grade. It says whether keeping those legs off the tickets is worth building. It changes nothing. Corrected at 18:10Z before it ran (01h says how): if you ran it before that push was on the box, run it again.
 
 16 December (afternoon): 01g WAITS FOR THE AFTERNOON'S PUSH (commit 6db87e70 or later). Run on an older commit it says only the smallest cut a book takes on legs of one game, and takes no cut on an SGPX ticket that holds two legs of one game. From this push it says both ends of the cut, and how many tickets took their legs' best prices from more than one book. The verdict is still the BAR line's, worked out exactly as registered on 15 December. The 01g section below has the detail.
 
@@ -1018,6 +1018,13 @@ cd /srv/qellys && sudo -u qellys nice -n 19 python3 -m engine.redlegs > /tmp/01h
 What it decides: whether keeping Red-priced legs off hockey's tickets, or legs priced past -180 off college football's
 before the bowls, is worth building (switched off, replayed, then put to you), and whether hockey's Edge picks could
 join its reports as value picks, as the NFL's and college football's can (docs/GAME_REPORTS_2026-12-16.md).
+
+Corrected before it ran (16 December, 18:10Z). A review found its Red split graded each leg on the journal's final
+chance, which in football and the NBA is held to the book's own (so nearly every leg would have read Red) and in
+every league carries the record's learned correction. It now grades our own chance, as the cards do, splits by Red in
+hockey and the NBA only (football's numbers are tied to the books' prices), and dates the NFL's week-labelled tickets
+by their day. If you ran it before the corrected push was on the box, run it again: the command is the same, and its
+Red lines now say "our own chance".
 
 ## 01g. Once the 16 December push is on the box: the parlay legs at their books' own prices, walked forward
 

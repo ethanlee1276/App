@@ -545,12 +545,13 @@
         ? ` data-open="player:${escapeAttr(slugify(v.player))}"` : ""}>
         <div class="gr-pick-head"><span class="gr-pick-n">${escapeHtml(String(v.rank || ""))}</span>
           <b class="gr-pick-what">${named(v.pick || "", b.names)}</b>${v.price
-            ? ` <span class="gr-pick-px">${escapeHtml(v.price)}</span>` : ""}${v.tier
+            ? ` <span class="gr-pick-px">${escapeHtml(!CLOSED && v.now_price ? v.now_price : v.price)}</span>` : ""}${v.tier
             ? ` <span class="gr-pick-tier">${escapeHtml(v.tier)}</span>` : ""}${v.read_only
             ? ` <span class="gr-pick-read">Read, not a bet</span>` : ""}${v.price_grade && v.price_grade.grade
             // The price against our number (engine/pricegrade; the NBA's and hockey's picks).
             ? ` <span class="gr-pick-grade ${escapeAttr(v.price_grade.grade)}">${escapeHtml(v.price_grade.label || "")}</span>`
             : ""}${v.bet ? resTag(v.bet) : ""}</div>
+        ${pickWas(v, b.group)}
         ${v.read_only ? `<p class="gr-pick-readwhy">${escapeHtml(v.read_only)}</p>` : ""}
         ${v.numbers ? `<p class="gr-pick-num">${escapeHtml(v.numbers)}</p>` : ""}
         ${v.price_grade && v.price_grade.words ? `<p class="gr-pick-gradewhy">${escapeHtml(v.price_grade.words)}</p>` : ""}
@@ -639,10 +640,12 @@
         <ol class="gr-parlay-legs">${(t.legs || []).map((l) => `<li${l.player
           ? ` data-open="player:${escapeAttr(slugify(l.player))}"` : ""}>
           <span class="gr-parlay-pick"><span class="gr-parlay-who">${face(l)}<b>${named(l.pick || "", b.names)}</b></span>${gameTag(l)}${l.price
-            ? ` <span class="gr-parlay-px">${escapeHtml(l.price)}</span>` : ""}${l.chance
+            ? ` <span class="gr-parlay-px">${escapeHtml(!CLOSED && l.now ? l.now : l.price)}</span>${!CLOSED && l.now && l.now !== l.price
+              ? ` <span class="gr-parlay-was">posted ${escapeHtml(l.price)}</span>` : ""}` : ""}${l.chance
             ? ` <span class="gr-parlay-p">${Math.round(Number(l.chance) * 100)}%</span>` : ""}${l.research != null
             ? ` <span class="gr-parlay-r" title="Our research score: the team’s expected points, the defense faced, the usage and red-zone work, the matchup read and the game script">research score ${escapeHtml(String(l.research))} of ${escapeHtml(String(l.research_of || 13))}</span>` : ""}${
             l.bet ? resTag(l.bet) : ""}</span>
+          ${!CLOSED && l.now_gone ? `<p class="gr-parlay-gone">${escapeHtml(l.now_gone)}</p>` : ""}
           ${(l.why || []).length ? `<ul class="gr-why">${items(l.why)}</ul>` : ""}</li>`).join("")}</ol>
         ${t.script ? `<p class="gr-parlay-script">${escapeHtml(t.script)}</p>` : ""}
         ${t.rule_note ? `<p class="gr-parlay-rule${t.td_rule ? " ok" : ""}">${escapeHtml(t.rule_note)}</p>` : ""}
@@ -690,7 +693,8 @@
           }
         } else if (b.type === "picks") {
           for (const v of b.items || []) {
-            out.push(`${v.rank}. ${v.pick}${v.price ? ` — ${v.price}` : ""}${v.tier ? ` [${v.tier}]` : ""}${
+            out.push(`${v.rank}. ${v.pick}${v.price ? ` — ${!r.kept && v.now_price && v.now_price !== v.price
+              ? `${v.now_price} now (posted at ${v.price})` : v.price}` : ""}${v.tier ? ` [${v.tier}]` : ""}${
               v.read_only ? " [a read, not a bet]" : ""}${v.price_grade && v.price_grade.label ? ` [${v.price_grade.label}]` : ""}`);
             [v.numbers, v.form].filter(Boolean).forEach((x) => out.push(`    ${x}`));
             (v.why || []).forEach((w) => out.push(`    – ${w}`));
@@ -700,7 +704,8 @@
           for (const t of b.items || []) {
             out.push(`• ${t.title}: ${t.price_line || ""}`);
             for (const l of t.legs || []) {
-              out.push(`    – ${l.pick}${l.price ? ` (${l.price})` : ""}${l.chance ? `, ${Math.round(Number(l.chance) * 100)}%` : ""}${
+              out.push(`    – ${l.pick}${l.price ? ` (${!r.kept && l.now && l.now !== l.price ? `${l.now} now, posted ${l.price}`
+                : l.price})` : ""}${l.chance ? `, ${Math.round(Number(l.chance) * 100)}%` : ""}${
                 l.research != null ? `, our research score ${l.research} of ${l.research_of || 13}` : ""}`);
               (l.why || []).forEach((w) => out.push(`        · ${w}`));
             }
@@ -1011,6 +1016,35 @@
       : who.length === n && n > 2 ? `If any leg is out or its number moves: ${leg}`
       : `If ${who.slice(0, -1).join(", ")} or ${who[who.length - 1]}${sep}${leg}`));
   }
+  /* A POSTED PICK AT THE BOOK'S PRICE NOW (16 December 2026; the owner: "We will take the picks at the price we get
+     them then never remove the picks and just update the prices for the user"). Once a game's picks post, its card
+     and its tickets are held as they posted while the books move; the engine writes each pick's and each leg's best
+     price in the latest pull at its own number (engine/gamereport.price_card_now: now_price, now_gone;
+     engine/gameparlays.price_legs, now_words: now, now_gone), and the page shows that price first and the one it
+     posted at beside it. A game under way or over shows the price it posted at alone. A card pick is graded at the
+     price it posted at (engine/reportbets.journal); a value pick is an Edge pick, graded in the Edge book. */
+  function pickWas(v, group) {
+    if (CLOSED || !v || !v.price) return "";
+    const graded = group === "value" ? "" : ", the price it is graded at";
+    if (v.now_price && v.now_price !== v.price) {
+      return `<p class="gr-pick-was">Posted at ${escapeHtml(v.price)}${graded}</p>`;
+    }
+    if (v.now_gone) return `<p class="gr-pick-was gone">${escapeHtml(v.now_gone)}. Posted at ${escapeHtml(v.price)}${graded}</p>`;
+    return "";
+  }
+  //: A board leg's price now in the engine's card words (engine/gameparlays.now_words), for the tickets drawn here.
+  function nowWords(l) {
+    if (!l) return {};
+    if (l.now_listed === true && l.now_odds != null) {
+      return { now: [oddsWords(l.now_odds), l.now_book || ""].filter(Boolean).join(" ") };
+    }
+    if (l.now_listed !== false) return {};
+    const scorer = ["anytime_td", "anytime_goal", "goals"].includes(String(l.market || ""));
+    const line = l.line == null || l.line === "" || scorer ? "it" : String(Number(l.line));
+    const near = Array.isArray(l.now_near) && l.now_near.length === 3
+      ? ` (the nearest number a book has is ${Number(l.now_near[0])}, ${l.now_near[1]} ${oddsWords(l.now_near[2])})` : "";
+    return { now_gone: `No book in our latest pull lists ${line} now${near}` };
+  }
   //: A ticket's class in words (engine/gameparlays.CLASS_WORDS).
   const CLASS_WORDS = { safe: "Safe", balanced: "Balanced", pop: "Pop", long: "Long shot" };
   // Each ticket says its size: "Three-leg parlay 1", "Two-leg parlay 1", "Touchdown pair 1" (step ACG).
@@ -1046,7 +1080,7 @@
       take_dec: t.take_dec || null,
       one_book: (t.one_book || {}).words || "", one_book_gone: !!(t.one_book || {}).gone, mains: t.mains || null,
       legs: (t.legs || []).map((l) => ({ pick: pickWords(l), player: l.player, team: l.team, headshot: l.headshot,
-        price: [oddsWords(l.odds), l.book || ""].filter(Boolean).join(" "), chance: l.p, why: l.why || [],
+        price: [oddsWords(l.odds), l.book || ""].filter(Boolean).join(" "), ...nowWords(l), chance: l.p, why: l.why || [],
         research: l.research, research_of: l.research_of, bet: l })),
       backups: (t.backups || []).map((b) => `If ${b.for} is out or that number moves: ${pickWords(b.leg || {})} (${
         oddsWords((b.leg || {}).odds)}, ${pct((b.leg || {}).p)})`),
