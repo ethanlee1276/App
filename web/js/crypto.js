@@ -992,7 +992,7 @@ function cxHomeHTML(d) {
   return `<section class="card cx-home" data-cx-home aria-label="Your crypto">${head}
     <div class="cx-home-chart" data-cx-home-chart><div class="cx-chart-wait">Drawing your chart…</div></div>
     <div class="cx-ranges cx-home-ranges" role="group" aria-label="Span of the chart">${ranges}</div>
-    <p class="cx-note cx-home-note" data-cx-home-note></p>
+    <p class="cx-note cx-home-note" data-cx-home-note>${CX.homeNote || ""}</p>
     <div class="cx-home-rows">${row("crypto", "Crypto", p.crypto, crypto, other, "No coins besides stablecoins.")}${row("cash", "Cash <small>stablecoins</small>", p.cash, cash, "", p.other > 0 ? "None of the list’s dollar coins." : "No stablecoins held.")}</div>
     <div class="cx-home-act"><button type="button" class="cx-rng${open ? " on" : ""}" data-cx-home-add aria-expanded="${open}"
       aria-controls="cx-home-form">Add or change a coin</button>${wallets}</div>${cxHomeFormHTML(d, open)}</section>`;
@@ -1035,7 +1035,10 @@ async function cxDrawHome(el) {
   const note = el.querySelector("[data-cx-home-note]");
   // A saved wallet with no answer to count (its read failed, or the server turned it away) is said, not left out quietly.
   const unread = cxWallets().filter((a) => { const st = CX.wal[a]; return st && !st.data && st.state !== "reading"; }).length;
-  if (note) note.innerHTML = cxHomeNoteHTML(p, s, range, unread);
+  // Kept for the next drawing of the top (the poll's, every five minutes), which starts with it rather than an empty
+  // line: found by the review of 16 December, when the coin files had to be fetched again the note filled a moment
+  // after the poll had put the scroll back, and everything under it moved 52 pixels up and down again.
+  if (note) note.innerHTML = CX.homeNote = cxHomeNoteHTML(p, s, range, unread);
   const total = el.querySelector("[data-cx-home-total]"), chg = el.querySelector("[data-cx-home-chg]");
   const label = cxHomeSpanLabel(s, range);
   const move = s.v.length > 1 ? cxHomeMove(s) : range === "24H" && p.dayPct != null ? { chg: p.day, pct: p.dayPct } : { chg: null, pct: null };

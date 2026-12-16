@@ -431,6 +431,26 @@ const age = (ms) => {{ for (const x of [a, b]) CX.wal[x].at -= ms; }};
     again = js[js.index('const walAgain = ev.target.closest("[data-cx-wal-again]");'):][:500]
     assert "Object.assign({}, st, { at: 0 })" in again       # Try again keeps the answer while it is read
 
+def test_the_note_under_the_chart_comes_with_the_page_not_after_it():
+    # Found by the review of 16 December: the note was drawn empty and filled once the coin files came. On a poll
+    # whose files had to be fetched again, everything under it moved 52 pixels up after the poll had put the scroll
+    # back, and down again a moment later. The top is drawn with the last note it showed.
+    if not _node():
+        return
+    got = _cx._run(STORE + f"""mem.qb_cx_holdings = {json.dumps(json.dumps({"bitcoin": {"amt": 0.1}}))};
+const board = {{ coins: {json.dumps(COINS[:3])} }};
+CX.board = board;
+const first = cxHomeHTML(board);
+CX.homeNote = cxHomeNoteHTML(cxHomeCoins(cxHoldings(), [], board.coins), {{ missing: [], cut: false, late: false }}, "24H");
+const again = cxHomeHTML(board);
+process.stdout.write(JSON.stringify({{ first, again, note: CX.homeNote }}));""")
+    assert '<p class="cx-note cx-home-note" data-cx-home-note></p>' in got["first"]     # the first visit: nothing yet
+    assert got["note"].startswith("Your coins as they are now")
+    assert f'<p class="cx-note cx-home-note" data-cx-home-note>{got["note"]}</p>' in got["again"]
+    js = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    draw = js[js.index("async function cxDrawHome("):js.index("function cxHomeRedraw(")]
+    assert "note.innerHTML = CX.homeNote = cxHomeNoteHTML(" in draw
+
 
 def _home(js_setup: str, board: dict):
     return _cx._run(STORE + js_setup + f"""
