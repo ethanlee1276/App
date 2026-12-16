@@ -217,7 +217,10 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
     """Ask for the candles that are due, stalest first, inside this run's budgets. Returns {id: rows} for every coin
     on the list that has a store (fresh or kept)."""
     fetch_cb = fetch_cb or C.fetch_cb_daily
-    fetch_cg = fetch_cg or C.fetch_cg_daily
+    # ttl 0, as Coinbase's: the builder keeps its own store and decides when a coin is due. A copy kept under the same
+    # name (a member's lookup keeps one six hours) can be from before midnight, and a store stamped now would take its
+    # last point as the day's close (closed()).
+    fetch_cg = fetch_cg or (lambda cid: C.fetch_cg_daily(cid, ttl=0))
     prods = state.get("products") or {}
     meta = state.setdefault("candles", {})
     if state.get("deep_v") != DEEP_VERSION:
@@ -256,7 +259,13 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             continue
         finally:
             time.sleep(PACE_S if fetch_cb is C.fetch_cb_daily else 0)
-        if rows and c.get("price") and abs(rows[-1][4] / c["price"] - 1) > AGREE:
+        if not rows:
+            # An answer with no candles in it: the store keeps its rows and the time they were fetched. Stamped now,
+            # its newest candle (a day as it stood before midnight) would count as that day's close (closed()).
+            cb_errors[cid] = "no candles in the answer"
+            meta[cid]["at"] = now - CANDLE_EVERY_S / 2           # as after a refusal
+            continue
+        if c.get("price") and abs(rows[-1][4] / c["price"] - 1) > AGREE:
             meta[cid]["mismatch"] = product                     # same ticker, different coin: use CoinGecko's
             meta[cid]["at"] = 0
             continue

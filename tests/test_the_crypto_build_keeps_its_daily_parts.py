@@ -439,6 +439,75 @@ def test_the_lists_momentum_and_the_days_records_read_real_closes_after_midnight
         B.market_context(coins, fresh, kinds, {}, now)
         assert spy.seen["market"][-1]["btc_move"] == full["bitcoin"][-1][4] / full["bitcoin"][-1 - B.Y.ALT_DAYS][4] - 1
 
+
+def test_a_candle_store_carries_the_time_its_candles_were_taken():
+    """A store's "at" is when its candles were fetched, and a day counts as closed once they were fetched after it
+    ended (closed()). Two answers stamped a store after midnight with candles from before it (16 December 2026):
+    Coinbase answering with no candles (the store kept its 23:30 rows and took the new time), and CoinGecko's copy
+    kept six hours under a name a member's lookup also writes (the builder took a copy from before midnight as new).
+    An empty answer now leaves the store as it was and is asked again in half an hour, and the builder asks CoinGecko
+    itself."""
+    import os
+    import time
+    import urllib.request
+    from engine.sources import fetch as F
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    d = midnight - DAY
+    with _State() as tmp:
+        # Coinbase: Ethereum's store as fetched at 23:30 on D; at 01:30 Coinbase answers with no candles.
+        snap = _rows(400, 0.001, midnight)
+        B._write(B._store_path("ethereum"), {"source": "coinbase", "product": "ETH-USD", "rows": snap,
+                                             "at": midnight - 1800})
+        state = {"products": {"ETH": "ETH-USD"}, "products_at": midnight,
+                 "candles": {"ethereum": {"at": midnight - 1800, "source": "coinbase", "full_page": True}}}
+        errors = {}
+        now = midnight + 5400
+        coins = [{"id": "ethereum", "sym": "ETH", "name": "Ethereum", "price": snap[-1][4]}]
+        store = B.refresh_candles(coins, state, errors, now, fetch_cb=lambda *a, **k: [])["ethereum"]
+        assert store["at"] == midnight - 1800 and store["rows"] == snap
+        assert B.closed(store, now)[-1][0] == d - DAY               # D is not closed on its 23:30 candle
+        meta = state["candles"]["ethereum"]
+        assert meta["at"] == now - B.CANDLE_EVERY_S / 2 and meta["full_page"] is True
+        assert errors["coinbase"] == {"ethereum": "no candles in the answer"}
+        # CoinGecko: a copy of a coin's chart kept 50 minutes ago, by a member's lookup, under the builder's name.
+        def chart(last):
+            t0 = midnight - 40 * DAY
+            pts = [[(t0 + i * DAY) * 1000, 10.0 + i] for i in range(40)] + [[(midnight - 1800) * 1000, last]]
+            return {"prices": pts, "total_volumes": [[p[0], 1e6] for p in pts]}
+        saved = F.CACHE_DIR, urllib.request.urlopen
+        asked = []
+
+        class _Answer:
+            def __init__(self, body):
+                self.body = body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self):
+                return self.body
+
+        def wire(req, timeout=None):
+            asked.append(req.full_url)
+            return _Answer(json.dumps(chart(77.0)).encode())
+        try:
+            F.CACHE_DIR = tmp / "cache"
+            F.CACHE_DIR.mkdir()
+            kept = F.CACHE_DIR / "cg_daily_xcoin.json"
+            kept.write_text(json.dumps(chart(55.0)))
+            then = time.time() - 3000
+            os.utime(kept, (then, then))
+            urllib.request.urlopen = wire
+            state = {"products": {}, "candles": {}}
+            got = B.refresh_candles([{"id": "xcoin", "sym": "XC", "name": "X Coin"}], state, {}, now)
+        finally:
+            F.CACHE_DIR, urllib.request.urlopen = saved
+        assert len(asked) == 1 and "/coins/xcoin/market_chart" in asked[0]
+        assert got["xcoin"]["rows"][-1][4] == 77.0 and got["xcoin"]["at"] == now
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0
