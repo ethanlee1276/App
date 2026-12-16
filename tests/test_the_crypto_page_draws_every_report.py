@@ -1854,13 +1854,20 @@ const far = { id: "far", sym: "FAR", name: "Far", kind: "coin", chart: true, off
 process.stdout.write(JSON.stringify({
   thirtyRows: cxTechHTML({ daily: upTo(30) }, c),           // 29 days over, today's still being made
   thirtyOne: cxTechHTML({ daily: upTo(31) }, c),
+  // 30 days over by the clock, but the candles were last fetched before midnight (a coin drawn from CoinGecko is
+  // fetched twice a day): the board reads 29 of them until the next fetch, so it is not a run away.
+  fetchedBefore: cxTechHTML({ daily: upTo(31), fetched: today - 1200 }, c),
+  fetchedAfter: cxTechHTML({ daily: upTo(31), fetched: today + 60 }, c),
   offList: cxCoinMoodHTML({ daily: upTo(366) }, far, { coins: [1, 2, 3] }),
 }));""")
     if more:
         assert "waits for 30 days" in more["thirtyRows"], more["thirtyRows"]
         assert "next run" in more["thirtyOne"], more["thirtyOne"]
+        assert "waits for 30 days" in more["fetchedBefore"], more["fetchedBefore"]
+        assert "next run" in more["fetchedAfter"], more["fetchedAfter"]
         assert "next run" not in more["offList"] and "looked up past them" in more["offList"], more["offList"]
-        assert "the 3 coins on the list" in more["offList"], more["offList"]
+        # Dollar coins and wrapped copies on the list get no index of their own: no count that takes them in.
+        assert "3 coins" not in more["offList"] and "not dollar coins or wrapped copies" in more["offList"]
 
 
 def test_the_ranges_are_described_as_what_they_are():

@@ -949,6 +949,9 @@ def coin_file(c: dict, store: dict | None, now: float, part: dict | None = None)
         "spark7": c.get("spark") or [], "spark_end": c.get("updated") or int(now),
         "tech": (part or {}).get("tech"), "cycle": (part or {}).get("cycle"), "risk": (part or {}).get("risk"),
         "mood": (part or {}).get("mood"),
+        # When the candles were fetched: a day counts for the board once they were fetched after it ended (closed()),
+        # so the page knows whether a part is a run away or waits for the coin's next fetch.
+        "fetched": int(min(now, float((store or {}).get("at") or now))),
         "updated": int(now),
     }
 
