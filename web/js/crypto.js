@@ -445,6 +445,27 @@ const CX_WALLET_HOME_MS = 15 * 60 * 1000;
    Solana's wrapped SOL (known by its mint, never by its symbol) is the same coin. */
 const CX_WALLET_NATIVE = { BTC: "bitcoin", ETH: "ethereum", SOL: "solana", POL: "polygon-ecosystem-token" };
 const CX_WSOL_MINT = "So11111111111111111111111111111111111111112";
+/* The list's dollar coins as each chain names them: by network and contract (or mint), never by a symbol, which any
+   token can borrow. Only addresses checked against a second source (Uniswap Labs' default token list, 30 November
+   2026, for the EVM networks; the server's own SOL_MINTS for Solana): a wrong one would count one token as another.
+   Arbitrum's Tether is USDT0 there, a coin of its own, so it is left to the explorer's price. A token named here is
+   priced and counted as the list's coin (the cash, for these); any other is priced by the explorer, as before. */
+const CX_WALLET_TOKENS = {
+  "ethereum:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": "usd-coin",
+  "ethereum:0xdac17f958d2ee523a2206206994597c13d831ec7": "tether",
+  "ethereum:0x6b175474e89094c44da98b954eedeac495271d0f": "dai",
+  "base:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "usd-coin",
+  "arbitrum:0xaf88d065e77c8cc2239327c5edb3a432268e5831": "usd-coin",
+  "arbitrum:0xda10009cbd5d07dd0cecc66161fc93d7c9000da1": "dai",
+  "optimism:0x0b2c639c533813f4aa9d7837caf62653d097ff85": "usd-coin",
+  "optimism:0x94b008aa00579c1307b0ef2c499ad98a8ce58e58": "tether",
+  "optimism:0xda10009cbd5d07dd0cecc66161fc93d7c9000da1": "dai",
+  "polygon:0x3c499c542cef5e3811e1192ce70d8cc03d5c3359": "usd-coin",
+  "polygon:0xc2132d05d31c914a87c6611c10748aeb04b58e8f": "tether",
+  "polygon:0x8f3cf7ad23cd3cadbd9735aff958023239c6a063": "dai",
+  "solana:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "usd-coin",
+  "solana:Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": "tether",
+};
 const CX_CHAIN_NAME = { btc: "Bitcoin", evm: "Ethereum-style", sol: "Solana" };
 const CX_NET_NAME = { bitcoin: "Bitcoin", ethereum: "Ethereum", base: "Base", arbitrum: "Arbitrum",
   optimism: "Optimism", polygon: "Polygon", solana: "Solana", "solana tokens": "Solana’s tokens" };
@@ -507,7 +528,9 @@ function cxWalletValue(read, coins) {
     const amount = Number(a && a.amount);
     if (!(amount > 0)) continue;
     const own = a.native === true || (a.net === "solana" && a.contract === CX_WSOL_MINT);
-    const listed = own ? by.get(CX_WALLET_NATIVE[a.sym]) : null;
+    const ca = a.net === "solana" ? String(a.contract || "") : String(a.contract || "").toLowerCase();
+    const id = own ? CX_WALLET_NATIVE[a.sym] : a.contract ? CX_WALLET_TOKENS[`${a.net}:${ca}`] : null;
+    const listed = typeof id === "string" ? by.get(id) : null;
     const price = listed && listed.price > 0 ? listed.price : Number(a.usd) > 0 ? Number(a.usd) : null;
     const row = Object.assign({}, a, { amount, price, worth: price != null ? amount * price : null, coin: listed ? listed.id : "" });
     (price != null ? priced : unpriced).push(row);
@@ -745,10 +768,10 @@ function cxHomeReads() {
 }
 
 /* What the reader holds, at the list's prices (pure): the holdings typed into this browser and the wallets' answers, one
-   line a coin of the list (a wallet's Bitcoin and a typed-in Bitcoin are one line, their amounts added), and apart from
-   them the wallets' tokens the list does not carry — priced by the explorer (cxWalletValue: never by a symbol), counted
-   in the total, with no price history here. A coin off the list, or priced at nothing, is left out, as the Watchlist
-   leaves it out. Dollar coins (and the list's other stablecoins) are the cash, the way the exchange's app splits its
+   line a coin of the list (a wallet's Bitcoin and a typed-in Bitcoin are one line, their amounts added; a wallet's USDC
+   is the list's USDC when its contract says so, CX_WALLET_TOKENS), and apart from them the wallets' other tokens —
+   priced by the explorer (cxWalletValue: never by a symbol), counted in the total, with no price history here. A coin
+   off the list, or priced at nothing, is left out, as the Watchlist leaves it out. Dollar coins (and the list's other stablecoins) are the cash, the way the exchange's app splits its
    home screen into crypto and cash. The day's move is the list's 24-hour change on each line. */
 function cxHomeCoins(holdings, reads, coins) {
   const by = new Map((coins || []).map((c) => [c.id, c]));
@@ -883,8 +906,8 @@ function cxHomeNoteHTML(p, s, range, unread = 0) {
   const parts = [`Your coins as they are now, at each ${unit}’s prices: as if held all along, not what you held then.`];
   if (s.cut && s.start) parts.push(`It starts on ${cxDay(s.start)}, when all your coins have a price.`);
   if (p.other > 0) {
-    parts.push(`${p.otherN === 1 ? "One token" : `${p.otherN} tokens`} the list does not carry (${cxCents(p.other)})
-      ${p.otherN === 1 ? "counts" : "count"} at today’s worth throughout.`);
+    parts.push(`${p.otherN === 1 ? "One token" : `${p.otherN} tokens`} in your wallets priced by the explorer
+      (${cxCents(p.other)}) ${p.otherN === 1 ? "counts" : "count"} at today’s worth throughout.`);
   }
   if (unread > 0) {
     parts.push(`${unread === 1 ? "One of your wallets" : `${unread} of your wallets`} could not be read just now and
@@ -945,7 +968,7 @@ function cxHomeHTML(d) {
       <span class="cx-home-name"><b>${cxEsc(l.name)}</b><small>${cxWalletAmt(l.amt)} ${cxEsc(l.sym)}</small></span>
       <span class="cx-home-val"><b>${cxCents(l.value)}</b>${cxPct(l.chg)}</span></a></li>`;
   const crypto = p.lines.filter((l) => !l.cash), cash = p.lines.filter((l) => l.cash);
-  const other = p.other > 0 ? `<li class="cx-home-other"><span>${p.otherN === 1 ? "One token" : `${p.otherN} tokens`} in your wallets the list does not carry</span><b>${cxCents(p.other)}</b></li>` : "";
+  const other = p.other > 0 ? `<li class="cx-home-other"><span>${p.otherN === 1 ? "One token" : `${p.otherN} tokens`} in your wallets, priced by the explorer</span><b>${cxCents(p.other)}</b></li>` : "";
   const row = (key, label, sum, list, extra, none) => `<details class="cx-home-row" data-cx-home-row="${key}"${CX.homeOpen[key] ? " open" : ""}>
       <summary><span>${label}</span><b>${cxCents(sum)}</b></summary><ul>${list.map(li).join("")}${extra}${list.length || extra ? "" : `<li class="cx-note">${none}</li>`}</ul></details>`;
   const ranges = CX_HOME_RANGES.map((r) => `<button type="button" class="cx-rng${CX.homeRange === r ? " on" : ""}" data-cx-home-range="${r}"
@@ -954,7 +977,7 @@ function cxHomeHTML(d) {
     <div class="cx-home-chart" data-cx-home-chart><div class="cx-chart-wait">Drawing your chart…</div></div>
     <div class="cx-ranges cx-home-ranges" role="group" aria-label="Span of the chart">${ranges}</div>
     <p class="cx-note cx-home-note" data-cx-home-note></p>
-    <div class="cx-home-rows">${row("crypto", "Crypto", p.crypto, crypto, other, "No coins besides stablecoins.")}${row("cash", "Cash <small>stablecoins</small>", p.cash, cash, "", "No stablecoins held.")}</div>
+    <div class="cx-home-rows">${row("crypto", "Crypto", p.crypto, crypto, other, "No coins besides stablecoins.")}${row("cash", "Cash <small>stablecoins</small>", p.cash, cash, "", p.other > 0 ? "None of the list’s dollar coins." : "No stablecoins held.")}</div>
     <div class="cx-home-act"><button type="button" class="cx-rng${open ? " on" : ""}" data-cx-home-add aria-expanded="${open}"
       aria-controls="cx-home-form">Add or change a coin</button>${wallets}</div>${cxHomeFormHTML(d, open)}</section>`;
 }

@@ -6,8 +6,8 @@ app does — what the reader holds, what it is worth, how it moved, and a chart 
 TradingView's, the kind that drag back through history with the dates along the bottom. What these hold:
 
   * the balance adds up the holdings typed into this browser and the wallets read from the chain, one line a coin (a
-    wallet's Bitcoin and a typed-in Bitcoin are one line), the wallets' tokens the list does not carry apart (priced by
-    the explorer, never by a symbol), the stablecoins as the cash; a coin off the list or priced at nothing is left out;
+    wallet's Bitcoin and a typed-in Bitcoin are one line; a wallet's USDC is the list's USDC when its contract says so),
+    the wallets' other tokens apart (priced by the explorer, never by a symbol), the stablecoins as the cash; a coin off the list or priced at nothing is left out;
   * the line is today's coins at each moment's prices: each coin's last close at or before the moment, carried two
     steps at most, from the first moment every coin has a price; it ends on the list's prices now (the balance over
     it), hourly for 24H and 1W, daily for 1M and 1Y, weekly (Mondays) for All; a coin with no closes leaves the line
@@ -50,8 +50,9 @@ COINS = [
 ]
 HELD = {"bitcoin": {"amt": 0.1, "cost": 30000}, "usd-coin": {"amt": 50, "cost": None}, "evil": {"amt": 10},
         "gone": {"amt": 3, "cost": 1}, "zero": {"amt": 5}}
-# A Bitcoin wallet and an Ethereum-style one: each chain's own coin, a token the explorer prices, and a spam token
-# it does not (borrowing a real name to look like money).
+# A Bitcoin wallet and an Ethereum-style one: each chain's own coin; USDC on Base, known by its contract; a token the
+# explorer prices (Chainlink); a token borrowing USDC's name and symbol that the explorer also prices, on a contract
+# that is not USDC's; and a spam token nobody prices (borrowing a real name to look like money).
 BTC_WALLET = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
 EVM_WALLET = "0x" + "ab" * 20
 READS = {
@@ -60,6 +61,10 @@ READS = {
     EVM_WALLET: {"assets": [{"sym": "ETH", "name": "Ether", "amount": 1, "native": True, "net": "ethereum", "usd": 1990},
                             {"sym": "USDC", "name": "USD Coin", "amount": 10, "native": False, "net": "base",
                              "contract": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", "usd": 1.0},
+                            {"sym": "LINK", "name": "ChainLink Token", "amount": 0.5, "native": False,
+                             "net": "ethereum", "contract": "0x514910771af9ca656af840dff83e8264ecf986ca", "usd": 20.0},
+                            {"sym": "USDC", "name": "USD Coin", "amount": 1000, "native": False, "net": "base",
+                             "contract": "0x" + "cd" * 20, "usd": 1.0},
                             {"sym": "USDC", "name": "Claim at scam.example", "amount": 1e9, "native": False,
                              "net": "base", "contract": "0xbad"}]},
 }
@@ -87,23 +92,79 @@ def test_the_coins_add_up_from_this_browser_and_the_wallets_once_a_coin():
 const none = cxHomeCoins({{}}, [], {json.dumps(COINS)});
 process.stdout.write(JSON.stringify({{ p, none }}));""")
     p = got["p"]
-    # Bitcoin: 0.1 typed in and 0.05 in the wallet, one line; Ethereum from the wallet; USDC the cash; the evil coin at
-    # its price with no day's move; "gone" (off the list) and "zero" (priced at nothing) left out.
+    # Bitcoin: 0.1 typed in and 0.05 in the wallet, one line; Ethereum from the wallet; USDC the cash, 50 typed in and
+    # 10 on Base (its contract is USDC's); the evil coin at its price with no day's move; "gone" (off the list) and
+    # "zero" (priced at nothing) left out.
     assert [ln["id"] for ln in p["lines"]] == ["bitcoin", "ethereum", "usd-coin", "evil"], p["lines"]
     btc, eth, usdc, evil = p["lines"]
     assert abs(btc["amt"] - 0.15) < 1e-12 and abs(btc["value"] - 6000) < 1e-6
     assert abs(btc["day"] - (6000 - 6000 / 0.95)) < 1e-6
     assert abs(eth["value"] - 2000) < 1e-9 and abs(eth["day"] - (2000 - 2000 / 1.1)) < 1e-6
-    assert usdc["cash"] is True and btc["cash"] is False and abs(usdc["value"] - 50) < 1e-9 and usdc["day"] == 0
+    assert usdc["cash"] is True and btc["cash"] is False and abs(usdc["value"] - 60) < 1e-9 and usdc["day"] == 0
     assert evil["day"] is None and evil["chg"] is None and abs(evil["value"] - 20) < 1e-9
-    # The wallet's priced token the list does not carry: in the total, apart; the spam token nobody prices: nowhere.
-    assert abs(p["other"] - 10) < 1e-9 and p["otherN"] == 1
-    assert abs(p["listed"] - 8070) < 1e-6 and abs(p["total"] - 8080) < 1e-6
-    assert abs(p["cash"] - 50) < 1e-9 and abs(p["crypto"] - 8030) < 1e-6
+    # The tokens the explorer prices: in the total, apart, and not the cash, even the one called USDC on a contract
+    # that is not USDC's ($10 of Chainlink, $1,000 of it); the spam token nobody prices: nowhere.
+    assert abs(p["other"] - 1010) < 1e-9 and p["otherN"] == 2
+    assert abs(p["listed"] - 8080) < 1e-6 and abs(p["total"] - 9090) < 1e-6
+    assert abs(p["cash"] - 60) < 1e-9 and abs(p["crypto"] - 9030) < 1e-6
     day = (6000 - 6000 / 0.95) + (2000 - 2000 / 1.1)
-    assert abs(p["day"] - day) < 1e-6 and abs(p["dayPct"] - day / (8080 - day) * 100) < 1e-9
+    assert abs(p["day"] - day) < 1e-6 and abs(p["dayPct"] - day / (9090 - day) * 100) < 1e-9
     n = got["none"]
     assert n["lines"] == [] and n["total"] == 0 and n["dayPct"] is None and n["other"] == 0
+
+def test_a_wallets_dollar_coins_are_the_lists_by_their_contracts_and_count_as_cash():
+    # Found by the review of 16 December: every token in a wallet but the chain's own coin was "a token the list does
+    # not carry", so a member's USDC and USDT counted as Crypto and the card said "No stablecoins held". A token is the
+    # list's coin when its network and contract (or mint) say so, never its symbol; only addresses checked against a
+    # second source are named.
+    if not _node():
+        return
+    js = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    table = js[js.index("const CX_WALLET_TOKENS = {"):]
+    table = table[:table.index("};")]
+    pairs = re.findall(r'"([a-z]+):([0-9A-Za-z]+)": "([a-z-]+)"', table)
+    assert len(pairs) == 14 and {c for _, _, c in pairs} == {"usd-coin", "tether", "dai"}, pairs
+    # Solana's mints are the ones the server names (engine/cryptowallet.py SOL_MINTS), with the same coin.
+    from engine import cryptowallet
+    sym = {"usd-coin": "USDC", "tether": "USDT"}
+    for net, ca, coin in pairs:
+        if net == "solana":
+            assert cryptowallet.SOL_MINTS[ca][0] == sym[coin], (ca, coin)
+        else:
+            assert net in {n[0] for n in cryptowallet.EVM_NETS} and ca == ca.lower() and len(ca) == 42, (net, ca)
+    coins = [{"id": "usd-coin", "name": "USDC", "sym": "USDC", "price": 0.9998, "kind": "stable", "chg_24h": 0.01},
+             {"id": "tether", "name": "Tether", "sym": "USDT", "price": 1.0002, "kind": "stable", "chg_24h": 0.0},
+             {"id": "dai", "name": "Dai", "sym": "DAI", "price": 1.0, "kind": "stable", "chg_24h": 0.0}]
+    assets = [{"sym": "X", "name": "X", "amount": 100, "native": False, "net": net,
+               "contract": ca.upper().replace("0X", "0x") if net != "solana" else ca, "usd": 1.0} for net, ca, _ in pairs]
+    # The same contract on another network is another token; so is USDC's name on an unknown contract.
+    assets += [{"sym": "USDC", "name": "USD Coin", "amount": 7, "native": False, "net": "polygon",
+                "contract": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", "usd": 1.0},
+               {"sym": "USDC", "name": "USD Coin", "amount": 5, "native": False, "net": "solana",
+                "contract": "epjfwdd5aufqssqem2qn1xzybapc8g4wegGkzwytdt1v", "usd": 1.0}]
+    got = _cx._run(f"""const coins = {json.dumps(coins)};
+const v = cxWalletValue({{ assets: {json.dumps(assets)} }}, coins);
+const p = cxHomeCoins({{}}, [{{ assets: {json.dumps(assets)} }}], coins);
+const q = cxHomeCoins({{}}, [{{ assets: {json.dumps(assets[-2:])} }}], coins);
+process.stdout.write(JSON.stringify({{ coin: v.priced.map((r) => [r.net, r.coin, r.price]), p, q }}));""")
+    want = [(net, coin) for net, _, coin in pairs] + [("polygon", ""), ("solana", "")]
+    assert sorted((n, c) for n, c, _ in got["coin"]) == sorted(want), got["coin"]
+    price = {c["id"]: c["price"] for c in coins}
+    assert all(abs(pr - (price[c] if c else 1.0)) < 1e-12 for _, c, pr in got["coin"])   # the list's price, not the explorer's
+    p = got["p"]
+    assert {ln["id"]: ln["cash"] for ln in p["lines"]} == {"usd-coin": True, "tether": True, "dai": True}
+    assert abs(p["cash"] - 100 * (6 * 0.9998 + 4 * 1.0002 + 4 * 1.0)) < 1e-6, p["cash"]   # six USDC, four USDT, four DAI
+    assert abs(p["other"] - 12) < 1e-9 and p["otherN"] == 2                              # the two that are not
+    q = got["q"]
+    assert q["cash"] == 0 and abs(q["other"] - 12) < 1e-9
+    # The card does not say "No stablecoins held" while tokens priced by the explorer could be some.
+    js_card = _cx._run(STORE + f"""const coins = {json.dumps(coins)};
+mem.qb_cx_holdings = "{{}}"; mem.qb_cx_wallets = JSON.stringify(["0x" + "ab".repeat(20)]);
+CX.wal["0x" + "ab".repeat(20)] = {{ state: "ok", at: Date.now(), data: {{ assets: {json.dumps(assets[-2:])} }} }};
+CX.board = {{ coins }};
+process.stdout.write(JSON.stringify({{ html: cxHomeHTML({{ coins }}) }}));""")["html"]
+    assert "None of the list’s dollar coins." in js_card and "No stablecoins held." not in js_card
+    assert "2 tokens in your wallets, priced by the explorer</span><b>$12.00</b>" in js_card
 
 
 def test_the_line_is_todays_coins_at_each_days_prices_from_the_day_all_have_one():
@@ -367,17 +428,17 @@ def test_the_top_of_the_markets_tab_is_the_readers_own_coins():
     full = _home(setup, member)
     h = full["html"]
     _cx._clean(h, "held top")
-    assert 'class="card cx-home" data-cx-home' in h and "$8,080.00" in h
+    assert 'class="card cx-home" data-cx-home' in h and "$9,090.00" in h
     # The move is written beside the balance once the line is in (from the line itself): not before.
     assert '<div class="cx-home-chg" data-cx-home-chg></div>' in h
     assert "data-cx-home-chart" in h and "data-cx-home-note" in h
     spans = re.findall(r'data-cx-home-range="([^"]+)"\s+aria-pressed="(true|false)"', h)
     assert spans == [("24H", "true"), ("1W", "false"), ("1M", "false"), ("1Y", "false"), ("ALL", "false")], spans
-    assert re.search(r"<summary><span>Crypto</span><b>\$8,030\.00</b></summary>", h)
-    assert re.search(r"<summary><span>Cash <small>stablecoins</small></span><b>\$50\.00</b></summary>", h)
+    assert re.search(r"<summary><span>Crypto</span><b>\$9,030\.00</b></summary>", h)
+    assert re.search(r"<summary><span>Cash <small>stablecoins</small></span><b>\$60\.00</b></summary>", h)
     assert h.index('href="#crypto/bitcoin"') < h.index('href="#crypto/ethereum"') < h.index('href="#crypto/usd-coin"')
     assert "0.15 BTC" in h and "Evil &lt;script&gt;" in h and "E&lt;i&gt;" in h
-    assert "One token in your wallets the list does not carry</span><b>$10.00</b>" in h
+    assert "2 tokens in your wallets, priced by the explorer</span><b>$1,010.00</b>" in h
     assert "Claim at scam.example" not in h
     assert "Your wallets (2)" in h and 'data-cx-home-add aria-expanded="false"' in h
     # The form, folded: the list's coins by rank, wrapped ones left out, the held ones marked, Bitcoin filled in.
