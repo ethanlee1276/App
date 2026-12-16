@@ -486,6 +486,7 @@ def test_the_days_records_kept_by_the_old_reading_are_worked_out_again_at_the_fi
                 B.mood_record_for(stores, kinds, later), B.momentum_for(stores, kinds, later)["record"]]
         assert [r["built_at"] for r in kept] == [int(deploy)] * 4
 
+
 def test_the_days_records_are_worked_out_again_at_most_every_six_hours_when_the_history_moves():
     """The once-a-day records are kept under a key of the UTC day and the history held (the coins, their history in
     steps of 20,000 days), and worked out again whenever the key moves. On the live site on 16 December 2026 it moved
@@ -528,6 +529,51 @@ def test_the_days_records_are_worked_out_again_at_most_every_six_hours_when_the_
             assert built(moved, kinds2, deploy + 300) == [deploy] * 4
         finally:
             B.RECORDS_READ = saved
+
+def test_a_first_fill_is_worked_out_at_every_run_and_a_coin_new_to_the_kept_record_has_its_own_calls():
+    """Held for six hours, the records a box's first run worked out over its first few coins stood while the rest
+    came in, 25 a run, and every coin that came in had a read with no calls of its own (the build's test of one
+    board, 16 December 2026). The records are worked out again at once while more than a tenth of the coins held
+    (RECORDS_NEW_SHARE) are new to them; under that they are held, and a coin new to them has its own calls all the
+    same, worked out over its own history once and kept with the record."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    ids = ["bitcoin"] + [f"c{i:02d}" for i in range(29)] + ["c99", "c98", "c97", "c96"]
+    every = {cid: {"rows": _rows(700, -0.003 + 0.0002 * i, midnight, vol=0.01, seed=i + 1), "at": midnight + 600}
+             for i, cid in enumerate(ids)}
+
+    def held(n):
+        return {cid: every[cid] for cid in ids[:n]}, {cid: "coin" for cid in ids[:n]}
+
+    def built(n, now):
+        stores, kinds = held(n)
+        return [B.record_for(stores, kinds, now)[0]["built_at"], B.tables_for(stores, kinds, now)[1]["built_at"],
+                B.mood_record_for(stores, kinds, now)["built_at"],
+                B.momentum_for(stores, kinds, now)["record"]["built_at"]]
+
+    first = midnight + 9 * 3600
+    with _State():
+        assert built(12, first) == [first] * 4
+        assert built(24, first + 300) == [first + 300] * 4                # half of them new: at once
+        assert built(30, first + 600) == [first + 600] * 4                # six of thirty: at once
+        # One coin joins: one in thirty-one is new to the records, and they are held.
+        assert built(31, first + 900) == [first + 600] * 4
+        stores, kinds = held(31)
+        calls = B.record_for(stores, kinds, first + 900)[1]
+        assert "c99" in calls, "a coin new to the kept record has its own calls"
+        assert calls["c99"] == B.coin_calls(B.R.samples(B.settled(every["c99"], first + 900)))
+        assert calls["c99"]["n"] > 0 and set(calls) == set(ids[:31])
+        # Worked out once: the next run reads the joining coin's calls from the kept record.
+        seen = []
+        real = B.R.samples
+        B.R.samples = lambda rows: seen.append(1) or real(rows)
+        try:
+            assert B.record_for(stores, kinds, first + 1200)[1]["c99"] == calls["c99"]
+        finally:
+            B.R.samples = real
+        assert seen == []
+        # The records were not worked out over it: three more coins, four in thirty-four new to them, and at once.
+        assert built(34, first + 1500) == [first + 1500] * 4
+
 
 def test_a_candle_store_carries_the_time_its_candles_were_taken():
     """A store's "at" is when its candles were fetched, and a day counts as closed once they were fetched after it
