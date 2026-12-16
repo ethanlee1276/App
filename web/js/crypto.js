@@ -928,6 +928,22 @@ function cxHomeHTML(d) {
       aria-controls="cx-home-form">Add or change a coin</button>${wallets}</div>${cxHomeFormHTML(d, open)}</section>`;
 }
 
+/* The line's points on the reader's clock (pure): the library labels its times as UTC, so an hour's line is moved into
+   local time first, and `from` is where the span's window opens. The night the clocks go back, two hours read the same
+   on the reader's clock: the later one stands, as it may be the price now (the review of 16 December: kept the
+   earlier, a 24H line drawn that night in New York ended an hour stale). */
+function cxHomeData(s, hourly) {
+  const shift = (t) => (hourly ? t - new Date(t * 1000).getTimezoneOffset() * 60 : t);
+  const data = [];
+  s.t.forEach((t, i) => {
+    const time = shift(t), last = data[data.length - 1];
+    if (last && time <= last.time) { if (time === last.time) last.value = s.v[i]; return; }
+    data.push({ time, value: s.v[i] });
+  });
+  const opens = shift(s.t[s.from]);
+  return { data, from: Math.max(0, data.findIndex((x) => x.time >= opens)) };
+}
+
 /* The chart: the line as TradingView draws it — the dates along the bottom to drag back through, a pinch or a wheel to
    zoom, the price on the right — opening on the span picked, or on the window the reader left it at. A finger drawn
    up or down the chart still scrolls the page (only a sideways drag moves the chart). The balance over the chart
@@ -971,14 +987,7 @@ async function cxDrawHome(el) {
   const tok = (n, f) => (css.getPropertyValue(n) || "").trim() || f;
   const gold = tok("--gold", "#F5B93B");
   const hourly = range === "24H" || range === "1W";
-  const shift = (t) => (hourly ? t - new Date(t * 1000).getTimezoneOffset() * 60 : t);
-  const data = [];
-  s.t.forEach((t, i) => {
-    const time = shift(t);
-    if (!data.length || time > data[data.length - 1].time) data.push({ time, value: s.v[i] });   // a clock's repeated hour
-  });
-  const opens = shift(s.t[s.from]);
-  const from = Math.max(0, data.findIndex((x) => x.time >= opens));
+  const { data, from } = cxHomeData(s, hourly);
   const chart = lwc.createChart(box, {
     autoSize: true,
     layout: { background: { type: "solid", color: "transparent" }, textColor: tok("--text-mute", "#8a8375"),

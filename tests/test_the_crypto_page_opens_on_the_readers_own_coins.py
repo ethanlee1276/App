@@ -203,6 +203,25 @@ process.stdout.write(JSON.stringify({{ s, move: cxHomeMove(s), page, board }}));
     board = got["board"]
     assert board["t"][0] == end - 7 * DAY and board["t"][-1] == end and len(board["t"]) == 42
 
+def test_the_night_the_clocks_go_back_the_later_hour_stands():
+    # The chart draws an hour's line on the reader's clock (the library labels times as UTC). The night the clocks
+    # go back, two hours read the same; found by the review of 16 December: the earlier one was kept, so a 24H line
+    # drawn that night in New York ended on the hour before the price now.
+    if not _node():
+        return
+    t0 = 1793502000                                                     # 1 November 2026, 03:00 UTC (23:00 in New York)
+    s = {"t": [t0 + k * 3600 for k in range(5)], "v": [1.0, 2.0, 3.0, 4.0, 5.0], "from": 1}
+    got = _cx._run(f"""process.env.TZ = "America/New_York";
+const ny = cxHomeData({json.dumps(s)}, true);
+const day = cxHomeData({json.dumps(s)}, false);
+process.stdout.write(JSON.stringify({{ ny, day }}));""")
+    ny = got["ny"]
+    # 03:00Z 23:00 EDT, 04:00Z 00:00, 05:00Z 01:00 EDT, 06:00Z 01:00 EST (the same on the clock), 07:00Z 02:00 EST.
+    local = [t0 - 4 * 3600 + k * 3600 for k in range(3)] + [t0 - 5 * 3600 + 4 * 3600]
+    assert [x["time"] for x in ny["data"]] == local, ny
+    assert [x["value"] for x in ny["data"]] == [1.0, 2.0, 4.0, 5.0] and ny["from"] == 1
+    assert [x["value"] for x in got["day"]["data"]] == s["v"] and got["day"]["from"] == 1   # days keep UTC
+
 
 def test_the_whole_history_is_weekly_and_ends_on_this_weeks_monday():
     if not _node():
