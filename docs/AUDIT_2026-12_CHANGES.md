@@ -1994,13 +1994,25 @@ because it needs the owner to register an app with Coinbase first.
     is 80 to 88 pixels wide. It sits left of the scale's measured width now (308f5f22).
   * Pressed from the keyboard, "Latest →" hid itself and the focus fell to the page. It goes to the chart now, which is
     named for a screen reader and shows the site's focus ring (5a260cf8).
+* **Found after that review, before this push.** USD Coin's charts, drawn from the live file of 16 December, and the
+  full gate on 430a46a3 found five more, each fixed with a test that fails on the code before it:
+  * The readout said "Price 1" (and "MA 20 1.000") for a dollar coin, beside an axis reading 1.0000 and 0.9999. On a
+    chart that moves by less than a cent the readout reads its prices to the axis's decimals now (0a2f31f0).
+  * A dollar coin's hour that fell by a thousandth of a percent read "−0.00%" in red. A move that rounds to nothing
+    reads 0.00%, neither up nor down (24d4ebbb).
+  * Every other time on the site is printed in the zone picked in Settings, but the hourly charts moved their hours by
+    the device's own offset, and the candles' "fetched at" and the top's "since" printed the device's clock. They
+    follow the zone picked now, else the device's own (fb0fa81a; the gate failed tests/test_settings.py on it).
+  * The hourly candles' cache file had no place in the site's cache rules; it is pruned with the daily candles' now,
+    since the builder keeps its own store of every hour (561512b9; the gate failed tests/test_cacheclass.py).
+  * A test of the readout's height still looked for the line that left the hourly line's readout empty (b7c311ce).
 
 Test: tests/test_the_crypto_page_opens_on_the_readers_own_coins.py (17 tests; its browser half draws the chart at a
 phone's width, drags it back through time, follows the crosshair, switches span, and measures the move's line at six
 widths, from a phone's to a desktop's). It fails on the code before (cxHomeSeries is not defined) and passes on Python
 3.9.
 
-Tests for the coin chart and Compare: tests/test_the_coin_chart_is_tradingviews.py (11 tests; its browser half opens a
+Tests for the coin chart and Compare: tests/test_the_coin_chart_is_tradingviews.py (13 tests; its browser half opens a
 coin, drags it back, comes back with "Latest →", keeps the window through an indicator, checks the log scale's low
 against the $0.06 wick, reads the hourly line under the pointer, holds a finger on the chart with touch, then swipes,
 and, on a coin at $0.0000123, checks where "Latest →" sits on a phone and where the focus goes after it) and
@@ -2010,8 +2022,8 @@ out, the log test and the browser test fail (the scale's low is $0.06). Both fil
 
 Tests for the day and the week: tests/test_the_day_and_week_are_coinbases_hourly_candles.py (5 tests: the hourly
 reading, who is asked and when, a refusal and a price that disagrees, the store's two weeks and its staleness, one build
-shipping the hours) and tests/test_the_coin_charts_day_and_week_are_drawn_in_candles.py (7 tests: the reader's clock
-and the night the clocks go back, the span's window and the hours' indicators, the hourly line's last hour and its
+shipping the hours) and tests/test_the_coin_charts_day_and_week_are_drawn_in_candles.py (8 tests: the reader's clock
+and the zone picked in Settings, the night the clocks go back, the span's window and the hours' indicators, the hourly line's last hour and its
 readout, the note and the panes, the Guide, and in a browser 1D and 1W as TradingView's candles, dragged back to
 "Latest →"). Every test fails on the code before it.
 Each rule also fails its test when it alone is taken out: the price check, the staleness, the daily source, the
