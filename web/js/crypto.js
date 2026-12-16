@@ -869,7 +869,7 @@ function cxRows(d) {
     const by = new Map(rows.map((c) => [c.id, c]));
     rows = (d.trending || []).map((t) => by.get(t.id) || Object.assign({ kind: "coin", spark: [], trendingOnly: true }, t));
   }
-  if (q) rows = rows.filter((c) => (c.name || "").toLowerCase().includes(q) || (c.sym || "").toLowerCase().startsWith(q));
+  if (q) { const words = cxAskable(q); rows = rows.filter((c) => cxMatches(c, q, words)); }
   if (CX.tab !== "trending") rows = cxScreen(rows);
   if (CX.tab === "all" || CX.tab === "watch") {
     const { key, dir } = CX.sort;
@@ -1237,13 +1237,13 @@ function cxMoreCoinsHTML(rows) {
   }
   const shown = new Set(rows.map((c) => c.id));
   const listed = new Set(((CX.board && CX.board.coins) || []).map((c) => c.id));
-  const hits = CX.index.rows.filter((c) => !shown.has(c.id) && !listed.has(c.id)
-    && ((c.name || "").toLowerCase().includes(q) || (c.sym || "").toLowerCase().startsWith(q))).slice(0, 20);
+  const words = cxAskable(q);
+  const hits = CX.index.rows.filter((c) => !shown.has(c.id) && !listed.has(c.id) && cxMatches(c, q, words)).slice(0, 20);
   // Past the index, CoinGecko's own search (members'): every coin it lists, asked once the typing pauses — for the
   // words it can take (cxAskable), and only then said to be searching: a "$" or a bracket used to leave "Searching
   // CoinGecko…" up for good, the lookup having quietly declined to ask.
   const member = !(CX.board && CX.board.locked && CX.board.locked.reads);
-  const ask = cxAskable(q);
+  const ask = words;
   const remote = ask && CX.remote && CX.remote.q === ask ? CX.remote.got : null;
   if (member && ask && !remote && hits.length < 8) cxRemoteSearch(ask);
   const seen = new Set([...shown, ...listed, ...hits.map((c) => c.id)]);
@@ -1267,8 +1267,22 @@ function cxMoreCoinsHTML(rows) {
    server's own rule, engine/cryptolookup Q_RE), so "$pepe" asks for "pepe" and "pepe (sol)" for "pepe sol"; "" when
    nothing it can take is left (a name in another script). */
 function cxAskable(typed) {
-  const q = String(typed || "").toLowerCase().replace(/[^a-z0-9 .\-]+/g, " ").replace(/\s+/g, " ").trim();
+  const q = cxFold(typed).replace(/[’']/g, "").replace(/[^a-z0-9 .\-]+/g, " ").replace(/\s+/g, " ").trim();
   return q.length >= 2 && q.length <= 40 ? q : "";
+}
+
+/* Lower case with the accents taken off ("Pokémon" reads "pokemon"), so a search and a name meet halfway. */
+function cxFold(s) {
+  return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+/* Whether a coin answers a search: its name anywhere, or its ticker from its start ("eth" finds Ethereum, not every
+   ticker with "eth" inside it), on the text as typed or on the words CoinGecko is asked for (cxAskable) — so "$pepe"
+   finds Pepe on the list as well as past it, where CoinGecko's own answer leaves the list's coins out. */
+function cxMatches(c, q, words) {
+  const name = cxFold(c.name), sym = cxFold(c.sym);
+  if (name.includes(q) || sym.startsWith(q)) return true;
+  return !!words && words !== q && (name.includes(words) || sym.startsWith(words));
 }
 
 /* CoinGecko's search for the typed words, once the typing has paused; the list redraws when it answers. */

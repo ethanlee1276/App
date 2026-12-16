@@ -1711,6 +1711,18 @@ def test_a_search_coingecko_cannot_take_is_cleaned_or_not_promised():
     assert "Searching CoinGecko" not in got["日本の猫"], got["日本の猫"]
     assert "Pepe" in got["answered"] and "Searching CoinGecko" not in got["answered"], got["answered"]
     assert got["redrawn"] == 1 and got["remoteQ"] == "pepe", got
+    listed = _run("""
+CX.tab = "all"; CX.q = "$pepe";
+const d = { coins: [{ id: "bitcoin", sym: "BTC", name: "Bitcoin", kind: "coin", rank: 1, price: 1, mcap: 2 },
+                    { id: "pepe", sym: "PEPE", name: "Pepe", kind: "coin", rank: 30, price: 1, mcap: 1 }] };
+const rows = cxRows(d).map((c) => c.id);
+CX.q = "Pokémon";
+const folded = cxRows({ coins: [{ id: "pk", sym: "PKMN", name: "Pokemon Token", kind: "coin", rank: 99, price: 1, mcap: 1 }] }).map((c) => c.id);
+console.log(JSON.stringify({ rows, folded, asks: ["Pokémon", "café", "dogecoin’s", "$BTC"].map(cxAskable) }));""")
+    if listed:
+        assert listed["rows"] == ["pepe"], listed                     # the cashtag finds the coin on the list
+        assert listed["folded"] == ["pk"], listed
+        assert listed["asks"] == ["pokemon", "cafe", "dogecoins", "btc"], listed
 
 
 def test_a_holding_and_a_star_are_kept_for_the_visit_when_the_browser_refuses_to_save_them():
