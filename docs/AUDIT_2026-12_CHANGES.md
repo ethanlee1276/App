@@ -1905,8 +1905,9 @@ because it needs the owner to register an app with Coinbase first.
   sit in panes of their own under the price, each named in its corner, and the line between two panes drags. The
   range ahead is two shaded bands (where nine in ten and half of past moves ended) and a dashed middle line, drawn
   forward from the last close; the calls are arrows on their candles; the readout over the chart reads the candle
-  under the finger or pointer, as before. The hourly spans (1D, 1W) are a line in the reader's own time. TradingView's
-  logo sits in the chart's corner and its notice in the coin page's foot. Without the library (a blocked script) the
+  under the finger or pointer, as before. The hourly spans (1D, 1W) are candles where Coinbase lists the coin (below)
+  and CoinGecko's line elsewhere, in the reader's own time. TradingView's logo sits in the chart's corner and its
+  notice in the coin page's foot. Without the library (a blocked script) the
   chart is the plain line it fell back to before.
 * **A log scale fits the prices, not a bad candle** (cxChartModel's floor). Measured on the live Bitcoin file of 16
   December: Coinbase's weekly candle of 10 April 2017 has a low of $0.06, and the 20-week Bollinger lower line is under
@@ -1971,23 +1972,47 @@ because it needs the owner to register an app with Coinbase first.
     case), but the row, the form's coin list and a note under the amount now say how much the wallets hold (08c86e44).
   * Not changed: the mouse wheel over a chart zooms it rather than scrolling the page, as the library does by default.
     The page scrolls beside the chart, and a finger drawn up or down the chart scrolls the page.
+* **Fixed after the coin chart's review, before this push.** On 16 December one reviewer read the coin chart's move to
+  TradingView's library and a second tried to refute each finding; all seven held, and all seven are fixed, one commit
+  and one test each. Each test fails on the commit before its fix and passes on Python 3.9:
+  * The window the chart opened on was kept as if the reader had dragged to it, so a coin opened again after a new
+    candle, or the range ahead switched off and on, showed the newest places past the right edge with "Latest →"
+    showing. A window that reached the last candle reaches it again now; one dragged back stays where it was
+    (db7c7fcb).
+  * A dollar coin's axis, its last-price tag and the crosshair's label printed three figures, so USD Coin's day
+    (0.999505 to 0.999676) read "1" on every label. They print the decimals of the chart's own step now: 0.9996
+    (908148c0; the log-scale test moved to the same rule in bc6c92ad).
+  * The night the clocks go back, CoinGecko's hourly line kept the earlier of the two hours that read the same, so a
+    day drawn in the hour after the change ended an hour stale. The later one stands, as on the top (38a37513).
+  * Nothing on that line read the price at an hour: the readout was empty and the crosshair's label is the price at the
+    pointer's height. It has the readout now, the hour on the reader's clock, its price and the move from the hour
+    before (b5794dcd).
+  * The range ahead's shading folded back short of the chart's edge after a drag (21 to 27 pixels on Bitcoin's month):
+    the library places only the bars on screen, and the band's two points past the edges kept a stale place. They are
+    placed from the nearest bar on screen now (02c494f2).
+  * "Latest →" sat a fixed 64 pixels from the right edge, over the first digits of a small coin's prices, whose scale
+    is 80 to 88 pixels wide. It sits left of the scale's measured width now (308f5f22).
+  * Pressed from the keyboard, "Latest →" hid itself and the focus fell to the page. It goes to the chart now, which is
+    named for a screen reader and shows the site's focus ring (5a260cf8).
 
 Test: tests/test_the_crypto_page_opens_on_the_readers_own_coins.py (17 tests; its browser half draws the chart at a
 phone's width, drags it back through time, follows the crosshair, switches span, and measures the move's line at six
 widths, from a phone's to a desktop's). It fails on the code before (cxHomeSeries is not defined) and passes on Python
 3.9.
 
-Tests for the coin chart and Compare: tests/test_the_coin_chart_is_tradingviews.py (6 tests; its browser half opens a
+Tests for the coin chart and Compare: tests/test_the_coin_chart_is_tradingviews.py (11 tests; its browser half opens a
 coin, drags it back, comes back with "Latest →", keeps the window through an indicator, checks the log scale's low
-against the $0.06 wick, and holds a finger on the chart with touch, then swipes) and
+against the $0.06 wick, reads the hourly line under the pointer, holds a finger on the chart with touch, then swipes,
+and, on a coin at $0.0000123, checks where "Latest →" sits on a phone and where the focus goes after it) and
 tests/test_the_crypto_page_draws_every_report.py (37 tests, rewritten for the chart's model). On the code before
 (8be45161) the rewritten tests fail (cxChartModel is not defined) and so does the browser test; with the floor taken
 out, the log test and the browser test fail (the scale's low is $0.06). Both files pass on Python 3.9.
 
 Tests for the day and the week: tests/test_the_day_and_week_are_coinbases_hourly_candles.py (5 tests: the hourly
 reading, who is asked and when, a refusal and a price that disagrees, the store's two weeks and its staleness, one build
-shipping the hours) and tests/test_the_coin_charts_day_and_week_are_drawn_in_candles.py (5 tests: the reader's clock
-and the night the clocks go back, the span's window and the hours' indicators, the note and the panes, the Guide, and
-in a browser 1D and 1W as TradingView's candles, dragged back to "Latest →"). Every test fails on the code before it.
+shipping the hours) and tests/test_the_coin_charts_day_and_week_are_drawn_in_candles.py (7 tests: the reader's clock
+and the night the clocks go back, the span's window and the hours' indicators, the hourly line's last hour and its
+readout, the note and the panes, the Guide, and in a browser 1D and 1W as TradingView's candles, dragged back to
+"Latest →"). Every test fails on the code before it.
 Each rule also fails its test when it alone is taken out: the price check, the staleness, the daily source, the
 shipping, the repeated hour, the daily overlays, the window. Both files pass on Python 3.9.
