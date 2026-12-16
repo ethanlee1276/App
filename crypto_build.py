@@ -355,7 +355,9 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
         if moved:
             # Back on Coinbase: the candles the file kept through its CoinGecko days go on (a CoinGecko answer keeps
             # them), and the page's candles take the days CoinGecko's closes held, so a chart is candles or closes.
-            # The file was dropped, and an old coin started again from one page, its history marked done.
+            # The file was dropped, and an old coin started again from one page, its history marked done. The page is
+            # the last CB_MAX days: a coin on CoinGecko longer than that has a hole between its kept candles and the
+            # page, and a coin new to Coinbase loses its closes before the page (not yet fixed: docs/NEXT.md).
             old = [r for r in old if r[1] is not None]
         merged = _merge(old, rows)
         _write(_store_path(cid), {"source": "coinbase", "product": product, "rows": merged, "at": now})

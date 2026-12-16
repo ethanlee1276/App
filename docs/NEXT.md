@@ -112,6 +112,17 @@ droplet reaches it every day for college.
   back onto the droplet.
 * Two service stop/start pairs on 2026-08-16 at 16:15 and 16:33 were never
   explained. If they recur, find out what is restarting the live site.
+* Crypto (2026-12-16, from the review of the history fixes): a coin's
+  Coinbase page is its last 300 days (CB_MAX). A coin on CoinGecko longer
+  than that, back on Coinbase, keeps its old candles and the page with a
+  hole between them that nothing asks for; a coin only CoinGecko carried,
+  newly listed on Coinbase, drops its closes from before the page. Both
+  are rare today (CoinGecko files held at most a year until the history
+  fixes), and grow as CoinGecko files grow. The fix: keep those closes
+  and ask Coinbase once for the stretch behind the page. Keeping closes
+  inside a coin's last 1,000 days turns its high/low indicators off
+  (engine/cryptotech: `ohlc` needs every row of READ_DAYS), so do both
+  together, or make `ohlc` look at the rows each indicator reads.
 
 ### Three found while fixing the props build — ALL FIXED 2026-08-20
 
