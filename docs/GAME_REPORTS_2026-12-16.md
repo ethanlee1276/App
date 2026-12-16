@@ -95,6 +95,12 @@ Added 16 December, 17:30Z: what the Red legs did to the tickets needs the journa
 engine/redlegs reads it on the box (docs/RUN_NEXT.md, 01h), and its answer decides whether the change is built. The
 same read splits every league's tickets by their legs priced past -180, the college band of section 5.
 
+Added 16 December, 18:10Z: a review of that read before it ran found its Red split graded each leg on the journal's
+final chance, which in football and the NBA is held to the book's own (gameparlays.book_capped, so nearly every leg
+would have read Red) and in every league carries the record's learned correction (engine/legfit). It now grades our
+own chance, as the cards do (the journal's `p_raw`), splits by Red in hockey and the NBA only (football's numbers are
+tied to the books' prices), and dates the NFL's week-labelled tickets by their day.
+
 ## 5. College football: the price band
 
 Props priced -181 to -250 lost in every college book all season (board 670, -8.2% se 2.7; Most Likely 494, -7.0%;
