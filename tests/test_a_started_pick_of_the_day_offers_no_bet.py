@@ -29,6 +29,8 @@ POTD = (ROOT / "web" / "js" / "potd.js").read_text(encoding="utf-8")
 
 PICK = {"player": "GB", "team": "GB", "opponent": "NO", "market": "moneyline", "side": "GB", "odds": -250,
         "book": "BetRivers", "game_date": "2026-12-06", "date": "2026-W13", "kickoff": "13:00"}
+# How long a game started by the clock alone is still called in progress (app.js, 16 December 2026).
+GAME_MS = APP[APP.index("const POTD_GAME_MS = "):APP.index("\n", APP.index("const POTD_GAME_MS = "))]
 
 
 def _phase(pick, data, now_iso, fast=None, d="state.data", sport="nfl"):
@@ -45,6 +47,8 @@ def _phase(pick, data, now_iso, fast=None, d="state.data", sport="nfl"):
     {LT._fn("potdPhase")}
     {LT._fn("potdStarted")}
     {LT._fn("potdLiveStrip")}
+    {GAME_MS}
+    {LT._fn("potdClockWords")}
     {LT._fn("potdDoneStrip")}
     const ph = potdPhase({json.dumps(pick)}, {d}, {json.dumps(sport)});
     console.log(JSON.stringify({{ state: ph.state, started: potdStarted({json.dumps(pick)}, {d}, {json.dumps(sport)}),
@@ -64,8 +68,14 @@ def test_its_kickoff_passed_is_enough_with_the_scoreboard_unread():
     got = _phase(PICK, {"games": [{"home": "NO", "away": "GB", "date": "2026-12-06", "kickoff": "13:00",
                                    "live": {"state": "scheduled"}}]}, "2026-12-06T18:01:00Z")
     assert got["state"] == "started" and got["started"] is True
-    assert "Started at 18:00 UTC" in got["strip"] and "no longer at its posted price" in got["strip"]
+    # In progress while it can still be (16 December 2026, the owner: "It should mention that that game is
+    # ongoing"); a start long past says only when it was.
+    assert "<b>Game in progress</b> · started at 18:00 UTC" in got["strip"], got["strip"]
+    assert "no longer at its posted price" in got["strip"]
     assert 'href="#live">Live tab →</a>' in got["strip"]
+    late = _phase(PICK, {"games": [{"home": "NO", "away": "GB", "date": "2026-12-06", "kickoff": "13:00",
+                                    "live": {"state": "scheduled"}}]}, "2026-12-06T23:00:00Z")
+    assert "Started at 18:00 UTC" in late["strip"] and "Game in progress" not in late["strip"], late["strip"]
     # No board at all (the Pick of the Day page): the pick's own kickoff says so.
     alone = _phase(PICK, {}, "2026-12-06T20:00:00Z", d="null")
     assert alone["started"] is True and alone["state"] == "started"

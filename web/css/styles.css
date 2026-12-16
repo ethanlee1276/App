@@ -8936,6 +8936,14 @@ input:-webkit-autofill:focus {
 @keyframes potdSweep { 0% { transform: translateX(-120%); }
   60%, 100% { transform: translateX(120%); } }
 .potd-live-score { flex: 1; min-width: 0; }
+/* Where Bet it stood once the pick's game has started (app.js potdInPlayHTML, 16 December 2026): the game in
+   progress, in the live colour, or final and quiet. A line, not a button, so nothing reads as tappable. */
+.potd-inplay { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 8px 0 0;
+  padding: 7px 11px; border-radius: var(--radius); font-size: var(--fs-sm); line-height: var(--lh-snug);
+  color: var(--text-body); background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.potd-inplay b { color: var(--text); }
+.potd-inplay.done { background: var(--panel-2); color: var(--text-mute); }
+.pd-acts .potd-inplay, .sf-acts .potd-inplay { margin: 0; }
 .potd-live-door { margin-left: auto; color: var(--bad); font-weight: 700;
   white-space: nowrap; text-decoration: none; }
 .potd-live-door:hover { text-decoration: underline; }
