@@ -24,7 +24,7 @@
 .cx-home { margin-bottom: 14px; padding: 14px 14px 10px; }
 .cx-home-k { color: var(--text-mute); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .cx-home-k .cx-asof { text-transform: none; letter-spacing: 0; font-weight: 500; }
-.cx-home-total { display: block; margin: 6px 0 2px; font-size: clamp(30px, 8.5vw, 42px); font-weight: 800; line-height: 1.08;
+.cx-home-total { display: block; margin: 6px 0 2px; font-size: clamp(30px, 8.5vw, 42px); font-weight: 800; line-height: var(--lh-tight);
   letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .cx-home-chg { min-height: 1.5em; font-size: var(--fs-md); font-weight: 600; font-variant-numeric: tabular-nums; }
 .cx-home-span { color: var(--text-mute); font-weight: 500; }
@@ -51,7 +51,7 @@
 .cx-home-val .cx-up, .cx-home-val .cx-down, .cx-home-val .cx-flat { font-size: var(--fs-xs); }
 .cx-home-other { display: flex; justify-content: space-between; gap: 10px; padding: 8px 2px; color: var(--text-mute);
   font-size: var(--fs-sm); }
-.cx-home-intro { color: var(--text-dim); margin: 8px 0 4px; max-width: 60ch; line-height: var(--lh-snug); }
+.cx-home-intro { color: var(--text-dim); margin: 8px 0 4px; max-width: var(--measure-tight); line-height: var(--lh-snug); }
 .cx-home-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .cx-home-form { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
 .cx-home-form[hidden] { display: none; }
