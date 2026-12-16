@@ -848,14 +848,17 @@ def test_a_coins_volume_is_read_from_the_source_of_its_newest_day():
     """A coin's file can hold Coinbase candles beside CoinGecko closes (a coin moved between the two keeps the days it
     held), and the two count volume differently: a Coinbase candle the coins traded on Coinbase, a CoinGecko close
     the dollars traded on every exchange. Read together, a day's volume came out at 2,283 times its month where the
-    truth was 1.6 (16 December 2026, the review's run). The build reads the volumes of the newest row's kind: the
-    other kind's read as missing, and the file keeps them for a coin that moves back."""
+    truth was 1.6 (16 December 2026, the review's run). The build reads the volumes of the source of the coin's
+    newest day that is over: the other source's read as missing, and the file keeps them for a coin that moves back.
+    A coin moved to CoinGecko this morning is read on its candles until its first CoinGecko close is in."""
     midnight = 1_765_000_000 - 1_765_000_000 % DAY
     now = midnight + 14 * 3600
     candles = _rows(400, 0.001, midnight - DAY)                      # 1,000 coins a day, to two days ago
     closes = [[t, None, None, None, candles[-1][4], 1.5e8] for t in (midnight - DAY, midnight)]
     older = [[t, None, None, None, 90.0, 1.5e8] for t in range(candles[0][0] - 50 * DAY, candles[0][0], DAY)]
+    today = _rows(400, 0.001, midnight + DAY)[:-1] + [[midnight, None, None, None, 100.0, 1.5e8]]
     files = {"moved": {"source": "coingecko", "product": None, "filing": B.CG_FILING, "rows": candles + closes},
+             "today": {"source": "coingecko", "product": None, "filing": B.CG_FILING, "rows": today},
              "back": {"source": "coinbase", "product": "BACK-USD", "rows": older + candles},
              "plain": {"source": "coinbase", "product": "PLAIN-USD", "rows": candles}}
     coins = [{"id": cid, "sym": cid.upper(), "name": cid} for cid in files]
@@ -872,6 +875,7 @@ def test_a_coins_volume_is_read_from_the_source_of_its_newest_day():
         assert [r[5] for r in back] == [None] * 50 + [1000.0] * 400, "Coinbase's newest: its candles' volumes"
         assert B.RK.volume_surge(B.closed(got["back"], now)) == 1.0
         assert got["plain"] == dict(files["plain"], at=now - 600), "one source: read as it is"
+        assert [r[5] for r in got["today"]["rows"]] == [1000.0] * 399 + [None], "moved this morning: its candles'"
         for cid, f in files.items():
             assert B._load(B._store_path(cid), {})["rows"] == f["rows"], "the file keeps every volume"
         # Read together, as before: the newest day's dollars against a month of coins.
@@ -1219,7 +1223,7 @@ def test_a_coins_parts_are_worked_out_again_when_its_newest_day_changes_source()
     kinds = {"bitcoin": "coin", "moved": "coin"}
     with _State():
         def parts_at(t, rows):
-            stores = {"bitcoin": {"rows": btc, "at": t}, "moved": B._one_volume({"rows": rows, "at": t})}
+            stores = {"bitcoin": {"rows": btc, "at": t}, "moved": B._one_volume({"rows": rows, "at": t}, t)}
             tables, rec = B.tables_for(stores, kinds, t)
             return B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, t)
 

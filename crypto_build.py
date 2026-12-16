@@ -252,15 +252,18 @@ def _gecko_rows(held: dict, rows: list, now: float) -> list:
     return rows[-KEEP_DAYS:]
 
 
-def _one_volume(store: dict) -> dict:
-    """A coin's store as the build reads it: the volumes of its newest row's kind only. A file can hold one source's
-    candles beside the other's closes (a coin moved between Coinbase and CoinGecko keeps the days it held), and the
-    two count volume differently: a Coinbase candle the coins traded on Coinbase, a CoinGecko close the dollars traded
-    on every exchange. Read together, a day's volume came out at 2,283 times its month where the truth was 1.6 (16
-    December 2026, the review's run). The other kind's volumes read as missing; the file keeps them for a coin that
-    moves back."""
+def _one_volume(store: dict, now: float) -> dict:
+    """A coin's store as the build reads it: the volumes of one source only, that of its newest day that is over
+    (`closed`). A file can hold one source's candles beside the other's closes (a coin moved between Coinbase and
+    CoinGecko keeps the days it held), and the two count volume differently: a Coinbase candle the coins traded on
+    Coinbase, a CoinGecko close the dollars traded on every exchange. Read together, a day's volume came out at 2,283
+    times its month where the truth was 1.6 (16 December 2026, the review's run). The other source's volumes read as
+    missing; the file keeps them for a coin that moves back. The newest day that is over, not today's row: a coin
+    moved to CoinGecko this morning has candles for every day that is over, and is read on them until its first
+    CoinGecko close is in."""
     rows = store.get("rows") or []
-    close = bool(rows) and rows[-1][1] is None
+    done = closed(store, now) or rows
+    close = bool(done) and done[-1][1] is None
     if all((r[1] is None) == close for r in rows):
         return store
     return dict(store, rows=[r if (r[1] is None) == close else list(r[:5]) + [None] for r in rows])
@@ -428,7 +431,7 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
     for c in coins:
         store = _load(_store_path(c["id"]), None)
         if store and store.get("rows"):
-            out[c["id"]] = _one_volume(store)
+            out[c["id"]] = _one_volume(store, now)
     return out
 
 
