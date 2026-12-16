@@ -171,7 +171,15 @@ def per_game(conn, season: int, markets=None, *, strict: bool = False) -> dict:
     # Puka Nacua at 24.8 a game with no game since Week 9. engine/fantasyweek
     # .with_week reads `_missed` for anyone the week's board does not carry.
     # Not set once the regular season's logs are complete (Week 18 on), so
-    # a man rested in Week 18 is not marked absent all offseason.
+    # a man rested in Week 18 is not marked absent all offseason. COMPLETE
+    # MEANS EVERY CLUB THAT PLAYED WEEK 17 HAS PLAYED WEEK 18, not that the
+    # first one has (2026-12-16). Week 18 has Saturday games (2025: CAR-TB
+    # and SEA-SF on 3 January), and with the latest week any club had logged
+    # taken for the season's, those two ended it a day early and every mark
+    # came off for Sunday's lineups: on 2025's logs, 247 men marked at Week
+    # 17's end, none that Saturday. Week 17's clubs rather than every club
+    # in the logs: no club has a bye in Week 17, and a code seen only early
+    # in a season would otherwise keep it open all offseason.
     try:
         last: dict = {}
         club_weeks: dict = {}
@@ -187,8 +195,8 @@ def per_game(conn, season: int, markets=None, *, strict: bool = False) -> dict:
                 out[r["player"]]["team"] = r["team"]
                 if wk is not None:
                     last[r["player"]] = wk
-        through = max((max(w) for w in club_weeks.values() if w), default=0)
-        if through < SEASON_LAST_WEEK:
+        finishing = [w for w in club_weeks.values() if SEASON_LAST_WEEK - 1 in w]
+        if not (finishing and all(SEASON_LAST_WEEK in w for w in finishing)):
             for name, wk in last.items():
                 played = club_weeks.get(out[name].get("team")) or ()
                 out[name]["_missed"] = sum(1 for w in played if w > wk)
