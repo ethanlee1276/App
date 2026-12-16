@@ -1488,6 +1488,404 @@ def test_a_sealed_copy_is_kept_briefly_and_a_failed_read_says_so():
     assert "Loading today’s report" in got["waiting"]
 
 
+
+def test_a_searchs_late_answer_leaves_a_panel_tab_alone():
+    """16 December 2026: a search typed on the list and a panel tab opened before its answer came (the index's first
+    load, or CoinGecko's lookup) had the answer redraw the list into the panel's box: a blank heatmap, or Compare
+    stuck on "Loading the coins…", until the next tap. The list tabs still redraw with the answer."""
+    node = shutil.which("node")
+    if not node:
+        print("  (node not installed here — the page's render runs where it is)")
+        return
+    fake = """const window = undefined;
+const box = { html: "PANEL" };
+const document = { querySelector: (sel) => sel === "#crypto-body [data-cx-table]"
+  ? { set innerHTML(v) { box.html = v; }, get innerHTML() { return box.html; } } : null };"""
+    harness = STUBS.replace("const window = undefined, document = undefined;", fake)
+    assert harness != STUBS
+    src = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    calls = """
+CX.board = { coins: [{ id: "c1", sym: "ONE", name: "One", kind: "coin", rank: 1, price: 2.0, mcap: 1e9 }] };
+const out = {};
+for (const tab of ["heatmap", "compare", "all"]) {
+  box.html = "PANEL"; CX.tab = tab;
+  cxRedrawList();
+  out[tab] = box.html;
+}
+console.log(JSON.stringify(out));"""
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "h.js"
+        p.write_text(harness + src + "\n;" + calls, encoding="utf-8")
+        run = subprocess.run([node, str(p)], capture_output=True, text=True, timeout=120)
+    assert run.returncode == 0, run.stderr[-2000:]
+    got = json.loads(run.stdout)
+    assert got["heatmap"] == "PANEL" and got["compare"] == "PANEL", got
+    assert got["all"] != "PANEL" and "One" in got["all"], got["all"][:300]
+
+
+def test_volume_in_bitcoin_is_coloured_by_the_close_against_the_day_before():
+    """16 December 2026: a coin priced in Bitcoin carries its ratio as open, high, low and close alike, and the volume
+    bars were coloured by close against open — every bar green, the pane no longer saying which days the coin lost
+    ground to Bitcoin. A ratio's bar is coloured by its close against the day before, as close-only coins are."""
+    node = shutil.which("node")
+    if not node:
+        return
+    src = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    page = STUBS.replace("const window = undefined, document = undefined;",
+                         "const window = undefined, document = { documentElement: {} };\n"
+                         "const getComputedStyle = () => ({ getPropertyValue: () => \"\" });")
+    closes = [0.050, 0.052, 0.049, 0.049, 0.051, 0.047]
+    ratio = [[1700000000 + k * 86400, v, v, v, v, 1000.0 + k] for k, v in enumerate(closes)]
+    candles = [[1700000000 + k * 86400, 10.0, 11.0, 9.0, 10.5 if k % 2 else 9.5, 50.0] for k in range(6)]
+    calls = f"""
+const mk = (rows, inBtc) => ({{ hourly: false, weekly: false, daily: rows, t: rows.map((r) => r[0]),
+  close: rows.map((r) => r[4]), from: 0, ohlc: !inBtc, inBtc }});
+CX.ind = {{ vol: true }}; CX.range = "3M"; CX.log = false;
+const colours = (s) => cxOption({{ graphic: {{}} }}, s).series.find((x) => x.name === "Volume").data.map((b) => b.itemStyle.color);
+process.stdout.write(JSON.stringify({{ btc: colours(mk({json.dumps(ratio)}, true)), usd: colours(mk({json.dumps(candles)}, false)) }}));
+"""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "h.js"
+        f.write_text(page + src + "\n;" + calls, encoding="utf-8")
+        out = subprocess.run([node, str(f)], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    got = json.loads(out.stdout)
+    up, down = "#2ebd8599", "#f6465d99"
+    # The first day has none before it; then up (0.052 > 0.050), down, level (counts as up), up, down.
+    assert got["btc"] == [up, up, down, up, up, down], got["btc"]
+    # Dollar candles keep their own open and close: down on even days, up on odd ones.
+    assert got["usd"] == [down, up, down, up, down, up], got["usd"]
+
+
+def test_the_charts_span_fits_the_candles_and_the_price_it_is_drawn_in():
+    """16 December 2026: In BTC is sticky across coins, and the span buttons followed the switch rather than the
+    price the chart is drawn in. After In BTC on any altcoin, ALL on Bitcoin's own page (which has no switch) kept the
+    two years of daily candles instead of the whole weekly history; In BTC turned on at 2Y on weekly candles unlit
+    every span; Days after Weeks at 2Y in Bitcoin lit none; a 1D picked on Bitcoin's page carried onto the next coin
+    in BTC lit none over an hourly dollar line. One rule now names the spans offered, and every switch fits to it."""
+    if not shutil.which("node"):
+        return
+    base = 20000 * DAY
+    days = [[base + k * DAY, 1.0, 1.0, 1.0, 100.0 + k, 1.0] for k in range(730)]
+    weeks = [[base - 400 * 7 * DAY + k * 7 * DAY, 1.0, 1.0, 1.0, 50.0 + k, 7.0] for k in range(500)]
+    young_days = [[base + k * DAY, 1.0, 1.0, 1.0, 5.0 + k, 1.0] for k in range(40)]
+    young_weeks = [[base + k * 7 * DAY, 1.0, 1.0, 1.0, 5.0 + k, 7.0] for k in range(6)]
+    got = _run(f"""
+cxDraw = async () => {{}};                     // the chart itself is ECharts'; what is held here is the state it reads
+let handler = null;
+const bar = {{ innerHTML: "", addEventListener: (ev, fn) => {{ handler = fn; }} }};
+const host = {{ querySelector: (sel) => (sel === "[data-cx-chart-bar]" ? bar : null), querySelectorAll: () => [] }};
+const tap = (dataset) => handler({{ target: {{ closest: () => ({{ dataset }}) }} }});
+const btc = {{ id: "bitcoin", sym: "BTC", name: "Bitcoin", kind: "coin", chart: true, price: 1 }};
+const eth = {{ id: "eth", sym: "ETH", name: "Ether", kind: "coin", chart: true, price: 1 }};
+CX.file.bitcoin = {{ at: Date.now(), doc: {{ daily: {json.dumps(days)}, weekly: {json.dumps(weeks)}, ohlc: true }} }};
+CX.file.eth = CX.file.bitcoin;
+const out = {{}};
+CX.quote = "BTC"; CX.interval = "D"; CX.range = "3M";      // In BTC was on, on an altcoin
+cxWireCoin(host, {{}}, btc);
+tap({{ cxRange: "ALL" }});
+out.allOnBitcoin = [CX.interval, CX.range];
+CX.quote = "USD"; CX.interval = "W"; CX.range = "2Y";
+cxWireCoin(host, {{}}, eth);
+tap({{ cxQuote: "BTC" }});
+out.weeklyInBtc = [CX.interval, CX.range, bar.innerHTML.includes('data-cx-range="2Y" aria-pressed="true"')];
+tap({{ cxInterval: "D" }});
+out.daysInBtc = [CX.interval, CX.range, bar.innerHTML.includes('data-cx-range="3M" aria-pressed="true"')];
+CX.quote = "BTC"; CX.interval = "D"; CX.range = "1D";      // picked on Bitcoin's page, In BTC still on
+cxCoinHTML({{ coins: [eth], categories: [], news: [] }}, eth);
+out.carried = [CX.range, cxChartBarHTML(eth).includes('aria-pressed="true">3M')];
+CX.range = "1D";
+cxCoinHTML({{ coins: [btc], categories: [], news: [] }}, btc);
+out.onBitcoin = CX.range;                                 // Bitcoin's own page offers 1D: kept
+(async () => {{
+  // ALL tapped on Ether in BTC stays on days; Bitcoin's page, opened next, asks again once its file is in.
+  const page = {{ querySelector: () => ({{ innerHTML: "" }}), querySelectorAll: () => [] }};
+  CX.board = {{ locked: {{ reads: 1 }} }};
+  CX.quote = "BTC"; CX.interval = "D"; CX.range = "3M"; CX.daysAtAll = false;
+  cxWireCoin(host, {{}}, eth);
+  tap({{ cxRange: "ALL" }});
+  out.allInBtc = [CX.interval, CX.range];
+  state.cryptoCoin = "bitcoin";
+  cxCoinHTML({{ coins: [btc], categories: [], news: [] }}, btc);
+  await cxLoadCoin(page, btc);
+  out.allCarried = [CX.interval, CX.range];
+  // In BTC switched off at ALL on days: the dollar chart's ALL is the weekly history.
+  CX.quote = "BTC"; CX.interval = "D"; CX.range = "ALL";
+  cxWireCoin(host, {{}}, eth);
+  tap({{ cxQuote: "BTC" }});
+  out.inBtcOff = [CX.quote, CX.interval, CX.range];
+  // Days picked at ALL by the reader: kept on the next coin.
+  tap({{ cxInterval: "D" }});
+  state.cryptoCoin = "bitcoin";
+  await cxLoadCoin(page, btc);
+  out.daysKept = [CX.interval, CX.range, CX.daysAtAll];
+  // Weeks that ALL chose, not the reader, are asked again from days. In BTC switched off and on again at ALL...
+  CX.quote = "BTC"; CX.interval = "D"; CX.range = "ALL"; CX.daysAtAll = false; CX.allWeeks = false;
+  state.cryptoCoin = "eth";
+  cxWireCoin(host, {{}}, eth);
+  tap({{ cxQuote: "BTC" }});
+  tap({{ cxQuote: "BTC" }});
+  out.offAndOn = [CX.quote, CX.interval, CX.range];
+  // ...Bitcoin's page (weeks) between two coins in BTC...
+  state.cryptoCoin = "bitcoin";
+  await cxLoadCoin(page, btc);
+  out.detour = CX.interval;
+  state.cryptoCoin = "eth";
+  await cxLoadCoin(page, eth);
+  out.backInBtc = [CX.quote, CX.interval, CX.range];
+  // ...and, in dollars after Bitcoin's page, a coin whose weeks reach no further back than its days.
+  CX.quote = "USD";
+  state.cryptoCoin = "bitcoin";
+  await cxLoadCoin(page, btc);
+  out.detourUsd = CX.interval;
+  const young = {{ id: "young", sym: "YNG", name: "Young", kind: "coin", chart: true, price: 1 }};
+  CX.file.young = {{ at: Date.now(), doc: {{ daily: {json.dumps(young_days)}, weekly: {json.dumps(young_weeks)}, ohlc: true }} }};
+  state.cryptoCoin = "young";
+  await cxLoadCoin(page, young);
+  out.young = [CX.quote, CX.interval, CX.range];
+  process.stdout.write(JSON.stringify(out));
+}})();""")
+    if not got:
+        return
+    assert got["allOnBitcoin"] == ["W", "ALL"], got
+    assert got["weeklyInBtc"] == ["W", "2Y", True], got
+    assert got["daysInBtc"] == ["D", "3M", True], got
+    assert got["carried"] == ["3M", True], got
+    assert got["onBitcoin"] == "1D", got
+    assert got["allInBtc"] == ["D", "ALL"], got                # ALL in Bitcoin stays on days, as before
+    assert got["allCarried"] == ["W", "ALL"], got              # Bitcoin's page: the whole weekly history
+    assert got["inBtcOff"] == ["USD", "W", "ALL"], got
+    assert got["daysKept"] == ["D", "ALL", True], got
+    assert got["offAndOn"] == ["BTC", "D", "ALL"], got           # off showed the weeks; on again, back to days
+    assert got["detour"] == "W" and got["detourUsd"] == "W", got
+    assert got["backInBtc"] == ["BTC", "D", "ALL"], got
+    assert got["young"] == ["USD", "D", "ALL"], got
+
+
+def _run_with_a_window(js_calls: str) -> dict:
+    """_run with a window and a document enough for a chart to be set up (no layout: ECharts is stood in for)."""
+    node = shutil.which("node")
+    if not node:
+        return {}
+    page = STUBS.replace("const window = undefined, document = undefined;",
+                         "const window = { innerWidth: 1200, addEventListener: (ev, fn) => { (globalThis.__on = globalThis.__on || {})[ev] = fn; } };\n"
+                         "const document = { documentElement: {} };\n"
+                         "const getComputedStyle = () => ({ getPropertyValue: () => \"\" });")
+    assert page != STUBS
+    src = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "h.js"
+        f.write_text(page + src + "\n;" + js_calls, encoding="utf-8")
+        out = subprocess.run([node, str(f)], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    return json.loads(out.stdout)
+
+
+_FAKE_CHARTS = """
+const made = [];
+globalThis.loadECharts = async () => ({ init: () => { const ch = { opt: null, sized: 0, setOption(o) { this.opt = o; },
+  resize() { this.sized += 1; }, dispose() {}, on() {}, getOption() { return {}; } }; made.push(ch); return ch; } });
+const slot = (sel) => ({ innerHTML: "", textContent: "", style: {}, isConnected: true, sel });
+const boxes = { "[data-cx-cmp-box]": slot("box"), "[data-cx-cmp-stats]": slot("stats"), "[data-cx-cmp-note]": slot("note") };
+const table = { querySelector: (sel) => boxes[sel] || null };
+const rows = (k) => [...Array(400)].map((_, i) => [(20000 + i) * 86400, 1, 1, 1, 100 * Math.exp(0.001 * k * i), 1]);
+for (const [k, id] of ["a", "c", "d"].entries()) CX.file[id] = { at: Date.now(), doc: { daily: rows(k + 1), weekly: [] } };
+const d = { coins: ["a", "c", "d"].map((id) => ({ id, name: id.toUpperCase(), kind: "coin", chart: true })) };
+"""
+
+
+def test_compare_draws_each_line_in_its_slots_colour():
+    """16 December 2026: Compare coloured its lines by their place among the coins picked, the pickers' dots and the
+    table by slot: with a slot set to None, every later line took the colour of the slot before it, and the dots
+    pointed at the wrong lines. Each line is drawn in its slot's colour."""
+    got = _run_with_a_window(_FAKE_CHARTS + """
+CX.cmp = ["a", "", "c", "d"]; CX.cmpRange = "1Y";
+cxDrawCompare(table, d).then(() => {
+  const series = made[made.length - 1].opt.series;
+  process.stdout.write(JSON.stringify({ colours: Object.fromEntries(series.map((x) => [x.name, x.lineStyle.color])),
+                                        palette: CX_CMP_COLORS }));
+});""")
+    if not got:
+        return
+    pal = got["palette"]
+    assert got["colours"] == {"A": pal[0], "C": pal[2], "D": pal[3]}, got
+
+
+def test_compare_follows_the_window_when_it_is_resized():
+    """16 December 2026: the page's one resize listener resized the coin's chart and the heatmap, not Compare's; turning
+    a phone on Compare left its chart clipped or narrow until a control was tapped. Whichever chart is drawn first sets
+    up the listener, and it resizes all three."""
+    got = _run_with_a_window(_FAKE_CHARTS + """
+CX.cmp = ["a", "c", "", ""]; CX.cmpRange = "1Y";
+cxDrawCompare(table, d).then(() => {
+  const on = globalThis.__on || {};
+  if (on.resize) on.resize();
+  process.stdout.write(JSON.stringify({ listening: !!on.resize, sized: made[made.length - 1].sized }));
+});""")
+    if not got:
+        return
+    assert got == {"listening": True, "sized": 1}, got
+
+
+def test_a_search_coingecko_cannot_take_is_cleaned_or_not_promised():
+    """16 December 2026: a member's search with a "$" cashtag, brackets ("pepe (sol)"), an apostrophe, an accent or a
+    name in another script, with fewer than eight matches in the index, showed "Searching CoinGecko…" for good: the
+    lookup quietly declined to ask for anything outside letters, digits, spaces, dots and dashes. What it can take is
+    asked for ("$pepe" asks for "pepe"), and what leaves nothing to ask promises no search."""
+    got = _run("""
+(async () => {
+  const asked = [];
+  const realRemote = cxRemoteSearch;
+  cxRemoteSearch = (q) => { asked.push(q); };
+  CX.board = { coins: [] }; CX.tab = "all";
+  CX.index = { base: "", rows: [{ id: "bitcoin", sym: "BTC", name: "Bitcoin", rank: 1, price: 1, chg_24h: 0 }] };
+  const out = {};
+  for (const typed of ["$pepe", "pepe (sol)", "日本の猫"]) {
+    CX.q = typed; CX.remote = null;
+    out[typed] = cxMoreCoinsHTML([]);
+  }
+  out.asked = asked.slice();
+  CX.q = "$pepe";
+  CX.remote = { q: "pepe", got: { data: { coins: [{ id: "pepe", sym: "PEPE", name: "Pepe", rank: 30 }] } } };
+  out.answered = cxMoreCoinsHTML([]);
+  // The answer for the cleaned words redraws the list the "$pepe" search is on.
+  cxRemoteSearch = realRemote;
+  let redrawn = 0;
+  cxRedrawList = () => { redrawn += 1; };
+  cxLookup = async () => ({ data: { coins: [] } });
+  const realTimeout = setTimeout;
+  globalThis.setTimeout = (fn) => { fn(); return 0; };
+  cxRemoteSearch("pepe");
+  await new Promise((r) => realTimeout(r, 0));
+  out.redrawn = redrawn;
+  out.remoteQ = CX.remote && CX.remote.q;
+  console.log(JSON.stringify(out));
+})();""")
+    if not got:
+        return
+    assert got["asked"] == ["pepe", "pepe sol"], got["asked"]
+    assert "Searching CoinGecko" in got["$pepe"] and "Searching CoinGecko" in got["pepe (sol)"]
+    assert "Searching CoinGecko" not in got["日本の猫"], got["日本の猫"]
+    assert "Pepe" in got["answered"] and "Searching CoinGecko" not in got["answered"], got["answered"]
+    assert got["redrawn"] == 1 and got["remoteQ"] == "pepe", got
+    listed = _run("""
+CX.tab = "all"; CX.q = "$pepe";
+const d = { coins: [{ id: "bitcoin", sym: "BTC", name: "Bitcoin", kind: "coin", rank: 1, price: 1, mcap: 2 },
+                    { id: "pepe", sym: "PEPE", name: "Pepe", kind: "coin", rank: 30, price: 1, mcap: 1 }] };
+const rows = cxRows(d).map((c) => c.id);
+CX.q = "Pokémon";
+const folded = cxRows({ coins: [{ id: "pk", sym: "PKMN", name: "Pokemon Token", kind: "coin", rank: 99, price: 1, mcap: 1 }] }).map((c) => c.id);
+// A name typed the way it is listed finds it, in any script; a letter with no accent to take off reads as its plain
+// one rather than leaving a fragment that every "Kong" answers; a lone accent mark finds nothing rather than all.
+const coin = (id, name, sym) => ({ id, sym, name, kind: "coin", rank: 50, price: 1, mcap: 1 });
+const find = (typed, coins) => { CX.q = typed; return cxRows({ coins }).map((c) => c.id); };
+const typed = {
+  hangul: find("페페", [coin("pepe-kr", "페페", "PEPEKR"), coin("bitcoin", "Bitcoin", "BTC")]),
+  kana: find("ぺぺ", [coin("pepe-jp", "ぺぺ", "PEPEJP"), coin("bitcoin", "Bitcoin", "BTC")]),
+  exact: find("Pokémon (SOL)", [coin("pks", "Pokémon (SOL)", "PKS"), coin("pk", "Pokemon Token", "PKMN")]),
+  dong: find("Đồng", [coin("dong", "Đồng", "DONG"), coin("kong", "Kong", "KONG"), coin("long", "Long", "LONG"),
+                      coin("sponge", "Sponge", "SPONGE"), coin("mongol", "Mongol", "MGL")]),
+  mark: find("\\u0301", [coin("bitcoin", "Bitcoin", "BTC"), coin("eth", "Ether", "ETH")]),
+};
+console.log(JSON.stringify({ rows, folded, typed,
+  asks: ["Pokémon", "café", "dogecoin’s", "$BTC", "Đồng", "Øre", "페페", "Pepe 페페", "\\u0301"].map(cxAskable) }));""")
+    if listed:
+        assert listed["rows"] == ["pepe"], listed                     # the cashtag finds the coin on the list
+        assert listed["folded"] == ["pk"], listed
+        assert listed["asks"] == ["pokemon", "cafe", "dogecoins", "btc", "dong", "ore", "", "", ""], listed
+        assert listed["typed"] == {"hangul": ["pepe-kr"], "kana": ["pepe-jp"], "exact": ["pks"], "dong": ["dong"],
+                                   "mark": []}, listed["typed"]
+
+
+def test_a_holding_and_a_star_are_kept_for_the_visit_when_the_browser_refuses_to_save_them():
+    """16 December 2026: where the browser refuses the page its storage (cookies off, or full), Save emptied the holding
+    form at once with no word (an edit went back to the old figure) and the Watchlist's total left the holding out;
+    a star lit and went dark again at the next redraw. What was last saved is held for the visit instead, and once the
+    browser takes a write again, storage is read as before."""
+    got = _run("""
+const store = {}; let refuse = true;
+globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null),
+  setItem: (k, v) => { if (refuse) throw new Error("QuotaExceededError"); store[k] = String(v); } };
+const out = {};
+cxSetHolding("eth", 2, 1500);
+out.held = cxHoldings();
+out.starred = cxToggleWatch("eth");
+out.watch = [...cxWatch()];
+cxSetHolding("sol", 10, null);
+out.both = Object.keys(cxHoldings()).sort();
+refuse = false;
+cxSetHolding("btc", 0.1, 60000);
+out.saved = JSON.parse(store.qb_cx_holdings);
+out.after = Object.keys(cxHoldings()).sort();
+console.log(JSON.stringify(out));""")
+    if not got:
+        return
+    assert got["held"] == {"eth": {"amt": 2, "cost": 1500}}, got
+    assert got["starred"] is True and got["watch"] == ["eth"], got
+    assert got["both"] == ["eth", "sol"], got
+    assert sorted(got["saved"]) == ["btc", "eth", "sol"] and got["after"] == ["btc", "eth", "sol"], got
+
+
+def test_a_file_written_before_a_new_part_says_it_comes_with_the_next_run():
+    """16 December 2026: after a deploy that adds a part to the coins' files, a file written before it has no board and
+    no index of the coin's own yet, and Bitcoin's page said its indicator board "waits for 30 days" of candles it has
+    had for years. A file that already holds the days says the part comes with the site's next run; a young coin
+    still says what it waits for."""
+    rows = lambda n: [[(20000 + k) * DAY, 1.0, 1.0, 1.0, 1.0, 1.0] for k in range(n)]
+    got = _run(f"""
+const c = {{ id: "bitcoin", sym: "BTC", name: "Bitcoin", kind: "coin", chart: true, mood: null }};
+process.stdout.write(JSON.stringify({{
+  techOld: cxTechHTML({{ daily: {json.dumps(rows(400))} }}, c), techYoung: cxTechHTML({{ daily: {json.dumps(rows(12))} }}, c),
+  moodOld: cxCoinMoodHTML({{ daily: {json.dumps(rows(400))} }}, c, {{}}), moodYoung: cxCoinMoodHTML({{ daily: {json.dumps(rows(60))} }}, c, {{}}),
+}}));""")
+    if not got:
+        return
+    assert "next run" in got["techOld"] and "waits for 30 days" not in got["techOld"], got["techOld"]
+    assert "waits for 30 days" in got["techYoung"], got["techYoung"]
+    assert "next run" in got["moodOld"] and "five months" not in got["moodOld"], got["moodOld"]
+    assert "about five months" in got["moodYoung"], got["moodYoung"]
+    for html in got.values():
+        _clean(html, "waiting")
+    more = _run("""
+const today = Math.floor(Date.now() / 86400000) * 86400;
+const upTo = (n) => [...Array(n)].map((_, k) => [today - (n - 1 - k) * 86400, 1, 1, 1, 1, 1]);
+const c = { id: "young", sym: "YNG", name: "Young", kind: "coin", chart: true, mood: null };
+const far = { id: "far", sym: "FAR", name: "Far", kind: "coin", chart: true, offList: true };
+process.stdout.write(JSON.stringify({
+  thirtyRows: cxTechHTML({ daily: upTo(30) }, c),           // 29 days over, today's still being made
+  thirtyOne: cxTechHTML({ daily: upTo(31) }, c),
+  // 30 days over by the clock, but the candles were last fetched before midnight (a coin drawn from CoinGecko is
+  // fetched twice a day): the board reads 29 of them until the next fetch, so it is not a run away.
+  fetchedBefore: cxTechHTML({ daily: upTo(31), fetched: today - 1200 }, c),
+  fetchedAfter: cxTechHTML({ daily: upTo(31), fetched: today + 60 }, c),
+  offList: cxCoinMoodHTML({ daily: upTo(366) }, far, { coins: [1, 2, 3] }),
+}));""")
+    if more:
+        assert "waits for 30 days" in more["thirtyRows"], more["thirtyRows"]
+        assert "next run" in more["thirtyOne"], more["thirtyOne"]
+        assert "waits for 30 days" in more["fetchedBefore"], more["fetchedBefore"]
+        assert "next run" in more["fetchedAfter"], more["fetchedAfter"]
+        assert "next run" not in more["offList"] and "looked up past them" in more["offList"], more["offList"]
+        # Dollar coins and wrapped copies on the list get no index of their own: no count that takes them in.
+        assert "3 coins" not in more["offList"] and "not dollar coins or wrapped copies" in more["offList"]
+
+
+def test_the_ranges_are_described_as_what_they_are():
+    """16 December 2026: the outlook's ranges come from one shape of every past day's move, across every coin and any
+    setup, sized by the coin's own recent swings (engine/cryptooutlook keeps no shape per setup), so a coin at a 41%
+    week chance gets the same band, centred the same way, as one at 59%. The page said they were where past days set
+    up like today ended, and called the dashed line the middle. Nowhere on the page is a range said to be the setup's
+    own, and the middle is the typical move, not a lean."""
+    js = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    one_shape = "self.hist = {h: {} for h in RANGED}              # h -> year -> [bin counts]"
+    assert one_shape in (ROOT / "engine" / "cryptooutlook.py").read_text(encoding="utf-8"), \
+        "the ranges became the setup's own: say so on the page, and change this test"
+    for said in ("half the past days set up like today ended", "the ranges are where those moves landed",
+                 "Half of the past days like today ended", "the dashed line is the middle"):
+        assert said not in js, said
+    flat = re.sub(r"\s+", " ", js)                     # the page's own line breaks fall inside sentences
+    assert flat.count("all past days’ moves") >= 4 and flat.count("not a lean") >= 2
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

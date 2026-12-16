@@ -459,7 +459,12 @@ def test_a_coin_file_holds_market_data_and_nothing_of_ours():
     c = C.parse_markets([_cg_row("bitcoin", "btc", "Bitcoin", 70000.0, 1)])[0]
     doc = B.coin_file(c, {"source": "coinbase", "product": "BTC-USD", "rows": _line(800, start=1000.0)}, T0)
     assert set(doc) == {"id", "sym", "name", "source", "product", "ohlc", "daily", "weekly", "spark7", "spark_end",
-                        "tech", "cycle", "risk", "mood", "updated"}
+                        "tech", "cycle", "risk", "mood", "fetched", "updated"}
+    # When its candles were fetched: the store's own time, never later than the run (a store from before it: the run).
+    assert doc["fetched"] == T0
+    fetched = B.coin_file(c, {"source": "coinbase", "product": "BTC-USD", "rows": _line(800, start=1000.0),
+                              "at": T0 - 600}, T0)["fetched"]
+    assert fetched == T0 - 600
     assert doc["source"] == "Coinbase" and doc["ohlc"] and len(doc["daily"]) == B.SHIP_DAYS
     # Every week of the 800 days (the first and last partial), Monday to Sunday, each the week's own high and low.
     weeks = doc["weekly"]

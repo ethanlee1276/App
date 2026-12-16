@@ -11,7 +11,9 @@ What is held here, offline, with CoinGecko's answers as fixtures:
   * history that stopped at the old 900-day cap goes on back once the cap is raised;
   * a coin's board, long view, outlook and report are worked out once per new day and when backfilled history
     arrives, not every run, and each outlook is logged once per candle it read;
-  * the altcoin season index is the list's own coins against Bitcoin over 90 clean days.
+  * the altcoin season index is the list's own coins against Bitcoin over 90 clean days;
+  * after midnight nothing reads a coin's 23:30 price as the day's close: the day's records stop at the day before
+    yesterday, and the list's momentum moves to each coin's real close as its candles come in.
 """
 
 from __future__ import annotations
@@ -270,6 +272,464 @@ def test_the_altcoin_season_index_is_the_lists_own_coins_against_bitcoin():
     alt = B.market_context(coins, stores, kinds, {}, now)["altseason"]
     assert alt["of"] == 30 and alt["beat"] == 24 and alt["index"] == 80 and alt["label"] == "Altcoin season"
 
+
+
+def test_a_day_counts_as_closed_once_its_candles_were_fetched_after_it_ended():
+    """A store fetched at 23:30 holds that day's candle as it stood at 23:30. The first run after midnight used to
+    take it as the close: most coins' day-D board, outlook and report — and the day's line in the live log — read a
+    price from before the day ended, and were never worked out again that day (16 December 2026). Now a coin's day
+    is closed for it only once its candles were fetched after the day ended, and a coin whose close lands before
+    Bitcoin's waits for Bitcoin's, so its outlook still reads the market's trend that day."""
+    now = 1_765_000_000 - 1_765_000_000 % DAY + 15 * 3600
+    today = now - now % DAY
+    late = today + DAY - 1800                                # 23:30, the day still being made
+    coins = [{"id": "bitcoin", "sym": "BTC", "name": "Bitcoin"}, {"id": "ethereum", "sym": "ETH", "name": "Ethereum"}]
+    kinds = {"bitcoin": "coin", "ethereum": "coin"}
+    full = {"bitcoin": _rows(701, 0.001, today + DAY), "ethereum": _rows(701, -0.001, today + DAY, seed=2)}
+    # At 23:30: every day to yesterday closed, and today's candle 2% short of where it will close.
+    at_2330 = {cid: [list(r) for r in rows] for cid, rows in full.items()}
+    for rows in at_2330.values():
+        rows[-1][4] = rows[-1][4] / 1.02
+    stores = {cid: {"rows": rows, "at": late} for cid, rows in at_2330.items()}
+    with _State():
+        tables, rec = B.tables_for(stores, kinds, now)
+        market = {"fng": {"value": 40, "label": "Fear"}}
+        parts = B.daily_parts(coins, stores, kinds, {}, tables, rec, market, late)
+        assert parts["ethereum"]["day"] == today - DAY
+        state = {}
+        B.log_and_grade(parts, stores, late, state)
+        # Ten past midnight, nothing fetched since 23:30: the coins stay on yesterday, nothing is logged for today.
+        after = today + DAY + 600
+        assert B.daily_parts(coins, stores, kinds, {}, tables, rec, market, after) == parts
+        assert B.closed(stores["ethereum"], after)[-1][0] == today - DAY
+        B.log_and_grade(parts, stores, after, state)
+        assert state["logged_t"] == {"bitcoin": today - DAY, "ethereum": today - DAY}
+        # Ethereum's candles come in at 00:20, Bitcoin's not yet: Ethereum waits for Bitcoin's close.
+        stores["ethereum"] = {"rows": full["ethereum"], "at": today + DAY + 1200}
+        parts2 = B.daily_parts(coins, stores, kinds, {}, tables, rec, market, today + DAY + 1200)
+        assert parts2["ethereum"]["day"] == today - DAY
+        # Bitcoin's come in at 00:25: both move to the day just ended, on its real close, with an outlook each.
+        stores["bitcoin"] = {"rows": full["bitcoin"], "at": today + DAY + 1500}
+        parts3 = B.daily_parts(coins, stores, kinds, {}, tables, rec, market, today + DAY + 1500)
+        for cid in ("bitcoin", "ethereum"):
+            assert parts3[cid]["day"] == today, cid
+            assert parts3[cid]["outlook"]["price"] == full[cid][-1][4], cid
+        B.log_and_grade(parts3, stores, today + DAY + 1500, state)
+        log = [json.loads(x) for x in (B.STATE_DIR / "outlook_log.jsonl").read_text().splitlines()]
+        today_lines = [ln for ln in log if ln["t"] == today]
+        assert sorted(ln["c"] for ln in today_lines) == ["bitcoin", "ethereum"]
+        assert {ln["c"]: ln["x"] for ln in today_lines} == {cid: full[cid][-1][4] for cid in full}
+        # A store written before the stamp (no "at") is read by the clock, as it always was.
+        assert B.closed({"rows": full["bitcoin"]}, today + DAY + 60)[-1][0] == today
+        assert B.closed(None, now) == []
+
+
+def test_an_outlook_is_logged_and_graded_once_however_the_run_ends():
+    """The day's outlooks are appended before the state that says so is saved, at the end of the run. A run stopped
+    in between (the launcher's 280-second limit, a feed that throws later on) or a second build alongside found the
+    same outlooks fresh and appended them again, and the live record counted those days twice. An outlook already in
+    the log is not appended again, and a log that already holds one twice is graded once."""
+    now = 1_765_000_000 - 1_765_000_000 % DAY + 15 * 3600
+    today = now - now % DAY
+    stores = {"bitcoin": {"rows": _rows(700, 0.001, today + DAY)},
+              "ethereum": {"rows": _rows(700, -0.001, today + DAY, seed=2)}}
+    coins = [{"id": "bitcoin", "sym": "BTC", "name": "Bitcoin"}, {"id": "ethereum", "sym": "ETH", "name": "Ethereum"}]
+    kinds = {"bitcoin": "coin", "ethereum": "coin"}
+    with _State():
+        tables, rec = B.tables_for(stores, kinds, now)
+        parts = B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, now)
+        assert B.log_and_grade(parts, stores, now, {})["logged"] == 2
+        # The run was stopped before its state was saved: the next run starts from the state before the append.
+        assert B.log_and_grade(parts, stores, now + 300, {})["logged"] == 2
+        path = B.STATE_DIR / "outlook_log.jsonl"
+        assert len(path.read_text().splitlines()) == 2
+        # A log from before this fix, holding a day twice, and a week of closes to grade it on.
+        path.write_text(path.read_text() * 2)
+        later = {cid: {"rows": s["rows"] + [[today + k * DAY, 1.0, 1.0, 1.0, s["rows"][-1][4] * (1 + k / 100), 1.0]
+                                            for k in range(0, 9)]} for cid, s in stores.items()}
+        live = B.log_and_grade({}, later, now + 9 * DAY, {})
+        assert live["logged"] == 2 and live["by_h"]["7"]["n"] == 2 and live["by_h"]["1"]["n"] == 2
+
+
+class _Spy:
+    """Record what the build hands each of the records' engines: each coin's newest day."""
+
+    def __init__(self):
+        self.seen, self.saved = {}, []
+
+    def __enter__(self):
+        newest = lambda rows: int(rows[-1][0]) if rows else None
+        spies = [
+            (B.R, "samples", "read", lambda rows, *a, **k: {"one": newest(rows)}),
+            (B.O, "build", "tables", lambda coins, btc, *a, **k: dict({c: newest(r) for c, r in coins.items()},
+                                                                      _btc=newest(btc))),
+            (B.MD, "record", "mood", lambda coins, *a, **k: {c: newest(r) for c, r in coins.items()}),
+            (B.MM, "record", "momentum", lambda coins, *a, **k: {c: newest(r) for c, r in coins.items()}),
+            (B.Y, "altseason", "market", lambda moves, btc_move, *a, **k: {"btc_move": btc_move,
+                                                                            "moves": dict(moves)}),
+        ]
+        for mod, name, label, pick in spies:
+            fn = getattr(mod, name)
+            self.saved.append((mod, name, fn))
+
+            def wrapped(*a, _fn=fn, _label=label, _pick=pick, **k):
+                self.seen.setdefault(_label, []).append(_pick(*a, **k))
+                return _fn(*a, **k)
+            setattr(mod, name, wrapped)
+        return self
+
+    def __exit__(self, *exc):
+        for mod, name, fn in self.saved:
+            setattr(mod, name, fn)
+
+
+def test_the_lists_momentum_and_the_days_records_read_real_closes_after_midnight():
+    """The first run after midnight works out the day's records (the read's record, the outlook's tables, the coins'
+    own Fear & Greed record, momentum's record and the list's momentum ranking) and kept them all day, when most
+    coins' candles had not been fetched since midnight: their newest row is the day's candle as it stood at 23:30.
+    That price was read as the day's close all day, up to twelve hours early for a CoinGecko coin, and the market
+    read took it until each coin's fetch (16 December 2026). The records now stop at the day before yesterday, which
+    every coin has closed; the market read takes each coin's closed days; and the list's momentum is ranked every
+    run on each coin's newest closed day, so it moves to the real close when the candles come in."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY                  # 00:00, the day after D
+    d = midnight - DAY                                              # D, the day that just ended
+    ids = ["bitcoin"] + [f"c{i:02d}" for i in range(11)]
+    kinds = {cid: "coin" for cid in ids}
+    coins = [{"id": cid} for cid in ids]
+    full = {cid: _rows(700, -0.003 + 0.0006 * i, midnight, vol=0.01, seed=i + 1) for i, cid in enumerate(ids)}
+    assert all(rows[-1][0] == d for rows in full.values())
+    # Bitcoin's closes sit at 100 for 200 days, then 101 on D - 1 and 102 on D: above its 200-day average on either
+    # close, below it on its 23:30 price (98.08).
+    for r in full["bitcoin"][-201:]:
+        r[1:5] = [100.0, 100.0, 100.0, 100.0]
+    full["bitcoin"][-2][2:5] = [101.0, 100.0, 101.0]
+    full["bitcoin"][-1][2:5] = [102.0, 100.0, 102.0]
+    # At 23:30 on D, each coin's newest candle was 4% off where D closed, some above and some below.
+    snap = {}
+    for i, (cid, rows) in enumerate(full.items()):
+        snap[cid] = [list(r) for r in rows]
+        snap[cid][-1][4] *= 1.04 if i % 2 else 1 / 1.04
+    stores = {cid: {"rows": rows, "at": midnight - 1800} for cid, rows in snap.items()}
+    # One coin's candles came in at 00:02, with D's real close: its own reads take D, and the records still stop at
+    # D - 1 with every other coin's.
+    stores["c00"] = {"rows": full["c00"], "at": midnight + 120}
+    newest = {cid: -1 if cid == "c00" else -2 for cid in ids}
+    three_weeks = lambda rows, k: round((rows[k][4] / rows[k - 21][4] - 1) * 100, 2)
+    ninety = lambda rows, k: rows[k][4] / rows[k - B.Y.ALT_DAYS][4] - 1
+    with _State(), _Spy() as spy:
+        now = midnight + 300                                        # 00:05: no candles fetched since 23:30
+        B.record_for(stores, kinds, now)
+        B.tables_for(stores, kinds, now)
+        B.mood_record_for(stores, kinds, now)
+        got = B.momentum_for(stores, kinds, now)
+        market = B.market_context(coins, stores, kinds, {}, now)
+        # The records: every coin's history stops at the day before yesterday, Bitcoin's too.
+        assert spy.seen["read"] and all(x["one"] == d - DAY for x in spy.seen["read"])
+        for label in ("tables", "mood", "momentum"):
+            assert len(spy.seen[label]) == 1 and set(spy.seen[label][0].values()) == {d - DAY}, label
+        assert spy.seen["tables"][0]["_btc"] == d - DAY
+        # The list's momentum and the market: each coin's newest closed day, D - 1, not 23:30's price.
+        assert {cid: r["r"] for cid, r in got["ranks"].items()} == {cid: three_weeks(full[cid], newest[cid])
+                                                                    for cid in ids}
+        assert market["btc_up"] is True
+        assert spy.seen["market"][-1]["btc_move"] == ninety(full["bitcoin"], -2)
+        assert spy.seen["market"][-1]["moves"] == {cid: ninety(full[cid], newest[cid]) for cid in ids[1:]}
+        # 00:20: the candles come in with D's real close. The list's momentum moves to it at once; the records
+        # are not worked out again that day.
+        stamp = (B.STATE_DIR / "momentum.json").stat().st_mtime_ns
+        fresh = {cid: {"rows": rows, "at": midnight + 1200} for cid, rows in full.items()}
+        now = midnight + 1500
+        again = B.momentum_for(fresh, kinds, now)
+        assert {cid: r["r"] for cid, r in again["ranks"].items()} == {cid: three_weeks(full[cid], -1) for cid in ids}
+        assert again["record"] == got["record"] and len(spy.seen["momentum"]) == 1
+        assert (B.STATE_DIR / "momentum.json").stat().st_mtime_ns == stamp
+        B.market_context(coins, fresh, kinds, {}, now)
+        assert spy.seen["market"][-1]["btc_move"] == full["bitcoin"][-1][4] / full["bitcoin"][-1 - B.Y.ALT_DAYS][4] - 1
+
+
+def test_the_days_records_kept_by_the_old_reading_are_worked_out_again_at_the_first_run_after_the_deploy():
+    """The once-a-day records are kept under a key of the UTC day and the history held. The change to how they read
+    the history (`settled`, 16 December 2026) left that key as it was, so a deploy during the day kept the records
+    the old reading had worked out that morning until midnight, the outlook's tables with them. How the records read
+    the history is part of the key now (RECORDS_READ): the first run after the deploy works them out again, and they
+    are kept for the rest of the day as before."""
+    import hashlib
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    ids = ["bitcoin"] + [f"c{i:02d}" for i in range(11)]
+    kinds = {cid: "coin" for cid in ids}
+    stores = {cid: {"rows": _rows(700, -0.003 + 0.0006 * i, midnight, vol=0.01, seed=i + 1), "at": midnight + 600}
+              for i, cid in enumerate(ids)}
+    now = midnight + 9 * 3600
+    with _State():
+        B.record_for(stores, kinds, now)
+        B.tables_for(stores, kinds, now)
+        B.mood_record_for(stores, kinds, now)
+        B.momentum_for(stores, kinds, now)
+        # The files as the old reading left them that morning: its key, and its own records.
+        before = hashlib.sha1(json.dumps([B._today(now), B._history_key(stores, kinds)]).encode()).hexdigest()
+        names = ("record.json", "outlook.json", "moodrecord.json", "momentum.json")
+        for name in names:
+            path = B.STATE_DIR / name
+            doc = json.loads(path.read_text())
+            assert doc["record"] and doc["key"] != before, name
+            doc["key"], doc["record"]["built_at"] = before, 1
+            path.write_text(json.dumps(doc))
+        deploy = now + 600
+        built = [B.record_for(stores, kinds, deploy)[0], B.tables_for(stores, kinds, deploy)[1],
+                 B.mood_record_for(stores, kinds, deploy), B.momentum_for(stores, kinds, deploy)["record"]]
+        assert [r["built_at"] for r in built] == [int(deploy)] * 4
+        # Kept for the rest of the day.
+        later = deploy + 3600
+        kept = [B.record_for(stores, kinds, later)[0], B.tables_for(stores, kinds, later)[1],
+                B.mood_record_for(stores, kinds, later), B.momentum_for(stores, kinds, later)["record"]]
+        assert [r["built_at"] for r in kept] == [int(deploy)] * 4
+
+def test_a_candle_store_carries_the_time_its_candles_were_taken():
+    """A store's "at" is when its candles were fetched, and a day counts as closed once they were fetched after it
+    ended (closed()). Two answers stamped a store after midnight with candles from before it (16 December 2026):
+    Coinbase answering with no candles (the store kept its 23:30 rows and took the new time), and CoinGecko's copy
+    kept six hours under a name a member's lookup also writes (the builder took a copy from before midnight as new).
+    An empty answer now leaves the store as it was and is asked again in half an hour, and the builder asks CoinGecko
+    itself."""
+    import os
+    import time
+    import urllib.request
+    from engine.sources import fetch as F
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    d = midnight - DAY
+    with _State() as tmp:
+        # Coinbase: Ethereum's store as fetched at 23:30 on D; at 01:30 Coinbase answers with no candles.
+        snap = _rows(400, 0.001, midnight)
+        B._write(B._store_path("ethereum"), {"source": "coinbase", "product": "ETH-USD", "rows": snap,
+                                             "at": midnight - 1800})
+        state = {"products": {"ETH": "ETH-USD"}, "products_at": midnight,
+                 "candles": {"ethereum": {"at": midnight - 1800, "source": "coinbase", "full_page": True}}}
+        errors = {}
+        now = midnight + 5400
+        coins = [{"id": "ethereum", "sym": "ETH", "name": "Ethereum", "price": snap[-1][4]}]
+        store = B.refresh_candles(coins, state, errors, now, fetch_cb=lambda *a, **k: [])["ethereum"]
+        assert store["at"] == midnight - 1800 and store["rows"] == snap
+        assert B.closed(store, now)[-1][0] == d - DAY               # D is not closed on its 23:30 candle
+        meta = state["candles"]["ethereum"]
+        assert meta["at"] == now - B.CANDLE_EVERY_S / 2 and meta["full_page"] is True
+        assert errors["coinbase"] == {"ethereum": "no candles in the answer"}
+        # CoinGecko: a copy of a coin's chart kept 50 minutes ago, by a member's lookup, under the builder's name.
+        def chart(last):
+            t0 = midnight - 40 * DAY
+            pts = [[(t0 + i * DAY) * 1000, 10.0 + i] for i in range(40)] + [[(midnight - 1800) * 1000, last]]
+            return {"prices": pts, "total_volumes": [[p[0], 1e6] for p in pts]}
+        saved = F.CACHE_DIR, urllib.request.urlopen
+        asked = []
+
+        class _Answer:
+            def __init__(self, body):
+                self.body = body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self):
+                return self.body
+
+        def wire(req, timeout=None):
+            asked.append(req.full_url)
+            return _Answer(json.dumps(chart(77.0)).encode())
+        try:
+            F.CACHE_DIR = tmp / "cache"
+            F.CACHE_DIR.mkdir()
+            kept = F.CACHE_DIR / "cg_daily_xcoin.json"
+            kept.write_text(json.dumps(chart(55.0)))
+            then = time.time() - 3000
+            os.utime(kept, (then, then))
+            urllib.request.urlopen = wire
+            state = {"products": {}, "candles": {}}
+            got = B.refresh_candles([{"id": "xcoin", "sym": "XC", "name": "X Coin"}], state, {}, now)
+        finally:
+            F.CACHE_DIR, urllib.request.urlopen = saved
+        assert len(asked) == 1 and "/coins/xcoin/market_chart" in asked[0]
+        assert got["xcoin"]["rows"][-1][4] == 77.0 and got["xcoin"]["at"] == now
+
+
+def test_a_log_line_cut_short_by_a_crash_does_not_take_the_next_one_with_it():
+    """A run killed while appending (the launcher's 280-second limit) leaves the log's last line cut short, with no
+    newline, and never saves that it logged it. The next run appends that coin's line again, and the reading skips
+    an unreadable line. Run on straight after the cut, the appended line joined it and was skipped too, while the
+    state said the coin was logged: its outlook for that day was never graded (16 December 2026). A cut line is
+    ended first."""
+    now = 1_765_000_000 - 1_765_000_000 % DAY + 15 * 3600
+    today = now - now % DAY
+    stores = {"bitcoin": {"rows": _rows(700, 0.001, today + DAY)},
+              "ethereum": {"rows": _rows(700, -0.001, today + DAY, seed=2)}}
+    coins = [{"id": "bitcoin", "sym": "BTC", "name": "Bitcoin"}, {"id": "ethereum", "sym": "ETH", "name": "Ethereum"}]
+    kinds = {"bitcoin": "coin", "ethereum": "coin"}
+    with _State():
+        tables, rec = B.tables_for(stores, kinds, now)
+        parts = B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, now)
+        assert B.log_and_grade(parts, stores, now, {})["logged"] == 2
+        path = B.STATE_DIR / "outlook_log.jsonl"
+        text = path.read_text()
+        last = text.splitlines()[-1]
+        assert json.loads(last)["c"] == "ethereum"
+        path.write_text(text[:len(text) - len(last) // 2 - 1])         # killed halfway through Ethereum's line
+        state = {}                                                      # and the run's state never saved
+        assert B.log_and_grade(parts, stores, now + 300, state)["logged"] == 2
+        assert state["logged_t"] == {"bitcoin": today - DAY, "ethereum": today - DAY}
+        read = B._read_log(path)
+        assert sorted(ln["c"] for ln in read) == ["bitcoin", "ethereum"] and len(path.read_text().splitlines()) == 3
+        # A log that ends cleanly gets no blank line.
+        parts2 = B.daily_parts(coins, {cid: {"rows": s["rows"] + [[today + DAY, 1.0, 1.0, 1.0, s["rows"][-1][4],
+                                                                   1.0]]} for cid, s in stores.items()},
+                               kinds, {}, tables, rec, {}, now + DAY)
+        B.log_and_grade(parts2, stores, now + DAY, state)
+        assert "" not in path.read_text().splitlines()[3:] and len(B._read_log(path)) == 4
+
+
+def test_a_coin_that_moved_on_without_bitcoins_close_gets_its_outlook_when_bitcoin_catches_up():
+    """A coin waits a day at most for Bitcoin's close, so a Bitcoin store stuck for days does not hold every coin
+    back. Past that day, the coin's day was worked out without Bitcoin's trend for it, kept no outlook, and was not
+    worked out again when Bitcoin's candles came back: that day's outlook was never made or logged (16 December
+    2026). The day is worked out again once Bitcoin's close for it is in, and only then."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY                  # 00:00, the day after D
+    full = {"bitcoin": _rows(702, 0.001, midnight + 2 * DAY), "ethereum": _rows(702, -0.001, midnight + 2 * DAY, seed=2)}
+    assert full["ethereum"][-2][0] == midnight                     # D + 1's candle; the last is D + 2's, unfinished
+    coins = [{"id": "bitcoin", "sym": "BTC", "name": "Bitcoin"}, {"id": "ethereum", "sym": "ETH", "name": "Ethereum"}]
+    kinds = {"bitcoin": "coin", "ethereum": "coin"}
+    # Bitcoin's candles were last fetched at 23:30 on D; Ethereum's at 00:10 two days on.
+    stores = {"bitcoin": {"rows": full["bitcoin"][:-2], "at": midnight - 1800},
+              "ethereum": {"rows": full["ethereum"], "at": midnight + DAY + 600}}
+    with _State():
+        tables, rec = B.tables_for(stores, kinds, midnight + DAY + 900)
+        parts = B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, midnight + DAY + 900)
+        assert parts["ethereum"]["day"] == midnight and parts["ethereum"]["outlook"] is None
+        assert parts["bitcoin"]["day"] == midnight - 2 * DAY
+        # 02:15: Bitcoin's candles come back. Ethereum's D + 1 is worked out again, with its outlook, and logged.
+        stores["bitcoin"] = {"rows": full["bitcoin"], "at": midnight + DAY + 8100}
+        parts = B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, midnight + DAY + 8400)
+        for cid in ("bitcoin", "ethereum"):
+            assert parts[cid]["day"] == midnight and parts[cid]["outlook"]["as_of"] == midnight, cid
+            assert parts[cid]["outlook"]["price"] == full[cid][-2][4] and "btc_behind" not in parts[cid], cid
+        B.log_and_grade(parts, stores, midnight + DAY + 8400, {})
+        log = B._read_log(B.STATE_DIR / "outlook_log.jsonl")
+        assert sorted(ln["c"] for ln in log if ln["t"] == midnight) == ["bitcoin", "ethereum"]
+        # Then left alone: not worked out again every run.
+        stamp = (B.STATE_DIR / "parts.json").stat().st_mtime_ns
+        assert B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, midnight + DAY + 8700) == parts
+        assert (B.STATE_DIR / "parts.json").stat().st_mtime_ns == stamp
+
+
+def test_the_live_record_is_graded_once_a_day_and_at_most_hourly_as_lines_come_in():
+    """The live record is graded over the whole outlook log. The coins' closes come in one fetch at a time over the
+    morning, and every run that logged a line read and graded the whole log again: about 70 runs a day, a second a
+    run on a year of log (16 December 2026). It is graded at the first run of each UTC day, then at most once an
+    hour while lines come in; a line appended in between is counted at once, and appending reads only the log's
+    end."""
+    now = 1_765_000_000 - 1_765_000_000 % DAY + 15 * 3600
+    today = now - now % DAY
+    stores = {"bitcoin": {"rows": _rows(700, 0.001, today + DAY)},
+              "ethereum": {"rows": _rows(700, -0.001, today + DAY, seed=2)}}
+    coins = [{"id": "bitcoin", "sym": "BTC", "name": "Bitcoin"}, {"id": "ethereum", "sym": "ETH", "name": "Ethereum"}]
+    kinds = {"bitcoin": "coin", "ethereum": "coin"}
+    graded, read = [], []
+    with _State():
+        tables, rec = B.tables_for(stores, kinds, now)
+        parts = B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, now)
+        saved = B.O.live_record, B._read_log
+        B.O.live_record = lambda *a, **k: (graded.append(1), saved[0](*a, **k))[1]
+        B._read_log = lambda *a, **k: (read.append(1), saved[1](*a, **k))[1]
+        try:
+            state = {}
+            first = B.log_and_grade({"bitcoin": parts["bitcoin"]}, stores, now, state)      # 15:00
+            assert first["logged"] == 1 and (len(graded), len(read)) == (1, 1)
+            # 15:20: Ethereum's line is appended and counted; the log is not read whole or graded again.
+            second = B.log_and_grade(parts, stores, now + 1200, state)
+            assert second["logged"] == 2 and (len(graded), len(read)) == (1, 1)
+            assert len((B.STATE_DIR / "outlook_log.jsonl").read_text().splitlines()) == 2
+            # 15:40: nothing new, and graded within the hour: left as it is.
+            assert B.log_and_grade(parts, stores, now + 2400, state) is second and len(graded) == 1
+            # 16:05, an hour after the last grading: graded again, as a grading from nothing would grade it.
+            third = B.log_and_grade(parts, stores, now + 3900, state)
+            assert (len(graded), len(read)) == (2, 2)
+            # 16:30: nothing new since: left as it is. The next day's first run grades again.
+            assert B.log_and_grade(parts, stores, now + 5400, state) is third and len(graded) == 2
+            B.log_and_grade(parts, stores, now + DAY, state)
+            assert len(graded) == 3
+            assert third == B.log_and_grade(parts, stores, now + 3900, {}) and third["logged"] == 2
+        finally:
+            B.O.live_record, B._read_log = saved
+        # The end read: the lines inside the last `size` bytes, a line the stretch cuts left out.
+        path = B.STATE_DIR / "outlook_log.jsonl"
+        text = path.read_text()
+        last = json.loads(text.splitlines()[-1])
+        n = len(text.splitlines()[-1].encode()) + 1                     # the last line and its newline
+        assert B._read_tail(path, n) == [last] and B._read_tail(path, n + 4) == [last]
+        assert B._read_tail(path, len(text.encode())) == B._read_log(path) != []
+        assert B._read_tail(B.STATE_DIR / "none.jsonl") == []
+
+
+def test_a_line_a_stopped_run_appended_is_counted_within_the_hour():
+    """A run stopped after appending its lines and before saving its state (the launcher's 280-second limit) leaves
+    the lines in the log and the state as it was. The next run finds the same outlooks fresh and their lines already
+    in the log, and appends nothing: it counted nothing either, and the live record's count of logged outlooks stayed
+    short until the next day's grading (16 December 2026). Fresh outlooks mark the record for a grading within the
+    hour, whether or not their lines were appended by this run."""
+    now = 1_765_000_000 - 1_765_000_000 % DAY + 15 * 3600
+    today = now - now % DAY
+    stores = {"bitcoin": {"rows": _rows(700, 0.001, today + DAY)},
+              "ethereum": {"rows": _rows(700, -0.001, today + DAY, seed=2)}}
+    coins = [{"id": "bitcoin", "sym": "BTC", "name": "Bitcoin"}, {"id": "ethereum", "sym": "ETH", "name": "Ethereum"}]
+    kinds = {"bitcoin": "coin", "ethereum": "coin"}
+    with _State():
+        tables, rec = B.tables_for(stores, kinds, now)
+        parts = B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, now)
+        state = {}
+        assert B.log_and_grade({"bitcoin": parts["bitcoin"]}, stores, now, state)["logged"] == 1     # 15:00
+        saved = json.loads(json.dumps(state))                         # state.json as the 15:00 run left it
+        B.log_and_grade(parts, stores, now + 1200, state)              # 15:20: Ethereum's line, and the run stops
+        assert len((B.STATE_DIR / "outlook_log.jsonl").read_text().splitlines()) == 2
+        state = saved
+        again = B.log_and_grade(parts, stores, now + 1500, state)      # 15:25: nothing appended twice
+        assert len((B.STATE_DIR / "outlook_log.jsonl").read_text().splitlines()) == 2
+        assert again["logged"] == 1 and state.get("live_dirty") is True
+        later = B.log_and_grade(parts, stores, now + 3900, state)      # 16:05, an hour after the last grading
+        assert later["logged"] == 2 and not state.get("live_dirty")
+
+
+def test_an_answer_from_coingecko_with_no_prices_waits_six_hours_and_leaves_the_others_their_turn():
+    """A coin drawn from CoinGecko is asked for every twelve hours, two coins a run, the stalest first. An answer
+    with no prices in it left the coin's stamp as it was (16 December 2026): the coin stayed the stalest due and was
+    asked again at every run, every five minutes, taking one of the run's two asks. It is handled as Coinbase's empty
+    answer is: the store stays as it was, and the coin is asked again in six hours."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    now = midnight + 10 * 3600
+
+    def chart(cid):
+        if cid == "empty":
+            return {"prices": [], "total_volumes": []}
+        pts = [[(midnight - (40 - i) * DAY) * 1000, 10.0 + i] for i in range(40)]
+        return {"prices": pts, "total_volumes": [[p[0], 1e6] for p in pts]}
+
+    with _State():
+        kept = _rows(60, 0.001, midnight - 2 * DAY)
+        B._write(B._store_path("empty"), {"source": "coingecko", "product": None, "rows": kept, "at": now - 2 * DAY})
+        coins = [{"id": cid, "sym": cid.upper(), "name": cid} for cid in ("empty", "one", "two", "three")]
+        state = {"products": {}, "candles": {"empty": {"at": now - 2 * DAY, "source": "coingecko"},
+                                             "one": {"at": now - DAY}, "two": {"at": now - DAY + 60},
+                                             "three": {"at": now - DAY + 120}}}
+        asked, errors = [], {}
+        fetch = lambda cid: (asked.append(cid), chart(cid))[1]       # noqa: E731
+        got = B.refresh_candles(coins, state, errors, now, fetch_cg=fetch)
+        assert asked == ["empty", "one"], asked
+        assert got["empty"]["rows"] == kept and got["empty"]["at"] == now - 2 * DAY
+        assert state["candles"]["empty"]["at"] == now - B.CG_DAILY_EVERY_S / 2
+        assert errors["coingecko_daily"] == {"empty": "no prices in the answer"}
+        # The next runs ask for the others; the empty coin waits its six hours.
+        B.refresh_candles(coins, state, {}, now + 300, fetch_cg=fetch)
+        assert asked == ["empty", "one", "two", "three"], asked
+        B.refresh_candles(coins, state, {}, now + B.CG_DAILY_EVERY_S / 2 + 60, fetch_cg=fetch)
+        assert asked == ["empty", "one", "two", "three", "empty"], asked
 
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]

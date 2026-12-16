@@ -568,6 +568,8 @@ p.cx-more-coins { margin: 10px 12px; }
 /* A coin page's jump row (the game page's): chips that scroll to each section, landing clear of the site's bar. */
 .cx-jump { margin: 10px 0 12px; }
 .cx-jump .chip { cursor: pointer; font-family: inherit; }
+/* A section with nothing in it hides its chip (cxSyncJump sets `hidden`): .chip's own display would show it. */
+.cx-jump .chip[hidden] { display: none; }
 /* A phone keeps the twelve sections on one line that swipes (as the site's own tab rows do on narrow screens), so
    the report starts under the price instead of five rows of chips further down. */
 @media (max-width: 640px) {

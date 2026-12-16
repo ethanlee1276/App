@@ -217,7 +217,10 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
     """Ask for the candles that are due, stalest first, inside this run's budgets. Returns {id: rows} for every coin
     on the list that has a store (fresh or kept)."""
     fetch_cb = fetch_cb or C.fetch_cb_daily
-    fetch_cg = fetch_cg or C.fetch_cg_daily
+    # ttl 0, as Coinbase's: the builder keeps its own store and decides when a coin is due. A copy kept under the same
+    # name (a member's lookup keeps one six hours) can be from before midnight, and a store stamped now would take its
+    # last point as the day's close (closed()).
+    fetch_cg = fetch_cg or (lambda cid: C.fetch_cg_daily(cid, ttl=0))
     prods = state.get("products") or {}
     meta = state.setdefault("candles", {})
     if state.get("deep_v") != DEEP_VERSION:
@@ -256,13 +259,19 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             continue
         finally:
             time.sleep(PACE_S if fetch_cb is C.fetch_cb_daily else 0)
-        if rows and c.get("price") and abs(rows[-1][4] / c["price"] - 1) > AGREE:
+        if not rows:
+            # An answer with no candles in it: the store keeps its rows and the time they were fetched. Stamped now,
+            # its newest candle (a day as it stood before midnight) would count as that day's close (closed()).
+            cb_errors[cid] = "no candles in the answer"
+            meta[cid]["at"] = now - CANDLE_EVERY_S / 2           # as after a refusal
+            continue
+        if c.get("price") and abs(rows[-1][4] / c["price"] - 1) > AGREE:
             meta[cid]["mismatch"] = product                     # same ticker, different coin: use CoinGecko's
             meta[cid]["at"] = 0
             continue
         old = _load(_store_path(cid), {}).get("rows") or [] if meta[cid].get("source") == "coinbase" else []
         merged = _merge(old, rows)
-        _write(_store_path(cid), {"source": "coinbase", "product": product, "rows": merged})
+        _write(_store_path(cid), {"source": "coinbase", "product": product, "rows": merged, "at": now})
         meta[cid].update({"at": now, "source": "coinbase", "full_page": len(rows) >= C.CB_MAX - 1})
     # Older pages, once per coin: a coin whose first page was full may have more behind it.
     deep = 0
@@ -305,9 +314,15 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             cg_errors[cid] = str(exc)[:160]
             meta[cid]["at"] = now - CG_DAILY_EVERY_S / 2
             continue
-        if rows:
-            _write(_store_path(cid), {"source": "coingecko", "product": None, "rows": rows[-KEEP_DAYS:]})
-            meta[cid].update({"at": now, "source": "coingecko", "full_page": False})
+        if not rows:
+            # An answer with no prices in it, as Coinbase's with no candles: the store stays as it was, and the coin is
+            # asked again in six hours. Left stale, it was the stalest coin due at every run after, and took one of
+            # the run's two asks every five minutes.
+            cg_errors[cid] = "no prices in the answer"
+            meta[cid]["at"] = now - CG_DAILY_EVERY_S / 2
+            continue
+        _write(_store_path(cid), {"source": "coingecko", "product": None, "rows": rows[-KEEP_DAYS:], "at": now})
+        meta[cid].update({"at": now, "source": "coingecko", "full_page": False})
     if cg_errors:
         errors["coingecko_daily"] = dict(list(cg_errors.items())[:8])
     for c in coins:
@@ -321,6 +336,28 @@ def complete(rows: list, now: float) -> list:
     """The days that are over: today's candle is still being made, and the read and its record use closes only."""
     today = _today(now)
     return [r for r in rows if r[0] < today]
+
+
+def closed(store: dict | None, now: float) -> list:
+    """A coin's days that are over AS ITS CANDLES KNOW THEM: a day counts once the candles were fetched after it
+    ended (the store's "at", stamped by refresh_candles). A store fetched at 23:30 holds that day's candle as it stood
+    at 23:30, and the clock passing midnight does not make it the close. Until the coin's first fetch after midnight
+    its report stays on the day before, then reads the real close — within the hour for a Coinbase coin, within
+    CG_DAILY_EVERY_S for a CoinGecko one. A store from before the stamp (no "at") is read by the clock, as it was."""
+    store = store or {}
+    return complete(store.get("rows") or [], min(now, float(store.get("at") or now)))
+
+
+def settled(store: dict | None, now: float) -> list:
+    """A coin's days as the once-a-day records read them (the read's record, the outlook's tables, the coins' own Fear
+    & Greed record, momentum's record): the days its candles have closed (`closed`), up to the day before yesterday.
+    The records are worked out at the first run of each UTC day and kept all day, when most coins' candles have not
+    been fetched since midnight yet. Read by the clock (`complete`), they took the price at each coin's last fetch
+    before midnight as the day's close and kept it all day (16 December 2026); read through `closed` alone, each
+    coin's history would stop at whichever day its last fetch had closed. Every coin has closed the day before
+    yesterday by then (a Coinbase coin is fetched hourly, a CoinGecko one twice a day), so every history stops at
+    the same day, on real closes."""
+    return closed(store, now - C.DAY)
 
 
 # --- the read's record, worked out once a day ----------------------------------------------------------------------
@@ -337,13 +374,24 @@ def _history_key(stores: dict, kinds: dict) -> list:
     return [ids, days // 20000]
 
 
+#: How the once-a-day records read the coins' history; part of the key they are kept under, so a change to it is
+#: worked out at the first run after the deploy rather than at the next midnight. "settled": the days every coin's
+#: candles have closed (`settled`, 16 December 2026), where the clock's days were read before.
+RECORDS_READ = "settled"
+
+
+def _daily_key(stores: dict, kinds: dict, now: float) -> str:
+    """The key a once-a-day record is kept under: how it reads the history, the UTC day, the history held."""
+    return hashlib.sha1(json.dumps([RECORDS_READ, _today(now), _history_key(stores, kinds)]).encode()).hexdigest()
+
+
 def record_for(stores: dict, kinds: dict, now: float) -> tuple:
     """(the read's record over every coin, {coin: its own calls}), worked out once a day and kept between runs."""
-    key = hashlib.sha1(json.dumps([_today(now), _history_key(stores, kinds)]).encode()).hexdigest()
+    key = _daily_key(stores, kinds, now)
     old = _load(RECORD_PATH, {})
     if old.get("key") == key and old.get("record") and isinstance(old.get("calls"), dict):
         return old["record"], old["calls"]
-    by_coin = {cid: R.samples(complete(s["rows"], now)) for cid, s in stores.items() if kinds.get(cid) == "coin"}
+    by_coin = {cid: R.samples(settled(s, now)) for cid, s in stores.items() if kinds.get(cid) == "coin"}
     rec = R.record(by_coin)
     rec["built_at"] = int(now)
     calls = {cid: coin_calls(samples) for cid, samples in by_coin.items()}
@@ -369,18 +417,18 @@ def weekly_rows(rows: list) -> list:
 
 
 def tables_for(stores: dict, kinds: dict, now: float) -> tuple:
-    """(the outlook's tables, their walk-forward record), worked out over every coin's complete history once a UTC
-    day and when the history held moves on (`_history_key`), and kept between runs. (None, {}) without Bitcoin's
-    201 days: the market's trend is part of every setup the tables count."""
+    """(the outlook's tables, their walk-forward record), worked out over every coin's settled history (`settled`)
+    once a UTC day and when the history held moves on (`_history_key`), and kept between runs. (None, {}) without
+    Bitcoin's 201 days: the market's trend is part of every setup the tables count."""
     path = STATE_DIR / "outlook.json"
-    key = hashlib.sha1(json.dumps([_today(now), _history_key(stores, kinds)]).encode()).hexdigest()
+    key = _daily_key(stores, kinds, now)
     old = _load(path, {})
     if old.get("key") == key and old.get("tables"):
         return O.from_json(old["tables"]), old.get("record") or {}
-    btc = complete((stores.get("bitcoin") or {}).get("rows") or [], now)
+    btc = settled(stores.get("bitcoin"), now)
     if len(btc) < R.FULL_HISTORY:
         return None, {}
-    coins = {cid: complete(s.get("rows") or [], now) for cid, s in stores.items() if kinds.get(cid) == "coin"}
+    coins = {cid: settled(s, now) for cid, s in stores.items() if kinds.get(cid) == "coin"}
     tables = O.build(coins, btc)
     rec = tables.record()
     rec["built_at"] = int(now)
@@ -392,11 +440,11 @@ def mood_record_for(stores: dict, kinds: dict, now: float) -> dict:
     """What followed each band of the coins' own Fear & Greed, 7 and 30 days on, pooled over every coin's complete
     history (engine/cryptomood.record) — worked out once a UTC day and when the history held moves on, and kept."""
     path = STATE_DIR / "moodrecord.json"
-    key = hashlib.sha1(json.dumps([_today(now), _history_key(stores, kinds)]).encode()).hexdigest()
+    key = _daily_key(stores, kinds, now)
     old = _load(path, {})
     if old.get("key") == key and old.get("record"):
         return old["record"]
-    coins = {cid: complete(s.get("rows") or [], now) for cid, s in stores.items() if kinds.get(cid) == "coin"}
+    coins = {cid: settled(s, now) for cid, s in stores.items() if kinds.get(cid) == "coin"}
     rec = MD.record(coins)
     rec["built_at"] = int(now)
     _write(path, {"key": key, "record": rec})
@@ -405,30 +453,37 @@ def mood_record_for(stores: dict, kinds: dict, now: float) -> dict:
 
 def momentum_for(stores: dict, kinds: dict, now: float) -> dict:
     """Momentum across the list's coins (engine/cryptomomentum): the published three-week rule's walk-forward record
-    over every coin's complete history, and each coin's place now — worked out once a UTC day and when the history
-    held moves on, and kept. {"record": ..., "ranks": {coin: {"r", "pct", "fifth"}}}."""
+    over every coin's settled history (`settled`), worked out once a UTC day and when the history held moves on, and
+    kept; and each coin's place now, ranked every run on its own newest closed day, so its three weeks move to the
+    day's real close as its candles come in after midnight. Kept with the record, as it was until 16 December 2026,
+    the ranking read each coin's last price before midnight as the day's close all day: up to twelve hours early for
+    a CoinGecko coin. {"record": ..., "ranks": {coin: {"r", "pct", "fifth"}}}."""
     path = STATE_DIR / "momentum.json"
-    key = hashlib.sha1(json.dumps([_today(now), _history_key(stores, kinds)]).encode()).hexdigest()
+    key = _daily_key(stores, kinds, now)
     old = _load(path, {})
-    if old.get("key") == key and isinstance(old.get("ranks"), dict):
-        return {"record": old.get("record"), "ranks": old["ranks"]}
-    coins = {cid: complete(s.get("rows") or [], now) for cid, s in stores.items() if kinds.get(cid) == "coin"}
-    rec = MM.record(coins)
-    if rec is not None:
-        rec["built_at"] = int(now)
-    out = {"record": rec, "ranks": MM.ranks_now(coins)}
-    _write(path, {"key": key, **out})
-    return out
+    ids = [cid for cid in stores if kinds.get(cid) == "coin"]
+    if old.get("key") == key and "record" in old:
+        rec = old["record"]
+    else:
+        rec = MM.record({cid: settled(stores[cid], now) for cid in ids})
+        if rec is not None:
+            rec["built_at"] = int(now)
+        _write(path, {"key": key, "record": rec})
+    # Each coin's three weeks to its newest close: its last LOOKBACK + 1 rows hold the close LOOKBACK days before it,
+    # if it has one (a gap in between only shortens the stretch), so the ranking reads no more than that.
+    recent = {cid: closed(stores[cid], now)[-(MM.LOOKBACK + 1):] for cid in ids}
+    return {"record": rec, "ranks": MM.ranks_now(recent)}
 
 
 def market_context(coins: list, stores: dict, kinds: dict, side: dict, now: float) -> dict:
     """The market around every coin, for the reports and the page's header: today's Fear & Greed, Bitcoin above or
-    below its 200-day average, and the altcoin season index over the list's own coins."""
+    below its 200-day average, and the altcoin season index over the list's own coins — on each coin's closed days
+    (`closed`), not on the price its last fetch before midnight held."""
     out: dict = {}
     fng = side.get("fng") or []
     if fng:
         out["fng"] = {"value": fng[-1].get("value"), "label": fng[-1].get("label")}
-    btc = complete((stores.get("bitcoin") or {}).get("rows") or [], now)
+    btc = closed(stores.get("bitcoin"), now)
     if len(btc) >= 200:
         out["btc_up"] = btc[-1][4] > sum(r[4] for r in btc[-200:]) / 200
     moves: dict = {}
@@ -436,7 +491,7 @@ def market_context(coins: list, stores: dict, kinds: dict, side: dict, now: floa
     for c in coins:
         if kinds.get(c["id"]) != "coin":
             continue
-        rows = complete((stores.get(c["id"]) or {}).get("rows") or [], now)
+        rows = closed(stores.get(c["id"]), now)
         k = len(rows) - 1 - Y.ALT_DAYS
         if k < 0 or rows[-1][0] - rows[k][0] != Y.ALT_DAYS * C.DAY or not rows[k][4]:
             continue                                     # under 90 days, or a gap: no clean 90-day move
@@ -458,16 +513,24 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
     runs. The report remembers yesterday's when the days follow on, so it can say what moved."""
     path = STATE_DIR / "parts.json"
     parts = _load(path, {})
-    btc = complete((stores.get("bitcoin") or {}).get("rows") or [], now)
+    btc = closed(stores.get("bitcoin"), now)
     regime = O.regime_by_day(btc) if tables is not None else {}
     due = []
     for c in coins:
-        rows = complete((stores.get(c["id"]) or {}).get("rows") or [], now)
+        rows = closed(stores.get(c["id"]), now)
+        # A coin whose close landed before Bitcoin's waits for it, a run or a few: its outlook reads the market's
+        # trend that day, and a day worked out without it would keep no outlook until the next day. Only a day
+        # behind: a Bitcoin store stuck for days does not hold every coin back with it.
+        if btc and rows and rows[-1][0] - btc[-1][0] == C.DAY:
+            rows = rows[:-1]
         held = parts.get(c["id"]) or {}
         # Due on a new day, and when older history has come in since (a backfilled page): the 200-week average and
-        # the cycles need the whole history, and a coin's first day would otherwise wait a day for them.
+        # the cycles need the whole history, and a coin's first day would otherwise wait a day for them. Due again
+        # once Bitcoin's close comes in for a day worked out without it (Bitcoin's store stuck past the day's wait):
+        # that day's outlook could not be made then, and was not made at all until 16 December 2026.
         if rows and (held.get("day") != rows[-1][0] or held.get("n") != len(rows) // PARTS_STEP
-                     or "mood" not in held):
+                     or "mood" not in held
+                     or (held.get("btc_behind") and int(rows[-1][0] // C.DAY) in regime)):
             due.append((held.get("day") or 0, c, rows))
     due.sort(key=lambda x: x[0])
     changed = False
@@ -500,6 +563,8 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
         mood = MD.summary(rows)
         parts[cid] = {"day": rows[-1][0], "n": len(rows) // PARTS_STEP, "tech": tech, "cycle": cyc, "risk": risk,
                       "mood": mood, "outlook": outlook, "report": rep}
+        if tables is not None and int(rows[-1][0] // C.DAY) not in regime:
+            parts[cid]["btc_behind"] = True                 # worked out before Bitcoin's close for its day was in
         changed = True
     listed = {c["id"] for c in coins}
     for cid in [k for k in parts if k not in listed]:
@@ -510,30 +575,37 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
     return parts
 
 
-def log_and_grade(parts: dict, stores: dict, now: float, state: dict) -> dict:
-    """Log each coin's outlook once per candle it read (data/crypto/outlook_log.jsonl, append-only), and grade the
-    whole log against the closes held when a line was added or a day passed: the outlook's live record, from the
-    day the log began."""
-    path = STATE_DIR / "outlook_log.jsonl"
-    logged = state.setdefault("logged_t", {})
-    fresh = {}
-    for cid, part in parts.items():
-        o = part.get("outlook")
-        if o and int(o["as_of"]) > int(logged.get(cid) or 0):
-            fresh[cid] = (o, (part.get("report") or {}).get("horizons") or [])
-    if fresh:
-        lines = []
-        for cid, (o, tiles) in fresh.items():
-            day = dt.datetime.fromtimestamp(int(o["as_of"]) + C.DAY, dt.timezone.utc).strftime("%Y-%m-%d")
-            lines += O.log_lines(day, {cid: (o, tiles)})
-            logged[cid] = int(o["as_of"])
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "a", encoding="utf-8") as fh:
-            for ln in lines:
-                fh.write(json.dumps(ln, separators=(",", ":")) + "\n")
-    today = _today(now)
-    if not fresh and state.get("live_day") == today and isinstance(state.get("live_record"), dict):
-        return state["live_record"]                     # nothing logged and no day passed since the last grading
+#: Grading the outlook log reads every line of it: once at the first run of each UTC day, then at most once an hour
+#: while lines are being added. The coins' closes come in one fetch at a time over the morning, and grading on each
+#: (about 70 runs a day) cost a second a run on a year of log (16 December 2026, measured: reading it 0.62 s,
+#: grading 0.47 s).
+LIVE_EVERY_S = 3600
+#: What is read of the log's end before appending: the lines a stopped run or a second build may have appended
+#: already are the last ones. A day's lines are about 65 KB (250 coins), so this holds the last two weeks.
+LOG_TAIL = 1 << 20
+
+
+def _read_tail(path: Path, size: int = LOG_TAIL) -> list:
+    """The lines within the log's last `size` bytes. One byte more is read, and what comes before its first newline
+    left out: a line cut by the stretch, or nothing when the stretch starts on a line."""
+    try:
+        with open(path, "rb") as fh:
+            end = fh.seek(0, os.SEEK_END)
+            start = max(0, end - size - 1)
+            fh.seek(start)
+            raw = fh.read()
+    except OSError:
+        return []
+    out = []
+    for b in raw.split(b"\n")[1 if start else 0:]:
+        try:
+            out.append(json.loads(b))
+        except ValueError:
+            continue                                     # a line cut short by a crash, or the empty end
+    return out
+
+
+def _read_log(path: Path) -> list:
     log = []
     try:
         with open(path, encoding="utf-8") as fh:
@@ -544,11 +616,76 @@ def log_and_grade(parts: dict, stores: dict, now: float, state: dict) -> dict:
                     continue                             # a line cut short by a crash: the rest still count
     except OSError:
         pass
-    closes = {cid: {int(r[0]) // C.DAY: r[4] for r in complete(s.get("rows") or [], now)}
-              for cid, s in stores.items()}
-    live = O.live_record(log, closes)
-    live["logged"] = len(log)
-    state["live_day"], state["live_record"] = today, live
+    return log
+
+
+def log_and_grade(parts: dict, stores: dict, now: float, state: dict) -> dict:
+    """Log each coin's outlook once per candle it read (data/crypto/outlook_log.jsonl, append-only), and grade the
+    whole log against the closes held (when: the last paragraph): the outlook's live record, from the day the log
+    began.
+
+    ONCE PER COIN AND CANDLE, WHATEVER STOPS A RUN (16 December 2026): `logged_t` reaches state.json only at the end
+    of the run, after the append. A run stopped in between (the launcher's 280-second limit, a feed that throws
+    later in the run) or a second build alongside (`launch.py --crypto`) found the same outlooks fresh and logged
+    them again, and the live record counted those days twice. An outlook already in the log is not appended again,
+    and the grading reads one line per coin and candle — the first, what was said first.
+
+    Graded at the first run of each UTC day, and then at most once an hour (LIVE_EVERY_S) while lines are being
+    added; a line appended in between is counted at once. A line appended today cannot be graded today anyway: its
+    horizons end a day on at the soonest."""
+    path = STATE_DIR / "outlook_log.jsonl"
+    logged = state.setdefault("logged_t", {})
+    fresh = {}
+    for cid, part in parts.items():
+        o = part.get("outlook")
+        if o and int(o["as_of"]) > int(logged.get(cid) or 0):
+            fresh[cid] = (o, (part.get("report") or {}).get("horizons") or [])
+    today = _today(now)
+    lines = []
+    if fresh:
+        held = {(ln.get("c"), ln.get("t")) for ln in _read_tail(path)}
+        for cid, (o, tiles) in fresh.items():
+            day = dt.datetime.fromtimestamp(int(o["as_of"]) + C.DAY, dt.timezone.utc).strftime("%Y-%m-%d")
+            lines += [ln for ln in O.log_lines(day, {cid: (o, tiles)}) if (ln["c"], ln["t"]) not in held]
+            logged[cid] = int(o["as_of"])
+        if lines:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            cut = False
+            try:
+                with open(path, "rb") as fh:
+                    fh.seek(-1, os.SEEK_END)
+                    cut = fh.read(1) != b"\n"
+            except OSError:
+                pass                                     # no log yet, or an empty one
+            with open(path, "a", encoding="utf-8") as fh:
+                if cut:
+                    # A line cut short by a crash: end it, so it stays a line of its own that the reading skips. Run
+                    # on after it, the first line appended here would be lost with it, and logged as written.
+                    fh.write("\n")
+                for ln in lines:
+                    fh.write(json.dumps(ln, separators=(",", ":")) + "\n")
+    kept = state.get("live_record")
+    if isinstance(kept, dict) and state.get("live_day") == today:
+        if fresh:
+            # Graded within the hour: a line appended now, or one a run stopped before saving its state had
+            # appended (found in the log, so not appended or counted again here).
+            state["live_dirty"] = True
+        if lines:
+            kept["logged"] = int(kept.get("logged") or 0) + len(lines)
+        if not state.get("live_dirty") or now - float(state.get("live_at") or 0) < LIVE_EVERY_S:
+            return kept                                 # nothing new to grade, or graded within the hour
+    log = _read_log(path)
+    once, seen = [], set()
+    for ln in log:
+        key = (ln.get("c"), ln.get("t"))
+        if key not in seen:
+            seen.add(key)
+            once.append(ln)
+    closes = {cid: {int(r[0]) // C.DAY: r[4] for r in closed(s, now)} for cid, s in stores.items()}
+    live = O.live_record(once, closes)
+    live["logged"] = len(once)
+    state["live_day"], state["live_at"], state["live_record"] = today, now, live
+    state.pop("live_dirty", None)
     return live
 
 
@@ -832,6 +969,9 @@ def coin_file(c: dict, store: dict | None, now: float, part: dict | None = None)
         "spark7": c.get("spark") or [], "spark_end": c.get("updated") or int(now),
         "tech": (part or {}).get("tech"), "cycle": (part or {}).get("cycle"), "risk": (part or {}).get("risk"),
         "mood": (part or {}).get("mood"),
+        # When the candles were fetched: a day counts for the board once they were fetched after it ended (closed()),
+        # so the page knows whether a part is a run away or waits for the coin's next fetch.
+        "fetched": int(min(now, float((store or {}).get("at") or now))),
         "updated": int(now),
     }
 
@@ -898,7 +1038,7 @@ def build(now: float | None = None, list_rows=None, side=None, fetch_cb=None, fe
     prices = {c["sym"]: c["price"] for c in coins if c.get("price")}
     kinds, reads = {}, {}
     for c in coins:
-        rows = complete((stores.get(c["id"]) or {}).get("rows") or [], now)
+        rows = closed(stores.get(c["id"]), now)
         kinds[c["id"]] = R.kind_of(c["sym"], c["name"], c.get("price"), prices, rows[-READ_DAYS:] or None)
         if kinds[c["id"]] == "coin" and rows:
             r = R.read(rows[-READ_DAYS:])

@@ -282,12 +282,18 @@ const CX = {
   interval: "D", log: false, deep: null, deepFailed: 0, index: null,
   // The chart's quote: dollars, or Bitcoin (the pair the charting sites call ETH/BTC).
   quote: "USD",
+  // Days picked by the reader at ALL: kept as they are, where ALL otherwise opens the weekly history (cxFitAll).
+  daysAtAll: false,
+  allWeeks: false,
   // The sectors table under the heatmap: the column it is sorted by (largest first).
   secSort: "chg_24h",
   // The buy-over-time calculator: dollars a buy, days between buys, days back to start.
   dca: { amt: 100, every: 7, span: 365 },
   // Wallets: each address's answer (in memory only), the form's draft and its last sentence.
   wal: {}, walDraft: "", walSay: "",
+  // The watchlist and the holdings as last saved, when the browser refused to keep them (storage off, or full): held
+  // for the visit here, where they used to vanish at the next redraw.
+  mem: { watch: null, hold: null },
 };
 
 /* The members' half (cryptoreads.json, paid whole): every coin's read, the outlook and the day's report. Fetched when
@@ -325,6 +331,7 @@ async function cxLoadIndex() {
 }
 
 function cxWatch() {
+  if (CX.mem.watch) return new Set(CX.mem.watch);
   try { return new Set(JSON.parse(localStorage.getItem(CX_WATCH_KEY) || "[]")); } catch (e) { return new Set(); }
 }
 
@@ -333,6 +340,7 @@ function cxWatch() {
 const CX_HOLD_KEY = "qb_cx_holdings";
 
 function cxHoldings() {
+  if (CX.mem.hold) return Object.assign({}, CX.mem.hold);
   try {
     const h = JSON.parse(localStorage.getItem(CX_HOLD_KEY) || "{}");
     return h && typeof h === "object" && !Array.isArray(h) ? h : {};
@@ -343,7 +351,7 @@ function cxSetHolding(id, amt, cost) {
   const h = cxHoldings();
   if (amt > 0 && Number.isFinite(amt)) h[id] = { amt, cost: cost > 0 && Number.isFinite(cost) ? cost : null };
   else Reflect.deleteProperty(h, id);
-  try { localStorage.setItem(CX_HOLD_KEY, JSON.stringify(h)); } catch (e) { /* private mode: held this visit only */ }
+  try { localStorage.setItem(CX_HOLD_KEY, JSON.stringify(h)); CX.mem.hold = null; } catch (e) { CX.mem.hold = h; }
   return h;
 }
 
@@ -667,7 +675,8 @@ async function cxWalletFromBrowser(host, kind) {
 function cxToggleWatch(id) {
   const w = cxWatch();
   if (w.has(id)) w.delete(id); else w.add(id);
-  try { localStorage.setItem(CX_WATCH_KEY, JSON.stringify([...w].slice(0, 200))); } catch (e) {}
+  const list = [...w].slice(0, 200);
+  try { localStorage.setItem(CX_WATCH_KEY, JSON.stringify(list)); CX.mem.watch = null; } catch (e) { CX.mem.watch = list; }
   return w.has(id);
 }
 
@@ -863,7 +872,7 @@ function cxRows(d) {
     const by = new Map(rows.map((c) => [c.id, c]));
     rows = (d.trending || []).map((t) => by.get(t.id) || Object.assign({ kind: "coin", spark: [], trendingOnly: true }, t));
   }
-  if (q) rows = rows.filter((c) => (c.name || "").toLowerCase().includes(q) || (c.sym || "").toLowerCase().startsWith(q));
+  if (q) { const words = cxAskable(q); rows = rows.filter((c) => cxMatches(c, q, words)); }
   if (CX.tab !== "trending") rows = cxScreen(rows);
   if (CX.tab === "all" || CX.tab === "watch") {
     const { key, dir } = CX.sort;
@@ -1115,6 +1124,17 @@ function cxCompareStatsHTML(res) {
     ${pairs ? `<p class="cx-note">How closely their ${res.step === 7 ? "weekly" : "daily"} moves went together (1 in step, 0 no tie): ${pairs}</p>` : ""}`;
 }
 
+/* One resize listener for the page's charts — a coin's, the heatmap, Compare — set up by whichever is drawn first, so
+   turning a phone or resizing a window redraws each at its new width (Compare's was left out: clipped or narrow until
+   a control was tapped). */
+function cxWatchResize() {
+  if (CX._resize) return;
+  CX._resize = true;
+  window.addEventListener("resize", () => {
+    for (const ch of [CX.chart, CX.heat, CX.cmpChart]) { if (ch) { try { ch.resize(); } catch (e) {} } }
+  });
+}
+
 async function cxDrawCompare(table, d) {
   const box = table.querySelector("[data-cx-cmp-box]"), statsBox = table.querySelector("[data-cx-cmp-stats]");
   if (!box) return;
@@ -1148,6 +1168,7 @@ async function cxDrawCompare(table, d) {
   box.innerHTML = "";
   box.style.height = `${window.innerWidth < 640 ? 260 : 340}px`;
   CX.cmpChart = ec.init(box, null, { renderer: "canvas" });
+  cxWatchResize();
   const mute = tok("--text-mute", "#8a8375"), grid = tok("--border", "#252321");
   CX.cmpChart.setOption({
     animation: false,
@@ -1161,9 +1182,10 @@ async function cxDrawCompare(table, d) {
       splitLine: { lineStyle: { color: grid } }, axisLabel: { color: mute, formatter: (v) => Number(v.toPrecision(3)).toLocaleString("en-US") } }
       : { type: "value", scale: true, position: "right", splitLine: { lineStyle: { color: grid } }, axisLabel: { color: mute } },
     dataZoom: [{ type: "inside", minValueSpan: 7 * 86400 * 1000 * 4 }],
+    // Each line in its slot's colour, as the pickers' dots and the table's: a slot set to None leaves a gap, not a shift.
     series: res.lines.map((l) => ({ type: "line", name: l.name, showSymbol: false, data: l.pts.map(([t, v]) => [t * 1000, v]),
-      lineStyle: { width: 1.8, color: CX_CMP_COLORS[Math.max(0, ids.indexOf(l.id))] },
-      itemStyle: { color: CX_CMP_COLORS[Math.max(0, ids.indexOf(l.id))] } })),
+      lineStyle: { width: 1.8, color: CX_CMP_COLORS[Math.max(0, CX.cmp.indexOf(l.id))] },
+      itemStyle: { color: CX_CMP_COLORS[Math.max(0, CX.cmp.indexOf(l.id))] } })),
   });
 }
 
@@ -1218,12 +1240,15 @@ function cxMoreCoinsHTML(rows) {
   }
   const shown = new Set(rows.map((c) => c.id));
   const listed = new Set(((CX.board && CX.board.coins) || []).map((c) => c.id));
-  const hits = CX.index.rows.filter((c) => !shown.has(c.id) && !listed.has(c.id)
-    && ((c.name || "").toLowerCase().includes(q) || (c.sym || "").toLowerCase().startsWith(q))).slice(0, 20);
-  // Past the index, CoinGecko's own search (members'): every coin it lists, asked once the typing pauses.
+  const words = cxAskable(q);
+  const hits = CX.index.rows.filter((c) => !shown.has(c.id) && !listed.has(c.id) && cxMatches(c, q, words)).slice(0, 20);
+  // Past the index, CoinGecko's own search (members'): every coin it lists, asked once the typing pauses — for the
+  // words it can take (cxAskable), and only then said to be searching: a "$" or a bracket used to leave "Searching
+  // CoinGecko…" up for good, the lookup having quietly declined to ask.
   const member = !(CX.board && CX.board.locked && CX.board.locked.reads);
-  const remote = CX.remote && CX.remote.q === q ? CX.remote.got : null;
-  if (member && !remote && hits.length < 8) cxRemoteSearch(q);
+  const ask = words;
+  const remote = ask && CX.remote && CX.remote.q === ask ? CX.remote.got : null;
+  if (member && ask && !remote && hits.length < 8) cxRemoteSearch(ask);
   const seen = new Set([...shown, ...listed, ...hits.map((c) => c.id)]);
   const far = remote && remote.data ? (remote.data.coins || []).filter((c) => !seen.has(c.id)).slice(0, 15) : [];
   const row = (c, img, sub, right) => `<li><a class="cx-prow" href="#crypto/${encodeURIComponent(c.id)}">
@@ -1235,10 +1260,42 @@ function cxMoreCoinsHTML(rows) {
   const farRows = far.map((c) => row(c, c.img, `${c.rank ? `#${c.rank} · ` : ""}${cxEsc(c.sym)} · on CoinGecko`, "")).join("");
   const note = !member ? `<p class="cx-note">Members can look up any coin CoinGecko lists, past the top 2,500.</p>`
     : remote && remote.busy ? `<p class="cx-note">CoinGecko lookups are at their limit for this minute; try again shortly.</p>`
-    : !remote && hits.length < 8 ? `<p class="cx-note">Searching CoinGecko…</p>` : "";
+    : ask && !remote && hits.length < 8 ? `<p class="cx-note">Searching CoinGecko…</p>` : "";
   if (!near && !farRows && !note) return "";
   return `<div class="card cx-more-coins"><h3 class="cx-h3">More coins matching “${cxEsc(CX.q.trim())}”</h3>
     ${near || farRows ? `<ul class="cx-plist cx-plist-all">${near}${farRows}</ul>` : ""}${note}</div>`;
+}
+
+/* What CoinGecko's search is asked for a typed search: letters, digits, spaces, dots and dashes, 2 to 40 of them (the
+   server's own rule, engine/cryptolookup Q_RE), so "$pepe" asks for "pepe" and "pepe (sol)" for "pepe sol"; "" when
+   nothing it can take is left (a name in another script). */
+function cxAskable(typed) {
+  const f = cxFold(typed);
+  // A letter the search cannot take (another script, or one with no plain form in cxFold): what is left would be a
+  // fragment of the name ("Đồng", before its "đ" read "d", asked for "ong", and every "Kong" and "Long" answered it),
+  // so nothing is asked.
+  if (/[^\P{L}a-z]/u.test(f)) return "";
+  const q = f.replace(/[’']/g, "").replace(/[^a-z0-9 .\-]+/g, " ").replace(/\s+/g, " ").trim();
+  return q.length >= 2 && q.length <= 40 ? q : "";
+}
+
+/* Lower case with the accents taken off ("Pokémon" reads "pokemon"), and the letters that carry no accent to take
+   off read as their plain ones ("Đồng" reads "dong", "Øre" "ore"), so a search and a name meet halfway. */
+const CX_PLAIN = { "đ": "d", "ð": "d", "ø": "o", "ł": "l", "ß": "ss", "æ": "ae", "œ": "oe", "ı": "i", "þ": "th",
+  "ħ": "h", "ŧ": "t" };
+function cxFold(s) {
+  return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[đðøłßæœıþħŧ]/g, (ch) => CX_PLAIN[ch]);
+}
+
+/* Whether a coin answers a search: its name anywhere, or its ticker from its start ("eth" finds Ethereum, not every
+   ticker with "eth" inside it), on the text as typed or on the words CoinGecko is asked for (cxAskable) — so "$pepe"
+   finds Pepe on the list as well as past it, where CoinGecko's own answer leaves the list's coins out. */
+function cxMatches(c, q, words) {
+  // Both sides folded: a name typed as listed ("Pokémon (SOL)", "비트코인") meets the listed name folded the same way.
+  const name = cxFold(c.name), sym = cxFold(c.sym), f = cxFold(q);
+  if (f && (name.includes(f) || sym.startsWith(f))) return true;
+  return !!words && words !== f && (name.includes(words) || sym.startsWith(words));
 }
 
 /* CoinGecko's search for the typed words, once the typing has paused; the list redraws when it answers. */
@@ -1248,7 +1305,7 @@ function cxRemoteSearch(q) {
   CX.remoteTimer = setTimeout(async () => {
     const got = await cxLookup(`/api/crypto/search?q=${encodeURIComponent(q)}`);
     CX.remote = { q, got };
-    if (CX.q.trim().toLowerCase() === q) cxRedrawList();
+    if (cxAskable(CX.q) === q) cxRedrawList();
   }, 450);
 }
 
@@ -1315,6 +1372,9 @@ function cxSectorsHTML(d) {
 
 function cxRedrawList() {
   if (typeof document === "undefined" || !document) return;      // a node harness drawing the page's pieces
+  // A panel tab (the heatmap, Compare…) draws its own chart in the same box and shows no search results: a search's
+  // late answer redrawing the list there left an empty box, or Compare stuck on "Loading the coins…".
+  if (CX_PANEL_TABS.includes(CX.tab)) return;
   const table = document.querySelector("#crypto-body [data-cx-table]");
   if (table && CX.board && !state.cryptoCoin) table.innerHTML = cxListHTML(CX.board);
 }
@@ -1396,7 +1456,7 @@ const CX_GUIDE = [
     ["Moving through the history", "Every candle held is on the chart; the span buttons only choose where it opens. Drag the chart, or the bar under it, to go back in time; pinch or scroll to zoom. Days go back two years; ALL opens the weekly candles over the whole history. The line over the chart reads out the candle under your finger or pointer — open, high, low, close, the move from the day before — and each line drawn, in its own colour; the tag on the right edge is the last price."],
     ["Log scale", "Equal steps are equal percentages, so a move from $1 to $2 looks the same as one from $50,000 to $100,000 — the way to read a long history."],
     ["Priced in Bitcoin (In BTC)", "The coin’s close each day divided by Bitcoin’s close that day — the pair traders call ETH/BTC or SOL/BTC. A rising line means the coin beat Bitcoin, a falling one that holding Bitcoin did better, whatever the dollar price did. Drawn as a line, and the indicators read that line."],
-    ["Range ahead (members)", "The daily outlook’s own ranges drawn forward from the last close it read: a day, a week and a month on, the inner band is where half the past days set up like today ended and the outer where nine in ten did, sized to the coin’s own recent swings; the dashed line is the middle. Every day’s ranges are logged and graded as each horizon passes, and the note under the chart says how often they have held."],
+    ["Range ahead (members)", "The daily outlook’s ranges drawn forward from the last close it read: a day, a week and a month on, the inner band is where half of all past days’ moves ended and the outer where nine in ten did — across every coin and every setup, not only days set up like today — sized to this coin’s own recent swings. The dashed line is the typical move, not a lean: the chances say which way history leans. Every day’s ranges are logged and graded as each horizon passes, and the note under the chart says how often they have held."],
     ["Moving averages", "The 50- and 200-day simple averages: the price above a rising 200-day is the textbook uptrend. The Hull average weighs recent days more heavily to follow turns with less lag. The 200-week average is the long anchor (see the long view)."],
     ["Bollinger bands", "The 20-day average with bands two standard deviations either side. Narrow bands — a squeeze — have often come before a big move, in either direction."],
     ["RSI (14)", "Relative Strength Index, 0 to 100: the size of up days against down days over 14 days. Above 70 is stretched up, below 30 stretched down; strong trends can stay stretched for weeks."],
@@ -1755,12 +1815,7 @@ async function cxDrawHeatmap(el, d) {
   el.innerHTML = "";
   el.style.height = `${window.innerWidth < 640 ? 420 : 520}px`;
   CX.heat = ec.init(el, null, { renderer: "canvas" });
-  if (!CX._resize) {
-    CX._resize = true;
-    window.addEventListener("resize", () => {
-      for (const ch of [CX.chart, CX.heat]) { if (ch) { try { ch.resize(); } catch (e) {} } }
-    });
-  }
+  cxWatchResize();
   CX.heat.setOption({
     animation: false,
     tooltip: { confine: true, backgroundColor: tok("--panel-2", "#22201d"), borderColor: tok("--border", "#252321"),
@@ -1988,6 +2043,14 @@ function cxCoinMoodHTML(doc, c, d, still = false) {
   const title = `<h3 class="cx-h3">Fear &amp; Greed <span class="cx-asof">${cxEsc(c.name)}’s own, against its own year${m ? ` · the ${cxDay(m.day)} close` : ""}</span></h3>`;
   if (score == null) {
     if (!doc && c.chart) return `<div class="card cx-cmood">${title}<p class="cx-note">Loading…</p></div>`;
+    // A coin looked up past the list: the site's runs work the index out for the list's coins only, and the lookup
+    // has none — so nothing is coming, however long its history.
+    if (c.offList) return `<div class="card cx-cmood">${title}<p class="cx-note">A coin’s own index is worked out
+      every day for the coins on the list (not dollar coins or wrapped copies), not for a coin looked up past them.</p></div>`;
+    // A file that already holds the months (one written before the index came in, after a deploy) waits for the
+    // site's next run, not for months of candles the coin has had for years.
+    if (doc && (doc.daily || []).length >= 150) return `<div class="card cx-cmood">${title}<p class="cx-note">${cxEsc(c.name)}’s own
+      index comes with the site’s next run (within the hour).</p></div>`;
     return `<div class="card cx-cmood">${title}<p class="cx-note">${cxEsc(c.name)}’s own index waits for about five months
       of its daily candles: each part is judged against the coin’s own history.</p></div>`;
   }
@@ -2264,6 +2327,7 @@ function cxWireMarket(host) {
 
 /* ---------- one coin ---------- */
 function cxCoinHTML(d, c) {
+  cxFitRange(c);                                    // the span carried from the last coin, fitted to this one's chart
   const w = cxWatch();
   const stat = (k, v, tip) => `<div class="cx-kv"${tip ? ` title="${escapeAttr(tip)}"` : ""}><span>${k}</span><b>${v}</b></div>`;
   const supplyOf = (v) => (v == null ? "—" : `${cxBig(v, false)} ${cxEsc(c.sym)}`);
@@ -2469,15 +2533,15 @@ function cxReportHTML(d, c, deep) {
     ${recHTML}
     <p class="cx-note">How to read it: each chance is how often past days set up like today — the same chart signals,
     the market on the same side of its long trend — were followed by a higher price that far ahead, across every coin
-    the site holds; the ranges are where those moves landed, sized to this coin’s own recent swings. A summary of
-    history, not advice.</p>
+    the site holds. The ranges are where all past days’ moves landed, whatever the setup, sized to this coin’s own
+    recent swings: they say how far, the chances which way. A summary of history, not advice.</p>
   </div>`;
 }
 
 /* One horizon's tile: the words (a lean only where earned), a bar of the chance against the usual, the ranges. */
 function cxHorizonHTML(t) {
   const tone = t.lean === "up" ? "up" : t.lean === "down" ? "down" : "flat";
-  const range = t.lo50 != null ? `<div class="cx-hz-r" title="Half of the past days like today ended inside this range"><span>50% range</span><b>${cxUsdR(t.lo50)} – ${cxUsdR(t.hi50)}</b></div>
+  const range = t.lo50 != null ? `<div class="cx-hz-r" title="Half of all past days’ moves, sized to this coin’s swings, ended inside this range"><span>50% range</span><b>${cxUsdR(t.lo50)} – ${cxUsdR(t.hi50)}</b></div>
     <div class="cx-hz-r" title="Nine in ten ended inside this one"><span>90% range</span><b>${cxUsdR(t.lo90)} – ${cxUsdR(t.hi90)}</b></div>` : "";
   const foot = t.h === "365" ? `${t.years || 0} year${t.years === 1 ? "" : "s"} of history behind it`
     : `${(t.n || 0).toLocaleString("en-US")} past days like today`;
@@ -2529,7 +2593,14 @@ function cxTechHTML(doc, c) {
   if (c.kind !== "coin") return "";
   if (!doc) return `<div class="card cx-tech"><h3 class="cx-h3">Technicals</h3><p class="cx-note">Loading the indicator board…</p></div>`;
   const t = doc.tech;
-  if (!t) return `<div class="card cx-tech"><h3 class="cx-h3">Technicals</h3><p class="cx-note">The indicator board waits for 30 days of ${cxEsc(c.name)}’s daily candles.</p></div>`;
+  // The board reads the days that are over as the coin's candles know them: today's candle is in the file but not in
+  // its count, and nor is yesterday's until the candles were fetched after midnight (twelve hours, for a coin drawn
+  // from CoinGecko). A file from before the fetch time was kept is read by the clock.
+  const asOf = Math.min(Date.now() / 1000, doc.fetched || Infinity);
+  const over = (doc.daily || []).filter((r) => r[0] < Math.floor(asOf / 86400) * 86400).length;
+  if (!t) return `<div class="card cx-tech"><h3 class="cx-h3">Technicals</h3><p class="cx-note">${over >= 30
+    ? `${cxEsc(c.name)}’s indicator board comes with the site’s next run (within the hour).`
+    : `The indicator board waits for 30 days of ${cxEsc(c.name)}’s daily candles.`}</p></div>`;
   const grp = (g, name) => (g && g.label ? `<div class="cx-tech-g"><span class="cx-tech-gn">${name}</span>${cxTechChip(g.label)}
     <span class="cx-tech-n"><span class="cx-down">${g.bear} bearish</span> · ${g.neutral} neutral · <span class="cx-up">${g.bull} bullish</span></span></div>` : "");
   const table = (rows) => `<table class="cx-tech-t"><tbody>${(rows || []).map((r) => `<tr><th scope="row">${cxEsc(r.name)}</th>
@@ -2753,11 +2824,44 @@ function cxAboutHTML(c) {
     ${links ? `<div class="cx-about-links">${links}</div>` : ""}</div>`;
 }
 
+/* The price a coin's chart is drawn in: Bitcoin only where the coin can be priced in it — the switch is sticky across
+   coins, and Bitcoin's own page, a dollar coin's or a wrapped coin's has no switch to undo it with. */
+function cxQuoteOf(c) {
+  return CX.quote === "BTC" && cxCanBtc(c) ? "BTC" : "USD";
+}
+
+/* The spans the chart offers for the candles and the price shown. */
+function cxRangesFor(c) {
+  return CX.interval === "W" ? ["1Y", "2Y", "4Y", "ALL"]
+    : cxQuoteOf(c) === "BTC" ? ["1M", "3M", "1Y", "ALL"] : ["1D", "1W", "1M", "3M", "1Y", "2Y", "ALL"];
+}
+
+/* ALL is the whole history: on days it opens the weekly candles where they reach further back (cxIntervalFor). A
+   span tapped, carried to another coin, or the price switched under it, asks again once the coin's file is in —
+   unless the reader picked Days at ALL themselves. Weeks that ALL chose (not the reader) are asked again from days,
+   so they go back to days where weeks reach no further or the chart is in Bitcoin: In BTC switched off and on at
+   ALL, or Bitcoin's page between two coins in BTC, used to leave a coin in BTC, or a coin of a few days, on weeks. */
+function cxFitAll(c) {
+  if (CX.range === "ALL" && !CX.daysAtAll) {
+    const from = CX.allWeeks ? "D" : CX.interval;
+    const to = cxIntervalFor("ALL", from, cxQuoteOf(c), CX.file[c.id] && CX.file[c.id].doc);
+    CX.allWeeks = from === "D" && to === "W";
+    CX.interval = to;
+  }
+}
+
+/* A span the chart does not offer now moves to the candles' usual one, so one span is always lit and the chart shows
+   it: In BTC turned on at 2Y on weekly candles keeps 2Y (weeks offer it), Days after Weeks at 2Y in Bitcoin goes to
+   3M, and a 1D picked on Bitcoin's own page does not carry an hourly dollar line onto the next coin's chart in BTC. */
+function cxFitRange(c) {
+  if (!cxRangesFor(c).includes(CX.range)) CX.range = CX.interval === "W" ? "2Y" : "3M";
+}
+
 /* The chart's controls: the candles (days or weeks), the scale, the span, and the indicators each interval offers. */
 function cxChartBarHTML(c) {
   const weekly = CX.interval === "W";
-  const inBtc = CX.quote === "BTC" && cxCanBtc(c);
-  const ranges = weekly ? ["1Y", "2Y", "4Y", "ALL"] : inBtc ? ["1M", "3M", "1Y", "ALL"] : ["1D", "1W", "1M", "3M", "1Y", "2Y", "ALL"];
+  const inBtc = cxQuoteOf(c) === "BTC";
+  const ranges = cxRangesFor(c);
   const inds = weekly
     ? [["ma", "MA 20·50·200 weeks"], ["hma", "Hull 9"], ["band", "Bull band"], ["bb", "Bollinger"], ["vol", "Volume"], ["rsi", "RSI"], ["macd", "MACD"]]
     : [["ma", "MA 20·50·200"], ["hma", "Hull 9"], ["w200", "200-week MA"], ["bb", "Bollinger"], ["vol", "Volume"], ["rsi", "RSI"], ["macd", "MACD"]]
@@ -2804,14 +2908,16 @@ function cxWireCoin(host, d, c) {
     if (!b) return;
     if (b.dataset.cxInterval) {
       CX.interval = b.dataset.cxInterval;
-      const ok = CX.interval === "W" ? ["1Y", "2Y", "4Y", "ALL"] : ["1D", "1W", "1M", "3M", "1Y", "2Y", "ALL"];
-      if (!ok.includes(CX.range)) CX.range = CX.interval === "W" ? "2Y" : "3M";
+      cxFitRange(c);
+      CX.daysAtAll = CX.interval === "D" && CX.range === "ALL";
+      CX.allWeeks = false;                         // the reader's own candles, kept at ALL
       CX.win = null;
     } else if (b.dataset.cxLog) {
       CX.log = !CX.log;
     } else if (b.dataset.cxQuote) {
       CX.quote = CX.quote === "BTC" ? "USD" : "BTC";
-      if (CX.quote === "BTC" && (CX.range === "1D" || CX.range === "1W" || CX.range === "2Y")) CX.range = "3M";
+      cxFitRange(c);
+      cxFitAll(c);
       CX.win = null;
       bar.innerHTML = cxChartBarHTML(c);
       (CX.quote === "BTC" ? cxEnsureFile("bitcoin") : Promise.resolve()).then(() => cxDraw(host, c));
@@ -2819,7 +2925,8 @@ function cxWireCoin(host, d, c) {
     } else if (b.dataset.cxRange) {
       CX.range = b.dataset.cxRange;
       CX.win = null;
-      CX.interval = cxIntervalFor(CX.range, CX.interval, CX.quote, CX.file[c.id] && CX.file[c.id].doc);
+      CX.daysAtAll = false;
+      cxFitAll(c);
     } else if (b.dataset.cxInd) {
       CX.ind[b.dataset.cxInd] = !CX.ind[b.dataset.cxInd];
     } else {
@@ -2909,6 +3016,7 @@ async function cxLoadCoin(host, c) {
   fill("[data-cx-cycle]", cxCycleHTML(doc, c));
   fill("[data-cx-moves]", cxMovesHTML(doc, c));
   fill("[data-cx-dca]", cxDcaHTML(doc, c));
+  cxFitAll(c);                                      // ALL carried from another coin: this coin's candles
   fill("[data-cx-chart-bar]", cxChartBarHTML(c));
   cxSyncJump(host);
   cxDraw(host, c);
@@ -3007,8 +3115,9 @@ const CX_PANE_STEP = 82;
 const CX_PANE_GAP = 12;
 const CX_YEARS_PAST = 210;
 
-/* THE RANGE AHEAD (members): the daily outlook's own ranges a day, a week and a month on — half the past days set up
-   like today ended inside the inner band, nine in ten inside the outer — drawn forward from the close it read. Between
+/* THE RANGE AHEAD (members): the daily outlook's ranges a day, a week and a month on — half of all past days' moves
+   (every coin, any setup: engine/cryptooutlook keeps one shape, not one per setup) ended inside the inner band, nine
+   in ten inside the outer, sized to the coin's own recent swings — drawn forward from the close it read. Between
    the horizons each bound runs straight in log price. [[t, lo90, lo50, mid, hi50, hi90]] a day from the close read
    (day 0, every bound at that close) to the furthest horizon with a range; null without two horizons to draw. */
 function cxAhead(o) {
@@ -3086,9 +3195,9 @@ async function cxDraw(host, c) {
     const held = ["7", "30"].map((h) => lr[h] && lr[h].held50 != null && lr[h].held90 != null
       ? `${h === "7" ? "a week" : "a month"} on, ${Math.round(lr[h].held50 * 100)}% and ${Math.round(lr[h].held90 * 100)}% over ${lr[h].n.toLocaleString("en-US")} graded`
       : "").filter(Boolean);
-    note.innerHTML += ` The shaded cone is the daily outlook’s range ahead, a day, a week and a month on: half the past days
-      set up like today ended inside the inner band, nine in ten inside the outer (the dashed line is the middle). The live
-      record grades it as each horizon passes${held.length ? ` — held so far: ${held.join("; ")}` : " — too few graded yet to say how it holds"}.`;
+    note.innerHTML += ` The shaded cone is the daily outlook’s range ahead, a day, a week and a month on: half of all past
+      days’ moves — every coin, any setup, sized to this coin’s recent swings — ended inside the inner band, nine in ten
+      inside the outer (the dashed line is the typical move, not a lean). The live record grades it as each horizon passes${held.length ? ` — held so far: ${held.join("; ")}` : " — too few graded yet to say how it holds"}.`;
   }
   const ec = typeof loadECharts === "function" ? await loadECharts() : null;
   if (!ec) { box.innerHTML = cxSvgChart(s); return; }
@@ -3131,12 +3240,7 @@ async function cxDraw(host, c) {
       if ((CX.winDays > CX_YEARS_PAST) !== wide) CX.chart.setOption({ xAxis: axis.length ? CX.chart.getOption().xAxis.map(() => ({})) : [] });
     });
   }
-  if (!CX._resize) {
-    CX._resize = true;
-    window.addEventListener("resize", () => {
-      for (const ch of [CX.chart, CX.heat]) { if (ch) { try { ch.resize(); } catch (e) {} } }
-    });
-  }
+  cxWatchResize();
 }
 
 /* The chart's option. The price pane is first and widest; volume, RSI and MACD each take a short pane under it, in
@@ -3343,7 +3447,10 @@ function cxOption(ec, s, H = 420) {
   panes.forEach((p, i) => {
     if (p === "vol") {
       series.push({ type: "bar", name: "Volume", xAxisIndex: i, yAxisIndex: i,
-        data: sl(s.daily).map((r, j) => ({ value: r[5], itemStyle: { color: (r[1] != null ? r[4] >= r[1] : j === 0 || r[4] >= s.daily[from + j - 1][4]) ? up + "99" : down + "99" } })) });
+        // Coloured by the day's own open and close; a close-only line — CoinGecko's closes, or a coin priced in Bitcoin,
+        // whose ratio rows carry the close in every place — by its close against the day before.
+        data: sl(s.daily).map((r, j) => ({ value: r[5], itemStyle: { color: (r[1] != null && !s.inBtc ? r[4] >= r[1]
+          : from + j === 0 || r[4] >= s.daily[from + j - 1][4]) ? up + "99" : down + "99" } })) });
     } else if (p === "rsi") {
       series.push({ type: "line", name: "RSI 14", xAxisIndex: i, yAxisIndex: i, data: sl(cxRsi(cl, 14)), showSymbol: false,
         lineStyle: { width: 1.3, color: "#e0b14a" },

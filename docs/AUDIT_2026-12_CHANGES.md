@@ -1590,3 +1590,115 @@ Two of the review's findings on the page itself, fixed in the same push:
 Still open from that review: one member can still spend the lookup budget with searches that are all different, and
 nothing caps the lookups' CoinGecko calls a day. Both need a member's own account to do, and are noted for the crypto
 work that comes next.
+
+### 16 December, later in the morning: the review's other fourteen, on the crypto page
+
+The same review left fourteen findings that had not been checked against the code. Two agents checked them: thirteen
+held as written, and one held in part. All fourteen are fixed here, each with a test that fails on the code before it.
+
+What the reports are worked out from (crypto_build.py, engine/cryptooutlook.py):
+
+* **The day's close.** A coin's candles are fetched every hour (Coinbase) or every twelve (CoinGecko), a few coins a
+  run, and the first run after midnight took the candle as it stood at the last fetch as the day's close: most coins'
+  board, outlook and report for the day, and the day's line in the live log, read a price from before the day ended,
+  and were not worked out again that day. Each coin's candles now carry the time they were fetched, and a day counts
+  as closed for a coin only once its candles were fetched after the day ended. Until then its report stays on the day
+  before, and says so by its date. A coin whose close lands before Bitcoin's waits for Bitcoin's, by a day at most,
+  because its outlook reads the market's trend that day. A Coinbase coin moves on within the hour after midnight; a
+  CoinGecko-only coin within twelve hours. (The review also suggested fetching CoinGecko-only coins first after
+  midnight; that spends CoinGecko calls, which have no daily cap yet, so it waits for that cap.)
+* **The live log.** The day's outlooks were written to the log before the run saved that it had written them, at the
+  end of the run. A run stopped in between (the launcher stops a build at 280 seconds) or a second build alongside
+  wrote them again, and the live record counted those days twice. An outlook already in the log is not written again,
+  and the grading reads one line per coin and day.
+* **The outlook's record** ("How this outlook has done"). It predicted each year from every day that started before
+  it, whenever that day's horizon ended: the year ahead was scored with the whole year before, every day of which
+  closes inside the year being scored, and the month with the last 30 days before. The page says each year was
+  predicted from the years before it only, and now it is. On the test's trending synthetic market the year ahead's
+  "right" falls from 58.9% to 49.4% and its first scored year moves a year later; the month and the week barely move.
+* **The ranges** (the 50% and 90% bands, and the cone on the chart). They come from one shape of every past day's
+  move, across every coin and any setup, sized by the coin's own recent swings, so every setup gets the same band.
+  The page said they were where days set up like today ended. The words now say what they are, and that the dashed
+  line is the typical move, not a lean. A shape for each setup is a model change to measure before it ships, and
+  is noted here for the crypto work that comes next.
+
+What a reader sees on the page (web/js/crypto.js, web/css/crypto.css):
+
+* A section with nothing in it hid its jump chip in the code, but the site's chip style drew it anyway ("Long view",
+  "How it moves", "Buy over time" on a young coin or while a file loads). It is hidden now.
+* A search's late answer redrew the list into the heatmap's or Compare's box when the reader had moved to one of them,
+  leaving a blank box or Compare stuck on "Loading the coins…". Those tabs are left alone.
+* Priced in Bitcoin, every volume bar was green (a ratio has no open of its own). The bars are coloured by the close
+  against the day before.
+* The chart's spans followed the In BTC switch rather than the price drawn: after In BTC on any coin, ALL on Bitcoin's
+  page kept two years of daily candles, In BTC at 2Y on weekly candles lit no span, and a 1D picked on Bitcoin's page
+  carried onto the next coin in Bitcoin. The spans now follow the price the chart is drawn in.
+* Compare drew a line in the colour of the slot before it when a slot was set to None. Each line takes its slot's
+  colour, as the dots and the table do.
+* Compare's chart did not follow the window when a phone turned or a window was resized. It does.
+* A member's search with a "$", brackets, an apostrophe, an accent or another script said "Searching CoinGecko…" for
+  good, because the lookup declined to ask. The search is cleaned to what CoinGecko takes ("$pepe" asks for "pepe"),
+  and a search that leaves nothing to ask promises nothing.
+* Where the browser refuses to save (cookies off, or storage full), a holding vanished on Save and a star went dark
+  again. Both are kept for the visit.
+* After a deploy that adds a part to the coins' files, Bitcoin's page said its indicator board "waits for 30 days of
+  candles". A coin whose file already holds the days now says the part comes with the site's next run.
+
+Before these went live, two agents reviewed the fixes themselves: one the page, one the build and the outlook. Two
+more then reviewed those fixes in the same way. What they found is fixed here too, each with a test that fails on the
+code before it.
+
+On the page:
+
+* **A cashtag hid the listed coin.** "$pepe" asked CoinGecko for "pepe", but the list was still searched for "$pepe"
+  and showed nothing. The list is searched for the cleaned words as well, so "$pepe" finds Pepe on the list.
+* **Accents and other scripts.** "Pokémon" was asked as "pok mon". Accented letters fold to their plain letters, on
+  the list and in the lookup, and so does what is typed: "Pokémon (SOL)", or a name in Hangul or kana, typed the way
+  it is listed, finds it. Letters with no accent to take off read as their plain ones ("Đồng" asks for "dong", not
+  "ong", which every Kong and Long answered). A search in a script the lookup cannot take asks it for nothing, and a
+  lone accent mark finds nothing rather than every coin.
+* **A coin looked up past the list** was promised its own Fear & Greed "with the site's next run". The runs work the
+  index out only for the coins on the list, so it never came. The card now says that, without a count of the list's
+  coins (that count took in the dollar coins and wrapped copies the index is not worked out for).
+* **The board's wait** counted today's unfinished day as one of its 30, so a coin with 29 days that are over was
+  promised its board within the hour. It counts the days that are over, as the coin's candles know them: a day counts
+  once they were fetched after it ended, which for a coin drawn from CoinGecko can be twelve hours after midnight.
+  Each coin's file now says when its candles were fetched.
+* **ALL carried to another coin.** ALL tapped on a coin priced in Bitcoin stays on daily candles. Opening Bitcoin's
+  page next (it has no In BTC switch), or switching In BTC off at ALL, kept two years of daily candles under a lit
+  ALL. ALL now asks for its candles again (the weekly history, where that reaches further), unless the reader picked
+  Days at ALL. Weeks that ALL chose (not the reader) go back to days where they should: In BTC switched off and on
+  again at ALL, Bitcoin's page between two coins in BTC, and a coin a few weeks old opened after Bitcoin's page used
+  to stay on weekly candles.
+
+In the build and the outlook:
+
+* **The day's records and the list's momentum.** The day's-close fix above covered each coin's daily parts and the
+  live log, but not the records worked out at the first run after midnight and kept all day: the read's record, the
+  outlook's tables, the coins' own Fear & Greed record, momentum's record and the list's momentum ranking. Nor did it
+  cover the market read (Bitcoin against its 200-day average, the altcoin season index). They still took each coin's
+  last price before midnight as the day's close, up to twelve hours early for a CoinGecko coin: in the review's run,
+  one such coin's three weeks read -3.37% on the list at noon, where the real figure was -1.03%. The records now stop
+  at the day before yesterday, which every coin has closed by then. The list's momentum is ranked every run on each
+  coin's newest closed day, and the market read takes each coin's closed days.
+* **When a coin's candles were taken.** Coinbase answering with no candles stamped the coin's file with the new time.
+  A CoinGecko copy kept from before midnight (a member's lookup keeps one for six hours under the same name) was
+  taken as new. Either way, the coin's day closed on a price from before midnight. An empty answer now leaves the file
+  as it was, and the build asks CoinGecko itself.
+* **A log line cut short by a crash** took the next one with it: the line appended after it joined it, both were
+  skipped, and that coin's outlook for the day was never graded. The cut line is ended first.
+* **Bitcoin's candles stuck for a day or more.** A coin waits a day at most for Bitcoin's close. Past that wait, its
+  day was worked out with no outlook, and not worked out again when Bitcoin came back. It is now, once Bitcoin's close
+  for that day is in. This covers the coin's newest day only: if Bitcoin's candles are stuck across two midnights or
+  more, the days in between still go without an outlook, as before.
+* **The live record's cost.** Coins now reach the new day one fetch at a time. Every run that logged a line read and
+  graded the whole log again: about 70 runs a day, a second a run on a year of log (reading it 0.62 s, grading it
+  0.47 s, measured). It is graded at the first run of the day, then at most once an hour while lines come in (13 runs
+  in the review's simulation). Appending reads only the log's last megabyte (16 ms). A run stopped after appending
+  and before saving (the 280-second limit) used to leave the count of logged outlooks short until the next day; the
+  next run now has the record graded again within the hour.
+* **An answer from CoinGecko with no prices** left the coin due at every run after, the stalest coin, so it took one
+  of each run's two CoinGecko asks every five minutes. It waits six hours, as Coinbase's empty answer does.
+* **The day's records on the day this goes live.** The records are kept under the day's key, and the new reading did
+  not change that key: the records the old reading worked out that morning would have stood until midnight. The key
+  now names the reading, so the first run after the deploy works them out again.
