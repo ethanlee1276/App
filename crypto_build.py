@@ -63,6 +63,8 @@ TOP = 250
 CANDLE_BUDGET = 25
 #: Older pages of history per run (once per coin, ever: old candles do not change).
 DEEP_BUDGET = 10
+#: A coin whose older page could not be fetched is asked again after this long, not at every run.
+DEEP_RETRY_S = 86400
 #: Bumped when KEEP_DAYS grows, so coins whose history stopped at the old cap carry on back; and to 3 on 16 December
 #: 2026, once: a coin moved to CoinGecko for a day (its market missing from one day's list of markets, or set aside as
 #: another coin's) came back on Coinbase from a single page, its history marked done. Each Coinbase coin asks once
@@ -372,6 +374,11 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
         m = meta.get(c["id"]) or {}
         if m.get("source") != "coinbase" or not m.get("full_page") or m.get("deep_done"):
             continue
+        # A coin whose market has left Coinbase's list has no product to ask with, and a coin whose ask failed waits
+        # DEEP_RETRY_S: either took one of the run's asks at every run (the review of 16 December 2026: a coin off the
+        # list took one for 10.7 hours, about 94 runs, until its first CoinGecko answer).
+        if not m.get("product") or now - float(m.get("deep_failed_at") or 0) < DEEP_RETRY_S:
+            continue
         store = _load(_store_path(c["id"]), {})
         rows = store.get("rows") or []
         if not rows or len(rows) >= KEEP_DAYS:
@@ -384,6 +391,7 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
             older = C.parse_cb_candles(fetch_cb(m["product"], start, end))
         except DataUnavailable as exc:
             cb_errors[c["id"] + " (history)"] = str(exc)[:160]
+            m["deep_failed_at"] = now
             continue
         finally:
             time.sleep(PACE_S if fetch_cb is C.fetch_cb_daily else 0)

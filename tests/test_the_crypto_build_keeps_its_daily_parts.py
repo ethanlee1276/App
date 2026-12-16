@@ -999,6 +999,51 @@ def test_a_coin_back_on_coinbase_on_a_fast_day_is_taken_back():
         assert got["fast"]["source"] == "coinbase" and got["fast"]["rows"] == truth
 
 
+def test_a_coin_whose_history_cannot_be_asked_for_does_not_hold_the_runs_asks():
+    """A run asks for DEEP_BUDGET older pages, coins in the list's order. A coin whose market had left Coinbase's list
+    of markets has no product, and its ask failed before any request; a coin whose ask failed was asked again first
+    at the next run. Either took one of the run's asks at every run, a coin off the list for 10.7 hours (the review of
+    16 December 2026), and ten of them would hold every ask. Neither is asked now until it can be: a coin with no
+    market waits for one, and a failed ask waits DEEP_RETRY_S."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    now = midnight + 10 * 3600
+    page = _rows(300, 0.001, midnight + DAY)
+    names = ("gone", "failing", "ok1", "ok2")
+    asked = []                                                      # the older pages asked for
+
+    def fetch_cb(product, start=None, end=None):
+        if start is not None:
+            asked.append(product)
+        if product is None or product == "FAILING-USD":
+            raise DataUnavailable("no candles")
+        return [] if start is not None else [[r[0], r[3], r[2], r[1], r[4], r[5]] for r in reversed(page)]
+
+    def fetch_cg(cid):
+        raise DataUnavailable("offline")
+
+    coins = [{"id": cid, "sym": cid.upper(), "name": cid, "price": page[-1][4]} for cid in names]
+    with _State():
+        for cid in names:
+            B._write(B._store_path(cid), {"source": "coinbase", "product": f"{cid.upper()}-USD", "rows": page,
+                                          "at": now - 600})
+        state = {"products": {cid.upper(): f"{cid.upper()}-USD" for cid in names[1:]}, "deep_v": B.DEEP_VERSION,
+                 "candles": {cid: {"at": now - 600, "source": "coinbase", "product": f"{cid.upper()}-USD",
+                                   "full_page": True} for cid in names}}
+        saved = B.DEEP_BUDGET
+        B.DEEP_BUDGET = 2
+        try:
+            B.refresh_candles(coins, state, {}, now, fetch_cb=fetch_cb, fetch_cg=fetch_cg)
+            assert asked == ["FAILING-USD", "OK1-USD"], asked
+            asked.clear()
+            B.refresh_candles(coins, state, {}, now + 300, fetch_cb=fetch_cb, fetch_cg=fetch_cg)
+            assert asked == ["OK2-USD"], "the failed ask waits; the coins behind it have theirs"
+            asked.clear()
+            B.refresh_candles(coins, state, {}, now + B.DEEP_RETRY_S, fetch_cb=fetch_cb, fetch_cg=fetch_cg)
+            assert asked == ["FAILING-USD"], "asked again a day on; the coin with no market is not"
+        finally:
+            B.DEEP_BUDGET = saved
+
+
 def test_a_coingecko_coin_already_held_is_asked_while_new_coins_wait_their_turn():
     """A coin never asked for its closes sorts first in CoinGecko's queue, and while a backlog of them drained, no
     coin already held was asked: the list grown from 100 coins to 250 on 16 December 2026 took more than four hours, and
