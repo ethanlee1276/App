@@ -1115,6 +1115,17 @@ function cxCompareStatsHTML(res) {
     ${pairs ? `<p class="cx-note">How closely their ${res.step === 7 ? "weekly" : "daily"} moves went together (1 in step, 0 no tie): ${pairs}</p>` : ""}`;
 }
 
+/* One resize listener for the page's charts — a coin's, the heatmap, Compare — set up by whichever is drawn first, so
+   turning a phone or resizing a window redraws each at its new width (Compare's was left out: clipped or narrow until
+   a control was tapped). */
+function cxWatchResize() {
+  if (CX._resize) return;
+  CX._resize = true;
+  window.addEventListener("resize", () => {
+    for (const ch of [CX.chart, CX.heat, CX.cmpChart]) { if (ch) { try { ch.resize(); } catch (e) {} } }
+  });
+}
+
 async function cxDrawCompare(table, d) {
   const box = table.querySelector("[data-cx-cmp-box]"), statsBox = table.querySelector("[data-cx-cmp-stats]");
   if (!box) return;
@@ -1148,6 +1159,7 @@ async function cxDrawCompare(table, d) {
   box.innerHTML = "";
   box.style.height = `${window.innerWidth < 640 ? 260 : 340}px`;
   CX.cmpChart = ec.init(box, null, { renderer: "canvas" });
+  cxWatchResize();
   const mute = tok("--text-mute", "#8a8375"), grid = tok("--border", "#252321");
   CX.cmpChart.setOption({
     animation: false,
@@ -1759,12 +1771,7 @@ async function cxDrawHeatmap(el, d) {
   el.innerHTML = "";
   el.style.height = `${window.innerWidth < 640 ? 420 : 520}px`;
   CX.heat = ec.init(el, null, { renderer: "canvas" });
-  if (!CX._resize) {
-    CX._resize = true;
-    window.addEventListener("resize", () => {
-      for (const ch of [CX.chart, CX.heat]) { if (ch) { try { ch.resize(); } catch (e) {} } }
-    });
-  }
+  cxWatchResize();
   CX.heat.setOption({
     animation: false,
     tooltip: { confine: true, backgroundColor: tok("--panel-2", "#22201d"), borderColor: tok("--border", "#252321"),
@@ -3154,12 +3161,7 @@ async function cxDraw(host, c) {
       if ((CX.winDays > CX_YEARS_PAST) !== wide) CX.chart.setOption({ xAxis: axis.length ? CX.chart.getOption().xAxis.map(() => ({})) : [] });
     });
   }
-  if (!CX._resize) {
-    CX._resize = true;
-    window.addEventListener("resize", () => {
-      for (const ch of [CX.chart, CX.heat]) { if (ch) { try { ch.resize(); } catch (e) {} } }
-    });
-  }
+  cxWatchResize();
 }
 
 /* The chart's option. The price pane is first and widest; volume, RSI and MACD each take a short pane under it, in

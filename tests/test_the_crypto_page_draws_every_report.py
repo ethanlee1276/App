@@ -1653,6 +1653,22 @@ cxDrawCompare(table, d).then(() => {
     pal = got["palette"]
     assert got["colours"] == {"A": pal[0], "C": pal[2], "D": pal[3]}, got
 
+
+def test_compare_follows_the_window_when_it_is_resized():
+    """16 December 2026: the page's one resize listener resized the coin's chart and the heatmap, not Compare's; turning
+    a phone on Compare left its chart clipped or narrow until a control was tapped. Whichever chart is drawn first sets
+    up the listener, and it resizes all three."""
+    got = _run_with_a_window(_FAKE_CHARTS + """
+CX.cmp = ["a", "c", "", ""]; CX.cmpRange = "1Y";
+cxDrawCompare(table, d).then(() => {
+  const on = globalThis.__on || {};
+  if (on.resize) on.resize();
+  process.stdout.write(JSON.stringify({ listening: !!on.resize, sized: made[made.length - 1].sized }));
+});""")
+    if not got:
+        return
+    assert got == {"listening": True, "sized": 1}, got
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0
