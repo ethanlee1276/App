@@ -479,6 +479,36 @@ def test_in_a_browser_a_finger_held_on_the_chart_lets_go_of_the_page():
     assert not errors, errors
 
 
+def test_a_move_that_rounds_to_nothing_reads_flat():
+    """Seen on USD Coin's day, 16 December: an hour that fell by a thousandth of a percent read "\u22120.00%" in the
+    falling colour. A move that rounds to nothing reads 0.00%, neither up nor down; one that rounds to a hundredth
+    keeps its sign and colour."""
+    if not shutil.which("node"):
+        print("      (skipped: no node)")
+        return
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_cxdraw", ROOT / "tests" / "test_the_crypto_page_draws_every_report.py")
+    cx = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cx)
+    page = cx.STUBS.replace("const window = undefined, document = undefined;",
+                            "const window = undefined, document = { documentElement: {} };\n"
+                            "const getComputedStyle = () => ({ getPropertyValue: () => \"\" });")
+    calls = """
+CX.ind = {}; CX.log = false; CX.win = null;
+const s = { hourly: true, t: [1797300000, 1797303600, 1797307200, 1797310800], close: [0.99961, 0.99960, 0.99950, 0.99961] };
+const m = cxChartModel(s, 400);
+process.stdout.write(JSON.stringify([1, 2, 3].map((j) => cxReadoutHTML(m, s, j).split("</b></span>")[1])));
+"""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "h.js"
+        f.write_text(page + JS + "\n;" + calls, encoding="utf-8")
+        out = subprocess.run([shutil.which("node"), str(f)], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-2000:]
+    got = json.loads(out.stdout)
+    assert got == ['<span class="cx-flat">0.00%</span>', '<span class="cx-down">\u22120.01%</span>',
+                   '<span class="cx-up">+0.01%</span>'], got
+
+
 def _dragged_back_tiny_coin(pw, viewport):
     """A phone's chart of a coin priced around $0.0000123 (its price scale is wide: 80 to 88 pixels), three months,
     dragged back in time so "Latest \u2192" shows. Returns the page and its errors."""

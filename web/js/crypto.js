@@ -4307,10 +4307,12 @@ function cxReadoutHTML(m, s, j) {
     : Math.abs(v) >= 1 ? Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 }) : Number(v).toPrecision(4));
   const big = (v) => (Math.abs(v) >= 1e9 ? `${(v / 1e9).toFixed(2)}B` : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(2)}M`
     : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : num(v));
+  // A move that rounds to nothing reads 0.00%, neither up nor down (a dollar coin's hour read "−0.00%" in red).
   const move = (now, before) => {
     if (!(now > 0) || !(before > 0)) return "";
-    const pctMove = (now / before - 1) * 100;
-    return `<span class="${pctMove >= 0 ? "cx-up" : "cx-down"}">${pctMove >= 0 ? "+" : "−"}${Math.abs(pctMove).toFixed(2)}%</span>`;
+    const pctMove = (now / before - 1) * 100, size = Math.abs(pctMove).toFixed(2);
+    if (Number(size) === 0) return `<span class="cx-flat">0.00%</span>`;
+    return `<span class="${pctMove >= 0 ? "cx-up" : "cx-down"}">${pctMove >= 0 ? "+" : "−"}${size}%</span>`;
   };
   const day = s.hourly ? cxChartWhen(axis[at], true)
     : new Date(axis[at] * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
