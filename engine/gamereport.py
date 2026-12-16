@@ -5444,7 +5444,24 @@ def _card_item(c: Ctx, i: int, r: dict, angles: dict) -> dict:
 #: What the card says over the game's value picks (engine/valuepick) and under them.
 VALUE_HEAD = "Value picks: chosen for the price, not parlay legs"
 VALUE_NOTE = ("Each value pick is one of this game's Edge picks: near even money, taken because our number beats the "
-              "price, and a bet on its own, never a parlay's leg. Each is graded on the record as a value pick.")
+              "price, and a bet on its own, never a parlay's leg. Each is recorded in the Edge book, apart from this "
+              "report's own picks.")
+
+
+def read_leans(c: Ctx) -> dict:
+    """{player: the sides the report's matchup reads on him lean} ("over" for a breakout candidate or a good spot,
+    "under" for a tough spot or a fade; matchpicks.LEAN_SIDE), a read `one_verdict` settled to neutral leaning none.
+    Never raises: {} on a fault."""
+    try:
+        from .matchpicks import LEAN_SIDE
+        out: dict = {}
+        for x in getattr(c, "reads", None) or []:
+            side = LEAN_SIDE.get(x.get("read")) if isinstance(x, dict) and not x.get("mixed") else None
+            if side and x.get("player"):
+                out.setdefault(str(x["player"]), set()).add(side)
+        return out
+    except Exception:                                        # noqa: BLE001
+        return {}
 
 
 def _value_blocks(c: Ctx, value: list, angles: dict) -> list:
@@ -5480,15 +5497,16 @@ def sec_card(c: Ctx, built: dict, legs: bool = False) -> dict | None:
     rows = _leg_rows(c) if legs else None
     card = _card_rows(c) if rows is None else rows
     items = [_card_item(c, i, r, angles) for i, r in enumerate(card, 1)]
-    # THE GAME'S VALUE PICKS (engine/valuepick, switched off until the owner says yes): its Edge picks, chosen for
-    # their price, under the picks and apart from them; never on a player the card seats. On the report's own card
-    # only (``legs``, the one `finish` posts): the card the tickets are built from (`_parlays_from_picks`) never
-    # carries one, so a value pick is never a parlay's leg.
+    # THE GAME'S VALUE PICKS (engine/valuepick, on since the owner's yes of 16 December 2026): its Edge picks, chosen
+    # for their price, under the picks and apart from them; never on a player the card seats, and never against the
+    # report's read on its player (ONE VERDICT A PLAYER: `finish` settles the reads before this card is written). On
+    # the report's own card only (``legs``, the one `finish` posts): the card the tickets are built from
+    # (`_parlays_from_picks`) never carries one, so a value pick is never a parlay's leg; and no report bet
+    # (reportbets.NOT_BETS), so the report's own picks and their record are as they were.
     from . import valuepick
-    value = valuepick.for_game(c.result, c.teams, c.sport, seated=[r.get("player") for r in card]) \
+    value = valuepick.for_game(c.result, c.teams, c.sport, seated=[r.get("player") for r in card],
+                               leans=read_leans(c)) \
         if legs and items and valuepick.on(getattr(c, "sport", "")) else []
-    if legs:
-        c._value_rows = value
     blocks = []
     if items:
         blocks.append({"type": "picks", "items": items})
@@ -6559,10 +6577,10 @@ def finish(c: Ctx, sections_fns, short_fn) -> dict:
         # The picks are the tickets' legs (PICKS_ARE_LEGS): only a legs card's are the report's bets then (a
         # card posted before keeps the picks it posted with, its reads' among them).
         legs_card = next((x for x in sections if x.get("key") == "card" and x.get("legs")), None)
-        # …and the card's value picks (engine/valuepick) with their own rows: their price, book and our chance.
+        # (The card's value picks are no report bet: reportbets.NOT_BETS.)
         bets = reportbets.bets_of(sections if legs_card is None else [legs_card],
-                                  reportbets.pool(_card_rows(c) + ((_leg_rows(c) or []) if legs_card else [])
-                                                  + list(getattr(c, "_value_rows", None) or []), c.reads))
+                                  reportbets.pool(_card_rows(c) + ((_leg_rows(c) or []) if legs_card else []),
+                                                  c.reads))
     except Exception as exc:                                 # noqa: BLE001
         print(f"  ⚠️ the report's bets not listed for {c.away}@{c.home} ({exc})")
         bets = []

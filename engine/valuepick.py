@@ -24,11 +24,16 @@ WHAT A VALUE PICK IS. One of the game's Edge recommendations that the journal fi
 the rules ledger.log_recommendations applies, so a pick the stake rule, a bench, the price cap or the record sends to
 paper is not one, and a league whose Edge book is stopped has none), on a player the card does not already seat, at
 most VALUE_MAX a game, the most edge first. The report shows them under its picks (gamereport.sec_card), apart from
-them and never a parlay's leg; the record files them with the report's picks under their own label (reportbets
-SOURCE_WORDS "Value pick"), so the Record's report book says how they do beside the legs.
+them and never a parlay's leg.
 
-OFF UNTIL THE OWNER SAYS YES (CLAUDE.md: a change to which tickets post needs the owner's OK first). QB_VALUE_PICK=on
-turns it on in VALUE_SPORTS.
+ON SINCE 16 DECEMBER 2026, APART FROM THE REPORT'S OWN PICKS. The owner, that evening: "Turn on the value picks as long
+as the game reports don't change and the roi or rate the picks hit goes down" (read: as long as the reports' own picks
+and parlays stay as they are, and the value picks do not pull those picks' return or hit rate down). So a value pick is
+no report bet (reportbets.bets_of passes it by): it is not on the Report Picks page, not in the report book and not in
+any count or tally of a report's picks, whose record is as it was. It is an Edge pick, recorded in the Edge book as it
+always was, and graded on its game's report once the game is over. The tickets are built from the card before any
+value pick is named, so they are as they were too. Off without a deploy: ``sudo ./deploy/setenv.sh QB_VALUE_PICK off``,
+then ``sudo systemctl restart qellys``, as that script says.
 
 Standard library only. Every reader here never raises.
 """
@@ -36,22 +41,23 @@ from __future__ import annotations
 
 import os
 
-#: The switch: off until the owner says yes ("on", "1", "yes" or "true" turns it on).
+#: The switch: on since the owner's yes of 16 December 2026 ("off", "0", "no" or "false" turns it off).
 ENV = "QB_VALUE_PICK"
 #: The leagues whose reports name value picks: the two whose Edge book has made money all season (above).
 VALUE_SPORTS = ("nfl", "cfb")
 #: The most value picks a report names.
 VALUE_MAX = 2
-#: What a value pick's item on the card carries, so the record can tell it from a leg (reportbets.source_of).
+#: What a value pick's item on the card carries, so the report's bets can tell it from a leg and pass it by
+#: (reportbets.source_of, bets_of).
 GROUP = "value"
 #: The book a value pick must journal to: the Edge book itself.
 EDGE_BOOK = "main"
 
 
 def on(sport) -> bool:
-    """Value picks on this league's reports (QB_VALUE_PICK=on, in VALUE_SPORTS)."""
+    """Value picks on this league's reports (in VALUE_SPORTS, unless QB_VALUE_PICK=off)."""
     return (str(sport or "").lower() in VALUE_SPORTS
-            and os.environ.get(ENV, "off").strip().lower() in ("on", "1", "yes", "true"))
+            and os.environ.get(ENV, "on").strip().lower() not in ("off", "0", "no", "false"))
 
 
 def _f(x):
@@ -111,9 +117,11 @@ def _in_game(r: dict, teams) -> bool:
     return r.get("team") in teams and (not r.get("opponent") or r.get("opponent") in teams)
 
 
-def for_game(result: dict, teams, sport: str, seated=(), conn=None) -> list:
+def for_game(result: dict, teams, sport: str, seated=(), conn=None, leans=None) -> list:
     """The game's value picks, the most edge first: its Edge recommendations (props with a real price) that the
     journal files in the Edge book, one a player, none on a player in ``seated`` (the card's), at most VALUE_MAX.
+    ``leans`` ({player: the sides the report's reads on him lean}, gamereport.sec_card) passes by a pick against the
+    report's read on its player (ONE VERDICT A PLAYER, gamereport.one_verdict): a breakout candidate gets no under.
     Each a copy of the board's row with ``model_prob`` set to the chance the page shows. [] with the switch off, in
     another league, without a ledger, or on any fault."""
     if not on(sport) or not isinstance(result, dict):
@@ -139,11 +147,16 @@ def for_game(result: dict, teams, sport: str, seated=(), conn=None) -> list:
         finally:
             if own:
                 conn.close()
+        from .gameresults import norm
         seated = {str(x or "") for x in seated or ()}
+        leans = {norm(k): set(v) for k, v in (leans or {}).items() if v}
         out, seen = [], set()
         for r in sorted(kept, key=lambda r: -(edge(r) or 0.0)):
             who = str(r.get("player") or "")
             if who in seen or who in seated:
+                continue
+            lean = leans.get(norm(who))
+            if lean and lean != {str(r.get("side") or "").lower()}:
                 continue
             seen.add(who)
             out.append(dict(r, model_prob=round(chance(r), 4)))
