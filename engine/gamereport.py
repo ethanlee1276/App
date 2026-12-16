@@ -5083,6 +5083,58 @@ def posted_picks_from(kept_file) -> dict:
     return out
 
 
+#: A POSTED PICK AT THE BOOK'S PRICE NOW (16 December 2026; the owner: "We will take the picks at the price we get
+#: them then never remove the picks and just update the prices for the user"). Once a game's picks post, its card is
+#: the one it posted, as posted (`picks_timeline`), prices and all, while the books move. Each pick on it now also
+#: says the best price a book in the latest pull lists at its own number and side (gameparlays.price_now, as its
+#: tickets' legs do): ``now_price`` in the card's words ("FanDuel −220"), or ``now_gone`` where the books have moved
+#: off its number. The page shows the price now first and the one it posted at beside it. The pick itself, its
+#: ``price`` and its ``bet`` are as posted: the record journals each pick once, at the price it posted at
+#: (engine/reportbets.journal), and nothing here writes to it.
+CARD_NOW_KEYS = ("now_price", "now_gone")
+
+
+def price_card_now(c: Ctx, sections: list) -> int:
+    """Each pick on a posted card (its picks blocks, the value picks' too) at the book's price now: ``now_price`` or
+    ``now_gone`` (CARD_NOW_KEYS), written afresh each build, so an earlier pull's price is never said as today's; a
+    read, a game bet and a pick the pull cannot speak for say nothing new. Returns the picks priced now; never
+    raises."""
+    try:
+        from .gameparlays import carried_picks, now_words, price_now, quote_index
+        index = quote_index(getattr(c, "result", None) or {})
+        carried = carried_picks(getattr(c, "result", None) or {})
+    except Exception:                                        # noqa: BLE001
+        index, carried = {}, {}
+    n = 0
+    for s in sections or []:
+        if not isinstance(s, dict) or s.get("key") != "card":
+            continue
+        for b in s.get("blocks") or []:
+            if not isinstance(b, dict) or b.get("type") != "picks":
+                continue
+            for it in b.get("items") or []:
+                if not isinstance(it, dict):
+                    continue
+                for k in CARD_NOW_KEYS:
+                    it.pop(k, None)
+                bet = it.get("bet") if isinstance(it.get("bet"), dict) else None
+                if not bet or bet.get("game") or bet.get("read_only") or it.get("read_only") or not index:
+                    continue
+                try:
+                    now = price_now(bet, index, carried)
+                    if not now:
+                        continue
+                    if now.get("gone"):
+                        leg = dict(bet, now_listed=False, now_near=list(now["near"]) if now.get("near") else None)
+                        it["now_gone"] = now_words(leg, _odds_word)["now_gone"]
+                        continue
+                    it["now_price"] = " ".join(x for x in (str(now["book"] or ""), _odds_word(now["odds"])) if x)
+                    n += 1
+                except Exception:                            # noqa: BLE001
+                    continue
+    return n
+
+
 def picks_timeline(c: Ctx, sections: list, now=None) -> list:
     """The report's sections on its picks' timeline (step ABQ): before the post time its card says when its picks
     post and no other section carries one; once posted, the card and every section that posted a pick are the
@@ -5119,6 +5171,8 @@ def picks_timeline(c: Ctx, sections: list, now=None) -> list:
             # A posted section this build did not write (a read that went quiet) still shows what it posted.
             have = {s.get("key") for s in out}
             out += [copy.deepcopy(v) for k2, v in held.items() if k2 not in have]
+            # …each posted pick at the book's price now, the price it posted at kept (`price_card_now`).
+            price_card_now(c, out)
             return out
         import datetime as _dtm
         stamp = (now or _dtm.datetime.now(_dtm.timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
