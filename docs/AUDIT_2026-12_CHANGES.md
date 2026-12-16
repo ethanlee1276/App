@@ -1860,3 +1860,74 @@ fails on the code before it:
   arithmetic on every one (1,563 differed before).
 * **The Record's line says its tickets in the number they count** (ae20f246, still switched off): "that ticket" for
   one, "was on offer" for one, and "all of them" when every ticket on offer was on offer only leg by leg.
+
+### 16 December, evening: the Crypto page opens on the reader's own coins, on TradingView's charts
+
+The owner, with a picture of Coinbase's home screen beside one of this page: the Crypto page should open the way that
+app does (the balance, how it moved, a chart of it), with charts like TradingView's that drag back through a coin's
+history with the dates along the bottom, "not just one static view". This push does the charts and the top of the
+Markets tab. A read-only Coinbase link comes next, built switched off, because it needs the owner to register an app
+with Coinbase first.
+
+* **Your crypto, at the top of the Markets tab** (web/js/crypto.js cxHomeHTML, cxHomeCoins; ad006361). The balance
+  adds the holdings typed into this browser and, for members, the wallets read from the chain: one line per coin of
+  the list (a wallet's Bitcoin and a typed-in Bitcoin are one line), the wallets' tokens the list does not carry kept
+  apart (priced by the explorer, never by a symbol, as the wallets card already did), the stablecoins as the cash.
+  Under the balance: the move over the span picked (24H, 1W, 1M, 1Y, All), the chart, its spans, a line saying what
+  the chart is, Crypto and Cash rows that open to their coins, a form to add or change a coin, and a button to the
+  wallets on the Watchlist. With nothing held it shows $0.00 and the form. Nothing new leaves the browser; a member's
+  saved wallets are now read on the Markets tab too (the server's own limits stand: 12 reads a minute a member, each
+  answer kept two minutes).
+* **The chart is today's coins at past prices, and says so** (cxHomeSeries). No exchange's history is read, so a coin
+  bought last week is drawn as if it had been held all along: "as if held all along, not what you held then" is
+  written under the chart. Hourly for 24H and 1W (the coin files' hourly week, 168 points), daily for 1M and 1Y (two
+  years of daily closes), weekly for All (each coin's whole weekly history), from the first moment every coin held
+  has a price, ending on the list's prices now, so the line ends on the balance over it. A coin's price at a moment
+  is its last close at or before it, carried two steps at most. A stablecoin's short history does not cut the start:
+  measured on the live files of 16 December (16:30 UTC), USDC carries 366 days and 53 weeks of closes against
+  Bitcoin's 730 and 596, and the first draft of this started a Bitcoin holder's "All" line a year ago for want of
+  USDC's closes. A coin whose closes did not come leaves the line empty and says it is waiting, rather than draw
+  someone else's holdings.
+* **TradingView's Lightweight Charts** (cxDrawHome; the library vendored at 5.4.0 in b9f85247, Apache-2.0, loaded on
+  first use): the dates along the bottom to drag back through, a pinch or the wheel to zoom, the price on the right; a
+  finger drawn up or down the chart still scrolls the page; the balance follows the crosshair with the move from that
+  moment to now; the window the reader dragged to survives the page's five-minute redraw. The move beside the balance
+  is worked out from the line itself, so the number and the chart under it never disagree. TradingView's logo sits in
+  the chart's corner, linked, and the library's NOTICE is in the Markets tab's foot, as its licence asks.
+
+* **Every coin's chart is TradingView's** (web/js/crypto.js cxChartModel, cxDrawLwc; f555a1c5). It opens on the span
+  picked, as it did, but holds the whole history: the daily candles go back two years, and ALL opens the weekly
+  candles over the coin's whole history (596 weeks for Bitcoin). Drag the chart to go back; drag the dates under it,
+  pinch or scroll to zoom; "Latest →" shows once the last candle is off the screen and brings it back. The window the
+  reader dragged to survives switching an indicator on or off and the page's redraw. Volume, RSI 14 and MACD 12·26·9
+  sit in panes of their own under the price, each named in its corner, and the line between two panes drags. The
+  range ahead is two shaded bands (where nine in ten and half of past moves ended) and a dashed middle line, drawn
+  forward from the last close; the calls are arrows on their candles; the readout over the chart reads the candle
+  under the finger or pointer, as before. The hourly spans (1D, 1W) are a line in the reader's own time. TradingView's
+  logo sits in the chart's corner and its notice in the coin page's foot. Without the library (a blocked script) the
+  chart is the plain line it fell back to before.
+* **A log scale fits the prices, not a bad candle** (cxChartModel's floor). Measured on the live Bitcoin file of 16
+  December: Coinbase's weekly candle of 10 April 2017 has a low of $0.06, and the 20-week Bollinger lower line is under
+  zero from 4 December 2017 to 15 January 2018. On log, ALL squeezed nine years of candles into the top fifth of the
+  pane, the axis running from a cent to eight million. On log the scale now never goes under a third of the lowest
+  close held, and a line's values at or under zero are left out; the wick is still drawn, running off the foot of the
+  pane. Measured after: the axis runs from about 30 to 1,000,000.
+* **On a phone, ALL holds every week.** At the library's least spacing (half a pixel a candle), a 390-pixel phone showed
+  471 of Bitcoin's 596 weeks on ALL; the least spacing is a tenth of a pixel now, so the whole history fits.
+* **Compare is TradingView's too** (cxDrawCompare): a line per coin in its slot's colour, a log scale on the weekly
+  span, and a line over the chart with the date and each coin's value under the pointer (the last values at rest). It
+  sizes itself to its box rather than listening to the window.
+* **Fixed before this push:** the balance's leading and the intro's measure take the site's tokens (8be45161;
+  tests/test_measure.py failed on ad006361); the Guide's chart help no longer tells the reader to drag a zoom bar that
+  went with ECharts (ac96c964; test_the_guide_describes_the_chart_the_reader_has fails on f555a1c5).
+
+Test: tests/test_the_crypto_page_opens_on_the_readers_own_coins.py (8 tests; its browser half draws the chart at a
+phone's width, drags it back through time, follows the crosshair and switches span). It fails on the code before
+(cxHomeSeries is not defined) and passes on Python 3.9.
+
+Tests for the coin chart and Compare: tests/test_the_coin_chart_is_tradingviews.py (4 tests; its browser half opens a
+coin, drags it back, comes back with "Latest →", keeps the window through an indicator, and checks the log scale's low
+against the $0.06 wick) and tests/test_the_crypto_page_draws_every_report.py (37 tests, rewritten for the chart's
+model). On the code before (8be45161) the rewritten tests fail (cxChartModel is not defined) and so does the browser
+test; with the floor taken out, the log test and the browser test fail (the scale's low is $0.06). Both files pass on
+Python 3.9.
