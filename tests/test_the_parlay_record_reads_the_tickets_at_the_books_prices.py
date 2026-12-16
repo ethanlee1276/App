@@ -142,7 +142,7 @@ def test_each_cell_carries_the_band_to_the_largest_cut():
     assert a["after_worst"] < a["after_cut"] < a["at_legs"], "the largest cut pays least"
     p = rec["nba"]["three"]["at_book"]["playable"]
     assert p["after_worst"] == round(2.2 * 2.0 * (1 - worst2) - 1.0, 2), p
-    # Across games (the SGPX) no cut is taken at either end: the journal names no same-game piece.
+    # Across games (the SGPX) with no leg's club to tell its game by, no cut is taken at either end.
     conn = _journal()
     rows = conn.execute("SELECT * FROM parlays WHERE status IN ('won','lost') ORDER BY id").fetchall()
     legs = conn.execute("SELECT parlay_id, odds, status FROM parlay_legs ORDER BY parlay_id, leg_no").fetchall()
@@ -162,6 +162,50 @@ def test_a_leg_left_standing_alone_is_paid_as_a_single():
     assert parlayledger._sgp_cut(1) == parlayledger._sgp_cut(1, worst=True) == 0.0
     assert parlayledger._sgp_cut(2) == parlays.BEST_CASE_SGP_TAX[2]
     assert parlayledger._sgp_cut(5, worst=True) == parlays.WORST_CASE_SGP_TAX[3], "past the longest, the longest's"
+
+
+def test_an_sgpx_tickets_legs_of_one_game_take_that_games_cut():
+    """An SGPX ticket takes up to two legs from one game; a book cuts those two as a same-game parlay and multiplies
+    the rest. The journal keeps the ticket's games and each leg's club: the legs of one game are found by both."""
+    conn = ledger.connect(os.path.join(tempfile.mkdtemp(), "l.db"))
+    parlayledger.ensure_schema(conn)
+
+    def sgpx(label, status, take, legs):
+        n = conn.execute("SELECT COUNT(*) FROM parlays").fetchone()[0]
+        cur = conn.execute(
+            "INSERT INTO parlays (sport, date, legs_key, parlay_type, n_legs, grade, source, assumed_dec, status, "
+            "pnl_units, at_start) VALUES ('nhl','2026-12-15',?,'sgpx',?,?,'sgpx',?,?,?,1)",
+            (f"k{n}", len(legs), label, take, status, round(take - 1.0, 4) if status == "won" else -1.0))
+        for i, (team, odds, st) in enumerate(legs, 1):
+            conn.execute("INSERT INTO parlay_legs (parlay_id, leg_no, player, team, market, side, line, odds, "
+                         "status) VALUES (?,?,?,?,'assists','UNDER',0.5,?,?)", (cur.lastrowid, i, f"P{n}{i}", team,
+                                                                               odds, st))
+
+    # Two Washington legs (one game) and one Utah leg: 1.5 x 1.5 x 1.6667 = 3.75, the pair cut as two legs.
+    sgpx("SGPX NYI@UTA, WSH@DAL", "won", 3.7, [("WSH", -200, "won"), ("WSH", -200, "won"), ("UTA", -150, "won")])
+    # A day's ticket, three legs of three games: no piece to cut.
+    sgpx("SGPX day LAK@DET, SEA@NSH, TBL@PIT", "won", 3.6,
+         [("LAK", -200, "won"), ("SEA", -200, "won"), ("TBL", -150, "won")])
+    # A club in none of the ticket's games stands alone; with the leg beside it, no pair.
+    sgpx("SGPX NYI@UTA, WSH@DAL", "won", 3.6, [("XYZ", -200, "won"), ("WSH", -200, "won"), ("UTA", -150, "won")])
+    conn.commit()
+    rows = conn.execute("SELECT * FROM parlays ORDER BY id").fetchall()
+    legs = conn.execute("SELECT parlay_id, team, odds, status, book FROM parlay_legs ORDER BY parlay_id, leg_no"
+                        ).fetchall()
+    one = parlayledger.at_book(rows[:1], legs, same_game=False)["all"]
+    best2, worst2 = parlays.BEST_CASE_SGP_TAX[2], parlays.WORST_CASE_SGP_TAX[2]
+    assert one["at_legs"] == 2.75, one
+    assert one["after_cut"] == round(3.75 * (1 - best2) - 1.0, 2), one
+    assert one["after_worst"] == round(3.75 * (1 - worst2) - 1.0, 2), one
+    # Not on offer at its take price of 3.7: 3.75 less the pair's smallest cut is 3.6.
+    assert parlayledger.at_book(rows[:1], legs, same_game=False)["playable"]["graded"] == 0
+    for t in rows[1:]:
+        b = parlayledger.at_book([t], legs, same_game=False)["all"]
+        assert b["after_cut"] == b["after_worst"] == b["at_legs"] == 2.75, (t["grade"], b)
+    assert parlayledger._leg_game("SGPX day LAK@DET, SEA@NSH", "nsh") == "SEA@NSH"
+    assert parlayledger._leg_game("WSH@DAL", "DAL") == "WSH@DAL"
+    assert parlayledger._leg_game("SGPX NYI@UTA, WSH@DAL", "") is None
+    assert parlayledger._leg_game("SGPX NYI@UTA, WSH@DAL", "BOS") is None
 
 
 def test_a_ticket_whose_legs_name_more_than_one_book_is_counted():

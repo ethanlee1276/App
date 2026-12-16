@@ -999,6 +999,28 @@ def _col(row, name: str):
         return None
 
 
+#: The head of an SGPX ticket's games (engine/sgpx): "SGPX NYI@UTA, WSH@DAL", or "SGPX day ..." for a day's.
+_SGPX_HEAD = re.compile(r"^\s*SGPX(?:\s+day)?\s+", re.I)
+
+
+def _leg_game(label, team) -> str | None:
+    """The game of a ticket's ``label`` whose two clubs include the leg's ``team``: a game's tickets name one game
+    ("WSH@DAL"), an SGPX ticket several ("SGPX NYI@UTA, WSH@DAL"). None where ``team`` is empty or in none of them.
+
+    THE LEGS OF ONE GAME INSIDE AN SGPX TICKET (16 December 2026). An SGPX ticket takes up to two legs from one game
+    (sgpx.MAX_PER_GAME), and the journal keeps the ticket's games and each leg's club, not each leg's game, so the
+    record read every SGPX ticket as legs from different games. On the record of 16 December every leg of the 223
+    newest SGPX tickets fell in exactly one of its ticket's games, and 69 of those tickets held two legs of one game."""
+    club = str(team or "").strip().upper()
+    if not club:
+        return None
+    for game in _SGPX_HEAD.sub("", str(label or "")).split(","):
+        game = game.strip()
+        if club in {side.strip().upper() for side in game.split("@")}:
+            return game
+    return None
+
+
 def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
     """THE SAME TICKETS AT THE BOOKS' OWN PRICES (15 December 2026). The owner: "we wanna make sure the game reports
     and parlays and sgpx are elite and winning and returning positive roi". A game's tickets are graded at our take
@@ -1016,9 +1038,11 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
     out, a leg with no price in the journal. None when no ticket carries a price for every leg.
 
     ``same_game`` False (the SGPX, legs from different games, engine/sgpx): a book prices legs from different games
-    at their product, and takes its same-game cut off a same-game piece only, which the journal's legs do not name,
-    so the best case, its product, is ``after_cut`` as well, and a ticket is ``playable`` where its product reaches
-    the take price.
+    at their product, and takes its same-game cut off a same-game piece only: since 16 December the legs of one of
+    the ticket's games, by each leg's club (`_leg_game`), cut at either end of the band as a same-game parlay of that
+    many legs, where the record read every SGPX ticket at its product (69 of the 223 newest SGPX tickets held two
+    legs of one game); a leg whose game is not known stands alone. A ticket is ``playable`` where its product, less
+    its pieces' smallest cuts, reaches the take price.
 
     THE BAND AND THE BOOKS (16 December 2026). ``after_cut`` is the smallest cut a book takes (BEST_CASE_SGP_TAX: 4%
     on two legs, 12% on three); each cell now carries ``after_worst`` beside it, the same tickets at the largest
@@ -1040,25 +1064,38 @@ def at_book(graded: list, legs: list, same_game: bool = True) -> dict | None:
             unpriced += 1
             continue
         posted = math.prod(decs)
-        stood = [d for d, l in zip(decs, ls) if l["status"] in ("won", "lost")] or decs
+        stood_at = [i for i, l in enumerate(ls) if l["status"] in ("won", "lost")] or list(range(len(ls)))
         notional = float(t["notional_units"] or NOTIONAL_UNITS)
         won = t["status"] == "won"
-        product = math.prod(stood)
+        product = math.prod(decs[i] for i in stood_at)
         above += take > posted
         mixed += len({str(_col(l, "book") or "").strip().lower() for l in ls} - {""}) > 1
-        cut_posted = _sgp_cut(len(ls)) if same_game else 0.0
-        cut_stood = _sgp_cut(len(stood)) if same_game else 0.0
-        worst_stood = _sgp_cut(len(stood), worst=True) if same_game else 0.0
+        # The pieces a book cuts as same-game parlays: a game's ticket is one; an SGPX ticket's legs of one game
+        # are one each (`_leg_game`), and a leg whose game is not known stands alone.
+        if same_game:
+            pieces = [range(len(ls))]
+        else:
+            games: dict = {}
+            for i, l in enumerate(ls):
+                games.setdefault(_leg_game(_col(t, "grade"), _col(l, "team")) or i, []).append(i)
+            pieces = list(games.values())
+
+        def kept(among, worst: bool = False) -> float:
+            """What a book pays of the legs' product: each piece less its same-game cut on its legs among ``among``."""
+            return math.prod(1.0 - _sgp_cut(sum(1 for i in p if i in among), worst=worst) for p in pieces)
+
+        posted_kept = kept(range(len(ls)))
+        cut_kept, worst_kept = kept(stood_at), kept(stood_at, worst=True)
         for key in ("all", "playable"):
-            if key == "playable" and posted * (1.0 - cut_posted) < take:
+            if key == "playable" and posted * posted_kept < take:
                 continue
             c = cells[key]
             c["graded"] += 1
             c["wins"] += won
             c["at_take"] += float(t["pnl_units"] or 0.0)
             c["at_legs"] += notional * (product - 1.0) if won else -notional
-            c["after_cut"] += notional * (product * (1.0 - cut_stood) - 1.0) if won else -notional
-            c["after_worst"] += notional * (product * (1.0 - worst_stood) - 1.0) if won else -notional
+            c["after_cut"] += notional * (product * cut_kept - 1.0) if won else -notional
+            c["after_worst"] += notional * (product * worst_kept - 1.0) if won else -notional
     if not cells["all"]["graded"]:
         return None
     return {**{k: {"graded": c["graded"], "wins": c["wins"], "at_take": round(c["at_take"], 2),
