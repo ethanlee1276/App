@@ -673,8 +673,11 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
         # the cycles need the whole history, and a coin's first day would otherwise wait a day for them. Due again
         # once Bitcoin's close comes in for a day worked out without it (Bitcoin's store stuck past the day's wait):
         # that day's outlook could not be made then, and was not made at all until 16 December 2026.
+        # Due again, too, when the newest day changes source: a coin back on Coinbase the day its newest day was a
+        # CoinGecko close has that day as a candle, and its volumes are the candles' again (_one_volume). Kept, its
+        # parts would read the close, with no volume figures, until the next day.
         if rows and (held.get("day") != rows[-1][0] or held.get("n") != len(rows) // PARTS_STEP
-                     or "mood" not in held
+                     or "mood" not in held or bool(held.get("close")) != (rows[-1][1] is None)
                      or (held.get("btc_behind") and int(rows[-1][0] // C.DAY) in regime)):
             due.append((held.get("day") or 0, c, rows))
     due.sort(key=lambda x: x[0])
@@ -687,6 +690,8 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
             # A dollar coin or a wrapped copy: no board, no outlook, no report — its chart is the whole story.
             parts[cid] = {"day": rows[-1][0], "n": len(rows) // PARTS_STEP, "tech": None, "cycle": None,
                           "risk": None, "mood": None, "outlook": None, "report": None}
+            if rows[-1][1] is None:
+                parts[cid]["close"] = True              # its newest day a CoinGecko close, not a Coinbase candle
             changed = True
             continue
         tech = T.summary(recent)
@@ -708,6 +713,8 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
         mood = MD.summary(rows)
         parts[cid] = {"day": rows[-1][0], "n": len(rows) // PARTS_STEP, "tech": tech, "cycle": cyc, "risk": risk,
                       "mood": mood, "outlook": outlook, "report": rep}
+        if rows[-1][1] is None:
+            parts[cid]["close"] = True
         if tables is not None and int(rows[-1][0] // C.DAY) not in regime:
             parts[cid]["btc_behind"] = True                 # worked out before Bitcoin's close for its day was in
         changed = True

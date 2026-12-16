@@ -1055,6 +1055,40 @@ def test_a_coin_that_moved_on_without_bitcoins_close_gets_its_outlook_when_bitco
         assert (B.STATE_DIR / "parts.json").stat().st_mtime_ns == stamp
 
 
+def test_a_coins_parts_are_worked_out_again_when_its_newest_day_changes_source():
+    """A coin's parts are kept through the day they were worked out for. A coin drawn from CoinGecko for a day has
+    that day as a close, read with CoinGecko's volumes only (_one_volume): no month of them, no volume figures. Back
+    on Coinbase the same day, the day is a candle and the volumes are the candles' again, but the parts kept the
+    close's day until the next. They are worked out again when the newest day changes source, and only then."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    now = midnight + 15 * 3600
+    btc = _rows(500, 0.001, midnight + DAY)                          # to today's, still being made
+    candles = [r[:5] + [1000.0 * (1 + 0.3 * math.sin(k))]
+               for k, r in enumerate(_rows(500, 0.0005, midnight + DAY, seed=3))]
+    drawn = candles[:-2] + [[r[0], None, None, None, r[4] * 1.002, 2e8] for r in candles[-2:]]
+    coins = [{"id": "bitcoin", "sym": "BTC", "name": "Bitcoin"}, {"id": "moved", "sym": "MOVED", "name": "Moved"}]
+    kinds = {"bitcoin": "coin", "moved": "coin"}
+    with _State():
+        def parts_at(t, rows):
+            stores = {"bitcoin": {"rows": btc, "at": t}, "moved": B._one_volume({"rows": rows, "at": t})}
+            tables, rec = B.tables_for(stores, kinds, t)
+            return B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, t)
+
+        first = parts_at(now, drawn)["moved"]
+        assert first["day"] == midnight - DAY and first["close"] is True and first["risk"]["vol_x"] is None
+        assert "volu" not in first["mood"]["parts"]
+        stamp = (B.STATE_DIR / "parts.json").stat().st_mtime_ns
+        assert parts_at(now + 300, drawn)["moved"] == first, "the same day, the same source: kept"
+        assert (B.STATE_DIR / "parts.json").stat().st_mtime_ns == stamp
+        back = parts_at(now + 600, candles)["moved"]                 # back on Coinbase, the same day
+        surge = B.RK.volume_surge(B.closed({"rows": candles, "at": now}, now))
+        assert back["day"] == midnight - DAY and "close" not in back and back["risk"]["vol_x"] == surge is not None
+        assert "volu" in back["mood"]["parts"] and back["n"] == first["n"]
+        stamp = (B.STATE_DIR / "parts.json").stat().st_mtime_ns
+        assert parts_at(now + 900, candles)["moved"] == back
+        assert (B.STATE_DIR / "parts.json").stat().st_mtime_ns == stamp, "a candle coin's parts with no mark: kept"
+
+
 def test_the_live_record_is_graded_once_a_day_and_at_most_hourly_as_lines_come_in():
     """The live record is graded over the whole outlook log. The coins' closes come in one fetch at a time over the
     morning, and every run that logged a line read and graded the whole log again: about 70 runs a day, a second a
