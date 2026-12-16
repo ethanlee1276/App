@@ -971,6 +971,34 @@ def test_a_market_of_another_coin_is_not_taken_back_on_one_days_price():
         assert "mismatch" not in state["candles"]["own"]
 
 
+def test_a_coin_back_on_coinbase_on_a_fast_day_is_taken_back():
+    """A market is taken back from CoinGecko only if its page agrees with the closes the coin's file holds for the
+    same days (_same_coin). Today's rows are not closes: the page's is the price now, the file's the price at its last
+    answer, up to twelve hours before. On a fast day those two are more than AGREE apart, and a coin back after a day
+    away was set aside again, a day at a time. Only days that are over are compared."""
+    midnight = 1_765_000_000 - 1_765_000_000 % DAY
+    now = midnight + 21 * 3600
+    answered = midnight + 9 * 3600                                   # its last CoinGecko answer, at 09:00
+    truth = _rows(800, 0.001, midnight + DAY)                         # to today's candle
+    p0 = truth[-1][1]
+    truth[-1] = [midnight, p0, p0 * 1.35, p0 * 0.99, p0 * 1.3, 1000.0]   # 30% up since 09:00
+    held = [r for r in truth if r[0] < midnight - DAY] + [[midnight - DAY, None, None, None, truth[-2][4] * 1.001, 1e6],
+                                                          [midnight, None, None, None, p0, 1e6]]
+
+    def fetch_cb(product, start=None, end=None):
+        return [] if start is not None else [[r[0], r[3], r[2], r[1], r[4], r[5]] for r in reversed(truth[-300:])]
+
+    coins = [{"id": "fast", "sym": "FAST", "name": "Fast", "price": p0 * 1.3}]
+    with _State():
+        B._write(B._store_path("fast"), {"source": "coingecko", "product": None, "filing": B.CG_FILING,
+                                         "rows": held, "at": answered})
+        state = {"products": {"FAST": "FAST-USD"}, "deep_v": B.DEEP_VERSION,
+                 "candles": {"fast": {"at": answered, "source": "coingecko"}}}
+        got = B.refresh_candles(coins, state, {}, now, fetch_cb=fetch_cb)
+        assert "mismatch" not in state["candles"]["fast"], "its own market, taken back"
+        assert got["fast"]["source"] == "coinbase" and got["fast"]["rows"] == truth
+
+
 def test_a_coingecko_coin_already_held_is_asked_while_new_coins_wait_their_turn():
     """A coin never asked for its closes sorts first in CoinGecko's queue, and while a backlog of them drained, no
     coin already held was asked: the list grown from 100 coins to 250 on 16 December 2026 took more than four hours, and

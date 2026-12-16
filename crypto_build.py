@@ -345,8 +345,10 @@ def refresh_candles(coins: list, state: dict, errors: dict, now: float, fetch_cb
         # agrees with the closes the file holds for the same days (_same_coin). Asked again every day
         # (MISMATCH_RECHECK_S), another coin's market was taken on the first day its price came within AGREE of the
         # list's, its history backfilled behind it and kept when the prices parted (the review's run, 16 December 2026).
+        # Days that are over only: today's candle is the price now, and the file's today the price at its last answer,
+        # up to CG_DAILY_EVERY_S before; a fast day would set the coin's own market aside.
         if (c.get("price") and abs(rows[-1][4] / c["price"] - 1) > AGREE) or \
-                (moved and not _same_coin(rows, [r for r in old if r[1] is None])):
+                (moved and not _same_coin(complete(rows, now), [r for r in closed(held, now) if r[1] is None])):
             meta[cid]["mismatch"] = product
             meta[cid]["mismatch_at"] = now
             if held.get("source") != "coingecko":
