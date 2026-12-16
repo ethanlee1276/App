@@ -321,6 +321,34 @@ process.stdout.write(JSON.stringify({{
     assert got["fresh"] == [True, "since Dec 16, 5:00 AM"]                                  # an hour's line: the hour
     assert got["oldOnly"] == [False, "1Y"]
 
+def test_a_coin_new_to_the_list_counts_at_todays_worth_and_the_line_still_draws():
+    # Found by the review of 16 December: a listed coin with no coin file (the board's chart: false, as a coin new to
+    # the list is until the builder writes its file, a run or more) emptied the line for every span with "Waiting for
+    # the prices of" it, and each redraw asked for the file again. Now it is held at today's worth and named.
+    if not _node():
+        return
+    d0 = WEDNESDAY - 4 * DAY
+    btc = _daily(d0, [30000, 31000, 32000, 33000, 34000])
+    coins = [dict(COINS[0], chart=True), {"id": "newcoin", "name": "New <b>Coin</b>", "sym": "NEW", "price": 5.0,
+                                          "chg_24h": 2.0, "kind": "coin", "rank": 99, "chart": False}]
+    got = _cx._run(f"""const p = cxHomeCoins({{ bitcoin: {{ amt: 1 }}, newcoin: {{ amt: 10 }} }}, [], {json.dumps(coins)});
+const s = cxHomeSeries(p.lines, {{ bitcoin: {{ daily: {json.dumps(btc)} }} }}, "1M", {WEDNESDAY + 60});
+const wait = cxHomeSeries(p.lines.map((l) => Object.assign({{}}, l, {{ chart: true }})), {{ bitcoin: {{ daily: {json.dumps(btc)} }} }}, "1M", {WEDNESDAY + 60});
+process.stdout.write(JSON.stringify({{ charts: p.lines.map((l) => [l.id, l.chart]), s, note: cxHomeNoteHTML(p, s, "1M"),
+  wait: [wait.t.length, wait.missing] }}));""")
+    assert got["charts"] == [["bitcoin", True], ["newcoin", False]]
+    s = got["s"]
+    assert s["flat"] == ["newcoin"] and s["missing"] == [] and len(s["t"]) == 5
+    assert [round(v, 6) for v in s["v"][:-1]] == [30050.0, 31050.0, 32050.0, 33050.0]      # Bitcoin's close + $50
+    assert abs(s["v"][-1] - (40000 + 50)) < 1e-9
+    note = " ".join(got["note"].split())
+    assert "New &lt;b&gt;Coin&lt;/b&gt; has no price history here yet and counts at today’s worth throughout." in note
+    assert "Waiting" not in note
+    assert got["wait"] == [0, ["newcoin"]]                    # a coin whose file should come: still waited for
+    js = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    draw = js[js.index("async function cxDrawHome("):js.index("function cxHomeRedraw(")]
+    assert "p.lines.filter((l) => l.chart !== false).map((l) => cxEnsureFile(l.id))" in draw
+
 
 def test_the_whole_history_is_weekly_and_ends_on_this_weeks_monday():
     if not _node():

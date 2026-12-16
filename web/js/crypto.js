@@ -794,7 +794,7 @@ function cxHomeCoins(holdings, reads, coins) {
     const value = a * c.price;
     const chg = c.chg_24h != null && c.chg_24h > -100 ? c.chg_24h : null;
     lines.push({ id, name: c.name, sym: c.sym, img: c.img, amt: a, price: c.price, value, chg,
-      day: chg != null ? value - value / (1 + chg / 100) : null, cash: c.kind === "stable" });
+      day: chg != null ? value - value / (1 + chg / 100) : null, cash: c.kind === "stable", chart: c.chart !== false });
   }
   lines.sort((x, y) => y.value - x.value);
   const sum = (f) => lines.reduce((s2, l) => s2 + f(l), 0);
@@ -814,13 +814,15 @@ function cxHomeCoins(holdings, reads, coins) {
    held at its price: a dollar either way — and a stablecoin is a dollar before its first close and across a gap too,
    so its short history (the list's dollar coins carry a year of closes, Bitcoin ten) never cuts the line's start. A
    coin whose closes did not come leaves the line empty (`missing`): a line without it would be someone else's
-   holdings. `from` is where the span's window opens (the last day of an hourly week, the last 30 or 365 days, or the
+   holdings. A coin the list keeps no history for yet (the board's `chart: false`: new to the list, its file not
+   written for a run or more) is held at today's worth throughout, as the wallets' other tokens are, and named in
+   `flat`: found by the review of 16 December, one such coin left every span without a chart. `from` is where the span's window opens (the last day of an hourly week, the last 30 or 365 days, or the
    whole history); `cut` says a coin's history starts later than another's, so the line starts later than the
    longest one could. */
 function cxHomeSeries(lines, files, range, now, flat = 0) {
   const hourly = range === "24H" || range === "1W", weekly = range === "ALL";
   const step = hourly ? 3600 : weekly ? 7 * 86400 : 86400;
-  const fixed = [], moving = [], missing = [];
+  const fixed = [], moving = [], missing = [], flatIds = [];
   for (const l of lines || []) {
     const doc = files && files[l.id];
     let pts = [];
@@ -841,11 +843,12 @@ function cxHomeSeries(lines, files, range, now, flat = 0) {
     pts = pts.filter((p) => p[0] > 0 && p[1] > 0 && Number.isFinite(p[1])).sort((a, b) => a[0] - b[0]);
     if (pts.length) moving.push({ l, pts });
     else if (l.cash) fixed.push(l);
+    else if (l.chart === false) { fixed.push(l); flatIds.push(l.id); }
     else missing.push(l.id);
   }
   const base = fixed.reduce((s2, l) => s2 + l.value, 0) + (flat > 0 ? flat : 0);
   const live = (lines || []).reduce((s2, l) => s2 + l.value, 0) + (flat > 0 ? flat : 0);
-  const out = { t: [], v: [], missing, step, live, from: 0, start: null, cut: false, late: false };
+  const out = { t: [], v: [], missing, flat: flatIds, step, live, from: 0, start: null, cut: false, late: false };
   if (missing.length || !(lines || []).length) return out;
   const firsts = moving.filter((m) => !m.l.cash).map((m) => m.pts[0][0]);
   const cashFirsts = moving.filter((m) => m.l.cash).map((m) => m.pts[0][0]);
@@ -928,6 +931,11 @@ function cxHomeNoteHTML(p, s, range, unread = 0) {
   if (unread > 0) {
     parts.push(`${unread === 1 ? "One of your wallets" : `${unread} of your wallets`} could not be read just now and
       ${unread === 1 ? "is" : "are"} not counted (the Watchlist says why).`);
+  }
+  if (s.flat && s.flat.length) {
+    const names = s.flat.map((id) => cxEsc((p.lines.find((l) => l.id === id) || { name: id }).name));
+    parts.push(`${names.join(", ")} ${s.flat.length === 1 ? "has" : "have"} no price history here yet and
+      ${s.flat.length === 1 ? "counts" : "count"} at today’s worth throughout.`);
   }
   if (s.missing.length) {
     const names = s.missing.map((id) => (p.lines.find((l) => l.id === id) || { name: id }).name);
@@ -1030,7 +1038,7 @@ async function cxDrawHome(el) {
   const d = CX.board || {};
   const p = cxHomeCoins(cxHoldings(), cxHomeReads(), d.coins);
   const range = CX.homeRange;
-  await Promise.all(p.lines.map((l) => cxEnsureFile(l.id)));
+  await Promise.all(p.lines.filter((l) => l.chart !== false).map((l) => cxEnsureFile(l.id)));   // no file to ask for
   if (me !== CX.homeDraw || !el.isConnected) return;
   const files = {};
   p.lines.forEach((l) => { files[l.id] = CX.file[l.id] ? CX.file[l.id].doc : null; });
