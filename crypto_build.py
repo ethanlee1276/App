@@ -510,30 +510,7 @@ def daily_parts(coins: list, stores: dict, kinds: dict, reads: dict, tables, rec
     return parts
 
 
-def log_and_grade(parts: dict, stores: dict, now: float, state: dict) -> dict:
-    """Log each coin's outlook once per candle it read (data/crypto/outlook_log.jsonl, append-only), and grade the
-    whole log against the closes held when a line was added or a day passed: the outlook's live record, from the
-    day the log began."""
-    path = STATE_DIR / "outlook_log.jsonl"
-    logged = state.setdefault("logged_t", {})
-    fresh = {}
-    for cid, part in parts.items():
-        o = part.get("outlook")
-        if o and int(o["as_of"]) > int(logged.get(cid) or 0):
-            fresh[cid] = (o, (part.get("report") or {}).get("horizons") or [])
-    if fresh:
-        lines = []
-        for cid, (o, tiles) in fresh.items():
-            day = dt.datetime.fromtimestamp(int(o["as_of"]) + C.DAY, dt.timezone.utc).strftime("%Y-%m-%d")
-            lines += O.log_lines(day, {cid: (o, tiles)})
-            logged[cid] = int(o["as_of"])
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "a", encoding="utf-8") as fh:
-            for ln in lines:
-                fh.write(json.dumps(ln, separators=(",", ":")) + "\n")
-    today = _today(now)
-    if not fresh and state.get("live_day") == today and isinstance(state.get("live_record"), dict):
-        return state["live_record"]                     # nothing logged and no day passed since the last grading
+def _read_log(path: Path) -> list:
     log = []
     try:
         with open(path, encoding="utf-8") as fh:
@@ -544,10 +521,53 @@ def log_and_grade(parts: dict, stores: dict, now: float, state: dict) -> dict:
                     continue                             # a line cut short by a crash: the rest still count
     except OSError:
         pass
+    return log
+
+
+def log_and_grade(parts: dict, stores: dict, now: float, state: dict) -> dict:
+    """Log each coin's outlook once per candle it read (data/crypto/outlook_log.jsonl, append-only), and grade the
+    whole log against the closes held when a line was added or a day passed: the outlook's live record, from the
+    day the log began.
+
+    ONCE PER COIN AND CANDLE, WHATEVER STOPS A RUN (16 December 2026): `logged_t` reaches state.json only at the end
+    of the run, after the append. A run stopped in between (the launcher's 280-second limit, a feed that throws
+    later in the run) or a second build alongside (`launch.py --crypto`) found the same outlooks fresh and logged
+    them again, and the live record counted those days twice. An outlook already in the log is not appended again,
+    and the grading reads one line per coin and candle — the first, what was said first."""
+    path = STATE_DIR / "outlook_log.jsonl"
+    logged = state.setdefault("logged_t", {})
+    fresh = {}
+    for cid, part in parts.items():
+        o = part.get("outlook")
+        if o and int(o["as_of"]) > int(logged.get(cid) or 0):
+            fresh[cid] = (o, (part.get("report") or {}).get("horizons") or [])
+    today = _today(now)
+    if not fresh and state.get("live_day") == today and isinstance(state.get("live_record"), dict):
+        return state["live_record"]                     # nothing logged and no day passed since the last grading
+    log = _read_log(path)
+    if fresh:
+        held = {(ln.get("c"), ln.get("t")) for ln in log}
+        lines = []
+        for cid, (o, tiles) in fresh.items():
+            day = dt.datetime.fromtimestamp(int(o["as_of"]) + C.DAY, dt.timezone.utc).strftime("%Y-%m-%d")
+            lines += [ln for ln in O.log_lines(day, {cid: (o, tiles)}) if (ln["c"], ln["t"]) not in held]
+            logged[cid] = int(o["as_of"])
+        if lines:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with open(path, "a", encoding="utf-8") as fh:
+                for ln in lines:
+                    fh.write(json.dumps(ln, separators=(",", ":")) + "\n")
+            log += lines
+    once, seen = [], set()
+    for ln in log:
+        key = (ln.get("c"), ln.get("t"))
+        if key not in seen:
+            seen.add(key)
+            once.append(ln)
     closes = {cid: {int(r[0]) // C.DAY: r[4] for r in complete(s.get("rows") or [], now)}
               for cid, s in stores.items()}
-    live = O.live_record(log, closes)
-    live["logged"] = len(log)
+    live = O.live_record(once, closes)
+    live["logged"] = len(once)
     state["live_day"], state["live_record"] = today, live
     return live
 

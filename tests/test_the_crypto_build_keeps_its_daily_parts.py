@@ -271,6 +271,33 @@ def test_the_altcoin_season_index_is_the_lists_own_coins_against_bitcoin():
     assert alt["of"] == 30 and alt["beat"] == 24 and alt["index"] == 80 and alt["label"] == "Altcoin season"
 
 
+
+def test_an_outlook_is_logged_and_graded_once_however_the_run_ends():
+    """The day's outlooks are appended before the state that says so is saved, at the end of the run. A run stopped
+    in between (the launcher's 280-second limit, a feed that throws later on) or a second build alongside found the
+    same outlooks fresh and appended them again, and the live record counted those days twice. An outlook already in
+    the log is not appended again, and a log that already holds one twice is graded once."""
+    now = 1_765_000_000 - 1_765_000_000 % DAY + 15 * 3600
+    today = now - now % DAY
+    stores = {"bitcoin": {"rows": _rows(700, 0.001, today + DAY)},
+              "ethereum": {"rows": _rows(700, -0.001, today + DAY, seed=2)}}
+    coins = [{"id": "bitcoin", "sym": "BTC", "name": "Bitcoin"}, {"id": "ethereum", "sym": "ETH", "name": "Ethereum"}]
+    kinds = {"bitcoin": "coin", "ethereum": "coin"}
+    with _State():
+        tables, rec = B.tables_for(stores, kinds, now)
+        parts = B.daily_parts(coins, stores, kinds, {}, tables, rec, {}, now)
+        assert B.log_and_grade(parts, stores, now, {})["logged"] == 2
+        # The run was stopped before its state was saved: the next run starts from the state before the append.
+        assert B.log_and_grade(parts, stores, now + 300, {})["logged"] == 2
+        path = B.STATE_DIR / "outlook_log.jsonl"
+        assert len(path.read_text().splitlines()) == 2
+        # A log from before this fix, holding a day twice, and a week of closes to grade it on.
+        path.write_text(path.read_text() * 2)
+        later = {cid: {"rows": s["rows"] + [[today + k * DAY, 1.0, 1.0, 1.0, s["rows"][-1][4] * (1 + k / 100), 1.0]
+                                            for k in range(0, 9)]} for cid, s in stores.items()}
+        live = B.log_and_grade({}, later, now + 9 * DAY, {})
+        assert live["logged"] == 2 and live["by_h"]["7"]["n"] == 2 and live["by_h"]["1"]["n"] == 2
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0
