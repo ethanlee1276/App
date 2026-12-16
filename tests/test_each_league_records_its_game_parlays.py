@@ -133,6 +133,46 @@ def test_a_leg_on_two_tickets_counts_once_by_market():
     assert sum(g for _w, g in rows.values()) == b["legs"]["once"]["graded"], "the market rows add up to the legs line"
 
 
+def test_an_sgpx_bet_on_tickets_of_different_games_counts_once():
+    """An SGPX ticket's label names all its games, so one bet riding two tickets of different games was two bets
+    (16 December 2026). Each leg is counted by its own game: the one of its ticket's games its club plays in."""
+    conn = ledger.connect(os.path.join(tempfile.mkdtemp(), "l.db"))
+    parlayledger.ensure_schema(conn)
+
+    def sgpx(label, status, legs):
+        n = conn.execute("SELECT COUNT(*) FROM parlays").fetchone()[0]
+        cur = conn.execute(
+            "INSERT INTO parlays (sport, date, legs_key, parlay_type, n_legs, grade, source, modeled_joint, "
+            "assumed_dec, status, pnl_units, legs_won, legs_lost, legs_void, at_start) "
+            "VALUES ('nhl','2026-12-15',?,'sgpx',3,?,'sgpx_props',0.3,3.2,?,?,?,?,0,1)",
+            (f"k{n}", label, status, 2.2 if status == "won" else -1.0, sum(1 for l in legs if l[4] == "won"),
+             sum(1 for l in legs if l[4] == "lost")))
+        for i, (player, team, market, line, st) in enumerate(legs, 1):
+            conn.execute("INSERT INTO parlay_legs (parlay_id, leg_no, player, team, market, side, line, odds, "
+                         "p_final, status) VALUES (?,?,?,?,?,'UNDER',?,-205,0.7,?)",
+                         (cur.lastrowid, i, player, team, market, line, st))
+
+    shared = ("Pierre-Luc Dubois", "WSH", "assists", 0.5, "lost")
+    sgpx("SGPX NYI@UTA, WSH@DAL", "lost", [shared, ("Vincent Trocheck", "UTA", "assists", 0.5, "won"),
+                                           ("Ryan Leonard", "WSH", "assists", 0.5, "won")])
+    sgpx("SGPX day TBL@PIT, WSH@DAL", "lost", [shared, ("Victor Hedman", "TBL", "assists", 0.5, "won"),
+                                               ("Sidney Crosby", "PIT", "points", 0.5, "lost")])
+    # The same player and bet on another day is another bet.
+    sgpx("SGPX NYI@UTA, WSH@DAL", "lost", [shared, ("Vincent Trocheck", "UTA", "points", 0.5, "lost"),
+                                           ("Logan Cooley", "UTA", "assists", 0.5, "won")])
+    conn.execute("UPDATE parlays SET date='2026-12-16' WHERE id=(SELECT max(id) FROM parlays)")
+    conn.commit()
+    b = parlayledger.game_parlay_record(conn, sources=parlayledger.SGPX_SOURCES)["nhl"]["sgpx_props"]
+    assert b["legs"]["graded"] == 9 and b["legs"]["once"]["graded"] == 8, b["legs"]
+    rows = {m["market"]: (m["won"], m["graded"]) for m in b["markets"]}
+    assert rows == {"assists": (4, 6), "points": (0, 2)}, rows
+    # A leg whose club is in none of its ticket's games keeps the ticket's label, as a game's own tickets do.
+    t = [{"id": 1, "date": "2026-12-15", "grade": "SGPX NYI@UTA, WSH@DAL"},
+         {"id": 2, "date": "2026-12-15", "grade": "SGPX TBL@PIT, WSH@DAL"}]
+    leg = {"player": "X", "team": "", "market": "assists", "side": "UNDER", "line": 0.5}
+    assert len(parlayledger.unique_legs(t, [dict(leg, parlay_id=1), dict(leg, parlay_id=2)])) == 2
+
+
 def test_the_record_ships_it_for_the_record_page_alone():
     src = (ROOT / "engine" / "ledger.py").read_text(encoding="utf-8")
     assert '"game_parlay_record": _game_parlay_record(conn),' in src

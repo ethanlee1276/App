@@ -769,11 +769,21 @@ def _leg_tally(legs: list) -> dict:
 
 def unique_legs(tickets: list, legs: list) -> list:
     """Each bet once among ``legs``: its game's day, the game, the player, the
-    market, the side and the line, the first copy journaled (`legs_once`)."""
+    market, the side and the line, the first copy journaled (`legs_once`).
+
+    The game is the leg's own (16 December 2026). An SGPX ticket's label names
+    all its games ("SGPX NYI@UTA, WSH@DAL"), and keyed on the label one bet
+    riding tickets of different games was a bet again on each: 93 of the 480
+    rows counted from the newest SGPX tickets on the record of 16 December
+    repeated a bet already counted in its own kind. A leg's game is the one of
+    its ticket's games its club plays in (`_leg_game`); where that is not
+    known, and on a game's own tickets, the label, as before."""
     meta = {t["id"]: (str(t["date"] or ""), str(t["grade"] or "")) for t in tickets}
     first: dict = {}
     for l in legs:
-        k = (*meta.get(l["parlay_id"], ("", "")), str(l["player"] or "").strip().lower(),
+        day, label = meta.get(l["parlay_id"], ("", ""))
+        game = (_leg_game(label, _col(l, "team")) if "," in label else None) or label
+        k = (day, game, str(l["player"] or "").strip().lower(),
              str(l["market"] or ""), str(l["side"] or "").upper(), l["line"])
         first.setdefault(k, l)
     return list(first.values())
