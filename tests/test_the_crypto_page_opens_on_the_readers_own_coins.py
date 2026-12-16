@@ -283,6 +283,44 @@ process.stdout.write(JSON.stringify({{ ny, day }}));""")
     assert [x["value"] for x in ny["data"]] == [1.0, 2.0, 4.0, 5.0] and ny["from"] == 1
     assert [x["value"] for x in got["day"]["data"]] == s["v"] and got["day"]["from"] == 1   # days keep UTC
 
+def test_a_line_that_starts_inside_the_span_says_since_when():
+    # Found by the review of 16 December: a coin with 100 days of closes read "up 100% 1Y", the move measured over 99
+    # days and named for the year, and with one coin the note did not say where the line starts.
+    if not _node():
+        return
+    d0 = WEDNESDAY - 99 * DAY
+    young = _daily(d0, [100.0 + k * (100.0 / 99) for k in range(100)])            # 100 closes, doubling
+    old = _daily(WEDNESDAY - 729 * DAY, [50.0] * 730)
+    one = [{"id": "young", "amt": 10.0, "value": 2000.0, "cash": False}]
+    two = one + [{"id": "old", "amt": 1.0, "value": 50.0, "cash": False}]
+    spark = [100.0 + i for i in range(11)]                                          # ten hours of a new coin
+    got = _cx._run(f"""process.env.TZ = "UTC";
+const files = {{ young: {{ daily: {json.dumps(young)}, spark7: {json.dumps(spark)}, spark_end: {WEDNESDAY + 15 * 3600} }},
+                 old: {{ daily: {json.dumps(old)} }} }};
+const now = {WEDNESDAY + 60};
+const y = cxHomeSeries({json.dumps(one)}, files, "1Y", now);
+const m = cxHomeSeries({json.dumps(one)}, files, "1M", now);
+const a = cxHomeSeries({json.dumps(one)}, files, "ALL", now);
+const both = cxHomeSeries({json.dumps(two)}, files, "1Y", now);
+const fresh = cxHomeSeries({json.dumps(one)}, files, "24H", {WEDNESDAY + 15 * 3600 + 600});
+const oldOnly = cxHomeSeries([{json.dumps(two[1])}], files, "1Y", now);
+const p1 = {{ lines: {json.dumps(one)}, other: 0, otherN: 0 }}, p2 = {{ lines: {json.dumps(two)}, other: 0, otherN: 0 }};
+process.stdout.write(JSON.stringify({{
+  y: [y.late, y.from, cxHomeSpanLabel(y, "1Y"), cxHomeMove(y).chg, cxHomeNoteHTML(p1, y, "1Y")],
+  m: [m.late, cxHomeSpanLabel(m, "1M")], a: [a.late, cxHomeSpanLabel(a, "ALL")],
+  both: [both.late, cxHomeSpanLabel(both, "1Y"), cxHomeNoteHTML(p2, both, "1Y")],
+  fresh: [fresh.late, cxHomeSpanLabel(fresh, "24H")], oldOnly: [oldOnly.late, cxHomeSpanLabel(oldOnly, "1Y")] }}));""")
+    late, frm, label, chg, note = got["y"]
+    assert late is True and frm == 0 and label == "since Sep 8, 2026", got["y"]                # the first close's day
+    assert abs(chg - (2000.0 - 1000.0)) < 1e-6                                              # 10 coins, $100 to $200
+    assert "It starts on Sep 8, 2026, when your coin’s prices begin." in " ".join(note.split())
+    assert got["m"] == [False, "1M"] and got["a"] == [False, "All"]                         # 100 days cover a month
+    late2, label2, note2 = got["both"]
+    assert late2 is True and label2 == "since Sep 8, 2026"
+    assert "It starts on Sep 8, 2026, when all your coins have a price." in " ".join(note2.split())
+    assert got["fresh"] == [True, "since Dec 16, 5:00 AM"]                                  # an hour's line: the hour
+    assert got["oldOnly"] == [False, "1Y"]
+
 
 def test_the_whole_history_is_weekly_and_ends_on_this_weeks_monday():
     if not _node():

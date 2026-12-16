@@ -845,7 +845,7 @@ function cxHomeSeries(lines, files, range, now, flat = 0) {
   }
   const base = fixed.reduce((s2, l) => s2 + l.value, 0) + (flat > 0 ? flat : 0);
   const live = (lines || []).reduce((s2, l) => s2 + l.value, 0) + (flat > 0 ? flat : 0);
-  const out = { t: [], v: [], missing, step, live, from: 0, start: null, cut: false };
+  const out = { t: [], v: [], missing, step, live, from: 0, start: null, cut: false, late: false };
   if (missing.length || !(lines || []).length) return out;
   const firsts = moving.filter((m) => !m.l.cash).map((m) => m.pts[0][0]);
   const cashFirsts = moving.filter((m) => m.l.cash).map((m) => m.pts[0][0]);
@@ -877,8 +877,21 @@ function cxHomeSeries(lines, files, range, now, flat = 0) {
   const from = span ? out.t.findIndex((x) => x >= last - span) : 0;
   out.from = Math.max(0, Math.min(from, out.t.length - 2));
   out.start = out.t[0];
+  // The line starts inside the span's window (a coin newer than the span): the move is from its start, and says so.
+  out.late = !!span && out.t[0] > last - span + 2 * step;
   out.cut = firsts.length > 1 && Math.max(...firsts) - Math.min(...firsts) > 2 * step;
   return out;
+}
+
+/* What the move beside the balance is measured over: the span picked, or, when the line starts inside the span's
+   window, since its first moment (an hour on the reader's clock for 24H and 1W, a day otherwise). Found by the review
+   of 16 December: a coin with 100 days of closes read "up 100% 1Y" over 99 days. */
+function cxHomeSpanLabel(s, range) {
+  if (!s || !s.late || !(s.t[s.from] > 0)) return range === "ALL" ? "All" : range;
+  const at = new Date(s.t[s.from] * 1000);
+  return "since " + (s.step < 86400
+    ? at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+    : at.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }));
 }
 
 /* The move over the span picked: from where its window opens to the line's end (pure). */
@@ -904,7 +917,10 @@ function cxHomeChgHTML(chg, pctv, label) {
 function cxHomeNoteHTML(p, s, range, unread = 0) {
   const unit = range === "24H" || range === "1W" ? "hour" : range === "ALL" ? "week" : "day";
   const parts = [`Your coins as they are now, at each ${unit}’s prices: as if held all along, not what you held then.`];
-  if (s.cut && s.start) parts.push(`It starts on ${cxDay(s.start)}, when all your coins have a price.`);
+  if ((s.cut || s.late) && s.start) {
+    const one = p.lines.filter((l) => !l.cash).length === 1;
+    parts.push(`It starts on ${cxDay(s.start)}, when ${one ? "your coin’s prices begin" : "all your coins have a price"}.`);
+  }
   if (p.other > 0) {
     parts.push(`${p.otherN === 1 ? "One token" : `${p.otherN} tokens`} in your wallets priced by the explorer
       (${cxCents(p.other)}) ${p.otherN === 1 ? "counts" : "count"} at today’s worth throughout.`);
@@ -1021,7 +1037,7 @@ async function cxDrawHome(el) {
   const unread = cxWallets().filter((a) => { const st = CX.wal[a]; return st && !st.data && st.state !== "reading"; }).length;
   if (note) note.innerHTML = cxHomeNoteHTML(p, s, range, unread);
   const total = el.querySelector("[data-cx-home-total]"), chg = el.querySelector("[data-cx-home-chg]");
-  const label = range === "ALL" ? "All" : range;
+  const label = cxHomeSpanLabel(s, range);
   const move = s.v.length > 1 ? cxHomeMove(s) : range === "24H" && p.dayPct != null ? { chg: p.day, pct: p.dayPct } : { chg: null, pct: null };
   const rest = () => {
     if (total) total.textContent = cxCents(p.total);
