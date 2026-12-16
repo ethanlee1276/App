@@ -142,6 +142,52 @@ process.stdout.write(JSON.stringify({{
     assert f"C <b>{rows[-1][4]:,.0f}</b>" in ro, ro
 
 
+def test_the_hours_follow_the_zone_picked_in_settings():
+    """Every other time on the site is printed in the zone picked in Settings (tzTime; tests/test_settings.py holds the
+    site to one zone). The hourly charts moved their hours by the device's own offset, and the candles' "fetched at"
+    and the top's "since" printed the device's clock, so a reader in New York who picked Tokyo would have read the
+    games in Tokyo's time and the charts in New York's (found when the full gate on 430a46a3 failed test_settings on
+    the "fetched at"). The candles, the hourly line, the top's line and those two times follow the zone picked now,
+    hour by hour; with no zone picked, or one the browser does not know, the device's own, as before."""
+    if not shutil.which("node"):
+        print("      (skipped: no node)")
+        return
+    t0 = 1793502000                                   # 1 November 2026, 03:00 UTC: 11 PM in New York, noon in Tokyo
+    rows = [[t0 + k * HOUR, 10.0 + k, 12.0 + k, 9.0 + k, 11.0 + k, 5.0] for k in range(5)]
+    got = _model_run(f"""process.env.TZ = "America/New_York";
+let ZONE = "Asia/Tokyo";
+const settings = () => ({{ tz: ZONE }});
+const tzTime = (d, o) => new Date(d).toLocaleString("en-US",
+  Object.assign(ZONE ? {{ timeZone: ZONE }} : {{}}, o || {{ hour: "numeric", minute: "2-digit" }}));
+const rows = {json.dumps(rows)};
+const run = (printed = true) => {{
+  CX.quote = "USD"; CX.interval = "D"; CX.log = false; CX.win = null; CX.ind = {{}};
+  const candles = cxHourCandles(rows).map((r) => r[0]);
+  const line = cxChartModel({{ hourly: true, t: rows.map((r) => r[0]), close: rows.map((r) => r[4]) }}, 400).axis;
+  const top = cxHomeData({{ t: rows.map((r) => r[0]), v: rows.map((r) => r[4]), from: 0 }}, true).data.map((x) => x.time);
+  const since = printed ? cxHomeSpanLabel({{ late: true, t: rows.map((r) => r[0]), from: 1, step: 3600 }}, "1W") : "";
+  return {{ candles, line, top, since }};
+}};
+const tokyo = run();
+ZONE = ""; const home = run();
+ZONE = "Not/AZone"; const bad = run(false);       // (Settings offers only zones that exist; the charts cope all the same)
+process.stdout.write(JSON.stringify({{ tokyo, home, bad }}));""")
+    if not got:
+        return
+    tokyo = [t0 + 9 * HOUR + k * HOUR for k in range(5)]                 # Tokyo is 9 hours ahead, all year
+    assert got["tokyo"]["candles"] == tokyo and got["tokyo"]["line"] == tokyo and got["tokyo"]["top"] == tokyo, got["tokyo"]
+    assert got["tokyo"]["since"] == "since Nov 1, 1:00 PM", got["tokyo"]["since"]
+    # No zone picked: New York's own, the repeated 1 AM merged (11 PM, midnight, 1 AM, 2 AM).
+    local = lambda h: 1793491200 + h * HOUR                              # noqa: E731
+    assert got["home"]["candles"] == [local(-1), local(0), local(1), local(2)], got["home"]["candles"]
+    assert got["home"]["line"] == got["home"]["candles"] and got["home"]["since"] == "since Nov 1, 12:00 AM", got["home"]
+    assert got["bad"]["candles"] == got["home"]["candles"], got["bad"]   # a zone the browser does not know
+    draw = _tv._body("async function cxDraw(", "/* The time axis's height in pixels")
+    assert 'const asOf = s.at && typeof tzTime === "function" ? tzTime(s.at * 1000) : "";' in draw
+    assert "getTimezoneOffset" not in JS.replace("return -new Date(t * 1000).getTimezoneOffset() * 60;", ""), \
+        "an hour is moved by the device's offset outside cxClockShift"
+
+
 # TradingView's library as far as the chart's drawing needs it in node: every series records what it is handed.
 DRAW_STUB = r"""
 const drawn = [], noop = () => {};

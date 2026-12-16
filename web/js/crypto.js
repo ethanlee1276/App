@@ -894,9 +894,9 @@ function cxHomeSeries(lines, files, range, now, flat = 0) {
    of 16 December: a coin with 100 days of closes read "up 100% 1Y" over 99 days. */
 function cxHomeSpanLabel(s, range) {
   if (!s || !s.late || !(s.t[s.from] > 0)) return range === "ALL" ? "All" : range;
-  const at = new Date(s.t[s.from] * 1000);
+  const at = new Date(s.t[s.from] * 1000), hm = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
   return "since " + (s.step < 86400
-    ? at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+    ? (typeof tzTime === "function" ? tzTime(at, hm) : at.toLocaleString("en-US", hm))
     : at.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }));
 }
 
@@ -1026,12 +1026,33 @@ function cxHomeHTML(d) {
       aria-controls="cx-home-form">Add or change a coin</button>${wallets}</div>${cxHomeFormHTML(d, open)}</section>`;
 }
 
+/* Seconds to add to a moment so that TradingView's library, which reads every time as UTC, draws it on the site's
+   clock: the zone picked in Settings where there is one (every other time on the site is printed in it, tzTime),
+   else this device's own. Worked out for each moment, so the hours either side of a change of the clocks each get
+   their own offset. */
+function cxClockShift(t) {
+  const tz = typeof settings === "function" ? (settings() || {}).tz : "";
+  if (tz) {
+    try {
+      if (!cxClockShift._f || cxClockShift._f.tz !== tz) {
+        cxClockShift._f = { tz, fmt: new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric",
+          month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }) };
+      }
+      const p = {};
+      for (const x of cxClockShift._f.fmt.formatToParts(new Date(t * 1000))) p[x.type] = Number(x.value);
+      const wall = Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) / 1000;
+      if (isFinite(wall)) return Math.round(wall - Math.floor(t));
+    } catch (e) { /* a zone this browser does not know: the device's own */ }
+  }
+  return -new Date(t * 1000).getTimezoneOffset() * 60;
+}
+
 /* The line's points on the reader's clock (pure): the library labels its times as UTC, so an hour's line is moved into
-   local time first, and `from` is where the span's window opens. The night the clocks go back, two hours read the same
+   the site's time first (cxClockShift), and `from` is where the span's window opens. The night the clocks go back, two hours read the same
    on the reader's clock: the later one stands, as it may be the price now (the review of 16 December: kept the
    earlier, a 24H line drawn that night in New York ended an hour stale). */
 function cxHomeData(s, hourly) {
-  const shift = (t) => (hourly ? t - new Date(t * 1000).getTimezoneOffset() * 60 : t);
+  const shift = (t) => (hourly ? t + cxClockShift(t) : t);
   const data = [];
   s.t.forEach((t, i) => {
     const time = shift(t), last = data[data.length - 1];
@@ -3731,7 +3752,7 @@ function cxHourCandles(rows) {
   const out = [];
   for (const r of rows || []) {
     if (!Array.isArray(r) || r.length < 5 || [r[1], r[2], r[3], r[4]].some((x) => !(Number(x) > 0))) continue;
-    const t = r[0] - new Date(r[0] * 1000).getTimezoneOffset() * 60;
+    const t = r[0] + cxClockShift(r[0]);
     const v = r[5] == null ? null : Number(r[5]);
     const last = out[out.length - 1];
     if (last && t <= last[0]) {
@@ -3834,7 +3855,8 @@ async function cxDraw(host, c) {
   const quote = s.inBtc
     ? `Priced in Bitcoin: each ${one}’s close over Bitcoin’s close that ${one}, ${s.close.length.toLocaleString("en-US")} ${unit} paired, drawn as a line (the two coins’ highs and lows came at different moments). A rising line is ${cxEsc(c.sym)} beating Bitcoin`
     : CX.quote === "BTC" && cxCanBtc(c) && !s.hourly ? "Bitcoin’s candles did not load, so this is in dollars" : "";
-  const asOf = s.at ? new Date(s.at * 1000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+  // When the candles were fetched, on the site's clock (tzTime: the zone picked in Settings, else this device's).
+  const asOf = s.at && typeof tzTime === "function" ? tzTime(s.at * 1000) : "";
   if (note) note.innerHTML = s.candles
     ? `Candles: ${cxEsc((doc && doc.source) || "Coinbase")}, an hour each, in your own time${asOf ? `, fetched at ${asOf}` : ""}. Drag the chart to go back up to two weeks; drag the dates under it, pinch or scroll to zoom. Moving averages 20, 50 and 200, Hull 9, Bollinger 20 × 2, RSI 14 and MACD 12/26/9 are worked out over the hours here; the 200-week average, the power law, the range ahead and the read’s calls are daily, on 1M and longer.`
     : s.hourly
@@ -3931,7 +3953,7 @@ function cxChartModel(s, H = 420) {
     const axis = [], data = [];
     s.t.forEach((t, i) => {
       if (cl[i] == null) return;
-      const time = t - new Date(t * 1000).getTimezoneOffset() * 60, k = axis.length - 1;
+      const time = t + cxClockShift(t), k = axis.length - 1;
       if (k >= 0 && time <= axis[k]) { if (time === axis[k]) data[k] = cl[i]; return; }
       axis.push(time);
       data.push(cl[i]);
