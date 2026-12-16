@@ -1,0 +1,422 @@
+"""The Crypto page opens on the reader's own coins (web/js/crypto.js cxHomeHTML, cxHomeCoins, cxHomeSeries,
+cxDrawHome; 16 December 2026).
+
+The owner, with a picture of Coinbase's home screen beside one of this page: the Markets tab should open the way that
+app does — what the reader holds, what it is worth, how it moved, and a chart of it — and the charts should be
+TradingView's, the kind that drag back through history with the dates along the bottom. What these hold:
+
+  * the balance adds up the holdings typed into this browser and the wallets read from the chain, one line a coin (a
+    wallet's Bitcoin and a typed-in Bitcoin are one line), the wallets' tokens the list does not carry apart (priced by
+    the explorer, never by a symbol), the stablecoins as the cash; a coin off the list or priced at nothing is left out;
+  * the line is today's coins at each moment's prices: each coin's last close at or before the moment, carried two
+    steps at most, from the first moment every coin has a price; it ends on the list's prices now (the balance over
+    it), hourly for 24H and 1W, daily for 1M and 1Y, weekly (Mondays) for All; a coin with no closes leaves the line
+    empty rather than draw someone else's holdings, and a dollar coin with none stays a dollar;
+  * the top of the Markets tab is drawn first: nothing held, the balance at nothing and the form to add a coin; held,
+    the balance, the move, the chart's box, its five spans, the crypto and the cash with their coins (names escaped);
+  * the chart is TradingView's Lightweight Charts, with its logo and the notice its licence asks for in the page's foot,
+    and a finger drawn up or down it still scrolls the page;
+  * in a browser (opt-in: QB_BROWSER_TESTS=1), the chart draws at a phone's width, opens on the span's window, drags
+    back through time, follows the crosshair with the balance, and switches span.
+"""
+import importlib.util
+import json
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+_spec = importlib.util.spec_from_file_location("_cxdraw", ROOT / "tests" / "test_the_crypto_page_draws_every_report.py")
+_cx = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_cx)
+
+DAY = 86400
+WEDNESDAY = 1797379200            # 16 December 2026, 00:00 UTC
+MONDAY = WEDNESDAY - 2 * DAY      # that week's Monday, the weekly candles' key
+
+COINS = [
+    {"id": "bitcoin", "name": "Bitcoin", "sym": "BTC", "price": 40000.0, "chg_24h": -5.0, "kind": "coin", "rank": 1},
+    {"id": "ethereum", "name": "Ethereum", "sym": "ETH", "price": 2000.0, "chg_24h": 10.0, "kind": "coin", "rank": 2},
+    {"id": "usd-coin", "name": "USDC", "sym": "USDC", "price": 1.0, "chg_24h": 0.0, "kind": "stable", "rank": 3},
+    {"id": "evil", "name": "Evil <script>alert(1)</script>", "sym": "E<i>", "price": 2.0, "chg_24h": None,
+     "kind": "coin", "rank": 4},
+    {"id": "zero", "name": "Zero", "sym": "ZZZ", "price": 0, "chg_24h": 1.0, "kind": "coin", "rank": 5},
+    {"id": "wbtc", "name": "Wrapped Bitcoin", "sym": "WBTC", "price": 40000.0, "chg_24h": -5.0, "kind": "wrapped",
+     "rank": 6},
+]
+HELD = {"bitcoin": {"amt": 0.1, "cost": 30000}, "usd-coin": {"amt": 50, "cost": None}, "evil": {"amt": 10},
+        "gone": {"amt": 3, "cost": 1}, "zero": {"amt": 5}}
+# A Bitcoin wallet and an Ethereum-style one: each chain's own coin, a token the explorer prices, and a spam token
+# it does not (borrowing a real name to look like money).
+BTC_WALLET = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
+EVM_WALLET = "0x" + "ab" * 20
+READS = {
+    BTC_WALLET: {"assets": [{"sym": "BTC", "name": "Bitcoin", "amount": 0.05, "native": True, "net": "bitcoin",
+                             "usd": 39000}]},
+    EVM_WALLET: {"assets": [{"sym": "ETH", "name": "Ether", "amount": 1, "native": True, "net": "ethereum", "usd": 1990},
+                            {"sym": "USDC", "name": "USD Coin", "amount": 10, "native": False, "net": "base",
+                             "contract": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", "usd": 1.0},
+                            {"sym": "USDC", "name": "Claim at scam.example", "amount": 1e9, "native": False,
+                             "net": "base", "contract": "0xbad"}]},
+}
+STORE = r"""const mem = {};
+Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true,
+  value: { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } } });
+"""
+
+
+def _node():
+    if not shutil.which("node"):
+        print("      (skipped: no node)")
+        return False
+    return True
+
+
+def _daily(first_day, closes):
+    return [[first_day + k * DAY, c, c, c, c, 1.0] for k, c in enumerate(closes)]
+
+
+def test_the_coins_add_up_from_this_browser_and_the_wallets_once_a_coin():
+    if not _node():
+        return
+    got = _cx._run(f"""const p = cxHomeCoins({json.dumps(HELD)}, {json.dumps(list(READS.values()))}, {json.dumps(COINS)});
+const none = cxHomeCoins({{}}, [], {json.dumps(COINS)});
+process.stdout.write(JSON.stringify({{ p, none }}));""")
+    p = got["p"]
+    # Bitcoin: 0.1 typed in and 0.05 in the wallet, one line; Ethereum from the wallet; USDC the cash; the evil coin at
+    # its price with no day's move; "gone" (off the list) and "zero" (priced at nothing) left out.
+    assert [ln["id"] for ln in p["lines"]] == ["bitcoin", "ethereum", "usd-coin", "evil"], p["lines"]
+    btc, eth, usdc, evil = p["lines"]
+    assert abs(btc["amt"] - 0.15) < 1e-12 and abs(btc["value"] - 6000) < 1e-6
+    assert abs(btc["day"] - (6000 - 6000 / 0.95)) < 1e-6
+    assert abs(eth["value"] - 2000) < 1e-9 and abs(eth["day"] - (2000 - 2000 / 1.1)) < 1e-6
+    assert usdc["cash"] is True and btc["cash"] is False and abs(usdc["value"] - 50) < 1e-9 and usdc["day"] == 0
+    assert evil["day"] is None and evil["chg"] is None and abs(evil["value"] - 20) < 1e-9
+    # The wallet's priced token the list does not carry: in the total, apart; the spam token nobody prices: nowhere.
+    assert abs(p["other"] - 10) < 1e-9 and p["otherN"] == 1
+    assert abs(p["listed"] - 8070) < 1e-6 and abs(p["total"] - 8080) < 1e-6
+    assert abs(p["cash"] - 50) < 1e-9 and abs(p["crypto"] - 8030) < 1e-6
+    day = (6000 - 6000 / 0.95) + (2000 - 2000 / 1.1)
+    assert abs(p["day"] - day) < 1e-6 and abs(p["dayPct"] - day / (8080 - day) * 100) < 1e-9
+    n = got["none"]
+    assert n["lines"] == [] and n["total"] == 0 and n["dayPct"] is None and n["other"] == 0
+
+
+def test_the_line_is_todays_coins_at_each_days_prices_from_the_day_all_have_one():
+    if not _node():
+        return
+    d0 = WEDNESDAY - 9 * DAY
+    btc = _daily(d0, [30000 + 1000 * k for k in range(10)])                         # D0..D9 (D9 is today)
+    eth_rows = _daily(d0 + 3 * DAY, [1500 + 100 * k for k in range(7)])             # D3..D9
+    eth_gap1 = [r for r in eth_rows if r[0] != d0 + 6 * DAY]                         # D6 missing: carried a day
+    eth_gap3 = [r for r in eth_rows if r[0] not in (d0 + 6 * DAY, d0 + 7 * DAY, d0 + 8 * DAY)]   # three days missing
+    lines = [{"id": "bitcoin", "amt": 0.15, "value": 6000.0, "cash": False},
+             {"id": "ethereum", "amt": 1.0, "value": 2000.0, "cash": False}]
+    got = _cx._run(f"""const lines = {json.dumps(lines)};
+const f = (eth) => ({{ bitcoin: {{ daily: {json.dumps(btc)} }}, ethereum: {{ daily: eth }} }});
+const now = {WEDNESDAY + 12 * 3600};
+const a = cxHomeSeries(lines, f({json.dumps(eth_gap1)}), "1M", now);
+const y = cxHomeSeries(lines, f({json.dumps(eth_rows)}), "1Y", now, 25);
+const g = cxHomeSeries(lines, f({json.dumps(eth_gap3)}), "1M", now);
+const next = cxHomeSeries(lines, f({json.dumps(eth_rows)}), "1M", {WEDNESDAY + DAY + 3600});
+const move = cxHomeMove(a);
+process.stdout.write(JSON.stringify({{ a, y, g, next, move }}));""")
+    a = got["a"]
+    days = [d0 + k * DAY for k in range(3, 10)]
+    assert a["t"] == days, a["t"]                                       # from D3: the first day both have a close
+    eth = {r[0]: r[4] for r in eth_gap1}
+    for i, t in enumerate(days[:-1]):
+        close = eth.get(t, eth.get(t - DAY))                           # D6 takes D5's close
+        want = 0.15 * (30000 + 1000 * ((t - d0) // DAY)) + close
+        assert abs(a["v"][i] - want) < 1e-6, (i, a["v"][i], want)
+    assert abs(a["v"][-1] - 8000) < 1e-9                                # today's candle: the list's prices now
+    assert a["cut"] is True and a["start"] == days[0] and a["from"] == 0 and a["missing"] == []
+    assert a["step"] == DAY and abs(a["live"] - 8000) < 1e-9
+    m = got["move"]
+    assert abs(m["chg"] - (a["v"][-1] - a["v"][0])) < 1e-9 and abs(m["pct"] - m["chg"] / a["v"][0] * 100) < 1e-9
+    # The flat part (wallet tokens with no history) is added at every day, the end included.
+    y = got["y"]
+    assert len(y["t"]) == 7 and abs(y["v"][-1] - 8025) < 1e-9 and abs(y["v"][0] - (0.15 * 33000 + 1500 + 25)) < 1e-6
+    # A close carried more than two days is no close: D8 is left out (D6 and D7 carry D5's).
+    assert got["g"]["t"] == [d0 + k * DAY for k in (3, 4, 5, 6, 7, 9)], got["g"]["t"]
+    # The next day, before its candle: a new last day at the list's prices.
+    nx = got["next"]
+    assert nx["t"][-1] == WEDNESDAY + DAY and nx["t"][-2] == WEDNESDAY and abs(nx["v"][-1] - 8000) < 1e-9
+
+
+def test_an_hours_line_lines_up_coins_read_minutes_apart_and_opens_on_the_last_day():
+    if not _node():
+        return
+    end = WEDNESDAY + 15 * 3600                                         # on the hour
+    btc = [40000 + i for i in range(169)]                               # 169 points: exactly an hour apart
+    eth = [2000 + 2 * i for i in range(169)]
+    lines = [{"id": "bitcoin", "amt": 0.15, "value": 6000.0, "cash": False},
+             {"id": "ethereum", "amt": 1.0, "value": 2000.0, "cash": False}]
+    got = _cx._run(f"""const lines = {json.dumps(lines)};
+const files = {{ bitcoin: {{ spark7: {json.dumps(btc)}, spark_end: {end} }},
+                 ethereum: {{ spark7: {json.dumps(eth)}, spark_end: {end + 1200} }} }};
+const h = cxHomeSeries(lines, files, "24H", {end + 1500});
+const w = cxHomeSeries(lines, files, "1W", {end + 1500});
+const later = cxHomeSeries(lines, files, "24H", {end + 3 * 3600 + 60});
+process.stdout.write(JSON.stringify({{ h, w, later }}));""")
+    h = got["h"]
+    hours = [end - (168 - i) * 3600 for i in range(169)]
+    assert h["t"] == hours                                              # Ethereum's read 20 minutes later: same hours
+    for i in (0, 1, 50, 167):
+        assert abs(h["v"][i] - (0.15 * btc[i] + eth[i])) < 1e-6, i
+    assert abs(h["v"][-1] - 8000) < 1e-9 and h["step"] == 3600 and h["cut"] is False
+    assert h["from"] == 169 - 25 and h["t"][h["from"]] == end - 24 * 3600    # 24H opens on the last day
+    assert got["w"]["t"] == hours and got["w"]["from"] == 0                    # 1W: the whole week
+    later = got["later"]
+    assert later["t"][-1] == end + 3 * 3600 and later["t"][-2] == end and abs(later["v"][-1] - 8000) < 1e-9
+
+
+def test_the_whole_history_is_weekly_and_ends_on_this_weeks_monday():
+    if not _node():
+        return
+    weeks = [[MONDAY - (9 - k) * 7 * DAY, 0, 0, 0, 20000 + 1000 * k, 1] for k in range(10)]
+    lines = [{"id": "bitcoin", "amt": 0.5, "value": 20000.0, "cash": False}]
+    got = _cx._run(f"""const s = cxHomeSeries({json.dumps(lines)}, {{ bitcoin: {{ weekly: {json.dumps(weeks)} }} }}, "ALL", {WEDNESDAY + 5 * 3600});
+process.stdout.write(JSON.stringify(s));""")
+    assert got["t"] == [w[0] for w in weeks] and got["step"] == 7 * DAY and got["from"] == 0
+    assert abs(got["v"][0] - 10000) < 1e-9 and abs(got["v"][-1] - 20000) < 1e-9   # this week's: the list's price
+
+
+def test_a_coin_without_closes_leaves_the_line_empty_and_a_dollar_coin_stays_a_dollar():
+    if not _node():
+        return
+    d0 = WEDNESDAY - 4 * DAY
+    btc = _daily(d0, [30000, 31000, 32000, 33000, 34000])
+    btc_line = {"id": "bitcoin", "amt": 1.0, "value": 40000.0, "cash": False}
+    got = _cx._run(f"""const btc = {{ daily: {json.dumps(btc)} }};
+const noEth = cxHomeSeries([{json.dumps(btc_line)}, {{ id: "ethereum", amt: 1, value: 2000, cash: false }}], {{ bitcoin: btc, ethereum: null }}, "1M", {WEDNESDAY + 60});
+const usdc = cxHomeSeries([{json.dumps(btc_line)}, {{ id: "usd-coin", amt: 50, value: 49.9, cash: true }}], {{ bitcoin: btc }}, "1M", {WEDNESDAY + 60});
+const onlyCash = cxHomeSeries([{{ id: "usd-coin", amt: 50, value: 50, cash: true }}], {{}}, "1M", {WEDNESDAY + 60});
+// A stablecoin with a short history (the list's dollar coins carry a year, Bitcoin ten): its first close stands
+// before it, so it never cuts the line's start, and a gap in it is carried however long.
+const shortCash = cxHomeSeries([{json.dumps(btc_line)}, {{ id: "usd-coin", amt: 50, value: 50, cash: true }}],
+  {{ bitcoin: btc, "usd-coin": {{ daily: [[{d0 + 3 * DAY}, 1, 1, 1, 0.98, 1]] }} }}, "1M", {WEDNESDAY + 60});
+const nothing = cxHomeSeries([], {{}}, "1M", {WEDNESDAY + 60});
+process.stdout.write(JSON.stringify({{ noEth, usdc, onlyCash, nothing, shortCash }}));""")
+    assert got["noEth"]["t"] == [] and got["noEth"]["missing"] == ["ethereum"]
+    u = got["usdc"]
+    assert [round(v, 6) for v in u["v"][:-1]] == [30049.9, 31049.9, 32049.9, 33049.9] and abs(u["v"][-1] - 40049.9) < 1e-9
+    assert got["onlyCash"]["t"] == [] and got["onlyCash"]["missing"] == []      # nothing that moves: no line
+    assert got["nothing"]["t"] == []
+    sc = got["shortCash"]
+    assert sc["t"] == [d0 + k * DAY for k in range(5)] and sc["cut"] is False, sc
+    assert [round(v, 6) for v in sc["v"][:-1]] == [30049.0, 31049.0, 32049.0, 33049.0] and abs(sc["v"][-1] - 40050) < 1e-9
+
+
+def _home(js_setup: str, board: dict):
+    return _cx._run(STORE + js_setup + f"""
+const d = {json.dumps(board)};
+process.stdout.write(JSON.stringify({{ html: cxHomeHTML(d), market: cxMarketHTML(d), foot: cxFootHTML(d),
+  footTv: cxFootHTML(d, true) }}));""")
+
+
+def test_the_top_of_the_markets_tab_is_the_readers_own_coins():
+    if not _node():
+        return
+    coins = [dict(c, spark=[1, 2, 3], img="") for c in COINS]
+    member = {"coins": coins, "global": {}, "market": {}, "updated": WEDNESDAY}
+    free = dict(member, locked={"reads": True})
+    empty = _home("", member)
+    html = empty["html"]
+    _cx._clean(html, "empty top")
+    assert 'class="card cx-home cx-home-empty" data-cx-home' in html and "$0.00" in html
+    assert "Add the coins you hold, or a wallet’s public address," in html
+    assert "data-cx-home-form novalidate>" in html                      # the form open: nothing to show without it
+    assert "data-cx-home-chart" not in html and "data-cx-home-range" not in html and "data-cx-home-add" not in html
+    # The Markets tab is drawn from the top: the reader's coins first, the market under them.
+    m = empty["market"].lstrip()
+    assert m.startswith('<section class="card cx-home') and m.index("data-cx-home") < m.index('class="cx-hero"')
+    freeHtml = _home("", free)["html"]
+    assert "Add the coins you hold to see" in freeHtml and "Add a wallet" in freeHtml
+    # Held: two wallets read and the holdings typed in.
+    setup = (f"mem.qb_cx_holdings = {json.dumps(json.dumps(HELD))};\n"
+             f"mem.qb_cx_wallets = {json.dumps(json.dumps([BTC_WALLET, EVM_WALLET]))};\n"
+             f"CX.wal[{json.dumps(BTC_WALLET)}] = {{ state: \"ok\", at: Date.now(), data: {json.dumps(READS[BTC_WALLET])} }};\n"
+             f"CX.wal[{json.dumps(EVM_WALLET)}] = {{ state: \"ok\", at: Date.now(), data: {json.dumps(READS[EVM_WALLET])} }};\n"
+             "CX.homeForm = { open: false, coin: \"bitcoin\", amt: \"\", cost: \"\" };\n")
+    full = _home(setup, member)
+    h = full["html"]
+    _cx._clean(h, "held top")
+    assert 'class="card cx-home" data-cx-home' in h and "$8,080.00" in h
+    # The move is written beside the balance once the line is in (from the line itself): not before.
+    assert '<div class="cx-home-chg" data-cx-home-chg></div>' in h
+    assert "data-cx-home-chart" in h and "data-cx-home-note" in h
+    spans = re.findall(r'data-cx-home-range="([^"]+)"\s+aria-pressed="(true|false)"', h)
+    assert spans == [("24H", "true"), ("1W", "false"), ("1M", "false"), ("1Y", "false"), ("ALL", "false")], spans
+    assert re.search(r"<summary><span>Crypto</span><b>\$8,030\.00</b></summary>", h)
+    assert re.search(r"<summary><span>Cash <small>stablecoins</small></span><b>\$50\.00</b></summary>", h)
+    assert h.index('href="#crypto/bitcoin"') < h.index('href="#crypto/ethereum"') < h.index('href="#crypto/usd-coin"')
+    assert "0.15 BTC" in h and "Evil &lt;script&gt;" in h and "E&lt;i&gt;" in h
+    assert "One token in your wallets the list does not carry</span><b>$10.00</b>" in h
+    assert "Claim at scam.example" not in h
+    assert "Your wallets (2)" in h and 'data-cx-home-add aria-expanded="false"' in h
+    # The form, folded: the list's coins by rank, wrapped ones left out, the held ones marked, Bitcoin filled in.
+    form = h[h.index("<form"):h.index("</form>")]
+    assert " hidden>" in form.split("\n")[0]
+    assert 'value="wbtc"' not in form and 'value="zero"' not in form
+    assert form.index('value="bitcoin"') < form.index('value="ethereum"') < form.index('value="evil"')
+    assert "Bitcoin (BTC) · held" in form and "Ethereum (ETH)</option>" in form
+    assert 'name="amt" value="0.1"' in form and 'name="cost" value="30000"' in form and "Remove BTC" in form
+    # The foot credits TradingView on the page whose chart it draws, and only there.
+    tv = full["footTv"]
+    assert "TradingView Lightweight Charts™" in tv and "Copyright © 2025 TradingView, Inc." in tv
+    assert 'href="https://www.tradingview.com/"' in tv and "TradingView" not in full["foot"]
+    assert full["market"].count("TradingView Lightweight Charts™") == 1
+
+
+def test_the_chart_is_tradingviews_and_a_finger_up_or_down_still_scrolls_the_page():
+    js = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    body = js[js.index("async function cxDrawHome("):js.index("function cxHomeRedraw(")]
+    assert "loadLightweightCharts()" in body and "lwc.createChart(box," in body and "lwc.AreaSeries" in body
+    assert "attributionLogo: true" in body                           # the TradingView logo, linked, in the corner
+    assert "horzTouchDrag: true, vertTouchDrag: false" in body        # sideways moves the chart; up and down, the page
+    assert "fixLeftEdge: true" in body and "handleScale: { mouseWheel: true, pinch: true" in body
+    assert "subscribeCrosshairMove" in body and "subscribeVisibleLogicalRangeChange" in body
+    # The notice the foot carries is the library's own NOTICE, vendored beside it.
+    notice = (ROOT / "web" / "vendor" / "lightweight-charts.NOTICE.txt").read_text(encoding="utf-8")
+    assert "TradingView Lightweight Charts™" in notice and "2025 TradingView, Inc." in notice
+    assert "https://www.tradingview.com/" in notice
+    # Drawn on the Markets tab, after the page draws the tab; read again where a wallet's answer comes in.
+    wire = js[js.index("function cxWireMarket("):js.index("function cxWireMarket(") + 2500]
+    assert "cxWireHome(home); cxDrawHome(home);" in wire
+    assert "cxHomeSoon();" in js[js.index("async function cxWalletsLoad("):js.index("function cxWalletsPaint(")]
+
+
+BROWSER_STUBS = r"""
+const state = { view: "crypto", cryptoCoin: "", quiet: true };
+const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const escapeAttr = escapeHtml;
+const icon = (name) => `<i data-icon="${name}"></i>`;
+const memberLockHTML = (title, body) => `<div class="member-lock"><b>${escapeHtml(title)}</b><p>${escapeHtml(body)}</p></div>`;
+const pct = (x) => `${(x * 100).toFixed(1)}%`;
+const safeHref = (u) => u;
+const boardFetch = async () => ({ ok: false, status: 503 });
+const loadLightweightCharts = async () => window.LightweightCharts || null;
+"""
+
+
+def test_in_a_browser_the_chart_draws_drags_back_through_time_and_switches_span():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    if not shutil.which("node"):
+        print("      (skipped: no node)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    css = lambda n: (ROOT / "web" / "css" / n).read_text(encoding="utf-8")   # noqa: E731
+    src = lambda n: (ROOT / n).read_text(encoding="utf-8")                  # noqa: E731
+    end = WEDNESDAY + 15 * 3600
+    files = {
+        "bitcoin": {"spark7": [40000 + 30 * ((i * 7) % 23) for i in range(169)], "spark_end": end,
+                    "daily": _daily(WEDNESDAY - 729 * DAY, [20000 + 30 * k for k in range(730)]),
+                    "weekly": [[MONDAY - (99 - k) * 7 * DAY, 0, 0, 0, 10000 + 300 * k, 1] for k in range(100)]},
+        "ethereum": {"spark7": [2000 + ((i * 5) % 17) for i in range(169)], "spark_end": end,
+                     "daily": _daily(WEDNESDAY - 729 * DAY, [1000 + k for k in range(730)]),
+                     "weekly": [[MONDAY - (99 - k) * 7 * DAY, 0, 0, 0, 500 + 15 * k, 1] for k in range(100)]},
+    }
+    board = {"coins": COINS[:3], "updated": end + 600}
+    held = {"bitcoin": {"amt": 0.1, "cost": None}, "ethereum": {"amt": 1.5, "cost": None}}
+    html = (f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
+            f"<style>{css('styles.css')}</style><style>{css('crypto.css')}</style></head><body>"
+            f"<div style='width:358px;margin:0 16px'><div id='crypto-body'></div></div></body></html>")
+    with sync_playwright() as pw:
+        kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage"]}
+        if os.path.exists("/opt/pw-browsers/chromium"):
+            kw["executable_path"] = "/opt/pw-browsers/chromium"
+        browser = pw.chromium.launch(**kw)
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.set_content(html)
+            page.add_script_tag(content=src("web/vendor/lightweight-charts.standalone.production.js"))
+            page.add_script_tag(content=BROWSER_STUBS + src("web/js/crypto.js") + """
+;window.__cx = { CX, cxHomeHTML, cxWireHome, cxDrawHome, cxHomeCoins, cxHomeSeries, cxHomeMove, cxHomeChgHTML };""")
+            got = page.evaluate("""async ([board, files, held]) => {
+              const { CX, cxHomeHTML, cxWireHome, cxDrawHome } = window.__cx;
+              // A page set from a string has no storage of its own: the holdings as the page keeps them for a visit
+              // when the browser refuses to save them.
+              CX.mem.hold = held;
+              CX.board = board;
+              for (const [id, doc] of Object.entries(files)) CX.file[id] = { at: Date.now(), doc };
+              const host = document.getElementById("crypto-body");
+              host.innerHTML = cxHomeHTML(board);
+              const el = host.querySelector("[data-cx-home]");
+              cxWireHome(el);
+              await cxDrawHome(el);
+              await new Promise((r) => setTimeout(r, 400));
+              const box = el.querySelector("[data-cx-home-chart]").getBoundingClientRect();
+              const card = el.getBoundingClientRect();
+              const logo = el.querySelector("#tv-attr-logo");
+              const r = CX.homeChart.timeScale().getVisibleLogicalRange();
+              const { cxHomeCoins, cxHomeSeries, cxHomeMove, cxHomeChgHTML } = window.__cx;
+              const p = cxHomeCoins(held, [], board.coins), docs = {};
+              for (const l of p.lines) docs[l.id] = files[l.id];
+              const mv = cxHomeMove(cxHomeSeries(p.lines, docs, "24H", board.updated));
+              const want = document.createElement("div");
+              want.innerHTML = cxHomeChgHTML(mv.chg, mv.pct, "24H");
+              return { canvases: el.querySelectorAll("[data-cx-home-chart] canvas").length, want: want.textContent,
+                       logo: logo ? logo.href : "", boxW: box.width, cardR: card.right, boxR: box.right,
+                       box: [box.left, box.top, box.width, box.height],
+                       total: el.querySelector("[data-cx-home-total]").textContent,
+                       chg: el.querySelector("[data-cx-home-chg]").textContent,
+                       note: el.querySelector("[data-cx-home-note]").textContent, from: r.from, to: r.to,
+                       win: CX.homeWin };
+            }""", [board, files, held])
+            assert got["canvases"] >= 1, got
+            assert got["logo"].startswith("https://www.tradingview.com/"), got["logo"]
+            assert got["boxR"] <= got["cardR"] + 0.5, got                      # the chart stays inside its card
+            assert got["total"] == "$7,000.00", got["total"]                   # 0.1 × $40,000 + 1.5 × $2,000
+            assert got["chg"] == got["want"] and got["chg"].endswith("24H"), (got["chg"], got["want"])
+            assert "Your coins as they are now, at each hour’s prices" in got["note"]
+            # 24H opens on the last day of the hourly week: 25 hours on screen, the line's end at the right.
+            assert abs((got["to"] - got["from"]) - 24) < 1.01 and got["win"]["atEnd"] is True, got
+            x, y, w, hgt = got["box"]
+            # The crosshair: the balance follows it, with the move from that moment to now.
+            page.mouse.move(x + w * 0.35, y + hgt * 0.5)
+            page.wait_for_timeout(150)
+            hover = page.evaluate("""() => ({ total: document.querySelector("[data-cx-home-total]").textContent,
+                                              chg: document.querySelector("[data-cx-home-chg]").textContent })""")
+            assert hover["total"] != "$7,000.00" and "since" in hover["chg"], hover
+            # Dragged to the right: the chart goes back in time.
+            page.mouse.down()
+            page.mouse.move(x + w * 0.85, y + hgt * 0.5, steps=8)
+            page.mouse.up()
+            page.wait_for_timeout(300)
+            dragged = page.evaluate("() => window.__cx.CX.homeWin")
+            assert dragged["to"] < got["to"] - 2 and dragged["atEnd"] is False, (got["to"], dragged)
+            page.mouse.move(5, 5)
+            page.wait_for_timeout(100)
+            # 1Y: the daily closes, the last 365 days on screen, the move over the year.
+            page.click('[data-cx-home-range="1Y"]')
+            page.wait_for_timeout(500)
+            year = page.evaluate("""() => { const CX = window.__cx.CX, r = CX.homeChart.timeScale().getVisibleLogicalRange();
+              return { range: CX.homeRange, width: r.to - r.from,
+                       chg: document.querySelector("[data-cx-home-chg]").textContent,
+                       pressed: document.querySelector('[data-cx-home-range="1Y"]').getAttribute("aria-pressed") }; }""")
+            assert year["range"] == "1Y" and year["pressed"] == "true" and abs(year["width"] - 365) < 1.01, year
+            assert "1Y" in year["chg"], year
+        finally:
+            browser.close()
+    assert not errors, errors
+
+
+if __name__ == "__main__":
+    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
+    for t in tests:
+        t()
+        print(f"  ok  {t.__name__}")
+    print(f"{len(tests)} tests passed.")

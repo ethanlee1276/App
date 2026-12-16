@@ -294,6 +294,11 @@ const CX = {
   // The watchlist and the holdings as last saved, when the browser refused to keep them (storage off, or full): held
   // for the visit here, where they used to vanish at the next redraw.
   mem: { watch: null, hold: null },
+  // The top of the Markets tab, the reader's own coins (cxHomeHTML): the span picked under its chart, the window the
+  // reader dragged the chart to (kept through the page's five-minute redraw), the add-a-coin form's draft, which of
+  // its rows are open, and the chart itself with the number of the drawing in hand.
+  homeRange: "24H", homeWin: null, homeForm: { open: false, coin: "", amt: "", cost: "" }, homeOpen: {},
+  homeChart: null, homeDraw: 0, homeSoon: 0,
 };
 
 /* The members' half (cryptoreads.json, paid whole): every coin's read, the outlook and the day's report. Fetched when
@@ -638,6 +643,7 @@ async function cxWalletsLoad(host) {
       cxWalletsPaint(CX.walHost);
       await cxReadWallet(next);
       cxWalletsPaint(CX.walHost);
+      cxHomeSoon();                                // the top of the Markets tab counts the wallet now
     }
   } finally { CX.walBusy = false; }
 }
@@ -678,6 +684,442 @@ function cxToggleWatch(id) {
   const list = [...w].slice(0, 200);
   try { localStorage.setItem(CX_WATCH_KEY, JSON.stringify(list)); CX.mem.watch = null; } catch (e) { CX.mem.watch = list; }
   return w.has(id);
+}
+
+/* ---------- your crypto: the top of the Markets tab ---------- */
+/* THE OWNER, 16 December 2026, with a picture of Coinbase's home screen beside one of this page: the Crypto page should
+   open the way that app does — what the reader holds, what it is worth, how it moved, and a chart of it — and its charts
+   should be TradingView's, the kind that drag back through the coin's history with the dates along the bottom, "not
+   just one static view". The Markets tab now opens on the reader's own coins: the holdings typed into this browser and,
+   for members, the wallets read from the chain. Nothing new leaves the browser.
+   THE CHART IS TODAY'S COINS AT PAST PRICES, and says so under it: no exchange's history is read, so a coin bought
+   last week is drawn as if it had been held all along. An exchange's app draws the balance it kept; this page has none
+   to draw. Drawn with TradingView's Lightweight Charts (web/vendor, loaded on first use by visuals.js), credited in
+   the chart's corner and in the page's foot, as its licence asks. */
+const CX_HOME_RANGES = ["24H", "1W", "1M", "1Y", "ALL"];
+
+/* A balance the way an exchange's app writes it: always to the cent, a true minus. */
+function cxCents(v) {
+  if (v == null || !Number.isFinite(v)) return "—";
+  return (v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/* A colour token at a strength, for the chart's fill (the chart library takes colours, not the page's variables). */
+function cxAlpha(color, a) {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(color || "").trim());
+  if (!m) return `rgba(245, 185, 59, ${a})`;
+  const h = m[1].length === 3 ? m[1].split("").map((x) => x + x).join("") : m[1];
+  return `rgba(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)}, ${a})`;
+}
+
+/* The saved wallets' answers in hand (this visit's reads). */
+function cxHomeReads() {
+  return cxWallets().map((a) => CX.wal[a]).filter((st) => st && st.data).map((st) => st.data);
+}
+
+/* What the reader holds, at the list's prices (pure): the holdings typed into this browser and the wallets' answers, one
+   line a coin of the list (a wallet's Bitcoin and a typed-in Bitcoin are one line, their amounts added), and apart from
+   them the wallets' tokens the list does not carry — priced by the explorer (cxWalletValue: never by a symbol), counted
+   in the total, with no price history here. A coin off the list, or priced at nothing, is left out, as the Watchlist
+   leaves it out. Dollar coins (and the list's other stablecoins) are the cash, the way the exchange's app splits its
+   home screen into crypto and cash. The day's move is the list's 24-hour change on each line. */
+function cxHomeCoins(holdings, reads, coins) {
+  const by = new Map((coins || []).map((c) => [c.id, c]));
+  const amt = new Map();
+  const add = (id, a) => {
+    if (by.has(id) && a > 0 && Number.isFinite(a)) amt.set(id, (amt.get(id) || 0) + a);
+  };
+  for (const [id, h] of Object.entries(holdings || {})) add(id, Number(h && h.amt));
+  let other = 0, otherN = 0;
+  for (const read of reads || []) {
+    for (const r of cxWalletValue(read, coins).priced) {
+      if (r.coin) add(r.coin, r.amount);
+      else if (r.worth > 0) { other += r.worth; otherN += 1; }
+    }
+  }
+  const lines = [];
+  for (const [id, a] of amt) {
+    const c = by.get(id);
+    if (!(c.price > 0)) continue;
+    const value = a * c.price;
+    const chg = c.chg_24h != null && c.chg_24h > -100 ? c.chg_24h : null;
+    lines.push({ id, name: c.name, sym: c.sym, img: c.img, amt: a, price: c.price, value, chg,
+      day: chg != null ? value - value / (1 + chg / 100) : null, cash: c.kind === "stable" });
+  }
+  lines.sort((x, y) => y.value - x.value);
+  const sum = (f) => lines.reduce((s2, l) => s2 + f(l), 0);
+  const listed = sum((l) => l.value), cash = sum((l) => (l.cash ? l.value : 0)), day = sum((l) => l.day || 0);
+  const total = listed + other;
+  return { lines, other, otherN, listed, cash, crypto: total - cash, total, day,
+    dayPct: lines.some((l) => l.day != null) && total - day > 0 ? (day / (total - day)) * 100 : null };
+}
+
+/* THE LINE (pure): what the coins held now were worth at each hour (24H and 1W: the coin files' hourly week), each day
+   (1M and 1Y: their daily closes, two years) or each week (ALL: their weekly closes, the whole history), from the first
+   moment every one of them has a price. A coin's price at a moment is its last close at or before it, carried two steps
+   at most (one coin's hour falls a few minutes off another's; a day a source skipped); a moment some coin has no price
+   for is left out. `flat` (the wallets' tokens with no history here) is added at every moment, as it is worth today.
+   The line ends on the list's prices at `now` — the total over the chart — in the line's own step: the last moment's
+   value replaced where `now` falls in it, a new moment where it falls after. A dollar coin whose file did not come is
+   held at its price: a dollar either way — and a stablecoin is a dollar before its first close and across a gap too,
+   so its short history (the list's dollar coins carry a year of closes, Bitcoin ten) never cuts the line's start. A
+   coin whose closes did not come leaves the line empty (`missing`): a line without it would be someone else's
+   holdings. `from` is where the span's window opens (the last day of an hourly week, the last 30 or 365 days, or the
+   whole history); `cut` says a coin's history starts later than another's, so the line starts later than the
+   longest one could. */
+function cxHomeSeries(lines, files, range, now, flat = 0) {
+  const hourly = range === "24H" || range === "1W", weekly = range === "ALL";
+  const step = hourly ? 3600 : weekly ? 7 * 86400 : 86400;
+  const fixed = [], moving = [], missing = [];
+  for (const l of lines || []) {
+    const doc = files && files[l.id];
+    let pts = [];
+    if (hourly) {
+      const sp = doc && doc.spark7, end = Number(doc && doc.spark_end);
+      if (Array.isArray(sp) && sp.length > 1 && end > 0) {
+        // The coin page's own reading of the week (cxSeries): its points spread evenly over seven days to its end.
+        const gap = (7 * 86400) / (sp.length - 1);
+        pts = sp.map((v, i) => [Math.round((end - (sp.length - 1 - i) * gap) / 3600) * 3600, Number(v)]);
+      }
+    } else {
+      const rows = doc && (weekly ? doc.weekly : doc.daily);
+      if (Array.isArray(rows)) pts = rows.map((r) => [Number(r[0]), Number(r[4])]);
+    }
+    pts = pts.filter((p) => p[0] > 0 && p[1] > 0 && Number.isFinite(p[1])).sort((a, b) => a[0] - b[0]);
+    if (pts.length) moving.push({ l, pts });
+    else if (l.cash) fixed.push(l);
+    else missing.push(l.id);
+  }
+  const base = fixed.reduce((s2, l) => s2 + l.value, 0) + (flat > 0 ? flat : 0);
+  const live = (lines || []).reduce((s2, l) => s2 + l.value, 0) + (flat > 0 ? flat : 0);
+  const out = { t: [], v: [], missing, step, live, from: 0, start: null, cut: false };
+  if (missing.length || !(lines || []).length) return out;
+  const firsts = moving.filter((m) => !m.l.cash).map((m) => m.pts[0][0]);
+  const cashFirsts = moving.filter((m) => m.l.cash).map((m) => m.pts[0][0]);
+  const start = firsts.length ? Math.max(...firsts) : cashFirsts.length ? Math.min(...cashFirsts) : null;
+  const grid = start == null ? [] : [...new Set(moving.flatMap((m) => m.pts.map((p) => p[0])))]
+    .filter((t) => t >= start).sort((a, b) => a - b);
+  const at = moving.map(() => 0);
+  for (const g of grid) {
+    let total = base, ok = true;
+    moving.forEach((m, k) => {
+      while (at[k] + 1 < m.pts.length && m.pts[at[k] + 1][0] <= g) at[k] += 1;
+      const p = m.pts[at[k]];
+      if (m.l.cash) total += m.l.amt * p[1];             // before its first close, its first; across a gap, its last
+      else if (p[0] > g || g - p[0] > 2 * step) ok = false;
+      else total += m.l.amt * p[1];
+    });
+    if (ok) { out.t.push(g); out.v.push(total); }
+  }
+  // Now, in the line's step: the hour, the UTC day, or the week's Monday (the weekly candles' own key).
+  const dayN = Math.floor(now / 86400);
+  const end = !(now > 0) ? null : weekly ? (dayN - ((dayN + 3) % 7)) * 86400 : Math.floor(now / step) * step;
+  if (end != null) {
+    if (!out.t.length || end > out.t[out.t.length - 1]) { out.t.push(end); out.v.push(live); }
+    else out.v[out.v.length - 1] = live;
+  }
+  if (out.t.length < 2) return Object.assign(out, { t: [], v: [] });
+  const last = out.t[out.t.length - 1];
+  const span = { "24H": 86400, "1W": 7 * 86400, "1M": 30 * 86400, "1Y": 365 * 86400 }[range];
+  const from = span ? out.t.findIndex((x) => x >= last - span) : 0;
+  out.from = Math.max(0, Math.min(from, out.t.length - 2));
+  out.start = out.t[0];
+  out.cut = firsts.length > 1 && Math.max(...firsts) - Math.min(...firsts) > 2 * step;
+  return out;
+}
+
+/* The move over the span picked: from where its window opens to the line's end (pure). */
+function cxHomeMove(s) {
+  if (!s || s.v.length < 2) return { chg: null, pct: null };
+  const a = s.v[s.from], b = s.v[s.v.length - 1];
+  return { chg: b - a, pct: a > 0 ? ((b - a) / a) * 100 : null };
+}
+
+/* The move beside the balance, the app's way: an arrow, the dollars and the percent in the move's colour, then what it
+   is measured over. The arrow is drawn, not read: the words say which way. */
+function cxHomeChgHTML(chg, pctv, label) {
+  const tail = label ? ` <span class="cx-home-span">${cxEsc(label)}</span>` : "";
+  if (chg == null || !Number.isFinite(chg)) return tail.trim();
+  const cls = chg > 0 ? "cx-up" : chg < 0 ? "cx-down" : "cx-flat";
+  const arrow = chg > 0 ? "↗" : chg < 0 ? "↘" : "";
+  const word = chg > 0 ? "up " : chg < 0 ? "down " : "unchanged ";
+  const p = pctv != null && Number.isFinite(pctv) ? ` (${Math.abs(pctv).toFixed(2)}%)` : "";
+  return `<span class="${cls}">${arrow ? `<i class="cx-arrow" aria-hidden="true">${arrow}</i>` : ""}<span class="cx-sr">${word}</span>${cxCents(Math.abs(chg))}${p}</span>${tail}`;
+}
+
+/* What the line under the balance is, in words, with what it leaves out: short, under a chart that says the rest. */
+function cxHomeNoteHTML(p, s, range) {
+  const unit = range === "24H" || range === "1W" ? "hour" : range === "ALL" ? "week" : "day";
+  const parts = [`Your coins as they are now, at each ${unit}’s prices: as if held all along, not what you held then.`];
+  if (s.cut && s.start) parts.push(`It starts on ${cxDay(s.start)}, when all your coins have a price.`);
+  if (p.other > 0) {
+    parts.push(`${p.otherN === 1 ? "One token" : `${p.otherN} tokens`} the list does not carry (${cxCents(p.other)})
+      ${p.otherN === 1 ? "counts" : "count"} at today’s worth throughout.`);
+  }
+  if (s.missing.length) {
+    const names = s.missing.map((id) => (p.lines.find((l) => l.id === id) || { name: id }).name);
+    parts.push(`Waiting for the prices of ${names.map(cxEsc).join(", ")}.`);
+  } else {
+    parts.push("Drag to go back in time; pinch or scroll to zoom.");
+  }
+  return parts.join(" ");
+}
+
+/* The add-a-coin form: a coin of the list (wrapped coins left out, as the strips leave them out), the amount held and,
+   if the reader likes, the average price paid. A coin already held fills in what was saved for it. */
+function cxHomeFormHTML(d, open) {
+  const coins = ((d && d.coins) || []).filter((c) => c.kind !== "wrapped" && c.price > 0)
+    .slice().sort((a, b) => (a.rank || 1e9) - (b.rank || 1e9));
+  if (!coins.length) return "";
+  const held = cxHoldings(), f = CX.homeForm;
+  const pick = coins.some((c) => c.id === f.coin) ? f.coin : coins[0].id;
+  const h = held[pick], mine = f.coin === pick;
+  const amt = mine && f.amt !== "" ? f.amt : h ? String(h.amt) : "";
+  const cost = mine && f.cost !== "" ? f.cost : h && h.cost ? String(h.cost) : "";
+  const sym = (coins.find((c) => c.id === pick) || {}).sym;
+  return `<form class="cx-home-form" id="cx-home-form" data-cx-home-form novalidate${open ? "" : " hidden"}>
+    <label><span>Coin</span><select name="coin">${coins.map((c) => `<option value="${escapeAttr(c.id)}"${c.id === pick ? " selected" : ""}>${cxEsc(c.name)} (${cxEsc(c.sym)})${held[c.id] ? " · held" : ""}</option>`).join("")}</select></label>
+    <label><span>Amount held</span><input type="number" inputmode="decimal" step="any" min="0" name="amt" value="${escapeAttr(amt)}" placeholder="0.00"></label>
+    <label><span>Average price paid, in dollars (optional)</span><input type="number" inputmode="decimal" step="any" min="0" name="cost" value="${escapeAttr(cost)}"></label>
+    <div class="cx-hold-act"><button type="submit" class="cx-rng on">Save</button>${h ? `<button type="button" class="cx-rng" data-cx-home-rm>Remove ${cxEsc(sym)}</button>` : ""}</div>
+    <p class="cx-note" data-cx-home-say role="status" aria-live="polite">${cxEsc(CX.homeSay || "")}</p>
+  </form>`;
+}
+
+/* The top of the Markets tab. Nothing held: the balance at nothing and the form to add a coin. Something held: the
+   balance, the chart (drawn by cxDrawHome, which writes the move over the span picked beside the balance, from the
+   line itself, so the number and the chart under it never disagree) with its spans, what the line is, and the crypto
+   and the cash, each opening to its coins. */
+function cxHomeHTML(d) {
+  const p = cxHomeCoins(cxHoldings(), cxHomeReads(), (d && d.coins) || []);
+  const member = !(d && d.locked && d.locked.reads);
+  const nWal = member ? cxWallets().length : 0;
+  const has = p.lines.length > 0 || p.other > 0;
+  const open = !has || CX.homeForm.open;
+  const head = `<div class="cx-home-k">Your crypto <span class="cx-asof">this browser only</span></div>
+    <b class="cx-home-total" data-cx-home-total>${cxCents(p.total)}</b>
+    <div class="cx-home-chg" data-cx-home-chg></div>`;
+  const wallets = `<button type="button" class="cx-rng" data-cx-home-wallets>${nWal ? `Your wallets (${nWal})` : "Add a wallet"}</button>`;
+  if (!has) {
+    const reading = nWal > 0 && cxWallets().some((a) => !CX.wal[a] || CX.wal[a].state === "reading");
+    return `<section class="card cx-home cx-home-empty" data-cx-home aria-label="Your crypto">${head}
+      <p class="cx-home-intro">${reading ? `Reading your ${nWal === 1 ? "wallet" : `${nWal} wallets`} from the chain…`
+        : `Add the coins you hold${member ? ", or a wallet’s public address," : ""} to see what they are worth, how that has moved, and a chart of it you can drag back through time.`}</p>
+      <div class="cx-home-act">${wallets}</div>${cxHomeFormHTML(d, true)}</section>`;
+  }
+  const li = (l) => `<li><a href="#crypto/${encodeURIComponent(l.id)}">${cxIcon(l, 24)}
+      <span class="cx-home-name"><b>${cxEsc(l.name)}</b><small>${cxWalletAmt(l.amt)} ${cxEsc(l.sym)}</small></span>
+      <span class="cx-home-val"><b>${cxCents(l.value)}</b>${cxPct(l.chg)}</span></a></li>`;
+  const crypto = p.lines.filter((l) => !l.cash), cash = p.lines.filter((l) => l.cash);
+  const other = p.other > 0 ? `<li class="cx-home-other"><span>${p.otherN === 1 ? "One token" : `${p.otherN} tokens`} in your wallets the list does not carry</span><b>${cxCents(p.other)}</b></li>` : "";
+  const row = (key, label, sum, list, extra, none) => `<details class="cx-home-row" data-cx-home-row="${key}"${CX.homeOpen[key] ? " open" : ""}>
+      <summary><span>${label}</span><b>${cxCents(sum)}</b></summary><ul>${list.map(li).join("")}${extra}${list.length || extra ? "" : `<li class="cx-note">${none}</li>`}</ul></details>`;
+  const ranges = CX_HOME_RANGES.map((r) => `<button type="button" class="cx-rng${CX.homeRange === r ? " on" : ""}" data-cx-home-range="${r}"
+      aria-pressed="${CX.homeRange === r}">${r === "ALL" ? "All" : r}</button>`).join("");
+  return `<section class="card cx-home" data-cx-home aria-label="Your crypto">${head}
+    <div class="cx-home-chart" data-cx-home-chart><div class="cx-chart-wait">Drawing your chart…</div></div>
+    <div class="cx-ranges cx-home-ranges" role="group" aria-label="Span of the chart">${ranges}</div>
+    <p class="cx-note cx-home-note" data-cx-home-note></p>
+    <div class="cx-home-rows">${row("crypto", "Crypto", p.crypto, crypto, other, "No coins besides stablecoins.")}${row("cash", "Cash <small>stablecoins</small>", p.cash, cash, "", "No stablecoins held.")}</div>
+    <div class="cx-home-act"><button type="button" class="cx-rng${open ? " on" : ""}" data-cx-home-add aria-expanded="${open}"
+      aria-controls="cx-home-form">Add or change a coin</button>${wallets}</div>${cxHomeFormHTML(d, open)}</section>`;
+}
+
+/* The chart: the line as TradingView draws it — the dates along the bottom to drag back through, a pinch or a wheel to
+   zoom, the price on the right — opening on the span picked, or on the window the reader left it at. A finger drawn
+   up or down the chart still scrolls the page (only a sideways drag moves the chart). The balance over the chart
+   follows the crosshair: the worth at that moment, and the move from it to now. Times are drawn in the reader's own
+   clock: the library labels its times as UTC, so an hour's line is moved into local time first. */
+async function cxDrawHome(el) {
+  const box = el && el.querySelector("[data-cx-home-chart]");
+  if (!box) return;
+  CX.homeDraw += 1;
+  const me = CX.homeDraw;
+  const d = CX.board || {};
+  const p = cxHomeCoins(cxHoldings(), cxHomeReads(), d.coins);
+  const range = CX.homeRange;
+  await Promise.all(p.lines.map((l) => cxEnsureFile(l.id)));
+  if (me !== CX.homeDraw || !el.isConnected) return;
+  const files = {};
+  p.lines.forEach((l) => { files[l.id] = CX.file[l.id] ? CX.file[l.id].doc : null; });
+  const s = cxHomeSeries(p.lines, files, range, Number(d.updated) || Math.floor(Date.now() / 1000), p.other);
+  const note = el.querySelector("[data-cx-home-note]");
+  if (note) note.innerHTML = cxHomeNoteHTML(p, s, range);
+  const total = el.querySelector("[data-cx-home-total]"), chg = el.querySelector("[data-cx-home-chg]");
+  const label = range === "ALL" ? "All" : range;
+  const move = s.v.length > 1 ? cxHomeMove(s) : range === "24H" && p.dayPct != null ? { chg: p.day, pct: p.dayPct } : { chg: null, pct: null };
+  const rest = () => {
+    if (total) total.textContent = cxCents(p.total);
+    if (chg) chg.innerHTML = cxHomeChgHTML(move.chg, move.pct, label);
+  };
+  rest();
+  const drop = () => { if (CX.homeChart) { try { CX.homeChart.remove(); } catch (e) { /* gone with its box */ } CX.homeChart = null; } };
+  if (s.t.length < 2) {
+    drop();
+    box.innerHTML = `<div class="cx-chart-wait">${s.missing.length ? "Waiting for your coins’ prices." : "Not enough prices yet to draw a line."}</div>`;
+    return;
+  }
+  const lwc = typeof loadLightweightCharts === "function" ? await loadLightweightCharts() : null;
+  if (me !== CX.homeDraw || !el.isConnected) return;
+  drop();
+  if (!lwc) { box.innerHTML = `<div class="cx-chart-wait">The chart did not load; it is tried again when the page next opens.</div>`; return; }
+  box.innerHTML = "";
+  const css = getComputedStyle(document.documentElement);
+  const tok = (n, f) => (css.getPropertyValue(n) || "").trim() || f;
+  const gold = tok("--gold", "#F5B93B");
+  const hourly = range === "24H" || range === "1W";
+  const shift = (t) => (hourly ? t - new Date(t * 1000).getTimezoneOffset() * 60 : t);
+  const data = [];
+  s.t.forEach((t, i) => {
+    const time = shift(t);
+    if (!data.length || time > data[data.length - 1].time) data.push({ time, value: s.v[i] });   // a clock's repeated hour
+  });
+  const opens = shift(s.t[s.from]);
+  const from = Math.max(0, data.findIndex((x) => x.time >= opens));
+  const chart = lwc.createChart(box, {
+    autoSize: true,
+    layout: { background: { type: "solid", color: "transparent" }, textColor: tok("--text-mute", "#8a8375"),
+      fontFamily: tok("--font-sans", "sans-serif"), fontSize: 11, attributionLogo: true },
+    grid: { vertLines: { visible: false }, horzLines: { color: tok("--border-soft", "#1d1b19") } },
+    rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.14, bottom: 0.06 } },
+    timeScale: { borderVisible: false, timeVisible: hourly, secondsVisible: false, fixLeftEdge: true, fixRightEdge: true,
+      lockVisibleTimeRangeOnResize: true },
+    crosshair: { mode: lwc.CrosshairMode.Magnet },
+    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+    handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true, axisDoubleClickReset: true },
+    kineticScroll: { touch: true, mouse: false },
+    localization: { locale: "en-US", priceFormatter: (v) => cxUsdR(v) },
+  });
+  CX.homeChart = chart;
+  const series = chart.addSeries(lwc.AreaSeries, { lineColor: gold, lineWidth: 2, topColor: cxAlpha(gold, 0.3),
+    bottomColor: cxAlpha(gold, 0), priceLineVisible: false, lastValueVisible: true, crosshairMarkerRadius: 4 });
+  series.setData(data);
+  const when = (time) => new Date(time * 1000).toLocaleString("en-US", hourly
+    ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" }
+    : { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const now = data[data.length - 1].value;
+  chart.subscribeCrosshairMove((param) => {
+    const pt = param && param.time != null && param.seriesData ? param.seriesData.get(series) : null;
+    if (!pt || !(pt.value > 0)) { rest(); return; }
+    if (total) total.textContent = cxCents(pt.value);
+    if (chg) chg.innerHTML = cxHomeChgHTML(now - pt.value, ((now - pt.value) / pt.value) * 100, `since ${range === "ALL" ? "the week of " : ""}${when(pt.time)}`);
+  });
+  // The window: the span's own, or the one the reader dragged to (kept at the line's end if it was there).
+  const ts = chart.timeScale(), n = data.length;
+  const win = CX.homeWin && CX.homeWin.range === range ? CX.homeWin : null;
+  const width = win ? win.to - win.from : n - 1 - from;
+  ts.setVisibleLogicalRange(win && !win.atEnd ? { from: win.from, to: win.to } : { from: n - 1 - width, to: n - 1 });
+  ts.subscribeVisibleLogicalRangeChange((r) => {
+    if (r && me === CX.homeDraw) CX.homeWin = { range, from: r.from, to: r.to, atEnd: r.to >= n - 1.5 };
+  });
+}
+
+/* The top drawn again in place (a coin saved or removed, a wallet read): its listeners go with the old one. */
+function cxHomeRedraw() {
+  if (typeof document === "undefined" || !document) return;
+  const el = document.querySelector("#crypto-body [data-cx-home]");
+  if (!el || !CX.board) return;
+  const wrap = document.createElement("div");
+  wrap.innerHTML = cxHomeHTML(CX.board).trim();
+  const fresh = wrap.firstElementChild;
+  if (!fresh) return;
+  el.replaceWith(fresh);
+  cxWireHome(fresh);
+  cxDrawHome(fresh);
+}
+
+/* A redraw asked for by each wallet read, run once they stop arriving. */
+function cxHomeSoon() {
+  if (typeof setTimeout !== "function") return;
+  clearTimeout(CX.homeSoon);
+  CX.homeSoon = setTimeout(cxHomeRedraw, 400);
+}
+
+function cxWireHome(el) {
+  if (!el) return;
+  el.addEventListener("click", (ev) => {
+    const rng = ev.target.closest("[data-cx-home-range]");
+    if (rng) {
+      CX.homeRange = rng.dataset.cxHomeRange;
+      CX.homeWin = null;
+      el.querySelectorAll("[data-cx-home-range]").forEach((b) => {
+        b.classList.toggle("on", b === rng);
+        b.setAttribute("aria-pressed", String(b === rng));
+      });
+      cxDrawHome(el);
+      return;
+    }
+    const add = ev.target.closest("[data-cx-home-add]");
+    if (add) {
+      const form = el.querySelector("[data-cx-home-form]");
+      if (!form) return;
+      const open = form.hidden;
+      form.hidden = !open;
+      CX.homeForm.open = open;
+      add.classList.toggle("on", open);
+      add.setAttribute("aria-expanded", String(open));
+      if (open) { const sel = form.querySelector("select"); if (sel) sel.focus(); }
+      return;
+    }
+    if (ev.target.closest("[data-cx-home-rm]")) {
+      const form = el.querySelector("[data-cx-home-form]");
+      if (!form) return;
+      cxSetHolding(form.coin.value, 0, 0);
+      CX.homeForm = { open: true, coin: form.coin.value, amt: "", cost: "" };
+      CX.homeSay = "";
+      cxHomeRedraw();
+      if (CX.tab === "watch") cxRedrawList();
+      return;
+    }
+    // The wallets live on the Watchlist (their form, each wallet's coins, what is and is not shared): open it there.
+    if (ev.target.closest("[data-cx-home-wallets]")) {
+      const tab = document.querySelector('#crypto-body [data-cx-tab="watch"]');
+      if (tab) tab.click();
+      const card = document.querySelector("#crypto-body .cx-wals");
+      if (card) card.scrollIntoView({ behavior: state.quiet ? "auto" : "smooth", block: "start" });
+    }
+  });
+  // A coin picked fills in what was saved for it; the draft outlives the page's five-minute redraw.
+  el.addEventListener("change", (ev) => {
+    const sel = ev.target.closest("[data-cx-home-form] select");
+    if (!sel) return;
+    CX.homeForm = { open: true, coin: sel.value, amt: "", cost: "" };
+    const form = el.querySelector("[data-cx-home-form]");
+    if (!form) return;
+    const wrap = document.createElement("div");
+    wrap.innerHTML = cxHomeFormHTML(CX.board, true).trim();
+    if (wrap.firstElementChild) {
+      form.replaceWith(wrap.firstElementChild);
+      const again = el.querySelector("[data-cx-home-form] select");
+      if (again) again.focus();
+    }
+  });
+  el.addEventListener("input", (ev) => {
+    const f = ev.target.closest("[data-cx-home-form]");
+    if (!f || !ev.target.name || ev.target.name === "coin") return;
+    CX.homeForm = Object.assign({}, CX.homeForm, { open: true, coin: f.coin.value, [ev.target.name]: String(ev.target.value).slice(0, 40) });
+  });
+  el.addEventListener("submit", (ev) => {
+    const form = ev.target.closest("[data-cx-home-form]");
+    if (!form) return;
+    ev.preventDefault();
+    const amt = parseFloat(form.amt.value), cost = parseFloat(form.cost.value);
+    if (!(amt > 0 && Number.isFinite(amt))) {
+      CX.homeSay = "Type the amount you hold. To take a coin off, pick it and press Remove.";
+      const say = form.querySelector("[data-cx-home-say]");
+      if (say) say.textContent = CX.homeSay;
+      return;
+    }
+    cxSetHolding(form.coin.value, amt, cost);
+    CX.homeForm = { open: false, coin: "", amt: "", cost: "" };
+    CX.homeSay = "";
+    cxHomeRedraw();
+    if (CX.tab === "watch") cxRedrawList();
+  });
+  el.addEventListener("toggle", (ev) => {
+    const row = ev.target && ev.target.closest ? ev.target.closest("[data-cx-home-row]") : null;
+    if (row) CX.homeOpen[row.dataset.cxHomeRow] = row.open;
+  }, true);
 }
 
 /* ---------- the room ---------- */
@@ -792,7 +1234,7 @@ function cxMarketHTML(d) {
       <span class="cx-stat-k">Bitcoin’s trend</span>
       <span class="cx-stat-v ${m.btc_up ? "cx-up" : "cx-down"}">${m.btc_up ? "Above" : "Below"} its 200-day</span></div>`;
   const rec = cxRecordLine(d.read_record);
-  return `
+  return `${cxHomeHTML(d)}
     <div class="cx-hero">
       <h2 class="cx-title">Crypto market</h2>
       <div class="cx-stats">${tiles}${fngTile}${altTile}${trendTile}</div>
@@ -814,7 +1256,7 @@ function cxMarketHTML(d) {
     <div class="cx-table-wrap" data-cx-table>${cxListHTML(d)}</div>
     ${rec ? `<div class="cx-record-line">${rec}</div>` : ""}
     ${cxNewsHTML((d.news || []).slice(0, 8), "Latest headlines", true)}
-    ${cxFootHTML(d)}`;
+    ${cxFootHTML(d, true)}`;
 }
 
 /* THE MARKET'S DAY (the owner's "game report", for the whole market): where the market stands — its fear or greed,
@@ -2184,6 +2626,11 @@ function cxWireMarket(host) {
   if (CX.tab === "heatmap") cxDrawHeatmap(table && table.querySelector("[data-cx-heat]"), CX.board);
   if (CX.tab === "compare" && table) cxDrawCompare(table, CX.board);
   if (CX.tab === "watch" && table) cxWalletsLoad(table);
+  // The top of the tab, the reader's own coins: a member's saved wallets are read here too, whatever tab is open,
+  // since the balance counts them.
+  const home = host.querySelector("[data-cx-home]");
+  if (home) { cxWireHome(home); cxDrawHome(home); }
+  if (table && cxWallets().length && !(CX.board && CX.board.locked && CX.board.locked.reads)) cxWalletsLoad(table);
   // The wallets card's form: an address typed or pasted is added and read; the draft outlives the list's redraws.
   if (table) table.addEventListener("submit", (ev) => {
     const form = ev.target.closest("[data-cx-wal-form]");
@@ -2253,6 +2700,7 @@ function cxWireMarket(host) {
     if (walRm) {
       cxRemoveWallet(walRm.dataset.cxWalRm);
       cxWalletsPaint(table);
+      cxHomeSoon();
       return;
     }
     const walAgain = ev.target.closest("[data-cx-wal-again]");
@@ -3566,12 +4014,16 @@ function cxNewsHTML(list, title, compact = false, empty = "") {
     <p class="cx-note">Headlines and links only, from the publishers’ own feeds — the reporting itself is at the source.</p></div>`;
 }
 
-function cxFootHTML(d) {
+/* The page's foot: where every number comes from. `tv` on a page that draws a chart with TradingView's library adds
+   its notice and a link to TradingView, as the library's licence asks of a page that uses it. */
+function cxFootHTML(d, tv = false) {
   const a = d.attribution || {};
   const cand = (a.candles || []).join(" and ");
   return `<p class="cx-foot">Market data <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">provided by CoinGecko</a>${a.market && a.market !== "CoinGecko" ? ` (this copy from ${cxEsc(a.market)})` : ""}${cand ? ` · daily candles from ${cxEsc(cand)}` : ""}${a.fng ? ` · Fear &amp; Greed Index from <a href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noopener noreferrer">Alternative.me</a>` : ""}${(a.onchain || []).length ? ` · on-chain data from ${a.onchain.map((n) => n === "DefiLlama" ? `<a href="https://defillama.com" target="_blank" rel="noopener noreferrer">DefiLlama</a>` : n === "mempool.space" ? `<a href="https://mempool.space" target="_blank" rel="noopener noreferrer">mempool.space</a>`
       : n === "Hyperliquid" ? `<a href="https://hyperliquid.xyz" target="_blank" rel="noopener noreferrer">Hyperliquid</a>` : cxEsc(n)).join(" and ")}` : ""}.
-    Prices refresh about every five minutes; updated ${cxAgo(d.updated)}. Nothing here is financial advice: every number describes the past.</p>`;
+    Prices refresh about every five minutes; updated ${cxAgo(d.updated)}. Nothing here is financial advice: every number describes the past.${tv
+      ? ` Charts by TradingView Lightweight Charts™, Copyright © 2025 TradingView, Inc.,
+    <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">tradingview.com</a>.` : ""}</p>`;
 }
 
 /* The Fear & Greed dial: a half circle, red at fear, green at greed. */
