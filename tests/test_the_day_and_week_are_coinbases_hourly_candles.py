@@ -9,7 +9,7 @@ inventing them, which the page never does. What is held here, offline:
   * only a coin whose daily candles come from Coinbase is asked, with the same market, stalest first, the larger coin
     first among equals, inside the run's budget, and not again inside HOURLY_EVERY_S;
   * a refusal is asked again in a quarter of an hour; an hour that disagrees with the list's price is kept out;
-  * the store keeps two weeks, the newest answer winning an hour both hold; a market changed starts afresh;
+  * the store keeps three weeks, the newest answer winning an hour both hold; a market changed starts afresh;
   * a store older than HOURLY_STALE_S, or another market's, ships nothing (the page then draws CoinGecko's line);
   * one build ships the hourly candles in a Coinbase coin's file and none in a CoinGecko coin's;
   * each hourly answer reaches the coin's file in the run that fetched it, and a store gone stale leaves the file in
@@ -140,11 +140,11 @@ def test_only_coinbases_coins_are_asked_stalest_first_inside_the_budget():
             assert asked == ["BTC-USD", "ETH-USD"], asked
             held = json.loads((B.HOURLY_DIR / "bitcoin.json").read_text())
             assert held["product"] == "BTC-USD" and len(held["rows"]) == 300
-            # Forty hours on, the store holds two weeks of hours and no more, the newest last, every hour once.
-            clock["end"] = NOW + 40 * HOUR
-            B.refresh_hourly(coins, state, errors, NOW + 40 * HOUR, fetch)
+            # Ten days on, the store holds three weeks of hours and no more, the newest last, every hour once.
+            clock["end"] = NOW + 240 * HOUR
+            B.refresh_hourly(coins, state, errors, NOW + 240 * HOUR, fetch)
             held = json.loads((B.HOURLY_DIR / "bitcoin.json").read_text())
-            assert len(held["rows"]) == B.KEEP_HOURS == 336, len(held["rows"])
+            assert len(held["rows"]) == B.KEEP_HOURS == 504, len(held["rows"])
             assert held["rows"][-1][0] == clock["end"] - clock["end"] % HOUR
             assert all(b[0] - a[0] == HOUR for a, b in zip(held["rows"], held["rows"][1:]))
         finally:

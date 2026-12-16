@@ -9,6 +9,7 @@ should look how the month charts look with the nice candles and not just straigh
   * the day opens on the last 24 candles and the week on the last 168, with every candle held behind them to drag
     back to; the moving averages, Hull, Bollinger, volume, RSI and MACD are worked out over the hours and named so;
     the daily overlays (the 200-week average, the power law, the range ahead, the read's calls) stay off them;
+  * the hours the builder keeps draw the 200-hour average from the week's first candle;
   * a coin whose file has no hourly candles (Coinbase does not list it, or they are stale) keeps CoinGecko's line;
   * in a browser, 1D is TradingView's candles with the hours under them, the readout reads an hour's candle, and
     dragging back shows "Latest →".
@@ -140,6 +141,30 @@ process.stdout.write(JSON.stringify({{
     ro = got["ro"]
     assert ro.startswith('<span class="cx-ro-d">Dec 16, 3:00 PM</span>'), ro[:120]
     assert f"C <b>{rows[-1][4]:,.0f}</b>" in ro, ro
+
+
+def test_the_hours_kept_draw_the_200_hour_average_across_the_whole_week():
+    """The week opens on its last 168 candles, and the 200-hour average needs the 199 hours before them. The builder
+    kept two weeks (336), so with the averages on, as they are by default, the line began 31 hours into the week (the
+    review, 16 December 2026). A full store draws it from the week's first candle."""
+    if not shutil.which("node"):
+        print("      (skipped: no node)")
+        return
+    import crypto_build as B
+    rows = _hours(B.KEEP_HOURS)
+    got = _model_run(f"""process.env.TZ = "UTC";
+const doc = {{ hourly: {json.dumps(rows)}, hourly_at: {END + 20 * 60}, source: "Coinbase" }};
+const c = {{ id: "bitcoin", sym: "BTC", chart: true, spark: [1, 2, 3] }};
+CX.quote = "USD"; CX.interval = "D"; CX.log = false; CX.win = null;
+const week = cxSeries(doc, c, "1W"), m = cxChartModel(week, 500);
+const ma200 = (m.series.find((x) => x.name === "MA 200H") || {{ data: [] }}).data;
+process.stdout.write(JSON.stringify({{ on: CX.ind.ma === true, n: week.t.length, from: week.from, drawn: ma200.length,
+  missing: ma200.slice(week.from).filter((v) => v == null).length }}));""")
+    if not got:
+        return
+    assert got["on"], "the moving averages are on by default"
+    assert got["n"] == got["drawn"] == B.KEEP_HOURS and got["n"] - got["from"] == 168, got
+    assert got["missing"] == 0, got
 
 
 def test_the_hours_follow_the_zone_picked_in_settings():
@@ -275,7 +300,7 @@ def test_the_guide_says_the_day_and_week_are_an_hours_candles():
     # The Guide's "Moving through the history" said only days and weeks; it reads the hours too now, and whose they are.
     start = JS.index('["Moving through the history", "')
     entry = JS[start:JS.index('"],', start)]
-    assert "1D and 1W are candles an hour each, two weeks of them, where Coinbase lists the coin" in entry, entry
+    assert "1D and 1W are candles an hour each, up to three weeks of them, where Coinbase lists the coin" in entry, entry
     assert "CoinGecko’s hourly line where it does not" in entry and "the move from the candle before" in entry
 
 
