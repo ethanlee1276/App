@@ -39,10 +39,11 @@ from __future__ import annotations
 
 KEY = "report_bets"
 CATEGORY = "report"
-#: Where a report shows a pick, in the order a reader meets them.
-SOURCES = ("card", "read", "breakout", "spot", "fade")
+#: Where a report shows a pick, in the order a reader meets them. A value pick (engine/valuepick: the game's Edge
+#: picks, under the card's, switched off until the owner says yes) is its own, so the record says how they do apart.
+SOURCES = ("card", "value", "read", "breakout", "spot", "fade")
 #: Each one in the report's own words.
-SOURCE_WORDS = {"card": "Our picks", "read": "Matchup read", "breakout": "Breakout candidate",
+SOURCE_WORDS = {"card": "Our picks", "value": "Value pick", "read": "Matchup read", "breakout": "Breakout candidate",
                 "spot": "Good spot", "fade": "Fade"}
 #: The label every report pick was journaled under before 20 November 2026, all kinds as one (`journal`).
 GRADE_BEFORE = "Report pick"
@@ -101,7 +102,8 @@ def source_of(section_key: str, item: dict) -> str:
     """Where the report shows a pick: its card, a breakout candidate's or a
     fade's case (engine/breakouts.card: "up", "down"), else a matchup read."""
     if section_key == "card":
-        return "card"
+        # A value pick under the card's picks (engine/valuepick.GROUP) is its own.
+        return "value" if (item or {}).get("group") == "value" else "card"
     v = str((item or {}).get("verdict") or "")
     # A good spot's card (engine/breakouts SPOTS_HEAD, step AHZ) is its own place.
     if (item or {}).get("group") == "spots":
