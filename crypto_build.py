@@ -509,6 +509,13 @@ def refresh_hourly(coins: list, state: dict, errors: dict, now: float, fetch=Non
             continue
         held = _load(_hourly_path(cid), {})
         old = (held.get("rows") or []) if isinstance(held, dict) and held.get("product") == product else []
+        # A store that ends before the answer begins would keep a hole the page cannot see: the chart draws the
+        # candles either side of it next to each other, and the averages reach across it. A coin away longer than the
+        # answer's 300 hours (off the list, set aside to CoinGecko, refused all that time) starts afresh. Away 360
+        # hours, the store came back with 443 rows and a 61-hour hole (the review, 17 December 2026). A coin asked on
+        # time holds hours newer than the answer's first, a thin market's included, and merges as before.
+        if old and old[-1][0] < rows[0][0] - C.HOUR:
+            old = []
         by_t = {r[0]: r for r in old}
         for r in rows:
             by_t[r[0]] = r

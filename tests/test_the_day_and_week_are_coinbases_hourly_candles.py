@@ -9,7 +9,8 @@ inventing them, which the page never does. What is held here, offline:
   * only a coin whose daily candles come from Coinbase is asked, with the same market, stalest first, the larger coin
     first among equals, inside the run's budget, and not again inside HOURLY_EVERY_S;
   * a refusal is asked again in a quarter of an hour; an hour that disagrees with the list's price is kept out;
-  * the store keeps three weeks, the newest answer winning an hour both hold; a market changed starts afresh;
+  * the store keeps three weeks, the newest answer winning an hour both hold; a market changed starts afresh, and so
+    does a coin away longer than the answer reaches back, with no hole between its old hours and the new;
   * a store older than HOURLY_STALE_S, or another market's, ships nothing (the page then draws CoinGecko's line);
   * one build ships the hourly candles in a Coinbase coin's file and none in a CoinGecko coin's;
   * each hourly answer reaches the coin's file in the run that fetched it, and a store gone stale leaves the file in
@@ -218,6 +219,38 @@ def test_the_newest_answer_wins_a_market_changed_starts_afresh_and_a_stale_store
         # The coin leaves Coinbase for CoinGecko: its hours are not shipped with CoinGecko's closes.
         state["candles"]["bitcoin"] = {"source": "coingecko", "product": None}
         assert B.refresh_hourly(coin, state, {}, NOW + 2 * HOUR + 120, down) == {}
+
+
+def test_a_coin_away_longer_than_the_answer_reaches_starts_afresh_with_no_hole():
+    """The store kept its hours through an absence longer than the answer's 300 (the coin off the list, set aside to
+    CoinGecko, or refused that long), so the new answer sat beside hours from before it: away 360 hours, 443 rows with
+    a 61-hour hole, which the chart drew side by side and the 200-hour average reached across (the review, 17 December
+    2026). Such a store starts afresh; an absence the answer covers leaves no hole to begin with, and merges."""
+    import crypto_build as B
+    coin = [_coin("bitcoin", "BTC", 100.0 + 0.5 * 299, 1)]
+    state = {"candles": {"bitcoin": {"source": "coinbase", "product": "BTC-USD"}}}
+    clock = {"end": NOW}
+
+    def fetch(product):
+        return _cb_answer(_hours(300, end=clock["end"]))
+
+    def ask(hours_on):
+        clock["end"] = NOW + hours_on * HOUR
+        return B.refresh_hourly(coin, state, {}, clock["end"], fetch)["bitcoin"]["rows"]
+
+    def widest(rows):
+        return max(b[0] - a[0] for a, b in zip(rows, rows[1:])) // HOUR
+    with tempfile.TemporaryDirectory() as d, _Dirs(B, Path(d)):
+        ask(0)
+        full = ask(204)                                   # 300 hours, then 204 more: three weeks, every hour once
+        assert len(full) == B.KEEP_HOURS and widest(full) == 1, (len(full), widest(full))
+        # Away 360 hours, longer than the answer's 300: the new answer alone.
+        back = ask(204 + 360)
+        assert len(back) == 300 and widest(back) == 1, (len(back), widest(back))
+        assert back[0][0] == clock["end"] - clock["end"] % HOUR - 299 * HOUR
+        # Away 250 hours, inside the answer's reach: the hours before the absence are kept, and none is missing.
+        again = ask(204 + 360 + 250)
+        assert len(again) == B.KEEP_HOURS and widest(again) == 1, (len(again), widest(again))
 
 
 def test_one_build_ships_a_coinbase_coins_hours_and_none_for_a_coingecko_coin():
