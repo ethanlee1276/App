@@ -37,6 +37,62 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-17, morning UTC · Fantasy & CFB · live
+
+- Commits: 3157ac33 (the NBA's SGPX windows all post before the night's first tip, and stay as drawn), 53d4c95e (the
+  waiting words say so), 46451e02 (the value picks' pause), 1d2a9e4e (the pause on, at the owner's yes), merges of the
+  live tips 6c5cdde5 (the main chat's Pick of the Day) and d1b17264 (the Reports & crypto chat's crypto page), then
+  this entry. Engine files changed, so the site restarts.
+- What a user of the site sees:
+  - NBA SGPX: every kickoff window's tickets post with the night's first window, before the first tip. On 16
+    December (tips at 7:00, 7:30, 8:00, 8:30 and 9:30 ET) the 8 PM window could not post until 7:00, as the first
+    games tipped. A later window's game still to post gives its legs as built then, and its tickets say "Picked
+    before ... posted its own picks", as the day's tickets already do.
+  - Every league: once a window's first game tips, no window is drawn again from the games left. Before, a new 7:30
+    window posted the 7:30 and 8 PM games' legs a second time after the first tip.
+  - Value picks: a league's value picks stand down while its Edge book's last 100 graded props are clearly
+    losing (z -1.5 or under), and come back once they recover. On this season's record it would never have fired
+    in the NFL, college football or the NBA.
+- For the owner on the box: nothing to run. To turn the value picks' pause off:
+  `sudo ./deploy/setenv.sh QB_VALUE_PAUSE off`, then `sudo systemctl restart qellys`. To put the NBA's later
+  windows back on their own games' time: `sudo ./deploy/setenv.sh QB_SGPX_EARLY off` and the same restart.
+- Another chat's area: engine/sgpx.py, which the Reports & crypto chat also works on; its branch had not changed it
+  when this was pushed.
+
+### 2026-12-17, morning UTC · Reports & crypto · live
+
+- Commits: b9f85247 to 3068f66b and this entry, on top of the live tip 6c5cdde5 (merged in: the main chat's two Pick
+  of the Day pushes, the Likely pick's switch among them, and the Fantasy & CFB chat's value picks; no file of either
+  is touched here). TradingView's Lightweight Charts 5.4.0 is vendored under web/vendor with its licence and notice,
+  and loads only when a chart draws with it (b9f85247). The Markets tab of the Crypto page opens on "Your crypto"
+  (ad006361, 8be45161). Every coin's chart and Compare are TradingView's (f555a1c5), and the Guide says how to move
+  through them (ac96c964). The day and the week are Coinbase's hourly candles where it lists the coin: the builder
+  asks for each listed coin's last 300 hours every half hour, about 23 requests a run (384fed84), and the page draws
+  them (406ba2d6, fea97117). A review of the top found fourteen things; thirteen are fixed (0063ddb8 to 08c86e44) and
+  the fourteenth, the mouse wheel zooming a chart, is how the library works. A review of the coin chart's move to
+  TradingView found seven things, and all seven are fixed (db7c7fcb to 5a260cf8); five more, found on USD Coin's
+  charts and by the full gate, are fixed too (b7c311ce to fb0fa81a), and two more reviews of the candles found three
+  more, fixed too: each hourly fetch reaches the page in its own run (7687337c); three weeks of hours are kept, so
+  where every hour trades the 200-hour average spans the week (5759a5bc); and a coin away longer than Coinbase's
+  300-hour answer starts its hours afresh, with no hole (d4658014). Each change has a test that fails on the code
+  before it. The detail is in docs/AUDIT_2026-12_CHANGES.md ("16 December, evening: the Crypto page opens on the
+  reader's own coins, on TradingView's charts").
+- What a user of the site sees: the Markets tab starts with "Your crypto": the coins typed into this browser and, for
+  a member, the saved wallets, added up to the cent, the move over the span picked (24H, 1W, 1M, 1Y, All), and a chart
+  of that total that drags back through time, then the Crypto and Cash rows. With nothing saved it shows $0.00 and a
+  form to add a coin. The line is today's coins at past prices, and the note under it says so. Each coin's chart now
+  drags back through its whole history with the dates along the bottom, zooms with a pinch, the wheel or the dates,
+  and has "Latest →" to come back; Volume, RSI and MACD sit in panes of their own. 1D and 1W are candles an hour each
+  for the coins Coinbase lists, up to three weeks of them to drag back through; for the rest, CoinGecko's line, which
+  now reads its price under the pointer. A dollar
+  coin's axis and readout read 0.9996, not 1. The hourly charts follow the time zone picked in Settings, as every
+  other time on the site does. TradingView is credited in each chart's corner and at the foot of the page.
+- For the owner on the box: nothing to run. The site restarts once to pick this up. The crypto build asks Coinbase for
+  about 23 more requests a run (its hourly candles), inside a 30-second budget; data/crypto/hourly/ is new.
+- Another chat's area: none. The files: web/js/crypto.js, web/css/crypto.css, web/js/visuals.js, web/vendor,
+  crypto_build.py, engine/sources/coins.py, their tests, and one line in engine/maintenance.py's list of prunable
+  caches (cb_hourly_, beside cb_daily_).
+
 ### 2026-12-16, 22:55 UTC · Main chat (Pick of the Day) · live
 
 - Commits: 164ad110, dfec5b7b, d75865ab, c0c6b265, 033ec101, 283e270e and this entry, merged with the live tip e24c3172 (the
