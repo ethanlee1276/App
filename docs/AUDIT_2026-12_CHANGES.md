@@ -2058,3 +2058,16 @@ panes, the Guide, and in a browser 1D and 1W as TradingView's candles, dragged b
 the code before it.
 Each rule also fails its test when it alone is taken out: the price check, the staleness, the daily source, the
 shipping, the repeated hour, the daily overlays, the window. Both files pass on Python 3.9.
+
+Correction, 17 December 07:15Z. Coinbase answers 350 hours, not 300, to the request the builder makes for a coin's
+hourly candles (one that names no range). It was measured on the box the morning the candles went live: Bitcoin's,
+Ethereum's and Solana's first answers came back with 350 hours each. 300 is Coinbase's most for a range asked for,
+which is how the daily history's pages are asked. Nothing the builder or the page does depends on the figure, and the
+store keeps the whole answer, but three statements above gave 300 or a figure worked out from it: "one request for the
+last 300 hours" (the latest 350), "about 67 hours after a coin's first answer" (where every hour trades, the 200-hour
+average spans the week 17 hours after it: on the morning of the push its line began 17 hours into the week), and "a
+coin away longer than the answer's 300 hours" (350). The comments in crypto_build.py and engine/sources/coins.py say
+350 now, and a new test holds the whole answer kept and shipped:
+test_coinbases_whole_answer_of_350_hours_is_kept_and_shipped, in
+tests/test_the_day_and_week_are_coinbases_hourly_candles.py (8 tests). It fails on the code that kept two weeks, and
+with the store or the file cut to 300.

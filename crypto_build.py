@@ -120,7 +120,7 @@ MISMATCH_RECHECK_S = 86400
 #: THE DAY AND THE WEEK IN CANDLES (the owner, 16 December 2026: "the week and day charts should look how the month
 #: charts look with the nice candles and not just straight lines"). CoinGecko's seven-day line is a price an hour, with
 #: no open, high or low, so those spans were a line. Each coin Coinbase lists now has its hourly candles too, one
-#: request for the last 300 hours, asked again every HOURLY_EVERY_S: about 140 of the 250 coins (a sample of the live
+#: request for the latest 350 hours, asked again every HOURLY_EVERY_S: about 140 of the 250 coins (a sample of the live
 #: files on 16 December: 10 of 18 drawn from Coinbase) is about 23 requests a run, under HOURLY_BUDGET, beside the
 #: daily candles' 25. A store not refreshed for HOURLY_STALE_S ships nothing, and the page draws CoinGecko's hourly
 #: line rather than a day that ended hours ago.
@@ -129,9 +129,11 @@ MISMATCH_RECHECK_S = 86400
 #: all, and two weeks (336) left the line off the week's first 31 hours (the review, 16 December 2026). Coinbase sends
 #: no candle for an hour without a trade, so a thin market's three weeks hold fewer candles and its line can still
 #: start inside the week (on the review's synthetic stores, once more than about 40% of its hours are untraded).
-#: Coinbase answers 300 hours a request and the store adds each new hour, so where every hour trades the average spans
-#: the week about 67 hours after a coin's first answer, and the store is full after eight and a half days. Three weeks
-#: of Bitcoin's hours are 28 to 30 KB of its file (504 rounded rows measured; the live file was 83 KB without them).
+#: Coinbase answers 350 hours to a request that names no range (the first answers on the box, 17 December 2026:
+#: Bitcoin's, Ethereum's and Solana's, 350 hours each; 300, CB_MAX, is its most for a range asked for) and the store
+#: adds each new hour, so where every hour trades the average spans the week 17 hours after a coin's first answer, and
+#: the store is full after six and a half days. Three weeks of Bitcoin's hours are 28 to 30 KB of its file (504
+#: rounded rows measured; the live file was 83 KB without them).
 HOURLY_EVERY_S = 1800
 HOURLY_BUDGET = 30
 HOURLY_TIME_S = 30
@@ -513,10 +515,11 @@ def refresh_hourly(coins: list, state: dict, errors: dict, now: float, fetch=Non
         held = _load(_hourly_path(cid), {})
         old = (held.get("rows") or []) if isinstance(held, dict) and held.get("product") == product else []
         # A store that ends before the answer begins would keep a hole the page cannot see: the chart draws the
-        # candles either side of it next to each other, and the averages reach across it. A coin away longer than the
-        # answer's 300 hours (off the list, set aside to CoinGecko, refused all that time) starts afresh. Away 360
-        # hours, the store came back with 443 rows and a 61-hour hole (the review, 17 December 2026). A coin asked on
-        # time holds hours newer than the answer's first, a thin market's included, and merges as before.
+        # candles either side of it next to each other, and the averages reach across it. A coin away (off the list,
+        # set aside to CoinGecko, refused all that time) for longer than the answer reaches back, 350 hours (KEEP_HOURS
+        # above), starts afresh. Away 360 hours with an answer of 300, the store came back with 443 rows and a 61-hour
+        # hole (the review, 17 December 2026). A coin asked on time holds hours newer than the answer's first, a thin
+        # market's included, and merges as before.
         if old and old[-1][0] < rows[0][0] - C.HOUR:
             old = []
         by_t = {r[0]: r for r in old}
