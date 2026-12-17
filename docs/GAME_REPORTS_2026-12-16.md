@@ -178,3 +178,6 @@ So on this season's record it would have changed nothing in football and spared 
 stretches. A looser bar, z -1.0, fires on noise: it would have hidden an NFL week whose 35 picks went +17.0%. Built
 switched off; on: `sudo ./deploy/setenv.sh QB_VALUE_PAUSE on`, then `sudo systemctl restart qellys`. Tests:
 tests/test_value_picks_stand_down_while_the_edge_book_loses.py.
+
+Added 17 December, 00:35Z: the owner said yes to turning the pause on ("Yes"), so it is on by default from the push
+that carries this line. Off: `sudo ./deploy/setenv.sh QB_VALUE_PAUSE off`, then `sudo systemctl restart qellys`.

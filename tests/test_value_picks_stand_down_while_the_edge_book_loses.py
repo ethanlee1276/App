@@ -1,12 +1,13 @@
 """Value picks stand down while their league's Edge book is losing (engine/valuepick.paused, 16 December 2026).
 
 The owner, asked whether the value picks should go off by themselves if they start losing: "Yes". Built switched
-off (QB_VALUE_PAUSE), with what it would have done on the public record in valuepick.PAUSE's note. What these hold:
+off (QB_VALUE_PAUSE), with what it would have done on the public record in valuepick.PAUSE's note; on
+since the owner's yes of 17 December 2026. What these hold:
 
   * with the pause on, a league whose last 100 graded Edge book props lose at z -1.5 or under names no value pick;
   * they come back once those last 100 climb above it (newer winners push the losers out);
   * fewer than 100 graded, another book's picks and game lines do not count, and another league is untouched;
-  * with the switch off (as built) the value picks are named whatever the record says.
+  * it is on unless QB_VALUE_PAUSE is off, and with it off the value picks are named whatever the record says.
 
     python3 tests/test_value_picks_stand_down_while_the_edge_book_loses.py
 """
@@ -97,16 +98,17 @@ def test_only_a_full_hundred_of_the_leagues_own_edge_props_counts():
         _pause(was)
 
 
-def test_switched_off_as_built():
+def test_on_since_the_owners_yes_and_off_by_its_switch():
     conn = _ledger()
     _graded(conn, "nfl", "L" * 100)
     was = _pause(None)
     try:
-        assert not V.pause_on(), "built switched off"
-        assert _named(conn) == ["Value Man"]
-        for on in ("on", "1", "yes", "TRUE "):
-            os.environ[V.PAUSE_ENV] = on
-            assert V.pause_on(), on
+        assert V.pause_on(), "on since the owner's yes of 17 December 2026"
+        assert _named(conn) == [], "a losing book names none"
+        for off in ("off", "0", "no", " FALSE "):
+            os.environ[V.PAUSE_ENV] = off
+            assert not V.pause_on(), off
+            assert _named(conn) == ["Value Man"], off
     finally:
         _pause(was)
 

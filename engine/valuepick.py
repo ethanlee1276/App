@@ -56,8 +56,8 @@ EDGE_BOOK = "main"
 
 #: THE PAUSE (16 December 2026; the owner, asked whether value picks should go off by themselves if they start
 #: losing: "Yes"). A league's value picks stand down while its Edge book's last PAUSE["n"] graded props lose at a
-#: flat-stake z of PAUSE["z"] or under, and come back once those picks climb above it. Built switched off
-#: (QB_VALUE_PAUSE=on turns it on). Replayed on the public record (/api/record/receipts.csv, 16 December, every Edge
+#: flat-stake z of PAUSE["z"] or under, and come back once those picks climb above it. Built switched off,
+#: on since the owner's yes of 17 December 2026 (QB_VALUE_PAUSE=off turns it off). Replayed on the public record (/api/record/receipts.csv, 16 December, every Edge
 #: book prop before each slate day): NFL 801 picks, college 301 and NBA 585 never reach it this season, so it would
 #: have hidden none of theirs; MLB's losing Edge book (942 picks, -4.8% flat) reaches it on 9 days, and the 144
 #: picks it would have hidden went -14.1% (-20.2 units flat), the rest -3.1%. A looser bar, z -1.0, fires on noise:
@@ -71,8 +71,9 @@ LINE_MARKETS = ("spread", "moneyline", "total")
 
 
 def pause_on() -> bool:
-    """The pause's switch (QB_VALUE_PAUSE: off until the owner turns it on)."""
-    return os.environ.get(PAUSE_ENV, "off").strip().lower() in ("on", "1", "yes", "true")
+    """The pause's switch (QB_VALUE_PAUSE: on since the owner's yes of 17 December 2026; "off", "0", "no" or
+    "false" turns it off)."""
+    return os.environ.get(PAUSE_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
 
 
 def _flat(odds, status) -> float:
