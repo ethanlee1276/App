@@ -124,11 +124,14 @@ MISMATCH_RECHECK_S = 86400
 #: files on 16 December: 10 of 18 drawn from Coinbase) is about 23 requests a run, under HOURLY_BUDGET, beside the
 #: daily candles' 25. A store not refreshed for HOURLY_STALE_S ships nothing, and the page draws CoinGecko's hourly
 #: line rather than a day that ended hours ago.
-#: KEEP_HOURS is three weeks. The week's 168 candles need the 199 hours before them for the 200-hour average (on by
-#: default), 367 in all: two weeks (336) left it off the week's first 31 hours (the review, 16 December 2026). Coinbase
-#: answers 300 hours a request and the store adds each new hour, so the average spans the whole week about 67 hours
-#: after a coin's first answer, and the store is full after eight and a half days. Three weeks of Bitcoin's hours are
-#: 30 KB of its file (measured on 504 rounded rows; the live file was 83 KB without them on 16 December).
+#: KEEP_HOURS is three weeks of time. The page's week is its last 168 hours, and the 200-hour average (on by default)
+#: is an average of 200 candles: where every hour trades, the week's 168 candles need the 199 before them, 367 hours in
+#: all, and two weeks (336) left the line off the week's first 31 hours (the review, 16 December 2026). Coinbase sends
+#: no candle for an hour without a trade, so a thin market's three weeks hold fewer candles and its line can still
+#: start inside the week (on the review's synthetic stores, once more than about 40% of its hours are untraded).
+#: Coinbase answers 300 hours a request and the store adds each new hour, so where every hour trades the average spans
+#: the week about 67 hours after a coin's first answer, and the store is full after eight and a half days. Three weeks
+#: of Bitcoin's hours are 28 to 30 KB of its file (504 rounded rows measured; the live file was 83 KB without them).
 HOURLY_EVERY_S = 1800
 HOURLY_BUDGET = 30
 HOURLY_TIME_S = 30

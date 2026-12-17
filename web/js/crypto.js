@@ -3612,9 +3612,10 @@ function cxWireCoin(host, d, c) {
   }));
 }
 
-/* A coin's chart file is fetched when its page opens and kept ten minutes: the build rewrites a coin's file at most
-   about once an hour, so asking more often only costs the reader's data. A coin with no candles yet (the build
-   fills a few coins a run, stalest first) says so instead of drawing an empty frame. */
+/* A coin's chart file is fetched when its page opens and kept ten minutes: the build rewrites a coin's file two or
+   three times an hour where Coinbase lists it (each hourly and each daily fetch) and about once an hour for the rest,
+   so asking more often only costs the reader's data. A coin with no candles yet (the build fills a few coins a run,
+   stalest first) says so instead of drawing an empty frame. */
 async function cxLoadCoin(host, c) {
   const d = CX.board || {};
   // The members' file first (a free reader's board already says it is sealed: no need to ask), then the coin's own.
