@@ -302,3 +302,16 @@ Verify with the command that found it:
 ```
 $ time python3 mlb_build.py <date> --cached-odds --out /tmp/x.json
 ```
+
+## Crypto: DCA on the holdings (the owner, 17 December 2026; build after the weekly limit resets)
+The owner: "I want to have an option where we can implement someone's DCAing, it'll add to their value every day
+on their account, so they can track that as well instead of having to update their own balance every single day."
+Plan (Reports & crypto chat):
+- Per coin in the reader's holdings: a dollar amount, how often (daily / weekly / monthly), a start date, on or off.
+- Coins bought are worked out, not guessed: each buy date's amount divided by that day's close from the coin's own
+  daily candles (the file already ships them), added to the balance the reader typed. Past buys back to the start
+  date count, so the holdings chart shows the stack growing. No server change: kept where the holdings already live.
+- The top shows "includes DCA: $X a day since <date>, N bought"; fees are not known, so say the figure is before fees.
+- Tests: the sum over a known candle series, a buy date with no candle (the next day's close), weekly/monthly dates,
+  turning it off keeps the typed balance; control against the code before.
+Also reported the same day: adding a wallet address "still not working" — reproduce on the live page first.
