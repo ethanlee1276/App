@@ -2418,6 +2418,27 @@ function mountGlossCharts(root) {
   });
 }
 
+/* ---- TradingView Lightweight Charts (vendored, lazy) ---------------------
+   The owner, 16 December 2026: "all the charts should look like trading views charts. You should be able to go
+   back into the history of the coin ... and it's not just one static view." TradingView's own open-source charting
+   library (Apache-2.0, web/vendor/lightweight-charts.*, hash-pinned in VERSIONS.txt), 200 KB: injected the first time
+   a chart needs it, like ECharts below. Its licence asks for TradingView's notice and a link to tradingview.com on the
+   page: each chart shows TradingView's logo link (layout.attributionLogo) and the crypto page's foot names it. A
+   missing file resolves null, and the chart that asked keeps its own fallback. */
+let _lwcLoading = null;
+function loadLightweightCharts() {
+  if (window.LightweightCharts) return Promise.resolve(window.LightweightCharts);
+  if (_lwcLoading) return _lwcLoading;
+  _lwcLoading = new Promise((resolve) => {
+    const s = document.createElement("script");
+    s.src = "vendor/lightweight-charts.standalone.production.js";
+    s.onload = () => resolve(window.LightweightCharts || null);
+    s.onerror = () => { _lwcLoading = null; resolve(null); };
+    document.head.appendChild(s);
+  });
+  return _lwcLoading;
+}
+
 /* ---- ECharts panels — the showpiece layer (vendored, lazy) --------------
    Ethan, 2026-08-18: "start on the Echarts and work down." The engine is
    a megabyte, so unlike ApexCharts it is NOT in the boot path: the first

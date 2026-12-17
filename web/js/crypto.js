@@ -294,6 +294,11 @@ const CX = {
   // The watchlist and the holdings as last saved, when the browser refused to keep them (storage off, or full): held
   // for the visit here, where they used to vanish at the next redraw.
   mem: { watch: null, hold: null },
+  // The top of the Markets tab, the reader's own coins (cxHomeHTML): the span picked under its chart, the window the
+  // reader dragged the chart to (kept through the page's five-minute redraw), the add-a-coin form's draft, which of
+  // its rows are open, and the chart itself with the number of the drawing in hand.
+  homeRange: "24H", homeWin: null, homeForm: { open: false, coin: "", amt: null, cost: null }, homeOpen: {},
+  homeChart: null, homeDraw: 0, homeSoon: 0,
 };
 
 /* The members' half (cryptoreads.json, paid whole): every coin's read, the outlook and the day's report. Fetched when
@@ -430,10 +435,37 @@ const CX_WALLET_KEY = "qb_cx_wallets";
 const CX_WALLET_MAX = 8;
 // The server keeps each answer two minutes: a read sooner than that would only get the same answer back.
 const CX_WALLET_FRESH_MS = 120000;
+/* How old a wallet's answer may grow before the top of the Markets tab asks again: a quarter of an hour. The page polls
+   every five minutes, and at the server's two minutes every poll re-read every wallet (the review of 16 December: the
+   site's wallet limit is a dozen a minute an address, so two open pages with eight wallets each were turned away). The
+   balance prices a wallet's listed coins at the list's prices on every poll anyway; only the amounts wait. The
+   Watchlist's wallets card still asks at the server's two minutes. */
+const CX_WALLET_HOME_MS = 15 * 60 * 1000;
 /* The list's coin that prices each chain's own coin, so a wallet's ETH is worth what the list says ETH is worth;
    Solana's wrapped SOL (known by its mint, never by its symbol) is the same coin. */
 const CX_WALLET_NATIVE = { BTC: "bitcoin", ETH: "ethereum", SOL: "solana", POL: "polygon-ecosystem-token" };
 const CX_WSOL_MINT = "So11111111111111111111111111111111111111112";
+/* The list's dollar coins as each chain names them: by network and contract (or mint), never by a symbol, which any
+   token can borrow. Only addresses checked against a second source (Uniswap Labs' default token list, 30 November
+   2026, for the EVM networks; the server's own SOL_MINTS for Solana): a wrong one would count one token as another.
+   Arbitrum's Tether is USDT0 there, a coin of its own, so it is left to the explorer's price. A token named here is
+   priced and counted as the list's coin (the cash, for these); any other is priced by the explorer, as before. */
+const CX_WALLET_TOKENS = {
+  "ethereum:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": "usd-coin",
+  "ethereum:0xdac17f958d2ee523a2206206994597c13d831ec7": "tether",
+  "ethereum:0x6b175474e89094c44da98b954eedeac495271d0f": "dai",
+  "base:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "usd-coin",
+  "arbitrum:0xaf88d065e77c8cc2239327c5edb3a432268e5831": "usd-coin",
+  "arbitrum:0xda10009cbd5d07dd0cecc66161fc93d7c9000da1": "dai",
+  "optimism:0x0b2c639c533813f4aa9d7837caf62653d097ff85": "usd-coin",
+  "optimism:0x94b008aa00579c1307b0ef2c499ad98a8ce58e58": "tether",
+  "optimism:0xda10009cbd5d07dd0cecc66161fc93d7c9000da1": "dai",
+  "polygon:0x3c499c542cef5e3811e1192ce70d8cc03d5c3359": "usd-coin",
+  "polygon:0xc2132d05d31c914a87c6611c10748aeb04b58e8f": "tether",
+  "polygon:0x8f3cf7ad23cd3cadbd9735aff958023239c6a063": "dai",
+  "solana:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "usd-coin",
+  "solana:Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": "tether",
+};
 const CX_CHAIN_NAME = { btc: "Bitcoin", evm: "Ethereum-style", sol: "Solana" };
 const CX_NET_NAME = { bitcoin: "Bitcoin", ethereum: "Ethereum", base: "Base", arbitrum: "Arbitrum",
   optimism: "Optimism", polygon: "Polygon", solana: "Solana", "solana tokens": "Solana’s tokens" };
@@ -496,7 +528,9 @@ function cxWalletValue(read, coins) {
     const amount = Number(a && a.amount);
     if (!(amount > 0)) continue;
     const own = a.native === true || (a.net === "solana" && a.contract === CX_WSOL_MINT);
-    const listed = own ? by.get(CX_WALLET_NATIVE[a.sym]) : null;
+    const ca = a.net === "solana" ? String(a.contract || "") : String(a.contract || "").toLowerCase();
+    const id = own ? CX_WALLET_NATIVE[a.sym] : a.contract ? CX_WALLET_TOKENS[`${a.net}:${ca}`] : null;
+    const listed = typeof id === "string" ? by.get(id) : null;
     const price = listed && listed.price > 0 ? listed.price : Number(a.usd) > 0 ? Number(a.usd) : null;
     const row = Object.assign({}, a, { amount, price, worth: price != null ? amount * price : null, coin: listed ? listed.id : "" });
     (price != null ? priced : unpriced).push(row);
@@ -559,7 +593,9 @@ function cxWalletHTML(addr, st, coins) {
       you to a site: never open a link a token’s name gives, and never sign anything it asks.</p></details>` : "";
   const missing = v.missing.length ? `<p class="cx-note">${v.missing.map(net).join(", ")} did not answer just now;
       ${v.missing.length === 1 ? "its" : "their"} coins are not counted.</p>` : "";
-  return `<div class="cx-wal">${head}${table}${fold}${missing}</div>`;
+  const stale = st.state === "failed" || st.state === "busy" ? `<p class="cx-note">Not read again just now: this is its
+      last answer. <button type="button" class="cx-rng" data-cx-wal-again="${escapeAttr(addr)}">Try again</button></p>` : "";
+  return `<div class="cx-wal">${head}${table}${fold}${missing}${stale}</div>`;
 }
 
 /* Every saved wallet, with their sum over them once more than one has been read. */
@@ -604,10 +640,15 @@ function cxWalletsHTML(d) {
       wallets stays in this browser.</p></div>`;
 }
 
-/* A wallet is read when it has no answer yet, or its answer is older than the server would keep. A wallet that
-   failed waits for its Try again: a search typed on the Watchlist redraws it on every key and must not re-ask. */
-function cxWalletDue(st) {
-  return !st || (st.state === "ok" && Date.now() - st.at >= CX_WALLET_FRESH_MS);
+/* A wallet is read when it has no answer yet, or its answer is older than `fresh` (the Watchlist: what the server would
+   keep; the top of the Markets tab: CX_WALLET_HOME_MS). One that failed or was turned away is asked again once the
+   server's two minutes have passed: not on every key a search typed on the Watchlist redraws it with, and not never,
+   which left a wallet out of the balance until the reader found Try again. */
+function cxWalletDue(st, fresh = CX_WALLET_FRESH_MS) {
+  if (!st) return true;
+  const age = Date.now() - (st.at || 0);
+  if (st.state === "ok") return age >= fresh;
+  return (st.state === "failed" || st.state === "busy") && age >= CX_WALLET_FRESH_MS;
 }
 
 /* One read: the address in a POST body, the answer or what went wrong. A wallet removed while it was being read is
@@ -618,28 +659,43 @@ async function cxReadWallet(addr) {
     const res = await fetch("/api/crypto/wallet", { method: "POST", credentials: "same-origin", cache: "no-store",
       headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address: addr }) });
     st = res.ok ? { state: "ok", data: await res.json() }
-      : { state: res.status === 401 || res.status === 402 ? "locked" : res.status === 503 ? "busy"
+      : { state: res.status === 401 || res.status === 402 ? "locked" : res.status === 503 || res.status === 429 ? "busy"
         : res.status === 400 ? "bad" : "failed" };
   } catch (e) { st = { state: "failed" }; }
+  // Not read again (the explorer slow, the site's limit, the network): its last answer stands, so the balance does not
+  // drop for a busy minute. A member's lapsed sign-in takes it away.
+  const prev = CX.wal[addr];
+  if ((st.state === "failed" || st.state === "busy") && prev && prev.data) st.data = prev.data;
   if (cxWallets().includes(addr)) CX.wal[addr] = Object.assign(st, { at: Date.now() });
 }
 
 /* Read the wallets that are due, one at a time (the site's limit is a dozen a minute), redrawing the list in place
-   after each so the form keeps the reader's typing and focus. One reader loop at a time. */
-async function cxWalletsLoad(host) {
+   after each so the form keeps the reader's typing and focus. One reader loop at a time. A wallet being read again
+   keeps its last answer meanwhile, so the balance at the top of the Markets tab never dips while it is read. The top
+   is drawn again as a wallet's first answer comes in, and once at the end of a round whose answers changed: not once a
+   wallet, which rebuilt its chart eight times a poll for eight wallets. */
+async function cxWalletsLoad(host, fresh = CX_WALLET_FRESH_MS) {
   CX.walHost = host;
   if (CX.walBusy) return;
   CX.walBusy = true;
+  let changed = false;
   try {
     for (;;) {
-      const next = cxWallets().find((a) => cxWalletDue(CX.wal[a]));
+      const next = cxWallets().find((a) => cxWalletDue(CX.wal[a], fresh));
       if (!next) break;
-      CX.wal[next] = { state: "reading" };
+      const prev = CX.wal[next];
+      CX.wal[next] = Object.assign({}, prev, { state: "reading" });
       cxWalletsPaint(CX.walHost);
       await cxReadWallet(next);
       cxWalletsPaint(CX.walHost);
+      const got = CX.wal[next];
+      if (!(prev && prev.data)) { if (got && got.data) cxHomeSoon(); }
+      else if (!got || JSON.stringify(got.data) !== JSON.stringify(prev.data)) changed = true;
     }
-  } finally { CX.walBusy = false; }
+  } finally {
+    CX.walBusy = false;
+    if (changed) cxHomeSoon();
+  }
 }
 
 function cxWalletsPaint(host) {
@@ -678,6 +734,531 @@ function cxToggleWatch(id) {
   const list = [...w].slice(0, 200);
   try { localStorage.setItem(CX_WATCH_KEY, JSON.stringify(list)); CX.mem.watch = null; } catch (e) { CX.mem.watch = list; }
   return w.has(id);
+}
+
+/* ---------- your crypto: the top of the Markets tab ---------- */
+/* THE OWNER, 16 December 2026, with a picture of Coinbase's home screen beside one of this page: the Crypto page should
+   open the way that app does — what the reader holds, what it is worth, how it moved, and a chart of it — and its charts
+   should be TradingView's, the kind that drag back through the coin's history with the dates along the bottom, "not
+   just one static view". The Markets tab now opens on the reader's own coins: the holdings typed into this browser and,
+   for members, the wallets read from the chain. Nothing new leaves the browser.
+   THE CHART IS TODAY'S COINS AT PAST PRICES, and says so under it: no exchange's history is read, so a coin bought
+   last week is drawn as if it had been held all along. An exchange's app draws the balance it kept; this page has none
+   to draw. Drawn with TradingView's Lightweight Charts (web/vendor, loaded on first use by visuals.js), credited in
+   the chart's corner and in the page's foot, as its licence asks. */
+const CX_HOME_RANGES = ["24H", "1W", "1M", "1Y", "ALL"];
+
+/* A balance the way an exchange's app writes it: always to the cent, a true minus. */
+function cxCents(v) {
+  if (v == null || !Number.isFinite(v)) return "—";
+  return (v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/* A colour token at a strength, for the chart's fill (the chart library takes colours, not the page's variables). */
+function cxAlpha(color, a) {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(color || "").trim());
+  if (!m) return `rgba(245, 185, 59, ${a})`;
+  const h = m[1].length === 3 ? m[1].split("").map((x) => x + x).join("") : m[1];
+  return `rgba(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)}, ${a})`;
+}
+
+/* The saved wallets' answers in hand (this visit's reads). */
+function cxHomeReads() {
+  return cxWallets().map((a) => CX.wal[a]).filter((st) => st && st.data).map((st) => st.data);
+}
+
+/* What the reader holds, at the list's prices (pure): the holdings typed into this browser and the wallets' answers, one
+   line a coin of the list (a wallet's Bitcoin and a typed-in Bitcoin are one line, their amounts added; a wallet's USDC
+   is the list's USDC when its contract says so, CX_WALLET_TOKENS), and apart from them the wallets' other tokens —
+   priced by the explorer (cxWalletValue: never by a symbol), counted in the total, with no price history here. A coin
+   off the list, or priced at nothing, is left out, as the Watchlist leaves it out. Dollar coins (and the list's other stablecoins) are the cash, the way the exchange's app splits its
+   home screen into crypto and cash. The day's move is the list's 24-hour change on each line. */
+function cxHomeCoins(holdings, reads, coins) {
+  const by = new Map((coins || []).map((c) => [c.id, c]));
+  const amt = new Map(), inWal = new Map();
+  const add = (id, a, wal) => {
+    if (!(by.has(id) && a > 0 && Number.isFinite(a))) return;
+    amt.set(id, (amt.get(id) || 0) + a);
+    if (wal) inWal.set(id, (inWal.get(id) || 0) + a);
+  };
+  for (const [id, h] of Object.entries(holdings || {})) add(id, Number(h && h.amt), false);
+  let other = 0, otherN = 0;
+  for (const read of reads || []) {
+    for (const r of cxWalletValue(read, coins).priced) {
+      if (r.coin) add(r.coin, r.amount, true);
+      else if (r.worth > 0) { other += r.worth; otherN += 1; }
+    }
+  }
+  const lines = [];
+  for (const [id, a] of amt) {
+    const c = by.get(id);
+    if (!(c.price > 0)) continue;
+    const value = a * c.price;
+    const chg = c.chg_24h != null && c.chg_24h > -100 ? c.chg_24h : null;
+    lines.push({ id, name: c.name, sym: c.sym, img: c.img, amt: a, price: c.price, value, chg,
+      day: chg != null ? value - value / (1 + chg / 100) : null, cash: c.kind === "stable", chart: c.chart !== false,
+      wal: inWal.get(id) || 0 });
+  }
+  lines.sort((x, y) => y.value - x.value);
+  const sum = (f) => lines.reduce((s2, l) => s2 + f(l), 0);
+  const listed = sum((l) => l.value), cash = sum((l) => (l.cash ? l.value : 0)), day = sum((l) => l.day || 0);
+  const total = listed + other;
+  return { lines, other, otherN, listed, cash, crypto: total - cash, total, day,
+    dayPct: lines.some((l) => l.day != null) && total - day > 0 ? (day / (total - day)) * 100 : null };
+}
+
+/* THE LINE (pure): what the coins held now were worth at each hour (24H and 1W: the coin files' hourly week), each day
+   (1M and 1Y: their daily closes, two years) or each week (ALL: their weekly closes, the whole history), from the first
+   moment every one of them has a price. A coin's price at a moment is its last close at or before it, carried two steps
+   at most (one coin's hour falls a few minutes off another's; a day a source skipped); a moment some coin has no price
+   for is left out. `flat` (the wallets' tokens with no history here) is added at every moment, as it is worth today.
+   The line ends on the list's prices at `now` — the total over the chart — in the line's own step: the last moment's
+   value replaced where `now` falls in it, a new moment where it falls after. A dollar coin whose file did not come is
+   held at its price: a dollar either way — and a stablecoin is a dollar before its first close and across a gap too,
+   so its short history (the list's dollar coins carry a year of closes, Bitcoin ten) never cuts the line's start. A
+   coin whose closes did not come leaves the line empty (`missing`): a line without it would be someone else's
+   holdings. A coin the list keeps no history for yet (the board's `chart: false`: new to the list, its file not
+   written for a run or more) is held at today's worth throughout, as the wallets' other tokens are, and named in
+   `flat`: found by the review of 16 December, one such coin left every span without a chart. `from` is where the span's window opens (the last day of an hourly week, the last 30 or 365 days, or the
+   whole history); `cut` says a coin's history starts later than another's, so the line starts later than the
+   longest one could. */
+function cxHomeSeries(lines, files, range, now, flat = 0) {
+  const hourly = range === "24H" || range === "1W", weekly = range === "ALL";
+  const step = hourly ? 3600 : weekly ? 7 * 86400 : 86400;
+  const fixed = [], moving = [], missing = [], flatIds = [];
+  for (const l of lines || []) {
+    const doc = files && files[l.id];
+    let pts = [];
+    if (hourly) {
+      const sp = doc && doc.spark7, end = Number(doc && doc.spark_end);
+      if (Array.isArray(sp) && sp.length > 1 && end > 0) {
+        // The coin page's own reading of the week (cxSeries): CoinGecko's seven-day line is a price an hour (the
+        // builder keeps at most 168), so its points go an hour apart back from its end and each takes the hour it
+        // falls in. A coin listed this week covers its own days, not the whole week, and no point is stamped with an
+        // hour still to come (the review of 16 December: 73 hourly points stretched over seven days showed a day's
+        // 33% rise as 14%; a point rounded up to the next hour carried the price now and opened 24H 20 minutes short).
+        pts = sp.map((v, i) => [Math.floor((end - (sp.length - 1 - i) * 3600) / 3600) * 3600, Number(v)]);
+      }
+    } else {
+      const rows = doc && (weekly ? doc.weekly : doc.daily);
+      if (Array.isArray(rows)) pts = rows.map((r) => [Number(r[0]), Number(r[4])]);
+    }
+    pts = pts.filter((p) => p[0] > 0 && p[1] > 0 && Number.isFinite(p[1])).sort((a, b) => a[0] - b[0]);
+    if (pts.length) moving.push({ l, pts });
+    else if (l.cash) fixed.push(l);
+    else if (l.chart === false) { fixed.push(l); flatIds.push(l.id); }
+    else missing.push(l.id);
+  }
+  const base = fixed.reduce((s2, l) => s2 + l.value, 0) + (flat > 0 ? flat : 0);
+  const live = (lines || []).reduce((s2, l) => s2 + l.value, 0) + (flat > 0 ? flat : 0);
+  const out = { t: [], v: [], missing, flat: flatIds, step, live, from: 0, start: null, cut: false, late: false };
+  if (missing.length || !(lines || []).length) return out;
+  const firsts = moving.filter((m) => !m.l.cash).map((m) => m.pts[0][0]);
+  const cashFirsts = moving.filter((m) => m.l.cash).map((m) => m.pts[0][0]);
+  const start = firsts.length ? Math.max(...firsts) : cashFirsts.length ? Math.min(...cashFirsts) : null;
+  const grid = start == null ? [] : [...new Set(moving.flatMap((m) => m.pts.map((p) => p[0])))]
+    .filter((t) => t >= start).sort((a, b) => a - b);
+  const at = moving.map(() => 0);
+  for (const g of grid) {
+    let total = base, ok = true;
+    moving.forEach((m, k) => {
+      while (at[k] + 1 < m.pts.length && m.pts[at[k] + 1][0] <= g) at[k] += 1;
+      const p = m.pts[at[k]];
+      if (m.l.cash) total += m.l.amt * p[1];             // before its first close, its first; across a gap, its last
+      else if (p[0] > g || g - p[0] > 2 * step) ok = false;
+      else total += m.l.amt * p[1];
+    });
+    if (ok) { out.t.push(g); out.v.push(total); }
+  }
+  // Now, in the line's step: the hour, the UTC day, or the week's Monday (the weekly candles' own key).
+  const dayN = Math.floor(now / 86400);
+  const end = !(now > 0) ? null : weekly ? (dayN - ((dayN + 3) % 7)) * 86400 : Math.floor(now / step) * step;
+  if (end != null) {
+    if (!out.t.length || end > out.t[out.t.length - 1]) { out.t.push(end); out.v.push(live); }
+    else out.v[out.v.length - 1] = live;
+  }
+  if (out.t.length < 2) return Object.assign(out, { t: [], v: [] });
+  const last = out.t[out.t.length - 1];
+  const span = { "24H": 86400, "1W": 7 * 86400, "1M": 30 * 86400, "1Y": 365 * 86400 }[range];
+  const from = span ? out.t.findIndex((x) => x >= last - span) : 0;
+  out.from = Math.max(0, Math.min(from, out.t.length - 2));
+  out.start = out.t[0];
+  // The line starts inside the span's window (a coin newer than the span): the move is from its start, and says so.
+  out.late = !!span && out.t[0] > last - span + 2 * step;
+  out.cut = firsts.length > 1 && Math.max(...firsts) - Math.min(...firsts) > 2 * step;
+  return out;
+}
+
+/* What the move beside the balance is measured over: the span picked, or, when the line starts inside the span's
+   window, since its first moment (an hour on the reader's clock for 24H and 1W, a day otherwise). Found by the review
+   of 16 December: a coin with 100 days of closes read "up 100% 1Y" over 99 days. */
+function cxHomeSpanLabel(s, range) {
+  if (!s || !s.late || !(s.t[s.from] > 0)) return range === "ALL" ? "All" : range;
+  const at = new Date(s.t[s.from] * 1000), hm = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
+  return "since " + (s.step < 86400
+    ? (typeof tzTime === "function" ? tzTime(at, hm) : at.toLocaleString("en-US", hm))
+    : at.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }));
+}
+
+/* The move over the span picked: from where its window opens to the line's end (pure). */
+function cxHomeMove(s) {
+  if (!s || s.v.length < 2) return { chg: null, pct: null };
+  const a = s.v[s.from], b = s.v[s.v.length - 1];
+  return { chg: b - a, pct: a > 0 ? ((b - a) / a) * 100 : null };
+}
+
+/* The move beside the balance, the app's way: an arrow, the dollars and the percent in the move's colour, then what it
+   is measured over. The arrow is drawn, not read: the words say which way. */
+function cxHomeChgHTML(chg, pctv, label) {
+  const tail = label ? ` <span class="cx-home-span">${cxEsc(label)}</span>` : "";
+  if (chg == null || !Number.isFinite(chg)) return tail.trim();
+  const cls = chg > 0 ? "cx-up" : chg < 0 ? "cx-down" : "cx-flat";
+  const arrow = chg > 0 ? "↗" : chg < 0 ? "↘" : "";
+  const word = chg > 0 ? "up " : chg < 0 ? "down " : "unchanged ";
+  const p = pctv != null && Number.isFinite(pctv) ? ` (${Math.abs(pctv).toFixed(2)}%)` : "";
+  return `<span class="${cls}">${arrow ? `<i class="cx-arrow" aria-hidden="true">${arrow}</i>` : ""}<span class="cx-sr">${word}</span>${cxCents(Math.abs(chg))}${p}</span>${tail}`;
+}
+
+/* What the line under the balance is, in words, with what it leaves out: short, under a chart that says the rest. */
+function cxHomeNoteHTML(p, s, range, unread = 0) {
+  const unit = range === "24H" || range === "1W" ? "hour" : range === "ALL" ? "week" : "day";
+  const parts = [`Your coins as they are now, at each ${unit}’s prices: as if held all along, not what you held then.`];
+  if ((s.cut || s.late) && s.start) {
+    const one = p.lines.filter((l) => !l.cash).length === 1;
+    parts.push(`It starts on ${cxDay(s.start)}, when ${one ? "your coin’s prices begin" : "all your coins have a price"}.`);
+  }
+  if (p.other > 0) {
+    parts.push(`${p.otherN === 1 ? "One token" : `${p.otherN} tokens`} in your wallets priced by the explorer
+      (${cxCents(p.other)}) ${p.otherN === 1 ? "counts" : "count"} at today’s worth throughout.`);
+  }
+  if (unread > 0) {
+    parts.push(`${unread === 1 ? "One of your wallets" : `${unread} of your wallets`} could not be read just now and
+      ${unread === 1 ? "is" : "are"} not counted (the Watchlist says why).`);
+  }
+  if (s.flat && s.flat.length) {
+    const names = s.flat.map((id) => cxEsc((p.lines.find((l) => l.id === id) || { name: id }).name));
+    parts.push(`${names.join(", ")} ${s.flat.length === 1 ? "has" : "have"} no price history here yet and
+      ${s.flat.length === 1 ? "counts" : "count"} at today’s worth throughout.`);
+  }
+  if (s.missing.length) {
+    const names = s.missing.map((id) => (p.lines.find((l) => l.id === id) || { name: id }).name);
+    parts.push(`Waiting for the prices of ${names.map(cxEsc).join(", ")}.`);
+  } else {
+    parts.push("Drag to go back in time; pinch or scroll to zoom.");
+  }
+  return parts.join(" ");
+}
+
+/* What the saved wallets hold of each coin of the list, as this visit read them. */
+function cxHomeWalletAmts(coins) {
+  const m = new Map();
+  for (const read of cxHomeReads()) {
+    for (const r of cxWalletValue(read, coins).priced) if (r.coin && r.amount > 0) m.set(r.coin, (m.get(r.coin) || 0) + r.amount);
+  }
+  return m;
+}
+
+/* The add-a-coin form: a coin of the list (wrapped coins left out, as the strips leave them out), the amount held and,
+   if the reader likes, the average price paid. A coin already held fills in what was saved for it. */
+function cxHomeFormHTML(d, open) {
+  const coins = ((d && d.coins) || []).filter((c) => c.kind !== "wrapped" && c.price > 0)
+    .slice().sort((a, b) => (a.rank || 1e9) - (b.rank || 1e9));
+  if (!coins.length) return "";
+  const held = cxHoldings(), f = CX.homeForm, inWal = cxHomeWalletAmts((d && d.coins) || []);
+  const pick = coins.some((c) => c.id === f.coin) ? f.coin : coins[0].id;
+  const h = held[pick], mine = f.coin === pick;
+  // A draft is what the reader typed, an emptied box included (""); null is no draft, and the saved holding fills in.
+  // Found by the review of 16 December: "" stood for no draft, so a cost the reader had cleared came back on the next
+  // redraw (a wallet read, the poll) and Save kept it.
+  const amt = mine && f.amt != null ? f.amt : h ? String(h.amt) : "";
+  const cost = mine && f.cost != null ? f.cost : h && h.cost ? String(h.cost) : "";
+  const sym = (coins.find((c) => c.id === pick) || {}).sym;
+  // A coin the wallets hold is counted already: what is typed is added to it (found by the review of 16 December, a
+  // reader recording what they paid for a wallet's coins counted them twice and was not told).
+  const w = inWal.get(pick);
+  const wal = w ? `<p class="cx-note cx-home-hint">Your wallets hold ${cxWalletAmt(w)} ${cxEsc(sym)}, counted already: an
+      amount typed here is added to it, for coins held elsewhere (on an exchange, say).</p>` : "";
+  return `<form class="cx-home-form" id="cx-home-form" data-cx-home-form novalidate${open ? "" : " hidden"}>
+    <label><span>Coin</span><select name="coin">${coins.map((c) => `<option value="${escapeAttr(c.id)}"${c.id === pick ? " selected" : ""}>${cxEsc(c.name)} (${cxEsc(c.sym)})${held[c.id] ? " · held" : ""}${inWal.get(c.id) ? " · in your wallets" : ""}</option>`).join("")}</select></label>
+    <label><span>Amount held</span><input type="number" inputmode="decimal" step="any" min="0" name="amt" value="${escapeAttr(amt)}" placeholder="0.00"></label>${wal}
+    <label><span>Average price paid, in dollars (optional)</span><input type="number" inputmode="decimal" step="any" min="0" name="cost" value="${escapeAttr(cost)}"></label>
+    <div class="cx-hold-act"><button type="submit" class="cx-rng on">Save</button>${h ? `<button type="button" class="cx-rng" data-cx-home-rm>Remove ${cxEsc(sym)}</button>` : ""}</div>
+    <p class="cx-note" data-cx-home-say role="status" aria-live="polite">${cxEsc(CX.homeSay || "")}</p>
+  </form>`;
+}
+
+/* The top of the Markets tab. Nothing held: the balance at nothing and the form to add a coin. Something held: the
+   balance, the chart (drawn by cxDrawHome, which writes the move over the span picked beside the balance, from the
+   line itself, so the number and the chart under it never disagree) with its spans, what the line is, and the crypto
+   and the cash, each opening to its coins. */
+function cxHomeHTML(d) {
+  const p = cxHomeCoins(cxHoldings(), cxHomeReads(), (d && d.coins) || []);
+  const member = !(d && d.locked && d.locked.reads);
+  const nWal = member ? cxWallets().length : 0;
+  const has = p.lines.length > 0 || p.other > 0;
+  const open = !has || CX.homeForm.open;
+  const head = `<div class="cx-home-k">Your crypto <span class="cx-asof">this browser only</span></div>
+    <b class="cx-home-total" data-cx-home-total>${cxCents(p.total)}</b>
+    <div class="cx-home-chg" data-cx-home-chg></div>`;
+  const wallets = `<button type="button" class="cx-rng" data-cx-home-wallets>${nWal ? `Your wallets (${nWal})` : "Add a wallet"}</button>`;
+  if (!has) {
+    const reading = nWal > 0 && cxWallets().some((a) => !CX.wal[a] || CX.wal[a].state === "reading");
+    return `<section class="card cx-home cx-home-empty" data-cx-home aria-label="Your crypto">${head}
+      <p class="cx-home-intro">${reading ? `Reading your ${nWal === 1 ? "wallet" : `${nWal} wallets`} from the chain…`
+        : `Add the coins you hold${member ? ", or a wallet’s public address," : ""} to see what they are worth, how that has moved, and a chart of it you can drag back through time.`}</p>
+      <div class="cx-home-act">${wallets}</div>${cxHomeFormHTML(d, true)}</section>`;
+  }
+  const li = (l) => `<li><a href="#crypto/${encodeURIComponent(l.id)}">${cxIcon(l, 24)}
+      <span class="cx-home-name"><b>${cxEsc(l.name)}</b><small>${cxWalletAmt(l.amt)} ${cxEsc(l.sym)}${l.wal > 0 && l.amt - l.wal > 1e-12 ? ` · ${cxWalletAmt(l.wal)} in your wallets` : ""}</small></span>
+      <span class="cx-home-val"><b>${cxCents(l.value)}</b>${cxPct(l.chg)}</span></a></li>`;
+  const crypto = p.lines.filter((l) => !l.cash), cash = p.lines.filter((l) => l.cash);
+  const other = p.other > 0 ? `<li class="cx-home-other"><span>${p.otherN === 1 ? "One token" : `${p.otherN} tokens`} in your wallets, priced by the explorer</span><b>${cxCents(p.other)}</b></li>` : "";
+  const row = (key, label, sum, list, extra, none) => `<details class="cx-home-row" data-cx-home-row="${key}"${CX.homeOpen[key] ? " open" : ""}>
+      <summary><span>${label}</span><b>${cxCents(sum)}</b></summary><ul>${list.map(li).join("")}${extra}${list.length || extra ? "" : `<li class="cx-note">${none}</li>`}</ul></details>`;
+  const ranges = CX_HOME_RANGES.map((r) => `<button type="button" class="cx-rng${CX.homeRange === r ? " on" : ""}" data-cx-home-range="${r}"
+      aria-pressed="${CX.homeRange === r}">${r === "ALL" ? "All" : r}</button>`).join("");
+  return `<section class="card cx-home" data-cx-home aria-label="Your crypto">${head}
+    <div class="cx-home-chart" data-cx-home-chart><div class="cx-chart-wait">Drawing your chart…</div></div>
+    <div class="cx-ranges cx-home-ranges" role="group" aria-label="Span of the chart">${ranges}</div>
+    <p class="cx-note cx-home-note" data-cx-home-note>${CX.homeNote || ""}</p>
+    <div class="cx-home-rows">${row("crypto", "Crypto", p.crypto, crypto, other, "No coins besides stablecoins.")}${row("cash", "Cash <small>stablecoins</small>", p.cash, cash, "", p.other > 0 ? "None of the list’s dollar coins." : "No stablecoins held.")}</div>
+    <div class="cx-home-act"><button type="button" class="cx-rng${open ? " on" : ""}" data-cx-home-add aria-expanded="${open}"
+      aria-controls="cx-home-form">Add or change a coin</button>${wallets}</div>${cxHomeFormHTML(d, open)}</section>`;
+}
+
+/* Seconds to add to a moment so that TradingView's library, which reads every time as UTC, draws it on the site's
+   clock: the zone picked in Settings where there is one (every other time on the site is printed in it, tzTime),
+   else this device's own. Worked out for each moment, so the hours either side of a change of the clocks each get
+   their own offset. */
+function cxClockShift(t) {
+  const tz = typeof settings === "function" ? (settings() || {}).tz : "";
+  if (tz) {
+    try {
+      if (!cxClockShift._f || cxClockShift._f.tz !== tz) {
+        cxClockShift._f = { tz, fmt: new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric",
+          month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }) };
+      }
+      const p = {};
+      for (const x of cxClockShift._f.fmt.formatToParts(new Date(t * 1000))) p[x.type] = Number(x.value);
+      const wall = Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) / 1000;
+      if (isFinite(wall)) return Math.round(wall - Math.floor(t));
+    } catch (e) { /* a zone this browser does not know: the device's own */ }
+  }
+  return -new Date(t * 1000).getTimezoneOffset() * 60;
+}
+
+/* The line's points on the reader's clock (pure): the library labels its times as UTC, so an hour's line is moved into
+   the site's time first (cxClockShift), and `from` is where the span's window opens. The night the clocks go back, two hours read the same
+   on the reader's clock: the later one stands, as it may be the price now (the review of 16 December: kept the
+   earlier, a 24H line drawn that night in New York ended an hour stale). */
+function cxHomeData(s, hourly) {
+  const shift = (t) => (hourly ? t + cxClockShift(t) : t);
+  const data = [];
+  s.t.forEach((t, i) => {
+    const time = shift(t), last = data[data.length - 1];
+    if (last && time <= last.time) { if (time === last.time) last.value = s.v[i]; return; }
+    data.push({ time, value: s.v[i] });
+  });
+  const opens = shift(s.t[s.from]);
+  return { data, from: Math.max(0, data.findIndex((x) => x.time >= opens)) };
+}
+
+/* The chart: the line as TradingView draws it — the dates along the bottom to drag back through, a pinch or a wheel to
+   zoom, the price on the right — opening on the span picked, or on the window the reader left it at. A finger drawn
+   up or down the chart still scrolls the page (only a sideways drag moves the chart). The balance over the chart
+   follows the crosshair: the worth at that moment, and the move from it to now. Times are drawn in the reader's own
+   clock: the library labels its times as UTC, so an hour's line is moved into local time first. */
+async function cxDrawHome(el) {
+  const box = el && el.querySelector("[data-cx-home-chart]");
+  if (!box) return;
+  CX.homeDraw += 1;
+  const me = CX.homeDraw;
+  const d = CX.board || {};
+  const p = cxHomeCoins(cxHoldings(), cxHomeReads(), d.coins);
+  const range = CX.homeRange;
+  await Promise.all(p.lines.filter((l) => l.chart !== false).map((l) => cxEnsureFile(l.id)));   // no file to ask for
+  if (me !== CX.homeDraw || !el.isConnected) return;
+  const files = {};
+  p.lines.forEach((l) => { files[l.id] = CX.file[l.id] ? CX.file[l.id].doc : null; });
+  const s = cxHomeSeries(p.lines, files, range, Number(d.updated) || Math.floor(Date.now() / 1000), p.other);
+  const note = el.querySelector("[data-cx-home-note]");
+  // A saved wallet with no answer to count (its read failed, or the server turned it away) is said, not left out quietly.
+  const unread = cxWallets().filter((a) => { const st = CX.wal[a]; return st && !st.data && st.state !== "reading"; }).length;
+  // Kept for the next drawing of the top (the poll's, every five minutes), which starts with it rather than an empty
+  // line: found by the review of 16 December, when the coin files had to be fetched again the note filled a moment
+  // after the poll had put the scroll back, and everything under it moved 52 pixels up and down again.
+  if (note) note.innerHTML = CX.homeNote = cxHomeNoteHTML(p, s, range, unread);
+  const total = el.querySelector("[data-cx-home-total]"), chg = el.querySelector("[data-cx-home-chg]");
+  const label = cxHomeSpanLabel(s, range);
+  const move = s.v.length > 1 ? cxHomeMove(s) : range === "24H" && p.dayPct != null ? { chg: p.day, pct: p.dayPct } : { chg: null, pct: null };
+  const rest = () => {
+    if (total) total.textContent = cxCents(p.total);
+    if (chg) chg.innerHTML = cxHomeChgHTML(move.chg, move.pct, label);
+  };
+  rest();
+  const drop = () => { if (CX.homeChart) { try { CX.homeChart.remove(); } catch (e) { /* gone with its box */ } CX.homeChart = null; } };
+  if (s.t.length < 2) {
+    drop();
+    box.innerHTML = `<div class="cx-chart-wait">${s.missing.length ? "Waiting for your coins’ prices." : "Not enough prices yet to draw a line."}</div>`;
+    return;
+  }
+  const lwc = typeof loadLightweightCharts === "function" ? await loadLightweightCharts() : null;
+  if (me !== CX.homeDraw || !el.isConnected) return;
+  drop();
+  if (!lwc) { box.innerHTML = `<div class="cx-chart-wait">The chart did not load; it is tried again when the page next opens.</div>`; return; }
+  box.innerHTML = "";
+  const css = getComputedStyle(document.documentElement);
+  const tok = (n, f) => (css.getPropertyValue(n) || "").trim() || f;
+  const gold = tok("--gold", "#F5B93B");
+  const hourly = range === "24H" || range === "1W";
+  const { data, from } = cxHomeData(s, hourly);
+  const chart = lwc.createChart(box, {
+    autoSize: true,
+    layout: { background: { type: "solid", color: "transparent" }, textColor: tok("--text-mute", "#8a8375"),
+      fontFamily: tok("--font-sans", "sans-serif"), fontSize: 11, attributionLogo: true },
+    grid: { vertLines: { visible: false }, horzLines: { color: tok("--border-soft", "#1d1b19") } },
+    rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.14, bottom: 0.06 } },
+    timeScale: { borderVisible: false, timeVisible: hourly, secondsVisible: false, fixLeftEdge: true, fixRightEdge: true,
+      lockVisibleTimeRangeOnResize: true },
+    crosshair: { mode: lwc.CrosshairMode.Magnet },
+    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+    handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true, axisDoubleClickReset: true },
+    kineticScroll: { touch: true, mouse: false },
+    // A finger held on the chart reads it; once lifted, a swipe scrolls the page again (the library's default keeps
+    // the crosshair until the next tap, and the page will not scroll over the chart until then).
+    trackingMode: { exitMode: lwc.TrackingModeExitMode.OnTouchEnd },
+    localization: { locale: "en-US", priceFormatter: (v) => cxUsdR(v) },
+  });
+  CX.homeChart = chart;
+  const series = chart.addSeries(lwc.AreaSeries, { lineColor: gold, lineWidth: 2, topColor: cxAlpha(gold, 0.3),
+    bottomColor: cxAlpha(gold, 0), priceLineVisible: false, lastValueVisible: true, crosshairMarkerRadius: 4 });
+  series.setData(data);
+  const when = (time) => new Date(time * 1000).toLocaleString("en-US", hourly
+    ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" }
+    : { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const now = data[data.length - 1].value;
+  chart.subscribeCrosshairMove((param) => {
+    const pt = param && param.time != null && param.seriesData ? param.seriesData.get(series) : null;
+    if (!pt || !(pt.value > 0)) { rest(); return; }
+    if (total) total.textContent = cxCents(pt.value);
+    if (chg) chg.innerHTML = cxHomeChgHTML(now - pt.value, ((now - pt.value) / pt.value) * 100, `since ${range === "ALL" ? "the week of " : ""}${when(pt.time)}`);
+  });
+  // The window: the span's own, or the one the reader dragged to (kept at the line's end if it was there).
+  const ts = chart.timeScale(), n = data.length;
+  const win = CX.homeWin && CX.homeWin.range === range ? CX.homeWin : null;
+  const width = win ? win.to - win.from : n - 1 - from;
+  ts.setVisibleLogicalRange(win && !win.atEnd ? { from: win.from, to: win.to } : { from: n - 1 - width, to: n - 1 });
+  ts.subscribeVisibleLogicalRangeChange((r) => {
+    if (r && me === CX.homeDraw) CX.homeWin = { range, from: r.from, to: r.to, atEnd: r.to >= n - 1.5 };
+  });
+}
+
+/* The top drawn again in place (a coin saved or removed, a wallet read): its listeners go with the old one. */
+function cxHomeRedraw() {
+  if (typeof document === "undefined" || !document) return;
+  const el = document.querySelector("#crypto-body [data-cx-home]");
+  if (!el || !CX.board) return;
+  const wrap = document.createElement("div");
+  wrap.innerHTML = cxHomeHTML(CX.board).trim();
+  const fresh = wrap.firstElementChild;
+  if (!fresh) return;
+  el.replaceWith(fresh);
+  cxWireHome(fresh);
+  cxDrawHome(fresh);
+}
+
+/* A redraw asked for by each wallet read, run once they stop arriving. */
+function cxHomeSoon() {
+  if (typeof setTimeout !== "function") return;
+  clearTimeout(CX.homeSoon);
+  CX.homeSoon = setTimeout(cxHomeRedraw, 400);
+}
+
+function cxWireHome(el) {
+  if (!el) return;
+  el.addEventListener("click", (ev) => {
+    const rng = ev.target.closest("[data-cx-home-range]");
+    if (rng) {
+      CX.homeRange = rng.dataset.cxHomeRange;
+      CX.homeWin = null;
+      el.querySelectorAll("[data-cx-home-range]").forEach((b) => {
+        b.classList.toggle("on", b === rng);
+        b.setAttribute("aria-pressed", String(b === rng));
+      });
+      cxDrawHome(el);
+      return;
+    }
+    const add = ev.target.closest("[data-cx-home-add]");
+    if (add) {
+      const form = el.querySelector("[data-cx-home-form]");
+      if (!form) return;
+      const open = form.hidden;
+      form.hidden = !open;
+      CX.homeForm.open = open;
+      add.classList.toggle("on", open);
+      add.setAttribute("aria-expanded", String(open));
+      if (open) { const sel = form.querySelector("select"); if (sel) sel.focus(); }
+      return;
+    }
+    if (ev.target.closest("[data-cx-home-rm]")) {
+      const form = el.querySelector("[data-cx-home-form]");
+      if (!form) return;
+      cxSetHolding(form.coin.value, 0, 0);
+      CX.homeForm = { open: true, coin: form.coin.value, amt: null, cost: null };
+      CX.homeSay = "";
+      cxHomeRedraw();
+      if (CX.tab === "watch") cxRedrawList();
+      return;
+    }
+    // The wallets live on the Watchlist (their form, each wallet's coins, what is and is not shared): open it there.
+    if (ev.target.closest("[data-cx-home-wallets]")) {
+      const tab = document.querySelector('#crypto-body [data-cx-tab="watch"]');
+      if (tab) tab.click();
+      const card = document.querySelector("#crypto-body .cx-wals");
+      if (card) card.scrollIntoView({ behavior: state.quiet ? "auto" : "smooth", block: "start" });
+    }
+  });
+  // A coin picked fills in what was saved for it; the draft outlives the page's five-minute redraw.
+  el.addEventListener("change", (ev) => {
+    const sel = ev.target.closest("[data-cx-home-form] select");
+    if (!sel) return;
+    CX.homeForm = { open: true, coin: sel.value, amt: null, cost: null };
+    const form = el.querySelector("[data-cx-home-form]");
+    if (!form) return;
+    const wrap = document.createElement("div");
+    wrap.innerHTML = cxHomeFormHTML(CX.board, true).trim();
+    if (wrap.firstElementChild) {
+      form.replaceWith(wrap.firstElementChild);
+      const again = el.querySelector("[data-cx-home-form] select");
+      if (again) again.focus();
+    }
+  });
+  el.addEventListener("input", (ev) => {
+    const f = ev.target.closest("[data-cx-home-form]");
+    if (!f || !ev.target.name || ev.target.name === "coin") return;
+    CX.homeForm = Object.assign({}, CX.homeForm, { open: true, coin: f.coin.value, [ev.target.name]: String(ev.target.value).slice(0, 40) });
+  });
+  el.addEventListener("submit", (ev) => {
+    const form = ev.target.closest("[data-cx-home-form]");
+    if (!form) return;
+    ev.preventDefault();
+    const amt = parseFloat(form.amt.value), cost = parseFloat(form.cost.value);
+    if (!(amt > 0 && Number.isFinite(amt))) {
+      CX.homeSay = "Type the amount you hold. To take a coin off, pick it and press Remove.";
+      const say = form.querySelector("[data-cx-home-say]");
+      if (say) say.textContent = CX.homeSay;
+      return;
+    }
+    cxSetHolding(form.coin.value, amt, cost);
+    CX.homeForm = { open: false, coin: "", amt: null, cost: null };
+    CX.homeSay = "";
+    cxHomeRedraw();
+    if (CX.tab === "watch") cxRedrawList();
+  });
+  el.addEventListener("toggle", (ev) => {
+    const row = ev.target && ev.target.closest ? ev.target.closest("[data-cx-home-row]") : null;
+    if (row) CX.homeOpen[row.dataset.cxHomeRow] = row.open;
+  }, true);
 }
 
 /* ---------- the room ---------- */
@@ -792,7 +1373,7 @@ function cxMarketHTML(d) {
       <span class="cx-stat-k">Bitcoin’s trend</span>
       <span class="cx-stat-v ${m.btc_up ? "cx-up" : "cx-down"}">${m.btc_up ? "Above" : "Below"} its 200-day</span></div>`;
   const rec = cxRecordLine(d.read_record);
-  return `
+  return `${cxHomeHTML(d)}
     <div class="cx-hero">
       <h2 class="cx-title">Crypto market</h2>
       <div class="cx-stats">${tiles}${fngTile}${altTile}${trendTile}</div>
@@ -814,7 +1395,7 @@ function cxMarketHTML(d) {
     <div class="cx-table-wrap" data-cx-table>${cxListHTML(d)}</div>
     ${rec ? `<div class="cx-record-line">${rec}</div>` : ""}
     ${cxNewsHTML((d.news || []).slice(0, 8), "Latest headlines", true)}
-    ${cxFootHTML(d)}`;
+    ${cxFootHTML(d, true)}`;
 }
 
 /* THE MARKET'S DAY (the owner's "game report", for the whole market): where the market stands — its fear or greed,
@@ -1049,7 +1630,8 @@ function cxCompareHTML(d) {
     <div class="cx-cmp-bar">${[0, 1, 2, 3].map(pick).join("")}
       <div class="cx-ranges" role="group" aria-label="Span">${Object.keys(CX_CMP_RANGES).map((r) => `<button type="button"
         class="cx-rng${CX.cmpRange === r ? " on" : ""}" data-cx-cmp-range="${r}" aria-pressed="${CX.cmpRange === r}">${r}</button>`).join("")}</div></div>
-    <div class="card cx-cmp-card"><div class="cx-cmp-chart" data-cx-cmp-box><div class="cx-chart-wait">Loading the coins…</div></div>
+    <div class="card cx-cmp-card"><div class="cx-readout" data-cx-cmp-ro></div>
+      <div class="cx-cmp-chart" data-cx-cmp-box><div class="cx-chart-wait">Loading the coins…</div></div>
       <div data-cx-cmp-stats></div></div>
     <p class="cx-note cx-sig-foot" data-cx-cmp-note>Each line starts at 100 where the span starts: 150 is half as much again, 50 is half gone. From each coin’s own daily closes — what happened, not what will.</p></div>`;
 }
@@ -1124,14 +1706,14 @@ function cxCompareStatsHTML(res) {
     ${pairs ? `<p class="cx-note">How closely their ${res.step === 7 ? "weekly" : "daily"} moves went together (1 in step, 0 no tie): ${pairs}</p>` : ""}`;
 }
 
-/* One resize listener for the page's charts — a coin's, the heatmap, Compare — set up by whichever is drawn first, so
-   turning a phone or resizing a window redraws each at its new width (Compare's was left out: clipped or narrow until
-   a control was tapped). */
+/* One resize listener for the heatmap (ECharts), set up when it is first drawn, so turning a phone or resizing a
+   window redraws it at its new width. The coin's chart and Compare are TradingView's, which size themselves to their
+   box (autoSize), so turning a phone never leaves them clipped or narrow. */
 function cxWatchResize() {
   if (CX._resize) return;
   CX._resize = true;
   window.addEventListener("resize", () => {
-    for (const ch of [CX.chart, CX.heat, CX.cmpChart]) { if (ch) { try { ch.resize(); } catch (e) {} } }
+    if (CX.heat) { try { CX.heat.resize(); } catch (e) { /* gone with its box */ } }
   });
 }
 
@@ -1159,34 +1741,65 @@ async function cxDrawCompare(table, d) {
       : "Each line starts at 100 where the span starts: 150 is half as much again, 50 is half gone. From each coin’s own daily closes — what happened, not what will.";
   }
   if (statsBox) statsBox.innerHTML = cxCompareStatsHTML(res);
-  if (!res.lines.length) { box.innerHTML = `<div class="cx-chart-wait">Pick a coin with a chart to compare.</div>`; return; }
-  const ec = typeof loadECharts === "function" ? await loadECharts() : null;
-  if (!ec || !box.isConnected) { box.innerHTML = ""; return; }
-  const css = getComputedStyle(document.documentElement);
-  const tok = (n, f) => (css.getPropertyValue(n) || "").trim() || f;
-  if (CX.cmpChart) { try { CX.cmpChart.dispose(); } catch (e) {} }
+  const ro = table.querySelector("[data-cx-cmp-ro]");
+  const drop = () => { if (CX.cmpChart) { try { CX.cmpChart.remove(); } catch (e) { /* gone with its box */ } CX.cmpChart = null; } };
+  if (!res.lines.length) {
+    drop();
+    if (ro) ro.innerHTML = "";
+    box.innerHTML = `<div class="cx-chart-wait">Pick a coin with a chart to compare.</div>`;
+    return;
+  }
+  const me = (CX.cmpDraw = (CX.cmpDraw || 0) + 1);
+  const lwc = typeof loadLightweightCharts === "function" ? await loadLightweightCharts() : null;
+  if (me !== CX.cmpDraw || !box.isConnected) return;          // a newer drawing, or the reader moved on
+  drop();
+  if (!lwc) { box.innerHTML = ""; return; }
   box.innerHTML = "";
   box.style.height = `${window.innerWidth < 640 ? 260 : 340}px`;
-  CX.cmpChart = ec.init(box, null, { renderer: "canvas" });
-  cxWatchResize();
-  const mute = tok("--text-mute", "#8a8375"), grid = tok("--border", "#252321");
-  CX.cmpChart.setOption({
-    animation: false,
-    grid: { left: 8, right: 52, top: 16, bottom: 28 },
-    tooltip: { trigger: "axis", confine: true, backgroundColor: tok("--panel-2", "#22201d"), borderColor: grid,
-      textStyle: { color: tok("--text", "#e6dccb"), fontSize: 12 },
-      valueFormatter: (v) => (v == null ? "—" : Number(v).toFixed(1)) },
-    xAxis: { type: "time", axisLine: { lineStyle: { color: grid } }, axisLabel: { color: mute, hideOverlap: true } },
-    // Years of weekly closes run from a halving to a hundredfold: a log axis keeps both readable.
-    yAxis: weekly ? { type: "log", logBase: 10, position: "right", min: (v) => v.min / 1.1, max: (v) => v.max * 1.1,
-      splitLine: { lineStyle: { color: grid } }, axisLabel: { color: mute, formatter: (v) => Number(v.toPrecision(3)).toLocaleString("en-US") } }
-      : { type: "value", scale: true, position: "right", splitLine: { lineStyle: { color: grid } }, axisLabel: { color: mute } },
-    dataZoom: [{ type: "inside", minValueSpan: 7 * 86400 * 1000 * 4 }],
-    // Each line in its slot's colour, as the pickers' dots and the table's: a slot set to None leaves a gap, not a shift.
-    series: res.lines.map((l) => ({ type: "line", name: l.name, showSymbol: false, data: l.pts.map(([t, v]) => [t * 1000, v]),
-      lineStyle: { width: 1.8, color: CX_CMP_COLORS[Math.max(0, CX.cmp.indexOf(l.id))] },
-      itemStyle: { color: CX_CMP_COLORS[Math.max(0, CX.cmp.indexOf(l.id))] } })),
+  const css = getComputedStyle(document.documentElement);
+  const tok = (n, f) => (css.getPropertyValue(n) || "").trim() || f;
+  const soft = tok("--border-soft", "#1d1b19");
+  const chart = lwc.createChart(box, {
+    autoSize: true,
+    layout: { background: { type: "solid", color: "transparent" }, textColor: tok("--text-mute", "#8a8375"),
+      fontFamily: tok("--font-sans", "sans-serif"), fontSize: 11, attributionLogo: true },
+    grid: { vertLines: { color: soft }, horzLines: { color: soft } },
+    // Years of weekly closes run from a halving to a hundredfold: a log scale keeps both readable.
+    rightPriceScale: { borderVisible: false, mode: weekly ? lwc.PriceScaleMode.Logarithmic : lwc.PriceScaleMode.Normal },
+    timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
+    crosshair: { mode: lwc.CrosshairMode.Normal },
+    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+    handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true, axisDoubleClickReset: true },
+    kineticScroll: { touch: true, mouse: false },
+    // A finger held on the chart reads it; once lifted, a swipe scrolls the page again (the library's default keeps
+    // the crosshair until the next tap, and the page will not scroll over the chart until then).
+    trackingMode: { exitMode: lwc.TrackingModeExitMode.OnTouchEnd },
+    localization: { locale: "en-US", timeFormatter: (t) => cxChartWhen(t, false) },
   });
+  CX.cmpChart = chart;
+  // Each line in its slot's colour, as the pickers' dots and the table's: a slot set to None leaves a gap, not a shift.
+  const drawn = res.lines.map((l) => {
+    const color = CX_CMP_COLORS[Math.max(0, CX.cmp.indexOf(l.id))];
+    const se = chart.addSeries(lwc.LineSeries, { color, lineWidth: 2, priceLineVisible: false, lastValueVisible: true,
+      priceFormat: { type: "custom", formatter: (v) => Number(v).toFixed(1), minMove: 0.1 } });
+    se.setData(l.pts.map(([t, v]) => ({ time: t, value: v })));
+    return { l, se, color };
+  });
+  chart.timeScale().fitContent();
+  // The readout: each line's value on the day under the crosshair, or on the last day when nothing is pointed at.
+  if (ro) {
+    const lastDay = Math.max(...res.lines.map((l) => l.pts[l.pts.length - 1][0]));
+    const say = (p) => {
+      const t = p && p.point && p.time != null ? Number(p.time) : null;
+      const items = drawn.map(({ l, se, color }) => {
+        const pt = t != null ? (p.seriesData && p.seriesData.get(se)) : { value: l.pts[l.pts.length - 1][1] };
+        return pt && pt.value != null ? `<span class="cx-ro-i" style="--c:${color}">${cxEsc(l.name)} <b>${Number(pt.value).toFixed(1)}</b></span>` : "";
+      }).filter(Boolean);
+      ro.innerHTML = `<span class="cx-ro-d">${res.step === 7 ? "Week of " : ""}${cxChartWhen(t != null ? t : lastDay, false)}</span> ${items.join(" ")}`;
+    };
+    say(null);
+    chart.subscribeCrosshairMove(say);
+  }
 }
 
 /* The tabs that are a panel of their own rather than the coin list: no search box, no screener, no row links. */
@@ -1453,7 +2066,7 @@ const CX_GUIDE = [
   ]],
   ["The chart", [
     ["Candles", "Each bar is a day (or a week): the body runs from the open to the close, the wicks to the high and low. Green closed higher, red lower."],
-    ["Moving through the history", "Every candle held is on the chart; the span buttons only choose where it opens. Drag the chart, or the bar under it, to go back in time; pinch or scroll to zoom. Days go back two years; ALL opens the weekly candles over the whole history. The line over the chart reads out the candle under your finger or pointer — open, high, low, close, the move from the day before — and each line drawn, in its own colour; the tag on the right edge is the last price."],
+    ["Moving through the history", "Every candle held is on the chart; the span buttons only choose where it opens. Drag the chart to go back in time and “Latest →” to come back; drag the dates under it, pinch or scroll to zoom. Days go back two years; ALL opens the weekly candles over the whole history. 1D and 1W are candles an hour each, up to three weeks of them, where Coinbase lists the coin, and CoinGecko’s hourly line where it does not (a line, since it has no open, high or low). Volume, RSI and MACD sit in panes of their own under the price: drag the line between two panes to give one more room. The line over the chart reads out the candle under your finger or pointer — open, high, low, close, the move from the candle before — and each line drawn, in its own colour; the tag on the right edge is the last price."],
     ["Log scale", "Equal steps are equal percentages, so a move from $1 to $2 looks the same as one from $50,000 to $100,000 — the way to read a long history."],
     ["Priced in Bitcoin (In BTC)", "The coin’s close each day divided by Bitcoin’s close that day — the pair traders call ETH/BTC or SOL/BTC. A rising line means the coin beat Bitcoin, a falling one that holding Bitcoin did better, whatever the dollar price did. Drawn as a line, and the indicators read that line."],
     ["Range ahead (members)", "The daily outlook’s ranges drawn forward from the last close it read: a day, a week and a month on, the inner band is where half of all past days’ moves ended and the outer where nine in ten did — across every coin and every setup, not only days set up like today — sized to this coin’s own recent swings. The dashed line is the typical move, not a lean: the chances say which way history leans. Every day’s ranges are logged and graded as each horizon passes, and the note under the chart says how often they have held."],
@@ -2184,6 +2797,11 @@ function cxWireMarket(host) {
   if (CX.tab === "heatmap") cxDrawHeatmap(table && table.querySelector("[data-cx-heat]"), CX.board);
   if (CX.tab === "compare" && table) cxDrawCompare(table, CX.board);
   if (CX.tab === "watch" && table) cxWalletsLoad(table);
+  // The top of the tab, the reader's own coins: a member's saved wallets are read here too, whatever tab is open,
+  // since the balance counts them.
+  const home = host.querySelector("[data-cx-home]");
+  if (home) { cxWireHome(home); cxDrawHome(home); }
+  if (table && cxWallets().length && !(CX.board && CX.board.locked && CX.board.locked.reads)) cxWalletsLoad(table, CX_WALLET_HOME_MS);
   // The wallets card's form: an address typed or pasted is added and read; the draft outlives the list's redraws.
   if (table) table.addEventListener("submit", (ev) => {
     const form = ev.target.closest("[data-cx-wal-form]");
@@ -2253,11 +2871,15 @@ function cxWireMarket(host) {
     if (walRm) {
       cxRemoveWallet(walRm.dataset.cxWalRm);
       cxWalletsPaint(table);
+      cxHomeSoon();
       return;
     }
     const walAgain = ev.target.closest("[data-cx-wal-again]");
     if (walAgain) {
-      Reflect.deleteProperty(CX.wal, walAgain.dataset.cxWalAgain);
+      // Asked again now; a wallet with an answer keeps it while it is read.
+      const addr = walAgain.dataset.cxWalAgain, st = CX.wal[addr];
+      if (st && st.data) CX.wal[addr] = Object.assign({}, st, { at: 0 });
+      else Reflect.deleteProperty(CX.wal, addr);
       cxWalletsLoad(table);
       return;
     }
@@ -2351,7 +2973,7 @@ function cxCoinHTML(d, c) {
     <div class="card cx-chart-card" id="cx-sec-chart">
       <div class="cx-chart-bar" data-cx-chart-bar>${cxChartBarHTML(c)}</div>
       <div class="cx-readout" data-cx-readout></div>
-      <div class="cx-chart" data-cx-chart><div class="cx-chart-wait">Loading the chart…</div></div>
+      <div class="cx-chart" data-cx-chart tabindex="-1" role="group" aria-label="${cxEsc(c.name)} chart"><div class="cx-chart-wait">Loading the chart…</div></div>
       <div class="cx-chart-note" data-cx-chart-note></div>
     </div>
     <div class="cx-coin-grid">
@@ -2379,7 +3001,7 @@ function cxCoinHTML(d, c) {
       <div class="cx-dca-slot" id="cx-sec-dca" data-cx-dca>${cxDcaHTML(CX.file[c.id] && CX.file[c.id].doc, c)}</div>
     </div>
     <div id="cx-sec-news">${cxNewsHTML(news, `Headlines about ${c.name}`, false, `No headline in the crypto press names ${c.name} right now.`)}</div>
-    ${cxFootHTML(d)}`;
+    ${cxFootHTML(d, true)}`;
 }
 
 /* A COIN PAGE'S SECTIONS as a chip row that scrolls to each, the game page's way (its jumps rather than tabs, so
@@ -2990,9 +3612,10 @@ function cxWireCoin(host, d, c) {
   }));
 }
 
-/* A coin's chart file is fetched when its page opens and kept ten minutes: the build rewrites a coin's file at most
-   about once an hour, so asking more often only costs the reader's data. A coin with no candles yet (the build
-   fills a few coins a run, stalest first) says so instead of drawing an empty frame. */
+/* A coin's chart file is fetched when its page opens and kept ten minutes: the build rewrites a coin's file two or
+   three times an hour where Coinbase lists it (each hourly and each daily fetch) and about once an hour for the rest,
+   so asking more often only costs the reader's data. A coin with no candles yet (the build fills a few coins a run,
+   stalest first) says so instead of drawing an empty frame. */
 async function cxLoadCoin(host, c) {
   const d = CX.board || {};
   // The members' file first (a free reader's board already says it is sealed: no need to ask), then the coin's own.
@@ -3081,9 +3704,22 @@ function cxSeries(doc, c, range) {
   }
   const inBtc = !!(doc && doc.inBtc);
   if (range === "1D" || range === "1W") {
-    const pts = (doc && doc.spark7 && doc.spark7.length ? doc.spark7 : c.spark) || [];
+    // Coinbase's hourly candles where it lists the coin (up to three weeks, shipped while they are fresh): the day is
+    // the last 24, the week the last 168, and the reader can drag back through the rest.
+    const hrs = inBtc ? [] : cxHourCandles(doc && doc.hourly);
+    if (hrs.length >= 2) {
+      const lastT = hrs[hrs.length - 1][0], span = range === "1D" ? 86400 : 7 * 86400;
+      return { hourly: true, candles: true, daily: hrs, t: hrs.map((r) => r[0]), close: hrs.map((r) => r[4]),
+        from: Math.max(0, hrs.findIndex((r) => r[0] > lastT - span)), ohlc: true, inBtc: false,
+        at: Number(doc.hourly_at) || null };
+    }
+    // Elsewhere CoinGecko's line: a price an hour, with no open, high or low to draw a candle from.
+    const own = !!(doc && doc.spark7 && doc.spark7.length);
+    const pts = (own ? doc.spark7 : c.spark) || [];
     const end = (doc && doc.spark_end) || c.updated || Math.floor(Date.now() / 1000);
-    const step = pts.length > 1 ? (7 * 86400) / (pts.length - 1) : 3600;
+    // The coin file's line is a price an hour, back from its end (a coin listed this week has fewer than 168); the
+    // board's 42 points are the week thinned out, so they spread over it.
+    const step = own ? 3600 : pts.length > 1 ? (7 * 86400) / (pts.length - 1) : 3600;
     let t = pts.map((_, i) => end - (pts.length - 1 - i) * step);
     let v = pts.slice();
     if (range === "1D") {
@@ -3109,11 +3745,35 @@ function cxSeries(doc, c, range) {
     weeks: (doc && doc.weekly) || [], pl, inBtc, ahead: deep ? cxAhead(deep.outlook) : null };
 }
 
-/* The chart's short panes (volume, RSI, MACD): each this many pixels with the gap above it; the time axis's labels
-   take their years once the window spans more than this many days. */
+/* Coinbase's hourly candles on the reader's own clock: the library draws every time as UTC, so each hour moves by the
+   reader's offset at that hour, as the hourly line's do. The night the clocks go back, two hours read the same: they
+   become one candle (the first's open, the second's close, the higher high, the lower low, both volumes) rather than
+   one of them lost or the library refusing the repeated time. A candle missing a price is left out. */
+function cxHourCandles(rows) {
+  const out = [];
+  for (const r of rows || []) {
+    if (!Array.isArray(r) || r.length < 5 || [r[1], r[2], r[3], r[4]].some((x) => !(Number(x) > 0))) continue;
+    const t = r[0] + cxClockShift(r[0]);
+    const v = r[5] == null ? null : Number(r[5]);
+    const last = out[out.length - 1];
+    if (last && t <= last[0]) {
+      if (t === last[0]) {
+        last[2] = Math.max(last[2], r[2]);
+        last[3] = Math.min(last[3], r[3]);
+        last[4] = r[4];
+        last[5] = last[5] == null && v == null ? null : (last[5] || 0) + (v || 0);
+      }
+      continue;
+    }
+    out.push([t, r[1], r[2], r[3], r[4], v]);
+  }
+  return out;
+}
+
+/* The chart's short panes (volume, RSI, MACD): each adds this many pixels to the chart's height, of which the pane
+   takes all but the gap (the price pane keeps the gap). */
 const CX_PANE_STEP = 82;
 const CX_PANE_GAP = 12;
-const CX_YEARS_PAST = 210;
 
 /* THE RANGE AHEAD (members): the daily outlook's ranges a day, a week and a month on — half of all past days' moves
    (every coin, any setup: engine/cryptooutlook keeps one shape, not one per setup) ended inside the inner band, nine
@@ -3163,6 +3823,12 @@ function cxWeeklyOnDays(days, weeks, values) {
   });
 }
 
+/* THE COIN'S CHART, on TradingView Lightweight Charts (the owner, 16 December 2026: "all the charts should look like
+   trading views charts … go back into the history of the coin … the dates and shit at the bottom to where you can
+   scroll through the chart"). Every candle held is on the time axis and the span picked only opens the window on its
+   stretch: drag the chart to go back through all of it; drag the dates, pinch or scroll to zoom. What is drawn is
+   worked out by cxChartModel as plain data (the tests read it without a browser) and drawn by cxDrawLwc. With no chart
+   library (a blocked script, an old phone) the closes are a plain line, so the page still says where the price went. */
 async function cxDraw(host, c) {
   const box = host.querySelector("[data-cx-chart]");
   const note = host.querySelector("[data-cx-chart-note]");
@@ -3173,7 +3839,10 @@ async function cxDraw(host, c) {
   const s = cxSeries(doc, c, CX.range);
   const hist = cxCalls(CX.board, c);
   s.calls = hist && !s.inBtc ? hist.calls : null;
+  const me = (CX.chartDraw = (CX.chartDraw || 0) + 1);
+  const drop = () => { if (CX.chart) { try { CX.chart.remove(); } catch (e) { /* gone with its box */ } CX.chart = null; } };
   if ((s.close || []).length < 2) {
+    drop();
     if (s.hourly || !c.chart) {
       box.innerHTML = `<div class="cx-chart-wait">No price line for this range yet.</div>`;
       return;
@@ -3187,9 +3856,13 @@ async function cxDraw(host, c) {
   const quote = s.inBtc
     ? `Priced in Bitcoin: each ${one}’s close over Bitcoin’s close that ${one}, ${s.close.length.toLocaleString("en-US")} ${unit} paired, drawn as a line (the two coins’ highs and lows came at different moments). A rising line is ${cxEsc(c.sym)} beating Bitcoin`
     : CX.quote === "BTC" && cxCanBtc(c) && !s.hourly ? "Bitcoin’s candles did not load, so this is in dollars" : "";
-  if (note) note.innerHTML = s.hourly
-    ? `Hourly prices over the last ${CX.range === "1D" ? "day" : "week"} (CoinGecko). The indicators read daily candles: pick 1M or longer to see them.`
-    : `${quote || src}. ${s.weekly ? "Weekly candles, Monday to Sunday (UTC), over the whole history held. " : "Daily candles, two years of them. "}Drag the chart, or the bar under it, to go back in time; pinch or scroll to zoom. Indicators at their textbook settings: moving averages 20, 50 and 200 ${unit}, Hull 9, Bollinger 20 × 2, RSI 14, MACD 12/26/9${s.weekly ? "; the bull-market band is the 20-week simple and 21-week exponential averages" : "; the 200-week average from the weekly closes"}${CX.log ? ". Log scale" : ""}.`;
+  // When the candles were fetched, on the site's clock (tzTime: the zone picked in Settings, else this device's).
+  const asOf = s.at && typeof tzTime === "function" ? tzTime(s.at * 1000) : "";
+  if (note) note.innerHTML = s.candles
+    ? `Candles: ${cxEsc((doc && doc.source) || "Coinbase")}, an hour each, in your own time${asOf ? `, fetched at ${asOf}` : ""}. Drag the chart to go back up to three weeks; drag the dates under it, pinch or scroll to zoom. Moving averages 20, 50 and 200, Hull 9, Bollinger 20 × 2, RSI 14 and MACD 12/26/9 are worked out over the hours here; the 200-week average, the power law, the range ahead and the read’s calls are daily, on 1M and longer.`
+    : s.hourly
+    ? `Hourly prices over the last ${CX.range === "1D" ? "day" : "week"} (CoinGecko), in your own time: a line, since they carry no open, high or low. The indicators read daily candles: pick 1M or longer to see them.`
+    : `${quote || src}. ${s.weekly ? "Weekly candles, Monday to Sunday (UTC), over the whole history held. " : "Daily candles, two years of them. "}Drag the chart to go back in time; drag the dates under it, pinch or scroll to zoom. Indicators at their textbook settings: moving averages 20, 50 and 200 ${unit}, Hull 9, Bollinger 20 × 2, RSI 14, MACD 12/26/9${s.weekly ? "; the bull-market band is the 20-week simple and 21-week exponential averages" : "; the 200-week average from the weekly closes"}${CX.log ? ". Log scale" : ""}.`;
   if (note && !s.hourly && !s.weekly && CX.ind.ahead && s.ahead) {
     const lr = ((CX.board && CX.board.live_record) || {}).by_h || {};
     const held = ["7", "30"].map((h) => lr[h] && lr[h].held50 != null && lr[h].held90 != null
@@ -3199,290 +3872,434 @@ async function cxDraw(host, c) {
       days’ moves — every coin, any setup, sized to this coin’s recent swings — ended inside the inner band, nine in ten
       inside the outer (the dashed line is the typical move, not a lean). The live record grades it as each horizon passes${held.length ? ` — held so far: ${held.join("; ")}` : " — too few graded yet to say how it holds"}.`;
   }
-  const ec = typeof loadECharts === "function" ? await loadECharts() : null;
-  if (!ec) { box.innerHTML = cxSvgChart(s); return; }
-  if (CX.chart) { try { CX.chart.dispose(); } catch (e) {} CX.chart = null; }
+  const lwc = typeof loadLightweightCharts === "function" ? await loadLightweightCharts() : null;
+  if (me !== CX.chartDraw || !box.isConnected) return;       // a newer drawing, or the reader moved on
+  drop();
+  if (!lwc) { box.innerHTML = cxSvgChart(s); return; }
   box.innerHTML = "";
-  const panes = 1 + (s.hourly ? 0 : (CX.ind.vol ? 1 : 0) + (CX.ind.rsi ? 1 : 0) + (CX.ind.macd ? 1 : 0));
+  const panes = 1 + (s.hourly && !s.candles ? 0 : (CX.ind.vol ? 1 : 0) + (CX.ind.rsi ? 1 : 0) + (CX.ind.macd ? 1 : 0));
   const H = (window.innerWidth < 640 ? 300 : 380) + (panes - 1) * CX_PANE_STEP;
   box.style.height = `${H}px`;
-  CX.chart = ec.init(box, null, { renderer: "canvas" });
-  const opt = cxOption(ec, s, H);
-  CX.chart.setOption(opt, true);
+  const m = cxChartModel(s, H);
   // The readout follows the crosshair across every pane and rests on the last candle when nothing is pointed at.
   const ro = host.querySelector("[data-cx-readout]");
+  let show = null;
   if (ro) {
     // A new drawing starts the readout's height afresh; from there it only grows (cxReadoutShow).
     ro.dataset.cxTall = "0";
     ro.style.minHeight = "";
-    const show = (j) => cxReadoutShow(ro, s.hourly ? "" : cxReadoutHTML(opt, s, j));
+    show = (j) => cxReadoutShow(ro, cxReadoutHTML(m, s, j));
     show(null);
-    if (!s.hourly) {
-      CX.chart.on("updateAxisPointer", (e) => {
-        const x = ((e && e.axesInfo) || []).find((a) => a.axisDim === "x");
-        show(x && x.value != null ? Number(x.value) : null);
-      });
-      CX.chart.getZr().on("globalout", () => show(null));
-    }
   }
-  // The window the reader drags, pinches or slides to: kept (by its first and last candle's dates) so switching an
+  // The window the reader drags, pinches or zooms to: kept (by its first and last candle's dates) so switching an
   // indicator or the scale redraws the same stretch; a new span, interval or quote opens its own window.
-  if (!s.hourly) {
-    const axis = s.cxAxis || [];
-    CX.chart.on("datazoom", (e) => {
-      const z = (e && e.batch && e.batch[0]) || e || {};
-      if (z.start == null || z.end == null || axis.length < 2) return;
-      const a = Math.round((z.start / 100) * (axis.length - 1)), b = Math.round((z.end / 100) * (axis.length - 1));
-      const wide = CX.winDays > CX_YEARS_PAST;
-      CX.win = { key: s.cxKey, a: axis[a], b: axis[b] };
-      CX.winDays = (axis[b] - axis[a]) / 86400;
-      // The time axis's labels change form past about seven months on screen (the years come in): redraw them.
-      if ((CX.winDays > CX_YEARS_PAST) !== wide) CX.chart.setOption({ xAxis: axis.length ? CX.chart.getOption().xAxis.map(() => ({})) : [] });
-    });
-  }
-  cxWatchResize();
+  CX.chart = cxDrawLwc(lwc, box, m, { show, keep: (a, b, end) => { CX.win = { key: m.key, a: m.axis[a], b: m.axis[b], end: !!end }; } });
 }
 
-/* The chart's option. The price pane is first and widest; volume, RSI and MACD each take a short pane under it, in
-   that order, when they are switched on, and every pane shares one time axis (the tooltip and the crosshair move
-   across all of them together, and a pinch or a wheel zooms them as one). Every indicator is worked out over the
-   coin's WHOLE history and only then cut to the range on screen, so the 200-day line on a three-month chart is the
-   real 200-day line and not an average of the ninety days that happen to be visible. Colours come from the site's
-   own tokens, so the chart follows the light and dark themes like everything around it. */
-function cxOption(ec, s, H = 420) {
+/* The time axis's height in pixels, which the price pane leaves for the dates under it. */
+const CX_AXIS_H = 28;
+
+/* A price on the chart's own axis, its last-price tag and the crosshair's label: whole dollars from $1,000 up (a log
+   axis labels its exact bounds, 116,851.44), and under that as many decimals as the chart's smallest step has
+   (cxMinMove), two at least: cents for a coin over a dollar, four figures for one under. A dollar coin's axis reads
+   0.9995, 0.9996, 0.9997 (found by the review of 16 December: three figures printed every one of them, and the
+   last price, as "1"); a coin at $0.0000123 reads 0.00001230. */
+function cxTick(v, minMove = 0.01) {
+  if (Math.abs(v) >= 1000) return Math.round(v).toLocaleString("en-US");
+  const dp = Math.max(2, Math.min(12, Math.round(-Math.log10(minMove > 0 ? minMove : 0.01))));
+  return v.toFixed(dp);
+}
+
+/* A big number in short form, for the MACD pane's axis. */
+function cxCompact(v) {
+  return Math.abs(v) >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1)}M`
+    : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : Math.abs(v) >= 1 ? String(Math.round(v * 100) / 100)
+      : v === 0 ? "0" : v.toPrecision(2);
+}
+
+/* The smallest step a price on this chart moves by: a cent from a dollar up, four figures under one (a coin at
+   $0.00001234 moves by $0.00000001), so the axis and the crosshair do not round a small coin's price to zero. */
+function cxMinMove(vals) {
+  let lo = Infinity;
+  for (const v of vals || []) if (v > 0 && v < lo) lo = v;
+  if (!isFinite(lo) || lo >= 1) return 0.01;
+  return Math.pow(10, Math.floor(Math.log10(lo)) - 3);
+}
+
+/* The date under the crosshair, in full: "Jan 22, 2026"; an hour's, "Jan 22, 3:00 PM" (the hourly line's times are
+   moved to the reader's own clock before they are drawn, so they are read back as UTC). */
+function cxChartWhen(t, hourly) {
+  return new Date(t * 1000).toLocaleString("en-US", hourly
+    ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" }
+    : { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+
+/* What the coin's chart draws, as plain data. `axis` is the time axis: every candle held, then the range ahead's days
+   past the last one; every series is lined up with it (data[j] is axis[j]'s), so the crosshair's place on the axis
+   reads every series at once. The window opens on the span picked (`open` to `shut`, places on the axis), or on the
+   stretch the reader last dragged to on this coin, candles and quote. The panes: the price first and tallest; volume,
+   RSI and MACD each a short pane under it, in that order, when switched on. Every indicator is worked out over the
+   coin's WHOLE history and only then shown in the window, so the 200-day line on a three-month window is the real
+   200-day line. Colours come from the site's own tokens, so the chart follows the light and dark themes. */
+function cxChartModel(s, H = 420) {
   const css = getComputedStyle(document.documentElement);
   const tok = (n, f) => (css.getPropertyValue(n) || "").trim() || f;
   const up = tok("--good", "#2ebd85"), down = tok("--bad", "#f6465d"), mute = tok("--text-mute", "#8a8375");
-  const grid = tok("--border", "#252321"), text = tok("--text", "#e6dccb"), font = tok("--font-sans", "sans-serif");
-  const label = (t) => new Date(t * 1000).toLocaleDateString("en-US", s.hourly
-    ? { hour: "numeric", month: "short", day: "numeric" }
-    : CX.range === "ALL" || s.weekly ? { month: "short", year: "numeric", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" });
-  // The price axis's own labels: whole dollars from $1,000 up (a log axis labels its exact bounds, 116,851.44).
-  const priceTick = (v) => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("en-US") : Math.abs(v) >= 1 ? v.toFixed(2) : Number(v.toPrecision(3)).toString());
-  const compact = (v) => (Math.abs(v) >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1)}M`
-    : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : Math.abs(v) >= 1 ? String(Math.round(v * 100) / 100) : v.toPrecision(2));
-  const quiet = new Set();                        // series the tooltip leaves out (a band's stacked parts)
-  const base = { animation: false, textStyle: { fontFamily: font, color: mute },
-    /* One tooltip for every pane: the day, then a line a series — the candle as open, high, low and close, a call
-       as what the read said and how the week went. ECharts' own lists each pane apart under its own date. */
-    tooltip: { trigger: "axis", confine: true, axisPointer: { type: "cross", link: [{ xAxisIndex: "all" }] },
-      backgroundColor: tok("--panel-2", "#22201d"), borderColor: grid, textStyle: { color: text, fontSize: 12 },
-      formatter: (params) => {
-        const list = (Array.isArray(params) ? params : [params]).filter((p) => p && p.value != null && !quiet.has(p.seriesName));
-        if (!list.length) return "";
-        const num = (v) => (v == null || !isFinite(v) ? "—" : Math.abs(v) >= 1
-          ? Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 }) : Number(v).toPrecision(4));
-        const rows = list.map((p) => {
-          const v = p.value;
-          let shown;
-          if (p.seriesType === "candlestick") {
-            const [o, c2, l, h] = (Array.isArray(v) ? v : []).slice(-4);
-            shown = `O ${num(o)} · H ${num(h)} · L ${num(l)} · C ${num(c2)}`;
-          } else if (p.seriesType === "scatter" || (p.data && p.data.cxTip)) {
-            shown = (p.data && p.data.cxTip) || "";
-          } else {
-            shown = num(Array.isArray(v) ? v[v.length - 1] : (v && typeof v === "object" ? v.value : v));
-          }
-          return `${p.marker}${escapeHtml(p.seriesName)} <b>${escapeHtml(shown)}</b>`;
-        });
-        return `<b>${escapeHtml(list[0].axisValueLabel || list[0].name || "")}</b><br>${rows.join("<br>")}`;
-      } },
-    axisPointer: { link: [{ xAxisIndex: "all" }] } };
-  if (s.hourly) {
-    const first = s.close[0], last = s.close[s.close.length - 1];
-    const col = last >= first ? up : down;
-    return Object.assign(base, {
-      grid: [{ left: 8, right: 64, top: 14, bottom: 28 }],
-      xAxis: [{ type: "category", data: s.t.map(label), boundaryGap: false, axisLine: { lineStyle: { color: grid } },
-        axisLabel: { color: mute, hideOverlap: true }, axisTick: { show: false } }],
-      yAxis: [{ scale: true, position: "right", splitLine: { lineStyle: { color: grid } }, axisLabel: { color: mute } }],
-      series: [{ type: "line", name: "Price", data: s.close, showSymbol: false, lineStyle: { width: 2, color: col },
-        areaStyle: { color: new ec.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: col + "55" }, { offset: 1, color: col + "00" }]) } }],
+  const text = tok("--text", "#e6dccb"), brand = tok("--brand", "#f2a93b");
+  const cl = s.close;
+  if (s.hourly && !s.candles) {
+    // CoinGecko's hourly line on the reader's own clock (the library draws every time as UTC, and the readout reads
+    // the hour back from the axis). The night the clocks go back, two hours read the same: the later one stands, as
+    // it may be the price now (the top of the Markets tab keeps it the same way, cxHomeData).
+    const axis = [], data = [];
+    s.t.forEach((t, i) => {
+      if (cl[i] == null) return;
+      const time = t + cxClockShift(t), k = axis.length - 1;
+      if (k >= 0 && time <= axis[k]) { if (time === axis[k]) data[k] = cl[i]; return; }
+      axis.push(time);
+      data.push(cl[i]);
     });
+    const first = data[0], last = data[data.length - 1];
+    return { hourly: true, fit: true, axis, open: 0, shut: axis.length - 1, key: "", log: false, up, down, mute,
+      minMove: cxMinMove(data), last: null, panes: [{ id: "price", h: H - CX_AXIS_H, title: "" }],
+      series: [{ name: "Price", kind: "area", main: true, pane: 0, data, color: last >= first ? up : down }] };
   }
-  // THE WHOLE HISTORY ON THE AXIS. Every candle held is drawn and the span picked only opens the window on its stretch:
-  // the reader drags (or pinches, or works the navigator under the chart) back through all of it, the way the
-  // charting sites work. `from` stays 0 so every series lines up with the axis; `open` is where the window starts.
-  const from = 0, cl = s.close;
-  base.tooltip.showContent = false;
-  s.cxQuiet = quiet;
-  // The range ahead's days past the last candle join every pane's axis, so the panes stay lined up under it.
-  const ahead = !s.weekly && CX.ind.ahead && s.ahead ? s.ahead : null;
+  // The range ahead's days past the last candle join the axis, so every pane stays lined up under the cone.
+  const ahead = !s.weekly && !s.hourly && CX.ind.ahead && s.ahead ? s.ahead : null;
   const lastT = s.t[s.t.length - 1];
   const future = ahead ? ahead.filter((r) => r[0] > lastT).map((r) => r[0]) : [];
   const axis = s.t.concat(future);
-  const t = axis.map(String);
-  const sl = (arr) => arr.slice(from);
   // The window: the reader's own where it is this chart's (same coin, candles and quote), else the span's.
-  const key = `${s.weekly ? "W" : "D"}|${s.inBtc ? "BTC" : "USD"}|${s.t[0]}`;
+  const key = `${s.hourly ? "H" : s.weekly ? "W" : "D"}|${s.inBtc ? "BTC" : "USD"}|${s.t[0]}`;
   const kept = CX.win && CX.win.key === key ? CX.win : null;
-  const near = (tt) => { let j = axis.findIndex((x) => x >= tt); return j < 0 ? axis.length - 1 : j; };
+  const near = (tt) => { const j = axis.findIndex((x) => x >= tt); return j < 0 ? axis.length - 1 : j; };
   const open = kept ? near(kept.a) : Math.max(0, Math.min(s.from, axis.length - 2));
-  const shut = kept ? Math.max(open + 1, near(kept.b)) : axis.length - 1;
-  s.cxAxis = axis;
-  s.cxKey = key;
-  CX.winDays = (axis[shut] - axis[open]) / 86400;
-  // The time axis's labels follow the window on screen: day and month over a few months; month and year once it
-  // spans more than about seven months (a three-month chart dragged back two years needs its years).
-  const xLabel = (v) => new Date(Number(v) * 1000).toLocaleDateString("en-US", s.weekly || CX.winDays > CX_YEARS_PAST
-    ? { month: "short", year: "numeric", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" });
-  const xFull = (v) => new Date(Number(v) * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-  const panes = ["price"].concat(CX.ind.vol ? ["vol"] : [], CX.ind.rsi ? ["rsi"] : [], CX.ind.macd ? ["macd"] : []);
-  const extra = panes.length - 1;
-  // The layout in pixels: the price pane takes what the short panes, the dates and the navigator leave.
-  const TOP = 10, LOW = CX_PANE_STEP - CX_PANE_GAP, FOOT = 58;
-  const priceH = Math.max(120, H - TOP - FOOT - extra * CX_PANE_STEP);
-  const grids = [], xAxes = [], yAxes = [], series = [];
-  let top = TOP;
-  panes.forEach((p, i) => {
-    const h = p === "price" ? priceH : LOW;
-    grids.push({ left: 8, right: 64, top, height: h });
-    top += h + CX_PANE_GAP;
-    xAxes.push({ type: "category", data: t, gridIndex: i, boundaryGap: true, axisLine: { lineStyle: { color: grid } },
-      axisTick: { show: false }, axisPointer: { label: { show: i === panes.length - 1, formatter: (pt) => xFull(pt.value) } },
-      axisLabel: { show: i === panes.length - 1, color: mute, hideOverlap: true, showMinLabel: false, formatter: xLabel } });
-    const logged = p === "price" && CX.log;
-    const yFmt = p === "price" ? priceTick : p === "rsi" ? (v) => String(Math.round(v)) : compact;
-    yAxes.push({ scale: p !== "rsi", gridIndex: i, position: "right", splitNumber: p === "price" ? 5 : 2,
-      axisPointer: { label: { formatter: (pt) => yFmt(Number(pt.value)) } },
-      // A log scale's own bounds run to the next powers of ten (10,000 to 1,000,000 for Bitcoin): the price would
-      // sit in a band across the middle. Bound it to the prices shown instead.
-      // (One key each: a later `min: undefined` would quietly undo these, as it once did.)
-      type: logged ? "log" : "value", logBase: 10,
-      min: p === "rsi" ? 0 : logged ? (v) => v.min / 1.08 : undefined,
-      max: p === "rsi" ? 100 : logged ? (v) => v.max * 1.08 : undefined,
-      interval: p === "rsi" ? 10 : undefined,
-      splitLine: { show: p !== "rsi" && p !== "vol", lineStyle: { color: grid } },
-      axisLabel: { show: p !== "vol", color: mute, fontSize: 10, showMaxLabel: p === "price",
-        formatter: p === "rsi" ? (v) => (v === 30 || v === 70 ? String(v) : "") : p === "macd" ? (v) => (v === 0 ? "0" : "")
-          : priceTick } });
-  });
+  // A window that reached the last place reaches the last place again: a candle come in since, or the range ahead
+  // switched back on, is shown, not left past the right edge (the review of 16 December; the top of the Markets tab
+  // keeps its window the same way).
+  const shut = kept ? (kept.end ? axis.length - 1 : Math.max(open + 1, near(kept.b))) : axis.length - 1;
+  // The panes in pixels: each short pane its own, the price pane what they and the dates leave.
+  const ids = ["price"].concat(CX.ind.vol ? ["vol"] : [], CX.ind.rsi ? ["rsi"] : [], CX.ind.macd ? ["macd"] : []);
+  const LOW = CX_PANE_STEP - CX_PANE_GAP;
+  const titles = { price: "", vol: "Volume", rsi: "RSI 14", macd: "MACD 12 · 26 · 9" };
+  const panes = ids.map((id) => ({ id, title: titles[id],
+    h: id === "price" ? Math.max(120, H - CX_AXIS_H - (ids.length - 1) * LOW) : LOW }));
+  const series = [];
   const pi = 0;
   if (s.ohlc) {
-    series.push({ type: "candlestick", name: "Price", xAxisIndex: pi, yAxisIndex: pi,
-      data: sl(s.daily).map((r) => [r[1], r[4], r[3], r[2]]),
-      itemStyle: { color: up, color0: down, borderColor: up, borderColor0: down } });
+    series.push({ name: "Price", kind: "candle", main: true, pane: pi, data: s.daily.map((r) => [r[1], r[2], r[3], r[4]]) });
   } else {
-    series.push({ type: "line", name: s.inBtc ? "Price in BTC" : "Price", xAxisIndex: pi, yAxisIndex: pi, data: sl(cl), showSymbol: false,
-      lineStyle: { width: 2, color: text } });
+    series.push({ name: s.inBtc ? "Price in BTC" : "Price", kind: "line", main: true, pane: pi, data: cl.slice(), color: text, width: 2 });
   }
-  const last = cl[cl.length - 1], before = cl[cl.length - 2];
-  if (last > 0) {
-    const col = before > 0 && last < before ? down : up;
-    series[0].markLine = { silent: true, symbol: "none", animation: false, precision: 12, data: [{ yAxis: last }],
-      lineStyle: { color: col, type: "dotted", width: 1 },
-      label: { position: "end", formatter: () => priceTick(last), color: tok("--bg", "#0c0b0a"), backgroundColor: col,
-        padding: [2, 4], borderRadius: 3, fontSize: 10, fontWeight: 600, fontFamily: font } };
-  }
-  const line = (name, data, color, idx = pi, dashed = false) => series.push({ type: "line", name, data, xAxisIndex: idx,
-    yAxisIndex: idx, showSymbol: false, connectNulls: false, lineStyle: { width: 1.3, color, type: dashed ? "dashed" : "solid" } });
-  const u = s.weekly ? "W" : "";
+  // The last price on its axis, in the day's colour: its close against the close before.
+  const lastC = cl[cl.length - 1], before = cl[cl.length - 2];
+  const last = lastC > 0 ? { value: lastC, color: before > 0 && lastC < before ? down : up } : null;
+  const line = (name, data, color, pane = pi, dashed = false) => series.push({ name, kind: "line", pane, data, color, dashed, width: 1 });
+  const u = s.weekly ? "W" : s.hourly ? "H" : "";
   if (CX.ind.ma) {
-    line(`MA 20${u}`, sl(cxSma(cl, 20)), "#e0b14a");
-    line(`MA 50${u}`, sl(cxSma(cl, 50)), "#5aa9e6");
-    line(`MA 200${u}`, sl(cxSma(cl, 200)), "#c879e0");
+    line(`MA 20${u}`, cxSma(cl, 20), "#e0b14a");
+    line(`MA 50${u}`, cxSma(cl, 50), "#5aa9e6");
+    line(`MA 200${u}`, cxSma(cl, 200), "#c879e0");
   }
-  if (CX.ind.hma) line(`Hull 9${u}`, sl(cxHma(cl, 9)), "#4fc1b0");
+  if (CX.ind.hma) line(`Hull 9${u}`, cxHma(cl, 9), "#4fc1b0");
   if (s.weekly && CX.ind.band) {
-    line("Bull band 20W SMA", sl(cxSma(cl, 20)), "#e58b5a");
-    line("Bull band 21W EMA", sl(cxEma(cl, 21)), "#e58b5a", pi, true);
+    line("Bull band 20W SMA", cxSma(cl, 20), "#e58b5a");
+    line("Bull band 21W EMA", cxEma(cl, 21), "#e58b5a", pi, true);
   }
-  if (!s.weekly && CX.ind.w200 && (s.weeks || []).length >= 200) {
+  if (!s.weekly && !s.hourly && CX.ind.w200 && (s.weeks || []).length >= 200) {
     const wk = s.weeks.map((r) => r[4]);
-    line("200-week MA", sl(cxWeeklyOnDays(s.t, s.weeks, cxSma(wk, 200))), "#ef6f9a");
+    line("200-week MA", cxWeeklyOnDays(s.t, s.weeks, cxSma(wk, 200)), "#ef6f9a");
   }
-  if (CX.ind.pl && s.pl) {
-    line("Power law", sl(s.t.map((tt) => cxPowerLaw(s.pl, tt, 0))), "#f2c14e");
-    line("Power law +1 sd", sl(s.t.map((tt) => cxPowerLaw(s.pl, tt, 1))), "#f2c14e", pi, true);
-    line("Power law −1 sd", sl(s.t.map((tt) => cxPowerLaw(s.pl, tt, -1))), "#f2c14e", pi, true);
+  if (CX.ind.pl && s.pl && !s.hourly) {
+    line("Power law", s.t.map((tt) => cxPowerLaw(s.pl, tt, 0)), "#f2c14e");
+    line("Power law +1 sd", s.t.map((tt) => cxPowerLaw(s.pl, tt, 1)), "#f2c14e", pi, true);
+    line("Power law −1 sd", s.t.map((tt) => cxPowerLaw(s.pl, tt, -1)), "#f2c14e", pi, true);
   }
   if (CX.ind.bb) {
     const b = cxBollinger(cl);
-    line("Bollinger upper", sl(b.up), mute, pi, true);
-    line("Bollinger mid", sl(b.mid), mute, pi, true);
-    line("Bollinger lower", sl(b.lo), mute, pi, true);
+    line("Bollinger upper", b.up, mute, pi, true);
+    line("Bollinger mid", b.mid, mute, pi, true);
+    line("Bollinger lower", b.lo, mute, pi, true);
   }
   if (ahead) {
-    const at = new Map(s.t.concat(future).map((tt, j) => [tt, j - from]));
+    const at = new Map(axis.map((tt, j) => [tt, j]));
     const col = (k) => {
-      const a = new Array(t.length).fill(null);
+      const a = new Array(axis.length).fill(null);
       for (const r of ahead) {
         const j = at.get(r[0]);
-        if (j != null && j >= 0 && r[k] != null) a[j] = r[k];
+        if (j != null && r[k] != null) a[j] = r[k];
       }
       return a;
     };
     const lo90 = col(1), lo50 = col(2), mid = col(3), hi50 = col(4), hi90 = col(5);
-    const brand = tok("--brand", "#f2a93b");
-    const band = (name, lo, hi, alpha) => {
-      quiet.add(`${name} ·`).add(name);
-      series.push({ type: "line", name: `${name} ·`, data: lo, stack: name, xAxisIndex: pi, yAxisIndex: pi, showSymbol: false,
-        silent: true, lineStyle: { opacity: 0 }, z: 1 });
-      series.push({ type: "line", name, stack: name, xAxisIndex: pi, yAxisIndex: pi, showSymbol: false, silent: true,
-        data: hi.map((v, j) => (v == null || lo[j] == null ? null : v - lo[j])), lineStyle: { opacity: 0 },
-        areaStyle: { color: brand + alpha }, z: 1 });
-    };
-    band("Range ahead 90%", lo90, hi90, "22");
-    band("Range ahead 50%", lo50, hi50, "44");
-    const usd = (v) => cxUsd(v);
-    series.push({ type: "line", name: "Range ahead", xAxisIndex: pi, yAxisIndex: pi, showSymbol: false, z: 2,
-      lineStyle: { width: 1.3, color: brand, type: "dashed" },
+    // The bands fill between their bounds; they say nothing in the readout (the middle line says their ranges).
+    const band = (name, lo, hi, alpha) => series.push({ name, kind: "band", pane: pi, quiet: true, color: brand, alpha,
+      data: lo.map((v, j) => (v == null || hi[j] == null ? null : [v, hi[j]])) });
+    band("Range ahead 90%", lo90, hi90, 0.13);
+    band("Range ahead 50%", lo50, hi50, 0.27);
+    series.push({ name: "Range ahead", kind: "line", pane: pi, color: brand, dashed: true, width: 1,
       data: mid.map((v, j) => (v == null ? null : { value: v,
-        cxTip: `middle ${usd(v)} · half the time ${usd(lo50[j])}–${usd(hi50[j])} · nine in ten ${usd(lo90[j])}–${usd(hi90[j])}` })) });
+        cxTip: `middle ${cxUsd(v)} · half the time ${cxUsd(lo50[j])}–${cxUsd(hi50[j])} · nine in ten ${cxUsd(lo90[j])}–${cxUsd(hi90[j])}` })) });
   }
-  if (CX.ind.calls && s.calls && !s.weekly) {
-    const at = new Map(s.t.map((t, j) => [t, j]));
+  if (CX.ind.calls && s.calls && !s.weekly && !s.hourly) {
+    const at = new Map(s.t.map((tt, j) => [tt, j]));
     const marks = [];
-    for (const [t, lean, move, right] of s.calls) {
-      const j = at.get(t);
-      if (j == null || j < from) continue;
-      marks.push({ value: [j - from, cl[j]], symbolRotate: lean === "up" ? 0 : 180,
-        itemStyle: { color: right ? up : down, borderColor: tok("--bg", "#0c0b0a"), borderWidth: 1 },
+    for (const [tt, lean, move, right] of s.calls) {
+      const j = at.get(tt);
+      if (j == null) continue;
+      marks.push({ at: j, lean, right, color: right ? up : down,
         cxTip: `Read: ${lean} · the next week ${move > 0 ? "+" : ""}${move.toFixed(1)}% · ${right ? "went its way" : "went the other way"}` });
     }
-    if (marks.length) series.push({ type: "scatter", name: "Read’s calls", xAxisIndex: pi, yAxisIndex: pi, data: marks,
-      symbol: "triangle", symbolSize: 10, z: 5,
-      tooltip: { trigger: "item", formatter: (pt) => (pt.data && pt.data.cxTip) || "" } });
+    if (marks.length) series.push({ name: "Read’s calls", kind: "marks", pane: pi, data: marks });
   }
   panes.forEach((p, i) => {
-    if (p === "vol") {
-      series.push({ type: "bar", name: "Volume", xAxisIndex: i, yAxisIndex: i,
-        // Coloured by the day's own open and close; a close-only line — CoinGecko's closes, or a coin priced in Bitcoin,
-        // whose ratio rows carry the close in every place — by its close against the day before.
-        data: sl(s.daily).map((r, j) => ({ value: r[5], itemStyle: { color: (r[1] != null && !s.inBtc ? r[4] >= r[1]
-          : from + j === 0 || r[4] >= s.daily[from + j - 1][4]) ? up + "99" : down + "99" } })) });
-    } else if (p === "rsi") {
-      series.push({ type: "line", name: "RSI 14", xAxisIndex: i, yAxisIndex: i, data: sl(cxRsi(cl, 14)), showSymbol: false,
-        lineStyle: { width: 1.3, color: "#e0b14a" },
-        markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: mute, type: "dashed" },
-          data: [{ yAxis: 70 }, { yAxis: 30 }] } });
-    } else if (p === "macd") {
+    if (p.id === "vol") {
+      // Coloured by the day's own open and close; a close-only line — CoinGecko's closes, or a coin priced in Bitcoin,
+      // whose ratio rows carry the close in every place — by its close against the day before.
+      series.push({ name: "Volume", kind: "bars", pane: i, fmt: "volume",
+        data: s.daily.map((r, j) => {
+          const hex = (r[1] != null && !s.inBtc ? r[4] >= r[1] : j === 0 || r[4] >= s.daily[j - 1][4]) ? up : down;
+          return { value: r[5], color: cxAlpha(hex, 0.6), hex };
+        }) });
+    } else if (p.id === "rsi") {
+      series.push({ name: "RSI 14", kind: "line", pane: i, data: cxRsi(cl, 14), color: "#e0b14a", width: 1, fmt: "whole",
+        fixed: [0, 100], levels: [70, 30] });
+    } else if (p.id === "macd") {
       const m = cxMacd(cl);
-      series.push({ type: "bar", name: "MACD histogram", xAxisIndex: i, yAxisIndex: i,
-        data: sl(m.hist).map((v) => ({ value: v, itemStyle: { color: v != null && v >= 0 ? up + "aa" : down + "aa" } })) });
-      line("MACD", sl(m.line), "#5aa9e6", i);
-      line("Signal", sl(m.signal), "#e0b14a", i);
+      series.push({ name: "MACD histogram", kind: "bars", pane: i, fmt: "compact",
+        data: m.hist.map((v) => (v == null ? null : { value: v, color: cxAlpha(v >= 0 ? up : down, 0.67), hex: v >= 0 ? up : down })) });
+      series.push({ name: "MACD", kind: "line", pane: i, data: m.line, color: "#5aa9e6", width: 1, fmt: "compact" });
+      series.push({ name: "Signal", kind: "line", pane: i, data: m.signal, color: "#e0b14a", width: 1, fmt: "compact" });
     }
   });
-  const all = panes.map((_, i) => i);
-  const brandC = tok("--brand", "#f2a93b");
-  const paneName = { vol: "Volume", rsi: "RSI 14", macd: "MACD 12 · 26 · 9" };
-  const title = panes.map((p, i) => (paneName[p] ? { text: paneName[p], left: 14, top: grids[i].top + 2,
-    textStyle: { fontSize: 10, fontWeight: 600, color: mute, fontFamily: font } } : null)).filter(Boolean);
-  return Object.assign(base, {
-    grid: grids, xAxis: xAxes, yAxis: yAxes, series, title,
-    dataZoom: [
-      { type: "inside", xAxisIndex: all, startValue: open, endValue: shut, minValueSpan: 10 },
-      // The navigator: the whole history in miniature under the chart, the window on it to drag or stretch.
-      { type: "slider", xAxisIndex: all, startValue: open, endValue: shut, minValueSpan: 10, height: 20, bottom: 6,
-        left: 8, right: 64, borderColor: grid, backgroundColor: "transparent", fillerColor: brandC + "26",
-        dataBackground: { lineStyle: { color: mute, width: 1 }, areaStyle: { color: mute + "22" } },
-        selectedDataBackground: { lineStyle: { color: brandC, width: 1 }, areaStyle: { color: brandC + "33" } },
-        handleStyle: { color: brandC, borderColor: brandC }, moveHandleStyle: { color: brandC + "66" },
-        textStyle: { color: mute, fontSize: 10, fontFamily: font }, labelFormatter: (v, str) => xFull(str || t[v]),
-        brushSelect: false },
-    ],
+  // A log scale has no place for zero or less (a Bollinger band's lower line dips under zero after a run-up): those
+  // points are left out of the price pane, as a log axis leaves them, instead of stretching the scale to nonsense.
+  if (CX.log) {
+    for (const se of series) {
+      if (se.pane !== pi || (se.kind !== "line" && se.kind !== "band")) continue;
+      se.data = se.data.map((v) => (v == null ? null : Array.isArray(v) ? (v[0] > 0 && v[1] > 0 ? v : null)
+        : (typeof v === "object" ? v.value : v) > 0 ? v : null));
+    }
+  }
+  // On a log scale nothing pulls the scale under a third of the lowest close held. Measured on Bitcoin's weekly
+  // candles (16 December 2026): Coinbase's week of 10 April 2017 has a low of $0.06, and the Bollinger lower line
+  // came within cents of zero after the 2017 run-up; either squeezed nine years of candles into the top fifth. The
+  // wick is still drawn, running off the foot of the pane, as a chart scaled by hand shows it.
+  let floor = null;
+  if (CX.log) {
+    let lo = Infinity;
+    for (const v of cl) if (v > 0 && v < lo) lo = v;
+    floor = isFinite(lo) ? lo / 3 : null;
+  }
+  return { hourly: !!s.hourly, axis, open, shut, key, log: !!CX.log, floor, up, down, mute, minMove: cxMinMove(cl), last, panes, series };
+}
+
+/* The range ahead's band as a series of TradingView's library: a fill between each day's low and high bound (the
+   library draws lines, areas to the axis and candles, not a band between two lines). Its points are {time, lo, hi};
+   the chart's own price scale fits them, so the cone is never cut off. */
+function cxBandView(lwc) {
+  let bars = [], range = null, opts = {}, spacing = 0;
+  const renderer = {
+    draw(target, toY) {
+      if (!range || bars.length < 2) return;
+      // The bars on screen are [first, last]; the library places only those (each bar's `time` is its place on the
+      // time axis).
+      const first = Math.max(0, range.from), last = Math.min(bars.length, range.to) - 1;
+      if (last < first) return;
+      // One point past each edge of the window, so the fill runs to the edge instead of stopping a day short. The
+      // library leaves those two unplaced (no x, or the one from the last frame they were on screen: found by the
+      // review of 16 December, a fill that folded back short of the edge after a drag), so they are placed from the
+      // nearest bar on screen, a bar's width for each place along the axis.
+      const xOf = (i) => (i < first ? bars[first].x - (bars[first].time - bars[i].time) * spacing
+        : i > last ? bars[last].x + (bars[i].time - bars[last].time) * spacing : bars[i].x);
+      target.useBitmapCoordinateSpace((sc) => {
+        const hr = sc.horizontalPixelRatio, vr = sc.verticalPixelRatio, pts = [];
+        for (let i = Math.max(0, first - 1); i <= Math.min(bars.length - 1, last + 1); i += 1) {
+          const d = bars[i].originalData;
+          const lo = toY(d.lo), hi = toY(d.hi);
+          if (lo == null || hi == null) continue;
+          pts.push([xOf(i) * hr, lo * vr, hi * vr]);
+        }
+        if (pts.length < 2) return;
+        const ctx = sc.context;
+        ctx.beginPath();
+        pts.forEach(([x, , y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        for (let k = pts.length - 1; k >= 0; k -= 1) ctx.lineTo(pts[k][0], pts[k][1]);
+        ctx.closePath();
+        ctx.fillStyle = opts.fill;
+        ctx.fill();
+      });
+    },
+  };
+  return {
+    renderer: () => renderer,
+    update: (data, o) => { bars = data.bars || []; range = data.visibleRange; spacing = data.barSpacing || 0; opts = o || {}; },
+    priceValueBuilder: (row) => [row.lo, row.hi, row.hi],
+    isWhitespace: (row) => row.lo == null || row.hi == null,
+    defaultOptions: () => Object.assign({}, lwc.customSeriesDefaultOptions || {}, { fill: "rgba(245, 185, 59, 0.2)" }),
+    destroy: () => {},
+  };
+}
+
+/* A short pane's name in its top-left corner, drawn on the pane by the library itself (a pane primitive), so it moves
+   and resizes with its pane and never takes the pointer. */
+function cxPaneName(text, color, font) {
+  const renderer = {
+    draw: (target) => target.useMediaCoordinateSpace(({ context: ctx }) => {
+      ctx.font = `600 10px ${font}`;
+      ctx.fillStyle = color;
+      ctx.textBaseline = "top";
+      ctx.fillText(text, 8, 5);
+    }),
+  };
+  const view = { zOrder: () => "top", renderer: () => renderer };
+  return { paneViews: () => [view], updateAllViews: () => {} };
+}
+
+/* Draws a chart model (cxChartModel) into `box` with TradingView's library and returns the chart. hooks.show(j) hears
+   the place on the axis under the crosshair (null when the pointer leaves); hooks.keep(a, b) the first and last place
+   on screen whenever the window moves. The look follows TradingView's: candles in the site's up and down colours, the
+   dates under the chart, each short pane named in its corner, the TradingView logo, linked, in the corner. */
+function cxDrawLwc(lwc, box, m, hooks = {}) {
+  const css = getComputedStyle(document.documentElement);
+  const tok = (n, f) => (css.getPropertyValue(n) || "").trim() || f;
+  const soft = tok("--border-soft", "#1d1b19"), brand = tok("--brand", "#f2a93b");
+  const chart = lwc.createChart(box, {
+    autoSize: true,
+    layout: { background: { type: "solid", color: "transparent" }, textColor: m.mute, fontFamily: tok("--font-sans", "sans-serif"),
+      fontSize: 11, attributionLogo: true,
+      panes: { separatorColor: tok("--border", "#252321"), separatorHoverColor: cxAlpha(brand, 0.35), enableResize: true } },
+    grid: { vertLines: { color: soft }, horzLines: { color: soft } },
+    rightPriceScale: { borderVisible: false },
+    // The whole history fits on a phone at ALL (596 weeks of Bitcoin in about 290 pixels); TradingView's least is 0.5.
+    timeScale: { borderVisible: false, timeVisible: m.hourly, secondsVisible: false, fixLeftEdge: true, rightOffset: 3,
+      minBarSpacing: 0.1, lockVisibleTimeRangeOnResize: true },
+    crosshair: { mode: lwc.CrosshairMode.Normal },
+    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+    handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true, axisDoubleClickReset: true },
+    kineticScroll: { touch: true, mouse: false },
+    // A finger held on the chart reads it; once lifted, a swipe scrolls the page again (the library's default keeps
+    // the crosshair until the next tap, and the page will not scroll over the chart until then).
+    trackingMode: { exitMode: lwc.TrackingModeExitMode.OnTouchEnd },
+    localization: { locale: "en-US", timeFormatter: (t) => cxChartWhen(t, m.hourly) },
   });
+  const fmtOf = (se) => (se.fmt === "volume" ? { type: "volume" }
+    : se.fmt === "whole" ? { type: "price", precision: 0, minMove: 1 }
+      : se.fmt === "compact" ? { type: "custom", formatter: cxCompact, minMove: Math.max(1e-12, m.minMove / 100) }
+        : { type: "custom", formatter: (v) => cxTick(v, m.minMove), minMove: m.minMove });
+  const style = (se) => (se.dashed ? lwc.LineStyle.Dashed : lwc.LineStyle.Solid);
+  // The price pane's scale on a log axis: never under the model's floor (a third of the lowest close).
+  const floored = m.floor > 0 ? (base) => {
+    const r = base();
+    if (r && r.priceRange) r.priceRange.minValue = Math.max(r.priceRange.minValue, m.floor);
+    return r;
+  } : undefined;
+  const points = (se, fn) => {
+    const out = [];
+    se.data.forEach((v, j) => { if (v != null) { const p = fn(v, j); if (p) out.push(p); } });
+    return out;
+  };
+  let price = null;
+  for (const se of m.series) {
+    const pane = se.pane || 0;
+    if (se.kind === "candle") {
+      price = chart.addSeries(lwc.CandlestickSeries, { upColor: m.up, downColor: m.down, wickUpColor: m.up, wickDownColor: m.down,
+        borderVisible: false, priceFormat: fmtOf(se), priceLineVisible: !!m.last, priceLineColor: m.last ? m.last.color : "",
+        lastValueVisible: true, autoscaleInfoProvider: floored }, pane);
+      // A place on the axis with no candle (the range ahead's days) is kept as an empty one, so places line up.
+      price.setData(m.axis.map((t, j) => {
+        const r = se.data[j];
+        return r && r.every((x) => x != null) ? { time: t, open: r[0], high: r[1], low: r[2], close: r[3] } : { time: t };
+      }));
+    } else if (se.kind === "area") {
+      price = chart.addSeries(lwc.AreaSeries, { lineColor: se.color, lineWidth: 2, topColor: cxAlpha(se.color, 0.33),
+        bottomColor: cxAlpha(se.color, 0), priceFormat: fmtOf(se), priceLineVisible: false, lastValueVisible: true }, pane);
+      // The hourly line's places are on the reader's clock already, each hour once (cxChartModel).
+      price.setData(points(se, (v, j) => ({ time: m.axis[j], value: v })));
+    } else if (se.kind === "line") {
+      const ln = chart.addSeries(lwc.LineSeries, { color: se.color, lineWidth: se.width || 1, lineStyle: style(se),
+        priceFormat: fmtOf(se), priceLineVisible: !!(se.main && m.last), priceLineColor: se.main && m.last ? m.last.color : "",
+        lastValueVisible: !!se.main, crosshairMarkerVisible: !!se.main,
+        autoscaleInfoProvider: se.fixed ? () => ({ priceRange: { minValue: se.fixed[0], maxValue: se.fixed[1] } })
+          : pane === 0 ? floored : undefined }, pane);
+      if (se.main) {
+        price = ln;
+        ln.setData(m.axis.map((t, j) => (se.data[j] != null ? { time: t, value: se.data[j] } : { time: t })));
+      } else {
+        // A gap stays a gap (an empty place on the axis), rather than a straight line drawn across it.
+        ln.setData(m.axis.map((t, j) => {
+          const v = se.data[j], value = v != null && typeof v === "object" ? v.value : v;
+          return value != null && isFinite(value) ? { time: t, value } : { time: t };
+        }));
+      }
+      for (const lv of se.levels || []) {
+        ln.createPriceLine({ price: lv, color: m.mute, lineWidth: 1, lineStyle: lwc.LineStyle.Dashed, axisLabelVisible: true, title: "" });
+      }
+    } else if (se.kind === "band" && typeof chart.addCustomSeries === "function") {
+      const b = chart.addCustomSeries(cxBandView(lwc), { fill: cxAlpha(se.color, se.alpha), priceLineVisible: false,
+        lastValueVisible: false, priceFormat: fmtOf(se) }, pane);
+      b.setData(points(se, (v, j) => ({ time: m.axis[j], lo: v[0], hi: v[1] })));
+    } else if (se.kind === "bars") {
+      const h = chart.addSeries(lwc.HistogramSeries, { priceFormat: fmtOf(se), priceLineVisible: false, lastValueVisible: false }, pane);
+      h.setData(points(se, (v, j) => (v.value == null || !isFinite(v.value) ? null : { time: m.axis[j], value: v.value, color: v.color })));
+    } else if (se.kind === "marks" && price && typeof lwc.createSeriesMarkers === "function") {
+      lwc.createSeriesMarkers(price, se.data.map((k) => ({ time: m.axis[k.at], position: k.lean === "up" ? "belowBar" : "aboveBar",
+        shape: k.lean === "up" ? "arrowUp" : "arrowDown", color: k.color, size: 1 })).sort((a, b) => a.time - b.time));
+    }
+  }
+  if (m.log) chart.priceScale("right", 0).applyOptions({ mode: lwc.PriceScaleMode.Logarithmic });
+  // Each pane's share of the height, and its name in its corner (the price pane's is the readout over the chart).
+  const font = tok("--font-sans", "sans-serif");
+  const ps = typeof chart.panes === "function" ? chart.panes() : [];
+  m.panes.forEach((p, i) => {
+    const pane = ps[i];
+    if (!pane) return;
+    pane.setStretchFactor(p.h);
+    if (p.title && typeof pane.attachPrimitive === "function") pane.attachPrimitive(cxPaneName(p.title, m.mute, font));
+  });
+  // The readout hears the crosshair on every chart, the hourly line's too (found by the review of 16 December: the
+  // line had no readout, and the crosshair's label is the price at the pointer's height, not the line's).
+  if (hooks.show) {
+    chart.subscribeCrosshairMove((p) => hooks.show(p && p.point && p.logical != null ? p.logical : null));
+  }
+  const ts = chart.timeScale();
+  if (m.fit) {
+    ts.fitContent();
+    return chart;
+  }
+  ts.setVisibleLogicalRange({ from: m.open - 0.5, to: m.shut + 0.5 });
+  const n = m.axis.length;
+  // Dragged back in time, a button returns to the latest candle, as TradingView's does. It sits just left of the
+  // price scale, which is as wide as its labels: 66 pixels for Bitcoin, 80 to 88 for a coin at $0.0000123, where a
+  // fixed place covered the first digits of its prices (found by the review of 16 December). The scale's width is
+  // read whenever the button shows and whenever the plot's width changes (a new width of the scale changes it too).
+  const go = document.createElement("button");
+  go.type = "button";
+  go.className = "cx-latest";
+  go.hidden = true;
+  go.textContent = "Latest →";
+  go.setAttribute("aria-label", "Back to the latest candle");
+  go.addEventListener("click", () => ts.scrollToRealTime());
+  box.appendChild(go);
+  const place = () => {
+    const w = chart.priceScale("right", 0).width();
+    if (w > 0) go.style.right = `${Math.round(w) + 8}px`;
+  };
+  ts.subscribeSizeChange(place);
+  ts.subscribeVisibleLogicalRangeChange((r) => {
+    if (!r) return;
+    const end = r.to >= n - 1.5;
+    // Pressed from the keyboard, the button hides once the chart is back at the latest candle: the focus goes to the
+    // chart it moved (its box takes focus, though not a place in the tab order), rather than falling to the page
+    // (found by the review of 16 December: it fell to the page's body, and a screen reader said nothing).
+    if (end && !go.hidden && document.activeElement === go) box.focus({ preventScroll: true });
+    go.hidden = end;
+    if (!go.hidden) place();
+    const a = Math.max(0, Math.min(n - 1, Math.round(r.from + 0.5)));
+    const b = Math.max(a, Math.min(n - 1, Math.round(r.to - 0.5)));
+    if (hooks.keep) hooks.keep(a, b, r.to >= n - 1.5);
+  });
+  return chart;
 }
 
 /* The readout's height only ever grows while a chart is drawn: a readout that shrank as the pointer crossed a quieter
@@ -3499,45 +4316,52 @@ function cxReadoutShow(ro, html) {
   return kept;
 }
 
-/* THE READOUT (the charting sites' legend): the candle under the crosshair, or the last one when nothing is pointed
-   at — its date, open, high, low and close and the move from the close before — then every line drawn, with its value,
-   in its own colour; a read's call on that day says what it called and how the week went; a day of the range ahead
-   says its ranges. One line over the chart instead of a box over the candles it is about. */
-function cxReadoutHTML(opt, s, j) {
-  const axis = (s && s.cxAxis) || [];
+/* THE READOUT (TradingView's legend): the candle under the crosshair, or the last one when nothing is pointed at — its
+   date, open, high, low and close and the move from the close before — then every line drawn, with its value, in its
+   own colour; a read's call on that day says what it called and how the week went; a day of the range ahead says its
+   ranges. One line over the chart instead of a box over the candles it is about. `m` is the chart's model
+   (cxChartModel), `j` a place on its axis. */
+function cxReadoutHTML(m, s, j) {
+  const axis = (m && m.axis) || [];
   if (!axis.length) return "";
   const at = Math.max(0, Math.min(axis.length - 1, j == null || !isFinite(j) ? s.t.length - 1 : Math.round(j)));
-  const quiet = s.cxQuiet || new Set();
   // Whole dollars from $1,000 up (a bitcoin's cents are noise in a line this busy), cents from $1, four figures under.
   const num = (v) => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("en-US")
     : Math.abs(v) >= 1 ? Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 }) : Number(v).toPrecision(4));
+  // A price on a chart that moves by less than a cent (a dollar coin, or a coin that has been under a dollar) reads to
+  // the chart's own step, as its axis does: USD Coin at 1.00002 read "1" beside an axis of 1.0000 and 0.9999.
+  const fine = m && m.minMove > 0 && m.minMove < 0.01;
+  const px = (v) => (fine && Math.abs(v) < 1000 ? cxTick(v, m.minMove) : num(v));
   const big = (v) => (Math.abs(v) >= 1e9 ? `${(v / 1e9).toFixed(2)}B` : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(2)}M`
     : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : num(v));
+  // A move that rounds to nothing reads 0.00%, neither up nor down (a dollar coin's hour read "−0.00%" in red).
   const move = (now, before) => {
     if (!(now > 0) || !(before > 0)) return "";
-    const pctMove = (now / before - 1) * 100;
-    return `<span class="${pctMove >= 0 ? "cx-up" : "cx-down"}">${pctMove >= 0 ? "+" : "−"}${Math.abs(pctMove).toFixed(2)}%</span>`;
+    const pctMove = (now / before - 1) * 100, size = Math.abs(pctMove).toFixed(2);
+    if (Number(size) === 0) return `<span class="cx-flat">0.00%</span>`;
+    return `<span class="${pctMove >= 0 ? "cx-up" : "cx-down"}">${pctMove >= 0 ? "+" : "−"}${size}%</span>`;
   };
-  const day = new Date(axis[at] * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const day = s.hourly ? cxChartWhen(axis[at], true)
+    : new Date(axis[at] * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   const out = [`<span class="cx-ro-d">${s.weekly ? "Week of " : ""}${day}</span>`];
-  for (const se of (opt && opt.series) || []) {
-    if (quiet.has(se.name)) continue;
+  for (const se of (m && m.series) || []) {
+    if (se.quiet) continue;
     const raw = (se.data || [])[at];
-    if (se.type === "candlestick") {
+    if (se.kind === "candle") {
       if (!Array.isArray(raw)) continue;
-      const prev = at > 0 && Array.isArray(se.data[at - 1]) ? se.data[at - 1][1] : null;
-      out.push(`<span class="cx-ro-ohlc">O <b>${num(raw[0])}</b> H <b>${num(raw[3])}</b> L <b>${num(raw[2])}</b> C <b>${num(raw[1])}</b></span>${move(raw[1], prev)}`);
-    } else if (se.type === "scatter") {
-      const mark = (se.data || []).find((m) => m && m.value && m.value[0] === at);
+      const prev = at > 0 && Array.isArray(se.data[at - 1]) ? se.data[at - 1][3] : null;
+      out.push(`<span class="cx-ro-ohlc">O <b>${px(raw[0])}</b> H <b>${px(raw[1])}</b> L <b>${px(raw[2])}</b> C <b>${px(raw[3])}</b></span>${move(raw[3], prev)}`);
+    } else if (se.kind === "marks") {
+      const mark = (se.data || []).find((k) => k && k.at === at);
       if (mark && mark.cxTip) out.push(`<span class="cx-ro-call">${escapeHtml(mark.cxTip)}</span>`);
-    } else {
+    } else if (se.kind === "line" || se.kind === "bars" || se.kind === "area") {
       const v = raw != null && typeof raw === "object" ? raw.value : raw;
       if (v == null || !isFinite(v)) continue;
       const tip = raw && typeof raw === "object" && raw.cxTip;
-      const col = (se.lineStyle && se.lineStyle.color) || (raw && raw.itemStyle && raw.itemStyle.color) || "";
-      const prev = /^Price/.test(se.name) && at > 0 ? se.data[at - 1] : null;
-      out.push(`<span class="cx-ro-i"${col ? ` style="--c:${escapeAttr(String(col).slice(0, 7))}"` : ""}>${escapeHtml(se.name)}
-        <b>${escapeHtml(tip || (se.type === "bar" ? big(v) : num(v)))}</b></span>${prev != null ? move(v, prev) : ""}`);
+      const col = se.color || (raw && raw.hex) || "";
+      const prev = se.main && at > 0 ? se.data[at - 1] : null;
+      out.push(`<span class="cx-ro-i"${/^#[0-9a-f]{6}$/i.test(col) ? ` style="--c:${col}"` : ""}>${escapeHtml(se.name)}
+        <b>${escapeHtml(tip || (se.kind === "bars" ? big(v) : (se.pane || 0) === 0 ? px(v) : num(v)))}</b></span>${prev != null ? move(v, prev) : ""}`);
     }
   }
   return out.join(" ");
@@ -3546,7 +4370,7 @@ function cxReadoutHTML(opt, s, j) {
 /* No chart library (a blocked script, an old phone): the closes as a plain line, so the page still says where the
    price went. */
 function cxSvgChart(s) {
-  const pts = (s.hourly ? s.close : s.close.slice(s.from)).filter((v) => v != null);
+  const pts = (s.hourly && !s.candles ? s.close : s.close.slice(s.from)).filter((v) => v != null);
   if (pts.length < 2) return `<div class="cx-chart-wait">No price line for this range yet.</div>`;
   return `<div class="cx-svg-chart">${cxSpark(pts, 600, 220)}</div>`;
 }
@@ -3566,12 +4390,16 @@ function cxNewsHTML(list, title, compact = false, empty = "") {
     <p class="cx-note">Headlines and links only, from the publishers’ own feeds — the reporting itself is at the source.</p></div>`;
 }
 
-function cxFootHTML(d) {
+/* The page's foot: where every number comes from. `tv` on a page that draws a chart with TradingView's library adds
+   its notice and a link to TradingView, as the library's licence asks of a page that uses it. */
+function cxFootHTML(d, tv = false) {
   const a = d.attribution || {};
   const cand = (a.candles || []).join(" and ");
   return `<p class="cx-foot">Market data <a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer">provided by CoinGecko</a>${a.market && a.market !== "CoinGecko" ? ` (this copy from ${cxEsc(a.market)})` : ""}${cand ? ` · daily candles from ${cxEsc(cand)}` : ""}${a.fng ? ` · Fear &amp; Greed Index from <a href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noopener noreferrer">Alternative.me</a>` : ""}${(a.onchain || []).length ? ` · on-chain data from ${a.onchain.map((n) => n === "DefiLlama" ? `<a href="https://defillama.com" target="_blank" rel="noopener noreferrer">DefiLlama</a>` : n === "mempool.space" ? `<a href="https://mempool.space" target="_blank" rel="noopener noreferrer">mempool.space</a>`
       : n === "Hyperliquid" ? `<a href="https://hyperliquid.xyz" target="_blank" rel="noopener noreferrer">Hyperliquid</a>` : cxEsc(n)).join(" and ")}` : ""}.
-    Prices refresh about every five minutes; updated ${cxAgo(d.updated)}. Nothing here is financial advice: every number describes the past.</p>`;
+    Prices refresh about every five minutes; updated ${cxAgo(d.updated)}. Nothing here is financial advice: every number describes the past.${tv
+      ? ` Charts by TradingView Lightweight Charts™, Copyright © 2025 TradingView, Inc.,
+    <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">tradingview.com</a>.` : ""}</p>`;
 }
 
 /* The Fear & Greed dial: a half circle, red at fear, green at greed. */

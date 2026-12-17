@@ -932,11 +932,12 @@ PRUNABLE_CACHE_PREFIXES = (
     # one small file a week.
     "fz_assignments_",
     # The crypto page's feeds (engine/sources/coins, cryptonews; 2026-12-15): CoinGecko's market list, totals,
-    # trending list and daily closes, CoinPaprika's list, Coinbase's products and candles, the Fear & Greed Index,
-    # the crypto press's headlines. Minutes to hours old when read, keyless refetch, and crypto_build keeps its own
-    # store of every candle it has read (data/crypto/daily), so nothing here is the only copy of anything.
-    "cg_markets_", "cg_global", "cg_trending", "cg_daily_", "cp_tickers", "cb_products", "cb_daily_", "fng",
-    "news_crypto_",
+    # trending list and daily closes, CoinPaprika's list, Coinbase's products and daily and hourly candles, the Fear &
+    # Greed Index, the crypto press's headlines. Minutes to hours old when read, keyless refetch, and crypto_build
+    # keeps its own store of every candle it has read (data/crypto/daily, and data/crypto/hourly from 2026-12-16), so
+    # nothing here is the only copy of anything.
+    "cg_markets_", "cg_global", "cg_trending", "cg_daily_", "cp_tickers", "cb_products", "cb_daily_", "cb_hourly_",
+    "fng", "news_crypto_",
     # …and its networks and sectors (CoinGecko's categories, a day old at most) and the search index's pages.
     "cg_categories", "cg_cat_", "cg_index_",
     # …and members' lookups of any coin (engine/cryptolookup): a search kept an hour, a coin half an hour.

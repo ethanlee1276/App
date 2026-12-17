@@ -53,7 +53,8 @@ def test_the_readout_keeps_its_tallest_height():
     assert body, "cxReadoutShow"
     # It only ever raises the height it keeps, and a new drawing starts it afresh.
     assert "if (h > kept)" in body.group(1) and "minHeight" in body.group(1)
-    assert 'ro.dataset.cxTall = "0";' in js and "cxReadoutShow(ro, s.hourly" in js
+    # Every chart's readout goes through it, the hourly line's too (b5794dcd gave the line a readout).
+    assert 'ro.dataset.cxTall = "0";' in js and "show = (j) => cxReadoutShow(ro, cxReadoutHTML(m, s, j));" in js
 
 
 def test_in_a_browser_nothing_below_the_readout_moves():

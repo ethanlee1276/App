@@ -1864,3 +1864,197 @@ fails on the code before it:
   arithmetic on every one (1,563 differed before).
 * **The Record's line says its tickets in the number they count** (ae20f246, still switched off): "that ticket" for
   one, "was on offer" for one, and "all of them" when every ticket on offer was on offer only leg by leg.
+
+### 16 December, evening: the Crypto page opens on the reader's own coins, on TradingView's charts
+
+The owner, with a picture of Coinbase's home screen beside one of this page: the Crypto page should open the way that
+app does (the balance, how it moved, a chart of it), with charts like TradingView's that drag back through a coin's
+history with the dates along the bottom, "not just one static view". This push does the charts and the top of the
+Markets tab, and the coin chart's day and week in candles. A read-only Coinbase link comes next, built switched off,
+because it needs the owner to register an app with Coinbase first.
+
+* **Your crypto, at the top of the Markets tab** (web/js/crypto.js cxHomeHTML, cxHomeCoins; ad006361). The balance
+  adds the holdings typed into this browser and, for members, the wallets read from the chain: one line per coin of
+  the list (a wallet's Bitcoin and a typed-in Bitcoin are one line, and the row says how much is in the wallets), a
+  wallet's USDC, USDT and DAI known by their contracts, never by a symbol, the wallets' other tokens kept apart and
+  priced by the explorer, the stablecoins as the cash.
+  Under the balance: the move over the span picked (24H, 1W, 1M, 1Y, All), the chart, its spans, a line saying what
+  the chart is, Crypto and Cash rows that open to their coins, a form to add or change a coin, and a button to the
+  wallets on the Watchlist. With nothing held it shows $0.00 and the form. Nothing new leaves the browser; a member's
+  saved wallets are now read on the Markets tab too (the server's own limits stand: 12 reads a minute a member, each
+  answer kept two minutes; the top asks a wallet that has answered once every quarter of an hour).
+* **The chart is today's coins at past prices, and says so** (cxHomeSeries). No exchange's history is read, so a coin
+  bought last week is drawn as if it had been held all along: "as if held all along, not what you held then" is
+  written under the chart. Hourly for 24H and 1W (the coin files' hourly week, 168 points), daily for 1M and 1Y (two
+  years of daily closes), weekly for All (each coin's whole weekly history), from the first moment every coin held
+  has a price, ending on the list's prices now, so the line ends on the balance over it. A coin's price at a moment
+  is its last close at or before it, carried two steps at most. A stablecoin's short history does not cut the start:
+  measured on the live files of 16 December (16:30 UTC), USDC carries 366 days and 53 weeks of closes against
+  Bitcoin's 730 and 596, and the first draft of this started a Bitcoin holder's "All" line a year ago for want of
+  USDC's closes. A coin whose closes have not come yet leaves the line empty and says it is waiting, rather than draw
+  someone else's holdings; a coin new to the list, with no history here yet, counts at today's worth throughout and
+  the note names it.
+* **TradingView's Lightweight Charts** (cxDrawHome; the library vendored at 5.4.0 in b9f85247, Apache-2.0, loaded on
+  first use): the dates along the bottom to drag back through, a pinch or the wheel to zoom, the price on the right; a
+  finger drawn up or down the chart still scrolls the page; the balance follows the crosshair with the move from that
+  moment to now; the window the reader dragged to survives the page's five-minute redraw. The move beside the balance
+  is worked out from the line itself, so the number and the chart under it never disagree. TradingView's logo sits in
+  the chart's corner, linked, and the library's NOTICE is in the Markets tab's foot, as its licence asks.
+
+* **Every coin's chart is TradingView's** (web/js/crypto.js cxChartModel, cxDrawLwc; f555a1c5). It opens on the span
+  picked, as it did, but holds the whole history: the daily candles go back two years, and ALL opens the weekly
+  candles over the coin's whole history (596 weeks for Bitcoin). Drag the chart to go back; drag the dates under it,
+  pinch or scroll to zoom; "Latest →" shows once the last candle is off the screen and brings it back. The window the
+  reader dragged to survives switching an indicator on or off and the page's redraw. Volume, RSI 14 and MACD 12·26·9
+  sit in panes of their own under the price, each named in its corner, and the line between two panes drags. The
+  range ahead is two shaded bands (where nine in ten and half of past moves ended) and a dashed middle line, drawn
+  forward from the last close; the calls are arrows on their candles; the readout over the chart reads the candle
+  under the finger or pointer, as before. The hourly spans (1D, 1W) are candles where Coinbase lists the coin (below)
+  and CoinGecko's line elsewhere, in the reader's own time. TradingView's logo sits in the chart's corner and its
+  notice in the coin page's foot. Without the library (a blocked script) the
+  chart is the plain line it fell back to before.
+* **A log scale fits the prices, not a bad candle** (cxChartModel's floor). Measured on the live Bitcoin file of 16
+  December: Coinbase's weekly candle of 10 April 2017 has a low of $0.06, and the 20-week Bollinger lower line is under
+  zero from 4 December 2017 to 15 January 2018. On log, ALL squeezed nine years of candles into the top fifth of the
+  pane, the axis running from a cent to eight million. On log the scale now never goes under a third of the lowest
+  close held, and a line's values at or under zero are left out; the wick is still drawn, running off the foot of the
+  pane. Measured after: the axis runs from about 30 to 1,000,000.
+* **On a phone, ALL holds every week.** At the library's least spacing (half a pixel a candle), a 390-pixel phone showed
+  471 of Bitcoin's 596 weeks on ALL; the least spacing is a tenth of a pixel now, so the whole history fits.
+* **Compare is TradingView's too** (cxDrawCompare): a line per coin in its slot's colour, a log scale on the weekly
+  span, and a line over the chart with the date and each coin's value under the pointer (the last values at rest). It
+  sizes itself to its box rather than listening to the window.
+* **The day and the week in candles** (crypto_build.py refresh_hourly and engine/sources/coins.py fetch_cb_hourly,
+  384fed84; web/js/crypto.js cxHourCandles, cxSeries and cxChartModel, 406ba2d6; the Guide, fea97117). The owner, with
+  pictures of the day and week charts beside the month's: "the week and day charts should look how the month charts
+  look with the nice candles and not just straight lines". The day and the week were CoinGecko's seven-day line, a
+  price an hour with no open, high or low, and the page never invents those. The builder now asks Coinbase for each
+  listed coin's hourly candles, one request for the last 300 hours, every half hour, stalest first and the larger coin
+  first among equals. Measured on the live files of 16 December, 10 of 18 sampled coins are drawn from Coinbase, about
+  140 of the 250: about 23 requests a run, under a budget of 30 and 30 seconds, beside the daily candles' 25. Only a
+  coin whose daily candles come from Coinbase is asked, with the same market; an hour whose close is not within 10% of
+  the list's price is kept out; a refusal is asked again in a quarter of an hour. The store keeps three weeks of time
+  (where every hour trades, enough for the 200-hour average across the whole week), starts afresh for a coin away
+  longer than the answer reaches back, and ships nothing once its candles are three hours old. On the page 1D opens on
+  the last 24 candles and 1W on the last 168 hours, in the reader's own time, with up to three weeks to drag back
+  through. The
+  moving averages, Hull, Bollinger, volume, RSI and MACD are worked out over the hours and named so (MA 20H); the
+  200-week average, the power law, the range ahead and the read's calls stay on 1M and longer, and the note under the
+  chart says which is which and when the candles were fetched. The night the clocks go back, the repeated hour is one
+  candle, the first hour's open and the second's close. A coin Coinbase does not list keeps CoinGecko's line there.
+* **Fixed before this push:** the balance's leading and the intro's measure take the site's tokens (8be45161;
+  tests/test_measure.py failed on ad006361); the Guide's chart help no longer tells the reader to drag a zoom bar that
+  went with ECharts (ac96c964; test_the_guide_describes_the_chart_the_reader_has fails on f555a1c5); "Latest →" is a
+  tint without a border, as every pill on the site is (238bc71b; the full gate on d2f20f43 failed
+  tests/test_no_hard_lines.py on it).
+* **Fixed after a review, before this push.** On 16 December one reviewer read the top of the Markets tab and a second
+  tried to refute each finding; all fourteen held. Thirteen are fixed, one commit and one test each (two of them share
+  a commit), and each test fails on the commit before its fix and passes on Python 3.9:
+  * A finger held on a chart kept the crosshair until the next tap, and until then a swipe that started on the chart
+    did not scroll the page (measured: a quick swipe moved it 105 pixels, a swipe after a hold 0). Every chart on the
+    Crypto page now lets go when the finger lifts (0063ddb8).
+  * The hourly lines spread a coin's prices evenly over seven days however many there were, so a coin listed three
+    days ago was stretched over the week (its 24H move read 14% for 33%); the top also put its last point in the hour
+    to come. Each price now sits in its own hour (4cce4e37).
+  * The night the clocks go back, two hours read the same on the reader's clock and the top kept the earlier; the
+    later stands now (4c445291).
+  * A wallet being read again dropped out of the balance while it was read (measured: $60,000 to $40,000 for a second
+    and a half), and one whose read failed or was turned away stayed out until the reader found Try again. A wallet
+    keeps its last answer now and is asked again once the server's two minutes have passed; the top is drawn again
+    once a round, not after every wallet, and its note says how many wallets could not be counted (6c13e572).
+  * A wallet's USDC and USDT counted as Crypto, and the card said "No stablecoins held". USDC, USDT and DAI on
+    Ethereum, Base, Arbitrum, Optimism, Polygon and Solana are the list's coins now, known by their contracts (14
+    addresses; the EVM ones checked against Uniswap Labs' default token list, version 23.0.0), and count as cash. A
+    token that only borrows the name is still priced by the explorer (916c8544).
+  * A coin with 100 days of closes read its move over 99 days and called it 1Y. The move says "since" when the line
+    starts inside the span, and the note gives the date (63199c40).
+  * On a phone the move's line wrapped as the crosshair's label grew, and the chart moved 17 pixels under the finger.
+    Below 560 pixels it is two lines high whatever it says (be8e34ef).
+  * The note under the chart filled in a moment after a poll had put the scroll back, moving everything under it 52
+    pixels. The top is drawn with the last note it showed (ce4822b3).
+  * A box the reader emptied in the form was filled in again from the saved holding on the next redraw (1d58fd4d).
+  * A coin new to the list, with no coin file yet, emptied the line for every span (d44b0ccb).
+  * A coin both typed in and held in a wallet is still added together (a coin on an exchange and in a wallet is a real
+    case), but the row, the form's coin list and a note under the amount now say how much the wallets hold (08c86e44).
+  * Not changed: the mouse wheel over a chart zooms it rather than scrolling the page, as the library does by default.
+    The page scrolls beside the chart, and a finger drawn up or down the chart scrolls the page.
+* **Fixed after the coin chart's review, before this push.** On 16 December one reviewer read the coin chart's move to
+  TradingView's library and a second tried to refute each finding; all seven held, and all seven are fixed, one commit
+  and one test each. Each test fails on the commit before its fix and passes on Python 3.9:
+  * The window the chart opened on was kept as if the reader had dragged to it, so a coin opened again after a new
+    candle, or the range ahead switched off and on, showed the newest places past the right edge with "Latest →"
+    showing. A window that reached the last candle reaches it again now; one dragged back stays where it was
+    (db7c7fcb).
+  * A dollar coin's axis, its last-price tag and the crosshair's label printed three figures, so USD Coin's day
+    (0.999505 to 0.999676) read "1" on every label. They print the decimals of the chart's own step now: 0.9996
+    (908148c0; the log-scale test moved to the same rule in bc6c92ad).
+  * The night the clocks go back, CoinGecko's hourly line kept the earlier of the two hours that read the same, so a
+    day drawn in the hour after the change ended an hour stale. The later one stands, as on the top (38a37513).
+  * Nothing on that line read the price at an hour: the readout was empty and the crosshair's label is the price at the
+    pointer's height. It has the readout now, the hour on the reader's clock, its price and the move from the hour
+    before (b5794dcd).
+  * The range ahead's shading folded back short of the chart's edge after a drag (21 to 27 pixels on Bitcoin's month):
+    the library places only the bars on screen, and the band's two points past the edges kept a stale place. They are
+    placed from the nearest bar on screen now (02c494f2).
+  * "Latest →" sat a fixed 64 pixels from the right edge, over the first digits of a small coin's prices, whose scale
+    is 80 to 88 pixels wide. It sits left of the scale's measured width now (308f5f22).
+  * Pressed from the keyboard, "Latest →" hid itself and the focus fell to the page. It goes to the chart now, which is
+    named for a screen reader and shows the site's focus ring (5a260cf8).
+* **Found after that review, before this push.** USD Coin's charts, drawn from the live file of 16 December, and the
+  full gate on 430a46a3 found five more, each fixed with a test that fails on the code before it:
+  * The readout said "Price 1" (and "MA 20 1.000") for a dollar coin, beside an axis reading 1.0000 and 0.9999. On a
+    chart that moves by less than a cent the readout reads its prices to the axis's decimals now (0a2f31f0).
+  * A dollar coin's hour that fell by a thousandth of a percent read "−0.00%" in red. A move that rounds to nothing
+    reads 0.00%, neither up nor down (24d4ebbb).
+  * Every other time on the site is printed in the zone picked in Settings, but the hourly charts moved their hours by
+    the device's own offset, and the candles' "fetched at" and the top's "since" printed the device's clock. They
+    follow the zone picked now, else the device's own (fb0fa81a; the gate failed tests/test_settings.py on it).
+  * The hourly candles' cache file had no place in the site's cache rules; it is pruned with the daily candles' now,
+    since the builder keeps its own store of every hour (561512b9; the gate failed tests/test_cacheclass.py).
+  * A test of the readout's height still looked for the line that left the hourly line's readout empty (b7c311ce).
+* **Found by two more reviews of the candles, before this push.** Each is fixed with a test that fails on the code
+  before it:
+  * A coin's file was rewritten only when its days moved or it was an hour old, and the hours are asked for twice as
+    often as the days. Half the hourly answers never reached the page, the day's candles read up to 95 minutes old,
+    and a store gone stale stayed on the page up to four hours where three were meant. The file is rewritten when its
+    hours change now (7687337c; its test is
+    test_each_hourly_answer_reaches_the_file_in_its_own_run_and_a_stale_store_leaves_it_in_its_own).
+  * The store kept two weeks, and this entry said that was enough for the 200-hour average across the whole week. It
+    was not: the week is the last 168 hours, the average is 200 candles, and where every hour trades the week's
+    candles need the 199 before them, 367 hours in all. At two weeks the line began 31 hours into the week, with the
+    averages on by default. The store keeps three weeks now (Bitcoin's are 28 to 30 KB of its file), and where every
+    hour trades the average spans the week about 67 hours after a coin's first answer. Coinbase sends no candle for an
+    hour without a trade, so on a thin market the line can still start inside the week (on the review's synthetic
+    stores, past about 40% of hours untraded). The Guide and the chart's note say "up to three weeks" (5759a5bc;
+    test_the_hours_kept_draw_the_200_hour_average_across_the_whole_week, which reads the hours as coin_file ships
+    them since d24ba548).
+  * With three weeks kept, a coin away longer than the answer's 300 hours (off the list, set aside to CoinGecko, or
+    refused that long) came back with its old hours beside the new answer and a hole between them: away 360 hours, 443
+    candles with a 61-hour hole, drawn side by side, and 67 of the week's 200-hour averages reaching across it. Such a
+    store starts afresh now (d4658014; test_a_coin_away_longer_than_the_answer_reaches_starts_afresh_with_no_hole).
+  * Two comments said what was no longer so: the store's figures are for a market that trades every hour, and a
+    Coinbase coin's file is written two or three times an hour, not once (3068f66b).
+
+Test: tests/test_the_crypto_page_opens_on_the_readers_own_coins.py (17 tests; its browser half draws the chart at a
+phone's width, drags it back through time, follows the crosshair, switches span, and measures the move's line at six
+widths, from a phone's to a desktop's). It fails on the code before (cxHomeSeries is not defined) and passes on Python
+3.9.
+
+Tests for the coin chart and Compare: tests/test_the_coin_chart_is_tradingviews.py (13 tests; its browser half opens a
+coin, drags it back, comes back with "Latest →", keeps the window through an indicator, checks the log scale's low
+against the $0.06 wick, reads the hourly line under the pointer, holds a finger on the chart with touch, then swipes,
+and, on a coin at $0.0000123, checks where "Latest →" sits on a phone and where the focus goes after it) and
+tests/test_the_crypto_page_draws_every_report.py (37 tests, rewritten for the chart's model). On the code before
+(8be45161) the rewritten tests fail (cxChartModel is not defined) and so does the browser test; with the floor taken
+out, the log test and the browser test fail (the scale's low is $0.06). Both files pass on Python 3.9.
+
+Tests for the day and the week: tests/test_the_day_and_week_are_coinbases_hourly_candles.py (7 tests: the hourly
+reading, who is asked and when, a refusal and a price that disagrees, the store's three weeks and its staleness, a
+coin back from a long absence starting afresh, one build shipping the hours, and each answer reaching the file in its
+own run) and tests/test_the_coin_charts_day_and_week_are_drawn_in_candles.py (9 tests: the reader's clock and the
+zone picked in Settings, the night the clocks go back, the span's window and the hours' indicators, the 200-hour
+average across the week from the hours coin_file ships, the hourly line's last hour and its readout, the note and the
+panes, the Guide, and in a browser 1D and 1W as TradingView's candles, dragged back to "Latest →"). Every test fails on
+the code before it.
+Each rule also fails its test when it alone is taken out: the price check, the staleness, the daily source, the
+shipping, the repeated hour, the daily overlays, the window. Both files pass on Python 3.9.

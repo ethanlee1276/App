@@ -5,3 +5,6 @@
 apexcharts.min.js     4.4.0     f4f5a1cfe4f5a5f9092968b011eb26d775f69289285ec2a8d9003be067780990
 apexcharts.css        4.4.0     277b0315e6d3c081622b04bba0ee162a40b928845fd8da233404e41609918589
 echarts.min.js        5.6.1     bf4a223524e40b77c304bec67e1222cf551f14880cf42c69dc046558e11c07b1
+lightweight-charts.standalone.production.js   5.4.0     c46c8cf0ece6dbb2c827220ac3c4f530b839766b3f87ec604c6e4a4587f48cbd
+lightweight-charts.LICENSE.txt                5.4.0     70c9d5382506dd184465425c08a99ad9bd6d9ac1313c252968ba0b585e5ef823
+lightweight-charts.NOTICE.txt                 5.4.0     f76c6afab94884448f0426e30d6e9d555ca7247894cd3484e477d2f87513036e
