@@ -39,7 +39,7 @@ or merged by the others.
 
 ### 2026-12-17, morning UTC · Reports & crypto · live
 
-- Commits: b9f85247 to 5759a5bc and this entry, on top of the live tip 6c5cdde5 (merged in: the main chat's two Pick
+- Commits: b9f85247 to 3068f66b and this entry, on top of the live tip 6c5cdde5 (merged in: the main chat's two Pick
   of the Day pushes, the Likely pick's switch among them, and the Fantasy & CFB chat's value picks; no file of either
   is touched here). TradingView's Lightweight Charts 5.4.0 is vendored under web/vendor with its licence and notice,
   and loads only when a chart draws with it (b9f85247). The Markets tab of the Crypto page opens on "Your crypto"
@@ -49,11 +49,12 @@ or merged by the others.
   them (406ba2d6, fea97117). A review of the top found fourteen things; thirteen are fixed (0063ddb8 to 08c86e44) and
   the fourteenth, the mouse wheel zooming a chart, is how the library works. A review of the coin chart's move to
   TradingView found seven things, and all seven are fixed (db7c7fcb to 5a260cf8); five more, found on USD Coin's
-  charts and by the full gate, are fixed too (b7c311ce to fb0fa81a), and two found by a second review of the candles:
-  each hourly fetch reaches the page in its own run (7687337c), and three weeks of hours are kept, so the 200-hour
-  average spans the week (5759a5bc). Each change has a test that fails on the code before it. The detail is in
-  docs/AUDIT_2026-12_CHANGES.md ("16 December, evening: the Crypto page opens on the reader's own coins, on
-  TradingView's charts").
+  charts and by the full gate, are fixed too (b7c311ce to fb0fa81a), and two more reviews of the candles found three
+  more, fixed too: each hourly fetch reaches the page in its own run (7687337c); three weeks of hours are kept, so
+  where every hour trades the 200-hour average spans the week (5759a5bc); and a coin away longer than Coinbase's
+  300-hour answer starts its hours afresh, with no hole (d4658014). Each change has a test that fails on the code
+  before it. The detail is in docs/AUDIT_2026-12_CHANGES.md ("16 December, evening: the Crypto page opens on the
+  reader's own coins, on TradingView's charts").
 - What a user of the site sees: the Markets tab starts with "Your crypto": the coins typed into this browser and, for
   a member, the saved wallets, added up to the cent, the move over the span picked (24H, 1W, 1M, 1Y, All), and a chart
   of that total that drags back through time, then the Crypto and Cash rows. With nothing saved it shows $0.00 and a

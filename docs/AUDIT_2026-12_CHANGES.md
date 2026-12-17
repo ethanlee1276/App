@@ -1933,9 +1933,11 @@ because it needs the owner to register an app with Coinbase first.
   first among equals. Measured on the live files of 16 December, 10 of 18 sampled coins are drawn from Coinbase, about
   140 of the 250: about 23 requests a run, under a budget of 30 and 30 seconds, beside the daily candles' 25. Only a
   coin whose daily candles come from Coinbase is asked, with the same market; an hour whose close is not within 10% of
-  the list's price is kept out; a refusal is asked again in a quarter of an hour. The file keeps two weeks, so the
-  200-hour average covers the whole week, and ships nothing once its candles are three hours old. On the page 1D opens
-  on the last 24 candles and 1W on the last 168, in the reader's own time, with two weeks to drag back through. The
+  the list's price is kept out; a refusal is asked again in a quarter of an hour. The store keeps three weeks of time
+  (where every hour trades, enough for the 200-hour average across the whole week), starts afresh for a coin away
+  longer than the answer reaches back, and ships nothing once its candles are three hours old. On the page 1D opens on
+  the last 24 candles and 1W on the last 168 hours, in the reader's own time, with up to three weeks to drag back
+  through. The
   moving averages, Hull, Bollinger, volume, RSI and MACD are worked out over the hours and named so (MA 20H); the
   200-week average, the power law, the range ahead and the read's calls stay on 1M and longer, and the note under the
   chart says which is which and when the candles were fetched. The night the clocks go back, the repeated hour is one
@@ -2010,20 +2012,28 @@ because it needs the owner to register an app with Coinbase first.
   * The hourly candles' cache file had no place in the site's cache rules; it is pruned with the daily candles' now,
     since the builder keeps its own store of every hour (561512b9; the gate failed tests/test_cacheclass.py).
   * A test of the readout's height still looked for the line that left the hourly line's readout empty (b7c311ce).
-* **Found by a second review of the candles, before this push.** Two more, each fixed with a test that fails on the
-  code before it:
+* **Found by two more reviews of the candles, before this push.** Each is fixed with a test that fails on the code
+  before it:
   * A coin's file was rewritten only when its days moved or it was an hour old, and the hours are asked for twice as
     often as the days. Half the hourly answers never reached the page, the day's candles read up to 95 minutes old,
     and a store gone stale stayed on the page up to four hours where three were meant. The file is rewritten when its
-    hours change now (7687337c). Its test is the sixth in tests/test_the_day_and_week_are_coinbases_hourly_candles.py:
-    test_each_hourly_answer_reaches_the_file_in_its_own_run_and_a_stale_store_leaves_it_in_its_own.
-  * Correction, 16 December 2026, to "The file keeps two weeks, so the 200-hour average covers the whole week" above:
-    it did not. The week's 168 candles need the 199 hours before them, 367 in all, and at two weeks the average began
-    31 hours into the week, with the averages on by default. The builder keeps three weeks now (Bitcoin's are 30 KB of
-    its file), and the average spans the week about 67 hours after a coin's first answer; the Guide and the chart's
-    note say "up to three weeks" (5759a5bc). Its test is the ninth in
-    tests/test_the_coin_charts_day_and_week_are_drawn_in_candles.py:
-    test_the_hours_kept_draw_the_200_hour_average_across_the_whole_week.
+    hours change now (7687337c; its test is
+    test_each_hourly_answer_reaches_the_file_in_its_own_run_and_a_stale_store_leaves_it_in_its_own).
+  * The store kept two weeks, and this entry said that was enough for the 200-hour average across the whole week. It
+    was not: the week is the last 168 hours, the average is 200 candles, and where every hour trades the week's
+    candles need the 199 before them, 367 hours in all. At two weeks the line began 31 hours into the week, with the
+    averages on by default. The store keeps three weeks now (Bitcoin's are 28 to 30 KB of its file), and where every
+    hour trades the average spans the week about 67 hours after a coin's first answer. Coinbase sends no candle for an
+    hour without a trade, so on a thin market the line can still start inside the week (on the review's synthetic
+    stores, past about 40% of hours untraded). The Guide and the chart's note say "up to three weeks" (5759a5bc;
+    test_the_hours_kept_draw_the_200_hour_average_across_the_whole_week, which reads the hours as coin_file ships
+    them since d24ba548).
+  * With three weeks kept, a coin away longer than the answer's 300 hours (off the list, set aside to CoinGecko, or
+    refused that long) came back with its old hours beside the new answer and a hole between them: away 360 hours, 443
+    candles with a 61-hour hole, drawn side by side, and 67 of the week's 200-hour averages reaching across it. Such a
+    store starts afresh now (d4658014; test_a_coin_away_longer_than_the_answer_reaches_starts_afresh_with_no_hole).
+  * Two comments said what was no longer so: the store's figures are for a market that trades every hour, and a
+    Coinbase coin's file is written two or three times an hour, not once (3068f66b).
 
 Test: tests/test_the_crypto_page_opens_on_the_readers_own_coins.py (17 tests; its browser half draws the chart at a
 phone's width, drags it back through time, follows the crosshair, switches span, and measures the move's line at six
@@ -2038,11 +2048,13 @@ tests/test_the_crypto_page_draws_every_report.py (37 tests, rewritten for the ch
 (8be45161) the rewritten tests fail (cxChartModel is not defined) and so does the browser test; with the floor taken
 out, the log test and the browser test fail (the scale's low is $0.06). Both files pass on Python 3.9.
 
-Tests for the day and the week: tests/test_the_day_and_week_are_coinbases_hourly_candles.py (5 tests: the hourly
-reading, who is asked and when, a refusal and a price that disagrees, the store's two weeks and its staleness, one build
-shipping the hours) and tests/test_the_coin_charts_day_and_week_are_drawn_in_candles.py (8 tests: the reader's clock
-and the zone picked in Settings, the night the clocks go back, the span's window and the hours' indicators, the hourly line's last hour and its
-readout, the note and the panes, the Guide, and in a browser 1D and 1W as TradingView's candles, dragged back to
-"Latest →"). Every test fails on the code before it.
+Tests for the day and the week: tests/test_the_day_and_week_are_coinbases_hourly_candles.py (7 tests: the hourly
+reading, who is asked and when, a refusal and a price that disagrees, the store's three weeks and its staleness, a
+coin back from a long absence starting afresh, one build shipping the hours, and each answer reaching the file in its
+own run) and tests/test_the_coin_charts_day_and_week_are_drawn_in_candles.py (9 tests: the reader's clock and the
+zone picked in Settings, the night the clocks go back, the span's window and the hours' indicators, the 200-hour
+average across the week from the hours coin_file ships, the hourly line's last hour and its readout, the note and the
+panes, the Guide, and in a browser 1D and 1W as TradingView's candles, dragged back to "Latest →"). Every test fails on
+the code before it.
 Each rule also fails its test when it alone is taken out: the price check, the staleness, the daily source, the
 shipping, the repeated hour, the daily overlays, the window. Both files pass on Python 3.9.
