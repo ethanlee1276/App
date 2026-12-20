@@ -39,6 +39,12 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-20 UTC · Codex · shared task reservations
+
+- eb9350a7 adds shared instructions and path reservations for Codex and Claude Code.
+  Read docs/COORDINATION.md and run `python3 docs/claims.py list` before editing.
+  No site behavior changes or server steps. Existing sessions should fetch and read the new instructions.
+
 ### 2026-12-17, morning UTC · Fantasy & CFB · live
 
 - Commits: 3157ac33 (the NBA's SGPX windows all post before the night's first tip, and stay as drawn), 53d4c95e (the
