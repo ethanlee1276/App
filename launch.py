@@ -6045,6 +6045,17 @@ def _fill_missing_lines() -> dict:
     return out
 
 
+def _reap_weekly() -> None:
+    """Cut off any weekly fitter past its hour, whatever the chores lane is
+    doing (engine/maintenance.reap_weekly). Never raises: a ceiling that
+    could not be read is the state before, not an outage."""
+    try:
+        from engine import maintenance as _mt
+        _mt.reap_weekly()
+    except Exception as exc:                         # noqa: BLE001
+        print(f"  ⚠️  the weekly jobs' ceiling could not be read: {exc}")
+
+
 def _kick_chores(force_settle: bool = False) -> dict:
     """Start each chores lane on its own thread unless it is still running —
     in which case it is left to finish and the boards carry on regardless.
@@ -6247,6 +6258,15 @@ def _background_refresher(interval: int) -> None:
             # chore that will not come back no longer stops the boards; the
             # heartbeat says which step each lane is on. Their last timings
             # ride in the step ledger as before, cleared above first.
+            # A WEEKLY FITTER'S HOUR IS KEPT EVEN WHILE THE LANE RESTS
+            # (2026-12-20). The ceiling over the weekly children is
+            # enforced by `reap_children`, which the daily lane calls — so
+            # a lane killed at its time limit left its fitters unbounded
+            # for the whole rest window: the deep refit of that morning ran
+            # 131 minutes on a fifty-minute budget and the one-processor
+            # box sat at load 4.9. Read here, every cycle, off the pid
+            # files the killed lane cannot have taken with it.
+            _reap_weekly()
             _kick_chores()
             # THE SIM LANE (SIM_LEAGUES): the Sim Game's passes, niced below every build, off the sweep
             _kick_sim()

@@ -2838,6 +2838,27 @@ def reap_children(log=print, now: float | None = None) -> list[str]:
     return out
 
 
+def reap_weekly(log=print, now: float | None = None) -> list[str]:
+    """THE WEEKLY FITTERS' HOUR, KEPT WHILE THE CHORES REST (2026-12-20).
+    ``reap_children`` is called from ``run_if_due`` — inside the daily
+    lane — so the ceiling above was only enforced while that lane ran. On
+    20 December the lane was killed at its own time limit and rested
+    (launch.CHORE_REST_S), and the deep refit it had started at 04:09 was
+    still going at 06:20: 131 minutes on a fifty-minute budget under an
+    hour's ceiling, on a one-processor box, with load 4.9 and the site
+    answering a 404 in fourteen seconds. The lane's killpg takes its own
+    process group and leaves the fitters "to their own ceiling", and the
+    in-memory ``_CHILDREN`` goes with the killed lane process, so the pid
+    files on disk are all that is left to read. The board loop calls this
+    every cycle (launch.py, beside `_kick_chores`), whatever the lane is
+    doing. Logs what it reaped; never raises."""
+    import time as _time
+    out = _reap_pid_files(_time.time() if now is None else now)
+    for line in out:
+        log(f"  {line}")
+    return out
+
+
 def _reap_pid_files(now: float) -> list[str]:
     """The jobs an earlier, since-exited process started: log the ones that
     finished, cut off the ones past WEEKLY_JOB_TIMEOUT_S."""
