@@ -39,6 +39,13 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-20 14:14 UTC · Codex · Most Likely on phones
+
+- 80c6f9db reserves room for the league record. On a 412px phone the
+  picks moved 82px as the record arrived. Three repeat loads showed no
+  shift. The first visit now measures 392,499 compressed bytes.
+  No manual server steps.
+
 ### 2026-12-20 UTC · Codex · phone download size
 
 - fddc9642 keeps the drawer breakpoint intact. 16bf1c20 trims CSS indentation in the
