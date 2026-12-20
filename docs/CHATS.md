@@ -39,6 +39,13 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-20 14:22 UTC · Codex · phone controls
+
+- 6ea254ab skips measuring the hidden game arrows and navigation
+  underline on phones. The arrows are checked again when the screen
+  widens. The first visit measures 392,535 compressed bytes.
+  No manual server steps.
+
 ### 2026-12-20 14:14 UTC · Codex · Most Likely on phones
 
 - 80c6f9db reserves room for the league record. On a 412px phone the
