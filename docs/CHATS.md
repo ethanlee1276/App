@@ -21,6 +21,12 @@ it that Claude chats work on the same project and to keep in step. So: a branch 
 table above may be its work. Treat it exactly as another chat's: fetch it, read it, and merge it before you change a
 file it has changed. It is not reading this chat's turns, so this file is the only place the two sides meet — keep
 writing entries here, and never force-push or rewrite the live branch to get past work you did not recognise.
+**docs/FOR_CODEX.md** is the briefing written for it on 2026-12-20: how the site runs, the rules, who works on what,
+and every piece of open work with the measurement behind it. Any new worker should read that file and this one.
+It has already pushed `codex/sync` (a path-reservation scheme in docs/COORDINATION.md and docs/claims.py, plus a
+CLAUDE.md edit) and `coord/work` (claims.json only). Neither is live. Its CLAUDE.md correction is right: a root
+Markdown file is pulled without a restart, as deploy/autoupdate.py `_runs_nothing` has always had it. No Claude chat
+is using the claims scheme yet, so an unclaimed path is not an unworked one.
 
 Each chat pushes to the live branch only when the owner says so. On 2026-12-16 the owner told the Fantasy & CFB
 chat to put its fixes live without waiting for approval.
