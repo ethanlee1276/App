@@ -34,3 +34,24 @@ Before changing the limits, compare the deepfit start, completion and timeout
 lines by market across two runs. Check the process exit against the weekly
 status and which market stamps persisted. The public snapshot lacks these
 details. No model settings, ticket selection or server state changed here.
+
+## NBA update, 20 December 2026, round completed
+
+The public heartbeat at 09:02:17 server time showed only pts in
+nba_switches.count.store.off_curve and only nba_count left. The 13:28:18
+snapshot on the same running commit d24d3ef2 showed both lists empty.
+All 11 NBA markets were dated 15–20 December. The October fit and both
+weekly.deepfit warnings were gone.
+
+The recorded final job ran from 10:08:05 to 10:25:29, or 1,044 seconds.
+Its summary names nba_count alone. That is one outstanding market cleared
+within 17 minutes 24 seconds including job overhead. The heartbeat has
+no individual child timings. Two jobs of that duration would fit in 50
+minutes, three would exceed it by 132 seconds. This does not establish
+the cost of a different market. The round began on 9 December and the
+count piece joined on 14 December. The round age does not measure how
+long one fit has been running.
+
+Keep the current time limits. If this recurs, compare off_curve before
+and after each run with the market names and elapsed times in deepfit
+logs before changing scheduling. No manual rerun is needed for this round.
