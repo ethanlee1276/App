@@ -1,4 +1,8 @@
 {
+  "codex/phone": [
+    "tests/test_phone_boot.py",
+    "web/js/app.js"
+  ],
   "codex/sync": [
     "AGENTS.md",
     "CLAUDE.md",
