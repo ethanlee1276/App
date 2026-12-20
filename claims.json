@@ -1,12 +1,1 @@
-{
-  "codex/phone": [
-    "engine/shrink.py",
-    "tests/test_phone_boot.py",
-    "tests/test_the_served_code_is_the_same_code.py",
-    "web/css/styles.css",
-    "web/index.html",
-    "web/js/app.js",
-    "web/js/boot.js",
-    "web/js/prodline.js"
-  ]
-}
+{}
