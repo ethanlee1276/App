@@ -272,6 +272,11 @@ def strip_css(src: str) -> str:
             continue
         out.append(c)
         i += 1
+        # Keep the newline as a selector separator, skip indentation only.
+        # Quoted strings (including escaped newlines) were copied above.
+        if c == "\n":
+            while i < n and src[i] in " \t":
+                i += 1
     return "".join(out)
 
 
