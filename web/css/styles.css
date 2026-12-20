@@ -5587,6 +5587,12 @@ body.has-rail .shell {
      now promoted too: two composited layers ARE ordered by z-index, and
      the drawer wins that on every engine. Source order (scrim first,
      drawer second, both direct children of body) is the third guard. */
+  /* Narrow phones use the More sheet, built from the sidebar's DOM.
+     Skip laying out the off-canvas copy. Wider foldables keep the rail. */
+  @media (max-width: 599px) {
+    body:not(.menu-open) .sidebar { content-visibility: hidden; }
+  }
+
   /* CLOSED IS HIDDEN, not only slid away (2026-10-25, Lighthouse): a
      keyboard's Tab and a screen reader's swipe walked into the drawer
      while it sat off screen. Hidden once the slide out ends, shown before
@@ -10453,6 +10459,12 @@ html.booting main::before { content: ""; display: block; height: min(70vh, 640px
   border-radius: var(--radius); border: var(--hairline) solid transparent;
   background: var(--skeleton); background-size: 220% 100%;
   animation: boot-hide 0s linear 4s forwards, shimmer 1.3s ease-in-out infinite; }
+/* A phone's full-screen gradient is expensive to repaint every frame.
+   Let the compositor pulse it instead. Keep the no-script reveal. */
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  html.booting main::before { animation: boot-hide 0s linear 4s forwards, boot-pulse 1.3s ease-in-out infinite; }
+}
+@keyframes boot-pulse { 50% { opacity: .55; } }
 @keyframes boot-hide { to { display: none; height: 0; margin: 0; } }
 @media (prefers-reduced-motion: reduce) { html.booting main::before { animation: boot-hide 0s linear 4s forwards; } }
 /* A page's own code on its way, the first time it opens (app.js roomWait). */
