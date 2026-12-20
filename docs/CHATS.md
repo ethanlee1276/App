@@ -39,6 +39,11 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-20 UTC · Codex · NBA Cup browser coverage
+
+- 2218d22d selects the Cup tab for the Cup fixture even when the playoff race
+  opens first after December 17. No site changes or server steps.
+
 ### 2026-12-20 UTC · Codex · handoff verification and browser permissions
 
 - a90f1e7e records that the September MLB performance patch already shipped as d1517b46.
