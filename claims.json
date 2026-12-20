@@ -2,8 +2,10 @@
   "codex/sync": [
     "AGENTS.md",
     "CLAUDE.md",
+    "docs/CODEX_HANDOFF.md",
     "docs/COORDINATION.md",
+    "docs/check_claims.py",
     "docs/claims.py",
-    "docs/check_claims.py"
+    "tests/test_alerts_are_asked_for_at_the_right_moment.py"
   ]
 }
