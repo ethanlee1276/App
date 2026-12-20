@@ -39,6 +39,11 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-20 14:39 UTC · Codex · phone record styling
+
+- 23774d9a uses a class for the record space to meet the stylesheet
+  check. First visit measured 392,534 compressed bytes. No manual steps.
+
 ### 2026-12-20 14:22 UTC · Codex · phone controls
 
 - 6ea254ab skips measuring the hidden game arrows and navigation
