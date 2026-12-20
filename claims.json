@@ -8,15 +8,5 @@
     "web/js/app.js",
     "web/js/boot.js",
     "web/js/prodline.js"
-  ],
-  "codex/sync": [
-    "AGENTS.md",
-    "CLAUDE.md",
-    "docs/CODEX_HANDOFF.md",
-    "docs/COORDINATION.md",
-    "docs/check_claims.py",
-    "docs/claims.py",
-    "tests/test_alerts_are_asked_for_at_the_right_moment.py",
-    "tests/test_the_race_pages.py"
   ]
 }
