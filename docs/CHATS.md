@@ -39,6 +39,13 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-20 UTC · Codex · handoff verification and browser permissions
+
+- a90f1e7e records that the September MLB performance patch already shipped as d1517b46.
+  See [the handoff checks](CODEX_HANDOFF.md) for the remaining NBA calibration question.
+- a24e2a94 tests both notification permission states in the browser. No change to
+  the site, model picks or notification prompts. No server steps.
+
 ### 2026-12-20 UTC · Codex · shared task reservations
 
 - eb9350a7 adds shared instructions and path reservations for Codex and Claude Code.
