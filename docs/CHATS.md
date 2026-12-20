@@ -39,6 +39,14 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-20 18:38 UTC · Codex · phone startup and NBA handoff
+
+- 17f999fa waits for the sidebar before fetching its record and reduces
+  repainting on phone placeholders. The first visit is 392,653 compressed bytes.
+- f99ef7d8 updates the NBA investigation in docs/CODEX_HANDOFF.md.
+  The live refit finished all 11 markets on existing code. No calibration
+  settings changed and no manual server steps are needed.
+
 ### 2026-12-20 14:39 UTC · Codex · phone record styling
 
 - 23774d9a uses a class for the record space to meet the stylesheet
