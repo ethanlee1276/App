@@ -101,9 +101,31 @@ def test_the_phone_does_not_measure_hidden_strip_buttons():
         assert got == [0, "hidden", "visible"], got
 
 
+def test_the_record_waits_for_the_sidebar():
+    boot = APP[APP.index("// §9: the standing record"):APP.index("\ninitMasthead();")]
+    got = run_js("""
+      let draws = 0, target, callback, closed = false;
+      function renderStandingRecord(){draws++}
+      const document = {getElementById: id => id};
+      class IntersectionObserver {
+        constructor(fn){callback = fn}
+        observe(el){target = el}
+        disconnect(){closed = true}
+      }
+    """ + boot + """
+      if (callback) callback([{isIntersecting: false}]);
+      const before = draws;
+      if (callback) callback([{isIntersecting: true}]);
+      console.log(JSON.stringify([before, draws, target, closed]));
+    """)
+    if got is not None:
+        assert got == [0, 1, "sidebar", True], got
+
+
 if __name__ == "__main__":
     test_a_phone_keeps_only_the_latest_hidden_work()
     test_no_geometry_reads_at_the_top()
     test_the_record_keeps_its_place_when_the_league_changes()
     test_the_phone_does_not_measure_hidden_strip_buttons()
-    print("4 tests passed.")
+    test_the_record_waits_for_the_sidebar()
+    print("5 tests passed.")

@@ -27540,8 +27540,21 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
   }
 }));
 // §9: the standing record is masthead chrome, not a page — it renders once
-// at boot and is independent of which view or sport is showing.
-renderStandingRecord();
+// when visible and is independent of which view or sport is showing.
+// The record belongs to the sidebar. A phone opening a game need not
+// fetch it for a closed drawer. Home and product pages share the cache.
+function watchStandingRecord() {
+  // The empty record link has display:none until populated.
+  const sidebar = document.getElementById("sidebar");
+  if (!sidebar || typeof IntersectionObserver !== "function") return renderStandingRecord();
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(e => e.isIntersecting)) return;
+    observer.disconnect();
+    renderStandingRecord();
+  });
+  observer.observe(sidebar);
+}
+watchStandingRecord();
 initMasthead();
 // The launcher row needs no board: drawn now, it is in the first frame
 // rather than landing on top of the page when the board does.

@@ -10466,6 +10466,7 @@ html.booting main::before { content: ""; display: block; height: min(70vh, 640px
 /* A phone's full-screen gradient is expensive to repaint every frame.
    Let the compositor pulse it instead. Keep the no-script reveal. */
 @media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .skeleton-game, .skeleton-card { animation: boot-pulse 1.3s ease-in-out infinite; }
   html.booting main::before { animation: boot-hide 0s linear 4s forwards, boot-pulse 1.3s ease-in-out infinite; }
 }
 @keyframes boot-pulse { 50% { opacity: .55; } }
