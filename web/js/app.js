@@ -26552,6 +26552,7 @@ document.addEventListener("click", async (e) => {
 });
 
 function moveIndicator() {
+  if (_singleScreen) return;
   const active = document.querySelector(".nav-btn.active");
   const ind = document.getElementById("nav-indicator");
   if (!active || !ind) return;
@@ -27260,7 +27261,7 @@ function initFoldSeams() {
   _singleScreen = phone.matches && !open.matches;
   const shut = () => {
     _singleScreen = phone.matches && !open.matches;
-    if (!_singleScreen) { boardNext(); idleStale(); }
+    if (!_singleScreen) { boardNext(); idleStale(); syncStripArrows(); }
     if ((!narrow.matches || open.matches) && document.body.classList.contains("menu-open")) {
       closeMobileMenu("the screen opened");
     }
@@ -27522,7 +27523,9 @@ initPinRows();
 // It only listens — for a fold, a turn, a resize — and nothing in the
 // first frame needs it.
 requestAnimationFrame(() => setTimeout(initFoldSeams, 0));
-requestAnimationFrame(moveIndicator);
+// Let the first layout finish before checking whether the underline
+// is visible. Its style read alone cost 142 ms on the 390px screen.
+requestAnimationFrame(() => setTimeout(moveIndicator, 0));
 /* The tab labels are set in a web font. Measuring on the next frame reads
    the FALLBACK metrics, so the underline was drawn 114px wide under a 96px
    tab and stayed wrong until something else moved it. Re-measure once the
@@ -27531,11 +27534,11 @@ requestAnimationFrame(moveIndicator);
 // makes the browser style the page to learn which fonts it needs, and in
 // the boot's task that styled a page still being built (21 ms at phone
 // speed, 2026-11-01). The measurement itself waits for a frame too.
-requestAnimationFrame(() => {
+requestAnimationFrame(() => requestAnimationFrame(() => {
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => requestAnimationFrame(moveIndicator));
   }
-});
+}));
 // §9: the standing record is masthead chrome, not a page — it renders once
 // at boot and is independent of which view or sport is showing.
 renderStandingRecord();
@@ -28118,6 +28121,9 @@ function syncStripArrows() {
 }
 
 function syncStripArrowsNow() {
+  // Below 761px CSS hides both buttons. Measuring them forced a full
+  // layout as the board arrived (404 ms on a throttled 390px screen).
+  if (typeof _singleScreen !== "undefined" && _singleScreen) return;
   const el = document.getElementById("games");
   const prev = document.getElementById("games-prev");
   const next = document.getElementById("games-next");

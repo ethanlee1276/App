@@ -83,8 +83,27 @@ def test_the_record_keeps_its_place_when_the_league_changes():
         assert got == [True, False, "Explanation"], got
 
 
+def test_the_phone_does_not_measure_hidden_strip_buttons():
+    arrows = APP[APP.index("function syncStripArrowsNow()"):].split("\n}", 1)[0] + "\n}"
+    got = run_js(arrows + """
+      let reads = 0, _singleScreen = true;
+      const games = {children: [1], classList: {contains: () => false},
+        get scrollWidth() {reads++; return 600}, clientWidth: 400, scrollLeft: 0};
+      const prev = {style: {}}, next = {style: {}};
+      const document = {getElementById: id => id === "games" ? games : id === "games-prev" ? prev : next};
+      syncStripArrowsNow();
+      const phoneReads = reads;
+      _singleScreen = false;
+      syncStripArrowsNow();
+      console.log(JSON.stringify([phoneReads, prev.style.visibility, next.style.visibility]));
+    """)
+    if got is not None:
+        assert got == [0, "hidden", "visible"], got
+
+
 if __name__ == "__main__":
     test_a_phone_keeps_only_the_latest_hidden_work()
     test_no_geometry_reads_at_the_top()
     test_the_record_keeps_its_place_when_the_league_changes()
-    print("3 tests passed.")
+    test_the_phone_does_not_measure_hidden_strip_buttons()
+    print("4 tests passed.")
