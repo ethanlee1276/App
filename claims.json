@@ -1,0 +1,9 @@
+{
+  "codex/sync": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "docs/COORDINATION.md",
+    "docs/claims.py",
+    "docs/check_claims.py"
+  ]
+}
