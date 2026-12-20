@@ -39,6 +39,12 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-20 UTC · Codex · phone download size
+
+- fddc9642 keeps the drawer breakpoint intact. 16bf1c20 trims CSS indentation in the
+  served copy. The first visit measured 392,400 compressed bytes, 816 below
+  the 384 KiB budget. No manual server steps.
+
 ### 2026-12-20 UTC · Codex · phone startup and coordination
 
 - c4a0cd3a keeps hidden tabs queued on phones and draws them on navigation.
