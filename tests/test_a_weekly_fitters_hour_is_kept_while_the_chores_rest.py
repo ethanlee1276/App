@@ -44,9 +44,18 @@ def check(name, cond):
 
 
 def _sleeper():
-    """A child in its own session, as the weekly jobs are started."""
-    return subprocess.Popen([sys.executable, "-c", f"import time; time.sleep(600)  # {MODULE}"],
+    """A child in its own session, as the weekly jobs are started, waited for
+    until the kernel shows its command line: `maintenance._pid_runs` reads
+    /proc to tell a live job from a reused pid, and a child that has not
+    finished exec'ing yet shows none — which on a loaded box read as a job
+    that had already finished."""
+    proc = subprocess.Popen([sys.executable, "-c", f"import time; time.sleep(600)  # {MODULE}"],
                             start_new_session=True)
+    for _ in range(200):
+        if M._pid_runs(proc.pid, MODULE):
+            return proc
+        time.sleep(0.05)
+    raise AssertionError("the sleeper never showed its command line")
 
 
 def _pid_file(d: Path, pid: int, started: float) -> Path:
