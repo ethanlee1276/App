@@ -5587,12 +5587,6 @@ body.has-rail .shell {
      now promoted too: two composited layers ARE ordered by z-index, and
      the drawer wins that on every engine. Source order (scrim first,
      drawer second, both direct children of body) is the third guard. */
-  /* Narrow phones use the More sheet, built from the sidebar's DOM.
-     Skip laying out the off-canvas copy. Wider foldables keep the rail. */
-  @media (max-width: 599px) {
-    body:not(.menu-open) .sidebar { content-visibility: hidden; }
-  }
-
   /* CLOSED IS HIDDEN, not only slid away (2026-10-25, Lighthouse): a
      keyboard's Tab and a screen reader's swipe walked into the drawer
      while it sat off screen. Hidden once the slide out ends, shown before
@@ -5604,6 +5598,12 @@ body.has-rail .shell {
     border-right: var(--hairline) solid var(--border); box-shadow: none; }
   body.menu-open .sidebar { transform: translateX(0); visibility: visible; transition-delay: 0s;
     box-shadow: var(--glow-soft); }
+
+  /* Narrow phones use the More sheet, built from the sidebar's DOM.
+     Skip laying out the off-canvas copy. Wider foldables keep the rail. */
+  @media (max-width: 599px) {
+    body:not(.menu-open) .sidebar { content-visibility: hidden; }
+  }
 
   /* THUMB TARGETS IN THE DRAWER. Measured 2026-08-20 across six widths:
      the group folds were 279x13 and the two switches 271x22 — wide, and
