@@ -15,6 +15,13 @@ As of 2026-12-16, 14:00Z. Three chats are active. If you are a new chat, add a r
 | The main chat (titled "Sports betting app"), active again on 2026-12-16 | from 2026-12-16: the Pick of the Day in every league (its choice, its lock, its cards, Bet it on them and the line that replaces it once the game starts); its turn of 2026-12-16 13:51Z delivered an NBA table | `aiv-side` on its own machine only; it has no branch on GitHub and puts its work straight on the live branch through the full gate, so nothing of it waits unpushed between turns | this file, docs/RUN_NEXT.md 01i |
 | Nightly code health (11:09Z) and the weekly deep sweep (Sundays 12:00Z) | the suite, the browser checks, Lighthouse, the live check (engine/livecheck) and the record check (engine/recordcheck) | the live branch itself | this file |
 
+**A fourth worker, not a Claude chat (2026-12-20, from the owner):** the owner has connected ChatGPT Codex to this
+GitHub repository, and it will push branches too — mostly when the owner's Claude usage runs out. The owner has told
+it that Claude chats work on the same project and to keep in step. So: a branch on GitHub that belongs to none of the chats in the
+table above may be its work. Treat it exactly as another chat's: fetch it, read it, and merge it before you change a
+file it has changed. It is not reading this chat's turns, so this file is the only place the two sides meet — keep
+writing entries here, and never force-push or rewrite the live branch to get past work you did not recognise.
+
 Each chat pushes to the live branch only when the owner says so. On 2026-12-16 the owner told the Fantasy & CFB
 chat to put its fixes live without waiting for approval.
 
@@ -36,6 +43,24 @@ or merged by the others.
    Then tell the other chats the SHA you pushed.
 
 ## Entries
+
+### 2026-12-20, 07:20 UTC · Main chat (Pick of the Day) · live
+
+- Commit `86cd2dd8`. **Why the site was slow this morning, and the fix.** The owner: "the site is running very slow
+  right now". The 06:20Z heartbeat: load 4.9 on the one processor, `/api/record` answering at a p95 of 70 s,
+  `/api/recommendations` 25 s, and a plain 404 taking 14 s on a live read from here. The cause: the deep refit started
+  at 04:09Z was still running at 06:20Z — 131 minutes on a fifty-minute budget under an hour's ceiling — because the
+  daily chores had stopped at their own time limit and were resting. The hour is enforced by
+  `maintenance.reap_children`, which only runs inside the daily lane; a lane killed at its limit leaves its fitters
+  going and takes the in-memory child list with it, so nothing read the pid files on disk until the lane woke two
+  hours later. The board loop now reads them itself every cycle (`launch._reap_weekly` →
+  `maintenance.reap_weekly`), whatever the lane is doing. Test with two controls.
+- A user sees: pages and the picks they draw answer at their normal speed again once a runaway fitter is cut off on
+  time instead of two hours late.
+- Not fixed here, and the reason the refit runs every night at all: the deep round of 2026-12-09 still owes
+  `nba_count` after 11 days, so `deepfit.behind` gives it a second run every day as well. The NBA's oldest
+  calibration market is still 2026-10-17. That is task #457's ground and is next.
+- Nothing for the owner to run on the box.
 
 ### 2026-12-17, morning UTC · Fantasy & CFB · live
 
