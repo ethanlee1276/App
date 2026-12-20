@@ -1,1 +1,11 @@
-{}
+{
+  "codex/social-login": [
+    "docs/SOCIAL_LOGIN.md",
+    "engine/sociallogin.py",
+    "server.py",
+    "tests/test_social_login.py",
+    "web/css/account.css",
+    "web/js/account.js",
+    "web/privacy.html"
+  ]
+}
