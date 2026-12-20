@@ -7,6 +7,9 @@ import subprocess
 APP = (Path(__file__).resolve().parents[1] / "web/js/app.js").read_text(encoding="utf-8")
 
 
+PRODLINE = (Path(__file__).resolve().parents[1] / "web/js/prodline.js").read_text(encoding="utf-8")
+
+
 def run_js(source):
     if not shutil.which("node"):
         print("SKIP node unavailable")
@@ -61,7 +64,27 @@ def test_no_geometry_reads_at_the_top():
         assert got == [0, ["pinned", "pin-held", "pin-covered"]], got
 
 
+def test_the_record_keeps_its_place_when_the_league_changes():
+    got = run_js("""
+      const window = {}, state = {view: "likely", sport: "nba"};
+      const el = {innerHTML: "Explanation", dataset: {}, remove(){this.removed=true}};
+      const document = {getElementById: () => ({querySelector: () => el})};
+      const loadRecordOnce = async () => ({product_lines:{likely:{nba:{settled:125,win_rate:.6}}}});
+    """ + PRODLINE + """
+      (async () => {
+        await window.prodLineFill("likely");
+        const filled = el.innerHTML.includes("60.0%");
+        state.sport = "mlb";
+        await window.prodLineFill("likely");
+        console.log(JSON.stringify([filled, !!el.removed, el.innerHTML]));
+      })();
+    """)
+    if got is not None:
+        assert got == [True, False, "Explanation"], got
+
+
 if __name__ == "__main__":
     test_a_phone_keeps_only_the_latest_hidden_work()
     test_no_geometry_reads_at_the_top()
-    print("2 tests passed.")
+    test_the_record_keeps_its_place_when_the_league_changes()
+    print("3 tests passed.")

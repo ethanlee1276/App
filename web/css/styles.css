@@ -10115,6 +10115,10 @@ button.ms-read-head { width: 100%; padding: 0; border: 0; background: none; colo
 
 /* Board legends and the glossary (audit V-15). */
 .board-legend { margin: 0 0 12px; color: var(--text-mute); font-size: var(--fs-xs); line-height: var(--lh-snug); }
+/* The league record arrives after the picks. Leave room for its verdict on narrow screens. */
+@media (max-width: 599px) {
+  #view-likely > .prodline { min-height: 4lh; }
+}
 .board-legend b { color: var(--text); }
 .board-legend a { color: var(--brand); font-weight: 700; white-space: nowrap; }
 .gloss { margin: 0; display: grid; gap: 2px; }
