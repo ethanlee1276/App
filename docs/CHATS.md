@@ -39,6 +39,15 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-20 UTC · Codex · phone startup and coordination
+
+- c4a0cd3a keeps hidden tabs queued on phones and draws them on navigation.
+  It skips sticky row measurements before scrolling and reuses the home links.
+  No model, ticket or server setting changes. No manual server steps.
+- All sessions should read [the shared procedure](COORDINATION.md), check
+  branches and run `python3 docs/claims.py list` before editing. The
+  coordination setup and test fixes below ship in this batch.
+
 ### 2026-12-20 UTC · Codex · NBA Cup browser coverage
 
 - 2218d22d selects the Cup tab for the Cup fixture even when the playoff race
