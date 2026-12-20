@@ -118,9 +118,6 @@ def _past_the_hour(d, proc):
     check("its pid file is cleared", not (d / "weekly_deepfit.pid").exists())
 
 
-_in_scratch(_past_the_hour)
-
-
 # 5-6: a fitter inside its hour is left alone.
 def _inside_the_hour(d, proc):
     pf = _pid_file(d, proc.pid, time.time() - 60)
@@ -129,34 +126,38 @@ def _inside_the_hour(d, proc):
     check("and still running", _alive(proc.pid))
 
 
-_in_scratch(_inside_the_hour)
+if __name__ == "__main__":                        # pragma: no cover
+    _in_scratch(_past_the_hour)
 
 
-# 7: the board loop reads the ceiling every cycle, before it kicks the lanes.
-src = inspect.getsource(launch.refresh_forever) if hasattr(launch, "refresh_forever") else ""
-if "_kick_chores()" not in src:
-    for _n, _f in vars(launch).items():
-        if callable(_f) and getattr(_f, "__module__", "") == "launch":
-            try:
-                s = inspect.getsource(_f)
-            except (OSError, TypeError):
-                continue
-            if "_kick_chores()" in s:
-                src = s
-                break
-check("the board loop reads the ceiling beside the lanes",
-      "_reap_weekly()" in src and src.index("_reap_weekly()") < src.index("_kick_chores()"))
+    _in_scratch(_inside_the_hour)
 
-# 8: and it is maintenance.reap_weekly it reads, not the lane's own reaper.
-check("off maintenance.reap_weekly", "reap_weekly" in inspect.getsource(launch._reap_weekly))
 
-# 9: a ceiling that cannot be read is not an outage.
-was = M.reap_weekly
-M.reap_weekly = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no cache dir"))
-try:
-    launch._reap_weekly()
-    check("a ceiling that will not read never raises", True)
-finally:
-    M.reap_weekly = was
+    # 7: the board loop reads the ceiling every cycle, before it kicks the lanes.
+    src = inspect.getsource(launch.refresh_forever) if hasattr(launch, "refresh_forever") else ""
+    if "_kick_chores()" not in src:
+        for _n, _f in vars(launch).items():
+            if callable(_f) and getattr(_f, "__module__", "") == "launch":
+                try:
+                    s = inspect.getsource(_f)
+                except (OSError, TypeError):
+                    continue
+                if "_kick_chores()" in s:
+                    src = s
+                    break
+    check("the board loop reads the ceiling beside the lanes",
+          "_reap_weekly()" in src and src.index("_reap_weekly()") < src.index("_kick_chores()"))
 
-print(f"{len(OK)} tests passed.")
+    # 8: and it is maintenance.reap_weekly it reads, not the lane's own reaper.
+    check("off maintenance.reap_weekly", "reap_weekly" in inspect.getsource(launch._reap_weekly))
+
+    # 9: a ceiling that cannot be read is not an outage.
+    was = M.reap_weekly
+    M.reap_weekly = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no cache dir"))
+    try:
+        launch._reap_weekly()
+        check("a ceiling that will not read never raises", True)
+    finally:
+        M.reap_weekly = was
+
+    print(f"{len(OK)} tests passed.")
