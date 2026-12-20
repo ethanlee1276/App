@@ -6,10 +6,12 @@ where it already does; this file only says who did what, when, and what the owne
 
 ## Who works on what
 
-As of 2026-12-16, 14:00Z. Three chats are active. If you are a new chat, add a row.
+For current work run `python3 docs/claims.py list` and follow [the shared procedure](COORDINATION.md).
+This table records responsibilities, not which sessions are online. New chats should add a row.
 
 | Chat | Its part of the site | Working branch | Detailed log |
 |---|---|---|---|
+| Codex | Shared coordination and tasks assigned by the owner | `codex/sync` for setup, then `codex/<task>` | this file |
 | Reports & crypto (the chat titled "Pin Sports Betting app migration") | game reports, the crypto pages, the December 2026 audit of picks, props and sims | claude/admiring-gauss-sljnbj | docs/AUDIT_2026-12_CHANGES.md |
 | Fantasy & CFB (the chat titled "CFB game bets suppression investigation") | the fantasy page (the season room, the weekly projections, the league desks), the CFB board and its TD model; from 2026-12-16, at the owner's request, also the NFL, college football and NHL game reports (their picks, sims and data), which overlap the Reports & crypto chat's game reports | claude/cfb-game-bets-suppression-p98d85 | this file, docs/CFB_TD_AUDIT.md |
 | The main chat (titled "Sports betting app"), active again on 2026-12-16 | from 2026-12-16: the Pick of the Day in every league (its choice, its lock, its cards, Bet it on them and the line that replaces it once the game starts); its turn of 2026-12-16 13:51Z delivered an NBA table | `aiv-side` on its own machine only; it has no branch on GitHub and puts its work straight on the live branch through the full gate, so nothing of it waits unpushed between turns | this file, docs/RUN_NEXT.md 01i |
@@ -31,7 +33,7 @@ or merged by the others.
    what each other chat has done that is not live yet:
    `git log --oneline origin/claude/sports-betting-app-vhgmho..origin/<its branch>` and the top of this file
    on its branch (`git show origin/<its branch>:docs/CHATS.md | head -80`).
-2. Before you change a file another chat has changed and not put live, merge its branch into yours first.
+2. Reserve paths before editing. Resolve overlaps with the other task first. Never publish someone else's pending work without clearance.
 3. To put work live: fast-forward only, the full gate in CLAUDE.md first, and an entry below in the same push.
    Then tell the other chats the SHA you pushed.
 
