@@ -109,6 +109,9 @@ def test_in_a_browser_it_asks_counts_and_waits():
             seen = "try { localStorage.setItem('qb-seen-intro', '1'); localStorage.setItem('qb.tour', 'done'); localStorage.setItem('qb.a2hs', 'off'); } catch (e) {}"
             ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
                                       service_workers="block")
+            # Some headless profiles deny notifications by default. Exercise
+            # both permission states on this local origin, independent of the host.
+            ctx.grant_permissions(["notifications"], origin=origin)
             page = ctx.new_page()
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)[:200]))
@@ -133,9 +136,16 @@ def test_in_a_browser_it_asks_counts_and_waits():
             got["after_three"] = page.evaluate("pushAskDue()")
             page.evaluate("localStorage.setItem('qb.pushask', '{}'); localStorage.setItem('qb_push', JSON.stringify({endpoint: 'x', topics: ['posted']}))")
             got["when_on"] = page.evaluate("pushAskDue()")
+            page.evaluate("localStorage.removeItem('qb_push')")
+            assert page.evaluate("pushAskDue()"), "the phone is eligible again"
+            ctx.clear_permissions()
+            ctx.grant_permissions([], origin=origin)
+            assert page.evaluate("Notification.permission") == "denied"
+            assert not page.evaluate("pushAskDue()"), "respect a browser refusal"
             got["errors"] = list(errors)
             ctx.close()
             ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+            ctx.grant_permissions(["notifications"], origin=origin)
             page = ctx.new_page()
             page.add_init_script(seen)
             page.goto(origin + "/index.html#recommended", wait_until="load")
