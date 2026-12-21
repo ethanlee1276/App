@@ -1,4 +1,7 @@
 {
+  "claude/admiring-gauss-sljnbj": [
+    "docs/RUN_NEXT.md"
+  ],
   "claude/main-potd-speed": [
     "engine/deepfit.py"
   ],
