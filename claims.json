@@ -4,6 +4,7 @@
   ],
   "claude/main-potd-speed": [
     "engine/deepfit.py",
+    "engine/livecheck.py",
     "tests/test_the_live_check_names_the_stale_market.py"
   ],
   "codex/live-speed": [
