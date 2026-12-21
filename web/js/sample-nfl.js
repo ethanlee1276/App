@@ -9,13 +9,17 @@
   if (location.pathname !== "/sample-nfl.html") {
     for (const host of document.querySelectorAll("#view-signup, #view-paywall")) {
       function showSample() {
-        const anchor = host.querySelector(".wi-go, .welcome-h, .pw-doors");
+        // Use the intro actions and page headings. Account owns its layout classes.
+        const heading = host.querySelector("h1");
+        const plans = host.id === "view-paywall";
+        const anchor = plans ? heading?.closest('[role="region"]')
+          : host.querySelector('[data-intro="next"], [data-intro="done"]') || heading;
         if (!anchor || host.querySelector(".sample-link")) return;
         const link = document.createElement("a");
         link.className = "btn ghost sample-link";
         link.href = "/sample-nfl.html" + query;
         link.textContent = "Read a free sample report.";
-        if (anchor.matches(".pw-doors")) anchor.before(link);
+        if (plans) anchor.before(link);
         else anchor.after(link);
       }
       new MutationObserver(showSample).observe(host, {childList: true});
