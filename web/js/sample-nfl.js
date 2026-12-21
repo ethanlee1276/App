@@ -7,6 +7,8 @@
   }
   const query = tags.toString() ? "?" + tags : "";
   if (location.pathname !== "/sample-nfl.html") {
+    const footer = document.getElementById("sample-report-link");
+    if (footer) footer.search = query;
     for (const host of document.querySelectorAll("#view-signup, #view-paywall")) {
       function showSample() {
         // Use the intro actions and page headings. Account owns its layout classes.
@@ -38,7 +40,7 @@
         document.getElementById("offer").hidden = false;
       }
       if (status.analytics !== true) return;
-      const source = tags.get("utm_source");
+      const source = tags.get("utm_campaign") === "nfl_sample" ? tags.get("utm_source") : null;
       const channel = ["instagram", "newsletter", "partner"].includes(source) ? source : "other";
       function count(e) {
         fetch("/api/event", {method: "POST", keepalive: true, referrerPolicy: "no-referrer",
