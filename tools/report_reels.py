@@ -147,6 +147,8 @@ def main():
         db.row_factory = sqlite3.Row
         db.execute("BEGIN")
         draft = resolve(db, f, rights, dt.datetime.now(dt.timezone.utc))
+        if mode == "fixture":
+            draft["generated_at"] = dt.datetime.now(dt.timezone.utc).isoformat()
     # Store drafts and deduplicate atomically. Never open a supplied ledger as a queue.
     queue = args.queue / (mode + "-reels.sqlite")
     require(not queue.is_symlink() and (not queue.exists() or not queue.samefile(path)))

@@ -56,3 +56,44 @@ identity immediately before rendering and again before posting. Quarantine stale
 and require review on corrections. Never automatically resubmit a duplicate or switch
 to a different queue. Keep Threads and Discord disabled. No publisher, scheduler, clip
 download, video rendering or production feed connector is included.
+
+## Local diagram preview
+
+Only the synthetic sixth-reception storyboard from the CLI test is supported. The
+fixture timestamp is the generation time, independent of the fictional game date.
+Generate it in a private scratch directory from the checkout with these commands.
+
+    review=$(mktemp -d)
+    python3 -c 'import json,runpy; print(json.dumps(runpy.run_path("tests/test_report_reels.py")["run"]()))' > "$review/story.json"
+    python3 tools/render_report_reel.py "$review/story.json" --out "$review" --dry-run
+    python3 tools/render_report_reel.py "$review/story.json" --out "$review"
+
+Dry run validates the exact storyboard, including the provider revision, labels and
+blocked clip field, without any media dependency. After 24 hours regenerate the fixture.
+Rendering needs optional local FFmpeg with drawtext and libx264. The 12-second silent
+720×1280 diagram uses only generated colors, type and shapes. The output is hard-linked
+into place without replacement. Every frame carries a fixture warning. No production
+manifest, external media, footage license or URL is accepted. The file is for review
+only. An exported MP4 cannot technically prevent someone manually uploading a copy.
+
+## Once-configured daily intake (proposed, disabled)
+
+1. Obtain permission for commercial use of the authoritative statistics. Configure
+   an approved provider identity, sport and market allowlist, schedule and roster IDs,
+   game timezone, finality delay and correction window on an authorized host.
+2. Run a separate trusted verifier under an existing scheduler after grading. It must
+   authenticate the source, verify game completeness and final revisions against the
+   official box and latest ledger settlement, and reject uncertain mappings. Preserve
+   the signed source evidence and immutable normalized bytes. Select candidates in
+   stable order independent of result, including losses.
+3. Only after explicit authorization of that verifier, let its separate privileged
+   process atomically refresh the existing digest registry for verified snapshots.
+   Keep licenses separately approved. The CLI continues checking each exact digest
+   and has no authority to approve files. Until configured, manual approvals remain.
+4. Use one persistent, backed-up queue per environment. Reconcile recent revisions
+   before each run. On a correction revoke the old digest, quarantine the draft by
+   topic in the downstream review system and stop reuse. Keep its dedupe reservation.
+   A reviewed supersession process is still required. Never silently replace a draft.
+5. Alert the operator on exceptions only. No daily human file review would be needed
+   for unchanged verified sources after this setup. Production rendering and distribution
+   remain disabled and would need fresh approval and revalidation at each handoff.

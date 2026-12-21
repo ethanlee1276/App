@@ -102,6 +102,29 @@ def test_rights_and_winning_ticket():
         assert run(license={**rights, **bad}) is None
 
 
+def test_fixture_render_dry_run():
+    draft = run()
+    with tempfile.TemporaryDirectory() as temp:
+        path = Path(temp) / "story.json"
+        cmd = [sys.executable, str(ROOT / "tools/render_report_reel.py"), str(path),
+               "--out", temp, "--dry-run"]
+        assert subprocess.run(cmd, capture_output=True).returncode
+        path.write_text(json.dumps(draft))
+        review = json.loads(subprocess.check_output(cmd))
+        movie = Path(review["output"])
+        assert review["publish"] is False and review["environment"] == "fixture"
+        assert not movie.exists()
+        for bad in [dict(environment="production"), dict(publish=True), dict(clip="https://example.invalid"),
+                    dict(generated_at="2020-01-01T00:00:00+00:00"), dict(revision="r1"),
+                    dict(frames=[]), dict(reason="wrong"), dict(ticket_grade="won")]:
+            path.write_text(json.dumps({**draft, **bad}))
+            assert subprocess.run(cmd, capture_output=True).returncode, bad
+        path.write_text(json.dumps(draft))
+        movie.write_bytes(b"original")
+        assert subprocess.run(cmd, capture_output=True).returncode
+        assert movie.read_bytes() == b"original"
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:
