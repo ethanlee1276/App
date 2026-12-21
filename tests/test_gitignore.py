@@ -70,6 +70,10 @@ MUST_IGNORE = (
     "data/base_rates.json",
     "data/cfb_availability.json",
     "data/futures_finals.json",
+    # The crypto page's own store (crypto_build.STATE_DIR), 21 December 2026: the self-update named the folder.
+    "data/crypto/parts.json",
+    "data/crypto/outlook_log.jsonl",
+    "data/crypto/daily/bitcoin.json",
 )
 
 #: …and paths that must stay tracked. An ignore rule wide enough to cover

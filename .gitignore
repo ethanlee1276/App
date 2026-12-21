@@ -208,6 +208,9 @@ data/push/
 data/base_rates.json
 data/cfb_availability.json
 data/futures_finals.json
+# The crypto page's own store (crypto_build.py STATE_DIR): the candles it has read, its parts and its outlook log. The
+# self-update named the folder as untracked and not ignored on 21 December 2026.
+data/crypto/
 
 # A history database the deep refit tests open by the name "unused" when run from the repo root
 /unused
