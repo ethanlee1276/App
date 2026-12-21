@@ -12,6 +12,8 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+21 December (13:30Z, newest): TWO READ-ONLY COMMANDS, 01j, any time. The first prints why adding a wallet address fails for you: every wallet call's answer code from the web server's own log, and the security log's line for each one the explorers failed. The second times one crypto build on the box, which runs every five minutes on the one CPU while the sports builds are already short of it. Neither changes anything. No chat has a shell on the box; only you can run these.
+
 16 December (18:30Z, newest): THE PICK OF THE DAY IS NOW THE LIKELY PICK in every league but the fight card, at your word ("Yeah switch too the likley picks"): each league's first pick on the Most Likely board priced -200 to +120 at FanDuel or DraftKings, its card saying our chance and its tier. Tonight's NBA pick, the Pacers moneyline, was recorded at 18:15Z before the switch reached the box, so it stays tonight (a pick stays once it is made); the NBA's is a Likely pick from tomorrow. The record keeps the new picks under their own grade, "Likely Pick of the Day". `homecheck.py shadow` in 01i ends with the switch's lines. To turn it off without waiting for a push: QB_LIKELY_POTD=off in the site's environment, then a restart (a one-time step that writes; tell the main chat first).
 
 16 December (evening): TWO READ-ONLY COMMANDS, 01i, once the Pick of the Day push is on the box. The first, `potdcheck.py`, says whether each league's Pick of the Day reaches the record now that its lock counts the game's own day (until today it counted UTC dates, so an evening pick took the next day's place and the next day's card pick was never recorded), and ends with how much of the record was written after its game's day. The second, `homecheck.py shadow`, is where the Likely Pick of the Day stands: you approved switching to it on 9 December once 120 of its shadow picks are settled with a win rate above its prices and no fewer units than the Pick of the Day (20-7 with 3 riding on the heartbeat this afternoon). The 01i section below has the detail.
@@ -976,6 +978,37 @@ Or the race check through the catch-up:
 
 ```
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
+```
+
+## 01j. Any time: why a wallet address will not add, and what one crypto build costs the box (read-only)
+
+The first command lists the answer code of every wallet call in the web server's log, newest last. It prints no
+address (the address is posted in the body and never logged), and then the security log's lines for the calls the
+explorers failed.
+What the codes mean:
+- 401: not signed in.
+- 402: signed in, but the account is not a member.
+- 400: the page did not take the address as Bitcoin, Ethereum-style or Solana.
+- 429: too many tries in a minute.
+- 503: the explorers' budget was spent; try again in a minute.
+- 502: the explorer did not answer. The security log line names the chain and the error.
+
+```bash
+sudo sh -c 'cat /var/log/caddy/qellys.log.1 /var/log/caddy/qellys.log 2>/dev/null' | grep '"/api/crypto/wallet' | python3 -c 'import sys,json
+for l in sys.stdin:
+    try: d=json.loads(l)
+    except ValueError: continue
+    print(int(d.get("ts",0)), d.get("status"), (d.get("request") or {}).get("method"))' | tail -20
+sudo -u qellys grep '"crypto_wallet"' /srv/qellys/data/logs/security.jsonl | tail -10
+```
+
+The second times one crypto build and writes nothing to the site (`--check`). It makes one build's usual calls to
+CoinGecko and Coinbase, so run it at most once. In the output, "real" is the wall time, and "user" plus "sys" is the
+CPU it took from the box. The build runs every 300 seconds, so the CPU seconds divided by 300 is the share of the one
+CPU the crypto page keeps using.
+
+```bash
+cd /srv/qellys && time sudo -u qellys python3 crypto_build.py --check | tail -3
 ```
 
 ## 01i. Once the 16 December Pick of the Day push is on the box: is every league's pick reaching the record, and the Likely Pick of the Day

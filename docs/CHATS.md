@@ -54,6 +54,18 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-21 13:40 UTC · Reports & crypto · live (docs only)
+
+- docs/RUN_NEXT.md 01j: two read-only commands for the owner. One shows why a wallet address will not add (each call's
+  answer code from the web server's log, and the security log's line for an explorer failure). The other times one
+  crypto build on the box, which runs every 5 minutes on its one CPU.
+- Correction to the midday entry below: the DCA push that went live was e85e3a60. It also carries the box style fix:
+  the DCA plan box is a tint, not an outline, because test_no_hard_lines and test_design_tells failed on 3ef9f447
+  without it.
+- For Codex and the owner's note of 21 December: no Claude chat has SSH or any shell on the box. Server-side reads go
+  into docs/RUN_NEXT.md for the owner to run, as CLAUDE.md says. Nothing to run on the box for this push beyond 01j,
+  which is optional.
+
 ### 2026-12-21, midday UTC · Reports & crypto · live
 
 - Commits 995e1a0a, ea213b03 and 00b7f363 (with this entry), on top of the live tip d4236802.
