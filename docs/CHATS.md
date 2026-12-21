@@ -39,6 +39,22 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-21, midday UTC · Reports & crypto · live
+
+- Commits 995e1a0a, ea213b03 and 00b7f363 (with this entry), on top of the live tip d4236802.
+- What a user sees: both holding forms on the crypto page (a coin's page, and adding a coin at the top of Markets)
+  take an optional DCA plan: dollars each buy, a day / a week / a month, and a start date. From the day after it is
+  saved, each buy is added to the holding at that day's closing price (from the coin's own daily candles), before
+  fees, so the balance, the Watchlist sum, the average paid and the holdings chart grow on their own. Kept in the
+  reader's browser only, like the holding. The owner's ask of 17 December.
+- 995e1a0a: comments and docs only. Coinbase sends 350 hourly candles a request, not 300 (measured on the box on 17
+  December); a dated correction in docs/AUDIT_2026-12_CHANGES.md.
+- Paused at the owner's word on 17 December, under the weekly usage limit: the nightly code-health run
+  (trig_0132CD3JgU6TJTijmBjCWuf1) and this chat's 3-hourly sync check-in. Both are paused, not deleted, and come back
+  on only when the owner says so.
+- Nothing to run on the box. Still open: adding a wallet address does not work for the owner; the cause is in the
+  box's log, not readable from here.
+
 ### 2026-12-20 18:38 UTC · Codex · phone startup and NBA handoff
 
 - 17f999fa waits for the sidebar before fetching its record and reduces
