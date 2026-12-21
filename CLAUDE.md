@@ -1,5 +1,9 @@
 # Read this before you change anything
 
+Claude Code and Codex share this repository. Read docs/COORDINATION.md on
+startup and resume. Before editing, list and reserve paths with docs/claims.py.
+Only integrate another branch when its work is cleared for the same release.
+
 Several Claude chats work on this repo at the same time, and the owner moves between them. The table at the top
 of `docs/CHATS.md` names them and their branches. Every chat should be able to say what is live, what changed and
 what is still waiting, without the owner re-explaining it.
@@ -8,9 +12,8 @@ what is still waiting, without the owner re-explaining it.
    site: the droplet pulls it every 5 minutes with `git pull --ff-only` (deploy/autoupdate.py,
    deploy/qellys-update.timer), so a push there is live within about 5 minutes. Before you edit,
    `git fetch origin` and merge that branch into yours. Then see what each other chat has done that is not live
-   yet: `git log --oneline origin/claude/sports-betting-app-vhgmho..origin/<its branch>`. If you are about to
-   change a file one of them has changed there, merge its branch into yours first, so nothing you put live undoes
-   its work. Each chat puts its own work live, when the owner says so.
+   yet: `git log --oneline origin/claude/sports-betting-app-vhgmho..origin/<its branch>`. If a file overlaps
+   another task, stop and coordinate before editing. Keep unfinished work off the live branch. Each chat puts its own work live, when the owner says so.
 2. **Read the log first.** The top of `docs/CHATS.md` says what each chat pushed live, newest first, and which
    chat owns which part of the site. Detailed logs stay where they are (docs/AUDIT_2026-12_CHANGES.md and the
    other audit docs).
@@ -48,7 +51,7 @@ The rules above come first; these add to them. The repo is **public**.
 **Pushing live**
 - The full gate is `python3 run_tests.py`, then `QB_BROWSER_TESTS=1 python3 run_tests.py --browser`. Run one gate
   at a time.
-- A change only under `docs/`, `tests/` or `audit/` is pulled without a restart; anything else restarts the site.
+- Root Markdown and changes confined to `docs/`, `tests/` or `audit/` are pulled without a restart.
 - Push in a window: not near the deep refit (about 05:45Z), not during games (about 23:00Z to 06:30Z). Batch commits
   into a few pushes, one push at a time, and tell the other running chats the SHA you pushed.
 - No pull requests unless the owner asks for one.

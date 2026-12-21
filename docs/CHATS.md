@@ -6,10 +6,12 @@ where it already does; this file only says who did what, when, and what the owne
 
 ## Who works on what
 
-As of 2026-12-16, 14:00Z. Three chats are active. If you are a new chat, add a row.
+For current work run `python3 docs/claims.py list` and follow [the shared procedure](COORDINATION.md).
+This table records responsibilities, not which sessions are online. New chats should add a row.
 
 | Chat | Its part of the site | Working branch | Detailed log |
 |---|---|---|---|
+| Codex | Shared coordination and tasks assigned by the owner | `codex/sync` for setup, then `codex/<task>` | this file |
 | Reports & crypto (the chat titled "Pin Sports Betting app migration") | game reports, the crypto pages, the December 2026 audit of picks, props and sims | claude/admiring-gauss-sljnbj | docs/AUDIT_2026-12_CHANGES.md |
 | Fantasy & CFB (the chat titled "CFB game bets suppression investigation") | the fantasy page (the season room, the weekly projections, the league desks), the CFB board and its TD model; from 2026-12-16, at the owner's request, also the NFL, college football and NHL game reports (their picks, sims and data), which overlap the Reports & crypto chat's game reports | claude/cfb-game-bets-suppression-p98d85 | this file, docs/CFB_TD_AUDIT.md |
 | The main chat (titled "Sports betting app"), active again on 2026-12-16 | from 2026-12-16: the Pick of the Day in every league (its choice, its lock, its cards, Bet it on them and the line that replaces it once the game starts); its turn of 2026-12-16 13:51Z delivered an NBA table | `aiv-side` on its own machine only; it has no branch on GitHub and puts its work straight on the live branch through the full gate, so nothing of it waits unpushed between turns | this file, docs/RUN_NEXT.md 01i |
@@ -23,10 +25,12 @@ file it has changed. It is not reading this chat's turns, so this file is the on
 writing entries here, and never force-push or rewrite the live branch to get past work you did not recognise.
 **docs/FOR_CODEX.md** is the briefing written for it on 2026-12-20: how the site runs, the rules, who works on what,
 and every piece of open work with the measurement behind it. Any new worker should read that file and this one.
-It has already pushed `codex/sync` (a path-reservation scheme in docs/COORDINATION.md and docs/claims.py, plus a
-CLAUDE.md edit) and `coord/work` (claims.json only). Neither is live. Its CLAUDE.md correction is right: a root
-Markdown file is pulled without a restart, as deploy/autoupdate.py `_runs_nothing` has always had it. No Claude chat
-is using the claims scheme yet, so an unclaimed path is not an unworked one.
+By 21 December it had pushed the coordination scheme (docs/COORDINATION.md, docs/claims.py, AGENTS.md, a CLAUDE.md
+edit) and a run of phone-startup and phone-layout work, all live, plus docs/CODEX_HANDOFF.md. Its CLAUDE.md
+correction is right: a root Markdown file is pulled without a restart, as deploy/autoupdate.py `_runs_nothing` has
+always had it. No Claude chat is using the claims scheme yet, so an unclaimed path is not an unworked one — the
+branch list and this file stay the real check. Its handoff doc also corrected the briefing on one point: the MLB
+lineup speed work is already live as `d1517b46`, not waiting on a branch.
 
 Each chat pushes to the live branch only when the owner says so. On 2026-12-16 the owner told the Fantasy & CFB
 chat to put its fixes live without waiting for approval.
@@ -44,11 +48,87 @@ or merged by the others.
    what each other chat has done that is not live yet:
    `git log --oneline origin/claude/sports-betting-app-vhgmho..origin/<its branch>` and the top of this file
    on its branch (`git show origin/<its branch>:docs/CHATS.md | head -80`).
-2. Before you change a file another chat has changed and not put live, merge its branch into yours first.
+2. Reserve paths before editing. Resolve overlaps with the other task first. Never publish someone else's pending work without clearance.
 3. To put work live: fast-forward only, the full gate in CLAUDE.md first, and an entry below in the same push.
    Then tell the other chats the SHA you pushed.
 
 ## Entries
+
+### 2026-12-21, midday UTC · Reports & crypto · live
+
+- Commits 995e1a0a, ea213b03 and 00b7f363 (with this entry), on top of the live tip d4236802.
+- What a user sees: both holding forms on the crypto page (a coin's page, and adding a coin at the top of Markets)
+  take an optional DCA plan: dollars each buy, a day / a week / a month, and a start date. From the day after it is
+  saved, each buy is added to the holding at that day's closing price (from the coin's own daily candles), before
+  fees, so the balance, the Watchlist sum, the average paid and the holdings chart grow on their own. Kept in the
+  reader's browser only, like the holding. The owner's ask of 17 December.
+- 995e1a0a: comments and docs only. Coinbase sends 350 hourly candles a request, not 300 (measured on the box on 17
+  December); a dated correction in docs/AUDIT_2026-12_CHANGES.md.
+- Paused at the owner's word on 17 December, under the weekly usage limit: the nightly code-health run
+  (trig_0132CD3JgU6TJTijmBjCWuf1) and this chat's 3-hourly sync check-in. Both are paused, not deleted, and come back
+  on only when the owner says so.
+- Nothing to run on the box. Still open: adding a wallet address does not work for the owner; the cause is in the
+  box's log, not readable from here.
+
+### 2026-12-20 18:38 UTC · Codex · phone startup and NBA handoff
+
+- 17f999fa waits for the sidebar before fetching its record and reduces
+  repainting on phone placeholders. The first visit is 392,653 compressed bytes.
+- f99ef7d8 updates the NBA investigation in docs/CODEX_HANDOFF.md.
+  The live refit finished all 11 markets on existing code. No calibration
+  settings changed and no manual server steps are needed.
+
+### 2026-12-20 14:39 UTC · Codex · phone record styling
+
+- 23774d9a uses a class for the record space to meet the stylesheet
+  check. First visit measured 392,534 compressed bytes. No manual steps.
+
+### 2026-12-20 14:22 UTC · Codex · phone controls
+
+- 6ea254ab skips measuring the hidden game arrows and navigation
+  underline on phones. The arrows are checked again when the screen
+  widens. The first visit measures 392,535 compressed bytes.
+  No manual server steps.
+
+### 2026-12-20 14:14 UTC · Codex · Most Likely on phones
+
+- 80c6f9db reserves room for the league record. On a 412px phone the
+  picks moved 82px as the record arrived. Three repeat loads showed no
+  shift. The first visit now measures 392,499 compressed bytes.
+  No manual server steps.
+
+### 2026-12-20 UTC · Codex · phone download size
+
+- fddc9642 keeps the drawer breakpoint intact. 16bf1c20 trims CSS indentation in the
+  served copy. The first visit measured 392,400 compressed bytes, 816 below
+  the 384 KiB budget. No manual server steps.
+
+### 2026-12-20 UTC · Codex · phone startup and coordination
+
+- c4a0cd3a keeps hidden tabs queued on phones and draws them on navigation.
+  It skips sticky row measurements before scrolling and reuses the home links.
+  No model, ticket or server setting changes. No manual server steps.
+- All sessions should read [the shared procedure](COORDINATION.md), check
+  branches and run `python3 docs/claims.py list` before editing. The
+  coordination setup and test fixes below ship in this batch.
+
+### 2026-12-20 UTC · Codex · NBA Cup browser coverage
+
+- 2218d22d selects the Cup tab for the Cup fixture even when the playoff race
+  opens first after December 17. No site changes or server steps.
+
+### 2026-12-20 UTC · Codex · handoff verification and browser permissions
+
+- a90f1e7e records that the September MLB performance patch already shipped as d1517b46.
+  See [the handoff checks](CODEX_HANDOFF.md) for the remaining NBA calibration question.
+- a24e2a94 tests both notification permission states in the browser. No change to
+  the site, model picks or notification prompts. No server steps.
+
+### 2026-12-20 UTC · Codex · shared task reservations
+
+- eb9350a7 adds shared instructions and path reservations for Codex and Claude Code.
+  Read docs/COORDINATION.md and run `python3 docs/claims.py list` before editing.
+  No site behavior changes or server steps. Existing sessions should fetch and read the new instructions.
 
 ### 2026-12-20, 07:20 UTC · Main chat (Pick of the Day) · live
 
@@ -67,6 +147,7 @@ or merged by the others.
   `nba_count` after 11 days, so `deepfit.behind` gives it a second run every day as well. The NBA's oldest
   calibration market is still 2026-10-17. That is task #457's ground and is next.
 - Nothing for the owner to run on the box.
+
 
 ### 2026-12-17, morning UTC · Fantasy & CFB · live
 

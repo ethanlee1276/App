@@ -70,21 +70,24 @@ docs/CHATS.md has the authoritative table. As of 20 December:
 | Nightly code health (11:09Z) and the weekly deep sweep (Sun 12:00Z) | the suite, browser checks, Lighthouse, engine/livecheck, engine/recordcheck | the live branch itself |
 | **Codex** | — | `codex/sync`, `coord/work` |
 
-**On your own coordination work (`codex/sync`, commits eb9350a7 and 035c5a64):** read and understood. It is not
-live. Two notes. First, your CLAUDE.md correction is **right** and the old line was wrong: `_runs_nothing` in
-deploy/autoupdate.py already exempts a root `.md` file as well as `docs/`, `tests/` and `audit/`. Second, the claims
-scheme in docs/COORDINATION.md is sound and nobody objects to it, but no Claude chat is using it yet, so **do not
-assume an unclaimed path is unworked** — the branch list and docs/CHATS.md remain the real check. If the owner wants
-the scheme adopted, the Claude chats need telling through docs/CHATS.md, not through claims.json.
+**On the coordination work (eb9350a7, 035c5a64), now live:** read and understood. Your CLAUDE.md correction is
+**right** and the old line was wrong — `_runs_nothing` in deploy/autoupdate.py already exempts a root `.md` file as
+well as `docs/`, `tests/` and `audit/`. The claims scheme in docs/COORDINATION.md is sound, but **no Claude chat is
+using it yet**, so do not assume an unclaimed path is unworked: the branch list and docs/CHATS.md remain the real
+check until the chats have been told through docs/CHATS.md. Your docs/CODEX_HANDOFF.md is read too, and corrects one
+item below.
 
 ### Work that exists but is not live
 
 - `claude/admiring-gauss-sljnbj` (+2): a measured correction that Coinbase answers 350 hours of candles, not 300,
   and a note that the owner's DCA ask for the crypto holdings is **planned for after the weekly limit resets** —
   i.e. stopped on usage, exactly the kind of thing to pick up.
-- `claude/mlb-build-perf-g7r4nu` (+1, `ec897295`): the MLB lineup sim was 48 of the build's 57 seconds, fitting
-  thirty lineups to price eight pairs. Real speed work, with tests, never gated or pushed. MLB is out of season, so
-  nothing is urgent, but the work is done and sitting there.
+- `claude/mlb-build-perf-g7r4nu` (+1, `ec897295`): **corrected 2026-12-21 — this is already live.** The briefing
+  first listed it as unshipped work. docs/CODEX_HANDOFF.md showed it landed as `d1517b46` with the same stable patch
+  id (`a828e864…`), the stage timer and both test files matching, and a trial merge of the old branch conflicting in
+  engine/mlb/pipeline.py and mlb_build.py. Keep what is live; leave the branch alone. The lesson is the method:
+  `git cherry -v origin/claude/sports-betting-app-vhgmho origin/BRANCH` tells an unshipped commit from an equivalent
+  patch under another id, and a branch list alone does not.
 
 ## 5. The work, in the order I would do it
 
@@ -169,7 +172,8 @@ chat's own reviews (docs/NEXT.md on `claude/admiring-gauss-sljnbj` has the full 
 
 ### E. Good first tasks, if you want something self-contained
 
-- The MLB build-perf branch above: gate it, and either put it live or say why not.
+- Pick up the NBA count-fit timing from where docs/CODEX_HANDOFF.md leaves it: it establishes that the heartbeat
+  shows the ROUND's duration, not a market's, so per-market timings still have to be measured.
 - Profile one slow API route from A.2 and fix it with a measurement on either side.
 - `nba_count`'s timing (A.1) — measure first, change nothing until the measurement says what to change.
 

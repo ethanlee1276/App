@@ -311,7 +311,19 @@ try {
         probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;"
           + "padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)";
         document.body.appendChild(probe);
+        // Read the insets after layout, including when a fold changes them
+        // without resizing the viewport. Padding changes the border box.
+        if (typeof ResizeObserver === "function") {
+          try {
+            new ResizeObserver(measure).observe(probe, { box: "border-box" });
+            return;
+          } catch (e) { /* older browsers can still measure on resize */ }
+        }
       }
+      // Rotating can move a strip to the other side with no size change.
+      measure();
+    }
+    function measure() {
       var cs = getComputedStyle(probe);
       var l = parseFloat(cs.paddingLeft) || 0, r = parseFloat(cs.paddingRight) || 0;
       var side = r >= 60 && l <= 16 ? "right" : l >= 60 && r <= 16 ? "left" : "";

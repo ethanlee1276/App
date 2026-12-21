@@ -8,8 +8,8 @@
   Coinbase Exchange (api.exchange.coinbase.com): daily candles — open, high, low, close and volume — for every coin
     it lists against the dollar, up to 300 a request, no key. A coin Coinbase does not list takes CoinGecko's daily
     closes instead, and its chart is a line, not candles: we never invent an open, a high or a low. The same coins'
-    hourly candles (the last 300 hours, one request) draw the chart's day and week; a coin Coinbase does not list
-    keeps CoinGecko's hourly line there.
+    hourly candles (the latest 350 hours, one request that names no range) draw the chart's day and week; a coin
+    Coinbase does not list keeps CoinGecko's hourly line there.
   CoinPaprika (api.coinpaprika.com): the list again, for when CoinGecko turns the box away.
   Alternative.me: the Crypto Fear & Greed Index, 0-100, one value a day.
 
@@ -117,7 +117,8 @@ def fetch_cb_daily(product: str, start: int | None = None, end: int | None = Non
 
 
 def fetch_cb_hourly(product: str):
-    """Coinbase's hourly candles for one product: the latest 300 hours, the hour still running among them."""
+    """Coinbase's hourly candles for one product: the latest 350 hours, the hour still running among them (the first
+    answers on the box, 17 December 2026: 350 hours each; a range asked for is held to CB_MAX)."""
     if not PRODUCT_RE.fullmatch(product or ""):
         raise DataUnavailable(f"not a Coinbase dollar product: {product!r}")
     # ttl 0 and no stale copy, as the daily candles: the builder keeps its own store and decides when a coin is due.

@@ -95,6 +95,11 @@ def _css_tokens(css: str) -> list:
     return [t for t in toks if not t.startswith("/*")]
 
 
+def test_css_indentation_preserves_strings_and_descendants():
+    css = 'a\n    .child {\n\tcontent: "first\\\n    second";\n  }'
+    assert shrink.trimmed("css/styles.css", css) == 'a\n.child {\ncontent: "first\\\n    second";\n}'
+
+
 def test_the_stylesheet_keeps_every_token():
     src = (ROOT / "web" / "css" / "styles.css").read_text(encoding="utf-8")
     out = shrink.trimmed("css/styles.css", src)

@@ -222,10 +222,12 @@ def test_the_newest_answer_wins_a_market_changed_starts_afresh_and_a_stale_store
 
 
 def test_a_coin_away_longer_than_the_answer_reaches_starts_afresh_with_no_hole():
-    """The store kept its hours through an absence longer than the answer's 300 (the coin off the list, set aside to
-    CoinGecko, or refused that long), so the new answer sat beside hours from before it: away 360 hours, 443 rows with
-    a 61-hour hole, which the chart drew side by side and the 200-hour average reached across (the review, 17 December
-    2026). Such a store starts afresh; an absence the answer covers leaves no hole to begin with, and merges."""
+    """The store kept its hours through an absence longer than the answer reaches back (the coin off the list, set
+    aside to CoinGecko, or refused that long), so the new answer sat beside hours from before it: away 360 hours with
+    an answer of 300, 443 rows with a 61-hour hole, which the chart drew side by side and the 200-hour average reached
+    across (the review, 17 December 2026). Such a store starts afresh; an absence the answer covers leaves no hole to
+    begin with, and merges. The answer here is 300 hours; Coinbase's own is 350 (the next test), and the rule is the
+    answer's own first hour, whatever its length."""
     import crypto_build as B
     coin = [_coin("bitcoin", "BTC", 100.0 + 0.5 * 299, 1)]
     state = {"candles": {"bitcoin": {"source": "coinbase", "product": "BTC-USD"}}}
@@ -251,6 +253,28 @@ def test_a_coin_away_longer_than_the_answer_reaches_starts_afresh_with_no_hole()
         # Away 250 hours, inside the answer's reach: the hours before the absence are kept, and none is missing.
         again = ask(204 + 360 + 250)
         assert len(again) == B.KEEP_HOURS and widest(again) == 1, (len(again), widest(again))
+
+
+def test_coinbases_whole_answer_of_350_hours_is_kept_and_shipped():
+    """Coinbase answers 350 hours to the request that names no range, not 300: the first answers on the box, 17
+    December 2026, Bitcoin's, Ethereum's and Solana's, 350 hours each (300, CB_MAX, is its most for a range asked for).
+    The store keeps the whole answer and the coin's file ships it, so a first answer holds the week's 168 candles and
+    182 of the 199 before them: the 200-hour average spans the week 17 hours later. Then each new hour is added."""
+    import crypto_build as B
+    coin = [_coin("bitcoin", "BTC", 100.0 + 0.5 * 349, 1)]
+    state = {"candles": {"bitcoin": {"source": "coinbase", "product": "BTC-USD"}}}
+    with tempfile.TemporaryDirectory() as d, _Dirs(B, Path(d)):
+        first = B.refresh_hourly(coin, state, {}, NOW, lambda product: _cb_answer(_hours(350)))["bitcoin"]
+        assert len(first["rows"]) == 350, len(first["rows"])
+        assert first["rows"][0][0] == NOW - NOW % HOUR - 349 * HOUR
+        shipped = B.coin_file({"id": "bitcoin", "sym": "BTC", "name": "Bitcoin"}, None, NOW, hourly=first)["hourly"]
+        assert len(shipped) == 350 and shipped[0][0] == first["rows"][0][0], len(shipped)
+        # An hour on, the next answer (350 again, an hour later) adds its hour to the store: 351.
+        later = NOW + B.HOURLY_EVERY_S * 2
+        coin[0]["price"] = 100.0 + 0.5 * 350
+        nxt = B.refresh_hourly(coin, state, {}, later,
+                               lambda product: _cb_answer(_hours(351, end=later)[1:]))["bitcoin"]
+        assert len(nxt["rows"]) == 351 and nxt["rows"][0][0] == first["rows"][0][0], len(nxt["rows"])
 
 
 def test_one_build_ships_a_coinbase_coins_hours_and_none_for_a_coingecko_coin():

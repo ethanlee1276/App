@@ -352,12 +352,167 @@ function cxHoldings() {
   } catch (e) { return {}; }
 }
 
-function cxSetHolding(id, amt, cost) {
-  const h = cxHoldings();
-  if (amt > 0 && Number.isFinite(amt)) h[id] = { amt, cost: cost > 0 && Number.isFinite(cost) ? cost : null };
-  else Reflect.deleteProperty(h, id);
+/* Save a holding. `dca` is the plan to keep ({usd, every, start}), null for none, or left out to keep the one saved.
+   The amount typed is what the reader holds now: buys are added only after the day it was saved (`since`). Saved again
+   with the amount unchanged (a plan edited, say), the buys added so far are folded into it first, so a new plan never
+   reprices the old buys; an amount changed is the reader's own new count, buys included. */
+function cxSetHolding(id, amt, cost, dca) {
+  const h = cxHoldings(), old = h[id];
+  if (amt > 0 && Number.isFinite(amt)) {
+    let a = amt, k = cost > 0 && Number.isFinite(cost) ? cost : null;
+    if (old && old.dca && Number(old.amt) === a && (k == null ? !(Number(old.cost) > 0) : Number(old.cost) === k)) {
+      const eff = cxHeldNow({ [id]: old })[id];
+      if (eff) { a = eff.amt; k = eff.cost; }
+    }
+    const next = { amt: a, cost: k };
+    const plan = dca === undefined ? old && old.dca : dca;
+    const p = cxDcaPlan(plan);
+    if (p) next.dca = Object.assign(p, { since: cxUtcDay(Date.now() / 1000) });
+    h[id] = next;
+  } else Reflect.deleteProperty(h, id);
   try { localStorage.setItem(CX_HOLD_KEY, JSON.stringify(h)); CX.mem.hold = null; } catch (e) { CX.mem.hold = h; }
   return h;
+}
+
+/* DCA ON A HOLDING (the owner, 17 December 2026: "if I'm DCAing, obviously I'm adding more every day ... it'll add to
+   their value every day on their account, so they can track that as well instead of having to update their own
+   balance every single day"). A plan is a dollar amount, how often (a day, a week, a month) and the day it started.
+   Each buy is worked out, never guessed: its dollars over that day's close from the coin's own daily candles (the day
+   still running: the list's price now; a day with no candle: the next day's close). Fees are not known here, so the
+   coins are before fees, and the page says so. Kept with the holding, in this browser only. */
+const CX_DCA_STEP = { day: "a day", week: "a week", month: "a month" };
+const CX_DCA_MAX = 4000;                 // buys worked out at most: a daily plan of eleven years
+
+function cxUtcDay(t) { return Math.floor(Number(t) / 86400) * 86400; }
+
+/* A plan as saved, or null: a positive amount, a known step, a start day (UTC midnight). */
+function cxDcaPlan(p) {
+  const usd = Number(p && p.usd), start = Number(p && p.start);
+  if (!(usd > 0 && Number.isFinite(usd)) || !CX_DCA_STEP[p.every] || !(start > 0)) return null;
+  const out = { usd, every: p.every, start: cxUtcDay(start) };
+  if (Number(p.since) > 0) out.since = cxUtcDay(p.since);
+  return out;
+}
+
+/* The plan's buy days from its start up to `now`'s day (pure): every day, every seventh day, or the start's day of the
+   month (the month's last day where it is shorter: a plan started on the 31st buys on 28 or 29 February). */
+function cxDcaDays(plan, now) {
+  const p = cxDcaPlan(plan), out = [];
+  if (!p) return out;
+  const today = cxUtcDay(now);
+  if (p.every === "month") {
+    const s = new Date(p.start * 1000), dom = s.getUTCDate();
+    for (let k = 0; out.length < CX_DCA_MAX; k += 1) {
+      const y = s.getUTCFullYear(), m = s.getUTCMonth() + k;
+      const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      const t = Date.UTC(y, m, Math.min(dom, last)) / 1000;
+      if (t > today) break;
+      out.push(t);
+    }
+    return out;
+  }
+  const step = p.every === "week" ? 7 * 86400 : 86400;
+  for (let t = p.start; t <= today && out.length < CX_DCA_MAX; t += step) out.push(t);
+  return out;
+}
+
+/* Each buy of the plan up to `now` (pure): [day, coins, dollars, priced] — `priced` is "close" (that day's close),
+   "next" (no candle that day: the next one's), or "now" (today, or no candle since: the list's price). `daily` is
+   the coin file's daily rows ([t, o, h, l, c, v], t a UTC midnight). */
+function cxDcaBuys(plan, daily, priceNow, now) {
+  const p = cxDcaPlan(plan);
+  if (!p) return [];
+  const rows = (Array.isArray(daily) ? daily : []).filter((r) => r && Number(r[4]) > 0).map((r) => [cxUtcDay(r[0]), Number(r[4])])
+    .sort((a, b) => a[0] - b[0]);
+  const today = cxUtcDay(now), out = [];
+  let i = 0;
+  for (const d of cxDcaDays(p, now)) {
+    while (i < rows.length && rows[i][0] < d) i += 1;
+    let price = null, how = "now";
+    if (d < today && i < rows.length && rows[i][0] < today) { price = rows[i][1]; how = rows[i][0] === d ? "close" : "next"; }
+    if (price == null) price = Number(priceNow) > 0 ? Number(priceNow) : null;
+    if (price == null) continue;                                       // nothing to price it with: not counted
+    out.push([d, p.usd / price, p.usd, how]);
+  }
+  return out;
+}
+
+/* The holdings as they stand now (pure): each one with a plan gets its buys since it was saved added to the amount
+   typed, and the average paid moves with them where one was given. `buys` keeps every buy since the plan's start —
+   the ones before `since` are in the amount typed already — for the chart, which takes each back off before its day.
+   `files` is the coin files by id (their daily closes); a coin whose file has not come prices its buys at the list's
+   price for now (`est`), until it does. */
+function cxHeld(holdings, coins, files, now) {
+  const by = new Map((coins || []).map((c) => [c.id, c]));
+  const out = {};
+  for (const [id, h] of Object.entries(holdings || {})) {
+    const amt = Number(h && h.amt);
+    if (!(amt > 0)) continue;
+    const plan = cxDcaPlan(h.dca);
+    if (!plan) { out[id] = Object.assign({}, h); continue; }
+    const doc = files && files[id], daily = doc && doc.daily;
+    const c = by.get(id);
+    const buys = cxDcaBuys(plan, daily, c && c.price, now);
+    const since = Number(plan.since) || 0;
+    const added = buys.filter((b) => b[0] > since);
+    const coinsAdded = added.reduce((s2, b) => s2 + b[1], 0), usdAdded = added.reduce((s2, b) => s2 + b[2], 0);
+    const total = amt + coinsAdded;
+    const cost = Number(h.cost) > 0 ? (amt * Number(h.cost) + usdAdded) / total : null;
+    out[id] = Object.assign({}, h, { amt: total, typed: amt, cost, buys: buys.map((b) => [b[0], b[1]]),
+      dcaAdded: { n: added.length, coins: coinsAdded, usd: usdAdded, est: !(Array.isArray(daily) && daily.length) && added.length > 0 } });
+  }
+  return out;
+}
+
+/* cxHeld on this page's list and the coin files it has. */
+function cxHeldNow(holdings) {
+  const files = {};
+  for (const [id, f] of Object.entries(CX.file || {})) files[id] = f && f.doc;
+  return cxHeld(holdings || cxHoldings(), (CX.board || {}).coins, files, Date.now() / 1000);
+}
+
+/* The amount a line held at moment `t` (pure): what it holds now, less each buy made after `t`. */
+function cxAmtAt(l, t) {
+  let a = l.amt;
+  for (const b of l.buys || []) if (b[0] > t) a -= b[1];
+  return a > 0 ? a : 0;
+}
+
+/* The plan's fields, for both holding forms: blank dollars is no plan. `v` is what to fill in. */
+function cxDcaFieldsHTML(v, sym) {
+  const every = CX_DCA_STEP[v.every] ? v.every : "day";
+  return `<fieldset class="cx-dca-plan"><legend>Buying regularly (DCA)? Optional</legend>
+    <label><span>Dollars each buy</span><input type="number" inputmode="decimal" step="any" min="0" name="dca_usd" value="${escapeAttr(String(v.usd || ""))}" placeholder="0"></label>
+    <label><span>How often</span><select name="dca_every">${Object.entries(CX_DCA_STEP).map(([k, t]) => `<option value="${k}"${k === every ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+    <label><span>Started on</span><input type="date" name="dca_start" value="${escapeAttr(v.start || "")}"></label>
+    <p class="cx-note">Each buy is added to your ${cxEsc(sym || "")} at that day’s closing price, before fees, from the day after you save. Leave the dollars empty for none.</p>
+  </fieldset>`;
+}
+
+/* A date box's value (YYYY-MM-DD) as a UTC midnight, or null; and back. */
+function cxDayOf(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ""));
+  if (!m) return null;
+  const t = Date.UTC(+m[1], +m[2] - 1, +m[3]) / 1000;
+  return Number.isFinite(t) ? t : null;
+}
+function cxDayStr(t) { return Number(t) > 0 ? new Date(cxUtcDay(t) * 1000).toISOString().slice(0, 10) : ""; }
+
+/* The plan a form says: its dollars, step and start (today where no start is given), or null. */
+function cxDcaFromForm(f) {
+  const usd = parseFloat(f.dca_usd && f.dca_usd.value);
+  if (!(usd > 0 && Number.isFinite(usd))) return null;
+  return cxDcaPlan({ usd, every: f.dca_every && f.dca_every.value, start: cxDayOf(f.dca_start && f.dca_start.value) || cxUtcDay(Date.now() / 1000) });
+}
+
+/* What the plan has added, in a sentence, or "". */
+function cxDcaSaidHTML(e, sym) {
+  const p = e && cxDcaPlan(e.dca);
+  if (!p) return "";
+  const a = e.dcaAdded || { n: 0, coins: 0, usd: 0 };
+  const plan = `${cxMoney(p.usd)} ${CX_DCA_STEP[p.every]} since ${cxEsc(new Date(p.start * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }))}`;
+  if (!a.n) return `DCA: ${plan}. No buy added yet: the first comes the day after you saved.`;
+  return `DCA: ${plan}. ${a.n} buy${a.n === 1 ? "" : "s"} added since you saved: +${a.coins.toLocaleString("en-US", { maximumFractionDigits: 8 })} ${cxEsc(sym || "")} for ${cxMoney(a.usd)}${a.est ? " (priced at today’s price until the coin’s daily closes load)" : ""}, before fees.`;
 }
 
 /* The holdings added up at today's prices (pure): each line's value and share, the day's move in dollars, and what
@@ -392,7 +547,7 @@ function cxMoney(v) {
 }
 
 function cxPortfolioHTML(d) {
-  const p = cxPortfolio(cxHoldings(), d.coins);
+  const p = cxPortfolio(cxHeldNow(), d.coins);
   if (!p.lines.length) return "";
   // A gain or loss is only claimed on what was paid: say so when some coins were saved without a price.
   const unpaid = p.cost != null && p.lines.some((l) => l.cost == null);
@@ -415,13 +570,18 @@ function cxPortfolioHTML(d) {
 function cxHoldingHTML(c) {
   if (!(c.price > 0)) return "";
   const h = cxHoldings()[c.id];
-  const worth = h ? h.amt * c.price : null;
+  const e = h ? cxHeldNow({ [c.id]: h })[c.id] : null;          // with the plan's buys added
+  const worth = e ? e.amt * c.price : null;
+  const plan = h && cxDcaPlan(h.dca);
+  const said = cxDcaSaidHTML(e, c.sym);
   return `<form class="cx-hold-form" data-cx-hold-form novalidate>
     <h3 class="cx-h3">Your holding <span class="cx-asof">this device only</span></h3>
     <label><span>Amount of ${cxEsc(c.sym)}</span><input type="number" inputmode="decimal" step="any" min="0" name="amt" value="${h ? h.amt : ""}"></label>
     <label><span>Average price paid ($)</span><input type="number" inputmode="decimal" step="any" min="0" name="cost" value="${h && h.cost ? h.cost : ""}"></label>
+    ${cxDcaFieldsHTML(plan ? { usd: plan.usd, every: plan.every, start: cxDayStr(plan.start) } : {}, c.sym)}
     <div class="cx-hold-act"><button type="submit" class="cx-rng on">Save</button>${h ? `<button type="button" class="cx-rng" data-cx-hold-clear>Remove</button>` : ""}</div>
-    ${worth != null ? `<p class="cx-note">Worth ${cxMoney(worth)} now${h.cost ? `; ${worth - h.amt * h.cost >= 0 ? "up" : "down"} ${cxMoney(Math.abs(worth - h.amt * h.cost))} on what you paid` : ""}.</p>` : ""}
+    ${worth != null ? `<p class="cx-note">${e.dcaAdded ? `${e.amt.toLocaleString("en-US", { maximumFractionDigits: 8 })} ${cxEsc(c.sym)} with your DCA buys, worth` : "Worth"} ${cxMoney(worth)} now${e.cost ? `; ${worth - e.amt * e.cost >= 0 ? "up" : "down"} ${cxMoney(Math.abs(worth - e.amt * e.cost))} on what you paid` : ""}.</p>` : ""}
+    ${said ? `<p class="cx-note" data-cx-dca-said>${said}</p>` : ""}
   </form>`;
 }
 
@@ -775,13 +935,16 @@ function cxHomeReads() {
    home screen into crypto and cash. The day's move is the list's 24-hour change on each line. */
 function cxHomeCoins(holdings, reads, coins) {
   const by = new Map((coins || []).map((c) => [c.id, c]));
-  const amt = new Map(), inWal = new Map();
+  const amt = new Map(), inWal = new Map(), buys = new Map();
   const add = (id, a, wal) => {
     if (!(by.has(id) && a > 0 && Number.isFinite(a))) return;
     amt.set(id, (amt.get(id) || 0) + a);
     if (wal) inWal.set(id, (inWal.get(id) || 0) + a);
   };
-  for (const [id, h] of Object.entries(holdings || {})) add(id, Number(h && h.amt), false);
+  for (const [id, h] of Object.entries(holdings || {})) {
+    add(id, Number(h && h.amt), false);
+    if (h && Array.isArray(h.buys) && h.buys.length) buys.set(id, h.buys);
+  }
   let other = 0, otherN = 0;
   for (const read of reads || []) {
     for (const r of cxWalletValue(read, coins).priced) {
@@ -797,7 +960,7 @@ function cxHomeCoins(holdings, reads, coins) {
     const chg = c.chg_24h != null && c.chg_24h > -100 ? c.chg_24h : null;
     lines.push({ id, name: c.name, sym: c.sym, img: c.img, amt: a, price: c.price, value, chg,
       day: chg != null ? value - value / (1 + chg / 100) : null, cash: c.kind === "stable", chart: c.chart !== false,
-      wal: inWal.get(id) || 0 });
+      wal: inWal.get(id) || 0, buys: buys.get(id) || null });
   }
   lines.sort((x, y) => y.value - x.value);
   const sum = (f) => lines.reduce((s2, l) => s2 + f(l), 0);
@@ -864,9 +1027,10 @@ function cxHomeSeries(lines, files, range, now, flat = 0) {
     moving.forEach((m, k) => {
       while (at[k] + 1 < m.pts.length && m.pts[at[k] + 1][0] <= g) at[k] += 1;
       const p = m.pts[at[k]];
-      if (m.l.cash) total += m.l.amt * p[1];             // before its first close, its first; across a gap, its last
+      // What was held at that moment: a DCA plan's later buys taken back off (cxAmtAt).
+      if (m.l.cash) total += cxAmtAt(m.l, g) * p[1];     // before its first close, its first; across a gap, its last
       else if (p[0] > g || g - p[0] > 2 * step) ok = false;
-      else total += m.l.amt * p[1];
+      else total += cxAmtAt(m.l, g) * p[1];
     });
     if (ok) { out.t.push(g); out.v.push(total); }
   }
@@ -973,6 +1137,12 @@ function cxHomeFormHTML(d, open) {
   const amt = mine && f.amt != null ? f.amt : h ? String(h.amt) : "";
   const cost = mine && f.cost != null ? f.cost : h && h.cost ? String(h.cost) : "";
   const sym = (coins.find((c) => c.id === pick) || {}).sym;
+  const plan = h && cxDcaPlan(h.dca);
+  const dcaV = {
+    usd: mine && f.dca_usd != null ? f.dca_usd : plan ? String(plan.usd) : "",
+    every: mine && f.dca_every != null ? f.dca_every : plan ? plan.every : "day",
+    start: mine && f.dca_start != null ? f.dca_start : plan ? cxDayStr(plan.start) : "" };
+  const said = h ? cxDcaSaidHTML(cxHeldNow({ [pick]: h })[pick], sym) : "";
   // A coin the wallets hold is counted already: what is typed is added to it (found by the review of 16 December, a
   // reader recording what they paid for a wallet's coins counted them twice and was not told).
   const w = inWal.get(pick);
@@ -982,6 +1152,7 @@ function cxHomeFormHTML(d, open) {
     <label><span>Coin</span><select name="coin">${coins.map((c) => `<option value="${escapeAttr(c.id)}"${c.id === pick ? " selected" : ""}>${cxEsc(c.name)} (${cxEsc(c.sym)})${held[c.id] ? " · held" : ""}${inWal.get(c.id) ? " · in your wallets" : ""}</option>`).join("")}</select></label>
     <label><span>Amount held</span><input type="number" inputmode="decimal" step="any" min="0" name="amt" value="${escapeAttr(amt)}" placeholder="0.00"></label>${wal}
     <label><span>Average price paid, in dollars (optional)</span><input type="number" inputmode="decimal" step="any" min="0" name="cost" value="${escapeAttr(cost)}"></label>
+    ${cxDcaFieldsHTML(dcaV, sym)}${said ? `<p class="cx-note">${said}</p>` : ""}
     <div class="cx-hold-act"><button type="submit" class="cx-rng on">Save</button>${h ? `<button type="button" class="cx-rng" data-cx-home-rm>Remove ${cxEsc(sym)}</button>` : ""}</div>
     <p class="cx-note" data-cx-home-say role="status" aria-live="polite">${cxEsc(CX.homeSay || "")}</p>
   </form>`;
@@ -992,7 +1163,7 @@ function cxHomeFormHTML(d, open) {
    line itself, so the number and the chart under it never disagree) with its spans, what the line is, and the crypto
    and the cash, each opening to its coins. */
 function cxHomeHTML(d) {
-  const p = cxHomeCoins(cxHoldings(), cxHomeReads(), (d && d.coins) || []);
+  const p = cxHomeCoins(cxHeldNow(), cxHomeReads(), (d && d.coins) || []);
   const member = !(d && d.locked && d.locked.reads);
   const nWal = member ? cxWallets().length : 0;
   const has = p.lines.length > 0 || p.other > 0;
@@ -1074,10 +1245,12 @@ async function cxDrawHome(el) {
   CX.homeDraw += 1;
   const me = CX.homeDraw;
   const d = CX.board || {};
-  const p = cxHomeCoins(cxHoldings(), cxHomeReads(), d.coins);
+  let p = cxHomeCoins(cxHeldNow(), cxHomeReads(), d.coins);
   const range = CX.homeRange;
   await Promise.all(p.lines.filter((l) => l.chart !== false).map((l) => cxEnsureFile(l.id)));   // no file to ask for
   if (me !== CX.homeDraw || !el.isConnected) return;
+  // Again with the files in hand: a DCA plan's buys are priced at each day's close from them.
+  p = cxHomeCoins(cxHeldNow(), cxHomeReads(), d.coins);
   const files = {};
   p.lines.forEach((l) => { files[l.id] = CX.file[l.id] ? CX.file[l.id].doc : null; });
   const s = cxHomeSeries(p.lines, files, range, Number(d.updated) || Math.floor(Date.now() / 1000), p.other);
@@ -1220,7 +1393,7 @@ function cxWireHome(el) {
   });
   // A coin picked fills in what was saved for it; the draft outlives the page's five-minute redraw.
   el.addEventListener("change", (ev) => {
-    const sel = ev.target.closest("[data-cx-home-form] select");
+    const sel = ev.target.closest("[data-cx-home-form] select[name=coin]");
     if (!sel) return;
     CX.homeForm = { open: true, coin: sel.value, amt: null, cost: null };
     const form = el.querySelector("[data-cx-home-form]");
@@ -1229,7 +1402,7 @@ function cxWireHome(el) {
     wrap.innerHTML = cxHomeFormHTML(CX.board, true).trim();
     if (wrap.firstElementChild) {
       form.replaceWith(wrap.firstElementChild);
-      const again = el.querySelector("[data-cx-home-form] select");
+      const again = el.querySelector("[data-cx-home-form] select[name=coin]");
       if (again) again.focus();
     }
   });
@@ -1249,7 +1422,7 @@ function cxWireHome(el) {
       if (say) say.textContent = CX.homeSay;
       return;
     }
-    cxSetHolding(form.coin.value, amt, cost);
+    cxSetHolding(form.coin.value, amt, cost, cxDcaFromForm(form));
     CX.homeForm = { open: false, coin: "", amt: null, cost: null };
     CX.homeSay = "";
     cxHomeRedraw();
@@ -3592,7 +3765,7 @@ function cxWireCoin(host, d, c) {
     hold.addEventListener("submit", (ev) => {
       ev.preventDefault();
       const f = ev.target;
-      cxSetHolding(c.id, parseFloat(f.amt.value), parseFloat(f.cost.value));
+      cxSetHolding(c.id, parseFloat(f.amt.value), parseFloat(f.cost.value), cxDcaFromForm(f));
       hold.innerHTML = cxHoldingHTML(c);
     });
     hold.addEventListener("click", (ev) => {
