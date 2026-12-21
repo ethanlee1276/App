@@ -3,7 +3,8 @@
     "docs/RUN_NEXT.md"
   ],
   "claude/main-potd-speed": [
-    "engine/deepfit.py"
+    "engine/deepfit.py",
+    "tests/test_the_live_check_names_the_stale_market.py"
   ],
   "codex/live-speed": [
     "engine/yourplayers.py",
