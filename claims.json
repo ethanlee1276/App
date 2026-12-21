@@ -1,4 +1,9 @@
 {
+  "claude/admiring-gauss-sljnbj": [
+    "tests/test_the_holdings_grow_by_their_dca.py",
+    "web/css/crypto.css",
+    "web/js/crypto.js"
+  ],
   "codex/live-speed": [
     "engine/yourplayers.py",
     "tests/test_your_players_live.py"
