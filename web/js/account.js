@@ -3899,7 +3899,12 @@ function renderAccount() {
        page's own panels, shown by the tabs under the header. Social's old
        #feed/edit lands here too. If Social cannot load, every panel
        shows, so the account is never out of reach. */
-    body.innerHTML = `<div id="acct-prof" class="acct-prof"></div>
+    const fresh = !u.profile && typeof location !== "undefined" && new URLSearchParams(location.search).get("signin") === "created";
+    body.innerHTML = `${fresh ? `<div class="card provider-welcome" role="status">
+      <h2>You're signed in</h2><p>Finish your profile below to join the conversation.
+      You can also keep your account private and come back later.</p>
+      <a href="#live" class="btn ghost">Skip for now</a></div>` : ""}
+      <div id="acct-prof" class="acct-prof"></div>
       <div data-acct-tab="friends" hidden>${friendsCardHTML()}</div>
       <div data-acct-tab="settings" hidden>${settingsHTML()}${menuDiagHTML()}</div>`;
     loadSocial().then((S) => {
@@ -5487,9 +5492,66 @@ async function pushAskSheet(ctx) {
    first visit inside its budget when the Simplified View's switch joined the boot path. */
 /* `beforeButton`: what has to be agreed before the button (sign-up's age
    and terms box), so the button is the last thing in the form. */
+function providerButtons(mode, consent) {
+  const names = {google: "Google", apple: "Apple", discord: "Discord"};
+  const enabled = (_acctUser || {}).providers || [];
+  const buttons = Object.keys(names).filter(key => enabled.includes(key)).map(key =>
+    `<button type="button" class="btn ghost" data-provider="${key}" data-mode="${mode}">Continue with ${names[key]}</button>`);
+  if (!buttons.length) return "";
+  const result = new URLSearchParams(location.search).get("signin");
+  const message = new Map([
+    ["retry", "Sign-in didn’t finish. Try again or use another method."],
+    ["signup", "No linked account yet. Confirm below to create one."],
+    ["email", "We need a verified email. Verify it with your provider or use email signup."],
+    ["existing", "That email already has an account. Use your original sign-in method or reset your password."],
+    ["suspended", "This account is suspended."]
+  ]).get(result) || "";
+  return `<div class="provider-options">
+    ${mode === "signup" ? `<p>Use an existing login and choose a username later.</p>${consent}` : ""}
+    <div class="provider-message" role="status">${message}</div>
+    ${buttons.join("")}<span>or use email</span>
+  </div>`;
+}
+
+if (typeof document !== "undefined" && !window._qbProviderBound) {
+  window._qbProviderBound = true;
+  document.addEventListener("click", async e => {
+    const b = e.target.closest && e.target.closest("button[data-provider]");
+    if (!b) return;
+    const group = b.closest(".provider-options");
+    if (!group || group.getAttribute("aria-busy") === "true") return;
+    const msg = group.querySelector(".provider-message");
+    const age = group.querySelector(".acct-age");
+    if (age && !age.checked) {
+      msg.textContent = "Confirm your age and accept the Terms and Privacy Policy first.";
+      age.focus();
+      return;
+    }
+    group.setAttribute("aria-busy", "true");
+    msg.textContent = "Opening sign-in…";
+    try {
+      const ref = group.closest(".acct-card")?.querySelector(".acct-ref")?.value || "";
+      const r = await fetch("/api/account/social-start", {
+        method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({provider: b.dataset.provider, mode: b.dataset.mode, confirmed: !!age && age.checked, ref})
+      });
+      const out = await r.json();
+      if (r.ok && out.url) return location.assign(out.url);
+      msg.textContent = out.error || "Sign-in is unavailable. Try again.";
+    } catch (err) {
+      msg.textContent = "Couldn’t open sign-in. Check your connection and try again.";
+    } finally {
+      group.removeAttribute("aria-busy");
+    }
+  });
+}
+
 function acctFieldsHTML(mode, beforeButton = "") {
   const isNew = mode === "signup";
+  const providers = typeof providerButtons === "function" ? providerButtons(mode, beforeButton) : "";
+  if (providers) beforeButton = "";
   return `
+    ${providers}
     <div class="acct-row">
       ${isNew ? `<label class="acct-field"><span class="acct-field-k">Username</span>
         <span class="acct-handle-row"><span aria-hidden="true">@</span><input type="text" class="acct-handle" placeholder="yourname"

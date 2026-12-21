@@ -1701,6 +1701,8 @@ class Handler(BaseHTTPRequestHandler):
         # An unsubscribe link is a bearer token (audit E-12): it never
         # reaches the journal, in either its path or its old query form.
         line = _UNSUB_IN_LOG.sub(r"\1…", fmt % args)
+        if "/api/account/social/" in line:
+            line = line.split("?", 1)[0]
         sys.stderr.write("  %s\n" % line)
 
     def _fail(self, status: int, sentence: str, exc: BaseException, where: str):
@@ -1827,6 +1829,10 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path.startswith("/api/yahoo/"):
             return self._yahoo(parsed.path[len("/api/yahoo/"):].strip("/"),
                                parse_qs(parsed.query))
+        if parsed.path in ("/api/account/social/google", "/api/account/social/discord"):
+            if self._rate_limited(RATE_AUTH_PER_MIN, "auth"):
+                return
+            return self._social_callback(parsed.path.rsplit("/", 1)[1], parse_qs(parsed.query))
         if parsed.path.startswith("/api/account/"):
             return self._account_get(
                 parsed.path[len("/api/account/"):].strip("/"))
@@ -1989,6 +1995,17 @@ class Handler(BaseHTTPRequestHandler):
                     RATE_AUTH_PER_MIN if auth else RATE_READ_PER_MIN,
                     "auth" if auth else "read"):
                 return
+        if parsed.path == "/api/account/social/apple":
+            # Apple sends a cross-site form POST. The browser secret and
+            # single-use state bind it to the same-origin start request.
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                size = 0
+            if not 0 < size <= 16384 or self.headers.get_content_type() != "application/x-www-form-urlencoded":
+                self.close_connection = True
+                return self._send(400, b'{"error":"invalid callback"}', ".json")
+            return self._social_callback("apple", parse_qs(self.rfile.read(size).decode("utf-8", "replace")))
         if parsed.path.startswith("/api/yahoo/"):
             return self._yahoo_post(
                 parsed.path[len("/api/yahoo/"):].strip("/"))
@@ -3709,6 +3726,9 @@ class Handler(BaseHTTPRequestHandler):
                        "phone_signup": __import__("engine.smsverify", fromlist=["x"]).configured(),
                        # Whether the sign-up is the only way in (gate.account_wall).
                        "account_wall": __import__("engine.gate", fromlist=["x"]).account_wall()}
+                if not who and self._is_https():
+                    from engine import sociallogin
+                    out["providers"] = sociallogin.enabled()
                 if who:
                     out["email"] = who["email"]
                     from engine import smsverify as SV
@@ -3958,8 +3978,60 @@ class Handler(BaseHTTPRequestHandler):
              **({"ref_note": made} if made and made != "no code" else {})}).encode(),
             ".json", headers=self._session_cookie(token))
 
+    def _social_cookie(self, browser):
+        from engine import sociallogin as SL
+        return ("Set-Cookie", f"{SL.COOKIE}={browser}; Path=/; HttpOnly; Secure; SameSite=None; "
+                f"Max-Age={SL.TTL if browser else 0}")
+
+    def _social_start(self, body):
+        from engine import sociallogin as SL
+        A = _acct()
+        if (not self._is_https() or self.headers.get("Origin") != A.site_url()
+                or self.headers.get_content_type() != "application/json"):
+            return self._send(403, b'{"error":"Use the secure site to sign in."}', ".json")
+        conn = A.connect()
+        try:
+            if self._account(conn):
+                return self._send(409, b'{"error":"Already signed in."}', ".json")
+            try:
+                url, browser = SL.begin(conn, body)
+            except ValueError as exc:
+                return self._send(400, json.dumps({"error": str(exc)}).encode(), ".json")
+            return self._send(200, json.dumps({"url": url}).encode(), ".json",
+                              headers=[self._social_cookie(browser)])
+        finally:
+            conn.close()
+
+    def _social_callback(self, provider, query):
+        from engine import sociallogin as SL
+        A = _acct()
+        headers = [self._social_cookie(""), ("Referrer-Policy", "no-referrer")]
+        status = "retry"
+        conn = A.connect()
+        try:
+            if self._is_https() and not self._account(conn):
+                def single(key):
+                    values = query.get(key, [])
+                    return values[0] if len(values) == 1 else ""
+                status, uid = SL.finish(conn, provider, single("state"), self._cookie(SL.COOKIE),
+                                        "" if "error" in query else single("code"))
+                if uid:
+                    headers.extend(self._session_cookie(A.start_session(conn, uid)))
+        except Exception:
+            # No authorization codes, provider responses or tokens in logs.
+            status = "retry"
+        finally:
+            conn.close()
+        ok = status in ("created", "returning")
+        _seclog("social_login", provider, self._client_ip(), status=200 if ok else 403)
+        page = "signup" if status == "signup" else "account"
+        headers.append(("Location", "/?signin=" + status + "#" + page))
+        return self._send(303, b"", ".html", headers=headers)
+
     def _account_post(self, path: str, body: dict):
         A = _acct()
+        if path == "social-start":
+            return self._social_start(body)
         if path not in ("signup", "login", "logout", "data", "password",
                         "delete", "signout-all", "digest", "forgot", "reset",
                         "lastleg", "referral", "phone-start", "phone-verify",

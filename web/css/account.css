@@ -1143,3 +1143,10 @@ a.pw-door-go { text-decoration: none; }
 .stk-head, .stk-card { border-radius: var(--radius-lg); }
 .stk-cta, .stk-side { border-radius: 999px; }
 .stk-namebox button { border-color: transparent; background-color: var(--fill-tone); }
+
+.provider-options { display: grid; gap: 10px; margin-block: 14px; }
+.provider-options .btn { min-height: 46px; width: 100%; justify-content: center; }
+.provider-options > span { color: var(--text-mute); text-align: center; font-size: var(--fs-xs); }
+.provider-message:empty { display: none; }
+.provider-message, .provider-welcome p { color: var(--text-dim); line-height: 1.5; }
+.provider-welcome .btn { margin-top: 10px; }
