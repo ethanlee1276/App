@@ -64,7 +64,7 @@ CLIENT_EVENTS = ("visit", "view", "ask", "checkout_click",
                  # answered (what they are here for), a limit or break set.
                  "onboarding", "limit_set",
                  # A live game opened as the phone's second screen (detail.js).
-                 "second_screen")
+                 "second_screen", "sample_trial_click")
 #: What only the server knows: a Stripe status change (see transition()).
 SERVER_EVENTS = ("trial_started", "subscribed", "trial_converted", "canceled", "renewed",
                  # An alert that reached a phone, by its kind (the page column
