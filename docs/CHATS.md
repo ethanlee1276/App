@@ -6,10 +6,12 @@ where it already does; this file only says who did what, when, and what the owne
 
 ## Who works on what
 
-As of 2026-12-16, 14:00Z. Three chats are active. If you are a new chat, add a row.
+For current work run `python3 docs/claims.py list` and follow [the shared procedure](COORDINATION.md).
+This table records responsibilities, not which sessions are online. New chats should add a row.
 
 | Chat | Its part of the site | Working branch | Detailed log |
 |---|---|---|---|
+| Codex | Shared coordination and tasks assigned by the owner | `codex/sync` for setup, then `codex/<task>` | this file |
 | Reports & crypto (the chat titled "Pin Sports Betting app migration") | game reports, the crypto pages, the December 2026 audit of picks, props and sims | claude/admiring-gauss-sljnbj | docs/AUDIT_2026-12_CHANGES.md |
 | Fantasy & CFB (the chat titled "CFB game bets suppression investigation") | the fantasy page (the season room, the weekly projections, the league desks), the CFB board and its TD model; from 2026-12-16, at the owner's request, also the NFL, college football and NHL game reports (their picks, sims and data), which overlap the Reports & crypto chat's game reports | claude/cfb-game-bets-suppression-p98d85 | this file, docs/CFB_TD_AUDIT.md |
 | The main chat (titled "Sports betting app"), active again on 2026-12-16 | from 2026-12-16: the Pick of the Day in every league (its choice, its lock, its cards, Bet it on them and the line that replaces it once the game starts); its turn of 2026-12-16 13:51Z delivered an NBA table | `aiv-side` on its own machine only; it has no branch on GitHub and puts its work straight on the live branch through the full gate, so nothing of it waits unpushed between turns | this file, docs/RUN_NEXT.md 01i |
@@ -31,11 +33,71 @@ or merged by the others.
    what each other chat has done that is not live yet:
    `git log --oneline origin/claude/sports-betting-app-vhgmho..origin/<its branch>` and the top of this file
    on its branch (`git show origin/<its branch>:docs/CHATS.md | head -80`).
-2. Before you change a file another chat has changed and not put live, merge its branch into yours first.
+2. Reserve paths before editing. Resolve overlaps with the other task first. Never publish someone else's pending work without clearance.
 3. To put work live: fast-forward only, the full gate in CLAUDE.md first, and an entry below in the same push.
    Then tell the other chats the SHA you pushed.
 
 ## Entries
+
+### 2026-12-20 18:38 UTC · Codex · phone startup and NBA handoff
+
+- 17f999fa waits for the sidebar before fetching its record and reduces
+  repainting on phone placeholders. The first visit is 392,653 compressed bytes.
+- f99ef7d8 updates the NBA investigation in docs/CODEX_HANDOFF.md.
+  The live refit finished all 11 markets on existing code. No calibration
+  settings changed and no manual server steps are needed.
+
+### 2026-12-20 14:39 UTC · Codex · phone record styling
+
+- 23774d9a uses a class for the record space to meet the stylesheet
+  check. First visit measured 392,534 compressed bytes. No manual steps.
+
+### 2026-12-20 14:22 UTC · Codex · phone controls
+
+- 6ea254ab skips measuring the hidden game arrows and navigation
+  underline on phones. The arrows are checked again when the screen
+  widens. The first visit measures 392,535 compressed bytes.
+  No manual server steps.
+
+### 2026-12-20 14:14 UTC · Codex · Most Likely on phones
+
+- 80c6f9db reserves room for the league record. On a 412px phone the
+  picks moved 82px as the record arrived. Three repeat loads showed no
+  shift. The first visit now measures 392,499 compressed bytes.
+  No manual server steps.
+
+### 2026-12-20 UTC · Codex · phone download size
+
+- fddc9642 keeps the drawer breakpoint intact. 16bf1c20 trims CSS indentation in the
+  served copy. The first visit measured 392,400 compressed bytes, 816 below
+  the 384 KiB budget. No manual server steps.
+
+### 2026-12-20 UTC · Codex · phone startup and coordination
+
+- c4a0cd3a keeps hidden tabs queued on phones and draws them on navigation.
+  It skips sticky row measurements before scrolling and reuses the home links.
+  No model, ticket or server setting changes. No manual server steps.
+- All sessions should read [the shared procedure](COORDINATION.md), check
+  branches and run `python3 docs/claims.py list` before editing. The
+  coordination setup and test fixes below ship in this batch.
+
+### 2026-12-20 UTC · Codex · NBA Cup browser coverage
+
+- 2218d22d selects the Cup tab for the Cup fixture even when the playoff race
+  opens first after December 17. No site changes or server steps.
+
+### 2026-12-20 UTC · Codex · handoff verification and browser permissions
+
+- a90f1e7e records that the September MLB performance patch already shipped as d1517b46.
+  See [the handoff checks](CODEX_HANDOFF.md) for the remaining NBA calibration question.
+- a24e2a94 tests both notification permission states in the browser. No change to
+  the site, model picks or notification prompts. No server steps.
+
+### 2026-12-20 UTC · Codex · shared task reservations
+
+- eb9350a7 adds shared instructions and path reservations for Codex and Claude Code.
+  Read docs/COORDINATION.md and run `python3 docs/claims.py list` before editing.
+  No site behavior changes or server steps. Existing sessions should fetch and read the new instructions.
 
 ### 2026-12-17, morning UTC · Fantasy & CFB · live
 

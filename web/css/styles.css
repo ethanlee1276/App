@@ -5599,6 +5599,12 @@ body.has-rail .shell {
   body.menu-open .sidebar { transform: translateX(0); visibility: visible; transition-delay: 0s;
     box-shadow: var(--glow-soft); }
 
+  /* Narrow phones use the More sheet, built from the sidebar's DOM.
+     Skip laying out the off-canvas copy. Wider foldables keep the rail. */
+  @media (max-width: 599px) {
+    body:not(.menu-open) .sidebar { content-visibility: hidden; }
+  }
+
   /* THUMB TARGETS IN THE DRAWER. Measured 2026-08-20 across six widths:
      the group folds were 279x13 and the two switches 271x22 — wide, and
      far too short to hit reliably with a thumb. Apple asks for 44pt and
@@ -10109,6 +10115,10 @@ button.ms-read-head { width: 100%; padding: 0; border: 0; background: none; colo
 
 /* Board legends and the glossary (audit V-15). */
 .board-legend { margin: 0 0 12px; color: var(--text-mute); font-size: var(--fs-xs); line-height: var(--lh-snug); }
+/* The league record arrives after the picks. Leave room for its verdict on narrow screens. */
+@media (max-width: 599px) {
+  .likely-record { min-height: 4lh; }
+}
 .board-legend b { color: var(--text); }
 .board-legend a { color: var(--brand); font-weight: 700; white-space: nowrap; }
 .gloss { margin: 0; display: grid; gap: 2px; }
@@ -10453,6 +10463,13 @@ html.booting main::before { content: ""; display: block; height: min(70vh, 640px
   border-radius: var(--radius); border: var(--hairline) solid transparent;
   background: var(--skeleton); background-size: 220% 100%;
   animation: boot-hide 0s linear 4s forwards, shimmer 1.3s ease-in-out infinite; }
+/* A phone's full-screen gradient is expensive to repaint every frame.
+   Let the compositor pulse it instead. Keep the no-script reveal. */
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .skeleton-game, .skeleton-card { animation: boot-pulse 1.3s ease-in-out infinite; }
+  html.booting main::before { animation: boot-hide 0s linear 4s forwards, boot-pulse 1.3s ease-in-out infinite; }
+}
+@keyframes boot-pulse { 50% { opacity: .55; } }
 @keyframes boot-hide { to { display: none; height: 0; margin: 0; } }
 @media (prefers-reduced-motion: reduce) { html.booting main::before { animation: boot-hide 0s linear 4s forwards; } }
 /* A page's own code on its way, the first time it opens (app.js roomWait). */

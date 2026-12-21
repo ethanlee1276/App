@@ -64,10 +64,15 @@
     const sec = typeof document !== "undefined" ? document.getElementById(`view-${view}`) : null;
     if (!products || !sec || typeof loadRecordOnce !== "function") return;
     let rec = null;
-    try { rec = await loadRecordOnce(); } catch (e) { return; }
+    try { rec = await loadRecordOnce(); } catch (e) { if (view !== "likely") return; }
     if (state.view !== view) return;
-    const html = products.map((p) => lineHTML(rec, p, p === "ufc" ? "ufc" : state.sport)).filter(Boolean).join("<br>");
+    let html = products.map((p) => lineHTML(rec, p, p === "ufc" ? "ufc" : state.sport)).filter(Boolean).join("<br>");
     let el = sec.querySelector(":scope > .prodline");
+    // Keep the space and the explanation when the new league has no line.
+    if (view === "likely" && el) {
+      if (!el.dataset.fallback) el.dataset.fallback = el.innerHTML;
+      if (!html) html = el.dataset.fallback;
+    }
     if (!html) { if (el) el.remove(); return; }
     if (!el) {
       el = document.createElement("p");

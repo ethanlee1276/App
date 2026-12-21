@@ -4955,6 +4955,9 @@ const OFFSCREEN_PAGES = [
 ];
 const _stalePages = new Map();     // host id -> its renderer
 let _staleIdle = null;
+// Set by the fold watcher after the first frame. Avoid asking the browser
+// for viewport geometry in the middle of a DOM update.
+let _singleScreen = false;
 
 function pageOfHost(id) {
   const host = typeof document !== "undefined" && document.getElementById(id);
@@ -4987,6 +4990,9 @@ function drawStale(name) {
 /* One stale page per idle moment (a timer where the browser has no idle
    callback — Safari), so the work never comes back as one long block. */
 function idleStale() {
+  // A phone has one page on screen. Leave hidden renderers in the map
+  // for drawStale on navigation instead of building their DOM at launch.
+  if (_singleScreen) return;
   if (_staleIdle || !_stalePages.size) return;
   const later = typeof requestIdleCallback === "function"
     ? (f) => requestIdleCallback(f, { timeout: 3000 })
@@ -5078,7 +5084,8 @@ function drawBoard() {
   _boardQueue = [];
   BOARD_BLOCKS.forEach((b) => (blockShown(b[0]) ? now : _boardQueue).push(b));
   now.forEach(([, draw]) => draw());
-  boardNext();
+  // drawStale flushes the ordered queue on entry. A fresh board replaces it.
+  if (!_singleScreen) boardNext();
 }
 
 /* A PLAYER'S PAGE OPENED COLD DRAWS FIRST (step AFK, 2026-11-25; Ethan: "data on the player page takes a long
@@ -11079,7 +11086,9 @@ function brandHeroHTML() {
 
 function renderQuickTools() {
   const host = document.getElementById("quick-tools");
-  if (!host) return;
+  // The deck moves these static links intact. Keep the existing nodes,
+  // including focus, when the first response or a later poll arrives.
+  if (!host || host.querySelector(".qt-row")) return;
   const go = `<span class="qt-go">${icon("chev", 15)}</span>`;
   host.innerHTML = `${brandHeroHTML()}
     <div class="qt-row">
@@ -24279,12 +24288,14 @@ function placeSaveSoon() {
 // Before a page is drawn again: where it is. After: its folds as they were
 // and the scroll where it was, if a fold shutting while it drew moved it.
 function placeHold() {
-  return { view: state.view, addr: placeAddr(), y: window.scrollY || 0 };
+  // A fresh page starts at zero. Avoid two synchronous layouts around
+  // the board draw until a scroll event has actually moved the reader.
+  return { view: state.view, addr: placeAddr(), y: _readerY ? window.scrollY || 0 : 0 };
 }
 function placeKeep(h) {
   if (!h || h.view !== state.view || h.addr !== placeAddr()) return;
   foldsApply(document);
-  if (Math.abs((window.scrollY || 0) - h.y) > 2) window.scrollTo({ top: h.y, behavior: "instant" });
+  if (h.y && Math.abs((window.scrollY || 0) - h.y) > 2) window.scrollTo({ top: h.y, behavior: "instant" });
 }
 // A load at the address the reader put away: its folds as they were left
 // (opened as the page draws them) and its scroll, once the page is tall
@@ -24488,10 +24499,14 @@ function _switchViewNow(name, push, dir) {
   // THE PAGE RISES IN as it opens, once: off again before any redraw. Not
   // the rooms that are screens of their own (the chat room, a game's page,
   // a message thread), whose bars are fixed to the screen.
-  if (name !== leaving && !RISE_SKIPS.has(name)) {
-    target.classList.add("enter");
-    clearTimeout(target._enterT);
-    target._enterT = setTimeout(() => target.classList.remove("enter"), 900);
+  // A deep link already has the launch reveal. Avoid animating eight
+  // sections underneath it while the board is still arriving.
+  if (!booting) {
+    if (name !== leaving && !RISE_SKIPS.has(name)) {
+      target.classList.add("enter");
+      clearTimeout(target._enterT);
+      target._enterT = setTimeout(() => target.classList.remove("enter"), 900);
+    }
   }
   // A board page renderAll skipped while it was off screen draws now,
   // before anything below reads it (OFFSCREEN_PAGES).
@@ -26537,6 +26552,7 @@ document.addEventListener("click", async (e) => {
 });
 
 function moveIndicator() {
+  if (_singleScreen) return;
   const active = document.querySelector(".nav-btn.active");
   const ind = document.getElementById("nav-indicator");
   if (!active || !ind) return;
@@ -27114,6 +27130,13 @@ const PIN_SLACK = 8;
 let _pinRaf = 0;
 function pinRows() {
   _pinRaf = 0;
+  // At the top there is nothing to pin. The scroll listener records the
+  // position before this frame. Clear old pins without forcing layout.
+  if (!_readerY || document.body.classList.contains("two-pane")) {
+    document.querySelectorAll(".picks-switch.pinned, .subnav-wrap.pinned")
+      .forEach((el) => el.classList.remove("pinned", "pin-held", "pin-covered"));
+    return;
+  }
   const bar = document.querySelector(".topbar");
   const under = bar ? bar.getBoundingClientRect().bottom : 0;
   const moved = (window.scrollY || 0) > 0 && !document.body.classList.contains("two-pane");
@@ -27235,7 +27258,10 @@ function initFoldSeams() {
   const narrow = matchMedia("(max-width: 900px)");
   const phone = matchMedia("(max-width: 760px)");
   const open = matchMedia(UNFOLDED_MQ);
+  _singleScreen = phone.matches && !open.matches;
   const shut = () => {
+    _singleScreen = phone.matches && !open.matches;
+    if (!_singleScreen) { boardNext(); idleStale(); syncStripArrows(); }
     if ((!narrow.matches || open.matches) && document.body.classList.contains("menu-open")) {
       closeMobileMenu("the screen opened");
     }
@@ -27497,7 +27523,9 @@ initPinRows();
 // It only listens — for a fold, a turn, a resize — and nothing in the
 // first frame needs it.
 requestAnimationFrame(() => setTimeout(initFoldSeams, 0));
-requestAnimationFrame(moveIndicator);
+// Let the first layout finish before checking whether the underline
+// is visible. Its style read alone cost 142 ms on the 390px screen.
+requestAnimationFrame(() => setTimeout(moveIndicator, 0));
 /* The tab labels are set in a web font. Measuring on the next frame reads
    the FALLBACK metrics, so the underline was drawn 114px wide under a 96px
    tab and stayed wrong until something else moved it. Re-measure once the
@@ -27506,14 +27534,27 @@ requestAnimationFrame(moveIndicator);
 // makes the browser style the page to learn which fonts it needs, and in
 // the boot's task that styled a page still being built (21 ms at phone
 // speed, 2026-11-01). The measurement itself waits for a frame too.
-requestAnimationFrame(() => {
+requestAnimationFrame(() => requestAnimationFrame(() => {
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => requestAnimationFrame(moveIndicator));
   }
-});
+}));
 // §9: the standing record is masthead chrome, not a page — it renders once
-// at boot and is independent of which view or sport is showing.
-renderStandingRecord();
+// when visible and is independent of which view or sport is showing.
+// The record belongs to the sidebar. A phone opening a game need not
+// fetch it for a closed drawer. Home and product pages share the cache.
+function watchStandingRecord() {
+  // The empty record link has display:none until populated.
+  const sidebar = document.getElementById("sidebar");
+  if (!sidebar || typeof IntersectionObserver !== "function") return renderStandingRecord();
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(e => e.isIntersecting)) return;
+    observer.disconnect();
+    renderStandingRecord();
+  });
+  observer.observe(sidebar);
+}
+watchStandingRecord();
 initMasthead();
 // The launcher row needs no board: drawn now, it is in the first frame
 // rather than landing on top of the page when the board does.
@@ -28093,6 +28134,9 @@ function syncStripArrows() {
 }
 
 function syncStripArrowsNow() {
+  // Below 761px CSS hides both buttons. Measuring them forced a full
+  // layout as the board arrived (404 ms on a throttled 390px screen).
+  if (typeof _singleScreen !== "undefined" && _singleScreen) return;
   const el = document.getElementById("games");
   const prev = document.getElementById("games-prev");
   const next = document.getElementById("games-next");

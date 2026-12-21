@@ -278,6 +278,13 @@ def _browser():
                         page.route(f"**/data/{name}", ok(body))
                         page.add_init_script("try{localStorage.setItem('qb_intro_v1','1');localStorage.setItem('qb.tour','done');}catch(e){}")
                         page.goto(f"http://127.0.0.1:{port}/index.html?sport={sport}#race", wait_until="load")
+                        if sport == "nba":
+                            # This fixture covers the Cup. After Dec 17 the
+                            # playoffs tab opens first, so select the Cup as a reader would.
+                            cup_tab = page.locator('[data-rc-mode="cup"]')
+                            cup_tab.wait_for(state="visible")
+                            if cup_tab.get_attribute("aria-selected") != "true":
+                                cup_tab.click()
                         page.wait_for_timeout(2500)
                         got[(sport, who)] = page.evaluate("""() => ({
                             view: state.view, label: document.querySelector('.sb-race').textContent,
