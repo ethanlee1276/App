@@ -1,6 +1,7 @@
 {
   "codex/growth-nfl": [
     "docs/growth_nfl",
+    "engine/analytics.py",
     "tests/test_growth_nfl.py"
   ],
   "codex/live-speed": [
