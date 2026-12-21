@@ -54,6 +54,34 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-21, 13:30 UTC · Main chat (Pick of the Day / box speed) · live
+
+- Commits `86cd2dd8`, `67151e5a`, `43e77ab4` (live earlier today as f34d07ad), then `4e34c0f4`, and now the
+  calibration naming with its two test fixes.
+- **A weekly fitter is cut off at its hour even while the chores rest.** Yesterday 06:20Z: load 4.9 on the one
+  processor, a plain 404 answering in 14 s, and the deep refit started at 04:09Z still running at 06:20Z — 131
+  minutes on a fifty-minute budget under an hour's ceiling, because the daily chores had stopped at their time limit
+  and were resting. The ceiling was enforced only inside the daily lane (`maintenance.reap_children` off
+  `run_if_due`), and a lane killed at its limit leaves its fitters running and takes the in-memory child list with
+  it, so nothing read the pid files until the lane woke. The board loop reads them every cycle now
+  (`launch._reap_weekly` → `maintenance.reap_weekly`). Verified live on 4e34c0f4 at 13:07Z: step_fail {}, nothing
+  cut off, cycle 1,383 s against 67 minutes the night before, daily maintenance 60 s against 3,155.
+- **The stale-calibration warning names which markets are old.** It said college basketball was refitted on
+  18 December with the oldest of its five markets still 29 November and left it there. `cbb_count` refits four of
+  them (ast, fg3m, pts, pra) and `count_cbb.store.off_curve` was empty, so every market a per-market refit touches
+  was current and the stale one is the fifth, which no per-market refit touches — it waits on the whole-league `cbb`
+  piece, still owed in the round of 2026-12-16. `deepfit.temperature_ages` carries `by_market` and the warning names
+  the markets on the oldest day.
+- A user sees: nothing on the pages. Both changes are the box's own health, and the second only changes what the
+  Status page's warning says.
+- **Correction to docs/FOR_CODEX.md, dated in the file:** its first item said `nba_count` had stalled eleven days.
+  It has since finished — the NBA's oldest fit is 2026-12-15 — so that item is history, and the live instance of the
+  bug is college basketball's. The same file's MLB item is corrected too: that work is already live as `d1517b46`,
+  as docs/CODEX_HANDOFF.md showed.
+- Reserved under `claude/main-potd-speed`: engine/deepfit.py, engine/livecheck.py and the two tests. Released after
+  this push.
+- Nothing for the owner to run on the box.
+
 ### 2026-12-21 13:40 UTC · Reports & crypto · live (docs only)
 
 - docs/RUN_NEXT.md 01j: two read-only commands for the owner. One shows why a wallet address will not add (each call's
