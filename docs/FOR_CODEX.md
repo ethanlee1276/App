@@ -96,7 +96,20 @@ item below.
 The 20 December 06:20Z heartbeat (`https://qellysbook.com/data/heartbeat.json`, public) is the evidence. Read it
 first; it is the single best instrument on this project and it says what is wrong in plain words under `problems`.
 
-1. **`nba_count` has not finished in eleven days, and it is the reason the box is pinned.** The deep refit runs a
+**Corrected 2026-12-21, 12:31Z, from the live heartbeat — read this before item 1.** `nba_count` has since
+finished. The round of 2026-12-09 closed, a new round of 2026-12-16 is running with `nba_count` among its done
+pieces, and the NBA's oldest calibration market is now **2026-12-15, six days old**, not 17 October. The daily
+chores' maintenance step ran in **60 seconds** (it was 3,155), no weekly job was running, and `step_fail` was empty.
+So the specific eleven-day stall described in item 1 is over and must not be "fixed" again. Three things from it do
+still stand: the box was still overloaded at load 4.1 on its one processor, so the headroom question is real; the
+slow API routes in item 2 were measured separately and are untouched by any of this; and **the same stale-market
+pattern has simply moved league** — the heartbeat now warns that college basketball's calibration was refitted on
+18 December while the oldest of its five markets is the fit of 29 November, 22 days old, so the board corrects
+today's model with a three-week-old fit in those markets. That is the live instance of the bug item 1 describes;
+read item 1 for the mechanism and the questions, and apply them to `cbb`, after checking the heartbeat yourself.
+
+1. **`nba_count` had not finished in eleven days, and it was the reason the box was pinned** (see the correction
+   above — this is the history, not the current state). The deep refit runs a
    round of pieces (engine/deepfit); the round of 2026-12-09 still owes `nba_count`, so `deepfit.behind`
    (CATCHUP_AFTER_DAYS = 4) hands it a **second run every single day** on top of the nightly one, each 50 minutes of
    a one-processor box. The NBA's oldest calibration market is still the fit of **2026-10-17, 64 days old**, which
