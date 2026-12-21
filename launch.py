@@ -3433,6 +3433,18 @@ def _nfl_due_now(now=None, board=None, rows=None) -> list:
             return []
         t = now or _d.datetime.now(_d.timezone.utc)
         if rows is None:
+            # Between boards, an injury read can only affect the decision
+            # inside the wait window. Once any game hits its deadline the
+            # whole NFL board must rebuild even if ESPN is unavailable.
+            starts = [(x, _gp.game_start(x)) for x in held]
+            eligible = [(x, start) for x, start in starts
+                        if start and _gp.post_due(start, "nfl", t, True)[0]]
+            if not eligible:
+                return []
+            overdue = [f"{x.get('away')}@{x.get('home')}" for x, start in eligible
+                       if _gp.post_due(start, "nfl", t, False)[0]]
+            if overdue:
+                return overdue
             from engine.sources import espninjuries as _ei
             rows = _ei.parse_injuries(_ei.fetch_injuries("nfl"))
         ins = set(_inj.inactives_posted(rows, [_t.SimpleNamespace(home=x.get("home"), away=x.get("away"),
