@@ -1,4 +1,8 @@
 {
+  "codex/growth-nfl": [
+    "docs/growth_nfl",
+    "tests/test_growth_nfl.py"
+  ],
   "codex/live-speed": [
     "engine/yourplayers.py",
     "tests/test_your_players_live.py"
