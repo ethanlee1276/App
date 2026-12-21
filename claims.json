@@ -26,6 +26,10 @@
     "launch.py",
     "tests/test_nfl_post_window.py"
   ],
+  "codex/roof-guide": [
+    "tests/test_football_roof_weather.py",
+    "web/football-roof-weather.html"
+  ],
   "codex/social-login": [
     "docs/SOCIAL_LOGIN.md",
     "engine/sociallogin.py",
