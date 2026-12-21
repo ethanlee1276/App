@@ -1,10 +1,4 @@
 {
-  "claude/main-potd-speed": [
-    "engine/deepfit.py",
-    "engine/livecheck.py",
-    "tests/test_the_live_check_names_the_stale_market.py",
-    "tests/test_the_live_check_says_when_a_leagues_calibration_goes_unwritten.py"
-  ],
   "codex/live-speed": [
     "engine/yourplayers.py",
     "tests/test_your_players_live.py"
