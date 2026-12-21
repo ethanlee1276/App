@@ -1,4 +1,7 @@
 {
+  "claude/main-potd-speed": [
+    "engine/deepfit.py"
+  ],
   "codex/live-speed": [
     "engine/yourplayers.py",
     "tests/test_your_players_live.py"
