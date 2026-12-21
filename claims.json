@@ -2,6 +2,7 @@
   "codex/campaign-pipeline": [
     "docs/REPORT_REELS.md",
     "tests/test_report_reels.py",
+    "tools/render_report_reel.py",
     "tools/report_reels.py"
   ],
   "codex/growth-nfl": [
