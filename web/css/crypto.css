@@ -572,6 +572,13 @@ p.cx-more-coins { margin: 10px 12px; }
 .cx-hold-form label { display: grid; gap: 4px; font-size: var(--fs-xs); color: var(--text-mute); }
 /* The fields take the site's own input (filled, 44px tall, the brand ring on focus); only their width is set here. */
 .cx-hold-form input { width: 100%; max-width: 260px; }
+/* A holding's DCA plan (crypto.js cxDcaFieldsHTML), in both holding forms: the three boxes in a row where they fit. */
+.cx-dca-plan { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px 10px; margin: 0; min-width: 0;
+  display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.cx-dca-plan legend { font-size: var(--fs-xs); color: var(--text-mute); padding: 0 4px; }
+.cx-dca-plan label { display: grid; gap: 4px; font-size: var(--fs-xs); color: var(--text-mute); flex: 1 1 120px; }
+.cx-dca-plan input, .cx-dca-plan select { width: 100%; max-width: 200px; }
+.cx-dca-plan .cx-note { flex-basis: 100%; margin: 0; }
 .cx-hold-act { display: flex; gap: 8px; }
 /* A phone keeps four columns: the coin, its worth, the day and the gain (the amount and share are on the coin's page). */
 @media (max-width: 560px) {
