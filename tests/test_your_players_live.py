@@ -85,6 +85,32 @@ def test_mine_is_the_members_player_watches_live_games_first():
     assert YP.mine([], idx) == []
 
 
+def test_no_player_request_skips_the_files():
+    from unittest.mock import patch
+    with patch.object(YP, "index", return_value={}) as index:
+        assert YP.mine([{"kind": "team", "value": "DET"}]) == []
+        index.assert_not_called()
+        YP.mine([], lineup=["A Player"])
+        index.assert_called_once()
+
+
+def test_cached_player_lines_expire_and_reload():
+    from unittest.mock import patch
+    with tempfile.TemporaryDirectory() as d, patch.object(YP, "line", wraps=YP.line) as count:
+        p = Path(d) / "game.json"
+        def read():
+            return YP.index(Path(d), Path(d) / "none", now=now)
+        player = {"player": "A Player", "team": "CIN", "stats": {"rec_yds": 14}}
+        p.write_text(json.dumps(_doc("nfl", "1", "final", [player])))
+        now = p.stat().st_mtime
+        assert read() == read() and count.call_count == 1
+        now += YP.FINAL_FOR_S + 1
+        assert not read()
+        p.write_text(json.dumps(_doc("nfl", "1", "live", [player])))
+        os.utime(p, (now, now))
+        assert read()[YP._fold("A Player")][0]["state"] == "live"
+
+
 def test_the_server_and_the_live_tab():
     srv = (ROOT / "server.py").read_text()
     get = srv[srv.index("    def _alerts_get(self, path: str, query: dict | None = None):"):srv.index("    def _alerts_post(")]

@@ -133,7 +133,7 @@ def _from_doc(doc: dict, mtime: float, now: float) -> list[dict]:
     return out
 
 
-def _read(path: Path):
+def _read(path: Path, *, game=False):
     try:
         mtime = path.stat().st_mtime
     except OSError:
@@ -145,6 +145,14 @@ def _read(path: Path):
         doc = json.loads(path.read_text())
     except (OSError, ValueError):
         return None, mtime
+    if game and isinstance(doc, dict):
+        # The live strip needs no plays, charts or game narrative. Keep
+        # hockey identifiers for the box merge, otherwise just the lines.
+        if doc.get("league") == "nhl":
+            doc = {k: doc.get(k) for k in ("league", "home", "away", "live", "event_id")}
+        else:
+            rows = _from_doc(doc, mtime, mtime)
+            doc = {"lines": [(_fold(e["player"]), e) for e in rows]}
     _cache[str(path)] = (mtime, doc)
     return doc, mtime
 
@@ -157,7 +165,7 @@ def index(pbp_dir: Path = PBP_DIR, nhl_box: Path = NHL_BOX, now: float | None = 
     seen = set()
     for path in sorted(Path(pbp_dir).glob("*.json")) if Path(pbp_dir).is_dir() else []:
         seen.add(str(path))
-        doc, mtime = _read(path)
+        doc, mtime = _read(path, game=True)
         if not isinstance(doc, dict):
             continue
         if doc.get("league") == "nhl":
@@ -165,8 +173,9 @@ def index(pbp_dir: Path = PBP_DIR, nhl_box: Path = NHL_BOX, now: float | None = 
             # file only says which game id the page opens.
             nhl_games[(doc.get("away"), doc.get("home"))] = (doc, mtime)
             continue
-        for e in _from_doc(doc, mtime, t):
-            idx.setdefault(_fold(e["player"]), []).append(e)
+        for key, e in doc["lines"]:
+            if e["state"] != "final" or t - mtime <= FINAL_FOR_S:
+                idx.setdefault(key, []).append(e.copy())
     box, mtime = _read(Path(nhl_box))
     for g in (box or {}).get("games") or [] if isinstance(box, dict) else []:
         doc, _m = nhl_games.get((g.get("away"), g.get("home")), (None, 0.0))
@@ -175,7 +184,7 @@ def index(pbp_dir: Path = PBP_DIR, nhl_box: Path = NHL_BOX, now: float | None = 
         merged = dict(doc, players=g.get("players") or [])
         for e in _from_doc(merged, mtime, t):
             idx.setdefault(_fold(e["player"]), []).append(e)
-    for k in [k for k in _cache if k not in seen and k != str(nhl_box)]:
+    for k in [k for k in tuple(_cache) if k not in seen and k != str(nhl_box)]:
         _cache.pop(k, None)
     return idx
 
@@ -203,12 +212,14 @@ def mine(watches, idx: dict | None = None, lineup=()) -> list[dict]:
     """The lines for a member's player watches, then a linked lineup's
     starters not already followed: live games first, in that order, one
     line per player per game. A starter's line says so (``lineup``)."""
-    idx = index() if idx is None else idx
     order: list[str] = []
     for w in watches or []:
         key = _fold((w or {}).get("value"))
         if (w or {}).get("kind") == "player" and key and key not in order:
             order.append(key)
+    if not order and not lineup:
+        return []
+    idx = index() if idx is None else idx
     # A starter is the fantasy app's spelling (Sleeper's "Kenneth Walker"),
     # the index the box score's ("Kenneth Walker III"): a name the index
     # does not hold is tried again with the suffixes off both sides.
