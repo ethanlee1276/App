@@ -2,7 +2,11 @@
   "codex/growth-nfl": [
     "docs/growth_nfl",
     "engine/analytics.py",
-    "tests/test_growth_nfl.py"
+    "tests/test_growth_nfl.py",
+    "web/index.html",
+    "web/js/sample-nfl.js",
+    "web/sample-nfl.html",
+    "web/sitemap.xml"
   ],
   "codex/live-speed": [
     "engine/yourplayers.py",
