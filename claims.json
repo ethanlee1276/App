@@ -1,4 +1,8 @@
 {
+  "codex/nfl-post": [
+    "launch.py",
+    "tests/test_nfl_post_window.py"
+  ],
   "codex/social-login": [
     "docs/SOCIAL_LOGIN.md",
     "engine/sociallogin.py",
