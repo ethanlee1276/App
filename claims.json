@@ -1,4 +1,9 @@
 {
+  "codex/campaign-pipeline": [
+    "docs/REPORT_REELS.md",
+    "tests/test_report_reels.py",
+    "tools/report_reels.py"
+  ],
   "codex/growth-nfl": [
     "docs/growth_nfl",
     "engine/analytics.py",
