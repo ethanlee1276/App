@@ -1148,5 +1148,5 @@ a.pw-door-go { text-decoration: none; }
 .provider-options .btn { min-height: 46px; width: 100%; justify-content: center; }
 .provider-options > span { color: var(--text-mute); text-align: center; font-size: var(--fs-xs); }
 .provider-message:empty { display: none; }
-.provider-message, .provider-welcome p { color: var(--text-dim); line-height: 1.5; }
+.provider-message, .provider-welcome p { color: var(--text-dim); line-height: var(--lh-snug); }
 .provider-welcome .btn { margin-top: 10px; }
