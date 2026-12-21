@@ -381,9 +381,17 @@ def _json_by_mtime(path) -> dict:
 #: markets. Nothing said so. The bug scan's fit ages read each store's file date (bugscan.stale_fits), and this store
 #: is shared, rewritten every week by college's fit and the NFL's. Each league's own entries carry their day.
 def temperature_ages(cal_path=None) -> dict:
-    """``{sport: {"markets": n, "newest": day, "oldest": day, "undated": k}}``: the days each league's calibrations
-    were fitted by calibrate.py (basis "history", or none on an entry from before the field), the alternate rungs'
-    keys left out; a day is None when no entry of the league carries one. {} when the store will not read."""
+    """``{sport: {"markets": n, "newest": day, "oldest": day, "undated": k, "by_market": {market: day}}}``: the days
+    each league's calibrations were fitted by calibrate.py (basis "history", or none on an entry from before the
+    field), the alternate rungs' keys left out; a day is None when no entry of the league carries one. {} when the
+    store will not read.
+
+    WHICH MARKET, NOT JUST THAT ONE IS OLD (2026-12-21). The live check warned that college basketball was refitted
+    on 18 December with the oldest of its five markets still the fit of 29 November, and nothing said which of the
+    five. The owner cannot act on that and nor can the next chat: `cbb_count` covers four markets (ast, fg3m, pts,
+    pra) and the heartbeat showed all four on the narrow curve with an empty ``off_curve``, so the stale one is the
+    fifth, which no per-market refit touches. ``by_market`` names it. An undated entry is carried as None, so a
+    market the store has but never stamped is visible too."""
     from . import calibrate as cal
     stored = _json_by_mtime(cal_path or cal.DEFAULT_PATH)
     got: dict = {}
@@ -392,16 +400,20 @@ def temperature_ages(cal_path=None) -> dict:
             continue
         if str(e.get("basis") or cal.BASIS_HISTORY) != cal.BASIS_HISTORY:
             continue
-        mine = got.setdefault(key.split(":", 1)[0], {"days": [], "undated": 0})
+        sp, market = key.split(":", 1)
+        mine = got.setdefault(sp, {"days": [], "undated": 0, "by_market": {}})
         day = str(e.get("fitted_at") or "")[:10]
         try:
             _dt.date.fromisoformat(day)
         except ValueError:
             mine["undated"] += 1
+            mine["by_market"][market] = None
             continue
         mine["days"].append(day)
+        mine["by_market"][market] = day
     return {sp: {"markets": len(v["days"]) + v["undated"], "newest": max(v["days"]) if v["days"] else None,
-                 "oldest": min(v["days"]) if v["days"] else None, "undated": v["undated"]}
+                 "oldest": min(v["days"]) if v["days"] else None, "undated": v["undated"],
+                 "by_market": dict(sorted(v["by_market"].items()))}
             for sp, v in sorted(got.items())}
 
 

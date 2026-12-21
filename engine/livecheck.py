@@ -393,10 +393,19 @@ def _weekly(hb, now, ctx):
             except ValueError:
                 continue
             if old_days > TEMPS_STALE_DAYS:
+                # AND WHICH MARKETS THEY ARE (21 December 2026). The warning said one of college basketball's five
+                # was still 29 November and left the owner to work out which. `cbb_count` refits four of the five
+                # (ast, fg3m, pts, pra) and the heartbeat had all four on the narrow curve, so the stale one was the
+                # fifth, which no per-market refit touches — the fact that says where to look. The names come from
+                # `deepfit.temperature_ages`'s by_market; without it the line reads as it did before.
+                named = ", ".join(sorted(m for m, d in (t.get("by_market") or {}).items()
+                                         if str(d or "")[:10] == str(t.get("oldest") or "")[:10]))
                 out.append(_problem("weekly.deepfit", WARN,
                                     f"The {sp.upper()}'s calibration was refitted on {t['newest']}, but the oldest "
                                     f"of its {t.get('markets')} markets is still the fit of {t['oldest']}, "
-                                    f"{old_days} days old: the temperature step is writing some of the league's "
+                                    f"{old_days} days old"
+                                    + (f" ({named})" if named else "")
+                                    + ": the temperature step is writing some of the league's "
                                     "markets and leaving the rest on an old fit, so the board corrects today's "
                                     "model with it in those.",
                                     "engine/deepfit _refit_sport (temperatures) and COUNT_FITS; calibrate.py"))
