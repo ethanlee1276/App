@@ -1,4 +1,8 @@
 {
+  "codex/live-speed": [
+    "engine/yourplayers.py",
+    "tests/test_your_players_live.py"
+  ],
   "codex/nfl-post": [
     "launch.py",
     "tests/test_nfl_post_window.py"
