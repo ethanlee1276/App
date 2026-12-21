@@ -1,6 +1,7 @@
 {
   "claude/ignore-crypto-data": [
-    ".gitignore"
+    ".gitignore",
+    "tests/test_gitignore.py"
   ],
   "codex/campaign-pipeline": [
     "docs/REPORT_REELS.md",
