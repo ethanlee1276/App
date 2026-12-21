@@ -56,8 +56,12 @@ STORE = {
 
 def test_each_league_reads_its_own_fits_and_nobody_elses():
     got = D.temperature_ages(cal_path=_store(STORE))
-    assert got["nba"] == {"markets": 2, "newest": "2026-10-17", "oldest": "2026-10-17", "undated": 0}, got["nba"]
-    assert got["cbb"] == {"markets": 2, "newest": "2026-11-29", "oldest": "2026-11-29", "undated": 1}, got["cbb"]
+    # by_market joined on 2026-12-21 so the warning can name the markets left behind; the counts and the two days
+    # are unchanged, and each league's own markets are named, the other leagues' never.
+    assert got["nba"] == {"markets": 2, "newest": "2026-10-17", "oldest": "2026-10-17", "undated": 0,
+                          "by_market": {"fg3m": "2026-10-17", "reb": "2026-10-17"}}, got["nba"]
+    assert got["cbb"] == {"markets": 2, "newest": "2026-11-29", "oldest": "2026-11-29", "undated": 1,
+                          "by_market": {"ast": None, "pts": "2026-11-29"}}, got["cbb"]
     assert "nfl" not in got, "the book fitter's entries are not the temperature step's"
     assert got["mlb"]["newest"] == "2026-09-20"
     assert D.temperature_ages(cal_path=os.path.join(tempfile.mkdtemp(), "none.json")) == {}
