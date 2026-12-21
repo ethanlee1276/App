@@ -70,7 +70,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="Validate the fixture and output path without running FFmpeg or writing a video.")
     args = parser.parse_args()
     file = args.manifest
     if file.is_symlink() or not file.is_file() or file.stat().st_size > 16384:
