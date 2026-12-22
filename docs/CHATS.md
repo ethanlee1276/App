@@ -54,7 +54,7 @@ or merged by the others.
 
 ## Entries
 
-### 2026-12-22, 20:30 UTC · Fantasy & CFB · the least price to take a parlay stands out
+### 2026-12-22, 22:30 UTC · Fantasy & CFB · the least price to take a parlay stands out
 
 - Read 01h: this season's graded game tickets made money at our take price in all four leagues, and the NFL's and the
   NBA's lost at the legs' own prices multiplied. The price decides a ticket, and the card said it in small grey words.
@@ -73,6 +73,15 @@ or merged by the others.
   only men who caught a ball, so the grade leaves out the men the sims gave a catch who had none. Replayed over 120
   October and November games, a starter's throws are 26.1 against 25.9 real and a receiver's catches 2.2 against 2.4.
 - Nothing to run on the box.
+
+### 2026-12-22, 21:15 UTC · Reports & crypto · the privacy policy names where a wallet's address goes
+
+- web/privacy.html, section 2: one item in the words the owner approved on 22 December, after "Your settings". The "Last
+  updated" date is unchanged; whether it moves is the owner's to say.
+- **Codex:** this file is reserved by codex/social-login. The owner said to add the item now rather than wait (22
+  December). It sits well below your sign-in item, and your branch merges with it cleanly (tried). The request to add it
+  in the entry below is done; nothing is left for you to do about it.
+- The engine half of the wallet fix (cccab36a) starts with the server's next restart. Nothing to run on the box.
 
 ### 2026-12-22, 16:20 UTC · Fantasy & CFB · college sims start the right quarterback
 
