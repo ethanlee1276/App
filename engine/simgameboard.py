@@ -433,10 +433,15 @@ def projections(board: dict) -> dict:
 
 #: The passing rows a book hangs on the man it expects to start.
 PASS_ROWS = ("pass_att", "pass_yds", "pass_cmp", "pass_int")
+#: A college throw's yards (the 2026 logs: 396,159 on 53,604), to weigh a man priced on yards alone against one
+#: priced on throws.
+YDS_A_THROW = 7.4
 
 #: College's sims seat only a passer a book prices, else the starter the board names (`team_inputs` has the measure).
 #: OFF until the owner says so: the sims are one of the reads behind the Over/Under page's picks
-#: (engine/overunder.lean_sims), so turning it on can change which college picks that page posts.
+#: (engine/overunder.lean_sims), so turning it on can change which college picks that page posts, and the Simplified
+#: View's and the live tracker's copies of them. Turned on WITH college's next engine version (simgame.LEAGUE_VERSION,
+#: 23), so the ranges the sims learned from games the wrong passer started are not laid over the right ones.
 CFB_BOOKED_ONLY = False
 
 
@@ -644,8 +649,8 @@ def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | 
     file, hurt, benched or beaten out, at a proxy line, and the one with the most throws a game was seated here as
     the man "the board prices", so the starter it had named (``qb_read``) was never asked for. Replayed on the last
     twenty December games with the board's own rows: the man who threw most started for 21 of 40 sides, 14.2 throws a
-    line against 26.4; read this way, 35 of 40 and 19.6 against 25.9 (nearer, still short). The same rows also kept
-    receivers and backs in the game who had stopped playing. Switched by CFB_BOOKED_ONLY."""
+    line against 26.4; read this way, 35 of 40 and 19.5 against 25.9 (nearer, still short). The same rows kept
+    receivers and backs in the game who had stopped playing (`_in_the_game`). Switched by CFB_BOOKED_ONLY."""
     from . import playsim
     games = logs.get("games") or []
     prof = playsim.profile(games)
@@ -661,9 +666,15 @@ def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | 
 
     # the quarterback: the one the board prices passing for, else the depth chart's replacement
     qb = prof["qb"]
-    passers = sorted(((v.get("pass_att") or v.get("pass_yds") or 0.0, p) for p, v in (proj or {}).items()
-                      if (v.get("pass_att") or v.get("pass_yds"))
-                      and (books is None or books.get(p, set()).intersection(PASS_ROWS))), reverse=True)
+    if books is None:
+        passers = sorted(((v.get("pass_att") or v.get("pass_yds") or 0.0, p) for p, v in (proj or {}).items()
+                          if v.get("pass_att") or v.get("pass_yds")), reverse=True)
+    else:
+        # the men a book prices to throw, in throws (his yards over YDS_A_THROW where he has no attempts row), and
+        # one ruled out or pulled gives way to the next
+        passers = sorted(((v.get("pass_att") or v.get("pass_yds") / YDS_A_THROW, p) for p, v in (proj or {}).items()
+                          if (v.get("pass_att") or v.get("pass_yds")) and _norm(p) not in out
+                          and books.get(p, set()).intersection(PASS_ROWS)), reverse=True)
     if passers and _norm(passers[0][1]) not in out:
         qb = passers[0][1]
     elif starter and _norm(starter) not in out:
@@ -744,6 +755,28 @@ def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | 
     return doc
 
 
+def _in_the_game(proj: dict, team: dict, books: dict, games: list) -> dict:
+    """College's projections without the men our own rows alone would put in the game: the engine seats every man it is
+    handed a projection for (engine/simgame.Match), so one no book prices who missed his team's last ABSENT_GAMES
+    games came back at a full share, and a benched passer came back as a runner. A passer who does not start keeps
+    only what a book prices. On the same twenty games a receiver's line went from 2.09 simulated catches to 2.29
+    (3.25 real), where the right passer alone had left it under the old read's 2.17."""
+    recent = _recent_players(games, ABSENT_GAMES)
+    pos = team.get("positions") or {}
+    threw = {p for _s, _w, g in games for p, st in g.items() if st.get("pass_att")}
+    keep = {}
+    for p, v in proj.items():
+        if p == team.get("qb"):
+            keep[p] = v
+        elif pos.get(p) == "QB" or v.get("pass_att") or v.get("pass_yds") or (p in threw and not pos.get(p)):
+            mine = {m: x for m, x in v.items() if m in books.get(p, ())}
+            if mine:
+                keep[p] = mine
+        elif p in books or p in recent:
+            keep[p] = v
+    return keep
+
+
 def game_inputs(game: dict, logs: dict, proj: dict, tds: dict, out: set, board: dict | None = None,
                 routes: dict | None = None, league: str = "nfl", starters: dict | None = None) -> dict | None:
     """The inputs engine/simgame.run plays one game from, or None when a team has no profile. ``routes``: the
@@ -765,6 +798,9 @@ def game_inputs(game: dict, logs: dict, proj: dict, tds: dict, out: set, board: 
             return None
         teams[code] = t
     keep_proj = {c: {p: v for p, v in (proj.get(c) or {}).items() if _norm(p) not in out} for c in teams}
+    if books is not None:
+        keep_proj = {c: _in_the_game(keep_proj[c], teams[c], books.get(c) or {}, (logs.get(c) or {}).get("games") or [])
+                     for c in teams}
     keep_td = {c: {p: v for p, v in (tds.get(c) or {}).items() if _norm(p) not in out} for c in teams}
     doc = {"home": game["home"], "away": game["away"], "spread": game["spread"], "total": game["total"],
            "teams": teams, "proj": keep_proj, "td": keep_td}

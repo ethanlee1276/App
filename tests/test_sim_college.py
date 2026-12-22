@@ -267,18 +267,20 @@ def test_a_passer_no_book_prices_does_not_take_the_starter_s_seat():
     def row(player, market, projection, priced):
         return {"player": player, "team": "HOM", "market": market, "projection": projection, "has_market": priced}
 
-    def seat(recs, starters=None, on=True):
+    def seat(recs, starters=None, on=True, gone=()):
         g = {"home": "HOM", "away": "AWY", "spread": -7.0, "total": 52.5, "date": "2026-12-06",
              "starters": starters or {}}
         board = {"games": [g], "recommendations": recs}
         logs = SB.team_logs(_cfb_db(":memory:"), ["HOM", "AWY"], (2025, 2026), "cfb")
         was, SB.CFB_BOOKED_ONLY = SB.CFB_BOOKED_ONLY, on
         try:
-            return SB.game_inputs(g, logs, SB.projections(board), {}, set(), board, None, "cfb")["teams"]["HOM"]
+            inp = SB.game_inputs(g, logs, SB.projections(board), {}, {SB._norm(n) for n in gone}, board, None, "cfb")
+            return dict(inp["teams"]["HOM"], proj=inp["proj"]["HOM"])
         finally:
             SB.CFB_BOOKED_ONLY = was
 
     assert SB.CFB_BOOKED_ONLY is False, "switched on only with the owner's OK"
+    assert S.league_version("cfb") == 22, "the switch and college's engine version 23 go on together"
     ours = [row(benched, "pass_att", 34.0, False), row(starter, "pass_att", 27.0, False)]
     assert seat(ours, on=False)["qb"] == benched, "switched off, the sims read the board as they did"
     # nobody priced: the starter the board names, and without one the man who has been throwing
@@ -289,6 +291,16 @@ def test_a_passer_no_book_prices_does_not_take_the_starter_s_seat():
         == "HOM Booked Passer"
     # a price on his legs says nothing of who throws
     assert seat(ours + [row(benched, "rush_yds", 20.0, True)], {"HOM": starter})["qb"] == starter
+    # priced on yards alone, a backup's 60 yards are not more than a starter's 30 throws; one ruled out gives way
+    two = [row(starter, "pass_att", 30.0, True), row("HOM Booked Passer", "pass_yds", 60.0, True)]
+    assert seat(two)["qb"] == starter
+    assert seat(two, {"HOM": benched}, gone=[starter])["qb"] == "HOM Booked Passer"
+    # who is in the game at all: not a man on our own row alone who stopped playing, nor a benched passer as a runner
+    wr = next(iter(T._team("HOM")["receivers"]))
+    more = ours + [row(benched, "rush_att", 9.0, False), row("HOM Gone Receiver", "receptions", 5.0, False),
+                   row("HOM Back From Injury", "receptions", 4.0, True), row(wr, "receptions", 6.0, False)]
+    assert set(seat(more)["proj"]) == {starter, "HOM Back From Injury", wr}
+    assert {benched, "HOM Gone Receiver"} <= set(seat(more, on=False)["proj"]), "switched off, as it was"
     # a row with no word on its price (an older board's) is taken as priced
     assert SB.booked({"recommendations": [{"player": "A", "team": "T", "market": "pass_yds"}]}) \
         == {"T": {"A": {"pass_yds"}}}
