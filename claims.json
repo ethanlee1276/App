@@ -7,6 +7,9 @@
     ".gitignore",
     "tests/test_gitignore.py"
   ],
+  "claude/release-paywall-spacing": [
+    "docs/growth_nfl_release_marker"
+  ],
   "codex/campaign-pipeline": [
     "docs/REPORT_REELS.md",
     "tests/test_report_reels.py",
