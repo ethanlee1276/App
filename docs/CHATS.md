@@ -53,6 +53,12 @@ or merged by the others.
    Then tell the other chats the SHA you pushed.
 
 ## Entries
+### 2026-12-22, 15:07 UTC · Codex growth · Paywall spacing release candidate
+
+- Commit `b4a3564f` gives “Read a free sample report” its own row below the paywall header.
+  A signed-out browser test checks spacing and campaign tags at 390px and 1440px.
+- No billing or data changes. No host setup needed. Verify rollout separately.
+
 
 ### 2026-12-22, 14:50 UTC · Fantasy & CFB · finished parlays leave the Live page
 
