@@ -54,7 +54,7 @@ or merged by the others.
 
 ## Entries
 
-### 2026-12-22 UTC · Fantasy & CFB · finished parlays leave the Live page
+### 2026-12-22, 14:50 UTC · Fantasy & CFB · finished parlays leave the Live page
 
 - The owner, 21 December 9:33 PM ET, over 48 finished NFL SGPX parlays: "not being tracked live and not disappearing
   when the game is over". The NFL's and college's scoreboards list a whole week, so a ticket stayed until the week
@@ -68,6 +68,16 @@ or merged by the others.
 - Which tickets post, their prices and the record are unchanged. Files: engine/reportlive.py, web/js/report.js,
   web/js/app.js (the report panel's footer count), livescore_build.py (nhl_box_pass), and their tests.
 - Nothing to run on the box.
+
+### 2026-12-21, 22:01 UTC · Codex growth · PR #6 release candidate
+
+- Reviewed commits `305b7438`, `a039bb2f`, `ffe0805c` and `0aabad37`. The free Bears–Bills
+  retrospective opens from the homepage without a login or card. It links to the public Record
+  and, when available, the monthly trial. The sample is separate from graded picks.
+- Existing first-party analytics can show campaign views and trial button clicks by channel.
+  Confirmed trial starts remain sitewide. No billing changes or new server setup.
+- Operator checks and rollback are in docs/growth_nfl/RELEASE.md. This timestamp records
+  preparation only. Verify deployment separately against the running revision.
 
 ### 2026-12-21, 13:30 UTC · Main chat (Pick of the Day / box speed) · live
 

@@ -64,7 +64,7 @@ CLIENT_EVENTS = ("visit", "view", "ask", "checkout_click",
                  # answered (what they are here for), a limit or break set.
                  "onboarding", "limit_set",
                  # A live game opened as the phone's second screen (detail.js).
-                 "second_screen")
+                 "second_screen", "sample_trial_click")
 #: What only the server knows: a Stripe status change (see transition()).
 SERVER_EVENTS = ("trial_started", "subscribed", "trial_converted", "canceled", "renewed",
                  # An alert that reached a phone, by its kind (the page column
@@ -255,6 +255,19 @@ def report(days: int = 7, path=None, accounts_path=None) -> str:
         out.append(f"{day}  " + "  ".join(f"{by_day[day].get(c, 0):>9}" for c in cols))
     if not by_day:
         out.append("  (no counts in this window)")
+    # Billing transitions have no source. Never attribute them to a browser click.
+    sample = {}
+    for _day, event, page, source, _who, n in rows:
+        if source != "campaign" or event not in ("view", "sample_trial_click"):
+            continue
+        if page in ("sample_nfl_instagram", "sample_nfl_newsletter", "sample_nfl_partner"):
+            counts = sample.setdefault(page[len("sample_nfl_"):], [0, 0])
+            counts[int(event == "sample_trial_click")] += n
+    if sample:
+        out += ["", "NFL sample campaign", "source          views   trial button clicks"]
+        out.extend(f"{channel:<15} {views:>5}   {clicks:>5}" for channel, (views, clicks) in sorted(sample.items()))
+        starts = sum(row.get("trial_started", 0) for row in by_day.values())
+        out.append(f"Sitewide trial starts (unattributed)  {starts}")
     if pages:
         out += ["", "most viewed pages:"] + [f"  {p:<16}{n:>7}" for p, n in
                                             sorted(pages.items(), key=lambda kv: -kv[1])[:12]]
