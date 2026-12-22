@@ -43,6 +43,9 @@
     "launch.py",
     "tests/test_nfl_post_window.py"
   ],
+  "codex/paywall-sample-spacing": [
+    "tests/test_sample_spacing.py"
+  ],
   "codex/roof-guide": [
     "tests/test_football_roof_weather.py",
     "web/football-roof-weather.html"
