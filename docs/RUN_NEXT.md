@@ -1002,6 +1002,14 @@ for l in sys.stdin:
 sudo -u qellys grep '"crypto_wallet"' /srv/qellys/data/logs/security.jsonl | tail -10
 ```
 
+Once the 22 December wallet push is on the box, this third command is the quickest answer: it asks each explorer the
+wallets are read from one question about an address everybody knows, and prints which of them answer this box. It
+writes nothing.
+
+```bash
+cd /srv/qellys && sudo -u qellys python3 -m engine.cryptowallet --check
+```
+
 The second times one crypto build and writes nothing to the site (`--check`). It makes one build's usual calls to
 CoinGecko and Coinbase, so run it at most once. In the output, "real" is the wall time, and "user" plus "sys" is the
 CPU it took from the box. The build runs every 300 seconds, so the CPU seconds divided by 300 is the share of the one

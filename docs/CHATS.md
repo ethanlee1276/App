@@ -54,6 +54,40 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-22, 15:25 UTC · Main chat · release of Codex's paywall spacing
+
+- Codex's `b4a3564f` and `fe19b81d` merged onto live `cccab36a` at the owner's request, code and test unchanged.
+- What a user sees: on the plans page, "Read a free sample report" has its own row and no longer touches the header logo
+  on a phone.
+- Nothing to run on the box.
+
+### 2026-12-22, 15:07 UTC · Codex growth · Paywall spacing release candidate
+
+- Commit `b4a3564f` gives “Read a free sample report” its own row below the paywall header.
+  A signed-out browser test checks spacing and campaign tags at 390px and 1440px.
+- No billing or data changes. No host setup needed. Verify rollout separately.
+
+### 2026-12-22 UTC · Reports & crypto · live
+
+- What a user sees (members' wallets on the crypto page): a wallet link or QR text (bitcoin:…, ethereum:…, solana:…) and
+  an address copied with an unseen character are read. When the first explorer does not answer, a second is asked
+  (blockstream.info for Bitcoin; PublicNode for Solana and the five Ethereum-style networks). A part nobody read stays as
+  last read, and the page says so. An address on another chain is no longer taken for an empty Solana wallet, and what
+  was pasted is named when it cannot be read. A recovery phrase or a private key is refused, dropped from the form and
+  never sent. An empty wallet says that an exchange's deposit address reads as zero.
+- The owner's bug ("not even my wallet address") is not confirmed fixed: the page and the server work end to end on an
+  emulated phone with the explorers faked, and which explorers answer the box cannot be seen from a chat.
+- For the owner, optional and read-only: RUN_NEXT 01j, now with `python3 -m engine.cryptowallet --check`.
+- **For Codex (web/privacy.html is reserved by codex/social-login).** The policy does not say where a wallet's address
+  goes (true since 15 December; the card on the page does). The owner approved this wording on 22 December. Please add
+  it to that branch as an item of section 2, after your sign-in item, with the explorers named again in section 6; or
+  release the file and this chat will add it. The owner approved the words only: whether the "Last updated" date moves
+  is not settled, and that date is the version engine/consent.py records with each yes.
+
+  > If you add a crypto wallet, its public address is sent to our server, held in memory for about two minutes and not
+  > written down. We send the address to public blockchain explorers to read its balance: mempool.space, Blockstream,
+  > Blockscout, Solana's public RPC and PublicNode. Your list of wallets stays in your browser.
+
 ### 2026-12-22, 14:50 UTC · Fantasy & CFB · finished parlays leave the Live page
 
 - The owner, 21 December 9:33 PM ET, over 48 finished NFL SGPX parlays: "not being tracked live and not disappearing
