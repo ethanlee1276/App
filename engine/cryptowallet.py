@@ -45,6 +45,7 @@ tokens would otherwise be held whole in memory, five networks at once, on the bo
 """
 from __future__ import annotations
 
+import http.client
 import json
 import re
 import sys
@@ -60,6 +61,7 @@ SHARE = 2                      # one reader may hold at most 1/SHARE of an explo
 CACHE_S = 120                  # an answer is kept this long, in memory only, for the reader who asked
 CACHE_MAX = 400                # answers kept at once
 TIMEOUT = 10                   # seconds a call may take
+READ_S = 25                    # seconds a whole read may take, both explorers together: a read holds a server thread
 MAX_BODY = 2_000_000           # bytes an explorer's answer may run to; a longer one is refused before it is parsed
 TOKENS_MAX = 60                # tokens a network lists, the valued ones first
 USER_AGENT = "qellys-book/0.1 (wallet read)"
@@ -118,6 +120,10 @@ class Busy(Exception):
     """The box's explorer budget for this minute is spent."""
 
 
+class TooLong(OSError):
+    """An explorer answered, with more than MAX_BODY bytes."""
+
+
 class NotAnAddress(ValueError):
     """The explorer itself says this is no address (a mistyped letter): the reader's to fix, not an outage."""
 
@@ -133,7 +139,8 @@ def bare(address: str) -> str:
     address in it is the token's contract, not the reader's."""
     a = _UNSEEN.sub("", str(address or ""))
     link = _LINK.match(a)
-    return link.group(1) if link else a
+    a = link.group(1) if link else a
+    return "0x" + a[2:] if a[:2] == "0X" else a
 
 
 def _b58_len(a: str) -> int:
@@ -203,18 +210,22 @@ def _capped(res, limit: int) -> bytes:
         parts.append(piece)
         size += len(piece)
         if size > limit:
-            raise OSError("the explorer's answer is too large to read")
+            raise TooLong("the explorer's answer is too large to read")
 
 
-def _wire(method: str, url: str, body=None):
+def _wire(method: str, url: str, body=None, timeout: float = TIMEOUT):
     """One call to an explorer: JSON in and out, a short timeout, a plain User-Agent, nothing cached on disk, and no
-    answer longer than MAX_BODY bytes."""
+    answer longer than MAX_BODY bytes. An answer cut off on the way (http.client's own errors, which are neither an
+    OSError nor a ValueError) is the explorer not answering, like any other failure of the wire."""
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(url, data=data, method=method,
                                  headers={"User-Agent": USER_AGENT, "Accept": "application/json",
                                           **({"Content-Type": "application/json"} if data else {})})
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as res:       # noqa: S310 — fixed https hosts only
-        raw = _capped(res, MAX_BODY)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as res:   # noqa: S310 — fixed https hosts only
+            raw = _capped(res, MAX_BODY)
+    except http.client.HTTPException as exc:
+        raise OSError(f"the answer broke off ({type(exc).__name__})") from None
     return json.loads(raw.decode("utf-8"))
 
 
@@ -246,18 +257,23 @@ def _second(fetch, spend):
 
 def _btc(address: str, fetch, ask) -> tuple:
     where = urllib.parse.quote(address)
-    try:
-        d = fetch("GET", MEMPOOL + where, None)
+
+    def one(call, base):
+        try:
+            d = call("GET", base + where, None)
+        except urllib.error.HTTPError as exc:
+            if exc.code == 400:
+                raise NotAnAddress("No Bitcoin address reads like that: check it against your wallet.") from None
+            raise
         if not isinstance(d, dict) or not isinstance(d.get("chain_stats"), dict):
             raise OSError("no balance in the answer")
-    except urllib.error.HTTPError as exc:
-        if exc.code == 400:
-            raise NotAnAddress("No Bitcoin address reads like that: check it against your wallet.") from None
-        d = ask("GET", MEMPOOL_BACK + where)
+        return d
+    try:
+        d = one(fetch, MEMPOOL)
+    except NotAnAddress:
+        raise
     except (OSError, ValueError):
-        d = ask("GET", MEMPOOL_BACK + where)
-    if not isinstance(d.get("chain_stats"), dict):
-        raise OSError("no balance in the answer")
+        d = one(ask, MEMPOOL_BACK)
     cs, ms = d.get("chain_stats") or {}, d.get("mempool_stats") or {}
     sat = lambda s: int(s.get("funded_txo_sum") or 0) - int(s.get("spent_txo_sum") or 0)
     amount = (sat(cs) + sat(ms)) / 1e8
@@ -265,18 +281,27 @@ def _btc(address: str, fetch, ask) -> tuple:
              "native": True, "contract": None, "pending": round(sat(ms) / 1e8, 8) or None}], []
 
 
-def _evm_net(net: tuple, address: str, fetch) -> list:
+def _evm_net(net: tuple, address: str, fetch, ask) -> list:
+    """One network by its Blockscout. An answer with no balance field, or no list of tokens, is a refusal in a 200
+    ({"message": …}) and not an empty wallet; a balance of null is one Blockscout has not looked up yet, so the plain
+    RPC is asked for it."""
     name, host, sym, label, dec = net
     base = f"https://{host}/api/v2/addresses/{urllib.parse.quote(address)}"
     out = []
-    head = fetch("GET", base, None) or {}
-    wei = _num(head.get("coin_balance"))
+    head = fetch("GET", base, None)
+    if not isinstance(head, dict) or "coin_balance" not in head:
+        raise OSError("no balance in the answer")
+    wei = _num(head["coin_balance"])
+    if wei is None:
+        out += [a for a in _evm_plain(net, address, ask) if a["native"]]
     if wei:
         out.append({"net": name, "sym": sym, "name": label, "amount": wei / 10 ** dec,
                     "usd": _num(head.get("exchange_rate")), "native": True, "contract": None})
-    rows = fetch("GET", base + "/token-balances", None) or []
+    rows = fetch("GET", base + "/token-balances", None)
+    if not isinstance(rows, list):
+        raise OSError("no list of tokens in the answer")
     tokens = []
-    for r in rows if isinstance(rows, list) else []:
+    for r in rows:
         t = (r or {}).get("token") or {}
         if str(t.get("type") or "").upper() != "ERC-20":
             continue                                   # NFTs and the like: not coins
@@ -319,7 +344,7 @@ def _evm_one(net: tuple, address: str, fetch, ask) -> tuple:
     """One network: Blockscout, else its plain RPC with the tokens nobody read named as missing. A 404 where the RPC
     sees nothing either is an address that network has never met: empty, not missing."""
     try:
-        return _evm_net(net, address, fetch), []
+        return _evm_net(net, address, fetch, ask), []
     except Exception as exc:                           # noqa: BLE001 — whatever went wrong, the second is asked
         assets = _evm_plain(net, address, ask)
         unmet = isinstance(exc, urllib.error.HTTPError) and exc.code == 404 and not assets
@@ -348,11 +373,16 @@ def _sol(address: str, fetch, ask) -> tuple:
         if not isinstance(res, dict) or res.get("value") is None:
             raise OSError("the RPC gave no balance")
         return res["value"]
+    up = [True]                                        # the first RPC, until it fails once: a read does not wait on
+                                                       # it again for each of its three calls
+
     def either(method, params):
-        try:
-            return rpc(method, params)
-        except (OSError, ValueError, TypeError, AttributeError):
-            return rpc(method, params, first=False)
+        if up[0]:
+            try:
+                return rpc(method, params)
+            except (OSError, ValueError, TypeError, AttributeError):
+                up[0] = False
+        return rpc(method, params, first=False)
     bal = either("getBalance", [address])
     assets = []
     if bal:
@@ -372,7 +402,8 @@ def _sol(address: str, fetch, ask) -> tuple:
             amt = _num((info.get("tokenAmount") or {}).get("uiAmount"))
             if mint and amt:
                 held[mint] = held.get(mint, 0.0) + amt
-    for mint, amt in sorted(held.items(), key=lambda kv: -kv[1]):
+    # The mints known here first: sorted by amount alone, sixty airdrops of a million each pushed a wallet's USDC off.
+    for mint, amt in sorted(held.items(), key=lambda kv: (kv[0] not in SOL_MINTS, -kv[1])):
         sym, name = SOL_MINTS.get(mint, (mint[:4] + "…", "Token " + mint[:4] + "…" + mint[-4:]))
         assets.append({"net": "solana", "sym": sym, "name": name, "amount": amt,
                        "usd": 1.0 if sym in ("USDC", "USDT") else None, "native": False, "contract": mint})
@@ -395,7 +426,14 @@ def read(address: str, fetch=None, now: float | None = None, reader=None) -> dic
         if hit:
             return hit[1]
     _spend(_cost(chain), now, reader)
-    fetch = fetch or _wire
+    until = time.monotonic() + READ_S
+
+    def timed(method, url, body=None):
+        left = until - time.monotonic()
+        if left <= 0:
+            raise OSError("the read ran out of time")
+        return _wire(method, url, body, timeout=min(TIMEOUT, left))
+    fetch = fetch or timed
     ask = _second(fetch, lambda cost: _spend(cost, now, reader))
     try:
         assets, missing = {"btc": _btc, "evm": _evm, "sol": _sol}[chain](address, fetch, ask)
@@ -426,24 +464,29 @@ def check(fetch=None, say=print) -> int:
     """Each explorer asked once, first and second, and a line for each: answered, or what it said instead. Reads only
     and writes nothing. Returns how many did not answer."""
     fetch = fetch or _wire
-    sol = {"jsonrpc": "2.0", "id": 1, "method": "getBalance", "params": [CHECK["sol"]]}
 
-    def value(d):
-        return d["result"]["value"]
+    def sol(url):
+        for method, more in (("getBalance", []),
+                             ("getTokenAccountsByOwner", [{"programId": SOL_PROGRAMS[0]}, {"encoding": "jsonParsed"}])):
+            d = fetch("POST", url, {"jsonrpc": "2.0", "id": 1, "method": method, "params": [CHECK["sol"]] + more})
+            if not isinstance(d.get("result"), dict):
+                raise OSError(f"{method}: {json.dumps(d.get('error'))}")
     asks = [("mempool.space", lambda: fetch("GET", MEMPOOL + CHECK["btc"], None)["chain_stats"]),
             ("blockstream.info (second)", lambda: fetch("GET", MEMPOOL_BACK + CHECK["btc"], None)["chain_stats"])]
     for net in EVM_NETS:
-        asks.append((net[1], lambda net=net: _evm_net(net, CHECK["evm"], fetch)))
+        asks.append((net[1], lambda net=net: _evm_net(net, CHECK["evm"], fetch, fetch)))
         asks.append((urllib.parse.urlsplit(EVM_BACK[net[0]]).hostname + " (second)",
                      lambda net=net: _evm_plain(net, CHECK["evm"], fetch)))
-    asks += [("api.mainnet-beta.solana.com", lambda: value(fetch("POST", SOLANA_RPC, sol))),
-             ("solana-rpc.publicnode.com (second)", lambda: value(fetch("POST", SOLANA_BACK, sol)))]
+    asks += [("api.mainnet-beta.solana.com", lambda: sol(SOLANA_RPC)),
+             ("solana-rpc.publicnode.com (second)", lambda: sol(SOLANA_BACK))]
     down = 0
     for name, ask in asks:
         t = time.time()
         try:
             ask()
             said = "answered"
+        except TooLong:
+            said = "answered (this address's list is too long to read; an ordinary wallet's is not)"
         except Exception as exc:                       # noqa: BLE001 — the line is the point
             down += 1
             said = f"NO: {type(exc).__name__} {_clean(exc, 120)}"

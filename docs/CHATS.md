@@ -54,6 +54,20 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-22 UTC · Reports & crypto · live
+
+- What a user sees (members' wallets on the crypto page): a wallet link or QR text (bitcoin:…, ethereum:…, solana:…) and
+  an address copied with an unseen character are read. When the first explorer does not answer, a second is asked
+  (blockstream.info for Bitcoin; PublicNode for Solana and the five Ethereum-style networks). A part nobody read stays as
+  last read, and the page says so. An address on another chain is no longer taken for an empty Solana wallet, and what
+  was pasted is named when it cannot be read. A recovery phrase or a private key is refused, dropped from the form and
+  never sent. An empty wallet says that an exchange's deposit address reads as zero.
+- The owner's bug ("not even my wallet address") is not confirmed fixed: the page and the server work end to end on an
+  emulated phone with the explorers faked, and which explorers answer the box cannot be seen from a chat.
+- For the owner, optional and read-only: RUN_NEXT 01j, now with `python3 -m engine.cryptowallet --check`.
+- Open: web/privacy.html does not name the explorers a wallet's address is sent to (true since 15 December; the card on
+  the page does). The wording is the owner's to approve, and the file is reserved by codex/social-login.
+
 ### 2026-12-21, 13:30 UTC · Main chat (Pick of the Day / box speed) · live
 
 - Commits `86cd2dd8`, `67151e5a`, `43e77ab4` (live earlier today as f34d07ad), then `4e34c0f4`, and now the
