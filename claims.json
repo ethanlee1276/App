@@ -7,6 +7,12 @@
     "tests/test_the_crypto_page_draws_every_report.py",
     "web/js/crypto.js"
   ],
+  "claude/cfb-game-bets-suppression-p98d85": [
+    "engine/reportlive.py",
+    "livescore_build.py",
+    "tests/test_a_graded_slip_says_what_to_do_next.py",
+    "tests/test_a_reports_parlays_are_followed_live.py"
+  ],
   "claude/ignore-crypto-data": [
     ".gitignore",
     "tests/test_gitignore.py"
