@@ -75,6 +75,16 @@ or merged by the others.
   > written down. We send the address to public blockchain explorers to read its balance: mempool.space, Blockstream,
   > Blockscout, Solana's public RPC and PublicNode. Your list of wallets stays in your browser.
 
+### 2026-12-21, 22:01 UTC · Codex growth · PR #6 release candidate
+
+- Reviewed commits `305b7438`, `a039bb2f`, `ffe0805c` and `0aabad37`. The free Bears–Bills
+  retrospective opens from the homepage without a login or card. It links to the public Record
+  and, when available, the monthly trial. The sample is separate from graded picks.
+- Existing first-party analytics can show campaign views and trial button clicks by channel.
+  Confirmed trial starts remain sitewide. No billing changes or new server setup.
+- Operator checks and rollback are in docs/growth_nfl/RELEASE.md. This timestamp records
+  preparation only. Verify deployment separately against the running revision.
+
 ### 2026-12-21, 13:30 UTC · Main chat (Pick of the Day / box speed) · live
 
 - Commits `86cd2dd8`, `67151e5a`, `43e77ab4` (live earlier today as f34d07ad), then `4e34c0f4`, and now the
