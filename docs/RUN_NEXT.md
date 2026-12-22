@@ -1046,6 +1046,9 @@ cd /srv/qellys && { sudo -u qellys python3 potdcheck.py; sudo -u qellys nice -n 
 
 ## 01h. Once the 16 December evening push is on the box: the tickets with and without the legs that lost as singles
 
+**DONE, 22 December 2026: the owner ran it. Nothing changes on the tickets; the answer is at the end of
+docs/GAME_REPORTS_2026-12-16.md. No need to run it again.**
+
 A game report's picks are its tickets' legs, and two kinds of leg lost as single bets all season. Hockey's
 Red-priced picks (the price needs more than our own chance by over 2 points): the report's, 16 November to 15
 December, 380 picks at -4.6% a bet, the Green ones 426 at +4.6%. And college football's props other than touchdowns

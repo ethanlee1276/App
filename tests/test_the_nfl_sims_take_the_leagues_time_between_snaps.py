@@ -11,7 +11,7 @@ points a drive. What is held here:
     bit;
   * on the suite's games the gap after a run, a catch and a sack is the league's, and a side runs fewer snaps and
     drives than before (61.2 and 10.8 on the four prices; 61.8 and 10.9 before);
-  * every kept NFL game is played again (VERSION 24), college's as they were (22).
+  * every kept NFL game is played again (VERSION 24), college's as they were (22 then, 23 since 22 December).
 The finals' key margins stay as they were (12,000 games of the suite's match at four prices, calibrated alike: margins
 of three 13.5% against 13.3%, of seven 8.4% against 8.0%). What remains (docs/SIM_DATA_AUDIT.md 2b): a few more
 incompletions and fouls than the league's (a snap 30.6 seconds after the one before, the league's 31.1), and drives a
@@ -130,9 +130,9 @@ def test_the_gaps_are_the_leagues_and_a_side_runs_its_snaps():
 
 
 def test_every_kept_nfl_game_is_played_again_and_colleges_are_not():
-    assert S.VERSION >= 24 and S.league_version("nfl") == S.VERSION and S.league_version("cfb") == 22
+    assert S.VERSION >= 24 and S.league_version("nfl") == S.VERSION and S.league_version("cfb") == 23
     import simgame_build as B
-    assert B.engine_version("nfl") == S.VERSION and B.engine_version("cfb") == 22
+    assert B.engine_version("nfl") == S.VERSION and B.engine_version("cfb") == 23
 
 
 if __name__ == "__main__":

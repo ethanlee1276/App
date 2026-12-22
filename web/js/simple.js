@@ -156,7 +156,7 @@ function sfParlayHTML(c, best) {
         <span class="sf-leg-num">${l.odds != null ? `<span class="sf-px">${escapeHtml(sfOdds(l.odds))}</span>` : ""}${
           l.p != null ? `<span class="sf-lp">${sfPct(l.p)}</span>` : ""}</span></li>`).join("")}</ol>
     </div>
-    <p class="sf-line">${c.take_words ? `Take it at <b>${escapeHtml(c.take_words)}</b> or better` : ""}${
+    <p class="sf-line">${c.take_words ? `Only at <b>${escapeHtml(c.take_words)}</b> or better: pass if your book pays less` : ""}${
       book ? `${c.take_words ? " · " : ""}${escapeHtml(book)}` : ""}</p>
     ${why ? `<details class="sf-why"><summary>Why these legs</summary><ul>${why}</ul></details>` : ""}
     <footer class="sf-acts"><span class="sf-bet" data-sf-bet="${n}"></span>${
@@ -185,7 +185,7 @@ function sfSgpxHTML(c, best) {
         <span class="sf-leg-num">${l.odds != null ? `<span class="sf-px">${escapeHtml(sfOdds(l.odds))}</span>` : ""}${
           l.p != null ? `<span class="sf-lp">${sfPct(l.p)}</span>` : ""}</span></li>`).join("")}</ol>
     </div>
-    <p class="sf-line">${c.take_words ? `Take it at <b>${escapeHtml(c.take_words)}</b> or better` : ""}${
+    <p class="sf-line">${c.take_words ? `Only at <b>${escapeHtml(c.take_words)}</b> or better: pass if your book pays less` : ""}${
       book ? `${c.take_words ? " · " : ""}${escapeHtml(book)}` : ""}</p>
     ${why ? `<details class="sf-why"><summary>Why these legs</summary><ul>${why}</ul></details>` : ""}
     <footer class="sf-acts"><span class="sf-bet" data-sf-bet="${n}"></span></footer>

@@ -762,6 +762,23 @@ def test_an_answer_that_trickles_in_is_given_up_on():
     assert time.monotonic() - t < 3                                   # six seconds when only the socket is timed
 
 
+def test_the_privacy_policy_says_where_a_wallets_address_goes():
+    """The owner's words, approved 22 December 2026. Every explorer the engine asks is one the policy names."""
+    policy = " ".join((ROOT / "web" / "privacy.html").read_text(encoding="utf-8").split())
+    said = ("If you add a crypto wallet, its public address is sent to our server, held in memory for about two minutes and "
+            "not written down. We send the address to public blockchain explorers to read its balance: mempool.space, "
+            "Blockstream, Blockscout, Solana's public RPC and PublicNode. Your list of wallets stays in your browser.")
+    what = policy[policy.index("<h2>2. What we collect"):policy.index("<h2>3. What we do NOT collect")]
+    assert said in what
+    urls = [W.MEMPOOL, W.MEMPOOL_BACK, W.SOLANA_RPC, W.SOLANA_BACK, *W.EVM_BACK.values(), *("https://" + n[1] for n in W.EVM_NETS)]
+    named = {"mempool.space": "mempool.space", "blockstream.info": "Blockstream", "blockscout.com": "Blockscout",
+             "solana.com": "Solana's public RPC", "publicnode.com": "PublicNode"}
+    for u in urls:
+        site = ".".join(u.split("/")[2].split(".")[-2:])
+        assert named[site] in said, u
+    assert W.CACHE_S == 120                                           # "about two minutes"
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in tests:

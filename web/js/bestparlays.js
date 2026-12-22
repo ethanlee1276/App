@@ -199,7 +199,7 @@ function bpCardHTML(row, n, kind, sport) {
       <span class="bp-leg-what">${bpLegWords(l)}${bpLegGoneHTML(l)}</span>
       ${bpLegPriceHTML(l)}
       <span class="bp-leg-p">${bpPct(l.p)}</span></li>`).join("")}</ol>
-    <p class="bp-line">${t.take_words ? `Take it at <b>${escapeHtml(t.take_words)}</b> or better` : ""}${
+    <p class="bp-line">${t.take_words ? `Only at <b>${escapeHtml(t.take_words)}</b> or better: pass if your book pays less` : ""}${
       t.fair_words ? `${t.take_words ? " · " : ""}fair ${escapeHtml(t.fair_words)}` : ""}</p>
     ${ob.words ? `<p class="bp-book${ob.book ? " has" : ""}">${escapeHtml(ob.words)}</p>` : bpRefusedHTML(t)}
     ${bpWayHTML(t)}
@@ -256,7 +256,7 @@ function bpSgpxCardHTML(row, n) {
           ? ` · ${escapeHtml(l.sgpx_early_words || "picked before its inactives")}` : ""}</span>${bpLegGoneHTML(l)}</span>
       ${bpLegPriceHTML(l)}
       <span class="bp-leg-p">${bpPct(l.p)}</span></li>`).join("")}</ol>
-    <p class="bp-line">${t.take_words ? `Take it at <b>${escapeHtml(t.take_words)}</b> or better` : ""}${
+    <p class="bp-line">${t.take_words ? `Only at <b>${escapeHtml(t.take_words)}</b> or better: pass if your book pays less` : ""}${
       t.fair_words ? `${t.take_words ? " · " : ""}fair ${escapeHtml(t.fair_words)}` : ""}</p>
     ${ob.words ? `<p class="bp-book${ob.book ? " has" : ""}">${escapeHtml(ob.words)}</p>` : bpRefusedHTML(t)}
     ${bpWayHTML(t)}

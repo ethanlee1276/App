@@ -54,6 +54,52 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-22, 22:30 UTC · Fantasy & CFB · the least price to take a parlay stands out
+
+- Read 01h: this season's graded game tickets made money at our take price in all four leagues, and the NFL's and the
+  NBA's lost at the legs' own prices multiplied. The price decides a ticket, and the card said it in small grey words.
+- What a user sees: on a game report's parlays, before the game, a box: "Only at +206 or better. Pass if your book pays
+  less for the whole parlay", with what the legs multiply to now and whether a book is likely to pay enough after its
+  same-game cut. The repeated words are gone. The parlays page and the Simplified View say to pass on less too.
+- Which tickets post, their prices and the record are unchanged. Files: web/js/report.js, bestparlays.js, simple.js,
+  web/css/report.css and tests. This push also carries the 19:30 docs entry below.
+- Nothing to run on the box.
+
+### 2026-12-22, 19:30 UTC · Fantasy & CFB · read 01h answered, and a correction (docs only)
+
+- The owner ran 01h. Red-priced legs do not drag hockey's tickets, and college's heavy legs are not proven to: no
+  ticket changes. The numbers are at the end of docs/GAME_REPORTS_2026-12-16.md.
+- **Correction to the 16:20 entry below:** "closer, still low" was the scoring, not the sims. College box scores list
+  only men who caught a ball, so the grade leaves out the men the sims gave a catch who had none. Replayed over 120
+  October and November games, a starter's throws are 26.1 against 25.9 real and a receiver's catches 2.2 against 2.4.
+- Nothing to run on the box.
+
+### 2026-12-22, 21:15 UTC · Reports & crypto · the privacy policy names where a wallet's address goes
+
+- web/privacy.html, section 2: one item in the words the owner approved on 22 December, after "Your settings". The "Last
+  updated" date is unchanged; whether it moves is the owner's to say.
+- **Codex:** this file is reserved by codex/social-login. The owner said to add the item now rather than wait (22
+  December). It sits well below your sign-in item, and your branch merges with it cleanly (tried). The request to add it
+  in the entry below is done; nothing is left for you to do about it.
+- The engine half of the wallet fix (cccab36a) starts with the server's next restart. Nothing to run on the box.
+
+### 2026-12-22, 16:20 UTC · Fantasy & CFB · college sims start the right quarterback
+
+- College's sims were starting the wrong passer for about half the teams. Our board has a row for every passer with
+  four games on file, hurt or benched ones too, and the sims took each for a man a book had priced. Now only a passer a
+  book prices starts, else the starter the board names; and receivers and backs who had stopped playing, whom no book
+  prices, are left out.
+- Measured on twenty December games replayed with stand-in lines and projections: the right starter for 35 of 40
+  sides (21 before), 19.5 throws a passer against 25.9 real (14.4 before), a receiver's catches 2.29 against 3.25
+  (2.17 before). Closer, still low.
+- What a user sees: college Sim Games pages and the simulation numbers in college reports change as each game is
+  played again (once each, upcoming games only). **Some college picks on the Over/Under page can change before they
+  post**, and the Simplified View's and live tracker's copies with them; the owner approved it. Posted picks keep their
+  side. Report picks, parlays, SGPX, Most Likely and Pick of the Day do not read these sims.
+- Files: engine/simgameboard.py (CFB_BOOKED_ONLY), engine/simgame.py (college's version 22 to 23), test_sim_college.py,
+  and the version number in the sim tests that name it. The NFL's sims are as they were.
+- Commits f1f9a9a7 and 49fef556 (built off), and the one that turns it on. Nothing to run on the box.
+
 ### 2026-12-22, 15:25 UTC · Main chat · release of Codex's paywall spacing
 
 - Codex's `b4a3564f` and `fe19b81d` merged onto live `cccab36a` at the owner's request, code and test unchanged.

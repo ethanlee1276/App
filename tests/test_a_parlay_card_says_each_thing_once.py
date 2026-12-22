@@ -103,7 +103,9 @@ def test_the_tickets_chance_is_drawn_and_each_leg_wears_its_face():
         assert f'<div class="gr-parlay-odds {tone}"><b>{pct}%</b>' in card, card[:300]
         assert f'<i style="width:{pct}%"></i></span><span>by our numbers</span>' in card
         assert card.count("by our numbers") == 1, "the number is drawn, not said again under itself"
-        assert '<p class="gr-parlay-price">fair +191 · take it at +206 or better</p>' in card, card[:500]
+        # the least price to take it at stands in its own box since 22 December, and is not said in the line too
+        assert '<p class="gr-parlay-price">fair +191</p>' in card, card[:500]
+        assert card.count("+206 or better") == 1 and "<b>Only at +206 or better</b>" in card, card[:900]
     assert ('<span class="gr-parlay-who"><span class="gr-parlay-face">[face A One NYG 24 https://x/a.png]</span><b>'
             in cards[0]), cards[0][:700]
     assert "[face B Two NYG 24 none]" in cards[0], "the club's own mark where the board has no face"

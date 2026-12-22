@@ -97,7 +97,7 @@ def test_the_projected_backs_take_what_is_left_and_an_unpriced_back_has_a_ceilin
 
 def test_college_keeps_its_fill_and_its_version():
     assert S.RUN_FILL_GROW == 2.0
-    assert S.VERSION == 33 and S.league_version("nfl") == 33 and S.league_version("cfb") == 22
+    assert S.VERSION == 33 and S.league_version("nfl") == 33 and S.league_version("cfb") == 23
     src = (ROOT / "engine" / "simgame.py").read_text(encoding="utf-8")
     assert 'if RUN_FILL_GROW is None or match.league == "cfb":' in src
     assert "    _fill_runs(match, o, fixed)\n    match._normalise(o)" in src
