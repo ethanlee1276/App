@@ -3,6 +3,7 @@
     "docs/RUN_NEXT.md",
     "engine/cryptowallet.py",
     "tests/test_a_wallet_is_read_from_its_public_address.py",
+    "tests/test_the_crypto_page_draws_every_report.py",
     "web/js/crypto.js"
   ],
   "claude/ignore-crypto-data": [
