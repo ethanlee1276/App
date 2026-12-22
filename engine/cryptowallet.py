@@ -200,11 +200,16 @@ def _spend(cost: dict, now: float | None = None, reader=None) -> None:
             _calls.setdefault(host, []).extend([(now, reader)] * n)
 
 
-def _capped(res, limit: int) -> bytes:
-    """An answer's body read a piece at a time, and refused (OSError) as soon as it runs past `limit` bytes."""
+def _capped(res, limit: int, until: float | None = None) -> bytes:
+    """An answer's body read a piece at a time, and refused (OSError) as soon as it runs past `limit` bytes or past
+    `until` (time.monotonic): a socket's timeout starts again at every byte, so an answer that trickles in never
+    meets it. read1 hands over what has arrived; read would wait for the whole piece."""
     parts, size = [], 0
+    take = getattr(res, "read1", None) or res.read
     while True:
-        piece = res.read(min(65536, limit + 1 - size))
+        if until is not None and time.monotonic() > until:
+            raise OSError("the explorer's answer is too slow to read")
+        piece = take(min(65536, limit + 1 - size))
         if not piece:
             return b"".join(parts)
         parts.append(piece)
@@ -221,9 +226,10 @@ def _wire(method: str, url: str, body=None, timeout: float = TIMEOUT):
     req = urllib.request.Request(url, data=data, method=method,
                                  headers={"User-Agent": USER_AGENT, "Accept": "application/json",
                                           **({"Content-Type": "application/json"} if data else {})})
+    until = time.monotonic() + timeout
     try:
         with urllib.request.urlopen(req, timeout=timeout) as res:   # noqa: S310 — fixed https hosts only
-            raw = _capped(res, MAX_BODY)
+            raw = _capped(res, MAX_BODY, until)
     except http.client.HTTPException as exc:
         raise OSError(f"the answer broke off ({type(exc).__name__})") from None
     return json.loads(raw.decode("utf-8"))
@@ -281,19 +287,22 @@ def _btc(address: str, fetch, ask) -> tuple:
              "native": True, "contract": None, "pending": round(sat(ms) / 1e8, 8) or None}], []
 
 
-def _evm_net(net: tuple, address: str, fetch, ask) -> list:
+def _evm_net(net: tuple, address: str, fetch, ask) -> tuple:
     """One network by its Blockscout. An answer with no balance field, or no list of tokens, is a refusal in a 200
     ({"message": …}) and not an empty wallet; a balance of null is one Blockscout has not looked up yet, so the plain
-    RPC is asked for it."""
+    RPC is asked for it ("ethereum coin" in `missing` when that does not answer either: the tokens still stand)."""
     name, host, sym, label, dec = net
     base = f"https://{host}/api/v2/addresses/{urllib.parse.quote(address)}"
-    out = []
+    out, missing = [], []
     head = fetch("GET", base, None)
     if not isinstance(head, dict) or "coin_balance" not in head:
         raise OSError("no balance in the answer")
     wei = _num(head["coin_balance"])
     if wei is None:
-        out += [a for a in _evm_plain(net, address, ask) if a["native"]]
+        try:
+            out += [a for a in _evm_plain(net, address, ask) if a["native"]]
+        except Exception:                              # noqa: BLE001 — the tokens are still to be had
+            missing.append(name + " coin")
     if wei:
         out.append({"net": name, "sym": sym, "name": label, "amount": wei / 10 ** dec,
                     "usd": _num(head.get("exchange_rate")), "native": True, "contract": None})
@@ -319,7 +328,7 @@ def _evm_net(net: tuple, address: str, fetch, ask) -> list:
                        "contract": _clean(t.get("address_hash") or t.get("address"), 42).lower() or None})
     # The valued tokens first, most valuable first; the unpriced after, by amount.
     tokens.sort(key=lambda a: (a["usd"] is None, -(a["amount"] * (a["usd"] or 0)), -a["amount"]))
-    return out + tokens[:TOKENS_MAX]
+    return out + tokens[:TOKENS_MAX], missing
 
 
 def _evm_plain(net: tuple, address: str, ask) -> list:
@@ -344,7 +353,7 @@ def _evm_one(net: tuple, address: str, fetch, ask) -> tuple:
     """One network: Blockscout, else its plain RPC with the tokens nobody read named as missing. A 404 where the RPC
     sees nothing either is an address that network has never met: empty, not missing."""
     try:
-        return _evm_net(net, address, fetch, ask), []
+        return _evm_net(net, address, fetch, ask)
     except Exception as exc:                           # noqa: BLE001 — whatever went wrong, the second is asked
         assets = _evm_plain(net, address, ask)
         unmet = isinstance(exc, urllib.error.HTTPError) and exc.code == 404 and not assets
@@ -389,24 +398,28 @@ def _sol(address: str, fetch, ask) -> tuple:
         assets.append({"net": "solana", "sym": "SOL", "name": "Solana", "amount": bal / 1e9, "usd": None,
                        "native": True, "contract": None})
     held: dict = {}
+    newer = set()                                      # the mints of token-2022
     missing = []
     for prog in SOL_PROGRAMS:
         try:
             accounts = either("getTokenAccountsByOwner", [address, {"programId": prog}, {"encoding": "jsonParsed"}])
         except Exception:                              # noqa: BLE001 — the coin's balance still stands
-            missing = ["solana tokens"]
+            # Named apart: the page keeps the last answer for the one that did not answer, and must not for the other.
+            missing.append("solana tokens-2022" if prog == SOL_PROGRAMS[1] else "solana tokens")
             continue
         for acc in accounts:
             info = ((((acc or {}).get("account") or {}).get("data") or {}).get("parsed") or {}).get("info") or {}
             mint = _clean(info.get("mint"), 44)
             amt = _num((info.get("tokenAmount") or {}).get("uiAmount"))
             if mint and amt:
+                if prog == SOL_PROGRAMS[1]:
+                    newer.add(mint)
                 held[mint] = held.get(mint, 0.0) + amt
     # The mints known here first: sorted by amount alone, sixty airdrops of a million each pushed a wallet's USDC off.
     for mint, amt in sorted(held.items(), key=lambda kv: (kv[0] not in SOL_MINTS, -kv[1])):
         sym, name = SOL_MINTS.get(mint, (mint[:4] + "…", "Token " + mint[:4] + "…" + mint[-4:]))
         assets.append({"net": "solana", "sym": sym, "name": name, "amount": amt,
-                       "usd": 1.0 if sym in ("USDC", "USDT") else None, "native": False, "contract": mint})
+                       "usd": 1.0 if sym in ("USDC", "USDT") else None, "native": False, "contract": mint, **({"newer": True} if mint in newer else {})})
     return assets[:TOKENS_MAX + 1], missing
 
 

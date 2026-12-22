@@ -629,6 +629,8 @@ const CX_WALLET_TOKENS = {
 const CX_CHAIN_NAME = { btc: "Bitcoin", evm: "Ethereum-style", sol: "Solana" };
 const CX_NET_NAME = { bitcoin: "Bitcoin", ethereum: "Ethereum", base: "Base", arbitrum: "Arbitrum",
   optimism: "Optimism", polygon: "Polygon", solana: "Solana", "solana tokens": "Solana’s tokens",
+  "solana tokens-2022": "Solana’s newer tokens", "ethereum coin": "Ethereum’s own coin", "base coin": "Base’s own coin",
+  "arbitrum coin": "Arbitrum’s own coin", "optimism coin": "Optimism’s own coin", "polygon coin": "Polygon’s own coin",
   "ethereum tokens": "Ethereum’s other tokens", "base tokens": "Base’s other tokens",
   "arbitrum tokens": "Arbitrum’s other tokens", "optimism tokens": "Optimism’s other tokens",
   "polygon tokens": "Polygon’s other tokens" };
@@ -671,15 +673,18 @@ function cxWalletShape(address) {
 function cxWalletWhy(address) {
   const raw = String(address || "").trim(), a = cxWalletBare(raw);
   const instead = "Type the amount in under Your crypto on the Markets tab instead.";
-  // A dozen words or more, numbered, comma-separated or cut short, in any language: no address reads like that.
-  const words = raw.split(/[\s,;]+/).map((x) => x.replace(/^[\d.:)("'[\]-]+|[.:)("'[\]-]+$/g, "")).filter(Boolean);
-  if (words.length >= 12 && words.every((x) => /^[\p{L}\p{M}]+$/u.test(x))) {
+  // A dozen words or more, whatever stands between them (numbers, commas, bullets), cut short or in any language: no
+  // address reads like that. A key is looked for among the words too ("Private key: 0x…").
+  const parts = raw.split(/[^\p{L}\p{M}\d]+/u).concat([a]);
+  if (parts.filter((x) => /^[\p{L}\p{M}]+$/u.test(x)).length >= 12) {
     return { secret: true, say: "That looks like a recovery phrase. It was not sent or kept. Never paste it into any site: whoever has it can take the coins." };
   }
-  if (/^[a-z]prv[1-9A-HJ-NP-Za-km-z]{20}/i.test(a) || /^\[?\d{1,3}(,\d{1,3}){15}/.test(a) || /^[1-9A-HJ-NP-Za-km-z]{86,88}$/.test(a) || /^[5KL][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(a)) {
+  const key = (re) => parts.some((x) => re.test(x));
+  if (key(/^[a-z]prv[1-9A-HJ-NP-Za-km-z]{20}/i) || /\[?\d{1,3}(,\d{1,3}){15}/.test(a) || key(/^[1-9A-HJ-NP-Za-km-z]{86,88}$/)
+    || key(/^[5KL][1-9A-HJ-NP-Za-km-z]{50,51}$/)) {
     return { secret: true, say: "That looks like a private key. It was not sent or kept. Never paste it into any site: paste the wallet’s address." };
   }
-  if (/^(0x)?[0-9a-fA-F]{64}$/.test(a)) {
+  if (key(/^(0x)?[0-9a-fA-F]{64}$/i)) {
     return { secret: true, say: `That is a private key, a transaction’s number, or an address on a chain this does not read (Sui, Aptos). It was not sent or kept: never paste a private key into any site. This reads Bitcoin, Ethereum-style and Solana addresses. ${instead}` };
   }
   if (!a) return { say: "Paste a wallet’s address first." };
@@ -819,7 +824,7 @@ function cxWalletHTML(addr, st, coins) {
   const kept = new Set((st.data.kept || []).filter((m) => v.missing.includes(m)));
   const gone = v.missing.filter((m) => !kept.has(m));
   const missing = (gone.length ? `<p class="cx-note">${gone.map(net).join(", ")} did not answer just now;
-      ${gone.length === 1 && !/ tokens$/.test(gone[0]) ? "its coins" : "they"} are not counted.</p>` : "")
+      ${gone.length === 1 && / coin$/.test(gone[0]) ? "it is" : gone.length === 1 && !/ /.test(gone[0]) ? "its coins are" : "they are"} not counted.</p>` : "")
     + (kept.size ? `<p class="cx-note">${[...kept].map(net).join(", ")} did not answer just now; what is counted there is
       from the last answer.</p>` : "");
   const stale = st.state === "failed" || st.state === "busy" ? `<p class="cx-note">Not read again just now: this is its
@@ -887,7 +892,7 @@ function cxWalletDue(st, fresh = CX_WALLET_FRESH_MS) {
 }
 
 /* An answer with a part missing (pure): what an earlier answer had of that part is carried over, so a balance does not
-   drop because one explorer was busy. A network named whole brings all its coins; "<network> tokens" (a second explorer
+   drop because one explorer was busy. A network named whole brings all its coins; "<network> coin" its own coin alone, and "<network> tokens" (a second explorer
    answered, which sees the network's coin and its dollar coins only, CX_WALLET_TOKENS) brings its other tokens. */
 function cxWalletCarry(now, prev) {
   const missing = (now && now.missing) || [];
@@ -896,8 +901,9 @@ function cxWalletCarry(now, prev) {
   const kept = new Set(), back = [];
   for (const a of prev.assets) {
     const key = `${a.net}:${a.contract || ""}`;
-    const part = missing.includes(a.net) ? a.net : a.contract && missing.includes(`${a.net} tokens`)
-      && (a.net === "solana" || !CX_WALLET_TOKENS[key]) ? `${a.net} tokens` : "";
+    const own = a.native ? `${a.net} coin` : a.newer ? `${a.net} tokens-2022` : `${a.net} tokens`;
+    const part = missing.includes(a.net) ? a.net
+      : missing.includes(own) && (a.net === "solana" || !CX_WALLET_TOKENS[key]) ? own : "";
     if (part && !have.has(key)) { back.push(a); kept.add(part); }
   }
   return back.length ? Object.assign({}, now, { assets: (now.assets || []).concat(back), kept: [...kept] }) : now;

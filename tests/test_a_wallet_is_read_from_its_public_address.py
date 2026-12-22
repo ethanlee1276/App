@@ -133,7 +133,7 @@ def test_solana_sums_each_mint_and_names_only_the_certain_ones():
     assert by["USDC"]["amount"] == 15.5 and by["USDC"]["usd"] == 1.0
     odd = [a for a in got["assets"] if a["contract"] == ODD_MINT][0]
     assert odd["usd"] is None and odd["name"] == f"Token {ODD_MINT[:4]}…{ODD_MINT[-4:]}" and odd["amount"] == 3.0
-    assert got["missing"] == ["solana tokens"]
+    assert got["missing"] == ["solana tokens-2022"]
 
 
 def test_one_budget_one_cache_and_an_unreadable_answer_is_an_outage():
@@ -633,7 +633,10 @@ def test_the_page_keeps_what_a_partial_answer_left_out_and_knows_a_secret_howeve
     secrets = [" ".join(words), " ".join(words)[:120], ", ".join(words[:12]),
                " ".join(f"{i}. {w}" for i, w in enumerate(words[:12], 1)), "\n".join(f"{i}) {w}" for i, w in enumerate(words, 1)),
                "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi",
-               json.dumps(list(range(64))), "ab" * 32]
+               json.dumps(list(range(64))), "ab" * 32,
+               " ".join(f"#{i} {w}" for i, w in enumerate(words[:12], 1)), " | ".join(words[:12]), "-".join(words[:12]),
+               " ".join(words[:12]) + " Tr0ub4dor", "Private key: 0x" + "ab" * 32, "Private key: 5" + "K" * 50,
+               '"0x' + "ab" * 32 + '"']
     link = "0x514910771af9ca656af840dff83e8264ecf986ca"
     usdc = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
     tron = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
@@ -689,6 +692,74 @@ def test_the_form_drops_a_secret_before_it_is_kept():
     assert "if (!why || (input && cxWalletWhy(input.value).secret)) {" in wire
     form = js[js.index("data-cx-wal-form novalidate"):]
     assert 'maxlength="1000"' in form[:400]                        # at 120 a 24-word phrase was cut and not known for one
+
+
+def test_each_missing_part_is_named_so_only_that_part_is_kept():
+    """Found by the second review: a null balance with the plain RPC down lost the tokens Blockscout did list, and a
+    Solana dollar coin that was sold stayed in the balance while the other token program did not answer."""
+    row = {"token": {"type": "ERC-20", "symbol": "LINK", "name": "Chainlink", "decimals": "18", "address_hash": "0x" + "5" * 40,
+                     "exchange_rate": "20"}, "value": str(10 ** 18)}
+
+    def evm(method, url, body):
+        if method == "POST":
+            raise OSError("down")
+        return ([row] if "eth." in url else []) if url.endswith("/token-balances") else {
+            "coin_balance": None if "eth." in url else "0"}
+    _fresh()
+    got = W.read(EVM, fetch=evm, now=1000)
+    assert [a["sym"] for a in got["assets"]] == ["LINK"] and got["missing"] == ["ethereum coin"]
+    acct = {"account": {"data": {"parsed": {"info": {"mint": ODD_MINT, "tokenAmount": {"uiAmount": 2}}}}}}
+    _fresh()
+    sol = W.read(SOL, now=1000, fetch=lambda m, u, b: {"result": {"value": 1 if b["method"] == "getBalance" else
+                 [acct] if b["params"][1]["programId"] == W.SOL_PROGRAMS[1] else []}})
+    assert sol["assets"][1]["newer"] is True
+    from tests import test_the_crypto_page_draws_every_report as cx
+    before = {"assets": [{"net": "solana", "sym": "SOL", "amount": 1, "native": True, "contract": None},
+                         {"net": "solana", "sym": "USDC", "amount": 5000, "usd": 1, "contract": USDC_SOL},
+                         {"net": "solana", "sym": "NEW", "amount": 7, "usd": None, "contract": ODD_MINT, "newer": True},
+                         {"net": "ethereum", "sym": "ETH", "amount": 3, "native": True, "contract": None},
+                         {"net": "ethereum", "sym": "LINK", "amount": 4, "usd": 20, "contract": "0x" + "5" * 40}]}
+    out = cx._run(f"""
+const f = (missing) => cxWalletCarry({{ assets: [], missing }}, {json.dumps(before)}).assets.map((a) => a.sym);
+console.log(JSON.stringify({{ newer: f(["solana tokens-2022"]), older: f(["solana tokens"]), coin: f(["ethereum coin"]),
+  said: cxWalletHTML("{EVM}", {{ state: "ok", data: {{ assets: [], missing: ["ethereum coin"] }} }}, []) }}));
+""")
+    if out:
+        assert out["newer"] == ["NEW"] and out["older"] == ["USDC"] and out["coin"] == ["ETH"], out
+        assert "Ethereum’s own coin did not answer just now;\n      it is not counted." in out["said"]
+
+
+def test_an_answer_that_trickles_in_is_given_up_on():
+    import socket
+    import threading
+    import time
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+
+    def serve():
+        c, _ = srv.accept()
+        try:
+            c.recv(4096)
+            c.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n")
+            for _ in range(60):
+                c.sendall(b" ")
+                time.sleep(0.1)
+        except OSError:
+            pass
+        finally:
+            c.close()
+    threading.Thread(target=serve, daemon=True).start()
+    t = time.monotonic()
+    try:
+        W._wire("GET", f"http://127.0.0.1:{srv.getsockname()[1]}/", timeout=0.5)
+    except OSError:
+        pass
+    else:
+        raise AssertionError("it read")
+    finally:
+        srv.close()
+    assert time.monotonic() - t < 3                                   # six seconds when only the socket is timed
 
 
 if __name__ == "__main__":
