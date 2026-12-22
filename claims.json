@@ -1,4 +1,10 @@
 {
+  "claude/admiring-gauss-sljnbj": [
+    "docs/RUN_NEXT.md",
+    "engine/cryptowallet.py",
+    "tests/test_a_wallet_is_read_from_its_public_address.py",
+    "web/js/crypto.js"
+  ],
   "claude/ignore-crypto-data": [
     ".gitignore",
     "tests/test_gitignore.py"
