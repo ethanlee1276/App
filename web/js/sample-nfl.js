@@ -21,8 +21,12 @@
         link.className = "btn ghost sample-link";
         link.href = "/sample-nfl.html" + query;
         link.textContent = "Read a free sample report.";
-        if (plans) anchor.before(link);
-        else anchor.after(link);
+        if (plans) {
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex;justify-content:center;padding:16px 0 12px";
+          row.append(link);
+          anchor.before(row);
+        } else anchor.after(link);
       }
       new MutationObserver(showSample).observe(host, {childList: true});
       showSample();
