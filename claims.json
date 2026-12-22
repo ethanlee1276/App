@@ -1,14 +1,4 @@
 {
-  "claude/cfb-game-bets-suppression-p98d85": [
-    "tests/test_a_parlay_card_says_each_thing_once.py",
-    "tests/test_the_card_says_the_least_price_to_take.py",
-    "web/css/bestparlays.css",
-    "web/css/report.css",
-    "web/css/simple.css",
-    "web/js/bestparlays.js",
-    "web/js/report.js",
-    "web/js/simple.js"
-  ],
   "claude/ignore-crypto-data": [
     ".gitignore",
     "tests/test_gitignore.py"
