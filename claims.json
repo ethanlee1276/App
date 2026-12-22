@@ -1,12 +1,4 @@
 {
-  "claude/admiring-gauss-sljnbj": [
-    "docs/NEXT.md",
-    "docs/RUN_NEXT.md",
-    "engine/cryptowallet.py",
-    "tests/test_a_wallet_is_read_from_its_public_address.py",
-    "tests/test_the_crypto_page_draws_every_report.py",
-    "web/js/crypto.js"
-  ],
   "claude/cfb-game-bets-suppression-p98d85": [
     "engine/simgameboard.py",
     "tests/test_sim_college.py"
