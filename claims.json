@@ -1,4 +1,7 @@
 {
+  "claude/admiring-gauss-sljnbj": [
+    "tests/test_a_wallet_is_read_from_its_public_address.py"
+  ],
   "claude/ignore-crypto-data": [
     ".gitignore",
     "tests/test_gitignore.py"
