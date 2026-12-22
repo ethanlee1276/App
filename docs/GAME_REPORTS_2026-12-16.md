@@ -181,3 +181,31 @@ tests/test_value_picks_stand_down_while_the_edge_book_loses.py.
 
 Added 17 December, 00:35Z: the owner said yes to turning the pause on ("Yes"), so it is on by default from the push
 that carries this line. Off: `sudo ./deploy/setenv.sh QB_VALUE_PAUSE off`, then `sudo systemctl restart qellys`.
+
+## Read 01h came back (22 December 2026): the losing singles are not what the tickets lose on
+
+The owner ran `python3 -m engine.redlegs` on the box. Two- and three-leg tickets together, at the legs' own prices
+multiplied, a ticket, with one standard error (tickets of one game share legs, so the true error is wider):
+
+| tickets | none of the legs | one | two or more |
+|---|---|---|---|
+| hockey, by Red-priced legs | +7.4% (586, 5.7) | +4.4% (542, 6.0) | +9.3% (312, 8.6) |
+| NBA, by Red-priced legs | -32.9% (127, 11.4) | -2.6% (312, 7.8) | -7.3% (835, 4.9) |
+
+| tickets, by legs priced past -180 | none or one | two or more |
+|---|---|---|
+| hockey | +4.0% (217, 9.7) | +7.2% (1,223, 4.1) |
+| NFL | -15.6% (108, 12.9) | -3.8% (253, 8.6) |
+| college football | +24.4% (115, 14.6) | -7.5% (170, 10.3) |
+
+- **Red legs stay on hockey's tickets.** Tickets with none and tickets with two or more pay the same.
+- **College's heavy legs are not taken off.** The gap is 32 points at 1.8 standard errors, one of several splits read,
+  and from November: December's tickets with two or more of them are up (+6.6u on 43). Read it again next season.
+- **The price matters more than either.** At the take price, at the legs' prices multiplied, a ticket: hockey +14.9%
+  and +6.7% (1,440), NBA +9.5% and -8.7% (1,274), NFL +14.4% and -7.3% (361), college +27.6% and +5.4% (285). After a
+  book's same-game cut, even the smallest, all four leagues' tickets together lose. The Record page says all three.
+- **Hockey's Edge picks: none yet.** The filter (engine/nhl/edgehunter) has passed no bet all season, so there is no
+  paper record to make value picks from. The hockey bets the board priced and did not post, on paper: 2,284 at -3.6%
+  (2.1), so loosening the filter as it stands is not supported.
+- **Hockey's singles, by our own chance against the price** (public receipts to 21 December): report picks where our
+  chance covers the price 472 at +4.5% (3.2), where it does not 909 at -1.3% (2.3).

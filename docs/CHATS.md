@@ -54,6 +54,15 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-22, 19:30 UTC · Fantasy & CFB · read 01h answered, and a correction (docs only)
+
+- The owner ran 01h. Red-priced legs do not drag hockey's tickets, and college's heavy legs are not proven to: no
+  ticket changes. The numbers are at the end of docs/GAME_REPORTS_2026-12-16.md.
+- **Correction to the 16:20 entry below:** "closer, still low" was the scoring, not the sims. College box scores list
+  only men who caught a ball, so the grade leaves out the men the sims gave a catch who had none. Replayed over 120
+  October and November games, a starter's throws are 26.1 against 25.9 real and a receiver's catches 2.2 against 2.4.
+- Nothing to run on the box.
+
 ### 2026-12-22, 16:20 UTC · Fantasy & CFB · college sims start the right quarterback
 
 - College's sims were starting the wrong passer for about half the teams. Our board has a row for every passer with
