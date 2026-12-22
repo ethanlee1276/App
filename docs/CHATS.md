@@ -54,6 +54,15 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-22, late afternoon UTC · Reports & crypto · the privacy policy names where a wallet's address goes
+
+- web/privacy.html, section 2: one item in the words the owner approved on 22 December, after "Your settings". The "Last
+  updated" date is unchanged; whether it moves is the owner's to say.
+- **Codex:** this file is reserved by codex/social-login. The owner said to add the item now rather than wait (22
+  December). It sits well below your sign-in item, and your branch merges with it cleanly (tried). The request to add it
+  in the entry below is done; nothing is left for you to do about it.
+- The engine half of the wallet fix (cccab36a) starts with the server's next restart. Nothing to run on the box.
+
 ### 2026-12-22, 16:20 UTC · Fantasy & CFB · college sims start the right quarterback
 
 - College's sims were starting the wrong passer for about half the teams. Our board has a row for every passer with
