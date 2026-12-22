@@ -157,6 +157,66 @@ def test_a_finished_game_settles_on_the_final_box_and_the_last_leg_is_named():
     assert RL.standing(legs("push", "push"))["state"] == "push"
 
 
+def test_a_finished_ticket_leaves_the_live_page_when_its_night_is_over():
+    """The owner, 21 December 2026, 9:33 PM ET on a Monday, over the weekend's NFL SGPX parlays still on the Live
+    page: "not being tracked live and not disappearing when the game is over". The NFL's scoreboard lists the week,
+    and a game's box file is deleted 36 hours on, so every leg read "not in the box score" under "Alive"."""
+    import datetime as dt
+    at = lambda *a: dt.datetime(*a, tzinfo=dt.timezone.utc).timestamp()             # noqa: E731
+    row = lambda e, away, home, state, start: {"event_id": e, "home": home, "away": away, "live": {    # noqa: E731
+        "state": state, "start_time": start, "home_score": 20, "away_score": 17}}
+    allen = dict(_leg("Josh Allen", "BUF", "pass_yds", "Passing Yards", "OVER", 224.5), sgpx_game="CHI@BUF")
+    darnold = dict(_leg("Sam Darnold", "SEA", "pass_yds", "Passing Yards", "OVER", 189.5), sgpx_game="SEA@PHI")
+    maye = dict(_leg("Drake Maye", "NE", "pass_yds", "Passing Yards", "OVER", 199.5), sgpx_game="NE@KC")
+    board = {"sgpx": {"slots": [{"key": "k", "day": True, "posted_at": "2026-12-19T18:00:00Z", "tds": [],
+                                 "props": [_ticket(allen, darnold), _ticket(allen, maye)]}]},
+             "game_parlays": {"games": [{"away": "CHI", "home": "BUF", "date": "2026-12-19", "threes": [],
+                                         "twos": [_ticket(dict(allen), dict(allen, line=250.5))], "scorers": []}]}}
+
+    def read(now, monday="live", box=True, sat="final", early=True):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            (base / "pbp").mkdir()
+            fast = base / "live_nfl.json"
+            # Saturday 5 PM and 8:20 PM Eastern, and Monday night: one week's scoreboard, as the feed lists it.
+            fast.write_text(json.dumps({"games": [row("1", "SEA", "PHI", "final", "2026-12-19T22:00Z")][:early] + [
+                                                  row("2", "CHI", "BUF", sat, "2026-12-20T01:20Z"),
+                                                  row("3", "NE", "KC", monday, "2026-12-22T01:15Z")]}))
+            import os
+            os.utime(fast, (now, now))
+            if box:
+                (base / "pbp" / "nfl_2.json").write_text(json.dumps({"players": [
+                    {"player": "Josh Allen", "team": "BUF", "stats": {"pass_yds": 260}}]}))
+            games = RL.league("nfl", board, base, now)
+        group = next((g for g in games if g.get("sgpx")), {"tickets": []})
+        return games, group["tickets"]
+
+    # Saturday 11 PM: the late game being played, its leg tracked, both tickets and the game followed.
+    games, tickets = read(at(2026, 12, 20, 4), monday="scheduled", sat="live")
+    assert len(tickets) == 2 and tickets[0]["phase"] == "live" and tickets[0]["legs"][0]["current"] == 260.0
+    # 1 AM, both over: still there that night, and a leg with no number is not called alive.
+    games, tickets = read(at(2026, 12, 20, 6), monday="scheduled")
+    assert [t["phase"] for t in tickets] == ["final", "live"] and any(g["home"] == "BUF" for g in games)
+    assert tickets[0]["words"] == "Over: 1 of 2 legs in, waiting on the official result"
+    assert tickets[1]["words"] == "One leg to go: Drake Maye", "a leg still to be played: the ticket is"
+    # From 5 AM Eastern the night's finished ticket and game are off the page.
+    assert len(read(at(2026, 12, 20, 9, 59), monday="scheduled")[1]) == 2
+    games, tickets = read(at(2026, 12, 20, 10), monday="scheduled")
+    assert len(tickets) == 1 and not any(g["home"] == "BUF" for g in games)
+    # Monday 9:33 PM, the owner's screen: only the ticket with a leg in tonight's game.
+    games, tickets = read(at(2026, 12, 22, 2, 33), box=False)
+    assert [[l["player"] for l in t["legs"]] for t in tickets] == [["Josh Allen", "Drake Maye"]] and len(games) == 1
+    # The early game off the scoreboard first (the second feed drops a final 18 hours on): the finished ticket stays
+    # gone, and before 5 AM it is over, not alive again.
+    games, tickets = read(at(2026, 12, 20, 13), monday="scheduled", early=False)
+    assert [[l["player"] for l in t["legs"]] for t in tickets] == [["Josh Allen", "Drake Maye"]]
+    games, tickets = read(at(2026, 12, 20, 6), monday="scheduled", early=False)
+    assert tickets[0]["phase"] == "final" and tickets[0]["over"] is True and tickets[0]["words"].startswith("Over: 1 of 2")
+    # A game still being played past 5 AM stays, and a start nobody can read never drops a ticket.
+    assert len(read(at(2026, 12, 20, 11), sat="live", monday="scheduled")[1]) == 2
+    assert not RL.left_the_page(None, at(2026, 12, 22)) and not RL.left_the_page("soon", at(2026, 12, 22))
+
+
 def test_the_words_for_what_a_leg_needs():
     need = RL.need_words
     assert need("over", 24.5, 18) == "Needs 7 more" and need("over", 24.5, 25) == "Cleared"
