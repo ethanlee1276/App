@@ -334,7 +334,7 @@ def test_the_loop_writes_hockeys_box_under_its_own_cache_names():
         asked.append(("day", d))
         return day if d == "2026-10-12" else {"games": []}
 
-    def fetch_box(gid, final=False):
+    def fetch_box(gid, final=False, fresh=False):
         asked.append(("box", gid, final))
         return box
     out = Path(tempfile.mkdtemp())
@@ -359,6 +359,86 @@ def test_the_loop_writes_hockeys_box_under_its_own_cache_names():
     assert 'f"nhl_live_score_{d}.json"' in body and 'f"nhl_live_box_{gid}.json"' in body
     assert '"nhl_box_' not in body and "fetch_boxscore(" not in body
     assert "nhl_box_pass(payload.get(\"games\") or [], Path(out_dir))" in src
+
+
+def test_a_full_hockey_night_keeps_every_games_box():
+    """Past the eight boxes a pass reads, a game keeps its last lines (22 December 2026): it had none, so the ninth
+    game on, and every final behind eight games being played, read "not in the box score" on the Live tab."""
+    import datetime as dt
+    import livescore_build as LB
+    pairs = [(f"A{i:02d}", f"H{i:02d}") for i in range(12)]
+    over: set = set()
+    asked: list = []
+    asked_fresh: dict = {}
+    down: set = set()
+    called: set = set()           # over on the scoreboard, not yet on the league's feed
+
+    def fetch_day(d):
+        return {"games": [{"id": 100 + i, "gameType": 2, "gameState": "OFF" if i in over else "LIVE",
+                           "startTimeUTC": "2026-12-20T00:00:00Z", "homeTeam": {"abbrev": h, "score": 2},
+                           "awayTeam": {"abbrev": a, "score": 1}}
+                          for i, (a, h) in enumerate(pairs)] if d == "2026-12-19" else []}
+
+    def fetch_box(gid, final=False, fresh=False):
+        i = int(gid) - 100
+        asked.append(i)
+        asked_fresh[i] = fresh
+        if i in down:
+            raise OSError("503")
+        return {"homeTeam": {"abbrev": pairs[i][1]}, "awayTeam": {"abbrev": pairs[i][0]}, "playerByGameStats": {
+            "homeTeam": {"forwards": [{"playerId": i, "name": {"default": f"P. {i}"}, "position": "C", "goals": 0,
+                                       "assists": 0, "points": 0, "sog": len(asked), "toi": "1:00"}],
+                         "defense": [], "goalies": []},
+            "awayTeam": {"forwards": [], "defense": [], "goalies": []}}}
+    out = Path(tempfile.mkdtemp())
+
+    def run():
+        asked.clear()
+        games = [{"home": h, "away": a, "live": {"state": "final" if i in over | called else "live"}}
+                 for i, (a, h) in enumerate(pairs)]
+        note = LB.nhl_box_pass(games, out, fetch_day=fetch_day, fetch_box=fetch_box, names={},
+                               today=dt.date(2026, 12, 19))
+        doc = json.loads((out / LB.NHL_BOX_FILE).read_text())
+        return note, list(asked), {g["home"]: g for g in doc["games"]}
+
+    note, read, held = run()
+    assert len(read) == LB.NHL_BOX_MAX_GAMES == 8 and len(held) == 8
+    note, read, held = run()
+    assert set(read[:4]) == {8, 9, 10, 11}, "the four never read lead the next pass"
+    assert len(read) == 8 and len(held) == 12 and "4 as last read" in note, "and nobody loses his lines"
+    # Two games end with ten still on: each is read as a final in that pass, asked fresh, then rests.
+    over |= {0, 1}
+    note, read, held = run()
+    assert set(read[:2]) == {0, 1} and asked_fresh[0] and asked_fresh[1] and not asked_fresh[read[2]], "never the ten-minute copy of a game being played"
+    assert held["H00"]["state"] == held["H01"]["state"] == "final" and len(held) == 12
+    for _ in range(3):
+        note, read, held = run()
+        assert not {0, 1} & set(read) and len(held) == 12, "the turns go to the games being played"
+    # The league does not answer for a game just ended: no lines, never the mid-game copy, and it is asked again.
+    over.add(2)
+    down.add(2)
+    note, read, held = run()
+    assert 2 in read and "H02" not in held and "1 unreachable" in note
+    down.clear()
+    note, read, held = run()
+    assert read[0] == 2 and held["H02"]["state"] == "final"
+    # The scoreboard ends games before the league's feed does: they take their turn, not the ones being played.
+    called |= {3, 4, 5, 6, 7, 8}
+    reads = [i for _ in range(6) for i in run()[1]]
+    assert all(reads.count(i) >= 4 for i in (9, 10, 11)), "the games still on are read as often as before"
+    assert asked_fresh[3] and len(run()[2]) == 12, "and an ended game read since keeps its lines"
+    down |= {3, 4, 5, 6, 7, 8}
+    for _ in range(3):
+        note, read, held = run()
+        assert len(held) == 12 and "unreachable" in note, "nor does a failed read cost one of those its lines"
+    down.clear()
+    # They all end at once: the ones past the cap have no lines for a pass, never their mid-game ones as finals.
+    over |= set(range(12))
+    note, read, held = run()
+    assert set(read) <= over - {0, 1, 2} and len(read) == 8
+    assert "H11" not in held or held["H11"]["ended"], "never a mid-game line as a final's"
+    note, read, held = run()
+    assert len(held) == 12 and all(g["state"] == "final" for g in held.values())
 
 
 def test_the_baseball_box_carries_the_lineup_spot_and_the_mound():

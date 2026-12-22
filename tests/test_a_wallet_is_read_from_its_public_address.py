@@ -96,8 +96,9 @@ def test_an_evm_address_is_read_on_every_network():
                 "exchange_rate": "3000.5"}
     got = W.read(EVM, fetch=fetch, now=1000)
     assert got["address"] == EVM.lower() and got["missing"] == ["arbitrum"]
-    assert len(asked) == 2 * len(W.EVM_NETS) - 1                      # the network down at its first call: asked once
-    assert all(u.startswith("https://") and EVM.lower() in u for u in asked)
+    # The network down at its first call is asked there once, then of its second explorer (which made no sense here).
+    assert asked.count(W.EVM_BACK["arbitrum"]) == 1 and len(asked) == 2 * len(W.EVM_NETS)
+    assert all(u.startswith("https://") and EVM.lower() in u for u in asked if u not in W.EVM_BACK.values())
     eth = [a for a in got["assets"] if a["net"] == "ethereum"]
     assert [(a["sym"], a["native"]) for a in eth] == [("ETH", True), ("USDC", False), ("FREE", False)]
     assert eth[0]["amount"] == 1.5 and eth[0]["usd"] == 3000.5
@@ -119,7 +120,7 @@ def test_solana_sums_each_mint_and_names_only_the_certain_ones():
     _fresh()
 
     def fetch(method, url, body):
-        assert method == "POST" and url == W.SOLANA_RPC
+        assert method == "POST" and url in (W.SOLANA_RPC, W.SOLANA_BACK)
         if body["method"] == "getBalance":
             return {"result": {"value": 2_500_000_000}}
         if body["params"][1]["programId"] == W.SOL_PROGRAMS[1]:
@@ -132,7 +133,7 @@ def test_solana_sums_each_mint_and_names_only_the_certain_ones():
     assert by["USDC"]["amount"] == 15.5 and by["USDC"]["usd"] == 1.0
     odd = [a for a in got["assets"] if a["contract"] == ODD_MINT][0]
     assert odd["usd"] is None and odd["name"] == f"Token {ODD_MINT[:4]}…{ODD_MINT[-4:]}" and odd["amount"] == 3.0
-    assert got["missing"] == ["solana tokens"]
+    assert got["missing"] == ["solana tokens-2022"]
 
 
 def test_one_budget_one_cache_and_an_unreadable_answer_is_an_outage():
@@ -383,6 +384,382 @@ def test_an_explorers_answer_past_the_cap_is_refused_unread():
         if saved[1] is not None:
             W.MAX_BODY = saved[1]
         _fresh()
+
+
+# --- 21 December 2026: "I'm able to connect not even my wallet address, it's still not working" ------------------------
+
+def _http(code):
+    import urllib.error
+    return urllib.error.HTTPError("https://example.test", code, "no", {}, None)
+
+
+def _read_err(address, fetch):
+    _fresh()
+    try:
+        W.read(address, fetch=fetch, now=1000)
+    except Exception as exc:                                          # noqa: BLE001 — its kind is what is asked
+        return exc
+    raise AssertionError("it read")
+
+
+def test_a_copied_address_is_read_whatever_came_with_it():
+    """A wallet's Share button and its QR code copy a link, and a message or a web page can copy a character nobody
+    can see: each was "not an address"."""
+    for given, chain, want in (("bitcoin:" + BTC + "?amount=0.01&label=me", "btc", BTC),
+                               ("BITCOIN:" + BTC.upper(), "btc", BTC),
+                               ("ethereum:" + EVM + "@8453?value=1", "evm", EVM.lower()),
+                               ("ethereum:pay-" + EVM, "evm", EVM.lower()), ("eip155:1:" + EVM, "evm", EVM.lower()),
+                               ("solana:" + SOL + "?amount=1", "sol", SOL),
+                               ("\ufeff" + EVM + "\u200b", "evm", EVM.lower()), ("\u2068" + BTC + "\u2069\n", "btc", BTC),
+                               (BTC[:20] + "\n" + BTC[20:], "btc", BTC)):
+        assert W.detect(given) == chain and W._norm(given, chain) == want, given
+    # A token transfer's link holds the TOKEN's address; other chains' addresses are Solana's length but not 32 bytes.
+    for bad in ("ethereum:" + EVM + "/transfer?address=" + BTC, "http://" + EVM, EVM + "?x=1",
+                "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", "LM2WMpR1Rp6j3Sa59cMXMs1SPzj9eXpGc1",
+                "DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L", "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH"):
+        try:
+            W.detect(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"took {bad!r}")
+
+
+def test_a_second_explorer_answers_when_the_first_does_not():
+    _fresh()
+
+    def fetch(method, url, body):
+        if url.startswith(W.MEMPOOL):
+            raise _http(429)
+        assert url == W.MEMPOOL_BACK + BTC
+        return {"chain_stats": {"funded_txo_sum": 3 * 10 ** 8, "spent_txo_sum": 0}, "mempool_stats": {}}
+    assert W.read(BTC, fetch=fetch, now=1000)["assets"][0]["amount"] == 3.0
+    # The explorer saying "no such address" is the reader's typo: no second is asked, and it is not an outage.
+    assert isinstance(_read_err(BTC, lambda m, u, b: (_ for _ in ()).throw(_http(400))), W.NotAnAddress)
+    # An answer with no balance in it is an outage, never an empty wallet.
+    assert isinstance(_read_err(BTC, lambda m, u, b: {}), OSError)
+
+    def evm(method, url, body):
+        if "blockscout" in url:
+            raise _http(404 if "polygon" in url else 403)
+        if url == W.EVM_BACK["base"]:
+            return [{"id": 0, "result": hex(10 ** 18)}]                # half a batch: not an answer
+        rows = [{"id": x["id"], "result": hex(0)} for x in body]
+        if url == W.EVM_BACK["ethereum"]:
+            assert body[0]["params"] == [EVM.lower(), "latest"] and body[1]["params"][0]["data"].endswith(EVM.lower()[2:])
+            assert len(body[1]["params"][0]["data"]) == 10 + 64
+            rows[0]["result"], rows[1]["result"] = hex(2 * 10 ** 18), hex(7_500_000)
+        return rows[::-1]                                             # a batch may come back in any order
+    _fresh()
+    got = W.read(EVM, fetch=evm, now=1000)
+    assert [(a["net"], a["sym"], a["amount"], a["native"]) for a in got["assets"]] == [
+        ("ethereum", "ETH", 2.0, True), ("ethereum", "USDC", 7.5, False)]
+    # What nobody read is named; Polygon, which never met the address (404) and holds nothing, is empty and not missing.
+    assert got["missing"] == ["ethereum tokens", "base", "arbitrum tokens", "optimism tokens"]
+    # The second explorer's calls come out of a budget too, and its full minute is an outage, not a crash.
+    saved = W.UPSTREAM_PER_MIN
+    try:
+        W.UPSTREAM_PER_MIN = 2
+        _fresh()
+        W.read(EVM, fetch=evm, now=1000)
+        assert all(len(W._calls[u.split("/")[2]]) == 1 for u in W.EVM_BACK.values())
+        W._calls["blockstream.info"] = [(1000, "x")] * 2
+        try:
+            W.read(BTC, fetch=fetch, now=1000)
+        except OSError:
+            pass
+        else:
+            raise AssertionError("past the second explorer's minute and it was asked")
+    finally:
+        W.UPSTREAM_PER_MIN = saved
+
+
+def test_an_rpc_that_says_no_is_not_an_empty_wallet():
+    """Solana's RPC refuses inside a 200: {"error": …}. It read as a wallet holding nothing."""
+    no = {"jsonrpc": "2.0", "error": {"code": 403, "message": "blocked"}, "id": 1}
+    assert isinstance(_read_err(SOL, lambda m, u, b: no), OSError)
+    _fresh()
+    got = W.read(SOL, now=1000, fetch=lambda m, u, b: no if u == W.SOLANA_RPC else
+                 {"result": {"value": 4 * 10 ** 9 if b["method"] == "getBalance" else []}})
+    assert [(a["sym"], a["amount"]) for a in got["assets"]] == [("SOL", 4.0)] and got["missing"] == []
+    _fresh()
+    empty = W.read(SOL, now=1000, fetch=lambda m, u, b: {"result": {"value": 0 if b["method"] == "getBalance" else []}})
+    assert empty["assets"] == [] and empty["missing"] == []           # a wallet that is empty still says so
+
+
+def test_the_check_names_each_explorer_and_whether_it_answers():
+    lines = []
+
+    def fetch(method, url, body):
+        if "blockscout" in url:
+            raise _http(403)
+        if isinstance(body, list):
+            return [{"id": x["id"], "result": "0x0"} for x in body]
+        return {"result": {"value": 1}} if body else {"chain_stats": {}}
+    assert W.check(fetch=fetch, say=lines.append) == len(W.EVM_NETS)
+    assert len(lines) == 2 * (len(W.EVM_NETS) + 2) + 1 and sum("NO: HTTPError" in x and "403" in x for x in lines) == 5
+
+
+def test_the_page_reads_an_address_the_way_the_server_does_and_says_what_was_pasted():
+    from tests import test_the_crypto_page_draws_every_report as cx
+    given = ["bitcoin:" + BTC + "?amount=1", "ethereum:" + EVM + "@1", "eip155:1:" + EVM, "solana:" + SOL, "\u200b" + EVM + "\ufeff",
+             BTC, BTC_OLD, EVM, SOL, "ethereum:" + EVM + "/transfer?address=1", "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+             "LM2WMpR1Rp6j3Sa59cMXMs1SPzj9eXpGc1", "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH", "1" * 32, EVM + "0", "", "hello"]
+
+    def server(a):
+        try:
+            chain = W.detect(a)
+        except ValueError:
+            return ["", ""]
+        return [chain, W._norm(a, chain)]
+    phrase = "abandon " * 11 + "about"
+    pasted = {"phrase": phrase, "key": "0x" + "ab" * 32, "wif": "5" + "K" * 50, "ens": "someone.eth", "xpub": "xpub6CUGRUo",
+              "short": EVM[:-1], "tron": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", "none": "  ", "other": "hello"}
+    out = cx._run(f"""
+const out = {{}};
+out.read = {json.dumps(given)}.map((a) => [cxWalletShape(a), cxWalletShape(a) ? cxWalletKey(a) : ""]);
+out.why = Object.fromEntries(Object.entries({json.dumps(pasted)}).map(([k, a]) => [k, cxWalletWhy(a)]));
+out.added = [cxAddWallet("bitcoin:{BTC}?amount=1"), cxAddWallet("{BTC}"), cxWallets()];
+out.empty = cxWalletHTML("{BTC}", {{ state: "ok", data: {{ assets: [], missing: [] }} }}, []);
+out.part = cxWalletHTML("{EVM}", {{ state: "ok", data: {{ assets: [], missing: ["base tokens"] }} }}, []);
+console.log(JSON.stringify(out));
+""")
+    if not out:
+        print("  (node not installed here — the page's half runs where it is)")
+        return
+    assert out["read"] == [server(a) for a in given]
+    why = out["why"]
+    assert [k for k in pasted if why[k].get("secret")] == ["phrase", "key", "wif"]
+    assert "recovery phrase" in why["phrase"]["say"] and "Never paste" in why["phrase"]["say"]
+    assert "a name" in why["ens"]["say"] and "public key" in why["xpub"]["say"] and "has 39" in why["short"]["say"]
+    assert "does not read" in why["tron"]["say"] and "first" in why["none"]["say"]
+    assert why["other"]["say"] == "That is not a Bitcoin, Ethereum-style or Solana address."
+    assert not any(v in x["say"] for x in why.values() for v in (phrase, "ab" * 32))      # never said back
+    assert out["added"] == ["", "That wallet is already on your list.", [BTC]]
+    assert "Coinbase" in out["empty"] and "reads as zero" in out["empty"]
+    assert "Base’s other tokens did not answer" in out["part"] and "reads as zero" not in out["part"]
+
+
+# --- the review of 22 December 2026 -----------------------------------------------------------------------------------
+
+def test_an_answer_with_no_balance_in_it_is_never_an_empty_network():
+    """Blockscout refusing inside a 200, or answering null for a balance it has not looked up, read as holding
+    nothing."""
+    def plain(body):
+        return [{"id": x["id"], "result": hex(10 ** 18) if x["id"] == 0 else "0x0"} for x in body]
+    for head, rows, tokens_missing in (({"message": "rate limited"}, {"message": "rate limited"}, True),
+                                       ({"coin_balance": None}, [], False), ({"coin_balance": "5"}, {"message": "no"}, True)):
+        _fresh()
+        got = W.read(EVM, now=1000, fetch=lambda m, u, b: plain(b) if m == "POST" else
+                     rows if u.endswith("/token-balances") else head)
+        assert [a["amount"] for a in got["assets"]] == [1.0] * len(W.EVM_NETS), head
+        assert got["missing"] == ([n[0] + " tokens" for n in W.EVM_NETS] if tokens_missing else []), head
+
+
+def test_a_wallets_dollars_are_not_pushed_off_by_airdrops():
+    _fresh()
+    acct = lambda mint, amt: {"account": {"data": {"parsed": {"info": {"mint": mint, "tokenAmount": {"uiAmount": amt}}}}}}
+    spam = [acct(ODD_MINT[:-2] + a + b, 1e6) for a in "ABCDEFGH" for b in "abcdefgh"]
+    got = W.read(SOL, now=1000, fetch=lambda m, u, b: {"result": {"value": 10 ** 9 if b["method"] == "getBalance" else
+                 spam + [acct(USDC_SOL, 5000.0)] if b["params"][1]["programId"] == W.SOL_PROGRAMS[0] else []}})
+    assert len(got["assets"]) == W.TOKENS_MAX + 1 and [a["sym"] for a in got["assets"][:2]] == ["SOL", "USDC"]
+
+
+def test_a_broken_wire_goes_to_the_second_and_a_read_does_not_wait_forever():
+    import http.client
+    import urllib.request
+    seen = []
+
+    def urlopen(req, timeout=None):
+        seen.append((req.full_url, timeout))
+        if req.full_url.startswith(W.MEMPOOL):
+            raise http.client.IncompleteRead(b"")
+        return _Res(json.dumps({"chain_stats": {"funded_txo_sum": 10 ** 8}}).encode())
+    saved = (urllib.request.urlopen, W.READ_S)
+    urllib.request.urlopen = urlopen
+    try:
+        _fresh()
+        assert W.read(BTC, now=1000)["assets"][0]["amount"] == 1.0 and len(seen) == 2
+        W.READ_S = 3
+        _fresh()
+        W.read(BTC, now=1000)
+        assert all(t <= 3 for _, t in seen[2:])                       # no call may outlast what is left of the read
+        W.READ_S = 0
+        _fresh()
+        n = len(seen)
+        try:
+            W.read(BTC, now=1000)
+        except OSError:
+            pass
+        else:
+            raise AssertionError("out of time and it read anyway")
+        assert len(seen) == n
+    finally:
+        urllib.request.urlopen, W.READ_S = saved
+    # Solana's first RPC, once it has failed, is not waited on again in the same read.
+    asked = []
+
+    def sol(m, u, b):
+        asked.append(u)
+        if u == W.SOLANA_RPC:
+            raise OSError("timed out")
+        return {"result": {"value": 1 if b["method"] == "getBalance" else []}}
+    _fresh()
+    W.read(SOL, fetch=sol, now=1000)
+    assert asked.count(W.SOLANA_RPC) == 1 and asked.count(W.SOLANA_BACK) == 3
+    # The second explorer's "no such address" is the reader's typo as well.
+    assert isinstance(_read_err(BTC, lambda m, u, b: (_ for _ in ()).throw(_http(400 if "blockstream" in u else 429))),
+                      W.NotAnAddress)
+
+
+def test_the_check_asks_for_solanas_tokens_and_takes_a_long_list_for_an_answer():
+    lines = []
+
+    def fetch(method, url, body):
+        if url.endswith("/token-balances"):
+            raise W.TooLong("long")
+        if isinstance(body, list):
+            return [{"id": x["id"], "result": "0x0"} for x in body]
+        if body:
+            return {"result": {"value": 1}} if body["method"] == "getBalance" else {"error": {"code": 403}}
+        return {"coin_balance": "1", "chain_stats": {}}
+    assert W.check(fetch=fetch, say=lines.append) == 2
+    assert sum("NO:" in x and "getTokenAccountsByOwner" in x for x in lines) == 2
+
+
+def test_the_page_keeps_what_a_partial_answer_left_out_and_knows_a_secret_however_it_is_written():
+    from tests import test_the_crypto_page_draws_every_report as cx
+    words = ("dignity pass list indicate nasty swamp pool script soccer toe leaf photo multiply desk host tomato cradle "
+             "drill spread actor shine dismiss champion exotic").split()
+    secrets = [" ".join(words), " ".join(words)[:120], ", ".join(words[:12]),
+               " ".join(f"{i}. {w}" for i, w in enumerate(words[:12], 1)), "\n".join(f"{i}) {w}" for i, w in enumerate(words, 1)),
+               "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi",
+               json.dumps(list(range(64))), "ab" * 32,
+               " ".join(f"#{i} {w}" for i, w in enumerate(words[:12], 1)), " | ".join(words[:12]), "-".join(words[:12]),
+               " ".join(words[:12]) + " Tr0ub4dor", "Private key: 0x" + "ab" * 32, "Private key: 5" + "K" * 50,
+               '"0x' + "ab" * 32 + '"']
+    link = "0x514910771af9ca656af840dff83e8264ecf986ca"
+    usdc = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+    tron = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
+    full = {"assets": [{"net": "ethereum", "sym": "ETH", "name": "Ether", "amount": 1, "usd": 3000, "native": True, "contract": None},
+                       {"net": "ethereum", "sym": "LINK", "name": "Chainlink", "amount": 500, "usd": 20, "contract": link},
+                       {"net": "ethereum", "sym": "USDC", "name": "USD Coin", "amount": 9, "usd": 1, "contract": usdc},
+                       {"net": "base", "sym": "ETH", "name": "Ether on Base", "amount": 2, "usd": 3000, "native": True, "contract": None}],
+            "missing": []}
+    # The second explorer answered for Ethereum (its ETH sold down, its USDC gone), nobody for Base.
+    part = {"assets": [dict(full["assets"][0], amount=0.5, usd=3000)], "missing": ["ethereum tokens", "base"]}
+    out = cx._run(f"""
+const out = {{}};
+out.secret = {json.dumps(secrets)}.map((a) => cxWalletWhy(a).secret === true);
+out.plain = {json.dumps([EVM, BTC, SOL, "hello there my friend", "0X" + EVM[2:]])}.map((a) => !!cxWalletWhy(a).secret);
+out.upper = [cxWalletShape("0X{EVM[2:]}"), cxWalletKey("0X{EVM[2:]}")];
+out.letterO = cxWalletWhy("{EVM[:-1]}O").say;
+const got = cxWalletCarry({json.dumps(part)}, {json.dumps(full)});
+out.got = got.assets.map((a) => [a.net, a.sym, a.amount]);
+out.kept = got.kept;
+out.total = cxWalletValue(got, []).total;
+out.again = cxWalletCarry({json.dumps(full)}, got).kept === undefined;
+out.html = cxWalletHTML("{EVM}", {{ state: "ok", data: got }}, []);
+out.note = [cxHomeNoteHTML({{ lines: [], other: 0 }}, {{ missing: [] }}, "1M", 0, 1), cxHomeNoteHTML({{ lines: [], other: 0 }}, {{ missing: [] }}, "1M", 0, 0)];
+CX.walList = ["{tron}", "{EVM.lower()}"];
+out.live = cxWallets();
+out.list = cxWalletListHTML({{ coins: [] }});
+cxAddWallet("{BTC}");
+out.after = [cxWallets().length, cxWalletsOff()];
+cxRemoveWallet("{tron}");
+out.gone = [cxWallets().length, cxWalletsOff()];
+console.log(JSON.stringify(out));
+""")
+    if not out:
+        print("  (node not installed here — the page's half runs where it is)")
+        return
+    assert out["secret"] == [True] * len(secrets), out["secret"]
+    assert out["plain"] == [False] * 5
+    assert out["upper"] == ["evm", EVM.lower()] and W._norm("0X" + EVM[2:], W.detect("0X" + EVM[2:])) == EVM.lower()
+    assert "One character" in out["letterO"]
+    assert out["got"] == [["ethereum", "ETH", 0.5], ["ethereum", "LINK", 500], ["base", "ETH", 2]]
+    assert out["kept"] == ["ethereum tokens", "base"] and out["total"] == 0.5 * 3000 + 500 * 20 + 2 * 3000 and out["again"]
+    assert "from the last answer" in out["html"] and "not counted" not in out["html"]
+    assert "Part of one of your wallets" in out["note"][0] and "Part of" not in out["note"][1]
+    # An address saved as Solana by its length alone: never read, but not gone without a word.
+    assert out["live"] == [EVM.lower()] and "does not read" in out["list"] and f'data-cx-wal-rm="{tron}"' in out["list"]
+    assert out["after"] == [2, [tron]] and out["gone"] == [2, []]
+
+
+def test_the_form_drops_a_secret_before_it_is_kept():
+    js = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    wire = js[js.index("function cxWireMarket("):]
+    assert 'CX.walDraft = cxWalletWhy(typed).secret ? "" : typed.slice(0, 120);' in wire
+    assert "if (!why || (input && cxWalletWhy(input.value).secret)) {" in wire
+    form = js[js.index("data-cx-wal-form novalidate"):]
+    assert 'maxlength="1000"' in form[:400]                        # at 120 a 24-word phrase was cut and not known for one
+
+
+def test_each_missing_part_is_named_so_only_that_part_is_kept():
+    """Found by the second review: a null balance with the plain RPC down lost the tokens Blockscout did list, and a
+    Solana dollar coin that was sold stayed in the balance while the other token program did not answer."""
+    row = {"token": {"type": "ERC-20", "symbol": "LINK", "name": "Chainlink", "decimals": "18", "address_hash": "0x" + "5" * 40,
+                     "exchange_rate": "20"}, "value": str(10 ** 18)}
+
+    def evm(method, url, body):
+        if method == "POST":
+            raise OSError("down")
+        return ([row] if "eth." in url else []) if url.endswith("/token-balances") else {
+            "coin_balance": None if "eth." in url else "0"}
+    _fresh()
+    got = W.read(EVM, fetch=evm, now=1000)
+    assert [a["sym"] for a in got["assets"]] == ["LINK"] and got["missing"] == ["ethereum coin"]
+    acct = {"account": {"data": {"parsed": {"info": {"mint": ODD_MINT, "tokenAmount": {"uiAmount": 2}}}}}}
+    _fresh()
+    sol = W.read(SOL, now=1000, fetch=lambda m, u, b: {"result": {"value": 1 if b["method"] == "getBalance" else
+                 [acct] if b["params"][1]["programId"] == W.SOL_PROGRAMS[1] else []}})
+    assert sol["assets"][1]["newer"] is True
+    from tests import test_the_crypto_page_draws_every_report as cx
+    before = {"assets": [{"net": "solana", "sym": "SOL", "amount": 1, "native": True, "contract": None},
+                         {"net": "solana", "sym": "USDC", "amount": 5000, "usd": 1, "contract": USDC_SOL},
+                         {"net": "solana", "sym": "NEW", "amount": 7, "usd": None, "contract": ODD_MINT, "newer": True},
+                         {"net": "ethereum", "sym": "ETH", "amount": 3, "native": True, "contract": None},
+                         {"net": "ethereum", "sym": "LINK", "amount": 4, "usd": 20, "contract": "0x" + "5" * 40}]}
+    out = cx._run(f"""
+const f = (missing) => cxWalletCarry({{ assets: [], missing }}, {json.dumps(before)}).assets.map((a) => a.sym);
+console.log(JSON.stringify({{ newer: f(["solana tokens-2022"]), older: f(["solana tokens"]), coin: f(["ethereum coin"]),
+  said: cxWalletHTML("{EVM}", {{ state: "ok", data: {{ assets: [], missing: ["ethereum coin"] }} }}, []) }}));
+""")
+    if out:
+        assert out["newer"] == ["NEW"] and out["older"] == ["USDC"] and out["coin"] == ["ETH"], out
+        assert "Ethereum’s own coin did not answer just now;\n      it is not counted." in out["said"]
+
+
+def test_an_answer_that_trickles_in_is_given_up_on():
+    import socket
+    import threading
+    import time
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+
+    def serve():
+        c, _ = srv.accept()
+        try:
+            c.recv(4096)
+            c.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n")
+            for _ in range(60):
+                c.sendall(b" ")
+                time.sleep(0.1)
+        except OSError:
+            pass
+        finally:
+            c.close()
+    threading.Thread(target=serve, daemon=True).start()
+    t = time.monotonic()
+    try:
+        W._wire("GET", f"http://127.0.0.1:{srv.getsockname()[1]}/", timeout=0.5)
+    except OSError:
+        pass
+    else:
+        raise AssertionError("it read")
+    finally:
+        srv.close()
+    assert time.monotonic() - t < 3                                   # six seconds when only the socket is timed
 
 
 if __name__ == "__main__":

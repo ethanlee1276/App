@@ -3,4 +3,5 @@
   <url><loc>https://qellysbook.com/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
   <url><loc>https://qellysbook.com/terms.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
   <url><loc>https://qellysbook.com/privacy.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://qellysbook.com/sample-nfl.html</loc></url>
 </urlset>
