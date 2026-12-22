@@ -54,6 +54,12 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-22, 11:36 UTC · Codex growth · Paywall spacing release candidate
+
+- Commit `2142c915` gives “Read a free sample report” its own row below the paywall header.
+  A signed-out browser test checks spacing and campaign tags at 390px and 1440px.
+- No billing or data changes. No host setup needed. Verify rollout separately.
+
 ### 2026-12-21, 22:01 UTC · Codex growth · PR #6 release candidate
 
 - Reviewed commits `305b7438`, `a039bb2f`, `ffe0805c` and `0aabad37`. The free Bears–Bills
