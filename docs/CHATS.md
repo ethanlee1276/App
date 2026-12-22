@@ -54,6 +54,19 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-22, 15:25 UTC · Main chat · release of Codex's paywall spacing
+
+- Codex's `b4a3564f` and `fe19b81d` merged onto live `cccab36a` at the owner's request, code and test unchanged.
+- What a user sees: on the plans page, "Read a free sample report" has its own row and no longer touches the header logo
+  on a phone.
+- Nothing to run on the box.
+
+### 2026-12-22, 15:07 UTC · Codex growth · Paywall spacing release candidate
+
+- Commit `b4a3564f` gives “Read a free sample report” its own row below the paywall header.
+  A signed-out browser test checks spacing and campaign tags at 390px and 1440px.
+- No billing or data changes. No host setup needed. Verify rollout separately.
+
 ### 2026-12-22 UTC · Reports & crypto · live
 
 - What a user sees (members' wallets on the crypto page): a wallet link or QR text (bitcoin:…, ethereum:…, solana:…) and
