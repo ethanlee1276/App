@@ -1,7 +1,19 @@
 {
   "claude/cfb-game-bets-suppression-p98d85": [
+    "engine/simgame.py",
     "engine/simgameboard.py",
-    "tests/test_sim_college.py"
+    "tests/test_football_sims_lose_a_receiver_now_and_then.py",
+    "tests/test_football_sims_stop_a_catch_at_the_line.py",
+    "tests/test_sim_college.py",
+    "tests/test_sim_games_shown_are_bettable.py",
+    "tests/test_the_nfl_sims_call_third_and_fourth_down_like_the_league.py",
+    "tests/test_the_nfl_sims_give_each_back_his_projected_carries.py",
+    "tests/test_the_nfl_sims_go_for_it_by_the_score.py",
+    "tests/test_the_nfl_sims_keep_a_passers_designed_runs_his_own.py",
+    "tests/test_the_nfl_sims_late_drives_reach_the_sticks.py",
+    "tests/test_the_nfl_sims_play_both_goal_lines_like_the_league.py",
+    "tests/test_the_nfl_sims_play_third_down_like_the_league.py",
+    "tests/test_the_nfl_sims_take_the_leagues_time_between_snaps.py"
   ],
   "claude/ignore-crypto-data": [
     ".gitignore",
